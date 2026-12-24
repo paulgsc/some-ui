@@ -58,6 +58,45 @@ describe("the interview weeks from home (IW5)", () => {
     expect(again).toHaveBeenCalledTimes(1)
   })
 
+  it("TRN1: reads the week behind a full page of weeks home can't give", async () => {
+    const store = heldWeeks(inMemoryStorage())
+    const stuck = ["2026-w51", "2026-w50", "2026-w49", "2026-w48"]
+    const there = home({
+      ...Object.fromEntries(stuck.map((id) => [id, WEEK])),
+      "2026-w47": WEEK,
+    })
+    const send: HomeCall = (method, path, ...rest) =>
+      stuck.some((id) => path === `/interview-weeks/${id}`)
+        ? answer(404)
+        : there(method, path, ...rest)
+    await exchangeInterviewWeeks(store, send)
+    expect(store.held().weeks).toEqual([])
+    await exchangeInterviewWeeks(store, send)
+    expect(store.held().weeks.map(({ week }) => week.id)).toEqual(["2026-w47"])
+  })
+
+  it("TRN1: a week home never answers for, or is busy at, keeps none behind it", async () => {
+    for (const status of [null, 429]) {
+      const store = heldWeeks(inMemoryStorage())
+      const there = home({ "2026-w51": WEEK, "2026-w47": WEEK })
+      const send: HomeCall = (method, path, ...rest) => {
+        if (path !== "/interview-weeks/2026-w51")
+          return there(method, path, ...rest)
+        return status === null
+          ? Promise.reject(new Error("no answer"))
+          : answer(status)
+      }
+      const run = async (): Promise<unknown> =>
+        exchangeInterviewWeeks(store, send).catch(() => null)
+      await run()
+      expect(store.held().weeks).toEqual([])
+      await run()
+      expect(store.held().weeks.map(({ week }) => week.id)).toEqual([
+        "2026-w47",
+      ])
+    }
+  })
+
   it("is forgotten when home no longer knows this phone", async () => {
     const send = vi.fn<HomeCall>(() => answer(401))
     expect(

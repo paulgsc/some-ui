@@ -50,7 +50,9 @@ import {
   reflectionsGoing,
   studioGoing,
 } from "./going"
+import { homeVersion } from "./home-version"
 import { pairing, useHomeLink } from "./index"
+import { joinKorean, koreanJoinAgain, koreanJoinDue } from "./korean-record"
 import type { Lane, LaneCounts } from "./lanes"
 import { lensToSend } from "./lens-record"
 import type { HomeLinkState } from "./model"
@@ -58,11 +60,16 @@ import { notesOf, notesToSend } from "./notes"
 import { practiceRead, watchPracticeStores } from "./practice-reads"
 import { promptsToSend } from "./prompts"
 import { writtenToSend } from "./reflections"
+import { shelfAgain } from "./refused-again"
 import type { Sent } from "./sent"
 import { heldCounts, logToSend, heldUnder, sessionsToSend } from "./sent"
+import { onHomeVersion } from "./serves-now"
+import { onShelfRemoval, removalsWaiting, sendRemovals } from "./shelf-removals"
 import type { StudioReport } from "./studio-log"
 import { studioToSend } from "./studio-log"
+import { onHidden } from "./visibility"
 import { holdNotes } from "./voice-held"
+import { letGoHeld } from "./voice-let-go"
 
 function cachedSessions(): ReadonlyArray<SessionRecord> {
   return queryClient.getQueryData<Array<SessionRecord>>(sessionsKey) ?? []
@@ -73,7 +80,11 @@ const SESSIONS_HASH = JSON.stringify(sessionsKey).slice(0, -1)
 const isSessionsQuery = (hash: string): boolean =>
   hash.startsWith(SESSIONS_HASH)
 
+/** Moves with each keep, and each removal for home to hear of. */
 let shelfKeeps = 0
+onShelfRemoval(() => {
+  shelfKeeps += 1
+})
 onKept(() => {
   shelfKeeps += 1
 })
@@ -84,6 +95,8 @@ export const practiceLane: Lane = {
     const storage = localStorageOrNull()
     return drainHome(send, {
       read: readPhone,
+      sendRemovals: (call, report) =>
+        sendRemovals(call, report, storage, pairing),
       logGoing: () => logGoing(pairing, storage),
       studioGoing: () => studioGoing(pairing, storage),
       reflectionsGoing: () => reflectionsGoing(pairing, storage),
@@ -93,9 +106,19 @@ export const practiceLane: Lane = {
       hunchesGoing: hunchOutbox.going,
       hunchesAnswered: hunchOutbox.answered,
       notesGoing: () => notesGoing(pairing, storage),
-      holdNotes,
+      // A soundbite's audio leaves once home holds its record too (LG1).
+      holdNotes: () => {
+        holdNotes()
+        letGoHeld()
+      },
       lensGoing: () => lensGoing(pairing, storage),
       koreanGoing: () => koreanGoing(pairing, storage),
+      ...(koreanJoinDue(pairing)
+        ? {
+            joinKorean: (call, report, sent) =>
+              joinKorean(call, report, storage, sent),
+          }
+        : {}),
       pairing,
       storage,
     })
@@ -104,6 +127,7 @@ export const practiceLane: Lane = {
     fnv1a(
       [
         shelfKeeps,
+        shelfAgain.getSnapshot(),
         practiceRead.getSnapshot().studioWrites,
         ...cachedSessions().map((s) => `${s.id}@${s.updatedAt}`),
         ...reflections.getSnapshot().kept.map((r) => `${r.id}@${r.createdAt}`),
@@ -111,7 +135,7 @@ export const practiceLane: Lane = {
           .kept()
           .map((p) => `${p.stamp}@${p.held === true ? "held" : "kept"}`),
         ...hunchOutbox.going().map((h) => `hunch:${h.hunch}`),
-        // A note never changes on the phone (`./notes`), so its id says it.
+        // What was noted never changes on the phone (`./notes`), so its id says it.
         ...practiceRead.getSnapshot().bites.map((b) => `bite:${b.id}`),
         ...leetypeNotes().map((n) => `note:${n.id}`),
         practiceRead.getSnapshot().lensAsIs,
@@ -121,23 +145,36 @@ export const practiceLane: Lane = {
     ),
   subscribe(listener): () => void {
     const unsubscribeShelf = onKept(listener)
+    const unsubscribeRemovals = onShelfRemoval(listener)
+    const unsubscribeAgain = shelfAgain.subscribe(listener)
     const unsubscribeReflections = reflections.subscribe(listener)
     const unsubscribeAsks = sceneAsks.subscribe(listener)
     const unsubscribeHunches = hunchOutbox.subscribe(listener)
+    // A hunch another version of home refused goes again (RFA1).
+    const version = homeVersion()
+    if (version !== null) hunchOutbox.homeIs(version)
+    const unsubscribeVersion = onHomeVersion((now) => {
+      hunchOutbox.homeIs(now)
+    })
     const unsubscribeNotes = leetypeNotesMoved.subscribe(listener)
     const unsubscribeRead = practiceRead.subscribe(listener)
     const stopReads = watchPracticeStores()
+    const stopHidden = onHidden(koreanJoinAgain)
     const unsubscribeCache = queryClient.getQueryCache().subscribe((event) => {
       if (isSessionsQuery(event.query.queryHash)) listener()
     })
     return () => {
       unsubscribeShelf()
+      unsubscribeRemovals()
+      unsubscribeAgain()
       unsubscribeReflections()
       unsubscribeAsks()
       unsubscribeHunches()
+      unsubscribeVersion()
       unsubscribeNotes()
       unsubscribeRead()
       stopReads()
+      stopHidden()
       unsubscribeCache()
     }
   },
@@ -146,6 +183,8 @@ export const practiceLane: Lane = {
     const { data: sessions } = useSessions()
     const held = heldByHome(link)
     const { kept } = useReflections()
+    // Read again when what home refused goes again (RFA1).
+    useSyncExternalStore(shelfAgain.subscribe, shelfAgain.getSnapshot)
     // Read again whenever an ask is kept or let go.
     useSyncExternalStore(sceneAsks.subscribe, sceneAsks.getSnapshot)
     const asked = sceneAsks.kept()
@@ -164,6 +203,10 @@ export const practiceLane: Lane = {
       hunchOutbox.subscribe,
       () => hunchOutbox.going().length
     )
+    const hunchesRefused = useSyncExternalStore(
+      hunchOutbox.subscribe,
+      () => hunchOutbox.refused().length
+    )
     const counts =
       held === null
         ? { sessions: 0, shelf: 0, refused: 0, reflections: 0, prompts: 0 }
@@ -175,7 +218,7 @@ export const practiceLane: Lane = {
         reflections: counts.reflections,
         prompts: counts.prompts,
       },
-      refused: { shelf: counts.refused },
+      refused: { shelf: counts.refused, hunches: hunchesRefused },
       waiting:
         (sessions === undefined ? 0 : sessionsWaiting(sessions, link)) +
         (held === null
@@ -186,6 +229,7 @@ export const practiceLane: Lane = {
             lensToSend(lens, held).length +
             logToSend(leetype, held).length +
             studioWaiting(studioReports, held) +
+            removalsWaiting(localStorageOrNull(), held.pairing) +
             hunches),
       hidden: 0,
       pulled: true,

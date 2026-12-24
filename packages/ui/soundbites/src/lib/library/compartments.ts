@@ -10,6 +10,7 @@
  *   take (`take:<id>`), so only the note store can say it is a note's.
  */
 
+import type { PlaceName } from "@some-ui/core-utils"
 import { assertNever } from "@some-ui/core-utils"
 import { parseAskId, spokenPartOfLine } from "@some-ui/video-render"
 import { STUDIO_WORDS } from "@soundbites/lib/studio/words"
@@ -212,10 +213,15 @@ export function aboutBoth(base: TakeAbout, known: TakeAbout | null): TakeAbout {
   return known
 }
 
-/** Where a take is: on this phone only, or on home. */
-export type TakePlace = "phone" | "home"
-
-export const TAKE_PLACES: ReadonlyArray<TakePlace> = ["phone", "home"]
+/** The order Takes' chips say where a take is: what only this phone has first. */
+export const TAKE_PLACES: ReadonlyArray<PlaceName> = [
+  "phone",
+  "both",
+  "home",
+  "sent",
+  "gone",
+  "checking",
+]
 
 /**
  * How a take stands: home heard words in it, it waits to be heard
@@ -237,7 +243,7 @@ export type TakeStatus = (typeof TAKE_STATUSES)[number]
 /** One take as the compartments sort it. */
 export type Sorted = {
   readonly kind: TakeKind
-  readonly place: TakePlace
+  readonly place: PlaceName | null
   /** Its station's name on the conveyor; null on none. */
   readonly station: string | null
   /** What it is about that others of its kind share; null for nothing. */

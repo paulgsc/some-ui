@@ -31,8 +31,11 @@ import { sha256Hex } from "@some-ui/core-utils"
 export type ShelfItem = { key: string; contentHash: string; savedAt: string }
 
 export type ShelfPort = {
-  /** This learner's kept items, and how many the shelf holds at most. */
-  list(): Promise<{ items: Array<ShelfItem>; cap: number }>
+  /**
+   * This learner's kept items, how many the shelf holds at most, and how many
+   * more are kept but wait to show (absent, none).
+   */
+  list(): Promise<{ items: Array<ShelfItem>; cap: number; waiting?: number }>
   /** A kept body, parsed but unchecked. */
   read(key: string): Promise<unknown>
   /**
@@ -44,7 +47,24 @@ export type ShelfPort = {
     key: string,
     body: string
   ): Promise<{ change: "kept" | "replaced" | "unchanged"; item: ShelfItem }>
-  remove(key: string): Promise<void>
+  /**
+   * Removes the item listed under `key` as `contentHash`. A shelf that
+   * checks it (the phone's, `apps/www`'s `lib/shelf-home`; the browser's
+   * doesn't) rejects with an error whose `reason` is `"changed"` where `key`
+   * holds something else by now, and removes nothing.
+   */
+  remove(key: string, contentHash: string): Promise<void>
+  /**
+   * Calls `listener` when what `list` answers may have changed, while the
+   * list is on screen; returns the unsubscribe. Absent, it changes only by
+   * this port's own calls.
+   */
+  subscribe?(listener: () => void): () => void
+  /**
+   * What removing `key` does beyond this device, said before it is done;
+   * null (or absent) when it goes from here alone, and a tap removes it.
+   */
+  removal?(key: string): string | null
 }
 
 /** Why a shelf call failed, as far as the learner can do something about it. */

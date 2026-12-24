@@ -5,6 +5,7 @@
  * `GET /voice-notes/takes` said in the screen's terms, a busy link asked
  * again only while the read is still wanted.
  */
+import { placeOf } from "@some-ui/core-utils"
 import type { HomeAnswer } from "@some-ui/core-utils"
 import type { StoredBite } from "@some-ui/game-week"
 import { TAKE_OFS } from "@some-ui/soundbites/contract"
@@ -519,13 +520,23 @@ describe("one home for every take", () => {
           fromHome.push(id)
           return Promise.resolve(null)
         },
-      }
+      },
+      ({ id }, here) =>
+        placeOf(
+          id === "r1" || id === "b2"
+            ? { says: "has", since: null }
+            : { says: "going" },
+          here,
+          () => "leaving"
+        )
     )
-    expect(takes.map(({ id, of, home }) => [id, of, home])).toEqual([
-      ["r1", "rust-round", true],
-      ["b1", "game", false],
-      ["b2", "game", true],
-      ["b3", "game", false],
+    expect(
+      takes.map(({ id, of, home, place }) => [id, of, home, place.at])
+    ).toEqual([
+      ["r1", "rust-round", true, "both"],
+      ["b1", "game", false, "phone"],
+      ["b2", "game", true, "home"],
+      ["b3", "game", false, "phone"],
     ])
     expect(takes[2]?.fields).toEqual({ strip: "Q2 1:00" })
     await takes[2]?.audio()

@@ -1,0 +1,19 @@
+{
+  "id": "C2976",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/refused-records.ts",
+    "some-ui:apps/www/src/lib/home-link/words.ts"
+  ],
+  "chose": "When home refuses the notes the app makes on its own of how it was used, the phone says so once for all of them under each version of home, with how many. Settings, Home calls them the notes of how the app was used, since they also say what was opened, taken and left, not only how recordings ended.",
+  "options": [
+    "once for all of them under each version of home (this)",
+    "once for each, as for what the person made",
+    "once ever",
+    "only counted in Settings, with no notice"
+  ],
+  "gray": "RFA1 says each refused record once, which suits what a person made; the app makes these with every recording and practice, so the same rule would bring the notice back after each. #4353 asks only that it be said the way the others are.",
+  "undo": "Give appEvents the key every other kind has in toldKey, and the lane's old words back in words.ts.",
+  "refs": ["#4353", "#4252"]
+}

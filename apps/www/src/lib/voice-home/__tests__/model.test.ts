@@ -479,6 +479,14 @@ describe("how a run ends after a copy pass (LA14)", () => {
 })
 
 describe("what home holds, by the pairing that said so (HP1, #2437)", () => {
+  it("VO5: home listing a note takes its copy out of what waits, never as held, and another pairing's home's word changes nothing", () => {
+    const waiting = copied(PAIRED, NOTE)
+    const listed = (pairing: string): VoiceHomeState =>
+      stepVoiceHome(waiting, { kind: "listed", id: NOTE.id, pairing })
+    expect(listed(ANOTHER)).toBe(waiting)
+    expect(listed(PAIRING)).toEqual({ ...waiting, waiting: [] })
+  })
+
   const step = (
     state: VoiceHomeState,
     ...events: ReadonlyArray<Parameters<typeof stepVoiceHome>[1]>
@@ -545,6 +553,8 @@ describe("what home holds, by the pairing that said so (HP1, #2437)", () => {
     expect(marksDue(owed)).toEqual([{ id: "n1", at: HEARD }])
     const moved = step(owed, { kind: "paired", pairing: ANOTHER })
     expect(marksDue(moved)).toEqual([])
+    // Its audio has left this phone, so this home is asked: it may hold it.
+    expect(marksDue(moved, new Set(["n1"]))).toEqual([{ id: "n1", at: HEARD }])
     expect(step(moved, { kind: "gone", ids: ["n1"] })).toBe(moved)
     expect(marksDue(step(moved, { kind: "paired", pairing: PAIRING }))).toEqual(
       [{ id: "n1", at: HEARD }]
@@ -775,5 +785,106 @@ describe("a refusal tried again (GWB23)", () => {
         })
       )?.refused
     ).toEqual([{ id: "n1", why: "x" }])
+  })
+})
+
+describe("HLS1: a note home has no sound for is not held", () => {
+  type Event = Parameters<typeof stepVoiceHome>[1]
+  const step = stepVoiceHome
+  const heldBy = (pairing: string, id: string, at = HEARD): Event => ({
+    kind: "held",
+    id,
+    at,
+    pairing,
+  })
+  const held = step(copied(PAIRED, NOTE), heldBy(PAIRING, "n1"))
+  const sound = (has: boolean, pairing = PAIRING, id = "n1"): Event => ({
+    kind: has ? "sound" : "no-sound",
+    id,
+    pairing,
+  })
+  const lost = step(held, sound(false))
+
+  it("reads it as on this phone, to be sent again, until home gives the sound", () => {
+    expect(keptIn(held)("n1").place).toBe("home")
+    expect(lost).toMatchObject({ held: [], heldAt: {} })
+    expect(keptIn(lost)("n1")).toEqual({ place: "phone" })
+    expect(settled(lost, "n1")).toBe(false)
+    expect(marksDue(lost)).toEqual([])
+    // Said again, nothing moves; given, it is held since when it first was.
+    expect(step(lost, sound(false))).toBe(lost)
+    expect(step(lost, sound(true))).toEqual(held)
+    expect(step(held, sound(true))).toBe(held)
+  })
+
+  it("holds it anew once home takes it again, and not while it waits", () => {
+    const going = copied(lost, NOTE)
+    expect(keptIn(going)("n1")).toEqual({ place: "going" })
+    const later = "2026-12-24T08:00:00.000Z"
+    const again = step(going, heldBy(PAIRING, "n1", later))
+    expect(keptIn(again)("n1")).toEqual({ place: "home", since: later })
+    expect(again.lost).toBeUndefined()
+  })
+
+  it("stays refused when home refused it sent again, whatever sound home gives", () => {
+    const refused = step(copied(lost, NOTE), {
+      kind: "refused",
+      id: "n1",
+      why: "x",
+      because: "other-recording",
+    })
+    expect(keptIn(refused)("n1")).toEqual({ place: "refused" })
+    expect(step(refused, sound(true))).toBe(refused)
+  })
+
+  it("owes its set-aside mark again once home takes it anew, and not when home only gives the sound", () => {
+    const aside: Event = { kind: "aside", id: "n1", at: HEARD }
+    const marked = step(step(held, aside), { kind: "marked", id: "n1" })
+    expect(step(marked, aside)).toBe(marked)
+    const gone = step(marked, sound(false))
+    expect(step(step(gone, sound(true)), aside).aside.owed).toEqual([])
+    const anew = step(copied(gone, NOTE), heldBy(PAIRING, "n1"))
+    expect(marksDue(step(anew, aside)).map(({ id }) => id)).toEqual(["n1"])
+    // Deleted for good on home, there is none to mark.
+    const receipt: Event = {
+      kind: "held",
+      id: "n1",
+      at: HEARD,
+      pairing: PAIRING,
+      deleted: true,
+    }
+    const deleted = step(copied(gone, NOTE), receipt)
+    expect(keptIn(deleted)("n1").place).toBe("home")
+    expect(marksDue(step(deleted, aside))).toEqual([])
+  })
+
+  it("keeps the mark owed for one whose row has left, which home may give after all", () => {
+    const owed = step(
+      step(held, { kind: "aside", id: "n1", at: HEARD }),
+      sound(false)
+    )
+    const left = step(owed, { kind: "gone", ids: ["n1"] })
+    expect(marksDue(step(left, sound(true))).map(({ id }) => id)).toEqual([
+      "n1",
+    ])
+  })
+
+  it("counts only the home paired with now, and keeps each home's word across a change of pairing", () => {
+    expect(step(held, sound(false, ANOTHER))).toBe(held)
+    expect(step(held, sound(false, PAIRING, "never held"))).toBe(held)
+    for (const pairing of [ANOTHER, null]) {
+      const moved = step(lost, { kind: "paired", pairing })
+      expect(moved.lost).toBeUndefined()
+      expect(step(moved, { kind: "paired", pairing: PAIRING })).toEqual(lost)
+    }
+  })
+
+  it("reads back as kept, and leaves out what it can't read", () => {
+    expect(parseVoiceHome(JSON.stringify(lost))).toEqual(lost)
+    const moved = step(lost, { kind: "paired", pairing: ANOTHER })
+    expect(parseVoiceHome(JSON.stringify(moved))).toEqual(moved)
+    expect(
+      parseVoiceHome(JSON.stringify({ ...held, lost: { n1: null, n9: 4 } }))
+    ).toEqual(held)
   })
 })

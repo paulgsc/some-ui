@@ -4,7 +4,7 @@
  * owner's terms.
  */
 import type { HomeSpan } from "@rust-rounds/lib/work-tracker/home"
-import type { SpanEvent } from "@rust-rounds/lib/work-tracker/record"
+import type { SpanEvent, SpanStart } from "@rust-rounds/lib/work-tracker/record"
 import { weekTime } from "@rust-rounds/lib/work-tracker/week-time"
 import {
   hoursMinutes,
@@ -19,7 +19,7 @@ const start = (
   id: string,
   ticket: string,
   step: "read" | "academy" | "voice"
-): SpanEvent => ({
+): SpanStart => ({
   kind: "start",
   id,
   at: "2026-11-19T09:40:00.000Z",
@@ -108,21 +108,64 @@ describe("the week's time", () => {
     expect(time).toMatchObject({ seconds: 0, spans: 0, refused: 1 })
   })
 
-  it("counts nothing for a close home refused", () => {
-    const time = weekTime(
-      week,
-      [start("a", "TB-101", "read"), close("a", 600)],
-      [],
-      (key) => key === "a/close"
-    )
-    expect(time).toMatchObject({ seconds: 0, spans: 0, refused: 0 })
+  it("counts an answered span once, whichever device started or answered it (WKT1)", () => {
+    let checked = 0
+    for (const isStartedHere of [true, false])
+      for (const here of [null, 0, 600])
+        for (const read of ["nothing", "start", 0, 700] as const)
+          for (const refused of [null, "start", "close"] as const)
+            for (const spanWeek of [week.id, "2026-w46"]) {
+              // Home refuses only what this phone sent, and holds no span
+              // whose start it refused.
+              if (refused === "start" && (!isStartedHere || read !== "nothing"))
+                continue
+              if (refused === "close" && here === null) continue
+              checked += 1
+              const time = weekTime(
+                week,
+                [
+                  ...(isStartedHere
+                    ? [{ ...start("a", "TB-101", "academy"), week: spanWeek }]
+                    : []),
+                  ...(here === null ? [] : [close("a", here)]),
+                ],
+                read === "nothing"
+                  ? []
+                  : [
+                      {
+                        ...home("a", "TB-101", read === "start" ? null : read),
+                        week: spanWeek,
+                      },
+                    ],
+                // A refused start's close is refused with it.
+                (key) =>
+                  key === `a/${String(refused)}` ||
+                  (refused === "start" && key === "a/close")
+              )
+              const isNamed =
+                spanWeek === week.id && (isStartedHere || read !== "nothing")
+              const answered =
+                typeof read === "number" ? read : refused === null ? here : null
+              const counted = isNamed ? answered : null
+              const state = JSON.stringify([
+                { isStartedHere, here, read, refused, spanWeek },
+              ])
+              expect(time.seconds, state).toBe(counted ?? 0)
+              expect(time.spans, state).toBe(counted === null ? 0 : 1)
+              expect(time.refused, state).toBe(
+                isNamed && refused === "start" ? 1 : 0
+              )
+              expect(time.tickets[0]?.byStep.academy, state).toBe(counted ?? 0)
+            }
+    expect(checked).toBe(86)
   })
 
-  it("leaves out other weeks' spans", () => {
-    const other = { ...start("a", "TB-101", "read"), week: "2026-w46" }
-    expect(weekTime(week, [other, close("a", 60)], [], () => false).spans).toBe(
-      0
-    )
+  it("counts a span's first answer here, as home keeps it", () => {
+    const spans = [start("a", "TB-101", "read"), close("a", 0), close("a", 600)]
+    expect(weekTime(week, spans, [], () => false)).toMatchObject({
+      seconds: 0,
+      spans: 1,
+    })
   })
 })
 

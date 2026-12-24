@@ -2,10 +2,11 @@ import type { JSX } from "react"
 import { useEffect, useMemo, useSyncExternalStore } from "react"
 import { Bookmark, Check, Loader2, Play, Trash2 } from "lucide-react"
 
-import type { ShelfPort } from "../../../lib/shelf"
+import type { ShelfItem, ShelfPort } from "../../../lib/shelf"
 import type { ShelfRuntime } from "../../../lib/shelf/runtime"
 import { createShelfKeeper, createShelfList } from "../../../lib/shelf/runtime"
 import { Button } from "../button"
+import { useConfirmSheet } from "../confirm-sheet"
 import { Notice } from "../notice"
 
 /*
@@ -48,6 +49,24 @@ const savedOn = (savedAt: string): string => {
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString()
 }
 
+/**
+ * What follows the count of a full shelf. It can list more than it holds at
+ * most, those a phone keeps until there is room for them: they wait, as those
+ * not listed do.
+ */
+function alsoWaiting({
+  items,
+  cap,
+  waiting = 0,
+}: {
+  items: ReadonlyArray<ShelfItem>
+  cap: number
+  waiting?: number | undefined
+}): string {
+  const more = Math.max(0, items.length - cap) + waiting
+  return more === 0 ? "" : `, ${String(more)} more waiting`
+}
+
 type KeptShelfProps<Kept> = {
   shelf: ShelfPort
   words: ShelfWords
@@ -75,6 +94,22 @@ export const KeptShelf = <Kept,>({
 }: KeptShelfProps<Kept>): JSX.Element => {
   const [list, state] = useRuntime(shelf, createShelfList)
   const { listing, busy, unreadable, rowError } = state
+  const { ask, sheet } = useConfirmSheet()
+
+  // The row as it was tapped: what is under its name can change while it is asked.
+  const remove = (item: ShelfItem): void => {
+    const says = shelf.removal?.(item.key) ?? null
+    if (says === null) {
+      list.remove(item)
+      return
+    }
+    ask({
+      title: `Remove this ${words.noun}?`,
+      description: says,
+      confirm: "Remove it everywhere",
+      onConfirm: () => list.remove(item),
+    })
+  }
 
   const play = (
     key: string,
@@ -95,7 +130,8 @@ export const KeptShelf = <Kept,>({
         </h2>
         {listing.status === "ready" && (
           <span className="text-muted-foreground text-xs tabular-nums">
-            {listing.items.length} / {listing.cap}
+            {Math.min(listing.items.length, listing.cap)} / {listing.cap}
+            {alsoWaiting(listing)}
           </span>
         )}
       </div>
@@ -176,7 +212,7 @@ export const KeptShelf = <Kept,>({
                   type="button"
                   aria-label={`Remove ${item.key}`}
                   disabled={busy !== null}
-                  onClick={() => list.remove(item.key)}
+                  onClick={() => remove(item)}
                   className="text-muted-foreground flex w-12 shrink-0 items-center justify-center disabled:opacity-50"
                 >
                   <Trash2 className="size-4" />
@@ -193,10 +229,12 @@ export const KeptShelf = <Kept,>({
           tone="danger"
           dismissible
         >
-          {rowError.key} could not be{" "}
-          {rowError.action === "read" ? "read" : "removed"}. Try again.
+          {rowError.action === "changed"
+            ? `${rowError.key} has changed since, so it wasn't removed.`
+            : `${rowError.key} could not be ${rowError.action === "read" ? "read" : "removed"}. Try again.`}
         </Notice>
       )}
+      {sheet}
     </section>
   )
 }

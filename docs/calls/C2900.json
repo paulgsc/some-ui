@@ -1,0 +1,20 @@
+{
+  "id": "C2900",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/storage.rs"
+  ],
+  "chose": "A daily storage pass that runs out of time gives up its UTC day: until the server restarts, no later check of that day reads the tables again, and the day has no sample.",
+  "options": [
+    "give the day up until the next UTC day (chosen)",
+    "a few spaced retries, each reading the whole table again",
+    "retry every hour, as before"
+  ],
+  "gray": "It gives up a day's sample that a quieter hour might have got, to stop home reading a 16 GB table every hour and keeping nothing.",
+  "undo": "Drop Tried from storage.rs, so a pass out of time is tried again at the next hourly check.",
+  "refs": [
+    "server#1665",
+    "server#1672"
+  ]
+}

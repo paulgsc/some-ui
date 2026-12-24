@@ -371,9 +371,21 @@ function oldWebViewPageAsset(): Plugin {
  * of the ledger it shows; empty where there is no git checkout (a Docker
  * build context), and the page then says the commit is not known.
  */
-function buildCommit(): string {
+const buildCommit = (): string => git(["rev-parse", "HEAD"])
+
+/**
+ * When that commit was made, in UTC to the second: what orders two builds
+ * where home shows them (#4345); empty where the commit is.
+ */
+function buildCommittedAt(): string {
+  const at = Number(git(["show", "-s", "--format=%ct", "HEAD"]))
+  return at > 0 ? new Date(at * 1000).toISOString().replace(".000Z", "Z") : ""
+}
+
+/** What git prints for `args`, or nothing where it can't answer. */
+function git(args: ReadonlyArray<string>): string {
   try {
-    return execFileSync("git", ["rev-parse", "HEAD"], {
+    return execFileSync("git", args, {
       cwd: import.meta.dirname,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
@@ -479,6 +491,8 @@ export default defineConfig(({ command, mode }): UserConfig => ({
   // loaded here to see one.
   define: {
     "import.meta.env.VITE_BUILD_COMMIT": JSON.stringify(buildCommit()),
+    "import.meta.env.VITE_BUILD_COMMITTED_AT":
+      JSON.stringify(buildCommittedAt()),
     // The public site's build (C1055, #3401): read inline by the web door
     // (src/lib/web-surface), as it reads VITE_DEVICE_BACKEND, so the Pages
     // bundle carries the authorship record and nothing else behind it.

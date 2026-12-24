@@ -1,0 +1,25 @@
+{
+  "id": "C2956",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "apps/mailbox/src/shapes.ts",
+    "apps/mailbox/README.md",
+    "packages/video-render/src/pending.ts",
+    "packages/ui/topik/ROUTINE.md",
+    "packages/job-desk/ROUTINE.md"
+  ],
+  "chose": "A voice note of any kind that home found silent or never heard is filed to the mailbox as a transcript with no words beside the verdict that says which, so the routine waiting for it stops: the Jobs run says home couldn't hear it and counts it done, and the reflections routine no longer waits on it (counted nowhere in its run record, whose `missed` the phone words as a note home never got) and answers from what is written and the notes home did hear, leaving unanswered a reflection file in Drive that has neither, now or after its two days, and writing a drama prompt's own request when no scene was heard, files no issue from an empty answer to an ask, and files a note on an episode at once, saying the spoken part couldn't be heard. HEARD1 did this for Rust Rounds and interview takes alone. It rests on the owner's words of 2026-11-16 on #3070: \"regardless of what service needs a transcription, the transcription pipeline is an independent node\" and, of a garbled Rust Rounds take, \"that shouldn't be blocking … It's just an acknowledgement that something was said on my end … we'll fall back as if I never answered that question\". What newly reaches the mailbox is the note's id, what it was said for, when, and home's verdict, all of which a heard note already sends, with its words. The header of shapes.ts said loosening any refusal there was MB2's; it now points at MB2's own list, which never named a transcript's.",
+  "options": [
+    "every kind the folder takes (chosen)",
+    "Jobs notes alone, the case that was found",
+    "the routine gives up after two days, as it does for a reflection, and is never told why"
+  ],
+  "gray": "The owner's words were about the pipeline as a whole and a garbled Rust Rounds take; that they cover a silent or unheard note of a reflection, a Jobs entry, a scene or a Studio take is a reading. (A garbled note is filed with its text, as before.) A note home hears after all, once the routine has answered or filed without it, is not read again: for a Jobs note, and for a reflection, a drama prompt or a note on an episode, which waited two days for it before.",
+  "undo": "Record a call that moves this one; have home file an empty transcript for the two weekly kinds alone, and the Worker refuse one for the rest.",
+  "refs": [
+    "#3070",
+    "server#1669",
+    "server#908"
+  ]
+}

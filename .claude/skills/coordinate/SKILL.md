@@ -258,6 +258,12 @@ several branches share one (owner, Nov 21, agreeing to C1021).
 - Keep each turn's reads small. Fetch only the fields you need (`gh api … --jq`) rather than an
   MCP listing that returns whole bodies and commit messages, and hand bulky reads (a long
   transcript, a large diff, a log) to a subagent that returns only the answer.
+- Every session and watcher on the account shares 15,000 GitHub REST requests an hour. On Dec 24
+  one survey of about 11,700 job reads stopped them all for about eight minutes, and a watcher
+  took the refusal for the end of what it watched (#4193). A brief that asks for a survey gives
+  it a request budget. Read what is left from the `x-ratelimit-remaining` header of a normal
+  reply (`gh api -i`): `gh api rate_limit` still said about 14,600 while calls were refused. A
+  watcher never takes an API error for a result.
 - A background helper that edits files works in its own clone in the scratchpad, never in
   your checkout. Not `isolation: "worktree"`: that worktree sits under `.claude/worktrees/`
   inside the checkout, where it shows as untracked. The cloud platform's Stop hook blocks the
@@ -307,6 +313,12 @@ several branches share one (owner, Nov 21, agreeing to C1021).
   `gate-verdict.yml` with no inputs (#2885, Nov 12; server #814).
 - Don't send `@dependabot` commands through the GitHub MCP tool, which mangles the body. Use
   Update branch at merge time (#2814, Nov 13).
+- Dependabot no longer rebases some-ui's npm, Cargo and Actions PRs by itself (C2994): bring one
+  up to date on its turn, with Update branch. Where it conflicts with `main` (often
+  `pnpm-lock.yaml`), Update branch can't: post `@dependabot recreate` as a comment's whole body
+  through `gh api` (untried from a session so far), and Dependabot makes the PR again, a new head
+  that needs its CI and review again. Two kinds are still rebased: a PR opened before the setting
+  landed, until 30 days after it was opened, and a security PR for pip, which has no entry.
 - The assurance ledger's order (CLAUDE.md "Operational assurance", #2306) cuts both ways:
   - Place a `server:` evidence path only after the file exists on server main (#2814, Nov 10).
   - For a new server table, hold the some-ui ledger PR with auto-merge off. When the server
@@ -337,7 +349,9 @@ several branches share one (owner, Nov 21, agreeing to C1021).
   - A change on home still needs the owner's yes (above, "You decide"), and a deploy still goes
     through the relay (above).
   - Work for any other session the owner runs in the desktop app goes through a prompt they
-    paste into it (#4026).
+    paste into it (#4026). Every such prompt says that a session that can't post or push sends its
+    answer with `send_message` to your session id, which the prompt gives, or, without that tool,
+    prints it for the owner to copy, and that it never asks the owner to sign in (#4193).
 - **A coordinator never calls `confirm_repository_trust` or `request_computer_folder`** (the
   owner, Dec 22, quoted on #2231), so don't message the desktop session yourself: that needs
   the first one's card, and the owner's yes to it limits your session to their trusted devices

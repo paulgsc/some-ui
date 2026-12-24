@@ -3,15 +3,22 @@
  * is kept where, and since when, never the machinery (CLAUDE.md, "State in
  * the person's terms"). Pure; `./__tests__/words.test.ts` holds it to that.
  */
-import { assertNever, counted, formatSize, listed } from "@some-ui/core-utils"
+import {
+  assertNever,
+  counted,
+  formatSize,
+  listed,
+  placeSaid,
+  placeWhy,
+} from "@some-ui/core-utils"
 
 import type { Feed } from "@/lib/call-videos/model"
 import { FEED_WORDS } from "@/lib/call-videos/words"
 import { lengthOf } from "@/lib/format"
 
 import type { DeletableKind, Receipt, ReceiptsReading } from "./deleting"
-import type { Heard, HomeReading, Of, Refused, Where } from "./model"
-import { isKind } from "./model"
+import type { HomeReading, KindItem, Of, PhoneRead } from "./model"
+import { isKind, isOnHome } from "./model"
 import type { RecordHeld, RecordKind, RecordReading } from "./record"
 
 /** Each kind of recording, as the person knows it. */
@@ -28,16 +35,6 @@ export const KIND_NAMES: Readonly<Record<Of, string>> = {
   interview: "Interview takes",
   hunch: "Things you said to the shop",
   day: "Your days, said for Clock",
-}
-
-/** Where a recording is kept. */
-export const WHERE_WORDS: Readonly<Record<Where, string>> = {
-  home: "On home",
-  aside: "Set aside, on home",
-  going: "Going home",
-  refused: "Home didn't take it",
-  phone: "Only on this phone",
-  unknown: "Not known yet",
 }
 
 /**
@@ -66,7 +63,9 @@ export const KEPT_FOR_GOOD: Readonly<Record<RecordKind, string>> = {
  * the kind opens there, or why nothing does yet.
  */
 export const KEPT_WAY_WORDS = {
-  onThisPhone: "Opens the ones on this phone.",
+  sessions:
+    "Opens this phone's and the newest from another, but for those you let go here.",
+  rounds: "Opens the cards of these rounds, and of rounds from another phone.",
   reflections:
     "Opens the study sessions with a written one still on this phone.",
   ideas: "Opens the ones home keeps, but for those you set aside.",
@@ -80,7 +79,7 @@ export const KEPT_WAY_WORDS = {
   /** Every recording on home, which other phones' are among. */
   recordings: "Opens every recording home keeps, other phones' too.",
   interviewWeek: "Opens the interview week open now.",
-  episodeNotes: "Opens the notes kept on this phone.",
+  episodeNotes: "Opens the notes you left, other phones' too.",
   shelf:
     "No page lists these: keeping one more in a Korean lesson opens what you kept there.",
   notTaken: "The page of what home keeps doesn't list the ones it didn't take.",
@@ -132,6 +131,11 @@ export const MY_DATA = {
   },
   where: {
     title: "Where your recordings are",
+    aside: "Set aside",
+    asideLine: "On home, and counted above too.",
+    /** Copies no rule keeps, which should have left (#4348). */
+    overstay: (n: number): string =>
+      `${counted(n, "copy", "copies")} should have left this phone by now.`,
   },
   recordings: "Recordings, by the room they take",
   /** A figure's own page: the number, what it's made of, its recordings. */
@@ -139,6 +143,8 @@ export const MY_DATA = {
     every: "All recordings",
     onHome: "Kept on home",
     notHome: "Not on home yet",
+    refused: "Home didn't take them",
+    aside: "Set aside",
     week: (monday: string): string => `Recorded in the week of ${monday}`,
     arrived: (monday: string): string =>
       `Reached home in the week of ${monday}`,
@@ -167,6 +173,8 @@ export const MY_DATA = {
   none: "No recordings yet.",
   /** Before this phone's recordings are counted. */
   phoneReading: "Counting what's on this phone…",
+  phoneUnread:
+    "Couldn't read the recordings on this phone just now, so they aren't counted. Drag down to try again.",
   /** What a drag down reads again, for its "Couldn't check … just now". */
   pullWhat: "what home keeps",
   keptTitle: "Kept for good",
@@ -211,15 +219,6 @@ export const MY_DATA = {
         : `${String(n)} recordings are going home again.`,
   },
 } as const
-
-/**
- * Why home didn't take a recording still on this phone (#3975), in the
- * person's terms (`Refused`'s `why`, as Settings' list says it), under its
- * row's "Home didn't take it".
- */
-export function refusedBecause({ why }: Refused): string | null {
-  return why === null ? null : `Because ${why}`
-}
 
 /** A kind's line: `214 · since 12 Sep 2026`, and where it is when not home. */
 export function kindLine(
@@ -279,10 +278,25 @@ export function itemLine(at: string, durationMs: number | null): string {
     : `${recorded} · ${lengthOf(durationMs)} long`
 }
 
-/** Where a recording is, and its room: `On home · 288.0 KB`. */
-export function itemWhere(where: Where, bytes: number): string {
-  return `${WHERE_WORDS[where]} · ${formatSize(bytes)}`
+/** Where a recording is, and its room: `Only on home · Set aside · 288.0 KB`. */
+export function itemWhere({
+  place,
+  aside,
+  bytes,
+}: Pick<KindItem, "place" | "aside" | "bytes">): string {
+  return [
+    placeSaid(place),
+    ...(aside ? [MY_DATA.figure.aside] : []),
+    formatSize(bytes),
+  ].join(" · ")
 }
+
+/** Why it is there, under its place; of one home plays back nowhere, that. */
+export const itemWhy = ({
+  place,
+  plays,
+}: Pick<KindItem, "place" | "plays">): string | null =>
+  plays === "none" ? MY_DATA.kind.noPlay : placeWhy(place)
 
 /**
  * A recording whose audio home let go when its week closed (IW14, #3183): a
@@ -307,7 +321,10 @@ export function itemWent(
  * quotes, or that it heard none, or not yet. Null for one only on this
  * phone, which home hasn't had to hear.
  */
-export function heardLine(heard: Heard, where: Where): string | null {
+export function heardLine(
+  item: Pick<KindItem, "heard" | "arrivedAt" | "place">
+): string | null {
+  const { heard } = item
   switch (heard.kind) {
     case "words": {
       return heard.cut ? `“${heard.text}…”` : `“${heard.text}”`
@@ -316,9 +333,7 @@ export function heardLine(heard: Heard, where: Where): string | null {
       return "Home heard no words in it."
     }
     case "notYet": {
-      return where === "home" || where === "aside"
-        ? "Home hasn't heard it yet."
-        : null
+      return isOnHome(item) ? "Home hasn't heard it yet." : null
     }
     case "unsaid": {
       return null
@@ -341,10 +356,11 @@ const STORE_PAGES = { studio: "Studio", soundbite: "Soundbites" } as const
  * Which of this phone's recordings aren't counted yet, and why: a page
  * hands its recordings in when it opens.
  */
-export function unreadLine(
-  unread: ReadonlyArray<"studio" | "soundbite">
-): string | null {
-  const pages = unread.map((store) => STORE_PAGES[store])
+export function unreadLine(unread: PhoneRead["unread"]): string | null {
+  if (unread.includes("all")) return MY_DATA.phoneUnread
+  const pages = unread.flatMap((store) =>
+    store === "all" ? [] : [STORE_PAGES[store]]
+  )
   if (pages.length === 0) return null
   const named = pages.join(" and ")
   return `${named} ${pages.length === 1 ? "hasn't" : "haven't"} been opened since the app started, so ${pages.length === 1 ? "its" : "their"} recordings on this phone aren't counted yet.`
@@ -580,7 +596,7 @@ export const DELETING = {
   nothing: "Nothing was deleted",
   letting: "Letting this phone's copy go…",
   letFailed:
-    "Home deleted it for good, and this phone couldn't let its own copy go just now.",
+    "Home deleted it for good. This phone couldn't let its own copy go just now, and tries again when you next open the app.",
   kept: (n: number, of: number): string =>
     of === 1
       ? "Home keeps this one, so nothing was deleted, on home or on this phone."

@@ -4,9 +4,10 @@
  * included), so a row here is one `file_host` could take verbatim. Each table
  * names its source migration and anything left out.
  *
- * Two tables are the device's own: `device_leetype_session_file` (migration
+ * Three tables are the device's own: `device_leetype_session_file` (migration
  * 4), the LeetType session files picked from storage, which no server serves
- * (`content-store`); and
+ * (`content-store`); `device_shelf_copy` (10), Korean's shelf as home holds it
+ * (`shelf-cache`); and
  * `device_home_answer` (6), the `ETag` the sync from home last read at each
  * address (`home-sync`). Migration 7 drops the phone's copy of home's
  * Leetype rounds (`leetype_round` and the tables beside it, from 1 and 2),
@@ -190,6 +191,19 @@ const MIGRATIONS: ReadonlyArray<string> = [
   // or later, so none waits to be shown.
   `
   DROP TABLE device_storage_notice;
+  `,
+  // 10 - device only: Korean's shelf as home holds it, bodies included, to
+  // play away from home (`shelf-cache`), under the pairing it was read or
+  // sent under. `learner_shelf` keeps what home doesn't hold (#4277).
+  `
+  CREATE TABLE IF NOT EXISTS device_shelf_copy (
+      pairing      TEXT NOT NULL,
+      key          TEXT NOT NULL,
+      content_hash TEXT NOT NULL,
+      saved_at     TEXT NOT NULL,
+      body         TEXT NOT NULL,
+      PRIMARY KEY (pairing, key)
+  );
   `,
 ]
 

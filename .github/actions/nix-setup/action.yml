@@ -1,5 +1,7 @@
 name: "Nix Setup"
-description: "Install Nix with flakes + DeterminateSystems magic cache. Single source of truth."
+description: "Install Nix with flakes. Single source of truth."
+# No cache of the Nix store: one entry per path spent the repository's limit
+# of cache requests (CRL1, packages/eslint/src/workflow-guards.ts).
 inputs:
   shell:
     description: "Which flake devShell to warm (e.g. ci, playwright, deny). Empty = no warm-up."
@@ -17,10 +19,3 @@ runs:
         extra-conf: |
           experimental-features = nix-command flakes
           accept-flake-config = true
-    - name: Cache Nix store
-      uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
-      # With Determinate Nix present it tries FlakeHub Cache first, which this
-      # repo has no account for: the login fails with an error annotation on
-      # every job before it falls back. The GitHub Actions cache is the one used.
-      with:
-        use-flakehub: disabled

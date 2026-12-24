@@ -8,7 +8,7 @@
  * where, and what waits) and never the machinery's: no request, status
  * code, address or state name reaches the screen (`__tests__/words.test.ts`).
  */
-import { assertNever, counted } from "@some-ui/core-utils"
+import { assertNever, counted, listed } from "@some-ui/core-utils"
 
 import type { HomeBlockedReason } from "@/lib/device-backend/native-http/no-answer"
 import { dayAndTime } from "@/lib/format"
@@ -21,6 +21,7 @@ import type { ClearEnd } from "./clear"
 import type { KeptState } from "./kept-model"
 import type { LaneCounts, LaneId, LaneKind } from "./lanes"
 import type { Pairing } from "./model"
+import type { RefusedKind } from "./refused-records"
 import type { LastRead } from "./routine-model"
 import type { Serves } from "./serves-model"
 import type { LetGoEnd, LetGoPromise } from "./study-let-go"
@@ -47,7 +48,7 @@ export type LaneWords = {
   readonly partly: string
   /** What never leaves, or stays put. */
   readonly footnote: string
-  /** Waiting changes that clash with home's record, so not shown (aph). */
+  /** Changes, waiting or refused, that clash with home's record, so not shown (aph). */
   readonly clash: ((n: number) => string) | null
   /** Paired, before home's record has been read since the app opened (aph). */
   readonly unread: string | null
@@ -81,6 +82,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
         kind: "prompts",
         label: "Asks for the next scene",
       },
+      { kind: "hunches", label: "Hunches from the shop" },
     ],
     waits: waits(
       "session, reflection or ask",
@@ -89,7 +91,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     phoneOnly: `Practice is only on this phone. ${PAIR}`,
     partly:
       "Some of Practice is on home. New sessions stay on this phone until it is paired again.",
-    footnote: `Finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections and asks for the next scene go to home while the app is open. An ask leaves this phone once home has it. A finished session leaves this phone only when you clear it in Settings, once home has it. ${OFFLINE_SET_WORDS} Your answers to the three quick questions stay on this phone.`,
+    footnote: `Finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections and asks for the next scene go to home while the app is open. An ask, and how you said a Studio sitting went, leave this phone once home has them. A finished session leaves this phone only when you clear it in Settings, once home has it. ${OFFLINE_SET_WORDS} Your answers to the three quick questions stay on this phone.`,
     clash: null,
     unread: null,
   },
@@ -109,7 +111,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     footnote:
       "Home keeps every revision. This phone keeps the settings and what home hasn't confirmed, and sends while aph is open.",
     clash: (n) =>
-      `${counted(n, "change")} waiting here clash with home's record and aren't shown.`,
+      `${counted(n, "change")} on this phone ${n === 1 ? "clashes" : "clash"} with home's record and ${n === 1 ? "isn't" : "aren't"} shown.`,
     unread:
       "Until home answers, this shows only what this phone hasn't sent yet.",
   },
@@ -146,6 +148,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
         kind: "episodeNotes",
         label: "Notes left on episodes",
       },
+      { kind: "videos", label: "Studio videos for home to make" },
     ],
     waits: waits(
       "voice note, idea, episode note or video",
@@ -155,7 +158,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     partly:
       "Some voice notes are on home. New ones stay on this phone until it is paired again.",
     footnote:
-      "Home keeps every recording and turns it into text for the morning routines. This phone keeps a note until home has it, even after you let it go here.",
+      "Home keeps every recording and turns it into text for the morning routines. This phone keeps a note until home has it, even after you let it go here, and then plays it from home.",
     clash: null,
     unread: null,
   },
@@ -177,6 +180,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
         kind: "prompts",
         label: "What you asked the routine for",
       },
+      { kind: "workSpans", label: "Stretches of work you timed" },
     ],
     waits: waits("item"),
     phoneOnly: `Rust Rounds is only on this phone, and its rounds have no runs from home. ${PAIR}`,
@@ -188,20 +192,20 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     unread: null,
   },
   "app-events": {
-    markLabel: "Where the notes of how recordings ended are kept",
-    title: "How recordings ended, and home",
+    markLabel: "Where the notes of how the app was used are kept",
+    title: "How the app was used, and home",
     rows: [
       {
         kind: "endings",
-        label: "How each recording ended",
+        label: "Notes of how the app was used",
       },
     ],
     waits: waits("note"),
-    phoneOnly: `The notes of how each recording ended are only on this phone. ${PAIR}`,
+    phoneOnly: `The notes of how the app was used are only on this phone. ${PAIR}`,
     partly:
-      "Some notes of how recordings ended are on home. New ones stay on this phone until it is paired again.",
+      "Some notes of how the app was used are on home. New ones stay on this phone until it is paired again.",
     footnote:
-      "Each recording leaves a short note: which screen it was on, whether it was kept, stopped or failed, how long the microphone took to open, how long it ran and how loud it got. Never the sound or what you said. A note leaves this phone once home has it.",
+      "Each recording leaves a short note: which screen it was on, whether it was kept, stopped or failed, how long the microphone took to open, how long it ran and how loud it got. Never the sound or what you said. What the app offers you leaves one too, as does opening or leaving a practice or a screen: which it was, where, when and how you got there, and whether you took it or passed it over, never what was in it. A note leaves this phone once home has it.",
     clash: null,
     unread: null,
   },
@@ -308,6 +312,37 @@ export const REFUSED = {
     "Each stays listed here. To remove a recording for good, delete it where you recorded it.",
 } as const
 
+const countedKind = (
+  n: number,
+  [one, many]: readonly [one: string, many?: string]
+): string => counted(n, one, many)
+
+/** What home didn't take that isn't a recording, said once for each (RFA1). */
+export const REFUSED_RECORDS = {
+  kinds: {
+    shelf: ["kept item"],
+    ideas: ["Studio idea"],
+    episodeNotes: ["note on an episode", "notes on episodes"],
+    videos: ["Studio video"],
+    spans: ["stretch of work", "stretches of work"],
+    jobs: ["entry in your Jobs record", "entries in your Jobs record"],
+    hunches: ["hunch from the shop", "hunches from the shop"],
+    appEvents: [
+      "note of how the app was used",
+      "notes of how the app was used",
+    ],
+  } satisfies Record<RefusedKind, readonly [one: string, many?: string]>,
+  notice: (of: ReadonlyArray<readonly [RefusedKind, number]>): string => {
+    const what = of.map(([kind, n]) =>
+      countedKind(n, REFUSED_RECORDS.kinds[kind])
+    )
+    const n = of.reduce((sum, [, each]) => sum + each, 0)
+    return `Home didn't take ${listed(what)}. ${n === 1 ? "It stays" : "They stay"} on this phone.`
+  },
+  /** The notice's way to what this phone keeps on home. */
+  see: "See what home has",
+} as const
+
 const FIELD_WORDS: ReadonlyMap<string, string> = new Map(
   Object.entries(REFUSED.fields)
 )
@@ -348,7 +383,7 @@ export function refusedLine(refusal: VoiceRefusal): string {
 
 /** Settings' Home server block, once paired: what goes, and when. */
 export const HOME_BLOCK = {
-  lead: "Everything this phone keeps goes to home on its own while the app is open: finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, the Jobs record, voice notes, the Studio ideas you send, the notes you leave on episodes, rounds you paste in Rust Rounds, a note of how each recording ended, and aph while it is open. Rust Rounds also brings home's rounds and their runs here. Nothing leaves this phone until home has read it back. Dragging a page down from its top sends what waits and checks home again.",
+  lead: "Everything this phone keeps goes to home on its own while the app is open: finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, the Jobs record, voice notes, the Studio ideas you send, the notes you leave on episodes, rounds you paste in Rust Rounds, notes of how the app was used, and aph while it is open. Rust Rounds also brings home's rounds and their runs here. Nothing leaves this phone until home has read it back. Dragging a page down from its top sends what waits and checks home again. This phone also tells home its version of the app and how it is running, in names and numbers only: what waits, what home didn't take, what this phone couldn't count or keep, how full it is, which permissions are off and how often something went wrong.",
 } as const
 
 /** The way from Settings to the Cooking page on home's web app (C1163). */
@@ -370,7 +405,7 @@ export const KEPT_ON_HOME = {
     jobs: "The Jobs record",
     voice: "Voice notes",
     "rust-rounds": "Rust Rounds",
-    "app-events": "How each recording ended",
+    "app-events": "How the app was used",
     clock: "Clock",
   } satisfies Record<LaneId, string>,
   neverTitle: "Never sent",
@@ -761,6 +796,14 @@ export function laneView(words: LaneWords, facts: LaneFacts): LaneView {
         "Home's shelf is full, so some kept items didn't fit."
       )
     }
+    if (last.why === "name-taken") {
+      return show(
+        "kept",
+        "refused",
+        "Not all taken",
+        "Your other phone keeps something else under the same name, so what this phone kept there stays here."
+      )
+    }
     if (last.why === "refused") {
       return show(
         "kept",
@@ -790,6 +833,17 @@ export function laneView(words: LaneWords, facts: LaneFacts): LaneView {
       "waiting",
       `${facts.waiting} waiting`,
       `${words.waits(facts.waiting)} on this phone. ${facts.waiting === 1 ? "It goes" : "They go"} to home while the app is open.`
+    )
+  }
+  // Never all clear over what the lane counts as refused (WOR1). The header
+  // warns only as a run ends so, not each time this is read.
+  const refused = Object.values(facts.refused).reduce((sum, n) => sum + n, 0)
+  if (refused > 0) {
+    return show(
+      "kept",
+      "refused",
+      "Not all taken",
+      `Kept on home, but home didn't take ${String(refused)}.`
     )
   }
   if (last === null) {

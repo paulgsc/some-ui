@@ -1,0 +1,14 @@
+{
+  "id": "C2942",
+  "made": "2026-12-23",
+  "by": "owner",
+  "paths": [
+    "server:infra/database-copy/copy.sh"
+  ],
+  "chose": "Asked \"Do you want me to set up a regular second copy of the database on the server's other disk?\", the owner said: \"yes, set up the second copy on the other disk\" (https://github.com/paulgsc/server/issues/1664#issuecomment-8008370769). Asked \"If your database is ever replaced by an empty, older or smaller one, is it OK to keep the previous backup copy past 71 hours, until you remove it yourself?\", they said: \"yes, keep the previous copy until I remove it\" (https://github.com/paulgsc/server/issues/1664#issuecomment-8012145228).",
+  "undo": "Record a call that moves this one, and take the `database-copy` service out of home's compose. What it copied stays in the volume `home-database-copy` until a person removes it.",
+  "refs": [
+    "server#1664",
+    "server#1709"
+  ]
+}

@@ -100,6 +100,34 @@ const AddPasskeyStartedSchema = RegistrationStartedSchema.extend({
   }),
 })
 
+const RunningCounts = z.record(
+  z.string().regex(/^[A-Za-z:-]{1,40}$/),
+  z.number().int().positive()
+)
+
+/** How a phone runs, as it last told home by `PUT /phone/running` (some-ui#4345). */
+const PhoneRunningSchema = z.object({
+  build: z
+    .string()
+    .regex(/^[0-9a-f]{40}$/)
+    .nullable(),
+  /** When that commit was made. */
+  builtAt: z.string().nullable(),
+  waiting: RunningCounts,
+  refused: RunningCounts,
+  uncounted: z.array(z.string()),
+  room: z.object({
+    usedPercent: z.number().int().nullable(),
+    notKept: z.array(z.string()),
+  }),
+  off: z.array(z.string()).nullable(),
+  failures: RunningCounts,
+  /** How many names home didn't know, when there were some. */
+  leftOut: z.number().int().positive().optional(),
+  /** The UTC day the report last changed. */
+  changedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+})
+
 /** One paired phone as its owner sees it (server `PhoneView`). */
 const PhoneViewSchema = z.object({
   /** base64url of 16 random bytes (C496). */
@@ -118,6 +146,8 @@ const PhoneViewSchema = z.object({
   renewedAt: z.number().int(),
   /** ms since the epoch. */
   expiresAt: z.number().int(),
+  /** Absent for a phone that has told home nothing of it. */
+  running: PhoneRunningSchema.optional(),
 })
 
 const PhonesViewSchema = z.object({ phones: z.array(PhoneViewSchema) })

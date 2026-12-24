@@ -1,0 +1,24 @@
+{
+  "id": "C2910",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "server:migrations/20261224000100_create_game_feed_state.up.sql",
+    "server:crates/db/game_feed/src/standing.rs",
+    "server:apps/servers/file_host/docs/game-feed.md"
+  ],
+  "chose": "Before the full ESPN answers go, home keeps one row of about 100 bytes per summary: status, snap to come, weather, play count, teams and kickoff. With the play log that is all any reader takes of one, so a bite weeks late matches as fully. Each row carries the version of the reading that made it. Once the full answers go it becomes impossible to read anything else ESPN said at that moment (win probability, box score, leaders, odds) or to rebuild the play log from the answers; a play value not read today could be filled in only from each game's final.",
+  "options": [
+    "keep this small row per summary (chosen)",
+    "keep the full answers: 18 GB, growing",
+    "keep only the answers in windows around bites home already has: a bite that arrives later loses its moment",
+    "accept weaker matching for late bites"
+  ],
+  "gray": "The rows become the only copy of what they hold, and what they leave out is gone for good once a later change deletes the answers. The store grows without end by design, under a 64 MiB ceiling that warns and never deletes.",
+  "undo": "While the full answers are held, take out the code that writes and reads the table, then drop it: the answers can be read again. Once they are gone it cannot be undone.",
+  "refs": [
+    "server#1668",
+    "server#1689",
+    "#4250"
+  ]
+}

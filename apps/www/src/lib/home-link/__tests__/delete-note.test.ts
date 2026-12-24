@@ -10,6 +10,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 let pairedNow = true
 let busy = false
+/** The home paired with; the phone is paired anew while the first answers. */
+let pairedWith = "home-a"
 let answers: Array<HomeAnswer | Error> = []
 const asked: Array<[string, string]> = []
 /** Whether the tap's run holds the link. */
@@ -34,6 +36,7 @@ vi.mock("@/lib/home-link", () => ({
       try {
         const value = await run((method, path) => {
           asked.push([method, path])
+          pairedWith = "home-b"
           const next = answers.shift() ?? new Error("no answer")
           return next instanceof Error
             ? Promise.reject(next)
@@ -45,6 +48,7 @@ vi.mock("@/lib/home-link", () => ({
       }
     },
   }),
+  pairing: (): unknown => ({ kind: "paired", id: pairedWith }),
 }))
 
 const { deleteNotes, deletePath } = await import("@/lib/home-link/delete-note")
@@ -52,10 +56,18 @@ const { deleteNotes, deletePath } = await import("@/lib/home-link/delete-note")
 beforeEach(() => {
   pairedNow = true
   busy = false
+  pairedWith = "home-a"
   answers = []
   asked.length = 0
+  came.length = 0
   heard.length = 0
 })
+
+/** Each answer as it came, and how many had been asked by then. */
+const came: Array<readonly [string, number, string | null]> = []
+const hear = (id: string, _answer: unknown, under: string | null): void => {
+  came.push([id, asked.length, under])
+}
 
 describe("My data's delete through the link (MD3)", () => {
   it("names the note in the path", () => {
@@ -66,7 +78,7 @@ describe("My data's delete through the link (MD3)", () => {
     const gone = { status: 200, body: "{}" }
     const kept = { status: 409, body: "{}" }
     answers = [gone, kept]
-    await expect(deleteNotes(["t1", "t2"], settled)).resolves.toEqual({
+    await expect(deleteNotes(["t1", "t2"], settled, hear)).resolves.toEqual({
       kind: "answered",
       answers: [
         { id: "t1", answer: gone },
@@ -85,7 +97,9 @@ describe("My data's delete through the link (MD3)", () => {
   it("ends the run at a request that fails, sending none after it", async () => {
     const gone = { status: 200, body: "{}" }
     answers = [gone, new Error("no answer"), gone]
-    await expect(deleteNotes(["t1", "t2", "t3"], settled)).resolves.toEqual({
+    await expect(
+      deleteNotes(["t1", "t2", "t3"], settled, hear)
+    ).resolves.toEqual({
       kind: "answered",
       answers: [
         { id: "t1", answer: gone },
@@ -94,22 +108,25 @@ describe("My data's delete through the link (MD3)", () => {
       ],
     })
     expect(asked).toHaveLength(2)
+    // Each is heard before the next is asked, so an app closed part way
+    // knows what home had deleted (DHG1).
+    expect(came).toEqual([["t1", 1, "home-a"]])
   })
 
   it("sends nothing unpaired or busy, and says unreachable when nothing answers", async () => {
     pairedNow = false
-    await expect(deleteNotes(["t1"], settled)).resolves.toEqual({
+    await expect(deleteNotes(["t1"], settled, hear)).resolves.toEqual({
       kind: "unpaired",
     })
     pairedNow = true
     busy = true
-    await expect(deleteNotes(["t1"], settled)).resolves.toEqual({
+    await expect(deleteNotes(["t1"], settled, hear)).resolves.toEqual({
       kind: "busy",
     })
     expect(asked).toEqual([])
     busy = false
     answers = [new Error("no answer")]
-    await expect(deleteNotes(["t1"], settled)).resolves.toEqual({
+    await expect(deleteNotes(["t1"], settled, hear)).resolves.toEqual({
       kind: "unreachable",
     })
     expect(heard.map((each) => each.kind)).toEqual([

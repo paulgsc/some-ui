@@ -1,4 +1,5 @@
 /** @vitest-environment node */
+import { PLACES } from "@some-ui/core-utils"
 import type { LibraryTake } from "@some-ui/soundbites"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
@@ -14,6 +15,8 @@ import {
   homeNoteOf,
   needsEvery,
 } from "@/lib/my-data/model"
+
+import { PLACE, read, WORD } from "./places"
 
 const NOW = new Date("2026-11-02T12:00:00Z")
 
@@ -46,7 +49,8 @@ const note = (over: Partial<PhoneNote> & { id: string }): PhoneNote => ({
   of: "studio",
   at: "2026-11-01T09:00:00.000Z",
   bytes: 100,
-  place: "going",
+  word: WORD.going,
+  keeps: "leaving",
   ...over,
 })
 
@@ -158,25 +162,26 @@ describe("the overview", () => {
   it("counts a recording once: home's when home holds it, this phone's when not yet", () => {
     const view = overviewOf(
       READ,
-      [
-        note({ id: "held", place: "home", bytes: 999 }),
+      read([
+        note({ id: "held", word: WORD.has, bytes: 999 }),
         note({ id: "going", bytes: 300 }),
-        note({ id: "only", place: "phone", of: "lens", bytes: 50 }),
-        note({ id: "refused", place: "refused", of: "lens", bytes: 10 }),
-      ],
+        note({ id: "only", word: WORD.phone, of: "lens", bytes: 50 }),
+        note({ id: "refused", word: WORD.refused, of: "lens", bytes: 10 }),
+      ]),
       NOW
     )
     expect(view.homeBytes).toBe(11_000)
     expect(view.phoneBytes).toBe(360)
     expect(view.recordings).toBe(8)
-    expect(view.where).toEqual({
+    expect(view.places).toEqual({
+      checking: 0,
+      gone: 0,
+      phone: 3,
+      sent: 0,
+      both: 1,
       home: 4,
-      aside: 1,
-      going: 1,
-      refused: 1,
-      phone: 1,
-      unknown: 0,
     })
+    expect(view.aside).toBe(1)
     expect(
       view.kinds.map((k) => [k.of, k.notes, k.bytes, k.phoneOnly])
     ).toEqual([
@@ -186,10 +191,70 @@ describe("the overview", () => {
     ])
   })
 
+  it("splits every recording by place, adding up to the whole, whatever home and this phone say (#4348)", () => {
+    const homes: ReadonlyArray<HomeReading> = [
+      READ,
+      { kind: "unreachable" },
+      { kind: "unpaired" },
+    ]
+    const notes = [
+      note({ id: "held", word: WORD.has }),
+      note({ id: "stuck", word: WORD.has, keeps: null }),
+      note({ id: "going", of: "lens" }),
+      note({ id: "unread", of: "lens", word: WORD.unread }),
+    ]
+    for (const home of homes)
+      for (const phone of [
+        null,
+        read(),
+        read(notes),
+        read(notes, ["studio"]),
+      ]) {
+        const view = overviewOf(home, phone, NOW)
+        expect(Object.values(view.places).reduce((n, m) => n + m, 0)).toBe(
+          view.recordings
+        )
+      }
+    // With no word of home's, what is here is still said to be on both.
+    const away = overviewOf({ kind: "unreachable" }, read(notes), NOW)
+    expect(away.places).toMatchObject({ both: 2, phone: 1, checking: 1 })
+    expect(away.overstay).toBe(1)
+  })
+
+  it("counts one here whose sound home lost as this phone's alone, and nothing for one not here, which home lists no more (#4328, HLS1)", () => {
+    // Home put back from an older backup: neither is on its list.
+    const lost = note({ id: "lost", word: { says: "lost" } })
+    const view = overviewOf(READ, read([lost]), NOW)
+    expect(view.places).toMatchObject({ gone: 0, phone: 1, home: 5 })
+    expect(view.recordings).toBe(6)
+    expect(view.phoneBytes).toBe(lost.bytes)
+  })
+
+  it("never says only on home while this phone couldn't read its recordings, or that one (#4348)", () => {
+    expect(overviewOf(READ, read([], ["all"]), NOW).places).toMatchObject({
+      checking: 5,
+      home: 0,
+    })
+    const one = note({ id: "a", word: WORD.has, unreadable: true })
+    expect(overviewOf(READ, read([one]), NOW).places).toMatchObject({
+      checking: 1,
+      home: 4,
+    })
+  })
+
+  it("never says only on home while the store that may have a copy isn't open (#4348)", () => {
+    const { places } = overviewOf(READ, read([], ["studio"]), NOW)
+    expect(places).toMatchObject({ checking: 3, home: 2, both: 0 })
+    expect(overviewOf(READ, null, NOW).places).toMatchObject({
+      checking: 5,
+      home: 0,
+    })
+  })
+
   it("keeps a kind's earliest recording as its since, wherever it is", () => {
     const view = overviewOf(
       READ,
-      [note({ id: "old", at: "2026-08-01T09:00:00.000Z" })],
+      read([note({ id: "old", at: "2026-08-01T09:00:00.000Z" })]),
       NOW
     )
     expect(view.kinds[0]?.since).toBe("2026-08-01T09:00:00.000Z")
@@ -204,20 +269,20 @@ describe("the overview", () => {
     ] as const) {
       const view = overviewOf(
         { kind },
-        [note({ id: "a", place: "phone" })],
+        read([note({ id: "a", word: WORD.phone })]),
         NOW
       )
       expect(view.home).toBe(kind)
       expect(view.homeBytes).toBeNull()
       expect(view.growth).toEqual([])
       expect(view.recordings).toBe(1)
-      expect(view.where).toEqual({
-        home: 0,
-        aside: 0,
-        going: 0,
-        refused: 0,
+      expect(view.places).toEqual({
+        checking: 0,
+        gone: 0,
         phone: 1,
-        unknown: 0,
+        sent: 0,
+        both: 0,
+        home: 0,
       })
     }
   })
@@ -306,10 +371,10 @@ describe("a kind's list", () => {
       "game",
       "game",
       { kind: "unreachable" },
-      [
-        note({ id: "r", of: "game", place: "refused", refused }),
-        note({ id: "g", of: "game", place: "going", refused }),
-      ],
+      read([
+        note({ id: "r", of: "game", word: WORD.refused, refused }),
+        note({ id: "g", of: "game", word: WORD.going, refused }),
+      ]),
       NOW
     )
     expect(
@@ -370,11 +435,11 @@ describe("a kind's list", () => {
       "studio",
       "studio",
       listed,
-      [
-        note({ id: "on-home", place: "home", at: "2026-10-20T09:00:00.000Z" }),
+      read([
+        note({ id: "on-home", word: WORD.has, at: "2026-10-20T09:00:00.000Z" }),
         note({ id: "going", at: "2026-11-01T09:00:00.000Z" }),
         note({ id: "lens", of: "lens" }),
-      ],
+      ]),
       NOW
     )
     expect(view.items).toEqual([
@@ -384,7 +449,8 @@ describe("a kind's list", () => {
         at: "2026-11-01T09:00:00.000Z",
         arrivedAt: null,
         bytes: 100,
-        where: "going",
+        place: PLACE.going,
+        aside: false,
         plays: "here",
         durationMs: null,
         heard: { kind: "notYet" },
@@ -399,7 +465,12 @@ describe("a kind's list", () => {
         at: "2026-10-20T09:00:00.000Z",
         arrivedAt: "2026-10-20T09:01:00.000Z",
         bytes: 3_000,
-        where: "home",
+        place: {
+          at: "both",
+          since: "2026-10-20T09:01:00.000Z",
+          keeps: "leaving",
+        },
+        aside: false,
         plays: "here",
         durationMs: 42_000,
         heard: { kind: "words", text: "first words", cut: true },
@@ -414,7 +485,8 @@ describe("a kind's list", () => {
         at: "2026-10-15T09:00:00.000Z",
         arrivedAt: "2026-10-15T09:01:00.000Z",
         bytes: 2_000,
-        where: "home",
+        place: { at: "home", since: "2026-10-15T09:01:00.000Z" },
+        aside: false,
         plays: "home",
         durationMs: 3_000,
         heard: { kind: "silent" },
@@ -429,7 +501,8 @@ describe("a kind's list", () => {
         at: "2026-10-10T09:00:00.000Z",
         arrivedAt: "2026-10-10T09:01:00.000Z",
         bytes: 3_000,
-        where: "aside",
+        place: { at: "home", since: "2026-10-10T09:01:00.000Z" },
+        aside: true,
         plays: "none",
         durationMs: null,
         heard: { kind: "notYet" },
@@ -465,7 +538,7 @@ describe("a kind's list", () => {
         ],
       },
     }
-    const gone = kindOf("interview", "interview", home, [], NOW).items[0]
+    const gone = kindOf("interview", "interview", home, read(), NOW).items[0]
     expect(gone).toMatchObject({
       plays: "none",
       deletable: false,
@@ -475,7 +548,7 @@ describe("a kind's list", () => {
       "interview",
       "interview",
       home,
-      [note({ id: "middle", of: "interview", place: "home" })],
+      read([note({ id: "middle", of: "interview", word: WORD.has })]),
       NOW
     ).items[0]
     expect(here).toMatchObject({
@@ -489,14 +562,14 @@ describe("a kind's list", () => {
       "studio",
       "studio",
       listed,
-      [note({ id: "on-home", at: "2026-10-20T09:00:00.000Z" })],
+      read([note({ id: "on-home", at: "2026-10-20T09:00:00.000Z" })]),
       NOW
     )
     expect(view.notes).toBe(3)
-    expect(view.items.map((item) => [item.id, item.where])).toEqual([
-      ["on-home", "home"],
+    expect(view.items.map((item) => [item.id, item.place.at])).toEqual([
+      ["on-home", "both"],
       ["let-go", "home"],
-      ["aside", "aside"],
+      ["aside", "home"],
     ])
   })
 
@@ -520,7 +593,7 @@ describe("a kind's list", () => {
     expect(home.kind === "read" ? home.kept.notes : null).toEqual([
       expect.objectContaining({ id: "older", deletable: false }),
     ])
-    expect(kindOf("studio", "studio", home, [], NOW).items).toEqual([
+    expect(kindOf("studio", "studio", home, read(), NOW).items).toEqual([
       expect.objectContaining({
         id: "older",
         deletable: false,
@@ -532,13 +605,13 @@ describe("a kind's list", () => {
   })
 
   it("leaves out a list home gave for another kind", () => {
-    const view = kindOf("studio", "lens", listed, [], NOW)
+    const view = kindOf("studio", "lens", listed, read(), NOW)
     expect(view.items).toEqual([])
     expect(view.notes).toBe(3)
   })
 
   it("is empty for a kind there is none of", () => {
-    expect(kindOf("jobs", "jobs", READ, [], NOW)).toMatchObject({
+    expect(kindOf("jobs", "jobs", READ, read(), NOW)).toMatchObject({
       notes: 0,
       items: [],
     })
@@ -615,7 +688,7 @@ describe("home's whole list (C2779)", () => {
       null,
       null,
       { kind: "read", kept },
-      [note({ id: "a" }), note({ id: "here", of: "lens" })],
+      read([note({ id: "a" }), note({ id: "here", of: "lens" })]),
       NOW,
       undefined,
       { notes }
@@ -626,9 +699,76 @@ describe("home's whole list (C2779)", () => {
       ["here", "lens"],
     ])
     expect(view.whole).toBe(true)
-    expect(kindOf(null, null, { kind: "read", kept }, [], NOW).whole).toBe(
+    expect(kindOf(null, null, { kind: "read", kept }, read(), NOW).whole).toBe(
       false
     )
+  })
+
+  it("lists in each place just as many as the overview counts there, where home and this phone say the same of each (#4348)", () => {
+    const words: ReadonlyArray<PhoneNote["word"]> = [
+      ...Object.values(WORD),
+      { says: "lost" },
+    ]
+    // `a`, which home lists, and one it doesn't, of its kind and of another.
+    const heres = words.flatMap((word) => [
+      ...(word.says === "has"
+        ? [[note({ id: "a", word })]]
+        : [
+            [note({ id: "x", word })],
+            [note({ id: "x", word, of: "lens" })],
+            [note({ id: "a", word: WORD.has }), note({ id: "x", word })],
+          ]),
+    ])
+    // Left out, since the two can disagree until #4370: one this phone was
+    // told home has, that home doesn't list, and one home lists, that this
+    // phone never heard it took.
+    // One this phone couldn't read, on home or not.
+    heres.push(
+      [note({ id: "a", word: WORD.has, unreadable: true })],
+      [note({ id: "x", unreadable: true })]
+    )
+    for (const home of [
+      { kind: "read", kept },
+      { kind: "unreachable" },
+    ] satisfies ReadonlyArray<HomeReading>)
+      for (const phone of [
+        ...heres.map((mine) => read(mine)),
+        ...heres.map((mine) => read(mine, ["soundbite"])),
+        read(),
+        read([], ["studio"]),
+        read([], ["all"]),
+        null,
+      ]) {
+        const { places } = overviewOf(home, phone, NOW)
+        const { items } = kindOf(null, null, home, phone, NOW, undefined, {
+          notes,
+        })
+        for (const at of PLACES)
+          expect(
+            items.filter(({ place }) => place.at === at).length,
+            `${at}: ${JSON.stringify(phone)}`
+          ).toBe(places[at])
+      }
+  })
+
+  it("never lets home's list overrule newer word on this phone: one it doesn't name keeps its row, as this phone last heard (#4348)", () => {
+    // Taken home after the list in hand was read, whose counts still add up.
+    const home: HomeReading = { kind: "read", kept }
+    const since = "2026-12-24T09:00:00.000Z"
+    const phone = read([note({ id: "x", word: { says: "has", since } })])
+    expect(overviewOf(home, phone, NOW).places.both).toBe(1)
+    for (const of of [null, "studio"] as const) {
+      const view = kindOf(of, of, home, phone, NOW, undefined, { notes })
+      expect(view.items.find(({ id }) => id === "x")?.place).toEqual({
+        at: "both",
+        since,
+        keeps: "leaving",
+      })
+    }
+    // With the list short of some, it is counted among this phone's copies.
+    const some = kindOf(null, null, home, phone, NOW)
+    expect(some.items).toEqual([])
+    expect(some.copies.map(({ id }) => id)).toEqual(["x"])
   })
 
   it("lists nothing deleted since it was read, and never calls that whole", () => {
@@ -644,7 +784,7 @@ describe("home's whole list (C2779)", () => {
         kind: "read",
         kept: { ...kept, kinds: [{ ...kind, notes: 1 }], notes: [left] },
       },
-      [],
+      read(),
       NOW,
       undefined,
       every
@@ -659,7 +799,7 @@ describe("home's whole list (C2779)", () => {
         kind: "read",
         kept: { ...kept, kinds: [{ ...kind, notes: 3 }], notes: [left] },
       },
-      [],
+      read(),
       NOW,
       undefined,
       {
@@ -673,8 +813,13 @@ describe("home's whole list (C2779)", () => {
   it("is not whole while home's side isn't known", () => {
     for (const home of ["reading", "unreachable", "busy", "older"] as const)
       expect(
-        kindOf("studio", "studio", { kind: home }, [note({ id: "x" })], NOW)
-          .whole
+        kindOf(
+          "studio",
+          "studio",
+          { kind: home },
+          read([note({ id: "x" })]),
+          NOW
+        ).whole
       ).toBe(false)
   })
 })

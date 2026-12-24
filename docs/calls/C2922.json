@@ -1,0 +1,16 @@
+{
+  "id": "C2922",
+  "made": "2026-12-23",
+  "by": "owner",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/kinds.ts",
+    "some-ui:apps/www/src/lib/home-link/home-copy.ts"
+  ],
+  "chose": "The owner (2026-12-23, by voice, quoted on #4277), verbatim: \"we somehow managed to transform server-side state into client-side state, so that we had one, the server-side is actually the true global store that manages state, but somehow we duplicated that to client-side, and now client-side stores some state that is automatically out of sync. This is also the same smell behind why the two phones aren't in sync, because they reinvent client-side state even though the actual true store is a database on the server. [...] once the server is updated, therefore they agree because the server has that data. Yet instead what they do is they independently maintain their client-side storage, and the client-side storage is the source of truth, which is upside down.\" And the same day, on recordings (quoted on #4276): \"is it the case that sometimes we might want to cache some things so that we have it when you're outside the home network? Yes, but not a lot. And it's a fast in, fast out pattern that cycles out. It's like there's only so many slots, not very many, and it cycles out. You only keep the last K not many, but again, if something is home, then it's not kept on the phone. This is across the application\".",
+  "undo": "Record a call that moves this one, on the owner's word.",
+  "refs": [
+    "#4277",
+    "#4276",
+    "#4050"
+  ]
+}

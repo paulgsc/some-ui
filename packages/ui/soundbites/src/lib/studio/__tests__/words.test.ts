@@ -193,21 +193,14 @@ describe("Studio's words", () => {
 
   it("say what frees room when the phone is full: home holding the takes, as the owner chose (LG1, HF11)", () => {
     const { full, noRoom } = STUDIO_WORDS.notice
-    const { choices, driveHasIt } = STUDIO_WORDS.letGo
+    const { driveHasIt } = STUDIO_WORDS.letGo
     expect(full("home", 0)).toMatch(/wasn't kept/)
     expect(full("home", 0)).toMatch(/once home holds them/)
     expect(full("home", 0)).not.toMatch(/Drive/)
     expect(full("home", 0)).toMatch(/the room they held is free/)
-    // What fills it waits on the choice, and the words name it.
-    expect(noRoom(null, 2)).toMatch(/Home has 2 takes .*waiting on your choice/)
-    expect(noRoom(null, 2)).toContain(choices.home)
-    expect(noRoom(null, 2)).toContain(choices.drive)
     expect(noRoom("drive", 1)).toContain(`tap “${driveHasIt}”`)
-    // Before any take waits, the choice isn't on Start yet, and the words say when it is.
-    expect(noRoom(null, 0)).toMatch(/you choose when/)
-    expect(noRoom(null, 0)).toMatch(
-      /Start offers that choice once home holds a take/
-    )
+    // With no choice made, a take leaves as under "home".
+    expect(noRoom(null, 2)).toBe(noRoom("home", 2))
     // Under "drive", a take leaves on the owner's tap, never on its own.
     expect(noRoom("drive", 0)).toContain(`tap “${driveHasIt}”`)
     expect(noRoom("drive", 0)).not.toMatch(/Drive both/)

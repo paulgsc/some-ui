@@ -83,7 +83,6 @@ const SESSION = sessionRecord({
   updatedAt: "2026-10-18T10:00:00.000Z",
 })
 
-// The phone's build, which carries the pages the sheet's rows open.
 vi.mock("@/lib/build-profile", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   hasAudience: (audience: string): boolean => audience === "apk",
@@ -113,7 +112,7 @@ vi.mock("@/lib/home-link/credential", () => ({
 }))
 vi.mock("@/lib/home-link/going", () => ({
   readPhone: (): Promise<unknown> =>
-    Promise.resolve({ local: [SESSION], kept: [] }),
+    Promise.resolve({ local: [SESSION], kept: [], cached: [] }),
   logGoing: (): Promise<Array<never>> => Promise.resolve([]),
   studioGoing: (): Promise<unknown> =>
     Promise.resolve({ sittings: [], reports: [] }),
@@ -126,6 +125,8 @@ vi.mock("@/lib/home-link/going", () => ({
   lensGoing: (): Promise<unknown> =>
     Promise.resolve({ going: [], onPhone: () => true }),
   koreanGoing: (): Promise<unknown> =>
+    Promise.resolve({ going: [], onPhone: () => true }),
+  koreanWaiting: (): Promise<unknown> =>
     Promise.resolve({ going: [], onPhone: () => true }),
 }))
 vi.mock("@/lib/jobs", () => ({
@@ -250,7 +251,7 @@ describe("Practice's sharing mark", () => {
     await act(() => Promise.resolve())
     expect(home.sent).toEqual([])
     fireEvent.click(mark())
-    expect(screen.getAllByText("Only on this phone")).toHaveLength(4)
+    expect(screen.getAllByText("Only on this phone")).toHaveLength(5)
     expect(
       screen.getAllByText(/Pair this phone with home in Settings/).length
     ).toBeGreaterThan(0)
@@ -411,14 +412,18 @@ describe("the Jobs record's mark", () => {
 })
 
 /** aph's store, kept on home with two changes waiting, or on this phone with `entries` entries. */
-function aphStore(onPhone = false, entries = 0): AphStore & { moved: number } {
+function aphStore(
+  onPhone = false,
+  entries = 0,
+  refused: Extract<AphWhere, { kind: "home" }>["refused"] = []
+): AphStore & { moved: number } {
   let where: AphWhere = onPhone
     ? { kind: "device" }
     : {
         kind: "home",
         pulled: false,
-        unsent: 2,
-        refused: [],
+        unsent: refused.length > 0 ? refused.length : 2,
+        refused,
         hidden: 0,
         edits: 0,
       }
@@ -560,6 +565,18 @@ describe("aph's mark", () => {
     expect(read).not.toHaveBeenCalled()
   })
 
+  it("marks what home didn't take, with no all clear and no warning (WOR1)", async () => {
+    home.answer = (): Promise<{ status: number; body: string }> =>
+      Promise.resolve({ status: 200, body: "{}" })
+    await mountAph(aphStore(false, 0, [{ id: "b", why: "no" }]))
+    await waitFor(() =>
+      expect(howOf(mark(/Where aph is kept/))).toBe("refused")
+    )
+    const line = "Kept on home, but home didn't take 1."
+    expect(mark(/Where aph is kept/).getAttribute("aria-label")).toContain(line)
+    expect(screen.queryByText(line)).toBeNull()
+  })
+
   it("says home was busy, not a failure, when home is busy", async () => {
     home.answer = (): Promise<{ status: number; body: string }> =>
       Promise.resolve({ status: 429, body: "" })
@@ -582,12 +599,14 @@ async function pull(): Promise<ReadonlyArray<string>> {
   return unread
 }
 
-/** What the drain sent since `from`: the shell's ask of `/compat` is not a lane's. */
+const RUNNING = "/api/v1/phone"
+
+/** What the drain sent since `from`: the shell's ask of `/compat` and its report of how the phone runs are not a lane's. */
 const sentSince = (from: number): Array<string> =>
   home.sent
     .slice(from)
     .map((call) => new URL(call.url).pathname.split("/").slice(0, 4).join("/"))
-    .filter((path) => path !== "/compat")
+    .filter((path) => path !== "/compat" && path !== RUNNING)
 
 describe("a pull (PULL3)", () => {
   it("is up to date when home answers every lane, which take the one link in turn", async () => {
@@ -639,16 +658,31 @@ describe("a pull (PULL3)", () => {
       Promise.resolve({ status: 503, body: "" })
     await mount()
     await waitFor(() => expect(howOf(mark())).toBe("failed"))
-    // The watch's first runs, each one request home fails, are over.
-    await waitFor(() => expect(new Set(sentSince(0)).size).toBe(3))
+    // The watch's first runs, each step one request home fails, are over.
+    await waitFor(() => expect(new Set(sentSince(0)).size).toBe(6))
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     const before = home.sent.length
     const { PULL_HOME } = await import("@/lib/home-link/words")
     expect(await pull()).toEqual([PULL_HOME.what])
-    // One run each: Practice's sessions, the Jobs record, Rust Rounds'.
-    expect(sentSince(before).sort()).toEqual(
-      ["/api/v1/jobs", "/api/v1/rust-rounds", "/api/v1/sessions"].sort()
-    )
+    // One run each, and each step of it asked once, however the one before it
+    // failed (STEP1): Practice's sessions, then home's paces and
+    // tally of read aloud (KPT1); the Jobs record, its runs and its
+    // briefs, then the interview weeks; Rust Rounds' rounds, then its weeks.
+    const asked = home.sent
+      .slice(before)
+      .map(({ url }) => new URL(url).pathname.replace("/api/v1", ""))
+      .filter((path) => path !== "/compat" && !path.startsWith("/phone/"))
+    expect(asked[0]).toMatch(/^\/sessions\//)
+    expect(asked.slice(1)).toEqual([
+      "/korean/pace",
+      "/korean/tally",
+      "/jobs",
+      "/jobs/runs",
+      "/jobs/briefs",
+      "/interview-weeks",
+      "/rust-rounds",
+      "/rust-weeks",
+    ])
     expect(howOf(mark())).toBe("failed")
   })
 
@@ -661,6 +695,10 @@ describe("a pull (PULL3)", () => {
     expect(await pull()).toEqual([PULL_HOME.what])
     // The pull lets the hold go: one try finds no answer, and holds the rest.
     expect(sentSince(before)).toHaveLength(1)
+    // How the phone runs is never what looks for home (#4345).
+    expect(
+      home.sent.slice(before).filter(({ url }) => url.includes(RUNNING))
+    ).toEqual([])
     expect(howOf(mark())).toBe("no-answer")
   })
 
