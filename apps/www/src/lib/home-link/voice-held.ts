@@ -85,8 +85,8 @@ export function voiceKept(id: string): TakeKept {
   const where = kept.of(id)
   // Another home's word, or not known to be this one's: no cap may trust it.
   if (where.place === "home" && !wordStands(state)) return { place: "unknown" }
-  // Home holds it, and answered it has no sound for it (OHS1).
-  if (where.place === "home" && homeLacksSound(id))
+  // Home answered it has no sound for it (OHS1), so it isn't held (HLS1).
+  if (where.place === "phone" && homeLacksSound(id))
     return { ...where, soundless: true }
   if (where.place !== "going") return where
   // Going home only on a paired phone; on this phone, saying nothing of

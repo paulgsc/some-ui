@@ -1,0 +1,22 @@
+{
+  "id": "C2911",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/reconcile/prune.rs",
+    "server:apps/servers/file_host/docs/game-feed.md"
+  ],
+  "chose": "The prune keeps every scoreboard for now, and every summary home could not parse; the rest of C2904's rule for summaries stands. Before it gives a list, the dry run checks every saved summary against its kept row and what the play log told by then. The list ends with a code: its time and a hash of exactly the answers that would go, with the versions of the reading and the engine. A run that fails has none, and a delete is bound to one.",
+  "options": [
+    "keep every scoreboard, and check every summary (chosen)",
+    "keep each day's first and last scoreboard and those near a bite, as C2904 first had it",
+    "keep the weather and the week of each scoreboard in a small row too"
+  ],
+  "gray": "It leaves 0.42 GB of the 18 in place, against the owner's 'everything is thrown away other than the things I generated', because a bite said with no game named is placed from them, however late it comes, and they hold the weather.",
+  "undo": "Before anything is deleted: keep a small row of what placing and matching read of each scoreboard, make them read it, then let scoreboards go in prune.rs, and in any refusal the tables hold. An answer that has gone does not come back.",
+  "refs": [
+    "server#1668",
+    "server#1694"
+  ],
+  "moves": "C2904"
+}

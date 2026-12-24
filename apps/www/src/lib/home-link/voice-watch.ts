@@ -112,8 +112,12 @@ export function watchVoiceNotes(): () => void {
     }),
     // What home holds moved: each row says so.
     phoneVoiceHome().subscribe(tellWhereKept),
-    // Home answered whether it has a note's sound (OHS1).
-    onHomeSound(tellWhereKept),
+    // Home answered whether it has a note's sound (OHS1): one it lacks, still
+    // here, goes to it again (HLS1).
+    onHomeSound(() => {
+      tellWhereKept()
+      copySoon()
+    }),
     // The pairing read, or a new one: what home holds is known now.
     homeLink().subscribe(() => {
       tellWhereKept()

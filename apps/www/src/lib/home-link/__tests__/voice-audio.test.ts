@@ -15,6 +15,8 @@ let pairedWith = "home-a"
 let pairedNowOr: () => unknown = () => null
 /** What the voice record says home A holds. */
 let holding: ReadonlyArray<string> = ["r3"]
+/** What it says home A held and has no sound for (HLS1). */
+let lost: Readonly<Record<string, null>> = {}
 /** Runs as a request waits in the link, before it is sent. */
 let parked: () => void = () => undefined
 let answer: HomeAnswer | Error | null = { status: 404, body: "" }
@@ -48,7 +50,17 @@ vi.mock("@/lib/home-link", () => ({
 
 vi.mock("@/lib/voice-home", () => ({
   phoneVoiceHome: (): unknown => ({
-    getSnapshot: () => ({ pairing: "home-a", held: holding }),
+    getSnapshot: () => ({ pairing: "home-a", held: holding, lost }),
+    heardSound: (id: string, pairing: string, has: boolean): void => {
+      if (pairing !== "home-a") return
+      if (has) {
+        if (id in lost) holding = [...holding, id]
+        lost = {}
+      } else if (holding.includes(id)) {
+        holding = holding.filter((each) => each !== id)
+        lost = { ...lost, [id]: null }
+      }
+    },
   }),
 }))
 
@@ -174,7 +186,7 @@ describe("a note's audio back from home (RR6)", () => {
     expect(homeLacksSound("r3")).toBe(true)
     // One whose copy still waits here: home has it once it is sent.
     await askAudio("waits")
-    holding = ["r3", "waits"]
+    holding = ["waits"]
     expect(homeLacksSound("waits")).toBe(false)
     // Paired with a home not known to hold it: nothing is said of it.
     pairedWith = "home-b"

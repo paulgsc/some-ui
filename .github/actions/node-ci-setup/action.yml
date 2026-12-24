@@ -4,7 +4,7 @@ description: "Nix, the frozen pnpm install of the workspace, and optionally the 
 # different flags (#1618). check:workflows fails an inline `pnpm install` in a
 # workflow without a `Why not node-ci-setup:` line above its step.
 #
-# pr.yml's four Node jobs (node-checks, node-lint, node-test, node-e2e) take
+# pr.yml's node-checks, node-lint, node-test and node-e2e take
 # the default, which also builds the affected packages; they check out with
 # `fetch-depth: 2`, because that build diffs against HEAD^1. Every other
 # caller builds what it needs itself and passes `build: none`. The caller

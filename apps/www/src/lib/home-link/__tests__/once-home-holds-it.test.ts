@@ -110,13 +110,16 @@ vi.mock("@/lib/voice-home", () => ({
     getSnapshot: (): unknown => ({
       ...INITIAL_VOICE_HOME,
       pairing: fakes.recorded,
-      held: fakes.held,
+      // One home lost the sound of is held no more (HLS1).
+      held: fakes.held.filter((id) => !fakes.lacked.includes(id)),
+      lost: Object.fromEntries(fakes.lacked.map((id) => [id, null])),
     }),
     owe: (): boolean => true,
     drop: (): void => undefined,
     keeping: { answered: (): void => undefined },
     follow: (): void => undefined,
     settled: (): boolean => true,
+    goStraight: (): void => undefined,
     subscribe: () => (): void => undefined,
   }),
 }))
@@ -422,6 +425,23 @@ it.each([
     expect(lensTakesDesk.held()).toBe(40)
   }
 )
+
+it("HLS1: a let-go under way stops for one home answers it has no sound for, and starts again without it", async () => {
+  await backlog()
+  tellWhereKept()
+  letGoHeld()
+  // Home answers while each store is still reading its shelf.
+  const lost = DESKS.map(({ db }) => `${db}-0`)
+  fakes.lacked = lost
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(await stillHere()).toEqual(expect.arrayContaining(lost))
+  letGoHeld()
+  await vi.waitFor(async () => {
+    expect([...(await stillHere())].sort()).toEqual(
+      [...EXPECTED, ...lost].sort()
+    )
+  })
+})
 
 describe("LG1: a removal that fails (AUL1)", () => {
   it("tries a scene note's again only on home's next word, never in a loop", async () => {

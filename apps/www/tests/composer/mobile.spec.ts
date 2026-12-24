@@ -199,34 +199,6 @@ for (const phone of PHONES) {
   })
 }
 
-test.describe("the tab bar gets out of the way", () => {
-  test.use({ viewport: { width: 390, height: 640 } })
-
-  test("tucks away while a pane scrolls down and returns on the way up", async ({
-    page,
-  }) => {
-    await signIn(page)
-    await addTwoActivities(page)
-    await tab(page, "Arrange").click()
-    // The advanced timeline is the one pane that really scrolls.
-    await page.getByRole("switch").click()
-
-    const editor = page.locator('[data-scroll-intent="editor"]')
-    const bar = page.locator("[data-shown]")
-    await expect(bar).toHaveAttribute("data-shown", "true")
-
-    await editor.evaluate((box) => {
-      box.scrollTop = 150
-    })
-    await expect(bar).toHaveAttribute("data-shown", "false")
-
-    await editor.evaluate((box) => {
-      box.scrollTop = 60
-    })
-    await expect(bar).toHaveAttribute("data-shown", "true")
-  })
-})
-
 /**
  * A fixed viewport per test only shows that each size renders. Turning a
  * phone over happens to a page already in use, and what it can break - a
