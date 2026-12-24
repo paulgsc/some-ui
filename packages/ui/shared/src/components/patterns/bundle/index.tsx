@@ -398,8 +398,10 @@ const CardBody = <K extends BundleKind>({
             onPlay={(take) => dispatch({ type: "play", take })}
             onRedo={() => dispatch({ type: "tap", item })}
             onLetGo={
-              // An item whose every take is kept offers none to let go (C783).
+              // An item whose every take is kept offers none to let go (C783),
+              // and a first take that is kept isn't offered (C560).
               spec.keepsEvery?.(answers) !== true &&
+              !machine.isKeptFirst(state, item) &&
               view.current.some((row) => row.unsent)
                 ? (): void => dispatch({ type: "askDelete", item })
                 : undefined
@@ -607,10 +609,10 @@ export type BundleReviewProps<K extends BundleKind> = Parts<K> & {
   redoes?: (item: K["item"]) => boolean
   /** Under the answers, above Send: where home is, the way to pairing. */
   beforeSend?: ReactNode
-  /** Send's label. */
-  send: string
+  /** Send's label; absent where the spec `sendsItself`, which has no Send. */
+  send?: string
   /** What Send still needs, said; null when nothing. */
-  needs: ReactNode
+  needs?: ReactNode
 }
 
 /** An answer's take rows, offering Let go only for a take still waiting on this phone (RR22). */
@@ -630,7 +632,15 @@ const ReviewRows = ({
 export const BundleReview = <K extends BundleKind>(
   props: BundleReviewProps<K>
 ): JSX.Element => {
-  const { machine, state, takes, snapshot, dispatch, words } = props
+  const {
+    machine,
+    state,
+    takes,
+    snapshot,
+    dispatch,
+    words,
+    needs = null,
+  } = props
   return (
     <div className="flex flex-col gap-4">
       {props.header}
@@ -642,13 +652,15 @@ export const BundleReview = <K extends BundleKind>(
         >
           {state.playAll === null ? words.review.playAll : words.review.stopAll}
         </Button>
-        <Button
-          variant="secondary"
-          className="text-destructive"
-          onClick={() => dispatch({ type: "askDeleteAll" })}
-        >
-          {words.review.deleteAll}
-        </Button>
+        {machine.spec.sendsItself !== true && (
+          <Button
+            variant="secondary"
+            className="text-destructive"
+            onClick={() => dispatch({ type: "askDeleteAll" })}
+          >
+            {words.review.deleteAll}
+          </Button>
+        )}
       </div>
       <ol className="flex flex-col gap-3">
         {machine.spec.items.map((item) => {
@@ -675,7 +687,7 @@ export const BundleReview = <K extends BundleKind>(
                     // An item whose every take is kept offers none to let go (C783).
                     machine.spec.keepsEvery?.(
                       machine.answersOf(state, item)
-                    ) === true
+                    ) === true || machine.isKeptFirst(state, item)
                       ? undefined
                       : (): void => dispatch({ type: "askDelete", item })
                   }
@@ -725,14 +737,18 @@ export const BundleReview = <K extends BundleKind>(
         })}
       </ol>
       {props.beforeSend}
-      <Button
-        size="lg"
-        disabled={props.needs !== null}
-        onClick={() => dispatch({ type: "send" })}
-      >
-        {props.send}
-      </Button>
-      {props.needs !== null && <Notice>{props.needs}</Notice>}
+      {props.send !== undefined && (
+        <>
+          <Button
+            size="lg"
+            disabled={needs !== null}
+            onClick={() => dispatch({ type: "send" })}
+          >
+            {props.send}
+          </Button>
+          {needs !== null && <Notice>{needs}</Notice>}
+        </>
+      )}
       <BundleNoticeLine
         notice={state.notice}
         onDismiss={() => dispatch({ type: "noticeDismissed" })}
