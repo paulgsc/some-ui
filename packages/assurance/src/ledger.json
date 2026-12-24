@@ -5940,6 +5940,19 @@
       "family": "what-is-kept"
     },
     {
+      "store": "phone:reflections-home-copy",
+      "class": "cache",
+      "growth": "bounded: the written reflections home holds that this phone lacks (HOME-STATE HS5, some-ui#4050; lib/home-link/reflections-copy over lib/home-link/home-copy, localStorage some-ui:reflections-home-copy), never this phone's own nor one let go here, each as home gave it (GET /routine/reflections, its newest 1,000 a read); at most 512 KiB of JSON (`COPIES.reflections`), the ones said longest ago let go past it.",
+      "horizon": "grows by what home gives until the byte bound; what it lets go stays on home; gone whole when anything else the phone keeps has no other room",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:reflections-let-go",
+      "class": "record",
+      "growth": "bounded: LET_GO_KEPT = 1,000 of the written reflections its person let go on this phone, each its id and when it was said, about 85 bytes, never its text (`some-ui:reflections-let-go`), so home's copy doesn't bring it back here (C2877). Past them the one said longest ago is forgotten: home gives its newest 1,000 (REFLECTIONS_LISTED), so that one could show again only where some of the 1,000 never reached this home, and be let go again.",
+      "family": "what-is-kept"
+    },
+    {
       "store": "phone:reflections-shared",
       "class": "telemetry",
       "growth": "bounded: SHARED_LIMIT = 50 marks; \"old ones may fall off\".",
@@ -8703,7 +8716,9 @@
             "some-ui:apps/www/src/lib/home-link/round-log-copy.ts",
             "some-ui:apps/www/src/lib/home-link/work-weeks-copy.ts",
             "some-ui:apps/www/src/lib/study-sessions/home.ts",
-            "some-ui:apps/www/src/lib/shelf-home/index.ts"
+            "some-ui:apps/www/src/lib/shelf-home/index.ts",
+            "some-ui:apps/www/src/lib/home-link/reflections-copy.ts",
+            "some-ui:apps/www/src/lib/home-link/soundbite-notes.ts"
           ]
         },
         {

@@ -92,6 +92,25 @@ it("asks home as a session's own page opens, and lets one deleted there go from 
   await waitFor(() => expect(result.current).toBeNull())
 })
 
+it("opens nothing at the address of a session let go here, whose id home has too (C2875)", async () => {
+  vi.stubEnv("VITE_DEVICE_BACKEND", "true")
+  link.state = { kind: "paired", id: "p2" }
+  const gone = finished("gone", "2026-12-23T09:00:00.000Z")
+  link.sessions = [gone, finished("other", "2026-12-23T10:00:00.000Z")]
+  const { rememberSent, readSent, sessionsHeld } =
+    await import("@/lib/home-link/sent")
+  rememberSent(localStorage, readSent(localStorage, "p2"), {
+    sessions: sessionsHeld([gone]),
+  })
+  const { useHomeStudySession } = await import("@/lib/study-sessions")
+  const { result } = renderHook(() => [
+    useHomeStudySession("home-gone"),
+    useHomeStudySession("home-other"),
+  ])
+  await waitFor(() => expect(result.current[1]?.name).toBe("other"))
+  expect(result.current[0]).toBeNull()
+})
+
 const OWN: ReadonlyArray<SessionRecord> = []
 
 it("keeps a session let go here gone when the pairing is read after the list, and shows the rest", async () => {

@@ -140,9 +140,10 @@ quotes.
   card, footage included) and in a line that asks with nothing else on screen, and is gone at
   every card or picture (a question asked over one too) and in every other line, so nothing covers what the owner acts on (C2673). A
   guide with no card keeps its cast throughout.
-- **Mochi hides behind a cover for the owner's own takes only in sports:** the tackling dummy
-  (C1674), when the episode says `genre: "playoff-delta"`. No other genre has a cover, nor has
-  an episode that names none (C1675, C2960).
+- **The picture says whose voice it is.** While the owner's own recording plays, Mochi is in the
+  water with the tank; the copy of their voice is the plain Mochi (the owner, 2026-12-23: "water
+  for my real voice works", C2958). A sports episode (`genre: "playoff-delta"`) keeps Mochi behind
+  the tackling dummy for their recordings (C1674, C2960).
 - **The owner's app footage plays behind motivating moments only:** the opening, the owner's
   turns about why the app matters, and the part about the app as a whole. Footage comes from
   `podcast/backgrounds` on Drive: its `index.json` (schema `podcast.backgrounds/1`,
@@ -206,7 +207,9 @@ sending it:
 - every owner span ends on a complete thought;
 - no moderator line answers anything;
 - every agent claim names what it measured;
-- every synthetic line was heard back and matches.
+- every synthetic line was heard back and matches;
+- its script was reviewed before it was voiced, and every finding answered ("The review", under
+  "Explainer essays"): the podcast stage refuses one that wasn't.
 
 ## Explainer essays
 
@@ -215,8 +218,9 @@ project has become (#4119). The owner is the app's architect, decision maker and
 doesn't work at the level of the code, and text prompts let the project grow faster than they
 can know it. The essay is a deliberate slow-down. It is the same family as the essays above,
 recorded by the same `record:conversation-script` podcast stage, with three differences the
-owner chose on 2026-12-22: no takes of the owner's, two voices in place of three, and audio
-only unless it's a guide ("The look", below).
+owner chose on 2026-12-22: no takes of the owner's unless they ask to be heard in it (as for the
+Grafana guide's intro, 2026-12-23, #4225), two voices in place of three, and audio only unless
+it's a guide ("The look", below).
 
 The owner's own words for every rule below are on #2980, in the comments of 2026-12-21 and
 2026-12-22: the three situations
@@ -306,6 +310,8 @@ The owner's pick on 2026-12-22 ("version D" of the voice bake-off in
 - **The owner's voice** (`sp`): Chatterbox's copy of the owner, made from a short span of one
   of their takes. It asks what the owner would ask ("what's that, and why does it matter?")
   and says the owner's lines, written the way the owner talks.
+- **The owner themselves** (`mo`), only where they gave a recording for it: a span of one of their
+  takes, in their own recorded voice ("Making one", below).
 
 Which take and which span is `podcast/reference/cast.json` in Drive (`podcast.cast/1`), read at
 run time; the repo names nothing of the owner's voice. The take's md5 is read from Drive on
@@ -382,7 +388,7 @@ audio only and ignores a turn's `card`.
 ### Making one
 
 `pnpm --filter www record:explainer --episode <episode.json> --script <script.json> --work
-<dir outside the checkout> --name <name-vN>` goes from the script to an mp3 on CPU
+<dir outside the checkout> --name <name-vN> --review <review.json>` goes from the script to an mp3 on CPU
 (`apps/www/tests/record/explainer.ts`; its Python half and pinned packages are
 `packages/video-render/essay-voice/`). `.claude/skills/explainer-essay/SKILL.md` is the order
 a session follows, from the request to the file in Drive.
@@ -391,17 +397,65 @@ a session follows, from the request to the file in Drive.
   {chapter, sub}]}`, numbered over said lines only; `card` (a guide's `pause` card, "The look") is
   drawn only with `--video`, and `rest` is the silence before a line, in ms. Aim for 2 to 4
   minutes, about 300 to 550 words; one that has to start from nothing takes what it needs.
+- **The owner's own recordings** are played by a turn of its own, `{n, who: "mo", take, fromMs,
+  toMs, shown?, card?}`: the take by its file's name, and the span of it, in ms. Name each take in
+  the episode's `takes` and pass their folder as `--takes`, `<take>.m4a` each. Every
+  recording of the owner's is such a turn, in the podcast as much as the video: never a kept `sp`
+  line, which skips what follows. Give the recording as it is but for a sniff that stands alone
+  between two phrases, which is silenced in a copy, its timing kept: the recorder denoises it, trims its quiet ends, shortens long silences, plays it 1.2
+  times as fast and levels it with the other voices (`conditionTake`). A silence after it is the
+  next line's `rest`, where that line isn't a recording too. One script may hold both these and `sp` lines, the copy of their voice.
 - **The retelling, before the voice.** A fresh agent told nothing about the repo reads the
   script once and retells it: each term, the story, what to do and why. Reword whatever it
   can't retell or got wrong, and ask another. It costs a minute; a voiced line costs more.
 - **The episode** is `{title (at most 60 characters), topic (the goal in the owner's words),
-  sources: ["paulgsc/some-ui@<the sha you checked>"], date, at, takes: []}`.
+  sources: ["paulgsc/some-ui@<the sha you checked>"], date, at, takes: [], genre?}`.
 - **Every line is heard back** with faster-whisper, and the recorder prints each line whose
   words differ from what was heard. Reword and run again any near-miss that changes the
   meaning ("car in Settings" heard as "current settings"); only the reworded lines are said
   again. Leave one that doesn't ("were" heard as "are"), or that differs only in spelling.
 - **Delivery** is the mp3, the notes (`.md`) and the script, in Drive `podcast/<episode>/`,
   per the Drive SOP (`.claude/skills/drive-sop/SKILL.md`).
+
+### The review
+
+Every essay's script is reviewed before any of its lines is voiced, while a cut costs nothing. The owner,
+2026-12-24, on keeping it for every essay after a first trial: "Yes and all three, especially the
+essay check. I think we failed to run them on some of the videos that are already on YouTube, but
+it's fine." What they asked it to catch, in their words, is on #4291: the same thing said again,
+a run-on with nothing small to keep, time that doesn't pay its rent, a purpose or promise that
+isn't clear or isn't kept, and time spent on the essay's own making.
+
+- **The plan comes from the goal, before the script.** It names the goal, what the essay sets out
+  to do, and about 12 questions, half of them a new case rather than recall, each with the facts
+  that answer it and how many are needed (`EssayReviewPlanSchema`,
+  `packages/video-render/src/essay-review.ts`). Questions written from the script only find that
+  the script says what it says.
+- **`review:essay` runs it** (`apps/www/tests/record/review-essay.ts`). Fresh small models hear
+  nothing, a quarter from the start, the middle or the end, or all of it, and answer. A larger
+  model marks the answers without being told what was heard. Others read the whole script and flag
+  what repeats, says too much at once, is about the essay itself, leaves the subject or could go.
+  Others say what they took it to be for after a minute, and whether it did what it set out to.
+  It reads a recording of the owner's (a `mo` turn) by its `shown` words or its hearing: run
+  `record:explainer` once without `--review`, which hears the takes and stops, and pass the folder
+  it prints as `--heard`.
+- **Rent** is what a quarter taught over what the whole taught, with what a listener who heard
+  nothing knew taken off. A quarter near 1 means the rest added nothing the questions can see. The
+  same script's scores move by about 0.1 from one run to the next, so read a smaller gap as none.
+- **A finding is what three of five say,** or what the scores show. Each is answered in the
+  review's file: `cut`, `changed`, or `kept` and why. Kept is a real answer: the review can't
+  tell a line someone chose, or a story or a breath, from one that doesn't pay.
+- **The recorders hold it** (C2986). `record:explainer` refuses before it voices a line, and
+  `record:conversation-script`'s podcast stage, whose lines were voiced beforehand, before it lays
+  one: a script with no review, with a finding nobody answered, or with more than 15% of its words
+  new since. A line reworded for the voice, moved or cut needs no new review. They trust what the
+  file says: whether an answer is true is the maker's to hold.
+- **What it can't do.** The listeners are models: they don't tire or lose the thread, so they are
+  weak evidence on a run-on, and they hear no voice, sound or picture. They can't say what is
+  missing, or that a command isn't one the owner uses. In its trial, on two versions of one essay,
+  it found the one run-on the owner had marked and none of the three things they wanted added;
+  and padding moved no score, so only the markers can see it. A reading is one datum. The owner's
+  ear decides.
 
 ### Known snags
 

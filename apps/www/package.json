@@ -36,7 +36,8 @@
     "record:pages": "tsx tests/record/pages.ts",
     "record:preview": "tsx tests/record/preview.ts",
     "record:report": "tsx tests/record/report.ts",
-    "record:short": "tsx tests/record/short.ts"
+    "record:short": "tsx tests/record/short.ts",
+    "review:essay": "tsx tests/record/review-essay.ts"
   },
   "dependencies": {
     "@capacitor-community/sqlite": "^8.1.1",

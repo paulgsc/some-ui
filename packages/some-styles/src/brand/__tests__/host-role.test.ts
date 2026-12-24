@@ -65,7 +65,11 @@ describe("each character's roles", () => {
       const looks: Readonly<
         Record<
           string,
-          { theme: string; costume: ReadonlyArray<string>; prop?: string }
+          {
+            theme: string
+            costume: ReadonlyArray<string>
+            prop?: string
+          }
         >
       > = ROLE_LOOKS[who]
       expect(Object.keys(looks)).toEqual([...rolesOf(who)])

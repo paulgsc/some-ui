@@ -36,9 +36,9 @@ export const ReflectButton = ({
 }): JSX.Element => {
   const [open, setOpen] = useState(false)
   useEffect(() => (open ? hold() : undefined), [open, hold])
-  const { kept } = useReflections()
+  const { read } = useReflections()
   // One recorded again or set aside is kept, but not the session's (D2, D3).
-  const count = kept.filter(
+  const count = read.filter(
     (r) => r.sessionId === sessionId && inView(r)
   ).length
 

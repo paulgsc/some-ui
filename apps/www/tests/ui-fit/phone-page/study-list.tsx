@@ -78,6 +78,24 @@ function keepReflections(): void {
       text: "The particles in the second passage kept tripping me, and I read every sentence twice before it landed.",
     },
   })
+  // Typed on another phone, on a session this one doesn't have.
+  const held = [
+    "The shop scene went well. I ordered without looking anything up, and she understood me the first time.",
+    "Too fast tonight.",
+  ].map((text, n) => ({
+    id: `fit-elsewhere-${String(n)}`,
+    sessionId: "another-phone",
+    createdAt: `2026-12-1${String(8 - n)}T09:00:00.000Z`,
+    atMs: null,
+    body: { kind: "text", text },
+  }))
+  const nothing = (): void => undefined
+  reflections.fromHome({
+    held: () => held,
+    subscribe: () => nothing,
+    watch: () => nothing,
+    sweep: () => true,
+  })
 }
 
 const routed = (Screen: () => JSX.Element): (() => JSX.Element) => {

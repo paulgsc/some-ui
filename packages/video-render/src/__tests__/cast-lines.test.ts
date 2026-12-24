@@ -29,6 +29,13 @@ describe("castDuring: the cast while a line is said", () => {
     )
   })
 
+  it("puts Mochi in the water for the owner's own take where there is no cover, and never otherwise (C2958)", () => {
+    for (const { genre, voice, asking } of family)
+      expect(castDuring(voice, asking, genre)[0].role).toBe(
+        voice === "owner" && genre !== "playoff-delta" ? "diver" : undefined
+      )
+  })
+
   it("has only the one who says the line speak, and each feel what it does then", () => {
     const during = (voice: CastVoice, asking: boolean): ReadonlyArray<string> =>
       castDuring(voice, asking, "cards-essay").map(

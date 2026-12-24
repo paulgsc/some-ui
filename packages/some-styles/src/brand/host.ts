@@ -88,7 +88,9 @@ import {
   tintAt,
   type Cover,
   type RoleOf,
+  type Stage,
 } from "./host-role"
+import { afloat, stageLayers, type StageLayers } from "./host-stage"
 import { TIN_OWLET_EMOTIONS } from "./host-tin-owlet"
 
 /** The host's characters: Tin Bird and Mochi, and no other. */
@@ -429,11 +431,20 @@ export function placedBox(area: Area, shot: Shot, placement: Placement): Area {
   }
 }
 
-/** Whether a beat sits in a bubble: a corner, at a medium or long shot, with a frame (C1548). */
+/** The stage a beat's role plays on, if any: only Mochi has a role with one. */
+const stageOn = (beat: Beat): Stage | undefined =>
+  beat.character === "mochi"
+    ? roleLookOf("mochi", beat.role ?? "default").stage
+    : undefined
+
+/**
+ * Whether a beat sits in a bubble: a corner, at a medium or long shot, with
+ * a frame (C1548); or, on a stage, any shot, since the bubble holds it.
+ */
 const framed = (beat: Beat): boolean =>
-  beat.shot !== "close-up" &&
-  beat.placement !== "center" &&
-  (beat.frame ?? "circle") !== "none"
+  (beat.frame ?? "circle") !== "none" &&
+  (stageOn(beat) !== undefined ||
+    (beat.shot !== "close-up" && beat.placement !== "center"))
 
 // ---- The host at a moment ----
 
@@ -658,6 +669,7 @@ const RING: {
     coach: "#e8452c",
     fan: "#f0782c",
     presenter: "#3b4fd8",
+    diver: "#48c3d6",
   },
   "tin-owlet": {
     default: "#8fa3b8",
@@ -852,6 +864,7 @@ function drawingOf(
   motion: string,
   bubble: number,
   beat: Beat,
+  stage: StageLayers | null = null,
   idPrefix: string = `host-${beat.character}`
 ): CastNode {
   const body = plainNodes(nodes, { ground: "none", glow: false })
@@ -883,6 +896,9 @@ function drawingOf(
     ]),
     el("path", { d, fill: "#141e45", opacity: num(bubble) }),
     el("g", { "clip-path": `url(#${clip})` }, [
+      ...(stage === null
+        ? []
+        : [el("g", { opacity: num(bubble) }, stage.under)]),
       el(
         "g",
         {
@@ -890,6 +906,9 @@ function drawingOf(
         },
         [inner]
       ),
+      ...(stage === null
+        ? []
+        : [el("g", { opacity: num(bubble) }, stage.over)]),
     ]),
     el("path", {
       d,
@@ -908,9 +927,11 @@ const svgText = (drawing: CastNode): string => textOf([drawing])
 const coverOn = (beat: Beat): Cover | undefined =>
   beat.character === "mochi" ? beat.cover : undefined
 
-/** Whether one beat arrives from another, or cuts: a change of character or of cover cuts. */
+/** Whether one beat arrives from another, or cuts: a change of character, of cover or of stage cuts. */
 const sameStage = (a: Beat, b: Beat): boolean =>
-  a.character === b.character && coverOn(a) === coverOn(b)
+  a.character === b.character &&
+  coverOn(a) === coverOn(b) &&
+  stageOn(a) === stageOn(b)
 
 /** Where the host is drawn, how solid, and how much of its bubble shows. */
 type Placed = {
@@ -1204,6 +1225,19 @@ function runWordsOf(
   return words
 }
 
+/** What is said over beat `i`'s run on its stage, so a breath outlives a change of shot. */
+function saidOn(
+  beats: ReadonlyArray<Beat>,
+  i: number
+): ReadonlyArray<HeardWord> {
+  const { from, to } = runBounds(
+    beats,
+    i,
+    (b, here) => stageOn(b) === stageOn(here)
+  )
+  return runWordsOf(beats, from, to)
+}
+
 /** One empty list for a beat that says nothing, so the living layer's merge (`conversationOf`) is kept once per beat, not made again every frame. */
 const NO_WORDS: ReadonlyArray<never> = []
 
@@ -1244,10 +1278,23 @@ export function hostAt(
   const motion = `${playTransform(live.play)} translate(${num(live.body.dx)} ${num(live.body.dy)}) translate(48 88) rotate(${num(live.body.rot)}) scale(${num(live.body.sx)} ${num(live.body.sy)}) translate(-48 -88)`
   const exposure = exposureOf(beats, i, seed, tMs)
   const cover = coverOn(beat)
+  const on = stageOn(beat)
+  const stage =
+    on === undefined
+      ? null
+      : stageLayers(on, seed, tMs, saidOn(beats, i), `host-${beat.character}`)
   // Behind a cover the breath and motion move the character alone, never its cover.
   const drawing =
     exposure === null || cover === undefined
-      ? drawingOf(drawn, box.width, breathOf(seed, tMs), motion, bubble, beat)
+      ? drawingOf(
+          drawn,
+          box.width,
+          breathOf(seed, tMs),
+          on === undefined ? motion : `${afloat(on, seed, tMs)} ${motion}`,
+          bubble,
+          beat,
+          stage
+        )
       : drawingOf(
           behindCover(
             cover,
@@ -1260,7 +1307,8 @@ export function hostAt(
           "",
           "",
           bubble,
-          beat
+          beat,
+          stage
         )
   return {
     beat,

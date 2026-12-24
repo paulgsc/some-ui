@@ -1,3 +1,4 @@
+import type { JSX } from "react"
 import { PLACE_WORDS } from "@some-ui/core-utils"
 import { COLLECTION_WORDS } from "@some-ui/shared"
 import type { NoRoom, PatternTake, Player } from "@some-ui/voice-capture"
@@ -13,6 +14,7 @@ import { HEAR_AGAIN_WORDS } from "@soundbites/lib/hear-again/words"
 import type { LibraryRead, LibraryTake } from "@soundbites/lib/library/model"
 import type {
   LibraryAbout,
+  LibraryNoted,
   LibraryOnPhone,
   LibraryPhone,
   LibraryStations,
@@ -21,6 +23,7 @@ import type {
 } from "@soundbites/lib/library/runtime"
 import { LIBRARY_WORDS } from "@soundbites/lib/library/words"
 import { STUDIO_WORDS } from "@soundbites/lib/studio/words"
+import type { SoundbiteNoted } from "@soundbites/lib/types"
 import {
   createMemoryHistory,
   createRootRoute,
@@ -353,6 +356,74 @@ describe("Takes on home (ST32)", () => {
       about,
       stations,
     }
+
+    it("says of a soundbite what its phone noted beside it, once home gives it (HS5)", async () => {
+      const bite = (id: string): LibraryTake => ({
+        ...TAKE,
+        id,
+        of: "soundbite",
+        ref: "direct",
+      })
+      const bites: LibraryRead = {
+        kind: "read",
+        page: {
+          takes: [bite("b1"), bite("b2")],
+          total: 2,
+          matched: null,
+          by: "newest",
+        },
+      }
+      let notes: ReadonlyMap<string, SoundbiteNoted> = new Map()
+      const listeners = new Set<() => void>()
+      const noted: LibraryNoted = {
+        subscribe: (listener) => {
+          listeners.add(listener)
+          return () => listeners.delete(listener)
+        },
+        getSnapshot: () => notes,
+      }
+      const library = (compartment: "soundbite" | "scene"): JSX.Element => (
+        <TakeLibrary
+          ports={{
+            home: home({ takes: () => Promise.resolve(bites) }),
+            player: quietPlayer,
+            noted,
+          }}
+          pair={null}
+          compartment={compartment}
+        />
+      )
+      const { unmount } = render(library("soundbite"))
+      await settle()
+      expect(screen.getAllByText(/^Recorded on Soundbites · /)).toHaveLength(2)
+      act(() => {
+        notes = new Map([
+          [
+            "b1",
+            {
+              recordedAt: "2026-11-04T10:00:00.000Z",
+              context: {
+                source: "reminder",
+                lastSessionAt: "2026-11-01T10:00:00.000Z",
+                openSessions: 2,
+              },
+            },
+          ],
+        ])
+        for (const listener of listeners) listener()
+      })
+      expect(
+        screen.getByText(
+          /^From a reminder · 3 days since a session · 2 open · /
+        )
+      ).toBeInTheDocument()
+      expect(screen.getAllByText(/^Recorded on Soundbites · /)).toHaveLength(1)
+      unmount()
+      // Asked for only where soundbites are listed.
+      render(library("scene"))
+      await settle()
+      expect(listeners.size).toBe(0)
+    })
 
     it("opens on a tile per kind and one for all, each with its count", async () => {
       render(
