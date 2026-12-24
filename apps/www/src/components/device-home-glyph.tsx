@@ -77,8 +77,13 @@ const LaneMark = ({ lane }: { lane: Lane }): JSX.Element => {
   const { run, pairing, view, sendNow } = useLaneView(lane)
   const [open, setOpen] = useState(false)
   const words = WORDS[lane.id]
+  // Warned of only as a send ends so. What stays refused after, or in a send
+  // that ends well around it (aph's), is on the mark alone (C2977).
+  const settled = view.how === "refused" && run.last?.kind !== "failed"
   const trouble =
-    view.how !== null && HOW_TROUBLE.has(view.how) ? view.line : null
+    view.how !== null && HOW_TROUBLE.has(view.how) && !settled
+      ? view.line
+      : null
 
   return (
     <>

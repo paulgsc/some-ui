@@ -193,7 +193,8 @@ export const voiceLane: Lane = {
         episodeNotes: notes.held.size,
       },
       refused: {
-        voice: state.refused.length,
+        // One tried again waits again, so it is no longer refused (WOR1).
+        voice: state.refused.filter(({ retrying }) => retrying !== true).length,
         ideas: sent.refused,
         episodeNotes: notes.refused.size,
       },
