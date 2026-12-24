@@ -1,0 +1,14 @@
+{
+  "id": "C2972",
+  "made": "2026-12-23",
+  "by": "owner",
+  "paths": [
+    "some-ui:docs/conversation-essays.md",
+    "some-ui:.claude/skills/explainer-essay/SKILL.md"
+  ],
+  "chose": "\"And then finally, we shouldn't be adversarial when it comes to having the video essays being made in a Claude session. In fact, in many ways, it's better if they're made in a Claude session. That reduces friction. And so, yes, we want to launch some things in main, and maybe even some things on home, not just a drive, on the home box, I mean, or the mailbox or whatever. But for now, we should just say on main, we're just landing almost those things that are purely architecturally and purely abstract and can survive random granular cases. We want to stay away from landing anything granular and just accepting that those are necessarily Claude sessions.\" (By voice.)",
+  "undo": "A later owner call that moves this one.",
+  "refs": [
+    "#2980"
+  ]
+}
