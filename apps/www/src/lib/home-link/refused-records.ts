@@ -42,13 +42,17 @@ const KINDS: ReadonlyArray<RefusedKind> = [
   "hunches",
 ]
 
-/** Of `kind`, the ids of what is kept here that home didn't take. */
+/** Of `kind`, what is kept here that home didn't take, each by what no other of its kind is ever called. */
 function refusedOf(kind: RefusedKind): ReadonlyArray<string> {
   const storage = localStorageOrNull()
   const under = pairing()
   switch (kind) {
     case "shelf": {
-      return Object.keys(heldUnder(storage, under)?.refused ?? {})
+      // Its name can be another lesson's once it is removed, so its bytes'
+      // digest, the entry's first word, says which it is (#4343).
+      return Object.entries(heldUnder(storage, under)?.refused ?? {}).map(
+        ([key, digest]) => `${key} ${digest.split(" ")[0]}`
+      )
     }
     case "ideas": {
       return ideasRefused(storage, under)
