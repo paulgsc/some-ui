@@ -195,6 +195,12 @@ export type StudioState = {
    */
   readonly paired: Paired
   /**
+   * Whether the home paired with now holds a take, as the home link last
+   * said (HP1, #4300): one only an earlier home held isn't on home here, and
+   * offers no "Drive has it".
+   */
+  readonly homeHas: (take: string) => boolean
+  /**
    * A Done for now's close waiting on the take under way, and every write asked
    * for after it, in order, so none runs ahead of that close.
    */
@@ -246,6 +252,8 @@ export function initialStudioState(
     roomBytes: null,
     letGo,
     paired: "unknown",
+    // Until the port says (`takesHome`), what a take's own mark says stands.
+    homeHas: (): boolean => true,
     held: [],
     closed: null,
     filings: [],

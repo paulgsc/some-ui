@@ -84,6 +84,7 @@ async function run(
           refused
         ),
       ready: () => true,
+      note: () => undefined,
       heldBack,
     },
     "p1"

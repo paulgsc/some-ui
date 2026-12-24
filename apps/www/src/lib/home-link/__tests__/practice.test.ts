@@ -604,6 +604,7 @@ describe("Practice's lane, for HF5's records", () => {
         letGoHeldTakes: () => Promise.resolve(0),
         letGoDeletedTakes: () => Promise.resolve(0),
         letGo: () => "home",
+        atHome: (): void => undefined,
         waitingIds: () => [],
         letGoOnDrive: () => Promise.resolve(0),
         sittingKey: (sitting) => sitting.id,

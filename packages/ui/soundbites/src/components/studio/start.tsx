@@ -105,7 +105,9 @@ const LetGoCard = ({
   // With no choice made, a take leaves once home has it (#4276).
   const chosen = state.letGo ?? "home"
   const takes =
-    state.letGo === "drive" && project !== null ? waitingView(project) : []
+    state.letGo === "drive" && project !== null
+      ? waitingView(project, state.homeHas)
+      : []
   return (
     <section
       aria-label={WORDS.letGo.heading}
