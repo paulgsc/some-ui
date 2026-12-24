@@ -545,7 +545,7 @@ export function rememberSent(
   return next
 }
 
-/** Forgets that the home of `pairing` holds sittings `ids`: its list lacks them. */
+/** Forgets that the home of `pairing` holds sittings `ids`: its list lacks them, or they are asked for again. */
 export function forgetSittings(
   storage: Store,
   pairing: string,

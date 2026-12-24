@@ -24,7 +24,7 @@ import type { HomeCopy } from "@/lib/home-link/home-copy"
 import type { Pairing } from "@/lib/home-link/model"
 import { roundLogCopy } from "@/lib/home-link/round-log-copy"
 import { heldSitting, keptCounts } from "@/lib/home-link/rust-kept"
-import { readSent, rememberSent } from "@/lib/home-link/sent"
+import { forgetSittings, readSent, rememberSent } from "@/lib/home-link/sent"
 import type { SittingPorts } from "@/lib/home-link/sittings-let-go"
 import {
   ASKED_A_RUN,
@@ -199,12 +199,17 @@ function phoneWith(
     LOG,
     JSON.stringify({ schema: "some-ui.rust-round-log/1", sessions })
   )
+  remember(storage, held)
+  return storage
+}
+
+/** Home remembered to hold `held`. */
+function remember(storage: KeyedStorage, held: ReadonlyArray<Session>): void {
   rememberSent(storage, readSent(storage, "p1"), {
     roundLog: Object.fromEntries(
       held.map((each) => [each.id, fingerprintOf(sittingItem(each).wire)])
     ),
   })
-  return storage
 }
 
 const ids = (sessions: ReadonlyArray<Session>): ReadonlyArray<string> =>
@@ -464,6 +469,25 @@ describe("home asked again in the run they leave in", () => {
     expect(phone.log()).toEqual(["s1"])
     expect(atHome(phone)).toEqual(["s0"])
     expect(home.held.get("s0")).toBe(text(ahead))
+  })
+
+  it("stays where its home was found to have lost it since it answered, and leaves the next run", async () => {
+    const all = many(2)
+    const phone = launch(phoneWith(all), all)
+    const home = new Home()
+    const { call } = home
+    // Home's list, read before the first was sent again, lacks it.
+    const listed: HomeCall = (method, path, body) => {
+      if (path.endsWith("/s1")) forgetSittings(phone.storage, "p1", ["s0"])
+      return call(method, path, body)
+    }
+    await phone.ask(Object.assign(home, { call: listed }))
+    expect(phone.log()).toEqual(["s0"])
+    expect(atHome(phone)).toEqual(["s1"])
+    remember(phone.storage, all)
+    await phone.ask(new Home())
+    expect(phone.log()).toEqual([])
+    expect([...atHome(phone)].sort()).toEqual(ids(all))
   })
 
   it("stays where it grew while home was asked", async () => {

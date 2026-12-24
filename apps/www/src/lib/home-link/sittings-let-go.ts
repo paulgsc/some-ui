@@ -17,7 +17,8 @@
  * - _Family:_ what home holds of it (this version, an earlier one, a later
  *   one, none, one it refused, another pairing's home, this version once and no longer, being
  *   put back from an older copy) × how home answers as it is asked again (the
- *   same, otherwise, not at all) × what is still to come (an addition
+ *   same, otherwise, not at all, found lost while the run goes on) × what is
+ *   still to come (an addition
  *   the log refused, a card played in this launch, a recording) × what the
  *   kept answer says (all of it, less, nothing heard) × room (some, none) ×
  *   the app closed at any write on the way × how many wait to leave (up to a
@@ -155,13 +156,16 @@ export async function askThenLetGo(
       if (report.forgotten || report.unreachable) break
     }
   } finally {
-    // Together, however the run ended: the log is written once.
+    // Together, however the run ended: the log is written once. One found
+    // lost since it was answered for is forgotten (`./sittings-offer`), and
+    // stays to go again: left, it would never be offered.
     const then = Object.keys(answered).length === 0 ? null : ports()
     if (then !== null)
       letGoSittings({
         ...then,
         homeHolds: (session) =>
-          answered[session.id] === fingerprintOf(sittingItem(session).wire),
+          answered[session.id] === fingerprintOf(sittingItem(session).wire) &&
+          then.homeHolds(session),
       })
   }
   return sentOutcome(report)
