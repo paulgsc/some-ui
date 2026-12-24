@@ -19,9 +19,9 @@ import type { Sent } from "@/lib/home-link/sent"
 const PAIRING = "p1"
 const AT = "2026-11-19T09:40:00.000Z"
 
-const app = vi.hoisted((): { epoch: number; running: boolean } => ({
+const app = vi.hoisted((): { epoch: number; running: string | null } => ({
   epoch: 43,
-  running: false,
+  running: null,
 }))
 
 vi.mock("@some-ui/intent-kit", async (actual) => ({
@@ -52,8 +52,8 @@ vi.mock("@/lib/home-link/index", async (actual) => ({
 }))
 vi.mock("@/lib/home-link/lanes", async (actual) => ({
   ...(await actual<object>()),
-  laneRun: (): unknown => ({
-    getSnapshot: () => ({ running: app.running }),
+  laneRun: ({ id }: { id: string }): unknown => ({
+    getSnapshot: () => ({ running: app.running === id }),
     subscribe: () => (): void => undefined,
   }),
 }))
@@ -113,7 +113,7 @@ function home(takes: boolean): Home {
                 spans: [],
                 open: isOpen ? TABLET : null,
               }
-            : { videos: [], items: [] }
+            : { videos: [], events: [], items: [] }
         )
       }
       wrote.push(path)
@@ -126,6 +126,7 @@ function home(takes: boolean): Home {
       return json(200, {
         change: path.startsWith("/shelf") ? "kept" : "added",
         idea: body,
+        event: body,
         note: body,
         ...(path.startsWith("/rust-work-spans")
           ? { span: spanOf(body, path.endsWith("/start")) }
@@ -135,12 +136,22 @@ function home(takes: boolean): Home {
   }
 }
 
-type Kind = "shelf" | "ideas" | "episodeNotes" | "videos" | "spans"
+type Kind =
+  | "shelf"
+  | "ideas"
+  | "episodeNotes"
+  | "videos"
+  | "spans"
+  | "jobs"
+  | "hunches"
 
 type Launch = {
   readonly practice: Lane
   readonly voice: Lane
   readonly rust: Lane
+  readonly jobs: Lane
+  /** A job found, and a hunch the shop kept for home. */
+  readonly keepJobAndHunch: () => void
   readonly Notice: () => JSX.Element | null
   readonly keepNote: () => void
   readonly keepSpan: (isClosed: boolean) => void
@@ -182,6 +193,10 @@ async function launch(): Promise<Launch> {
     core,
     notice,
     again,
+    jobs,
+    record,
+    jobsHome,
+    shop,
   ] = await Promise.all([
     import("@/lib/home-link/ideas"),
     import("@/lib/home-link/episode-notes"),
@@ -200,6 +215,10 @@ async function launch(): Promise<Launch> {
     import("@some-ui/core-utils"),
     import("@/components/refused-notice"),
     import("@/lib/home-link/refused-again"),
+    import("@/lib/home-link/jobs"),
+    import("@/lib/jobs"),
+    import("@/lib/jobs/home"),
+    import("@/lib/shop-home/outbox"),
   ])
   const storage = core.localStorageOrNull()
   keeping.keepIdeas({
@@ -238,10 +257,66 @@ async function launch(): Promise<Launch> {
     ],
   }
   studio.keepStudio(kept)
+  const practiceRun = (
+    send: HomeCall,
+    going: {
+      kept: Array<{
+        activity: string
+        key: string
+        body: string
+        savedAt: string
+      }>
+      hunches: boolean
+    }
+  ): Promise<HomeExchanged> =>
+    drain.drainHome(send, {
+      sendRemovals: () => Promise.resolve(),
+      read: () =>
+        Promise.resolve({
+          local: [],
+          kept: going.kept,
+        }),
+      logGoing: () => Promise.resolve([]),
+      studioGoing: () => Promise.resolve({ sittings: [], reports: [] }),
+      reflectionsGoing: () => [],
+      letGoHeld: () => undefined,
+      promptsGoing: () => [],
+      letGoHeldPrompts: () => undefined,
+      hunchesGoing: () => (going.hunches ? shop.hunchOutbox.going() : []),
+      hunchesAnswered: shop.hunchOutbox.answered,
+      notesGoing: () => Promise.resolve({ going: [], onPhone: () => true }),
+      holdNotes: () => undefined,
+      lensGoing: () => Promise.resolve({ going: [], onPhone: () => true }),
+      koreanGoing: () => Promise.resolve({ going: [], onPhone: () => true }),
+      pairing: PAIRING,
+      storage,
+    })
   return {
     practice: practice.practiceLane,
     voice: voice.voiceLane,
     rust: rust.rustRoundsLane,
+    jobs: jobs.jobsLane,
+    keepJobAndHunch: (): void => {
+      // Watched for as long as the app is open, as its shell does.
+      jobs.jobsLane.subscribe(() => undefined)
+      practice.practiceLane.subscribe(() => undefined)
+      shop.hunchOutbox.keep("I need a plumber", "r-1")
+      const { log } = record.phoneJobs().getSnapshot().state
+      if (log.length > 0) return
+      record.phoneJobs().record({
+        type: "scout",
+        voice: [],
+        scout: {
+          id: "s1",
+          track: "adjacent",
+          family: "data",
+          postingText: null,
+          url: "https://jobs.example/1",
+          title: "Software engineer",
+          why: "Close to home",
+        },
+      })
+    },
     Notice: notice.RefusedRecordsNotice,
     keepNote: (): void => {
       if (feedback.episodeFeedback.getSnapshot().length > 0) return
@@ -311,29 +386,14 @@ async function launch(): Promise<Launch> {
     }),
     send: {
       shelf: (send: HomeCall): Promise<HomeExchanged> =>
-        drain.drainHome(send, {
-          sendRemovals: () => Promise.resolve(),
-          read: () =>
-            Promise.resolve({
-              local: [],
-              kept: [{ activity: "topik", key: "k", body: "[]", savedAt: AT }],
-            }),
-          logGoing: () => Promise.resolve([]),
-          studioGoing: () => Promise.resolve({ sittings: [], reports: [] }),
-          reflectionsGoing: () => [],
-          letGoHeld: () => undefined,
-          promptsGoing: () => [],
-          letGoHeldPrompts: () => undefined,
-          hunchesGoing: () => [],
-          hunchesAnswered: () => undefined,
-          notesGoing: () => Promise.resolve({ going: [], onPhone: () => true }),
-          holdNotes: () => undefined,
-          lensGoing: () => Promise.resolve({ going: [], onPhone: () => true }),
-          koreanGoing: () =>
-            Promise.resolve({ going: [], onPhone: () => true }),
-          pairing: PAIRING,
-          storage,
+        practiceRun(send, {
+          kept: [{ activity: "topik", key: "k", body: "[]", savedAt: AT }],
+          hunches: false,
         }),
+      hunches: (send: HomeCall): Promise<HomeExchanged> =>
+        practiceRun(send, { kept: [], hunches: true }),
+      jobs: (send: HomeCall): Promise<HomeExchanged> =>
+        jobsHome.exchangeJobs(record.phoneJobs().keeping, send),
       ideas: (send: HomeCall): Promise<HomeExchanged> =>
         ideas.sendIdeas(ideas.phoneIdeas(storage, PAIRING), send),
       episodeNotes: (send: HomeCall): Promise<HomeExchanged> =>
@@ -352,7 +412,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
-  app.running = false
+  app.running = null
 })
 
 const KINDS: ReadonlyArray<Kind> = [
@@ -361,6 +421,8 @@ const KINDS: ReadonlyArray<Kind> = [
   "episodeNotes",
   "videos",
   "spans",
+  "jobs",
+  "hunches",
 ]
 const LANE = {
   shelf: "practice",
@@ -368,6 +430,8 @@ const LANE = {
   episodeNotes: "voice",
   videos: "voice",
   spans: "rust",
+  jobs: "jobs",
+  hunches: "practice",
 } as const satisfies Record<Kind, keyof Launch>
 
 describe.each(KINDS)("RFA1: %s home refused", (kind) => {
@@ -375,6 +439,7 @@ describe.each(KINDS)("RFA1: %s home refused", (kind) => {
     const phone = await launch()
     phone.keepNote()
     phone.keepSpan(true)
+    phone.keepJobAndHunch()
     return phone
   }
 
@@ -391,6 +456,9 @@ describe.each(KINDS)("RFA1: %s home refused", (kind) => {
     const lane = phone[LANE[kind]]
     const asked = vi.fn()
     const stop = lane.subscribe(asked)
+    // The stores a watch reads as it starts.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    asked.mockClear()
     const before = lane.revision()
     await phone.hear(44)
     expect(asked).toHaveBeenCalled()
@@ -465,7 +533,7 @@ describe.each(KINDS)("RFA1: %s home refused", (kind) => {
 describe("RFA1", () => {
   it("asks no lane when nothing was refused, or the version is the same", async () => {
     const phone = await launch()
-    const lanes = [phone.practice, phone.voice, phone.rust]
+    const lanes = [phone.practice, phone.voice, phone.rust, phone.jobs]
     const stops = lanes.map((lane) => lane.subscribe(() => undefined))
     // The stores a watch reads as it starts.
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -575,6 +643,25 @@ describe("RFA1", () => {
     expect(phone.memory().rustSpans["a/close"]).toBe("held")
   })
 
+  it("tells a lane watched only after home was heard", async () => {
+    const first = await launch()
+    first.keepJobAndHunch()
+    await first.hear(43)
+    await first.send.jobs(home(false).send)
+    await first.send.hunches(home(false).send)
+
+    const phone = await launch()
+    await phone.hear(44)
+    phone.keepJobAndHunch()
+    const takes = home(true)
+    await phone.send.jobs(takes.send)
+    await phone.send.hunches(takes.send)
+    expect(takes.wrote).toEqual([
+      expect.stringMatching(/^\/jobs\/events\//),
+      "/phrases/lookup",
+    ])
+  })
+
   it("moves only the lanes that hold what was refused", async () => {
     const phone = await launch()
     phone.keepNote()
@@ -593,11 +680,13 @@ describe("RFA1", () => {
     phone.keepNote()
     await phone.hear(43)
     await phone.send.episodeNotes(home(false).send)
-    app.running = true
-    render(<phone.Notice />)
-    expect(screen.queryByRole("status")).toBeNull()
-    cleanup()
-    app.running = false
+    for (const lane of ["practice", "voice", "rust-rounds", "jobs"]) {
+      app.running = lane
+      render(<phone.Notice />)
+      expect(screen.queryByRole("status"), lane).toBeNull()
+      cleanup()
+    }
+    app.running = null
 
     const read = phone.memory()
     render(<phone.Notice />)
