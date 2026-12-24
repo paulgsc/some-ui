@@ -6,8 +6,8 @@
  * The record says each answer, decision and hand-off of the send that
  * stands. Of the opening it names one take a question, the one the week
  * plays, which may be an earlier week's and is never an older take of this
- * week's: only this week's is the draft's, and a send keeps a take home's
- * record doesn't show only when this phone names it (`toldWhole`).
+ * week's: only this week's is the draft's. An older one comes with home's
+ * answer to a send (apps/www's `lib/home-link/week-sends`).
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { CAME_BACK_WITH, readAs } from "@some-ui/core-utils"

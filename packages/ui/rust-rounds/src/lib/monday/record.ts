@@ -225,6 +225,15 @@ export type Heard =
   | { readonly hearing: "unheard" }
 
 /**
+ * Why nothing can be written from `what` yet: the live transcripts hold no
+ * words for it. Home may not have heard it, or its words left the mailbox
+ * after 30 days (paulgsc/server#850), and then the routine asks for them back
+ * (ROUTINE.md, `waiting`).
+ */
+export const noWordsFor = (what: string): string =>
+  `the mailbox has no words for ${what}: home hasn't heard it yet, or they left after 30 days`
+
+/**
  * What home heard in each note, by the note's id: the transcript with the
  * highest `<n>` (compared as a number), since a better model's goes under a
  * new name. A file whose body isn't a transcript of the note its name carries
@@ -260,9 +269,12 @@ export function heardByNote(
 /**
  * The weeks home's Rust Rounds index lists (`apps/mailbox` README, "The Rust
  * Rounds index"): `{"schema":"some-ui.routine-index/1","routine":"rust",
- * "asOf","weeks":[<record>…]}`. Anything else lists none.
+ * "asOf","weeks":[<record>…]}`, each by its id and as home gave it, so one this
+ * build can't read is still seen to be there. Anything else lists none.
  */
-export function indexWeeks(body: unknown): Array<WeekRecord> {
+export function indexWeeks(
+  body: unknown
+): Array<{ readonly week: string; readonly record: unknown }> {
   const parsed = z
     .object({
       schema: z.literal("some-ui.routine-index/1"),
@@ -271,8 +283,8 @@ export function indexWeeks(body: unknown): Array<WeekRecord> {
     })
     .safeParse(body)
   if (!parsed.success) return []
-  return parsed.data.weeks.flatMap((week) => {
-    const read = WeekRecordSchema.safeParse(week)
-    return read.success ? [read.data] : []
+  return parsed.data.weeks.flatMap((record) => {
+    const named = WeekRecordSchema.pick({ week: true }).safeParse(record)
+    return named.success ? [{ week: named.data.week, record }] : []
   })
 }

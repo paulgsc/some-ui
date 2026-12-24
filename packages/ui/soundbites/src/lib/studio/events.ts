@@ -133,6 +133,11 @@ type StudioSignal =
   | { readonly type: "carryFailed" }
   /** The home port says whether this phone is paired (ST34). */
   | { readonly type: "paired"; readonly paired: Paired }
+  /** The home link says what the home paired with now holds (#4300). */
+  | {
+      readonly type: "homeSaid"
+      readonly holds: (take: string) => boolean
+    }
   | { readonly type: "storeChanged" }
   | { readonly type: "ticked"; readonly now: number; readonly level: number }
   | { readonly type: "micOpened"; readonly at: number }

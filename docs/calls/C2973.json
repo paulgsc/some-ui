@@ -1,0 +1,27 @@
+{
+  "id": "C2973",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    "server:infra/prometheus/rules/home.yml",
+    "server:infra/prometheus/rules/home-unanswered.test.yml",
+    "server:apps/servers/file_host/src/unanswered.rs",
+    "packages/assurance/src/ledger.json"
+  ],
+  "chose": "When Slack says that something the owner sent a routine has had no answer: a take made ready for pickup, a written reflection, a next-scene ask or a Rust Rounds ask, in one alert that names the kind. It speaks for about an hour once the oldest of any kind has waited three days, if none had waited that long in the week before, and then for an hour from 17:00 UTC on Mondays while any does. It never stands all along. Another that gets there within the week is told of on the Monday, if it is still waiting. The three days count from when an answer could first come: a reflection's or an ask's voice notes are heard first, and a Rust Rounds ask falls due. A take counts from the move that made it ready, so one home heard nothing in is told too.",
+  "options": [
+    "one alert for every kind: three days, then Mondays, an hour each time (chosen)",
+    "an alert for each kind: together they would spend the 7.2 hours a month Slack may be red (SR1)",
+    "a standing alert until the answer comes: a run comes once a day, so one take would spend it alone",
+    "after one day: a run answers a few at most, so a short queue would alert while every run works",
+    "longer for the kinds the mailbox keeps longest: the owner wants to hear before anything leaves, and one number is easier to hold"
+  ],
+  "gray": "The owner wants to hear of whatever fails, and wants Slack red under 1% of the time. How long something may wait before that is a failure, and how often to say it again, are neither's.",
+  "undo": "Record a call that moves this one, and change the days or the Monday in SentUnanswered, its promtool test and MI9.",
+  "refs": [
+    "server#1706",
+    "server#1711",
+    "server#1712",
+    "server#1713"
+  ]
+}

@@ -64,5 +64,5 @@ export function stillHearing(speaking: Speaking | null): boolean {
 
 /** How many takes home holds wait on the phone for the owner's choice. */
 export function waiting(state: StudioState): number {
-  return waitingCount(projectsOf(state))
+  return waitingCount(projectsOf(state), state.homeHas)
 }

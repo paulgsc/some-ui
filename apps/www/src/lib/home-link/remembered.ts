@@ -1,8 +1,10 @@
 /**
  * What the phone keeps of its home between visits (Settings › Home's block,
  * and the welcome, which starts from its address): the typed
- * address and the last sync's and shelf send's lines. Empty, or not kept,
- * when storage refuses.
+ * address and the last sync's and shelf send's lines. Empty
+ * when storage refuses. A write it refuses is said by its caller where the
+ * person chose what it holds; one noted by itself (a pairing seen, a sync's
+ * line) is not.
  */
 import { localStorageOrNull } from "@some-ui/core-utils"
 
@@ -13,10 +15,14 @@ export function remembered(key: string): string {
   return localStorageOrNull()?.getItem(key) ?? ""
 }
 
-export function remember(key: string, value: string): void {
+/** Keeps `value`; false when this phone would not. */
+export function remember(key: string, value: string): boolean {
+  const storage = localStorageOrNull()
+  if (storage === null) return false
   try {
-    localStorageOrNull()?.setItem(key, value)
+    storage.setItem(key, value)
+    return true
   } catch {
-    // Ignored: storage full: not kept, and nothing depends on it.
+    return false
   }
 }

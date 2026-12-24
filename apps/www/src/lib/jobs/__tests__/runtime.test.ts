@@ -55,8 +55,16 @@ describe("createJobsRuntime", () => {
     // with none.
     const noted = p.storage.getItem(STORAGE_KEY) ?? ""
     expect(noted).toContain(',"lookedAt":null')
+    expect(noted).toContain(',"refusedBy":null')
     p.storage.setItem(STORAGE_KEY, noted.replace(',"lookedAt":null', ""))
     expect(createJobsRuntime(p).getSnapshot().state.home.lookedAt).toBeNull()
+
+    // One kept before a refusal named home's version (#4311) opens whole too.
+    p.storage.setItem(STORAGE_KEY, noted.replace(',"refusedBy":null', ""))
+    const old = createJobsRuntime(p).getSnapshot().state
+    expect(old.home.refusedBy).toBeNull()
+    expect(old.current).toBe("2026-10-18")
+    p.storage.setItem(STORAGE_KEY, noted)
 
     // A record kept before the phone read the runs' records has none, and a
     // stored run this build can't read is left out, the record kept.
@@ -91,6 +99,64 @@ describe("createJobsRuntime", () => {
     expect(fresh.getSnapshot().state.digests).toEqual([])
     expect(fresh.getSnapshot().readOnly).toBe(false)
   })
+
+  it.each([0, -2, -26, 48])(
+    "files a day's untouched picks once, the clock moved %s hours since the digest was opened (JFO1)",
+    async (hours) => {
+      let now = new Date("2026-10-20T17:00:00Z")
+      const p = ports({
+        now: () => now,
+        dayOf: (at) => at.toISOString().slice(0, 10),
+      })
+      let runtime = createJobsRuntime(p)
+      runtime.open(blob(JSON.stringify(digest("2026-10-17"))))
+      await settle()
+      now = new Date(now.getTime() + hours * 3_600_000)
+      let filed = 0
+      for (let run = 0; run < 6; run += 1) {
+        // The app closed between, half way.
+        if (run === 3) runtime = createJobsRuntime(p)
+        const file = runtime.keeping.outgoing("decisions")
+        if (!isFile(file)) continue
+        expect(runtime.keeping.filed("decisions", file)).toBe(true)
+        filed += 1
+      }
+      expect(filed).toBe(1)
+      // Right again, it has nothing more to say.
+      now = new Date("2026-10-20T18:00:00Z")
+      expect(runtime.keeping.outgoing("decisions")).toBeNull()
+    }
+  )
+
+  it.each([2, 5 * 86_400])(
+    "files the untouched picks of a day opened after a file was, the clock put back %s seconds between (JFO1)",
+    (seconds) => {
+      let now = new Date("2026-10-20T17:00:03Z")
+      const runtime = createJobsRuntime(
+        ports({
+          now: () => now,
+          dayOf: (at) => at.toISOString().slice(0, 10),
+        })
+      )
+      const said: Array<ReadonlyArray<string>> = []
+      const file = (): void => {
+        const made = runtime.keeping.outgoing("decisions")
+        if (!isFile(made)) return
+        expect(runtime.keeping.filed("decisions", made)).toBe(true)
+        said.push(made.untouched)
+      }
+      runtime.keeping.fetched([digest("2026-10-14")], undefined)
+      now = new Date(now.getTime() + 1_000)
+      file()
+      now = new Date(now.getTime() - seconds * 1_000)
+      runtime.keeping.fetched([digest("2026-10-13")], undefined)
+      for (let day = 0; day < 8; day += 1) {
+        file()
+        now = new Date(now.getTime() + 86_400_000)
+      }
+      expect(said).toEqual([["2026-10-14"], ["2026-10-13"]])
+    }
+  )
 
   it("refuses every change when the storage can't be read", () => {
     const blocked: KeyedStorage = {

@@ -7,10 +7,11 @@
  * (`intakeSet`, or `intakeTree` here, so a drama the phone could not play
  * is never listed).
  *
- * Which files were opened is kept on the device (`createOpenedStore`), by
- * folder and name, so the list can say so; an opened file stays listed,
- * since home's list is the only way back to it. The record only grows: a
- * few names a day.
+ * Which files this phone opened is kept on it (`createOpenedStore`), by
+ * folder and name, and which any of the learner's phones opened comes with
+ * home's answer (C2860, `adapter/routine-runs`' `opened`), so the list can
+ * say so of either; an opened file stays listed, since home's list is the
+ * only way back to it. The record only grows: a few names a day.
  *
  * Home's answer is not kept on the device (KH6, #2106, C2509): the host
  * holds the last one in memory under its pairing, and a scene's sets join
@@ -22,6 +23,11 @@
  */
 
 import { localStorageOrNull } from "@some-ui/core-utils"
+import {
+  reportFailure,
+  reportNotKept,
+  toIntentError,
+} from "@some-ui/intent-kit"
 import type { RunLog } from "@topik/lib/topik/adapter/routine-runs"
 import {
   parseRoutineRuns,
@@ -205,10 +211,11 @@ type NamesStore = {
   add: (names: ReadonlyArray<string>) => void
 }
 
-/** A failed read is none, a failed write is lost. */
+/** A failed read is none; a failed write is `refused`'s, and missed next time. */
 function createNamesStore(
   key: string,
-  storage: Pick<Storage, "getItem" | "setItem"> | null
+  storage: Pick<Storage, "getItem" | "setItem"> | null,
+  refused: () => void
 ): NamesStore {
   const read = (): Set<string> => {
     try {
@@ -228,9 +235,11 @@ function createNamesStore(
       if (fresh.length === 0) return
       names = new Set([...names, ...fresh])
       try {
-        storage?.setItem(key, JSON.stringify({ version: 1, names: [...names] }))
+        if (storage === null) throw new Error("no storage")
+        storage.setItem(key, JSON.stringify({ version: 1, names: [...names] }))
       } catch {
-        // Ignored: quota, privacy mode: the names are missed next time.
+        // Quota, privacy mode, no storage.
+        refused()
       }
     },
   }
@@ -246,7 +255,9 @@ export type OpenedStore = {
 export function createOpenedStore(
   storage: Pick<Storage, "getItem" | "setItem"> | null = localStorageOrNull()
 ): OpenedStore {
-  const store = createNamesStore(ROUTINE_OPENED_KEY, storage)
+  const store = createNamesStore(ROUTINE_OPENED_KEY, storage, () =>
+    reportNotKept("opened")
+  )
   return {
     opened: store.names,
     markOpened: (name): void => store.add([name]),
@@ -270,6 +281,12 @@ export type ArrivedStore = {
 export function createArrivedStore(
   storage: Pick<Storage, "getItem" | "setItem"> | null = localStorageOrNull()
 ): ArrivedStore {
-  const store = createNamesStore(ROUTINE_ARRIVED_KEY, storage)
+  const store = createNamesStore(ROUTINE_ARRIVED_KEY, storage, () =>
+    // Nobody opened anything (C2509): logged, and it comes in again.
+    reportFailure({
+      port: "word sets (arrived names)",
+      error: toIntentError(new Error("storage refused the write")),
+    })
+  )
   return { arrived: store.names, markArrived: store.add }
 }

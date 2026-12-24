@@ -31,7 +31,8 @@ const PHONE: PhoneRead = {
       of: "studio",
       at: "2026-11-01T09:00:00.000Z",
       bytes: 10,
-      place: "going",
+      word: { says: "going" },
+      keeps: null,
     },
   ],
   unread: [],
@@ -150,7 +151,7 @@ describe("My data's runtime", () => {
   it("reads this phone's side again by itself once the pairing is known, asking home nothing more (#3152)", async () => {
     const { ports: p, home, phone, placed } = ports()
     const unknown: PhoneRead = {
-      notes: [{ ...PHONE.notes[0], place: "unknown" }],
+      notes: [{ ...PHONE.notes[0], word: { says: "unread" } }],
       unread: [],
     }
     phone.next = unknown
@@ -180,7 +181,7 @@ describe("My data's runtime", () => {
 
     const { ports: p, phone } = ports()
     phone.next = {
-      notes: [{ ...PHONE.notes[0], place: "unknown" }],
+      notes: [{ ...PHONE.notes[0], word: { says: "unread" } }],
       unread: [],
     }
     // Known by the time the wait starts: it reads again at once.
@@ -279,7 +280,15 @@ describe("My data's runtime", () => {
       const unsubscribe = data.subscribe(() => undefined)
       const shown = (): readonly [number, boolean] => {
         const { home: now, every: list } = data.getSnapshot()
-        const view = kindOf(null, null, now, [], new Date(), undefined, list)
+        const view = kindOf(
+          null,
+          null,
+          now,
+          { notes: [], unread: [] },
+          new Date(),
+          undefined,
+          list
+        )
         return [view.items.length, view.whole]
       }
       expect(shown()).toEqual([3, true])
@@ -305,7 +314,8 @@ describe("My data's runtime", () => {
           of: "lens",
           at: "2026-11-01T10:00:00.000Z",
           bytes: 10,
-          place: "home",
+          word: { says: "has", since: null },
+          keeps: "leaving",
         })),
         unread: [],
       }

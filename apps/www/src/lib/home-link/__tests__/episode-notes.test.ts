@@ -163,6 +163,19 @@ describe("notes on episodes going home (SFEED6)", () => {
     )
   })
 
+  it("STEP1: sends the other feeds' notes past one home fails at, and still ends failed", async () => {
+    episodeFeedback.keep(note("a"))
+    episodeFeedback.keep(note("p", "playoff-delta"))
+    const storage = memoryStorage()
+    const ended = await sendEpisodeNotes(
+      phoneEpisodeNotes(storage, "p1"),
+      home({ a: { status: 500 } }, [])
+    )
+    expect(ended.kind).toBe("failed")
+    const counts = episodeNotesWaiting(storage, pairedAs("p1"))
+    expect([counts.waiting, [...counts.held]]).toEqual([1, ["p"]])
+  })
+
   it("sends a spoken note's take, and counts it held only when home carries that take back", async () => {
     const spoken: Note = { ...note("s"), take: "take-7" }
     episodeFeedback.keep(spoken)

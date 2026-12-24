@@ -8,6 +8,7 @@
 import type { SessionsFromHome } from "@some-ui/leetype"
 import { z } from "zod"
 
+import { COPIES } from "./copy-keys"
 import type { HomeCopy } from "./home-copy"
 import type { ListedPorts } from "./listed-copy"
 import { listedCopy } from "./listed-copy"
@@ -48,6 +49,7 @@ export const leetypeCopy = (ports: ListedPorts): HomeCopy =>
     ...ports,
     list: LIST,
     one: ONE,
+    maxBytes: COPIES.leetype.bytes,
     order: (held) => lastAt(held.events),
   })
 

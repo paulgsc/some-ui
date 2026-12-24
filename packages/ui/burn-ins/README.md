@@ -24,8 +24,9 @@ it is; each module's header does the same for its part:
   in one of a closed family of layouts, one per scene state (PDIP2, #3668):
   `cards`, every video's before it, and in the 16:9 video a conversation
   essay's `sideline-talk`, `sideline-card` and `sideline-moment`, the Ember
-  stage's `ember`, and `beside`, a guide's phone with its captions next to
-  it (C2742). A kind
+  stage's `ember`, `beside`, a guide's phone with its captions next to
+  it (C2742), and `cast-cards`, a full card with a place for a character who
+  points at it at either end of the captions under it (C2967). A kind
   draws in the layouts `REGIONS_OF` names for it; a region's name keeps one
   box in every layout of a frame, so a burn-in over the whole video never
   moves between scenes, and `src/lib/clash.ts` compares by name.
@@ -89,7 +90,8 @@ it is; each module's header does the same for its part:
   conversation essay's sideline (PDIP2) a host is one character on its
   own side, Mochi on the left and Tin Bird on the right, and claims that
   region; a card's panel covers the left sideline, so Mochi isn't drawn in
-  `sideline-card`.
+  `sideline-card`. In `cast-cards` it stands the same way by the captions,
+  always a long shot, to point at the card (C2967).
 - `src/lib/title-bar.ts`: the title bar (PDIP2, #3668), design
   `sideline-v1`: a conversation essay's title, section and tally chips
   across the top of every sideline scene, changing at the moments its

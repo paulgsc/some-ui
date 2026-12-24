@@ -512,6 +512,7 @@ export const PANEL_FIXTURES = {
         size: 54,
         since: "2026-10-19T12:00:00.000Z",
         today: "2026-10-21",
+        onAsk: () => ({ size: 54, since: "2026-10-19T12:00:00.000Z" }),
         onClear: () => true,
       }}
       lens={{ available: true, room: FULL_RECORD, onStart: noop }}

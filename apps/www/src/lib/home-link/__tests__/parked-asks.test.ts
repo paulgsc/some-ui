@@ -190,8 +190,10 @@ const ASKS: ReadonlyArray<{
   {
     name: "a note's delete",
     ask: async () =>
-      (await import("@/lib/home-link/delete-note")).deleteNotes(["n1"], () =>
-        Promise.resolve()
+      (await import("@/lib/home-link/delete-note")).deleteNotes(
+        ["n1"],
+        () => Promise.resolve(),
+        () => undefined
       ),
   },
   {

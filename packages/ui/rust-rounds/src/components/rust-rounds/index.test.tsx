@@ -6,13 +6,20 @@
  * offers is enabled: nothing waits on a choice. The microphone is the
  * simulated one every screen's tests share, on faked timers.
  */
+
 import { RustRounds } from "@rust-rounds/components/rust-rounds"
 import { testPorts } from "@rust-rounds/lib/play/__tests__/ports"
-import { NOTHING_ON_HOME } from "@rust-rounds/lib/play/held"
+import { NOTHING_HELD, NOTHING_ON_HOME } from "@rust-rounds/lib/play/held"
+import type { Played } from "@rust-rounds/lib/play/played"
+import {
+  NOTHING_PLAYED,
+  READING_HOME,
+  UNHEARD,
+} from "@rust-rounds/lib/play/played"
 import { keptRounds } from "@rust-rounds/lib/play/store"
 import { runHeading, WORDS } from "@rust-rounds/lib/play/words"
 import { INDEXING_01, INDEXING_01_RUNS } from "@rust-rounds/lib/worked-example"
-import { inMemoryStorage } from "@some-ui/core-utils"
+import { inMemoryStorage, PLACE_WORDS } from "@some-ui/core-utils"
 import { TAKE_WORDS } from "@some-ui/voice-capture"
 import { SPEAKING, takeButton as take } from "@some-ui/voice-capture/testing"
 import { act, fireEvent, render, screen } from "@testing-library/react"
@@ -152,9 +159,7 @@ describe("Rust Rounds on the phone", () => {
     press(TAKE_WORDS.buttonLabel.recording)
     await settle()
     expect(screen.getByText(TAKE_WORDS.ended.kept)).toBeInTheDocument()
-    expect(
-      screen.getByText(new RegExp(TAKE_WORDS.place.phone))
-    ).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(PLACE_WORDS.phone))).toBeInTheDocument()
     press(TAKE_WORDS.rowLabel(TAKE_WORDS.play, 3_000))
     await settle()
     expect(ports.notes.player.playing()).toBe(1)
@@ -229,6 +234,65 @@ describe("Rust Rounds on the phone", () => {
     expect(
       screen.getByText(WORDS.replyTaken("indexing", 4))
     ).toBeInTheDocument()
+  })
+
+  it.each([
+    ["unheard", UNHEARD],
+    [
+      "no-room",
+      { ...UNHEARD, missing: { cards: "no-room", names: "no-room" } },
+    ],
+  ] as const)(
+    "says it can't tell what is new, and names nothing as new: %s",
+    (why, played) => {
+      const ports = testPorts()
+      const round = { ...INDEXING_01, id: "indexing-02" }
+      ports.store.hold({ ...NOTHING_HELD, rounds: [round] })
+      render(
+        <RustRounds
+          ports={{
+            ...ports,
+            playedAtHome: {
+              getSnapshot: (): Played => played,
+              subscribe: () => (): void => undefined,
+            },
+          }}
+        />
+      )
+      expect(screen.getByText(WORDS.newNotKnown[why])).toBeInTheDocument()
+      expect(screen.queryByText(/^New from the tutor/)).toBeNull()
+      press(WORDS.start)
+      expect(screen.getByText(WORDS.playedNotKnown)).toBeInTheDocument()
+    }
+  )
+
+  it("says nothing of what is new until the phone knows whether it has a home, then says it untouched", () => {
+    const ports = testPorts()
+    const round = { ...INDEXING_01, id: "indexing-02" }
+    ports.store.hold({ ...NOTHING_HELD, rounds: [round] })
+    let played = READING_HOME
+    const heard = new Set<() => void>()
+    render(
+      <RustRounds
+        ports={{
+          ...ports,
+          playedAtHome: {
+            getSnapshot: (): Played => played,
+            subscribe: (listener) => {
+              heard.add(listener)
+              return (): void => void heard.delete(listener)
+            },
+          },
+        }}
+      />
+    )
+    expect(screen.queryByText(/^New from the tutor/)).toBeNull()
+    expect(screen.queryByText(WORDS.newNotKnown.unheard)).toBeNull()
+    played = NOTHING_PLAYED
+    act(() => {
+      for (const listener of heard) listener()
+    })
+    expect(screen.getByText(/^New from the tutor/)).toBeInTheDocument()
   })
 
   it("says what the paste step's note would do where there is no microphone, and Back still logs the paste", () => {

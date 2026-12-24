@@ -16,8 +16,9 @@
  * another, in the order made.
  *
  * Nothing here lets a bite go but Undo while it is held back, and no audio
- * goes but that of a bite the record says home holds (`letGo`): there is
- * no sweep. The record lives in
+ * leaves the shelf but that of a bite the record says home holds (`letGo`);
+ * a held one's, in memory, goes once home answers it holds it. There is no
+ * sweep. The record lives in
  * this device's storage and the audio in IndexedDB, so a keep cannot write
  * both in one transaction; the bite is noted (`KEEPING_KEY`) before its
  * audio is written, and a launch after the app was killed between the two
@@ -33,6 +34,26 @@
  * aside holds that the record names neither as a bite nor as undone, and
  * no copy marks undone: one home doesn't hold yet only with its audio on
  * the shelf (`restoreCopies`).
+ *
+ * GWB30 (promise, #4250): a bite the phone has no room for goes home.
+ * - Claim: a bite held here (refused by storage, the shelf or both), its
+ *   Undo closed, is offered to the voice lane as a kept one is, its audio
+ *   read from memory, so a run that reaches home while the app is open sends
+ *   it; and it is held until home answers that it holds it, or the phone
+ *   keeps it.
+ * - Family: what has no room (the audio, storage, both; found so at the
+ *   keep, or at a launch from its saved copy) × home (in reach, away, then
+ *   in reach) × when its Undo closes (before the run, after) × what comes
+ *   between (room again, a relaunch, an Undo, the clock going back).
+ * - Tolerance: a bite in memory alone is lost if the app closes before a
+ *   run reaches home, as the screen says (GB2). While storage takes no
+ *   record, a bite home came to hold is known so only until the app closes;
+ *   its saved copy then offers it again, and home answers it holds it. One
+ *   home refuses stays held, and the screen says it is held and goes home,
+ *   not that home refused it, until home takes it (VO4).
+ * - Proof: `lib/home-link/__tests__/voice-held-bites.test.ts`, through the
+ *   lane's own run; `__tests__/held.test.ts`, what else changes it as its
+ *   Undo closes; and GB2's walk (`__tests__/lifecycle.test.ts`).
  *
  * The store wakes itself when the earliest hold runs out, so the voice lane
  * copies a bite whose Undo closed with nobody on the screen.
@@ -106,15 +127,29 @@ export type GameBitesPorts = {
 }
 
 export type GameBites = BiteStore & {
-  /** The bites that may start on their way home now, and home doesn't hold. */
+  /**
+   * The bites that may start on their way home now, and home doesn't hold,
+   * those the phone couldn't keep among them (GWB30).
+   */
   ready: () => ReadonlyArray<KeptBite>
+  /**
+   * Those a home had whose audio is still here, once this page load has read
+   * the shelf: the home paired with now may not be that one, so they are
+   * offered to it as well (HP1, #4300). The lane skips what it holds.
+   */
+  owed: () => ReadonlyArray<KeptBite>
+  /** Whether `id`'s sound is on this phone's shelf; null until this page load has read it. */
+  shelved: (id: string) => boolean | null
   /**
    * Notes since when home holds each of `homeHolds` this record has on its way,
    * then lets the audio of every bite home holds go: also the let-go of
    * those home deleted for good, which it held first (LA19). False when the
    * record or the shelf refused, said to the log; the next call tries again.
    */
-  letGo: (homeHolds: ReadonlySet<string>) => Promise<boolean>
+  letGo: (
+    homeHolds: ReadonlySet<string>,
+    stands?: () => boolean
+  ) => Promise<boolean>
   /** Bites the phone could not keep yet, held only in this page load's memory: closing the app loses them. */
   unkept: () => number
   /** Bites storage refused, saved on the shelf with their audio until a try keeps them. */
@@ -136,7 +171,7 @@ class BiteRefusedError extends Error {
   }
 }
 
-type Held = { bite: KeptBite; audio: Blob }
+type Held = { bite: StoredBite; audio: Blob }
 
 export function createGameBites(ports: GameBitesPorts): GameBites {
   const { storage, shelf } = ports
@@ -152,6 +187,8 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   let bites: ReadonlyArray<StoredBite> = kept.bites
   /** The marks of the bites undone (C1826): kept, never shown or sent. */
   let marks: ReadonlyArray<UndoneMark> = kept.marks
+  /** Whether `bites` says more than storage took: written with the next write. */
+  let isAhead = false
   // Storage that threw, or a record that could not be copied aside, is
   // written to by no one: a keep then fails, and the bite is held here.
   const writable = opened.writable
@@ -159,6 +196,10 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   let held: ReadonlyArray<Held> = []
   /** The held bites saved on the shelf with their audio, so a relaunch finds them. */
   const parked = new Set<string>()
+  /** Held bites being changed, whose hold `settleHolds` leaves until that is done. */
+  const changing = new Set<string>()
+  /** Bites home came to hold from here, whose saved copy goes with their audio. */
+  const copiesLeft = new Set<string>()
   /** Bites handed to `keep`, waiting for their turn. */
   const queued = new Map<string, KeptBite>()
   let queue: Promise<unknown> = Promise.resolve()
@@ -168,9 +209,9 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   const letGone = new Set<string>()
   /**
    * The bites whose audio is on the shelf, once this page load has read it
-   * (`recover` when it has notes to match, `letGo` when a bite is due to
-   * go); kept as it puts and removes. Null until then, so a bite home holds
-   * reads its audio unread.
+   * (as it starts, when it has notes to match or a home held a bite, or
+   * `letGo`, when a home held one); kept as it puts and removes. Null until
+   * then, so a bite home holds reads its audio unread.
    */
   let shelved: Set<string> | null = null
 
@@ -221,7 +262,19 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
    */
   function settleHolds(): boolean {
     const now = ports.now()
-    if (!bites.some((bite) => isDue(bite, now))) return false
+    // A held one is noted in memory: it may go home from here (GWB30), so
+    // the clock can't take it back, and its Undo is over.
+    const isOver = ({ bite }: Held): boolean =>
+      isDue(bite, now) && !changing.has(bite.id)
+    const isHeldDue = held.some(isOver)
+    if (isHeldDue)
+      held = held.map((each) =>
+        isOver(each) ? { ...each, bite: { ...each.bite, wentAt: now } } : each
+      )
+    if (!bites.some((bite) => isDue(bite, now))) {
+      if (isHeldDue) notify()
+      return isHeldDue
+    }
     try {
       apply({ kind: "went" })
     } catch (error) {
@@ -230,7 +283,10 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       // back while the page is open; the record keeps it from the next
       // write storage takes. Said to the log, as storage refusing is.
       const next = stepGameBites(bites, { kind: "went" }, now)
-      if (typeof next !== "string") bites = next
+      if (typeof next !== "string") {
+        bites = next
+        isAhead = true
+      }
       reportFailure({
         port: "game bites (on its way)",
         error: toIntentError(error),
@@ -238,6 +294,18 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       notify()
     }
     return true
+  }
+
+  /** `settleHolds`, a failure said to the log and never thrown to the caller's work. */
+  function settleSafely(): void {
+    try {
+      settleHolds()
+    } catch (error) {
+      reportFailure({
+        port: "game bites (on its way)",
+        error: toIntentError(error),
+      })
+    }
   }
 
   /**
@@ -279,7 +347,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       return
     }
     const next = Math.min(
-      ...bites
+      ...[...bites, ...held.map(({ bite }) => bite)]
         .filter((bite) => !isReady(bite))
         .map(({ holdUntil }) => holdUntil)
         .filter((at) => at > now)
@@ -328,6 +396,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     }
     bites = next
     marks = nextMarks
+    isAhead = false
     // Written: the record names it from here, and neither of these throws
     // back to the keep to take its audio back (#3733).
     wakeAtNextHold()
@@ -419,7 +488,11 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   function hold(bite: KeptBite, audio: Blob): void {
     if (held.some((each) => each.bite.id === bite.id)) return
     held = [...held, { bite, audio }]
+    // Its hold, if still to come, wakes the store as a kept one's does; one
+    // that ran out while it was being kept is noted now.
+    wakeAtNextHold()
     notify()
+    settleSafely()
   }
 
   /**
@@ -481,13 +554,16 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     }
     const notes = readKeeping().filter(({ id }) => id !== bite.id)
     if (!writeKeeping([...notes, bite])) refused()
+    let latest: StoredBite = bite
     try {
       await shelf.put(bite.id, audio)
       onShelf([bite.id], true)
       try {
-        // Kept the same moment it stops being held, so it is in one store.
+        // Kept the same moment it stops being held, so it is in one store,
+        // and as it is by now: its hold may have run out meanwhile.
+        latest = held.find((each) => each.bite.id === bite.id)?.bite ?? bite
         unhold(bite.id)
-        apply({ kind: "kept", bite })
+        apply({ kind: "kept", bite: latest })
       } catch (error) {
         // A parked bite's audio stays: its saved copy names it.
         if (!parked.has(bite.id)) {
@@ -498,7 +574,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       }
     } catch (error) {
       // Before the note is cleared, which `finally` does after this.
-      hold(bite, audio)
+      hold(latest, audio)
       throw error
     } finally {
       writeKeeping(readKeeping().filter(({ id }) => id !== bite.id))
@@ -529,6 +605,23 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   async function applyHeld(
     event: Exclude<GameBitesEvent, { kind: "kept" | "home-holds" | "went" }>
   ): Promise<void> {
+    // Its hold running out while the shelf writes would put another entry
+    // in its place, and the change would find none.
+    changing.add(event.id)
+    try {
+      await applyHeldNow(event)
+    } finally {
+      changing.delete(event.id)
+      settleSafely()
+      // One put back by an Undo the shelf refused wakes the store again.
+      wakeAtNextHold()
+    }
+  }
+
+  /** `applyHeld`'s steps, while nothing else changes the bite. */
+  async function applyHeldNow(
+    event: Exclude<GameBitesEvent, { kind: "kept" | "home-holds" | "went" }>
+  ): Promise<void> {
     const entry = held.find(({ bite }) => bite.id === event.id)
     if (entry === undefined) throw new BiteRefusedError("unknown")
     const next = stepGameBites([entry.bite], event, ports.now())
@@ -539,13 +632,14 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       if (changed === undefined) {
         // Gone from the moment its copy starts to go; back as it was if the
         // shelf refused, the Undo refused with it.
-        const was = held
+        const at = held.indexOf(entry)
         held = held.filter((each) => each !== entry)
         parked.delete(event.id)
         try {
           await shelf.remove([`${PARKED_PREFIX}${event.id}`, event.id])
         } catch (error) {
-          held = was
+          // It alone, in its place: another's hold may have run out since.
+          held = [...held.slice(0, at), entry, ...held.slice(at)]
           parked.add(event.id)
           notify()
           throw error
@@ -561,6 +655,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
         : held.map((each) =>
             each === entry ? { ...each, bite: changed } : each
           )
+    wakeAtNextHold()
     notify()
   }
 
@@ -586,16 +681,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
 
   /** Tries every held bite again, in the order they were held. */
   function retry(): void {
-    try {
-      settleHolds()
-    } catch (error) {
-      // Said to the log; the held bites are tried, and the retry set, all
-      // the same.
-      reportFailure({
-        port: "game bites (on its way)",
-        error: toIntentError(error),
-      })
-    }
+    settleSafely()
     if (held.length === 0) return
     void inTurn(async () => {
       for (const { bite } of held) {
@@ -726,6 +812,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       // the next write storage takes (none, while the record can't be). Its
       // hold, if one is still to come, wakes the store as a write's would.
       bites = next
+      isAhead = true
       wakeAtNextHold()
       notify()
     }
@@ -767,6 +854,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       }
     }
     if (parked.size > 0) {
+      wakeAtNextHold()
       notify()
       retrySoon()
     }
@@ -776,26 +864,87 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
    * Notes what home now holds, then lets go the audio of every bite home
    * holds that this page load has not let go yet, so a removal a stopped
    * app left undone is done at the next call. Only after the record says
-   * so, and never a bite the record does not name.
+   * so, and never a bite the record does not name: one held here joins the
+   * record first, as one home holds (GWB30). False when storage takes no
+   * record: what home holds is then held here no more, and nothing leaves
+   * the shelf.
    */
-  async function letGoNow(homeHolds: ReadonlySet<string>): Promise<void> {
-    if (!writable) return
+  async function letGoNow(
+    homeHolds: ReadonlySet<string>,
+    stands: () => boolean
+  ): Promise<boolean> {
+    const arrived = held.filter(
+      ({ bite }) => isReady(bite) && homeHolds.has(bite.id)
+    )
+    if (arrived.length > 0) {
+      const now = ports.now()
+      held = held.filter((each) => !arrived.includes(each))
+      for (const { bite } of arrived)
+        if (parked.delete(bite.id)) copiesLeft.add(bite.id)
+      bites = [
+        ...bites,
+        ...arrived
+          .filter(({ bite }) => !bites.some(({ id }) => id === bite.id))
+          .map(({ bite }) => ({ ...bite, homeSince: now })),
+      ]
+      isAhead = true
+      notify()
+    }
+    if (!writable) return false
     apply({ kind: "home-holds", ids: homeHolds })
-    const due = bites.filter(
+    // Whatever storage refused before goes with this, or nothing is let go.
+    if (isAhead) writeBites(bites)
+    // The stamp says a home had it, not which: only one the home paired with
+    // now holds goes (HP1, #4300).
+    const stamped = bites.filter(
       (bite) => bite.homeSince !== undefined && !letGone.has(bite.id)
     )
-    if (due.length === 0) return
+    if (stamped.length === 0) return true
+    const first = shelved === null
     const onIt = await readShelf()
-    const ids = due.map(({ id }) => id).filter((id) => onIt.has(id))
-    if (ids.length > 0) await shelf.remove(ids)
-    onShelf(ids, false)
+    // The phone can be paired anew while the shelf is read (HP1).
+    // One still here is the new home's to be sent (`owed`).
+    if (!stands()) {
+      notify()
+      return false
+    }
+    for (const { id } of stamped) if (!onIt.has(id)) letGone.add(id)
+    const due = stamped.filter(({ id }) => homeHolds.has(id))
+    // Any other still here is this home's to be sent (`owed`).
+    if (stamped.some(({ id }) => onIt.has(id) && !homeHolds.has(id))) notify()
+    // With its saved copy, for one that was held from here (GWB20): any
+    // other copy is another build's, left as found.
+    const ids = due
+      .flatMap(({ id }) =>
+        copiesLeft.has(id) ? [id, `${PARKED_PREFIX}${id}`] : [id]
+      )
+      .filter((id) => onIt.has(id))
+    try {
+      if (ids.length > 0) await shelf.remove(ids)
+      onShelf(ids, false)
+    } finally {
+      // Gone from here, or still here: its row says which (#4348).
+      if (first || ids.length > 0) notify()
+    }
     for (const { id } of due) letGone.add(id)
+    return true
   }
 
   inTurn(async () => {
     await recover().catch((error: unknown) => {
       reportFailure({ port: "game bites recover", error: toIntentError(error) })
     })
+    // One a home had can still be here, and owed to the home paired with now
+    // (`owed`): only the shelf says so, whatever this home holds (#4300).
+    if (bites.some((bite) => bite.homeSince !== undefined))
+      await (shelved === null ? readShelf() : Promise.resolve())
+        .then(notify)
+        .catch((error: unknown) => {
+          reportFailure({
+            port: "game bites (still here)",
+            error: toIntentError(error),
+          })
+        })
     // Whether or not recovery failed, the launch notes what is on its way:
     // a page opened hidden has no page coming back to do it.
     settleHolds()
@@ -821,14 +970,23 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   return {
     getSnapshot: () => bites,
     subscribe: (listener) => listeners.add(listener),
-    ready: () =>
-      bites.filter((bite) => bite.homeSince === undefined && isReady(bite)),
-    letGo: (homeHolds) =>
-      inTurn(async () => {
-        if (!writable) return false
-        await letGoNow(homeHolds)
-        return true
-      }).catch((error: unknown) => {
+    ready: () => [
+      ...bites.filter((bite) => bite.homeSince === undefined && isReady(bite)),
+      ...held.flatMap(({ bite }) =>
+        isReady(bite) && !bites.some(({ id }) => id === bite.id) ? [bite] : []
+      ),
+    ],
+    owed: () =>
+      bites.filter(
+        ({ id, homeSince }) =>
+          homeSince !== undefined && shelved?.has(id) === true
+      ),
+    shelved: (id) => shelved?.has(id) ?? null,
+    letGo: (homeHolds, stands = (): boolean => true) =>
+      // Its turn can come once the phone is paired anew: that word is no more.
+      inTurn(() =>
+        stands() ? letGoNow(homeHolds, stands) : Promise.resolve(false)
+      ).catch((error: unknown) => {
         reportFailure({
           port: "game bites (let go once home holds them)",
           error: toIntentError(error),
@@ -851,7 +1009,9 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
         ...quarantined(storage, KEEPING_QUARANTINE),
       ]),
     isKept: (id) => bites.some((bite) => bite.id === id),
-    audio: (id) => shelf.get(id),
+    // One held is in memory, whatever the shelf took of it.
+    audio: async (id) =>
+      held.find(({ bite }) => bite.id === id)?.audio ?? (await shelf.get(id)),
     keep: (bite, audio): Promise<KeepOutcome> => {
       queued.set(bite.id, bite)
       return inTurn(async () => {

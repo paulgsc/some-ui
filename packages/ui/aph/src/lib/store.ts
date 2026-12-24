@@ -43,6 +43,7 @@ import {
   sameSettings,
   shown,
   startHome,
+  underHome,
   unsentCount,
 } from "./home"
 import type { AphSettings, Entry, Review } from "./model"
@@ -76,7 +77,7 @@ export type AphWhere =
       readonly refused: ReadonlyArray<Refusal>
       /** Waiting entries that conflict with home's record, so not shown. */
       readonly hidden: number
-      /** Counts this phone's own changes, for whoever sends them. */
+      /** Moves with each of this phone's own changes, and as what another version of home refused goes again: for whoever sends them. */
       readonly edits: number
     }
 
@@ -92,6 +93,11 @@ export type AphStore = {
   keepOnHome: () => boolean
   /** What waits to be sent to home; null when kept on this phone. */
   outbox: () => Outbox | null
+  /**
+   * Home says it runs `version`: what another version refused waits again
+   * (`underHome`), which moves `edits`, so whoever sends hears of it.
+   */
+  homeIs: (version: string) => void
   /** What a send to home learned (`afterSend`). */
   sent: (receipt: Receipt) => void
   /** Home's record, as read: shown from now on. False when it can't be. */
@@ -137,6 +143,8 @@ export function createAphStore(
   let hidden = 0
   let edits = 0
   let exchanges = 0
+  /** The version of home last heard since the app opened. */
+  let heard: string | null = null
   if (storage !== null && (home?.kind === "kept" || home?.kind === "moved")) {
     record =
       home.kind === "kept"
@@ -146,6 +154,7 @@ export function createAphStore(
             settingsPending: false,
             pending: [],
             refused: [],
+            refusedBy: null,
           }
     if (home.kind === "moved") writable = writeHome(storage, record)
     // Before home is read, the outbox alone: home's view of an empty record.
@@ -211,7 +220,7 @@ export function createAphStore(
     keepOnHome: (): boolean => {
       if (record !== null) return true
       if (storage === null || !writable) return false
-      const next = startHome(state.settings, state.entries)
+      const next = startHome(state.settings, state.entries, heard)
       if (!writeHome(storage, next)) return false
       forgetDeviceRecord(storage)
       record = next
@@ -220,11 +229,26 @@ export function createAphStore(
       return true
     },
     outbox: () => (record === null ? null : outboxOf(record)),
+    homeIs: (version): void => {
+      heard = version
+      if (record === null) return
+      const next = underHome(record, version)
+      if (next === record) return
+      if (record.refused.length > 0) edits += 1
+      // Unwritten, it is only heard again when the app next opens.
+      if (storage !== null && writable) writeHome(storage, next)
+      record = next
+      changed()
+    },
     exchanges: () => exchanges,
     sent: (receipt): void => {
       if (record === null) return
       exchanges += 1
       const next = afterSend(record, receipt)
+      // Refused by a version home no longer runs: they go again (`afterSend`).
+      if (receipt.refused.length > 0 && receipt.by !== record.refusedBy) {
+        edits += 1
+      }
       // Unwritten, the phone keeps more than home needs: sent again, it is
       // answered unchanged. Never less.
       if (storage !== null && writable) writeHome(storage, next)

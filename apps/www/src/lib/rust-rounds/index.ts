@@ -10,8 +10,8 @@
  * goes home as a voice note said for `rust-round` (RR6, #2237), through the
  * voice lane (`lib/home-link/voice-copy`), named as `homeRef` says
  * (`rustRoundRef`); Let go owes home its set-aside mark. Once home holds a
- * note, its audio leaves this phone and the note stays listed
- * (`audioLeaves`), which makes room; it plays from home after
+ * note, its audio leaves this phone and the note stays listed (LG1,
+ * `lib/home-link/voice-let-go`), which makes room; it plays from home after
  * (`lib/home-link/voice-audio`), as a refine card's earlier note does. The
  * desk has no count of its own: only the device's measured room
  * (`withRoom`) refuses a note, which the session then says, never letting
@@ -62,7 +62,6 @@ const desk = patternDesk({
   key: "some-ui:rust-rounds.notes",
   screen: "rust-rounds.note",
   from: "rust-round",
-  audioLeaves: true,
   dbName: "some-ui.rust-rounds-notes",
   // No count of its own: only the device's room refuses a note.
   limits: { max: Number.POSITIVE_INFINITY, maxMs: NOTE_MAX_MS },
@@ -77,13 +76,12 @@ const desk = patternDesk({
  * set-aside marks: a take here is let go only by the week's Delete, Redo or
  * clean-up before Send, for good, and only while it waits. Once home holds a
  * take, its audio leaves this phone, the take staying listed and playing from
- * home after (`audioLeaves`, LG1; #3997).
+ * home after (LG1, `lib/home-link/voice-let-go`).
  */
 const weekDesk = patternDesk({
   key: WEEK_TAKES_KEY,
   screen: "rust-rounds.week",
   from: null,
-  audioLeaves: true,
   dbName: "some-ui.rust-week-takes",
   limits: { max: Number.POSITIVE_INFINITY, maxMs: 180_000 },
   shape: { ...ONE_TAKE, send: "on-confirm" },

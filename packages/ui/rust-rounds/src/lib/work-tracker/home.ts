@@ -46,7 +46,8 @@ const ClosedSchema = z.object({
   keptAt: z.string(),
 })
 
-const HomeSpanSchema = z.object({
+/** A span as home's answers carry it, and as a phone keeps one. */
+export const HomeSpanSchema = z.object({
   id: z.string(),
   week: z.string(),
   ticket: z.string(),
@@ -116,7 +117,9 @@ export type SpansExchanged = {
 
 /**
  * Sends each event of `events` home doesn't hold (`atHome`, by `eventKey`),
- * then reads each of `weeks`. Throws what `send` throws when home doesn't
+ * then reads each of `weeks`, and the week of each span another device
+ * started that home took this phone's answer to (WKT1): only home's answer
+ * names it. Throws what `send` throws when home doesn't
  * answer.
  */
 export async function exchangeWorkSpans(
@@ -148,6 +151,7 @@ export async function exchangeWorkSpans(
     events.filter((each) => each.kind === "start").map((each) => each.id)
   )
 
+  const answeredHere = new Set<string>()
   // One at a time, in the order kept, so a start held in this run lets its
   // close go in the same run.
   for (const event of events) {
@@ -162,27 +166,35 @@ export async function exchangeWorkSpans(
     )
     if (answer.status === 401) return result({ kind: "forgotten" })
     said[eventKey(event)] = spanSaid(event, answer)
+    if (event.kind === "close" && !startsHere.has(event.id)) {
+      const written = readAs(WrittenSchema, answer.body)
+      if (written !== null) answeredHere.add(written.span.week)
+    }
   }
 
   const read: Record<string, ReadonlyArray<HomeSpan>> = {}
   let open: OpenSpan | null | undefined
-  for (const week of weeks) {
+  let failed: HomeExchanged | null = null
+  for (const week of new Set([...weeks, ...answeredHere])) {
     const answer = await send(
       "GET",
       `${SPANS_PATH}?week=${encodeURIComponent(week)}`
     )
     if (answer.status === 401) return result({ kind: "forgotten" }, read)
-    if (answer.status !== 200) {
-      return result(unexpectedAnswer("the work spans", answer.status), read)
-    }
-    const spans = readAs(WeekSpansSchema, answer.body)
+    // A week home can't give keeps none of the others.
+    const spans =
+      answer.status === 200 ? readAs(WeekSpansSchema, answer.body) : null
     if (spans === null) {
-      return result({ kind: "failed", why: "the work spans: unreadable" }, read)
+      failed ??=
+        answer.status === 200
+          ? { kind: "failed", why: "the work spans: unreadable" }
+          : unexpectedAnswer("the work spans", answer.status)
+      continue
     }
     read[week] = spans.spans
     open = spans.open === null ? null : openOfHome(spans.open)
   }
   // A close on its way too: home still holds its span open.
   const waits = events.some((event) => now(eventKey(event)) === "waiting")
-  return result({ kind: "synced" }, read, waits ? undefined : open)
+  return result(failed ?? { kind: "synced" }, read, waits ? undefined : open)
 }

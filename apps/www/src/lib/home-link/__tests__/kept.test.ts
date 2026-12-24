@@ -33,8 +33,8 @@ import { ForeignCallError } from "@/lib/intent/foreign"
 
 const send: HomeCall = () => Promise.resolve({ status: 200, body: "" })
 
-/** The link's `keep`: runs `run` at once, or turns it away. */
-function keep(turnedAway: Refusal | null = null): HomeLink["keep"] {
+/** The link's `drain`: runs `run` at once, or turns it away. */
+function keep(turnedAway: Refusal | null = null): HomeLink["drain"] {
   return async (run) => {
     if (turnedAway !== null) return { kind: "refused", why: turnedAway }
     try {

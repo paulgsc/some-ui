@@ -54,19 +54,41 @@ outside the checkout as `<run>`.
    (leave `--repo` out when the server's clone failed). It writes
    `<run>/bundle.json`, and `<run>/code.json` with the commit each clone
    stands at (this checkout is some-ui's), and prints what is owed:
-   - `essays`: each week owed an essay, oldest first, at most two a run. Each
-     ticket is restated with its answer: a take and what home heard in it,
-     a silence and how often the ticket was opened (a take in which home
-     heard nothing said is one too), or `unheard`: a take home couldn't
-     make out (garbled, or home failed to hear it). The essay goes on as if
-     that ticket was left unanswered, and code says so. A ticket's `points`
-     list each speak-to point answered by a take of its own (RR24), by its
-     place from 1, with what home heard in that take. A ticket answered only
-     point by point has the answer `by-points`: no take of the whole ticket.
+   - `essays`: each week owed an essay, oldest first, at most two a run
+     (a week that can't be written takes neither place). Each ticket is
+     restated with its answer: a take and what home heard in it, a silence
+     and how often the ticket was opened (a take in which home heard nothing
+     said is one too), or `unheard`: a take home couldn't make out (garbled,
+     or home failed to hear it). The essay goes on as if that ticket was
+     left unanswered, and code says so. A ticket's `points` list each
+     speak-to point answered by a take of its own (RR24), by its place from
+     1, with what home heard in that take. A ticket answered only point by
+     point has the answer `by-points`: no take of the whole ticket.
    - `waiting`: weeks owed an essay that can't be written yet, and why: home
-     hasn't made the record final, or hasn't heard a take yet. A later Monday
-     writes them. Never write an essay from a draft or a guess at a take. A
+     hasn't made the record final, or the mailbox has no words for a take. A
+     later Monday writes them. A record this checkout can't read says so too: pull
+     `main` and run again, and if it still can't, say so in the summary. Never write an essay from a draft or a guess at a take. A
      take home couldn't make out never holds a week back.
+     Their takes are listed (`takes`). For each, look for its
+     `transcript-<take>-<n>.json` in the mailbox's archived list
+     (`GET "$JOBS_MAILBOX_URL/v1/transcript/archived"`, 50 a page, on by
+     `after=<seq>`; each request here carries
+     `Authorization: Bearer $JOBS_MAILBOX_TOKEN`). One there was heard, and its words left after 30 days:
+     ask for each `<n>` back
+     (`PUT "$JOBS_MAILBOX_URL/v1/transcript/wanted/<name>"`, no body). Home
+     usually puts them back within a minute. Ask for each
+     by name (`GET "$JOBS_MAILBOX_URL/v1/transcript/items/<name>"`: `200` once
+     it is back, `410` until then) for up to ten minutes,
+     then run steps 1 and 2 again into a new folder, with `--repo` still
+     naming the clone in the first, and go on from that one:
+     a week is in home's index about four weeks, so by the next run it may
+     be gone. The opening's takes are often an earlier week's (C736), so
+     this is the usual way it happens. If they aren't back by then, go on
+     without that week. A take not in the archived list home hasn't heard,
+     or the owner set it aside. Say in the summary which it was.
+   - `gone`: weeks whose essay won't be written, as four newer weeks have
+     pushed their record out of home's index. Name each in the summary as an
+     essay that was missed.
    - `next`: next week's id, when it opens and is due, and three lists of
      what the owner said in the newest weeks, four at most, each with its
      week and what home heard:
@@ -123,7 +145,7 @@ outside the checkout as `<run>`.
    have given up on one it heard late, and Sunday's are due only after this
    run. Then go on to step 7.
 7. **Summarize:** list each file put with its answer, each week `waiting`
-   and why, each focus folded and its ticket, any focus left for a later
+   and why, each week `gone`, each focus folded and its ticket, any focus left for a later
    Monday (`notFolded`, offered again while home's index holds its week) or
    that home heard nothing in (`unheardFocus`), any
    pasted error the bundle couldn't seed (`notSeeded`), each reflection
@@ -588,7 +610,8 @@ there:
      `{"schema":"some-ui.rust-paste/1","prompt","ref","text"}`, which home
      puts with the ask, open week or not (C2564), and what home heard in its
      note from `transcript`. For `focus` it is the focus take: read what home
-     heard in it from `transcript`. For `reading` it is the reflection's take,
+     heard in it from `transcript`. Of a note's `transcript-<note>-<n>.json`,
+     the highest `<n>` is the one to read, wherever it is listed. For `reading` it is the reflection's take,
      and a command reads it for you ("Replying to reflections" below).
 
    An ask whose paste or take you can't read yet is not refused: it waits,

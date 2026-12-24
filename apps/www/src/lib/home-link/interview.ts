@@ -3,14 +3,13 @@
  * record, the weeks home holds come to this phone
  * (`lib/interview-week/home`'s `exchangeInterviewWeeks`), then the latest send
  * of each open week goes home, joined with home's draft of the week
- * (`./week-sends`, #4049), one `PUT /interview-weeks/:id/sent` each. A send
+ * (`./week-sends`, #4049), by `PUT /interview-weeks/:id/sent`. A send
  * counts as home's once home's draft holds all it says, remembered under the
  * pairing (`./sent`), so another home is sent it again. A refusal counts in
- * the run and goes again with the next. Last, whatever home took or refused,
- * the audio of each take home says it keeps leaves this phone
- * (`./week-audio`, IA1).
+ * the run and goes again with the next. The phone lets go of nothing here.
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
+import { fingerprintOf, inSteps } from "@some-ui/core-utils"
 import type { HomeHolds } from "@some-ui/voice-capture"
 import { addStanding, weekSendKey } from "@some-ui/voice-capture"
 
@@ -31,15 +30,9 @@ import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import { pairing } from "./index"
 import { emptyLogReport, sentOutcome } from "./leetype-log"
-import { letGoInterviewWeek } from "./phone-week-audio"
 import type { Sent } from "./sent"
-import {
-  fingerprintOf,
-  homeHolds,
-  readSent,
-  rememberSent,
-  sentUnder,
-} from "./sent"
+import { homeHolds, readSent, rememberSent, sentUnder } from "./sent"
+import { servesNow } from "./serves-now"
 import { sendWeeks } from "./week-sends"
 
 /** Whether `memory` says home holds `sent`, one send of a week, as it is. */
@@ -63,12 +56,13 @@ export function interviewCounts(
   return { held: held.length, waiting: going.length - held.length }
 }
 
-/** Takes each of `going` home, joined with home's draft of its week (`./week-sends`). */
+/** Takes each of `going` home, joined with home's draft of its week (`./week-sends`); `serves`, home serves this build. */
 export async function sendInterviews(
   send: HomeCall,
   going: ReadonlyArray<InterviewGoing>,
   storage: KeyedStorage | null,
-  pairing: string
+  pairing: string,
+  serves = servesNow() === "fits"
 ): Promise<HomeExchanged> {
   const memory = readSent(storage, pairing)
   const report = emptyLogReport()
@@ -91,6 +85,7 @@ export async function sendInterviews(
         },
         add: (stands, mine) =>
           addStanding(interviewSent(storage), stands, mine),
+        takesOver: serves,
       },
       send,
       report
@@ -101,35 +96,26 @@ export async function sendInterviews(
   return sentOutcome(report)
 }
 
-/** The interview week's run, under `pairing`: its weeks, then its sends. */
-async function exchangeInterview(
-  send: HomeCall,
-  pairing: string
-): Promise<HomeExchanged> {
-  const done = await exchangeInterviewWeeks(phoneInterviews(), send)
-  if (done.kind !== "synced") return done
-  return sendInterviews(
-    send,
-    interviewGoing(browserLocalStorage, Date.now()),
-    browserLocalStorage,
-    pairing
-  )
-}
-
 /**
- * The Jobs lane's run (`./jobs`): the Jobs record, then, once synced, the
- * interview week; then, unless home no longer knows this phone or stopped
- * answering, the audio of each interview take home says it keeps leaves this
- * phone (`./week-audio`, IA1), so one record home refuses at every run holds
- * back no recording.
+ * The Jobs lane's run (`./jobs`), under `pairing`: the Jobs record, then the
+ * interview week's weeks, then its sends. None needs one before it (STEP1,
+ * core-utils' `steps`): a send waits for no other failure, since home refuses
+ * it once its week's deadline has passed.
  */
 export async function exchangeJobsLane(
   send: HomeCall,
   pairing: string
 ): Promise<HomeExchanged> {
-  const jobs = await exchangeJobs(phoneJobs().keeping, send)
-  const done =
-    jobs.kind === "synced" ? await exchangeInterview(send, pairing) : jobs
-  if (done.kind !== "forgotten") await letGoInterviewWeek(send, pairing)
-  return done
+  return inSteps([
+    (): Promise<HomeExchanged> => exchangeJobs(phoneJobs().keeping, send),
+    (): Promise<HomeExchanged> =>
+      exchangeInterviewWeeks(phoneInterviews(), send),
+    (): Promise<HomeExchanged> =>
+      sendInterviews(
+        send,
+        interviewGoing(browserLocalStorage, Date.now()),
+        browserLocalStorage,
+        pairing
+      ),
+  ])
 }

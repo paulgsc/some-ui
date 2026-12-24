@@ -5,8 +5,8 @@
  * and then listing, and holds "Not now", which brings the buttons back;
  * keeping a choice holds it too (WT1).
  */
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { act, fireEvent, render, screen } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
 
 import { CAR_LINK_WORDS as W } from "@/lib/car-link/words"
 import { CarBluetooth } from "@/components/settings/car-bluetooth"
@@ -35,8 +35,6 @@ vi.mock("@/lib/clock/sensed-car", () => ({
   rereadCar: (): Promise<boolean> => Promise.resolve(true),
   keepCarSoFar: (): boolean => true,
 }))
-
-afterEach(cleanup)
 
 describe("My car's Bluetooth", () => {
   it.each([

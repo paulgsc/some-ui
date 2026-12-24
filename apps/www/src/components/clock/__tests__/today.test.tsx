@@ -33,8 +33,6 @@ beforeEach(() => {
   localStorage.clear()
   store.refuse = false
 })
-afterEach(cleanup)
-
 const mount = async (): Promise<void> => {
   render(
     <StrictMode>

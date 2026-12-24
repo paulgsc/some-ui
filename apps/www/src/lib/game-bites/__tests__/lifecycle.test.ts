@@ -19,7 +19,8 @@
  *   beside a live note: that bite, another or none (another build's), or
  *   what the shelf won't read now (GWB29, #3769).
  * - Proof: this walk, whose table allows a loss only with its page, and
- *   only as `MOVES` documents it, with a newer build's entry read at a
+ *   only as `MOVES` documents it (one home holds among them, whose record
+ *   storage refused, GWB30), with a newer build's entry read at a
  *   relaunch and checked copied aside and counted; `../__tests__/store.test.ts`'s
  *   "GB2", which holds the keeping notes too (copied aside, counted, and
  *   never written over when storage is too full to copy them, and a live
@@ -58,11 +59,12 @@ import { fakeClock } from "@/test-support/fake-clock"
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { unitIntervalsBySeed } from "@some-ui/core-utils"
 import type { KeptBite } from "@some-ui/game-week"
+import { FOREIGN_FAILURE_TAG } from "@some-ui/intent-kit"
 import type { MemoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import type { BlobShelf } from "@some-ui/voice-capture"
 import { ShelfFullError } from "@some-ui/voice-capture"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { BitePlace } from "@/lib/game-bites/lifecycle"
 import {
@@ -71,6 +73,7 @@ import {
   MOVES,
   placesOf,
 } from "@/lib/game-bites/lifecycle"
+import { isReady } from "@/lib/game-bites/model"
 import type { GameBites } from "@/lib/game-bites/runtime"
 import { createGameBites } from "@/lib/game-bites/runtime"
 
@@ -241,11 +244,12 @@ async function walk(seed: number, steps: number): Promise<Walk> {
   }
   let page = open()
 
+  /** Checks each move since `before`, and returns where every bite is now. */
   const check = (
     before: ReadonlyArray<BitePlace>,
     step: string,
     relaunch = false
-  ): void => {
+  ): ReadonlyArray<BitePlace> => {
     const after = page.store.places()
     const goneAs = (id: string): "undone" | "lost" =>
       undone.has(id) ? "undone" : "lost"
@@ -272,11 +276,20 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         gone.add(id)
       } else if (placed.has(id) && gone.has(id))
         problems.push(`${step}: ${id} came back`)
-    // What the store offers is the union read straight from its stores.
-    const ready = page.store.ready().map(({ id }) => id)
-    const going = after.flatMap(({ kind, bite: { id } }) =>
-      kind === "on-its-way" ? [id] : []
-    )
+    // What the store offers is the union read straight from its stores:
+    // those on their way, and those held whose Undo is over (GWB30).
+    const ready = page.store
+      .ready()
+      .map(({ id }) => id)
+      .sort()
+    const going = after
+      .flatMap(({ kind, bite: each }) =>
+        kind === "on-its-way" ||
+        (["unkept", "parked", "keeping"].includes(kind) && isReady(each))
+          ? [each.id]
+          : []
+      )
+      .sort()
     if (ready.join() !== going.join())
       problems.push(
         `${step}: ready ${ready.join()} ≠ on its way ${going.join()}`
@@ -331,6 +344,7 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         problems.push(
           `${step}: ${place.bite.id} is ${place.kind} with no audio`
         )
+    return after
   }
 
   /** Watches every tick for `ticks`, so a move inside one call is seen as it happens. */
@@ -343,8 +357,7 @@ async function walk(seed: number, steps: number): Promise<Walk> {
     let was = from
     for (let tick = 0; tick < ticks; tick++) {
       await Promise.resolve()
-      check(was, `${step} (tick ${String(tick)})`, relaunch)
-      was = page.store.places()
+      was = check(was, `${step} (tick ${String(tick)})`, relaunch)
     }
     return was
   }
@@ -582,6 +595,10 @@ async function walk(seed: number, steps: number): Promise<Walk> {
 }
 
 describe("where a game bite is", () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it("is one place for each bite, the record's first", () => {
     const kept = { ...bite("b1", T0), wentAt: T0 }
     const places = placesOf({
@@ -630,9 +647,26 @@ describe("where a game bite is", () => {
     expect(mayMove("unkept", "lost")).toBe(false)
     expect(mayMove("unkept", "lost", true)).toBe(true)
     expect(mayMove("parked", "lost", true)).toBe(false)
+    // One home holds stays so while the page lives (GWB30).
+    expect(mayMove("home-holds", "parked")).toBe(false)
+    expect(mayMove("home-holds", "lost")).toBe(false)
   })
 
   it("moves every bite only as the table allows, over every walk", async () => {
+    // The walk's own refusals are reported some 11,000 times: read here, since
+    // printing them took about as long as walking (#4002). Any other line, or
+    // cause, fails.
+    const refusals = new Set([
+      "a reader failed",
+      "no timer to be had",
+      "game bite not changed: storage would not keep it",
+    ])
+    const unexpected: Array<unknown> = []
+    vi.spyOn(console, "error").mockImplementation((tag, said, cause) => {
+      const ours = cause instanceof Error && refusals.has(cause.message)
+      if (tag !== FOREIGN_FAILURE_TAG || !ours)
+        unexpected.push([tag, said, cause])
+    })
     const seen = new Set<string>()
     const seenAudio = new Set<string>()
     for (let seed = 1; seed <= 300; seed++) {
@@ -647,11 +681,10 @@ describe("where a game bite is", () => {
     )
     expect(allowed.filter((move) => !seen.has(move))).toEqual([])
     expect(
-      ["unread → here", "unread → gone", "here → gone"].filter(
-        (move) => !seenAudio.has(move)
-      )
+      // A launch reads the shelf by itself (#4300), and the walk lets a new
+      // page settle before it looks, so it never sees unread → gone.
+      ["unread → here", "here → gone"].filter((move) => !seenAudio.has(move))
     ).toEqual([])
-    // Seconds here, several on a busy CI runner: 300 walks, each logging
-    // every refusal it makes.
-  }, 30_000)
+    expect(unexpected).toEqual([])
+  })
 })

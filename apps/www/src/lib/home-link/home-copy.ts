@@ -7,7 +7,8 @@
  *
  * - **Only what this phone lacks.** A record the phone holds itself is never
  *   kept twice, and one another phone's copy does not take as its own
- *   (`takes`, the kind's `stays`) is not kept at all. Past `maxBytes` the
+ *   (`takes`, the kind's `stays`) is not kept at all, and goes from the copy
+ *   once it no longer does. Past `maxBytes` the
  *   oldest (`order`) go from the copy, never from the phone's own record,
  *   whose storage this copy shares: home still holds them. When what
  *   else the phone keeps has no other room, the whole copy goes
@@ -15,7 +16,8 @@
  * - **A log is grow-only, by id.** A record is never edited, so the same id
  *   is the same record; one a kind says can grow (`grows`: a sitting still being
  *   played) is replaced by home's fuller one, in its place. What was kept is
- *   never let go for a later answer that lacks it: two answers land in
+ *   never let go for a later answer that lacks it, only for what the phone
+ *   came to hold itself or no longer takes (at each read, or at `sweep`): two answers land in
  *   either order to the same copy.
  * - **A doc is home's answer.** Each page read replaces what the copy held
  *   of that page, so a record home no longer holds is gone from it. The
@@ -39,8 +41,14 @@
  *   reads (not paired, away, busy, older, unreadable) ends the read there,
  *   and the next one starts where it ended. Where each page stands alone
  *   (`apart`: one session each, newest first), one home can't give is
- *   passed over, for `pages` to ask again by a later read, and the first the copy
- *   has no room for ends the read, since the rest are older.
+ *   passed over, for `pages` to ask again by a later read, and the first a log's
+ *   copy has no room for ends the read, since the rest are older.
+ * - **How the last read ended** is said to a screen that says why it can't
+ *   show everything (`ended`), under the pairing it was read under; one the
+ *   app going to the background or a new pairing stopped says nothing. It
+ *   also names what home gave of a doc and the copy has no room for
+ *   (`lacks`), kept right as each page lands, so a bounded copy is never
+ *   counted as all home holds.
  * - **Home's, under the pairing it was read under.** A copy names the
  *   pairing it came from, and shows nothing once the phone is unpaired or
  *   paired again (with another home, a reset one, or after the account was
@@ -51,7 +59,7 @@
  * - **Any storage the page has.** In the capture build that is the page's
  *   in-memory storage (`lib/demo/viewer-storage`), and nothing is kept.
  */
-import type { KeyedStorage, Salvaged } from "@some-ui/core-utils"
+import type { HomeRead, KeyedStorage, Salvaged } from "@some-ui/core-utils"
 import {
   createListeners,
   isRecord,
@@ -101,6 +109,13 @@ export const EMPTY_COPY: Copy<never> = {
 /** What a copy shows when it isn't this pairing's: nothing, the same array each time. */
 const NONE: DocCopy = { held: [], over: {} }
 
+/** How a read ends on a phone paired with no home, the same object each time. */
+const UNPAIRED: ReadEnd<never> = {
+  kind: "unpaired",
+  passed: [],
+  lacks: [],
+}
+
 /** What a doc's view reads of its copy. */
 export type DocCopy = Pick<Copy<unknown>, "held" | "over">
 
@@ -115,8 +130,15 @@ type ReadSpec<P, C> = {
   /** Whether each page stands alone, as above; absent, each follows the last. */
   readonly apart?: boolean
   readonly ask: (page: P) => Promise<Asked>
-  /** Home's answer to a page, read as records. */
-  readonly answer: z.ZodType<ReadonlyArray<Held>>
+  /** Home's answer to a page, read as records; by the page where the answer doesn't name it. */
+  readonly answer:
+    | z.ZodType<ReadonlyArray<Held>>
+    | ((page: P) => z.ZodType<ReadonlyArray<Held>>)
+  /**
+   * Told each answer whole, before the copy keeps what it takes of it, and
+   * the pairing it was read under. It never throws.
+   */
+  readonly heard?: (answer: ReadonlyArray<Held>, under: string) => Promise<void>
   /** Whether the app is in front: a read starts and goes on only then. */
   readonly inFront: () => boolean
   readonly storage: () => KeyedStorage | null
@@ -134,7 +156,7 @@ type ReadSpec<P, C> = {
 
 /** What of home's answer a copy keeps, and how much. */
 type KeepSpec = {
-  /** Whether another phone's copy takes `record` (the kind's `stays`). */
+  /** Whether this phone's copy takes `record` (the kind's `stays`). */
   readonly takes: (record: Held) => boolean
   /** Which go first past `maxBytes`: the lowest. */
   readonly order: (record: Held) => number
@@ -153,8 +175,17 @@ export type CopySpec<P, C> = ReadSpec<P, C> &
   }
 
 /** What a doc's copy is told about it. */
-export type DocSpec<P> = Omit<ReadSpec<P, null>, "pages" | "readThrough"> &
+export type DocSpec<P> = Omit<
+  ReadSpec<P, null>,
+  "pages" | "readThrough" | "heard"
+> &
   KeepSpec & {
+    /** Told each answer, as a log's is, and the `heldAsIs` taken before it was asked for. */
+    readonly heard?: (
+      answer: ReadonlyArray<Held>,
+      under: string,
+      heldAsIs: AsIs
+    ) => Promise<void>
     /** Every page of the kind: a doc is read whole, each time. */
     readonly pages: ReadonlyArray<P>
     /** The key by which home's record and the phone's own are one. */
@@ -178,6 +209,15 @@ export type DocSpec<P> = Omit<ReadSpec<P, null>, "pages" | "readThrough"> &
     readonly same: (record: Held, asIs: string) => boolean
   }
 
+/** Of what a log's copy holds, what is still its to: not the phone's own, and taken. */
+const stillHeld = (
+  held: ReadonlyArray<Held>,
+  { own, takes }: Pick<CopySpec<unknown, unknown>, "own" | "takes">
+): ReadonlyArray<Held> => {
+  const mine = own()
+  return held.filter((r) => !mine.has(r.id) && takes(r))
+}
+
 /**
  * `copy` with `page`'s records it lacks added, as above, read through
  * `through`; the same `copy` when nothing moved.
@@ -196,8 +236,7 @@ export function withPage<C>(
     ids.add(r.id)
     return true
   })
-  // What this phone came to hold itself since is no longer the copy's.
-  const others = copy.held.filter((r) => !own.has(r.id))
+  const others = stillHeld(copy.held, spec)
   const kept = others.map((r) => {
     const now = got.get(r.id)
     return now !== undefined && spec.grows?.(r, now) === true ? now : r
@@ -242,13 +281,16 @@ export function withAnswer<P>(
   }
   // Of two it takes under one key, home's last alone.
   const taken = new Map(answer.filter(spec.takes).map((r) => [keyOf(r), r]))
-  const held = within(
-    [
-      ...copy.held.filter((r) => !onPage(page, keyOf(r))),
-      ...[...taken].flatMap(([key, r]) => (isSame(key) ? [] : [r])),
-    ],
-    spec
-  )
+  const fresh = new Map([...taken].filter(([key]) => !isSame(key)))
+  // Each in the place it had, so an answer that moves nothing changes nothing.
+  const placed = copy.held.flatMap((r) => {
+    const key = keyOf(r)
+    if (!onPage(page, key)) return [r]
+    const now = fresh.get(key)
+    fresh.delete(key)
+    return now === undefined ? [] : [now]
+  })
+  const held = within([...placed, ...fresh.values()], spec)
   const stays = new Set(held.map(keyOf))
   const versionOf = spec.versionOf ?? ((key: string): string => key)
   const listed = new Set([...given.keys()].map(versionOf))
@@ -323,43 +365,96 @@ function within(
   return held.filter((_, i) => !gone.has(i))
 }
 
-export type HomeCopy = {
+/** How a read of home ended: as `readHome` says it, and each page passed over (`apart`). */
+export type ReadEnd<P> = {
+  readonly kind: HomeRead<never>["kind"]
+  readonly passed: ReadonlyArray<{
+    readonly page: P
+    readonly kind: "older" | "unreadable"
+  }>
+  /**
+   * The keys (`keyOf`) of the records home last gave of a doc's pages that
+   * the copy has no room for, and the phone didn't hold as they are; none of
+   * a log.
+   */
+  readonly lacks: ReadonlyArray<string>
+}
+
+export type HomeCopy<P = unknown> = {
   /** What home holds that this phone lacks, as last read. */
   readonly held: () => ReadonlyArray<Held>
   readonly subscribe: (listener: () => void) => () => void
   /** Reads from where the last read left off, once at a time, as above. */
   readonly refresh: () => Promise<void>
+  /**
+   * Lets go now, on the phone's storage too, of `ids`, and of what the copy
+   * holds that this phone came to hold itself or no longer takes. False
+   * where the storage won't take that: the copy stays as it was, and the
+   * next page home answers tries again for all but `ids`.
+   */
+  readonly sweep: (ids: ReadonlySet<string>) => boolean
+  /** How the last read ended, the same object until it differs; null before one. */
+  readonly ended: () => ReadEnd<P> | null
 }
 
 /** A doc's copy: a log's, and what home's answer stands over. */
-export type HomeDocs = Omit<HomeCopy, "held"> & {
+export type HomeDocs<P = unknown> = Omit<HomeCopy<P>, "held" | "sweep"> & {
   readonly docs: () => DocCopy
 }
 
 /** A log's copy, kept under `spec.key`. */
-export function homeCopy<P, C>(spec: CopySpec<P, C>): HomeCopy {
-  const { shown, subscribe, refresh } = copyOf(
-    spec,
+export function homeCopy<P, C>(spec: CopySpec<P, C>): HomeCopy<P> {
+  const { shown, change, ...copy } = copyOf(
+    { ...spec, endsFull: spec.apart === true },
     (page): Landing<C> =>
       (was, answer) =>
         withPage(was, answer, spec.through(page, was.through), spec)
   )
-  return { held: () => shown().held, subscribe, refresh }
+  const sweep = (ids: ReadonlySet<string>): boolean =>
+    change((was) => {
+      const held = stillHeld(was.held, spec).filter((r) => !ids.has(r.id))
+      return held.length === was.held.length ? was : { ...was, held }
+    })
+  return { held: () => shown().held, sweep, ...copy }
 }
 
 /** A doc's copy, kept under `spec.key`. */
-export function homeDocs<P>(spec: DocSpec<P>): HomeDocs {
-  const { shown, subscribe, refresh } = copyOf<P, null>(
-    { ...spec, pages: () => spec.pages, readThrough: () => null },
+export function homeDocs<P>(spec: DocSpec<P>): HomeDocs<P> {
+  const { heard, ...rest } = spec
+  // One read runs at a time, so this is the one the answer being heard is of.
+  let before: AsIs = {}
+  const {
+    shown,
+    change: _change,
+    ...copy
+  } = copyOf<P, null>(
+    {
+      ...rest,
+      ...(heard === undefined
+        ? {}
+        : {
+            heard: (answer, under): Promise<void> =>
+              heard(answer, under, before),
+          }),
+      pages: () => spec.pages,
+      readThrough: () => null,
+      endsFull: false,
+      gives: (answer) =>
+        answer
+          .filter(spec.takes)
+          .map(spec.keyOf)
+          .filter((key) => !Object.hasOwn(before, key)),
+    },
     async (page) => {
       const heldAsIs = await spec.heldAsIs()
+      before = heldAsIs ?? {}
       return heldAsIs === null
         ? null
         : (was, answer): Copy<null> =>
             withAnswer(was, page, answer, heldAsIs, spec)
     }
   )
-  return { docs: shown, subscribe, refresh }
+  return { docs: shown, ...copy }
 }
 
 /** `value`'s string entries; none when it is no record. */
@@ -381,10 +476,18 @@ type Landing<C> = (was: Copy<C>, answer: ReadonlyArray<Held>) => Copy<C>
  * on the copy; null ends the read there.
  */
 function copyOf<P, C>(
-  spec: ReadSpec<P, C>,
+  spec: ReadSpec<P, C> & {
+    /** Whether the first record the copy has no room for ends the read. */
+    readonly endsFull: boolean
+    /** The keys (`keyOf`) a copy with room keeps of `answer`, for `lacks`; absent, a log's. */
+    readonly gives?: (answer: ReadonlyArray<Held>) => ReadonlyArray<string>
+    readonly keyOf?: (record: Held) => string
+  },
   landing: (page: P) => Landing<C> | Promise<Landing<C> | null>
-): Pick<HomeCopy, "subscribe" | "refresh"> & {
+): Pick<HomeCopy<P>, "subscribe" | "refresh" | "ended"> & {
   readonly shown: () => DocCopy
+  /** Keeps `next` of the copy in its place; false, changing nothing, where the storage won't take it. */
+  readonly change: (next: (was: Copy<C>) => Copy<C>) => boolean
 } {
   const listeners = createListeners()
   const read = onJson((value): Salvaged<Copy<C>> | null => {
@@ -405,6 +508,13 @@ function copyOf<P, C>(
   const current = (): Copy<C> => {
     copy ??= openKept<Copy<C>>(spec.storage(), spec.key, read, EMPTY_COPY).value
     return copy
+  }
+  // Whether the storage holds the copy as it is: one it refused is offered
+  // again at the next page home answers, so what left the copy leaves the storage too.
+  let stored = true
+  const store = (next: Copy<C>): boolean => {
+    stored = writeKept(spec.storage(), spec.key, next, read)
+    return stored
   }
   /** The pairing once the link has read it: a read asked as the app starts waits for it. */
   const known = (): Promise<Pairing> =>
@@ -428,14 +538,29 @@ function copyOf<P, C>(
       // then stops the watch itself.
       heard()
     })
+  let last: { readonly under: string; readonly end: ReadEnd<P> } | null = null
+  const noteEnd = (under: string, end: ReadEnd<P>): void => {
+    if (JSON.stringify(last) === JSON.stringify({ under, end })) return
+    last = { under, end }
+    listeners.notify()
+  }
+  // What each page last gave, under the copy's pairing.
+  const given = new Map<P, ReadonlyArray<string>>()
+  const lacking = (): ReadonlyArray<string> => {
+    const { gives, keyOf } = spec
+    if (gives === undefined || keyOf === undefined) return []
+    const holds = new Set(current().held.map(keyOf))
+    return [...given.values()].flat().filter((key) => !holds.has(key))
+  }
   const readPages = async (): Promise<void> => {
     const under = await known()
     if (under.kind !== "paired") return
     // Another pairing's copy is not this one's: the read starts afresh.
     if (current().pairing !== under.id) {
       const fresh: Copy<C> = { ...EMPTY_COPY, pairing: under.id }
-      writeKept(spec.storage(), spec.key, fresh, read)
+      store(fresh)
       copy = fresh
+      given.clear()
       listeners.notify()
     }
     const still = (): boolean => {
@@ -444,6 +569,7 @@ function copyOf<P, C>(
     }
     const asking = spec.pages(current().through)
     const pages = asking instanceof Promise ? await asking : asking
+    const passed: Array<ReadEnd<P>["passed"][number]> = []
     for (const page of pages) {
       if (!still() || !spec.inFront()) return
       const lands = landing(page)
@@ -451,28 +577,46 @@ function copyOf<P, C>(
       if (land === null || !still() || !spec.inFront()) return
       const got = await readHome(
         () => spec.ask(page),
-        spec.answer,
+        typeof spec.answer === "function" ? spec.answer(page) : spec.answer,
         spec.inFront
       )
-      if (got.kind !== "read") {
-        const isPassable = got.kind === "unreadable" || got.kind === "older"
-        if (spec.apart !== true || !isPassable) return
-        continue
-      }
       // An answer heard after the pairing changed is the old home's.
       if (!still()) return
+      if (got.kind !== "read") {
+        const isPassable = got.kind === "unreadable" || got.kind === "older"
+        if (spec.apart === true && isPassable) {
+          passed.push({ page, kind: got.kind })
+          continue
+        }
+        // Stopped by the app going to the background, not by home.
+        if (spec.inFront())
+          noteEnd(under.id, { kind: got.kind, passed, lacks: lacking() })
+        return
+      }
+      if (spec.heard !== undefined) {
+        await spec.heard(got.value, under.id)
+        if (!still()) return
+      }
+      if (spec.gives !== undefined) given.set(page, spec.gives(got.value))
       const was = current()
       const next = land(was, got.value)
+      if (next !== was || !stored) {
+        // Kept in memory even when the page's storage won't take it: the
+        // copy is home's, and the next start reads it again.
+        store(next)
+        copy = next
+      }
+      // What it let go for room is said with the copy, not once every page
+      // is read: the read may stop here.
+      if (last?.under === under.id)
+        noteEnd(under.id, { ...last.end, lacks: lacking() })
       if (next === was) continue
-      // Kept in memory even when the page's storage won't take it: the
-      // copy is home's, and the next start reads it again.
-      writeKept(spec.storage(), spec.key, next, read)
-      copy = next
       listeners.notify()
-      if (spec.apart !== true) continue
+      if (!spec.endsFull) continue
       const held = new Set(next.held.map((r) => r.id))
-      if (got.value.some((r) => !held.has(r.id))) return
+      if (got.value.some((r) => !held.has(r.id))) break
     }
+    noteEnd(under.id, { kind: "read", passed, lacks: lacking() })
   }
   let running: Promise<void> | null = null
   // How many asked, and how many a read had begun for: asked while a read
@@ -502,6 +646,11 @@ function copyOf<P, C>(
     if (now.kind === "paired" && now.id !== current().pairing) return NONE
     return current()
   }
+  const ended = (): ReadEnd<P> | null => {
+    const now = spec.pairing()
+    if (now.kind === "unpaired") return UNPAIRED
+    return now.kind === "paired" && now.id === last?.under ? last.end : null
+  }
   const subscribe = (listener: () => void): (() => void) => {
     const unlisten = listeners.add(listener)
     const unwatch = spec.watchPairing(listener)
@@ -510,5 +659,14 @@ function copyOf<P, C>(
       unwatch()
     }
   }
-  return { shown, subscribe, refresh }
+  const change = (next: (was: Copy<C>) => Copy<C>): boolean => {
+    const was = current()
+    const now = next(was)
+    if (now === was && stored) return true
+    if (!store(now)) return false
+    copy = now
+    if (now !== was) listeners.notify()
+    return true
+  }
+  return { shown, change, subscribe, refresh, ended }
 }

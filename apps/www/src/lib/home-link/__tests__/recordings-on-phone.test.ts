@@ -51,7 +51,9 @@ describe("every recording on this phone, for My data", () => {
   })
 
   it("reads Studio's takes and the soundbites now, with no copy pass, and keeps a Rust Rounds note no card names", async () => {
+    const choice: { is: string | undefined } = { is: undefined }
     stores.studio = {
+      keeps: (): string | undefined => choice.is,
       store: {
         list: (): Promise<Array<unknown>> => Promise.resolve([]),
         audio: (): Promise<Blob | null> => Promise.resolve(new Blob(["s"])),
@@ -96,5 +98,23 @@ describe("every recording on this phone, for My data", () => {
       { id: "note-1", of: "rust-round", at: "2026-11-01T11:00:00.000Z" },
     ])
     await expect(notes[0]?.audio()).resolves.toBeInstanceOf(Blob)
+    expect(notes.map(({ staysHere }) => staysHere)).toEqual([
+      undefined,
+      undefined,
+      true,
+    ])
+    // Only Studio's takes wait on a choice, once the owner made it (#4348).
+    expect(notes.map(({ keeps }) => keeps)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ])
+    choice.is = "drive"
+    const kept = (await recordingsOnPhone()).notes
+    expect(kept.map(({ keeps }) => keeps)).toEqual([
+      "drive",
+      undefined,
+      undefined,
+    ])
   })
 })

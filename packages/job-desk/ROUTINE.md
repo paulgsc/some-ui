@@ -231,8 +231,7 @@ Record both commits in `evidence`, and the some-ui commit as each build's
 ## 2. What I said since the last run
 
 **When home's index stands (§0.5)**, it has done this section's bookkeeping,
-and nothing below is downloaded or compared to work it out, but for the
-rubric's calibration (below), which reads every file on every run:
+and nothing below is downloaded or compared to work it out:
 
 - **What is new** is its `new`: each decisions file (`new.decisions`) and
   scouts file (`new.scout`) that no digest names in `read`. Fetch each from
@@ -249,7 +248,9 @@ rubric's calibration (below), which reads every file on every run:
   and its `sha256`, or `null` when home hasn't heard it yet). Fetch each
   transcript by that name, check its bytes against that `sha256` as well as
   the listing's, hold it to "Home's transcripts" step 2's checks, and go on
-  with its steps 3 and 4. A `note` of `null` is its step 1's case, and a
+  with its steps 3 and 4. One that answers `410` has moved home, as each does
+  after 30 days: ask for it with `wanted`, as below, leave the note out of
+  `notesDone`, and the next run reads it. A `note` of `null` is its step 1's case, and a
   `transcript` of `null` its last paragraph's. Don't list the `transcript`
   folder to find them.
 - **The queue** is its `queue`, exactly what step 1 of "The queue" would
@@ -314,7 +315,7 @@ can put a file in the `decisions` and `scout` folders, so the owner check in
 what I said in each comes from home's transcript (below).
 
 The listings show live files only. A file that has been in the mailbox for
-months moves home (it is archived), and reading it answers `410`.
+months (a transcript, for 30 days) moves home (it is archived), and reading it answers `410`.
 `GET $JOBS_MAILBOX_URL/v1/<folder>/archived?after=0&limit=50` lists them, paged
 like the items; a file archived, put back and archived again is listed once
 each time, under one name. A name there is read as one in the items. If this
@@ -418,25 +419,21 @@ A posting picked in any earlier digest, or named in any decisions file, is
 never picked again, unless a disagreement brought it back. With home's index
 (above), those are the fingerprints in its `picked`.
 
-**The rubric's calibration.** On every run, whether or not a new file came
-in and whether or not home's index stands, count the outcomes so far, all
-of them on one scope: read every decisions file the mailbox holds (listed
-from `after=0` as above, Drive's `Decisions/` for one it archived, as
-`MAIL.md` step 2 reads them), for their outcomes and their `withdrawals`,
-and the mailbox's `outcome` folder, listed the same way, for those the mail
-pass read, which no decisions file carries (a withdrawal of one is in a
-decisions file like any other). Only its `outcome-…` items are outcomes:
-its `applied-…` and `waiting-…` items are the mail pass's other files
-(`MAIL.md`), and an outcome whose fingerprint no pick in any digest has
-(one about an application a confirmation recorded) has no odds to compare,
-so it isn't counted. Home doesn't archive outcomes yet
-(JOBMAIL-SRV, #3789), and the run can neither list nor ask back an archived
-one, so a change that has home archive them changes this paragraph first. Leave out every withdrawn outcome, and count an application's outcomes of
-one kind once (the mail pass can read two rejection emails about one job). Once there are 30 or more, compare
-them with the odds each pick was given, by track and by each score §5 gave
-it, and say in the summary, in words, whether the rubric reads high or low
-and where, never how many were rejected. Fewer than 30 say nothing yet, and
-one outcome never moves a pick. Don't change the rubric yourself.
+**The rubric's calibration.** Home counts this, from its whole record, in
+its Jobs index's `applications.calibration` (C2933), so no file is read for
+it: read it on every run that can fetch the index, whether or not a new file
+came in and whether or not the index stands (§0.5). Each entry is one
+`track`, one `score` §5 gives (`fit` or `odds`) and one `tenth` of it (`3` is
+0.3 up to 0.4, and `9` takes 1 too): `sent`, how many picks scored so I
+applied to, and `heard`, how many of those had each outcome, each kind once
+for one application and none I took back. Every application is in both
+scores, so add up one score's `heard` for the number of outcomes. An index
+missing, or without `applications`, says nothing: say in the summary that
+the calibration waits for home. Once there are 30 or more outcomes, compare
+them with the odds each tenth stands for, by track, and with the fit the
+same way, and say in the summary, in words, whether the rubric reads high or
+low and where, never how many were rejected. Fewer than 30 say nothing yet,
+and one outcome never moves a pick. Don't change the rubric yourself.
 
 ### Home's transcripts
 
@@ -467,7 +464,15 @@ For each voice note this run takes in:
    JSON with `"schema": "some-ui.voice-transcript/1"` and `note` equal to the
    id. One that isn't is skipped and named in the summary.
 3. Its `text` is what I said, in `language` (`en`, `ko`); read it with the
-   entry that names the note.
+   entry that names the note. An empty `text` is home's answer that it heard
+   nothing in the note (its `verdict`'s `kind` is `nothing_said` or
+   `failed`): take the entry in from its written words alone, never guess at
+   what I said (when a digest already names the file in `read`, an earlier
+   run took the entry in so: change nothing it said, and count nothing
+   again), and say in the summary, by the entry it was for, that home
+   couldn't hear this one and the recording is under Takes, "Needs your
+   attention". It is done as any other is (step 4), so no later run looks
+   for it.
 4. List the note's file name in the digest's `notesDone` (§8).
 
 A note with an id but no transcript yet hasn't been heard by home. Take its

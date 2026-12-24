@@ -79,7 +79,7 @@ export function createPhoneRoom(ports: RoomPorts): PhoneRoom {
       // Only the newest read waits for places: an overtaken one is moot.
       if (
         mine === latest &&
-        phone.notes.some((note) => note.place === "unknown")
+        phone.notes.some((note) => note.word.says === "unread")
       ) {
         readOncePlaced()
       }

@@ -1,0 +1,18 @@
+{
+  "id": "C2965",
+  "made": "2026-12-23",
+  "by": "owner",
+  "paths": [
+    "some-ui:packages/video-render/src/cast-reason.ts",
+    "some-ui:packages/video-render/src/cast-lines.ts",
+    "some-ui:apps/www/tests/record/conversation-script.ts",
+    "some-ui:docs/conversation-essays.md"
+  ],
+  "chose": "\"Actually, the thing is, we don't need to have the characters perpetually be on screen. Instead, we need to emulate the characters are there to do several things. First, to kind of emulate, who's speaking. So them being on screen at the beginning, effectively introducing themselves in an implicit way is important. So that's important. Then, and in that case, at the beginning, they introduce themselves effectively by being on screen, and then when they speak, they're in close-up. Right, that's important. And then them kind of being next to the thing that should arrest your attention, and maybe emulating looking at it, pointing at it is important. And then them being together when there's an exchange, that's important, of which when to kind of make it coherent, the one that's speaking is enlarged a bit, so they expand, or maybe leave the bubble and become a little bit bigger, which you did for the tin bot actually. That's good, but it's not necessary for them to always be there on the screen every single time. And then I would not subtitle the tin bot anymore. I think the tin bot is very clear, and we instead would use like the paraphrase cards to highlight key words or key phrases or key concept or a key statement, so it's centered in the screen, but no need for them to have a subtitle. But I would persist the subtitles for the emoji itself, because my voice is usually not very clear, to be honest, and the emulation is honest, so it emulates the same enunciation issues. So I would say the tin bot should be a dynamic function of when the subtitles come about, and otherwise we use the paraphrase card. That should be the pattern.\" (By voice, asked whether they were happy with the characters at the two ends of the captions.)",
+  "undo": "A later owner call that moves this one.",
+  "refs": [
+    "#2980",
+    "#4177",
+    "#4236"
+  ]
+}

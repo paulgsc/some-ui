@@ -44,7 +44,7 @@ describe("the sentence's words", () => {
 
   it("says what a clear takes and what stays, with the noun agreeing", () => {
     expect(TALLY_WORDS.clear.goes(54, ROW.first, TODAY)).toBe(
-      "This clears when 54 sentences were shown and read to the end, since Oct 19. Your practice record stays."
+      "This clears when 54 sentences were shown and read to the end, since Oct 19. If this phone is paired with home, now or later, it clears on your other phone too. Your practice record stays."
     )
     expect(TALLY_WORDS.clear.goes(1, ROW.first, TODAY)).toContain(
       "1 sentence was shown"

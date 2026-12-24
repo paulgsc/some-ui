@@ -8,7 +8,7 @@
  * the rows say of it is `./words.test.ts`'s, and the sheet's
  * `components/__tests__/device-home-glyph.test.tsx`'s.
  */
-import { inMemoryStorage } from "@some-ui/core-utils"
+import { fingerprintOf, inMemoryStorage } from "@some-ui/core-utils"
 import type { WeekSent } from "@some-ui/rust-rounds"
 import { expect, it, vi } from "vitest"
 
@@ -20,7 +20,6 @@ import { READING, UNPAIRED } from "@/lib/home-link/model"
 import { notesAtHome } from "@/lib/home-link/notes"
 import { holdsWeekSend, homeHoldsWeekSend } from "@/lib/home-link/rust-kept"
 import {
-  fingerprintOf,
   homeHolds,
   readSent,
   rememberSent,

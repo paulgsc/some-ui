@@ -126,8 +126,10 @@ export type Gone = "undone" | "lost"
  * `queued` → `unkept` one refused before it noted the bite. Either goes on
  * to `parked` once the shelf takes it; `keeping` → `parked` is a parked
  * bite's try that failed again.
- * A parked bite is never lost: only Undo or its keep takes it off the
- * shelf.
+ * An unkept or parked bite whose Undo is over goes home from where it is
+ * (GWB30), and is then home's.
+ * A parked bite is never lost: only Undo, its keep or home holding it takes
+ * it off the shelf.
  *
  * The table says what the code does, defects included:
  * - `lost` happens only when the page goes (`mayMove`'s `relaunch`): a
@@ -137,20 +139,38 @@ export type Gone = "undone" | "lost"
  * - `on-its-way` → `held-back` happens only when the page goes too: a
  *   bite noted on its way while storage refused the note, its page closed
  *   before a write kept it, is read off the clock again at the next launch
- *   (GB2's Tolerance, GWB25).
+ *   (GB2's Tolerance, GWB25);
+ * - `home-holds` → `parked`, `keeping` or `lost`, likewise: a held bite home
+ *   took while storage refused to note it. Its saved copy or its note, if
+ *   it has one, is found again and offered again; home has it either way
+ *   (GWB30).
  */
 export const MOVES: Readonly<
   Record<PlaceKind, ReadonlyArray<PlaceKind | Gone>>
 > = {
   // A keep notes the bite before anything else, so it passes through keeping.
   queued: ["keeping", "unkept", "lost"],
-  unkept: ["keeping", "parked", "undone", "lost"],
-  parked: ["keeping", "undone"],
-  keeping: ["unkept", "parked", "held-back", "on-its-way", "lost"],
+  unkept: ["keeping", "parked", "home-holds", "undone", "lost"],
+  parked: ["keeping", "home-holds", "undone"],
+  keeping: [
+    "unkept",
+    "parked",
+    "held-back",
+    "on-its-way",
+    "home-holds",
+    "lost",
+  ],
   "held-back": ["on-its-way", "undone"],
   "on-its-way": ["home-holds", "held-back"],
-  "home-holds": [],
+  "home-holds": ["parked", "keeping", "lost"],
 }
+
+/** The moves only a page that went makes (`MOVES`' own words on each). */
+const AT_RELAUNCH: ReadonlySet<string> = new Set([
+  "on-its-way → held-back",
+  "home-holds → parked",
+  "home-holds → keeping",
+])
 
 /** Whether a bite may move from `from` to `to`; `lost` only when the page went (`relaunch`). */
 export const mayMove = (
@@ -160,8 +180,7 @@ export const mayMove = (
 ): boolean =>
   from === to ||
   (MOVES[from].includes(to) &&
-    ((to !== "lost" && !(from === "on-its-way" && to === "held-back")) ||
-      relaunch))
+    ((to !== "lost" && !AT_RELAUNCH.has(`${from} → ${to}`)) || relaunch))
 
 /** Audio home holds never comes back once gone; an unread shelf is read, never forgotten mid-page. */
 const AUDIO_MOVES: Readonly<Record<HomeAudio, ReadonlyArray<HomeAudio>>> = {

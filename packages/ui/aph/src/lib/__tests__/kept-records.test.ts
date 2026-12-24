@@ -47,6 +47,7 @@ const stores: ReadonlyArray<KeptStore> = [
           settingsPending: true,
           pending: [],
           refused: [],
+          refusedBy: null,
         }),
       read: (): unknown => openHome(storage),
     }),

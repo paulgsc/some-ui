@@ -78,6 +78,11 @@ export type {
   WordSetsList,
 } from "./lib/topik/read-aloud/added-sets"
 export {
+  cutByClear,
+  JOINED_KINDS,
+  joinFromHome,
+} from "./lib/topik/adapter/read-aloud-home"
+export {
   onReadAloudWritten,
   phoneWordSets,
   readAloudFeedbackForExport,

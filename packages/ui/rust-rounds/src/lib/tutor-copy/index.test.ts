@@ -19,6 +19,7 @@ function transcript(note: string): string {
 
 const copy = copyForTutor({
   log: WORKED_LOG,
+  leftOut: "none",
   rounds: [INDEXING_01],
   notes: INDEXING_01_NOTES,
   transcripts: WORKED_TRANSCRIPTS,
@@ -73,6 +74,7 @@ describe("copyForTutor", () => {
   it("keeps a card's evidence when its round is not on this phone", () => {
     const text = copyForTutor({
       log: WORKED_LOG,
+      leftOut: "none",
       rounds: [],
       notes: null,
       transcripts: WORKED_TRANSCRIPTS,
@@ -117,6 +119,7 @@ describe("copyForTutor", () => {
     }
     const input = {
       log,
+      leftOut: "none" as const,
       notes: null,
       transcripts: WORKED_TRANSCRIPTS,
       findings: [],
@@ -135,6 +138,7 @@ describe("copyForTutor", () => {
   it("lists the problems found in the last round", () => {
     const text = copyForTutor({
       log: NO_LOG,
+      leftOut: "none",
       rounds: [],
       notes: null,
       transcripts: new Map(),
@@ -173,6 +177,7 @@ describe("copyForTutor", () => {
     }
     const text = copyForTutor({
       log,
+      leftOut: "none",
       rounds: [INDEXING_01],
       notes: null,
       transcripts: new Map(),
@@ -181,9 +186,26 @@ describe("copyForTutor", () => {
     expect(text).toContain("does not compile (no error code).\n\n````text\n")
   })
 
+  it("says when the log is not all of it, or may not be, and never that nothing was played then", () => {
+    const text = (leftOut: "some" | "unknown"): string =>
+      copyForTutor({
+        log: NO_LOG,
+        leftOut,
+        rounds: [],
+        notes: null,
+        transcripts: new Map(),
+        findings: [],
+      })
+    expect(text("some")).toContain("This log is not all of it")
+    expect(text("unknown")).toContain("This log may not be all of it")
+    for (const each of [text("some"), text("unknown")])
+      expect(each).not.toContain("Nothing played yet")
+  })
+
   it("says when nothing was played", () => {
     const text = copyForTutor({
       log: NO_LOG,
+      leftOut: "none",
       rounds: [],
       notes: null,
       transcripts: new Map(),

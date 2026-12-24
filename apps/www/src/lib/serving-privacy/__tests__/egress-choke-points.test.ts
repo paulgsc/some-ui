@@ -205,6 +205,9 @@ const HOME_LINK_CALLERS = new Set([
   // LA8 (MY-DATA MD2): My data, which reads the recordings the voice lane
   // lists and where each is kept, and asks home what it keeps.
   "lib/my-data/index.ts",
+  // LA8 (#4276): the study-context export, which asks home for the audio of
+  // each recording that left this phone, on its Share alone.
+  "lib/agent-export/index.ts",
   // LA8 (ST26 c): Studio's Ideas on home, which asks home for the ideas and
   // their lists as the screen opens or is asked again, and writes a mark or a
   // list's entry on a tap.
@@ -268,6 +271,10 @@ const HOME_LINK_CALLERS = new Set([
   // nothing of the phone's; the hooks hear the app come back to the front.
   "lib/study-sessions/home.ts",
   "lib/study-sessions/device-hooks.ts",
+  // LA8 (HS3, C2842): Korean's shelf, which asks home what every phone kept
+  // as it opens or the app comes to the front, and for one kept body on the
+  // tap that plays it. What the owner removes goes on the practice lane.
+  "lib/shelf-home/index.ts",
   // LA8 (CLK15): Clock, which asks home for the owner's `left`s of the
   // affordances it counts, a window at a time, each time a day opens. It
   // sends nothing of the phone's but the window and the affordances.
@@ -282,10 +289,10 @@ const HOME_LINK_CALLERS = new Set([
   // LA8 (CARDS7): a cards essay's page, which asks for its video a part at a
   // time on Watch. It sends nothing of its own.
   "lib/cards-essay-video/index.ts",
-  // LA8 (SFEED6): Studio's Feedback page, which asks home for the notes it
-  // keeps on each feed's episodes. It sends nothing of its own: the notes go
+  // LA8 (SFEED6, #4269): what Studio's Feedback page and an episode's page
+  // show of the notes home keeps on each feed's episodes, asked of home. It sends nothing of its own: the notes go
   // home on the voice lane's run (`lib/home-link/episode-notes`).
-  "lib/episode-feedback/home-read.ts",
+  "lib/episode-feedback/home-notes.ts",
   // LA8 (clips, server#801): Studio's clip page, which reads whether this
   // phone is paired with home, and the read of each frame home keeps, asked
   // whole when the page shows it. Neither sends anything of the phone's.
@@ -335,10 +342,13 @@ const KEEPERS = new Set([
   "lib/home-link/game-schedule.ts",
   // C2253: Clock's read of every phone's signals (the alarm).
   "lib/home-link/clock-read.ts",
-  // HS4: LeetType's and Rust Rounds' cards' sessions, from every phone.
+  // HS4, HS5: LeetType's and Rust Rounds' cards' sessions, the written
+  // reflections and the soundbites' notes, from every phone.
   "lib/home-link/logs-read.ts",
   // C2840: the study screens' read of every phone's finished sessions.
   "lib/home-link/sessions-read.ts",
+  // C2842: Korean's shelf's list, and one kept body.
+  "lib/home-link/shelf-read.ts",
   // CLK15: Clock's read of the sittings home recorded.
   "lib/home-link/app-event-lefts.ts",
   // CLK9: Clock's read of the rows home read from a day said.
@@ -362,6 +372,9 @@ const COMPAT_READ = "lib/home-link/compat-read.ts"
 const RENDERS_READ = "lib/home-link/renders.ts"
 const RENDERS_SENDS = [['"GET"', '"/renders"']]
 
+/** #4345: how this phone is running, told by the link's `tell`. */
+const RUNNING = "lib/home-link/running.ts"
+
 /** GWB14 D15: a game's moment log, and the one request it may send. */
 const MOMENTS_READ = "lib/home-link/game-moments.ts"
 const MOMENTS_SENDS = [['"GET"', "gameMomentsPath(gameId)"]]
@@ -374,13 +387,23 @@ const SCHEDULE_SENDS = [['"GET"', '"/games/schedule"']]
 const SIGNALS_READ = "lib/home-link/clock-read.ts"
 const SIGNALS_SENDS = [['"GET"', "`/clock/records?${query}`"]]
 
-/** HS4: the sessions every phone sent of two logs, and the requests it may send. */
+/** HS4, HS5: the logs every phone sent, and the requests it may send. */
 const LOGS_READ = "lib/home-link/logs-read.ts"
 const LOGS_SENDS = [
   ['"GET"', '"/leetype/sessions"'],
   ['"GET"', "sessionPath(session)"],
   ['"GET"', '"/rust-round-log/sessions"'],
+  ['"GET"', '"/rust-round-log/played"'],
   ['"GET"', "sittingPath(id)"],
+  ['"GET"', '"/routine/reflections"'],
+  ['"GET"', '"/study-notes/soundbite"'],
+]
+
+/** C2842: Korean's shelf on home, and the requests it may send. */
+const SHELF_READ = "lib/home-link/shelf-read.ts"
+const SHELF_SENDS = [
+  ['"GET"', '"/shelf/topik"'],
+  ['"GET"', "shelfItemPath(key)"],
 ]
 
 /** C2840: every phone's finished sessions, and the one request it may send. */
@@ -432,11 +455,11 @@ const FAST_TRACK_SENDS = [['"POST"', "fastTrackPath(id)"]]
 const AUDIO_READ = "lib/home-link/voice-audio.ts"
 const AUDIO_SENDS = [['"GET"', "audioPath(id)"]]
 
+/** VO5: what the voice lane asks of a note this phone has no audio of. */
+const STILL_ON_HOME = "lib/home-link/still-on-home.ts"
+
 /** IA2: what the voice lane asks of an interview take home refuses. */
 const WENT_AT_CLOSE = "lib/home-link/went-at-close.ts"
-
-/** IA1: what each week's lane asks before a take's recording leaves. */
-const WEEK_AUDIO = "lib/home-link/week-audio.ts"
 
 /** LA8, MD2: the read of what home keeps, and the one request it may send. */
 const KEPT_READ = "lib/home-link/kept-read.ts"
@@ -582,6 +605,9 @@ const VARIABLE_METHOD_SENDS = [
   // 32), never a record.
   "lib/home-link/idea-reads.ts",
 ]
+
+/** LA19 (C2842): the one other sender of a delete, for Korean's shelf. */
+const REMOVAL_SEND = "lib/home-link/shelf-removals.ts"
 
 /** LA19 (MD5): the one module that hands My data's delete runtimes their ports. */
 const DELETE_WIRING = "lib/my-data/index.ts"
@@ -1065,7 +1091,7 @@ describe("LA8: the phone reaches home through one module", () => {
       )
     ).toEqual(["lib/home-link/standing.ts"])
     expect(read("lib/home-link/runtime.ts")).toContain(
-      "url: `${pairing.base}/auth/session`"
+      'beside("GET", "/auth/session")'
     )
     const watchers = sourceFiles()
       .filter((f) => !isTestFile(f))
@@ -1111,7 +1137,7 @@ describe("LA8: the phone reaches home through one module", () => {
     expect(readers).toEqual(["lib/my-data/index.ts"])
   })
 
-  it("sends nothing from the read of what home keeps but one GET of /voice-notes/kept and one of /subjects/me/kept, and only My data asks it, a lane naming its path alone (MD2, MD2b, IA1, IA2)", () => {
+  it("sends nothing from the read of what home keeps but one GET of /voice-notes/kept and one of /subjects/me/kept, and only My data asks it, a lane naming its path alone (MD2, MD2b, IA2)", () => {
     expect(sendCalls(KEPT_READ, read(KEPT_READ))).toEqual(KEPT_SENDS)
     expect(read(KEPT_READ)).toContain('"/voice-notes/kept"')
     const readers = sourceFiles()
@@ -1120,9 +1146,12 @@ describe("LA8: the phone reaches home through one module", () => {
         /from "\.\/kept-read"|from "@\/lib\/home-link\/kept-read"/.test(read(f))
       )
     expect(readers.sort()).toEqual([
-      WEEK_AUDIO,
+      STILL_ON_HOME,
       WENT_AT_CLOSE,
       "lib/my-data/index.ts",
+    ])
+    expect(sendCalls(STILL_ON_HOME, read(STILL_ON_HOME))).toEqual([
+      ['"GET"', "keptPath(of, id)"],
     ])
     expect(sendCalls(WENT_AT_CLOSE, read(WENT_AT_CLOSE))).toEqual([
       ['"GET"', "keptPath(of, id)"],
@@ -1130,11 +1159,6 @@ describe("LA8: the phone reaches home through one module", () => {
     expect(read(WENT_AT_CLOSE)).toContain(
       'import { keptPath } from "./kept-read"'
     )
-    expect(sendCalls(WEEK_AUDIO, read(WEEK_AUDIO)).sort()).toEqual([
-      ['"GET"', "`${weekPath(week)}/record`"],
-      ['"GET"', "keptPath(of, next)"],
-    ])
-    expect(read(WEEK_AUDIO)).toContain('import { keptPath } from "./kept-read"')
   })
 
   it("sends nothing from the read of the takes home keeps but one GET of /voice-notes/takes, and only Takes on home reads it (ST32)", () => {
@@ -1187,7 +1211,7 @@ describe("LA8: the phone reaches home through one module", () => {
     ])
   })
 
-  it("sends nothing from Studio's Feedback page but one GET of a feed's notes, and only the page's read asks it (SFEED6)", () => {
+  it("sends nothing to show the notes on episodes but one GET of a feed's notes, and only their copy asks it (SFEED6, #4269)", () => {
     expect(sendCalls(NOTES_READ, read(NOTES_READ))).toEqual(NOTES_SENDS)
     const readers = sourceFiles()
       .filter((f) => !isTestFile(f))
@@ -1196,7 +1220,7 @@ describe("LA8: the phone reaches home through one module", () => {
           read(f)
         )
       )
-    expect(readers).toEqual(["lib/episode-feedback/home-read.ts"])
+    expect(readers).toEqual(["lib/episode-feedback/home-notes.ts"])
   })
 
   it("sends nothing from Studio › Renders but one GET of /renders, and only Studio › Renders asks it (SFEED13)", () => {
@@ -1207,6 +1231,25 @@ describe("LA8: the phone reaches home through one module", () => {
         /from "\.\/renders"|from "@\/lib\/home-link\/renders"/.test(read(f))
       )
     expect(readers).toEqual(["lib/renders/read.ts"])
+  })
+
+  it("sends nothing of how this phone is running but one PUT of its report, and only the app shell's lanes start it (#4345)", () => {
+    expect(
+      sourceFiles().filter(
+        (f) =>
+          !isTestFile(f) &&
+          f !== "lib/home-link/runtime.ts" &&
+          /homeLink\(\)\s*\.tell\(|\blink\.tell\(/.test(read(f))
+      )
+    ).toEqual([RUNNING])
+    expect(read(RUNNING)).toContain('homeLink().tell("/phone/running", body)')
+    expect(read(RUNNING)).not.toMatch(/\.(keep|send|drain|look)\(/)
+    const starters = sourceFiles()
+      .filter((f) => !isTestFile(f))
+      .filter((f) =>
+        /from "\.\/running"|from "@\/lib\/home-link\/running"/.test(read(f))
+      )
+    expect(starters).toEqual(["components/device-home-glyph.tsx"])
   })
 
   it("sends nothing from a game's moments but one GET of its log, and only Takes' read of it asks it (GWB14 D15)", () => {
@@ -1251,7 +1294,7 @@ describe("LA8: the phone reaches home through one module", () => {
     expect(readers).toEqual(["lib/clock/home-records.ts"])
   })
 
-  it("sends nothing for the logs other phones played but a GET of each list and of a session it names, and only each log's copy asks it (HS4)", () => {
+  it("sends nothing for the logs other phones sent but a GET of each, of a session it names and of what the cards' sittings say was played, and only each log's reader asks it (HS4, HS5, HS8)", () => {
     expect(sendCalls(LOGS_READ, read(LOGS_READ))).toEqual(LOGS_SENDS)
     const readers = sourceFiles()
       .filter((f) => !isTestFile(f))
@@ -1260,8 +1303,19 @@ describe("LA8: the phone reaches home through one module", () => {
       )
     expect(readers.sort()).toEqual([
       "lib/home-link/leetype-copy.ts",
+      "lib/home-link/reflections-copy.ts",
       "lib/home-link/round-log-copy.ts",
+      "lib/home-link/round-played-copy.ts",
+      "lib/home-link/soundbite-notes.ts",
     ])
+  })
+
+  it("sends nothing for Korean's shelf but a GET of its list and of one kept body, and only the shelf asks it (C2842)", () => {
+    expect(sendCalls(SHELF_READ, read(SHELF_READ))).toEqual(SHELF_SENDS)
+    const readers = sourceFiles()
+      .filter((f) => !isTestFile(f))
+      .filter((f) => /from "(\.|@\/lib\/home-link)\/shelf-read"/.test(read(f)))
+    expect(readers).toEqual(["lib/shelf-home/index.ts"])
   })
 
   it("sends nothing for every phone's sessions but one GET of them, and only the study screens' copy asks it (C2840)", () => {
@@ -1393,7 +1447,7 @@ describe("LA8: the phone reaches home through one module", () => {
     expect(callers).toEqual(["lib/preview-home/index.ts"])
   })
 
-  it("sends nothing from the read of a note's audio but one GET of /voice-notes/:id/audio, and only the voice lane, Takes on home, Needs your attention, My data, Rust Rounds' opening and Studio's Spoken read it (RR6, ST32, MD8, HEARD3, #3269, W5)", () => {
+  it("sends nothing from the read of a note's audio but one GET of /voice-notes/:id/audio, and only the voice lane, Takes on home, Needs your attention, My data, Rust Rounds' opening, Studio's Spoken and the study-context export read it (RR6, ST32, MD8, HEARD3, #3269, W5)", () => {
     expect(sendCalls(AUDIO_READ, read(AUDIO_READ))).toEqual(AUDIO_SENDS)
     const readers = sourceFiles()
       .filter((f) => !isTestFile(f))
@@ -1403,6 +1457,7 @@ describe("LA8: the phone reaches home through one module", () => {
         )
       )
     expect(readers).toEqual([
+      "lib/agent-export/index.ts",
       "lib/home-link/voice-held.ts",
       "lib/my-data/index.ts",
       "lib/studio-spoken/index.ts",
@@ -1666,11 +1721,32 @@ describe("LA19 (MD5): only My data deletes a record on home", () => {
   const sources = sourceFiles().filter((f) => !isTestFile(f))
   const read = (f: string): string => readFileSync(join(SRC, f), "utf8")
 
-  it("sends a DELETE to home from delete-note alone, a note's or a feed episode's step", () => {
+  it("sends a DELETE to home from delete-note alone, a note's or a feed episode's step, but for an item of Korean's shelf", () => {
     const deleting = sources.filter(
       (f) => deleteRisks(f, read(f)).deletes.length > 0
     )
-    expect(deleting).toEqual([DELETE_SEND])
+    expect([...deleting].sort()).toEqual([DELETE_SEND, REMOVAL_SEND].sort())
+    // The shelf's: one item the owner removed by hand, and who may say so.
+    expect(
+      sendCalls(REMOVAL_SEND, read(REMOVAL_SEND)).filter(
+        ([method]) => method === '"DELETE"'
+      )
+    ).toEqual([
+      ['"DELETE"', "`/shelf/topik/${encodeURIComponent(removal.key)}`"],
+    ])
+    const isRemovals = (module: string): boolean =>
+      module === "lib/home-link/shelf-removals"
+    expect(
+      sources.filter(
+        (f) =>
+          /\bnoteRemoved\b/.test(read(f)) &&
+          valueImportsOf(f, read(f), isRemovals).length > 0
+      )
+    ).toEqual(["lib/shelf-home/index.ts"])
+    // One call there makes a removal, in the shelf's `remove`.
+    expect(
+      read("lib/shelf-home/index.ts").match(/\bnoteRemoved\(/g)
+    ).toHaveLength(1)
     expect(sendCalls(DELETE_SEND, read(DELETE_SEND))).toEqual(DELETE_SENDS)
     expect(read(DELETE_SEND)).toContain(
       "return `/feeds/${feed}/videos/${encodeURIComponent(key)}/${step}`"
@@ -1687,7 +1763,7 @@ describe("LA19 (MD5): only My data deletes a record on home", () => {
     expect(read("lib/home-link/sessions.ts")).toContain(
       'if (method !== "GET" && method !== "POST" && method !== "PATCH")'
     )
-    expect(read("lib/home-link/shelf.ts")).toContain('method: "GET" | "PUT"')
+    expect(read("lib/home-link/shelf.ts")).toContain('method: "GET" | "PUT",')
     expect(deleteRisks(IDEA_READS, read(IDEA_READS)).variable).toEqual([
       ['ask.listed ? "PUT" : "DELETE"', "path"],
     ])
@@ -1785,6 +1861,12 @@ describe("LA13: what copies a voice note for home", () => {
 
   it("reaches the copies' store only from the voice lane, and copies only in voice-copy", () => {
     expect(using(/from "@\/lib\/voice-home"/)).toEqual([
+      // Reads what home holds, and copies and sends nothing (OHS1).
+      "lib/home-link/home-sound.ts",
+      // Counts what waits, for the phone's report (#4345).
+      "lib/home-link/running-counts.ts",
+      // Reads what home has no sound for, before it is asked for one (VO5).
+      "lib/home-link/still-on-home.ts",
       "lib/home-link/voice-copy.ts",
       "lib/home-link/voice-held.ts",
       "lib/home-link/voice-let-go.ts",

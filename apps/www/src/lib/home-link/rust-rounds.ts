@@ -1,6 +1,6 @@
 /**
  * Rust Rounds' lane (RR4b, #2347; LA15): `exchangeRounds` in
- * `@some-ui/rust-rounds`'s `lib/home`, then, once the rounds are synced, the
+ * `@some-ui/rust-rounds`'s `lib/home`, then the
  * weeks home holds (`lib/weeks`, RR13 #2688), which the phone only reads
  * (`exchangeRustRounds`), then what Rust Rounds keeps that goes home for
  * good (`./rust-kept`, RR14 #2689), through the one wiring (`./lanes`).
@@ -17,17 +17,18 @@
  * kept.
  */
 import { useSyncExternalStore } from "react"
-import { fnv1a } from "@some-ui/core-utils"
+import { fingerprintOf, fnv1a } from "@some-ui/core-utils"
 import { keptGoing, roundsCounts, roundsTaken } from "@some-ui/rust-rounds"
 
 import { onKeptAtOnce, phoneRounds } from "@/lib/rust-rounds"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import { usePairing } from "./index"
-import type { Lane, LaneCounts } from "./lanes"
+import type { LaneKindCounts, LaneOf } from "./lanes"
+import { refusedAgain } from "./refused-again"
 import { exchangeRustRoundsLane, keptCounts } from "./rust-kept"
-import { spansRevision } from "./rust-spans"
-import { fingerprintOf, heldUnder } from "./sent"
+import { spansCounts, spansRevision } from "./rust-spans"
+import { heldUnder } from "./sent"
 import { onServes, servesNow } from "./serves-now"
 
 /** The counts as one value, so an unchanged record reads as the same snapshot. */
@@ -36,7 +37,7 @@ function countsKey(): string {
   return `${onHome}/${refused}/${waiting}`
 }
 
-export const rustRoundsLane: Lane = {
+export const rustRoundsLane: LaneOf<"rust-rounds"> = {
   id: "rust-rounds",
   exchange: (send, { pairing }) => exchangeRustRoundsLane(send, pairing),
   revision: () =>
@@ -58,31 +59,41 @@ export const rustRoundsLane: Lane = {
     // The tracker keeping a start or a close (RR26), or an ask of the
     // routine kept (C2563), asks for a run at once.
     const keptNow = onKeptAtOnce(listener)
+    // A span home refused goes again under another version of it (RFA1).
+    const again = refusedAgain.subscribe(listener)
     return () => {
       rounds()
       serves()
       keptNow()
+      again()
     }
   },
-  useCounts: (): LaneCounts => {
+  useCounts: (): LaneKindCounts<"rust-rounds"> => {
     const key = useSyncExternalStore(phoneRounds().subscribe, countsKey)
     // Read again whenever a run ends, which is when home's answers land.
     const pairing = usePairing()
     const [onHome = 0, refused = 0, waiting = 0] = key.split("/").map(Number)
+    // One home is too old for yet waits all the same (WOR1).
     const kept = keptCounts(
-      keptGoing(browserLocalStorage, Date.now(), servesNow() === "fits"),
+      keptGoing(browserLocalStorage, Date.now(), true),
       heldUnder(browserLocalStorage, pairing)
     )
+    const spans = spansCounts(browserLocalStorage, pairing)
     return {
       held: {
         rounds: onHome,
-        rustWeeks: kept.rustWeeks,
-        rustPastes: kept.rustPastes,
-        roundLog: kept.roundLog,
-        prompts: kept.prompts,
+        ...kept.held,
+        workSpans: spans.held,
       },
-      refused: { rounds: refused },
-      waiting: waiting + kept.waiting,
+      refused: { rounds: refused, workSpans: spans.refused },
+      waiting: {
+        rustRounds: waiting,
+        rustWeekSends: kept.waiting.rustWeeks,
+        rustPastes: kept.waiting.rustPastes,
+        roundLog: kept.waiting.roundLog,
+        prompts: kept.waiting.prompts,
+        workSpans: spans.waiting,
+      },
       hidden: 0,
       pulled: true,
     }

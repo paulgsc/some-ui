@@ -12,7 +12,7 @@
 
 import type { JSX } from "react"
 import { useState } from "react"
-import { isIntentWorking } from "@some-ui/intent-kit"
+import { isIntentWorking, reportNotKept } from "@some-ui/intent-kit"
 import {
   Button,
   Input,
@@ -30,6 +30,7 @@ import { homeLink, hostOf, useHomeLink } from "@/lib/home-link"
 import { addressOf, homeWebPage } from "@/lib/home-link/address"
 import type { ClearEnd } from "@/lib/home-link/clear"
 import { clearHeld, finishedOnPhone } from "@/lib/home-link/clear"
+import { seenHere } from "@/lib/home-link/first-run"
 import {
   HOME_ADDRESS_KEY,
   remember,
@@ -40,6 +41,7 @@ import {
   SIGN_OUT,
   signInView,
   UNPAIRED_NOTES,
+  lessonsLine,
 } from "@/lib/home-link/sign-in-words"
 import type { SyncResult } from "@/lib/home-link/sync"
 import { lastSync, syncLessonsFrom } from "@/lib/home-link/sync"
@@ -232,6 +234,8 @@ export const DeviceSection = (): JSX.Element => {
     say(result, openRoom === null ? null : (): void => openRoom("phoneStorage"))
   })
   const synced = lastSync()
+  const lessons =
+    link.kind === "unpaired" ? lessonsLine(note, seenHere()) : null
 
   return (
     <section className="space-y-4" aria-labelledby="home-heading">
@@ -331,6 +335,9 @@ export const DeviceSection = (): JSX.Element => {
                 {UNPAIRED_NOTES[note]}
               </Notice>
             ) : null}
+            {lessons === null ? null : (
+              <p className="text-muted-foreground text-xs">{lessons}</p>
+            )}
           </>
         )}
 
@@ -342,7 +349,8 @@ export const DeviceSection = (): JSX.Element => {
               state={sync.state}
               onPress={() => {
                 if (base === null) return
-                if (!paired) remember(HOME_ADDRESS_KEY, typed)
+                if (!paired && !remember(HOME_ADDRESS_KEY, typed))
+                  reportNotKept("homeAddress")
                 sync.start(base)
               }}
               disabled={

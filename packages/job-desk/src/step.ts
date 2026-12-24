@@ -2,6 +2,7 @@ import type { OwnerAnswer, TaskState } from "@some-ui/core-utils"
 import { assertNever, taskDueDay, taskState } from "@some-ui/core-utils"
 import { z } from "zod"
 
+import type { StepAnswer } from "./applications"
 import type { JobBrief } from "./brief"
 import { stepOf } from "./brief"
 import type { NextStepAnswer, NextStepReason } from "./next-step"
@@ -109,11 +110,14 @@ export function stepFindings(
  */
 export type StepState = TaskState<NextStepReason>
 
+/** A standing answer, with a no-go's reason where it is known. */
+type Answer = StepAnswer & { readonly reason?: NextStepReason }
+
 /** A standing answer in the node's terms: a no-go declines, and a retired `go` is scheduled with no day (C1991). */
-function ownerOf(answer: NextStepAnswer): OwnerAnswer<NextStepReason> {
+function ownerOf(answer: Answer): OwnerAnswer<NextStepReason | null> {
   switch (answer.answer) {
     case "scheduled": {
-      return answer.on === undefined
+      return answer.on === undefined || answer.on === null
         ? { answer: "scheduled" }
         : { answer: "scheduled", on: answer.on }
     }
@@ -124,10 +128,10 @@ function ownerOf(answer: NextStepAnswer): OwnerAnswer<NextStepReason> {
       return { answer: "done" }
     }
     case "no-go": {
-      return { answer: "declined", reason: answer.reason }
+      return { answer: "declined", reason: answer.reason ?? null }
     }
     default: {
-      return assertNever(answer)
+      return assertNever(answer.answer)
     }
   }
 }
@@ -139,7 +143,16 @@ function ownerOf(answer: NextStepAnswer): OwnerAnswer<NextStepReason> {
 export function stepState(
   answer: NextStepAnswer | null,
   settled: JobStep | null
-): StepState {
+): StepState
+/** From `applicationsOf`, which carries no reason for a no-go (`./applications`). */
+export function stepState(
+  answer: StepAnswer | null,
+  settled: JobStep | null
+): TaskState<NextStepReason | null>
+export function stepState(
+  answer: Answer | null,
+  settled: JobStep | null
+): TaskState<NextStepReason | null> {
   return taskState(answer === null ? null : ownerOf(answer), settled)
 }
 

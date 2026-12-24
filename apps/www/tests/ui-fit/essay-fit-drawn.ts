@@ -19,10 +19,15 @@ type Drawn = {
 
 async function draw(
   page: Page,
-  url: string
+  url: string,
+  name: string
 ): Promise<{ accepted: boolean; scenes: ReadonlyArray<Drawn> }> {
   await page.goto(url, { waitUntil: "load" })
-  await page.locator("[data-essay-fit] [data-scene]").first().waitFor()
+  // By its name: moved from another essay, the page may still show that one.
+  await page
+    .locator(`[data-essay-fit][data-drawn="${name}"] [data-scene]`)
+    .first()
+    .waitFor()
   await page.evaluate(async () => {
     await document.fonts.ready
     await new Promise((done) => requestAnimationFrame(() => done(null)))
@@ -60,7 +65,7 @@ export async function expectHeld(
   url: string,
   name: string
 ): Promise<boolean> {
-  const { accepted, scenes } = await draw(page, url)
+  const { accepted, scenes } = await draw(page, url, name)
   expect(
     scenes.flatMap((scene) =>
       scene.height > scene.model + 0.5

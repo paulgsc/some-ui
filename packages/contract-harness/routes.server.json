@@ -2,7 +2,7 @@
   "schema_version": 1,
   "api_base_path": "/api/v1",
   "server_version": "0.0.0",
-  "contract_epoch": 46,
+  "contract_epoch": 51,
   "oldest_supported": 1,
   "routes": [
     {
@@ -699,6 +699,13 @@
       "module": "outcomes"
     },
     {
+      "method": "PUT",
+      "path": "/phone/running",
+      "full_path": "/api/v1/phone/running",
+      "versioned": true,
+      "module": "phone"
+    },
+    {
       "method": "POST",
       "path": "/phrases/lookup",
       "full_path": "/api/v1/phrases/lookup",
@@ -797,11 +804,25 @@
       "module": "routine"
     },
     {
+      "method": "GET",
+      "path": "/routine/reflections",
+      "full_path": "/api/v1/routine/reflections",
+      "versioned": true,
+      "module": "routine"
+    },
+    {
       "method": "PUT",
       "path": "/routine/reflections/:id",
       "full_path": "/api/v1/routine/reflections/:id",
       "versioned": true,
       "module": "routine"
+    },
+    {
+      "method": "GET",
+      "path": "/rust-round-log/played",
+      "full_path": "/api/v1/rust-round-log/played",
+      "versioned": true,
+      "module": "rust_rounds"
     },
     {
       "method": "GET",
@@ -907,6 +928,20 @@
       "full_path": "/api/v1/rust-work-spans/start",
       "versioned": true,
       "module": "rust_rounds"
+    },
+    {
+      "method": "GET",
+      "path": "/session-notes/:kind",
+      "full_path": "/api/v1/session-notes/:kind",
+      "versioned": true,
+      "module": "session_notes"
+    },
+    {
+      "method": "PUT",
+      "path": "/session-notes/:kind/:key",
+      "full_path": "/api/v1/session-notes/:kind/:key",
+      "versioned": true,
+      "module": "session_notes"
     },
     {
       "method": "DELETE",
@@ -1052,6 +1087,13 @@
       "method": "PUT",
       "path": "/study-notes/:kind/:id",
       "full_path": "/api/v1/study-notes/:kind/:id",
+      "versioned": true,
+      "module": "study_notes"
+    },
+    {
+      "method": "GET",
+      "path": "/study-notes/soundbite",
+      "full_path": "/api/v1/study-notes/soundbite",
       "versioned": true,
       "module": "study_notes"
     },

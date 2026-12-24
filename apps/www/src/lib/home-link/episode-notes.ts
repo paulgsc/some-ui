@@ -16,15 +16,22 @@
  * - `409` naming notes: a spoken note's take home doesn't hold yet, so the
  *   note waits and goes on a later run, once its take has;
  * - `409` (a different note under the same id) or `422`: refused, kept on
- *   the phone, and not offered again, said to the native log;
+ *   the phone, and not offered again until home is another version (RFA1),
+ *   said to the native log;
  * - `404`: a home that doesn't keep notes on that feed's episodes yet, so
  *   that feed's notes wait (the other feeds' still go), said to the native
  *   log once a launch;
  * - `401`: home no longer knows this phone, and the run ends there;
- * - anything else ends the run, each note still waiting.
+ * - anything else leaves that note waiting, and the others go (ITEM1 and,
+ *   for the other feeds', STEP1; core-utils' `each-in-turn` and `steps`).
  */
-import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
-import { isRecord, jsonOf } from "@some-ui/core-utils"
+import type {
+  HomeCall,
+  HomeExchanged,
+  KeyedStorage,
+  Turns,
+} from "@some-ui/core-utils"
+import { createTurns, inSteps, isRecord, jsonOf } from "@some-ui/core-utils"
 
 import type { Note } from "@/lib/episode-feedback"
 import { episodeFeedback } from "@/lib/episode-feedback"
@@ -34,6 +41,7 @@ import { movesSignal } from "@/lib/moves"
 import type { KeyedSend } from "./keyed-send"
 import { sendKeyed, untakenTold } from "./keyed-send"
 import type { Pairing } from "./model"
+import { refusedAgain } from "./refused-again"
 import type { Sent } from "./sent"
 import { readSent, rememberSent, heldUnder } from "./sent"
 
@@ -47,6 +55,9 @@ const notesMoves = movesSignal()
  * lane's record and the Feedback page listen to it.
  */
 export const episodeNotesMoved = notesMoves.moves
+
+// What another version of home refused waits again (RFA1).
+refusedAgain.subscribe(notesMoves.moved)
 
 const notePath = (note: Note): string =>
   `/feeds/${note.feed}/notes/${encodeURIComponent(note.id)}`
@@ -82,8 +93,15 @@ export type EpisodeNotesPort = {
   readonly answered: (answered: Answered, note: Note) => void
 }
 
+/** Each feed, and whose turn it is among its notes. */
+const FEED_TURNS = FEEDS.map((feed) => ({
+  feed,
+  turns: createTurns(Infinity),
+}))
+
 /** How a note goes home, and where home's answer is kept (`./keyed-send`). */
-const notesSent = (port: EpisodeNotesPort): KeyedSend<Note> => ({
+const notesSent = (port: EpisodeNotesPort, turns: Turns): KeyedSend<Note> => ({
+  turns,
   what: "a note on an episode",
   path: notePath,
   body: (note) => JSON.stringify(note),
@@ -98,23 +116,24 @@ const notesSent = (port: EpisodeNotesPort): KeyedSend<Note> => ({
 
 /**
  * Sends each note `port` names, a feed at a time and oldest first within
- * it, and says how the run ended.
+ * it but those home failed at, and says how the run ended.
  */
 export async function sendEpisodeNotes(
   port: EpisodeNotesPort,
   send: HomeCall
 ): Promise<HomeExchanged> {
   const going = port.going()
-  const how = notesSent(port)
-  for (const feed of FEEDS) {
-    const ended = await sendKeyed(
-      going.filter((note) => note.feed === feed),
-      how,
-      send
+  return inSteps(
+    FEED_TURNS.map(
+      ({ feed, turns }) =>
+        () =>
+          sendKeyed(
+            going.filter((note) => note.feed === feed),
+            notesSent(port, turns),
+            send
+          )
     )
-    if (ended.kind !== "synced") return ended
-  }
-  return { kind: "synced" }
+  )
 }
 
 /** The kept notes home has answered for under `pairing` neither way yet. */

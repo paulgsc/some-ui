@@ -12,7 +12,10 @@ import { createStopRuntime } from "@/lib/session-stop/runtime"
  * which surface's leaving it listens for (`StopRuntime.connect`), and `hold`
  * (`holdable`).
  */
-export function useSessionStop(sessionId: string): {
+export function useSessionStop(
+  sessionId: string,
+  sessionCreatedAt: string
+): {
   state: StopState
   stops: StopRuntime
   hold: () => Release
@@ -20,8 +23,14 @@ export function useSessionStop(sessionId: string): {
   const [{ stops, hold }] = useState(() => {
     const held = holdable(orchestratorPlayback)
     return {
-      // oxlint-disable-next-line owner-guard/no-mount-snapshot -- a runtime made once per mount; LivePlayer is keyed by session id
-      stops: createStopRuntime(sessionId, held.playback),
+      stops: createStopRuntime(
+        // oxlint-disable-next-line owner-guard/no-mount-snapshot -- a runtime made once per mount; LivePlayer is keyed by session id
+        sessionId,
+        held.playback,
+        undefined,
+        // oxlint-disable-next-line owner-guard/no-mount-snapshot -- as above; a session's start never changes
+        sessionCreatedAt
+      ),
       hold: held.hold,
     }
   })

@@ -58,7 +58,7 @@ export { HELD_KEY, LOG_KEY, PLACE_KEY } from "./keys"
  * Whether the card was played before it came up: never, in an earlier turn,
  * or just now, the only card left to come back to.
  */
-export type Again = "fresh" | "played" | "same"
+export type Again = "fresh" | "played" | "same" | "unknown"
 
 /** The card on screen, and what has happened on it so far. */
 export type Visit = CardRef & {
@@ -174,7 +174,7 @@ const PlaceRecordSchema = z.strictObject({
           note: z.string().nullable(),
           shown: z.boolean().optional(),
           pinned: z.boolean(),
-          again: z.enum(["fresh", "played", "same"]),
+          again: z.enum(["fresh", "played", "same", "unknown"]),
         })
         .transform(
           ({ stage: _stage, picked: _picked, shown: _shown, ...visit }) => visit

@@ -31,6 +31,9 @@ export {
   reportFailure,
 } from "./foreign"
 
+export type { NotKept } from "./not-kept"
+export { notKeptSoFar, onNotKept, reportNotKept } from "./not-kept"
+
 export type { PickedFileState } from "./picked-file"
 export { PICKED_FILE_MAX_BYTES, PickedFileRuntime } from "./picked-file"
 
