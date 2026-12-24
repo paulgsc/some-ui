@@ -704,7 +704,7 @@ describe("home's whole list (C2779)", () => {
     )
   })
 
-  it("lists in each place just as many as the overview counts there, whatever home and this phone say (#4348)", () => {
+  it("lists in each place just as many as the overview counts there, where home and this phone say the same of each (#4348)", () => {
     const words: ReadonlyArray<PhoneNote["word"]> = [
       ...Object.values(WORD),
       { says: "lost" },
@@ -719,6 +719,9 @@ describe("home's whole list (C2779)", () => {
             [note({ id: "a", word: WORD.has }), note({ id: "x", word })],
           ]),
     ])
+    // Left out, since the two can disagree until #4370: one this phone was
+    // told home has, that home doesn't list, and one home lists, that this
+    // phone never heard it took.
     // One this phone couldn't read, on home or not.
     heres.push(
       [note({ id: "a", word: WORD.has, unreadable: true })],

@@ -813,6 +813,10 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     drawn({}, { ...partly, copies: [] })
     expect(screen.getByText(arrived)).toBeTruthy()
     expect(screen.getByText(place)).toBeTruthy()
+    // Nor of one its whole list doesn't name, which this phone was told it has:
+    // that would be said to be not on home yet (#4370).
+    drawn({}, { ...partly, items: [...listed, copies[0]], copies: [] })
+    expect(screen.queryByText(arrived)).toBeNull()
     // What only home's list says is never a none of this phone's.
     for (const picks of [
       { place: "home" },

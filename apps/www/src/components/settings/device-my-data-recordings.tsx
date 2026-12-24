@@ -65,7 +65,7 @@ import {
   widerView,
 } from "@/lib/my-data/collection"
 import type { KindView, PhoneRead } from "@/lib/my-data/model"
-import { growthOf } from "@/lib/my-data/model"
+import { growthOf, isOnHome } from "@/lib/my-data/model"
 import {
   DELETING,
   figureLine,
@@ -203,17 +203,17 @@ const MadeOf = ({
   view,
   by,
   onBy,
-  homeRead,
 }: {
   figures: ReturnType<typeof recordingsOf>
   records: ReadonlyArray<KindItem>
   view: RecordingsView
   by: PartName | undefined
   onBy: (by: PartName) => void
-  /** Home has said when each of them reached it. */
-  homeRead: boolean
 }): JSX.Element | null => {
   // A copy home hasn't listed doesn't say when it reached home.
+  const homeRead = !records.some(
+    (record) => isOnHome(record) && record.arrivedAt === null
+  )
   const groups = apartBy(figures, records, view)
     .filter((name) => name !== "copy")
     .filter((name) => homeRead || name !== "arrived")
@@ -472,7 +472,6 @@ export const MyDataRecordings = ({
             view={shows}
             by={by}
             onBy={onBy}
-            homeRead={!ofCopies(shows) || view.copies.length === 0}
           />
         </>
       ) : reading ? (
