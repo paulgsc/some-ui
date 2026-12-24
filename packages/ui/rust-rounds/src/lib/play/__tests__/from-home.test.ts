@@ -6,13 +6,19 @@
 import type { Session } from "@rust-rounds/lib/formats"
 import { LOG_SCHEMA } from "@rust-rounds/lib/formats"
 import { keptGoing } from "@rust-rounds/lib/kept-home"
-import { newRounds } from "@rust-rounds/lib/play/held"
+import { newRounds, NOTHING_HELD } from "@rust-rounds/lib/play/held"
 import type { Played } from "@rust-rounds/lib/play/played"
-import { NOTHING_PLAYED, playedOf, UNHEARD } from "@rust-rounds/lib/play/played"
+import {
+  NOTHING_PLAYED,
+  playedOf,
+  READING_HOME,
+  UNHEARD,
+} from "@rust-rounds/lib/play/played"
 import { createRustRounds } from "@rust-rounds/lib/play/runtime"
 import type { RustRoundsRuntime } from "@rust-rounds/lib/play/runtime"
 import { keptLog } from "@rust-rounds/lib/play/store"
 import { INDEXING_01 } from "@rust-rounds/lib/worked-example"
+import { inMemoryStorage } from "@some-ui/core-utils"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { TestPorts } from "./ports"
@@ -166,18 +172,27 @@ const said = (cards: ReadonlyArray<string>): Played => ({
 
 describe("what home says was played", () => {
   const opened = (
-    first: Played
+    first: Played,
+    storage: Storage = inMemoryStorage(),
+    sittings: ReadonlyArray<unknown> = []
   ): {
     ports: TestPorts
     runtime: RustRoundsRuntime
     says: (played: Played) => void
   } => {
-    const ports = testPorts()
+    const heard = new Set<() => void>()
+    const ports = testPorts(storage)
     let played = first
     const runtime = createRustRounds({
       ...ports,
-      fromHome: () => [],
-      playedAtHome: () => played,
+      fromHome: () => sittings,
+      playedAtHome: {
+        getSnapshot: () => played,
+        subscribe: (listener) => {
+          heard.add(listener)
+          return (): void => void heard.delete(listener)
+        },
+      },
     })
     runtime.attach()
     return {
@@ -185,6 +200,7 @@ describe("what home says was played", () => {
       runtime,
       says: (next): void => {
         played = next
+        for (const listener of heard) listener()
       },
     }
   }
@@ -231,5 +247,71 @@ describe("what home says was played", () => {
     const whole = await copied(opened(NOTHING_PLAYED))
     expect(whole).toContain("Nothing played yet.")
     expect(whole).not.toContain("all of it")
+  })
+
+  it("tells the tutor so for a note or a paste alone, and for names it had no room for", async () => {
+    const lacking: ReadonlyArray<Played> = [
+      { ...NOTHING_PLAYED, notes: new Set(["note-1"]) },
+      { ...NOTHING_PLAYED, pastes: new Set(["2026-10-29T20:00:00Z"]) },
+    ]
+    for (const played of lacking)
+      expect(await copied(opened(played))).toContain("not all of it")
+    const noNames: Played = {
+      ...NOTHING_PLAYED,
+      missing: { cards: null, names: "no-room" },
+    }
+    expect(await copied(opened(noNames))).toContain("may not be all of it")
+  })
+
+  it("is what a tutor's note is checked against, so one named only at home is no problem", async () => {
+    const [read] = INDEXING_01.cards
+    if (read === undefined) throw new Error("the worked example has cards")
+    const round = {
+      ...INDEXING_01,
+      id: "indexing-02",
+      cards: [
+        read,
+        {
+          id: "z",
+          kind: "refine" as const,
+          note: "note-far",
+          nudge: "What did you leave out?",
+          aim: "apply" as const,
+          say: "Say it again.",
+        },
+      ],
+    }
+    const held = (played: Played): ReturnType<typeof opened> => {
+      const storage = inMemoryStorage()
+      testPorts(storage).store.hold({ ...NOTHING_HELD, rounds: [round] })
+      return opened(played, storage)
+    }
+    expect(await copied(held(NOTHING_PLAYED))).toContain('note "note-far"')
+    const known = { ...NOTHING_PLAYED, notes: new Set(["note-far"]) }
+    expect(await copied(held(known))).not.toContain('note "note-far"')
+  })
+
+  it("is taken in with sittings that arrive beside it", () => {
+    const { runtime } = opened(said(["a", "b"]), inMemoryStorage(), [
+      sitting(["c"]),
+    ])
+    runtime.dispatch({ type: "continue" })
+    expect([onCard(runtime), again(runtime)]).toEqual(["d", "fresh"])
+  })
+
+  it("keeps the place on a card not known, through a restart", () => {
+    const storage = inMemoryStorage()
+    opened(UNHEARD, storage).runtime.dispatch({ type: "continue" })
+    const { runtime } = opened(UNHEARD, storage)
+    expect(runtime.getSnapshot().screen.kind).toBe("card")
+    expect([onCard(runtime), again(runtime)]).toEqual(["a", "unknown"])
+  })
+
+  it("is taken in as the phone comes to know whether it has a home, and then waits for the person", () => {
+    const { runtime, says } = opened(READING_HOME)
+    says(UNHEARD)
+    expect(runtime.getSnapshot().atHome).toBe(UNHEARD)
+    says(said(["a"]))
+    expect(runtime.getSnapshot().atHome).toBe(UNHEARD)
   })
 })

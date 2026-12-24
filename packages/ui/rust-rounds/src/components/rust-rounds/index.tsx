@@ -382,7 +382,7 @@ const MenuScreen = ({
           {refines > 0 && <li>{WORDS.refinesWaiting(refines)}</li>}
         </ul>
       )}
-      {missing !== null && (
+      {missing !== null && missing !== "reading" && (
         <p className="text-muted-foreground text-sm">
           {WORDS.newNotKnown[missing]}
         </p>

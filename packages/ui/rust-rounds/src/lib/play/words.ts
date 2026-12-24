@@ -52,7 +52,7 @@ export const WORDS = {
       "This phone hasn't read from home which cards you've played, so it can't say which are new.",
     "no-room":
       "This phone has room for the cards you played last. What you played before them is on home, so it can't say which cards are new.",
-  } satisfies Readonly<Record<Missing, string>>,
+  } satisfies Readonly<Record<Exclude<Missing, "reading">, string>>,
   /** Next found no other card in this concept. */
   onlyCard: "The only card in this concept, again.",
   /** What the card on screen says of its voice note. */

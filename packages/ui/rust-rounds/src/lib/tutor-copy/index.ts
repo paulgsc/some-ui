@@ -35,7 +35,9 @@ import { assertNever, fenced, handOffTitle } from "@some-ui/core-utils"
 /**
  * Whether sittings were played that the copy's log lacks: home holds some the
  * phone doesn't (`some`), or may (`unknown`). A phone keeps the newest of what
- * home holds, and the copy carries what the phone has (C2925).
+ * home holds, and the copy carries what the phone has (C2925). `none` misses
+ * one case: a sitting with no note or paste, each of its cards played again
+ * since, leaves nothing in home's answer to tell it by.
  */
 type LeftOut = "none" | "some" | "unknown"
 

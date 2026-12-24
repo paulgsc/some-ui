@@ -24,10 +24,11 @@ import { z } from "zod"
 export const cardKey = (ref: CardRef): string => `${ref.round}/${ref.card}`
 
 /**
- * Why what isn't here may still have been played: home hasn't told this phone
- * yet (`unheard`), or told it more than it has room for (`no-room`).
+ * Why what isn't here may still have been played: the phone is still reading
+ * whether it has a home (`reading`, a moment as the app starts), home hasn't
+ * told it yet (`unheard`), or told it more than it has room for (`no-room`).
  */
-export type Missing = "unheard" | "no-room"
+export type Missing = "reading" | "unheard" | "no-room"
 
 export type Played = {
   /** When each card was last played, by `cardKey`, as its event wrote it. */
@@ -99,6 +100,12 @@ export function joinPlayed(a: Played, b: Played): Played {
   }
 }
 
+/** Before the phone knows whether it has a home, or which: nothing is said of what isn't here. */
+export const READING_HOME: Played = {
+  ...NOTHING_PLAYED,
+  missing: { cards: "reading", names: "reading" },
+}
+
 /** Whether `played` holds something `log` doesn't: a sitting `log` lacks. */
 export function playedBeyond(played: Played, log: Played): boolean {
   return (
@@ -108,7 +115,7 @@ export function playedBeyond(played: Played, log: Played): boolean {
   )
 }
 
-const MissingSchema = z.enum(["unheard", "no-room"]).nullable()
+const MissingSchema = z.literal("no-room").nullable()
 
 /**
  * Home's answer, `GET /rust-round-log/played`, or what a phone kept of it:
@@ -122,7 +129,7 @@ const AnswerSchema = z.object({
   pastes: z.array(z.string()),
   missing: z
     .object({ cards: MissingSchema, names: MissingSchema })
-    .default(NONE_MISSING),
+    .default({ cards: null, names: null }),
 })
 export type PlayedAnswer = z.infer<typeof AnswerSchema>
 

@@ -4,22 +4,25 @@ import { reportFailure, toIntentError } from "@some-ui/intent-kit"
  * `roundLog`, over `./home-copy`): when each card was last played, and the
  * notes and pastes the log names, over every sitting home holds
  * (`GET /rust-round-log/played`). The cards' order, and what is new, need all
- * of the history, so the phone keeps this answer in place of every sitting
- * (C2923). Asked as Rust Rounds opens and each time the app comes back to
+ * of the history, so they read this answer and no longer need every sitting
+ * (C2923), which the phone still keeps (`./kinds`). Asked as Rust Rounds opens and each time the app comes back to
  * the front while it is open, and kept, so the cards say the same away from
  * home.
  *
  * One record, whole at each read: home folds, and `@some-ui/rust-rounds`
  * lays this phone's own sittings over it (its `joinPlayed`). Before home has
  * answered under this pairing the cards say they don't know; a phone with no
- * home has its own sittings, which are all of them. Past `COPIES.roundPlayed`
- * the notes' names go first and then the cards played longest ago, and the
- * cards and the native log say so.
+ * home has its own sittings, which are all of them; and until the pairing is
+ * read nothing is said, nor a kept answer shown that may be another home's.
+ * Past `COPIES.roundPlayed` the notes' names go first, which the native log
+ * and a tutor's copy say, and then the cards played longest ago, which the
+ * cards say too.
  */
 import type { Played, PlayedAnswer } from "@some-ui/rust-rounds"
 import {
   keptPlayed,
   NOTHING_PLAYED,
+  READING_HOME,
   readPlayed,
   UNHEARD,
 } from "@some-ui/rust-rounds"
@@ -60,7 +63,8 @@ const tooLong = (): void =>
 
 export type PlayedCopy = {
   /** What home says was played; the same object while nothing changed. */
-  readonly played: () => Played
+  readonly getSnapshot: () => Played
+  readonly subscribe: (listener: () => void) => () => void
   readonly refresh: () => Promise<void>
 }
 
@@ -82,7 +86,8 @@ export function roundPlayedCopy({
     answer,
     heard: async (records) => {
       const [record] = records
-      if (readPlayed(record)?.missing.names === "no-room") tooLong()
+      const isNew = JSON.stringify(record) !== JSON.stringify(copy.held().at(0))
+      if (isNew && readPlayed(record)?.missing.names === "no-room") tooLong()
       return Promise.resolve()
     },
     through: () => null,
@@ -96,14 +101,17 @@ export function roundPlayedCopy({
   })
   let last: { readonly of: Held; readonly played: Played } | null = null
   return {
-    played: (): Played => {
-      if (ports.pairing().kind === "unpaired") return NOTHING_PLAYED
+    getSnapshot: (): Played => {
+      const { kind } = ports.pairing()
+      if (kind === "unpaired") return NOTHING_PLAYED
+      if (kind === "reading") return READING_HOME
       const record = copy.held().at(0)
       if (record === undefined) return UNHEARD
       if (last?.of !== record)
         last = { of: record, played: readPlayed(record) ?? UNHEARD }
       return last.played
     },
+    subscribe: copy.subscribe,
     refresh: copy.refresh,
   }
 }
@@ -114,7 +122,10 @@ const copy = roundPlayedCopy({
 })
 
 /** Handed to the cards (`RustRoundsPorts`' `playedAtHome`). */
-export const roundsPlayedAtHome = copy.played
+export const roundsPlayedAtHome = {
+  getSnapshot: copy.getSnapshot,
+  subscribe: copy.subscribe,
+}
 
 /** Asks home now and as the app comes back to the front, until the returned stop. */
 export const watchRoundsPlayed = (): (() => void) => whileOpen(copy.refresh)

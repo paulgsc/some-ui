@@ -5,7 +5,7 @@
  */
 import type { HomeAnswer, KeyedStorage } from "@some-ui/core-utils"
 import { inMemoryStorage } from "@some-ui/core-utils"
-import { NOTHING_PLAYED, UNHEARD } from "@some-ui/rust-rounds"
+import { NOTHING_PLAYED, READING_HOME, UNHEARD } from "@some-ui/rust-rounds"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Pairing } from "@/lib/home-link/model"
@@ -103,26 +103,26 @@ describe("what home says was played", () => {
   it("is not known until home has said, and each phone's plays are both phones' once sent", async () => {
     const home = oneHome()
     const [a, b] = [phone(home.answer), phone(home.answer)]
-    expect(a.played()).toBe(UNHEARD)
+    expect(a.getSnapshot()).toBe(UNHEARD)
     home.take({ card: "a", lastAt: at(1), note: "note-1" })
     await b.refresh()
     home.take({ card: "a", lastAt: at(3) }, { card: "b", lastAt: at(2) })
-    expect([...b.played().lastAt]).toEqual([["indexing-01/a", at(1)]])
+    expect([...b.getSnapshot().lastAt]).toEqual([["indexing-01/a", at(1)]])
     for (const each of [a, b]) {
       await each.refresh()
-      expect([...each.played().lastAt]).toEqual([
+      expect([...each.getSnapshot().lastAt]).toEqual([
         ["indexing-01/a", at(3)],
         ["indexing-01/b", at(2)],
       ])
-      expect([...each.played().notes]).toEqual(["note-1"])
-      expect(each.played().missing).toEqual({ cards: null, names: null })
+      expect([...each.getSnapshot().notes]).toEqual(["note-1"])
+      expect(each.getSnapshot().missing).toEqual({ cards: null, names: null })
     }
   })
 
   it("that nothing was played is known, and isn't the same as not having heard", async () => {
     const a = phone(oneHome().answer)
     await a.refresh()
-    expect(a.played()).toEqual(NOTHING_PLAYED)
+    expect(a.getSnapshot()).toEqual(NOTHING_PLAYED)
   })
 
   it("stays as last said while home is away, older or unreadable, through a restart, and is the same object until it moves", async () => {
@@ -130,7 +130,7 @@ describe("what home says was played", () => {
     home.take({ card: "a", lastAt: at(1) })
     const a = phone(home.answer)
     await a.refresh()
-    const said = a.played()
+    const said = a.getSnapshot()
     const odd: ReadonlyArray<(() => HomeAnswer) | null> = [
       null,
       (): HomeAnswer => ({ status: 404, body: "" }),
@@ -141,9 +141,9 @@ describe("what home says was played", () => {
     for (const answer of odd) {
       a.home(answer)
       await a.refresh()
-      expect(a.played()).toBe(said)
+      expect(a.getSnapshot()).toBe(said)
     }
-    expect(a.reopened().played()).toEqual(said)
+    expect(a.reopened().getSnapshot()).toEqual(said)
   })
 
   it("is this phone's own alone with no home, and not known again under another pairing", async () => {
@@ -152,9 +152,12 @@ describe("what home says was played", () => {
     const a = phone(home.answer)
     await a.refresh()
     a.pair({ kind: "unpaired" })
-    expect(a.played()).toBe(NOTHING_PLAYED)
+    expect(a.getSnapshot()).toBe(NOTHING_PLAYED)
     a.pair({ kind: "paired", id: "two" })
-    expect(a.played()).toBe(UNHEARD)
+    expect(a.getSnapshot()).toBe(UNHEARD)
+    // Until the pairing is read, the kept answer may be another home's.
+    a.pair({ kind: "reading" })
+    expect(a.getSnapshot()).toBe(READING_HOME)
   })
 
   it("keeps the cards played last past its room, says the rest aren't known, and tells the native log", async () => {
@@ -163,14 +166,32 @@ describe("what home says was played", () => {
       home.take({ card: `c${String(n)}`, lastAt: at(n), note: `n${String(n)}` })
     const a = phone(home.answer, 1_000)
     await a.refresh()
-    const { lastAt, notes, missing } = a.played()
+    const { lastAt, notes, missing } = a.getSnapshot()
     expect(missing).toEqual({ cards: "no-room", names: "no-room" })
     expect(notes.size).toBe(0)
     expect(lastAt.size).toBeGreaterThan(5)
     expect([...lastAt.values()]).toEqual(
       Array.from({ length: lastAt.size }, (_, n) => at(49 - n))
     )
+    await a.refresh()
+    // Told once, not again for the same answer.
     expect(reported).toHaveBeenCalledOnce()
-    expect(a.reopened().played()).toEqual(a.played())
+    expect(a.reopened().getSnapshot()).toEqual(a.getSnapshot())
+  })
+
+  it("is kept at every size, never let go whole, and tells the native log when names alone go", async () => {
+    const home = oneHome()
+    for (let n = 0; n < 12; n += 1)
+      home.take({ card: `c${String(n)}`, lastAt: at(n), note: `n${String(n)}` })
+    for (let max = 150; max < 1_300; max += 1) {
+      reported.mockClear()
+      const a = phone(home.answer, max)
+      await a.refresh()
+      const { missing } = a.getSnapshot()
+      expect(["no-room", null], String(max)).toContain(missing.cards)
+      expect(reported.mock.calls.length, String(max)).toBe(
+        missing.names === "no-room" ? 1 : 0
+      )
+    }
   })
 })

@@ -56,6 +56,7 @@ export type { Played, PlayedAnswer } from "./lib/play/played"
 export {
   keptPlayed,
   NOTHING_PLAYED,
+  READING_HOME,
   readPlayed,
   UNHEARD,
 } from "./lib/play/played"

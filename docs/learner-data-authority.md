@@ -820,17 +820,18 @@ declared (checked by reading every call site and by the tests named).
   one that has `logs-read.ts` send anything but one `GET` of
   `/leetype/sessions`, `/leetype/sessions/:session/events`,
   `/rust-round-log/sessions`, `/rust-round-log/sessions/:id`,
-  `/routine/reflections` or `/study-notes/soundbite` per ask,
-  naming only a session home listed, lets anything but
-  `lib/home-link/leetype-copy.ts`, `lib/home-link/round-log-copy.ts`,
+  `/rust-round-log/played`, `/routine/reflections` or
+  `/study-notes/soundbite` per ask, naming only a session home listed, lets
+  anything but `lib/home-link/leetype-copy.ts`,
+  `lib/home-link/round-log-copy.ts`, `lib/home-link/round-played-copy.ts`,
   `lib/home-link/reflections-copy.ts` and `lib/home-link/soundbite-notes.ts`
   call it, has the reflections asked for but through
   `useReflectionsFromHome` in the study list and the reflect panel, or the
-  notes but as Takes lists soundbites (HS5), or has either of the first two
+  notes but as Takes lists soundbites (HS5), or has any of the first three
   ask but as LeetType opens on the phone
   (`@some-ui/leetype`'s `components/leetype`) or Rust Rounds does
   (`_apk/rust-rounds.tsx`), or as the app comes back to the front while it is
-  open (HS4);
+  open (HS4, HS8);
   one that has `sessions-read.ts` send anything but one `GET /sessions` per
   ask, lets anything but `lib/study-sessions/home.ts` call it, or has
   `refreshHomeSessions` ask but as a study screen opens

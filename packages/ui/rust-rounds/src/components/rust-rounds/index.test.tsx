@@ -11,7 +11,11 @@ import { RustRounds } from "@rust-rounds/components/rust-rounds"
 import { testPorts } from "@rust-rounds/lib/play/__tests__/ports"
 import { NOTHING_HELD, NOTHING_ON_HOME } from "@rust-rounds/lib/play/held"
 import type { Played } from "@rust-rounds/lib/play/played"
-import { UNHEARD } from "@rust-rounds/lib/play/played"
+import {
+  NOTHING_PLAYED,
+  READING_HOME,
+  UNHEARD,
+} from "@rust-rounds/lib/play/played"
 import { keptRounds } from "@rust-rounds/lib/play/store"
 import { runHeading, WORDS } from "@rust-rounds/lib/play/words"
 import { INDEXING_01, INDEXING_01_RUNS } from "@rust-rounds/lib/worked-example"
@@ -245,7 +249,15 @@ describe("Rust Rounds on the phone", () => {
       const round = { ...INDEXING_01, id: "indexing-02" }
       ports.store.hold({ ...NOTHING_HELD, rounds: [round] })
       render(
-        <RustRounds ports={{ ...ports, playedAtHome: (): Played => played }} />
+        <RustRounds
+          ports={{
+            ...ports,
+            playedAtHome: {
+              getSnapshot: (): Played => played,
+              subscribe: () => (): void => undefined,
+            },
+          }}
+        />
       )
       expect(screen.getByText(WORDS.newNotKnown[why])).toBeInTheDocument()
       expect(screen.queryByText(/^New from the tutor/)).toBeNull()
@@ -253,6 +265,35 @@ describe("Rust Rounds on the phone", () => {
       expect(screen.getByText(WORDS.playedNotKnown)).toBeInTheDocument()
     }
   )
+
+  it("says nothing of what is new until the phone knows whether it has a home, then says it untouched", () => {
+    const ports = testPorts()
+    const round = { ...INDEXING_01, id: "indexing-02" }
+    ports.store.hold({ ...NOTHING_HELD, rounds: [round] })
+    let played = READING_HOME
+    const heard = new Set<() => void>()
+    render(
+      <RustRounds
+        ports={{
+          ...ports,
+          playedAtHome: {
+            getSnapshot: (): Played => played,
+            subscribe: (listener) => {
+              heard.add(listener)
+              return (): void => void heard.delete(listener)
+            },
+          },
+        }}
+      />
+    )
+    expect(screen.queryByText(/^New from the tutor/)).toBeNull()
+    expect(screen.queryByText(WORDS.newNotKnown.unheard)).toBeNull()
+    played = NOTHING_PLAYED
+    act(() => {
+      for (const listener of heard) listener()
+    })
+    expect(screen.getByText(/^New from the tutor/)).toBeInTheDocument()
+  })
 
   it("says what the paste step's note would do where there is no microphone, and Back still logs the paste", () => {
     const ports = { ...testPorts(), notes: null }
