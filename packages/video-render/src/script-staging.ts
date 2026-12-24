@@ -9,6 +9,7 @@
 import type { CastVoice } from "./cast-lines"
 import { introductions, scriptProblems } from "./cast-reason"
 import type { FramePoint, ReasonedLine } from "./cast-reason"
+import { normalized } from "./stream-scan"
 
 /** A line of a script, as far as its staging is concerned (`record:conversation-script`'s schema has it whole). */
 export type ScriptLine = {
@@ -72,18 +73,14 @@ export const voiceOfLine = (turn: ScriptLine, guide: boolean): CastVoice => {
 export const asks = (turn: ScriptLine): boolean =>
   turn.who !== "mo" && turn.said?.trim().endsWith("?") === true
 
-/** A word as a script and a hearing are compared by: its letters and digits alone. */
-const wordKey = (word: string): string =>
-  word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")
-
 /** Which of `words` a line points on: `on`, or the first; -1 when it doesn't say `on`. */
 export function pointedWord(
   words: ReadonlyArray<string>,
   on: string | undefined
 ): number {
   if (on === undefined) return 0
-  const key = wordKey(on)
-  return key === "" ? -1 : words.findIndex((w) => wordKey(w) === key)
+  const key = normalized(on)
+  return key === "" ? -1 : words.findIndex((w) => normalized(w) === key)
 }
 
 export type StagedScript = {

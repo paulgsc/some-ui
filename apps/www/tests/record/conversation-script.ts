@@ -775,7 +775,7 @@ const MOCHI_EMOTIONS: ReadonlySet<string> = new Set([
 
 /**
  * Whoever of the cast is on screen in one scene (#3683's sideline: Mochi
- * left, Tin Bird right), framed as `castFraming` chose: who speaks mouths its
+ * left, Tin Bird right), framed as `castFramings` chose: who speaks mouths its
  * words, the other hears them, and one who points looks at the place.
  */
 function castOf(

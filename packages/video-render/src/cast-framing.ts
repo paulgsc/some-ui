@@ -18,6 +18,7 @@
 import { assertNever } from "@some-ui/core-utils"
 import {
   CAST_CORNERS,
+  WING_SHOWN_TILT,
   type Frame,
   type HostCharacter,
   type Placement,
@@ -76,9 +77,6 @@ function together(
 const across = (side: Side): Side =>
   side === "bottom-left" ? "bottom-right" : "bottom-left"
 
-/** How far from level a wing may point before the body hides it: the rig's own bound (`host.ts`). */
-const SHOWN_TILT = 35
-
 /**
  * The side a character points from: the one nearer the place, so the wing or
  * paw needn't cross the picture, or, where the place is in the middle third,
@@ -102,7 +100,7 @@ function sideOf(
           : across(last)
   const other = across(wanted)
   return tilts !== undefined &&
-    tilts[wanted] > SHOWN_TILT &&
+    tilts[wanted] > WING_SHOWN_TILT &&
     tilts[other] < tilts[wanted]
     ? other
     : wanted

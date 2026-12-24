@@ -302,8 +302,8 @@ export function pointFrom(at: Place, layout: PointingLayout): Place {
 
 /**
  * How far from level a character is drawn pointing at `at`, in degrees, from
- * either side of the frame: past 35, its body hides the wing (`host.ts` in
- * `@some-ui/styles`).
+ * either side of the frame: past `WING_SHOWN_TILT`, its
+ * body hides the wing.
  */
 export function pointTilts(
   at: Place,

@@ -5,7 +5,8 @@
  * reason leaves the screen to its card, picture or walk.
  *
  * - `introduce`: each character's first line. Both are there, the one who
- *   speaks in close-up.
+ *   speaks in close-up, except where the two share one area (the 9:16): the
+ *   close-up fills it, so only the one who speaks is there.
  * - `exchange`: a line that shows nothing of its own where the two talk to
  *   each other: the owner's lines, what answers one, and a question put to
  *   them. Both are there, the one who speaks larger.
@@ -20,9 +21,10 @@
  * Promise CRZ1 (`__tests__/cast-reason.test.ts`): over every script of a few
  * lines, by voice, question, what a line shows and where it points, each
  * character is introduced on its first line and nowhere else, whoever speaks
- * in an exchange or an introduction is drawn there with the other, and a
- * scene that shows something has a character only to point at it, when the
- * voice is a character's.
+ * in an exchange or an introduction is drawn there with the other where each
+ * has a stage of its own (HFR1 holds the area the two share), and a scene
+ * that shows something has a character only to point at it, when the voice is
+ * a character's.
  */
 
 import { isRecord } from "@some-ui/core-utils"
@@ -106,8 +108,9 @@ export function scriptProblems(
   let up: "nothing" | "picture" | "walk" = "nothing"
   return lines.flatMap((line, i) => {
     const { id } = line
-    const kind = reasons[i]?.kind ?? "none"
-    if (kind === "introduce" || kind === "exchange") up = "nothing"
+    const reason = reasons[i] ?? { kind: "none" }
+    const { kind } = reason
+    if (isCasts(reason)) up = "nothing"
     else if (line.shows) up = line.walks === true ? "walk" : "picture"
     if (kind === "introduce" && (line.shows || line.point !== undefined))
       return [

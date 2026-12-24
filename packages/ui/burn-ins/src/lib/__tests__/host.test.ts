@@ -23,6 +23,7 @@ import {
   HOST_CHARACTERS,
   PLACEMENTS,
   SHOTS,
+  WING_SHOWN_TILT,
 } from "@some-ui/styles/brand/host"
 import { COVERS, ROLES } from "@some-ui/styles/brand/host-role"
 import { castFramings } from "@some-ui/video-render"
@@ -382,7 +383,8 @@ describe("the side a character points from (C2969)", () => {
                 ? tilts[side]
                 : 90
             const best = Math.min(tilts["bottom-left"], tilts["bottom-right"])
-            if (drawn > Math.max(35, best)) hidden.push(JSON.stringify(at))
+            if (drawn > Math.max(WING_SHOWN_TILT, best))
+              hidden.push(JSON.stringify(at))
           }
       expect(hidden).toEqual([])
     }

@@ -402,6 +402,9 @@ export const SHOT_SIZE: Readonly<Record<Shot, number>> = {
   long: 0.37,
 }
 
+/** How far from pointing straight outward Tin Bird's wing turns, in degrees: past it, the body would hide the wing. */
+export const WING_SHOWN_TILT = 35
+
 /** Each character's own side of the frame: Mochi, the owner, left; Tin Bird right (PDIP2). */
 export const CAST_CORNERS = {
   mochi: "bottom-left",
@@ -828,9 +831,11 @@ function livened(
       )
     } else {
       // the wing turns from where its pose holds it toward the target, the short way round,
-      // and stays within 35° of pointing outward, where the body can't hide it
+      // and stays within `WING_SHOWN_TILT` of pointing outward, where the body can't hide it
       const outward = side === "left" ? 180 : 0
-      const aim = outward + clamp(shortTurn(angle - outward), -35, 35)
+      const aim =
+        outward +
+        clamp(shortTurn(angle - outward), -WING_SHOWN_TILT, WING_SHOWN_TILT)
       const rest = restAngle(out, `wing-${side}`) ?? 0
       out = retouched(
         out,

@@ -137,15 +137,16 @@ quotes.
   pointing to, your brain notices a change". The same can happen to the reasons, so don't
   have someone point in every line. Each line's scene has one, read from the script:
   - **Introduce:** each character's first line. Both are there, and the one who speaks is in
-    close-up. That line shows nothing else, and a chapter card due on it moves to the next
+    close-up; in the 9:16 cut, where the close-up fills the area they share, only the one who
+    speaks is there. That line shows nothing else, and a chapter card due on it moves to the next
     line, which then has no card of its own.
   - **Exchange:** the owner's lines (their recording or its copy) that show nothing of their own,
     the line that answers one, and a question put to them. Both are there, the one who speaks
-    larger and out of its bubble, each at the corner nearer the other. The water is a bubble of its own, so Mochi keeps it.
+    larger and out of its bubble, each at the corner nearer the other, or in the 9:16 cut each at its own corner. The water is a bubble of its own, so Mochi keeps it.
   - **Point:** the script's author sets it, `"point": {"x": 0.7, "y": 0.5, "on": "total"}` on a
     line, the place across the whole 16:9 frame and the word it is pointed at on. Whoever says the
     line stands beside what is shown, out of its bubble, and on that word looks at the place and points, from the side nearer to it, or for a place in the
-    middle third from the side across from the last point's, unless its body would hide the wing from there. The sparrow is never on screen, so its lines
+    middle third from the side across from the last point's, unless its body would hide the wing from there and the other side is better. The sparrow is never on screen, so its lines
     don't point. No one stands beside a walk,
     whose own taps are marked, and in the 9:16 cut nobody points: what is shown has the screen.
   - **None:** the card, the picture or the walk has the screen to itself.
@@ -163,7 +164,7 @@ quotes.
 - **No line is heard over an empty screen,** the sparrow's included, nor Tin Bird for more than
   30 s over one unchanging picture (`BARE_VOICE_POLICY`, `packages/video-render/src/cast-reason.ts`).
   The recorder refuses the script and names the lines, the empty screens before anything is
-  voiced. A walk counts from the end of the line that plays it, a clip from its last frame and a
+  voiced for a guide, and before the cut for any other. A walk counts from the end of the line that plays it, a clip from its last frame and a
   live log from its last line; a promo that starts over always moves.
 - **The picture says whose voice it is.** While the owner's own recording plays, Mochi is in the
   water with the tank; the copy of their voice is the plain Mochi (the owner, 2026-12-23: "water

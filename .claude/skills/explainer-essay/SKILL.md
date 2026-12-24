@@ -39,8 +39,8 @@ to follow. The owner's own words behind every rule are on #2980.
 
    For a guide, or a script that plays the owner's own recordings, run step 5's command first, without
    `--review` (a guide's with `--video`, and `--backgrounds` if it names any). It refuses a guide that
-   can't be staged, hears the takes, prints the folder their hearings are in, and stops at the missing
-   review with nothing voiced. Add that folder here as `--heard`.
+   can't be staged and stops at the missing review with nothing voiced. If the script plays takes, it
+   hears them first and prints the folder their hearings are in: add that folder here as `--heard`.
 
    Answer every finding in `<dir>/review.json` (`answer: {did, why}`): cut it, change it, or keep
    it and say why. A line the owner asked for is kept, unless they say otherwise.
@@ -70,8 +70,8 @@ to follow. The owner's own words behind every rule are on #2980.
    rule: reword a near-miss that changes the meaning and run again (only reworded lines are
    said again), and leave one that doesn't. The hearing is the only check a session has, so
    the report says no one has listened yet.
-7. **Deliver** to Drive `podcast/<episode>/`: the mp3 (or a guide's mp4 and its subtitles, `<name>.srt`), the notes (`text/markdown`) and the
-   script (`application/json`), conversion off. Read the `drive-sop` skill first; an mp3 over
+7. **Deliver** to Drive `podcast/<episode>/`: the mp3 (or a guide's mp4 and its subtitles, `<name>.srt`), the notes (`text/markdown`), the
+   script and its review (both `application/json`), conversion off. Read the `drive-sop` skill first; an mp3 over
    about 7 MB goes through its "A file too big for the connector". **Never** put the owner's
    reference, a line, the podcast or the mp3 in GitHub, in any form.
 8. **Report** to the owner: the goal line, the Drive links, the length, which lines were
