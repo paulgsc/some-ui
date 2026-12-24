@@ -64,11 +64,11 @@ jobs:
   #
   # Five jobs that run in parallel, not one. As a single job every step ran
   # in series (about 11.5 min on #1673), though none needs another's result.
-  # Each job repeats the setup below (~2 min with the affected build, which
-  # node-motion leaves out: there is no remote turbo cache to share it), so
-  # the wall time is the slowest job instead of the sum. That setup and build
-  # is one composite action, .github/actions/node-ci-setup, so the jobs
-  # cannot drift onto different builds. CI Gate requires all five. Each reads
+  # Each job repeats the setup and the affected build below (~2 min: there
+  # is no remote turbo cache to share it), except that node-motion builds only
+  # what it renders. So the wall time is the slowest job instead of the sum.
+  # That setup is one composite action, .github/actions/node-ci-setup, so the
+  # jobs cannot drift onto different builds. CI Gate requires all five. Each reads
   # the repo and nothing else, so its token is read-only (mobile-apk.yml runs
   # the same setup and build on `contents: read`).
   node-checks:
@@ -325,8 +325,8 @@ jobs:
           nix develop .#ci --command pnpm --filter www build:fit
           nix develop .#ci --command pnpm --filter www build:fit-phone
           # A worker per core: each spec serves its page on a port of its own.
-          # The one worker playwright.config.ts sets stays for the suites
-          # that share a port.
+          # playwright.config.ts's one worker stays for the suites on a fixed
+          # port (local-mode's 3000, composer's 5173).
           # Run both, then fail on either: a nix failure must not hide
           # whether the call's frame held.
           status=0

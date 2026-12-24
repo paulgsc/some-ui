@@ -67,6 +67,7 @@ test.describe("EF1: the essay's model holds the frame the stage draws", () => {
         .locator("[data-essay-fit-limits]")
         .getAttribute("data-essay-fit-limits")
     )
+    expect(limits).toBeGreaterThan(0)
     for (let n = 1; n <= limits; n += 1)
       expect(await expectHeld(page, `limit-${String(n)}`)).toBe(true)
   })

@@ -73,8 +73,8 @@ so every merge re-runs every other open PR (#2823). Three rules follow:
 
 `.github/actions/node-ci-setup` is the one place a workflow installs the
 workspace (#1960): nix, the pnpm store cache, the frozen install, and the
-résumé's assets. `build: affected` (the default, for `pr.yml`'s Node jobs)
-also builds the changed packages; every other caller passes `build: none` and
+résumé's assets. `build: affected` (the default, for `pr.yml`'s Node jobs
+but `node-motion`) also builds the changed packages; every other caller passes `build: none` and
 builds what it needs. An inline `pnpm … install` in a workflow needs a
 `Why not node-ci-setup:` line above its step, which `pnpm check:workflows`
 enforces. Three do: the Pages build (a rollback checks out an older tree,
