@@ -73,8 +73,25 @@ describe("a project shared with Claude", () => {
       Promise.resolve(id === "t2" ? new Blob(["home's"]) : null)
     )
     expect(written.sent).toEqual(["t2"])
-    expect(written.missing).toEqual({ unreached: 1, none: 0 })
+    expect(written.missing).toEqual({ unreached: 1, none: 0, unread: 0 })
     expect(written.files.map((file) => file.name)).toContain("miss-t2.webm")
+  })
+
+  it("SHL1: asks home for a take whose audio left once the project was read, and says one it goes without", async () => {
+    // t1 reads as on the phone, and the store has no audio of it now; t2
+    // had left before.
+    const kept = project()
+    const memory = memoryProjectStore([])
+    const given = await studioFiles(memory.store, kept, AT, "UTC", (id) =>
+      Promise.resolve(id === "t1" ? new Blob(["home's"]) : null)
+    )
+    expect(given.sent).toEqual(["t1"])
+    expect(given.missing).toEqual({ unreached: 1, none: 0, unread: 0 })
+    const without = await studioFiles(memory.store, kept, AT, "UTC", () =>
+      Promise.resolve(null)
+    )
+    expect(without.sent).toEqual([])
+    expect(without.missing).toEqual({ unreached: 2, none: 0, unread: 0 })
   })
 
   it("is its file, its takes in order, and the audio still on the phone", async () => {

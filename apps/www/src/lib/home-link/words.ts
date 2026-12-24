@@ -8,7 +8,7 @@
  * where, and what waits) and never the machinery's: no request, status
  * code, address or state name reaches the screen (`__tests__/words.test.ts`).
  */
-import { assertNever, counted } from "@some-ui/core-utils"
+import { assertNever, counted, listed } from "@some-ui/core-utils"
 
 import type { HomeBlockedReason } from "@/lib/device-backend/native-http/no-answer"
 import { dayAndTime } from "@/lib/format"
@@ -21,6 +21,7 @@ import type { ClearEnd } from "./clear"
 import type { KeptState } from "./kept-model"
 import type { LaneCounts, LaneId, LaneKind } from "./lanes"
 import type { Pairing } from "./model"
+import type { RefusedKind } from "./refused-records"
 import type { LastRead } from "./routine-model"
 import type { Serves } from "./serves-model"
 import type { LetGoEnd, LetGoPromise } from "./study-let-go"
@@ -306,6 +307,31 @@ export const REFUSED = {
   retrying: "Goes again with the next send.",
   remove:
     "Each stays listed here. To remove a recording for good, delete it where you recorded it.",
+} as const
+
+const countedKind = (
+  n: number,
+  [one, many]: readonly [one: string, many?: string]
+): string => counted(n, one, many)
+
+/** What home didn't take that isn't a recording, said once for each (RFA1). */
+export const REFUSED_RECORDS = {
+  kinds: {
+    shelf: ["kept item"],
+    ideas: ["Studio idea"],
+    episodeNotes: ["note on an episode", "notes on episodes"],
+    videos: ["Studio video"],
+    spans: ["stretch of work", "stretches of work"],
+  } satisfies Record<RefusedKind, readonly [one: string, many?: string]>,
+  notice: (of: ReadonlyArray<readonly [RefusedKind, number]>): string => {
+    const what = of.map(([kind, n]) =>
+      countedKind(n, REFUSED_RECORDS.kinds[kind])
+    )
+    const n = of.reduce((sum, [, each]) => sum + each, 0)
+    return `Home didn't take ${listed(what)}. ${n === 1 ? "It stays" : "They stay"} on this phone.`
+  },
+  /** The notice's way to what this phone keeps on home. */
+  see: "See what home has",
 } as const
 
 const FIELD_WORDS: ReadonlyMap<string, string> = new Map(
