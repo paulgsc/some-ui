@@ -137,8 +137,28 @@ async function readStudio(): Promise<void> {
   wasRead()
 }
 
-export function candidates(): Array<Candidate> {
-  const all = listed(studioTakes, soundbites)
+/** Whether the last read of each store that ended found its notes. */
+const isListed = { studio: false, soundbite: false }
+
+/** Whether the notes of `of` are listed whole: every store but these two always is. */
+export const listedNow = (of: keyof typeof isListed): boolean => isListed[of]
+
+/** `read` of `of`'s store, once handed in (`kept`), noting how it ended. */
+const noting =
+  (of: keyof typeof isListed, kept: () => unknown, read: () => Promise<void>) =>
+  async (): Promise<void> => {
+    try {
+      await read()
+      isListed[of] = kept() !== null
+    } catch (error) {
+      isListed[of] = false
+      throw error
+    }
+  }
+
+/** `served`: true lists what waits for home to serve this build too (RR24), whatever home says. */
+export function candidates(served?: boolean): Array<Candidate> {
+  const all = listed(studioTakes, soundbites, served)
   // One another home deleted for good is not offered to this one (DHG1).
   const now = pairing()
   const deleted = deletedElsewhere(now.kind === "paired" ? now.id : null)
@@ -154,7 +174,8 @@ export function candidates(): Array<Candidate> {
  */
 function listed(
   studio: ReadonlyArray<Candidate>,
-  sounds: ReadonlyArray<Candidate>
+  sounds: ReadonlyArray<Candidate>,
+  served: boolean = servesNow() === "fits"
 ): Array<Candidate> {
   const said = reflections
     .getSnapshot()
@@ -237,7 +258,6 @@ function listed(
   // build, since a home before the epoch refuses its ref, and a note
   // refused goes again only once home changes. So does a take of every purpose a home may
   // be too old for: `waitsOnHome`.
-  const served = servesNow() === "fits"
   const week = rustWeekDesk
     .kept()
     .filter((take) => served || !waitsOnHome(take.line))
@@ -441,8 +461,14 @@ export function readStores(): Promise<boolean> {
   soundbitesFresh = false
   return readEach(
     [
-      { source: "Studio takes", read: readStudio },
-      { source: "soundbites", read: readSoundbites },
+      {
+        source: "Studio takes",
+        read: noting("studio", studioKeeping, readStudio),
+      },
+      {
+        source: "soundbites",
+        read: noting("soundbite", soundbiteKeeping, readSoundbites),
+      },
     ],
     unreadSource
   )

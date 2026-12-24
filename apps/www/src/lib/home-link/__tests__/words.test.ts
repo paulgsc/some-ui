@@ -177,7 +177,28 @@ describe("each lane's sharing words", () => {
     })
   })
 
-  it("says on home, and how much, when paired and nothing waits", () => {
+  it("is all clear only with nothing waiting and nothing refused (WOR1)", () => {
+    const synced = { ...INITIAL_KEPT, last: { kind: "synced", at: 1 } } as const
+    for (const lane of Object.values(WORDS)) {
+      const [{ kind }] = lane.rows
+      for (const waiting of [0, 1]) {
+        for (const refused of [0, 1]) {
+          const view = laneView(
+            lane,
+            facts({
+              pairing: "paired",
+              run: synced,
+              waiting,
+              refused: { [kind]: refused },
+            })
+          )
+          expect(view.how === "current").toBe(waiting + refused === 0)
+        }
+      }
+    }
+  })
+
+  it("says how much is on home, and what home didn't take, when nothing waits", () => {
     const view = laneView(
       WORDS.practice,
       facts({
@@ -189,8 +210,9 @@ describe("each lane's sharing words", () => {
     )
     expect(view).toMatchObject({
       where: "kept",
-      how: "current",
-      word: "On home",
+      how: "refused",
+      word: "Not all taken",
+      line: "Kept on home, but home didn't take 2.",
     })
     expect(view.rows.map((row) => row.value)).toEqual([
       "3 on home",
@@ -321,7 +343,7 @@ describe("each lane's sharing words", () => {
       facts({ pairing: "paired", hidden: 2, pulled: false })
     )
     expect(view.notes).toEqual([
-      "2 changes waiting here clash with home's record and aren't shown.",
+      "2 changes on this phone clash with home's record and aren't shown.",
       "Until home answers, this shows only what this phone hasn't sent yet.",
     ])
   })

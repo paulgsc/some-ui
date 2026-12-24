@@ -3,7 +3,7 @@
  * carries only what changed since: each finished session's `updatedAt` and
  * `createdAt` as it was copied (`heldEntryOf`), each kept shelf item's digest as home answered for it,
  * each LeetType session's digest as home read it back (`./leetype-log`),
- * each Studio sitting's and answer's (`./studio-log`), each written
+ * each Studio sitting's (`./studio-log`), each written
  * reflection's as home answered it (`./reflections`), each ask for the next
  * scene's as home answered it (`./prompts`), and each of Rust Rounds' asks of
  * its routine likewise under the same `prompts` (`./rust-kept`, C2563), each
@@ -31,7 +31,8 @@
  * - _Family:_ the kind (each of those) × the version that refused it (the one
  *   heard now, another, none noted) × home's answer to the new try (held,
  *   refused again, none) × the app closed in between or not × another lane's
- *   run writing this record as the version is heard.
+ *   run writing this record as the version is heard × a shelf item's name
+ *   given to another since it was refused (#4343).
  * - _Proof:_ `__tests__/refused-again.test.tsx`, and over their own stores
  *   (#4311) `lib/jobs/__tests__/model.test.ts` and
  *   `lib/shop-home/__tests__/outbox.test.ts`; VO4 is the voice notes' own
@@ -83,7 +84,7 @@ export type Sent = {
   readonly scope?: string
   /** The version of home last heard as this was read (RFA1): what refused what is refused here. */
   readonly home?: string
-  /** What home didn't take that the person was told of, by `<kind>/<id>` (`./refused-records`). */
+  /** What home didn't take that the person was told of, by `<kind>/<id>`, a shelf item's with its bytes' digest (`./refused-records`). */
   readonly refusedTold: Readonly<Record<string, string>>
   readonly sessions: Readonly<Record<string, string>>
   readonly shelf: Readonly<Record<string, string>>
@@ -404,6 +405,8 @@ export type KeyedGoing<T> = {
   readonly going: ReadonlyArray<T>
   /** True for a key whose item is on the phone, or may be (unread). */
   readonly onPhone: (key: string) => boolean
+  /** It couldn't be read, so `going` says nothing of what waits. */
+  readonly unread?: true
 }
 
 /** For each map `sent` keeps only while its item is on the phone, which stay. */
@@ -629,6 +632,8 @@ export async function shelfToSend(
   digests: Record<string, string>
   /** What an older build remembered as held by its bytes alone, as it is remembered now. */
   held: Record<string, string>
+  /** The keys of those home refused as they are now. */
+  turnedAway: ReadonlyArray<string>
 }> {
   const digests = await shelfHeld(kept)
   // An entry of an older build's names the bytes alone. It is not sent again:
@@ -653,6 +658,9 @@ export async function shelfToSend(
       keys
         .filter((key) => isIn(sent.shelf, key))
         .map((key) => [key, digests[key]])
+    ),
+    turnedAway: keys.filter(
+      (key) => !isIn(sent.shelf, key) && isIn(sent.refused, key)
     ),
   }
 }

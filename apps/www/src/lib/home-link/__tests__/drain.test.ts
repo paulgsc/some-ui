@@ -25,6 +25,8 @@ import { notesOnPhone } from "@/lib/home-link/notes"
 import type { KeyedGoing } from "@/lib/home-link/sent"
 import { digestOf, markOffered, readSent, SENT_KEY } from "@/lib/home-link/sent"
 import { HomeUnansweredError } from "@/lib/home-link/shelf"
+import type { StudioGoing } from "@/lib/home-link/studio-log"
+import { NO_STUDIO } from "@/lib/home-link/studio-log"
 import type { PendingHunch } from "@/lib/shop-home/outbox"
 import type { CopyResult } from "@/lib/tenant/sessions-copy"
 import { SessionNotFoundError } from "@/lib/tenant/sessions-repository"
@@ -129,9 +131,7 @@ function setup(
       }),
     logGoing: over.log ?? ((): Promise<Array<never>> => Promise.resolve([])),
     studioGoing:
-      over.studio ??
-      ((): Promise<{ sittings: []; reports: [] }> =>
-        Promise.resolve({ sittings: [], reports: [] })),
+      over.studio ?? ((): Promise<StudioGoing> => Promise.resolve(NO_STUDIO)),
     reflectionsGoing: over.reflections ?? ((): Array<never> => []),
     letGoHeld: over.letGoHeld ?? ((): void => undefined),
     promptsGoing: over.prompts ?? ((): Array<never> => []),
@@ -375,8 +375,14 @@ function fullHome(
     calls.push([method, path])
     if (method === "GET" && path.startsWith("/shelf/"))
       return Promise.resolve({ status: 200, body: '{"items":[]}' })
-    if (path.startsWith("/shelf/") || path.startsWith("/studio/friction/")) {
+    if (path.startsWith("/shelf/"))
       return Promise.resolve({ status: 200, body: '{"change":"kept"}' })
+    if (path.startsWith("/studio/friction/")) {
+      const report: unknown = JSON.parse(typeof body === "string" ? body : "{}")
+      return Promise.resolve({
+        status: 200,
+        body: JSON.stringify({ change: "added", report }),
+      })
     }
     return logs.send(method, path, body)
   }
@@ -448,7 +454,12 @@ describe("the drain's LeetType and Studio parts", () => {
       local: [],
       kept: [KEPT[0]],
       log: () => Promise.resolve([leetypeSession("a")]),
-      studio: () => Promise.resolve({ sittings: [SITTING], reports: [REPORT] }),
+      studio: () =>
+        Promise.resolve({
+          ...NO_STUDIO,
+          sittings: [SITTING],
+          reports: [REPORT],
+        }),
     })
     await expect(drainHome(shelfFull, ports)).resolves.toEqual({
       kind: "failed",
@@ -461,7 +472,7 @@ describe("the drain's LeetType and Studio parts", () => {
     const sent = readSent(ports.storage, PAIRING)
     expect(sent.shelf).toEqual({})
     expect(Object.keys(sent.leetype)).toEqual(["a"])
-    expect(Object.keys(sent.studio)).toHaveLength(2)
+    expect(Object.keys(sent.studio)).toEqual([SITTING.name])
   })
 
   it("puts LeetType after a clean sessions copy and shelf, and remembers what home read back", async () => {
@@ -491,7 +502,12 @@ describe("the drain's LeetType and Studio parts", () => {
       local: [],
       kept: [],
       log: () => Promise.resolve([leetypeSession("a")]),
-      studio: () => Promise.resolve({ sittings: [SITTING], reports: [REPORT] }),
+      studio: () =>
+        Promise.resolve({
+          ...NO_STUDIO,
+          sittings: [SITTING],
+          reports: [REPORT],
+        }),
     })
     await expect(drainHome(h.send, ports)).resolves.toEqual({ kind: "synced" })
     expect(
@@ -505,7 +521,6 @@ describe("the drain's LeetType and Studio parts", () => {
     ])
     expect(readSent(ports.storage, PAIRING).studio).toEqual({
       [SITTING.name]: digestOf(SITTING),
-      [`report:${REPORT.id}`]: expect.any(String),
     })
   })
 

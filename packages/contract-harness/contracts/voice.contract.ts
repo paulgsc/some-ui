@@ -74,7 +74,8 @@
  * (`handlers/voice.rs`). A `404` for a take is home's JSON error, which
  * the phone reads as the take off the conveyor (let go, or an idea's
  * answer). `GET /voice-notes/takes` names each take's `station`,
- * `stationAt` and `stationSeq` too (null for a take off the conveyor).
+ * `stationAt` and `stationSeq` too, and `stationUnpicked`, whether home put
+ * it back as no pickup took it (each null for a take off the conveyor).
  *
  * The takes home keeps (`GET /voice-notes/takes`, ST32): Studio's Takes on
  * home asks for the newest as it opens and on Show the newest or a blank
@@ -369,6 +370,9 @@ const TakesSchema = z.object({
       station: StationSchema.nullable().optional(),
       stationAt: z.string().nullable().optional(),
       stationSeq: z.number().int().nullable().optional(),
+      // Whether home moved it there, as no pickup took it in 30 days
+      // (server#1706): optional until the server serves it.
+      stationUnpicked: z.boolean().nullable().optional(),
       usedBy: UsedBySchema,
       // Whether home hears it again on the owner's ask (some-ui#3339):
       // optional until the server serves it.

@@ -312,6 +312,8 @@ function setUp(
 
 const waiting = (): number =>
   renderHook(() => voiceLane.useCounts()).result.current.waiting
+const refusedCount = (): number | undefined =>
+  renderHook(() => voiceLane.useCounts()).result.current.refused.voice
 
 describe("the voice lane's run, after its copy pass (LA14)", () => {
   it("HEARD4: home's deleted_for_good lets a Jobs note go while Studio's store isn't handed in", async () => {
@@ -451,9 +453,12 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
       retry: true,
     })
     expect(voiceRefusal("v9")).toBeUndefined()
+    expect([waiting(), refusedCount()]).toEqual([0, 1])
     retryVoiceNote("v1")
     expect(fakes.asked).toContain("voice")
     expect(voiceKept("v1")).toEqual({ place: "going" })
+    // Tried again, it waits, and is told as refused no more (WOR1).
+    expect([waiting(), refusedCount()]).toEqual([1, 0])
     expect(fakes.home?.getSnapshot().refused).toMatchObject([
       { id: "v1", retrying: true },
     ])
@@ -656,6 +661,7 @@ function handStudioIn(): void {
           project === "p1" && studioLists.includes(asked) ? take : null
         ),
       friction: () => Promise.resolve([]),
+      letGoFriction: () => Promise.resolve(),
       subscribe: () => (): void => undefined,
     },
     timeLog: () => [],

@@ -9,10 +9,14 @@
  * `<nav>` with `aria-current="page"`. Phone build only (`MOBILE_APP`); every
  * link targets an "apk" page behind `hasAudience` (A3,
  * packages/some-vite-config/AUDIENCES.md).
+ *
+ * Along the bottom, the bar leaves as the page scrolls down and returns as it
+ * scrolls up (docs/calls/C2989.json); as a rail it stays (C2990).
  */
 import type { ComponentType, JSX } from "react"
 import type { FileRoutesByTo } from "@/routeTree.gen"
 import { cn } from "@some-ui/core-utils"
+import { useShowOnScrollUp } from "@some-ui/react-hooks"
 import {
   BrandMark,
   HomeGlyph,
@@ -232,15 +236,37 @@ export function barOf(pathname: string): Bar | null {
 }
 
 /**
+ * For the shell, around the page and the bar: `--wing-bar-room`, how far a
+ * button a page fixes to the foot of the screen stands up for the bar. The
+ * bar's 4.5rem and a gap while it shows; unset (0) while it is away, on the
+ * rail, and where there is no bar.
+ */
+export const WING_BAR_ROOM =
+  "upright:has-[[data-wing-bar=shown],[data-wing-bar]_:focus-visible]:[--wing-bar-room:5.25rem]"
+
+/**
+ * Away: faded and dropped by no more than its own bottom margin, so the page
+ * grows no taller. Its links stay in the tab order and the accessibility
+ * tree, and the keyboard's focus on one brings it back. `focus-visible`, not
+ * `focus`: a tapped link keeps focus, and would hold the bar for good.
+ */
+const AWAY =
+  "upright:not-has-focus-visible:pointer-events-none upright:not-has-focus-visible:translate-y-3 upright:not-has-focus-visible:opacity-0"
+
+/**
  * The current wing's bar, or the desk's. A wing of one room (Self) has none:
  * its room's own views are the only navigation it needs. The foyer has none
  * either.
  */
 export const MobileNav = ({
   pathname,
+  href = pathname,
 }: {
   pathname: string
+  /** The whole location: a page's views by search each open with the bar. */
+  href?: string
 }): JSX.Element | null => {
+  const shown = useShowOnScrollUp("page", href)
   const bar = barOf(pathname)
   if (bar === null) return null
   const dense = bar.tabs.length + (bar.more.length > 0 ? 1 : 0) >= DENSE_FROM
@@ -249,7 +275,10 @@ export const MobileNav = ({
     // and not at a line.
     <nav
       aria-label={bar.name}
+      data-wing-bar={shown ? "shown" : "away"}
       className={cn(
+        "transition-[opacity,translate] motion-reduce:transition-none",
+        !shown && AWAY,
         "bg-card border-border/50 sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 mx-3 mb-[max(0.75rem,env(safe-area-inset-bottom))] flex h-[4.5rem] shrink-0 items-center rounded-[1.75rem] border px-1 shadow-lg rail:fixed rail:top-3 rail:bottom-3 rail:left-3 rail:m-0 rail:h-auto rail:w-[5.25rem] rail:flex-col rail:justify-center rail:px-0 rail:py-3",
         dense ? "rail:gap-1" : "rail:gap-3"
       )}

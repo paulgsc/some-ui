@@ -51,6 +51,7 @@ import {
   MobileNav,
   MobileSettingsLink,
   MobileWayOut,
+  WING_BAR_ROOM,
 } from "@/components/mobile-shell"
 import { NotKeptNotice } from "@/components/not-kept-notice"
 import { PageBody } from "@/components/page-body"
@@ -204,6 +205,7 @@ const DashboardLayout = (): JSX.Element => {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   })
+  const href = useRouterState({ select: (state) => state.location.href })
   const wing = wingOf(pathname)
   const isViewportRoute = isViewportPath(pathname)
   const isMobile = useIsMobile()
@@ -247,6 +249,7 @@ const DashboardLayout = (): JSX.Element => {
           // whether it was saved at its top, where a notice would cover it:
           // the notices wait under it until it closes.
           "has-data-[stop-screen]:**:data-[notice-plane]:z-40",
+          MOBILE_APP && WING_BAR_ROOM,
           !isBoundedRoute && barOf(pathname) !== null && "rail:pl-[6rem]"
         )}
       >
@@ -317,7 +320,9 @@ const DashboardLayout = (): JSX.Element => {
             </PageBody>
             {/* A persistent bar may not paint over a bounded surface
             (docs/session-viewport/05-the-mobile-shell.md §4). */}
-            {MOBILE_APP && !isBoundedRoute && <MobileNav pathname={pathname} />}
+            {MOBILE_APP && !isBoundedRoute && (
+              <MobileNav pathname={pathname} href={href} />
+            )}
           </RoomPages>
         </NoticeLayer>
       </SidebarInset>

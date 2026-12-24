@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Lane } from "@/lib/home-link/lanes"
 import type { Sent } from "@/lib/home-link/sent"
+import { NO_STUDIO } from "@/lib/home-link/studio-log"
 
 const PAIRING = "p1"
 const AT = "2026-11-19T09:40:00.000Z"
@@ -172,6 +173,9 @@ type Launch = {
   >
 }
 
+/** What is kept on the shelf, always under one name. */
+let lesson = "[]"
+
 /** One launch of the app over the same storage. */
 async function launch(): Promise<Launch> {
   vi.resetModules()
@@ -241,6 +245,7 @@ async function launch(): Promise<Launch> {
       list: () => Promise.resolve([]),
       audio: () => Promise.resolve(null),
       friction: () => Promise.resolve([]),
+      letGoFriction: () => Promise.resolve(),
       subscribe: () => (): void => undefined,
     },
     timeLog: () => [],
@@ -278,7 +283,7 @@ async function launch(): Promise<Launch> {
           kept: going.kept,
         }),
       logGoing: () => Promise.resolve([]),
-      studioGoing: () => Promise.resolve({ sittings: [], reports: [] }),
+      studioGoing: () => Promise.resolve(NO_STUDIO),
       reflectionsGoing: () => [],
       letGoHeld: () => undefined,
       promptsGoing: () => [],
@@ -388,7 +393,7 @@ async function launch(): Promise<Launch> {
     send: {
       shelf: (send: HomeCall): Promise<HomeExchanged> =>
         practiceRun(send, {
-          kept: [{ activity: "topik", key: "k", body: "[]", savedAt: AT }],
+          kept: [{ activity: "topik", key: "k", body: lesson, savedAt: AT }],
           hunches: false,
         }),
       hunches: (send: HomeCall): Promise<HomeExchanged> =>
@@ -409,6 +414,7 @@ async function launch(): Promise<Launch> {
 
 beforeEach(() => {
   localStorage.clear()
+  lesson = "[]"
 })
 afterEach(() => {
   cleanup()
@@ -532,6 +538,30 @@ describe.each(KINDS)("RFA1: %s home refused", (kind) => {
 })
 
 describe("RFA1", () => {
+  it.each([false, true])(
+    "says of another lesson under a refused one's name that home didn't take it (#4343), the app closed between: %s",
+    async (isClosed) => {
+      const first = await launch()
+      await first.hear(43)
+      const isSaid = async (phone: Launch, body: string): Promise<boolean> => {
+        lesson = body
+        await phone.send.shelf(home(false).send)
+        cleanup()
+        render(<phone.Notice />)
+        const notice = screen.queryByRole("status")
+        if (notice !== null) fireEvent.click(screen.getByRole("button"))
+        return notice !== null
+      }
+      expect(await isSaid(first, "[1]")).toBe(true)
+      const next = isClosed ? await launch() : first
+      await next.hear(43)
+      expect(await isSaid(next, "[2]")).toBe(true)
+      expect(await isSaid(next, "[2]")).toBe(false)
+      await next.hear(44)
+      expect(await isSaid(next, "[2]")).toBe(false)
+    }
+  )
+
   it("asks no lane when nothing was refused, or the version is the same", async () => {
     const phone = await launch()
     const lanes = [phone.practice, phone.voice, phone.rust, phone.jobs]

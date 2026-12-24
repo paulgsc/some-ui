@@ -81,7 +81,12 @@ export { weekSendKey } from "./lib/week-play/spec"
 export type { HomeDraft } from "./lib/week-play/home-draft"
 export { homeDraft, joinHomeDraft } from "./lib/week-play/home-draft"
 export { takeOf, ticketLine, waitsOnServed } from "./lib/week-play/take-of"
-export { readSentWeek, roundAsks, weeksSent } from "./lib/week-play/store"
+export {
+  pasteStores,
+  readSentWeek,
+  roundAsks,
+  weeksSent,
+} from "./lib/week-play/store"
 export { WEEK_WORDS } from "./lib/week-play/words"
 export { WEEK_SENT_KEY, WEEK_TAKES_KEY } from "./lib/play/keys"
 export type { RoundsCounts, RoundsHomePort } from "./lib/home"
@@ -96,7 +101,7 @@ export type { RoundsStore } from "./lib/play/store"
 export { keptRounds } from "./lib/play/store"
 export type { OpenSpan, SpanWhere } from "./lib/work-tracker"
 export type { HomeSpan, SpansExchanged } from "./lib/work-tracker/home"
-export { exchangeWorkSpans } from "./lib/work-tracker/home"
+export { exchangeWorkSpans, HomeSpanSchema } from "./lib/work-tracker/home"
 export type { EventAtHome, SpanEvent } from "./lib/work-tracker/record"
 export { eventKey, workSpans } from "./lib/work-tracker/record"
 export type {

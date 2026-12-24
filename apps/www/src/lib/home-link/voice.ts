@@ -55,6 +55,7 @@ import type { Lane, LaneCounts } from "./lanes"
 import { askLane, laneRun, useLaneHome } from "./lanes"
 import type { Pairing } from "./model"
 import { videosMoved, videosWaiting } from "./videos"
+import type { Candidate } from "./voice-candidates"
 import { candidates, storesRead } from "./voice-candidates"
 import { copyPasses, unsendable } from "./voice-copy"
 import { voiceKept } from "./voice-held"
@@ -73,9 +74,25 @@ const ideasNow = (): ReturnType<typeof ideasWaiting> =>
   ideasWaiting(localStorageOrNull(), pairing())
 
 /** The record without the copies no run sends: another home deleted them (DHG1). */
-const sendable = (state: VoiceHomeState): VoiceHomeState => {
+export const sendable = (state: VoiceHomeState): VoiceHomeState => {
   const now = pairing()
   return withoutDeleted(state, now.kind === "paired" ? now.id : null)
+}
+
+/**
+ * The notes on this phone still to be copied for home, `gone` being those
+ * whose recording the last copy pass didn't find: one whose audio is gone
+ * can't go, so it isn't waiting (LA14); nor is one whose audio has left for
+ * home (LG1). `served` as `candidates` takes it.
+ */
+export const notCopied = (
+  gone: ReadonlySet<string>,
+  served?: boolean
+): Array<Candidate> => {
+  const { settled } = phoneVoiceHome()
+  return candidates(served).filter(
+    ({ note, away }) => away !== true && !settled(note.id) && !gone.has(note.id)
+  )
 }
 
 export const voiceLane: Lane = {
@@ -170,12 +187,7 @@ export const voiceLane: Lane = {
       copyPasses.subscribe,
       copyPasses.getSnapshot
     )
-    // A note whose audio is gone can't go, so it isn't waiting (LA14); nor is
-    // one whose audio has left for home (LG1).
-    const onPhone = candidates().filter(
-      ({ note, away }) =>
-        away !== true && !home.settled(note.id) && !gone.has(note.id)
-    )
+    const onPhone = notCopied(gone)
     const sent = ideasNow()
     const notes = episodeNotesNow()
     return {
@@ -185,7 +197,8 @@ export const voiceLane: Lane = {
         episodeNotes: notes.held.size,
       },
       refused: {
-        voice: state.refused.length,
+        // One tried again waits again, so it is no longer refused (WOR1).
+        voice: state.refused.filter(({ retrying }) => retrying !== true).length,
         ideas: sent.refused,
         episodeNotes: notes.refused.size,
       },
