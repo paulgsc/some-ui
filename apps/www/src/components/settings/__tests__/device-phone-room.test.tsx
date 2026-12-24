@@ -8,8 +8,8 @@
 import { PLACE_WORDS } from "@some-ui/core-utils"
 import { RoomPagesProvider, ROOM_PAGE_WORDS } from "@some-ui/shared"
 import type * as ReactRouterModule from "@tanstack/react-router"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, expect, it, vi } from "vitest"
+import { fireEvent, render, screen } from "@testing-library/react"
+import { expect, it, vi } from "vitest"
 
 import { WORD } from "@/lib/my-data/__tests__/places"
 import { KIND_NAMES } from "@/lib/my-data/words"
@@ -30,8 +30,6 @@ vi.mock(
     return withReadableLink(await importOriginal<typeof ReactRouterModule>())
   }
 )
-
-afterEach(cleanup)
 
 const AT = "2026-12-15T09:00:00.000Z"
 

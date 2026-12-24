@@ -6,22 +6,8 @@
  * of, and says a lost pairing once, as a notice, with the way to pair again.
  */
 import type * as ReactRouterModule from "@tanstack/react-router"
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react"
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { HomeRequest as NativeCall } from "@/lib/device-backend/native-http"
 
@@ -71,8 +57,6 @@ beforeEach(() => {
   home.sent = []
   home.status = 200
 })
-afterEach(cleanup)
-
 async function mark(): Promise<HTMLElement> {
   const { SignInMark, SignInWatch } =
     await import("@/components/device-sign-in-mark")

@@ -5,15 +5,11 @@
  * row 25); its outcome is a plain notice.
  */
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { fireEvent, render, screen } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
 
 import { pullWords } from "@/lib/pull-refresh"
 import { PullIndicator } from "@/components/pull-to-check"
-
-afterEach(() => {
-  cleanup()
-})
 
 describe("PullIndicator", () => {
   it("says it is checking, with Not now that stops waiting", () => {
