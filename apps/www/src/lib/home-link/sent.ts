@@ -8,7 +8,7 @@
  * scene's as home answered it (`./prompts`), and each of Rust Rounds' asks of
  * its routine likewise under the same `prompts` (`./rust-kept`, C2563), each
  * study note's SHA-256 as
- * home answered for it (`./notes`), each grammar-lens entry's digest as home
+ * it was sent, once home holds it (`./notes`), each grammar-lens entry's digest as home
  * read it back (`./lens-record`), each other Korean entry's (`./korean-record`,
  * as `<kind>/<key>`), each Studio idea's as home answered it
  * (`./ideas`, held or refused), each note on an episode as home answered it
