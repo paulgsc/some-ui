@@ -220,7 +220,7 @@ export function shelfWithHome(ports: ShelfPorts): ShelfPort {
     /** What the phone keeps that home hasn't answered for, or let go of. */
     readonly items: ReadonlyArray<ShelfItem>
     readonly cap: number
-    /** How many cached under another pairing wait for room on the phone's own. */
+    /** How many cached under another pairing wait for home to be heard, or for room here. */
     readonly waiting: number
     readonly view: ReturnType<typeof shelfView>
   }> => {
@@ -241,10 +241,7 @@ export function shelfWithHome(ports: ShelfPorts): ShelfPort {
           !removed.some((removal) => isRemoved(removal, item))
       ),
     ]
-    const others =
-      under === null || items.length < cap
-        ? []
-        : await ports.cache.waiting(under)
+    const others = under === null ? [] : await ports.cache.waiting(under)
     const has = new Set(mine.map(({ key }) => key))
     return {
       under,
@@ -326,6 +323,9 @@ export function shelfWithHome(ports: ShelfPorts): ShelfPort {
         )
         // Not kept, home would never hear of it: nothing is removed.
         if (!kept) throw new Error("the phone couldn't keep the removal")
+        // Before its own row: what an older pairing cached of it would come
+        // back in its place, were the app closed between the two.
+        await ports.cache.forget(key, contentHash)
         // Home's was removed: a row of this phone's under its name is another
         // item, on no screen, and stays.
         if (items.includes(item)) await own.remove(key)
@@ -336,6 +336,7 @@ export function shelfWithHome(ports: ShelfPorts): ShelfPort {
           forgetShelfItem(ports.storage(), under, `topik/${key}`)
         return
       }
+      await ports.cache.forget(key, contentHash)
       await own.remove(key)
     },
     subscribe: (listener) => {

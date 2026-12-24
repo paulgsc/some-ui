@@ -60,7 +60,7 @@ const CANT_PAIR =
 
 /** What an unpaired phone has of Korean's shelf that its list doesn't show (C2939). */
 const LESSONS_WAIT =
-  "Korean lessons home already had are still on this phone, and show again once it's paired."
+  "Korean lessons that home still has will show again once this phone is paired."
 
 /** Why the phone is not paired, said once (Settings › Home and the sheet). */
 export const UNPAIRED_NOTES: Readonly<Record<UnpairedNote, string>> = {

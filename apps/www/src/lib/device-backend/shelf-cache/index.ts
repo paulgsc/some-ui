@@ -65,6 +65,8 @@ export type ShelfCache = {
   /** Keeps home's `item`, read as `body`; whether there was room. */
   readonly keep: (pairing: string, item: Item, body: string) => Promise<boolean>
   readonly drop: (pairing: string, key: string) => Promise<void>
+  /** Lets go of these very bytes under every pairing, the owner having removed them. */
+  readonly forget: (key: string, contentHash: string) => Promise<void>
 }
 
 export function shelfCache(
@@ -190,6 +192,15 @@ export function shelfCache(
         if (error instanceof OverBudgetError) return false
         throw error
       }
+    },
+    forget: async (key, contentHash): Promise<void> => {
+      const { db } = await context()
+      await db.transaction(() =>
+        db.run(
+          "DELETE FROM device_shelf_copy WHERE key = ? AND content_hash = ?",
+          [key, contentHash]
+        )
+      )
     },
     drop: async (pairing, key): Promise<void> => {
       const { db } = await context()

@@ -25,7 +25,7 @@ type Listing =
       status: "ready"
       items: ReadonlyArray<ShelfItem>
       cap: number
-      /** Kept, but waiting for room to show (`ShelfPort`'s `list`). */
+      /** Kept, but waiting to show (`ShelfPort`'s `list`). */
       waiting?: number | undefined
     }
   | { status: "failed"; failure: ShelfFailure }

@@ -114,7 +114,7 @@ export const KeptShelf = <Kept,>({
           <span className="text-muted-foreground text-xs tabular-nums">
             {listing.items.length} / {listing.cap}
             {listing.waiting !== undefined &&
-              `, ${listing.waiting} waiting for room`}
+              `, ${listing.waiting} more waiting`}
           </span>
         )}
       </div>

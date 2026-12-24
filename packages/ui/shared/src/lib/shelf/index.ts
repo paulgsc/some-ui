@@ -33,7 +33,7 @@ export type ShelfItem = { key: string; contentHash: string; savedAt: string }
 export type ShelfPort = {
   /**
    * This learner's kept items, how many the shelf holds at most, and how many
-   * more are kept but wait for room to show (absent, none).
+   * more are kept but wait to show (absent, none).
    */
   list(): Promise<{ items: Array<ShelfItem>; cap: number; waiting?: number }>
   /** A kept body, parsed but unchecked. */

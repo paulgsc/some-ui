@@ -107,13 +107,13 @@ export function createSettler({
       if (body === null || list !== lists) return
       const isIt = (await sha256Hex(body)) === item.contentHash
       const isKept = isIt && (await cache.keep(under, item, body))
-      if (!isKept) leftOnHome.add(asIs(item))
       // A newer list came as it was kept, and may no longer have it: that
       // list's own reading, next in line, keeps it again if it does.
       if (list !== lists) {
-        await cache.drop(under, item.key)
+        if (isKept) await cache.drop(under, item.key)
         return
       }
+      if (!isKept) leftOnHome.add(asIs(item))
       // Removed by hand while it was read, or as it was kept.
       if (isLeaving(item, under)) await cache.drop(under, item.key)
       if (isKept) moves.notify()

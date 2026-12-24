@@ -18,6 +18,7 @@ import { everyKept } from "@/lib/device-backend/handlers/shelf"
 import type { DeviceBackend } from "@/lib/device-backend/interceptor"
 import { createDeviceFetch } from "@/lib/device-backend/interceptor"
 import { everyCached, shelfCache } from "@/lib/device-backend/shelf-cache"
+import { databaseBytes } from "@/lib/device-backend/storage"
 import { drainHome } from "@/lib/home-link/drain"
 import { readSent, rememberSent } from "@/lib/home-link/sent"
 import {
@@ -85,6 +86,9 @@ type Phone = {
   /** The practice lane's shelf part (`home-link/drain`). */
   drain: () => ReturnType<typeof drainHome>
   read: () => Promise<void>
+  /** Hears home's list alone, its bodies still to come (`bodies`). */
+  hears: () => Promise<void>
+  bodies: () => Promise<void>
   sees: () => Promise<ReadonlyArray<string>>
   /** What it caches of home's, bodies included. */
   cached: () => Promise<ReadonlyArray<string>>
@@ -97,6 +101,8 @@ type Phone = {
     isAway: boolean
     /** Runs once, as home's next kept body is on its way back. */
     meanwhile: (() => Promise<void>) | null
+    /** Runs once, as the next body read is about to be cached. */
+    caching: (() => Promise<void>) | null
     /** Runs once, as home's next list is on its way back. */
     listing: (() => Promise<void>) | null
   }
@@ -110,6 +116,7 @@ async function phone(pairing: string | null, was?: Phone): Promise<Phone> {
     isAway: false,
     meanwhile: null,
     listing: null,
+    caching: null,
   }
   const transport = fetchOf(backend)
   const own = createShelfClient("topik", (route, init) =>
@@ -117,7 +124,16 @@ async function phone(pairing: string | null, was?: Phone): Promise<Phone> {
   )
   if (own === undefined) throw new Error("no shelf")
   const id = pairing ?? "none"
-  const cache = shelfCache(() => Promise.resolve(backend.context))
+  const kept = shelfCache(() => Promise.resolve(backend.context))
+  const cache: typeof kept = {
+    ...kept,
+    keep: async (...item) => {
+      const run = link.caching
+      link.caching = null
+      await run?.()
+      return await kept.keep(...item)
+    },
+  }
   const bodyAtHome = async (key: string): Promise<string | null> => {
     if (link.isAway) return null
     const answer = await send("GET", `/shelf/topik/${key}`)
@@ -177,6 +193,8 @@ async function phone(pairing: string | null, was?: Phone): Promise<Phone> {
       await copy.refresh()
       await settler.read()
     },
+    hears: copy.refresh,
+    bodies: settler.read,
     cached: async () => (await cache.items(id)).map((item) => item.key),
     sees: async () => (await shelf.list()).items.map((item) => item.key).sort(),
     rows: async () => (await everyKept(backend.context.db)).map((k) => k.key),
@@ -499,6 +517,8 @@ describe("HS8: the phone keeps what home doesn't hold, and a cache of what it do
     // Two removed: the newest two waiting come back.
     await anew.removes("new10")
     await anew.removes("new11")
+    // Not read yet, as away from home: they are still said to wait.
+    expect((await anew.shelf.list()).waiting).toBe(20)
     await anew.read()
     expect(await holds()).toBe(38)
     expect(await anew.sees()).toEqual([
@@ -522,23 +542,79 @@ describe("HS8: the phone keeps what home doesn't hold, and a cache of what it do
     expect(await onHome()).toHaveLength(20)
   })
 
-  it("keeps nothing a newer list no longer has, whenever that list comes as a body is kept", async () => {
-    for (let ticks = 0; ticks < 120; ticks += 1) {
+  it("counts what waits under every older pairing in the phone's storage budget, and lets none of it go for room", async () => {
+    const body = (size: number): string => JSON.stringify(["x".repeat(size)])
+    const first = await phone("first")
+    await first.shelf.keep("cafe", body(200_000))
+    await settle(first)
+    // Twenty of its own kept since, so what it cached has no room to go back to.
+    const out = await phone(null, first)
+    for (let i = 0; i < 20; i += 1) await out.shelf.keep(`k${String(i)}`, "{}")
+    home = await open()
+    const b = await phone("b")
+    await b.shelf.keep("park", body(200_000))
+    await b.drain()
+    const second = await phone("second", out)
+    await second.read()
+    // A third home, neither of them on it.
+    home = await open()
+    const c = await phone("c")
+    await c.shelf.keep("theirs", body(100_000))
+    await c.drain()
+    const { db } = first.backend.context
+    const waiting = (): Promise<ReadonlyArray<unknown>> =>
+      db.all("SELECT pairing, key FROM device_shelf_copy ORDER BY key")
+    const third = await phone("third", second)
+    const both = [
+      { pairing: "first", key: "cafe" },
+      { pairing: "second", key: "park" },
+    ]
+    expect(await waiting()).toEqual(both)
+    third.backend.context.budget = {
+      quotaBytes: (await databaseBytes(db)) + 50_000,
+    }
+    await third.read()
+    expect(await waiting()).toEqual(both)
+    // It was those two that took the room: without them, it fits.
+    await db.run("DELETE FROM device_shelf_copy")
+    const again = await phone("third", third)
+    await again.read()
+    expect(await again.cached()).toEqual(["theirs"])
+  })
+
+  it("caches what the newer list has, where one comes as a body is kept", async () => {
+    for (const has of [false, true]) {
       home = await open()
       const [a, b] = [await phone("a"), await phone("b")]
       await b.shelf.keep("cafe", "{}")
       await b.drain()
-      let newer: Promise<void> = Promise.resolve()
-      a.link.meanwhile = async (): Promise<void> => {
-        await send("DELETE", "/shelf/topik/cafe")
-        newer = (async (): Promise<void> => {
-          for (let i = 0; i < ticks; i += 1) await Promise.resolve()
-          await a.read()
-        })()
+      a.link.caching = async (): Promise<void> => {
+        if (!has) await send("DELETE", "/shelf/topik/cafe")
+        await a.hears()
       }
       await a.read()
-      await newer
-      expect(await a.cached(), String(ticks)).toEqual([])
+      await a.bodies()
+      expect(await a.cached(), String(has)).toEqual(has ? ["cafe"] : [])
+    }
+  })
+
+  it("never brings back a removed lesson from what an older pairing cached of it, only another of its name", async () => {
+    for (const again of ["{}", '{"v":2}']) {
+      home = await open()
+      const a = await phone("a")
+      await a.shelf.keep("cafe", "{}")
+      await settle(a)
+      const out = await phone(null, a)
+      await out.shelf.keep("cafe", again)
+      home = await open()
+      const anew = await phone("anew", out)
+      await anew.read()
+      await anew.removes("cafe")
+      await settle(anew)
+      await settle(anew)
+      const left = again === "{}" ? [] : ["cafe {}"]
+      expect(await onHome(), again).toEqual(left)
+      expect(await anew.sees(), again).toHaveLength(left.length)
     }
   })
 })

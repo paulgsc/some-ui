@@ -5806,7 +5806,7 @@
     {
       "store": "phone:device_shelf_copy",
       "class": "cache",
-      "growth": "bounded: Korean's shelf as home holds it, bodies included, to play away from home (HOME-STATE HS8, some-ui#4277; device-backend/shelf-cache in the phone's database): twenty items at most under a pairing, as home's shelf is, within 5 MiB (`CACHE_MAX_BYTES`, twenty of the 256 KiB an item may be), and none the phone's storage budget has no room for; what another pairing cached and this one's home lacks waits here too while phone:learner_shelf's twenty are full.",
+      "growth": "bounded: 20 items per pairing (as home's shelf is; 5 MiB, `CACHE_MAX_BYTES`), and all of it, whatever the pairing, within the phone's storage budget (`ANDROID_BACKUP_BUDGET`, 25 MiB, which counts the whole database): one it has no room for is left on home. Korean's shelf as home holds it, bodies included, to play away from home (HOME-STATE HS8, some-ui#4277; device-backend/shelf-cache). What another pairing cached and this one's home lacks waits here, never evicted, until phone:learner_shelf's twenty have room or while another is kept under its name.",
       "horizon": "an item goes once home's list, read since, no longer has it, or the owner removes it; what another pairing cached is this one's where its home lists it, and phone:learner_shelf's again where it doesn't",
       "family": "what-is-kept"
     },
