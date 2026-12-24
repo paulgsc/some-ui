@@ -225,6 +225,31 @@ describe("the exchange", () => {
     expect(done.open).toBeNull()
   })
 
+  it("reads back the week of a span another device started, once home takes the answer to it (WKT1)", async () => {
+    const run = async (
+      events: ReadonlyArray<SpanEvent>,
+      took: HomeAnswer
+    ): Promise<ReadonlyArray<string>> => {
+      const { send, calls } = scripted([took, week(null, []), week(null, [])])
+      await exchangeWorkSpans(
+        send,
+        events,
+        (key) => (key === eventKey(start) ? "held" : "waiting"),
+        ["2026-w48"]
+      )
+      return calls.slice(1)
+    }
+    const open = "GET /rust-work-spans?week=2026-w48"
+    const took = answer(201, { change: "added", span: homeSpan(true) })
+    expect(await run([close], took)).toEqual([
+      open,
+      "GET /rust-work-spans?week=2026-w47",
+    ])
+    // Its start is here: the caller knows its week.
+    expect(await run([start, close], took)).toEqual([open])
+    expect(await run([close], answer(500, {}))).toEqual([open])
+  })
+
   it("holds the close of a start refused for good, and says what is open", async () => {
     const { send, calls } = scripted([
       answer(409, { error: { code: "conflict" } }),
