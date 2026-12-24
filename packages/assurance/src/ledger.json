@@ -5421,8 +5421,14 @@
     {
       "store": "phone:failure-log",
       "class": "telemetry",
-      "growth": "bounded: the newest 200 failures this phone reported, each one line with its time (`some-ui.failure-log.v1`).",
+      "growth": "bounded: the newest 200 failures this phone reported, each one line with its time (`some-ui.failure-log.v1`), and one count for each of the four kinds of failure (`some-ui.failure-tally.v1`).",
       "horizon": "the oldest line goes when the 201st is kept (lib/failure-log `keepFailure`; owner, 2026-10-30, docs/discard-sites.md)",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:phone-running",
+      "class": "telemetry",
+      "growth": "bounded: one value, written over: how this phone was running as home last kept it, and for which pairing (`some-ui:phone-running`, lib/phone-running). Lost, home is told again.",
       "family": "what-is-kept"
     },
     {
@@ -8451,6 +8457,67 @@
           "says": "A read home doesn't answer leaves the last copy, and the next screen open or return to the front reads again; nothing is said, since the copy is home's and the screen still shows the phone's own.",
           "status": "live",
           "ref": "some-ui:apps/www/src/lib/home-link/home-copy.ts"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "phone-running",
+      "name": "A phone tells home how it is running",
+      "why": "Home can't miss what it never heard of: 78 game bites waited on one phone for ten days (some-ui#4345). Each paired phone tells home its version of the app, what waits and was refused, and what it can't do, so the owner sees both phones in one list.",
+      "serves": [],
+      "witnesses": [],
+      "segments": [
+        {
+          "id": "report",
+          "name": "The phone reads its own stores for the report, each part for 20 seconds at most, and one it can't read is said as unknown. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/phone-running",
+            "some-ui:apps/www/src/lib/home-link/running-counts.ts"
+          ]
+        },
+        {
+          "id": "tell",
+          "name": "It goes as the app opens, is paired or comes to the front, and once the drain has been quiet ten seconds, only where it changed, beside the drain and never as the try that looks for home. One home didn't answer goes once home answers something else or is done being busy, and one it failed at, at the next of those moments; one home refused, at the next launch or version of home. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": ["some-ui:apps/www/src/lib/home-link/running.ts"]
+        },
+        {
+          "id": "home-network",
+          "name": "The phone reaches home over the home network, as the paired phone.",
+          "owner": "network",
+          "on": "between",
+          "paths": []
+        },
+        {
+          "id": "kept",
+          "name": "Home keeps each phone's last report beside its pairing and gives it with the list of phones. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": [
+            "server:apps/servers/file_host/src/routes/phone.rs",
+            "server:apps/servers/file_host/src/routes/auth.rs"
+          ]
+        },
+        {
+          "id": "list",
+          "name": "The lan web's Settings, Account draws each phone's report, and which has the older app. Ours.",
+          "owner": "ours",
+          "on": "browser",
+          "paths": [
+            "some-ui:apps/www/src/lib/auth/phones",
+            "some-ui:apps/www/src/components/settings/account-phones.tsx"
+          ]
+        }
+      ],
+      "signals": [
+        {
+          "says": "Each phone's row says what it last told home and the day that last changed, or that it has told nothing. It misses a phone whose reports stopped: an unchanged report and one that never came look the same but for when the phone was last used.",
+          "status": "live",
+          "ref": "some-ui:apps/www/src/components/settings/account-phones.tsx"
         }
       ],
       "checks": []

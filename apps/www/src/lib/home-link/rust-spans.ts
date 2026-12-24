@@ -193,6 +193,25 @@ export async function sendRustSpans(
   return done.exchanged
 }
 
+/**
+ * The spans kept here with a start or a close that goes at the next run, by
+ * id: one home hasn't answered, or one another version of it refused (RFA1).
+ */
+export const spansWaiting = (
+  storage: KeyedStorage | null,
+  pairing: Pairing
+): ReadonlyArray<string> => {
+  const events = workSpans(storage).list() ?? []
+  const memory = heldUnder(storage, pairing)
+  const atHome = spanAtHome(memory)
+  const again = spansAgain(memory, events)
+  const waiting = events.filter((event) => {
+    const key = eventKey(event)
+    return again(key) || atHome(key) === "waiting"
+  })
+  return [...new Set(waiting.map((event) => event.id))]
+}
+
 /** The spans kept here that home didn't take, by id. */
 export const spansRefused = (
   storage: KeyedStorage | null,

@@ -16,7 +16,7 @@
  * the sheet's legend draws each (`__tests__/device-home-glyph.test.tsx`).
  */
 import type { JSX } from "react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { cn } from "@some-ui/core-utils"
 import type { PageLink } from "@some-ui/shared"
 import {
@@ -47,6 +47,7 @@ import {
   useLaneView,
 } from "@/lib/home-link/lanes"
 import { practiceLane } from "@/lib/home-link/practice"
+import { watchRunning } from "@/lib/home-link/running"
 import { rustRoundsLane } from "@/lib/home-link/rust-rounds"
 import { useVoiceHome } from "@/lib/home-link/voice"
 import { SHEET, WORDS } from "@/lib/home-link/words"
@@ -227,11 +228,13 @@ const VoiceWatch = (): null => {
  * and the phone is paired (LA15), and on a pull (`useHomePull`, PULL3).
  * aph's lane runs while aph's screens are mounted, since only they may hand
  * its store in. It also asks whether home works with this build
- * (`useHomeServes`, #2843), which every lane's mark then says first.
+ * (`useHomeServes`, #2843), which every lane's mark then says first, and
+ * tells home how this phone is running (`watchRunning`, #4345).
  */
 export const HomeLanes = (): JSX.Element => {
   useHomePull()
   useHomeServes()
+  useEffect(() => watchRunning(), [])
   const aph = useHandedLane("aph")
   return (
     <>

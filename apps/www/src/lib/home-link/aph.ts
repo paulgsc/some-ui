@@ -55,9 +55,27 @@ function editsOf(where: AphWhere): number {
 }
 
 let lane: Lane | null = null
+let phoneStore: AphStore | null = null
+
+/** What `store` holds that home hasn't confirmed, and what home didn't take. */
+function countsOf({ where, get }: AphStore): {
+  readonly refused: number
+  readonly waiting: number
+} {
+  const now = where()
+  return now.kind === "home"
+    ? { refused: now.refused.length, waiting: now.unsent }
+    : // On the phone, every entry waits for the first run.
+      { refused: 0, waiting: get().entries.length }
+}
+
+/** `countsOf` this phone's aph; null until its screens have opened (`aphLane`). */
+export const aphOnPhone = (): ReturnType<typeof countsOf> | null =>
+  phoneStore === null ? null : countsOf(phoneStore)
 
 /** aph's lane, over the first `aph` handed in. */
 export function aphLane(aph: AphKeeping): Lane {
+  phoneStore ??= aph.store
   lane ??= declared(aph)
   return lane
 }

@@ -12,6 +12,8 @@
  */
 import { assertNever } from "@some-ui/core-utils"
 
+import type { RunningSeen } from "@/lib/auth/phones/running-words"
+
 /** One paired phone as its owner sees it (paulgsc/server `PhoneView`). */
 export type Phone = {
   readonly id: string
@@ -21,6 +23,8 @@ export type Phone = {
   readonly name: string | null
   /** ms since the epoch: when its sign-in last started or renewed (C493). */
   readonly renewedAt: number
+  /** How it is running, as it last told home (#4345); null when it never did. */
+  readonly running: RunningSeen | null
 }
 
 /** The list as last read. */

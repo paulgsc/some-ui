@@ -599,6 +599,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "apps/www/src/lib/status-board/**",
         "apps/www/src/lib/sharing-marks/**",
         "apps/www/src/lib/failure-log/**",
+        "apps/www/src/lib/phone-running/**",
         "apps/www/src/components/sharing-marks.tsx",
         "apps/www/src/components/settings/status-board.tsx",
         "apps/www/src/components/settings/failure-log.tsx",
