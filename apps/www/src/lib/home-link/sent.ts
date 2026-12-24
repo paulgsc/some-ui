@@ -23,25 +23,29 @@
  * **RFA1 (promise): what home refused goes again once home changes (#4252).**
  * - _Claim:_ a kept shelf item, Studio idea, note on an episode, Studio video,
  *   closed work span, Jobs event or file, shop's hunch, note around a study
- *   session (`./session-notes`), or note of how the
+ *   session (`./session-notes`), entry of aph's, or note of how the
  *   app was used (`./app-events`) home refused, still on this phone, is offered again
  *   without being asked once this phone hears home run another version than
  *   the one last heard as it was refused, once for each version; until then
  *   not at all while unchanged. It is kept here throughout, and the app says
  *   once, for each, that home didn't take it (`./refused-records`). A Jobs
- *   file's own card says it instead (`lib/jobs/journey`), and the notes of how
+ *   file's own card says it instead (`lib/jobs/journey`), as aph's mark does
+ *   of its entries (`./aph`), and the notes of how
  *   the app was used are said together, once under each version (C2976).
  * - _Family:_ the kind (each of those) × the version that refused it (the one
  *   heard now, another, none noted) × home's answer to the new try (held,
  *   refused again, none) × the app closed in between or not × another lane's
  *   run writing this record as the version is heard × a shelf item's name
- *   given to another since it was refused (#4343) × a version heard as the
+ *   given to another since it was refused (#4343) × a Jobs file's name moved
+ *   on since, by the day or the second (#4386) × a version heard as the
  *   lane's own run goes on, and a phone too full to write it (the app events)
  *   × the notice read or put away while their lane runs or not × marks of
  *   being told up to the cap, or past it.
  * - _Proof:_ `__tests__/refused-again.test.tsx`, `__tests__/app-events.test.ts`
- *   (the app events under another home), `__tests__/session-notes.test.ts`, and over their own stores
- *   (#4311) `lib/jobs/__tests__/model.test.ts` and
+ *   (the app events under another home), `__tests__/session-notes.test.ts`, and
+ *   over their own stores (#4311) `lib/jobs/__tests__/model.test.ts`,
+ *   `lib/jobs/__tests__/home.test.ts` (each kind of file), packages/ui/aph's
+ *   `lib/__tests__/sync.test.ts` and
  *   `lib/shop-home/__tests__/outbox.test.ts`; VO4 is the voice notes' own
  *   (`lib/voice-home/model.ts`).
  * - _Tolerance:_ VO4's: the version is the contract epoch, heard as the app
@@ -51,7 +55,9 @@
  *   closed here stays refused: home would hold it open. One closed here
  *   waits while home has another open. A kept shelf item waits while home
  *   holds something else under its name, or its list can't be read: no phone
- *   sends over what another kept (`./shelf`'s `withoutReplacing`). On a phone
+ *   sends over what another kept (`./shelf`'s `withoutReplacing`). A
+ *   decisions file goes again as it says more, which a day's picks left
+ *   untouched make it do. An entry of aph's goes while aph is open. On a phone
  *   too full to write an app event's refusal down, the event goes once each
  *   launch to the version that refused it, and to another at the lane's next
  *   run, not at once; and its notice, put away, is back once the app starts
@@ -72,7 +78,6 @@
 import type { AskFor, KeyedStorage, Salvaged } from "@some-ui/core-utils"
 import {
   assertNever,
-  canonicalJson,
   fnv1a,
   isRecord,
   jsonOf,
@@ -616,16 +621,6 @@ export const offeredIn = (
       .filter((s) => sent.sessions[s.id] === offeredEntryOf(s))
       .map((s) => s.id)
   )
-
-/**
- * A held entry for an item that goes home whole (`./reflections`,
- * `./prompts`): a bounded fingerprint of what went, its canonical JSON's
- * length and FNV-1a.
- */
-export function fingerprintOf(wire: unknown): string {
-  const json = canonicalJson(wire)
-  return `${String(json.length)}:${String(fnv1a(json))}`
-}
 
 /** A held entry for a log home keeps (`./leetype-log`): its events, by id. */
 export function digestOf(session: {

@@ -96,3 +96,13 @@ export function homeOutbox(state: JobsState): ReadonlyArray<JobEvent> {
 function hasArrived(state: JobsState, shareId: string): boolean {
   return state.log.some((e) => e.type === "arrived" && e.shareId === shareId)
 }
+
+/** How many files were filed with home: each recorded shared and arrived at one instant (`./journey`). */
+export function filedShares(state: JobsState): number {
+  const arrived = new Map(
+    state.log.flatMap((e) => (e.type === "arrived" ? [[e.shareId, e.at]] : []))
+  )
+  return state.log.filter(
+    (e) => e.type === "shared" && arrived.get(e.id) === e.at
+  ).length
+}

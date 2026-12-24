@@ -33,6 +33,7 @@ import {
 import type { SessionRecord } from "@/lib/tenant"
 import { RECEIPT_KEY } from "@/lib/tenant/copy-receipt"
 import { createHttpSessionsRepository } from "@/lib/tenant/http-sessions-repository"
+import { newSessionId } from "@/lib/tenant/session-id"
 import { copySessionsTo } from "@/lib/tenant/sessions-copy"
 
 const BASE = "https://home.example/api/v1"
@@ -185,8 +186,8 @@ function phone(
 
 /**
  * Two phones that finished one session, B's written over A's on home, as a
- * build before SCF1 left them: one copy, both receipts naming it, both
- * remembering that home holds theirs.
+ * build before SCF1 left them: one copy, under an id of home's (C2875 came
+ * later), both receipts naming it, both remembering that home holds theirs.
  */
 async function overwritten(paired?: { now: Pairing }): Promise<{
   a: Phone
@@ -194,10 +195,15 @@ async function overwritten(paired?: { now: Pairing }): Promise<{
 }> {
   const a = phone([finishedAfter(A_RAN)], paired)
   const b = phone([finishedAfter(B_RAN)])
+  const id = newSessionId()
+  await copySessionsTo([{ ...a.own[0], id }], web, inMemoryStorage())
+  for (const p of [a, b])
+    p.storage.setItem(
+      RECEIPT_KEY,
+      JSON.stringify({ [LOCAL]: [{ remoteId: id, complete: true }] })
+    )
   await a.run()
-  const [copy] = await web.list()
-  b.storage.setItem(RECEIPT_KEY, a.storage.getItem(RECEIPT_KEY) ?? "")
-  await overwrite(copy.id, B_RAN)
+  await overwrite(id, B_RAN)
   rememberSent(b.storage, readSent(b.storage, "p-1"), {
     sessions: sessionsHeld(b.own),
   })

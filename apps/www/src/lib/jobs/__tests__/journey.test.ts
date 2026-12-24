@@ -191,7 +191,8 @@ describe("JB2: a file waiting to leave the phone", () => {
     const state = record(opened, taken())
     const refused = step(state, {
       type: "file-refused",
-      name: fileOf(state).name,
+      kind: "decisions",
+      says: fileOf(state).says,
     })
     expect(idOf(refused)).toBe("home-refused")
   })

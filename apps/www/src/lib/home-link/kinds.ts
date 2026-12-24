@@ -444,7 +444,7 @@ export const HOME_KINDS = {
       own: {
         by: "all",
         waits:
-          "A session this phone sent and no longer holds is left out of its own list, and its reflections name it by this phone's id, which home doesn't keep.",
+          "A session this phone sent and no longer holds is left out of its own list; and the reflections on one copied home before C2875 name it by this phone's id, which home doesn't have.",
         loses:
           "The session from its own list, and its reflections' place beside it.",
       },
@@ -579,13 +579,12 @@ export const HOME_KINDS = {
     shape: "log",
     writes: ["PUT /routine/reflections/:id"],
     read: {
-      by: "later",
-      story: "HS5",
-      route: null,
-      gap: "Reflections said on another phone.",
+      by: "copy",
+      route: "GET /routine/reflections",
+      at: "apps/www/src/lib/home-link/reflections-copy.ts",
     },
     stays:
-      "The one-tap answers, which never go home. A spoken one's row is kept as its voice note is (`voiceNotes`).",
+      "The one-tap answers, which never go home (LA16). A spoken one's row is kept as its voice note is (`voiceNotes`). One let go on this phone stays gone from it, though home and the other phone keep it (C2877).",
     keeps: {
       own: {
         by: "unsent",
@@ -594,21 +593,20 @@ export const HOME_KINDS = {
           "apps/www/src/lib/session-reflection/__tests__/store.test.ts",
         ],
       },
-      cache: {
-        at: ["apps/www/src/lib/session-reflection/policy.ts"],
-      },
+      // Beside it, this phone's own newest twenty (`session-reflection/policy`).
+      cache: "reflections",
     },
   },
   prompts: {
     shape: "log",
     writes: ["PUT /routine/prompts/:stamp"],
     read: {
-      by: "later",
-      story: "HS5",
-      route: null,
-      gap: "Asks for the routine made on another phone, and its replies to thoughts said there.",
+      by: "screen",
+      route: "GET /routine/files",
+      at: "apps/www/src/lib/home-link/routine.ts",
     },
-    stays: null,
+    stays:
+      "An ask's words: home says only when the newest was made, which is all a screen says of one another phone made. Rust Rounds' asks aren't read at all: its rounds come back on their own.",
     keeps: {
       own: {
         by: "all",
@@ -623,17 +621,18 @@ export const HOME_KINDS = {
     shape: "doc",
     writes: ["PUT /routine/opened"],
     read: {
-      by: "later",
-      story: "HS5",
-      route: null,
-      gap: "Which of the routine's lessons another phone opened.",
+      by: "screen",
+      route: "GET /routine/files",
+      at: "apps/www/src/lib/home-link/routine.ts",
     },
     stays: null,
     keeps: {
       own: {
         by: "all",
-        waits: "Nothing says home took the list, and home never gives it back.",
-        loses: "Which lessons were opened, so one would show as new.",
+        waits:
+          "Nothing says home took the list, and home says only which of the lessons it still lists were opened, when it answers.",
+        loses:
+          "Away from home, which lessons were opened, so one would show as new.",
       },
       cache: null,
     },
@@ -649,7 +648,7 @@ export const HOME_KINDS = {
       by: "later",
       story: "HS5",
       route: "GET /session-notes/:kind",
-      gap: "When and why a session on another phone was stopped, and how often it was opened.",
+      gap: "When and why a session on another phone was stopped, and how often it was opened. Two phones that count one session, the one that made it among them, send their counts under one name (C2875): home's latest is one phone's alone, and its versions hold the other's.",
     },
     stays:
       "A stop still open, and the counts of a session neither finished nor cut short. The route takes the one-tap answers too, which stay here (LA16).",
@@ -667,12 +666,12 @@ export const HOME_KINDS = {
     shape: "log",
     writes: ["PUT /study-notes/:kind/:id"],
     read: {
-      by: "later",
-      story: "HS5",
-      route: null,
-      gap: "Study notes written on another phone.",
+      by: "screen",
+      route: "GET /study-notes/soundbite",
+      at: "apps/www/src/lib/home-link/soundbite-notes.ts",
     },
-    stays: null,
+    stays:
+      "What is noted beside a LeetType spoken answer: no screen shows one.",
     keeps: {
       own: {
         by: "unsent",
@@ -694,10 +693,9 @@ export const HOME_KINDS = {
     shape: "log",
     writes: ["PUT /rust-weeks/:id/pastes/:at"],
     read: {
-      by: "later",
-      story: "HS5",
+      by: "none",
       route: null,
-      gap: "Errors pasted into a week on another phone.",
+      why: "Errors pasted into a week are for the routine that reads them on home, and no phone screen lists another phone's.",
     },
     stays: null,
     keeps: {

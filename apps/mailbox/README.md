@@ -6,7 +6,7 @@ other files. For the Jobs wing: the daily **digest** (`brief`), the phone's **de
 (`scene`) and **dramas** (`drama`), which home serves to the phone, and a **run record** for
 each of the routine's runs (`run`): what it found and added, so the phone can say when the
 routine last ran and whether it brought anything new. Home leaves it which of those lessons the
-phone opened (`opened`), names only, so it keeps three ready. For LeetType: the **session
+phones opened (`opened`), names only, so it keeps three ready. For LeetType: the **session
 files** a routine writes (`leetype`), which home serves to the phone, and
 each finished session's **log** as home holds it (`leetype-log`), so a routine can read how the
 sessions went. For voice notes: what home heard in each one (`transcript`), text only, so the
@@ -353,7 +353,8 @@ role, and it is the owner's call, so it is not built.
   voice notes in what it found (topik's `ROUTINE.md`, step 12). Each reader
   leaves out the other routine's runs. **An opened
   filing** is `{"schema":"some-ui.routine-opened/1","opened":["scene/<name>","drama/<name>"],
-  "at"}`: every listed lesson the phone had opened when it filed, as home builds it
+  "at"}`: every lesson the phone had opened when it filed, and those the owner's other phones had, of
+  the last 30 days' lessons, as home joins what each phone tells it
   (paulgsc/server `PUT /routine/opened`). **A LeetType session** is
   `{"schema":"some-ui.leetype-session/1","file":<the session file, as the phone's session-file
   check takes it>}`: the file itself has no `schema` key, so it travels wrapped. **A LeetType

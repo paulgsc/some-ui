@@ -257,7 +257,7 @@ const FOLDERS: {
     schema: "some-ui.routine-run/1",
   },
   opened: {
-    // Which of the routine's lessons the phone has opened, names only, as
+    // Which of the routine's lessons any of the phones has opened, names only, as
     // home filed them.
     folder: "opened",
     name: /^opened-\d{8}T\d{9}Z\.json$/,

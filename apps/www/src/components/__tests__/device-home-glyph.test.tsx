@@ -135,6 +135,7 @@ vi.mock("@/lib/jobs", () => ({
     subscribe: () => () => undefined,
     keeping: {
       state: () => home.jobs.snapshot?.state,
+      outgoing: () => null,
       answered: (): void => undefined,
       merged: (): boolean => false,
     },
@@ -477,6 +478,7 @@ function aphStore(
     outbox: () => null,
     sent: () => undefined,
     pulled: () => false,
+    homeIs: () => undefined,
     exchanges: () => 0,
     save: () => null,
     review: () => false,
