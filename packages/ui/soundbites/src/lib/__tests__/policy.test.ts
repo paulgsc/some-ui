@@ -62,6 +62,17 @@ describe("the cap", () => {
     expect(patternTakes(left, () => "notHeld")[2]).toMatchObject({ away: true })
   })
 
+  it("OHS1: says of one home holds that home has no sound for it, once home answered so", () => {
+    const lacks = (id: string): boolean => id === "b1"
+    const said = (atHome: "held" | "notHeld"): ReadonlyArray<unknown> =>
+      patternTakes(kept(2), () => atHome, lacks).map((take) => take.kept)
+    expect(said("held")).toEqual([
+      { place: "home", since: null },
+      { place: "home", since: null, soundless: true },
+    ])
+    expect(said("notHeld")).toEqual([{ place: "phone" }, { place: "phone" }])
+  })
+
   it("lets none go and refuses the next while home holds none (HF5)", () => {
     expect(nextReplaced(kept(6), null)).toBeNull()
     expect(displacedBy(kept(6), null)).toBeNull()

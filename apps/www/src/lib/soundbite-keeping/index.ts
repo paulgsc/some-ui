@@ -34,7 +34,8 @@ type SoundbiteKeeping = {
   /** How to hear one whose audio has left this phone (`soundbiteAudioFrom`). */
   readonly audioFrom: (
     next: (id: string) => Promise<Blob | null>,
-    none?: (id: string) => boolean
+    none?: (id: string) => boolean,
+    lacks?: (id: string) => boolean
   ) => void
 }
 

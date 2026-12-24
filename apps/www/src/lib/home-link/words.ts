@@ -322,6 +322,8 @@ export const REFUSED_RECORDS = {
     episodeNotes: ["note on an episode", "notes on episodes"],
     videos: ["Studio video"],
     spans: ["stretch of work", "stretches of work"],
+    jobs: ["entry in your Jobs record", "entries in your Jobs record"],
+    hunches: ["hunch from the shop", "hunches from the shop"],
   } satisfies Record<RefusedKind, readonly [one: string, many?: string]>,
   notice: (of: ReadonlyArray<readonly [RefusedKind, number]>): string => {
     const what = of.map(([kind, n]) =>

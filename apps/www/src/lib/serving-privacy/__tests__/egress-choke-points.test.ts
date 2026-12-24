@@ -1833,6 +1833,8 @@ describe("LA13: what copies a voice note for home", () => {
 
   it("reaches the copies' store only from the voice lane, and copies only in voice-copy", () => {
     expect(using(/from "@\/lib\/voice-home"/)).toEqual([
+      // Reads what home holds, and copies and sends nothing (OHS1).
+      "lib/home-link/home-sound.ts",
       // Counts what waits, for the phone's report (#4345).
       "lib/home-link/running-counts.ts",
       "lib/home-link/voice-copy.ts",
