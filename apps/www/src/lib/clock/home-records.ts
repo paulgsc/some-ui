@@ -5,8 +5,8 @@
  * the mode marked on one phone, its check-ins, plans, tunes and signals,
  * read on the other, so what Clock shows is home's record and not one
  * phone's. Asked of home each time a Clock screen opens, the day turns, the
- * time zone changes or the app comes back to the front
- * (`refreshHomeRecords`), one read at a time, and kept on the phone, so a
+ * time zone changes or the app comes back to the front, and while one is open
+ * as home tells of another phone's write (`refreshHomeRecords`), one read at a time, and kept on the phone, so a
  * screen opened away from home shows what home last gave.
  *
  * The copy holds only what this phone lacks: never its own records, nor a

@@ -756,11 +756,11 @@ declared (checked by reading every call site and by the tests named).
   screens mount (AR1), a closed week's read of its record (RR30), a Rust
   Rounds week's read of its replies (RR40), Clock's
   read of every phone's signals as a Clock screen opens, the day turns, the
-  time zone changes (C2253) or, while one is open, home says another phone
-  wrote one (LA21), the study screens' read of every phone's
+  time zone changes (C2253), the app comes back to the front (TP1) or, while
+  one is open, home's socket opens or says another phone wrote one (LA21), the study screens' read of every phone's
   finished sessions, a read on its own, as one opens, the app comes back
-  to the front (C2840) or, while one is open, home says another phone wrote
-  one (LA21) and the
+  to the front (C2840) or, while one is open, home's socket opens or says
+  another phone wrote one (LA21) and the
   marks' ask whether home works
   with this build is sent when the app or Settings
   opens, on resume, on a timer or on a network change: making the runtime

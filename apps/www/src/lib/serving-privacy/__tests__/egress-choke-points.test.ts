@@ -260,15 +260,16 @@ const HOME_LINK_CALLERS = new Set([
   "lib/clock/season-home.ts",
   // LA8 (Clock epic #3703, C2253, TP1): Clock, which asks home for every
   // record every phone sent it, from where its last read left off through
-  // tomorrow, each time a day opens or the app comes to the front. It sends
-  // nothing of the phone's but the days.
+  // tomorrow, each time a day opens, the app comes to the front or home tells
+  // of another phone's write (LA21). It sends nothing of the phone's but the
+  // days.
   "lib/clock/home-records.ts",
   // TP1: Clock's screens, which hear the app come back to the front
   // (`home-link/visibility`); they send nothing of their own.
   "components/clock/use-known.ts",
   // LA8 (HS3, C2840): the study screens, which ask home for every phone's
-  // study sessions as one opens or the app comes to the front. They send
-  // nothing of the phone's; the hooks hear the app come back to the front.
+  // study sessions as one opens, the app comes to the front or home tells of
+  // another phone's write (LA21). They send nothing of the phone's; the hooks hear the app come back to the front.
   "lib/study-sessions/home.ts",
   "lib/study-sessions/device-hooks.ts",
   // LA8 (HS3, C2842): Korean's shelf, which asks home what every phone kept
