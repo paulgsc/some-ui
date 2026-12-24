@@ -6,8 +6,9 @@
  * keeps, the record's count with it on the overview
  * (`lib/home-link/kept-read`, LA8), and this phone's recordings as
  * the voice lane lists them and says where each is kept
- * (`lib/home-link/voice-candidates`' `recordingsOnPhone` and
- * `lib/home-link/voice-held`'s `voiceKept`), and a
+ * (`lib/home-link/voice-candidates`' `recordingsOnPhone`,
+ * `lib/home-link/voice-held`'s `homeWord` and `voice-let-go`'s
+ * `keptHereBy`), and a
  * recording's audio from home when this phone let its own go
  * (`lib/home-link/voice-audio`, MD8). Phone-only
  * (`build.paths.ts`).
@@ -25,20 +26,19 @@ import { feedVideos } from "@/lib/call-videos"
 import { deleteCallStep, deleteNotes } from "@/lib/home-link/delete-note"
 import { noteDeleted } from "@/lib/home-link/deleted-here"
 import { askDeleted } from "@/lib/home-link/deleted-read"
+import { onHomeSound } from "@/lib/home-link/home-sound"
 import { askKept } from "@/lib/home-link/kept-read"
 import { koreanEntriesAtHome } from "@/lib/home-link/korean-record"
 import { retryVoiceNote } from "@/lib/home-link/voice"
 import { askAudio } from "@/lib/home-link/voice-audio"
 import { recordingsOnPhone } from "@/lib/home-link/voice-candidates"
 import {
-  voiceKept,
+  homeWordOf,
   voiceRefusal,
   whenPlacesKnown,
 } from "@/lib/home-link/voice-held"
-import { letGoDeleted } from "@/lib/home-link/voice-let-go"
+import { keptHereBy, letGoDeleted } from "@/lib/home-link/voice-let-go"
 import { askWhileBusy } from "@/lib/home-link/while-busy"
-import { soundbiteKeeping } from "@/lib/soundbite-keeping"
-import { studioKeeping } from "@/lib/studio-keeping"
 import { takesHome } from "@/lib/take-library"
 import { phoneTakeUses } from "@/lib/take-uses"
 
@@ -65,8 +65,8 @@ import type { Page } from "./state"
 import type { WordSetsPage } from "./word-sets-runtime"
 import { createWordSetsPage } from "./word-sets-runtime"
 
-export type { KindItem, Of, Overview, Where } from "./model"
-export { isKind, kindOf, overviewOf, WHERE_ORDER } from "./model"
+export type { KindItem, Of, Overview } from "./model"
+export { isKind, kindOf, overviewOf } from "./model"
 export type { DeletableKind, DeleteSheet, Receipt } from "./deleting"
 export { offersDelete } from "./deleting"
 export type { Deleting } from "./deleting-runtime"
@@ -141,6 +141,8 @@ export function retryRefused(ids: ReadonlyArray<string>): void {
  * data's read, which What fills this phone (`lib/phone-room`) reads too.
  */
 export async function readPhone(): Promise<PhoneRead> {
+  // Before the copies are read, so one that leaves meanwhile isn't said to have stayed.
+  const keptBy = keptHereBy()
   const { notes, unread } = await recordingsOnPhone().catch(
     (error: unknown) => {
       reportFailure({
@@ -148,26 +150,20 @@ export async function readPhone(): Promise<PhoneRead> {
         error: toIntentError(error),
       })
       // Unread for deleting too: no store's copy is let go unknown.
-      return {
-        notes: [],
-        unread: [
-          ...(studioKeeping() === null ? (["studio"] as const) : []),
-          ...(soundbiteKeeping() === null ? (["soundbite"] as const) : []),
-        ],
-      }
+      return { notes: [], unread: ["all" as const] }
     }
   )
   const read = await Promise.all(
-    notes.map(async ({ id, of, at, audio }): Promise<PhoneNote | null> => {
+    notes.map(async (note): Promise<PhoneNote | null> => {
+      const { id, of, at, audio } = note
       const blob = await audio()
-        // Ignored: a recording whose audio this phone can't read isn't
-        // counted this time; the next open or drag down reads it again.
-        .catch(() => null)
+        // Ignored: one whose audio this phone can't read says Checking; the
+        // next open or drag down reads it again.
+        .catch(() => "unread" as const)
       if (blob === null) return null
       // Where every screen's row says it is (MIC3): not known yet while
       // the pairing record is read, which the runtime reads again after
       // (#3152).
-      const { place } = voiceKept(id)
       const refused = voiceRefusal(id)
       return {
         id,
@@ -175,8 +171,10 @@ export async function readPhone(): Promise<PhoneRead> {
         at,
         // IndexedDB hands back a handle whose size is known without its
         // bytes being read.
-        bytes: blob.size,
-        place,
+        bytes: blob === "unread" ? 0 : blob.size,
+        ...(blob === "unread" ? { unreadable: true as const } : {}),
+        word: homeWordOf(note),
+        keeps: keptBy(note),
         ...(refused === undefined ? {} : { refused }),
       }
     })
@@ -208,7 +206,8 @@ let myData: MyData | null = null
 
 /** Made on first use, so importing this module reads nothing. */
 export function phoneMyData(): MyData {
-  myData ??= createMyData({
+  if (myData !== null) return myData
+  myData = createMyData({
     askHome,
     askEvery,
     readPhone,
@@ -216,6 +215,9 @@ export function phoneMyData(): MyData {
     audioOf,
     player: audioPlayer,
   })
+  // One home lost the sound of is off its list now (#4328).
+  // Lifetime: the page load, which this runtime is made once for.
+  onHomeSound(() => phoneMyData().refreshShown())
   return myData
 }
 

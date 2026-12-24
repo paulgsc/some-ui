@@ -100,6 +100,7 @@ function phone(
       audioLeft.push(
         ...listed.map(({ id }) => id).filter((id) => homeHolds.has(id))
       )
+      return Promise.resolve()
     },
     back: () => Promise.resolve(null),
     marks,

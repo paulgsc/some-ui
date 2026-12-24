@@ -73,10 +73,6 @@ export const SPOKEN_WORDS = {
   recordLine: "Each take is kept. Saying it again adds one.",
   takes: (n: number): string => counted(n, "take"),
   take: (n: number): string => `Take ${n}`,
-  where: {
-    phone: "on this phone, going home",
-    home: "on home",
-  },
   using: "Using",
   useThis: "Use this one",
   play: "Play",

@@ -283,8 +283,8 @@ describe("what this phone keeps on home", () => {
       .getAllByText(/^A game bite recorded/)
       .map((line) => [line.getAttribute("params"), line.getAttribute("search")])
     expect(ways).toEqual([
-      ['{"kind":"game"}', '{"place":"refused"}'],
-      ['{"kind":"game"}', '{"place":"refused"}'],
+      ['{"kind":"game"}', '{"show":"refused"}'],
+      ['{"kind":"game"}', '{"show":"refused"}'],
       ['{"kind":"game"}', "{}"],
     ])
     const tryAgain = screen.getAllByRole("button", { name: "Try again" })
