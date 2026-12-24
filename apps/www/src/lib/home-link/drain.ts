@@ -25,7 +25,7 @@
  * shelf, a refusal, a read-back that did not
  * match what was sent) does not hold back the parts after it, which share
  * nothing with it (STEP1, core-utils' `steps`); the run says the first such
- * end once every part has gone.
+ * end once every part has gone, a session's copy ahead of the shelf's removals.
  * What did not go goes on the next ask.
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"

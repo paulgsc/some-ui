@@ -668,7 +668,7 @@ describe("a pull (PULL3)", () => {
     const asked = home.sent
       .slice(before)
       .map(({ url }) => new URL(url).pathname.replace("/api/v1", ""))
-      .filter((path) => path !== "/compat")
+      .filter((path) => path !== "/compat" && !path.startsWith("/phone/"))
     expect(asked[0]).toMatch(/^\/sessions\//)
     expect(asked.slice(1)).toEqual([
       "/jobs",
