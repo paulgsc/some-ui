@@ -58,6 +58,7 @@ import { notesOf, notesToSend } from "./notes"
 import { practiceRead, watchPracticeStores } from "./practice-reads"
 import { promptsToSend } from "./prompts"
 import { writtenToSend } from "./reflections"
+import { shelfAgain } from "./refused-again"
 import type { Sent } from "./sent"
 import { heldCounts, logToSend, heldUnder, sessionsToSend } from "./sent"
 import { onShelfRemoval, removalsWaiting, sendRemovals } from "./shelf-removals"
@@ -116,6 +117,7 @@ export const practiceLane: Lane = {
     fnv1a(
       [
         shelfKeeps,
+        shelfAgain.getSnapshot(),
         practiceRead.getSnapshot().studioWrites,
         ...cachedSessions().map((s) => `${s.id}@${s.updatedAt}`),
         ...reflections.getSnapshot().kept.map((r) => `${r.id}@${r.createdAt}`),
@@ -134,6 +136,7 @@ export const practiceLane: Lane = {
   subscribe(listener): () => void {
     const unsubscribeShelf = onKept(listener)
     const unsubscribeRemovals = onShelfRemoval(listener)
+    const unsubscribeAgain = shelfAgain.subscribe(listener)
     const unsubscribeReflections = reflections.subscribe(listener)
     const unsubscribeAsks = sceneAsks.subscribe(listener)
     const unsubscribeHunches = hunchOutbox.subscribe(listener)
@@ -146,6 +149,7 @@ export const practiceLane: Lane = {
     return () => {
       unsubscribeShelf()
       unsubscribeRemovals()
+      unsubscribeAgain()
       unsubscribeReflections()
       unsubscribeAsks()
       unsubscribeHunches()
@@ -160,6 +164,8 @@ export const practiceLane: Lane = {
     const { data: sessions } = useSessions()
     const held = heldByHome(link)
     const { kept } = useReflections()
+    // Read again when what home refused goes again (RFA1).
+    useSyncExternalStore(shelfAgain.subscribe, shelfAgain.getSnapshot)
     // Read again whenever an ask is kept or let go.
     useSyncExternalStore(sceneAsks.subscribe, sceneAsks.getSnapshot)
     const asked = sceneAsks.kept()

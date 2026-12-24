@@ -25,7 +25,8 @@
  *   deleted for good (`VideoForHome`'s `gone`), which home will never hold;
  * - `409` with no notes: a different DNA under a revision home holds, which
  *   this phone never sends (each send is the body the mark keeps), so a
- *   fault: refused, kept on the phone, said to the native log;
+ *   fault: refused, kept on the phone and not sent again until home is
+ *   another version (RFA1), said to the native log;
  * - `422`: a body home can't read as a DNA, which Finish never keeps
  *   either, so refused as that `409` is;
  * - `404`: a home that doesn't keep videos yet, so every one waits, said to
@@ -49,6 +50,7 @@ import { onStudioKept, studioKeeping } from "@/lib/studio-keeping"
 import type { KeyedSend } from "./keyed-send"
 import { sendKeyed, untakenTold } from "./keyed-send"
 import type { Pairing } from "./model"
+import { refusedAgain } from "./refused-again"
 import type { Sent } from "./sent"
 import { fingerprintOf, readSent, rememberSent, heldUnder } from "./sent"
 
@@ -212,6 +214,9 @@ const videoMoves = movesSignal()
 
 /** What moves when a video is kept for home, or home answers or lists one. */
 export const videosMoved = videoMoves.moves
+
+// What another version of home refused waits again (RFA1).
+refusedAgain.subscribe(videoMoves.moved)
 
 /** Home's list as this run of the app last read it under `pairing`; empty for another. */
 export function videosListed(
