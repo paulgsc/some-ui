@@ -5591,6 +5591,13 @@
       "family": "what-is-kept"
     },
     {
+      "store": "phone:work-weeks-home-copy",
+      "class": "cache",
+      "growth": "bounded: the weeks of the Rust Rounds work tracker's spans as home last gave them (HOME-STATE HS8, some-ui#4277; lib/home-link/work-weeks-copy, read in the Rust Rounds lane's run by lib/home-link/rust-spans, GET /rust-work-spans, localStorage some-ui:rust-rounds.work-weeks), so a week's time says the same away from home; at most 64 KiB of JSON (`COPIES.workWeeks`), the week home gave longest ago let go past it.",
+      "horizon": "each answer of a week replaces what was kept of it; gone whole when anything else the phone keeps has no other room, and of what goes only the open week and those with a span still to send are read again; what it lets go stays on home",
+      "family": "what-is-kept"
+    },
+    {
       "store": "phone:shelf-home-copy",
       "class": "cache",
       "growth": "bounded: the list of what home's Korean shelf holds that this phone doesn't, a name, a hash and a time each, never a kept body (HOME-STATE HS3, some-ui#4050; lib/shelf-home over lib/home-link/home-copy, localStorage some-ui:shelf-home-copy); home keeps at most twenty, and at most 16 KiB of JSON is kept.",
@@ -8426,7 +8433,7 @@
         },
         {
           "id": "copy",
-          "name": "A kind's copy of home's: what this phone lacks, a page at a time from where the last read left off (a doc whole, each time), one read at a time and only in front, within its bytes. Ours.",
+          "name": "A kind's copy of home's: what this phone lacks, a page at a time from where the last read left off (a doc whole, each time), one read at a time and only in front, within its bytes. The work tracker's weeks are kept whole instead, as its lane's run reads them (work-weeks-copy). Ours.",
           "owner": "ours",
           "on": "phone",
           "paths": [
@@ -8437,6 +8444,7 @@
             "some-ui:apps/www/src/lib/clock/home-records.ts",
             "some-ui:apps/www/src/lib/home-link/leetype-copy.ts",
             "some-ui:apps/www/src/lib/home-link/round-log-copy.ts",
+            "some-ui:apps/www/src/lib/home-link/work-weeks-copy.ts",
             "some-ui:apps/www/src/lib/study-sessions/home.ts",
             "some-ui:apps/www/src/lib/shelf-home/index.ts"
           ]
