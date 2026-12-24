@@ -132,6 +132,7 @@ vi.mock("@/lib/soundbite-keeping", () => ({
             letGoOnHome: (): Promise<void> => Promise.resolve(),
           },
           atHome: (): void => undefined,
+          keptWhere: (): void => undefined,
           audioFrom: (): void => undefined,
         }
       : null,

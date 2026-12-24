@@ -16,7 +16,7 @@
  * overtaken by a newer one is dropped. It sends nothing of its own.
  * Phone-only (`build.paths.ts`).
  */
-import type { RecordPlace } from "@some-ui/core-utils"
+import type { Keeps, RecordPlace } from "@some-ui/core-utils"
 import { placeOf } from "@some-ui/core-utils"
 import type { LibraryOnPhone, PhoneTake, TakesHome } from "@some-ui/soundbites"
 
@@ -65,6 +65,8 @@ export function phoneOnlyTakes(): LibraryOnPhone {
   let mineRead: {
     readonly byId: ReadonlyMap<string, RecordPlace>
     readonly unread: ReadonlySet<string>
+    /** Why each stays, asked of one home lists that this phone hasn't heard it has. */
+    readonly keeps: ReadonlyMap<string, Keeps | null>
   } | null = null
 
   const read = (): void => {
@@ -90,6 +92,7 @@ export function phoneOnlyTakes(): LibraryOnPhone {
             : {
                 byId: new Map(takes.map(({ id, place }) => [id, place])),
                 unread: new Set<string>(unread),
+                keeps: new Map(notes.map((note) => [note.id, keptBy(note)])),
               }
         for (const listener of listeners) listener()
       })
@@ -110,7 +113,10 @@ export function phoneOnlyTakes(): LibraryOnPhone {
           ? { says: "lost" }
           : { says: "has", since: storedAt },
         here,
-        () => (own?.at === "both" ? own.keeps : "leaving")
+        () =>
+          own?.at === "both"
+            ? own.keeps
+            : (mineRead?.keeps.get(id) ?? "leaving")
       )
     },
     subscribe(listener) {
