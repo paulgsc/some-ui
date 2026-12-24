@@ -617,11 +617,13 @@ declared (checked by reading every call site and by the tests named).
   and once after a press home took; on Watch one
   `GET /previews/:template/:id/video` per part, each a range of at most
   `PART_BYTES`, into the phone's cache; sending nothing of the phone's;
-  SFEED12, #2757), Studio's Feedback page (`lib/episode-feedback`, through
+  SFEED12, #2757), Studio's Feedback page and an episode's page
+  (`lib/episode-feedback/home-notes`, through
   `lib/home-link/episode-notes-read`'s `keep`: one `GET /feeds/:feed/notes`
-  per feed as the page opens and on a drag down, sending nothing of the
-  phone's, asking again a second later while the link is busy, at most ten
-  times and not once the page has left it; SFEED6, #2745), aph's screens
+  per feed as Feedback opens or an episode's video is ready to play, as the
+  app comes back to the front with one open and on a drag down, sending nothing of the phone's, asking again a
+  second later while the link is busy, at most ten times and not once the
+  app has left the front; SFEED6, #2745, #4269), aph's screens
   (`components/aph/device-aph-lane.tsx`, through `lib/home-link/aph`'s
   `readAphOnOpen` and its `keep`, a read on its own, held while away: one
   `GET /aph` (`@some-ui/aph`'s `readFromHome`) each time aph's layout mounts
@@ -849,7 +851,7 @@ declared (checked by reading every call site and by the tests named).
   that has `renders.ts` send anything but one `GET /renders`, `previews.ts`
   anything but the three asks above, or `episode-notes-read.ts` anything but
   one `GET /feeds/:feed/notes`, or lets anything but `lib/renders`,
-  `lib/template-preview` and `lib/episode-feedback/home-read.ts` call them,
+  `lib/template-preview` and `lib/episode-feedback/home-notes.ts` call them,
   each its own; one that has `call-videos.ts` send anything
   but one `GET` of `episodesPath(feed)` per list, one ranged `GET` of
   `assetPath(feed, key, "video")` per part, one `GET` of each file beside the

@@ -1,9 +1,9 @@
 /**
  * The notes home keeps on a feed's episodes (SFEED6, #2745; paulgsc/server
  * `routes::episode_notes`), through the link (LA8): one
- * `GET /feeds/:feed/notes` per feed (`FEEDS`) each time Studio's Feedback
- * page reads them, as it opens and on a drag down. Nothing of the phone's is sent. What the page
- * makes of the answer is `lib/episode-feedback/home`'s.
+ * `GET /feeds/:feed/notes` per feed (`FEEDS`) each time a screen that shows
+ * notes reads them (`lib/episode-feedback/home-notes`). Nothing of the
+ * phone's is sent.
  */
 import type { Feed } from "@/lib/feeds"
 

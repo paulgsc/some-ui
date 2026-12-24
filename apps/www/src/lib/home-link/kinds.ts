@@ -232,20 +232,20 @@ export const HOME_KINDS = {
     shape: "log",
     writes: ["PUT /feeds/:feed/notes/:id"],
     read: {
-      by: "screen",
+      by: "copy",
       route: "GET /feeds/:feed/notes",
-      at: "apps/www/src/lib/home-link/episode-notes-read.ts",
+      at: "apps/www/src/lib/episode-feedback/home-notes.ts",
     },
     stays: null,
     keeps: {
       own: {
         by: "all",
         waits:
-          "Feedback lists this phone's notes and reads only when home stored each (#4269).",
+          "Home's answer shows every note (#4269); letting go of one home answered it holds is #4277's next step for it.",
         loses:
-          "The page's older notes, and which note a spoken take was said for.",
+          "Away from home, the notes past the copy's bytes, and which note a spoken take was said for.",
       },
-      cache: null,
+      cache: "episodeNotes",
     },
   },
   feedVideos: {

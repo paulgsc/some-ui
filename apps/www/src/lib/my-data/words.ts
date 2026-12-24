@@ -77,7 +77,7 @@ export const KEPT_WAY_WORDS = {
   /** Every recording on home, which other phones' are among. */
   recordings: "Opens every recording home keeps, other phones' too.",
   interviewWeek: "Opens the interview week open now.",
-  episodeNotes: "Opens the notes kept on this phone.",
+  episodeNotes: "Opens every note you left, other phones' too.",
   shelf:
     "No page lists these: keeping one more in a Korean lesson opens what you kept there.",
   notTaken: "The page of what home keeps doesn't list the ones it didn't take.",
