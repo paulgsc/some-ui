@@ -1113,6 +1113,12 @@
               "change": "A program home was too busy to judge fairly is tried again later and not counted as failed, where the promise said every such stop is an error and every dropped or timed-out run counts against the program.",
               "why": "The owner: \"yes on the busy-home question, try again later\". Claude's reading: that is the first option of the question they were asked (some-ui#4184), which also said at most three times in a row and then judged as it comes; their words don't mention the three. Home has worked this way since server#706, so nothing on home changes.",
               "decision": "https://github.com/paulgsc/some-ui/issues/4184#issuecomment-7975890255"
+            },
+            {
+              "on": "2026-12-24",
+              "change": "The requirement says two limits of that: the three tries are counted afresh when the server restarts, and a busy home that can't be read excuses nothing, so a program may be blamed for a busy home.",
+              "why": "The owner was asked: \"your home tries a program three times before giving up on it. Is it OK that a restart begins the count again, and that a program sometimes gets blamed when your home was really just busy?\" They answered: \"Yes and all three\". Both are what the code does, so nothing on home changes.",
+              "decision": "https://github.com/paulgsc/some-ui/pull/4234#issuecomment-8019771871"
             }
           ]
         },
