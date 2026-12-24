@@ -85,6 +85,8 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
     "Studio's takes: its own screen shows the time used against its budget.",
   "apps/www/src/lib/home-link/deleted-here.ts#DELETED_HERE_MAX":
     "Which recordings deleted for good this phone still has a copy of to let go (DHG1): each goes with its copy, and 5,000 is far past what a phone holds. Never a record the person keeps.",
+  "apps/www/src/lib/home-link/refused-records.ts#TOLD_CAP":
+    "Which refusals of home's the app has said once: forgetting one means being told again, never a record the person keeps.",
   "apps/www/src/lib/voice-home/model.ts#ASIDE_ANSWERED_MAX":
     "Which set-aside notes home has answered: forgetting one costs one more ask of home, never a mark.",
   "apps/www/src/lib/voice-home/model.ts#ASIDE_OWED_MAX":

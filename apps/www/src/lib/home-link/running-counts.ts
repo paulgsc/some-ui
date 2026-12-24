@@ -25,7 +25,6 @@ import {
   workSpans,
 } from "@some-ui/rust-rounds"
 
-import { appEventsWaiting } from "@/lib/app-events"
 import { clockRecords } from "@/lib/clock/records"
 import { ideaKeeping } from "@/lib/idea-keeping"
 import { interviewGoing } from "@/lib/interview-week/home"
@@ -47,6 +46,7 @@ import type { VoiceOf } from "@/lib/voice-home/model"
 import { isGone, VOICE_OFS } from "@/lib/voice-home/model"
 
 import { aphOnPhone } from "./aph"
+import { appEventsCounts } from "./app-events"
 import { clockCounts } from "./clock"
 import { episodeNotesWaiting } from "./episode-notes"
 import {
@@ -132,7 +132,7 @@ const COUNTS: Readonly<
     ).length,
     ...(videosKnown() ? {} : { partly: true }),
   }),
-  appEvents: () => ({ waiting: appEventsWaiting().length }),
+  appEvents: ({ pairing }) => appEventsCounts(pairing),
   rustRounds: () => roundsCounts(phoneRounds().held()),
   workSpans: ({ storage, pairing }) => {
     if (workSpans(storage).list() === null) return UNREAD

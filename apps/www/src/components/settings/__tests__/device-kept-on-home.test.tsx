@@ -210,7 +210,7 @@ describe("what this phone keeps on home", () => {
     // Practice's four kinds, aph, the Jobs record and its interview weeks,
     // voice notes, Studio's ideas, notes on episodes, Rust Rounds' five
     // (weeks sent, pastes, rounds, the card log, what you asked the
-    // routine for), how each recording ended
+    // routine for), how the app was used
     // and Clock's record.
     expect(
       screen.getAllByText(/^Kept on home$|^None on home yet$/)

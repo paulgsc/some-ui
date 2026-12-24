@@ -189,20 +189,20 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     unread: null,
   },
   "app-events": {
-    markLabel: "Where the notes of how recordings ended are kept",
-    title: "How recordings ended, and home",
+    markLabel: "Where the notes of how the app was used are kept",
+    title: "How the app was used, and home",
     rows: [
       {
         kind: "endings",
-        label: "How each recording ended",
+        label: "Notes of how the app was used",
       },
     ],
     waits: waits("note"),
-    phoneOnly: `The notes of how each recording ended are only on this phone. ${PAIR}`,
+    phoneOnly: `The notes of how the app was used are only on this phone. ${PAIR}`,
     partly:
-      "Some notes of how recordings ended are on home. New ones stay on this phone until it is paired again.",
+      "Some notes of how the app was used are on home. New ones stay on this phone until it is paired again.",
     footnote:
-      "Each recording leaves a short note: which screen it was on, whether it was kept, stopped or failed, how long the microphone took to open, how long it ran and how loud it got. Never the sound or what you said. A note leaves this phone once home has it.",
+      "Each recording leaves a short note: which screen it was on, whether it was kept, stopped or failed, how long the microphone took to open, how long it ran and how loud it got. Never the sound or what you said. What the app offers you leaves one too, as does opening or leaving a practice or a screen: which it was, where, when and how you got there, and whether you took it or passed it over, never what was in it. A note leaves this phone once home has it.",
     clash: null,
     unread: null,
   },
@@ -324,6 +324,10 @@ export const REFUSED_RECORDS = {
     spans: ["stretch of work", "stretches of work"],
     jobs: ["entry in your Jobs record", "entries in your Jobs record"],
     hunches: ["hunch from the shop", "hunches from the shop"],
+    appEvents: [
+      "note of how the app was used",
+      "notes of how the app was used",
+    ],
   } satisfies Record<RefusedKind, readonly [one: string, many?: string]>,
   notice: (of: ReadonlyArray<readonly [RefusedKind, number]>): string => {
     const what = of.map(([kind, n]) =>
@@ -376,7 +380,7 @@ export function refusedLine(refusal: VoiceRefusal): string {
 
 /** Settings' Home server block, once paired: what goes, and when. */
 export const HOME_BLOCK = {
-  lead: "Everything this phone keeps goes to home on its own while the app is open: finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, the Jobs record, voice notes, the Studio ideas you send, the notes you leave on episodes, rounds you paste in Rust Rounds, a note of how each recording ended, and aph while it is open. Rust Rounds also brings home's rounds and their runs here. Nothing leaves this phone until home has read it back. Dragging a page down from its top sends what waits and checks home again. This phone also tells home its version of the app and how it is running, in names and numbers only: what waits, what home didn't take, what this phone couldn't count or keep, how full it is, which permissions are off and how often something went wrong.",
+  lead: "Everything this phone keeps goes to home on its own while the app is open: finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, the Jobs record, voice notes, the Studio ideas you send, the notes you leave on episodes, rounds you paste in Rust Rounds, notes of how the app was used, and aph while it is open. Rust Rounds also brings home's rounds and their runs here. Nothing leaves this phone until home has read it back. Dragging a page down from its top sends what waits and checks home again. This phone also tells home its version of the app and how it is running, in names and numbers only: what waits, what home didn't take, what this phone couldn't count or keep, how full it is, which permissions are off and how often something went wrong.",
 } as const
 
 /** The way from Settings to the Cooking page on home's web app (C1163). */
@@ -398,7 +402,7 @@ export const KEPT_ON_HOME = {
     jobs: "The Jobs record",
     voice: "Voice notes",
     "rust-rounds": "Rust Rounds",
-    "app-events": "How each recording ended",
+    "app-events": "How the app was used",
     clock: "Clock",
   } satisfies Record<LaneId, string>,
   neverTitle: "Never sent",
