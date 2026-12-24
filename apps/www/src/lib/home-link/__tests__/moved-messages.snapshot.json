@@ -1,0 +1,53 @@
+{
+  "closes": [
+    {
+      "code": 4400,
+      "reason": "unreadable"
+    },
+    {
+      "code": 4426,
+      "reason": "version"
+    },
+    {
+      "code": 4401,
+      "reason": "unpaired"
+    },
+    {
+      "code": 4408,
+      "reason": "quiet"
+    },
+    {
+      "code": 1001,
+      "reason": "going away"
+    }
+  ],
+  "home": [
+    {
+      "routes": ["PUT /clock/records/:id"],
+      "type": "moved",
+      "v": 1
+    },
+    {
+      "routes": [
+        "DELETE /korean/:kind/:key",
+        "PUT /jobs/events/:id",
+        "PUT /korean/:kind/:key"
+      ],
+      "type": "moved",
+      "v": 1
+    },
+    {
+      "type": "pong",
+      "v": 1
+    }
+  ],
+  "path": "/ws/moved",
+  "phone": [
+    {
+      "type": "ping",
+      "v": 1
+    }
+  ],
+  "protocol": "moved.v1",
+  "v": 1
+}

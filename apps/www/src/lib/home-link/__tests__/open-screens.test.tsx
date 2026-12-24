@@ -19,6 +19,8 @@ import { useHomeRead } from "@/lib/study-sessions/device-hooks"
 import type * as StudyHome from "@/lib/study-sessions/home"
 import { useClockKnown } from "@/components/clock/use-known"
 
+import messages from "./moved-messages.snapshot.json"
+
 const reads = vi.hoisted(() => ({ clock: vi.fn(), sessions: vi.fn() }))
 
 vi.mock("@/lib/build-profile", async (importOriginal) => ({
@@ -93,8 +95,8 @@ describe("a screen open on the phone reads its kind when the other phone writes 
     await vi.advanceTimersByTimeAsync(0)
     const [socket] = PageSocket.made
     expect(PageSocket.made).toHaveLength(1)
-    expect(socket.url).toBe("wss://home.example/ws/moved")
-    expect(socket.protocols).toEqual(["moved.v1", "bearer.tok"])
+    expect(socket.url).toBe(`wss://home.example${messages.path}`)
+    expect(socket.protocols).toEqual([messages.protocol, "bearer.tok"])
     socket.onopen?.()
     await vi.advanceTimersByTimeAsync(EVERY_MS * 2)
     read.mockClear()
