@@ -141,7 +141,7 @@ catalog:
   # The Go compiler: every `tsc` here, typecheck and declaration emit. 7.0 has
   # no stable compiler API, so no code here imports `typescript` (the readers
   # above parse with oxc).
-  typescript: 7.0.2
+  typescript: 7.1.2
 packageExtensions:
   # The one ESLint plugin the kit runs, as an Oxlint JS plugin (C2190), names
   # `eslint` as a peer; its code never imports it. Optional, so pnpm does
