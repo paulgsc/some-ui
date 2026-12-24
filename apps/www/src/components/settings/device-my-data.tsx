@@ -294,7 +294,7 @@ export const DeviceMyData = (): JSX.Element => {
   return (
     <MyDataOverview
       // oxlint-disable-next-line react/purity -- the clock read at render on purpose; Oxlint's port counts `new Date()`, which eslint-plugin-react-hooks did not (C2193)
-      overview={overviewOf(state.home, state.phone, new Date(), state.every)}
+      overview={overviewOf(state.home, state.phone, new Date())}
       record={state.home.kind === "read" ? state.home.record : undefined}
       unread={state.phone?.unread ?? null}
     />

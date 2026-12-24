@@ -213,28 +213,6 @@ export const placeHere = ({
  */
 const homeLists = ({ word }: PhoneNote): boolean => word.says === "has"
 
-/**
- * This phone's notes with home's word on each as home's list says it, which
- * is newer than what this phone last heard: `ids`, those it names, `whole`
- * when that is all it keeps of kind `of` (null: of every kind). One this
- * phone was told home has and that whole list doesn't name (home put back
- * from an older backup, say) is only here, for all home says.
- */
-const asListed = (
-  notes: ReadonlyArray<PhoneNote>,
-  of: Of | null,
-  { ids, whole }: { readonly ids: ReadonlySet<string>; readonly whole: boolean }
-): ReadonlyArray<PhoneNote> =>
-  notes.map((note) => {
-    if (ids.has(note.id))
-      return homeLists(note)
-        ? note
-        : { ...note, word: { says: "has", since: null } }
-    return whole && homeLists(note) && (of === null || note.of === of)
-      ? { ...note, word: { says: "not-yet", until: null } }
-      : note
-  })
-
 /** Whether a copy of one of home's `of` is on this phone; null while that isn't known. */
 const hereOf = (
   phone: PhoneRead | null,
@@ -353,25 +331,14 @@ export function growthOf(
 const earlier = (a: string, b: string): string =>
   Date.parse(a) <= Date.parse(b) ? a : b
 
-/**
- * What the page shows, from home's reading and this phone's recordings.
- * `every` is home's whole list, where the page read it.
- */
+/** What the page shows, from home's reading and this phone's recordings. */
 export function overviewOf(
   home: HomeReading,
   phone: PhoneRead | null,
-  now: Date,
-  every: EveryNote | null = null
+  now: Date
 ): Overview {
   const kept = home.kind === "read" ? home.kept : null
-  const mine =
-    kept === null
-      ? (phone?.notes ?? [])
-      : asListed(
-          phone?.notes ?? [],
-          null,
-          idsOf(homeNotesOf(null, kept, every))
-        )
+  const mine = phone?.notes ?? []
   const lacked = mine.filter((note) => !homeLists(note))
   // Home's count has those it holds; with none, the copies here are counted.
   const waiting = kept === null ? mine : lacked
@@ -621,23 +588,6 @@ function homeNotesOf(
   }
 }
 
-/** Which recordings a list of home's names. */
-const idsOf = ({
-  notes,
-  whole,
-}: ReturnType<typeof homeNotesOf>): {
-  readonly ids: ReadonlySet<string>
-  readonly whole: boolean
-} => ({ ids: new Set(notes.map(({ id }) => id)), whole })
-
-/**
- * Whether this phone holds any recording of `of` (null: of any kind). Home's
- * whole list then says of each whether home has it, whatever this phone last
- * heard (#4348).
- */
-export const holdsAny = (phone: PhoneRead | null, of: Of | null): boolean =>
-  phone?.notes.some((note) => of === null || note.of === of) === true
-
 /** Whether a page of `of` has home's whole list still to read. */
 export const needsEvery = (
   of: Of | null,
@@ -724,9 +674,15 @@ export function kindOf(
         )
       : { notes: [], whole: false }
   const homeList = list.notes
-  const listing = idsOf(list)
-  const onList = listing.ids
-  const known = asListed(phone?.notes ?? [], of, listing)
+  const onList = new Set(homeList.map((note) => note.id))
+  // A recording home lists is home's, whatever this phone last heard. One it
+  // doesn't list is never made less than this phone heard: the list can be
+  // the older of the two (#4370).
+  const known = (phone?.notes ?? []).map((note): PhoneNote =>
+    onList.has(note.id) && !homeLists(note)
+      ? { ...note, word: { says: "has", since: null } }
+      : note
+  )
   const lines = overviewOf(
     home,
     phone === null ? null : { ...phone, notes: known },
@@ -772,12 +728,16 @@ export function kindOf(
     refused: note.word.says === "refused" ? (note.refused ?? null) : null,
     saidFor: saidFor(note.id, about),
   })
+  // Told to be home's and not on its list: read since, or home has it no more.
+  // Its row stays either way, as this phone last heard.
   const held = mine
     .filter((note) => homeLists(note) && !onList.has(note.id))
     .map(ownItem)
+  // One a list still short of some leaves out may only not be in hand.
+  const short = home.kind === "read" && !list.whole
   const fromPhone = [
     ...mine.filter((note) => !homeLists(note)).map(ownItem),
-    ...(home.kind === "read" ? [] : held),
+    ...(short ? [] : held),
   ]
   return {
     of,
@@ -787,6 +747,6 @@ export function kindOf(
     items: [...fromHome, ...fromPhone].sort(
       (a, b) => Date.parse(b.at) - Date.parse(a.at)
     ),
-    copies: home.kind !== "read" || list.whole ? [] : held,
+    copies: short ? held : [],
   }
 }

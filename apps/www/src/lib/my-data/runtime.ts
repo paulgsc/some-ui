@@ -102,9 +102,7 @@ export function createMyData(ports: MyDataPorts): MyData {
   const readPhone = async (): Promise<void> => {
     const seq = state.phoneSeq
     const phone = await ports.readPhone()
-    const { list } = state
     dispatch({ type: "phoneRead", seq, phone })
-    if (list === "idle" && state.list === "reading") void readEvery(state.seq)
     if (seq !== state.phoneSeq || unplaced !== null) return
     if (!phone.notes.some((note) => note.word.says === "unread")) return
     const wait = { known: false }
@@ -121,15 +119,6 @@ export function createMyData(ports: MyDataPorts): MyData {
     else unplaced = stop
   }
 
-  /** Reads home's whole list for the page shown, for `seq`; null when it didn't come. */
-  const readEvery = async (seq: number): Promise<EveryNote | null> => {
-    const { page } = state
-    const of = page.at === "overview" ? null : page.of
-    const every = await ports.askEvery(of, () => state.seq === seq)
-    dispatch({ type: "everyAnswered", seq, of, every })
-    return every
-  }
-
   /** Reads `page`; false when home was asked and didn't answer it all. */
   const read = async (page: Page, again = false): Promise<boolean> => {
     dispatch({ type: "asked", page })
@@ -138,10 +127,10 @@ export function createMyData(ports: MyDataPorts): MyData {
     dispatch({ type: "homeAnswered", seq, home, again })
     if (home.kind === "unreachable" || home.kind === "busy") return false
     if (state.seq !== seq || state.list !== "reading") return true
-    const every = await readEvery(seq)
-    // Home answered the overview's counts: its list only says better which of
-    // them are here too.
-    return every !== null || state.seq !== seq || page.at === "overview"
+    const of = page.at === "overview" ? null : page.of
+    const every = await ports.askEvery(of, () => state.seq === seq)
+    dispatch({ type: "everyAnswered", seq, every })
+    return every !== null || state.seq !== seq
   }
 
   const stop = (): void => {

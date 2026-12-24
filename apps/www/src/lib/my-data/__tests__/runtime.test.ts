@@ -38,8 +38,6 @@ const PHONE: PhoneRead = {
   unread: [],
 }
 
-const NONE: PhoneRead = { notes: [], unread: [] }
-
 /** Ports whose home answers wait until the test answers them, in the order asked. */
 function ports(): {
   ports: MyDataPorts
@@ -126,134 +124,6 @@ describe("My data's runtime", () => {
       page: STUDIO,
       home: { kind: "unpaired" },
       phone: PHONE,
-    })
-  })
-
-  describe("home's whole list, which says where each recording here is (#4348)", () => {
-    const kept: HomeReading = {
-      kind: "read",
-      kept: {
-        kinds: [
-          {
-            of: "studio",
-            notes: 1,
-            bytes: 10,
-            setAside: 0,
-            since: "2026-11-01T09:00:00.000Z",
-          },
-        ],
-        weeks: [],
-        notes: null,
-      },
-    }
-    const listed: EveryNote = {
-      notes: [
-        {
-          id: "b",
-          of: "studio",
-          recordedAt: "2026-11-01T09:00:00.000Z",
-          storedAt: "2026-11-01T09:01:00.000Z",
-          size: 10,
-          setAsideAt: null,
-          deletable: false,
-          usedBy: [],
-          playsBack: true,
-          durationMs: null,
-          heard: null,
-          heardCut: false,
-          recordingLetGoAt: null,
-        },
-      ],
-    }
-    it("is read for the overview, and a page of only this phone's, while this phone holds any they count", async () => {
-      for (const page of [
-        OVERVIEW,
-        { ...STUDIO, phoneOnly: true },
-      ] satisfies ReadonlyArray<Page>)
-        for (const next of [PHONE, NONE]) {
-          const { ports: p, home, every, phone } = ports()
-          phone.next = next
-          const data = createMyData(p)
-          data.open(page)
-          home[0]?.answer.resolve(kept)
-          await flush()
-          expect(every).toHaveLength(next === PHONE ? 1 : 0)
-        }
-    })
-
-    it("stays shown while the overview reads it anew, and when it doesn't come", async () => {
-      const { ports: p, home, every } = ports()
-      const data = createMyData(p)
-      data.open(OVERVIEW)
-      home[0]?.answer.resolve(kept)
-      await flush()
-      every[0]?.answer.resolve(listed)
-      await flush()
-      const pulled = data.checkAgain()
-      expect(data.getSnapshot().every).toBe(listed)
-      home[1]?.answer.resolve(kept)
-      await flush()
-      // Read anew, though the last one still adds up.
-      expect(every).toHaveLength(2)
-      every[1]?.answer.resolve(null)
-      await expect(pulled).resolves.toBeUndefined()
-      expect(data.getSnapshot().every).toBe(listed)
-    })
-
-    it("keeps the other kinds' when one kind's is read anew", async () => {
-      const { ports: p, home, every } = ports()
-      const data = createMyData(p)
-      const both = {
-        notes: [
-          ...listed.notes,
-          ...listed.notes.map((note) => ({
-            ...note,
-            id: "l",
-            of: "lens" as const,
-          })),
-        ],
-      }
-      data.open(OVERVIEW)
-      home[0]?.answer.resolve(kept)
-      await flush()
-      every[0]?.answer.resolve(both)
-      await flush()
-      data.open(STUDIO)
-      const pulled = data.checkAgain()
-      home[2]?.answer.resolve(kept)
-      await flush()
-      every[1]?.answer.resolve({
-        notes: listed.notes.map((note) => ({ ...note, id: "c" })),
-      })
-      await pulled
-      expect(data.getSnapshot().every?.notes.map(({ id }) => id)).toEqual([
-        "l",
-        "c",
-      ])
-    })
-
-    it("is read once this phone, read again, turns out to hold some, and not after the page went", async () => {
-      for (const leaves of [false, true]) {
-        const { ports: p, home, every, phone, placed } = ports()
-        phone.next = {
-          ...PHONE,
-          notes: PHONE.notes.map((note) => ({
-            ...note,
-            of: "lens" as const,
-            word: { says: "unread" },
-          })),
-        }
-        const data = createMyData(p)
-        data.open({ ...STUDIO, phoneOnly: true })
-        home[0]?.answer.resolve(kept)
-        await flush()
-        expect(every).toHaveLength(0)
-        if (leaves) data.leave()
-        phone.next = PHONE
-        for (const hear of [...placed]) hear()
-        await flush()
-        expect(every).toHaveLength(leaves ? 0 : 1)
-      }
     })
   })
 
@@ -366,8 +236,7 @@ describe("My data's runtime", () => {
     const ALL: Page = { at: "recordings", of: null, phoneOnly: false }
 
     it("is read once for a page of recordings, and no more by a tap deeper while it adds up", async () => {
-      const { ports: p, home, every, phone } = ports()
-      phone.next = NONE
+      const { ports: p, home, every } = ports()
       const data = createMyData(p)
       data.open(OVERVIEW)
       home[0]?.answer.resolve(keeps(2))
@@ -478,9 +347,8 @@ describe("My data's runtime", () => {
       expect(every).toHaveLength(2)
     })
 
-    it("isn't read for a page of this phone's alone while it holds none, and is read again by a drag down", async () => {
-      const { ports: p, home, every, phone } = ports()
-      phone.next = NONE
+    it("isn't read for a page of this phone's alone, and is read again by a drag down", async () => {
+      const { ports: p, home, every } = ports()
       const data = createMyData(p)
       data.open({ ...ALL, phoneOnly: true })
       home[0]?.answer.resolve(keeps(2))

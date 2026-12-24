@@ -718,11 +718,12 @@ describe("home's whole list (C2779)", () => {
             [note({ id: "x", word, of: "lens" })],
             [note({ id: "a", word: WORD.has }), note({ id: "x", word })],
           ]),
-      // One this phone couldn't read, listed by home or not.
-      [note({ id: "a", word, unreadable: true })],
-      // One it was told home has, that home's list doesn't name.
-      [note({ id: "x", word: WORD.has }), note({ id: "a", word: WORD.has })],
     ])
+    // One this phone couldn't read, on home or not.
+    heres.push(
+      [note({ id: "a", word: WORD.has, unreadable: true })],
+      [note({ id: "x", unreadable: true })]
+    )
     for (const home of [
       { kind: "read", kept },
       { kind: "unreachable" },
@@ -735,7 +736,7 @@ describe("home's whole list (C2779)", () => {
         read([], ["all"]),
         null,
       ]) {
-        const { places } = overviewOf(home, phone, NOW, { notes })
+        const { places } = overviewOf(home, phone, NOW)
         const { items } = kindOf(null, null, home, phone, NOW, undefined, {
           notes,
         })
@@ -747,15 +748,24 @@ describe("home's whole list (C2779)", () => {
       }
   })
 
-  it("says one this phone was told home has, that home's whole list doesn't name, is only here (#4348)", () => {
+  it("never lets home's list overrule newer word on this phone: one it doesn't name keeps its row, as this phone last heard (#4348)", () => {
+    // Taken home after the list in hand was read, whose counts still add up.
     const home: HomeReading = { kind: "read", kept }
-    const phone = read([note({ id: "x", word: WORD.has })])
-    const view = overviewOf(home, phone, NOW, { notes })
-    expect(view.places).toMatchObject({ phone: 1, both: 0, home: 2 })
-    const { items } = kindOf(null, null, home, phone, NOW, undefined, { notes })
-    expect(items.find(({ id }) => id === "x")?.place.at).toBe("phone")
-    // Its list not all read, this phone's word stands.
-    expect(overviewOf(home, phone, NOW).places).toMatchObject({ both: 1 })
+    const since = "2026-12-24T09:00:00.000Z"
+    const phone = read([note({ id: "x", word: { says: "has", since } })])
+    expect(overviewOf(home, phone, NOW).places.both).toBe(1)
+    for (const of of [null, "studio"] as const) {
+      const view = kindOf(of, of, home, phone, NOW, undefined, { notes })
+      expect(view.items.find(({ id }) => id === "x")?.place).toEqual({
+        at: "both",
+        since,
+        keeps: "leaving",
+      })
+    }
+    // With the list short of some, it is counted among this phone's copies.
+    const some = kindOf(null, null, home, phone, NOW)
+    expect(some.items).toEqual([])
+    expect(some.copies.map(({ id }) => id)).toEqual(["x"])
   })
 
   it("lists nothing deleted since it was read, and never calls that whole", () => {
