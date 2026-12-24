@@ -3,7 +3,7 @@
 export const API_BASE_PATH = "/api/v1";
 
 /** The server contract epoch this snapshot is (file_host's `contract::CONTRACT_EPOCH`). */
-export const SERVER_CONTRACT_EPOCH = 49;
+export const SERVER_CONTRACT_EPOCH = 50;
 /** The lowest epoch that server still serves (`contract::OLDEST_SUPPORTED`). */
 export const SERVER_OLDEST_SUPPORTED = 1;
 
@@ -106,6 +106,7 @@ export type ServerRoute =
   | "/api/v1/routine/prompts/:stamp"
   | "/api/v1/routine/reflections"
   | "/api/v1/routine/reflections/:id"
+  | "/api/v1/rust-round-log/played"
   | "/api/v1/rust-round-log/sessions"
   | "/api/v1/rust-round-log/sessions/:id"
   | "/api/v1/rust-rounds"
