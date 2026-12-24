@@ -2946,6 +2946,151 @@
       ]
     },
     {
+      "id": "database-backed-up",
+      "name": "Home's database is backed up as it is written",
+      "why": "Home's database holds the record of the owner's work, and Litestream copies each change to a replica beside it, every second. If it stopped unseen, that would be found on the day the backup is needed (server#1664).",
+      "paths": [
+        "server:infra/litestream/litestream.yml",
+        "server:infra/compose/litestream.yml",
+        "server:apps/servers/file_host/src/backup_watch.rs",
+        "server:infra/database-copy",
+        "server:infra/compose/database-copy.yml"
+      ],
+      "modules": [],
+      "objectives": [
+        {
+          "id": "BK2",
+          "kind": "OA6",
+          "property": "outcome",
+          "claim": "Home's database is backed up as it is written, and I'm told on Slack within an hour when that backup stops.",
+          "requirement": "While home's server runs, Litestream's replica is no more than seconds behind the database's newest transaction, except while it writes a whole new copy, with a snapshot a day kept 71 hours, so about 3 days (C1623, moved by C2862); an alert, tested by promtool, fires soon enough that Slack hears within an hour of the replica last being seen to hold that transaction, or, when home was off since, within an hour of home starting, Prometheus's 15 s and Grafana's 1 min checks included, so a Litestream that stopped, hangs or can't write its replica reads as failing, not as quiet.",
+          "bound": { "value": 3600, "unit": "seconds", "tighter": "lower" },
+          "verdict": "holds",
+          "conclusion": "A process of its own asks Litestream every minute whether the replica holds the database's newest transaction, and checks on disk that its files join up to it. When the two haven't both said yes for 50 minutes, held 5 more, Slack is told: Litestream stopped, hangs, can't write, lost its files or can't keep up, or the watcher itself is gone. After home was off, those minutes count from its start, not from when the backup stopped, so a home that restarts more often than that isn't told. Home runs the watcher since release 402, on 2026-12-24 (server#1688). A whole new copy that takes longer than that is told too: until it ends, what was written since is in no backup. It doesn't see whether a restore works, a file damaged where it lies, or a daily snapshot that wasn't taken, which BK3's alert tells after about 50 hours. Grafana itself is not yet watched. The replica is on the same disk as the database, so losing that disk loses both: the copy on the other disk is BK3's, which restores it daily. A gap that closes within the hour is not said.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "Litestream runs beside home's server and copies each change to its database, every second, to a replica on the same disk.",
+              "ref": "server:infra/compose/litestream.yml"
+            },
+            {
+              "class": "structural",
+              "says": "The replica keeps a snapshot a day for 71 hours, and always the newest.",
+              "ref": "server:infra/litestream/litestream.yml"
+            },
+            {
+              "class": "structural",
+              "says": "Litestream's own metrics can't say that its replica stopped: a replica on disk it can't write leaves them all reading well, so its listener stays off and the watcher asks its control socket instead.",
+              "ref": "server:infra/prometheus/inventory.yml"
+            },
+            {
+              "class": "structural",
+              "says": "A migration is applied only once the replica has caught up to the database: one that hasn't within 15 minutes refuses the run with nothing applied (tested: a_replica_not_caught_up_applies_nothing).",
+              "ref": "server:apps/servers/file_host/src/migrate.rs"
+            },
+            {
+              "class": "structural",
+              "says": "The watcher runs in a container of its own, so it doesn't go quiet with home's server.",
+              "ref": "server:infra/compose/file_host.yml"
+            },
+            {
+              "class": "structural",
+              "says": "DatabaseBackupStale fires when the newest yes of the last 6 hours is over 50 minutes old, held 5 minutes, but not in the first 50 minutes after home starts; DatabaseBackupUnknown when no yes can be read for 50 minutes. HomeOomKill names Litestream sooner if the kernel killed it for memory.",
+              "ref": "server:infra/prometheus/rules/home.yml"
+            },
+            {
+              "class": "structural",
+              "says": "Tests give the watcher a real Litestream's answers (caught up, behind, can't write its replica), one that hangs and one that is stopped, and replicas with files missing: only a replica that caught up, with files that join up to it, moves the time.",
+              "ref": "server:apps/servers/file_host/src/backup_watch.rs"
+            },
+            {
+              "class": "unknown",
+              "says": "No yes from home itself, and no restore from home's own replica, is recorded here; one from a test database's replica gave it back whole on 2026-11-28 (C1621).",
+              "ref": "server#1664"
+            }
+          ],
+          "watch": {
+            "by": "alert",
+            "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
+          },
+          "amendments": [],
+          "proof": [
+            "server:apps/servers/file_host/src/backup_watch.rs#only_a_replica_that_caught_up_moves_the_time",
+            "server:apps/servers/file_host/src/backup_watch.rs#a_yes_its_files_do_not_bear_out_moves_nothing",
+            "server:infra/prometheus/rules/home-backup.test.yml#a database backup that keeps up is quiet (BK2)",
+            "server:infra/prometheus/rules/home-backup.test.yml#a Litestream that stopped, hangs or can't write is told 55 minutes after its last yes, with the watcher up and still asking (BK2)",
+            "server:infra/prometheus/rules/home-backup.test.yml#a backup that stopped is told though releases keep restarting the watcher, which has never had a yes since (BK2)",
+            "server:infra/prometheus/rules/home-backup.test.yml#a backup nothing ever confirmed is told after 50 minutes (BK2)",
+            "server:infra/prometheus/rules/home-backup.test.yml#home coming back from being off is given 50 minutes, and no longer (BK2)",
+            "server:infra/prometheus/rules/home-backup.test.yml#with no boot time to read, a stopped backup is still told (BK2)"
+          ]
+        },
+        {
+          "id": "BK3",
+          "kind": "OA6",
+          "property": "outcome",
+          "claim": "A second copy of home's database is on the computer's other disk, no more than about an hour behind, tried by a real restore each day, and I'm told on Slack when it stops. An older copy that holds a recording, a written record or a study session the database has lost is kept until I remove it.",
+          "requirement": "Each hour home runs, everything the backup (BK2) holds is on a disk that isn't the database's, never opening the database. Each day's snapshot is restored whole and checked by SQLite before it counts. A day's copy goes after 71 hours, as the backup's own do (C2862), never one of the last two daily snapshots proven by a restore, and only if the newest proven copy holds every row it does of the account's records that are only ever added to (recordings, reflections, notes, conversations, answers) and every study session, or the receipt that one was deleted; otherwise, or when it can't be restored in three tries to see that, it is set aside until the owner removes it. A row counts as held if it is there: what it says isn't compared, so a study session may be an older version of itself. A copy from before home left receipts for deleted sessions (server#1717) may list none of its sessions, or not all, so one lost from it can go unnoticed. When a release changes what the copy lists, each copy still kept is listed anew as it last was, so a row lost from it before then, even earlier the same day, can go unnoticed unless an older copy kept still has it. What else is rewritten in place, such as drafts and the shelf, and what is under no account, such as the game feed, isn't compared. So a database replaced by an empty, older or smaller one takes none of what is compared with it, except where the copy can't see it. Then it can be lost from every copy once the older ones go: an older database file put in by hand with the newer one's -wal file left beside it loses what came after the current copy was last checked, up to about a day while snapshots are daily; a storage folder put back as it was within about half a minute of the last hourly copy, or minutes while Litestream was writing the whole database, loses what came in that half minute, or those minutes; a row deleted by hand that came after the current copy was last checked can be lost; so can one that came and was gone again, with no receipt, between two hourly copies, or while the copy had stopped. A revision or a conversation's event whose number was given out again after it was lost isn't missed; nor is a study session deleted, made anew under its id and then lost, nor what a deleted recording left behind, such as its note. Putting an older backup back by home's README avoids the first two, since it sets the copies aside first. Slack hears within 3 hours and 10 minutes of the last good hour, or 2 hours and 10 minutes of home starting, whichever is later, Prometheus's and Grafana's checks included; within 3 hours and 10 minutes when nothing says there is a copy; when none was restored for 50 hours; and of each copy set aside, by name. An hour can count as good over a file damaged inside with its size unchanged, in the backup when it was copied or in the current copy since. That can go unseen until the copy is next restored, which is once a newer one is proven: up to about a day later while snapshots are daily, and for as long as none is. Until then nothing from that file on can be restored from it, nor anything of that day if the file is the snapshot, and it is lost if the data disk dies, or the database is replaced or loses it, meanwhile. In a day's copy already closed and listed, or set aside, only restoring it shows damage to a file, a changed size too, and what only that copy held is lost with it. An hour that fails leaves the last restored copy as it was.",
+          "bound": { "value": 11400, "unit": "seconds", "tighter": "lower" },
+          "verdict": "broken",
+          "conclusion": "Built and tested (server#1709, server#1716), but for what follows. Every row of the account's records that are only ever added to is compared: recordings, reflections, notes, conversations, answers. A study session isn't, since deleting one leaves no receipt, so one the database lost while it kept everything else holds no copy back (server#1717). Two limits begin with that change: on copies from before the receipts, and on a release that changes what the copy lists, since it is one. Until home runs server#1733 (merged on 2026-12-24), nor is anything seen that came after its day's copy was tried and was gone before the next look: in practice, when an older backup is put back by hand without first setting the copies aside, as home's README says to (server#1715). Until then, too, a file already copied is compared by its size alone, so damage inside one, once its copy was tried, isn't seen until that copy is restored before it goes, over 71 hours later. Drafts and the shelf, which are rewritten in place, aren't compared either, nor what is under no account, such as the game feed; and a row is only seen to be there, not what it says. What the first hours on home do is not recorded here. It is no cover for theft or fire, which take both disks, nor for a deletion, which reaches the newest copy within about an hour, while the older days' copies go after 71 hours, except after an account's deletion: those from before it are set aside, its rows with them, until I remove them; renders and other files kept outside the database are not in it. A recording a phone has let go may be on the data disk alone for about an hour.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "Each hour the finished files of Litestream's replica are copied into a folder for the day's snapshot, refused if Litestream doesn't find a whole copy in them or if the folder is on the database's own disk. A new snapshot is restored whole, checked by SQLite, and its rows listed, before it counts.",
+              "ref": "server:infra/database-copy/copy.sh"
+            },
+            {
+              "class": "structural",
+              "says": "The rows are those of every table that belongs to an account and refuses an update, found in the database itself; a test holds that list against the server's own of append-only tables.",
+              "ref": "server:infra/database-copy/rows.sql"
+            },
+            {
+              "class": "structural",
+              "says": "A copy not of the last two proven goes only once it is over 71 hours old and has been restored once more, and only if the newest holds every row it lists, or the receipt of the recording a row is about. One that can't be restored in three tries is set aside. A folder that never got a whole snapshot goes unread.",
+              "ref": "server:infra/database-copy/copy.sh"
+            },
+            {
+              "class": "structural",
+              "says": "A test runs the job against the real Litestream, in the image home runs, on every server pull request: no room, a damaged or unreadable snapshot, a file cut short, a wrong clock, the database's own disk, an empty database begun, an older backup put back, a line of text lost, an account deleted. The last restored copy comes back whole.",
+              "ref": "server:infra/database-copy/copy.test.sh"
+            },
+            {
+              "class": "structural",
+              "says": "DatabaseCopyStale fires at 3 hours, held 5 minutes, or when no copy was restored for 50 hours, and is quiet for the first 2 hours after home starts; DatabaseCopyMissing after 3 hours with no number at all; DatabaseCopyAside for each copy set aside. promtool tests each.",
+              "ref": "server:infra/prometheus/rules/home.yml"
+            },
+            {
+              "class": "structural",
+              "says": "The guide says what the copy holds and doesn't, and how to restore from it when the data disk is lost.",
+              "ref": "server:docs/database-copy.md"
+            },
+            {
+              "class": "unknown",
+              "says": "No copy made on home, and no restore from one by hand, is recorded here.",
+              "ref": "server#1664"
+            }
+          ],
+          "proof": [
+            "server:infra/prometheus/rules/home-copy.test.yml#a copy every hour is quiet (BK3)",
+            "server:infra/prometheus/rules/home-copy.test.yml#a copy that stops is told once it is 3 hours old, and clears with the next (BK3)",
+            "server:infra/prometheus/rules/home-copy.test.yml#home off for a day is not told in the two hours a new copy may take (BK3)",
+            "server:infra/prometheus/rules/home-copy.test.yml#home off for a day with no copy after it is told (BK3)",
+            "server:infra/prometheus/rules/home-copy.test.yml#no copy at all is told after 3 hours, and only as that (BK3)",
+            "server:infra/prometheus/rules/home-copy.test.yml#a copy that keeps up while none was proven for two days is told (BK3)",
+            "server:infra/prometheus/rules/home-copy.test.yml#each copy set aside is told by name until it is let go (BK3)",
+            "server:apps/servers/file_host/src/lifecycle.rs#the_second_copy_compares_every_append_only_table_of_the_accounts"
+          ],
+          "tracked": "server#1717",
+          "watch": {
+            "by": "alert",
+            "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
+          },
+          "amendments": []
+        }
+      ]
+    },
+    {
       "id": "routine-asked",
       "name": "An ask from the phone starts its routine soon",
       "why": "A Rust Rounds ask the owner makes on the phone (today a focus folded in sooner than Monday, and a thought said on a reading to reply to, RR40; a guess a chat brought back, RR36's try, joins it) waits on the 'Rust Rounds on call' routine, which has no schedule. Home keeps the ask, writes it with its due to a marker, and a ringer of its own fires the routine's API trigger, so the answer starts within minutes; a fire that fails, is refused, is rate-limited or starts runs that never answer reaches the owner (RR36, some-ui#4058; server#1584).",
@@ -8227,6 +8372,86 @@
           "says": "Each run will report whether each part of each repository was saved, and when the run ended, and GithubBackupFailed, GithubBackupStale and GithubBackupMissing will tell Slack (paulgsc/server#1632). They will not see a run that saved less than GitHub has and still reads as saved, and nothing is told while home itself is off.",
           "status": "planned",
           "tracked": "some-ui#4151"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "database-backup",
+      "name": "Home's database copied to its replica as it is written",
+      "why": "Home is the store of every record the phone sends, in one database. Litestream, used as is, copies each change to a replica within seconds, which is also the backup a migrating deploy waits on (C1620).",
+      "serves": ["database-backed-up"],
+      "witnesses": ["BK2"],
+      "segments": [
+        {
+          "id": "database",
+          "name": "Home's server writes its database, on home's drive. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": ["server:infra/compose/file_host.yml"]
+        },
+        {
+          "id": "replica",
+          "name": "Litestream reads each change and writes the replica, its snapshots and what it lets go after 71 hours, on the same disk. Someone else's, on home.",
+          "owner": "foreign",
+          "on": "home",
+          "paths": [
+            "server:infra/compose/litestream.yml",
+            "server:infra/litestream/litestream.yml"
+          ]
+        },
+        {
+          "id": "watch",
+          "name": "A process of its own asks Litestream every minute whether the replica is current, checks its files, and exports when it last was. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": ["server:apps/servers/file_host/src/backup_watch.rs"]
+        }
+      ],
+      "signals": [
+        {
+          "says": "A deploy with a migration to apply starts Litestream if it is stopped, and refuses when the replica can't catch up within 15 minutes; DeployFailed tells Slack when home started that deploy, and one started by hand says so where it ran. HomeOomKill tells Slack when the kernel kills Litestream for memory.",
+          "status": "live",
+          "ref": "server:apps/servers/file_host/src/migrate.rs"
+        },
+        {
+          "says": "When the replica last held the newest transaction, asked every minute: DatabaseBackupStale and DatabaseBackupUnknown tell Slack within the hour when it stops. They do not see whether a restore works or a file damaged where it lies, and nothing is told while home itself is off.",
+          "status": "live",
+          "ref": "server:infra/prometheus/rules/home.yml"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "database-copy",
+      "name": "Home's database copied to its other disk, hourly",
+      "why": "The database and its backup share one disk, so losing it would lose both, recordings included. A second copy on the other disk is what is left then.",
+      "serves": ["database-backed-up"],
+      "witnesses": ["BK3"],
+      "segments": [
+        {
+          "id": "replica",
+          "name": "Litestream's finished files, on the database's disk: what is copied. Someone else's, on home.",
+          "owner": "foreign",
+          "on": "home",
+          "paths": ["server:infra/compose/litestream.yml"]
+        },
+        {
+          "id": "copy",
+          "name": "A container of its own copies them to the other disk each hour, restores each day's to prove it, lets the old ones go or sets them aside, and writes what it did to a file Prometheus's node exporter reads. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": [
+            "server:infra/database-copy",
+            "server:infra/compose/database-copy.yml"
+          ]
+        }
+      ],
+      "signals": [
+        {
+          "says": "Its age, the last restore that worked and what it takes are on the STORAGE dashboard, and DatabaseCopyStale, DatabaseCopyMissing and DatabaseCopyAside (each copy set aside, by name) tell Slack. They do not see a study session, or a row gone before the next look, that a copy let go was the last to hold, and nothing is told while home itself is off.",
+          "status": "live",
+          "ref": "server:infra/prometheus/rules/home.yml"
         }
       ],
       "checks": []
