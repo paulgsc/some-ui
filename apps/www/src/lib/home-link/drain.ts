@@ -1,7 +1,8 @@
 /**
  * The one drain of what this phone holds to its paired home (LA15,
  * docs/learner-data-authority.md): what changed on this phone
- * since home last held it, in order. Finished sessions are copied as a copy
+ * since home last held it, in order. What the owner removed from the shelf by
+ * hand is removed there first (`./shelf-removals`). Finished sessions are copied as a copy
  * to home copies them (`./sessions`, reading home only to plan), kept shelf
  * items PUT as the shelf sends them (`./shelf`), each finished LeetType
  * session PUT event by event and read back (`./leetype-log`), then Studio's
@@ -64,12 +65,13 @@ import {
   shelfToSend,
 } from "./sent"
 import { causedBy, copyHome, HomeForgotPhoneError } from "./sessions"
-import { emptyReport, endedPart, sendKept } from "./shelf"
+import type { SendReport } from "./shelf"
+import { emptyReport, endedPart, sendKept, withoutReplacing } from "./shelf"
 import type { StudioGoing } from "./studio-log"
 import { sendStudio } from "./studio-log"
 
 /** Why a drain ended short, as `failed`'s `why`. */
-type DrainWhy = "full" | "refused"
+type DrainWhy = "full" | "refused" | "name-taken"
 
 export type DrainPorts = {
   /** This phone's sessions and kept items (`./going`'s `readPhone`). */
@@ -77,6 +79,8 @@ export type DrainPorts = {
     local: ReadonlyArray<SessionRecord>
     kept: ReadonlyArray<Kept>
   }>
+  /** Sends what the owner removed from the shelf by hand (`./shelf-removals`). */
+  sendRemovals: (send: HomeCall, report: SendReport) => Promise<void>
   /** The finished LeetType sessions home lacks under `pairing` (`./going`). */
   logGoing: () => Promise<ReadonlyArray<HomeSession>>
   /** What of Studio's record home lacks under `pairing` (`./going`). */
@@ -168,6 +172,11 @@ export async function drainHome(
   send: HomeCall,
   ports: DrainPorts
 ): Promise<HomeExchanged> {
+  // Before the shelf is read: one removed and kept again since goes after.
+  const removals = emptyReport()
+  await ports.sendRemovals(send, removals)
+  const removalsEnded = endedPart(removals)
+  if (removalsEnded !== null) return removalsEnded
   const { local, kept } = await ports.read()
   let sent: Sent = readSent(ports.storage, ports.pairing)
 
@@ -196,20 +205,30 @@ export async function drainHome(
     })
   }
 
-  // A refusal counts only while its item is still kept here.
+  // What home holds or refused counts only while its item is still kept
+  // here: one removed and kept again is a keep of its own.
   const keys = new Set(kept.map(shelfKeyOf))
   sent = {
     ...sent,
+    shelf: Object.fromEntries(
+      Object.entries(sent.shelf).filter(([key]) => keys.has(key))
+    ),
     refused: Object.fromEntries(
       Object.entries(sent.refused).filter(([key]) => keys.has(key))
     ),
   }
   const shelf = await shelfToSend(kept, sent)
   const report = emptyReport()
-  const held: Record<string, string> = {}
+  const held: Record<string, string> = { ...shelf.held }
   const refused: Record<string, string> = {}
   try {
-    await sendKept(shelf.changed, send, report, (item, answer) => {
+    const free = await withoutReplacing(
+      shelf.changed,
+      shelf.digests,
+      send,
+      report
+    )
+    await sendKept(free, send, report, (item, answer) => {
       const key = shelfKeyOf(item)
       ;(answer === "held" ? held : refused)[key] = shelf.digests[key] ?? ""
     })
@@ -221,9 +240,11 @@ export async function drainHome(
   let short: DrainWhy | null =
     report.full.size > 0
       ? "full"
-      : report.refused + report.other > 0
+      : report.refused + report.other + removals.other > 0
         ? "refused"
-        : null
+        : report.nameTaken > 0
+          ? "name-taken"
+          : null
 
   /**
    * Sends one log's `going`, remembering under `field` what home read back,

@@ -68,18 +68,25 @@ function entry(row: SqlRow): Record<string, string> {
 }
 
 /** A kept item, whole: what the phone's "Send shelf to home" sends. */
-export type Kept = { activity: string; key: string; body: string }
+export type Kept = {
+  activity: string
+  key: string
+  body: string
+  /** When these bytes were kept; kept again after a removal, it moves. */
+  savedAt: string
+}
 
 /** Every item kept on this phone, in a stable order. Reads only. */
 export async function everyKept(db: SqlDriver): Promise<Array<Kept>> {
   const rows = await db.all(
-    "SELECT activity_id, key, body FROM learner_shelf WHERE subject_id = ? ORDER BY activity_id, saved_at, key",
+    "SELECT activity_id, key, body, saved_at FROM learner_shelf WHERE subject_id = ? ORDER BY activity_id, saved_at, key",
     [DEVICE_SUBJECT]
   )
   return rows.map((row) => ({
     activity: text(row, "activity_id"),
     key: text(row, "key"),
     body: text(row, "body"),
+    savedAt: text(row, "saved_at"),
   }))
 }
 

@@ -148,7 +148,8 @@
  *   pairing's id back) × where each note was when it changed (waiting,
  *   held, refused, not copied) × an answer from home heard after the
  *   pairing changed under its run × a record written before this was
- *   noted, first seen paired or unpaired.
+ *   noted, first seen paired or unpaired × each store that lets audio go:
+ *   those that read this record, and the two with a mark of their own.
  * - _Proof:_ `__tests__/model.test.ts` ("HP1": every pairing change from
  *   every holding, a late answer, and an earlier build's record) and
  *   `__tests__/runtime.test.ts` ("HP1": the store follows the pairing it is
@@ -156,7 +157,12 @@
  *   across a relaunch; a word heard late keeps the copy's audio). The desks
  *   read where a take is through `keptIn`
  *   (`lib/takes-desk/__tests__/runtime.test.ts`'s "MIC3" test), so none
- *   another pairing's home holds makes room at a cap.
+ *   another pairing's home holds makes room at a cap. The two stores with a mark
+ *   of their own that a home held a take, Studio's projects and the game
+ *   bites, let its audio go only while this pairing's home holds it, and offer
+ *   it to that home until then (#4300): soundbites' `studio/__tests__/studio.test.ts`
+ *   and `project/__tests__/home.test.ts`, and `lib/game-bites/__tests__/store.test.ts`
+ *   ("HP1").
  * - _Tolerance:_ a record written before HP1 noted no pairing: what it says
  *   home holds is taken as the word of the first pairing this phone is seen
  *   under after it, or, when it is first seen unpaired, kept as no

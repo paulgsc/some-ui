@@ -1,0 +1,19 @@
+{
+  "id": "C2842",
+  "made": "2026-12-23",
+  "by": "owner",
+  "paths": [
+    "some-ui:apps/www/src/lib/shelf-home/index.ts",
+    "some-ui:apps/www/src/lib/home-link/shelf-removals.ts"
+  ],
+  "chose": "The owner (2026-12-23, in the coordinator's session): \"The phone syncing is not a priority that much, meaning I just want it working, so go with the recommendations for all blockers.\" What they had been asked: \"When you remove a saved lesson or round on one phone, should it also be deleted from home and your other phone? I recommend yes\", having been told it would be gone for good and that practice history and recordings wouldn't be touched.",
+  "options": [
+    "Remove it from home and the other phone too, for good (chosen)",
+    "Remove it from the phone it was removed on alone, and home keeps it"
+  ],
+  "gray": "Until now a removal never reached home, which kept the item and its place among twenty, and LA19 kept every delete on home to My data.",
+  "undo": "Record a call that moves this one; have shelf-home's `remove` keep no removal, and drop sendRemovals from the drain.",
+  "refs": [
+    "#4050"
+  ]
+}
