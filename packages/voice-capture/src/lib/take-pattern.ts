@@ -311,14 +311,13 @@ function wordOf(kept: TakeKept, waits: boolean): HomeWord {
  * Where a take is, as every record says it (`@some-ui/core-utils`' table,
  * #4348); null for one on neither this phone nor home, whose row says no
  * place, and for one deleted for good. One whose audio left is never said to
- * be here, or still being checked, whatever `kept` can say of home now.
+ * be here, whatever `kept` can say of home now.
  */
 export function placeOfTake(take: PatternTake): RecordPlace | null {
   const { kept } = take
   if (kept === null || take.deleted !== undefined) return null
   if (isSoundless(take)) return { at: "gone" }
   const away = take.away === true
-  if (away && kept.place === "unknown") return { at: "sent" }
   return placeOf(
     wordOf(kept, take.waits === true),
     !away,

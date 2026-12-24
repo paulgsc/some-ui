@@ -1334,6 +1334,28 @@ describe("createGameBites", () => {
     expect(told).toBe(false)
   })
 
+  it("tells its readers at launch what its shelf says, though the leftovers it brings back read it first (#4348)", async () => {
+    const clock = world()
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    const before = createGameBites({ storage, shelf, ...clock.ports })
+    await before.keep(bite("b1"), new Blob(["x"]))
+    await before.release("b1")
+    await clock.advance(1)
+    expect(await before.letGo(new Set(["b1"]))).toBe(true)
+    // A note whose clear was cut short: recovery reads the shelf for it.
+    storage.map.set("some-ui:game-bites.keeping", JSON.stringify([bite("b1")]))
+    const store = createGameBites({ storage, shelf, ...clock.ports })
+    let told: boolean | null = null
+    store.subscribe(() => {
+      told = store.shelved("b1")
+    })
+    expect(store.shelved("b1")).toBeNull()
+    await vi.waitFor(() => {
+      expect(told).toBe(false)
+    })
+  })
+
   it("HP1: a phone paired anew while the shelf is read lets nothing go on the home before's word", async () => {
     const clock = world()
     const shelf = memoryShelf()

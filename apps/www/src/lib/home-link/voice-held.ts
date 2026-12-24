@@ -85,8 +85,10 @@ export function voiceKept(id: string): TakeKept {
   const state = phoneVoiceHome().getSnapshot()
   if (kept?.from !== state) kept = { from: state, of: keptIn(state) }
   const where = kept.of(id)
-  // Another home's word, or not known to be this one's: no cap may trust it.
-  if (where.place === "home" && !wordStands(state)) return { place: "unknown" }
+  // No cap may trust it: whose word it is isn't known until the pairing is
+  // read, and then it is another home's, so none of this one's.
+  if (where.place === "home" && !wordStands(state))
+    return pairing().kind === "reading" ? { place: "unknown" } : ON_PHONE
   // Home answered it has no sound for it (OHS1), so it isn't held (HLS1).
   if (where.place === "phone" && homeLacksSound(id))
     return { ...where, soundless: true }
@@ -127,10 +129,7 @@ export function homeWord(id: string): HomeWord {
         : { says: "not-yet", until }
     }
     case "unknown": {
-      // Once the pairing is known, what's left is another home's word.
-      return under === "reading"
-        ? { says: "unread" }
-        : { says: "not-yet", until }
+      return { says: "unread" }
     }
     default: {
       return assertNever(kept)

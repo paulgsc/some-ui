@@ -17,7 +17,7 @@ import { reportFailure } from "@some-ui/intent-kit"
 import type { Soundbite } from "@some-ui/soundbites"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import type { BlobShelf, HomeHolds } from "@some-ui/voice-capture"
-import { ON_PHONE, ShelfFullError } from "@some-ui/voice-capture"
+import { ON_PHONE, placeOfTake, ShelfFullError } from "@some-ui/voice-capture"
 import { renderHook } from "@testing-library/react"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 
@@ -598,6 +598,29 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
     expect(voiceKept("v1")).toEqual({ place: "home", since: heard })
     expect(homeWord("v1")).toEqual({ says: "has", since: heard })
+    // Whose word that is waits for the pairing at each launch: checked, not
+    // taken for another home's, whether its sound is still here or not.
+    const at = (): ReadonlyArray<string | undefined> =>
+      [true, false].map(
+        (away) =>
+          placeOfTake({
+            id: "v1",
+            answers: "x",
+            durationMs: 1_000,
+            recordedAt: heard,
+            standing: "current",
+            kept: voiceKept("v1"),
+            ...(away ? { away } : {}),
+          })?.at
+      )
+    fakes.paired = "reading"
+    expect(at()).toEqual(["checking", "checking"])
+    expect(homeWord("v1")).toEqual({ says: "unread" })
+    // Unpaired, before the record follows it: another home's.
+    fakes.paired = "unpaired"
+    expect(at()).toEqual(["sent", "phone"])
+    expect(homeWord("v1")).toEqual({ says: "not-yet", until: "paired" })
+    fakes.paired = "paired"
     // Rust Rounds' notes go home in no lane yet (RR6, #2237).
     expect(voiceKept("rust-rounds-note")).toEqual(ON_PHONE)
   })

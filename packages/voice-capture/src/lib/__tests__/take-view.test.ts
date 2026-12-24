@@ -490,11 +490,13 @@ describe("the take pattern's words", () => {
     ])
   })
 
-  it("never say a take whose sound left is on this phone, or still being checked (LG1, OHS1)", () => {
+  it("never say a take whose sound left is on this phone (LG1, OHS1)", () => {
     const at = (over: Partial<PatternTake>): string | undefined =>
       placeOfTake(taken("t1", "01", { ...over, away: true }))?.at
-    for (const place of ["phone", "going", "refused", "unknown"] as const)
+    for (const place of ["phone", "going", "refused"] as const)
       expect(at({ kept: { place } })).toBe("sent")
+    // What home said of it is still being read: not that home is another.
+    expect(at({ kept: { place: "unknown" } })).toBe("checking")
     expect(at({ kept: { place: "home", since: null } })).toBe("home")
     expect(at({ kept: { place: "home", since: null, soundless: true } })).toBe(
       "gone"
