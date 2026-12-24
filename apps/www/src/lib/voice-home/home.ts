@@ -34,7 +34,9 @@
  *   two with only a refused or let-go note between them, an unreadable
  *   answer ahead of a held note, another hash among held
  *   notes, which failure is reported, a `429` ending it at once, and a
- *   `429` or body-only `422` after a failure reporting the failure.
+ *   `429` or body-only `422` after a failure reporting the failure; and in
+ *   `home-link/__tests__/voice-send.test.ts`, the next run over a port made
+ *   anew, as each run makes it.
  * - _Tolerance:_ two failing notes with no held note between them hold back
  *   the notes behind them for that run, so a home that is down costs one
  *   extra request, not one per note; the order is a page load's, as ITEM1's

@@ -255,7 +255,8 @@ export function eventKeys(
   return keys
 }
 
-/** Step 1. One home fails at keeps waiting only what needs it (ITEM1). */
+/** Step 1. One home fails at keeps waiting only what needs it, or shares a moment
+ * with what does (ITEM1). */
 const sendEvents = (
   keeping: JobsRecordPort,
   send: HomeCall,
