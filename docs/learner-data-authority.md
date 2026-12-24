@@ -489,7 +489,7 @@ declared (checked by reading every call site and by the tests named).
   socket, which native HTTP cannot carry, is LA21's), and, but for the drain
   of what this phone keeps (LA15: aph, the Jobs record, Practice's record,
   Rust Rounds' rounds, whose run also reads home's rounds and their runs
-  back, voice notes, the notes of how each take ended (CK2, one
+  back, voice notes, the notes of how the app was used (CK2, one
   `PUT /app-events/:id` each, `lib/home-link/app-events-send.ts`), through
   `lib/home-link/lanes`, whose voice run also reads,
   by one `GET /voice-notes/on-drive` per 100 waiting takes in
@@ -1455,7 +1455,7 @@ carries after its set-aside marks, the notes their takes name gone before),
 and the rounds pasted in Rust Rounds, whose run also brings
 home's rounds and the runs home recorded back to the phone, RR4b, and then
 the weeks home holds with theirs, which the phone only reads, RR13, and the
-notes of how each take ended, CK2, `app-events.ts`) goes
+notes of how the app was used, CK2, `app-events.ts`) goes
 through one wiring (`lib/home-link/lanes.ts`):
 each declares its lane (its exchange, how its record moves, its sheet's
 counts; `aph.ts`, `jobs.ts`, `practice.ts`, `voice.ts`), and every lane
@@ -1671,19 +1671,25 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   `readDigests`, `fileOutgoing` or `fileNotice` (`lib/jobs/home.ts`) so
   `exchangeJobs` no longer makes it in every run that gets that far; a hunk
   to `lib/home-link/practice.ts` that makes the lane's `revision` or
-  `subscribe` follow anything but the sessions cache, `onKept`, the
-  reflections store (HF3), the asks store (`lib/scene-ask`, HF4),
+  `subscribe` follow anything but the sessions cache, `onKept`, what was
+  removed from the shelf by hand (`onShelfRemoval`, HS3), what home refused of
+  the shelf going again (`shelfAgain`, RFA1), the shop's hunches
+  (`hunchOutbox`, told by `homeVersion` and
+  `onHomeVersion` which version of home runs, RFA1),
+  the reflections store (HF3), the asks store (`lib/scene-ask`, HF4),
   LeetType's answer notes (`leetypeNotesMoved`, HF5) and the soundbites,
   lens record, LeetType's finished sessions, Studio's writes and read
   aloud's kept writes (`koreanWrites`, KH3) as
   `lib/home-link/practice-reads.ts` last read them (HF5, #2425), or that
   drops one of those from it, drops from its waiting count any of the
   sessions, written reflections, asks, notes, lens entries, finished
-  LeetType sessions or Studio sittings and answers home lacks (Studio's
+  LeetType sessions or Studio sittings and answers home lacks, the hunches
+  still to send or the shelf's removals home hasn't answered for (Studio's
   time log read as it is when counted, #2425), or makes its `exchange` anything but
-  `drainHome` over the phone's own ports (`./going`, and `./voice-held`'s
-  `holdNotes`, which only hands the soundbites and LeetType's answer notes
-  how to read what home holds of them, OS1) under the run's `pairing`; a
+  `drainHome` over the phone's own ports (`./going`, the shelf's
+  `sendRemovals`, `hunchOutbox`'s `going` and `answered` (KP4), and `./voice-held`'s `holdNotes`, which only hands the
+  soundbites and LeetType's answer notes how to read what home holds of them,
+  OS1, then `./voice-let-go`'s `letGoHeld`, LG1) under the run's `pairing`; a
   hunk to `lib/home-link/practice-reads.ts` that reads a
   store other than on its watch starting, the soundbites' hand-in or
   change (their store's `subscribe`), Studio's hand-in or a write to its
@@ -1704,12 +1710,16 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   hunk to `lib/home-link/practice.ts` that drops `koreanWrites` from the
   lane's `revision`; or to `lib/leetype-takes` that keeps
   or lets go of a note without moving `leetypeNotesMoved`; a hunk to `lib/home-link/drain.ts` that takes home's copy in,
-  lets a phone session go, lets anything else go but through `letGoHeld`
-  (LA16), `sendStudio` (a sitting's answer home gave back, SFL1) and
-  `letGoHeldPrompts` (LA18), or confirms what home holds
-  (`confirmHeld`), or sends other than through `copyHome`, `sendKept`,
-  `sendLog`, `sendStudio`, `sendReflections` (LA16), `sendPrompts` (LA18),
-  `sendNotes`, `sendLens` and `sendKorean`; a hunk to `lib/home-link/ideas.ts` that sends
+  lets a phone session go, lets anything else go but through its ports
+  `letGoHeld` (the written reflections, LA16), `letGoHeldPrompts` (LA18),
+  `sendStudio` (a sitting's answer home gave back, SFL1),
+  `hunchesAnswered` (a hunch home answered, KP4), `sendRemovals` (a removal
+  home answered, HS3) and `holdNotes` (which ends in `./voice-let-go`'s own
+  `letGoHeld`, LG1), or confirms what home holds
+  (`confirmHeld`), or sends other than through `sendRemovals` (HS3),
+  `copyHome`, `withoutReplacing` (one `GET` of home's shelf, HS3), `sendKept`, `sendLog`, `sendStudio`, `sendReflections` (LA16),
+  `sendPrompts` (LA18), `sendHunches`, `sendNotes`, `sendLens` and
+  `sendKorean`; a hunk to `lib/home-link/ideas.ts` that sends
   anything but one `PUT /ideas/:id` of each bundle `ideasToSend` names,
   counts an idea held on any answer but a `200` that `carriesBack` accepts,
   remembers an answer anywhere but `sent.ideas` under the run's pairing, or
