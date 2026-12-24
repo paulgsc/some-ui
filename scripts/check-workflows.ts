@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Guardrail over .github/: artifact retention and the retention families
-// (CLAUDE.md, "Workflow storage"), inline installs (node-ci-setup), PR
+// (CLAUDE.md, "Workflow storage"), inline installs (node-ci-setup),
+// turbo filters that build a folder's dependents (EXB1), PR
 // commits with the git hooks off (WR1), changesets/action paired with the
 // Changesets CLI's major (CS1), paths-filter negations (CD1), every ui-fit spec run on a PR
 // (UF1), and the RS1 fingerprint and RS2
@@ -27,6 +28,7 @@ import {
   findBuildRecordViolations,
   findCacheViolations,
   findChangesetsPairingViolations,
+  findDependentsFilterViolations,
   findInlineInstallViolations,
   findPathsFilterViolations,
   findPrCommitHookViolations,
@@ -64,6 +66,7 @@ for (const [file, text] of texts) {
   violations.push(...findPrCommitHookViolations(file, text))
   violations.push(...findChangesetsPairingViolations(file, text, cliMajor))
   violations.push(...findInlineInstallViolations(file, text))
+  violations.push(...findDependentsFilterViolations(file, text))
   violations.push(...findPathsFilterViolations(file, text))
 }
 const retentionPath = join(root, RETENTION_FILE)

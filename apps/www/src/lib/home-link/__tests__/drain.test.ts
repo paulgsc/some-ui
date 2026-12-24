@@ -158,11 +158,11 @@ describe("the drain", () => {
   it("sends everything once, then only what changed", async () => {
     const { ports, send, puts, copies } = setup()
     await expect(drainHome(send, ports)).resolves.toEqual({ kind: "synced" })
-    expect(copies).toEqual([["s1", "s2"]])
+    expect(copies).toEqual([["s1"], ["s2"]])
     expect(puts).toEqual(["/shelf/topik/a", "/shelf/leetype/b"])
 
     await drainHome(send, ports)
-    expect(copies).toHaveLength(1)
+    expect(copies).toHaveLength(2)
     expect(puts).toHaveLength(2)
 
     ports.read = (): ReturnType<DrainPorts["read"]> =>
@@ -191,7 +191,8 @@ describe("the drain", () => {
     )
     await drainHome(send, ports)
     await drainHome(send, ports)
-    expect(offered).toEqual([[], ["s1"]])
+    // One copy for each session, s1 and s2, then s1 alone.
+    expect(offered).toEqual([[], [], ["s1"]])
   })
 
   it("sends an item home was too busy for again next time", async () => {
@@ -316,10 +317,7 @@ describe("the drain", () => {
     const { ports, send, copies } = setup({ kept: [] })
     await drainHome(send, ports)
     await drainHome(send, { ...ports, pairing: "pairing-2" })
-    expect(copies).toEqual([
-      ["s1", "s2"],
-      ["s1", "s2"],
-    ])
+    expect(copies).toEqual([["s1"], ["s2"], ["s1"], ["s2"]])
   })
 
   it("ends forgotten when home no longer knows this phone", async () => {
@@ -360,7 +358,7 @@ describe("the drain", () => {
       kind: "failed",
       why: "a session: home answered 404",
     })
-    expect(ports.storage?.getItem(SENT_KEY) ?? null).toBeNull()
+    expect(readSent(ports.storage, PAIRING).sessions).toEqual({})
   })
 })
 
@@ -417,6 +415,72 @@ describe("the drain's LeetType and Studio parts", () => {
       SyncStoppedError
     )
     expect(logPuts(h.calls)).toEqual([])
+  })
+
+  it("STEP1: sends the shelf and LeetType though home fails at a session's copy, and says that failure", async () => {
+    const h = fullHome()
+    const { ports } = setup({
+      kept: [KEPT[0]],
+      log: () => Promise.resolve([leetypeSession("a")]),
+      copy: () =>
+        Promise.resolve({
+          outcome: {
+            kind: "partial",
+            copied: 0,
+            remaining: 1,
+            error: new FileHostResponseError(500, "/sessions", null),
+          },
+          alreadyThere: 0,
+        }),
+    })
+    await expect(drainHome(h.send, ports)).resolves.toEqual({
+      kind: "failed",
+      why: "a session: home answered 500",
+    })
+    expect(h.calls).toContainEqual(["PUT", "/shelf/topik/a"])
+    expect(logPuts(h.calls)).not.toEqual([])
+  })
+
+  it("ITEM1: copies the sessions behind one home fails at, remembers them, and next time copies only that one", async () => {
+    const copies: Array<string> = []
+    const { ports, send } = setup({
+      kept: [],
+      copy: (_, local) => {
+        const [id = ""] = local.map((s) => s.id)
+        copies.push(id)
+        return id === "s1"
+          ? Promise.reject(new FileHostResponseError(500, "/sessions", null))
+          : Promise.resolve(copied(1))
+      },
+    })
+    const failed = { kind: "failed", why: "a session: home answered 500" }
+    expect(await drainHome(send, ports)).toEqual(failed)
+    expect(Object.keys(readSent(ports.storage, PAIRING).sessions)).toEqual([
+      "s2",
+    ])
+    expect(await drainHome(send, ports)).toEqual(failed)
+    expect(copies).toEqual(["s1", "s2", "s1"])
+  })
+
+  it("STEP1: sends the sessions, the shelf and LeetType though home fails at a removal, and says so", async () => {
+    const h = fullHome()
+    const { ports, copies } = setup({
+      local: [session("r1", "t1"), session("r2", "t1")],
+      kept: [KEPT[0]],
+      log: () => Promise.resolve([leetypeSession("a")]),
+    })
+    await expect(
+      drainHome(h.send, {
+        ...ports,
+        sendRemovals: (_send, report) => {
+          report.other += 1
+          return Promise.resolve()
+        },
+      })
+    ).resolves.toEqual({ kind: "failed", why: "refused" })
+    expect(copies).toEqual([["r1"], ["r2"]])
+    expect(h.calls).toContainEqual(["PUT", "/shelf/topik/a"])
+    expect(logPuts(h.calls)).not.toEqual([])
   })
 
   it("sends no LeetType when the shelf ended forgotten or unreachable", async () => {
@@ -881,8 +945,13 @@ describe("the drain's hunches home didn't answer (KP4)", () => {
     })
   })
 
-  it("leaves the rest for the next run on any other answer", async () => {
-    for (const status of [404, 429, 500, 503]) {
+  it("ITEM1: goes past a hunch home fails at, and leaves the rest where home has no route or is busy, never failing the run", async () => {
+    for (const [status, asked] of [
+      [404, 1],
+      [429, 1],
+      [500, 2],
+      [503, 2],
+    ] as const) {
       const answered: Array<ReadonlySet<string>> = []
       const { ports } = setup({
         kept: [],
@@ -893,8 +962,8 @@ describe("the drain's hunches home didn't answer (KP4)", () => {
       })
       const { send, sent } = sending([status])
       expect(await drainHome(send, ports)).toEqual({ kind: "synced" })
-      expect(sent).toHaveLength(1)
-      expect(answered).toEqual([new Set()])
+      expect(sent).toHaveLength(asked)
+      expect(answered.map(({ size }) => size)).toEqual([asked - 1])
     }
   })
 })

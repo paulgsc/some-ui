@@ -32,10 +32,17 @@
  * - `404`: a home that doesn't keep videos yet, so every one waits, said to
  *   the native log once a launch;
  * - `401`: home no longer knows this phone, and the run ends there;
- * - anything else ends the run, each video still waiting.
+ * - anything else leaves that video waiting, the others go (ITEM1, core-utils'
+ *   `each-in-turn`), and home's list is read all the same (STEP1, `steps`).
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
-import { isRecord, jsonOf, unexpectedAnswer } from "@some-ui/core-utils"
+import {
+  createTurns,
+  inSteps,
+  isRecord,
+  jsonOf,
+  unexpectedAnswer,
+} from "@some-ui/core-utils"
 import type {
   HomeVideo,
   StudioKeeping,
@@ -162,8 +169,11 @@ export type VideosPort = {
   readonly listed: (videos: Readonly<Record<string, HomeVideo>>) => void
 }
 
+/** Whose turn it is among the videos. */
+const turns = createTurns(Infinity)
+
 /**
- * Sends each video `port` names, oldest first, then reads home's list while
+ * Sends each video `port` names, oldest first but those home failed at, then reads home's list while
  * any is kept, and says how the run ended.
  */
 export async function sendVideos(
@@ -173,6 +183,7 @@ export async function sendVideos(
   const home = { keepsNone: false }
   const how: KeyedSend<VideoForHome> = {
     what: "a Studio video",
+    turns,
     path: videoPath,
     body: (video) => video.body,
     kept,
@@ -182,10 +193,22 @@ export async function sendVideos(
       untaken(video.key, status)
     },
   }
-  const sent = await sendKeyed(await port.going(), how, send)
-  // A home that keeps no videos yet has no list either.
-  if (sent.kind !== "synced" || home.keepsNone) return sent
-  if (known.videos.length === 0) return { kind: "synced" }
+  const going = await port.going()
+  return inSteps([
+    (): Promise<HomeExchanged> => sendKeyed(going, how, send),
+    async (): Promise<HomeExchanged> =>
+      // A home that keeps no videos yet has no list either.
+      home.keepsNone || known.videos.length === 0
+        ? { kind: "synced" }
+        : readList(port, send),
+  ])
+}
+
+/** Home's list of the videos kept for it, into `port`. */
+async function readList(
+  port: VideosPort,
+  send: HomeCall
+): Promise<HomeExchanged> {
   const list = await send("GET", VIDEOS_PATH)
   if (list.status === 401) return { kind: "forgotten" }
   if (list.status === 404) return { kind: "synced" }

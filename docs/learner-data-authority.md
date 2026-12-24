@@ -1189,14 +1189,14 @@ only from the lane's hook and the scene notes read for home only there
   only `useVoiceHome`'s effect starts, and from the lane's exchange,
   `sendVoice`); the lane's runs are asked for as LA15 says, its
   exchange is `sendVoice` (a copy pass, then `exchangeVoice` over the
-  store's `keeping`, its end read with the pass's by `runEnd`, LA14, then,
+  store's `keeping`, less what another home deleted (DHG1), its end read with the pass's by `runEnd`, LA14, then,
   only once that exchange is `synced`, one `letGoOnHomesWord(send)`, home's
   word on which Studio takes Drive has, HF11, which does not change the
-  run's end, then one `markSetAside(home.marks, send)`, home's set-aside
-  mark for each note let go on the phone that home holds, MIC2, whose end,
-  unless `synced`, is then the run's, read with the pass's by `runEnd`, and
-  only once it is `synced`, one `sendVideos`, Studio's videos kept for home
-  to make, ST33, whose end is then the run's, read the same way), and a copy goes
+  run's end, then, whether or not the exchange failed (STEP1, core-utils'
+  `steps`), one `markSetAside` over the store's `marks`, home's set-aside
+  mark for each note let go on the phone that home holds, MIC2, and one
+  `sendVideos`, Studio's videos kept for home to make, ST33; the run ends as
+  the first of these that failed did, read with the pass's by `runEnd`), and a copy goes
   only once home holds its note. Letting a note
   go where it was recorded never removes its copy, and the drama's draft
   lets a scene note go on home's word only once home holds the ask that
@@ -1289,10 +1289,11 @@ only from the lane's hook and the scene notes read for home only there
   after its audio is read), starts
   `copySoon` from anything but `watchVoiceNotes`, its subscriptions and
   `sendVoice`, or makes `sendVoice` anything but a copy pass, then
-  `exchangeVoice` over `phoneVoiceHome().keeping`, then, only after a
-  `synced` exchange, one `letGoOnHomesWord(send)` and one `markSetAside`
-  over the same store's `marks`, and only after a `synced` `markSetAside`
-  one `sendVideos`, whose ends only `runEnd` may change (so
+  `exchangeVoice` over `phoneVoiceHome().keeping`, less what another home
+  deleted (DHG1), then, only after a
+  `synced` exchange, one `letGoOnHomesWord(send)`, then, however the
+  exchange failed, one `markSetAside` over the same store's `marks` and one
+  `sendVideos`, whose ends only `inSteps` and `runEnd` may change (so
   also one that lets `letGoOnHomesWord` throw, or its outcome reach what
   `sendVoice` returns); one that drops `oweMarks` from `copyAll`, or moves
   it in `letGoHeld` after a store's `letGo`, or has a candidate's `aside`
@@ -1724,7 +1725,7 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   counts an idea held on any answer but a `200` that `carriesBack` accepts,
   remembers an answer anywhere but `sent.ideas` under the run's pairing, or
   lets anything on the phone go; a hunk to `lib/home-link/voice-run.ts`
-  that has `sendVoice` send the ideas before `exchangeVoice` synced, or
+  that has `sendVoice` send the ideas before `exchangeVoice` ended, or
   drops them from its run; a hunk to `lib/home-link/voice.ts` that drops
   the ideas waiting from the lane's `revision` or its waiting count, or
   `ideasMoved` from its `subscribe`; a hunk to `lib/idea-keeping` that has
@@ -1733,7 +1734,7 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   that hands the new idea's screen an ideas store other than
   `sendingStore`'s; a hunk to `lib/home-link/keyed-send.ts` that has
   `sendKeyed` send anything but one `PUT` of each item's `path` and `body`,
-  in order, call `answered` with `held` on any answer but a `200` its
+  in `eachInTurn`'s order, call `answered` with `held` on any answer but a `200` its
   `kept` accepts, or go on past a `401`; a hunk to `lib/home-link/videos.ts`
   that sends anything but one `PUT /studio/videos/:video/queued/:rev` of
   each video `videosToSend` names, with the body its mark keeps
@@ -1744,7 +1745,7 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   (`onStudioKept`), a write to them (their store's `subscribe`) and a run's
   `going`, or lets anything on the phone go; a hunk to
   `lib/home-link/voice-run.ts` that has `sendVoice` send the videos before
-  `markSetAside` synced, or drops them from its run; a hunk to
+  `markSetAside` ended, or drops them from its run; a hunk to
   `lib/home-link/voice.ts` that drops the videos waiting (`videosNow`) from
   the lane's `revision` or its waiting count, or `videosMoved` from its
   `subscribe`; a hunk to `lib/home-link/voice-held.ts` that
@@ -1759,8 +1760,8 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   or its `exchange` anything but `exchangeRustRoundsLane`; a hunk to
   `lib/home-link/rust-kept.ts` that has `exchangeRustRoundsLane` do anything
   but `exchangeRustRounds` over `phoneRounds()` and `phoneWeeks()` (the
-  rounds' exchange, then, once it is synced, the weeks') and, once that is
-  synced, `sendRustKept`, then, once that is synced too, `sendRustSpans`, or
+  rounds' exchange, then the weeks'), then `sendRustKept`, then
+  `sendRustSpans`, each however the one before it failed (STEP1), or
   has `sendRustKept` send anything but, for each
   open week's send `keptGoing` names, held or not, `week-sends`' one
   `GET` of the week's record and at most two `PUT`s after it, the send as it
@@ -1900,21 +1901,25 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   lands. Amended for RR14 (#2689) by reading the kept-for-good part
   (`rust-kept.ts`): one `PUT` per week sent, paste and card-log sitting
   `keptGoing` names that the pairing's `sent` lacks as it is now (a sitting
-  read back by one `GET`), only after the weeks' exchange synced; the
+  read back by one `GET`), only after the weeks' exchange; the
   lane's revision a fingerprint of `roundsTaken` and what `keptGoing` names,
   read only on its watch's moments; and `sendEach` counting home's `201`
   (newly kept) as `200`. Amended for ST26 (b) (#2453) by reading the ideas' part: one
   `PUT` per idea `ideasToSend` names, only inside `sendVoice` after its
-  notes' exchange synced, and the lane's revision and count reading
+  notes' exchange, and the lane's revision and count reading
   `ideasWaiting`, which `ideasMoved` (a Send kept, or home's answer
   remembered) tells. Amended for ST33 (#2591) by reading the videos' part:
   one `PUT` per video `videosToSend` names, its body the mark's DNA, then
   one `GET /studio/videos` while any is known, only inside `sendVoice` after
-  `markSetAside` synced, through `sendKeyed`, which the ideas' part shares;
+  `markSetAside`, through `sendKeyed`, which the ideas' part shares;
   Studio's projects read only on their hand-in, their store's `subscribe`
   and a run's `going`; and the lane's revision and count reading
   `videosWaiting`, which `videosMoved` (a video handed over or read, or
-  home's answer remembered or list read) tells.
+  home's answer remembered or list read) tells. Amended for STEP1 (#4340) by
+  reading each lane of several steps: the same requests in the same order,
+  each step now asked however the one before it failed, but Drive's word,
+  which waits for the notes' exchange to sync, and the Jobs files, which
+  wait for home's record to be read (JR1).
 - _Tolerance:_ Studio's time log tells no one of a write, so a screen
   entered or left in Studio asks for no run, and Practice's waiting count
   shows it from the count's next redraw (#2425). Rust Rounds: a round home

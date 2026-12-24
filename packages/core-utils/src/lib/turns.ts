@@ -20,6 +20,8 @@ export type Turns = {
   readonly asked: (id: string) => void
   /** `id` was had, so the next time it is wanted it is new. */
   readonly had: (id: string) => void
+  /** Whether `id` was asked for and not had. */
+  readonly isWaiting: (id: string) => boolean
 }
 
 export function createTurns(most: number, again: number = most): Turns {
@@ -44,6 +46,7 @@ export function createTurns(most: number, again: number = most): Turns {
     had: (id): void => {
       before.delete(id)
     },
+    isWaiting: (id) => before.has(id),
   }
 }
 

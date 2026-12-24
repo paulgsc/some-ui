@@ -15,6 +15,7 @@ import {
   findBuildRecordViolations,
   findCacheViolations,
   findChangesetsPairingViolations,
+  findDependentsFilterViolations,
   findInlineInstallViolations,
   findPathsFilterViolations,
   findPrCommitHookViolations,
@@ -435,6 +436,41 @@ describe("literalKeyPrefix", () => {
       literalKeyPrefix("pnpm-${{ runner.os }}-${{ hashFiles('x') }}")
     ).toBe("pnpm-")
     expect(literalKeyPrefix("static")).toBe("static")
+  })
+})
+
+describe("findDependentsFilterViolations (EXB1)", () => {
+  it.each([
+    "--filter '...{./extensions/*}' \\",
+    '--filter "...{./${EXTENSION_PATH}}" --concurrency=100%',
+    "--filter=...{./extensions/a}",
+    "--filter '...^{./extensions/*}'",
+    "--filter=..../extensions/*",
+    "-F '...{./extensions/a}'",
+    "'...{./extensions/a}'",
+  ])("reports %s", (filter) => {
+    const text = steps("      - run: |", `          pnpm build ${filter}`)
+    expect(findDependentsFilterViolations(F, text)).toEqual([
+      { kind: "dependentsFilter", file: F, line: 5 },
+    ])
+  })
+
+  it.each([
+    "--filter '{./extensions/*}^...'",
+    "--filter=...[HEAD^1]",
+    "--filter='www^...'",
+    "--filter=www...",
+    "--filter='!./extensions/**'",
+    "--filter='...{./packages/*}[HEAD^1]'",
+    "--filter=www # not '...{./extensions/*}'",
+  ])("accepts %s", (filter) => {
+    const text = steps(`      - run: pnpm build ${filter}`)
+    expect(findDependentsFilterViolations(F, text)).toEqual([])
+  })
+
+  it("reads no comment", () => {
+    const text = steps("      # --filter '...{./extensions/*}'")
+    expect(findDependentsFilterViolations(F, text)).toEqual([])
   })
 })
 

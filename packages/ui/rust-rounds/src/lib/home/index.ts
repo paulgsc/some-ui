@@ -43,13 +43,19 @@ import {
   runOf,
 } from "@rust-rounds/lib/play/held"
 import type { RoundsStore } from "@rust-rounds/lib/play/store"
-import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
+import type { HomeCall, HomeExchanged, ItemEnd } from "@some-ui/core-utils"
 import {
   BUSY,
   canonicalJson,
+  eachInTurn,
+  FORGOTTEN_HERE,
+  inSteps,
+  PASSED,
   readAs,
   turnsByOwner,
   unexpectedAnswer,
+  unexpectedOf,
+  WENT,
 } from "@some-ui/core-utils"
 import { z } from "zod"
 
@@ -65,6 +71,9 @@ export const READS_PER_EXCHANGE = 20
 
 /** Whose turn it is to be read: one home can't give keeps none behind it (TRN1). */
 const turnsOf = turnsByOwner(READS_PER_EXCHANGE)
+
+/** Whose turn it is among the rounds going home (ITEM1). */
+const sendTurnsOf = turnsByOwner(Infinity)
 
 /** What the exchange reads and writes of what plays. */
 export type RoundsHomePort = Pick<RoundsStore, "held" | "hold">
@@ -254,14 +263,35 @@ export async function exchangeRounds(
     return next === now || port.hold(next)
   }
 
-  for (const round of roundsToSend(port.held())) {
-    const answer = await send("PUT", roundPath(round.id), JSON.stringify(round))
-    if (answer.status === 401) return FORGOTTEN
-    const kept = keep((held) => afterSend(held, round.id, answer.status))
-    if (kept === null) return unexpectedAnswer("a round", answer.status)
-    if (!kept) return NOT_KEPT
-  }
+  return inSteps([
+    (): Promise<HomeExchanged> =>
+      eachInTurn(
+        sendTurnsOf(port),
+        roundsToSend(port.held()),
+        ({ id }) => id,
+        async (round): Promise<ItemEnd> => {
+          const { status } = await send(
+            "PUT",
+            roundPath(round.id),
+            JSON.stringify(round)
+          )
+          if (status === 401) return FORGOTTEN_HERE
+          const kept = keep((held) => afterSend(held, round.id, status))
+          if (kept === null) return unexpectedOf("a round", status)
+          if (!kept) return { kind: "ends", ended: NOT_KEPT }
+          return status === 200 || status === 201 ? WENT : PASSED
+        }
+      ),
+    (): Promise<HomeExchanged> => readRounds(port, send, keep),
+  ])
+}
 
+/** What home holds that the phone lacks, kept through `keep`. */
+async function readRounds(
+  port: RoundsHomePort,
+  send: HomeCall,
+  keep: (change: (held: Held) => Held | null) => boolean | null
+): Promise<HomeExchanged> {
   const list = await send("GET", ROUNDS_PATH)
   if (list.status === 401) return FORGOTTEN
   if (list.status !== 200) return unexpectedAnswer("the rounds", list.status)
