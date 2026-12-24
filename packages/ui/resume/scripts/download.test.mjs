@@ -1,14 +1,18 @@
 /**
  * **RDL1: a pinned file whose host asks to be asked later is asked again.**
  *
- * - _Claim:_ `download` tries a file up to three times when the connection
- *   fails, or the host answers 5xx or 429, waiting longer after a 429, and
- *   gives up at once on any other refusal.
+ * - _Claim:_ `download`, and under CI `readPinned`
+ *   (packages/video-render/src/pinned.ts), tries a file up to three times when
+ *   the connection fails, or the host answers 5xx or 429, waiting longer after
+ *   a 429, and gives up at once on any other refusal.
  * - _Family:_ what the host does (no connection, one that breaks off
- *   mid-file, 429, 5xx, another 4xx) × when
- *   it stops doing it (by the last try, never).
- * - _Proof:_ this file, each pair.
- * - _Tolerance:_ a host still answering 429 after 45 s fails the build.
+ *   mid-file, 429, 5xx, another 4xx; for `readPinned`, no answer at all) ×
+ *   when it stops doing it (by the last try, never).
+ * - _Proof:_ this file, and packages/video-render
+ *   `src/__tests__/pinned.test.ts`, each pair.
+ * - _Tolerance:_ a host still answering 429 after 45 s fails the build, or the
+ *   test that reads it. The two CI steps that fetch a promo's data by curl
+ *   ask three times whatever the refusal, a missing file's too.
  */
 import assert from "node:assert/strict"
 import { afterEach, beforeEach, mock, test } from "node:test"

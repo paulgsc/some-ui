@@ -10,8 +10,7 @@
  */
 
 import { expect, test, type Page } from "@playwright/test"
-import { readPinned } from "@some-ui/video-render/node"
-import { NOV_6_WEEK } from "@some-ui/video-render/testing"
+import { NOV_6_WEEK, readPinned } from "@some-ui/video-render/pinned"
 
 import { CALL_STAGE_FIXTURE, servePanelPage } from "./harness"
 

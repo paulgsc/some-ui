@@ -108,7 +108,7 @@ jobs:
           data="$RUNNER_TEMP/promo-data"
           mkdir -p "$data"
           for file in release sample; do
-            curl -fsSL --retry 2 --retry-delay 15 -o "$data/$file.json" \
+            curl -fsSL --retry 2 --retry-delay 15 --retry-all-errors -o "$data/$file.json" \
               "https://raw.githubusercontent.com/paulgsc/testing/853627e77d31499e81d16b3f48d9ae77b3237f46/promo/suspender-ledger/0.3.1/$file.json"
           done
           nix develop .#ci-playwright --command \
