@@ -92,7 +92,12 @@ about it (owner, 2026-10-23):
 2. Home then asks the mailbox to archive it, naming the bytes it holds by their SHA-256
    (`DELETE` with `If-Match`). The mailbox moves the file's metadata into `archived` and drops
    its bytes in one transaction. A file goes only once it has been live for 30 days
-   (`ARCHIVE_MIN_AGE_DAYS`); home's own policy waits longer.
+   (`ARCHIVE_MIN_AGE_DAYS`). Home waits that and an hour for what I said or wrote (`transcript`,
+   `reflection`, `prompt`, `pickup` and the answers in `picked`; `C2934`, my yes of
+   2026-12-23), and its own `MAILBOX_ARCHIVE_DAYS` (90 unless it says otherwise), with the same hour, for the
+   rest. A note on an episode (`feedback`) goes with the rest for now: the routine files it as an
+   issue and home is never told, so home can't say one is about to leave unanswered
+   (`paulgsc/server#1713`, `C2955`).
 3. Reading an archived file answers `410` with when it was archived, and `GET
    /v1/:folder/archived` lists them. When the routine wants one again it asks
    (`PUT /v1/:folder/wanted/:name`). On its next pass (within 15 minutes) home puts the same
@@ -104,7 +109,8 @@ Nothing is deleted for good: the bytes are home's before the mailbox lets them g
 
 A written reflection (`reflection`), a drama prompt (`prompt`), a note on an episode
 (`feedback`) and a take ready for pickup (`pickup`) are archived the same way, except that home lists each folder only once a file it
-put there is old enough, and the routine cannot ask for one back (see "Who may do what"). Home's index is not archived (above, "What it keeps"): home can compute
+put there is old enough, and the routine cannot ask for one back (see "Who may do what"). The answer to a pickup (`picked`)
+goes only once its pickup has (`C2955`), and home answers no ask for one. Home's index is not archived (above, "What it keeps"): home can compute
 the same bytes again from what it keeps. Nor is a snip list (`snips`): it is a capture's
 manifest, which the same commit's capture makes again, and home keeps no copy of what a capture
 can make (owner, 2026-11-21, #3114; `docs/calls/C946.json`). Each list stays live, and no role
