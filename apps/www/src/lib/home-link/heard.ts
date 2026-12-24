@@ -21,13 +21,13 @@
  * `NotHeard`), and the screen stops waiting for the words.
  */
 import type { HomeAnswer } from "@some-ui/core-utils"
-import { readAs } from "@some-ui/core-utils"
+import { BUSY, readAs } from "@some-ui/core-utils"
 import type { HeardAnswer } from "@some-ui/voice-capture"
 import { z } from "zod"
 
 import { homeLink } from "./index"
 import { blockedOf } from "./settle"
-import { answered, BUSY } from "./while-busy"
+import { answered } from "./while-busy"
 
 const Heard = z.object({
   // Other fields home adds are let through unread.

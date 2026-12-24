@@ -10,6 +10,7 @@ import type { Essay, EssayPointAnswer } from "@some-ui/video-render"
 import {
   edited,
   grown as grownBy,
+  once,
   prose as words,
   WORDS_WITH_CODE,
 } from "./grown"
@@ -207,7 +208,7 @@ export function withForks(): Essay {
 }
 
 /** Each text of the sample's question, best, beside and dive scenes, each grown to its limit. */
-export function atTheLimit(): ReadonlyArray<Essay> {
+export const atTheLimit = once((): ReadonlyArray<Essay> => {
   const base = sample()
   const longest = edited(
     base,
@@ -320,4 +321,4 @@ export function atTheLimit(): ReadonlyArray<Essay> {
       })
     }),
   ]
-}
+})

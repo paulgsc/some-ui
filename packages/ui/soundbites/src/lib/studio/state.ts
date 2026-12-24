@@ -7,7 +7,7 @@
 import type { Idea, Look, Review, Voice } from "@some-ui/video-render"
 import type { Paired, RecordingFailure } from "@some-ui/voice-capture"
 import type { Primer } from "@soundbites/lib/journal/primer"
-import type { LetGoChoice } from "@soundbites/lib/project/let-go"
+import type { LetGoStanding } from "@soundbites/lib/project/let-go"
 import type { Note, Project } from "@soundbites/lib/project/model"
 import type { Friction } from "@soundbites/lib/project/store"
 
@@ -184,9 +184,10 @@ export type StudioState = {
   readonly roomBytes: number | null
   /**
    * The owner's choice of when a take home holds leaves the phone, as kept
-   * (`lib/project/let-go.ts`); null until they make it.
+   * (`lib/project/let-go.ts`); null until they make it, `unread` while what
+   * is kept can't be read.
    */
-  readonly letGo: LetGoChoice
+  readonly letGo: LetGoStanding
   /**
    * Whether this phone is paired with home, as the home port last said
    * (ST34): a take not on home yet is going home only on a paired phone, and
@@ -194,6 +195,12 @@ export type StudioState = {
    * says, when a take's place says nothing of home (PO1, #3157).
    */
   readonly paired: Paired
+  /**
+   * Whether the home paired with now holds a take, as the home link last
+   * said (HP1, #4300): one only an earlier home held isn't on home here, and
+   * offers no "Drive has it".
+   */
+  readonly homeHas: (take: string) => boolean
   /**
    * A Done for now's close waiting on the take under way, and every write asked
    * for after it, in order, so none runs ahead of that close.
@@ -225,7 +232,7 @@ export type StudioState = {
  */
 export function initialStudioState(
   open: string | null = null,
-  letGo: LetGoChoice = null
+  letGo: LetGoStanding = null
 ): StudioState {
   return {
     page: "new",
@@ -246,6 +253,8 @@ export function initialStudioState(
     roomBytes: null,
     letGo,
     paired: "unknown",
+    // Until the port says (`takesHome`), what a take's own mark says stands.
+    homeHas: (): boolean => true,
     held: [],
     closed: null,
     filings: [],

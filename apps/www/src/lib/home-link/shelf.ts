@@ -1,9 +1,10 @@
 /**
  * The shelf part of the one drain (`./drain`, LA15): what this phone kept,
  * copied to the paired home's shelf (paulgsc/server `handlers/shelf.rs`),
- * one PUT per item (LA8). Phone to home only: nothing is read back,
- * nothing on home is deleted, and the phone keeps its own: kept items are
- * for studying again, not an archive.
+ * one PUT per item (LA8), and the phone keeps its own: kept items are for
+ * studying again, not an archive. What the owner removed by hand goes before
+ * it (`./shelf-removals`), and what home holds is read back by the shelf
+ * itself (`lib/shelf-home`).
  *
  * Home's answers are counted, never retried: a full shelf (`409`) and a
  * refused item (`422`) are counted and the send goes on; a `401` (home no
@@ -12,6 +13,8 @@
  * going to the background, ends it before the next item.
  */
 import type { HomeAnswer, HomeCall, HomeExchanged } from "@some-ui/core-utils"
+import { readAs } from "@some-ui/core-utils"
+import { z } from "zod"
 
 import { stringFieldOf } from "@/lib/device-backend/common"
 import type { Kept } from "@/lib/device-backend/handlers/shelf"
@@ -45,20 +48,17 @@ export function endedPart(report: EndedReport): HomeExchanged | null {
 }
 
 /**
- * `send`'s answer, or null once the send is over: no answer, home busy
+ * `ask`'s answer, or null once the send is over: no answer, home busy
  * (`429`) or a `401`, each said in `report`. A fault on this phone is
  * thrown as it came.
  */
-export async function answerOrEnd(
-  send: HomeCall,
+export async function answered(
   report: EndedReport,
-  method: "GET" | "PUT",
-  path: string,
-  body?: string
+  ask: () => Promise<HomeAnswer>
 ): Promise<HomeAnswer | null> {
   let answer: HomeAnswer
   try {
-    answer = await send(method, path, body)
+    answer = await ask()
   } catch (error) {
     if (!unanswered(error)) throw error
     report.unreachable = true
@@ -70,6 +70,67 @@ export async function answerOrEnd(
   return null
 }
 
+/** `send`'s answer to a `GET` or a `PUT`, as `answered` reads it. */
+export const answerOrEnd = (
+  send: HomeCall,
+  report: EndedReport,
+  method: "GET" | "PUT",
+  path: string,
+  body?: string
+): Promise<HomeAnswer | null> =>
+  answered(report, () => send(method, path, body))
+
+/** A shelf's list on home (`GET /shelf/:activity`). */
+const LIST = z.object({
+  items: z.array(
+    z.object({ key: z.string(), contentHash: z.string(), savedAt: z.string() })
+  ),
+})
+
+/** What home's shelf for `activity` lists, or null with no list to read: `report` says when that ended the send. */
+export async function listOnHome(
+  send: HomeCall,
+  report: EndedReport,
+  activity: string
+): Promise<z.infer<typeof LIST>["items"] | null> {
+  const answer = await answerOrEnd(send, report, "GET", `/shelf/${activity}`)
+  if (answer?.status !== 200) return null
+  return readAs(LIST, answer.body)?.items ?? null
+}
+
+/**
+ * Of `going`, those that may be PUT without taking the place of something
+ * else another phone keeps on home under the same name (HS3): home holds
+ * nothing under it, or the same bytes. The others stay on this phone, shown
+ * as its own (`report.nameTaken`), and go once the name is free. With no
+ * list to read, none go. LeetType's, which no phone removes or lists, go.
+ */
+export async function withoutReplacing(
+  going: ReadonlyArray<Kept>,
+  digests: Readonly<Record<string, string>>,
+  send: HomeCall,
+  report: SendReport
+): Promise<ReadonlyArray<Kept>> {
+  const shared = going.filter((item) => item.activity === "topik")
+  if (shared.length === 0) return going
+  const rest = going.filter((item) => item.activity !== "topik")
+  const list = await listOnHome(send, report, "topik")
+  if (list === null) {
+    if (report.forgotten || report.unreachable) return []
+    report.other += shared.length
+    return rest
+  }
+  const there = new Map(list.map((item) => [item.key, item.contentHash]))
+  const free = shared.filter((item) => {
+    const held = there.get(item.key)
+    return (
+      held === undefined || held === digests[`topik/${item.key}`].split(" ")[0]
+    )
+  })
+  report.nameTaken = shared.length - free.length
+  return [...free, ...rest]
+}
+
 /** How a send went, item by item; filled as it goes, so a stop keeps it. */
 export type SendReport = EndedReport & {
   sent: number
@@ -79,6 +140,8 @@ export type SendReport = EndedReport & {
   /** Activities whose shelf on home was full, and how many did not fit. */
   full: Map<string, number>
   refused: number
+  /** Kept here, home holding something else of another phone's under the name. */
+  nameTaken: number
   other: number
 }
 
@@ -90,6 +153,7 @@ export function emptyReport(): SendReport {
     unchanged: 0,
     full: new Map(),
     refused: 0,
+    nameTaken: 0,
     other: 0,
     forgotten: false,
     unreachable: false,

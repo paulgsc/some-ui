@@ -90,7 +90,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     phoneOnly: `Practice is only on this phone. ${PAIR}`,
     partly:
       "Some of Practice is on home. New sessions stay on this phone until it is paired again.",
-    footnote: `Finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections and asks for the next scene go to home while the app is open. An ask leaves this phone once home has it. A finished session leaves this phone only when you clear it in Settings, once home has it. ${OFFLINE_SET_WORDS} Your answers to the three quick questions stay on this phone.`,
+    footnote: `Finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections and asks for the next scene go to home while the app is open. An ask, and how you said a Studio sitting went, leave this phone once home has them. A finished session leaves this phone only when you clear it in Settings, once home has it. ${OFFLINE_SET_WORDS} Your answers to the three quick questions stay on this phone.`,
     clash: null,
     unread: null,
   },
@@ -322,6 +322,8 @@ export const REFUSED_RECORDS = {
     episodeNotes: ["note on an episode", "notes on episodes"],
     videos: ["Studio video"],
     spans: ["stretch of work", "stretches of work"],
+    jobs: ["entry in your Jobs record", "entries in your Jobs record"],
+    hunches: ["hunch from the shop", "hunches from the shop"],
   } satisfies Record<RefusedKind, readonly [one: string, many?: string]>,
   notice: (of: ReadonlyArray<readonly [RefusedKind, number]>): string => {
     const what = of.map(([kind, n]) =>
@@ -785,6 +787,14 @@ export function laneView(words: LaneWords, facts: LaneFacts): LaneView {
         "full",
         "Shelf full",
         "Home's shelf is full, so some kept items didn't fit."
+      )
+    }
+    if (last.why === "name-taken") {
+      return show(
+        "kept",
+        "refused",
+        "Not all taken",
+        "Your other phone keeps something else under the same name, so what this phone kept there stays here."
       )
     }
     if (last.why === "refused") {
