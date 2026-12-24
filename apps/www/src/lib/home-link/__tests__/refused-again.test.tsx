@@ -27,10 +27,14 @@ import { NO_STUDIO } from "@/lib/home-link/studio-log"
 const PAIRING = "p1"
 const AT = "2026-11-19T09:40:00.000Z"
 
-const app = vi.hoisted((): { epoch: number; running: string | null } => ({
-  epoch: 43,
-  running: null,
-}))
+const app = vi.hoisted(
+  (): {
+    epoch: number
+    running: string | null
+    /** Who watches each lane's run. */
+    watching: Map<string, Set<() => void>>
+  } => ({ epoch: 43, running: null, watching: new Map() })
+)
 
 vi.mock("@some-ui/intent-kit", async (actual) => ({
   ...(await actual<object>()),
@@ -63,7 +67,11 @@ vi.mock("@/lib/home-link/lanes", async (actual) => ({
   ...(await actual<object>()),
   laneRun: ({ id }: { id: string }): unknown => ({
     getSnapshot: () => ({ running: app.running === id }),
-    subscribe: () => (): void => undefined,
+    subscribe: (heard: () => void): (() => void) => {
+      const watching = app.watching.get(id) ?? new Set()
+      app.watching.set(id, watching.add(heard))
+      return () => void watching.delete(heard)
+    },
   }),
 }))
 
@@ -605,41 +613,111 @@ describe("RFA1: the notes of how the app was used", () => {
     )
   })
 
-  it("wait for their own run to end to be said, and hold back no other notice", async () => {
+  it("are said as their run ends, and stay said while they are sent again, with every other notice", async () => {
     const phone = await launch()
     phone.keepNote()
     phone.keepEvent("e1")
     await phone.hear(43)
     await phone.send.episodeNotes(home(false).send)
-    await phone.send.appEvents(home(false).send)
-    const said = (): string => {
-      render(<phone.Notice />)
-      const text = screen.getByRole("status").textContent
-      cleanup()
-      return text
-    }
-    app.running = "app-events"
+    render(<phone.Notice />)
+    const said = (): string => screen.getByRole("status").textContent
     expect(said()).not.toContain("how the app was used")
-    app.running = null
+    const runs = (running: string | null): void =>
+      act(() => {
+        app.running = running
+        for (const heard of app.watching.get("app-events") ?? []) heard()
+      })
+    runs("app-events")
+    expect(said()).toContain("note")
+    await phone.send.appEvents(home(false).send)
+    runs(null)
+    expect(said()).toContain("how the app was used")
+    runs("app-events")
     expect(said()).toContain("how the app was used")
   })
 
-  it("leave one mark of being told, the present version's, beside the other kinds'", async () => {
+  it("are said and put away as a whole run left them, never part-way through one", async () => {
     const phone = await launch()
     phone.keepNote()
     phone.keepEvent("e1")
-    for (const epoch of [43, 44, 45]) {
-      await phone.hear(epoch)
-      await phone.send.episodeNotes(home(false).send)
-      await phone.send.appEvents(home(false).send)
-      render(<phone.Notice />)
-      fireEvent.click(screen.getByRole("button"))
-      cleanup()
-    }
+    phone.keepEvent("e2")
+    await phone.hear(43)
+    await phone.send.episodeNotes(home(false).send)
+    render(<phone.Notice />)
+    app.running = "app-events"
+    const old = home(false)
+    await phone.send.appEvents((method, path, body) => {
+      if (path.endsWith("/e2")) {
+        // Read again part-way, with one refused, then put away.
+        act(() => {
+          for (const heard of app.watching.get("app-events") ?? []) heard()
+        })
+        expect(screen.getByRole("status").textContent).not.toContain(
+          "how the app was used"
+        )
+        fireEvent.click(screen.getByRole("button"))
+      }
+      return old.send(method, path, body)
+    })
+    app.running = null
+    cleanup()
+    render(<phone.Notice />)
+    expect(screen.getByRole("status").textContent).toMatch(
+      /^Home didn't take 2 notes of how the app was used\./
+    )
+  })
+
+  it("are said whole under another version, though the one before refused the same ones", async () => {
+    const phone = await launch()
+    phone.keepNote()
+    phone.keepEvent("e1")
+    phone.keepEvent("e2")
+    await phone.hear(43)
+    await phone.send.appEvents(home(false).send)
+    render(<phone.Notice />)
+    fireEvent.click(screen.getByRole("button"))
+    const runs = (running: string): void =>
+      act(() => {
+        app.running = running
+        for (const heard of app.watching.get(running) ?? []) heard()
+      })
+    // Another lane runs from before the version is heard till theirs does.
+    runs("voice")
+    await phone.hear(44)
+    await phone.send.episodeNotes(home(false).send)
+    runs("app-events")
+    const old = home(false)
+    await phone.send.appEvents((method, path, body) => {
+      if (path.endsWith("/e2")) fireEvent.click(screen.getByRole("button"))
+      return old.send(method, path, body)
+    })
+    app.running = null
+    cleanup()
+    render(<phone.Notice />)
+    expect(screen.getByRole("status").textContent).toMatch(
+      /^Home didn't take 2 notes of how the app was used\./
+    )
+  })
+
+  it("keep the newest marks of being told, up to the cap, of whatever kind", async () => {
+    const phone = await launch()
+    const { TOLD_CAP } = await import("@/lib/home-link/refused-records")
+    const { rememberSent } = await import("@/lib/home-link/sent")
+    phone.keepNote()
+    await phone.hear(43)
+    await phone.send.episodeNotes(home(false).send)
+    rememberSent(localStorage, phone.memory(), {
+      refusedTold: Object.fromEntries(
+        Array.from({ length: TOLD_CAP }, (_, i) => [`ideas/i${String(i)}`, ""])
+      ),
+    })
+    render(<phone.Notice />)
+    fireEvent.click(screen.getByRole("button"))
     const told = Object.keys(phone.memory().refusedTold)
-    expect(told).toHaveLength(2)
-    expect(told.filter((key) => key.startsWith("appEvents"))).toHaveLength(1)
-    expect(told.filter((key) => key.startsWith("episodeNotes"))).toHaveLength(1)
+    expect(told).toHaveLength(TOLD_CAP)
+    expect(told).not.toContain("ideas/i0")
+    expect(told[0]).toBe("ideas/i1")
+    expect(told.at(-1)).toMatch(/^episodeNotes\//)
   })
 
   it("go again where home was heard as another version while they were sent", async () => {
@@ -682,15 +760,27 @@ describe("RFA1: the notes of how the app was used", () => {
     await phone.hear(43)
     await phone.send.appEvents(home(false).send)
     phone.keepEvent("e2")
-    const counts = (): readonly [number, number | undefined] => {
+    const { runningCounts } = await import("@/lib/home-link/running-counts")
+    /** By Settings, then by the phone's own report to home. */
+    const counts = async (): Promise<unknown> => {
       const { result, unmount } = renderHook(() => phone.events.useCounts())
       const { waiting, refused } = result.current
       unmount()
-      return [waiting, refused.endings]
+      const report = await runningCounts({ kind: "paired", id: PAIRING })
+      return [
+        [waiting, refused.endings],
+        [report.waiting.appEvents ?? 0, report.refused.appEvents ?? 0],
+      ]
     }
-    expect(counts()).toEqual([1, 1])
+    expect(await counts()).toEqual([
+      [1, 1],
+      [1, 1],
+    ])
     await phone.hear(44)
-    expect(counts()).toEqual([2, 0])
+    expect(await counts()).toEqual([
+      [2, 0],
+      [2, 0],
+    ])
   })
 })
 

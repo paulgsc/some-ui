@@ -35,7 +35,9 @@
  *   refused again, none) × the app closed in between or not × another lane's
  *   run writing this record as the version is heard × a shelf item's name
  *   given to another since it was refused (#4343) × a version heard as the
- *   lane's own run goes on, and a phone too full to write it (the app events).
+ *   lane's own run goes on, and a phone too full to write it (the app events)
+ *   × the notice read or put away while their lane runs or not × marks of
+ *   being told up to the cap, or past it.
  * - _Proof:_ `__tests__/refused-again.test.tsx`, `__tests__/app-events.test.ts`
  *   (the app events under another home), and over their own stores
  *   (#4311) `lib/jobs/__tests__/model.test.ts` and
@@ -52,7 +54,10 @@
  *   too full to write an app event's refusal down, the event goes once each
  *   launch to the version that refused it, and to another at the lane's next
  *   run, not at once; and its notice, put away, is back once the app starts
- *   again, or once a first version is heard where none had been.
+ *   again, or once a first version is heard where none had been. The newest
+ *   500 marks of being told are kept (`TOLD_CAP`): a refusal older than those,
+ *   still here, is told again, and with more than 500 still here some are
+ *   each time the app starts.
  *
  * Kept for one pairing (`pairing`, the
  * link's id for it), and for its scope (`scope`, home's address and the
