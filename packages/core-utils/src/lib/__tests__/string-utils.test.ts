@@ -1,5 +1,6 @@
 import {
   canonicalJson,
+  fingerprintOf,
   listed,
   mentionsWord,
   ordinal,
@@ -62,5 +63,14 @@ describe("canonicalJson", () => {
 
   it("leaves undefined members out", () => {
     expect(canonicalJson({ a: 1, b: undefined })).toBe(canonicalJson({ a: 1 }))
+  })
+})
+
+describe("fingerprintOf", () => {
+  it("is one for what says the same, and another for anything else", () => {
+    const of = fingerprintOf({ a: 1, b: ["x"] })
+    expect(fingerprintOf({ b: ["x"], a: 1 })).toBe(of)
+    expect(fingerprintOf({ a: 1, b: ["y"] })).not.toBe(of)
+    expect(of).toMatch(/^17:\d+$/)
   })
 })

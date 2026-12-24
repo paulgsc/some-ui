@@ -135,6 +135,7 @@ vi.mock("@/lib/jobs", () => ({
     subscribe: () => () => undefined,
     keeping: {
       state: () => home.jobs.snapshot?.state,
+      outgoing: () => null,
       answered: (): void => undefined,
       merged: (): boolean => false,
     },

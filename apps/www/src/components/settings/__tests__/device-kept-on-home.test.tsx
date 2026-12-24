@@ -129,6 +129,7 @@ vi.mock("@/lib/jobs", async () => {
           `${String(home.noticeOffered)}:${String(home.noticeAsking)}`
         ),
       subscribe: () => () => undefined,
+      keeping: { outgoing: () => null },
       wantNotice: (kind: string, on: boolean) =>
         home.wanted.push(`${kind}:${String(on)}`),
     }),
@@ -210,21 +211,21 @@ const sendable = (): Array<HTMLButtonElement> =>
 describe("what this phone keeps on home", () => {
   it("says each record is kept on home once paired, and sends nothing", async () => {
     await mount()
-    // Practice's six kinds, aph, the Jobs record and its interview weeks,
-    // voice notes, Studio's ideas, notes on episodes and videos, Rust Rounds' six
+    // Practice's six kinds, aph, the Jobs record, its files and its
+    // interview weeks, voice notes, Studio's ideas, notes on episodes and videos, Rust Rounds' six
     // (weeks sent, pastes, rounds, the card log, what you asked the
     // routine for, the work you timed), how the app was used
     // and Clock's record.
     expect(
       screen.getAllByText(/^Kept on home$|^None on home yet$/)
-    ).toHaveLength(21)
+    ).toHaveLength(22)
     expect(home.sent).toEqual([])
   })
 
   it("says everything is only on this phone while it isn't paired", async () => {
     home.record = null
     await mount()
-    expect(screen.getAllByText(/^Only on this phone$/)).toHaveLength(21)
+    expect(screen.getAllByText(/^Only on this phone$/)).toHaveLength(22)
     expect(sendable()).toEqual([])
     expect(home.sent).toEqual([])
   })

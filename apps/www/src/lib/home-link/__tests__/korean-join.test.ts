@@ -5,7 +5,12 @@
  * does. The orders are topik's (`adapter/read-aloud-home`).
  */
 import type { HomeCall } from "@some-ui/core-utils"
-import { inMemoryStorage, isRecord, jsonOf } from "@some-ui/core-utils"
+import {
+  fingerprintOf,
+  inMemoryStorage,
+  isRecord,
+  jsonOf,
+} from "@some-ui/core-utils"
 import { beforeEach, expect, it, vi } from "vitest"
 
 import { HomeNoAnswerError } from "@/lib/device-backend/native-http/no-answer"
@@ -16,7 +21,7 @@ import {
   koreanJoinAgain,
   koreanJoinDue,
 } from "@/lib/home-link/korean-record"
-import { fingerprintOf, readSent, rememberSent } from "@/lib/home-link/sent"
+import { readSent, rememberSent } from "@/lib/home-link/sent"
 
 import { koreanPorts } from "./korean-ports"
 
