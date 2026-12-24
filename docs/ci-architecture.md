@@ -69,6 +69,9 @@ so every merge re-runs every other open PR (#2823). Three rules follow:
   CI's `draft` job fails the same way, and Pages builds no preview.
   Marking the PR ready for review (`ready_for_review`) runs everything.
 
+CodeQL is outside `pr.yml` and does scan drafts: GitHub's default setup scans every
+push to an open PR, and we found no setting that leaves drafts out. That stays (C2995).
+
 ## Setting up a job
 
 `.github/actions/node-ci-setup` is the one place a workflow installs the
