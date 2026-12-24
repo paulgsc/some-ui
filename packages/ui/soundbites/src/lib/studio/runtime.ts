@@ -114,8 +114,7 @@ export function createStudio(
   ports: StudioPorts,
   open: string | null = null
 ): StudioRuntime {
-  // One that can't be read is none to show as made: any tap makes it anew.
-  const letGo = ports.letGo?.unread() === true ? null : ports.letGo?.read()
+  const letGo = ports.letGo?.unread() === true ? "unread" : ports.letGo?.read()
   let state = initialStudioState(open, letGo ?? null)
   let playback: Playback | null = null
   let listening: Listening | null = null
