@@ -362,6 +362,7 @@ jobs:
               tests/ui-fit/rust-week-fit.spec.ts \
               tests/ui-fit/sign-in-fit.spec.ts \
               tests/ui-fit/takes-fit.spec.ts \
+              tests/ui-fit/wing-bar-fit.spec.ts \
               tests/ui-fit/wings-fit.spec.ts \
               tests/ui-fit/work-tracker-fit.spec.ts || status=$?
 
