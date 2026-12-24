@@ -244,6 +244,8 @@ function studioPorts(
     timeLog: keptTimeLog(inMemoryStorage),
     // Kept as long as the page is: a choice made on Start stays made.
     letGo: keptLetGo(once(inMemoryStorage())),
+    // The home paired with holds what each take says it does.
+    takesHome: { holds: () => true, subscribe: () => () => undefined },
     listener: hearsOnStop,
     ...(now === undefined ? {} : { now }),
   }

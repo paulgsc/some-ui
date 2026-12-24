@@ -15,11 +15,13 @@ import { studioKeeping } from "@/lib/studio-keeping"
 import { takeConveyor } from "@/lib/take-conveyor"
 import type { StationsPort } from "@/lib/take-conveyor/runtime"
 import { phoneVoiceHome } from "@/lib/voice-home"
+import type { VoiceHomePort } from "@/lib/voice-home/home"
 import { exchangeVoice } from "@/lib/voice-home/home"
 import type { AsidePort } from "@/lib/voice-home/model"
 import { NO_PASS, runEnd } from "@/lib/voice-home/model"
 import type { PairingPort } from "@/lib/voice-home/runtime"
 
+import { noteDeleted, withoutDeleted } from "./deleted-here"
 import { phoneEpisodeNotes, sendEpisodeNotes } from "./episode-notes"
 import { phoneIdeas, sendIdeas } from "./ideas"
 import { homeLink, pairing } from "./index"
@@ -132,13 +134,18 @@ export async function sendVoice(
   if (running !== null) await running
   const pass = running === null ? NO_PASS : copyPasses.getSnapshot()
   const home = phoneVoiceHome()
+  // Never one another home deleted for good (DHG1).
+  const keeping: VoiceHomePort = {
+    ...home.keeping,
+    state: () => withoutDeleted(home.keeping.state(), at.pairing),
+  }
   // The takes a failed step left behind: a move of one waits, since home
   // drops a move of a take it doesn't hold, and files one ready for pickup
   // that it hasn't heard was set aside.
   const leftBehind = new Set<string>()
   const notesGo = async (): Promise<HomeExchanged> => {
     const ended = await exchangeVoice(
-      home.keeping,
+      keeping,
       send,
       {
         // Home refuses a take it let go of at a week's close alike (IA2).
@@ -146,7 +153,7 @@ export async function sendVoice(
           letGoRefused(
             send,
             {
-              letGo: letGoDeleted,
+              letGo: (kind, gone) => letGoDeleted(kind, gone, at.pairing),
               // Paired with another home since: this one's word is not its.
               letGoWent: (went) =>
                 letGoWentAtClose(went, () => {
@@ -159,12 +166,15 @@ export async function sendVoice(
             ids
           ),
         ready: readyToLetGo,
+        note: (kind, id) => {
+          noteDeleted(kind, [id], at.pairing)
+        },
         heldBack: home.deletedHeldBack,
       },
       at.pairing
     )
     if (ended.kind === "failed")
-      for (const { id } of home.keeping.state().waiting) leftBehind.add(id)
+      for (const { id } of keeping.state().waiting) leftBehind.add(id)
     return ended
   }
   const marksGo = async (): Promise<HomeExchanged> => {

@@ -580,7 +580,7 @@ export const DELETING = {
   nothing: "Nothing was deleted",
   letting: "Letting this phone's copy go…",
   letFailed:
-    "Home deleted it for good, and this phone couldn't let its own copy go just now.",
+    "Home deleted it for good. This phone couldn't let its own copy go just now, and tries again when you next open the app.",
   kept: (n: number, of: number): string =>
     of === 1
       ? "Home keeps this one, so nothing was deleted, on home or on this phone."

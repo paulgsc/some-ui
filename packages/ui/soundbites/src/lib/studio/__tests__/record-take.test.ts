@@ -8,7 +8,12 @@ import type { ProjectTake } from "@soundbites/lib/project/model"
 import { recordTake } from "@soundbites/lib/studio/view"
 import { describe, expect, it } from "vitest"
 
-const IDLE = { activity: { kind: "idle" }, paired: "paired" } as const
+const homeHas = (): boolean => true
+const IDLE = {
+  activity: { kind: "idle" },
+  paired: "paired",
+  homeHas,
+} as const
 
 function take(over: Partial<ProjectTake> = {}): ProjectTake {
   return {
@@ -57,6 +62,13 @@ describe("recordTake", () => {
       place: "home",
       since: null,
     })
+    // A home held it once, and the one paired with now doesn't (HP1, #4300).
+    expect(
+      recordTake(
+        { ...IDLE, homeHas: (): boolean => false },
+        { take: take({ keptBy: ["home"], onPhone: true }) }
+      ).row?.take.kept
+    ).toEqual({ place: "going" })
     // Carried in without its audio, and home doesn't hold it.
     expect(kept({ keptBy: [], onPhone: false })).toBeNull()
   })
@@ -69,6 +81,7 @@ describe("recordTake", () => {
     const playing = {
       activity: { kind: "playing", take: "t1", seq: 1 },
       paired: "paired",
+      homeHas,
     } as const
     expect(recordTake(playing, { take: take() }).row).toMatchObject({
       playing: true,
@@ -100,6 +113,7 @@ describe("recordTake", () => {
         project: "p",
       },
       paired: "paired",
+      homeHas,
     } as const
     expect(recordTake(recording, { take: null }).button).toEqual({
       kind: "recording",

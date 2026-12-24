@@ -11,7 +11,9 @@
  * A request that fails on the way ends the run there: the notes answered
  * before it keep their answers, and those after it were not sent. `settle`
  * hears the answers inside the run, before the link frees, so the phone
- * lets its own copies go before any drain run could send one again.
+ * lets its own copies go before any drain run could send one again; and
+ * `heard` hears each as it comes, so an app closed part way keeps what home
+ * had answered.
  *
  * It also sends My data's let-go of an episode of a feed (`FEEDS`; ST38,
  * #2661; FEED4; paulgsc/server `DELETE /feeds/:feed/videos/:key/video` and
@@ -27,7 +29,7 @@ import type { HomeAnswer } from "@some-ui/core-utils"
 
 import type { Feed } from "@/lib/call-videos/model"
 
-import { homeLink } from "./index"
+import { homeLink, pairing } from "./index"
 import type { Run } from "./model"
 import { answered } from "./while-busy"
 
@@ -62,7 +64,12 @@ export type DeleteAsked =
  */
 export async function deleteNotes(
   ids: ReadonlyArray<string>,
-  settle: (asked: DeleteAsked) => Promise<void>
+  settle: (asked: DeleteAsked) => Promise<void>,
+  /**
+   * Told each note's answer as it comes, before the next is asked, and the
+   * pairing it was asked under: the phone can be paired anew since (DHG1).
+   */
+  heard: (id: string, answer: HomeAnswer, under: string | null) => void
 ): Promise<DeleteAsked> {
   let said: DeleteAsked | null = null
   const say = async (asked: DeleteAsked): Promise<DeleteAsked> => {
@@ -76,7 +83,10 @@ export async function deleteNotes(
       const answers: Array<NoteAnswer> = []
       for (const id of ids) {
         try {
-          answers.push({ id, answer: await send("DELETE", deletePath(id)) })
+          const now = pairing()
+          const answer = await send("DELETE", deletePath(id))
+          heard(id, answer, now.kind === "paired" ? now.id : null)
+          answers.push({ id, answer })
         } catch (error) {
           if (answers.length === 0) throw error
           break

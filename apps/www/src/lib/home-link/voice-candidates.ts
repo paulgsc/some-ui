@@ -31,6 +31,8 @@ import { studioKeeping } from "@/lib/studio-keeping"
 import type { VoiceOut } from "@/lib/voice-home/model"
 import type { StraightNote } from "@/lib/voice-home/runtime"
 
+import { deletedElsewhere } from "./deleted-here"
+import { pairing } from "./index"
 import { servesNow } from "./serves-now"
 import {
   asideAt,
@@ -135,7 +137,13 @@ async function readStudio(): Promise<void> {
 }
 
 export function candidates(): Array<Candidate> {
-  return listed(studioTakes, soundbites)
+  const all = listed(studioTakes, soundbites)
+  // One another home deleted for good is not offered to this one (DHG1).
+  const now = pairing()
+  const deleted = deletedElsewhere(now.kind === "paired" ? now.id : null)
+  return deleted.size === 0
+    ? all
+    : all.filter(({ note }) => !deleted.has(note.id))
 }
 
 /**
@@ -182,7 +190,7 @@ function listed(
     audio: (): Promise<Blob | null> => sceneNotes.audio(kept.id),
   }))
   const bites = phoneGameBites()
-  const game = bites.ready().map((bite) => ({
+  const game = [...bites.ready(), ...bites.owed()].map((bite) => ({
     note: gameNote(bite),
     audio: (): Promise<Blob | null> => bites.audio(bite.id),
   }))
