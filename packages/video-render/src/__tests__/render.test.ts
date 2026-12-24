@@ -779,6 +779,26 @@ describe("render", () => {
       },
       { workDir: "work-b7", out: "out-b7/video.mp4" }
     )
+    // A scene whose words aren't captioned (C2965) asks for none.
+    const silent: Array<string> = []
+    await render(
+      {
+        ...withLayers,
+        shots: withLayers.shots.map((s) => ({ ...s, captioned: false })),
+      },
+      series(),
+      {
+        ...ports,
+        checkBurnIns: (requests) => {
+          silent.push(...requests.map((r) => r.kind))
+          return Promise.resolve(["refused, to stop here"])
+        },
+        recordBurnIn: () => Promise.reject(new Error("nothing records")),
+      },
+      { workDir: "work-b8", out: "out-b8/video.mp4" }
+    )
+    expect(silent).toContain("headline")
+    expect(silent).not.toContain("captions")
     const mochi = { name: "Mochi", whose: "owner" }
     expect(asked2).toEqual([
       {

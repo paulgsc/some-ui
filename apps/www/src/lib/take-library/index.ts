@@ -18,11 +18,17 @@
  */
 import type { Keeps, RecordPlace } from "@some-ui/core-utils"
 import { placeOf } from "@some-ui/core-utils"
-import type { LibraryOnPhone, PhoneTake, TakesHome } from "@some-ui/soundbites"
+import type {
+  LibraryNoted,
+  LibraryOnPhone,
+  PhoneTake,
+  TakesHome,
+} from "@some-ui/soundbites"
 
 import { phoneGameBites } from "@/lib/game-bites"
 import { hearAgainHome } from "@/lib/hear-again"
 import { homeLacksSound, onHomeSound } from "@/lib/home-link/home-sound"
+import { soundbiteNotes } from "@/lib/home-link/soundbite-notes"
 import { askTakes } from "@/lib/home-link/takes-read"
 import { askAudio } from "@/lib/home-link/voice-audio"
 import { recordingsOnPhone } from "@/lib/home-link/voice-candidates"
@@ -52,6 +58,9 @@ export const takesHome: TakesHome = {
   audio: (id) => askAudio(id),
   hearAgain: hearAgainHome,
 }
+
+/** What a phone noted beside each soundbite home lists (HS5). */
+export const soundbitesNoted: LibraryNoted = soundbiteNotes()
 
 const NONE: ReadonlyArray<PhoneTake> = []
 

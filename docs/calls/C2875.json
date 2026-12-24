@@ -1,0 +1,21 @@
+{
+  "id": "C2875",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/tenant/sessions-copy/index.ts",
+    "some-ui:apps/www/src/lib/session-reflection/read-here.ts",
+    "some-ui:apps/www/src/components/reflection/elsewhere.tsx"
+  ],
+  "chose": "From now on a study session goes home under the id its phone gave it, where home gave each copy an id of its own before, so a reflection typed on one phone finds its session on the other. Where that id is taken, the session goes under a fresh one, as before: another account on the same home holds it, or this one holds a session under it that went on differently, as a phone set up from another's backup can make. That one is never written over. When two phones set up from one backup finish the same session, the first to reach home takes its id, and the second to send shows only its own finish, though home keeps both (#4315). A session shown on both phones has one name on both, so what each counts of it (C2927) goes home under that name too: the later of the two is home's latest, and home keeps each version. A session copied before keeps the copy it has. Its reflections name an id only its own phone knows, so on another phone they are read in one place of their own, Reflections on other sessions, on the study list.",
+  "options": [
+    "The session's own id from now on, and older reflections in a place of their own (chosen)",
+    "Match older reflections to a session by when each was said",
+    "Send the session's home id with each reflection, a server change that leaves the ones sent already as they are"
+  ],
+  "gray": "No ruling says how a reflection from another phone finds its session. Matching by time would mostly be right and sometimes put the owner's words under the wrong session, without saying so.",
+  "undo": "Record a call that moves this one: have copySessionsTo name a fresh id again. Sessions copied under their own id keep it.",
+  "refs": [
+    "#4050"
+  ]
+}

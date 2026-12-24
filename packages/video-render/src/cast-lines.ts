@@ -1,7 +1,8 @@
 /**
  * How each of the cast is while one line of a conversation essay is said:
- * who speaks, what each feels, and what the owner's own take is said from
- * behind (#3659).
+ * who speaks, what each feels, and how Mochi is drawn while the owner's own
+ * take plays, never for a copy of their voice (C2958): in the water with the
+ * tank, or behind its genre's cover where there is one (#3659).
  *
  * Promise HCV1 (`__tests__/cast-lines.test.ts`): Mochi stands behind a cover
  * exactly while the owner's own take plays in a genre that has one
@@ -11,7 +12,11 @@
 
 import type { Genre } from "@some-ui/styles/brand/genres"
 import type { EmotionOf, HostCharacter } from "@some-ui/styles/brand/host"
-import { coverOf, type Cover } from "@some-ui/styles/brand/host-role"
+import {
+  coverOf,
+  type Cover,
+  type RoleOf,
+} from "@some-ui/styles/brand/host-role"
 
 /**
  * Whose voice a line is in: the owner's own take, a copy of their voice, Tin
@@ -28,12 +33,24 @@ export const SAID_BY = {
   other: null,
 } as const satisfies Readonly<Record<CastVoice, HostCharacter | null>>
 
+/**
+ * Whether the words of a line in each voice are drawn (C2965): Tin Bird's are
+ * not, since it is clear without them; its key phrase is a card instead.
+ */
+export const CAPTIONED = {
+  owner: true,
+  copy: true,
+  agent: false,
+  other: true,
+} as const satisfies Readonly<Record<CastVoice, boolean>>
+
 /** One of the cast while a line is said, but its framing and its words. */
 type During<C extends HostCharacter> = {
   readonly character: C
   readonly speaking: boolean
   readonly emotion: EmotionOf<C>
   readonly cover?: Cover
+  readonly role?: RoleOf<C>
 }
 
 /** The cast while a line in `voice` is said, in a video of `genre`. */
@@ -43,13 +60,14 @@ export function castDuring(
   genre: Genre
 ): readonly [During<"mochi">, During<"tin-owlet">] {
   const by = SAID_BY[voice]
-  const cover = voice === "owner" ? coverOf(genre) : null
+  const cover = coverOf(genre)
+  const own = cover === null ? { role: "diver" as const } : { cover }
   return [
     {
       character: "mochi",
       speaking: by === "mochi",
       emotion: asking ? "question" : by === "mochi" ? "neutral" : "curious",
-      ...(cover === null ? {} : { cover }),
+      ...(voice === "owner" ? own : {}),
     },
     {
       character: "tin-owlet",

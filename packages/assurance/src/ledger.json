@@ -5445,6 +5445,10 @@
       "why": "Mood events in and out; each write answers with what it kept."
     },
     {
+      "module": "phone",
+      "why": "A paired phone tells home how it is running (some-ui#4345): each write answers with whether home kept it, written over the one before."
+    },
+    {
       "module": "phrases",
       "why": "Looks a hunch's words up in home's meaning index (KP4, paulgsc/server#1261); the answer is the outcome: the phrases that do it, or that home kept the hunch in the same request."
     },
@@ -5937,6 +5941,19 @@
       "class": "record",
       "growth": "bounded: REFLECTION_AUDIO_MAX_BYTES = 20 x 240,000 = 4,800,000 B of spoken reflections' audio home doesn't hold; a take past it is refused (the reflection-voice budget, #2265). The reflections list beside it has no cap of its own since HF3: the offline set is the newest REFLECTION_LIMIT = 20, and past them only the written ones home does not hold (LA16).",
       "horizon": "a written reflection past the offline set goes once home holds it (LA16); a spoken one's audio leaves once home holds it, the reflection staying and playing from home (LG1, some-ui#4276), or when its person lets it go from the hand-off, asked first; a row's Let go sets it aside, kept (D3, MIC5), and an export is a copy",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:reflections-home-copy",
+      "class": "cache",
+      "growth": "bounded: the written reflections home holds that this phone lacks (HOME-STATE HS5, some-ui#4050; lib/home-link/reflections-copy over lib/home-link/home-copy, localStorage some-ui:reflections-home-copy), never this phone's own nor one let go here, each as home gave it (GET /routine/reflections, its newest 1,000 a read); at most 512 KiB of JSON (`COPIES.reflections`), the ones said longest ago let go past it.",
+      "horizon": "grows by what home gives until the byte bound; what it lets go stays on home; gone whole when anything else the phone keeps has no other room",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:reflections-let-go",
+      "class": "record",
+      "growth": "bounded: LET_GO_KEPT = 1,000 of the written reflections its person let go on this phone, each its id and when it was said, about 85 bytes, never its text (`some-ui:reflections-let-go`), so home's copy doesn't bring it back here (C2877). Past them the one said longest ago is forgotten: home gives its newest 1,000 (REFLECTIONS_LISTED), so that one could show again only where some of the 1,000 never reached this home, and be let go again.",
       "family": "what-is-kept"
     },
     {
@@ -6436,6 +6453,13 @@
       "growth": "bounded: at most MAX_LEASES_PER_SUBJECT = 16 contexts per subject; a renewal upserts observed_at, a 17th context trims the oldest.",
       "horizon": "no time horizon (freshness is computed at read); trimmed to the 16 newest contexts per subject by PresenceLeaseRepository::observe",
       "family": "study-nudge"
+    },
+    {
+      "store": "server:phone_running",
+      "class": "telemetry",
+      "growth": "bounded: one row per paired phone, at most MAX_PHONES_PER_SUBJECT = 16 per account (some-ui#4345): how the phone is running, as it last told home by PUT /phone/running. A few hundred bytes (the app's build and when it was made, names and numbers), at most BODY_CEILING = 32 KiB, written over by the phone's next report, and the UTC day it last changed; never a word, id or title of a record.",
+      "horizon": "leaves with its pairing, however that ends, and with the account",
+      "family": "what-is-kept"
     },
     {
       "store": "server:push_subscriptions",
@@ -8703,7 +8727,9 @@
             "some-ui:apps/www/src/lib/home-link/round-log-copy.ts",
             "some-ui:apps/www/src/lib/home-link/work-weeks-copy.ts",
             "some-ui:apps/www/src/lib/study-sessions/home.ts",
-            "some-ui:apps/www/src/lib/shelf-home/index.ts"
+            "some-ui:apps/www/src/lib/shelf-home/index.ts",
+            "some-ui:apps/www/src/lib/home-link/reflections-copy.ts",
+            "some-ui:apps/www/src/lib/home-link/soundbite-notes.ts"
           ]
         },
         {

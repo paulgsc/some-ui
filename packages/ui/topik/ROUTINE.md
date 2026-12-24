@@ -607,7 +607,7 @@ answered.
 D1. List the mailbox's `opened` folder as 2a says (live items only), then read
 the newest file (the highest `seq`) with `GET "$JOBS_MAILBOX_URL/v1/opened/items/<name>"`:
 `{"schema":"some-ui.routine-opened/1","opened":["scene/<name>","drama/<name>",...],"at":...}`.
-These are the lessons the phone had opened when home filed it.
+These are the lessons of the last 30 days any of the learner's phones had opened when home filed it.
 
 D2. List the mailbox's `scene` and `drama` folders (live items, paged as 2a
 says). A lesson is unopened when it was put in the last 30 days (its `putAt`)

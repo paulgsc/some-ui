@@ -14,6 +14,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { openDeviceBackend } from "@/lib/device-backend/backend"
 import { everyCached, shelfCache } from "@/lib/device-backend/shelf-cache"
 import { koreanGoing, shelfOnPhone } from "@/lib/home-link/going"
+import type * as HomeLinkModule from "@/lib/home-link/index"
 import { joinKorean, koreanJoinAgain } from "@/lib/home-link/korean-record"
 import { emptyLogReport } from "@/lib/home-link/leetype-log"
 import { practiceLane } from "@/lib/home-link/practice"
@@ -53,19 +54,23 @@ vi.mock("@/lib/tenant/queries", async (original): Promise<object> => ({
   ...(await original<object>()),
   sessionsRepository: { list: () => Promise.resolve([]) },
 }))
-vi.mock("@/lib/home-link/index", async (original): Promise<object> => ({
-  ...(await original<object>()),
-  homeLink: (): unknown => ({
-    subscribe: (listener: () => void): (() => void) => {
-      opened.link.add(listener)
-      return (): void => {
-        opened.link.delete(listener)
-      }
-    },
-  }),
-  pairing: (): unknown => PAIRED,
-  usePairing: (): unknown => PAIRED,
-}))
+vi.mock("@/lib/home-link/index", async (original): Promise<object> => {
+  const real = await original<typeof HomeLinkModule>()
+  return {
+    ...real,
+    homeLink: (): unknown => ({
+      ...real.homeLink(),
+      subscribe: (listener: () => void): (() => void) => {
+        opened.link.add(listener)
+        return (): void => {
+          opened.link.delete(listener)
+        }
+      },
+    }),
+    pairing: (): unknown => PAIRED,
+    usePairing: (): unknown => PAIRED,
+  }
+})
 
 let backend: Awaited<ReturnType<typeof openDeviceBackend>>
 let stop: () => void

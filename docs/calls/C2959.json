@@ -1,0 +1,26 @@
+{
+  "id": "C2959",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-render/src/cast-lines.ts",
+    "some-ui:apps/www/tests/record/conversation-script.ts",
+    "some-ui:apps/www/tests/record/explainer.ts",
+    "some-ui:packages/video-render/essay-voice/essay_voice.py",
+    "some-ui:docs/conversation-essays.md"
+  ],
+  "moves": "C2742",
+  "chose": "How C2958 is wired. The script already says whose voice a line is in, so it gains no field: a `mo` turn plays one of the owner's own takes and draws Mochi as the diver, and an `sp` line in an explainer is the copy of their voice and draws the everyday Mochi. A genre with a cover of its own keeps it for their takes, so a sports essay keeps C1674's tackling dummy (the owner was told of that default and has not changed it). It moves C2742, where a take was said from behind the dummy and made a guide's `sp` lines the agent's: one script may now hold both voices, since an explainer's `sp` lines stay the copy's when a take is in it, and `record:explainer` plays takes (`--takes`), hearing each itself.",
+  "options": [
+    "decided by the turn's kind, which the script already has (chosen)",
+    "a voice field on every line of the script; rejected: it would say again what `who` says, and the two could disagree",
+    "the water for every genre, the dummy retired; rejected: C1674 is the owner's own pick for sports"
+  ],
+  "gray": "The owner chose the pairing, not what decides it, nor what a sports essay does; no check settles either.",
+  "undo": "Record a call that moves this one: have `castDuring` give the owner's own take no role in a genre with no cover, and restore the rule that a take makes `sp` the agent's sparrow.",
+  "refs": [
+    "#4177",
+    "#4225",
+    "#3659"
+  ]
+}

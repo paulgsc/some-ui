@@ -68,6 +68,22 @@ describe("the badges a video showed before each scene", () => {
     ).toEqual([[], [], ["gap"]])
   })
 
+  it("count a held card's badge as finished in the scene its reveal ends in (C2966)", () => {
+    const held = { ...badge("gap"), fromMs: 2800 }
+    const cut = parsed(
+      cutList([
+        long("S1", [badge("gap")]),
+        long("S2", [held]),
+        long("S3", [badge("gap")]),
+      ])
+    )
+    // 2.8 s in S1 and 0.5 s more in S2 make its 3.3 s.
+    const after = (s2: number): unknown =>
+      withBadgesSeen(cut.shots, [2800, s2, 3300])[2]?.[0]?.params["badgesSeen"]
+    expect(after(499)).toEqual([])
+    expect(after(500)).toEqual(["gap"])
+  })
+
   it("count a card item's badge from the item's own time, for every interleaving with the scene's length", () => {
     const { leadMs, gapMs, revealMs } = BADGE_TIMING
     // Three items, each either at its default time or given one; the scene

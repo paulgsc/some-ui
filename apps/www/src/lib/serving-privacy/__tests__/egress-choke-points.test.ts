@@ -339,7 +339,8 @@ const KEEPERS = new Set([
   "lib/home-link/game-schedule.ts",
   // C2253: Clock's read of every phone's signals (the alarm).
   "lib/home-link/clock-read.ts",
-  // HS4: LeetType's and Rust Rounds' cards' sessions, from every phone.
+  // HS4, HS5: LeetType's and Rust Rounds' cards' sessions, the written
+  // reflections and the soundbites' notes, from every phone.
   "lib/home-link/logs-read.ts",
   // C2840: the study screens' read of every phone's finished sessions.
   "lib/home-link/sessions-read.ts",
@@ -383,13 +384,15 @@ const SCHEDULE_SENDS = [['"GET"', '"/games/schedule"']]
 const SIGNALS_READ = "lib/home-link/clock-read.ts"
 const SIGNALS_SENDS = [['"GET"', "`/clock/records?${query}`"]]
 
-/** HS4: the sessions every phone sent of two logs, and the requests it may send. */
+/** HS4, HS5: the logs every phone sent, and the requests it may send. */
 const LOGS_READ = "lib/home-link/logs-read.ts"
 const LOGS_SENDS = [
   ['"GET"', '"/leetype/sessions"'],
   ['"GET"', "sessionPath(session)"],
   ['"GET"', '"/rust-round-log/sessions"'],
   ['"GET"', "sittingPath(id)"],
+  ['"GET"', '"/routine/reflections"'],
+  ['"GET"', '"/study-notes/soundbite"'],
 ]
 
 /** C2842: Korean's shelf on home, and the requests it may send. */
@@ -1287,7 +1290,7 @@ describe("LA8: the phone reaches home through one module", () => {
     expect(readers).toEqual(["lib/clock/home-records.ts"])
   })
 
-  it("sends nothing for the logs other phones played but a GET of each list and of a session it names, and only each log's copy asks it (HS4)", () => {
+  it("sends nothing for the logs other phones sent but a GET of each and of a session it names, and only each log's reader asks it (HS4, HS5)", () => {
     expect(sendCalls(LOGS_READ, read(LOGS_READ))).toEqual(LOGS_SENDS)
     const readers = sourceFiles()
       .filter((f) => !isTestFile(f))
@@ -1296,7 +1299,9 @@ describe("LA8: the phone reaches home through one module", () => {
       )
     expect(readers.sort()).toEqual([
       "lib/home-link/leetype-copy.ts",
+      "lib/home-link/reflections-copy.ts",
       "lib/home-link/round-log-copy.ts",
+      "lib/home-link/soundbite-notes.ts",
     ])
   })
 

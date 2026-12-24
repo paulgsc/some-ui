@@ -32,6 +32,8 @@ const HELD: HeldRuns = {
       nextBy: null,
     },
   ],
+  listed: new Set(),
+  opened: new Set(),
   lookedAt: RAN,
 }
 

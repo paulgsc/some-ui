@@ -63,6 +63,9 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   [`${COPY_KEYS}#COPIES.shelf`]: COPY,
   "apps/www/src/lib/device-backend/shelf-cache/index.ts#CACHE_MAX_BYTES": COPY,
   [`${COPY_KEYS}#COPIES.episodeNotes`]: COPY,
+  [`${COPY_KEYS}#COPIES.reflections`]: COPY,
+  "apps/www/src/lib/session-reflection/index.ts#LET_GO_KEPT":
+    "How many written reflections let go here the phone remembers by id, so home's copy doesn't bring them back (C2877): never the record, which home keeps.",
   "apps/www/src/lib/clock/record.ts#WORD_MAX":
     "Home's own bound on one word of a Clock record (paulgsc/server MAX_WORD_UNITS): an id, a mode's path, and a mode's name, said by the refusal that meets it (MODE_WORDS, long-name). A bound on one word, not on how much is kept.",
   "apps/www/src/lib/clock/mode-basket.ts#RING_MAX":
