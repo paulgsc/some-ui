@@ -42,9 +42,6 @@ const WEEK_READS = 3
 
 let heardOpen: OpenSpan | null | undefined
 const listeners = new Set<() => void>()
-const tellReaders = (): void => {
-  for (const listener of listeners) listener()
-}
 
 /** The span home holds open, once a run heard it with nothing waiting. */
 export const spansOpenAtHome = (): OpenSpan | null | undefined => heardOpen
@@ -172,8 +169,6 @@ export async function sendRustSpans(
       rememberSent(storage, readSent(storage, pairing), { rustSpans: said })
     }
     keepHomeWeeks(storage, pairing, done.weeks)
-    // Said here too: the run may end before what is open is known.
-    if (Object.keys(done.weeks).length > 0) tellReaders()
     return done
   }
 
@@ -185,17 +180,23 @@ export async function sendRustSpans(
   const weeks = weeksToRead(events, orAgain, current)
   const offered = events.filter((event) => again(eventKey(event)))
   let isFree = false
-  if (offered.length > 0) {
-    const { exchanged, open } = await run(() => "held", weeks.slice(0, 1))
-    if (exchanged.kind === "forgotten") return exchanged
-    // Unread, `open` is undefined: only what is new goes. One of its own left
-    // open is what a close still to go is for.
-    isFree = open === null || offered.some((event) => event.id === open?.id)
+  try {
+    if (offered.length > 0) {
+      const { exchanged, open } = await run(() => "held", weeks.slice(0, 1))
+      if (exchanged.kind === "forgotten") return exchanged
+      // Unread, `open` is undefined: only what is new goes. One of its own left
+      // open is what a close still to go is for.
+      isFree = open === null || offered.some((event) => event.id === open?.id)
+    }
+    const done = await run(isFree ? orAgain : atHome, weeks)
+    heardOpen = done.open
+    return done.exchanged
+  } finally {
+    // Told once, however the run ends, and only with what is open known: told
+    // between a start held and that, the tracker would read nothing as open
+    // and drop the owner's answer.
+    for (const listener of listeners) listener()
   }
-  const done = await run(isFree ? orAgain : atHome, weeks)
-  heardOpen = done.open
-  tellReaders()
-  return done.exchanged
 }
 
 /** The spans kept here that home didn't take, by id. */

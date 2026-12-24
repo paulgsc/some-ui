@@ -215,6 +215,23 @@ describe("the tracker's spans, sent home", () => {
     expect(told).toHaveBeenCalledOnce()
   })
 
+  it("tells who listens once a run, with the span open as home now has it", async () => {
+    const storage = inMemoryStorage()
+    const home = memoryHome()
+    await sendRustSpans(home.send, storage, PAIRING, WEEK)
+    expect(spansOpenAtHome()).toBeNull()
+    workSpans(storage).keep(() => [start("a", "2026-11-19T09:00:00.000Z")])
+    const told: Array<[string, string | null | undefined]> = []
+    const stop = onSpansHeard(() => {
+      const said = spanAtHome(readSent(storage, PAIRING))("a/start")
+      const open = spansOpenAtHome()
+      told.push([said, open === null ? null : open?.id])
+    })
+    await sendRustSpans(home.send, storage, PAIRING, WEEK)
+    stop()
+    expect(told).toEqual([["held", "a"]])
+  })
+
   it("says nothing of what is open while this phone's start waits on another span", async () => {
     const storage = inMemoryStorage()
     const home = memoryHome()
