@@ -74,6 +74,7 @@ import { FIT_CUTS, FIT_PRIMER_TEXT } from "./studio-seed"
 import { STUDY_LIST_FIXTURES } from "./study-list"
 import { TAKES_FIXTURES } from "./takes"
 import { TOPIK_FIXTURES } from "./topik"
+import { WING_BAR_FIXTURES } from "./wing-bar"
 import { WINGS_FIXTURES } from "./wings"
 import { WWW_FIXTURES } from "./www"
 
@@ -410,6 +411,8 @@ export const PHONE_FIXTURES = {
   ...PULL_FIXTURES,
   /** Settings' bar of pages, for `../settings-bar-fit.spec.ts`. */
   "settings-bar": SettingsBar,
+  /** The wing bar over pages that scroll (`./wing-bar`, `../wing-bar-fit.spec.ts`). */
+  ...WING_BAR_FIXTURES,
   /** The header's sign-in mark, each look (`./sign-in-header`, `../sign-in-fit.spec.ts`). */
   ...SIGN_IN_FIXTURES,
   /** My data, its overview and a kind's list (`../my-data-fit.spec.ts`). */

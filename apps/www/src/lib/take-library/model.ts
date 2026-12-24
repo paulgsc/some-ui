@@ -157,6 +157,7 @@ const TakeSchema = z.object({
     .nullable()
     .optional()
     .catch(undefined),
+  stationUnpicked: z.boolean().nullable().optional().catch(undefined),
   hearAgain: HearAgainSchema,
   // The videos home holds that play it (INUSE): told to `lib/take-uses`,
   // not shown by Takes itself.

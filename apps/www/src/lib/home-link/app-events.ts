@@ -29,6 +29,18 @@ export function appEventsRefused(pairing: Pairing): ReadonlyArray<string> {
   )
 }
 
+/**
+ * How many of the events kept here wait for the home of `pairing`, and how many it didn't
+ * take: one sum for Settings and the phone's report (`./running-counts`).
+ */
+export function appEventsCounts(pairing: Pairing): {
+  readonly refused: number
+  readonly waiting: number
+} {
+  const refused = appEventsRefused(pairing).length
+  return { refused, waiting: appEventsWaiting().length - refused }
+}
+
 export const appEventsLane: Lane = {
   id: "app-events",
   exchange: (send, { pairing }) =>
@@ -45,15 +57,15 @@ export const appEventsLane: Lane = {
     }
   },
   useCounts: (): LaneCounts => {
-    const all = useSyncExternalStore(subscribeAppEvents, appEventsWaiting)
+    useSyncExternalStore(subscribeAppEvents, appEventsWaiting)
     // Read again when what home refused goes again (RFA1).
     useSyncExternalStore(refusedAgain.subscribe, refusedAgain.getSnapshot)
     // Read again whenever a run ends, which is when home's answers land.
-    const refused = appEventsRefused(usePairing()).length
+    const { refused, waiting } = appEventsCounts(usePairing())
     return {
       held: {},
       refused: { endings: refused },
-      waiting: all.length - refused,
+      waiting,
       hidden: 0,
       pulled: true,
     }

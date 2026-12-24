@@ -742,8 +742,7 @@ export const GameWeek = ({
 
       {/*
         The ranked list, within reach whenever a pick names a bite (#3049): a
-        bubble over the screen, above the wing's tab bar (4.5rem tall, at
-        max(0.75rem, the safe area) from the bottom). Hidden while a bite is
+        bubble over the screen, above the wing's tab bar. Hidden while a bite is
         said, when a pick would name nothing.
       */}
       {activity.kind !== "taking" && (
@@ -753,7 +752,7 @@ export const GameWeek = ({
           aria-label={WORDS.everyScenario}
           aria-haspopup="dialog"
           aria-expanded={panel === "legend"}
-          className="bg-background text-foreground focus-visible:ring-ring fixed right-4 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.25rem)] z-20 flex size-14 items-center justify-center rounded-full border shadow-lg focus-visible:ring-2 focus-visible:outline-none active:scale-95"
+          className="bg-background text-foreground focus-visible:ring-ring fixed right-4 above-wing-bar transition-[bottom] motion-reduce:transition-none z-20 flex size-14 items-center justify-center rounded-full border shadow-lg focus-visible:ring-2 focus-visible:outline-none active:scale-95"
         >
           <List className="size-6" aria-hidden />
         </button>

@@ -16,6 +16,7 @@ import { episodeNotesMoved, episodeNotesWaiting } from "./episode-notes"
 import { ideasRefused } from "./ideas"
 import { homeLink, pairing } from "./index"
 import { jobsLane } from "./jobs"
+import type { Lane } from "./lanes"
 import { laneRun } from "./lanes"
 import { practiceLane } from "./practice"
 import { rustRoundsLane } from "./rust-rounds"
@@ -46,13 +47,17 @@ const KINDS: ReadonlyArray<RefusedKind> = [
   "appEvents",
 ]
 
-/** Of `kind`, the ids of what is kept here that home didn't take. */
+/** Of `kind`, what is kept here that home didn't take, each by what no other of its kind is ever called. */
 function refusedOf(kind: RefusedKind): ReadonlyArray<string> {
   const storage = localStorageOrNull()
   const under = pairing()
   switch (kind) {
     case "shelf": {
-      return Object.keys(heldUnder(storage, under)?.refused ?? {})
+      // Its name can be another lesson's once it is removed, so its bytes'
+      // digest, the entry's first word, says which it is (#4343).
+      return Object.entries(heldUnder(storage, under)?.refused ?? {}).map(
+        ([key, digest]) => `${key} ${digest.split(" ")[0]}`
+      )
     }
     case "ideas": {
       return ideasRefused(storage, under)
@@ -85,6 +90,8 @@ function refusedOf(kind: RefusedKind): ReadonlyArray<string> {
   }
 }
 
+const APP_EVENTS_UNDER = "appEvents under "
+
 /**
  * What says the person was told that home didn't take `id`, as `sent` stands.
  * A note of how the app was used is made by the app, not by them, and more
@@ -93,10 +100,13 @@ function refusedOf(kind: RefusedKind): ReadonlyArray<string> {
  */
 const toldKey = (kind: RefusedKind, id: string, sent: Sent): string =>
   kind === "appEvents"
-    ? `${kind} under ${sent.home ?? "none"}`
+    ? `${APP_EVENTS_UNDER}${sent.home ?? "none"}`
     : `${kind}/${id}`
 
-const LANES = [practiceLane, voiceLane, rustRoundsLane, jobsLane, appEventsLane]
+/** Those that send what the person made. */
+const LANES = [practiceLane, voiceLane, rustRoundsLane, jobsLane]
+
+const running = (lane: Lane): boolean => laneRun(lane).getSnapshot().running
 const told = movesSignal()
 /** What was told this page load, by pairing, for a phone too full to keep it. */
 const toldHere = new Set<string>()
@@ -106,10 +116,12 @@ function untold(): ReadonlyArray<
   readonly [RefusedKind, ReadonlyArray<string>]
 > {
   // Said once the runs have ended, so a batch refused is counted as one.
-  if (LANES.some((lane) => laneRun(lane).getSnapshot().running)) return []
+  if (LANES.some(running)) return []
   const sent = heldUnder(localStorageOrNull(), pairing())
   if (sent === null) return []
   return KINDS.flatMap((kind) => {
+    // This lane runs often, and sends nothing else: only its own waits for it.
+    if (kind === "appEvents" && running(appEventsLane)) return []
     const ids = refusedOf(kind).filter((id) => {
       const key = toldKey(kind, id, sent)
       return (
@@ -148,16 +160,23 @@ export function toldRefused(): void {
     ids.map((id) => toldKey(kind, id, sent))
   )
   for (const key of keys) toldHere.add(`${under.id} ${key}`)
-  rememberSent(storage, sent, {
-    refusedTold: Object.fromEntries(keys.map((key) => [key, ""])),
-  })
+  const now = `${APP_EVENTS_UNDER}${sent.home ?? "none"}`
+  rememberSent(
+    storage,
+    sent,
+    { refusedTold: Object.fromEntries(keys.map((key) => [key, ""])) },
+    // The app events' for a version home ran before says nothing now.
+    {
+      refusedTold: (key) => !key.startsWith(APP_EVENTS_UNDER) || key === now,
+    }
+  )
   told.moved()
 }
 
 export function onUntold(listener: () => void): () => void {
   const stops = [
     homeLink().subscribe(listener),
-    ...LANES.map((lane) => laneRun(lane).subscribe(listener)),
+    ...[...LANES, appEventsLane].map((lane) => laneRun(lane).subscribe(listener)),
     ideasMoved.subscribe(listener),
     episodeNotesMoved.subscribe(listener),
     videosMoved.subscribe(listener),

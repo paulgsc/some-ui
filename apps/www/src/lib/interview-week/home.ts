@@ -9,7 +9,8 @@
  *   `WEEK_READS_PER_EXCHANGE` a run, through `readWeek`
  *   (`@some-ui/interview-week`), the one door a week comes in by. A week is
  *   the routine's: the phone never writes one. The first copy read of an id
- *   is the one kept; a week the phone can't read is not read again.
+ *   is the one kept; a week the phone can't read is not read again, and one
+ *   home can't give gives way to the next (TRN1, core-utils' `turns`).
  * - **The sends** (`interviewGoing`): the latest send of each week, to
  *   `PUT /interview-weeks/:id/sent`, known by its `at` (voice-capture's
  *   `weekSendKey`), as `./spec` says how a week resends, joined with home's
@@ -18,7 +19,12 @@
  *   this phone and go nowhere.
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
-import { readAs, unexpectedAnswer } from "@some-ui/core-utils"
+import {
+  BUSY,
+  readAs,
+  turnsByOwner,
+  unexpectedAnswer,
+} from "@some-ui/core-utils"
 import { readWeek } from "@some-ui/interview-week"
 import { latestSend, weekSendKey } from "@some-ui/voice-capture"
 import { z } from "zod"
@@ -37,6 +43,9 @@ export const weekPath = (id: string): string =>
 
 /** How many weeks one exchange reads from home, at most. */
 const WEEK_READS_PER_EXCHANGE = 4
+
+/** Whose turn it is to be read: one home can't give keeps none behind it (TRN1). */
+const turnsOf = turnsByOwner(WEEK_READS_PER_EXCHANGE)
 
 /** The week this phone holds under `id`, if it holds one. */
 const heldInterview = (
@@ -72,18 +81,26 @@ export async function exchangeInterviewWeeks(
     return { kind: "failed", why: "the interview weeks: unreadable" }
   }
   const held = store.held()
-  const toRead = listed.weeks
-    .filter(
-      ({ id, sha256 }) =>
-        !held.unread.includes(`${id}@${sha256}`) &&
-        heldInterview(held, id) === null
-    )
-    .slice(0, WEEK_READS_PER_EXCHANGE)
+  const lacking = listed.weeks.filter(
+    ({ id, sha256 }) =>
+      !held.unread.includes(`${id}@${sha256}`) &&
+      heldInterview(held, id) === null
+  )
+  const turns = turnsOf(store)
+  const toRead = turns
+    .next(lacking.map(({ id }) => id))
+    .flatMap((id) => lacking.filter((each) => each.id === id).slice(0, 1))
 
   let failed: number | null = null
   for (const { id, sha256 } of toRead) {
+    // Before the answer: one that never comes ends this exchange, not the next.
+    turns.asked(id)
     const answer = await send("GET", weekPath(id))
     if (answer.status === 401) return FORGOTTEN
+    // Home asks to be left alone: the rest keep their turns.
+    if (BUSY.has(answer.status)) {
+      return unexpectedAnswer("an interview week", answer.status)
+    }
     if (answer.status === 404) continue
     if (answer.status !== 200) {
       failed ??= answer.status

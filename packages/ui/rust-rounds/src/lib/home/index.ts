@@ -23,7 +23,8 @@
  * - **Bounded.** One `PUT` per round waiting to go, one list, and at most
  *   `READS_PER_EXCHANGE` rounds read, newest first; the rest are read by a
  *   later exchange. A round the phone can't read is not read again, and a
- *   round home fails to answer for is skipped, the rest still read.
+ *   round home fails to answer for gives way to the rest, in this exchange
+ *   and the next (TRN1, core-utils' `turns`).
  * - **Each answer is kept as it lands**, read fresh from the store and
  *   written back at once, so an exchange stopped part way keeps what came,
  *   and a round pasted meanwhile is not written over.
@@ -43,7 +44,13 @@ import {
 } from "@rust-rounds/lib/play/held"
 import type { RoundsStore } from "@rust-rounds/lib/play/store"
 import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
-import { canonicalJson, readAs, unexpectedAnswer } from "@some-ui/core-utils"
+import {
+  BUSY,
+  canonicalJson,
+  readAs,
+  turnsByOwner,
+  unexpectedAnswer,
+} from "@some-ui/core-utils"
 import { z } from "zod"
 
 /** The rounds home holds for this phone's person. */
@@ -55,6 +62,9 @@ const roundPath = (id: string): string =>
 
 /** How many rounds one exchange reads from home, at most. */
 export const READS_PER_EXCHANGE = 20
+
+/** Whose turn it is to be read: one home can't give keeps none behind it (TRN1). */
+const turnsOf = turnsByOwner(READS_PER_EXCHANGE)
 
 /** What the exchange reads and writes of what plays. */
 export type RoundsHomePort = Pick<RoundsStore, "held" | "hold">
@@ -130,8 +140,7 @@ function afterSend(held: Held, id: string, status: number): Held | null {
  * newest first, as home lists them; none the phone holds other cards under,
  * can't read, or still has to send. A card whose program home ended for
  * good is not waiting (`OnHome.ended`), so rounds home will never run can't
- * fill the reads. At most `READS_PER_EXCHANGE`, so rounds waiting on home's
- * runs never keep a new round from coming.
+ * fill the reads. Which of these one exchange reads is `turnsOf`'s to say.
  */
 function roundsToRead(
   held: Held,
@@ -161,7 +170,7 @@ function roundsToRead(
       unrun.push(id)
     }
   }
-  return [...lacking, ...unrun].slice(0, READS_PER_EXCHANGE)
+  return [...lacking, ...unrun]
 }
 
 /**
@@ -261,9 +270,16 @@ export async function exchangeRounds(
 
   const ids = listed.rounds.map(({ id }) => id)
   let failed: number | null = null
-  for (const id of roundsToRead(port.held(), ids)) {
+  const turns = turnsOf(port)
+  for (const id of turns.next(roundsToRead(port.held(), ids))) {
+    // Before the answer: one that never comes ends this exchange, not the next.
+    turns.asked(id)
     const answer = await send("GET", roundPath(id))
     if (answer.status === 401) return FORGOTTEN
+    // Home asks to be left alone: the rest keep their turns.
+    if (BUSY.has(answer.status)) {
+      return unexpectedAnswer("a round", answer.status)
+    }
     // Gone since it was listed (a round goes only with its account).
     if (answer.status === 404) continue
     if (answer.status !== 200) {

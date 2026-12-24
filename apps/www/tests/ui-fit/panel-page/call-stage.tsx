@@ -6,11 +6,12 @@ import { CallSceneFrame } from "@/lib/web-surface/call/stage"
 import { callAt } from "@/lib/web-surface/call/view"
 
 import { atTheLimit, longest, sample } from "./call-weeks"
+import { useDrawnName } from "./drawn-name"
 
 /**
  * Every scene of every part of one week of the weekly call, each in the stage's frame as
  * the recorder draws it (`record`), one under another, for
- * `../call-fit.spec.ts` (CF1). `?week=` names it: `sample`, `longest`,
+ * `../call-fit.spec.ts` (CF1). The page names it (`./drawn-name`): `sample`, `longest`,
  * `limit-<n>` (`./call-weeks`), or `given`, the one the spec hands the page
  * before it loads (`window.__CALL_FIT_WEEK__`), read against the schema
  * alone, so a week `call-check` refuses is drawn too. Beside each frame the
@@ -28,12 +29,16 @@ function weekNamed(name: string | null): CallWeek | null {
 }
 
 export const CallStageFixture = (): JSX.Element => {
-  const name = new URLSearchParams(window.location.search).get("week")
+  const name = useDrawnName()
   const week = weekNamed(name)
   if (week === null)
     return <p data-call-fit-limits={atTheLimit().length}>no such week</p>
   return (
-    <div data-call-fit={parseCallWeek(week).ok ? "accepted" : "refused"}>
+    <div
+      key={name}
+      data-drawn={name}
+      data-call-fit={parseCallWeek(week).ok ? "accepted" : "refused"}
+    >
       {callParts(week).flatMap((part) =>
         part.scenes.map((scene) => (
           <div

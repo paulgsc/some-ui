@@ -48,7 +48,7 @@ import { answerOrEnd } from "./shelf"
 import { sendWeeks } from "./week-sends"
 
 /** Whether `sent` says home holds `item` as it is now. */
-const heldNow = (sent: Sent, item: KeptItem): boolean =>
+export const heldNow = (sent: Sent, item: KeptItem): boolean =>
   sent[item.kind][item.id] === fingerprintOf(item.wire)
 
 /** Of each kind, how many home holds as they are now, and how many wait. */

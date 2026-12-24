@@ -368,6 +368,9 @@ const COMPAT_READ = "lib/home-link/compat-read.ts"
 const RENDERS_READ = "lib/home-link/renders.ts"
 const RENDERS_SENDS = [['"GET"', '"/renders"']]
 
+/** #4345: how this phone is running, told by the link's `tell`. */
+const RUNNING = "lib/home-link/running.ts"
+
 /** GWB14 D15: a game's moment log, and the one request it may send. */
 const MOMENTS_READ = "lib/home-link/game-moments.ts"
 const MOMENTS_SENDS = [['"GET"', "gameMomentsPath(gameId)"]]
@@ -1078,7 +1081,7 @@ describe("LA8: the phone reaches home through one module", () => {
       )
     ).toEqual(["lib/home-link/standing.ts"])
     expect(read("lib/home-link/runtime.ts")).toContain(
-      "url: `${pairing.base}/auth/session`"
+      'beside("GET", "/auth/session")'
     )
     const watchers = sourceFiles()
       .filter((f) => !isTestFile(f))
@@ -1211,6 +1214,25 @@ describe("LA8: the phone reaches home through one module", () => {
         /from "\.\/renders"|from "@\/lib\/home-link\/renders"/.test(read(f))
       )
     expect(readers).toEqual(["lib/renders/read.ts"])
+  })
+
+  it("sends nothing of how this phone is running but one PUT of its report, and only the app shell's lanes start it (#4345)", () => {
+    expect(
+      sourceFiles().filter(
+        (f) =>
+          !isTestFile(f) &&
+          f !== "lib/home-link/runtime.ts" &&
+          /homeLink\(\)\s*\.tell\(|\blink\.tell\(/.test(read(f))
+      )
+    ).toEqual([RUNNING])
+    expect(read(RUNNING)).toContain('homeLink().tell("/phone/running", body)')
+    expect(read(RUNNING)).not.toMatch(/\.(keep|send|drain|look)\(/)
+    const starters = sourceFiles()
+      .filter((f) => !isTestFile(f))
+      .filter((f) =>
+        /from "\.\/running"|from "@\/lib\/home-link\/running"/.test(read(f))
+      )
+    expect(starters).toEqual(["components/device-home-glyph.tsx"])
   })
 
   it("sends nothing from a game's moments but one GET of its log, and only Takes' read of it asks it (GWB14 D15)", () => {
@@ -1813,6 +1835,8 @@ describe("LA13: what copies a voice note for home", () => {
     expect(using(/from "@\/lib\/voice-home"/)).toEqual([
       // Reads what home holds, and copies and sends nothing (OHS1).
       "lib/home-link/home-sound.ts",
+      // Counts what waits, for the phone's report (#4345).
+      "lib/home-link/running-counts.ts",
       "lib/home-link/voice-copy.ts",
       "lib/home-link/voice-held.ts",
       "lib/home-link/voice-let-go.ts",
