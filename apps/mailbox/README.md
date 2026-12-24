@@ -350,7 +350,8 @@ role, and it is the owner's call, so it is not built.
   `adapter/routine-runs`) or the jobs routine's (`{"postings","scouts","decisions"}`, its
   `added` today's `brief`; `@some-ui/job-desk`'s `JobsRunSchema`, `ROUTINE.md` §9). The
   reflections routine's also carries `"voice":{"waiting","missed","unread"}`, what became of the
-  voice notes in what it found (topik's `ROUTINE.md`, step 12). Each reader
+  voice notes in what it found, and `"spoken":{"answered","left"}`, what became of the reflections
+  with nothing written (topik's `ROUTINE.md`, step 12). Each reader
   leaves out the other routine's runs. **An opened
   filing** is `{"schema":"some-ui.routine-opened/1","opened":["scene/<name>","drama/<name>"],
   "at"}`: every lesson the phone had opened when it filed, and those the owner's other phones had, of
@@ -455,8 +456,9 @@ role, and it is the owner's call, so it is not built.
   form (`[{"id","lemma"}]`); `recent`, the latest three scenes, newest first
   (`[{"name","answers","title","level","genre"}]`); `unopened`, how many of the routine's
   lessons wait unopened and which, and the list of opened lessons it went by
-  (`{"count","lessons","opened"}`); `reflections`, each group of written reflections no scene
-  answers, newest first, with its notes
+  (`{"count","lessons","opened"}`); `reflections`, each group of reflections, written, spoken or both, no scene
+  answers, newest first, with its notes (one with nothing written has `reflections` empty, and is
+  listed once home heard words in one of them; paulgsc/some-ui#4415)
   (`[{"base","session","day","reflections","newestAt","settled","notes":[{"note","transcript"}],"voice":{"state","since","until"}}]`);
   and `prompts`, each drama prompt no drama answers, oldest first
   (`[{"name","prompt","notes":[{"file","note","transcript"}],"voice":{…}}]`).

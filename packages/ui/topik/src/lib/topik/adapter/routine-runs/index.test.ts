@@ -72,10 +72,24 @@ describe("parseRoutineRuns", () => {
           ],
           problems: ["One drama couldn't be made playable."],
           voice: { waiting: 1, missed: 0, unread: false },
+          spoken: null,
           nextBy: "2026-10-25T17:00:00.000Z",
         },
       ],
     })
+  })
+
+  it("reads what became of the reflections only spoken, and keeps a run whose word on them it can't read (RB2)", () => {
+    const spokenOf = (spoken: unknown): unknown =>
+      parseRoutineRuns({
+        runs: [held("a.json", run("2026-10-24T16:02:08Z", { spoken }))],
+        at: AT,
+      })?.runs.map((one) => one.spoken)
+    expect(spokenOf({ answered: 2, left: 1 })).toEqual([
+      { answered: 2, left: 1 },
+    ])
+    expect(spokenOf(undefined)).toEqual([null])
+    expect(spokenOf({ answered: "2" })).toEqual([null])
   })
 
   it("keeps every instant as UTC, whatever offset it came with, so they compare as text", () => {
@@ -149,6 +163,7 @@ describe("createRunLog", () => {
       finishedAt: null,
       problems: [],
       voice: null,
+      spoken: null,
       nextBy: null,
       outcome: "done",
       added: [],
