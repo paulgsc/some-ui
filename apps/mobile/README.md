@@ -776,12 +776,15 @@ the last send went, with **Send now** for what waits.
   home answers with each as sent; the drain then lets go of the ones past the
   phone's offline set that home holds (`docs/learner-data-authority.md`,
   LA16).
-- **Asks for the next scene** go last, one PUT each of the prompt's stamp and
+- **Asks for the next scene** go after those, one PUT each of the prompt's stamp and
   markdown, and count as home's only once home answers with each as sent.
   Home hands each to the reflections routine through the Jobs mailbox, and
   the drama comes back through home. The drain then lets go of each ask home
   holds but the newest, and marks the scene notes it named, which leave the
-  draft once home holds them too (LA18). The drain's let-gos are these two.
+  draft once home holds them too (LA18).
+- **What is noted around a session** (its stops, and path counts) goes after
+  the asks, and the older of it leaves once home, in that run, answers that it
+  holds it (SS3).
 - **aph**, the **Jobs record** and **voice notes** go by their own
   exchanges, below.
 

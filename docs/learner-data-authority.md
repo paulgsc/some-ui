@@ -1734,17 +1734,19 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   that keeps a write without telling `onReadAloudWritten`'s listeners; a
   hunk to `lib/home-link/practice.ts` that drops `koreanWrites` from the
   lane's `revision`; or to `lib/leetype-takes` that keeps
-  or lets go of a note without moving `leetypeNotesMoved`; a hunk to `lib/home-link/drain.ts` that takes home's copy in,
+  or lets go of a note without moving `leetypeNotesMoved`; a hunk to `lib/home-link/drain.ts` that takes home's copy in
+  but read aloud's paces and tally rows (`joinKorean`, KPT1),
   lets a phone session go, lets anything else go but through its ports
   `letGoHeld` (the written reflections, LA16), `letGoHeldPrompts` (LA18),
+  `letGoHeldSessionNotes` (what is noted around a session, SS3),
   `sendStudio` (a sitting's answer home gave back, SFL1),
   `hunchesAnswered` (a hunch home answered, KP4), `sendRemovals` (a removal
   home answered, HS3) and `holdNotes` (which ends in `./voice-let-go`'s own
   `letGoHeld`, LG1), or confirms what home holds
   (`confirmHeld`), or sends other than through `sendRemovals` (HS3),
   `copyHome`, `withoutReplacing` (one `GET` of home's shelf, HS3), `sendKept`, `sendLog`, `sendStudio`, `sendReflections` (LA16),
-  `sendPrompts` (LA18), `sendHunches`, `sendNotes`, `sendLens` and
-  `sendKorean`; a hunk to `lib/home-link/ideas.ts` that sends
+  `sendPrompts` (LA18), `sendSessionNotes` (SS3), `sendHunches`, `sendNotes`,
+  `sendLens`, `joinKorean` (KPT1) and `sendKorean`; a hunk to `lib/home-link/ideas.ts` that sends
   anything but one `PUT /ideas/:id` of each bundle `ideasToSend` names,
   counts an idea held on any answer but a `200` that `carriesBack` accepts,
   remembers an answer anywhere but `sent.ideas` under the run's pairing, or

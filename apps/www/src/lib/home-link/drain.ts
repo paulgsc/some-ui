@@ -20,8 +20,9 @@
  * before it (C2844). Nothing else on the phone is let go but written
  * reflections (`letGoHeld`, LA16), what is noted around a session, asked of
  * home again as it goes (`letGoHeldSessionNotes`, SS3), Studio's answers home
- * gave back (`sendStudio`, SFL1) and the asks home holds, with the scene notes
- * they named (`letGoHeldPrompts`, LA18): a session leaves on home's word only
+ * gave back (`sendStudio`, SFL1), the asks home holds, with the scene notes
+ * they named (`letGoHeldPrompts`, LA18), the hunches and removals it answered,
+ * and the sound of a note it holds (`holdNotes`, LG1): a session leaves on home's word only
  * by a tap, the clear in Settings (`./clear`) or the study list's "Let it go"
  * (`./study-let-go`), once home has read it back.
  *
