@@ -30,6 +30,7 @@ import type { VoiceHomeState } from "@/lib/voice-home/model"
 import { keptIn, retryable } from "@/lib/voice-home/model"
 
 import { keptUnlessDeleted } from "./deleted-here"
+import { homeLacksSound } from "./home-sound"
 import { pairing } from "./index"
 import type { Pairing } from "./model"
 import { notesAtHome } from "./notes"
@@ -84,6 +85,9 @@ export function voiceKept(id: string): TakeKept {
   const where = kept.of(id)
   // Another home's word, or not known to be this one's: no cap may trust it.
   if (where.place === "home" && !wordStands(state)) return { place: "unknown" }
+  // Home holds it, and answered it has no sound for it (OHS1).
+  if (where.place === "home" && homeLacksSound(id))
+    return { ...where, soundless: true }
   if (where.place !== "going") return where
   // Going home only on a paired phone; on this phone, saying nothing of
   // home, while the pairing record is read (PO1, #3157).
@@ -158,13 +162,13 @@ export function holdNotes(): void {
 export function tellWhereKept(): void {
   for (const desk of DESKS) {
     desk.keptWhere(voiceKept)
-    desk.audioFrom(askAudio, homeHasNoSound)
+    desk.audioFrom(askAudio)
   }
   sceneNotesKept(voiceKept)
   sceneNotesFrom(askAudio)
   reflectionNotesKept(voiceKept)
   reflectionAudioFrom(askAudio)
-  soundbiteKeeping()?.audioFrom(askAudio, homeHasNoSound)
+  soundbiteKeeping()?.audioFrom(askAudio, homeHasNoSound, homeLacksSound)
   studioKeeping()?.atHome((id) => voiceKept(id).place === "home")
   holdNotes()
 }

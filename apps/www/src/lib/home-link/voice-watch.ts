@@ -22,6 +22,7 @@ import { onStudioKept, studioKeeping } from "@/lib/studio-keeping"
 import { phoneVoiceHome } from "@/lib/voice-home"
 import { wireVoiceMarks } from "@/lib/voice-marks"
 
+import { onHomeSound } from "./home-sound"
 import { homeLink, pairing } from "./index"
 import { onHomeVersion, onServes } from "./serves-now"
 import { copySoon } from "./voice-copy"
@@ -111,6 +112,8 @@ export function watchVoiceNotes(): () => void {
     }),
     // What home holds moved: each row says so.
     phoneVoiceHome().subscribe(tellWhereKept),
+    // Home answered whether it has a note's sound (OHS1).
+    onHomeSound(tellWhereKept),
     // The pairing read, or a new one: what home holds is known now.
     homeLink().subscribe(() => {
       tellWhereKept()

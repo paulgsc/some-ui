@@ -185,6 +185,11 @@ export type TakeKept =
        * null when it heard before it noted when.
        */
       readonly since: string | null
+      /**
+       * Home, asked for its sound this launch, answered it has none (OHS1):
+       * one whose own sound has left this phone is said to be gone.
+       */
+      readonly soundless?: true
     }
 
 /** A take on this phone alone: where every take starts. */
@@ -226,8 +231,43 @@ export type PatternTake = {
    * only where this phone can reach it (LG1); absent while it is here.
    */
   readonly away?: true
-  /** Of one `away`: home has its sound no more either, so nothing plays it. */
+  /**
+   * Of one `away`: its store keeps that home let its sound go for good (IW14).
+   * What home answered this launch alone is `kept`'s; `isSoundless` reads both.
+   */
   readonly soundless?: true
+}
+
+/**
+ * **OHS1 (promise): no row says a take is on home once home has answered it
+ * has no sound for it.**
+ *
+ * - _Claim:_ once the home that holds a take answers an ask for its sound that
+ *   it has none, and this phone's own has left, the take's row says its sound is gone rather
+ *   than that it is on home, and offers no Play, until home gives the sound or
+ *   the app starts again. Nothing is let go on that answer.
+ * - _Family:_ each list on the take pattern whose takes leave for home (the
+ *   desks, reflections, scene notes, soundbites, Studio's scenes) × who asked
+ *   (its Play, a share, another screen) × home's answers in order (none, given,
+ *   none given at all) × the pairing changing (another home's word, HP1).
+ * - _Proof:_ `__tests__/take-view.test.ts`, www's `lib/home-link/__tests__`
+ *   (`voice-audio.test.ts`, `once-home-holds-it.test.ts`), soundbites'
+ *   `lib/__tests__/policy.test.ts` and `lib/studio/__tests__/record-take.test.ts`.
+ * - _Tolerance:_ the lists of what home itself lists (Takes on home, My data)
+ *   go on saying a recording is on home, since home lists it: a Play there says
+ *   it couldn't be heard. So do a game week's bites, which read their own
+ *   record's stamp (#4328 for all three). A Studio take that left under an
+ *   earlier pairing goes on saying so too: its project's stamp doesn't say
+ *   which home has it.
+ */
+export function isSoundless(
+  take: Pick<PatternTake, "away" | "kept" | "soundless">
+): boolean {
+  return (
+    take.away === true &&
+    (take.soundless === true ||
+      (take.kept?.place === "home" && take.kept.soundless === true))
+  )
 }
 
 /** What plays: nothing, a take whose audio is being read, or a take playing. */

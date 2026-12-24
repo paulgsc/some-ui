@@ -108,6 +108,18 @@ describe("one item's takes", () => {
     })
   })
 
+  it("OHS1: offers no Play of one whose sound left and home has none of, and does of one still here", () => {
+    const kept = { place: "home", since: null, soundless: true } as const
+    const view = (over: Partial<PatternTake>): boolean | undefined =>
+      takeItemView(IDLE, [taken("t1", "01", { kept, ...over })], "card-1", ONE)
+        .current[0]?.canPlay
+    expect(view({ away: true })).toBe(false)
+    expect(view({})).toBe(true)
+    expect(view({ away: true, kept: { place: "home", since: null } })).toBe(
+      true
+    )
+  })
+
   it("offers no Let go on any take under a pattern with none (CLK9)", () => {
     const view = takeItemView(IDLE, [taken("t1", "01")], "card-1", {
       ...ONE,

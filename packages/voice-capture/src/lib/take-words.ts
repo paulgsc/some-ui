@@ -218,9 +218,9 @@ export function keptSaid(
   words: TakeWords,
   kept: TakeKept,
   away?: true,
-  soundless?: true
+  soundless = false
 ): string {
-  if (soundless === true) return words.place.soundless
+  if (soundless) return words.place.soundless
   if (away === true && kept.place !== "home") return words.place.away
   switch (kept.place) {
     case "phone":
