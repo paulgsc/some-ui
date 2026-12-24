@@ -2,10 +2,11 @@ import type { JSX } from "react"
 import { useEffect, useMemo, useSyncExternalStore } from "react"
 import { Bookmark, Check, Loader2, Play, Trash2 } from "lucide-react"
 
-import type { ShelfPort } from "../../../lib/shelf"
+import type { ShelfItem, ShelfPort } from "../../../lib/shelf"
 import type { ShelfRuntime } from "../../../lib/shelf/runtime"
 import { createShelfKeeper, createShelfList } from "../../../lib/shelf/runtime"
 import { Button } from "../button"
+import { useConfirmSheet } from "../confirm-sheet"
 import { Notice } from "../notice"
 
 /*
@@ -75,6 +76,22 @@ export const KeptShelf = <Kept,>({
 }: KeptShelfProps<Kept>): JSX.Element => {
   const [list, state] = useRuntime(shelf, createShelfList)
   const { listing, busy, unreadable, rowError } = state
+  const { ask, sheet } = useConfirmSheet()
+
+  // The row as it was tapped: what is under its name can change while it is asked.
+  const remove = (item: ShelfItem): void => {
+    const says = shelf.removal?.(item.key) ?? null
+    if (says === null) {
+      list.remove(item)
+      return
+    }
+    ask({
+      title: `Remove this ${words.noun}?`,
+      description: says,
+      confirm: "Remove it everywhere",
+      onConfirm: () => list.remove(item),
+    })
+  }
 
   const play = (
     key: string,
@@ -176,7 +193,7 @@ export const KeptShelf = <Kept,>({
                   type="button"
                   aria-label={`Remove ${item.key}`}
                   disabled={busy !== null}
-                  onClick={() => list.remove(item.key)}
+                  onClick={() => remove(item)}
                   className="text-muted-foreground flex w-12 shrink-0 items-center justify-center disabled:opacity-50"
                 >
                   <Trash2 className="size-4" />
@@ -193,10 +210,12 @@ export const KeptShelf = <Kept,>({
           tone="danger"
           dismissible
         >
-          {rowError.key} could not be{" "}
-          {rowError.action === "read" ? "read" : "removed"}. Try again.
+          {rowError.action === "changed"
+            ? `${rowError.key} has changed since, so it wasn't removed.`
+            : `${rowError.key} could not be ${rowError.action === "read" ? "read" : "removed"}. Try again.`}
         </Notice>
       )}
+      {sheet}
     </section>
   )
 }

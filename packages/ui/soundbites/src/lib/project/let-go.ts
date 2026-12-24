@@ -25,6 +25,13 @@ export type LetGo = (typeof LET_GO_CHOICES)[number]
 export type LetGoChoice = LetGo | null
 
 /**
+ * The choice as Studio stands on it: `unread` where this phone can't read
+ * whether one is kept, or what it is, which isn't none made. No take leaves on it, and Start
+ * asks for it again (#4304).
+ */
+export type LetGoStanding = LetGoChoice | "unread"
+
+/**
  * Whether a take home holds may leave the phone on home's word alone: unless
  * the owner chose `drive`, under which it leaves on their tap on that take
  * ("Drive has it") or on home's word that Drive has it (`letGoOnDrive`).

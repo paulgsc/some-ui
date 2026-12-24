@@ -25,7 +25,8 @@
  *   each until Drive has it too" (HF11, #2401), and leaves then on their
  *   "Drive has it" or on home saying Drive has it (`./on-drive`: a Build
  *   Journal session's list of Drive's takes, which home matches by SHA-256;
- *   home never reaches Drive). No share, or share-sheet confirmation ("Did
+ *   home never reaches Drive); where that choice can't be read, it stays until
+ *   they choose (#4304). No share, or share-sheet confirmation ("Did
  *   they arrive?", "They're in Drive"), removes anything: a Drive copy is
  *   only ever a copy. A row, or a record that isn't a recording, leaves only
  *   on home's word too: at a store's cap, the oldest home holds, and a new
@@ -39,7 +40,7 @@
  *   on it or on a Studio take's mark, neither of which says which home) × this device's
  *   storage and the audio's room (some, none) × how many go at once × for
  *   Studio's projects, the choice (none made, once home has them, until Drive
- *   has it too), the owner's "Drive has it", home's word that Drive has it
+ *   has it too, one kept that can't be read, on which none goes: #4304), the owner's "Drive has it", home's word that Drive has it
  *   and the share sheet's; every share kind (reflections; the study-context
  *   export with its soundbites, grammar-lens entries and takes, and LeetType
  *   answers and takes; Studio takes); and every cap that makes room, whether
@@ -54,6 +55,7 @@
  *   `lib/jobs/__tests__/runtime.test.ts`, soundbites'
  *   `components/soundbites/index.test.tsx`. Studio's choices: its
  *   `project/__tests__/{model,home}.test.ts`, `studio/__tests__/studio.test.ts`,
+ *   `__tests__/phone-studio-keeping.test.ts`,
  *   and `__tests__/voice-send.test.ts` and `on-drive.test.ts` here (Drive's
  *   word is asked for only under "until Drive has it too", and an answer that
  *   is not home's word is none). Shares: `lib/agent-export/index.test.ts`,

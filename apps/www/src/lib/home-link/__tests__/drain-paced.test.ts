@@ -212,6 +212,7 @@ function practiceLane(
   const nothing = (): Promise<{ going: []; onPhone: () => boolean }> =>
     Promise.resolve({ going: [], onPhone: () => true })
   const ports: DrainPorts = {
+    sendRemovals: () => Promise.resolve(),
     read: () => Promise.resolve({ local: [], kept: [] }),
     logGoing: () =>
       Promise.resolve(
