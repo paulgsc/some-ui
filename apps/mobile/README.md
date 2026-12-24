@@ -758,8 +758,8 @@ the header, and Settings → Home, say what is kept where, what waits, and how
 the last send went, with **Send now** for what waits.
 
 - **Sessions** go as their records (plan, status and times), finished ones
-  only; their stops stay on the phone, and their soundbites and written
-  reflections go as parts of their own. Each is created on home once, and
+  only; their stops and path counts, soundbites' records and written
+  reflections go as parts of their own (below). Each is created on home once, and
   the phone keeps a receipt of what home made. A session that moved on since
   its copy (renamed, say) has home's copy patched to match. Nothing on home
   is deleted, and the drain lets nothing go.
@@ -776,12 +776,15 @@ the last send went, with **Send now** for what waits.
   home answers with each as sent; the drain then lets go of the ones past the
   phone's offline set that home holds (`docs/learner-data-authority.md`,
   LA16).
-- **Asks for the next scene** go last, one PUT each of the prompt's stamp and
+- **Asks for the next scene** go after those, one PUT each of the prompt's stamp and
   markdown, and count as home's only once home answers with each as sent.
   Home hands each to the reflections routine through the Jobs mailbox, and
   the drama comes back through home. The drain then lets go of each ask home
   holds but the newest, and marks the scene notes it named, which leave the
-  draft once home holds them too (LA18). The drain's let-gos are these two.
+  draft once home holds them too (LA18).
+- **What is noted around a session** (its stops, and path counts) goes after
+  the asks, and the older of it leaves once home, in that run, answers that it
+  holds it (SS3).
 - **aph**, the **Jobs record** and **voice notes** go by their own
   exchanges, below.
 
@@ -942,8 +945,8 @@ the phone (`docs/learner-data-authority.md`, LA16).
 
 Real life interrupts, and often there is no time to say so. Stopping never
 asks anything; the reason is optional, can come later, and may never come.
-Each stop is one record, every one kept on this phone, so that what keeps
-cutting study short can be read over time.
+Each stop is one record, kept for good: here until home has it, and then on
+home, so that what keeps cutting study short can be read over time.
 
 - **Got to go** sits in the strip above the activity (until the wind-down's
   **Wrap up** takes over). One tap pauses the session and keeps the stop
@@ -980,12 +983,20 @@ pick-up, except that a hidden tab is not a stop there: the session plays on,
 and that time counts. However often a session stops and resumes, on either,
 its clock stands still while it is stopped and goes on from where it
 stopped, so the time it closes with is the time played (promise SS1,
-`__tests__/stop-resume.test.ts` there). The app sends them, and the counts,
-nowhere: they leave the
-phone in what the person shares (both shares in `lib/agent-export` carry
-them) and, as WebView storage, in Android's backup ("What the phone keeps",
-PD3), and they never reach the home server: reading them across devices
-needs them on the session record, a server migration.
+`__tests__/stop-resume.test.ts` there). A paired phone sends each stop once it
+has settled, and a session's counts once it is finished, cut short or gone, to home
+(`lib/home-link/session-notes`, one PUT each), and again when one changes; one
+left open past its 30 minutes lapses as they go. Each names its session by when
+it was made and home's own ids for it, beside this phone's. Home keeps every
+version and hands none to the mailbox. The phone keeps those of every session
+still on it, everything home doesn't hold as it is, and of sessions that have
+left the newest 50 stops and 50 counts (`NOTES_KEPT`); counts whose session
+home gave this phone no id for (another phone's played again here, or one
+deleted before home had it) all stay. On a phone that isn't
+paired nothing leaves, however many there are. No screen on another phone shows
+them yet. They also leave in what the person shares (both shares in
+`lib/agent-export` carry the ones on this phone) and, as WebView storage, in
+Android's backup ("What the phone keeps", PD3).
 
 ## aph: my figure, their figure, and the goal
 

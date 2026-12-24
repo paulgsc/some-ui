@@ -54,6 +54,7 @@ export type LaneKind =
   | "shelf"
   | "reflections"
   | "prompts"
+  | "sessionNotes"
   | "aph"
   | "jobs"
   | "voice"

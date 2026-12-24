@@ -13,14 +13,17 @@
  * them (`holdNotes`, OS1), the grammar-lens entries home lacks as they
  * are (`./lens-record`), and the rest of Korean's record likewise
  * (`./korean-record`, KH3), and last the shop's hunches home didn't answer
- * (`./hunches`, KP4). Of home's only read aloud's paces and tally rows are
- * taken in, joined with the phone's before they go (`joinKorean`, KPT1),
+ * (`./hunches`, KP4). What is noted around a session goes after the asks
+ * (`./session-notes`, #4281). Of home's only read aloud's paces and tally rows
+ * are taken in, joined with the phone's before they go (`joinKorean`, KPT1),
  * where a clear of the tally on the other phone takes this one's rows from
  * before it (C2844). Nothing else on the phone is let go but written
- * reflections (`letGoHeld`, LA16), Studio's answers home gave back
- * (`sendStudio`, SFL1) and the asks home holds, with the scene notes they
- * named (`letGoHeldPrompts`, LA18): a session leaves on home's word only by a
- * tap, the clear in Settings (`./clear`) or the study list's "Let it go"
+ * reflections (`letGoHeld`, LA16), what is noted around a session, asked of
+ * home again as it goes (`letGoHeldSessionNotes`, SS3), Studio's answers home
+ * gave back (`sendStudio`, SFL1), the asks home holds, with the scene notes
+ * they named (`letGoHeldPrompts`, LA18), the hunches and removals it answered,
+ * and the sound of a note it holds (`holdNotes`, LG1): a session leaves on home's word only
+ * by a tap, the clear in Settings (`./clear`) or the study list's "Let it go"
  * (`./study-let-go`), once home has read it back.
  *
  * A part home turned away (a session's copy it answered otherwise, a full
@@ -80,6 +83,8 @@ import {
   shelfKeyOf,
   shelfToSend,
 } from "./sent"
+import type { SessionNote } from "./session-notes"
+import { sendSessionNotes, sessionNoteKey } from "./session-notes"
 import { causedBy, copyHome, HomeForgotPhoneError } from "./sessions"
 import type { SendReport } from "./shelf"
 import { emptyReport, endedPart, sendKept, withoutReplacing } from "./shelf"
@@ -117,6 +122,19 @@ export type DrainPorts = {
    * they named as carried by them (`./going`'s `letGoHeldPrompts`).
    */
   letGoHeldPrompts: (sent: Sent) => void
+  /**
+   * What is noted around the sessions, `local` this phone's, that home lacks
+   * under `pairing` or is asked of again, and which is on the phone
+   * (`./session-notes`).
+   */
+  sessionNotesGoing: (
+    local: ReadonlyArray<SessionRecord>
+  ) => KeyedGoing<SessionNote>
+  /** Lets go of the older of those home answered, in this run, that it holds (`./session-notes`). */
+  letGoHeldSessionNotes: (
+    answers: Sent["sessionNotes"],
+    local: ReadonlyArray<SessionRecord>
+  ) => void
   /** The shop's hunches home didn't answer (`lib/shop-home`'s outbox). */
   hunchesGoing: () => ReadonlyArray<PendingHunch>
   /** Home answered these hunches, and refused those: the outbox hears it. */
@@ -301,7 +319,8 @@ export async function drainHome(
       | "prompts"
       | "notes"
       | "lens"
-      | "korean",
+      | "korean"
+      | "sessionNotes",
     stays: Staying = {}
   ): Promise<HomeExchanged | null> => {
     const log = emptyLogReport()
@@ -375,6 +394,34 @@ export async function drainHome(
     // done, stopped, or thrown partway.
     ports.letGoHeld(sent)
     ports.letGoHeldPrompts(sent)
+  }
+  const around = ports.sessionNotesGoing(local)
+  // What home held of one that goes again is forgotten first: if this answer
+  // never comes, home may have either (`./session-notes`).
+  const again = new Set(around.going.map(sessionNoteKey))
+  if (Object.keys(sent.sessionNotes).some((key) => again.has(key))) {
+    sent = rememberSent(
+      ports.storage,
+      sent,
+      {},
+      { sessionNotes: (key) => !again.has(key) }
+    )
+  }
+  const answers: Record<string, string> = {}
+  try {
+    const aroundEnded = await part(
+      around.going,
+      (going, call, log, answered) =>
+        sendSessionNotes(going, call, log, (key, said) => {
+          answers[key] = said
+          answered(key, said)
+        }),
+      "sessionNotes",
+      { sessionNotes: around.onPhone }
+    )
+    if (aroundEnded !== null) return aroundEnded
+  } finally {
+    ports.letGoHeldSessionNotes(answers, local)
   }
   const notes = await ports.notesGoing()
   let notesEnded: HomeExchanged | null

@@ -38,11 +38,15 @@ export type StopRuntime = {
 /** Which build the player runs in: `hasAudience("apk")`, read by the caller. */
 export type Surface = "phone" | "desktop"
 
-/** One player mount's stop: runs `step` and its effects, owns the clock. */
+/**
+ * One player mount's stop: runs `step` and its effects, owns the clock.
+ * `sessionCreatedAt` names the session beside its id (`SessionMatch`).
+ */
 export function createStopRuntime(
   sessionId: string,
   playback: Playback,
-  now: () => Date = () => new Date()
+  now: () => Date = () => new Date(),
+  sessionCreatedAt?: string
 ): StopRuntime {
   let state: StopState = { kind: "none" }
   // Whether this mount took the session over: a finished one never does.
@@ -56,7 +60,11 @@ export function createStopRuntime(
     else if (effect.kind === "resume") playback.resume()
     else if (effect.kind === "start") playback.start()
     else if (effect.kind === "end") playback.end()
-    else storeEffect(effect)
+    else
+      storeEffect(
+        effect,
+        sessionCreatedAt === undefined ? {} : { sessionCreatedAt }
+      )
   }
 
   const dispatch = (event: StopEvent): void => {

@@ -5466,7 +5466,7 @@
     },
     {
       "module": "session_notes",
-      "why": "What the phone noted around a study session: a stop and its reason, how often it was opened and picked up, and the one-tap answers (some-ui#4281). Each write answers with the entry home kept, or why it kept nothing, so the phone that sends one can compare it with what it sent; each read with the latest version of each. No phone sends one yet."
+      "why": "What the phone noted around a study session: a stop and its reason, how often it was opened and picked up, and the one-tap answers (some-ui#4281). Each write answers with the entry home kept, or why it kept nothing, so the phone that sends one can compare it with what it sent; each read with the latest version of each. The phone sends each once it has settled, and counts it as home's only when the answer carries it as sent (home-link's session-notes)."
     },
     {
       "module": "study_notes",
@@ -5609,7 +5609,7 @@
     {
       "store": "phone:home-sent",
       "class": "cache",
-      "growth": "Per finished session, kept shelf item, LeetType session, Studio sitting, written reflection, ask for the next scene, Studio idea sent whole (ST26), Studio video kept for home to make (ST33), and Rust Rounds week sent, paste kept and card-log sitting (RR14) home holds or refused (one digest, fingerprint or updatedAt each; for a video whose takes home lacks, also those takes' ids), for one pairing and its scope (home's address and the account home named at pairing, MP1, C751); no cap (`some-ui.home.sent.v1`).",
+      "growth": "Per finished session, kept shelf item, LeetType session, Studio sitting, written reflection, ask for the next scene, Studio idea sent whole (ST26), Studio video kept for home to make (ST33), stop and path counts still on the phone (some-ui#4281), and Rust Rounds week sent, paste kept and card-log sitting (RR14) home holds or refused (one digest, fingerprint or updatedAt each; for a video whose takes home lacks, also those takes' ids), for one pairing and its scope (home's address and the account home named at pairing, MP1, C751); no cap (`some-ui.home.sent.v1`).",
       "horizon": "a new pairing to another home or account, or with a home that names no account, starts it over (the next write replaces the old pairing's record); a new pairing to the same home and account, as after a reinstall whose backup restores this record but not the pairing, keeps it (MP1); a refused digest leaves when home later holds the item, and refused digests of items no longer kept are dropped (home-link/standing.ts)",
       "family": "what-is-kept"
     },
@@ -6085,8 +6085,8 @@
     {
       "store": "phone:session-stops",
       "class": "record",
-      "growth": "unbounded: every session stopped early (about 280 bytes each) and every session's path counts (about 120 bytes each), in localStorage some-ui:session-stops and some-ui:session-paths; at four sessions a day, each stopped once or twice, at most about 0.8 MB a year. Home is to take both (some-ui#4281), and the phone then keeps only what it hasn't sent and a small cache.",
-      "horizon": "none until home holds them",
+      "growth": "A stop is about 400 bytes and a session's path counts about 250, in localStorage some-ui:session-stops and some-ui:session-paths. Kept: those of every session still on the phone, those home doesn't hold as they are, the newest 50 of each of sessions that have left, and the counts of a session home gave this phone no id for. Sessions stay on the phone until #4363, so until then, and on a phone never paired, both grow without bound, at most about 1 MB a year at four sessions a day.",
+      "horizon": "past the newest 50 of sessions that have left the phone, once home, asked again in that run, holds it as it is (some-ui#4281, SS3); never, for the counts of a session home gave no id for",
       "family": "what-is-kept"
     },
     {

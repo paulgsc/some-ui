@@ -283,6 +283,11 @@ describe("letting the phone's copies go once home holds them", () => {
       letGoHeld: () => undefined,
       promptsGoing: () => [],
       letGoHeldPrompts: () => undefined,
+      sessionNotesGoing: () => ({
+        going: [],
+        onPhone: (): boolean => true,
+      }),
+      letGoHeldSessionNotes: () => undefined,
       hunchesGoing: () => [],
       hunchesAnswered: () => undefined,
       notesGoing: () => Promise.resolve({ going: [], onPhone: () => true }),
@@ -399,6 +404,11 @@ describe("letting the phone's copies go once home holds them", () => {
       letGoHeld: () => undefined,
       promptsGoing: () => [],
       letGoHeldPrompts: () => undefined,
+      sessionNotesGoing: () => ({
+        going: [],
+        onPhone: (): boolean => true,
+      }),
+      letGoHeldSessionNotes: () => undefined,
       hunchesGoing: () => [],
       hunchesAnswered: () => undefined,
       notesGoing: () => Promise.resolve({ going: [], onPhone: () => true }),

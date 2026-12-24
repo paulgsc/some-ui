@@ -142,6 +142,10 @@ export type EachSent<T> = {
     send: HomeCall,
     report: LogReport
   ) => Promise<readonly [string, string] | null>
+  /** Hears each item home refused, by its status. */
+  readonly refused?: (item: T, status: number) => void
+  /** As `WholeLane`'s: for a kind home may not keep yet. */
+  readonly unkept?: (item: T) => void
 }
 
 /**
@@ -174,6 +178,10 @@ export async function sendEach<T>(
     const text = canonicalJson(as.body(item))
     const answer = await answerOrEnd(send, report, "PUT", as.path(item), text)
     if (answer === null) return
+    if (answer.status === 404 && as.unkept !== undefined) {
+      as.unkept(item)
+      return
+    }
     const bucket = bucketOf(answer.status)
     if (bucket !== "held") {
       const already =
@@ -183,6 +191,7 @@ export async function sendEach<T>(
       if (report.forgotten || report.unreachable) return
       if (already === null) {
         report[bucket] += 1
+        if (bucket === "refused") as.refused?.(item, answer.status)
       } else {
         report.held += 1
         held(...already)

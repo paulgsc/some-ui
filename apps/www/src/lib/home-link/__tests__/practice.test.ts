@@ -7,10 +7,14 @@
  * knows home holds it. Once its run has sent them, their stores hear what
  * home holds (OS1). A LeetType session finishing asks for a run too, and
  * it and Studio's sittings and answers count as waiting until home holds
- * them (#2425).
+ * them (#2425); and what is noted around a session is sent, counted waiting
+ * or refused, and offered again to another version of home (#4281, RFA1).
  */
 import { createHash } from "node:crypto"
 import { useSyncExternalStore } from "react"
+import { queryClient } from "@/providers/tanstack-query"
+import { sessionRecord } from "@/test-support/session-record"
+import { seedStop, stopRecord } from "@/test-support/session-stop"
 import type { HomeCall } from "@some-ui/core-utils"
 import type { HomeSession, SessionEvent } from "@some-ui/leetype"
 import type {
@@ -31,6 +35,8 @@ import type { LensEntry } from "@/lib/home-link/lens-record"
 import { lensDigest, lensKey } from "@/lib/home-link/lens-record"
 import { notesAtHome } from "@/lib/home-link/notes"
 import { practiceLane } from "@/lib/home-link/practice"
+import { heardHomeVersion } from "@/lib/home-link/refused-again"
+import { untoldIn, untoldKey } from "@/lib/home-link/refused-records"
 import {
   digestOf,
   readSent,
@@ -42,9 +48,12 @@ import {
   leetypeNotesAtHome,
   phoneSpokenTakes,
 } from "@/lib/leetype-takes"
+import type { Stop } from "@/lib/session-stop"
+import { latestStop, updateStop } from "@/lib/session-stop"
 import { hunchOutbox } from "@/lib/shop-home/outbox"
 import { keepSoundbites } from "@/lib/soundbite-keeping"
 import { keepStudio } from "@/lib/studio-keeping"
+import { sessionsKey } from "@/lib/tenant/queries"
 
 const fakes = vi.hoisted(
   (): {
@@ -671,5 +680,84 @@ describe("Practice's lane, for HF5's records", () => {
     counts.unmount()
     stop()
     expect(fakes.logHeard.size).toBe(0)
+  })
+})
+
+describe("Practice's lane, for what is noted around a session (#4281)", () => {
+  const over = (path: string): string => path.split("/")[2] ?? ""
+
+  it("asks for a run as a stop settles, sends it by the drain, and counts it until home holds it", async () => {
+    const { want, stop } = watched()
+    want.mockClear()
+    const counts = renderHook(() => practiceLane.useCounts())
+    const before = counts.result.current.waiting
+
+    let made: Stop | null = null
+    act(() => {
+      made = seedStop(stopRecord(60_000, { sessionId: "noted" }))
+    })
+    // Still open: nothing to send yet.
+    expect(want).not.toHaveBeenCalled()
+    expect(counts.result.current.waiting).toBe(before)
+    act(() => {
+      if (made !== null) updateStop(made, { outcome: "done" })
+    })
+    expect(want).toHaveBeenCalledTimes(1)
+    expect(counts.result.current.waiting).toBe(before + 1)
+    expect(counts.result.current.held).toHaveProperty("sessionNotes", 0)
+
+    const sent: Array<string> = []
+    const refusing: HomeCall = (method, path) => {
+      sent.push(`${method} ${over(path)}`)
+      return Promise.resolve(
+        path.startsWith("/session-notes/")
+          ? { status: 422, body: "" }
+          : { status: 200, body: "{}" }
+      )
+    }
+    await act(() => practiceLane.exchange(refusing, { pairing: PAIRING }))
+    expect(sent).toContain("PUT stop")
+    counts.rerender()
+    expect(counts.result.current.waiting).toBe(before)
+    expect(counts.result.current.refused).toHaveProperty("sessionNotes", 1)
+    expect(untoldIn(untoldKey())).toContainEqual(["sessionNotes", 1])
+
+    // Another version of home: it waits again, and a run is asked for (RFA1).
+    want.mockClear()
+    act(() => {
+      heardHomeVersion("a newer one")
+    })
+    expect(want).toHaveBeenCalled()
+    expect(counts.result.current.waiting).toBe(before + 1)
+
+    const taking: HomeCall = (_, path, body) =>
+      Promise.resolve({
+        status: 200,
+        body: path.startsWith("/session-notes/")
+          ? `{"entry":{"body":${String(body)}}}`
+          : "{}",
+      })
+    await act(() => practiceLane.exchange(taking, { pairing: PAIRING }))
+    counts.rerender()
+    expect(counts.result.current.waiting).toBe(before)
+    expect(counts.result.current.refused).toHaveProperty("sessionNotes", 0)
+    // Kept on home, and how many isn't said.
+    expect(counts.result.current.held).not.toHaveProperty("sessionNotes")
+    stop()
+  })
+
+  it("names a note's session as the app reads the sessions, before one can be deleted", () => {
+    const { stop } = watched()
+    seedStop(stopRecord(60_000, { sessionId: "read" }))
+    act(() => {
+      queryClient.setQueryData(sessionsKey, [
+        sessionRecord({ id: "read", createdAt: LOGGED.at }),
+      ])
+    })
+    expect(latestStop("read")).toHaveProperty("sessionCreatedAt", LOGGED.at)
+    act(() => {
+      queryClient.removeQueries({ queryKey: sessionsKey })
+    })
+    stop()
   })
 })
