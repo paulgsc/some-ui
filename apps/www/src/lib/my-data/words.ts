@@ -63,7 +63,9 @@ export const KEPT_FOR_GOOD: Readonly<Record<RecordKind, string>> = {
  * the kind opens there, or why nothing does yet.
  */
 export const KEPT_WAY_WORDS = {
-  onThisPhone: "Opens the ones on this phone.",
+  sessions:
+    "Opens this phone's and the newest from another, but for those you let go here.",
+  rounds: "Opens the cards of these rounds, and of rounds from another phone.",
   reflections:
     "Opens the study sessions with a written one still on this phone.",
   ideas: "Opens the ones home keeps, but for those you set aside.",
@@ -77,7 +79,7 @@ export const KEPT_WAY_WORDS = {
   /** Every recording on home, which other phones' are among. */
   recordings: "Opens every recording home keeps, other phones' too.",
   interviewWeek: "Opens the interview week open now.",
-  episodeNotes: "Opens every note you left, other phones' too.",
+  episodeNotes: "Opens the notes you left, other phones' too.",
   shelf:
     "No page lists these: keeping one more in a Korean lesson opens what you kept there.",
   notTaken: "The page of what home keeps doesn't list the ones it didn't take.",
