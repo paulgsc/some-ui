@@ -1433,7 +1433,8 @@ was silent, so the run ended as if all had gone.
 - _Tolerance:_ a pass under way when Send now is pressed is the one the run
   waits on, so a note changed during it is counted by the next run. A copy
   whose audio is gone counts as waiting until home answers whether it has
-  the recording (VO5).
+  the recording and, where it does, takes or refuses any set-aside mark
+  owed for it (VO5).
 
 ### LA15: a paired phone drains what it keeps to home on its own, at the moments its person is using the app
 

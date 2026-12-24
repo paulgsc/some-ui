@@ -28,7 +28,7 @@ import { homeLink, pairing } from "./index"
 import { askOnDrive } from "./on-drive"
 import { markSetAside } from "./set-aside"
 import { blockedOf, unanswered } from "./settle"
-import { askHomeOf, askOfGone } from "./still-on-home"
+import { askHomeOf, askOfGone, homeHas } from "./still-on-home"
 import { sendStationMoves } from "./take-stations"
 import { phoneVideos, sendVideos } from "./videos"
 import { candidates, ownAudio } from "./voice-candidates"
@@ -90,16 +90,21 @@ async function letGoOnHomesWord(send: HomeCall): Promise<void> {
   }
 }
 
-/** The set-aside marks due, of what the phone's stores hold now. */
-function marksDueNow(): AsidePort {
+/**
+ * The set-aside marks due, of what the phone's stores hold now, and of
+ * `onHome`, the notes home listed as it was asked, with none here to send (VO5).
+ */
+function marksDueNow(onHome: ReadonlyArray<string>): AsidePort {
   const { marks } = phoneVoiceHome()
   const listed = candidates()
   const sendable = marksSendable(listed)
   // One whose audio has left has none to send again, so a home it is paired
   // with anew is never told of it, and may hold it all the same: ask.
-  const away = new Set(
-    listed.filter((each) => each.away === true).map(({ note }) => note.id)
-  )
+  // Nor has one of `onHome`.
+  const away = new Set([
+    ...listed.filter((each) => each.away === true).map(({ note }) => note.id),
+    ...onHome,
+  ])
   return {
     due: () => marks.due(away).filter(sendable),
     answered: marks.answered,
@@ -136,10 +141,16 @@ export async function sendVoice(
   const pass = running === null ? NO_PASS : copyPasses.getSnapshot()
   const home = phoneVoiceHome()
   const ask = askHomeOf(send, at.pairing)
+  // Those home lists as it is asked in this run (VO5).
+  const onHome = new Set<string>()
   // Never one another home deleted for good (DHG1).
   const keeping: VoiceHomePort = {
     ...home.keeping,
     state: () => withoutDeleted(home.keeping.state(), at.pairing),
+    answered: (answer) => {
+      if (answer.kind === "listed") onHome.add(answer.id)
+      home.keeping.answered(answer)
+    },
   }
   // The takes the steps before left behind: a move of one waits, since home
   // drops a move of a take it doesn't hold, and files one ready for pickup
@@ -181,8 +192,21 @@ export async function sendVoice(
     return ended
   }
   const marksGo = async (): Promise<HomeExchanged> => {
-    const marks = marksDueNow()
+    const { waiting, aside } = keeping.state()
+    const waits = new Set(waiting.map(({ id }) => id))
+    const owed = aside.owed.map(({ id }) => id)
+    const owing = owed.filter((id) => onHome.has(id) && waits.has(id))
+    // One listed in an earlier run, set aside since, waits for no send.
+    const settled = owed.filter(
+      (id) => !waits.has(id) && homeHas(pairing(), id) === true
+    )
+    const marks = marksDueNow([...owing, ...settled])
     const ended = await markSetAside(marks, send)
+    // Each whose mark home took waits no more, but for one whose audio came
+    // back meanwhile: that is sent.
+    for (const id of owing)
+      if ((await home.keeping.audio(id)) === null)
+        home.keeping.answered({ kind: "listed", id, pairing: at.pairing })
     if (ended.kind === "failed")
       for (const { id } of marks.due()) leftBehind.add(id)
     return ended

@@ -562,6 +562,197 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     expect(now.held).toEqual(["v1"])
   })
 
+  it.each([false, true])(
+    "VO5: home is sent the set-aside mark of one it lists before its copy stops waiting (the app closed before home took it: %s, #4322)",
+    async (closed) => {
+      // Its own in each case: what home answers is kept for a launch.
+      const id = `aside-${String(closed)}`
+      const storage = memoryStorage()
+      setUp(5, {}, { storage })
+      const at = "2026-10-25T03:20:00.000Z"
+      const note = {
+        id,
+        of: "jobs",
+        ref: "2026-10-25:pick-1",
+        at: "2026-10-25T03:10:00.000Z",
+        contentType: "audio/webm",
+      } as const
+      await fakes.home?.copy(note, new Blob(["x"]))
+      // Set aside, and its row went whole: no store lists it any more.
+      fakes.home?.owe(id, at, "jobs")
+      const marks: Array<string> = []
+      const asked: Array<string> = []
+      const answering =
+        (takes: boolean): HomeCall =>
+        (method, path, body) => {
+          if (method === "GET") {
+            asked.push(path)
+            return Promise.resolve({
+              status: 200,
+              body: JSON.stringify({ notes: [{ id }] }),
+            })
+          }
+          if (!path.includes("/set-aside")) return send(method, path, body)
+          if (!takes) return Promise.reject(new Error("closed"))
+          marks.push(path)
+          return Promise.resolve({ status: 204, body: "" })
+        }
+      const noAudio = (): void => {
+        if (fakes.home === null) throw new Error("no home")
+        vi.spyOn(fakes.home.keeping, "audio").mockResolvedValue(null)
+      }
+      noAudio()
+      let run = sendVoice
+      if (closed) {
+        await expect(sendVoice(answering(false), AT_PAIRING)).rejects.toThrow(
+          "closed"
+        )
+        expect(asked.splice(0)).toHaveLength(1)
+        // A new launch, which has heard nothing from home yet.
+        vi.resetModules()
+        run = (await import("@/lib/home-link/voice-run")).sendVoice
+        setUp(5, {}, { storage })
+        noAudio()
+      }
+      expect(await run(answering(true), AT_PAIRING)).toEqual({ kind: "synced" })
+      expect(asked).toEqual([`/voice-notes/kept?of=jobs&note=${id}`])
+      expect(marks).toEqual([
+        `/voice-notes/${id}/set-aside?${new URLSearchParams({ at }).toString()}`,
+      ])
+      const now = fakes.home?.getSnapshot()
+      expect(now?.aside.owed).toEqual([])
+      expect(now?.waiting).toEqual([])
+      expect(now?.refused).toEqual([])
+    }
+  )
+
+  it.each([false, true])(
+    "VO5: one home lists, copied anew before the run ends, waits to be sent (set aside meanwhile: %s)",
+    async (aside) => {
+      const note: VoiceOut = {
+        id: "back",
+        of: "jobs",
+        ref: "2026-10-25:pick-1",
+        at: "2026-10-25T03:10:00.000Z",
+        contentType: "audio/webm",
+      }
+      const storage = memoryStorage()
+      setUp(5, {}, { storage })
+      await fakes.home?.copy(note, new Blob(["x"]))
+      // The record keeps it waiting; the shelf has no copy of it any more.
+      setUp(5, {}, { storage })
+      // A launch of its own, since what hands the ideas in has no undo. They are
+      // read between the notes' step and the marks': its audio is back by then.
+      vi.resetModules()
+      const { sendVoice: run } = await import("@/lib/home-link/voice-run")
+      const ideas = await import("@/lib/idea-keeping")
+      ideas.keepIdeas({
+        forHome: () => {
+          void fakes.home?.copy(note, new Blob(["x"])).then(() => {
+            if (aside)
+              fakes.home?.owe("back", "2026-10-25T03:20:00.000Z", "jobs")
+          })
+          return []
+        },
+      })
+      const marks: Array<string> = []
+      const listing: HomeCall = (method, path, body) => {
+        if (path.includes("/set-aside")) {
+          marks.push(path)
+          return Promise.resolve({ status: 204, body: "" })
+        }
+        return method === "GET"
+          ? Promise.resolve({
+              status: 200,
+              body: JSON.stringify({ notes: [{ id: "back" }] }),
+            })
+          : send(method, path, body)
+      }
+      await run(listing, AT_PAIRING)
+      expect(fakes.home?.getSnapshot().waiting).toEqual([note])
+      expect(marks).toHaveLength(aside ? 1 : 0)
+    }
+  )
+
+  it("VO5: home is sent the mark of one it listed earlier, set aside since, though no copy of it waits", async () => {
+    const id = "aside-since"
+    const at = "2026-10-25T03:20:00.000Z"
+    const storage = memoryStorage()
+    setUp(5, {}, { storage })
+    await fakes.home?.copy(
+      {
+        id,
+        of: "jobs",
+        ref: "2026-10-25:pick-1",
+        at: "2026-10-25T03:10:00.000Z",
+        contentType: "audio/webm",
+      },
+      new Blob(["x"])
+    )
+    setUp(5, {}, { storage })
+    const marks: Array<string> = []
+    const listing: HomeCall = (method, path, body) => {
+      if (path.includes("/set-aside")) {
+        marks.push(path)
+        return Promise.resolve({ status: 204, body: "" })
+      }
+      return method === "GET"
+        ? Promise.resolve({
+            status: 200,
+            body: JSON.stringify({ notes: [{ id }] }),
+          })
+        : send(method, path, body)
+    }
+    await sendVoice(listing, AT_PAIRING)
+    expect(fakes.home?.getSnapshot().waiting).toEqual([])
+    // Its row is still here, its audio lost, and is set aside.
+    fakes.jobs = record([id], false)
+    for (const kept of fakes.jobs.state.voice)
+      Object.assign(kept, { standing: "set-aside", setAsideAt: at })
+    fakes.home?.owe(id, at, "jobs")
+    await sendVoice(listing, AT_PAIRING)
+    expect(marks).toHaveLength(1)
+    expect(fakes.home?.getSnapshot().aside.owed).toEqual([])
+  })
+
+  it("VO5: one home listed earlier in the launch, its copy on the shelf now, waits till it is sent, its mark with it", async () => {
+    const noteOf = (id: string): VoiceOut => ({
+      id,
+      of: "jobs",
+      ref: "2026-10-25:pick-1",
+      at: "2026-10-25T03:10:00.000Z",
+      contentType: "audio/webm",
+    })
+    const asked: Array<string> = []
+    const failing: HomeCall = (method, path) => {
+      asked.push(path)
+      return Promise.resolve(
+        method === "GET"
+          ? { status: 200, body: JSON.stringify({ notes: [{ id: "again" }] }) }
+          : { status: path.includes("/set-aside") ? 204 : 500, body: "" }
+      )
+    }
+    const storage = memoryStorage()
+    setUp(5, {}, { storage })
+    await fakes.home?.copy(noteOf("again"), new Blob(["x"]))
+    // The record keeps it waiting; the shelf has no copy of it any more.
+    setUp(5, {}, { storage })
+    await sendVoice(failing, AT_PAIRING)
+    expect(asked).toEqual(["/voice-notes/kept?of=jobs&note=again"])
+    expect(fakes.home?.getSnapshot().waiting).toEqual([])
+
+    // Copied anew and set aside, behind two home fails at.
+    for (const id of ["first", "second", "again"])
+      await fakes.home?.copy(noteOf(id), new Blob(["x"]))
+    fakes.home?.owe("again", "2026-10-25T03:20:00.000Z", "jobs")
+    asked.length = 0
+    expect((await sendVoice(failing, AT_PAIRING)).kind).toBe("failed")
+    expect(asked).toHaveLength(2)
+    const now = fakes.home?.getSnapshot()
+    expect(now?.waiting.map(({ id }) => id)).toContain("again")
+    expect(now?.aside.owed.map(({ id }) => id)).toEqual(["again"])
+  })
+
   it("fails as the phone's fault when a note's audio can't be read, and goes on to the next", async () => {
     setUp(5, { broken: new Error("read failed"), v2: new Blob(["b"]) })
     expect(await sendVoice(send, AT_PAIRING)).toEqual({

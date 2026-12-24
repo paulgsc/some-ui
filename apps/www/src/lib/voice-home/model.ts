@@ -652,6 +652,9 @@ export function stepVoiceHome(
     case "listed": {
       // Another home's word says nothing of this one's (HP1).
       if (event.pairing !== state.pairing) return state
+      // Its set-aside mark goes first: a copy that waits is what keeps a mark
+      // from being forgotten once no store lists the note (MIC2, #4322).
+      if (state.aside.owed.some(({ id }) => id === event.id)) return state
       const waiting = state.waiting.filter(({ id }) => id !== event.id)
       const roomless = without(state.roomless, event.id)
       return waiting.length === state.waiting.length &&
