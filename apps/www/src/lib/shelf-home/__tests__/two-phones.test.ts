@@ -164,7 +164,8 @@ async function phone(pairing: string | null, was?: Phone): Promise<Phone> {
       shelfHeldAsIs(
         (await own.list()).items,
         readSent(storage, id),
-        pairing === null ? [] : await cache.items(id)
+        pairing === null ? [] : await cache.items(id),
+        pairing === null ? [] : await cache.waiting(id)
       ),
     inFront: () => true,
     pairing: () =>
@@ -540,6 +541,57 @@ describe("HS8: the phone keeps what home doesn't hold, and a cache of what it do
     await settle(anew)
     expect(await holds()).toBe(37)
     expect(await onHome()).toHaveLength(20)
+  })
+
+  it("never shows, at a first read under a new pairing with the same home, one that home let go of meanwhile", async () => {
+    const [a, b] = [await phone("a"), await phone("b")]
+    await a.shelf.keep("cafe", "{}")
+    await a.shelf.keep("park", "{}")
+    await settle(a, b)
+    await b.removes("cafe")
+    await settle(b)
+    // Paired again: what this phone sent to that home is remembered (MP1).
+    rememberSent(a.storage, readSent(a.storage, "again"), {
+      shelf: readSent(a.storage, "a").shelf,
+    })
+    const again = await phone("again", a)
+    for (let i = 0; i < 2; i += 1) {
+      await again.read()
+      expect(await again.sees(), String(i)).toEqual(["park"])
+    }
+    expect(await again.rows()).toEqual(["cafe"])
+    await settle(again)
+    expect(await onHome()).toEqual(["park {}"])
+  })
+
+  it("counts none as waiting that the same home let go of", async () => {
+    const [a, b] = [await phone("a"), await phone("b")]
+    await a.shelf.keep("cafe", "{}")
+    await settle(a, b)
+    const out = await phone(null, a)
+    for (let i = 0; i < 20; i += 1) await out.shelf.keep(`k${String(i)}`, "{}")
+    await b.removes("cafe")
+    await settle(b)
+    rememberSent(a.storage, readSent(a.storage, "again"), {
+      shelf: readSent(a.storage, "a").shelf,
+    })
+    const again = await phone("again", out)
+    await again.read()
+    expect((await again.shelf.list()).waiting).toBeUndefined()
+  })
+
+  it("counts one that waits behind a newer keep of its name", async () => {
+    const a = await phone("a")
+    await a.shelf.keep("cafe", '{"v":1}')
+    await settle(a)
+    const out = await phone(null, a)
+    await out.shelf.keep("cafe", '{"v":2}')
+    home = await open()
+    const anew = await phone("anew", out)
+    await anew.read()
+    expect(await anew.sees()).toEqual(["cafe"])
+    expect(await anew.shelf.read("cafe")).toEqual({ v: 2 })
+    expect((await anew.shelf.list()).waiting).toBe(1)
   })
 
   it("counts what waits under every older pairing in the phone's storage budget, and lets none of it go for room", async () => {

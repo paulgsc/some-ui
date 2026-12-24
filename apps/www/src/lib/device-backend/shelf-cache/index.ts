@@ -57,8 +57,8 @@ export type ShelfCache = {
     pairing: string,
     holds: (item: Item) => boolean
   ) => Promise<void>
-  /** The keys of what waits here from another pairing. */
-  readonly waiting: (pairing: string) => Promise<ReadonlyArray<string>>
+  /** What waits here from another pairing. */
+  readonly waiting: (pairing: string) => Promise<ReadonlyArray<Item>>
   readonly body: (pairing: string, key: string) => Promise<string | null>
   /** Moves this phone's own row of `item` here, home having answered that it holds it. */
   readonly take: (pairing: string, item: Item) => Promise<void>
@@ -130,13 +130,13 @@ export function shelfCache(
         })
       }
     },
-    waiting: async (pairing): Promise<ReadonlyArray<string>> => {
+    waiting: async (pairing): Promise<ReadonlyArray<Item>> => {
       const { db } = await context()
       const rows = await db.all(
-        "SELECT key FROM device_shelf_copy WHERE pairing <> ?",
+        "SELECT key, content_hash, saved_at FROM device_shelf_copy WHERE pairing <> ?",
         [pairing]
       )
-      return rows.map((row) => text(row, "key"))
+      return rows.map(itemOf)
     },
     body: async (pairing, key): Promise<string | null> => {
       const { db } = await context()

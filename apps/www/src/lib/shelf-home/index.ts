@@ -70,7 +70,7 @@
  *   unshown. So one the other phone had kept, and removed meanwhile, comes
  *   back. One cached under the old pairing, whose name the owner has kept
  *   something else under since, waits unshown while that is kept; so does
- *   one the phone's own twenty have no room for, and the shelf says how many. A body
+ *   one the phone's own twenty have no room for. The shelf counts both. A body
  *   there is no room for, and one of a name this phone still has a row of
  *   its own under that home let go of, shows but plays only with home in
  *   reach.
@@ -194,18 +194,25 @@ export const shelfCopy = (
     maxBytes: COPIES.shelf.bytes,
   })
 
-/** Of `own`, those `sent` says home holds as they are now, and all it `cached`. */
+/**
+ * Of `own`, and of what waits from another pairing, those `sent` says home
+ * holds as they are now, and all it `cached`. What waits is among them, so
+ * one this same home let go of meanwhile never shows as it comes back.
+ */
 export const shelfHeldAsIs = (
   own: ReadonlyArray<ShelfItem>,
   sent: Sent | null,
-  cached: ReadonlyArray<ShelfItem>
-): Record<string, string> =>
-  Object.fromEntries(
-    [
-      ...cached,
-      ...own.filter((item) => sent?.shelf[`topik/${item.key}`] === asIs(item)),
-    ].map((item) => [item.key, asIs(item)])
+  cached: ReadonlyArray<ShelfItem>,
+  waiting: ReadonlyArray<ShelfItem>
+): Record<string, string> => {
+  const isSent = (item: ShelfItem): boolean =>
+    sent?.shelf[`topik/${item.key}`] === asIs(item)
+  return Object.fromEntries(
+    [...waiting.filter(isSent), ...cached, ...own.filter(isSent)].map(
+      (item) => [item.key, asIs(item)]
+    )
   )
+}
 
 /** "changed" is what the list reads (`ShelfPort`'s `remove`). */
 class ShelfChangedError extends Error {
@@ -220,7 +227,7 @@ export function shelfWithHome(ports: ShelfPorts): ShelfPort {
     /** What the phone keeps that home hasn't answered for, or let go of. */
     readonly items: ReadonlyArray<ShelfItem>
     readonly cap: number
-    /** How many cached under another pairing wait for home to be heard, or for room here. */
+    /** How many cached under another pairing wait: for home to be heard, for room here, or for their name to be free. */
     readonly waiting: number
     readonly view: ReturnType<typeof shelfView>
   }> => {
@@ -241,13 +248,23 @@ export function shelfWithHome(ports: ShelfPorts): ShelfPort {
           !removed.some((removal) => isRemoved(removal, item))
       ),
     ]
-    const others = under === null ? [] : await ports.cache.waiting(under)
-    const has = new Set(mine.map(({ key }) => key))
+    // One home let go of, though this phone had sent it, never shows again.
+    const { over } = copy.docs()
+    const others =
+      under === null
+        ? []
+        : (await ports.cache.waiting(under)).filter(
+            (item) => over[item.key] !== asIs(item)
+          )
+    const bytesOf = (item: ShelfItem): string =>
+      `${item.contentHash} ${item.key}`
+    const has = new Set(mine.map(bytesOf))
     return {
       under,
       items,
       cap,
-      waiting: new Set(others.filter((key) => !has.has(key))).size,
+      waiting: new Set(others.map(bytesOf).filter((item) => !has.has(item)))
+        .size,
       view: shelfView(mine, copy.docs(), removed),
     }
   }
@@ -397,9 +414,14 @@ export function phoneShelf(): ShelfPort | undefined {
         const sent = heldUnder(localStorageOrNull(), under)
         try {
           const { items } = await own.list()
-          const cached =
-            under.kind === "paired" ? await cache.items(under.id) : []
-          return shelfHeldAsIs(items, sent, cached)
+          if (under.kind !== "paired") return shelfHeldAsIs(items, sent, [], [])
+          const cached = await cache.items(under.id)
+          return shelfHeldAsIs(
+            items,
+            sent,
+            cached,
+            await cache.waiting(under.id)
+          )
         } catch {
           // Ignored: the list's own read of the same store says it failed.
           return null
