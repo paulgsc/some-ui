@@ -248,7 +248,9 @@ and nothing below is downloaded or compared to work it out:
   and its `sha256`, or `null` when home hasn't heard it yet). Fetch each
   transcript by that name, check its bytes against that `sha256` as well as
   the listing's, hold it to "Home's transcripts" step 2's checks, and go on
-  with its steps 3 and 4. A `note` of `null` is its step 1's case, and a
+  with its steps 3 and 4. One that answers `410` has moved home, as each does
+  after 30 days: ask for it with `wanted`, as below, leave the note out of
+  `notesDone`, and the next run reads it. A `note` of `null` is its step 1's case, and a
   `transcript` of `null` its last paragraph's. Don't list the `transcript`
   folder to find them.
 - **The queue** is its `queue`, exactly what step 1 of "The queue" would
@@ -313,7 +315,7 @@ can put a file in the `decisions` and `scout` folders, so the owner check in
 what I said in each comes from home's transcript (below).
 
 The listings show live files only. A file that has been in the mailbox for
-months moves home (it is archived), and reading it answers `410`.
+months (a transcript, for 30 days) moves home (it is archived), and reading it answers `410`.
 `GET $JOBS_MAILBOX_URL/v1/<folder>/archived?after=0&limit=50` lists them, paged
 like the items; a file archived, put back and archived again is listed once
 each time, under one name. A name there is read as one in the items. If this
@@ -462,7 +464,15 @@ For each voice note this run takes in:
    JSON with `"schema": "some-ui.voice-transcript/1"` and `note` equal to the
    id. One that isn't is skipped and named in the summary.
 3. Its `text` is what I said, in `language` (`en`, `ko`); read it with the
-   entry that names the note.
+   entry that names the note. An empty `text` is home's answer that it heard
+   nothing in the note (its `verdict`'s `kind` is `nothing_said` or
+   `failed`): take the entry in from its written words alone, never guess at
+   what I said (when a digest already names the file in `read`, an earlier
+   run took the entry in so: change nothing it said, and count nothing
+   again), and say in the summary, by the entry it was for, that home
+   couldn't hear this one and the recording is under Takes, "Needs your
+   attention". It is done as any other is (step 4), so no later run looks
+   for it.
 4. List the note's file name in the digest's `notesDone` (§8).
 
 A note with an id but no transcript yet hasn't been heard by home. Take its

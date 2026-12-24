@@ -3,45 +3,34 @@
  * test can hold every line to `CLAUDE.md`'s "State in the person's terms".
  * Sizes and counts arrive formatted.
  */
-import type { Of, PhoneRead } from "@/lib/my-data/model"
+import type { HandedIn, Of } from "@/lib/my-data/model"
 
-/** Kept until its own room fills, when the oldest home has makes room. */
-const CAP =
-  "Those home has stay until their room is full. Then the oldest home has makes room."
+/** Every recording but what an owner's own choice in Studio keeps (LG1, #4276). */
+const ONCE_HOME_HAS =
+  "Those home has leave this phone on their own, and play from home."
 
-/**
- * How each kind's copies home has leave this phone, as its store lets them
- * go: on their own once home has them (LG1), when its own room fills, or
- * only by the person's own act. Typed by kind, so each says its own.
- */
+/** How each kind's copies home has leave this phone. Typed by kind, so each says its own. */
 export const LEAVES: Readonly<Record<Of, string>> = {
-  game: "Those home has leave this phone on their own.",
-  jobs: "Those home has leave this phone on their own.",
-  scene:
-    "Those home has leave this phone on their own, but for those still in the draft of a scene not asked for yet.",
-  "rust-round":
-    "Those home has leave this phone on their own, a card's notes and a week's takes alike.",
-  studio:
-    "Idea answers and takes with no scene yet stay until their room is full. Then the oldest home has makes room.",
-  soundbite:
-    "Those home has stay until you keep a seventh, which replaces the one you pick, or else one this phone picks from those home has.",
-  lens: CAP,
-  leetype: CAP,
-  hunch: CAP,
-  day: CAP,
-  reflection: "Those home has stay until you let them go under Reflections.",
-  interview:
-    "Those home has leave this phone on their own: a script read aloud soon after, an answer's takes once their week has closed. Any recording home itself lets go as the week closes stays here.",
+  game: ONCE_HOME_HAS,
+  jobs: ONCE_HOME_HAS,
+  scene: ONCE_HOME_HAS,
+  "rust-round": ONCE_HOME_HAS,
+  studio: `${ONCE_HOME_HAS} If you chose in Studio to keep a video's takes until Drive has them, those stay until then.`,
+  soundbite: `${ONCE_HOME_HAS} Each stays until home has what's noted with it too.`,
+  lens: ONCE_HOME_HAS,
+  leetype: ONCE_HOME_HAS,
+  hunch: ONCE_HOME_HAS,
+  day: ONCE_HOME_HAS,
+  reflection: ONCE_HOME_HAS,
+  interview: `${ONCE_HOME_HAS} When a week closes, home lets the sound go of a question's takes between its first and its latest. What it heard in them stays.`,
 }
 
-/** A store not open since the app started, counted in the last row until it is. */
-export const UNCOUNTED: Readonly<Record<PhoneRead["unread"][number], string>> =
-  {
-    studio:
-      "Studio's project takes home doesn't have yet are counted here until you open Studio once since the app started.",
-    soundbite:
-      "Soundbites are counted here until you open Soundbites once since the app started.",
-  }
+/** A store this phone couldn't open as the app started, counted in the last row until it is. */
+export const UNCOUNTED: Readonly<Record<HandedIn, string>> = {
+  studio:
+    "Studio's project takes are counted here: this phone hasn't opened them yet.",
+  soundbite: "Soundbites are counted here: this phone hasn't opened them yet.",
+}
 
 export const PHONE_ROOM = {
   title: "What fills this phone",
@@ -61,14 +50,13 @@ export const PHONE_ROOM = {
     name: "Sessions and records",
     line: "Your study sessions, lessons and the other records the app keeps for itself. A finished session leaves this phone when you let it go: from your study list, by clearing finished sessions in Settings, Home, or when the phone is full and offers to. Opens your sessions.",
   },
-  /** A kind's copies home has as well; its other places are My data's words. */
-  homeToo: "Home has them too",
   /** Ones home wouldn't take: their own page tries each again where it can. */
-  refused: "Each has Try again on its page, where that can help.",
-  unknown: "This phone is still reading where they are.",
+  refused: (n: number): string =>
+    `Home didn't take ${String(n)} of them: each has Try again on its page, where that can help`,
+  checking: "This phone can't tell yet where they are",
   other: {
     name: "Everything else",
-    line: "What else the app keeps for itself, and recordings My data doesn't list, such as takes not sent yet (a week's, an interview's, a new idea's), a reflection still being saved, and Studio's project takes home has, which leave as you chose in Studio.",
+    line: "What else the app keeps for itself, any recording this phone couldn't read, and recordings My data doesn't list, such as takes not sent yet (a week's, an interview's, a new idea's), and a reflection still being saved.",
   },
   /** My data's way to this page. */
   row: "What fills this phone",

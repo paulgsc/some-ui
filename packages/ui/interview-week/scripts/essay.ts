@@ -86,7 +86,10 @@ async function prepareIn(dir: string, now: Date): Promise<void> {
   console.log(
     [
       `essays owed: ${bundle.essays.map((e) => e.week).join(", ") || "none"}`,
-      ...bundle.waiting.map((w) => `waiting: ${w.week}, ${w.why}`),
+      ...bundle.waiting.map(
+        (w) =>
+          `waiting: ${w.week}, ${w.why}${w.takes.length === 0 ? "" : `; takes with no words: ${w.takes.join(", ")}`}`
+      ),
     ].join("\n")
   )
 }

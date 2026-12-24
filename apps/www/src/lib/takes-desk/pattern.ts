@@ -12,11 +12,9 @@
  *   the same write (D2). Let go marks a take set aside (D3). Neither removes
  *   anything: both stay listed, with their audio, and go home as every take
  *   of their kind does.
- * - **Bounded as the lens's desk is** (HF5, #2180): at most `limits.max`
- *   takes, each at most `limits.maxMs`. At the most a new take makes room by
- *   letting go the oldest take home holds (`kept`); with none held it is
- *   refused, and the pattern says so. Takes leave otherwise only by `letGo`,
- *   which the desk's sweep calls for a take whose audio never landed.
+ * - **Bounded as `./runtime`'s desk is** (HF5 #2180, #4276): what a full
+ *   desk refuses a new take for is only takes home doesn't hold. The rows of
+ *   those it holds stay, up to `limits.max`, their audio gone from here.
  * - **Where each take is kept**, and since when, is read from `kept` (MIC3):
  *   on this phone, going home while its copy waits in the voice lane, or on
  *   home since this phone heard home hold it. A desk whose kind no lane
@@ -28,13 +26,14 @@
  *   owner's ruling on #2265), and nothing else: one already sent is never
  *   deleted here.
  * - **A take whose audio is not on this phone is heard from home** (`back`,
- *   Rust Rounds, RR6 #2237, and both weeks', #3997): one whose audio left once home held it, or an
- *   earlier note a refine card brings back. With no `back`, or none home
- *   gives, it can't play, and the pattern says so.
+ *   LG1, RR6 #2237): one whose audio left once home held it, or an earlier
+ *   note a refine card brings back. With no `back`, or none home gives, it
+ *   can't play, and the pattern says so.
  */
 import { SOUNDBITE_MIN_MS } from "@some-ui/soundbites/contract"
 import type {
   BlobShelf,
+  HomeHolds,
   MicOwner,
   NoRoom,
   PatternTake,
@@ -56,7 +55,7 @@ import type { MarkFrom, MarkOwing } from "@/lib/voice-marks"
 import { setAsideOwing } from "@/lib/voice-marks"
 
 import type { Take, TakeLimits } from "./runtime"
-import { makesRoom, noRoomFor, takeAtHome } from "./runtime"
+import { heldOrGone, makesRoom, noRoomFor, takeAtHome } from "./runtime"
 
 export type PatternTakesPorts = {
   /** The screen recording, as each take's outcome names it (CK2). */
@@ -102,7 +101,7 @@ export type PatternTakesPorts = {
   /**
    * A take's audio from home, for one this phone does not hold (RR6); null
    * when home doesn't give it. Read at each play, so a lane wired later is
-   * heard; absent on a desk whose audio never leaves.
+   * heard; absent where a test hears none.
    */
   back?: (() => ((id: string) => Promise<Blob | null>) | null) | undefined
   /** The kit's `audioPlayer` unless a test gives its own. */
@@ -180,7 +179,6 @@ export function createPatternTakes(
   /** Where a take is: on this phone alone while it waits for its item. */
   const keptOf = (take: Take): TakeKept =>
     take.waits === true ? ON_PHONE : ports.kept(take.id)
-  const held = (id: string): boolean => takeAtHome(ports.kept(id)) === "held"
   const listed = (): ReadonlyArray<PatternTake> =>
     ports.takes.read().map((take): PatternTake => ({
       id: take.id,
@@ -193,6 +191,9 @@ export function createPatternTakes(
         ? {
             kept: keptOf(take),
             ...(take.onHome === true ? { away: true as const } : {}),
+            ...(take.onHome === true && take.soundless === true
+              ? { soundless: true as const }
+              : {}),
           }
         : { kept: null, deleted: new Date(take.deletedAt).toISOString() }),
       ...(take.waits === true ? { waits: true as const } : {}),
@@ -203,13 +204,13 @@ export function createPatternTakes(
     for (const listener of listeners) listener()
   }
 
-  const noRoom = (): NoRoom | null =>
-    noRoomFor(
-      ports.takes.read(),
-      limits.max,
-      (id) => takeAtHome(ports.kept(id)),
-      takenAt
-    )
+  /** What home holds of `takes`, for the cap. */
+  const atHome = (takes: ReadonlyArray<Take>): ((id: string) => HomeHolds) =>
+    heldOrGone(takes, (id) => takeAtHome(ports.kept(id)))
+  const noRoom = (): NoRoom | null => {
+    const takes = ports.takes.read()
+    return noRoomFor(takes, limits.max, atHome(takes), takenAt)
+  }
 
   const letGo = (ids: ReadonlyArray<string>): boolean => {
     if (ids.length === 0) return true
@@ -258,7 +259,14 @@ export function createPatternTakes(
         }
         // RM1: a room not made keeps nothing, so the list never drops a
         // take at its cap to fit this one.
-        const room = makesRoom(ports.takes.read(), limits.max, held, takenAt)
+        const takes = ports.takes.read()
+        const homeHas = atHome(takes)
+        const room = makesRoom(
+          takes,
+          limits.max,
+          (each) => homeHas(each) === "held",
+          takenAt
+        )
         if (room !== null && !letGo([room.id])) {
           done({ outcome: "failed" })
           return

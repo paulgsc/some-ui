@@ -5,28 +5,45 @@
 # Note: cargo-deny and cargo-audit live in nix/deny — kept out of here
 # so the ci shell closure stays small on pure Rust build jobs.
 {pkgs, ...}: let
-  rustToolchain = pkgs.rust-bin.stable.latest.default.override {
+  stable = pkgs.rust-bin.stable.latest;
+  targets = [
+    "x86_64-unknown-linux-gnu"
+    "wasm32-unknown-unknown"
+  ];
+
+  rustToolchain = stable.default.override {
+    inherit targets;
     extensions = [
       "rust-src"
       "rust-analyzer"
       "clippy"
     ];
-    targets = [
-      "x86_64-unknown-linux-gnu"
-      "wasm32-unknown-unknown"
+  };
+
+  # The same release with only what CI runs. cache.nixos.org has no copy of
+  # either toolchain, so every CI job assembles it from Rust's own tarballs,
+  # and the editor's parts (rust-docs, rust-src, rust-analyzer) were over a
+  # third of that time (#4396).
+  ciToolchain = stable.minimal.override {
+    inherit targets;
+    extensions = [
+      "clippy"
+      "rustfmt"
     ];
   };
-in {
-  inherit rustToolchain;
 
-  # Packages needed at compile time in every shell that touches Rust
-  deps = with pkgs; [
-    rustToolchain
+  buildDeps = with pkgs; [
     wasm-pack
     pkg-config
     openssl
     openssl.dev
   ];
+in {
+  # Packages needed at compile time in every shell that touches Rust
+  deps = [rustToolchain] ++ buildDeps;
+
+  # The CI shells' (ci, deny).
+  ciDeps = [ciToolchain] ++ buildDeps;
 
   # Extra ergonomics — local dev only, not in CI
   devDeps = with pkgs; [

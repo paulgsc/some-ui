@@ -144,7 +144,7 @@ jobs:
       - name: Build the extension
         run: |
           NODE_ENV=production nix develop .#ci --command pnpm build \
-            --filter "...{./${EXTENSION_PATH}}" --concurrency=100%
+            --filter "{./${EXTENSION_PATH}}^..." --concurrency=100%
           nix develop .#ci --command pnpm --filter "$PACKAGE_NAME" build
       - name: Read the release branch's notes
         run: |
@@ -224,7 +224,7 @@ jobs:
       - name: Build workspace packages
         run: |
           nix develop .#ci --command pnpm build \
-            --filter "...{./extensions/${{ env.EXTENSION_NAME }}}" \
+            --filter "{./extensions/${{ env.EXTENSION_NAME }}}^..." \
             --concurrency=100%
         env:
           NODE_ENV: production

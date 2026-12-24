@@ -5,18 +5,19 @@
  */
 import { localStorageOrNull } from "@some-ui/core-utils"
 
-import { COPY_KEYS } from "./copy-keys"
+import type { CopyId } from "./copy-keys"
+import { COPIES } from "./copy-keys"
 import type { CopySpec } from "./home-copy"
 import { homeLink, pairing } from "./index"
 import { inFront } from "./visibility"
 
 export const phoneCopy = (
-  kind: keyof typeof COPY_KEYS
+  kind: CopyId
 ): Pick<
   CopySpec<never, never>,
   "key" | "storage" | "inFront" | "pairing" | "watchPairing"
 > => ({
-  key: COPY_KEYS[kind],
+  key: COPIES[kind].key,
   storage: localStorageOrNull,
   inFront,
   pairing,

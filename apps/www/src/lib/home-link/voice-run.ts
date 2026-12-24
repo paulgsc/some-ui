@@ -1,34 +1,44 @@
 /**
  * The voice lane's run (`sendVoice`): a copy pass, then each copy waiting
- * sent, then what rides the same exchange once it synced, in order.
+ * sent, then what rides the same exchange, in order (STEP1, core-utils'
+ * `steps`): none of it needs every note to have gone but what lets a take go.
  *
  * LG1 (`./voice-let-go`): nothing is let go on a third party's word; Drive's
  * word lets a Studio take go only as home says it and the owner's choice
  * allows (`letGoOnHomesWord`).
  */
 import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
-import { localStorageOrNull } from "@some-ui/core-utils"
+import { inSteps, localStorageOrNull, onceSynced } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
 import { studioKeeping } from "@/lib/studio-keeping"
 import { takeConveyor } from "@/lib/take-conveyor"
+import type { StationsPort } from "@/lib/take-conveyor/runtime"
 import { phoneVoiceHome } from "@/lib/voice-home"
+import type { VoiceHomePort } from "@/lib/voice-home/home"
 import { exchangeVoice } from "@/lib/voice-home/home"
 import type { AsidePort } from "@/lib/voice-home/model"
 import { NO_PASS, runEnd } from "@/lib/voice-home/model"
 import type { PairingPort } from "@/lib/voice-home/runtime"
 
+import { noteDeleted, withoutDeleted } from "./deleted-here"
 import { phoneEpisodeNotes, sendEpisodeNotes } from "./episode-notes"
 import { phoneIdeas, sendIdeas } from "./ideas"
 import { homeLink, pairing } from "./index"
 import { askOnDrive } from "./on-drive"
 import { markSetAside } from "./set-aside"
 import { blockedOf, unanswered } from "./settle"
+import { askHomeOf, askOfGone } from "./still-on-home"
 import { sendStationMoves } from "./take-stations"
 import { phoneVideos, sendVideos } from "./videos"
-import { candidates } from "./voice-candidates"
-import { copyPasses, copyRunning, copySoon } from "./voice-copy"
-import { letGoDeleted, readyToLetGo, settleRefused } from "./voice-let-go"
+import { candidates, ownAudio } from "./voice-candidates"
+import { copyPasses, copyRunning, copySoon, goneUnasked } from "./voice-copy"
+import {
+  letGoDeleted,
+  letGoWentAtClose,
+  readyToLetGo,
+  settleRefused,
+} from "./voice-let-go"
 import { marksSendable } from "./voice-marks-owed"
 import { letGoRefused } from "./went-at-close"
 
@@ -60,8 +70,7 @@ function unheard(error: unknown): void {
  * Under "Keep each until Drive has it too", asks home which of the Studio
  * takes it holds, still on this phone, a Build Journal session found in
  * Drive (`./on-drive`, HF11), and lets those go, as the owner's choice allows (LG1). Under any
- * other choice it asks nothing: "once home has them" lets them go already,
- * and before a choice none leaves. What it cannot read lets nothing go, and
+ * other choice, or none, it asks nothing: home holding them lets them go already. What it cannot read lets nothing go, and
  * the run it rides ends as its notes did.
  */
 async function letGoOnHomesWord(send: HomeCall): Promise<void> {
@@ -81,19 +90,38 @@ async function letGoOnHomesWord(send: HomeCall): Promise<void> {
   }
 }
 
+/** The set-aside marks due, of what the phone's stores hold now. */
+function marksDueNow(): AsidePort {
+  const { marks } = phoneVoiceHome()
+  const listed = candidates()
+  const sendable = marksSendable(listed)
+  // One whose audio has left has none to send again, so a home it is paired
+  // with anew is never told of it, and may hold it all the same: ask.
+  const away = new Set(
+    listed.filter((each) => each.away === true).map(({ note }) => note.id)
+  )
+  return {
+    due: () => marks.due(away).filter(sendable),
+    answered: marks.answered,
+  }
+}
+
 /**
  * The voice lane's exchange: a copy pass first, so a note the watch could
  * not copy yet is tried again, and one with no room for a copy, or for the
  * record of it, is handed over to go straight from its store
  * (VO3), then each copy waiting sent (`exchangeVoice`), then, once that
- * synced, home's word on which Studio takes Drive has (`letGoOnHomesWord`),
- * each Studio idea sent whole that home doesn't hold (`sendIdeas`, ST26),
- * whose said answers name notes that have just gone, each note left on an
+ * synced, home's word on which Studio takes Drive has (`letGoOnHomesWord`).
+ * Then, whether or not the notes all went (STEP1): each Studio idea sent
+ * whole that home doesn't hold (`sendIdeas`, ST26), whose said answers name
+ * notes that have just gone, each note left on an
  * episode home doesn't hold (`sendEpisodeNotes`, SFEED6), the set-aside marks due
- * (`markSetAside`, MIC2), and, once those synced, each Studio video kept for
+ * (`markSetAside`, MIC2), each Studio video kept for
  * home to make (`sendVideos`, ST33), whose takes name notes too, then each
- * move of a Studio take along the conveyor (`sendStationMoves`, CONVEYOR1),
- * which ends the run in its exchange's place. A run that sent all it had still fails,
+ * move of a Studio take along the conveyor (`sendStationMoves`, CONVEYOR1).
+ * One naming a note home doesn't hold yet is answered so, and goes again on a
+ * later run; a move of a take whose note or mark a step left behind
+ * waits with it. The run ends as the first of these that failed did. A run that sent all it had still fails,
  * saying why, if that pass left a note it could copy uncopied (`runEnd`,
  * LA14).
  */
@@ -107,51 +135,87 @@ export async function sendVoice(
   if (running !== null) await running
   const pass = running === null ? NO_PASS : copyPasses.getSnapshot()
   const home = phoneVoiceHome()
-  const exchanged = await exchangeVoice(
-    home.keeping,
-    send,
-    {
-      // Home refuses a take it let go of at a week's close alike (IA2).
-      letGo: (of, ids) =>
-        letGoRefused(
-          send,
-          {
-            letGo: letGoDeleted,
-            settle: (went) => settleRefused(went, at.pairing),
-          },
-          of,
-          ids
-        ),
-      ready: readyToLetGo,
-      heldBack: home.deletedHeldBack,
-    },
-    at.pairing
-  )
-  if (exchanged.kind !== "synced") return runEnd(pass, exchanged)
-  await letGoOnHomesWord(send)
-  const ideas = await sendIdeas(
-    phoneIdeas(localStorageOrNull(), at.pairing),
-    send
-  )
-  if (ideas.kind !== "synced") return runEnd(pass, ideas)
-  const notes = await sendEpisodeNotes(
-    phoneEpisodeNotes(localStorageOrNull(), at.pairing),
-    send
-  )
-  if (notes.kind !== "synced") return runEnd(pass, notes)
-  const sendable = marksSendable(candidates())
-  const marks: AsidePort = {
-    due: () => home.marks.due().filter(sendable),
-    answered: home.marks.answered,
+  const ask = askHomeOf(send, at.pairing)
+  // Never one another home deleted for good (DHG1).
+  const keeping: VoiceHomePort = {
+    ...home.keeping,
+    state: () => withoutDeleted(home.keeping.state(), at.pairing),
   }
-  const marked = await markSetAside(marks, send)
-  if (marked.kind !== "synced") return runEnd(pass, marked)
-  // After the marks, so a video home won't take never holds them up.
-  const videos = await sendVideos(
-    phoneVideos(localStorageOrNull(), at.pairing),
-    send
+  // The takes the steps before left behind: a move of one waits, since home
+  // drops a move of a take it doesn't hold, and files one ready for pickup
+  // that it hasn't heard was set aside.
+  const leftBehind = new Set<string>()
+  const notesGo = async (): Promise<HomeExchanged> => {
+    const ended = await exchangeVoice(
+      keeping,
+      send,
+      {
+        // Home refuses a take it let go of at a week's close alike (IA2).
+        letGo: (of, ids) =>
+          letGoRefused(
+            send,
+            {
+              letGo: (kind, gone) => letGoDeleted(kind, gone, at.pairing),
+              // Paired with another home since: this one's word is not its.
+              letGoWent: (went) =>
+                letGoWentAtClose(went, () => {
+                  const now = pairing()
+                  return now.kind === "paired" && now.id === at.pairing
+                }),
+              settle: (went) => settleRefused(went, at.pairing),
+            },
+            of,
+            ids
+          ),
+        ready: readyToLetGo,
+        note: (kind, id) => {
+          noteDeleted(kind, [id], at.pairing)
+        },
+        heldBack: home.deletedHeldBack,
+      },
+      at.pairing,
+      { own: ownAudio, home: ask }
+    )
+    // One can wait though the step synced: its store isn't read yet (VO5).
+    for (const { id } of keeping.state().waiting) leftBehind.add(id)
+    return ended
+  }
+  const marksGo = async (): Promise<HomeExchanged> => {
+    const marks = marksDueNow()
+    const ended = await markSetAside(marks, send)
+    if (ended.kind === "failed")
+      for (const { id } of marks.due()) leftBehind.add(id)
+    return ended
+  }
+  const conveyor = takeConveyor().port
+  const moves: StationsPort = {
+    due: () => conveyor.due().filter(({ take }) => !leftBehind.has(take)),
+    answered: conveyor.answered,
+  }
+  return runEnd(
+    pass,
+    await inSteps([
+      // Only once every note went: it lets takes go.
+      onceSynced(notesGo, async () => {
+        await letGoOnHomesWord(send)
+        return { kind: "synced" }
+      }),
+      (): Promise<HomeExchanged> =>
+        sendIdeas(phoneIdeas(localStorageOrNull(), at.pairing), send),
+      (): Promise<HomeExchanged> =>
+        sendEpisodeNotes(
+          phoneEpisodeNotes(localStorageOrNull(), at.pairing),
+          send
+        ),
+      marksGo,
+      (): Promise<HomeExchanged> =>
+        sendVideos(phoneVideos(localStorageOrNull(), at.pairing), send),
+      (): Promise<HomeExchanged> => sendStationMoves(moves, send),
+      // After all that is sent, so asking of these holds none of it up (VO5).
+      async (): Promise<HomeExchanged> => {
+        await askOfGone(goneUnasked(), ask)
+        return { kind: "synced" }
+      },
+    ])
   )
-  if (videos.kind !== "synced") return runEnd(pass, videos)
-  // Last, so a move home answers oddly never holds up what came before.
-  return runEnd(pass, await sendStationMoves(takeConveyor().port, send))
 }

@@ -17,7 +17,7 @@ import { unreachable } from "./unreachable"
 
 /**
  * The youngest an item may be archived at, counted from when it went live.
- * Home's own policy waits longer; this floor holds even if the archive token
+ * Home waits at least an hour longer; this floor holds even if the archive token
  * leaks, and keeps an item just put back from going straight home again.
  */
 export const ARCHIVE_MIN_AGE_DAYS = 30

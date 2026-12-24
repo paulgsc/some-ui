@@ -12,7 +12,6 @@
 import { createHash } from "node:crypto"
 import { useSyncExternalStore } from "react"
 import type { HomeCall } from "@some-ui/core-utils"
-import { canonicalJson } from "@some-ui/core-utils"
 import type { HomeSession, SessionEvent } from "@some-ui/leetype"
 import type {
   Friction,
@@ -97,7 +96,11 @@ vi.mock("@/lib/home-link/going", () => ({
   readPhone: (): Promise<unknown> => Promise.resolve({ local: [], kept: [] }),
   logGoing: (): Promise<Array<never>> => Promise.resolve([]),
   studioGoing: (): Promise<unknown> =>
-    Promise.resolve({ sittings: [], reports: [] }),
+    Promise.resolve({
+      sittings: [],
+      reports: [],
+      letGo: () => Promise.resolve(),
+    }),
   reflectionsGoing: (): Array<never> => [],
   letGoHeldReflections: (): void => undefined,
   promptsGoing: (): Array<never> => [],
@@ -121,6 +124,7 @@ vi.mock("@/lib/voice-home", () => ({
   phoneVoiceHome: (): unknown => ({
     getSnapshot: (): unknown => ({
       waiting: [],
+      pairing: PAIRING,
       held: fakes.voiceHeld,
       heldAt: {},
       refused: [],
@@ -162,6 +166,9 @@ vi.mock("@some-ui/topik", () => ({
 
 /** The pairing's id, for a credential stored before ids: its base. */
 const PAIRING = "https://home.example/api/v1"
+
+/** The soundbites whose audio their store was asked to let go. */
+const bitesLeft: Array<string> = []
 
 const BITE: Soundbite = {
   id: "b1",
@@ -278,10 +285,16 @@ beforeAll(async () => {
         }
       },
       letGoDeleted: () => Promise.resolve(),
+      letGoOnHome: (ids): Promise<void> => {
+        bitesLeft.push(...ids)
+        return Promise.resolve()
+      },
     },
     atHome: (next): void => {
       fakes.bitesHeld.push(next)
     },
+    keptWhere: (): void => undefined,
+    audioFrom: () => undefined,
   })
   homeLink()
   await vi.waitFor(() => {
@@ -363,7 +376,7 @@ describe("Practice's lane, for HF5's records", () => {
     expect(fakes.readAloudHeard.size).toBe(0)
   })
 
-  it("counts a hunch home didn't answer as waiting until home has it (KP4)", () => {
+  it("counts a hunch home didn't answer as waiting until home has it (KP4), and one it refused as refused alone (WOR1)", () => {
     const counts = renderHook(() => practiceLane.useCounts())
     const before = counts.result.current.waiting
     act(() => {
@@ -374,6 +387,7 @@ describe("Practice's lane, for HF5's records", () => {
       hunchOutbox.answered(new Set(["fit-1"]), new Set())
     })
     expect(counts.result.current.waiting).toBe(before)
+    expect(counts.result.current.refused.hunches).toBe(0)
     // One home refused is set aside, never sent again: it waits for nothing.
     act(() => {
       expect(hunchOutbox.keep("a refused hunch", "fit-2")).toBe(true)
@@ -383,6 +397,7 @@ describe("Practice's lane, for HF5's records", () => {
       hunchOutbox.answered(new Set(), new Set(["fit-2"]))
     })
     expect(counts.result.current.waiting).toBe(before)
+    expect(counts.result.current.refused.hunches).toBe(1)
     counts.unmount()
   })
 
@@ -433,6 +448,8 @@ describe("Practice's lane, for HF5's records", () => {
       ).resolves.toEqual({ kind: "synced" })
     })
     expect(puts).toContain("/study-notes/soundbite/b1")
+    // Its record landed after its audio: it leaves now, not at a later start.
+    expect(bitesLeft).toContain("b1")
     expect(puts.filter((p) => p.startsWith("/study-notes/leetype/"))).toEqual(
       leetypeNotes().map((n) => `/study-notes/leetype/${n.id}`)
     )
@@ -581,6 +598,7 @@ describe("Practice's lane, for HF5's records", () => {
           list: () => Promise.resolve(projects),
           audio: () => Promise.resolve(null),
           friction: () => Promise.resolve([...friction]),
+          letGoFriction: () => Promise.resolve(),
           subscribe: (listener) => {
             studioHeard.add(listener)
             return (): void => {
@@ -593,6 +611,8 @@ describe("Practice's lane, for HF5's records", () => {
         letGoHeldTakes: () => Promise.resolve(0),
         letGoDeletedTakes: () => Promise.resolve(0),
         letGo: () => "home",
+        keeps: () => undefined,
+        atHome: (): void => undefined,
         waitingIds: () => [],
         letGoOnDrive: () => Promise.resolve(0),
         sittingKey: (sitting) => sitting.id,
@@ -602,27 +622,17 @@ describe("Practice's lane, for HF5's records", () => {
     })
     expect(counts.result.current.waiting).toBe(before + 2)
 
-    homeHolds({
-      studio: {
-        k1: digestOf({ events: timeLog }),
-        "report:k1": canonicalJson({
-          at: "2026-11-01T10:20:00.000Z",
-          how: "smooth",
-          id: "k1",
-          kind: "record",
-          sitting: "k1",
-        }),
-      },
-    })
+    // Its sitting noted held, home still lacks the answer until it leaves.
+    homeHolds({ studio: { k1: digestOf({ events: timeLog }) } })
     counts.rerender()
-    expect(counts.result.current.waiting).toBe(before)
+    expect(counts.result.current.waiting).toBe(before + 1)
 
-    // A later write to Studio's store, an answer changed, is read and counted.
+    // A write to Studio's store, the answer let go, is read and counted.
     want.mockClear()
-    friction[0] = { ...answer, went: "snags", gotInTheWay: "mic" }
+    friction.length = 0
     await changed(studioHeard)
     expect(want).toHaveBeenCalledTimes(1)
-    expect(counts.result.current.waiting).toBe(before + 1)
+    expect(counts.result.current.waiting).toBe(before)
 
     counts.unmount()
     stop()

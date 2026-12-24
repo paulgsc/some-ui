@@ -18,7 +18,7 @@
  * so what home holds is read under that pairing alone.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
-import { openRecord, writeRecord } from "@some-ui/core-utils"
+import { createTurns, openRecord, writeRecord } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import type { BlobShelf } from "@some-ui/voice-capture"
 import { ShelfFullError } from "@some-ui/voice-capture"
@@ -109,6 +109,11 @@ export type VoiceHome = {
   told: (ids: ReadonlyArray<string>) => void
   /** What `./home`'s exchange reads and answers through. */
   keeping: VoiceHomePort
+  /**
+   * The home of `pairing`, asked for the sound of note `id`, gave it or
+   * answered it has none (HLS1).
+   */
+  heardSound: (id: string, pairing: string, has: boolean) => void
   /** The notes home answered deleted for good that this launch holds back. */
   deletedHeldBack: DeletedPort["heldBack"]
   /**
@@ -293,8 +298,12 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
     told(ids): void {
       apply({ kind: "told", ids })
     },
+    heardSound(id, pairing, has): void {
+      apply({ kind: has ? "sound" : "no-sound", id, pairing })
+    },
     deletedHeldBack: new Map(),
     keeping: {
+      turns: createTurns(Infinity),
       // Each copy waiting, then each note going straight from its store.
       state: (): VoiceHomeState => {
         const extra = straightNow()
@@ -362,7 +371,7 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
       if (ids.length > 0) apply({ kind: "overflow", ids })
     },
     marks: {
-      due: () => marksDue(state),
+      due: (away) => marksDue(state, away),
       answered(kind, id): void {
         apply({ kind, id })
       },

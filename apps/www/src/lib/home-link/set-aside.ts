@@ -7,7 +7,8 @@
  * audio and any transcript; a Jobs note is still heard and filed. There is
  * no route that un-sets a mark, and the phone has no undo for Let go.
  *
- * One `PUT` per mark due (`marksDue`: owed, for a note home holds), over the
+ * One `PUT` per mark due (`marksDue`: owed, for a note home holds, or one
+ * whose audio has left this phone, which may be on this home), over the
  * voice lane's `send` (`./voice-run`'s `sendVoice`), with no body, so this
  * module makes no request of its own and sends nothing of the phone's but
  * the note's id and when it was let go. Home's answers:
@@ -21,13 +22,21 @@
  * - `422` naming `at`, a time home can't read: answered for good, since no
  *   later run could send another, and said to the native log;
  * - `401`: home no longer knows this phone, and the run ends there;
- * - anything else ends the run, the mark still owed.
+ * - anything else leaves the mark owed, sent last the next time, and the
+ *   others go (ITEM1, core-utils' `each-in-turn`).
  *
  * A request that fails on the way (no answer) throws, as the lane's other
  * requests do, and the mark stays owed for the next run.
  */
-import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
-import { unexpectedAnswer } from "@some-ui/core-utils"
+import type { HomeCall, HomeExchanged, ItemEnd } from "@some-ui/core-utils"
+import {
+  createTurns,
+  eachInTurn,
+  FORGOTTEN_HERE,
+  PASSED,
+  unexpectedOf,
+  WENT,
+} from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
 import type { AsideMark, AsidePort } from "@/lib/voice-home/model"
@@ -61,24 +70,31 @@ function untaken(mark: AsideMark, status: number): void {
   })
 }
 
-/** Sends each mark due, oldest first, and says how the exchange ended. */
-export async function markSetAside(
+/** Whose turn it is among the marks. */
+const turns = createTurns(Infinity)
+
+/** Sends each mark due, oldest first but those home failed at, and says how the exchange ended. */
+export function markSetAside(
   port: AsidePort,
   send: HomeCall
 ): Promise<HomeExchanged> {
-  for (const mark of port.due()) {
-    const answer = await send("PUT", setAsidePath(mark))
-    if (answer.status === 204) {
-      port.answered("marked", mark.id)
-      continue
+  return eachInTurn(
+    turns,
+    port.due(),
+    ({ id }) => id,
+    async (mark): Promise<ItemEnd> => {
+      const answer = await send("PUT", setAsidePath(mark))
+      if (answer.status === 204) {
+        port.answered("marked", mark.id)
+        return WENT
+      }
+      if (answer.status === 401) return FORGOTTEN_HERE
+      if (answer.status === 404 || answer.status === 422) {
+        if (answer.status === 422) port.answered("unmarkable", mark.id)
+        untaken(mark, answer.status)
+        return PASSED
+      }
+      return unexpectedOf("a set-aside mark", answer.status)
     }
-    if (answer.status === 401) return { kind: "forgotten" }
-    if (answer.status === 404 || answer.status === 422) {
-      if (answer.status === 422) port.answered("unmarkable", mark.id)
-      untaken(mark, answer.status)
-      continue
-    }
-    return unexpectedAnswer("a set-aside mark", answer.status)
-  }
-  return { kind: "synced" }
+  )
 }

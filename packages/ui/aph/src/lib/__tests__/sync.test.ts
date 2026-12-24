@@ -152,6 +152,18 @@ describe("an exchange with home", () => {
     expect(home.requests).toEqual(["GET /aph"])
   })
 
+  it("counts a refused entry among the unsent, beside one still waiting (WOR1)", async () => {
+    const store = keptOnHome()
+    const home = fakeHome({
+      refuse: new Set(["b"]),
+      fail: (n) => (n === 3 ? new Stopped() : null),
+    })
+    await expect(exchangeWithHome(store, home.send)).rejects.toBeInstanceOf(
+      Stopped
+    )
+    expect(store.where()).toMatchObject({ unsent: 2, refused: [{ id: "b" }] })
+  })
+
   it("lets go of nothing when home does not answer", async () => {
     const store = keptOnHome()
     const home = fakeHome({ fail: () => new Error("no route to host") })
@@ -170,7 +182,7 @@ describe("an exchange with home", () => {
     expect(store.outbox()).toEqual({ settings: null, entries: [ENTRIES[2]] })
   })
 
-  it("ends at the settings when home refuses them, sending no entry", async () => {
+  it("sends no entry when home refuses the settings, and still reads home's record (STEP1)", async () => {
     const store = keptOnHome()
     const home = fakeHome()
     const refusing: HomeCall = async (method, path, body) =>
@@ -186,7 +198,23 @@ describe("an exchange with home", () => {
       kind: "failed",
       why: "home refused the settings: checkpoints drops a checkpoint",
     })
-    expect(home.requests).toEqual([])
+    expect(home.requests).toEqual(["GET /aph"])
+    expect(store.outbox()?.entries).toEqual(ENTRIES)
+  })
+
+  it("STEP1: keeps the entries behind one home fails at, in order, and still reads home's record", async () => {
+    const store = keptOnHome()
+    const home = fakeHome()
+    const [first] = ENTRIES
+    const failing: HomeCall = (method, path, body) =>
+      path === `/aph/entries/${encodeURIComponent(first?.id ?? "")}`
+        ? Promise.resolve({ status: 500, body: "" })
+        : home.send(method, path, body)
+    expect(await exchangeWithHome(store, failing)).toEqual({
+      kind: "failed",
+      why: "an entry: home answered 500",
+    })
+    expect(home.requests).toEqual(["PUT /aph/settings", "GET /aph"])
     expect(store.outbox()?.entries).toEqual(ENTRIES)
   })
 

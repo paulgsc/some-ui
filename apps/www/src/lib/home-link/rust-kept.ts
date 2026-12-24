@@ -10,11 +10,10 @@
  * again. A week's send is joined with home's draft of the week before it goes,
  * and counts as home's too once that draft holds all it says (`./week-sends`,
  * #4049). A refusal counts in the run and goes again with the next, as the
- * drain's log parts do. Then, whatever home took or refused, the audio of each
- * week's take home says it keeps leaves this phone (`./week-audio`, IA1).
+ * drain's log parts do. The phone lets go of nothing here.
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
-import { canonicalJson, isRecord, jsonOf } from "@some-ui/core-utils"
+import { canonicalJson, inSteps, isRecord, jsonOf } from "@some-ui/core-utils"
 import type { HomeDraft, KeptItem, WeekSent } from "@some-ui/rust-rounds"
 import {
   currentWeek,
@@ -35,7 +34,6 @@ import { browserLocalStorage } from "@/lib/tenant/storage"
 import { homeLink, pairing } from "./index"
 import type { EachSent } from "./leetype-log"
 import { emptyLogReport, sendEach, sentOutcome } from "./leetype-log"
-import { letGoRustWeek } from "./phone-week-audio"
 import { sendRustSpans } from "./rust-spans"
 import type { Sent } from "./sent"
 import {
@@ -50,7 +48,7 @@ import { answerOrEnd } from "./shelf"
 import { sendWeeks } from "./week-sends"
 
 /** Whether `sent` says home holds `item` as it is now. */
-const heldNow = (sent: Sent, item: KeptItem): boolean =>
+export const heldNow = (sent: Sent, item: KeptItem): boolean =>
   sent[item.kind][item.id] === fingerprintOf(item.wire)
 
 /** Of each kind, how many home holds as they are now, and how many wait. */
@@ -182,44 +180,40 @@ export async function sendRustKept(
 }
 
 /**
- * The rounds and the weeks (`exchangeRustRounds`), then, once they are
- * synced, what goes home for good, under `pairing`.
- */
-async function exchangeRecords(
-  send: HomeCall,
-  pairing: string
-): Promise<HomeExchanged> {
-  const done = await exchangeRustRounds(phoneRounds(), phoneWeeks(), send)
-  if (done.kind !== "synced") return done
-  return sendRustKept(
-    send,
-    keptGoing(browserLocalStorage, Date.now(), servesNow() === "fits"),
-    browserLocalStorage,
-    pairing
-  )
-}
-
-/**
- * The Rust Rounds lane's run (`./rust-rounds`): its records
- * (`exchangeRecords`); then, unless home no longer knows this phone or
- * stopped answering, the audio of each week's take home says it keeps leaves this phone
- * (`./week-audio`, IA1), so one record home refuses at every run holds back
- * no recording; then, once the records are synced, the work tracker's spans
- * (`./rust-spans`, RR26), once home serves this build: a home before them has
- * no route for them.
+ * The Rust Rounds lane's run (`./rust-rounds`): the rounds and the weeks
+ * (`exchangeRustRounds`), then what goes home for good, under `pairing`,
+ * then the work tracker's spans (`./rust-spans`, RR26), once home serves
+ * this build: a home before them has no route for them. None needs one
+ * before it to have synced (STEP1, core-utils' `steps`): what home won't
+ * take without another goes again with the next run.
  */
 export async function exchangeRustRoundsLane(
   send: HomeCall,
   pairing: string
 ): Promise<HomeExchanged> {
-  const done = await exchangeRecords(send, pairing)
-  if (done.kind !== "forgotten") await letGoRustWeek(send, pairing)
-  if (done.kind !== "synced" || servesNow() !== "fits") return done
-  const week = currentWeek(phoneWeeks().held().weeks, Date.now())
-  return sendRustSpans(
-    send,
-    browserLocalStorage,
-    pairing,
-    week?.week.id ?? null
-  )
+  // Read once the rounds and the weeks have had their turn, for both after.
+  let serves = false
+  return inSteps([
+    (): Promise<HomeExchanged> =>
+      exchangeRustRounds(phoneRounds(), phoneWeeks(), send),
+    (): Promise<HomeExchanged> => {
+      serves = servesNow() === "fits"
+      return sendRustKept(
+        send,
+        keptGoing(browserLocalStorage, Date.now(), serves),
+        browserLocalStorage,
+        pairing
+      )
+    },
+    async (): Promise<HomeExchanged> => {
+      if (!serves) return { kind: "synced" }
+      const week = currentWeek(phoneWeeks().held().weeks, Date.now())
+      return sendRustSpans(
+        send,
+        browserLocalStorage,
+        pairing,
+        week?.week.id ?? null
+      )
+    },
+  ])
 }

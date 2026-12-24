@@ -19,6 +19,8 @@
  * LA19 (docs/learner-data-authority.md): `ports.deleteNotes` runs only in
  * `run`, after `stepDeleting` accepted a `confirmed` from the sheet.
  */
+import type { HomeAnswer } from "@some-ui/core-utils"
+
 import type { DeleteAsked } from "@/lib/home-link/delete-note"
 import type { TakeUses } from "@/lib/take-uses/model"
 import { ALL_UNREAD } from "@/lib/take-uses/model"
@@ -38,8 +40,11 @@ export type DeletingPorts = {
    */
   readonly deleteNotes: (
     ids: ReadonlyArray<string>,
-    settle: (asked: DeleteAsked) => Promise<void>
+    settle: (asked: DeleteAsked) => Promise<void>,
+    heard: (id: string, answer: HomeAnswer, under: string | null) => void
   ) => Promise<DeleteAsked>
+  /** Notes that the home of `under` deleted `id` for good, as its receipt comes (DHG1). */
+  readonly note: (of: DeletableKind, id: string, under: string | null) => void
   /**
    * Lets go of this phone's own copies of `ids`, deleted on home; resolves
    * false when it couldn't, and never rejects.
@@ -109,11 +114,19 @@ export function createDeleting(ports: DeletingPorts): Deleting {
     const { sheet, seq } = state
     if (sheet.kind !== "deleting") return
     const went = { any: false }
-    await ports.deleteNotes(sheet.ids, async (asked) => {
-      const end = endOf(asked)
-      dispatch({ type: "answered", seq, end })
-      went.any = await letGo(seq, sheet.of, end)
-    })
+    await ports.deleteNotes(
+      sheet.ids,
+      async (asked) => {
+        const end = endOf(asked)
+        dispatch({ type: "answered", seq, end })
+        went.any = await letGo(seq, sheet.of, end)
+      },
+      (id, answer, under) => {
+        const end = endOf({ kind: "answered", answers: [{ id, answer }] })
+        if (end.kind === "answered" && end.gone.length > 0)
+          ports.note(sheet.of, id, under)
+      }
+    )
     // Once the delete's run has freed the link, which this read takes.
     if (went.any) ports.reread()
   }

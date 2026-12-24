@@ -130,6 +130,18 @@ export type EachSent<T> = {
     text: string,
     body: string
   ) => Promise<readonly [string, string] | null>
+  /**
+   * For a kind home keeps once, never replacing it (`409`): the item's key
+   * and digest for `held`, when home already holds all there is of it to
+   * keep; null when it doesn't, or can't say, and the refusal stands. One
+   * that home doesn't answer says so in `report`, which ends the run.
+   */
+  readonly heldAlready?: (
+    item: T,
+    text: string,
+    send: HomeCall,
+    report: LogReport
+  ) => Promise<readonly [string, string] | null>
 }
 
 /**
@@ -147,8 +159,9 @@ export function entryCarries(body: string, text: string): boolean {
 
 /**
  * Sends each item through `send` as one PUT of its body, into `report`, by
- * `bucketOf` its status; a 200 or 201 home answers for other bytes differs. `held`
- * hears each item home holds as sent, by its key and digest.
+ * `bucketOf` its status; a 200 or 201 home answers for other bytes differs, and
+ * a 409 is held where the kind's `heldAlready` says so. `held` hears each item
+ * held, by its key and the digest of what was sent.
  */
 export async function sendEach<T>(
   items: ReadonlyArray<T>,
@@ -163,7 +176,17 @@ export async function sendEach<T>(
     if (answer === null) return
     const bucket = bucketOf(answer.status)
     if (bucket !== "held") {
-      report[bucket] += 1
+      const already =
+        answer.status === 409
+          ? ((await as.heldAlready?.(item, text, send, report)) ?? null)
+          : null
+      if (report.forgotten || report.unreachable) return
+      if (already === null) {
+        report[bucket] += 1
+      } else {
+        report.held += 1
+        held(...already)
+      }
       continue
     }
     const holds = await as.heldAs(item, text, answer.body)

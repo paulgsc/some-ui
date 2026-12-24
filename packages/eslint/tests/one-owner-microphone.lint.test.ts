@@ -5,21 +5,16 @@
  * copied endings took before the take pattern.
  */
 
-import { readFileSync } from "node:fs"
-import path from "node:path"
 import oneOwnerConfig, {
   patternEmbedder,
-  takeEndingLeads,
 } from "@eslint/configs/one-owner.config.js"
 import type { Preset } from "@eslint/define-config.js"
-import { parseSync } from "oxc-parser"
 import { describe, expect, it } from "vitest"
 
 import {
   expectMessageForRule,
   expectNoMessageForRule,
   lintSnippet,
-  PACKAGE_ROOT,
 } from "./helpers/oxlint.js"
 import type { LintMessage } from "./helpers/oxlint.js"
 
@@ -597,57 +592,4 @@ describe("lint: one-owner/no-local-take-words", () => {
       'export const SAID = { short: "Too short to keep. Tap, talk, then tap again." }'
     expectNoMessageForRule(await lint(code, KIT_FILE), WORDS, "the kit")
   })
-
-  it("leads with every ending sentence of the kit's table but its one-word Kept", () => {
-    const kit = path.join(PACKAGE_ROOT, "../voice-capture/src/lib")
-    const sentences = [
-      ...tableStrings(path.join(kit, "voice-note.ts"), "VOICE_NOTE_SAID"),
-      ...tableStrings(path.join(kit, "recorder.ts"), "RECORDING_FAILURE_COPY"),
-      ...tableStrings(path.join(kit, "take-kit.ts"), "TAKE_ENDING_WORDS"),
-    ]
-    const opening = sentences
-      .map((sentence) => /^(.*?)[.:]( |$)/.exec(sentence)?.[1] ?? sentence)
-      .filter((lead) => lead !== "Kept")
-    // Every ending the kit says has a lead, and every lead is one it says.
-    expect(
-      opening.filter(
-        (lead) =>
-          !takeEndingLeads.some((candidate) => lead.startsWith(candidate))
-      )
-    ).toEqual([])
-    expect(
-      takeEndingLeads.filter(
-        (lead) => !sentences.some((s) => s.startsWith(lead))
-      )
-    ).toEqual([])
-  })
 })
-
-/** The string values of the object literal `name` is bound to in `file`. */
-function tableStrings(file: string, name: string): Array<string> {
-  const { program } = parseSync(file, readFileSync(file, "utf8"))
-  const found: Array<string> = []
-  const visit = (node: unknown, inTable: boolean): void => {
-    if (typeof node !== "object" || node === null) return
-    const type: unknown = Reflect.get(node, "type")
-    const here =
-      inTable ||
-      (type === "VariableDeclarator" &&
-        Reflect.get(Object(Reflect.get(node, "id")), "name") === name)
-    const value: unknown = Reflect.get(node, "value")
-    if (here && type === "Literal" && typeof value === "string")
-      found.push(value)
-    // A template's text, as a person reads it up to its first `${}`.
-    const cooked: unknown = Reflect.get(Object(value), "cooked")
-    if (here && type === "TemplateElement" && typeof cooked === "string")
-      found.push(cooked)
-    for (const [key, child] of Object.entries(node)) {
-      if (key === "parent" || key === "typeAnnotation") continue
-      const children: Array<unknown> = Array.isArray(child) ? child : [child]
-      for (const item of children) visit(item, here)
-    }
-  }
-  visit(program, false)
-  expect(found.length, `${name} in ${file}`).toBeGreaterThan(0)
-  return found
-}

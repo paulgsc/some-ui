@@ -3,6 +3,7 @@
  * the answer, and typing and passing beside it. The take's view is the play
  * runtime's, over the simulated microphone every screen's tests share.
  */
+
 import type { JSX } from "react"
 import { useSyncExternalStore } from "react"
 import { RecordScreenView } from "@leetype/components/incident/record-screen"
@@ -13,6 +14,7 @@ import type { PhoneTakes } from "@leetype/lib/leetype/spoken-take/__tests__/phon
 import { phoneTakes } from "@leetype/lib/leetype/spoken-take/__tests__/phone"
 import { NO_ROOM_WORDS } from "@leetype/lib/leetype/spoken-take/words"
 import { SessionFileSchema } from "@leetype/types/session-file"
+import { PLACE_WORDS } from "@some-ui/core-utils"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import { TAKE_WORDS } from "@some-ui/voice-capture"
 import { act, fireEvent, render, screen } from "@testing-library/react"
@@ -109,7 +111,7 @@ describe("RecordScreenView", () => {
     expect(screen.getByText("0:12 / 1:00")).toBeTruthy()
     press(TAKE_WORDS.buttonLabel.recording)
     await settle()
-    expect(screen.getByText(new RegExp(TAKE_WORDS.place.phone))).toBeTruthy()
+    expect(screen.getByText(new RegExp(PLACE_WORDS.phone))).toBeTruthy()
     for (const action of [TAKE_WORDS.play, TAKE_WORDS.redo, TAKE_WORDS.letGo]) {
       expect(
         screen.getByRole("button", {

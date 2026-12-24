@@ -1,5 +1,4 @@
 import type {
-  HomeHolds,
   PatternTake,
   TakeKept,
   TakePatternOptions,
@@ -8,11 +7,12 @@ import type {
 import type { Soundbite } from "./types"
 
 /**
- * At most this many soundbites are kept on the phone: an offline set (HF5,
- * #2180). A seventh replaces one home holds (one set aside first, then one a
- * Redo superseded, then the oldest listed) unless the person picked
- * another, and is refused while home holds none: nothing leaves the phone
- * before home holds it.
+ * At most this many soundbites are listed on the phone (HF5, #2180), the
+ * audio of each only until home holds it (LG1, #4276). A seventh replaces
+ * the row of one that may leave (`mayLeave`: one deleted for good first,
+ * then one set aside, then one a Redo superseded, then the oldest listed)
+ * unless the person picked another, and is refused while none may: nothing
+ * leaves the phone before home holds it.
  */
 export const SOUNDBITE_LIMIT = 6
 
@@ -75,21 +75,33 @@ export const SOUNDBITE_TAKES: TakePatternOptions = {
   clock: "left",
 }
 
-const PLACE: Readonly<Record<HomeHolds, TakeKept>> = {
-  held: { place: "home", since: null },
-  notHeld: { place: "phone" },
-  unread: { place: "unknown" },
-}
-
 /**
- * The kept soundbites as the take pattern lists them: on home once home
- * holds one (audio and record both), on this phone until then, and on this
- * phone with nothing said of home while that isn't known (PO1). The phone
- * isn't told when home took them in, so not since when.
+ * The kept soundbites as the take pattern lists them.
+ *
+ * **SBP1 (promise): a soundbite's row on its own page says it is where Takes
+ * and My data say it is, by what this phone has heard from home.**
+ *
+ * - _Claim:_ each row's place is `keptWhere`'s answer about its recording,
+ *   the word every list of recordings hears. That home doesn't have its
+ *   record yet, which keeps it from leaving (`mayLeave`), never changes it:
+ *   it is why the row says it stays (`noted`).
+ * - _Family:_ what home has said of the recording (going, held, refused, its
+ *   sound lost, nothing yet) × whether home has its record × whether its audio
+ *   is still here × the pairing (paired, none, still being read).
+ * - _Proof:_ www's `lib/home-link/__tests__/soundbite-place.test.tsx`, which
+ *   asks the three screens.
+ * - _Tolerance:_ home's own list, which this page doesn't ask for, can know
+ *   more than this phone has heard: one it names that this phone hasn't heard
+ *   it holds (its answer lost, or paired again) is on home in Takes and My
+ *   data, and not here (#4370). My data doesn't list one whose audio has left
+ *   while home's list doesn't name it.
  */
 export function patternTakes(
   kept: ReadonlyArray<Soundbite>,
-  atHome: (id: string) => HomeHolds
+  /** Where one's recording is (`./home-held`'s `whereKept`). */
+  keptWhere: (id: string) => TakeKept,
+  /** Whether home holds one whole, its record too: until then it stays. */
+  held: (id: string) => boolean
 ): Array<PatternTake> {
   return kept.map((bite) => ({
     id: bite.id,
@@ -99,7 +111,11 @@ export function patternTakes(
     standing: bite.standing ?? "current",
     // Its recording home deleted for good is on neither (HEARD4).
     ...(bite.deletedAt === undefined
-      ? { kept: PLACE[atHome(bite.id)] }
+      ? {
+          kept: keptWhere(bite.id),
+          keeps: held(bite.id) ? ("leaving" as const) : ("noted" as const),
+          ...(bite.onHome === true ? { away: true as const } : {}),
+        }
       : { kept: null, deleted: bite.deletedAt }),
   }))
 }
@@ -118,10 +134,23 @@ const LEAVES_FIRST: Readonly<
 > = { "set-aside": 0, earlier: 1, current: 2 }
 
 /**
+ * Whether `bite` may leave to make room: home holds it, or its audio has left
+ * this phone for home, whatever this phone is paired with now, or home
+ * deleted its recording.
+ */
+export function mayLeave(
+  bite: Soundbite,
+  held: (id: string) => boolean
+): boolean {
+  return bite.deletedAt !== undefined || bite.onHome === true || held(bite.id)
+}
+
+/**
  * The held ones in the order they make room: one whose recording home
  * deleted (HEARD4), held or not, since nothing of it is left to keep here;
  * then a soundbite let go (D3) before one a Redo superseded (D2), before one
- * still listed, and the oldest first within each.
+ * still listed, and the oldest first within each. One whose audio has left
+ * for home is among them whatever this phone is paired with now.
  */
 function inLeavingOrder(
   kept: ReadonlyArray<Soundbite>,
@@ -129,9 +158,7 @@ function inLeavingOrder(
 ): Array<Soundbite> {
   const rank = (bite: Soundbite): number =>
     bite.deletedAt === undefined ? LEAVES_FIRST[bite.standing ?? "current"] : -1
-  return byNewest(
-    kept.filter((bite) => bite.deletedAt !== undefined || held(bite.id))
-  )
+  return byNewest(kept.filter((bite) => mayLeave(bite, held)))
     .reverse()
     .sort((a, b) => rank(a) - rank(b))
 }
