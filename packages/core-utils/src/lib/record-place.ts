@@ -136,7 +136,7 @@ export const PLACE_WORDS: Readonly<Record<PlaceName, string>> = {
 const KEEPS_WORDS: Readonly<Record<Keeps, string>> = {
   leaving: "It leaves this phone soon.",
   drive: "It stays until Drive has it too, as you chose.",
-  unsure: "It stays: this phone can't read when takes may leave.",
+  unsure: "It stays: your choice in Studio can't be read.",
   every: "This phone keeps all of these for now.",
 }
 
