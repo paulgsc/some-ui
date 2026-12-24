@@ -280,6 +280,22 @@ export function routineView(
   }
 }
 
+/** What became of the reflections only spoken, or nothing when the run found none or didn't say. */
+function spokenOf({ spoken }: RoutineRun): string {
+  if (spoken === null) return ""
+  const { answered, left } = spoken
+  const all = answered + left
+  if (all === 0) return ""
+  const were = all === 1 ? "was" : "were"
+  const of =
+    left === 0
+      ? "answered"
+      : answered === 0
+        ? "left for a later run"
+        : `${answered} answered, ${left} left for a later run`
+  return ` ${counted(all, "reflection")} ${were} only spoken: ${of}.`
+}
+
 /** One run, as its history row says it. */
 export function runLine(run: RoutineRun, today: string): string {
   const found = foundOf(run.found)
@@ -298,5 +314,5 @@ export function runLine(run: RoutineRun, today: string): string {
       : run.outcome === "stopped"
         ? " It stopped early."
         : " Some of it couldn't be done."
-  return `${when(run.startedAt, today)}. ${added}${outcome}${problems}`
+  return `${when(run.startedAt, today)}. ${added}${spokenOf(run)}${outcome}${problems}`
 }

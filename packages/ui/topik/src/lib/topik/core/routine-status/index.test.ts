@@ -36,6 +36,7 @@ const run = (over: Partial<RoutineRun> = {}): RoutineRun => ({
   added: [SCENE, DRAMA],
   problems: [],
   voice: null,
+  spoken: null,
   nextBy: null,
   ...over,
 })
@@ -212,6 +213,17 @@ describe("what the routine's mark says", () => {
   it("has heard of nothing before home first tells of a run", () => {
     expect(shapeOf(UNHEARD)).toBe("unheard")
     expect(shapeOf(held([]))).toBe("unheard")
+  })
+
+  it("says of each run what became of the reflections only spoken (RB2)", () => {
+    const line = (answered: number, left: number): string =>
+      runLine(run({ spoken: { answered, left } }), TODAY)
+    expect(line(2, 1)).toMatch(
+      / 3 reflections were only spoken: 2 answered, 1 left for a later run\.$/
+    )
+    expect(line(1, 0)).toMatch(/ 1 reflection was only spoken: answered\.$/)
+    expect(line(0, 2)).toMatch(/only spoken: left for a later run\.$/)
+    expect(line(0, 0)).toBe(runLine(run(), TODAY))
   })
 
   it("says each run as what it found and added", () => {

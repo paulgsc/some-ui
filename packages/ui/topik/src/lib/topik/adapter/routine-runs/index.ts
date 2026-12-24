@@ -40,6 +40,12 @@ export type RoutineRun = {
    * way; `garbled` for a tally this build can't read, which keeps the run.
    */
   voice: VoiceTally | "garbled" | null
+  /**
+   * How many of the reflections it found were only spoken, answered and left
+   * (topik's `ROUTINE.md`, step 12, RB2). Null when the run didn't say,
+   * or said it in a way this build can't read, which keeps the run.
+   */
+  spoken: { answered: number; left: number } | null
   /** By when its next run should have reported; absent, a day and two hours on. */
   nextBy: string | null
 }
@@ -86,6 +92,7 @@ const RunSchema = z.object({
       const tally = VoiceSchema.safeParse(raw)
       return tally.success ? tally.data : "garbled"
     }),
+  spoken: z.object({ answered: Count, left: Count }).nullable().catch(null),
   nextBy: Instant.nullish(),
 })
 
