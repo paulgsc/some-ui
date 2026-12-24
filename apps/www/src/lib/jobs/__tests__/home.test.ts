@@ -386,7 +386,7 @@ describe("exchangeJobs", () => {
           if (status === null) throw new Error("no answer")
           return { status, body: {} }
         }
-        // As home does: an answer to an outcome it lacks is refused for good.
+        // As home does: an answer to an outcome it lacks is refused.
         if (id === "a1" && !holds.has("e3")) return { status: 422, body: {} }
         holds.add(id)
         return answers(call)

@@ -226,8 +226,8 @@ const fileTurns = turnsByOwner(Infinity)
 
 /**
  * What each event going home needs before it: an answer the outcome it
- * answers, which home refuses it without, for good; an outcome taken back
- * that outcome; an arrival its share; and
+ * answers, which this version of home refuses it without, for as long as home
+ * runs it (RFA1); an outcome taken back that outcome; an arrival its share; and
  * one recorded in the same moment as the one before it, that one, since home
  * serves a moment's events in the order they reached it.
  */
