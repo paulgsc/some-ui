@@ -75,14 +75,11 @@ describe("lensTakesForExport", () => {
     await shelved("a", "c")
     unreadable.add("c")
     listed("a", "b", "c")
-    const out = await desk.forExport()
-    expect(
-      out.map(({ take, audio, read }) => [take.id, audio !== null, read])
-    ).toEqual([
-      ["a", true, true],
-      ["b", false, true],
-      ["c", false, false],
-    ])
+    const [a, b, c] = desk.forExport()
+    expect([a.take.id, b.take.id, c.take.id]).toEqual(["a", "b", "c"])
+    expect(await a.audio()).not.toBeNull()
+    expect(await b.audio()).toBeNull()
+    await expect(c.audio()).rejects.toThrow("idb")
   })
 })
 
@@ -90,7 +87,7 @@ describe("lensTakesForExport, out of view", () => {
   it("leaves out a take recorded again or set aside, which stays on the phone (D2, D3)", async () => {
     await shelved("a", "b", "c")
     listed("a", "b:earlier", "c:set-aside")
-    const out = await desk.forExport()
+    const out = desk.forExport()
     expect(out.map(({ take }) => take.id)).toEqual(["a"])
     expect(ids()).toEqual(["a", "b", "c"])
   })

@@ -54,7 +54,7 @@ import {
   REASONS,
 } from "@/lib/session-stop"
 import type { SharedFile, ShareWait } from "@/lib/share-files"
-import { shareFiles } from "@/lib/share-files"
+import { atSheet, shareFiles } from "@/lib/share-files"
 import type { SessionRecord } from "@/lib/tenant"
 import { sessionsRepository } from "@/lib/tenant/queries"
 
@@ -102,7 +102,7 @@ const ABOUT = [
   "1. How should the next lesson be shaped, given the sessions, how they went (each session's reflections) and why they stopped early (stops)?",
   "2. Where does the app get in the way on the phone: friction, blockers, anything that kept a session from happening or finishing? Soundbites are the learner speaking, often about exactly that.",
   "Each soundbite's and voice reflection's audio is a separate file, named in its `file`; a soundbite's `context.source` says what the learner tapped to record it.",
-  "A recording with no file and `onHome: true` has left the phone for the learner's home server, which keeps it, and which this phone couldn't reach for it just then: it isn't lost, and isn't in this export.",
+  "A recording with no file isn't in this export: neither this phone nor the learner's home server gave its audio just then. With `onHome: true` it had left the phone for that server, which keeps it unless it was deleted (`deletedAt`) or that server has lost its audio.",
   STOPS,
   PATHS,
   "A deleted session's counts, still on the phone, are in `pathsWithoutSession`.",
@@ -207,10 +207,9 @@ type Written = {
 
 /**
  * `kept` as written out, per session, with the voice notes' audio beside
- * them, home's where it left this phone. A voice note whose audio neither
- * gives is written with `file: null`; one
- * whose audio could not be read, or is still being saved, is left out and
- * stays on the phone, so a hand-off never lets go of what did not go out.
+ * them, home's where this phone has none. A voice note whose audio neither
+ * gives is written with `file: null` and is not in `sent`, so it never counts
+ * as gone out (SHL1); one still being saved is left out.
  */
 async function writeOut(
   kept: ReadonlyArray<Reflection>,
@@ -240,16 +239,11 @@ async function writeOut(
     let whole = true
     if (reflection.body.kind === "voice") {
       if (isSaving(reflection.id)) continue
-      let audio: Blob | null
-      try {
-        audio = await reflectionAudio().get(reflection.id)
-      } catch {
-        continue
-      }
-      const { onHome, deletedAt } = reflection.body
-      const left = onHome === true && deletedAt === undefined
-      audio = await home.audio(reflection.id, audio, left)
-      whole = audio !== null || !left
+      const gone = reflection.body.deletedAt !== undefined
+      const audio = gone
+        ? null
+        : await home.audio(reflection.id, reflectionAudio().get(reflection.id))
+      whole = audio !== null
       if (audio !== null) {
         file = voiceFile(group.base, reflection, reflection.body.mimeType)
         out.files.push({ name: file, data: audio })
@@ -283,25 +277,19 @@ async function readAloudFeedback(): Promise<ReadAloudFeedback | null> {
   }
 }
 
-/** The learner's takes of lens lines, with their audio; null if unreadable. */
-async function lensTakes(): Promise<Array<{
-  take: LensTake
-  audio: Blob | null
-  read: boolean
-}> | null> {
+/** The learner's takes of lens lines, and a read of each one's audio; null if unreadable. */
+function lensTakes(): ReturnType<typeof lensTakesForExport> | null {
   try {
-    return await lensTakesForExport()
+    return lensTakesForExport()
   } catch {
     return null
   }
 }
 
-/** LeetType's answer notes and takes, with the takes' audio; null if unreadable. */
-async function leetypeTakes(): Promise<Awaited<
-  ReturnType<typeof leetypeTakesForExport>
-> | null> {
+/** LeetType's answer notes and takes, and a read of each take's audio; null if unreadable. */
+function leetypeTakes(): ReturnType<typeof leetypeTakesForExport> | null {
   try {
-    return await leetypeTakesForExport()
+    return leetypeTakesForExport()
   } catch {
     return null
   }
@@ -367,8 +355,6 @@ type ShareResult = {
  * the question after it can say what went.
  */
 export type AgentExportResult = ShareResult & {
-  /** How many recordings are on home alone, which didn't give them now. */
-  missing: Missing
   soundbites: ReadonlyArray<string>
   lens: LensRecordExport["entries"]
   takes: ReadonlyArray<string>
@@ -388,23 +374,23 @@ export function handOff(ids: ReadonlyArray<string>, at = new Date()): void {
   if (sessionIds.length > 0) reflections.markShared(sessionIds, at)
 }
 
-type ExportTake<T> = { take: T; audio: Blob | null; read: boolean }
-
-/** `takes`, home's audio where it left this phone; unread where home gave none. */
-async function withHome<
-  T extends { id: string; onHome?: true; deletedAt?: number },
->(
-  takes: ReadonlyArray<ExportTake<T>> | null,
+/** `takes` with their audio, home's where this phone gives none; null where neither does. */
+async function withHome<T extends { id: string; deletedAt?: number }>(
+  takes: ReadonlyArray<{
+    take: T
+    audio: () => Promise<Blob | null>
+  }>,
   home: Gathered
-): Promise<Array<ExportTake<T>> | null> {
-  if (takes === null) return null
-  const out: Array<ExportTake<T>> = []
-  for (const each of takes) {
-    const { take } = each
-    const left = take.onHome === true && take.deletedAt === undefined
-    const audio = await home.audio(take.id, each.audio, left)
-    out.push({ ...each, audio, read: each.read && (audio !== null || !left) })
-  }
+): Promise<Array<{ take: T; audio: Blob | null }>> {
+  const out: Array<{ take: T; audio: Blob | null }> = []
+  for (const { take, audio } of takes)
+    out.push({
+      take,
+      audio:
+        take.deletedAt === undefined
+          ? await home.audio(take.id, audio())
+          : null,
+    })
   return out
 }
 
@@ -412,7 +398,9 @@ async function withHome<
 export async function shareAgentExport(
   soundbites: SoundbiteReader,
   now: () => Date = () => new Date(),
-  wait?: ShareWait
+  wait?: ShareWait,
+  /** Told what it goes without as its sheet opens, however that then ends (SHL1). */
+  opening?: (missing: Missing) => void
 ): Promise<AgentExportResult> {
   const audio = new Map<string, Blob>()
   const home = gathered(askAudio, homeHasNoSound)
@@ -421,11 +409,8 @@ export async function shareAgentExport(
     (bite) => bite.standing !== "set-aside"
   )
   for (const bite of bites) {
-    const blob = await home.audio(
-      bite.id,
-      await soundbites.audio(bite.id),
-      bite.onHome === true && bite.deletedAt === undefined
-    )
+    if (bite.deletedAt !== undefined) continue
+    const blob = await home.audio(bite.id, soundbites.audio(bite.id))
     if (blob) audio.set(bite.id, blob)
   }
   const sessions = await sessionsRepository.list()
@@ -434,12 +419,13 @@ export async function shareAgentExport(
   // and stays for the next export; the other way round, the entry would go
   // and the take would stay behind.
   const lens = await grammarLens()
-  const takes = await withHome(await lensTakes(), home)
-  const answers = await leetypeTakes()
+  const spoken = lensTakes()
+  const takes = spoken === null ? null : await withHome(spoken, home)
+  const answers = leetypeTakes()
   const leetype =
     answers === null
       ? null
-      : { ...answers, takes: (await withHome(answers.takes, home)) ?? [] }
+      : { ...answers, takes: await withHome(answers.takes, home) }
   const leetypeAudio = new Map(
     (leetype?.takes ?? []).flatMap(({ take, audio: blob }) =>
       blob ? [[take.id, leetypeTakeFile(take)] as const] : []
@@ -496,7 +482,7 @@ export async function shareAgentExport(
         })) ?? null,
       leetypeSessions: await leetypeSessions(),
       leetypeRoundLedger: leetypeRoundLedger(),
-      // `file: null`: its audio could not be read (removed since listed).
+      // `file: null`: neither this phone nor home gave its audio (SHL1).
       soundbites: bites.map((bite) => ({
         ...bite,
         file: audio.has(bite.id) ? soundbiteFile(bite) : null,
@@ -523,26 +509,22 @@ export async function shareAgentExport(
         ),
         ...files,
       ],
-      wait
+      atSheet(wait, () => opening?.(home.missing()))
     ),
   })
-  // Every bite listed went out, its audio beside it or gone for good
-  // (`file: null`), but those on home that home didn't give.
+  // Only those that went with their audio (SHL1).
   return {
     outcome,
     sent,
-    missing: home.missing(),
-    soundbites: bites.flatMap(({ id, onHome }) =>
-      audio.has(id) || onHome !== true ? [id] : []
-    ),
+    soundbites: bites.flatMap(({ id }) => (audio.has(id) ? [id] : [])),
     lens: lens?.entries ?? [],
-    // Likewise every take listed, but never one whose audio could not be
-    // read, which may still be on the phone, unsent.
-    takes: (takes ?? []).flatMap(({ take, read }) => (read ? [take.id] : [])),
+    takes: (takes ?? []).flatMap(({ take, audio: blob }) =>
+      blob ? [take.id] : []
+    ),
     leetype: {
       notes: (leetype?.notes ?? []).map(({ id }) => id),
-      takes: (leetype?.takes ?? []).flatMap(({ take, read }) =>
-        read ? [take.id] : []
+      takes: (leetype?.takes ?? []).flatMap(({ take, audio: blob }) =>
+        blob ? [take.id] : []
       ),
     },
   }

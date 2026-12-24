@@ -84,16 +84,16 @@ type DeskShelf = {
    */
   readonly sweep: () => void
   /**
-   * The takes in their items' view, newest first, each with its audio: null
-   * when it is gone, and `read` false when the shelf could not be read, so
-   * that take, whose audio may still be there, is not counted as gone with
-   * the export. A take a Redo recorded again (D2) or Let go set aside (D3)
-   * is kept and goes home, but is out of what routines read, so it is not
-   * exported.
+   * The takes in their items' view, newest first, each with a read of its
+   * audio, made when it is asked for: null when it is gone, and rejected when
+   * the shelf can't be read, where it may still be. A take a Redo recorded
+   * again (D2) or Let go set aside (D3) is kept and goes home, but is out of
+   * what routines read, so it is not exported.
    */
-  readonly forExport: () => Promise<
-    Array<{ take: Take; audio: Blob | null; read: boolean }>
-  >
+  readonly forExport: () => Array<{
+    take: Take
+    audio: () => Promise<Blob | null>
+  }>
   /**
    * The take kept on `line` at or after `since` (ms since the epoch), the
    * earliest such; null when this phone holds none.
@@ -384,20 +384,11 @@ function desk<R extends Runtime>(
   return {
     phone,
     sweep: () => void audio.sweep(),
-    forExport: (): ReturnType<DeskShelf["forExport"]> => {
-      return Promise.all(
-        takes
-          .read()
-          .filter((take) => inView(take) && sent(take))
-          .map(async (take) => {
-            try {
-              return { take, audio: await sound().get(take.id), read: true }
-            } catch {
-              return { take, audio: null, read: false }
-            }
-          })
-      )
-    },
+    forExport: (): ReturnType<DeskShelf["forExport"]> =>
+      takes
+        .read()
+        .filter((take) => inView(take) && sent(take))
+        .map((take) => ({ take, audio: () => sound().get(take.id) })),
     keptOn: (line, since): string | null => keptOn(takes.read(), line, since),
     kept: () => takes.read().filter(sent),
     held: () =>
