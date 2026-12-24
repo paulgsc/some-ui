@@ -39,6 +39,7 @@ import type {
   RunningKind,
 } from "@/lib/phone-running/model"
 import { phoneRounds } from "@/lib/rust-rounds"
+import { hunchOutbox } from "@/lib/shop-home/outbox"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
 import { studioKeeping } from "@/lib/studio-keeping"
 import { phoneVoiceHome } from "@/lib/voice-home"
@@ -101,11 +102,11 @@ const rustKept = (kind: KeptItem["kind"], { sent, storage }: At): number =>
 const ofStudio = async (count: () => Promise<number>): Promise<Counted> =>
   studioKeeping() === null ? UNREAD : { waiting: await count() }
 
+/** Every kind but the recordings, which one store counts (`voiceCounts`). */
+type StoredKind = Exclude<CountedKind, "voiceNotes"> | "hunches"
+
 const COUNTS: Readonly<
-  Record<
-    Exclude<CountedKind, "voiceNotes">,
-    (at: At) => Counted | Promise<Counted>
-  >
+  Record<StoredKind, (at: At) => Counted | Promise<Counted>>
 > = {
   clock: ({ pairing }) => clockCounts(clockRecords(), pairing),
   jobs: () => {
@@ -203,6 +204,10 @@ const COUNTS: Readonly<
       ...(bites === null ? { partly: true } : {}),
     }
   },
+  hunches: () => ({
+    waiting: hunchOutbox.going().length,
+    refused: hunchOutbox.refused().length,
+  }),
   rustPastes: (at) => ({
     waiting: rustKept("rustPastes", at),
     ...(pasteStores(at.storage).pastes.readable() ? {} : { partly: true }),
@@ -233,8 +238,7 @@ function voiceCounts(): ReadonlyMap<VoiceOf, Counted> {
   return counts
 }
 
-const isCounted = (kind: string): kind is Exclude<CountedKind, "voiceNotes"> =>
-  kind in COUNTS
+const isCounted = (kind: string): kind is StoredKind => kind in COUNTS
 
 /**
  * Every kind's count under `pairing`. Never rejects, and waits for no kind

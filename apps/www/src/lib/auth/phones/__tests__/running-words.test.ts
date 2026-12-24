@@ -23,6 +23,7 @@ const SEEN: RunningSeen = {
 const KINDS: ReadonlyArray<string> = [
   ...Object.keys(HOME_KINDS).filter((kind) => kind !== "voiceNotes"),
   ...VOICE_OFS.map((of) => `voiceNotes:${of}`),
+  "hunches",
   "aKindOfANewerApp",
 ]
 

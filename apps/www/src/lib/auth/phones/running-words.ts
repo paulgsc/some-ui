@@ -59,6 +59,7 @@ const KIND_WORDS: Readonly<Record<RunningKind, Noun>> = {
   reflections: ["written reflection", "written reflections"],
   prompts: ["ask for the routine", "asks for the routine"],
   studyNotes: ["study note", "study notes"],
+  hunches: ["hunch from the shop", "hunches from the shop"],
   rustPastes: ["paste from your Rust code", "pastes from your Rust code"],
   "voiceNotes:reflection": ["spoken reflection", "spoken reflections"],
   "voiceNotes:jobs": ["Jobs recording", "Jobs recordings"],

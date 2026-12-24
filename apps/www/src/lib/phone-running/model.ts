@@ -31,9 +31,14 @@ export type CountedKind = Exclude<
   "routineOpened"
 >
 
-/** A kind of record this phone sends home; a recording by what it was said for. */
+/**
+ * What this phone sends home and counts; a recording by what it was said for.
+ * A hunch's words, typed or heard, are a question to home, not a kind of `HOME_KINDS`,
+ * but they wait here for an answer as a record does (`lib/shop-home/outbox`).
+ */
 export type RunningKind =
   | Exclude<CountedKind, "voiceNotes">
+  | "hunches"
   | `voiceNotes:${VoiceOf}`
 
 export type KindCounts = Readonly<Partial<Record<RunningKind, number>>>

@@ -241,6 +241,16 @@ describe("what waits on this phone, by kind", () => {
     expect([then.waiting.shelf, then.refused.shelf]).toEqual([1, 0])
   })
 
+  it("counts a hunch typed in the shop until home answers it, and one home refused", async () => {
+    const { hunchOutbox } = await import("@/lib/shop-home/outbox")
+    const { runningCounts } = await import("@/lib/home-link/running-counts")
+    hunchOutbox.keep("one", "shop/1")
+    hunchOutbox.keep("two", "shop/2")
+    hunchOutbox.answered(new Set(), new Set(["shop/2"]))
+    const { waiting, refused } = await runningCounts(PAIRED)
+    expect([waiting.hunches, refused.hunches]).toEqual([1, 1])
+  })
+
   it("waits for no store that hangs past its time", async () => {
     vi.useFakeTimers()
     phone.hangs = true
