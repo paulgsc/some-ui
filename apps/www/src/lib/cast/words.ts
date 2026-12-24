@@ -15,6 +15,7 @@ import type {
   CostumePiece,
   Prop,
   Role,
+  Stage,
   Theme,
 } from "@some-ui/styles/brand/host-role"
 import { roleLookOf } from "@some-ui/styles/brand/host-role"
@@ -58,6 +59,7 @@ const ROLES: Readonly<Record<Role, string>> = {
   coach: "Coach",
   fan: "Fan",
   presenter: "Presenter",
+  diver: "Diver",
 }
 
 /** Each theme, as the colours it reads as. */
@@ -75,6 +77,12 @@ const PIECES: Readonly<Record<CostumePiece, string>> = {
   cap: "a cap",
   whistle: "a whistle",
   scarf: "a scarf",
+  "air-tanks": "air tanks",
+  "dive-mask": "a diving mask",
+}
+
+const STAGES: Readonly<Record<Stage, string>> = {
+  water: "in the water",
 }
 
 const PROPS: Readonly<Record<Prop, string>> = {
@@ -83,7 +91,7 @@ const PROPS: Readonly<Record<Prop, string>> = {
   pennant: "a pennant",
 }
 
-/** What `who` looks like in `role`: its colours, what it wears and holds. */
+/** What `who` looks like in `role`: its colours, what it wears and holds, and where it is. */
 function wears(who: HostCharacter, role: Role): string {
   const look = roleLookOf(who, role)
   const parts = [
@@ -93,9 +101,10 @@ function wears(who: HostCharacter, role: Role): string {
   ]
   const [first = "", ...rest] = parts
   const said = [first.charAt(0).toUpperCase() + first.slice(1), ...rest]
+  const where = look.stage === undefined ? "" : `, ${STAGES[look.stage]}`
   return said.length === 1
-    ? `${String(said[0])}, nothing worn`
-    : `${said.slice(0, -1).join(", ")} and ${String(said.at(-1))}`
+    ? `${String(said[0])}, nothing worn${where}`
+    : `${said.slice(0, -1).join(", ")} and ${String(said.at(-1))}${where}`
 }
 
 const SHOTS: Readonly<Record<Shot, string>> = {

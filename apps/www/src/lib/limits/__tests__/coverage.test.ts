@@ -13,7 +13,8 @@
  * - a constant named as a bound: `MAX_…`, or ending `_LIMIT`, `_KEPT`,
  *   `_CAP`, `_BUDGET`, `_DAYS`, `_TTL_MS`, `_MAX` or `_MAX_BYTES`;
  * - each content kind's cap in core-utils' `CONTENT_CACHES` (#3983), read
- *   from the table itself, so a new kind needs a row.
+ *   from the table itself, so a new kind needs a row;
+ * - each copy of home's in `COPIES`' (HOME-STATE, #4050), from the table too.
  *
  * What it cannot see: a bound written as a bare number, or under a name of
  * another shape, in a store that keeps its own list. No test can tell a
@@ -27,10 +28,14 @@ import { describe, expect, it } from "vitest"
 
 import { CONTENT_CACHES } from "@some-ui/core-utils"
 
+import { COPIES } from "@/lib/home-link/copy-keys"
 import { LIMIT_ROWS } from "@/lib/limits"
 
 /** Where every content cache names its cap (`ContentKind`, #3983). */
 const CONTENT_CACHE = "packages/core-utils/src/lib/content-cache.ts"
+
+/** Where every copy of home's names its bytes. */
+const COPY_KEYS = "apps/www/src/lib/home-link/copy-keys.ts"
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../../../..")
 
@@ -40,6 +45,9 @@ const NOT_A_BOUND = "A name the scan matches that bounds nothing."
 const DESK =
   "Each desk's room for audio: as many full-length takes as its cap, which the desk's own row shows."
 
+const COPY =
+  "A copy of what home holds that this phone lacks (HOME-STATE, #4050): never the record, which home keeps."
+
 /** Bounds no Settings page shows, each with why. */
 const NOT_SHOWN: Readonly<Record<string, string>> = {
   "packages/ui/game-week/src/lib/room.ts#BITES_WAITING_MS_MAX":
@@ -47,12 +55,17 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "apps/www/src/lib/clock/record.ts#MAX_APPS":
     "A bound on one stretch of phone use (C2256): a stretch naming more than 24 apps doesn't read, as home holds none, and the phone names at most the 24 it used most (UsageSignal.MAX_APPS). Not a bound on how many stretches are kept.",
   "apps/www/src/lib/clock/usage.ts#USAGE_DAYS": TIME,
-  "apps/www/src/lib/home-link/listed-copy.ts#LISTED_MAX_BYTES":
-    "The phone's copies of the LeetType sessions and Rust Rounds sittings other phones played (HS4, C2852): never the record, which home and the phone that played each keep.",
-  "apps/www/src/lib/clock/home-records.ts#HOME_COPY_MAX_BYTES":
-    "The phone's copy of what home holds of Clock that this phone lacks (TP1, HS1): never the record, which home and the phone that made each keep; Clock's own row shows this phone's.",
-  "apps/www/src/lib/study-sessions/home.ts#SESSIONS_COPY_MAX_BYTES":
-    "The phone's copy of the finished study sessions home holds that this phone lacks (HS3): never the record, which home and the phone that made each keep.",
+  [`${COPY_KEYS}#COPIES.clock`]: COPY,
+  [`${COPY_KEYS}#COPIES.leetype`]: COPY,
+  [`${COPY_KEYS}#COPIES.studySessions`]: COPY,
+  [`${COPY_KEYS}#COPIES.roundLog`]: COPY,
+  [`${COPY_KEYS}#COPIES.workWeeks`]: COPY,
+  [`${COPY_KEYS}#COPIES.shelf`]: COPY,
+  "apps/www/src/lib/device-backend/shelf-cache/index.ts#CACHE_MAX_BYTES": COPY,
+  [`${COPY_KEYS}#COPIES.episodeNotes`]: COPY,
+  [`${COPY_KEYS}#COPIES.reflections`]: COPY,
+  "apps/www/src/lib/session-reflection/index.ts#LET_GO_KEPT":
+    "How many written reflections let go here the phone remembers by id, so home's copy doesn't bring them back (C2877): never the record, which home keeps.",
   "apps/www/src/lib/clock/record.ts#WORD_MAX":
     "Home's own bound on one word of a Clock record (paulgsc/server MAX_WORD_UNITS): an id, a mode's path, and a mode's name, said by the refusal that meets it (MODE_WORDS, long-name). A bound on one word, not on how much is kept.",
   "apps/www/src/lib/clock/mode-basket.ts#RING_MAX":
@@ -75,6 +88,12 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
     "Soundbites' room for audio: six full minutes, which its count of six shows on its own screen.",
   "packages/ui/soundbites/src/lib/policy.ts#JOURNAL_TAKES_MAX_BYTES":
     "Studio's takes: its own screen shows the time used against its budget.",
+  "apps/www/src/lib/home-link/deleted-here.ts#DELETED_HERE_MAX":
+    "Which recordings deleted for good this phone still has a copy of to let go (DHG1): each goes with its copy, and 5,000 is far past what a phone holds. Never a record the person keeps.",
+  "apps/www/src/lib/home-link/refused-records.ts#TOLD_CAP":
+    "Which refusals of home's the app has said once: forgetting one means being told again, never a record the person keeps.",
+  "apps/www/src/lib/session-stop/index.ts#NOTES_KEPT":
+    "How many stops and counts stay here once home holds them: past it one leaves only for home's copy, and one home lacks stays (SS3).",
   "apps/www/src/lib/voice-home/model.ts#ASIDE_ANSWERED_MAX":
     "Which set-aside notes home has answered: forgetting one costs one more ask of home, never a mark.",
   "apps/www/src/lib/voice-home/model.ts#ASIDE_OWED_MAX":
@@ -203,9 +222,13 @@ const contentCaps = (): Array<string> =>
     (kind) => `${CONTENT_CACHE}#CONTENT_CACHES.${kind}`
   )
 
+/** Each copy of home's, as `<path>#COPIES.<id>`. */
+const copyCaps = (): Array<string> =>
+  Object.keys(COPIES).map((id) => `${COPY_KEYS}#COPIES.${id}`)
+
 /** Every bound the scan finds, as `<path>#<name>`. */
 function boundsInCode(): Set<string> {
-  const found = new Set<string>(contentCaps())
+  const found = new Set<string>([...contentCaps(), ...copyCaps()])
   for (const file of scannedDirs().flatMap(sourceFiles)) {
     const text = readFileSync(file, "utf8")
     const path = relative(ROOT, file)
@@ -227,7 +250,9 @@ describe("every limit in code has a row", () => {
 
   it("scans the stores", () => {
     expect(found.size).toBeGreaterThan(30)
-    expect(found).toContain("apps/www/src/lib/session-stop/index.ts#STOP_LIMIT")
+    expect(found).toContain(
+      "apps/www/src/lib/session-reflection/index.ts#SHARED_LIMIT"
+    )
   })
 
   it("shows each bound it finds, or says why not", () => {

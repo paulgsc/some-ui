@@ -1,5 +1,6 @@
 import type { JSX } from "react"
 import { StrictMode } from "react"
+import { PLACE_WORDS } from "@some-ui/core-utils"
 import type { HomeHolds, MicOwner } from "@some-ui/voice-capture"
 import { microphoneOwner, TAKE_WORDS } from "@some-ui/voice-capture"
 import type {
@@ -15,12 +16,16 @@ import type { SoundbitesProps } from "@soundbites/components/soundbites"
 import { Soundbites } from "@soundbites/components/soundbites"
 import { soundbitesOweMarks } from "@soundbites/lib/aside-marks"
 import { formatWhen } from "@soundbites/lib/format"
-import { soundbiteAudioFrom, soundbitesAtHome } from "@soundbites/lib/home-held"
+import {
+  soundbiteAudioFrom,
+  soundbitesAtHome,
+  soundbitesKeptWhere,
+} from "@soundbites/lib/home-held"
 import type { SoundbiteSituation } from "@soundbites/lib/machine"
 import { bite, memoryStore } from "@soundbites/lib/memory-store"
 import { TAKE_TICK_MS } from "@soundbites/lib/policy"
 import type { SoundbitesPorts } from "@soundbites/lib/runtime"
-import type { SoundbiteContext } from "@soundbites/lib/types"
+import type { Soundbite, SoundbiteContext } from "@soundbites/lib/types"
 import { SOUNDBITE_WORDS as SB } from "@soundbites/lib/words"
 import {
   act,
@@ -112,8 +117,13 @@ async function settle(event: () => void): Promise<void> {
 }
 
 async function tap(name: string | RegExp): Promise<void> {
-  // Found outside `act`, which would hold back the render it waits for.
-  const button = await screen.findByRole("button", { name })
+  // Found outside `act`, which would hold back the render it waits for, and
+  // tapped once it can be: the page's button waits for the kept ones (SBF1).
+  const button = await waitFor(() => {
+    const found = screen.getByRole("button", { name })
+    expect(found).toBeEnabled()
+    return found
+  })
   await settle(() => fireEvent.click(button))
 }
 
@@ -123,17 +133,37 @@ async function record(): Promise<void> {
   await tap(W.buttonLabel.recording)
 }
 
-/** The home link says which soundbites home holds. */
-const homeHolds = (held: (id: string) => boolean): void =>
+/**
+ * The home link says which soundbites home holds, recording and record both,
+ * and which it answered it has no sound for.
+ */
+function homeHolds(
+  held: (id: string) => boolean,
+  lacks: (id: string) => boolean = (): boolean => false
+): void {
+  soundbitesKeptWhere((id) =>
+    lacks(id)
+      ? { place: "phone", soundless: true }
+      : held(id)
+        ? { place: "home", since: null }
+        : { place: "phone" }
+  )
   soundbitesAtHome(
     () =>
       (id): HomeHolds =>
-        held(id) ? "held" : "notHeld"
+        held(id) && !lacks(id) ? "held" : "notHeld"
   )
+}
+
+/** The home link hasn't read what home holds yet. */
+function homeUnread(): void {
+  soundbitesKeptWhere(() => ({ place: "unknown" }))
+  soundbitesAtHome(() => (): HomeHolds => "unread")
+}
 
 /** The kept soundbites' rows. */
 const rows = (): Array<HTMLElement> =>
-  within(screen.getByRole("region", { name: "On this phone" })).queryAllByRole(
+  within(screen.getByRole("region", { name: SB.heading })).queryAllByRole(
     "listitem"
   )
 
@@ -169,7 +199,7 @@ describe("Soundbites", () => {
     })
     expect(await screen.findByText("1 of 6 kept")).toBeVisible()
     expect(rows()).toHaveLength(1)
-    expect(rows()[0]).toHaveTextContent(`0:05 · ${W.place.phone}`)
+    expect(rows()[0]).toHaveTextContent(`0:05 · ${PLACE_WORDS.phone}`)
     expect(screen.getByText("settled")).toBeInTheDocument()
     expect(on.mic.open()).toBe(0)
   })
@@ -183,6 +213,146 @@ describe("Soundbites", () => {
     ).toBeInTheDocument()
     expect(on.mic.asked()).toBe(1)
     expect(onAutoStart).toHaveBeenCalledTimes(1)
+  })
+
+  it("starts nothing on arrival when it couldn't be kept (SBF1)", async () => {
+    homeHolds(() => false)
+    const onAutoStart = vi.fn()
+    const { on } = setup({ autoStart: true, onAutoStart, kept: FULL })
+    expect(await screen.findByText("6 of 6 kept")).toBeInTheDocument()
+    await settle(() => undefined)
+    expect(on.mic.asked()).toBe(0)
+    expect(onAutoStart).toHaveBeenCalledTimes(1)
+    // Said where they look, over the screen.
+    expect(screen.getByRole("status")).toHaveTextContent(
+      SB.fullNoneLeaves.untilHome
+    )
+
+    // Room made and used: full again, but nobody asked to be listened to.
+    act(() => homeHolds((id) => id === "b5"))
+    await record()
+    const said = await screen.findByRole("status")
+    expect(said).toHaveTextContent(W.ended.kept)
+    expect(said).not.toHaveTextContent(SB.fullNoneLeaves.untilHome)
+  })
+
+  it("starts nothing by itself over one the person plays meanwhile (SBF1)", async () => {
+    homeUnread()
+    const { on } = setup({ autoStart: true, kept: FULL })
+    const [play] = await screen.findAllByRole("button", {
+      name: new RegExp(`^${W.play}`),
+    })
+    if (play === undefined) throw new Error("a row to play")
+    await settle(() => fireEvent.click(play))
+    await settle(() => homeHolds(() => true))
+    expect(on.mic.asked()).toBe(0)
+  })
+
+  it("waits on arrival for what home holds, then starts (SBF1)", async () => {
+    homeUnread()
+    const onAutoStart = vi.fn()
+    const { on } = setup({ autoStart: true, onAutoStart, kept: FULL })
+    expect(await screen.findByText("6 of 6 kept")).toBeInTheDocument()
+    await settle(() => undefined)
+    expect(on.mic.asked()).toBe(0)
+    // The request is taken over at once, though it waits.
+    expect(onAutoStart).toHaveBeenCalledTimes(1)
+
+    await settle(() => homeHolds(() => true))
+    expect(
+      await screen.findByRole("button", { name: W.buttonLabel.recording })
+    ).toBeInTheDocument()
+    expect(on.mic.asked()).toBe(1)
+    expect(onAutoStart).toHaveBeenCalledTimes(1)
+  })
+
+  it("starts one at once when a kept one's sound has left for home, whatever home says now (SBF1, LG1)", async () => {
+    homeUnread()
+    const { on } = setup({
+      kept: FULL.map((each) =>
+        each.id === "b5" ? { ...each, onHome: true as const } : each
+      ),
+    })
+    expect(await screen.findByText("6 of 6 kept")).toBeInTheDocument()
+    // It is the one marked, and only what may leave can be picked instead.
+    expect(screen.getByText("Replaced by your next one")).toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: "Replace this one next instead" })
+    ).toBeNull()
+    await tap(W.buttonLabel.ready)
+    expect(on.mic.asked()).toBe(1)
+  })
+
+  /** A page whose next read of the kept ones waits for `land`. */
+  function unread(
+    kept: Parameters<typeof memoryStore>[0],
+    autoStart: boolean
+  ): { on: Phone; land: () => Promise<void>; store: SoundbitesPorts["store"] } {
+    const { store } = memoryStore(kept)
+    const on = phone()
+    let land: () => void = () => undefined
+    const { list } = store
+    vi.spyOn(store, "list").mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => {
+        land = resolve
+      })
+      return list()
+    })
+    render(
+      <Soundbites
+        situation={() => SITUATION}
+        source="sessions"
+        autoStart={autoStart}
+        ports={portsOn(on, store)}
+      />
+    )
+    return { on, land: () => settle(() => land()), store }
+  }
+
+  /** The button's tap, held or not. */
+  const press = async (): Promise<void> =>
+    settle(() =>
+      fireEvent.click(screen.getByRole("button", { name: W.buttonLabel.ready }))
+    )
+
+  it.each([false, true])(
+    "starts no seventh before the kept ones are read (listening by itself: %s) (SBF1)",
+    async (autoStart) => {
+      const { on, land } = unread(FULL, autoStart)
+      await press()
+      expect(on.mic.asked()).toBe(0)
+      await land()
+      expect(await screen.findByText("6 of 6 kept")).toBeInTheDocument()
+      await press()
+      expect(on.mic.asked()).toBe(0)
+    }
+  )
+
+  it.each([false, true])(
+    "starts one take once the kept ones are read with room, however early the tap (listening by itself: %s) (SBF1)",
+    async (autoStart) => {
+      const { on, land } = unread([], autoStart)
+      await press()
+      expect(on.mic.asked()).toBe(0)
+      await land()
+      if (!autoStart) await press()
+      expect(
+        await screen.findByRole("button", { name: W.buttonLabel.recording })
+      ).toBeInTheDocument()
+      expect(on.mic.asked()).toBe(1)
+    }
+  )
+
+  it("starts no seventh while the kept ones are read again (SBF1)", async () => {
+    const { on, land, store } = unread(FULL, false)
+    await land()
+    vi.spyOn(store, "list").mockRejectedValueOnce(new Error("busy"))
+    // A commit elsewhere reads them again, and that read fails.
+    await settle(() => void store.setAside("b0", "2026-01-01T00:00:00.000Z"))
+    vi.spyOn(store, "list").mockReturnValueOnce(new Promise(() => undefined))
+    await tap("Read them again")
+    await press()
+    expect(on.mic.asked()).toBe(0)
   })
 
   it("counts down the minute, stops itself at it and keeps it", async () => {
@@ -240,39 +410,67 @@ describe("Soundbites", () => {
     expect(kept.size).toBe(0)
   })
 
-  it("when full and home holds none, keeps every one and refuses the next (HF5)", async () => {
+  it("when full and home holds none, keeps every one and starts no other, saying why (HF5, SBF1)", async () => {
     homeHolds(() => false)
     const { kept } = setup({ kept: FULL })
 
     expect(
-      await screen.findByText(
-        /These stay on this phone until a home it.s paired with has them/
-      )
+      await screen.findByText(SB.fullNoneLeaves.untilHome)
     ).toBeInTheDocument()
     expect(
       screen.queryByRole("button", { name: "Replace this one next instead" })
     ).toBeNull()
-    await record()
-
-    expect(await screen.findByText(W.ended.full)).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: W.buttonLabel.ready })
+    ).toBeDisabled()
+    for (const redo of screen.getAllByRole("button", {
+      name: new RegExp(`^${W.redo}`),
+    }))
+      expect(redo).toBeDisabled()
+    expect(screen.getByText(/Settings, Home/)).toBeInTheDocument()
     expect(kept.size).toBe(6)
-    expect(kept.has("b5")).toBe(true)
+
+    // One reaches home: the next may take its place.
+    act(() => homeHolds((id) => id === "b5"))
+    await record()
+    expect(await screen.findByText(W.ended.kept)).toBeInTheDocument()
+    expect(kept.has("b5")).toBe(false)
+    expect(kept.size).toBe(6)
+  })
+
+  it("when full with one home deleted, starts the next in its place (SBF1)", async () => {
+    homeHolds(() => false)
+    const { kept } = setup({
+      kept: FULL.map((one) =>
+        one.id === "b2"
+          ? { ...one, deletedAt: "2026-01-01T00:00:00.000Z" }
+          : one
+      ),
+    })
+    await record()
+    expect(await screen.findByText(W.ended.kept)).toBeInTheDocument()
+    expect(kept.has("b2")).toBe(false)
+    expect(kept.size).toBe(6)
   })
 
   it("when full and what home holds isn't known yet, says it is checking, and lets none go (PO1, #4198)", async () => {
-    soundbitesAtHome(() => (): HomeHolds => "unread")
+    homeUnread()
     const { kept } = setup({ kept: FULL })
 
     expect(
       await screen.findByText(SB.fullNoneLeaves.checking)
     ).toBeInTheDocument()
-    expect(rows()[0]).toHaveTextContent(W.place.unknown)
-    expect(rows()[0]).not.toHaveTextContent(W.place.phone)
-    await record()
-    expect(await screen.findByText(W.ended.full)).toBeInTheDocument()
+    expect(rows()[0]).toHaveTextContent(PLACE_WORDS.checking)
+    expect(rows()[0]).not.toHaveTextContent(PLACE_WORDS.phone)
+    expect(
+      screen.getByRole("button", { name: W.buttonLabel.ready })
+    ).toBeDisabled()
     expect(kept.size).toBe(6)
 
     act(() => homeHolds(() => true))
+    expect(
+      screen.getByRole("button", { name: W.buttonLabel.ready })
+    ).toBeEnabled()
     expect(screen.getByText(SB.fullReplaces, { exact: false })).toBeVisible()
   })
 
@@ -282,7 +480,7 @@ describe("Soundbites", () => {
 
     expect(
       await screen.findByText(SB.fullReplaces, { exact: false })
-    ).toHaveTextContent(", the oldest home has")
+    ).toHaveTextContent(SB.whichGoes.home)
     await record()
 
     expect(await screen.findByText(W.ended.kept)).toBeInTheDocument()
@@ -307,7 +505,7 @@ describe("Soundbites", () => {
     expect(screen.getAllByText("Replaced by your next one")).toHaveLength(1)
     expect(
       screen.getByText(SB.fullReplaces, { exact: false })
-    ).toHaveTextContent(", the oldest home has")
+    ).toHaveTextContent(SB.whichGoes.home)
 
     await record()
     await screen.findByText(W.ended.kept)
@@ -320,9 +518,9 @@ describe("Soundbites", () => {
     setup({ kept: [bite("a", 5), bite("b", 10)] })
     await screen.findByText("2 of 6 kept")
     const [a, b] = rows()
-    expect(a).toHaveTextContent(`0:12 · ${W.place.home}`)
+    expect(a).toHaveTextContent(`0:12 · ${PLACE_WORDS.both}`)
     expect(a).toHaveTextContent("No sessions yet")
-    expect(b).toHaveTextContent(`0:12 · ${W.place.phone}`)
+    expect(b).toHaveTextContent(`0:12 · ${PLACE_WORDS.phone}`)
   })
 
   it("keeps what was said when the screen goes away mid-take", async () => {
@@ -551,7 +749,8 @@ describe("Soundbites", () => {
     const { on } = setup({ autoStart: true, onAutoStart })
     await screen.findByText("Nothing kept yet.")
     expect(on.mic.asked()).toBe(0)
-    expect(onAutoStart).not.toHaveBeenCalled()
+    // The request is taken over at once, though it waits.
+    expect(onAutoStart).toHaveBeenCalledTimes(1)
 
     visibility.mockReturnValue("visible")
     await settle(() => document.dispatchEvent(new Event("visibilitychange")))
@@ -666,6 +865,89 @@ describe("Soundbites", () => {
     }
   })
 
+  const DELETED_AT = "2026-01-01T00:00:00.000Z"
+  it.each<{
+    says: string
+    which: number
+    is: Partial<Soundbite>
+    held?: (id: string) => boolean
+    lacks?: boolean
+    because: keyof typeof SB.whichGoes
+    /** What the row marked says of where it is kept. */
+    row?: string
+  }>([
+    { says: "kept", which: 5, is: {}, because: "home" },
+    {
+      says: "set aside",
+      which: 0,
+      is: { standing: "set-aside" },
+      because: "set-aside",
+    },
+    {
+      says: "redone",
+      which: 0,
+      is: { standing: "earlier" },
+      because: "earlier",
+    },
+    {
+      says: "deleted, though the newest",
+      which: 0,
+      is: { deletedAt: DELETED_AT },
+      because: "deleted",
+    },
+    {
+      says: "deleted once set aside",
+      which: 0,
+      is: { deletedAt: DELETED_AT, standing: "set-aside" },
+      because: "deleted",
+    },
+    {
+      says: "lost by home",
+      which: 5,
+      is: { onHome: true },
+      held: (id): boolean => id !== "b5",
+      lacks: true,
+      because: "lost",
+      row: PLACE_WORDS.gone,
+    },
+    {
+      says: "sent to a home before this one",
+      which: 5,
+      is: { onHome: true },
+      held: (): boolean => false,
+      because: "away",
+      row: PLACE_WORDS.sent,
+    },
+  ])(
+    "SBF1: at the cap, says why the next one replaces the one marked: $says",
+    async ({
+      which,
+      is,
+      held = (): boolean => true,
+      lacks = false,
+      because,
+      row,
+    }) => {
+      homeHolds(held, (id) => lacks && id === "b5")
+      const kept = FULL.map((each, i) =>
+        i === which ? { ...each, ...is } : each
+      )
+      const next = kept[which]
+      if (next === undefined) throw new Error("six kept")
+      setup({ kept })
+      expect(
+        await screen.findByText(SB.fullReplaces, { exact: false })
+      ).toHaveTextContent(
+        `${SB.fullReplaces} ${formatWhen(next.recordedAt, new Date())}${SB.whichGoes[because]}.`
+      )
+      // One set aside or redone is folded away, its mark with it.
+      expect(screen.queryAllByText("Replaced by your next one")).toHaveLength(
+        is.standing === undefined ? 1 : 0
+      )
+      if (row !== undefined) expect(rows()[which]).toHaveTextContent(row)
+    }
+  )
+
   it("makes room at the cap from one let go before any still listed", async () => {
     homeHolds(() => true)
     const { kept } = setup({ kept: FULL })
@@ -692,7 +974,7 @@ describe("Soundbites", () => {
     expect(kept.size).toBe(6)
   })
 
-  it("counts set-aside and earlier ones toward the six, and refuses a seventh while home holds none", async () => {
+  it("counts set-aside and earlier ones toward the six, and starts no seventh while home holds none (SBF1)", async () => {
     homeHolds(() => false)
     const { kept } = setup({
       kept: FULL.map((each, i) =>
@@ -705,10 +987,9 @@ describe("Soundbites", () => {
     })
     expect(await screen.findByText("6 of 6 kept")).toBeVisible()
 
-    await record()
-
-    expect(await screen.findByText(W.ended.full)).toBeInTheDocument()
-    expect(kept.size).toBe(6)
+    expect(
+      screen.getByRole("button", { name: W.buttonLabel.ready })
+    ).toBeDisabled()
     expect(kept.get("b0")?.bite.standing).toBe("set-aside")
   })
 
@@ -758,5 +1039,25 @@ describe("Soundbites", () => {
     await waitFor(() => expect(on.player.playing()).toBe(1))
     expect(asked).toEqual(["a", "a"])
     soundbiteAudioFrom(() => Promise.resolve(null))
+  })
+
+  it("OHS1: says the sound is gone of one that left, once home answers it has none, with no Play, and only that one", async () => {
+    homeHolds(() => true)
+    const { store } = setup({ kept: [bite("a", 5), bite("b", 10)] })
+    await settle(() => void store.letGoOnHome(["a", "b"]))
+    const play = (row: number): HTMLElement | undefined =>
+      rows()[row]?.querySelector("button") ?? undefined
+    expect(rows()[0]).not.toHaveTextContent(PLACE_WORDS.gone)
+    expect(play(0)).toBeEnabled()
+    act(() =>
+      homeHolds(
+        () => true,
+        (id) => id === "a"
+      )
+    )
+    expect(rows()[0]).toHaveTextContent(PLACE_WORDS.gone)
+    expect(play(0)).toBeDisabled()
+    expect(rows()[1]).not.toHaveTextContent(PLACE_WORDS.gone)
+    expect(play(1)).toBeEnabled()
   })
 })

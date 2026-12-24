@@ -3,8 +3,8 @@
  * last shown, how many times it was shown, and how many times it was read to
  * the end (adaptive-learning canon Prop. 6.4, Rem. 7.5). It is one row per
  * sentence, so it is as large as the sentences the phone has been given and
- * not as long as the learner has read, and it is never sent anywhere
- * (Rem. 7.3). A sentence is its line's id and its Korean (`tallyKey`): a line
+ * not as long as the learner has read. A paired phone's rows go to home, and
+ * home's join them (`joinTally`). A sentence is its line's id and its Korean (`tallyKey`): a line
  * written again under the same id is another sentence, so it is not marked
  * seen on what its predecessor showed.
  *
@@ -16,7 +16,8 @@
  *   count or date by itself, so the same reps leave the same rows.
  *
  * Nothing here trims a row; the learner clearing the tally on purpose is the
- * one way a row leaves.
+ * one way a row leaves. A clear is kept as when it was made, and every row
+ * begun by then is gone (`withoutCleared`), whichever phone or home holds it.
  */
 
 import type { Salvaged } from "@some-ui/core-utils"
@@ -41,8 +42,9 @@ export type TallyRow = {
 export type Tally = Record<string, TallyRow>
 
 /**
- * `last` is the device's clock at the latest showing, so it may lie before
- * `first` after the clock is set back; the row is no less true for it.
+ * `last` is the device's clock at a showing, the latest it said: a clock set
+ * back never moves it. A build before that rule could write one before
+ * `first`; the row is no less true for it.
  */
 const RowSchema = z
   .object({
@@ -76,7 +78,11 @@ export function noteShown(tally: Tally, key: string, at: string): Tally {
   return {
     ...tally,
     [key]: row
-      ? { ...row, last: at, shown: row.shown + 1 }
+      ? {
+          ...row,
+          last: laterOf(row.last, at) ?? at,
+          shown: row.shown + 1,
+        }
       : { first: at, last: at, shown: 1, read: 0 },
   }
 }
@@ -92,6 +98,71 @@ export function noteRead(tally: Tally, key: string): Tally {
   if (!row || row.read >= row.shown) return tally
   return { ...tally, [key]: { ...row, read: row.read + 1 } }
 }
+
+/**
+ * One sentence's row as two phones kept it: the earliest showing, the
+ * latest, and the higher of each count. Never a sum: a phone that has read
+ * the other's row counts on from it, and one row must not count a showing
+ * twice. The same whichever is asked first, and however often.
+ */
+function joinRow(a: TallyRow, b: TallyRow): TallyRow {
+  const at = Date.parse
+  return {
+    first: at(b.first) < at(a.first) ? b.first : a.first,
+    last: at(b.last) > at(a.last) ? b.last : a.last,
+    shown: Math.max(a.shown, b.shown),
+    read: Math.max(a.read, b.read),
+  }
+}
+
+/** The rows begun since the tally was cleared at `at` (ISO), all of them where it never was. */
+export const withoutCleared = (tally: Tally, at: string | null): Tally =>
+  at === null
+    ? tally
+    : Object.fromEntries(
+        Object.entries(tally).filter(
+          ([, row]) => Date.parse(row.first) > Date.parse(at)
+        )
+      )
+
+/**
+ * Both tallies' rows since the clear at `clearedAt`, a sentence in both
+ * joined as one. The clear is of each side before they join: a row it takes
+ * would otherwise lend the other its first showing, and take it too.
+ */
+export function joinTally(a: Tally, b: Tally, clearedAt: string | null): Tally {
+  const rows = { ...withoutCleared(a, clearedAt) }
+  for (const [key, row] of Object.entries(withoutCleared(b, clearedAt))) {
+    const kept = own(rows, key)
+    rows[key] = kept ? joinRow(kept, row) : row
+  }
+  return rows
+}
+
+/** The later of two times (ISO), or the one there is. */
+export const laterOf = (a: string | null, b: string | null): string | null =>
+  a === null || (b !== null && Date.parse(b) > Date.parse(a)) ? b : a
+
+/**
+ * When a showing at `now` (ISO) is dated, the tally last cleared at `clearedAt`:
+ * after it, though this phone's clock is behind. A clear kept as a time to
+ * come, from a clock once ahead, would otherwise take every showing until then.
+ */
+export const showsAt = (now: string, clearedAt: string | null): string =>
+  clearedAt !== null && Date.parse(now) <= Date.parse(clearedAt)
+    ? new Date(Date.parse(clearedAt) + 1).toISOString()
+    : now
+
+/**
+ * When a clear made at `now` (ISO) is kept as: no earlier than anything a
+ * row says of a showing, which the other phone's clock may have dated ahead
+ * of this one. A row's latest counts as its beginning does: joined, it says
+ * the earlier beginning alone, while the other phone keeps its own later one.
+ */
+export const clearsAt = (tally: Tally, now: string): string =>
+  Object.values(tally)
+    .flatMap(({ first, last }) => [first, last])
+    .reduce((latest, at) => laterOf(latest, at) ?? latest, now)
 
 /** What a rep's mark says: whether the screen has shown it before. */
 export type Mark = "new" | "seen"
@@ -126,6 +197,10 @@ export function tallySince(tally: Tally): string | null {
     ? null
     : firsts.reduce((a, b) => (Date.parse(a) <= Date.parse(b) ? a : b))
 }
+
+/** A stored tally row, or null for a value that is not one. */
+export const readTallyRow = (raw: unknown): TallyRow | null =>
+  RowSchema.safeParse(raw).data ?? null
 
 /** What is kept for the tally; null when it is empty, which clears what was kept. */
 export function storedTally(tally: Tally): { version: 1; rows: Tally } | null {

@@ -177,7 +177,7 @@ describe("the learner shelf (canon Rem. 7.3)", () => {
     fireEvent.click(within(kept).getByRole("button", { name: "Remove older" }))
     expect(await within(kept).findByText("1 / 2")).toBeTruthy()
     expect(shelf.remove).toHaveBeenCalledTimes(1)
-    expect(shelf.remove).toHaveBeenCalledWith("older")
+    expect(shelf.remove).toHaveBeenCalledWith("older", expect.any(String))
 
     click(/Keep on this account/)
     expect(await screen.findByText(/Kept on this account/)).toBeTruthy()

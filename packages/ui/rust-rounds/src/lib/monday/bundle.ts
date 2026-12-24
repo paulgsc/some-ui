@@ -3,7 +3,7 @@
  * the mailbox holds, everything a model needn't decide, as one bundle.
  *
  * It decides which weeks are owed an essay (each week past its deadline with
- * no essay in the mailbox, oldest first, at most `ESSAYS_MOST` a run), whether
+ * no essay in the mailbox, oldest first, at most `ESSAYS_MOST` written a run), whether
  * each can be written yet (home's record final, every take heard), what each
  * ticket's answer was (a take and what home heard in it, or the silence and
  * how often the ticket was opened), and next week's frame: its id, when it
@@ -17,7 +17,11 @@ import { dueAt, recordOf, weeksBetween } from "@rust-rounds/lib/decay"
 import { REFERENCES } from "@rust-rounds/lib/formats/week"
 import type { Reference, Ticket, Week } from "@rust-rounds/lib/formats/week"
 import { REAL_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
-import { heardByNote, readFinalRecord } from "@rust-rounds/lib/monday/record"
+import {
+  heardByNote,
+  noWordsFor,
+  readFinalRecord,
+} from "@rust-rounds/lib/monday/record"
 import type { Heard, WeekRecord } from "@rust-rounds/lib/monday/record"
 import { chooseTopics } from "@rust-rounds/lib/monday/topics"
 import type {
@@ -32,11 +36,19 @@ import type { CodeRepo } from "@some-ui/core-utils"
 import { pacificDay, weekAround } from "@some-ui/core-utils"
 import type { Essay, Worked } from "@some-ui/video-render"
 import { parseEssay, WORK_MODELS } from "@some-ui/video-render"
+import { z } from "zod"
 
 const BUNDLE_SCHEMA = "some-ui.rust-monday/1"
 
 /** The most essays one run writes, so a run after a gap catches up over a few Mondays. */
 export const ESSAYS_MOST = 2
+
+/**
+ * How many weeks home's index holds, the newest (paulgsc/server
+ * `mailbox/index/rust.rs`, `NEWEST_WEEKS`): with as many after it, a week's
+ * final record comes here no more, though home keeps it.
+ */
+const INDEX_WEEKS = 4
 
 /**
  * How many weeks before next week an ended week still waiting on home keeps
@@ -197,10 +209,19 @@ export type Bundle = {
   /** The decay record's concepts due next week (RR19), which come first among its topics. */
   readonly due: ReadonlyArray<DueConcept>
   readonly essays: ReadonlyArray<EndedWeek>
-  /** Weeks owed an essay that can't be written this run, and why, in the owner's terms. */
+  /**
+   * Weeks owed an essay that never will be written: home's index no longer
+   * lists them. Said each run until the week's file leaves the mailbox.
+   */
+  readonly gone: ReadonlyArray<string>
+  /**
+   * Weeks owed an essay that can't be written this run, and why, in the
+   * owner's terms, with every take of the week the mailbox has no words for.
+   */
   readonly waiting: ReadonlyArray<{
     readonly week: string
     readonly why: string
+    readonly takes: ReadonlyArray<string>
   }>
   /** Next week's frame, or null when the mailbox already holds it. */
   readonly next: NextFrame | null
@@ -407,7 +428,7 @@ export function openingOf(
     if (read === null)
       return {
         ok: false,
-        why: `home hasn't heard the take on the opening's question ${n} yet`,
+        why: noWordsFor(`the take on the opening's question ${n}`),
       }
     if (read.kind === "take")
       exchanges.push({ n, ask, transcript: read.transcript, take: take.take })
@@ -439,7 +460,7 @@ function answersOf(
       if (read === null) {
         return {
           ok: false,
-          why: `home hasn't heard the take on point ${own.point} of ${ticket.id} yet`,
+          why: noWordsFor(`the take on point ${own.point} of ${ticket.id}`),
         }
       }
       points.push({ point: own.point, answer: read })
@@ -461,13 +482,33 @@ function answersOf(
     if (read === null) {
       return {
         ok: false,
-        why: `home hasn't heard the take on ${ticket.id} yet`,
+        why: noWordsFor(`the take on ${ticket.id}`),
       }
     }
     tickets.push({ ...ticket, answer: read, points, worked })
   }
   return { ok: true, tickets }
 }
+
+/**
+ * Every take the week's essay or its seeds read that the live transcripts hold
+ * no words for. An opening answer may be an earlier week's take (C736).
+ */
+export const wordless = (
+  week: Week,
+  record: WeekRecord,
+  heard: ReadonlyMap<string, Heard>
+): ReadonlyArray<string> =>
+  [
+    ...record.tickets.flatMap((t) => [
+      ...(t.take === null ? [] : [t.take]),
+      ...t.points.map((point) => point.take),
+    ]),
+    ...record.opening
+      .filter((t) => t.version === week.opening?.version)
+      .map((t) => t.take),
+    ...record.pastes.flatMap(({ note }) => (note === null ? [] : [note])),
+  ].filter((take) => !heard.has(take))
 
 /** What the owner said in a take, when home made it out. */
 const saidOf = (hearing: Heard | undefined): string | null =>
@@ -486,7 +527,9 @@ const saidOf = (hearing: Heard | undefined): string | null =>
  * hasn't made it out: then the words follow in `pastesSaid`. Until that
  * Monday, neither the error nor what was said about it is given. A run that
  * finds next week already in the mailbox shapes nothing, so gives nothing. A
- * focus is given until a ticket names it (`fociToFold`). Held by
+ * focus is given until a ticket names it (`fociToFold`). One exception: words
+ * leave the mailbox after 30 days (server#850), so after a missed Monday the
+ * oldest week's can be gone, and are left out as if not heard. Held by
  * heard-late.test.ts, over what was said, when home heard it and whether the
  * week's essay is written.
  */
@@ -622,37 +665,68 @@ export function prepare({
   const { weeks, essays, essayNames, unread, newer } = readBrief(brief)
   const heard = heardByNote(transcripts)
   const finals = new Map<string, WeekRecord>()
+  const refused = new Map<string, string>()
   for (const input of records) {
     const read = readFinalRecord(input)
     if (read.ok) finals.set(read.record.week, read.record)
+    else {
+      const named = z.object({ week: z.string() }).safeParse(input)
+      if (named.success)
+        refused.set(named.data.week, `home's record of it: ${read.why}`)
+    }
   }
 
   const owed = weeks
     .filter((week) => Date.parse(week.due) < now.getTime())
     .filter((week) => !essayNames.has(week.id))
-    .slice(0, ESSAYS_MOST)
+  // EO1: a week that can't be written takes no place from a later one that
+  // can: the limit counts what is written, never what is tried. Held by
+  // monday.test.ts, over where such weeks stand, how each is held up (no
+  // record, one refused, no words) and which are written already.
+  const weeksAfter = (id: string): number =>
+    weeks.filter((week) => week.id > id).length
   const ended: Array<EndedWeek> = []
-  const waiting: Array<{ week: string; why: string }> = []
+  const gone: Array<string> = []
+  const waiting: Array<Bundle["waiting"][number]> = []
   const seeds: Array<Seed> = []
   for (const week of owed) {
     const record = finals.get(week.id)
+    if (
+      record === undefined &&
+      !refused.has(week.id) &&
+      weeksAfter(week.id) >= INDEX_WEEKS
+    ) {
+      gone.push(week.id)
+      continue
+    }
     if (record === undefined) {
       waiting.push({
         week: week.id,
-        why: "home's final record of it isn't here",
+        why: refused.get(week.id) ?? "home's final record of it isn't here",
+        takes: [],
       })
       continue
     }
     const answers = answersOf(week, record, heard)
     if (!answers.ok) {
-      waiting.push({ week: week.id, why: answers.why })
+      waiting.push({
+        week: week.id,
+        why: answers.why,
+        takes: wordless(week, record, heard),
+      })
       continue
     }
     const opening = openingOf(week, record, heard)
     if (!opening.ok) {
-      waiting.push({ week: week.id, why: opening.why })
+      waiting.push({
+        week: week.id,
+        why: opening.why,
+        takes: wordless(week, record, heard),
+      })
       continue
     }
+    // Ready, and left for the next run.
+    if (ended.length === ESSAYS_MOST) continue
     ended.push({
       week: week.id,
       from: pacificDay(new Date(week.opens)),
@@ -730,6 +804,7 @@ export function prepare({
       now: now.toISOString(),
       due,
       essays: ended,
+      gone,
       waiting,
       next,
       unread,

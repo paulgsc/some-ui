@@ -109,8 +109,11 @@ export const NextStepAnswerSchema = z.discriminatedUnion("answer", [
 
 export type NextStepAnswer = z.infer<typeof NextStepAnswerSchema>
 
+/** What orders the answers to one step. */
+type Given = Pick<NextStepAnswer, "id" | "outcomeId" | "at">
+
 /** Later first: by `at`, then by `id`, as the phone's `standingAnswers` orders them. */
-function later(a: NextStepAnswer, b: NextStepAnswer): boolean {
+function later(a: Given, b: Given): boolean {
   return a.at === b.at ? a.id > b.id : a.at > b.at
 }
 
@@ -119,10 +122,10 @@ function later(a: NextStepAnswer, b: NextStepAnswer): boolean {
  * the same order the phone reads its log by, so the routine and the phone
  * agree on what I said last. The same answer shared in two files is one.
  */
-export function standingAnswers(
-  answers: Iterable<NextStepAnswer>
-): ReadonlyMap<string, NextStepAnswer> {
-  const standing = new Map<string, NextStepAnswer>()
+export function standingAnswers<T extends Given>(
+  answers: Iterable<T>
+): ReadonlyMap<string, T> {
+  const standing = new Map<string, T>()
   for (const answer of answers) {
     const held = standing.get(answer.outcomeId)
     if (held === undefined || later(answer, held)) {

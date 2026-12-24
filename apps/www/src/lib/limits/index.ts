@@ -80,11 +80,12 @@ async function topik(): Promise<TopikKeptCounts> {
   return topikKeptCounts()
 }
 
-async function shelfCount(activity: "topik"): Promise<LimitCount> {
-  const { createShelfClient } = await import("@/lib/shelf-client")
-  const client = createShelfClient(activity)
-  if (client === undefined) throw new Error("this build keeps no shelf")
-  const { items, cap } = await client.list()
+/** Korean's shelf as its list shows it: what home holds and what waits here. */
+async function shelfCount(): Promise<LimitCount> {
+  const { phoneShelf } = await import("@/lib/shelf-home")
+  const shelf = phoneShelf()
+  if (shelf === undefined) throw new Error("this build keeps no shelf")
+  const { items, cap } = await shelf.list()
   return { kept: items.length, limit: cap }
 }
 
@@ -454,31 +455,7 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     unit: "count",
     opens: none("shelfKorean"),
     sources: [`${WWW}/device-backend/handlers/shelf/index.ts#SHELF_CAP`],
-    read: () => shelfCount("topik"),
-  },
-  {
-    id: "stops",
-    concern: "phone",
-    words: PHONE_LIMITS.stops,
-    unit: "count",
-    opens: page("/sessions"),
-    sources: [`${WWW}/session-stop/index.ts#STOP_LIMIT`],
-    read: async (): Promise<LimitCount> => {
-      const { allStops, STOP_LIMIT } = await import("@/lib/session-stop")
-      return { kept: allStops().length, limit: STOP_LIMIT }
-    },
-  },
-  {
-    id: "sessionPaths",
-    concern: "phone",
-    words: PHONE_LIMITS.sessionPaths,
-    unit: "count",
-    opens: page("/sessions"),
-    sources: [`${WWW}/session-stop/index.ts#STOP_LIMIT`],
-    read: async (): Promise<LimitCount> => {
-      const { allPathCounts, STOP_LIMIT } = await import("@/lib/session-stop")
-      return { kept: allPathCounts().length, limit: STOP_LIMIT }
-    },
+    read: shelfCount,
   },
   {
     id: "jobDigests",

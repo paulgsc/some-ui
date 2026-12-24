@@ -55,8 +55,16 @@ describe("createJobsRuntime", () => {
     // with none.
     const noted = p.storage.getItem(STORAGE_KEY) ?? ""
     expect(noted).toContain(',"lookedAt":null')
+    expect(noted).toContain(',"refusedBy":null')
     p.storage.setItem(STORAGE_KEY, noted.replace(',"lookedAt":null', ""))
     expect(createJobsRuntime(p).getSnapshot().state.home.lookedAt).toBeNull()
+
+    // One kept before a refusal named home's version (#4311) opens whole too.
+    p.storage.setItem(STORAGE_KEY, noted.replace(',"refusedBy":null', ""))
+    const old = createJobsRuntime(p).getSnapshot().state
+    expect(old.home.refusedBy).toBeNull()
+    expect(old.current).toBe("2026-10-18")
+    p.storage.setItem(STORAGE_KEY, noted)
 
     // A record kept before the phone read the runs' records has none, and a
     // stored run this build can't read is left out, the record kept.

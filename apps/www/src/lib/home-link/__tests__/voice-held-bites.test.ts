@@ -18,8 +18,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeClock } from "@/test-support/fake-clock"
 import type { GameBites } from "@/lib/game-bites/runtime"
 import { createGameBites, RETRY_MS } from "@/lib/game-bites/runtime"
-import { voiceLane } from "@/lib/home-link/voice"
+import { deletedHere, noteDeleted } from "@/lib/home-link/deleted-here"
+import { gameKept, voiceLane } from "@/lib/home-link/voice"
 import { copyRunning } from "@/lib/home-link/voice-copy"
+import { letGoDeleted } from "@/lib/home-link/voice-let-go"
 import { sendVoice } from "@/lib/home-link/voice-run"
 import { watchVoiceNotes } from "@/lib/home-link/voice-watch"
 import type { Encoded } from "@/lib/voice-home/home"
@@ -29,14 +31,21 @@ import { createVoiceHome } from "@/lib/voice-home/runtime"
 // jsdom's Blob has no text(), which a device's has.
 vi.stubGlobal("Blob", NodeBlob)
 
-const PAIRING = "pairing-1"
 const T0 = Date.UTC(2026, 11, 23, 17)
 const HOLD_MS = 5_000
 
 const app = vi.hoisted(
-  (): { bites: GameBites | null; home: VoiceHome | null } => ({
+  (): {
+    bites: GameBites | null
+    home: VoiceHome | null
+    pairing: string
+    /** Who listens to the link, to hear the pairing move. */
+    readonly heard: Set<() => void>
+  } => ({
     bites: null,
     home: null,
+    pairing: "pairing-1",
+    heard: new Set(),
   })
 )
 vi.mock("@/lib/game-bites", () => ({
@@ -48,10 +57,15 @@ vi.mock("@/lib/voice-home", () => ({
 vi.mock("@/lib/home-link", async (actual) => ({
   ...(await actual<object>()),
   homeLink: (): unknown => ({
-    subscribe: () => (): void => undefined,
+    subscribe: (listener: () => void): (() => void) => {
+      app.heard.add(listener)
+      return (): void => {
+        app.heard.delete(listener)
+      }
+    },
     getSnapshot: () => ({ link: { kind: "paired" } }),
   }),
-  pairing: (): unknown => ({ kind: "paired", id: PAIRING }),
+  pairing: (): unknown => ({ kind: "paired", id: app.pairing }),
 }))
 vi.mock("@some-ui/topik", () => ({}))
 vi.mock("@some-ui/intent-kit", async (actual) => ({
@@ -139,7 +153,7 @@ function open(device: Device, clock = fakeClock(T0)): Page {
       // Refused by both stores, the keep throws: the screen says so.
       return store.keep(bite, new Blob([`audio of ${id}`])).catch(() => null)
     },
-    run: (home = answering) => sendVoice(home, { pairing: PAIRING }),
+    run: (home = answering) => sendVoice(home, { pairing: app.pairing }),
   }
 }
 
@@ -169,6 +183,8 @@ const device = (full: Device["full"]): Device => ({
 
 beforeEach(() => {
   onHome.clear()
+  localStorage.clear()
+  app.pairing = "pairing-1"
 })
 
 describe.each(["audio", "storage", "both"] as const)(
@@ -261,6 +277,38 @@ it("GWB30: one saved on the shelf goes home after a relaunch, its saved copy wit
   expect(again.store.ready()).toEqual([])
 })
 
+it("tells the game's rows whether the sound of a bite home holds is still here, not its stamp (#4348)", async () => {
+  const phone = device({ audio: false, storage: false })
+  const page = open(phone)
+  await page.say("b1")
+  expect(gameKept.getSnapshot()("b1").here).toBe(true)
+  page.clock.pass(HOLD_MS)
+  await page.run()
+  const leaves = phone.bites.delete.bind(phone.bites)
+  phone.bites.delete = (): never => {
+    throw new Error("blocked")
+  }
+  let told = 0
+  const stop = gameKept.subscribe(() => {
+    told += 1
+  })
+  expect(await page.store.letGo(new Set(["b1"]))).toBe(false)
+  const kept = gameKept.getSnapshot()
+  expect(kept("b1")).toMatchObject({ kept: { place: "home" }, here: true })
+  expect(gameKept.getSnapshot()).toBe(kept)
+  phone.bites.delete = leaves
+  told = 0
+  expect(await page.store.letGo(new Set(["b1"]))).toBe(true)
+  expect(told).toBeGreaterThan(0)
+  expect(gameKept.getSnapshot()("b1").here).toBe(false)
+  stop()
+  // Not known until a new page load has read its shelf.
+  open(phone, fakeClock(T0 + 2 * HOLD_MS))
+  expect(gameKept.getSnapshot()("b1").here).toBeNull()
+  await settle()
+  expect(gameKept.getSnapshot()("b1").here).toBe(false)
+})
+
 it("GWB30: closing its Undo is enough: the lane is told there is something to send", async () => {
   const page = open(device(FULL.both))
   const stop = watchVoiceNotes()
@@ -274,4 +322,74 @@ it("GWB30: closing its Undo is enough: the lane is told there is something to se
   expect(voiceLane.revision()).toBe(1)
   expect(voiceLane.goesFirst?.()).toBe(true)
   stop()
+})
+
+it.each([false, true])(
+  "DHG1: a bite deleted for good whose audio wouldn't leave is never sent to another home, and goes once it can (app started again: %s)",
+  async (restarted) => {
+    const phone = device({ audio: false, storage: false })
+    let page = open(phone)
+    await page.say("b1")
+    page.clock.pass(HOLD_MS)
+    await settle()
+    await page.run()
+    expect(onHome.has("b1")).toBe(true)
+    // Home A deletes it, and this phone can't remove its audio.
+    const removing = vi.spyOn(phone.bites, "delete").mockImplementation(() => {
+      throw new Error("idb")
+    })
+    expect(await letGoDeleted("game", ["b1"])).toBe(false)
+    onHome.clear()
+    app.pairing = "pairing-2"
+    for (const listener of [...app.heard]) listener()
+    if (restarted) page = open(phone, fakeClock(T0 + 2 * HOLD_MS))
+    await settle()
+    // Its audio is still here, and home B, which never had it, isn't sent it.
+    expect(phone.bites.has("b1")).toBe(true)
+    await page.run()
+    expect(onHome.size).toBe(0)
+
+    // As the app starts, it tries again by itself.
+    removing.mockRestore()
+    const stop = watchVoiceNotes()
+    await vi.waitFor(() => {
+      expect(phone.bites.has("b1")).toBe(false)
+      expect(deletedHere()).toEqual([])
+    })
+
+    // And so it does once paired anew.
+    noteDeleted("game", ["b2"], "pairing-1")
+    app.pairing = "pairing-3"
+    for (const listener of [...app.heard]) listener()
+    await vi.waitFor(() => {
+      expect(deletedHere()).toEqual([])
+    })
+    stop()
+  }
+)
+
+it("DHG1: home A's word that one was deleted, heard once the phone is paired with home B, is A's: B isn't sent it", async () => {
+  const phone = device({ audio: false, storage: false })
+  const page = open(phone)
+  await page.say("b1")
+  page.clock.pass(HOLD_MS)
+  await settle()
+  vi.spyOn(phone.bites, "delete").mockImplementation(() => {
+    throw new Error("idb")
+  })
+  const deletedAtA: HomeCall = () => {
+    app.pairing = "pairing-2"
+    for (const listener of [...app.heard]) listener()
+    return Promise.resolve({
+      status: 409,
+      body: JSON.stringify({ error: { code: "deleted_for_good" } }),
+    })
+  }
+  await page.run(deletedAtA)
+  expect(deletedHere()).toEqual([
+    { id: "b1", of: "game", pairing: "pairing-1" },
+  ])
+  await page.run()
+  expect(phone.bites.has("b1")).toBe(true)
+  expect(onHome.size).toBe(0)
 })

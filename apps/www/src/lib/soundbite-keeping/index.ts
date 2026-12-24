@@ -10,7 +10,7 @@
  * the next send after it has.
  */
 import type { SoundbiteStore } from "@some-ui/soundbites"
-import type { HomeHolds } from "@some-ui/voice-capture"
+import type { HomeHolds, TakeKept } from "@some-ui/voice-capture"
 
 import { handedIn } from "@/lib/handed-in"
 
@@ -31,10 +31,13 @@ type SoundbiteKeeping = {
    * `soundbitesAtHome`).
    */
   readonly atHome: (next: () => (id: string) => HomeHolds) => void
+  /** Where each one's recording is, as its row says it (`soundbitesKeptWhere`). */
+  readonly keptWhere: (next: (id: string) => TakeKept) => void
   /** How to hear one whose audio has left this phone (`soundbiteAudioFrom`). */
   readonly audioFrom: (
     next: (id: string) => Promise<Blob | null>,
-    none?: (id: string) => boolean
+    none?: (id: string) => boolean,
+    lacks?: (id: string) => boolean
   ) => void
 }
 

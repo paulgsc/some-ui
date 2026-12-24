@@ -17,9 +17,10 @@
  *   that was not read. A read whose number is not the latest is dropped.
  * - **Nothing records while the page is off screen.** Hidden, or left, the
  *   pattern is told the page went (`leaveTake`): a take recording is kept,
- *   one still opening is let go. An auto-start that arrives while the page
- *   is hidden waits until it is shown. The runtime reports the page's
- *   visibility before it reports arrival.
+ *   one still opening is let go. An auto-start waits until the page is
+ *   shown, the kept ones are read and what home holds of them is known, and
+ *   gives way to one the person plays first (the button waits as it does).
+ *   The runtime reports the page's visibility before it reports arrival.
  * - **A store change from elsewhere is read.** Another instance of this page
  *   (the one left mid-take, still saving) can commit after this one read
  *   the list; the store reports each commit, and the list is re-read.
@@ -29,6 +30,27 @@
  * - **The seventh makes room as the person picked.** `choice` is the kept
  *   one picked to be replaced next, carried to the save (`keptBite`), and
  *   cleared once a save used it or the list no longer has it.
+ *
+ * **SBF1: no soundbite is started that the six kept leave no place for.**
+ *
+ * - _Claim:_ while the phone keeps `SOUNDBITE_LIMIT` and none may leave for
+ *   the next (`noRoomFor`, `./no-room`), or whether one may isn't known yet,
+ *   the page's button and each Redo start nothing, and the page says why.
+ *   Until the kept ones are read the button starts nothing either. An
+ *   auto-start waits until that is known, then starts, or says there is no
+ *   place and the page that makes one. Where one may leave, the line that
+ *   names the one going says truly why it goes (`replacedBy`, `./words`).
+ * - _Family:_ how many are kept × what home holds of them (none, some, not
+ *   known yet), deleted, or gone from this phone for home × home's answers
+ *   for its sound (it has it, or not) × its standing × the way to start
+ *   (the button, a Redo, an auto-start with the page shown or hidden, or a
+ *   playback first) × the read (under way, landed, failed, asked for again).
+ * - _Proof:_ `components/soundbites/index.test.tsx`,
+ *   `lib/__tests__/machine.test.ts` and `lib/__tests__/words.test.ts`, "SBF1".
+ * - _Tolerance:_ with the kept ones unreadable the page can't count them, so
+ *   one is started, and the store may still refuse it, as the page says. One
+ *   already being said when the last place goes is refused as it is kept
+ *   (#4253).
  */
 import { assertNever } from "@some-ui/core-utils"
 import type { Take } from "@some-ui/voice-capture"
@@ -49,8 +71,13 @@ export type SoundbitesState = {
   readonly page: "new" | "here" | "left"
   /** Whether the page is on screen. Nothing records while it is not. */
   readonly visible: boolean
-  /** An auto-start asked for while the page was hidden, for when it shows. */
+  /**
+   * An auto-start asked for and not settled: the page hidden, the kept ones
+   * not read, or what home holds of them not known yet.
+   */
   readonly autoStartPending: boolean
+  /** The auto-start asked for was refused: there was no place for it. */
+  readonly autoStartRefused: boolean
   readonly library: Library
   /** The kept one the person picked to be replaced next, if any. */
   readonly choice: string | null
@@ -75,6 +102,16 @@ type SoundbitesSignal =
   | { readonly type: "shown" }
   /** The store committed a change, possibly from another page instance. */
   | { readonly type: "storeChanged" }
+  /** What home holds may have changed. */
+  | { readonly type: "homeSaid" }
+  /**
+   * The auto-start is settled: a take starts, or it is refused for want of a
+   * place, or neither, the person having played one first.
+   */
+  | {
+      readonly type: "autoStartSettled"
+      readonly as: "starts" | "refused" | "overtaken"
+    }
   /** A take was stored. */
   | { readonly type: "saved" }
   | { readonly type: "setAsideFailed" }
@@ -89,13 +126,13 @@ export type SoundbitesEvent = SoundbitesIntent | SoundbitesSignal
 
 export type SoundbitesEffect =
   | { readonly type: "read"; readonly seq: number }
-  /**
-   * The take pattern's tap, starting a take: nothing is under way while the
-   * page arrives or is hidden, so it starts one.
-   */
+  /** Says how the auto-start is settled, or leaves it waiting on home. */
+  | { readonly type: "autoStart" }
+  /** The take pattern's tap, starting a take: only when none is under way. */
   | { readonly type: "startTake" }
   /** The page went, or went off screen: the pattern's `leave`. */
   | { readonly type: "leaveTake" }
+  /** The page took the auto-start over: the host forgets the request. */
   | { readonly type: "announceAutoStart" }
 
 export type Step = {
@@ -112,6 +149,7 @@ export function initialState(source: SoundbiteSource): SoundbitesState {
     page: "new",
     visible: true,
     autoStartPending: false,
+    autoStartRefused: false,
     library: { kind: "reading" },
     choice: null,
     notice: "",
@@ -127,11 +165,17 @@ function read(state: SoundbitesState): Step {
   return { state: { ...state, readSeq: seq }, effects: [{ type: "read", seq }] }
 }
 
-function autoStarted(state: SoundbitesState): Step {
-  return {
-    state: { ...state, autoStartPending: false, notice: "" },
-    effects: [{ type: "announceAutoStart" }, { type: "startTake" }],
-  }
+/**
+ * Asks the runtime to settle the auto-start asked for, if it still waits:
+ * once the page is on screen and the kept ones are read (SBF1).
+ */
+function startedIfDue(state: SoundbitesState): Step {
+  return state.autoStartPending &&
+    state.visible &&
+    state.page === "here" &&
+    state.library.kind !== "reading"
+    ? { state, effects: [{ type: "autoStart" }] }
+    : stay(state)
 }
 
 /**
@@ -167,24 +211,23 @@ export function step(state: SoundbitesState, event: SoundbitesEvent): Step {
       // to the page: what was in flight carries on, nothing restarts.
       if (state.page !== "new") return stay({ ...state, page: "here" })
       const here = read({ ...state, page: "here" })
-      if (!event.autoStart) return here
-      // Arrived off screen (launched in the background, say): listen once
-      // the page is shown, not before.
-      if (!state.visible)
-        return {
-          state: { ...here.state, autoStartPending: true },
-          effects: here.effects,
-        }
-      const started = autoStarted(here.state)
-      return {
-        state: started.state,
-        effects: [...here.effects, ...started.effects],
-      }
+      // Listens once the kept ones are read, so one that couldn't be kept
+      // isn't started (SBF1), and the page is on screen: launched in the
+      // background, say, it isn't yet.
+      return event.autoStart
+        ? {
+            state: { ...here.state, autoStartPending: true },
+            // Taken over at once, so leaving before it starts and coming back
+            // doesn't ask for it again.
+            effects: [...here.effects, { type: "announceAutoStart" }],
+          }
+        : here
     }
 
     case "left": {
       return {
-        state: { ...state, page: "left" },
+        // Gone before it could listen: coming back starts nothing by itself.
+        state: { ...state, page: "left", autoStartPending: false },
         effects: [{ type: "leaveTake" }],
       }
     }
@@ -198,8 +241,7 @@ export function step(state: SoundbitesState, event: SoundbitesEvent): Step {
 
     case "shown": {
       const shown = { ...state, visible: true }
-      if (!state.autoStartPending || state.page === "left") return stay(shown)
-      return autoStarted(shown)
+      return startedIfDue(shown)
     }
 
     case "storeChanged": {
@@ -210,8 +252,31 @@ export function step(state: SoundbitesState, event: SoundbitesEvent): Step {
       return state.page === "here" ? read(settled) : stay(settled)
     }
 
+    case "homeSaid": {
+      return startedIfDue(state)
+    }
+
+    case "autoStartSettled": {
+      if (!state.autoStartPending) return stay(state)
+      return {
+        state: {
+          ...state,
+          autoStartPending: false,
+          autoStartRefused: event.as === "refused",
+          notice: "",
+        },
+        effects: event.as === "starts" ? [{ type: "startTake" }] : [],
+      }
+    }
+
     case "saved": {
-      return stay({ ...state, source: "direct", choice: null, notice: "" })
+      return stay({
+        ...state,
+        source: "direct",
+        choice: null,
+        notice: "",
+        autoStartRefused: false,
+      })
     }
 
     case "setAsideFailed": {
@@ -221,7 +286,7 @@ export function step(state: SoundbitesState, event: SoundbitesEvent): Step {
     case "listed": {
       if (event.seq !== state.readSeq) return stay(state)
       const kept = byNewest(event.kept)
-      return stay({
+      return startedIfDue({
         ...state,
         library: { kind: "read", kept },
         // A pick let go elsewhere (a share's hand-off, say) is no pick.
@@ -231,7 +296,7 @@ export function step(state: SoundbitesState, event: SoundbitesEvent): Step {
 
     case "listFailed": {
       if (event.seq !== state.readSeq) return stay(state)
-      return stay({ ...state, library: { kind: "unreadable" } })
+      return startedIfDue({ ...state, library: { kind: "unreadable" } })
     }
 
     case "retryRead": {
@@ -243,7 +308,7 @@ export function step(state: SoundbitesState, event: SoundbitesEvent): Step {
     }
 
     case "noticeDismissed": {
-      return stay({ ...state, notice: "" })
+      return stay({ ...state, notice: "", autoStartRefused: false })
     }
 
     default: {

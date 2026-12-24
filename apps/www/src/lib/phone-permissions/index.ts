@@ -7,11 +7,12 @@
  */
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
-import type { AskAnswer } from "./model"
+import type { AskAnswer, Reading } from "./model"
+import { readKeyOf, SWITCHABLE } from "./model"
 import type * as NativeModule from "./native"
 import type { PermissionsPort, PermissionsRuntime, PortResult } from "./runtime"
 import { createPermissionsRuntime } from "./runtime"
-import type { PhoneAsk } from "./table"
+import type { PhoneAsk, PhoneSpecial } from "./table"
 
 const UNAVAILABLE = { kind: "unavailable" } as const
 const FAILED = { kind: "failed" } as const
@@ -79,6 +80,24 @@ export const askPhone = (
 export async function isOnPhone(ask: PhoneAsk): Promise<boolean> {
   const read = await lazyNative.read([{ by: "ask", ask }])
   return read.kind === "ok" && read.value.readings[0] === "on"
+}
+
+const isRead = (reading: Reading | undefined): boolean =>
+  reading === "on" || reading === "off"
+
+/** The permissions the person can turn on that are off now, by what turns each on; null when they can't be read. */
+export async function permissionsOff(): Promise<ReadonlyArray<
+  PhoneAsk | PhoneSpecial
+> | null> {
+  const keys = SWITCHABLE.map(readKeyOf)
+  const read = await lazyNative.read(keys)
+  if (read.kind !== "ok") return null
+  const { readings } = read.value
+  // One the phone gave no reading of is as unknown as all of them.
+  if (keys.some((_, index) => !isRead(readings[index]))) return null
+  return keys.flatMap((key, index) =>
+    readings[index] === "off" ? [key.by === "ask" ? key.ask : key.special] : []
+  )
 }
 
 let shared: PermissionsRuntime | null = null

@@ -1,6 +1,6 @@
 import type { FeedPort } from "@game-week/lib/feed"
 import { fixtureFeed } from "@game-week/lib/fixture-feed"
-import type { OutboxPort, StoredBite } from "@game-week/lib/ports"
+import type { BiteKept, OutboxPort, StoredBite } from "@game-week/lib/ports"
 import { NONE_DONE_WAITING, storedPrefs } from "@game-week/lib/ports"
 import { BITES_WAITING_MS_MAX } from "@game-week/lib/room"
 import type { GameWeekPorts } from "@game-week/lib/runtime"
@@ -12,7 +12,9 @@ import {
   TIER_TITLES,
   WORDS,
 } from "@game-week/lib/words"
+import { PLACE_WORDS } from "@some-ui/core-utils"
 import {
+  ON_PHONE,
   microphoneOwner,
   TAKE_ENDING_WORDS,
   TAKE_WORDS,
@@ -181,9 +183,7 @@ describe("GameWeek", () => {
       name: TAKE_WORDS.rowLabel(TAKE_WORDS.play, 3_000),
     })
     expect(play).toBeEnabled()
-    expect(play.closest("li")).toHaveTextContent(
-      `0:03 · ${TAKE_WORDS.place.going}`
-    )
+    expect(play.closest("li")).toHaveTextContent(`0:03 · ${PLACE_WORDS.phone}`)
     expect(screen.getByRole("button", { name: WORDS.undo })).toBeTruthy()
   })
 
@@ -262,32 +262,67 @@ describe("GameWeek", () => {
     await settle()
     expect(screen.getByText(NOTICES.notKept)).toBeTruthy()
     expect(playOnRow()).toBeNull()
-    expect(
-      screen.queryByText(TAKE_WORDS.place.going, { exact: false })
-    ).toBeNull()
+    expect(screen.queryByText(PLACE_WORDS.phone, { exact: false })).toBeNull()
     expect(screen.getByRole("button", { name: WORDS.undo })).toBeTruthy()
   })
 
-  it("says the bite is on home once home holds it, with nothing to play here", async () => {
+  it("says the bite is on home once home holds it, with nothing to play here, and that its sound is gone once home has none (OHS1, #4328)", async () => {
     const on = phone()
-    render(<GameWeek ports={on.ports} outbox={outbox} />)
+    const listeners = new Set<() => void>()
+    const kept = {
+      now: (_id: string): BiteKept => ({ kept: ON_PHONE, here: true }),
+      say(now: BiteKept): void {
+        kept.now = (): BiteKept => now
+        for (const listener of listeners) listener()
+      },
+    }
+    render(
+      <GameWeek
+        ports={{
+          ...on.ports,
+          kept: {
+            getSnapshot: () => kept.now,
+            subscribe: (listener) => {
+              listeners.add(listener)
+              return (): void => void listeners.delete(listener)
+            },
+          },
+        }}
+        outbox={outbox}
+      />
+    )
     fireEvent.click(await sayTheCard())
     await settle()
-    expect(playOnRow()?.closest("li")).toHaveTextContent(TAKE_WORDS.place.going)
+    expect(playOnRow()?.closest("li")).toHaveTextContent(PLACE_WORDS.phone)
     // Under the recorder, among the game's newest bites (GWB14).
     expect(screen.getByText(WORDS.recentBites)).toBeTruthy()
+    const say = (now: BiteKept): void => act(() => kept.say(now))
+    const at = { place: "home", since: null } as const
     on.store.bites = on.store.bites.map((bite) => ({
       ...bite,
       homeSince: NOW + 60_000,
     }))
     act(() => on.store.changed())
+    // Its sound is still here, its let-go under way or having failed.
+    say({ kept: at, here: true })
     const play = playOnRow()
+    const row = play?.closest("li")
+    expect(play).toBeEnabled()
+    expect(row).toHaveTextContent(PLACE_WORDS.both)
+    say({ kept: at, here: false })
     expect(play).toBeDisabled()
-    expect(play?.closest("li")).toHaveTextContent(
-      TAKE_WORDS.place.homeSince(
-        TAKE_WORDS.when(new Date(NOW + 60_000).toISOString())
-      )
+    expect(row).toHaveTextContent(
+      `${PLACE_WORDS.home}Plays only on home's network. On home since ${TAKE_WORDS.day(new Date(NOW + 60_000).toISOString())}`
     )
+    // Home, asked for it on another screen, answered it has no sound for it.
+    say({ kept: { place: "phone", soundless: true }, here: false })
+    expect(row).toHaveTextContent(PLACE_WORDS.gone)
+    // Paired with another home, which was never sent it (HP1).
+    say({ kept: ON_PHONE, here: false })
+    expect(row).toHaveTextContent(PLACE_WORDS.sent)
+    // Still here, and going to that home.
+    say({ kept: { place: "going" }, here: true })
+    expect(row).toHaveTextContent(PLACE_WORDS.phone)
   })
 
   it("away from home, keeps the week it had, says so, and still lets me say it first", () => {

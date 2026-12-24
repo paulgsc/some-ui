@@ -240,7 +240,7 @@ the shortest life that works, and nothing recreated leaves its old copy behind.
 - **Every artifact and cache belongs to a family** in `packages/eslint/src/retention.ts`:
   one state machine, each family an instance with its `keep` (validated generations kept
   per lineage, 0 for one consumed inside its run), its TTL, and for caches a scope
-  (`per-ref`, `shared` for content-addressed entries such as the Nix store, `pool` for
+  (`per-ref`, `shared` for the same content on every ref, `pool` for
   Docker's layer blobs). A generation is validated when its run succeeds; the machine
   keeps the newest `keep`, deletes only what is older than a validated one, and drops
   every cache on a ref that is no longer live. `.github/workflows/retention.yml` runs it
@@ -250,6 +250,14 @@ the shortest life that works, and nothing recreated leaves its old copy behind.
   TTL or whose workflow its family does not list, and a kept family's workflow
   `retention.yml` does not run after. A new family is a new entry there, not a new
   prune job.
+- **A step that caches uses `actions/cache`,** one entry for a whole folder (CRL1, #4396).
+  GitHub refuses every cache request past 1,500 downloads or 200 uploads a minute, for the
+  whole repository, and a refusal reads as "not found". An action that keeps an entry per
+  item, as the Nix store's did, spends that for every other job, so the Nix store isn't
+  cached: `pnpm check:workflows` fails a caching action of another name.
+
+  Held by: `pnpm check:workflows`
+
 - **Before shortening something to one day, name the path that breaks and its
   recovery** in the comment above the step. The usual one is "Re-run failed jobs" more
   than a day later, which finds no artifact: the recovery is a fresh run or the
@@ -569,6 +577,15 @@ made it. A screen shows home's record and what this phone hasn't sent yet, never
 alone. A kind no reader reads yet names the story of #4050 that will (`later`), and that list is
 the debt; one no phone screen shows is read by none (`none`), with why.
 
+The phone keeps three things of a kind and nothing else (owner, 2026-12-23, #4277; C2922, C2923):
+what home hasn't answered that it holds, a capped cache of home's answers that cycles out, first in,
+first out, and what only means something on that phone (`stays`). A screen that needs all of a kind's
+history needs an answer from it (a card's due time, a median), so the cache holds that answer, never
+every record, and an answer the phone doesn't have is shown as unknown. A kind that still keeps every record says so
+in its `keeps`, with what waits and what the phone would lose. That list only shrinks, and a kind
+leaves it by naming the tests that show its records leave once home holds them. The check holds that
+the list doesn't grow and that those tests exist; that they show it is review's.
+
 **What home holds, the phone lets go** (owner, 2026-12-23, #4276, C2920): "It's on home, so we can
 let it go. … if something is home, then it's not kept on the phone." A recording's audio leaves the
 phone once home answers that it holds that very recording, for every kind, by the one total map in
@@ -579,9 +596,10 @@ never a set of its own the phone keeps past home's word.
 `pnpm check:home-kinds` (`scripts/check-home-kinds.ts`, rule in
 `packages/eslint/src/home-kinds.ts`; also in root `pnpm lint`) fails a write route home serves
 that no kind declares, a route the table names that home doesn't serve, a read that isn't a `GET`,
-a reader that doesn't exist, and a log with a `DELETE` route (C2532). So a new server write route
-fails the route snapshot's PR until its kind is declared: declare it here in its own PR first, as
-the assurance ledger's modules are placed.
+a reader or a named test that doesn't exist, a log with a `DELETE` route (C2532), and a kind kept
+whole on the phone that the base branch doesn't keep so. So a new server write route fails the route
+snapshot's PR until its kind is declared, and a kind can't be declared before home serves its route:
+land the two in one PR, the kind with the snapshot that brings its route.
 
 Held by: `pnpm check:home-kinds`
 
@@ -1073,10 +1091,8 @@ never "sounds like good practice."
   must wait for the re-run, whereas no run at all on a diff outside the workflow's path filter
   (a docs-only PR, say — `changes / Detect Changed Paths` succeeds and the downstream jobs
   report `skipped`) is correct and not something to wait for. `extension.yml`'s own `on:` block
-  is the authoritative filter list. Related: a job can sit `in_progress` for ~10min in a
-  `Post Run .../nix-setup` teardown step long after every substantive step passed;
-  `list_workflow_jobs` shows step-level state, but still wait for the job itself to complete,
-  since a post-step failure can mark it red.
+  is the authoritative filter list. Wait for the job itself to complete, not its last
+  substantive step: a failing post step can mark it red.
 
 ## Multi-session relay work
 

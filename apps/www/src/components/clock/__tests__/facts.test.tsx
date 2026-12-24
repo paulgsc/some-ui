@@ -6,15 +6,8 @@
  * with what it does said first, then removed (C1757); and how far off the
  * guesses ran, with a move Clock proposes accepted or declined (CLK11).
  */
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { SEED_TREE } from "@/lib/clock/modes"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
@@ -45,8 +38,6 @@ beforeEach(async () => {
     keepClockRecord: (await import("@/lib/clock/records")).keepClockRecord,
   }
 })
-afterEach(cleanup)
-
 const mount = async (): Promise<void> => {
   render(<M.ClockFacts />)
   await act(() => Promise.resolve())

@@ -1,4 +1,5 @@
 /** @vitest-environment node */
+import { PLACE_WORDS } from "@some-ui/core-utils"
 import type { Shown } from "@some-ui/shared"
 import { openingView, shownOf } from "@some-ui/shared"
 import type { Compartment, Sorted } from "@soundbites/lib/library/compartments"
@@ -67,6 +68,7 @@ const own = (
     of: "game",
     ref: "",
     recordedAt: at(when),
+    place: { at: "phone", why: { says: "going" } },
     audio: () => Promise.resolve(null),
   },
   about: { kind: "here" },
@@ -162,8 +164,8 @@ describe("Takes' chips (TAKES3, TAKES20)", () => {
 
   it("offers where, kind, topic, standing and station, each in its order, and none that shows nothing", () => {
     expect(chips(ROWS)).toEqual([
-      `${W.place.phone} 1`,
-      `${W.place.home} 3`,
+      `${PLACE_WORDS.phone} 1`,
+      `${PLACE_WORDS.home} 3`,
       `${W.kinds.here.many} 2`,
       `${W.kinds.bite.many} 1`,
       `${W.kinds.interview.many} 1`,
@@ -194,7 +196,7 @@ describe("Takes' chips (TAKES3, TAKES20)", () => {
 
   it("counts a take recorded here where the recorder lists it, and lists it where there is none", () => {
     const rows = [...ROWS, here("e", "6")]
-    expect(chips(rows, { recorder: true })[0]).toBe(`${W.place.phone} 2`)
+    expect(chips(rows, { recorder: true })[0]).toBe(`${PLACE_WORDS.phone} 2`)
     expect(ids(rows, { recorder: true })).not.toContain("e")
     expect(ids(rows)[0]).toBe("e")
   })

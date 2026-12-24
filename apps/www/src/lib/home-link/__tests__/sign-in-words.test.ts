@@ -20,6 +20,7 @@ import {
   WELCOME,
 } from "@/lib/home-link/sign-in-words"
 
+import type { Seen } from "@/lib/home-link/first-run"
 import { MACHINERY } from "./machinery"
 
 const BASE = "https://home.example/api/v1"
@@ -81,6 +82,23 @@ describe("the sign-in mark's words", () => {
       line: "Home didn't know this phone when the phone last asked, on 17 Nov, 9:30.",
       action: SIGN_IN.pairAgain,
     })
+  })
+
+  it("say after a restore, which leaves no note, that the lessons missing here come back", () => {
+    const lessons = /Any Korean lesson missing from your shelf shows again/
+    const says = (state: HomeLinkState, seen?: Seen): number =>
+      signInView(state, WHEN, seen).notes.filter((note) => lessons.test(note))
+        .length
+    for (const seen of ["paired", "restored", "unpaired"] as const)
+      expect(says(LOOKS.out, seen), seen).toBe(1)
+    // A phone never paired has none, and a note that says so says it once.
+    for (const seen of ["", "welcome"] as const)
+      expect(says(LOOKS.out, seen), seen).toBe(0)
+    expect(says(LOOKS.outLost, "paired")).toBe(1)
+    expect(says(run({ type: "read", found: "cant-pair" }), "paired")).toBe(1)
+    // The welcome a restore opens on, and the line under its "Not now".
+    expect(WELCOME.restored).toMatch(lessons)
+    expect(WELCOME.notNowNote).toMatch(/^Everything stays on this phone/)
   })
 
   it("say home isn't answering, and still signed in, while away", () => {
@@ -168,7 +186,9 @@ describe("the sign-in mark's words", () => {
       // Neither deletes anything, so neither says it does.
       expect(word).not.toMatch(/\bdelet|\berase|\bremov|\bwipe/i)
     }
-    expect(SIGN_OUT.keeps.join(" ")).toMatch(/this phone keeps everything/i)
+    expect(SIGN_OUT.keeps.join(" ")).toMatch(
+      /this phone keeps what you made on it/i
+    )
     expect(SIGN_OUT.keeps.join(" ")).toMatch(/home keeps everything/i)
   })
 })

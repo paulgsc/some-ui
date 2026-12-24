@@ -25,16 +25,25 @@
  *   deleted for good (`VideoForHome`'s `gone`), which home will never hold;
  * - `409` with no notes: a different DNA under a revision home holds, which
  *   this phone never sends (each send is the body the mark keeps), so a
- *   fault: refused, kept on the phone, said to the native log;
+ *   fault: refused, kept on the phone and not sent again until home is
+ *   another version (RFA1), said to the native log;
  * - `422`: a body home can't read as a DNA, which Finish never keeps
  *   either, so refused as that `409` is;
  * - `404`: a home that doesn't keep videos yet, so every one waits, said to
  *   the native log once a launch;
  * - `401`: home no longer knows this phone, and the run ends there;
- * - anything else ends the run, each video still waiting.
+ * - anything else leaves that video waiting, the others go (ITEM1, core-utils'
+ *   `each-in-turn`), and home's list is read all the same (STEP1, `steps`).
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
-import { isRecord, jsonOf, unexpectedAnswer } from "@some-ui/core-utils"
+import {
+  createTurns,
+  fingerprintOf,
+  inSteps,
+  isRecord,
+  jsonOf,
+  unexpectedAnswer,
+} from "@some-ui/core-utils"
 import type {
   HomeVideo,
   StudioKeeping,
@@ -49,8 +58,9 @@ import { onStudioKept, studioKeeping } from "@/lib/studio-keeping"
 import type { KeyedSend } from "./keyed-send"
 import { sendKeyed, untakenTold } from "./keyed-send"
 import type { Pairing } from "./model"
+import { refusedAgain } from "./refused-again"
 import type { Sent } from "./sent"
-import { fingerprintOf, readSent, rememberSent, heldUnder } from "./sent"
+import { readSent, rememberSent, heldUnder } from "./sent"
 
 /** `answer` for `video`, as `sent.videos` keeps it. */
 function entryOf(answer: VideoAnswer, video: VideoForHome): string {
@@ -160,8 +170,11 @@ export type VideosPort = {
   readonly listed: (videos: Readonly<Record<string, HomeVideo>>) => void
 }
 
+/** Whose turn it is among the videos. */
+const turns = createTurns(Infinity)
+
 /**
- * Sends each video `port` names, oldest first, then reads home's list while
+ * Sends each video `port` names, oldest first but those home failed at, then reads home's list while
  * any is kept, and says how the run ended.
  */
 export async function sendVideos(
@@ -171,6 +184,7 @@ export async function sendVideos(
   const home = { keepsNone: false }
   const how: KeyedSend<VideoForHome> = {
     what: "a Studio video",
+    turns,
     path: videoPath,
     body: (video) => video.body,
     kept,
@@ -180,10 +194,22 @@ export async function sendVideos(
       untaken(video.key, status)
     },
   }
-  const sent = await sendKeyed(await port.going(), how, send)
-  // A home that keeps no videos yet has no list either.
-  if (sent.kind !== "synced" || home.keepsNone) return sent
-  if (known.videos.length === 0) return { kind: "synced" }
+  const going = await port.going()
+  return inSteps([
+    (): Promise<HomeExchanged> => sendKeyed(going, how, send),
+    async (): Promise<HomeExchanged> =>
+      // A home that keeps no videos yet has no list either.
+      home.keepsNone || known.videos.length === 0
+        ? { kind: "synced" }
+        : readList(port, send),
+  ])
+}
+
+/** Home's list of the videos kept for it, into `port`. */
+async function readList(
+  port: VideosPort,
+  send: HomeCall
+): Promise<HomeExchanged> {
   const list = await send("GET", VIDEOS_PATH)
   if (list.status === 401) return { kind: "forgotten" }
   if (list.status === 404) return { kind: "synced" }
@@ -213,6 +239,9 @@ const videoMoves = movesSignal()
 /** What moves when a video is kept for home, or home answers or lists one. */
 export const videosMoved = videoMoves.moves
 
+// What another version of home refused waits again (RFA1).
+refusedAgain.subscribe(videoMoves.moved)
+
 /** Home's list as this run of the app last read it under `pairing`; empty for another. */
 export function videosListed(
   pairing: Pairing
@@ -231,8 +260,14 @@ export function videoHanded(video: VideoForHome): void {
   videoMoves.moved()
 }
 
+let isRead = false
+
+/** Whether Studio's projects have been read, and the last read didn't fail. */
+export const videosKnown = (): boolean => isRead
+
 /** The projects' videos kept for home, as just read: what the lane knows of them. */
 function videosRead(videos: ReadonlyArray<VideoForHome>): void {
+  isRead = true
   const same =
     videos.length === known.videos.length &&
     videos.every(
@@ -255,7 +290,13 @@ async function readVideos(
 ): Promise<ReadonlyArray<VideoForHome>> {
   reads += 1
   const asked = reads
-  const videos = studio.videosForHome(await studio.store.list())
+  let videos: ReadonlyArray<VideoForHome>
+  try {
+    videos = studio.videosForHome(await studio.store.list())
+  } catch (error) {
+    if (asked === reads) isRead = false
+    throw error
+  }
   if (asked === reads) videosRead(videos)
   return videos
 }
@@ -332,12 +373,33 @@ export function videoAnswers(
   )
 }
 
-/** How many videos this run knows wait to go home under `pairing`. */
-export function videosWaiting(
+/**
+ * Of the videos this run knows, how many home holds, how many go at the next
+ * run, and how many do neither: home refused them, or lacks takes it deleted
+ * for good, without which it takes none. A version of a video that a later
+ * one replaced is no longer missed.
+ */
+export function videosCounts(
   storage: KeyedStorage | null,
   pairing: Pairing
-): number {
+): {
+  readonly held: number
+  readonly waiting: number
+  readonly refused: number
+} {
+  const { videos } = known
   const sent = heldUnder(storage, pairing)
-  if (sent === null) return known.videos.length
-  return videosToSend(known.videos, sent).length
+  if (sent === null) return { held: 0, waiting: videos.length, refused: 0 }
+  const going = new Set(videosToSend(videos, sent))
+  const isHeld = (video: VideoForHome): boolean =>
+    answerOf(sent.videos[video.key], video)?.kind === "held"
+  const isReplaced = ({ video, rev }: VideoForHome): boolean =>
+    videos.some((other) => other.video === video && other.rev > rev)
+  return {
+    held: videos.filter(isHeld).length,
+    waiting: going.size,
+    refused: videos.filter(
+      (video) => !going.has(video) && !isHeld(video) && !isReplaced(video)
+    ).length,
+  }
 }

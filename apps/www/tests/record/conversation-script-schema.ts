@@ -5,6 +5,7 @@
  */
 
 import { readFile } from "node:fs/promises"
+import { GENRES } from "@some-ui/styles/brand/genres"
 import { PODCAST_POLICY, TITLE_MOST } from "@some-ui/video-render"
 import { z } from "zod"
 
@@ -13,6 +14,8 @@ import { fail, jsonOr } from "./command"
 /** What one episode names of itself. */
 export const EpisodeSchema = z.strictObject({
   title: z.string().min(1).max(TITLE_MOST),
+  /** What it is about, as a feed: a sports episode has a cover for the owner's own takes (C1674). */
+  genre: z.enum(GENRES).default("cards-essay"),
   /** The topic, in the owner's words, as the record keeps it. */
   topic: z.string().min(1),
   /** The commits its cards were checked against: `owner/repo@sha`. */
@@ -25,6 +28,13 @@ export const EpisodeSchema = z.strictObject({
 })
 
 export type Episode = z.infer<typeof EpisodeSchema>
+
+/** A line's or a take's hearing: its words, timed into it. */
+export const HeardSchema = z.object({
+  words: z.array(
+    z.object({ text: z.string(), startMs: z.number(), endMs: z.number() })
+  ),
+})
 
 const kicker = z.string().optional()
 /** How far a still pushes in over its turn: 0.1 is 10%. */

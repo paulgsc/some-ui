@@ -6,8 +6,8 @@
  * essay's script. Each is a member of a folder's rules in `folders.ts`; home's
  * index is `index-shapes.ts`'s.
  *
- * - MB2: loosening a kind's refusal here is a change to what a folder takes
- *   (full text: README.md, "Gray-area invariants").
+ * - MB2: which of these refusals take the owner's decision to loosen is the
+ *   list in its "Falsified by" (README.md, "Gray-area invariants").
  * - MB7 (a promise, held by `__tests__/core.test.ts`' "what home puts"):
  *   every body home's mailbox pass puts, of each shape it files, is taken.
  */
@@ -66,8 +66,6 @@ const VERDICT_KINDS: ReadonlySet<unknown> = new Set([
   "nothing_said",
   "failed",
 ])
-/** What a take home files a silence for is said for: the week's routine must not wait on it (HEARD1). */
-const SILENT_OF: ReadonlySet<unknown> = new Set(["rust-round", "interview"])
 /** The kinds a transcript filed with no text may carry: home heard nothing said, or never heard it. */
 const SILENT_KINDS: ReadonlySet<unknown> = new Set(["nothing_said", "failed"])
 /** `voice_repo::verdict::Signals`' numbers, each `null` where home stored none (serde writes a non-finite `f64` so). */
@@ -204,11 +202,11 @@ export function transcriptRefusal(
     const verdict = verdictRefusal(body.verdict)
     if (verdict !== null) return verdict
   }
-  // A take home found silent, or never heard, is filed with no text, no
-  // language and no words beside the verdict that says which (HEARD1).
+  // A note of any kind home found silent, or never heard, is filed with no
+  // text, no language and no words beside the verdict that says which, so no
+  // routine waits on it (HEARD1, C2956).
   const silent =
     body.text === "" &&
-    SILENT_OF.has(body.of) &&
     isRecord(body.verdict) &&
     SILENT_KINDS.has(body.verdict.kind)
   if (silent) {

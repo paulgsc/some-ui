@@ -24,6 +24,8 @@ import {
 } from "@some-ui/voice-capture"
 import { audioFromHome } from "@soundbites/lib/home-held"
 import { TAKE_TICK_MS } from "@soundbites/lib/policy"
+import type { TakesHome } from "@soundbites/lib/project/at-home"
+import { onlyHeldLeave } from "@soundbites/lib/project/let-go"
 import type { ProjectStore } from "@soundbites/lib/project/store"
 import { ProjectFullError } from "@soundbites/lib/project/store"
 import type { Refresh } from "@soundbites/lib/refresh"
@@ -80,6 +82,12 @@ export type StudioPorts = {
    */
   home?: BundleHome
   /**
+   * Which takes the home paired with now holds (`lib/project/at-home`,
+   * #4300): no write lets any other take's audio go. Without it, what a
+   * take's own mark says stands.
+   */
+  takesHome?: TakesHome
+  /**
    * Home, as Finish hands it an episode to make and reads where each stands
    * (ST33), where the app has a home link; without one nothing is handed
    * over, and a video kept for home says it waits on this phone.
@@ -106,8 +114,7 @@ export function createStudio(
   ports: StudioPorts,
   open: string | null = null
 ): StudioRuntime {
-  // One that can't be read is none to show as made: any tap makes it anew.
-  const letGo = ports.letGo?.unread() === true ? null : ports.letGo?.read()
+  const letGo = ports.letGo?.unread() === true ? "unread" : ports.letGo?.read()
   let state = initialStudioState(open, letGo ?? null)
   let playback: Playback | null = null
   let listening: Listening | null = null
@@ -246,7 +253,14 @@ export function createStudio(
         return
       }
       case "write": {
-        ports.store.update(effect.project, effect.change, effect.audio).then(
+        const { takesHome } = ports
+        const change: typeof effect.change = (now) => {
+          const after = effect.change(now)
+          return takesHome === undefined
+            ? after
+            : onlyHeldLeave(now, after, takesHome.holds)
+        }
+        ports.store.update(effect.project, change, effect.audio).then(
           (written) => send({ type: "written", written }),
           (error: unknown) =>
             send({
@@ -373,6 +387,14 @@ export function createStudio(
         send({ type: "paired", paired: pairedOf(home.reach()) })
       const unwatchHome = home.subscribe(tellPaired)
       tellPaired()
+      const { takesHome } = ports
+      const homeSays = (): void => {
+        if (takesHome !== undefined)
+          // Made anew each time, so the screen reads it again.
+          send({ type: "homeSaid", holds: (id) => takesHome.holds(id) })
+      }
+      const unwatchTakes = takesHome?.subscribe(homeSays)
+      homeSays()
       const { videos } = ports
       const heard = (): void => {
         if (videos !== undefined)
@@ -387,6 +409,7 @@ export function createStudio(
         unwatchStore()
         unwatchHome()
         unwatchVideos?.()
+        unwatchTakes?.()
         send({ type: "left" })
       }
     },
