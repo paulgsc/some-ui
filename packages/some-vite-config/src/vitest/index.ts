@@ -33,7 +33,8 @@ type TestPresetOptions = {
  * - **Family:** the machine (idle, or a CI runner running every package's
  *   tests at once); the workspace (each on `defineNodeTest`, each on
  *   `defineDomTest`, apps/www's own config); the test (one that runs git, a
- *   shell, ffmpeg or a browser, one that renders, or neither); and, for
+ *   shell, ffmpeg or a browser, one that renders, or neither; one that once
+ *   named a limit and now names none); and, for
  *   video-palette, a process that never returns, each accent and each
  *   alignment to the chroma grid.
  * - **Proof:** `testTimeout` in both presets and in www's config
@@ -42,7 +43,8 @@ type TestPresetOptions = {
  *   video-palette.test.ts, which kills a hung one.
  * - **Tolerance:** a test slower than its limit, or a process of
  *   video-palette's past 5 s, fails; a hook, and a test or file that names a
- *   limit, keep their own; a real hang takes a minute to fail. The
+ *   limit, keep their own, so a limit written to raise the old default now
+ *   lowers this one (#4002); a real hang takes a minute to fail. The
  *   extensions and contract-harness, whose configs are their own, keep
  *   vitest's default (#4217).
  */
