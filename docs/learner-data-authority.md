@@ -192,8 +192,8 @@ new data on the Jobs mailbox (Cloudflare) on its way home: a next step's kind,
 the day it gives, how long it takes, and the link to the employer's page,
 which can carry a token of the owner's (C1988). The mail pass's deck step (`packages/job-desk/MAIL.md`
 step 8, only while its own switch reads `on`) reads, in its session and model,
-the message it already read, the mailbox's `outcome`, `decisions` and `brief`
-folders and the résumé, as the jobs run already does. Its web searches carry
+the message it already read, the mailbox's `outcome`, `index` (home's Jobs index),
+`decisions` and `brief` folders and the résumé, as the jobs run already does. Its web searches carry
 only a company's name and a role's title, both public. Its deck goes through
 the Jobs mailbox to home, which keeps it, and carries the step's facts and one
 link: the employer's page where the step is done, from the message, or, for
@@ -201,7 +201,7 @@ a job board's notice that a company wrote there, the board's own messages
 page at its plain address (C2232). What the
 owner did about the step (scheduled and on what day, done, or not and why)
 stays in the Jobs record on home, and reaches the routine only in the
-decisions file.
+decisions file and, without the why, in home's Jobs index (C2933).
 
 JOBMAIL-ACT (#3789; the owner, 2026-12-10: "I don't want to be at the email
 until like I need to be") adds no third party. From the deck's /3 on (MAIL.md's
