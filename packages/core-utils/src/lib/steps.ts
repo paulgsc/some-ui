@@ -18,8 +18,7 @@
  *   and so does what a step throws: no answer, a stop, or a fault on this
  *   phone (a store it can't read). Once home says it
  *   is busy (`429`), the link answers for it, so the steps after ask home
- *   nothing. Inside a step, one thing home fails at may still hold back that
- *   step's next ones (#4349).
+ *   nothing. The items inside a step are `./each-in-turn`'s (ITEM1).
  */
 import { assertNever } from "./assert-never"
 import type { HomeExchanged } from "./home-exchange"

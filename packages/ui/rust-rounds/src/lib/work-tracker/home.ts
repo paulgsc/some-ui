@@ -166,23 +166,27 @@ export async function exchangeWorkSpans(
 
   const read: Record<string, ReadonlyArray<HomeSpan>> = {}
   let open: OpenSpan | null | undefined
+  let failed: HomeExchanged | null = null
   for (const week of weeks) {
     const answer = await send(
       "GET",
       `${SPANS_PATH}?week=${encodeURIComponent(week)}`
     )
     if (answer.status === 401) return result({ kind: "forgotten" }, read)
-    if (answer.status !== 200) {
-      return result(unexpectedAnswer("the work spans", answer.status), read)
-    }
-    const spans = readAs(WeekSpansSchema, answer.body)
+    // A week home can't give keeps none of the others.
+    const spans =
+      answer.status === 200 ? readAs(WeekSpansSchema, answer.body) : null
     if (spans === null) {
-      return result({ kind: "failed", why: "the work spans: unreadable" }, read)
+      failed ??=
+        answer.status === 200
+          ? { kind: "failed", why: "the work spans: unreadable" }
+          : unexpectedAnswer("the work spans", answer.status)
+      continue
     }
     read[week] = spans.spans
     open = spans.open === null ? null : openOfHome(spans.open)
   }
   // A close on its way too: home still holds its span open.
   const waits = events.some((event) => now(eventKey(event)) === "waiting")
-  return result({ kind: "synced" }, read, waits ? undefined : open)
+  return result(failed ?? { kind: "synced" }, read, waits ? undefined : open)
 }

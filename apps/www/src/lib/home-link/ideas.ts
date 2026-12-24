@@ -20,10 +20,10 @@
  * - `404`: a home that doesn't keep ideas yet, so every idea waits, said to
  *   the native log once a launch;
  * - `401`: home no longer knows this phone, and the run ends there;
- * - anything else ends the ideas, each still waiting.
+ * - anything else leaves that idea waiting, and the others go (ITEM1).
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
-import { isRecord, jsonOf } from "@some-ui/core-utils"
+import { createTurns, isRecord, jsonOf } from "@some-ui/core-utils"
 import type { IdeaForHome } from "@some-ui/soundbites"
 
 import { ideaKeeping, ideaMoved } from "@/lib/idea-keeping"
@@ -88,10 +88,14 @@ const untaken = untakenTold("Studio ideas (send to home)", {
     "Home didn't take a Studio idea, so it stays on this phone and goes again once it changes.",
 })
 
+/** Whose turn it is among the ideas. */
+const turns = createTurns(Infinity)
+
 /** How an idea goes home, and where home's answer is kept (`./keyed-send`). */
 function ideasSent(port: IdeasPort): KeyedSend<IdeaForHome> {
   return {
     what: "a Studio idea",
+    turns,
     path: (bundle) => ideaPath(bundle.id),
     body: (bundle) => JSON.stringify(bundle),
     kept: carriesBack,
@@ -111,7 +115,7 @@ export type IdeasPort = {
   readonly answered: (answered: Answered, bundle: IdeaForHome) => void
 }
 
-/** Sends each idea `port` names, oldest first, and says how the run ended. */
+/** Sends each idea `port` names, oldest first but those home failed at, and says how the run ended. */
 export const sendIdeas = (
   port: IdeasPort,
   send: HomeCall

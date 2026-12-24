@@ -31,11 +31,12 @@
  * - `404`: a home that doesn't keep videos yet, so every one waits, said to
  *   the native log once a launch;
  * - `401`: home no longer knows this phone, and the run ends there;
- * - anything else ends the sends, each video still waiting, and home's list
- *   is read all the same (STEP1, core-utils' `steps`).
+ * - anything else leaves that video waiting, the others go (ITEM1, core-utils'
+ *   `each-in-turn`), and home's list is read all the same (STEP1, `steps`).
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import {
+  createTurns,
   inSteps,
   isRecord,
   jsonOf,
@@ -166,8 +167,11 @@ export type VideosPort = {
   readonly listed: (videos: Readonly<Record<string, HomeVideo>>) => void
 }
 
+/** Whose turn it is among the videos. */
+const turns = createTurns(Infinity)
+
 /**
- * Sends each video `port` names, oldest first, then reads home's list while
+ * Sends each video `port` names, oldest first but those home failed at, then reads home's list while
  * any is kept, and says how the run ended.
  */
 export async function sendVideos(
@@ -177,6 +181,7 @@ export async function sendVideos(
   const home = { keepsNone: false }
   const how: KeyedSend<VideoForHome> = {
     what: "a Studio video",
+    turns,
     path: videoPath,
     body: (video) => video.body,
     kept,

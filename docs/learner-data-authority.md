@@ -1703,7 +1703,7 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   that hands the new idea's screen an ideas store other than
   `sendingStore`'s; a hunk to `lib/home-link/keyed-send.ts` that has
   `sendKeyed` send anything but one `PUT` of each item's `path` and `body`,
-  in order, call `answered` with `held` on any answer but a `200` its
+  in `eachInTurn`'s order, call `answered` with `held` on any answer but a `200` its
   `kept` accepts, or go on past a `401`; a hunk to `lib/home-link/videos.ts`
   that sends anything but one `PUT /studio/videos/:video/queued/:rev` of
   each video `videosToSend` names, with the body its mark keeps

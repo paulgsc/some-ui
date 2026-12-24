@@ -1,7 +1,7 @@
 /**
  * Home's record of each move of a Studio take along the conveyor
  * (CONVEYOR1, #2873; paulgsc/server `studio_take_move`):
- * `POST /voice-notes/:id/station`, one per move owed, oldest first, naming
+ * `POST /voice-notes/:id/station`, one per move owed, take by take, each take's oldest first, naming
  * the take's newest move number it was made from (`seq`), over
  * the voice lane's `send` (`./voice-run`'s `sendVoice`), so this module
  * makes no request of its own. It sends where the take was moved from and
@@ -18,7 +18,7 @@
  *   other is dropped as stale, with where home says the take is, and said
  *   on the take's row; the phone's later moves of the take go with it
  *   (`lib/take-conveyor`), and are not sent. A read home can't answer
- *   ends the run with the move still owed, and a `401` there as below;
+ *   leaves the move owed, and a `401` there as below;
  * - `422` naming only `at`, a move dated past home's clock (a phone clock
  *   running ahead): still owed, with the take's later moves, until home's
  *   clock catches up;
@@ -34,10 +34,20 @@
  *   stays owed and the run asks no more of them, said to the native log
  *   once a launch;
  * - `401`: home no longer knows this phone, and the run ends there;
- * - anything else ends the moves, each still owed.
+ * - anything else leaves the take's moves owed, sent last the next time, and
+ *   the other takes' go (ITEM1, core-utils' `each-in-turn`).
  */
-import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
-import { isRecord, jsonOf, unexpectedAnswer } from "@some-ui/core-utils"
+import type { HomeCall, HomeExchanged, ItemEnd } from "@some-ui/core-utils"
+import {
+  createTurns,
+  eachInTurn,
+  FORGOTTEN_HERE,
+  isRecord,
+  jsonOf,
+  PASSED,
+  unexpectedOf,
+  WENT,
+} from "@some-ui/core-utils"
 
 import type { StationMove, There } from "@/lib/take-conveyor/model"
 import { isTakeStation } from "@/lib/take-conveyor/model"
@@ -106,7 +116,7 @@ function readStation(
 /**
  * After a `409`: home's word on the take. Held when its history holds the
  * move; stale, with where the take is, when home reads it back (or holds no
- * such take now); and otherwise the run ends with the move still owed, so
+ * such take now); and otherwise the move is still owed, so
  * the next run asks again, since a `409` repeats.
  */
 async function afterConflict(
@@ -116,18 +126,18 @@ async function afterConflict(
   | { readonly kind: "held" }
   | { readonly kind: "off" }
   | { readonly kind: "stale"; readonly there: There | null }
-  | { readonly kind: "ended"; readonly exchanged: HomeExchanged }
+  | { readonly kind: "ended"; readonly end: ItemEnd }
 > {
   const read = await send("GET", stationPath(move))
   if (read.status === 404 && fromHome(read.body)) return { kind: "off" }
   if (read.status === 401) {
-    return { kind: "ended", exchanged: { kind: "forgotten" } }
+    return { kind: "ended", end: FORGOTTEN_HERE }
   }
   const station = read.status === 200 ? readStation(read.body, move) : null
   if (station === null) {
     return {
       kind: "ended",
-      exchanged: unexpectedAnswer("a read of a Studio take", read.status),
+      end: unexpectedOf("a read of a Studio take", read.status),
     }
   }
   return station.holds
@@ -162,50 +172,54 @@ const untaken = untakenTold("Studio takes (where each is, to home)", {
     "Home didn't take a move of a Studio take, so the take shows where it was before.",
 })
 
-/** Sends each move owed, oldest first, and says how the exchange ended. */
-export async function sendStationMoves(
+/** Whose turn it is among the takes with a move owed. */
+const turns = createTurns(Infinity)
+
+/** Sends each move owed, take by take, those home failed at last, and says how the exchange ended. */
+export function sendStationMoves(
   port: StationsPort,
   send: HomeCall
 ): Promise<HomeExchanged> {
-  // A take whose move stays owed this run sends none of its later ones,
-  // which were made from where that one would have put it.
-  const heldBack = new Set<string>()
-  for (const move of port.due()) {
-    // An earlier answer this run may have settled it (`lib/take-conveyor`).
-    const owed = port.due().some((due) => due.move === move.move)
-    if (!owed || heldBack.has(move.take)) continue
-    const answer = await send("POST", stationPath(move), stationBody(move))
-    if (answer.status === 200 && carriesBack(answer.body, move)) {
-      port.answered(move.move, { kind: "held" })
-      continue
-    }
-    if (answer.status === 401) return { kind: "forgotten" }
-    if (answer.status === 404 && fromHome(answer.body)) {
-      port.answered(move.move, { kind: "off" })
-      continue
-    }
-    if (answer.status === 404) {
-      // A home without the route answers every move so: ask nothing more.
-      untaken(move.move, 404)
-      return { kind: "synced" }
-    }
-    if (answer.status === 409) {
-      const after = await afterConflict(move, send)
-      if (after.kind === "ended") return after.exchanged
-      port.answered(move.move, after)
-      continue
-    }
-    if (answer.status === 422 && onlyWhen(answer.body)) {
+  // By its take: one whose move stays owed this run sends none of its later
+  // ones, which were made from where that one would have put it.
+  return eachInTurn(
+    turns,
+    port.due(),
+    ({ take }) => take,
+    async (move): Promise<ItemEnd> => {
+      // An earlier answer this run may have settled it (`lib/take-conveyor`).
+      if (!port.due().some((due) => due.move === move.move)) return PASSED
+      const answer = await send("POST", stationPath(move), stationBody(move))
+      if (answer.status === 200 && carriesBack(answer.body, move)) {
+        port.answered(move.move, { kind: "held" })
+        return WENT
+      }
+      if (answer.status === 401) return FORGOTTEN_HERE
+      if (answer.status === 404 && fromHome(answer.body)) {
+        port.answered(move.move, { kind: "off" })
+        return PASSED
+      }
+      if (answer.status === 404) {
+        // A home without the route answers every move so: ask nothing more.
+        untaken(move.move, 404)
+        return { kind: "ends", ended: { kind: "synced" } }
+      }
+      if (answer.status === 409) {
+        const after = await afterConflict(move, send)
+        if (after.kind === "ended") return after.end
+        port.answered(move.move, after)
+        return PASSED
+      }
       // A phone clock ahead of home's: the move goes once home's catches up.
-      heldBack.add(move.take)
-      continue
+      if (answer.status === 422 && onlyWhen(answer.body)) {
+        return { kind: "waits" }
+      }
+      if (answer.status === 422) {
+        port.answered(move.move, { kind: "refused" })
+        untaken(move.move, 422)
+        return PASSED
+      }
+      return unexpectedOf("a move of a Studio take", answer.status)
     }
-    if (answer.status === 422) {
-      port.answered(move.move, { kind: "refused" })
-      untaken(move.move, 422)
-      continue
-    }
-    return unexpectedAnswer("a move of a Studio take", answer.status)
-  }
-  return { kind: "synced" }
+  )
 }

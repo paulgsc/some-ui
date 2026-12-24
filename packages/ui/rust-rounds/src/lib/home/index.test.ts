@@ -286,6 +286,22 @@ describe("exchangeRounds", () => {
     expect(store.held().home.sent).toEqual([PASTED.id])
   })
 
+  it("ITEM1: sends the round behind one home fails at, and still reads home's (STEP1)", async () => {
+    const other = { ...PASTED, id: "indexing-03" }
+    const store = phone([PASTED, other])
+    const at = home()
+    at.answer = (method, path): HomeAnswer | null =>
+      method === "PUT" && path.endsWith(PASTED.id)
+        ? { status: 500, body: "" }
+        : null
+    expect(await exchangeRounds(store, at.send)).toMatchObject({
+      kind: "failed",
+      why: "a round: home answered 500",
+    })
+    expect(store.held().home.sent).toEqual([other.id])
+    expect(at.calls).toContain("GET /rust-rounds")
+  })
+
   it("skips a round home fails to answer for, reads the rest, and reports the failure", async () => {
     const store = phone()
     const at = home()
