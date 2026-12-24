@@ -158,15 +158,6 @@ export type BitesKeptPort = {
   subscribe: (listener: () => void) => () => void
 }
 
-const WAITS_HERE: TakeKept = { place: "going" }
-const waitsHere = (): TakeKept => WAITS_HERE
-
-/** Every bite waits to go home: for a screen with no home (the fit page, tests). */
-export const ALL_WAIT: BitesKeptPort = {
-  getSnapshot: () => waitsHere,
-  subscribe: () => (): void => undefined,
-}
-
 export type OutboxPort = {
   getSnapshot: () => OutboxView
   subscribe: (listener: () => void) => () => void

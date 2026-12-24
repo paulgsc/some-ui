@@ -79,7 +79,7 @@ import type {
 import type { ModeId } from "./modes"
 import { BITE_LIMITS, MODE_RULES, pregameFrom } from "./modes"
 import type { Prefs, StoredBite } from "./ports"
-import { ALL_WAIT, NO_BITES } from "./ports"
+import { NO_BITES } from "./ports"
 import type { Quiet } from "./quiet"
 import { hear, NOT_HEARD, quietEnough } from "./quiet"
 import type { RankedEntry } from "./ranked"
@@ -468,11 +468,18 @@ function takeOf(state: GameWeekState): TakeKitView {
 const homeLost = (said: TakeKept | null): boolean =>
   said !== null && "soundless" in said && said.soundless === true
 
+/** Where the store alone says a bite is: on home once stamped, else on its way. */
+const asStored = ({ homeSince }: StoredBite): TakeKept =>
+  homeSince === undefined ? { place: "going" } : { place: "home", since: null }
+
 /** Where a bite is kept, and whether its sound has left this phone. */
 function keptOf(
   { homeSince }: StoredBite,
   said: TakeKept | null
 ): Pick<PatternTake, "kept" | "away" | "soundless"> {
+  // Going to the home paired with since, or refused by it: its sound never left.
+  if (said?.place === "going" || said?.place === "refused")
+    return { kept: said }
   // Sent to a home this phone isn't paired with now (HP1).
   if (homeSince !== undefined && said?.place === "phone" && !homeLost(said))
     return { kept: said, away: true }
@@ -520,8 +527,8 @@ export type RecentBite = {
  */
 export function biteView(
   state: GameWeekState,
-  /** Where each is kept (`BitesKeptPort`). */
-  kept: (id: string) => TakeKept | null = ALL_WAIT.getSnapshot()
+  /** Where each is kept (`BitesKeptPort`); absent, as the store says alone. */
+  kept?: ((id: string) => TakeKept | null) | undefined
 ): {
   readonly button: TakeButtonView
   readonly recent: ReadonlyArray<RecentBite>
@@ -536,7 +543,9 @@ export function biteView(
   const snapshot = takePatternSnapshot(state.takes, BITE_TAKES)
   const view = takeItemView(
     snapshot,
-    recent.map((each) => asPatternTake(each, kept(each.id))),
+    recent.map((each) =>
+      asPatternTake(each, kept === undefined ? asStored(each) : kept(each.id))
+    ),
     BITE_ITEM,
     BITE_TAKES
   )

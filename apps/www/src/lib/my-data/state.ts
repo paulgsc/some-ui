@@ -92,6 +92,8 @@ export type MyDataEvent =
   | {
       readonly type: "everyAnswered"
       readonly seq: number
+      /** The kind asked for; null for every kind. */
+      readonly of: Of | null
       /** Null when it didn't come. */
       readonly every: EveryNote | null
     }
@@ -128,6 +130,18 @@ const wantsEvery = (
     needsEvery(of, home.kept, again || old ? null : every)
   )
 }
+
+/** Home's whole list with what it now says of kind `of` (null: of every kind). */
+const withKind = (
+  every: EveryNote | null,
+  of: Of | null,
+  read: EveryNote
+): EveryNote =>
+  every === null || of === null
+    ? read
+    : {
+        notes: [...every.notes.filter((note) => note.of !== of), ...read.notes],
+      }
 
 export function stepMyData(
   state: MyDataState,
@@ -169,7 +183,12 @@ export function stepMyData(
       if (event.seq !== state.seq) return state
       return event.every === null
         ? { ...state, list: "missed" }
-        : { ...state, every: event.every, old: false, list: "idle" }
+        : {
+            ...state,
+            every: withKind(state.every, event.of, event.every),
+            old: false,
+            list: "idle",
+          }
     }
     case "left": {
       return {

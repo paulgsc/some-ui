@@ -39,7 +39,6 @@ import {
 import type { ModeId } from "@game-week/lib/modes"
 import { MODE_RULES, MODES } from "@game-week/lib/modes"
 import type { OutboxPort } from "@game-week/lib/ports"
-import { ALL_WAIT } from "@game-week/lib/ports"
 import { quietFill } from "@game-week/lib/quiet"
 import type { RankedEntry } from "@game-week/lib/ranked"
 import { otherSide, TIERS } from "@game-week/lib/ranked"
@@ -542,6 +541,10 @@ const Modes = ({
   </div>
 )
 
+/** With no home to say where bites are, the store's own word is all there is. */
+const unheard = (): (() => void) => () => undefined
+const unsaid = (): undefined => undefined
+
 export const GameWeek = ({
   ports,
   outbox,
@@ -556,8 +559,10 @@ export const GameWeek = ({
   useEffect(() => runtime.attach(), [runtime])
   const state = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot)
   const waiting = useSyncExternalStore(outbox.subscribe, outbox.getSnapshot)
-  const { subscribe, getSnapshot } = ports.kept ?? ALL_WAIT
-  const kept = useSyncExternalStore(subscribe, getSnapshot)
+  const kept = useSyncExternalStore(
+    ports.kept?.subscribe ?? unheard,
+    ports.kept?.getSnapshot ?? unsaid
+  )
   const [panel, setPanel] = useState<Panel>("none")
   const { dispatch } = runtime
   const { activity, now } = state

@@ -300,7 +300,10 @@ describe("GameWeek", () => {
       ...bite,
       homeSince: NOW + 60_000,
     }))
-    act(() => on.store.changed())
+    act(() => {
+      on.store.changed()
+      kept.say({ place: "home", since: null })
+    })
     const play = playOnRow()
     expect(play).toBeDisabled()
     expect(play?.closest("li")).toHaveTextContent(
@@ -313,6 +316,9 @@ describe("GameWeek", () => {
     // Paired with another home, which was never sent it (HP1).
     act(() => kept.say({ place: "phone" }))
     expect(row).toHaveTextContent(PLACE_WORDS.sent)
+    // Still here, its let-go having failed, and going to that home.
+    act(() => kept.say({ place: "going" }))
+    expect(row).toHaveTextContent(PLACE_WORDS.phone)
   })
 
   it("away from home, keeps the week it had, says so, and still lets me say it first", () => {

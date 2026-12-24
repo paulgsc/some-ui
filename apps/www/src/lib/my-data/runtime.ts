@@ -126,7 +126,7 @@ export function createMyData(ports: MyDataPorts): MyData {
     const { page } = state
     const of = page.at === "overview" ? null : page.of
     const every = await ports.askEvery(of, () => state.seq === seq)
-    dispatch({ type: "everyAnswered", seq, every })
+    dispatch({ type: "everyAnswered", seq, of, every })
     return every
   }
 
@@ -139,7 +139,8 @@ export function createMyData(ports: MyDataPorts): MyData {
     if (home.kind === "unreachable" || home.kind === "busy") return false
     if (state.seq !== seq || state.list !== "reading") return true
     const every = await readEvery(seq)
-    // The overview's numbers are home's own answer, which came.
+    // Home answered the overview's counts: its list only says better which of
+    // them are here too.
     return every !== null || state.seq !== seq || page.at === "overview"
   }
 

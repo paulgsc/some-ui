@@ -200,6 +200,38 @@ describe("My data's runtime", () => {
       expect(data.getSnapshot().every).toBe(listed)
     })
 
+    it("keeps the other kinds' when one kind's is read anew", async () => {
+      const { ports: p, home, every } = ports()
+      const data = createMyData(p)
+      const both = {
+        notes: [
+          ...listed.notes,
+          ...listed.notes.map((note) => ({
+            ...note,
+            id: "l",
+            of: "lens" as const,
+          })),
+        ],
+      }
+      data.open(OVERVIEW)
+      home[0]?.answer.resolve(kept)
+      await flush()
+      every[0]?.answer.resolve(both)
+      await flush()
+      data.open(STUDIO)
+      const pulled = data.checkAgain()
+      home[2]?.answer.resolve(kept)
+      await flush()
+      every[1]?.answer.resolve({
+        notes: listed.notes.map((note) => ({ ...note, id: "c" })),
+      })
+      await pulled
+      expect(data.getSnapshot().every?.notes.map(({ id }) => id)).toEqual([
+        "l",
+        "c",
+      ])
+    })
+
     it("is read once this phone, read again, turns out to hold some, and not after the page went", async () => {
       for (const leaves of [false, true]) {
         const { ports: p, home, every, phone, placed } = ports()
