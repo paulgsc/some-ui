@@ -52,6 +52,14 @@ export {
   lintRound,
   PROGRAM_LINE_CAP,
 } from "./lib/lint"
+export type { Played, PlayedAnswer } from "./lib/play/played"
+export {
+  keptPlayed,
+  NOTHING_PLAYED,
+  READING_HOME,
+  readPlayed,
+  UNHEARD,
+} from "./lib/play/played"
 export type { TutorCopyInput } from "./lib/tutor-copy"
 export { copyForTutor } from "./lib/tutor-copy"
 export {

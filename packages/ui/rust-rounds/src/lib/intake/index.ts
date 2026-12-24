@@ -21,6 +21,7 @@ import {
 } from "@rust-rounds/lib/formats"
 import type { Finding } from "@rust-rounds/lib/lint"
 import { lintRound } from "@rust-rounds/lib/lint"
+import { playedOf } from "@rust-rounds/lib/play/played"
 import { isRecord, jsonValues } from "@some-ui/core-utils"
 import type { z } from "zod"
 
@@ -252,7 +253,7 @@ export function intakeReply(
     ok: true,
     round: round.data,
     notes: notes?.success === true ? notes.data : null,
-    findings: [...noNotes, ...lintRound(round.data, log)],
+    findings: [...noNotes, ...lintRound(round.data, playedOf(log))],
     alreadyHeld: again,
   }
 }
