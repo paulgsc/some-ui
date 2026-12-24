@@ -16,7 +16,9 @@
  *   without one, or while a finding of it has no answer (C2986). It is kept
  *   beside the podcast as `<name>.review.json`.
  * - `--takes` is the owner's own recordings (`<take>.m4a`), when the script
- *   plays any (`mo`): each is heard here, and its spans laid in their own recorded voice.
+ *   plays any (`mo`): each is heard here, and its spans laid in their own recorded voice. They
+ *   are heard before `--review` is asked for: run without one first, then give `review:essay`
+ *   the folder it prints, `--heard`.
  * - `--venv` is the Python environment (default
  *   `~/.cache/some-ui/essay-voice`), made from the pinned requirements in
  *   `packages/video-render/essay-voice/` when it is missing.
@@ -205,10 +207,6 @@ async function main(): Promise<void> {
   const untaken = recorded.filter((take) => !existsSync(take.from))
   if (untaken.length > 0) fail(untaken.map((take) => `no take at ${take.from}`))
   const { turns } = await readAs(ScriptSchema, scriptPath)
-  const review = await reviewed(
-    values.review,
-    turns.flatMap((row) => ("chapter" in row ? [] : [row]))
-  )
   const spans: Array<Extract<Turn, { who: "mo" }>> = []
   const lines = turns.flatMap((row) => {
     if ("chapter" in row) return []
@@ -256,15 +254,14 @@ async function main(): Promise<void> {
     fail(["a line in the owner's voice needs DRIVE_SA_KEY_B64 set"])
 
   await mkdir(root, { recursive: true })
-  const reviewFile = join(root, `${name}.review.json`)
-  await writeFile(reviewFile, `${JSON.stringify(review, null, 1)}\n`)
   const python = pythonOf(
     here(values.venv ?? join(homedir(), ".cache", "some-ui", "essay-voice"))
   )
   const voicer = join(VOICER, "essay_voice.py")
-  // Before a line is voiced, so a take that can't be heard is known first. The
-  // recorder reads each take's hearing from the folder beside the takes.
+  // Before the review is asked for, since `review:essay` reads what a take says
+  // from its hearing. The recorder reads it from the folder beside the takes.
   const takes = join(root, "takes")
+  const hearings = join(root, "work")
   await mkdir(takes, { recursive: true })
   for (const { name: file, from } of recorded)
     await copyFile(from, join(takes, file))
@@ -278,20 +275,28 @@ async function main(): Promise<void> {
       "--names",
       parsed.takes.join(","),
       "--out",
-      join(root, "work"),
+      hearings,
       "--whisper",
       EXPLAINER_VOICING.whisper,
     ])
+  if (parsed.takes.length > 0)
+    console.log(`the takes' hearings, for review:essay --heard: ${hearings}`)
   for (const { n, take, fromMs, toMs } of spans) {
     const { words } = await readAs(
       HeardSchema,
-      join(root, "work", `${take}.heard.json`)
+      join(hearings, `${take}.heard.json`)
     )
     if (spanWords(words, { fromMs, toMs }).length === 0)
       fail([
         `${id(n)}: nothing is said in ${take} from ${String(fromMs)} to ${String(toMs)} ms`,
       ])
   }
+  const review = await reviewed(
+    values.review,
+    turns.flatMap((row) => ("chapter" in row ? [] : [row]))
+  )
+  const reviewFile = join(root, `${name}.review.json`)
+  await writeFile(reviewFile, `${JSON.stringify(review, null, 1)}\n`)
   const reference = join(root, "reference", "owner.wav")
   if (owners) {
     const { cast, rate } = EXPLAINER_VOICING.reference

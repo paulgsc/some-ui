@@ -399,8 +399,10 @@ a session follows, from the request to the file in Drive.
   minutes, about 300 to 550 words; one that has to start from nothing takes what it needs.
 - **The owner's own recordings** are played by a turn of its own, `{n, who: "mo", take, fromMs,
   toMs, shown?, card?}`: the take by its file's name, and the span of it, in ms. Name each take in
-  the episode's `takes` and pass their folder as `--takes`, `<take>.m4a` each. Give the recording
-  as it is: the recorder denoises it, trims its quiet ends, shortens long silences, plays it 1.2
+  the episode's `takes` and pass their folder as `--takes`, `<take>.m4a` each. Every
+  recording of the owner's is such a turn, in the podcast as much as the video: never a kept `sp`
+  line, which skips what follows. Give the recording as it is but for a sniff that stands alone
+  between two phrases, which is silenced in a copy, its timing kept: the recorder denoises it, trims its quiet ends, shortens long silences, plays it 1.2
   times as fast and levels it with the other voices (`conditionTake`). A silence after it is the
   next line's `rest`, where that line isn't a recording too. One script may hold both these and `sp` lines, the copy of their voice.
 - **The retelling, before the voice.** A fresh agent told nothing about the repo reads the
@@ -434,6 +436,9 @@ isn't clear or isn't kept, and time spent on the essay's own making.
   model marks the answers without being told what was heard. Others read the whole script and flag
   what repeats, says too much at once, is about the essay itself, leaves the subject or could go.
   Others say what they took it to be for after a minute, and whether it did what it set out to.
+  It reads a recording of the owner's (a `mo` turn) by its `shown` words or its hearing: run
+  `record:explainer` once without `--review`, which hears the takes and stops, and pass the folder
+  it prints as `--heard`.
 - **Rent** is what a quarter taught over what the whole taught, with what a listener who heard
   nothing knew taken off. A quarter near 1 means the rest added nothing the questions can see. The
   same script's scores move by about 0.1 from one run to the next, so read a smaller gap as none.
