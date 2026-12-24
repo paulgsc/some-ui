@@ -12,8 +12,8 @@
  * - _Family:_ which steps fail × how each step ends (synced, failed,
  *   forgotten, thrown) × which steps need another.
  * - _Proof:_ `__tests__/steps.test.ts` runs every such ending of four steps;
- *   the "STEP1" tests of each lane fail its steps in turn; Practice's fail
- *   its first two, the shelf's removals and the sessions copy.
+ *   the "STEP1" tests of each lane fail in turn each step that has another
+ *   after it; Practice's fail its first two, the shelf's removals and the sessions copy.
  * - _Tolerance:_ `forgotten` (home no longer knows this phone) ends the run,
  *   and so does what a step throws: no answer, a stop, or a fault on this
  *   phone (a store it can't read). Once home says it
