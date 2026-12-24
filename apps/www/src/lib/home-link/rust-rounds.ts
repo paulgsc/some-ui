@@ -25,6 +25,7 @@ import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import { usePairing } from "./index"
 import type { Lane, LaneCounts } from "./lanes"
+import { refusedAgain } from "./refused-again"
 import { exchangeRustRoundsLane, keptCounts } from "./rust-kept"
 import { spansRevision } from "./rust-spans"
 import { fingerprintOf, heldUnder } from "./sent"
@@ -58,10 +59,13 @@ export const rustRoundsLane: Lane = {
     // The tracker keeping a start or a close (RR26), or an ask of the
     // routine kept (C2563), asks for a run at once.
     const keptNow = onKeptAtOnce(listener)
+    // A span home refused goes again under another version of it (RFA1).
+    const again = refusedAgain.subscribe(listener)
     return () => {
       rounds()
       serves()
       keptNow()
+      again()
     }
   },
   useCounts: (): LaneCounts => {

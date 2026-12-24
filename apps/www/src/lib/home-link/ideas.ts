@@ -16,7 +16,7 @@
  *   the phone and goes on a later run, once its notes have;
  * - `409` with no notes (a different bundle under a time home holds, or an
  *   idea set aside on home) or a `422`: refused, kept on the phone, and not
- *   offered again until it changes, said to the native log;
+ *   offered again until it, or home's version (RFA1), changes, said to the native log;
  * - `404`: a home that doesn't keep ideas yet, so every idea waits, said to
  *   the native log once a launch;
  * - `401`: home no longer knows this phone, and the run ends there;
@@ -31,6 +31,7 @@ import { ideaKeeping, ideaMoved } from "@/lib/idea-keeping"
 import type { KeyedSend } from "./keyed-send"
 import { sendKeyed, untakenTold } from "./keyed-send"
 import type { Pairing } from "./model"
+import { refusedAgain } from "./refused-again"
 import type { Sent } from "./sent"
 import { fingerprintOf, readSent, rememberSent, heldUnder } from "./sent"
 
@@ -52,15 +53,15 @@ function ideasToSend(
   )
 }
 
-/** How many of `ideas` home answered `answered` for as they are now. */
-function countAnswered(
+/** Which of `ideas` home answered `answered` for as they are now, by id. */
+function answeredIds(
   ideas: ReadonlyArray<IdeaForHome>,
   sent: Sent,
   answered: Answered
-): number {
-  return ideas.filter(
-    (bundle) => sent.ideas[bundle.id] === entryOf(answered, bundle)
-  ).length
+): ReadonlyArray<string> {
+  return ideas
+    .filter((bundle) => sent.ideas[bundle.id] === entryOf(answered, bundle))
+    .map((bundle) => bundle.id)
 }
 
 const ideaPath = (id: string): string => `/ideas/${encodeURIComponent(id)}`
@@ -161,7 +162,21 @@ export function ideasWaiting(
   if (sent === null) return { waiting: ideas.length, held: 0, refused: 0 }
   return {
     waiting: ideasToSend(ideas, sent).length,
-    held: countAnswered(ideas, sent, "held"),
-    refused: countAnswered(ideas, sent, "refused"),
+    held: answeredIds(ideas, sent, "held").length,
+    refused: answeredIds(ideas, sent, "refused").length,
   }
 }
+
+/** The ideas kept here that home didn't take as they are, by id. */
+export function ideasRefused(
+  storage: KeyedStorage | null,
+  pairing: Pairing
+): ReadonlyArray<string> {
+  const sent = heldUnder(storage, pairing)
+  return sent === null
+    ? []
+    : answeredIds(ideaKeeping()?.forHome() ?? [], sent, "refused")
+}
+
+// What another version of home refused waits again (RFA1).
+refusedAgain.subscribe(ideaMoved)

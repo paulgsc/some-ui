@@ -243,10 +243,13 @@ export function eventKeys(
         : event.type === "arrived"
           ? event.shareId
           : null
-    const under =
-      (needs === null ? undefined : keys.get(needs)) ??
-      (before?.at === event.at ? keys.get(before.id) : undefined)
-    keys.set(event.id, under ?? event.id)
+    const needed = needs === null ? undefined : keys.get(needs)
+    const beside = before?.at === event.at ? keys.get(before.id) : undefined
+    const under = needed ?? beside ?? event.id
+    // It needs both: what stood beside it waits under the one key too.
+    if (beside !== undefined && beside !== under)
+      for (const [id, key] of keys) if (key === beside) keys.set(id, under)
+    keys.set(event.id, under)
     before = event
   }
   return keys

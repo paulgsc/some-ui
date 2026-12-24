@@ -19,6 +19,7 @@ import type { IdeaPorts } from "./idea/runtime"
 import type { ShelfPorts } from "./idea/shelf-runtime"
 import { keptIdeaStore } from "./idea/store"
 import { SOUNDBITE_BITS_PER_SECOND } from "./policy"
+import { takesAtHome, takesHome } from "./project/at-home"
 import type { VideoForHome } from "./project/dna"
 import { videosForHome } from "./project/dna"
 import type { StudioNote } from "./project/home"
@@ -97,6 +98,7 @@ export function phoneStudioPorts(): StudioPorts {
     onVisibility: onPageVisibility,
     timeLog: keptTimeLog(),
     letGo: keptLetGo(),
+    takesHome,
   }
 }
 
@@ -161,6 +163,8 @@ export type StudioKeeping = {
    * home's receipt alone (MY-DATA MD3).
    */
   readonly letGoDeletedTakes: (deleted: ReadonlySet<string>) => Promise<number>
+  /** Says which takes the home paired with now holds, and again on each move (HP1). */
+  readonly atHome: typeof takesAtHome
   /** The owner's choice of when a take home holds leaves the phone, as kept. */
   readonly letGo: () => LetGoChoice
   /** The ids of the takes home holds that are still on the phone. */
@@ -200,6 +204,7 @@ export function phoneStudioKeeping(): StudioKeeping {
     },
     // Home's receipt for a take My data deleted (MD3): whatever the choice.
     letGoDeletedTakes: (deleted) => letGoDeletedTakes(store, deleted),
+    atHome: takesAtHome,
     letGo: () => keptLetGo().read(),
     waitingIds,
     // Home's word that Drive has a take too (HF11), as the owner chose.
@@ -207,7 +212,7 @@ export function phoneStudioKeeping(): StudioKeeping {
       const choice = keptLetGo()
       return choice.unread()
         ? Promise.resolve(0)
-        : letGoOnDrive(store, onDrive, choice.read())
+        : letGoOnDrive(store, onDrive, choice.read(), takesHome.holds)
     },
     sittingKey,
     videosForHome,

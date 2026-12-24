@@ -18,7 +18,7 @@
  * so what home holds is read under that pairing alone.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
-import { openRecord, writeRecord } from "@some-ui/core-utils"
+import { createTurns, openRecord, writeRecord } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import type { BlobShelf } from "@some-ui/voice-capture"
 import { ShelfFullError } from "@some-ui/voice-capture"
@@ -295,6 +295,7 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
     },
     deletedHeldBack: new Map(),
     keeping: {
+      turns: createTurns(Infinity),
       // Each copy waiting, then each note going straight from its store.
       state: (): VoiceHomeState => {
         const extra = straightNow()

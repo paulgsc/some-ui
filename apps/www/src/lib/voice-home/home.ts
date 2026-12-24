@@ -45,14 +45,18 @@
  * A `429` (home busy) ends the exchange at once, as before: every request
  * after it would be answered busy.
  */
-import type { HomeCall, HomeExchanged, ItemEnd } from "@some-ui/core-utils"
+import type {
+  HomeCall,
+  HomeExchanged,
+  ItemEnd,
+  Turns,
+} from "@some-ui/core-utils"
 import {
   eachInTurn,
   FORGOTTEN_HERE,
   PASSED,
   readAs,
   refusalOf,
-  turnsByOwner,
   unexpectedAnswer,
   unexpectedOf,
   WENT,
@@ -73,6 +77,11 @@ export type VoiceHomePort = {
   /** The copy's audio, or null if it is gone from this phone. */
   audio: (id: string) => Promise<Blob | null>
   encode: (blob: Blob) => Promise<Encoded>
+  /**
+   * Whose turn it is among the notes (VO1), the record's own for a page load:
+   * a run may send from another port made over it.
+   */
+  readonly turns: Turns
   /** What home said of a note: held, or refused for good. */
   answered: (answer: NoteAnswered) => void
 }
@@ -94,6 +103,11 @@ export type VoiceHomePort = {
 export type DeletedPort = {
   readonly letGo: (of: VoiceOf, ids: ReadonlyArray<string>) => Promise<boolean>
   readonly ready: (of: VoiceOf) => boolean
+  /**
+   * Notes that home deleted a note whose let-go can't run yet, so no other
+   * home is ever sent it (DHG1, `lib/home-link/deleted-here`).
+   */
+  readonly note: (of: VoiceOf, id: string) => void
   readonly heldBack: Map<string, "unready" | "failed">
 }
 
@@ -130,9 +144,6 @@ function pathOf(note: VoiceOut): string {
   return `/voice-notes/${encodeURIComponent(note.id)}?${query.toString()}`
 }
 
-/** Whose turn it is among the notes of one record. */
-const turnsOf = turnsByOwner(Infinity)
-
 /**
  * Sends each copy waiting over `send`, which reaches the home of `pairing`:
  * what home says it holds is that pairing's word (HP1, `./model`).
@@ -144,7 +155,7 @@ export function exchangeVoice(
   pairing: string
 ): Promise<HomeExchanged> {
   return eachInTurn(
-    turnsOf(port),
+    port.turns,
     port.state().waiting,
     ({ id }) => id,
     async (note): Promise<ItemEnd> => {
@@ -172,6 +183,7 @@ export function exchangeVoice(
         readAs(DeletedForGood, answer.body) !== null
       ) {
         if (!deleted.ready(note.of)) {
+          deleted.note(note.of, note.id)
           deleted.heldBack.set(note.id, "unready")
         } else if (await deleted.letGo(note.of, [note.id])) {
           deleted.heldBack.delete(note.id)

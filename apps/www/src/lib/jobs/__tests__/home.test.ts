@@ -425,6 +425,28 @@ describe("exchangeJobs", () => {
     ])
   })
 
+  it("keeps an answer behind both the outcome it answers and what the same moment recorded before it", () => {
+    const at = "2026-10-20T09:00:00.000Z"
+    const [, , outcome] = withLog.log
+    if (outcome.type !== "outcome") throw new Error("the fixture changed shape")
+    const taken = { type: "taken" as const, ...ref() }
+    const answered: JobEvent = {
+      id: "a1",
+      at,
+      type: "answered",
+      outcomeId: outcome.id,
+      answer: "done",
+    }
+    expect([
+      ...eventKeys([
+        outcome,
+        { ...taken, id: "x1", at },
+        { ...taken, id: "x2", at },
+        answered,
+      ]),
+    ]).toEqual(["e3", "x1", "x2", "a1"].map((id) => [id, "e3"]))
+  })
+
   it("ends on a 401, and on an answer it can't read", async () => {
     const forgot = home(() => ({ status: 401, body: {} }))
     expect(await exchangeJobs(keeping(withLog), forgot.send)).toEqual({

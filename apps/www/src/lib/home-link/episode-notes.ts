@@ -16,7 +16,8 @@
  * - `409` naming notes: a spoken note's take home doesn't hold yet, so the
  *   note waits and goes on a later run, once its take has;
  * - `409` (a different note under the same id) or `422`: refused, kept on
- *   the phone, and not offered again, said to the native log;
+ *   the phone, and not offered again until home is another version (RFA1),
+ *   said to the native log;
  * - `404`: a home that doesn't keep notes on that feed's episodes yet, so
  *   that feed's notes wait (the other feeds' still go), said to the native
  *   log once a launch;
@@ -40,6 +41,7 @@ import { movesSignal } from "@/lib/moves"
 import type { KeyedSend } from "./keyed-send"
 import { sendKeyed, untakenTold } from "./keyed-send"
 import type { Pairing } from "./model"
+import { refusedAgain } from "./refused-again"
 import type { Sent } from "./sent"
 import { readSent, rememberSent, heldUnder } from "./sent"
 
@@ -53,6 +55,9 @@ const notesMoves = movesSignal()
  * lane's record and the Feedback page listen to it.
  */
 export const episodeNotesMoved = notesMoves.moves
+
+// What another version of home refused waits again (RFA1).
+refusedAgain.subscribe(notesMoves.moved)
 
 const notePath = (note: Note): string =>
   `/feeds/${note.feed}/notes/${encodeURIComponent(note.id)}`
