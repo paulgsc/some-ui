@@ -5438,6 +5438,20 @@
       "family": "what-is-kept"
     },
     {
+      "store": "phone:shelf-home-copy",
+      "class": "cache",
+      "growth": "bounded: the list of what home's Korean shelf holds that this phone doesn't, a name, a hash and a time each, never a kept body (HOME-STATE HS3, some-ui#4050; lib/shelf-home over lib/home-link/home-copy, localStorage some-ui:shelf-home-copy); home keeps at most twenty, and at most 16 KiB of JSON is kept.",
+      "horizon": "each answer of home's replaces the one before",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:shelf-removed",
+      "class": "record",
+      "growth": "one small entry for each item the owner removed from Korean's shelf by hand that home hasn't answered for yet (lib/home-link/shelf-removals, localStorage some-ui.home.shelf-removed.v1), and until home's list is read again after.",
+      "horizon": "an entry leaves once home has removed the item, or no longer holds what was removed, and its list has been read since; one made under an earlier pairing goes with the next change here",
+      "family": "what-is-kept"
+    },
+    {
       "store": "phone:study-sessions-home-copy",
       "class": "cache",
       "growth": "bounded: the finished study sessions home holds from every phone that this phone holds none of its own for (HOME-STATE HS3, some-ui#4050; lib/study-sessions/home over lib/home-link/home-copy, localStorage some-ui:study-sessions-home-copy), and by when it was made each of this phone's own that home no longer holds; at most 512 KiB of JSON (`COPIES.studySessions`), the sessions made first let go past it.",
@@ -8259,7 +8273,8 @@
             "some-ui:apps/www/src/lib/clock/home-records.ts",
             "some-ui:apps/www/src/lib/home-link/leetype-copy.ts",
             "some-ui:apps/www/src/lib/home-link/round-log-copy.ts",
-            "some-ui:apps/www/src/lib/study-sessions/home.ts"
+            "some-ui:apps/www/src/lib/study-sessions/home.ts",
+            "some-ui:apps/www/src/lib/shelf-home/index.ts"
           ]
         },
         {

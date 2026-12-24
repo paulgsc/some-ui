@@ -24,6 +24,8 @@ import { simulatedPattern, SPEAKING } from "@some-ui/voice-capture/testing"
 import { createSceneAsks } from "@/lib/scene-ask"
 import { patternPort } from "@/lib/takes-desk"
 
+import { removeEverywhere } from "@/lib/shelf-home"
+
 import { memoryShelf } from "./shelf"
 
 /** How long the fake voice takes over a line. */
@@ -110,7 +112,8 @@ function lensTakes(): LensTakes {
   return patternPort({ phone: () => phone })
 }
 
-const shelf = memoryShelf({ seed: KEPT })
+/** As a paired phone's: a removal is asked first, in the app's own words. */
+const shelf = { ...memoryShelf({ seed: KEPT }), removal: removeEverywhere }
 const sceneAsk = createSceneAsks({ storage: () => localStorage })
 const takes = lensTakes()
 const noManifest = (): Promise<unknown> =>

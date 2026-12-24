@@ -113,7 +113,7 @@ function home(takes: boolean): Home {
                 spans: [],
                 open: isOpen ? TABLET : null,
               }
-            : { videos: [] }
+            : { videos: [], items: [] }
         )
       }
       wrote.push(path)
@@ -312,10 +312,11 @@ async function launch(): Promise<Launch> {
     send: {
       shelf: (send: HomeCall): Promise<HomeExchanged> =>
         drain.drainHome(send, {
+          sendRemovals: () => Promise.resolve(),
           read: () =>
             Promise.resolve({
               local: [],
-              kept: [{ activity: "topik", key: "k", body: "[]" }],
+              kept: [{ activity: "topik", key: "k", body: "[]", savedAt: AT }],
             }),
           logGoing: () => Promise.resolve([]),
           studioGoing: () => Promise.resolve({ sittings: [], reports: [] }),
@@ -426,7 +427,11 @@ describe.each(KINDS)("RFA1: %s home refused", (kind) => {
     expect(old.wrote).toHaveLength(2)
     await third.hear(44)
     await expect(
-      third.send[kind](() => Promise.reject(new Error("no answer")))
+      third.send[kind]((method, ...asked) =>
+        method === "GET"
+          ? old.send(method, ...asked)
+          : Promise.reject(new Error("no answer"))
+      )
     ).rejects.toThrow()
     const fourth = await opened()
     await fourth.hear(44)
