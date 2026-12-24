@@ -7,14 +7,12 @@
  */
 
 import { sampleDigest } from "@some-ui/job-desk/sample"
-import { cleanup, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { render, screen } from "@testing-library/react"
+import { describe, expect, it } from "vitest"
 
 import { JobRun } from "@/components/job-run"
 
 const SAMPLE = sampleDigest()
-
-afterEach(cleanup)
 
 describe("JobRun", () => {
   it("reads every pick, every posting set aside and every scout", () => {

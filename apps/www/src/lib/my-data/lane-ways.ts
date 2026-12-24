@@ -28,6 +28,7 @@ export const LANE_WAYS: Readonly<Record<LaneKind, LaneWay>> = {
   shelf: noWay(WORDS.shelf),
   reflections: KEPT_WAYS.reflections,
   prompts: KEPT_WAYS["scene-asks"],
+  sessionNotes: noWay(WORDS.noPage),
   aph: KEPT_WAYS.self,
   jobs: KEPT_WAYS.jobs,
   interviewWeeks: {
@@ -42,6 +43,9 @@ export const LANE_WAYS: Readonly<Record<LaneKind, LaneWay>> = {
     page: "episodeNotes",
     line: WORDS.episodeNotes,
   },
+  videos: noWay(WORDS.noPage),
+  hunches: noWay(WORDS.noPage),
+  workSpans: noWay(WORDS.noPage),
   rounds: KEPT_WAYS["rust-rounds"],
   rustWeeks: KEPT_WAYS["rust-weeks"],
   rustPastes: noWay(WORDS.noPage),

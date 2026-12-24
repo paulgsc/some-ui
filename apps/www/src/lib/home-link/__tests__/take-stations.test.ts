@@ -488,4 +488,27 @@ describe("a move of a take, to home (CONVEYOR1)", () => {
     expect((await sendStationMoves(conveyor.port, other)).kind).toBe("failed")
     expect(conveyor.port.due()).toHaveLength(1)
   })
+
+  it("ITEM1: sends the other takes' moves past one home fails at, whose later move waits for it", async () => {
+    const conveyor = conveyorWith(["x1", "x2"])
+    conveyor.move({
+      take: "x1",
+      from: "cooking",
+      seq: 1,
+      to: "ready-for-pickup",
+      labels: ["keep"],
+    })
+    const sent: Sent = []
+    expect(
+      await sendStationMoves(conveyor.port, home({ x1: 500 }, sent))
+    ).toMatchObject({ kind: "failed" })
+    expect(sent.map(([, path]) => path)).toEqual([
+      "/voice-notes/x1/station",
+      "/voice-notes/x2/station",
+    ])
+    expect(conveyor.port.due().map(({ take, seq }) => [take, seq])).toEqual([
+      ["x1", 0],
+      ["x1", 1],
+    ])
+  })
 })

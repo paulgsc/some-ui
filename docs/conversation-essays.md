@@ -140,6 +140,9 @@ quotes.
   card, footage included) and in a line that asks with nothing else on screen, and is gone at
   every card or picture (a question asked over one too) and in every other line, so nothing covers what the owner acts on (C2673). A
   guide with no card keeps its cast throughout.
+- **Mochi hides behind a cover for the owner's own takes only in sports:** the tackling dummy
+  (C1674), when the episode says `genre: "playoff-delta"`. No other genre has a cover, nor has
+  an episode that names none (C1675, C2960).
 - **The owner's app footage plays behind motivating moments only:** the opening, the owner's
   turns about why the app matters, and the part about the app as a whole. Footage comes from
   `podcast/backgrounds` on Drive: its `index.json` (schema `podcast.backgrounds/1`,

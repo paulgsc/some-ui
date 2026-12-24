@@ -9,13 +9,19 @@
  */
 import type { JSX } from "react"
 import { MemoryRouted } from "@/test-support/memory-routed"
+import type { HomeWord } from "@some-ui/core-utils"
 import { createRootRoute } from "@tanstack/react-router"
 
 import { INITIAL_KEPT } from "@/lib/home-link/kept-model"
 import type { LaneFacts } from "@/lib/home-link/words"
 import { laneView, WORDS } from "@/lib/home-link/words"
 import { LANE_WAYS } from "@/lib/my-data/lane-ways"
-import type { EveryNote, HomeReading, PhoneNote } from "@/lib/my-data/model"
+import type {
+  EveryNote,
+  HomeReading,
+  PhoneNote,
+  PhoneRead,
+} from "@/lib/my-data/model"
 import { kindOf, KINDS, overviewOf } from "@/lib/my-data/model"
 import type { RecordReading } from "@/lib/my-data/record"
 import { RECORD_KINDS } from "@/lib/my-data/record"
@@ -117,13 +123,30 @@ const FEWER = {
   },
 } satisfies HomeReading
 
+/** Each word of home's, the longest reason among them. */
+const PHONE_WORDS: ReadonlyArray<HomeWord> = [
+  { says: "going" },
+  { says: "not-yet", until: "paired" },
+  {
+    says: "refused",
+    because: "home couldn't read what it's about.",
+  },
+  { says: "has", since: null },
+  { says: "unread" },
+]
+
 const PHONE: ReadonlyArray<PhoneNote> = Array.from({ length: 6 }, (_, i) => ({
   id: `phone-${i}`,
   of: "studio",
   at: new Date(Date.UTC(2026, 10, 1, 21, 12) - i * 60_000).toISOString(),
   bytes: 999_999,
-  place: i % 2 === 0 ? ("going" as const) : ("phone" as const),
+  word: PHONE_WORDS[i % PHONE_WORDS.length],
+  keeps: "leaving" as const,
 }))
+const READ_HERE: PhoneRead = {
+  notes: PHONE,
+  unread: [],
+}
 
 /** Home holding many of every kind kept for good. */
 const RECORD: RecordReading = {
@@ -181,14 +204,15 @@ const ROOM: PhoneRoom = {
         {
           notes: KINDS.flatMap((of, i) =>
             (i === 0
-              ? (["home"] as const)
-              : (["phone", "going", "refused", "home", "unknown"] as const)
-            ).map((place) => ({
-              id: `${of}-${place}`,
+              ? PHONE_WORDS.filter(({ says }) => says === "has")
+              : PHONE_WORDS
+            ).map((word) => ({
+              id: `${of}-${word.says}`,
               of,
               at: "2026-11-01T21:12:00.000Z",
               bytes: 1_234_567 / (i + 1),
-              place,
+              word,
+              keeps: "leaving" as const,
             }))
           ),
           unread: ["studio", "soundbite"],
@@ -235,15 +259,20 @@ const keptOnHome = (facts: LaneFacts): (() => JSX.Element) =>
 
 export const MY_DATA_FIXTURES = {
   "my-data": routed(() => (
-    <MyDataOverview overview={overviewOf(HOME, PHONE, NOW)} record={RECORD} />
+    <MyDataOverview
+      overview={overviewOf(HOME, READ_HERE, NOW)}
+      record={RECORD}
+    />
   )),
   "my-data-unpaired": routed(() => (
-    <MyDataOverview overview={overviewOf({ kind: "unpaired" }, PHONE, NOW)} />
+    <MyDataOverview
+      overview={overviewOf({ kind: "unpaired" }, READ_HERE, NOW)}
+    />
   )),
   "my-data-kind": routed(() => (
     <MyDataRecordings
       onBy={noop}
-      view={kindOf("studio", "studio", HOME, PHONE, NOW, ABOUT)}
+      view={kindOf("studio", "studio", HOME, READ_HERE, NOW, ABOUT)}
       playing="phone-0"
       unread={[]}
       onPlay={noop}
@@ -255,7 +284,7 @@ export const MY_DATA_FIXTURES = {
     <MyDataRecordings
       onBy={noop}
       shows={{ filter: "onHome" }}
-      view={kindOf(null, null, FEWER, PHONE, NOW, ABOUT, EVERY)}
+      view={kindOf(null, null, FEWER, READ_HERE, NOW, ABOUT, EVERY)}
       playing={null}
       unread={[]}
       onPlay={noop}

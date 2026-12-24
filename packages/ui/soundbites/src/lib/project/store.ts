@@ -17,7 +17,7 @@
  * with the write that marks its take off the phone, which `isAppendOnly`
  * checks. Nothing here expires.
  */
-import { isRecord } from "@some-ui/core-utils"
+import { canonicalJson, isRecord } from "@some-ui/core-utils"
 import { bytesBesides, done, result, withRoom } from "@some-ui/voice-capture"
 import type { Row } from "@soundbites/lib/journal/carry"
 import { letGo, planCarry } from "@soundbites/lib/journal/carry"
@@ -122,8 +122,13 @@ export type ProjectStore = {
   carryJournal: (at: string) => Promise<Carried>
   /** Keeps how a sitting went, once: a second answer for it is refused. */
   report: (friction: Friction) => Promise<void>
-  /** Every sitting's answer kept, for home (ST9). */
+  /** Every sitting's answer still on the phone, for home (ST9). */
   friction: () => Promise<Array<Friction>>
+  /**
+   * Lets go of each of `answers`, which home holds, still kept as it is
+   * there: a mark takes its place, so its sitting is never answered twice.
+   */
+  letGoFriction: (answers: ReadonlyArray<Friction>) => Promise<void>
   /** Keeps what a screen that had gone away couldn't keep, for the next to say. */
   remember: (notice: string) => Promise<void>
   /** What `remember` kept, oldest first; reading lets none of it go. */
@@ -175,7 +180,26 @@ function isProject(row: unknown): row is Project {
   )
 }
 
-/** A row `report` wrote, as kept; null for anything else. */
+/** The key an answer is kept under: its sitting's. */
+const frictionKey = ({ project, sitting }: Friction): string =>
+  `${project}:${sitting}`
+
+/**
+ * What is left of `row` once home holds `answer`: its key alone, so `report`
+ * still refuses a second answer for the sitting and `frictionOf` reads none.
+ * Null, leaving the row as it is, when it isn't that very answer.
+ */
+export function leftOnHome(
+  row: unknown,
+  answer: Friction
+): { readonly id: string; readonly onHome: true } | null {
+  const kept = frictionOf(row)
+  return kept !== null && canonicalJson(kept) === canonicalJson(answer)
+    ? { id: frictionKey(answer), onHome: true }
+    : null
+}
+
+/** A row `report` wrote, as kept; null for anything else, a mark included. */
 export function frictionOf(row: unknown): Friction | null {
   if (!isRecord(row)) return null
   const { project, sitting, at, went, gotInTheWay, shot } = row
@@ -395,10 +419,25 @@ export function indexedDbProjectStore(): ProjectStore {
       await writing([FRICTION], async (tx) => {
         await result(
           tx.objectStore(FRICTION).add({
-            id: `${friction.project}:${friction.sitting}`,
+            id: frictionKey(friction),
             ...friction,
           })
         )
+      })
+    },
+
+    async letGoFriction(answers): Promise<void> {
+      await writing([FRICTION], async (tx) => {
+        const store = tx.objectStore(FRICTION)
+        let left = false
+        for (const answer of answers) {
+          const row: unknown = await result(store.get(frictionKey(answer)))
+          const mark = leftOnHome(row, answer)
+          if (mark === null) continue
+          store.put(mark)
+          left = true
+        }
+        return left
       })
     },
 

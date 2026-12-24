@@ -41,7 +41,6 @@ import { basename, dirname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { logLineProblem, MOST_LOG_LINES } from "@some-ui/burn-ins"
 import { assertNever } from "@some-ui/core-utils"
-import type { HostCharacter } from "@some-ui/styles/brand/host"
 import {
   aligned,
   backgroundOf,
@@ -50,6 +49,7 @@ import {
   conditionTake,
   conversationCutLists,
   ConversationEventSchema,
+  castDuring,
   castFraming,
   CUTS,
   DEFAULT_CONDITIONING,
@@ -61,6 +61,7 @@ import {
   parseBackgrounds,
   pngSize,
   replayConversation,
+  SAID_BY,
   shownWords,
   silenceBefore,
   spanWords,
@@ -79,6 +80,7 @@ import type {
   CastFraming,
   ConversationTurn,
   CutList,
+  CastVoice,
   MadeTurn,
   PodcastVersion,
   Rests,
@@ -749,10 +751,10 @@ const MOCHI_EMOTIONS: ReadonlySet<string> = new Set([
   "hesitation",
 ])
 
-/** Who in the cast says a turn: the agent's sparrow is neither, unless `sp` is the owner's copy. */
-const sayerOf = (turn: Turn, copied: boolean): HostCharacter | null => {
-  if (turn.who === "sp") return copied ? "mochi" : null
-  return turn.who === "mo" ? "mochi" : "tin-owlet"
+/** Whose voice a turn is in: an `sp` line is the agent's sparrow's, unless it is the owner's copy. */
+const voiceOf = (turn: Turn, copied: boolean): CastVoice => {
+  if (turn.who === "sp") return copied ? "copy" : "other"
+  return turn.who === "mo" ? "owner" : "agent"
 }
 
 /** Whether an agent's line is a question (an owner's span shows no text to tell). */
@@ -770,11 +772,13 @@ function castOf(
   turn: Turn,
   asking: boolean,
   framing: CastFraming,
-  copied: boolean
+  copied: boolean,
+  genre: Episode["genre"]
 ): Array<BurnIn> {
   const voiceInMs = shot.voiceInMs
   const ws = shot.take?.words ?? []
-  const owner = sayerOf(turn, copied) === "mochi"
+  const voice = voiceOf(turn, copied)
+  const owner = SAID_BY[voice] === "mochi"
   // Gone in every step (a guide's card, a walk): nothing of it is drawn.
   if ([...framing.mochi, ...framing["tin-owlet"]].every((f) => f.opacity === 0))
     return []
@@ -792,31 +796,16 @@ function castOf(
   }))
   const hears = words.map(({ startMs, endMs }) => ({ startMs, endMs }))
   const heard = hears.length > 0 ? { hears } : {}
-  const mochi = owner
-    ? {
-        speaking: true,
-        emotion: asking ? "question" : "neutral",
-        words,
-        // The owner's own take is said from behind the dummy; the copy of
-        // their voice, a guide's, is timed to its words and seen saying them.
-        ...(turn.who === "mo" ? { cover: "tackling-dummy" } : {}),
-      }
-    : { speaking: false, emotion: asking ? "question" : "curious", ...heard }
-  const tin = owner
-    ? { speaking: false, emotion: "curious", ...heard }
-    : turn.who === "sp"
-      ? { speaking: false, emotion: "taciturn", ...heard }
-      : { speaking: true, emotion: asking ? "curious" : "neutral", words }
   const seed = Number(shot.id.slice(1))
-  return [
-    { character: "mochi" as const, ...mochi },
-    { character: "tin-owlet" as const, ...tin },
-  ].map((beat, k) => ({
+  return castDuring(voice, asking, genre).map((during, k) => ({
     kind: "host",
     design: "cast-v1",
     params: {
       seed: seed * 2 + k,
-      beats: framedBeats(framing[beat.character], beat),
+      beats: framedBeats(framing[during.character], {
+        ...during,
+        ...(during.speaking ? { words } : heard),
+      }),
     },
   }))
 }
@@ -999,7 +988,7 @@ async function video(
     scenes.map(({ shot, turn, asking }) =>
       framedScene(
         shot,
-        turn === undefined ? null : sayerOf(turn, copied),
+        turn === undefined ? null : SAID_BY[voiceOf(turn, copied)],
         asking
       )
     ),
@@ -1019,7 +1008,15 @@ async function video(
         ...pushOf(shot, turn),
         burnIns: [
           ...shot.burnIns,
-          ...castOf(root, shot, turn, asking, framings[i], copied),
+          ...castOf(
+            root,
+            shot,
+            turn,
+            asking,
+            framings[i],
+            copied,
+            episode.genre
+          ),
           ...(reaction === undefined || shot.layout !== "sideline-talk"
             ? []
             : [reaction]),

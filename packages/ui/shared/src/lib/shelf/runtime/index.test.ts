@@ -49,6 +49,32 @@ function shelfOf(overrides: Partial<ShelfPort> = {}): ShelfPort {
   }
 }
 
+describe("a shelf that can change elsewhere", () => {
+  it("lists again when it says so, while on screen, and stops hearing it after", async () => {
+    let tell = (): void => undefined
+    const stopped = vi.fn()
+    let items = [ITEM("a")]
+    const shelf = shelfOf({
+      list: () => Promise.resolve({ items, cap: 3 }),
+      subscribe: (listener) => {
+        tell = listener
+        return stopped
+      },
+    })
+    const list = createShelfList(shelf)
+    const stop = list.start()
+    await settled()
+    items = [ITEM("a"), ITEM("b")]
+    tell()
+    // What is listed stays on screen until the new list lands.
+    expect(list.getSnapshot().listing.status).toBe("ready")
+    await settled()
+    expect(list.getSnapshot().listing).toMatchObject({ items })
+    stop()
+    expect(stopped).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe("stepShelfList", () => {
   it("drops a removed row and marks an unreadable one, freeing the rows", () => {
     let state = stepShelfList(INITIAL_SHELF_LIST, {
@@ -150,8 +176,8 @@ describe("createShelfList", () => {
     const remove = vi.fn(() => Promise.reject(new Error("offline")))
     const runtime = started(createShelfList(shelfOf({ remove })))
     await settled()
-    runtime.remove("a")
-    runtime.remove("b")
+    runtime.remove({ key: "a", contentHash: "h" })
+    runtime.remove({ key: "b", contentHash: "h" })
     await settled()
     expect(remove).toHaveBeenCalledTimes(1)
     expect(runtime.getSnapshot().rowError).toEqual({

@@ -18,7 +18,6 @@ import type {
   Compartment,
   TakeAbout,
   TakeKind,
-  TakePlace,
   TakeStatus,
 } from "./compartments"
 import type { TakeOrder } from "./kind"
@@ -319,8 +318,6 @@ export const LIBRARY_WORDS = {
     oldest: "Oldest",
     topic: "By what it's about",
   } satisfies Record<TakeOrder, string>,
-  /** The phone's own takes, of any kind, that home doesn't list. */
-  waitsHere: "Only on this phone so far. It shows from home once home has it.",
   /** One home now holds, not in the list read before it went: it joins on a fresh read. */
   homeHasIt:
     "Home has it now. It joins home's list when the list is read again.",
@@ -339,12 +336,6 @@ export const LIBRARY_WORDS = {
   /** A take's moment in a game, said beside it: its game's page. */
   openGame: "Open its game",
   said: (recordedAt: string): string => `Said ${dayAt(recordedAt)}`,
-  /** Where a take is, on its card and its chip. */
-  place: {
-    phone: "On this phone",
-    home: "On home",
-  } satisfies Record<TakePlace, string>,
-  onHomeSince: (storedAt: string): string => `On home since ${dayAt(storedAt)}`,
   /** A topic opened by a link that didn't name it. */
   picked: "What you picked",
   /** The way from a note's take to its episode, at the moment it was left. */

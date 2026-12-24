@@ -66,7 +66,7 @@ type HomeStateStory = "HS3" | "HS5"
 type HomeRead =
   /** Kept on the phone beside its own, only what it lacks (`./home-copy`), and read where `at` names. */
   | { readonly by: "copy"; readonly route: HomeRoute; readonly at: string }
-  /** Read in the lane's own exchange and merged into the phone's record. */
+  /** Read in the lane's own exchange, and merged into the phone's record or kept as a copy beside it (`keeps.cache`). */
   | { readonly by: "exchange"; readonly route: HomeRoute; readonly at: string }
   /** Read each time the screen that shows it opens, which shows home's. */
   | { readonly by: "screen"; readonly route: HomeRoute; readonly at: string }
@@ -232,20 +232,20 @@ export const HOME_KINDS = {
     shape: "log",
     writes: ["PUT /feeds/:feed/notes/:id"],
     read: {
-      by: "screen",
+      by: "copy",
       route: "GET /feeds/:feed/notes",
-      at: "apps/www/src/lib/home-link/episode-notes-read.ts",
+      at: "apps/www/src/lib/episode-feedback/home-notes.ts",
     },
     stays: null,
     keeps: {
       own: {
         by: "all",
         waits:
-          "Feedback lists this phone's notes and reads only when home stored each (#4269).",
+          "Home's answer shows every note (#4269); letting go of one home answered it holds is #4277's next step for it.",
         loses:
-          "The page's older notes, and which note a spoken take was said for.",
+          "Away from home, the notes past the copy's bytes, and which note a spoken take was said for.",
       },
-      cache: null,
+      cache: "episodeNotes",
     },
   },
   feedVideos: {
@@ -379,10 +379,10 @@ export const HOME_KINDS = {
       own: {
         by: "all",
         waits:
-          "Nothing but the letting go: home gives a week's spans whole. One home refused stays.",
-        loses: "The week's time away from home.",
+          "Home's hourly second copy, and a read of a week no longer open, whose spans no run asks for. One home refused stays.",
+        loses: "The time of a week home hasn't given this phone.",
       },
-      cache: null,
+      cache: "workWeeks",
     },
   },
   rustWeekSends: {
@@ -444,7 +444,7 @@ export const HOME_KINDS = {
       own: {
         by: "all",
         waits:
-          "A session this phone sent and no longer holds is left out of its own list, and its reflections and stops name it by this phone's id, which home doesn't keep.",
+          "A session this phone sent and no longer holds is left out of its own list, and its reflections name it by this phone's id, which home doesn't keep.",
         loses:
           "The session from its own list, and its reflections' place beside it.",
       },
@@ -455,19 +455,20 @@ export const HOME_KINDS = {
     shape: "doc",
     writes: ["PUT /shelf/:activity/:key", "DELETE /shelf/:activity/:key"],
     read: {
-      by: "later",
-      story: "HS3",
+      by: "copy",
       route: "GET /shelf/:activity",
-      gap: "What another phone kept to study again.",
+      at: "apps/www/src/lib/shelf-home/index.ts",
+      // Korean's: no phone screen keeps a LeetType round.
     },
     stays: null,
     keeps: {
       own: {
-        by: "all",
-        waits: "Home's shelf isn't read yet, nor told of a removal (#4235).",
-        loses: "A lesson kept to study again, away from home.",
+        by: "unsent",
+        proof: ["apps/www/src/lib/shelf-home/__tests__/two-phones.test.ts"],
       },
-      cache: null,
+      // The list; the bodies are in the phone's database, twenty at most
+      // (`device-backend/shelf-cache`).
+      cache: "shelf",
     },
   },
   korean: {
@@ -477,14 +478,16 @@ export const HOME_KINDS = {
       by: "later",
       story: "HS3",
       route: "GET /korean/:kind",
-      gap: "Korean's word sets, paces, tallies and lens entries kept on another phone (KH4, #2104).",
+      // Its word sets are the lesson's own look (KH4), and its paces and tally
+      // join the phone's in the lane's exchange (`./korean-record`, KPT1).
+      gap: "Lens entries answered on another phone, and the practice record, the unfinished set and the last answers, which each phone sends under one name (#4218).",
     },
     stays: null,
     keeps: {
       own: {
         by: "all",
         waits:
-          "Home isn't told of a cleared tally or a dropped pace, so reading it back would restore them; and two phones write one practice record.",
+          "The phone's paces and marks are its one copy of both phones', home's joined in (KPT1), so letting any go needs a bounded copy of home's that still answers for a word or a sentence; and two phones write one practice record (#4218).",
         loses:
           "A word's pace and a sentence's marks, which then read as new. Word sets (C2416) and lens entries (#2180) already leave at their caps once home holds them.",
       },
@@ -543,12 +546,12 @@ export const HOME_KINDS = {
       route: "GET /studio/friction",
       why: "No screen shows how a sitting went: Studio asks once as it closes, and the answer is for home.",
     },
-    stays: null,
+    stays:
+      "That a sitting was answered, by its key alone, so the phone keeps no second answer for it.",
     keeps: {
       own: {
-        by: "all",
-        waits: "Nothing but the letting go: no screen shows one.",
-        loses: "The guard against asking twice how a sitting went.",
+        by: "unsent",
+        proof: ["apps/www/src/lib/home-link/__tests__/studio-log.test.ts"],
       },
       cache: null,
     },
@@ -633,6 +636,31 @@ export const HOME_KINDS = {
         loses: "Which lessons were opened, so one would show as new.",
       },
       cache: null,
+    },
+  },
+  // Its cache is bounded by the sessions on this phone, whose notes stay with
+  // them (their own `all`, until #4363), the newest few beside, and the
+  // counts of a session home gave this phone no id for (C2927).
+  sessionNotes: {
+    // Each version is kept, but a note's last is its state.
+    shape: "doc",
+    writes: ["PUT /session-notes/:kind/:key"],
+    read: {
+      by: "later",
+      story: "HS5",
+      route: "GET /session-notes/:kind",
+      gap: "When and why a session on another phone was stopped, and how often it was opened.",
+    },
+    stays:
+      "A stop still open, and the counts of a session neither finished nor cut short. The route takes the one-tap answers too, which stay here (LA16).",
+    keeps: {
+      own: {
+        by: "unsent",
+        proof: ["apps/www/src/lib/home-link/__tests__/session-notes.test.ts"],
+      },
+      cache: {
+        at: ["apps/www/src/lib/session-stop/index.ts"],
+      },
     },
   },
   studyNotes: {

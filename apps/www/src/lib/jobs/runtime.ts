@@ -176,6 +176,11 @@ export type JobsRuntime = {
    * next refusal, though it says the same, is said again.
    */
   dismissProblem: () => void
+  /**
+   * Home said which version it runs (RFA1): what another one refused is sent
+   * again with the next exchange.
+   */
+  homeIs: (version: string) => void
   /** The record one exchange with home reads and answers (`./home`). */
   keeping: JobsRecordPort
 }
@@ -423,6 +428,10 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
   }
 
   return {
+    // Bookkeeping nobody asked for: quiet.
+    homeIs(version): void {
+      commit({ type: "home-is", version }, true)
+    },
     keeping: {
       state: () => state,
       answered(held, refused): void {

@@ -5,9 +5,9 @@
  * first; one home holds exactly as sent leaves the phone, and nothing else
  * does.
  */
-import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
+import type { HomeAnswer, HomeCall, HomeExchanged } from "@some-ui/core-utils"
 import { isRecord } from "@some-ui/core-utils"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { AppEvent } from "@/lib/app-events"
 import {
@@ -17,6 +17,7 @@ import {
   recordEngagement,
 } from "@/lib/app-events"
 import { exchangeAppEvents } from "@/lib/home-link/app-events-send"
+import { readSent } from "@/lib/home-link/sent"
 import { HomeUnansweredError } from "@/lib/home-link/shelf"
 
 const event = (id: string, at: string): AppEvent => ({
@@ -61,6 +62,9 @@ function home(answer: (event: AppEvent) => HomeAnswer | Error): {
   return { send, puts }
 }
 
+const sendEvents = (send: HomeCall): Promise<HomeExchanged> =>
+  exchangeAppEvents(send, localStorage, "p1")
+
 const holds = (sent: AppEvent): HomeAnswer => ({
   status: 200,
   body: JSON.stringify({ change: "added", event: sent }),
@@ -70,6 +74,7 @@ const ids = (): Array<string> => appEventsWaiting().map((e) => e.id)
 
 afterEach(() => {
   letGoHeldAppEvents(new Set(ids()))
+  localStorage.clear()
 })
 
 describe("sending the app events home (TE2)", () => {
@@ -77,7 +82,7 @@ describe("sending the app events home (TE2)", () => {
     keepAppEvent(event("e1", "2026-11-03T09:00:00.000Z"))
     keepAppEvent(event("e2", "2026-11-03T09:01:00.000Z"))
     const { send, puts } = home(holds)
-    await expect(exchangeAppEvents(send)).resolves.toEqual({ kind: "synced" })
+    await expect(sendEvents(send)).resolves.toEqual({ kind: "synced" })
     expect(puts).toEqual(["/app-events/e1", "/app-events/e2"])
     expect(ids()).toEqual([])
   })
@@ -102,11 +107,11 @@ describe("sending the app events home (TE2)", () => {
       status: 200,
       body: `{"change":"added","event":{"family":"engagement","id":"g1","at":"2026-11-03T09:05:00.000Z","build":null,"kind":"passed-over","pipeline":"topik","affordance":"routine-lens","surface":"apk","offeredAt":"2026-11-03T09:00:00.000Z","ending":"took-another"}}`,
     }))
-    await expect(exchangeAppEvents(send)).resolves.toEqual({ kind: "synced" })
+    await expect(sendEvents(send)).resolves.toEqual({ kind: "synced" })
     expect(ids()).toEqual([])
   })
 
-  it("keeps one home refused or holds otherwise, and offers a refused one no more this page load", async () => {
+  it("keeps one home refused or holds otherwise, and offers a refused one no more, but to another home", async () => {
     keepAppEvent(event("refused", "2026-11-03T09:00:00.000Z"))
     keepAppEvent(event("differs", "2026-11-03T09:01:00.000Z"))
     keepAppEvent(event("held", "2026-11-03T09:02:00.000Z"))
@@ -117,23 +122,40 @@ describe("sending the app events home (TE2)", () => {
           ? holds({ ...sent, at: "2026-11-03T08:00:00.000Z" })
           : holds(sent)
     )
-    await expect(exchangeAppEvents(first.send)).resolves.toEqual({
+    await expect(sendEvents(first.send)).resolves.toEqual({
       kind: "failed",
       why: "refused",
     })
     expect(ids()).toEqual(["differs", "refused"])
     const again = home(holds)
-    await expect(exchangeAppEvents(again.send)).resolves.toEqual({
+    await expect(sendEvents(again.send)).resolves.toEqual({
       kind: "synced",
     })
     expect(again.puts).toEqual(["/app-events/differs"])
     expect(ids()).toEqual(["refused"])
+    const other = home(holds)
+    await exchangeAppEvents(other.send, localStorage, "p2")
+    expect(other.puts).toEqual(["/app-events/refused"])
+    expect(ids()).toEqual([])
+  })
+
+  it("forgets a refusal once its event has left the phone, and writes nothing where nothing moved", async () => {
+    keepAppEvent(event("gone", "2026-11-03T09:00:00.000Z"))
+    await sendEvents(home(() => ({ status: 409, body: "{}" })).send)
+    expect(readSent(localStorage, "p1").appEvents).toEqual({ gone: "refused" })
+    letGoHeldAppEvents(new Set(["gone"]))
+    await sendEvents(home(holds).send)
+    expect(readSent(localStorage, "p1").appEvents).toEqual({})
+    const wrote = vi.spyOn(Storage.prototype, "setItem")
+    await sendEvents(home(holds).send)
+    expect(wrote).not.toHaveBeenCalled()
+    wrote.mockRestore()
   })
 
   it("says home forgot this phone, and keeps everything", async () => {
     keepAppEvent(event("e1", "2026-11-03T09:00:00.000Z"))
     const { send } = home(() => ({ status: 401, body: "" }))
-    await expect(exchangeAppEvents(send)).resolves.toEqual({
+    await expect(sendEvents(send)).resolves.toEqual({
       kind: "forgotten",
     })
     expect(ids()).toEqual(["e1"])
@@ -145,9 +167,7 @@ describe("sending the app events home (TE2)", () => {
     const { send, puts } = home((sent) =>
       sent.id === "e1" ? holds(sent) : { status: 429, body: "" }
     )
-    await expect(exchangeAppEvents(send)).rejects.toBeInstanceOf(
-      HomeUnansweredError
-    )
+    await expect(sendEvents(send)).rejects.toBeInstanceOf(HomeUnansweredError)
     expect(puts).toEqual(["/app-events/e1", "/app-events/e2"])
     expect(ids()).toEqual(["e2"])
   })
@@ -158,7 +178,7 @@ describe("sending the app events home (TE2)", () => {
     const { send } = home((sent) =>
       sent.id === "e1" ? holds(sent) : new TypeError("a fault here")
     )
-    await expect(exchangeAppEvents(send)).rejects.toBeInstanceOf(TypeError)
+    await expect(sendEvents(send)).rejects.toBeInstanceOf(TypeError)
     expect(ids()).toEqual(["e2"])
   })
 })

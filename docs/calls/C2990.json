@@ -1,0 +1,19 @@
+{
+  "id": "C2990",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/mobile-shell/index.tsx"
+  ],
+  "chose": "On a phone held sideways the bar is a rail beside the page, and it stays while the page scrolls. The owner's point is a bar that doesn't interfere with seeing the page (C2988): the rail has a column of its own and covers nothing.",
+  "options": [
+    "The rail stays (chosen)",
+    "The rail leaves too, and its column stays empty",
+    "The rail leaves and the page widens into its column, which moves every line as it is read"
+  ],
+  "gray": "The owner spoke of the menu at the bottom; they didn't say what a phone held sideways does.",
+  "undo": "Drop the upright variant from AWAY in mobile-shell, and decide what the rail's column does while it is away.",
+  "refs": [
+    "#4357"
+  ]
+}

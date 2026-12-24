@@ -1,6 +1,6 @@
 /**
  * Rust Rounds' lane (RR4b, #2347; LA15): `exchangeRounds` in
- * `@some-ui/rust-rounds`'s `lib/home`, then, once the rounds are synced, the
+ * `@some-ui/rust-rounds`'s `lib/home`, then the
  * weeks home holds (`lib/weeks`, RR13 #2688), which the phone only reads
  * (`exchangeRustRounds`), then what Rust Rounds keeps that goes home for
  * good (`./rust-kept`, RR14 #2689), through the one wiring (`./lanes`).
@@ -27,7 +27,7 @@ import { usePairing } from "./index"
 import type { Lane, LaneCounts } from "./lanes"
 import { refusedAgain } from "./refused-again"
 import { exchangeRustRoundsLane, keptCounts } from "./rust-kept"
-import { spansRevision } from "./rust-spans"
+import { spansCounts, spansRevision } from "./rust-spans"
 import { fingerprintOf, heldUnder } from "./sent"
 import { onServes, servesNow } from "./serves-now"
 
@@ -77,6 +77,7 @@ export const rustRoundsLane: Lane = {
       keptGoing(browserLocalStorage, Date.now(), servesNow() === "fits"),
       heldUnder(browserLocalStorage, pairing)
     )
+    const spans = spansCounts(browserLocalStorage, pairing)
     return {
       held: {
         rounds: onHome,
@@ -84,9 +85,10 @@ export const rustRoundsLane: Lane = {
         rustPastes: kept.rustPastes,
         roundLog: kept.roundLog,
         prompts: kept.prompts,
+        workSpans: spans.held,
       },
-      refused: { rounds: refused },
-      waiting: waiting + kept.waiting,
+      refused: { rounds: refused, workSpans: spans.refused },
+      waiting: waiting + kept.waiting + spans.waiting,
       hidden: 0,
       pulled: true,
     }

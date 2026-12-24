@@ -121,6 +121,30 @@ describe("the record on this phone", () => {
   })
 })
 
+describe("the weeks read back", () => {
+  it("a week home can't give keeps none of the others, and the read ends failed", async () => {
+    const send: HomeCall = (_method, path) =>
+      Promise.resolve(
+        path.endsWith("2026-w48")
+          ? answer(500, {})
+          : answer(200, {
+              week: "2026-w47",
+              spans: [homeSpan(true)],
+              open: null,
+            })
+      )
+    const done = await exchangeWorkSpans(send, [], () => "held", [
+      "2026-w48",
+      "2026-w47",
+    ])
+    expect(done.exchanged).toEqual({
+      kind: "failed",
+      why: "the work spans: home answered 500",
+    })
+    expect(Object.keys(done.weeks)).toEqual(["2026-w47"])
+  })
+})
+
 describe("home's answers, read once", () => {
   it.each<[string, SpanEvent, HomeAnswer, string]>([
     [
@@ -223,6 +247,37 @@ describe("the exchange", () => {
     expect(done.exchanged).toEqual({ kind: "synced" })
     expect(done.weeks["2026-w47"]).toEqual([homeSpan(true)])
     expect(done.open).toBeNull()
+  })
+
+  it("reads back the week of a span another device started, once home takes the answer to it (WKT1)", async () => {
+    const run = async (
+      events: ReadonlyArray<SpanEvent>,
+      took: HomeAnswer,
+      openWeek = week(null, [])
+    ): Promise<ReadonlyArray<string>> => {
+      const { send, calls } = scripted([took, openWeek, week(null, [])])
+      await exchangeWorkSpans(
+        send,
+        events,
+        (key) => (key === eventKey(start) ? "held" : "waiting"),
+        ["2026-w48"]
+      )
+      return calls.slice(1)
+    }
+    const open = "GET /rust-work-spans?week=2026-w48"
+    const took = answer(201, { change: "added", span: homeSpan(true) })
+    expect(await run([close], took)).toEqual([
+      open,
+      "GET /rust-work-spans?week=2026-w47",
+    ])
+    // A week home can't give before it keeps it from nothing.
+    expect(await run([close], took, answer(500, {}))).toEqual([
+      open,
+      "GET /rust-work-spans?week=2026-w47",
+    ])
+    // Its start is here: the caller knows its week.
+    expect(await run([start, close], took)).toEqual([open])
+    expect(await run([close], answer(500, {}))).toEqual([open])
   })
 
   it("holds the close of a start refused for good, and says what is open", async () => {

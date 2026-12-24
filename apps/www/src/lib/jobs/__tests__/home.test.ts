@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import type { Outgoing } from "@/lib/jobs/files"
 import { decisionsFile } from "@/lib/jobs/files"
 import type { JobsRecordPort } from "@/lib/jobs/home"
-import { exchangeJobs, readDigests } from "@/lib/jobs/home"
+import { eventKeys, exchangeJobs, readDigests } from "@/lib/jobs/home"
 import type {
   HeldBrief,
   JobEvent,
@@ -316,6 +316,7 @@ describe("exchangeJobs", () => {
         { id: "e2", why: "fingerprint has three parts" },
       ],
       refusedFiles: [],
+      refusedBy: null,
       lookedAt: OPENED_AT,
       runs: [],
       notice: NO_NOTICE,
@@ -338,6 +339,113 @@ describe("exchangeJobs", () => {
         : home(holding()).send(method, path, body)
     await expect(exchangeJobs(k, send)).rejects.toThrow("stopped")
     expect(k.current.home.held).toEqual(["e1"])
+  })
+
+  it("ITEM1: sends the events behind one home fails at, which alone still waits", async () => {
+    const k = keeping(withLog)
+    const answers = holding()
+    const h = home((call) =>
+      call.path === "/jobs/events/e1"
+        ? { status: 500, body: {} }
+        : answers(call)
+    )
+    expect(await exchangeJobs(k, h.send)).toEqual({
+      kind: "failed",
+      why: "an event: home answered 500",
+    })
+    expect(k.current.home.held).toEqual(["e2", "e3"])
+  })
+
+  it.each([
+    ["answers 500 for", 500],
+    ["never answers for", null],
+  ])(
+    "ITEM1: an answer never goes before the outcome it answers, which home %s once, so home never refuses it",
+    async (_, status) => {
+      // e3 is a reply the phone recorded.
+      const k = keeping(
+        step(withLog, {
+          type: "record",
+          event: {
+            type: "answered",
+            outcomeId: "e3",
+            answer: "done",
+          },
+          stamp: { id: "a1", at: "2026-10-19T10:00:00.000Z" },
+        })
+      )
+      expect(homeOutbox(k.current).map(({ id }) => id)).toContain("a1")
+      const holds = new Set<string>()
+      let trouble = true
+      const answers = holding()
+      const h = home((call) => {
+        const id = /^\/jobs\/events\/(.+)$/.exec(call.path)?.[1]
+        if (id === undefined) return answers(call)
+        if (id === "e3" && trouble) {
+          trouble = false
+          if (status === null) throw new Error("no answer")
+          return { status, body: {} }
+        }
+        // As home does: an answer to an outcome it lacks is refused.
+        if (id === "a1" && !holds.has("e3")) return { status: 422, body: {} }
+        holds.add(id)
+        return answers(call)
+      })
+      const run = async (): Promise<unknown> =>
+        exchangeJobs(k, h.send).catch(() => null)
+      await run()
+      expect(h.calls.map(({ path }) => path)).not.toContain("/jobs/events/a1")
+      await run()
+      expect(k.current.home.refused).toEqual([])
+      expect([...holds].sort()).toEqual(["a1", "e1", "e2", "e3"])
+    }
+  )
+
+  it("keeps what one moment recorded in order, and an arrival behind its share", () => {
+    const at = "2026-10-19T09:00:00.000Z"
+    const e1 = { type: "taken" as const, ...ref() }
+    const later = { ...e1, id: "x2", at: "2026-10-20T09:00:00.000Z" }
+    const arrived: JobEvent = {
+      id: "x4",
+      at: "2026-10-21T09:00:00.000Z",
+      type: "arrived",
+      shareId: "x1",
+    }
+    expect([
+      ...eventKeys([
+        { ...e1, id: "x0", at },
+        { ...e1, id: "x1", at },
+        later,
+        arrived,
+      ]),
+    ]).toEqual([
+      ["x0", "x0"],
+      ["x1", "x0"],
+      ["x2", "x2"],
+      ["x4", "x0"],
+    ])
+  })
+
+  it("keeps an answer behind both the outcome it answers and what the same moment recorded before it", () => {
+    const at = "2026-10-20T09:00:00.000Z"
+    const [, , outcome] = withLog.log
+    if (outcome.type !== "outcome") throw new Error("the fixture changed shape")
+    const taken = { type: "taken" as const, ...ref() }
+    const answered: JobEvent = {
+      id: "a1",
+      at,
+      type: "answered",
+      outcomeId: outcome.id,
+      answer: "done",
+    }
+    expect([
+      ...eventKeys([
+        outcome,
+        { ...taken, id: "x1", at },
+        { ...taken, id: "x2", at },
+        answered,
+      ]),
+    ]).toEqual(["e3", "x1", "x2", "a1"].map((id) => [id, "e3"]))
   })
 
   it("ends on a 401, and on an answer it can't read", async () => {
@@ -1202,6 +1310,18 @@ describe("exchangeJobs, the notice home is owed", () => {
     expect(notices(again.calls)).toEqual([])
   })
 
+  it("STEP1: a notice home fails at holds back neither the runs, the digests nor the briefs", async () => {
+    const h = home(answering(500))
+    const ended = await exchangeJobs(keeping(wanting("t1", null)), h.send)
+    expect(ended.kind).toBe("failed")
+    const paths = h.calls.map((c) => c.path.split("?")[0])
+    expect(paths.slice(-3)).toEqual([
+      "/jobs/runs",
+      "/jobs/digests",
+      "/jobs/briefs",
+    ])
+  })
+
   it("files the reply's notice by its kind, and takes it back by its kind while the run's stays", async () => {
     const k = keeping(noticing("t1", { run: ON("t1"), reply: ON(null) }))
     const h = home(answering(200))
@@ -1507,6 +1627,34 @@ describe("exchangeJobs, filing decisions and scouts with home", () => {
     expect(arrived).toMatchObject({ type: "arrived", shareId: shared.id })
     expect(decisionsToday(k.current, "decisions")).toBeNull()
   })
+
+  it.each([
+    ["PUT /jobs/events/e1", true],
+    ["GET /jobs", false],
+    ["PUT /jobs/files/decisions-2026-10-20.json", true],
+    ["GET /jobs/runs", true],
+    ["GET /jobs/digests?after=2026-10-18", true],
+    ["GET /jobs/briefs", true],
+  ])(
+    "STEP1: home failing at %s holds back no other step, but no file goes before home's whole record is read (JR1)",
+    async (fails, files) => {
+      const k = keeping(withLog, decisionsToday)
+      const answers = filing()
+      const h = home((call) =>
+        `${call.method} ${call.path}` === fails
+          ? { status: 500, body: {} }
+          : answers(call)
+      )
+      expect((await exchangeJobs(k, h.send)).kind).toBe("failed")
+      const asked = h.calls.map((c) => `${c.method} ${c.path}`)
+      expect(asked).toContain("GET /jobs")
+      expect(asked).toContain("GET /jobs/runs")
+      expect(asked).toContain("GET /jobs/briefs")
+      expect(asked.includes("PUT /jobs/files/decisions-2026-10-20.json")).toBe(
+        files
+      )
+    }
+  )
 
   it("files a decisions file that names a voice note, by its id alone", async () => {
     const said = step(opened, {

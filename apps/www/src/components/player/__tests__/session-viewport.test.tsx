@@ -9,8 +9,8 @@ import type { JSX } from "react"
 import { withQueryClient } from "@/test-support/query-client"
 import { sessionRecord } from "@/test-support/session-record"
 import type * as ReactHooks from "@some-ui/react-hooks"
-import { act, cleanup, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { act, render, screen } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
 
 import type * as Orchestrator from "@/lib/orchestrator"
 import { useSessionKey, useSuspended } from "@/lib/orchestrator"
@@ -46,8 +46,6 @@ const Context = (): JSX.Element => (
     {`${useSessionKey() ?? "none"}/${String(useSuspended())}`}
   </output>
 )
-
-afterEach(cleanup)
 
 describe("SessionViewport and the session context", () => {
   it("releases the session and the editor when it unmounts mid-edit", () => {
