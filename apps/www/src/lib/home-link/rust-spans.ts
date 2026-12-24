@@ -37,7 +37,7 @@ import type { Sent } from "./sent"
 import { readSent, rememberSent, heldUnder } from "./sent"
 import { homeWeekIn, keepHomeWeeks } from "./work-weeks-copy"
 
-/** The most weeks one run reads back. */
+/** The most weeks one run asks for by itself (`exchangeWorkSpans` adds that of a span answered here). */
 const WEEK_READS = 3
 
 let heardOpen: OpenSpan | null | undefined
