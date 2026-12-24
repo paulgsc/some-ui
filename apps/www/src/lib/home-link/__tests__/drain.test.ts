@@ -462,6 +462,26 @@ describe("the drain's LeetType and Studio parts", () => {
     expect(copies).toEqual(["s1", "s2", "s1"])
   })
 
+  it("STEP1: sends the sessions, the shelf and LeetType though home fails at a removal, and says so", async () => {
+    const h = fullHome()
+    const { ports, copies } = setup({
+      kept: [KEPT[0]],
+      log: () => Promise.resolve([leetypeSession("a")]),
+    })
+    await expect(
+      drainHome(h.send, {
+        ...ports,
+        sendRemovals: (_send, report) => {
+          report.other += 1
+          return Promise.resolve()
+        },
+      })
+    ).resolves.toEqual({ kind: "failed", why: "refused" })
+    expect(copies).toEqual([["s1"], ["s2"]])
+    expect(h.calls.some(([, path]) => path.startsWith("/shelf/"))).toBe(true)
+    expect(logPuts(h.calls)).not.toEqual([])
+  })
+
   it("sends no LeetType when the shelf ended forgotten or unreachable", async () => {
     for (const answer of [{ status: 401, body: "" }, noAnswer()]) {
       const { ports, send } = setup({
