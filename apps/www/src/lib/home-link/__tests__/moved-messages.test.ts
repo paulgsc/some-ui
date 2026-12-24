@@ -10,7 +10,6 @@ import { movedWorld } from "@/test-support/moved-world"
 import { expect, it } from "vitest"
 
 import { kindsWrittenBy } from "@/lib/home-link/kinds-written"
-import { linkAfterClose } from "@/lib/home-link/live-model"
 import { readMoved } from "@/lib/home-link/moved-machine"
 import { PING_MS } from "@/lib/home-link/socket-machine"
 
@@ -38,27 +37,36 @@ it("knows the kinds behind the routes home names", () => {
   expect(new Set(kinds)).toEqual(new Set(["clock", "jobs", "korean"]))
 })
 
-it("does with each close what it asks: wait for an update, a pairing, or try again", () => {
-  expect(
-    Object.fromEntries(
-      messages.closes.map(({ code, reason }) => [reason, linkAfterClose(code)])
-    )
-  ).toEqual({
-    unreadable: "update",
-    version: "update",
-    unpaired: "unpaired",
-    quiet: "away",
-    "going away": "away",
-  })
-})
+it.each(messages.closes)(
+  "closed by $code $reason, tries again only where that can help",
+  async ({ code, reason }) => {
+    const world = movedWorld()
+    const phone = world.phone("one")
+    phone.moved.watch("clock", () => undefined)
+    await world.advance(1)
+    world.closes(code)
+    if (reason === "replaced") phone.back()
+    await world.advance(10 * 60_000)
+    const retries = reason === "quiet" || reason === "going away"
+    expect(world.sockets).toHaveLength(retries ? 2 : 1)
+    if (reason !== "replaced") return
+    // Not for good: the next time the app comes to the front.
+    phone.hide(true)
+    phone.hide(false)
+    await world.advance(1)
+    expect(phone.open()).toHaveLength(1)
+  }
+)
 
-it("sends what home reads", async () => {
+it("sends what home reads, at once as the socket opens and then each PING_MS", async () => {
   const world = movedWorld()
   world.phone("one").moved.watch("clock", () => undefined)
-  await world.advance(PING_MS + 1)
-  const sent = world.sockets.flatMap((socket) => socket.sent)
-  expect(sent).not.toEqual([])
-  expect([...new Set(sent)]).toEqual(
-    messages.phone.map((said) => JSON.stringify(said))
-  )
+  const ping = messages.phone.map((said) => JSON.stringify(said))
+  const sent = (): ReadonlyArray<string> =>
+    world.sockets.flatMap((socket) => socket.sent)
+  // The first says this socket is the phone's: home then closes its others.
+  await world.advance(1)
+  expect(sent()).toEqual(ping)
+  await world.advance(PING_MS)
+  expect(sent()).toEqual([...ping, ...ping])
 })

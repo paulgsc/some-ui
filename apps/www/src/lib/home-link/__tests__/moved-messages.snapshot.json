@@ -17,6 +17,10 @@
       "reason": "quiet"
     },
     {
+      "code": 4409,
+      "reason": "replaced"
+    },
+    {
       "code": 1001,
       "reason": "going away"
     }

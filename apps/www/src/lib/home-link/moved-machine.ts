@@ -26,6 +26,7 @@ const SLOWEST_RETRY_MS = 5 * 60_000
 
 const MOVED: SocketKind = {
   path: "/ws/moved",
+  replaced: 4409,
   // 1 s, doubling. The link tells the machine when home is back (AW1).
   retryMs: (attempt) =>
     Math.min(SLOWEST_RETRY_MS, 1_000 * 2 ** Math.min(attempt, 9)),

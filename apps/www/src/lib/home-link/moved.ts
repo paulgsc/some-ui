@@ -10,7 +10,8 @@
  *
  * - **One socket, whatever is open.** Every screen's watch shares it; it
  *   closes as the last goes, in the background, unpaired, and while the link
- *   holds the phone away from home (LA21).
+ *   holds the phone away from home (LA21). Home keeps one a phone too: it
+ *   closes an older one as a newer opens (`4409`), and that one stays closed.
  * - **At most one read each `EVERY_MS` for a watch.** The other phone
  *   sending a long backlog is told as it goes, and this phone's requests
  *   share one pace (`./pace`); what moved meanwhile is read once at the end

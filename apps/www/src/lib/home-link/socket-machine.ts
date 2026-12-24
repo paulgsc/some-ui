@@ -71,6 +71,12 @@ export const IDLE_SOCKET: SocketState = {
 export type SocketKind = {
   readonly path: string
   readonly retryMs: (attempt: number) => number
+  /**
+   * The code home closes with when this phone opened a newer one: opened
+   * again at once, each would close the other in turn. Absent where home
+   * lets a phone hold several.
+   */
+  readonly replaced?: number
 }
 
 export type SocketTimer = "quiet" | "ping" | "retry"
@@ -196,6 +202,9 @@ function closed<S extends SocketState>(
   code: number,
   kind: SocketKind
 ): SocketStep<S> {
+  // Another opens as the app comes to the front, a hold ends, the pairing
+  // changes, or a screen watches after none did.
+  if (code === kind.replaced) return endSocket(state, "asking")
   const link = linkAfterClose(code)
   const ended = endSocket(state, link)
   if (!triesAgain(link) || state.hidden || !state.watched || state.held)

@@ -37,6 +37,8 @@ export type MovedWorld = {
   readonly wrote: (by: string, route: string) => void
   /** Home says `text` on every open socket. */
   readonly says: (text: string) => void
+  /** Home closes every open socket with `code`. */
+  readonly closes: (code: number) => void
   /** Whether home answers a handshake. */
   readonly reachable: (is: boolean) => void
   readonly phone: (name: string, over?: Partial<MovedPorts>) => PhoneSocket
@@ -73,6 +75,12 @@ export function movedWorld(): MovedWorld {
         JSON.stringify({ type: "moved", v: 1, routes: [route] }),
         open().filter((s) => s.phone !== by)
       ),
+    closes: (code): void => {
+      for (const socket of open()) {
+        socket.closed = true
+        socket.on.closed(code)
+      }
+    },
     reachable: (is): void => {
       isUp = is
       if (is) return
