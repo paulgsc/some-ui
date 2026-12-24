@@ -12,12 +12,12 @@ import {
   DECISIONS_NAME,
   DRIVE_LINK,
   EVENT_ID,
-  FINGERPRINT,
   isCalendarDay,
   isCount,
   isInstant,
   isLine,
   isRecord,
+  LINE_BREAK,
   SHA256_HEX,
   shapeRefusal,
   WEEK_ID,
@@ -114,12 +114,17 @@ const matches =
     typeof value === "string" && shape.test(value)
 /** An event's id. */
 const isId = matches(EVENT_ID)
-const isFingerprint = matches(FINGERPRINT)
 /** `IdSchema` in job-desk: a pick's id within its digest. */
 const isPickId = matches(/^[a-z0-9][a-z0-9-]{2,40}$/)
 /** Most characters of a posting's company, title or place; home sends no posting with a longer one. */
 const POSTING_PART_MAX = 300
-const isPostingPart: Holds = (value) => isLine(value, POSTING_PART_MAX)
+const isPostingPart: Holds = (value) =>
+  isLine(value, POSTING_PART_MAX) && !LINE_BREAK.test(value)
+/** `fingerprint()` in job-desk: a posting's three parts, each held as they are. */
+const isFingerprint: Holds = (value) => {
+  const parts = typeof value === "string" ? value.split("|") : []
+  return parts.length === 3 && parts.every(isPostingPart)
+}
 const isOneOf = (...words: ReadonlyArray<string | number>): Holds => {
   const known: ReadonlySet<unknown> = new Set(words)
   return (value) => known.has(value)
@@ -229,8 +234,9 @@ const APPLICATION_PARTS = [
  * applied to in the last 150 days and how each went, as home works it out
  * from every decisions file it holds. Each entry is exactly its keys: an id,
  * a name or a posting's part held to its shape, a day, a number, or a word of
- * a closed set. None is a place for the owner's words (a note, a reason, a
- * debrief's `what`).
+ * a closed set. The only text it takes is a posting's company, title and
+ * place, and no key is for the owner's words (a note, a reason, a debrief's
+ * `what`).
  */
 function applicationsRefusal(value: unknown): string | null {
   if (!isRecord(value)) return "applications must be an object"

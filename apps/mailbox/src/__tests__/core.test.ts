@@ -1822,6 +1822,15 @@ describe("home's indexes", () => {
       ],
       ["outcomes", outcome, { id: "Dana said" }],
       ["outcomes", outcome, { fingerprint: "Dana said" }],
+      ["outcomes", outcome, { fingerprint: "acme|dana said\nto call|remote" }],
+      ["outcomes", outcome, { fingerprint: "acme| engineer|remote" }],
+      ["outcomes", outcome, { fingerprint: "acme|dana\u2028said|remote" }],
+      ["picks", pick, { fingerprint: "acme|engineer|remote|dana said" }],
+      [
+        "picks",
+        pick,
+        { fingerprint: `acme|${"dana said ".repeat(30)}so|remote` },
+      ],
       ["answers", answer, { id: "Dana said" }],
       ["answers", answer, { outcomeId: "Dana said" }],
       ["answers", answer, { at: "2026-11-05" }],
@@ -1833,6 +1842,14 @@ describe("home's indexes", () => {
     ] as const)("holds %s to its shape: %#", async (part, entry, wrong) => {
       const value = { ...applications, [part]: [{ ...entry, ...wrong }] }
       expect((await asked(value))[0]).toBe(422)
+    })
+
+    it("takes a fingerprint whose three parts are each as long as a posting's may be", async () => {
+      const part = `${"ab ".repeat(99)}abc`
+      const fingerprint = [part, part, part].join("|")
+      expect(part).toHaveLength(300)
+      const value = { ...applications, picks: [{ ...pick, fingerprint }] }
+      expect((await asked(value))[0]).toBe(201)
     })
   })
 
