@@ -17,7 +17,8 @@
  * - **What was cached under another pairing** is this one's where this home
  *   lists it, and the phone's own again where it doesn't: sent, unless this
  *   phone remembers that same home and account holding it (MP1), which has
- *   let it go since.
+ *   let it go since. Where the phone's own twenty are full, it waits in the
+ *   cache and goes back as room frees.
  * - **What another phone kept** is then read, once each, and cached. A body
  *   that isn't what the list says, or there is no room for, is left on home
  *   and not asked for again until a screen next opens the shelf.
@@ -86,6 +87,8 @@ export function createSettler({
         !isLeaving(item, under)
       )
         await cache.take(under, item)
+    // What just moved may have made room for one waiting.
+    await cache.adopt(under, holds)
   }
 
   const readBodies = async (

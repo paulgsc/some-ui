@@ -69,7 +69,8 @@
  *   that same home and account before, which was let go there and stays here
  *   unshown. So one the other phone had kept, and removed meanwhile, comes
  *   back. One cached under the old pairing, whose name the owner has kept
- *   something else under since, waits unshown while that is kept. A body
+ *   something else under since, waits unshown while that is kept; so does
+ *   one the phone's own twenty have no room for, and the shelf says how many. A body
  *   there is no room for, and one of a name this phone still has a row of
  *   its own under that home let go of, shows but plays only with home in
  *   reach.
@@ -219,6 +220,8 @@ export function shelfWithHome(ports: ShelfPorts): ShelfPort {
     /** What the phone keeps that home hasn't answered for, or let go of. */
     readonly items: ReadonlyArray<ShelfItem>
     readonly cap: number
+    /** How many cached under another pairing wait for room on the phone's own. */
+    readonly waiting: number
     readonly view: ReturnType<typeof shelfView>
   }> => {
     const under = await ports.pairing()
@@ -238,21 +241,28 @@ export function shelfWithHome(ports: ShelfPorts): ShelfPort {
           !removed.some((removal) => isRemoved(removal, item))
       ),
     ]
+    const others =
+      under === null || items.length < cap
+        ? []
+        : await ports.cache.waiting(under)
+    const has = new Set(mine.map(({ key }) => key))
     return {
       under,
       items,
       cap,
+      waiting: new Set(others.filter((key) => !has.has(key))).size,
       view: shelfView(mine, copy.docs(), removed),
     }
   }
   return {
     list: async (): ReturnType<ShelfPort["list"]> => {
-      const { cap, view } = await look()
+      const { cap, view, waiting } = await look()
       return {
         items: [...view.own, ...view.home].sort((a, b) =>
           a.savedAt.localeCompare(b.savedAt)
         ),
         cap,
+        ...(waiting === 0 ? {} : { waiting }),
       }
     },
     read: async (key): Promise<unknown> => {

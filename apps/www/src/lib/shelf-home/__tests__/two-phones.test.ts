@@ -468,6 +468,60 @@ describe("HS8: the phone keeps what home doesn't hold, and a cache of what it do
     expect(await again.shelf.read("cafe")).toEqual({})
   })
 
+  it("never holds more than twenty of its own: what a new pairing's home lacks waits, and each comes back as room frees", async () => {
+    const twenty = (of: string): Array<string> =>
+      Array.from({ length: 20 }, (_, i) => `${of}${String(i + 10)}`)
+    const [old, fresh] = [twenty("old"), twenty("new")]
+    const a = await phone("a")
+    for (const key of old) await a.shelf.keep(key, JSON.stringify([key]))
+    await settle(a)
+    expect(await a.rows()).toEqual([])
+    const out = await phone(null, a)
+    for (const key of fresh) await out.shelf.keep(key, JSON.stringify([key]))
+
+    // Paired with a home that has none of them.
+    home = await open()
+    const anew = await phone("anew", out)
+    const holds = async (): Promise<number> => {
+      const own = await anew.rows()
+      expect(own.length).toBeLessThanOrEqual(20)
+      const { db } = anew.backend.context
+      const copies = await db.all("SELECT key FROM device_shelf_copy")
+      // In one place each, and none in neither.
+      const all = [...own, ...copies.map(({ key }) => String(key))]
+      expect(new Set(all).size).toBe(all.length)
+      return all.length
+    }
+    await anew.read()
+    expect(await holds()).toBe(40)
+    expect(await anew.sees()).toEqual(fresh)
+    expect((await anew.shelf.list()).waiting).toBe(20)
+    // Two removed: the newest two waiting come back.
+    await anew.removes("new10")
+    await anew.removes("new11")
+    await anew.read()
+    expect(await holds()).toBe(38)
+    expect(await anew.sees()).toEqual([
+      ...fresh.slice(2),
+      ...["old28", "old29"],
+    ])
+    expect((await anew.shelf.list()).waiting).toBe(18)
+    // The rest once home has taken those, each as it was kept.
+    await settle(anew)
+    expect(await holds()).toBe(38)
+    expect((await anew.shelf.list()).waiting).toBeUndefined()
+    expect(await anew.sees()).toEqual([...fresh.slice(2), ...old])
+    for (const key of old) expect(await anew.shelf.read(key)).toEqual([key])
+    // Home holds twenty: the others stay the phone's own, and go as it has room.
+    await settle(anew)
+    expect(await onHome()).toHaveLength(20)
+    await anew.removes("new12")
+    await settle(anew)
+    await settle(anew)
+    expect(await holds()).toBe(37)
+    expect(await onHome()).toHaveLength(20)
+  })
+
   it("keeps nothing a newer list no longer has, whenever that list comes as a body is kept", async () => {
     for (let ticks = 0; ticks < 120; ticks += 1) {
       home = await open()

@@ -21,7 +21,13 @@ import { keepWithoutReplacing, shelfFailureOf } from ".."
 
 type Listing =
   | { status: "loading" }
-  | { status: "ready"; items: ReadonlyArray<ShelfItem>; cap: number }
+  | {
+      status: "ready"
+      items: ReadonlyArray<ShelfItem>
+      cap: number
+      /** Kept, but waiting for room to show (`ShelfPort`'s `list`). */
+      waiting?: number | undefined
+    }
   | { status: "failed"; failure: ShelfFailure }
 
 export type ShelfListState = {
@@ -35,7 +41,12 @@ export type ShelfListState = {
 }
 
 export type ShelfListEvent =
-  | { type: "listed"; items: ReadonlyArray<ShelfItem>; cap: number }
+  | {
+      type: "listed"
+      items: ReadonlyArray<ShelfItem>
+      cap: number
+      waiting?: number | undefined
+    }
   | { type: "listFailed"; failure: ShelfFailure }
   | { type: "started" }
   | { type: "relisting" }
@@ -60,7 +71,12 @@ export function stepShelfList(
     case "listed": {
       return {
         ...state,
-        listing: { status: "ready", items: event.items, cap: event.cap },
+        listing: {
+          status: "ready",
+          items: event.items,
+          cap: event.cap,
+          waiting: event.waiting,
+        },
       }
     }
     case "listFailed": {
@@ -180,8 +196,8 @@ export function createShelfList(shelf: ShelfPort): ShelfList {
     const call = ++listing
     const apply = inRun(store.run())
     shelf.list().then(
-      ({ items, cap }) => {
-        if (call === listing) apply({ type: "listed", items, cap })
+      ({ items, cap, waiting }) => {
+        if (call === listing) apply({ type: "listed", items, cap, waiting })
       },
       (error: unknown) => {
         if (call === listing)

@@ -7,9 +7,11 @@
  *
  * A cache: twenty items at most, as home's shelf is, within `CACHE_MAX_BYTES`,
  * and one the phone has no room for is left on home. Each is kept under the
- * pairing whose home listed it.
+ * pairing whose home listed it; what another pairing cached and this one's
+ * home lacks waits here too while the phone's own twenty are full.
  */
 import { DEVICE_SUBJECT } from "@/lib/device-backend/common"
+import { SHELF_CAP } from "@/lib/device-backend/handlers/shelf"
 import type { DeviceContext } from "@/lib/device-backend/router"
 import type { SqlDriver, SqlRow } from "@/lib/device-backend/sql"
 import { num, one, text } from "@/lib/device-backend/sql"
@@ -47,12 +49,16 @@ export type ShelfCache = {
   /**
    * Takes over what was cached under another pairing, once `pairing`'s home
    * has listed what it `holds`: what it does stays cached, under `pairing`;
-   * what it doesn't goes back to the phone's own, to be sent.
+   * what it doesn't goes back to the phone's own, to be sent, the newest
+   * first. The phone's own holds twenty: what has no room there waits here,
+   * and goes back at a later call, once there is some.
    */
   readonly adopt: (
     pairing: string,
     holds: (item: Item) => boolean
   ) => Promise<void>
+  /** The keys of what waits here from another pairing. */
+  readonly waiting: (pairing: string) => Promise<ReadonlyArray<string>>
   readonly body: (pairing: string, key: string) => Promise<string | null>
   /** Moves this phone's own row of `item` here, home having answered that it holds it. */
   readonly take: (pairing: string, item: Item) => Promise<void>
@@ -78,7 +84,7 @@ export function shelfCache(
     adopt: async (pairing, holds): Promise<void> => {
       const { db } = await context()
       const others = await db.all(
-        "SELECT pairing, key, content_hash, saved_at FROM device_shelf_copy WHERE pairing <> ?",
+        "SELECT pairing, key, content_hash, saved_at FROM device_shelf_copy WHERE pairing <> ? ORDER BY saved_at DESC, key",
         [pairing]
       )
       for (const row of others) {
@@ -96,7 +102,8 @@ export function shelfCache(
                     SELECT ?, ?, key, content_hash, saved_at, body FROM device_shelf_copy
                     WHERE pairing = ? AND key = ?
                       AND NOT EXISTS (SELECT 1 FROM learner_shelf WHERE subject_id = ? AND activity_id = ? AND key = ?)
-                      AND NOT EXISTS (SELECT 1 FROM device_shelf_copy WHERE pairing = ? AND key = ?)`,
+                      AND NOT EXISTS (SELECT 1 FROM device_shelf_copy WHERE pairing = ? AND key = ?)
+                      AND (SELECT COUNT(*) FROM learner_shelf WHERE subject_id = ? AND activity_id = ?) < ?`,
               params: [
                 DEVICE_SUBJECT,
                 ACTIVITY,
@@ -106,6 +113,9 @@ export function shelfCache(
                 item.key,
                 pairing,
                 item.key,
+                DEVICE_SUBJECT,
+                ACTIVITY,
+                SHELF_CAP,
               ],
             }
         await db.transaction(async () => {
@@ -117,6 +127,14 @@ export function shelfCache(
             )
         })
       }
+    },
+    waiting: async (pairing): Promise<ReadonlyArray<string>> => {
+      const { db } = await context()
+      const rows = await db.all(
+        "SELECT key FROM device_shelf_copy WHERE pairing <> ?",
+        [pairing]
+      )
+      return rows.map((row) => text(row, "key"))
     },
     body: async (pairing, key): Promise<string | null> => {
       const { db } = await context()

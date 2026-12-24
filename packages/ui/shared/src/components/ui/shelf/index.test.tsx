@@ -83,3 +83,16 @@ it("removes only the row that was tapped, and says so where it changed while ask
   expect(shelf.remove).toHaveBeenCalledWith("cafe", "h")
   expect(await screen.findByText(/cafe has changed since/)).toBeTruthy()
 })
+
+it("says how many more wait for room, and nothing where none do", async () => {
+  const shelf = shelfOf()
+  render(<KeptShelf shelf={shelf} words={WORDS} />)
+  expect(await screen.findByText("1 / 20")).toBeTruthy()
+  cleanup()
+  const full: ShelfPort = {
+    ...shelf,
+    list: async () => ({ ...(await shelf.list()), waiting: 3 }),
+  }
+  render(<KeptShelf shelf={full} words={WORDS} />)
+  expect(await screen.findByText("1 / 20, 3 waiting for room")).toBeTruthy()
+})
