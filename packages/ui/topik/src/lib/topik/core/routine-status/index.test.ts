@@ -215,6 +215,37 @@ describe("what the routine's mark says", () => {
     expect(shapeOf(held([]))).toBe("unheard")
   })
 
+  it("says why a done run may have found nothing, never that there was nothing (RB2)", () => {
+    const why =
+      "Home hadn't caught up, so any session you only spoke about waits for the next run."
+    const view = routineView(
+      held([
+        run({
+          added: [],
+          found: { reflections: 0, prompts: 0 },
+          problems: [why],
+        }),
+      ]),
+      new Set(),
+      NOW,
+      TODAY
+    )
+    expect(view.shape).toBe("rested")
+    expect(view.line).toMatch(/ and found nothing to answer\. Home hadn't/)
+    expect(view.line.endsWith(why)).toBe(true)
+    expect(view.line).not.toMatch(/there were none/)
+  })
+
+  it("never says a done run found nothing when it found something and added nothing", () => {
+    const line = (problems: Array<string>): string =>
+      routineView(held([run({ added: [], problems })]), new Set(), NOW, TODAY)
+        .line
+    expect(line([])).toMatch(/ and added nothing new\.$/)
+    expect(line(["An issue couldn't be filed."])).toMatch(
+      / and added nothing new\. An issue couldn't be filed\.$/
+    )
+  })
+
   it("says of each run what became of the reflections only spoken (RB2)", () => {
     const line = (answered: number, left: number): string =>
       runLine(run({ spoken: { answered, left } }), TODAY)

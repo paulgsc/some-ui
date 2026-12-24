@@ -245,7 +245,8 @@ answer as above when it is),
 `waiting` (one hasn't, and its two days, from `voice.since` to `voice.until`,
 aren't over: it waits, as below) or `missed` (they are over: answer it from
 what it says in writing, if anything, and in the notes home did hear, as below). Don't list the `transcript` folder or work
-out the wait for these: fetch each transcript by that name as "Each transcript
+out the wait for these, but for a group a Drive reflection file holds part of
+go by the `transcript` of the notes no file holds (step 3): fetch each transcript by that name as "Each transcript
 you use" says, and check its bytes against that `sha256` as well. A missing
 one is asked back as "Archived" says, and then it waits. A reflection or
 prompt read from Drive keeps the rules above.
@@ -356,7 +357,9 @@ Voice notes never go to the mailbox from this run.
    next run, since more of that session may be on its way; a reflection
    written on the same day after its group was answered is not answered
    again (say so in the summary). Its spoken reflections ("Voice notes",
-   above) belong to it when their transcript's `at` falls on the same day.
+   above) belong to it when their transcript's `at` falls on the same day,
+   less any whose `note` a Drive reflection file holds: those belong to that
+   file.
    A session with only spoken ones that day makes no group here: only home's
    index tells which of its notes the owner has set aside, which home hasn't
    heard and which have left the mailbox, so it waits for a run on which the
@@ -394,9 +397,19 @@ Voice notes never go to the mailbox from this run.
    whichever session it seems to match, and is never finished for one:
    matched by eye, one old scene could hide a second session's reflection. A
    group such a scene did answer is then answered again, with a second scene
-   (RB1's Tolerance). A group whose reflections a Drive reflection file holds
-   (its written ones by their `reflection`, its notes by their `note`)
-   belongs to that file, as above.
+   (RB1's Tolerance). Each of a group's reflections that a Drive
+   reflection file holds as an entry (a written one by its `reflection`, a note
+   by its `note`) belongs to that file and is answered with it, as above. A
+   group whose every one is held so is no group to answer apart. One with any
+   that no file holds, such as a note said after the session was shared, is
+   answered from those alone, under its own `base`, and waits only on those of
+   its notes. Answer a group with nothing written before any file its session has
+   in Drive (one whose base ends in the same `_` and last 8), whatever the day
+   of either: while it isn't answered, for whatever reason, leave that file
+   unanswered too, since the file's scene would be newer than the note and home
+   would take the group as answered by it. One with nothing to go on, or
+   whose every note a file holds, holds no file back. And a scene in `lacking` under a shared file's base doesn't
+   answer a group when that file can be read and lacks one of its notes.
 
    Take the unanswered ones, from the mailbox and from Drive together,
    newest first, skipping any that wait on a voice note ("Voice notes"), at
@@ -906,7 +919,8 @@ its line and answers it again.
   them over again shows. Leave `spoken` out only when home's index didn't
   stand, since you couldn't tell then, and put last in `problems` "Home hadn't
   caught up, so any session you only spoke about waits for the next run." The
-  run isn't `partly` for that alone.
+  run isn't `partly` for that alone; with nothing added, the phone says the
+  first of `problems` beside the mark, so that sentence when it is the only one.
 - `nextBy`: compute it with `node` (`Intl` knows daylight saving), not by hand.
 
 Put it as
@@ -1004,8 +1018,8 @@ Which groups the index lists is held by the tests of paulgsc/server's
 
 - _Claim:_ when home's index stands, step 3 has the run take every group it
   lists, whether its reflections are written, spoken or both, as one to answer,
-  unless a scene folder only Drive holds or a Drive reflection file does as
-  step 3 says; "Voice notes" has it answer one from its writing, if any, and
+  unless a scene folder only Drive holds answers it or Drive reflection files
+  hold all of it, as step 3 says (when they hold part, from the rest); "Voice notes" has it answer one from its writing, if any, and
   every note home did hear; and step 12 has it say in `spoken` how many of
   the listed ones with nothing written it answered and left, but for one it
   read and found to be nothing to go on. When the index doesn't stand, the run
@@ -1014,7 +1028,8 @@ Which groups the index lists is held by the tests of paulgsc/server's
 - _Family:_ what the group holds (written, spoken, both) × whether home's index
   stands × what home heard in each note (words, nothing, not heard yet, words
   archived) × what already answers it (a scene home holds, a Drive scene under
-  its `base` or a shared file's, a Drive reflection file, nothing).
+  its `base` or a shared file's, a Drive reflection file that holds all of it
+  or part, nothing).
 - _Falsified by_ a hunk in this file that adds, drops or changes a reason for
   the run to skip, leave out or not count a group the index lists, or what
   answers one, without this claim following it; one that has it answer a group
@@ -1030,7 +1045,9 @@ Which groups the index lists is held by the tests of paulgsc/server's
 - _Tolerance:_ a session with nothing written waits for as long as home's
   index doesn't stand. A note said after its group was answered isn't answered,
   as a written one isn't. Nor is one said after its session was shared to
-  Drive and before a run wrote the scene that answered the shared file: that
-  scene is the newer, so it answers the group though it never held the note.
+  Drive and before a scene answered the shared file, when that scene was
+  written before this rule or by a run that couldn't see the note: that scene
+  is the newer, so home takes the group as answered though it never held the
+  note.
   A home whose index still lists only groups with
   something written gives a run no other, and its `spoken` then says zeros.
