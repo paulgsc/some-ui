@@ -102,14 +102,18 @@ export async function askAudio(id: string): Promise<Blob | null> {
         }),
       (answer) => {
         const audio = readAudio(answer, id)
-        if (answer.status === 404) soundless.add(id)
-        if (answer.status === 404 || audio !== null)
-          heardOfSound(asked, id, audio !== null)
+        if (answer.status === 404) {
+          soundless.add(id)
+          heardOfSound(asked, id, false)
+        }
         return { kind: "answered" as const, audio }
       }
     )
   )
   if (said.kind !== "answered" || said.audio === null) return null
   // Ignored: bytes this phone can't hash are no audio to play.
-  return checkedAudio(said.audio).catch(() => null)
+  const sound = await checkedAudio(said.audio).catch(() => null)
+  // Only a sound this phone can play says home has it (OHS1).
+  if (sound !== null) heardOfSound(asked, id, true)
+  return sound
 }

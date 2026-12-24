@@ -141,11 +141,13 @@ describe("a note's audio back from home (RR6)", () => {
     await askAudio("r3")
     await askAudio("r3")
     expect([homeLacksSound("r3"), moves]).toEqual([true, 1])
-    // Unanswered, or answered otherwise: what home said stands.
+    // Unanswered, answered otherwise, or with bytes that aren't the
+    // recording's: what home said stands.
     for (const other of [
       new Error("no answer"),
       null,
       { status: 503, body: "" },
+      held({ id: "r3", sha256: "0".repeat(64) }),
     ]) {
       answer = other
       await askAudio("r3")
