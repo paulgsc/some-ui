@@ -65,7 +65,9 @@ function homeOf(answer: (path: string) => HomeAnswer | null = () => null): {
       const said = answer(path)
       if (said !== null) return Promise.resolve(said)
       const body: unknown = JSON.parse(typeof sent === "string" ? sent : "")
-      const versions = [...(held.get(path) ?? []), body]
+      const was = held.get(path) ?? []
+      const isSame = JSON.stringify(was.at(-1)) === JSON.stringify(body)
+      const versions = isSame ? was : [...was, body]
       held.set(path, versions)
       return Promise.resolve({
         status: 200,
@@ -78,23 +80,24 @@ function homeOf(answer: (path: string) => HomeAnswer | null = () => null): {
   }
 }
 
-/** Sends what goes, and remembers what home said, as `drainHome`'s part does. */
+/** Sends what goes, remembers what home said as `drainHome`'s part does, and says it. */
 async function sendOnly(
   send: HomeCall,
   sessions: ReadonlyArray<SessionRecord>,
   report: LogReport = emptyLogReport()
-): Promise<Sent> {
+): Promise<Sent["sessionNotes"]> {
   const { going, onPhone } = sessionNotesGoing(PAIRING, localStorage, sessions)
   const said: Record<string, string> = {}
   await sendSessionNotes(going, send, report, (key, word) => {
     said[key] = word
   })
-  return rememberSent(
+  rememberSent(
     localStorage,
     readSent(localStorage, PAIRING),
     { sessionNotes: said },
     { sessionNotes: onPhone }
   )
+  return said
 }
 
 /** One run of the part, what home holds let go after it. */
@@ -242,7 +245,7 @@ describe("which session it names", () => {
 
   it("goes again once home's id for it is known, and is never sent with less after", async () => {
     const stop = seedOne()
-    const { send, held } = homeOf()
+    const { send, held, asked } = homeOf()
     await run(send, [session("s1")])
     expect(held.get(stopPath(stop))?.at(-1)).not.toHaveProperty(
       "homeSessionIds"
@@ -255,11 +258,12 @@ describe("which session it names", () => {
     await run(send, [])
     receipt({ s1: ["h2"] })
     await run(send, [])
+    // Asked four times, and none said less than the one before.
+    expect(asked.filter((path) => path.includes("/stop/"))).toHaveLength(4)
     const versions = held.get(stopPath(stop)) ?? []
-    expect(versions).toHaveLength(4)
-    expect(versions[2]).toEqual(versions[1])
-    expect(versions[2]).toMatchObject(NAMED)
-    expect(versions[3]).toMatchObject({ homeSessionIds: ["h1", "h2"] })
+    expect(versions).toHaveLength(3)
+    expect(versions[1]).toMatchObject(NAMED)
+    expect(versions[2]).toMatchObject({ homeSessionIds: ["h1", "h2"] })
   })
 
   it("keeps home's ids as the session leaves, though no run came between, and only its own", () => {
@@ -359,6 +363,54 @@ describe("what leaves (SS3)", () => {
     ).toHaveLength(NOTES_KEPT * 2)
   })
 
+  it("counts the newest of sessions that left, whatever the ones here have", async () => {
+    seed()
+    count("left")
+    receipt({ left: ["h"] })
+    const left = seedStop(settled(MANY + 1, { sessionId: "left" }))
+    const here = Array.from({ length: MANY }, (_, n) =>
+      session(`s${String(n + 1)}`)
+    )
+    // The counts of the ones here come first, as the most recently counted.
+    for (const { id } of here) count(id)
+    await run(homeOf().send, here)
+    expect(latestStop(left.sessionId)).not.toBeNull()
+    expect(pathCounts("left")).not.toBeNull()
+  })
+
+  it("is nothing home lost since, put back from an older copy, until it has it again", async () => {
+    seed()
+    const all = Array.from({ length: MANY }, (_, n) => `s${String(n + 1)}`)
+    receipt(Object.fromEntries(all.map((id) => [id, [`home-${id}`]])))
+    await run(
+      homeOf().send,
+      all.map((id) => session(id))
+    )
+    // Every note is one home said it holds. Its sessions leave; then home,
+    // empty now, can't be reached, fails, and takes them.
+    await run(homeOf(() => ({ status: 503, body: "" })).send, [])
+    expect(kept()).toEqual(ALL)
+    const restored = homeOf()
+    await run(restored.send, [])
+    expect(kept()).toEqual([NOTES_KEPT, NOTES_KEPT])
+    const left = [
+      ...allStops().map(stopPath),
+      ...allPathCounts().map((c) => `/session-notes/paths/${c.sessionId}`),
+    ]
+    // What left is on home, and nothing else was asked for.
+    expect(restored.held.size).toBe(2 * (MANY - NOTES_KEPT))
+    expect(left.some((path) => restored.held.has(path))).toBe(false)
+  })
+
+  it("isn't by an answer of an earlier run", async () => {
+    seed()
+    await run(homeOf().send, [])
+    seedStop(settled(0, { sessionId: "newer" }))
+    const before = allStops().length
+    letGoHeldSessionNotes({}, [])
+    expect(allStops()).toHaveLength(before)
+  })
+
   it("is never the counts of a session home gave no id for, which may be another phone's, played again here", async () => {
     seed()
     await run(homeOf().send, [])
@@ -400,7 +452,7 @@ describe("what leaves (SS3)", () => {
   it("is nothing under another pairing's word", async () => {
     seed()
     await sendOnly(homeOf().send, [])
-    letGoHeldSessionNotes(readSent(localStorage, "p2"), [])
+    letGoHeldSessionNotes(readSent(localStorage, "p2").sessionNotes, [])
     expect(kept()).toEqual(ALL)
   })
 })

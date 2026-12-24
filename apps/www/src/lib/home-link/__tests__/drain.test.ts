@@ -1063,6 +1063,7 @@ describe("the drain's notes around a session (C2927)", () => {
   const note = (sessionId: string): SessionNote => ({
     kind: "paths",
     key: sessionId,
+    as: `as ${sessionId}`,
     note: counts(sessionId),
   })
   const echo = (sessionId: string): HomeAnswer => ({
@@ -1074,16 +1075,19 @@ describe("the drain's notes around a session (C2927)", () => {
     onPhone: () => true,
   }
 
-  it("lets go by what home held, however the part ends, given this phone's sessions", async () => {
+  it("lets go by what home answered in this run alone, however the part ends, given this phone's sessions", async () => {
     const lets: Array<unknown> = []
     const local = [session("s1", "t1")]
     const { ports } = setup({
       kept: [],
       local,
       sessionNotes: () => LINE,
-      letGoHeldSessionNotes: (sent, sessions) => {
-        lets.push([Object.keys(sent.sessionNotes), sessions])
+      letGoHeldSessionNotes: (answers, sessions) => {
+        lets.push([Object.keys(answers), sessions])
       },
+    })
+    rememberSent(ports.storage, readSent(ports.storage, PAIRING), {
+      sessionNotes: { "paths/earlier": "held" },
     })
     let calls = 0
     const send: HomeCall = () => {

@@ -95,7 +95,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     phoneOnly: `Practice is only on this phone. ${PAIR}`,
     partly:
       "Some of Practice is on home. New sessions stay on this phone until it is paired again.",
-    footnote: `Finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, and when you stopped a session and how often you opened it go to home while the app is open. An ask, and how you said a Studio sitting went, leave this phone once home has them. A finished session leaves this phone only when you clear it in Settings, once home has it. What was noted around one that left goes too, but for the newest, once home has it. ${OFFLINE_SET_WORDS} Your answers to the three quick questions stay on this phone.`,
+    footnote: `Finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, and when you stopped a session, why, and how often you opened and picked it up go to home while the app is open. An ask, and how you said a Studio sitting went, leave this phone once home has them. A finished session leaves this phone only when you clear it in Settings, once home has it. What was noted around one that left goes too, but for the newest, once home has it. ${OFFLINE_SET_WORDS} Your answers to the three quick questions stay on this phone.`,
     clash: null,
     unread: null,
   },
@@ -386,7 +386,7 @@ export function refusedLine(refusal: VoiceRefusal): string {
 
 /** Settings' Home server block, once paired: what goes, and when. */
 export const HOME_BLOCK = {
-  lead: "Everything this phone keeps goes to home on its own while the app is open: finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, when you stopped a session and why, the Jobs record, voice notes, the Studio ideas you send, the notes you leave on episodes, rounds you paste in Rust Rounds, notes of how the app was used, and aph while it is open. Rust Rounds also brings home's rounds and their runs here. Nothing leaves this phone until home has read it back. Dragging a page down from its top sends what waits and checks home again. This phone also tells home its version of the app and how it is running, in names and numbers only: what waits, what home didn't take, what this phone couldn't count or keep, how full it is, which permissions are off and how often something went wrong.",
+  lead: "Everything this phone keeps goes to home on its own while the app is open: finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, when you stopped a session and why, how often you opened and picked it up, the Jobs record, voice notes, the Studio ideas you send, the notes you leave on episodes, rounds you paste in Rust Rounds, notes of how the app was used, and aph while it is open. Rust Rounds also brings home's rounds and their runs here. Nothing leaves this phone until home has read it back. Dragging a page down from its top sends what waits and checks home again. This phone also tells home its version of the app and how it is running, in names and numbers only: what waits, what home didn't take, what this phone couldn't count or keep, how full it is, which permissions are off and how often something went wrong.",
 } as const
 
 /** The way from Settings to the Cooking page on home's web app (C1163). */

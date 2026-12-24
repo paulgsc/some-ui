@@ -119,14 +119,15 @@ export type DrainPorts = {
   letGoHeldPrompts: (sent: Sent) => void
   /**
    * What is noted around the sessions, `local` this phone's, that home lacks
-   * under `pairing`, and which is on the phone (`./session-notes`).
+   * under `pairing` or is asked of again, and which is on the phone
+   * (`./session-notes`).
    */
   sessionNotesGoing: (
     local: ReadonlyArray<SessionRecord>
   ) => KeyedGoing<SessionNote>
-  /** Lets go of the older of those `sent` says home holds (`./session-notes`). */
+  /** Lets go of the older of those home answered, in this run, that it holds (`./session-notes`). */
   letGoHeldSessionNotes: (
-    sent: Sent,
+    answers: Sent["sessionNotes"],
     local: ReadonlyArray<SessionRecord>
   ) => void
   /** The shop's hunches home didn't answer (`lib/shop-home`'s outbox). */
@@ -399,16 +400,21 @@ export async function drainHome(
       { sessionNotes: (key) => !again.has(key) }
     )
   }
+  const answers: Record<string, string> = {}
   try {
     const aroundEnded = await part(
       around.going,
-      sendSessionNotes,
+      (going, call, log, answered) =>
+        sendSessionNotes(going, call, log, (key, said) => {
+          answers[key] = said
+          answered(key, said)
+        }),
       "sessionNotes",
       { sessionNotes: around.onPhone }
     )
     if (aroundEnded !== null) return aroundEnded
   } finally {
-    ports.letGoHeldSessionNotes(sent, local)
+    ports.letGoHeldSessionNotes(answers, local)
   }
   const notes = await ports.notesGoing()
   let notesEnded: HomeExchanged | null

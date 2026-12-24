@@ -62,13 +62,7 @@ import { promptsToSend } from "./prompts"
 import { writtenToSend } from "./reflections"
 import { refusedAgain, shelfAgain } from "./refused-again"
 import type { Sent } from "./sent"
-import {
-  fingerprintOf,
-  heldCounts,
-  logToSend,
-  heldUnder,
-  sessionsToSend,
-} from "./sent"
+import { heldCounts, logToSend, heldUnder, sessionsToSend } from "./sent"
 import { onHomeVersion } from "./serves-now"
 import {
   isNoteHeld,
@@ -91,20 +85,42 @@ function cachedSessions(): ReadonlyArray<SessionRecord> {
 }
 
 /** This phone's sessions as the app last read them; null before it has. */
-const sessionsRead = (): ReadonlyArray<SessionRecord> | null =>
+export const sessionsRead = (): ReadonlyArray<SessionRecord> | null =>
   queryClient.getQueryData<Array<SessionRecord>>(sessionsKey) ?? null
+
+/** The sessions last named from: the same list names nothing more. */
+let namedFrom: ReadonlyArray<SessionRecord> | null = null
 
 /**
  * Names the sessions of what is noted around them, paired or not, as the app
  * reads the sessions: before one can be deleted, and its start with it.
  */
 const nameFromSessions = (): void => {
-  nameSessionNotes(localStorageOrNull(), cachedSessions())
+  const sessions = sessionsRead()
+  if (sessions === null || sessions === namedFrom) return
+  namedFrom = sessions
+  nameSessionNotes(localStorageOrNull(), sessions)
 }
 
-/** What is noted around the sessions and has settled (`./session-notes`). */
-export const settledNotes = (): ReturnType<typeof sessionNotesOf> =>
-  sessionNotesOf(sessionsRead())
+let settled: {
+  readonly moves: number
+  readonly sessions: ReadonlyArray<SessionRecord> | null
+  readonly notes: ReturnType<typeof sessionNotesOf>
+} | null = null
+
+/**
+ * What is noted around `sessions` and has settled (`./session-notes`), read
+ * again only once a note or the list has moved: every move of the lane and
+ * every look at its counts asks.
+ */
+export function settledNotes(
+  sessions: ReadonlyArray<SessionRecord> | null
+): ReturnType<typeof sessionNotesOf> {
+  const moves = stopsMoved.getSnapshot()
+  if (settled?.moves !== moves || settled.sessions !== sessions)
+    settled = { moves, sessions, notes: sessionNotesOf(sessions) }
+  return settled.notes
+}
 
 /** The sessions list's key and every key under it, as React Query hashes them. */
 const SESSIONS_HASH = JSON.stringify(sessionsKey).slice(0, -1)
@@ -159,8 +175,8 @@ export const practiceLane: Lane = {
         practiceRead.getSnapshot().studioWrites,
         ...cachedSessions().map((s) => `${s.id}@${s.updatedAt}`),
         ...reflections.getSnapshot().kept.map((r) => `${r.id}@${r.createdAt}`),
-        ...settledNotes().map(
-          (note) => `${sessionNoteKey(note)}@${fingerprintOf(note.note)}`
+        ...settledNotes(sessionsRead()).map(
+          (note) => `${sessionNoteKey(note)}@${note.as}`
         ),
         ...sceneAsks
           .kept()
@@ -227,7 +243,7 @@ export const practiceLane: Lane = {
     // Read again whenever a stop, a count or a refusal of one moves.
     useSyncExternalStore(refusedAgain.subscribe, refusedAgain.getSnapshot)
     useSyncExternalStore(stopsMoved.subscribe, stopsMoved.getSnapshot)
-    const around = sessionNotesOf(sessions ?? null)
+    const around = settledNotes(sessions ?? null)
     // Read again whenever what `./practice-reads` last read moves.
     const { bites, lens, leetype, studioReports } = useSyncExternalStore(
       practiceRead.subscribe,

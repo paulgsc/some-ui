@@ -29,19 +29,21 @@ import { finishedNaturally } from "@/lib/wind-down"
  *
  * SS3 (promise, Change-Kind: defect, #4281):
  * - Claim: a stop, once kept, and what each session counted stay on this
- *   device however many come after, until home holds them as they are; only
- *   its own glance or tap taken back forgets a stop, and both stay while
- *   their session is on this device.
+ *   device however many come after, until home, asked in the run they leave
+ *   in, says it holds them as they are; only its own glance or tap taken back
+ *   forgets a stop, and both stay while their session is on this device.
  * - Family: how many are kept (past any number) × what is written after (a
  *   stop, its reason, its end, another's forgetting, a count) × which list
- *   (the stops, the counts) × whether home holds it as it is, as it was, or
- *   not at all × whether its session is still on this device.
+ *   (the stops, the counts) × whether home holds it as it is, as it was, not
+ *   at all, or no longer, put back from an older copy × whether its session is
+ *   still on this device.
  * - Tolerance: counts of one session under one id, kept on two phones
  *   (another phone's played again from home, or one backup set up twice) or by
  *   a phone set up again from an older backup, take each other's place as
- *   home's latest; home keeps each version. A write the storage refuses, being
- *   full, isn't kept; what is kept already stays. What a build before this one
- *   dropped is gone.
+ *   home's latest; home keeps each version. A home put back from an older copy
+ *   is given again what it lost as each would leave here or changes, not
+ *   before. A write the storage refuses, being full, isn't kept; what is kept
+ *   already stays. What a build before this one dropped is gone.
  * - Proof: `__tests__/index.test.ts`, "SS3", and
  *   `lib/home-link/__tests__/session-notes.test.ts` for what home holds.
  */
@@ -173,11 +175,37 @@ export const stopsMoved = {
 }
 
 /**
- * Lets go of the stops and the counts past the newest `NOTES_KEPT` of each
- * that `held` says home holds as they are now. Those of a session still on
- * this phone (`onPhone`) stay: its wrap says how it was cut short, and opened
- * again it adds to its counts, which would start again from none.
+ * Of sessions no longer on this phone (`onPhone`), the stops and the counts
+ * past the newest `NOTES_KEPT` of each: what may leave once home says it
+ * holds them. Those of a session still here stay, and count for nothing: its
+ * wrap says how it was cut short, and opened again it adds to its counts,
+ * which would start again from none.
  */
+export function olderNotes(onPhone: (sessionId: string) => boolean): {
+  readonly stops: ReadonlyArray<Stop>
+  readonly paths: ReadonlyArray<PathCounts>
+} {
+  const hasLeft = (note: { sessionId: string }): boolean =>
+    !onPhone(note.sessionId)
+  return {
+    stops: store
+      .read()
+      .filter(hasLeft)
+      .sort((a, b) => b.stoppedAt.localeCompare(a.stoppedAt))
+      .slice(NOTES_KEPT),
+    paths: paths
+      .read()
+      .filter(hasLeft)
+      .slice(NOTES_KEPT)
+      // With no id of home's it may be another phone's session, played again
+      // here under home's id ("Got to go", then "Oops"): it can be opened, and
+      // added to, again. One deleted here before home had it stays too, since
+      // nothing here tells them apart.
+      .filter((counts) => (counts.homeSessionIds ?? []).length > 0),
+  }
+}
+
+/** Lets go of those of `olderNotes` that `held` says home holds as they are now. */
 export function letGoNotes(
   held: {
     readonly stop: (stop: Stop) => boolean
@@ -185,30 +213,12 @@ export function letGoNotes(
   },
   onPhone: (sessionId: string) => boolean
 ): void {
-  const olderStops = store
-    .read()
-    .sort((a, b) => b.stoppedAt.localeCompare(a.stoppedAt))
-    .slice(NOTES_KEPT)
-    .filter((stop) => !onPhone(stop.sessionId) && held.stop(stop))
-  const olderPaths = paths
-    .read()
-    .slice(NOTES_KEPT)
-    .filter(
-      (p) =>
-        // With no id of home's it may be another phone's session, played again
-        // here under home's id ("Got to go", then "Oops"): it can be opened,
-        // and added to, again. One deleted here before home had it stays too.
-        (p.homeSessionIds ?? []).length > 0 &&
-        !onPhone(p.sessionId) &&
-        held.paths(p)
-    )
-  if (olderStops.length > 0)
-    store.remove((s) => olderStops.some((gone) => same(gone)(s)))
-  if (olderPaths.length > 0) {
-    const gone = new Set(olderPaths.map((p) => p.sessionId))
-    paths.remove((p) => gone.has(p.sessionId))
-  }
-  if (olderStops.length + olderPaths.length > 0) changed()
+  const older = olderNotes(onPhone)
+  const stops = older.stops.filter(held.stop)
+  const gone = new Set(older.paths.filter(held.paths).map((p) => p.sessionId))
+  if (stops.length > 0) store.remove((s) => stops.some((each) => same(each)(s)))
+  if (gone.size > 0) paths.remove((p) => gone.has(p.sessionId))
+  if (stops.length + gone.size > 0) changed()
 }
 
 /** `kept`, its session named by `match` too; itself when that adds nothing. */

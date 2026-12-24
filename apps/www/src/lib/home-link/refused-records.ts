@@ -18,11 +18,11 @@ import { homeLink, pairing } from "./index"
 import { jobsLane } from "./jobs"
 import { laneRun } from "./lanes"
 import type { Pairing } from "./model"
-import { practiceLane, settledNotes } from "./practice"
+import { practiceLane, sessionsRead, settledNotes } from "./practice"
 import { rustRoundsLane } from "./rust-rounds"
 import { spansRefused } from "./rust-spans"
 import type { Sent } from "./sent"
-import { fingerprintOf, heldUnder, readSent, rememberSent } from "./sent"
+import { heldUnder, readSent, rememberSent } from "./sent"
 import { sessionNoteKey, sessionNotesRefused } from "./session-notes"
 import { videoAnswers, videosMoved } from "./videos"
 import { voiceLane } from "./voice"
@@ -113,8 +113,8 @@ function refusedOf(kind: RefusedKind): ReadonlyArray<string> {
       const sent = heldUnder(storage, under)
       return sent === null
         ? []
-        : sessionNotesRefused(settledNotes(), sent).map(
-            (note) => `${sessionNoteKey(note)} ${fingerprintOf(note.note)}`
+        : sessionNotesRefused(settledNotes(sessionsRead()), sent).map(
+            (note) => `${sessionNoteKey(note)} ${note.as}`
           )
     }
     case "hunches": {

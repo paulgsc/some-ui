@@ -14,11 +14,13 @@
  *   and, once this phone's copy of the session has an answer, home's own ids
  *   for it (`nameSessionNotes`; `forgetCopies` as a session leaves), and
  *   keeps them once the session has left.
- * - **Held** once home's answer carries the very note sent. One that changed
- *   is held by nobody from before it is sent again (`./drain`), so an answer
- *   that never came leaves it waiting, though it changes back. Only a held
- *   one may leave, past the newest few of sessions no longer here
- *   (`letGoNotes`, SS3).
+ * - **Held** once home's answer carries the very note sent. One sent again is
+ *   held by nobody from before it goes (`./drain`), so an answer that never
+ *   came leaves it waiting, though it changes back.
+ * - **Asked again as it leaves** (SS3). Home may have been put back from an
+ *   older copy since it answered, so one that may leave (`olderNotes`) is
+ *   sent once more, and leaves only on that run's answer: home says it is
+ *   unchanged, or takes it again.
  * - **Refused** (`409`, `422`): kept here, and not offered again as it is
  *   until home is another version (RFA1, `./sent`).
  * - **A home that keeps none yet** (`404`): they wait, said to the native log
@@ -33,6 +35,7 @@ import {
   lapseStops,
   letGoNotes,
   nameNotes,
+  olderNotes,
 } from "@/lib/session-stop"
 import { homeIdsOf, readReceipt } from "@/lib/tenant/copy-receipt"
 import type { SessionRecord } from "@/lib/tenant/types"
@@ -44,12 +47,28 @@ import type { KeyedGoing, Sent } from "./sent"
 import { fingerprintOf, readSent } from "./sent"
 
 /** One note as home is told it: `note` is the phone's own record. */
-export type SessionNote =
-  | { readonly kind: "stop"; readonly key: string; readonly note: Stop }
-  | { readonly kind: "paths"; readonly key: string; readonly note: PathCounts }
+export type SessionNote = {
+  readonly key: string
+  /** `note`'s fingerprint, by which `./sent` knows it. */
+  readonly as: string
+} & (
+  | { readonly kind: "stop"; readonly note: Stop }
+  | { readonly kind: "paths"; readonly note: PathCounts }
+)
 
-const stopKey = (stop: Stop): string =>
-  `${stop.sessionId}.${String(Date.parse(stop.stoppedAt))}`
+const stopNote = (note: Stop): SessionNote => ({
+  kind: "stop",
+  key: `${note.sessionId}.${String(Date.parse(note.stoppedAt))}`,
+  as: fingerprintOf(note),
+  note,
+})
+
+const pathsNote = (note: PathCounts): SessionNote => ({
+  kind: "paths",
+  key: note.sessionId,
+  as: fingerprintOf(note),
+  note,
+})
 
 /**
  * Every note on this phone that has settled, as above, `sessions` being this
@@ -69,20 +88,10 @@ export function sessionNotesOf(
     return last?.outcome === "done" || last?.outcome === "lapsed"
   }
   return [
-    ...stops
-      .filter((stop) => stop.outcome !== "open")
-      .map((stop) => ({
-        kind: "stop" as const,
-        key: stopKey(stop),
-        note: stop,
-      })),
+    ...stops.filter((stop) => stop.outcome !== "open").map(stopNote),
     ...(sessions === null ? [] : allPathCounts())
       .filter((counts) => isEnded(counts.sessionId))
-      .map((counts) => ({
-        kind: "paths" as const,
-        key: counts.sessionId,
-        note: counts,
-      })),
+      .map(pathsNote),
   ]
 }
 
@@ -97,25 +106,31 @@ const REFUSED = "refused "
 /** Whether what `sent.sessionNotes` remembers of a note is that home holds it. */
 export const isNoteHeld = (said: string): boolean => !said.startsWith(REFUSED)
 
-const isHeld = (note: SessionNote, sent: Sent): boolean =>
-  sent.sessionNotes[sessionNoteKey(note)] === fingerprintOf(note.note)
+/** What home answered of each note, as `sent.sessionNotes` keeps it. */
+type Answers = Sent["sessionNotes"]
 
-const isRefused = (note: SessionNote, sent: Sent): boolean =>
-  sent.sessionNotes[sessionNoteKey(note)] ===
-  `${REFUSED}${fingerprintOf(note.note)}`
+const isHeld = (note: SessionNote, answers: Answers): boolean =>
+  answers[sessionNoteKey(note)] === note.as
+
+const isRefused = (note: SessionNote, answers: Answers): boolean =>
+  answers[sessionNoteKey(note)] === `${REFUSED}${note.as}`
 
 /** Of `notes`, those home neither holds nor refused as they are now. */
 export const sessionNotesToSend = (
   notes: ReadonlyArray<SessionNote>,
   sent: Sent
 ): Array<SessionNote> =>
-  notes.filter((note) => !isHeld(note, sent) && !isRefused(note, sent))
+  notes.filter(
+    (note) =>
+      !isHeld(note, sent.sessionNotes) && !isRefused(note, sent.sessionNotes)
+  )
 
 /** Of `notes`, those home refused as they are now. */
 export const sessionNotesRefused = (
   notes: ReadonlyArray<SessionNote>,
   sent: Sent
-): Array<SessionNote> => notes.filter((note) => isRefused(note, sent))
+): Array<SessionNote> =>
+  notes.filter((note) => isRefused(note, sent.sessionNotes))
 
 /**
  * Names the session of each note here by what this phone knows of it: when it
@@ -138,8 +153,9 @@ export function nameSessionNotes(
 
 /**
  * What a run under `pairing` carries, each open stop past its time lapsed and
- * each session named first: what home neither holds nor refused as it is now.
- * Reads only this phone.
+ * each session named first: what home neither holds nor refused as it is now,
+ * and what it held of those that may leave, to be asked again. Reads only
+ * this phone.
  */
 export function sessionNotesGoing(
   pairing: string,
@@ -150,25 +166,39 @@ export function sessionNotesGoing(
   nameSessionNotes(storage, sessions)
   const notes = sessionNotesOf(sessions)
   const keys = new Set(notes.map(sessionNoteKey))
+  const sent = readSent(storage, pairing)
+  const older = olderNotes(isOneOf(sessions))
+  const leaving = [
+    ...older.stops.map(stopNote),
+    ...older.paths.map(pathsNote),
+  ].filter((note) => isHeld(note, sent.sessionNotes))
   return {
-    going: sessionNotesToSend(notes, readSent(storage, pairing)),
+    going: [...sessionNotesToSend(notes, sent), ...leaving],
     onPhone: (key) => keys.has(key),
   }
 }
 
-/** Lets go of the older of those `sent` says home holds as they are now (SS3). */
+const isOneOf = (
+  sessions: ReadonlyArray<SessionRecord>
+): ((sessionId: string) => boolean) => {
+  const ids = new Set(sessions.map((session) => session.id))
+  return (sessionId) => ids.has(sessionId)
+}
+
+/**
+ * Lets go of the older of those home said, in this run (`answers`), it holds
+ * as they are now (SS3).
+ */
 export function letGoHeldSessionNotes(
-  sent: Sent,
+  answers: Answers,
   sessions: ReadonlyArray<SessionRecord>
 ): void {
-  const ids = new Set(sessions.map((session) => session.id))
   letGoNotes(
     {
-      stop: (note) => isHeld({ kind: "stop", key: stopKey(note), note }, sent),
-      paths: (note) =>
-        isHeld({ kind: "paths", key: note.sessionId, note }, sent),
+      stop: (stop) => isHeld(stopNote(stop), answers),
+      paths: (counts) => isHeld(pathsNote(counts), answers),
     },
-    (sessionId) => ids.has(sessionId)
+    isOneOf(sessions)
   )
 }
 
@@ -196,12 +226,10 @@ export async function sendSessionNotes(
     body: ({ note }) => note,
     heldAs: (each, text, body) =>
       Promise.resolve(
-        entryCarries(body, text)
-          ? [sessionNoteKey(each), fingerprintOf(each.note)]
-          : null
+        entryCarries(body, text) ? [sessionNoteKey(each), each.as] : null
       ),
     refused: (each, status) => {
-      answered(sessionNoteKey(each), `${REFUSED}${fingerprintOf(each.note)}`)
+      answered(sessionNoteKey(each), `${REFUSED}${each.as}`)
       untaken(sessionNoteKey(each), status)
     },
     unkept: (each) => {
