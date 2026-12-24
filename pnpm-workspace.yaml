@@ -133,7 +133,7 @@ catalog:
   # The Rust parser the repo's own source readers use, syntax only: the counted
   # checks in packages/eslint, the build's source graph in
   # packages/some-vite-config, and www's import walks. knip brings its own.
-  oxc-parser: 0.162.0
+  oxc-parser: 0.163.0
   # A tsconfig read as `tsc` resolves it (`extends`, `${configDir}`), now that
   # `typescript` has no API to read one with: @some-ui/vite-config's
   # declarations plugin and www's path-alias walks.
