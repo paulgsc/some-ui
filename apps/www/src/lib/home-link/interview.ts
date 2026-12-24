@@ -3,7 +3,7 @@
  * record, the weeks home holds come to this phone
  * (`lib/interview-week/home`'s `exchangeInterviewWeeks`), then the latest send
  * of each open week goes home, joined with home's draft of the week
- * (`./week-sends`, #4049), one `PUT /interview-weeks/:id/sent` each. A send
+ * (`./week-sends`, #4049), by `PUT /interview-weeks/:id/sent`. A send
  * counts as home's once home's draft holds all it says, remembered under the
  * pairing (`./sent`), so another home is sent it again. A refusal counts in
  * the run and goes again with the next. The phone lets go of nothing here.
@@ -32,6 +32,7 @@ import { pairing } from "./index"
 import { emptyLogReport, sentOutcome } from "./leetype-log"
 import type { Sent } from "./sent"
 import { homeHolds, readSent, rememberSent, sentUnder } from "./sent"
+import { servesNow } from "./serves-now"
 import { sendWeeks } from "./week-sends"
 
 /** Whether `memory` says home holds `sent`, one send of a week, as it is. */
@@ -55,12 +56,13 @@ export function interviewCounts(
   return { held: held.length, waiting: going.length - held.length }
 }
 
-/** Takes each of `going` home, joined with home's draft of its week (`./week-sends`). */
+/** Takes each of `going` home, joined with home's draft of its week (`./week-sends`); `serves`, home serves this build. */
 export async function sendInterviews(
   send: HomeCall,
   going: ReadonlyArray<InterviewGoing>,
   storage: KeyedStorage | null,
-  pairing: string
+  pairing: string,
+  serves = servesNow() === "fits"
 ): Promise<HomeExchanged> {
   const memory = readSent(storage, pairing)
   const report = emptyLogReport()
@@ -83,6 +85,7 @@ export async function sendInterviews(
         },
         add: (stands, mine) =>
           addStanding(interviewSent(storage), stands, mine),
+        takesOver: serves,
       },
       send,
       report
