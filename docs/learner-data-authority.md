@@ -1814,8 +1814,8 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   `sendRustSpans`, each however the one before it failed (STEP1), or
   has `sendRustKept` send anything but, for each
   open week's send `keptGoing` names, held or not, `week-sends`' one
-  `GET` of the week's record and at most two `PUT`s after it, the send as it
-  was made and the join (WJ1, #4049),
+  `GET` of the week's record and at most `OFFERS_PER_RUN` `PUT`s after it,
+  this phone's send, joined or not (WJ1, #4049, #4226),
   and one `PUT` (and, for a card-log sitting, one `GET` back) of each other
   item `keptGoing`
   names that the run's pairing's `sent` does not hold as it is now, count

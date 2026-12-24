@@ -101,14 +101,15 @@ const ECHO = {
 /**
  * Sends each item of `going` home does not hold as it is now (the module's
  * rules): the weeks first, each joined with home's draft of it
- * (`./week-sends`), then the rest. Throws `HomeUnansweredError` when home
+ * (`./week-sends`; `serves`, home serves this build), then the rest. Throws `HomeUnansweredError` when home
  * does not answer.
  */
 export async function sendRustKept(
   send: HomeCall,
   going: ReadonlyArray<KeptItem>,
   storage: KeyedStorage | null,
-  pairing: string
+  pairing: string,
+  serves = servesNow() === "fits"
 ): Promise<HomeExchanged> {
   const sent = readSent(storage, pairing)
   const waiting = going.filter(
@@ -159,6 +160,7 @@ export async function sendRustKept(
           weeks[weekSendKey(week)] = fingerprintOf(week)
         },
         add: (stands, mine) => addStanding(weeksSent(storage), stands, mine),
+        takesOver: serves,
       },
       send,
       report
