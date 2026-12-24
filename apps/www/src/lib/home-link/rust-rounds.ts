@@ -27,7 +27,7 @@ import { usePairing } from "./index"
 import type { Lane, LaneCounts } from "./lanes"
 import { refusedAgain } from "./refused-again"
 import { exchangeRustRoundsLane, keptCounts } from "./rust-kept"
-import { spansRevision } from "./rust-spans"
+import { spansCounts, spansRevision } from "./rust-spans"
 import { fingerprintOf, heldUnder } from "./sent"
 import { onServes, servesNow } from "./serves-now"
 
@@ -77,6 +77,7 @@ export const rustRoundsLane: Lane = {
       keptGoing(browserLocalStorage, Date.now(), servesNow() === "fits"),
       heldUnder(browserLocalStorage, pairing)
     )
+    const spans = spansCounts(browserLocalStorage, pairing)
     return {
       held: {
         rounds: onHome,
@@ -84,9 +85,10 @@ export const rustRoundsLane: Lane = {
         rustPastes: kept.rustPastes,
         roundLog: kept.roundLog,
         prompts: kept.prompts,
+        workSpans: spans.held,
       },
-      refused: { rounds: refused },
-      waiting: waiting + kept.waiting,
+      refused: { rounds: refused, workSpans: spans.refused },
+      waiting: waiting + kept.waiting + spans.waiting,
       hidden: 0,
       pulled: true,
     }

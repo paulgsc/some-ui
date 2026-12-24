@@ -785,6 +785,37 @@ describe("RFA1: the notes of how the app was used", () => {
   })
 })
 
+describe.each(["videos", "spans"] as const)("WOR1: %s", (kind) => {
+  it("are counted by their lane as waiting or as refused, and as waiting again under another version", async () => {
+    const phone = await launch()
+    if (kind === "spans") phone.keepSpan(true)
+    const counts = (): ReadonlyArray<number | undefined> => {
+      const { result, unmount } = renderHook(() =>
+        phone[LANE[kind]].useCounts()
+      )
+      const { waiting, refused, held } = result.current
+      unmount()
+      const row = kind === "spans" ? "workSpans" : kind
+      return [waiting, refused[row], held[row]]
+    }
+    await phone.hear(43)
+    // The videos kept are known once a run has read them.
+    await phone.send[kind](() =>
+      Promise.resolve({ status: 503, body: "" })
+    ).catch(() => undefined)
+    const [waiting] = counts()
+    if (waiting === undefined) throw new Error("not counted")
+    expect(waiting).toBeGreaterThan(0)
+    expect(counts()).toEqual([waiting, 0, 0])
+    await phone.send[kind](home(false).send)
+    expect(counts()).toEqual([waiting - 1, 1, 0])
+    await phone.hear(44)
+    expect(counts()).toEqual([waiting, 0, 0])
+    await phone.send[kind](home(true).send)
+    expect(counts()).toEqual([waiting - 1, 0, 1])
+  })
+})
+
 describe("RFA1", () => {
   it.each([false, true])(
     "says of another lesson under a refused one's name that home didn't take it (#4343), the app closed between: %s",

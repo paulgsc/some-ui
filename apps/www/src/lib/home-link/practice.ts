@@ -193,6 +193,10 @@ export const practiceLane: Lane = {
       hunchOutbox.subscribe,
       () => hunchOutbox.going().length
     )
+    const hunchesRefused = useSyncExternalStore(
+      hunchOutbox.subscribe,
+      () => hunchOutbox.refused().length
+    )
     const counts =
       held === null
         ? { sessions: 0, shelf: 0, refused: 0, reflections: 0, prompts: 0 }
@@ -204,7 +208,7 @@ export const practiceLane: Lane = {
         reflections: counts.reflections,
         prompts: counts.prompts,
       },
-      refused: { shelf: counts.refused },
+      refused: { shelf: counts.refused, hunches: hunchesRefused },
       waiting:
         (sessions === undefined ? 0 : sessionsWaiting(sessions, link)) +
         (held === null

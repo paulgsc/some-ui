@@ -54,7 +54,7 @@ import type { KeptState } from "./kept-model"
 import type { Lane, LaneCounts } from "./lanes"
 import { askLane, laneRun, useLaneHome } from "./lanes"
 import type { Pairing } from "./model"
-import { videosMoved, videosWaiting } from "./videos"
+import { videosCounts, videosKnown, videosMoved } from "./videos"
 import type { Candidate } from "./voice-candidates"
 import { candidates, storesRead } from "./voice-candidates"
 import { copyPasses, unsendable } from "./voice-copy"
@@ -62,8 +62,9 @@ import { voiceKept } from "./voice-held"
 import { sendVoice } from "./voice-run"
 import { watchVoiceNotes } from "./voice-watch"
 
-/** The Studio videos kept for home that home doesn't hold yet, under the pairing now. */
-const videosNow = (): number => videosWaiting(localStorageOrNull(), pairing())
+/** The Studio videos kept for home that home doesn't hold yet, and those it didn't take, under the pairing now. */
+const videosNow = (): ReturnType<typeof videosCounts> =>
+  videosCounts(localStorageOrNull(), pairing())
 
 /** The notes on episodes home doesn't hold yet, and holds, under the pairing now. */
 const episodeNotesNow = (): ReturnType<typeof episodeNotesWaiting> =>
@@ -122,7 +123,7 @@ export const voiceLane: Lane = {
       aside.owed.length +
       ideasNow().waiting +
       episodeNotesNow().waiting +
-      videosNow()
+      videosNow().waiting
     )
   },
   subscribe: (listener) => {
@@ -190,17 +191,21 @@ export const voiceLane: Lane = {
     const onPhone = notCopied(gone)
     const sent = ideasNow()
     const notes = episodeNotesNow()
+    const videos = videosNow()
     return {
       held: {
         voice: state.held.length,
         ideas: sent.held,
         episodeNotes: notes.held.size,
+        // Not known until Studio has opened.
+        ...(videosKnown() ? { videos: videos.held } : {}),
       },
       refused: {
         // One tried again waits again, so it is no longer refused (WOR1).
         voice: state.refused.filter(({ retrying }) => retrying !== true).length,
         ideas: sent.refused,
         episodeNotes: notes.refused.size,
+        videos: videos.refused,
       },
       // A note not copied yet is no safer than one copied and not sent.
       waiting:
@@ -208,7 +213,7 @@ export const voiceLane: Lane = {
         onPhone.length +
         sent.waiting +
         notes.waiting +
-        videosNow(),
+        videos.waiting,
       hidden: 0,
       pulled: true,
     }
