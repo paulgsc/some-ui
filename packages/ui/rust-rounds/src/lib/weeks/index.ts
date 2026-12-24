@@ -45,6 +45,7 @@ import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import {
   BUSY,
   createListeners,
+  inSteps,
   openKept,
   readAs,
   readJson,
@@ -281,14 +282,16 @@ export async function exchangeWeeks(
 }
 
 /**
- * The lane's run: the rounds' exchange, then, once it is synced, the weeks'.
- * Throws what `send` throws.
+ * The lane's run: the rounds' exchange, then the weeks', which needs nothing
+ * of it (STEP1). Throws what `send` throws.
  */
 export async function exchangeRustRounds(
   rounds: RoundsHomePort,
   weeks: WeeksStore,
   send: HomeCall
 ): Promise<HomeExchanged> {
-  const done = await exchangeRounds(rounds, send)
-  return done.kind === "synced" ? exchangeWeeks(weeks, send) : done
+  return inSteps([
+    (): Promise<HomeExchanged> => exchangeRounds(rounds, send),
+    (): Promise<HomeExchanged> => exchangeWeeks(weeks, send),
+  ])
 }

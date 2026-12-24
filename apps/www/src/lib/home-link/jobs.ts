@@ -7,7 +7,7 @@
  * notice token is owed to home (`lib/jobs/notice`); a digest taken in does
  * not move it. The phone keeps its whole log either way.
  *
- * Once the record is synced, the interview week runs in the same lane
+ * After the record, synced or not, the interview week runs in the same lane
  * (`./interview`, IW5): its weeks come from home, and each week sent goes
  * home. A week sent moves the record; it goes at the lane's next run.
  */

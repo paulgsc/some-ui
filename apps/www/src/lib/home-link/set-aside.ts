@@ -22,7 +22,7 @@
  * - `422` naming `at`, a time home can't read: answered for good, since no
  *   later run could send another, and said to the native log;
  * - `401`: home no longer knows this phone, and the run ends there;
- * - anything else ends the run, the mark still owed.
+ * - anything else ends the marks, this one still owed.
  *
  * A request that fails on the way (no answer) throws, as the lane's other
  * requests do, and the mark stays owed for the next run.

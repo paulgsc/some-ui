@@ -34,7 +34,7 @@
  *   stays owed and the run asks no more of them, said to the native log
  *   once a launch;
  * - `401`: home no longer knows this phone, and the run ends there;
- * - anything else ends the run, each move still owed.
+ * - anything else ends the moves, each still owed.
  */
 import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
 import { isRecord, jsonOf, unexpectedAnswer } from "@some-ui/core-utils"

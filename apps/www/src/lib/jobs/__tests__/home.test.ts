@@ -1202,6 +1202,18 @@ describe("exchangeJobs, the notice home is owed", () => {
     expect(notices(again.calls)).toEqual([])
   })
 
+  it("STEP1: a notice home fails at holds back neither the runs, the digests nor the briefs", async () => {
+    const h = home(answering(500))
+    const ended = await exchangeJobs(keeping(wanting("t1", null)), h.send)
+    expect(ended.kind).toBe("failed")
+    const paths = h.calls.map((c) => c.path.split("?")[0])
+    expect(paths.slice(-3)).toEqual([
+      "/jobs/runs",
+      "/jobs/digests",
+      "/jobs/briefs",
+    ])
+  })
+
   it("files the reply's notice by its kind, and takes it back by its kind while the run's stays", async () => {
     const k = keeping(noticing("t1", { run: ON("t1"), reply: ON(null) }))
     const h = home(answering(200))
@@ -1507,6 +1519,34 @@ describe("exchangeJobs, filing decisions and scouts with home", () => {
     expect(arrived).toMatchObject({ type: "arrived", shareId: shared.id })
     expect(decisionsToday(k.current, "decisions")).toBeNull()
   })
+
+  it.each([
+    ["PUT /jobs/events/e1", true],
+    ["GET /jobs", false],
+    ["PUT /jobs/files/decisions-2026-10-20.json", true],
+    ["GET /jobs/runs", true],
+    ["GET /jobs/digests?after=2026-10-18", true],
+    ["GET /jobs/briefs", true],
+  ])(
+    "STEP1: home failing at %s holds back no other step, but no file goes before home's whole record is read (JR1)",
+    async (fails, files) => {
+      const k = keeping(withLog, decisionsToday)
+      const answers = filing()
+      const h = home((call) =>
+        `${call.method} ${call.path}` === fails
+          ? { status: 500, body: {} }
+          : answers(call)
+      )
+      expect((await exchangeJobs(k, h.send)).kind).toBe("failed")
+      const asked = h.calls.map((c) => `${c.method} ${c.path}`)
+      expect(asked).toContain("GET /jobs")
+      expect(asked).toContain("GET /jobs/runs")
+      expect(asked).toContain("GET /jobs/briefs")
+      expect(asked.includes("PUT /jobs/files/decisions-2026-10-20.json")).toBe(
+        files
+      )
+    }
+  )
 
   it("files a decisions file that names a voice note, by its id alone", async () => {
     const said = step(opened, {

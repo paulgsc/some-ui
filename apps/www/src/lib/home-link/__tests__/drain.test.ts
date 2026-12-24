@@ -340,7 +340,7 @@ describe("the drain", () => {
       kind: "failed",
       why: "a session: home answered 404",
     })
-    expect(ports.storage?.getItem(SENT_KEY) ?? null).toBeNull()
+    expect(readSent(ports.storage, PAIRING).sessions).toEqual({})
   })
 })
 
@@ -389,6 +389,30 @@ describe("the drain's LeetType and Studio parts", () => {
       SyncStoppedError
     )
     expect(logPuts(h.calls)).toEqual([])
+  })
+
+  it("STEP1: sends the shelf and LeetType though home fails at a session's copy, and says that failure", async () => {
+    const h = fullHome()
+    const { ports } = setup({
+      kept: [KEPT[0]],
+      log: () => Promise.resolve([leetypeSession("a")]),
+      copy: () =>
+        Promise.resolve({
+          outcome: {
+            kind: "partial",
+            copied: 0,
+            remaining: 1,
+            error: new FileHostResponseError(500, "/sessions", null),
+          },
+          alreadyThere: 0,
+        }),
+    })
+    await expect(drainHome(h.send, ports)).resolves.toEqual({
+      kind: "failed",
+      why: "a session: home answered 500",
+    })
+    expect(h.calls.some(([, path]) => path.startsWith("/shelf/"))).toBe(true)
+    expect(logPuts(h.calls)).not.toEqual([])
   })
 
   it("sends no LeetType when the shelf ended forgotten or unreachable", async () => {

@@ -19,9 +19,11 @@
  * Settings (`./clear`) or the study list's "Let it go" (`./study-let-go`),
  * once home has read it back.
  *
- * A part home turned away (a full shelf, a refusal, a read-back that did not
+ * A part home turned away (a session's copy it answered otherwise, a full
+ * shelf, a refusal, a read-back that did not
  * match what was sent) does not hold back the parts after it, which share
- * nothing with it; the run says the first such end once every part has gone.
+ * nothing with it (STEP1, core-utils' `steps`); the run says the first such
+ * end once every part has gone.
  * What did not go goes on the next ask.
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
@@ -158,6 +160,28 @@ type LogSender<T> = (
 ) => Promise<void>
 
 /**
+ * Copies `changed` home: null once every one is there, how home ended it
+ * otherwise. Throws where home did not answer, and a stop or a fault here.
+ */
+async function copyChanged(
+  send: HomeCall,
+  ports: DrainPorts,
+  changed: ReadonlyArray<SessionRecord>,
+  sent: Sent
+): Promise<HomeExchanged | null> {
+  const copy = ports.copy ?? copyHome
+  const error = await copy(send, changed, offeredIn(changed, sent)).then(
+    ({ outcome }): unknown =>
+      outcome.kind === "partial" ? outcome.error : null,
+    (thrown: unknown): unknown => thrown ?? new Error("the sessions copy")
+  )
+  if (error === null) return null
+  const ended = answeredCopy(error)
+  if (ended === null) throw error
+  return ended
+}
+
+/**
  * Sends what changed. Throws `HomeUnansweredError` when home does not answer
  * the shelf or a log, what the sessions copy throws when it does not answer
  * that (`./runtime`'s `unanswered` reads both), and any fault on this phone
@@ -172,25 +196,10 @@ export async function drainHome(
   let sent: Sent = readSent(ports.storage, ports.pairing)
 
   const changed = sessionsToSend(local, sent)
-  if (changed.length > 0) {
-    let copy: CopyResult
-    try {
-      copy = await (ports.copy ?? copyHome)(
-        send,
-        changed,
-        offeredIn(changed, sent)
-      )
-    } catch (error) {
-      const ended = answeredCopy(error)
-      if (ended === null) throw error
-      return ended
-    }
-    const { outcome } = copy
-    if (outcome.kind === "partial") {
-      const ended = answeredCopy(outcome.error)
-      if (ended === null) throw outcome.error
-      return ended
-    }
+  const uncopied =
+    changed.length === 0 ? null : await copyChanged(send, ports, changed, sent)
+  if (uncopied?.kind === "forgotten") return uncopied
+  if (changed.length > 0 && uncopied === null) {
     sent = rememberSent(ports.storage, sent, {
       sessions: sessionsHeld(changed),
     })
@@ -341,5 +350,5 @@ export async function drainHome(
   if (hunches.ended !== null) return hunches.ended
   if (hunches.refused.size > 0) short ??= "refused"
 
-  return short === null ? { kind: "synced" } : failed(short)
+  return uncopied ?? (short === null ? { kind: "synced" } : failed(short))
 }
