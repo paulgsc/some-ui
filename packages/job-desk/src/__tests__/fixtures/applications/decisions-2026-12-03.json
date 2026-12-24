@@ -1,0 +1,42 @@
+{
+  "schema": "some-ui.job-decisions/1",
+  "day": "2026-12-03",
+  "digestDay": "2026-12-03",
+  "sharedAt": "2026-12-03T20:00:00Z",
+  "picks": [
+    {
+      "day": "2026-12-01",
+      "pickId": "acme",
+      "fingerprint": "acme|analyst|remote",
+      "id": null,
+      "decision": "untouched",
+      "reasons": [],
+      "note": "",
+      "voice": [],
+      "debrief": null,
+      "fit": []
+    },
+    {
+      "day": "2026-12-01",
+      "pickId": "hooli",
+      "fingerprint": "hooli|analyst|remote",
+      "id": "e-hooli-archived",
+      "decision": "archived",
+      "reasons": [],
+      "note": "",
+      "voice": [],
+      "debrief": null,
+      "fit": []
+    }
+  ],
+  "notes": {},
+  "disagreements": [],
+  "outcomes": [],
+  "withdrawals": [
+    {
+      "id": "w-2",
+      "outcome": "o-3"
+    }
+  ],
+  "nextSteps": []
+}

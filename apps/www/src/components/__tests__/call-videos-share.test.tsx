@@ -6,18 +6,14 @@
  * (F1, #3972), the page's notice saying why.
  */
 
-import { cleanup, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { render, screen } from "@testing-library/react"
+import { describe, expect, it } from "vitest"
 
 import type { FeedVideos } from "@/lib/call-videos"
 import { VIDEOS_WORDS } from "@/lib/call-videos"
 import type { VideosState } from "@/lib/call-videos/model"
 import { INITIAL } from "@/lib/call-videos/model"
 import { ShareToYouTube } from "@/components/call-videos-share"
-
-afterEach(() => {
-  cleanup()
-})
 
 /** A feed's videos whose snapshot is `state`; only the snapshot is read. */
 const videosOf = (state: VideosState): FeedVideos => ({
