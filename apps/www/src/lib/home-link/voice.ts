@@ -70,6 +70,17 @@ const ideasNow = (): ReturnType<typeof ideasWaiting> =>
 export const voiceLane: Lane = {
   id: "voice",
   exchange: sendVoice,
+  // Only for a recording: its ideas, marks and videos can wait their turn. One
+  // not copied yet moves `revision` once it is, or goes straight; one home
+  // said was deleted for good is no recording it lacks.
+  goesFirst: () => {
+    const home = phoneVoiceHome()
+    const state = home.getSnapshot()
+    return (
+      state.waiting.some(({ id }) => !home.deletedHeldBack.has(id)) ||
+      goingStraight(state).length > 0
+    )
+  },
   // A mark owed for a note set aside (MIC2), a Studio idea sent whole
   // (ST26), a note on an episode (SFEED6) and a video kept for home to make
   // (ST33) are something to send too, and so is a note going straight
@@ -148,9 +159,11 @@ export const voiceLane: Lane = {
       copyPasses.subscribe,
       copyPasses.getSnapshot
     )
-    // A note whose audio is gone can't go, so it isn't waiting (LA14).
+    // A note whose audio is gone can't go, so it isn't waiting (LA14); nor is
+    // one whose audio has left for home (LG1).
     const onPhone = candidates().filter(
-      ({ note }) => !home.settled(note.id) && !gone.has(note.id)
+      ({ note, away }) =>
+        away !== true && !home.settled(note.id) && !gone.has(note.id)
     )
     const sent = ideasNow()
     const notes = episodeNotesNow()

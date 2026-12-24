@@ -23,7 +23,7 @@
  * The contract every kind keeps (C2532):
  *
  * - **A log is never deleted from.** A record of a log is kept for good on
- *   home and on the phone, so the copies merge as a grow-only set by id. A
+ *   home, so the copies merge as a grow-only set by id. A
  *   kind whose records can be deleted, let go or moved on home (My data's
  *   delete, Let go, Takes' stations) is a doc: home's answer is its state,
  *   and a record home no longer holds is gone from the view, never brought
@@ -34,6 +34,10 @@
  *   says so (as Clock's does, C1752), and never evicts one home doesn't
  *   hold yet. A cache beside it (home's copy, a digest, a window of reads)
  *   may let go of what home holds.
+ * - **A recording leaves the phone once home holds it** (the owner, #4276:
+ *   "It's on home, so we can let it go", C2920): its audio, for every kind,
+ *   by the one rule of `./voice-let-go` (LG1). The small records beside it
+ *   follow kind by kind.
  *
  * Pure data: the check reads it with Node's type stripping, so it imports
  * nothing.

@@ -63,6 +63,7 @@ import { heldCounts, logToSend, heldUnder, sessionsToSend } from "./sent"
 import type { StudioReport } from "./studio-log"
 import { studioToSend } from "./studio-log"
 import { holdNotes } from "./voice-held"
+import { letGoHeld } from "./voice-let-go"
 
 function cachedSessions(): ReadonlyArray<SessionRecord> {
   return queryClient.getQueryData<Array<SessionRecord>>(sessionsKey) ?? []
@@ -93,7 +94,11 @@ export const practiceLane: Lane = {
       hunchesGoing: hunchOutbox.going,
       hunchesAnswered: hunchOutbox.answered,
       notesGoing: () => notesGoing(pairing, storage),
-      holdNotes,
+      // A soundbite's audio leaves once home holds its record too (LG1).
+      holdNotes: () => {
+        holdNotes()
+        letGoHeld()
+      },
       lensGoing: () => lensGoing(pairing, storage),
       koreanGoing: () => koreanGoing(pairing, storage),
       pairing,

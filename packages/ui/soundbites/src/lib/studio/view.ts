@@ -17,7 +17,7 @@ import type { Finish } from "@soundbites/lib/project/finish"
 import { finishOf } from "@soundbites/lib/project/finish"
 import { waitingTakes } from "@soundbites/lib/project/let-go"
 import type { Note, Project, ProjectTake } from "@soundbites/lib/project/model"
-import { homeHolds, latest } from "@soundbites/lib/project/model"
+import { canHear, homeHolds, latest } from "@soundbites/lib/project/model"
 import { originConfirmed, originsWaiting } from "@soundbites/lib/project/origin"
 import { capFor, chosenTake, scriptOf } from "@soundbites/lib/project/script"
 
@@ -321,9 +321,13 @@ export function opensOn(project: Project, shotId: string): string | null {
 }
 
 /** How many of a project's takes still have their audio on the phone. */
-export function takesOnPhone(project: Project): number {
+function takesOnPhone(project: Project): number {
   return project.takes.filter((take) => take.onPhone).length
 }
+
+/** Whether a project has a take to share: one on this phone, or on home. */
+export const hasTakeToShare = (project: Project): boolean =>
+  project.takes.some(canHear)
 
 /** A take home holds that is still on the phone, as Start lists it (HF11). */
 export type WaitingTake = {
@@ -477,6 +481,7 @@ function patternTakeOf(take: ProjectTake, paired: Paired): PatternTake {
       : take.onPhone
         ? KEPT_UNDER[paired]
         : null,
+    ...(homeHolds(take) && !take.onPhone ? { away: true as const } : {}),
     ...(take.deletedAt === undefined ? {} : { deleted: take.deletedAt }),
   }
 }
@@ -486,7 +491,7 @@ function patternTakeOf(take: ProjectTake, paired: Paired): PatternTake {
  * `TakeRow` in `@some-ui/shared`): the button, which records the scene's
  * first take or, once it has one, records it again ("Again" adds a take,
  * and the new one is the scene's chosen take); and the chosen take as a
- * row, with Play it back while its audio is on this phone. The project
+ * row, with Play it back from this phone, or from home once it left. The project
  * model stays the record of every take (`project/model.ts`): this only
  * projects the machine's activity and the chosen take onto the parts.
  */
@@ -530,7 +535,7 @@ export function recordTake(
     row: {
       take: patternTakeOf(take, state.paired),
       playing: activity.kind === "playing" && activity.take === take.id,
-      canPlay: settled && take.onPhone,
+      canPlay: settled && canHear(take),
       // Studio says its own.
       unplayable: false,
       // Recording it again is the button's ("Tap to record again").

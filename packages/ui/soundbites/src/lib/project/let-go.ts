@@ -3,13 +3,13 @@
  * `lib/home-link/voice-let-go.ts`): the owner's one choice, kept on the phone
  * (`lib/studio/let-go-store.ts`) and changed whenever they like.
  *
- * - `home`: a take leaves once home holds it.
+ * - `home`: a take leaves once home holds it. What a phone with no choice
+ *   made does too (#4276, C2920).
  * - `drive`: a take home holds stays until Drive has it too: the owner's tap
  *   on that take ("Drive has it"), or home's word that Claude found the
  *   take's recording in Drive (`letGoOnDrive` in `./home`).
  *
- * Until the owner chooses, no take leaves. A take home does not hold never
- * leaves, whatever the choice (`letGoRefusal` in `./model`).
+ * A take home does not hold never leaves, whatever the choice (`letGoRefusal` in `./model`).
  */
 import type { Project, ProjectEvent, ProjectTake } from "./model"
 import { homeHolds, step } from "./model"
@@ -24,18 +24,22 @@ export type LetGo = (typeof LET_GO_CHOICES)[number]
 export type LetGoChoice = LetGo | null
 
 /**
- * Whether a take home holds may leave the phone on home's word alone, by the
- * owner's choice: only under `home`. Under `drive` it leaves on the owner's
- * tap on that take ("Drive has it") or on home's word that Drive has it
- * (`letGoOnDrive`), and never before they choose.
+ * Whether a take home holds may leave the phone on home's word alone: unless
+ * the owner chose `drive`, under which it leaves on their tap on that take
+ * ("Drive has it") or on home's word that Drive has it (`letGoOnDrive`).
  */
 export function mayLeave(choice: LetGoChoice): boolean {
-  return choice === "home"
+  return choice !== "drive"
 }
 
 /** The takes home holds that are still on the phone: they wait on the choice. */
 export function waitingTakes(project: Project): ReadonlyArray<ProjectTake> {
   return project.takes.filter((take) => take.onPhone && homeHolds(take))
+}
+
+/** Whether home holds any take of `projects`, on the phone still or not. */
+export function anyOnHome(projects: ReadonlyArray<Project>): boolean {
+  return projects.some((project) => project.takes.some(homeHolds))
 }
 
 /** How many takes home holds are still on the phone, over `projects`. */

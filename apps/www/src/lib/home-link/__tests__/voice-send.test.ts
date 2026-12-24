@@ -27,7 +27,7 @@ import { renderHook } from "@testing-library/react"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 
 import type { Pairing } from "@/lib/home-link/model"
-import { readSent, rememberSent } from "@/lib/home-link/sent"
+import { readSent, rememberSent, SENT_KEY } from "@/lib/home-link/sent"
 import { retryVoiceNote, useUnsendable, voiceLane } from "@/lib/home-link/voice"
 import { storesRead } from "@/lib/home-link/voice-candidates"
 import {
@@ -145,6 +145,11 @@ vi.mock("@/lib/reflection-voice", () => ({
   onAudioSettled: () => (): void => undefined,
   reflectionAudio: (): unknown => ({ get: () => Promise.resolve(null) }),
   reflectionNotesKept: (): void => undefined,
+  reflectionAudioFrom: (): void => undefined,
+  reflectionsLeaving: {
+    letGo: (): Promise<void> => Promise.resolve(),
+    letGoDeleted: (): Promise<void> => Promise.resolve(),
+  },
 }))
 vi.mock("@/lib/scene-voice", () => ({
   phoneSceneVoice: (): unknown => ({
@@ -157,6 +162,7 @@ vi.mock("@/lib/scene-voice", () => ({
       Promise.resolve(id === "s1" ? new Blob(["s"]) : null),
   },
   sceneNotesKept: (): void => undefined,
+  sceneNotesFrom: (): void => undefined,
 }))
 vi.mock("@/lib/voice-home", () => ({
   phoneVoiceHome: (): VoiceHome | null => fakes.home,
@@ -390,6 +396,7 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     // Going straight is something to send, as a copy waiting is: the lane
     // asks for a run when it moves.
     expect(voiceLane.revision()).toBe(2)
+    expect(voiceLane.goesFirst?.()).toBe(true)
     // A pass that reached only v2 (an unpairing, a store not read).
     home.goStraight([])
     expect(await home.keeping.audio("v1")).not.toBeNull()
@@ -706,6 +713,8 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
     expect(sent.filter((path) => path.startsWith("/voice-notes/t1"))).toEqual(
       []
     )
+    // Home said it was deleted: no recording it lacks (RGF1).
+    expect(voiceLane.goesFirst?.()).toBe(false)
     // The next launch's runtime holds nothing back.
     fakes.home?.deletedHeldBack.clear()
     await sendVoice(counting, AT_PAIRING)
@@ -803,6 +812,8 @@ describe("the soundbites, once their page hands them in (HF5)", () => {
   let listed: () => Promise<Array<Soundbite>> = () => Promise.resolve([])
   /** Whether home held b1, read as each reading is handed to their page. */
   const told: Array<HomeHolds> = []
+  /** The bites whose audio their store was asked to let go. */
+  const left: Array<string> = []
   const bite: Soundbite = {
     id: "b1",
     recordedAt: "2026-10-31T08:30:00.000Z",
@@ -825,10 +836,15 @@ describe("the soundbites, once their page hands them in (HF5)", () => {
           Promise.resolve(id === "b1" ? new Blob(["bite"]) : null),
         subscribe: () => (): void => undefined,
         letGoDeleted: () => Promise.resolve(),
+        letGoOnHome: (ids): Promise<void> => {
+          left.push(...ids)
+          return Promise.resolve()
+        },
       },
       atHome: (next): void => {
         told.push(next()("b1"))
       },
+      audioFrom: () => undefined,
     })
   })
 
@@ -894,6 +910,37 @@ describe("the soundbites, once their page hands them in (HF5)", () => {
     expect(told.length).toBeGreaterThan(before)
     expect(told.slice(0, -1).every((held) => held === "notHeld")).toBe(true)
     expect(told.at(-1)).toBe("held")
+  })
+
+  it("stay until home holds their record too, not their audio alone (LG1)", async () => {
+    setUp(5, {})
+    listed = (): Promise<Array<Soundbite>> => Promise.resolve([bite])
+    localStorage.removeItem(SENT_KEY)
+    left.length = 0
+    const stop = watchVoiceNotes()
+    expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
+    expect(fakes.home?.getSnapshot().held).toContain("b1")
+    expect(left).toEqual([])
+    stop()
+  })
+
+  it("leave once the pairing is read, though home held them when the app started (LG1, #4276)", async () => {
+    setUp(5, {})
+    listed = (): Promise<Array<Soundbite>> => Promise.resolve([bite])
+    rememberSent(localStorage, readSent(localStorage, PAIRING), {
+      notes: { "soundbite:b1": "sha" },
+    })
+    expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
+    left.length = 0
+    fakes.paired = "reading"
+    const stop = watchVoiceNotes()
+    expect(left).toEqual([])
+    fakes.paired = "paired"
+    for (const listener of [...fakes.linkListeners]) listener()
+    await vi.waitFor(() => {
+      expect(left).toContain("b1")
+    })
+    stop()
   })
 })
 

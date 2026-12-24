@@ -12,10 +12,10 @@
  * 2026-11-19, C735). No count of its own: only the device's room refuses a take.
  * No set-aside marks: a take here is let go only by the week's Delete, Redo
  * or clean-up before Send, for good, and only while it waits. A take's
- * audio leaves this phone while home keeps it for good, a read's once home
- * lists it and a question's once its week has closed
- * (`lib/home-link/week-audio`, IA1; #3997), the take staying listed and
- * playing from home after (`audioLeaves`, LG1).
+ * audio leaves this phone once home holds it, whatever its week's state, and
+ * so does one home let go of itself as the week closed
+ * (`lib/home-link/voice-let-go`, LG1; IA2; #4276), the take staying listed
+ * and playing from home while home has it.
  */
 import type { InterviewWeek } from "@some-ui/interview-week"
 import { onPageVisibility } from "@some-ui/voice-capture"
@@ -33,7 +33,6 @@ const desk = patternDesk({
   key: TAKES_KEY,
   screen: "interview-week",
   from: null,
-  audioLeaves: true,
   dbName: "some-ui.interview-week-takes",
   limits: INTERVIEW_TAKE_LIMITS,
   shape: INTERVIEW_TAKE_SHAPE,

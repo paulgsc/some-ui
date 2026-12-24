@@ -59,7 +59,7 @@ toward this frame without doing so is a finding.
 | Every share sheet's let-go (done: HF1, #2176, promise LG1); the Jobs share sheet itself and the archive's (done)                                                                                 | HF2, #2177  |
 | The drama prompt's share sheet, and its scene notes let go on a share (done: LA18 declared, LA13 reworded)                                                                                       | HF4, #2179  |
 | LA13's notes (done: soundbites, lens and LeetType takes); LA15's drain (done: their notes); the archive (done: gone); LA8's one tap (done: the study list's "Let it go" keeps a home copy first) | HF5, #2180  |
-| LG1's Studio takes, which left the phone as soon as home held them (done: they wait on the owner's choice)                                                                                       | HF11, #2401 |
+| LG1's Studio takes, which left the phone as soon as home held them (done: they waited on the owner's choice; since #4276 they wait only under "Keep each until Drive has it too")                | HF11, #2401 |
 
 HF8 (#2182, owner's decision D3: no per-domain switch, and no consent log told
 to home or enforced by home) removed the phone's consent machinery: the
@@ -95,9 +95,10 @@ and LeetType's spoken answers on home (paulgsc/server: voice notes said for
 `soundbite`, `lens` and `leetype`, study notes for a soundbite's record and an
 answer's note, and the Korean record's `lens` entries; docs/identity.md
 invariants 23, 25 and 30). Each goes through the voice lane (LA13) or the
-drain (LA15), and each capped store is an offline set: at its cap a new one
-makes room with the oldest home holds, and is refused while home holds none
-(LG1). The study-context export is a copy for the owner's own agent that lets
+drain (LA15). At its cap each store makes room for a new one with the oldest
+home holds, and refuses it while home holds none (LG1). Since #4276 no
+recording is kept past home's word: the audio leaves once home holds it, and
+a cap counts the rows that stay. The study-context export is a copy for the owner's own agent that lets
 nothing go, and "Archive finished sessions" is gone: home already holds
 finished sessions. The study list's "Let it go" keeps a home copy first: on
 a paired phone it copies the session home, whatever its status, reads it
@@ -115,8 +116,10 @@ it, which left a take home received before it was shared to Drive with no way
 to Drive from the phone. Once home holds a take, Studio's Start offers one
 choice, kept on the phone and changeable: "Let takes go once home has them",
 or "Keep each until Drive has it too", where each take home holds waits with
-its own "Drive has it". Until the owner chooses, none leaves, and at the takes
-cap Record names the choice that would free room (LG1). Home confirming that
+its own "Drive has it". Since
+#4276 (the owner, 2026-12-23, C2920) a phone where neither was chosen follows
+home's word, as every other recording does; a choice made stands, and at the
+takes cap Record names the one that would free room (LG1). Home confirming that
 Drive has a take lets it go too (route a on #2401, the owner's decision):
 a Build Journal session puts the SHA-256 of each take it finds in Drive in
 the Jobs mailbox, home matches them against the takes it holds
@@ -694,8 +697,9 @@ declared (checked by reading every call site and by the tests named).
   refusing as deleted for good (a `409` coded `deleted_for_good`: a delete
   whose answer this phone never heard; for an interview take, only once one
   `GET /voice-notes/kept` naming it doesn't list it, since home refuses alike
-  one whose recording alone it let go of at its week's close, which stays
-  here, IA2, `lib/home-link/went-at-close`), by the same `letGoDeleted` once
+  one whose recording alone it let go of at its week's close, whose audio
+  leaves here too, its row and words staying, IA2,
+  `lib/home-link/went-at-close`), by the same `letGoDeleted` once
   Studio's store is handed in, the note held back unsent until then, and
   for the rest of the launch once its let-go fails, the voice record
   keeping it waiting so a later launch tries again (`lib/voice-home/home`'s
@@ -848,8 +852,10 @@ declared (checked by reading every call site and by the tests named).
   has `takes-read.ts` send anything but one `GET` of `takesPath(q)` per ask,
   lets anything but `lib/take-library` call it, lets anything but the voice
   lane (`voice-held.ts`), My data (`lib/my-data`, MD8), `lib/take-library`,
-  `lib/take-reconcile` (HEARD3) and the Rust Rounds route (an opening's
-  take on Play, #3269) read `lib/home-link/voice-audio.ts`, or has `@some-ui/soundbites`' `stepLibrary`
+  `lib/take-reconcile` (HEARD3), the Rust Rounds route (an opening's
+  take on Play, #3269) and the study-context export (`lib/agent-export`, on
+  its Share, one `GET` for each recording this phone has no audio of as it is read, none after
+  two in a row home didn't answer for; #4276, SHL1) read `lib/home-link/voice-audio.ts`, or has `@some-ui/soundbites`' `stepLibrary`
   read but on the screen opening, Try again, a search (a blank one reads the
   newest), Show the newest, or once for the newest after one of the phone's
   takes reaches home (`arrived`) while no search is shown, or ask for audio
@@ -880,8 +886,8 @@ declared (checked by reading every call site and by the tests named).
   call `look`, `keepFromHome` or `keepManyFromHome` but on a press; one that has
   `kept-read.ts` send anything but one `GET` of `keptPath(of, note)` per ask and,
   on the overview alone, one `GET /subjects/me/kept`, lets
-  anything but `lib/my-data` read it (the voice lane and both weeks' name
-  `keptPath` for a request of their own, IA1, IA2, LA15), or has `lib/my-data` ask it but when a
+  anything but `lib/my-data` read it (the voice lane names `keptPath` for a
+  request of its own, IA2), or has `lib/my-data` ask it but when a
   My data page opens or is dragged down, or after a delete's receipt but through `refreshShown`
   (`lib/my-data/runtime.ts`), or has `refreshShown` ask while no page reads
   the snapshot, or ask again but while the link is
@@ -1003,8 +1009,8 @@ declared (checked by reading every call site and by the tests named).
   holds that nothing is asked before a tap and one list is asked at a time),
   and Takes on home (`lib/take-library`, whose one
   request per read is the `GET` `takes-read.ts` sends, and only it calls
-  that module, and it, the voice run, My data, Needs your attention and
-  the Rust Rounds route alone read `voice-audio.ts`;
+  that module, and it, the voice run, My data, Needs your attention, the
+  study-context export and the Rust Rounds route alone read `voice-audio.ts`;
   `lib/library/__tests__/model.test.ts` holds that a read answers only the
   one asked last, a search home would refuse is never asked, and audio is
   asked only on a Play, one at a time), and Studio's feed videos (`lib/call-videos`,
@@ -1129,9 +1135,9 @@ next scene (`next-scene`), by when it was kept, shared or not (HF2, #2177;
 (Undo, and what a bite said first was about) has run out; a Studio take
 still on the phone by its project, scene and take
 (`<project>:<shot>:<take>`), when it was recorded, its audio leaving the
-phone once home holds it (soundbites' `letGoHeldTakes`) and the owner's
-choice allows it (LG1); a soundbite, once
-its page has handed its store in (`lib/soundbite-keeping`), by how it came
+phone once home holds it (soundbites' `letGoHeldTakes`), unless the owner
+chose to keep each until Drive has it too (LG1); a soundbite, once its store
+is handed in (`_apk/-phone-stores.ts`, at the app's start), by how it came
 to be recorded and when; a grammar-lens take by its line, and a LeetType
 take by its session file and screen (`<file>:<screen>`), each by when it was
 taken (HF5, #2180); and a Studio idea answer's take (`lib/idea-takes`) as a
@@ -1496,12 +1502,16 @@ and `components/__tests__/device-home-glyph.test.tsx`.
 - _Claim:_ `askKept` and `pullKept` (`lib/home-link/kept-watch.ts`) ask for
   a run of a lane only while the phone is paired and the document is
   visible, and only at a moment its person is using the app: from `watchKept`, which only
-  `useLaneHome` starts, for as long as `HomeLanes` is mounted (every screen
+  `useLaneHome` starts (`watchLane`), for as long as `HomeLanes` is mounted
+  (every screen
   of the Android app; aph's lane for as long as its screens hand it in), on
   the watch starting, a move of the lane's revision (its record changed on
   this phone), the app coming back to the foreground, the network coming
   back, the phone being paired, the link freeing up after another run
-  turned the lane's away, or home's busy ending after home turned it away
+  turned the lane's away, or, between two lanes each still waiting on such a
+  moment, as the other starts or home answers it (`lane-order.ts`: a lane
+  with recordings home doesn't hold goes first, RGF1), or home's busy ending
+  after home turned it away
   (AD3: the link sends nothing while home's `Retry-After` lasts, answering
   each request busy itself, so the moments that come meanwhile run the
   lane, say busy and send nothing, and its end asks once), or the link's
@@ -1589,12 +1599,13 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   (`kept-model.ts`) does not accept; a hunk to `lib/home-link/kept-runtime.ts` or
   `kept-model.ts` that answers a pull with a run other than the one
   `answersPull` names; a hunk to `lib/home-link/lanes.ts` that adds a
-  lane's runtime to `watched` anywhere but `useLaneHome`'s effect, leaves it
-  there past that effect's cleanup, or keeps `useHomePull`'s effect from
+  lane's runtime to `watched` anywhere but `watchLane`, which only
+  `useLaneHome`'s effect calls, leaves it there past that effect's cleanup,
+  or keeps `useHomePull`'s effect from
   returning the drop `register` returns; a hunk to
   `components/device-home-glyph.tsx` that calls `useHomePull` anywhere but
   `HomeLanes`; a hunk to `lib/home-link/lanes.ts` that calls `watchKept` from
-  anywhere but `useLaneHome`'s effect, passes it anything but `wire(lane)`'s
+  anywhere but `watchLane`, passes it anything but `wire(lane)`'s
   `record` and `sending`, keeps that effect from returning the cleanup
   `watchKept` returns, calls `askKept` from anywhere but `askLane`, makes
   `paired` anything but the link holding a pairing, or makes the record's
@@ -1604,7 +1615,10 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   starts, or makes a run say anything but busy once home answered one of
   its requests `429` (unless it was forgotten or stopped); a hunk to
   `lib/home-link/lanes.ts` that runs a lane other than through the link's
-  `drain`; a hunk to `lib/home-link/runtime.ts` or `model.ts` that sends a
+  `drain`; a hunk to `lib/home-link/lane-order.ts` that asks a lane other than
+  as another starts or home answers it, or one not waiting (`isWaiting`) or,
+  asked to go first, holding no recording; a hunk to
+  `lib/home-link/runtime.ts` or `model.ts` that sends a
   request other than at its turn on the link's pace (`ask`, `personal`),
   takes a turn for one it answers busy itself, starts a drain run beside
   another or beside a send, an Unpair or a pairing again over one home
@@ -1627,9 +1641,8 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   exchange, or its `revision` anything but the store's `edits` while on
   home and -1 on the phone; a hunk to `lib/home-link/jobs.ts` that makes
   the lane's `revision` anything but twice the log's length, plus one while
-  `noticeFiling` owes home a request, or its `exchange` anything but
-  `exchangeJobsLane` (`exchangeJobs` over the runtime's `keeping`, then the
-  interview week's), or its `askJobsPicks`
+  `noticeFiling` owes home a request, or its `exchange` anything but `exchangeJobsLane` (`exchangeJobs` over the runtime's `keeping`, then
+  the interview week's), or its `askJobsPicks`
   anything but `readDigests` over that `keeping` through the link's `keep`;
   a hunk that makes `lib/jobs/pull.ts`'s refresher wait on a lane's run or
   read home other than through `askJobsPicks`; a hunk to `lib/jobs` that
@@ -1717,8 +1730,8 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   `lib/home-link/rust-kept.ts` that has `exchangeRustRoundsLane` do anything
   but `exchangeRustRounds` over `phoneRounds()` and `phoneWeeks()` (the
   rounds' exchange, then, once it is synced, the weeks') and, once that is
-  synced, `sendRustKept`, then the let-go below and, once all of it is
-  synced, `sendRustSpans`, or has `sendRustKept` send anything but, for each
+  synced, `sendRustKept`, then, once that is synced too, `sendRustSpans`, or
+  has `sendRustKept` send anything but, for each
   open week's send `keptGoing` names, held or not, `week-sends`' one
   `GET` of the week's record and at most two `PUT`s after it, the send as it
   was made and the join (WJ1, #4049),
@@ -1728,22 +1741,10 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   one held but on home's answer carrying it as sent (a sitting, its read
   back; a week, its record holding all the send says), remember an answer anywhere but `sent.rustWeeks`,
   `sent.rustPastes`, `sent.roundLog` or `sent.prompts` under the run's
-  pairing, or let anything on the phone go but through
-  `letGoRustWeek` (`lib/home-link/phone-week-audio`), run once the records' exchange has
-  ended other than `forgotten` or by throwing; a hunk to
-  `lib/home-link/interview.ts` that has `exchangeJobsLane` let anything on the
-  phone go but through `letGoInterviewWeek` (`lib/home-link/phone-week-audio`), run
-  once the Jobs and interview exchanges have ended other than `forgotten` or
-  by throwing; a hunk to
+  pairing, or let anything on the phone go; a hunk to
   `lib/home-link/week-sends.ts` that makes `sendWeeks` ask home anything else,
   `PUT` a week whose record it hasn't read in the same turn, or do anything to
   the phone's sends but add the one that stands on home after its last; a hunk to
-  `lib/home-link/week-audio.ts` that has `letGoWeek` ask home anything but one
-  `GET` of the record of each interview week closed on this phone's clock
-  whose question's take it holds here, then at most four
-  `GET /voice-notes/kept` a run of that week's lane, each naming one of this phone's own notes, or
-  lets a take's audio go on any word but that list's in the same run (IA1,
-  #3997); a hunk to
   `@some-ui/rust-rounds`'s `lib/kept-home` that names an item other than a
   week sent, a paste kept, a sitting of the log or an ask of its routine as
   kept, or with another body; a hunk to `@some-ui/rust-rounds`'s `lib/weeks` that

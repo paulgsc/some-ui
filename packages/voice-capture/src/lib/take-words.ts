@@ -64,6 +64,8 @@ export type TakeWords = {
     readonly deleted: (when: string) => string
     /** Its audio left for home, and this phone is paired with no home it knows holds it. */
     readonly away: string
+    /** Its audio left for home, and home has it no more. */
+    readonly soundless: string
   }
   /** A moment, as `place.homeSince` says it: its day and time. */
   readonly when: (iso: string) => string
@@ -88,6 +90,8 @@ export type TakeWords = {
   readonly unplayable: string
   /** The same, of a take whose audio is on home and not on this phone. */
   readonly unplayableAway: string
+  /** The same, once home has its sound no more. */
+  readonly unplayableSoundless: string
   /** Every way a take ends. */
   readonly ended: TakeEndingWords
 }
@@ -133,6 +137,7 @@ export const TAKE_WORDS: TakeWords = {
     unsent: "On this phone. Nothing has been sent",
     deleted: (when) => `Deleted for good on ${when}`,
     away: "Sent home. Not on this phone",
+    soundless: "Its sound is gone, from home too",
   },
   when: (iso) =>
     new Date(iso).toLocaleString(undefined, {
@@ -160,7 +165,9 @@ export const TAKE_WORDS: TakeWords = {
   },
   unplayable: "Couldn't play that take.",
   unplayableAway:
-    "This take went home and isn't on this phone. It plays when this phone can reach home.",
+    "This take went home and isn't on this phone. It plays when this phone can reach home, if home still has its sound.",
+  unplayableSoundless:
+    "This take's sound is gone from home too, so it can't play.",
   // The pattern's row offers Redo beside the take, so it says so.
   ended: {
     ...TAKE_ENDING_WORDS,
@@ -210,8 +217,10 @@ export function buttonLabel(words: TakeWords, view: TakeButtonView): string {
 export function keptSaid(
   words: TakeWords,
   kept: TakeKept,
-  away?: true
+  away?: true,
+  soundless?: true
 ): string {
+  if (soundless === true) return words.place.soundless
   if (away === true && kept.place !== "home") return words.place.away
   switch (kept.place) {
     case "phone":

@@ -55,6 +55,11 @@ import {
  */
 export type Candidate = StraightNote & {
   readonly aside?: string | null | undefined
+  /**
+   * Its audio left this phone once home held it (LG1): there is nothing here
+   * to send, whatever this phone is paired with now, and nothing was lost.
+   */
+  readonly away?: boolean
 }
 
 /**
@@ -99,6 +104,7 @@ async function readSoundbites(): Promise<void> {
       note: soundbiteNote(bite),
       audio: (): Promise<Blob | null> => store.audio(bite.id),
       aside: asideAt(bite),
+      away: bite.onHome === true,
     }))
   soundbitesFresh = true
   wasRead()
@@ -155,6 +161,9 @@ function listed(
               aside: asideAt(
                 reflection.body.kind === "voice" ? reflection.body : undefined
               ),
+              away:
+                reflection.body.kind === "voice" &&
+                reflection.body.onHome === true,
             },
           ]
     })
@@ -169,6 +178,7 @@ function listed(
   const scene = sceneNotes.read().map((kept) => ({
     note: sceneNote(kept, now),
     aside: asideAt(kept),
+    away: kept.onHome === true,
     audio: (): Promise<Blob | null> => sceneNotes.audio(kept.id),
   }))
   const bites = phoneGameBites()
@@ -180,19 +190,23 @@ function listed(
     note: lensNote(take),
     audio: (): Promise<Blob | null> => lensTakesDesk.audio(take.id),
     aside: asideAt(take),
+    away: take.onHome === true,
   }))
   const hunches = hunchTakesDesk.kept().map((take) => ({
     note: hunchNote(take),
     audio: (): Promise<Blob | null> => hunchTakesDesk.audio(take.id),
+    away: take.onHome === true,
   }))
   const days = dayTakesDesk.kept().map((take) => ({
     note: dayNote(take),
     audio: (): Promise<Blob | null> => dayTakesDesk.audio(take.id),
+    away: take.onHome === true,
   }))
   const leetype = leetypeTakesDesk.kept().map((take) => ({
     note: leetypeNote(take),
     audio: (): Promise<Blob | null> => leetypeTakesDesk.audio(take.id),
     aside: asideAt(take),
+    away: take.onHome === true,
   }))
   let rustRef: ((line: string) => string | null) | undefined
   const rust = rustRoundsDesk.kept().flatMap((take) => {
@@ -205,6 +219,7 @@ function listed(
             note,
             audio: (): Promise<Blob | null> => rustRoundsDesk.audio(take.id),
             aside: asideAt(take),
+            away: take.onHome === true,
           },
         ]
   })
@@ -221,34 +236,40 @@ function listed(
       note: lineNote("rust-round")(take),
       audio: (): Promise<Blob | null> => rustWeekDesk.audio(take.id),
       aside: asideAt(take),
+      away: take.onHome === true,
     }))
   // IW5: only the takes of a week sent; one still waiting is not listed.
   const interview = interviewDesk.kept().map((take) => ({
     note: lineNote("interview")(take),
     audio: (): Promise<Blob | null> => interviewDesk.audio(take.id),
     aside: asideAt(take),
+    away: take.onHome === true,
   }))
   const ideas = ideaTakesDesk.kept().map((take) => ({
     note: ideaNote(take),
     audio: (): Promise<Blob | null> => ideaTakesDesk.audio(take.id),
     aside: asideAt(take),
+    away: take.onHome === true,
   }))
   // ST26: only the takes of an idea sent; one still waiting is not listed.
   const bundled = ideaBundleDesk.kept().map((take) => ({
     note: ideaNote(take),
     audio: (): Promise<Blob | null> => ideaBundleDesk.audio(take.id),
     aside: asideAt(take),
+    away: take.onHome === true,
   }))
   // #2579: only the takes of an answer said again whose idea was sent again.
   const resaid = ideaRedoDesk.kept().map((take) => ({
     note: ideaNote(take),
     audio: (): Promise<Blob | null> => ideaRedoDesk.audio(take.id),
     aside: asideAt(take),
+    away: take.onHome === true,
   }))
   const library = libraryTakesDesk.kept().map((take) => ({
     note: libraryNote(take),
     audio: (): Promise<Blob | null> => libraryTakesDesk.audio(take.id),
     aside: asideAt(take),
+    away: take.onHome === true,
   }))
   return [
     ...said,
@@ -281,7 +302,10 @@ export type OnPhone = {
   readonly fields?: VoiceOut["fields"]
   /** When it was recorded, ISO 8601. */
   readonly at: string
+  /** This phone's copy; null once it has left for home (`away`). */
   readonly audio: () => Promise<Blob | null>
+  /** Its audio left this phone once home held it (LG1). */
+  readonly away?: boolean
 }
 
 /**
@@ -320,6 +344,7 @@ export async function recordingsOnPhone(): Promise<{
           .map((bite) => ({
             note: soundbiteNote(bite),
             audio: (): Promise<Blob | null> => kept.store.audio(bite.id),
+            away: bite.onHome === true,
           }))
   if (kept === null) unread.push("soundbite")
   const ref = rustRoundRef()
@@ -332,15 +357,17 @@ export async function recordingsOnPhone(): Promise<{
       ref: take.line,
       at: new Date(take.takenAt).toISOString(),
       audio: (): Promise<Blob | null> => rustRoundsDesk.audio(take.id),
+      away: take.onHome === true,
     }))
   const notes: ReadonlyArray<OnPhone> = [
-    ...listed(takes, bites).map(({ note, audio }) => ({
+    ...listed(takes, bites).map(({ note, audio, away }) => ({
       id: note.id,
       of: note.of,
       ref: note.ref,
       ...(note.fields === undefined ? {} : { fields: note.fields }),
       at: note.at,
       audio,
+      ...(away === true ? { away } : {}),
     })),
     ...unnamed,
   ]
