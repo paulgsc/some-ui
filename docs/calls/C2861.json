@@ -1,0 +1,23 @@
+{
+  "id": "C2861",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/backup_watch.rs",
+    "server:infra/compose/file_host.yml"
+  ],
+  "chose": "The check that the database's backup is still being made runs as its own container on home, from file_host's image (file_host --job backup-watch). It mounts only Litestream's socket and the storage folder, both read-only, and says one thing: when the backup was last known to be current.",
+  "options": [
+    "a container of its own, from the image home already runs (chosen)",
+    "a loop inside file_host",
+    "a timer on home that runs a script"
+  ],
+  "gray": "It keeps a small process of its own up all day, capped at 128 MiB, for one question a minute. Inside file_host it would have cost less, but it would break the owner's rule of one job per process (server#1280), and it would go quiet whenever file_host did. A timer would hold no memory between checks, but it needs home's own setup changed by hand, where a container ships with a normal release.",
+  "undo": "In one change, remove the file-host-backup-watch service and everything that names it (search for backup-watch, backup_watch and BackupWatch): its image in deploy/home/release.json, its lines in scripts/release_lock.py and envctl's release.rs, its scrape job and inventory entry, the job itself with JOBS_EPOCH, requires.txt and Dockerfile.server's label brought to match, and STORAGE's backup age. The DatabaseBackupStale and DatabaseBackupUnknown alerts go with it, since Unknown would fire for good. The ledger's BK2 then stops holding, which needs the owner's decision.",
+  "refs": [
+    "server#1664",
+    "server#1280",
+    "server#1302",
+    "server#1688"
+  ]
+}
