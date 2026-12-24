@@ -22,18 +22,24 @@
  *
  * **RFA1 (promise): what home refused goes again once home changes (#4252).**
  * - _Claim:_ a kept shelf item, Studio idea, note on an episode, Studio video,
- *   closed work span, Jobs event or file, or shop's hunch home refused, still on this phone, is offered again
+ *   closed work span, Jobs event or file, shop's hunch, or note of how the
+ *   app was used (`./app-events`) home refused, still on this phone, is offered again
  *   without being asked once this phone hears home run another version than
  *   the one last heard as it was refused, once for each version; until then
  *   not at all while unchanged. It is kept here throughout, and the app says
  *   once, for each, that home didn't take it (`./refused-records`). A Jobs
- *   file's own card says it instead (`lib/jobs/journey`).
+ *   file's own card says it instead (`lib/jobs/journey`), and the notes of how
+ *   the app was used are said together, once under each version (C2976).
  * - _Family:_ the kind (each of those) × the version that refused it (the one
  *   heard now, another, none noted) × home's answer to the new try (held,
  *   refused again, none) × the app closed in between or not × another lane's
  *   run writing this record as the version is heard × a shelf item's name
- *   given to another since it was refused (#4343).
- * - _Proof:_ `__tests__/refused-again.test.tsx`, and over their own stores
+ *   given to another since it was refused (#4343) × a version heard as the
+ *   lane's own run goes on, and a phone too full to write it (the app events)
+ *   × the notice read or put away while their lane runs or not × marks of
+ *   being told up to the cap, or past it.
+ * - _Proof:_ `__tests__/refused-again.test.tsx`, `__tests__/app-events.test.ts`
+ *   (the app events under another home), and over their own stores
  *   (#4311) `lib/jobs/__tests__/model.test.ts` and
  *   `lib/shop-home/__tests__/outbox.test.ts`; VO4 is the voice notes' own
  *   (`lib/voice-home/model.ts`).
@@ -44,7 +50,14 @@
  *   closed here stays refused: home would hold it open. One closed here
  *   waits while home has another open. A kept shelf item waits while home
  *   holds something else under its name, or its list can't be read: no phone
- *   sends over what another kept (`./shelf`'s `withoutReplacing`).
+ *   sends over what another kept (`./shelf`'s `withoutReplacing`). On a phone
+ *   too full to write an app event's refusal down, the event goes once each
+ *   launch to the version that refused it, and to another at the lane's next
+ *   run, not at once; and its notice, put away, is back once the app starts
+ *   again, or once a first version is heard where none had been. The newest
+ *   500 marks of being told are kept (`TOLD_CAP`): a refusal older than those,
+ *   still here, is told again, and with more than 500 still here some are
+ *   each time the app starts.
  *
  * Kept for one pairing (`pairing`, the
  * link's id for it), and for its scope (`scope`, home's address and the
@@ -84,7 +97,7 @@ export type Sent = {
   readonly scope?: string
   /** The version of home last heard as this was read (RFA1): what refused what is refused here. */
   readonly home?: string
-  /** What home didn't take that the person was told of, by `<kind>/<id>`, a shelf item's with its bytes' digest (`./refused-records`). */
+  /** What home didn't take that the person was told of, by `<kind>/<id>`, a shelf item's with its bytes' digest, or, of the app events, by home's version (`./refused-records`). */
   readonly refusedTold: Readonly<Record<string, string>>
   readonly sessions: Readonly<Record<string, string>>
   readonly shelf: Readonly<Record<string, string>>
@@ -108,6 +121,8 @@ export type Sent = {
   readonly events: Readonly<Record<string, string>>
   /** Clock's records home holds, by id (`./clock`). */
   readonly clock: Readonly<Record<string, string>>
+  /** `refused` for each app event home didn't take, by id (`./app-events`), while it is on the phone. */
+  readonly appEvents: Readonly<Record<string, string>>
 }
 
 type Store = KeyedStorage | null
@@ -136,6 +151,7 @@ const emptyFor = (pairing: string, scope: string | null): Sent => ({
   rustSpans: {},
   events: {},
   clock: {},
+  appEvents: {},
 })
 
 /** The string entries of `value`, and whether every entry was one. */
@@ -180,6 +196,7 @@ const readSentRecord = onJson((parsed): Salvaged<Sent> | null => {
   const rustSpans = stringsOf(parsed.rustSpans)
   const events = stringsOf(parsed.events)
   const clock = stringsOf(parsed.clock)
+  const appEvents = stringsOf(parsed.appEvents)
   return {
     value: {
       pairing: parsed.pairing,
@@ -208,6 +225,7 @@ const readSentRecord = onJson((parsed): Salvaged<Sent> | null => {
       rustSpans: rustSpans.value,
       events: events.value,
       clock: clock.value,
+      appEvents: appEvents.value,
     },
     whole: [
       refusedTold,
@@ -231,6 +249,7 @@ const readSentRecord = onJson((parsed): Salvaged<Sent> | null => {
       rustSpans,
       events,
       clock,
+      appEvents,
     ].every((kind) => kind.whole),
   }
 })
@@ -348,9 +367,13 @@ const refusals = (record: Readonly<Record<string, string>>): boolean =>
 /** Whether `sent` remembers a refusal: of a kept shelf item, or of the rest. */
 export const refusesAny = (sent: Sent): { shelf: boolean; rest: boolean } => ({
   shelf: Object.keys(sent.refused).length > 0,
-  rest: [sent.ideas, sent.episodeNotes, sent.videos, sent.rustSpans].some(
-    refusals
-  ),
+  rest: [
+    sent.ideas,
+    sent.episodeNotes,
+    sent.videos,
+    sent.rustSpans,
+    sent.appEvents,
+  ].some(refusals),
 })
 
 /**
@@ -372,6 +395,7 @@ function underHome(sent: Sent, version: string | null): Sent {
     ideas: answered(sent.ideas),
     episodeNotes: answered(sent.episodeNotes),
     videos: answered(sent.videos),
+    appEvents: answered(sent.appEvents),
     // Still refused to the tracker, which would read it as open (`./rust-spans`).
     rustSpans: Object.fromEntries(
       Object.entries(sent.rustSpans).map(([key, word]) => [
@@ -415,6 +439,8 @@ export type Staying = {
   readonly lens?: (key: string) => boolean
   readonly korean?: (key: string) => boolean
   readonly events?: (key: string) => boolean
+  readonly appEvents?: (key: string) => boolean
+  readonly refusedTold?: (key: string) => boolean
 }
 
 /** `record` with only the keys `stays` keeps; all of them without it. */
@@ -457,10 +483,13 @@ export function rememberSent(
     ...(sent.home === undefined ? {} : { home: sent.home }),
     // As kept now, not as `sent` was read: the person may put a notice away
     // while a run that read it earlier goes on.
-    refusedTold: {
-      ...readUnder(storage, sent.pairing).refusedTold,
-      ...more.refusedTold,
-    },
+    refusedTold: keptOnly(
+      {
+        ...readUnder(storage, sent.pairing).refusedTold,
+        ...more.refusedTold,
+      },
+      stays.refusedTold
+    ),
     sessions: { ...sent.sessions, ...more.sessions },
     shelf: { ...without(sent.shelf, more.refused), ...more.shelf },
     refused: { ...without(sent.refused, more.shelf), ...more.refused },
@@ -481,6 +510,10 @@ export function rememberSent(
     rustSpans: { ...sent.rustSpans, ...more.rustSpans },
     events: keptOnly({ ...sent.events, ...more.events }, stays.events),
     clock: { ...sent.clock, ...more.clock },
+    appEvents: keptOnly(
+      { ...sent.appEvents, ...more.appEvents },
+      stays.appEvents
+    ),
   }
   // Unwritten (full): the next send carries these again, and home says
   // unchanged.
