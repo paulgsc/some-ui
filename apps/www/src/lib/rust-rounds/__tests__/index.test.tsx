@@ -6,7 +6,7 @@
  * microphone every screen's tests share, so what the screen says is what the
  * phone's own stack says.
  */
-import { inMemoryStorage } from "@some-ui/core-utils"
+import { inMemoryStorage, PLACE_WORDS } from "@some-ui/core-utils"
 import { keptRounds, RustRounds } from "@some-ui/rust-rounds"
 import type { MicOwner } from "@some-ui/voice-capture"
 import {
@@ -96,7 +96,7 @@ describe("Rust Rounds on the simulated microphone", () => {
     expect(screen.getByText(TAKE_WORDS.ended.kept)).toBeTruthy()
     expect(take().getAttribute("aria-label")).toBe(TAKE_WORDS.buttonLabel.again)
     // No lane takes Rust Rounds' notes home yet (RR6, #2237): kept here.
-    expect(screen.getByText(new RegExp(TAKE_WORDS.place.phone))).toBeTruthy()
+    expect(screen.getByText(new RegExp(PLACE_WORDS.phone))).toBeTruthy()
     expect(mic.open()).toBe(0)
     expect(desk.listed()).toEqual([
       expect.objectContaining({ line: "rust-rounds:indexing-01/a" }),

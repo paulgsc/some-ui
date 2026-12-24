@@ -4,6 +4,7 @@
  * Everything My data says is in the person's terms (CLAUDE.md, "State in
  * the person's terms"): none of it names the machinery behind it.
  */
+import { placeWhy } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 
 import { LET_GO_FEEDS } from "@/lib/feeds"
@@ -21,6 +22,7 @@ import {
   itemName,
   itemWent,
   itemWhere,
+  itemWhy,
   KEPT_FOR_GOOD,
   KEPT_WAY_WORDS,
   keptLine,
@@ -33,12 +35,12 @@ import {
   receiptParts,
   RECEIPTS,
   receiptsLine,
-  refusedBecause,
   unreadLine,
   wentAtClose,
-  WHERE_WORDS,
   WORD_SETS,
 } from "@/lib/my-data/words"
+
+import { PLACE } from "./places"
 
 /** Every string in `value`, however deep. */
 function strings(value: unknown): Array<string> {
@@ -71,7 +73,6 @@ describe("My data's words", () => {
       WORD_SETS.opened(null),
       WORD_SETS.sentences(1),
       ...strings(KIND_NAMES),
-      ...strings(WHERE_WORDS),
       ...Object.values(KEPT_FOR_GOOD),
       ...strings(KEPT_WAY_WORDS),
       ...strings(RECEIPTS.collection),
@@ -91,10 +92,6 @@ describe("My data's words", () => {
       MY_DATA.kind.fetching(itemName(AT)),
       MY_DATA.kind.newest(5, 8),
       MY_DATA.kind.tryAgainName(itemName(AT)),
-      refusedBecause({
-        why: "home couldn't read what it's about.",
-        retry: true,
-      }) ?? "",
       ...[unreadLine(["studio"]), unreadLine(["studio", "soundbite"])].filter(
         (line): line is string => line !== null
       ),
@@ -104,19 +101,19 @@ describe("My data's words", () => {
       MY_DATA.figure.partly(5, 12),
       itemLine(AT, null),
       itemLine(AT, 42_000),
-      itemWhere("home", 2_048),
+      itemWhere({ place: PLACE.home, aside: true, bytes: 2_048 }),
       itemWent(AT, false, false),
       itemWent(AT, true, true),
       RECEIPTS.closedLine(itemName(AT)),
       RECEIPTS.stayedLine(receiptParts(["note", "words"])),
-      ...(["home", "phone"] as const).flatMap((where) =>
+      ...([PLACE.home, PLACE.phone] as const).flatMap((place) =>
         (
           [
             { kind: "silent" },
             { kind: "notYet" },
             { kind: "words", text: "a word", cut: false },
           ] as const
-        ).map((heard) => heardLine(heard, where) ?? "")
+        ).map((heard) => heardLine({ heard, place, arrivedAt: null }) ?? "")
       ),
     ]
     expect(said.filter((text) => MACHINERY.test(text))).toEqual([])
@@ -135,17 +132,39 @@ describe("My data's words", () => {
 
   it("say what home heard only of a recording home holds (MD8, MDL1)", () => {
     expect(
-      heardLine({ kind: "words", text: "hello there", cut: false }, "home")
+      heardLine({
+        heard: { kind: "words", text: "hello there", cut: false },
+        place: PLACE.home,
+        arrivedAt: AT,
+      })
     ).toBe("“hello there”")
     expect(
-      heardLine({ kind: "words", text: "hello there", cut: true }, "home")
+      heardLine({
+        heard: { kind: "words", text: "hello there", cut: true },
+        place: PLACE.home,
+        arrivedAt: AT,
+      })
     ).toBe("“hello there…”")
-    expect(heardLine({ kind: "notYet" }, "aside")).toBe(
-      "Home hasn't heard it yet."
-    )
-    expect(heardLine({ kind: "notYet" }, "phone")).toBeNull()
-    expect(heardLine({ kind: "notYet" }, "going")).toBeNull()
-    expect(heardLine({ kind: "unsaid" }, "home")).toBeNull()
+    expect(
+      heardLine({ heard: { kind: "notYet" }, place: PLACE.home, arrivedAt: AT })
+    ).toBe("Home hasn't heard it yet.")
+    expect(
+      heardLine({
+        heard: { kind: "notYet" },
+        place: PLACE.phone,
+        arrivedAt: null,
+      })
+    ).toBeNull()
+    expect(
+      heardLine({
+        heard: { kind: "notYet" },
+        place: PLACE.going,
+        arrivedAt: null,
+      })
+    ).toBeNull()
+    expect(
+      heardLine({ heard: { kind: "unsaid" }, place: PLACE.home, arrivedAt: AT })
+    ).toBeNull()
   })
 
   it("never name the machinery when deleting, nor on a receipt (MD3)", () => {
@@ -294,10 +313,16 @@ describe("a receipt's kind (HEARD4)", () => {
     expect(receiptKind("a newer kind")).toBe("Recording")
   })
 
-  it("says why home didn't take a recording, and nothing for an earlier build's refusal (#3975)", () => {
-    expect(
-      refusedBecause({ why: "it's longer than home keeps.", retry: false })
-    ).toBe("Because it's longer than home keeps.")
-    expect(refusedBecause({ why: null, retry: true })).toBeNull()
+  it("says why a recording is where it is, under its place (#4348)", () => {
+    expect(itemWhy({ place: PLACE.both, plays: "here" })).toBe(
+      placeWhy(PLACE.both)
+    )
+    // One home gives no sound back for isn't said to be a reach away.
+    expect(itemWhy({ place: PLACE.home, plays: "none" })).toBe(
+      MY_DATA.kind.noPlay
+    )
+    expect(itemWhere({ place: PLACE.both, aside: true, bytes: 2_048 })).toBe(
+      "On home and this phone · Set aside · 2.0 KB"
+    )
   })
 })

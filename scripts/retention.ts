@@ -205,7 +205,13 @@ async function sweep(): Promise<string> {
     undeclared.set(name, (undeclared.get(name) ?? 0) + 1)
   }
   for (const c of result.undeclaredCaches) {
-    const name = `cache ${c.key.split("-").slice(0, 2).join("-")}…`
+    // A key that starts with a content hash is named by what follows it.
+    const lead = c.key
+      .split("-")
+      .slice(0, 2)
+      .join("-")
+      .replace(/^[0-9a-z]{32,}([^-]*).*$/, "<hash>$1")
+    const name = `cache ${lead}…`
     undeclared.set(name, (undeclared.get(name) ?? 0) + 1)
   }
   if (undeclared.size > 0) {

@@ -16,15 +16,23 @@
  * overtaken by a newer one is dropped. It sends nothing of its own.
  * Phone-only (`build.paths.ts`).
  */
+import type { Keeps, RecordPlace } from "@some-ui/core-utils"
+import { placeOf } from "@some-ui/core-utils"
 import type { LibraryOnPhone, PhoneTake, TakesHome } from "@some-ui/soundbites"
 
 import { phoneGameBites } from "@/lib/game-bites"
 import { hearAgainHome } from "@/lib/hear-again"
+import { homeLacksSound, onHomeSound } from "@/lib/home-link/home-sound"
 import { askTakes } from "@/lib/home-link/takes-read"
 import { askAudio } from "@/lib/home-link/voice-audio"
 import { recordingsOnPhone } from "@/lib/home-link/voice-candidates"
 import { copyPasses } from "@/lib/home-link/voice-copy"
-import { voiceKept, whenPlacesKnown } from "@/lib/home-link/voice-held"
+import {
+  homeWordOf,
+  voiceKept,
+  whenPlacesKnown,
+} from "@/lib/home-link/voice-held"
+import { keptHereBy } from "@/lib/home-link/voice-let-go"
 import { askWhileBusy } from "@/lib/home-link/while-busy"
 import { onSoundbitesKept } from "@/lib/soundbite-keeping"
 import { onStudioKept } from "@/lib/studio-keeping"
@@ -53,27 +61,64 @@ export function phoneOnlyTakes(): LibraryOnPhone {
   let seq = 0
   const listeners = new Set<() => void>()
   let stops: ReadonlyArray<() => void> = []
+  /** This phone's own as last read, by id; null before the first read. */
+  let mineRead: {
+    readonly byId: ReadonlyMap<string, RecordPlace>
+    readonly unread: ReadonlySet<string>
+    /** Why each stays, asked of one home lists that this phone hasn't heard it has. */
+    readonly keeps: ReadonlyMap<string, Keeps | null>
+  } | null = null
 
   const read = (): void => {
     seq += 1
     const mine = seq
+    // Before the copies are read, as My data's read does.
+    const keptBy = keptHereBy()
     // A store that can't be read lists none of its takes, as My data's does.
     void recordingsOnPhone()
-      .catch(() => ({ notes: [] }))
-      .then(({ notes }) => {
+      .catch(() => ({ notes: [], unread: null }))
+      .then(({ notes, unread }) => {
         if (mine !== seq) return
         takes = phoneTakesOf(
           notes,
           phoneGameBites().getSnapshot(),
           (id) => voiceKept(id).place === "home",
-          { bite: (id) => phoneGameBites().audio(id), home: askAudio }
+          { bite: (id) => phoneGameBites().audio(id), home: askAudio },
+          (note, here) => placeOf(homeWordOf(note), here, () => keptBy(note))
         )
+        mineRead =
+          unread === null
+            ? null
+            : {
+                byId: new Map(takes.map(({ id, place }) => [id, place])),
+                unread: new Set<string>(unread),
+                keeps: new Map(notes.map((note) => [note.id, keptBy(note)])),
+              }
         for (const listener of listeners) listener()
       })
   }
 
   return {
     getSnapshot: () => takes,
+    placeOf({ id, of, storedAt }): RecordPlace {
+      const own = mineRead?.byId.get(id)
+      const here =
+        mineRead === null || (of !== undefined && mineRead.unread.has(of))
+          ? null
+          : own?.at === "checking"
+            ? null
+            : own?.at === "both" || own?.at === "phone"
+      return placeOf(
+        homeLacksSound(id)
+          ? { says: "lost" }
+          : { says: "has", since: storedAt },
+        here,
+        () =>
+          own?.at === "both"
+            ? own.keeps
+            : (mineRead?.keeps.get(id) ?? "leaving")
+      )
+    },
     subscribe(listener) {
       listeners.add(listener)
       if (listeners.size === 1) {
@@ -81,6 +126,7 @@ export function phoneOnlyTakes(): LibraryOnPhone {
           copyPasses.subscribe(read),
           phoneGameBites().subscribe(read),
           whenPlacesKnown(read),
+          onHomeSound(read),
           // Studio's and the soundbites' stores, once a page hands each in:
           // Studio's route hands its own in after Takes first reads.
           onStudioKept(read),

@@ -16,7 +16,10 @@
  * Nothing here is many-ready, since the takes' runtime has no many-record
  * act yet (set aside, send home); a delete never is one.
  */
+
 import type { ReactNode } from "react"
+import type { PlaceName } from "@some-ui/core-utils"
+import { PLACE_WORDS } from "@some-ui/core-utils"
 import type { CollectionKind, Picks, RowRole, View } from "@some-ui/shared"
 import type { PatternTake } from "@some-ui/voice-capture"
 
@@ -25,7 +28,6 @@ import type {
   Sorted,
   TakeAbout,
   TakeKind,
-  TakePlace,
   TakeStatus,
 } from "./compartments"
 import { TAKE_KINDS, TAKE_PLACES, TAKE_STATUSES } from "./compartments"
@@ -69,7 +71,7 @@ export type TakeRow =
 
 /** What a chip of each group stands for. */
 export type TakeValues = {
-  readonly place: TakePlace
+  readonly place: PlaceName
   readonly kind: TakeKind
   readonly topic: TakeTopic
   readonly status: TakeStatus
@@ -93,6 +95,19 @@ export type TakesKind = CollectionKind<
   never,
   TakeValues
 >
+
+/** A place's dot: whose it is to give back now. */
+const PLACE_DOT = {
+  phone: "phone",
+  both: "home",
+  home: "home",
+  sent: "home",
+  gone: "attention",
+  checking: "phone",
+} as const satisfies Record<PlaceName, string>
+
+export const placeDot = (place: PlaceName): "home" | "phone" | "attention" =>
+  PLACE_DOT[place]
 
 /** How a take of home's stands. */
 export function statusOf(take: LibraryTake): TakeStatus {
@@ -150,8 +165,8 @@ export const takesKind = ({
     place: {
       of: (row) => (row.shape === "gap" ? null : row.place),
       key: (place) => place,
-      label: (place) => WORDS.place[place],
-      dot: (place) => place,
+      label: (place) => PLACE_WORDS[place],
+      dot: placeDot,
       inOrder: TAKE_PLACES,
     },
     kind: {

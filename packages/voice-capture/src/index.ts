@@ -94,6 +94,7 @@ export {
   discards,
   initialTakePattern,
   isSoundless,
+  placeOfTake,
   ON_PHONE,
   stepTakePattern,
   ONE_TAKE,
@@ -115,13 +116,7 @@ export {
   takeItemView,
 } from "./lib/take-view"
 export type { TakeWords } from "./lib/take-words"
-export {
-  buttonLabel,
-  buttonSaid,
-  keptSaid,
-  TAKE_WORDS,
-  takeSaid,
-} from "./lib/take-words"
+export { buttonLabel, buttonSaid, TAKE_WORDS, takeSaid } from "./lib/take-words"
 export type {
   TakeView,
   TakeEnding,

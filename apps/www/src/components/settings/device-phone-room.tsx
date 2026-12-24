@@ -14,37 +14,34 @@
  */
 import type { JSX } from "react"
 import { useEffect, useSyncExternalStore } from "react"
-import { formatSize } from "@some-ui/core-utils"
+import { formatSize, PLACE_WORDS } from "@some-ui/core-utils"
 import type { Figure } from "@some-ui/shared"
 import { FigureCard, pageOfView, Reading, RoomPageLink } from "@some-ui/shared"
-import type { TakePlace } from "@some-ui/voice-capture"
 
 import { hasAudience } from "@/lib/build-profile"
 import { using } from "@/lib/limits/words"
-import type { Where } from "@/lib/my-data"
-import { WHERE_ORDER } from "@/lib/my-data"
 import type { RecordingsView } from "@/lib/my-data/collection"
-import { KIND_NAMES, recordingsCount, WHERE_WORDS } from "@/lib/my-data/words"
+import { KIND_NAMES, recordingsCount } from "@/lib/my-data/words"
 import type { Breakdown, KindRoom, PhoneRoom } from "@/lib/phone-room"
 import { phoneRoom } from "@/lib/phone-room"
-import { viewOf } from "@/lib/phone-room/model"
+import type { PlaceHere } from "@/lib/phone-room/model"
+import { PLACES_HERE, viewOf } from "@/lib/phone-room/model"
 import { LEAVES, PHONE_ROOM as W, UNCOUNTED } from "@/lib/phone-room/words"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 import { KeptLink } from "@/components/settings/device-kept-link"
 import { MyDataHeading } from "@/components/settings/device-my-data-parts"
 import { recordingsLink } from "@/components/settings/device-recordings-link"
 
-/** What a kind's copies kept at `place` are called: home's here are second copies. */
-const placeName = (place: TakePlace): string =>
-  place === "home" ? W.homeToo : WHERE_WORDS[place]
-
 /** What `kind`'s copies at `place` leave unsaid by their number. */
-const placeLine = ({ of, parts }: KindRoom, place: TakePlace): string =>
+const placeLine = (
+  { of, parts, refused }: KindRoom,
+  place: PlaceHere
+): string =>
   [
     recordingsCount(parts[place].count),
-    ...(place === "home" ? [LEAVES[of]] : []),
-    ...(place === "refused" ? [W.refused] : []),
-    ...(place === "unknown" ? [W.unknown] : []),
+    ...(place === "both" ? [LEAVES[of]] : []),
+    ...(place === "phone" && refused > 0 ? [W.refused(refused)] : []),
+    ...(place === "checking" ? [W.checking] : []),
   ].join(". ")
 
 const opens = (view: RecordingsView): Figure<string>["opens"] => ({
@@ -52,15 +49,10 @@ const opens = (view: RecordingsView): Figure<string>["opens"] => ({
   page: pageOfView(view),
 })
 
-/** A phone's own copy is never "set aside": that is home's word. */
-const isPlace = (where: Where): where is TakePlace => where !== "aside"
-
 /** One kind: its figure, and, kept in more than one place, each place's. */
 const KindRow = ({ kind }: { kind: KindRoom }): JSX.Element => {
   const { of, parts } = kind
-  const places = WHERE_ORDER.filter(isPlace).filter(
-    (place) => parts[place].count > 0
-  )
+  const places = PLACES_HERE.filter((place) => parts[place].count > 0)
   const [only] = places
   const counted = places.reduce((n, place) => n + parts[place].count, 0)
   const alone = places.length === 1
@@ -72,7 +64,7 @@ const KindRow = ({ kind }: { kind: KindRoom }): JSX.Element => {
           value: formatSize(kind.bytes),
           label: KIND_NAMES[of],
           line: alone
-            ? `${placeName(only)}: ${placeLine(kind, only)}`
+            ? `${PLACE_WORDS[only]}: ${placeLine(kind, only)}`
             : recordingsCount(counted),
           opens: opens(viewOf(of, alone ? only : null)),
         }}
@@ -85,7 +77,7 @@ const KindRow = ({ kind }: { kind: KindRoom }): JSX.Element => {
                 Link={recordingsLink()}
                 figure={{
                   value: formatSize(parts[place].bytes),
-                  label: placeName(place),
+                  label: PLACE_WORDS[place],
                   line: placeLine(kind, place),
                   opens: opens(viewOf(of, place)),
                 }}
@@ -94,7 +86,7 @@ const KindRow = ({ kind }: { kind: KindRoom }): JSX.Element => {
           ))}
         </ul>
       )}
-      {parts.phone.count + parts.going.count > 0 && (
+      {parts.phone.count > kind.refused && (
         <RoomPageLink page="sendHome" className="self-start text-sm" />
       )}
     </li>

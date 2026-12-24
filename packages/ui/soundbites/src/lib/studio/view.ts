@@ -15,7 +15,7 @@ import { isSoundless, NEARLY_UP_MS } from "@some-ui/voice-capture"
 import type { Cut } from "@soundbites/lib/journal/primer"
 import type { Finish } from "@soundbites/lib/project/finish"
 import { finishOf } from "@soundbites/lib/project/finish"
-import { waitingTakes } from "@soundbites/lib/project/let-go"
+import { letGoKeeps, waitingTakes } from "@soundbites/lib/project/let-go"
 import type { Note, Project, ProjectTake } from "@soundbites/lib/project/model"
 import { canHear, homeHolds, latest } from "@soundbites/lib/project/model"
 import { originConfirmed, originsWaiting } from "@soundbites/lib/project/origin"
@@ -471,9 +471,10 @@ const KEPT_UNDER: Readonly<Record<Paired, TakeKept>> = {
 /** A project's take as the take pattern's row draws it. */
 function patternTakeOf(
   take: ProjectTake,
-  { paired, homeHas }: Pick<StudioState, "paired" | "homeHas">,
+  { paired, homeHas, letGo }: Pick<StudioState, "paired" | "homeHas" | "letGo">,
   lacks: (id: string) => boolean
 ): PatternTake {
+  const keeps = letGoKeeps(letGo)
   return {
     id: take.id,
     answers: take.shot,
@@ -495,6 +496,8 @@ function patternTakeOf(
           ? KEPT_UNDER[paired]
           : null,
     ...(homeHolds(take) && !take.onPhone ? { away: true as const } : {}),
+    // The owner's choice keeps it here once home has it (HF11).
+    ...(keeps === undefined ? {} : { keeps }),
     ...(take.deletedAt === undefined ? {} : { deleted: take.deletedAt }),
   }
 }
@@ -509,7 +512,7 @@ function patternTakeOf(
  * projects the machine's activity and the chosen take onto the parts.
  */
 export function recordTake(
-  state: Pick<StudioState, "activity" | "paired" | "homeHas">,
+  state: Pick<StudioState, "activity" | "paired" | "homeHas" | "letGo">,
   view: Pick<RecordView, "take">,
   /** Whether home answered it has no sound for a take (OHS1). */
   lacks: (id: string) => boolean = (): boolean => false

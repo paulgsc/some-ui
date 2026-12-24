@@ -138,6 +138,8 @@ export type GameBites = BiteStore & {
    * offered to it as well (HP1, #4300). The lane skips what it holds.
    */
   owed: () => ReadonlyArray<KeptBite>
+  /** Whether `id`'s sound is on this phone's shelf; null until this page load has read it. */
+  shelved: (id: string) => boolean | null
   /**
    * Notes since when home holds each of `homeHolds` this record has on its way,
    * then lets the audio of every bite home holds go: also the let-go of
@@ -898,6 +900,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       (bite) => bite.homeSince !== undefined && !letGone.has(bite.id)
     )
     if (stamped.length === 0) return true
+    const first = shelved === null
     const onIt = await readShelf()
     // The phone can be paired anew while the shelf is read (HP1).
     // One still here is the new home's to be sent (`owed`).
@@ -916,8 +919,13 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
         copiesLeft.has(id) ? [id, `${PARKED_PREFIX}${id}`] : [id]
       )
       .filter((id) => onIt.has(id))
-    if (ids.length > 0) await shelf.remove(ids)
-    onShelf(ids, false)
+    try {
+      if (ids.length > 0) await shelf.remove(ids)
+      onShelf(ids, false)
+    } finally {
+      // Gone from here, or still here: its row says which (#4348).
+      if (first || ids.length > 0) notify()
+    }
     for (const { id } of due) letGone.add(id)
     return true
   }
@@ -928,8 +936,8 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     })
     // One a home had can still be here, and owed to the home paired with now
     // (`owed`): only the shelf says so, whatever this home holds (#4300).
-    if (shelved === null && bites.some((bite) => bite.homeSince !== undefined))
-      await readShelf()
+    if (bites.some((bite) => bite.homeSince !== undefined))
+      await (shelved === null ? readShelf() : Promise.resolve())
         .then(notify)
         .catch((error: unknown) => {
           reportFailure({
@@ -973,6 +981,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
         ({ id, homeSince }) =>
           homeSince !== undefined && shelved?.has(id) === true
       ),
+    shelved: (id) => shelved?.has(id) ?? null,
     letGo: (homeHolds, stands = (): boolean => true) =>
       // Its turn can come once the phone is paired anew: that word is no more.
       inTurn(() =>

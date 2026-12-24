@@ -40,6 +40,28 @@ export function homeLacksSound(id: string): boolean {
   )
 }
 
+const NONE: ReadonlySet<string> = new Set()
+let read: {
+  readonly from: typeof lacked
+  readonly held: ReadonlyArray<string>
+  readonly ids: ReadonlySet<string>
+} | null = null
+
+/**
+ * Each note the home paired with now answered it has no sound for, as
+ * `homeLacksSound` says it: the same set until one moves.
+ */
+export function lackedNow(): ReadonlySet<string> {
+  if (lacked.ids.size === 0 || lacked.pairing !== pairedAs()) return NONE
+  const { held } = phoneVoiceHome().getSnapshot()
+  if (read?.from !== lacked || read.held !== held) {
+    const again = new Set(held)
+    const ids = new Set([...lacked.ids].filter((id) => !again.has(id)))
+    read = { from: lacked, held, ids }
+  }
+  return read.ids
+}
+
 /** Whether the voice record says the home of `asked` holds `id`, or held it. */
 function holds(asked: string, id: string): boolean {
   const { pairing: under, held, lost = {} } = phoneVoiceHome().getSnapshot()
