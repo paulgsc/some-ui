@@ -5,6 +5,7 @@ import type { Essay } from "@some-ui/video-render"
 
 import { EssaySceneFrame } from "@/lib/web-surface"
 
+import { useDrawnName } from "./drawn-name"
 import {
   accepted,
   atTheLimit,
@@ -15,8 +16,8 @@ import {
 } from "./essays"
 
 /**
- * Every question, best, beside and deep dive scene of the essay `?essay=` names
- * (`./essays`), each in the stage's frame as the recorder draws it, with
+ * Every question, best, beside and deep dive scene of the essay the page
+ * names (`./drawn-name`, `./essays`), each in the stage's frame as the recorder draws it, with
  * what the model says of it (`data-model`, its card's content height in px)
  * and whether the model accepts the essay (`data-essay-fit`).
  */
@@ -31,15 +32,18 @@ function essayNamed(name: string | null): Essay | null {
 }
 
 export const EssayStageFixture = (): JSX.Element => {
-  const essay = essayNamed(
-    new URLSearchParams(window.location.search).get("essay")
-  )
+  const name = useDrawnName()
+  const essay = essayNamed(name)
   if (essay === null)
     return <p data-essay-fit-limits={atTheLimit().length}>no such essay</p>
   const fit = essayFit(essay)
   return (
     <Suspense fallback={null}>
-      <div data-essay-fit={accepted(essay) ? "accepted" : "refused"}>
+      <div
+        key={name}
+        data-drawn={name}
+        data-essay-fit={accepted(essay) ? "accepted" : "refused"}
+      >
         {fit.scenes.map((scene) => (
           <div key={scene.id} data-model={scene.h}>
             <EssaySceneFrame essay={essay} scene={scene.id} record />

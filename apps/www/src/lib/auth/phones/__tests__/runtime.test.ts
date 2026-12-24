@@ -17,8 +17,15 @@ const A: Phone = {
   pairedOn: "2026-11-03",
   name: "Pixel",
   renewedAt: 1,
+  running: null,
 }
-const B: Phone = { id: "b", pairedOn: null, name: null, renewedAt: 2 }
+const B: Phone = {
+  id: "b",
+  pairedOn: null,
+  name: null,
+  renewedAt: 2,
+  running: null,
+}
 
 type Held<T> = {
   promise: Promise<T>
@@ -191,8 +198,14 @@ describe("home's answers, as the list reads them", () => {
         ],
       })
     ).toEqual([
-      { id: "AAAA", pairedOn: "2026-11-03", name: "Pixel", renewedAt: 5 },
-      { id: "BBBB", pairedOn: null, name: null, renewedAt: 6 },
+      {
+        id: "AAAA",
+        pairedOn: "2026-11-03",
+        name: "Pixel",
+        renewedAt: 5,
+        running: null,
+      },
+      { id: "BBBB", pairedOn: null, name: null, renewedAt: 6, running: null },
     ])
     expect(() => phonesFrom({ phones: [{ label: "x" }] })).toThrow()
     expect(() => phonesFrom(null)).toThrow()

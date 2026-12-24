@@ -192,11 +192,11 @@
             "tighter": "lower"
           },
           "verdict": "broken",
-          "conclusion": "Each request has a 30-second limit but the pass has none: at today's constants a full pass may make up to 915 mailbox calls, about 7.6 hours of waiting in the worst case.",
+          "conclusion": "Each request has a 30-second limit but the pass has none: at today's constants a full pass may make up to 935 mailbox calls, about 7.8 hours of waiting in the worst case.",
           "evidence": [
             {
               "class": "derived",
-              "says": "Inbound 7 folders × (10 pages + 20 gets) = 210, outbound 20, the routines' indexes 5 puts (jobs, reflections, call, rust and interview), restore 10 folders × (1 + 50) = 510, archive 13 folders × 10 pages + 20 × (get + archive) = 170: 915 calls, × 30 s = 27,450 s. Filing transcripts, pickups and LeetType logs makes no call; what it files shares outbound's 20, as drama prompts and episode notes do. Archiving lists the folders of reflections, prompts and episode notes only once one is due, and restore walks the 10 folders the routine can ask back (paulgsc/some-ui#2178, #2179). The build-journal session's lists of Drive's takes ride brief, sharing inbound's listing and its 20 gets (paulgsc/some-ui#2401). Not counted: the Jobs notice and the Snips pickup that follow in the same turn of the loop.",
+              "says": "Inbound 7 folders × (10 pages + 20 gets) = 210, outbound 20, the routines' indexes 5 puts (jobs, reflections, call, rust and interview), restore 10 folders × (1 + 50) = 510, archive 15 folders × 10 pages + 20 × (get + archive) = 190: 935 calls, × 30 s = 28,050 s. Filing transcripts, pickups and LeetType logs makes no call; what it files shares outbound's 20, as drama prompts and episode notes do. Archiving lists the folders of reflections, prompts, episode notes, pickups and their answers only once one is due, and restore walks the 10 folders the routine can ask back (paulgsc/some-ui#2178, #2179). The build-journal session's lists of Drive's takes ride brief, sharing inbound's listing and its 20 gets (paulgsc/some-ui#2401). Not counted: the Jobs notice and the Snips pickup that follow in the same turn of the loop.",
               "ref": "server:apps/servers/file_host/src/mailbox/pass.rs"
             }
           ],
@@ -222,7 +222,7 @@
           "evidence": [
             {
               "class": "derived",
-              "says": "Hourly while home holds the mailbox's bell, every 15 minutes while it doesn't (mailbox::INTERVAL and mailbox::UNHELD; the owner's decision of 2026-11-10 and C64, paulgsc/server#500), and no two timer or catch-up passes closer than 15 minutes, so a reconnect's catch-up pass waits for that. A pass is 7 folder listings (brief, scene, drama, run, leetype, picked, outcome); with archiving, + 10 wanted listings + 10 archive listings = 27. A bell down all day is 96 passes, 672 requests (2,592 with archiving), the same 96 passes as before the bell. A bell held all day is 24 passes, 168 (648), plus the upgrade request per reconnect. A day is never more than the 96 passes of a bell that is down: a reconnect's catch-up pass comes no sooner than 15 minutes after the last pass (C64), and only a ring or a file filed, which are work, not idle, runs a pass sooner. The bell's ping is auto-responded and costs no request. Filing LeetType logs reads home's database only. Home's index (index) adds no listing: archiving walks every folder but it (ARCHIVES), the routine's backfill rides brief, which a pass lists anyway, and with no files home computes no index. Once it holds some, it puts one only when a file it counts arrives or an open pick lapses (the index's validThrough), never for the day turning alone, so a day with no arrival and no lapse is exactly 2,592; the day a pick lapses adds one put, which is work, not idle (paulgsc/server#509). Written reflections (reflection) add no request either: home puts each when the phone sends it, which is work, never lists its asks (the routine cannot ask one back, apps/mailbox ASKED), and lists its live files only once a reflection it filed has been in the mailbox for MAILBOX_ARCHIVE_DAYS and is not yet archived, which it reads from its own tables (mailbox_repo::filed_due), so a pass with nothing to do is still 27 requests (paulgsc/some-ui#2178). Drama prompts (prompt) are the same, by the same tables (mailbox_repo::filed_due, unanswered_archives) (paulgsc/some-ui#2179). The reflections routine's index (index-reflections-*) adds no listing either: home computes it from its own tables (mailbox_repo::reflections_inputs) after each pass, and puts one only when something it counts arrives or leaves (a scene, drama, written reflection, drama prompt, list of opened lessons, reflection or scene voice note or its transcript) or a moment it carries passes (its validUntil: a group of reflections settling two hours after its newest, a reflection's or prompt's two-day wait for a voice note ending, a batch of lessons leaving the unopened window). Each such moment is owed to a record that arrived, so it adds one put on that pass, which is work, not idle, and a pass with nothing new and no moment passed is still 27 requests (an_idle_pass_makes_twenty_seven_requests_and_none_reaches_the_index; paulgsc/server#509). The build-journal session's lists of the takes Drive holds add no listing either: they live in brief (drive-takes-<stamp>.json), which a pass lists anyway, and home gets one only when a new one is listed, which is work, not idle; archiving already walks brief (paulgsc/some-ui#2401). The Rust Rounds index (index-rust-*) adds no listing: home builds it from its own tables for the newest 4 weeks it holds, makes a week final once past its due, and puts only when a final week's record changes, so an idle pass is still 27 requests.",
+              "says": "Hourly while home holds the mailbox's bell, every 15 minutes while it doesn't (mailbox::INTERVAL and mailbox::UNHELD; the owner's decision of 2026-11-10 and C64, paulgsc/server#500), and no two timer or catch-up passes closer than 15 minutes, so a reconnect's catch-up pass waits for that. A pass is 7 folder listings (brief, scene, drama, run, leetype, picked, outcome); with archiving, + 10 wanted listings + 10 archive listings = 27. A bell down all day is 96 passes, 672 requests (2,592 with archiving), the same 96 passes as before the bell. A bell held all day is 24 passes, 168 (648), plus the upgrade request per reconnect. A day is never more than the 96 passes of a bell that is down: a reconnect's catch-up pass comes no sooner than 15 minutes after the last pass (C64), and only a ring or a file filed, which are work, not idle, runs a pass sooner. The bell's ping is auto-responded and costs no request. Filing LeetType logs reads home's database only. Home's index (index) adds no listing: archiving walks every folder but it (ARCHIVES), the routine's backfill rides brief, which a pass lists anyway, and with no files home computes no index. Once it holds some, it puts one only when a file it counts arrives or an open pick lapses (the index's validThrough), never for the day turning alone, so a day with no arrival and no lapse is exactly 2,592; the day a pick lapses adds one put, which is work, not idle (paulgsc/server#509). Written reflections (reflection) add no request either: home puts each when the phone sends it, which is work, never lists its asks (the routine cannot ask one back, apps/mailbox ASKED), and lists its live files only once a reflection it filed has been in the mailbox for 30 days (mailbox::pass::days_live, C2934) and is not yet archived, which it reads from its own tables (mailbox_repo::filed_due), so a pass with nothing to do is still 27 requests (paulgsc/some-ui#2178). Drama prompts (prompt) are the same, by the same tables (mailbox_repo::filed_due, unanswered_archives) (paulgsc/some-ui#2179), and so are a take ready for pickup (pickup) and its answer (picked, by picked_due, once its pickup has gone; paulgsc/server#850). The reflections routine's index (index-reflections-*) adds no listing either: home computes it from its own tables (mailbox_repo::reflections_inputs) after each pass, and puts one only when something it counts arrives or leaves (a scene, drama, written reflection, drama prompt, list of opened lessons, reflection or scene voice note or its transcript) or a moment it carries passes (its validUntil: a group of reflections settling two hours after its newest, a reflection's or prompt's two-day wait for a voice note ending, a batch of lessons leaving the unopened window). Each such moment is owed to a record that arrived, so it adds one put on that pass, which is work, not idle, and a pass with nothing new and no moment passed is still 27 requests (an_idle_pass_makes_twenty_seven_requests_and_none_reaches_the_index; paulgsc/server#509). The build-journal session's lists of the takes Drive holds add no listing either: they live in brief (drive-takes-<stamp>.json), which a pass lists anyway, and home gets one only when a new one is listed, which is work, not idle; archiving already walks brief (paulgsc/some-ui#2401). The Rust Rounds index (index-rust-*) adds no listing: home builds it from its own tables for the newest 4 weeks it holds, makes a week final once past its due, and puts only when a final week's record changes, so an idle pass is still 27 requests.",
               "ref": "server:apps/servers/file_host/src/mailbox/pass.rs"
             }
           ],
@@ -329,7 +329,7 @@
           "claim": "A file the mailbox refused in a way that could change is handed to it again until it is taken or its tries are spent; one it can never take is final after one answer.",
           "requirement": "When the mailbox refuses a file home put, home hands it again once the last refusal is an hour old, after every file never answered, until the mailbox takes it or the file has 7 answers. Only a refusal that could change is handed again: a file over the mailbox's size limit, or with a name it can't take, is final after one answer, as is any other answer, and every answer is kept as its own row.",
           "verdict": "holds",
-          "conclusion": "A refusal is no longer the end of a file: home tries it again an hour later, up to seven answers in all, so a mailbox that refuses for a few hours catches up once it accepts again. One that refuses for longer leaves those files refused, with every answer kept, and nothing yet tells the owner when a file's tries are spent.",
+          "conclusion": "A refusal is no longer the end of a file: home tries it again an hour later, up to seven answers in all, so a mailbox that refuses for a few hours catches up once it accepts again. One that refuses for longer leaves those files refused, with every answer kept, and nothing yet tells the owner when a file's tries are spent, unless it is a take's pickup (MI9).",
           "evidence": [
             {
               "class": "measured",
@@ -364,6 +364,54 @@
               "decision": "https://github.com/paulgsc/some-ui/pull/3537"
             }
           ]
+        },
+        {
+          "id": "MI9",
+          "kind": "OA6",
+          "property": "outcome",
+          "claim": "When a take you made ready for pickup, a reflection you wrote, a next scene you asked for or a Rust Rounds ask has waited three days with no answer, you are told, or on the next Monday if another had waited that long within the week and it still waits, while home's server runs.",
+          "requirement": "While file_host answers Prometheus, home stamps, for each of the four kinds, since when the oldest one still waiting has waited: a take from the move that made it ready; a reflection or a next-scene ask from when the mailbox took it, or from when home had heard its voice notes or stopped waiting for them; a Rust Rounds ask from the latest of when it was due, when the mailbox took it and when home had heard the take it is about. One answered waits no more, nor does a take that was moved on, set aside or made an idea's answer; one of the last three counts only while the mailbox holds it. An alert fires for about an hour once any is three days old, when none was in the week before, and for an hour every Monday while any is. The first reaches the owner within 20 minutes of the three days, Prometheus's 15 s evaluation and Grafana's 1 min check included. A file_host that stops answering is FileHostDown's to report.",
+          "bound": { "value": 260400, "unit": "seconds", "tighter": "lower" },
+          "verdict": "holds",
+          "conclusion": "While home's server runs, Slack tells you within minutes once something you sent has waited three days, and again on Mondays while any does, whether a run passed it over or it is far back in a long queue; a take counts even if it never reached the mailbox. It names the kind, never the thing. Another that gets there in the same week waits for the Monday, and isn't told of if it is answered before then; the first waits for it too if Grafana was down for its hour. A note on an episode isn't covered: the routine files it as an issue and home is never told.",
+          "evidence": [
+            {
+              "class": "measured",
+              "says": "A take waits from the move that made it ready until it is picked up, moved on, set aside or made an idea's answer, whether or not home heard it or the mailbox took it; a Rust Rounds ask a run could answer waits until one does or it leaves the mailbox.",
+              "ref": "server:apps/servers/file_host/src/unanswered.rs"
+            },
+            {
+              "class": "measured",
+              "says": "A reflection or a next-scene ask waits from when a run could answer it until a scene or a drama does; both are worked out with the reflections index, whenever what it lists moves.",
+              "ref": "server:apps/servers/file_host/src/mailbox/index/reflections.rs"
+            },
+            {
+              "class": "structural",
+              "says": "unanswered_since_timestamp_seconds is that instant for each kind, 0 when none waits; takes and Rust Rounds asks are stamped after each mailbox pass and every 5 minutes between. SentUnanswered fires for about an hour once one is over 3 days old with none so in the week before, and for an hour each Monday while any is, so it is red in Slack about 6 hours a month at worst, however many wait, of the 7.2 SR1 leaves for every alert; promtool tests it in CI.",
+              "ref": "server:infra/prometheus/rules/home.yml"
+            },
+            {
+              "class": "derived",
+              "says": "Worst case while file_host answers: the wait is already stamped when it turns 259,200 s old, Prometheus evaluates within 15 s and Grafana's rule runs within 60 s, about 259,275 s in all; the bound leaves room for a restart to stamp again.",
+              "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
+            },
+            {
+              "class": "unknown",
+              "says": "A note on an episode that no run files leaves the mailbox after its days, and nothing says so. Nor does anything say that the mailbox refused a reflection or an ask for good, that home couldn't read one it was to list, or that a Rust Rounds ask waits on a take the owner deleted, home hasn't heard or whose words the mailbox refused.",
+              "ref": "server#1713"
+            }
+          ],
+          "proof": [
+            "server:infra/prometheus/rules/home-unanswered.test.yml#SentUnanswered",
+            "server:apps/servers/file_host/src/unanswered.rs#a_take_waits_until_it_is_picked_up_moved_on_or_off_the_conveyor",
+            "server:apps/servers/file_host/src/unanswered.rs#a_rust_ask_waits_from_when_a_run_could_answer_it_until_one_does_or_it_leaves",
+            "server:apps/servers/file_host/src/mailbox/index/reflections.rs#what_waits_for_an_answer_waits_from_when_a_run_could_give_one"
+          ],
+          "watch": {
+            "by": "alert",
+            "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
+          },
+          "amendments": []
         }
       ]
     },
@@ -5302,8 +5350,8 @@
     {
       "store": "mailbox:item",
       "class": "cache",
-      "growth": "Per file the routine or home puts (folders brief, decisions, scout, scene, drama, run, opened, leetype, leetype-log, transcript, index, reflection, prompt, pickup, picked, snips, deploy, deployed), body <= MAX_BODY_BYTES = 1,048,576; a few KB a day per README (a snip list is one per capture run home fetches, its manifest without whitespace, about 1 to 2 KB a snip, about 200 KB for the 101 snips of the first capture, and a capture runs only when the owner dispatches one, paulgsc/some-ui#3116; a written reflection is its typed line, its session and when, paulgsc/some-ui#2178; a drama prompt about 40 KB per ask, its text at most 256 KiB, paulgsc/some-ui#2179; a list of the takes Drive holds about 78 B a take, at most 10,000 takes, one per build-journal session that lists Drive's takes folder, in brief, paulgsc/some-ui#2401; a deploy ask or a deploy record a few hundred bytes, one per ask and one per deploy home runs, paulgsc/some-ui#3677); bytes leave once archived. Home's index (index) is one per routine (jobs, reflections, call, rust, interview), the latest only: putting a new one drops the one before of its routine in the same write, and it is never archived (owner, paulgsc/server#509). The reflections index grows by about 1 KB a day (the bases answered and the distinct word ids its decks use); the rest of it is bounded by what still waits. The call index grows by about 100 B a week (one week's days and hash). The rust index holds at most the newest 4 final weeks' records, a few KB each plus their pastes (each at most 20,000 characters), under the 1 MiB cap. The interview index likewise holds at most the newest 4 final interview weeks' records (some-ui#2935, paulgsc/server#847).",
-      "horizon": "a file's bytes are deleted once it has been live >= 30 days (ARCHIVE_MIN_AGE_DAYS) and home has archived them (home waits MAILBOX_ARCHIVE_DAYS, >= 30); metadata moves to `archived`, except files in pickup and picked, which are not archived and stay live until server#850 decides (C303). Files in snips are never archived and stay live: home keeps no copy of what a capture can make again (C946). Files in deploy and deployed are never archived and stay live, so a rolled-back deploy stays in sight (C1701, paulgsc/some-ui#3677). An index's row and bytes go when home puts a newer one of its routine, with no `archived` row.",
+      "growth": "Per file the routine or home puts (folders brief, decisions, scout, scene, drama, run, opened, leetype, leetype-log, transcript, index, reflection, prompt, feedback, pickup, picked, snips, deploy, deployed, outcome), body <= MAX_BODY_BYTES = 1,048,576; a few KB a day per README (a snip list is one per capture run home fetches, its manifest without whitespace, about 1 to 2 KB a snip, about 200 KB for the 101 snips of the first capture, and a capture runs only when the owner dispatches one, paulgsc/some-ui#3116; a written reflection is its typed line, its session and when, paulgsc/some-ui#2178; a drama prompt about 40 KB per ask, its text at most 256 KiB, paulgsc/some-ui#2179; a list of the takes Drive holds about 78 B a take, at most 10,000 takes, one per build-journal session that lists Drive's takes folder, in brief, paulgsc/some-ui#2401; a deploy ask or a deploy record a few hundred bytes, one per ask and one per deploy home runs, paulgsc/some-ui#3677); bytes leave once archived (those the horizon names stay). Home's index (index) is one per routine (jobs, reflections, call, rust, interview) and the phones' note (paulgsc/some-ui#4345), the latest only: putting a new one drops the one before of its routine in the same write, and it is never archived (owner, paulgsc/server#509). The reflections index grows by about 1 KB a day (the bases answered and the distinct word ids its decks use); the rest of it is bounded by what still waits. The call index grows by about 100 B a week (one week's days and hash). The rust index holds at most the newest 4 final weeks' records, a few KB each plus their pastes (each at most 20,000 characters), under the 1 MiB cap. The interview index likewise holds at most the newest 4 final interview weeks' records (some-ui#2935, paulgsc/server#847).",
+      "horizon": "a file's bytes are deleted once it has been live >= 30 days (ARCHIVE_MIN_AGE_DAYS) and home has archived them (home waits 30 days for transcript, reflection, prompt, pickup and picked, C2934, and MAILBOX_ARCHIVE_DAYS, >= 30, for the rest, a note in feedback among them while home can't tell whether the routine filed it, C2955, paulgsc/server#1713, each with an hour more); metadata moves to `archived`. Files in outcome are not archived yet and stay live. Files in snips are never archived and stay live: home keeps no copy of what a capture can make again (C946). Files in deploy and deployed are never archived and stay live, so a rolled-back deploy stays in sight (C1701, paulgsc/some-ui#3677). An index's row and bytes go when home puts a newer one of its routine, with no `archived` row.",
       "family": "routine-to-home"
     },
     {
@@ -5373,8 +5421,14 @@
     {
       "store": "phone:failure-log",
       "class": "telemetry",
-      "growth": "bounded: the newest 200 failures this phone reported, each one line with its time (`some-ui.failure-log.v1`).",
+      "growth": "bounded: the newest 200 failures this phone reported, each one line with its time (`some-ui.failure-log.v1`), and one count for each of the four kinds of failure (`some-ui.failure-tally.v1`).",
       "horizon": "the oldest line goes when the 201st is kept (lib/failure-log `keepFailure`; owner, 2026-10-30, docs/discard-sites.md)",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:phone-running",
+      "class": "telemetry",
+      "growth": "bounded: one value, written over: how this phone was running as home last kept it, and for which pairing (`some-ui:phone-running`, lib/phone-running). Lost, home is told again.",
       "family": "what-is-kept"
     },
     {
@@ -6139,13 +6193,13 @@
     {
       "store": "server:mailbox_archive",
       "class": "record",
-      "growth": "Per mailbox file home archives (live in the mailbox for MAILBOX_ARCHIVE_DAYS, >= 30): the bytes, <= 1 MiB each; one body per name; append-only.",
+      "growth": "Per mailbox file home archives (live in the mailbox for 30 days, for what the owner said or wrote, or MAILBOX_ARCHIVE_DAYS, >= 30, for the rest): the bytes, <= 1 MiB each; one body per name; append-only.",
       "family": "archive-restore"
     },
     {
       "store": "server:mailbox_archive_answer",
       "class": "telemetry",
-      "growth": "Per ask home made the mailbox to drop a written reflection or a drama prompt it archived that got an answer (archived/unchanged/mismatch/refused/gone): tiny rows, no key, append-only; one per reflection or prompt archived, as none is ever put back (prompts since HF4, #2179). An ask that heard none is made again, by name, on the next pass (paulgsc/server invariant 21).",
+      "growth": "Per ask home made the mailbox to drop a written reflection, a drama prompt, a note on an episode, a pickup or its answer it archived that got an answer (archived/unchanged/mismatch/refused/gone): tiny rows, no key, append-only; one per such file archived, as none is ever put back (prompts since HF4, #2179). An ask that heard none is made again, by name, on the next pass (paulgsc/server invariant 21).",
       "family": "archive-restore"
     },
     {
@@ -7076,7 +7130,7 @@
       "name": "Home reads the mailbox",
       "why": "The routines put their files in the Jobs mailbox, a Cloudflare Worker; home reads them as soon as the mailbox rings it over a connection home holds open, and at least hourly while it does or every 15 minutes while it does not, keeps a checked copy, archives what has sat a while and puts back what a routine asks for.",
       "serves": ["routine-to-home", "archive-restore"],
-      "witnesses": ["MI1", "MI2", "MI3", "MI4"],
+      "witnesses": ["MI1", "MI2", "MI3", "MI4", "MI9"],
       "segments": [
         {
           "id": "routine-puts",
@@ -7117,6 +7171,11 @@
           "says": "Whether home holds its connection to the mailbox's bell, why each pass ran (ring, connect, local, timer), rings by folder and bell failures by kind, on the MAILBOX dashboard's bell row; Slack is told after 30 minutes without the bell (MailboxBellDown), and every file still arrives on the 15-minute backstop.",
           "status": "live",
           "ref": "server:apps/servers/file_host/src/mailbox/bell.rs"
+        },
+        {
+          "says": "Home stamps since when the oldest take made ready, reflection, next-scene ask and Rust Rounds ask has waited for an answer; Slack is told once one is three days old, and on Mondays while any is (MI9).",
+          "status": "live",
+          "ref": "server:apps/servers/file_host/src/unanswered.rs"
         }
       ],
       "checks": []
@@ -8398,6 +8457,67 @@
           "says": "A read home doesn't answer leaves the last copy, and the next screen open or return to the front reads again; nothing is said, since the copy is home's and the screen still shows the phone's own.",
           "status": "live",
           "ref": "some-ui:apps/www/src/lib/home-link/home-copy.ts"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "phone-running",
+      "name": "A phone tells home how it is running",
+      "why": "Home can't miss what it never heard of: 78 game bites waited on one phone for ten days (some-ui#4345). Each paired phone tells home its version of the app, what waits and was refused, and what it can't do, so the owner sees both phones in one list.",
+      "serves": [],
+      "witnesses": [],
+      "segments": [
+        {
+          "id": "report",
+          "name": "The phone reads its own stores for the report, each part for 20 seconds at most, and one it can't read is said as unknown. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/phone-running",
+            "some-ui:apps/www/src/lib/home-link/running-counts.ts"
+          ]
+        },
+        {
+          "id": "tell",
+          "name": "It goes as the app opens, is paired or comes to the front, and once the drain has been quiet ten seconds, only where it changed, beside the drain and never as the try that looks for home. One home didn't answer goes once home answers something else or is done being busy, and one it failed at, at the next of those moments; one home refused, at the next launch or version of home. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": ["some-ui:apps/www/src/lib/home-link/running.ts"]
+        },
+        {
+          "id": "home-network",
+          "name": "The phone reaches home over the home network, as the paired phone.",
+          "owner": "network",
+          "on": "between",
+          "paths": []
+        },
+        {
+          "id": "kept",
+          "name": "Home keeps each phone's last report beside its pairing and gives it with the list of phones. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": [
+            "server:apps/servers/file_host/src/routes/phone.rs",
+            "server:apps/servers/file_host/src/routes/auth.rs"
+          ]
+        },
+        {
+          "id": "list",
+          "name": "The lan web's Settings, Account draws each phone's report, and which has the older app. Ours.",
+          "owner": "ours",
+          "on": "browser",
+          "paths": [
+            "some-ui:apps/www/src/lib/auth/phones",
+            "some-ui:apps/www/src/components/settings/account-phones.tsx"
+          ]
+        }
+      ],
+      "signals": [
+        {
+          "says": "Each phone's row says what it last told home and the day that last changed, or that it has told nothing. It misses a phone whose reports stopped: an unchanged report and one that never came look the same but for when the phone was last used.",
+          "status": "live",
+          "ref": "some-ui:apps/www/src/components/settings/account-phones.tsx"
         }
       ],
       "checks": []

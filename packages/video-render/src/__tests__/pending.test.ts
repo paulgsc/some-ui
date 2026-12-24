@@ -8,6 +8,7 @@ import {
   toFile,
 } from "@video-render/pending"
 import { describe, expect, it } from "vitest"
+import { z } from "zod"
 
 const heard = (over: Record<string, unknown>): unknown => ({
   schema: "some-ui.voice-transcript/1",
@@ -20,6 +21,67 @@ const heard = (over: Record<string, unknown>): unknown => ({
   model: "small",
   heardAt: "2026-11-08T18:01:00.000Z",
   ...over,
+})
+
+/** What home files for a note it heard nothing in (C2956). */
+const SILENT = {
+  text: "",
+  language: null,
+  words: [],
+  verdict: {
+    kind: "nothing_said",
+    reasons: [],
+    rule: "heard-1",
+    signals: null,
+  },
+}
+
+describe("an answer home heard nothing in", () => {
+  it("is named and never filed, for a silent one and one never heard", () => {
+    for (const kind of ["nothing_said", "failed"]) {
+      const verdict = { ...SILENT.verdict, kind }
+      const result = toFile([heard({ ...SILENT, verdict })], [])
+      expect(result.items).toEqual([])
+      expect(result.passed).toEqual([])
+      expect(result.unheard).toEqual(["n1"])
+    }
+  })
+
+  it("is filed once home hears it after all", () => {
+    const result = toFile([heard(SILENT), heard({ text: "again" })], [])
+    expect(result.items).toHaveLength(1)
+    expect(result.unheard).toEqual([])
+  })
+
+  it("takes the place of an earlier hearing", () => {
+    const result = toFile([heard({ text: "first" }), heard(SILENT)], [])
+    expect(result.items).toEqual([])
+    expect(result.unheard).toEqual(["n1"])
+  })
+
+  it("is the pickup's when the take is ready for pickup", () => {
+    const { ref } = z.object({ ref: z.string() }).parse(heard({}))
+    const pickup = {
+      schema: "some-ui.take-pickup/1",
+      note: "n1",
+      ref,
+      heard: "the second one",
+      labels: [],
+      readyAt: "2026-11-09T18:00:00.000Z",
+      seq: 3,
+    }
+    const result = toFile([heard(SILENT)], [], [], Date.now(), [pickup])
+    expect(result.items.map((item) => item.kind)).toEqual(["pickup"])
+    expect(result.unheard).toEqual([])
+  })
+
+  it("is no answer without the verdict that says so", () => {
+    for (const verdict of [undefined, null, { kind: "heard" }]) {
+      const result = toFile([heard({ ...SILENT, verdict })], [])
+      expect(result.passed).toHaveLength(1)
+      expect(result.unheard).toEqual([])
+    }
+  })
 })
 
 describe("an answer's ref", () => {
@@ -156,6 +218,18 @@ describe("toFile, notes on episodes (SFEED6)", () => {
     )
     expect(items).toHaveLength(1)
     expect(items[0]).toMatchObject({ kind: "feedback", heard: "too fast" })
+  })
+
+  it("files a note at once when home heard nothing in its spoken note", () => {
+    const written = Date.parse("2026-11-14T03:00:00.000Z")
+    const result = toFile(
+      [heard({ note: "t1", ref: "take:t1", ...SILENT })],
+      [],
+      [note({ take: "t1", categories: ["pacing"] })],
+      written + 60_000
+    )
+    expect(result.waiting).toEqual([])
+    expect(result.items[0]).toMatchObject({ take: "t1", heard: null })
   })
 
   it("passes a note that doesn't read, by its place in the feedback list", () => {

@@ -16,14 +16,13 @@
  * - Each session read is remembered by its mark even past the bytes the copy
  *   keeps, so what the copy let go is not asked for again.
  */
-import { isRecord } from "@some-ui/core-utils"
+import { BUSY, createTurns, isRecord } from "@some-ui/core-utils"
 import type { z } from "zod"
 
 import type { CopySpec, Held, HomeCopy } from "./home-copy"
 import { homeCopy } from "./home-copy"
 import { readHome } from "./home-read"
 import type { Asked } from "./while-busy"
-import { BUSY } from "./while-busy"
 
 /** What home's list says of one session. */
 export type Listed = {
@@ -76,8 +75,8 @@ const readMarks = (value: unknown): Marks | null =>
 
 export function listedCopy(spec: ListedSpec): HomeCopy {
   const { askList, list, askOne, one, ...ports } = spec
-  /** What home couldn't give on this page load, the one asked longest ago first. */
-  const failed = new Set<string>()
+  /** What home couldn't give on this page load gives way to the rest (TRN1). */
+  const turns = createTurns(A_READ, 1)
   return homeCopy<Listed, Marks>({
     ...ports,
     pages: async (through) => {
@@ -87,17 +86,9 @@ export function listedCopy(spec: ListedSpec): HomeCopy {
       const lacking = read.value
         .filter(({ id, mark }) => !own.has(id) && through?.[id] !== mark)
         .sort((a, b) => b.at.localeCompare(a.at))
-      const again = [...failed].find((id) =>
-        lacking.some((each) => each.id === id)
-      )
-      const next = new Set(
-        lacking
-          .filter(({ id }) => !failed.has(id))
-          .slice(0, again === undefined ? A_READ : A_READ - 1)
-          .map(({ id }) => id)
-      )
+      const next = new Set(turns.next(lacking.map(({ id }) => id)))
       // Newest first still, so the first with no room leaves only older ones.
-      return lacking.filter(({ id }) => id === again || next.has(id))
+      return lacking.filter(({ id }) => next.has(id))
     },
     apart: true,
     ask: async ({ id }) => {
@@ -106,12 +97,11 @@ export function listedCopy(spec: ListedSpec): HomeCopy {
       // Home asks to be left alone: nothing more is asked in this read.
       if (BUSY.has(asked.answer.status)) return { kind: "unreachable" }
       // Until `through` hears it was read.
-      failed.delete(id)
-      failed.add(id)
+      turns.asked(id)
       return asked
     },
     through: ({ id, mark }, was) => {
-      failed.delete(id)
+      turns.had(id)
       return { ...was, [id]: mark }
     },
     answer: one.transform((held) => [held]),
