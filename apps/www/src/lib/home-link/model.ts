@@ -11,6 +11,10 @@
  *   `step` refuses to start one while another runs.
  * - **The drain, one run at a time:** one lane's run (`./lanes`), so no two
  *   lanes' read-then-write of what this phone keeps (`./sent`) interleave.
+ * - **Recordings first** (RGF1, `__tests__/recordings-first.test.ts`): a lane
+ *   that holds recordings home doesn't stops another lane's run at its next
+ *   request, and none starts before it (`firstWaits`); the one stopped goes
+ *   on after it, where home left off.
  * - **A read or a sync beside a drain run:** each of its requests is answered
  *   on its own, and none changes what a lane is sending.
  * - **A send or an Unpair never beside one:** a tap's steps (Clear, Let it
@@ -141,6 +145,11 @@ export type HomeLinkState = {
   readonly link: Link
   readonly activity: Activity
   readonly drain: Drain
+  /**
+   * A lane with recordings home doesn't hold waits for the drain's run to
+   * step aside (RGF1, `./runtime`'s `drain`): no other lane starts before it.
+   */
+  readonly firstWaits: boolean
   /** The last pairing attempt's failure and its host, until the next attempt. */
   readonly pairFailure: {
     readonly failure: PairFailure
@@ -221,7 +230,9 @@ export type HomeLinkEvent =
   | { readonly type: "sendPressed" }
   | { readonly type: "keepStarted" }
   | { readonly type: "stopPressed" }
-  | { readonly type: "drainStarted" }
+  | { readonly type: "drainStarted"; readonly first?: boolean }
+  /** A lane that goes first (RGF1) waits for the drain's run, or no longer does. */
+  | { readonly type: "firstWaits"; readonly waits: boolean }
   /** Stop the drain's run: the background, or a send or an Unpair pressed. */
   | { readonly type: "drainStopped" }
   | { readonly type: "drainEnded" }
@@ -264,6 +275,7 @@ export const INITIAL: HomeLinkState = {
   link: { kind: "reading" },
   activity: { kind: "idle" },
   drain: { kind: "idle" },
+  firstWaits: false,
   pairFailure: null,
   homeBusyUntil: null,
   busyHomes: {},
@@ -382,6 +394,7 @@ export function refusalOf(
     case "drainStarted": {
       if (link.kind !== "paired") return "unpaired"
       if (state.drain.kind !== "idle") return "busy"
+      if (state.firstWaits && event.first !== true) return "busy"
       return writing(activity) ? activityRefusal(activity) : null
     }
     default: {
@@ -451,7 +464,9 @@ export function mayPair(link: HomeLinkState["link"]): boolean {
 
 /** Whether the link would start a drain run. */
 export function drainFree(state: HomeLinkState): boolean {
-  return state.drain.kind === "idle" && !writing(state.activity)
+  return (
+    state.drain.kind === "idle" && !state.firstWaits && !writing(state.activity)
+  )
 }
 
 /**
@@ -605,7 +620,16 @@ function advance(state: HomeLinkState, event: HomeLinkEvent): HomeLinkState {
     }
     case "drainStarted": {
       if (refusalOf(state, event) !== null) return state
-      return { ...state, drain: { kind: "draining", stopping: false } }
+      return {
+        ...state,
+        drain: { kind: "draining", stopping: false },
+        firstWaits: false,
+      }
+    }
+    case "firstWaits": {
+      return state.firstWaits === event.waits
+        ? state
+        : { ...state, firstWaits: event.waits }
     }
     case "drainStopped": {
       if (state.drain.kind !== "draining") return state

@@ -260,9 +260,12 @@ export function heardByNote(
 /**
  * The weeks home's Rust Rounds index lists (`apps/mailbox` README, "The Rust
  * Rounds index"): `{"schema":"some-ui.routine-index/1","routine":"rust",
- * "asOf","weeks":[<record>…]}`. Anything else lists none.
+ * "asOf","weeks":[<record>…]}`, each by its id and as home gave it, so one this
+ * build can't read is still seen to be there. Anything else lists none.
  */
-export function indexWeeks(body: unknown): Array<WeekRecord> {
+export function indexWeeks(
+  body: unknown
+): Array<{ readonly week: string; readonly record: unknown }> {
   const parsed = z
     .object({
       schema: z.literal("some-ui.routine-index/1"),
@@ -271,8 +274,8 @@ export function indexWeeks(body: unknown): Array<WeekRecord> {
     })
     .safeParse(body)
   if (!parsed.success) return []
-  return parsed.data.weeks.flatMap((week) => {
-    const read = WeekRecordSchema.safeParse(week)
-    return read.success ? [read.data] : []
+  return parsed.data.weeks.flatMap((record) => {
+    const named = WeekRecordSchema.pick({ week: true }).safeParse(record)
+    return named.success ? [{ week: named.data.week, record }] : []
   })
 }

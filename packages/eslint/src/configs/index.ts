@@ -30,6 +30,7 @@ export { default as ownerGuardConfig } from "./owner-guard.config.js"
 export {
   default as oneOwnerConfig,
   patternEmbedder,
+  takeEndingLeads,
 } from "./one-owner.config.js"
 export { default as keptRecordConfig } from "./kept-record.config.js"
 export {

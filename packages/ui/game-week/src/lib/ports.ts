@@ -5,6 +5,7 @@
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { isRecord, openRecord, writeRecord } from "@some-ui/core-utils"
+import { reportNotKept } from "@some-ui/intent-kit"
 
 import type { KeptBite } from "./bite"
 import type { ModeId } from "./modes"
@@ -217,8 +218,11 @@ export function storedPrefs(storage: KeyedStorage | null): PrefsPort {
     },
     save(prefs): void {
       memory = prefs
-      if (storage !== null)
-        writeRecord(storage, PREFS_KEY, JSON.stringify(prefs), parsePrefs)
+      if (
+        storage === null ||
+        !writeRecord(storage, PREFS_KEY, JSON.stringify(prefs), parsePrefs)
+      )
+        reportNotKept("choice")
     },
   }
 }

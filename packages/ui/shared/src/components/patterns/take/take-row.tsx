@@ -1,6 +1,6 @@
 import type { JSX, ReactNode } from "react"
 import type { TakeRowView } from "@some-ui/voice-capture"
-import { keptSaid, TAKE_WORDS } from "@some-ui/voice-capture"
+import { isSoundless, keptSaid, TAKE_WORDS } from "@some-ui/voice-capture"
 import { Pause, Play } from "lucide-react"
 
 import { cn } from "../../../lib/utils"
@@ -69,7 +69,11 @@ export const TakeRow = ({
     >
       {row.unplayable && (
         <Notice role="alert" tone="warning" dismissible>
-          {take.away === true ? words.unplayableAway : words.unplayable}
+          {isSoundless(take)
+            ? words.unplayableSoundless
+            : take.away === true
+              ? words.unplayableAway
+              : words.unplayable}
         </Notice>
       )}
       <div className="flex min-w-0 items-center gap-3">
@@ -105,7 +109,7 @@ export const TakeRow = ({
                   {" · "}
                   {row.unsent
                     ? words.place.unsent
-                    : keptSaid(words, take.kept, take.away)}
+                    : keptSaid(words, take.kept, take.away, isSoundless(take))}
                 </span>
               )
             )}

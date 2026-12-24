@@ -2,6 +2,7 @@ import type { JSX, MouseEvent } from "react"
 import { useEffect, useState } from "react"
 import { useTheme } from "@/providers/theme"
 import { localStorageOrNull } from "@some-ui/core-utils"
+import { reportNotKept } from "@some-ui/intent-kit"
 import { useMediaQuery } from "@some-ui/react-hooks"
 import { resumeData, ResumeDocument } from "@some-ui/resume"
 import {
@@ -41,12 +42,18 @@ function remembered(key: string): string | null {
   }
 }
 
-/** Remembers a choice; a refused write (private mode, quota) lasts the visit. */
+/**
+ * Remembers a choice; a refused write (private mode, quota) lasts the visit,
+ * and is told.
+ */
 function remember(key: string, value: string): void {
   try {
-    localStorageOrNull()?.setItem(key, value)
+    const storage = localStorageOrNull()
+    if (storage === null) throw new Error("no storage")
+    storage.setItem(key, value)
   } catch {
-    // Ignored: the next visit opens on the default (above).
+    // The next visit opens on the default (above).
+    reportNotKept("choice")
   }
 }
 

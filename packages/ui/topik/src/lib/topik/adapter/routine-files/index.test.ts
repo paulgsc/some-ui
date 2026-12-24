@@ -1,3 +1,5 @@
+import type { NotKept } from "@some-ui/intent-kit"
+import { onNotKept } from "@some-ui/intent-kit"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import {
   createArrivedStore,
@@ -13,7 +15,7 @@ import {
   workedExample,
   workedLesson,
 } from "@topik/lib/topik/generation/tree-intake/worked-example"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 const scene = {
   schema: "some-ui.routine-scene/1",
@@ -148,6 +150,27 @@ describe("parseRoutineFiles", () => {
     expect(createRoutineFeed({ key: "pairing-1@5", list }).key).toBe(
       "pairing-1@5"
     )
+  })
+})
+
+describe("a name this device won't keep (#2122)", () => {
+  it("is told once, and stays known until the page goes", () => {
+    const told: Array<NotKept> = []
+    const stop = onNotKept((thing) => told.push(thing))
+    vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+    const storage = memoryStorage()
+    const store = createOpenedStore(storage)
+    store.markOpened("a.json")
+    expect(told).toEqual([])
+    storage.full = true
+    store.markOpened("b.json")
+    store.markOpened("c.json")
+    expect(told).toEqual(["opened"])
+    expect(store.opened().has("b.json")).toBe(true)
+    // A set that came by itself is no one's opening (C2509).
+    createArrivedStore(storage).markArrived(["c.json"])
+    expect(told).toEqual(["opened"])
+    stop()
   })
 })
 

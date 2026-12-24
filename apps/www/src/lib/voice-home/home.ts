@@ -83,6 +83,11 @@ export type VoiceHomePort = {
 export type DeletedPort = {
   readonly letGo: (of: VoiceOf, ids: ReadonlyArray<string>) => Promise<boolean>
   readonly ready: (of: VoiceOf) => boolean
+  /**
+   * Notes that home deleted a note whose let-go can't run yet, so no other
+   * home is ever sent it (DHG1, `lib/home-link/deleted-here`).
+   */
+  readonly note: (of: VoiceOf, id: string) => void
   readonly heldBack: Map<string, "unready" | "failed">
 }
 
@@ -164,6 +169,7 @@ export async function exchangeVoice(
     if (answer.status === 401) return { kind: "forgotten" }
     if (answer.status === 409 && readAs(DeletedForGood, answer.body) !== null) {
       if (!deleted.ready(note.of)) {
+        deleted.note(note.of, note.id)
         deleted.heldBack.set(note.id, "unready")
       } else if (await deleted.letGo(note.of, [note.id])) {
         deleted.heldBack.delete(note.id)

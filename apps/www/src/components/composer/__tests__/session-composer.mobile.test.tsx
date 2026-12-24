@@ -211,7 +211,7 @@ describe("SessionComposer's tab bar on a phone", () => {
     expect(tab("Browse").getAttribute("tabindex")).toBe("-1")
   })
 
-  it("stays shown while one of its tabs holds focus", () => {
+  it("stays shown while the keyboard's focus is on a tab, and not after", () => {
     const { container } = mount()
     act(() => tab("Browse").focus())
     const pane = container.querySelector<HTMLElement>("#composer-pane-browse")!
