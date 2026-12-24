@@ -143,7 +143,7 @@ export type StudioKeeping = {
   /** What the lanes read of Studio's projects. */
   readonly store: Pick<
     ProjectStore,
-    "list" | "audio" | "friction" | "subscribe"
+    "list" | "audio" | "friction" | "letGoFriction" | "subscribe"
   >
   /** The time log as kept on the phone. */
   readonly timeLog: () => ReadonlyArray<TimeEvent>
