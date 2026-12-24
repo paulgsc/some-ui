@@ -497,7 +497,7 @@ declared (checked by reading every call site and by the tests named).
   Studio takes home holds it knows Drive holds too, HF11, and sends, by one
   bodiless `PUT /voice-notes/:id/set-aside` per mark due in
   `lib/home-link/set-aside.ts`, home's set-aside mark for each note let go
-  on the phone that home holds, MIC2, and by one `PUT /ideas/:id` per
+  on the phone that home holds or listed (VO5), MIC2, and by one `PUT /ideas/:id` per
   Studio idea sent whole that home doesn't hold as it is, in
   `lib/home-link/ideas.ts`, ST26, and by one
   `PUT /studio/videos/:video/queued/:rev` per Studio video kept for home to
@@ -903,8 +903,9 @@ declared (checked by reading every call site and by the tests named).
   call `look`, `keepFromHome` or `keepManyFromHome` but on a press; one that has
   `kept-read.ts` send anything but one `GET` of `keptPath(of, note)` per ask and,
   on the overview alone, one `GET /subjects/me/kept`, lets
-  anything but `lib/my-data` read it (the voice lane names `keptPath` for a
-  request of its own, IA2), or has `lib/my-data` ask it but when a
+  anything but `lib/my-data` read it (the voice lane names `keptPath` for two
+  requests of its own: of an interview take home refuses, IA2, and of a note it
+  has no audio of here, before it is said to be gone, VO5), or has `lib/my-data` ask it but when a
   My data page opens or is dragged down, or after a delete's receipt but through `refreshShown`
   (`lib/my-data/runtime.ts`), or has `refreshShown` ask while no page reads
   the snapshot, or ask again but while the link is
@@ -1189,13 +1190,16 @@ only from the lane's hook and the scene notes read for home only there
   only `useVoiceHome`'s effect starts, and from the lane's exchange,
   `sendVoice`); the lane's runs are asked for as LA15 says, its
   exchange is `sendVoice` (a copy pass, then `exchangeVoice` over the
-  store's `keeping`, less what another home deleted (DHG1), its end read with the pass's by `runEnd`, LA14, then,
+  store's `keeping`, less what another home deleted (DHG1), asking home by id
+  for one whose audio is nowhere here (VO5), its end read with the pass's by `runEnd`, LA14, then,
   only once that exchange is `synced`, one `letGoOnHomesWord(send)`, home's
   word on which Studio takes Drive has, HF11, which does not change the
   run's end, then, whether or not the exchange failed (STEP1, core-utils'
   `steps`), one `markSetAside` over the store's `marks`, home's set-aside
-  mark for each note let go on the phone that home holds, MIC2, and one
-  `sendVideos`, Studio's videos kept for home to make, ST33; the run ends as
+  mark for each note let go on the phone that home holds, or that it listed
+  as it was asked for it (VO5), whose copy then waits no more, MIC2, and one
+  `sendVideos`, Studio's videos kept for home to make, ST33, and last asks home
+  for each note its own store has lost the audio of (VO5); the run ends as
   the first of these that failed did, read with the pass's by `runEnd`), and a copy goes
   only once home holds its note. Letting a note
   go where it was recorded never removes its copy, and the drama's draft
@@ -1208,8 +1212,9 @@ only from the lane's hook and the scene notes read for home only there
   when storage refused it and then holds it nowhere), before the store
   writes the standing, writes nothing when it can't, and takes the mark
   back when that write fails. Whether home holds the note yet, and whether
-  the phone is paired, do not matter: `marksDue` sends a mark only once
-  home holds its note. So no exit that lets a held note go needs a check of
+  the phone is paired, do not matter: a mark goes only once
+  home holds its note or listed it (VO5), or its audio has left this phone
+  (`marksDue`). So no exit that lets a held note go needs a check of
   its own. The stores with Let go are spoken reflections, Jobs notes, scene
   notes, soundbites (through `soundbitesOweMarks`), and lens, LeetType
   and Rust Rounds takes (Rust Rounds' since its notes go home, RR6, `from`
@@ -1290,10 +1295,12 @@ only from the lane's hook and the scene notes read for home only there
   `copySoon` from anything but `watchVoiceNotes`, its subscriptions and
   `sendVoice`, or makes `sendVoice` anything but a copy pass, then
   `exchangeVoice` over `phoneVoiceHome().keeping`, less what another home
-  deleted (DHG1), then, only after a
+  deleted (DHG1), asking home for one whose audio is nowhere here (VO5),
+  then, only after a
   `synced` exchange, one `letGoOnHomesWord(send)`, then, however the
   exchange failed, one `markSetAside` over the same store's `marks` and one
-  `sendVideos`, whose ends only `inSteps` and `runEnd` may change (so
+  `sendVideos`, and last the asking for each its store lost the audio of
+  (VO5), whose ends only `inSteps` and `runEnd` may change (so
   also one that lets `letGoOnHomesWord` throw, or its outcome reach what
   `sendVoice` returns); one that drops `oweMarks` from `copyAll`, or moves
   it in `letGoHeld` after a store's `letGo`, or has a candidate's `aside`
@@ -1408,7 +1415,9 @@ was silent, so the run ended as if all had gone.
 - _Claim:_ on a paired phone, the count Settings says waits
   (`voiceLane.useCounts`) is only notes this phone can still copy or send;
   one it can never send is named with why (`unsentLines`: gone from this
-  phone, as the Jobs notes let go before LG1 are; and each note home refused
+  phone, as the Jobs notes let go before LG1 are, once home, asked, answers
+  that it lacks it too, and until then neither counted nor named (VO5,
+  `lib/voice-home/home.ts`); and each note home refused
   is listed with why, VO2 in `lib/voice-home/model.ts`, GWB23, and tried
   again by itself once home runs another version, VO4 there), and a run whose copy pass left a
   note it could copy uncopied ends failed with why (`runEnd`: this phone's
@@ -1424,8 +1433,8 @@ was silent, so the run ended as if all had gone.
   home forgot the phone, home answered otherwise), with a run before it or
   none.
 - _Proof:_ `lib/home-link/__tests__/voice-copy.test.ts` (a Jobs note a Drive
-  share carried is a candidate like any other; a gone note is counted until
-  settled); `lib/home-link/__tests__/voice-send.test.ts`
+  share carried is a candidate like any other; a gone note is counted, once
+  home answers it lacks it, until settled); `lib/home-link/__tests__/voice-send.test.ts`
   (`sendVoice` and the lane's count over fake stores: a gone note fails no
   run and stops waiting, a note with no room for a copy goes straight and
   fails nothing, and so does one whose copy storage won't note ("VO3"), a
@@ -1441,7 +1450,11 @@ was silent, so the run ended as if all had gone.
   `components/settings/__tests__/device-kept-on-home.test.tsx` (Settings
   shows the notes it can't send, and says nothing waits for them).
 - _Tolerance:_ a pass under way when Send now is pressed is the one the run
-  waits on, so a note changed during it is counted by the next run.
+  waits on, so a note changed during it is counted by the next run. A copy
+  whose audio is gone counts as waiting until home answers whether it has
+  the recording and, where it does, takes or refuses any set-aside mark
+  owed for it (VO5); and so does its row, where it still has one, until the
+  copy pass after that.
 
 ### LA15: a paired phone drains what it keeps to home on its own, at the moments its person is using the app
 
