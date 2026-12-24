@@ -6,6 +6,22 @@
  * the file. `@some-ui/job-desk` owns the shapes, and each file is checked
  * with it before it is filed, so the routine never reads one the phone
  * could not.
+ *
+ * **JFO1 (promise): a day's untouched picks are filed once (#4388).**
+ * - _Claim:_ whatever the phone's clock reads, a day's picks left untouched
+ *   are said by one decisions file this phone files, and by no later one
+ *   once home holds it.
+ * - _Family:_ the clock moved between the digest's opening and the file, or
+ *   the file and the opening (back or on, by seconds, hours or past a day) ×
+ *   the app closed between or not × the clock put right after.
+ * - _Proof:_ `__tests__/runtime.test.ts` "JFO1", through the runtime.
+ * - _Tolerance:_ a file whose days this phone has no note of (another
+ *   phone's, a build's from before #4388, or its own from before the record
+ *   was restored from home) is known by when it was made, so there a day can
+ *   be said once more, or not at all, a clock moved or not. A file a morning
+ *   run missed is filed again with what it carried, days said among it; a
+ *   clock set back and put right can make one look missed, once. One that
+ *   says untouched picks alone is never found missed (#4395).
  */
 import { extensionOf, fingerprintOf } from "@some-ui/core-utils"
 import type { Decisions, Scouts } from "@some-ui/job-desk"
@@ -48,6 +64,8 @@ export type OutgoingFile = {
   since: number
   /** The log's length it covers. */
   through: number
+  /** The days whose picks it says were left untouched. */
+  untouched: ReadonlyArray<string>
 }
 
 /**
@@ -115,8 +133,10 @@ export function decisionsFile(
 
   const picks: Decisions["picks"] = []
   const notes: Record<string, string> = {}
+  const untouched: Array<string> = []
   for (const digest of state.digests) {
     const stale = digest.day < day && !untouchedReported(state, digest.day)
+    if (stale) untouched.push(digest.day)
     for (const pick of digest.picks) {
       const key = `${digest.day}/${pick.id}`
       const decision = decisionOf(state, digest.day, pick.id)
@@ -237,6 +257,7 @@ export function decisionsFile(
     json: JSON.stringify(file, null, 2),
     since: deliveredThrough(state, "decisions"),
     through: state.log.length,
+    untouched,
   }
 }
 
@@ -278,6 +299,7 @@ export function scoutsFile(state: JobsState, at: Date): Outgoing {
     json: JSON.stringify(file, null, 2),
     since: deliveredThrough(state, "scouts"),
     through: state.log.length,
+    untouched: [],
   }
 }
 
