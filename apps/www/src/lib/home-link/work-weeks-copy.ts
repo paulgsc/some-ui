@@ -7,8 +7,10 @@
  *   own: each week home gives whole takes the place of what was kept of it.
  * - **Under the pairing it was read under.** Another home's weeks are never
  *   shown, nor any while the phone still reads which home it has.
- * - **Past its bytes the week home gave longest ago goes,** which home still
- *   holds, as does this phone's own record of the spans it made (`workSpans`).
+ * - **Past its bytes the week home gave longest ago goes** from what is
+ *   kept, never from the open page. Of one run's weeks the first asked for,
+ *   the open week, goes last. Home still holds each, and this phone's own
+ *   record holds the spans it made (`workSpans`).
  * - **Which span is open is not kept.** Home may have heard it stopped since.
  */
 import type { KeyedStorage, Salvaged } from "@some-ui/core-utils"
@@ -55,7 +57,7 @@ const read = onJson((value): Salvaged<Kept> | null => {
   }
 })
 
-/** What was last read of `of`, or kept there though it wouldn't take it. */
+/** What was last read of `of`, and all home gave since: what the page shows. */
 let copy: { readonly of: KeyedStorage | null; readonly kept: Kept } | null =
   null
 
@@ -65,27 +67,32 @@ function keptIn(storage: KeyedStorage | null): Kept {
   return copy.kept
 }
 
-/** Keeps each of `weeks`, as home just gave it to the phone paired as `pairing`. */
+/**
+ * Keeps each of `weeks`, the most wanted first, as home just gave it to the
+ * phone paired as `pairing`.
+ */
 export function keepHomeWeeks(
   storage: KeyedStorage | null,
   pairing: string,
   weeks: Readonly<Record<string, ReadonlyArray<HomeSpan>>>
 ): void {
-  const given = Object.entries(weeks).map(([week, spans]) => ({ week, spans }))
+  const given = Object.entries(weeks)
+    .map(([week, spans]) => ({ week, spans }))
+    .reverse()
   if (given.length === 0) return
   const was = keptIn(storage)
   const others = was.pairing === pairing ? was.weeks : []
-  let next: Kept = {
+  const next: Kept = {
     pairing,
     weeks: [
       ...others.filter(({ week }) => !Object.hasOwn(weeks, week)),
       ...given,
     ],
   }
-  while (JSON.stringify(next).length > MAX && next.weeks.length > 0)
-    next = { pairing, weeks: next.weeks.slice(1) }
-  writeKept(storage, KEY, next, read)
-  // Kept for this page even when its storage won't take it.
+  let fits = next
+  while (JSON.stringify(fits).length > MAX && fits.weeks.length > 0)
+    fits = { pairing, weeks: fits.weeks.slice(1) }
+  writeKept(storage, KEY, fits, read)
   copy = { of: storage, kept: next }
 }
 

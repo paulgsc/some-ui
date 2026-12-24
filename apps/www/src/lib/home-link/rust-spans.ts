@@ -42,6 +42,9 @@ const WEEK_READS = 3
 
 let heardOpen: OpenSpan | null | undefined
 const listeners = new Set<() => void>()
+const tellReaders = (): void => {
+  for (const listener of listeners) listener()
+}
 
 /** The span home holds open, once a run heard it with nothing waiting. */
 export const spansOpenAtHome = (): OpenSpan | null | undefined => heardOpen
@@ -169,6 +172,8 @@ export async function sendRustSpans(
       rememberSent(storage, readSent(storage, pairing), { rustSpans: said })
     }
     keepHomeWeeks(storage, pairing, done.weeks)
+    // Said here too: the run may end before what is open is known.
+    if (Object.keys(done.weeks).length > 0) tellReaders()
     return done
   }
 
@@ -189,7 +194,7 @@ export async function sendRustSpans(
   }
   const done = await run(isFree ? orAgain : atHome, weeks)
   heardOpen = done.open
-  for (const listener of listeners) listener()
+  tellReaders()
   return done.exchanged
 }
 

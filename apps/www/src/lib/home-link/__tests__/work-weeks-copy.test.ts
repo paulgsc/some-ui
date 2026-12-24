@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { COPIES } from "@/lib/home-link/copy-keys"
 import type { Pairing } from "@/lib/home-link/model"
+import type { homeWeekIn, keepHomeWeeks } from "@/lib/home-link/work-weeks-copy"
 
 const link = vi.hoisted((): { pairing: unknown } => ({ pairing: null }))
 vi.mock("@/lib/home-link/index", async (original) => ({
@@ -41,8 +42,8 @@ const span = (id: string, week: string, countedSeconds = 60): HomeSpan => ({
 
 /** The app opened: everything it holds in memory starts over. */
 type App = {
-  readonly keep: typeof import("@/lib/home-link/work-weeks-copy").keepHomeWeeks
-  readonly weekIn: typeof import("@/lib/home-link/work-weeks-copy").homeWeekIn
+  readonly keep: typeof keepHomeWeeks
+  readonly weekIn: typeof homeWeekIn
   readonly shown: (week: string) => ReadonlyArray<HomeSpan>
 }
 async function launch(): Promise<App> {
@@ -94,6 +95,7 @@ it("shows nothing of another home's, nor before the pairing is read", async () =
   }
   app.keep(localStorage, "two", { w51: [span("c", "w51")] })
   expect(app.shown("w51")).toHaveLength(1)
+  expect(app.shown("w52")).toEqual([])
   link.pairing = ONE
   expect((await launch()).shown("w52")).toEqual([])
 })
@@ -109,10 +111,26 @@ it("lets the week home gave longest ago go past its room, and keeps the rest", a
   app.keep(localStorage, "one", { w52: many("w52") })
   const text = localStorage.getItem(COPIES.workWeeks.key) ?? ""
   expect(text.length).toBeLessThanOrEqual(COPIES.workWeeks.bytes)
-  const kept = ["w49", "w50", "w51", "w52"].filter(
-    (week) => app.shown(week).length > 0
-  )
-  expect(kept).toEqual(["w49", "w51", "w52"])
+  const weeks = ["w49", "w50", "w51", "w52"]
+  const showing = ({ weekIn }: App): ReadonlyArray<string> =>
+    weeks.filter((week) => weekIn(localStorage, ONE, week).length > 0)
+  // The open page still shows all home gave it.
+  expect(showing(app)).toEqual(weeks)
+  expect(showing(await launch())).toEqual(["w49", "w51", "w52"])
+
+  // Of one run's weeks, the first asked for is the open one, and stays.
+  app.keep(localStorage, "one", {
+    w52: many("w52"),
+    w49: many("w49"),
+    w50: many("w50"),
+    w51: many("w51"),
+  })
+  expect(showing(await launch())).toEqual(["w49", "w50", "w52"])
+
+  // A week past the room by itself shows while the page is open.
+  const long = Array.from({ length: 300 }, (_, n) => span(String(n), "w53"))
+  app.keep(localStorage, "one", { w53: long })
+  expect(app.weekIn(localStorage, ONE, "w53")).toHaveLength(300)
 })
 
 it("keeps what home said for the page when the phone has no room for it", async () => {
@@ -122,4 +140,19 @@ it("keeps what home said for the page when the phone has no room for it", async 
   app.keep(storage, "one", { w52: [span("b", "w52")] })
   expect(storage.map.size).toBe(0)
   expect(app.weekIn(storage, ONE, "w52")).toHaveLength(1)
+})
+
+it("keeps the weeks it can read of a record another build wrote, and none of one it can't", async () => {
+  const { key } = COPIES.workWeeks
+  const weeks = [
+    { week: "w51", spans: [{ id: "a" }] },
+    { week: "w52", spans: [span("b", "w52")] },
+  ]
+  localStorage.setItem(key, JSON.stringify({ pairing: "one", weeks }))
+  const app = await launch()
+  expect(app.shown("w51")).toEqual([])
+  expect(app.shown("w52")).toHaveLength(1)
+
+  localStorage.setItem(key, "not a record")
+  expect((await launch()).shown("w52")).toEqual([])
 })
