@@ -21,8 +21,9 @@
  *   on some feeds or any × the pairing (one home, still being read, unpaired,
  *   another home) × the copy full or not.
  * - Tolerance: past the copy's bytes (`home-link/copy-keys`) the notes
- *   written first show only on the phone that left them. A note in words this
- *   build lacks isn't shown until it is updated. What was said with a note
+ *   written first show only on the phone that left them, and a note in words
+ *   this build lacks isn't shown until it is updated; either way the count
+ *   and the page say there are more (`unshownOn`). What was said with a note
  *   left on another phone isn't played here: the page says it was said.
  * - Proof: `__tests__/two-phones.test.ts`.
  */
@@ -47,6 +48,8 @@ import { whileOpen } from "@/lib/home-link/visibility"
 import type { Refresher } from "@/lib/pull-refresh/refreshers"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 
+import { noteFromHome } from "./home"
+import type { Note } from "./model"
 import { FEEDBACK_WORDS } from "./words"
 
 export { episodeNotesMoved } from "@/lib/home-link/episode-notes"
@@ -62,7 +65,11 @@ export const notesOf = (feed: Feed): z.ZodType<ReadonlyArray<Held>> =>
 /** How the last read of every feed's notes ended. */
 export type NotesEnd = ReadEnd<Feed>
 
-const keyIn = (feed: string, id: string): string => `${feed} ${id}`
+/** A note's key: the episode it is on, then its id. */
+const keyIn = (feed: string, episode: string, id: string): string =>
+  `${feed} ${episode} ${id}`
+const keyOfNote = ({ feed, episode, id }: Held): string =>
+  keyIn(String(feed), String(episode), id)
 
 /** The copy over `ports`: what the app uses, and what a test hands in. */
 export const notesCopy = (
@@ -77,8 +84,8 @@ export const notesCopy = (
     // A home that keeps no notes on one feed yet still gives the others'.
     apart: true,
     answer: notesOf,
-    keyOf: (record: Held) => keyIn(String(record.feed), record.id),
-    onPage: (feed, key) => key.startsWith(keyIn(feed, "")),
+    keyOf: keyOfNote,
+    onPage: (feed, key) => key.startsWith(`${feed} `),
     // None of this phone's own stands aside for home's: the answer is kept whole.
     heldAsIs: () => Promise.resolve({}),
     same: () => false,
@@ -94,7 +101,8 @@ export const homeNotes = notesCopy({
 
 /**
  * Whether the last read heard home on `feed` (every feed, absent): what a
- * screen shows of its notes is then all there are. A feed home keeps no
+ * screen shows of its notes, with what `unshownOn` counts, is then all there
+ * are. A feed home keeps no
  * notes on yet was heard, and so was everything with no home to ask.
  */
 export const wasHeard = (end: NotesEnd | null, feed?: Feed): boolean =>
@@ -104,6 +112,25 @@ export const wasHeard = (end: NotesEnd | null, feed?: Feed): boolean =>
       ({ page, kind }) =>
         kind === "unreadable" && (feed === undefined || page === feed)
     ))
+
+/**
+ * How many of the notes home gave on `episode` (on any, absent) this phone
+ * can't show: those its copy had no room for, but for its `own`, and those in
+ * words this build can't read.
+ */
+export const unshownOn = (
+  end: NotesEnd | null,
+  held: ReadonlyArray<Held>,
+  own: ReadonlyArray<Note>,
+  on?: { readonly feed: Feed; readonly episode: string }
+): number => {
+  const mine = new Set(own.map((n) => keyIn(n.feed, n.episode, n.id)))
+  const under = on === undefined ? "" : keyIn(on.feed, on.episode, "")
+  const unread = held.filter((record) => noteFromHome(record) === null)
+  return [...(end?.lacks ?? []), ...unread.map(keyOfNote)].filter(
+    (key) => !mine.has(key) && key.startsWith(under)
+  ).length
+}
 
 /** What a drag down reads again while a screen shows notes. */
 const notesRefresher: Refresher = {

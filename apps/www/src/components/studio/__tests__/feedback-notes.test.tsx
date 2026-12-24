@@ -8,7 +8,11 @@
 import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 
-import { episodeFeedback, FEEDBACK_WORDS } from "@/lib/episode-feedback"
+import {
+  createHeldPlayer,
+  episodeFeedback,
+  FEEDBACK_WORDS,
+} from "@/lib/episode-feedback"
 import { FEEDS } from "@/lib/feeds"
 import type { Pairing } from "@/lib/home-link"
 import type { Asked } from "@/lib/home-link/while-busy"
@@ -41,7 +45,8 @@ vi.mock("@/lib/home-link/episode-notes-read", () => ({
 
 const { homeNotes, wasHeard } =
   await import("@/lib/episode-feedback/home-notes")
-const { FeedbackNotes } = await import("@/components/studio/episode-feedback")
+const { EpisodeNote, FeedbackNotes } =
+  await import("@/components/studio/episode-feedback")
 
 const NOTE = {
   episode: "2026-12-20",
@@ -121,12 +126,47 @@ it("lists the other phone's note beside this phone's, each saying where it is", 
 it("counts an episode's notes as all there are only once home was heard on its feed", () => {
   const passed = [{ page: "report", kind: "unreadable" }] as const
   expect(wasHeard(null, "call")).toBe(false)
-  expect(wasHeard({ kind: "away", passed: [] }, "call")).toBe(false)
-  expect(wasHeard({ kind: "read", passed }, "call")).toBe(true)
-  expect(wasHeard({ kind: "read", passed }, "report")).toBe(false)
-  expect(wasHeard({ kind: "read", passed })).toBe(false)
+  expect(wasHeard({ kind: "away", passed: [], lacks: [] }, "call")).toBe(false)
+  expect(wasHeard({ kind: "read", passed, lacks: [] }, "call")).toBe(true)
+  expect(wasHeard({ kind: "read", passed, lacks: [] }, "report")).toBe(false)
+  expect(wasHeard({ kind: "read", passed, lacks: [] })).toBe(false)
   expect(
-    wasHeard({ kind: "read", passed: [{ page: "call", kind: "older" }] })
+    wasHeard({
+      kind: "read",
+      passed: [{ page: "call", kind: "older" }],
+      lacks: [],
+    })
   ).toBe(true)
-  expect(wasHeard({ kind: "unpaired", passed: [] })).toBe(true)
+  expect(wasHeard({ kind: "unpaired", passed: [], lacks: [] })).toBe(true)
+})
+
+it("says home keeps more than this phone can show, never none", async () => {
+  link.now = { kind: "paired", id: "p2" }
+  link.ask = answers([
+    { ...NOTE, id: "later", categories: ["a word a later build has"] },
+  ])
+  render(<FeedbackNotes none={NONE} />)
+  expect(await screen.findByText(FEEDBACK_WORDS.more(1))).toBeTruthy()
+  expect(screen.queryByText(NONE)).toBeNull()
+})
+
+it("counts under a video what this phone can't show, on that episode alone", async () => {
+  link.now = { kind: "paired", id: "p3" }
+  const given = answers([
+    { ...NOTE, id: "read", categories: ["pacing"], storedAt: NOTE.writtenAt },
+    { ...NOTE, id: "later", categories: ["a word a later build has"] },
+  ])
+  link.ask = (feed): Promise<Asked> => given(feed === "report" ? "call" : "")
+  const player = createHeldPlayer({ onPause: false, newId: () => "id" })
+  const under = (episode: string): ReturnType<typeof render> =>
+    render(<EpisodeNote feed="report" episode={episode} player={player} />)
+  const page = under(NOTE.episode)
+  expect(
+    await screen.findByText(FEEDBACK_WORDS.onThis(1, 1, true))
+  ).toBeTruthy()
+  page.unmount()
+  under("2026-12-21")
+  expect(
+    await screen.findByText(FEEDBACK_WORDS.onThis(0, 0, true))
+  ).toBeTruthy()
 })

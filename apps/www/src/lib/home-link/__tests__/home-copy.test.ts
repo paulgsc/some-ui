@@ -333,7 +333,7 @@ describe("homeCopy", () => {
     expect(copy.ended()).toBeNull()
     await copy.refresh()
     const away = copy.ended()
-    expect(away).toEqual({ kind: "away", passed: [] })
+    expect(away).toEqual({ kind: "away", passed: [], lacks: [] })
     const before = told
     await copy.refresh()
     expect(copy.ended()).toBe(away)

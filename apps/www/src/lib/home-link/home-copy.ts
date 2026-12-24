@@ -43,7 +43,10 @@
  *   copy has no room for ends the read, since the rest are older.
  * - **How the last read ended** is said to a screen that says why it can't
  *   show everything (`ended`), under the pairing it was read under; one the
- *   app going to the background or a new pairing stopped says nothing.
+ *   app going to the background or a new pairing stopped says nothing. It
+ *   also names what home gave of a doc and the copy has no room for
+ *   (`lacks`), kept right as each page lands, so a bounded copy is never
+ *   counted as all home holds.
  * - **Home's, under the pairing it was read under.** A copy names the
  *   pairing it came from, and shows nothing once the phone is unpaired or
  *   paired again (with another home, a reset one, or after the account was
@@ -105,7 +108,11 @@ export const EMPTY_COPY: Copy<never> = {
 const NONE: DocCopy = { held: [], over: {} }
 
 /** How a read ends on a phone paired with no home, the same object each time. */
-const UNPAIRED: ReadEnd<never> = { kind: "unpaired", passed: [] }
+const UNPAIRED: ReadEnd<never> = {
+  kind: "unpaired",
+  passed: [],
+  lacks: [],
+}
 
 /** What a doc's view reads of its copy. */
 export type DocCopy = Pick<Copy<unknown>, "held" | "over">
@@ -355,6 +362,12 @@ export type ReadEnd<P> = {
     readonly page: P
     readonly kind: "older" | "unreadable"
   }>
+  /**
+   * The keys (`keyOf`) of the records home last gave of a doc's pages that
+   * the copy has no room for, and the phone didn't hold as they are; none of
+   * a log.
+   */
+  readonly lacks: ReadonlyArray<string>
 }
 
 export type HomeCopy<P = unknown> = {
@@ -400,6 +413,11 @@ export function homeDocs<P>(spec: DocSpec<P>): HomeDocs<P> {
       pages: () => spec.pages,
       readThrough: () => null,
       endsFull: false,
+      gives: (answer) =>
+        answer
+          .filter(spec.takes)
+          .map(spec.keyOf)
+          .filter((key) => !Object.hasOwn(before, key)),
     },
     async (page) => {
       const heldAsIs = await spec.heldAsIs()
@@ -435,6 +453,9 @@ function copyOf<P, C>(
   spec: ReadSpec<P, C> & {
     /** Whether the first record the copy has no room for ends the read. */
     readonly endsFull: boolean
+    /** The keys (`keyOf`) a copy with room keeps of `answer`, for `lacks`; absent, a log's. */
+    readonly gives?: (answer: ReadonlyArray<Held>) => ReadonlyArray<string>
+    readonly keyOf?: (record: Held) => string
   },
   landing: (page: P) => Landing<C> | Promise<Landing<C> | null>
 ): Pick<HomeCopy<P>, "subscribe" | "refresh" | "ended"> & {
@@ -488,6 +509,14 @@ function copyOf<P, C>(
     last = { under, end }
     listeners.notify()
   }
+  // What each page last gave, under the copy's pairing.
+  const given = new Map<P, ReadonlyArray<string>>()
+  const lacking = (): ReadonlyArray<string> => {
+    const { gives, keyOf } = spec
+    if (gives === undefined || keyOf === undefined) return []
+    const holds = new Set(current().held.map(keyOf))
+    return [...given.values()].flat().filter((key) => !holds.has(key))
+  }
   const readPages = async (): Promise<void> => {
     const under = await known()
     if (under.kind !== "paired") return
@@ -496,6 +525,7 @@ function copyOf<P, C>(
       const fresh: Copy<C> = { ...EMPTY_COPY, pairing: under.id }
       writeKept(spec.storage(), spec.key, fresh, read)
       copy = fresh
+      given.clear()
       listeners.notify()
     }
     const still = (): boolean => {
@@ -524,26 +554,34 @@ function copyOf<P, C>(
           continue
         }
         // Stopped by the app going to the background, not by home.
-        if (spec.inFront()) noteEnd(under.id, { kind: got.kind, passed })
+        if (spec.inFront())
+          noteEnd(under.id, { kind: got.kind, passed, lacks: lacking() })
         return
       }
       if (spec.heard !== undefined) {
         await spec.heard(got.value, under.id)
         if (!still()) return
       }
+      if (spec.gives !== undefined) given.set(page, spec.gives(got.value))
       const was = current()
       const next = land(was, got.value)
+      if (next !== was) {
+        // Kept in memory even when the page's storage won't take it: the
+        // copy is home's, and the next start reads it again.
+        writeKept(spec.storage(), spec.key, next, read)
+        copy = next
+      }
+      // What it let go for room is said with the copy, not once every page
+      // is read: the read may stop here.
+      if (last?.under === under.id)
+        noteEnd(under.id, { ...last.end, lacks: lacking() })
       if (next === was) continue
-      // Kept in memory even when the page's storage won't take it: the
-      // copy is home's, and the next start reads it again.
-      writeKept(spec.storage(), spec.key, next, read)
-      copy = next
       listeners.notify()
       if (!spec.endsFull) continue
       const held = new Set(next.held.map((r) => r.id))
       if (got.value.some((r) => !held.has(r.id))) break
     }
-    noteEnd(under.id, { kind: "read", passed })
+    noteEnd(under.id, { kind: "read", passed, lacks: lacking() })
   }
   let running: Promise<void> | null = null
   // How many asked, and how many a read had begun for: asked while a read

@@ -26,8 +26,11 @@ const all = [
   ...strings(FEEDBACK_WORDS),
   ...[0, 1, 134_000, 3_725_000].map(FEEDBACK_WORDS.at),
   ...[0, 1, 2].flatMap((n) => [
-    FEEDBACK_WORDS.onThis(n, true),
-    FEEDBACK_WORDS.onThis(n, false),
+    FEEDBACK_WORDS.onThis(n, 0, true),
+    FEEDBACK_WORDS.onThis(n, 1, true),
+    FEEDBACK_WORDS.onThis(n, 1, false),
+    FEEDBACK_WORDS.onThis(n, 0, false),
+    FEEDBACK_WORDS.more(n),
   ]),
   FEEDBACK_WORDS.day("2026-11-14T03:01:00.000Z", "2026-11-14"),
   FEEDBACK_WORDS.day("2025-11-14T03:01:00.000Z", "2026-11-14"),

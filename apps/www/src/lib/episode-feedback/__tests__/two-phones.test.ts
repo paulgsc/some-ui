@@ -14,7 +14,7 @@ import { orderings } from "@/lib/clock/__tests__/world"
 import type { Note } from "@/lib/episode-feedback"
 import { NoteSchema } from "@/lib/episode-feedback"
 import { everyNote } from "@/lib/episode-feedback/home"
-import { notesCopy } from "@/lib/episode-feedback/home-notes"
+import { notesCopy, unshownOn } from "@/lib/episode-feedback/home-notes"
 import type { Feed } from "@/lib/feeds"
 import { COPIES } from "@/lib/home-link/copy-keys"
 import { sendEpisodeNotes } from "@/lib/home-link/episode-notes"
@@ -25,9 +25,12 @@ import type { Asked } from "@/lib/home-link/while-busy"
 /** Home: its notes by id, and the feeds an older one keeps none on. */
 let kept: Map<string, Note & { storedAt: string }>
 let notYet: Set<string>
+/** What a later build left on the calls, in words this one lacks. */
+let laterBuilds: Array<object>
 beforeEach(() => {
   kept = new Map()
   notYet = new Set()
+  laterBuilds = []
 })
 
 const home: HomeCall = (method, path, body) => {
@@ -42,10 +45,11 @@ const home: HomeCall = (method, path, body) => {
     return answer(200, {
       notes: [...kept.values()]
         .filter((note) => note.feed === feed)
-        .map(({ feed: _listed, take, ...note }) => ({
+        .map<object>(({ feed: _listed, take, ...note }) => ({
           ...note,
           take: take ?? null,
-        })),
+        }))
+        .concat(feed === "call" ? laterBuilds : []),
     })
   const note = NoteSchema.parse(JSON.parse(String(body)))
   const change = kept.has(String(id)) ? "unchanged" : "added"
@@ -69,6 +73,10 @@ type Phone = {
   read: () => Promise<void>
   sees: () => ReadonlyArray<string>
   ended: () => ReadEnd<Feed> | null
+  /** How many it says home gave on an episode that it can't show. */
+  unshown: (on?: { feed: Feed; episode: string }) => number
+  /** Whether the app is in front. */
+  front: { now: boolean }
   /** What the link says instead of asking home. */
   link: { now: "through" | "unreachable" | "busy" }
   paired: { now: Pairing }
@@ -84,6 +92,7 @@ function phone(
   const link: Phone["link"] = { now: "through" }
   const paired: Phone["paired"] = { now: { kind: "paired", id: name } }
   const meanwhile: Phone["meanwhile"] = { run: null }
+  const front: Phone["front"] = { now: true }
   const sent = new Set<string>()
   const copy = notesCopy({
     key: "copy",
@@ -96,7 +105,7 @@ function phone(
       await run?.()
       return { kind: "answered", answer }
     },
-    inFront: () => true,
+    inFront: () => front.now,
     pairing: () => paired.now,
     watchPairing: () => (): void => undefined,
   })
@@ -107,6 +116,8 @@ function phone(
     meanwhile,
     read: copy.refresh,
     ended: copy.ended,
+    unshown: (on) => unshownOn(copy.ended(), copy.docs().held, own, on),
+    front,
     sees: () => everyNote(own, copy.docs().held).notes.map(({ id }) => id),
     send: async (): Promise<void> => {
       await sendEpisodeNotes(
@@ -132,7 +143,7 @@ describe("EN1: a note left on one phone shows on the other", () => {
       await p.read()
       await p.read()
       expect(p.sees()).toEqual(["ay", "bee", "ay2"])
-      expect(p.ended()).toEqual({ kind: "read", passed: [] })
+      expect(p.ended()).toEqual({ kind: "read", passed: [], lacks: [] })
     }
     // Neither phone's own store took the other's.
     expect(a.own).toHaveLength(2)
@@ -245,6 +256,7 @@ describe("EN1: a note left on one phone shows on the other", () => {
     for (let i = 0; i < many; i += 1)
       kept.set(`old${String(i)}`, {
         ...note(`old${String(i)}`),
+        writtenAt: new Date(Date.UTC(2026, 11, 22) + i).toISOString(),
         episode: long,
         storedAt: "2026-12-23T18:00:00.000Z",
       })
@@ -253,11 +265,87 @@ describe("EN1: a note left on one phone shows on the other", () => {
       storedAt: "2026-12-23T18:00:00.000Z",
     })
     const b = phone("b")
-    b.own.push(note("old0"))
+    b.own.push({
+      ...note("old0"),
+      writtenAt: new Date(Date.UTC(2026, 11, 22)).toISOString(),
+      episode: long,
+    })
     await b.read()
     const seen = b.sees()
     expect(seen).toContain("new")
     expect(seen).toContain("old0")
     expect(seen.length).toBeLessThan(many)
+    // What it couldn't keep is said, on the episode it is on alone.
+    const crowded = { feed: "call", episode: long } as const
+    expect(b.unshown(crowded)).toBe(b.unshown())
+    expect(seen.length + b.unshown()).toBe(kept.size)
+    expect(b.unshown({ feed: "call", episode: "2026-12-20" })).toBe(0)
+    expect(b.unshown({ feed: "rust-essay", episode: long })).toBe(0)
+    // One left late on another phone, older than all it kept, is said too.
+    const was = b.unshown()
+    kept.set("late", {
+      ...note("late"),
+      writtenAt: "2026-12-01T09:00:00.000Z",
+      storedAt: "2026-12-23T18:00:00.000Z",
+      episode: long,
+    })
+    await b.read()
+    expect(b.sees()).toEqual(seen)
+    expect(b.unshown()).toBe(was + 1)
+    // The phone that left them all shows them all, though its copy is as full.
+    const all = [...kept.values()].map(({ storedAt: _at, ...left }) => left)
+    const a = phone("a", inMemoryStorage(), all)
+    await a.read()
+    expect(a.sees()).toHaveLength(kept.size)
+    expect(a.unshown()).toBe(0)
+  })
+
+  it("says there is a note this build can't read", async () => {
+    laterBuilds = [
+      { ...note("later"), categories: ["a word a later build has"] },
+    ].map((left) => ({ ...left, storedAt: "2026-12-23T18:00:00.000Z" }))
+    const b = phone("b")
+    await b.read()
+    expect(b.sees()).toEqual([])
+    const on = (episode: string): number => b.unshown({ feed: "call", episode })
+    expect([on("2026-12-20"), on("2026-12-21")]).toEqual([1, 0])
+  })
+
+  it("says what a read let go as each feed lands, though the read stops there", async () => {
+    const b = phone("b")
+    const essay = { feed: "rust-essay", episode: "2026-12-20" } as const
+    for (const i of [1, 2, 3])
+      kept.set(`essay${String(i)}`, {
+        ...note(`essay${String(i)}`, i, "rust-essay"),
+        storedAt: "2026-12-23T18:00:00.000Z",
+      })
+    await b.read()
+    expect(b.sees()).toHaveLength(3)
+    // Newer notes on the calls fill the copy, and the app goes to the
+    // background once their feed has landed.
+    for (let i = 0; i < 200; i += 1)
+      kept.set(`call${String(i)}`, {
+        ...note(`call${String(i)}`),
+        writtenAt: new Date(Date.UTC(2026, 11, 24) + i).toISOString(),
+        episode: "e".repeat(1_000),
+        storedAt: "2026-12-24T18:00:00.000Z",
+      })
+    b.meanwhile.run = (): Promise<void> => {
+      // As the second feed's answer comes: the first has landed.
+      b.meanwhile.run = (): Promise<void> => {
+        b.front.now = false
+        return Promise.resolve()
+      }
+      return Promise.resolve()
+    }
+    await b.read()
+    expect(b.sees().filter((id) => id.startsWith("essay"))).toEqual([])
+    expect(b.unshown(essay)).toBe(3)
+    // Home away next: what it lacks is still said.
+    b.front.now = true
+    b.link.now = "unreachable"
+    await b.read()
+    expect(b.ended()?.kind).toBe("away")
+    expect(b.unshown(essay)).toBe(3)
   })
 })

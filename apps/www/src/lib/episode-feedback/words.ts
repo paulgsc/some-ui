@@ -64,15 +64,24 @@ export const FEEDBACK_WORDS = {
     fullWhy: "Every note is kept for good, so none goes to make room.",
   },
   keptHere: "Note kept on this phone.",
-  /** The episode page's count of its notes; `isAll` once home was heard. */
-  onThis: (n: number, isAll: boolean): string => {
-    if (isAll) return `${counted(n, "note")} on this episode`
-    return n === 0
+  /**
+   * The episode page's count of its notes: `n` shown, and `more` home gave
+   * that this phone can't show. All there are only once home `isHeard`.
+   */
+  onThis: (n: number, more: number, isHeard: boolean): string => {
+    const all = `${counted(n + more, "note")} on this episode${
+      more === 0 ? "" : ` (${String(more)} not shown on this phone)`
+    }`
+    if (isHeard) return all
+    return n + more === 0
       ? "Your notes on this episode aren't known yet"
-      : `At least ${counted(n, "note")} on this episode`
+      : `At least ${all}`
   },
   /** Where every note is kept, on the Feedback page. */
-  kept: "Every note you left, on this phone or another on the same home. One left here goes home on its own while this phone is paired.",
+  kept: "The notes you left, on this phone or another on the same home. One left here goes home on its own while this phone is paired.",
+  /** Notes home gave that this phone can't show: no room, or words it lacks. */
+  more: (n: number): string =>
+    `Home keeps ${counted(n, "more note")} that this phone can't show.`,
   /** Before home has been heard, with none kept here. */
   reading: "Looking for your notes on home…",
   /** What a drag down reads, as "Couldn't check … just now" says it. */

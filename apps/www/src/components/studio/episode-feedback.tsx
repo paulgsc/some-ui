@@ -51,6 +51,7 @@ import {
   episodeNotesMoved,
   homeNotes,
   notesAnswered,
+  unshownOn,
   wasHeard,
   watchNotes,
 } from "@/lib/episode-feedback/home-notes"
@@ -66,14 +67,24 @@ const WORDS = FEEDBACK_WORDS
  * Every note the owner left, on this phone or another, oldest first; asked
  * of home as the screen opens, as the app comes back and on a drag down.
  */
-function useEveryNote(): EveryNote {
+function useEveryNote(): EveryNote & {
+  /** How many more home gave on an episode, or on any, than can be shown here. */
+  readonly unshown: (on?: { feed: Feed; episode: string }) => number
+} {
   const own = useSyncExternalStore(
     episodeFeedback.subscribe,
     episodeFeedback.getSnapshot
   )
   const { held } = useSyncExternalStore(homeNotes.subscribe, homeNotes.docs)
+  const end = useSyncExternalStore(homeNotes.subscribe, homeNotes.ended)
   useEffect(watchNotes, [])
-  return useMemo(() => everyNote(own, held), [own, held])
+  return useMemo(
+    () => ({
+      ...everyNote(own, held),
+      unshown: (on) => unshownOn(end, held, own, on),
+    }),
+    [own, held, end]
+  )
 }
 
 const Choices = ({
@@ -169,7 +180,8 @@ export const EpisodeNote = ({
 }): JSX.Element => {
   const { draft } = useSyncExternalStore(player.subscribe, player.getSnapshot)
   const [kept, setKept] = useState(0)
-  const notes = notesOn(useEveryNote().notes, feed, episode)
+  const every = useEveryNote()
+  const notes = notesOn(every.notes, feed, episode)
   const end = useSyncExternalStore(homeNotes.subscribe, homeNotes.ended)
   const phone = libraryTakes()
   // A take under way: the note waits for it, so it can name it.
@@ -191,7 +203,11 @@ export const EpisodeNote = ({
         </Notice>
       )}
       <p className="text-muted-foreground text-sm">
-        {WORDS.onThis(notes.length, wasHeard(end, feed))}
+        {WORDS.onThis(
+          notes.length,
+          every.unshown({ feed, episode }),
+          wasHeard(end, feed)
+        )}
       </p>
       {draft.kind === "closed" ? (
         <Button size="sm" variant="outline" onClick={player.noteHere}>
@@ -307,7 +323,8 @@ function homeLine(
  * where it is, or `none` when there is none.
  */
 export const FeedbackNotes = ({ none }: { none: string }): JSX.Element => {
-  const { notes, storedAt } = useEveryNote()
+  const { notes, storedAt, unshown } = useEveryNote()
+  const more = unshown()
   const end = useSyncExternalStore(homeNotes.subscribe, homeNotes.ended)
   // Home answering for a note on the lane's run: its place moves.
   useSyncExternalStore(
@@ -319,7 +336,11 @@ export const FeedbackNotes = ({ none }: { none: string }): JSX.Element => {
     // None is said only once home was heard, or there is no home to ask.
     return (
       <p className="text-muted-foreground text-sm">
-        {wasHeard(end) ? none : (line ?? WORDS.reading)}
+        {wasHeard(end)
+          ? more === 0
+            ? none
+            : WORDS.more(more)
+          : (line ?? WORDS.reading)}
       </p>
     )
   }
@@ -343,6 +364,7 @@ export const FeedbackNotes = ({ none }: { none: string }): JSX.Element => {
     <>
       <p className="text-muted-foreground text-sm">{WORDS.kept}</p>
       {line !== null && <p className="text-sm">{line}</p>}
+      {more > 0 && <p className="text-sm">{WORDS.more(more)}</p>}
       <FeedbackList
         notes={notes}
         known={(note) => ({ word: wordOf(note), isOwn: own.has(note.id) })}
