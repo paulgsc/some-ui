@@ -63,7 +63,9 @@ import { notesOf, notesToSend } from "./notes"
 import { practiceRead, watchPracticeStores } from "./practice-reads"
 import { promptsToSend } from "./prompts"
 import { writtenToSend } from "./reflections"
+import { wireReflectionsHome } from "./reflections-copy"
 import { refusedAgain, shelfAgain } from "./refused-again"
+import { routineReads } from "./routine"
 import type { Sent } from "./sent"
 import { heldCounts, logToSend, heldUnder, sessionsToSend } from "./sent"
 import { onHomeVersion } from "./serves-now"
@@ -219,6 +221,8 @@ export const practiceLane: Lane = {
     const unsubscribeRead = practiceRead.subscribe(listener)
     const stopReads = watchPracticeStores()
     const stopHidden = onHidden(koreanJoinAgain)
+    wireReflectionsHome()
+    sceneAsks.fromHome(routineReads())
     const unsubscribeCache = queryClient.getQueryCache().subscribe((event) => {
       if (!isSessionsQuery(event.query.queryHash)) return
       nameFromSessions()

@@ -13,6 +13,7 @@ import { reflections } from "@/lib/session-reflection"
 import { HandOff } from "@/components/reflection/hand-off"
 import { HandOffStrip } from "@/components/reflection/hand-off-strip"
 import { SessionReflectionsRow } from "@/components/reflection/session-reflections-row"
+import { NOT_STORED } from "@/components/reflection/written-rows"
 
 beforeEach(() => {
   localStorage.clear()
@@ -84,6 +85,26 @@ describe("HandOff", () => {
         /including 2 set aside or recorded again\. They won't be shared/
       )
     ).toBeTruthy()
+  })
+})
+
+describe("HandOff's let go", () => {
+  it("says so when the phone won't store it, and keeps them listed", () => {
+    vi.stubEnv("VITE_DEVICE_BACKEND", "true")
+    keep("a", "s1", new Date().toISOString())
+    render(withQueryClient(<HandOff sessions={[]} />))
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Let go of the reflections/ })
+    )
+    const setItem = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new DOMException("full", "QuotaExceededError")
+      })
+    fireEvent.click(screen.getByRole("button", { name: "Let go" }))
+    setItem.mockRestore()
+    expect(screen.getByText(NOT_STORED)).toBeTruthy()
+    expect(screen.getByText(/1 reflection ·/)).toBeTruthy()
   })
 })
 

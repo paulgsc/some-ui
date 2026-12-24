@@ -1,4 +1,4 @@
-import type { SoundbiteContext } from "./types"
+import type { SoundbiteNoted } from "./types"
 
 const DAY_MS = 86_400_000
 
@@ -26,7 +26,7 @@ export function formatWhen(iso: string, now: Date): string {
  * person would use. "From a reminder · 3 days since a session · 2 open".
  */
 export function describeContext(
-  context: SoundbiteContext,
+  context: SoundbiteNoted["context"],
   recordedAt: string
 ): string {
   const parts: Array<string> = []

@@ -31,6 +31,7 @@ export type {
 } from "./lib/library/model"
 export type {
   LibraryAbout,
+  LibraryNoted,
   LibraryOnPhone,
   LibraryPhone,
   LibraryStations,
@@ -117,4 +118,9 @@ export type { SoundbiteStore } from "./lib/store"
 export type { MarkOwing } from "./lib/aside-marks"
 export { soundbitesOweMarks } from "./lib/aside-marks"
 export { soundbitesAtHome, soundbitesKeptWhere } from "./lib/home-held"
-export type { Soundbite, SoundbiteContext, SoundbiteSource } from "./lib/types"
+export type {
+  Soundbite,
+  SoundbiteContext,
+  SoundbiteNoted,
+  SoundbiteSource,
+} from "./lib/types"

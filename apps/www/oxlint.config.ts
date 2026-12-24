@@ -88,6 +88,8 @@ const REFLECTION_IMPORTERS = [
   // LA16: the drain sends the written ones home and lets go of the ones past
   // the offline set home holds; the Practice lane follows the store.
   "src/lib/home-link/reflections.ts",
+  // HS5: the written ones home holds from every phone, read back beside them.
+  "src/lib/home-link/reflections-copy.ts",
   "src/lib/home-link/going.ts",
   "src/lib/home-link/practice.ts",
   // Practice's footnote says the offline set in the strip's own words.

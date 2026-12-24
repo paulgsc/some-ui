@@ -66,6 +66,12 @@ export const COPIES = {
     bytes: 128 * 1024,
     holds: "newest",
   },
+  reflections: {
+    key: "some-ui:reflections-home-copy",
+    // About two thousand lines of the length one is typed at.
+    bytes: 512 * 1024,
+    holds: "newest",
+  },
 } as const satisfies Readonly<Record<string, PhoneCopy>>
 
 export type CopyId = keyof typeof COPIES

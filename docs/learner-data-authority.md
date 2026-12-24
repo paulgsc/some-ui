@@ -357,7 +357,8 @@ declared (checked by reading every call site and by the tests named).
   only from `lib/home-link/sessions`, by the drain (LA15), with the same
   plan and receipt, no lock (the phone's link runs one thing at a time)
   and no authority (the pairing is the account). The phone's
-  copy also names each create's id, kept with its attempt until home answers:
+  copy also names each create's id, kept with its attempt until home answers
+  (the session's own, or a fresh one where that is taken, C2875):
   a home that creates once per id (paulgsc/server#432) is asked for that id
   first, and sent the same create again if it lacks it.
   The browser's transfer names none, and a home that predates that mints its
@@ -643,6 +644,15 @@ declared (checked by reading every call site and by the tests named).
   each time the app comes back to the front while it is open, then one `GET`
   of each session listed that this phone neither played nor has read as it
   is now, at most `A_READ` a read, held while home is away (AW1), sending nothing of the phone's but the id home listed; HS4, #4050),
+  the written reflections home holds from every phone
+  (`lib/home-link/reflections-copy`, through `logs-read`'s `keep`: one
+  `GET /routine/reflections` as the phone's study list or a session's reflect
+  panel opens, and each time the app comes back to the front while it is
+  open; HS5, #4050) and what a phone noted beside each soundbite
+  (`lib/home-link/soundbite-notes`, the same way: one
+  `GET /study-notes/soundbite` as a list of Takes that shows soundbites
+  opens; HS5), each held while home is away and sending nothing of the
+  phone's,
   the routine's replies to what the owner said on a Rust
   Rounds week's readings (`@some-ui/rust-rounds`' week, through
   `week-record`'s `askRustWeekReplies` and its `keep`, a read on its own: one
@@ -794,7 +804,7 @@ declared (checked by reading every call site and by the tests named).
   `lib/home-link/cards-essays.ts`, `lib/home-link/clips.ts`,
   `lib/home-link/aph.ts` (AR1), `lib/home-link/week-record.ts` (RR30, RR40),
   `lib/home-link/clock-read.ts` (C2253),
-  `lib/home-link/logs-read.ts` (HS4),
+  `lib/home-link/logs-read.ts` (HS4, HS5),
   `lib/home-link/sessions-read.ts` (C2840) and
   `lib/home-link/shelf-read.ts` (C2842);
   one that has `shelf-read.ts` send anything but one `GET` of `/shelf/topik`
@@ -805,10 +815,15 @@ declared (checked by reading every call site and by the tests named).
   plays it;
   one that has `logs-read.ts` send anything but one `GET` of
   `/leetype/sessions`, `/leetype/sessions/:session/events`,
-  `/rust-round-log/sessions` or `/rust-round-log/sessions/:id` per ask,
+  `/rust-round-log/sessions`, `/rust-round-log/sessions/:id`,
+  `/routine/reflections` or `/study-notes/soundbite` per ask,
   naming only a session home listed, lets anything but
-  `lib/home-link/leetype-copy.ts` and `lib/home-link/round-log-copy.ts` call
-  it, or has either ask but as LeetType opens on the phone
+  `lib/home-link/leetype-copy.ts`, `lib/home-link/round-log-copy.ts`,
+  `lib/home-link/reflections-copy.ts` and `lib/home-link/soundbite-notes.ts`
+  call it, has the reflections asked for but through
+  `useReflectionsFromHome` in the study list and the reflect panel, or the
+  notes but as Takes lists soundbites (HS5), or has either of the first two
+  ask but as LeetType opens on the phone
   (`@some-ui/leetype`'s `components/leetype`) or Rust Rounds does
   (`_apk/rust-rounds.tsx`), or as the app comes back to the front while it is
   open (HS4);
@@ -948,7 +963,7 @@ declared (checked by reading every call site and by the tests named).
   sends from `createHomeLink` or `load`, or, outside LA15's watch,
   Korean's look, the idea screen's ask for a take's words, My data's
   reads, Ideas on home's reads, Takes on home's reads, Studio's feed videos'
-  list, the logs' copies' reads (HS4) and a Rust Rounds week's replies, from a `useEffect`, a timer, a `visibilitychange` or
+  list, the logs' copies' reads (HS4), the reflections' and the soundbites' notes' (HS5) and a Rust Rounds week's replies, from a `useEffect`, a timer, a `visibilitychange` or
   `online` listener; one that retries a failed home request, or queues one
   for later, outside LA15; one that lets the clear start without its
   confirm, or drops the count or the host from that confirm; one that has
@@ -1985,6 +2000,11 @@ Jobs mailbox's `reflection` folder (owner, D2 on #2174). The phone keeps an
 offline set (`lib/session-reflection/policy.ts`): its newest
 `REFLECTION_LIMIT`, and past them only what home does not hold, so it never
 refuses a new one for lack of room (#2098's offline set, for reflections).
+A paired phone reads home's back beside its own (HS5, #4050; the owner,
+2026-12-23, agreed to their own signed-in phones reading them): one typed on
+another phone, or past this one's offline set. Those are a copy of home's
+(`lib/home-link/reflections-copy`), never sent, shared or counted as this
+phone's, and one let go on a phone stays gone from that phone (RHW1).
 
 What is enforced by test: that only typed lines go, each once, as the phone
 keeps it, and count as home's only on an answer that holds them exactly as

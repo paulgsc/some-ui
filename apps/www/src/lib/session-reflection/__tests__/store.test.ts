@@ -75,6 +75,78 @@ describe("reflections", () => {
     ])
   })
 
+  it("reads home's beside this phone's own, which stay as they were (HS5)", () => {
+    reflections.keep(line("mine"))
+    let held: ReadonlyArray<unknown> = [line("mine"), line("theirs")]
+    const told = new Set<() => void>()
+    const asking = { now: 0 }
+    const nothing = (): void => undefined
+    const stop = reflections.watchHome()
+    const listener = vi.fn()
+    const unsubscribe = reflections.subscribe(listener)
+    reflections.fromHome({
+      held: () => held,
+      subscribe: (heard) => {
+        told.add(heard)
+        return (): void => void told.delete(heard)
+      },
+      watch: () => {
+        asking.now += 1
+        return (): void => {
+          asking.now -= 1
+        }
+      },
+      sweep: () => true,
+    })
+    const ids = (): Array<string> =>
+      reflections.getSnapshot().read.map((r) => r.id)
+    expect(ids()).toEqual(["mine", "theirs"])
+    // A screen open before home was handed in is asking too, once.
+    expect(asking.now).toBe(1)
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    // Home's copy telling of the link alone moves nothing.
+    for (const heard of told) heard()
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    held = [...held, line("later")]
+    for (const heard of told) heard()
+    expect(ids()).toEqual(["mine", "theirs", "later"])
+    expect(reflections.getSnapshot().kept.map((r) => r.id)).toEqual(["mine"])
+
+    // Let go on this phone, whoever wrote it: gone from here for good.
+    reflections.letGo(["mine", "theirs"])
+    expect(ids()).toEqual(["later"])
+    expect(reflections.wasLetGo("theirs")).toBe(true)
+    expect(reflections.wasLetGo("later")).toBe(false)
+
+    // A phone too full to remember one says it isn't let go, and shows it.
+    const { setItem } = Storage.prototype
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key,
+      value
+    ) {
+      if (key === "some-ui:reflections-let-go")
+        throw new DOMException("full", "QuotaExceededError")
+      setItem.call(this, key, value)
+    })
+    expect(reflections.letGo(["later"])).toBe(false)
+    vi.restoreAllMocks()
+    expect(ids()).toEqual(["later"])
+
+    stop()
+    expect(asking.now).toBe(0)
+    unsubscribe()
+    expect(told.size).toBe(0)
+    reflections.fromHome({
+      held: () => [],
+      subscribe: () => nothing,
+      watch: () => nothing,
+      sweep: () => true,
+    })
+  })
+
   it("moves the old answers list over once, as stale answers", () => {
     localStorage.setItem(
       "some-ui:session-reflections",

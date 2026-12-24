@@ -23,6 +23,7 @@ import { readWhileShown } from "@some-ui/voice-capture"
 import type { HearAgainAnswer } from "@soundbites/lib/hear-again/model"
 import type { Refresh } from "@soundbites/lib/refresh"
 import { checkAgainOf } from "@soundbites/lib/refresh"
+import type { SoundbiteNoted } from "@soundbites/lib/types"
 
 import type { TakeAbout } from "./compartments"
 import type { TakeNames, TakeOf } from "./kinds"
@@ -118,6 +119,8 @@ export type LibraryPorts = {
   readonly stations?: LibraryStations | undefined
   /** What each take was said for, as the phone knows it (TAKES2); absent, its ref says. */
   readonly about?: LibraryAbout | undefined
+  /** What a phone noted beside each soundbite, as home keeps it (HS5); absent, its ref says. */
+  readonly noted?: LibraryNoted | undefined
   /** The phone's takes of every kind; absent, none but `phone`'s. */
   readonly onPhone?: LibraryOnPhone | undefined
   /** What the build can name that a ref only points at; absent, none. */
@@ -146,6 +149,16 @@ export type LibraryAbout = {
    * no ref.
    */
   readonly about: (id: string, ref: string | null) => TakeAbout | null
+}
+
+/**
+ * What the phone that recorded a soundbite noted beside it, as home keeps
+ * it from every phone (HOME-STATE HS5): read while Takes lists soundbites.
+ */
+export type LibraryNoted = {
+  readonly subscribe: (listener: () => void) => () => void
+  /** Each soundbite's note, by its id: the same map until a read moves it. */
+  readonly getSnapshot: () => ReadonlyMap<string, SoundbiteNoted>
 }
 
 /**

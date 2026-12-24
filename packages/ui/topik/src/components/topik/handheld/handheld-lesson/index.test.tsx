@@ -517,6 +517,44 @@ describe("HandheldLesson", () => {
     expect(ids).not.toContain("old")
   })
 
+  it("marks opened a scene home says another phone opened, and still brings it in (HS5)", async () => {
+    const store = storeOn(memoryStorage())
+    const opened = createOpenedStore(memoryStorage())
+    const runs = createRunLog()
+    runs.keep("", {
+      runs: [],
+      listed: ["scene/scene-a.json", "scene/scene-b.json"],
+      opened: ["scene/scene-a.json"],
+      at: "2026-12-23T09:00:00.000Z",
+    })
+    renderLesson({
+      homeSets: PAIRED,
+      speaker: voice(() => Promise.resolve({ kind: "heard" })),
+      readAloudStore: store,
+      routineOpened: opened,
+      routineFeed: {
+        list: () =>
+          Promise.resolve([
+            sceneNamed("scene-a.json", "a"),
+            sceneNamed("scene-b.json", "b"),
+          ]),
+        runs,
+      },
+    })
+    const list = await screen.findByRole("region", { name: "From the routine" })
+    // The one not opened anywhere leads.
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((card) => card.textContent.includes("Opened"))
+    ).toEqual([false, true])
+    await waitFor(() => {
+      expect(store.sets().map((set) => set.deck.id)).toContain("a")
+    })
+    // What this phone opened itself is its own record still.
+    expect([...opened.opened()]).toEqual([])
+  })
+
   it("brings a scene in once: one that came in and left to make room stays left, whatever home's sets say (KH6)", async () => {
     const store = storeOn(memoryStorage())
     const arrived = createArrivedStore(memoryStorage())
