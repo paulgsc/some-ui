@@ -38,7 +38,7 @@ import { heldPrompts, promptsToSend } from "./prompts"
 import type { Written } from "./reflections"
 import { heldWritten, writtenToSend } from "./reflections"
 import type { KeyedGoing, Sent } from "./sent"
-import { logToSend, readSent } from "./sent"
+import { logToSend, readSent, shelfHeld } from "./sent"
 import type { StudioGoing } from "./studio-log"
 import {
   letGoReports,
@@ -59,6 +59,14 @@ export async function readPhone(): Promise<{
   // is in both.
   const kept = await everyKept(context.db)
   return { local, kept, cached: await everyCached(context.db) }
+}
+
+/** Each kept shelf item on this phone as it is now (`shelfHeld`), by key. */
+export async function shelfOnPhone(): Promise<
+  Readonly<Record<string, string>>
+> {
+  const { context } = await deviceBackend()
+  return shelfHeld(await everyKept(context.db))
 }
 
 /**

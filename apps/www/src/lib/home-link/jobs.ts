@@ -29,7 +29,7 @@ import { browserLocalStorage } from "@/lib/tenant/storage"
 import { homeVersion } from "./home-version"
 import { homeLink, usePairing } from "./index"
 import { exchangeJobsLane, interviewCounts } from "./interview"
-import type { Lane, LaneCounts } from "./lanes"
+import type { LaneKindCounts, LaneOf } from "./lanes"
 import { heldUnder } from "./sent"
 import { onHomeVersion } from "./serves-now"
 import type { NotAnswered } from "./while-busy"
@@ -68,7 +68,7 @@ export function jobsFiles(): ReadonlyArray<OutgoingFile> {
   return built.files
 }
 
-export const jobsLane: Lane = {
+export const jobsLane: LaneOf<"jobs"> = {
   id: "jobs",
   exchange: (send, { pairing }) => exchangeJobsLane(send, pairing),
   // The log's length doubled, so a notice filing coming owed or settling
@@ -108,7 +108,7 @@ export const jobsLane: Lane = {
       heard()
     }
   },
-  useCounts: (): LaneCounts => {
+  useCounts: (): LaneKindCounts<"jobs"> => {
     const jobs = phoneJobs()
     const { state } = useSyncExternalStore(jobs.subscribe, jobs.getSnapshot)
     // Read again whenever a run ends, which is when home's answers land.
@@ -127,7 +127,10 @@ export const jobsLane: Lane = {
         jobFiles: files.held,
       },
       refused: { jobs: state.home.refused.length, jobFiles: files.refused },
-      waiting: homeOutbox(state).length + files.waiting + interview.waiting,
+      waiting: {
+        jobs: homeOutbox(state).length + files.waiting,
+        interviewWeekSends: interview.waiting,
+      },
       hidden: 0,
       pulled: true,
     }

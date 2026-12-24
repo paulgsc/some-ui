@@ -20,7 +20,9 @@ import {
 } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { Lane } from "@/lib/home-link/lanes"
+import type { Lane, LaneKind } from "@/lib/home-link/lanes"
+import { laneTotals } from "@/lib/home-link/lanes"
+import type { RefusedKind } from "@/lib/home-link/refused-records"
 import type { Sent } from "@/lib/home-link/sent"
 import { NO_STUDIO } from "@/lib/home-link/studio-log"
 
@@ -62,6 +64,11 @@ vi.mock("@/lib/home-link/index", async (actual) => ({
   }),
   pairing: (): unknown => ({ kind: "paired", id: PAIRING }),
   usePairing: (): unknown => ({ kind: "paired", id: PAIRING }),
+  useHomeLink: (): unknown => ({ link: { kind: "paired" } }),
+}))
+vi.mock("@/lib/tenant", async (actual) => ({
+  ...(await actual<object>()),
+  useSessions: (): unknown => ({ data: [] }),
 }))
 vi.mock("@/lib/home-link/lanes", async (actual) => ({
   ...(await actual<object>()),
@@ -153,15 +160,8 @@ function home(takes: boolean): Home {
   }
 }
 
-type Kind =
-  | "shelf"
-  | "ideas"
-  | "episodeNotes"
-  | "videos"
-  | "spans"
-  | "jobs"
-  | "hunches"
-  | "appEvents"
+/** A note around a session is `session-notes.test.ts`'s, and its count `practice.test.ts`'s. */
+type Kind = Exclude<RefusedKind, "sessionNotes">
 
 type Launch = {
   readonly practice: Lane
@@ -788,18 +788,50 @@ describe("RFA1: the notes of how the app was used", () => {
   })
 })
 
+/** The row of its lane's sheet each kind home can refuse is counted on. */
+const ROW = {
+  shelf: "shelf",
+  ideas: "ideas",
+  episodeNotes: "episodeNotes",
+  videos: "videos",
+  spans: "workSpans",
+  jobs: "jobs",
+  hunches: "hunches",
+  appEvents: "endings",
+} as const satisfies Record<Kind, LaneKind>
+
+describe.each(KINDS)("WOR1: %s home refused", (kind) => {
+  it("is counted as refused by its lane, which is then not all clear", async () => {
+    const phone = await launch()
+    phone.keepNote()
+    phone.keepSpan(true)
+    phone.keepJobAndHunch()
+    phone.keepEvent("e1")
+    await phone.hear(43)
+    const refused = (): number => {
+      const lane = phone[LANE[kind]]
+      const { result, unmount } = renderHook(() => lane.useCounts())
+      const n = result.current.refused[ROW[kind]] ?? 0
+      unmount()
+      return n
+    }
+    expect(refused()).toBe(0)
+    await phone.send[kind](home(false).send)
+    expect(refused()).toBe(1)
+  })
+})
+
 describe.each(["videos", "spans"] as const)("WOR1: %s", (kind) => {
   it("are counted by their lane as waiting or as refused, and as waiting again under another version", async () => {
     const phone = await launch()
     if (kind === "spans") phone.keepSpan(true)
     const counts = (): ReadonlyArray<number | undefined> => {
       const { result, unmount } = renderHook(() =>
-        phone[LANE[kind]].useCounts()
+        laneTotals(phone[LANE[kind]].useCounts())
       )
       const { waiting, refused, held } = result.current
       unmount()
-      const row = kind === "spans" ? "workSpans" : kind
-      return [waiting, refused[row], held[row]]
+      return [waiting, refused[ROW[kind]], held[ROW[kind]]]
     }
     await phone.hear(43)
     // The videos kept are known once a run has read them.

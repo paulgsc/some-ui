@@ -25,6 +25,8 @@
  * A build with no `file_host` gets no client, so the packages offer no shelf.
  */
 
+import { createListeners } from "@some-ui/core-utils"
+
 import { DATA_MODE } from "@/lib/data-mode"
 import type { FileHostTransport } from "@/lib/file-host-config/client"
 import {
@@ -44,7 +46,7 @@ type ShelfWritten = {
   item: ShelfEntry
 }
 
-type ShelfClient = {
+export type ShelfClient = {
   list: () => Promise<ShelfListing>
   /** The kept body, parsed; the package validates it before playing it. */
   read: (key: string) => Promise<unknown>
@@ -96,19 +98,18 @@ const bodilessAsNull =
     return response.status === 204 ? Response.json(null) : response
   }
 
-const keptListeners = new Set<() => void>()
+const kept = createListeners()
+const removed = createListeners()
 
 /**
  * Hears each item this app keeps, once home or the phone took it: on the
  * phone, Practice's lane (`lib/home-link/practice`, LA15) asks the one drain
  * for a run to carry it.
  */
-export function onKept(listener: () => void): () => void {
-  keptListeners.add(listener)
-  return () => {
-    keptListeners.delete(listener)
-  }
-}
+export const onKept = kept.add
+
+/** Hears each item gone from where it was kept, once it is. */
+export const onRemoved = removed.add
 
 /**
  * `transport` is a seam for tests. The default is `file_host` wherever this
@@ -140,11 +141,12 @@ export function createShelfClient(
         method: "PUT",
         body,
       })
-      for (const listener of keptListeners) listener()
+      kept.notify()
       return written
     },
     remove: async (key): Promise<void> => {
       await request<unknown>(itemPath(key), { method: "DELETE" })
+      removed.notify()
     },
   }
 }

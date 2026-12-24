@@ -8,9 +8,10 @@
  * the bridge's value marshalling (numbers vs strings), which is why the
  * handlers normalise what they read.
  */
-import { DatabaseSync } from "node:sqlite"
-
 import type { SqlDriver, SqlRow, SqlValue } from "@/lib/device-backend/sql"
+
+/** Not imported: a test with a page (jsdom) can't bundle a built-in. */
+const { DatabaseSync } = process.getBuiltinModule("node:sqlite")
 
 /** `node:sqlite` hands back `bigint` and blobs too; the schema has neither. */
 function toRow(row: Record<string, unknown>): SqlRow {
