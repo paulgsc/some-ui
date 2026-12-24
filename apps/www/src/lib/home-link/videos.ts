@@ -236,8 +236,14 @@ export function videoHanded(video: VideoForHome): void {
   videoMoves.moved()
 }
 
+let isRead = false
+
+/** Whether Studio's projects have been read, and the last read didn't fail. */
+export const videosKnown = (): boolean => isRead
+
 /** The projects' videos kept for home, as just read: what the lane knows of them. */
 function videosRead(videos: ReadonlyArray<VideoForHome>): void {
+  isRead = true
   const same =
     videos.length === known.videos.length &&
     videos.every(
@@ -260,7 +266,13 @@ async function readVideos(
 ): Promise<ReadonlyArray<VideoForHome>> {
   reads += 1
   const asked = reads
-  const videos = studio.videosForHome(await studio.store.list())
+  let videos: ReadonlyArray<VideoForHome>
+  try {
+    videos = studio.videosForHome(await studio.store.list())
+  } catch (error) {
+    if (asked === reads) isRead = false
+    throw error
+  }
   if (asked === reads) videosRead(videos)
   return videos
 }

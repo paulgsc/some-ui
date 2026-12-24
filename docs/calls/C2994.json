@@ -1,0 +1,21 @@
+{
+  "id": "C2994",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    "some-ui:.github/dependabot.yml",
+    "some-ui:.claude/skills/coordinate/SKILL.md"
+  ],
+  "chose": "Dependabot does not rebase its open npm, Cargo and Actions pull requests by itself (`rebase-strategy: disabled`). The coordinator brings one up to date when its merge turn comes. Pip has no entry, so its security PRs are still rebased.",
+  "options": [
+    "Turn automatic rebasing off, and update each PR on its turn (chosen)",
+    "Leave it on: each PR stays free of conflicts, at a full CI run per rebase",
+    "Leave it on, and skip CI on Dependabot's pushes until someone asks for it"
+  ],
+  "gray": "From Dec 10 to 24, 2026, 20 Dependabot PRs used 7,036 CI runner minutes, against about 12,300 for every other person's and agent's PR; about 4,900 of them went on PR workflow runs that were neither a PR's first nor its last. The price of stopping is that a PR goes stale and may conflict by its turn, and that a break in a new version shows once, not on every rebase. No check weighs those.",
+  "undo": "Remove the three `rebase-strategy` lines from .github/dependabot.yml, and the rule in the coordinate skill.",
+  "refs": [
+    "#3974",
+    "#4193"
+  ]
+}

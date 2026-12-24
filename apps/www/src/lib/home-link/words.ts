@@ -48,7 +48,7 @@ export type LaneWords = {
   readonly partly: string
   /** What never leaves, or stays put. */
   readonly footnote: string
-  /** Waiting changes that clash with home's record, so not shown (aph). */
+  /** Changes, waiting or refused, that clash with home's record, so not shown (aph). */
   readonly clash: ((n: number) => string) | null
   /** Paired, before home's record has been read since the app opened (aph). */
   readonly unread: string | null
@@ -110,7 +110,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     footnote:
       "Home keeps every revision. This phone keeps the settings and what home hasn't confirmed, and sends while aph is open.",
     clash: (n) =>
-      `${counted(n, "change")} waiting here clash with home's record and aren't shown.`,
+      `${counted(n, "change")} on this phone ${n === 1 ? "clashes" : "clash"} with home's record and ${n === 1 ? "isn't" : "aren't"} shown.`,
     unread:
       "Until home answers, this shows only what this phone hasn't sent yet.",
   },
@@ -376,7 +376,7 @@ export function refusedLine(refusal: VoiceRefusal): string {
 
 /** Settings' Home server block, once paired: what goes, and when. */
 export const HOME_BLOCK = {
-  lead: "Everything this phone keeps goes to home on its own while the app is open: finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, the Jobs record, voice notes, the Studio ideas you send, the notes you leave on episodes, rounds you paste in Rust Rounds, a note of how each recording ended, and aph while it is open. Rust Rounds also brings home's rounds and their runs here. Nothing leaves this phone until home has read it back. Dragging a page down from its top sends what waits and checks home again.",
+  lead: "Everything this phone keeps goes to home on its own while the app is open: finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, the Jobs record, voice notes, the Studio ideas you send, the notes you leave on episodes, rounds you paste in Rust Rounds, a note of how each recording ended, and aph while it is open. Rust Rounds also brings home's rounds and their runs here. Nothing leaves this phone until home has read it back. Dragging a page down from its top sends what waits and checks home again. This phone also tells home its version of the app and how it is running, in names and numbers only: what waits, what home didn't take, what this phone couldn't count or keep, how full it is, which permissions are off and how often something went wrong.",
 } as const
 
 /** The way from Settings to the Cooking page on home's web app (C1163). */
@@ -826,6 +826,17 @@ export function laneView(words: LaneWords, facts: LaneFacts): LaneView {
       "waiting",
       `${facts.waiting} waiting`,
       `${words.waits(facts.waiting)} on this phone. ${facts.waiting === 1 ? "It goes" : "They go"} to home while the app is open.`
+    )
+  }
+  // Never all clear over what the lane counts as refused (WOR1). The header
+  // warns only as a run ends so, not each time this is read.
+  const refused = Object.values(facts.refused).reduce((sum, n) => sum + n, 0)
+  if (refused > 0) {
+    return show(
+      "kept",
+      "refused",
+      "Not all taken",
+      `Kept on home, but home didn't take ${String(refused)}.`
     )
   }
   if (last === null) {

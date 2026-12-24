@@ -1,0 +1,21 @@
+{
+  "id": "C2977",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/words.ts",
+    "some-ui:apps/www/src/components/device-home-glyph.tsx"
+  ],
+  "chose": "A record's mark in the header, and its line in Settings, don't say up to date while the app counts some of it as not taken by home. With nothing left waiting they carry the mark for \"Home didn't take some of it\", and say how many. The header doesn't warn over the screen about it each time a page opens; it warns only when a send itself ends that way, which a send of aph's changes doesn't: there the mark, and what it opens, are what says so.",
+  "options": [
+    "the mark and how many, with no repeated warning (this)",
+    "warn over the screen each time a page opens, as a send that went wrong does",
+    "keep saying up to date, with the refusal only in the sheet's row"
+  ],
+  "gray": "No check or earlier call says how loud a refusal should be once the send that met it has ended.",
+  "undo": "Drop the refused branch at the end of laneView, and `settled` in the header's mark.",
+  "refs": [
+    "#4364",
+    "#4379"
+  ]
+}

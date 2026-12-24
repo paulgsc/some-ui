@@ -18,7 +18,7 @@ on:
         description: "True if the dependency set the license audit reads may have changed"
         value: ${{ jobs.detect.outputs.lockfile }}
       e2e:
-        description: "JSON list of the node-e2e steps whose files changed"
+        description: "JSON list of the e2e suites whose files changed (node-e2e's steps, node-motion)"
         value: ${{ jobs.detect.outputs.e2e }}
 jobs:
   detect:
@@ -122,7 +122,8 @@ jobs:
               - 'flake.lock'
               - 'nix/**'
 
-      # One filter per node-e2e step in pr.yml, each the files that step's
+      # One filter per node-e2e step in pr.yml, and `motion` for its
+      # node-motion job, each the files that step's
       # suite builds from or measures. `some-with-excludes`, unlike the step
       # above, so a `!` pattern takes files away: a unit test (`*.test.*`) is
       # never bundled into a page ui-fit measures. A `__tests__/` helper can

@@ -34,18 +34,23 @@ import {
   BrandMark,
   Button,
   Notice,
+  RefusalNotice,
+  RoomPageLink,
   TakeButton,
   TakeNotices,
   TakeRows,
+  toPage,
   useTakePattern,
 } from "@some-ui/shared"
 import type { TakeRowView } from "@some-ui/voice-capture"
-import { noRoomWhile, takeItemView } from "@some-ui/voice-capture"
+import { takeItemView } from "@some-ui/voice-capture"
 import { describeContext, formatWhen } from "@soundbites/lib/format"
 import { atHomeNow, homeHeld, homeLacks } from "@soundbites/lib/home-held"
 import type { SoundbiteSituation } from "@soundbites/lib/machine"
+import { noRoomFor } from "@soundbites/lib/no-room"
 import { phonePorts } from "@soundbites/lib/phone"
 import {
+  mayLeave,
   nextReplaced,
   patternTakes,
   SOUNDBITE_ITEM,
@@ -69,7 +74,7 @@ export type SoundbitesProps = {
    * here, so a second tap on this page would be one too many.
    */
   autoStart?: boolean
-  /** Called as an auto-start begins, so the caller can forget the request. */
+  /** Called as the page takes an auto-start over, before it starts, so the caller can forget the request. */
   onAutoStart?: () => void
   /** The phone's ports unless a test says otherwise. Read once, on mount. */
   ports?: Partial<SoundbitesPorts>
@@ -157,12 +162,7 @@ export const Soundbites = ({
   const replaced = kept === null ? null : nextReplaced(kept, choice, held)
   const unpicked = kept === null ? null : nextReplaced(kept, null, held)
   // Why the next one isn't kept, while none of these may leave for it.
-  const noRoom = !full
-    ? null
-    : noRoomWhile<string>(
-        (leaves) => nextReplaced(kept, null, leaves) !== null,
-        atHome
-      )
+  const noRoom = kept === null ? null : noRoomFor(kept, atHome)
   const bites = new Map((kept ?? []).map((bite) => [bite.id, bite]))
   const view = takeItemView(
     take,
@@ -181,7 +181,9 @@ export const Soundbites = ({
   /** The row's extra (the pattern's slot): which one the next replaces. */
   const replaceNext = (row: TakeRowView): ReactNode => {
     const { id } = row.take
-    if (!full || !held(id)) return undefined
+    const bite = bites.get(id)
+    if (!full || noRoom !== null || bite === undefined) return undefined
+    if (!mayLeave(bite, held)) return undefined
     // The mark and the button take the same room, a line of the row's own,
     // so a pick moves no row (HS1).
     if (replaced?.id === id)
@@ -220,9 +222,19 @@ export const Soundbites = ({
           <TakeButton
             view={view.button}
             size="large"
+            // Not before the kept ones are counted, and not when it couldn't
+            // be kept, which is said below before they speak (SBF1).
+            canStart={library.kind !== "reading" && noRoom === null}
             onTap={() => pattern.tap(SOUNDBITE_ITEM, view.supersedes)}
           />
           <TakeNotices fullPage="sendHome" view={view} />
+          {/* They asked to be listened to: why not is said where they look. */}
+          {state.autoStartRefused && noRoom !== null && (
+            <RefusalNotice
+              refusal={toPage(WORDS.fullNoneLeaves[noRoom], "sendHome")}
+              onDismiss={() => dispatch({ type: "noticeDismissed" })}
+            />
+          )}
           {notice !== "" && (
             <Notice
               key={notice}
@@ -270,19 +282,22 @@ export const Soundbites = ({
 
         {/* The one replaced unless another is picked: a pick moves the
             mark on the rows, never these words. */}
-        {full && unpicked !== null && (
+        {full && noRoom === null && unpicked !== null && (
           <p className="text-muted-foreground text-xs">
             {WORDS.fullReplaces}{" "}
             <span className="text-foreground font-medium">
               {formatWhen(unpicked.recordedAt, now)}
             </span>
-            {WORDS.whichGoes[replacedBy(unpicked)]}.
+            {WORDS.whichGoes[replacedBy(unpicked, held, homeLacks)]}.
           </p>
         )}
 
         {noRoom !== null && (
           <p className="text-muted-foreground text-xs">
             {WORDS.fullNoneLeaves[noRoom]}
+            {noRoom === "untilHome" && (
+              <RoomPageLink page="sendHome" className="block text-left" />
+            )}
           </p>
         )}
 
@@ -306,6 +321,7 @@ export const Soundbites = ({
             view={view}
             onPlay={pattern.play}
             onRedo={(id) => pattern.tap(SOUNDBITE_ITEM, id)}
+            canRedo={noRoom === null}
             onLetGo={pattern.letGo}
             describe={describe}
             extra={replaceNext}

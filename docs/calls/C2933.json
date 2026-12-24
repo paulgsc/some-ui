@@ -1,0 +1,24 @@
+{
+  "id": "C2933",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "apps/mailbox/src/index-shapes.ts",
+    "apps/mailbox/README.md",
+    "packages/job-desk/MAIL.md",
+    "packages/job-desk/ROUTINE.md",
+    "server:apps/servers/file_host/src/mailbox/index/applications.rs"
+  ],
+  "chose": "How C2932's list is built: home's Jobs index gains one part, `applications`, and the mail pass, the morning run's calibration and the interview week's rehearsals are to read it in place of every decisions file. It holds, for the last 150 days, each pick the owner took (company, title, place, the decision that stands, what its debrief said came of it), each outcome they recorded on the phone and the answer that stands for each next step; and how the scores did, as counts by track and tenth with no job named. A job leaves the list by its age, not once it is settled, because the mail pass matches replies to applications of the last 120 days whatever became of them, and joins a confirmation to a record up to 30 days older. Two things reach further back than 150 days. The counts are over the whole record, which the owner was told only as \"counts\". And the id of each mail outcome they took back stays for good, a bare message id, since the pass finishes trashing any kept outcome's message unless it was taken back; the owner had not been told that when they answered, and was told after. The mail pass spares a promotion from any company ever applied to, whatever its age: that is read from the index's `picked`, which already names every posting picked or named for good, together with the `outcome` folder's `applied-` files, never from this list. A decisions file shared in those 150 days that home can't count whole is named (`unread`), so a reader stops on it; an older one is not, or one bad entry would stop the pass for good. No note, no debrief's words and no reason for a no is in it, and the Worker refuses an entry with any other key, or a value outside its shape or closed set.",
+  "options": [
+    "150 days by age, counts for calibration, taken-back ids for good (chosen)",
+    "only applications still open, plus a short tail: a reply or a board's notice after a rejection would match nothing",
+    "every pick ever taken, with its scores, for good",
+    "ask home's archive for each old decisions file back before it is needed: whole files, the owner's notes included, return to the mailbox"
+  ],
+  "gray": "The owner agreed to a 150-day list; what is in each entry, what leaves when, and what one id has to outlive it are choices no rule here settles. 150 days is longer than the 90 or so a decisions file stays in the mailbox today.",
+  "undo": "Record a call that moves this one; drop `applications` from home's index and from the Worker's keys, and have the readers fetch every decisions file again.",
+  "refs": [
+    "#4295"
+  ]
+}

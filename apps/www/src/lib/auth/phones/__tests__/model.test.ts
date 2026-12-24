@@ -13,8 +13,15 @@ const A: Phone = {
   pairedOn: "2026-11-03",
   name: "Pixel",
   renewedAt: 1,
+  running: null,
 }
-const B: Phone = { id: "b", pairedOn: null, name: null, renewedAt: 2 }
+const B: Phone = {
+  id: "b",
+  pairedOn: null,
+  name: null,
+  renewedAt: 2,
+  running: null,
+}
 
 const run = (
   events: ReadonlyArray<PhonesEvent>,
