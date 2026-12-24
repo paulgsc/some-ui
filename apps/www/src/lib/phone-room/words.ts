@@ -5,42 +5,33 @@
  */
 import type { Of, PhoneRead } from "@/lib/my-data/model"
 
-/** Kept until its own room fills, when the oldest home has makes room. */
-const CAP =
-  "Those home has stay until their room is full. Then the oldest home has makes room."
+/** Every recording but what an owner's own choice in Studio keeps (LG1, #4276). */
+const ONCE_HOME_HAS =
+  "Those home has leave this phone on their own, and play from home."
 
-/**
- * How each kind's copies home has leave this phone, as its store lets them
- * go: on their own once home has them (LG1), when its own room fills, or
- * only by the person's own act. Typed by kind, so each says its own.
- */
+/** How each kind's copies home has leave this phone. Typed by kind, so each says its own. */
 export const LEAVES: Readonly<Record<Of, string>> = {
-  game: "Those home has leave this phone on their own.",
-  jobs: "Those home has leave this phone on their own.",
-  scene:
-    "Those home has leave this phone on their own, but for those still in the draft of a scene not asked for yet.",
-  "rust-round":
-    "Those home has leave this phone on their own, a card's notes and a week's takes alike.",
-  studio:
-    "Idea answers and takes with no scene yet stay until their room is full. Then the oldest home has makes room.",
-  soundbite:
-    "Those home has stay until you keep a seventh, which replaces the one you pick, or else one this phone picks from those home has.",
-  lens: CAP,
-  leetype: CAP,
-  hunch: CAP,
-  day: CAP,
-  reflection: "Those home has stay until you let them go under Reflections.",
-  interview:
-    "Those home has leave this phone on their own: a script read aloud soon after, an answer's takes once their week has closed. Any recording home itself lets go as the week closes stays here.",
+  game: ONCE_HOME_HAS,
+  jobs: ONCE_HOME_HAS,
+  scene: ONCE_HOME_HAS,
+  "rust-round": ONCE_HOME_HAS,
+  studio: `${ONCE_HOME_HAS} If you chose in Studio to keep a video's takes until Drive has them, those stay until then.`,
+  soundbite: ONCE_HOME_HAS,
+  lens: ONCE_HOME_HAS,
+  leetype: ONCE_HOME_HAS,
+  hunch: ONCE_HOME_HAS,
+  day: ONCE_HOME_HAS,
+  reflection: ONCE_HOME_HAS,
+  interview: `${ONCE_HOME_HAS} When a week closes, home lets the sound go of a question's takes between its first and its latest. What it heard in them stays.`,
 }
 
-/** A store not open since the app started, counted in the last row until it is. */
+/** A store this phone couldn't open as the app started, counted in the last row until it is. */
 export const UNCOUNTED: Readonly<Record<PhoneRead["unread"][number], string>> =
   {
     studio:
-      "Studio's project takes home doesn't have yet are counted here until you open Studio once since the app started.",
+      "Studio's project takes are counted here: this phone hasn't opened them yet.",
     soundbite:
-      "Soundbites are counted here until you open Soundbites once since the app started.",
+      "Soundbites are counted here: this phone hasn't opened them yet.",
   }
 
 export const PHONE_ROOM = {
@@ -68,7 +59,7 @@ export const PHONE_ROOM = {
   unknown: "This phone is still reading where they are.",
   other: {
     name: "Everything else",
-    line: "What else the app keeps for itself, and recordings My data doesn't list, such as takes not sent yet (a week's, an interview's, a new idea's), a reflection still being saved, and Studio's project takes home has, which leave as you chose in Studio.",
+    line: "What else the app keeps for itself, and recordings My data doesn't list, such as takes not sent yet (a week's, an interview's, a new idea's), and a reflection still being saved.",
   },
   /** My data's way to this page. */
   row: "What fills this phone",

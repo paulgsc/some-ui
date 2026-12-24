@@ -54,11 +54,22 @@ describe("Studio's takes on their way home", () => {
     expect(after && notesForHome([after]).map((note) => note.id)).toEqual([
       "t2",
     ])
+    // One a home held is offered while it is here: the home paired with now
+    // may not be that one (HP1, #4300). The lane skips what this one holds.
+    const kept = heldByHome(twoTakes(), new Set(["t1"]), () => false)
+    expect(kept && notesForHome([kept]).map((note) => note.id)).toEqual([
+      "t1",
+      "t2",
+    ])
     expect(heldByHome(twoTakes(), new Set(["elsewhere"]), all)).toBeNull()
   })
 
   it("lets the audio go from the store in the write that marks it, once the owner chose home", async () => {
     const memory = memoryProjectStore([twoTakes()])
+    // Paired with another home before the write: nothing changes.
+    expect(
+      await letGoHeldTakes(memory.store, new Set(["t2"]), "home", () => false)
+    ).toBe(0)
     expect(await letGoHeldTakes(memory.store, new Set(["t2"]), "home")).toBe(1)
     expect([...memory.audio.keys()]).toEqual(["p1:t1"])
     expect(await letGoHeldTakes(memory.store, new Set(["t2"]), "home")).toBe(0)
@@ -100,7 +111,7 @@ describe("Studio's takes on their way home", () => {
    * (the `letGoOnDrive` cases below).
    */
   it.each([
-    [null, true],
+    [null, false],
     ["home", false],
     ["drive", true],
   ] as const)(
@@ -144,8 +155,28 @@ describe("Studio's takes on their way home", () => {
       ).project
       expect(waitingIds([held])).toEqual(["t1"])
       const memory = memoryProjectStore([held])
+      // Paired with another home as it is written, which holds neither.
+      expect(
+        await memory.store.list().then(async (before) => {
+          await letGoOnDrive(
+            memory.store,
+            new Set(["t1", "t2"]),
+            choice,
+            () => false
+          )
+          const after = await memory.store.list()
+          return before[0]?.takes.filter(
+            (take, n) => take.onPhone && after[0]?.takes[n]?.onPhone !== true
+          )
+        })
+      ).toEqual([])
       // t2 is on Drive too, but home does not hold it: it stays, whatever.
-      await letGoOnDrive(memory.store, new Set(["t1", "t2"]), choice)
+      await letGoOnDrive(
+        memory.store,
+        new Set(["t1", "t2"]),
+        choice,
+        () => true
+      )
       const [project] = await memory.store.list()
       expect(project?.takes[0]).toMatchObject({
         id: "t1",

@@ -7,7 +7,8 @@
  * audio and any transcript; a Jobs note is still heard and filed. There is
  * no route that un-sets a mark, and the phone has no undo for Let go.
  *
- * One `PUT` per mark due (`marksDue`: owed, for a note home holds), over the
+ * One `PUT` per mark due (`marksDue`: owed, for a note home holds, or one
+ * whose audio has left this phone, which may be on this home), over the
  * voice lane's `send` (`./voice-run`'s `sendVoice`), with no body, so this
  * module makes no request of its own and sends nothing of the phone's but
  * the note's id and when it was let go. Home's answers:

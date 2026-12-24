@@ -3,14 +3,15 @@
  * `lib/home-link/voice-let-go.ts`): the owner's one choice, kept on the phone
  * (`lib/studio/let-go-store.ts`) and changed whenever they like.
  *
- * - `home`: a take leaves once home holds it.
+ * - `home`: a take leaves once home holds it. What a phone with no choice
+ *   made does too (#4276, C2920).
  * - `drive`: a take home holds stays until Drive has it too: the owner's tap
  *   on that take ("Drive has it"), or home's word that Claude found the
  *   take's recording in Drive (`letGoOnDrive` in `./home`).
  *
- * Until the owner chooses, no take leaves. A take home does not hold never
- * leaves, whatever the choice (`letGoRefusal` in `./model`).
+ * A take home does not hold never leaves, whatever the choice (`letGoRefusal` in `./model`).
  */
+import { sameJson } from "./lookup"
 import type { Project, ProjectEvent, ProjectTake } from "./model"
 import { homeHolds, step } from "./model"
 
@@ -24,24 +25,71 @@ export type LetGo = (typeof LET_GO_CHOICES)[number]
 export type LetGoChoice = LetGo | null
 
 /**
- * Whether a take home holds may leave the phone on home's word alone, by the
- * owner's choice: only under `home`. Under `drive` it leaves on the owner's
- * tap on that take ("Drive has it") or on home's word that Drive has it
- * (`letGoOnDrive`), and never before they choose.
+ * The choice as Studio stands on it: `unread` where this phone can't read
+ * whether one is kept, or what it is, which isn't none made. No take leaves on it, and Start
+ * asks for it again (#4304).
+ */
+export type LetGoStanding = LetGoChoice | "unread"
+
+/**
+ * Whether a take home holds may leave the phone on home's word alone: unless
+ * the owner chose `drive`, under which it leaves on their tap on that take
+ * ("Drive has it") or on home's word that Drive has it (`letGoOnDrive`).
  */
 export function mayLeave(choice: LetGoChoice): boolean {
-  return choice === "home"
+  return choice !== "drive"
 }
 
-/** The takes home holds that are still on the phone: they wait on the choice. */
+/** The takes a home held that are still on the phone: they wait on the choice. */
 export function waitingTakes(project: Project): ReadonlyArray<ProjectTake> {
   return project.takes.filter((take) => take.onPhone && homeHolds(take))
 }
 
-/** How many takes home holds are still on the phone, over `projects`. */
-export function waitingCount(projects: ReadonlyArray<Project>): number {
+/**
+ * `after` with each take it lets leave the phone kept here, as it was in
+ * `before`, unless the home paired with now holds it (`holds`): the last
+ * word before a write lets audio go (HP1, #4300). Null when nothing else
+ * changes.
+ */
+export function onlyHeldLeave(
+  before: Project | null,
+  after: Project | null,
+  holds: (take: string) => boolean
+): Project | null {
+  if (before === null || after === null) return after
+  const stays = new Set(
+    after.takes
+      .filter(
+        ({ id, onPhone }) =>
+          !onPhone &&
+          !holds(id) &&
+          before.takes.some((take) => take.id === id && take.onPhone)
+      )
+      .map(({ id }) => id)
+  )
+  if (stays.size === 0) return after
+  const kept = {
+    ...after,
+    takes: after.takes.map((take) =>
+      stays.has(take.id) ? { ...take, onPhone: true } : take
+    ),
+  }
+  return sameJson(kept, before) ? null : kept
+}
+
+/** Whether home holds any take of `projects`, on the phone still or not. */
+export function anyOnHome(projects: ReadonlyArray<Project>): boolean {
+  return projects.some((project) => project.takes.some(homeHolds))
+}
+
+/** How many takes the home paired with now holds (`homeHas`) are still on the phone, over `projects`. */
+export function waitingCount(
+  projects: ReadonlyArray<Project>,
+  homeHas: (take: string) => boolean
+): number {
   return projects.reduce(
-    (sum, project) => sum + waitingTakes(project).length,
+    (sum, project) =>
+      sum + waitingTakes(project).filter(({ id }) => homeHas(id)).length,
     0
   )
 }

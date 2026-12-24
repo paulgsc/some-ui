@@ -1,0 +1,17 @@
+{
+  "id": "C2920",
+  "made": "2026-12-23",
+  "by": "owner",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/voice-let-go.ts",
+    "some-ui:apps/www/src/lib/audio-leaves/index.ts",
+    "some-ui:apps/www/src/lib/home-link/went-at-close.ts"
+  ],
+  "chose": "The owner (2026-12-23, by voice, on #4276), verbatim: \"maybe there is some prior invariant or doc we kind of descended to, that's poisoning what we're trying to do […] it's actually very simple. It's a trivial thing. If we keep something at home, on home, then we don't persist it on the phone anymore. It's on home, so we can let it go. […] is it the case that sometimes we might want to cache some things so that we have it when you're outside the home network? Yes, but not a lot. And it's a fast in, fast out pattern that cycles out. It's like there's only so many slots, not very many, and it cycles out. You only keep the last K not many, but again, if something is home, then it's not kept on the phone. This is across the application […] We have spoken reflections that are still on the phone, even though they're home. Why are they still on the phone? If I speak a reflection and it goes home, it gets flushed, unless we're saying that we keep some, which doesn't make sense.\" Asked \"Are you OK with those in-between interview recordings being gone for good, from the phone too?\": \"Yes, I'm okay with that, and that's the whole point. Like that's why you kind of accept that, and yeah, we do not want silent piling up of data. So yeah, they go away.\"",
+  "undo": "Record a call that moves this one. Audio already let go of stays on home alone.",
+  "refs": [
+    "#4276",
+    "#4050",
+    "#2098"
+  ]
+}

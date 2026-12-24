@@ -27,6 +27,7 @@ import {
   styleImportProtocolConfig,
   switchLintConfig,
   tailwindIdiomConfig,
+  takeEndingLeads,
   testsOverrideConfig,
   themeProtocolConfig,
   themeProviderBanPattern,
@@ -141,7 +142,7 @@ export { tailwindIdiomConfig }
 
 // ── The type-aware rules (C2160), and www's exhaustive switch ─────────────
 export { typedConfig, exhaustiveSwitchConfig }
-export { oneOwnerConfig, patternEmbedder }
+export { oneOwnerConfig, patternEmbedder, takeEndingLeads }
 
 /**
  * Recommended preset for browser-extension workspaces.

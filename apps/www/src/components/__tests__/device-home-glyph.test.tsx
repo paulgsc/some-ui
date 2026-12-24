@@ -83,7 +83,6 @@ const SESSION = sessionRecord({
   updatedAt: "2026-10-18T10:00:00.000Z",
 })
 
-// The phone's build, which carries the pages the sheet's rows open.
 vi.mock("@/lib/build-profile", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   hasAudience: (audience: string): boolean => audience === "apk",

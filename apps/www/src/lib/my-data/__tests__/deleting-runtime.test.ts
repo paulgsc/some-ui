@@ -46,6 +46,8 @@ function ports(): {
     answer: Deferred<DeleteAsked>
   }>
   letGo: Array<{ ids: ReadonlyArray<string>; done: Deferred<boolean> }>
+  /** Those noted deleted for good (DHG1). */
+  noted: Array<string>
   reread: { count: number }
   /** What the next read of uses finds. */
   uses: { now: TakeUses }
@@ -60,6 +62,7 @@ function ports(): {
     ids: ReadonlyArray<string>
     done: Deferred<boolean>
   }> = []
+  const noted: Array<string> = []
   const reread = { count: 0 }
   const uses = { now: NO_USES }
   const order: Array<string> = []
@@ -68,17 +71,21 @@ function ports(): {
   return {
     asked,
     letGo,
+    noted,
     reread,
     uses,
     order,
     ports: {
       uses: () => Promise.resolve(uses.now),
       failed: (): void => undefined,
-      deleteNotes: async (ids, settle): Promise<DeleteAsked> => {
+      deleteNotes: async (ids, settle, heard): Promise<DeleteAsked> => {
         const answer = deferred<DeleteAsked>()
         asked.push({ ids, answer })
         const said = await answer.promise
         inRun = true
+        if (said.kind === "answered")
+          for (const { id, answer: each } of said.answers)
+            if (each !== null) heard(id, each, "home-a")
         try {
           await settle(said)
         } finally {
@@ -86,6 +93,9 @@ function ports(): {
           order.push("run ended")
         }
         return said
+      },
+      note: (of, id, under): void => {
+        noted.push(`${of} ${id} ${String(under)}`)
       },
       letGo: (_of, ids): Promise<boolean> => {
         order.push(inRun ? "let go in the run" : "let go after it")
@@ -116,7 +126,7 @@ describe("My data's delete runtime", () => {
   })
 
   it("lets go of this phone's copy of what home answered with a receipt, and only that, then reads My data again", async () => {
-    const { ports: p, asked, letGo, reread } = ports()
+    const { ports: p, asked, letGo, noted, reread } = ports()
     const deleting = createDeleting(p)
     deleting.ask("studio", ["t1", "t2", "t3"])
     await flush()
@@ -132,6 +142,7 @@ describe("My data's delete runtime", () => {
     })
     await flush()
     expect(letGo.map((each) => each.ids)).toEqual([["t1"]])
+    expect(noted).toEqual(["studio t1 home-a"])
     expect(deleting.getSnapshot().sheet).toMatchObject({
       kind: "ended",
       end: { letGo: "letting", kept: 1, unanswered: ["t3"] },

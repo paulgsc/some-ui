@@ -22,7 +22,7 @@ const PAGE = servePanelPage()
 test.describe.configure({ timeout: 20 * 60 * 1000 })
 
 const expectHeld = (page: Page, name: string): Promise<boolean> =>
-  held(page, `${PAGE.url(INTERVIEW_ESSAY_STAGE_FIXTURE)}&essay=${name}`, name)
+  held(page, `${PAGE.url(INTERVIEW_ESSAY_STAGE_FIXTURE)}#${name}`, name)
 
 test.describe("EF2: the interview essay's model holds the frame the stage draws", () => {
   PAGE.skipUnbuilt()
@@ -39,7 +39,7 @@ test.describe("EF2: the interview essay's model holds the frame the stage draws"
   test("every text at the most the model accepts, at each size, and every take at length", async ({
     page,
   }) => {
-    await page.goto(`${PAGE.url(INTERVIEW_ESSAY_STAGE_FIXTURE)}&essay=none`)
+    await page.goto(`${PAGE.url(INTERVIEW_ESSAY_STAGE_FIXTURE)}#none`)
     const limits = Number(
       await page
         .locator("[data-essay-fit-limits]")
