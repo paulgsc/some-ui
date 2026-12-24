@@ -112,7 +112,7 @@ vi.mock("@/lib/home-link/credential", () => ({
 }))
 vi.mock("@/lib/home-link/going", () => ({
   readPhone: (): Promise<unknown> =>
-    Promise.resolve({ local: [SESSION], kept: [] }),
+    Promise.resolve({ local: [SESSION], kept: [], cached: [] }),
   logGoing: (): Promise<Array<never>> => Promise.resolve([]),
   studioGoing: (): Promise<unknown> =>
     Promise.resolve({ sittings: [], reports: [] }),

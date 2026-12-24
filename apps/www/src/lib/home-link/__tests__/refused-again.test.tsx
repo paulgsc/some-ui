@@ -305,6 +305,7 @@ async function launch(): Promise<Launch> {
         Promise.resolve({
           local: [],
           kept: going.kept,
+          cached: [],
         }),
       logGoing: () => Promise.resolve([]),
       studioGoing: () => Promise.resolve(NO_STUDIO),

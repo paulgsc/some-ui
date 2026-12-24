@@ -214,7 +214,7 @@ function practiceLane(
     Promise.resolve({ going: [], onPhone: () => true })
   const ports: DrainPorts = {
     sendRemovals: () => Promise.resolve(),
-    read: () => Promise.resolve({ local: [], kept: [] }),
+    read: () => Promise.resolve({ local: [], kept: [], cached: [] }),
     logGoing: () =>
       Promise.resolve(
         going.session === undefined

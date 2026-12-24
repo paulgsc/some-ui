@@ -463,11 +463,11 @@ export const HOME_KINDS = {
     stays: null,
     keeps: {
       own: {
-        by: "all",
-        waits:
-          "The copy is home's list alone: a lesson kept plays away from home only from the phone's own row until the bodies are cached too (#4298).",
-        loses: "A lesson kept to study again, away from home.",
+        by: "unsent",
+        proof: ["apps/www/src/lib/shelf-home/__tests__/two-phones.test.ts"],
       },
+      // The list; the bodies are in the phone's database, twenty at most
+      // (`device-backend/shelf-cache`).
       cache: "shelf",
     },
   },

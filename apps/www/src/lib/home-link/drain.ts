@@ -94,6 +94,8 @@ export type DrainPorts = {
   read: () => Promise<{
     local: ReadonlyArray<SessionRecord>
     kept: ReadonlyArray<Kept>
+    /** The kept items cached as home's, each as `sent` names one (`shelfKeyOf`). */
+    cached: ReadonlyArray<string>
   }>
   /** Sends what the owner removed from the shelf by hand (`./shelf-removals`). */
   sendRemovals: (send: HomeCall, report: SendReport) => Promise<void>
@@ -224,7 +226,7 @@ export async function drainHome(
   await ports.sendRemovals(send, removals)
   const removalsEnded = endedPart(removals)
   if (removalsEnded !== null) return removalsEnded
-  const { local, kept } = await ports.read()
+  const { local, kept, cached } = await ports.read()
   let sent: Sent = readSent(ports.storage, ports.pairing)
 
   const changed = sessionsToSend(local, sent)
@@ -245,8 +247,8 @@ export async function drainHome(
   if (copied.kind === "forgotten") return copied
 
   // What home holds or refused counts only while its item is still kept
-  // here: one removed and kept again is a keep of its own.
-  const keys = new Set(kept.map(shelfKeyOf))
+  // here, or cached as home's: one removed and kept again is a keep of its own.
+  const keys = new Set([...kept.map(shelfKeyOf), ...cached])
   sent = {
     ...sent,
     shelf: Object.fromEntries(

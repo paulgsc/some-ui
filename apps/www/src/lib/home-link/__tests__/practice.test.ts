@@ -93,7 +93,8 @@ vi.mock("@/lib/home-link/credential", () => ({
 }))
 // The phone's ports for a run, carrying only the notes (`./going`'s `notesGoing`).
 vi.mock("@/lib/home-link/going", () => ({
-  readPhone: (): Promise<unknown> => Promise.resolve({ local: [], kept: [] }),
+  readPhone: (): Promise<unknown> =>
+    Promise.resolve({ local: [], kept: [], cached: [] }),
   logGoing: (): Promise<Array<never>> => Promise.resolve([]),
   studioGoing: (): Promise<unknown> =>
     Promise.resolve({

@@ -275,7 +275,8 @@ describe("letting the phone's copies go once home holds them", () => {
   const drain = (): ReturnType<typeof drainHome> =>
     drainHome(send, {
       sendRemovals: () => Promise.resolve(),
-      read: () => Promise.resolve({ local: [...phone.sessions], kept: [] }),
+      read: () =>
+        Promise.resolve({ local: [...phone.sessions], kept: [], cached: [] }),
       logGoing: () => Promise.resolve([]),
       studioGoing: () => Promise.resolve(NO_STUDIO),
       reflectionsGoing: () => [],
@@ -390,7 +391,8 @@ describe("letting the phone's copies go once home holds them", () => {
     phone.send = undated
     await drainHome(undated, {
       sendRemovals: () => Promise.resolve(),
-      read: () => Promise.resolve({ local: [...phone.sessions], kept: [] }),
+      read: () =>
+        Promise.resolve({ local: [...phone.sessions], kept: [], cached: [] }),
       logGoing: () => Promise.resolve([]),
       studioGoing: () => Promise.resolve(NO_STUDIO),
       reflectionsGoing: () => [],

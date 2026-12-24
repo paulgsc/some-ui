@@ -710,7 +710,8 @@ A lesson home no longer lists is deleted. A lesson that merely
 failed to download is kept, and one that would not fit is skipped. Only published content
 moves, and only home → phone, with no credential. **Stop** ends a running sync
 after the request in flight, and so does the app going to the background;
-what was copied stays. Sessions and the shelf stay where they were made.
+what was copied stays. Sessions stay where they were made, and so does the
+shelf, on a phone paired with no home.
 
 Each lesson is asked for with the `ETag` the phone kept from the last read
 (`device_home_answer`), while the phone still holds the bytes that tag named,
@@ -762,11 +763,12 @@ the last send went, with **Send now** for what waits.
   the phone keeps a receipt of what home made. A session that moved on since
   its copy (renamed, say) has home's copy patched to match. Nothing on home
   is deleted, and the drain lets nothing go.
-- **Kept items** go one PUT each, their bytes as kept; one with the same
-  name there is replaced. Only those home doesn't hold as they are now go
+- **Kept items** go one PUT each, their bytes as kept; where home holds
+  something else under that name, home's stays and Settings says so. Only those home doesn't hold as they are now go
   (the phone remembers each one home answered for by its bytes' digest); one
-  home refused goes again once its bytes change. They stay on the phone:
-  they are for studying again. A full shelf there, or a refused item, is
+  home refused goes again once its bytes change. Once home lists one, the
+  phone keeps it only in a cache of home's shelf, so it still plays away from
+  home. A full shelf there, or a refused item, is
   counted and said.
 - **LeetType sessions** and **Studio sittings and answers** go the same way,
   event by event and read back, and stay on the phone.
