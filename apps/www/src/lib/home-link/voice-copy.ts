@@ -12,22 +12,45 @@
  * cannot send (LA14).
  */
 import { phoneVoiceHome } from "@/lib/voice-home"
-import type { CopyPass, Unsendable } from "@/lib/voice-home/model"
+import type { CopyPass, Unsendable, VoiceOut } from "@/lib/voice-home/model"
 import { NO_PASS, passWith } from "@/lib/voice-home/model"
 import type { StraightNote } from "@/lib/voice-home/runtime"
 
 import { pairing } from "./index"
+import { homeHas } from "./still-on-home"
 import type { Candidate } from "./voice-candidates"
 import { candidates, readStores } from "./voice-candidates"
 import { oweMarks, settleMarks } from "./voice-marks-owed"
 import { reported } from "./voice-report"
 
-/** What this phone can't send home, from the last copy pass. */
+/**
+ * What this phone can't send home, from the last copy pass: each note whose
+ * audio is gone that home, asked, answered it doesn't have (VO5).
+ */
 export function unsendable(
   pass: CopyPass,
-  settled: (id: string) => boolean
+  settled: (id: string) => boolean,
+  has: (id: string) => boolean | undefined
 ): Unsendable {
-  return { gone: [...pass.gone].filter((id) => !settled(id)).length }
+  return {
+    gone: [...pass.gone].filter((id) => !settled(id) && has(id) === false)
+      .length,
+  }
+}
+
+/** The notes the last copy pass found gone that home hasn't answered for (VO5). */
+export function goneUnasked(): Array<VoiceOut> {
+  // Read at every app start: no store is read for a phone with none to ask of.
+  if (lastPass.gone.size === 0 || pairing().kind !== "paired") return []
+  const { settled } = phoneVoiceHome()
+  return candidates().flatMap(({ note, away }) =>
+    away !== true &&
+    lastPass.gone.has(note.id) &&
+    !settled(note.id) &&
+    homeHas(pairing(), note.id) === undefined
+      ? [note]
+      : []
+  )
 }
 
 /**
