@@ -2419,7 +2419,7 @@
             },
             {
               "class": "unknown",
-              "says": "Home samples every table's bytes once a day (storage_sample, server#551), but no samples have been read yet: they start once file-host is restarted on the box.",
+              "says": "Home's daily samples of every table's bytes (storage_sample, server#551), as read on 2026-12-23, stop around the start of 2026-12-13, UTC (server#1665). What they show about growth is not read into this promise yet.",
               "ref": "server:docs/storage.md"
             }
           ],
@@ -2442,6 +2442,90 @@
               "decision": "https://github.com/paulgsc/some-ui/issues/1934#issuecomment-7955166379"
             }
           ]
+        },
+        {
+          "id": "KP11",
+          "kind": "OA6",
+          "property": "outcome",
+          "claim": "Home measures what it keeps every day, and I hear when it hasn't for two days.",
+          "requirement": "On every UTC day home's server is up for, one whole set of its database's sizes (each table and index, the file, its write-ahead log, the free disk) is stored in storage_sample; once home has stored a set, and while its server answers Prometheus, an alert, tested by promtool, fires when the newest set has been over 50 hours old for an hour (a whole UTC day missed, and the next still unmeasured hours after it was due; the hour normally lets a machine that slept through a day measure when it wakes), is sent to Slack as every home alert is, and stays until a day is measured, through a restart whose first check ends within 15 minutes. It stands and counts toward SR1, because an unmeasured day is a fault to mend, unlike a table past its size (KP12). A server that stops answering is FileHostDown's to tell, and one that can't read the newest set back after a restart logs an error, which reaches Slack as errors do. A failed or timed-out measuring stores nothing, so no day is recorded with an old or partial set.",
+          "bound": {
+            "value": 183600,
+            "unit": "seconds",
+            "tighter": "lower"
+          },
+          "verdict": "broken",
+          "conclusion": "As read on 2026-12-23, home had measured no day since a last sample around the start of 2026-12-13 (UTC): the measuring read every page of the database, and the game feed's table outgrew its 5-minute limit. Home no longer reads that table to measure it (server#1665; on home by 2026-12-24, in release 402), and whether a day has been measured since is not read yet. No alert says that days are missing: Slack names only the part of the server that logged an error, and the STORAGE dashboard shows the time since the last set to whoever looks.",
+          "evidence": [
+            {
+              "class": "measured",
+              "says": "On home's STORAGE dashboard on the morning of 2026-12-23, the last sample was 1.52 weeks old, which puts it within about two hours of the start of 2026-12-13 (UTC), the last check had failed, and every pass in the 7 days drawn ran past its limit; as reported for server#1665, reading the game feed's table alone took 5 to 22 minutes.",
+              "ref": "server#1665"
+            },
+            {
+              "class": "structural",
+              "says": "The check runs as the server starts and then hourly, and reads every table and index but the largest of the newest set, whose size is what the rest leave, unless today is stored. Once past 5 minutes it stops when the table it is reading is done, stores nothing, logs an error and, until a restart, doesn't try again that UTC day; after any other failure it tries again the next hour.",
+              "ref": "server:apps/servers/file_host/src/storage.rs"
+            },
+            {
+              "class": "structural",
+              "says": "The alert on logged errors names the part of the server that logged one, not that a day went unmeasured.",
+              "ref": "server:infra/grafana/provisioning/alerting/file-host-errors.yml"
+            },
+            {
+              "class": "structural",
+              "says": "No rule reads the age of the newest set, or whether the last check failed.",
+              "ref": "server:infra/prometheus/rules/home.yml"
+            },
+            {
+              "class": "structural",
+              "says": "The STORAGE dashboard shows the time since the last set, and whether the last check failed.",
+              "ref": "server:infra/grafana/dashboards/lib/storage-panels.libsonnet"
+            }
+          ],
+          "tracked": "server#1665",
+          "watch": {
+            "by": "dashboard",
+            "ref": "server:infra/grafana/dashboards/storage.jsonnet"
+          },
+          "amendments": []
+        },
+        {
+          "id": "KP12",
+          "kind": "RE9",
+          "property": "work",
+          "claim": "A table that states a size it is meant to stay under tells me when it passes that size, and nothing is deleted for it.",
+          "requirement": "A table's ceiling, where it has one, is a size in bytes stated in home's code (storage::CEILINGS); a cap on rows, or on one account's records, is not one. When the day's measuring finds a table past its ceiling, and while home's server answers Prometheus, an alert, tested by promtool, names it in Slack for about an hour, and again for the hour from 17:00 UTC each Monday while it is still past. One found past at a later measuring, within a week of another being past, is first told on a Monday, the next one home is on for at that hour, and so is one that goes back under and past again within the week. Either ends early if a measuring finds the table back under, or its ceiling is raised; the hour ending does not say so. It never stands all along, which would spend SR1's 7.2 hours a month. It never deletes anything: what to do is the owner's to say. It is heard at the next measuring, so a table can pass by about a day's growth first. While no day is measured, a table already past is still told on Mondays, and one that passes meanwhile is not told until a day is measured. A restart, or an outage of less than about a week, is not told as new; a longer one is, once home is back. One newly found past as home comes back is told then, if none was in the week before. A server that stops answering is FileHostDown's to tell. A table that states no ceiling is not covered, and nothing says so.",
+          "verdict": "unproven",
+          "conclusion": "No table has a ceiling in home's code yet, and nothing would compare one with the table's measured size. The voice notes' \"about 20 GB\" is a plan in a migration's comment, which nothing checks. The first ceiling, for a small table of what each saved game summary said, is in review with the alert (server#1689). Every other table stays without one until it is given its own. As read on 2026-12-23, home had also measured no day since about the start of 2026-12-13 (UTC): a fix is merged (server#1665), and until a day is measured with it, a table that passes its ceiling would not be told.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "Home exports each table's size, as of the newest day it measured, by the table's name; no size a table is meant to stay under is stated or exported beside it.",
+              "ref": "server:apps/servers/file_host/src/metrics/storage.rs"
+            },
+            {
+              "class": "structural",
+              "says": "No rule reads a table's size.",
+              "ref": "server:infra/prometheus/rules/home.yml"
+            },
+            {
+              "class": "measured",
+              "says": "On home's STORAGE dashboard on the morning of 2026-12-23, the last sample was 1.52 weeks old and the last check had failed.",
+              "ref": "server#1665"
+            },
+            {
+              "class": "unknown",
+              "says": "The owner, 2026-12-23: \"Nothing should ever be allowed to be unbounded\". Which other tables get a ceiling, and at what size, is not decided.",
+              "ref": "https://github.com/paulgsc/server/issues/1668"
+            }
+          ],
+          "tracked": "server#1668",
+          "watch": {
+            "by": "dashboard",
+            "ref": "server:infra/grafana/dashboards/storage.jsonnet"
+          },
+          "amendments": []
         }
       ]
     },
@@ -5475,8 +5559,8 @@
     {
       "store": "phone:journal",
       "class": "record",
-      "growth": "Studio's projects (every revision, note, take and sitting, append-only, and each revision queued for home to make with its DNA as sent, at most 256 KiB each, ST33), and one row per sitting saying how it went (`friction`); the Journal tab's one episode, if a build before Studio kept one, is moved into a project the first time Studio opens, and every row of the Journal tab's stores it doesn't move is let go, unless the episode reads but can't become a project, when it all stays (owner, 2026-10-30, #2251). JOURNAL_TAKES_MAX_BYTES = 2 x 360 s x 4,000 B/s = 2,880,000 B covers the projects' takes' audio and what the Journal tab's stores still hold, together; a few notices a closed screen couldn't say wait in `notices` until the next Start says them.",
-      "horizon": "a project is never let go, and a take's audio leaves the phone only once home holds a copy and the owner's choice allows it: never before they choose, and under keep-until-Drive only on their Drive has it or home's word that a Build Journal session found it in Drive (LG1, HF11 #2401); Drive's is a copy, and at the cap Record names the choice instead of evicting",
+      "growth": "Studio's projects (every revision, note, take and sitting, append-only, and each revision queued for home to make with its DNA as sent, at most 256 KiB each, ST33), and one row per sitting saying how it went (`friction`), its key alone once home has given that answer back (SFL1); the Journal tab's one episode, if a build before Studio kept one, is moved into a project the first time Studio opens, and every row of the Journal tab's stores it doesn't move is let go, unless the episode reads but can't become a project, when it all stays (owner, 2026-10-30, #2251). JOURNAL_TAKES_MAX_BYTES = 2 x 360 s x 4,000 B/s = 2,880,000 B covers the projects' takes' audio and what the Journal tab's stores still hold, together; a few notices a closed screen couldn't say wait in `notices` until the next Start says them.",
+      "horizon": "a project is never let go; an answer to how a sitting went leaves once home gives it back (SFL1), its key staying; and a take's audio leaves the phone only once home holds a copy and the owner's choice allows it: never before they choose, and under keep-until-Drive only on their Drive has it or home's word that a Build Journal session found it in Drive (LG1, HF11 #2401); Drive's is a copy, and at the cap Record names the choice instead of evicting",
       "family": "what-is-kept"
     },
     {
@@ -5973,6 +6057,12 @@
       "store": "server:game_feed_response",
       "class": "record",
       "growth": "A small row per fetch the worker makes (kind, game, URL, time, status, hash, size), about 840 per followed live game at one per 15 s; the bytes are in game_feed_body.",
+      "family": "game-feed"
+    },
+    {
+      "store": "server:game_feed_state",
+      "class": "record",
+      "growth": "One row of about 100 bytes per summary kept with a 200, and one more per summary still held each time the version of the reading is raised: about 6 MB for what home holds, then a few MB a season for one team (server#1668). Append-only; past 64 MiB the owner is told, and nothing is deleted.",
       "family": "game-feed"
     },
     {

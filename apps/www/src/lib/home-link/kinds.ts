@@ -544,12 +544,12 @@ export const HOME_KINDS = {
       route: "GET /studio/friction",
       why: "No screen shows how a sitting went: Studio asks once as it closes, and the answer is for home.",
     },
-    stays: null,
+    stays:
+      "That a sitting was answered, by its key alone, so the phone keeps no second answer for it.",
     keeps: {
       own: {
-        by: "all",
-        waits: "Nothing but the letting go: no screen shows one.",
-        loses: "The guard against asking twice how a sitting went.",
+        by: "unsent",
+        proof: ["apps/www/src/lib/home-link/__tests__/studio-log.test.ts"],
       },
       cache: null,
     },

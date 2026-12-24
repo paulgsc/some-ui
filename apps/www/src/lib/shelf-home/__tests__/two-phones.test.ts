@@ -20,6 +20,7 @@ import { createDeviceFetch } from "@/lib/device-backend/interceptor"
 import { drainHome } from "@/lib/home-link/drain"
 import { readSent, rememberSent } from "@/lib/home-link/sent"
 import { removalsWaiting, sendRemovals } from "@/lib/home-link/shelf-removals"
+import { NO_STUDIO } from "@/lib/home-link/studio-log"
 import { createShelfClient } from "@/lib/shelf-client"
 import {
   removeEverywhere,
@@ -141,7 +142,7 @@ async function phone(pairing: string | null): Promise<Phone> {
           kept: await everyKept(backend.context.db),
         }),
         logGoing: () => Promise.resolve([]),
-        studioGoing: () => Promise.resolve({ sittings: [], reports: [] }),
+        studioGoing: () => Promise.resolve(NO_STUDIO),
         reflectionsGoing: () => [],
         letGoHeld: () => undefined,
         promptsGoing: () => [],

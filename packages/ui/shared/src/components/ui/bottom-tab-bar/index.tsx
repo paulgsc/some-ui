@@ -36,9 +36,10 @@ type BottomTabBarProps<Id extends string> = {
  * Hidden, it collapses rather than sliding over content: a persistent
  * affordance may not paint over what it cannot see
  * (`docs/session-viewport/05-the-mobile-shell.md` §4). It stays shown while
- * one of its tabs holds focus, whatever `shown` says, so focus is never on a
- * hidden control; hidden tabs leave the tab order (`tabIndex -1`).
- *
+ * the keyboard's focus is on one of its tabs, whatever `shown` says, so that
+ * focus is never on a hidden control; hidden tabs leave the tab order
+ * (`tabIndex -1`). A tapped tab keeps focus too, and doesn't hold the bar
+ * (TAB1, `apps/www/tests/composer/tab-bar.spec.ts`).
  */
 export const BottomTabBar = <Id extends string>({
   tabs,
@@ -54,7 +55,9 @@ export const BottomTabBar = <Id extends string>({
   return (
     <div
       data-shown={visible}
-      onFocus={() => setHoldsFocus(true)}
+      onFocus={(event: FocusEvent<HTMLDivElement>) =>
+        setHoldsFocus(event.target.matches(":focus-visible"))
+      }
       onBlur={(event: FocusEvent<HTMLDivElement>) => {
         const next = event.relatedTarget
         if (!(next instanceof Node) || !event.currentTarget.contains(next)) {
@@ -88,6 +91,8 @@ export const BottomTabBar = <Id extends string>({
                 disabled={tab.disabled}
                 tabIndex={visible ? 0 : -1}
                 onClick={() => onChange(tab.id)}
+                // On a tapped tab, a key makes the focus the keyboard's.
+                onKeyDown={() => setHoldsFocus(true)}
                 className={cn(
                   "flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-[11px] disabled:opacity-40",
                   active ? "text-foreground" : "text-muted-foreground"

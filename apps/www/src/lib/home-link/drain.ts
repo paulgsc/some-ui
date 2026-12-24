@@ -14,8 +14,9 @@
  * are (`./lens-record`), and the rest of Korean's record likewise
  * (`./korean-record`, KH3), and last the shop's hunches home didn't answer
  * (`./hunches`, KP4). Nothing of home's is taken in, and nothing on the
- * phone is let go but written reflections (`letGoHeld`, LA16) and the asks
- * home holds, with the scene notes they named (`letGoHeldPrompts`, LA18): a
+ * phone is let go but written reflections (`letGoHeld`, LA16), Studio's
+ * answers home gave back (`sendStudio`, SFL1) and the asks home holds, with
+ * the scene notes they named (`letGoHeldPrompts`, LA18): a
  * session leaves on home's word only by a tap, the clear in
  * Settings (`./clear`) or the study list's "Let it go" (`./study-let-go`),
  * once home has read it back.
