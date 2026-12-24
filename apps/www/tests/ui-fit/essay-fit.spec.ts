@@ -19,7 +19,7 @@ const PAGE = servePanelPage()
 test.describe.configure({ timeout: 4 * 60 * 1000 })
 
 const expectHeld = (page: Page, name: string): Promise<boolean> =>
-  held(page, `${PAGE.url(ESSAY_STAGE_FIXTURE)}&essay=${name}`, name)
+  held(page, `${PAGE.url(ESSAY_STAGE_FIXTURE)}#${name}`, name)
 
 test.describe("EF1: the essay's model holds the frame the stage draws", () => {
   PAGE.skipUnbuilt()
@@ -48,7 +48,7 @@ test.describe("EF1: the essay's model holds the frame the stage draws", () => {
   test("a fork scene holds its table and its place between A and A′ (RR29)", async ({
     page,
   }) => {
-    await page.goto(`${PAGE.url(ESSAY_STAGE_FIXTURE)}&essay=forks`, {
+    await page.goto(`${PAGE.url(ESSAY_STAGE_FIXTURE)}#forks`, {
       waitUntil: "load",
     })
     const frame = page.locator("[data-fork] [data-scene]")
@@ -61,7 +61,7 @@ test.describe("EF1: the essay's model holds the frame the stage draws", () => {
   test("every text and the code at the most the model accepts", async ({
     page,
   }) => {
-    await page.goto(`${PAGE.url(ESSAY_STAGE_FIXTURE)}&essay=none`)
+    await page.goto(`${PAGE.url(ESSAY_STAGE_FIXTURE)}#none`)
     const limits = Number(
       await page
         .locator("[data-essay-fit-limits]")

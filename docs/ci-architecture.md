@@ -54,12 +54,16 @@ Each has one aggregate check, judged by `re-actors/alls-green` (#1952):
 
 Both repositories share one personal account's pool of hosted runners, 20
 concurrent jobs on GitHub Free, and `main` requires branches to be up to date,
-so every merge re-runs every other open PR (#2823). Two rules follow:
+so every merge re-runs every other open PR (#2823). Three rules follow:
 
 - **The repo-wide guards share one job** (`guards`, "Repo guards"), one named
   step per check, so a push takes one runner and one Nix setup for them rather
   than eleven. The steps carry no `if:`: the first failure stops the job, and
   `pnpm lint` runs them all locally.
+- **A slow job is made faster before it is split** (C2993). A new job costs a runner
+  and its own setup, so it is for work that would hold up the rest: `node-motion`,
+  whose renders take about seven minutes and are compared byte for byte, is apart
+  from `node-e2e`; the ui-fit specs share `node-e2e`, on a worker per core.
 - **A draft runs nothing.** Every `pr.yml` job but CI Gate skips on a draft,
   and CI Gate fails there, so the skip can never read as a pass. Extension
   CI's `draft` job fails the same way, and Pages builds no preview.
