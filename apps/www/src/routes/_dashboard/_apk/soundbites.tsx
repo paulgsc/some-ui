@@ -172,7 +172,7 @@ const SoundbitesRoute = (): JSX.Element => {
         key={arrival}
         source={source}
         autoStart={source !== "direct"}
-        // Forget the request once honoured, so going back or reloading does
+        // Forget the request once taken over, so going back or reloading does
         // not open the microphone again.
         onAutoStart={() =>
           void navigate({ to: "/soundbites", search: {}, replace: true })
