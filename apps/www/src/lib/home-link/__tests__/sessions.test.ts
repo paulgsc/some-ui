@@ -32,6 +32,7 @@ import {
   HomeForgotPhoneError,
   homeTransport,
 } from "@/lib/home-link/sessions"
+import { NO_STUDIO } from "@/lib/home-link/studio-log"
 import type { LetGoPorts, Pairing } from "@/lib/home-link/study-let-go"
 import { letSessionGo } from "@/lib/home-link/study-let-go"
 import {
@@ -276,7 +277,7 @@ describe("letting the phone's copies go once home holds them", () => {
       sendRemovals: () => Promise.resolve(),
       read: () => Promise.resolve({ local: [...phone.sessions], kept: [] }),
       logGoing: () => Promise.resolve([]),
-      studioGoing: () => Promise.resolve({ sittings: [], reports: [] }),
+      studioGoing: () => Promise.resolve(NO_STUDIO),
       reflectionsGoing: () => [],
       letGoHeld: () => undefined,
       promptsGoing: () => [],
@@ -391,7 +392,7 @@ describe("letting the phone's copies go once home holds them", () => {
       sendRemovals: () => Promise.resolve(),
       read: () => Promise.resolve({ local: [...phone.sessions], kept: [] }),
       logGoing: () => Promise.resolve([]),
-      studioGoing: () => Promise.resolve({ sittings: [], reports: [] }),
+      studioGoing: () => Promise.resolve(NO_STUDIO),
       reflectionsGoing: () => [],
       letGoHeld: () => undefined,
       promptsGoing: () => [],

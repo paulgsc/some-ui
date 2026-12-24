@@ -3,7 +3,7 @@
  * carries only what changed since: each finished session's `updatedAt` and
  * `createdAt` as it was copied (`heldEntryOf`), each kept shelf item's digest as home answered for it,
  * each LeetType session's digest as home read it back (`./leetype-log`),
- * each Studio sitting's and answer's (`./studio-log`), each written
+ * each Studio sitting's (`./studio-log`), each written
  * reflection's as home answered it (`./reflections`), each ask for the next
  * scene's as home answered it (`./prompts`), and each of Rust Rounds' asks of
  * its routine likewise under the same `prompts` (`./rust-kept`, C2563), each
