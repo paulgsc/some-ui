@@ -8,7 +8,9 @@
  * loaded the same way, read again on each event that can finish a session)
  * and Studio's record (each write to its projects heard, and its answers to
  * how a sitting went read, only asynchronously, once Studio's route has
- * handed them in). Each change
+ * handed them in), and the kept shelf items (the phone's database, read as
+ * one is kept or removed, or moves to or from the cache of home's, once the
+ * phone is paired). Each change
  * to any of them is read here first, so the lane's revision and waiting count
  * can follow it. LeetType's answer notes need no read here: they are read as
  * they are (`lib/leetype-takes`). Nor does Studio's time log, which is read
@@ -21,10 +23,15 @@ import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import type { HomeSession, SessionEvent } from "@some-ui/leetype"
 import type { Soundbite } from "@some-ui/soundbites"
 
+import { onOwnMoved } from "@/lib/device-backend/shelf-cache"
+import { onKept, onRemoved } from "@/lib/shelf-client"
 import { onSoundbitesKept, soundbiteKeeping } from "@/lib/soundbite-keeping"
 import { onStudioKept, studioKeeping } from "@/lib/studio-keeping"
 
+import type { KoreanEntry } from "@some-ui/topik"
+import { shelfOnPhone } from "./going"
 import { homeLink, pairing } from "./index"
+import { koreanDigest, koreanKey } from "./korean-record"
 import { finishedOnPhone } from "./leetype-log"
 import type { LensEntry } from "./lens-record"
 import { lensDigest, lensKey } from "./lens-record"
@@ -47,8 +54,16 @@ export type PracticeRead = {
   readonly studioReports: ReadonlyArray<StudioReport>
   /** Moves with Studio's hand-in and each write to its projects. */
   readonly studioWrites: number
+  /** Each kept shelf item as it is now (`shelfOnPhone`), by key; null till read, once the phone is paired. */
+  readonly shelf: Readonly<Record<string, string>> | null
   /** Moves with each write read aloud keeps, once the phone is paired. */
   readonly koreanWrites: number
+  /**
+   * Reads read aloud's record, once topik is loaded; null till then. Read only
+   * where it is counted (`koreanAsIs`), never at a write, which comes as the
+   * person reads; each write only puts a new one here.
+   */
+  readonly korean: (() => ReadonlyArray<KoreanEntry>) | null
 }
 
 /** One number for a list of `key@digest`s. */
@@ -70,7 +85,9 @@ const UNREAD: PracticeRead = {
   leetypeAsIs: sessionsAsIs([]),
   studioReports: [],
   studioWrites: 0,
+  shelf: null,
   koreanWrites: 0,
+  korean: null,
 }
 
 let read: PracticeRead = UNREAD
@@ -90,6 +107,21 @@ export const practiceRead = {
       listeners.delete(listener)
     }
   },
+}
+
+/** Each entry of read aloud's record as it is now, by key; none unread. */
+export function koreanAsIs(
+  korean: PracticeRead["korean"]
+): ReadonlyMap<string, string> {
+  if (korean === null) return new Map()
+  try {
+    return new Map(
+      korean().map((entry) => [koreanKey(entry), koreanDigest(entry)])
+    )
+  } catch {
+    // Ignored: the drain reads it too, and carries none of it unread.
+    return new Map()
+  }
 }
 
 /** The lens record could not be loaded, to the native log. */
@@ -158,13 +190,22 @@ export function watchPracticeStores(): () => void {
     if (lensAsked || pairing().kind !== "paired") return
     lensAsked = true
     import("@some-ui/topik").then(
-      ({ lensRecordForExport, onLensRecordWritten, onReadAloudWritten }) => {
+      ({
+        lensRecordForExport,
+        onLensRecordWritten,
+        onReadAloudWritten,
+        readAloudForHome,
+      }) => {
         if (!live) return
-        // Read aloud's record is read where it is sent (`./going`), so a
-        // write only needs to move the lane's revision.
+        const korean = (): PracticeRead["korean"] => () => readAloudForHome()
+        moved({ ...read, korean: korean() })
         stops.push(
           onReadAloudWritten(() => {
-            moved({ ...read, koreanWrites: read.koreanWrites + 1 })
+            moved({
+              ...read,
+              koreanWrites: read.koreanWrites + 1,
+              korean: korean(),
+            })
           })
         )
         const readLens = (): void => {
@@ -221,6 +262,35 @@ export function watchPracticeStores(): () => void {
     )
   }
 
+  // The newest read asked for wins, as below.
+  let shelfAsked = 0
+  let isShelfDue = true
+  const readShelf = (): void => {
+    shelfAsked += 1
+    const asked = shelfAsked
+    shelfOnPhone().then(
+      (shelf) => {
+        if (live && asked === shelfAsked) moved({ ...read, shelf })
+      },
+      () => {
+        // Read again as the link next moves, as each run moves it; till then
+        // the count says what was read last. The drain's own read meets the
+        // same database.
+        if (asked === shelfAsked) isShelfDue = true
+      }
+    )
+  }
+  let shelfHeard = false
+  const shelf = (): void => {
+    if (!isShelfDue || pairing().kind !== "paired") return
+    isShelfDue = false
+    if (!shelfHeard) {
+      shelfHeard = true
+      stops.push(onKept(readShelf), onRemoved(readShelf), onOwnMoved(readShelf))
+    }
+    readShelf()
+  }
+
   // The newest read asked for wins: an earlier one landing late is dropped.
   let studioAsked = 0
   const readStudio = (): void => {
@@ -254,6 +324,7 @@ export function watchPracticeStores(): () => void {
   const onLink = (): void => {
     lens()
     log()
+    shelf()
   }
 
   handed()

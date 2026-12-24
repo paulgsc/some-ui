@@ -67,7 +67,7 @@ export function watchVoiceNotes(): () => void {
         ideaRedoDesk.phone().takes.subscribe(copySoon),
         // A week's takes go once it is sent (RR13): its Send is a change.
         rustWeekDesk.phone().takes.subscribe(copySoon),
-        // An interview week's takes go once it is sent (IW5).
+        // An interview week's take goes once its page is left (IW20).
         interviewDesk.phone().takes.subscribe(copySoon),
         libraryTakesDesk.phone().takes.subscribe(copySoon),
         // A point's note waits for home to serve this build (RR24, C681).

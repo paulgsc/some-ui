@@ -36,15 +36,32 @@ vi.mock("@/lib/home-link/going", async (original): Promise<object> => ({
     if (phone.hangs) return new Promise(() => undefined)
     return phone.opens
       ? Promise.resolve({
-          local: [
-            { id: "s1", status: "completed", updatedAt: "u", createdAt: "c" },
-            { id: "s2", status: "draft", updatedAt: "u", createdAt: "c" },
-          ],
-          kept: [{ activity: "topik", key: "k", body: "{}" }],
+          local: SESSIONS,
+          kept: [SHELVED],
         })
       : Promise.reject(new Error("won't open"))
   },
 }))
+
+/** A kept shelf item, and two sessions, one finished. */
+const SHELVED = { activity: "topik", key: "k", body: "{}", savedAt: "t" }
+const SESSIONS = [
+  { id: "s1", status: "completed", updatedAt: "u", createdAt: "c" },
+  { id: "s2", status: "draft", updatedAt: "u", createdAt: "c" },
+]
+const SCOUTED = {
+  type: "scout",
+  voice: [],
+  scout: {
+    id: "scout-1",
+    track: "adjacent",
+    family: "data",
+    postingText: null,
+    url: "https://jobs.example/1",
+    title: "Software engineer",
+    why: "Close to home",
+  },
+} as const
 
 const PAIRED = { kind: "paired", id: "p" } as const
 
@@ -298,23 +315,11 @@ describe("what waits on this phone, by kind", () => {
       unmount()
       const report = await runningCounts(PAIRED)
       return [
-        [waiting, refused.jobFiles],
+        [waiting.jobs, refused.jobFiles],
         [report.waiting.jobs ?? 0, report.refused.jobs ?? 0],
       ]
     }
-    jobs.record({
-      type: "scout",
-      voice: [],
-      scout: {
-        id: "scout-1",
-        track: "adjacent",
-        family: "data",
-        postingText: null,
-        url: "https://jobs.example/1",
-        title: "Software engineer",
-        why: "Close to home",
-      },
-    })
+    jobs.record(SCOUTED)
     const step = jobs.getSnapshot().state.log[0]?.id ?? ""
     // The step waits, and its file with it, counted once.
     expect(await counts()).toEqual([

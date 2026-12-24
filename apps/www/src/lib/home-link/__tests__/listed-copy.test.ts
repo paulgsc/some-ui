@@ -208,3 +208,33 @@ describe("listedCopy", () => {
     expect(w.asked.slice(4)).toEqual(["list", "b"])
   })
 })
+
+it("tells a list only under the pairing it was asked under", async () => {
+  for (const after of ["p1", "p2"]) {
+    let id = "p1"
+    const told: Array<[ReadonlyArray<string>, string]> = []
+    const copy = listedCopy({
+      key: "copy",
+      storage: () => inMemoryStorage(),
+      inFront: () => true,
+      pairing: () => ({ kind: "paired", id }),
+      watchPairing: () => (): void => undefined,
+      own: () => new Set(["a"]),
+      askList: () => {
+        // Paired anew as home answers.
+        id = after
+        return answered([{ id: "a", mark: "1", at: "a" }])
+      },
+      list: z.array(
+        z.object({ id: z.string(), mark: z.string(), at: z.string() })
+      ),
+      listed: (all, under) => told.push([all.map((each) => each.id), under]),
+      askOne: () => answered({}, 404),
+      one: One,
+      order: () => 0,
+      maxBytes: 10_000,
+    })
+    await copy.refresh()
+    expect(told).toEqual(after === "p1" ? [[["a"], "p1"]] : [])
+  }
+})

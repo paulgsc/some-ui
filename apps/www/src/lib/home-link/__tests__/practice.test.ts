@@ -27,10 +27,13 @@ import type { HomeHolds } from "@some-ui/voice-capture"
 import { act, renderHook } from "@testing-library/react"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
+import type { KoreanEntry } from "@some-ui/topik"
 import { homeLink, pairing } from "@/lib/home-link/index"
 import { INITIAL_KEPT } from "@/lib/home-link/kept-model"
 import type { Kept } from "@/lib/home-link/kept-runtime"
 import { watchKept } from "@/lib/home-link/kept-watch"
+import { koreanDigest, koreanKey } from "@/lib/home-link/korean-record"
+import { laneTotals } from "@/lib/home-link/lanes"
 import type { LensEntry } from "@/lib/home-link/lens-record"
 import { lensDigest, lensKey } from "@/lib/home-link/lens-record"
 import { notesAtHome } from "@/lib/home-link/notes"
@@ -50,6 +53,8 @@ import {
 } from "@/lib/leetype-takes"
 import type { Stop } from "@/lib/session-stop"
 import { latestStop, updateStop } from "@/lib/session-stop"
+import type { ShelfClient } from "@/lib/shelf-client"
+import { createShelfClient } from "@/lib/shelf-client"
 import { hunchOutbox } from "@/lib/shop-home/outbox"
 import { keepSoundbites } from "@/lib/soundbite-keeping"
 import { keepStudio } from "@/lib/studio-keeping"
@@ -66,6 +71,11 @@ const fakes = vi.hoisted(
     bitesHeld: Array<() => (id: string) => HomeHolds>
     /** The voice notes home holds, as the voice lane last heard. */
     voiceHeld: Array<string>
+    /** Read aloud's record, and how often it was read. */
+    korean: Array<KoreanEntry>
+    koreanReads: number
+    /** Each kept item as it is now, by key. */
+    shelf: Readonly<Record<string, string>>
     /** LeetType's finished sessions, as its log reads now. */
     finished: Array<HomeSession>
     /** How often LeetType's log was opened. */
@@ -77,6 +87,9 @@ const fakes = vi.hoisted(
     lens: [],
     lensHeard: new Set(),
     readAloudHeard: new Set(),
+    korean: [],
+    koreanReads: 0,
+    shelf: {},
     bitesHeld: [],
     voiceHeld: [],
     finished: [],
@@ -102,6 +115,7 @@ vi.mock("@/lib/home-link/credential", () => ({
 }))
 // The phone's ports for a run, carrying only the notes (`./going`'s `notesGoing`).
 vi.mock("@/lib/home-link/going", () => ({
+  shelfOnPhone: (): Promise<unknown> => Promise.resolve(fakes.shelf),
   readPhone: (): Promise<unknown> =>
     Promise.resolve({ local: [], kept: [], cached: [] }),
   logGoing: (): Promise<Array<never>> => Promise.resolve([]),
@@ -160,7 +174,6 @@ vi.mock("@some-ui/leetype", () => ({
 }))
 vi.mock("@some-ui/topik", () => ({
   JOINED_KINDS: ["pace"],
-  readAloudForHome: (): Array<never> => [],
   joinFromHome: (): unknown => ({ isKept: true, held: [], lacking: [] }),
   lensRecordForExport: (): unknown => ({ entries: fakes.lens, sessions: [] }),
   onLensRecordWritten: (listener: () => void): (() => void) => {
@@ -168,6 +181,10 @@ vi.mock("@some-ui/topik", () => ({
     return (): void => {
       fakes.lensHeard.delete(listener)
     }
+  },
+  readAloudForHome: (): Array<KoreanEntry> => {
+    fakes.koreanReads += 1
+    return fakes.korean
   },
   onReadAloudWritten: (listener: () => void): (() => void) => {
     fakes.readAloudHeard.add(listener)
@@ -278,11 +295,27 @@ function watched(): { want: ReturnType<typeof vi.fn>; stop: () => void } {
 function homeHolds(more: {
   notes?: Record<string, string>
   lens?: Record<string, string>
+  korean?: Record<string, string>
+  shelf?: Record<string, string>
+  refused?: Record<string, string>
   leetype?: Record<string, string>
   studio?: Record<string, string>
 }): void {
   rememberSent(localStorage, readSent(localStorage, PAIRING), more)
 }
+
+const shelfClient = (): ShelfClient => {
+  const client = createShelfClient("topik", () =>
+    Promise.resolve(Response.json({}))
+  )
+  if (client === undefined) throw new Error("no shelf")
+  return client
+}
+/** An item is kept: what `fakes.shelf` says is on the phone from now on. */
+const shelfKept = (): Promise<void> =>
+  act(async () => {
+    await shelfClient().keep("a", "{}")
+  })
 
 beforeAll(async () => {
   Object.defineProperty(document, "visibilityState", {
@@ -331,7 +364,7 @@ describe("Practice's lane, for HF5's records", () => {
     })
     expect(fakes.bitesHeard.size).toBe(1)
     want.mockClear()
-    const counts = renderHook(() => practiceLane.useCounts())
+    const counts = renderHook(() => laneTotals(practiceLane.useCounts()))
     expect(counts.result.current.waiting).toBe(0)
 
     fakes.bites = [BITE]
@@ -375,6 +408,35 @@ describe("Practice's lane, for HF5's records", () => {
     expect(fakes.readAloudHeard.size).toBe(1)
     await changed(fakes.readAloudHeard)
     expect(want).toHaveBeenCalledTimes(5)
+    // What it keeps waits, counted as the phone's report does (WOR1).
+    const pace: KoreanEntry = { kind: "pace", key: "w1", body: { ms: 900 } }
+    fakes.korean = [pace, { kind: "tally", key: "s1", body: { said: 1 } }]
+    await changed(fakes.readAloudHeard)
+    expect(counts.result.current.waiting).toBe(5)
+    // Read once for each write, however often the mark is drawn.
+    const reads = fakes.koreanReads
+    counts.rerender()
+    expect(fakes.koreanReads).toBe(reads)
+    homeHolds({ korean: { [koreanKey(pace)]: koreanDigest(pace) } })
+    counts.rerender()
+    expect(counts.result.current.waiting).toBe(4)
+    fakes.korean = []
+    await changed(fakes.readAloudHeard)
+
+    // A kept item, home holding it as it was, then one it refused (#4389).
+    fakes.shelf = { "topik/a": "a2 t", "topik/b": "b1 t" }
+    homeHolds({ shelf: { "topik/a": "a1 t" }, refused: { "topik/b": "b1 t" } })
+    await shelfKept()
+    await vi.waitFor(() => {
+      expect(counts.result.current.waiting).toBe(4)
+    })
+    expect(counts.result.current.refused.shelf).toBe(1)
+    homeHolds({ shelf: { "topik/a": "a2 t" } })
+    counts.rerender()
+    expect(counts.result.current.waiting).toBe(3)
+    fakes.shelf = {}
+    await act(() => shelfClient().remove("a"))
+    expect(counts.result.current.refused.shelf).toBe(0)
 
     const noteId = leetypeNotes()[0]?.id ?? ""
     expect(noteId).not.toBe("")
@@ -393,7 +455,7 @@ describe("Practice's lane, for HF5's records", () => {
   })
 
   it("counts a hunch home didn't answer as waiting until home has it (KP4), and one it refused as refused alone (WOR1)", () => {
-    const counts = renderHook(() => practiceLane.useCounts())
+    const counts = renderHook(() => laneTotals(practiceLane.useCounts()))
     const before = counts.result.current.waiting
     act(() => {
       expect(hunchOutbox.keep("I need a plumber", "fit-1")).toBe(true)
@@ -521,7 +583,7 @@ describe("Practice's lane, for HF5's records", () => {
       expect(fakes.logHeard.size).toBe(1)
     })
     want.mockClear()
-    const counts = renderHook(() => practiceLane.useCounts())
+    const counts = renderHook(() => laneTotals(practiceLane.useCounts()))
     const before = counts.result.current.waiting
 
     /** Tells the log's listeners it kept `event`. */
@@ -689,7 +751,7 @@ describe("Practice's lane, for what is noted around a session (#4281)", () => {
   it("asks for a run as a stop settles, sends it by the drain, and counts it until home holds it", async () => {
     const { want, stop } = watched()
     want.mockClear()
-    const counts = renderHook(() => practiceLane.useCounts())
+    const counts = renderHook(() => laneTotals(practiceLane.useCounts()))
     const before = counts.result.current.waiting
 
     let made: Stop | null = null

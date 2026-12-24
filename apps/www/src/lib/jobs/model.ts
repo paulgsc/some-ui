@@ -364,6 +364,13 @@ export type JobsState = {
    * note, never sent; a share made before it was kept has none.
    */
   carried: Readonly<Record<string, number>>
+  /**
+   * The days whose picks each share's file said were left untouched, by the
+   * share's id, none among them (`untouchedReported`): known by the file, not
+   * by the clock, which can move (#4388). The phone's own note, as `carried`
+   * is; a share made before it was kept, or by another phone, has none.
+   */
+  untouched: Readonly<Record<string, ReadonlyArray<string>>>
 }
 
 export const EMPTY: JobsState = {
@@ -390,6 +397,7 @@ export const EMPTY: JobsState = {
     takenFiles: [],
   },
   carried: {},
+  untouched: {},
 }
 
 type Stamp = { id: string; at: string }
@@ -405,6 +413,14 @@ type SettledFields = JobStep extends infer S
 export type Draft<T = JobEvent> = T extends unknown
   ? Omit<T, "id" | "at">
   : never
+
+/** What a share's file held, where this phone made it. */
+type FiledFile = {
+  /** Where in the log it began (`carried`). */
+  since?: number
+  /** The days whose picks it said were left untouched (`untouched`). */
+  untouched?: ReadonlyArray<string>
+}
 
 export type JobsAction =
   | { type: "opened"; digest: Digest; at: string }
@@ -442,12 +458,11 @@ export type JobsAction =
    * entries go with it; the log still names them.
    */
   | { type: "voice-held"; ids: ReadonlyArray<string> }
-  /** `since`, for a share: where its file began (`carried`). */
-  | { type: "record"; event: Draft; stamp: Stamp; since?: number }
+  | ({ type: "record"; event: Draft; stamp: Stamp } & FiledFile)
   /** Several events kept together, or none if any doesn't fit. */
   | {
       type: "record-all"
-      events: ReadonlyArray<{ event: Draft; stamp: Stamp; since?: number }>
+      events: ReadonlyArray<{ event: Draft; stamp: Stamp } & FiledFile>
     }
   /** What one exchange with home learned (`./home`). */
   | {
@@ -844,16 +859,20 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         return { ...state, log, voice }
       }
       const carried = { ...state.carried, [event.id]: action.since }
-      return { ...state, log, voice, carried }
+      const untouched =
+        action.untouched === undefined
+          ? state.untouched
+          : { ...state.untouched, [event.id]: action.untouched }
+      return { ...state, log, voice, carried, untouched }
     }
     case "record-all": {
       let next = state
-      for (const { event, stamp, since } of action.events) {
+      for (const { event, stamp, ...file } of action.events) {
         const after = step(next, {
           type: "record",
           event,
           stamp,
-          ...(since === undefined ? {} : { since }),
+          ...file,
         })
         if (after === next) return state
         next = after

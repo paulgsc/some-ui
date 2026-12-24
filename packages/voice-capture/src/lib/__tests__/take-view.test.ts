@@ -475,6 +475,10 @@ describe("the take pattern's words", () => {
     expect(said({ kept: { place: "phone" }, waits: true })[1]).toMatch(
       /once you send it/
     )
+    // One with no Send goes as its page is left (IW20).
+    expect(
+      said({ kept: { place: "phone" }, waits: true, waitsFor: "leave" })[1]
+    ).toMatch(/once you leave its page/)
     expect(
       said({ kept: { place: "home", since: null }, keeps: "drive" })[1]
     ).toMatch(/Drive/)

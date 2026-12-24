@@ -17,7 +17,7 @@
  * - **Held** once home's answer carries the very note sent. One sent again is
  *   held by nobody from before it goes (`./drain`), so an answer that never
  *   came leaves it waiting, though it changes back.
- * - **Asked again as it leaves** (SS3). Home may have been put back from an
+ * - **Asked again as it leaves** (SS3, by `./leave-on-answer`). Home may have been put back from an
  *   older copy since it answered, so one that may leave (`olderNotes`) is
  *   sent once more, and leaves only on that run's answer: home says it is
  *   unchanged, or takes it again.
@@ -42,6 +42,7 @@ import { homeIdsOf, readReceipt } from "@/lib/tenant/copy-receipt"
 import type { SessionRecord } from "@/lib/tenant/types"
 
 import { untakenTold } from "./keyed-send"
+import type { Answers } from "./leave-on-answer"
 import type { EachSent, LogReport } from "./leetype-log"
 import { entryCarries, sendEach } from "./leetype-log"
 import type { KeyedGoing, Sent } from "./sent"
@@ -83,6 +84,8 @@ export function sessionNotesOf(
     sessions?.filter((s) => s.status !== "completed").map((s) => s.id)
   )
   // Cut short is as good as finished: the screens finish it when next open.
+  // Set back since it finished, it plays afresh, and its counts go again as
+  // they grow.
   const isEnded = (sessionId: string): boolean => {
     if (!unfinished.has(sessionId)) return true
     const last = stops.find((stop) => stop.sessionId === sessionId)
@@ -106,9 +109,6 @@ const REFUSED = "refused "
 
 /** Whether what `sent.sessionNotes` remembers of a note is that home holds it. */
 export const isNoteHeld = (said: string): boolean => !said.startsWith(REFUSED)
-
-/** What home answered of each note, as `sent.sessionNotes` keeps it. */
-type Answers = Sent["sessionNotes"]
 
 const isHeld = (note: SessionNote, answers: Answers): boolean =>
   answers[sessionNoteKey(note)] === note.as

@@ -1,7 +1,7 @@
 /**
  * A question's ladder on the phone (IW8, paulgsc/some-ui#3175), as pure data
- * and steps: its rungs, the script read aloud, which rung each take was said
- * on, and which take of each question goes home on its own. The runtime
+ * and steps: its rungs, the script read aloud, and which rung each take was
+ * said on. The runtime
  * (`./runtime`) runs the steps against the week's takes and keeps what they
  * return (`./store`'s `interviewLadder`); the pages read them.
  *
@@ -10,10 +10,6 @@
  *   records nothing; each other rung's take is marked with it.
  * - **A week written before ready answers** (`/1`) has no answer to read or
  *   read aloud, so its questions offer the last two rungs only.
- * - **The first take of each question goes home on its own** (owner,
- *   2026-11-17), so home keeps the cold first try under "keep first and
- *   latest" even when a later take replaces it before Send. Only a
- *   question's: a read's takes wait for Send as before.
  */
 import type { InterviewWeek, Question, Ready } from "@some-ui/interview-week"
 import { phrasesOf } from "@some-ui/shared"
@@ -83,7 +79,10 @@ export const withRungs = (
 
 /** What this phone keeps of a week's ladder. */
 export type Ladder = {
-  /** Each question's first take this week: the one that goes home on its own. */
+  /**
+   * Each question's first take, as marked while only it went home on its own
+   * (IW8, until IW20). Kept as it was, and marked no more.
+   */
   readonly first: Readonly<Partial<Record<string, string>>>
   /** The rung each take was said on, by the take's id. */
   readonly rungs: Readonly<Partial<Record<string, Rung>>>
@@ -135,37 +134,4 @@ export function ask(ladder: Ladder, asked: Asked | null): Ladder {
   if (asked === null && ladder.asked === undefined) return ladder
   const { asked: _was, ...rest } = ladder
   return asked === null ? rest : { ...rest, asked }
-}
-
-/**
- * Which take of each of `questions` goes home on its own: the first one
- * kept, once marked, and only it. Returns the ladder with any new marks (the same object
- * when none), and the marked takes still waiting on this phone, to let go
- * home: a mark whose take didn't go is asked again until it does.
- */
-export function firsts(
-  ladder: Ladder,
-  takes: ReadonlyArray<PatternTake>,
-  week: string,
-  questions: ReadonlyArray<string>
-): { readonly ladder: Ladder; readonly release: ReadonlyArray<string> } {
-  const marked: Record<string, string> = {}
-  for (const question of questions) {
-    if (ladder.first[question] !== undefined) continue
-    const first = [...takesFor(takes, week, question)]
-      .sort((a, b) => a.recordedAt.localeCompare(b.recordedAt))
-      .at(0)
-    if (first !== undefined) marked[question] = first.id
-  }
-  const next =
-    Object.keys(marked).length === 0
-      ? ladder
-      : { ...ladder, first: { ...ladder.first, ...marked } }
-  const firstIds = new Set(Object.values(next.first))
-  return {
-    ladder: next,
-    release: takes
-      .filter(({ id, waits }) => waits === true && firstIds.has(id))
-      .map(({ id }) => id),
-  }
 }

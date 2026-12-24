@@ -3,7 +3,9 @@
  * `@some-ui/rust-rounds`'s `lib/home`, then the
  * weeks home holds (`lib/weeks`, RR13 #2688), which the phone only reads
  * (`exchangeRustRounds`), then what Rust Rounds keeps that goes home for
- * good (`./rust-kept`, RR14 #2689), through the one wiring (`./lanes`).
+ * good (`./rust-kept`, RR14 #2689), then the sittings that may leave the
+ * phone, a few a run (`./sittings-let-go`, LG2), through the one wiring
+ * (`./lanes`).
  *
  * Its record moves with each round taken on this phone, never with one taken
  * from home, and with each week sent, paste kept or card-log sitting. A
@@ -17,19 +19,26 @@
  * kept.
  */
 import { useSyncExternalStore } from "react"
-import { fingerprintOf, fnv1a } from "@some-ui/core-utils"
+import type { HomeExchanged } from "@some-ui/core-utils"
+import { fingerprintOf, fnv1a, inSteps } from "@some-ui/core-utils"
 import { keptGoing, roundsCounts, roundsTaken } from "@some-ui/rust-rounds"
 
 import { onKeptAtOnce, phoneRounds } from "@/lib/rust-rounds"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import { usePairing } from "./index"
-import type { Lane, LaneCounts } from "./lanes"
+import type { LaneKindCounts, LaneOf } from "./lanes"
 import { refusedAgain } from "./refused-again"
 import { exchangeRustRoundsLane, keptCounts } from "./rust-kept"
 import { spansCounts, spansRevision } from "./rust-spans"
 import { heldUnder } from "./sent"
 import { onServes, servesNow } from "./serves-now"
+import {
+  leaveSittings,
+  sittingsLeaving,
+  watchSittings,
+} from "./sittings-let-go"
+import { offersMade } from "./sittings-offer"
 
 /** The counts as one value, so an unchanged record reads as the same snapshot. */
 function countsKey(): string {
@@ -37,9 +46,14 @@ function countsKey(): string {
   return `${onHome}/${refused}/${waiting}`
 }
 
-export const rustRoundsLane: Lane = {
+export const rustRoundsLane: LaneOf<"rust-rounds"> = {
   id: "rust-rounds",
-  exchange: (send, { pairing }) => exchangeRustRoundsLane(send, pairing),
+  exchange: (send, { pairing }) =>
+    // What home lacks first, so the backlog that may leave waits for it.
+    inSteps([
+      (): Promise<HomeExchanged> => exchangeRustRoundsLane(send, pairing),
+      (): Promise<HomeExchanged> => leaveSittings(send, pairing),
+    ]),
   revision: () =>
     fnv1a(
       [
@@ -50,6 +64,10 @@ export const rustRoundsLane: Lane = {
           servesNow() === "fits"
         ).map((item) => `${item.kind}/${item.id}@${fingerprintOf(item.wire)}`),
         spansRevision(),
+        // One home has lost goes again though nothing in it changed (LG2).
+        `offers@${String(offersMade())}`,
+        // More may leave, asked for a few in each run.
+        `leaving@${sittingsLeaving.now()}`,
       ].join("|")
     ),
   // A week sent by points waits for home to serve this build (RR24, C681).
@@ -59,36 +77,45 @@ export const rustRoundsLane: Lane = {
     // The tracker keeping a start or a close (RR26), or an ask of the
     // routine kept (C2563), asks for a run at once.
     const keptNow = onKeptAtOnce(listener)
+    const leaving = sittingsLeaving.subscribe(listener)
+    const sittings = watchSittings()
     // A span home refused goes again under another version of it (RFA1).
     const again = refusedAgain.subscribe(listener)
     return () => {
       rounds()
       serves()
       keptNow()
+      leaving()
+      sittings()
       again()
     }
   },
-  useCounts: (): LaneCounts => {
+  useCounts: (): LaneKindCounts<"rust-rounds"> => {
     const key = useSyncExternalStore(phoneRounds().subscribe, countsKey)
     // Read again whenever a run ends, which is when home's answers land.
     const pairing = usePairing()
     const [onHome = 0, refused = 0, waiting = 0] = key.split("/").map(Number)
+    // One home is too old for yet waits all the same (WOR1).
     const kept = keptCounts(
-      keptGoing(browserLocalStorage, Date.now(), servesNow() === "fits"),
+      keptGoing(browserLocalStorage, Date.now(), true),
       heldUnder(browserLocalStorage, pairing)
     )
     const spans = spansCounts(browserLocalStorage, pairing)
     return {
       held: {
         rounds: onHome,
-        rustWeeks: kept.rustWeeks,
-        rustPastes: kept.rustPastes,
-        roundLog: kept.roundLog,
-        prompts: kept.prompts,
+        ...kept.held,
         workSpans: spans.held,
       },
       refused: { rounds: refused, workSpans: spans.refused },
-      waiting: waiting + kept.waiting + spans.waiting,
+      waiting: {
+        rustRounds: waiting,
+        rustWeekSends: kept.waiting.rustWeeks,
+        rustPastes: kept.waiting.rustPastes,
+        roundLog: kept.waiting.roundLog,
+        prompts: kept.waiting.prompts,
+        workSpans: spans.waiting,
+      },
       hidden: 0,
       pulled: true,
     }

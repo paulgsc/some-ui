@@ -7,25 +7,30 @@
  * state; `useIsMobile` is the real one, reading the test viewport.
  */
 
-import type { JSX } from "react"
+import type { JSX, ReactNode } from "react"
 import { useEffect, useState } from "react"
 import {
   resetViewport,
   setViewport,
   turnViewport,
 } from "@/test-support/viewport"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { seedStop, stopRecord } from "@/test-support/session-stop"
 import type * as Orchestrator from "@/lib/orchestrator"
+import { allStops } from "@/lib/session-stop"
 import type { SessionRecord } from "@/lib/tenant"
 import { LivePlayer } from "@/components/player/live-player"
 
 const lifecycle = { mounts: 0, unmounts: 0 }
-const played = vi.hoisted((): { starts: number; opening: Array<unknown> } => ({
-  starts: 0,
-  opening: [],
-}))
+const played = vi.hoisted(
+  (): { starts: number; ends: number; opening: Array<unknown> } => ({
+    starts: 0,
+    ends: 0,
+    opening: [],
+  })
+)
 const transport = vi.hoisted(() => ({
   pauses: 0,
   resumes: 0,
@@ -39,6 +44,9 @@ vi.mock("@/lib/orchestrator", async () => {
     configure: (): Promise<void> => Promise.resolve(),
     start: (): void => {
       played.starts += 1
+    },
+    stop: (): void => {
+      played.ends += 1
     },
     // Read as the player closes, which leaves the session on both surfaces,
     // and as the reflection drawer opens and closes.
@@ -90,7 +98,18 @@ vi.mock("@/components/player/session-viewport", () => ({
 }))
 
 vi.mock("@/components/player/session-chrome", () => ({
-  SessionChrome: (): JSX.Element => <div data-testid="session-chrome" />,
+  SessionChrome: ({
+    onPlay,
+    onGotToGo,
+  }: {
+    onPlay: () => void
+    onGotToGo: (() => void) | null
+  }): JSX.Element => (
+    <div data-testid="session-chrome">
+      <button onClick={onPlay}>Play</button>
+      {onGotToGo && <button onClick={onGotToGo}>Got to go</button>}
+    </div>
+  ),
 }))
 vi.mock("@/components/player/now-next-strip", () => ({
   NowNextStrip: (): JSX.Element => <div data-testid="now-next" />,
@@ -100,6 +119,9 @@ vi.mock("@/components/player/transport-controls", () => ({
 }))
 vi.mock("@/components/audio/session-audio-notice", () => ({
   SessionAudioNotice: (): null => null,
+}))
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children }: { children: ReactNode }): ReactNode => children,
 }))
 vi.mock("@/lib/tenant", () => ({ useUpdateSession: (): object => ({}) }))
 vi.mock("@/lib/intent", () => ({
@@ -130,6 +152,7 @@ beforeEach(() => {
   lifecycle.mounts = 0
   lifecycle.unmounts = 0
   played.starts = 0
+  played.ends = 0
   played.opening = []
   transport.pauses = 0
   transport.resumes = 0
@@ -186,6 +209,126 @@ describe("LivePlayer asked for the next lesson", () => {
     await vi.waitFor(() => expect(played.starts).toBe(1))
     expect(played.opening.at(-1)).toBe("next")
   })
+})
+
+// SS1: which session the player takes over, whose stops it then keeps.
+describe("LivePlayer and the stops it keeps", () => {
+  it("a finished session played again: no Got to go, and leaving keeps nothing", async () => {
+    setViewport(true)
+    const { unmount } = render(
+      <LivePlayer session={{ ...fixtureSession(), status: "completed" }} />
+    )
+    expect(screen.queryByRole("button", { name: "Got to go" })).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Play" }))
+    await vi.waitFor(() => expect(played.starts).toBe(1))
+    transport.mode = { is_running: true, is_paused: false }
+    unmount()
+    expect(transport.pauses).toBeGreaterThan(0)
+    expect(allStops()).toEqual([])
+  })
+
+  it("a scheduled session: waits for Play, and from then keeps its stops", async () => {
+    setViewport(true)
+    render(
+      <LivePlayer session={{ ...fixtureSession(), status: "scheduled" }} />
+    )
+    await Promise.resolve()
+    expect(played.starts).toBe(0)
+    fireEvent.click(screen.getByRole("button", { name: "Play" }))
+    expect(played.starts).toBe(1)
+    transport.mode = { is_running: true, is_paused: false }
+    fireEvent.click(screen.getByRole("button", { name: "Got to go" }))
+    expect(allStops()).toHaveLength(1)
+    cleanup()
+
+    // Reopened, it offers the pick-up rather than waiting for Play.
+    render(
+      <LivePlayer session={{ ...fixtureSession(), status: "scheduled" }} />
+    )
+    expect(await screen.findByText(/Pick up where you left off/)).toBeDefined()
+  })
+
+  it("a session set back while its player was open: its next Play keeps its stops", async () => {
+    setViewport(true)
+    const session = fixtureSession()
+    const { rerender } = render(
+      <LivePlayer session={{ ...session, status: "completed" }} />
+    )
+    // Read again, it is unfinished: Got to go shows, so it has to work.
+    await act(async () => {
+      await Promise.resolve()
+      rerender(<LivePlayer session={{ ...session, status: "paused" }} />)
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Play" }))
+    expect(played.starts).toBe(1)
+    transport.mode = { is_running: true, is_paused: false }
+    fireEvent.click(screen.getByRole("button", { name: "Got to go" }))
+    expect(allStops()).toHaveLength(1)
+  })
+
+  it.each(["done", "lapsed", "resumed"] as const)(
+    "a finished session scheduled again, its old stop %s: waits for Play, then plays",
+    async (outcome) => {
+      seedStop(stopRecord(0, { sessionId: "session-turn-1", outcome }))
+      setViewport(true)
+      render(
+        <LivePlayer
+          session={{
+            ...fixtureSession(),
+            status: "scheduled",
+            completedAt: new Date().toISOString(),
+          }}
+        />
+      )
+      await act(() => Promise.resolve())
+      expect(played).toMatchObject({ starts: 0, ends: 0 })
+      fireEvent.click(screen.getByRole("button", { name: "Play" }))
+      expect(played).toMatchObject({ starts: 1, ends: 0 })
+    }
+  )
+
+  it.each(["done", "lapsed"] as const)(
+    "a finished session set back to paused, its old stop %s: plays, and doesn't end at once",
+    async (outcome) => {
+      seedStop(stopRecord(0, { sessionId: "session-turn-1", outcome }))
+      setViewport(true)
+      render(
+        <LivePlayer
+          session={{
+            ...fixtureSession(),
+            status: "paused",
+            completedAt: new Date().toISOString(),
+          }}
+        />
+      )
+      await vi.waitFor(() => expect(played.starts).toBe(1))
+      expect(played.ends).toBe(0)
+    }
+  )
+
+  it.each([
+    ["scheduled", undefined],
+    ["scheduled", "2026-01-02T00:00:00.000Z"],
+    ["paused", undefined],
+    ["paused", "2026-01-02T00:00:00.000Z"],
+  ] as const)(
+    "a %s session called done, its close never written (last finished: %s): closes when reopened",
+    async (status, completedAt) => {
+      seedStop(stopRecord(0, { sessionId: "session-turn-1", outcome: "done" }))
+      setViewport(true)
+      render(
+        <LivePlayer
+          session={{
+            ...fixtureSession(),
+            status,
+            ...(completedAt === undefined ? {} : { completedAt }),
+          }}
+        />
+      )
+      await vi.waitFor(() => expect(played.ends).toBe(1))
+      expect(played.starts).toBe(0)
+    }
+  )
 })
 
 // #1870: on a wide window the drawer is the player's own, beside the

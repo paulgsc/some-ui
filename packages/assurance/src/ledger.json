@@ -192,11 +192,11 @@
             "tighter": "lower"
           },
           "verdict": "broken",
-          "conclusion": "Each request has a 30-second limit but the pass has none: at today's constants a full pass may make up to 935 mailbox calls, about 7.8 hours of waiting in the worst case.",
+          "conclusion": "Each request has a 30-second limit but the pass has none: at today's constants a full pass may make up to 936 mailbox calls, about 7.8 hours of waiting in the worst case.",
           "evidence": [
             {
               "class": "derived",
-              "says": "Inbound 7 folders × (10 pages + 20 gets) = 210, outbound 20, the routines' indexes 5 puts (jobs, reflections, call, rust and interview), restore 10 folders × (1 + 50) = 510, archive 15 folders × 10 pages + 20 × (get + archive) = 190: 935 calls, × 30 s = 28,050 s. Filing transcripts, pickups and LeetType logs makes no call; what it files shares outbound's 20, as drama prompts and episode notes do. Archiving lists the folders of reflections, prompts, episode notes, pickups and their answers only once one is due, and restore walks the 10 folders the routine can ask back (paulgsc/some-ui#2178, #2179). The build-journal session's lists of Drive's takes ride brief, sharing inbound's listing and its 20 gets (paulgsc/some-ui#2401). Not counted: the Jobs notice and the Snips pickup that follow in the same turn of the loop.",
+              "says": "Inbound 7 folders × (10 pages + 20 gets) = 210, outbound 20, the routines' indexes 6 puts (jobs, reflections, call, rust, interview and phones), restore 10 folders × (1 + 50) = 510, archive 15 folders × 10 pages + 20 × (get + archive) = 190: 936 calls, × 30 s = 28,080 s. Filing transcripts, pickups and LeetType logs makes no call; what it files shares outbound's 20, as drama prompts and episode notes do. Archiving lists the folders of reflections, prompts, episode notes, pickups and their answers only once one is due, and restore walks the 10 folders the routine can ask back (paulgsc/some-ui#2178, #2179). The build-journal session's lists of Drive's takes ride brief, sharing inbound's listing and its 20 gets (paulgsc/some-ui#2401). Not counted: the Jobs notice and the Snips pickup that follow in the same turn of the loop.",
               "ref": "server:apps/servers/file_host/src/mailbox/pass.rs"
             }
           ],
@@ -222,7 +222,7 @@
           "evidence": [
             {
               "class": "derived",
-              "says": "Hourly while home holds the mailbox's bell, every 15 minutes while it doesn't (mailbox::INTERVAL and mailbox::UNHELD; the owner's decision of 2026-11-10 and C64, paulgsc/server#500), and no two timer or catch-up passes closer than 15 minutes, so a reconnect's catch-up pass waits for that. A pass is 7 folder listings (brief, scene, drama, run, leetype, picked, outcome); with archiving, + 10 wanted listings + 10 archive listings = 27. A bell down all day is 96 passes, 672 requests (2,592 with archiving), the same 96 passes as before the bell. A bell held all day is 24 passes, 168 (648), plus the upgrade request per reconnect. A day is never more than the 96 passes of a bell that is down: a reconnect's catch-up pass comes no sooner than 15 minutes after the last pass (C64), and only a ring or a file filed, which are work, not idle, runs a pass sooner. The bell's ping is auto-responded and costs no request. Filing LeetType logs reads home's database only. Home's index (index) adds no listing: archiving walks every folder but it (ARCHIVES), the routine's backfill rides brief, which a pass lists anyway, and with no files home computes no index. Once it holds some, it puts one only when a file it counts arrives or an open pick lapses (the index's validThrough), never for the day turning alone, so a day with no arrival and no lapse is exactly 2,592; the day a pick lapses adds one put, which is work, not idle (paulgsc/server#509). Written reflections (reflection) add no request either: home puts each when the phone sends it, which is work, never lists its asks (the routine cannot ask one back, apps/mailbox ASKED), and lists its live files only once a reflection it filed has been in the mailbox for 30 days (mailbox::pass::days_live, C2934) and is not yet archived, which it reads from its own tables (mailbox_repo::filed_due), so a pass with nothing to do is still 27 requests (paulgsc/some-ui#2178). Drama prompts (prompt) are the same, by the same tables (mailbox_repo::filed_due, unanswered_archives) (paulgsc/some-ui#2179), and so are a take ready for pickup (pickup) and its answer (picked, by picked_due, once its pickup has gone; paulgsc/server#850). The reflections routine's index (index-reflections-*) adds no listing either: home computes it from its own tables (mailbox_repo::reflections_inputs) after each pass, and puts one only when something it counts arrives or leaves (a scene, drama, written reflection, drama prompt, list of opened lessons, reflection or scene voice note or its transcript) or a moment it carries passes (its validUntil: a group of reflections settling two hours after its newest, a reflection's or prompt's two-day wait for a voice note ending, a batch of lessons leaving the unopened window). Each such moment is owed to a record that arrived, so it adds one put on that pass, which is work, not idle, and a pass with nothing new and no moment passed is still 27 requests (an_idle_pass_makes_twenty_seven_requests_and_none_reaches_the_index; paulgsc/server#509). The build-journal session's lists of the takes Drive holds add no listing either: they live in brief (drive-takes-<stamp>.json), which a pass lists anyway, and home gets one only when a new one is listed, which is work, not idle; archiving already walks brief (paulgsc/some-ui#2401). The Rust Rounds index (index-rust-*) adds no listing: home builds it from its own tables for the newest 4 weeks it holds, makes a week final once past its due, and puts only when a final week's record changes, so an idle pass is still 27 requests.",
+              "says": "Hourly while home holds the mailbox's bell, every 15 minutes while it doesn't (mailbox::INTERVAL and mailbox::UNHELD; the owner's decision of 2026-11-10 and C64, paulgsc/server#500), and no two timer or catch-up passes closer than 15 minutes, so a reconnect's catch-up pass waits for that. A pass is 7 folder listings (brief, scene, drama, run, leetype, picked, outcome); with archiving, + 10 wanted listings + 10 archive listings = 27. A bell down all day is 96 passes, 672 requests (2,592 with archiving), the same 96 passes as before the bell. A bell held all day is 24 passes, 168 (648), plus the upgrade request per reconnect. A day is never more than the 96 passes of a bell that is down: a reconnect's catch-up pass comes no sooner than 15 minutes after the last pass (C64), and only a ring or a file filed, which are work, not idle, runs a pass sooner. The bell's ping is auto-responded and costs no request. Filing LeetType logs reads home's database only. Home's index (index) adds no listing: archiving walks every folder but it (ARCHIVES), the routine's backfill rides brief, which a pass lists anyway, and with no files home computes no index. Once it holds some, it puts one only when a file it counts arrives or an open pick lapses (the index's validThrough), never for the day turning alone, so a day with no arrival and no lapse is exactly 2,592; the day a pick lapses adds one put, which is work, not idle (paulgsc/server#509). Written reflections (reflection) add no request either: home puts each when the phone sends it, which is work, never lists its asks (the routine cannot ask one back, apps/mailbox ASKED), and lists its live files only once a reflection it filed has been in the mailbox for 30 days (mailbox::pass::days_live, C2934) and is not yet archived, which it reads from its own tables (mailbox_repo::filed_due), so a pass with nothing to do is still 27 requests (paulgsc/some-ui#2178). Drama prompts (prompt) are the same, by the same tables (mailbox_repo::filed_due, unanswered_archives) (paulgsc/some-ui#2179), and so are a take ready for pickup (pickup) and its answer (picked, by picked_due, once its pickup has gone; paulgsc/server#850). The reflections routine's index (index-reflections-*) adds no listing either: home computes it from its own tables (mailbox_repo::reflections_inputs) after each pass, and puts one only when something it counts arrives or leaves (a scene, drama, written reflection, drama prompt, list of opened lessons, reflection or scene voice note or its transcript) or a moment it carries passes (its validUntil: a group of reflections settling two hours after its newest, a reflection's or prompt's two-day wait for a voice note ending, a batch of lessons leaving the unopened window). Each such moment is owed to a record that arrived, so it adds one put on that pass, which is work, not idle, and a pass with nothing new and no moment passed is still 27 requests (an_idle_pass_makes_twenty_seven_requests_and_none_reaches_the_index; paulgsc/server#509). The build-journal session's lists of the takes Drive holds add no listing either: they live in brief (drive-takes-<stamp>.json), which a pass lists anyway, and home gets one only when a new one is listed, which is work, not idle; archiving already walks brief (paulgsc/some-ui#2401). The Rust Rounds index (index-rust-*) adds no listing: home builds it from its own tables for the newest 4 weeks it holds, makes a week final once past its due, and puts only when a final week's record changes, so an idle pass is still 27 requests. The phones' index (index-phones-*) adds no listing: home builds it from its own tables and puts one only when a phone's build, a count of recordings, the list of phones or home's own version changes, or once after home restarts, which is work, not idle (paulgsc/server#1724), so an idle pass is still 27 requests.",
               "ref": "server:apps/servers/file_host/src/mailbox/pass.rs"
             }
           ],
@@ -373,7 +373,7 @@
           "requirement": "While file_host answers Prometheus, home stamps, for each of the four kinds, since when the oldest one still waiting has waited: a take from the move that made it ready; a reflection or a next-scene ask from when the mailbox took it, or from when home had heard its voice notes or stopped waiting for them; a Rust Rounds ask from the latest of when it was due, when the mailbox took it and when home had heard the take it is about. One answered waits no more, nor does a take that was moved on, set aside or made an idea's answer; one of the last three counts only while the mailbox holds it. An alert fires for about an hour once any is three days old, when none was in the week before, and for an hour every Monday while any is. The first reaches the owner within 20 minutes of the three days, Prometheus's 15 s evaluation and Grafana's 1 min check included. A file_host that stops answering is FileHostDown's to report.",
           "bound": { "value": 260400, "unit": "seconds", "tighter": "lower" },
           "verdict": "holds",
-          "conclusion": "While home's server runs, Slack tells you within minutes once something you sent has waited three days, and again on Mondays while any does, whether a run passed it over or it is far back in a long queue; a take counts even if it never reached the mailbox. It names the kind, never the thing. Another that gets there in the same week waits for the Monday, and isn't told of if it is answered before then; the first waits for it too if Grafana was down for its hour. A note on an episode isn't covered: the routine files it as an issue and home is never told.",
+          "conclusion": "While home's server runs, Slack tells you within minutes once something you sent has waited three days, and again on Mondays while any does, whether a run passed it over or it is far back in a long queue; a take counts even if it never reached the mailbox. It names the kind, never the thing. Another that gets there in the same week waits for the Monday, and isn't told of if it is answered before then; the first waits for it too if Grafana was down for its hour. A reflection you only said is counted too, from the release of home's server that lists those (paulgsc/some-ui#4415), unless home heard no words in it; the claim above still speaks only of those you wrote. A note on an episode isn't covered: the routine files it as an issue and home is never told.",
           "evidence": [
             {
               "class": "measured",
@@ -5445,6 +5445,10 @@
       "why": "Mood events in and out; each write answers with what it kept."
     },
     {
+      "module": "phone",
+      "why": "A paired phone tells home how it is running (some-ui#4345): each write answers with whether home kept it, written over the one before."
+    },
+    {
       "module": "phrases",
       "why": "Looks a hunch's words up in home's meaning index (KP4, paulgsc/server#1261); the answer is the outcome: the phrases that do it, or that home kept the hunch in the same request."
     },
@@ -5665,19 +5669,19 @@
     {
       "store": "phone:interview-week-drafts",
       "class": "record",
-      "growth": "bounded per week: one draft of the interview week's bundle by week id (the cards left for later, and any take Send let go that its record doesn't name), written over freely, since nothing in it has left the phone; one a week (`some-ui:interview-week.drafts`).",
+      "growth": "bounded per week: one draft of the interview week's bundle by week id (the cards left for later, and any take let go that its record doesn't name), written over freely, since nothing in it has left the phone; one a week (`some-ui:interview-week.drafts`).",
       "family": "what-is-kept"
     },
     {
       "store": "phone:interview-week-sent",
       "class": "record",
-      "growth": "Per send of an interview week from the phone (IW5, #2936): when, each question's and card's take id, and those not said; only grows (a change that drops or rewrites one is refused); a week stays open until its deadline and can be sent again, so a few a week, no cap; the phone keeps every send, and only each week's latest goes home, joined with home's draft of the week first (`PUT /interview-weeks/:id/sent`, `lib/home-link/week-sends`, WJ1); the joined send is kept too, one more only when another phone's changed it, none once the week has closed (`some-ui:interview-week.sent`).",
+      "growth": "Per send of an interview week from the phone, one made as each take goes (IW5, #2936; IW20, #3305): when, each question's and card's take id, and those not said; only grows (a change that drops or rewrites one is refused); a week stays open until its deadline and each take said until then adds one, about 1 KB each, so ten to thirty a week, no cap; the phone keeps every send, and only each week's latest goes home, joined with home's draft of the week first (`PUT /interview-weeks/:id/sent`, `lib/home-link/week-sends`, WJ1); the joined send is kept too, one more only when another phone's changed it, none once the week has closed (`some-ui:interview-week.sent`).",
       "family": "what-is-kept"
     },
     {
       "store": "phone:interview-week-takes",
       "class": "record",
-      "growth": "Per take on an interview week's question or read (IW5, up to three minutes at 32 kbps, ~720 KB; C735): one current take a card, waiting on the phone until the week is sent (`send: on-confirm`), then going home as an interview voice note (IW1); a card said again after a send keeps the take sent, set apart, beside the new one, so a card can hold a few; a take let go before it is sent is deleted for good; its audio leaves the phone once home holds it, open week or closed, and once home says it let go of its own recording as the week closed (IA2) (LG1, C2920; some-ui#4276), the take staying listed and playing from home while home has it; no count of its own (max = +Infinity), so takes home does not hold yet grow until the device's measured room (withRoom, the 25 MiB pool) refuses one; none is evicted to make room (`some-ui:interview-week.takes`, `some-ui.interview-week-takes`).",
+      "growth": "Per take on an interview week's question or read (IW5, up to three minutes at 32 kbps, ~720 KB; C735): one current take a card, going home as an interview voice note (IW1) once its page is left (IW20, #3305; `send: on-confirm`, let go by the send made for it), and deleted for good only by Delete before then; a card said again keeps the earlier take, set apart, beside the new one, so a card can hold a few; its audio leaves the phone once home holds it, open week or closed, and once home says it let go of its own recording as the week closed (IA2) (LG1, C2920; some-ui#4276), the take staying listed and playing from home while home has it; no count of its own (max = +Infinity), so takes home does not hold yet grow until the device's measured room (withRoom, the 25 MiB pool) refuses one; none is evicted to make room (`some-ui:interview-week.takes`, `some-ui.interview-week-takes`).",
       "family": "what-is-kept"
     },
     {
@@ -5750,8 +5754,8 @@
     {
       "store": "phone:round-log-home-copy",
       "class": "cache",
-      "growth": "bounded: the sittings of Rust Rounds' cards home holds from other phones (HOME-STATE HS4, some-ui#4050; lib/home-link/round-log-copy over lib/home-link/home-copy, localStorage some-ui:rust-rounds.home-copy), never one this phone played, each at its last revision (GET /rust-round-log/sessions/:id); at most 512 KiB of JSON (`COPIES.roundLog`), the sittings started longest ago let go past it, and about 110 bytes for each sitting read.",
-      "horizon": "grows by what home gives until the byte bound; what it lets go stays on home and on the phone that played it; gone whole when anything else the phone keeps has no other room",
+      "growth": "bounded: the sittings of Rust Rounds' cards home holds from other phones, and this phone's own once they leave its log (HOME-STATE HS4, some-ui#4050; HS8, some-ui#4277; lib/home-link/round-log-copy over lib/home-link/home-copy, localStorage some-ui:rust-rounds.home-copy), never one still in this phone's log, each at its last revision (GET /rust-round-log/sessions/:id); at most 512 KiB of JSON (`COPIES.roundLog`), the sittings started longest ago let go past it, and about 110 bytes for each sitting read, or 50 for one of this phone's own taken in as it left.",
+      "horizon": "grows by what home gives until the byte bound; what it lets go stays on home, and on another phone that played it until it leaves that phone's log too; gone whole when anything else the phone keeps has no other room",
       "family": "what-is-kept"
     },
     {
@@ -5773,6 +5777,13 @@
       "class": "record",
       "growth": "one small entry for each item the owner removed from Korean's shelf by hand that home hasn't answered for yet (lib/home-link/shelf-removals, localStorage some-ui.home.shelf-removed.v1), and until home's list is read again after.",
       "horizon": "an entry leaves once home has removed the item, or no longer holds what was removed, and its list has been read since; one made under an earlier pairing goes with the next change here",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:round-played-home-copy",
+      "class": "cache",
+      "growth": "bounded: what home says was played of Rust Rounds' cards over every sitting it holds (HOME-STATE HS8, some-ui#4277; lib/home-link/round-played-copy over lib/home-link/home-copy, localStorage some-ui:rust-rounds.home-played): when each card was last played and the names of the notes and pastes the log has, never a sitting (GET /rust-round-log/played); at most 1 MiB of JSON (`COPIES.roundPlayed`), about 2,400 sittings with ten notes each; past it the names go first, which the native log hears, and then the cards played longest ago, which the menu says too.",
+      "horizon": "each answer of home's replaces the one before; gone whole when anything else the phone keeps has no other room, and read whole again at the next open; what it lets go stays on home",
       "family": "what-is-kept"
     },
     {
@@ -5980,7 +5991,14 @@
     {
       "store": "phone:rust-rounds-log",
       "class": "record",
-      "growth": "Per card played in Rust Rounds: one event (pick, note id, rustc's recorded run as printed, up to ~4 KB), per pin, and per error pasted from the desk (the text as pasted and a note id, RR4c); append-only, nothing logged is rewritten; each sitting goes home as it is kept and again as it grows (RR14, #2689, `lib/kept-home`), and the phone keeps its own copy; no cap (`some-ui:rust-rounds.log`).",
+      "growth": "Per card played in Rust Rounds: one event (pick, note id, rustc's recorded run as printed, up to ~4 KB), per pin, and per error pasted from the desk (the text as pasted and a note id, RR4c); append-only, nothing logged is rewritten; each sitting goes home as it is kept and again as it grows (RR14, #2689, `lib/kept-home`), and leaves the phone once home, asked again as it leaves, holds it as it is and nothing more of it is to come (at most 20 a run; LG2, `apps/www/src/lib/home-link/sittings-let-go`; HS8, some-ui#4277), into the phone's bounded copy of home's (`phone:round-log-home-copy`); what home doesn't hold never leaves, and has no cap (`some-ui:rust-rounds.log`).",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:rust-rounds-let-go",
+      "class": "cache",
+      "growth": "bounded: for each home the sittings of Rust Rounds' cards have left this phone for, the pairing and the id of one of them (HOME-STATE HS8, some-ui#4277; LG2, localStorage some-ui:rust-rounds.let-go), so a phone unpaired or paired with another home says some of what was played is elsewhere; about 80 bytes a home.",
+      "horizon": "one entry for each home paired with while a sitting left, folded into one when home's list says two pairings were the same home",
       "family": "what-is-kept"
     },
     {
@@ -6449,6 +6467,13 @@
       "growth": "bounded: at most MAX_LEASES_PER_SUBJECT = 16 contexts per subject; a renewal upserts observed_at, a 17th context trims the oldest.",
       "horizon": "no time horizon (freshness is computed at read); trimmed to the 16 newest contexts per subject by PresenceLeaseRepository::observe",
       "family": "study-nudge"
+    },
+    {
+      "store": "server:phone_running",
+      "class": "telemetry",
+      "growth": "bounded: one row per paired phone, at most MAX_PHONES_PER_SUBJECT = 16 per account (some-ui#4345): how the phone is running, as it last told home by PUT /phone/running. A few hundred bytes (the app's build and when it was made, names and numbers), at most BODY_CEILING = 32 KiB, written over by the phone's next report, and the UTC day it last changed; never a word, id or title of a record.",
+      "horizon": "leaves with its pairing, however that ends, and with the account",
+      "family": "what-is-kept"
     },
     {
       "store": "server:push_subscriptions",
@@ -8703,7 +8728,7 @@
         },
         {
           "id": "copy",
-          "name": "A kind's copy of home's: what this phone lacks, a page at a time from where the last read left off (a doc whole, each time), one read at a time and only in front, within its bytes. The work tracker's weeks are kept whole instead, as its lane's run reads them (work-weeks-copy). Ours.",
+          "name": "A kind's copy of home's: what this phone lacks, a page at a time from where the last read left off (a doc whole, each time), one read at a time and only in front, within its bytes. The work tracker's weeks are kept whole instead, as its lane's run reads them (work-weeks-copy), and what was played of Rust Rounds' cards is read whole each time, home's one answer over every sitting, this phone's own included, and kept within its bytes (round-played-copy). Ours.",
           "owner": "ours",
           "on": "phone",
           "paths": [
@@ -8714,6 +8739,7 @@
             "some-ui:apps/www/src/lib/clock/home-records.ts",
             "some-ui:apps/www/src/lib/home-link/leetype-copy.ts",
             "some-ui:apps/www/src/lib/home-link/round-log-copy.ts",
+            "some-ui:apps/www/src/lib/home-link/round-played-copy.ts",
             "some-ui:apps/www/src/lib/home-link/work-weeks-copy.ts",
             "some-ui:apps/www/src/lib/study-sessions/home.ts",
             "some-ui:apps/www/src/lib/shelf-home/index.ts",
@@ -8729,6 +8755,19 @@
           "paths": [
             "some-ui:apps/www/src/lib/home-link/home-read.ts",
             "some-ui:apps/www/src/lib/home-link/logs-read.ts"
+          ]
+        },
+        {
+          "id": "moved",
+          "name": "The watch for what another phone just wrote to home (HS8, some-ui#4277): one socket while a screen that shows Clock (the foyer among them) or the study sessions (Practice Home among them) is open and in front, which says the routes written and nothing of the records; the screen then reads its kind again, at most once each 5 seconds. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/home-link/moved.ts",
+            "some-ui:apps/www/src/lib/home-link/moved-machine.ts",
+            "some-ui:apps/www/src/lib/home-link/kinds-written.ts",
+            "some-ui:apps/www/src/lib/home-link/socket-machine.ts",
+            "some-ui:apps/www/src/lib/home-link/socket-runtime.ts"
           ]
         }
       ],

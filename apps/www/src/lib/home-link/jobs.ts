@@ -9,12 +9,18 @@
  *
  * After the record, synced or not, the interview week runs in the same lane
  * (`./interview`, IW5): its weeks come from home, and each week sent goes
- * home. A week sent moves the record; it goes at the lane's next run.
+ * home. A take kept for one moves the record, and asks for a run at once
+ * (IW20): what home has by the deadline is what counts.
  */
 import { useSyncExternalStore } from "react"
 import type { HomeExchanged } from "@some-ui/core-utils"
 import { fingerprintOf, fnv1a } from "@some-ui/core-utils"
 
+import {
+  interviewDesk,
+  interviewsToGo,
+  interviewsWaiting,
+} from "@/lib/interview-week"
 import { interviewGoing } from "@/lib/interview-week/home"
 import { phoneJobs } from "@/lib/jobs"
 import type { OutgoingFile } from "@/lib/jobs/files"
@@ -29,7 +35,7 @@ import { browserLocalStorage } from "@/lib/tenant/storage"
 import { homeVersion } from "./home-version"
 import { homeLink, usePairing } from "./index"
 import { exchangeJobsLane, interviewCounts } from "./interview"
-import type { Lane, LaneCounts } from "./lanes"
+import type { LaneKindCounts, LaneOf } from "./lanes"
 import { heldUnder } from "./sent"
 import { onHomeVersion } from "./serves-now"
 import type { NotAnswered } from "./while-busy"
@@ -68,13 +74,13 @@ export function jobsFiles(): ReadonlyArray<OutgoingFile> {
   return built.files
 }
 
-export const jobsLane: Lane = {
+export const jobsLane: LaneOf<"jobs"> = {
   id: "jobs",
   exchange: (send, { pairing }) => exchangeJobsLane(send, pairing),
   // The log's length doubled, so a notice filing coming owed or settling
   // never lands on the value of another log length; then each interview
-  // week's send going, as it is, what home refused going again, and each
-  // file owed the morning run.
+  // week's send going, as it is, each week with a take a run would let go, what home
+  // refused going again, and each file owed the morning run.
   revision: () => {
     const { state } = phoneJobs().getSnapshot()
     const log =
@@ -92,30 +98,37 @@ export const jobsLane: Lane = {
         ...interviewGoing(browserLocalStorage, Date.now()).map(
           (item) => `${item.id}@${fingerprintOf(item.wire)}`
         ),
+        ...interviewsWaiting(),
       ].join("|")
     )
   },
   subscribe: (listener) => {
     const jobs = phoneJobs().subscribe(listener)
+    const takes = interviewDesk.phone().takes.subscribe(listener)
     const version = homeVersion()
     if (version !== null) homeIs(version)
     // A listener of its own, so another watch leaving takes only its own.
     const heard = onHomeVersion((now) => {
       homeIs(now)
     })
-    return () => {
+    return (): void => {
       jobs()
+      takes()
       heard()
     }
   },
-  useCounts: (): LaneCounts => {
+  useCounts: (): LaneKindCounts<"jobs"> => {
     const jobs = phoneJobs()
     const { state } = useSyncExternalStore(jobs.subscribe, jobs.getSnapshot)
+    // A take kept or let go moves which weeks wait.
+    const { takes } = interviewDesk.phone()
+    useSyncExternalStore(takes.subscribe, takes.getSnapshot)
     // Read again whenever a run ends, which is when home's answers land.
     const pairing = usePairing()
     const interview = interviewCounts(
       interviewGoing(browserLocalStorage, Date.now()),
-      heldUnder(browserLocalStorage, pairing)
+      heldUnder(browserLocalStorage, pairing),
+      interviewsToGo()
     )
     const files = filesCounts(state, jobsFiles())
     return {
@@ -127,7 +140,10 @@ export const jobsLane: Lane = {
         jobFiles: files.held,
       },
       refused: { jobs: state.home.refused.length, jobFiles: files.refused },
-      waiting: homeOutbox(state).length + files.waiting + interview.waiting,
+      waiting: {
+        jobs: homeOutbox(state).length + files.waiting,
+        interviewWeekSends: interview.waiting,
+      },
       hidden: 0,
       pulled: true,
     }

@@ -39,6 +39,8 @@ export type Until =
   | "paired"
   /** Its Send. */
   | "sent"
+  /** Its page being left, which sends it on its own (IW20). */
+  | "left"
   /** Home running a version that keeps this kind. */
   | "newer-home"
 
@@ -146,6 +148,7 @@ const KEEPS_WORDS: Readonly<Record<Keeps, string>> = {
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {
   paired: "It goes home once this phone is paired with home.",
   sent: "It goes home once you send it.",
+  left: "It goes home once you leave its page.",
   "newer-home": "It goes home once home runs a newer version.",
 }
 

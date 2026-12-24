@@ -373,6 +373,11 @@ describe("burn-ins through the step cache", () => {
       caption({ layout: "sideline-talk", layouts: ["sideline-talk"] })
     )
     expect(drawn).toHaveLength(3)
+    // One held on from the scene before starts part way through itself.
+    await cached.recordBurnIn?.(caption({ fromMs: 4000 }))
+    expect(drawn).toHaveLength(4)
+    await cached.recordBurnIn?.(caption({ fromMs: 9000 }))
+    expect(drawn).toHaveLength(5)
   })
 
   it("draws a composition once for its inputs, again when one changes (HYPER2)", async () => {

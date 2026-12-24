@@ -28,7 +28,8 @@
  *   still shows it.
  *
  * Asked of home each time a study screen opens or the app comes back to the
- * front (`refreshHomeSessions`), and kept on the phone, so a screen opened
+ * front, and while one is open as home tells of another phone's write
+ * (`refreshHomeSessions`), and kept on the phone, so a screen opened
  * away from home shows what home last gave. The send, the clear and the
  * export read the phone's own store, never this.
  *
@@ -49,11 +50,11 @@
  *   (paulgsc/server#630), or under a pairing whose memory of what was sent
  *   is gone, shows again, as another phone's; so does one let go unfinished
  *   and then finished on the web, or on another phone set up from the same
- *   backup. One left part-way here and let go so, then finished on the web,
- *   can read here as cut short, from this phone's note of that stop:
- *   Practice Home says where it was left, and its page says its time as
- *   banked. A finished session changed on the web shows as changed on the
- *   phone that didn't make it only; one finished again there does too,
+ *   backup. One left part-way here and let go so, then finished on the web
+ *   with the time it had at that stop, or no time said, can read here as cut
+ *   short, from this phone's note of the stop: Practice Home says where it was
+ *   left, and its page says its time as banked. A finished session changed on
+ *   the web shows as changed on the phone that didn't make it only; one finished again there does too,
  *   but where home's copy has another id, and then it shows beside this
  *   phone's own. Of a session finished on two phones, neither
  *   finish shows on the one that let its own go: what it sent doesn't say
