@@ -1383,12 +1383,17 @@
           "claim": "What the game feed keeps grows by a model the owner chose.",
           "requirement": "The bytes kept per followed game and per week are stated and bounded by a model the owner decided, and the play log is never traded for space.",
           "verdict": "unproven",
-          "conclusion": "Since server#555, each distinct answer ESPN gives is kept once and every fetch keeps only a small row naming it, with nothing deleted and no cap on the games followed, as the owner chose; how many distinct bodies a real Sunday leaves is not measured yet.",
+          "conclusion": "Since server#555, each distinct answer ESPN gives is kept once and every fetch keeps only a small row naming it, and, from the first release that carries server#1689, each summary answered with a 200 at least one more of about 100 bytes for what it said. Nothing is deleted yet and no cap is put on the games followed, as the owner chose on 2026-10-28; on 2026-12-23 they asked for the full answers to go but for what their bites need (server#1668), and nothing does that yet. How many distinct bodies a real Sunday leaves is not measured yet.",
           "evidence": [
             {
               "class": "structural",
               "says": "game_feed_body keeps each distinct body once by its SHA-256, written with INSERT OR IGNORE and refusing UPDATE and DELETE; a response row keeps the hash and size only.",
               "ref": "server:migrations/20261029000200_store_each_game_feed_body_once.up.sql"
+            },
+            {
+              "class": "structural",
+              "says": "game_feed_state keeps one row per summary kept with a 200, and one more each time the version of the reading is raised while the summary is held; it refuses UPDATE and DELETE, and its 64 MiB ceiling is KP12's to tell.",
+              "ref": "server:migrations/20261224000100_create_game_feed_state.up.sql"
             },
             {
               "class": "derived",
@@ -1397,8 +1402,8 @@
             },
             {
               "class": "unknown",
-              "says": "The ratio of response rows to bodies on a real Sunday, and their bytes from storage_sample, are not read yet: the feed was off. Home follows games by default once the game feed's switch ships, so they are measurable from the first Sunday after it deploys.",
-              "ref": "server:docs/storage.md"
+              "says": "On 2026-12-23 home had kept about 56,000 answers, some 18 GB stored after keeping each body once (server#1668). At about 380 KB a summary that is near what every answer would take, so it may save little; how many bodies were distinct is not read yet.",
+              "ref": "server:apps/servers/file_host/docs/game-feed.md"
             }
           ],
           "tracked": "server#534",
@@ -2454,8 +2459,8 @@
             "unit": "seconds",
             "tighter": "lower"
           },
-          "verdict": "broken",
-          "conclusion": "As read on 2026-12-23, home had measured no day since a last sample around the start of 2026-12-13 (UTC): the measuring read every page of the database, and the game feed's table outgrew its 5-minute limit. Home no longer reads that table to measure it (server#1665; on home by 2026-12-24, in release 402), and whether a day has been measured since is not read yet. No alert says that days are missing: Slack names only the part of the server that logged an error, and the STORAGE dashboard shows the time since the last set to whoever looks.",
+          "verdict": "unproven",
+          "conclusion": "Both halves are in home's code; whether home measures every day again is not read yet. As read on 2026-12-23, it had measured no day since a last sample around the start of 2026-12-13 (UTC): the measuring read every page of the database, and the game feed's table outgrew its 5-minute limit. Home no longer reads that table to measure it (server#1665; on home by 2026-12-24, in release 402), but how long the rest takes on home's disk is not timed. The alert merged on 2026-12-24 (server#1677) and works on home from the first release that carries it. Until then Slack names only the part of the server that logged an error, and the STORAGE dashboard shows the time since the last set to whoever looks.",
           "evidence": [
             {
               "class": "measured",
@@ -2469,24 +2474,24 @@
             },
             {
               "class": "structural",
-              "says": "The alert on logged errors names the part of the server that logged one, not that a day went unmeasured.",
-              "ref": "server:infra/grafana/provisioning/alerting/file-host-errors.yml"
-            },
-            {
-              "class": "structural",
-              "says": "No rule reads the age of the newest set, or whether the last check failed.",
+              "says": "StorageSampleStale fires once the newest set has been over 50 hours old for an hour, and until a day is measured. Tests hold it through two restarts of 10 minutes, end it when a day is measured, and keep it quiet for a machine that slept through a day and measures as it wakes.",
               "ref": "server:infra/prometheus/rules/home.yml"
             },
             {
               "class": "structural",
-              "says": "The STORAGE dashboard shows the time since the last set, and whether the last check failed.",
+              "says": "A pass that runs past its limit, is stopped or can't write stores nothing, and the largest table is worked out without being read (tested).",
+              "ref": "server:apps/servers/file_host/src/storage.rs"
+            },
+            {
+              "class": "structural",
+              "says": "The STORAGE dashboard shows the time since the last set, and whether the last check failed, and draws no table size, growth or runway from a set over 50 hours old.",
               "ref": "server:infra/grafana/dashboards/lib/storage-panels.libsonnet"
             }
           ],
           "tracked": "server#1665",
           "watch": {
-            "by": "dashboard",
-            "ref": "server:infra/grafana/dashboards/storage.jsonnet"
+            "by": "alert",
+            "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
           },
           "amendments": []
         },
@@ -2497,17 +2502,27 @@
           "claim": "A table that states a size it is meant to stay under tells me when it passes that size, and nothing is deleted for it.",
           "requirement": "A table's ceiling, where it has one, is a size in bytes stated in home's code (storage::CEILINGS); a cap on rows, or on one account's records, is not one. When the day's measuring finds a table past its ceiling, and while home's server answers Prometheus, an alert, tested by promtool, names it in Slack for about an hour, and again for the hour from 17:00 UTC each Monday while it is still past. One found past at a later measuring, within a week of another being past, is first told on a Monday, the next one home is on for at that hour, and so is one that goes back under and past again within the week. Either ends early if a measuring finds the table back under, or its ceiling is raised; the hour ending does not say so. It never stands all along, which would spend SR1's 7.2 hours a month. It never deletes anything: what to do is the owner's to say. It is heard at the next measuring, so a table can pass by about a day's growth first. While no day is measured, a table already past is still told on Mondays, and one that passes meanwhile is not told until a day is measured. A restart, or an outage of less than about a week, is not told as new; a longer one is, once home is back. One newly found past as home comes back is told then, if none was in the week before. A server that stops answering is FileHostDown's to tell. A table that states no ceiling is not covered, and nothing says so.",
           "verdict": "unproven",
-          "conclusion": "No table has a ceiling in home's code yet, and nothing would compare one with the table's measured size. The voice notes' \"about 20 GB\" is a plan in a migration's comment, which nothing checks. The first ceiling, for a small table of what each saved game summary said, is in review with the alert (server#1689). Every other table stays without one until it is given its own. As read on 2026-12-23, home had also measured no day since about the start of 2026-12-13 (UTC): a fix is merged (server#1665), and until a day is measured with it, a table that passes its ceiling would not be told.",
+          "conclusion": "One table has a ceiling: game_feed_state, which keeps a small row of what each saved game summary said, at 64 MiB. It was expected to start at about 6 MB. Every other table stays without one until it is given its own; the voice notes' \"about 20 GB\" is a plan in a migration's comment, which nothing checks. The alert is in home's code with its tests, and one state is open: home exports the stored sizes again only when its first check after a restart ends, so one that takes over 15 minutes breaks off an hour of telling while the table is still past. How long that check takes on home is not timed. On home the alert works from the first release that carries it (server#1689, merged on 2026-12-24), once home has measured a day on that release: as read on 2026-12-23, home had measured no day since about the start of 2026-12-13 (UTC), and no day measured with the fix (server#1665) has been read yet. That days go unmeasured is KP11's to tell.",
           "evidence": [
             {
               "class": "structural",
-              "says": "Home exports each table's size, as of the newest day it measured, by the table's name; no size a table is meant to stay under is stated or exported beside it.",
-              "ref": "server:apps/servers/file_host/src/metrics/storage.rs"
+              "says": "storage::CEILINGS names each table that has a ceiling and its size, today only game_feed_state at 64 MiB; home exports it as the server starts, beside each table's size as of the newest day it measured.",
+              "ref": "server:apps/servers/file_host/src/storage.rs"
             },
             {
               "class": "structural",
-              "says": "No rule reads a table's size.",
+              "says": "StorageTablePastCeiling compares the two by the table's name and tells for about an hour when one is first found past, then for the hour from 17:00 UTC on Mondays while it is. Its tests cover a restart of 10 minutes, outages under and over a week, a second table in the week, one back under and past again, and a raised ceiling.",
               "ref": "server:infra/prometheus/rules/home.yml"
+            },
+            {
+              "class": "structural",
+              "says": "Read from the code, with no test of its own: the running server exports the ceilings as it starts, and after every check, failed ones too, the newest stored sizes again, which is why a table already past is still told on Mondays while no day is measured.",
+              "ref": "server:apps/servers/file_host/src/storage.rs"
+            },
+            {
+              "class": "structural",
+              "says": "Nothing is deleted for it: game_feed_state refuses a delete, and the alert only sends words.",
+              "ref": "server:migrations/20261224000100_create_game_feed_state.up.sql"
             },
             {
               "class": "measured",
@@ -2520,12 +2535,12 @@
               "ref": "https://github.com/paulgsc/server/issues/1668"
             }
           ],
-          "tracked": "server#1668",
           "watch": {
-            "by": "dashboard",
-            "ref": "server:infra/grafana/dashboards/storage.jsonnet"
+            "by": "alert",
+            "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
           },
-          "amendments": []
+          "amendments": [],
+          "tracked": "server#1668"
         }
       ]
     },
