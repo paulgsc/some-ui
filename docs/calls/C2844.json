@@ -1,0 +1,22 @@
+{
+  "id": "C2844",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/topik/src/lib/topik/adapter/read-aloud-home/index.ts",
+    "some-ui:packages/ui/topik/src/lib/topik/read-aloud/tally/index.ts",
+    "some-ui:apps/www/src/lib/home-link/korean-record.ts"
+  ],
+  "chose": "How read aloud's paces and sentence tally are one on both phones (HS3, #4050). The phone reads home's once each time the app comes to the front and joins them with its own: of one sentence, the earliest and latest showing and the higher of each count; of one word, the pace that ran more. A sentence read on one phone is \"Seen before\" on the other. Read on both with neither having heard of the other, the two counts come to the higher and not their sum: a count is never too high, and can be too low. Clearing what is kept about sentences clears it on the other phone too, and the question says so. What the other phone knew of those sentences goes home first, as it kept them, and only then is cleared there; one home refuses for good is reported and goes with the clear. Home is told when the clear was made and keeps every row it had; a clear made with no home is told to the one the phone is next paired with. What was cleared before this version was never told to home, so it can show again once after the update, until it is cleared again. A word whose pace went because its set was picked again starts over on both.",
+  "options": [
+    "Join each row at the higher count (chosen)",
+    "Keep each phone's rows apart on home and add them up, which needs a name for each phone that home's record doesn't have",
+    "Clear on the phone it was asked on alone, home's rows coming back at the next read"
+  ],
+  "gray": "No earlier decision says what two counts of one sentence come to, nor whether Clear reaches the other phone. The owner would notice both. How far Clear reaches is Claude's own choice: the owner was asked only about removing a saved lesson or round (C2842), and told then that practice history wouldn't be touched, so that answer doesn't settle this and may point the other way.",
+  "undo": "Record a call that moves this one; drop joinKorean from Practice's lane, and each phone reads its own again. What was joined stays, and home still has every earlier row.",
+  "refs": [
+    "#4050",
+    "#4218"
+  ]
+}

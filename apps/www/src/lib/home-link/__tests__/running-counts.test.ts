@@ -149,6 +149,39 @@ describe("what waits on this phone, by kind", () => {
     )
   })
 
+  it("counts a sentence a run holds back until home's are read, and never as none where it can't be read", async () => {
+    localStorage.setItem(
+      "topik:read-aloud-tally",
+      JSON.stringify({
+        version: 1,
+        rows: {
+          "s:1": {
+            first: "2026-12-20T09:00:00.000Z",
+            last: "2026-12-21T09:00:00.000Z",
+            shown: 4,
+            read: 2,
+          },
+        },
+      })
+    )
+    const { runningCounts } = await import("@/lib/home-link/running-counts")
+    const { koreanGoing } = await import("@/lib/home-link/going")
+    // Home hasn't been read, as after it failed to answer: nothing is sent.
+    expect((await koreanGoing("p", localStorage)).going).toEqual([])
+    const held = await runningCounts(PAIRED)
+    expect(held.waiting.korean).toBe(1)
+    expect(held.uncounted).not.toContain("korean")
+    vi.doMock("@some-ui/topik", () => {
+      throw new Error("won't load")
+    })
+    try {
+      expect((await koreanGoing("p", localStorage)).unread).toBe(true)
+      expect((await runningCounts(PAIRED)).uncounted).toContain("korean")
+    } finally {
+      vi.doUnmock("@some-ui/topik")
+    }
+  })
+
   it("counts what waits for home to serve this build", async () => {
     const { roundAsks } = await import("@some-ui/rust-rounds")
     const { runningCounts } = await import("@/lib/home-link/running-counts")

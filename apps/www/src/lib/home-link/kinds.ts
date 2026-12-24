@@ -478,14 +478,16 @@ export const HOME_KINDS = {
       by: "later",
       story: "HS3",
       route: "GET /korean/:kind",
-      gap: "Korean's word sets, paces, tallies and lens entries kept on another phone (KH4, #2104).",
+      // Its word sets are the lesson's own look (KH4), and its paces and tally
+      // join the phone's in the lane's exchange (`./korean-record`, KPT1).
+      gap: "Lens entries answered on another phone, and the practice record, the unfinished set and the last answers, which each phone sends under one name (#4218).",
     },
     stays: null,
     keeps: {
       own: {
         by: "all",
         waits:
-          "Home isn't told of a cleared tally or a dropped pace, so reading it back would restore them; and two phones write one practice record.",
+          "The phone's paces and marks are its one copy of both phones', home's joined in (KPT1), so letting any go needs a bounded copy of home's that still answers for a word or a sentence; and two phones write one practice record (#4218).",
         loses:
           "A word's pace and a sentence's marks, which then read as new. Word sets (C2416) and lens entries (#2180) already leave at their caps once home holds them.",
       },

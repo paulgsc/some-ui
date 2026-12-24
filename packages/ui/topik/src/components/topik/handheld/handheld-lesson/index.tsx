@@ -484,8 +484,9 @@ export const HandheldLesson = ({
         unread: dropped,
         room: leaving.room.map((set) => set.deck.title),
         setAside: leaving.setAside.map((set) => set.deck.title),
-        pacesGone: [...gone].filter((id) => own(pacesBefore, id) !== undefined)
-          .length,
+        pacesGone: [...gone].filter(
+          (id) => (own(pacesBefore, id)?.seen ?? 0) > 0
+        ).length,
       }),
     })
     return next

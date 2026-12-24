@@ -504,6 +504,7 @@ function completeRep(
   if (item.kind === "word") {
     const pace = paceOf(state.paces, item.wordId)
     const updated: PaceEntry = {
+      ...pace,
       factor: nextPace(pace.factor, state.reported),
       seen: pace.seen + 1,
     }

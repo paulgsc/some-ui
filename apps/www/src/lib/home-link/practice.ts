@@ -52,6 +52,7 @@ import {
 } from "./going"
 import { homeVersion } from "./home-version"
 import { pairing, useHomeLink } from "./index"
+import { joinKorean, koreanJoinAgain, koreanJoinDue } from "./korean-record"
 import type { Lane, LaneCounts } from "./lanes"
 import { lensToSend } from "./lens-record"
 import type { HomeLinkState } from "./model"
@@ -66,6 +67,7 @@ import { onHomeVersion } from "./serves-now"
 import { onShelfRemoval, removalsWaiting, sendRemovals } from "./shelf-removals"
 import type { StudioReport } from "./studio-log"
 import { studioToSend } from "./studio-log"
+import { onHidden } from "./visibility"
 import { holdNotes } from "./voice-held"
 import { letGoHeld } from "./voice-let-go"
 
@@ -111,6 +113,12 @@ export const practiceLane: Lane = {
       },
       lensGoing: () => lensGoing(pairing, storage),
       koreanGoing: () => koreanGoing(pairing, storage),
+      ...(koreanJoinDue(pairing)
+        ? {
+            joinKorean: (call, report, sent) =>
+              joinKorean(call, report, storage, sent),
+          }
+        : {}),
       pairing,
       storage,
     })
@@ -151,6 +159,7 @@ export const practiceLane: Lane = {
     const unsubscribeNotes = leetypeNotesMoved.subscribe(listener)
     const unsubscribeRead = practiceRead.subscribe(listener)
     const stopReads = watchPracticeStores()
+    const stopHidden = onHidden(koreanJoinAgain)
     const unsubscribeCache = queryClient.getQueryCache().subscribe((event) => {
       if (isSessionsQuery(event.query.queryHash)) listener()
     })
@@ -165,6 +174,7 @@ export const practiceLane: Lane = {
       unsubscribeNotes()
       unsubscribeRead()
       stopReads()
+      stopHidden()
       unsubscribeCache()
     }
   },

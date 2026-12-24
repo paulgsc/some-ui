@@ -1785,9 +1785,12 @@ describe("HandheldLesson", () => {
         line.words.every(({ wordId }) => wordId !== starterWord)
       ),
     })
-    await vi.waitFor(() =>
-      expect(Object.keys(store.paces())).toEqual([levelOneWord])
-    )
+    await vi.waitFor(() => {
+      const read = Object.entries(store.paces())
+        .filter(([, { seen }]) => seen > 0)
+        .map(([id]) => id)
+      expect(read).toEqual([levelOneWord])
+    })
     expect(
       await screen.findByText(
         /The set you picked again dropped or changed one word you'd read, so its pace is gone\./

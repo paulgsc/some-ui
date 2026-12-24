@@ -126,6 +126,8 @@ vi.mock("@/lib/home-link/going", () => ({
     Promise.resolve({ going: [], onPhone: () => true }),
   koreanGoing: (): Promise<unknown> =>
     Promise.resolve({ going: [], onPhone: () => true }),
+  koreanWaiting: (): Promise<unknown> =>
+    Promise.resolve({ going: [], onPhone: () => true }),
 }))
 vi.mock("@/lib/jobs", () => ({
   phoneJobs: (): unknown => ({
@@ -657,13 +659,14 @@ describe("a pull (PULL3)", () => {
     await mount()
     await waitFor(() => expect(howOf(mark())).toBe("failed"))
     // The watch's first runs, each step one request home fails, are over.
-    await waitFor(() => expect(new Set(sentSince(0)).size).toBe(5))
+    await waitFor(() => expect(new Set(sentSince(0)).size).toBe(6))
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     const before = home.sent.length
     const { PULL_HOME } = await import("@/lib/home-link/words")
     expect(await pull()).toEqual([PULL_HOME.what])
     // One run each, and each step of it asked once, however the one before it
-    // failed (STEP1): Practice's sessions; the Jobs record, its runs and its
+    // failed (STEP1): Practice's sessions, then home's paces and
+    // tally of read aloud (KPT1); the Jobs record, its runs and its
     // briefs, then the interview weeks; Rust Rounds' rounds, then its weeks.
     const asked = home.sent
       .slice(before)
@@ -671,6 +674,8 @@ describe("a pull (PULL3)", () => {
       .filter((path) => path !== "/compat" && !path.startsWith("/phone/"))
     expect(asked[0]).toMatch(/^\/sessions\//)
     expect(asked.slice(1)).toEqual([
+      "/korean/pace",
+      "/korean/tally",
       "/jobs",
       "/jobs/runs",
       "/jobs/briefs",
