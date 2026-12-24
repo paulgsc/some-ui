@@ -1,0 +1,24 @@
+{
+  "id": "C2986",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/tests/record/review-gate.ts",
+    "some-ui:apps/www/tests/record/explainer.ts",
+    "some-ui:apps/www/tests/record/conversation-script.ts",
+    "some-ui:packages/video-render/src/essay-review.ts"
+  ],
+  "chose": "`record:explainer`, and `record:conversation-script`'s podcast stage, refuse a script with no review, with a finding nobody answered (cut, changed, or kept and why), or with more than 15% of its words new since the review. Rewording a line for the voice, moving one or cutting one needs no new review; a take of the owner's may play less than was reviewed, never more. There is no flag to skip it. Essays already published aren't reviewed again.",
+  "options": [
+    "a step in the skill alone; rejected: the owner noticed it had been missed",
+    "tie the review to the script's exact words; rejected: a line is often reworded for one misheard word, and each would need the review again",
+    "a flag that says why it was skipped; rejected: keeping a finding with a reason already covers a review its maker disagrees with",
+    "refuse at the recorder, allowing small rewordings (chosen)"
+  ],
+  "gray": "The owner wants every essay reviewed from here on; that the recorder refuses, and how much may change since, are Claude's choices.",
+  "undo": "Record a call that moves this one; drop `--review` from both recorders and `review-gate.ts`.",
+  "refs": [
+    "#4291",
+    "#2980"
+  ]
+}

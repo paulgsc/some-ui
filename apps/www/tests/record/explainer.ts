@@ -6,11 +6,14 @@
  * `docs/conversation-essays.md`, "Explainer essays", is the method; this is
  * its production half.
  *
- *   pnpm --filter www record:explainer --episode <episode.json> --script <script.json> --work <dir> --name <name-vN> [--video [--backgrounds <dir>] [--brand <dir>]]
+ *   pnpm --filter www record:explainer --episode <episode.json> --script <script.json> --work <dir> --name <name-vN> --review <review.json> [--video [--backgrounds <dir>] [--brand <dir>]]
  *
  * - `--work` is where everything it makes is kept: the owner's reference
  *   clip, each line's audio and hearing, the podcast and `<name>.mp3`. It is
  *   refused inside any git work tree, so the owner's voice never reaches a repo.
+ * - `--review` is the script's review (`review:essay`): nothing is voiced
+ *   without one, or while a finding of it has no answer (C2986). It is kept
+ *   beside the podcast as `<name>.review.json`.
  * - `--venv` is the Python environment (default
  *   `~/.cache/some-ui/essay-voice`), made from the pinned requirements in
  *   `packages/video-render/essay-voice/` when it is missing.
@@ -45,6 +48,7 @@ import {
   ScriptSchema,
 } from "./conversation-script-schema"
 import type { Turn } from "./conversation-script-schema"
+import { reviewed } from "./review-gate"
 
 /** A seat a script's line is said from: the guide (`tb`) or the owner (`sp`). */
 type Seat = Exclude<Turn["who"], "mo">
@@ -84,6 +88,7 @@ const { values } = parseArgs({
     script: { type: "string" },
     work: { type: "string" },
     name: { type: "string" },
+    review: { type: "string" },
     venv: { type: "string" },
     video: { type: "boolean", default: false },
     backgrounds: { type: "string" },
@@ -171,7 +176,7 @@ async function main(): Promise<void> {
     name === undefined
   )
     fail([
-      "usage: record:explainer --episode <episode.json> --script <script.json> --work <dir> --name <name-vN> [--venv <dir>] [--video [--backgrounds <dir>] [--brand <dir>]]",
+      "usage: record:explainer --episode <episode.json> --script <script.json> --work <dir> --name <name-vN> --review <review.json> [--venv <dir>] [--video [--backgrounds <dir>] [--brand <dir>]]",
     ])
   if (!/^[\w.-]+$/u.test(name)) fail([`--name ${name}: letters, digits, . - _`])
   const root = resolve(here(work))
@@ -186,6 +191,10 @@ async function main(): Promise<void> {
   if (parsed.takes.length > 0)
     fail(["an explainer has no takes: its episode's `takes` is []"])
   const { turns } = await readAs(ScriptSchema, scriptPath)
+  const review = await reviewed(
+    values.review,
+    turns.flatMap((row) => ("chapter" in row ? [] : [row]))
+  )
   const lines = turns.flatMap((row) => {
     if ("chapter" in row) return []
     if (row.who === "mo")
@@ -222,6 +231,8 @@ async function main(): Promise<void> {
     fail(["a line in the owner's voice needs DRIVE_SA_KEY_B64 set"])
 
   await mkdir(root, { recursive: true })
+  const reviewFile = join(root, `${name}.review.json`)
+  await writeFile(reviewFile, `${JSON.stringify(review, null, 1)}\n`)
   const python = pythonOf(
     here(values.venv ?? join(homedir(), ".cache", "some-ui", "essay-voice"))
   )
@@ -279,6 +290,8 @@ async function main(): Promise<void> {
     podcast,
     "--stage",
     "podcast",
+    "--review",
+    reviewFile,
   ])
   const mp3 = join(root, `${name}.mp3`)
   run("ffmpeg", [
