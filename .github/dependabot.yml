@@ -1,8 +1,9 @@
 version: 2
 # No entry rebases its open PRs by itself (C2994). Dependabot force-pushed
-# each one whenever main conflicted with it, and every push was a full CI run:
-# 7,036 runner minutes over 20 PRs from Dec 10 to 24, 2026. A PR is brought up
-# to date once, on its merge turn (.claude/skills/coordinate/SKILL.md).
+# them, mostly when main came to conflict with them, and every push was a full
+# CI run: 20 PRs used 7,036 runner minutes from Dec 10 to 24, 2026, most of it
+# on repeat runs. A PR is brought up to date once, on its merge turn
+# (.claude/skills/coordinate/SKILL.md).
 updates:
   # npm / pnpm workspace
   - package-ecosystem: "npm"

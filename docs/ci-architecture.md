@@ -66,7 +66,7 @@ so every merge re-runs every other open PR (#2823). Two rules follow:
   Marking the PR ready for review (`ready_for_review`) runs everything.
 
 CodeQL is outside `pr.yml` and does scan drafts: GitHub's default setup scans every
-push to an open PR, and its settings have nothing for drafts. That stays (C2995).
+push to an open PR, and we found no setting that leaves drafts out. That stays (C2995).
 
 ## Setting up a job
 

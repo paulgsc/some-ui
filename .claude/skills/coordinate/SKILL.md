@@ -307,10 +307,12 @@ several branches share one (owner, Nov 21, agreeing to C1021).
   `gate-verdict.yml` with no inputs (#2885, Nov 12; server #814).
 - Don't send `@dependabot` commands through the GitHub MCP tool, which mangles the body. Use
   Update branch at merge time (#2814, Nov 13).
-- Dependabot no longer rebases its PRs (C2994): one stays as it was opened until its turn, when
-  you use Update branch. If it conflicts with `main` (often `pnpm-lock.yaml`), Update branch
-  can't help: `@dependabot recreate`, as a comment, has Dependabot make the PR again. A PR
-  opened before the setting landed is still rebased until 30 days after it was opened.
+- Dependabot no longer rebases some-ui's npm, Cargo and Actions PRs by itself (C2994): bring one
+  up to date on its turn, with Update branch. Where it conflicts with `main` (often
+  `pnpm-lock.yaml`), Update branch can't: post `@dependabot recreate` as a comment's whole body
+  through `gh api` (untried from a session so far), and Dependabot makes the PR again, a new head
+  that needs its CI and review again. Two kinds are still rebased: a PR opened before the setting
+  landed, until 30 days after it was opened, and a security PR for pip, which has no entry.
 - The assurance ledger's order (CLAUDE.md "Operational assurance", #2306) cuts both ways:
   - Place a `server:` evidence path only after the file exists on server main (#2814, Nov 10).
   - For a new server table, hold the some-ui ledger PR with auto-merge off. When the server
