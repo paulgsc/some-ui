@@ -96,14 +96,28 @@ describe("one item's takes", () => {
       canPlay: true,
       canRedo: true,
       canLetGo: true,
+      unplayable: false,
       unsent: false,
     })
     expect(view.earlier[0]).toMatchObject({
       canPlay: true,
       canRedo: false,
       canLetGo: false,
+      unplayable: false,
       unsent: false,
     })
+  })
+
+  it("OHS1: offers no Play of one whose sound left and home has none of, and does of one still here", () => {
+    const kept = { place: "home", since: null, soundless: true } as const
+    const view = (over: Partial<PatternTake>): boolean | undefined =>
+      takeItemView(IDLE, [taken("t1", "01", { kept, ...over })], "card-1", ONE)
+        .current[0]?.canPlay
+    expect(view({ away: true })).toBe(false)
+    expect(view({})).toBe(true)
+    expect(view({ away: true, kept: { place: "home", since: null } })).toBe(
+      true
+    )
   })
 
   it("offers no Let go on any take under a pattern with none (CLK9)", () => {
@@ -190,6 +204,7 @@ describe("one item's takes", () => {
       canPlay: false,
       canRedo: false,
       canLetGo: false,
+      unplayable: false,
       unsent: false,
     })
     expect(takeItemView(recording, [], "card-2", ONE).button).toEqual({
@@ -231,8 +246,8 @@ describe("one item's takes", () => {
     })
     expect(takeItemView(over("card-2:c"), takes, mine, ONE).said).toBeNull()
     expect(
-      takeItemView({ ...IDLE, unplayable: "t1" }, takes, mine, ONE).said
-    ).toEqual({ kind: "unplayable" })
+      takeItemView({ ...IDLE, unplayable: "t1" }, takes, mine, ONE).earlier[0]
+    ).toMatchObject({ unplayable: true })
   })
 
   it("says an ending beside the item it answered, once its take is over", () => {
@@ -252,7 +267,7 @@ describe("one item's takes", () => {
     ).toBeNull()
   })
 
-  it("says a take set aside, or one that couldn't play, beside its own item", () => {
+  it("says a take set aside beside its own item, and one that couldn't play on its own row", () => {
     const takes = [
       taken("t1", "01", {
         standing: "set-aside",
@@ -265,9 +280,46 @@ describe("one item's takes", () => {
       place: "home",
     })
     expect(takeItemView(aside, takes, "card-2", ONE).said).toBeNull()
+    // Its audio left, and this phone is paired anew: never said to stay here.
+    const away = [
+      taken("t1", "01", {
+        standing: "set-aside",
+        away: true,
+        kept: { place: "phone" },
+      }),
+    ]
+    const here = { ...IDLE, setAside: { id: "t1", place: "phone" as const } }
+    expect(takeItemView(here, away, "card-1", ONE).said).toEqual({
+      kind: "setAside",
+      place: "home",
+    })
+    expect(takeItemView(aside, takes, "card-1", ONE).current).toEqual([])
+    // One thing is said at a time: a take that couldn't play, over what was
+    // last said of its item.
+    const both = { ...IDLE, ended: ended("short"), unplayable: "t2" }
     expect(
-      takeItemView({ ...IDLE, unplayable: "t1" }, takes, "card-1", ONE).said
-    ).toEqual({ kind: "unplayable" })
+      takeItemView(both, [taken("t2", "02")], "card-1", ONE).said
+    ).toBeNull()
+    const listed = [
+      taken("t2", "02"),
+      taken("t3", "03", { standing: "earlier" }),
+    ]
+    for (const [id, of] of [
+      ["t2", "current"],
+      ["t3", "earlier"],
+    ] as const) {
+      const view = takeItemView(
+        { ...IDLE, unplayable: id },
+        listed,
+        "card-1",
+        ONE
+      )
+      expect(view.said).toBeNull()
+      expect(view[of].map((row) => row.unplayable)).toEqual([true])
+      expect(
+        [...view.current, ...view.earlier].filter((row) => row.unplayable)
+      ).toHaveLength(1)
+    }
   })
 
   it("marks the take that plays", () => {
@@ -336,12 +388,14 @@ function everyLine(): Array<string> {
     { kind: "setAside", place: "phone" },
     { kind: "setAside", place: "going" },
     { kind: "setAside", place: "home" },
-    { kind: "unplayable" },
   ]
   const w = TAKE_WORDS
   return [
     ...buttons.flatMap((view) => [buttonSaid(w, view), buttonLabel(w, view)]),
     ...said.map((line) => takeSaid(w, line)),
+    w.unplayable,
+    w.unplayableAway,
+    w.place.away,
     ...REASONS.map((reason) => w.ended.blocked(reason)),
     w.elapsed(12_000, 60_000),
     w.left(48_000),

@@ -6,7 +6,8 @@
  * text when it was typed. Both go home (HF5, #2180): each take as a voice
  * note and each note as a study note (`lib/home-link/voice-copy` and the
  * drain's `./notes`), and the study-context export carries a copy of both.
- * Each list keeps forty: past it, a new one makes room by letting go the
+ * A take's audio leaves once home holds it, its row staying (LG1, #4276).
+ * Each list keeps forty rows: past it, a new one makes room by letting go the
  * oldest home holds, and is refused while home holds none. Phone-only
  * (`build.paths.ts`).
  */
@@ -152,7 +153,7 @@ export function leetypeNotesAtHome(
 /** The study-context export's notes and takes. */
 export type LeetypeExport = {
   notes: Array<LeetypeTakeNote>
-  takes: Awaited<ReturnType<PatternDesk["forExport"]>>
+  takes: ReturnType<PatternDesk["forExport"]>
 }
 
 /**
@@ -161,7 +162,7 @@ export type LeetypeExport = {
  */
 export function spokenTakesOn(desk: PatternDesk): {
   readonly phoneSpokenTakes: () => SpokenTakes
-  readonly leetypeTakesForExport: () => Promise<LeetypeExport>
+  readonly leetypeTakesForExport: () => LeetypeExport
 } {
   /**
    * The port's snapshot, made again only when the takes change or either list
@@ -230,7 +231,7 @@ export function spokenTakesOn(desk: PatternDesk): {
    * those in view. A take recorded again or set aside is out of what routines
    * read (D2, D3), and so is the note of what it answered.
    */
-  async function leetypeTakesForExport(): Promise<LeetypeExport> {
+  function leetypeTakesForExport(): LeetypeExport {
     const aside = new Set(
       desk
         .kept()
@@ -241,7 +242,7 @@ export function spokenTakesOn(desk: PatternDesk): {
       notes: notes
         .read()
         .filter((note) => note.take === null || !aside.has(note.take)),
-      takes: await desk.forExport(),
+      takes: desk.forExport(),
     }
   }
 

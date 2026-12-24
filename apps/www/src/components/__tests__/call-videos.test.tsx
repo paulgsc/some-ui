@@ -21,6 +21,7 @@ import type { FeedVideos } from "@/lib/call-videos"
 import type { AssetRead, ShownAsset } from "@/lib/call-videos/assets"
 import type { Episode, Feed, VideosState } from "@/lib/call-videos/model"
 import { INITIAL } from "@/lib/call-videos/model"
+import type { HeldPlayer } from "@/lib/episode-feedback"
 import type { Refresher } from "@/lib/pull-refresh/refreshers"
 
 const lists = vi.hoisted(
@@ -43,7 +44,14 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/lib/build-profile", () => ({ hasAudience: (): boolean => true }))
 
 vi.mock("@/components/studio/episode-feedback", () => ({
-  EpisodeNote: (): ReactNode => null,
+  EpisodeNote: ({ player }: { player: HeldPlayer }): ReactNode => (
+    <>
+      <button onClick={player.noteHere}>Leave a note here</button>
+      <button onClick={() => player.note({ type: "cancelled" })}>
+        Not now
+      </button>
+    </>
+  ),
 }))
 
 vi.mock("@/lib/call-videos", async (importOriginal) => {
@@ -268,5 +276,36 @@ describe("a conversation's episode, in two cuts (PDG2 d3)", () => {
         "Playing sideways. Turn the phone upright to watch it that way."
       )
     ).toBeTruthy()
+  })
+  it("takes the video's own bar away while a note on it is open, and puts it back where the note is (NM1)", () => {
+    read("playoff-delta", [talk], {
+      fetches: {
+        "week-12-2026-12-06.landscape": {
+          kind: "ready",
+          uri: "file:///x.mp4",
+          src: "/x.mp4",
+        },
+      },
+    })
+    setViewport(true)
+    draw(
+      <EpisodeScreen
+        feed="playoff-delta"
+        episodeKey="week-12-2026-12-06"
+        pair={<span />}
+      />
+    )
+    const video = document.querySelector("video")
+    if (video === null) throw new Error("the video is ready")
+    video.pause = (): void => undefined
+    video.currentTime = 90
+    expect(video.controls).toBe(true)
+    fireEvent.click(screen.getByText("Leave a note here"))
+    expect(video.controls).toBe(false)
+    video.currentTime = 200
+    fireEvent.seeked(video)
+    expect(video.currentTime).toBe(90)
+    fireEvent.click(screen.getByText("Not now"))
+    expect(video.controls).toBe(true)
   })
 })

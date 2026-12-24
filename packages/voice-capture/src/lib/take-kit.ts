@@ -404,6 +404,7 @@ export function takeKit(ports: TakeKitPorts, limits: TakeLimits): TakeKit {
       startRecording: ports.startRecording,
       now: ports.now,
       tickMs: ports.tickMs ?? TICK_MS,
+      maxMs: limits.maxMs,
       deadlines: ports.deadlines,
       owner: ports.owner,
     },

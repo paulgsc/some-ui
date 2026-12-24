@@ -1,10 +1,8 @@
 /**
  * Tells each store on this phone where home's word says its notes are kept
- * (MIC3, HF5, OS1): what home holds, read back, so each may make room at its
- * cap with those and no others, and what its rows say of each take.
- *
- * LG1 (`./voice-let-go`): nothing is let go on a third party's word; a cap
- * makes room only with what home holds.
+ * (MIC3, HF5, OS1): what home holds, read back, for what its rows say of each
+ * take, and so a cap refuses a new one only for those home doesn't hold.
+ * Letting their audio go is `./voice-let-go`'s (LG1).
  */
 import type { HomeHolds, TakeKept } from "@some-ui/voice-capture"
 import { ON_PHONE } from "@some-ui/voice-capture"
@@ -17,28 +15,50 @@ import { leetypeNotesAtHome, leetypeTakesDesk } from "@/lib/leetype-takes"
 import { lensTakesDesk } from "@/lib/lens-takes"
 import { libraryTakesDesk } from "@/lib/library-takes"
 import type { Refused } from "@/lib/my-data/model"
-import { reflectionNotesKept } from "@/lib/reflection-voice"
+import {
+  reflectionAudioFrom,
+  reflectionNotesKept,
+} from "@/lib/reflection-voice"
 import { rustRoundsDesk, rustWeekDesk } from "@/lib/rust-rounds"
-import { sceneNotesKept } from "@/lib/scene-voice"
+import { sceneNotesFrom, sceneNotesKept } from "@/lib/scene-voice"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
+import { studioKeeping } from "@/lib/studio-keeping"
+import type { PatternDesk } from "@/lib/takes-desk"
 import { takeAtHome } from "@/lib/takes-desk"
 import { phoneVoiceHome } from "@/lib/voice-home"
 import type { VoiceHomeState } from "@/lib/voice-home/model"
 import { keptIn, retryable } from "@/lib/voice-home/model"
 
+import { keptUnlessDeleted } from "./deleted-here"
+import { homeLacksSound } from "./home-sound"
 import { pairing } from "./index"
 import type { Pairing } from "./model"
 import { notesAtHome } from "./notes"
 import { whenPairingKnown } from "./pairing-known"
-import { askAudio } from "./voice-audio"
+import { askAudio, homeHasNoSound } from "./voice-audio"
 import { refusedWhy } from "./words"
 
 /** Home's held notes as a set, made again only when the list changes. */
 let heldFrom: ReadonlyArray<string> | null = null
 let heldSet: ReadonlySet<string> = new Set()
+const NONE: ReadonlySet<string> = new Set()
 
+/**
+ * Whether the voice record's word is that of the home this phone is known to
+ * be paired with now (HP1). While the pairing is read, or before the record
+ * follows it, what is stored can be another home's word: where storage was
+ * full as the pairing changed, the record still names the one before.
+ */
+function wordStands(state: VoiceHomeState): boolean {
+  const now = pairing()
+  return now.kind === "paired" && now.id === state.pairing
+}
+
+/** What the home paired with now is known to hold; none until that is known. */
 export function heldIds(): ReadonlySet<string> {
-  const { held } = phoneVoiceHome().getSnapshot()
+  const state = phoneVoiceHome().getSnapshot()
+  const { held } = state
+  if (!wordStands(state)) return NONE
   if (held !== heldFrom) {
     heldFrom = held
     heldSet = new Set(held)
@@ -56,17 +76,27 @@ let kept: {
  * Where a take of a kind this lane carries is kept, and since when (MIC3):
  * what its desk's rows say. A copy waiting while the phone is unpaired goes
  * nowhere, so its take is kept on this phone until the phone is paired again
- * (`holdOffline` hears the pairing change). A kind no lane carries is never
+ * (`tellWhereKept` hears the pairing change). A kind no lane carries is never
  * asked, so its rows say it is kept on this phone.
  */
 export function voiceKept(id: string): TakeKept {
   const state = phoneVoiceHome().getSnapshot()
   if (kept?.from !== state) kept = { from: state, of: keptIn(state) }
   const where = kept.of(id)
+  // Another home's word, or not known to be this one's: no cap may trust it.
+  if (where.place === "home" && !wordStands(state)) return { place: "unknown" }
+  // Home answered it has no sound for it (OHS1), so it isn't held (HLS1).
+  if (where.place === "phone" && homeLacksSound(id))
+    return { ...where, soundless: true }
   if (where.place !== "going") return where
   // Going home only on a paired phone; on this phone, saying nothing of
   // home, while the pairing record is read (PO1, #3157).
-  return GOING_UNDER[pairing().kind]
+  const now = pairing()
+  return keptUnlessDeleted(
+    GOING_UNDER[now.kind],
+    id,
+    now.kind === "paired" ? now.id : null
+  )
 }
 
 /**
@@ -102,7 +132,7 @@ const GOING_UNDER: Readonly<Record<Pairing["kind"], TakeKept>> = {
 }
 
 /**
- * Hands the offline sets whose records go as study notes (`./notes`) what
+ * Hands the stores whose records go as study notes (`./notes`) what
  * home holds of them, read back: LeetType's answer notes by their study
  * notes, and a soundbite once home holds both its audio and its record. Each
  * store tells its screen, so a "full" line drawn before home held any clears
@@ -121,29 +151,39 @@ export function holdNotes(): void {
 }
 
 /**
- * Hands each offline set what home holds, read back, so it may make room at
- * its cap with those and no others (HF5): the lens takes, LeetType takes,
- * Rust Rounds notes, Studio idea takes and takes with no scene by their
- * voice notes, with where each is kept (MIC3,
- * `voiceKept`), where each scene note and each spoken reflection is kept,
- * and the stores of study notes (`holdNotes`). Korean's word sets and
- * grammar-lens record ask for themselves (`koreanEntriesAtHome`,
- * `lensEntriesAtHome`). Each reads `sent` once per look.
+ * Tells every store of recordings where each is kept, from the voice lane
+ * (MIC3, `voiceKept`), and where to hear one whose audio has left this phone
+ * (LG1, `askAudio`); the stores of study notes hear what home holds of them
+ * (`holdNotes`). A store at its cap refuses a new recording only for those
+ * home doesn't hold. Korean's word sets and grammar-lens record ask for
+ * themselves (`koreanEntriesAtHome`, `lensEntriesAtHome`). Each reads `sent`
+ * once per look.
  */
-export function holdOffline(): void {
-  lensTakesDesk.keptWhere(voiceKept)
-  hunchTakesDesk.keptWhere(voiceKept)
-  dayTakesDesk.keptWhere(voiceKept)
-  leetypeTakesDesk.keptWhere(voiceKept)
-  rustRoundsDesk.keptWhere(voiceKept)
-  rustRoundsDesk.audioFrom(askAudio)
-  ideaTakesDesk.keptWhere(voiceKept)
-  ideaBundleDesk.keptWhere(voiceKept)
-  ideaRedoDesk.keptWhere(voiceKept)
-  rustWeekDesk.keptWhere(voiceKept)
-  interviewDesk.keptWhere(voiceKept)
-  libraryTakesDesk.keptWhere(voiceKept)
+export function tellWhereKept(): void {
+  for (const desk of DESKS) {
+    desk.keptWhere(voiceKept)
+    desk.audioFrom(askAudio)
+  }
   sceneNotesKept(voiceKept)
+  sceneNotesFrom(askAudio)
   reflectionNotesKept(voiceKept)
+  reflectionAudioFrom(askAudio)
+  soundbiteKeeping()?.audioFrom(askAudio, homeHasNoSound, homeLacksSound)
+  studioKeeping()?.atHome((id) => voiceKept(id).place === "home")
   holdNotes()
 }
+
+/** The desks of takes whose recordings the voice lane carries. */
+const DESKS: ReadonlyArray<Pick<PatternDesk, "keptWhere" | "audioFrom">> = [
+  lensTakesDesk,
+  hunchTakesDesk,
+  dayTakesDesk,
+  leetypeTakesDesk,
+  rustRoundsDesk,
+  rustWeekDesk,
+  interviewDesk,
+  ideaTakesDesk,
+  ideaBundleDesk,
+  ideaRedoDesk,
+  libraryTakesDesk,
+]

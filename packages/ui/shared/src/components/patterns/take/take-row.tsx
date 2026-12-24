@@ -1,10 +1,11 @@
 import type { JSX, ReactNode } from "react"
 import type { TakeRowView } from "@some-ui/voice-capture"
-import { keptSaid, TAKE_WORDS } from "@some-ui/voice-capture"
+import { isSoundless, keptSaid, TAKE_WORDS } from "@some-ui/voice-capture"
 import { Pause, Play } from "lucide-react"
 
 import { cn } from "../../../lib/utils"
 import { Button } from "../../ui/button"
+import { Notice } from "../../ui/notice"
 import { SameWidth } from "../../ui/same-width"
 
 export type TakeRowProps = {
@@ -41,7 +42,9 @@ export type TakeRowProps = {
  * first (`ConfirmSheet`), since that can't be undone. A take that is a
  * record home marks deletable offers Delete… instead (`row.canDelete`,
  * the pattern's `records: "delete-in-my-data"`), which opens My data on it
- * (MD4); one home deleted says when.
+ * (MD4); one home deleted says when. One whose Play brought no audio says so
+ * over the screen, and that it is on home when its audio left this phone, on
+ * whichever page lists it.
  */
 export const TakeRow = ({
   row,
@@ -64,6 +67,15 @@ export const TakeRow = ({
         className
       )}
     >
+      {row.unplayable && (
+        <Notice role="alert" tone="warning" dismissible>
+          {isSoundless(take)
+            ? words.unplayableSoundless
+            : take.away === true
+              ? words.unplayableAway
+              : words.unplayable}
+        </Notice>
+      )}
       <div className="flex min-w-0 items-center gap-3">
         <Button
           type="button"
@@ -95,7 +107,9 @@ export const TakeRow = ({
               take.kept !== null && (
                 <span className="text-muted-foreground">
                   {" · "}
-                  {row.unsent ? words.place.unsent : keptSaid(words, take.kept)}
+                  {row.unsent
+                    ? words.place.unsent
+                    : keptSaid(words, take.kept, take.away, isSoundless(take))}
                 </span>
               )
             )}

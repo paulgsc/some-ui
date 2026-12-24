@@ -8,6 +8,8 @@
  *   lane's desk (`./voice-held`) when a note plays whose audio is not on this
  *   phone, because it left once home held it or because a refine card
  *   brings back a note this phone never held;
+ * - a take of Rust Rounds' week or of the interview week (#3997), asked for
+ *   the same way once its audio left for home;
  * - a Studio take (ST32), asked for by Takes on home (`lib/take-library`)
  *   on each Play;
  * - any recording My data lists whose audio isn't on this phone (MD8,
@@ -23,15 +25,16 @@
  *   that changed on the way never play as the note;
  * - anything else (`404` for a note home doesn't hold, or holds of a kind it
  *   gives no audio back for; a body that doesn't read; bytes whose hash
- *   differs), a link busy with another run, an unpaired phone or no answer:
+ *   differs), a link still busy after asking again a while, an unpaired phone or no answer:
  *   none, and the note can't play now, which the screen says.
  */
 import type { HomeAnswer } from "@some-ui/core-utils"
 import { readAs, sha256Hex } from "@some-ui/core-utils"
 import { z } from "zod"
 
+import { heardOfSound, pairedAs } from "./home-sound"
 import { homeLink } from "./index"
-import { answered } from "./while-busy"
+import { answered, askWhileBusy } from "./while-busy"
 
 const NoteAudio = z.object({
   id: z.string(),
@@ -78,13 +81,39 @@ async function checkedAudio(audio: HomeAudio): Promise<Blob | null> {
     : null
 }
 
-/** Note `id`'s audio from home, asked once; never rejects. */
+/** The notes home answered it has no sound for, when last asked. */
+const soundless = new Set<string>()
+
+/** Whether home answered, when last asked for it, that it has no sound for `id`. */
+export const homeHasNoSound = (id: string): boolean => soundless.has(id)
+
+/** Note `id`'s audio from home, asked again while the link is busy; never rejects. */
 export async function askAudio(id: string): Promise<Blob | null> {
-  const said = await answered(
-    () => homeLink().keep((send) => send("GET", audioPath(id))),
-    (answer) => ({ kind: "answered" as const, audio: readAudio(answer, id) })
+  // An ask that ends unanswered says nothing of what home has.
+  soundless.delete(id)
+  // Whose answer it is: the home paired with as each request is sent.
+  let asked: string | null = null
+  const said = await askWhileBusy(() =>
+    answered(
+      () =>
+        homeLink().keep((send) => {
+          asked = pairedAs()
+          return send("GET", audioPath(id))
+        }),
+      (answer) => {
+        const audio = readAudio(answer, id)
+        if (answer.status === 404) {
+          soundless.add(id)
+          heardOfSound(asked, id, false)
+        }
+        return { kind: "answered" as const, audio }
+      }
+    )
   )
   if (said.kind !== "answered" || said.audio === null) return null
   // Ignored: bytes this phone can't hash are no audio to play.
-  return checkedAudio(said.audio).catch(() => null)
+  const sound = await checkedAudio(said.audio).catch(() => null)
+  // Only a sound this phone can play says home has it (OHS1).
+  if (sound !== null) heardOfSound(asked, id, true)
+  return sound
 }

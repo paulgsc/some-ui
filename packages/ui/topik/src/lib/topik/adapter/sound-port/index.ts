@@ -32,6 +32,7 @@ import {
   callForeign,
   ForeignDeadlineError,
   reportFailure,
+  reportNotKept,
 } from "@some-ui/intent-kit"
 import type { Presented, SoundPort } from "@some-ui/makjang"
 import type { Speaker } from "@some-ui/speech"
@@ -80,9 +81,11 @@ export function createSoundControl(
     set: (on): void => {
       if (state === "withdrawn") return
       try {
-        storage?.setItem(SOUND_STORAGE_KEY, on ? "on" : "off")
+        if (storage === null) throw new Error("no storage")
+        storage.setItem(SOUND_STORAGE_KEY, on ? "on" : "off")
       } catch {
-        // Ignored: quota, privacy mode: it is on for this page, just not remembered.
+        // Quota, privacy mode, no storage: it is so for this page, just not remembered.
+        reportNotKept("choice")
       }
       become(on ? "on" : "off")
     },

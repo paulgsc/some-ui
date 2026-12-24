@@ -1,0 +1,49 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+beforeEach(() => {
+  vi.resetModules()
+  vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+})
+
+describe("reportNotKept (#2122)", () => {
+  it("logs and tells each refusal of what a tap asked for", async () => {
+    const { onNotKept, reportNotKept } = await import("@intent-kit/not-kept")
+    const { addFailureSink } = await import("@intent-kit/foreign")
+    const told = vi.fn()
+    const logged = vi.fn()
+    const stops = [onNotKept(told), addFailureSink(logged)]
+    reportNotKept("choice")
+    reportNotKept("choice")
+    expect(told.mock.calls).toEqual([["choice"], ["choice"]])
+    expect(logged).toHaveBeenCalledTimes(2)
+    for (const stop of stops) stop()
+    reportNotKept("choice")
+    expect(told).toHaveBeenCalledTimes(2)
+  })
+
+  it("logs and tells once what is noted by itself, so a full phone neither nags nor fills the log", async () => {
+    const { onNotKept, reportNotKept } = await import("@intent-kit/not-kept")
+    const { addFailureSink } = await import("@intent-kit/foreign")
+    const told = vi.fn()
+    const logged = vi.fn()
+    onNotKept(told)
+    addFailureSink(logged)
+    reportNotKept("readAloud")
+    reportNotKept("readAloud")
+    reportNotKept("usage")
+    expect(told.mock.calls).toEqual([["readAloud"], ["usage"]])
+    expect(logged).toHaveBeenCalledTimes(2)
+  })
+
+  it("holds what was told before the shell listened, for the first that does", async () => {
+    const { onNotKept, reportNotKept } = await import("@intent-kit/not-kept")
+    reportNotKept("usage")
+    reportNotKept("usage")
+    const first = vi.fn()
+    const second = vi.fn()
+    onNotKept(first)
+    onNotKept(second)
+    expect(first.mock.calls).toEqual([["usage"]])
+    expect(second).not.toHaveBeenCalled()
+  })
+})

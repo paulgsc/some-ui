@@ -600,7 +600,30 @@ describe("the voice notes home didn't take (GWB23)", () => {
       })
     ).toBe("A game bite: home couldn't read what it's about.")
     expect(lines.at(-1)).toBe("A voice note: home didn't take it.")
-    // Home's own words never reach the screen.
+    // What home couldn't read is named, in words, each once (#4250).
+    const refusedFor = (why: string): string =>
+      words.refusedWhy({ id: "n4", why, because: "fields" })
+    expect(refusedFor("seq not an offer's number: a whole number from 0")).toBe(
+      "home couldn't read the number of the offer that was on screen."
+    )
+    expect(refusedFor("unit not known; unitSide not a team's code")).toBe(
+      "home couldn't read which unit it's about or which team it's about."
+    )
+    expect(refusedFor("newer not a thing this build knows")).toBe(
+      "home couldn't read what it's about."
+    )
+    // Every field a note says of itself that home checks (paulgsc/server, `voice_repo::describe`).
+    for (const field of "of ref at contentType how scenario seq strip context watching started offset mode catalog unit unitSide tz".split(
+      " "
+    )) {
+      const said = refusedFor(`${field} x`)
+      expect([field, said]).not.toEqual([
+        field,
+        "home couldn't read what it's about.",
+      ])
+      expect(MACHINERY.test(said)).toBe(false)
+    }
+    // Home's own words never reach a row.
     expect(lines.filter((line) => MACHINERY.test(line))).toEqual([])
     expect(lines.some((line) => line.includes("422"))).toBe(false)
   })

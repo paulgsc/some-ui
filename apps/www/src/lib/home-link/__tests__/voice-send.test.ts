@@ -4,8 +4,8 @@
  * The voice lane's run end to end over fake stores (LA14): a copy pass, then
  * the exchange. A note whose audio is gone fails no run and stops counting
  * as waiting; one with no room fails the run as the phone's lack of room,
- * still waits, and goes once there is room; one the phone fails to copy,
- * or whose record storage won't keep, fails the run as the phone's fault;
+ * still waits, and goes once there is room; one the phone fails to copy
+ * fails the run as the phone's fault;
  * a Jobs note let go once its share arrived is never offered; a store
  * that can't be listed holds back none of the others; the soundbites hear
  * again what home holds once the voice lane holds a bite's audio (OS1); and
@@ -26,11 +26,15 @@ import {
 import { renderHook } from "@testing-library/react"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 
+import { forgetDeleted } from "@/lib/home-link/deleted-here"
+import { heardOfSound, pairedAs } from "@/lib/home-link/home-sound"
 import type { Pairing } from "@/lib/home-link/model"
-import { readSent, rememberSent } from "@/lib/home-link/sent"
+import { readSent, rememberSent, SENT_KEY } from "@/lib/home-link/sent"
 import { retryVoiceNote, useUnsendable, voiceLane } from "@/lib/home-link/voice"
 import { storesRead } from "@/lib/home-link/voice-candidates"
 import {
+  heldIds,
+  tellWhereKept,
   voiceKept,
   voiceRefusal,
   whenPlacesKnown,
@@ -145,6 +149,11 @@ vi.mock("@/lib/reflection-voice", () => ({
   onAudioSettled: () => (): void => undefined,
   reflectionAudio: (): unknown => ({ get: () => Promise.resolve(null) }),
   reflectionNotesKept: (): void => undefined,
+  reflectionAudioFrom: (): void => undefined,
+  reflectionsLeaving: {
+    letGo: (): Promise<void> => Promise.resolve(),
+    letGoDeleted: (): Promise<void> => Promise.resolve(),
+  },
 }))
 vi.mock("@/lib/scene-voice", () => ({
   phoneSceneVoice: (): unknown => ({
@@ -157,6 +166,7 @@ vi.mock("@/lib/scene-voice", () => ({
       Promise.resolve(id === "s1" ? new Blob(["s"]) : null),
   },
   sceneNotesKept: (): void => undefined,
+  sceneNotesFrom: (): void => undefined,
 }))
 vi.mock("@/lib/voice-home", () => ({
   phoneVoiceHome: (): VoiceHome | null => fakes.home,
@@ -390,6 +400,7 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     // Going straight is something to send, as a copy waiting is: the lane
     // asks for a run when it moves.
     expect(voiceLane.revision()).toBe(2)
+    expect(voiceLane.goesFirst?.()).toBe(true)
     // A pass that reached only v2 (an unpairing, a store not read).
     home.goStraight([])
     expect(await home.keeping.audio("v1")).not.toBeNull()
@@ -477,6 +488,38 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     expect(renderHook(() => useUnsendable()).result.current.gone).toBe(0)
   })
 
+  it("DHG1: a copy home answers deleted for good before its store is handed in waits for no other home, isn't counted as waiting there, and reads as on this phone", async () => {
+    setUp(5, {})
+    const take = {
+      id: "deleted-take",
+      of: "studio",
+      ref: "p1:s1:deleted-take",
+      at: "2026-10-25T03:10:00.000Z",
+      contentType: "audio/webm",
+    } as const
+    await fakes.home?.copy(take, new Blob(["x"]))
+    expect(waiting()).toBe(1)
+    const sent: Array<string> = []
+    const deleted: HomeCall = (_method, path) => {
+      sent.push(path)
+      return Promise.resolve({
+        status: 409,
+        body: JSON.stringify({ error: { code: "deleted_for_good" } }),
+      })
+    }
+    // Home A's word, heard with Studio's store not handed in yet.
+    await sendVoice(deleted, { pairing: "home-a" })
+    expect(sent).toHaveLength(1)
+    // Another home: a launch later, nothing holds the copy back but the note.
+    fakes.home?.deletedHeldBack.clear()
+    expect(waiting()).toBe(0)
+    expect(voiceLane.revision()).toBe(0)
+    expect(voiceKept("deleted-take")).toEqual(ON_PHONE)
+    await sendVoice(deleted, AT_PAIRING)
+    expect(sent).toHaveLength(1)
+    forgetDeleted(["deleted-take"])
+  })
+
   it("fails as the phone's fault when a note's audio can't be read, and goes on to the next", async () => {
     setUp(5, { broken: new Error("read failed"), v2: new Blob(["b"]) })
     expect(await sendVoice(send, AT_PAIRING)).toEqual({
@@ -487,7 +530,7 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     expect(waiting()).toBe(1)
   })
 
-  it("fails as the phone's fault when storage won't keep a copy's record, and the note still waits", async () => {
+  it("VO3 (#4250): sends straight from its store a note whose copy storage won't note", async () => {
     const storage = {
       ...memoryStorage(),
       setItem: (): void => {
@@ -495,11 +538,12 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
       },
     }
     setUp(5, { v1: new Blob(["a"]) }, { storage })
-    expect(await sendVoice(send, AT_PAIRING)).toEqual({
-      kind: "failed",
-      why: "fault",
+    expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
+    expect(fakes.home?.getSnapshot()).toMatchObject({
+      held: ["v1"],
+      roomless: [],
     })
-    expect(waiting()).toBe(1)
+    expect(waiting()).toBe(0)
   })
 
   it("MIC3: says a note is kept on this phone, going home while its copy waits and the phone is paired, then on home since this phone heard so; one no lane carries stays kept on this phone", async () => {
@@ -570,6 +614,8 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
 
 /** The takes Studio's store lists, as a test sets them. */
 let studioLists: ReadonlyArray<string> = ["t1"]
+/** What Studio is told the home paired with now holds. */
+let studioHolds: (id: string) => boolean = () => false
 
 /**
  * Hands Studio's store in, as its route does: one take, t1, home doesn't hold
@@ -603,6 +649,9 @@ function handStudioIn(): void {
       return Promise.resolve(1)
     },
     letGo: () => fakes.letGo,
+    atHome: (holds): void => {
+      studioHolds = holds
+    },
     waitingIds: () => fakes.waitingIds,
     letGoOnDrive: (onDrive) => {
       fakes.onDrive.push([...onDrive])
@@ -705,6 +754,8 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
     expect(sent.filter((path) => path.startsWith("/voice-notes/t1"))).toEqual(
       []
     )
+    // Home said it was deleted: no recording it lacks (RGF1).
+    expect(voiceLane.goesFirst?.()).toBe(false)
     // The next launch's runtime holds nothing back.
     fakes.home?.deletedHeldBack.clear()
     await sendVoice(counting, AT_PAIRING)
@@ -768,6 +819,35 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
       fakes.letGo = null
     })
   })
+
+  it("HLS1: one home has no sound for is held no more, so nothing lets it go, and is sent again", async () => {
+    setUp(5, {})
+    studioLists = ["t1", "t2"]
+    const sent: Array<string> = []
+    const sending: HomeCall = (method, path, body) => {
+      sent.push(decodeURIComponent(path.split("/")[2]?.split("?")[0] ?? ""))
+      return send(method, path, body)
+    }
+    expect(await sendVoice(sending, AT_PAIRING)).toEqual({ kind: "synced" })
+    tellWhereKept()
+    expect([...heldIds()]).toEqual(expect.arrayContaining(["t1", "t2"]))
+    expect([studioHolds("t1"), studioHolds("t2")]).toEqual([true, true])
+
+    sent.length = 0
+    heardOfSound(pairedAs(), "t1", false)
+    // What `letGoHeld` lets go of, every kind; and what Studio asks before
+    // its choice, its change or Drive's word lets a take go.
+    expect(heldIds().has("t1")).toBe(false)
+    expect(heldIds().has("t2")).toBe(true)
+    expect([studioHolds("t1"), studioHolds("t2")]).toEqual([false, true])
+
+    expect(await sendVoice(sending, AT_PAIRING)).toEqual({ kind: "synced" })
+    expect(sent).toEqual(["t1"])
+    expect(heldIds().has("t1")).toBe(true)
+    expect(studioHolds("t1")).toBe(true)
+    expect(voiceKept("t1")).toMatchObject({ place: "home" })
+    studioLists = ["t1"]
+  })
 })
 
 describe("the drama's scene notes (HF2)", () => {
@@ -802,6 +882,10 @@ describe("the soundbites, once their page hands them in (HF5)", () => {
   let listed: () => Promise<Array<Soundbite>> = () => Promise.resolve([])
   /** Whether home held b1, read as each reading is handed to their page. */
   const told: Array<HomeHolds> = []
+  /** How their page asks whether home has no sound for one (OHS1). */
+  let lacksSound: ((id: string) => boolean) | undefined
+  /** The bites whose audio their store was asked to let go. */
+  const left: Array<string> = []
   const bite: Soundbite = {
     id: "b1",
     recordedAt: "2026-10-31T08:30:00.000Z",
@@ -824,9 +908,16 @@ describe("the soundbites, once their page hands them in (HF5)", () => {
           Promise.resolve(id === "b1" ? new Blob(["bite"]) : null),
         subscribe: () => (): void => undefined,
         letGoDeleted: () => Promise.resolve(),
+        letGoOnHome: (ids): Promise<void> => {
+          left.push(...ids)
+          return Promise.resolve()
+        },
       },
       atHome: (next): void => {
         told.push(next()("b1"))
+      },
+      audioFrom: (_next, _none, lacks): void => {
+        lacksSound = lacks
       },
     })
   })
@@ -846,6 +937,34 @@ describe("the soundbites, once their page hands them in (HF5)", () => {
     expect(heard).toHaveBeenCalled()
     expect(fakes.home?.getSnapshot().held).toContain("b1")
     expect(sent.some((path) => path.includes("of=soundbite"))).toBe(true)
+  })
+
+  it("OHS1: have their page told, of each, when home answers it has no sound for it", async () => {
+    setUp(5, {})
+    listed = (): Promise<Array<Soundbite>> => Promise.resolve([bite])
+    expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
+    tellWhereKept()
+    expect(lacksSound?.("b1")).toBe(false)
+    heardOfSound(pairedAs(), "b1", false)
+    expect(lacksSound?.("b1")).toBe(true)
+    heardOfSound(pairedAs(), "b1", true)
+    expect(lacksSound?.("b1")).toBe(false)
+  })
+
+  it("HLS1: are held no more, for their cap too, once home answers it has no sound", async () => {
+    setUp(5, {})
+    listed = (): Promise<Array<Soundbite>> => Promise.resolve([bite])
+    rememberSent(localStorage, readSent(localStorage, PAIRING), {
+      notes: { "soundbite:b1": "sha" },
+    })
+    expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
+    told.length = 0
+    tellWhereKept()
+    heardOfSound(pairedAs(), "b1", false)
+    tellWhereKept()
+    expect(told).toEqual(["held", "notHeld"])
+    told.length = 0
+    localStorage.removeItem(SENT_KEY)
   })
 
   it("that can't be listed are reported, fail the run as the phone's fault, and hold back none of the others", async () => {
@@ -893,6 +1012,37 @@ describe("the soundbites, once their page hands them in (HF5)", () => {
     expect(told.length).toBeGreaterThan(before)
     expect(told.slice(0, -1).every((held) => held === "notHeld")).toBe(true)
     expect(told.at(-1)).toBe("held")
+  })
+
+  it("stay until home holds their record too, not their audio alone (LG1)", async () => {
+    setUp(5, {})
+    listed = (): Promise<Array<Soundbite>> => Promise.resolve([bite])
+    localStorage.removeItem(SENT_KEY)
+    left.length = 0
+    const stop = watchVoiceNotes()
+    expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
+    expect(fakes.home?.getSnapshot().held).toContain("b1")
+    expect(left).toEqual([])
+    stop()
+  })
+
+  it("leave once the pairing is read, though home held them when the app started (LG1, #4276)", async () => {
+    setUp(5, {})
+    listed = (): Promise<Array<Soundbite>> => Promise.resolve([bite])
+    rememberSent(localStorage, readSent(localStorage, PAIRING), {
+      notes: { "soundbite:b1": "sha" },
+    })
+    expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
+    left.length = 0
+    fakes.paired = "reading"
+    const stop = watchVoiceNotes()
+    expect(left).toEqual([])
+    fakes.paired = "paired"
+    for (const listener of [...fakes.linkListeners]) listener()
+    await vi.waitFor(() => {
+      expect(left).toContain("b1")
+    })
+    stop()
   })
 })
 
