@@ -431,6 +431,62 @@ describe("HS8: the phone keeps what home doesn't hold, and a cache of what it do
     await a.read()
     expect(await a.cached()).toEqual([])
   })
+
+  it("follows home's version of a lesson it cached: another sent over it, or an older copy of home put back", async () => {
+    const a = await phone("a")
+    await a.shelf.keep("cafe", '{"v":1}')
+    await a.shelf.keep("park", "{}")
+    await settle(a)
+    expect(await a.rows()).toEqual([])
+    // As an older build on the other phone does, once A's has moved.
+    await send("PUT", "/shelf/topik/cafe", '{"v":2}')
+    await a.read()
+    expect([...(await a.cached())].sort()).toEqual(["cafe", "park"])
+    expect(await a.shelf.read("cafe")).toEqual({ v: 2 })
+    // Home put back to a copy from before "park" was kept: it can't be told
+    // from one removed on the other phone, so it leaves here too, and isn't
+    // sent again.
+    await home.context.db.run("DELETE FROM learner_shelf WHERE key = ?", [
+      "park",
+    ])
+    await a.read()
+    await settle(a)
+    expect(await a.sees()).toEqual(["cafe"])
+    expect([await a.cached(), await a.rows()]).toEqual([["cafe"], []])
+    expect(await onHome()).toEqual(['cafe {"v":2}'])
+  })
+
+  it("shows its cached lessons again under a new pairing, having shown none while unpaired", async () => {
+    const a = await phone("a")
+    await a.shelf.keep("cafe", "{}")
+    await settle(a)
+    const out = await phone(null, a)
+    expect(await out.sees()).toEqual([])
+    const again = await phone("again", out)
+    await again.read()
+    expect(await again.sees()).toEqual(["cafe"])
+    expect(await again.shelf.read("cafe")).toEqual({})
+  })
+
+  it("keeps nothing a newer list no longer has, whenever that list comes as a body is kept", async () => {
+    for (let ticks = 0; ticks < 120; ticks += 1) {
+      home = await open()
+      const [a, b] = [await phone("a"), await phone("b")]
+      await b.shelf.keep("cafe", "{}")
+      await b.drain()
+      let newer: Promise<void> = Promise.resolve()
+      a.link.meanwhile = async (): Promise<void> => {
+        await send("DELETE", "/shelf/topik/cafe")
+        newer = (async (): Promise<void> => {
+          for (let i = 0; i < ticks; i += 1) await Promise.resolve()
+          await a.read()
+        })()
+      }
+      await a.read()
+      await newer
+      expect(await a.cached(), String(ticks)).toEqual([])
+    }
+  })
 })
 
 describe("HS3: Korean's shelf across two phones", () => {

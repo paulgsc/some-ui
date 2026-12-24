@@ -21,9 +21,11 @@
  *   goes: not another that took its name meanwhile. On a phone with no home
  *   it goes from the phone, as before.
  *
- * One home no longer holds isn't shown on a phone that sent it (C2532); the
- * phone's row stays, and is let go only when the owner keeps something else
- * under its name, or keeps another while such rows fill the phone's shelf.
+ * One home no longer holds isn't shown on a phone that sent it (C2532). One
+ * already in the cache leaves it, and so the phone: home's shelf is the store
+ * (C2939). One still a row of the phone's own, not moved yet, stays there, and
+ * is let go only when the owner keeps something else under its name, or keeps
+ * another while such rows fill the phone's shelf.
  * Two phones' different items under one name each show on their own phone,
  * and the one that reached home second goes there once the name is free,
  * which Settings says until then.

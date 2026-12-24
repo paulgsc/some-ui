@@ -58,14 +58,17 @@ const pairedOn = (t: number): string =>
 const CANT_PAIR =
   "This copy of the app can't keep a pairing, so it can't pair with home. To pair, install the app's latest build."
 
+/** What an unpaired phone has of Korean's shelf that its list doesn't show (C2939). */
+const LESSONS_WAIT =
+  "Korean lessons home already had are still on this phone, and show again once it's paired."
+
 /** Why the phone is not paired, said once (Settings › Home and the sheet). */
 export const UNPAIRED_NOTES: Readonly<Record<UnpairedNote, string>> = {
   unpaired: "Signed out of home.",
   "unpaired-offline":
     "Signed out on this phone. Home didn't answer, so it may still hold this phone's key until it expires: sign out everywhere on your computer to end it now.",
-  lost: "This phone's pairing didn't survive a restore. Pair again; to end the old one, sign out everywhere on your computer.",
-  unreadable:
-    "This phone couldn't read its pairing just now. Restart the app to try again. Pairing again replaces it; to end the old one, sign out everywhere on your computer.",
+  lost: `This phone's pairing didn't survive a restore. Pair again; to end the old one, sign out everywhere on your computer. ${LESSONS_WAIT}`,
+  unreadable: `This phone couldn't read its pairing just now. Restart the app to try again. Pairing again replaces it; to end the old one, sign out everywhere on your computer. ${LESSONS_WAIT}`,
   "cant-pair": CANT_PAIR,
 }
 
