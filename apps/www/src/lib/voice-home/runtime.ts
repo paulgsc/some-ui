@@ -109,6 +109,11 @@ export type VoiceHome = {
   told: (ids: ReadonlyArray<string>) => void
   /** What `./home`'s exchange reads and answers through. */
   keeping: VoiceHomePort
+  /**
+   * The home of `pairing`, asked for the sound of note `id`, gave it or
+   * answered it has none (HLS1).
+   */
+  heardSound: (id: string, pairing: string, has: boolean) => void
   /** The notes home answered deleted for good that this launch holds back. */
   deletedHeldBack: DeletedPort["heldBack"]
   /**
@@ -292,6 +297,9 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
     },
     told(ids): void {
       apply({ kind: "told", ids })
+    },
+    heardSound(id, pairing, has): void {
+      apply({ kind: has ? "sound" : "no-sound", id, pairing })
     },
     deletedHeldBack: new Map(),
     keeping: {

@@ -11,7 +11,7 @@ import type {
   TakeKept,
   TakeRowView,
 } from "@some-ui/voice-capture"
-import { NEARLY_UP_MS } from "@some-ui/voice-capture"
+import { isSoundless, NEARLY_UP_MS } from "@some-ui/voice-capture"
 import type { Cut } from "@soundbites/lib/journal/primer"
 import type { Finish } from "@soundbites/lib/project/finish"
 import { finishOf } from "@soundbites/lib/project/finish"
@@ -471,7 +471,8 @@ const KEPT_UNDER: Readonly<Record<Paired, TakeKept>> = {
 /** A project's take as the take pattern's row draws it. */
 function patternTakeOf(
   take: ProjectTake,
-  { paired, homeHas }: Pick<StudioState, "paired" | "homeHas">
+  { paired, homeHas }: Pick<StudioState, "paired" | "homeHas">,
+  lacks: (id: string) => boolean
 ): PatternTake {
   return {
     id: take.id,
@@ -485,7 +486,11 @@ function patternTakeOf(
     // without its audio).
     kept:
       homeHolds(take) && (!take.onPhone || homeHas(take.id))
-        ? { place: "home", since: null }
+        ? {
+            place: "home",
+            since: null,
+            ...(lacks(take.id) ? { soundless: true as const } : {}),
+          }
         : take.onPhone
           ? KEPT_UNDER[paired]
           : null,
@@ -505,7 +510,9 @@ function patternTakeOf(
  */
 export function recordTake(
   state: Pick<StudioState, "activity" | "paired" | "homeHas">,
-  view: Pick<RecordView, "take">
+  view: Pick<RecordView, "take">,
+  /** Whether home answered it has no sound for a take (OHS1). */
+  lacks: (id: string) => boolean = (): boolean => false
 ): { readonly button: TakeButtonView; readonly row: TakeRowView | null } {
   const { activity } = state
   const settled = activity.kind === "idle" || activity.kind === "playing"
@@ -538,12 +545,13 @@ export function recordTake(
   })()
   const { take } = view
   if (take === null) return { button, row: null }
+  const listed = patternTakeOf(take, state, lacks)
   return {
     button,
     row: {
-      take: patternTakeOf(take, state),
+      take: listed,
       playing: activity.kind === "playing" && activity.take === take.id,
-      canPlay: settled && canHear(take),
+      canPlay: settled && canHear(take) && !isSoundless(listed),
       // Studio says its own.
       unplayable: false,
       // Recording it again is the button's ("Tap to record again").
