@@ -10,7 +10,14 @@ import type { JSX } from "react"
 import type { HomeAnswer, HomeCall, HomeExchanged } from "@some-ui/core-utils"
 import { isRecord } from "@some-ui/core-utils"
 import type { StudioKeeping } from "@some-ui/soundbites"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Lane } from "@/lib/home-link/lanes"
@@ -49,6 +56,7 @@ vi.mock("@/lib/home-link/index", async (actual) => ({
     getSnapshot: () => ({ link: { kind: "paired" } }),
   }),
   pairing: (): unknown => ({ kind: "paired", id: PAIRING }),
+  usePairing: (): unknown => ({ kind: "paired", id: PAIRING }),
 }))
 vi.mock("@/lib/home-link/lanes", async (actual) => ({
   ...(await actual<object>()),
@@ -144,12 +152,16 @@ type Kind =
   | "spans"
   | "jobs"
   | "hunches"
+  | "appEvents"
 
 type Launch = {
   readonly practice: Lane
   readonly voice: Lane
   readonly rust: Lane
   readonly jobs: Lane
+  readonly events: Lane
+  /** A note of how a recording ended. */
+  readonly keepEvent: (id: string) => void
   /** A job found, and a hunch the shop kept for home. */
   readonly keepJobAndHunch: () => void
   readonly Notice: () => JSX.Element | null
@@ -197,6 +209,8 @@ async function launch(): Promise<Launch> {
     record,
     jobsHome,
     shop,
+    events,
+    appEvents,
   ] = await Promise.all([
     import("@/lib/home-link/ideas"),
     import("@/lib/home-link/episode-notes"),
@@ -219,6 +233,8 @@ async function launch(): Promise<Launch> {
     import("@/lib/jobs"),
     import("@/lib/jobs/home"),
     import("@/lib/shop-home/outbox"),
+    import("@/lib/home-link/app-events"),
+    import("@/lib/app-events"),
   ])
   const storage = core.localStorageOrNull()
   keeping.keepIdeas({
@@ -296,6 +312,23 @@ async function launch(): Promise<Launch> {
     voice: voice.voiceLane,
     rust: rust.rustRoundsLane,
     jobs: jobs.jobsLane,
+    events: events.appEventsLane,
+    keepEvent: (id): void => {
+      if (appEvents.appEventsWaiting().some((each) => each.id === id)) return
+      appEvents.keepAppEvent({
+        family: "outcome",
+        id,
+        at: AT,
+        build: null,
+        process: "phone-recording",
+        screen: "jobs.notes",
+        ending: "kept",
+        went: "worked",
+        readyMs: 300,
+        durationMs: 4_000,
+        peak: 0.4,
+      })
+    },
     keepJobAndHunch: (): void => {
       // Watched for as long as the app is open, as its shell does.
       jobs.jobsLane.subscribe(() => undefined)
@@ -394,6 +427,8 @@ async function launch(): Promise<Launch> {
         practiceRun(send, { kept: [], hunches: true }),
       jobs: (send: HomeCall): Promise<HomeExchanged> =>
         jobsHome.exchangeJobs(record.phoneJobs().keeping, send),
+      appEvents: (send: HomeCall): Promise<HomeExchanged> =>
+        events.appEventsLane.exchange(send, { pairing: PAIRING }),
       ideas: (send: HomeCall): Promise<HomeExchanged> =>
         ideas.sendIdeas(ideas.phoneIdeas(storage, PAIRING), send),
       episodeNotes: (send: HomeCall): Promise<HomeExchanged> =>
@@ -423,6 +458,7 @@ const KINDS: ReadonlyArray<Kind> = [
   "spans",
   "jobs",
   "hunches",
+  "appEvents",
 ]
 const LANE = {
   shelf: "practice",
@@ -432,6 +468,7 @@ const LANE = {
   spans: "rust",
   jobs: "jobs",
   hunches: "practice",
+  appEvents: "events",
 } as const satisfies Record<Kind, keyof Launch>
 
 describe.each(KINDS)("RFA1: %s home refused", (kind) => {
@@ -440,6 +477,8 @@ describe.each(KINDS)("RFA1: %s home refused", (kind) => {
     phone.keepNote()
     phone.keepSpan(true)
     phone.keepJobAndHunch()
+    // Once home took it, it has left: kept only where one is to be refused.
+    if (kind === "appEvents") phone.keepEvent("e1")
     return phone
   }
 
@@ -526,14 +565,102 @@ describe.each(KINDS)("RFA1: %s home refused", (kind) => {
     await phone.send[kind](home(false).send)
     cleanup()
     render(<phone.Notice />)
+    // The app's own notes are told of once under each version (C2976).
+    expect(screen.queryAllByRole("status")).toHaveLength(
+      kind === "appEvents" ? 1 : 0
+    )
+  })
+})
+
+describe("RFA1: the notes of how the app was used", () => {
+  it("are said together once under each version, however many more home refuses", async () => {
+    const phone = await launch()
+    phone.keepEvent("e1")
+    await phone.hear(43)
+    await phone.send.appEvents(home(false).send)
+    render(<phone.Notice />)
+    fireEvent.click(screen.getByRole("button"))
+    cleanup()
+    phone.keepEvent("e2")
+    await phone.send.appEvents(home(false).send)
+    render(<phone.Notice />)
     expect(screen.queryByRole("status")).toBeNull()
+    cleanup()
+    // Opened again, home's version not heard yet: still told.
+    const next = await launch()
+    render(<next.Notice />)
+    expect(screen.queryByRole("status")).toBeNull()
+    cleanup()
+    await phone.hear(44)
+    await phone.send.appEvents(home(false).send)
+    render(<phone.Notice />)
+    expect(screen.getByRole("status").textContent).toMatch(
+      /^Home didn't take 2 notes of how the app was used\./
+    )
+  })
+
+  it("go again where home was heard as another version while they were sent", async () => {
+    const phone = await launch()
+    phone.keepEvent("e1")
+    phone.keepEvent("e2")
+    await phone.hear(43)
+    const old = home(false)
+    await phone.send.appEvents(async (method, path, body) => {
+      if (path.endsWith("/e2")) await phone.hear(44)
+      return old.send(method, path, body)
+    })
+    expect(phone.moved().rest).toBe(1)
+    await phone.send.appEvents(old.send)
+    expect(old.wrote).toEqual([
+      "/app-events/e1",
+      "/app-events/e2",
+      "/app-events/e1",
+    ])
+  })
+
+  it("go once a launch to one version on a phone too full to write that down", async () => {
+    const phone = await launch()
+    phone.keepEvent("e1")
+    await phone.hear(43)
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError")
+    })
+    const old = home(false)
+    for (let runs = 0; runs < 3; runs += 1) await phone.send.appEvents(old.send)
+    expect(old.wrote).toHaveLength(1)
+    await phone.hear(44)
+    await phone.send.appEvents(old.send)
+    expect(old.wrote).toHaveLength(2)
+  })
+
+  it("count as waiting or as refused, never both, and as waiting again under another version", async () => {
+    const phone = await launch()
+    phone.keepEvent("e1")
+    await phone.hear(43)
+    await phone.send.appEvents(home(false).send)
+    phone.keepEvent("e2")
+    const counts = (): readonly [number, number | undefined] => {
+      const { result, unmount } = renderHook(() => phone.events.useCounts())
+      const { waiting, refused } = result.current
+      unmount()
+      return [waiting, refused.endings]
+    }
+    expect(counts()).toEqual([1, 1])
+    await phone.hear(44)
+    expect(counts()).toEqual([2, 0])
   })
 })
 
 describe("RFA1", () => {
   it("asks no lane when nothing was refused, or the version is the same", async () => {
     const phone = await launch()
-    const lanes = [phone.practice, phone.voice, phone.rust, phone.jobs]
+    const lanes = [
+      phone.practice,
+      phone.voice,
+      phone.rust,
+      phone.jobs,
+      phone.events,
+    ]
     const stops = lanes.map((lane) => lane.subscribe(() => undefined))
     // The stores a watch reads as it starts.
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -680,7 +807,13 @@ describe("RFA1", () => {
     phone.keepNote()
     await phone.hear(43)
     await phone.send.episodeNotes(home(false).send)
-    for (const lane of ["practice", "voice", "rust-rounds", "jobs"]) {
+    for (const lane of [
+      "practice",
+      "voice",
+      "rust-rounds",
+      "jobs",
+      "app-events",
+    ]) {
       app.running = lane
       render(<phone.Notice />)
       expect(screen.queryByRole("status"), lane).toBeNull()

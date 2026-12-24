@@ -11,22 +11,51 @@ import {
   appEventsWaiting,
   subscribeAppEvents,
 } from "@/lib/app-events"
+import { browserLocalStorage } from "@/lib/tenant/storage"
 
-import { exchangeAppEvents } from "./app-events-send"
+import { appEventsGoing, exchangeAppEvents } from "./app-events-send"
+import { usePairing } from "./index"
 import type { Lane, LaneCounts } from "./lanes"
+import type { Pairing } from "./model"
+import { refusedAgain } from "./refused-again"
+import { heldUnder } from "./sent"
 
-const waitingCount = (): number => appEventsWaiting().length
+/** The ids of the events kept here that the home of `pairing` didn't take. */
+export function appEventsRefused(pairing: Pairing): ReadonlyArray<string> {
+  const sent = heldUnder(browserLocalStorage, pairing)
+  const going = new Set(appEventsGoing(sent))
+  return appEventsWaiting().flatMap((event) =>
+    going.has(event) ? [] : [event.id]
+  )
+}
 
 export const appEventsLane: Lane = {
   id: "app-events",
-  exchange: (send) => exchangeAppEvents(send),
-  revision: appEventsRevision,
-  subscribe: subscribeAppEvents,
-  useCounts: (): LaneCounts => ({
-    held: {},
-    refused: {},
-    waiting: useSyncExternalStore(subscribeAppEvents, waitingCount),
-    hidden: 0,
-    pulled: true,
-  }),
+  exchange: (send, { pairing }) =>
+    exchangeAppEvents(send, browserLocalStorage, pairing),
+  // Both only grow: an event kept or let go, or one home refused going again
+  // under another version of it (RFA1).
+  revision: () => appEventsRevision() + refusedAgain.getSnapshot(),
+  subscribe: (listener) => {
+    const events = subscribeAppEvents(listener)
+    const again = refusedAgain.subscribe(listener)
+    return () => {
+      events()
+      again()
+    }
+  },
+  useCounts: (): LaneCounts => {
+    const all = useSyncExternalStore(subscribeAppEvents, appEventsWaiting)
+    // Read again when what home refused goes again (RFA1).
+    useSyncExternalStore(refusedAgain.subscribe, refusedAgain.getSnapshot)
+    // Read again whenever a run ends, which is when home's answers land.
+    const refused = appEventsRefused(usePairing()).length
+    return {
+      held: {},
+      refused: { endings: refused },
+      waiting: all.length - refused,
+      hidden: 0,
+      pulled: true,
+    }
+  },
 }

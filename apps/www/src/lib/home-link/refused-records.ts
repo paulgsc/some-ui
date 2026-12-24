@@ -11,6 +11,7 @@ import { phoneJobs } from "@/lib/jobs"
 import { movesSignal } from "@/lib/moves"
 import { hunchOutbox } from "@/lib/shop-home/outbox"
 
+import { appEventsLane, appEventsRefused } from "./app-events"
 import { episodeNotesMoved, episodeNotesWaiting } from "./episode-notes"
 import { ideasRefused } from "./ideas"
 import { homeLink, pairing } from "./index"
@@ -19,6 +20,7 @@ import { laneRun } from "./lanes"
 import { practiceLane } from "./practice"
 import { rustRoundsLane } from "./rust-rounds"
 import { spansRefused } from "./rust-spans"
+import type { Sent } from "./sent"
 import { heldUnder, readSent, rememberSent } from "./sent"
 import { videoAnswers, videosMoved } from "./videos"
 import { voiceLane } from "./voice"
@@ -31,6 +33,7 @@ export type RefusedKind =
   | "spans"
   | "jobs"
   | "hunches"
+  | "appEvents"
 
 const KINDS: ReadonlyArray<RefusedKind> = [
   "shelf",
@@ -40,6 +43,7 @@ const KINDS: ReadonlyArray<RefusedKind> = [
   "spans",
   "jobs",
   "hunches",
+  "appEvents",
 ]
 
 /** Of `kind`, the ids of what is kept here that home didn't take. */
@@ -72,13 +76,27 @@ function refusedOf(kind: RefusedKind): ReadonlyArray<string> {
     case "hunches": {
       return hunchOutbox.refused()
     }
+    case "appEvents": {
+      return appEventsRefused(under)
+    }
     default: {
       return assertNever(kind)
     }
   }
 }
 
-const LANES = [practiceLane, voiceLane, rustRoundsLane, jobsLane]
+/**
+ * What says the person was told that home didn't take `id`, as `sent` stands.
+ * A note of how the app was used is made by the app, not by them, and more
+ * keep coming: those are told of once under each version of home that refused
+ * them, not one by one (C2976).
+ */
+const toldKey = (kind: RefusedKind, id: string, sent: Sent): string =>
+  kind === "appEvents"
+    ? `${kind} under ${sent.home ?? "none"}`
+    : `${kind}/${id}`
+
+const LANES = [practiceLane, voiceLane, rustRoundsLane, jobsLane, appEventsLane]
 const told = movesSignal()
 /** What was told this page load, by pairing, for a phone too full to keep it. */
 const toldHere = new Set<string>()
@@ -93,7 +111,7 @@ function untold(): ReadonlyArray<
   if (sent === null) return []
   return KINDS.flatMap((kind) => {
     const ids = refusedOf(kind).filter((id) => {
-      const key = `${kind}/${id}`
+      const key = toldKey(kind, id, sent)
       return (
         !(key in sent.refusedTold) && !toldHere.has(`${sent.pairing} ${key}`)
       )
@@ -125,11 +143,12 @@ export function toldRefused(): void {
   const under = pairing()
   if (under.kind !== "paired") return
   const storage = localStorageOrNull()
+  const sent = readSent(storage, under.id)
   const keys = untold().flatMap(([kind, ids]) =>
-    ids.map((id) => `${kind}/${id}`)
+    ids.map((id) => toldKey(kind, id, sent))
   )
   for (const key of keys) toldHere.add(`${under.id} ${key}`)
-  rememberSent(storage, readSent(storage, under.id), {
+  rememberSent(storage, sent, {
     refusedTold: Object.fromEntries(keys.map((key) => [key, ""])),
   })
   told.moved()
