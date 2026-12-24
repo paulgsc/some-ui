@@ -22,7 +22,7 @@ import {
   videoHanded,
   videosListed,
   videosMoved,
-  videosWaiting,
+  videosCounts,
 } from "@/lib/home-link/videos"
 import { keepStudio } from "@/lib/studio-keeping"
 
@@ -64,6 +64,7 @@ const studio: StudioKeeping = {
   letGoHeldTakes: () => Promise.resolve(0),
   letGoDeletedTakes: () => Promise.resolve(0),
   letGo: () => null,
+  keeps: () => undefined,
   atHome: (): void => undefined,
   waitingIds: () => [],
   letGoOnDrive: () => Promise.resolve(0),
@@ -143,7 +144,7 @@ describe("Studio's videos made on home (ST33)", () => {
       "w3/1": { kind: "held" },
       "w/4/2": { kind: "held" },
     })
-    expect(videosWaiting(storage, pairedAs("p1"))).toBe(0)
+    expect(videosCounts(storage, pairedAs("p1")).waiting).toBe(0)
     // A stage this version can't name is shown, as one it can't name yet.
     expect(videosListed(pairedAs("p1"))).toEqual({
       "w3/1": { storedAt: "2026-11-05T17:05:00.000Z", stage: "queued" },
@@ -155,11 +156,11 @@ describe("Studio's videos made on home (ST33)", () => {
     await sendVideos(phoneVideos(storage, "p1"), home({}, again))
     expect(again).toEqual([["GET", "/studio/videos", undefined]])
     // Under another pairing, every one goes; unpaired, every one waits.
-    expect(videosWaiting(storage, pairedAs("p2"))).toBe(2)
-    expect(videosWaiting(storage, UNPAIRED)).toBe(2)
+    expect(videosCounts(storage, pairedAs("p2")).waiting).toBe(2)
+    expect(videosCounts(storage, UNPAIRED).waiting).toBe(2)
     expect(videoAnswers(storage, UNPAIRED)).toEqual({})
     // While the record is read, nothing is known held either (#3152).
-    expect(videosWaiting(storage, READING)).toBe(2)
+    expect(videosCounts(storage, READING).waiting).toBe(2)
     expect(videoAnswers(storage, READING)).toEqual({})
   })
 
@@ -173,7 +174,7 @@ describe("Studio's videos made on home (ST33)", () => {
     expect(videoAnswers(storage, pairedAs("p1"))).toEqual({
       "w3/1": { kind: "missing", notes: ["t-open", "t-close"] },
     })
-    expect(videosWaiting(storage, pairedAs("p1"))).toBe(1)
+    expect(videosCounts(storage, pairedAs("p1")).waiting).toBe(1)
     const again: Array<[string, string, unknown]> = []
     await sendVideos(phoneVideos(storage, "p1"), home({}, again))
     expect(again.map(([method]) => method)).toEqual(["PUT", "GET"])
@@ -182,7 +183,7 @@ describe("Studio's videos made on home (ST33)", () => {
     })
   })
 
-  it("stops sending a video whose missing takes home deleted for good, and counts it waiting no more", async () => {
+  it("stops sending a video whose missing takes home deleted for good, and counts it as one home didn't take, waiting no more (WOR1)", async () => {
     const storage = memoryStorage()
     kept = [video("w6", 1, '{"video":"w6"}', ["t-close"])]
     await sendVideos(
@@ -192,17 +193,48 @@ describe("Studio's videos made on home (ST33)", () => {
     expect(videoAnswers(storage, pairedAs("p1"))).toEqual({
       "w6/1": { kind: "missing", notes: ["t-close"] },
     })
-    expect(videosWaiting(storage, pairedAs("p1"))).toBe(0)
+    expect(videosCounts(storage, pairedAs("p1"))).toEqual({
+      held: 0,
+      waiting: 0,
+      refused: 1,
+    })
     const again: Array<[string, string, unknown]> = []
     await sendVideos(phoneVideos(storage, "p1"), home({}, again))
     expect(again.map(([method]) => method)).toEqual(["GET"])
+    // Finished again without that take, and held: the first is missed no more.
+    kept = [...kept, video("w6", 2, '{"video":"w6","rev":2}')]
+    await sendVideos(phoneVideos(storage, "p1"), home({}, []))
+    expect(videosCounts(storage, pairedAs("p1"))).toEqual({
+      held: 1,
+      waiting: 0,
+      refused: 0,
+    })
+    // A version finished after the one home holds, and refused: that one is missed.
+    kept = [...kept, video("w6", 3, '{"video":"w6","rev":3}')]
+    await sendVideos(
+      phoneVideos(storage, "p1"),
+      home({ "/studio/videos/w6/queued/3": { status: 422 } }, [])
+    )
+    expect(videosCounts(storage, pairedAs("p1"))).toEqual({
+      held: 1,
+      waiting: 0,
+      refused: 1,
+    })
+    // Nor is a refused one missed once a later one is home's.
+    kept = [...kept, video("w6", 4, '{"video":"w6","rev":4}')]
+    await sendVideos(phoneVideos(storage, "p1"), home({}, []))
+    expect(videosCounts(storage, pairedAs("p1"))).toEqual({
+      held: 2,
+      waiting: 0,
+      refused: 0,
+    })
     // A take still to come, beside the one deleted: it goes again.
     kept = [video("w7", 1, '{"video":"w7"}', ["t-close"])]
     await sendVideos(
       phoneVideos(storage, "p1"),
       home({ "/studio/videos/w7/queued/1": missing(["t-close", "t-open"]) }, [])
     )
-    expect(videosWaiting(storage, pairedAs("p1"))).toBe(1)
+    expect(videosCounts(storage, pairedAs("p1")).waiting).toBe(1)
   })
 
   it("keeps a refused video on the phone, says so as a fault, and offers it again only once its body changes", async () => {
@@ -236,7 +268,7 @@ describe("Studio's videos made on home (ST33)", () => {
       "w4/1": { kind: "refused" },
       "w5/1": { kind: "refused" },
     })
-    expect(videosWaiting(storage, pairedAs("p1"))).toBe(0)
+    expect(videosCounts(storage, pairedAs("p1")).waiting).toBe(0)
     kept = [
       video("w3", 1, '{"video":"w3","again":true}'),
       video("w4"),
@@ -262,7 +294,7 @@ describe("Studio's videos made on home (ST33)", () => {
     await sendVideos(phoneVideos(storage, "p1"), older)
     expect(sent.map(([method]) => method)).toEqual(["PUT", "PUT"])
     expect(vi.mocked(reportFailure)).toHaveBeenCalledTimes(1)
-    expect(videosWaiting(storage, pairedAs("p1"))).toBe(2)
+    expect(videosCounts(storage, pairedAs("p1")).waiting).toBe(2)
     expect(
       await sendVideos(
         phoneVideos(storage, "p1"),
@@ -278,7 +310,7 @@ describe("Studio's videos made on home (ST33)", () => {
       ).kind
     ).toBe("failed")
     // Only the one home failed at still waits (ITEM1).
-    expect(videosWaiting(storage, pairedAs("p1"))).toBe(1)
+    expect(videosCounts(storage, pairedAs("p1")).waiting).toBe(1)
   })
 
   it("STEP1: reads where each video stands though home fails at one, and still ends failed", async () => {
@@ -315,14 +347,14 @@ describe("Studio's videos made on home (ST33)", () => {
   it("counts a video Finish hands over as waiting at once, before the lane reads the projects", () => {
     const storage = memoryStorage()
     kept = []
-    const before = videosWaiting(storage, pairedAs("p7"))
+    const before = videosCounts(storage, pairedAs("p7")).waiting
     const moved = vi.fn()
     const stop = videosMoved.subscribe(moved)
     videoHanded(video("new-one"))
     videoHanded(video("new-one"))
     stop()
     expect(moved).toHaveBeenCalledTimes(1)
-    expect(videosWaiting(storage, pairedAs("p7"))).toBe(before + 1)
+    expect(videosCounts(storage, pairedAs("p7")).waiting).toBe(before + 1)
   })
 
   it("says what home answered for a video kept on an earlier launch once Studio is handed in, before any run", async () => {
@@ -343,6 +375,6 @@ describe("Studio's videos made on home (ST33)", () => {
       })
     })
     expect(moved).toHaveBeenCalled()
-    expect(fresh.videosWaiting(storage, pairedAs("p1"))).toBe(0)
+    expect(fresh.videosCounts(storage, pairedAs("p1")).waiting).toBe(0)
   })
 })

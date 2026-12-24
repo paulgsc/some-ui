@@ -11,6 +11,7 @@
  * leaves the phone's take pattern when the screen goes, so a take under way
  * is kept.
  */
+import type { RecordPlace } from "@some-ui/core-utils"
 import { assertNever } from "@some-ui/core-utils"
 import type {
   Playback,
@@ -89,6 +90,8 @@ export type PhoneTake = {
    * lists Studio's alone): it plays from home.
    */
   readonly home?: boolean | undefined
+  /** Where it is, as every record says it (#4348). */
+  readonly place: RecordPlace
   readonly audio: () => Promise<Blob | null>
 }
 
@@ -97,6 +100,13 @@ export type LibraryOnPhone = {
   readonly subscribe: (listener: () => void) => () => void
   /** The same array while nothing changed. */
   readonly getSnapshot: () => ReadonlyArray<PhoneTake>
+  /**
+   * Where a take home lists is, by what this phone last read of its own: a
+   * copy may be here too, or home may have answered it has no sound for it.
+   */
+  readonly placeOf: (
+    take: Pick<LibraryTake, "id" | "of" | "storedAt">
+  ) => RecordPlace
 }
 
 export type LibraryPorts = {

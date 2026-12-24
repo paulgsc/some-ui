@@ -249,7 +249,7 @@ describe("Practice's sharing mark", () => {
     await act(() => Promise.resolve())
     expect(home.sent).toEqual([])
     fireEvent.click(mark())
-    expect(screen.getAllByText("Only on this phone")).toHaveLength(4)
+    expect(screen.getAllByText("Only on this phone")).toHaveLength(5)
     expect(
       screen.getAllByText(/Pair this phone with home in Settings/).length
     ).toBeGreaterThan(0)

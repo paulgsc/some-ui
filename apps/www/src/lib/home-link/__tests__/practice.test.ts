@@ -293,6 +293,7 @@ beforeAll(async () => {
     atHome: (next): void => {
       fakes.bitesHeld.push(next)
     },
+    keptWhere: (): void => undefined,
     audioFrom: () => undefined,
   })
   homeLink()
@@ -375,7 +376,7 @@ describe("Practice's lane, for HF5's records", () => {
     expect(fakes.readAloudHeard.size).toBe(0)
   })
 
-  it("counts a hunch home didn't answer as waiting until home has it (KP4)", () => {
+  it("counts a hunch home didn't answer as waiting until home has it (KP4), and one it refused as refused alone (WOR1)", () => {
     const counts = renderHook(() => practiceLane.useCounts())
     const before = counts.result.current.waiting
     act(() => {
@@ -386,6 +387,7 @@ describe("Practice's lane, for HF5's records", () => {
       hunchOutbox.answered(new Set(["fit-1"]), new Set())
     })
     expect(counts.result.current.waiting).toBe(before)
+    expect(counts.result.current.refused.hunches).toBe(0)
     // One home refused is set aside, never sent again: it waits for nothing.
     act(() => {
       expect(hunchOutbox.keep("a refused hunch", "fit-2")).toBe(true)
@@ -395,6 +397,7 @@ describe("Practice's lane, for HF5's records", () => {
       hunchOutbox.answered(new Set(), new Set(["fit-2"]))
     })
     expect(counts.result.current.waiting).toBe(before)
+    expect(counts.result.current.refused.hunches).toBe(1)
     counts.unmount()
   })
 
@@ -608,6 +611,7 @@ describe("Practice's lane, for HF5's records", () => {
         letGoHeldTakes: () => Promise.resolve(0),
         letGoDeletedTakes: () => Promise.resolve(0),
         letGo: () => "home",
+        keeps: () => undefined,
         atHome: (): void => undefined,
         waitingIds: () => [],
         letGoOnDrive: () => Promise.resolve(0),

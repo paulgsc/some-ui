@@ -247,7 +247,7 @@ Which authority a build starts in depends on what it can reach (`Backend`):
 | Reflections                                                                            | on the device, never sent         | on a paired phone, each written one sent to home by the drain and kept there, which hands its text to the Jobs mailbox for the routine; a spoken one's audio as its voice note; the one-tap answers never sent; the phone keeps its newest 20, and past them only the written ones home does not hold (LA13, LA16)                                                                                                                                                                                                                                                                                                                                                                                  |
 | Asks for the next scene (the phone's)                                                  | on the phone, never sent          | on a paired phone, each ask sent to home by the drain and kept there, which hands its prompt to the Jobs mailbox for the routine; the scene notes it names go as voice notes; the phone keeps each until home holds it, and the newest after (LA18)                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Voice notes (the phone's)                                                              | on the phone, never sent          | on a paired phone, each spoken reflection, Jobs voice note an event names, game bite, Studio take, Studio idea answer's take (a new idea's once it is sent, ST26), scene note, soundbite, grammar-lens take and LeetType take copied and sent to the paired home while the app is open, the copy kept until home holds it (LA13, LA15); one let go on the phone marked set aside on home once home holds it (MIC2); home's words for an idea answer's take read back while the idea screen shows it (LA8); one home marks deletable deleted for good only by My data's "Delete for good", the phone letting go of its copy on home's receipt, or on home refusing it as deleted for good (MD3, LA8) |
-| Soundbites' records, LeetType's answer notes and the grammar-lens record (the phone's) | on the phone, never sent          | on a paired phone, each sent to the paired home by the drain and counted as held only when home names or carries back its bytes; the phone keeps six soundbites, forty notes and a thousand lens entries, making room only with what home holds (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Soundbites' records, LeetType's answer notes and the grammar-lens record (the phone's) | on the phone, never sent          | on a paired phone, each sent to the paired home by the drain and counted as held only when home names or carries back its bytes, or, refusing a soundbite's record it already holds, gives it back saying all that was noted (SNH1); the phone keeps six soundbites, forty notes and a thousand lens entries, making room only with what home holds (LA15)                                                                                                                                                                                                                                                                                                                                          |
 | Read aloud's word sets, paces, sentence tally and practice documents (the phone's)     | on the phone, never sent          | on a paired phone, each sent to the paired home by the drain as an entry of its Korean record, counted as held only when home carries back its bytes; nothing let go but a word set, which leaves at its cap of 50 once home holds it as it is (C2415), the phone reading them from itself, and on a paired phone listing the sets home keeps that left it as "Kept on home", brought back when opened (KH3, KH4, C2505; LA15)                                                                                                                                                                                                                                                                      |
 | Shelf                                                                                  | never                             | the account's, on the person's own taps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | aph (the phone's)                                                                      | on the phone, never sent          | on a paired phone, on the paired home from the first run, synced while aph is open; the phone keeps only what home has not confirmed (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -1753,7 +1753,9 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   (`leetypeNotesAtHome`) and the soundbites (their `atHome`) how to
   read what home holds of them; a hunk to `lib/home-link/leetype-log.ts` that
   lets `sendEach` count an item held on any answer but a `200` or `201` its
-  `heldAs` accepts; a hunk to `lib/home-link/rust-rounds.ts` that makes the
+  `heldAs` accepts, or a `409` its `heldAlready` does; a hunk that gives any
+  `EachSent` but `lib/home-link/notes.ts`'s a `heldAlready`, or has that one
+  hold anything but a soundbite's record; a hunk to `lib/home-link/rust-rounds.ts` that makes the
   lane's `revision` anything but a fingerprint of `roundsTaken` of what plays
   (the rounds taken on this phone, never one taken from home) and of what
   `keptGoing` names as it is now, its `subscribe` anything but the store's,
@@ -1790,7 +1792,11 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   plays other than merged into what is stored (`mergeHeld`), or to
   `lib/play/held.ts` whose `mergeHeld` drops a round, a run, a version of
   the tutor notes or a round home holds that is stored; a hunk to `lib/home-link/notes.ts` that counts a note held
-  without home's `200` naming the SHA-256 of the bytes sent, or to
+  without home's `200` naming the SHA-256 of the bytes sent, but for a
+  soundbite's record home refused with `409`, whose own copy, read back by one
+  `GET /study-notes/soundbite` a run, is the same in every field but the marks
+  this phone puts on it (`IS_MARK`, SNH1), or that calls what was noted as it
+  was said a mark there; or to
   `lib/home-link/lens-record.ts` that counts an entry held without home's
   `200` carrying it back as sent, or makes `lensEntriesAtHome` (the reading
   of what home holds that `components/player/device-routine-files` hands
@@ -1914,12 +1920,16 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   `markSetAside`, through `sendKeyed`, which the ideas' part shares;
   Studio's projects read only on their hand-in, their store's `subscribe`
   and a run's `going`; and the lane's revision and count reading
-  `videosWaiting`, which `videosMoved` (a video handed over or read, or
+  `videosCounts`, which `videosMoved` (a video handed over or read, or
   home's answer remembered or list read) tells. Amended for STEP1 (#4340) by
   reading each lane of several steps: the same requests in the same order,
   each step now asked however the one before it failed, but Drive's word,
   which waits for the notes' exchange to sync, and the Jobs files, which
-  wait for home's record to be read (JR1).
+  wait for home's record to be read (JR1). Amended for SNH1 (#4387) by
+  reading the study notes' part: beside its `PUT`s, one
+  `GET /study-notes/soundbite` a run, only once home refused a soundbite's
+  record it already holds, which counts it held when home's says all that was
+  noted (`__tests__/notes.test.ts`); the owner agreed on 2026-12-24 (C2825).
 - _Tolerance:_ Studio's time log tells no one of a write, so a screen
   entered or left in Studio asks for no run, and Practice's waiting count
   shows it from the count's next redraw (#2425). Rust Rounds: a round home

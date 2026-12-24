@@ -203,7 +203,7 @@ export async function sendRustSpans(
  * The spans kept here with a start or a close that goes at the next run, by
  * id: one home hasn't answered, or one another version of it refused (RFA1).
  */
-export const spansWaiting = (
+const spansWaiting = (
   storage: KeyedStorage | null,
   pairing: Pairing
 ): ReadonlyArray<string> => {
@@ -228,4 +228,26 @@ export const spansRefused = (
     (event) => atHome(eventKey(event)) === "refused"
   )
   return [...new Set(refused.map((event) => event.id))]
+}
+
+/** Of the spans kept here, how many home holds, how many wait for it, and how many it didn't take. */
+export function spansCounts(
+  storage: KeyedStorage | null,
+  pairing: Pairing
+): {
+  readonly held: number
+  readonly waiting: number
+  readonly refused: number
+} {
+  const all = new Set((workSpans(storage).list() ?? []).map(({ id }) => id))
+  const waiting = new Set(spansWaiting(storage, pairing))
+  // One another version of home refused goes again: it waits.
+  const refused = spansRefused(storage, pairing).filter(
+    (id) => !waiting.has(id)
+  ).length
+  return {
+    held: all.size - waiting.size - refused,
+    waiting: waiting.size,
+    refused,
+  }
 }

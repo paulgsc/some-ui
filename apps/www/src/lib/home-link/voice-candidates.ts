@@ -5,6 +5,7 @@
  * first (`readStores`) and the lane's count renders what those reads found
  * (`storesRead`); My data reads them now instead (`recordingsOnPhone`).
  */
+import type { Keeps } from "@some-ui/core-utils"
 import { createListeners } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
@@ -334,6 +335,10 @@ export type OnPhone = {
   readonly audio: () => Promise<Blob | null>
   /** Its audio left this phone once home held it (LG1). */
   readonly away?: boolean
+  /** The rule that keeps its copy here once home has it, where it isn't LG1's (#4348). */
+  readonly keeps?: Keeps
+  /** It names nothing home could hold it for, so no run sends it. */
+  readonly staysHere?: true
 }
 
 /**
@@ -362,6 +367,11 @@ export async function recordingsOnPhone(): Promise<{
             audio: (): Promise<Blob | null> =>
               studio.store.audio(project, note.id),
           }))
+  // The owner's choice in Studio, which is of a project's takes alone (HF11).
+  const stays = studio?.keeps()
+  const byChoice = new Set(
+    stays === undefined ? [] : takes.map(({ note }) => note.id)
+  )
   if (studio === null) unread.push("studio")
   const kept = soundbiteKeeping()
   const bites: ReadonlyArray<Candidate> =
@@ -386,6 +396,7 @@ export async function recordingsOnPhone(): Promise<{
       at: new Date(take.takenAt).toISOString(),
       audio: (): Promise<Blob | null> => rustRoundsDesk.audio(take.id),
       away: take.onHome === true,
+      staysHere: true,
     }))
   const notes: ReadonlyArray<OnPhone> = [
     ...listed(takes, bites).map(({ note, audio, away }) => ({
@@ -396,6 +407,7 @@ export async function recordingsOnPhone(): Promise<{
       at: note.at,
       audio,
       ...(away === true ? { away } : {}),
+      ...(stays !== undefined && byChoice.has(note.id) ? { keeps: stays } : {}),
     })),
     ...unnamed,
   ]

@@ -18,6 +18,8 @@ import type {
   OutboxPort,
   OutboxView,
   StoredBite,
+  BiteKept,
+  BitesKeptPort,
   DoneWaitingPort,
   Unread,
 } from "@some-ui/game-week"
@@ -45,21 +47,24 @@ import type {
 
 import { withoutDeleted } from "./deleted-here"
 import { episodeNotesMoved, episodeNotesWaiting } from "./episode-notes"
+import { lackedNow, onHomeSound, pairedAs } from "./home-sound"
 import { ideasWaiting } from "./ideas"
 import { homeLink, pairing } from "./index"
 import type { KeptState } from "./kept-model"
 import type { Lane, LaneCounts } from "./lanes"
 import { askLane, laneRun, useLaneHome } from "./lanes"
 import type { Pairing } from "./model"
-import { videosMoved, videosWaiting } from "./videos"
+import { videosCounts, videosKnown, videosMoved } from "./videos"
 import type { Candidate } from "./voice-candidates"
 import { candidates, storesRead } from "./voice-candidates"
 import { copyPasses, unsendable } from "./voice-copy"
+import { voiceKept } from "./voice-held"
 import { sendVoice } from "./voice-run"
 import { watchVoiceNotes } from "./voice-watch"
 
-/** The Studio videos kept for home that home doesn't hold yet, under the pairing now. */
-const videosNow = (): number => videosWaiting(localStorageOrNull(), pairing())
+/** The Studio videos kept for home that home doesn't hold yet, and those it didn't take, under the pairing now. */
+const videosNow = (): ReturnType<typeof videosCounts> =>
+  videosCounts(localStorageOrNull(), pairing())
 
 /** The notes on episodes home doesn't hold yet, and holds, under the pairing now. */
 const episodeNotesNow = (): ReturnType<typeof episodeNotesWaiting> =>
@@ -118,7 +123,7 @@ export const voiceLane: Lane = {
       aside.owed.length +
       ideasNow().waiting +
       episodeNotesNow().waiting +
-      videosNow()
+      videosNow().waiting
     )
   },
   subscribe: (listener) => {
@@ -186,17 +191,21 @@ export const voiceLane: Lane = {
     const onPhone = notCopied(gone)
     const sent = ideasNow()
     const notes = episodeNotesNow()
+    const videos = videosNow()
     return {
       held: {
         voice: state.held.length,
         ideas: sent.held,
         episodeNotes: notes.held.size,
+        // Not known until Studio has opened.
+        ...(videosKnown() ? { videos: videos.held } : {}),
       },
       refused: {
         // One tried again waits again, so it is no longer refused (WOR1).
         voice: state.refused.filter(({ retrying }) => retrying !== true).length,
         ideas: sent.refused,
         episodeNotes: notes.refused.size,
+        videos: videos.refused,
       },
       // A note not copied yet is no safer than one copied and not sent.
       waiting:
@@ -204,7 +213,7 @@ export const voiceLane: Lane = {
         onPhone.length +
         sent.waiting +
         notes.waiting +
-        videosNow(),
+        videos.waiting,
       hidden: 0,
       pulled: true,
     }
@@ -427,6 +436,64 @@ export const gameDoneWaiting: DoneWaitingPort = {
   subscribe(listener): () => void {
     const stops = [
       phoneVoiceHome().subscribe(listener),
+      copyPasses.subscribe(listener),
+    ]
+    return (): void => {
+      for (const stop of stops) stop()
+    }
+  },
+}
+
+let bitesKept: ((id: string) => BiteKept) | null = null
+/** What `bitesKept` was made for. */
+let bitesKeptOf: ReadonlyArray<unknown> = []
+
+/**
+ * Where each game bite is kept, for the game week's rows (#4348): as every
+ * recording's row says it, and whether its sound is here. Of one stamped as
+ * home's its shelf says so; any other is here until the last copy pass found
+ * its recording gone.
+ */
+export const gameKept: BitesKeptPort = {
+  getSnapshot: () => {
+    const { gone } = copyPasses.getSnapshot()
+    const bites = phoneGameBites()
+    const stamped = new Map(
+      bites
+        .getSnapshot()
+        .flatMap(({ id, homeSince }) =>
+          homeSince === undefined ? [] : [[id, bites.shelved(id)] as const]
+        )
+    )
+    const now = [
+      phoneVoiceHome().getSnapshot(),
+      gone,
+      pairing().kind,
+      pairedAs(),
+      lackedNow(),
+      JSON.stringify([...stamped]),
+    ]
+    if (
+      bitesKept === null ||
+      now.some((each, at) => each !== bitesKeptOf[at])
+    ) {
+      bitesKeptOf = now
+      bitesKept = (id): BiteKept => {
+        const here = stamped.get(id)
+        return {
+          kept: voiceKept(id),
+          here: here === undefined ? !gone.has(id) : here,
+        }
+      }
+    }
+    return bitesKept
+  },
+  subscribe: (listener) => {
+    const stops = [
+      onHomeSound(listener),
+      phoneGameBites().subscribe(listener),
+      phoneVoiceHome().subscribe(listener),
+      homeLink().subscribe(listener),
       copyPasses.subscribe(listener),
     ]
     return (): void => {

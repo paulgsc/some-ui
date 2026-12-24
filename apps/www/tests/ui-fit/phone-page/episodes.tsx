@@ -149,7 +149,7 @@ export const EPISODES_FIXTURES = {
   "episodes-notes": routed(() => (
     <FeedbackList
       notes={NOTES}
-      place={() => "On this phone. It goes home while this phone is paired."}
+      word={() => ({ says: "has", since: "2026-11-07T10:00:00.000Z" })}
     />
   )),
   "episodes-let-go": routed(() => (

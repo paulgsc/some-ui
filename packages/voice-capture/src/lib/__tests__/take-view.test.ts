@@ -4,6 +4,7 @@
  * reads in the person's terms, with no machinery behind it (CLAUDE.md,
  * "State in the person's terms").
  */
+import { placeSaid, placeWhy } from "@some-ui/core-utils"
 import type { RecordingFailure } from "@voice-capture/lib/recorder"
 import type { TakeEnded } from "@voice-capture/lib/take-kit"
 import type {
@@ -12,12 +13,12 @@ import type {
   TakePatternOptions,
   TakePatternSnapshot,
 } from "@voice-capture/lib/take-pattern"
+import { placeOfTake } from "@voice-capture/lib/take-pattern"
 import type { TakeButtonView, TakeSaid } from "@voice-capture/lib/take-view"
 import { takeItemView } from "@voice-capture/lib/take-view"
 import {
   buttonLabel,
   buttonSaid,
-  keptSaid,
   TAKE_WORDS,
   takeSaid,
 } from "@voice-capture/lib/take-words"
@@ -146,7 +147,6 @@ describe("one item's takes", () => {
       false
     )
     expect(TAKE_WORDS.discard).toBe("Delete")
-    expect(TAKE_WORDS.place.unsent).toMatch(/Nothing has been sent/)
   })
 
   it("adds beside under `many`, up to its max, and plays only the newest under `latest`", () => {
@@ -395,14 +395,12 @@ function everyLine(): Array<string> {
     ...said.map((line) => takeSaid(w, line)),
     w.unplayable,
     w.unplayableAway,
-    w.place.away,
     ...REASONS.map((reason) => w.ended.blocked(reason)),
     w.elapsed(12_000, 60_000),
     w.left(48_000),
     w.nearlyUp(9_100),
     w.nearlyUp(1_000),
     w.length(7_400),
-    ...KEPT.map((kept) => keptSaid(w, kept)),
     w.play,
     w.stop,
     w.redo,
@@ -458,12 +456,60 @@ describe("the take pattern's words", () => {
   it("say where each take is kept, and since when only once the phone noted it (MIC3)", () => {
     const w = TAKE_WORDS
     const since = "2026-11-01T09:15:00.000Z"
-    expect(KEPT.map((kept) => keptSaid(w, kept))).toEqual([
-      "Kept on this phone",
-      "On this phone, going home",
-      `On home since ${w.when(since)}`,
-      "On home",
+    const said = (over: Partial<PatternTake>): ReadonlyArray<unknown> => {
+      const place = placeOfTake(taken("t1", "01", over))
+      return place === null
+        ? [null]
+        : [placeSaid(place), placeWhy(place, w.day)]
+    }
+    expect(KEPT.map((kept) => said({ kept })[0])).toEqual([
+      "Only on this phone",
+      "Only on this phone",
+      "On home and this phone",
+      "On home and this phone",
     ])
+    expect(said({ kept: { place: "home", since }, away: true })).toEqual([
+      "Only on home",
+      `Plays only on home's network. On home since ${w.day(since)}.`,
+    ])
+    expect(said({ kept: { place: "phone" }, waits: true })[1]).toMatch(
+      /once you send it/
+    )
+    expect(
+      said({ kept: { place: "home", since: null }, keeps: "drive" })[1]
+    ).toMatch(/Drive/)
+    // Still here once home lost its sound: only here, and why (HLS1).
+    expect(said({ kept: { place: "phone", soundless: true } })).toEqual([
+      "Only on this phone",
+      "Home lost its sound, so it goes there again.",
+    ])
+    // On neither, or deleted for good, no place is said.
+    expect(said({ kept: null })).toEqual([null])
+    expect(said({ kept: { place: "home", since }, deleted: since })).toEqual([
+      null,
+    ])
+  })
+
+  it("never say a take whose sound left is on this phone (LG1, OHS1)", () => {
+    const at = (over: Partial<PatternTake>): string | undefined =>
+      placeOfTake(taken("t1", "01", { ...over, away: true }))?.at
+    for (const place of ["phone", "going", "refused"] as const)
+      expect(at({ kept: { place } })).toBe("sent")
+    // What home said of it is still being read: not that home is another.
+    expect(at({ kept: { place: "unknown" } })).toBe("checking")
+    expect(at({ kept: { place: "home", since: null } })).toBe("home")
+    expect(at({ kept: { place: "home", since: null, soundless: true } })).toBe(
+      "gone"
+    )
+    expect(at({ kept: { place: "phone", soundless: true } })).toBe("gone")
+    expect(at({ kept: { place: "home", since: null }, soundless: true })).toBe(
+      "gone"
+    )
+  })
+
+  it("say a take's day and time in the person's words", () => {
+    const w = TAKE_WORDS
+    const since = "2026-11-01T09:15:00.000Z"
     // Its day and time, never the stored form.
     expect(w.when(since)).not.toContain("2026-11-01")
     expect(w.when(since)).toMatch(/\d/)

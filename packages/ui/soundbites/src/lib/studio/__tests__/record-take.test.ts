@@ -5,15 +5,18 @@
  */
 import type { Paired, TakeKept } from "@some-ui/voice-capture"
 import { isSoundless } from "@some-ui/voice-capture"
+import type { LetGoStanding } from "@soundbites/lib/project/let-go"
 import type { ProjectTake } from "@soundbites/lib/project/model"
 import { recordTake } from "@soundbites/lib/studio/view"
 import { describe, expect, it } from "vitest"
 
 const homeHas = (): boolean => true
+const CHOICES: ReadonlyArray<LetGoStanding> = [null, "home", "drive", "unread"]
 const IDLE = {
   activity: { kind: "idle" },
   paired: "paired",
   homeHas,
+  letGo: null,
 } as const
 
 function take(over: Partial<ProjectTake> = {}): ProjectTake {
@@ -30,6 +33,20 @@ function take(over: Partial<ProjectTake> = {}): ProjectTake {
 }
 
 describe("recordTake", () => {
+  it("says which rule keeps a take here once home has it, a choice this phone can't read being one (#4304, #4348)", () => {
+    const keeps = (letGo: LetGoStanding): unknown =>
+      recordTake(
+        { ...IDLE, letGo },
+        { take: take({ keptBy: ["home"], onPhone: true }) }
+      ).row?.take.keeps
+    expect(CHOICES.map(keeps)).toEqual([
+      undefined,
+      undefined,
+      "drive",
+      "unsure",
+    ])
+  })
+
   it("says where the chosen take is kept: home, going home on a paired phone, kept on an unpaired one, on this phone while that isn't known, or no place", () => {
     const kept = (
       over: Partial<ProjectTake>,
@@ -83,6 +100,7 @@ describe("recordTake", () => {
       activity: { kind: "playing", take: "t1", seq: 1 },
       paired: "paired",
       homeHas,
+      letGo: null,
     } as const
     expect(recordTake(playing, { take: take() }).row).toMatchObject({
       playing: true,
@@ -138,6 +156,7 @@ describe("recordTake", () => {
       },
       paired: "paired",
       homeHas,
+      letGo: null,
     } as const
     expect(recordTake(recording, { take: null }).button).toEqual({
       kind: "recording",
