@@ -1641,7 +1641,8 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   exchange, or its `revision` anything but the store's `edits` while on
   home and -1 on the phone; a hunk to `lib/home-link/jobs.ts` that makes
   the lane's `revision` anything but twice the log's length, plus one while
-  `noticeFiling` owes home a request, or its `exchange` anything but `exchangeJobsLane` (`exchangeJobs` over the runtime's `keeping`, then
+  `noticeFiling` owes home a request, with how often what home refused went
+  again (RFA1), or its `exchange` anything but `exchangeJobsLane` (`exchangeJobs` over the runtime's `keeping`, then
   the interview week's), or its `askJobsPicks`
   anything but `readDigests` over that `keeping` through the link's `keep`;
   a hunk that makes `lib/jobs/pull.ts`'s refresher wait on a lane's run or

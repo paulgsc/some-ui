@@ -21,17 +21,20 @@
  * (it goes once its bytes change, or once home is another version, RFA1).
  *
  * **RFA1 (promise): what home refused goes again once home changes (#4252).**
- * - _Claim:_ a kept shelf item, Studio idea, note on an episode, Studio video
- *   or closed work span home refused, still on this phone, is offered again
+ * - _Claim:_ a kept shelf item, Studio idea, note on an episode, Studio video,
+ *   closed work span, Jobs event or file, or shop's hunch home refused, still on this phone, is offered again
  *   without being asked once this phone hears home run another version than
  *   the one last heard as it was refused, once for each version; until then
  *   not at all while unchanged. It is kept here throughout, and the app says
- *   once, for each, that home didn't take it (`./refused-records`).
- * - _Family:_ the kind (the five) × the version that refused it (the one
+ *   once, for each, that home didn't take it (`./refused-records`). A Jobs
+ *   file's own card says it instead (`lib/jobs/journey`).
+ * - _Family:_ the kind (each of those) × the version that refused it (the one
  *   heard now, another, none noted) × home's answer to the new try (held,
  *   refused again, none) × the app closed in between or not × another lane's
  *   run writing this record as the version is heard.
- * - _Proof:_ `__tests__/refused-again.test.tsx`; VO4 is the voice notes' own
+ * - _Proof:_ `__tests__/refused-again.test.tsx`, and over their own stores
+ *   (#4311) `lib/jobs/__tests__/model.test.ts` and
+ *   `lib/shop-home/__tests__/outbox.test.ts`; VO4 is the voice notes' own
  *   (`lib/voice-home/model.ts`).
  * - _Tolerance:_ VO4's: the version is the contract epoch, heard as the app
  *   starts, comes back or is pulled, so a home changed without a new one is

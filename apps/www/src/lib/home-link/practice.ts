@@ -50,6 +50,7 @@ import {
   reflectionsGoing,
   studioGoing,
 } from "./going"
+import { homeVersion } from "./home-version"
 import { pairing, useHomeLink } from "./index"
 import type { Lane, LaneCounts } from "./lanes"
 import { lensToSend } from "./lens-record"
@@ -61,6 +62,7 @@ import { writtenToSend } from "./reflections"
 import { shelfAgain } from "./refused-again"
 import type { Sent } from "./sent"
 import { heldCounts, logToSend, heldUnder, sessionsToSend } from "./sent"
+import { onHomeVersion } from "./serves-now"
 import type { StudioReport } from "./studio-log"
 import { studioToSend } from "./studio-log"
 import { holdNotes } from "./voice-held"
@@ -132,6 +134,12 @@ export const practiceLane: Lane = {
     const unsubscribeReflections = reflections.subscribe(listener)
     const unsubscribeAsks = sceneAsks.subscribe(listener)
     const unsubscribeHunches = hunchOutbox.subscribe(listener)
+    // A hunch another version of home refused goes again (RFA1).
+    const version = homeVersion()
+    if (version !== null) hunchOutbox.homeIs(version)
+    const unsubscribeVersion = onHomeVersion((now) => {
+      hunchOutbox.homeIs(now)
+    })
     const unsubscribeNotes = leetypeNotesMoved.subscribe(listener)
     const unsubscribeRead = practiceRead.subscribe(listener)
     const stopReads = watchPracticeStores()
@@ -144,6 +152,7 @@ export const practiceLane: Lane = {
       unsubscribeReflections()
       unsubscribeAsks()
       unsubscribeHunches()
+      unsubscribeVersion()
       unsubscribeNotes()
       unsubscribeRead()
       stopReads()
