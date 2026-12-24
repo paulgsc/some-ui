@@ -378,9 +378,9 @@ role, and it is the owner's call, so it is not built.
   numbers and languages it was judged on: `speechMs` whole milliseconds, each other number
   `null` where home kept none, the detected `language` `""` where it kept none, and
   `expectedLanguage` `null` for a kind said in no one language. Every key is required and no other is taken.
-  `verdict` is `null` for a transcript kept before verdicts were, and may be absent. A Rust Rounds
-  or interview take home found silent (`nothing_said`) or never heard (`failed`) is filed with `text` `""`, `language`
-  `null` and `words` empty, so the week's routine stops waiting for it; any other transcript
+  `verdict` is `null` for a transcript kept before verdicts were, and may be absent. A note of any
+  kind that home found silent (`nothing_said`) or never heard (`failed`) is filed with `text` `""`, `language`
+  `null` and `words` empty, so the routine that waits for it stops (C2956); any other transcript
   needs text and a language. `src/__tests__/fixtures/home-mailbox-bodies.snapshot.json` holds
   one body of each shape home's mailbox pass puts, and every one must be taken (MB7). Unlike the other folders, the Worker holds this
   shape itself, because the one thing a transcript must never be is audio: a body with any
