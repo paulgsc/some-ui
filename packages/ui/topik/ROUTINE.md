@@ -676,17 +676,25 @@ carries is answered with that issue. Last,
 list the `feedback` folder's live items the same way, fetch each
 `feedback-<note>.json` once, and save their bodies as one JSON list in a
 third (the feedback file); if that listing is refused, save `[]` and say in
-the summary that the notes on episodes wait for the next run. Then list the
+the summary that the notes on episodes wait for the next run. Some notes were
+heard, but their words left the mailbox after 30 days: `take` names one with no
+live transcript and an archived one. Only when `paulgsc/some-ui`'s list of
+filed issues was read in full, and only for a note with a place no issue there
+carries (`render pending` would give it an item), ask that transcript back by
+its name, as "Archived" under "Voice notes" says, leave the note out of the
+feedback file, and say in the summary that it waits for the next run: it would
+otherwise be filed as one home couldn't hear. Never ask one back for a note
+already filed everywhere it goes: a note stays in the mailbox longer than its
+words do (90 days, paulgsc/server#1713), and they needn't come back. Then list the
 `pickup` folder's live items, fetch each `pickup-<note>-<seq>.json` once, and
 save their bodies as one JSON list in a fourth (the pickups file); and list the
 `picked` folder's live items and save just their names as one JSON list in a
 fifth (the picked file). If either listing is refused, save `[]` for both and
 say in the summary that the takes ready for pickup wait for the next run. When either repository's list of filed issues was refused, save `[]` for the pickups and picked files too, so no take is filed or answered this run: a take is filed once across both repositories, and a list that is missing could file it twice. If a repository's list is refused, file nothing in that
 repository this run and say so in the summary: a take whose issue the list
-didn't show would be filed twice. A take whose transcript, or a note whose
-file, home archived before any run filed it (the mailbox archives after 30
-days) is not asked back and is never filed; a daily run reaches every one
-well before then.
+didn't show would be filed twice. An ask's take whose transcript, or a note whose
+file, home archived before any run filed it (after 30 days, and 90) is not
+asked back and is never filed; a daily run reaches every one well before then.
 
 E2. From the repo root, run
 

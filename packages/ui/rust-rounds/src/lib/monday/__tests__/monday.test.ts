@@ -11,6 +11,7 @@ import {
   openingOf,
   reflectionsIn,
   prepare,
+  wordless,
   workedOf,
 } from "@rust-rounds/lib/monday/bundle"
 import {
@@ -269,6 +270,7 @@ describe("prepare", () => {
       {
         week: "2026-w46",
         why: "home's record of it: home hasn't made it final yet",
+        takes: [],
       },
     ])
   })
@@ -278,11 +280,49 @@ describe("prepare", () => {
       transcripts: SAMPLE_TRANSCRIPTS.slice(1),
     })
     expect(bundle.waiting).toEqual([
-      { week: "2026-w46", why: "home hasn't heard the take on QM-311 yet" },
+      {
+        week: "2026-w46",
+        why: "the mailbox has no words for the take on QM-311: home hasn't heard it yet, or they left after 30 days",
+        takes: ["note-311"],
+      },
     ])
     // Next week still goes out, with no seed from a week not yet written up.
     expect(bundle.next?.id).toBe("2026-w47")
     expect(bundle.next?.seeds).toEqual([])
+  })
+
+  it("names every take of a waiting week with no words, an earlier week's opening answer and a pasted error's note too", () => {
+    const asks = ["What is it?", "Why weekly?", "Why watch?"]
+    const week = {
+      ...QUILLMOSS_WEEK,
+      opening: {
+        version: 2,
+        exchanges: asks.map((ask) => ({ ask, script: "paulgsc here." })),
+      },
+    }
+    const held: WeekRecord = {
+      ...record(),
+      opening: [
+        {
+          n: 1,
+          take: "note-open-1",
+          recordedAt: "2026-10-01T20:00:00.000Z",
+          week: "2026-w40",
+          version: 2,
+        },
+      ],
+      pastes: [
+        {
+          at: "2026-11-10T20:00:00.000Z",
+          text: "error[E0502]",
+          note: "note-paste",
+        },
+      ],
+    }
+    expect(wordless(week, held, heardByNote(SAMPLE_TRANSCRIPTS))).toEqual([
+      "note-open-1",
+      "note-paste",
+    ])
   })
 
   it("plays each opening answer home resolved and heard, of the week's version, and waits until then (#3269)", () => {
@@ -343,7 +383,7 @@ describe("prepare", () => {
     ): ReturnType<typeof openingOf> => openingOf(week, held, heardByNote(files))
     expect(of([heardAnswer(1, said[0])])).toEqual({
       ok: false,
-      why: "home hasn't heard the take on the opening's question 2 yet",
+      why: "the mailbox has no words for the take on the opening's question 2: home hasn't heard it yet, or they left after 30 days",
     })
     const exchanges = [
       { n: 1, ask: asks[0], transcript: said[0], take: "note-open-1" },
@@ -558,6 +598,7 @@ describe("prepare", () => {
       {
         week: "2026-w46",
         why: "home's record of it: home hasn't made it final yet",
+        takes: [],
       },
     ])
     expect(bundle.gone).toEqual([])
@@ -1166,7 +1207,8 @@ describe("a week answered point by point (RR24)", () => {
     expect(bundle.waiting).toEqual([
       {
         week: "2026-w46",
-        why: "home hasn't heard the take on point 1 of QM-313 yet",
+        why: "the mailbox has no words for the take on point 1 of QM-313: home hasn't heard it yet, or they left after 30 days",
+        takes: ["note-unheard-yet"],
       },
     ])
   })
