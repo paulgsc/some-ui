@@ -133,13 +133,16 @@ const COUNTS: Readonly<
   }),
   appEvents: () => ({ waiting: appEventsWaiting().length }),
   rustRounds: () => roundsCounts(phoneRounds().held()),
-  workSpans: ({ storage, pairing }) =>
-    workSpans(storage).list() === null
-      ? UNREAD
-      : {
-          waiting: spansWaiting(storage, pairing).length,
-          refused: spansRefused(storage, pairing).length,
-        },
+  workSpans: ({ storage, pairing }) => {
+    if (workSpans(storage).list() === null) return UNREAD
+    const waiting = new Set(spansWaiting(storage, pairing))
+    return {
+      waiting: waiting.size,
+      // One another version of home refused goes again: it waits.
+      refused: spansRefused(storage, pairing).filter((id) => !waiting.has(id))
+        .length,
+    }
+  },
   rustWeekSends: (at) =>
     weeksSent(at.storage).list() === null
       ? UNREAD

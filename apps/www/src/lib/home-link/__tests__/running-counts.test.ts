@@ -202,6 +202,45 @@ describe("what waits on this phone, by kind", () => {
     expect((await runningCounts(PAIRED)).waiting.shelf).toBe(2)
   })
 
+  it("counts what another version of home refused, and goes again by itself, as waiting", async () => {
+    const { homeIs } = await import("@/lib/home-link/home-version")
+    const { readSent, rememberSent } = await import("@/lib/home-link/sent")
+    const { workSpans } = await import("@some-ui/rust-rounds")
+    const { runningCounts } = await import("@/lib/home-link/running-counts")
+    homeIs("1")
+    workSpans(localStorage).keep(() => [
+      {
+        kind: "start",
+        id: "a",
+        at: "2026-12-22T01:00:00.000Z",
+        week: "2026-w51",
+        ticket: "t",
+        step: "read",
+        exercise: null,
+        points: [],
+        device: "d",
+      },
+      {
+        kind: "close",
+        id: "a",
+        at: "2026-12-22T01:10:00.000Z",
+        stoppedBy: "you",
+        answer: "all",
+        countedSeconds: 600,
+      },
+    ])
+    rememberSent(localStorage, readSent(localStorage, "p"), {
+      rustSpans: { "a/start": "refused" },
+      refused: { "topik/k": "0" },
+    })
+    const now = await runningCounts(PAIRED)
+    expect([now.waiting.workSpans, now.refused.workSpans]).toEqual([0, 1])
+    homeIs("2")
+    const then = await runningCounts(PAIRED)
+    expect([then.waiting.workSpans, then.refused.workSpans]).toEqual([1, 0])
+    expect([then.waiting.shelf, then.refused.shelf]).toEqual([1, 0])
+  })
+
   it("waits for no store that hangs past its time", async () => {
     vi.useFakeTimers()
     phone.hangs = true
