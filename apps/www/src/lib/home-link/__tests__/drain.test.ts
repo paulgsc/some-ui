@@ -439,13 +439,14 @@ describe("the drain's LeetType and Studio parts", () => {
       kind: "failed",
       why: "a session: home answered 500",
     })
-    expect(h.calls.some(([, path]) => path.startsWith("/shelf/"))).toBe(true)
+    expect(h.calls).toContainEqual(["PUT", "/shelf/topik/a"])
     expect(logPuts(h.calls)).not.toEqual([])
   })
 
   it("STEP1: sends the sessions, the shelf and LeetType though home fails at a removal, and says so", async () => {
     const h = fullHome()
     const { ports, copies } = setup({
+      local: [session("r1", "t1"), session("r2", "t1")],
       kept: [KEPT[0]],
       log: () => Promise.resolve([leetypeSession("a")]),
     })
@@ -458,8 +459,8 @@ describe("the drain's LeetType and Studio parts", () => {
         },
       })
     ).resolves.toEqual({ kind: "failed", why: "refused" })
-    expect(copies).toEqual([["s1", "s2"]])
-    expect(h.calls.some(([, path]) => path.startsWith("/shelf/"))).toBe(true)
+    expect(copies).toEqual([["r1", "r2"]])
+    expect(h.calls).toContainEqual(["PUT", "/shelf/topik/a"])
     expect(logPuts(h.calls)).not.toEqual([])
   })
 
