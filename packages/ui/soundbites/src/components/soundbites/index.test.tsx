@@ -759,4 +759,28 @@ describe("Soundbites", () => {
     expect(asked).toEqual(["a", "a"])
     soundbiteAudioFrom(() => Promise.resolve(null))
   })
+
+  it("OHS1: says the sound is gone of one that left, once home answers it has none, with no Play, and only that one", async () => {
+    let lacked: string | null = null
+    soundbiteAudioFrom(
+      () => Promise.resolve(null),
+      undefined,
+      (id) => id === lacked
+    )
+    homeHolds(() => true)
+    const { store } = setup({ kept: [bite("a", 5), bite("b", 10)] })
+    await settle(() => void store.letGoOnHome(["a", "b"]))
+    const play = (row: number): HTMLElement | undefined =>
+      rows()[row]?.querySelector("button") ?? undefined
+    expect(rows()[0]).not.toHaveTextContent(W.place.soundless)
+    expect(play(0)).toBeEnabled()
+    // As the home link says it: what home holds is told again.
+    lacked = "a"
+    act(() => homeHolds(() => true))
+    expect(rows()[0]).toHaveTextContent(W.place.soundless)
+    expect(play(0)).toBeDisabled()
+    expect(rows()[1]).not.toHaveTextContent(W.place.soundless)
+    expect(play(1)).toBeEnabled()
+    soundbiteAudioFrom(() => Promise.resolve(null))
+  })
 })

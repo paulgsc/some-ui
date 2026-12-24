@@ -42,7 +42,7 @@ import {
 import type { TakeRowView } from "@some-ui/voice-capture"
 import { noRoomWhile, takeItemView } from "@some-ui/voice-capture"
 import { describeContext, formatWhen } from "@soundbites/lib/format"
-import { atHomeNow, homeHeld } from "@soundbites/lib/home-held"
+import { atHomeNow, homeHeld, homeLacks } from "@soundbites/lib/home-held"
 import type { SoundbiteSituation } from "@soundbites/lib/machine"
 import { phonePorts } from "@soundbites/lib/phone"
 import {
@@ -166,7 +166,7 @@ export const Soundbites = ({
   const bites = new Map((kept ?? []).map((bite) => [bite.id, bite]))
   const view = takeItemView(
     take,
-    patternTakes(kept ?? [], atHome),
+    patternTakes(kept ?? [], atHome, homeLacks),
     SOUNDBITE_ITEM,
     pattern.options
   )
