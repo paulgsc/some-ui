@@ -1,6 +1,6 @@
 /**
  * Studio's takes on their way home (STUDIO ST12). Every take whose audio is
- * still on the phone and that home doesn't hold yet goes as a voice note of
+ * still on the phone is offered as a voice note of
  * kind `studio`, its `ref` the take, `<project>:<shot>:<take>` (paulgsc/server
  * `voice_repo`'s `Of::Studio`). Once home says it holds one, the take is
  * marked kept by home, and its audio leaves the phone in the same write
@@ -9,9 +9,9 @@
  * Sending is the app's home link's (www `lib/home-link/voice-copy`, `voice-run`).
  */
 import type { LetGoChoice } from "./let-go"
-import { driveHasItIn, mayLeave, waitingTakes } from "./let-go"
+import { driveHasItIn, mayLeave, onlyHeldLeave, waitingTakes } from "./let-go"
 import type { Project, ProjectEvent } from "./model"
-import { homeHolds, step } from "./model"
+import { step } from "./model"
 import type { ProjectStore } from "./store"
 
 /** A take as home is told it. */
@@ -26,14 +26,18 @@ export type StudioNote = {
   readonly project: string
 }
 
-/** Every take still on the phone that home doesn't hold yet, oldest first. */
+/**
+ * Every take still on the phone, oldest first: the voice lane sends those the
+ * home paired with now doesn't hold. One an earlier home held is among them,
+ * since its mark doesn't say which home that was (HP1, #4300).
+ */
 export function notesForHome(
   projects: ReadonlyArray<Project>
 ): ReadonlyArray<StudioNote> {
   return projects
     .flatMap((project) =>
       project.takes
-        .filter((take) => take.onPhone && !homeHolds(take))
+        .filter((take) => take.onPhone && take.deletedAt === undefined)
         .map((take) => ({
           id: take.id,
           ref: `${project.id}:${take.shot}:${take.id}`,
@@ -188,8 +192,12 @@ function onDriveByHome(
 export async function letGoOnDrive(
   store: ProjectStore,
   onDrive: ReadonlySet<string>,
-  choice: LetGoChoice
+  choice: LetGoChoice,
+  /** Whether the home paired with as each is written holds a take (HP1). */
+  holds: (take: string) => boolean
 ): Promise<number> {
   if (onDrive.size === 0 || choice === null) return 0
-  return writeEach(store, (project) => onDriveByHome(project, onDrive))
+  return writeEach(store, (project) =>
+    onlyHeldLeave(project, onDriveByHome(project, onDrive), holds)
+  )
 }

@@ -29,7 +29,7 @@ export const LEAVES: Readonly<Record<Of, string>> = {
 export const UNCOUNTED: Readonly<Record<PhoneRead["unread"][number], string>> =
   {
     studio:
-      "Studio's project takes home doesn't have yet are counted here: this phone hasn't opened them yet.",
+      "Studio's project takes are counted here: this phone hasn't opened them yet.",
     soundbite:
       "Soundbites are counted here: this phone hasn't opened them yet.",
   }
@@ -59,7 +59,7 @@ export const PHONE_ROOM = {
   unknown: "This phone is still reading where they are.",
   other: {
     name: "Everything else",
-    line: "What else the app keeps for itself, and recordings My data doesn't list, such as takes not sent yet (a week's, an interview's, a new idea's), a reflection still being saved, and Studio's project takes home has, kept as you chose in Studio.",
+    line: "What else the app keeps for itself, and recordings My data doesn't list, such as takes not sent yet (a week's, an interview's, a new idea's), and a reflection still being saved.",
   },
   /** My data's way to this page. */
   row: "What fills this phone",

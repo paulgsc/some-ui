@@ -11,6 +11,7 @@
  *
  * A take home does not hold never leaves, whatever the choice (`letGoRefusal` in `./model`).
  */
+import { sameJson } from "./lookup"
 import type { Project, ProjectEvent, ProjectTake } from "./model"
 import { homeHolds, step } from "./model"
 
@@ -32,9 +33,41 @@ export function mayLeave(choice: LetGoChoice): boolean {
   return choice !== "drive"
 }
 
-/** The takes home holds that are still on the phone: they wait on the choice. */
+/** The takes a home held that are still on the phone: they wait on the choice. */
 export function waitingTakes(project: Project): ReadonlyArray<ProjectTake> {
   return project.takes.filter((take) => take.onPhone && homeHolds(take))
+}
+
+/**
+ * `after` with each take it lets leave the phone kept here, as it was in
+ * `before`, unless the home paired with now holds it (`holds`): the last
+ * word before a write lets audio go (HP1, #4300). Null when nothing else
+ * changes.
+ */
+export function onlyHeldLeave(
+  before: Project | null,
+  after: Project | null,
+  holds: (take: string) => boolean
+): Project | null {
+  if (before === null || after === null) return after
+  const stays = new Set(
+    after.takes
+      .filter(
+        ({ id, onPhone }) =>
+          !onPhone &&
+          !holds(id) &&
+          before.takes.some((take) => take.id === id && take.onPhone)
+      )
+      .map(({ id }) => id)
+  )
+  if (stays.size === 0) return after
+  const kept = {
+    ...after,
+    takes: after.takes.map((take) =>
+      stays.has(take.id) ? { ...take, onPhone: true } : take
+    ),
+  }
+  return sameJson(kept, before) ? null : kept
 }
 
 /** Whether home holds any take of `projects`, on the phone still or not. */
@@ -42,10 +75,14 @@ export function anyOnHome(projects: ReadonlyArray<Project>): boolean {
   return projects.some((project) => project.takes.some(homeHolds))
 }
 
-/** How many takes home holds are still on the phone, over `projects`. */
-export function waitingCount(projects: ReadonlyArray<Project>): number {
+/** How many takes the home paired with now holds (`homeHas`) are still on the phone, over `projects`. */
+export function waitingCount(
+  projects: ReadonlyArray<Project>,
+  homeHas: (take: string) => boolean
+): number {
   return projects.reduce(
-    (sum, project) => sum + waitingTakes(project).length,
+    (sum, project) =>
+      sum + waitingTakes(project).filter(({ id }) => homeHas(id)).length,
     0
   )
 }

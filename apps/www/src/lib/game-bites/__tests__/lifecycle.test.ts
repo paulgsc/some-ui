@@ -661,9 +661,9 @@ describe("where a game bite is", () => {
     )
     expect(allowed.filter((move) => !seen.has(move))).toEqual([])
     expect(
-      ["unread → here", "unread → gone", "here → gone"].filter(
-        (move) => !seenAudio.has(move)
-      )
+      // A launch reads the shelf by itself (#4300), and the walk lets a new
+      // page settle before it looks, so it never sees unread → gone.
+      ["unread → here", "here → gone"].filter((move) => !seenAudio.has(move))
     ).toEqual([])
     // Seconds here, several on a busy CI runner: 300 walks, each logging
     // every refusal it makes.

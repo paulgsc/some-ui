@@ -3,7 +3,7 @@
  * the mailbox holds, everything a model needn't decide, as one bundle.
  *
  * It decides which weeks are owed an essay (each week past its deadline with
- * no essay in the mailbox, oldest first, at most `ESSAYS_MOST` a run), whether
+ * no essay in the mailbox, oldest first, at most `ESSAYS_MOST` written a run), whether
  * each can be written yet (home's record final, every take heard), what each
  * ticket's answer was (a take and what home heard in it, or the silence and
  * how often the ticket was opened), and next week's frame: its id, when it
@@ -32,11 +32,19 @@ import type { CodeRepo } from "@some-ui/core-utils"
 import { pacificDay, weekAround } from "@some-ui/core-utils"
 import type { Essay, Worked } from "@some-ui/video-render"
 import { parseEssay, WORK_MODELS } from "@some-ui/video-render"
+import { z } from "zod"
 
 const BUNDLE_SCHEMA = "some-ui.rust-monday/1"
 
 /** The most essays one run writes, so a run after a gap catches up over a few Mondays. */
 export const ESSAYS_MOST = 2
+
+/**
+ * How many weeks home's index holds, the newest (paulgsc/server
+ * `mailbox/index/rust.rs`, `NEWEST_WEEKS`): with as many after it, a week's
+ * final record comes here no more, though home keeps it.
+ */
+const INDEX_WEEKS = 4
 
 /**
  * How many weeks before next week an ended week still waiting on home keeps
@@ -197,6 +205,11 @@ export type Bundle = {
   /** The decay record's concepts due next week (RR19), which come first among its topics. */
   readonly due: ReadonlyArray<DueConcept>
   readonly essays: ReadonlyArray<EndedWeek>
+  /**
+   * Weeks owed an essay that never will be written: home's index no longer
+   * lists them. Said each run until the week's file leaves the mailbox.
+   */
+  readonly gone: ReadonlyArray<string>
   /** Weeks owed an essay that can't be written this run, and why, in the owner's terms. */
   readonly waiting: ReadonlyArray<{
     readonly week: string
@@ -622,24 +635,44 @@ export function prepare({
   const { weeks, essays, essayNames, unread, newer } = readBrief(brief)
   const heard = heardByNote(transcripts)
   const finals = new Map<string, WeekRecord>()
+  const refused = new Map<string, string>()
   for (const input of records) {
     const read = readFinalRecord(input)
     if (read.ok) finals.set(read.record.week, read.record)
+    else {
+      const named = z.object({ week: z.string() }).safeParse(input)
+      if (named.success)
+        refused.set(named.data.week, `home's record of it: ${read.why}`)
+    }
   }
 
   const owed = weeks
     .filter((week) => Date.parse(week.due) < now.getTime())
     .filter((week) => !essayNames.has(week.id))
-    .slice(0, ESSAYS_MOST)
+  // EO1: a week that can't be written takes no place from a later one that
+  // can: the limit counts what is written, never what is tried. Held by
+  // monday.test.ts, over where such weeks stand, how each is held up (no
+  // record, one refused, no words) and which are written already.
+  const weeksAfter = (id: string): number =>
+    weeks.filter((week) => week.id > id).length
   const ended: Array<EndedWeek> = []
+  const gone: Array<string> = []
   const waiting: Array<{ week: string; why: string }> = []
   const seeds: Array<Seed> = []
   for (const week of owed) {
     const record = finals.get(week.id)
+    if (
+      record === undefined &&
+      !refused.has(week.id) &&
+      weeksAfter(week.id) >= INDEX_WEEKS
+    ) {
+      gone.push(week.id)
+      continue
+    }
     if (record === undefined) {
       waiting.push({
         week: week.id,
-        why: "home's final record of it isn't here",
+        why: refused.get(week.id) ?? "home's final record of it isn't here",
       })
       continue
     }
@@ -653,6 +686,8 @@ export function prepare({
       waiting.push({ week: week.id, why: opening.why })
       continue
     }
+    // Ready, and left for the next run.
+    if (ended.length === ESSAYS_MOST) continue
     ended.push({
       week: week.id,
       from: pacificDay(new Date(week.opens)),
@@ -730,6 +765,7 @@ export function prepare({
       now: now.toISOString(),
       due,
       essays: ended,
+      gone,
       waiting,
       next,
       unread,

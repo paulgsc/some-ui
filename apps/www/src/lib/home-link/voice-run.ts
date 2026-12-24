@@ -18,6 +18,7 @@ import type { AsidePort } from "@/lib/voice-home/model"
 import { NO_PASS, runEnd } from "@/lib/voice-home/model"
 import type { PairingPort } from "@/lib/voice-home/runtime"
 
+import { noteDeleted, withoutDeleted } from "./deleted-here"
 import { phoneEpisodeNotes, sendEpisodeNotes } from "./episode-notes"
 import { phoneIdeas, sendIdeas } from "./ideas"
 import { homeLink, pairing } from "./index"
@@ -112,7 +113,11 @@ export async function sendVoice(
   const pass = running === null ? NO_PASS : copyPasses.getSnapshot()
   const home = phoneVoiceHome()
   const exchanged = await exchangeVoice(
-    home.keeping,
+    // Never one another home deleted for good (DHG1).
+    {
+      ...home.keeping,
+      state: () => withoutDeleted(home.keeping.state(), at.pairing),
+    },
     send,
     {
       // Home refuses a take it let go of at a week's close alike (IA2).
@@ -120,7 +125,7 @@ export async function sendVoice(
         letGoRefused(
           send,
           {
-            letGo: letGoDeleted,
+            letGo: (kind, gone) => letGoDeleted(kind, gone, at.pairing),
             // Paired with another home since: this one's word is not its.
             letGoWent: (went) =>
               letGoWentAtClose(went, () => {
@@ -133,6 +138,9 @@ export async function sendVoice(
           ids
         ),
       ready: readyToLetGo,
+      note: (kind, id) => {
+        noteDeleted(kind, [id], at.pairing)
+      },
       heldBack: home.deletedHeldBack,
     },
     at.pairing
