@@ -20,19 +20,23 @@
  * repository reaches it: a listener who knows the project isn't one.
  */
 import { execFile } from "node:child_process"
+import { existsSync } from "node:fs"
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { setTimeout as pause } from "node:timers/promises"
 import { parseArgs, promisify } from "node:util"
 
 import {
   ESSAY_REVIEW_POLICY,
   ESSAY_REVIEW_SCHEMA,
+  EssayReviewSchema,
   EssayReviewPlanSchema,
   firstMinute,
   linesOfShare,
   SCRIPT_MARKS,
   readHeard,
+  reviewedSpeech,
   SHARES,
   sheetScores,
   spanWords,
@@ -61,7 +65,12 @@ const { values } = parseArgs({
 })
 
 /** How the listeners are run. */
-const RUNS = { atOnce: 12, tries: 3, timeoutMs: 400_000 } as const
+const RUNS = {
+  atOnce: 12,
+  tries: 3,
+  timeoutMs: 400_000,
+  restMs: 5_000,
+} as const
 
 const LISTENER =
   "You are an ordinary person taking part in a listening test. You know everyday things, but nothing about the subject except what you are given. Be honest about what you don't know."
@@ -106,6 +115,8 @@ function asker(
         ],
         { cwd, timeout: RUNS.timeoutMs, maxBuffer: 16 * 1024 * 1024 }
       )
+      // A child gone before it reads its prompt is told by its exit, below.
+      run.child.stdin?.on("error", () => undefined)
       run.child.stdin?.end(prompt)
       return (await run).stdout.trim()
     } finally {
@@ -117,6 +128,9 @@ function asker(
   }
 }
 
+/** What `claude` prints when it can't run, which it says on stdout. */
+const Said = z.object({ stdout: z.string().trim().min(1) })
+
 /** Asks until the answer reads as `schema`, at most `RUNS.tries` times. */
 async function answer<T>(
   ask: () => Promise<string>,
@@ -125,12 +139,18 @@ async function answer<T>(
 ): Promise<T> {
   let why = ""
   for (let i = 0; i < RUNS.tries; i++) {
+    if (i > 0) await pause(RUNS.restMs * i)
     try {
       const said = await ask()
       const json = /\{[\s\S]*\}/u.exec(said)?.[0] ?? said
       return schema.parse(JSON.parse(json))
     } catch (error) {
-      why = error instanceof Error ? error.message : String(error)
+      const said = Said.safeParse(error)
+      why = said.success
+        ? said.data.stdout
+        : error instanceof Error
+          ? error.message
+          : String(error)
     }
   }
   return fail([
@@ -245,6 +265,17 @@ async function main(): Promise<void> {
     ])
   const plan = await readAs(EssayReviewPlanSchema, here(planFile))
   const lines = await linesOf(script)
+  const outOfOrder = lines.filter((l, i) => i > 0 && l.n <= lines[i - 1].n)
+  if (outOfOrder.length > 0)
+    fail(outOfOrder.map((l) => `line ${String(l.n)} is out of order`))
+  // Answers are somebody's work: a second review goes beside them.
+  if (
+    existsSync(here(out)) &&
+    (await readAs(EssayReviewSchema, here(out))).findings.some(
+      (f) => f.answer !== null
+    )
+  )
+    fail([`${out} holds answers already: name another file for this review`])
   const empty = await mkdtemp(join(tmpdir(), "essay-review-"))
   try {
     if ((await readdir(empty)).length > 0) fail([`${empty} isn't empty`])
@@ -304,7 +335,7 @@ async function main(): Promise<void> {
       goal: plan.goal,
       at: new Date().toISOString(),
       models: { listener, marker },
-      lines: lines.map((l) => l.spoken),
+      lines: reviewedSpeech(lines),
       ...readHeard(plan, lines, {
         sheets: { nothing, whole, start, middle, end },
         marks,

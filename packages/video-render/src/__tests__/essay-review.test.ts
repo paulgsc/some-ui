@@ -5,7 +5,7 @@ import {
   firstMinute,
   linesOfShare,
   markFindings,
-  newWordsShare,
+  newWords,
   parseEssayReview,
   readHeard,
   reviewProblems,
@@ -63,7 +63,7 @@ const REVIEW: EssayReview = {
   lines: [
     { said: "Open the first page and read the six squares on it" },
     { said: "Green is fine and red is a problem to look into" },
-    { take: "note-01", fromMs: 1_000, toMs: 9_000 },
+    { take: "note-01", fromMs: 1_000, toMs: 9_000, words: 20 },
   ],
   scores: { nothing: 0.1, whole: 0.9, start: 0.4, middle: 0.4, end: 0.4 },
   rent: { start: 0.4, middle: 0.4, end: 0.4 },
@@ -216,10 +216,24 @@ describe("whether a script can be voiced on its review", () => {
     ).toEqual([])
   })
 
-  it("counts a reworded line only by its new words", () => {
-    expect(newWordsShare(["one two three four"], ["one two three five"])).toBe(
-      0.25
-    )
+  it("can't once its lines are said over again", () => {
+    expect(reviewProblems(long, [...long.lines, ...long.lines])).toHaveLength(1)
+  })
+
+  it("counts the owner's own words in the whole a new line is a share of", () => {
+    const talk = { take: "note-01", fromMs: 0, toMs: 600_000 }
+    const review = {
+      ...REVIEW,
+      lines: [{ said: "And what came next" }, { ...talk, words: 1_500 }],
+    }
+    const link = { said: "So how did you find out that it was broken" }
+    expect(reviewProblems(review, [...review.lines, link])).toEqual([])
+  })
+
+  it("counts a word reworded, a line joined to another as nothing new", () => {
+    expect(newWords(["one two three four"], ["one two three five"])).toBe(1)
+    expect(newWords(["one two", "three four"], ["one two three four"])).toBe(0)
+    expect(newWords(["one two"], ["one two", "one two"])).toBe(2)
   })
 })
 

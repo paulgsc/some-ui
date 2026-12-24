@@ -1,7 +1,7 @@
 /**
  * An essay's review (#4291, C2985): what fresh listeners made of its script,
  * read before any voice is made, so a cut costs nothing. The recorders refuse
- * to voice a script with no review, or with a finding nobody answered.
+ * a script with no review, or with a finding nobody answered.
  *
  * - **The plan** is written from the essay's goal, before its script: what it
  *   sets out to do (`promises`), and questions with the facts that answer
@@ -38,8 +38,8 @@ export const ESSAY_REVIEW_POLICY = {
   taught: 0.5,
   /** A share whose rent reaches this stands in for the whole. */
   standsIn: 0.9,
-  /** The whole must teach at least this much for a rent to mean anything. */
-  gainLeast: 0.1,
+  /** The whole must teach at least this much for a rent to mean anything: well past the 0.1 or so scores move from run to run. */
+  gainLeast: 0.25,
   /** The share of a script's words that may be new since its review: small rewordings, and what the review asked for. */
   newWordsMost: 0.15,
 } as const
@@ -81,12 +81,16 @@ const SHARE_SPANS: Readonly<Record<Share, readonly [number, number]>> = {
 
 const ms = z.number().int().nonnegative()
 
-/** What a script's line is: words a voice will say, or a span of a take of the owner's. */
-const ScriptSpeechSchema = z.union([
+/** What a script's line speaks: words a voice will say, or a span of a take of the owner's. */
+export type ScriptSpeech =
+  | { readonly said: string }
+  | { readonly take: string; readonly fromMs: number; readonly toMs: number }
+
+/** What the review keeps of a line; of a span, how many words were heard in it. */
+const ReviewedSpeechSchema = z.union([
   z.strictObject({ said: text }),
-  z.strictObject({ take: text, fromMs: ms, toMs: ms }),
+  z.strictObject({ take: text, fromMs: ms, toMs: ms, words: ms }),
 ])
-export type ScriptSpeech = z.infer<typeof ScriptSpeechSchema>
 
 /** One line of a script as the review reads it. */
 export type ReviewedLine = {
@@ -140,7 +144,7 @@ export const EssayReviewSchema = z.strictObject({
   /** The models that listened and marked. */
   models: z.strictObject({ listener: text, marker: text }),
   /** The lines it read, so a later wording can be told from this one. */
-  lines: z.array(ScriptSpeechSchema).min(1),
+  lines: z.array(ReviewedSpeechSchema).min(1),
   scores: z.strictObject({
     nothing: share,
     whole: share,
@@ -171,6 +175,14 @@ const wordsOf = (said: string): Array<string> =>
 
 const mean = (xs: ReadonlyArray<number>): number =>
   xs.length === 0 ? 0 : xs.reduce((a, b) => a + b, 0) / xs.length
+
+/** What the review keeps of `lines`. */
+export const reviewedSpeech = (
+  lines: ReadonlyArray<ReviewedLine>
+): EssayReview["lines"] =>
+  lines.map(({ spoken, words }) =>
+    "said" in spoken ? spoken : { ...spoken, words: wordsOf(words).length }
+  )
 
 /** The lines of `share`: each line whose middle word falls in its span. */
 export function linesOfShare(
@@ -376,37 +388,22 @@ export function readHeard(
 }
 
 /**
- * The share of the words of `now` that are new since `reviewed`: a line kept
- * as it was, or moved, has none, and a reworded one only the words its nearest
- * reviewed line lacks. A line taken out adds none, since taking one out is
- * what a review asks for.
+ * How many of the words of `now` the reviewed script hasn't got: each of its
+ * words answers for one. So a line moved, cut, joined to its neighbour or
+ * reworded costs only its own new words, and a line said a second time costs
+ * all of them. Words taken out cost nothing, since taking them out is what a
+ * review asks for.
  */
-export function newWordsShare(
+export function newWords(
   reviewed: ReadonlyArray<string>,
   now: ReadonlyArray<string>
 ): number {
-  const before = reviewed.map(wordsOf)
-  const lines = now.map(wordsOf)
-  const total = lines.reduce((sum, words) => sum + words.length, 0)
-  const fresh = lines.reduce(
-    (sum, words) =>
-      sum + Math.min(words.length, ...before.map((b) => lacking(b, words))),
-    0
-  )
-  return total === 0 ? 0 : fresh / total
-}
-
-/** How many of `words` aren't in `from`, each of its words used once. */
-function lacking(
-  from: ReadonlyArray<string>,
-  words: ReadonlyArray<string>
-): number {
-  const left = [...from]
-  return words.filter((w) => {
-    const at = left.indexOf(w)
-    if (at === -1) return true
-    left.splice(at, 1)
-    return false
+  const left = new Map<string, number>()
+  for (const w of reviewed.flatMap(wordsOf)) left.set(w, (left.get(w) ?? 0) + 1)
+  return now.flatMap(wordsOf).filter((w) => {
+    const has = left.get(w) ?? 0
+    if (has > 0) left.set(w, has - 1)
+    return has === 0
   }).length
 }
 
@@ -419,8 +416,14 @@ export function reviewProblems(
   now: ReadonlyArray<ScriptSpeech>
 ): Array<string> {
   const most = ESSAY_REVIEW_POLICY.newWordsMost
-  const fresh = newWordsShare(saidOf(review.lines), saidOf(now))
-  const percent = (of: number): string => `${String(Math.round(of * 100))}%`
+  const recorded = review.lines.reduce(
+    (sum, l) => sum + ("said" in l ? 0 : l.words),
+    0
+  )
+  const total = saidOf(now).flatMap(wordsOf).length + recorded
+  const fresh =
+    total === 0 ? 0 : newWords(saidOf(review.lines), saidOf(now)) / total
+  const percent = (of: number): string => `${(of * 100).toFixed(1)}%`
   return [
     ...(fresh > most
       ? [

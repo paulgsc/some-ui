@@ -8,7 +8,7 @@
     "some-ui:apps/www/tests/record/conversation-script.ts",
     "some-ui:packages/video-render/src/essay-review.ts"
   ],
-  "chose": "`record:explainer`, and `record:conversation-script`'s podcast stage, refuse a script with no review, with a finding nobody answered (cut, changed, or kept and why), or with more than 15% of its words new since the review. Rewording a line for the voice, moving one or cutting one needs no new review; a take of the owner's may play less than was reviewed, never more. There is no flag to skip it. Essays already published aren't reviewed again.",
+  "chose": "`record:explainer`, before it voices a line, and `record:conversation-script`'s podcast stage, before it lays lines voiced beforehand, refuse a script with no review, with a finding nobody answered (cut, changed, or kept and why), or with more than 15% of its words, the owner's own takes counted, new since the review. A word the reviewed script has answers for one word, so moving, joining or cutting a line costs nothing, rewording one costs its new words, and saying one again costs all of it. A word taken out is free, even one that turns a line's meaning. A take of the owner's may play less than was reviewed, never more. There is no flag to skip it, and it trusts the file: whether an answer is true is the maker's to hold. Essays already published aren't reviewed again.",
   "options": [
     "a step in the skill alone; rejected: the owner noticed it had been missed",
     "tie the review to the script's exact words; rejected: a line is often reworded for one misheard word, and each would need the review again",

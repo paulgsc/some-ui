@@ -404,7 +404,7 @@ a session follows, from the request to the file in Drive.
 
 ### The review
 
-Every essay's script is reviewed before any voice is made, while a cut costs nothing. The owner,
+Every essay's script is reviewed before any of its lines is voiced, while a cut costs nothing. The owner,
 2026-12-24, on keeping it for every essay after a first trial: "Yes and all three, especially the
 essay check. I think we failed to run them on some of the videos that are already on YouTube, but
 it's fine." What they asked it to catch, in their words, is on #4291: the same thing said again,
@@ -427,9 +427,11 @@ isn't clear or isn't kept, and time spent on the essay's own making.
 - **A finding is what three of five say,** or what the scores show. Each is answered in the
   review's file: `cut`, `changed`, or `kept` and why. Kept is a real answer: the review can't
   tell a line someone chose, or a story or a breath, from one that doesn't pay.
-- **The recorders hold it** (C2986). `record:explainer` and `record:conversation-script`'s podcast
-  stage refuse a script with no review, with a finding nobody answered, or with more than 15% of
-  its words new since. A line reworded for the voice, moved or cut needs no new review.
+- **The recorders hold it** (C2986). `record:explainer` refuses before it voices a line, and
+  `record:conversation-script`'s podcast stage, whose lines were voiced beforehand, before it lays
+  one: a script with no review, with a finding nobody answered, or with more than 15% of its words
+  new since. A line reworded for the voice, moved or cut needs no new review. They trust what the
+  file says: whether an answer is true is the maker's to hold.
 - **What it can't do.** The listeners are models: they don't tire or lose the thread, so they are
   weak evidence on a run-on, and they hear no voice, sound or picture. They can't say what is
   missing, or that a command isn't one the owner uses. In its trial, on two versions of one essay,
