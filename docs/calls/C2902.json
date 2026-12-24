@@ -1,0 +1,22 @@
+{
+  "id": "C2902",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/storage.rs",
+    "server:crates/db/storage/src/lib.rs"
+  ],
+  "chose": "The largest table is not read: its size is the file's length less the free pages and every other table and index.",
+  "options": [
+    "work out the largest by difference (chosen)",
+    "spread the read over the day, which still reads 17 GB",
+    "keep a running total for that table, which needs somewhere to store it"
+  ],
+  "gray": "The figure is worked out, not read, so it is off by whatever other tables gain or free while the pass runs, and a second giant table would bring the fault back.",
+  "undo": "Read every table again in check_once, with a deadline that covers the largest.",
+  "refs": [
+    "server#1665",
+    "server#1674",
+    "server#1676"
+  ]
+}

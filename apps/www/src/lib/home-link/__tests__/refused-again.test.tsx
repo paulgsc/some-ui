@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Lane } from "@/lib/home-link/lanes"
 import type { Sent } from "@/lib/home-link/sent"
+import { NO_STUDIO } from "@/lib/home-link/studio-log"
 
 const PAIRING = "p1"
 const AT = "2026-11-19T09:40:00.000Z"
@@ -244,6 +245,7 @@ async function launch(): Promise<Launch> {
       list: () => Promise.resolve([]),
       audio: () => Promise.resolve(null),
       friction: () => Promise.resolve([]),
+      letGoFriction: () => Promise.resolve(),
       subscribe: () => (): void => undefined,
     },
     timeLog: () => [],
@@ -280,7 +282,7 @@ async function launch(): Promise<Launch> {
           kept: going.kept,
         }),
       logGoing: () => Promise.resolve([]),
-      studioGoing: () => Promise.resolve({ sittings: [], reports: [] }),
+      studioGoing: () => Promise.resolve(NO_STUDIO),
       reflectionsGoing: () => [],
       letGoHeld: () => undefined,
       promptsGoing: () => [],

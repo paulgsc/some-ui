@@ -24,6 +24,7 @@ import type { HomeLinkState, Pairing } from "@/lib/home-link/model"
 import { writtenToSend } from "@/lib/home-link/reflections"
 import { createHomeLink } from "@/lib/home-link/runtime"
 import { digestOf, logToSend, readSent } from "@/lib/home-link/sent"
+import { NO_STUDIO } from "@/lib/home-link/studio-log"
 
 const BASE = "https://home.example/api/v1"
 const PAIRING = "p"
@@ -226,8 +227,8 @@ function practiceLane(
         sitting === undefined ||
         readSent(storage, PAIRING).studio[sitting.name] === digestOf(sitting)
       return Promise.resolve({
+        ...NO_STUDIO,
         sittings: held ? [] : [sitting],
-        reports: [],
       })
     },
     reflectionsGoing: () => writtenToSend([LINE], readSent(storage, PAIRING)),

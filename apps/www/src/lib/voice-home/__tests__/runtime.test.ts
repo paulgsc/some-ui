@@ -15,6 +15,7 @@ import { UNREAD_RECORDS } from "@/test-support/unread-record"
 import type { Pairing } from "@/lib/home-link/model"
 import { READING } from "@/lib/home-link/model"
 import type { VoiceOut } from "@/lib/voice-home/model"
+import type { PairingPort, VoiceHome } from "@/lib/voice-home/runtime"
 import { createVoiceHome } from "@/lib/voice-home/runtime"
 
 const note = (id: string): VoiceOut => ({
@@ -310,6 +311,30 @@ describe("the voice notes on their way home", () => {
       held: ["n1"],
       heldAt: { n1: HEARD },
     })
+  })
+
+  it("HLS1: lets a note home has no sound for be copied and sent again, after a restart too", async () => {
+    const storage = memoryStorage()
+    const paired: PairingPort = {
+      current: (): Pairing => pairedAs(PAIRING),
+      subscribe: () => (): void => undefined,
+    }
+    const make = (): VoiceHome => {
+      const made = createVoiceHome({ storage, shelf: shelf(), encode, now })
+      made.follow(paired)
+      return made
+    }
+    const home = make()
+    await home.copy(note("n1"), new Blob(["a"]))
+    home.keeping.answered({ kind: "held", id: "n1", pairing: PAIRING })
+    expect(home.settled("n1")).toBe(true)
+    home.heardSound("n1", PAIRING, false)
+    const relaunched = make()
+    expect(relaunched.settled("n1")).toBe(false)
+    expect(await relaunched.copy(note("n1"), new Blob(["a"]))).toBe("copied")
+    expect(relaunched.getSnapshot().waiting).toEqual([note("n1")])
+    relaunched.keeping.answered({ kind: "held", id: "n1", pairing: PAIRING })
+    expect(make().getSnapshot().held).toEqual(["n1"])
   })
 
   it("keeps the copy of a note whose held word came after the pairing moved, so it waits for this home (HP1)", async () => {
