@@ -63,11 +63,11 @@ import { interviewCounts } from "./interview"
 import type { Pairing } from "./model"
 import { notesOf, notesToSend } from "./notes"
 import { heldNow } from "./rust-kept"
-import { spansWaiting, spansRefused } from "./rust-spans"
+import { spansCounts } from "./rust-spans"
 import type { Sent } from "./sent"
 import { readSent, sessionsToSend, shelfToSend } from "./sent"
 import { removalsWaiting } from "./shelf-removals"
-import { videoAnswers, videosKnown, videosWaiting } from "./videos"
+import { videosCounts, videosKnown } from "./videos"
 import { notCopied, sendable } from "./voice"
 import { candidates, listedNow } from "./voice-candidates"
 import { copyPasses } from "./voice-copy"
@@ -126,24 +126,13 @@ const COUNTS: Readonly<
     return { waiting, refused: refused.size }
   },
   studioVideos: ({ storage, pairing }) => ({
-    waiting: videosWaiting(storage, pairing),
-    refused: Object.values(videoAnswers(storage, pairing)).filter(
-      ({ kind }) => kind === "refused"
-    ).length,
+    ...videosCounts(storage, pairing),
     ...(videosKnown() ? {} : { partly: true }),
   }),
   appEvents: ({ pairing }) => appEventsCounts(pairing),
   rustRounds: () => roundsCounts(phoneRounds().held()),
-  workSpans: ({ storage, pairing }) => {
-    if (workSpans(storage).list() === null) return UNREAD
-    const waiting = new Set(spansWaiting(storage, pairing))
-    return {
-      waiting: waiting.size,
-      // One another version of home refused goes again: it waits.
-      refused: spansRefused(storage, pairing).filter((id) => !waiting.has(id))
-        .length,
-    }
-  },
+  workSpans: ({ storage, pairing }) =>
+    workSpans(storage).list() === null ? UNREAD : spansCounts(storage, pairing),
   rustWeekSends: (at) =>
     weeksSent(at.storage).list() === null
       ? UNREAD
