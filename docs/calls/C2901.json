@@ -1,0 +1,20 @@
+{
+  "id": "C2901",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/storage.rs"
+  ],
+  "chose": "The daily storage pass stays in file_host; its fault is fixed where it is.",
+  "options": [
+    "fix it in file_host (chosen)",
+    "move it to its own process now, as server#1280 lists"
+  ],
+  "gray": "server#1280 asks that work leave file_host, and this change touches a job on its list without moving it.",
+  "undo": "Move the sampler out of file_host under server#1280.",
+  "refs": [
+    "server#1665",
+    "server#1280",
+    "server#1672"
+  ]
+}
