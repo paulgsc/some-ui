@@ -22,7 +22,7 @@
  * - `--venv` is the Python environment (default
  *   `~/.cache/some-ui/essay-voice`), made from the pinned requirements in
  *   `packages/video-render/essay-voice/` when it is missing.
- * - `--video` then makes a guide's video, `<name>.mp4`, 16:9 (C2742): the
+ * - `--video` then makes a guide's video, `<name>.mp4`, 16:9 (C2742), and its subtitles, `<name>.srt`: the
  *   recorder's own video stage over the same podcast, with `--guide`, so the
  *   script's cards, pause cards and walks of the app are drawn. The stage's
  *   page is built each time. `--backgrounds` is the screened footage the
@@ -43,7 +43,14 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 
-import { CONVERSATION_POLICY, spanWords } from "@some-ui/video-render"
+import {
+  CONVERSATION_POLICY,
+  foldChapters,
+  pointedWord,
+  spanWords,
+  stageScript,
+  unsaidPoint,
+} from "@some-ui/video-render"
 
 import { fail, here, runCommand } from "./command"
 import {
@@ -248,6 +255,11 @@ async function main(): Promise<void> {
         : [`${id(row.n)}: no ${card.kind} at ${file}`]
     })
     if (missing.length > 0) fail(missing)
+    // And a script the characters can't be staged over (C2966).
+    const folded = foldChapters(turns)
+    const staged = stageScript(folded.turns, folded.chapters, true)
+    if (staged.problems.length > 0)
+      fail(["It can't be staged:", ...staged.problems])
   }
   // A script that plays takes, run with no review yet, is heard first: that is
   // what its review reads. Any other is refused here, before anything is made.
@@ -285,15 +297,24 @@ async function main(): Promise<void> {
     ])
   if (parsed.takes.length > 0)
     console.log(`the takes' hearings, for review:essay --heard: ${hearings}`)
-  for (const { n, take, fromMs, toMs } of spans) {
+  for (const { n, take, fromMs, toMs, shown, point } of spans) {
     const { words } = await readAs(
       HeardSchema,
       join(hearings, `${take}.heard.json`)
     )
-    if (spanWords(words, { fromMs, toMs }).length === 0)
+    const heard = spanWords(words, { fromMs, toMs }).map((w) => w.text)
+    if (heard.length === 0)
       fail([
         `${id(n)}: nothing is said in ${take} from ${String(fromMs)} to ${String(toMs)} ms`,
       ])
+    // What a span with no `shown` words says is known only now.
+    if (
+      values.video &&
+      shown === undefined &&
+      point?.on !== undefined &&
+      pointedWord(heard, point.on) === -1
+    )
+      fail([unsaidPoint(id(n), point.on)])
   }
   const review = cleared ?? (await reviewed(values.review, speech))
   const reviewFile = join(root, `${name}.review.json`)
@@ -393,7 +414,9 @@ async function main(): Promise<void> {
   ])
   const mp4 = join(root, `${name}.mp4`)
   await rename(join(podcast, "landscape.mp4"), mp4)
-  console.log(`wrote ${mp4}`)
+  const srt = join(root, `${name}.srt`)
+  await rename(join(podcast, "landscape.srt"), srt)
+  console.log(`wrote ${mp4} and ${srt}`)
 }
 
 await runCommand(main)

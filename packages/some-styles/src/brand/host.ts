@@ -402,6 +402,12 @@ export const SHOT_SIZE: Readonly<Record<Shot, number>> = {
   long: 0.37,
 }
 
+/** Each character's own side of the frame: Mochi, the owner, left; Tin Bird right (PDIP2). */
+export const CAST_CORNERS = {
+  mochi: "bottom-left",
+  "tin-owlet": "bottom-right",
+} as const satisfies Readonly<Record<HostCharacter, Placement>>
+
 /**
  * The host's square box for `shot` at `placement` inside `area`. A close-up
  * is the main shot: it centers, whatever its placement (C1547, the owner kept

@@ -7,12 +7,13 @@
  * list's params checked against those unions, and the host drawn over the
  * frame's safe area.
  *
- * The host claims no region (C1485): it is a layer of its own over the card,
- * which keeps its whole room, so it may cover part of what any other burn-in
- * draws, except the captions: its area is the safe area above the lower
- * third (HOST5, #3526), so no shot covers what is said. A speaking beat
+ * In the cards layout the host claims no region (C1485): it is a layer of its
+ * own over the card, which keeps its whole room, so it may cover part of what
+ * any other burn-in draws, except the captions: its area is the safe area
+ * above the lower third (HOST5, #3526), so no shot covers what is said. On a
+ * sideline (PDIP2) and by the captions under a card it points at (C2967) it stands in a region of its own and claims it. A speaking beat
  * names its words (`words`, on the video's clock), which its mouth and notes
- * ride on; every beat lives, speaking or not (C1567). `boxesOf` gives it no box, and so `clash` and the placement tests
+ * ride on; every beat lives, speaking or not (C1567). In the cards layout `boxesOf` gives it no box, and so `clash` and the placement tests
  * never weigh it against another kind; `hostBox` gives where it is drawn, for
  * its own tests and the stage.
  */
@@ -22,7 +23,9 @@ import {
   CEREMONIES,
   EMOTIONS,
   FRAMES,
+  placedBox,
   PLACEMENTS,
+  SHOT_SIZE,
   SHOTS,
   type Beat,
   type HostFrame as CastHostFrame,
@@ -32,7 +35,7 @@ import type { SpokenWordOf } from "@some-ui/styles/brand/host-live"
 import { COVERS, ROLES } from "@some-ui/styles/brand/host-role"
 import { z } from "zod"
 
-import type { Box, Geometry } from "./geometry"
+import { geometryOf, LANDSCAPE, type Box, type Geometry } from "./geometry"
 import type { Parsed } from "./parsed"
 
 /** The host's looks; a published video's is never edited, a change is a new design. */
@@ -178,10 +181,11 @@ export type HostDrawing = {
   readonly beats: ReadonlyArray<Beat>
   readonly area: Box
   /**
-   * The sideline it stands on, in a sideline layout (PDIP2), where it claims
-   * that region; null in the cards layout, where it floats (C1485).
+   * The region it stands in and claims: its sideline (PDIP2), or its end of
+   * the captions under a card (C2967); null in the
+   * cards layout, where it floats (C1485).
    */
-  readonly stage: SidelineStage | null
+  readonly stage: SidelineStage | "captions" | null
 }
 
 /** The sidelines a host may stand on. */
@@ -203,6 +207,7 @@ export type HostGeometry =
   | Geometry
   | Geometry<"sideline-talk">
   | Geometry<"sideline-card">
+  | Geometry<"cast-cards">
 
 /** What the host shows at a moment; null before it has anything to show. */
 export type HostFrame = CastHostFrame | null
@@ -218,6 +223,8 @@ const aboveCaptions = (g: Geometry): Box => {
  * safe area above the captions; in a sideline layout, its character's own
  * sideline (`SIDELINE_SIDES`), so a host there is one character. A card's
  * panel covers the left sideline, so Mochi isn't drawn in `sideline-card`.
+ * By the captions (`cast-cards`) it is one character too, on a long
+ * shot at either end of them: any closer would cover the card.
  */
 export function drawHost(
   params: HostParams,
@@ -234,8 +241,9 @@ export function drawHost(
   if (character === undefined || characters.size > 1)
     return {
       ok: false,
-      problems: ["on the sideline a host is one character, on its own side"],
+      problems: ["on a stage a host is one character, on its own side"],
     }
+  if (g.layout === "cast-cards") return byCaptions(params, g, character)
   const stage = SIDELINE_SIDES[character]
   const area =
     stage === "stage-right"
@@ -253,10 +261,97 @@ export function drawHost(
   return { ok: true, value: { seed, beats, area, stage } }
 }
 
+/** The area whose lower corners, on a long shot, are the two ends of the captions. */
+function captionsArea(g: Geometry<"cast-cards">): Box {
+  const { "cast-left": left, "cast-right": right } = g.regions
+  const height = left.height / SHOT_SIZE.long
+  return {
+    x: left.x,
+    y: left.y + left.height - height,
+    width: right.x + right.width - left.x,
+    height,
+  }
+}
+
+/** The area a character stands in where it may point, in the 16:9: over a picture, or by the captions under a card (C2967). */
+function pointingArea(layout: PointingLayout): Box {
+  const g = geometryOf(LANDSCAPE, layout)
+  return g.layout === "cast-cards"
+    ? captionsArea(g)
+    : aboveCaptions(geometryOf(LANDSCAPE))
+}
+
+/** The layouts a character points in. */
+export type PointingLayout = "cards" | "cast-cards"
+
+/** A place in the 16:9 frame, each way from 0 to 1. */
+type Place = { readonly x: number; readonly y: number }
+
+/**
+ * A place in the frame as the host's own area has it (`lookAt`, `target`):
+ * the area's nearest point, since only which way it is matters to a host.
+ */
+export function pointFrom(at: Place, layout: PointingLayout): Place {
+  const area = pointingArea(layout)
+  const within = (v: number): number => Math.min(1, Math.max(0, v))
+  return {
+    x: within((at.x * LANDSCAPE.width - area.x) / area.width),
+    y: within((at.y * LANDSCAPE.height - area.y) / area.height),
+  }
+}
+
+/**
+ * How far from level a character is drawn pointing at `at`, in degrees, from
+ * either side of the frame: past 35, its body hides the wing (`host.ts` in
+ * `@some-ui/styles`).
+ */
+export function pointTilts(
+  at: Place,
+  layout: PointingLayout
+): Readonly<Record<"bottom-left" | "bottom-right", number>> {
+  const area = pointingArea(layout)
+  const place = pointFrom(at, layout)
+  const tilt = (side: "bottom-left" | "bottom-right"): number => {
+    const box = placedBox(area, "long", side)
+    const dx = area.x + place.x * area.width - (box.x + box.width / 2)
+    const dy = area.y + place.y * area.height - (box.y + box.height / 2)
+    return (Math.atan2(Math.abs(dy), Math.abs(dx)) * 180) / Math.PI
+  }
+  return {
+    "bottom-left": tilt("bottom-left"),
+    "bottom-right": tilt("bottom-right"),
+  }
+}
+
+/** The host set by the captions, at one end of them (C2967). */
+function byCaptions(
+  { seed, beats }: HostParams,
+  g: Geometry<"cast-cards">,
+  character: HostCharacter
+): Parsed<HostDrawing> {
+  if (
+    beats.some(
+      (b) =>
+        b.shot !== "long" ||
+        (b.placement !== "bottom-left" && b.placement !== "bottom-right")
+    )
+  )
+    return {
+      ok: false,
+      problems: [
+        `by the captions ${character} is a long shot at one end of them: any other covers what the scene shows`,
+      ],
+    }
+  return {
+    ok: true,
+    value: { seed, beats, area: captionsArea(g), stage: "captions" },
+  }
+}
+
 /** What the host shows `t` ms into its run. */
 export const hostAt = (d: HostDrawing, t: number): HostFrame =>
   castHostAt(d.beats, d.seed, t, d.area)
 
-/** Where the host is drawn at a moment: what it claims on a sideline (PDIP2); in the cards layout it claims nothing (C1485). */
+/** Where the host is drawn at a moment: what it claims on a sideline (PDIP2) or by the captions (C2967); in the cards layout it claims nothing (C1485). */
 export const hostBox = (f: HostFrame): ReadonlyArray<Box> =>
   f === null ? [] : [f.box]

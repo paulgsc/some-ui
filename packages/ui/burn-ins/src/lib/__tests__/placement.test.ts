@@ -133,7 +133,7 @@ describe("the frames burn-ins are drawn for", () => {
 })
 
 describe("the layouts a frame is drawn in", () => {
-  it("are the cards layout in the short, and the cards, three sideline layouts, the Ember stage and beside a phone in the 16:9 video", () => {
+  it("are the cards layout in the short, and the cards, three sideline layouts, the Ember stage, beside a phone and a card a character points at in the 16:9 video", () => {
     expect(layoutsOf(PORTRAIT)).toEqual(["cards"])
     expect(layoutsOf(LANDSCAPE)).toEqual([
       "cards",
@@ -142,6 +142,7 @@ describe("the layouts a frame is drawn in", () => {
       "sideline-moment",
       "ember",
       "beside",
+      "cast-cards",
     ])
   })
 
@@ -341,7 +342,9 @@ describe.each(FRAME_LAYOUTS)(
             ? null
             : g.layout === "beside"
               ? g.regions["beside-captions"]
-              : g.regions.captions
+              : g.layout === "cast-cards"
+                ? g.regions["cast-captions"]
+                : g.regions.captions
       if (band !== null) expect(inside(band, g.safeArea)).toBe(true)
     })
 
@@ -459,7 +462,7 @@ describe("what doesn't fit", () => {
       "host",
       0,
       [
-        "the host burn-in (cast-v1): on the sideline a host is one character, on its own side",
+        "the host burn-in (cast-v1): on a stage a host is one character, on its own side",
       ],
     ]
     // The exit queue is the Ember stage's design of the reaction, not a talk scene's.
@@ -491,6 +494,46 @@ describe("what doesn't fit", () => {
       ],
     ])
     expect(refused("sideline-moment")).toEqual([])
+  })
+
+  // C2967: a character who points at a card covers none of it.
+  it("stands a character at either end of the captions under a card, clear of the card and the other", () => {
+    const layout = "cast-cards"
+    const g = geometryOf(LANDSCAPE, layout)
+    const beat = { atMs: 0, shot: "long", emotion: "neutral" }
+    const host = (
+      character: string,
+      more: object
+    ): ReturnType<typeof prepare> =>
+      prepare(
+        {
+          kind: "host",
+          design: "cast-v1",
+          params: {
+            seed: 1,
+            beats: [{ ...beat, character, speaking: false, ...more }],
+          },
+        },
+        LANDSCAPE,
+        layout
+      )
+    const corners = { mochi: "bottom-left", "tin-owlet": "bottom-right" }
+    const regions: ReadonlyArray<readonly [string, Box]> = Object.entries(
+      g.regions
+    )
+    const stood = Object.entries(corners).map(([character, placement]) => {
+      const p = host(character, { placement })
+      if (!p.ok) throw new Error(p.problems.join("; "))
+      const [box] = boxesOf(frameAt(p.value, 1000))
+      if (box === undefined) throw new Error("no host")
+      return regions.filter(([, r]) => overlaps(box, r)).map(([name]) => name)
+    })
+    expect(stood).toEqual([["cast-left"], ["cast-right"]])
+    for (const more of [
+      { placement: "top-left" },
+      { placement: "bottom-left", shot: "medium" },
+    ])
+      expect(host("mochi", more).ok).toBe(false)
   })
 
   it("is nothing in the short: every sample draws", () => {

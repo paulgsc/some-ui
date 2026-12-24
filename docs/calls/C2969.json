@@ -1,0 +1,24 @@
+{
+  "id": "C2969",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-render/src/cast-framing.ts",
+    "some-ui:packages/video-render/src/cast-rhythm.ts",
+    "some-ui:apps/www/tests/record/conversation-script.ts",
+    "some-ui:docs/conversation-essays.md"
+  ],
+  "chose": "The owner, after the sample (2026-12-23, by voice): \"the brain responds to change, right? To delta. So, and that's what I was going against. Like, if we have this pattern of like just having the characters always there in that particular cinematographic shot, you quickly learn blindness to it, and it also stops emulating liveliness.\" Claude's reading: an entrance that keeps coming in the same way stops being a change too. So a character points from the side nearer the place and, for a place in the middle third, from the side across from the last point's, but never from a side so far under the place that its body would hide the wing: a fixed rule over the script, so the same script gives the same bytes. The pointing itself is a change too: the character stands there plainly until the word it points on, then looks at the place for the rest of the line; Tin Bird's wing stays on it, and Mochi's paw is raised for a moment. The introduction and the exchange keep one framing each, since the owner described them. The recorder prints how often the characters come on screen and names four or more entrances in a row that look the same, as a warning.",
+  "options": [
+    "vary the point's side by a fixed rule, and count entrances for the author (chosen)",
+    "vary by the seed; rejected: the framing would say nothing about the scene",
+    "refuse a script past a number of entrances; rejected: no evidence yet says how many is too many",
+    "vary an exchange's shots too; rejected: the owner said how an exchange looks"
+  ],
+  "gray": "How much sameness is too much is the owner's taste, and nothing measured says where it starts.",
+  "undo": "Record a call that moves this one; `sideOf` and `RHYTHM_POLICY` are each one place.",
+  "refs": [
+    "#2980",
+    "#4236"
+  ]
+}

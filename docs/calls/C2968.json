@@ -1,0 +1,28 @@
+{
+  "id": "C2968",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-render/src/cast-lines.ts",
+    "some-ui:packages/video-render/src/cast-reason.ts",
+    "some-ui:packages/video-render/src/cut-list.ts",
+    "some-ui:packages/video-render/src/spoken-lines.ts",
+    "some-ui:packages/ui/burn-ins/src/lib/journal.ts",
+    "some-ui:apps/www/tests/record/conversation-script-schema.ts",
+    "some-ui:apps/www/tests/record/conversation-script.ts"
+  ],
+  "chose": "The owner's \"paraphrase card\" (C2965) is the burn-ins' existing `card` in a second design, `key-v1`: its headline alone in the middle, as large as it fits, at most 70 characters, and no stamp, since it states no fact of a commit. Whose words are captioned is one table by voice, `CAPTIONED`: Tin Bird's aren't; Mochi's are, recorded or copied; the agent's sparrow keeps its own, which the owner didn't speak of. Home's own recorder draws no cast and no cards, so there every line stays captioned. The recorder refuses any line with nothing on screen, before it is voiced, and more than 30 s of the guide over one unchanging picture, counted from when a walk, a clip or a log stops moving. It also writes a subtitle file with every voice's words, for a viewer who needs them.",
+  "options": [
+    "a new design of `card` (chosen)",
+    "`rule` or `stat-pair` as they are; rejected: each draws a fixed form, not a phrase",
+    "the header's `headline`; rejected: it sits at the top, over a picture",
+    "warn past the limit and record anyway; rejected: a render takes many minutes, and the warning would be read after it"
+  ],
+  "gray": "The limits, the card's look and what the sparrow keeps are preferences the owner sees.",
+  "undo": "Record a call that moves this one; the table, the limits and the design are each one place.",
+  "refs": [
+    "#2980",
+    "#4177",
+    "#4236"
+  ]
+}

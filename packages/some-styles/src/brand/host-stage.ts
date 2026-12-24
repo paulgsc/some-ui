@@ -90,7 +90,7 @@ function breathAt(
   return (
     words
       .filter((w) => w.startMs <= tMs && tMs - w.startMs < WATER.breathMs + 400)
-      // A word repeated across a scene's steps (`framedBeats`) is breathed once.
+      // A word two beats share is breathed once.
       .filter(
         (w, i, all) => all.findIndex((x) => x.startMs === w.startMs) === i
       )

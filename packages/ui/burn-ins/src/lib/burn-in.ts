@@ -15,7 +15,8 @@
  * A design a published video used is never edited; a change is a new design.
  * Each kind draws only inside its regions (`./geometry`), so two burn-ins on
  * screen together never cover each other; the one exception is the host
- * (`./host`), a layer of its own over the card that claims no region (C1485).
+ * (`./host`), in the cards layout a layer of its own over the card that claims
+ * no region (C1485).
  */
 
 import { assertNever } from "@some-ui/intent-kit"
@@ -111,14 +112,17 @@ import {
   HostParamsSchema,
   type HostDrawing,
   type HostFrame,
+  type HostGeometry,
 } from "./host"
 import {
+  CARD_DESIGNS,
   cardFrame,
   CardParamsSchema,
   headlineFrame,
   HeadlineParamsSchema,
   JOURNAL_DESIGNS,
   textBoxes,
+  type CardDesign,
   type TextFrame,
 } from "./journal"
 import {
@@ -220,7 +224,7 @@ export const isKind = (value: unknown): value is Kind => isOneOf(KINDS, value)
 export const DESIGNS = {
   captions: THEME_IDS,
   headline: JOURNAL_DESIGNS,
-  card: JOURNAL_DESIGNS,
+  card: CARD_DESIGNS,
   authorship: AUTHORSHIP_DESIGNS,
   "game-card": GAME_CARD_DESIGNS,
   "preview-mark": PREVIEW_MARK_DESIGNS,
@@ -242,6 +246,12 @@ export const DESIGNS = {
 /** The regions a kind may name in each layout it draws in. */
 type RegionsByLayout = { readonly [L in Layout]?: ReadonlyArray<RegionOf<L>> }
 
+/** A full card's regions: the same boxes with a character under it who points at it (C2967). */
+const FULL_CARD = {
+  cards: ["header", "body"],
+  "cast-cards": ["header", "body"],
+} as const satisfies RegionsByLayout
+
 /** Where each kind draws, layout by layout; a layout it doesn't name, it isn't drawn in. */
 const REGIONS_OF = {
   // In a sideline scene's own band, under the disclosure; a moment has none.
@@ -250,9 +260,10 @@ const REGIONS_OF = {
     "sideline-talk": ["captions"],
     "sideline-card": ["captions"],
     beside: ["beside-captions"],
+    "cast-cards": ["cast-captions"],
   },
   headline: { cards: ["header"] },
-  card: { cards: ["header", "body"] },
+  card: FULL_CARD,
   // The intro and end card hold a bare card's header and body; between
   // them the mark keeps to the gutter.
   authorship: { cards: ["gutter", "header", "body"] },
@@ -263,21 +274,23 @@ const REGIONS_OF = {
   // At the body's top left, over the scene's picture or a bare card.
   "status-badge": { cards: ["body"] },
   // A card over a bare scene: its title in the header, its window in the body.
-  terminal: { cards: ["header", "body"] },
-  "cheat-sheet": { cards: ["header", "body"] },
-  legend: { cards: ["header", "body"] },
-  rule: { cards: ["header", "body"] },
-  flow: { cards: ["header", "body"] },
-  bars: { cards: ["header", "body"] },
-  "stat-pair": { cards: ["header", "body"] },
-  scatter: { cards: ["header", "body"] },
+  terminal: FULL_CARD,
+  "cheat-sheet": FULL_CARD,
+  legend: FULL_CARD,
+  rule: FULL_CARD,
+  flow: FULL_CARD,
+  bars: FULL_CARD,
+  "stat-pair": FULL_CARD,
+  scatter: FULL_CARD,
   // None in the cards layout: the host floats over the card, wherever it
   // sits (C1485, `./host`). On the sideline it stands on its character's
-  // own sideline, and claims it; a card's panel covers the left one.
+  // own sideline, and claims it; a card's panel covers the left one. Under
+  // a card it points at, it stands by the captions (C2967).
   host: {
     cards: [],
     "sideline-talk": ["stage-left", "stage-right"],
     "sideline-card": ["stage-right"],
+    "cast-cards": ["cast-left", "cast-right"],
   },
   // Over the whole video: one box in every sideline layout (`./geometry`).
   "title-bar": {
@@ -430,7 +443,7 @@ export type Prepared =
     }
   | {
       readonly kind: "headline" | "card"
-      readonly design: (typeof JOURNAL_DESIGNS)[number]
+      readonly design: CardDesign
       readonly frame: TextFrame
     }
   | {
@@ -525,7 +538,7 @@ export type BurnInFrame =
     }
   | {
       readonly kind: "headline" | "card"
-      readonly design: (typeof JOURNAL_DESIGNS)[number]
+      readonly design: CardDesign
       readonly frame: TextFrame
     }
   | {
@@ -592,7 +605,7 @@ export type BurnInFrame =
       readonly kind: "host"
       readonly design: (typeof HOST_DESIGNS)[number]
       readonly frame: HostFrame
-      /** On a sideline (PDIP2): it claims the box it is drawn in; absent, it floats (C1485). */
+      /** On a sideline (PDIP2) or by the captions (C2967): it claims the box it is drawn in; absent, it floats (C1485). */
       readonly staged?: true
     }
   | {
@@ -643,10 +656,10 @@ function journal<P>(
   kind: "headline" | "card",
   b: BurnInData,
   schema: z.ZodType<P>,
-  draw: (params: P, g: Geometry) => Parsed<TextFrame>,
+  draw: (params: P, g: Geometry, design: CardDesign) => Parsed<TextFrame>,
   g: Geometry
 ): Parsed<Prepared> {
-  const c = checked(name, JOURNAL_DESIGNS, b, schema, draw, g)
+  const c = checked(name, DESIGNS[kind], b, schema, draw, g)
   return c.ok
     ? {
         ok: true,
@@ -684,6 +697,12 @@ export function prepare(
     return kind === "captions"
       ? prepareCaptions(name, b, g)
       : notIn(name, kind, g.layout)
+  if (g.layout === "cast-cards") {
+    if (kind === "captions") return prepareCaptions(name, b, g)
+    if (kind === "host") return prepareHost(name, b, g)
+    // A card is the cards layout's own, whose header and body it keeps whole.
+    return prepareCards(name, kind, b, geometryOf(frame))
+  }
   return prepareSideline(name, kind, b, g)
 }
 
@@ -721,6 +740,25 @@ function prepareCaptions(
       captions: captionsFor(params.data.lines, theme, g),
     },
   }
+}
+
+/** The host, in a layout that has a place for it (`./host`). */
+function prepareHost(
+  name: string,
+  b: BurnInData,
+  g: HostGeometry
+): Parsed<Prepared> {
+  const c = checked(name, HOST_DESIGNS, b, HostParamsSchema, drawHost, g)
+  return c.ok
+    ? {
+        ok: true,
+        value: {
+          kind: "host",
+          design: c.value.design,
+          drawing: c.value.value,
+        },
+      }
+    : c
 }
 
 /** A kind drawn on the Ember stage: only the reaction's sidebar today. */
@@ -811,13 +849,7 @@ function prepareSideline(
     }
     case "host": {
       if (g.layout === "sideline-moment") return notIn(name, kind, g.layout)
-      const c = checked(name, HOST_DESIGNS, b, HostParamsSchema, drawHost, g)
-      return c.ok
-        ? {
-            ok: true,
-            value: { kind, design: c.value.design, drawing: c.value.value },
-          }
-        : c
+      return prepareHost(name, b, g)
     }
     case "headline":
     case "card":
@@ -1030,13 +1062,7 @@ function prepareCards(
         : c
     }
     case "host": {
-      const c = checked(name, HOST_DESIGNS, b, HostParamsSchema, drawHost, g)
-      return c.ok
-        ? {
-            ok: true,
-            value: { kind, design: c.value.design, drawing: c.value.value },
-          }
-        : c
+      return prepareHost(name, b, g)
     }
     case "title-bar":
     case "disclosure":
@@ -1197,7 +1223,8 @@ export function boxesOf(f: BurnInFrame): ReadonlyArray<Box> {
     }
     case "host": {
       // None in the cards layout: the host claims no region and covers what
-      // it covers (C1485). On a sideline it claims where it stands.
+      // it covers (C1485). On a sideline or by the captions it claims where
+      // it stands.
       return f.staged === true ? hostBox(f.frame) : []
     }
     default: {
