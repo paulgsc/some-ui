@@ -1,13 +1,14 @@
 /**
  * The interview week's first page (IW5, IW8, IW15, IW16; paulgsc/some-ui#2936,
- * #3175, #3224, #3225), its look over and send. Before anything is said this
+ * #3175, #3224, #3225), and its look over. Before anything is said this
  * week it is the way in: what this is, the kinds of practice and what each
  * costs, and how a week goes (`./way-in`). Once something is said or sent it
- * lists what was done, each take where it is, and the send. Each kind, each
+ * lists what was done, each take where it is. Each kind, each
  * question and each take is a page of its own (`./way-in`, `./ladder`,
  * `./reads`); this one only links to them. It says what was done, in the
- * past tense, and nothing about what wasn't. The look over, the sent page
- * and the week read back once closed are IW5's, a step on this page's bundle
+ * past tense, and nothing about what wasn't. A take goes home on its own
+ * (IW20), so nothing here sends. The look over and the week read back once
+ * closed are IW5's, a step on this page's bundle
  * screen; a take started from the look over opens its item's page instead. */
 import type { JSX, ReactNode } from "react"
 import { assertNever, pacificDay } from "@some-ui/core-utils"
@@ -59,6 +60,18 @@ const Role = ({ week }: { week: InterviewWeek }): JSX.Element => (
     <RoleAbout week={week} />
   </header>
 )
+
+/** For a card with no take now, where the one that went home for it is; null when none did. */
+export function wentLine(
+  { state }: Pick<Interview, "state">,
+  item: string
+): string | null {
+  const sent = sentTakeOf(state.sent, item)
+  if (sent === null) return null
+  return state.takes.some(({ id }) => id === sent.take)
+    ? WORDS.home.earlier
+    : WORDS.home.elsewhere
+}
 
 /** What was last done with `item` this week, in the past tense; null while nothing was. */
 export function doneLine(
@@ -202,15 +215,16 @@ const Fresh = ({ week }: { week: InterviewWeek }): JSX.Element => {
 
 /**
  * The first page once something was said or sent this week (IW16): what was
- * done, each take where it is, the kinds, and the send. Nothing counts what
+ * done, each take where it is, and the kinds. Nothing counts what
  * wasn't done.
  */
 const UnderWay = ({ held }: { held: Interview }): JSX.Element => {
   const { week, state, atHome, run } = held
   const today = questionOfDay(week, pacificDay(new Date(state.at)))
   const said = itemsOf(week).flatMap((item) => {
-    const take = currentOf(held, item)
-    const row = take === null ? null : rowOf(viewOf(held, item), take.id)
+    const take =
+      currentOf(held, item)?.id ?? sentTakeOf(state.sent, item)?.take ?? null
+    const row = rowOf(viewOf(held, item), take)
     return row === null ? [] : [{ item, row }]
   })
   // The read said most recently, in the past tense.
@@ -304,8 +318,6 @@ const Review = ({ held }: { held: Interview }): JSX.Element => {
   const { run, state, week, takes, snapshot } = held
   const open = useOpenItem()
   const { machine } = run
-  const needs = machine.missing(state)
-  const n = takesOf(machine.bundleRecord(state, state.at)).length
   const notNear = state.reach === "near" ? null : WORDS.notNear[state.reach]
   const dispatch = (intent: BundleIntent<InterviewKind>): void => {
     if (intent.type === "tap" && !state.busy) {
@@ -339,19 +351,13 @@ const Review = ({ held }: { held: Interview }): JSX.Element => {
           <p className="text-muted-foreground text-sm">{WORDS.review.kept}</p>
         }
         label={(item) => labelOf(week, item)}
-        notSaid={(item) =>
-          sentTakeOf(state.sent, item) === null ? null : WORDS.home.elsewhere
-        }
+        notSaid={(item) => wentLine(held, item)}
         beforeSend={
           notNear !== null && (
             <p className="text-muted-foreground text-center text-sm">
               {notNear}
             </p>
           )
-        }
-        send={state.sent === null ? WORDS.send(n) : WORDS.sendAgain(n)}
-        needs={
-          needs === null || needs === "required" ? null : WORDS.needs[needs]
         }
       />
     </div>
@@ -369,11 +375,9 @@ const rowOf = (view: TakeItemView, take: string | null): TakeRowView | null =>
 const SentList = ({
   held,
   sent,
-  readOnly,
 }: {
   held: Interview
   sent: InterviewState["sent"]
-  readOnly: boolean
 }): JSX.Element => {
   const { run, week } = held
   return (
@@ -386,11 +390,15 @@ const SentList = ({
             <p className="text-sm font-semibold">{labelOf(week, item)}</p>
             {row === null ? (
               <p className="text-muted-foreground text-sm">
-                {take === null ? WORDS.sent.notSaid : WORDS.home.elsewhere}
+                {take !== null
+                  ? WORDS.home.elsewhere
+                  : currentOf(held, item) === null
+                    ? WORDS.notSaid
+                    : WORDS.closed.notCounted}
               </p>
             ) : (
               <TakeRow
-                row={readOnly ? playOnly(row) : row}
+                row={playOnly(row)}
                 onPlay={() => run.dispatch({ type: "play", take: row.take.id })}
               />
             )}
@@ -398,23 +406,6 @@ const SentList = ({
         )
       })}
     </ol>
-  )
-}
-
-const Sent = ({ held }: { held: Interview }): JSX.Element => {
-  const { state, run, week } = held
-  return (
-    <div className="flex flex-col gap-4">
-      <h2 aria-live="polite" className="text-3xl font-extrabold">
-        {WORDS.sent.title(state.sent === null ? 0 : takesOf(state.sent).length)}
-      </h2>
-      <p className="text-muted-foreground">{WORDS.sent.line}</p>
-      <p className="text-muted-foreground">{WORDS.openUntil(week)}</p>
-      <Button size="lg" onClick={() => run.dispatch({ type: "back" })}>
-        {WORDS.backToWeek}
-      </Button>
-      <SentList held={held} sent={state.sent} readOnly={false} />
-    </div>
   )
 }
 
@@ -448,7 +439,7 @@ const ReadBack = ({ held }: { held: Interview }): JSX.Element => {
       </section>
       {/* Home's send isn't here, nor any of this phone's: nothing to list. */}
       {(elsewhere === null || last !== null) && (
-        <SentList held={held} sent={shown} readOnly />
+        <SentList held={held} sent={shown} />
       )}
       <OtherPractice />
       <PastLink />
@@ -504,8 +495,6 @@ export const InterviewPage = (): JSX.Element => {
         <ReadBack held={held} />
       ) : state.screen === "review" ? (
         <Review held={held} />
-      ) : state.screen === "sent" ? (
-        <Sent held={held} />
       ) : (
         <Home held={held} />
       )}

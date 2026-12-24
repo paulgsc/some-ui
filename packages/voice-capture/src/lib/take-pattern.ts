@@ -135,6 +135,11 @@ export type TakePatternOptions = {
    */
   readonly send?: "at-once" | "on-confirm" | undefined
   /**
+   * What a take held under `on-confirm` waits for, as its row says: its Send
+   * where absent, or its page being left (`leave`, `sendsItself` in `./bundle`).
+   */
+  readonly waitsFor?: "leave" | undefined
+  /**
    * What a take that is a record offers for deleting it (MY-DATA MD4): by
    * default nothing; `delete-in-my-data` offers Delete… on a take home
    * marks deletable, which opens My data on it and never deletes in place.
@@ -222,6 +227,8 @@ export type PatternTake = {
    * item to be sent; absent once sent, and on every other pattern's take.
    */
   readonly waits?: true
+  /** While it `waits`, the pattern's `waitsFor`. */
+  readonly waitsFor?: "leave"
   /**
    * Home marks it a record the owner may delete, from My data alone
    * (MY-DATA MD3, MD4): under `records: "delete-in-my-data"` its row offers
@@ -280,8 +287,13 @@ export function isSoundless(
 }
 
 /** What home has said of a take whose own row says `kept`. */
-function wordOf(kept: TakeKept, waits: boolean): HomeWord {
-  if (waits) return { says: "not-yet", until: "sent" }
+function wordOf(
+  kept: TakeKept,
+  { waits, waitsFor }: Pick<PatternTake, "waits" | "waitsFor">
+): HomeWord {
+  if (waits === true) {
+    return { says: "not-yet", until: waitsFor === "leave" ? "left" : "sent" }
+  }
   switch (kept.place) {
     case "home": {
       return kept.soundless === true
@@ -319,11 +331,7 @@ export function placeOfTake(take: PatternTake): RecordPlace | null {
   if (kept === null || take.deleted !== undefined) return null
   if (isSoundless(take)) return { at: "gone" }
   const away = take.away === true
-  return placeOf(
-    wordOf(kept, take.waits === true),
-    !away,
-    () => take.keeps ?? "leaving"
-  )
+  return placeOf(wordOf(kept, take), !away, () => take.keeps ?? "leaving")
 }
 
 /** What plays: nothing, a take whose audio is being read, or a take playing. */

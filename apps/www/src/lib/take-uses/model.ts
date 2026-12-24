@@ -21,8 +21,7 @@
  *   `unseen` reads every use, or source unread, the owner was not shown as
  *   new, and the sheet asks again on it (`lib/my-data/deleting`).
  * - Not a use: an interview or Rust Rounds take not yet sent (nothing picked
- *   it), an interview question's first take (`ladder.first`, kept as the
- *   record of growth, not as a pick), a scene note or reflection said aloud.
+ *   it), a scene note or reflection said aloud.
  */
 import { assertNever } from "@some-ui/core-utils"
 import type { WeekSent } from "@some-ui/rust-rounds"

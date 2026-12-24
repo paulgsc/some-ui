@@ -13,7 +13,7 @@ import { fingerprintOf, inSteps } from "@some-ui/core-utils"
 import type { HomeHolds } from "@some-ui/voice-capture"
 import { addStanding, weekSendKey } from "@some-ui/voice-capture"
 
-import { phoneInterviews } from "@/lib/interview-week"
+import { phoneInterviews, sendWaitingInterviews } from "@/lib/interview-week"
 import type { InterviewDraft, InterviewGoing } from "@/lib/interview-week/home"
 import {
   exchangeInterviewWeeks,
@@ -45,15 +45,26 @@ export const homeHoldsInterviewSend = (sent: InterviewSent): HomeHolds =>
     holdsInterviewSend(memory, sent)
   )
 
-/** Of the sends going now, how many home holds as they are, and how many wait. */
+/**
+ * Of the weeks said on this phone, how many home holds as they are, and how
+ * many wait: `toGo`, the weeks with a take still to go home (IW20,
+ * `interviewsToGo`), and those whose send home doesn't hold, each once.
+ */
 export function interviewCounts(
   going: ReadonlyArray<InterviewGoing>,
-  memory: Sent | null
+  memory: Sent | null,
+  toGo: ReadonlyArray<string>
 ): { readonly held: number; readonly waiting: number } {
-  const held = going.filter(
-    (item) => memory !== null && holdsInterviewSend(memory, item.wire)
-  )
-  return { held: held.length, waiting: going.length - held.length }
+  const waiting = new Set(toGo)
+  for (const { wire } of going) {
+    if (memory === null || !holdsInterviewSend(memory, wire)) {
+      waiting.add(wire.week)
+    }
+  }
+  return {
+    held: going.filter(({ wire }) => !waiting.has(wire.week)).length,
+    waiting: waiting.size,
+  }
 }
 
 /** Takes each of `going` home, joined with home's draft of its week (`./week-sends`); `serves`, home serves this build. */
@@ -97,15 +108,17 @@ export async function sendInterviews(
 }
 
 /**
- * The Jobs lane's run (`./jobs`), under `pairing`: the Jobs record, then the
- * interview week's weeks, then its sends. None needs one before it (STEP1,
- * core-utils' `steps`): a send waits for no other failure, since home refuses
- * it once its week's deadline has passed.
+ * The Jobs lane's run (`./jobs`), under `pairing`: what an interview week
+ * still has waiting is let go (IW20), then the Jobs record, then the interview
+ * week's weeks, then its sends. None needs one before it (STEP1, core-utils'
+ * `steps`): a send waits for no other failure, since home refuses it once its
+ * week's deadline has passed.
  */
 export async function exchangeJobsLane(
   send: HomeCall,
   pairing: string
 ): Promise<HomeExchanged> {
+  sendWaitingInterviews()
   return inSteps([
     (): Promise<HomeExchanged> => exchangeJobs(phoneJobs().keeping, send),
     (): Promise<HomeExchanged> =>

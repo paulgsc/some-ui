@@ -180,7 +180,7 @@ export const voiceLane: LaneOf<"voice"> = {
     // A week's takes, released by its Send (RR13).
     const week = rustWeekDesk.phone().takes
     useSyncExternalStore(week.subscribe, week.getSnapshot)
-    // An interview week's takes, released by its Send (IW5).
+    // An interview week's takes, each released as it goes (IW20).
     const interview = interviewDesk.phone().takes
     useSyncExternalStore(interview.subscribe, interview.getSnapshot)
     const library = libraryTakesDesk.phone().takes
