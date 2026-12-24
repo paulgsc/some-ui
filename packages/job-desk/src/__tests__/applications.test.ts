@@ -188,6 +188,81 @@ describe("what I applied to, once its files have left the mailbox (#4295)", () =
     ).toEqual([])
   })
 
+  it("reads of a newer file no word of mine, and no pick I passed", () => {
+    const said = {
+      id: "a-3",
+      outcomeId: "mail-3",
+      at: "2026-12-23T10:00:00Z",
+      note: "SAID",
+    }
+    const whole = file({
+      picks: [
+        entry({ pickId: "passed-1", decision: "passed", note: "SAID" }),
+        entry({
+          note: "SAID",
+          fit: [{ id: "f-1", note: "SAID", voice: [] }],
+          debrief: {
+            id: "b-1",
+            minutes: null,
+            friction: null,
+            frictionChips: [],
+            what: "SAID",
+            voice: [],
+            result: "submitted",
+          },
+        }),
+      ],
+      outcomes: [
+        {
+          id: "o-2",
+          fingerprint: "acme|analyst|remote",
+          event: "reply",
+          on: "2026-12-22",
+          note: "SAID",
+        },
+      ],
+      withdrawals: [{ id: "w-1", outcome: "o-1" }],
+      nextSteps: [
+        { ...said, answer: "scheduled", on: "2026-12-30" },
+        { ...said, id: "a-4", answer: "no-go", reason: "pay" },
+      ],
+    })
+    const read = applicationsOf({
+      index: INDEX,
+      names: ["d3"],
+      files: [{ name: "d3", file: whole }],
+    })
+    if (!read.ok) throw new Error(read.problem)
+    expect(read.value.recorded[1]).toEqual({
+      outcomes: [
+        {
+          id: "o-2",
+          fingerprint: "acme|analyst|remote",
+          event: "reply",
+          on: "2026-12-22",
+        },
+      ],
+      withdrawals: [{ outcome: "o-1" }],
+      nextSteps: [
+        {
+          id: "a-3",
+          outcomeId: "mail-3",
+          at: "2026-12-23T10:00:00Z",
+          answer: "scheduled",
+          on: "2026-12-30",
+        },
+        {
+          id: "a-4",
+          outcomeId: "mail-3",
+          at: "2026-12-23T10:00:00Z",
+          answer: "no-go",
+          on: null,
+        },
+      ],
+    })
+    expect(JSON.stringify(read.value)).not.toMatch(/SAID|passed-1|"pay"/)
+  })
+
   it("holds JD1: a newer file's untouched decides nothing", () => {
     const untouched = entry({ id: null, decision: "untouched" })
     const read = applicationsOf({

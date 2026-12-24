@@ -25,6 +25,7 @@ import {
   jsonText,
   list,
   mailboxFromEnv,
+  newestNamed,
   readJson,
   transcriptName,
 } from "@some-ui/video-render/node"
@@ -48,12 +49,8 @@ async function pull(dir: string): Promise<void> {
     )
     brief += 1
   }
-  const newest = (await list(mailbox, "index"))
-    .filter((item) => INTERVIEW_INDEX.test(item.name))
-    .sort((a, b) => (a.name < b.name ? -1 : 1))
-    .at(-1)
-  const index =
-    newest === undefined ? null : await get(mailbox, "index", newest)
+  const newest = newestNamed(await list(mailbox, "index"), INTERVIEW_INDEX)
+  const index = newest === null ? null : await get(mailbox, "index", newest)
   await writeFile(join(dir, "index.json"), jsonText(index))
   const wanted = notesNamed(indexWeeks(index))
   let heard = 0
@@ -67,7 +64,7 @@ async function pull(dir: string): Promise<void> {
     heard += 1
   }
   console.log(
-    `pulled ${brief} interview weeks and essays, ${newest === undefined ? "no interview index (home has put none yet)" : newest.name}, ${heard} transcripts of ${wanted.size} takes`
+    `pulled ${brief} interview weeks and essays, ${newest === null ? "no interview index (home has put none yet)" : newest.name}, ${heard} transcripts of ${wanted.size} takes`
   )
 }
 

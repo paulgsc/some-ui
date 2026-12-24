@@ -48,6 +48,7 @@ import {
   jsonText,
   list,
   mailboxFromEnv,
+  newestNamed,
   readJson,
 } from "@some-ui/video-render/node"
 import { z } from "zod"
@@ -63,10 +64,8 @@ const JOBS_INDEX = /^index-jobs-\d{8}T\d{9}Z\.json$/
 /** Home's Jobs index, or `null` when there is none; listed again, once, when home puts a newer one in between. */
 async function jobsIndex(mailbox: Mailbox): Promise<unknown> {
   const read = async (): Promise<unknown> => {
-    const item = (await list(mailbox, "index")).find((one) =>
-      JOBS_INDEX.test(one.name)
-    )
-    return item === undefined ? null : get(mailbox, "index", item)
+    const item = newestNamed(await list(mailbox, "index"), JOBS_INDEX)
+    return item === null ? null : get(mailbox, "index", item)
   }
   // Ignored: the one listed went as a newer came, so the listing is read again, and a second failure is thrown.
   return read().catch(() => read())

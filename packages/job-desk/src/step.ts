@@ -144,7 +144,7 @@ export function stepState(
   answer: NextStepAnswer | null,
   settled: JobStep | null
 ): StepState
-/** From home's index, which carries no reason for a no-go (`./applications`). */
+/** From `applicationsOf`, which carries no reason for a no-go (`./applications`). */
 export function stepState(
   answer: StepAnswer | null,
   settled: JobStep | null

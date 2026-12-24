@@ -29,7 +29,7 @@ export type StepAnswer = Pick<NextStepAnswer, "id" | "outcomeId" | "at"> & {
 
 /**
  * What a run reads of what I recorded on the phone, from home's index or from
- * a decisions file: a `Decisions` is one.
+ * a decisions file (`recordedIn`).
  */
 export type Recorded = {
   readonly outcomes: ReadonlyArray<
@@ -163,6 +163,27 @@ function withFile(
 }
 
 /**
+ * What a run reads of a file's record, and no more: a pick I passed, and any
+ * note, debrief or reason of mine, stay in the file.
+ */
+const recordedIn = (file: Decisions): Recorded => ({
+  outcomes: file.outcomes.map(({ id, fingerprint, event, on }) => ({
+    id,
+    fingerprint,
+    event,
+    on,
+  })),
+  withdrawals: file.withdrawals.map(({ outcome }) => ({ outcome })),
+  nextSteps: file.nextSteps.map((said) => ({
+    id: said.id,
+    outcomeId: said.outcomeId,
+    at: said.at,
+    answer: said.answer,
+    on: said.answer === "scheduled" ? (said.on ?? null) : null,
+  })),
+})
+
+/**
  * What I applied to and how it went, or why it can't be told: home's index,
  * and each decisions file listed that it doesn't name read on top.
  */
@@ -207,7 +228,7 @@ export function applicationsOf(input: ApplicationsInput): Parsed<Applications> {
           withdrawals: applications.takenBack.map((outcome) => ({ outcome })),
           nextSteps: applications.answers,
         },
-        ...newer,
+        ...newer.map(recordedIn),
       ],
     },
   }

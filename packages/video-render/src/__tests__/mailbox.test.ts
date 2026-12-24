@@ -1,4 +1,10 @@
-import { get, list, put, transcriptName } from "@video-render/mailbox"
+import {
+  get,
+  list,
+  newestNamed,
+  put,
+  transcriptName,
+} from "@video-render/mailbox"
 import type { Fetch, Listed, Mailbox } from "@video-render/mailbox"
 import { describe, expect, it } from "vitest"
 
@@ -101,4 +107,12 @@ describe("a transcript's name", () => {
     })
     expect(transcriptName("rust-week-2026-w46.json")).toBeNull()
   })
+})
+
+it("takes the greatest name of those that match, however they are listed", () => {
+  const items = ["index-b-2", "index-a-9", "index-b-3", "index-b-1"].map(
+    (name, seq): Listed => ({ seq, name, sha256: "" })
+  )
+  expect(newestNamed(items, /^index-b-/)?.name).toBe("index-b-3")
+  expect(newestNamed(items, /^index-c-/)).toBeNull()
 })

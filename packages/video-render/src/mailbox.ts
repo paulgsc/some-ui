@@ -95,6 +95,23 @@ export async function list(
   }
 }
 
+/**
+ * The newest of `items` whose name `named` matches: the greatest, since each
+ * carries the moment it was put, or `null` with none.
+ */
+export function newestNamed(
+  items: ReadonlyArray<Listed>,
+  named: RegExp
+): Listed | null {
+  return items.reduce<Listed | null>(
+    (newest, item) =>
+      named.test(item.name) && (newest === null || item.name > newest.name)
+        ? item
+        : newest,
+    null
+  )
+}
+
 /** One item's body, parsed, once its bytes match the listing's sum. */
 export async function get(
   mailbox: Mailbox,

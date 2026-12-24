@@ -140,7 +140,7 @@ summary or any PR, but for a ready reply's address, subject and body
    text, the company of anything I ever applied to: every fingerprint in the
    `picked` of home's Jobs index (step 2; its company is the first part),
    which names every posting a digest picked or a decisions file named, of
-   any age, so it spares a few companies I passed on too; every pick in
+   any age, that home could read, so it spares a few companies I passed on too; every pick in
    step 2's `picks`; and every
    confirmation recorded (step 2's `applied-…` items, of any age, and
    every company step 3 kept a confirmation of or tried to put today, by
@@ -694,7 +694,10 @@ summary or any PR, but for a ready reply's address, subject and body
    It prints `now`, the replies this run writes a deck for, oldest first,
    and `later`, how many wait for a later run (`MAX_OWED_PER_RUN`). A reply sent before `since` (step 2)
    is owed none, nor a day in step 9: what I said of it may no longer be listed
-   (C2961). It is the reply's age that counts, never the job's: a new
+   (C2961). Its step isn't in step 4's `booked` either, so a reminder of it
+   is read as any reply is. That is rare: a step with no live deck isn't
+   listed anyway, and a deck leaves the mailbox about 90 days after it is
+   put. It is the reply's age that counts, never the job's: a new
    reply that asks something of me, about an old job, is read, kept and given its deck as any other. Each names its `outcomeId` (`mail-<message id>`), the application's
    `fingerprint` (null for a reply no application was matched to, which
    names its `company` instead) and the `outcome`. Never add to it or skip
