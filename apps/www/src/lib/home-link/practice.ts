@@ -3,17 +3,19 @@
  * holds of its own record, drained by `./drain` through the one wiring
  * (`./lanes`): its finished sessions and kept shelf items, its finished
  * LeetType sessions, Studio's sittings and answers, its written
- * reflections (LA16), its asks for the next scene (LA18), the shop's
+ * reflections (LA16), its asks for the next scene (LA18), its sessions' stops
+ * and path counts (`./session-notes`, SS3), the shop's
  * hunches home didn't answer (KP4), the soundbites' records and LeetType's answer notes (`./notes`), and the grammar-lens
  * record (`./lens-record`) and read aloud's (`./korean-record`). Its record moves with the sessions the app has
  * read (React Query's `sessionsKey`), each shelf keep (`onKept`), each write
- * to Studio's projects, each change to the reflections and the asks, each
+ * to Studio's projects, each change to the reflections and the asks, each stop
+ * or count that has settled, each
  * soundbite, lens entry, write read aloud keeps and finished LeetType
  * session as last read
  * (`./practice-reads`) and each change to LeetType's answer notes, so a finished session, a newly kept item, a kept take,
  * a typed reflection, an ask, a soundbite, an answer's note, a lens answer, a read-aloud rep
  * or a LeetType session finishing asks for a run. Its waiting count is the
- * sessions, written reflections, asks, notes, lens entries, finished
+ * sessions, written reflections, asks, stops, counts, notes, lens entries, finished
  * LeetType sessions and Studio's sittings and answers home lacks, and the
  * shop's hunches waiting to be sent again (not those home refused):
  * Studio's time log is read as it is when counted, since nothing tells of a

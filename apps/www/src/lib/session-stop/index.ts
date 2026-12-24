@@ -15,9 +15,9 @@ import { finishedNaturally } from "@/lib/wind-down"
  * screen away or the page going away): one record per stop, kept the moment
  * it happens, its reason optional, beside each session's `PathCounts`. A
  * paired phone sends both home (`lib/home-link/session-notes`), and keeps
- * those of the sessions on it and, once home holds them, the newest
- * `NOTES_KEPT` beside (`apps/mobile/README.md`, "A session cut short still
- * closes").
+ * those of the sessions on it and, once home holds the rest, the newest
+ * `NOTES_KEPT` of each and what `olderNotes` leaves (`apps/mobile/README.md`,
+ * "A session cut short still closes").
  *
  * `step` is the whole policy: what a tap, leaving, coming back and the clock
  * mean for a stop. `./runtime` runs its effects over `./playback`; React only
