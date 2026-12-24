@@ -197,6 +197,12 @@ describe("whether a script can be voiced on its review", () => {
       { ...span, fromMs: 5_000 },
     ]
     expect(reviewProblems(REVIEW, halves)).toEqual([])
+    // Spans reviewed as they overlap still play as they were.
+    const lines = [
+      { take: "note-01", fromMs: 0, toMs: 10_000, words: 20 },
+      { take: "note-01", fromMs: 9_800, toMs: 20_000, words: 20 },
+    ]
+    expect(reviewProblems({ ...REVIEW, lines }, lines)).toEqual([])
     expect(reviewProblems(REVIEW, [{ ...span, toMs: 9_500 }])).toHaveLength(1)
     expect(reviewProblems(REVIEW, [{ ...span, take: "note-02" }])).toHaveLength(
       1

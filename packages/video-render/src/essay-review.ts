@@ -386,8 +386,8 @@ const pairsOf = (said: string): Array<string> => {
  * nothing, one joined to its neighbour costs a word, one reworded about two
  * for each word changed, and one said a second time nearly all of its words.
  * Pairs, not words, or the common words of a line cut would answer for new
- * ones elsewhere. Words taken out cost nothing, since taking them out is what
- * a review asks for.
+ * ones elsewhere. A word taken out of a line costs one at most, since taking
+ * words out is what a review asks for.
  */
 export function newWords(
   reviewed: ReadonlyArray<string>,
@@ -449,10 +449,11 @@ export function reviewProblems(
           `${percent(fresh)} of the script's words are new since its review, past ${percent(most)}: review it again`,
         ]
       : []),
-    // Played as often as it was reviewed, and no more.
+    // Within a span reviewed, and played over no more often than it was.
     ...spans.flatMap((l) =>
+      holding(review, l).length > 0 &&
       spans.filter((other) => overlap(l, other)).length <=
-      holding(review, l).length
+        review.lines.filter((r) => "take" in r && overlap(l, r)).length
         ? []
         : [
             `${l.take} from ${String(l.fromMs)} to ${String(l.toMs)} ms isn't in what was reviewed, or plays again: review it again`,
