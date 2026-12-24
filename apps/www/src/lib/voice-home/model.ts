@@ -424,6 +424,11 @@ export type NoteAnswered =
       /** Settled by home's receipt that it is deleted for good, not stored. */
       readonly deleted?: true
     }
+  /**
+   * This phone has its audio nowhere, and home lists it (VO5): its copy waits
+   * no more. Not held: a list names no SHA-256, so nothing leaves on it.
+   */
+  | { readonly kind: "listed"; readonly id: string; readonly pairing: string }
   | {
       readonly kind: "refused"
       readonly id: string
@@ -441,6 +446,8 @@ export type VoiceHomeEvent =
    * it no longer goes straight, nor reads as going home (VO3).
    */
   | { readonly kind: "unsendable"; readonly id: string }
+  /** The home of `pairing` lists a note whose audio this phone has nowhere (VO5). */
+  | { readonly kind: "listed"; readonly id: string; readonly pairing: string }
   /**
    * Home holds it, as this phone heard at `at` (ISO 8601), under `pairing`
    * (HP1).
@@ -727,6 +734,16 @@ export function stepVoiceHome(
         return state
       }
       return { ...state, roomless: [...state.roomless, event.id] }
+    }
+    case "listed": {
+      // Another home's word says nothing of this one's (HP1).
+      if (event.pairing !== state.pairing) return state
+      const waiting = state.waiting.filter(({ id }) => id !== event.id)
+      const roomless = without(state.roomless, event.id)
+      return waiting.length === state.waiting.length &&
+        roomless.length === state.roomless.length
+        ? state
+        : { ...state, waiting, roomless }
     }
     case "unsendable": {
       return state.roomless.includes(event.id)

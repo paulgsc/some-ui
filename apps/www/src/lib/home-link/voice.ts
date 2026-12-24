@@ -54,10 +54,11 @@ import type { KeptState } from "./kept-model"
 import type { Lane, LaneCounts } from "./lanes"
 import { askLane, laneRun, useLaneHome } from "./lanes"
 import type { Pairing } from "./model"
+import { homeHas, homeSaid } from "./still-on-home"
 import { videosCounts, videosKnown, videosMoved } from "./videos"
 import type { Candidate } from "./voice-candidates"
 import { candidates, storesRead } from "./voice-candidates"
-import { copyPasses, unsendable } from "./voice-copy"
+import { copyPasses, goneUnasked, unsendable } from "./voice-copy"
 import { voiceKept } from "./voice-held"
 import { sendVoice } from "./voice-run"
 import { watchVoiceNotes } from "./voice-watch"
@@ -113,13 +114,15 @@ export const voiceLane: Lane = {
   // A mark owed for a note set aside (MIC2), a Studio idea sent whole
   // (ST26), a note on an episode (SFEED6) and a video kept for home to make
   // (ST33) are something to send too, and so is a note going straight
-  // from its store for want of room for a copy (VO3).
+  // from its store for want of room for a copy (VO3), and one whose audio is
+  // gone, to ask home for (VO5).
   revision: () => {
     const state = sendable(phoneVoiceHome().getSnapshot())
     const { waiting, aside } = state
     return (
       waiting.length +
       goingStraight(state).length +
+      goneUnasked().length +
       aside.owed.length +
       ideasNow().waiting +
       episodeNotesNow().waiting +
@@ -129,6 +132,7 @@ export const voiceLane: Lane = {
   subscribe: (listener) => {
     const stops = [
       phoneVoiceHome().subscribe(listener),
+      copyPasses.subscribe(listener),
       ideasMoved.subscribe(listener),
       episodeFeedback.subscribe(listener),
       episodeNotesMoved.subscribe(listener),
@@ -231,7 +235,10 @@ export function useUnsendable(): Unsendable {
     copyPasses.subscribe,
     copyPasses.getSnapshot
   )
-  return unsendable(pass, home.settled)
+  useSyncExternalStore(homeSaid.subscribe, homeSaid.getSnapshot)
+  // The pairing home's word is read under: a change of it moves the record
+  // above too (HP1).
+  return unsendable(pass, home.settled, (id) => homeHas(pairing(), id))
 }
 
 /**
@@ -444,6 +451,20 @@ export const gameDoneWaiting: DoneWaitingPort = {
   },
 }
 
+/**
+ * Where a bite is that this phone has no sound for and never heard home take:
+ * on neither only once home, asked, answered it lacks it (VO5); on home where
+ * home lists it; not known until home has answered. A phone paired with no
+ * home has none to ask.
+ */
+function withoutSound(id: string): BiteKept {
+  const now = pairing()
+  const has = homeHas(now, id)
+  if (has === true) return { kept: { place: "home", since: null }, here: false }
+  const isAsked = now.kind === "paired" && has === undefined
+  return { kept: voiceKept(id), here: isAsked ? null : false }
+}
+
 let bitesKept: ((id: string) => BiteKept) | null = null
 /** What `bitesKept` was made for. */
 let bitesKeptOf: ReadonlyArray<unknown> = []
@@ -452,7 +473,7 @@ let bitesKeptOf: ReadonlyArray<unknown> = []
  * Where each game bite is kept, for the game week's rows (#4348): as every
  * recording's row says it, and whether its sound is here. Of one stamped as
  * home's its shelf says so; any other is here until the last copy pass found
- * its recording gone.
+ * its recording gone (`withoutSound`).
  */
 export const gameKept: BitesKeptPort = {
   getSnapshot: () => {
@@ -471,6 +492,7 @@ export const gameKept: BitesKeptPort = {
       pairing().kind,
       pairedAs(),
       lackedNow(),
+      homeSaid.getSnapshot(),
       JSON.stringify([...stamped]),
     ]
     if (
@@ -480,10 +502,9 @@ export const gameKept: BitesKeptPort = {
       bitesKeptOf = now
       bitesKept = (id): BiteKept => {
         const here = stamped.get(id)
-        return {
-          kept: voiceKept(id),
-          here: here === undefined ? !gone.has(id) : here,
-        }
+        return here === undefined && gone.has(id)
+          ? withoutSound(id)
+          : { kept: voiceKept(id), here: here === undefined ? true : here }
       }
     }
     return bitesKept
@@ -491,6 +512,7 @@ export const gameKept: BitesKeptPort = {
   subscribe: (listener) => {
     const stops = [
       onHomeSound(listener),
+      homeSaid.subscribe(listener),
       phoneGameBites().subscribe(listener),
       phoneVoiceHome().subscribe(listener),
       homeLink().subscribe(listener),
