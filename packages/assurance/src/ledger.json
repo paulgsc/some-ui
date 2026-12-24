@@ -5445,6 +5445,10 @@
       "why": "Mood events in and out; each write answers with what it kept."
     },
     {
+      "module": "phone",
+      "why": "A paired phone tells home how it is running (some-ui#4345): each write answers with whether home kept it, written over the one before."
+    },
+    {
       "module": "phrases",
       "why": "Looks a hunch's words up in home's meaning index (KP4, paulgsc/server#1261); the answer is the outcome: the phrases that do it, or that home kept the hunch in the same request."
     },
@@ -6449,6 +6453,13 @@
       "growth": "bounded: at most MAX_LEASES_PER_SUBJECT = 16 contexts per subject; a renewal upserts observed_at, a 17th context trims the oldest.",
       "horizon": "no time horizon (freshness is computed at read); trimmed to the 16 newest contexts per subject by PresenceLeaseRepository::observe",
       "family": "study-nudge"
+    },
+    {
+      "store": "server:phone_running",
+      "class": "telemetry",
+      "growth": "bounded: one row per paired phone, at most MAX_PHONES_PER_SUBJECT = 16 per account (some-ui#4345): how the phone is running, as it last told home by PUT /phone/running. A few hundred bytes (the app's build and when it was made, names and numbers), at most BODY_CEILING = 32 KiB, written over by the phone's next report, and the UTC day it last changed; never a word, id or title of a record.",
+      "horizon": "leaves with its pairing, however that ends, and with the account",
+      "family": "what-is-kept"
     },
     {
       "store": "server:push_subscriptions",
