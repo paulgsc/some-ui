@@ -334,14 +334,13 @@ export const FeedbackNotes = ({ none }: { none: string }): JSX.Element => {
   const line = homeLine(end, notes)
   if (notes.length === 0) {
     // None is said only once home was heard, or there is no home to ask.
+    const said = wasHeard(end) ? null : (line ?? WORDS.reading)
     return (
-      <p className="text-muted-foreground text-sm">
-        {wasHeard(end)
-          ? more === 0
-            ? none
-            : WORDS.more(more)
-          : (line ?? WORDS.reading)}
-      </p>
+      <div className="text-muted-foreground flex flex-col gap-2 text-sm">
+        {said !== null && <p>{said}</p>}
+        {more > 0 && <p>{WORDS.more(more)}</p>}
+        {said === null && more === 0 && <p>{none}</p>}
+      </div>
     )
   }
   const answered = notesAnswered()
@@ -410,7 +409,7 @@ const NotePlace = ({ word, isOwn }: ReturnType<Known>): JSX.Element => {
       ? placeWhy(place, day)
       : place.since === null
         ? null
-        : `Since ${day(place.since)}.`
+        : WORDS.homeSince(day(place.since))
   return (
     <span className="text-muted-foreground text-xs">
       {placeSaid(place)}

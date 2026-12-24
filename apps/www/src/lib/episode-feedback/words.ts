@@ -88,6 +88,8 @@ export const FEEDBACK_WORDS = {
   pull: "your notes",
   /** The day home stored a note, as its place says since when. */
   day: dayWords,
+  /** Under "Only on home", of a note left on another phone. */
+  homeSince: (day: string): string => `Since ${day}.`,
   /** Why the page says nothing of home. */
   home: {
     unpaired: "This phone isn't paired with home, so the notes are only here.",

@@ -149,7 +149,11 @@ export const EPISODES_FIXTURES = {
   "episodes-notes": routed(() => (
     <FeedbackList
       notes={NOTES}
-      word={() => ({ says: "has", since: "2026-11-07T10:00:00.000Z" })}
+      known={({ id }) => ({
+        word: { says: "has", since: "2026-11-07T10:00:00.000Z" },
+        // The first left on this phone, the rest on another.
+        isOwn: id === NOTES[0]?.id,
+      })}
     />
   )),
   "episodes-let-go": routed(() => (

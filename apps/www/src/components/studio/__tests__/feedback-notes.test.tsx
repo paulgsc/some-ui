@@ -148,6 +148,13 @@ it("says home keeps more than this phone can show, never none", async () => {
   render(<FeedbackNotes none={NONE} />)
   expect(await screen.findByText(FEEDBACK_WORDS.more(1))).toBeTruthy()
   expect(screen.queryByText(NONE)).toBeNull()
+  cleanup()
+  // Away from home next: why, and still what it can't show.
+  link.ask = (): Promise<Asked> => Promise.resolve({ kind: "unreachable" })
+  render(<FeedbackNotes none={NONE} />)
+  expect(await screen.findByText(FEEDBACK_WORDS.home.away)).toBeTruthy()
+  expect(screen.getByText(FEEDBACK_WORDS.more(1))).toBeTruthy()
+  expect(screen.queryByText(NONE)).toBeNull()
 })
 
 it("counts under a video what this phone can't show, on that episode alone", async () => {
