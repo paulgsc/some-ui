@@ -13,12 +13,12 @@ import { workSpans } from "@some-ui/rust-rounds"
 import { describe, expect, it } from "vitest"
 
 import {
-  homeWeekSpans,
   sendRustSpans,
   spanAtHome,
   spansOpenAtHome,
 } from "@/lib/home-link/rust-spans"
 import { readSent } from "@/lib/home-link/sent"
+import { homeWeekIn } from "@/lib/home-link/work-weeks-copy"
 
 const PAIRING = "pairing-1"
 const WEEK = "2026-w47"
@@ -136,7 +136,9 @@ describe("the tracker's spans, sent home", () => {
       "a/start": "held",
       "a/close": "held",
     })
-    expect(homeWeekSpans(WEEK)).toHaveLength(1)
+    expect(homeWeekIn(storage, { kind: "paired", id: PAIRING }, WEEK)).toEqual([
+      expect.objectContaining({ id: "a" }),
+    ])
     expect(spansOpenAtHome()).toBeNull()
 
     // Nothing goes twice.

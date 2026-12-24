@@ -66,7 +66,7 @@ type HomeStateStory = "HS3" | "HS5"
 type HomeRead =
   /** Kept on the phone beside its own, only what it lacks (`./home-copy`), and read where `at` names. */
   | { readonly by: "copy"; readonly route: HomeRoute; readonly at: string }
-  /** Read in the lane's own exchange and merged into the phone's record. */
+  /** Read in the lane's own exchange, and merged into the phone's record or kept as a copy beside it (`keeps.cache`). */
   | { readonly by: "exchange"; readonly route: HomeRoute; readonly at: string }
   /** Read each time the screen that shows it opens, which shows home's. */
   | { readonly by: "screen"; readonly route: HomeRoute; readonly at: string }
@@ -379,10 +379,10 @@ export const HOME_KINDS = {
       own: {
         by: "all",
         waits:
-          "Nothing but the letting go: home gives a week's spans whole. One home refused stays.",
-        loses: "The week's time away from home.",
+          "Home's hourly second copy, and a read of a week no longer open, whose spans no run asks for. One home refused stays.",
+        loses: "The time of a week home hasn't given this phone.",
       },
-      cache: null,
+      cache: "workWeeks",
     },
   },
   rustWeekSends: {

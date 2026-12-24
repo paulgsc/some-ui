@@ -96,7 +96,7 @@ export type { RoundsStore } from "./lib/play/store"
 export { keptRounds } from "./lib/play/store"
 export type { OpenSpan, SpanWhere } from "./lib/work-tracker"
 export type { HomeSpan, SpansExchanged } from "./lib/work-tracker/home"
-export { exchangeWorkSpans } from "./lib/work-tracker/home"
+export { exchangeWorkSpans, HomeSpanSchema } from "./lib/work-tracker/home"
 export type { EventAtHome, SpanEvent } from "./lib/work-tracker/record"
 export { eventKey, workSpans } from "./lib/work-tracker/record"
 export type {

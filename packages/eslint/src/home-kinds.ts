@@ -8,7 +8,7 @@
 // one home serves; every read is a GET; every module named as a kind's
 // reader exists; no log has a DELETE route (C2532: a record that can be
 // deleted on home is a doc's, so another phone's copy never brings it back);
-// each copy of home's has one kind and each kind read back as a copy has one;
+// each copy of home's has one kind, and each kind read back as a copy has one;
 // and no kind is kept whole on the phone that the base branch didn't keep so
 // (C2923). What it cannot hold: that a reader merges what it reads by id,
 // that a screen shows it, or that the test a kind names shows its records leave, which the
@@ -26,8 +26,8 @@ export type KindRow = {
   readonly read: {
     readonly route: string | null
     readonly at: string | null
-    /** Whether it is kept beside the phone's own as a copy (`by: "copy"`). */
-    readonly isCopy: boolean
+    /** Whether it is kept beside the phone's own as a copy: always (`by: "copy"`), at will (`"exchange"`) or never. */
+    readonly copied: "always" | "may" | "never"
   }
   /** Whether the phone keeps every record for good (`own.by: "all"`). */
   readonly keepsAll: boolean
@@ -80,9 +80,13 @@ export function findHomeKindDrift(input: {
       problems.push(`${kind.id} reads by ${route}, which home doesn't serve.`)
     if (at !== null && !input.exists(at))
       problems.push(`${kind.id} is read in ${at}, which doesn't exist.`)
-    if (kind.read.isCopy !== (kind.copy !== null))
+    if (
+      kind.copy === null
+        ? kind.read.copied === "always"
+        : kind.read.copied === "never"
+    )
       problems.push(
-        kind.read.isCopy
+        kind.copy === null
           ? `${kind.id} is read back as a copy, but its cache names none in COPIES.`
           : `${kind.id} is not read back as a copy, but its cache names ${String(kind.copy)}.`
       )

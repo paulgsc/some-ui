@@ -47,6 +47,12 @@ export const COPIES = {
     bytes: 512 * 1024, // C2852
     holds: "newest",
   },
+  workWeeks: {
+    key: "some-ui:rust-rounds.work-weeks",
+    // About 190 spans, several weeks of them.
+    bytes: 64 * 1024,
+    holds: "newest",
+  },
 } as const satisfies Readonly<Record<string, PhoneCopy>>
 
 export type CopyId = keyof typeof COPIES

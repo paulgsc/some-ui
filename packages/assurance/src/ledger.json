@@ -5438,6 +5438,13 @@
       "family": "what-is-kept"
     },
     {
+      "store": "phone:work-weeks-home-copy",
+      "class": "cache",
+      "growth": "bounded: the weeks of the Rust Rounds work tracker's spans as home last gave them (HOME-STATE HS8, some-ui#4277; lib/home-link/work-weeks-copy, read in the Rust Rounds lane's run by lib/home-link/rust-spans, GET /rust-work-spans, localStorage some-ui:rust-rounds.work-weeks), so a week's time says the same away from home; at most 64 KiB of JSON (`COPIES.workWeeks`), the week home gave longest ago let go past it.",
+      "horizon": "each answer of a week replaces what was kept of it; gone whole when anything else the phone keeps has no other room, and read again at the next run; what it lets go stays on home",
+      "family": "what-is-kept"
+    },
+    {
       "store": "phone:study-sessions-home-copy",
       "class": "cache",
       "growth": "bounded: the finished study sessions home holds from every phone that this phone holds none of its own for (HOME-STATE HS3, some-ui#4050; lib/study-sessions/home over lib/home-link/home-copy, localStorage some-ui:study-sessions-home-copy), and by when it was made each of this phone's own that home no longer holds; at most 512 KiB of JSON (`COPIES.studySessions`), the sessions made first let go past it.",
@@ -8259,6 +8266,7 @@
             "some-ui:apps/www/src/lib/clock/home-records.ts",
             "some-ui:apps/www/src/lib/home-link/leetype-copy.ts",
             "some-ui:apps/www/src/lib/home-link/round-log-copy.ts",
+            "some-ui:apps/www/src/lib/home-link/work-weeks-copy.ts",
             "some-ui:apps/www/src/lib/study-sessions/home.ts"
           ]
         },
