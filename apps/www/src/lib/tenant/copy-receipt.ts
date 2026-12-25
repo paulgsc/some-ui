@@ -12,6 +12,8 @@ import {
   writeKept,
 } from "@some-ui/core-utils"
 
+import type { SessionMatch } from "@/lib/session-match"
+import { reflections } from "@/lib/session-reflection"
 import { nameNotes } from "@/lib/session-stop"
 import { isSessionId } from "@/lib/tenant/session-id"
 import type { SessionId } from "@/lib/tenant/session-id"
@@ -80,7 +82,7 @@ export const homeIdsOf = (receipt: Receipt, localId: string): Array<string> =>
  * device: let go once home holds them, or deleted (SL1, #2268, the owner's
  * "clear both"). Nothing is left to copy, so the receipt stays bounded by
  * the sessions still here. What was noted around each keeps the ids first, so
- * home can still match it (`lib/session-stop`'s `SessionMatch`).
+ * home can still match it (`lib/session-match`).
  *
  * A forgotten copy is no longer claimed, so a create whose answer was lost
  * could look like it by content; the copy adopts only a session that also
@@ -98,7 +100,11 @@ export function forgetCopies(
   if (!localIds.some((id) => Object.hasOwn(receipt, id))) return
   const homes = new Map(localIds.map((id) => [id, homeIdsOf(receipt, id)]))
   const name = (): void => {
-    nameNotes((id) => ({ homeSessionIds: homes.get(id) ?? [] }))
+    const matchOf = (id: string): SessionMatch => ({
+      homeSessionIds: homes.get(id) ?? [],
+    })
+    nameNotes(matchOf)
+    reflections.nameAnswers(matchOf)
   }
   // First, so an app closed between the two loses no id; and again once the
   // receipt has made room, for a phone too full to take it before.

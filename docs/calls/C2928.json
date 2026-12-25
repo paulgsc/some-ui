@@ -1,0 +1,19 @@
+{
+  "id": "C2928",
+  "made": "2026-12-25",
+  "by": "owner",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/session-notes.ts",
+    "some-ui:apps/www/src/lib/session-reflection/index.ts",
+    "some-ui:docs/learner-data-authority.md"
+  ],
+  "chose": "Asked on #4425, \"May your answers to the three quick questions after a session be kept on home too?\", with \"Yes, on home, and never on from it\" as one of its answers, together with the ask on #4424, the owner said (2026-12-25): \"yes to both\". (Claude's note: this moves C2927 only where it says that the answers to the three quick questions don't go home. The rest of C2927 stands: what goes of the stops and counts and when, that home hands none of it on, and when the phone lets go of what home holds.)",
+  "undo": "Record a call that moves this one; have session-notes.ts send no answers, and give LA24 back its words that they reach no server. Home keeps what it was sent.",
+  "refs": [
+    "#4425",
+    "#4281",
+    "#4277",
+    "#4050"
+  ],
+  "moves": "C2927"
+}

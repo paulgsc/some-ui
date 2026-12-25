@@ -89,6 +89,34 @@ describe("HandOff", () => {
 })
 
 describe("HandOff's let go", () => {
+  it.each([
+    ["quick answers, on a phone with a home", true, true, true],
+    ["quick answers, on a phone without one", true, false, false],
+    ["a typed one alone", false, true, false],
+  ])(
+    "says home keeps the quick answers only where it does: %s",
+    (_, isAnswered, hasHome, isSaid) => {
+      vi.stubEnv("VITE_DEVICE_BACKEND", "true")
+      reflections.fromHome({
+        held: () => [],
+        subscribe: () => (): void => undefined,
+        watch: () => (): void => undefined,
+        sweep: () => true,
+        mayHoldAnswers: () => hasHome,
+      })
+      keep("a", "s1", new Date().toISOString())
+      if (isAnswered) reflections.answer("s1", "worthwhile", "yes", null)
+      render(withQueryClient(<HandOff sessions={[]} />))
+      fireEvent.click(
+        screen.getByRole("button", { name: /^Let go of the reflections/ })
+      )
+      expect(screen.getByText(/can't be brought back\./)).toBeTruthy()
+      expect(
+        screen.queryByText(/Home keeps your quick answers\./) !== null
+      ).toBe(isSaid)
+    }
+  )
+
   it("says so when the phone won't store it, and keeps them listed", () => {
     vi.stubEnv("VITE_DEVICE_BACKEND", "true")
     keep("a", "s1", new Date().toISOString())

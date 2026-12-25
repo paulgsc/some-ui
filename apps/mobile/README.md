@@ -757,7 +757,7 @@ the header, and Settings → Home, say what is kept where, what waits, and how
 the last send went, with **Send now** for what waits.
 
 - **Sessions** go as their records (plan, status and times), finished ones
-  only; their stops and path counts, soundbites' records and written
+  only; their stops, path counts and one-tap answers, soundbites' records and written
   reflections go as parts of their own (below). Each is created on home once, and
   the phone keeps a receipt of what home made. A session that moved on since
   its copy (renamed, say) has home's copy patched to match. Nothing on home
@@ -781,7 +781,7 @@ the last send went, with **Send now** for what waits.
   the drama comes back through home. The drain then lets go of each ask home
   holds but the newest, and marks the scene notes it named, which leave the
   draft once home holds them too (LA23).
-- **What is noted around a session** (its stops, and path counts) goes after
+- **What is noted around a session** (its stops, path counts and one-tap answers) goes after
   the asks, and the older of it leaves once home, in that run, answers that it
   holds it (SS3).
 - **aph**, the **Jobs record** and **voice notes** go by their own
@@ -927,7 +927,9 @@ phone keeps an offline set, its newest 20 reflections (`REFLECTION_LIMIT`,
 `lib/session-reflection`), and past it only the written ones home does not
 hold yet: one leaves the phone on its own only once it is past the set and
 home holds it. A spoken reflection goes home as its voice note, and the one-tap
-answers stay on the phone. One older than a week reads as **stale**. The study
+answers with what is noted around their session (below), changed or taken back
+as they are here; home hands them to nothing. A set past those 20 leaves the
+phone only once its session has and home holds it. One older than a week reads as **stale**. The study
 list says how many are kept and how long the oldest has waited, and each
 session's card says how many it has and how old; **Let go** removes them from
 the phone (a written one home holds stays on home). A voice reflection's audio
@@ -986,7 +988,7 @@ and that time counts. However often a session stops and resumes, on either,
 its clock stands still while it is stopped and goes on from where it
 stopped, so the time it closes with is the time played (promise SS1,
 `__tests__/stop-resume.test.ts` there). A paired phone sends each stop once it
-has settled, and a session's counts once it is finished, cut short or gone, to home
+has settled, a session's counts once it is finished, cut short or gone, and its one-tap answers, to home
 (`lib/home-link/session-notes`, one PUT each), and again when one changes; one
 left open past its 30 minutes lapses as they go. Each names its session by when
 it was made and home's own ids for it, beside this phone's. Home keeps every

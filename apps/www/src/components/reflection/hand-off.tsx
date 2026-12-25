@@ -6,7 +6,12 @@ import { Link } from "@tanstack/react-router"
 import { Trash2 } from "lucide-react"
 
 import { useMinuteClock } from "@/lib/clock"
-import { bySession, describeAge, inView } from "@/lib/session-reflection"
+import {
+  bySession,
+  describeAge,
+  inView,
+  reflections as store,
+} from "@/lib/session-reflection"
 import type { Reflection } from "@/lib/session-reflection"
 import { useReflections } from "@/lib/session-reflection/use-reflections"
 
@@ -22,6 +27,9 @@ function counts(reflections: ReadonlyArray<Reflection>): string {
   const aside = outOfView(reflections)
   return `${counted(reflections.length, "reflection")}${aside === 0 ? "" : `, ${String(aside)} set aside`}`
 }
+
+/** Said where quick answers go too, on a phone that has a home, or had one. */
+const HOME_KEEPS = "Home keeps your quick answers."
 
 /** What Let go reads of a study session: its name, and its page. */
 export type NamedSession = { readonly id: string; readonly name: string }
@@ -70,9 +78,14 @@ export const HandOff = ({
         go(ids)
       return
     }
+    const kept =
+      store.homeKeepsAnswers() &&
+      reflections.some(({ body }) => body.kind === "answers")
+        ? ` ${HOME_KEEPS}`
+        : ""
     ask({
       title: `Let go of ${counted(ids.length, "reflection")}?`,
-      description: `From "${name}"${including}. They won't be shared, and can't be brought back.`,
+      description: `From "${name}"${including}. They won't be shared, and can't be brought back.${kept}`,
       confirm: "Let go",
       onConfirm: () => go(ids),
     })

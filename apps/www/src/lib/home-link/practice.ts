@@ -3,8 +3,8 @@
  * holds of its own record, drained by `./drain` through the one wiring
  * (`./lanes`): its finished sessions and kept shelf items, its finished
  * LeetType sessions, Studio's sittings and answers, its written
- * reflections (LA23), its asks for the next scene (LA23), its sessions' stops
- * and path counts (`./session-notes`, SS3), the shop's
+ * reflections (LA23), its asks for the next scene (LA23), its sessions' stops,
+ * path counts and one-tap answers (`./session-notes`, SS3), the shop's
  * hunches home didn't answer (KP4), the soundbites' records and LeetType's answer notes (`./notes`), and the grammar-lens
  * record (`./lens-record`) and read aloud's (`./korean-record`). Its record moves with the sessions the app has
  * read (React Query's `sessionsKey`), each shelf keep (`onKept`), each write
@@ -115,6 +115,7 @@ const nameFromSessions = (): void => {
 
 let settled: {
   readonly moves: number
+  readonly said: ReturnType<typeof reflections.getSnapshot>
   readonly sessions: ReadonlyArray<SessionRecord> | null
   readonly notes: ReturnType<typeof sessionNotesOf>
 } | null = null
@@ -128,8 +129,14 @@ export function settledNotes(
   sessions: ReadonlyArray<SessionRecord> | null
 ): ReturnType<typeof sessionNotesOf> {
   const moves = stopsMoved.getSnapshot()
-  if (settled?.moves !== moves || settled.sessions !== sessions)
-    settled = { moves, sessions, notes: sessionNotesOf(sessions) }
+  // The answers are among the reflections.
+  const said = reflections.getSnapshot()
+  if (
+    settled?.moves !== moves ||
+    settled.said !== said ||
+    settled.sessions !== sessions
+  )
+    settled = { moves, said, sessions, notes: sessionNotesOf(sessions) }
   return settled.notes
 }
 
@@ -213,7 +220,13 @@ export const practiceLane: LaneOf<"practice"> = {
     const unsubscribeAgain = shelfAgain.subscribe(listener)
     const unsubscribeRefused = refusedAgain.subscribe(listener)
     const unsubscribeNoted = stopsMoved.subscribe(listener)
-    const unsubscribeReflections = reflections.subscribe(listener)
+    const unsubscribeReflections = reflections.subscribe(() => {
+      // Answers given since the last look are named before their session can
+      // go. A name stored tells this again, which then has none to add.
+      namedFrom = null
+      nameFromSessions()
+      listener()
+    })
     const unsubscribeAsks = sceneAsks.subscribe(listener)
     const unsubscribeHunches = hunchOutbox.subscribe(listener)
     // A hunch another version of home refused goes again (RFA1).

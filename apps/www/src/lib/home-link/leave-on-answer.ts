@@ -1,7 +1,7 @@
 /**
  * The one rule by which a record leaves this phone once home holds it, for the
- * kinds that leave in a run with home: a session's stops and counts (`./drain`,
- * SS3) and the sittings of Rust Rounds' cards (`./sittings-let-go`, LG2).
+ * kinds that leave in a run with home: a session's stops, counts and one-tap
+ * answers (`./drain`, SS3) and the sittings of Rust Rounds' cards (`./sittings-let-go`, LG2).
  *
  * **LOA1 (promise): what leaves is what home said it holds in the very run it
  * leaves in.**

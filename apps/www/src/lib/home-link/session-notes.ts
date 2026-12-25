@@ -1,15 +1,17 @@
 /**
  * What this phone notes around a study session, going home as one part of the
- * one drain (`./drain`, LA15; #4281, C2927): each stop (`lib/session-stop`)
- * and each session's path counts beside them, one `PUT
- * /session-notes/:kind/:key` each (paulgsc/server `routes::session_notes`,
- * docs/identity.md invariant 43). Home keeps every version of each, and hands
- * none to the Jobs mailbox. Its route takes a session's one-tap answers too;
- * none goes (LA24), which the import guard in `oxlint.config.ts` holds here.
+ * one drain (`./drain`, LA15; #4281, C2927): each stop (`lib/session-stop`),
+ * each session's path counts beside them, and its one-tap answers
+ * (`lib/session-reflection`, C2928), one `PUT /session-notes/:kind/:key` each
+ * (paulgsc/server `routes::session_notes`, docs/identity.md invariant 43).
+ * Home keeps every version of each, and hands none on: not to the Jobs
+ * mailbox, a routine or Drive (LA24).
  *
  * - **Once it has settled.** A stop goes once picked up, called done or
  *   lapsed, and again only when it changes; a session's counts once it is
- *   finished, cut short or gone from this phone, and again as they grow.
+ *   finished, cut short or gone from this phone, and again as they grow; its
+ *   answers as they are given, changed, or all taken back (with none), and as
+ *   they stood when their person let them go here, since home may hold others.
  * - **Named so home can match it.** Each carries when its session was made
  *   and, once this phone's copy of the session has an answer, home's own ids
  *   for it (`nameSessionNotes`; `forgetCopies` as a session leaves), and
@@ -18,7 +20,8 @@
  *   held by nobody from before it goes (`./drain`), so an answer that never
  *   came leaves it waiting, though it changes back.
  * - **Asked again as it leaves** (SS3, by `./leave-on-answer`). Home may have been put back from an
- *   older copy since it answered, so one that may leave (`olderNotes`) is
+ *   older copy since it answered, so one that may leave (`olderNotes`,
+ *   `answersToLeave`) is
  *   sent once more, and leaves only on that run's answer: home says it is
  *   unchanged, or takes it again.
  * - **Refused** (`409`, `422`): kept here, and not offered again as it is
@@ -27,9 +30,16 @@
  *   once a launch, and the rest of the drain goes on.
  */
 import type { HomeCall, KeyedStorage } from "@some-ui/core-utils"
-import { fingerprintOf } from "@some-ui/core-utils"
+import { fingerprintOf, localStorageOrNull } from "@some-ui/core-utils"
 
-import type { PathCounts, SessionMatch, Stop } from "@/lib/session-stop"
+import type { SessionMatch } from "@/lib/session-match"
+import type {
+  Answers as Given,
+  AnswersOwed,
+  Reflection,
+} from "@/lib/session-reflection"
+import { reflections } from "@/lib/session-reflection"
+import type { PathCounts, Stop } from "@/lib/session-stop"
 import {
   allPathCounts,
   allStops,
@@ -41,12 +51,16 @@ import {
 import { homeIdsOf, readReceipt } from "@/lib/tenant/copy-receipt"
 import type { SessionRecord } from "@/lib/tenant/types"
 
+import { pairing } from "./index"
 import { untakenTold } from "./keyed-send"
 import type { Answers } from "./leave-on-answer"
 import type { EachSent, LogReport } from "./leetype-log"
 import { entryCarries, sendEach } from "./leetype-log"
 import type { KeyedGoing, Sent } from "./sent"
-import { readSent } from "./sent"
+import { readSent, wasPaired } from "./sent"
+
+/** A session's answers as home is told them: none, once all are taken back. */
+type AnswersNote = Omit<Reflection, "body"> & { readonly answers: Given }
 
 /** One note as home is told it: `note` is the phone's own record. */
 export type SessionNote = {
@@ -56,6 +70,7 @@ export type SessionNote = {
 } & (
   | { readonly kind: "stop"; readonly note: Stop }
   | { readonly kind: "paths"; readonly note: PathCounts }
+  | { readonly kind: "answers"; readonly note: AnswersNote }
 )
 
 const stopNote = (note: Stop): SessionNote => ({
@@ -72,6 +87,21 @@ const pathsNote = (note: PathCounts): SessionNote => ({
   note,
 })
 
+function answersNote({
+  body,
+  answers,
+  ...set
+}: AnswersOwed & Partial<Reflection>): SessionNote {
+  const given = body?.kind === "answers" ? body.answers : answers
+  const note = { ...set, answers: given ?? {} }
+  return {
+    kind: "answers",
+    key: note.sessionId,
+    as: fingerprintOf(note),
+    note,
+  }
+}
+
 /**
  * Every note on this phone that has settled, as above, `sessions` being this
  * phone's: no counts while they aren't read (null).
@@ -80,6 +110,7 @@ export function sessionNotesOf(
   sessions: ReadonlyArray<SessionRecord> | null
 ): Array<SessionNote> {
   const stops = allStops()
+  const answers = reflections.answerSets()
   const unfinished = new Set(
     sessions?.filter((s) => s.status !== "completed").map((s) => s.id)
   )
@@ -96,6 +127,8 @@ export function sessionNotesOf(
     ...(sessions === null ? [] : allPathCounts())
       .filter((counts) => isEnded(counts.sessionId))
       .map(pathsNote),
+    ...answers.given.map(answersNote),
+    ...answers.owed.map(answersNote),
   ]
 }
 
@@ -104,6 +137,14 @@ export const sessionNoteKey = ({
   kind,
   key,
 }: Pick<SessionNote, "kind" | "key">): string => `${kind}/${key}`
+
+/**
+ * Whether a home may hold a set of answers from this phone: it is paired, or
+ * keeps what a home once held. Never whether one was sent a given session's: a
+ * full phone can't always note that, nor what home answered.
+ */
+export const mayHoldAnswers = (): boolean =>
+  pairing().kind !== "unpaired" || wasPaired(localStorageOrNull())
 
 const REFUSED = "refused "
 
@@ -143,13 +184,15 @@ export function nameSessionNotes(
 ): void {
   const made = new Map(sessions.map((s) => [s.id, s.createdAt]))
   const receipt = storage === null ? {} : readReceipt(storage)
-  nameNotes((sessionId): SessionMatch => {
+  const matchOf = (sessionId: string): SessionMatch => {
     const sessionCreatedAt = made.get(sessionId)
     return {
       ...(sessionCreatedAt === undefined ? {} : { sessionCreatedAt }),
       homeSessionIds: homeIdsOf(receipt, sessionId),
     }
-  })
+  }
+  nameNotes(matchOf)
+  reflections.nameAnswers(matchOf)
 }
 
 /**
@@ -169,9 +212,12 @@ export function sessionNotesGoing(
   const keys = new Set(notes.map(sessionNoteKey))
   const sent = readSent(storage, pairing)
   const older = olderNotes(isOneOf(sessions))
+  const answers = reflections.answersToLeave(isOneOf(sessions))
   const leaving = [
     ...older.stops.map(stopNote),
     ...older.paths.map(pathsNote),
+    ...answers.given.map(answersNote),
+    ...answers.owed.map(answersNote),
   ].filter((note) => isHeld(note, sent.sessionNotes))
   return {
     going: [...sessionNotesToSend(notes, sent), ...leaving],
@@ -199,6 +245,12 @@ export function letGoHeldSessionNotes(
       stop: (stop) => isHeld(stopNote(stop), answers),
       paths: (counts) => isHeld(pathsNote(counts), answers),
     },
+    isOneOf(sessions)
+  )
+  const isAnswersHeld = (set: Parameters<typeof answersNote>[0]): boolean =>
+    isHeld(answersNote(set), answers)
+  reflections.letGoAnswers(
+    { given: isAnswersHeld, owed: isAnswersHeld },
     isOneOf(sessions)
   )
 }

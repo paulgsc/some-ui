@@ -28,6 +28,7 @@ import { act, renderHook } from "@testing-library/react"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
 import type { KoreanEntry } from "@some-ui/topik"
+import { fillStorage } from "@/lib/held-list/__tests__/storage-quota"
 import { homeLink, pairing } from "@/lib/home-link/index"
 import { INITIAL_KEPT } from "@/lib/home-link/kept-model"
 import type { Kept } from "@/lib/home-link/kept-runtime"
@@ -37,7 +38,7 @@ import { laneTotals } from "@/lib/home-link/lanes"
 import type { LensEntry } from "@/lib/home-link/lens-record"
 import { lensDigest, lensKey } from "@/lib/home-link/lens-record"
 import { notesAtHome } from "@/lib/home-link/notes"
-import { practiceLane } from "@/lib/home-link/practice"
+import { practiceLane, settledNotes } from "@/lib/home-link/practice"
 import { heardHomeVersion } from "@/lib/home-link/refused-again"
 import { untoldIn, untoldKey } from "@/lib/home-link/refused-records"
 import {
@@ -51,6 +52,8 @@ import {
   leetypeNotesAtHome,
   phoneSpokenTakes,
 } from "@/lib/leetype-takes"
+import { reflections } from "@/lib/session-reflection"
+import { giveAnswers } from "@/lib/session-reflection/__tests__/give-answers"
 import type { Stop } from "@/lib/session-stop"
 import { latestStop, updateStop } from "@/lib/session-stop"
 import type { ShelfClient } from "@/lib/shelf-client"
@@ -806,6 +809,84 @@ describe("Practice's lane, for what is noted around a session (#4281)", () => {
     // Kept on home, and how many isn't said.
     expect(counts.result.current.held).not.toHaveProperty("sessionNotes")
     stop()
+  })
+
+  it("names the session of answers given since, before it can be deleted, and asks for a run", () => {
+    const { want, stop } = watched()
+    act(() => {
+      queryClient.setQueryData(sessionsKey, [
+        sessionRecord({ id: "read", createdAt: LOGGED.at }),
+      ])
+    })
+    want.mockClear()
+    act(() => {
+      giveAnswers("read", { worthwhile: "yes" }, null)
+    })
+    expect(reflections.answerSets().given).toMatchObject([
+      { sessionId: "read", sessionCreatedAt: LOGGED.at },
+    ])
+    expect(want).toHaveBeenCalled()
+    act(() => {
+      reflections.letGo(reflections.getSnapshot().kept.map(({ id }) => id))
+      queryClient.removeQueries({ queryKey: sessionsKey })
+    })
+    stop()
+  })
+
+  it("ends, and still gives the answers, on a phone too full to name their session", () => {
+    act(() => {
+      giveAnswers("read", { worthwhile: "yes" }, null)
+      queryClient.setQueryData(sessionsKey, [
+        sessionRecord({ id: "read", createdAt: LOGGED.at }),
+      ])
+    })
+    fillStorage()
+    // As the app starts, and as another is given.
+    const { stop } = watched()
+    act(() => {
+      expect(giveAnswers("read", { worthwhile: "no" }, null)).toBe("kept")
+    })
+    expect(reflections.answerSets().given).toMatchObject([
+      { body: { answers: { worthwhile: "no" } } },
+    ])
+    expect(reflections.answerSets().given[0]).not.toHaveProperty(
+      "sessionCreatedAt"
+    )
+    vi.restoreAllMocks()
+    act(() => {
+      reflections.letGo(reflections.getSnapshot().kept.map(({ id }) => id))
+      queryClient.removeQueries({ queryKey: sessionsKey })
+    })
+    stop()
+  })
+
+  it("counts answers that wait as they are given, and let go", () => {
+    const { stop } = watched()
+    const counts = renderHook(() => laneTotals(practiceLane.useCounts()))
+    const before = counts.result.current.waiting
+    act(() => {
+      giveAnswers("waits", { worthwhile: "yes" }, null)
+    })
+    counts.rerender()
+    expect(counts.result.current.waiting).toBe(before + 1)
+    act(() => {
+      reflections.letGo(reflections.getSnapshot().kept.map(({ id }) => id))
+    })
+    counts.rerender()
+    // Let go here, how they were left still goes home.
+    expect(counts.result.current.waiting).toBe(before + 1)
+    stop()
+  })
+
+  it("reads what is noted again once answers move, though no stop or session did", () => {
+    const sessions: Array<never> = []
+    const said = (): ReadonlyArray<unknown> =>
+      settledNotes(sessions).filter(({ key }) => key === "asked")
+    expect(said()).toEqual([])
+    giveAnswers("asked", { worthwhile: "yes" }, null)
+    expect(said()).toHaveLength(1)
+    giveAnswers("asked", {}, null)
+    expect(said()).toMatchObject([{ note: { answers: {} } }])
   })
 
   it("names a note's session as the app reads the sessions, before one can be deleted", () => {

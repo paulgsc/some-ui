@@ -315,6 +315,7 @@ describe("sessions list on the phone", () => {
       subscribe: () => nothing,
       watch,
       sweep: () => true,
+      mayHoldAnswers: () => false,
     })
     render(withQueryClient(<SessionsRoute />))
     // Asked once for the screen, however many rows it has.
@@ -356,6 +357,7 @@ describe("sessions list on the phone", () => {
       subscribe: () => nothing,
       watch: () => nothing,
       sweep: () => true,
+      mayHoldAnswers: () => false,
     })
   })
 
@@ -371,7 +373,7 @@ describe("sessions list on the phone", () => {
       atMs: null,
       body: { kind: "text", text: "Particles again." },
     })
-    // One-tap answers are no written reflection, and stay on this phone.
+    // One-tap answers are no written reflection.
     reflections.keep({
       id: "r-3",
       sessionId: "session-2",

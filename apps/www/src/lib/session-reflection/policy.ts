@@ -12,8 +12,12 @@
  * phone keeps an offline set, the newest `REFLECTION_LIMIT`, and past it only
  * what home does not hold yet. So a new reflection is never refused for lack
  * of room (`admit`), and one leaves on its own only once it is past the
- * offline set and home holds it (`beyondOffline`).
+ * offline set and home holds it (`beyondOffline`). Home keeps the one-tap
+ * answers too (C2928), with what is noted around their session: a set leaves
+ * as a written one does, but stays while its session is on the phone.
  */
+import type { SessionMatch } from "@/lib/session-match"
+import { withMatch } from "@/lib/session-match"
 
 export const QUESTIONS = [
   {
@@ -56,7 +60,7 @@ export type Answers = Partial<Record<QuestionKey, string>>
 export const REFLECTION_LIMIT = 20
 
 /** What the phone keeps of them, in the person's terms: true paired or not. */
-export const OFFLINE_SET_WORDS = `This phone keeps your newest ${String(REFLECTION_LIMIT)} reflections, and older written ones until home has them.`
+export const OFFLINE_SET_WORDS = `This phone keeps your newest ${String(REFLECTION_LIMIT)} reflections. Older written ones stay until home has them, and quick answers until home has them and their session has left this phone.`
 
 /** The most characters one typed line holds; home takes no more. */
 export const REFLECTION_TEXT_MAX = 10_000
@@ -98,7 +102,8 @@ type ReflectionBody =
       onHome?: true
     }
 
-export type Reflection = {
+/** The match is on a set of answers alone, for home to tell its session by. */
+export type Reflection = SessionMatch & {
   id: string
   sessionId: string
   /** ISO. When it was said; a changed answer is said again, so it moves. */
@@ -131,6 +136,23 @@ export function beyondOffline(
     .slice(limit)
     .filter((r) => held.has(r.id))
     .map((r) => r.id)
+}
+
+/**
+ * The sets of answers past the offline set whose session has left the phone
+ * (`onPhone`): what may leave once home says it holds them.
+ */
+export function olderAnswers(
+  kept: ReadonlyArray<Reflection>,
+  onPhone: (sessionId: string) => boolean
+): Array<Reflection> {
+  const doubled = new Set(doubledSets(kept).map(({ last }) => last.sessionId))
+  const sets = kept.filter(
+    ({ body, sessionId }) =>
+      body.kind === "answers" && !onPhone(sessionId) && !doubled.has(sessionId)
+  )
+  const older = new Set(beyondOffline(kept, new Set(sets.map(({ id }) => id))))
+  return sets.filter(({ id }) => older.has(id))
 }
 
 /**
@@ -198,7 +220,7 @@ export function asOneSet(
     .reverse()
     .reduce<Answers>((all, { body }) => ({ ...all, ...body.answers }), {})
   return {
-    ...last,
+    ...others.reduce<Reflection>((set, other) => withMatch(set, other), last),
     body: { kind: "answers", answers },
   }
 }
@@ -240,7 +262,11 @@ export function withAnswers(
   if (Object.keys(given).length === 0) {
     return kept.filter((r) => r.id !== existing?.id)
   }
+  const { sessionCreatedAt, homeSessionIds } =
+    kept.find((r) => r.id === existing?.id) ?? {}
   return admit(kept, {
+    ...(sessionCreatedAt === undefined ? {} : { sessionCreatedAt }),
+    ...(homeSessionIds === undefined ? {} : { homeSessionIds }),
     id: existing?.id ?? made.id,
     sessionId,
     createdAt: made.createdAt,
