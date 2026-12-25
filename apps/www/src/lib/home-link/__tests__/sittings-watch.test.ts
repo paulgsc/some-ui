@@ -58,8 +58,18 @@ const voice = vi.hoisted(
   (): {
     held: ReadonlySet<string>
     onPhone: ReadonlyArray<string>
+    /** The ids of the audio here, listed or not. */
+    stored: ReadonlyArray<string>
     listeners: Set<() => void>
-  } => ({ held: new Set(), onPhone: [], listeners: new Set() })
+    /** How the desk answers that it has read its notes: at once, unless a test says. */
+    whenRead: (then: (read: boolean) => void) => void
+  } => ({
+    held: new Set(),
+    onPhone: [],
+    stored: [],
+    listeners: new Set(),
+    whenRead: (then) => then(true),
+  })
 )
 vi.mock("@/lib/home-link/voice-held", async (original) => ({
   ...(await original<object>()),
@@ -76,6 +86,8 @@ vi.mock("@/lib/rust-rounds", async (original) => {
     rustRoundsDesk: {
       ...actual.rustRoundsDesk,
       kept: (): unknown => voice.onPhone.map((id) => ({ id })),
+      stored: (): Promise<unknown> => Promise.resolve(voice.stored),
+      whenRead: (then: (read: boolean) => void): void => voice.whenRead(then),
     },
   }
 })
@@ -201,6 +213,8 @@ beforeEach(() => {
   link.pairing = { kind: "paired", id: "p1" }
   voice.held = new Set()
   voice.onPhone = []
+  voice.stored = []
+  voice.whenRead = (then): void => then(true)
   voice.listeners.clear()
   run.does = (): void => undefined
   keep(SITTING)
@@ -248,6 +262,80 @@ it("keeps one whose recording is still here, until home has it", async () => {
   expect(logged()).toBe(1)
   voice.held = new Set(["n1"])
   for (const listener of voice.listeners) listener()
+  await vi.waitFor(() => expect(logged()).toBe(0))
+  stop()
+})
+
+it("keeps one that names a recording until the phone has read which it has, asking again where it couldn't, and lets the rest go (LG2)", async () => {
+  const said = {
+    ...SITTING,
+    cards: SITTING.cards.map((card) => ({ ...card, note: "n1" })),
+  }
+  localStorage.setItem(
+    LOG,
+    JSON.stringify({
+      schema: "some-ui.rust-round-log/1",
+      sessions: [said, { ...SITTING, id: "s2" }],
+    })
+  )
+  link.answers = (): unknown => ({ ...played, notes: ["n1"] })
+  const asked: Array<(read: boolean) => void> = []
+  voice.whenRead = (then): void => void asked.push(then)
+  const stop = await launch([said, { ...SITTING, id: "s2" }])
+  // The desk's list lacks the note, and may only not have read it yet.
+  await vi.waitFor(() => expect(logged()).toBe(1))
+  expect([...atHome.keys()]).toEqual(["/rust-round-log/sessions/s2"])
+  expect(asked).toHaveLength(1)
+  for (const then of asked.splice(0)) then(false)
+  await later()
+  expect(logged()).toBe(1)
+  // Looked again, it is asked again; then read, the note is here and waits.
+  for (const listener of voice.listeners) listener()
+  expect(asked.length).toBeGreaterThan(0)
+  voice.onPhone = ["n1"]
+  for (const then of asked.splice(0)) then(true)
+  await later()
+  expect(logged()).toBe(1)
+  voice.held = new Set(["n1"])
+  for (const listener of voice.listeners) listener()
+  await vi.waitFor(() => expect(logged()).toBe(0))
+  stop()
+})
+
+it("keeps one whose recording is here with no row this build can read, until home has it (LG2)", async () => {
+  const said = {
+    ...SITTING,
+    cards: SITTING.cards.map((card) => ({ ...card, note: "n1" })),
+  }
+  keep(said)
+  voice.stored = ["n1"]
+  link.answers = (): unknown => ({ ...played, notes: ["n1"] })
+  const stop = await launch([said])
+  await later()
+  await later()
+  expect(logged()).toBe(1)
+  voice.held = new Set(["n1"])
+  const { refreshRoundsPlayed } =
+    await import("@/lib/home-link/round-played-copy")
+  await refreshRoundsPlayed()
+  await vi.waitFor(() => expect(logged()).toBe(0))
+  stop()
+})
+
+it("lets one go as soon as the phone has read that its recording isn't here", async () => {
+  const said = {
+    ...SITTING,
+    cards: SITTING.cards.map((card) => ({ ...card, note: "n1" })),
+  }
+  keep(said)
+  link.answers = (): unknown => ({ ...played, notes: ["n1"] })
+  const asked: Array<(read: boolean) => void> = []
+  voice.whenRead = (then): void => void asked.push(then)
+  const stop = await launch([said])
+  await later()
+  await later()
+  expect(logged()).toBe(1)
+  for (const then of asked.splice(0)) then(true)
   await vi.waitFor(() => expect(logged()).toBe(0))
   stop()
 })

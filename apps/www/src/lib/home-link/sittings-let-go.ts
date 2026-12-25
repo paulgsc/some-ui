@@ -15,11 +15,12 @@
  *   sitting does. It is in the phone's copy of home's
  *   (`./round-log-copy`) by then, while that has room for it.
  * - _Family:_ what home holds of it (this version, an earlier one, a later
- *   one, none, one it refused, another pairing's home, this version once and no longer, being
- *   put back from an older copy) × how home answers as it is asked again (the
- *   same, otherwise, not at all, found lost while the run goes on) × what is
- *   still to come (an addition
- *   the log refused, a card played in this launch, a recording) × what the
+ *   one, none, one it refused, another pairing's home, this version once and
+ *   no longer, being put back from an older copy) × how home answers as it is
+ *   asked again (the same, otherwise, not at all, found lost while the run
+ *   goes on) × what is still to come (an addition the log refused, a card
+ *   played in this launch, a recording, one the phone hasn't read yet whether
+ *   it has or couldn't, or one it has and can't list) × what the
  *   kept answer says (all of it, less, nothing heard) × room (some, none) ×
  *   the app closed at any write on the way × how many wait to leave (up to a
  *   run's, more).
@@ -47,6 +48,7 @@
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import { fingerprintOf } from "@some-ui/core-utils"
+import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import type { Played, RoundsStore, Session } from "@some-ui/rust-rounds"
 import { playedCovers, sittingItem } from "@some-ui/rust-rounds"
 
@@ -171,19 +173,58 @@ export async function askThenLetGo(
   return sentOutcome(report)
 }
 
+/**
+ * The recordings on this phone that its notes' desk can't list, for a row
+ * this build can't read (KS1); null until the desk's start has been read, and
+ * until then no note is known to have left.
+ */
+let unlisted: ReadonlySet<string> | null = null
+let isReading = false
+
+/**
+ * Reads them once, then looks again, asking home what was played if that is
+ * all it waits for. A phone that couldn't is asked again at the next look.
+ */
+function readNotes(): void {
+  if (unlisted !== null || isReading) return
+  isReading = true
+  const read = async (isRead: boolean): Promise<void> => {
+    try {
+      if (!isRead) return
+      const stored = await rustRoundsDesk.stored()
+      const listed = new Set(rustRoundsDesk.kept().map(({ id }) => id))
+      unlisted = new Set(stored.filter((id) => !listed.has(id)))
+    } catch (error) {
+      reportFailure({
+        port: "Rust Rounds: the notes on this phone",
+        error: toIntentError(error),
+      })
+    } finally {
+      isReading = false
+    }
+    if (unlisted === null) return
+    // One asked already says it as it lands.
+    if (hearing > 0) look()
+    else lookAndHear()
+  }
+  rustRoundsDesk.whenRead((isRead) => void read(isRead))
+}
+
 /** The sittings' ports on this phone; null while no home is known. */
 function phonePorts(): SittingPorts | null {
   const now = pairing()
   if (now.kind !== "paired") return null
   const sent = readSent(browserLocalStorage, now.id)
   const sounds = heldIds()
+  readNotes()
   const onPhone = new Set(
     rustRoundsDesk.kept().flatMap(({ id, onHome }) => (onHome ? [] : [id]))
   )
   return {
     store: phoneRounds(),
     homeHolds: (session) => heldSitting(sent, session),
-    soundWaits: (id) => onPhone.has(id) && !sounds.has(id),
+    soundWaits: (id) =>
+      !sounds.has(id) && (unlisted?.has(id) !== false || onPhone.has(id)),
     played: roundsPlayedAtHome.heard,
     adopt: adoptSittings,
     noteLeft,
@@ -230,9 +271,16 @@ function look(): boolean {
   return waits
 }
 
+/** How many asks of what was played are out. */
+let hearing = 0
+
 /** Looks, and asks home once for what was played where one waits for that. */
 function lookAndHear(): void {
-  if (look()) void refreshRoundsPlayed()
+  if (!look()) return
+  hearing += 1
+  void refreshRoundsPlayed().finally(() => {
+    hearing -= 1
+  })
 }
 
 /**
