@@ -10,12 +10,20 @@ import type {
   BlobShelf,
   StartRecording,
   TakeKept,
+  TakeShelf,
 } from "@some-ui/voice-capture"
 import { micRecorder, ON_PHONE, savingShelf } from "@some-ui/voice-capture"
 
 import type { AudioLeaves } from "@/lib/audio-leaves"
 import { audioLeaves } from "@/lib/audio-leaves"
-import { reflections } from "@/lib/session-reflection"
+import type { Stands } from "@/lib/held-list"
+import { heldList } from "@/lib/held-list"
+import type { Reflection } from "@/lib/session-reflection"
+import {
+  isReflection,
+  reflections,
+  REFLECTIONS_KEY,
+} from "@/lib/session-reflection"
 import type { SoundShelf } from "@/lib/sound-let-go"
 import { letGoNoted } from "@/lib/sound-let-go"
 import { setAsideOwing } from "@/lib/voice-marks"
@@ -49,15 +57,37 @@ export function reflectionAudioFrom(
   back = next
 }
 
+/** A spoken reflection says how it stands in its body; no other stands aside. */
+const inBody: Stands<Reflection> = {
+  of: ({ body }) =>
+    body.kind === "voice"
+      ? { standing: body.standing, setAsideAt: body.setAsideAt }
+      : {},
+  to: (reflection, { standing, setAsideAt }) => {
+    if (reflection.body.kind !== "voice") return reflection
+    const { standing: _was, setAsideAt: _when, ...body } = reflection.body
+    return {
+      ...reflection,
+      body: {
+        ...body,
+        ...(standing === undefined ? {} : { standing }),
+        ...(typeof setAsideAt === "string" ? { setAsideAt } : {}),
+      },
+    }
+  },
+  both: (went, row) =>
+    went.body.kind === "voice" && row.body.kind === "voice"
+      ? { ...row, ...went, body: { ...row.body, ...went.body } }
+      : went,
+}
+
+/** Whether its recording left this phone: home holds it, or deleted it for good. */
+const away = ({ body }: Reflection): boolean =>
+  body.kind === "voice" &&
+  (body.onHome === true || body.deletedAt !== undefined)
+
 /** The voice reflections' audio on one shelf, and what is done with it. */
 export type ReflectionVoice = {
-  /** Whether `id`'s audio is still being written: not ready to share. */
-  readonly isSaving: (id: string) => boolean
-  /**
-   * Tells `listener` each time a take's audio is written, or given up on: the
-   * reflection itself is kept before its audio, so its list says nothing then.
-   */
-  readonly onAudioSettled: (listener: () => void) => () => void
   /** The shelf the reflections' audio is kept on. */
   readonly reflectionAudio: () => BlobShelf
   /**
@@ -85,30 +115,35 @@ export type ReflectionVoice = {
 
 /**
  * The voice reflections over `shelf`: the phone's own below, a shelf in
- * memory in a test (MIC7c).
+ * memory in a test (MIC7c). From here on the reflections' store reads the
+ * spoken ones its list lacks from beside their audio (KS1).
  */
 export function reflectionVoice(
   shelf: ReturnType<typeof savingShelf>
 ): ReflectionVoice {
-  const isSaving = shelf.isSaving
-
-  const settledListeners = new Set<() => void>()
-
-  function onAudioSettled(listener: () => void): () => void {
-    settledListeners.add(listener)
-    return (): void => {
-      settledListeners.delete(listener)
-    }
-  }
-
-  function saving(id: string, writing: boolean): void {
-    shelf.saving(id, writing)
-    if (!writing) for (const listener of settledListeners) listener()
-  }
-
-  let onShelf: SoundShelf | null = null
-  const reflectionAudio = (): SoundShelf =>
+  let onShelf: SoundShelf<TakeShelf> | null = null
+  const sound = (): SoundShelf<TakeShelf> =>
     (onShelf ??= letGoNoted(localStorageOrNull, "reflections", shelf.shelf()))
+
+  let changed = (): void => undefined
+  const held = heldList({
+    key: REFLECTIONS_KEY,
+    // The offline set bounds the written ones (LA23), nothing the spoken.
+    max: Number.POSITIVE_INFINITY,
+    isItem: isReflection,
+    at: ({ createdAt }) => Date.parse(createdAt),
+    stands: inBody,
+    shelf: {
+      audio: sound,
+      isFresh: shelf.isFresh,
+      marks: (id) => audio.marks(id),
+    },
+    changed: () => changed(),
+  })
+  reflections.over((tell) => {
+    changed = tell
+    return held
+  })
 
   function phoneVoiceNote(
     sessionId: string,
@@ -119,7 +154,7 @@ export function reflectionVoice(
     return createVoiceNote(
       {
         startRecording,
-        audio: reflectionAudio(),
+        audio: sound(),
         read: () => reflections.getSnapshot().kept,
         subscribe: (listener) => {
           keptListeners.add(listener)
@@ -129,8 +164,10 @@ export function reflectionVoice(
             stop()
           }
         },
-        keep: (reflection) => reflections.keep(reflection),
-        supersede: (id) => reflections.standAside(id, "earlier"),
+        add: (entry) => {
+          held.add(entry)
+          changed()
+        },
         // LA13: set aside only once its mark is owed (`lib/voice-marks`).
         setAside: (id) => {
           const at = new Date().toISOString()
@@ -138,8 +175,7 @@ export function reflectionVoice(
             reflections.standAside(id, "set-aside", at)
           )
         },
-        letGo: (ids) => reflections.letGo(ids),
-        saving,
+        saving: shelf.saving,
         now: () => Date.now(),
         newId: () => crypto.randomUUID(),
         kept: (id) => where(id),
@@ -160,16 +196,17 @@ export function reflectionVoice(
 
   const audio = audioLeaves({
     port: "reflection voice sweep",
-    sound: reflectionAudio,
+    sound,
     shelf: shelf.shelf,
+    // As the list says, not as the store shows it: that has read this.
     rows: () =>
-      reflections.getSnapshot().kept.flatMap(({ id, body }) =>
-        body.kind === "voice"
+      held.read().flatMap((reflection) =>
+        reflection.body.kind === "voice"
           ? [
               {
-                id,
-                onHome: body.onHome === true || body.deletedAt !== undefined,
-                deleted: body.deletedAt !== undefined,
+                id: reflection.id,
+                onHome: away(reflection),
+                deleted: reflection.body.deletedAt !== undefined,
               },
             ]
           : []
@@ -179,16 +216,14 @@ export function reflectionVoice(
         ids,
         deletedAt === undefined ? undefined : new Date(deletedAt).toISOString()
       ),
-    isSaving,
+    beside: held,
     changed: reflections.leftMoved,
     drop: (ids) => reflections.letGo(ids),
   })
   reflections.readingLeft(audio.left)
 
   return {
-    isSaving,
-    onAudioSettled,
-    reflectionAudio,
+    reflectionAudio: sound,
     phoneVoiceNote,
     letGoReflections,
     audio,
@@ -196,8 +231,6 @@ export function reflectionVoice(
 }
 
 export const {
-  isSaving,
-  onAudioSettled,
   reflectionAudio,
   phoneVoiceNote,
   letGoReflections,

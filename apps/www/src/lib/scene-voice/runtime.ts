@@ -119,8 +119,8 @@ export type SceneVoicePorts = {
      */
     setAside: (ids: ReadonlyArray<string>, at: string) => boolean
   }
-  /** A note whose audio is being written, and when done. */
-  saving: (id: string, inFlight: boolean) => void
+  /** A note whose audio is about to be written. */
+  saving: (id: string) => void
   now: () => number
   newId: () => string
   /** Where this note is kept, from what home told this phone (`lib/home-link`). */

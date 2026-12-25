@@ -18,9 +18,8 @@
  *   own: www's `lib/agent-export/index.test.ts` and
  *   `lib/journal-share/index.test.ts`, soundbites'
  *   `studio/__tests__/export.test.ts`.
- * - _Tolerance:_ a reflection still being saved as the export runs is left
- *   out unsaid, and so is a Studio take whose audio was already gone when
- *   it was carried from the old Journal tab.
+ * - _Tolerance:_ a Studio take whose audio was already gone when it was
+ *   carried from the old Journal tab is left out unsaid.
  *
  * The audio of many takes for one share or export: this phone's where it is
  * still here, home's where it has left (LG1, #4276), asked for one at a time
