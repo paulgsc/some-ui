@@ -6730,6 +6730,13 @@
       "family": "what-is-kept"
     },
     {
+      "store": "server:session_deletion",
+      "class": "record",
+      "growth": "Per study session the owner deletes, one at a time or several at once: one small receipt row each time (whose, the session's id, when), about 200 bytes with its key, and nothing of what the session held (owner, some-ui#4424); a session made anew after its delete and deleted again leaves another. Written in the transaction that deletes the session, append-only (a trigger aborts UPDATE); sessions deleted before paulgsc/server#1727 have none. Past 64 MiB home tells the owner and deletes nothing.",
+      "horizon": "kept for good, a receipt of what went; it is the subject's, so it goes only with the account",
+      "family": "what-is-kept"
+    },
+    {
       "store": "server:study_note",
       "class": "record",
       "growth": "Per soundbite (its record) and per LeetType spoken answer (its note: prompt, rubric, ticks, what was typed), as the phone sends it (some-ui #2180, HF5): one JSON body each, at most BODY_CEILING = 64 KiB, a few hundred bytes in practice; append-only, kept for good.",
