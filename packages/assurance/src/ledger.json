@@ -304,7 +304,7 @@
             },
             {
               "class": "unknown",
-              "says": "Home samples every table's bytes once a day (storage_sample, server#551), but no samples have been read yet: they start once file-host is restarted on the box.",
+              "says": "Home samples every table's bytes once a day (storage_sample, server#551). What they show about growth is not read into this promise yet.",
               "ref": "server:docs/storage.md"
             }
           ],
@@ -498,7 +498,7 @@
             },
             {
               "class": "unknown",
-              "says": "Home samples every table's bytes once a day (storage_sample, server#551), but no samples have been read yet: they start once file-host is restarted on the box.",
+              "says": "Home samples every table's bytes once a day (storage_sample, server#551). What they show about growth is not read into this promise yet.",
               "ref": "server:docs/storage.md"
             }
           ],
@@ -856,7 +856,7 @@
             },
             {
               "class": "unknown",
-              "says": "Home samples every table's bytes once a day (storage_sample, server#551), but no samples have been read yet: they start once file-host is restarted on the box.",
+              "says": "Home samples every table's bytes once a day (storage_sample, server#551). What they show about growth is not read into this promise yet.",
               "ref": "server:docs/storage.md"
             }
           ],
@@ -1913,7 +1913,7 @@
             },
             {
               "class": "unknown",
-              "says": "Home samples every table's bytes once a day (storage_sample, server#551), but no samples have been read yet: they start once file-host is restarted on the box.",
+              "says": "Home samples every table's bytes once a day (storage_sample, server#551). What they show about growth is not read into this promise yet.",
               "ref": "server:docs/storage.md"
             }
           ],
@@ -2506,7 +2506,7 @@
             },
             {
               "class": "unknown",
-              "says": "Home's daily samples of every table's bytes (storage_sample, server#551), as read on 2026-12-23, stop around the start of 2026-12-13, UTC (server#1665). What they show about growth is not read into this promise yet.",
+              "says": "Home samples every table's bytes once a day (storage_sample, server#551), but holds no day from 2026-12-14 to 2026-12-23 (server#1665). What they show about growth is not read into this promise yet.",
               "ref": "server:docs/storage.md"
             }
           ],
@@ -2542,11 +2542,11 @@
             "tighter": "lower"
           },
           "verdict": "unproven",
-          "conclusion": "Both halves are in home's code; whether home measures every day again is not read yet. As read on 2026-12-23, it had measured no day since a last sample around the start of 2026-12-13 (UTC): the measuring read every page of the database, and the game feed's table outgrew its 5-minute limit. Home no longer reads that table to measure it (server#1665; on home by 2026-12-24, in release 402), but how long the rest takes on home's disk is not timed. The alert merged on 2026-12-24 (server#1677) and works on home from the first release that carries it. Until then Slack names only the part of the server that logged an error, and the STORAGE dashboard shows the time since the last set to whoever looks.",
+          "conclusion": "Home measured on both days since it stopped reading the game feed's table to do it (server#1665): 2026-12-24, in 212 seconds, and 2026-12-25, in 171, of the 300 it allows itself. It had measured no day from 2026-12-14 to 2026-12-23, because that table alone had outgrown the limit. What is stored, and the alert, are tested, and home has the alert since release 403. That every day fits the limit is not proven: it rests on home's disk and on how the other tables grow. Past the limit that day goes unmeasured, an error is logged, which reaches Slack, and the alert tells once the newest set has been over 50 hours old for an hour.",
           "evidence": [
             {
               "class": "measured",
-              "says": "On home's STORAGE dashboard on the morning of 2026-12-23, the last sample was 1.52 weeks old, which puts it within about two hours of the start of 2026-12-13 (UTC), the last check had failed, and every pass in the 7 days drawn ran past its limit; as reported for server#1665, reading the game feed's table alone took 5 to 22 minutes.",
+              "says": "Read from home on 2026-12-25 at 02:57 UTC: home began measuring for the newest set at 00:33 UTC that day and stored 293 rows, over 115 tables, in 170.63 seconds, and storage_sample_failing was 0. For the set before it began on 2026-12-24 at 02:17 UTC, and stored 286 rows in 212 seconds. Before those the newest is 2026-12-13's.",
               "ref": "server#1665"
             },
             {
@@ -2584,11 +2584,11 @@
           "claim": "A table that states a size it is meant to stay under tells me when it passes that size, and nothing is deleted for it.",
           "requirement": "A table's ceiling, where it has one, is a size in bytes stated in home's code (storage::CEILINGS); a cap on rows, or on one account's records, is not one. When the day's measuring finds a table past its ceiling, and while home's server answers Prometheus, an alert, tested by promtool, names it in Slack for about an hour, and again for the hour from 17:00 UTC each Monday while it is still past. One found past at a later measuring, within a week of another being past, is first told on a Monday, the next one home is on for at that hour, and so is one that goes back under and past again within the week. Either ends early if a measuring finds the table back under, or its ceiling is raised; the hour ending does not say so. It never stands all along, which would spend SR1's 7.2 hours a month. It never deletes anything: what to do is the owner's to say. It is heard at the next measuring, so a table can pass by about a day's growth first. While no day is measured, a table already past is still told on Mondays, and one that passes meanwhile is not told until a day is measured. A restart, or an outage of less than about a week, is not told as new; a longer one is, once home is back. One newly found past as home comes back is told then, if none was in the week before. A server that stops answering is FileHostDown's to tell. A table that states no ceiling is not covered, and nothing says so.",
           "verdict": "holds",
-          "conclusion": "One table has a ceiling: game_feed_state, which keeps a small row of what each saved game summary said, at 64 MiB. It was expected to start at about 6 MB. Every other table stays without one until it is given its own; the voice notes' \"about 20 GB\" is a plan in a migration's comment, which nothing checks. Home runs the alert since release 403 and, since release 405 on 2026-12-24, exports the stored sizes as it starts, so a slow first check no longer breaks a telling off (server#1728). If that first read of them fails, which logs an error, they come back only when the first check ends. No day home measured since 2026-12-13 has been read yet, and until one is, game_feed_state has no measured size to compare. That days go unmeasured is KP11's to tell.",
+          "conclusion": "Three tables have a ceiling in home's code: game_feed_state, which keeps a small row of what each saved game summary said, and session_note, at 64 MiB each, and phone_running at 1 MiB. Every other table stays without one until it is given its own; the voice notes' \"about 20 GB\" is a plan in a migration's comment, which nothing checks. Home runs the alert since release 403 and, since release 405 on 2026-12-24, exports the stored sizes as it starts, so a slow first check no longer breaks a telling off (server#1728). If that first read of them fails, which logs an error, they come back only when the first check ends. As measured on 2026-12-25, game_feed_state held 2.6 MB, about 4% of its ceiling. A day that goes unmeasured is KP11's to tell.",
           "evidence": [
             {
               "class": "structural",
-              "says": "storage::CEILINGS names each table that has a ceiling and its size, today only game_feed_state at 64 MiB; home exports it as the server starts, beside each table's size as of the newest day it measured.",
+              "says": "storage::CEILINGS names each table that has a ceiling and its size: game_feed_state and session_note at 64 MiB, phone_running at 1 MiB; home exports it as the server starts, beside each table's size as of the newest day it measured.",
               "ref": "server:apps/servers/file_host/src/storage.rs"
             },
             {
@@ -2608,7 +2608,7 @@
             },
             {
               "class": "measured",
-              "says": "On home's STORAGE dashboard on the morning of 2026-12-23, the last sample was 1.52 weeks old and the last check had failed.",
+              "says": "Read from home on 2026-12-25 at 02:57 UTC, from the set begun at 00:33 UTC that day: game_feed_state held 2,637,824 bytes, against a ceiling of 67,108,864.",
               "ref": "server#1665"
             },
             {
@@ -3308,7 +3308,7 @@
           "evidence": [
             {
               "class": "unknown",
-              "says": "Home samples every table's bytes once a day (storage_sample, server#551), but no samples of this table exist yet.",
+              "says": "Home samples every table's bytes once a day (storage_sample, server#551). What they show about growth is not read into this promise yet.",
               "ref": "server:docs/storage.md"
             }
           ],
@@ -6611,7 +6611,7 @@
     {
       "store": "server:storage_sample",
       "class": "telemetry",
-      "growth": "Per UTC day: one row per table and index plus database, wal and disk_free, about 80 rows a day (\"a few MB a year\", docs/storage.md); append-only, triggers abort UPDATE, DELETE and REPLACE.",
+      "growth": "Per UTC day: one row per table and index plus database, wal and disk_free, about 290 rows a day as of 2026-12-25 (some 10 MB a year, docs/storage.md); append-only, triggers abort UPDATE, DELETE and REPLACE.",
       "family": "what-is-kept"
     },
     {
