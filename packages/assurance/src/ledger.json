@@ -3114,7 +3114,7 @@
             },
             {
               "class": "structural",
-              "says": "One piece of home's code deletes a study session, and it leaves the receipt in the same step; a test finds any other.",
+              "says": "Apart from deleting the account, which takes the receipts too, one piece of home's code deletes a study session, and it leaves the receipt in the same step. A test finds any other whose statement is written out in the code; it doesn't see one built as it runs.",
               "ref": "server:apps/servers/file_host/src/lifecycle.rs"
             },
             {
@@ -8580,7 +8580,7 @@
       ],
       "signals": [
         {
-          "says": "Its age, the last restore that worked and what it takes are on the STORAGE dashboard, and DatabaseCopyStale, DatabaseCopyMissing and DatabaseCopyAside (each copy set aside, by name) tell Slack. They do not see a row that came and was gone again between two hourly copies, one deleted by hand after the current copy was last checked, or a study session lost from a copy made before home left receipts; BK3 says the rest. Nothing is told while home itself is off.",
+          "says": "Its age, the last restore that worked and what it takes are on the STORAGE dashboard, and DatabaseCopyStale, DatabaseCopyMissing and DatabaseCopyAside (each copy set aside, by name) tell Slack. They do not see a row that came and was gone again between two hourly copies, one that came after the current copy was last checked and was then deleted by hand, or a study session lost from a copy made before home left receipts; BK3 says the rest. Nothing is told while home itself is off.",
           "status": "live",
           "ref": "server:infra/prometheus/rules/home.yml"
         }
