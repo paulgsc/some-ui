@@ -56,7 +56,7 @@ export const PHONE_ROOM = {
   checking: "This phone can't tell yet where they are",
   other: {
     name: "Everything else",
-    line: "What else the app keeps for itself, any recording this phone couldn't read, and recordings My data doesn't list, such as takes not sent yet (a Rust Rounds week's, a new idea's), and a reflection still being saved.",
+    line: "What else the app keeps for itself, any recording this phone couldn't read, and recordings My data doesn't list, such as takes not sent yet (a Rust Rounds week's, a new idea's).",
   },
   /** My data's way to this page. */
   row: "What fills this phone",

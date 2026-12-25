@@ -12,7 +12,7 @@ import type { TakeKept, TakeShelf } from "@some-ui/voice-capture"
 import { micRecorder, ON_PHONE, savingShelf } from "@some-ui/voice-capture"
 
 import { asLeft, audioLeaves } from "@/lib/audio-leaves"
-import { heldList } from "@/lib/held-list"
+import { heldList, onItem } from "@/lib/held-list"
 import type { SoundShelf } from "@/lib/sound-let-go"
 import { letGoNoted } from "@/lib/sound-let-go"
 
@@ -50,6 +50,7 @@ const list = heldList({
   isItem: isNote,
   // A note kept before the phone noted when sorts as the oldest.
   at: ({ at }) => (at === undefined ? 0 : Date.parse(at)),
+  stands: onItem<KeptSceneNote>(),
   shelf: {
     audio: () => sound(),
     isFresh: shelf.isFresh,
@@ -103,7 +104,6 @@ const leaving = audioLeaves({
       ids.includes(note.id) ? { ...note, onHome: true } : note
     ),
   beside: list,
-  isSaving: shelf.isSaving,
   changed: () => voice?.recount(),
   // Through the runtime, so a screen showing the draft sees it go.
   drop: (ids) => phoneSceneVoice().remove(ids),

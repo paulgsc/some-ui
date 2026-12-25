@@ -18,12 +18,3 @@ export const REFLECTION_TAKE_WORDS: TakeWords = {
     full: "No room on this phone for another spoken one. Type it instead, or let some go under Reflections on the Sessions page.",
   },
 }
-
-/**
- * Said when the phone kept a Redo's take but would not store the earlier one
- * moved out of view. A Let go the phone won't store is the pattern's to
- * unsay (`setAsideFailed`); a refused Redo has no such path, since the take
- * itself was kept.
- */
-export const REDO_REFUSED =
-  "This phone kept the new one but couldn't move the earlier one out of view, so both are this session's. Let one go to set it aside."

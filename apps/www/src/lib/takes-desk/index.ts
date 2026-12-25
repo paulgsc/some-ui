@@ -37,7 +37,7 @@ import {
 import type { Stands } from "@/lib/audio-leaves"
 import { asLeft, audioLeaves } from "@/lib/audio-leaves"
 import type { HeldList } from "@/lib/held-list"
-import { heldList } from "@/lib/held-list"
+import { heldList, onItem } from "@/lib/held-list"
 import type { SoundShelf } from "@/lib/sound-let-go"
 import { letGoNoted } from "@/lib/sound-let-go"
 import type { MarkFrom } from "@/lib/voice-marks"
@@ -238,6 +238,7 @@ export function deskList(
     max,
     isItem: isTake,
     at: ({ takenAt }) => takenAt,
+    stands: onItem<Take>(),
     shelf,
     changed,
   })
@@ -351,7 +352,6 @@ function desk<R extends Runtime>(
       })),
     mark: list.markOnHome,
     beside: list,
-    isSaving: shelf.isSaving,
     changed: () => runtime?.recount(),
     // Through the runtime, so a screen showing the takes sees them go.
     drop: (ids) => phone().letGo(ids),

@@ -4,7 +4,8 @@
  * list lacks, whose entry sits beside its audio on the shelf. One list to
  * read and change; a change is written to the list whole, so the takes it
  * lacks go in with the first write that fits; until then a change to those it
- * has is written alone.
+ * has is written alone. An item no audio sits beside (`put`) is written with
+ * those the list has.
  */
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import type { savingShelf, TakeShelf } from "@some-ui/voice-capture"
@@ -17,14 +18,36 @@ import type { SoundShelf } from "@/lib/sound-let-go"
 /** What a mark's id starts with, where a take's is its own. */
 const MARK = "replaced:"
 
-type HeldItem = {
-  readonly id: string
+type HeldItem = { readonly id: string }
+
+/** Whether a take is current, or out of view and why; absent, current. */
+type Stood = {
   readonly standing?: "earlier" | "set-aside" | undefined
   /** When it was set aside. */
   readonly setAsideAt?: unknown
-  /** It waits for its Send, so its audio hasn't left. */
-  readonly waits?: true | undefined
 }
+
+/** Where an item says how it stands. */
+export type Stands<T> = {
+  readonly of: (item: T) => Stood
+  readonly to: (item: T, stood: Stood) => T
+  /** `went`, an item as the shelf has it, and what `row`, the same, says besides. */
+  readonly both: (went: T, row: T) => T
+}
+
+/** Where the desks' takes and the scene notes say it: on the item itself. */
+export const onItem = <
+  T extends Stood & { readonly waits?: true },
+>(): Stands<T> => ({
+  of: ({ standing, setAsideAt }) => ({ standing, setAsideAt }),
+  to: (item, stood) => ({ ...item, ...stood }),
+  // One waits for its Send only while both say so.
+  both: (went, row) => ({
+    ...row,
+    ...went,
+    waits: row.waits === true ? went.waits : undefined,
+  }),
+})
 
 /** What is written beside a take's audio: the take, and the one it supersedes. */
 export type HeldEntry<T> = {
@@ -35,10 +58,19 @@ export type HeldEntry<T> = {
 export type HeldList<T> = {
   /** Newest first. */
   readonly read: () => Array<T>
+  /**
+   * Puts an item no audio sits beside in the list, or one the list has as it
+   * now reads; false when the device wouldn't store it.
+   */
+  readonly put: (item: T) => boolean
   /** Adds a take whose audio and entry are on the shelf. */
   readonly add: (entry: HeldEntry<T>) => void
-  /** False, removing none, when the device wouldn't store it. */
-  readonly remove: (ids: ReadonlyArray<string>) => boolean
+  /**
+   * False, removing none, when the device wouldn't store it. `freed` is called
+   * once they are gone, before a take the list lacks goes into the room they
+   * leave.
+   */
+  readonly remove: (ids: ReadonlyArray<string>, freed?: () => void) => boolean
   /** Changes each item, all or none; false when the device wouldn't store it. */
   readonly update: (change: (item: T) => T) => boolean
   /**
@@ -60,6 +92,7 @@ export function heldList<T extends HeldItem>({
   max,
   isItem,
   at,
+  stands,
   shelf,
   changed = (): void => undefined,
 }: {
@@ -68,6 +101,7 @@ export function heldList<T extends HeldItem>({
   readonly isItem: (value: unknown) => value is T
   /** When an item was said, ms since the epoch. */
   readonly at: (item: T) => number
+  readonly stands: Stands<T>
   readonly shelf: {
     readonly audio: () => SoundShelf<TakeShelf>
     readonly isFresh: ReturnType<typeof savingShelf>["isFresh"]
@@ -133,8 +167,8 @@ export function heldList<T extends HeldItem>({
     const superseded = again(listed)
     return [...more.map(({ item }) => item), ...listed]
       .map((item) =>
-        item.standing === undefined && superseded.has(item.id)
-          ? { ...item, standing: "earlier" as const }
+        stands.of(item).standing === undefined && superseded.has(item.id)
+          ? stands.to(item, { standing: "earlier" })
           : item
       )
       .sort((a, b) => at(b) - at(a))
@@ -160,10 +194,11 @@ export function heldList<T extends HeldItem>({
     const own = next.filter(({ id }) => was.some((each) => each.id === id))
     const bare = own.map((item) => {
       const before = was.find(({ id }) => id === item.id)
-      return before?.standing === undefined &&
-        item.standing === "earlier" &&
+      return (before === undefined ||
+        stands.of(before).standing === undefined) &&
+        stands.of(item).standing === "earlier" &&
         superseded.has(item.id)
-        ? { ...item, standing: undefined }
+        ? stands.to(item, { standing: undefined })
         : item
     })
     // Untouched by this change, one the shelf says more of waits for room.
@@ -174,7 +209,7 @@ export function heldList<T extends HeldItem>({
         const isIt =
           more !== undefined &&
           (isSame(item, more) ||
-            isSame(item, { ...more, standing: "earlier" as const }))
+            isSame(item, stands.to(more, { standing: "earlier" })))
         return isIt && row !== undefined ? [[item.id, row]] : []
       })
     )
@@ -220,18 +255,23 @@ export function heldList<T extends HeldItem>({
 
   return {
     read,
+    put: (item) => list.put(item, ({ id }) => id === item.id) !== "unwritable",
     add(entry): void {
       held = [...held, entry]
       stored(read())
     },
-    remove(ids): boolean {
+    remove(ids, freed): boolean {
       const going = new Set(ids)
-      const had = list.read().some(({ id }) => going.has(id))
-      const next = read().filter(({ id }) => !going.has(id))
-      if (!stored(next) && had) return false
+      const was = list.read()
+      const left = was.filter(({ id }) => !going.has(id))
+      // Alone first: that takes no room, whatever the list lacks.
+      if (left.length < was.length && !list.replace(left)) return false
       letGo(ids)
       for (const id of ids) gone.add(id)
       held = held.filter(({ item }) => !going.has(item.id))
+      freed?.()
+      if (held.length > 0 || restored.size > 0 || replaced.length > 0)
+        stored(read())
       return true
     },
     update(change): boolean {
@@ -272,7 +312,7 @@ export function heldList<T extends HeldItem>({
         return (
           entry !== null &&
           row !== undefined &&
-          !isSame(broughtBack(entry.item, row), row)
+          !isSame(broughtBack(entry.item, row, stands), row)
         )
       }
       behind.clear()
@@ -311,14 +351,16 @@ export function heldList<T extends HeldItem>({
           id,
           other === undefined
             ? entry
-            : { ...entry, item: broughtBack(entry.item, other.item) }
+            : { ...entry, item: broughtBack(entry.item, other.item, stands) }
         )
       }
       restored = new Map([
         ...restored,
         ...[...went.values()].flatMap(({ item }): Array<[string, T]> => {
           const now = list.read().find(({ id }) => id === item.id)
-          return now === undefined ? [] : [[item.id, broughtBack(item, now)]]
+          return now === undefined
+            ? []
+            : [[item.id, broughtBack(item, now, stands)]]
         }),
       ])
       const shown = new Set(read().map(({ id }) => id))
@@ -328,13 +370,17 @@ export function heldList<T extends HeldItem>({
         return true
       })
       held = [...held, ...more]
+      const stood = (id: string): Stood["standing"] => {
+        const was = saved.get(id)
+        return was === undefined ? undefined : stands.of(was).standing
+      }
       // A mark is done with once the list was saved with its take's standing,
       // which one this page gave may not be yet, or the take is nowhere; a
       // list that names nothing may be one that can't be read.
       const done = marks.filter(
         ({ target }) =>
           !replaced.includes(target) &&
-          (saved.get(target)?.standing !== undefined ||
+          (stood(target) !== undefined ||
             (saved.size > 0 &&
               !saved.has(target) &&
               !withAudio.has(target) &&
@@ -369,21 +415,19 @@ function isSame(a: object, b: object): boolean {
 
 /**
  * `went`, a take as the shelf has it, and what `row`, the list's, says of it
- * besides: a take only gains what it says, whichever was written last, but
- * for waiting for its Send, which it does only while both say so. A
+ * besides: a take only gains what it says, whichever was written last. A
  * standing only moves on (current, earlier, set aside), so the further of
  * the two is the later.
  */
-function broughtBack<T extends HeldItem>(went: T, row: T): T {
+function broughtBack<T>(went: T, row: T, stands: Stands<T>): T {
+  const was = stands.of(went).standing
+  const now = stands.of(row)
   const further =
-    row.standing === "set-aside"
-      ? went.standing !== "set-aside"
-      : row.standing === "earlier" && went.standing === undefined
-  const waits = row.waits === true ? went.waits : undefined
-  const both = { ...row, ...went, waits }
-  return further
-    ? { ...both, standing: row.standing, setAsideAt: row.setAsideAt }
-    : both
+    now.standing === "set-aside"
+      ? was !== "set-aside"
+      : now.standing === "earlier" && was === undefined
+  const both = stands.both(went, row)
+  return further ? stands.to(both, now) : both
 }
 
 /** An entry as it was put beside its audio; null when this build can't read it. */

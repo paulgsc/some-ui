@@ -154,7 +154,6 @@ vi.mock("@/lib/reflection-voice", async () => {
       removedAudio(ids)
       return true
     },
-    isSaving: (): boolean => false,
   }
 })
 

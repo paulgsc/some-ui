@@ -18,7 +18,7 @@ import { jobVoiceAudio, phoneJobs } from "@/lib/jobs"
 import { leetypeTakesDesk } from "@/lib/leetype-takes"
 import { lensTakesDesk } from "@/lib/lens-takes"
 import { libraryTakesDesk } from "@/lib/library-takes"
-import { isSaving, reflectionAudio } from "@/lib/reflection-voice"
+import { reflectionAudio } from "@/lib/reflection-voice"
 import {
   waitsOnHome,
   rustRoundRef,
@@ -207,26 +207,23 @@ function listed(
   sounds: ReadonlyArray<Candidate>,
   served: boolean = servesNow() === "fits"
 ): Array<Candidate> {
-  const said = reflections
-    .getSnapshot()
-    .kept.filter((reflection) => !isSaving(reflection.id))
-    .flatMap((reflection) => {
-      const note = reflectionNote(reflection)
-      return note === null
-        ? []
-        : [
-            {
-              note,
-              audio: (): Promise<Blob | null> => reflectionAudio().get(note.id),
-              aside: asideAt(
-                reflection.body.kind === "voice" ? reflection.body : undefined
-              ),
-              away:
-                reflection.body.kind === "voice" &&
-                reflection.body.onHome === true,
-            },
-          ]
-    })
+  const said = reflections.getSnapshot().kept.flatMap((reflection) => {
+    const note = reflectionNote(reflection)
+    return note === null
+      ? []
+      : [
+          {
+            note,
+            audio: (): Promise<Blob | null> => reflectionAudio().get(note.id),
+            aside: asideAt(
+              reflection.body.kind === "voice" ? reflection.body : undefined
+            ),
+            away:
+              reflection.body.kind === "voice" &&
+              reflection.body.onHome === true,
+          },
+        ]
+  })
   const jobs = phoneJobs().getSnapshot().state
   const jobVoice = new Map(jobs.voice.map((kept) => [kept.id, kept]))
   const named = jobsNotes(jobs).map((note) => ({

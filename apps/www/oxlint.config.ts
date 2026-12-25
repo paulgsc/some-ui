@@ -46,6 +46,8 @@ const REFLECTION_MAY_IMPORT = [
   "lib/session-reflection",
   "lib/reflection-voice",
   "lib/bounded-list",
+  // KS1: a spoken one is read from beside its audio too; it sends nothing.
+  "lib/held-list$",
   "lib/clock",
   "lib/format",
   "lib/intent",

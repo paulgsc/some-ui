@@ -19,7 +19,7 @@ import {
 
 import type { ReflectionTakes } from "@/lib/reflection-voice/runtime"
 import { createVoiceNote } from "@/lib/reflection-voice/runtime"
-import type { KeepResult, Reflection } from "@/lib/session-reflection"
+import type { Reflection } from "@/lib/session-reflection"
 
 export type TestReflections = {
   readonly voice: ReflectionTakes
@@ -35,13 +35,10 @@ export type TestReflections = {
 export function testReflections(
   sessionId: string,
   {
-    stores = (): KeepResult => "kept",
     standsAside = (): boolean => true,
     audio = memoryShelf(),
   }: {
-    /** How the list answers a keep. */
-    stores?: () => KeepResult
-    /** Whether the list stores a take recorded again or set aside. */
+    /** Whether the list stores a take set aside. */
     standsAside?: () => boolean
     audio?: ReturnType<typeof memoryShelf>
   } = {}
@@ -59,7 +56,6 @@ export function testReflections(
   const standAside =
     (standing: "earlier" | "set-aside") =>
     (id: string): boolean =>
-      standsAside() &&
       write(
         kept.map((r) =>
           r.id === id && r.body.kind === "voice"
@@ -81,16 +77,11 @@ export function testReflections(
           listeners.delete(listener)
         }
       },
-      keep: (reflection): KeepResult => {
-        const result = stores()
-        if (result === "kept") write([reflection, ...kept])
-        return result
+      add: ({ item, supersedes }) => {
+        write([item, ...kept])
+        if (supersedes !== null) standAside("earlier")(supersedes)
       },
-      supersede: standAside("earlier"),
-      setAside: standAside("set-aside"),
-      letGo: (ids) => {
-        write(kept.filter((r) => !ids.includes(r.id)))
-      },
+      setAside: (id) => standsAside() && standAside("set-aside")(id),
       saving: () => undefined,
       now: Date.now,
       newId: () => `v${(next += 1)}`,
