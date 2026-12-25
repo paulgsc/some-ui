@@ -251,7 +251,7 @@ const LANE_WIRERS = [
 ]
 /** A link module that hands the link itself on. */
 const HANDS_LINK_ON =
-  /\bexport\s*(?:\{[^}]*\b(?:homeLink|createHomeLink)\b|\*[^\n]*"(?:\.|@\/lib\/home-link)(?:\/(?:index|runtime))?"|const\s+\w+[^\n]*=\s*(?:homeLink|createHomeLink)\b(?!\())/
+  /\bexport\s*(?:\{[^}]*\b(?:homeLink|createHomeLink)\b|\*[^\n]*"(?:\.|@\/lib\/home-link)(?:\/(?:index|runtime))?"|const\s+\w+[^\n]*=\s*(?:homeLink|createHomeLink)\b)/
 /**
  * LA24: who outside the link may hold the link itself (`homeLink`), which
  * can ask home for anything, a recording or its words among it; and what else
@@ -1162,6 +1162,7 @@ describe("LA24: a reflection goes past home only in the ways listed", () => {
       "export { homeLink as link }",
       'export * from "./index"',
       "export const link = homeLink",
+      "export const link = homeLink()",
       "export const link: () => HomeLink = homeLink",
     ]) {
       expect(HANDS_LINK_ON.test(text), text).toBe(true)
