@@ -21,12 +21,15 @@ import { MODE_RULES } from "@game-week/lib/modes"
 import type { StoredBite } from "@game-week/lib/ports"
 import { INITIAL_PREFS } from "@game-week/lib/ports"
 import { BITES_WAITING_MS_MAX } from "@game-week/lib/room"
-import { atLimitLine, NOTICES } from "@game-week/lib/words"
+import { atLimitLine, keptLine, NOTICES } from "@game-week/lib/words"
 import type { TakeKept } from "@some-ui/voice-capture"
 import { placeOfTake } from "@some-ui/voice-capture"
 import { describe, expect, it } from "vitest"
 
 import { FEED, here, KICKOFF, run, T0, take } from "./fixture"
+
+/** What is said of a bite of `take()` as it is handed over. */
+const LINE = keptLine(take().durationMs)
 
 const THIRD: Said = {
   how: "offered",
@@ -474,7 +477,7 @@ describe("keeping a bite (GW3, GW4)", () => {
     })
     expect(phaseOf(next.state)).toBe("idle")
     expect(next.state.keeping).toEqual([
-      { id: "b1", holdUntil: T0 + 5_000 + UNDO_MS, held: false },
+      { id: "b1", holdUntil: T0 + 5_000 + UNDO_MS, held: false, line: LINE },
     ])
     const keep = next.effects.find((e) => e.type === "keep")
     expect(keep?.type === "keep" && keep.bite).toMatchObject({
@@ -508,7 +511,7 @@ describe("keeping a bite (GW3, GW4)", () => {
   it("leaves a bite the store could not keep to the store, and says so", () => {
     const state = failed()
     expect(state.keeping).toEqual([
-      { id: "b1", holdUntil: T0 + 5_000 + UNDO_MS, held: true },
+      { id: "b1", holdUntil: T0 + 5_000 + UNDO_MS, held: true, line: LINE },
     ])
     expect(state.notice).toBe(NOTICES.notKept)
   })
@@ -760,7 +763,7 @@ describe("say it first", () => {
       { type: "answer", said: null }
     ).state
     expect(answered.keeping).toEqual([
-      { id: "b2", holdUntil: T0 + 7_000 + UNDO_MS, held: false },
+      { id: "b2", holdUntil: T0 + 7_000 + UNDO_MS, held: false, line: LINE },
     ])
     expect(step(answered, { type: "kept", id: "b2" }).state.undo).toEqual({
       id: "b2",

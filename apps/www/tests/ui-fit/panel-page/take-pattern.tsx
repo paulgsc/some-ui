@@ -4,6 +4,7 @@ import { TakeList } from "@some-ui/shared"
 import type {
   PatternTake,
   TakePattern,
+  TakePatternPorts,
   TakePatternOptions,
 } from "@some-ui/voice-capture"
 import { microphoneOwner, ONE_TAKE, takePattern } from "@some-ui/voice-capture"
@@ -76,8 +77,8 @@ function screen(): Screen {
   const mic = simulatedMicrophone({ now: Date.now })
   const owner = microphoneOwner()
   const store = memoryTakes({ now: Date.now, seed: SEED })
-  const ports = {
-    screen: "ui-fit",
+  const ports: TakePatternPorts = {
+    screen: "soundbites",
     startRecording: mic.startRecording,
     now: Date.now,
     owner,

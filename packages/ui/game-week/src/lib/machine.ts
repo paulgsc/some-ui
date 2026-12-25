@@ -56,6 +56,7 @@ import type {
 } from "@some-ui/voice-capture"
 import {
   initialTakePattern,
+  lostUnseen,
   stepTakePattern,
   takeItemView,
   takeKitView,
@@ -205,6 +206,8 @@ export type GameWeekState = {
     readonly id: string
     readonly holdUntil: number
     readonly held: boolean
+    /** What was said of it as it was handed over, that it was kept. */
+    readonly line: string
   }>
   /**
    * The bite Undo would throw away, and until when; `until` is null while
@@ -588,6 +591,8 @@ function ended(state: GameWeekState, before: TakeEnded | null): Step {
   if (last === before || last === null || last.ending === "kept")
     return stay(state)
   const rest = { ...state, activity: { kind: "idle" } as const }
+  // The shell says it, whatever screen is up (VC6).
+  if (lostUnseen(last)) return stay(rest)
   switch (last.ending) {
     case "short": {
       return stay({ ...rest, notice: NOTICES.tooShort })
@@ -854,15 +859,16 @@ export function step(state: GameWeekState, event: GameWeekEvent): Step {
         type: "kept",
         result: { outcome: "kept", id: bite.id },
       })
+      const line = keptLine(bite.durationMs)
       const at = {
         ...kept.state,
         now: event.at,
         keeping: [
           ...state.keeping,
-          { id: bite.id, holdUntil: bite.holdUntil, held: false },
+          { id: bite.id, holdUntil: bite.holdUntil, held: false, line },
         ],
         lastTaken: bite.id,
-        notice: keptLine(bite.durationMs),
+        notice: line,
       } satisfies GameWeekState
       const effects: Array<GameWeekEffect> = [
         ...handed.effects,
@@ -925,7 +931,12 @@ export function step(state: GameWeekState, event: GameWeekEvent): Step {
           each === entry ? { ...each, held: true } : each
         ),
       }
-      const notice = event.saved ? NOTICES.savedNotKept : NOTICES.notKept
+      // The page gone, the shell says it (VC6), so coming back doesn't: nor
+      // does it still say this bite was kept.
+      const isIts = state.lastTaken === event.id && state.notice === entry.line
+      const unsaid = isIts ? "" : state.notice
+      const here = state.page === "left" ? unsaid : NOTICES.notKept
+      const notice = event.saved ? NOTICES.savedNotKept : here
       // Not the bite on screen any more: no Undo for it either.
       if (state.lastTaken !== event.id) return stay({ ...held, notice })
       const offered = offerUndo(held, entry)

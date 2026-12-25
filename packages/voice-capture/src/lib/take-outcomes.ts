@@ -12,12 +12,52 @@
  *
  * Without an installed sink nothing is reported: the web builds' tests, and
  * this package's.
+ *
+ * **VC6: a take lost once its screen had gone is told.**
+ *
+ * - _Claim:_ a take that ends without being kept, because the recording
+ *   failed or the phone had no room for it or refused it, is told to the
+ *   person where they are. If the kit had been told its screen left it
+ *   (`leave`: the screen went, or moved on to another item; or the page
+ *   hidden while the microphone opened or recorded; `TakeEnded`'s `left`),
+ *   the shell's notice says it once, by what the take was, with the way to
+ *   make room when there was none, and the take pattern's parts don't say it
+ *   again. Otherwise its screen, still on it, does. Every screen that records
+ *   tells the kit as it goes, or moves on to another item. A card that waited
+ *   on the take still shows that it has none, and what to do about it. Studio,
+ *   which runs its own takes, says it on its next Start. A bite Game Week's
+ *   store refused, and still tries to keep, is told as that (`gameBite`).
+ * - _Family:_ whether and how the screen leaves the take (`leave` as it
+ *   records or as it is being kept; the page hidden; its week seen to have
+ *   closed, the cards giving way to the read-back; not at all), how the
+ *   take ends (each `TakeEnding`), and who runs it: the kit, the take
+ *   pattern, a screen whose own machine embeds the pattern (Game Week), and
+ *   Studio.
+ * - _Proof:_ `__tests__/take-outcomes.test.ts` (every ending, however the
+ *   screen leaves, through the kit and the pattern); `take-list.test.tsx` and
+ *   `take-family.test.tsx` in `@some-ui/shared` (the parts leave it to the
+ *   shell, which is told each time, on every generated trace); Game Week's
+ *   `runtime.test.ts`, Studio's `studio.test.ts` and Rust Rounds'
+ *   `runtime.test.ts` (each way on from a note); www's `not-kept.test.tsx`
+ *   (the notice, and its way to make room), and its interview week's and
+ *   Studio's Spoken's `runtime.test.ts` (a page gone while its runtime stays,
+ *   and the week closing). That every screen that records has words, and a
+ *   page that makes room, is the type `TakeScreen`. That each calls `leave`
+ *   was read screen by screen; nothing fails for a new one that doesn't.
+ * - _Tolerance:_ a take too short to keep, or let go before the microphone
+ *   listened, is said only by its own screen, on return. The app closed
+ *   before the take ended, or before the notice was read, says nothing
+ *   (#4224). `gameBite`'s notice stays until it is closed, though a later try
+ *   may have kept the bite.
  */
+import type { TakeScreen } from "@some-ui/intent-kit"
+import { reportNotKept } from "@some-ui/intent-kit"
+
 import type { TakeEnded, TakeKitState } from "./take-kit"
 
 export type TakeOutcome = {
   /** The screen, as its ports name it (`TakeKitPorts.screen`). */
-  readonly screen: string
+  readonly screen: TakeScreen
   readonly ended: TakeEnded
   /** Milliseconds since the epoch; null when the start carried no time. */
   readonly startedAt: number | null
@@ -36,9 +76,40 @@ export function setTakeOutcomes(next: TakeOutcomes | null): void {
   sink = next
 }
 
+/**
+ * Whether `ended` is a take lost once its screen had gone (VC6): the shell
+ * says it, so the screen doesn't.
+ */
+export const lostUnseen = (ended: TakeEnded): boolean =>
+  ended.left && isLost(ended)
+
+const isLost = ({ ending }: TakeEnded): boolean =>
+  ending === "full" || ending === "failed"
+
+/** Tells the person of `ended`, if it was lost, where no screen will (VC6). */
+export function tellLost(screen: TakeScreen, ended: TakeEnded): void {
+  if (isLost(ended))
+    reportNotKept(`take:${screen}`, ended.ending === "full" ? "full" : "failed")
+}
+
+/**
+ * Tells the person of the take `after` ended, when it was lost once its
+ * screen had gone (VC6). A screen whose own machine embeds the pattern's
+ * step calls it for itself; the kit's runtimes do through `reportTakeEnded`.
+ */
+export function tellLostTake(
+  screen: TakeScreen,
+  before: TakeKitState,
+  after: TakeKitState
+): void {
+  const { ended } = after
+  if (ended === null || ended === before.ended || !ended.left) return
+  tellLost(screen, ended)
+}
+
 /** The outcome `after` records, when its step ended a take `before` had not. */
 function takeOutcomeOf(
-  screen: string,
+  screen: TakeScreen,
   before: TakeKitState,
   after: TakeKitState
 ): TakeOutcome | null {
@@ -55,14 +126,16 @@ function takeOutcomeOf(
 }
 
 /**
- * Hands the take `after` ended to the sink. A sink that throws is skipped:
+ * Tells the person of the take `after` ended when it was lost unseen (VC6),
+ * and hands it to the sink. A sink that throws is skipped:
  * a take's ending is the screen's, and never waits on its report.
  */
 export function reportTakeEnded(
-  screen: string,
+  screen: TakeScreen,
   before: TakeKitState,
   after: TakeKitState
 ): void {
+  tellLostTake(screen, before, after)
   if (sink === null) return
   const outcome = takeOutcomeOf(screen, before, after)
   if (outcome === null) return

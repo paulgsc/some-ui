@@ -77,6 +77,7 @@ describe("the take kit's step", () => {
       id: "n1",
       reason: null,
       unheard: false,
+      left: false,
     })
   })
 
@@ -157,6 +158,7 @@ describe("the take kit's step", () => {
       id: null,
       reason: "elsewhere",
       unheard: false,
+      left: false,
     })
   })
 
@@ -183,7 +185,7 @@ describe("each take's outcome (CK2, TE2)", () => {
     mic.script({ ...SPEAKING, open: { kind: "cue" } })
     const kit = takeKit(
       {
-        screen: "jobs.pass",
+        screen: "jobs.notes",
         startRecording: mic.startRecording,
         now: Date.now,
         keep: (_, __, done) => done({ outcome: "kept", id: "k1" }),
@@ -201,7 +203,7 @@ describe("each take's outcome (CK2, TE2)", () => {
     expect(outcomes).toHaveLength(1)
     const [kept] = outcomes
     expect(kept).toMatchObject({
-      screen: "jobs.pass",
+      screen: "jobs.notes",
       ended: { ending: "kept", id: "k1" },
       startedAt: started,
       readyMs: 300,
@@ -222,7 +224,7 @@ describe("each take's outcome (CK2, TE2)", () => {
     const mic = simulatedMicrophone({ now: Date.now })
     const kit = takeKit(
       {
-        screen: "test",
+        screen: "soundbites",
         startRecording: mic.startRecording,
         now: Date.now,
         keep: vi.fn(),
@@ -252,7 +254,7 @@ describe("one take at a time per phone", () => {
     const kit = (): ReturnType<typeof takeKit> =>
       takeKit(
         {
-          screen: "test",
+          screen: "soundbites",
           startRecording: mic.startRecording,
           now: Date.now,
           keep,
@@ -290,7 +292,7 @@ describe("one take at a time per phone", () => {
     const owner = microphoneOwner()
     const kit = takeKit(
       {
-        screen: "test",
+        screen: "soundbites",
         startRecording: mic.startRecording,
         now: Date.now,
         keep: vi.fn(),
@@ -316,7 +318,7 @@ describe("one take at a time per phone", () => {
       const owner = microphoneOwner()
       const kit = takeKit(
         {
-          screen: "test",
+          screen: "soundbites",
           startRecording: mic.startRecording,
           now: Date.now,
           keep: (_, __, done) => done({ outcome: "kept", id: "k" }),

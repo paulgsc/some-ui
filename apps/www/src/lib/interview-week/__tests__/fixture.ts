@@ -191,6 +191,7 @@ export function fakePorts(over: Partial<InterviewWeekPorts> = {}): {
   readonly simulated: SimulatedPattern
 } {
   const simulated = simulatedPattern({
+    screen: "interview-week",
     options: INTERVIEW_TAKE,
   })
   const { pattern, store } = simulated

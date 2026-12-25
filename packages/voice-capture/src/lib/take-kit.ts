@@ -21,7 +21,9 @@
  */
 import { assertNever } from "@some-ui/core-utils"
 
+import type { TakeScreen } from "@some-ui/intent-kit"
 import type { MicOwner } from "./owner"
+
 import type { RecordingFailure, StartRecording, Take } from "./recorder"
 import { RECORDING_FAILURE_COPY } from "./recorder"
 import type { TakeDeadlines, TakeLimits, TakeSignal } from "./take"
@@ -53,6 +55,8 @@ export type TakeEnded = {
   readonly reason: RecordingFailure | null
   /** D4: kept, measured (`Recording.metered`), and never reached `HEARD_FLOOR`. */
   readonly unheard: boolean
+  /** The screen had gone, or was hidden, before it ended (VC6). */
+  readonly left: boolean
 }
 
 /**
@@ -84,6 +88,8 @@ export type TakeKitState = {
   readonly readyMs: number | null
   /** The recording's length as the recorder handed it over; null until then. */
   readonly durationMs: number | null
+  /** The screen went, or was hidden, while the take under way was. */
+  readonly left: boolean
   readonly ended: TakeEnded | null
 }
 
@@ -124,6 +130,7 @@ export const initialTakeKit: TakeKitState = {
   startedAt: null,
   readyMs: null,
   durationMs: null,
+  left: false,
   ended: null,
 }
 
@@ -143,7 +150,7 @@ export function stepTakeKit(
   limits: TakeLimits
 ): Next {
   const busy = underway(state.note)
-  let { answers, keptId, peak, startedAt, readyMs, durationMs } = state
+  let { answers, keptId, peak, startedAt, readyMs, durationMs, left } = state
   let noteEvent: VoiceNoteEvent
   switch (event.type) {
     case "start":
@@ -158,6 +165,7 @@ export function stepTakeKit(
         startedAt = event.at ?? null
         readyMs = null
         durationMs = null
+        left = false
         noteEvent = { type: "start", atMs: null }
       }
       break
@@ -185,8 +193,12 @@ export function stepTakeKit(
       noteEvent = event
       break
     }
+    case "left": {
+      if (busy) left = true
+      noteEvent = event
+      break
+    }
     case "stop":
-    case "left":
     case "micFailed":
     case "takeFailed": {
       noteEvent = event
@@ -213,6 +225,7 @@ export function stepTakeKit(
           id: ending === "kept" ? keptId : null,
           reason: next.state.kind === "blocked" ? next.state.reason : null,
           unheard: ending === "kept" && peak !== null && peak < HEARD_FLOOR,
+          left,
         }
   if (
     next.state === state.note &&
@@ -222,7 +235,8 @@ export function stepTakeKit(
     peak === state.peak &&
     startedAt === state.startedAt &&
     readyMs === state.readyMs &&
-    durationMs === state.durationMs
+    durationMs === state.durationMs &&
+    left === state.left
   ) {
     return { state, effects }
   }
@@ -235,6 +249,7 @@ export function stepTakeKit(
       startedAt,
       readyMs,
       durationMs,
+      left,
       ended,
     },
     effects,
@@ -337,10 +352,10 @@ export type TakeKit = {
 
 export type TakeKitPorts = {
   /**
-   * The screen recording, by the code's name for it (`jobs.pass`): what
+   * The screen recording, by the code's name for it (`jobs.notes`): what
    * each take's outcome says it came from (`./take-outcomes`).
    */
-  readonly screen: string
+  readonly screen: TakeScreen
   readonly startRecording: StartRecording
   /** Milliseconds since the epoch. */
   readonly now: () => number

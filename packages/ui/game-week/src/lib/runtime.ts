@@ -14,13 +14,18 @@
  * the detach: the bite outlives the page.
  */
 import { assertNever } from "@some-ui/core-utils"
+import { reportNotKept } from "@some-ui/intent-kit"
 import type {
   MicOwner,
   Player,
   StartRecording,
   TakeDeadlines,
 } from "@some-ui/voice-capture"
-import { takePlayback, takeRecording } from "@some-ui/voice-capture"
+import {
+  takePlayback,
+  takeRecording,
+  tellLostTake,
+} from "@some-ui/voice-capture"
 
 import { zoneAt } from "./day"
 import type { FeedPort } from "./feed"
@@ -112,6 +117,7 @@ export function createGameWeek(ports: GameWeekPorts): GameWeekRuntime {
   const dispatch = (event: GameWeekEvent): void => {
     const next = step(state, event)
     if (next.state !== state) {
+      tellLostTake("game-week", state.takes.kit, next.state.takes.kit)
       state = next.state
       for (const listener of listeners) listener()
     }
@@ -187,7 +193,11 @@ export function createGameWeek(ports: GameWeekPorts): GameWeekRuntime {
               }
             }
           },
-          () => dispatch({ type: "keepFailed", id: bite.id, saved: false })
+          () => {
+            // The page gone, its notice is read by nobody (VC6).
+            if (state.page === "left") reportNotKept("gameBite")
+            dispatch({ type: "keepFailed", id: bite.id, saved: false })
+          }
         )
         return
       }

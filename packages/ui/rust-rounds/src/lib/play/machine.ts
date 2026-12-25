@@ -25,14 +25,12 @@
  *   the note on the phone. A card is logged once, however many openings
  *   settle it: neither the session's log nor the store's adds a card's event
  *   it already holds (`holdsAdd`).
- * - **A note the phone could not keep is said, within the opening that left
- *   the card.** A card left before its take ended, whose note then failed to
- *   be kept or found no room, is said, whichever card is on screen by then.
- *   One let go too soon to keep is not: letting go early is the person's own
- *   doing, and the card they left on showed it when it happened. Once that
- *   opening is gone (the screen left, the app ended), the next one logs the
- *   card as it stood and says nothing: the phone holds no note, and nothing
- *   tells a note that failed from one cut short.
+ * - **A note lost to moving on is the shell's to say** (`voice-capture`'s
+ *   VC6): the card or the desk step it was said on has gone, so the take is
+ *   told as left (`stopNote`), and the app's notice says it whatever is on
+ *   screen. One let go too soon to keep is not said: letting go early is the
+ *   person's own doing, and the card they left on showed it when it
+ *   happened.
  * - **A failed write is said until that record is kept.** Each record's last
  *   write is tracked apart (`notKept`), so a later write of another record
  *   cannot hide it. An addition the log refused is kept by the store and
@@ -104,7 +102,6 @@ import type {
   Pending,
   Place,
   Taking,
-  Title,
   Visit,
 } from "./store"
 
@@ -179,8 +176,6 @@ export type PlayState = {
    * note, until the next card or the step closes.
    */
   readonly said: NoteSaid | null
-  /** A card left whose note could not be kept, until the next card. */
-  readonly lost: Title | null
   /**
    * The phone had no room for the last note; cleared by one kept, and on
    * each new card, which tries again.
@@ -357,7 +352,6 @@ export function initialState(
     desk,
     deskPending: opened.deskPending,
     said: null,
-    lost: null,
     noRoom: false,
     copy: { kind: "idle", seq: 0, what: "log" },
     // Additions the log refused at an earlier opening are still to be written.
@@ -598,7 +592,6 @@ function enter(
     ...state,
     screen: { kind: "card" },
     said: null,
-    lost: null,
     // Each card tries again: room may have been made since.
     noRoom: false,
     place: {
@@ -686,12 +679,9 @@ function settleCard(
   const waiting = base.pending.find((each) => each.line === line)
   if (waiting !== undefined) {
     // A Redo that was not kept leaves the card the note it was left with.
-    const lostIt =
-      (end === "failed" || end === "full") && waiting.event.note === null
     const next: PlayState = {
       ...base,
       pending: base.pending.filter((each) => each !== waiting),
-      lost: lostIt ? waiting.title : base.lost,
     }
     const logged = logCard(next, waiting, end === "kept" ? note : null)
     return {

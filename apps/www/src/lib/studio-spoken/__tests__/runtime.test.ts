@@ -3,9 +3,10 @@
  * microphone: a pasted card kept, only a part's own takes seen as its, and
  * a take played from home, or said to be unplayable.
  */
+import { onNotKept } from "@some-ui/intent-kit"
 import { spokenLineOf } from "@some-ui/video-render"
 import type { HeardAnswer } from "@some-ui/voice-capture"
-import { simulatedPage } from "@some-ui/voice-capture/testing"
+import { simulatedPage, SPEAKING } from "@some-ui/voice-capture/testing"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { PastedCard } from "@/lib/studio-spoken/model"
@@ -57,6 +58,36 @@ describe("Spoken's runtime", () => {
     const parts = runtime.cards.getSnapshot().at(0)?.parts
     expect(parts?.map((part) => part.takes.length)).toEqual([0, 1])
   })
+
+  it.each([
+    ["while it is said", false],
+    ["while it is kept", true],
+  ])(
+    "VC6: a take lost once its part's page is left %s is told, and one of another part is let be",
+    async (_, stopped) => {
+      vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+      const told: Array<string> = []
+      const stop = onNotKept((thing) => told.push(thing))
+      const { runtime, sim } = spokenPhone()
+      const id = runtime.keep(PASTED) ?? ""
+      const line = spokenLineOf(id, 1)
+      const other = runtime.showPart(spokenLineOf(id, 0))
+      const leave = runtime.showPart(line)
+      sim.mic.script({ ...SPEAKING, finish: { kind: "after", ms: 500 } })
+      sim.keeping("full")
+      sim.pattern.tap(line, null)
+      await pass(2_000)
+      other()
+      expect(sim.pattern.getSnapshot().take.kind).toBe("recording")
+      if (stopped) sim.pattern.tap(line, null)
+      leave()
+      await pass(1_000)
+      expect(sim.pattern.getSnapshot().take.kind).toBe("idle")
+      expect(told).toEqual(["take:studio.take-library"])
+      stop()
+      vi.restoreAllMocks()
+    }
+  )
 
   it("lets go of a pick once home says it heard nothing in it (SCR3)", async () => {
     const { runtime, sim } = spokenPhone({

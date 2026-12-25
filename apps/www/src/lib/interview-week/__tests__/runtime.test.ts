@@ -7,13 +7,22 @@
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { inMemoryStorage } from "@some-ui/core-utils"
+import { onNotKept } from "@some-ui/intent-kit"
 import type { Prompter } from "@some-ui/shared"
 import { DEFAULT_PACE_WPM } from "@some-ui/shared"
 import type { HomeSent, HomeHolds } from "@some-ui/voice-capture"
 import { addStanding } from "@some-ui/voice-capture"
 import type { SimulatedPattern } from "@some-ui/voice-capture/testing"
 import { SPEAKING } from "@some-ui/voice-capture/testing"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest"
 
 import { CUE_SECONDS } from "@/lib/interview-week/cue"
 import type {
@@ -118,6 +127,18 @@ function noRoom(): {
       full = false
     },
   }
+}
+
+/** The takes the shell is told were lost, from now to the test's end. */
+function notKeptTakes(): ReadonlyArray<string> {
+  const told: Array<string> = []
+  vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+  const stop = onNotKept((thing) => told.push(thing))
+  onTestFinished(() => {
+    stop()
+    vi.restoreAllMocks()
+  })
+  return told
 }
 
 const lines = (on: Phone): Array<string> =>
@@ -784,6 +805,105 @@ describe("a question's ladder on the phone (IW8)", () => {
     const [take] = on.simulated.store.getSnapshot()
     expect(on.run.ladder.getSnapshot().rungs).toEqual({ [take.id]: "own" })
   })
+
+  it.each([
+    ["while it is said", false, false],
+    ["while it is kept", true, false],
+    ["while a Redo is kept", true, true],
+  ])(
+    "VC6: a take lost once its page is left %s is told, naming it",
+    async (_, stopped, redo) => {
+      const told = notKeptTakes()
+      const on = phone(inMemoryStorage())
+      const leave = on.run.focus("why-now")
+      const tap = (): void =>
+        on.run.dispatchOn("own")({ type: "tap", item: "why-now" })
+      if (redo) {
+        tap()
+        await pass(2_000)
+        tap()
+        await pass()
+      }
+      on.simulated.mic.script({
+        ...SPEAKING,
+        finish: { kind: "after", ms: 500 },
+      })
+      on.simulated.keeping("failed")
+      tap()
+      await pass(2_000)
+      if (stopped) tap()
+      leave()
+      await pass(1_000)
+      expect(on.run.bundle.getSnapshot().busy).toBe(false)
+      expect(told).toEqual(["take:interview-week"])
+    }
+  )
+
+  it("VC6: a take lost as the week closes on it is told, its card gone", async () => {
+    const told = notKeptTakes()
+    const on = phone(inMemoryStorage())
+    on.run.focus("why-now")
+    const tap = (): void =>
+      on.run.dispatchOn("own")({ type: "tap", item: "why-now" })
+    vi.setSystemTime(new Date("2026-11-23T07:58:58Z"))
+    on.simulated.keeping("failed")
+    tap()
+    await pass(2_000)
+    expect(on.run.bundle.getSnapshot().busy).toBe(true)
+    vi.setSystemTime(new Date("2026-11-23T07:59:01Z"))
+    tap()
+    await pass(1_000)
+    expect(told).toEqual(["take:interview-week"])
+  })
+
+  it("VC6: a take whose week closes as the microphone opens ends with nothing in it, and its clock stops with it", async () => {
+    const on = phone(inMemoryStorage())
+    on.run.focus("why-now")
+    on.simulated.mic.script({
+      ...SPEAKING,
+      open: { kind: "after", ms: 1_000 },
+    })
+    vi.setSystemTime(new Date("2026-11-23T07:58:58.500Z"))
+    const running = new Set<unknown>()
+    const { setInterval: every, clearInterval: end } = globalThis
+    vi.spyOn(globalThis, "setInterval").mockImplementation((...of) => {
+      const id = every(...of)
+      running.add(id)
+      return id
+    })
+    vi.spyOn(globalThis, "clearInterval").mockImplementation((id) => {
+      running.delete(id)
+      end(id)
+    })
+    onTestFinished(() => {
+      vi.restoreAllMocks()
+    })
+    on.run.dispatchOn("own")({ type: "tap", item: "why-now" })
+    vi.setSystemTime(new Date("2026-11-23T07:59:00.500Z"))
+    await pass(3_000)
+    expect(on.run.bundle.getSnapshot().busy).toBe(false)
+    expect(on.simulated.pattern.getSnapshot().ended?.ending).toBe("short")
+    expect(running.size).toBe(0)
+  })
+
+  it.each([
+    ["lost", "failed", ["take:interview-week"]],
+    ["kept", "kept", []],
+  ] as const)(
+    "VC6: a take %s as it ends by itself, its week closed meanwhile, is told when it was lost",
+    async (_, how, expected) => {
+      const told = notKeptTakes()
+      const on = phone(inMemoryStorage())
+      on.run.focus("why-now")
+      vi.setSystemTime(new Date("2026-11-23T07:58:00Z"))
+      on.simulated.keeping(how)
+      on.run.dispatchOn("own")({ type: "tap", item: "why-now" })
+      await pass(200_000)
+      expect(on.run.bundle.getSnapshot().busy).toBe(false)
+      expect(on.simulated.pattern.getSnapshot().ended?.ending).toBe(how)
+      expect(told).toEqual(expected)
+    }
+  )
 
   it("moves a read's band on the recorder's own level, and starts each take from the top (IW9)", async () => {
     const on = phone(inMemoryStorage())

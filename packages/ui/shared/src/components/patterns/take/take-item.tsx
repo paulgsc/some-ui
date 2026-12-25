@@ -7,7 +7,7 @@ import type {
   TakeSaid,
   TakeWords,
 } from "@some-ui/voice-capture"
-import { TAKE_WORDS, takeSaid } from "@some-ui/voice-capture"
+import { lostUnseen, TAKE_WORDS, takeSaid } from "@some-ui/voice-capture"
 
 import type { Refusal, RoomPage } from "../../../lib/refusal"
 import { toPage } from "../../../lib/refusal"
@@ -117,6 +117,8 @@ export const TakeNotices = ({
     )
   const { said } = view
   if (said === null) return null
+  // Lost once the screen had gone: the shell says it (VC6).
+  if (said.kind === "ended" && lostUnseen(said.ended)) return null
   const line = takeSaid(words, said)
   if (said.kind === "ended") {
     // A take there was no room for: the screen's own page makes some, unless

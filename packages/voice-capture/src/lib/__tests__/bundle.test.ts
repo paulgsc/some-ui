@@ -116,6 +116,7 @@ const ended = (over: Partial<TakeEnded>): TakeEnded => ({
   id: "t1",
   reason: null,
   unheard: false,
+  left: false,
   ...over,
 })
 
