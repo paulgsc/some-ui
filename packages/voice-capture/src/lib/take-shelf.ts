@@ -16,13 +16,13 @@
  *   read, the app closed between the two writes, or killed before the device
  *   saved the list), what is done to it since (said again, set aside, sent,
  *   let go, held by home) and whether the list was saved with that, when it
- *   is listed (with a later change that fits,
- *   at a later start), and the store (a takes desk of either kind, the scene
+ *   is listed (with a later change that fits, at a later start), and the store (a takes desk of either kind, the scene
  *   notes, Jobs, the spoken reflections, whose list holds written ones too;
  *   Game Week's bites, whose own store does the same over this shelf).
  * - _Proof:_ `__tests__/take-shelf.test.ts` (what a start finds and clears);
  *   www's `held-list/__tests__` (each reason, over each change, and a start
- *   between), and each store's own test: `takes-desk/__tests__/unlisted.test.ts`,
+ *   between; `walk.test.ts`, random orders of them with kills between, one
+ *   begun while another is under way), and each store's own test: `takes-desk/__tests__/unlisted.test.ts`,
  *   `scene-voice/runtime.test.ts`, `jobs/__tests__/runtime.test.ts`,
  *   `reflection-voice/__tests__/index.test.ts`,
  *   `game-bites/__tests__/late-saved.test.ts`.
@@ -32,7 +32,9 @@
  *   seconds after it can still lose the list's last change, as one can at any
  *   time of a take whose entry was cleared. A change to one whose entry is
  *   still there is written beside its audio after it is shown, and a shelf
- *   that refuses it (a full phone) leaves it to the list alone. One let go on
+ *   that refuses it (a full phone) leaves it to the list alone; where the
+ *   list has no room for that take either, the change is shown as kept, and is
+ *   lost at the next start. One let go on
  *   a phone too full to note it, whose removal then failed as well, is shown
  *   again, as it was first kept. One said again whose later take was
  *   let go, where neither the list nor the shelf could be written with that,
@@ -104,6 +106,11 @@ export async function openShelf(ports: {
   /** `id` is where on the shelf it sat. */
   readonly hold: (entry: unknown, id: string) => void
   readonly marked?: ((id: string, entry: unknown) => void) | undefined
+  /**
+   * What has to be written before any entry goes, all of them given by now:
+   * one about to go may be all that says it. Rejects to keep them all.
+   */
+  readonly beforeClear?: (() => Promise<void>) | undefined
 }): Promise<ReadonlySet<string>> {
   const { audio } = ports
   const before = new Set(ports.named())
@@ -116,6 +123,8 @@ export async function openShelf(ports: {
     else ports.marked?.(id, entry)
   }
   // Ignored: an entry left is cleared at the next start.
-  await audio.listed(saved).catch(() => undefined)
+  await (ports.beforeClear?.() ?? Promise.resolve())
+    .then(() => audio.listed(saved))
+    .catch(() => undefined)
   return stored
 }

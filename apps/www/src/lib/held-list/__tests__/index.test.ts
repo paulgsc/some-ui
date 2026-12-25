@@ -8,27 +8,16 @@ import type { TakeShelf } from "@some-ui/voice-capture"
 import { memoryShelf } from "@some-ui/voice-capture/testing"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { asLeft, audioLeaves } from "@/lib/audio-leaves"
 import type { HeldList } from "@/lib/held-list"
 import { heldList, onItem } from "@/lib/held-list"
 import { fillStorage } from "@/lib/held-list/__tests__/storage-quota"
 import type { SoundShelf } from "@/lib/sound-let-go"
 import { letGoNoted } from "@/lib/sound-let-go"
 
-type Item = {
-  readonly id: string
-  readonly at: number
-  readonly standing?: "earlier" | "set-aside"
-  readonly onHome?: true
-  readonly waits?: true
-}
+import type { Item, LeavingStore } from "./leaving-store"
+import { isItem, leavingStore } from "./leaving-store"
 
 const KEY = "test:held"
-const isItem = (value: unknown): value is Item =>
-  typeof value === "object" &&
-  value !== null &&
-  typeof Reflect.get(value, "id") === "string" &&
-  typeof Reflect.get(value, "at") === "number"
 
 let audio: ReturnType<typeof memoryShelf>
 
@@ -478,55 +467,7 @@ describe("a take the list lacks, beside those it has (KS1)", () => {
 })
 
 describe("a take whose audio left for home, killed before the list was saved (KS1)", () => {
-  /** A store whose takes stay once home holds them, over the one way audio leaves. */
-  const store = (): HeldList<Item> & {
-    readonly letGo: (ids: ReadonlySet<string>) => Promise<void>
-  } => {
-    const list = heldList({
-      key: KEY,
-      max: 10,
-      isItem,
-      at: ({ at }) => at,
-      stands: onItem<Item>(),
-      shelf: {
-        audio: sound,
-        isFresh: () => false,
-        marks: (id) => leaves.marks(id),
-      },
-    })
-    const leaves = audioLeaves({
-      port: "test",
-      sound,
-      shelf: () => audio,
-      rows: () =>
-        list.read().map(({ id, onHome }) => ({
-          id,
-          onHome: onHome === true,
-          deleted: false,
-        })),
-      mark: (ids) =>
-        list.update((item) =>
-          ids.includes(item.id) ? { ...item, onHome: true } : item
-        ),
-      beside: list,
-      changed: () => undefined,
-      drop: (ids) => void list.remove(ids),
-    })
-    return {
-      ...list,
-      read: () => list.read().map((item) => asLeft(item, leaves.left(item.id))),
-      remove: (ids): boolean => {
-        if (!list.remove(ids)) return false
-        leaves.remove(ids).catch(() => undefined)
-        return true
-      },
-      open: async (): Promise<ReadonlySet<string>> => {
-        if (!(await leaves.sweep())) throw new Error("the shelf is shut")
-        return new Set(await leaves.stored())
-      },
-      letGo: leaves.letGo,
-    }
-  }
+  const store = (): LeavingStore => leavingStore(KEY, sound, () => audio)
   /** Home holds these: their audio leaves, the takes stay shown. */
   const goHome = (
     on: ReturnType<typeof store>,
@@ -620,6 +561,269 @@ describe("a take whose audio left for home, killed before the list was saved (KS
     localStorage.setItem(KEY, saved)
     expect(rows(await start())).toEqual([["a", "set-aside", true]])
   })
+
+  it.each([
+    ["the list doesn't have it", false],
+    ["the list has it, its entry cleared", true],
+  ])(
+    "stays set aside where that was done as its audio was leaving, over each kill: %s (#4419)",
+    async (_, had) => {
+      const on = store()
+      const before = localStorage.getItem(KEY) ?? "[]"
+      await say(on, "a", 1)
+      const saved = had ? (localStorage.getItem(KEY) ?? "") : before
+      // A start that finds it listed clears its entry.
+      if (had) await start()
+      const leaving = had ? await start() : on
+      // Its mark is written, and its audio's removal never done.
+      const { remove } = audio
+      audio.remove = (): Promise<never> => Promise.reject(new Error("idb"))
+      await expect(goHome(leaving, ["a"])).rejects.toThrow("idb")
+      audio.remove = remove
+      // As one set aside while the mark was on its way there reads.
+      if (!had)
+        await audio.put("on-home::a", new Blob([]), {
+          item: { id: "a", at: 1 },
+          supersedes: null,
+        })
+      const aside = (item: Item): Item => ({ ...item, standing: "set-aside" })
+      if (had) leaving.update(aside)
+      else
+        await audio.note("a", {
+          item: aside({ id: "a", at: 1 }),
+          supersedes: null,
+        })
+      for (const _kill of [1, 2, 3]) {
+        localStorage.setItem(KEY, saved)
+        expect(rows(await start())).toEqual([["a", "set-aside", undefined]])
+      }
+      // Saved so, all of it goes but the audio.
+      await start()
+      expect(await audio.unlisted()).toEqual([])
+      expect(await audio.ids()).toEqual(["a"])
+    }
+  )
+
+  it("leaves the one it was said over earlier where it was let go, and killed before the shelf did any of that (#4419)", async () => {
+    const on = store()
+    await say(on, "a", 1)
+    await start()
+    const full = localStorage.getItem(KEY) ?? ""
+    // No room to list it, or to say the one before it is earlier.
+    fillStorage(0)
+    await say(on, "b", 2, "a")
+    vi.restoreAllMocks()
+    // What the device had saved: the list without it, and the note to go.
+    sound().owe(["b", "on-home::b"])
+    expect(localStorage.getItem(KEY)).toBe(full)
+    for (const _start of [1, 2, 3]) {
+      expect(rows(await start())).toEqual([["a", "earlier", undefined]])
+      expect(await audio.ids()).toEqual(["a"])
+    }
+  })
+
+  it.each([
+    ["the shelf can't be read once", "unlisted", "b"],
+    ["the shelf refuses to keep that once", "mark", "b"],
+    ["its mark alone says it", null, "on-home::b"],
+  ] as const)(
+    "leaves the one it was said over earlier where its removal is finished at a start: %s (#4419)",
+    async (_, refused, at) => {
+      vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+      const on = store()
+      await say(on, "a", 1)
+      await start()
+      await audio.put(at, new Blob([]), {
+        item: { id: "b", at: 2 },
+        supersedes: "a",
+      })
+      sound().owe(["b", "on-home::b"])
+      if (refused !== null)
+        vi.spyOn(audio, refused).mockRejectedValueOnce(new Error("idb"))
+      if (refused === "unlisted") await expect(start()).rejects.toThrow("shut")
+      for (const _start of [1, 2, 3])
+        expect(rows(await start())).toEqual([["a", "earlier", undefined]])
+      expect(await audio.ids()).toEqual(["a"])
+      expect(await audio.unlisted()).toEqual([])
+    }
+  )
+
+  it.each([
+    ["earlier", "is here", false, undefined],
+    ["earlier", "has gone home", true, undefined],
+    ["set-aside", "is here", false, "set-aside"],
+    ["set-aside", "has gone home", true, "set-aside"],
+  ] as const)(
+    "reads as %s where a kill brings it back once let go, and the one said over it %s (#4419)",
+    async (standing, _, isGone, was) => {
+      const on = store()
+      await say(on, "a", 1)
+      if (was !== undefined) on.update((item) => ({ ...item, standing: was }))
+      await say(on, "b", 2, "a")
+      if (isGone) await goHome(on, ["b"])
+      // As saved in a list without it, its removal never done or noted.
+      const saved = JSON.stringify([{ id: "b", at: 2 }])
+      for (const _kill of [1, 2, 3]) {
+        localStorage.setItem(KEY, saved)
+        expect(rows(await start())).toEqual([
+          ["b", undefined, isGone ? true : undefined],
+          ["a", standing, undefined],
+        ])
+      }
+    }
+  )
+
+  it("stays set aside where that was done as home's delete was being marked (#4419)", async () => {
+    const on = store()
+    await say(on, "a", 1)
+    const saved = localStorage.getItem(KEY) ?? ""
+    await goHome(on, ["a"])
+    const { put } = audio
+    vi.spyOn(audio, "put").mockImplementationOnce(async (...mark) => {
+      // Noted after the mark lands, as the shelf does one thing at a time.
+      const written = put(...mark)
+      on.update((item) => ({ ...item, standing: "set-aside" }))
+      await written
+    })
+    await on.letGoDeleted(new Set(["a"]))
+    // Its first mark goes, so the delete's is the only word of it.
+    await audio.remove(["on-home::a"])
+    localStorage.setItem(KEY, saved)
+    expect((await start()).read()).toEqual([
+      expect.objectContaining({
+        id: "a",
+        standing: "set-aside",
+        onHome: true,
+        deletedAt: expect.any(Number),
+      }),
+    ])
+  })
+
+  const ASIDE = { id: "a", at: 1, standing: "set-aside" } as const
+  const aside = (item: Item): Item => ({ ...item, standing: "set-aside" })
+
+  it("stays set aside where home's delete is finished at a start killed as its sound goes (#4419)", async () => {
+    await say(store(), "a", 1)
+    const saved = localStorage.getItem(KEY) ?? ""
+    // Beside its sound it is set aside; its delete's mark was written before.
+    await audio.note("a", { item: ASIDE, supersedes: null })
+    await audio.put("on-home:5:a", new Blob([]), {
+      item: { id: "a", at: 1 },
+      supersedes: null,
+    })
+    const { remove } = audio
+    vi.spyOn(audio, "remove").mockImplementationOnce(async (ids) => {
+      await remove(ids)
+      throw new Error("killed")
+    })
+    await expect(start()).rejects.toThrow("shut")
+    expect(await audio.ids()).toEqual(["on-home:5:a"])
+    for (const _kill of [1, 2]) {
+      localStorage.setItem(KEY, saved)
+      expect(rows(await start())).toEqual([["a", "set-aside", true]])
+    }
+  })
+
+  it("keeps the later one's word until the earlier one's own entry says it (#4419)", async () => {
+    vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+    const on = store()
+    await say(on, "a", 1)
+    await say(on, "b", 2, "a")
+    const saved = JSON.stringify([{ id: "b", at: 2 }])
+    localStorage.setItem(KEY, saved)
+    vi.spyOn(audio, "note").mockRejectedValueOnce(new Error("idb"))
+    for (const _kill of [1, 2, 3]) {
+      expect(rows(await start())).toEqual([
+        ["b", undefined, undefined],
+        ["a", "earlier", undefined],
+      ])
+      localStorage.setItem(KEY, saved)
+    }
+  })
+
+  it("leaves the one it was said over earlier where home's delete is finished at the start that couldn't write that (#4419)", async () => {
+    vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+    await say(store(), "a", 1)
+    const saved = JSON.stringify([{ id: "b", at: 2 }])
+    const later = { item: { id: "b", at: 2, deletedAt: 5 }, supersedes: "a" }
+    await audio.put("b", new Blob(["v"]), later)
+    await audio.put("on-home:5:b", new Blob([]), later)
+    vi.spyOn(audio, "note").mockRejectedValueOnce(new Error("idb"))
+    for (const _kill of [1, 2, 3]) {
+      localStorage.setItem(KEY, saved)
+      expect(rows(await start())).toEqual([
+        ["b", undefined, true],
+        ["a", "earlier", undefined],
+      ])
+      expect(await audio.ids()).not.toContain("b")
+    }
+  })
+
+  it("finishes home's delete at a start though its mark can't be written again (#4419)", async () => {
+    await say(store(), "a", 1)
+    await audio.put("on-home:5:a", new Blob([]), {
+      item: { id: "a", at: 1 },
+      supersedes: null,
+    })
+    vi.spyOn(audio, "put").mockRejectedValueOnce(new Error("full"))
+    expect(rows(await start())).toEqual([["a", undefined, true]])
+    expect(await audio.ids()).not.toContain("a")
+  })
+
+  it("stays set aside where that was done as a start read the one said over it (#4419)", async () => {
+    REFUSALS[0][1]()
+    const on = store()
+    await say(on, "a", 1)
+    await say(on, "b", 2, "a")
+    const { unlisted } = audio
+    vi.spyOn(audio, "unlisted").mockImplementationOnce(async () => {
+      const entries = await unlisted()
+      on.update((item) => (item.id === "a" ? aside(item) : item))
+      return entries
+    })
+    await on.open()
+    expect(shown(await start())).toEqual(["b", "a:set-aside"])
+  })
+
+  it("leaves the one it was said over earlier though the list is put back once its removal is finished (#4419)", async () => {
+    const on = store()
+    await say(on, "a", 1)
+    await start()
+    const saved = localStorage.getItem(KEY) ?? ""
+    await audio.put("b", new Blob(["v"]), {
+      item: { id: "b", at: 2 },
+      supersedes: "a",
+    })
+    sound().owe(["b"])
+    for (const _kill of [1, 2, 3]) {
+      expect(rows(await start())).toEqual([["a", "earlier", undefined]])
+      expect(await audio.ids()).toEqual(["a"])
+      localStorage.setItem(KEY, saved)
+    }
+  })
+
+  it.each(["letGo", "letGoDeleted"] as const)(
+    "stays set aside where that was done as the shelf looked for its mark's room, and killed as its sound went: %s (#4419)",
+    async (why) => {
+      const on = store()
+      await say(on, "a", 1)
+      const saved = localStorage.getItem(KEY) ?? ""
+      const { put } = audio
+      vi.spyOn(audio, "put").mockImplementationOnce(async (...mark) => {
+        on.update(aside)
+        await Promise.resolve()
+        await put(...mark)
+      })
+      const { remove } = audio
+      vi.spyOn(audio, "remove").mockImplementationOnce(async (ids) => {
+        await remove(ids)
+        throw new Error("killed")
+      })
+      await expect(on[why](new Set(["a"]))).rejects.toThrow("killed")
+      localStorage.setItem(KEY, saved)
+      expect(rows(await start())).toEqual([["a", "set-aside", true]])
+    }
+  )
 
   it("stays set aside over each kill, though the list was saved with its leaving", async () => {
     const on = store()

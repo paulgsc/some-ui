@@ -209,7 +209,10 @@ type Runtime = {
 
 /** A desk's list: the pattern's, and the mark that a take's audio left. */
 type DeskList = PatternTakesPorts["takes"] &
-  Pick<HeldList<Take>, "entry" | "listed" | "isBehind" | "open"> & {
+  Pick<
+    HeldList<Take>,
+    "entry" | "listed" | "isBehind" | "keepReplaced" | "open"
+  > & {
     /**
      * Marks these takes as heard from home (`onHome`), once each, and with
      * `deletedAt` as deleted by home then, once each. Says whether the device
@@ -267,6 +270,7 @@ export function deskList(
     entry: list.entry,
     listed: list.listed,
     isBehind: list.isBehind,
+    keepReplaced: list.keepReplaced,
     open: list.open,
     // Only a take that never left the phone can be deleted for good (ST26):
     // this is the one place that holds it.
