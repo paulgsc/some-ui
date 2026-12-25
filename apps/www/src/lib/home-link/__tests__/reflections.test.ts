@@ -1,8 +1,8 @@
 /**
- * The drain's written reflections (LA16): only typed lines go, each once,
+ * The drain's written reflections (LA23): only typed lines go, each once,
  * and one counts as home's only once home answers with it exactly as sent.
  * Last, how every lane that goes home whole (`sendWhole`: these and the asks
- * for the next scene, LA18) counts a refusal, a stop and a 401.
+ * for the next scene, LA23) counts a refusal, a stop and a 401.
  */
 import { noAnswer } from "@/test-support/no-answer"
 import type { HomeCall } from "@some-ui/core-utils"

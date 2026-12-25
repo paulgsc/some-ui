@@ -130,6 +130,21 @@ describe("the bundle machine, over a spec of its own", () => {
     expect(state.index).toBe(1)
   })
 
+  it.each([{ ending: "full" }, { ending: "blocked", reason: "full" }] as const)(
+    "says there was no room, before it was said or after ($ending) (FP1)",
+    (over) => {
+      const { state } = run([
+        { type: "entered", at: AT },
+        opened(),
+        { type: "ended", ended: ended({ ...over, id: null }) },
+      ])
+      expect(MACHINE.cardView(state, "QM-1", false)).toEqual({
+        kind: "failed",
+        full: true,
+      })
+    }
+  )
+
   it("offers no typing when the spec offers none", () => {
     const failed = run([
       { type: "entered", at: AT },
@@ -246,6 +261,166 @@ const sentOne: Sent = {
 
 /** `t1` let go home with `sentOne`; `waits` gone. */
 const t1Sent: PatternTake = { ...take("t1", "QM-1"), waits: undefined }
+
+describe("a spec that sends itself (IW20, #3305)", () => {
+  const ITSELF = bundleMachine<Kind>({ ...AGAIN.spec, sendsItself: true })
+  const step = (
+    events: ReadonlyArray<BundleEvent<Kind>>,
+    start: BundleState<Kind> = ITSELF.initial(null, "next", AT)
+  ): { state: BundleState<Kind>; effects: ReadonlyArray<unknown> } => {
+    let state = start
+    const effects: Array<unknown> = []
+    for (const event of events) {
+      const next = ITSELF.stepBundle(state, event)
+      state = next.state
+      effects.push(...next.effects)
+    }
+    return { state, effects }
+  }
+  const t1 = take("t1", "QM-1")
+  const on = (
+    takes: ReadonlyArray<PatternTake>,
+    kept: ReadonlyArray<Sent> = []
+  ): BundleState<Kind> =>
+    step([
+      { type: "entered", at: AT },
+      opened(takes, kept),
+      { type: "go", index: 0, at: AT },
+    ]).state
+
+  it("sends a take as it is kept, and the screen stays where it is", () => {
+    const { state, effects } = step([{ type: "sendWaiting", at: AT }], on([t1]))
+    expect(effects).toEqual([
+      { type: "send", record: sentOne, takes: ["t1"], itself: true },
+    ])
+    const after = step(
+      [{ type: "sentKept", record: sentOne, itself: true }],
+      state
+    ).state
+    expect(after).toEqual({ ...state, sent: sentOne, recorded: ["t1"] })
+    expect(after.screen).toBe("cards")
+  })
+
+  it("has nothing to send once each take went, nor before the draft is read", () => {
+    const send = { type: "sendWaiting", at: LATER } as const
+    expect(step([send], on([t1Sent], [sentOne])).effects).toEqual([])
+    expect(step([{ type: "entered", at: AT }, send]).effects).toEqual([
+      { type: "open" },
+    ])
+  })
+
+  it("closes a sheet asking to delete a take that goes, and deletes only the take now", () => {
+    const asked = step(
+      [{ type: "askDelete", item: "QM-1", at: AT }],
+      on([t1])
+    ).state
+    expect(asked.confirm).not.toBeNull()
+    const went = step([{ type: "sendWaiting", at: AT }], asked).state
+    expect(went.confirm).toBeNull()
+
+    const redo = { ...take("t2", "QM-1"), recordedAt: LATER }
+    const { effects } = step(
+      [
+        { type: "takes", takes: [{ ...t1, standing: "earlier" }, redo] },
+        { type: "askDelete", item: "QM-1", at: LATER },
+        { type: "confirmed", at: LATER },
+      ],
+      on([t1])
+    )
+    expect(effects).toEqual([{ type: "deleteTakes", takes: ["t2"] }])
+  })
+
+  it("lets a take said over go though no record can be made", () => {
+    const NEEDS = bundleMachine<Kind>({
+      ...ITSELF.spec,
+      required: () => true,
+    })
+    const { effects } = NEEDS.stepBundle(on([{ ...t1, standing: "earlier" }]), {
+      type: "sendWaiting",
+      at: LATER,
+    })
+    expect(effects).toEqual([{ type: "settle", takes: ["t1"] }])
+  })
+
+  it("never deletes the first take of an item whose first is kept (C560), by any way", () => {
+    const later = { ...take("t2", "QM-1"), recordedAt: LATER }
+    const said = [{ ...t1, standing: "earlier" as const }, later]
+    for (const spec of [ITSELF.spec, AGAIN.spec]) {
+      const FIRST = bundleMachine<Kind>({ ...spec, keepsFirst: () => true })
+      const run = (
+        takes: ReadonlyArray<PatternTake>,
+        ...taps: ReadonlyArray<BundleEvent<Kind>>
+      ): ReadonlyArray<unknown> => {
+        let state = on([t1])
+        const effects: Array<unknown> = []
+        for (const event of [{ type: "takes", takes } as const, ...taps]) {
+          const next = FIRST.stepBundle(state, event)
+          state = next.state
+          effects.push(...next.effects)
+        }
+        return effects
+      }
+      const all = [
+        { type: "askDeleteAll", at: LATER },
+        { type: "confirmed", at: LATER },
+      ] as const
+      const one = [
+        { type: "askDelete", item: "QM-1", at: LATER },
+        { type: "confirmed", at: LATER },
+      ] as const
+      expect(run([t1], ...one)).toEqual([])
+      expect(run([t1], ...all)).toEqual([{ type: "deleteAll", takes: [] }])
+      expect(run(said, ...one)).toEqual([
+        { type: "deleteTakes", takes: ["t2"] },
+      ])
+      expect(run(said, ...all)).toEqual([{ type: "deleteAll", takes: ["t2"] }])
+    }
+  })
+
+  it("names a take a build before it let go with no Send, once", () => {
+    const send = { type: "sendWaiting", at: AT } as const
+    const { state, effects } = step([send], on([t1Sent]))
+    expect(effects).toEqual([
+      { type: "send", record: sentOne, takes: ["t1"], itself: true },
+    ])
+    expect(
+      step([{ type: "sentKept", record: sentOne, itself: true }, send], state)
+        .effects
+    ).toEqual([])
+  })
+
+  it("lets go again a take its record names that didn't go, with no new record", () => {
+    expect(
+      step([{ type: "sendWaiting", at: LATER }], on([t1], [sentOne])).effects
+    ).toEqual([{ type: "settle", takes: ["t1"] }])
+  })
+
+  it("lets a take kept as the draft closed go home, in no record", () => {
+    expect(
+      step([{ type: "sendWaiting", at: AFTER }], on([t1])).effects
+    ).toEqual([{ type: "settle", takes: ["t1"] }])
+  })
+
+  it("deletes no take said again before it went: both go", () => {
+    const redo = { ...take("t2", "QM-1"), recordedAt: LATER }
+    const { effects } = step(
+      [
+        { type: "takes", takes: [{ ...t1, standing: "earlier" }, redo] },
+        { type: "sendWaiting", at: LATER },
+      ],
+      on([t1])
+    )
+    expect(effects).not.toContainEqual(
+      expect.objectContaining({ type: "drop" })
+    )
+    expect(effects.at(-1)).toMatchObject({ type: "send", takes: ["t2", "t1"] })
+  })
+
+  it("is off for every other spec: a take waits for Send", () => {
+    const open = again([{ type: "entered", at: AT }, opened([t1])]).state
+    expect(again([{ type: "sendWaiting", at: AT }], open).effects).toEqual([])
+  })
+})
 
 describe("an item whose every take is kept (C783)", () => {
   const KEEPS = bundleMachine<Kind>({
@@ -433,6 +608,65 @@ describe("a spec that resends, until it closes (RR22)", () => {
     )
     expect(both.effects).toContainEqual({ type: "deleteTakes", takes: ["t2"] })
     expect(both.effects).toContainEqual({ type: "deleteAll", takes: ["t2"] })
+  })
+
+  describe("records kept while the page is open (#4228)", () => {
+    const joined: Sent = {
+      ...sentOne,
+      at: LATER,
+      passed: [],
+    }
+    const stepped = (
+      state: BundleState<Kind>,
+      kept: ReadonlyArray<Sent> | null
+    ): BundleState<Kind> => {
+      const next = AGAIN.stepBundle(state, { type: "recordsKept", kept })
+      expect(next.effects).toEqual([])
+      return next.state
+    }
+    const open = (screen: BundleState<Kind>["screen"]): BundleState<Kind> => ({
+      ...AGAIN.stepBundle(
+        AGAIN.stepBundle(AGAIN.initial(null, "next", AT), {
+          type: "entered",
+          at: AT,
+        }).state,
+        opened([], [sentOne])
+      ).state,
+      screen,
+    })
+
+    it.each(["intro", "cards", "review", "sent"] as const)(
+      "shows the last of its own on %s, a take under way or not, and nothing else moves",
+      (screen) => {
+        for (const busy of [false, true]) {
+          const before = { ...open(screen), busy }
+          const after = stepped(before, [
+            sentOne,
+            joined,
+            { ...sentOne, id: "w47" },
+          ])
+          expect(after).toEqual({
+            ...before,
+            sent: joined,
+            recorded: after.recorded,
+          })
+          expect(after.recorded).toEqual(
+            expect.arrayContaining([...before.recorded])
+          )
+        }
+      }
+    )
+
+    it("changes nothing with nothing new, nothing of its own or nothing readable, or before the page has opened", () => {
+      const now = open("cards")
+      expect(stepped(now, [sentOne])).toBe(now)
+      expect(stepped(now, [{ ...joined, id: "w47" }])).toBe(now)
+      expect(stepped(now, null)).toBe(now)
+      for (const screen of ["loading", "unreadable"] as const) {
+        const before = open(screen)
+        expect(stepped(before, [sentOne, joined])).toBe(before)
+      }
+    })
   })
 
   describe("BD1: opening a week drops no take of another", () => {

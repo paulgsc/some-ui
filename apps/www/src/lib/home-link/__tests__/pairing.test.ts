@@ -75,6 +75,10 @@ const EVENTS = {
   stopPressed: [{ type: "stopPressed" }],
   drainStarted: [{ type: "drainStarted" }],
   drainStopped: [{ type: "drainStopped" }],
+  firstWaits: [
+    { type: "firstWaits", waits: true },
+    { type: "firstWaits", waits: false },
+  ],
   drainEnded: [{ type: "drainEnded" }],
   workEnded: [{ type: "workEnded" }],
   homeBusy: [{ type: "homeBusy", until: 9, base: BASE }],
@@ -134,6 +138,10 @@ const STATES: Readonly<Record<string, HomeLinkState>> = {
   unpairing: run([{ type: "unpairPressed" }], PAIRED),
   syncing: run([{ type: "syncPressed" }], PAIRED),
   draining: run([{ type: "drainStarted" }], PAIRED),
+  "paired, recordings waiting to go first": run(
+    [{ type: "firstWaits", waits: true }],
+    PAIRED
+  ),
   away: run([{ type: "unanswered", now: 4 }], PAIRED),
 }
 
@@ -269,6 +277,11 @@ describe("a run asked for while the record is read (#3152)", () => {
     expect(refusalOf(at("syncing"), { type: "keepStarted" })).toBe("busy")
     expect(refusalOf(at("draining"), { type: "drainStarted" })).toBe("busy")
     expect(refusalOf(at("draining"), { type: "keepStarted" })).toBeNull()
+    // No lane but the one going first (RGF1); a screen's read goes on.
+    const first = at("paired, recordings waiting to go first")
+    expect(refusalOf(first, { type: "drainStarted" })).toBe("busy")
+    expect(refusalOf(first, { type: "drainStarted", first: true })).toBeNull()
+    expect(refusalOf(first, { type: "keepStarted" })).toBeNull()
     expect(refusalOf(at("unpairing"), { type: "sendPressed" })).toBe("pairing")
     expect(refusalOf(at("unpairing"), { type: "drainStarted" })).toBe("pairing")
     expect(

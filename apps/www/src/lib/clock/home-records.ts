@@ -5,8 +5,8 @@
  * the mode marked on one phone, its check-ins, plans, tunes and signals,
  * read on the other, so what Clock shows is home's record and not one
  * phone's. Asked of home each time a Clock screen opens, the day turns, the
- * time zone changes or the app comes back to the front
- * (`refreshHomeRecords`), one read at a time, and kept on the phone, so a
+ * time zone changes or the app comes back to the front, and while one is open
+ * as home tells of another phone's write (`refreshHomeRecords`), one read at a time, and kept on the phone, so a
  * screen opened away from home shows what home last gave.
  *
  * The copy holds only what this phone lacks: never its own records, nor a
@@ -49,7 +49,7 @@
  *   one phone's correction can hide the other's saying there; and the
  *   editor's preview of either treats both as one line (`fold`'s
  *   `placeOf`), until a correction names its saying by record (#4062).
- *   Past `HOME_COPY_MAX_BYTES`, the records about the oldest days go from
+ *   Past its bytes (`COPIES.clock`), the records about the oldest days go from
  *   this copy; home and the phone that made them still hold them. A reset
  *   phone's own sensed stretches stay on home, as another phone's would.
  * - Proof: `__tests__/two-phones.test.ts`: two phones, each its own
@@ -71,6 +71,7 @@ import { minuteOf } from "@/lib/clock/time"
 import type { Day } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
 import { askClockRecords } from "@/lib/home-link/clock-read"
+import { COPIES } from "@/lib/home-link/copy-keys"
 import type { CopySpec, Held, HomeCopy } from "@/lib/home-link/home-copy"
 import { homeCopy, isHeld } from "@/lib/home-link/home-copy"
 import { phoneCopy } from "@/lib/home-link/phone-copy"
@@ -90,13 +91,6 @@ const READ_AGAIN = 9
  * a read the day after the last is one page.
  */
 const AHEAD = DAYS_A_PAGE - READ_AGAIN - 1
-
-/**
- * The most this copy keeps, as JSON: about four thousand records, a few
- * months of another phone's. It shares the page's storage with Clock's own
- * record, and goes whole when that has no other room (`copy-keys`).
- */
-const HOME_COPY_MAX_BYTES = 1024 * 1024
 
 /** A page of days to ask: `from` to `until`, exclusive. */
 type Page = readonly [from: Day, until: Day]
@@ -158,7 +152,7 @@ export function clockCopy(
     takes: takenAcross,
     // A record with no day this build reads goes last, as the newest.
     order: (r) => (typeof r.day === "number" ? r.day : Number.MAX_SAFE_INTEGER),
-    maxBytes: HOME_COPY_MAX_BYTES,
+    maxBytes: COPIES.clock.bytes,
     readThrough: (v) => (typeof v === "number" ? v : null),
   })
 }

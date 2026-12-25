@@ -335,6 +335,20 @@ describe("Korean's look at the routine's files", () => {
     expect(home.sent.at(-1)).toBe("PUT /routine/opened")
   })
 
+  it("says the newest scene ask home holds, only of the home it is paired with (HS5)", async () => {
+    const stamp = "drama-20261102T081500000Z"
+    const home = homeOf({ answer: () => ok({ ...FILES, asked: stamp }) })
+    const reads = readsOf(home)
+    expect(reads.asked()).toBeNull()
+    await reads.list()
+    expect(reads.asked()).toBe(stamp)
+    relink(home, "pairing-2")
+    expect(reads.asked()).toBeNull()
+    home.answer = (): Promise<HomeAnswer> => ok(FILES)
+    await reads.list()
+    expect(reads.asked()).toBeNull()
+  })
+
   it("never tells one home of what was opened under another pairing", async () => {
     const home = homeOf({ busy: true })
     const reads = readsOf(home)

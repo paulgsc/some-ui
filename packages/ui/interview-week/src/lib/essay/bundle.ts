@@ -88,10 +88,14 @@ export type EssayBundle = {
   readonly schema: typeof ESSAY_BUNDLE_SCHEMA
   readonly now: string
   readonly essays: ReadonlyArray<EssayOwed>
-  /** Weeks owed an essay that can't be written yet, and why. */
+  /**
+   * Weeks owed an essay that can't be written yet, and why, with every take
+   * of the week the mailbox has no words for.
+   */
   readonly waiting: ReadonlyArray<{
     readonly week: string
     readonly why: string
+    readonly takes: ReadonlyArray<string>
   }>
 }
 
@@ -249,7 +253,12 @@ function owed(
       take === null ? { hearing: "silent" } : heard.get(take)
     if (got?.hearing === "silent" || got?.hearing === "unheard")
       return { ok: true, heard: got }
-    if (got === undefined || got.text.trim() === "")
+    if (got === undefined)
+      return {
+        ok: false,
+        why: `the mailbox has no words for ${what}'s take: home hasn't heard it yet, or they left after 30 days`,
+      }
+    if (got.text.trim() === "")
       return { ok: false, why: `home hasn't heard ${what}'s take yet` }
     if (measured && (got.words === null || got.words.length === 0))
       return {
@@ -367,11 +376,18 @@ export function prepareEssays(input: {
     .filter((record) => !written.has(record.week))
     .sort((a, b) => (a.week < b.week ? -1 : 1))
   const owedEssays: Array<EssayOwed> = []
-  const waiting: Array<{ week: string; why: string }> = []
+  const waiting: Array<EssayBundle["waiting"][number]> = []
   const columns = essays.map((e) => lastColumn(e.week.id, e.weeks.rows))
   for (const record of due) {
     const result = owed(record, weeks.get(record.week), heard, columns)
-    if (!result.ok) waiting.push({ week: record.week, why: result.why })
+    if (!result.ok)
+      waiting.push({
+        week: record.week,
+        why: result.why,
+        takes: [...record.questions, ...record.cards].flatMap(({ take }) =>
+          take === null || heard.has(take) ? [] : [take]
+        ),
+      })
     else if (owedEssays.length < ESSAYS_PER_RUN) {
       owedEssays.push(result.essay)
       columns.push(lastColumn(result.essay.week, result.essay.chart.rows))

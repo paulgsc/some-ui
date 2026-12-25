@@ -7,8 +7,9 @@ import { describe, expect, it } from "vitest"
 const FP = "acme|data analyst|remote"
 
 const owed = (
-  input: Parameters<typeof owedAll>[0]
-): ReturnType<typeof owedAll>["now"] => owedAll(input).now
+  input: Omit<Parameters<typeof owedAll>[0], "since">
+): ReturnType<typeof owedAll>["now"] =>
+  owedAll({ ...input, since: "2026-07-14" }).now
 
 const outcome = (
   id: string,
@@ -65,7 +66,7 @@ describe("which replies the mail pass owes a deck", () => {
           outcome("mail-1", "screen", "2026-12-07"),
           outcome("mail-0", "viewed", "2026-12-06"),
         ],
-        decisions: [],
+        recorded: [],
         held: [],
       })
     ).toEqual([
@@ -88,7 +89,7 @@ describe("which replies the mail pass owes a deck", () => {
           outcome("mail-1", "screen", "2026-12-07"),
           outcome("mail-2", "offer", "2026-12-08"),
         ],
-        decisions: [],
+        recorded: [],
         held: ["job-brief-mail-1-r2.json", "job-brief-mail-2.json"],
       })
     ).toEqual([])
@@ -108,7 +109,7 @@ describe("which replies the mail pass owes a deck", () => {
             note: "",
           },
         ],
-        decisions: [],
+        recorded: [],
         held: [],
       })
     ).toEqual([
@@ -124,7 +125,7 @@ describe("which replies the mail pass owes a deck", () => {
     expect(
       owed({
         mail: [],
-        decisions: [
+        recorded: [
           decisions({
             outcomes: [
               {
@@ -198,7 +199,7 @@ describe("which replies the mail pass owes a deck", () => {
     expect(
       owed({
         mail: [outcome("mail-1", "screen", "2026-12-07"), ...mail],
-        decisions: [file],
+        recorded: [file],
         held: [],
       })
     ).toEqual([])
@@ -211,7 +212,7 @@ describe("which replies the mail pass owes a deck", () => {
           outcome("mail-0", "rejected", "2026-12-01"),
           outcome("mail-1", "screen", "2026-12-07"),
         ],
-        decisions: [],
+        recorded: [],
         held: [],
       })
     ).toHaveLength(1)
@@ -221,7 +222,7 @@ describe("which replies the mail pass owes a deck", () => {
           outcome("mail-1", "screen", "2026-12-07"),
           outcome("mail-3", "rejected", "2026-12-08"),
         ],
-        decisions: [
+        recorded: [
           decisions({ withdrawals: [{ id: "w", outcome: "mail-3" }] }),
         ],
         held: [],
@@ -234,7 +235,7 @@ describe("which replies the mail pass owes a deck", () => {
     const at = (time: string): ReturnType<typeof owed> =>
       owed({
         mail: [reply, outcome("mail-3", "rejected", "2026-12-07", FP, time)],
-        decisions: [],
+        recorded: [],
         held: [],
       })
     expect(at("12:00:00")).toEqual([])
@@ -243,7 +244,7 @@ describe("which replies the mail pass owes a deck", () => {
     expect(
       owed({
         mail: [reply],
-        decisions: [
+        recorded: [
           decisions({
             outcomes: [
               {
@@ -268,7 +269,7 @@ describe("which replies the mail pass owes a deck", () => {
           outcome("m1", "screen", "2026-11-01"),
           outcome("m3", "interview", "2026-11-10"),
         ],
-        decisions: [
+        recorded: [
           decisions({ nextSteps: [answer("m1", { answer: "done" })] }),
         ],
         held: [],
@@ -276,11 +277,27 @@ describe("which replies the mail pass owes a deck", () => {
     ).toEqual([expect.objectContaining({ outcomeId: "m3" })])
   })
 
+  it("owes none for a reply from before what I said is still listed", () => {
+    // What I answered it with has left home's index, so it can't be asked.
+    const mail = [
+      outcome("mail-1", "screen", "2026-07-13"),
+      outcome("mail-2", "screen", "2026-07-14", "globex|t|p"),
+    ]
+    expect(owed({ mail, recorded: [], held: [] })).toEqual([
+      expect.objectContaining({ outcomeId: "mail-2" }),
+    ])
+  })
+
   it("writes at most a run's share, the rest left for later runs", () => {
     const mail = Array.from({ length: MAX_OWED_PER_RUN + 2 }, (_, n) =>
       outcome(`mail-${String(n)}`, "screen", "2026-12-07", `c${String(n)}|t|p`)
     )
-    const result = owedAll({ mail, decisions: [], held: [] })
+    const result = owedAll({
+      mail,
+      recorded: [],
+      held: [],
+      since: "2026-07-14",
+    })
     expect(result.now).toHaveLength(MAX_OWED_PER_RUN)
     expect(result.later).toBe(2)
   })

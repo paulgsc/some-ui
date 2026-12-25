@@ -151,6 +151,8 @@ describe("each lane's sharing words", () => {
       "Only on this phone",
       "Only on this phone",
       "Only on this phone",
+      "Only on this phone",
+      "Only on this phone",
     ])
   })
 
@@ -177,7 +179,28 @@ describe("each lane's sharing words", () => {
     })
   })
 
-  it("says on home, and how much, when paired and nothing waits", () => {
+  it("is all clear only with nothing waiting and nothing refused (WOR1)", () => {
+    const synced = { ...INITIAL_KEPT, last: { kind: "synced", at: 1 } } as const
+    for (const lane of Object.values(WORDS)) {
+      const [{ kind }] = lane.rows
+      for (const waiting of [0, 1]) {
+        for (const refused of [0, 1]) {
+          const view = laneView(
+            lane,
+            facts({
+              pairing: "paired",
+              run: synced,
+              waiting,
+              refused: { [kind]: refused },
+            })
+          )
+          expect(view.how === "current").toBe(waiting + refused === 0)
+        }
+      }
+    }
+  })
+
+  it("says how much is on home, and what home didn't take, when nothing waits", () => {
     const view = laneView(
       WORDS.practice,
       facts({
@@ -189,14 +212,19 @@ describe("each lane's sharing words", () => {
     )
     expect(view).toMatchObject({
       where: "kept",
-      how: "current",
-      word: "On home",
+      how: "refused",
+      word: "Not all taken",
+      line: "Kept on home, but home didn't take 2.",
     })
     expect(view.rows.map((row) => row.value)).toEqual([
       "3 on home",
       "1 on home",
       "4 on home",
       "2 on home",
+      // Not counted: the notes around sessions, some of which leave this phone
+      // once home holds them, and the shop's hunches.
+      "Kept on home",
+      "Kept on home",
     ])
     expect(view.rows[1]?.more).toEqual(["Home didn't take 2."])
   })
@@ -259,7 +287,7 @@ describe("each lane's sharing words", () => {
       where: "kept",
       how: "busy",
       word: "Home busy",
-      line: "Home is busy right now. 2 sessions, reflections and asks wait on this phone and go next time.",
+      line: "Home is busy right now. 2 items wait on this phone and go next time.",
     })
     expect(laneView(WORDS.aph, busy).line).toBe(
       "Home is busy right now. 2 changes wait on this phone and go next time."
@@ -321,7 +349,7 @@ describe("each lane's sharing words", () => {
       facts({ pairing: "paired", hidden: 2, pulled: false })
     )
     expect(view.notes).toEqual([
-      "2 changes waiting here clash with home's record and aren't shown.",
+      "2 changes on this phone clash with home's record and aren't shown.",
       "Until home answers, this shows only what this phone hasn't sent yet.",
     ])
   })
@@ -600,7 +628,30 @@ describe("the voice notes home didn't take (GWB23)", () => {
       })
     ).toBe("A game bite: home couldn't read what it's about.")
     expect(lines.at(-1)).toBe("A voice note: home didn't take it.")
-    // Home's own words never reach the screen.
+    // What home couldn't read is named, in words, each once (#4250).
+    const refusedFor = (why: string): string =>
+      words.refusedWhy({ id: "n4", why, because: "fields" })
+    expect(refusedFor("seq not an offer's number: a whole number from 0")).toBe(
+      "home couldn't read the number of the offer that was on screen."
+    )
+    expect(refusedFor("unit not known; unitSide not a team's code")).toBe(
+      "home couldn't read which unit it's about or which team it's about."
+    )
+    expect(refusedFor("newer not a thing this build knows")).toBe(
+      "home couldn't read what it's about."
+    )
+    // Every field a note says of itself that home checks (paulgsc/server, `voice_repo::describe`).
+    for (const field of "of ref at contentType how scenario seq strip context watching started offset mode catalog unit unitSide tz".split(
+      " "
+    )) {
+      const said = refusedFor(`${field} x`)
+      expect([field, said]).not.toEqual([
+        field,
+        "home couldn't read what it's about.",
+      ])
+      expect(MACHINERY.test(said)).toBe(false)
+    }
+    // Home's own words never reach a row.
     expect(lines.filter((line) => MACHINERY.test(line))).toEqual([])
     expect(lines.some((line) => line.includes("422"))).toBe(false)
   })

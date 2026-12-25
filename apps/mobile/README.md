@@ -183,23 +183,21 @@ holds the APK to it).
   the offer says. Otherwise it is copied home first and leaves only once
   home holds it as it is; if home can't keep it, it stays, and the offer
   says why.
-- **Letting go is how the phone makes room, and it is always the person's
-  act.** The app is client first: nothing requires a server, and a paired
-  phone sends to its own home on its own (HF8), but nothing leaves the
-  phone until the person says so. On a paired phone a session leaves only
-  once home holds it as the phone has it (LA8): **Clear finished sessions
+- **Letting a session go is how the phone makes room, and it is the person's
+  act.** The app works away from home and on a phone never paired, and a
+  paired phone sends to home on its own (HF8). A recording's audio leaves the
+  phone once home holds it, and plays from home after (#4276, LG1 in
+  `apps/www/src/lib/home-link/voice-let-go.ts`). On a paired phone a session
+  leaves only once home holds it as the phone has it (LA23): **Clear finished sessions
   home holds** reads back the finished ones (completed, not today's:
   `mayLeavePhone`), and the study list's **Let it go** and the phone-full
   offer's **Remove it** copy the one session home and read it back first.
   Nothing else lets a session go, so unfinished sessions and today's stay
   unless the person lets one go, since the study card and the nudge read
   them.
-- **Sending is archiving.** A finished session's record is context for an
-  agent shaping the next lesson, not something the person reads back: the
-  app is for studying, not a dashboard of it. So nothing that left the
-  phone is listed, fetched or restored here. Reflections are meant to be
-  made during a session and shared soon after, while the session is still
-  on the phone.
+- **Home is read back.** The study list shows the sessions finished on every
+  phone paired to home (HS3, #4050). One let go here stays gone from this
+  phone, while home and the other phone keep it. Each kind's way back, or why it has none yet, is `lib/home-link/kinds.ts` in www.
 - **Published content follows its source.** A sync deletes the lessons home
   stopped listing, and skips what would not fit. All of it is reported.
 
@@ -693,10 +691,12 @@ builds it.
 
 ## Sync from home, and pairing
 
-**Settings → This phone → Home server** is the one place on the phone that
-sends anything to the home server, and only on a tap there
-(`docs/learner-data-authority.md`, LA8). Opening Settings, resuming the app or
-being paired sends nothing; there is no retry and no background work.
+Home is the owner's own store and the source of truth; the phone shows it
+(`docs/learner-data-authority.md`). **Settings → This phone → Home server** is
+where the phone is paired and unpaired, and where the published lessons are
+synced, each on a tap. Once paired, the app sends what it keeps on its own
+(below, and LA15) while it is in front. Clock's sensed records (the alarm and
+phone use) also go with the app closed (`ClockOutbox`, C2254).
 
 Unpaired, it has an address field (for example `192.168.1.10:3000`) and
 **Sync lessons from home**. Paired, it says where the phone is signed in, with
@@ -709,7 +709,8 @@ A lesson home no longer lists is deleted. A lesson that merely
 failed to download is kept, and one that would not fit is skipped. Only published content
 moves, and only home → phone, with no credential. **Stop** ends a running sync
 after the request in flight, and so does the app going to the background;
-what was copied stays. Sessions and the shelf stay where they were made.
+what was copied stays. Sessions stay where they were made, and so does the
+shelf, on a phone paired with no home.
 
 Each lesson is asked for with the `ETag` the phone kept from the last read
 (`device_home_answer`), while the phone still holds the bytes that tag named,
@@ -756,29 +757,33 @@ the header, and Settings → Home, say what is kept where, what waits, and how
 the last send went, with **Send now** for what waits.
 
 - **Sessions** go as their records (plan, status and times), finished ones
-  only; their stops and soundbites stay on the phone, and their written
-  reflections go as their own part (below). Each is created on home once, and
+  only; their stops and path counts, soundbites' records and written
+  reflections go as parts of their own (below). Each is created on home once, and
   the phone keeps a receipt of what home made. A session that moved on since
   its copy (renamed, say) has home's copy patched to match. Nothing on home
   is deleted, and the drain lets nothing go.
-- **Kept items** go one PUT each, their bytes as kept; one with the same
-  name there is replaced. Only those home doesn't hold as they are now go
+- **Kept items** go one PUT each, their bytes as kept; where home holds
+  something else under that name, home's stays and Settings says so. Only those home doesn't hold as they are now go
   (the phone remembers each one home answered for by its bytes' digest); one
-  home refused goes again once its bytes change. They stay on the phone:
-  they are for studying again. A full shelf there, or a refused item, is
+  home refused goes again once its bytes change. Once home lists one, the
+  phone keeps it only in a cache of home's shelf, so it still plays away from
+  home. A full shelf there, or a refused item, is
   counted and said.
 - **LeetType sessions** and **Studio sittings and answers** go the same way,
   event by event and read back, and stay on the phone.
 - **Written reflections** go next, one PUT each, and count as home's only once
   home answers with each as sent; the drain then lets go of the ones past the
   phone's offline set that home holds (`docs/learner-data-authority.md`,
-  LA16).
-- **Asks for the next scene** go last, one PUT each of the prompt's stamp and
+  LA23).
+- **Asks for the next scene** go after those, one PUT each of the prompt's stamp and
   markdown, and count as home's only once home answers with each as sent.
   Home hands each to the reflections routine through the Jobs mailbox, and
   the drama comes back through home. The drain then lets go of each ask home
   holds but the newest, and marks the scene notes it named, which leave the
-  draft once home holds them too (LA18). The drain's let-gos are these two.
+  draft once home holds them too (LA23).
+- **What is noted around a session** (its stops, and path counts) goes after
+  the asks, and the older of it leaves once home, in that run, answers that it
+  holds it (SS3).
 - **aph**, the **Jobs record** and **voice notes** go by their own
   exchanges, below.
 
@@ -927,23 +932,25 @@ list says how many are kept and how long the oldest has waited, and each
 session's card says how many it has and how old; **Let go** removes them from
 the phone (a written one home holds stays on home). A voice reflection's audio
 is on a shelf of its own (`lib/reflection-voice`), whose size is 20 takes, and
-never counts toward the soundbites' six: when that shelf is full, a new spoken
-one is refused until one is let go, and a typed one still has room. The whole
+never counts toward the soundbites' six. Each one's audio leaves that shelf once
+home holds it, and the reflection plays from home after: when the shelf is full
+of ones home doesn't hold, a new spoken one is refused until home has one or one
+is let go, and a typed one still has room. The whole
 study-context export (Soundbites) still carries reflections as a copy, and
 "They arrived" there only marks their sessions as shared: it takes nothing off
-the phone (`docs/learner-data-authority.md`, LA16).
+the phone (`docs/learner-data-authority.md`, LA23).
 
 ## A session cut short still closes
 
 Real life interrupts, and often there is no time to say so. Stopping never
 asks anything; the reason is optional, can come later, and may never come.
-Each stop is one record (the newest 20 kept on this phone) so that what keeps
-cutting study short can be read over time.
+Each stop is one record, kept for good: here until home has it, and then on
+home, so that what keeps cutting study short can be read over time.
 
 - **Got to go** sits in the strip above the activity (until the wind-down's
-  **Wrap up** takes over). One tap pauses the session and keeps the stop,
-  with six optional reasons, **Go**, and **Oops, keep going**, which forgets
-  a mis-tap.
+  **Wrap up** takes over). One tap pauses the session and keeps the stop
+  (or says this phone couldn't), with six optional reasons, **Go**, and
+  **Oops, keep going**, which forgets a mis-tap.
 - **Leaving** mid-session is a stop too, with nothing to tap: the app going
   to the background or being closed, or Back or a link in the app closing the
   session's screen. Back within a minute it was a glance, and is forgotten,
@@ -954,7 +961,8 @@ cutting study short can be read over time.
   from where it stopped, so time played adds up, and the activity starts its
   content again) or **Call it done**.
 - **Past 30 minutes**, whether the stop screen is still up, the app is
-  reopened or Practice's Home is, the session closes as it stood, dated when it
+  reopened or Practice's Home is (a scheduled session, only once it is
+  reopened itself), the session closes as it stood, dated when it
   stopped, and counts toward **Studied today**; a close whose write failed is
   retried. Practice's Home asks once, optionally, why the latest finished session was
   cut short, and its wrap reads "12 min, banked".
@@ -964,10 +972,12 @@ leaving, the reason and where it was given (the stop, the return, the wrap or
 Practice's Home), how it ended (picked up, called done or lapsed) and when, which says
 how long the person was away. Beside the records, each session counts what
 they cannot show: how often its screen opened unfinished, the glances, the
-taps taken back and the pick-ups (the 20 sessions counted most recently). A
-departure the app cannot see, such as a crash while on screen, leaves no stop
+taps taken back and the pick-ups. A scheduled session with
+no stop to answer for counts as opened at its first Play. A departure the app cannot see, such as a crash while on screen, leaves no stop
 and only one more open, and the session starts again from the beginning when
-reopened. A finished session played again keeps no stop on Back. The policy is
+reopened. A finished session played again keeps no stop and has no **Got to
+go**: leaving it only pauses it (C2823). A scheduled one keeps its stops from its
+first Play. The policy is
 one pure `step` in `apps/www/src/lib/session-stop`, run by `./runtime`; the
 player only forwards taps, `visibilitychange`, the page going away and its
 own closing. The desktop web keeps the same stops and offers the same
@@ -975,12 +985,20 @@ pick-up, except that a hidden tab is not a stop there: the session plays on,
 and that time counts. However often a session stops and resumes, on either,
 its clock stands still while it is stopped and goes on from where it
 stopped, so the time it closes with is the time played (promise SS1,
-`__tests__/stop-resume.test.ts` there). The app sends them, and the counts,
-nowhere: they leave the
-phone in what the person shares (both shares in `lib/agent-export` carry
-them) and, as WebView storage, in Android's backup ("What the phone keeps",
-PD3), and they never reach the home server: reading them across devices
-needs them on the session record, a server migration.
+`__tests__/stop-resume.test.ts` there). A paired phone sends each stop once it
+has settled, and a session's counts once it is finished, cut short or gone, to home
+(`lib/home-link/session-notes`, one PUT each), and again when one changes; one
+left open past its 30 minutes lapses as they go. Each names its session by when
+it was made and home's own ids for it, beside this phone's. Home keeps every
+version and hands none to the mailbox. The phone keeps those of every session
+still on it, everything home doesn't hold as it is, and of sessions that have
+left the newest 50 stops and 50 counts (`NOTES_KEPT`); counts whose session
+home gave this phone no id for (one deleted before home had it, or another
+phone's played again here before C2823) all stay. On a phone that isn't
+paired nothing leaves, however many there are. No screen on another phone shows
+them yet. They also leave in what the person shares (both shares in
+`lib/agent-export` carry the ones on this phone) and, as WebView storage, in
+Android's backup ("What the phone keeps", PD3).
 
 ## aph: my figure, their figure, and the goal
 
@@ -1048,7 +1066,8 @@ happen; these recordings are how the app finds out when it was.
   going to be followed is when the reason is freshest, so the answer is one
   tap from the notification instead of a dismissal.
 
-Both land on `/soundbites?say=…`, which opens the microphone on arrival.
+Both land on `/soundbites?say=…`, which opens the microphone on arrival,
+or says there is no place for another while six wait for home.
 Tap again to keep it. There is nothing to type, choose or confirm, and a
 row of sentence starters ("Too tired", "No time today", "The app got in the
 way" …) is there for the moment the mind goes blank.
@@ -1067,17 +1086,19 @@ person only ever supplies the why.
 - A take stops itself, and is kept, at **one minute**. The ring around the
   button shows the minute running out, amber for the last ten seconds.
   Under a second is a stray tap, and not kept.
-- The phone keeps **six**. A seventh never waits on a decision: it replaces
-  the oldest, unless the person marked another to replace instead (before,
-  during or never). The cap is enforced in the same IndexedDB transaction
+- The phone keeps **six**. A seventh replaces one home already has in full,
+  its sound and what's noted with it, or one deleted: the one the person
+  marked, or else a deleted one, one set aside, an earlier take, then the
+  oldest. While none may go, none is started, and
+  the page says why (SBF1). The cap is enforced in the same IndexedDB transaction
   as the write.
 - A take cut short from outside (the screen off, the app backgrounded, the
   page left) is kept up to that point, not lost.
 
-**Where they live:** the WebView's IndexedDB (`some-ui.soundbites`), on the
-phone only, as Opus in WebM at 32 kbps (at most 4 KB a second, about a quarter
-of a megabyte for a full minute). Not the device backend's SQLite: they are
-not `file_host` data and no server route exists for them.
+**Where they live:** the WebView's IndexedDB (`some-ui.soundbites`), as
+Opus in WebM at 32 kbps (at most 4 KB a second, about a quarter of a megabyte
+for a full minute), each one's sound only until home holds it and its record
+(LG1). Not the device backend's SQLite.
 
 **Only the APK carries it.** `@some-ui/soundbites` is the first workspace of
 the `apk` build audience (`packages/some-vite-config/AUDIENCES.md`): only the
@@ -1104,8 +1125,8 @@ for it (LG1, HF1 #2176).
 goes through `@capacitor/filesystem` and `@capacitor/share`: neither adds a
 permission or an exported component (their manifests are empty, checked
 2026-10-07 at 8.1.4 and 8.0.3), and the share plugin hands files out through
-the template's `FileProvider`, already in `AndroidManifest.xml`. Not done:
-the home server receiving soundbites itself.
+the template's `FileProvider`, already in `AndroidManifest.xml`. A
+paired phone's soundbites go home on their own, without this (HF5).
 
 ## Speech
 

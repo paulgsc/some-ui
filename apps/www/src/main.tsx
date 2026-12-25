@@ -21,8 +21,9 @@ import { listenForNoticeTaps } from "@/lib/jobs/notice-native"
 import { sweepLeetypeTakes } from "@/lib/leetype-takes"
 import { sweepLensTakes } from "@/lib/lens-takes"
 import { sweepLibraryTakes } from "@/lib/library-takes"
+import { PAGE_SCROLL } from "@/lib/page-scroll"
 import { installPracticeEntry, markWingIcon } from "@/lib/practice-entry"
-import { sweepOrphans } from "@/lib/reflection-voice"
+import { reflectionsLeaving } from "@/lib/reflection-voice"
 import { sweepRustRoundsNotes } from "@/lib/rust-rounds"
 import { followReadings } from "@/lib/rust-rounds/readings"
 import { sweepSceneVoice } from "@/lib/scene-voice"
@@ -59,7 +60,7 @@ bootDeviceBackend()
 // with no scene, the notes on a video file, and their audio, each without
 // the other.
 if (import.meta.env.VITE_DEVICE_BACKEND === "true") {
-  sweepOrphans()
+  void reflectionsLeaving.sweep()
   sweepLensTakes()
   sweepHunchTakes()
   sweepDayTakes()
@@ -84,7 +85,7 @@ const router = createRouter({
   // (`routes/__root.tsx`'s RouterContext).
   context: { queryClient },
   defaultPreload: "intent",
-  scrollRestoration: true,
+  ...PAGE_SCROLL,
   defaultStructuralSharing: true,
   // Zero: React Query owns caching. Loaders call `headStart`, which skips
   // a fresh query and dedupes one in flight.

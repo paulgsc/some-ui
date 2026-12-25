@@ -14,22 +14,26 @@
  * handheld lesson's resume point; the tally is a row per sentence, which the
  * mark on a sentence reads. Losing
  * any of them costs exactly that and nothing else (Thm. 7.2), which is why
- * every failure below is silent: eviction, a full quota, a private window.
- * Only the answers and the tally say whether the phone kept them, since the
- * learner is told. Everything read is parsed, not trusted, through
+ * no failure below stops the drill: a full quota, a private window. The
+ * answers, the tally and the sets say whether the phone kept them, for their
+ * screen to say; the rest is told once by the app's shell (`reportNotKept`). Everything read is parsed, not trusted, through
  * core-utils' `openKept`: a document an older build wrote, or one that does
  * not parse, is copied aside under `<key>:unreadable:` before anything is
  * written over it, and nothing is written over one that could not be. Nothing
- * here sends any of it anywhere (`readAloudPracticeRecord` below).
+ * here sends any of it anywhere: a paired phone's drain does
+ * (`readAloudForHome`), and brings home's paces and tally rows back to join
+ * the phone's (`../read-aloud-home`, KPT1).
  */
 
 import type { KeyedStorage, Salvaged } from "@some-ui/core-utils"
 import {
+  canonicalJson,
   localStorageOrNull,
   onJson,
   openKept,
   writeKept,
 } from "@some-ui/core-utils"
+import { reportNotKept } from "@some-ui/intent-kit"
 import type { HomeHolds } from "@some-ui/voice-capture"
 import type { KoreanAtHome } from "@topik/lib/topik/adapter/korean-at-home"
 import { NOT_AT_HOME } from "@topik/lib/topik/adapter/korean-at-home"
@@ -65,11 +69,16 @@ import {
   prunePaceBook,
   readPaceBook,
   readPracticeRecord,
+  withPace,
+  withRep,
 } from "@topik/lib/topik/read-aloud/records"
 import type { SetProgress } from "@topik/lib/topik/read-aloud/set-machine"
-import type { Tally } from "@topik/lib/topik/read-aloud/tally"
+import type { Tally, TallyRow } from "@topik/lib/topik/read-aloud/tally"
 import {
+  clearsAt,
   emptyTally,
+  joinTally,
+  laterOf,
   readTally,
   storedTally,
 } from "@topik/lib/topik/read-aloud/tally"
@@ -82,16 +91,21 @@ export const READ_ALOUD_STORAGE_KEYS = {
   sets: "topik:read-aloud-sets",
   feedback: "topik:read-aloud-feedback",
   tally: "topik:read-aloud-tally",
+  tallyCleared: "topik:read-aloud-tally-cleared",
   keptWords: "topik:read-aloud-kept-words",
 } as const
 
 /** A counted rep or a finished set, as the drill reports it. */
 type ReadAloudCount = { type: "rep"; creditMs: number } | { type: "set" }
 
+/** Home's and the phone's as one, and whether the phone had room to keep that. */
+type Joined<T> = { readonly value: T; readonly isKept: boolean }
+
 export type ReadAloudStore = {
   paces: () => PaceBook
+  /** After a rep left the word at `pace`; home's may have joined what is kept since the drill began. */
   savePace: (wordId: string, pace: PaceEntry) => void
-  /** Drop every word the vocabulary no longer names (Rem. 7.5). */
+  /** Every word the vocabulary no longer names starts over (Rem. 7.5). */
   prunePaces: (wordIds: Iterable<string>) => void
   record: () => PracticeRecord
   /** Add a count to the record and return the record as it now stands. */
@@ -133,10 +147,21 @@ export type ReadAloudStore = {
   feedback: () => ReadAloudFeedback | null
   /** Whether the phone kept it: the learner is told when it did not. */
   saveFeedback: (feedback: ReadAloudFeedback | null) => boolean
-  /** The tally of each sentence shown; empty when none is kept. */
-  tally: () => Tally
-  /** Whether the phone kept it; the drill runs on either way. An empty tally clears it. */
+  /**
+   * The tally of each sentence shown since it was last cleared, joined with
+   * `unkept`, the rows a screen holds that the phone may not have kept.
+   */
+  tally: (unkept?: Tally) => Tally
+  /** Whether the phone kept it; the drill runs on either way. */
   saveTally: (tally: Tally) => boolean
+  /** When it was last cleared (ISO), or null. */
+  tallyCleared: () => string | null
+  /** Joins home's paces with those kept. */
+  joinPaces: (home: PaceBook) => Joined<PaceBook>
+  /** The same of home's rows, and of when it was last cleared there. */
+  joinTally: (home: Tally, clearedAt: string | null) => Joined<Tally>
+  /** Clears it as of `now` (ISO), here and wherever home hears of it; whether the phone cleared it. */
+  clearTally: (now: string) => boolean
 }
 
 const Id = z.string().min(1)
@@ -205,7 +230,20 @@ function readKeptWords(raw: unknown): Salvaged<Array<ReadAloudWord>> | null {
   return { value: words, whole: words.length === raw.length }
 }
 
+/** Whether two values are one as home keeps them. */
+export const isSame = (a: unknown, b: unknown): boolean =>
+  canonicalJson(a) === canonicalJson(b)
+
+/** When the tally was last cleared, as stored. */
+export const ClearedSchema = z.object({ clearedAt: z.iso.datetime() })
+
+function readCleared(raw: unknown): Salvaged<string | null> | null {
+  const parsed = ClearedSchema.safeParse(raw)
+  return parsed.success ? { value: parsed.data.clearedAt, whole: true } : null
+}
+
 const READERS = {
+  tallyCleared: onJson(readCleared),
   keptWords: onJson(readKeptWords),
   paces: onJson(readPaceBook),
   record: onJson(readPracticeRecord),
@@ -224,6 +262,10 @@ const setEntry = (set: AddedSet): KoreanEntry => ({
 
 /** Those told of each write read aloud keeps (www's drain, to send it). */
 const written = new Set<() => void>()
+
+const tellWritten = (): void => {
+  for (const listener of written) listener()
+}
 
 /**
  * Calls `listener` after each write read aloud's stores keep, in any store
@@ -254,14 +296,29 @@ export function createReadAloudStore(
     value: unknown
   ): boolean => {
     const kept = writeKept(storage, key, value, reader)
-    if (kept) for (const listener of written) listener()
+    if (kept) tellWritten()
     return kept
+  }
+
+  /** The same, for what no screen says of itself: the shell tells it. */
+  const note = <T>(key: string, reader: Reader<T>, value: unknown): void => {
+    if (!write(key, reader, value)) reportNotKept("readAloud")
   }
 
   const paces = (): PaceBook =>
     read(READ_ALOUD_STORAGE_KEYS.paces, READERS.paces, {})
   const record = (): PracticeRecord =>
     read(READ_ALOUD_STORAGE_KEYS.record, READERS.record, emptyRecord())
+  const clearedAt = (): string | null =>
+    read(READ_ALOUD_STORAGE_KEYS.tallyCleared, READERS.tallyCleared, null)
+  const tally = (unkept: Tally = emptyTally()): Tally =>
+    joinTally(
+      read(READ_ALOUD_STORAGE_KEYS.tally, READERS.tally, emptyTally()),
+      unkept,
+      clearedAt()
+    )
+  const saveTally = (next: Tally): boolean =>
+    write(READ_ALOUD_STORAGE_KEYS.tally, READERS.tally, storedTally(next))
   const sets = (): Array<AddedSet> =>
     read(READ_ALOUD_STORAGE_KEYS.sets, READERS.sets, [])
   const saveSets = (next: ReadonlyArray<AddedSet>): boolean =>
@@ -270,13 +327,14 @@ export function createReadAloudStore(
   return {
     paces,
     savePace: (wordId, pace): void => {
-      write(READ_ALOUD_STORAGE_KEYS.paces, READERS.paces, {
-        ...paces(),
-        [wordId]: pace,
-      })
+      note(
+        READ_ALOUD_STORAGE_KEYS.paces,
+        READERS.paces,
+        withRep(paces(), wordId, pace)
+      )
     },
     prunePaces: (wordIds): void => {
-      write(
+      note(
         READ_ALOUD_STORAGE_KEYS.paces,
         READERS.paces,
         prunePaceBook(paces(), wordIds)
@@ -288,7 +346,7 @@ export function createReadAloudStore(
         event.type === "rep"
           ? addRep(record(), day, event.creditMs)
           : addSet(record(), day)
-      write(READ_ALOUD_STORAGE_KEYS.record, READERS.record, next)
+      note(READ_ALOUD_STORAGE_KEYS.record, READERS.record, next)
       return next
     },
     progress: (level, deckId): SetProgress | null => {
@@ -302,7 +360,7 @@ export function createReadAloudStore(
         : null
     },
     saveProgress: (level, deckId, progress): void => {
-      write(
+      note(
         READ_ALOUD_STORAGE_KEYS.progress,
         READERS.progress,
         progress && progress.queue.length > 0
@@ -329,10 +387,51 @@ export function createReadAloudStore(
         READERS.feedback,
         storedFeedback(feedback)
       ),
-    tally: (): Tally =>
-      read(READ_ALOUD_STORAGE_KEYS.tally, READERS.tally, emptyTally()),
-    saveTally: (tally): boolean =>
-      write(READ_ALOUD_STORAGE_KEYS.tally, READERS.tally, storedTally(tally)),
+    tally,
+    saveTally,
+    tallyCleared: clearedAt,
+    joinPaces: (home): Joined<PaceBook> => {
+      const mine = paces()
+      const joined = Object.entries(home).reduce<PaceBook>(
+        (book, [wordId, pace]) => withPace(book, wordId, pace),
+        mine
+      )
+      return {
+        value: joined,
+        isKept:
+          isSame(joined, mine) ||
+          write(READ_ALOUD_STORAGE_KEYS.paces, READERS.paces, joined),
+      }
+    },
+    joinTally: (home, cleared): Joined<Tally> => {
+      const at = laterOf(clearedAt(), cleared)
+      const isClearKept =
+        at === clearedAt() ||
+        write(READ_ALOUD_STORAGE_KEYS.tallyCleared, READERS.tallyCleared, {
+          clearedAt: at,
+        })
+      const kept = read(
+        READ_ALOUD_STORAGE_KEYS.tally,
+        READERS.tally,
+        emptyTally()
+      )
+      const joined = joinTally(kept, home, at)
+      return {
+        value: joined,
+        isKept: (isSame(joined, kept) || saveTally(joined)) && isClearKept,
+      }
+    },
+    clearTally: (now): boolean => {
+      const at = laterOf(clearedAt(), clearsAt(tally(), now))
+      const isKept = write(
+        READ_ALOUD_STORAGE_KEYS.tallyCleared,
+        READERS.tallyCleared,
+        { clearedAt: at }
+      )
+      // The rows are gone by that alone; dropping them only makes room.
+      if (isKept) saveTally(emptyTally())
+      return isKept
+    },
   }
 }
 
@@ -401,6 +500,44 @@ function clearedHere(storage: KeyedStorage | null, key: string): boolean {
   }
 }
 
+/** The key a clear is kept under among home's tally rows: a row's own always has a `:` in it. */
+const TALLY_CLEARED = "cleared"
+
+export const paceEntry = ([wordId, pace]: [
+  string,
+  PaceEntry,
+]): KoreanEntry => ({
+  kind: "pace",
+  key: plainKey(wordId),
+  body: { wordId, ...pace },
+})
+
+export const rowEntry = ([sentence, row]: [string, TallyRow]): KoreanEntry => ({
+  kind: "tally",
+  key: plainKey(sentence),
+  body: { sentence, ...row },
+})
+
+/**
+ * A row a clear made elsewhere takes from this phone, as home keeps it
+ * before it goes: under a key no row's own can be (`plainKey` writes a `~`
+ * as its code), and naming no `sentence`, so it never stands in place of a
+ * row begun since and no phone reads it back.
+ */
+export const cutEntry = (
+  [sentence, row]: [string, TallyRow],
+  cutAt: string
+): KoreanEntry => ({
+  kind: "tally",
+  key: `~cut~${plainKey(sentence)}`,
+  body: { cut: sentence, cutAt, ...row },
+})
+
+export const clearedEntry = (clearedAt: string | null): Array<KoreanEntry> =>
+  clearedAt === null
+    ? []
+    : [{ kind: "tally", key: TALLY_CLEARED, body: { clearedAt } }]
+
 /** The single document `body` under `kind`, `CLEARED` once it was kept and cleared, or none. */
 function singleDocument(
   kind: "progress" | "feedback",
@@ -451,16 +588,9 @@ export function readAloudForHome(
   const record = store.record()
   return [
     ...store.sets().map(setEntry),
-    ...Object.entries(store.paces()).map(([wordId, pace]): KoreanEntry => ({
-      kind: "pace",
-      key: plainKey(wordId),
-      body: { wordId, ...pace },
-    })),
-    ...Object.entries(store.tally()).map(([sentence, row]): KoreanEntry => ({
-      kind: "tally",
-      key: plainKey(sentence),
-      body: { sentence, ...row },
-    })),
+    ...Object.entries(store.paces()).map(paceEntry),
+    ...clearedEntry(store.tallyCleared()),
+    ...Object.entries(store.tally()).map(rowEntry),
     ...(record.days.length > 0
       ? [{ kind: "record", key: SINGLE_DOCUMENT, body: record } as const]
       : []),

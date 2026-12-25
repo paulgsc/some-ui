@@ -30,6 +30,21 @@ vi.stubEnv("VITE_DEVICE_BACKEND", "true")
 const { Route } = await import("@/routes/_dashboard/_apk/rust-rounds")
 const RustRoundsRoute = routeComponent(Route)
 
+const home = vi.hoisted(() => ({ watched: 0, stopped: 0 }))
+vi.mock("@/lib/home-link/round-played-copy", async () => {
+  const { UNHEARD } = await import("@some-ui/rust-rounds")
+  return {
+    roundsPlayedAtHome: {
+      getSnapshot: (): unknown => UNHEARD,
+      subscribe: () => (): void => undefined,
+    },
+    watchRoundsPlayed: (): (() => void) => {
+      home.watched += 1
+      return (): void => void (home.stopped += 1)
+    },
+  }
+})
+
 const heading = WEEK_WORDS.heading(QUILLMOSS_WEEK)
 
 beforeEach(() => {
@@ -68,5 +83,15 @@ describe("Rust Rounds' page", () => {
     render(<RustRoundsRoute />)
     expect(screen.queryByText(heading)).toBeNull()
     expect(screen.getByText("Pick a concept")).toBeTruthy()
+  })
+
+  it("asks home what was played while it is open, and gives the cards what it said", () => {
+    const { watched, stopped } = home
+    vi.spyOn(Route, "useSearch").mockReturnValue({ view: "cards" })
+    const { unmount } = render(<RustRoundsRoute />)
+    expect(home.watched).toBe(watched + 1)
+    expect(screen.getByText(/hasn't read from home which cards/)).toBeTruthy()
+    unmount()
+    expect(home.stopped).toBe(stopped + 1)
   })
 })

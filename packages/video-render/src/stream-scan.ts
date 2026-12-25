@@ -456,6 +456,7 @@ function privateIn(
   })
 }
 
+/** A word as two readings of it are compared: its letters and digits alone, in lower case. */
 export const normalized = (w: string): string =>
   w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")
 

@@ -8,7 +8,7 @@
  * and a poor one, citing the body of work only on a `work` question; a take
  * said from cues shows as said from cues;
  * a read has its own page, counts down, and records with the script still on
- * screen; the look over sends the week home. Nothing on a page answers a take
+ * screen; each take goes home on its own. Nothing on a page answers a take
  * or says what wasn't done.
  */
 import { inMemoryStorage } from "@some-ui/core-utils"
@@ -101,7 +101,7 @@ function open(
 const conflict = WEEK_2.questions[1]
 
 describe("the interview week's pages on the phone (IW8)", () => {
-  it("says the take sent isn't on this phone, said on another, on its page and once sent (#4049)", async () => {
+  it("says the take that went isn't on this phone, said on another, on its page and in the look over (#4049)", async () => {
     const storage = inMemoryStorage()
     interviewSent(storage).keep(() => [
       {
@@ -128,11 +128,17 @@ describe("the interview week's pages on the phone (IW8)", () => {
     await follow(new RegExp(`^${WORDS.questions}`))
     await follow(new RegExp(`^${WORDS.today(WORDS.questionLabel(2))}`))
     await follow(new RegExp(WORDS.step.cues.name))
-    screen.getByText(WORDS.home.elsewhere)
+    // Under the button: it can come while a take is under way (#4228), and
+    // may not push the button then (HS1).
+    expect(
+      screen
+        .getByRole("button", { name: TAKE_WORDS.buttonLabel.ready })
+        .compareDocumentPosition(screen.getByText(WORDS.home.elsewhere))
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(screen.queryByText(WORDS.home.holds)).toBeNull()
 
-    // Another question said here, then the week sent again: the list says
-    // which take isn't here, and never "Not said." of it.
+    // Another question said here: the look over says which take isn't here,
+    // and never "Not said." of it.
     cleanup()
     render(
       <RoutedInterview
@@ -150,15 +156,9 @@ describe("the interview week's pages on the phone (IW8)", () => {
     expect(screen.getAllByText(WORDS.review.notSaid)).toHaveLength(
       WEEK_2.questions.length + WEEK_2.cards.length - 2
     )
-    await press(WORDS.sendAgain(2))
-    screen.getByText(WORDS.sent.title(2))
-    screen.getByText(WORDS.home.elsewhere)
-    expect(screen.getAllByText(WORDS.sent.notSaid)).toHaveLength(
-      WEEK_2.questions.length + WEEK_2.cards.length - 2
-    )
   })
 
-  it("climbs today's question, then reads a card and sends the week home", async () => {
+  it("climbs today's question, then reads a card, and each take goes home with nothing sent by hand (IW20)", async () => {
     open()
     await settle()
 
@@ -199,6 +199,8 @@ describe("the interview week's pages on the phone (IW8)", () => {
     await follow(new RegExp(WORDS.step.cues.name))
     for (const cue of conflict.ready?.cues ?? []) screen.getByText(cue)
     await say()
+    // A question's first take goes at once, and its page says so (C560).
+    screen.getByText(WORDS.home.first)
 
     await follow(WORDS.toQuestion)
     screen.getByText(WORDS.inItsPlace)
@@ -274,13 +276,82 @@ describe("the interview week's pages on the phone (IW8)", () => {
     // The look over names today's question as its card did, and the read by its kind.
     screen.getByText(todayIs)
     screen.getByText(WORDS.readLabel(1))
-    await press(WORDS.send(2))
-    screen.getByText(WORDS.sent.title(2))
+    screen.getByText(WORDS.review.kept)
+    expect(
+      screen.queryByRole("button", { name: /\b(send|delete|let go)\b/i })
+    ).toBeNull()
 
-    // Back on the first page, the send is said, and saying again still open (IW16).
-    await press(WORDS.backToWeek)
+    // Back on the first page, both went, and saying again is still open (IW16).
+    await press(WORDS.back)
     screen.getByText(WORDS.wayIn.soFar)
+    screen.getByText(WORDS.goesHome(2, "2026-11-17T18:00:00Z"))
     screen.getByText(WORDS.openUntil(WEEK))
+  })
+
+  it("says an earlier take went when the one said over it is deleted (IW20)", async () => {
+    const { ports } = fakePorts({
+      week: { week: WEEK_2, sha256: "a".repeat(64) },
+    })
+    render(
+      <RoutedInterview
+        ports={() => ports}
+        path="/jobs/interview/q/why-now/say?rung=cues"
+      />
+    )
+    await settle()
+    await say()
+    await settle(60_000)
+    await say()
+    // On its page it can still be deleted; leaving sends it (IW20).
+    screen.getByText(WORDS.home.goes)
+    await press(/^Delete the take/)
+    await press(WORDS.confirm.yes)
+    screen.getByText(WORDS.home.earlier)
+    await follow(WORDS.toQuestion)
+    await follow(WORDS.toQuestions)
+    await follow(WORDS.toInterview)
+    screen.getByText(WORDS.wayIn.soFar)
+    await press(WORDS.toReview)
+    screen.getByText(WORDS.home.earlier)
+    expect(screen.queryByText(WORDS.home.elsewhere)).toBeNull()
+  })
+
+  it("offers no Delete on a question's first take that had no room to go, and says it waits (C560)", async () => {
+    const memory = inMemoryStorage()
+    const { ports } = fakePorts({
+      week: { week: WEEK_2, sha256: "a".repeat(64) },
+      storage: {
+        getItem: (key) => memory.getItem(key),
+        removeItem: (key) => memory.removeItem(key),
+        setItem: (key, value): void => {
+          if (key === "some-ui:interview-week.sent") {
+            throw new DOMException("full", "QuotaExceededError")
+          }
+          memory.setItem(key, value)
+        },
+      },
+    })
+    const noDelete = (): void => {
+      expect(
+        screen.queryByRole("button", { name: /^Delete the take/ })
+      ).toBeNull()
+    }
+    render(
+      <RoutedInterview
+        ports={() => ports}
+        path="/jobs/interview/q/why-now/say?rung=cues"
+      />
+    )
+    await settle()
+    await say()
+    screen.getByText(WORDS.home.waits)
+    noDelete()
+    await follow(WORDS.toQuestion)
+    await follow(WORDS.toQuestions)
+    await follow(WORDS.toInterview)
+    await press(WORDS.toReview)
+    screen.getByRole("button", { name: /^Redo the take/ })
+    noDelete()
   })
 
   it("says how a week goes, home named once (IW15)", async () => {

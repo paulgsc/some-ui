@@ -7,7 +7,7 @@
  * Family: every filter × {only Markdown, only files no filter names, one file
  * the filter names}, and for `node` every workspace the Node jobs reach,
  * read from the workspace graph (turbo selects a package for any file in
- * it), and every node-e2e filter, read by its step in pr.yml.
+ * it), and every e2e filter, read by its step or job in pr.yml.
  *
  * The matching is the action's own: dorny/paths-filter v4.0.3 compiles each
  * pattern with picomatch 2.3.1 (its lockfile's) under
@@ -293,12 +293,16 @@ describe("CD1: a change-detection flag is true only for a file it names", () => 
   )
 })
 
-describe("CD1: each node-e2e step runs on its own flag", () => {
+describe("CD1: each e2e step runs on its own flag", () => {
   it.each([
     ["apps/www/public/sw.js", "sw"],
     ["packages/ui/topik/src/components/x.tsx", "ui_fit"],
     // A `__tests__/` helper the phone page imports (tests/ui-fit/phone-page).
     ["apps/www/src/lib/interview-week/__tests__/fixture.ts", "ui_fit"],
+    [
+      "packages/some-content/prompts/read-aloud-generator/sets/level-one.lens.json",
+      "ui_fit",
+    ],
     ["apps/www/nginx.security-headers.conf", "csp"],
     ["packages/fetch-kit/src/x.ts", "local_mode"],
     ["packages/activity-catalog/src/x.ts", "session_viewport"],
@@ -321,17 +325,24 @@ describe("CD1: each node-e2e step runs on its own flag", () => {
     ).toBe(false)
   })
 
-  // pr.yml's node-e2e steps read the `e2e` list by filter name: a step that
-  // names no filter, or a filter no step names, would run a suite on nothing
-  // or never.
-  it("is read by exactly one pr.yml step per filter, through the workflow's output", () => {
+  // pr.yml's node-e2e steps, and node-motion as a whole job, read the `e2e`
+  // list by filter name: one that names no filter, or a filter none names,
+  // would run a suite on nothing or never.
+  it("is read by exactly one pr.yml step, or job, per filter, through the workflow's output", () => {
     const detect = readFileSync(WORKFLOW, "utf8")
     const pr = readFileSync(join(ROOT, ".github/workflows/pr.yml"), "utf8")
-    const job = pr.slice(
-      pr.indexOf("\n  node-e2e:\n"),
-      pr.indexOf("\n  render-stage:\n")
+    const between = (from: string, to: string): string =>
+      pr.slice(pr.indexOf(`\n  ${from}:\n`), pr.indexOf(`\n  ${to}:\n`))
+    const job = between("node-e2e", "node-motion")
+    const motion = between("node-motion", "render-stage")
+    // Skipped only with no step to run: node-motion runs `motion` alone.
+    expect(job).toContain(
+      `    if: needs.changes.outputs.e2e != '[]' && needs.changes.outputs.e2e != '["motion"]'\n`
     )
-    expect(job).toContain("    if: needs.changes.outputs.e2e != '[]'\n")
+    expect(motion).toContain(
+      "\n    if: contains(fromJSON(needs.changes.outputs.e2e), 'motion')\n"
+    )
+    expect(motion).not.toMatch(/^ {8}if:/m)
     expect(detect).toContain("value: ${{ jobs.detect.outputs.e2e }}")
     expect(detect).toContain("e2e: ${{ steps.e2e.outputs.changes }}")
     const read = [
@@ -339,7 +350,7 @@ describe("CD1: each node-e2e step runs on its own flag", () => {
         /^ {8}if: contains\(fromJSON\(needs\.changes\.outputs\.e2e\), '(\w+)'\)$/gm
       ),
     ].map((m) => m[1])
-    expect(read.sort()).toEqual([...E2E].sort())
-    expect(job.match(/^ {6}- name: /gm)?.length).toBe(E2E.length)
+    expect([...read, "motion"].sort()).toEqual([...E2E].sort())
+    expect(job.match(/^ {6}- name: /gm)?.length).toBe(read.length)
   })
 })

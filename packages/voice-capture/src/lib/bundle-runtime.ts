@@ -10,7 +10,8 @@
  * which only grow; then the takes it names are let go home; then the draft
  * is cleared (kept, where the spec `resends`). A Send stopped between them leaves takes a kept record names
  * waiting, which the next opening lets go (`settle`), and a draft already
- * kept, which it clears.
+ * kept, which it clears. Where the spec `sendsItself` the same writes follow
+ * each take kept, and each opening, for one kept while no screen showed.
  */
 import { assertNever } from "@some-ui/core-utils"
 
@@ -92,12 +93,26 @@ export type BundlePorts<K extends BundleKind> = {
   readonly newId: () => string
   /** As `onPageVisibility`: now, then on each change. */
   readonly onVisibility: (listener: (hidden: boolean) => void) => () => void
+  /**
+   * Whether a page holds the take it shows, so it can still be deleted: where
+   * the spec `sendsItself`, takes kept meanwhile wait for `sendWaiting`.
+   */
+  readonly holds?: () => boolean
 }
 
 export type BundleRuntime<K extends BundleKind> = {
   readonly getSnapshot: () => BundleState<K>
   readonly subscribe: (listener: () => void) => () => void
   readonly dispatch: (intent: BundleIntent<K>) => void
+  /** The records kept may have grown other than by Send: reads them again. */
+  readonly refresh: () => void
+  /** Where the spec `sendsItself`: what still waits goes now, held or not. */
+  readonly sendWaiting: () => void
+  /**
+   * With no screen showing: opens the draft as a screen would, so what a
+   * spec that `sendsItself` still has waiting goes.
+   */
+  readonly catchUp: () => void
   /** The screen is showing. Returns the detach. */
   readonly attach: () => () => void
 }
@@ -121,6 +136,26 @@ export function bundleRuntime<K extends BundleKind>(
     for (const effect of next.effects) run(effect)
   }
 
+  // Letting takes go publishes them again: one that couldn't go waits for the
+  // next change, not this one's echo.
+  let releasing = false
+  const release = (takes: ReadonlyArray<string>): void => {
+    releasing = true
+    try {
+      ports.takes.release(takes)
+    } finally {
+      releasing = false
+    }
+  }
+  const sendWaiting = (): void => {
+    if (machine.spec.sendsItself === true && !releasing) {
+      send({ type: "sendWaiting", at: at() })
+    }
+  }
+  const sendUnheld = (): void => {
+    if (ports.holds?.() !== true) sendWaiting()
+  }
+
   function run(effect: BundleEffect<K>): void {
     switch (effect.type) {
       case "open": {
@@ -133,6 +168,7 @@ export function bundleRuntime<K extends BundleKind>(
           id: ports.newId(),
           at: at(),
         })
+        sendWaiting()
         return
       }
       case "keepDraft": {
@@ -191,14 +227,18 @@ export function bundleRuntime<K extends BundleKind>(
           ? (kept?.at(-1) ?? null)
           : (kept?.find((each) => idOf(each) === id) ?? null)
         if (sent !== null) {
-          ports.takes.release(effect.takes)
+          release(effect.takes)
           if (!resends) ports.drafts.write(null)
         }
-        send({ type: "sentKept", record: sent })
+        send({
+          type: "sentKept",
+          record: sent,
+          ...(effect.itself === true ? { itself: true } : {}),
+        })
         return
       }
       case "settle": {
-        ports.takes.release(effect.takes)
+        release(effect.takes)
         return
       }
       case "leave": {
@@ -221,9 +261,14 @@ export function bundleRuntime<K extends BundleKind>(
     if (busy !== (before.take.kind !== "idle")) send({ type: "busy", busy })
     if (now.ended !== null && now.ended !== before.ended) {
       send({ type: "ended", ended: now.ended })
+      sendUnheld()
     }
     const playing = now.playback.kind === "quiet" ? null : now.playback.id
-    send({ type: "playing", take: playing })
+    send({
+      type: "playing",
+      take: playing,
+      ...(now.unplayable === null ? {} : { missed: true as const }),
+    })
   }
 
   return {
@@ -240,6 +285,9 @@ export function bundleRuntime<K extends BundleKind>(
           ? { type: "another", at: at(), id: ports.newId() }
           : { ...intent, at: at() }
       ),
+    refresh: () => send({ type: "recordsKept", kept: ports.records.list() }),
+    sendWaiting,
+    catchUp: () => send({ type: "entered", at: at() }),
     attach(): () => void {
       seen = pattern.getSnapshot()
       const stops = [
@@ -248,9 +296,10 @@ export function bundleRuntime<K extends BundleKind>(
           if (hidden) send({ type: "hidden" })
         }),
         pattern.subscribe(watchPattern),
-        ports.takes.takes.subscribe(() =>
+        ports.takes.takes.subscribe(() => {
           send({ type: "takes", takes: ports.takes.takes.getSnapshot() })
-        ),
+          sendUnheld()
+        }),
         ports.home.subscribe(() =>
           send({ type: "reach", reach: ports.home.reach() })
         ),

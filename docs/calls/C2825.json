@@ -1,0 +1,23 @@
+{
+  "id": "C2825",
+  "made": "2026-12-24",
+  "by": "claude",
+  "agreed": "2026-12-24",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/notes.ts",
+    "some-ui:apps/www/src/lib/home-link/leetype-log.ts",
+    "some-ui:docs/learner-data-authority.md"
+  ],
+  "chose": "When home refuses a soundbite's record because it already holds one, the phone reads home's own copy back and counts the record as home's if that copy says everything the phone noted when it was recorded. The marks the phone puts on it later, set aside or redone, are left out of the comparison. The sound still needs home to name exactly what was sent. This is for soundbites' records alone.",
+  "options": [
+    "accept home's own copy, read back, when it says all that was noted (chosen)",
+    "send only what was noted, without the marks, which home would still refuse for a record it was first sent with them",
+    "keep home's word on the exact bytes as the only proof, and the soundbite on the phone for good"
+  ],
+  "gray": "A soundbite leaves the phone on this proof, and the rule for what counts as proof (LA15) allowed only home's word on the bytes sent.",
+  "undo": "Take heldAlready out of notes.ts and leetype-log.ts, and give LA15 its earlier clauses from git history before this call.",
+  "refs": [
+    "#4387",
+    "#4391"
+  ]
+}

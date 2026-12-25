@@ -26,6 +26,8 @@ import {
 } from "@/lib/home-link/sent"
 import { homeTransport } from "@/lib/home-link/sessions"
 import type { Asked } from "@/lib/home-link/while-busy"
+import type { Reflection } from "@/lib/session-reflection"
+import { elsewhere, readHere } from "@/lib/session-reflection/read-here"
 import type { StudySessions } from "@/lib/study-sessions/home"
 import {
   heldAsIsOf,
@@ -35,8 +37,8 @@ import {
 import type { SessionRecord } from "@/lib/tenant"
 import { RECEIPT_KEY } from "@/lib/tenant/copy-receipt"
 import { createHttpSessionsRepository } from "@/lib/tenant/http-sessions-repository"
-import { isSessionId } from "@/lib/tenant/session-id"
-import { copySessionsTo, runTransfer } from "@/lib/tenant/sessions-copy"
+import { newSessionId } from "@/lib/tenant/session-id"
+import { copySessionsTo } from "@/lib/tenant/sessions-copy"
 
 const BASE = "https://home.example/api/v1"
 
@@ -201,6 +203,59 @@ const rename = (p: Phone, name: string, to: string): void => {
     updatedAt: "2026-12-23T12:00:00.000Z",
   }
 }
+
+describe("RHW1: what either phone wrote about a session is read with it on both (C2875)", () => {
+  const about = (session: SessionRecord | undefined): Reflection => ({
+    id: `on-${session?.id ?? "none"}`,
+    sessionId: session?.id ?? "",
+    createdAt: "2026-12-23T10:00:00.000Z",
+    atMs: null,
+    body: { kind: "text", text: "It landed." },
+  })
+
+  it("meets on the session, whichever phone it was typed on", async () => {
+    const a = phone("a")
+    const b = phone("b")
+    a.own.push(made("ay"))
+    await a.send()
+    await b.read()
+    const [onA] = a.own
+    const onB = b.view().sessions.at(0)
+    // B reflects on A's session, and A on its own: each reads both.
+    const written = [about(onB), { ...about(onA), id: "from-a" }]
+    expect(readHere(onA.id, written)).toHaveLength(2)
+    expect(readHere(onB?.id ?? "", written)).toHaveLength(2)
+    expect(elsewhere(written, new Set([onA.id]))).toEqual([])
+  })
+
+  it("is read apart where the session was copied home before under another id", async () => {
+    const a = phone("a")
+    const b = phone("b")
+    a.own.push(made("ay"))
+    // As a build before C2875 copied it.
+    const { id: minted } = await web.create({
+      id: newSessionId(),
+      name: "ay",
+      activities: [],
+      scenes: [],
+      layoutMode: "basic",
+      createdAt: a.own[0].createdAt,
+    })
+    a.storage.setItem(
+      RECEIPT_KEY,
+      JSON.stringify({ [a.own[0].id]: [{ remoteId: minted, complete: true }] })
+    )
+    await a.send()
+    await b.read()
+    // Not copied again: one session on home, and on each phone.
+    expect(await web.list()).toHaveLength(1)
+    expect(b.sees()).toEqual(["ay"])
+    const fromB = about(b.view().sessions.at(0))
+    expect(elsewhere([fromB], new Set([a.own[0].id]))).toEqual([fromB])
+    const fromA = about(a.own[0])
+    expect(elsewhere([fromA], new Set([minted]))).toEqual([fromA])
+  })
+})
 
 describe("HS3: a session one phone finished shows on the other", () => {
   it("shows both phones' on both, each once, newest first, and keeps neither's own twice", async () => {
@@ -398,32 +453,51 @@ describe("HS3: a session one phone finished shows on the other", () => {
 
   it("shows a session home holds twice once", async () => {
     const b = phone("b")
-    await copySessionsTo([made("ay")], web, inMemoryStorage())
-    await copySessionsTo([made("ay")], web, inMemoryStorage())
+    // Copied again under another id, as a phone that lost its receipt was
+    // before a copy kept the session's own (C2875).
+    const again = (session: SessionRecord): Promise<unknown> =>
+      copySessionsTo(
+        [{ ...session, id: newSessionId() }],
+        web,
+        inMemoryStorage()
+      )
+    await again(made("ay"))
+    await again(made("ay"))
     expect(await web.list()).toHaveLength(2)
     // One not finished, whichever home lists last, hides neither.
     for (const status of ["paused", "completed"] as const)
-      await copySessionsTo([made("bee", 2, status)], web, inMemoryStorage())
+      await again(made("bee", 2, status))
     for (const status of ["completed", "paused"] as const)
-      await copySessionsTo([made("sea", 3, status)], web, inMemoryStorage())
+      await again(made("sea", 3, status))
     await b.read()
     expect(b.sees()).toEqual(["ay", "bee", "sea"])
   })
 
+  it("makes no second copy from a phone that lost its receipt (C2875)", async () => {
+    await copySessionsTo([made("ay")], web, inMemoryStorage())
+    await copySessionsTo([made("ay")], web, inMemoryStorage())
+    expect(await web.list()).toHaveLength(1)
+  })
+
   /**
-   * B set up from A's backup, so with A's id for a session both finished and
-   * A's record of the copy it sent: home keeps both finishes (SCF1,
-   * `tenant/sessions-copy`), each under an id of home's.
+   * B set up from A's backup, so with A's id for a session both finished,
+   * and each sent before a copy kept that id (C2875): home keeps both
+   * finishes (SCF1, `tenant/sessions-copy`), each under an id of home's.
    */
   const finishedTwice = async (): Promise<{ a: Phone; b: Phone }> => {
     const [a, b] = [phone("a"), phone("b")]
     a.own.push(made("ay", 1))
     b.own.push(finishedAt(made("ay", 1), 40))
-    await a.send()
-    const receipt = a.storage.getItem(RECEIPT_KEY)
-    expect(receipt).not.toBeNull()
-    b.storage.setItem(RECEIPT_KEY, receipt ?? "")
-    await b.send()
+    for (const p of [a, b]) {
+      const id = newSessionId()
+      const [own] = p.own
+      await copySessionsTo([{ ...own, id }], web, inMemoryStorage())
+      p.storage.setItem(
+        RECEIPT_KEY,
+        JSON.stringify({ [own.id]: [{ remoteId: id, complete: true }] })
+      )
+      await p.send()
+    }
     expect(await web.list()).toHaveLength(2)
     return { a, b }
   }
@@ -463,7 +537,7 @@ describe("HS3: a session one phone finished shows on the other", () => {
     expect(a.own).toHaveLength(1)
     // The other's reaching home later brings this one's back beside it.
     await copySessionsTo(
-      [finishedAt(made("ay", 1), 40)],
+      [{ ...finishedAt(made("ay", 1), 40), id: newSessionId() }],
       web,
       inMemoryStorage()
     )
@@ -472,19 +546,11 @@ describe("HS3: a session one phone finished shows on the other", () => {
   })
 
   it("shows a phone its own of two finishes home keeps, where the other's is under its own id", async () => {
-    // As #4231 copies: under the session's own id where home hasn't it yet.
     const [a, b, c] = [phone("a"), phone("b"), phone("c")]
     a.own.push(made("ay", 1))
     b.own.push(finishedAt(made("ay", 1), 40))
     const { id } = made("ay", 1)
-    if (!isSessionId(id)) throw new Error("no store takes this id")
-    await runTransfer(
-      { create: a.own, finish: [], alreadyThere: 0 },
-      web,
-      a.storage,
-      () => true,
-      () => id
-    )
+    await a.send()
     await b.send()
     expect((await web.list()).filter((s) => s.id === id)).toHaveLength(1)
     for (const p of [a, b, c]) await p.read()
@@ -496,10 +562,13 @@ describe("HS3: a session one phone finished shows on the other", () => {
   })
 
   it("shows the other phone's finish beside this one's session not finished yet", async () => {
-    const [a, b] = [phone("a"), phone("b")]
+    const a = phone("a")
     a.own.push(made("ay", 1, "paused"))
-    b.own.push(made("ay", 1))
-    await b.send()
+    await copySessionsTo(
+      [{ ...made("ay", 1), id: newSessionId() }],
+      web,
+      inMemoryStorage()
+    )
     await a.read()
     expect(
       a

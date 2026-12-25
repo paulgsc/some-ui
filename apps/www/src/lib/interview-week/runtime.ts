@@ -50,7 +50,7 @@ import { cell } from "@/lib/cell"
 import type { Cue, CueEvent } from "./cue"
 import { NO_CUE, stepCue } from "./cue"
 import type { Ladder, Rung } from "./ladder"
-import { ask, firsts, linesOf, markRung, takesFor, withRungs } from "./ladder"
+import { ask, linesOf, markRung, takesFor, withRungs } from "./ladder"
 import type { InterviewAtHome, InterviewKind, InterviewSent } from "./spec"
 import { cardOf, interviewMachine, isClosed, takeLine } from "./spec"
 import type { HeldInterview } from "./store"
@@ -60,6 +60,15 @@ import {
   interviewLadder,
   interviewSent,
 } from "./store"
+
+/**
+ * How long before the deadline a page stops holding its take (IW20): what
+ * home has by then is what counts, so nothing waits on a page being left.
+ */
+const HOLD_ENDS_BEFORE_MS = 10 * 60_000
+
+/** How often a page holding a take looks whether the deadline is that near. */
+const HOLD_LOOK_MS = 60_000
 
 export type InterviewWeekPorts = {
   /** The week to play: the one this phone holds that is open now. */
@@ -79,6 +88,11 @@ export type InterviewWeekPorts = {
    * reads only what the link remembers.
    */
   readonly homeSent?: (week: string) => Promise<HomeSent>
+  /**
+   * Told the item whose page is on screen, null for none: a take kept there
+   * waits until the page is left, so it can still be deleted (IW20).
+   */
+  readonly onShown?: (item: string | null) => void
   /** Milliseconds since the epoch. */
   readonly now: () => number
   readonly newId: () => string
@@ -99,7 +113,7 @@ export type InterviewWeekRun = {
   ) => (intent: BundleIntent<InterviewKind>) => void
   /** A page shows `item` while it is up. Returns the page's leaving. */
   readonly focus: (item: string) => () => void
-  /** The rungs takes were said on, and each question's first take. */
+  /** The rungs takes were said on. */
   readonly ladder: Readable<Ladder>
   /** What home holds of the week and what this phone last sent. */
   readonly atHome: Readable<InterviewAtHome>
@@ -112,6 +126,8 @@ export type InterviewWeekRun = {
   readonly pace: Readable<number>
   /** The band's Slower / Faster: a step of the pace, kept on this phone. */
   readonly setPace: (to: "slower" | "faster") => void
+  /** With no page showing: lets go home what the week still has waiting (IW20). */
+  readonly catchUp: () => void
   /** The screen is showing. Returns the detach. */
   readonly attach: () => () => void
 }
@@ -123,10 +139,17 @@ export function createInterviewWeek(
   const machine = interviewMachine(week)
   const sends = interviewSent(ports.storage)
   const kept = interviewLadder(ports.storage, week.id)
+  /** The item whose page is up, and whether the app is out of sight. */
+  let focused: string | null = null
+  let away = false
+  const shown = (): string | null =>
+    away || ports.now() > Date.parse(week.due) - HOLD_ENDS_BEFORE_MS
+      ? null
+      : focused
   // What this phone last kept, which the ladder on screen can run ahead of.
   let written = kept.read()
   const ladder = cell(written)
-  const bundle = bundleRuntime(machine, {
+  const bundle: BundleRuntime<InterviewKind> = bundleRuntime(machine, {
     takes: ports.takes,
     drafts: interviewDrafts(ports.storage, week.id),
     // A send is kept with the rung each answer's take was said on (IW8);
@@ -136,7 +159,17 @@ export function createInterviewWeek(
       keep: (change) =>
         sends.keep((before) =>
           change(before).map((sent) =>
-            before.includes(sent) ? sent : withRungs(sent, ladder.getSnapshot())
+            before.includes(sent)
+              ? sent
+              : withRungs(
+                  sent,
+                  // The take it goes with may not be marked yet (`climb`).
+                  markRung(
+                    ladder.getSnapshot(),
+                    bundle.getSnapshot().takes,
+                    week.id
+                  )
+                )
           )
         ),
     },
@@ -145,6 +178,25 @@ export function createInterviewWeek(
     now: ports.now,
     newId: ports.newId,
     onVisibility: ports.onVisibility,
+    // Only the take of the page that is up: another of this week's, kept as
+    // its page went, goes.
+    holds: () => {
+      const item = shown()
+      // A question's first take is never held: the cold first try always goes
+      // home (the owner, C560).
+      return (
+        item !== null &&
+        !machine.isKeptFirst(bundle.getSnapshot(), item) &&
+        bundle
+          .getSnapshot()
+          .takes.every(
+            ({ waits, answers }) =>
+              waits !== true ||
+              answers === takeLine(week.id, item) ||
+              !answers.startsWith(takeLine(week.id, ""))
+          )
+      )
+    },
   })
 
   // What home's own record said this opening (RR30).
@@ -191,8 +243,15 @@ export function createInterviewWeek(
       totalOf(linesOf(week, item)),
     ])
   )
-  /** Moves the band on what the recorder last measured. */
+  let recording = false
+  /**
+   * Moves the band on what the recorder last measured; and as a take starts,
+   * the one it is said over goes (IW20): both are kept.
+   */
   const listen = (): void => {
+    const was = recording
+    recording = pattern.getSnapshot().take.kind === "recording"
+    if (recording && !was) bundle.sendWaiting()
     prompter.set(
       stepPrompter(
         prompter.getSnapshot(),
@@ -214,8 +273,6 @@ export function createInterviewWeek(
     }
   }
 
-  const questions = week.questions.map(({ id }) => id)
-  let releasing = false
   /** Keeps `next` as the week's ladder; false when this phone couldn't. */
   const keep = (next: Ladder): boolean => {
     if (next === written) return true
@@ -224,24 +281,9 @@ export function createInterviewWeek(
     ladder.set(next)
     return true
   }
-  /** Marks a take kept since it was asked for, and lets each question's first go home. */
+  /** Marks a take kept since it was asked for with its rung. */
   const climb = (): void => {
-    const { takes, at } = bundle.getSnapshot()
-    const marked = markRung(ladder.getSnapshot(), takes, week.id)
-    const first = firsts(marked, takes, week.id, questions)
-    // The marks are kept before any take goes, so none is let go twice;
-    // one not kept is asked again on the next change.
-    if (!keep(first.ladder)) return
-    // Letting go publishes the takes again, which calls this again: a take
-    // that didn't go waits for the next change, not this one's echo.
-    if (first.release.length > 0 && !isClosed(week, at) && !releasing) {
-      releasing = true
-      try {
-        ports.takes.release(first.release)
-      } finally {
-        releasing = false
-      }
-    }
+    keep(markRung(ladder.getSnapshot(), bundle.getSnapshot().takes, week.id))
   }
 
   const forward = (
@@ -290,7 +332,19 @@ export function createInterviewWeek(
     forward(intent, null)
   }
 
-  let focused: string | null = null
+  /** The page on screen changed, or the app came or went: with none, what waited goes. */
+  let stopLooking: (() => void) | null = null
+  const looked = (): void => {
+    const now = shown()
+    ports.onShown?.(now)
+    if (now !== null) {
+      stopLooking ??= ports.every(HOLD_LOOK_MS, looked)
+      return
+    }
+    stopLooking?.()
+    stopLooking = null
+    bundle.sendWaiting()
+  }
   /** A page left while its take was under way: back once the take ends. */
   let leaving = false
   const settleFocus = (): void => {
@@ -302,10 +356,12 @@ export function createInterviewWeek(
   const focus = (item: string): (() => void) => {
     focused = item
     leaving = false
+    looked()
     showCard(item)
     return (): void => {
       if (focused !== item) return
       focused = null
+      looked()
       moveCue({ type: "cancel" })
       leaving = true
       if (bundle.getSnapshot().busy) bundle.dispatch({ type: "tap", item })
@@ -331,6 +387,10 @@ export function createInterviewWeek(
       pace.set(next)
       paces.write(next)
     },
+    catchUp(): void {
+      bundle.catchUp()
+      climb()
+    },
     attach(): () => void {
       const detach = bundle.attach()
       const stopListening = pattern.subscribe(listen)
@@ -339,7 +399,11 @@ export function createInterviewWeek(
       const stopHome = bundle.subscribe(lookHome)
       const stopClimb = bundle.subscribe(climb)
       const stopFocus = bundle.subscribe(settleFocus)
-      const stopHeld = ports.onHomeHolds(lookHome)
+      const stopHeld = ports.onHomeHolds(() => {
+        // Home's sync may have joined another phone's answers (#4228).
+        bundle.refresh()
+        lookHome()
+      })
       // A closed week reads home's own record once each opening (RR30).
       if (
         ports.homeSent !== undefined &&
@@ -352,12 +416,17 @@ export function createInterviewWeek(
       }
       const stopSeen = ports.onVisibility((hidden) => {
         if (hidden) moveCue({ type: "cancel" })
+        away = hidden
+        looked()
       })
       return (): void => {
         moveCue({ type: "cancel" })
         stopListening()
         prompter.set(stepPrompter(prompter.getSnapshot(), { type: "ended" }))
         stopSeen()
+        stopLooking?.()
+        stopLooking = null
+        ports.onShown?.(null)
         stopHeld()
         stopFocus()
         stopClimb()

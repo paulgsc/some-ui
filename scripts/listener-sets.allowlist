@@ -48,8 +48,7 @@
 1 apps/www/src/lib/my-data/runtime.ts
 1 apps/www/src/lib/pull-refresh/refreshers.ts
 1 apps/www/src/lib/pull-refresh/runtime.ts
-2 apps/www/src/lib/reflection-voice/index.ts
-1 apps/www/src/lib/reflection-voice/runtime.ts
+1 apps/www/src/lib/reflection-voice/index.ts
 1 apps/www/src/lib/renders/again/runtime.ts
 1 apps/www/src/lib/resume-build/index.ts
 1 apps/www/src/lib/rust-rounds/index.ts
@@ -57,7 +56,6 @@
 1 apps/www/src/lib/scene-voice/runtime.ts
 1 apps/www/src/lib/session-reflection/index.ts
 1 apps/www/src/lib/session-stop/runtime.ts
-1 apps/www/src/lib/shelf-client/index.ts
 1 apps/www/src/lib/shop-home/outbox.ts
 1 apps/www/src/lib/take-about/index.ts
 1 apps/www/src/lib/take-conveyor/runtime.ts

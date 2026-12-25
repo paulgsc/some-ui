@@ -18,7 +18,7 @@ on:
         description: "True if the dependency set the license audit reads may have changed"
         value: ${{ jobs.detect.outputs.lockfile }}
       e2e:
-        description: "JSON list of the node-e2e steps whose files changed"
+        description: "JSON list of the e2e suites whose files changed (node-e2e's steps, node-motion)"
         value: ${{ jobs.detect.outputs.e2e }}
 jobs:
   detect:
@@ -91,9 +91,11 @@ jobs:
               # the release tests) or the root tsconfig.json typechecks.
               - 'scripts/**/*.{ts,mjs}'
               - 'scripts/release/**'
-              # The image the weekly call's frame is measured in (CF1): a
-              # re-pinned base can change the face it draws.
-              - 'infra/render/Dockerfile'
+              # A script and an image a test reads (ORD1,
+              # packages/eslint/src/outside-readers.ts); and a re-pinned base
+              # can change the face the weekly call's frame is drawn in (CF1).
+              - 'scripts/bucket-prune.sh'
+              - 'infra/render/**'
             # What render-docker-release.yml publishes the image on (its
             # `on.push.paths`: keep the two in step), so a pull request builds
             # the image's stage whenever merging it would rebuild the image.
@@ -122,7 +124,8 @@ jobs:
               - 'flake.lock'
               - 'nix/**'
 
-      # One filter per node-e2e step in pr.yml, each the files that step's
+      # One filter per node-e2e step in pr.yml, and `motion` for its
+      # node-motion job, each the files that step's
       # suite builds from or measures. `some-with-excludes`, unlike the step
       # above, so a `!` pattern takes files away: a unit test (`*.test.*`) is
       # never bundled into a page ui-fit measures. A `__tests__/` helper can
@@ -153,6 +156,8 @@ jobs:
             ui_fit:
               - 'packages/ui/**'
               - 'packages/some-content-registry/**'
+              # The word sets stays-put-topik.spec.ts reads (ORD1).
+              - 'packages/some-content/prompts/read-aloud-generator/sets/**'
               - 'packages/some-styles/**'
               - 'packages/video-render/src/call*.ts'
               - 'packages/video-render/src/essay*.ts'
@@ -209,6 +214,8 @@ jobs:
               - 'apps/www/src/routes/_dashboard.tsx'
               - 'apps/www/src/routes/_dashboard/sessions/new.tsx'
               - 'packages/react-hooks/src/lib/use-fitted-page/**'
+              - 'packages/react-hooks/src/lib/use-show-on-scroll-up/**'
+              - 'packages/ui/shared/src/components/ui/bottom-tab-bar/**'
               - 'apps/www/tests/composer/**'
               - 'apps/www/playwright.config.ts'
             record:

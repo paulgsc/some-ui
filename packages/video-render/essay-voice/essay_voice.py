@@ -3,7 +3,7 @@
 The Python half of `pnpm --filter www record:explainer`
 (`apps/www/tests/record/explainer.ts`), which owns the cast, the policy and
 the order of the steps and passes every value here; this file decides none of
-them. Two commands:
+them. Three commands:
 
 - `reference`: read the cast from Drive (`podcast/reference/cast.json`,
   `podcast.cast/1`) with the service account in `DRIVE_SA_KEY_B64` (read
@@ -15,6 +15,8 @@ them. Two commands:
   from the reference), then hear it with faster-whisper, writing `<id>.wav`
   and `<id>.heard.json` beside each other. A line already said with the same
   words, voice, reference, seed and hearing model is kept, so a reworded line is the only one said again.
+- `hear`: hear each of the owner's takes the script plays (`<name>.m4a`) with
+  faster-whisper, writing `<name>.heard.json`; one unchanged since it was heard is kept.
 
 Everything it writes goes under the folders it is given, which the entry
 point holds outside the checkout: the owner's voice never reaches the repo.
@@ -138,7 +140,7 @@ def reference(args: argparse.Namespace) -> None:
 
 
 def heard_words(model, wav: Path) -> list[dict]:
-    """faster-whisper's words for one line. The library's own loader fails in
+    """faster-whisper's words for one line or take. The library's own loader fails in
     the container, so ffmpeg decodes to 16 kHz s16le and the model is given the
     samples."""
     import numpy as np
@@ -225,6 +227,27 @@ def lines(args: argparse.Namespace) -> None:
         print(f"said {line['id']} ({line['voice']}): {' '.join(w['text'] for w in words)}")
 
 
+def hear(args: argparse.Namespace) -> None:
+    """Each of the owner's takes heard, its words timed into it."""
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    model = None
+    for name in args.names.split(","):
+        take = Path(args.takes) / f"{name}.m4a"
+        key = {"md5": hashlib.md5(take.read_bytes()).hexdigest(), "whisper": args.whisper}
+        heard = out / f"{name}.heard.json"
+        if heard.exists() and json.loads(heard.read_text()).get("key") == key:
+            print(f"hearing kept: {name}")
+            continue
+        if model is None:
+            from faster_whisper import WhisperModel
+
+            model = WhisperModel(args.whisper, device="cpu", compute_type="int8")
+        words = heard_words(model, take)
+        heard.write_text(json.dumps({"key": key, "words": words}) + "\n")
+        print(f"heard {name}: {' '.join(w['text'] for w in words)}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -238,8 +261,13 @@ def main() -> None:
     said.add_argument("--reference")
     said.add_argument("--seed", type=int, required=True)
     said.add_argument("--whisper", required=True)
+    takes = sub.add_parser("hear")
+    takes.add_argument("--takes", required=True)
+    takes.add_argument("--names", required=True)
+    takes.add_argument("--out", required=True)
+    takes.add_argument("--whisper", required=True)
     args = parser.parse_args()
-    {"reference": reference, "lines": lines}[args.command](args)
+    {"reference": reference, "lines": lines, "hear": hear}[args.command](args)
 
 
 if __name__ == "__main__":

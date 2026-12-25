@@ -22,6 +22,8 @@ import type { StoredBite } from "@game-week/lib/ports"
 import { INITIAL_PREFS } from "@game-week/lib/ports"
 import { BITES_WAITING_MS_MAX } from "@game-week/lib/room"
 import { atLimitLine, NOTICES } from "@game-week/lib/words"
+import type { TakeKept } from "@some-ui/voice-capture"
+import { placeOfTake } from "@some-ui/voice-capture"
 import { describe, expect, it } from "vitest"
 
 import { FEED, here, KICKOFF, run, T0, take } from "./fixture"
@@ -326,11 +328,31 @@ describe("keeping a bite (GW3, GW4)", () => {
         row: {
           take: { id: "b1", durationMs: 4_000, kept: { place: "going" } },
           canPlay: true,
+          unplayable: false,
         },
         about: "Q3 8:42 · Third and long",
-        unplayable: false,
       },
     ])
+    // Each is said to be where home's word and its sound here make it (#4348).
+    const said = (word: TakeKept, here: boolean | null = true): unknown => {
+      const row = biteView(kept, () => ({ kept: word, here })).recent[0]?.row
+      return [
+        row === undefined ? null : placeOfTake(row.take)?.at,
+        row?.canPlay,
+      ]
+    }
+    expect(said({ place: "refused" })).toEqual(["phone", true])
+    expect(said({ place: "phone" })).toEqual(["phone", true])
+    expect(said({ place: "unknown" })).toEqual(["checking", true])
+    // Home has it, though the store hasn't noted so yet.
+    expect(said({ place: "home", since: null })).toEqual(["both", true])
+    // Not read yet whether its sound is still here.
+    expect(said({ place: "home", since: null }, null)).toEqual([
+      "checking",
+      true,
+    ])
+    // Its recording is on neither.
+    expect(said({ place: "phone" }, false)).toEqual(["gone", false])
     const asked = step(kept, { type: "play", id: "b1" })
     expect(asked.effects).toEqual([{ type: "loadAudio", id: "b1", play: 1 }])
     const playing = step(asked.state, {

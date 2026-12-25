@@ -1,0 +1,26 @@
+{
+  "id": "C2926",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/sittings-let-go.ts",
+    "some-ui:apps/www/src/lib/home-link/leave-on-answer.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/play/store.ts",
+    "some-ui:apps/www/src/lib/home-link/kinds.ts"
+  ],
+  "chose": "How C2922 reads for the sittings of Rust Rounds' cards. One leaves the phone's log once home, asked again in that very run, has given back that very version of it, at the app's next start or as home's word comes, and never in the launch it was played in, since a card may still be added to it. It waits, too, until its recordings have left for home and until the phone holds home's answer saying when each of its cards was played, so no card turns from played to not known by its leaving. From the first start with this build the whole backlog goes, twenty a run and after anything home lacks, so a slow link doesn't hold up something new; a run cut short goes on from where it stopped. A phone put back from its own older backup may have less of a sitting than home: that goes too, since home has all there is in it, and the cards it lacked stay unread on that phone until its copy of home's is read afresh. The newest stay readable on the phone away from home, up to the 512 KiB its copy of home's has (C2852), this phone's own beside other phones'. Older ones are at home alone, and the tutor's page says its copy lacks some, as far as C2925's way of telling goes: one with no note or paste, each of its cards played again since, isn't told apart. A phone unpaired after some have left, or paired with another home, says some of what was played is at the home it had, and calls no card new for that; paired again with the home they left for, it knows them, at the latest once Rust Rounds has read that home's list. A home put back from an older copy before a sitting leaves has it again first. Should home be put back from a backup older than a sitting, or than its last cards, after it left, the phone that sent it sends it again when home's list lacks it or lists an earlier version, as Rust Rounds opens. Only what its log or its copy still holds can come back: not what the copy had no room for, nor anything once the phone is paired anew, nor a sitting made on another phone, which is that phone's to send. If that phone is gone, its sittings stay readable here while the copy has them, and home stays without them.",
+  "options": [
+    "Once home holds it and the phone has the answer it needs in its place, the newest kept in the copy (chosen)",
+    "The moment home holds it, so a card could read as not known until home is next read",
+    "On what home once said it holds, without asking again, so one a restored home has lost could leave the phone that still had it",
+    "Only past a number of sittings, which keeps what home holds on the phone for longer than the owner asked",
+    "A copy of its own for this phone's last few, a second bound to keep"
+  ],
+  "gray": "The owner said what is home isn't kept on the phone but for the last few. They didn't say when it goes, how many are the last few, or what a card says of a play that is only at home; each is something they would see on the cards or in a tutor's copy.",
+  "undo": "Have leaveSittings ask for and let go of nothing, and record a call that moves this one. What left is read back from home as Rust Rounds opens, as far as the copy has room; home keeps every one.",
+  "refs": [
+    "#4277",
+    "#4276",
+    "#4050"
+  ]
+}

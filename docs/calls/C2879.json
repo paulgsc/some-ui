@@ -1,0 +1,19 @@
+{
+  "id": "C2879",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/kinds.ts"
+  ],
+  "chose": "Three things the phone sends home are never read back: what is noted beside a LeetType spoken answer, an error pasted into a Rust Rounds week, and the words of an ask for the routine. No phone screen lists any of them, and the owner's yes to reading back reflections and soundbite notes does not reach the asks' words. Of an ask, home says only when the newest was made.",
+  "options": [
+    "Declare them never read back, with why (chosen)",
+    "Read each back into a copy no screen opens",
+    "Build a screen for each first"
+  ],
+  "gray": "#4050 names these kinds as HS5's to rule on, and leaves each to be read back or not by whether a screen shows it.",
+  "undo": "Record a call that moves this one once a screen shows one: give home a route for it and change its `read` or `stays` in kinds.ts.",
+  "refs": [
+    "#4050"
+  ]
+}

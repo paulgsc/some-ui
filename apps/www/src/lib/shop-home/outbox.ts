@@ -4,8 +4,9 @@
  * Practice lane's drain sends again (`lib/home-link/hunches`). Home keeps a
  * miss once per hunch however often it is sent, so a hunch is let go only
  * once home has answered it, hit or kept. One home refused (its words out
- * of home's bounds) is set aside: kept here, and not sent again. Nothing
- * here sends. Phone-only.
+ * of home's bounds) is set aside: kept here, and not sent again until home is
+ * another version (RFA1, `lib/home-link/sent`). Nothing here sends.
+ * Phone-only.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import {
@@ -25,14 +26,18 @@ export type PendingHunch = {
   readonly words: string
   /** When it was kept, as ISO 8601. */
   readonly at: string
-  /** Home refused it: kept, and not sent again. */
+  /** Home refused it: kept, and not sent again until home changes. */
   readonly refused?: true
+  /** The version of home that refused it, where one was heard. */
+  readonly by?: string
 }
 
 function isPending(value: unknown): value is PendingHunch {
   if (typeof value !== "object" || value === null) return false
   const refused: unknown = Reflect.get(value, "refused")
+  const by: unknown = Reflect.get(value, "by")
   return (
+    (by === undefined || typeof by === "string") &&
     (refused === undefined || refused === true) &&
     ["hunch", "words", "at"].every(
       (key) => typeof Reflect.get(value, key) === "string"
@@ -46,6 +51,8 @@ export type HunchOutbox = {
    * when home refused it before.
    */
   keep: (words: string, hunch: string) => boolean
+  /** Those set aside, by name. */
+  refused: () => Array<string>
   /** Every hunch kept, oldest first, set aside or not. */
   kept: () => Array<PendingHunch>
   /** The hunches to send home: those not set aside. */
@@ -58,6 +65,8 @@ export type HunchOutbox = {
     answered: ReadonlySet<string>,
     refused: ReadonlySet<string>
   ) => void
+  /** Home said which version it runs: what another refused goes again. */
+  homeIs: (version: string) => void
   subscribe: (listener: () => void) => () => void
 }
 
@@ -68,6 +77,12 @@ export function createHunchOutbox(ports: {
   storage: () => KeyedStorage | null
   now: () => Date
 }): HunchOutbox {
+  /** The version of home last heard, this page load; null before one. */
+  let home: string | null = null
+  /** Set aside: home refused it, and hasn't been heard to change since. */
+  const isAside = (pending: PendingHunch): boolean => {
+    return pending.refused === true && (home === null || pending.by === home)
+  }
   const listeners = new Set<() => void>()
   const read = (): Array<PendingHunch> =>
     openKept(ports.storage(), KEY, items, []).value
@@ -90,11 +105,15 @@ export function createHunchOutbox(ports: {
       const kept = read()
       const held = kept.find((pending) => pending.hunch === hunch)
       // One set aside is never sent again: not kept for home.
-      if (held !== undefined) return held.refused !== true
+      if (held !== undefined) return !isAside(held)
       return write([...kept, { hunch, words, at: ports.now().toISOString() }])
     },
+    refused: () =>
+      read()
+        .filter(isAside)
+        .map((pending) => pending.hunch),
     kept: read,
-    going: () => read().filter((pending) => pending.refused !== true),
+    going: () => read().filter((pending) => !isAside(pending)),
     answered(answered, refused): void {
       if (answered.size + refused.size === 0) return
       write(
@@ -102,10 +121,20 @@ export function createHunchOutbox(ports: {
           .filter((pending) => !answered.has(pending.hunch))
           .map((pending) =>
             refused.has(pending.hunch)
-              ? { ...pending, refused: true as const }
+              ? {
+                  ...pending,
+                  refused: true as const,
+                  ...(home === null ? {} : { by: home }),
+                }
               : pending
           )
       )
+    },
+    homeIs(version): void {
+      const before = read().filter(isAside).length
+      home = version
+      if (read().filter(isAside).length === before) return
+      for (const listener of listeners) listener()
     },
     subscribe(listener): () => void {
       listeners.add(listener)

@@ -9,9 +9,8 @@
  * its hold has run out, the store notes it on its way (`went`, `wentAt`),
  * and it is the voice lane's to copy for home (`lib/home-link/voice-copy`)
  * and on its way for good: what the device's clock does after that
- * changes nothing (GWB25, #3726). This is the record's: a bite held by the
- * store to try again, never offered home, still reads its hold off the
- * clock. Once home holds it, the record says since
+ * changes nothing (GWB25, #3726). A bite held by the
+ * store to try again is noted likewise, in memory (GWB30). Once home holds it, the record says since
  * when (`homeSince`), and `./runtime` lets its audio go.
  */
 import type { Salvaged } from "@some-ui/core-utils"
@@ -44,6 +43,22 @@ export type Refusal = "unknown" | "on-its-way"
 /** Whether `bite` is on its way home: noted so, or held by home. */
 export function isReady(bite: StoredBite): boolean {
   return bite.wentAt !== undefined || bite.homeSince !== undefined
+}
+
+/**
+ * Whether `a` is a later copy of the bite `b` is one of: held by home, else
+ * answered since, else on its way. An answer is refused once a bite is on its
+ * way, so a later answer was said before any copy without it went.
+ */
+export function isLater(a: StoredBite, b: StoredBite): boolean {
+  const ranks = [a, b].map((bite) => [
+    bite.homeSince === undefined ? 0 : 1,
+    bite.amendedAt ?? 0,
+    isReady(bite) ? 1 : 0,
+  ])
+  const [mine = [], theirs = []] = ranks
+  const at = mine.findIndex((rank, n) => rank !== theirs[n])
+  return at !== -1 && (mine[at] ?? 0) > (theirs[at] ?? 0)
 }
 
 /** Whether `bite`'s hold has run out by `now`, and it is not yet noted on its way. */
@@ -109,7 +124,13 @@ function stepOnce(
     case "amended": {
       return bites.map((b) =>
         b === bite
-          ? { ...b, fields: event.fields, holdUntil: event.holdUntil }
+          ? {
+              ...b,
+              fields: event.fields,
+              holdUntil: event.holdUntil,
+              // Later than the last, whatever the clock did between.
+              amendedAt: Math.max(now, (b.amendedAt ?? 0) + 1),
+            }
           : b
       )
     }
@@ -135,7 +156,7 @@ function isFields(value: unknown): value is Record<string, string> {
   return isRecord(value) && Object.values(value).every(isString)
 }
 
-function isBite(value: unknown): value is StoredBite {
+export function isBite(value: unknown): value is StoredBite {
   return (
     isRecord(value) &&
     isString(value.id) &&
@@ -146,7 +167,8 @@ function isBite(value: unknown): value is StoredBite {
     isFields(value.fields) &&
     isNumber(value.holdUntil) &&
     (value.homeSince === undefined || isNumber(value.homeSince)) &&
-    (value.wentAt === undefined || isNumber(value.wentAt))
+    (value.wentAt === undefined || isNumber(value.wentAt)) &&
+    (value.amendedAt === undefined || isNumber(value.amendedAt))
   )
 }
 

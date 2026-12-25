@@ -19,7 +19,7 @@
  * skipped locally and fails under CI.
  */
 
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises"
+import { copyFile, mkdir, mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { sampleWeek } from "@video-render/__tests__/sample-week"
@@ -32,11 +32,12 @@ import {
 } from "@video-render/call"
 import type { CallWeek } from "@video-render/call"
 import { nodePorts, readSeries } from "@video-render/node"
+import { OCT_30_WEEK, PINNED_LIMIT_MS, readPinned } from "@video-render/pinned"
 import { render } from "@video-render/render"
 import type { BurnInRequest, Compositions, Ports } from "@video-render/render"
 import type { Series } from "@video-render/series"
 import { stillFile } from "@video-render/stills"
-import { make } from "@video-render/testing"
+import { allEnded, make } from "@video-render/testing"
 import { TRANSITION_MS } from "@video-render/vocabulary"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
@@ -56,25 +57,17 @@ const NOISE = 8
 const TAKES_MS = [300, 2_100, 900, 600] as const
 const takeMs = (i: number): number => TAKES_MS[i % TAKES_MS.length] ?? 600
 
-const OCT_30 =
-  "https://raw.githubusercontent.com/paulgsc/testing/aecb9131591e1ee443f34caff32ae564af569844/call/2026-10-30.json"
-
 let root = ""
 let oct30: CallWeek | null = null
 
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "call-video-"))
-  try {
-    const response = await fetch(OCT_30)
-    if (!response.ok) throw new Error(`${OCT_30}: ${String(response.status)}`)
-    const parsed = parseCallWeek(await response.json())
-    if (!parsed.ok) throw new Error(parsed.problems.join("; "))
-    oct30 = parsed.value
-  } catch (error) {
-    // Under CI an unread week is a failure, never a skip that proved nothing.
-    if (process.env["CI"]) throw error
-  }
-}, 60_000)
+  const raw = await readPinned(OCT_30_WEEK)
+  if (raw === null) return
+  const parsed = parseCallWeek(raw)
+  if (!parsed.ok) throw new Error(parsed.problems.join("; "))
+  oct30 = parsed.value
+}, PINNED_LIMIT_MS)
 
 afterAll(async () => {
   if (root) await rm(root, { recursive: true, force: true })
@@ -87,6 +80,21 @@ type Hold = { readonly id: string; readonly from: number; readonly to: number }
  * frame of `shape`: the series' own, its picture filling the frame.
  */
 type Rendered = { frames: Buffer; holds: ReadonlyArray<Hold> }
+
+/**
+ * Each still and take, by its file's name in `root`: drawn once and copied
+ * to each render that needs it. The renders ask for 248 and 62 of them
+ * differ; starting an ffmpeg is most of what drawing one costs.
+ */
+const inputs = new Map<string, Promise<string>>()
+
+function input(name: string, args: ReadonlyArray<string>): Promise<string> {
+  const kept =
+    inputs.get(name) ??
+    make(nodePorts(root), [...args, name]).then(() => join(root, name))
+  inputs.set(name, kept)
+  return kept
+}
 
 /** Each render by its folder's name, so two tests of one render share it. */
 const rendered = new Map<string, Promise<Rendered>>()
@@ -124,24 +132,13 @@ async function renderNew(
   const dir = join(root, name)
   await mkdir(dir)
   const ports = nodePorts(dir)
-  for (const ms of TAKES_MS) {
-    await make(ports, [
-      "-f",
-      "lavfi",
-      "-i",
-      `sine=f=330:d=${ms / 1000}:r=48000`,
-      "-c:a",
-      "pcm_s16le",
-      `take-${ms}.wav`,
-    ])
-  }
   const scenes = callScenes(week)
   for (const [i, scene] of scenes.entries()) {
     const file = stillFile(i, scene.id)
     // A different dark field per scene, so the next scene's frame can't pass
     // for this one's.
     const hex = (16 + ((i * 7) % 64)).toString(16).padStart(2, "0")
-    await make(ports, [
+    const still = await input(`still-${W}x${H}-${hex}.png`, [
       "-f",
       "lavfi",
       "-i",
@@ -150,15 +147,18 @@ async function renderNew(
       `drawbox=x=${BORDER}:y=${BORDER}:w=${W - 2 * BORDER}:h=${H - 2 * BORDER}:color=0x${hex}${hex}${hex}:t=fill`,
       "-frames:v",
       "1",
-      `${file}.png`,
     ])
-    await make(ports, [
+    const ms = takeMs(i)
+    const take = await input(`take-${ms}.wav`, [
+      "-f",
+      "lavfi",
       "-i",
-      `take-${takeMs(i)}.wav`,
-      "-c",
-      "copy",
-      `${file}.wav`,
+      `sine=f=330:d=${ms / 1000}:r=48000`,
+      "-c:a",
+      "pcm_s16le",
     ])
+    await copyFile(still, join(dir, `${file}.png`))
+    await copyFile(take, join(dir, `${file}.wav`))
   }
   // Each take's words, spread over it, for its captions.
   const takes = scenes.map((s, i) => {
@@ -327,7 +327,8 @@ const band =
     return ran.ok
   }
 
-describe("a call's captions", () => {
+// The renders are apart, each in a folder of its own, so they run side by side.
+describe.concurrent("a call's captions", () => {
   it.each([
     ["16:9", WIDE],
     ["9:16", TALL],
@@ -336,11 +337,10 @@ describe("a call's captions", () => {
     async (name, shape) => {
       const sample = sampleWeek()
       const tag = name.replace(":", "x")
-      const plain = await renderWeek(sample, `plain-${tag}`, { shape })
-      const said = await renderWeek(sample, `said-${tag}`, {
-        captions: true,
-        shape,
-      })
+      const [plain, said] = await allEnded([
+        renderWeek(sample, `plain-${tag}`, { shape }),
+        renderWeek(sample, `said-${tag}`, { captions: true, shape }),
+      ])
       expect(said.frames.length).toBe(plain.frames.length)
       const { W, H } = shape
       const size = W * H
@@ -362,10 +362,11 @@ describe("a call's captions", () => {
   )
 })
 
-describe("a call's video (CV1)", () => {
+describe.concurrent("a call's video (CV1)", () => {
   it("shows each scene's whole still and holds it, for the sample week", async () => {
     const sample = sampleWeek()
-    const { frames, holds } = await renderWeek(sample, "sample")
+    // The same render the 16:9 captions case compares against.
+    const { frames, holds } = await renderWeek(sample, "plain-16x9")
     expect(holds).toHaveLength(callScenes(sample).length)
     expect(holds.flatMap((h) => problemsOf(frames, h))).toEqual([])
     expect(everyFrame(frames, holds)).toEqual([])

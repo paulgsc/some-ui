@@ -18,16 +18,16 @@
  * `import.meta.env.VITE_DEVICE_BACKEND === "true"`.
  */
 import type { JSX } from "react"
-import { formatSize } from "@some-ui/core-utils"
+import type { PlaceName } from "@some-ui/core-utils"
+import { formatSize, PLACE_WORDS, PLACES } from "@some-ui/core-utils"
 import { CardLink, CardLinkBody, FigureCard } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 import { Lock } from "lucide-react"
 import { hasAudience } from "@/lib/build-profile"
 import type { Overview, Page } from "@/lib/my-data"
-import { overviewOf, WHERE_ORDER } from "@/lib/my-data"
+import { overviewOf } from "@/lib/my-data"
 import { KEPT_WAYS } from "@/lib/my-data/kept-ways"
 import type { PhoneRead } from "@/lib/my-data/model"
-import { isOnHome } from "@/lib/my-data/model"
 import type { RecordKind, RecordReading } from "@/lib/my-data/record"
 import { RECORD_KINDS } from "@/lib/my-data/record"
 import {
@@ -41,12 +41,11 @@ import {
   MY_DATA,
   RECEIPTS,
   unreadLine,
-  WHERE_WORDS,
   WORD_SETS,
 } from "@/lib/my-data/words"
 import { PHONE_ROOM } from "@/lib/phone-room/words"
 import { KeptLink } from "./device-kept-link"
-import { GrowthLine, WHERE_FILL } from "./device-my-data-charts"
+import { GrowthLine, placeNameFill } from "./device-my-data-charts"
 import { Status, figureOf, Section, useMyData } from "./device-my-data-parts"
 import { recordingsLink } from "./device-recordings-link"
 
@@ -128,6 +127,16 @@ export const MyDataOverview = ({
   const phoneCounting = unread === null || unread.length > 0
   const counting =
     phoneCounting || (overview.home !== "read" && overview.home !== "unpaired")
+  // The three places a recording settles in, and any other with one there.
+  const shown = PLACES.filter(
+    (place) =>
+      ["home", "both", "phone"].includes(place) || overview.places[place] > 0
+  )
+  // One counted there is there; that none is takes both sides to say, for
+  // what is only on home, and this phone's for the rest.
+  const known = (place: PlaceName): boolean =>
+    overview.places[place] > 0 ||
+    (!phoneCounting && (place !== "home" || overview.homeBytes !== null))
   const most = Math.max(...overview.kinds.map((kind) => kind.bytes), 1)
   return (
     <div className="space-y-5">
@@ -148,7 +157,7 @@ export const MyDataOverview = ({
                   : formatSize(overview.homeBytes),
               label: MY_DATA.tiles.home,
             },
-            overview.where.home + overview.where.aside === 0
+            overview.homeCount === 0
           )}
         />
         <FigureCard
@@ -214,28 +223,42 @@ export const MyDataOverview = ({
       {overview.recordings === 0 ? null : (
         <Section title={MY_DATA.where.title}>
           <ul className="flex flex-col gap-2">
-            {WHERE_ORDER.map((place) => (
+            {shown.map((place) => (
               <li key={place}>
                 <FigureCard
                   Link={Link}
-                  dotClass={WHERE_FILL[place]}
+                  dotClass={placeNameFill(place)}
                   figure={figureOf(
                     { filter: null, picks: { place } },
                     {
-                      value: (
-                        isOnHome(place)
-                          ? overview.homeBytes === null
-                          : phoneCounting && overview.where[place] === 0
-                      )
-                        ? MY_DATA.unknown
-                        : String(overview.where[place]),
-                      label: WHERE_WORDS[place],
+                      value: known(place)
+                        ? String(overview.places[place])
+                        : MY_DATA.unknown,
+                      label: PLACE_WORDS[place],
+                      ...(place === "both" && overview.overstay > 0
+                        ? { line: MY_DATA.where.overstay(overview.overstay) }
+                        : {}),
                     },
-                    overview.where[place] === 0
+                    overview.places[place] === 0
                   )}
                 />
               </li>
             ))}
+            {overview.aside === 0 ? null : (
+              <li>
+                <FigureCard
+                  Link={Link}
+                  figure={figureOf(
+                    { filter: "aside" },
+                    {
+                      value: String(overview.aside),
+                      label: MY_DATA.where.aside,
+                      line: MY_DATA.where.asideLine,
+                    }
+                  )}
+                />
+              </li>
+            )}
           </ul>
         </Section>
       )}
@@ -271,7 +294,7 @@ export const DeviceMyData = (): JSX.Element => {
   return (
     <MyDataOverview
       // oxlint-disable-next-line react/purity -- the clock read at render on purpose; Oxlint's port counts `new Date()`, which eslint-plugin-react-hooks did not (C2193)
-      overview={overviewOf(state.home, state.phone?.notes ?? [], new Date())}
+      overview={overviewOf(state.home, state.phone, new Date())}
       record={state.home.kind === "read" ? state.home.record : undefined}
       unread={state.phone?.unread ?? null}
     />

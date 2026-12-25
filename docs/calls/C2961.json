@@ -1,0 +1,20 @@
+{
+  "id": "C2961",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "packages/job-desk/src/brief-owed.ts",
+    "packages/job-desk/MAIL.md"
+  ],
+  "chose": "A reply sent before the first day home's list covers (150 days back, C2933) is owed no prep deck, falls due on no day and is owed no rehearsal, since what the owner said of it, and any later outcome they recorded, may no longer be listed: treated as unanswered, it could be given a deck or settled as lapsed over an answer they gave. Nor is its step listed as booked, so a reminder of it would be read as a reply that waits; its deck, without which no step is listed, has usually left the mailbox by then (about 90 days after it is put), so this rarely loses more. It is the reply's own age that counts, never the job's. A new reply that asks something of the owner, about a job of any age, is still read, recorded and shown on the phone, matched to its application within 120 days as before and otherwise as a reply that waits, with its deck and its day; and no reply that asks something is trashed for its age.",
+  "options": [
+    "no deck, day or rehearsal for a reply older than the list (chosen)",
+    "the list keeps every answer for good, so an old reply can still be told answered",
+    "an old reply with no answer listed counts as owed"
+  ],
+  "gray": "No rule says how long a reply may wait for its deck. A reply that old with none is rare: a run writes five a day.",
+  "undo": "Record a call that moves this one; drop `since` from `waitingOf`, and have home list every answer and outcome for good.",
+  "refs": [
+    "#4295"
+  ]
+}

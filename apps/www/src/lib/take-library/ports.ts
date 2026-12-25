@@ -1,8 +1,8 @@
 /**
  * The ports Studio's Takes hands `TakeLibrary` (ST32, TAKES2, TAKES3): home
  * and a player, this phone's own takes with no scene, where each take stands
- * on the conveyor, and what each was said for, over the stores the route
- * hands in (`AboutStores`). Made once, for every page of Takes, in the
+ * on the conveyor, what each was said for, over the stores the route hands
+ * in (`AboutStores`), and what a phone noted beside each soundbite. Made once, for every page of Takes, in the
  * Android app alone (`build.paths.ts`); null elsewhere.
  */
 import type { ComponentProps } from "react"
@@ -15,7 +15,7 @@ import type { AboutStores } from "@/lib/take-about"
 import { takeAbout } from "@/lib/take-about"
 import { libraryStations } from "@/lib/take-conveyor"
 
-import { phoneOnlyTakes, takesHome } from "./index"
+import { phoneOnlyTakes, soundbitesNoted, takesHome } from "./index"
 
 type Ports = ComponentProps<typeof TakeLibrary>["ports"]
 
@@ -29,6 +29,7 @@ export function takePorts(stores: AboutStores): Ports {
     phone: libraryTakes(),
     stations: libraryStations(),
     about: takeAbout(stores),
+    noted: soundbitesNoted,
     onPhone: phoneOnlyTakes(),
     refresh: screenRefreshers.register,
   }

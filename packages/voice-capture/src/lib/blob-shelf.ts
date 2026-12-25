@@ -3,10 +3,14 @@
  * write that would take it past `maxBytes` in the same transaction as the
  * write, or past the device's room (`./room`). What the audio belongs to,
  * and whether it may be kept at all, is the caller's: the shelf only holds
- * the bytes.
+ * the bytes, and beside them, until the caller has listed it, what its list
+ * is to say of it (KS1, `./take-shelf`).
  */
 import { bytesBesides, bytesOf, connection, done, result } from "./idb"
 import { withRoom } from "./room"
+
+/** What a blob's list is to say of it, as it was put. */
+type Unlisted = { readonly id: string; readonly entry: unknown }
 
 export type BlobShelf = {
   /**
@@ -20,6 +24,28 @@ export type BlobShelf = {
   ids: () => Promise<Array<string>>
 }
 
+/** A shelf whose blobs' entries wait beside them until they are listed (KS1). */
+export type TakeShelf = Omit<BlobShelf, "put"> & {
+  /**
+   * `BlobShelf.put`, with `entry`, what the blob's list is to say of it,
+   * kept in the same write until `listed` or `remove`.
+   */
+  put: (id: string, blob: Blob, entry?: object) => Promise<void>
+  /** Rewrites the entry beside a blob; nothing where there is none. */
+  note: (id: string, entry: object) => Promise<void>
+  /** Keeps an entry with no blob under `id`, until `listed` or `remove`. */
+  mark: (id: string, entry: object) => Promise<void>
+  /** Removes these blobs, and keeps `entries` in their place, in one write. */
+  leave: (
+    ids: ReadonlyArray<string>,
+    entries: ReadonlyArray<{ readonly id: string; readonly entry: object }>
+  ) => Promise<void>
+  /** Each entry kept beside its blob and not yet `listed`. */
+  unlisted: () => Promise<ReadonlyArray<Unlisted>>
+  /** These blobs' list names them now: their entries here go. */
+  listed: (ids: ReadonlyArray<string>) => Promise<void>
+}
+
 export class ShelfFullError extends Error {
   constructor() {
     super("the shelf is at its storage cap")
@@ -29,19 +55,46 @@ export class ShelfFullError extends Error {
 
 const STORE = "blobs"
 
+/**
+ * An entry's key, in the blobs' own store: a list, where every blob's is a
+ * string, so a build from before entries reads the store as it always has.
+ */
+const ENTRY = "entry"
+const entryKey = (id: string): [string, string] => [ENTRY, id]
+const EVERY_ENTRY = (): IDBKeyRange =>
+  IDBKeyRange.bound([ENTRY], [ENTRY, []], false, true)
+
 export function blobShelf({
   dbName,
   maxBytes,
 }: {
   dbName: string
   maxBytes: number
-}): BlobShelf {
+}): TakeShelf {
   const connect = connection(dbName, 1, (db) => {
     if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE)
   })
 
+  const leave: TakeShelf["leave"] = async (ids, entries) => {
+    if (ids.length === 0 && entries.length === 0) return
+    const tx = (await connect()).transaction(STORE, "readwrite")
+    try {
+      for (const id of ids) {
+        tx.objectStore(STORE).delete(id)
+        tx.objectStore(STORE).delete(entryKey(id))
+      }
+      for (const { id, entry } of entries)
+        tx.objectStore(STORE).put(entry, entryKey(id))
+    } catch (error) {
+      // Else what was asked before the throw would still be written.
+      tx.abort()
+      throw error
+    }
+    await done(tx)
+  }
+
   return {
-    async put(id, blob): Promise<void> {
+    async put(id, blob, entry): Promise<void> {
       const freed = await bytesOf(await connect(), STORE, [id])
       await withRoom(
         blob.size - freed,
@@ -60,6 +113,7 @@ export function blobShelf({
             throw new ShelfFullError()
           }
           blobs.put(blob, id)
+          if (entry !== undefined) blobs.put(entry, entryKey(id))
           await done(tx)
         },
         () => new ShelfFullError()
@@ -72,10 +126,42 @@ export function blobShelf({
       return blob instanceof Blob ? blob : null
     },
 
-    async remove(ids): Promise<void> {
+    remove: (ids) => leave(ids, []),
+    leave,
+
+    async note(id, entry): Promise<void> {
+      const tx = (await connect()).transaction(STORE, "readwrite")
+      const blobs = tx.objectStore(STORE)
+      const there = await result(blobs.count(entryKey(id)))
+      if (there > 0) blobs.put(entry, entryKey(id))
+      await done(tx)
+    },
+
+    async mark(id, entry): Promise<void> {
+      const tx = (await connect()).transaction(STORE, "readwrite")
+      tx.objectStore(STORE).put(entry, entryKey(id))
+      await done(tx)
+    },
+
+    async unlisted(): Promise<ReadonlyArray<Unlisted>> {
+      const blobs = (await connect())
+        .transaction(STORE, "readonly")
+        .objectStore(STORE)
+      const [keys, entries]: [Array<IDBValidKey>, Array<unknown>] =
+        await Promise.all([
+          result(blobs.getAllKeys(EVERY_ENTRY())),
+          result(blobs.getAll(EVERY_ENTRY())),
+        ])
+      return keys.flatMap((key, at) => {
+        const id: unknown = Array.isArray(key) ? key[1] : null
+        return typeof id === "string" ? [{ id, entry: entries[at] }] : []
+      })
+    },
+
+    async listed(ids): Promise<void> {
       if (ids.length === 0) return
       const tx = (await connect()).transaction(STORE, "readwrite")
-      for (const id of ids) tx.objectStore(STORE).delete(id)
+      for (const id of ids) tx.objectStore(STORE).delete(entryKey(id))
       await done(tx)
     },
 
@@ -88,34 +174,33 @@ export function blobShelf({
 }
 
 /**
- * A shelf opened at its first use, once per page load, beside the ids whose
- * audio is still being written: not yet named by the list that keeps them,
- * so what looks for a take without audio must pass them over.
+ * A shelf opened at its first use, once per page load, beside the ids this
+ * page load wrote: their list may not be saved with them yet, so a start
+ * reading the shelf passes them over (KS1).
  */
 export function savingShelf(options: { dbName: string; maxBytes: number }): {
-  shelf: () => BlobShelf
-  saving: (id: string, inFlight: boolean) => void
-  isSaving: (id: string) => boolean
+  shelf: () => TakeShelf
+  /** Marks `id` as one this page load is writing. */
+  saving: (id: string) => void
+  /** Whether this page load wrote the id's audio, or is writing it. */
+  isFresh: (id: string) => boolean
 } {
-  let shelf: BlobShelf | null = null
+  let shelf: TakeShelf | null = null
   return savingOver(() => (shelf ??= blobShelf(options)))
 }
 
 /**
- * `savingShelf` over the shelf `shelf` gives: what is being written is
- * tracked beside it. The kit's testing entry gives one in memory
+ * `savingShelf` over the shelf `shelf` gives: what this page load wrote
+ * is tracked beside it. The kit's testing entry gives one in memory
  * (`memorySaving`), so a test runs this same tracker.
  */
 export function savingOver(
-  shelf: () => BlobShelf
+  shelf: () => TakeShelf
 ): ReturnType<typeof savingShelf> {
-  const inFlight = new Set<string>()
+  const fresh = new Set<string>()
   return {
     shelf,
-    saving: (id, writing): void => {
-      if (writing) inFlight.add(id)
-      else inFlight.delete(id)
-    },
-    isSaving: (id) => inFlight.has(id),
+    saving: (id): void => void fresh.add(id),
+    isFresh: (id) => fresh.has(id),
   }
 }

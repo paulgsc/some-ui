@@ -11,7 +11,9 @@ import type {
   Take,
   TakeDeadlines,
   TurnListener,
+  StorageRoom,
 } from "@some-ui/voice-capture"
+import { setStorageRoom } from "@some-ui/voice-capture"
 import {
   simulatedMicrophone,
   simulatedPage,
@@ -19,6 +21,7 @@ import {
   SPEAKING,
 } from "@some-ui/voice-capture/testing"
 import { episodeProjectOf } from "@soundbites/fixtures"
+import { soundbiteAudioFrom } from "@soundbites/lib/home-held"
 import {
   run,
   shot,
@@ -27,16 +30,20 @@ import {
 } from "@soundbites/lib/project/__tests__/fixture"
 import { projectFile, readProjectFile } from "@soundbites/lib/project/file"
 import { finishOf } from "@soundbites/lib/project/finish"
+import { letGoHeldTakes } from "@soundbites/lib/project/home"
 import { primerAt } from "@soundbites/lib/project/lookup"
 import { memoryProjectStore } from "@soundbites/lib/project/memory-store"
 import type { CutListShape, Project } from "@soundbites/lib/project/model"
 import { latest, newProject } from "@soundbites/lib/project/model"
 import { cutListOf, TAIL_MS } from "@soundbites/lib/project/script"
-import { keptLetGo } from "@soundbites/lib/studio/let-go-store"
+import { keptLetGo, LET_GO_KEY } from "@soundbites/lib/studio/let-go-store"
 import { step } from "@soundbites/lib/studio/machine"
 import type { StudioPorts, StudioRuntime } from "@soundbites/lib/studio/runtime"
 import { createStudio } from "@soundbites/lib/studio/runtime"
-import { projectOf } from "@soundbites/lib/studio/selectors"
+import {
+  projectOf,
+  waiting as waitingCount,
+} from "@soundbites/lib/studio/selectors"
 import type { OriginFix, Speaking } from "@soundbites/lib/studio/state"
 import { initialStudioState } from "@soundbites/lib/studio/state"
 import { keptTimeLog } from "@soundbites/lib/studio/time-store"
@@ -45,10 +52,11 @@ import {
   showsOnPhone,
   showView,
   startView,
+  waitingView,
 } from "@soundbites/lib/studio/view"
 import { ideaAsking } from "@soundbites/lib/studio/watch"
 import { STUDIO_WORDS } from "@soundbites/lib/studio/words"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { AT, episodeText, primer, PRIMER_TEXT, speaking } from "./fixture"
 
@@ -399,6 +407,30 @@ describe("recording a scene", () => {
   })
 })
 
+describe("a full phone (FP1)", () => {
+  afterEach(() => setStorageRoom(null))
+
+  it("records nothing, and says so, asking room for the scene's own time", async () => {
+    const memory = memoryProjectStore()
+    const runtime = await opened(memory)
+    runtime.dispatch({ type: "recordChosen" })
+    await until(runtime, settledWrites)
+    const room = vi.fn<StorageRoom>(() => Promise.resolve(false))
+    setStorageRoom(room)
+    runtime.dispatch({ type: "recordPressed" })
+    const { activity } = runtime.getSnapshot()
+    const capMs = activity.kind === "opening" ? activity.capMs : 0
+    await until(runtime, (state) => state.blocked !== null)
+    expect(runtime.getSnapshot().blocked).toBe("full")
+    expect(memory.audio.size).toBe(0)
+    expect(capMs).toBeGreaterThan(0)
+    expect(room).toHaveBeenCalledWith(
+      Math.ceil((Math.min(capMs, 180_000) / 1_000) * 5_000),
+      "start"
+    )
+  })
+})
+
 describe("whether this phone is paired with home (ST34)", () => {
   it("is heard from the home port on attach and on each change, never paired without one", () => {
     // With no home port, never paired.
@@ -674,6 +706,26 @@ describe("takes that arrived in Drive", () => {
 })
 
 describe("a take home holds (HF11, LG1)", () => {
+  it("waits while the owner's choice can't be read, which isn't none made", () => {
+    const storage = inMemoryStorage()
+    expect(keptLetGo(() => storage).unread()).toBe(false)
+    const broken = {
+      ...storage,
+      getItem: (): string | null => {
+        throw new Error("closed")
+      },
+    }
+    expect(keptLetGo(() => broken).unread()).toBe(true)
+    expect(keptLetGo(() => null).unread()).toBe(true)
+    // Nor one another build wrote, or that is damaged: choosing again settles it.
+    for (const raw of ["not json", '[{"letGo":"later","at":"x"}]', '{"a":1}']) {
+      storage.setItem(LET_GO_KEY, raw)
+      expect(keptLetGo(() => storage).unread()).toBe(true)
+    }
+    expect(keptLetGo(() => storage).choose("drive", "2026-12-23")).toBe(true)
+    expect(keptLetGo(() => storage).unread()).toBe(false)
+  })
+
   /** p1: home holds t1 (scene 1), and t2 (scene 2) only the phone has. */
   function held(): Project {
     return run(
@@ -752,6 +804,77 @@ describe("a take home holds (HF11, LG1)", () => {
     expect(memory.audio.has("p1:t2")).toBe(true)
   })
 
+  describe("HP1: once the phone is paired with another home (#4300)", () => {
+    /** Studio on a phone whose home now holds `now`, and a call to move it. */
+    async function pairedAnew(now: Set<string>): Promise<{
+      memory: ReturnType<typeof memoryProjectStore>
+      runtime: Running
+      moved: () => void
+    }> {
+      const memory = memoryProjectStore([held()])
+      const storage = inMemoryStorage()
+      keptLetGo(() => storage).choose("drive", "2026-12-23")
+      let heard = (): void => undefined
+      const runtime = studio(memory, speaking(), "t", undefined, undefined, {
+        letGo: keptLetGo(() => storage),
+        takesHome: {
+          holds: (take) => now.has(take),
+          subscribe: (listener) => {
+            heard = listener
+            return (): void => undefined
+          },
+        },
+      })
+      await until(runtime, (state) => state.shelf.kind === "read")
+      return { memory, runtime, moved: () => heard() }
+    }
+    const waiting = (runtime: Running): ReadonlyArray<string> =>
+      waitingView(projectIn(runtime), runtime.getSnapshot().homeHas).map(
+        ({ id }) => id
+      )
+
+    it("a take only the home before held stays, whether the owner chooses home or says Drive has it, and goes once this one holds it", async () => {
+      const now = new Set<string>()
+      const { memory, runtime, moved } = await pairedAnew(now)
+      expect(waiting(runtime)).toEqual([])
+      expect(waitingCount(runtime.getSnapshot())).toBe(0)
+      runtime.dispatch({ type: "driveHasIt", project: "p1", take: "t1" })
+      await until(runtime, settledWrites)
+      expect(memory.audio.has("p1:t1")).toBe(true)
+      expect(onPhone(runtime, "t1")).toBe(true)
+      expect(runtime.getSnapshot().notice).not.toBe(
+        STUDIO_WORDS.letGo.driveLeft
+      )
+      runtime.dispatch({ type: "letGoChosen", letGo: "home" })
+      await until(runtime, (state) => state.letGo === "home")
+      await until(runtime, settledWrites)
+      expect(memory.audio.has("p1:t1")).toBe(true)
+
+      runtime.dispatch({ type: "letGoChosen", letGo: "drive" })
+      await until(runtime, (state) => state.letGo === "drive")
+      now.add("t1")
+      moved()
+      expect(waiting(runtime)).toEqual(["t1"])
+      expect(waitingCount(runtime.getSnapshot())).toBe(1)
+      runtime.dispatch({ type: "driveHasIt", project: "p1", take: "t1" })
+      await until(
+        runtime,
+        (state) => state.notice === STUDIO_WORDS.letGo.driveLeft
+      )
+      expect(memory.audio.has("p1:t1")).toBe(false)
+    })
+
+    it("a take goes on no word the pairing has left behind by the time it is written", async () => {
+      const now = new Set(["t1"])
+      const { memory, runtime } = await pairedAnew(now)
+      // Paired anew, and Studio not told yet.
+      now.clear()
+      runtime.dispatch({ type: "driveHasIt", project: "p1", take: "t1" })
+      await until(runtime, settledWrites)
+      expect(memory.audio.has("p1:t1")).toBe(true)
+    })
+  })
+
   it("changed from Drive to home lets go what home holds", async () => {
     const memory = memoryProjectStore([held()])
     const runtime = await on(memory, inMemoryStorage())
@@ -762,12 +885,41 @@ describe("a take home holds (HF11, LG1)", () => {
     expect(memory.audio.has("p1:t1")).toBe(false)
   })
 
+  it.each([
+    "not json",
+    '[{"letGo":"home","at":"x"},{"letGo":"later","at":"y"}]',
+  ])(
+    "with a choice kept that can't be read (%s), stays, says so where room runs out, and goes as the owner chooses again (#4304)",
+    async (raw) => {
+      const memory = memoryProjectStore([held()], 3)
+      const storage = inMemoryStorage()
+      storage.setItem(LET_GO_KEY, raw)
+      const runtime = await on(memory, storage)
+      expect(runtime.getSnapshot().letGo).toBe("unread")
+      runtime.dispatch({ type: "driveHasIt", project: "p1", take: "t1" })
+      await until(runtime, settledWrites)
+      expect(memory.audio.has("p1:t1")).toBe(true)
+      expect(STUDIO_WORDS.notice.noRoom("unread", 1)).toMatch(
+        /On Start, choose/
+      )
+
+      runtime.dispatch({ type: "letGoChosen", letGo: "home" })
+      await until(
+        runtime,
+        (state) => state.notice === STUDIO_WORDS.letGo.left(1)
+      )
+      expect(runtime.getSnapshot().letGo).toBe("home")
+      expect(memory.audio.has("p1:t1")).toBe(false)
+    }
+  )
+
   it("is not chosen when the phone can't keep the choice, and says so", async () => {
     const memory = memoryProjectStore([held()])
     const runtime = await on(memory, null)
     runtime.dispatch({ type: "letGoChosen", letGo: "home" })
     await until(runtime, (state) => state.notice === STUDIO_WORDS.letGo.notKept)
-    expect(runtime.getSnapshot().letGo).toBeNull()
+    // Nothing was kept, and what is kept can't be read.
+    expect(runtime.getSnapshot().letGo).toBe("unread")
     await until(runtime, settledWrites)
     expect(memory.audio.has("p1:t1")).toBe(true)
   })
@@ -1000,6 +1152,39 @@ describe("a sitting stopped after any take resumes on the same scene", () => {
       await until(runtime, (state) => state.activity.kind === "idle")
     }
   )
+
+  it("when a take has left for home: it plays from there, and says so when home gives none (LG1, #4276)", async () => {
+    const player = simulatedPlayer()
+    const memory = memoryProjectStore()
+    const runtime = studio(memory, speaking(), "t", undefined, undefined, {
+      player,
+    })
+    await until(runtime, (state) => state.shelf.kind === "read")
+    runtime.dispatch({ type: "primerPicked", file: new Blob([PRIMER_TEXT]) })
+    await until(
+      runtime,
+      (state) => projectOf(state) !== null && settledWrites(state)
+    )
+    runtime.dispatch({ type: "recordChosen" })
+    await recordOne(runtime)
+    const ids = projectOf(runtime.getSnapshot())?.takes.map(({ id }) => id)
+    await letGoHeldTakes(memory.store, new Set(ids), null)
+    await until(
+      runtime,
+      (state) => projectOf(state)?.takes[0]?.onPhone === false
+    )
+    let heard: Blob | null = null
+    soundbiteAudioFrom(() => Promise.resolve(heard))
+    runtime.dispatch({ type: "playPressed" })
+    await until(
+      runtime,
+      (state) => state.notice === STUDIO_WORDS.notice.audioAway
+    )
+    heard = new Blob(["home's"])
+    runtime.dispatch({ type: "playPressed" })
+    await until(runtime, () => player.playing() === 1)
+    soundbiteAudioFrom(() => Promise.resolve(null))
+  })
 
   it("when the page is hidden while a take's audio is read, and shown again before it answers: nothing plays (VC4)", async () => {
     const page = simulatedPage()

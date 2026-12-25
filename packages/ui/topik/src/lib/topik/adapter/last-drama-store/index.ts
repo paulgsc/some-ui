@@ -4,8 +4,8 @@
  *
  * One record, the last drama played to an ending. It sits outside the belief
  * envelope (canon Rem. 4.14, 7.5): losing it costs the next prompt its "last
- * drama" section and nothing else, which is why every failure below is
- * silent. It never leaves the device (Rem. 7.3) except in a prompt the
+ * drama" section and nothing else, so no failure below stops anything: a
+ * refused write is told by the app's shell (`reportNotKept`). It never leaves the device (Rem. 7.3) except in a prompt the
  * learner copies.
  *
  * Kept briefly (Rem. 7.4): a record older than `LAST_DRAMA_TTL_MS` is never
@@ -21,6 +21,7 @@ import {
   readJson,
   writeKept,
 } from "@some-ui/core-utils"
+import { reportNotKept } from "@some-ui/intent-kit"
 import type { LastDramaPort } from "@topik/lib/topik/core/drama-runtime"
 import type { LastDrama } from "@topik/lib/topik/core/last-drama"
 import {
@@ -133,7 +134,12 @@ export function createLastDramaStore(
 
   const save = (record: LastDrama): void => {
     // Nothing is written over a value that could not be copied aside.
-    if (!open().writable) return
+    const refused = (): void =>
+      reportNotKept(record.review ? "dramaReview" : "drama")
+    if (!open().writable) {
+      refused()
+      return
+    }
     if (
       !writeKept(
         storage,
@@ -145,6 +151,7 @@ export function createLastDramaStore(
       // Quota, privacy mode: a lost record is one prompt's history. The one
       // before it is another play's, so it goes too.
       remove()
+      refused()
     }
     for (const listener of listeners) listener()
   }

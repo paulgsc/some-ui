@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 
-import type { BlobShelf } from "@some-ui/voice-capture"
+import type { TakeShelf } from "@some-ui/voice-capture"
 import { memorySaving, memoryShelf } from "@some-ui/voice-capture/testing"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -11,7 +11,7 @@ import { lensDesk } from "@/lib/lens-takes"
 import type { PatternDesk } from "@/lib/takes-desk"
 
 /** The audio on the desk's shelf, in memory. */
-let shelf: BlobShelf
+let shelf: TakeShelf
 /** The ids whose read fails. */
 const unreadable = new Set<string>()
 /** The desk over that shelf, made anew for each test. */
@@ -75,14 +75,11 @@ describe("lensTakesForExport", () => {
     await shelved("a", "c")
     unreadable.add("c")
     listed("a", "b", "c")
-    const out = await desk.forExport()
-    expect(
-      out.map(({ take, audio, read }) => [take.id, audio !== null, read])
-    ).toEqual([
-      ["a", true, true],
-      ["b", false, true],
-      ["c", false, false],
-    ])
+    const [a, b, c] = desk.forExport()
+    expect([a.take.id, b.take.id, c.take.id]).toEqual(["a", "b", "c"])
+    expect(await a.audio()).not.toBeNull()
+    expect(await b.audio()).toBeNull()
+    await expect(c.audio()).rejects.toThrow("idb")
   })
 })
 
@@ -90,7 +87,7 @@ describe("lensTakesForExport, out of view", () => {
   it("leaves out a take recorded again or set aside, which stays on the phone (D2, D3)", async () => {
     await shelved("a", "b", "c")
     listed("a", "b:earlier", "c:set-aside")
-    const out = await desk.forExport()
+    const out = desk.forExport()
     expect(out.map(({ take }) => take.id)).toEqual(["a"])
     expect(ids()).toEqual(["a", "b", "c"])
   })
@@ -100,7 +97,10 @@ describe("sweepLensTakes", () => {
   it("finishes letting go of audio whose removal failed, and lets go of a take with no audio", async () => {
     await shelved("kept", "gone")
     listed("kept", "silent", "gone")
-    vi.spyOn(shelf, "remove").mockRejectedValueOnce(new Error("idb"))
+    // It is tried twice.
+    vi.spyOn(shelf, "remove")
+      .mockRejectedValueOnce(new Error("idb"))
+      .mockRejectedValueOnce(new Error("idb"))
     desk.phone().letGo(["gone"])
     await settled()
     expect(await shelf.ids()).toEqual(["kept", "gone"])

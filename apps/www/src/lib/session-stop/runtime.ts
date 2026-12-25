@@ -1,5 +1,13 @@
+import { reportNotKept } from "@some-ui/intent-kit"
+
 import type { Stop, StopEffect, StopEvent, StopState } from "@/lib/session-stop"
-import { latestStop, step, storeEffect } from "@/lib/session-stop"
+import {
+  GLANCE_MS,
+  isStopKept,
+  latestStop,
+  step,
+  storeEffect,
+} from "@/lib/session-stop"
 
 /** The playback a stop pauses and picks up, behind a port. */
 export type Playback = {
@@ -18,7 +26,14 @@ export type Playback = {
 export type StopRuntime = {
   getState: () => StopState
   subscribe: (listener: () => void) => () => void
-  begin: () => void
+  /**
+   * The player takes the session over: from here its stops are kept. Never
+   * for a finished one played again, which has nothing to pick up (C2823).
+   * `afresh`: from its start, whatever stop it had before.
+   */
+  begin: (afresh?: boolean) => void
+  /** Whether `begin` ran. */
+  begun: () => boolean
   tap: () => void
   pickUp: () => void
   done: () => void
@@ -36,15 +51,21 @@ export type StopRuntime = {
 /** Which build the player runs in: `hasAudience("apk")`, read by the caller. */
 export type Surface = "phone" | "desktop"
 
-/** One player mount's stop: runs `step` and its effects, owns the clock. */
+/**
+ * One player mount's stop: runs `step` and its effects, owns the clock.
+ * `sessionCreatedAt` names the session beside its id (`SessionMatch`).
+ */
 export function createStopRuntime(
   sessionId: string,
   playback: Playback,
-  now: () => Date = () => new Date()
+  now: () => Date = () => new Date(),
+  sessionCreatedAt?: string
 ): StopRuntime {
   let state: StopState = { kind: "none" }
   // Whether this mount took the session over: a finished one never does.
   let begun = false
+  // When a session not taken over was paused by the app being hidden.
+  let hiddenAt: number | null = null
   const listeners = new Set<() => void>()
 
   const run = (effect: StopEffect): void => {
@@ -54,7 +75,11 @@ export function createStopRuntime(
     else if (effect.kind === "resume") playback.resume()
     else if (effect.kind === "start") playback.start()
     else if (effect.kind === "end") playback.end()
-    else storeEffect(effect)
+    else
+      storeEffect(
+        effect,
+        sessionCreatedAt === undefined ? {} : { sessionCreatedAt }
+      )
   }
 
   const dispatch = (event: StopEvent): void => {
@@ -88,36 +113,49 @@ export function createStopRuntime(
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
-    begin: (): void => {
+    begin: (afresh = false): void => {
       begun = true
       dispatch({
         type: "begin",
         sessionId,
-        latest: latestStop(sessionId),
+        latest: afresh ? null : latestStop(sessionId),
         now: now(),
       })
     },
-    tap: () => dispatch(here("tap")),
+    begun: () => begun,
+    tap: (): void => {
+      if (begun) dispatch(here("tap"))
+    },
     pickUp: () => dispatch({ type: "pickUp", now: now() }),
     done: () => dispatch({ type: "done", now: now() }),
     connect: (surface) => {
-      const visibleEvent = (): StopEvent => ({ type: "visible", now: now() })
+      const back = (): void => {
+        if (begun) {
+          dispatch({ type: "visible", now: now() })
+          return
+        }
+        // No stop was kept: after a glance it plays on, and otherwise waits
+        // where it was, paused.
+        const away = hiddenAt === null ? null : now().getTime() - hiddenAt
+        hiddenAt = null
+        if (away !== null && away < GLANCE_MS) playback.resume()
+      }
       // The player gone for good keeps a stop only once `begin` ran: not for
       // a finished session played again, nor in StrictMode's first cleanup,
       // which precedes it. Either way the app-wide orchestrator pauses, or it
       // plays on unseen.
       const leave = (): void => {
-        if (begun) dispatch(here("hidden"))
-        else playback.pause()
+        if (begun) {
+          dispatch(here("hidden"))
+          return
+        }
+        if (playback.position()?.playing === true) hiddenAt = now().getTime()
+        playback.pause()
       }
       const onVisibility = (): void =>
-        dispatch(
-          document.visibilityState === "hidden"
-            ? here("hidden")
-            : visibleEvent()
-        )
+        document.visibilityState === "hidden" ? leave() : back()
       const onPageShow = (event: PageTransitionEvent): void => {
-        if (event.persisted) dispatch(visibleEvent())
+        if (event.persisted) back()
       }
       if (surface === "phone") {
         document.addEventListener("visibilitychange", onVisibility)
@@ -134,6 +172,14 @@ export function createStopRuntime(
         window.removeEventListener("pageshow", onPageShow)
         clearInterval(clock)
         leave()
+        // A tap's dialog said it; whoever left has none to read, or may not
+        // have seen the one that opened while the app was hidden.
+        if (
+          state.kind === "open" &&
+          state.stop.via === "left" &&
+          !isStopKept(state.stop)
+        )
+          reportNotKept("stopLeft")
       }
     },
   }

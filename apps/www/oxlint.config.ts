@@ -23,19 +23,21 @@ import {
 // over a union missing a case fails even with a `default`.
 //
 // LA1 (docs/learner-data-authority.md): the network globals are restricted in
-// `src/` so a request carrying learner state cannot be written beside the
-// account transport and skip its authority check. The files that may use them
+// `src/` so no request leaves the app unseen, whoever it is for: a third
+// party's address needs only a `fetch`. The files that may use them
 // are the ones that ARE the choke point (below); everything else asks one of
 // them. A package under `packages/` that makes its own requests (speech, ws,
 // fetch-kit corpus reads) is outside this rule, and the doc says so.
 const NETWORK_GUARD =
-  "Network access goes through createFileHostTransport (lib/file-host-config/client.ts), which refuses to send unless the learner's data authority allows it. See docs/learner-data-authority.md, LA1."
+  "The web reaches home through createFileHostTransport (lib/file-host-config/client.ts), the phone through lib/home-link, and nothing else makes a request of its own. See docs/learner-data-authority.md, LA1."
 
-// LA16: what holds or shows a reflection, what those may import from `@/`,
-// and the only other modules that may import them. `lib/agent-export` is the
-// whole export's share: it reads the sessions repository, so it is not held
-// to the first list, and LA16's falsifier names it for review instead, as it
-// does the drain's modules that send the written ones home.
+// LA24: what the owner said of a session goes past home (the share sheet, Drive
+// behind it, the clipboard, a download, a link, a third party's request, the
+// Jobs mailbox) only in the ways docs/learner-data-authority.md lists. These
+// lists hold it: what holds or shows a reflection, what those may import from
+// `@/`, and the only other modules that may import them. They are no limit on
+// sending to home: a module that does so is added here for what else it might
+// open. `lib/agent-export` is the export's share.
 const REFLECTION_MODULES = [
   "src/lib/session-reflection/**",
   "src/lib/reflection-voice/**",
@@ -46,6 +48,8 @@ const REFLECTION_MAY_IMPORT = [
   "lib/session-reflection",
   "lib/reflection-voice",
   "lib/bounded-list",
+  // KS1: a spoken one is read from beside its audio too; it sends nothing.
+  "lib/held-list$",
   "lib/clock",
   "lib/format",
   "lib/intent",
@@ -55,6 +59,9 @@ const REFLECTION_MAY_IMPORT = [
   // SWP1: notes on this phone the ids of recordings being let go; it sends
   // nothing.
   "lib/sound-let-go$",
+  // AUL1: lets a recording's audio leave this phone on home's word; it sends
+  // nothing.
+  "lib/audio-leaves$",
   "components/reflection",
   "components/player/toggle-chips$",
 ]
@@ -74,17 +81,18 @@ const allowOnly = (entries: ReadonlyArray<string>): Array<string> => [
 ]
 const REFLECTION_IMPORTERS = [
   "src/lib/agent-export/**",
-  // LA13: the voice lane reads spoken reflections to copy them for home,
-  // and only while its person keeps voice notes there.
+  // LA13: the voice lane copies spoken reflections for home.
   "src/lib/home-link/voice.ts",
   "src/lib/home-link/voice-candidates.ts",
   "src/lib/home-link/voice-held.ts",
   "src/lib/home-link/voice-let-go.ts",
   "src/lib/home-link/voice-out.ts",
   "src/lib/home-link/voice-watch.ts",
-  // LA16: the drain sends the written ones home and lets go of the ones past
-  // the offline set home holds; the Practice lane follows the store.
+  // The drain sends the written ones home and lets go of those past the offline
+  // set home holds (LA23); the Practice lane follows the store.
   "src/lib/home-link/reflections.ts",
+  // HS5: the written ones home holds from every phone, read back beside them.
+  "src/lib/home-link/reflections-copy.ts",
   "src/lib/home-link/going.ts",
   "src/lib/home-link/practice.ts",
   // Practice's footnote says the offline set in the strip's own words.
@@ -115,7 +123,7 @@ const DOOR_PATTERN = {
 }
 
 const REFLECTION_GUARD =
-  "A written reflection goes home only through the drain (lib/home-link/reflections), a spoken one only as its voice note, and the one-tap answers never: never by another server transport or a session record. See docs/learner-data-authority.md, LA16."
+  "A module that reads a reflection could hand it past home (a share, the clipboard, a download, a link, the Jobs mailbox). If this one opens none of those, or only a way LA24 lists, add it to the list in oxlint.config.ts with what it does. Sending one home is free. See docs/learner-data-authority.md, LA24."
 
 export default defineConfig(
   appsRecommended,
@@ -133,6 +141,7 @@ export default defineConfig(
             ...(block.excludeFiles ?? []),
             "src/lib/tenant/storage.ts",
             "src/lib/demo/viewer-storage.ts",
+            "src/test-support/**",
           ],
         }
   ),
@@ -164,12 +173,12 @@ export default defineConfig(
     {
       // The files that are the choke point: the account/ceremony transport,
       // the Android build's wrapper that answers `file_host` routes from the
-      // device's own database, and the game day's live socket. Tests stub the
+      // device's own database, and the socket to home. Tests stub the
       // network on purpose.
       files: [
         "src/lib/file-host-config/client.ts",
         "src/lib/device-backend/interceptor/index.ts",
-        // LA21: the game day's live socket, the phone's one WebSocket to home.
+        // LA21: the one module that opens a WebSocket to home.
         "src/lib/home-link/live-socket.ts",
         "src/test-support/**",
         "src/**/__tests__/**",
@@ -187,7 +196,7 @@ export default defineConfig(
       rules: { "deps/no-extraneous-dependencies": "off" },
     },
 
-    // LA16 (docs/learner-data-authority.md): what may send a reflection home. Both
+    // LA24 (docs/learner-data-authority.md): who may read a reflection. Both
     // blocks are allowlists, and restate base.config.ts's patterns, which a
     // block setting this rule would otherwise replace.
     {
@@ -206,7 +215,11 @@ export default defineConfig(
                 message: REFLECTION_GUARD,
               },
               {
-                group: ["@some-ui/fetch-kit", "@some-ui/fetch-kit/**"],
+                group: [
+                  "@some-ui/fetch-kit",
+                  "@some-ui/fetch-kit/**",
+                  "@capacitor/**",
+                ],
                 message: REFLECTION_GUARD,
               },
             ],
@@ -248,7 +261,7 @@ export default defineConfig(
     },
 
     {
-      // A4 for what both LA16 blocks leave out, restating the preset's patterns.
+      // A4 for what both LA24 blocks leave out, restating the preset's patterns.
       files: [...REFLECTION_IMPORTERS, ...TESTS],
       rules: {
         "no-restricted-imports": [

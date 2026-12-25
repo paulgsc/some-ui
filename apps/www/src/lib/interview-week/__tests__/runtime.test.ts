@@ -1,16 +1,16 @@
 /**
  * The interview week on the phone (IW5), end to end on the simulated
- * microphone and the real take pattern: a take per question and per read
- * waits on the phone, named by IW1's refs, until the week is sent together; a
- * read's take starts only once its cue has counted down, and anything else
- * calls the cue off; the week stays open after a send, and a week past its
- * deadline sends nothing.
+ * microphone and the real take pattern: a take per question and per read,
+ * named by IW1's refs, goes home on its own once its page is left (IW20); a read's take starts
+ * only once its cue has counted down, and anything else calls the cue off; the
+ * week stays open until its deadline, past which no send is made.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { inMemoryStorage } from "@some-ui/core-utils"
 import type { Prompter } from "@some-ui/shared"
 import { DEFAULT_PACE_WPM } from "@some-ui/shared"
 import type { HomeSent, HomeHolds } from "@some-ui/voice-capture"
+import { addStanding } from "@some-ui/voice-capture"
 import type { SimulatedPattern } from "@some-ui/voice-capture/testing"
 import { SPEAKING } from "@some-ui/voice-capture/testing"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -96,6 +96,30 @@ async function read(on: Phone, item: string): Promise<void> {
   await pass()
 }
 
+/** A phone with no room for another send, until `room`. */
+function noRoom(): {
+  readonly storage: KeyedStorage
+  readonly room: () => void
+} {
+  const memory = inMemoryStorage()
+  let full = true
+  return {
+    storage: {
+      getItem: (key) => memory.getItem(key),
+      removeItem: (key) => memory.removeItem(key),
+      setItem: (key, value): void => {
+        if (full && key === "some-ui:interview-week.sent") {
+          throw new DOMException("full", "QuotaExceededError")
+        }
+        memory.setItem(key, value)
+      },
+    },
+    room: (): void => {
+      full = false
+    },
+  }
+}
+
 const lines = (on: Phone): Array<string> =>
   on.simulated.store
     .getSnapshot()
@@ -126,9 +150,6 @@ describe("the interview week on the phone (IW5)", () => {
       }
       run.dispatch({ type: "go", index: 0 })
       await say("conflict")
-      run.dispatch({ type: "review" })
-      run.dispatch({ type: "send" })
-      run.dispatch({ type: "back" })
       run.dispatch({ type: "go", index: 0 })
       await say("conflict")
       await say("read:epic-2931")
@@ -154,32 +175,31 @@ describe("the interview week on the phone (IW5)", () => {
     })
   }
 
-  it("keeps a read's take waiting, named by IW1's refs, until the week goes together", async () => {
+  it("sends each take kept with no page up at once, named by IW1's refs, and stays where it is (IW20)", async () => {
     const storage = inMemoryStorage()
     const on = phone(storage)
     expect(on.run.bundle.getSnapshot().screen).toBe("intro")
     on.run.dispatch({ type: "go", index: 1 })
     await answer(on, "conflict")
+    expect(waiting(on)).toEqual([])
     await read(on, "read:epic-2931")
     expect(lines(on)).toEqual(["2026-w47:conflict", "2026-w47:read:epic-2931"])
-    // The question's first take went home on its own (IW8); the read's waits.
-    expect(on.release).toHaveBeenCalledTimes(1)
-    expect(waiting(on)).toEqual(["2026-w47:read:epic-2931"])
+    expect(waiting(on)).toEqual([])
 
-    on.run.dispatch({ type: "review" })
-    on.run.dispatch({ type: "send" })
-
-    const [sent] = interviewSent(storage).list() ?? []
-    expect(sent).toMatchObject({
+    const sends = interviewSent(storage).list() ?? []
+    expect(sends).toHaveLength(2)
+    expect(sends[0]).toMatchObject({
+      answers: [{ question: "conflict" }],
+      reads: [],
+    })
+    expect(sends[1]).toMatchObject({
       week: "2026-w47",
       answers: [{ question: "conflict" }],
       reads: [{ card: "epic-2931" }],
       passed: ["walk-me-through", "why-now", "decision-c266"],
       passedReads: ["invariant-rs1"],
     })
-    expect(on.release).toHaveBeenCalledTimes(2)
-    expect(waiting(on)).toEqual([])
-    expect(on.run.bundle.getSnapshot().screen).toBe("sent")
+    expect(on.run.bundle.getSnapshot().screen).toBe("cards")
   })
 
   it("starts a read's take only once its cue has counted down", async () => {
@@ -246,8 +266,6 @@ describe("the interview week on the phone (IW5)", () => {
     })
     on.run.dispatch({ type: "go", index: 0 })
     await answer(on, "walk-me-through")
-    on.run.dispatch({ type: "review" })
-    on.run.dispatch({ type: "send" })
     expect(on.run.atHome.getSnapshot()).toMatchObject({
       holds: null,
       unread: true,
@@ -260,25 +278,63 @@ describe("the interview week on the phone (IW5)", () => {
     })
   })
 
-  it("stays open after a send: a card said again goes with what home holds of the rest", async () => {
+  it("shows on the page open what the other phone answered, as home's sync keeps it, and moves nothing else (#4228)", async () => {
+    const storage = inMemoryStorage()
+    let heard = (): void => undefined
+    const on = phone(storage, {
+      onHomeHolds: (listener) => {
+        heard = listener
+        return (): void => undefined
+      },
+    })
+    on.run.dispatch({ type: "go", index: 0 })
+    await answer(on, "walk-me-through")
+    const [mine] = interviewSent(storage).list() ?? []
+    const conflict = {
+      question: "conflict",
+      take: "theirs",
+      recordedAt: mine.at,
+    }
+    const joined = {
+      ...mine,
+      answers: [...mine.answers, conflict],
+      passed: mine.passed.filter((id) => id !== "conflict"),
+    }
+    addStanding(interviewSent(storage), joined, mine)
+    const before = on.run.bundle.getSnapshot()
+    heard()
+    const after = on.run.bundle.getSnapshot()
+    expect(after.sent).toEqual(joined)
+    expect(after).toEqual({
+      ...before,
+      sent: joined,
+      recorded: after.recorded,
+    })
+    expect(after.recorded).toEqual([...before.recorded, "theirs"])
+    // Heard again with nothing new, nothing is published.
+    heard()
+    expect(on.run.bundle.getSnapshot()).toBe(after)
+
+    await pass(60_000)
+    await answer(on, "why-now")
+    const last = interviewSent(storage).list()?.at(-1)
+    expect(last?.answers.map(({ question }) => question).sort()).toEqual([
+      "conflict",
+      "walk-me-through",
+      "why-now",
+    ])
+  })
+
+  it("stays open: a card said again goes with what home holds of the rest", async () => {
     const storage = inMemoryStorage()
     const on = phone(storage, { homeHolds: () => "held" })
     on.run.dispatch({ type: "go", index: 0 })
     await answer(on, "walk-me-through")
     await answer(on, "why-now")
-    on.run.dispatch({ type: "review" })
-    on.run.dispatch({ type: "send" })
-    on.run.dispatch({ type: "back" })
     await pass(60_000)
-
-    on.run.dispatch({ type: "go", index: 2 })
     await answer(on, "why-now")
-    on.run.dispatch({ type: "review" })
-    on.run.dispatch({ type: "send" })
 
-    const sends = interviewSent(storage).list() ?? []
-    expect(sends).toHaveLength(2)
-    const [first, second] = sends
+    const [, first, second] = interviewSent(storage).list() ?? []
     expect(second.answers.map(({ question }) => question)).toEqual([
       "walk-me-through",
       "why-now",
@@ -286,94 +342,272 @@ describe("the interview week on the phone (IW5)", () => {
     expect(second.answers[0].take).toBe(first.answers[0].take)
     expect(second.answers[1].take).not.toBe(first.answers[1].take)
     expect(on.run.atHome.getSnapshot().holds?.at).toBe(second.at)
+    // The one said over went home before it, and stays listed.
+    expect(lines(on)).toHaveLength(3)
+    expect(waiting(on)).toEqual([])
   })
 
-  it("sends nothing once the week has closed", async () => {
+  it("says no take counts that was kept once the week had closed, and still lets it go home", async () => {
     const storage = inMemoryStorage()
-    vi.setSystemTime(new Date("2026-11-23T09:00:00Z"))
+    vi.setSystemTime(new Date("2026-11-23T07:58:59Z"))
     const on = phone(storage)
     on.run.dispatch({ type: "go", index: 0 })
-    await answer(on, "conflict")
-    on.run.dispatch({ type: "review" })
+    on.run.dispatch({ type: "tap", item: "conflict" })
+    await pass(2_000)
+    on.run.dispatch({ type: "tap", item: "conflict" })
+    await pass()
     expect(on.run.machine.missing(on.run.bundle.getSnapshot())).toBe("closed")
-    on.run.dispatch({ type: "send" })
     expect(interviewSent(storage).list()).toEqual([])
+    expect(lines(on)).toEqual(["2026-w47:conflict"])
+    expect(waiting(on)).toEqual([])
+  })
+
+  it("lets go what was kept with no page showing, marked with its rung, when caught up", async () => {
+    const storage = inMemoryStorage()
+    const { ports, simulated } = fakePorts({ storage })
+    const run = createInterviewWeek(ports)
+    const leave = run.attach()
+    run.focus("why-now")
+    run.dispatchOn("own")({ type: "tap", item: "why-now" })
+    await pass(2_000)
+    leave()
+    await pass()
+    expect(simulated.store.getSnapshot()[0]?.waits).toBe(true)
+    expect(interviewSent(storage).list()).toEqual([])
+
+    createInterviewWeek(ports).catchUp()
+    expect(simulated.store.getSnapshot()[0]?.waits).toBeUndefined()
+    expect(interviewSent(storage).list()).toEqual([
+      expect.objectContaining({
+        answers: [
+          expect.objectContaining({ question: "why-now", rung: "own" }),
+        ],
+      }),
+    ])
+    createInterviewWeek(ports).catchUp()
+    expect(interviewSent(storage).list()).toHaveLength(1)
+  })
+
+  describe("a take whose page is up (IW20)", () => {
+    const say = async (on: Phone): Promise<void> => {
+      on.run.dispatchOn("own")({ type: "tap", item: "why-now" })
+      await pass(2_000)
+      on.run.dispatchOn("own")({ type: "tap", item: "why-now" })
+      await pass()
+    }
+    const open = async (): Promise<
+      Phone & { leave: () => void; storage: KeyedStorage }
+    > => {
+      const storage = inMemoryStorage()
+      const on = phone(storage)
+      const leave = on.run.focus("why-now")
+      await say(on)
+      // A question's first take goes at once (C560); this is about the next.
+      expect(waiting(on)).toEqual([])
+      await pass(60_000)
+      await say(on)
+      expect(waiting(on)).toEqual(["2026-w47:why-now"])
+      return { ...on, leave, storage }
+    }
+
+    it("goes at once when it is a question's first, which can't be deleted (C560)", async () => {
+      const on = phone(inMemoryStorage())
+      on.run.focus("why-now")
+      await say(on)
+      expect(waiting(on)).toEqual([])
+      on.run.dispatch({ type: "askDelete", item: "why-now" })
+      expect(on.run.bundle.getSnapshot().confirm).toBeNull()
+      expect(lines(on)).toHaveLength(1)
+    })
+
+    it("can't be deleted when it is a question's first, though its send can't be kept", async () => {
+      const { storage, room } = noRoom()
+      const on = phone(storage)
+      const leave = on.run.focus("why-now")
+      await say(on)
+      expect(waiting(on)).toHaveLength(1)
+      on.run.dispatch({ type: "askDelete", item: "why-now" })
+      expect(on.run.bundle.getSnapshot().confirm).toBeNull()
+      expect(lines(on)).toHaveLength(1)
+      room()
+      leave()
+      expect(waiting(on)).toEqual([])
+    })
+
+    it("waits when it is a script's first", async () => {
+      const on = phone(inMemoryStorage())
+      const leave = on.run.focus("read:epic-2931")
+      await read(on, "read:epic-2931")
+      expect(waiting(on)).toEqual(["2026-w47:read:epic-2931"])
+      // A count-in called off sends nothing: nothing was said over it.
+      on.run.dispatch({ type: "tap", item: "read:epic-2931" })
+      on.run.dispatch({ type: "tap", item: "read:epic-2931" })
+      expect(waiting(on)).toHaveLength(1)
+      leave()
+      expect(waiting(on)).toEqual([])
+    })
+
+    it("goes as the page is left", async () => {
+      const on = await open()
+      on.leave()
+      expect(waiting(on)).toEqual([])
+      expect(on.run.bundle.getSnapshot().sent?.answers).toHaveLength(1)
+    })
+
+    it("goes as the app is put away", async () => {
+      const on = await open()
+      on.hide()
+      expect(waiting(on)).toEqual([])
+    })
+
+    it("goes as it is said again, and both are kept", async () => {
+      const on = await open()
+      await pass(60_000)
+      await say(on)
+      expect(lines(on)).toHaveLength(3)
+      expect(waiting(on)).toHaveLength(1)
+      on.leave()
+      expect(waiting(on)).toEqual([])
+      expect(lines(on)).toHaveLength(3)
+    })
+
+    it("goes though another page came up before it was kept", async () => {
+      const on = phone(inMemoryStorage())
+      const leave = on.run.focus("why-now")
+      on.run.dispatchOn("own")({ type: "tap", item: "why-now" })
+      await pass(2_000)
+      leave()
+      on.run.focus("conflict")
+      await pass()
+      expect(lines(on)).toEqual(["2026-w47:why-now"])
+      expect(waiting(on)).toEqual([])
+    })
+
+    it("waits beside a take of another session still to go", async () => {
+      const { ports, simulated } = fakePorts({ storage: inMemoryStorage() })
+      const step = createInterviewWeek({
+        ...ports,
+        week: { week: STEP, sha256: "b".repeat(64) },
+      })
+      const leaveStep = step.attach()
+      const [asked] = STEP.questions
+      step.dispatch({ type: "go", index: 0 })
+      step.dispatch({ type: "tap", item: asked.id })
+      await pass(2_000)
+      leaveStep()
+      await pass()
+
+      const run = createInterviewWeek(ports)
+      run.attach()
+      run.focus("why-now")
+      for (const _ of ["first", "next"]) {
+        run.dispatchOn("own")({ type: "tap", item: "why-now" })
+        await pass(2_000)
+        run.dispatchOn("own")({ type: "tap", item: "why-now" })
+        await pass(60_000)
+      }
+      const waits = simulated.store
+        .getSnapshot()
+        .filter((take) => take.waits === true)
+        .map((take) => take.answers)
+      expect(waits.sort()).toEqual(
+        [`${STEP.id}:${asked.id}`, "2026-w47:why-now"].sort()
+      )
+    })
+
+    it("asks nothing of a take that went as the app was put away", async () => {
+      const on = await open()
+      on.run.dispatch({ type: "askDelete", item: "why-now" })
+      on.hide()
+      on.run.dispatch({ type: "confirmed" })
+      expect(on.run.bundle.getSnapshot()).toMatchObject({
+        confirm: null,
+        notice: null,
+      })
+      expect(lines(on)).toHaveLength(2)
+    })
+
+    it("goes before the deadline though its page stays up, and counts", async () => {
+      vi.setSystemTime(new Date("2026-11-23T07:40:00Z"))
+      const on = await open()
+      await pass(8 * 60_000)
+      expect(waiting(on)).toHaveLength(1)
+      await pass(3 * 60_000)
+      expect(waiting(on)).toEqual([])
+      expect(on.run.bundle.getSnapshot().sent?.answers).toHaveLength(1)
+      // Said again this near the deadline, it goes at once.
+      await say(on)
+      expect(waiting(on)).toEqual([])
+    })
+
+    it("can be deleted until then, and then goes nowhere", async () => {
+      const on = await open()
+      on.run.dispatch({ type: "askDelete", item: "why-now" })
+      on.run.dispatch({ type: "confirmed" })
+      await pass()
+      on.leave()
+      expect(lines(on)).toEqual(["2026-w47:why-now"])
+      expect(waiting(on)).toEqual([])
+      expect(interviewSent(on.storage).list()).toHaveLength(1)
+    })
+
+    it("can't be deleted once it went", async () => {
+      const on = await open()
+      on.leave()
+      on.run.focus("why-now")
+      on.run.dispatch({ type: "askDelete", item: "why-now" })
+      expect(on.run.bundle.getSnapshot().confirm).toBeNull()
+      expect(lines(on)).toHaveLength(2)
+    })
+  })
+
+  it("keeps a take here, and says so, while its send can't be kept, and stops saying it once it goes", async () => {
+    const { storage, room } = noRoom()
+    const { ports } = fakePorts({ storage })
+    const run = createInterviewWeek(ports)
+    run.attach()
+    run.dispatch({ type: "go", index: 0 })
+    for (const each of [1, 2]) {
+      await pass(each * 60_000)
+      run.dispatch({ type: "tap", item: "why-now" })
+      await pass(2_000)
+      run.dispatch({ type: "tap", item: "why-now" })
+      await pass()
+    }
+    expect(run.bundle.getSnapshot().notice).toBe("notSent")
+    room()
+    run.bundle.sendWaiting()
+    expect(run.bundle.getSnapshot().notice).toBeNull()
+    expect(interviewSent(storage).list()).toHaveLength(1)
+  })
+
+  it("sends every take that waited, at the next opening, once there is room", async () => {
+    const { storage, room } = noRoom()
+    const { ports, simulated } = fakePorts({ storage })
+    const run = createInterviewWeek(ports)
+    const leave = run.attach()
+    run.dispatch({ type: "go", index: 0 })
+    for (const each of [1, 2]) {
+      await pass(each * 60_000)
+      run.dispatch({ type: "tap", item: "why-now" })
+      await pass(2_000)
+      run.dispatch({ type: "tap", item: "why-now" })
+      await pass()
+    }
+    const waits = (): Array<true | undefined> =>
+      simulated.store.getSnapshot().map((take) => take.waits)
+    expect(waits()).toEqual([true, true])
+    leave()
+
+    room()
+    createInterviewWeek(ports).attach()
+    expect(waits()).toEqual([undefined, undefined])
+    expect(interviewSent(storage).list()).toHaveLength(1)
   })
 })
 
 describe("a question's ladder on the phone (IW8)", () => {
-  it("lets each question's first take go home on its own, and only that one", async () => {
-    const storage = inMemoryStorage()
-    const on = phone(storage)
-    on.run.dispatch({ type: "go", index: 1 })
-    await answer(on, "conflict")
-    const [first] = on.simulated.store.getSnapshot()
-    expect(on.release).toHaveBeenCalledWith([first.id])
-
-    await pass(60_000)
-    await answer(on, "conflict")
-    const takes = on.simulated.store.getSnapshot()
-    // The second take replaces the first on screen and waits for Send;
-    // the first, already gone home, is kept, never dropped.
-    expect(takes.map(({ id }) => id)).toContain(first.id)
-    expect(waiting(on)).toEqual(["2026-w47:conflict"])
-    expect(on.release).toHaveBeenCalledTimes(1)
-    expect(on.run.ladder.getSnapshot().first).toEqual({ conflict: first.id })
-  })
-
-  it("deletes before Send only what never left: a question's first take stays", async () => {
-    const on = phone(inMemoryStorage())
-    on.run.dispatch({ type: "go", index: 1 })
-    await answer(on, "conflict")
-    const [first] = on.simulated.store.getSnapshot()
-    await pass(60_000)
-    await answer(on, "conflict")
-    expect(on.release).toHaveBeenCalledWith([first.id])
-    expect(waiting(on)).toEqual(["2026-w47:conflict"])
-
-    on.run.dispatch({ type: "review" })
-    on.run.dispatch({ type: "askDeleteAll" })
-    on.run.dispatch({ type: "confirmed" })
-    await pass()
-    expect(on.simulated.store.getSnapshot().map(({ id }) => id)).toEqual([
-      first.id,
-    ])
-  })
-
-  it("asks again for a first take that didn't go, and keeps its mark across a reload", async () => {
-    const storage = inMemoryStorage()
-    const { ports } = fakePorts({ storage })
-    let refuse = true
-    const release = vi.fn((ids: ReadonlyArray<string>) =>
-      refuse ? false : ports.takes.release(ids)
-    )
-    const run = createInterviewWeek({
-      ...ports,
-      takes: { ...ports.takes, release },
-    })
-    run.attach()
-    run.dispatch({ type: "go", index: 0 })
-    run.dispatch({ type: "tap", item: "why-now" })
-    await pass(2_000)
-    run.dispatch({ type: "tap", item: "why-now" })
-    await pass()
-    const marked = run.ladder.getSnapshot().first["why-now"]
-    expect(marked).toBeDefined()
-    expect(release).toHaveBeenLastCalledWith([marked])
-
-    refuse = false
-    run.dispatch({ type: "playAll" })
-    await pass()
-    expect(release).toHaveBeenLastCalledWith([marked])
-    expect(
-      ports.takes.takes.getSnapshot().find(({ id }) => id === marked)?.waits
-    ).toBeUndefined()
-
-    const again = createInterviewWeek(ports)
-    expect(again.ladder.getSnapshot().first["why-now"]).toBe(marked)
-  })
-
-  it("asks a refused first take again on the next change, never in its own echo", async () => {
+  it("asks again for a take that didn't go on the next change, never in its own echo", async () => {
     const { ports, simulated } = fakePorts({ storage: inMemoryStorage() })
     // As the phone's desk does: a refused release still publishes the takes.
     const listeners = new Set<() => void>()
@@ -515,25 +749,21 @@ describe("a question's ladder on the phone (IW8)", () => {
     leave()
     on.run.dispatch({ type: "go", index: 2 })
     await answer(on, "why-now")
-    on.run.dispatch({ type: "review" })
-    on.run.dispatch({ type: "send" })
-    const [first] = interviewSent(storage).list() ?? []
-    expect(first.answers).toEqual([
+    const first = interviewSent(storage).list()?.at(-1)
+    expect(first?.answers).toEqual([
       expect.objectContaining({ question: "conflict", rung: "cues" }),
       expect.not.objectContaining({ rung: expect.anything() }),
     ])
     const kept = JSON.stringify(first)
 
-    on.run.dispatch({ type: "back" })
     await pass(60_000)
-    on.run.focus("why-now")
+    const leaveNow = on.run.focus("why-now")
     on.run.dispatchOn("own")({ type: "tap", item: "why-now" })
     await pass(2_000)
     on.run.dispatchOn("own")({ type: "tap", item: "why-now" })
     await pass()
-    on.run.dispatch({ type: "review" })
-    on.run.dispatch({ type: "send" })
-    const [before, second] = interviewSent(storage).list() ?? []
+    leaveNow()
+    const [, before, second] = interviewSent(storage).list() ?? []
     expect(JSON.stringify(before)).toBe(kept)
     expect(second.answers.map(({ rung }) => rung)).toEqual(["cues", "own"])
   })
@@ -605,8 +835,6 @@ describe("a closed week reads home's own record (RR30)", () => {
     const open = phone(storage)
     open.run.dispatch({ type: "go", index: 0 })
     await answer(open, "walk-me-through")
-    open.run.dispatch({ type: "review" })
-    open.run.dispatch({ type: "send" })
     const at = interviewSent(storage).list()?.[0]?.at ?? ""
     vi.setSystemTime(new Date("2026-11-23T09:00:00Z"))
     const home = said(at)

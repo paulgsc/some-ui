@@ -18,7 +18,7 @@
  * so what home holds is read under that pairing alone.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
-import { openRecord, writeRecord } from "@some-ui/core-utils"
+import { createTurns, openRecord, writeRecord } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import type { BlobShelf } from "@some-ui/voice-capture"
 import { ShelfFullError } from "@some-ui/voice-capture"
@@ -71,11 +71,12 @@ export type VoiceHome = {
   settled: (id: string) => boolean
   /**
    * Copies `note`'s audio for home, once, and says how that ended. A shelf
-   * with no room leaves it `roomless`, and storage that won't keep the
-   * record leaves it uncopied (`unkept`): either is tried again when the
-   * note is offered again. A refused note tried again whose copy here holds
-   * the same audio keeps that copy as it is (VO2). Throws what the shelf
-   * throws but its lack of room.
+   * with no room, or storage that won't keep the record of it, leaves it
+   * `roomless`: it goes straight from its store (VO3), and is tried again
+   * when it is offered again. A refused note tried again whose copy here
+   * holds the same audio keeps that copy as it is, and one whose copy holds
+   * other audio stays refused (`unkept`, VO2). Throws what the shelf throws
+   * but its lack of room.
    */
   copy: (note: VoiceOut, audio: Blob) => Promise<CopyEnd>
   /**
@@ -99,8 +100,20 @@ export type VoiceHome = {
    * it stays refused, as before the ask. Nothing for any other note.
    */
   unretry: (id: string) => void
+  /**
+   * Home said which version it runs: each note another one refused for its
+   * fields is tried again, as `retry` does (VO4).
+   */
+  homeIs: (version: string) => void
+  /** The person put away the notice that home didn't take `ids`. */
+  told: (ids: ReadonlyArray<string>) => void
   /** What `./home`'s exchange reads and answers through. */
   keeping: VoiceHomePort
+  /**
+   * The home of `pairing`, asked for the sound of note `id`, gave it or
+   * answered it has none (HLS1).
+   */
+  heardSound: (id: string, pairing: string, has: boolean) => void
   /** The notes home answered deleted for good that this launch holds back. */
   deletedHeldBack: DeletedPort["heldBack"]
   /**
@@ -192,6 +205,8 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
   }
 
   const copying = new Set<string>()
+  /** Why notes were refused, as the log has it this launch. */
+  const logged = new Set<string>()
   /** The notes going straight from their own store (VO3), by id. */
   let straight: ReadonlyMap<string, StraightNote> = new Map()
   /** Those still to send (`goingStraight`), each with its store's audio. */
@@ -246,8 +261,11 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
           }
           return "copied"
         }
+        // Storage won't note the copy: it goes from its store, as one with
+        // no room for a copy does (VO3).
         if (kept === null) await shelf.remove([note.id])
-        return "unkept"
+        apply({ kind: "roomless", id: note.id })
+        return "roomless"
       } catch (error) {
         if (!(error instanceof ShelfFullError)) throw error
         apply({ kind: "roomless", id: note.id })
@@ -274,8 +292,18 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
     unretry(id): void {
       apply({ kind: "unretried", id })
     },
+    homeIs(version): void {
+      apply({ kind: "home-is", version })
+    },
+    told(ids): void {
+      apply({ kind: "told", ids })
+    },
+    heardSound(id, pairing, has): void {
+      apply({ kind: has ? "sound" : "no-sound", id, pairing })
+    },
     deletedHeldBack: new Map(),
     keeping: {
+      turns: createTurns(Infinity),
       // Each copy waiting, then each note going straight from its store.
       state: (): VoiceHomeState => {
         const extra = straightNow()
@@ -309,6 +337,18 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
             ? { ...answer, at: new Date(ports.now()).toISOString() }
             : answer
         )
+        // The row says why in words; the log, home's own (#4250), once a
+        // launch for each reason: a batch refused alike is one line.
+        if (answer.kind === "refused" && !logged.has(answer.why)) {
+          logged.add(answer.why)
+          reportFailure({
+            port: "voice notes (one that won't go home)",
+            error: {
+              ...toIntentError(new Error(answer.why)),
+              summary: `A ${answer.note?.of ?? "voice"} note won't go home: ${answer.why}`,
+            },
+          })
+        }
         // Only once this pairing's home holds it (HP1).
         if (answer.kind === "held" && state.held.includes(answer.id)) {
           // Ignored: its removal is noted, so `sweep` finishes one that failed.
@@ -331,7 +371,7 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
       if (ids.length > 0) apply({ kind: "overflow", ids })
     },
     marks: {
-      due: () => marksDue(state),
+      due: (away) => marksDue(state, away),
       answered(kind, id): void {
         apply({ kind, id })
       },

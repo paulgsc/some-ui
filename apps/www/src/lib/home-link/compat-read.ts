@@ -1,7 +1,7 @@
 /**
  * Asks the paired home whether it serves this build of the app (#2843;
  * paulgsc/server `GET /compat?needs=<epoch>`, paulgsc/server#779): one
- * `GET` per ask, through the link's `look` (LA8), at home's own address and
+ * `GET` per ask, through the link's `look` (LA22), at home's own address and
  * without the credential, sending nothing of the phone's but the version it
  * was built against. What the answer means is `./serves-model`'s; only
  * `./serves` asks.
@@ -19,7 +19,7 @@ export type CompatAsked =
   | { readonly kind: "answered"; readonly answer: HomeAnswer }
   /** Not paired: nothing was asked. */
   | { readonly kind: "unpaired" }
-  /** The link let its turn go: ask again once it is free. */
+  /** The link let its turn go, or home is busy: ask again once it is free. */
   | { readonly kind: "busy" }
   /** No answer. */
   | { readonly kind: "unreachable" }
@@ -28,11 +28,12 @@ export type CompatAsked =
 export async function askCompat(needs: number): Promise<CompatAsked> {
   return answered(
     () => homeLink().look(compatPath(needs)),
-    (answer): CompatAsked =>
-      // Busy, or something between the phone and home answering for it:
-      // nothing was said of this build.
-      answer.status === 429 || answer.status >= 500
+    (answer): CompatAsked => {
+      if (answer.status === 429) return { kind: "busy" }
+      // Home failed: nothing was said of this build.
+      return answer.status >= 500
         ? { kind: "unreachable" }
         : { kind: "answered", answer }
+    }
   )
 }

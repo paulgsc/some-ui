@@ -1,5 +1,7 @@
 import { CONTENT_CACHES } from "@some-ui/core-utils"
 import type { KeyedStorage } from "@some-ui/core-utils"
+import type { NotKept } from "@some-ui/intent-kit"
+import { onNotKept } from "@some-ui/intent-kit"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import type { HomeHolds } from "@some-ui/voice-capture"
 import type { KoreanEntry } from "@topik/lib/topik/adapter/read-aloud-store"
@@ -91,12 +93,18 @@ describe("the read-aloud store", () => {
     })
   })
 
-  it("prunes the pace book to the vocabulary (Rem. 7.5)", () => {
+  it("starts over the pace of a word the vocabulary dropped (Rem. 7.5)", () => {
     const store = createReadAloudStore(memoryStorage())
     store.savePace("juda", { factor: 1, seen: 1 })
     store.savePace("gone", { factor: 1, seen: 1 })
     store.prunePaces(["juda", "jan"])
-    expect(store.paces()).toEqual({ juda: { factor: 1, seen: 1 } })
+    expect(store.paces()).toEqual({
+      juda: { factor: 1, seen: 1 },
+      gone: { factor: 1, seen: 0, again: 1 },
+    })
+    // A drill begun before then doesn't bring it back.
+    store.savePace("gone", { factor: 1.2, seen: 2 })
+    expect(store.paces()["gone"]).toEqual({ factor: 1, seen: 0, again: 1 })
   })
 
   it("counts reps and sets into the practice record (Def. 6.6)", () => {
@@ -155,6 +163,24 @@ describe("the read-aloud store", () => {
     expect(createReadAloudStore(refusing).saveSetsKeepingWords([], words)).toBe(
       false
     )
+  })
+
+  it("tells once that a pace, a count or a place wasn't kept, and says of the rest itself (#2122)", () => {
+    const told: Array<NotKept> = []
+    const stop = onNotKept((thing) => told.push(thing))
+    vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+    const storage = memoryStorage()
+    const store = createReadAloudStore(storage)
+    store.savePace("w1", { factor: 1, seen: 1 })
+    expect(told).toEqual([])
+    storage.full = true
+    expect(store.saveSets([SET])).toBe(false)
+    expect(store.saveTally({})).toBe(false)
+    expect(told).toEqual([])
+    store.savePace("w1", { factor: 1, seen: 2 })
+    store.saveProgress(1, "deck", null)
+    expect(told).toEqual(["readAloud"])
+    stop()
   })
 
   it("says of a set what the host says home holds of the very entry sent (C2415)", () => {
@@ -251,10 +277,14 @@ describe("the read-aloud store", () => {
     )
     expect(createReadAloudStore(storage).saveTally(tally)).toBe(true)
     expect(createReadAloudStore(storage).tally()).toEqual(tally)
-    expect(createReadAloudStore(storage).saveTally({})).toBe(true)
+    const cleared = "2026-10-20T10:00:00.000Z"
+    expect(createReadAloudStore(storage).clearTally(cleared)).toBe(true)
     expect(createReadAloudStore(storage).tally()).toEqual({})
+    // A screen still holding the rows doesn't bring them back.
+    expect(createReadAloudStore(storage).tally(tally)).toEqual({})
     for (const gone of [null, refusing]) {
       expect(createReadAloudStore(gone).saveTally(tally)).toBe(false)
+      expect(createReadAloudStore(gone).clearTally(cleared)).toBe(false)
     }
   })
 

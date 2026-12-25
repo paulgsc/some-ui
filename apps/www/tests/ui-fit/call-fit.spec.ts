@@ -10,8 +10,7 @@
  */
 
 import { expect, test, type Page } from "@playwright/test"
-import { readPinned } from "@some-ui/video-render/node"
-import { NOV_6_WEEK } from "@some-ui/video-render/testing"
+import { NOV_6_WEEK, readPinned } from "@some-ui/video-render/pinned"
 
 import { CALL_STAGE_FIXTURE, servePanelPage } from "./harness"
 
@@ -38,10 +37,14 @@ async function draw(
       Object.assign(window, { __CALL_FIT_WEEK__: data })
     }, week.given)
   const name = "given" in week ? "given" : week.named
-  await page.goto(`${PAGE.url(CALL_STAGE_FIXTURE)}&week=${name}`, {
+  await page.goto(`${PAGE.url(CALL_STAGE_FIXTURE)}#${name}`, {
     waitUntil: "load",
   })
-  await page.locator("[data-call-fit] [data-scene]").first().waitFor()
+  // By its name: moved from another week, the page may still show that one.
+  await page
+    .locator(`[data-call-fit][data-drawn="${name}"] [data-scene]`)
+    .first()
+    .waitFor()
   await page.evaluate(async () => {
     await document.fonts.ready
     await new Promise((done) => requestAnimationFrame(() => done(null)))
@@ -113,7 +116,7 @@ test.describe("CF1: the call's model holds the frame the stage draws", () => {
   })
 
   test("every free text at the most the model accepts", async ({ page }) => {
-    await page.goto(`${PAGE.url(CALL_STAGE_FIXTURE)}&week=none`)
+    await page.goto(`${PAGE.url(CALL_STAGE_FIXTURE)}#none`)
     const limits = Number(
       await page
         .locator("[data-call-fit-limits]")

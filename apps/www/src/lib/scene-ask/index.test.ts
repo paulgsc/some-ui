@@ -1,5 +1,5 @@
 /**
- * The phone's asks for the next scene (LA18): every ask home does not hold
+ * The phone's asks for the next scene (LA23): every ask home does not hold
  * stays, with no limit, and none is replaced; one home holds goes once a
  * newer ask is kept, the newest staying, as its stamp and time only, to say
  * so; and what the screen says is in the person's terms.
@@ -158,6 +158,41 @@ describe("what the screen says", () => {
     expect(lines.filter((line) => /mailbox|stamp|drain/i.test(line))).toEqual(
       []
     )
+  })
+
+  it("says the newest ask home holds, whichever phone made it, and one waiting here first (HS5)", () => {
+    const store = memoryStorage()
+    const asks = createSceneAsks({ storage: () => store })
+    let stamp: string | null = null
+    const told = new Set<() => void>()
+    asks.fromHome({
+      asked: () => stamp,
+      subscribe: (listener) => {
+        told.add(listener)
+        return (): void => void told.delete(listener)
+      },
+    })
+    const say = (next: string | null): void => {
+      stamp = next
+      for (const listener of told) listener()
+    }
+    expect(asks.getSnapshot()).toEqual({ said: ASK_WORDS.none, held: false })
+    say(asked(1).stamp)
+    expect(asks.getSnapshot()).toEqual({
+      said: ASK_WORDS.held(asked(1).at),
+      held: true,
+    })
+    // An older one of this phone's waits still, and is said until it goes.
+    asks.ask(asked(0))
+    expect(asks.getSnapshot().said).toBe(ASK_WORDS.waiting(asked(0).at, 0))
+    asks.held(new Set([asked(0).stamp]))
+    expect(asks.getSnapshot().said).toBe(ASK_WORDS.held(asked(1).at))
+    // This phone's own newer one leads home's older word.
+    say("drama-20261001T000000000Z")
+    expect(asks.getSnapshot().said).toBe(ASK_WORDS.held(asked(0).at))
+    // What names no moment says nothing.
+    for (const odd of ["rust-20261103T081500000Z", "drama-20261399T000000000Z"])
+      expect(snapshotOf([], odd)).toEqual({ said: ASK_WORDS.none, held: false })
   })
 
   it("is what the ui-fit page shows, the held line its longest", () => {

@@ -4,10 +4,20 @@
  * shared pager, GES5).
  */
 import type { JSX } from "react"
+import { useSyncExternalStore } from "react"
 import { cn } from "@some-ui/core-utils"
-import { Button, Notice, TakeButton, TakeRow, usePager } from "@some-ui/shared"
+import {
+  Button,
+  Notice,
+  RefusalNotice,
+  TakeButton,
+  TakeRow,
+  toPage,
+  usePager,
+} from "@some-ui/shared"
 import type { Dispatch } from "@soundbites/components/studio/parts"
 import { WORDS } from "@soundbites/components/studio/parts"
+import { homeHeld, homeLacks } from "@soundbites/lib/home-held"
 import { lengthFor } from "@soundbites/lib/project/script"
 import { isSettled } from "@soundbites/lib/studio/selectors"
 import type { StudioState } from "@soundbites/lib/studio/state"
@@ -44,7 +54,9 @@ export const Record = ({
   // The take pattern's parts: the button (a tap records the scene, or
   // records it again: "Again" adds a take, which becomes the chosen one),
   // and the chosen take as a row.
-  const take = recordTake(state, view)
+  // Read so home's word on a take's sound, said again, draws its row again.
+  useSyncExternalStore(homeHeld.subscribe, homeHeld.getSnapshot)
+  const take = recordTake(state, view, homeLacks)
   const { attach, offset, dragging } = usePager({
     canPrev: view.n > 1,
     canNext: taken && !view.last,
@@ -169,17 +181,27 @@ export const Record = ({
           {state.notice}
         </Notice>
       )}
-      {state.blocked !== null && activity.kind === "idle" && (
-        <Notice
-          key={state.blocked}
-          tone="danger"
+      {state.blocked === "full" && activity.kind === "idle" && (
+        <RefusalNotice
+          refusal={toPage(WORDS.record.blocked("full"), "phoneStorage")}
           onDismiss={() =>
             dispatch({ type: "noticeDismissed", what: "blocked" })
           }
-        >
-          {WORDS.record.blocked(state.blocked)}
-        </Notice>
+        />
       )}
+      {state.blocked !== null &&
+        state.blocked !== "full" &&
+        activity.kind === "idle" && (
+          <Notice
+            key={state.blocked}
+            tone="danger"
+            onDismiss={() =>
+              dispatch({ type: "noticeDismissed", what: "blocked" })
+            }
+          >
+            {WORDS.record.blocked(state.blocked)}
+          </Notice>
+        )}
     </section>
   )
 }

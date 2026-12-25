@@ -1,5 +1,5 @@
 /**
- * The drain's asks for the next scene (LA18): each goes once, its stamp and
+ * The drain's asks for the next scene (LA23): each goes once, its stamp and
  * markdown only, and counts as home's only once home answers with it
  * exactly as sent; what `sent` keeps of it is a bounded fingerprint.
  */

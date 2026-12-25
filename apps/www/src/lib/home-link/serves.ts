@@ -6,11 +6,12 @@
  * `watchServes` hears those moments: the phone found paired (the app's
  * start, or a new pairing), the app back in the foreground, a request
  * answered not found other than as home's JSON error (a route home lacks),
- * and, while home last said it is updating, home heard again after a
- * stretch it didn't answer, or that stretch's hold ending (`back`, HR1: the
- * update's restart over, or worth another look);
- * `servesRefresher` hears a pull. Any ask the link turned away, a pull's
- * too, is asked once more at the link's next change.
+ * and, while home last said it is updating or the last ask found no answer,
+ * home heard again after a stretch it didn't answer, or that stretch's hold
+ * ending (`back`, HR1: home's restart over, or the phone back on its
+ * network, or worth another look);
+ * `servesRefresher` hears a pull. Any ask the link turned away or home was
+ * too busy for, a pull's too, is asked once more at the link's next change.
  * Never on a timer of its own.
  */
 import type { Refresher } from "@/lib/pull-refresh/refreshers"
@@ -19,12 +20,20 @@ import type { CompatAsked } from "./compat-read"
 import type { HomeLinkState } from "./model"
 import { pairingIn, samePairing } from "./model"
 import type { ServesEvent, ServesState } from "./serves-model"
-import { INITIAL_SERVES, servesOf, step } from "./serves-model"
+import { homeVersionOf, INITIAL_SERVES, servesOf, step } from "./serves-model"
+
+/**
+ * Who the last ask that ended went unanswered for: the link, which turned it
+ * away (or home was busy), or home, which didn't answer. Null once answered.
+ */
+type Owed = "link" | "home" | null
 
 export type ServesPorts = {
   /** One ask of home, for the version this build was made against. */
   read: () => Promise<CompatAsked>
   now: () => number
+  /** Told the version home said it runs, at each answer that names one (VO4). */
+  heard?: (version: string) => void
 }
 
 export type ServesRun = {
@@ -36,15 +45,15 @@ export type ServesRun = {
   ) => Promise<CompatAsked["kind"] | null>
   /** The phone is no longer paired: what home said is forgotten. */
   forget: () => void
-  /** The last ask that ended was turned away by the link. */
-  owes: () => boolean
+  /** Whether the last ask that ended is to be asked again, and when (`Owed`). */
+  owes: () => Owed
 }
 
 export function createServes(ports: ServesPorts): ServesRun {
   let state = INITIAL_SERVES
   // Moves when the pairing is forgotten, so an answer from before it drops.
   let generation = 0
-  let owed = false
+  let owed: Owed = null
   const listeners = new Set<() => void>()
   const dispatch = (event: ServesEvent): void => {
     const next = step(state, event)
@@ -68,9 +77,16 @@ export function createServes(ports: ServesPorts): ServesRun {
       const asked = generation
       const answered = await ports.read()
       if (asked !== generation) return null
-      owed = answered.kind === "busy"
+      owed =
+        answered.kind === "busy"
+          ? "link"
+          : answered.kind === "unreachable"
+            ? "home"
+            : null
       if (answered.kind === "answered") {
         dispatch({ type: "answered", serves: servesOf(answered.answer) })
+        const version = homeVersionOf(answered.answer)
+        if (version !== null) ports.heard?.(version)
       } else if (answered.kind === "unpaired") {
         dispatch({ type: "unpaired" })
       } else {
@@ -81,7 +97,7 @@ export function createServes(ports: ServesPorts): ServesRun {
     owes: () => owed,
     forget(): void {
       generation += 1
-      owed = false
+      owed = null
       dispatch({ type: "unpaired" })
     },
   }
@@ -122,9 +138,12 @@ export function watchServes(
       // Reading or unpaired: nothing is asked, and nothing known is kept.
       if (now.kind !== "paired") serves.forget()
       else ask("start")
-    } else if (serves.owes() && !serves.getSnapshot().asking) {
+    } else if (serves.owes() === "link" && !serves.getSnapshot().asking) {
       ask("start")
-    } else if (released && serves.getSnapshot().serves === "updating") {
+    } else if (
+      released &&
+      (serves.owes() === "home" || serves.getSnapshot().serves === "updating")
+    ) {
       ask("back")
     }
   }

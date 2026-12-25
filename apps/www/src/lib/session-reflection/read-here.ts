@@ -2,8 +2,9 @@
  * A session's reflections read where the session is listed (the phone's
  * study list, EDGES #3981) and on its reflect panel: which there are to
  * read, and each as a line, in
- * the person's terms (`./__tests__/read-here.test.ts`). Pure: it reads the
- * kept list it is given, and sends nothing (LA16).
+ * the person's terms (`./__tests__/read-here.test.ts`), and those with no
+ * session here to be read under (`elsewhere`). Pure: it reads the list it is
+ * given, and sends nothing (LA24).
  */
 import { lengthOf } from "@/lib/format"
 
@@ -31,6 +32,34 @@ export const READ_HERE = {
   close: (name: string): string => `Close the reflections on ${name}`,
   voice: (length: string): string => `A voice note, ${length}`,
   deleted: "A voice note, deleted for good",
+} as const
+
+/** A written reflection: a typed line. */
+type Typed = Reflection & {
+  body: Extract<Reflection["body"], { kind: "text" }>
+}
+
+/**
+ * The written reflections in `read` on none of `sessions`, newest first: a
+ * session on another phone, or one no longer on this one. It is matched by
+ * the session's id alone, never guessed from when each was said (C2875).
+ */
+export function elsewhere(
+  read: ReadonlyArray<Reflection>,
+  sessions: ReadonlySet<string>
+): ReadonlyArray<Typed> {
+  return read
+    .filter(
+      (r): r is Typed => r.body.kind === "text" && !sessions.has(r.sessionId)
+    )
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
+export const ELSEWHERE = {
+  title: "Reflections on other sessions",
+  /** Said in the sheet, over the lines. */
+  why: "Written about a study session that isn't in this phone's list.",
+  newest: (day: string): string => `The newest is from ${day}`,
 } as const
 
 /**

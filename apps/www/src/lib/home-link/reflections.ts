@@ -1,12 +1,12 @@
 /**
- * The written-reflections part of the one drain (`./drain`, LA16,
+ * The written-reflections part of the one drain (`./drain`, LA23 and LA24,
  * docs/learner-data-authority.md): each typed line this phone keeps that
  * home does not hold as it is now, one PUT each (paulgsc/server
  * `routes::routine`, `PUT /routine/reflections/:id`, docs/identity.md
  * invariant 29), counted as home's only once home answers with it exactly
  * as sent. Home keeps it for good and hands what the reflections routine
  * reads of it to the Jobs mailbox. A spoken reflection goes home as its
- * voice note (LA13), and the one-tap answers stay on the phone.
+ * voice note (LA13), and the one-tap answers stay on the phone (LA24).
  */
 import type { HomeCall } from "@some-ui/core-utils"
 

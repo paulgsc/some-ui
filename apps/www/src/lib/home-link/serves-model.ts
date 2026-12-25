@@ -12,12 +12,13 @@
  * (`front`), the person pulling the screen down (`pull`), and a route this
  * build calls answered not found other than as home's JSON error, which
  * means home lacks the route (`missing`), at most once a `MISSING_GAP`;
- * and, while home said it is updating, home heard again after a stretch it
- * didn't answer, or that stretch's hold ending (`back`, HR1), which the
+ * and, while home said it is updating or the last ask found no answer, home
+ * heard again after a stretch it didn't answer, or that stretch's hold
+ * ending (`back`, HR1), which the
  * link's away hold (AW1) already spaces 30 s doubling to 10 minutes.
  * Never on a timer of its own.
  */
-import { assertNever, isRecord } from "@some-ui/core-utils"
+import { assertNever, isRecord, jsonOf } from "@some-ui/core-utils"
 
 /**
  * What home said of this build: it serves it (`fits`); it is fetching a
@@ -85,6 +86,22 @@ export function step(state: ServesState, event: ServesEvent): ServesState {
       return assertNever(event)
     }
   }
+}
+
+/**
+ * The version home says it runs in its answer to `/compat`: its contract
+ * epoch, the one part of it that moves when home changes. Null when the
+ * answer names none.
+ */
+export function homeVersionOf(answer: {
+  readonly status: number
+  readonly body: string
+}): string | null {
+  if (answer.status !== 200) return null
+  const body = jsonOf(answer.body)
+  if (!isRecord(body) || !isRecord(body.running)) return null
+  const { epoch } = body.running
+  return typeof epoch === "number" ? String(epoch) : null
 }
 
 /**

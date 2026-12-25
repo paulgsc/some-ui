@@ -1,0 +1,24 @@
+{
+  "id": "C2930",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:docs/learner-data-authority.md",
+    "some-ui:apps/www/src/lib/serving-privacy/__tests__/egress-choke-points.test.ts"
+  ],
+  "chose": "The rules that limited what the phone may ask of home or send to it are retired (HS9, #4278), and what they held that is real is said once, each in a rule of its own: the pairing's key goes only to the paired home (LA22), nothing leaves the phone before home has it (LA23), and what a reflection or an ask may do past home (LA24). LA8, LA16 and LA18 are retired whole; LA15 keeps its ID and says only when a run is asked for, which is about work. The lists of who may ask home and what each read sends go with their tests, so a new kind is one entry in kinds.ts.",
+  "options": [
+    "Retire LA8, LA16 and LA18 and declare three short rules for what is left (chosen)",
+    "Narrow each of them in place, keeping its ID for a different claim",
+    "Keep the lists and add home's kinds to them from kinds.ts"
+  ],
+  "gray": "The owner said home is their own database and that careful modelling of it as a third party is the poison; no ruling says which clauses of a rule that also guards the key and the let-go are that frame.",
+  "undo": "Restore the three declarations, HOME_LINK_CALLERS, KEEPERS and the per-read tests from git history before this call, and retire LA22 to LA24.",
+  "refs": [
+    "#4278",
+    "#4050",
+    "#2174",
+    "#4204",
+    "#4257"
+  ]
+}

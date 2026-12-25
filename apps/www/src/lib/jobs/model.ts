@@ -59,7 +59,12 @@ export type PassReason = (typeof PASS_REASONS)[number]
 export type FrictionChip = (typeof FRICTION)[number]
 export type Outcome = (typeof OUTCOMES)[number]
 export type DebriefResult = (typeof DEBRIEF_RESULTS)[number]
-export type ShareKind = "decisions" | "scouts"
+export const SHARE_KINDS = ["decisions", "scouts"] as const
+export type ShareKind = (typeof SHARE_KINDS)[number]
+
+/** How `home.refusedFiles` names a file of `kind` that said `says` (`OutgoingFile`). */
+export const refusedFile = (kind: ShareKind, says: string): string =>
+  `${kind}@${says}`
 
 /** The digests no event names that the phone keeps a copy of. */
 export const DIGESTS_KEPT = 30
@@ -269,13 +274,19 @@ export type HomeRefusal = { id: string; why: string }
 type JobsHome = {
   /** The events home answered it holds, by id. */
   held: ReadonlyArray<string>
-  /** The events home refused: kept here, and not sent again. */
+  /** The events home refused: kept here, and not sent again until home changes. */
   refused: ReadonlyArray<HomeRefusal>
   /**
-   * The decisions and scouts files home refused, by name: left to the share
-   * sheet, and never filed with home again.
+   * The decisions and scouts files home refused, by what each said
+   * (`refusedFile`), the last of each kind: not filed with home again while
+   * it would say the same, until home changes.
    */
   refusedFiles: ReadonlyArray<string>
+  /**
+   * The version of home that refused those: another one is offered them
+   * again (RFA1, `lib/home-link/sent`). Null before any was heard.
+   */
+  refusedBy: string | null
   /**
    * When home last answered which digests it holds, even with none new:
    * whether this phone has heard from home since the morning run
@@ -353,6 +364,13 @@ export type JobsState = {
    * note, never sent; a share made before it was kept has none.
    */
   carried: Readonly<Record<string, number>>
+  /**
+   * The days whose picks each share's file said were left untouched, by the
+   * share's id, none among them (`untouchedReported`): known by the file, not
+   * by the clock, which can move (#4388). The phone's own note, as `carried`
+   * is; a share made before it was kept, or by another phone, has none.
+   */
+  untouched: Readonly<Record<string, ReadonlyArray<string>>>
 }
 
 export const EMPTY: JobsState = {
@@ -366,6 +384,7 @@ export const EMPTY: JobsState = {
     held: [],
     refused: [],
     refusedFiles: [],
+    refusedBy: null,
     lookedAt: null,
     runs: null,
     notice: NO_NOTICE,
@@ -378,6 +397,7 @@ export const EMPTY: JobsState = {
     takenFiles: [],
   },
   carried: {},
+  untouched: {},
 }
 
 type Stamp = { id: string; at: string }
@@ -393,6 +413,14 @@ type SettledFields = JobStep extends infer S
 export type Draft<T = JobEvent> = T extends unknown
   ? Omit<T, "id" | "at">
   : never
+
+/** What a share's file held, where this phone made it. */
+type FiledFile = {
+  /** Where in the log it began (`carried`). */
+  since?: number
+  /** The days whose picks it said were left untouched (`untouched`). */
+  untouched?: ReadonlyArray<string>
+}
 
 export type JobsAction =
   | { type: "opened"; digest: Digest; at: string }
@@ -425,17 +453,18 @@ export type JobsAction =
    * names stays as it is.
    */
   | { type: "voice-set-aside"; id: string; at: string }
+  /** A note as its entry beside its audio has it, which the record missed. */
+  | { type: "voice-as-noted"; note: VoiceNote }
   /**
    * Home holds these notes, so their audio leaves the phone and their
    * entries go with it; the log still names them.
    */
   | { type: "voice-held"; ids: ReadonlyArray<string> }
-  /** `since`, for a share: where its file began (`carried`). */
-  | { type: "record"; event: Draft; stamp: Stamp; since?: number }
+  | ({ type: "record"; event: Draft; stamp: Stamp } & FiledFile)
   /** Several events kept together, or none if any doesn't fit. */
   | {
       type: "record-all"
-      events: ReadonlyArray<{ event: Draft; stamp: Stamp; since?: number }>
+      events: ReadonlyArray<{ event: Draft; stamp: Stamp } & FiledFile>
     }
   /** What one exchange with home learned (`./home`). */
   | {
@@ -460,8 +489,10 @@ export type JobsAction =
        */
       whole: boolean
     }
-  /** Home refused the file of this name (`./home`). */
-  | { type: "file-refused"; name: string }
+  /** Home said which version it runs: what another refused goes again (RFA1). */
+  | { type: "home-is"; version: string }
+  /** Home refused the file of this kind that said this (`./home`). */
+  | { type: "file-refused"; kind: ShareKind; says: string }
   /** Home holds another file under this name, another phone's (`./home`, TP1). */
   | { type: "file-taken"; name: string }
   | NoticeAction
@@ -817,6 +848,13 @@ export function step(state: JobsState, action: JobsAction): JobsState {
       const voice = standAside(state, action.id, "set-aside", action.at)
       return voice === state.voice ? state : { ...state, voice }
     }
+    case "voice-as-noted": {
+      const { note } = action
+      return {
+        ...state,
+        voice: state.voice.map((n) => (n.id === note.id ? note : n)),
+      }
+    }
     case "voice-held": {
       const voice = state.voice.filter((n) => !action.ids.includes(n.id))
       return voice.length === state.voice.length ? state : { ...state, voice }
@@ -830,16 +868,20 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         return { ...state, log, voice }
       }
       const carried = { ...state.carried, [event.id]: action.since }
-      return { ...state, log, voice, carried }
+      const untouched =
+        action.untouched === undefined
+          ? state.untouched
+          : { ...state.untouched, [event.id]: action.untouched }
+      return { ...state, log, voice, carried, untouched }
     }
     case "record-all": {
       let next = state
-      for (const { event, stamp, since } of action.events) {
+      for (const { event, stamp, ...file } of action.events) {
         const after = step(next, {
           type: "record",
           event,
           stamp,
-          ...(since === undefined ? {} : { since }),
+          ...file,
         })
         if (after === next) return state
         next = after
@@ -869,6 +911,18 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         },
       }
     }
+    case "home-is": {
+      if (state.home.refusedBy === action.version) return state
+      return {
+        ...state,
+        home: {
+          ...state.home,
+          refused: [],
+          refusedFiles: [],
+          refusedBy: action.version,
+        },
+      }
+    }
     case "file-taken": {
       if (state.home.takenFiles.includes(action.name)) return state
       return {
@@ -880,12 +934,21 @@ export function step(state: JobsState, action: JobsAction): JobsState {
       }
     }
     case "file-refused": {
-      if (state.home.refusedFiles.includes(action.name)) return state
+      const refused = refusedFile(action.kind, action.says)
+      if (state.home.refusedFiles.includes(refused)) return state
+      // The last of each kind: one that says something else took its place,
+      // and an earlier build's, by name, is dropped.
+      const others = SHARE_KINDS.filter((kind) => kind !== action.kind)
       return {
         ...state,
         home: {
           ...state.home,
-          refusedFiles: [...state.home.refusedFiles, action.name],
+          refusedFiles: [
+            ...state.home.refusedFiles.filter((each) =>
+              others.some((kind) => each.startsWith(refusedFile(kind, "")))
+            ),
+            refused,
+          ],
         },
       }
     }

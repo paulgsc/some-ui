@@ -9,6 +9,21 @@ export type { Listeners } from "./listeners"
 export { createListeners } from "./listeners"
 export type { LcsStep } from "./lcs"
 export { lcsAlignment, lcsTable } from "./lcs"
+export type {
+  HomeWord,
+  Keeps,
+  PlaceName,
+  RecordPlace,
+  Until,
+} from "./record-place"
+export {
+  overstays,
+  PLACE_WORDS,
+  placeOf,
+  PLACES,
+  placeSaid,
+  placeWhy,
+} from "./record-place"
 export { sha256Hex } from "./sha256"
 export { youtubeLink } from "./youtube"
 export type {
@@ -56,6 +71,7 @@ export type {
   HomeExchanged,
 } from "./home-exchange"
 export {
+  BUSY,
   isHomeBytes,
   readAs,
   refusalOf,
@@ -79,6 +95,7 @@ export {
   sessionStorageOrNull,
   writeKept,
   writeRecord,
+  writeText,
 } from "./storage"
 export type { AudioContextConstructor } from "./audio-context"
 export { audioContextConstructor } from "./audio-context"
@@ -121,3 +138,15 @@ export {
   systemClock,
 } from "./progress"
 export * from "./ask-stamp"
+export type { ItemEnd } from "./each-in-turn"
+export {
+  eachInTurn,
+  FORGOTTEN_HERE,
+  PASSED,
+  unexpectedOf,
+  WENT,
+} from "./each-in-turn"
+export type { Step } from "./steps"
+export { inSteps, onceSynced } from "./steps"
+export type { Turns } from "./turns"
+export { createTurns, turnsByOwner } from "./turns"

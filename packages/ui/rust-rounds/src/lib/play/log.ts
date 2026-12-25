@@ -15,7 +15,7 @@ import type {
   Session,
 } from "@rust-rounds/lib/formats"
 import { LOG_SCHEMA, RoundLogSchema } from "@rust-rounds/lib/formats"
-import { isRecord } from "@some-ui/core-utils"
+import { canonicalJson, isRecord } from "@some-ui/core-utils"
 
 export const EMPTY_LOG: RoundLog = { schema: LOG_SCHEMA, sessions: [] }
 
@@ -107,6 +107,25 @@ function sessionOf(value: unknown): Session | null {
   const { schema, ...session } = value
   const read = RoundLogSchema.safeParse({ schema, sessions: [session] })
   return read.success ? (read.data.sessions[0] ?? null) : null
+}
+
+/**
+ * Whether `held`, a session as home gives it, is an earlier version of
+ * `ours`: the same, with less added. Only a longer one can take its place.
+ */
+export function isEarlier(held: unknown, ours: unknown): boolean {
+  const [was, now] = [sessionOf(held), sessionOf(ours)]
+  if (was === null || now === null) return false
+  if (was.id !== now.id || was.startedAt !== now.startedAt) return false
+  const lists = ["cards", "pinned", "fromMyDesk", "tutorGuessedWrong"] as const
+  return (
+    canonicalJson(was) !== canonicalJson(now) &&
+    lists.every(
+      (list) =>
+        canonicalJson(was[list]) ===
+        canonicalJson(now[list].slice(0, was[list].length))
+    )
+  )
 }
 
 const sizeOf = (session: Session): number =>

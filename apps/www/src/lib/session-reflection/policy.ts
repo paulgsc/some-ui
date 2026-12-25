@@ -8,7 +8,7 @@
  * Each carries its session's ID, and one older than `STALE_AFTER_MS` reads as
  * stale.
  *
- * Home keeps the written ones (LA16, docs/learner-data-authority.md): the
+ * Home keeps the written ones (LA23, docs/learner-data-authority.md): the
  * phone keeps an offline set, the newest `REFLECTION_LIMIT`, and past it only
  * what home does not hold yet. So a new reflection is never refused for lack
  * of room (`admit`), and one leaves on its own only once it is past the
@@ -90,6 +90,12 @@ type ReflectionBody =
        * reflection stays, saying so. Absent on one never deleted.
        */
       deletedAt?: string
+      /**
+       * True once its audio may leave this phone, home holding it (LG1,
+       * #4276): the reflection stays, and plays from home. Written before the
+       * audio goes and never after; absent otherwise.
+       */
+      onHome?: true
     }
 
 export type Reflection = {
@@ -275,7 +281,10 @@ function bodyOf(value: unknown): ReflectionBody | null {
       return null
     }
     const deletedAt = field("deletedAt")
-    const deleted = typeof deletedAt === "string" ? { deletedAt } : {}
+    const deleted = {
+      ...(typeof deletedAt === "string" ? { deletedAt } : {}),
+      ...(field("onHome") === true ? { onHome: true as const } : {}),
+    }
     if (standing === "set-aside" && typeof setAsideAt === "string") {
       return {
         kind,

@@ -1,5 +1,5 @@
 /**
- * The study list's "Let it go" (LA8, docs/learner-data-authority.md): on a
+ * The study list's "Let it go" (LA23, docs/learner-data-authority.md): on a
  * paired phone, the one session the person named is copied home whatever
  * its status (`./sessions`' `copyHome`), read back (`readHeld`), and the
  * phone lets its own copy go only if home holds it exactly as the phone does

@@ -1,0 +1,22 @@
+{
+  "id": "C3012",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    "packages/ui/topik/ROUTINE.md",
+    "packages/ui/topik/src/lib/topik/adapter/routine-runs/index.ts",
+    "server:apps/servers/file_host/src/mailbox/index/reflections.rs"
+  ],
+  "chose": "A session the owner reflected on only by voice is answered exactly as a written one is, however old: a pair of word sets, and an issue for anything it says about the app, newest first within the run's three a day. It counts as answered already when a scene made after its newest note carries the base of a reflection file its phone shared to Drive for that session; a scene made before can't, since it never held what was said later. One in whose notes home heard no words is owed nothing. It is answered only on a run that has home's index, since only that says which notes the owner has set aside: without it, one could become word sets and a public issue. Each run's record says how many it answered and left, and the phone's list of runs shows it.",
+  "options": [
+    "answered as a written one is, and only from home's index (chosen)",
+    "from the mailbox's listings too, on a run without the index",
+    "the old ones for their feedback alone, with no word sets",
+    "only those from now on, leaving the ones that waited"
+  ],
+  "gray": "The owner asked for a word set for each study reflection and never said whether one that waited weeks still wants its word sets, nor what tells that an old one was answered through Drive.",
+  "undo": "Record a call that moves this one, and have step 3 leave out, or step 4 write no pair for, a group with nothing written older than a day it names; home's index follows the same rule.",
+  "refs": [
+    "#4415"
+  ]
+}

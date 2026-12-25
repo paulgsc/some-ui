@@ -1,14 +1,13 @@
 /**
  * A question's ladder as pure steps (IW8, #3175): the rungs a question
- * offers, the script read aloud, a take marked with the rung it was asked
- * for, and only each question's first take let go home on its own.
+ * offers, the script read aloud, and a take marked with the rung it was asked
+ * for.
  */
 import type { PatternTake } from "@some-ui/voice-capture"
 import { describe, expect, it } from "vitest"
 
 import {
   ask,
-  firsts,
   markRung,
   NO_LADDER,
   scriptOf,
@@ -71,27 +70,5 @@ describe("a question's ladder (IW8)", () => {
       rungs: { new: "cues" },
     })
     expect(ask(asking, null)).toEqual(NO_LADDER)
-  })
-
-  it("lets each question's earliest take go home, never a later one", () => {
-    const week = "2026-w47"
-    const takes = [
-      take("second", `${week}:conflict`, "2026-11-17T10:00:00Z"),
-      take("first", `${week}:conflict`, "2026-11-16T10:00:00Z"),
-      take("read", `${week}:read:epic-2931`, "2026-11-16T09:00:00Z"),
-    ]
-    const items = ["conflict", "why-now"]
-    const once = firsts(NO_LADDER, takes, week, items)
-    expect(once).toEqual({
-      ladder: { first: { conflict: "first" }, rungs: {} },
-      release: ["first"],
-    })
-    // Once gone, nothing more goes, and the marks stand as they are.
-    const gone = takes.map((t) =>
-      t.id === "first" ? take("first", t.answers, t.recordedAt, false) : t
-    )
-    const again = firsts(once.ladder, gone, week, items)
-    expect(again.ladder).toBe(once.ladder)
-    expect(again.release).toEqual([])
   })
 })

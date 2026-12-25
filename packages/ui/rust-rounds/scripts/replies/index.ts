@@ -14,7 +14,7 @@ import { TranscriptSchema } from "@rust-rounds/lib/monday/record"
 import type { Day, TakesUp } from "@rust-rounds/lib/monday/reply"
 import { dayOf, readingAsks, takenUp } from "@rust-rounds/lib/monday/reply"
 import { takeOf } from "@rust-rounds/lib/week-play/take-of"
-import { TESTING_DATA } from "@some-ui/video-render"
+import { TESTING_DATA, transcriptName } from "@some-ui/video-render"
 import type { Listed, Mailbox } from "@some-ui/video-render/node"
 import { get, list } from "@some-ui/video-render/node"
 
@@ -39,11 +39,19 @@ async function filesOf(
 }
 
 /**
- * The transcripts of the takes `refs` name, newest first until each is
- * found: only a transcript's body says what it was said on, and a better
- * model's comes after the one before, unless the one before was put back
- * from the archive, which takes none until it is 30 days old. None put
- * before the earliest was said is looked at.
+ * The transcripts of the takes `refs` name, newest listed first until each is
+ * found: only a transcript's body says what it was said on. None put before
+ * the earliest was said is looked at.
+ *
+ * RPL1: a reply answers the last hearing the mailbox lists of what was said.
+ *
+ * - **Claim:** each take's transcripts read here hold the one with the
+ *   highest number under its note, which `heardByNote` takes.
+ * - **Family:** how many hearings of a take are listed, and their order: a
+ *   better model's comes after the one before, unless the one before was put
+ *   back from the archive, which lists last.
+ * - **Proof:** once a take's note is known, each later hearing of it listed is
+ *   read too; `index.test.ts`, over every order of one to four hearings.
  */
 async function transcriptsOf(
   mailbox: Mailbox,
@@ -56,7 +64,8 @@ async function transcriptsOf(
     return of?.kind === "reading" ? [Date.parse(of.at)] : []
   })
   const since = Math.min(...said) - CLOCKS_APART_MS
-  for (const item of (await list(mailbox, "transcript")).reverse()) {
+  const listed = (await list(mailbox, "transcript")).reverse()
+  for (const item of listed) {
     if (wanted.size === 0) break
     // Passed over, never the end: one put back from the archive comes last,
     // with the moment it was first put.
@@ -65,6 +74,13 @@ async function transcriptsOf(
     const read = TranscriptSchema.safeParse(body)
     if (!read.success || !wanted.delete(read.data.ref ?? "")) continue
     found.push({ name: item.name, body })
+    const heard = transcriptName(item.name)
+    if (heard === null) continue
+    const later = listed.filter(({ name }) => {
+      const other = transcriptName(name)
+      return other !== null && other.note === heard.note && other.n > heard.n
+    })
+    found.push(...(await filesOf(mailbox, "transcript", later)))
   }
   return found
 }
