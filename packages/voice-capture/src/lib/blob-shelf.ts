@@ -35,6 +35,11 @@ export type TakeShelf = Omit<BlobShelf, "put"> & {
   note: (id: string, entry: object) => Promise<void>
   /** Keeps an entry with no blob under `id`, until `listed` or `remove`. */
   mark: (id: string, entry: object) => Promise<void>
+  /** Removes these blobs, and keeps `entries` in their place, in one write. */
+  leave: (
+    ids: ReadonlyArray<string>,
+    entries: ReadonlyArray<{ readonly id: string; readonly entry: object }>
+  ) => Promise<void>
   /** Each entry kept beside its blob and not yet `listed`. */
   unlisted: () => Promise<ReadonlyArray<Unlisted>>
   /** These blobs' list names them now: their entries here go. */
@@ -70,6 +75,24 @@ export function blobShelf({
     if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE)
   })
 
+  const leave: TakeShelf["leave"] = async (ids, entries) => {
+    if (ids.length === 0 && entries.length === 0) return
+    const tx = (await connect()).transaction(STORE, "readwrite")
+    try {
+      for (const id of ids) {
+        tx.objectStore(STORE).delete(id)
+        tx.objectStore(STORE).delete(entryKey(id))
+      }
+      for (const { id, entry } of entries)
+        tx.objectStore(STORE).put(entry, entryKey(id))
+    } catch (error) {
+      // Else what was asked before the throw would still be written.
+      tx.abort()
+      throw error
+    }
+    await done(tx)
+  }
+
   return {
     async put(id, blob, entry): Promise<void> {
       const freed = await bytesOf(await connect(), STORE, [id])
@@ -103,15 +126,8 @@ export function blobShelf({
       return blob instanceof Blob ? blob : null
     },
 
-    async remove(ids): Promise<void> {
-      if (ids.length === 0) return
-      const tx = (await connect()).transaction(STORE, "readwrite")
-      for (const id of ids) {
-        tx.objectStore(STORE).delete(id)
-        tx.objectStore(STORE).delete(entryKey(id))
-      }
-      await done(tx)
-    },
+    remove: (ids) => leave(ids, []),
+    leave,
 
     async note(id, entry): Promise<void> {
       const tx = (await connect()).transaction(STORE, "readwrite")
