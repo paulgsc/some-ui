@@ -18,8 +18,8 @@
  *   the other's backlog is; whether recordings come once or again while the
  *   others catch up; how the first lane's run ends (synced, refused by home,
  *   home silent or busy, once or each time);
- *   whether the app is in front, or behind
- *   meanwhile; whether home answers the other lane then (always, never, or from behind
+ *   what a request waited on when the link turned it away unsent (home busy,
+ *   home not reached); whether the app is in front, or behind meanwhile; whether home answers the other lane then (always, never, or from behind
  *   a door answering for it).
  * - _Proof:_ this file, over the real link, `./lanes`' wiring, watches and
  *   pace, on a fake clock; `drain-paced.test.ts` for a real Practice drain

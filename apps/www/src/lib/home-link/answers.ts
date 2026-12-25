@@ -83,7 +83,7 @@ export function unsent<E extends Error>(error: E): E {
   return error
 }
 
-/** Whether the request `outcome` (an answer or an error) ended had been sent home. */
+/** False where the link itself turned the request away unsent; `outcome` is how it ended. */
 export const wasSent = (outcome: unknown): boolean =>
   !(typeof outcome === "object" && outcome !== null && UNSENT.has(outcome))
 

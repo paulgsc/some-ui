@@ -886,7 +886,7 @@ it with its own ask, not a lane's run.
   anything but busy once home answered one of its requests `429` (unless it was
   forgotten or stopped); one to `lane-order.ts` that asks a lane other than
   through its `mayAsk` (paired, in front), or other than as another starts
-  (one waiting, `isWaiting`) or as home answers another (one that goes first,
+  (one waiting, `isWaiting`, and, to go first, holding a recording) or as home answers another (one that goes first,
   its turn come and a recording held, `goesNow`); one to `lanes.ts` that calls `watchKept` from anywhere
   but `watchLane`, `watchLane` from anywhere but `useLaneHome`'s effect, or keeps that effect from returning its cleanup,
   calls `askKept` from anywhere but `askLane`, runs a lane other than through
