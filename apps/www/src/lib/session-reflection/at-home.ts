@@ -20,6 +20,8 @@ export type ReflectionsAtHome = {
    * has let go; false if the device would not store that.
    */
   readonly sweep: (ids: ReadonlySet<string>) => boolean
+  /** Whether a home may hold a set of one-tap answers from this phone (C2928). */
+  readonly mayHoldAnswers: () => boolean
 }
 
 /**

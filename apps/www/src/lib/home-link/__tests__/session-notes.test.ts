@@ -5,7 +5,8 @@
  * of its part of the drain (#4281, C2927): what goes and when, how it names
  * its session, what counts as home's, and what leaves the phone after (SS3),
  * over every answer home can give; that a refusal waits for a change or
- * another home (RFA1); and that no one-tap answer goes (LA24).
+ * another home (RFA1); and a session's one-tap answers, given, changed and
+ * taken back (C2928).
  */
 import { sessionRecord } from "@/test-support/session-record"
 import { seedStop, stopRecord } from "@/test-support/session-stop"
@@ -15,15 +16,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { homeIs } from "@/lib/home-link/home-version"
 import type { LogReport } from "@/lib/home-link/leetype-log"
 import { emptyLogReport } from "@/lib/home-link/leetype-log"
+import type { Pairing } from "@/lib/home-link/model"
 import type { Sent } from "@/lib/home-link/sent"
 import { readSent, rememberSent, SENT_KEY } from "@/lib/home-link/sent"
 import {
   letGoHeldSessionNotes,
+  mayHoldAnswers,
   sendSessionNotes,
   sessionNotesGoing,
   sessionNotesOf,
   sessionNotesRefused,
 } from "@/lib/home-link/session-notes"
+import { REFLECTION_LIMIT, reflections } from "@/lib/session-reflection"
 import { giveAnswers } from "@/lib/session-reflection/__tests__/give-answers"
 import type { Stop } from "@/lib/session-stop"
 import {
@@ -38,6 +42,14 @@ import {
 } from "@/lib/session-stop"
 import { forgetCopies, RECEIPT_KEY } from "@/lib/tenant/copy-receipt"
 import type { SessionRecord } from "@/lib/tenant/types"
+
+const link = vi.hoisted((): { pairing: Pairing } => ({
+  pairing: { kind: "unpaired" },
+}))
+vi.mock("@/lib/home-link", async (actual) => ({
+  ...(await actual<object>()),
+  pairing: (): Pairing => link.pairing,
+}))
 
 // oxlint-disable-next-line typescript/unbound-method -- called with its storage
 const set = Storage.prototype.setItem
@@ -146,6 +158,8 @@ beforeEach(() => {
   homeIs("49")
 })
 
+const ANSWERS = "/session-notes/answers/s1"
+
 const stopPath = (stop: Stop): string =>
   `/session-notes/stop/${stop.sessionId}.${String(Date.parse(stop.stoppedAt))}`
 
@@ -192,17 +206,218 @@ describe("what goes", () => {
     expect(sessionNotesOf(null)).toEqual([])
   })
 
-  it("is never a one-tap answer, which stays here (LA24)", async () => {
+  it("is a session's one-tap answers, and no other reflection: as given, changed and all taken back", async () => {
+    reflections.keep({
+      id: "typed",
+      sessionId: "s1",
+      createdAt: MADE,
+      atMs: null,
+      body: { kind: "text", text: "Particles again." },
+    })
     giveAnswers("s1", { worthwhile: "somewhat" }, 5)
-    seedStop(settled(1))
-    count("s1")
+    receipt({ s1: ["home-s1"] })
     const { send, asked, held } = homeOf()
+    const here = [session("s1")]
+    await run(send, here)
+    await run(send, here)
+    expect(asked).toEqual([`PUT ${ANSWERS}`])
+    giveAnswers("s1", { worthwhile: "no", enthusiasm: "keen" }, 5)
+    await run(send, here)
+    giveAnswers("s1", {}, 5)
+    expect(reflections.getSnapshot().kept.map(({ id }) => id)).toEqual([
+      "typed",
+    ])
+    await run(send, here)
+    await run(send, here)
+    const versions = held.get(ANSWERS) ?? []
+    expect(versions).toMatchObject([
+      { answers: { worthwhile: "somewhat" }, atMs: 5 },
+      { answers: { worthwhile: "no", enthusiasm: "keen" } },
+      { answers: {} },
+    ])
+    for (const version of versions)
+      expect(version).toMatchObject({
+        sessionId: "s1",
+        sessionCreatedAt: MADE,
+        homeSessionIds: ["home-s1"],
+      })
+    expect([...held.keys()]).toEqual([ANSWERS])
+    // Heard, nothing of them is left to send.
+    expect(reflections.answerSets()).toEqual({ given: [], owed: [] })
+    expect(JSON.stringify([...held.values()])).not.toContain("Particles")
+  })
+
+  it("is the answers given again after all were taken back, never that they were, whatever home heard", async () => {
+    giveAnswers("s1", { worthwhile: "yes" }, null)
+    giveAnswers("s1", {}, null)
+    giveAnswers("s1", { worthwhile: "no" }, null)
+    const { send, held } = homeOf()
     await run(send, [session("s1")])
-    expect(asked).toHaveLength(2)
-    expect(asked.some((path) => path.includes("answers"))).toBe(false)
-    expect(JSON.stringify([...held.values()])).not.toMatch(
-      /worthwhile|somewhat|answers/
+    expect(held.get(ANSWERS)).toMatchObject([{ answers: { worthwhile: "no" } }])
+    // Let go on this phone, home keeps them, and isn't told they were taken back.
+    reflections.letGo(reflections.getSnapshot().kept.map(({ id }) => id))
+    await run(send, [session("s1")])
+    expect(held.get(ANSWERS)).toHaveLength(1)
+  })
+
+  it("is that answers were taken back until home hears it, over a home that fails or was put back", async () => {
+    giveAnswers("s1", { worthwhile: "yes" }, null)
+    await run(homeOf().send, [])
+    giveAnswers("s1", {}, null)
+    await run(homeOf(() => ({ status: 503, body: "" })).send, [])
+    expect(reflections.answerSets().owed).toHaveLength(1)
+    const { send, held } = homeOf()
+    await run(send, [])
+    expect(held.get(ANSWERS)).toMatchObject([{ answers: {} }])
+    expect(reflections.answerSets().owed).toEqual([])
+  })
+
+  describe("let go on this phone", () => {
+    const letGo = (): boolean =>
+      reflections.letGo(reflections.getSnapshot().kept.map(({ id }) => id))
+    beforeEach(() => {
+      // Paired once: what home holds is kept.
+      rememberSent(localStorage, readSent(localStorage, PAIRING), {
+        sessionNotes: { "stop/other": "held" },
+      })
+      reflections.fromHome({
+        held: () => [],
+        subscribe: () => (): void => undefined,
+        watch: () => (): void => undefined,
+        sweep: () => true,
+        mayHoldAnswers,
+      })
+    })
+    const both = { worthwhile: "yes", difficulty: "right" }
+
+    it.each([
+      [
+        "one taken back since",
+        (): void => {
+          giveAnswers("s1", { difficulty: "right" }, null)
+        },
+        { difficulty: "right" },
+      ],
+      [
+        "all taken back, and another given",
+        (): void => {
+          giveAnswers("s1", {}, null)
+          giveAnswers("s1", { enthusiasm: "keen" }, null)
+        },
+        { enthusiasm: "keen" },
+      ],
+      [
+        "all taken back",
+        (): void => {
+          giveAnswers("s1", {}, null)
+        },
+        {},
+      ],
+    ])(
+      "still tells home of %s, though no run came between, until home has heard",
+      async (_, change, last) => {
+        giveAnswers("s1", both, null)
+        const { send, held } = homeOf()
+        await run(send, [session("s1")])
+        change()
+        expect(letGo()).toBe(true)
+        expect(reflections.getSnapshot().kept).toEqual([])
+        await run(homeOf(() => ({ status: 503, body: "" })).send, [])
+        expect(reflections.answerSets().owed).toHaveLength(1)
+        await run(send, [session("s1")])
+        expect(held.get(ANSWERS)).toMatchObject([
+          { answers: both },
+          { answers: last },
+        ])
+        expect(held.get(ANSWERS)?.at(-1)).toHaveProperty("answers", last)
+        expect(reflections.answerSets()).toEqual({ given: [], owed: [] })
+      }
     )
+
+    it("tells home of one whose answer never came, and nothing more of one it holds as it is", async () => {
+      giveAnswers("s1", both, null)
+      const { send, held } = homeOf()
+      const lost: HomeCall = async (...sent) => {
+        await send(...sent)
+        throw new Error("no answer")
+      }
+      await sendOnly(lost, []).catch(() => undefined)
+      giveAnswers("s1", { difficulty: "right" }, null)
+      letGo()
+      await run(send, [])
+      expect(held.get(ANSWERS)?.at(-1)).toMatchObject({
+        answers: { difficulty: "right" },
+      })
+      giveAnswers("s1", both, null)
+      await run(send, [session("s1")])
+      const had = held.get(ANSWERS)?.length
+      letGo()
+      await run(send, [])
+      expect(held.get(ANSWERS)).toHaveLength(had ?? 0)
+      expect(reflections.answerSets().owed).toEqual([])
+    })
+
+    it("tells home of each let go in turn, given again between, whatever a full phone noted", async () => {
+      const { send, held } = homeOf()
+      for (const worthwhile of ["yes", "no"]) {
+        giveAnswers("s1", { ...both, worthwhile }, null)
+        if (worthwhile === "yes") await run(send, [session("s1")])
+        letGo()
+        await run(send, [session("s1")])
+        await run(send, [session("s1")])
+      }
+      expect(held.get(ANSWERS)?.at(-1)).toMatchObject({
+        answers: { ...both, worthwhile: "no" },
+      })
+      // Nothing of what home was sent, or said, could be noted.
+      giveAnswers("s1", both, null)
+      await sendSessionNotes(
+        sessionNotesGoing(PAIRING, localStorage, []).going,
+        send,
+        emptyLogReport(),
+        () => undefined
+      )
+      giveAnswers("s1", { difficulty: "right" }, null)
+      letGo()
+      await run(send, [])
+      expect(held.get(ANSWERS)?.at(-1)).toHaveProperty("answers", {
+        difficulty: "right",
+      })
+    })
+
+    it.each<Pairing>([{ kind: "paired", id: PAIRING }, { kind: "reading" }])(
+      "is noted on a phone too full to keep any word of its home (%o)",
+      (pairing) => {
+        localStorage.removeItem(SENT_KEY)
+        link.pairing = pairing
+        giveAnswers("s1", both, null)
+        letGo()
+        link.pairing = { kind: "unpaired" }
+        expect(reflections.answerSets().owed).toMatchObject([{ answers: both }])
+      }
+    )
+
+    it("leaves nothing to tell on a phone that never had a home", () => {
+      localStorage.removeItem(SENT_KEY)
+      expect(mayHoldAnswers()).toBe(false)
+      giveAnswers("s1", both, null)
+      letGo()
+      expect(reflections.answerSets()).toEqual({ given: [], owed: [] })
+    })
+  })
+
+  it("asks home again of answers taken back that it held, before the note of it goes", async () => {
+    giveAnswers("s1", { worthwhile: "yes" }, null)
+    const { send, asked } = homeOf()
+    await run(send, [])
+    giveAnswers("s1", {}, null)
+    // Heard, the app closed before the note of it went.
+    await sendOnly(send, [])
+    expect(reflections.answerSets().owed).toHaveLength(1)
+    asked.length = 0
+    await run(send, [])
+    expect(asked).toEqual([`PUT ${ANSWERS}`])
+    expect(reflections.answerSets().owed).toEqual([])
   })
 
   it("goes once, and again only as it changes", async () => {
@@ -269,8 +484,12 @@ describe("which session it names", () => {
   it("keeps home's ids as the session leaves, though no run came between, and only its own", () => {
     const stop = seedOne()
     count("s2")
+    giveAnswers("s1", { worthwhile: "yes" }, null)
     receipt({ s1: ["h1"], s2: ["h2"] })
     forgetCopies(["s1"], localStorage)
+    expect(reflections.answerSets().given).toMatchObject([
+      { homeSessionIds: ["h1"] },
+    ])
     expect(latestStop(stop.sessionId)).toHaveProperty("homeSessionIds", ["h1"])
     expect(pathCounts("s1")).toHaveProperty("homeSessionIds", ["h1"])
     expect(pathCounts("s2")).not.toHaveProperty("homeSessionIds")
@@ -400,6 +619,33 @@ describe("what leaves (SS3)", () => {
     // What left is on home, and nothing else was asked for.
     expect(restored.held.size).toBe(2 * (MANY - NOTES_KEPT))
     expect(left.some((path) => restored.held.has(path))).toBe(false)
+  })
+
+  it("is a session's answers past the newest reflections, once it left and home, asked again, holds them", async () => {
+    const all = Array.from({ length: REFLECTION_LIMIT + 2 }, (_, n) =>
+      session(`s${String(n)}`)
+    )
+    for (const [n, { id }] of all.entries())
+      giveAnswers(
+        id,
+        { worthwhile: "yes" },
+        null,
+        new Date(Date.parse(MADE) + n * 60_000)
+      )
+    const answered = (): number => reflections.answerSets().given.length
+    await run(homeOf().send, all)
+    expect(answered()).toBe(all.length)
+    // Its two oldest may go now, but not on what home said before, nor from
+    // under a session still here.
+    await run(homeOf(() => ({ status: 503, body: "" })).send, [])
+    expect(answered()).toBe(all.length)
+    const restored = homeOf()
+    await run(restored.send, [session("s0")])
+    expect([...restored.held.keys()]).toContain("/session-notes/answers/s1")
+    expect(
+      reflections.answerSets().given.map((r) => r.sessionId)
+    ).not.toContain("s1")
+    expect(answered()).toBe(all.length - 1)
   })
 
   it("isn't by an answer of an earlier run", async () => {

@@ -48,6 +48,8 @@ const REFLECTION_MAY_IMPORT = [
   "lib/session-reflection",
   "lib/reflection-voice",
   "lib/bounded-list",
+  // C2928: names a set of answers' session for home; it sends nothing.
+  "lib/session-match$",
   // KS1: a spoken one is read from beside its audio too; it sends nothing.
   "lib/held-list$",
   "lib/clock",
@@ -95,6 +97,11 @@ const REFLECTION_IMPORTERS = [
   "src/lib/home-link/reflections-copy.ts",
   "src/lib/home-link/going.ts",
   "src/lib/home-link/practice.ts",
+  // C2928: the drain sends the one-tap answers with what is noted around a
+  // session, by a route home hands nothing on from; and, as a session leaves,
+  // the copy's receipt names it on them, sending nothing.
+  "src/lib/home-link/session-notes.ts",
+  "src/lib/tenant/copy-receipt.ts",
   // Practice's footnote says the offline set in the strip's own words.
   "src/lib/home-link/words.ts",
   // The limits page counts the kept reflections and their audio's bytes,

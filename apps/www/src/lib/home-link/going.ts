@@ -125,8 +125,8 @@ export function reflectionsGoing(
 
 /**
  * Lets go of the written reflections past the offline set that `sent` says
- * home holds as they are (LA23). The one-tap answers and spoken
- * reflections stay; so does every one home does not hold.
+ * home holds as they are (LA23). Spoken reflections stay, and the one-tap
+ * answers leave by `./session-notes`; so does every one home does not hold.
  */
 export function letGoHeldReflections(sent: Sent): void {
   reflections.trimOffline(heldWritten(reflections.getSnapshot().kept, sent))

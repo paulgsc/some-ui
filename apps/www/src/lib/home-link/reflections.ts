@@ -6,7 +6,8 @@
  * invariant 29), counted as home's only once home answers with it exactly
  * as sent. Home keeps it for good and hands what the reflections routine
  * reads of it to the Jobs mailbox. A spoken reflection goes home as its
- * voice note (LA13), and the one-tap answers stay on the phone (LA24).
+ * voice note (LA13), and the one-tap answers go with what is noted
+ * around their session (`./session-notes`).
  */
 import type { HomeCall } from "@some-ui/core-utils"
 

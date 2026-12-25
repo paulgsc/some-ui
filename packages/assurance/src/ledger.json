@@ -5997,8 +5997,8 @@
     {
       "store": "phone:reflection-audio",
       "class": "record",
-      "growth": "bounded: REFLECTION_AUDIO_MAX_BYTES = 20 x 240,000 = 4,800,000 B of spoken reflections' audio home doesn't hold; a take past it is refused (the reflection-voice budget, #2265). The reflections list beside it has no cap of its own since HF3: the offline set is the newest REFLECTION_LIMIT = 20, and past them only the written ones home does not hold (LA23).",
-      "horizon": "a written reflection past the offline set goes once home holds it (LA23); a spoken one's audio leaves once home holds it, the reflection staying and playing from home (LG1, some-ui#4276), or when its person lets it go from the hand-off, asked first; a row's Let go sets it aside, kept (D3, MIC5), and an export is a copy",
+      "growth": "bounded: REFLECTION_AUDIO_MAX_BYTES = 20 x 240,000 = 4,800,000 B of spoken reflections' audio home doesn't hold; a take past it is refused (the reflection-voice budget, #2265). The reflections list beside it has no cap of its own since HF3: the offline set is the newest REFLECTION_LIMIT = 20, and past them only the written ones home does not hold (LA23) and the one-tap answers of a session still on the phone or that home does not hold (some-ui#4281, SS3). Answers all taken back, or let go on a phone that has or had a home, wait beside it until home hears how they were left, about 250 bytes a session (`some-ui:answers-owed`); on a phone with no home now, until it has one.",
+      "horizon": "a written reflection past the offline set goes once home holds it (LA23), and a session's one-tap answers once the session has left too and home, asked again in that run, holds them; a spoken one's audio leaves once home holds it, the reflection staying and playing from home (LG1, some-ui#4276), or when its person lets it go from the hand-off, asked first; a row's Let go sets it aside, kept (D3, MIC5), and an export is a copy",
       "family": "what-is-kept"
     },
     {
