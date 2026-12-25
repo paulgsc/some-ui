@@ -1,7 +1,7 @@
 /**
  * Asks the paired home whether it serves this build of the app (#2843;
  * paulgsc/server `GET /compat?needs=<epoch>`, paulgsc/server#779): one
- * `GET` per ask, through the link's `look` (LA8), at home's own address and
+ * `GET` per ask, through the link's `look` (LA22), at home's own address and
  * without the credential, sending nothing of the phone's but the version it
  * was built against. What the answer means is `./serves-model`'s; only
  * `./serves` asks.

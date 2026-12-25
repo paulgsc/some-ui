@@ -938,7 +938,7 @@ of ones home doesn't hold, a new spoken one is refused until home has one or one
 is let go, and a typed one still has room. The whole
 study-context export (Soundbites) still carries reflections as a copy, and
 "They arrived" there only marks their sessions as shared: it takes nothing off
-the phone (`docs/learner-data-authority.md`, LA24).
+the phone (`docs/learner-data-authority.md`, LA23).
 
 ## A session cut short still closes
 

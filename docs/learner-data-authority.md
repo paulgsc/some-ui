@@ -173,10 +173,10 @@ Which authority a build starts in depends on what it can reach (`Backend`):
 | The Jobs decisions and scouts files                  | the same                                                | the phone files each with home, which hands it on                                                                                                                                                                                                                                                                                                                                      |
 | Rust Rounds' asks of the routine                     | the same                                                | the ask, and the pasted error a `try` ask names; a `reading` ask names the reflection said on that week, whose words go as below                                                                                                                                                                                                                                                       |
 | Notes on the weekly feeds' episodes                  | the same                                                | the note, for the feeds home hands on; the others stay on home                                                                                                                                                                                                                                                                                                                         |
-| A Studio take moved to ready for pickup              | the same                                                | which take and its words, never the audio                                                                                                                                                                                                                                                                                                                                              |
+| A Studio take moved to ready for pickup              | the same                                                | which take, its labels and its words, never the audio                                                                                                                                                                                                                                                                                                                                  |
 | Which of the routine's lessons were opened           | the same                                                | their names                                                                                                                                                                                                                                                                                                                                                                            |
 | Home's bookkeeping for the routines                  | the same                                                | the index of what they made and what came of it: job picks, the last 150 days' applications and what came of each (owner, C2932), the ids and days of reflections, sessions and voice notes, and each finished Rust Rounds and interview week's record, every error pasted in a Rust Rounds week included, with the id of the voice note said on it                                    |
-| How each paired phone is running                     | the same                                                | in the same index: the build each runs, under a number and never its name, and how many recordings of each kind home holds, wait or were refused (owner, C2998)                                                                                                                                                                                                                        |
+| How each paired phone is running                     | the same                                                | in an index of its own: the version home runs, the build each phone runs, under a number and never its name, and how many recordings of each kind home holds, wait or were refused (owner, C2998)                                                                                                                                                                                      |
 | The LeetType session log                             | the same                                                | for home's owner alone, each finished session, built from what home holds. **A spoken answer's ticks stay out of that log** for this reason: they go home on their own, as a study note, and putting them in it is the owner's call                                                                                                                                                    |
 | What home heard in a voice note                      | the same                                                | the words, never the audio, of notes said for a reflection, Jobs, the next scene, Studio, Rust Rounds or the interview week; for one home found silent or couldn't hear, a file that says so and holds no words. Never a game bite, a soundbite, a grammar-lens take, a LeetType answer, a hunch or a day said to Clock, nor a note set aside before it went, unless it is a Jobs note |
 | What the owner shares                                | wherever they pick                                      | Android's share sheet (`lib/share-files`), on a tap; a copy, which lets nothing go                                                                                                                                                                                                                                                                                                     |
@@ -188,11 +188,15 @@ Which authority a build starts in depends on what it can reach (`Backend`):
 
 Once home has its own copy, the mailbox deletes what the owner said or wrote
 (the words of voice notes, written reflections, asks and
-pickups) after 30 days (owner, C2934), and the rest, notes on episodes among
-it, after 90 (C2955; `apps/mailbox/README.md`).
+pickups) after 30 days (owner, C2934), and the other files home archives, notes on
+episodes among them, after 90 unless home's setting says otherwise (C2955;
+`apps/mailbox/README.md`). Home's bookkeeping stays until its next version
+replaces it. What the routine read of the owner's applications in their mail,
+the Snips lists and the deploy notes stay, with no end set today.
 
-The whole of what home hands on, folder by folder, is `paulgsc/server`
-`docs/identity.md`, invariant 19. A
+The whole of what home hands on is `paulgsc/server` `docs/identity.md`,
+invariant 19, folder by folder, and invariant 28 for the finished weeks'
+records. A
 new kind going home says nothing about going further: whether home may hand it
 on is asked of the owner.
 
@@ -341,7 +345,7 @@ globals it restricts are also the way to every third party.
   write (the `write` helper); one that removes or bypasses what keeps a copy
   single: `planTransfer`'s check of each recorded copy (`remote.get`) or its
   adoption of an unconfirmed attempt, or `runTransfer`'s receipt writes around
-  a create (`attempting` before it, `remember` after it, `answeredNo` on a
+  a create (`attempting` before it, `remember` after it, `forgetAttempt` on a
   refusal); or one that makes `copySessionsTo` stop calling `planTransfer`
   and then `runTransfer` once each, hand them a storage other than the
   receipt's (`browserLocalStorage` by default), or create or update a session
@@ -799,7 +803,11 @@ was silent, so the run ended as if all had gone.
   `components/settings/__tests__/device-kept-on-home.test.tsx` (Settings
   shows the notes it can't send, and says nothing waits for them).
 - _Tolerance:_ a pass under way when Send now is pressed is the one the run
-  waits on, so a note changed during it is counted by the next run.
+  waits on, so a note changed during it is counted by the next run. A copy
+  whose audio is gone counts as waiting until home answers whether it has
+  the recording and, where it does, takes or refuses any set-aside mark
+  owed for it (VO5); and so does its row, where it still has one, until the
+  copy pass after that.
 
 ### LA15: a paired phone drains what it keeps to home on its own, at the moments its person is using the app
 
@@ -872,7 +880,8 @@ it with its own ask, not a lane's run.
   while one is out, or lets a pull read as in step when a run that answered it
   ended in a way `resynced` (`kept-model.ts`) does not accept; one to
   `kept-runtime.ts` or `kept-model.ts` that answers a pull with a run other
-  than the one `answersPull` names, lets `laneExchange` run unpaired or under a
+  than the one under way or, with none, the one the pull asks for, or before a
+  stopped run that goes on has ended (HERD4), lets `laneExchange` run unpaired or under a
   pairing other than the one read when the run starts, or makes a run say
   anything but busy once home answered one of its requests `429` (unless it was
   forgotten or stopped); one to `lane-order.ts` that asks a lane other than
@@ -946,7 +955,7 @@ it with its own ask, not a lane's run.
   ask and its scene notes leave only once home holds them is LA23's; that one
   never reaches a share sheet is LA24's.
 
-### LA19: a record kept on home is deleted only through My data's sheet, and a draft's delete never reaches home
+### LA19: a record kept on home is deleted only through My data's sheet, a kept lesson also by its own Remove, and a draft's delete never reaches home
 
 The owner's rule on MY-DATA (#2473, MD0 #2474, 2026-11-01 and 2026-11-02):
 deleting is "dedicated to only one place". A record kept on home is
@@ -963,6 +972,12 @@ C460). A draft, something
 still being made that hasn't gone home (a retake, an unsent idea answer's
 Delete), is deleted where it was made, and that delete is the phone's
 alone.
+
+What is kept on Korean's shelf is content to study again, not a record, and
+has a Remove of its own: the owner (2026-12-23, #4050), asked whether removing
+a saved lesson or round on one phone should delete it from home and the other
+phone, for good, answered "go with the recommendations for all blockers", and
+the recommendation was yes (C2842, C2843).
 
 What is enforced by test, in
 `apps/www/src/lib/serving-privacy/__tests__/egress-choke-points.test.ts`
@@ -1161,15 +1176,7 @@ A draft's delete hands its recording to its own store, often through a port
 its host wires, and what that chain reaches is open-ended: no hunk, its
 changed file or a named file can settle it, so a reviewer should neither
 flag nor clear a diff on it. LA19's falsifier holds the part a hunk shows
-(the draft's own file).
-
-What is kept on Korean's shelf is content to study again, not a record, and
-has a Remove of its own: the owner (2026-12-23, #4050), asked whether removing
-a saved lesson or round on one phone should delete it from home and the other
-phone, for good, answered "go with the recommendations for all blockers", and
-the recommendation was yes (C2842, C2843).
-
-What is mechanical is held by test: LA19's checks (only `lib/home-link/delete-note.ts` sends a `DELETE`, but
+(the draft's own file). What is mechanical is held by test: LA19's checks (only `lib/home-link/delete-note.ts` sends a `DELETE`, but
 for `shelf-removals.ts` and an item of Korean's shelf, only
 My data's two delete runtimes call it, and no other source names a `DELETE`
 beside a `/voice-notes/`, `/call/videos/` or `/feeds/` path), so no chain can delete a record on home. It
@@ -1357,7 +1364,8 @@ says it holds, and LA13 how a voice note gets home.
   it or it is out of the draft; a session's stops and counts, and a sitting of
   Rust Rounds' cards, by what home answers in the very run they leave in (LOA1,
   `leaveOnAnswer`; SS3, LG2); a Studio sitting's answer once home gives it back
-  (SFL1); a kept lesson once home's list has its very bytes, and then only from
+  (SFL1); a kept lesson once home had answered for that very keep of it before
+  its list was asked for (`heldAsIs`) and the list has its very bytes, and then only from
   the phone's own list into its cache (`lib/shelf-home/settle.ts`); and a
   recording by the SHA-256 home answered
   with (LG1), or, for an interview take, on home's word that it let the
@@ -1366,7 +1374,9 @@ says it holds, and LA13 how a voice note gets home.
   LA19), an item removed by hand from Korean's shelf, a draft's delete or a game bite's Undo before it was sent, a reflection they
   let go of,
   and, on a phone known to be unpaired, a session whose confirm said it can't
-  be brought back (`promiseOf`).
+  be brought back (`promiseOf`). A shop's hunch is a question, not a record
+  (`NOT_KINDS`): it goes once home has answered its look-up, whatever the
+  answer (KP4, `lib/shop-home/outbox.ts`).
 - _Falsified by:_ a hunk that removes something from a store of a kind
   `kinds.ts` declares, for room or because it was sent, without home's answer
   for that item under a pairing the claim names; one that makes `confirmHeld` write, or
@@ -1390,7 +1400,8 @@ says it holds, and LA13 how a voice note gets home.
   `leaveOnAnswer` let go by an answer heard before that run, or a caller of it
   let go of a record changed since it was sent; one that has the shelf's
   settling take an item from the phone's own without home's list naming those
-  very bytes; or one that drops a note's record of home's copy before every
+  very bytes, or without home having answered for that keep before the list was
+  asked for; one that lets a hunch go that home hasn't answered; or one that drops a note's record of home's copy before every
   store has let go; one that lets `readSent` return a record kept under a
   pairing to another home or account, or where home named no account; one that
   lets `pair` keep an earlier pairing's `id`, or `load` report an `id` other
@@ -1441,7 +1452,8 @@ says it holds, and LA13 how a voice note gets home.
   or show them may import from `@/` only `REFLECTION_MAY_IMPORT`, and nothing
   from `fetch-kit` or `@capacitor`; and one in `egress-choke-points`
   (`SAID_READERS`) holds who may import the home link's modules that hold what
-  the owner said (`SAID_IN_LINK`), home's words for it included. They guard the ways past home (the share sheet and Drive
+  the owner said (`SAID_IN_LINK`), home's words for it included, and the link's
+  own modules that import one of those and hand none of it on (`SAID_KEPT_IN`). They guard the ways past home (the share sheet and Drive
   behind it, the clipboard, a downloaded file, a link, a request to a third
   party, the mailbox); they are no limit on sending to home.
 - _Falsified by:_ a hunk that removes or narrows either LA24 block in
@@ -1450,7 +1462,8 @@ says it holds, and LA13 how a voice note gets home.
   covers; one that adds a name to `REFLECTION_MAY_IMPORT` or
   `REFLECTION_IMPORTERS` for a module that opens a way past home this claim
   does not list, or to `SAID_READERS` for one, or that takes one from
-  `SAID_IN_LINK`; one, in a module any of these lists names, that passes a reflection
+  `SAID_IN_LINK`; one that adds to `SAID_KEPT_IN` a module that hands on what
+  the owner said, or has one it lists hand it on; one, in a module any of these lists names, that passes a reflection
   or a value built from one to such a way; one that lets `writtenToSend` pass a
   reflection whose `body.kind` is not `text`, or puts the one-tap answers in
   the body of a request home hands on; or one that passes an ask or its text to
@@ -1486,6 +1499,8 @@ says it holds, and LA13 how a voice note gets home.
   (LG1), and its "arrived" is the receiver's copy, not home's.
 - **What a socket says.** Game day, Clock and the study screens hold a socket
   to home open while they show (LA21). On it the phone
-  says it is there and, on Game day, which game was chosen: no record.
+  says it is there with its clock's time and, on Game day, how a game is
+  chosen, which one, the games being watched, the last offer it heard and its
+  clock's offset: no record.
 - **The server's side.** What `file_host` stores and logs is
   `paulgsc/server` `docs/identity.md`.

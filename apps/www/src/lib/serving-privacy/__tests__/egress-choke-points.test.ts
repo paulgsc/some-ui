@@ -732,7 +732,7 @@ describe("LA22: the pairing's key leaves the phone by one module", () => {
     ])
   })
 
-  it("reads the pairing's key only for the link and the game day's socket", () => {
+  it("reads the pairing's key only for the link and its sockets", () => {
     expect(
       sources
         .filter(
