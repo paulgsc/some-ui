@@ -117,8 +117,11 @@ export const OUTSIDE_READERS: ReadonlyArray<OutsideReader> = [
   when("packages/react-hooks/src/lib/use-mobile/use-mobile.test.tsx", [
     "packages/some-styles/tailwind.css",
   ]),
+  // Every workspace's vitest config, a new one's too (VP1).
   when("packages/some-vite-config/src/vitest/__tests__/presets.test.ts", [
-    "apps/www/vitest.config.ts",
+    "apps/",
+    "extensions/",
+    "packages/",
   ]),
   when("packages/ui/shared/src/components/ui/reading/index.test.tsx", [
     "apps/www/src/",
