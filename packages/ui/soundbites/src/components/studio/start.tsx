@@ -15,7 +15,7 @@ import { shareFor, WORDS } from "@soundbites/components/studio/parts"
 import { anyOnHome, LET_GO_CHOICES } from "@soundbites/lib/project/let-go"
 import type { Project } from "@soundbites/lib/project/model"
 import type { StudioIntent } from "@soundbites/lib/studio/events"
-import { isSettled } from "@soundbites/lib/studio/selectors"
+import { isSettled, unpicked } from "@soundbites/lib/studio/selectors"
 import type { StudioState } from "@soundbites/lib/studio/state"
 import {
   othersOnPhone,
@@ -203,20 +203,28 @@ export const Start = ({
   const held = state.shelf.kind === "read" ? state.shelf.projects : []
   const others = othersOnPhone(held, state.current)
   const shows = showsOnPhone(held)
+  const lost = unpicked(state)
   return (
     <div className="flex flex-col gap-3">
       <header className="space-y-1">
-        <p className="text-muted-foreground text-[11px] font-bold tracking-wider uppercase">
-          {WORDS.start.eyebrow}
-        </p>
+        {!lost && (
+          <p className="text-muted-foreground text-[11px] font-bold tracking-wider uppercase">
+            {WORDS.start.eyebrow}
+          </p>
+        )}
         <h2 className="text-xl font-extrabold text-balance">
-          {view?.title ?? WORDS.start.empty}
+          {view?.title ?? (lost ? WORDS.start.notFound : WORDS.start.empty)}
         </h2>
         <p className="text-muted-foreground text-sm">
-          {view?.standing ?? WORDS.start.emptyLine}
+          {view?.standing ??
+            (lost && held.length > 0
+              ? WORDS.start.notFoundLine
+              : WORDS.start.emptyLine)}
         </p>
       </header>
-      {view === null && <Steps newIdea={newIdea?.big} ideas={ideas?.step} />}
+      {view === null && held.length === 0 && (
+        <Steps newIdea={newIdea?.big} ideas={ideas?.step} />
+      )}
       {view?.made != null && (
         <section className="bg-muted/40 space-y-2 rounded-2xl p-3">
           <h3 className="text-muted-foreground text-[11px] font-bold tracking-wider uppercase">
@@ -302,6 +310,12 @@ export const Start = ({
           {ideas?.quiet}
         </nav>
       )}
+      {lost && held.length > 0 && (
+        <nav className="flex gap-4 text-sm">
+          {newIdea?.quiet}
+          {ideas?.quiet}
+        </nav>
+      )}
       {share !== undefined && project !== null && hasTakeToShare(project) && (
         <div className="border-border/60 space-y-2 rounded-2xl border p-3">
           <p className="text-muted-foreground text-sm">
@@ -353,7 +367,11 @@ export const Start = ({
       {others.length > 0 && (
         <section className="space-y-2">
           <h3 className="text-muted-foreground text-[11px] font-bold tracking-wider uppercase">
-            {shows.length > 0 ? WORDS.show.own : WORDS.start.others}
+            {shows.length > 0
+              ? WORDS.show.own
+              : lost
+                ? WORDS.start.onThisPhone
+                : WORDS.start.others}
           </h3>
           <ul className="flex flex-col gap-2">
             {others.map((other) => (

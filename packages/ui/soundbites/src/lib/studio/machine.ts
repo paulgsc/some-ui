@@ -42,6 +42,15 @@
  *   the others and opens any of them, so each one's takes can be shared and
  *   let go. An old Journal episode Studio can't move is no video: its notice
  *   says the room it takes, each time Studio opens.
+ * - **A video asked for that isn't here is never swapped for another**
+ *   (OPN1). When a read lands without the one asked for (`?project=`) or on
+ *   screen, none opens (`notFound`): Start says so and lists the phone's
+ *   videos, until one is opened. Record is never a tap from another video.
+ *   A take or a spoken note under way on one that went ends with its screen,
+ *   as on leaving.
+ * - **A link to a scene opens it once** (#3402): the first read opens Record
+ *   there, as Record on Start does; a scene gone from the video, or an
+ *   episode's, is said on the video's Start.
  * - **One activity at a time.** Playing, opening the microphone, recording
  *   and keeping a take are arms of one union.
  * - **A scene runs its take and a breath.** Keeping a take writes, in the
@@ -664,6 +673,7 @@ function withProjects(
     ...state,
     shelf: { kind: "read", projects },
     current: shown?.id ?? null,
+    notFound: state.notFound && shown === null,
     screen: placed(state.screen, shown),
   }
 }
@@ -726,6 +736,33 @@ function stopPlay(state: StudioState, notice?: string): Step {
   }
 }
 
+/**
+ * `state`, moved to Start from `screen` since its video went: Start has no
+ * Stop, so what played or listened there ends, as when the page is left. A
+ * microphone still opening is let go at once.
+ */
+function endedWith(state: StudioState, screen: StudioScreen): Step {
+  const speaking = screen.kind === "watch" ? screen.speaking : null
+  const ended: Step =
+    state.activity.kind === "playing"
+      ? stopPlay(state)
+      : state.activity.kind === "opening"
+        ? {
+            state: { ...state, activity: { kind: "idle" } },
+            effects: [{ type: "discardTake" }],
+          }
+        : finishRecording(state)
+  return {
+    state: ended.state,
+    effects: [
+      ...(speaking !== null && stillHearing(speaking)
+        ? [{ type: "cancelListening" } as const]
+        : []),
+      ...ended.effects,
+    ],
+  }
+}
+
 function isCurrentPlay(state: StudioState, seq: number): boolean {
   return state.activity.kind === "playing" && state.activity.seq === seq
 }
@@ -740,6 +777,50 @@ function settledOnly(
   const stopped = stopPlay(state)
   const next = then(stopped.state)
   return { state: next.state, effects: [...stopped.effects, ...next.effects] }
+}
+
+/** Record, opened on scene `shot` of `project`: its sitting opens too. */
+function recordOn(
+  state: StudioState,
+  project: Project,
+  shot: string,
+  at: string
+): Step {
+  return enqueue(
+    {
+      ...state,
+      screen: { kind: "record", shot },
+      primerProblem: null,
+      choosing: null,
+    },
+    { kind: "open", project: project.id, at }
+  )
+}
+
+/**
+ * The scene a link asked for (`asked`), opened to record now that `video`,
+ * the one it named, is read (null: it isn't here, which is said already).
+ * A screen that has gone opens nothing.
+ */
+function openAsked(
+  state: StudioState,
+  video: Project | null,
+  at: string
+): Step {
+  const { asked } = state
+  if (asked === null) return stay(state)
+  const answered: StudioState = { ...state, asked: null }
+  if (video === null || state.page !== "here") return stay(answered)
+  const said = (line: string): Step =>
+    stay({
+      ...answered,
+      notice: [line, state.notice].filter(Boolean).join(" "),
+    })
+  // An episode is never voiced here (FEED6 #2649).
+  if (video.episode !== undefined) return said(WORDS.notice.sceneSaid)
+  return latest(video).cutList.shots.some((shot) => shot.id === asked)
+    ? recordOn(answered, video, asked, at)
+    : said(WORDS.notice.sceneGone)
 }
 
 /** Moves the Record screen to another scene, if there is one. */
@@ -956,31 +1037,42 @@ export function step(state: StudioState, event: StudioEvent): Step {
         ? event.notices.filter((each) => !state.said.includes(each.key))
         : []
       const keys = onView ? event.notices.map((each) => each.key) : []
+      // The one asked for, or on screen, isn't here: none opens in its place.
+      const missing = state.current !== null && !kept
+      const current = kept
+        ? state.current
+        : missing || state.notFound
+          ? null
+          : (currentOf(event.projects)?.id ?? null)
       const shown = withProjects(
         {
           ...state,
+          notFound: missing || state.notFound,
+          screen: missing ? { kind: "start" } : screen,
           roomBytes: event.roomBytes,
           said: [...state.said, ...fresh.map((each) => each.key)],
-          notice:
-            fresh.length === 0
-              ? state.notice
-              : [...fresh.map((each) => each.text), state.notice]
-                  .filter(Boolean)
-                  .join(" "),
+          notice: [...fresh.map((each) => each.text), state.notice]
+            .filter(Boolean)
+            .join(" "),
         },
         event.projects,
-        kept ? state.current : (currentOf(event.projects)?.id ?? null)
+        current
       )
       const answered = answers(state, event.seq)
+      const ended = missing ? endedWith(shown, screen) : stay(shown)
       // Shown, so the store may let them go.
       return then(
-        {
-          state: answered ? { ...shown, checking: null } : shown,
-          effects: [
-            ...(keys.length === 0 ? [] : [{ type: "forget" as const, keys }]),
-            ...(answered ? [{ type: "checked" as const, ok: true }] : []),
-          ],
-        },
+        then(
+          {
+            state: answered ? { ...ended.state, checking: null } : ended.state,
+            effects: [
+              ...ended.effects,
+              ...(keys.length === 0 ? [] : [{ type: "forget" as const, keys }]),
+              ...(answered ? [{ type: "checked" as const, ok: true }] : []),
+            ],
+          },
+          (now) => openAsked(now, kept ? projectOf(now) : null, event.at)
+        ),
         pump
       )
     }
@@ -1085,15 +1177,11 @@ export function step(state: StudioState, event: StudioEvent): Step {
         screen.kind !== "start"
       )
         return stay(state)
-      return enqueue(
-        {
-          ...state,
-          screen: { kind: "record", shot: resumeAt(project) },
-          notice: "",
-          primerProblem: null,
-          choosing: null,
-        },
-        { kind: "open", project: project.id, at: event.at }
+      return recordOn(
+        { ...state, notice: "" },
+        project,
+        resumeAt(project),
+        event.at
       )
     }
 
@@ -1554,16 +1642,11 @@ export function step(state: StudioState, event: StudioEvent): Step {
       const there = latest(project).cutList.shots.some(
         (each) => each.id === wanted
       )
-      return enqueue(
-        {
-          ...state,
-          screen: {
-            kind: "record",
-            shot: there ? wanted : resumeAt(project),
-          },
-          notice: "",
-        },
-        { kind: "open", project: project.id, at: event.at }
+      return recordOn(
+        { ...state, notice: "" },
+        project,
+        there ? wanted : resumeAt(project),
+        event.at
       )
     }
 
@@ -1792,7 +1875,10 @@ export function step(state: StudioState, event: StudioEvent): Step {
             told(
               written.changed ? landed : ideaUnkept(landed, pending),
               notice,
-              written.changed ? null : lostBy(pending, notice)
+              // A sitting already open is no loss.
+              written.changed || pending.kind === "open"
+                ? null
+                : lostBy(pending, notice)
             ),
             (now) => closeSettled(now, pending, closedSitting(pending, written))
           ),

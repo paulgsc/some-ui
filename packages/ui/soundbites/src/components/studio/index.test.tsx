@@ -15,6 +15,7 @@ import type { Project } from "@soundbites/lib/project/model"
 import { newProject } from "@soundbites/lib/project/model"
 import { cutListOf } from "@soundbites/lib/project/script"
 import {
+  AT,
   episodeText,
   primer,
   PRIMER_TEXT,
@@ -27,6 +28,15 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 const W = STUDIO_WORDS
+
+/** A video on the phone, with no take yet. */
+const OTHER = newProject("other", {
+  author: "claude",
+  message: "Primer",
+  at: AT,
+  cutList: cutListOf(primer()),
+  primer: primer(),
+}).project
 
 function setup(
   share?: StudioProps["share"],
@@ -662,5 +672,22 @@ describe("a said note finishing (WT1, #3972 row 18)", () => {
     rerender(<SpokenNote {...props} speaking={listening} />)
     expect(screen.getByText(STUDIO_WORDS.watch.listening)).toBeVisible()
     expect(screen.queryByText(STUDIO_WORDS.watch.gettingReady)).toBeNull()
+  })
+})
+
+describe("Start, opened by a link to a video this phone doesn't have (OPN1)", () => {
+  it.each<[string, ReadonlyArray<Project>]>([
+    ["with none on the phone", []],
+    ["over the ones it has", [OTHER]],
+  ])("says it couldn't be found, %s", async (_, held) => {
+    setup(undefined, held, PRIMER_TEXT, {}, { initialProject: "gone" })
+    expect(await screen.findByText(W.start.notFound)).toBeInTheDocument()
+    expect(screen.queryByText(W.start.empty)).toBeNull()
+    expect(screen.queryByText(W.start.steps.idea.title) === null).toBe(
+      held.length > 0
+    )
+    expect(screen.queryByText(W.start.notFoundLine) === null).toBe(
+      held.length === 0
+    )
   })
 })

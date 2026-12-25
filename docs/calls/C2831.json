@@ -1,0 +1,27 @@
+{
+  "id": "C2831",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/soundbites/src/lib/reconcile/source.ts",
+    "some-ui:packages/ui/soundbites/src/lib/studio/machine.ts",
+    "some-ui:packages/video-render/src/scene-line.ts",
+    "some-ui:apps/www/src/routes/_dashboard/_apk/journal/takes/attention.tsx",
+    "some-ui:apps/www/src/routes/_dashboard/_apk/journal/episodes/making.tsx"
+  ],
+  "chose": "On Needs your attention, a take that was said for a video's scene has \"Go to its scene, to say it again\". It opens Studio on Record at that scene, with a sitting open, as Record on the video's Start does. The link shows whether or not this phone has the video: where the video, or the scene in it, isn't here any more, the page it opens says so, and nothing opens to record. The link opens Record once: going back to the page later, or reloading it, shows the video's Start. A scene of a show's episode opens that episode's Start, which says home voices it.",
+  "options": [
+    "straight to Record at the scene, and the page says what is missing (chosen)",
+    "the video's Start, with one more tap to Record, which opens at the scene last sat at and not at this one",
+    "a link only where this phone has the video, as #3402 first asked: the take would then say nothing of why it has no way back, and the interview and spoken-card links already say it where they lead"
+  ],
+  "gray": "#3402 asked for no link where the phone doesn't have the video, and its run asked that such a link say so. Whether a link should open a sitting by itself is not settled by a check or an earlier call.",
+  "undo": "Drop the `scene` case from the attention kind's source and link, `?scene=` from the videos' page, and `asked` from Studio's machine.",
+  "refs": [
+    "#3402",
+    "#3339",
+    "#3981",
+    "#4193"
+  ],
+  "moves": "C929"
+}

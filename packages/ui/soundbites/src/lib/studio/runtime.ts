@@ -35,7 +35,7 @@ import type { VideosHome } from "./home-videos"
 import type { LetGoStore } from "./let-go-store"
 import { step } from "./machine"
 import { pullable } from "./selectors"
-import type { StudioState } from "./state"
+import type { StudioOpening, StudioState } from "./state"
 import { initialStudioState } from "./state"
 import { logBetween } from "./time-log"
 import type { TimeLogStore } from "./time-store"
@@ -109,10 +109,10 @@ export type StudioRuntime = {
   checkAgain: () => Promise<void>
 }
 
-/** `open`: the video to open on, by id, rather than the latest touched. */
+/** `open`: what a link asked to open on; without one, the latest touched. */
 export function createStudio(
   ports: StudioPorts,
-  open: string | null = null
+  open: StudioOpening | null = null
 ): StudioRuntime {
   const letGo = ports.letGo?.unread() === true ? "unread" : ports.letGo?.read()
   let state = initialStudioState(open, letGo ?? null)
@@ -227,6 +227,7 @@ export function createStudio(
               projects,
               notices,
               roomBytes,
+              at: at(),
             }),
           () => send({ type: "listFailed", seq })
         )

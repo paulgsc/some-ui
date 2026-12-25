@@ -38,7 +38,11 @@ describe("which session the interview pages play (#3844)", () => {
     expect(sessionToPlay(ALL, TUESDAY, "step-mail-2")?.week.id).toBe(
       "step-mail-2"
     )
-    expect(sessionToPlay(ALL, TUESDAY, "step-gone")?.week.id).toBe("2026-w47")
+    expect(sessionToPlay([held(STEP)], TUESDAY, STEP.id)?.week.id).toBe(STEP.id)
+    // Never another in the place of one not held (OPN1).
+    expect(sessionToPlay(ALL, TUESDAY, "step-gone")).toBeNull()
+    expect(sessionToPlay([], TUESDAY, "step-gone")).toBeNull()
+    expect(sessionToPlay([], TUESDAY, null)).toBeNull()
     // With no week held, the nearest step's.
     expect(sessionToPlay([LATER, held(STEP)], TUESDAY, null)?.week.id).toBe(
       "step-mail-1"

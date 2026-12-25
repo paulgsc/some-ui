@@ -262,6 +262,10 @@ export const STUDIO_WORDS = {
     empty: "No video yet",
     emptyLine:
       "A video starts as an idea you say out loud. Here is the way through.",
+    /** The video a link named isn't here (OPN1). */
+    notFound: "This phone couldn't find that video",
+    notFoundLine: "Open one of the videos it has, if that's what you wanted.",
+    onThisPhone: "Videos on this phone",
     /** The loop, as steps; the third is the sittings below. */
     steps: {
       idea: {
@@ -363,6 +367,10 @@ export const STUDIO_WORDS = {
     notPlayable: "That take couldn't be played.",
     behind:
       "The phone's videos couldn't be read just now, so this screen may be behind. What you record is still kept.",
+    /** The scene a link named is gone from the video on screen (#3402). */
+    sceneGone: "The scene you asked for isn't in this video any more.",
+    /** The scene a link named is an episode's, which home says now (FEED6). */
+    sceneSaid: `The scene you asked for is in an episode of a show. ${HOME_VOICES}`,
     // The video this phone held before Studio had its name (ST34: one
     // name for the place, so the old one is never said).
     carryFailed:

@@ -468,9 +468,12 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       why: "a cut list's timing, which fits a scene to its take as Record keeps it, an episode file, which Studio opens as an episode, a review render's review.json, which Watch reads, a video's DNA, which Finish keeps for home to make, the status badges a cut list's scenes show, which its check refuses written by hand, its cards' stamp, which its check refuses on a card, and the numbers its scenes say, which its check holds to their data cards, read as heard.ts reads words (PDIP4) (@some-ui/soundbites, lib/project and lib/studio): the web builds render no video and keep no project. The cut list's and a format's schemas are on every path: the phone's Studio checks a project and a primer against them, and the web's call stage draws a call's format",
     },
     {
-      modules: ["packages/video-render/src/spoken-line.ts"],
+      modules: [
+        "packages/video-render/src/scene-line.ts",
+        "packages/video-render/src/spoken-line.ts",
+      ],
       profiles: [MOBILE_PROFILE],
-      why: "how a take's ref names a spoken card's part (#3339): Takes groups a spoken card's takes by card, and a take home couldn't hear links back to its part, both in the Android app's Studio (@some-ui/soundbites, lib/library and lib/reconcile), and the voice lane names a spoken card's take for home by it (src/lib/home-link/voice-out.ts); the web builds keep no takes",
+      why: "how a take's ref names a spoken card's part (#3339) or a video's scene (#3402): Takes groups a spoken card's takes by card and knows a scene's, and a take home couldn't hear links back to its part or scene, both in the Android app's Studio (@some-ui/soundbites, lib/library and lib/reconcile), and the voice lane names a spoken card's take for home by it (src/lib/home-link/voice-out.ts); the web builds keep no takes",
     },
     {
       modules: ["packages/video-render/src/pending.ts"],

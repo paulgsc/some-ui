@@ -34,9 +34,10 @@ const LINK =
 
 /**
  * A take's way back to what it was said for, to say it again (#3339): the
- * attention kind's `across` edge, a spoken card's part, an interview week's
- * question, or the card it read aloud, by its page key (`SourcePage`). A
- * question or card no longer this week's says so there.
+ * attention kind's `across` edge, a spoken card's part, a video's scene
+ * (#3402), an interview week's question, or the card it read aloud, by its
+ * page key (`SourcePage`). Each opens the video, week or step it was said
+ * in, or says it isn't here (OPN1).
  */
 const SourceLink = ({
   page,
@@ -61,12 +62,23 @@ const SourceLink = ({
         </Link>
       )
     }
+    case "scene": {
+      return (
+        <Link
+          to="/journal/episodes/making"
+          search={{ project: source.video, scene: source.scene }}
+          className={className}
+        >
+          {children}
+        </Link>
+      )
+    }
     case "question": {
       return (
         <Link
           to="/jobs/interview/q/$question"
           params={{ question: source.question }}
-          search={source.session === null ? {} : { session: source.session }}
+          search={{ session: source.session }}
           className={className}
         >
           {children}
@@ -78,7 +90,7 @@ const SourceLink = ({
         <Link
           to="/jobs/interview/reads/$card"
           params={{ card: source.card }}
-          search={source.session === null ? {} : { session: source.session }}
+          search={{ session: source.session }}
           className={className}
         >
           {children}
