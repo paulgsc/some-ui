@@ -84,6 +84,37 @@ describe("openShelf (KS1)", () => {
     expect(await audio.unlisted()).toHaveLength(1)
   })
 
+  it("gives audio nothing names its entry back from a list moved aside, and says how many rows it can't read (#4416)", async () => {
+    const audio = memoryShelf()
+    await audio.put("entered", TAKE.blob, { id: "entered" })
+    for (const id of ["aside", "unread", "listed", "fresh", "nowhere"])
+      await audio.put(id, TAKE.blob)
+    const asked: Array<string> = []
+    const held: Array<unknown> = []
+    const unread: Array<number> = []
+    const once = (): Promise<unknown> =>
+      openShelf({
+        audio,
+        named: () => ["listed"],
+        fresh: (id) => id === "fresh",
+        hold: (entry) => held.push(entry),
+        aside: (id) => {
+          asked.push(id)
+          return id === "aside" ? { id } : id === "unread" ? "unread" : null
+        },
+        unread: (count) => unread.push(count),
+      })
+    await once()
+    expect(asked).toEqual(["aside", "unread", "nowhere"])
+    expect(held).toEqual([{ id: "aside" }, { id: "entered" }])
+    expect(unread).toEqual([1])
+    // Its entry is beside it now, as any other's until the list has it.
+    asked.length = 0
+    await once()
+    expect(asked).toEqual(["unread", "nowhere"])
+    expect(held.slice(2)).toEqual([{ id: "entered" }, { id: "aside" }])
+  })
+
   it("holds a listed take whose entry says more than the list was saved with", async () => {
     const audio = memoryShelf()
     for (const id of ["behind", "level"]) await audio.put(id, TAKE.blob, { id })

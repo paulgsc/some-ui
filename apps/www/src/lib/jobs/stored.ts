@@ -10,7 +10,7 @@
  *   read-only and refuses every change.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
-import { openRecord, writeRecord } from "@some-ui/core-utils"
+import { isRecord, openRecord, writeRecord } from "@some-ui/core-utils"
 import {
   AppliedPartSchema,
   BOARDS,
@@ -30,6 +30,8 @@ import {
   WAITING_OUTCOMES,
 } from "@some-ui/job-desk"
 import { z } from "zod"
+
+import { rowsAside } from "@/lib/held-list/aside"
 
 import type { JobEvent, JobsState } from "./model"
 import type { NoticeState } from "./notice"
@@ -247,6 +249,8 @@ const VoiceNoteSchema = z.object({
 const VoiceEntrySchema = z.object({
   item: VoiceNoteSchema,
   supersedes: z.string().nullable(),
+  /** It is from a record moved aside, whose log went with it. */
+  aside: z.literal(true).optional(),
 })
 
 /** A note's entry as it was put beside its audio (KS1); null when unreadable. */
@@ -254,6 +258,17 @@ export const readVoiceEntry = (
   value: unknown
 ): z.infer<typeof VoiceEntrySchema> | null =>
   VoiceEntrySchema.safeParse(value).data ?? null
+
+/** The notes in a record moved aside, for a sound nothing names (KS1). */
+export const voiceAside = (
+  storage: KeyedStorage
+): ReturnType<typeof rowsAside<z.infer<typeof VoiceNoteSchema>>> =>
+  rowsAside({
+    storage,
+    prefix: QUARANTINE_PREFIX,
+    rows: (record) => (isRecord(record) ? record.voice : undefined),
+    read: (row) => VoiceNoteSchema.safeParse(row).data ?? null,
+  })
 
 const StoredSchema = z.object({
   v: z.literal(VERSION),

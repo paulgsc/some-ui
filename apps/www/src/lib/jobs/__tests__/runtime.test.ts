@@ -384,6 +384,54 @@ describe("createJobsRuntime", () => {
     }
   )
 
+  it("KS1: finds the notes of a record moved aside for something this build couldn't read then, each filed or not as it was (#4416)", async () => {
+    const p = ports()
+    const item = (id: string): object => ({
+      id,
+      mimeType: "audio/webm",
+      durationMs: 3_000,
+      owner: `of ${id}`,
+      at: "2026-12-23T12:00:00.000Z",
+    })
+    // What filed it is in the log moved aside with it, and on home.
+    const filed = {
+      ...item("b"),
+      standing: "earlier",
+      filed: { ref: "scout", at: "2026-12-23T12:01:00.000Z" },
+    }
+    for (const id of ["a", "b", "c"]) await p.audio.put(id, new Blob([id]))
+    p.storage.setItem(
+      "some-ui:jobs:unreadable:1",
+      JSON.stringify({
+        v: 1,
+        log: "of a later build",
+        voice: [item("a"), filed, { id: "c" }],
+      })
+    )
+    const { setItem } = p.storage
+    const voice = async (): Promise<ReturnType<typeof createJobsRuntime>> => {
+      const runtime = createJobsRuntime(p)
+      runtime.sweep()
+      await vi.waitFor(() => {
+        const { state } = runtime.getSnapshot()
+        expect(state.voice).toHaveLength(2)
+        expect(state.voice).toEqual(expect.arrayContaining([item("a"), filed]))
+      })
+      return runtime
+    }
+    // Over a start on a full phone too, where only the shelf says it.
+    p.storage.setItem = (): void => {
+      throw new DOMException("full", "QuotaExceededError")
+    }
+    await voice()
+    p.storage.setItem = setItem
+    await voice()
+    const runtime = await voice()
+    // Home deleted all three for good, the one this build can't read as well.
+    expect(await runtime.letGoDeleted(new Set(["a", "b", "c"]))).toBe(true)
+    await vi.waitFor(async () => expect(await p.audio.ids()).toEqual([]))
+  })
+
   /** A phone whose record takes `room` more characters than it has. */
   const filling = (): {
     readonly p: ReturnType<typeof ports>
