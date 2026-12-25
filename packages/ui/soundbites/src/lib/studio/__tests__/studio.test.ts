@@ -1239,6 +1239,17 @@ describe("a link to a scene (#3402)", () => {
     expect(projectIn(next).sittings).toEqual([])
   })
 
+  it("says the scene is gone beside what the phone had to say, which it forgets on that read", async () => {
+    const memory = memoryProjectStore()
+    const { id } = projectIn(await opened(memory))
+    await memory.store.remember("A take wasn't kept.")
+    const next = await linked(memory, id, "cut-since")
+    expect(next.getSnapshot().notice).toBe(
+      `${STUDIO_WORDS.notice.sceneGone} A take wasn't kept.`
+    )
+    await vi.waitFor(() => expect(memory.notices.size).toBe(0))
+  })
+
   it("says so when the video isn't on this phone, and opens no scene of another", async () => {
     const memory = memoryProjectStore()
     const { id } = projectIn(await opened(memory))
