@@ -4,14 +4,15 @@
   "by": "owner",
   "paths": [
     "server:crates/db/session/src/repository.rs",
-    "server:docs/identity.md"
+    "server:docs/identity.md",
+    "server:infra/database-copy/rows.sql"
   ],
-  "chose": "Asked: \"When you delete a study session, may home keep a small note of which one and when?\" The owner, 2026-12-25, on #4424: \"yes, agree with this\"; and in the coordinator's session, answering it and #4425 together: \"yes to both\". The option they took: \"Yes, keep the note: which session and when, nothing of its content\".",
+  "chose": "Asked: \"When you delete a study session, may home keep a small note of which one and when?\" The owner, 2026-12-25, on #4424: \"yes, agree with this\"; and in the coordinator's session, as #4424 records, answering it and #4425 together: \"yes to both\". The option they took: \"Yes, keep the note: which session and when, nothing of its content\".",
   "options": [
     "Yes, keep the note: which session and when, nothing of its content (chosen)",
     "No, keep nothing"
   ],
-  "undo": "Have `let_go` delete the session without writing its receipt. The receipts already written are a record: only the owner can say they go. The second copy then can't tell a session deleted from one lost.",
+  "undo": "Have `let_go` delete the session without writing its receipt and, in the same change, have the second copy stop comparing sessions (`rows.sql`, whose header says what a changed list needs): otherwise each session deleted reads as lost, and the older copies that hold it are set aside until a person removes them. The receipts already written are a record: only the owner can say they go. A session lost by a fault then goes unnoticed by the second copy.",
   "refs": [
     "#4424",
     "server#1717",
