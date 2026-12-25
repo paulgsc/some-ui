@@ -95,6 +95,7 @@ export {
   sessionStorageOrNull,
   writeKept,
   writeRecord,
+  writeText,
 } from "./storage"
 export type { AudioContextConstructor } from "./audio-context"
 export { audioContextConstructor } from "./audio-context"

@@ -5,12 +5,14 @@ import {
   onJson,
   openKept,
   openRecord,
+  quarantine,
   quarantined,
   readJson,
   salvageEntries,
   salvageList,
   writeKept,
   writeRecord,
+  writeText,
 } from "@core-utils/lib/storage"
 import { memoryStorage as storage } from "@some-ui/vite-config/vitest/memory-storage"
 import { describe, expect, it } from "vitest"
@@ -226,6 +228,40 @@ describe("givesWay", () => {
     expect([...s.map.keys()]).toEqual(["cache-a", "cache-b", "own"])
     expect(writeRecord(s, "own", "12345678", text)).toBe(true)
     expect([...s.map]).toEqual([["own", "12345678"]])
+  })
+
+  it.each<[string, (s: ReturnType<typeof small>) => boolean]>([
+    [
+      "a kept record",
+      (s): boolean => writeKept(s, "own", "12", readJson(String)),
+    ],
+    [
+      "a copy put aside",
+      (s): boolean => quarantine(s, "12", "own:unreadable:"),
+    ],
+  ])("lets the caches go for %s too (KR2)", (_name, write) => {
+    givesWay(["cache-a", "cache-b"])
+    const s = small(10)
+    s.setItem("cache-a", "123456789")
+    expect(write(s)).toBe(true)
+    expect(s.getItem("cache-a")).toBeNull()
+    expect(s.map.size).toBe(1)
+  })
+
+  it("writes a plain text the same way, and says when it can't (KR2)", () => {
+    givesWay(["cache-a", "cache-b"])
+    const s = small(10)
+    s.setItem("cache-a", "123456789")
+    expect(writeText(s, "own", "12")).toBe(true)
+    expect([...s.map]).toEqual([["own", "12"]])
+    expect(writeText(s, "own", "12345678901")).toBe(false)
+    expect(s.getItem("own")).toBe("12")
+    expect(writeText(null, "own", "1")).toBe(false)
+    const refuse = (): never => {
+      throw new Error("blocked")
+    }
+    const blocked = { getItem: refuse, setItem: refuse, removeItem: refuse }
+    expect(writeText(blocked, "own", "1")).toBe(false)
   })
 
   it("lets nothing go for a cache's own write, and refuses a record too big without them", () => {

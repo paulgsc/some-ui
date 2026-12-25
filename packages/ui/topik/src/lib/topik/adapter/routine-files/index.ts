@@ -22,7 +22,8 @@
  * go (the owner, C2510: "yes, retire both, home keeps everything").
  */
 
-import { localStorageOrNull } from "@some-ui/core-utils"
+import type { KeyedStorage } from "@some-ui/core-utils"
+import { localStorageOrNull, writeText } from "@some-ui/core-utils"
 import {
   reportFailure,
   reportNotKept,
@@ -214,7 +215,7 @@ type NamesStore = {
 /** A failed read is none; a failed write is `refused`'s, and missed next time. */
 function createNamesStore(
   key: string,
-  storage: Pick<Storage, "getItem" | "setItem"> | null,
+  storage: KeyedStorage | null,
   refused: () => void
 ): NamesStore {
   const read = (): Set<string> => {
@@ -234,13 +235,8 @@ function createNamesStore(
       const fresh = more.filter((name) => !names.has(name))
       if (fresh.length === 0) return
       names = new Set([...names, ...fresh])
-      try {
-        if (storage === null) throw new Error("no storage")
-        storage.setItem(key, JSON.stringify({ version: 1, names: [...names] }))
-      } catch {
-        // Quota, privacy mode, no storage.
-        refused()
-      }
+      const text = JSON.stringify({ version: 1, names: [...names] })
+      if (!writeText(storage, key, text)) refused()
     },
   }
 }
@@ -253,7 +249,7 @@ export type OpenedStore = {
 
 /** The names opened on this device: the list says which (a record). */
 export function createOpenedStore(
-  storage: Pick<Storage, "getItem" | "setItem"> | null = localStorageOrNull()
+  storage: KeyedStorage | null = localStorageOrNull()
 ): OpenedStore {
   const store = createNamesStore(ROUTINE_OPENED_KEY, storage, () =>
     reportNotKept("opened")
@@ -279,7 +275,7 @@ export type ArrivedStore = {
  * left. A few names a day.
  */
 export function createArrivedStore(
-  storage: Pick<Storage, "getItem" | "setItem"> | null = localStorageOrNull()
+  storage: KeyedStorage | null = localStorageOrNull()
 ): ArrivedStore {
   const store = createNamesStore(ROUTINE_ARRIVED_KEY, storage, () =>
     // Nobody opened anything (C2509): logged, and it comes in again.

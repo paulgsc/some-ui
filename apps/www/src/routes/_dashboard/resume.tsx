@@ -1,7 +1,7 @@
 import type { JSX, MouseEvent } from "react"
 import { useEffect, useState } from "react"
 import { useTheme } from "@/providers/theme"
-import { localStorageOrNull } from "@some-ui/core-utils"
+import { localStorageOrNull, writeText } from "@some-ui/core-utils"
 import { reportNotKept } from "@some-ui/intent-kit"
 import { useMediaQuery } from "@some-ui/react-hooks"
 import { resumeData, ResumeDocument } from "@some-ui/resume"
@@ -47,14 +47,8 @@ function remembered(key: string): string | null {
  * and is told.
  */
 function remember(key: string, value: string): void {
-  try {
-    const storage = localStorageOrNull()
-    if (storage === null) throw new Error("no storage")
-    storage.setItem(key, value)
-  } catch {
-    // The next visit opens on the default (above).
-    reportNotKept("choice")
-  }
+  // Refused, the next visit opens on the default (above).
+  if (!writeText(localStorageOrNull(), key, value)) reportNotKept("choice")
 }
 
 function initialComposition(): ResumeComposition {

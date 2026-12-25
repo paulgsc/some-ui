@@ -18,7 +18,12 @@
  * reload that was to take it never came), and a page that finds none starts
  * cold as usual. Fixed words only, as every way in is (C2390).
  */
-import { isRecord, jsonOf, sessionStorageOrNull } from "@some-ui/core-utils"
+import {
+  isRecord,
+  jsonOf,
+  sessionStorageOrNull,
+  writeText,
+} from "@some-ui/core-utils"
 import type { EntryLaunch } from "@some-ui/engagement"
 import { ENTRY_LAUNCHES } from "@some-ui/engagement"
 
@@ -62,12 +67,9 @@ function waiting(storage: Storage, now: number): Written | null {
 }
 
 function write(written: Written): void {
-  try {
-    sessionStorageOrNull()?.setItem(KEY, JSON.stringify(written))
-  } catch {
-    // Ignored: storage refused, so the next page reads its way in as any
-    // page that starts does, and nothing else depends on it.
-  }
+  // Refused, the next page reads its way in as any page that starts does,
+  // and nothing else depends on it.
+  writeText(sessionStorageOrNull(), KEY, JSON.stringify(written))
 }
 
 /**

@@ -140,6 +140,7 @@ export default defineConfig(
             ...(block.excludeFiles ?? []),
             "src/lib/tenant/storage.ts",
             "src/lib/demo/viewer-storage.ts",
+            "src/test-support/**",
           ],
         }
   ),
