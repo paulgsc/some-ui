@@ -1,0 +1,25 @@
+{
+  "id": "C2833",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/soundbites/src/lib/reconcile/source.ts",
+    "some-ui:packages/ui/soundbites/src/lib/reconcile/words.ts",
+    "some-ui:apps/www/src/routes/_dashboard/_apk/journal/takes/attention.tsx",
+    "some-ui:apps/www/src/routes/_dashboard/_apk/jobs/interview.tsx"
+  ],
+  "chose": "On Needs your attention, an interview take leads to its question or card in the week it was said in, and every link from there stays in that week. C929 had it open by its id in this week, which would say so when it had none. It missed that weeks share ids: every week has a card named `opening`, with its own script, so the page said nothing and opened another week's. A closed week shows the question or card and takes no more recordings, so the link says only where it leads, \"Go to its question\" or \"Go to the card it reads\", and no longer to say it again. A week no longer on this phone is said as C2830 has it.",
+  "options": [
+    "its own week, closed or not, with words true of both (chosen)",
+    "this week's question or card of the same id, as C929 chose: the wrong script, without a word",
+    "no link once its week has closed: the take would lead nowhere, though its question can still be read"
+  ],
+  "gray": "Where a take leads, and what its link says, is on the screen; no check settles it. C929 was Claude's call.",
+  "undo": "In lib/reconcile/source.ts, leave a week's id out of the source again, and drop the InSession the interview's layout puts around its pages.",
+  "refs": [
+    "#3339",
+    "#3402",
+    "#4193"
+  ],
+  "moves": "C929"
+}

@@ -12,7 +12,11 @@
 
 import type { PlaceName } from "@some-ui/core-utils"
 import { assertNever } from "@some-ui/core-utils"
-import { parseAskId, spokenPartOfLine } from "@some-ui/video-render"
+import {
+  parseAskId,
+  sceneOfLine,
+  spokenPartOfLine,
+} from "@some-ui/video-render"
 import { STUDIO_WORDS } from "@soundbites/lib/studio/words"
 
 import type { PortAbout, PortKind, TakeOf, TakeTopic } from "./kinds"
@@ -174,7 +178,7 @@ export function aboutOfRef(ref: string): TakeAbout {
       number: parseAskId(ref.slice("ask:".length))?.number ?? null,
     }
   }
-  if (ref.split(":").length === 3) {
+  if (sceneOfLine(ref) !== null) {
     return { kind: "scene", video: null, scene: null }
   }
   return { kind: "here" }

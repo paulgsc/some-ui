@@ -268,7 +268,8 @@ export const INTERVIEW_WORDS = {
   toInterview: "Interview",
   toQuestion: "The question",
   toAnswer: "The answer",
-  notInWeek: "This isn't in this week's interview.",
+  /** On any week's page, a closed one's too. */
+  notInWeek: "This isn't in that interview.",
   /** The session a link named isn't on this phone (OPN1). */
   notFound: "This phone couldn't find that interview",
   /** The study page. */
