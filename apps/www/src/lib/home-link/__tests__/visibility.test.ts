@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * LA8's background stop: a sync that starts while the app is already hidden
+ * LA15's background stop: a sync that starts while the app is already hidden
  * is stopped at once, not at the next change.
  */
 import { afterEach, describe, expect, it } from "vitest"

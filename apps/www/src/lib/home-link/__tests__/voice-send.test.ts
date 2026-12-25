@@ -48,8 +48,10 @@ import { linkPairing, sendVoice } from "@/lib/home-link/voice-run"
 import { watchVoiceNotes } from "@/lib/home-link/voice-watch"
 import { REFUSED } from "@/lib/home-link/words"
 import { keepIdeas } from "@/lib/idea-keeping"
+import { ideaBundleDesk, ideaRedoDesk, ideaTakesDesk } from "@/lib/idea-takes"
 import type { JobEvent, JobsState } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
+import { libraryTakesDesk } from "@/lib/library-takes"
 import { keepSoundbites } from "@/lib/soundbite-keeping"
 import { keepStudio } from "@/lib/studio-keeping"
 import type { StationMove } from "@/lib/take-conveyor/model"
@@ -105,9 +107,10 @@ vi.mock("@/lib/jobs", () => ({
   phoneJobs: (): unknown => ({
     getSnapshot: () => fakes.jobs,
     subscribe: () => (): void => undefined,
-    letGo: (named: ReadonlySet<string>): boolean => {
+    letGo: (): boolean => true,
+    letGoDeleted: (named: ReadonlySet<string>): Promise<boolean> => {
       fakes.deleted.push([...named])
-      return !fakes.deleteFails
+      return Promise.resolve(!fakes.deleteFails)
     },
   }),
   jobVoiceAudio: (): unknown => ({
@@ -153,8 +156,6 @@ vi.mock("@/lib/session-reflection", () => {
   }
 })
 vi.mock("@/lib/reflection-voice", () => ({
-  isSaving: (): boolean => false,
-  onAudioSettled: () => (): void => undefined,
   reflectionAudio: (): unknown => ({ get: () => Promise.resolve(null) }),
   reflectionNotesKept: (): void => undefined,
   reflectionAudioFrom: (): void => undefined,
@@ -977,6 +978,14 @@ let studioUnread = false
  * yet. `keepStudio` has no undo, so every test after sees it too.
  */
 function handStudioIn(): void {
+  // Studio's other desks, whose shelves nothing here opens, hold none of it.
+  for (const desk of [
+    ideaTakesDesk,
+    ideaBundleDesk,
+    ideaRedoDesk,
+    libraryTakesDesk,
+  ])
+    vi.spyOn(desk, "letGoDeleted").mockResolvedValue(undefined)
   const take = new Blob(["take"])
   keepStudio({
     store: {
@@ -1224,7 +1233,7 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
     expect(fakes.deleted).toEqual([["t1"]])
   })
 
-  it("LA8: a copy whose take Studio couldn't let go stays waiting, held back for the launch, and the next launch's deleted_for_good lets it go", async () => {
+  it("LA23: a copy whose take Studio couldn't let go stays waiting, held back for the launch, and the next launch's deleted_for_good lets it go", async () => {
     setUp(5, {})
     handStudioIn()
     const deletedForGood: HomeCall = () =>

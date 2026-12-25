@@ -2,7 +2,7 @@
  * Topik's `SceneVoice` port on the take pattern (`@some-ui/voice-capture`'s
  * `takePattern`): each kept take a note of the draft, its audio on a shelf
  * and its entry in a list, with when it was kept (`at`), which home is told
- * it by (LA13), whether an ask home holds carried it (`prompted`, LA18), and
+ * it by (LA13), whether an ask home holds carried it (`prompted`, LA23), and
  * where it stands in the draft (`standing`).
  *
  * - **Up to `SCENE_NOTES_MAX` notes in the draft**, beside each other, each
@@ -24,7 +24,7 @@ import {
 } from "@some-ui/soundbites/contract"
 import type { SceneNote, SceneVoice, SceneVoiceSnapshot } from "@some-ui/topik"
 import type {
-  BlobShelf,
+  TakeShelf,
   MicOwner,
   NoRoom,
   PatternTake,
@@ -41,6 +41,7 @@ import {
   takePattern,
 } from "@some-ui/voice-capture"
 
+import type { HeldEntry } from "@/lib/held-list"
 import { makesRoom, takeAtHome } from "@/lib/takes-desk/runtime"
 import type { MarkOwing } from "@/lib/voice-marks"
 import { setAsideOwing } from "@/lib/voice-marks"
@@ -77,7 +78,7 @@ export type PhoneSceneVoice = SceneVoice & {
     homeHolds: ReadonlySet<string>,
     stands?: () => boolean
   ) => Promise<void>
-  /** An ask home holds carried these notes (`lib/home-link/going`, LA18). */
+  /** An ask home holds carried these notes (`lib/home-link/going`, LA23). */
   prompted: (ids: ReadonlyArray<string>) => void
   /** Where notes are kept has changed: each row says it again. */
   recount: () => void
@@ -100,15 +101,15 @@ const SCENE_OPTIONS: TakePatternOptions = {
 
 export type SceneVoicePorts = {
   startRecording: StartRecording
-  audio: BlobShelf
+  audio: TakeShelf
   /** The draft's notes, oldest first. */
   notes: {
     read: () => Array<KeptSceneNote>
     /**
      * Lists `note`, and marks the note it supersedes out of the draft, in
-     * one write. Says whether the device stored it.
+     * one write.
      */
-    add: (note: KeptSceneNote, supersedes: string | null) => boolean
+    add: (note: KeptSceneNote, supersedes: string | null) => void
     remove: (ids: ReadonlyArray<string>) => boolean
     /** Marks these notes carried by an ask home holds; says whether it stored. */
     prompted: (ids: ReadonlyArray<string>) => boolean
@@ -118,8 +119,8 @@ export type SceneVoicePorts = {
      */
     setAside: (ids: ReadonlyArray<string>, at: string) => boolean
   }
-  /** A note whose audio is being written, and when done. */
-  saving: (id: string, inFlight: boolean) => void
+  /** A note whose audio is about to be written. */
+  saving: (id: string) => void
   now: () => number
   newId: () => string
   /** Where this note is kept, from what home told this phone (`lib/home-link`). */
@@ -212,28 +213,18 @@ export function createSceneVoice(ports: SceneVoicePorts): PhoneSceneVoice {
           return
         }
         const id = ports.newId()
-        const entry: KeptSceneNote = {
+        const item: KeptSceneNote = {
           id,
           durationMs: Math.round(take.durationMs),
           mimeType: take.mimeType,
           at: new Date(ports.now()).toISOString(),
         }
-        shelveTake(
-          ports,
-          id,
-          take,
-          () => {
-            const kept = ports.notes.add(entry, supersedes)
-            if (kept) publish()
-            return kept
-          },
-          (outcome) =>
-            done(
-              outcome === "kept"
-                ? { outcome, id }
-                : { outcome: outcome === "full" ? "full" : "failed" }
-            )
-        )
+        const entry: HeldEntry<KeptSceneNote> = { item, supersedes }
+        const list = (): void => {
+          ports.notes.add(item, supersedes)
+          publish()
+        }
+        shelveTake(ports, id, take, entry, list, done)
       },
       // LA13: set aside only once its mark is owed (`lib/voice-marks`).
       setAside: (id, done) => {

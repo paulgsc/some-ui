@@ -1,6 +1,6 @@
 /**
  * How a session leaves this phone on home's word: once home has read it back
- * as the phone holds it (LA8, LG1). Its two callers are the
+ * as the phone holds it (LA23, LG1). Its two callers are the
  * clear of finished sessions home holds (`./clear`) and the study list's
  * "Let it go" of one session (`./study-let-go`).
  */

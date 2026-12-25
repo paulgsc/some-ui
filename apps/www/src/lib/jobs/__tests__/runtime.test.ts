@@ -5,13 +5,13 @@ import { describe, expect, it, vi } from "vitest"
 import { UNREAD_RECORDS } from "@/test-support/unread-record"
 import { isFile } from "@/lib/jobs/files"
 import { exchangeJobs } from "@/lib/jobs/home"
-import type { PickRef } from "@/lib/jobs/model"
+import type { PickRef, VoiceNote } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
 import { NO_NOTICE } from "@/lib/jobs/notice"
 import type { NoticeAsked, NoticePort } from "@/lib/jobs/runtime"
 import { createJobsRuntime } from "@/lib/jobs/runtime"
 import { openStored, STORAGE_KEY, writeStored } from "@/lib/jobs/stored"
-import { draftVoice, formTakes } from "@/lib/jobs/voice-forms"
+import { draftVoice, formTakes, SCOUT_OWNER } from "@/lib/jobs/voice-forms"
 
 import { digest, ports, run } from "./fixture"
 
@@ -280,6 +280,344 @@ describe("createJobsRuntime", () => {
     expect(await p.audio.ids()).toEqual([])
     expect(runtime.getSnapshot().state.voice).toEqual([])
     expect(runtime.getSnapshot().state.log).toHaveLength(logged)
+  })
+
+  it("KS1: keeps a note its record has no room for as any other, and finds it at the next start", async () => {
+    vi.useFakeTimers()
+    try {
+      const memory = inMemoryStorage()
+      let full = false
+      const p = ports({
+        now: () => new Date(Date.now()),
+        storage: {
+          ...memory,
+          setItem: (key, value) => {
+            if (full) throw new DOMException("full", "QuotaExceededError")
+            memory.setItem(key, value)
+          },
+        },
+      })
+      const ids = ({
+        getSnapshot,
+      }: ReturnType<typeof createJobsRuntime>): ReadonlyArray<
+        ReadonlyArray<string | undefined>
+      > => getSnapshot().state.voice.map(({ id, standing }) => [id, standing])
+      const runtime = createJobsRuntime(p)
+      const talk = async (supersedes: string | null): Promise<void> => {
+        runtime.voice.tap("o", supersedes)
+        await vi.advanceTimersByTimeAsync(3_000)
+        runtime.voice.tap("o")
+        await vi.advanceTimersByTimeAsync(0)
+      }
+      await talk(null)
+      full = true
+      await talk("id1")
+      expect(runtime.voice.getSnapshot().ended?.ending).toBe("kept")
+      expect(runtime.getSnapshot().problem).toBeNull()
+      const both = [
+        ["id1", "earlier"],
+        ["id2", undefined],
+      ]
+      expect(ids(runtime)).toEqual(both)
+      // The app closed before anything more was kept.
+      full = false
+      const next = createJobsRuntime(p)
+      expect(ids(next)).toEqual([["id1", undefined]])
+      next.sweep()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(ids(next)).toEqual(both)
+      expect(ids(createJobsRuntime(p))).toEqual(both)
+      // Let go, it doesn't come back, though its removal fails for a while.
+      const { remove } = p.audio
+      vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+      p.audio.remove = (): Promise<never> => Promise.reject(new Error("idb"))
+      expect(next.letGo(new Set(["id2"]))).toBe(true)
+      await vi.advanceTimersByTimeAsync(0)
+      const still = createJobsRuntime(p)
+      still.sweep()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(ids(still)).toEqual([["id1", "earlier"]])
+      p.audio.remove = remove
+      const last = createJobsRuntime(p)
+      last.sweep()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(ids(last)).toEqual([["id1", "earlier"]])
+      expect(await p.audio.ids()).toEqual(["id1"])
+      expect(await p.audio.unlisted()).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    ["a", "b", "c"],
+    ["c", "b", "a"],
+    ["b", "c", "a"],
+  ])(
+    "KS1: finds a note said twice again as it was, whatever order the shelf gives them (%s, %s, %s)",
+    async (...order) => {
+      const p = ports()
+      const said = ["a", "b", "c"]
+      for (const id of order) {
+        const n = said.indexOf(id)
+        const item = {
+          id,
+          mimeType: "audio/webm",
+          durationMs: 3_000,
+          owner: "o",
+          // The phone's clock may have stood still, or gone back.
+          at: `2026-12-23T12:00:0${String(2 - n)}.000Z`,
+        }
+        const entry = { item, supersedes: said[n - 1] ?? null }
+        await p.audio.put(id, new Blob([id]), entry)
+      }
+      const runtime = createJobsRuntime(p)
+      runtime.sweep()
+      await vi.waitFor(() => {
+        const { voice } = runtime.getSnapshot().state
+        expect(voice.map(({ id, standing }) => [id, standing])).toEqual([
+          ["a", "earlier"],
+          ["b", "earlier"],
+          ["c", undefined],
+        ])
+      })
+    }
+  )
+
+  /** A phone whose record takes `room` more characters than it has. */
+  const filling = (): {
+    readonly p: ReturnType<typeof ports>
+    readonly room: (more: number) => void
+    readonly record: () => string
+    readonly kill: (saved: string) => void
+    readonly say: (
+      id: string,
+      item: object,
+      over: string | null
+    ) => Promise<void>
+    /** The app opened anew, its start done. */
+    readonly open: () => Promise<ReturnType<typeof createJobsRuntime>>
+  } => {
+    const memory = inMemoryStorage()
+    let most = Number.POSITIVE_INFINITY
+    const record = (): string => memory.getItem(STORAGE_KEY) ?? ""
+    const p = ports({
+      storage: {
+        ...memory,
+        setItem: (key, value) => {
+          if (key === STORAGE_KEY && value.length > most)
+            throw new DOMException("full", "QuotaExceededError")
+          memory.setItem(key, value)
+        },
+      },
+    })
+    return {
+      p,
+      record,
+      room: (more): void => {
+        most = record().length + more
+      },
+      kill: (saved): void => memory.setItem(STORAGE_KEY, saved),
+      say: (id, item, supersedes): Promise<void> =>
+        p.audio.put(id, new Blob([id]), { item, supersedes }),
+      open: async (): Promise<ReturnType<typeof createJobsRuntime>> => {
+        const runtime = createJobsRuntime(p)
+        runtime.sweep()
+        await settle()
+        return runtime
+      },
+    }
+  }
+  const note = (id: string, owner = "o", second = 2): VoiceNote => ({
+    id,
+    mimeType: "audio/webm",
+    durationMs: 3_000,
+    owner,
+    at: `2026-12-23T12:00:0${String(second)}.000Z`,
+  })
+  const standings = (
+    runtime: ReturnType<typeof createJobsRuntime>
+  ): ReadonlyArray<ReadonlyArray<string | undefined>> =>
+    runtime
+      .getSnapshot()
+      .state.voice.map(({ id, standing }) => [id, standing])
+      .sort(([a = ""], [b = ""]) => a.localeCompare(b))
+
+  it("KS1: notes redone twice with no room for them stay out of the draft, however much room a small change finds", async () => {
+    const all = [
+      ["a", "earlier"],
+      ["b", "earlier"],
+      ["c", undefined],
+    ]
+    let some = 0
+    for (let more = 0; more < 420; more += 15) {
+      const on = filling()
+      await on.say("a", note("a", "o", 1), null)
+      await on.open()
+      // Its entry is cleared: the record was saved with it.
+      await on.open()
+      expect(await on.p.audio.unlisted()).toEqual([])
+      on.room(0)
+      await on.say("b", note("b", "o", 2), "a")
+      await on.say("c", note("c", "long".repeat(200), 3), "b")
+      const runtime = await on.open()
+      expect(standings(runtime)).toEqual(all)
+      on.room(more)
+      if (runtime.addOutcome("f", "viewed")) some += 1
+      for (const _start of [1, 2])
+        expect(standings(await on.open()), String(more)).toEqual(all)
+      // Home holds the last, and its going leaves the one before it earlier.
+      on.room(100)
+      expect((await on.open()).letGo(new Set(["c"]))).toBe(true)
+      await settle()
+      for (const _start of [1, 2])
+        expect(standings(await on.open())).toEqual(all.slice(0, 2))
+    }
+    expect(some).toBeGreaterThan(5)
+  })
+
+  it.each([false, true])(
+    "KS1: what a form filed with its event stays so where the event was stored, and only there (killed before it was saved: %s)",
+    async (killed) => {
+      const on = filling()
+      await on.say("a", note("a", SCOUT_OWNER, 1), null)
+      await on.open()
+      await on.open()
+      on.room(0)
+      // Longer than any room there is here, so its entry alone has it.
+      const long = { mimeType: `audio/webm;${"x".repeat(2_000)}` }
+      await on.say("b", { ...note("b", SCOUT_OWNER, 2), ...long }, "a")
+      on.room(1_000)
+      const runtime = await on.open()
+      runtime.voice.letGo("b", "phone")
+      const saved = on.record()
+      const isScouted = runtime.addScout(
+        {
+          url: "https://jobs.example/1",
+          title: "t",
+          why: "w",
+          postingText: null,
+          track: "software",
+          family: null,
+        },
+        []
+      )
+      expect(isScouted).toBe(true)
+      await settle()
+      if (killed) on.kill(saved)
+      const { state } = (await on.open()).getSnapshot()
+      expect(state.log).toHaveLength(killed ? 0 : 1)
+      expect(
+        state.voice.map(({ id, standing, filed }) => [
+          id,
+          standing !== undefined,
+          filed !== undefined,
+        ])
+      ).toEqual([
+        ["a", true, !killed],
+        ["b", true, !killed],
+      ])
+    }
+  )
+
+  it("KS1: a note its record has no room for keeps nothing else from being stored", async () => {
+    const { p, say, room } = filling()
+    await say("x", note("x", "o", 1), null)
+    await say("d", note("d"), null)
+    const first = createJobsRuntime(p)
+    first.sweep()
+    await settle()
+    // Room for no more than it has: a long note, said over d.
+    room(0)
+    await say("y", note("y", "long".repeat(200)), "d")
+    const runtime = createJobsRuntime(p)
+    runtime.sweep()
+    await settle()
+    expect(standings(runtime)).toEqual([
+      ["d", "earlier"],
+      ["x", undefined],
+      ["y", undefined],
+    ])
+    expect(runtime.letGo(new Set(["x"]))).toBe(true)
+    await settle()
+    expect((await p.audio.ids()).sort()).toEqual(["d", "y"])
+    // And a small change, where there is room for it and not the note.
+    room(170)
+    expect(runtime.addOutcome("f", "viewed")).toBe(true)
+    // Neither is lost by it, now or once there is room.
+    const next = createJobsRuntime(p)
+    next.sweep()
+    await settle()
+    const both = [
+      ["d", "earlier"],
+      ["y", undefined],
+    ]
+    expect(standings(next)).toEqual(both)
+    expect(next.getSnapshot().state.log).toHaveLength(1)
+    room(Number.POSITIVE_INFINITY)
+    expect(next.addOutcome("f", "viewed")).toBe(true)
+    expect(standings(createJobsRuntime(p))).toEqual(both)
+  })
+
+  it.each([false, true])(
+    "KS1: a note set aside stays so though the app was killed before its record was saved (with it as said: %s)",
+    async (had) => {
+      vi.useFakeTimers()
+      try {
+        const memory = inMemoryStorage()
+        const p = ports({ storage: memory })
+        const on = createJobsRuntime(p)
+        on.addOutcome("f", "viewed")
+        const before = memory.getItem(STORAGE_KEY) ?? ""
+        on.voice.tap("o")
+        await vi.advanceTimersByTimeAsync(3_000)
+        on.voice.tap("o")
+        await vi.advanceTimersByTimeAsync(0)
+        const saved = had ? (memory.getItem(STORAGE_KEY) ?? "") : before
+        for (const { id } of on.getSnapshot().state.voice)
+          on.voice.letGo(id, "phone")
+        const { voice } = on.getSnapshot().state
+        expect(voice.map(({ standing }) => standing)).toEqual(["set-aside"])
+        await vi.advanceTimersByTimeAsync(0)
+        for (const _kill of [1, 2]) {
+          memory.setItem(STORAGE_KEY, saved)
+          const next = createJobsRuntime(p)
+          next.sweep()
+          await vi.advanceTimersByTimeAsync(0)
+          // With when it was, which home is told it by.
+          expect(next.getSnapshot().state.voice).toEqual(voice)
+        }
+        createJobsRuntime(p).sweep()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(await p.audio.unlisted()).toEqual([])
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
+
+  it("KS1: lets go of a note home deleted for good that only the shelf has, once that is read", async () => {
+    vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+    const p = ports()
+    const item = {
+      id: "a",
+      mimeType: "audio/webm",
+      durationMs: 3_000,
+      owner: "o",
+      at: "2026-12-23T12:00:00.000Z",
+    }
+    await p.audio.put("a", new Blob(["a"]), { item, supersedes: null })
+    const { ids } = p.audio
+    let isShut = true
+    p.audio.ids = (): Promise<Array<string>> =>
+      isShut ? Promise.reject(new Error("idb")) : ids()
+    const runtime = createJobsRuntime(p)
+    expect(await runtime.letGoDeleted(new Set(["a"]))).toBe(false)
+    isShut = false
+    expect(await runtime.letGoDeleted(new Set(["a"]))).toBe(true)
+    await vi.waitFor(async () => expect(await ids()).toEqual([]))
+    expect(await p.audio.unlisted()).toEqual([])
+    expect(runtime.getSnapshot().state.voice).toEqual([])
   })
 
   it("keeps a form's voice note under its owner, and Redo and Let go keep every note out of the draft (D2, D3)", async () => {

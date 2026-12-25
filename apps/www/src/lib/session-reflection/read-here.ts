@@ -4,7 +4,7 @@
  * read, and each as a line, in
  * the person's terms (`./__tests__/read-here.test.ts`), and those with no
  * session here to be read under (`elsewhere`). Pure: it reads the list it is
- * given, and sends nothing (LA16).
+ * given, and sends nothing (LA24).
  */
 import { lengthOf } from "@/lib/format"
 

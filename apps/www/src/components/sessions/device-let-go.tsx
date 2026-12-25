@@ -1,5 +1,5 @@
 /**
- * The study list's "Let it go" in the Android app (LA8,
+ * The study list's "Let it go" in the Android app (LA23,
  * docs/learner-data-authority.md): the confirm, the tap and what the row
  * says after. On a paired phone the confirm says home keeps the session, and
  * the tap copies it home and lets the phone's copy go only once home holds
@@ -54,7 +54,7 @@ export type LetGoControl = {
  * promise now, who keeps it, and the run. The promise and the host travel
  * with `start`: what the question said is what runs, and its end names the
  * host the question did, however the pairing moved while it was shown. `start` asks nothing itself, so only a caller that asks first
- * may import this module (LA8; `LET_GO_CALLERS` in
+ * may import this module (LA23; `LET_GO_CALLERS` in
  * `lib/serving-privacy/__tests__/egress-choke-points.test.ts`).
  */
 export type SessionLetGo = {

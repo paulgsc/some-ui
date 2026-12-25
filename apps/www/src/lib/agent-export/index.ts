@@ -8,7 +8,7 @@
  * read-aloud practice record) and every recording beside it. The
  * reflections that went out read as shared once the person says they arrived
  * (`handOff`). Written reflections reach the routine from home through the
- * Jobs mailbox (LA16).
+ * Jobs mailbox (LA24).
  *
  * The `agent` case of the hand-off family (`HandOff`, `@some-ui/core-utils`,
  * RR35), whose return is "it arrived" (`handOff`), not which model read it.
@@ -39,7 +39,7 @@ import type { LeetypeTake, LeetypeTakeNote } from "@/lib/leetype-takes"
 import { leetypeTakesForExport } from "@/lib/leetype-takes"
 import type { LensTake } from "@/lib/lens-takes"
 import { lensTakesForExport } from "@/lib/lens-takes"
-import { isSaving, reflectionAudio } from "@/lib/reflection-voice"
+import { reflectionAudio } from "@/lib/reflection-voice"
 import type { Reflection } from "@/lib/session-reflection"
 import {
   inOrder,
@@ -209,7 +209,7 @@ type Written = {
  * `kept` as written out, per session, with the voice notes' audio beside
  * them, home's where this phone has none. A voice note whose audio neither
  * gives is written with `file: null` and is not in `sent`, so it never counts
- * as gone out (SHL1); one still being saved is left out.
+ * as gone out (SHL1).
  */
 async function writeOut(
   kept: ReadonlyArray<Reflection>,
@@ -238,7 +238,6 @@ async function writeOut(
     let file: string | null = null
     let whole = true
     if (reflection.body.kind === "voice") {
-      if (isSaving(reflection.id)) continue
       const gone = reflection.body.deletedAt !== undefined
       const audio = gone
         ? null

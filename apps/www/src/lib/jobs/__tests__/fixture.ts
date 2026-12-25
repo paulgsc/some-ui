@@ -1,9 +1,9 @@
 import { inMemoryStorage } from "@some-ui/core-utils"
 import type { Digest, JobsRun, Pick } from "@some-ui/job-desk"
 import { digestFileName, fingerprint } from "@some-ui/job-desk"
-import type { BlobShelf } from "@some-ui/voice-capture"
 import { microphoneOwner } from "@some-ui/voice-capture"
 import {
+  memoryShelf,
   simulatedMicrophone,
   simulatedPlayer,
 } from "@some-ui/voice-capture/testing"
@@ -122,24 +122,6 @@ export function digest(day: string): Digest {
   }
 }
 
-/** A shelf in memory. */
-function memoryShelf(): BlobShelf & { blobs: Map<string, Blob> } {
-  const blobs = new Map<string, Blob>()
-  return {
-    blobs,
-    put: (id, blob): Promise<void> => {
-      blobs.set(id, blob)
-      return Promise.resolve()
-    },
-    get: (id) => Promise.resolve(blobs.get(id) ?? null),
-    remove: (ids): Promise<void> => {
-      for (const id of ids) blobs.delete(id)
-      return Promise.resolve()
-    },
-    ids: () => Promise.resolve([...blobs.keys()]),
-  }
-}
-
 /** A runtime's ports in memory, on 2026-10-18 unless `overrides` say not. */
 export function ports(overrides: Partial<JobsPorts> = {}): JobsPorts {
   let n = 0
@@ -147,6 +129,7 @@ export function ports(overrides: Partial<JobsPorts> = {}): JobsPorts {
     storage: inMemoryStorage(),
     audio: memoryShelf(),
     saving: () => undefined,
+    isFresh: () => false,
     startRecording: simulatedMicrophone({ now: Date.now }).startRecording,
     owner: microphoneOwner(),
     player: simulatedPlayer(),

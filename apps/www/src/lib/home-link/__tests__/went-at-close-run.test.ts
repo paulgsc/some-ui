@@ -18,7 +18,7 @@ import { sendVoice } from "@/lib/home-link/voice-run"
 import { interviewDesk } from "@/lib/interview-week"
 import { TAKES_KEY } from "@/lib/interview-week/store"
 import type * as TakesDesk from "@/lib/takes-desk"
-import { deskList } from "@/lib/takes-desk"
+import { seededList } from "@/lib/takes-desk/__tests__/desk"
 import type { VoiceHome } from "@/lib/voice-home/runtime"
 import { createVoiceHome } from "@/lib/voice-home/runtime"
 
@@ -145,7 +145,7 @@ beforeEach(async () => {
   })
   await shelf().remove(await shelf().ids())
   await shelf().put(TAKE, new Blob(["the last copy"]))
-  deskList(TAKES_KEY, Number.POSITIVE_INFINITY).add({
+  seededList(TAKES_KEY, Number.POSITIVE_INFINITY).add({
     id: TAKE,
     line: "2026-w47:conflict",
     takenAt: Date.parse("2026-11-18T18:00:00.000Z"),

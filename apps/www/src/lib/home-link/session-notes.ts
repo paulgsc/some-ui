@@ -5,7 +5,7 @@
  * /session-notes/:kind/:key` each (paulgsc/server `routes::session_notes`,
  * docs/identity.md invariant 43). Home keeps every version of each, and hands
  * none to the Jobs mailbox. Its route takes a session's one-tap answers too;
- * none goes (LA16), which the import guard in `oxlint.config.ts` holds here.
+ * none goes (LA24), which the import guard in `oxlint.config.ts` holds here.
  *
  * - **Once it has settled.** A stop goes once picked up, called done or
  *   lapsed, and again only when it changes; a session's counts once it is

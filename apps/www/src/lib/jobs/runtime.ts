@@ -13,15 +13,22 @@ import {
   SOUNDBITE_MIN_MS,
 } from "@some-ui/soundbites/contract"
 import type {
-  BlobShelf,
+  TakeShelf,
   MicOwner,
   Player,
   StartRecording,
   TakePattern,
   TakePatternOptions,
 } from "@some-ui/voice-capture"
-import { ONE_TAKE, shelveTake, takePattern } from "@some-ui/voice-capture"
+import {
+  ONE_TAKE,
+  openShelf,
+  shelveTake,
+  takePattern,
+} from "@some-ui/voice-capture"
 
+import type { HeldEntry } from "@/lib/held-list"
+import { shelfStart } from "@/lib/held-list/start"
 import { letGoNoted } from "@/lib/sound-let-go"
 import type { MarkOwing } from "@/lib/voice-marks"
 import { setAsideOwing } from "@/lib/voice-marks"
@@ -41,12 +48,13 @@ import type {
   PickRef,
   ScoutDraft,
   ShareKind,
+  VoiceNote,
 } from "./model"
 import { EMPTY, step } from "./model"
 import type { NoticeKind } from "./notice"
 import { NOTICE_KINDS } from "./notice"
 import { readOn } from "./standing"
-import { openStored, THIS_BUILD, writeStored } from "./stored"
+import { openStored, readVoiceEntry, THIS_BUILD, writeStored } from "./stored"
 
 /** Reading a picked file: nothing in hand, reading, or not a digest (and why). */
 type Importing =
@@ -101,8 +109,10 @@ export type JobsPorts = {
   /** What owes home a note's set-aside mark; the phone's unless a test gives its own. */
   marks?: MarkOwing | undefined
   storage: KeyedStorage
-  audio: BlobShelf
-  saving: (id: string, inFlight: boolean) => void
+  audio: TakeShelf
+  saving: (id: string) => void
+  /** Whether this page load put the note's audio on the shelf. */
+  isFresh: (id: string) => boolean
   startRecording: StartRecording
   now: () => Date
   /** The local calendar day of `at`, `YYYY-MM-DD`. */
@@ -164,7 +174,16 @@ export type JobsRuntime = {
    * that, so the note and its audio stayed.
    */
   letGo: (homeHolds: ReadonlySet<string>) => boolean
-  /** Finishes letting go of audio whose removal was cut short (SWP1). */
+  /**
+   * `letGo` of the notes home deleted for good (LA19), once a start has read
+   * the shelf, which may hold one the record lacks (KS1); false when it
+   * couldn't.
+   */
+  letGoDeleted: (deleted: ReadonlySet<string>) => Promise<boolean>
+  /**
+   * Finishes letting go of audio whose removal was cut short (SWP1), and
+   * finds the notes the record lacks beside their audio (KS1).
+   */
   sweep: () => void
   /**
    * Turns one kind of notice on or off. On asks the push service for this
@@ -224,6 +243,13 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
   /** The latest ask: an earlier one's answer is stale. */
   let asks = 0
 
+  /** The record's notes as this page load found them. */
+  const saved = new Map(state.voice.map((note) => [note.id, note]))
+  /** The notes the stored record lacks, whose entries the shelf has. */
+  let lacks: ReadonlySet<string> = new Set()
+  /** What each note with an entry beside its audio superseded, by id. */
+  const over = new Map<string, string | null>()
+
   const audio = letGoNoted(() => ports.storage, "jobs", ports.audio)
 
   const voice = takePattern(
@@ -235,25 +261,16 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       player: ports.player,
       keep: (take, owner, supersedes, done) => {
         const id = ports.newId()
-        const entry = {
+        const item: VoiceNote = {
           id,
           mimeType: take.mimeType,
           durationMs: Math.round(take.durationMs),
           owner,
           at: ports.now().toISOString(),
         }
-        shelveTake(
-          { audio, saving: ports.saving },
-          id,
-          take,
-          () => commit({ type: "voice-kept", note: entry, supersedes }),
-          (outcome) =>
-            done(
-              outcome === "kept"
-                ? { outcome, id }
-                : { outcome: outcome === "full" ? "full" : "failed" }
-            )
-        )
+        const entry: HeldEntry<VoiceNote> = { item, supersedes }
+        const list = (): void => showNote(entry)
+        shelveTake({ audio, saving: ports.saving }, id, take, entry, list, done)
       },
       // LA13: set aside only once its mark is owed (`lib/voice-marks`).
       setAside: (id, done) => {
@@ -288,22 +305,84 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
   }
 
   /**
+   * Stores `next`: whole, or, where that doesn't fit, without the notes the
+   * record lacks, which the shelf has, so one long note never keeps a small
+   * change, or a note home holds, from being stored. False when neither was.
+   */
+  function stored(next: JobsState): boolean {
+    if (writeStored(ports.storage, next)) {
+      lacks = new Set()
+      return true
+    }
+    if (lacks.size === 0) return false
+    const voice = next.voice.filter(({ id }) => !lacks.has(id))
+    return writeStored(ports.storage, { ...next, voice })
+  }
+
+  /**
+   * Writes beside its audio what became of each note since `before` (KS1):
+   * the record may be killed before it is saved so, or lack the note. Nothing
+   * is written of one whose entry a start has cleared.
+   */
+  function noteChanged(before: JobsState): void {
+    const was = new Map(before.voice.map((note) => [note.id, note]))
+    for (const item of state.voice) {
+      const then = was.get(item.id)
+      if (then === undefined || then === item) continue
+      const entry = { item, supersedes: over.get(item.id) ?? null }
+      audio.note(item.id, entry).catch((error: unknown) =>
+        reportFailure({
+          port: "jobs (a note's entry beside its audio)",
+          error: toIntentError(error),
+        })
+      )
+    }
+  }
+
+  /**
    * Applies `action`, keeping the result first; false if it changed nothing.
    * A `quiet` one neither raises nor clears a problem: nobody asked for it.
    */
   function commit(action: JobsAction, quiet = false): boolean {
     const next = step(state, action)
     if (next === state) return false
-    if (readOnly || !writeStored(ports.storage, next)) {
+    if (readOnly || !stored(next)) {
       if (quiet) return false
       problem = readOnly ? READ_ONLY : NOT_KEPT
       publish()
       return false
     }
+    const before = state
     state = next
+    noteChanged(before)
     if (!quiet) problem = null
     publish()
     return true
+  }
+
+  /**
+   * Shows a voice note whose audio and entry are on the shelf (KS1). Kept
+   * there, it is in the record from now on though storage refused the write:
+   * the next change with the room writes it with the rest.
+   */
+  function showNote({ item, supersedes }: HeldEntry<VoiceNote>): void {
+    if (state.voice.some(({ id }) => id === item.id)) return
+    over.set(item.id, supersedes)
+    if (!showSaid({ type: "voice-kept", note: item, supersedes }))
+      lacks = new Set([...lacks, item.id])
+  }
+
+  /** Shows what an entry says, and whether the record took it. */
+  function showSaid(action: JobsAction): boolean {
+    const took = commit(action, true)
+    if (took) problem = null
+    else {
+      const before = state
+      state = step(state, action)
+      noteChanged(before)
+    }
+    publish()
+    return took
   }
 
   /**
@@ -426,6 +505,71 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
   if (ports.notice !== undefined && anyWanted()) {
     void askForToken(ports.notice, null)
   }
+
+  function letGo(homeHolds: ReadonlySet<string>): boolean {
+    const ids = state.voice.map((n) => n.id).filter((id) => homeHolds.has(id))
+    if (ids.length === 0) return true
+    // An entry the phone couldn't drop keeps its audio, so the voice lane
+    // still finds it.
+    if (!commit({ type: "voice-held", ids }, true)) return false
+    // Ignored: its removal is noted, so `sweep` finishes one that failed.
+    audio.remove(ids).catch(() => undefined)
+    return true
+  }
+
+  const start = shelfStart(() => {
+    const named = (): Array<string> => state.voice.map((n) => n.id)
+    return audio
+      .finish(named)
+      .then(async () => {
+        const found = new Map<string, HeldEntry<VoiceNote>>()
+        await openShelf({
+          audio,
+          named: () => saved.keys(),
+          // Out of the draft there, still in it here: the record was killed
+          // before it was saved so.
+          isBehind: (id, value) =>
+            saved.get(id)?.standing === undefined &&
+            readVoiceEntry(value)?.item.standing !== undefined,
+          fresh: (id) => ports.isFresh(id) || audio.owed().includes(id),
+          hold: (value) => {
+            const entry = readVoiceEntry(value)
+            if (entry === null) return
+            const { filed, ...item } = entry.item
+            // Filed by an event the record was killed before it was saved
+            // with, it isn't: its form is recorded again.
+            const isFiled = state.log.some(({ at }) => at === filed?.at)
+            found.set(item.id, isFiled ? entry : { ...entry, item })
+          },
+        })
+        // As they were said: found in no order, and a note said again for
+        // another that comes after it would leave both in the draft.
+        const show = (entry: HeldEntry<VoiceNote>): void => {
+          if (!found.delete(entry.item.id)) return
+          const before = found.get(entry.supersedes ?? "")
+          if (before !== undefined) show(before)
+          showNote(entry)
+        }
+        const said = [...found.values()]
+        said.sort((a, b) => (a.item.at ?? "").localeCompare(b.item.at ?? ""))
+        for (const entry of said) show(entry)
+        for (const { item, supersedes } of said) {
+          const now = state.voice.find(({ id }) => id === item.id)
+          if (now?.standing !== undefined || item.standing === undefined)
+            continue
+          over.set(item.id, supersedes)
+          showSaid({ type: "voice-as-noted", note: item })
+        }
+        return true
+      })
+      .catch((error: unknown) => {
+        reportFailure({
+          port: "jobs voice sweep",
+          error: toIntentError(error),
+        })
+        return false
+      })
+  })
 
   return {
     // Bookkeeping nobody asked for: quiet.
@@ -602,25 +746,9 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         stamp: stamp(),
       }),
     voice,
-    letGo(homeHolds): boolean {
-      const ids = state.voice.map((n) => n.id).filter((id) => homeHolds.has(id))
-      if (ids.length === 0) return true
-      // An entry the phone couldn't drop keeps its audio, so the voice lane
-      // still finds it.
-      if (!commit({ type: "voice-held", ids }, true)) return false
-      // Ignored: its removal is noted, so `sweep` finishes one that failed.
-      audio.remove(ids).catch(() => undefined)
-      return true
-    },
-    sweep(): void {
-      audio
-        .finish(() => state.voice.map((n) => n.id))
-        .catch((error: unknown) => {
-          reportFailure({
-            port: "jobs voice sweep",
-            error: toIntentError(error),
-          })
-        })
-    },
+    letGo,
+    letGoDeleted: async (deleted): Promise<boolean> =>
+      (await start.read()) && letGo(deleted),
+    sweep: (): void => void start.begin(),
   }
 }

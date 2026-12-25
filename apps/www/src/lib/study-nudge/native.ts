@@ -19,7 +19,11 @@
  * Only ever imported dynamically, and only by the device build.
  */
 import { LocalNotifications } from "@capacitor/local-notifications"
-import { localStorageOrNull } from "@some-ui/core-utils"
+import {
+  localStorageOrNull,
+  removeRecord,
+  writeText,
+} from "@some-ui/core-utils"
 
 import { hasAudience } from "@/lib/build-profile"
 import { handOffReminder } from "@/lib/practice-entry"
@@ -66,13 +70,10 @@ function readScheduledAt(): string | null {
 }
 
 function writeScheduledAt(at: Date | null): void {
-  try {
-    const storage = localStorageOrNull()
-    if (at === null) storage?.removeItem(SCHEDULED_KEY)
-    else storage?.setItem(SCHEDULED_KEY, at.toISOString())
-  } catch {
-    // Ignored: loses one cooldown at worst; see `recordNudgeShown`.
-  }
+  const storage = localStorageOrNull()
+  // Refused, it loses one cooldown at worst; see `recordNudgeShown`.
+  if (at !== null) writeText(storage, SCHEDULED_KEY, at.toISOString())
+  else if (storage !== null) removeRecord(storage, SCHEDULED_KEY)
 }
 
 /**

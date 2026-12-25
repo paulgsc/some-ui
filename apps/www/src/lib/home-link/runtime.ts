@@ -8,18 +8,14 @@
  * Home server block reads its snapshot and calls these methods; it holds no
  * request of its own.
  *
- * LA8 (docs/learner-data-authority.md), as this module holds it:
+ * LA15 and LA22 (docs/learner-data-authority.md), as this module holds them:
  *
- * - **Nothing is sent but by a method a tap called,** or by `drain`, which
- *   only `lib/home-link/lanes` calls, for the drain of what this phone keeps
- *   (LA15), or `keep`, which `lib/home-link/routine` calls for Korean's
- *   look at the routine's files, and `lib/home-link/heard`, which reads
- *   home's words for an idea answer's take while the idea screen shows it
- *   (MIC10), or `look`, which `lib/home-link/compat-read` calls for whether
- *   home serves this build (`./serves`, #2843), or `check`, which
- *   `./standing`'s watch calls for whether home still knows this phone
- *   (SIGNIN1). Creating the runtime and `load` read only the phone's own
- *   record; the one read on a timer is that last one, bounded by its screen.
+ * - **Nothing is sent but by a method a caller called:** a tap's (`sync`,
+ *   `send`, pairing and Unpair), a screen's read (`keep`), the lanes' drain
+ *   (`drain`, which only `lib/home-link/lanes` calls, LA15), whether home
+ *   serves this build (`look`, #2843) or still knows this phone (`check`,
+ *   SIGNIN1). Creating the runtime and `load` read only the phone's own
+ *   record.
  * - **No retry.** A failed request is said once and left; the next tap, or
  *   the drain's next ask (LA15), is the next try.
  * - **Home's busy is kept** (AD3): the first `429` a sync or send hears,

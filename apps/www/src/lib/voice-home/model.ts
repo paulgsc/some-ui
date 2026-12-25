@@ -208,7 +208,7 @@
  *   one it has no sound for it doesn't have (put back from an older backup),
  *   and it stores it anew. The two it let go of on purpose, one deleted for
  *   good and a closed week's middle take, it answers `deleted_for_good`,
- *   which leaves as before (LA8, IA2).
+ *   which leaves as before (LA23, IA2).
  * - _Tolerance:_ home isn't asked before a sound leaves: one lost and never
  *   asked for since still reads as held (C2921). The answer is remembered for
  *   the launch alone while storage takes no write; a home asked again

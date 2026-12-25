@@ -62,6 +62,12 @@ export type NotesPort = {
    * earliest such; null when the phone holds none.
    */
   readonly keptOn: (line: string, since: number) => string | null
+  /**
+   * Calls its argument with true once `keptOn` knows every note this phone
+   * holds: at once when it does, as when this is absent. With false when the
+   * phone couldn't read them; the next call has it try again.
+   */
+  readonly whenRead?: ((then: (read: boolean) => void) => void) | undefined
 }
 
 export type RustRoundsPorts = {
@@ -136,6 +142,16 @@ export const NO_MICROPHONE: {
 } = {
   snapshot: takePatternSnapshot(initialTakePattern, ONE_TAKE),
   takes: { getSnapshot: () => NONE, subscribe: () => () => undefined },
+}
+
+/** Each line still waiting on its note, with when its take was started. */
+function unsettled(state: PlayState): ReadonlyMap<string, number> {
+  const { taking, pending, deskPending } = state
+  return new Map(
+    [...(taking === null ? [] : [taking]), ...pending, ...deskPending].map(
+      ({ line, since }) => [line, since]
+    )
+  )
 }
 
 export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
@@ -293,23 +309,33 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
         send({ type: "stored", record: "log", ok: ports.store.flush() })
       }
       // The take, and the cards and pastes an earlier opening left
-      // unsettled: the phone may hold their notes.
-      const unsettled = new Map<string, number>()
-      if (state.taking !== null) {
-        unsettled.set(state.taking.line, state.taking.since)
-      }
-      for (const { line, since } of state.pending) unsettled.set(line, since)
-      for (const { line, since } of state.deskPending) {
-        unsettled.set(line, since)
-      }
-      if (unsettled.size > 0) {
+      // unsettled: the phone may hold their notes, once it has read them.
+      const left = unsettled(state)
+      let here = true
+      const settle = (): void => {
+        const now = unsettled(state)
+        // One settled since, or said again, is this opening's own.
+        const lines = [...left].filter(
+          ([line, since]) => now.get(line) === since
+        )
+        if (!here || lines.length === 0) return
         send({
           type: "reopened",
-          found: [...unsettled].map(([line, since]) => ({
+          found: lines.map(([line, since]) => ({
             line,
             note: ports.notes?.keptOn(line, since) ?? null,
           })),
           busy: notesNow().take.kind !== "idle",
+        })
+      }
+      const whenRead = ports.notes?.whenRead
+      if (whenRead === undefined) settle()
+      else {
+        // A read that failed is tried once more. Failing again, what waits is
+        // settled by the notes the phone's list has, so a card can record.
+        whenRead((read) => {
+          if (read) settle()
+          else if (here) whenRead(() => settle())
         })
       }
       const stopVisibility = ports.onVisibility((hidden) => {
@@ -324,6 +350,7 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
       const stopHeld = ports.store.subscribe(hear)
       hear()
       return (): void => {
+        here = false
         stopHeld()
         stopReading()
         stopVisibility()

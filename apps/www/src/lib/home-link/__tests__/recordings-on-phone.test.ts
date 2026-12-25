@@ -117,4 +117,32 @@ describe("every recording on this phone, for My data", () => {
       undefined,
     ])
   })
+
+  it("says of a spoken reflection whose sound went home that it isn't here, so no pass takes it for lost (LG1)", async () => {
+    const { reflections } = await import("@/lib/session-reflection")
+    for (const [id, onHome] of [
+      ["said-1", undefined],
+      ["said-2", true],
+    ] as const)
+      reflections.keep({
+        id,
+        sessionId: "s1",
+        createdAt: "2026-11-01T12:00:00.000Z",
+        atMs: null,
+        body: {
+          kind: "voice",
+          durationMs: 4_000,
+          mimeType: "audio/webm",
+          bytes: 3,
+          ...(onHome === undefined ? {} : { onHome }),
+        },
+      })
+    const { notes } = await recordingsOnPhone()
+    expect(
+      notes.map(({ id, away }): [string, boolean] => [id, away === true]).sort()
+    ).toEqual([
+      ["said-1", false],
+      ["said-2", true],
+    ])
+  })
 })

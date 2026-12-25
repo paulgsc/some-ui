@@ -202,7 +202,7 @@ final class ClockOutbox {
         } catch (JSONException unreadable) {
             return;
         }
-        // The token travels over https only (LA8), as the page sends it.
+        // The token travels over https only (LA22), as the page sends it.
         if (!base.startsWith("https://")) return;
         ConnectivityManager connectivity = context.getSystemService(ConnectivityManager.class);
         if (connectivity == null) return;

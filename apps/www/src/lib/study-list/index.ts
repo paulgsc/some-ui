@@ -8,7 +8,7 @@
  * - **open**: its page, the composer for a draft and the player otherwise
  *   (`StudyPage`, which the host's link opens);
  * - **preview**: its reflections, read here in a sheet (the host's:
- *   `lib/session-reflection/read-here`, LA16);
+ *   `lib/session-reflection/read-here`, LA24);
  * - **acts**: Duplicate and "Let it go", one session at a time, from the
  *   row's menu (the host's, each session its own control, as each row was).
  * - **up / across**: none yet. An activity in a session has no page of its

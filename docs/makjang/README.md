@@ -865,7 +865,7 @@ owner's decisions D1 and D2 on #2174). "Ask for the next scene", beside
 "Copy the prompt" and as 다음 화 쓰기 at a drama's ending, keeps the prompt
 on the phone (www's `lib/scene-ask`, topik's `SceneAsk` port), and the
 phone's drain sends it to the owner's home server when it is there
-(`docs/learner-data-authority.md`, LA18). Home keeps it for good
+(`docs/learner-data-authority.md`, LA15). Home keeps it for good
 (paulgsc/server `drama_prompt`) and hands it, as the routine's minimum (its
 stamp and markdown), to the Jobs mailbox, where the reflections routine reads
 it and writes the drama (`packages/ui/topik/ROUTINE.md`, part B). The drama
@@ -969,7 +969,7 @@ says what they are.
 - **They leave once home holds them.** A note's audio leaves the phone once
   home holds it (LG1), and the note plays from home while it is in the
   draft. The note itself goes once home holds the ask that named it (LA13,
-  LA18), or once it is out of the draft, never on a share's word. The phone
+  LA23), or once it is out of the draft, never on a share's word. The phone
   keeps twenty notes in all, and refuses a new one past them.
 - **Where it runs.** Recording is the Android app's (www's `lib/scene-voice`,
   over `@some-ui/voice-capture`'s take pattern). Topik holds only the

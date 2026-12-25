@@ -22,6 +22,7 @@ import type { KeyedStorage } from "@some-ui/core-utils"
 import {
   audioContextConstructor,
   localStorageOrNull,
+  writeText,
 } from "@some-ui/core-utils"
 import type {
   ForeignOutcome,
@@ -80,13 +81,9 @@ export function createSoundControl(
     state: () => state,
     set: (on): void => {
       if (state === "withdrawn") return
-      try {
-        if (storage === null) throw new Error("no storage")
-        storage.setItem(SOUND_STORAGE_KEY, on ? "on" : "off")
-      } catch {
-        // Quota, privacy mode, no storage: it is so for this page, just not remembered.
+      // Refused, it is so for this page, just not remembered.
+      if (!writeText(storage, SOUND_STORAGE_KEY, on ? "on" : "off"))
         reportNotKept("choice")
-      }
       become(on ? "on" : "off")
     },
     withdraw: () => become("withdrawn"),

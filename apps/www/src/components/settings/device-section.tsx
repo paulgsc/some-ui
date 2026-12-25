@@ -1,7 +1,7 @@
 /**
  * The Android app's Home page (Settings → Home, paulgsc/some-ui#2107): the
  * Home server block, where the phone is paired, signed out (SIGNIN3) and synced, and
- * where a finished session home holds is cleared from the phone (LA8,
+ * where a finished session home holds is cleared from the phone (LA23,
  * docs/learner-data-authority.md), each a tap that names where it goes.
  * Everything else the phone keeps goes to home on its own once paired
  * (LA15), and this page says what is kept where and what waits
@@ -107,7 +107,7 @@ const StopButton = ({ stopping }: { stopping: boolean }): JSX.Element => (
 )
 
 /**
- * "Clear finished sessions home holds" in two presses (LA8): a count of the
+ * "Clear finished sessions home holds" in two presses (LA23): a count of the
  * finished sessions this phone holds, a confirm naming that count and the
  * host, then the one button that asks home about each and lets go of those
  * it holds exactly as the phone does (`lib/home-link/clear`). It sends

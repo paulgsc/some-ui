@@ -183,24 +183,21 @@ holds the APK to it).
   the offer says. Otherwise it is copied home first and leaves only once
   home holds it as it is; if home can't keep it, it stays, and the offer
   says why.
-- **Letting go is how the phone makes room.** The app is client first:
-  nothing requires a server, and a paired phone sends to its own home on its
-  own (HF8). A recording's audio leaves the phone once home holds it, and
-  plays from home after (#4276, LG1 in `apps/www/src/lib/home-link/voice-let-go.ts`);
-  a session leaves only when the person says so. On a paired phone a session leaves only
-  once home holds it as the phone has it (LA8): **Clear finished sessions
+- **Letting a session go is how the phone makes room, and it is the person's
+  act.** The app works away from home and on a phone never paired, and a
+  paired phone sends to home on its own (HF8). A recording's audio leaves the
+  phone once home holds it, and plays from home after (#4276, LG1 in
+  `apps/www/src/lib/home-link/voice-let-go.ts`). On a paired phone a session
+  leaves only once home holds it as the phone has it (LA23): **Clear finished sessions
   home holds** reads back the finished ones (completed, not today's:
   `mayLeavePhone`), and the study list's **Let it go** and the phone-full
   offer's **Remove it** copy the one session home and read it back first.
   Nothing else lets a session go, so unfinished sessions and today's stay
   unless the person lets one go, since the study card and the nudge read
   them.
-- **Sending is archiving.** A finished session's record is context for an
-  agent shaping the next lesson, not something the person reads back: the
-  app is for studying, not a dashboard of it. So nothing that left the
-  phone is listed, fetched or restored here. Reflections are meant to be
-  made during a session and shared soon after, while the session is still
-  on the phone.
+- **Home is read back.** The study list shows the sessions finished on every
+  phone paired to home (HS3, #4050). One let go here stays gone from this
+  phone, while home and the other phone keep it. Each kind's way back, or why it has none yet, is `lib/home-link/kinds.ts` in www.
 - **Published content follows its source.** A sync deletes the lessons home
   stopped listing, and skips what would not fit. All of it is reported.
 
@@ -694,10 +691,12 @@ builds it.
 
 ## Sync from home, and pairing
 
-**Settings → This phone → Home server** is the one place on the phone that
-sends anything to the home server, and only on a tap there
-(`docs/learner-data-authority.md`, LA8). Opening Settings, resuming the app or
-being paired sends nothing; there is no retry and no background work.
+Home is the owner's own store and the source of truth; the phone shows it
+(`docs/learner-data-authority.md`). **Settings → This phone → Home server** is
+where the phone is paired and unpaired, and where the published lessons are
+synced, each on a tap. Once paired, the app sends what it keeps on its own
+(below, and LA15) while it is in front. Clock's sensed records (the alarm and
+phone use) also go with the app closed (`ClockOutbox`, C2254).
 
 Unpaired, it has an address field (for example `192.168.1.10:3000`) and
 **Sync lessons from home**. Paired, it says where the phone is signed in, with
@@ -775,13 +774,13 @@ the last send went, with **Send now** for what waits.
 - **Written reflections** go next, one PUT each, and count as home's only once
   home answers with each as sent; the drain then lets go of the ones past the
   phone's offline set that home holds (`docs/learner-data-authority.md`,
-  LA16).
+  LA23).
 - **Asks for the next scene** go after those, one PUT each of the prompt's stamp and
   markdown, and count as home's only once home answers with each as sent.
   Home hands each to the reflections routine through the Jobs mailbox, and
   the drama comes back through home. The drain then lets go of each ask home
   holds but the newest, and marks the scene notes it named, which leave the
-  draft once home holds them too (LA18).
+  draft once home holds them too (LA23).
 - **What is noted around a session** (its stops, and path counts) goes after
   the asks, and the older of it leaves once home, in that run, answers that it
   holds it (SS3).
@@ -939,7 +938,7 @@ of ones home doesn't hold, a new spoken one is refused until home has one or one
 is let go, and a typed one still has room. The whole
 study-context export (Soundbites) still carries reflections as a copy, and
 "They arrived" there only marks their sessions as shared: it takes nothing off
-the phone (`docs/learner-data-authority.md`, LA16).
+the phone (`docs/learner-data-authority.md`, LA23).
 
 ## A session cut short still closes
 
@@ -1126,7 +1125,8 @@ for it (LG1, HF1 #2176).
 goes through `@capacitor/filesystem` and `@capacitor/share`: neither adds a
 permission or an exported component (their manifests are empty, checked
 2026-10-07 at 8.1.4 and 8.0.3), and the share plugin hands files out through
-the template's `FileProvider`, already in `AndroidManifest.xml`.
+the template's `FileProvider`, already in `AndroidManifest.xml`. A
+paired phone's soundbites go home on their own, without this (HF5).
 
 ## Speech
 

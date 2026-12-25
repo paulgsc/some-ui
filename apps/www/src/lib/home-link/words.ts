@@ -239,7 +239,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
 export const SHEET = {
   sendNow: "Send now",
   pairFirst: PAIR,
-  settings: "Pairing, and what you send home: Settings, Home",
+  settings: "Pairing, and what home keeps: Settings, Home",
 } as const
 
 /** What Settings says of the voice notes this phone holds and can't send home, if any (LA14). */
@@ -388,9 +388,9 @@ export function refusedLine(refusal: VoiceRefusal): string {
   return `${what}${when}: ${refusedWhy(refusal)}`
 }
 
-/** Settings' Home server block, once paired: what goes, and when. */
+/** Settings' Home server block, once paired: what home is, and when things go. The kinds are `./kinds`', and what doesn't go is `KEPT_ON_HOME.never`. */
 export const HOME_BLOCK = {
-  lead: "Everything this phone keeps goes to home on its own while the app is open: finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, when you stopped a session and why, how often you opened and picked it up, the Jobs record, voice notes, the Studio ideas you send, the notes you leave on episodes, rounds you paste in Rust Rounds, notes of how the app was used, and aph while it is open. Rust Rounds also brings home's rounds and their runs here. Nothing leaves this phone until home has read it back. Dragging a page down from its top sends what waits and checks home again. This phone also tells home its version of the app and how it is running, in names and numbers only: what waits, what home didn't take, what this phone couldn't count or keep, how full it is, which permissions are off and how often something went wrong.",
+  lead: "Home is where your record is kept. What this phone keeps goes there on its own while the app is open, and what Clock senses even while it's closed; aph goes while it is open, and a Studio idea once you send it. Rust Rounds also brings home's rounds and their runs here. Nothing leaves this phone until home has read it back. Dragging a page down from its top sends what waits and checks home again. This phone also tells home its version of the app and how it is running, in names and numbers only: what waits, what home didn't take, what this phone couldn't count or keep, how full it is, which permissions are off and how often something went wrong.",
 } as const
 
 /** The way from Settings to the Cooking page on home's web app (C1163). */
@@ -415,7 +415,7 @@ export const KEPT_ON_HOME = {
     "app-events": "How the app was used",
     clock: "Clock",
   } satisfies Record<LaneId, string>,
-  neverTitle: "Never sent",
+  neverTitle: "What doesn't go to home",
   never: [
     {
       label: "Lessons and dramas home publishes",

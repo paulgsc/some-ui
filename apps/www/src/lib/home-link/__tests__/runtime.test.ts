@@ -1,6 +1,6 @@
 /**
- * LA8 as the runtime holds it: nothing is sent but by a method a tap called,
- * once, with no retry; the credential goes only to the paired https base;
+ * LA15 and LA22 as the runtime holds them: a request goes only when one of
+ * the link's methods is called, once, with no retry; the credential goes only to the paired https base;
  * unpair forgets it on the phone whether or not home heard; Stop and the
  * background end a sync before its next request.
  */

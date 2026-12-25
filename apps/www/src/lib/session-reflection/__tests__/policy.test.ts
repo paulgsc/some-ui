@@ -49,7 +49,7 @@ describe("admit", () => {
   })
 })
 
-describe("beyondOffline (LA16)", () => {
+describe("beyondOffline (LA23)", () => {
   const kept = [
     note("new", "s1", 0),
     note("mid", "s1", 1),

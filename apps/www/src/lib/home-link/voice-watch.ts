@@ -13,7 +13,6 @@ import { phoneJobs } from "@/lib/jobs"
 import { leetypeTakesDesk } from "@/lib/leetype-takes"
 import { lensTakesDesk } from "@/lib/lens-takes"
 import { libraryTakesDesk } from "@/lib/library-takes"
-import { onAudioSettled } from "@/lib/reflection-voice"
 import { rustRoundsDesk, rustWeekDesk } from "@/lib/rust-rounds"
 import { phoneSceneVoice } from "@/lib/scene-voice"
 import { reflections } from "@/lib/session-reflection"
@@ -45,8 +44,6 @@ export function watchVoiceNotes(): () => void {
     if (pairing().kind === "paired" && stores.length === 0) {
       stores.push(
         reflections.subscribe(copySoon),
-        // A spoken reflection is listed before its audio is written.
-        onAudioSettled(copySoon),
         phoneJobs().subscribe(copySoon),
         // A scene note is listed once its audio is written.
         phoneSceneVoice().subscribe(() => {

@@ -8,7 +8,7 @@
  * desktop's list, with its own multi-select, stays the route's.
  *
  * "Let it go" is picked here, inline, so no other build ships the Android
- * app's (`./device-let-go`, LA8): there it keeps a home copy first. A phone
+ * app's (`./device-let-go`, LA23): there it keeps a home copy first. A phone
  * build with no device backend (the ui-fit phone harness) deletes, after a
  * confirm that says it can't be brought back.
  *

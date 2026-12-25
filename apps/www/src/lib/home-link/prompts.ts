@@ -1,5 +1,5 @@
 /**
- * The drama-prompts part of the one drain (`./drain`, LA18,
+ * The drama-prompts part of the one drain (`./drain`, LA23,
  * docs/learner-data-authority.md): each ask for the next scene this phone
  * keeps (`lib/scene-ask`) that home does not hold, one PUT each
  * (paulgsc/server `routes::routine`, `PUT /routine/prompts/:stamp`,
