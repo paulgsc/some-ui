@@ -3,7 +3,7 @@
  * (`./runtime`) over the Takes desk; what a card is and its rules are
  * `./model`'s, every word `./words`'. Phone-only (`build.paths.ts`).
  */
-import { audioPlayer } from "@some-ui/voice-capture"
+import { audioPlayer, placeOfTake } from "@some-ui/voice-capture"
 
 import { askHeard } from "@/lib/home-link/heard"
 import { askAudio } from "@/lib/home-link/voice-audio"
@@ -30,6 +30,10 @@ export function phoneSpoken(): SpokenRuntime {
       store: spokenStore(browserLocalStorage),
       pace: bandPace(browserLocalStorage),
       takes: phone.takes,
+      placeOf: (id) => {
+        const take = phone.takes.getSnapshot().find((each) => each.id === id)
+        return take === undefined ? null : placeOfTake(take)
+      },
       pattern: phone.pattern,
       audioHere: libraryTakesDesk.audio,
       audioFromHome: askAudio,

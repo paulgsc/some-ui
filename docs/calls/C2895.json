@@ -1,0 +1,21 @@
+{
+  "id": "C2895",
+  "made": "2026-12-23",
+  "by": "owner",
+  "paths": [
+    "packages/voice-capture/src/lib/bundle.ts",
+    "apps/www/src/lib/interview-week/spec.ts",
+    "apps/www/src/lib/interview-week/words.ts"
+  ],
+  "chose": "The owner (2026-11-19, on #3305), asked whether they have to remember to send the interview week's takes home before the deadline, and offered automatic sending or a Sunday reminder: \"Home should receive them automatically.\"",
+  "options": [
+    "home receives them automatically (chosen)",
+    "a Sunday reminder to press Send"
+  ],
+  "undo": "Record a call that moves this one; take `sendsItself` off the interview's spec and give its look over a Send again. Takes already home stay there.",
+  "refs": [
+    "#3305",
+    "#2931",
+    "#4193"
+  ]
+}

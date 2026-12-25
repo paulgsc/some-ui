@@ -1,0 +1,27 @@
+{
+  "id": "C2955",
+  "made": "2026-12-23",
+  "by": "claude",
+  "moves": "C303",
+  "paths": [
+    "server:apps/servers/file_host/src/mailbox/pass.rs",
+    "apps/mailbox/README.md"
+  ],
+  "chose": "How C2934 is built. Five folders that hold what the owner said or wrote (`transcript`, `reflection`, `prompt`, `pickup` and the answers in `picked`) wait 30 days, as policy in home's code; every other folder keeps MAILBOX_ARCHIVE_DAYS. Pickups and their answers, which C303 left live for want of an answer to two questions, are archived: the Worker's archive role covers both, and home lists each only once one is due, so an idle pass makes no more requests. An answer goes only once the mailbox has let its pickup go. A pickup the routine has not answered in 30 days goes too, and the take stays ready for pickup until the owner moves it. `outcome` stays live, since the mail pass reads every one of them. A note on an episode (`feedback`) keeps MAILBOX_ARCHIVE_DAYS, 90 today, though the owner agreed to 30: home is never told which ones the routine filed, so it can't tell the owner that one is about to leave unanswered, and the coordinator holds the shorter wait to that. It moves to 30 once server#1713 or some-ui#3208 settles it. What was said in a note's take is a transcript, and goes at 30. The Rust asks and pastes in `prompt` go with the rest of that folder. It ships only once what no run answers is told to the owner (server#1711) and a second copy of home's database is made on another disk (server#1664), which the coordinator set as the conditions, since home's is then the only copy.",
+  "options": [
+    "five folders at 30 days in code, and episode notes at the wait they have (chosen)",
+    "MAILBOX_ARCHIVE_DAYS lowered to 30 for every folder: decisions, digests and word sets would leave too, which the owner was not asked",
+    "an unanswered pickup stays live until it is answered: it would outstay the 30 days the owner agreed to",
+    "episode notes at 30 days too, as the owner agreed: one could leave sooner than today with nobody told",
+    "episode notes never archived until that is settled: the mailbox would keep them with no end"
+  ],
+  "gray": "The owner named the kinds and the days. Which folders those are, what becomes of an answer or of a pickup nobody answered, and when it may start are readings.",
+  "undo": "Record a call that moves this one; take `pickup` and `picked` out of ARCHIVES and give the rest MAILBOX_ARCHIVE_DAYS.",
+  "refs": [
+    "server#850",
+    "server#1664",
+    "server#1704",
+    "server#1711",
+    "server#1713"
+  ]
+}

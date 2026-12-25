@@ -6,7 +6,8 @@
  * - The pace book holds one factor per word, keyed by the word's authored
  *   id. It is pacing and nothing more: read by nothing but the turn, never
  *   shown, and losing it costs the learner their pace and nothing else
- *   (Cor. 4.6 (iii)). It is bounded by the vocabulary (Rem. 7.5).
+ *   (Cor. 4.6 (iii)). It is bounded by the vocabulary the phone has been
+ *   given (Rem. 7.5): a dropped word leaves only that it started over.
  * - The practice record holds, per recent day, the reps that ran to the end,
  *   the sets finished and the practice those reps are credited with, plus
  *   running totals of the same three. It names no item and carries no
@@ -29,6 +30,12 @@ export type PaceEntry = {
   factor: number
   /** How many times the word has run as a rep. Zero means first sight. */
   seen: number
+  /**
+   * How many times it started over, its set picked again without the word or
+   * with another under its id; absent, none. What home or the other phone
+   * keeps from before then is not this word's.
+   */
+  again?: number
 }
 
 export type PaceBook = Record<string, PaceEntry>
@@ -44,6 +51,7 @@ export const paceOf = (paces: PaceBook, wordId: string): PaceEntry =>
 const PaceEntrySchema = z.object({
   factor: z.number().min(PACE_MIN).max(PACE_MAX),
   seen: z.number().int().min(0),
+  again: z.number().int().min(1).optional(),
 })
 
 /**
@@ -56,14 +64,67 @@ export const readPaceBook: (raw: unknown) => Salvaged<PaceBook> | null =
     return checked.success ? checked.data : null
   })
 
-/** The pace book limited to words the vocabulary still names (Rem. 7.5). */
+/** A stored pace entry, or null for a value that is not one. */
+export const readPaceEntry = (raw: unknown): PaceEntry | null =>
+  PaceEntrySchema.safeParse(raw).data ?? null
+
+/**
+ * One word's pace as two phones kept it: the one that started over since,
+ * then the one that ran more, then the slower. The same whichever is asked
+ * first, and however often.
+ */
+export function joinPace(a: PaceEntry, b: PaceEntry): PaceEntry {
+  const by =
+    (a.again ?? 0) - (b.again ?? 0) || a.seen - b.seen || a.factor - b.factor
+  return by < 0 ? b : a
+}
+
+/**
+ * `book` after a rep left the word at `pace`, as the drill counts it. The
+ * book may hold more reps than the drill began from, home's having joined it
+ * since: the rep is one more than those. A word that started over since then
+ * is another, and the rep is not of it.
+ */
+export function withRep(
+  book: PaceBook,
+  wordId: string,
+  pace: PaceEntry
+): PaceBook {
+  const kept = own(book, wordId)
+  if (!kept || (pace.again ?? 0) > (kept.again ?? 0))
+    return { ...book, [wordId]: pace }
+  if ((pace.again ?? 0) < (kept.again ?? 0)) return book
+  const seen = Math.max(pace.seen, kept.seen + 1)
+  return { ...book, [wordId]: { ...pace, seen } }
+}
+
+/** `book` with the word's pace joined with what it holds of it. */
+export function withPace(
+  book: PaceBook,
+  wordId: string,
+  pace: PaceEntry
+): PaceBook {
+  const kept = own(book, wordId)
+  return { ...book, [wordId]: kept ? joinPace(kept, pace) : pace }
+}
+
+/**
+ * The pace book after the vocabulary dropped every word but `wordIds`
+ * (Rem. 7.5): each of the others is at first sight again, and says it
+ * started over, so an older pace of it read back from home stays gone.
+ */
 export function prunePaceBook(
   book: PaceBook,
   wordIds: Iterable<string>
 ): PaceBook {
   const known = new Set(wordIds)
   return Object.fromEntries(
-    Object.entries(book).filter(([wordId]) => known.has(wordId))
+    Object.entries(book).map(([wordId, pace]) => [
+      wordId,
+      known.has(wordId)
+        ? pace
+        : { factor: 1, seen: 0, again: (pace.again ?? 0) + 1 },
+    ])
   )
 }
 

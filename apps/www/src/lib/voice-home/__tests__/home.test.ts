@@ -6,9 +6,15 @@
  * deleted for good let go, and a stopped choice the end of it.
  */
 import type { HomeAnswer, HomeBytes, HomeCall } from "@some-ui/core-utils"
+import { createTurns } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 
-import type { DeletedPort, VoiceHomePort } from "@/lib/voice-home/home"
+import type {
+  AskHome,
+  DeletedPort,
+  Elsewhere,
+  VoiceHomePort,
+} from "@/lib/voice-home/home"
 import { exchangeVoice, NOTE_CEILING } from "@/lib/voice-home/home"
 import type { VoiceHomeState, VoiceOf, VoiceOut } from "@/lib/voice-home/model"
 import { INITIAL_VOICE_HOME, stepVoiceHome } from "@/lib/voice-home/model"
@@ -29,13 +35,20 @@ const paired: VoiceHomeState = { ...INITIAL_VOICE_HOME, pairing: PAIRING }
 function port(
   notes: ReadonlyArray<VoiceOut>,
   audio: (id: string) => Blob | null = (id) => new Blob([id])
-): VoiceHomePort & { current: () => VoiceHomeState } {
+): VoiceHomePort & {
+  current: () => VoiceHomeState
+  pairedWith: (pairing: string) => void
+} {
   let state = notes.reduce(
     (s, n) => stepVoiceHome(s, { kind: "copied", note: n }),
     paired
   )
   return {
     current: () => state,
+    turns: createTurns(Infinity),
+    pairedWith: (pairing): void => {
+      state = stepVoiceHome(state, { kind: "paired", pairing })
+    },
     state: () => state,
     audio: (id) => Promise.resolve(audio(id)),
     encode: async (blob): Promise<{ base64: string; sha256: string }> => {
@@ -99,9 +112,17 @@ function exchange(
     letGo: () => Promise.resolve(true),
     ready: beforeStudio,
     heldBack: new Map(),
-  }
+  },
+  homeHas: AskHome = () => Promise.resolve(false),
+  own: Elsewhere["own"] = () => Promise.resolve(null)
 ): ReturnType<typeof exchangeVoice> {
-  return exchangeVoice(p, send, { note: () => undefined, ...deleted }, PAIRING)
+  return exchangeVoice(
+    p,
+    send,
+    { note: () => undefined, ...deleted },
+    PAIRING,
+    { own, home: homeHas }
+  )
 }
 
 /** Home's refusal of a note the owner deleted for good from My data. */
@@ -388,6 +409,25 @@ describe("sending voice notes home", () => {
     expect(p.current().waiting).toHaveLength(3)
   })
 
+  it("VO1: sends the note behind two failing ones on the next run, before them", async () => {
+    const p = port([note("n1"), note("n2"), note("n3")])
+    const { send, sent } = home((id, body) =>
+      id === "n3"
+        ? {
+            status: 200,
+            body: JSON.stringify({
+              note: { id, sha256: `sha-of-${atob(body.base64)}` },
+            }),
+          }
+        : { status: 500, body: "" }
+    )
+    await exchange(p, send)
+    expect(sent).toHaveLength(2)
+    await expect(exchange(p, send)).resolves.toMatchObject({ kind: "failed" })
+    expect(sent[2]?.path).toMatch(/^\/voice-notes\/n3\?/)
+    expect(p.current().held).toEqual(["n3"])
+  })
+
   it("refuses, without sending, a note whose copy is gone or longer than home keeps", async () => {
     const big = new Blob([new Uint8Array(NOTE_CEILING + 1)])
     const p = port([note("gone"), note("big")], (id) =>
@@ -411,6 +451,132 @@ describe("sending voice notes home", () => {
       },
     ])
   })
+
+  it.each([
+    { says: "lists it", has: true, waiting: [], refused: [] },
+    {
+      says: "gives no list it can read",
+      has: { status: 200 },
+      waiting: ["lost"],
+      refused: [],
+    },
+    { says: "doesn't list it", has: false, waiting: [], refused: ["lost"] },
+  ])(
+    "VO5: with no audio of a note here, home asked for it by id $says: said gone only when home hasn't it, held on no list, and those behind it go",
+    async ({ has, waiting, refused }) => {
+      const p = port([note("lost", "jobs"), note("n2")], (id) =>
+        id === "lost" ? null : new Blob([id])
+      )
+      const asked: Array<VoiceOut> = []
+      const end = await exchange(p, home().send, undefined, (each) => {
+        asked.push(each)
+        return Promise.resolve(has)
+      })
+      expect(end).toEqual({ kind: "synced" })
+      expect(asked).toEqual([note("lost", "jobs")])
+      const now = p.current()
+      expect(now.waiting.map(({ id }) => id)).toEqual(waiting)
+      expect(now.refused.map(({ id }) => id)).toEqual(refused)
+      expect(now.held).toEqual(["n2"])
+    }
+  )
+
+  it("VO5: says nothing gone on the word of a home this phone left as it answered (HP1)", async () => {
+    const p = port([note("lost")], () => null)
+    const end = await exchange(p, home().send, undefined, () => {
+      p.pairedWith("another")
+      return Promise.resolve(false)
+    })
+    expect(end).toEqual({ kind: "synced" })
+    expect(p.current().refused).toEqual([])
+    expect(p.current().waiting).toEqual([note("lost")])
+  })
+
+  it.each([
+    { status: 401, end: { kind: "forgotten" } },
+    {
+      status: 429,
+      end: { kind: "failed", why: "a voice note: home answered 429" },
+    },
+  ])(
+    "VO5, VO1: a $status to that asking ends the exchange at once",
+    async ({ status, end }) => {
+      const p = port([note("lost"), note("n2")], (id) =>
+        id === "lost" ? null : new Blob([id])
+      )
+      const h = home()
+      await expect(
+        exchange(p, h.send, undefined, () => Promise.resolve({ status }))
+      ).resolves.toEqual(end)
+      expect(h.sent).toEqual([])
+      expect(p.current().waiting).toHaveLength(2)
+    }
+  )
+
+  it("VO5: no answer at all to that asking ends the exchange, nothing said gone, and it is asked of last on the next run", async () => {
+    const p = port([note("lost"), note("n2")], (id) =>
+      id === "lost" ? null : new Blob([id])
+    )
+    const h = home()
+    const unreachable = (): Promise<never> =>
+      Promise.reject(new Error("unreachable"))
+    await expect(exchange(p, h.send, undefined, unreachable)).rejects.toThrow(
+      "unreachable"
+    )
+    expect(h.sent).toEqual([])
+    expect(p.current().refused).toEqual([])
+    expect(p.current().waiting).toHaveLength(2)
+    await expect(exchange(p, h.send, undefined, unreachable)).rejects.toThrow(
+      "unreachable"
+    )
+    expect(p.current().held).toEqual(["n2"])
+    expect(p.current().refused).toEqual([])
+    expect(p.current().waiting).toEqual([note("lost")])
+  })
+
+  it("VO5: sends one with no copy from its own store, asking home nothing", async () => {
+    const p = port([note("t1", "studio")], () => null)
+    const h = home()
+    const asked: Array<string> = []
+    const end = await exchange(
+      p,
+      h.send,
+      undefined,
+      ({ id }) => {
+        asked.push(id)
+        return Promise.resolve(false)
+      },
+      () => Promise.resolve(new Blob(["still here"]))
+    )
+    expect(end).toEqual({ kind: "synced" })
+    expect(h.sent).toHaveLength(1)
+    expect(asked).toEqual([])
+    expect(p.current()).toMatchObject({
+      held: ["t1"],
+      refused: [],
+      waiting: [],
+    })
+  })
+
+  it.each([
+    { has: true, waiting: [] },
+    { has: false, waiting: ["t1"] },
+  ])(
+    "VO5: while its own store can't be read, one is never said gone (home has it: $has)",
+    async ({ has, waiting }) => {
+      const p = port([note("t1", "studio")], () => null)
+      const end = await exchange(
+        p,
+        home().send,
+        undefined,
+        () => Promise.resolve(has),
+        () => Promise.resolve(undefined)
+      )
+      expect(end).toEqual({ kind: "synced" })
+      expect(p.current().refused).toEqual([])
+      expect(p.current().waiting.map(({ id }) => id)).toEqual(waiting)
+    }
+  )
 
   it("lets go of a note home deleted for good, inside the exchange, and refuses nothing", async () => {
     const p = port([note("t1", "studio"), note("t2", "studio")])

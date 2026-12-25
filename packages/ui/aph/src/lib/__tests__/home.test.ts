@@ -46,7 +46,12 @@ function synced(): {
   const storage = memoryStorage()
   const store = createAphStore(seed, storage)
   store.keepOnHome()
-  store.sent({ settings: SEED_SETTINGS, held: SEED_ENTRIES, refused: [] })
+  store.sent({
+    settings: SEED_SETTINGS,
+    held: SEED_ENTRIES,
+    refused: [],
+    by: null,
+  })
   return { store, storage }
 }
 
@@ -64,10 +69,12 @@ describe("keeping aph on home", () => {
       settingsPending: true,
       pending: SEED_ENTRIES,
       refused: [],
+      refusedBy: null,
     })
     expect(store.outbox()).toEqual({
       settings: SEED_SETTINGS,
       entries: SEED_ENTRIES,
+      by: null,
     })
     expect(store.where()).toMatchObject({
       kind: "home",
@@ -97,6 +104,7 @@ describe("keeping aph on home", () => {
       settings: SEED_SETTINGS,
       held: [first, second],
       refused: [{ entry: third, why: "labels: another entry stands plain" }],
+      by: null,
     })
 
     const record = kept(storage)
@@ -186,7 +194,7 @@ describe("keeping aph on home", () => {
     }
     const start = edits()
     store.pulled({ settings: SEED_SETTINGS, entries: SEED_ENTRIES })
-    store.sent({ settings: null, held: [], refused: [] })
+    store.sent({ settings: null, held: [], refused: [], by: null })
     expect(edits()).toBe(start)
     store.editSettings({ step: 50 })
     expect(edits()).toBe(start + 1)
@@ -199,7 +207,7 @@ describe("keeping aph on home", () => {
     expect(storage.map.get(`${HOME_QUARANTINE_PREFIX}1`)).toBe("{not json")
     expect(store.get()).toEqual({ settings: SEED_SETTINGS, entries: [] })
     expect(store.where()).toMatchObject({ kind: "home", unsent: 0 })
-    expect(store.outbox()).toEqual({ settings: null, entries: [] })
+    expect(store.outbox()).toEqual({ settings: null, entries: [], by: null })
   })
 
   it("compares entries field by field, whatever order the fields came in", () => {

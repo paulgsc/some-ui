@@ -270,6 +270,8 @@ const StoredSchema = z.object({
       refused: z.array(z.object({ id: z.string(), why: z.string() })),
       // A record kept before files went home has none.
       refusedFiles: z.array(z.string()).default([]),
+      // A record kept before #4311 names no version: its refusals go again.
+      refusedBy: z.string().nullable().default(null),
       // A record kept before the phone noted when home last answered has none.
       lookedAt: z.iso.datetime().nullable().default(null),
       // A record kept before the phone read the runs' records has none. Each
@@ -326,6 +328,7 @@ const StoredSchema = z.object({
       held: [],
       refused: [],
       refusedFiles: [],
+      refusedBy: null,
       lookedAt: null,
       runs: null,
       notice: NO_NOTICE,
@@ -339,6 +342,8 @@ const StoredSchema = z.object({
     }),
   // A record kept before shares noted where they began has none.
   carried: z.record(z.string(), z.number()).default({}),
+  // One kept before #4388 goes by when each file was filed.
+  untouched: z.record(z.string(), z.array(z.string())).default({}),
 })
 
 /**
@@ -384,6 +389,7 @@ const parseFor =
         voice,
         home,
         carried,
+        untouched,
       } = stored.data
       const listed = BriefCount.safeParse(json).data?.briefs.length ?? 0
       const unreadByAnother =
@@ -407,6 +413,7 @@ const parseFor =
         voice,
         home: reread,
         carried,
+        untouched,
       }
     } catch {
       return null

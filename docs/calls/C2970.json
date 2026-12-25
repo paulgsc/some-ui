@@ -1,0 +1,14 @@
+{
+  "id": "C2970",
+  "made": "2026-12-23",
+  "by": "owner",
+  "paths": [
+    "some-ui:docs/conversation-essays.md",
+    "some-ui:.claude/skills/explainer-essay/SKILL.md"
+  ],
+  "chose": "\"The pattern that you're calling habituation, right, is a function. It's not just on one thing, but it's on anything that becomes the same. And also, again, anything that becomes the same, even when you go back to like the prose and the audio, like the same way of introducing something again becomes non-digestible in that sense. So it's just a key concept to always keep in mind. But of course, you cannot then just unintuitively or lazily just say, let's just have a bunch of random rate of change. Then that becomes jarring and just distracting\" \"Yes, and I like your rule. We cannot be memoryless when it comes to video essay generations. We should keep like almost like Markovian look back of like some last K essays or something. How exactly to do that, I don't have an opinion. You can guide, you can choose whatever you want to recommend. And this is for all families of things to keep in mind of.\" (By voice, two messages the same day.)",
+  "undo": "A later owner call that moves this one.",
+  "refs": [
+    "#2980"
+  ]
+}

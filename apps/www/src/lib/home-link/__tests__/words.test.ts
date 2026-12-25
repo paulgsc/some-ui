@@ -151,6 +151,8 @@ describe("each lane's sharing words", () => {
       "Only on this phone",
       "Only on this phone",
       "Only on this phone",
+      "Only on this phone",
+      "Only on this phone",
     ])
   })
 
@@ -177,7 +179,28 @@ describe("each lane's sharing words", () => {
     })
   })
 
-  it("says on home, and how much, when paired and nothing waits", () => {
+  it("is all clear only with nothing waiting and nothing refused (WOR1)", () => {
+    const synced = { ...INITIAL_KEPT, last: { kind: "synced", at: 1 } } as const
+    for (const lane of Object.values(WORDS)) {
+      const [{ kind }] = lane.rows
+      for (const waiting of [0, 1]) {
+        for (const refused of [0, 1]) {
+          const view = laneView(
+            lane,
+            facts({
+              pairing: "paired",
+              run: synced,
+              waiting,
+              refused: { [kind]: refused },
+            })
+          )
+          expect(view.how === "current").toBe(waiting + refused === 0)
+        }
+      }
+    }
+  })
+
+  it("says how much is on home, and what home didn't take, when nothing waits", () => {
     const view = laneView(
       WORDS.practice,
       facts({
@@ -189,14 +212,19 @@ describe("each lane's sharing words", () => {
     )
     expect(view).toMatchObject({
       where: "kept",
-      how: "current",
-      word: "On home",
+      how: "refused",
+      word: "Not all taken",
+      line: "Kept on home, but home didn't take 2.",
     })
     expect(view.rows.map((row) => row.value)).toEqual([
       "3 on home",
       "1 on home",
       "4 on home",
       "2 on home",
+      // Not counted: the notes around sessions, some of which leave this phone
+      // once home holds them, and the shop's hunches.
+      "Kept on home",
+      "Kept on home",
     ])
     expect(view.rows[1]?.more).toEqual(["Home didn't take 2."])
   })
@@ -259,7 +287,7 @@ describe("each lane's sharing words", () => {
       where: "kept",
       how: "busy",
       word: "Home busy",
-      line: "Home is busy right now. 2 sessions, reflections and asks wait on this phone and go next time.",
+      line: "Home is busy right now. 2 items wait on this phone and go next time.",
     })
     expect(laneView(WORDS.aph, busy).line).toBe(
       "Home is busy right now. 2 changes wait on this phone and go next time."
@@ -321,7 +349,7 @@ describe("each lane's sharing words", () => {
       facts({ pairing: "paired", hidden: 2, pulled: false })
     )
     expect(view.notes).toEqual([
-      "2 changes waiting here clash with home's record and aren't shown.",
+      "2 changes on this phone clash with home's record and aren't shown.",
       "Until home answers, this shows only what this phone hasn't sent yet.",
     ])
   })

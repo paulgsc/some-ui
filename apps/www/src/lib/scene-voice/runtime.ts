@@ -73,7 +73,10 @@ export type KeptSceneNote = SceneNote & {
 /** Topik's port, and what the voice lane and the drain tell it. */
 export type PhoneSceneVoice = SceneVoice & {
   /** Topik's, its audio leaving only while home's word still `stands` (HP1). */
-  letGo: (homeHolds: ReadonlySet<string>, stands?: () => boolean) => void
+  letGo: (
+    homeHolds: ReadonlySet<string>,
+    stands?: () => boolean
+  ) => Promise<void>
   /** An ask home holds carried these notes (`lib/home-link/going`, LA18). */
   prompted: (ids: ReadonlyArray<string>) => void
   /** Where notes are kept has changed: each row says it again. */
@@ -122,7 +125,10 @@ export type SceneVoicePorts = {
   /** Where this note is kept, from what home told this phone (`lib/home-link`). */
   kept: (id: string) => TakeKept
   /** Lets go of the audio of the notes home holds, which stay listed. */
-  letGoAudio: (homeHolds: ReadonlySet<string>, stands?: () => boolean) => void
+  letGoAudio: (
+    homeHolds: ReadonlySet<string>,
+    stands?: () => boolean
+  ) => Promise<void>
   /** A note's audio from home, for one this phone does not hold now. */
   back: (id: string) => Promise<Blob | null>
   /** What owes home a note's set-aside mark; the phone's unless a test gives its own. */
@@ -294,7 +300,7 @@ export function createSceneVoice(ports: SceneVoicePorts): PhoneSceneVoice {
         pattern.letGo(note.id, ports.kept(note.id).place)
       }
     },
-    letGo(homeHolds, stands?: () => boolean): void {
+    letGo(homeHolds, stands?: () => boolean): Promise<void> {
       remove(
         ports.notes
           .read()
@@ -305,7 +311,7 @@ export function createSceneVoice(ports: SceneVoicePorts): PhoneSceneVoice {
           .map(({ id }) => id)
       )
       // Those still in the draft: their audio alone.
-      ports.letGoAudio(homeHolds, stands)
+      return ports.letGoAudio(homeHolds, stands)
     },
     prompted(ids): void {
       if (ids.length > 0 && ports.notes.prompted(ids)) publish()

@@ -1,0 +1,22 @@
+{
+  "id": "C2975",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/phone-running/model.ts",
+    "some-ui:apps/www/src/lib/auth/phones/running-words.ts",
+    "some-ui:apps/www/src/lib/home-link/running.ts",
+    "some-ui:apps/www/src/lib/home-link/running-counts.ts",
+    "some-ui:apps/www/src/components/settings/account-phones.tsx"
+  ],
+  "chose": "Each paired phone tells home how it is running in one report that is written over: its version of the app and when that was made, how many of each kind of record wait or were refused, what it couldn't count, how full it is in tenths, what it couldn't keep, which permissions are off, and how many failures of each kind it met. It goes beside the sending of records, as the app opens or comes to the front and once sending has been quiet ten seconds, and only when it changed. A part the phone knows it can't read is said as unknown. Home shows it in the paired phones list on the lan web's Settings, Account; a phone is called older only beside another of the owner's phones, never beside a release.",
+  "options": [
+    "one report of the whole family, written over, shown in the list already there (this)",
+    "the version alone, on each request or in the compat ask",
+    "a log of reports home keeps",
+    "a new page for the phones, and a line on the phone about the other phone"
+  ],
+  "gray": "The owner said yes to home keeping each phone's version and counts and asked for the family, not which facts are in it, when it is sent, or where it is read; no check settles those.",
+  "undo": "Stop mounting watchRunning in HomeLanes and drop the rows' lines; home keeps each phone's last report until its pairing ends.",
+  "refs": ["#4345"]
+}

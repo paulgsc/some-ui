@@ -5,8 +5,10 @@
  */
 import { describe, expect, it } from "vitest"
 
+import { HOME_KINDS } from "@/lib/home-link/kinds"
 import type { LaneRow } from "@/lib/home-link/words"
 import { WORDS } from "@/lib/home-link/words"
+import type { KeptPage } from "@/lib/my-data/kept-ways"
 import { KEPT_WAYS } from "@/lib/my-data/kept-ways"
 import { LANE_WAYS, laneFigure } from "@/lib/my-data/lane-ways"
 import { KEPT_WAY_WORDS } from "@/lib/my-data/words"
@@ -26,7 +28,7 @@ describe("laneFigure", () => {
     expect(laneFigure(row({ more: ["Home didn't take 2."] }))).toEqual({
       value: "3 on home",
       label: "Finished sessions",
-      line: `Home didn't take 2. ${KEPT_WAY_WORDS.onThisPhone}`,
+      line: `Home didn't take 2. ${KEPT_WAY_WORDS.sessions}`,
       opens: { kind: "open", page: "sessions" },
     })
   })
@@ -74,4 +76,49 @@ it("says why of every kind with no way but Clock's", () => {
   })
   expect(silent).toEqual(["clock"])
   expect(LANE_WAYS.sessions).toBe(KEPT_WAYS.sessions)
+})
+
+/**
+ * The kind each page shows, by its name in `lib/home-link/kinds`.
+ */
+const SHOWN: Readonly<Record<KeptPage, keyof typeof HOME_KINDS>> = {
+  sessions: "practiceSessions",
+  reflections: "reflections",
+  ideas: "ideas",
+  wordSets: "korean",
+  jobs: "jobs",
+  self: "aph",
+  rustCards: "rustRounds",
+  rustWeek: "rustWeekSends",
+  sittings: "studioSittings",
+  interviewWeek: "interviewWeekSends",
+  episodeNotes: "episodeNotes",
+  recordings: "voiceNotes",
+}
+
+const OPENS = [
+  ...Object.values(KEPT_WAYS),
+  ...Object.values(LANE_WAYS),
+].flatMap((way) => (way.kind === "open" ? [way] : []))
+
+it("KW1: says no page opens every record where the phone keeps a bounded copy of home's", () => {
+  const every = OPENS.filter(({ line }) => /\b(any|all|every)\b/i.test(line))
+  expect(
+    every.filter(({ page }) => HOME_KINDS[SHOWN[page]].read.by === "copy")
+  ).toEqual([])
+  // What it reads for: a page that says so, of a kind read whole from home.
+  expect(every.map(({ page }) => page)).toContain("recordings")
+})
+
+it("KW1: says no page opens this phone's records alone where home's are read back", () => {
+  const alone = OPENS.filter(({ line }) => /\bon this phone\b/.test(line)).map(
+    ({ page }) => page
+  )
+  const readBack = alone.filter((page) => {
+    const { by } = HOME_KINDS[SHOWN[page]].read
+    return by !== "later" && by !== "none"
+  })
+  expect(readBack).toEqual([])
+  // What it reads for: a page that does say so, of a kind never read back.
+  expect(alone).toContain("sittings")
 })

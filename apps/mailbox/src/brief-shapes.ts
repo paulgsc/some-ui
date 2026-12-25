@@ -18,7 +18,7 @@
  *   text: README.md, "Gray-area invariants").
  */
 
-import { shapeRefusal } from "./shape-checks"
+import { EVENT_ID, shapeRefusal } from "./shape-checks"
 
 /** `job-brief-<outcomeId>.json`, `-r<n>` on from 2 for a correction. */
 export const JOB_BRIEF_NAME =
@@ -43,9 +43,6 @@ const OUTCOMES: ReadonlySet<unknown> = new Set([
   "interview",
   "offer",
 ])
-
-/** `EventIdSchema` in job-desk. */
-const EVENT_ID = /^[A-Za-z0-9_-]{1,64}$/
 
 /** Whether `name` is the brief for `outcomeId`: its first, or `-r2` and on. */
 function namesOutcome(name: string, stem: string): boolean {

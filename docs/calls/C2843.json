@@ -1,0 +1,20 @@
+{
+  "id": "C2843",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/shelf-home/index.ts",
+    "some-ui:apps/www/src/lib/home-link/shelf-removals.ts"
+  ],
+  "chose": "How C2842's removal is carried. Only the owner's tap on Remove is ever sent, after a sheet that says it goes from this phone, home and the other phone; never what a cap, a reset or another phone took, nor an item merely missing. Away from home it waits on the phone, and is sent even if the other phone was told Keep of the same item meanwhile. Home's list is read just before, and an item is deleted only while home holds the bytes that were removed, so something different the other phone kept under the same name stays; two phones' different items under one name each show on their own phone, and the later one goes home only once the name is free, never over the other's. An item home no longer holds isn't shown on the phone that sent it, whose row stays until the owner keeps something under its name, or such rows fill the phone's shelf and the owner keeps another. The shelf is full at the twenty its list shows, both phones' together, since home holds no more. A kept body is read from home on the tap that plays it, so another phone's item plays only with home in reach. A phone paired afresh, with no memory of what it sent, sends what it still holds again.",
+  "options": [
+    "Send the tap, check the bytes, hide what home let go of (chosen)",
+    "Delete by name alone, whatever home holds under it",
+    "Keep every kept body on each phone, to play away from home"
+  ],
+  "gray": "The owner said yes to the removal and didn't say what happens away from home, to a different item of the same name, or to the other phone's own copy.",
+  "undo": "Record a call that moves this one; the check is sendRemovals', the hiding is shelf-home's shelfView, and the read is shelf-home's `body`.",
+  "refs": [
+    "#4050"
+  ]
+}

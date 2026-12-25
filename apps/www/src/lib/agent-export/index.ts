@@ -91,10 +91,10 @@ const LEETYPE_ROUND_LEDGER =
   "`leetypeRoundLedger` is what an earlier build kept about Def. 1.7 rounds (the round ledger, retired with those rounds in some-ui #1941), exactly as stored and still on the phone so that it is not lost; null when the phone holds none or could not read it."
 
 const STOPS =
-  '`stops` are the times a session was stopped before its end, each with when (`stoppedAt`), how far in (`elapsedMs` of `plannedMs`, in `scene`), `via` a tap on "Got to go" or leaving (`left`: the app went to the background, or Android\'s back button or a link in the app closed the session\'s screen), the optional `reason` (`legend` reads it) and where it was given (`reasonFrom`), and `outcome` (open, resumed, done or lapsed, as of `settledAt`). Not every departure is a stop: one the learner was back from within a minute (a glance), and a tap taken back before leaving ("Oops, keep going"), are deleted, and `paths` counts them instead. A phone once kept only its newest 20 stops, so an old session can show none.'
+  "`stops` are the times a session was stopped before its end, each with when (`stoppedAt`), how far in (`elapsedMs` of `plannedMs`, in `scene`), `via` a tap on \"Got to go\" or leaving (`left`: the app went to the background, or Android's back button or a link in the app closed the session's screen), the optional `reason` (`legend` reads it) and where it was given (`reasonFrom`), and `outcome` (open, resumed, done or lapsed, as of `settledAt`). Not every departure is a stop: one the learner was back from within a minute (a glance), and a tap taken back before leaving (\"Oops, keep going\"), are deleted, and `paths` counts them instead. A phone once kept only its newest 20 stops, so an old session can show none; and on a phone paired with the learner's home server each goes there to be kept, and the stops of sessions no longer on the phone then leave it past the newest 50. `sessionCreatedAt` is when its session was made and `homeSessionIds` that server's ids for it, when known."
 
 const PATHS =
-  '`paths` counts, for one session, what the stops cannot show: `opens`, how many times the session\'s screen opened while it was unfinished, the first time included (more than one means it was left and reopened); `glances`, departures the learner was back from within a minute; `takenBack`, "Got to go" taps taken back before leaving ("Oops, keep going"); and `pickUps`, stops picked up again (each also reads `resumed`). They are counted from the first app version that counted them; null means none were counted for that session, or, for an old one, that it was dropped when a phone kept only the 20 sessions counted most recently. A departure the app could not see (the app crashing while on screen) leaves no stop and no glance, only one more `opens` once the session is reopened, and it then starts from the beginning.'
+  '`paths` counts, for one session, what the stops cannot show: `opens`, how many times the session\'s screen opened while it was unfinished, the first time included, or, of a scheduled one with no stop to pick up or close, its first Play (more than one means it was left and reopened); `glances`, departures the learner was back from within a minute; `takenBack`, "Got to go" taps taken back before leaving ("Oops, keep going"); and `pickUps`, stops picked up again (each also reads `resumed`). They are counted from the first app version that counted them; null means none were counted for that session, or, for an old one, that it was dropped when a phone kept only the 20 sessions counted most recently. Those of a session no longer on the phone can have left it once the learner\'s home server had them. A departure the app could not see (the app crashing while on screen) leaves no stop and no glance, only one more `opens` once the session is reopened, and it then starts from the beginning.'
 
 const ABOUT = [
   "Exported from the some-ui study app on the learner's phone, for an agent helping them.",
@@ -364,13 +364,28 @@ export type AgentExportResult = ShareResult & {
   }
 }
 
-/** The person says these arrived: their sessions read as shared. */
+/**
+ * The person says these arrived: each session whose every reflection in view
+ * is among them reads as shared (SHL1). One that went without a recording, or
+ * was added to since, doesn't: the mark is the session's, and would say the
+ * one left out went too. One home deleted for good has none to go, and holds
+ * no session back.
+ */
 export function handOff(ids: ReadonlyArray<string>, at = new Date()): void {
   const sent = new Set(ids)
-  const sessionIds = reflections
-    .getSnapshot()
-    .kept.filter((r) => sent.has(r.id))
-    .map((r) => r.sessionId)
+  const kept = reflections.getSnapshot().kept.filter(inView)
+  const heldBack = new Set(
+    kept
+      .filter(
+        ({ id, body }) =>
+          !sent.has(id) &&
+          (body.kind !== "voice" || body.deletedAt === undefined)
+      )
+      .map(({ sessionId }) => sessionId)
+  )
+  const sessionIds = kept
+    .filter(({ id, sessionId }) => sent.has(id) && !heldBack.has(sessionId))
+    .map(({ sessionId }) => sessionId)
   if (sessionIds.length > 0) reflections.markShared(sessionIds, at)
 }
 

@@ -1,0 +1,27 @@
+{
+  "id": "C2957",
+  "made": "2026-12-23",
+  "by": "claude",
+  "agreed": "2026-12-23",
+  "paths": [
+    "some-ui:packages/some-styles/src/brand/host-role.ts",
+    "some-ui:packages/some-styles/src/brand/host-stage.ts",
+    "some-ui:packages/some-styles/src/brand/host.ts",
+    "some-ui:apps/www/src/lib/cast/words.ts"
+  ],
+  "chose": "The owner's \"mochi in a breathing tank in the water\" (#4177) is a role of Mochi's, `diver`, made of members of the families the cast already has: two costume pieces (`air-tanks`, worn behind the body, and `dive-mask`) and the first member of a closed set of stages (#3591), `water`, which a role's look may name. How it looks is Claude's reading. The mask covers the whole face with clear glass rather than the eyes alone with a mouthpiece, so the mouth, the brows and every emotion still show. The water fills the bubble, sways and carries Mochi in a slow float; breath leaves the mask with each word said, more of it on a louder one. On a stage the bubble shows at every shot, a close-up and the center included, since it is what holds the water; without a stage a close-up has nothing around it, as before. Tin Bird has no diver: the idea is about the owner's own voice. The owner saw the preview clip and agreed the same day: \"yes, I'm happy with how Mochi looks in the tank\". When it is shown is C2958.",
+  "options": [
+    "a role made of costume pieces and a stage (chosen)",
+    "a mask over the eyes with a mouthpiece; rejected: it hides the mouth, which has to be seen speaking",
+    "a stage named on the beat, apart from the role; left for a stage more than one role plays on",
+    "a close-up with no bubble and no water; rejected: the look would vanish on the shot that shows it best"
+  ],
+  "gray": "The owner named the idea and not its drawing; the owner approves the preview before any essay uses it.",
+  "undo": "Remove `diver` from ROLES.mochi and its look, the two pieces, STAGES and host-stage.ts; the wing drops it with them.",
+  "refs": [
+    "#4177",
+    "#3531",
+    "#3591",
+    "#3521"
+  ]
+}

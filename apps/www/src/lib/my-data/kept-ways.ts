@@ -10,6 +10,16 @@
  * phone's alone is made here: a screen shows home's record (CLAUDE.md, "Home
  * is the store"), so its line says it can't be opened yet.
  *
+ * KW1 (promise):
+ * - Claim: no line here or in `./lane-ways` says a page opens only what is on
+ *   this phone, where the app reads home's records of that kind back, or
+ *   that it opens every one, where the phone keeps a bounded copy of them.
+ * - Family: every page a kind opens × how `lib/home-link/kinds` says that kind
+ *   is read back (a copy, an exchange, a screen, later, never).
+ * - Tolerance: the check knows the words "on this phone", and "any", "all"
+ *   and "every". A line saying it otherwise is review's.
+ * - Proof: "KW1" in `__tests__/lane-ways.test.ts`.
+ *
  * Pure; `components/settings/device-kept-link.tsx` opens each page, and every word
  * is `./words`'.
  */
@@ -48,7 +58,7 @@ const opens = (page: KeptPage, line: string): KeptWay => ({
 const none = (why: string): KeptWay => ({ kind: "none", why })
 
 export const KEPT_WAYS: Readonly<Record<RecordKind, KeptWay>> = {
-  sessions: opens("sessions", WORDS.onThisPhone),
+  sessions: opens("sessions", WORDS.sessions),
   reflections: opens("reflections", WORDS.reflections),
   ideas: opens("ideas", WORDS.ideas),
   // No phone sends one of these, and home serves no read of them.
@@ -57,7 +67,7 @@ export const KEPT_WAYS: Readonly<Record<RecordKind, KeptWay>> = {
   jobs: opens("jobs", WORDS.jobs),
   self: opens("self", WORDS.self),
   leetype: none(WORDS.noPage),
-  "rust-rounds": opens("rustCards", WORDS.onThisPhone),
+  "rust-rounds": opens("rustCards", WORDS.rounds),
   "rust-weeks": opens("rustWeek", WORDS.week),
   "rust-round-log": none(WORDS.noPage),
   "scene-asks": none(WORDS.homeCant),

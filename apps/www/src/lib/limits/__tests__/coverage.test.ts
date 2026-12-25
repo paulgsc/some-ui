@@ -59,6 +59,15 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   [`${COPY_KEYS}#COPIES.leetype`]: COPY,
   [`${COPY_KEYS}#COPIES.studySessions`]: COPY,
   [`${COPY_KEYS}#COPIES.roundLog`]: COPY,
+  [`${COPY_KEYS}#COPIES.workWeeks`]: COPY,
+  [`${COPY_KEYS}#COPIES.shelf`]: COPY,
+  "apps/www/src/lib/device-backend/shelf-cache/index.ts#CACHE_MAX_BYTES": COPY,
+  [`${COPY_KEYS}#COPIES.episodeNotes`]: COPY,
+  [`${COPY_KEYS}#COPIES.reflections`]: COPY,
+  "apps/www/src/lib/session-reflection/index.ts#LET_GO_KEPT":
+    "How many written reflections let go here the phone remembers by id, so home's copy doesn't bring them back (C2877): never the record, which home keeps.",
+  [`${COPY_KEYS}#COPIES.roundPlayed`]:
+    "Home's answer over every sitting of Rust Rounds' cards (HS8, #4277), never the record: past it the cards' menu says what this phone can't tell (WORDS.newNotKnown).",
   "apps/www/src/lib/clock/record.ts#WORD_MAX":
     "Home's own bound on one word of a Clock record (paulgsc/server MAX_WORD_UNITS): an id, a mode's path, and a mode's name, said by the refusal that meets it (MODE_WORDS, long-name). A bound on one word, not on how much is kept.",
   "apps/www/src/lib/clock/mode-basket.ts#RING_MAX":
@@ -83,6 +92,10 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
     "Studio's takes: its own screen shows the time used against its budget.",
   "apps/www/src/lib/home-link/deleted-here.ts#DELETED_HERE_MAX":
     "Which recordings deleted for good this phone still has a copy of to let go (DHG1): each goes with its copy, and 5,000 is far past what a phone holds. Never a record the person keeps.",
+  "apps/www/src/lib/home-link/refused-records.ts#TOLD_CAP":
+    "Which refusals of home's the app has said once: forgetting one means being told again, never a record the person keeps.",
+  "apps/www/src/lib/session-stop/index.ts#NOTES_KEPT":
+    "How many stops and counts stay here once home holds them: past it one leaves only for home's copy, and one home lacks stays (SS3).",
   "apps/www/src/lib/voice-home/model.ts#ASIDE_ANSWERED_MAX":
     "Which set-aside notes home has answered: forgetting one costs one more ask of home, never a mark.",
   "apps/www/src/lib/voice-home/model.ts#ASIDE_OWED_MAX":

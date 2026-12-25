@@ -49,6 +49,19 @@ describe("boundedList", () => {
     expect(list.put(3, is(3))).toBe("kept")
   })
 
+  it("keeps an order it is given, and past the limit lets its last go, the one just put or not", () => {
+    const ordered = boundedList(
+      "test:ordered",
+      3,
+      (v): v is number => typeof v === "number",
+      (a, b) => b - a
+    )
+    for (const n of [2, 9, 5, 7]) ordered.put(n, is(n))
+    expect(ordered.read()).toEqual([9, 7, 5])
+    ordered.put(1, is(1))
+    expect(ordered.read()).toEqual([9, 7, 5])
+  })
+
   it("says whether the device stored each write", () => {
     expect(list.put(1, is(1))).toBe("kept")
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {

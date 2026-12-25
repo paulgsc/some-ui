@@ -57,12 +57,18 @@ const asRow = (id: string, kind: HomeKind): KindRow => ({
       ? {
           route: kind.read.route,
           at: kind.read.at,
-          isCopy: kind.read.by === "copy",
+          copied:
+            kind.read.by === "copy"
+              ? "always"
+              : kind.read.by === "exchange"
+                ? "may"
+                : "never",
         }
-      : { route: kind.read.route, at: null, isCopy: false },
+      : { route: kind.read.route, at: null, copied: "never" },
   keepsAll: kind.keeps.own.by === "all",
   copy: typeof kind.keeps.cache === "string" ? kind.keeps.cache : null,
   cachedIn: cacheModules(kind) ?? [],
+  answer: kind.keeps.answer ?? null,
   proof: kind.keeps.own.by === "unsent" ? kind.keeps.own.proof : null,
   unsaid: [
     ...(kind.keeps.own.by === "all"

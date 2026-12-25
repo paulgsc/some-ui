@@ -1594,7 +1594,8 @@ describe("home's indexes", () => {
       return json(response)
     }
     expect(await refused({ ...JOBS, routine: "topik" })).toEqual({
-      error: "routine must be jobs or reflections or call or rust or interview",
+      error:
+        "routine must be jobs or reflections or call or rust or interview or phones",
     })
     expect(await refused(JOBS, "index-topik-20261031T144502118Z.json")).toEqual(
       { error: "the name must carry the body's routine" }
@@ -1652,6 +1653,205 @@ describe("home's indexes", () => {
         )
       ).status
     ).toBe(201)
+  })
+
+  describe("a jobs index's applications (#4295)", () => {
+    const pick = {
+      day: "2026-10-30",
+      pickId: "tid-7f2a",
+      fingerprint: "tidewater|backend engineer|remote",
+      decision: "taken",
+      result: "submitted",
+      posting: {
+        company: "Tidewater",
+        title: "Backend Engineer",
+        location: "Remote",
+      },
+    }
+    const outcome = {
+      id: "ev-9",
+      fingerprint: pick.fingerprint,
+      event: "screen",
+      on: "2026-11-04",
+    }
+    const answer = {
+      id: "ev-11",
+      outcomeId: "ev-9",
+      at: "2026-11-05T17:00:00Z",
+      answer: "scheduled",
+      on: "2026-11-09",
+    }
+    const band = {
+      track: "software",
+      score: "odds",
+      tenth: 3,
+      sent: 4,
+      heard: { screen: 1, rejected: 2 },
+    }
+    const applications = {
+      since: "2026-06-03",
+      unread: ["decisions-2026-10-30.json"],
+      picks: [pick],
+      outcomes: [outcome],
+      answers: [answer],
+      takenBack: ["mail-19a2b3"],
+      calibration: [band],
+    }
+    const asked = async (value: unknown): Promise<[number, unknown]> => {
+      const body = JSON.stringify({ ...JOBS, applications: value })
+      const response = await asHome(deps(), NAME, body)
+      return [response.status, await json(response)]
+    }
+
+    it("takes them, and what a pick or an answer may leave unsaid", async () => {
+      for (const value of [
+        applications,
+        {
+          since: "2026-06-03",
+          unread: [],
+          picks: [],
+          outcomes: [],
+          answers: [],
+          takenBack: [],
+          calibration: [],
+        },
+        {
+          ...applications,
+          picks: [{ ...pick, decision: "passed", result: null, posting: null }],
+          answers: [{ ...answer, answer: "no-go", on: null }],
+          calibration: [{ ...band, tenth: 0, heard: {} }],
+        },
+      ]) {
+        expect((await asked(value))[0]).toBe(201)
+      }
+    })
+
+    it.each([
+      ["a pick's note", { picks: [{ ...pick, note: "Dana" }] }, "pick"],
+      [
+        "a pick's debrief",
+        { picks: [{ ...pick, debrief: { what: "Dana" } }] },
+        "pick",
+      ],
+      [
+        "an outcome's note",
+        { outcomes: [{ ...outcome, note: "Dana" }] },
+        "outcome",
+      ],
+      [
+        "an answer's note",
+        { answers: [{ ...answer, note: "Dana" }] },
+        "answer",
+      ],
+      [
+        "an answer's reason",
+        { answers: [{ ...answer, reason: "pay" }] },
+        "answer",
+      ],
+      [
+        "a job in a count",
+        { calibration: [{ ...band, company: "Dana" }] },
+        "band",
+      ],
+    ])("carries none of the owner's words: %s", async (_what, part, entry) => {
+      const [status, why] = await asked({ ...applications, ...part })
+      expect(status).toBe(422)
+      expect(why).toEqual({
+        error: expect.stringMatching(
+          new RegExp(`^applications: each ${entry} is its .* nothing else$`)
+        ),
+      })
+      expect(JSON.stringify(why)).not.toMatch(/note|Dana|debrief|reason/)
+    })
+
+    it.each([
+      ["picks that are no list", { ...applications, picks: {} }],
+      ["a missing part", { ...applications, calibration: undefined }],
+      ["no first day", { ...applications, since: undefined }],
+      ["a part it lacks", { ...applications, disagreements: [] }],
+      ["no object", []],
+      ["null", null],
+      [
+        "a posting's link",
+        {
+          ...applications,
+          picks: [{ ...pick, posting: { ...pick.posting, applyUrl: "x" } }],
+        },
+      ],
+      ["a pick's score", { ...applications, picks: [{ ...pick, odds: 0.35 }] }],
+      [
+        "a decision the record lacks",
+        { ...applications, picks: [{ ...pick, decision: "maybe" }] },
+      ],
+      [
+        "a pick with no result said",
+        { ...applications, picks: [{ ...pick, result: undefined }] },
+      ],
+      [
+        "words where an outcome goes",
+        { ...applications, outcomes: [{ ...outcome, event: "Dana called" }] },
+      ],
+      [
+        "a day the calendar lacks",
+        { ...applications, outcomes: [{ ...outcome, on: "2026-02-30" }] },
+      ],
+      ["words where an id goes", { ...applications, takenBack: ["Dana said"] }],
+      ["words where a file goes", { ...applications, unread: ["my note"] }],
+      [
+        "a count of words",
+        { ...applications, calibration: [{ ...band, heard: { Dana: 1 } }] },
+      ],
+      [
+        "a tenth past nine",
+        { ...applications, calibration: [{ ...band, tenth: 10 }] },
+      ],
+    ])("refuses %s", async (_what, value) => {
+      expect((await asked(value))[0]).toBe(422)
+    })
+
+    it.each([
+      ["picks", pick, { day: "soon" }],
+      ["picks", pick, { pickId: "Dana said" }],
+      ["picks", pick, { fingerprint: "Dana said" }],
+      ["picks", pick, { result: "Dana said" }],
+      ["picks", pick, { posting: { ...pick.posting, title: "a\nb" } }],
+      ["picks", pick, { posting: { ...pick.posting, location: "" } }],
+      [
+        "picks",
+        pick,
+        { posting: { ...pick.posting, company: `${"ab ".repeat(100)}c` } },
+      ],
+      ["outcomes", outcome, { id: "Dana said" }],
+      ["outcomes", outcome, { fingerprint: "Dana said" }],
+      ["outcomes", outcome, { fingerprint: "acme|dana said\nto call|remote" }],
+      ["outcomes", outcome, { fingerprint: "acme| engineer|remote" }],
+      ["outcomes", outcome, { fingerprint: "acme|dana\u2028said|remote" }],
+      ["picks", pick, { fingerprint: "acme|engineer|remote|dana said" }],
+      [
+        "picks",
+        pick,
+        { fingerprint: `acme|${"dana said ".repeat(30)}so|remote` },
+      ],
+      ["answers", answer, { id: "Dana said" }],
+      ["answers", answer, { outcomeId: "Dana said" }],
+      ["answers", answer, { at: "2026-11-05" }],
+      ["answers", answer, { answer: "Dana said" }],
+      ["answers", answer, { on: "Dana said" }],
+      ["calibration", band, { track: "Dana said" }],
+      ["calibration", band, { score: "Dana said" }],
+      ["calibration", band, { sent: 0 }],
+    ] as const)("holds %s to its shape: %#", async (part, entry, wrong) => {
+      const value = { ...applications, [part]: [{ ...entry, ...wrong }] }
+      expect((await asked(value))[0]).toBe(422)
+    })
+
+    it("takes a fingerprint whose three parts are each as long as a posting's may be", async () => {
+      const part = `${"ab ".repeat(99)}abc`
+      const fingerprint = [part, part, part].join("|")
+      expect(part).toHaveLength(300)
+      const value = { ...applications, picks: [{ ...pick, fingerprint }] }
+      expect((await asked(value))[0]).toBe(201)
+    })
   })
 
   it("is never archived, listed as archived or asked for", async () => {
@@ -2110,6 +2310,177 @@ describe("home's interview week index (IW4)", () => {
         })
       ).status
     ).toBe(422)
+  })
+})
+
+describe("the phones' note, in the index folder (#4345)", () => {
+  const COMMIT = "0f90e178d2a14c5be7739a1c6f0de4482b95aa31"
+  const PHONE = { phone: 1, build: COMMIT }
+  const NOTE = {
+    schema: "some-ui.routine-index/1",
+    routine: "phones",
+    home: COMMIT,
+    phones: [PHONE, { phone: 2, build: null }],
+    recordings: {
+      game: { held: 12, waiting: 78, refused: 0 },
+      "rust-round": { held: 0, waiting: 0, refused: 1 },
+    },
+  }
+  const asSent = (
+    body: string,
+    name = "index-phones-20261224T090000000Z.json"
+  ): Promise<Response> => put(deps(), "index", name, { token: HOME, body })
+  const GAME = NOTE.recordings.game
+
+  it("home puts it, with no phone paired and nothing recorded, and with every kind home keeps", async () => {
+    const kinds =
+      "reflection jobs scene game studio soundbite lens leetype rust-round interview hunch day"
+    for (const body of [
+      NOTE,
+      { ...NOTE, phones: [], recordings: {} },
+      {
+        ...NOTE,
+        recordings: Object.fromEntries(
+          kinds.split(" ").map((kind) => [kind, GAME])
+        ),
+      },
+    ]) {
+      expect((await asSent(JSON.stringify(body))).status).toBe(201)
+    }
+  })
+
+  const KEYS = "each phone is its phone and build, and nothing else"
+  const TALLY = "each kind of recording is its held, waiting and refused"
+  const recording = (tally: unknown): unknown => ({
+    ...NOTE,
+    recordings: { game: tally },
+  })
+  it.each([
+    [
+      "a day",
+      { ...NOTE, asOf: "2026-12-24T09:00:00.000Z" },
+      "asOf is not part of a phones index",
+    ],
+    ["no home", { ...NOTE, home: undefined }, "the phones index carries home"],
+    [
+      "a home that is no commit",
+      { ...NOTE, home: "release 186" },
+      "home must be the commit home runs",
+    ],
+    ["a phone's name", { ...NOTE, phones: [{ ...PHONE, name: "x" }] }, KEYS],
+    [
+      "phones as an object",
+      { ...NOTE, phones: { name: "x" } },
+      "phones must be a list",
+    ],
+    [
+      "a build that is no commit",
+      { ...NOTE, phones: [{ ...PHONE, build: "" }] },
+      "each phone's build is wrong",
+    ],
+    [
+      "a phone with no build named",
+      { ...NOTE, phones: [{ phone: 1 }] },
+      "each phone's build is wrong",
+    ],
+    [
+      "a phone numbered out of turn",
+      { ...NOTE, phones: [{ ...PHONE, phone: 2 }] },
+      "each phone's phone is wrong",
+    ],
+    [
+      "one phone twice",
+      { ...NOTE, phones: [PHONE, PHONE] },
+      "each phone's phone is wrong",
+    ],
+    [
+      "more phones than home pairs",
+      {
+        ...NOTE,
+        phones: Array.from({ length: 33 }, (_, i) => ({
+          ...PHONE,
+          phone: i + 1,
+        })),
+      },
+      "phones are at most 32",
+    ],
+    [
+      "recordings as a list",
+      { ...NOTE, recordings: [] },
+      "recordings must be an object",
+    ],
+    [
+      "no recordings",
+      { ...NOTE, recordings: null },
+      "recordings must be an object",
+    ],
+    [
+      "words as a kind",
+      { ...NOTE, recordings: { "my-mic-clips": GAME } },
+      "each kind of recording is one home keeps",
+    ],
+    [
+      "a count of another name",
+      recording({ ...GAME, last: 3 }),
+      `${TALLY}, and nothing else`,
+    ],
+    [
+      "a count left out",
+      recording({ held: 1, waiting: 0 }),
+      "each kind of recording's refused is wrong",
+    ],
+    ["no counts", recording(null), "each kind of recording must be an object"],
+    [
+      "a count under 0",
+      recording({ ...GAME, held: -1 }),
+      "each kind of recording's held is wrong",
+    ],
+    [
+      "part of a count",
+      recording({ ...GAME, held: 1.5 }),
+      "each kind of recording's held is wrong",
+    ],
+    [
+      "a count in words",
+      recording({ ...GAME, held: "twelve" }),
+      "each kind of recording's held is wrong",
+    ],
+  ])(
+    "refuses %s: versions and counts, and nothing else",
+    async (_, body, error) => {
+      const answer = await asSent(JSON.stringify(body))
+      expect(answer.status).toBe(422)
+      expect(await json(answer)).toEqual({ error })
+    }
+  )
+
+  it("refuses text the body it reads to doesn't show, since the bytes sent are the bytes kept", async () => {
+    const text = JSON.stringify(NOTE)
+    const said = {
+      error: "a phones index is written as JSON.stringify writes it",
+    }
+    for (const [was, now] of [
+      ['"home":', '"home":"any words","home":'],
+      ['{"phone":1,', '{"phone":1,"build":"any words",'],
+      ['"game":', '"game":{"title":"any words"},"game":'],
+      ['"held":12', '"held":12.000'],
+      ['"phones":', ' "phones":'],
+    ] as const) {
+      expect(text).toContain(was)
+      const answer = await asSent(text.replace(was, now))
+      expect(answer.status, now).toBe(422)
+      expect(await json(answer), now).toEqual(said)
+    }
+  })
+
+  it("refuses it under another routine's name", async () => {
+    const answer = await asSent(
+      JSON.stringify(NOTE),
+      "index-jobs-20261224T090000000Z.json"
+    )
+    expect(await json(answer)).toEqual({
+      error: "the name must carry the body's routine",
+    })
   })
 })
 
@@ -4499,8 +4870,8 @@ describe("what home puts (MB7)", () => {
     )
     await refuses(
       silence,
-      { ...silence.body, of: "reflection", ref: "session-7f2a" },
-      "text must be what home heard"
+      { ...silence.body, of: "diary" },
+      "of must be reflection, jobs, scene, studio, rust-round or interview"
     )
     const { verdict: _v, ...unjudged } = silence.body
     await refuses(silence, unjudged, "text must be what home heard")
@@ -4518,6 +4889,23 @@ describe("what home puts (MB7)", () => {
       "words must be empty for a take home heard nothing in"
     )
   })
+
+  it.each(["reflection", "jobs", "scene", "studio", "rust-round", "interview"])(
+    "takes a %s note home heard nothing in, or never heard (C2956)",
+    async (of) => {
+      for (const kind of ["nothing_said", "failed"]) {
+        const response = await put(deps(), silence.folder, silence.name, {
+          token: HOME,
+          body: JSON.stringify({
+            ...silence.body,
+            of,
+            verdict: { ...verdict, kind },
+          }),
+        })
+        expect([kind, response.status]).toEqual([kind, 201])
+      }
+    }
+  )
 })
 
 describe("an outcome read from a reply (#3789)", () => {
@@ -4623,6 +5011,14 @@ describe("an outcome read from a reply (#3789)", () => {
     [{ ...READ, sent: "2026-12-07T24:00:00Z" }, "sent must be when the reply"],
     [{ ...READ, sent: 1765131730 }, "sent must be when the reply"],
     [{ ...READ, fingerprint: 7 }, "fingerprint must name the application"],
+    [
+      { ...READ, fingerprint: "acme|dana said\nto call|remote" },
+      "fingerprint must name the application",
+    ],
+    [
+      { ...READ, fingerprint: `acme|${"dana said ".repeat(30)}so|remote` },
+      "fingerprint must name the application",
+    ],
     [{ ...READ, note: "a".repeat(201) }, "note must be at most 200 characters"],
     [{ ...READ, note: null }, "note must be at most 200 characters"],
     [{ ...READ, schema: "some-ui.job-outcome/2" }, "schema must be"],

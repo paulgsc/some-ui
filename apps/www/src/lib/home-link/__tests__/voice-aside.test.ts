@@ -132,6 +132,7 @@ vi.mock("@/lib/soundbite-keeping", () => ({
             letGoOnHome: (): Promise<void> => Promise.resolve(),
           },
           atHome: (): void => undefined,
+          keptWhere: (): void => undefined,
           audioFrom: (): void => undefined,
         }
       : null,
@@ -174,10 +175,11 @@ vi.mock("@/lib/scene-voice", () => ({
   phoneSceneVoice: (): unknown => ({
     subscribe: () => (): void => undefined,
     // As the draft does: a note home holds leaves once out of the draft.
-    letGo: (holds: ReadonlySet<string>): void => {
+    letGo: (holds: ReadonlySet<string>): Promise<void> => {
       fakes.scene = fakes.scene.filter(
         (note) => !(holds.has(note.id) && note.standing !== undefined)
       )
+      return Promise.resolve()
     },
   }),
   sceneNotes: { read: (): Array<KeptSceneNote> => fakes.scene, audio: AUDIO },

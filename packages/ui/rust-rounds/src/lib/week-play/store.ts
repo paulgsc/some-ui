@@ -203,7 +203,9 @@ const parsePastes = (value: unknown): ReadonlyArray<KeptPaste> | null => {
 
 /** A list kept under one key that only grows, each record known by its own id. */
 type KeptOnce<R> = {
+  /** Each kept, or none when they can't be read (`readable` tells which). */
   readonly list: () => ReadonlyArray<R>
+  readonly readable: () => boolean
   /**
    * Adds `record` once: true when it is kept, already whole; false when not,
    * or when another record under the same id is kept already.
@@ -224,6 +226,7 @@ function keptOnce<R>(
   const records = keptRecords(storage, key, parse)
   return {
     list: () => records.list() ?? [],
+    readable: () => records.list() !== null,
     add(record): boolean {
       // One kept already under its id answers without writing anything.
       const same = records.list()?.find((each) => idOf(each) === idOf(record))

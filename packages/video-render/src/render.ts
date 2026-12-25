@@ -9,14 +9,7 @@
 import { authorshipParams } from "./authorship"
 import { withBadgesSeen } from "./badges"
 import { isAuthorship, isCaptions, isComposition, isOverlay } from "./cut-list"
-import type {
-  BurnIn,
-  Composition,
-  CutList,
-  Parsed,
-  Shot,
-  TimedWord,
-} from "./cut-list"
+import type { BurnIn, Composition, CutList, Parsed, Shot } from "./cut-list"
 import {
   batches,
   JOIN_BATCH,
@@ -42,6 +35,7 @@ import type { ResolvedShot } from "./resolve"
 import { reviewOf } from "./review"
 import { withSeries } from "./series"
 import type { Series } from "./series"
+import { heardWords, spokenLines } from "./spoken-lines"
 import { withStamp } from "./stamp"
 import { place, shotTimes, toMs } from "./timing"
 import type { Placement, ShotTime } from "./timing"
@@ -227,26 +221,6 @@ export type Rendered = Parsed<{
 }>
 
 /**
- * The words of a scene's take that are heard, those inside its trim, in ms
- * from the scene's start: where the take is placed in it.
- */
-function heardWords(shot: ResolvedShot): ReadonlyArray<TimedWord> {
-  const take = shot.shot.take
-  if (!take?.words) return []
-  const atMs = shot.shot.voiceInMs
-  // A word the trim cuts into keeps the part of it that is heard.
-  return take.words
-    .filter((w) => w.endMs > take.inMs && w.startMs < take.outMs)
-    .map((w) => ({
-      text: w.text,
-      startMs: atMs + Math.max(w.startMs, take.inMs) - take.inMs,
-      endMs: atMs + Math.min(w.endMs, take.outMs) - take.inMs,
-      // The feelings a conversation's notes gave it, which tint its caption.
-      ...(w.notes === undefined ? {} : { notes: w.notes }),
-    }))
-}
-
-/**
  * Who says a scene's words, as its caption's chip names them (PDIP2): its
  * `saidBy`, the owner's part when no speech model said it (as the
  * authorship mark counts it), the agent's otherwise; none when unnamed.
@@ -259,29 +233,6 @@ function speakerOf(
     name: shot.saidBy,
     whose: shot.speaker === undefined ? "owner" : "agent",
   }
-}
-
-/** A word that ends a sentence ends the speaker's line. */
-const SENTENCE_END = /[.?!]["')\]]*$/
-
-/**
- * Words as the speaker's lines (`@some-ui/burn-ins`' captions params): a
- * line ends with a sentence, and a caption never spans two.
- */
-function spokenLines(
-  words: ReadonlyArray<TimedWord>
-): ReadonlyArray<{ readonly words: ReadonlyArray<TimedWord> }> {
-  const lines: Array<{ words: Array<TimedWord> }> = []
-  let line: Array<TimedWord> = []
-  for (const word of words) {
-    line.push(word)
-    if (SENTENCE_END.test(word.text)) {
-      lines.push({ words: line })
-      line = []
-    }
-  }
-  if (line.length > 0) lines.push({ words: line })
-  return lines
 }
 
 const refused = (problems: ReadonlyArray<string>): Rendered => ({
@@ -714,7 +665,7 @@ function burnInRequests(
  * Each scene's captions, when the video asks for them (SFEED11): the words
  * heard in its take, in its own time, recorded on their own and laid over
  * the scene's segment, so no step holds more than one scene's frames. A
- * scene with nothing said has none.
+ * scene with nothing said, or whose words aren't captioned (C2965), has none.
  */
 function captionRequests(
   cutList: CutList,
@@ -726,9 +677,9 @@ function captionRequests(
   const asked = cutList.burnIns.find(isCaptions)
   if (!asked) return []
   return scenes.flatMap(({ shot, placed }, i) => {
-    const words = heardWords(shot)
+    const words = heardWords(shot.shot)
     const speaker = speakerOf(shot.shot)
-    if (words.length === 0) return []
+    if (words.length === 0 || shot.shot.captioned === false) return []
     const id = shot.shot.id
     return [
       {

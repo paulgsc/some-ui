@@ -1,0 +1,20 @@
+{
+  "id": "C2960",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/tests/record/conversation-script-schema.ts",
+    "some-ui:packages/video-render/src/cast-lines.ts",
+    "some-ui:apps/www/tests/record/conversation-script.ts",
+    "some-ui:docs/conversation-essays.md"
+  ],
+  "chose": "An episode recorded from a script may say what it is about, as one of the feeds' genres, and one that says nothing is a cards essay. The genre decides whether Mochi says the owner's own takes from behind a cover (C1674, C1675): only a sports episode (`playoff-delta`) has one, the tackling dummy. The recorder had drawn the dummy for every take since #3839, so a sports script from before this has to name its genre to keep it.",
+  "options": [
+    "the episode names its genre, a cards essay when it doesn't (chosen)",
+    "the genre required of every episode; rejected: every script already written would be refused, most of them for a field that changes nothing",
+    "the genre read from the script's words; rejected: a guess the author can't see"
+  ],
+  "gray": "C1675 says which genres have a cover, not how a scripted episode says which it is, nor what one that is silent gets.",
+  "undo": "Record a call that moves this one, and drop `genre` from the episode's schema.",
+  "refs": ["#3659", "#3839", "#4177"]
+}

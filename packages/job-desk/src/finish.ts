@@ -16,11 +16,10 @@ import { withdrawnIn } from "./step-work"
  * - an application a confirmation recorded (C2231), which can't be taken
  *   back on the phone.
  *
- * An outcome any decisions file's `withdrawals` names is left: I took it
- * back. A reply that waits and a step's settlement are never here.
+ * An outcome I took back (`withdrawals`), at any age, is left. A reply that waits and a step's settlement are never here.
  */
 export function finishWork(
-  input: Pick<OwedInput, "mail" | "decisions">
+  input: Pick<OwedInput, "mail" | "recorded">
 ): ReadonlyArray<string> {
   const withdrawn = withdrawnIn(input)
   return input.mail
@@ -49,10 +48,9 @@ export function finishWork(
 }
 
 /**
- * What `finish` stops with when one of its folders isn't there
- * (`requiredIn`, scripts/run-dir.mjs). It names the copy before the empty
- * folder: a `decisions/` made empty in place of step 2's files drops my
- * withdrawals, and step 7 would trash what I took back (JM1).
+ * What `finish` stops with when its `outcome/` isn't there (`requiredIn`,
+ * scripts/run-dir.mjs). It names the copy before the empty folder, so a
+ * misnamed one never reads as nothing to finish (JM1).
  */
 export function missingFolderProblem(path: string): string {
   return `${path} is missing: copy into it the files step 2 fetched for it (MAIL.md step 7), and create it empty only when step 2 fetched none`

@@ -339,10 +339,12 @@ export const SIDELINE_CAPTIONS = { lines: SIDELINE_SAMPLE }
 /**
  * The samples a design is shown with in place of its kind's, where the
  * kind's would hide what the design adds: the pause card (`sheet-v2`) on
- * the car-and-clock essay's steps. Only the preview page reads it; each
+ * the car-and-clock essay's steps, and the key phrase with no card's parts
+ * around it. Only the preview page reads it; each
  * kind's sample is still drawn in every design by the tests.
  */
 export const DESIGN_SAMPLES: Readonly<Record<string, BurnInData["params"]>> = {
+  "key-v1": { headline: "Healthy is not the same as working" },
   "sheet-v2": {
     kicker: "PAUSE HERE · A SAMPLE",
     title: "Save the phone's log",

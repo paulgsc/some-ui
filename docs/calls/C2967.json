@@ -1,0 +1,25 @@
+{
+  "id": "C2967",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-render/src/cast-reason.ts",
+    "some-ui:packages/ui/burn-ins/src/lib/geometry.ts",
+    "some-ui:packages/ui/burn-ins/src/lib/host.ts",
+    "some-ui:apps/www/tests/record/conversation-script-schema.ts",
+    "some-ui:apps/www/tests/record/conversation-script.ts"
+  ],
+  "chose": "Pointing uses what the cast already does: a beat's `lookAt` turns the eyes and lifts Tin Bird's wing toward a place (C1525), and its `target` raises Mochi's paw on a cue word. Both start on the word the script names, not before. The one who points is out of its bubble, whose edge would cut the wing off, but for Mochi in the water. A script's line gives the place, across the whole frame, and the word. Under a data card in the 16:9 the one who points stands at one end of the captions' band (which end is C2969's), in the `cast-cards` layout, so the card keeps its header and body whole; by a picture it stands in a corner C2100 cleared; in the 9:16 nobody points, since the place is the 16:9 frame's and a character there would stand on what it shows (seen in a render), so what is shown has the screen. Nobody stands beside a walk of the app, whose taps are already marked.",
+  "options": [
+    "a place across the frame, set on the line (chosen)",
+    "a card's row or node by its number; rejected: each card kind would need its own meaning, and a picture has none",
+    "draw an arrow or a ring on the card; rejected: the owner asked for the character to do it"
+  ],
+  "gray": "Where a character stands to point at a card is seen by the owner and no check settles it.",
+  "undo": "Record a call that moves this one, drop `point` from the script's schema and `cast-cards` from the layouts.",
+  "refs": [
+    "#2980",
+    "#4177",
+    "#4236"
+  ]
+}
