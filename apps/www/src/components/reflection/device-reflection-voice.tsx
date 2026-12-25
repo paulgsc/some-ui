@@ -7,7 +7,7 @@
  */
 import type { JSX } from "react"
 import { useEffect, useState, useSyncExternalStore } from "react"
-import { Notice, TakeItem, useTakePattern } from "@some-ui/shared"
+import { TakeItem, useTakePattern } from "@some-ui/shared"
 import { takeItemView } from "@some-ui/voice-capture"
 
 import type { ReflectionTakes } from "@/lib/reflection-voice"
@@ -29,30 +29,19 @@ export const ReflectionTakeList = ({
   const { pattern } = voice
   const taken = useTakePattern(pattern)
   const takes = useSyncExternalStore(voice.subscribe, voice.getSnapshot)
-  const refused = useSyncExternalStore(voice.subscribe, voice.refused)
   useEffect(() => (): void => pattern.leave(), [pattern])
   const view = takeItemView(taken, takes, sessionId, pattern.options)
   return (
-    <>
-      <TakeItem
-        // A Redo the phone half-stored replaces the pattern's line, which
-        // would say it was kept; a refused Let go the pattern unsays itself.
-        view={refused === null ? view : { ...view, said: null }}
-        words={REFLECTION_TAKE_WORDS}
-        // Its words name Reflections, where letting some go makes room (KEY1).
-        fullPage="reflections"
-        label="Spoken reflections"
-        onTap={() => voice.tap(atMs, view.supersedes)}
-        onPlay={pattern.play}
-        onRedo={(id) => voice.tap(atMs, id)}
-        onLetGo={pattern.letGo}
-      />
-      {refused !== null && (
-        <Notice key={refused} tone="danger" dismissible>
-          {refused}
-        </Notice>
-      )}
-    </>
+    <TakeItem
+      view={view}
+      words={REFLECTION_TAKE_WORDS}
+      fullPage="reflections"
+      label="Spoken reflections"
+      onTap={() => voice.tap(atMs, view.supersedes)}
+      onPlay={pattern.play}
+      onRedo={(id) => voice.tap(atMs, id)}
+      onLetGo={pattern.letGo}
+    />
   )
 }
 

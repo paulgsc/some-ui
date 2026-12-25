@@ -56,6 +56,7 @@ import {
 } from "./plan"
 import type { Loudness } from "./plan"
 import type { Ports } from "./render"
+import { normalized } from "./stream-scan"
 import { SAMPLE_RATE, wavOf } from "./synth"
 import { samplesOf } from "./wav"
 
@@ -655,10 +656,6 @@ export function spanOf(
       }
 }
 
-/** A word as compared: its letters and digits, lower case. */
-const bare = (text: string): string =>
-  text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "")
-
 /**
  * Whether `meant` is what `span` says, by the transcript's loose times
  * (TAKE1): the words whose middles lie well inside the span are said in it,
@@ -675,7 +672,7 @@ function saysWithin(
   slack: number
 ): boolean {
   const placed = words.map((w) => ({
-    text: bare(w.text),
+    text: normalized(w.text),
     middle: (w.startMs + w.endMs) / 2,
   }))
   const near = (edge: number, middle: number): boolean =>
@@ -751,9 +748,9 @@ export function spanProblems(
       )
   }
   const said = spanWords(words, span)
-    .map((w) => bare(w.text))
+    .map((w) => normalized(w.text))
     .filter(Boolean)
-  const meant = turn.text.split(/\s+/).map(bare).filter(Boolean)
+  const meant = turn.text.split(/\s+/).map(normalized).filter(Boolean)
   if (!saysWithin(meant, words, span, policy.transcriptErrorMs))
     problems.push(
       `${turn.id}: its span says "${said.join(" ")}", and the turn "${meant.join(" ")}"`

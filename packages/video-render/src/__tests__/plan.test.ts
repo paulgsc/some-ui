@@ -1,6 +1,7 @@
 import {
   BT709,
   duckExpr,
+  panExpr,
   planAssembly,
   planBed,
   planJoin,
@@ -245,6 +246,105 @@ describe("planAssembly", () => {
   })
 })
 
+/** How deep an expression's brackets nest. */
+function depthOf(expr: string): number {
+  let deep = 0
+  let deepest = 0
+  for (const c of expr) {
+    if (c === "(") deepest = Math.max(deepest, ++deep)
+    if (c === ")") deep--
+  }
+  return deepest
+}
+
+/** What ffmpeg reads one of our expressions as, at a time in seconds. */
+function readAt(expr: string): (t: number) => number {
+  let at = 0
+  let t = 0
+  const need = (token: string): void => {
+    if (!eat(token))
+      throw new Error(
+        `no ${token} at ${String(at)}: ${expr.slice(at, at + 40)}`
+      )
+  }
+  const eat = (token: string): boolean => {
+    if (!expr.startsWith(token, at)) return false
+    at += token.length
+    return true
+  }
+  const terms = (): number => {
+    let sum = factors()
+    for (;;) {
+      if (eat("+")) sum += factors()
+      else if (eat("-")) sum -= factors()
+      else return sum
+    }
+  }
+  const factors = (): number => {
+    let product = value()
+    for (;;) {
+      if (eat("*")) product *= value()
+      else if (eat("/")) product /= value()
+      else return product
+    }
+  }
+  const value = (): number => {
+    if (eat("max(")) return two(Math.max)
+    if (eat("min(")) return two(Math.min)
+    if (eat("clip(")) {
+      const [x, low, high] = three()
+      return Math.min(Math.max(x, low), high)
+    }
+    if (eat("if(")) {
+      const [when, then, or] = three()
+      return when === 0 ? or : then
+    }
+    if (eat("lt(")) return two((a, b) => (a < b ? 1 : 0))
+    if (eat("cos(")) {
+      const x = terms()
+      need(")")
+      return Math.cos(x)
+    }
+    if (eat("PI")) return Math.PI
+    if (eat("-")) return -value()
+    if (eat("(")) {
+      const inner = terms()
+      need(")")
+      return inner
+    }
+    if (eat("t")) return t
+    const digits = /^[\d.]+/.exec(expr.slice(at, at + 16))?.[0] ?? ""
+    const read = Number(digits)
+    if (digits === "" || Number.isNaN(read))
+      throw new Error(`no number at ${String(at)}: ${expr.slice(at, at + 40)}`)
+    at += digits.length
+    return read
+  }
+  const two = (pick: (a: number, b: number) => number): number => {
+    const a = terms()
+    need(",")
+    const b = terms()
+    need(")")
+    return pick(a, b)
+  }
+  const three = (): readonly [number, number, number] => {
+    const a = terms()
+    need(",")
+    const b = terms()
+    need(",")
+    const c = terms()
+    need(")")
+    return [a, b, c]
+  }
+  return (seconds) => {
+    at = 0
+    t = seconds
+    const read = terms()
+    if (at !== expr.length) throw new Error(`unread: ${expr.slice(at)}`)
+    return read
+  }
+}
+
 describe("the sound", () => {
   const take = { file: "voice/a.wav", inMs: 0, outMs: 1000, atMs: 2000 }
 
@@ -255,6 +355,27 @@ describe("the sound", () => {
     )
     expect(duckExpr([], -10)).toBe("1")
   })
+
+  it.each([1, 2, 3, 12, 98, 640])(
+    "BDK1: lowers it under every one of %i lines, in an expression ffmpeg can read",
+    (count) => {
+      const takes = Array.from({ length: count }, (_, i) => ({
+        ...take,
+        atMs: 2000 + i * 3000,
+      }))
+      const expr = duckExpr(takes, -10)
+      // Three for a line's own ramps, one for each halving of the lines.
+      expect(depthOf(expr)).toBeLessThanOrEqual(3 + Math.ceil(Math.log2(count)))
+
+      const under = 10 ** (-10 / 20)
+      const gain = readAt(expr)
+      for (const { atMs } of takes) {
+        expect(gain(atMs / 1000 + 0.5)).toBeCloseTo(under, 5)
+        expect(gain(atMs / 1000 + 1.9)).toBeCloseTo(1, 5)
+        expect(gain(atMs / 1000 - 0.1)).toBeCloseTo((1 + under) / 2, 5)
+      }
+    }
+  )
 
   it.each(["under-voice", "up-between-lines"] as const)(
     "makes the bed for %s from one input",
@@ -351,4 +472,27 @@ describe("readLoudness", () => {
     expect(readLoudness(stderr)?.input_i).toBe("-23.10")
     expect(readLoudness("no json here")).toBeNull()
   })
+})
+
+describe("a pan", () => {
+  it.each([1, 2, 3, 4, 7, 98, 640])(
+    "BDK1: eases to every one of %i keys, in an expression ffmpeg can read",
+    (count) => {
+      const keys = Array.from(
+        { length: count },
+        (_, i) => [500 + i * 1000, (i * 37) % 200] as const
+      )
+      const expr = panExpr(keys, (y) => y * 2)
+      // Four for a step's own easing, one for each halving of the keys.
+      expect(depthOf(expr)).toBeLessThanOrEqual(4 + Math.ceil(Math.log2(count)))
+      const top = readAt(expr)
+      expect(top(0)).toBe(0)
+      expect(top(count + 1)).toBe((((count - 1) * 37) % 200) * 2)
+      keys.forEach(([ms, y], i) => {
+        expect(top(ms / 1000)).toBeCloseTo(y * 2, 5)
+        const next = keys[i + 1]
+        if (next) expect(top(ms / 1000 + 0.5)).toBeCloseTo(y + next[1], 5)
+      })
+    }
+  )
 })

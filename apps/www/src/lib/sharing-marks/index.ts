@@ -5,8 +5,8 @@
  * (`components/sharing-marks`), which no two states of a lane share
  * (`lib/home-link/__tests__/words.test.ts`, the glyph's own test).
  *
- * It sits outside `lib/home-link`, which only the screens LA8 names may
- * import, as `lib/journey` does: these are words and pictures, and reach
+ * It sits outside `lib/home-link`, which is the phone's alone
+ * (`build.paths.ts`), as `lib/journey` does: these are words and pictures, and reach
  * nothing, so the status page can draw them too. `laneView` decides which
  * mark a lane shows.
  */

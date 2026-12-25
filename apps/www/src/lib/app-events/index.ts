@@ -35,6 +35,7 @@ import {
   PIPELINES,
   setEngagementSink,
 } from "@some-ui/engagement"
+import { reportNotKept } from "@some-ui/intent-kit"
 import type { TakeOutcome } from "@some-ui/voice-capture"
 import { setTakeOutcomes } from "@some-ui/voice-capture"
 
@@ -94,6 +95,7 @@ export const TAKE_WENT = {
   "blocked-unsupported": "failed",
   "blocked-busy": "failed",
   "blocked-elsewhere": "stopped",
+  "blocked-full": "failed",
   "blocked-failed": "failed",
 } as const satisfies Record<string, Went>
 
@@ -187,11 +189,16 @@ export function subscribeAppEvents(listener: () => void): () => void {
   }
 }
 
-/** Keeps `event` to wait for home; false when full or storage refuses. */
+/**
+ * Keeps `event` to wait for home; false when full, which Settings › Status
+ * says (`STATUS_LIMITS.appEvents`), or when storage refuses, which is told.
+ */
 export function keepAppEvent(event: AppEvent): boolean {
   if (appEventsWaiting().length >= APP_EVENTS_WAITING) return false
-  if (waiting.put(event, (other) => other.id === event.id) === "unwritable")
+  if (waiting.put(event, (other) => other.id === event.id) === "unwritable") {
+    reportNotKept("usage")
     return false
+  }
   changed()
   return true
 }

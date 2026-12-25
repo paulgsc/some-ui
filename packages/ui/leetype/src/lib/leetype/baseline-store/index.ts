@@ -6,6 +6,7 @@ import {
   removeRecord,
   writeKept,
 } from "@some-ui/core-utils"
+import { reportNotKept } from "@some-ui/intent-kit"
 import { z } from "zod"
 
 /**
@@ -129,15 +130,17 @@ export function loadBaseline(): Baseline | null {
 
 /**
  * Quota exceeded, storage disabled, or a payload that could not be copied
- * aside: nothing is written, and a permanent cold start is playable.
+ * aside: nothing is written, which the person is told once, and a permanent
+ * cold start is playable.
  */
 export function saveBaseline(baseline: Baseline): void {
-  writeKept(
+  const kept = writeKept(
     localStorageOrNull(),
     STORAGE_KEY,
     { version: SCHEMA_VERSION, baseline },
     readPayload
   )
+  if (!kept) reportNotKept("typingSpeed")
 }
 
 /** Throw the sample away and warm up again. */

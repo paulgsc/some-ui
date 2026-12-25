@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 
-import type { BlobShelf, HomeHolds } from "@some-ui/voice-capture"
+import type { TakeShelf, HomeHolds } from "@some-ui/voice-capture"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { memorySaving, memoryShelf } from "@some-ui/voice-capture/testing"
@@ -14,7 +14,7 @@ import {
 } from "@/lib/leetype-takes"
 
 /** The takes' audio, in memory: jsdom has no IndexedDB. */
-let shelf: BlobShelf
+let shelf: TakeShelf
 /** The port and export over a desk on that shelf, made anew for each test. */
 let spoken: ReturnType<typeof spokenTakesOn>
 
@@ -36,15 +36,15 @@ beforeEach(() => {
 })
 
 describe("phoneSpokenTakes", () => {
-  it("keeps each answer's note for the export", async () => {
+  it("keeps each answer's note for the export", () => {
     spoken.phoneSpokenTakes().note(NOTE)
-    const { notes } = await spoken.leetypeTakesForExport()
+    const { notes } = spoken.leetypeTakesForExport()
     expect(notes).toEqual([
       expect.objectContaining({ ...NOTE, id: expect.any(String) }),
     ])
   })
 
-  it("refuses a note past forty while home holds none, and says it is full, evicting none", async () => {
+  it("refuses a note past forty while home holds none, and says it is full, evicting none", () => {
     const takes = spoken.phoneSpokenTakes()
     for (let index = 0; index < 40; index++) {
       takes.note({ ...NOTE, typed: String(index) })
@@ -54,13 +54,13 @@ describe("phoneSpokenTakes", () => {
       noNoteRoom: "untilHome",
     })
     takes.note({ ...NOTE, typed: "one too many" })
-    const { notes } = await spoken.leetypeTakesForExport()
+    const { notes } = spoken.leetypeTakesForExport()
     expect(notes).toHaveLength(40)
     expect(notes.map(({ typed }) => typed)).not.toContain("one too many")
     expect(notes.map(({ typed }) => typed)).toContain("0")
   })
 
-  it("makes room past forty by letting go the oldest note home holds, and only one it holds (HF5)", async () => {
+  it("makes room past forty by letting go the oldest note home holds, and only one it holds (HF5)", () => {
     const takes = spoken.phoneSpokenTakes()
     const now = vi.spyOn(Date, "now")
     for (let index = 0; index < 40; index++) {
@@ -68,7 +68,7 @@ describe("phoneSpokenTakes", () => {
       takes.note({ ...NOTE, typed: String(index) })
     }
     now.mockRestore()
-    const before = (await spoken.leetypeTakesForExport()).notes
+    const before = spoken.leetypeTakesForExport().notes
     const home = new Set(
       before
         .filter(({ typed }) => typed === "3" || typed === "7")
@@ -81,9 +81,7 @@ describe("phoneSpokenTakes", () => {
     )
     expect(takes.getSnapshot()).toMatchObject({ noNoteRoom: null })
     expect(takes.note({ ...NOTE, typed: "forty-one" })).toBe(true)
-    const typed = (await spoken.leetypeTakesForExport()).notes.map(
-      ({ typed: t }) => t
-    )
+    const typed = spoken.leetypeTakesForExport().notes.map(({ typed: t }) => t)
     expect(typed).toHaveLength(40)
     expect(typed).toContain("forty-one")
     expect(typed).not.toContain("3")
@@ -91,7 +89,7 @@ describe("phoneSpokenTakes", () => {
     expect(typed).toContain("0")
   })
 
-  it("says it is checking while the phone doesn't know what home holds, and lets none go (PO1, #4198)", async () => {
+  it("says it is checking while the phone doesn't know what home holds, and lets none go (PO1, #4198)", () => {
     leetypeNotesAtHome(() => (): HomeHolds => "unread")
     const takes = spoken.phoneSpokenTakes()
     for (let index = 0; index < 40; index++) {
@@ -102,7 +100,7 @@ describe("phoneSpokenTakes", () => {
       noNoteRoom: "checking",
     })
     expect(takes.note({ ...NOTE, typed: "one too many" })).toBe(false)
-    const { notes } = await spoken.leetypeTakesForExport()
+    const { notes } = spoken.leetypeTakesForExport()
     expect(notes.map(({ typed }) => typed)).toContain("0")
     leetypeNotesAtHome(() => (): HomeHolds => "held")
     expect(takes.getSnapshot()).toMatchObject({ noRoom: null })
@@ -164,10 +162,9 @@ describe("leetypeTakesForExport", () => {
     await shelf.put("aside", new Blob(["opus"]))
     spoken.phoneSpokenTakes().note({ ...NOTE, take: "aside", typed: null })
     spoken.phoneSpokenTakes().note({ ...NOTE, take: "kept", typed: null })
-    const { notes, takes } = await spoken.leetypeTakesForExport()
-    expect(
-      takes.map(({ take, audio, read }) => [take.id, audio !== null, read])
-    ).toEqual([["kept", true, true]])
+    const { notes, takes } = spoken.leetypeTakesForExport()
+    expect(takes.map(({ take }) => take.id)).toEqual(["kept"])
+    expect(await takes[0]?.audio()).not.toBeNull()
     expect(notes.map(({ take }) => take)).toEqual(["kept"])
   })
 })

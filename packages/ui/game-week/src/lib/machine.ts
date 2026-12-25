@@ -76,7 +76,7 @@ import type {
 } from "./feed"
 import type { ModeId } from "./modes"
 import { BITE_LIMITS, MODE_RULES, pregameFrom } from "./modes"
-import type { Prefs, StoredBite } from "./ports"
+import type { BiteKept, Prefs, StoredBite } from "./ports"
 import { NO_BITES } from "./ports"
 import type { Quiet } from "./quiet"
 import { hear, NOT_HEARD, quietEnough } from "./quiet"
@@ -462,29 +462,47 @@ function takeOf(state: GameWeekState): TakeKitView {
   return takeKitView(state.takes.kit, BITE_LIMITS)
 }
 
-/** A bite the store keeps, as a take of the pattern. */
-function asPatternTake(bite: StoredBite): PatternTake {
+/** Where the store alone says a bite is: on home once stamped, else here on its way. */
+const asStored = ({ homeSince }: StoredBite): BiteKept =>
+  homeSince === undefined
+    ? { kept: { place: "going" }, here: true }
+    : { kept: { place: "home", since: null }, here: false }
+
+/** Where a bite is kept, and whether its sound has left this phone. */
+function keptOf(
+  { homeSince }: StoredBite,
+  { kept, here }: BiteKept
+): Pick<PatternTake, "kept" | "away" | "soundless"> {
+  const said =
+    kept.place === "home" && homeSince !== undefined
+      ? { ...kept, since: new Date(homeSince).toISOString() }
+      : kept
+  if (here === null) return { kept: { place: "unknown" } }
+  if (here) return { kept: said }
+  // Never on home, nor here: its recording is on neither.
+  const lost = homeSince === undefined && kept.place !== "home"
   return {
-    id: bite.id,
-    answers: BITE_ITEM,
-    durationMs: bite.durationMs,
-    recordedAt: bite.at,
-    standing: "current",
-    kept:
-      bite.homeSince === undefined
-        ? // On this phone, waiting there until home holds it.
-          { place: "going" }
-        : { place: "home", since: new Date(bite.homeSince).toISOString() },
+    kept: said,
+    away: true,
+    ...(lost ? { soundless: true as const } : {}),
   }
 }
+
+/** A bite the store keeps, as a take of the pattern. */
+const asPatternTake = (bite: StoredBite, said: BiteKept): PatternTake => ({
+  id: bite.id,
+  answers: BITE_ITEM,
+  durationMs: bite.durationMs,
+  recordedAt: bite.at,
+  standing: "current",
+  ...keptOf(bite, said),
+})
 
 /** One of the game's bites under the recorder: its row, and what it was about. */
 export type RecentBite = {
   readonly row: TakeRowView
   /** The clock it was said at, its scenario and unit, in the person's words. */
   readonly about: string
-  /** Its sound couldn't play here: the take pattern's one line about it. */
-  readonly unplayable: boolean
 }
 
 /**
@@ -494,7 +512,11 @@ export type RecentBite = {
  * holds a bite's sound once it holds the bite, and the phone lets it go then,
  * so a bite on home has nothing to play here.
  */
-export function biteView(state: GameWeekState): {
+export function biteView(
+  state: GameWeekState,
+  /** Where each is kept (`BitesKeptPort`); absent, as the store says alone. */
+  kept?: ((id: string) => BiteKept) | undefined
+): {
   readonly button: TakeButtonView
   readonly recent: ReadonlyArray<RecentBite>
 } {
@@ -508,7 +530,9 @@ export function biteView(state: GameWeekState): {
   const snapshot = takePatternSnapshot(state.takes, BITE_TAKES)
   const view = takeItemView(
     snapshot,
-    recent.map(asPatternTake),
+    recent.map((each) =>
+      asPatternTake(each, kept === undefined ? asStored(each) : kept(each.id))
+    ),
     BITE_ITEM,
     BITE_TAKES
   )
@@ -516,9 +540,8 @@ export function biteView(state: GameWeekState): {
   return {
     button: view.button,
     recent: view.current.map((row) => ({
-      row: { ...row, canPlay: row.canPlay && row.take.kept?.place !== "home" },
+      row: { ...row, canPlay: row.canPlay && row.take.away !== true },
       about: about.get(row.take.id) ?? "",
-      unplayable: snapshot.unplayable === row.take.id,
     })),
   }
 }

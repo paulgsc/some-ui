@@ -4,7 +4,10 @@
  * caption, its lines as drawn, its words as said (no theme's capitals).
  */
 
-import type { Caption } from "./timing"
+import { geometryOf, type FrameSize } from "@burn-ins/lib/geometry"
+
+import { sizedFor, THEMES } from "./theme"
+import { captionsFor, type Caption, type SpokenLine } from "./timing"
 
 const pad = (n: number, width: number): string => String(n).padStart(width, "0")
 
@@ -28,4 +31,13 @@ export function toSrt(captions: ReadonlyArray<Caption>): string {
     )
     .map((entry) => `${entry}\n`)
     .join("\n")
+}
+
+/** A whole video's subtitle file, its lines grouped as a conversation essay's captions are. */
+export function subtitles(
+  lines: ReadonlyArray<SpokenLine>,
+  frame: FrameSize
+): string {
+  const g = geometryOf(frame)
+  return toSrt(captionsFor(lines, sizedFor(THEMES.sideline, g), g))
 }

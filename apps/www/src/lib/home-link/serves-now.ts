@@ -8,12 +8,14 @@ import { SERVER_CONTRACT_EPOCH } from "@some-ui/server-routes"
 
 import { askCompat } from "./compat-read"
 import { LINK_CLOCK } from "./index"
+import { heardHomeVersion } from "./refused-again"
 import type { ServesRun } from "./serves"
 import { createServes } from "./serves"
 import type { Serves } from "./serves-model"
 
 let serves: ServesRun | null = null
 const listeners = new Set<() => void>()
+const versionListeners = new Set<(version: string) => void>()
 
 /** The ask, made once. */
 export function servesRun(): ServesRun {
@@ -21,6 +23,10 @@ export function servesRun(): ServesRun {
     serves = createServes({
       read: () => askCompat(SERVER_CONTRACT_EPOCH),
       now: LINK_CLOCK.now,
+      heard: (version) => {
+        heardHomeVersion(version)
+        for (const listener of versionListeners) listener(version)
+      },
     })
     // Only what home says matters to a listener, never the ask's own steps.
     let said = serves.getSnapshot().serves
@@ -43,6 +49,17 @@ export function onServes(listener: () => void): () => void {
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
+  }
+}
+
+/**
+ * Calls `listener` with the version home says it runs, each time it says so
+ * (the voice lane tries again what another version refused, VO4). Never asks.
+ */
+export function onHomeVersion(listener: (version: string) => void): () => void {
+  versionListeners.add(listener)
+  return () => {
+    versionListeners.delete(listener)
   }
 }
 

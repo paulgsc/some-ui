@@ -1,4 +1,9 @@
-/** VP1: a test that names no limit has a minute, on either preset and in each config of its own. */
+/**
+ * VP1: a test that names no limit has a minute, on either preset and in each
+ * config of its own.
+ * TCU1 (apps/www/src/__tests__/unmounts.test.ts): on either preset, Testing
+ * Library unmounts what a test rendered.
+ */
 import { globSync, readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { expect, it } from "vitest"
@@ -13,9 +18,10 @@ it.each([
   ["defineNodeTest", defineNodeTest()],
   ["defineDomTest", defineDomTest()],
   ["defineDomTest with a setup", defineDomTest({ setupFiles: ["./x.ts"] })],
-])("%s gives every test a minute", (_name, config) => {
+])("%s gives every test a minute, and vitest's globals", (_name, config) => {
   expect(TEST_TIMEOUT_MS).toBe(60_000)
   expect(config.test?.testTimeout).toBe(TEST_TIMEOUT_MS)
+  expect(config.test?.globals).toBe(true)
 })
 
 /** Configs that name a limit of their own, under a minute. */

@@ -11,8 +11,10 @@
  * A `put` at the limit makes room by dropping the oldest, so it answers
  * `at-limit` (`Put`) from the write that fills the list on. The aim is that
  * each caller says so before the first one goes, or says why it never
- * reaches the limit (paulgsc/some-ui#2122, SM3); session stops, path counts
- * and shared marks don't yet. `limit` is at least 1.
+ * reaches the limit (paulgsc/some-ui#2122, SM3); shared marks don't yet. `limit` is at least 1.
+ *
+ * With `order`, the list is kept in it instead, and past `limit` its last
+ * goes, which may be the one just put.
  */
 import type { Kept } from "@some-ui/core-utils"
 import {
@@ -35,14 +37,17 @@ type Put = "kept" | "at-limit" | "unwritable"
 export function boundedList<T>(
   key: string,
   limit: number,
-  isItem: (value: unknown) => value is T
+  isItem: (value: unknown) => value is T,
+  order?: (a: T, b: T) => number
 ): {
   read: () => Array<T>
   /**
-   * Puts `item` first, replacing the one `same` matches, and rewrites the
-   * others with `others` in the same write, dropping the oldest past `limit`.
+   * Puts `item` first, replacing the one `same` matches, dropping the oldest
+   * past `limit`.
    */
-  put: (item: T, same: (other: T) => boolean, others?: (other: T) => T) => Put
+  put: (item: T, same: (other: T) => boolean) => Put
+  /** Writes `items`, as many as `limit`, in place of the list's. */
+  replace: (items: ReadonlyArray<T>) => boolean
   remove: (same: (other: T) => boolean) => boolean
   /** Rewrites each item in place, keeping the order. Says whether it stored. */
   update: (change: (item: T) => T) => boolean
@@ -53,21 +58,22 @@ export function boundedList<T>(
   const open = (): Kept<Array<T>> =>
     openKept(localStorageOrNull(), key, items, [])
   const write = (next: Array<T>): boolean =>
-    writeKept(localStorageOrNull(), key, next.slice(0, limit), items)
+    writeKept(
+      localStorageOrNull(),
+      key,
+      (order === undefined ? next : [...next].sort(order)).slice(0, limit),
+      items
+    )
   const change = (next: (kept: Array<T>) => Array<T>): boolean =>
     write(next(open().value))
   return {
     read: () => open().value,
-    put: (item, same, others = (other): T => other): Put => {
-      const next = [
-        item,
-        ...open()
-          .value.filter((x) => !same(x))
-          .map(others),
-      ]
+    put: (item, same): Put => {
+      const next = [item, ...open().value.filter((x) => !same(x))]
       if (!write(next)) return "unwritable"
       return next.length >= limit ? "at-limit" : "kept"
     },
+    replace: (next) => write([...next]),
     remove: (same) => change((kept) => kept.filter((x) => !same(x))),
     update: (each) => change((kept) => kept.map(each)),
   }

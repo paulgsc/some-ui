@@ -48,7 +48,7 @@ export const TURN_WORDS = {
     // Said of what was just tried, and it stays: whether home has the ones
     // before it may not be known yet, so it says nothing of it (PO1).
     takeFull:
-      "There's no room on this phone for another take just now. A take home has makes room for the next. Type it instead.",
+      "There's no room on this phone for another take just now. Sending takes home makes room. Type it instead.",
     takeNotKept: "Couldn't keep that take. Try again, or type it.",
   } satisfies Record<Extract<TurnNotice, string>, string>,
 } as const

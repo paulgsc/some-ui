@@ -32,6 +32,7 @@ import type {
   Take,
 } from "./recorder"
 import { RecordingError } from "./recorder"
+import { roomForTake } from "./room"
 
 export type TakeLimits = { readonly minMs: number; readonly maxMs: number }
 
@@ -165,6 +166,9 @@ export const OPEN_DEADLINE_MS = 60_000
 
 export const FINISH_DEADLINE_MS = 15_000
 
+/** What a take may run when its screen doesn't say: the longest most take. */
+const A_MINUTE_MS = 60_000
+
 /** How long `takeRunner` waits on the microphone; tests shorten it. */
 export type TakeDeadlines = {
   readonly openMs: number
@@ -219,6 +223,8 @@ export function takeRunner(
     /** Milliseconds since the epoch. */
     now: () => number
     tickMs: number
+    /** The longest the take may run, which the device must have room for (FP1). */
+    maxMs?: number | undefined
     /** Defaults `OPEN_DEADLINE_MS` and `FINISH_DEADLINE_MS`. */
     deadlines?: TakeDeadlines | undefined
     /** Defaults to the phone's one microphone, `phoneMicrophone`. */
@@ -269,6 +275,13 @@ export function takeRunner(
             port: MICROPHONE,
             deadlineMs: ports.deadlines?.openMs ?? OPEN_DEADLINE_MS,
             start: async (late) => {
+              // FP1: said before they speak, never after.
+              const room = roomForTake(ports.maxMs ?? A_MINUTE_MS)
+              if (room !== true) {
+                if (!(await room)) throw new RecordingError("full")
+                // Let go, or past its deadline, while the room was measured.
+                if (late.aborted) throw new RecordingError("failed")
+              }
               const opened = await ports.startRecording()
               // Opened after its deadline, or let go: nothing waits for it.
               if (late.aborted) opened.discard()

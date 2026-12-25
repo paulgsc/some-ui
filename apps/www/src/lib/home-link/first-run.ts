@@ -15,6 +15,7 @@
  *   record is gone and would read as never paired.
  */
 import { assertNever } from "@some-ui/core-utils"
+import { reportNotKept } from "@some-ui/intent-kit"
 
 import type { HomeLinkState } from "./model"
 import { remember, remembered } from "./remembered"
@@ -82,9 +83,12 @@ export function seenHere(): Seen {
     : ""
 }
 
-/** Keeps what this phone saw: "Not now" said, a pairing, or an unpair. */
+/**
+ * Keeps what the person answered: "Not now", or signing out; told when this
+ * phone wouldn't.
+ */
 export function rememberSeen(seen: Exclude<Seen, "">): void {
-  remember(SEEN_KEY, seen)
+  if (!remember(SEEN_KEY, seen)) reportNotKept("welcome")
 }
 
 /** What `state` says to remember of the pairing, if anything. */
@@ -117,7 +121,9 @@ export function watchPairing(link: {
 }): () => void {
   const keep = (): void => {
     const seen = pairingSeen(link.getSnapshot())
-    if (seen !== null && seenHere() !== seen) rememberSeen(seen)
+    // Ignored when refused: nobody chose it here, a paired phone isn't asked
+    // again, and each change of the link tries it again.
+    if (seen !== null && seenHere() !== seen) remember(SEEN_KEY, seen)
   }
   keep()
   return link.subscribe(keep)

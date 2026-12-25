@@ -46,8 +46,16 @@
  *   conversation and the drama do not follow it yet); Skip and seek move the
  *   clock by design, so "time played" is the clock's, not the wall's; a
  *   departure the app cannot see
- *   (a crash on screen) leaves no stop; a session the player never took over
- *   (a scheduled one, a finished one played again) keeps none.
+ *   (a crash on screen) leaves no stop.
+ * - A session the player never took over (a finished one played again, or a
+ *   scheduled one until its Play) keeps no stop, however it is stopped: the
+ *   app hidden and the player closing only pause it, and a glance plays on.
+ *   "keeps no stop" below holds it over each way to stop, on both surfaces;
+ *   `live-player.test.tsx` holds which session is taken over, and when.
+ * - Tolerance: a replay's stop kept before this held (C2823), open or ended,
+ *   is newer than the session's finish, so it reads as that session's own: set
+ *   back to paused or scheduled, the session offers it to pick up while it can
+ *   be, and is closed by it once.
  */
 
 import type { OrchestratorCommand, SceneConfig } from "@some-ui/types"
@@ -61,7 +69,13 @@ import {
   buildOrchestratorState,
   createEngineState,
 } from "@/lib/orchestrator/mock-orchestrator-engine"
-import { closedPatch, latestStop, PICK_UP_MS } from "@/lib/session-stop"
+import {
+  allPathCounts,
+  allStops,
+  closedPatch,
+  latestStop,
+  PICK_UP_MS,
+} from "@/lib/session-stop"
 import type { Release } from "@/lib/session-stop/playback"
 import { holdable, orchestratorPlayback } from "@/lib/session-stop/playback"
 import type { StopRuntime, Surface } from "@/lib/session-stop/runtime"
@@ -133,7 +147,7 @@ function pass(ms: number, counts: boolean): void {
 }
 
 /** `LivePlayer` mounting: its effects connect, then configure, then begin. */
-function open(): void {
+function open(begins = true): void {
   const held = holdable(orchestratorPlayback)
   const stops = createStopRuntime(
     SESSION,
@@ -150,7 +164,8 @@ function open(): void {
   })
   const disconnect = stops.connect(world.surface)
   void useOrchestratorStore.getState().configure(SCENES)
-  stops.begin()
+  if (begins) stops.begin()
+  else void useOrchestratorStore.getState().start()
   world.mount = { stops, disconnect, hold: held.hold, drawer: null }
 }
 
@@ -486,13 +501,8 @@ function closedAt(): number {
 
 type Leg = { route: Route; pausedFirst: boolean }
 
-/** Plays a session through `legs` and `ending`, checking SS1 at each step. */
-function sitting(
-  surface: Surface,
-  extended: boolean,
-  legs: ReadonlyArray<Leg>,
-  ending: Ending
-): void {
+/** An app just opened on `surface`, nothing played yet. */
+function start(surface: Surface): void {
   world = {
     surface,
     t: 0,
@@ -500,6 +510,16 @@ function sitting(
     played: 0,
     mount: null,
   }
+}
+
+/** Plays a session through `legs` and `ending`, checking SS1 at each step. */
+function sitting(
+  surface: Surface,
+  extended: boolean,
+  legs: ReadonlyArray<Leg>,
+  ending: Ending
+): void {
+  start(surface)
   localStorage.clear()
   open()
   expect(playing()).toBe(true)
@@ -588,13 +608,7 @@ describe("SS1: stop and resume keep the session's clock honest", () => {
   }
 
   it("on the desktop, a hidden tab plays on and counts, keeping no stop", () => {
-    world = {
-      surface: "desktop",
-      t: 0,
-      engine: createEngineState(),
-      played: 0,
-      mount: null,
-    }
+    start("desktop")
     open()
     pass(STRETCH, true)
     setVisibility("hidden")
@@ -604,5 +618,81 @@ describe("SS1: stop and resume keep the session's clock honest", () => {
     expect(latestStop(SESSION)).toBeNull()
     expect(elapsed()).toBe(world.played)
     expect(world.played).toBe(STRETCH + AWHILE)
+  })
+})
+
+describe("SS1: a session the player never took over keeps no stop", () => {
+  const LEAVES: ReadonlyArray<[string, ReadonlyArray<Surface>, () => void]> = [
+    ["Got to go", BOTH, (): void => stops().tap()],
+    ["the app hidden", PHONE, (): void => setVisibility("hidden")],
+    ["the screen closed", BOTH, (): void => close()],
+    ["the page gone", BOTH, (): void => pageTransition("pagehide", false)],
+  ]
+  for (const [name, surfaces, leave] of LEAVES)
+    for (const surface of surfaces)
+      it(`${name}, on the ${surface}`, () => {
+        start(surface)
+        open(false)
+        pass(STRETCH, true)
+        leave()
+        expect(allStops()).toEqual([])
+        expect(allPathCounts()).toEqual([])
+        expect(world.mount?.stops.getState().kind ?? "none").toBe("none")
+        // It never plays on unseen; a tap does nothing, and has no button.
+        expect(playing()).toBe(name === "Got to go")
+      })
+
+  it.each([
+    ["a glance plays on", GLANCE, true],
+    ["longer waits, paused, where it was", AWHILE, false],
+  ])("back after the app was hidden: %s", (_name, ms, plays) => {
+    start("phone")
+    open(false)
+    pass(STRETCH, true)
+    setVisibility("hidden")
+    away(ms)
+    setVisibility("visible")
+    expect(playing()).toBe(plays)
+    expect(elapsed()).toBe(STRETCH)
+    expect(allStops()).toEqual([])
+  })
+
+  it.each(BOTH)(
+    "the page back from the browser's cache at once, on the %s: plays on",
+    (surface) => {
+      start(surface)
+      open(false)
+      pass(STRETCH, true)
+      pageTransition("pagehide", true)
+      away(GLANCE)
+      pageTransition("pageshow", true)
+      expect(playing()).toBe(true)
+      expect(allStops()).toEqual([])
+    }
+  )
+
+  it("hidden behind the open drawer: still once back, and plays on as it closes", () => {
+    start("phone")
+    open(false)
+    pass(STRETCH, true)
+    openDrawer()
+    setVisibility("hidden")
+    away(GLANCE)
+    setVisibility("visible")
+    expect(playing()).toBe(false)
+    closeDrawer()
+    expect(playing()).toBe(true)
+    expect(allStops()).toEqual([])
+  })
+
+  it("leaves one the person paused paused, after a glance", () => {
+    start("phone")
+    open(false)
+    pass(STRETCH, true)
+    void useOrchestratorStore.getState().pause()
+    setVisibility("hidden")
+    away(GLANCE)
+    setVisibility("visible")
+    expect(playing()).toBe(false)
   })
 })

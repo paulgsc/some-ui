@@ -34,7 +34,8 @@ type TestPresetOptions = {
  * - **Family:** the machine (idle, or a CI runner running every package's
  *   tests at once); the workspace (each on `defineNodeTest`, each on
  *   `defineDomTest`, each on a config of its own); the test (one that runs
- *   git, a shell, ffmpeg or a browser, one that renders, or neither); and, for
+ *   git, a shell, ffmpeg or a browser, one that renders, or neither; one that
+ *   once named a limit and now names none); and, for
  *   video-palette, a process that never returns, each accent and each
  *   alignment to the chroma grid.
  * - **Proof:** `testTimeout` in both presets and in each config of its own
@@ -45,7 +46,8 @@ type TestPresetOptions = {
  *   video-palette.test.ts, which kills a hung one.
  * - **Tolerance:** a test slower than its limit, or a process of
  *   video-palette's past 5 s, fails; a hook, and a test or file that names a
- *   limit, keep their own; a real hang takes a minute to fail.
+ *   limit, keep their own, so a limit written to raise the old default now
+ *   lowers this one (#4002); a real hang takes a minute to fail.
  *   `packages/eslint` and `packages/some-styles` name 30 s.
  */
 export const TEST_TIMEOUT_MS = 60_000

@@ -14,6 +14,8 @@
 import type { BLOOM_STEPS, RustcRun } from "@rust-rounds/lib/formats"
 import { assertNever } from "@some-ui/core-utils"
 
+import type { LeftOut } from "@rust-rounds/lib/tutor-copy"
+import type { Missing } from "./played"
 import type { Title } from "./store"
 
 type Aim = (typeof BLOOM_STEPS)[number]
@@ -42,6 +44,18 @@ export const WORDS = {
   oneLineChanged: (line: number): string => `Line ${line} changed`,
   /** The card came up again, in a later turn. */
   playedBefore: "You've had this card before.",
+  /** Whether it did isn't known here (C2923): home hasn't said, or this phone has no room for its answer. */
+  playedNotKnown:
+    "This phone doesn't know whether you've had this card before.",
+  /** On the menu, in place of what is new, while this phone can't say. */
+  newNotKnown: {
+    unheard:
+      "This phone hasn't read from home which cards you've played, so it can't say which are new.",
+    "no-room":
+      "This phone has room for the cards you played last. What you played before them is on home, so it can't say which cards are new.",
+    elsewhere:
+      "Some of what you played is at a home this phone isn't paired with now, so it can't say which cards are new.",
+  } satisfies Readonly<Record<Exclude<Missing, "reading">, string>>,
   /** Next found no other card in this concept. */
   onlyCard: "The only card in this concept, again.",
   /** What the card on screen says of its voice note. */
@@ -55,7 +69,7 @@ export const WORDS = {
   // It stays until a note is kept, and home may hold notes this phone hasn't
   // read of yet, so it says nothing of whether home has them (PO1).
   noRoom:
-    "This phone has no room for another voice note just now. Notes home has make room here. Every card still plays.",
+    "This phone has no room for another voice note. Sending notes home makes room. Every card still plays.",
   earlierNote: "Your earlier note",
   playEarlier: "Play your earlier note",
   stopEarlier: "Stop",
@@ -97,6 +111,12 @@ export const WORDS = {
   errorOutput: "It printed to its error output",
   notKept: "This phone couldn't save what you did last. It's still on screen.",
   copyForTutor: "Copy for a tutor",
+  /** Under it, when home holds sittings this phone doesn't, or may (C2925, C2926). */
+  copyLeavesOut: {
+    some: "Some of what you played is at home and not on this phone, so it isn't in the copy.",
+    unknown:
+      "This phone can't tell just now whether home has more of what you played. If it does, that isn't in the copy.",
+  } satisfies Readonly<Record<Exclude<LeftOut, "none">, string>>,
   copying: "Copying…",
   copied: "Copied. Paste it into any chat, then paste the reply below.",
   copyFailed: "Couldn't copy. Select the text below instead.",

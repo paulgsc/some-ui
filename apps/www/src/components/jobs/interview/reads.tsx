@@ -2,8 +2,7 @@
  * Scripts, a section of its own (IW8, paulgsc/some-ui#3175): the week's
  * short scripts, the essay's opening first where the week has one (IW10),
  * each opening its own reading page, which counts down and records while
- * the script moves through the reading band (IW9). A read's take
- * waits on this phone until the week is sent.
+ * the script moves through the reading band (IW9).
  */
 import type { JSX } from "react"
 import { isOpening } from "@some-ui/interview-week"

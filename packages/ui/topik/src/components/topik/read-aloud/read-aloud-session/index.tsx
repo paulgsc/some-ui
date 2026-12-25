@@ -66,6 +66,8 @@ export type ReadAloudSessionProps = UseReadAloudOptions & {
     rows: Tally
     today: string
     kept: boolean
+    /** The rows as the clear is asked about, home's joined since among them. */
+    onAsk: () => Tally
     onClear: () => boolean
   }
   onExit: () => void
@@ -158,6 +160,10 @@ export const ReadAloudSession = ({
               size: tallySize(tally.rows),
               since,
               today: tally.today,
+              onAsk: (): { size: number; since: string | null } => {
+                const rows = tally.onAsk()
+                return { size: tallySize(rows), since: tallySince(rows) }
+              },
               onClear: tally.onClear,
             }
           }

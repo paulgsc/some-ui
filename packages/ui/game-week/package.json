@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@some-ui/core-utils": "workspace:*",
+    "@some-ui/intent-kit": "workspace:*",
     "@some-ui/game-scenarios": "workspace:*",
     "@some-ui/shared": "workspace:*",
     "@some-ui/soundbites": "workspace:*",

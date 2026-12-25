@@ -7,7 +7,7 @@
 import type { AphSettings, Entry } from "@aph/lib/model"
 import type { AphStore } from "@aph/lib/store"
 import { createAphStore } from "@aph/lib/store"
-import { EntrySchema, SettingsSchema } from "@aph/lib/stored"
+import { EntrySchema, HOME_KEY, SettingsSchema } from "@aph/lib/stored"
 import { exchangeWithHome, readFromHome } from "@aph/lib/sync"
 import type { HomeCall } from "@some-ui/core-utils"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
@@ -132,7 +132,7 @@ describe("an exchange with home", () => {
     ])
     expect(home.settings()).toEqual(SETTINGS)
     expect([...home.held.values()]).toEqual(ENTRIES)
-    expect(store.outbox()).toEqual({ settings: null, entries: [] })
+    expect(store.outbox()).toEqual({ settings: null, entries: [], by: null })
     expect(store.where()).toMatchObject({ pulled: true, unsent: 0 })
     expect(store.get().entries).toEqual(ENTRIES)
   })
@@ -152,13 +152,102 @@ describe("an exchange with home", () => {
     expect(home.requests).toEqual(["GET /aph"])
   })
 
+  it("sends a refused entry again once under each other version of home, till home takes it (RFA1)", async () => {
+    const storage = memoryStorage()
+    const open = (): AphStore =>
+      createAphStore({ settings: SETTINGS, entries: ENTRIES }, storage)
+    const store = open()
+    store.homeIs("43")
+    store.keepOnHome()
+    const old = fakeHome({ refuse: new Set(["b"]) })
+    const offered = async (from: AphStore, home = old): Promise<number> => {
+      home.requests.length = 0
+      await exchangeWithHome(from, home.send)
+      return home.requests.filter((asked) => asked.endsWith("/b")).length
+    }
+    expect(await offered(store)).toBe(1)
+    const edits = (): unknown => {
+      const where = store.where()
+      return where.kind === "home" ? where.edits : null
+    }
+    const before = edits()
+    store.homeIs("43")
+    expect(edits()).toBe(before)
+    expect(await offered(store)).toBe(0)
+    // The app closed between: the version that refused it is kept with it.
+    const again = open()
+    again.homeIs("43")
+    expect(await offered(again)).toBe(0)
+    store.homeIs("44")
+    // Whoever sends hears of it.
+    expect(edits()).not.toBe(before)
+    expect(store.where()).toMatchObject({ unsent: 1, refused: [] })
+    expect(await offered(store)).toBe(1)
+    expect(await offered(store)).toBe(0)
+    store.homeIs("45")
+    expect(await offered(store, fakeHome())).toBe(1)
+    expect(store.where()).toMatchObject({ unsent: 0, refused: [] })
+  })
+
+  it("counts as refused by no version one heard while the send went on (RFA1)", async () => {
+    const store = keptOnHome()
+    store.homeIs("43")
+    const old = fakeHome({ refuse: new Set(["b"]) })
+    const edits = (): unknown => {
+      const where = store.where()
+      return where.kind === "home" ? where.edits : null
+    }
+    const before = edits()
+    await exchangeWithHome(store, (method, path, body) => {
+      if (path.endsWith("/c")) store.homeIs("44")
+      return old.send(method, path, body)
+    })
+    expect(store.where()).toMatchObject({ unsent: 1, refused: [] })
+    expect(store.outbox()?.entries.map((e) => e.id)).toEqual(["b"])
+    // Whoever sends hears that it waits.
+    expect(edits()).not.toBe(before)
+  })
+
+  it("opens a record kept before it named a version, its refusals to go again (RFA1)", async () => {
+    const storage = memoryStorage()
+    const store = createAphStore(
+      { settings: SETTINGS, entries: ENTRIES },
+      storage
+    )
+    store.keepOnHome()
+    await exchangeWithHome(store, fakeHome({ refuse: new Set(["b"]) }).send)
+    const kept: unknown = JSON.parse(storage.getItem(HOME_KEY) ?? "{}")
+    const { refusedBy: _by, ...older } = Object(kept)
+    storage.setItem(HOME_KEY, JSON.stringify(older))
+    const opened = createAphStore({ settings: SETTINGS, entries: [] }, storage)
+    expect(opened.where()).toMatchObject({ unsent: 1, refused: [{ id: "b" }] })
+    opened.homeIs("43")
+    expect(opened.outbox()?.entries.map((e) => e.id)).toEqual(["b"])
+  })
+
+  it("counts a refused entry among the unsent, beside one still waiting (WOR1)", async () => {
+    const store = keptOnHome()
+    const home = fakeHome({
+      refuse: new Set(["b"]),
+      fail: (n) => (n === 3 ? new Stopped() : null),
+    })
+    await expect(exchangeWithHome(store, home.send)).rejects.toBeInstanceOf(
+      Stopped
+    )
+    expect(store.where()).toMatchObject({ unsent: 2, refused: [{ id: "b" }] })
+  })
+
   it("lets go of nothing when home does not answer", async () => {
     const store = keptOnHome()
     const home = fakeHome({ fail: () => new Error("no route to host") })
     await expect(exchangeWithHome(store, home.send)).rejects.toThrow(
       "no route to host"
     )
-    expect(store.outbox()).toEqual({ settings: SETTINGS, entries: ENTRIES })
+    expect(store.outbox()).toEqual({
+      settings: SETTINGS,
+      entries: ENTRIES,
+      by: null,
+    })
   })
 
   it("keeps what home confirmed before a stop, and the rest waiting", async () => {
@@ -167,10 +256,14 @@ describe("an exchange with home", () => {
     await expect(exchangeWithHome(store, home.send)).rejects.toBeInstanceOf(
       Stopped
     )
-    expect(store.outbox()).toEqual({ settings: null, entries: [ENTRIES[2]] })
+    expect(store.outbox()).toEqual({
+      settings: null,
+      entries: [ENTRIES[2]],
+      by: null,
+    })
   })
 
-  it("ends at the settings when home refuses them, sending no entry", async () => {
+  it("sends no entry when home refuses the settings, and still reads home's record (STEP1)", async () => {
     const store = keptOnHome()
     const home = fakeHome()
     const refusing: HomeCall = async (method, path, body) =>
@@ -186,7 +279,23 @@ describe("an exchange with home", () => {
       kind: "failed",
       why: "home refused the settings: checkpoints drops a checkpoint",
     })
-    expect(home.requests).toEqual([])
+    expect(home.requests).toEqual(["GET /aph"])
+    expect(store.outbox()?.entries).toEqual(ENTRIES)
+  })
+
+  it("STEP1: keeps the entries behind one home fails at, in order, and still reads home's record", async () => {
+    const store = keptOnHome()
+    const home = fakeHome()
+    const [first] = ENTRIES
+    const failing: HomeCall = (method, path, body) =>
+      path === `/aph/entries/${encodeURIComponent(first?.id ?? "")}`
+        ? Promise.resolve({ status: 500, body: "" })
+        : home.send(method, path, body)
+    expect(await exchangeWithHome(store, failing)).toEqual({
+      kind: "failed",
+      why: "an entry: home answered 500",
+    })
+    expect(home.requests).toEqual(["PUT /aph/settings", "GET /aph"])
     expect(store.outbox()?.entries).toEqual(ENTRIES)
   })
 
@@ -196,7 +305,11 @@ describe("an exchange with home", () => {
     expect(await exchangeWithHome(store, forgot)).toEqual({
       kind: "forgotten",
     })
-    expect(store.outbox()).toEqual({ settings: SETTINGS, entries: ENTRIES })
+    expect(store.outbox()).toEqual({
+      settings: SETTINGS,
+      entries: ENTRIES,
+      by: null,
+    })
   })
 
   it("sends nothing for a record kept on this phone", async () => {
@@ -318,7 +431,7 @@ describe("aph's read of home as its screens open (AR1)", () => {
     const store = keptOnHome()
     // An exchange empties the outbox; home's settings then change elsewhere.
     await exchangeWithHome(store, home.send)
-    expect(store.outbox()).toEqual({ settings: null, entries: [] })
+    expect(store.outbox()).toEqual({ settings: null, entries: [], by: null })
     const elsewhere = { ...SETTINGS, tolerance: 300 }
     await home.send("PUT", "/aph/settings", JSON.stringify(elsewhere))
     home.held.set("z", entry("z", "2026-09-16"))

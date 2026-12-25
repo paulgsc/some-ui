@@ -18,15 +18,18 @@ import { givesWay } from "@some-ui/core-utils"
 import type { Refresher } from "@/lib/pull-refresh/refreshers"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 
-import { COPY_KEYS } from "./copy-keys"
+import type { CountedKind } from "@/lib/phone-running/model"
+
+import { COPIES } from "./copy-keys"
 import { homeLink, LINK_CLOCK, pairing, useHomeLink } from "./index"
 import type { KeptState } from "./kept-model"
 import type { Kept, KeptPorts } from "./kept-runtime"
 import { createKept, laneExchange } from "./kept-runtime"
 import type { KeptRecord } from "./kept-watch"
 import { askKept, watchKept } from "./kept-watch"
+import { createLaneOrder } from "./lane-order"
 import type { HomeLinkState, Pairing } from "./model"
-import { drainStopping, homeBusy } from "./model"
+import { drainStopping, homeBusy, linkOpen } from "./model"
 import { homeRefresher } from "./pull"
 import { servesRefresher, watchServes } from "./serves"
 import type { Serves } from "./serves-model"
@@ -36,7 +39,7 @@ import type { LaneView } from "./words"
 import { laneView, WORDS } from "./words"
 
 // What else the phone keeps comes before its copies of home's (C2852).
-givesWay(Object.values(COPY_KEYS))
+givesWay(Object.values(COPIES).map(({ key }) => key))
 
 export type LaneId =
   | "practice"
@@ -47,17 +50,66 @@ export type LaneId =
   | "app-events"
   | "clock"
 
+/** A kind that can wait on this phone: of home's (`./kinds`), and the shop's hunches. */
+export type WaitingKind = CountedKind | "hunches"
+
+/**
+ * The kinds each lane sends (WOR1). A lane gives how many of each wait
+ * (`LaneKindCounts`), so one it sends and doesn't count doesn't compile; nor does
+ * one of home's kinds no lane here names (`EveryKindSent`). That the number is
+ * right is `__tests__/lane-counts.test.ts`'s. What is said of a record home has
+ * (a note set aside, a take moved between stations) is no kind, nor counted. What one asks its
+ * routine for goes by two: Practice's scenes, and Rust Rounds' asks.
+ */
+type LaneKinds = {
+  practice:
+    | "practiceSessions"
+    | "shelf"
+    | "korean"
+    | "leetype"
+    | "studioSittings"
+    | "studioFriction"
+    | "reflections"
+    | "prompts"
+    | "sessionNotes"
+    | "studyNotes"
+    | "hunches"
+  aph: "aph"
+  jobs: "jobs" | "interviewWeekSends"
+  voice: "voiceNotes" | "ideas" | "episodeNotes" | "studioVideos"
+  "rust-rounds":
+    | "rustRounds"
+    | "workSpans"
+    | "rustWeekSends"
+    | "roundLog"
+    | "prompts"
+    | "rustPastes"
+  "app-events": "appEvents"
+  clock: "clock"
+}
+
+type Every<All extends Named, Named> = [All, Named] extends [Named, All]
+  ? true
+  : never
+/** Every kind is a lane's, and every lane's a kind. */
+export const EveryKindSent: Every<WaitingKind, LaneKinds[LaneId]> = true
+
 /** What a lane's record holds of one kind, as the sheet names it. */
 export type LaneKind =
   | "sessions"
   | "shelf"
   | "reflections"
   | "prompts"
+  | "sessionNotes"
   | "aph"
   | "jobs"
+  | "jobFiles"
   | "voice"
   | "ideas"
   | "episodeNotes"
+  | "videos"
+  | "hunches"
+  | "workSpans"
   | "rounds"
   | "rustWeeks"
   | "interviewWeeks"
@@ -74,26 +126,61 @@ export type LaneCounts = {
   readonly refused: Readonly<Partial<Record<LaneKind, number>>>
   /** What home does not hold as it is now. */
   readonly waiting: number
-  /** Waiting changes that clash with home's record, so not shown (aph). */
+  /** Changes, waiting or refused, that clash with home's record, so not shown (aph). */
   readonly hidden: number
   /** Home's record has been read since the app opened (aph). */
   readonly pulled: boolean
 }
 
+/** `LaneCounts` of a lane that sends several kinds: how many of each wait. */
+export type LaneKindCounts<Id extends LaneId> = Omit<LaneCounts, "waiting"> & {
+  readonly waiting: Readonly<Record<LaneKinds[Id], number>>
+}
+
+/** Whether `Kind` is several: a lane of one kind gives its number alone. */
+type Several<Kind, Each = Kind> = Each extends Each
+  ? [Kind] extends [Each]
+    ? false
+    : true
+  : never
+
+/** `counts` with what waits added up. */
+export function laneTotals({
+  waiting,
+  ...counts
+}: ReturnType<Lane["useCounts"]>): LaneCounts {
+  return {
+    ...counts,
+    waiting:
+      typeof waiting === "number"
+        ? waiting
+        : Object.values(waiting).reduce((sum, n) => sum + n, 0),
+  }
+}
+
 /** What a record declares to be drained to home. */
-export type Lane = {
-  readonly id: LaneId
+export type LaneOf<Id extends LaneId> = {
+  readonly id: Id
   /** One exchange through `send`, under `pairing`. Throws what `send` throws. */
   readonly exchange: (
     send: HomeCall,
     at: { pairing: string }
   ) => Promise<HomeExchanged>
+  /**
+   * Whether it holds recordings home doesn't (RGF1): then its run goes before
+   * every other lane's, one under way included, which goes on after it.
+   */
+  readonly goesFirst?: () => boolean
   /** Moves when this phone changes what the lane would send. */
   readonly revision: () => number
   readonly subscribe: (listener: () => void) => () => void
   /** A hook: the sheet's counts, read while the lane's mark shows. */
-  readonly useCounts: () => LaneCounts
+  readonly useCounts: () => Several<LaneKinds[Id]> extends true
+    ? LaneKindCounts<Id>
+    : LaneCounts
 }
+
+export type Lane = { [Id in LaneId]: LaneOf<Id> }[LaneId]
 
 type Wired = {
   readonly record: KeptRecord
@@ -111,14 +198,21 @@ export function busyNow(): boolean {
 }
 
 /** How every run here reaches home: through the link's drain, one at a time. */
-const LINK_PORTS: Omit<KeptPorts, "exchange"> = {
-  keep: (run) => homeLink().drain(run),
+const LINK_PORTS: Omit<KeptPorts, "exchange" | "keep"> = {
   pairing: () => pairing(),
   homeBusy: busyNow,
   stopping: () => drainStopping(homeLink().getSnapshot()),
   inFront,
   now: LINK_CLOCK.now,
 }
+
+/** Which lane goes first (RGF1). */
+const order = createLaneOrder({
+  go: (run) => homeLink().drain(run),
+  goFirst: (run) => homeLink().drain(run, { first: true }),
+  open: () => linkOpen(homeLink().getSnapshot(), LINK_CLOCK.now()),
+  mayAsk: () => pairing().kind === "paired" && inFront(),
+})
 
 /** One runtime per lane per page load, over the first `lane` handed in. */
 function wire(lane: Lane): Wired {
@@ -128,6 +222,7 @@ function wire(lane: Lane): Wired {
     record: { revision: lane.revision, subscribe: lane.subscribe },
     sending: createKept({
       ...LINK_PORTS,
+      keep: order.keep(lane),
       exchange: laneExchange(lane, () => pairing()),
     }),
   }
@@ -135,20 +230,22 @@ function wire(lane: Lane): Wired {
   return made
 }
 
-/**
- * How draining `lane` to home is going, and, while mounted, its watch: the
- * runs asked for at the moments LA15 names.
- */
+/** Asks for `lane`'s runs at the moments LA15 names, in its order, until stopped. */
+export function watchLane(lane: Lane): () => void {
+  const { record, sending } = wire(lane)
+  const leave = order.watch(lane, sending)
+  const unwatch = watchKept(record, sending)
+  watched.add(sending)
+  return () => {
+    watched.delete(sending)
+    unwatch()
+    leave()
+  }
+}
+
+/** How draining `lane` to home is going, and, while mounted, its watch. */
 export function useLaneHome(lane: Lane): KeptState {
-  useEffect(() => {
-    const { record, sending } = wire(lane)
-    const unwatch = watchKept(record, sending)
-    watched.add(sending)
-    return (): void => {
-      watched.delete(sending)
-      unwatch()
-    }
-  }, [lane])
+  useEffect(() => watchLane(lane), [lane])
   return useLaneRun(lane)
 }
 
@@ -248,7 +345,7 @@ export function laneReading(
 export function useLaneView(lane: Lane): LaneReading {
   return laneReading(
     lane.id,
-    lane.useCounts(),
+    laneTotals(lane.useCounts()),
     useLaneRun(lane),
     useHomeLink(),
     useServes()

@@ -249,10 +249,10 @@ const PNPM: CacheFamily = {
   scope: "per-ref",
   keep: 1,
 }
-const NIX: CacheFamily = {
+const TOOL: CacheFamily = {
   kind: "cache",
-  label: "nix",
-  pattern: /^[0-9a-z]{32,52}\.(?:nar\.zstd|narinfo)-/,
+  label: "tool",
+  prefix: "tool-",
   scope: "shared",
   keep: 1,
 }
@@ -272,10 +272,10 @@ function cache(key: string, ref: string, createdAt: string): Cache {
 
 const MAIN = "refs/heads/main"
 const PR = "refs/pull/7/merge"
-const NAR = `${"a".repeat(52)}.nar.zstd`
+const BIN = "tool-x86_64-linux"
 
 function cachePlan(caches: Array<Cache>, liveRefs = [MAIN, PR]): Plan {
-  return plan(state([], [], caches, liveRefs), [], [PNPM, NIX, POOL])
+  return plan(state([], [], caches, liveRefs), [], [PNPM, TOOL, POOL])
 }
 
 describe("cache families", () => {
@@ -292,7 +292,7 @@ describe("cache families", () => {
     const gone = "refs/pull/3/merge"
     const caches = [
       cache("pnpm-Linux-aaa", gone, "2026-10-01"),
-      cache(`${NAR}-abcd`, gone, "2026-10-01"),
+      cache(`${BIN}-abcd`, gone, "2026-10-01"),
       cache("buildkit-blob-1-sha256:1", gone, "2026-10-01"),
     ]
     expect(cachePlan(caches).deletions.map((d) => d.reason)).toEqual([
@@ -303,9 +303,9 @@ describe("cache families", () => {
   })
 
   it("shared: keeps main's newest copy and drops every other", () => {
-    const mainCopy = cache(`${NAR}-aaaa`, MAIN, "2026-10-01")
-    const mainDup = cache(`${NAR}-bbbb`, MAIN, "2026-10-02")
-    const prCopy = cache(`${NAR}-cccc`, PR, "2026-10-03")
+    const mainCopy = cache(`${BIN}-aaaa`, MAIN, "2026-10-01")
+    const mainDup = cache(`${BIN}-bbbb`, MAIN, "2026-10-02")
+    const prCopy = cache(`${BIN}-cccc`, PR, "2026-10-03")
     const result = cachePlan([mainCopy, mainDup, prCopy])
     expect(new Set(result.deletions.map((d) => d.item))).toEqual(
       new Set([mainCopy, prCopy])
@@ -315,9 +315,9 @@ describe("cache families", () => {
 
   it("shared: without a main copy, each ref keeps its own newest", () => {
     const other = "refs/pull/8/merge"
-    const a = cache(`${NAR}-aaaa`, PR, "2026-10-01")
-    const b = cache(`${NAR}-bbbb`, PR, "2026-10-02")
-    const c = cache(`${NAR}-cccc`, other, "2026-10-01")
+    const a = cache(`${BIN}-aaaa`, PR, "2026-10-01")
+    const b = cache(`${BIN}-bbbb`, PR, "2026-10-02")
+    const c = cache(`${BIN}-cccc`, other, "2026-10-01")
     expect(
       cachePlan([a, b, c], [MAIN, PR, other]).deletions.map((d) => d.item)
     ).toEqual([a])
@@ -342,22 +342,20 @@ describe("cache families", () => {
     expect(cacheLineage("cargo-target-Linux-rust-abc")).toBe(
       "cargo-target-Linux-rust"
     )
-    expect(cacheLineage(`${NAR}-zgPN`)).toBe(NAR)
-    expect(cacheFamily("pnpm-Linux-1", [PNPM, NIX])).toBe(PNPM)
-    expect(cacheFamily(`${NAR}-zgPN`, [PNPM, NIX])).toBe(NIX)
-    expect(cacheFamily("buildkit-x", [PNPM, NIX])).toBeUndefined()
+    expect(cacheLineage(`${BIN}-zgPN`)).toBe(BIN)
+    expect(cacheFamily("pnpm-Linux-1", [PNPM, TOOL])).toBe(PNPM)
+    expect(cacheFamily(`${BIN}-zgPN`, [PNPM, TOOL])).toBe(TOOL)
+    expect(cacheFamily("buildkit-x", [PNPM, TOOL])).toBeUndefined()
   })
 
-  // The shape detsys-ts's cacheKey writes for nix-setup's two actions
+  // The shape detsys-ts's cacheKey writes for nix-setup's installer
   // (#3381); the ETag at the end is a stand-in.
-  it("declares the keys the Determinate Systems actions write", () => {
-    for (const key of [
-      "determinatesystem-nix-installer-x86_64-linux-1a2b3c",
-      "determinatesystem-magic-nix-cache-X64-Linux-4d5e6f",
-    ]) {
-      expect(cacheFamily(key, CACHE_FAMILIES)?.label).toBe(
-        "Determinate Systems binaries"
-      )
-    }
+  it("declares the key the Determinate Systems installer writes", () => {
+    expect(
+      cacheFamily(
+        "determinatesystem-nix-installer-x86_64-linux-1a2b3c",
+        CACHE_FAMILIES
+      )?.label
+    ).toBe("Determinate Systems binaries")
   })
 })

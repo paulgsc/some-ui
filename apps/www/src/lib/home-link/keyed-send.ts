@@ -14,10 +14,24 @@
  * - `404`: a home that keeps none of these yet, so every one waits, said to
  *   the native log once a launch, and the run goes on to what follows;
  * - `401`: home no longer knows this phone, and the run ends there;
- * - anything else ends the run, each record still waiting.
+ * - anything else leaves that record waiting, asked for last the next time,
+ *   and the others go (ITEM1, core-utils' `each-in-turn`).
  */
-import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
-import { isRecord, jsonOf, unexpectedAnswer } from "@some-ui/core-utils"
+import type {
+  HomeCall,
+  HomeExchanged,
+  ItemEnd,
+  Turns,
+} from "@some-ui/core-utils"
+import {
+  eachInTurn,
+  FORGOTTEN_HERE,
+  isRecord,
+  jsonOf,
+  PASSED,
+  unexpectedOf,
+  WENT,
+} from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
 /** How home answered for one record. */
@@ -29,8 +43,10 @@ type KeyedAnswer =
 
 /** How one kind of record goes home, and where its answers are kept. */
 export type KeyedSend<T> = {
-  /** What one is, for a run that ends on an answer it can't read. */
+  /** What one is, for an answer it can't read. */
   readonly what: string
+  /** Whose turn it is among them, kept for the page load (`createTurns(Infinity)`). */
+  readonly turns: Turns
   readonly path: (item: T) => string
   readonly body: (item: T) => string
   /** Whether a `200`'s body says home keeps `item` as sent. */
@@ -54,36 +70,40 @@ function notesNotHeld(body: string): ReadonlyArray<string> | null {
   )
 }
 
-/** Sends each of `items` in order, and says how the run ended. */
-export async function sendKeyed<T>(
+/** Sends each of `items` in order, those home failed at last, and says how the run ended. */
+export function sendKeyed<T>(
   items: ReadonlyArray<T>,
   how: KeyedSend<T>,
   send: HomeCall
 ): Promise<HomeExchanged> {
-  for (const item of items) {
-    const answer = await send("PUT", how.path(item), how.body(item))
-    if (answer.status === 200 && how.kept(answer.body, item)) {
-      how.answered(item, { kind: "held" })
-      continue
+  return eachInTurn(
+    how.turns,
+    items,
+    how.path,
+    async (item): Promise<ItemEnd> => {
+      const answer = await send("PUT", how.path(item), how.body(item))
+      if (answer.status === 200 && how.kept(answer.body, item)) {
+        how.answered(item, { kind: "held" })
+        return WENT
+      }
+      if (answer.status === 401) return FORGOTTEN_HERE
+      const notes = answer.status === 409 ? notesNotHeld(answer.body) : null
+      if (notes !== null) {
+        how.answered(item, { kind: "missing", notes })
+        return PASSED
+      }
+      if (answer.status === 409 || answer.status === 422) {
+        how.answered(item, { kind: "refused" })
+        how.untaken(item, answer.status)
+        return PASSED
+      }
+      if (answer.status === 404) {
+        how.untaken(item, answer.status)
+        return { kind: "ends", ended: { kind: "synced" } }
+      }
+      return unexpectedOf(how.what, answer.status)
     }
-    if (answer.status === 401) return { kind: "forgotten" }
-    const notes = answer.status === 409 ? notesNotHeld(answer.body) : null
-    if (notes !== null) {
-      how.answered(item, { kind: "missing", notes })
-      continue
-    }
-    if (answer.status === 409 || answer.status === 422) {
-      how.answered(item, { kind: "refused" })
-      how.untaken(item, answer.status)
-      continue
-    }
-    if (answer.status === 404) {
-      how.untaken(item, answer.status)
-      return { kind: "synced" }
-    }
-    return unexpectedAnswer(how.what, answer.status)
-  }
-  return { kind: "synced" }
+  )
 }
 
 /**

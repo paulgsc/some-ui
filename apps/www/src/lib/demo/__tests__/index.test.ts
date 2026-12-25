@@ -104,15 +104,13 @@ describe("the Rust Rounds sample", () => {
     expectMatches,
     INDEXING_01,
     INDEXING_01_RUNS,
-    LOG_SCHEMA,
+    NOTHING_PLAYED,
     lintRound,
     resolvePrograms,
   } = rustRounds
 
   it("is a round any tutor could have sent, which the phone plays clean", () => {
-    expect(
-      lintRound(BORROWING_01, { schema: LOG_SCHEMA, sessions: [] })
-    ).toEqual([])
+    expect(lintRound(BORROWING_01, NOTHING_PLAYED)).toEqual([])
     for (const card of BORROWING_01.cards) {
       if (card.kind === "refine") continue
       const run = BORROWING_01_RUNS[card.id]

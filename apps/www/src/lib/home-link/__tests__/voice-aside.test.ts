@@ -103,10 +103,13 @@ vi.mock("@/lib/session-reflection", () => ({
   },
 }))
 vi.mock("@/lib/reflection-voice", () => ({
-  isSaving: (): boolean => false,
-  onAudioSettled: () => (): void => undefined,
   reflectionAudio: (): unknown => ({ get: AUDIO }),
   reflectionNotesKept: (): void => undefined,
+  reflectionAudioFrom: (): void => undefined,
+  reflectionsLeaving: {
+    letGo: (): Promise<void> => Promise.resolve(),
+    letGoDeleted: (): Promise<void> => Promise.resolve(),
+  },
 }))
 vi.mock("@/lib/jobs", () => ({
   phoneJobs: (): unknown => ({
@@ -124,8 +127,11 @@ vi.mock("@/lib/soundbite-keeping", () => ({
             list: (): Promise<Array<Soundbite>> => Promise.resolve(fakes.bites),
             audio: AUDIO,
             subscribe: () => (): void => undefined,
+            letGoOnHome: (): Promise<void> => Promise.resolve(),
           },
           atHome: (): void => undefined,
+          keptWhere: (): void => undefined,
+          audioFrom: (): void => undefined,
         }
       : null,
   onSoundbitesKept: () => (): void => undefined,
@@ -156,24 +162,27 @@ vi.mock("@/lib/library-takes", () => ({
 }))
 vi.mock("@/lib/game-bites", () => ({
   phoneGameBites: (): unknown => ({
+    owed: (): Array<never> => [],
     ready: (): Array<never> => [],
     audio: AUDIO,
     subscribe: () => (): void => undefined,
-    letGo: (): void => undefined,
+    letGo: (): Promise<boolean> => Promise.resolve(true),
   }),
 }))
 vi.mock("@/lib/scene-voice", () => ({
   phoneSceneVoice: (): unknown => ({
     subscribe: () => (): void => undefined,
     // As the draft does: a note home holds leaves once out of the draft.
-    letGo: (holds: ReadonlySet<string>): void => {
+    letGo: (holds: ReadonlySet<string>): Promise<void> => {
       fakes.scene = fakes.scene.filter(
         (note) => !(holds.has(note.id) && note.standing !== undefined)
       )
+      return Promise.resolve()
     },
   }),
   sceneNotes: { read: (): Array<KeptSceneNote> => fakes.scene, audio: AUDIO },
   sceneNotesKept: (): void => undefined,
+  sceneNotesFrom: (): void => undefined,
 }))
 vi.mock("@some-ui/topik", () => ({}))
 vi.mock("@/lib/voice-home", () => ({

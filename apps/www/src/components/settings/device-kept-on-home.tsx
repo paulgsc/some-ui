@@ -11,8 +11,7 @@
  * reads how that is going (`useLaneView`).
  *
  * The status page's rows for the same records come from here too
- * (`useLaneRows`), each row the one `laneRow` makes: LA8 lets only the
- * modules on its allowlist read the lanes, and this is one.
+ * (`useLaneRows`), each row the one `laneRow` makes.
  */
 import type { JSX, ReactNode } from "react"
 import { Button, Label } from "@some-ui/shared"
@@ -190,8 +189,8 @@ const RefusedLine = ({ refusal }: { refusal: VoiceRefusal }): JSX.Element => {
   return (
     <RecordingsRoute
       view={{
-        filter: null,
-        picks: { kind: note.of, ...(among ? { place: "refused" } : {}) },
+        filter: among ? "refused" : null,
+        picks: { kind: note.of },
       }}
       className="flex min-h-11 min-w-0 items-center underline underline-offset-2"
     >
@@ -201,7 +200,7 @@ const RefusedLine = ({ refusal }: { refusal: VoiceRefusal }): JSX.Element => {
 }
 
 /**
- * Each voice note home will never take, why, and Try again where trying
+ * Each voice note home didn't take, why, and Try again where trying
  * again can change the answer (GWB23). Nothing here deletes: a note home
  * never held is deleted where it was recorded.
  */

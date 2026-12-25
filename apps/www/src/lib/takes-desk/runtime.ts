@@ -5,12 +5,12 @@
  * records how each take ended. The desks on the take pattern (`./pattern`)
  * share its bounds (`makesRoom`, `noRoomFor`, `takeAtHome`).
  *
- * - **Bounded on its own, an offline set, and nothing evicted before home
- *   holds it** (HF5, #2180). At most `limits.max` takes, each at most
- *   `limits.maxMs`. At the most a new take makes room by letting go the
- *   oldest take home holds (`atHome`); with none held it is refused and
- *   `noRoom` says so. Takes leave otherwise only by `letGo`, which
- *   `takesDesk`'s sweep calls for a take whose audio never landed.
+ * - **Bounded on what home doesn't hold** (HF5 #2180, #4276). A take's audio
+ *   leaves once home holds it (`lib/audio-leaves`); its row stays, up to
+ *   `limits.max` rows, each take at most `limits.maxMs`. At the most a new
+ *   take lets the oldest row home holds the take of go (`atHome`); with none
+ *   held it is refused and `noRoom` says so. Rows leave otherwise only by
+ *   `letGo`, for a take whose audio never landed.
  * - **Every take's end is said** (VC2 and VC3, `@some-ui/voice-capture`'s
  *   `properties.ts`). `ended` names how each take ended and the line it was
  *   started on, apart from `reset`'s hush, so a caller that moved on still
@@ -23,7 +23,7 @@
 import { makesRoomFor } from "@some-ui/core-utils"
 import { SOUNDBITE_MIN_MS } from "@some-ui/soundbites/contract"
 import type {
-  BlobShelf,
+  TakeShelf,
   HomeHolds,
   MicOwner,
   NoRoom,
@@ -42,6 +42,8 @@ import {
   takeEndingSaid,
   takeKit,
 } from "@some-ui/voice-capture"
+
+import type { HeldEntry } from "@/lib/held-list"
 
 /** What a kit desk shows of its takes. */
 type KitTakeSnapshot = {
@@ -92,12 +94,11 @@ export type Take = {
    */
   waits?: true
   /**
-   * True once the take's audio may leave this phone, so no sweep reads it as
-   * lost: on a desk whose audio leaves once home holds it (`audioLeaves`,
-   * Rust Rounds, RR6), once home holds it, the take then heard from home;
-   * on any desk, once home deleted it for good (`letGoDeleted`,
-   * #2579), the take then heard from nowhere. Written before the audio goes
-   * and never after; absent otherwise.
+   * True once the take's audio has left this phone, so no sweep reads it as
+   * lost: once home holds it, the take then heard from home (LG1, #4276), or
+   * once home deleted it for good (`letGoDeleted`, #2579), the take then
+   * heard from nowhere. Written once the audio has gone, or, of one home
+   * deleted, just before (`lib/audio-leaves`); absent otherwise.
    */
   onHome?: true
   /**
@@ -106,22 +107,27 @@ export type Take = {
    * it, and never again; absent otherwise.
    */
   deletedAt?: number
+  /**
+   * True once home said it let its recording go: an interview take's, as its
+   * week closed (C560). Its row says so, and it plays from nowhere. One home
+   * only answers it has no sound for says so by where it is kept (OHS1).
+   */
+  soundless?: true
 }
 
 export type TakesPorts = {
   /** The screen recording, as each take's outcome names it (CK2). */
   screen: string
   startRecording: StartRecording
-  audio: BlobShelf
+  audio: TakeShelf
   /** The kept takes, newest first. */
   takes: {
     read: () => Array<Take>
-    /** Says whether the device stored it. */
-    add: (take: Take) => boolean
+    add: (take: Take) => void
     remove: (ids: ReadonlyArray<string>) => boolean
   }
-  /** A take whose audio is being written, and when done. */
-  saving: (id: string, inFlight: boolean) => void
+  /** A take whose audio is about to be written. */
+  saving: (id: string) => void
   now: () => number
   newId: () => string
   /** Whether home holds this take's audio, read back (`lib/home-link`). */
@@ -186,6 +192,18 @@ export function takeAtHome({ place }: TakeKept): HomeHolds {
 }
 
 /**
+ * `atHome` over `takes`, one whose audio has left for home held whatever
+ * this phone is paired with now: nothing of it is here to send again.
+ */
+export function heldOrGone(
+  takes: ReadonlyArray<Take>,
+  atHome: (id: string) => HomeHolds
+): (id: string) => HomeHolds {
+  const gone = new Set(takes.flatMap(({ id, onHome }) => (onHome ? [id] : [])))
+  return (id) => (gone.has(id) ? "held" : atHome(id))
+}
+
+/**
  * The item a new one makes room by letting go at `max`: the oldest by `at`
  * of those home holds (`held`), or null while there is room or home holds
  * none. The takes' and LeetType's answer notes' (`lib/leetype-takes`), over
@@ -247,8 +265,15 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
   let quiet = false
 
   const held = (id: string): boolean => ports.atHome(id) === "held"
-  const noRoom = (): NoRoom | null =>
-    noRoomFor(ports.takes.read(), limits.max, ports.atHome, takenAt)
+  const noRoom = (): NoRoom | null => {
+    const takes = ports.takes.read()
+    return noRoomFor(
+      takes,
+      limits.max,
+      heldOrGone(takes, ports.atHome),
+      takenAt
+    )
+  }
 
   /** Lets these takes go, with their audio; says whether the list stored it. */
   const letGo = (ids: ReadonlyArray<string>): boolean => {
@@ -274,41 +299,43 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
       keep: (take, line, done) => {
         const id = ports.newId()
         const forItem = takingItem
+        const current = (): boolean => forItem === item
         const durationMs = Math.round(take.durationMs)
         if (noRoom() !== null) {
           done({ outcome: "full" })
           return
         }
-        const room = makesRoom(ports.takes.read(), limits.max, held, takenAt)
+        const takes = ports.takes.read()
+        const atHome = heldOrGone(takes, ports.atHome)
+        const room = makesRoom(
+          takes,
+          limits.max,
+          (each) => atHome(each) === "held",
+          takenAt
+        )
         // RM1: a room not made keeps nothing, so the list never drops a
         // take at its cap to fit this one.
         if (room !== null && !letGo([room.id])) {
           done({ outcome: "failed" })
           return
         }
-        shelveTake(
-          ports,
+        const entered: Take = {
           id,
-          take,
-          () => {
-            const listed = ports.takes.add({
-              id,
-              line,
-              takenAt: ports.now(),
-              durationMs,
-              mimeType: take.mimeType,
-            })
-            if (listed) kept = { id, durationMs }
-            if (listed && forItem === item) last = kept
-            return listed
-          },
-          (outcome) =>
-            done(
-              outcome === "kept"
-                ? { outcome, id }
-                : { outcome: outcome === "full" ? "full" : "failed" }
-            )
-        )
+          line,
+          takenAt: ports.now(),
+          durationMs,
+          mimeType: take.mimeType,
+        }
+        const entry: HeldEntry<Take> = {
+          item: entered,
+          supersedes: null,
+        }
+        const list = (): void => {
+          ports.takes.add(entered)
+          kept = { id, durationMs }
+          if (current()) last = kept
+        }
+        shelveTake(ports, id, take, entry, list, done)
       },
     },
     { minMs: SOUNDBITE_MIN_MS, maxMs: limits.maxMs }

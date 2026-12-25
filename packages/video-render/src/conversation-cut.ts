@@ -72,10 +72,17 @@ export const CUT_FRAMES = {
  */
 export const CUT_LAYOUTS = {
   portrait: { talk: "cards", card: "cards", walk: "cards" },
-  landscape: { talk: "sideline-talk", card: "cards", walk: "beside" },
+  landscape: {
+    talk: "sideline-talk",
+    card: "cards",
+    walk: "beside",
+  },
 } as const satisfies Readonly<
   Record<Cut, Readonly<Record<"talk" | "card" | "walk", string>>>
 >
+
+/** The layout of a 16:9 card a character points at: the card whole, and a place for them by the captions under it (C2967). */
+export const POINTED_LAYOUT = "cast-cards"
 
 /** Where each cut draws a walk (`./turn-pictures`): the 9:16 keeps its foot, the lower third down, for captions. */
 const WALK_ROOM = {
@@ -107,7 +114,7 @@ export type HeardTurnTake = {
   readonly words: ReadonlyArray<TimedWord>
 }
 
-/** A data card a turn's scene shows (C1740), one of `CARD_KINDS`. */
+/** A card a turn's scene shows: a data card (C1740), one of `CARD_KINDS`, or the Build Journal's `card`, for a key phrase (C2966). */
 export type TurnCard = { readonly turn: string; readonly card: BurnIn }
 
 export type ConversationCutInput = {
@@ -124,6 +131,16 @@ export type ConversationCutInput = {
   /** The longer silence a turn asks for before it, as its podcast keeps (C2744). */
   readonly rests?: Rests
   readonly stamp?: CutList["stamp"]
+  /**
+   * How a script's turns are staged (`./cast-reason`). Without it, every
+   * turn is captioned and a data card is up for its own turn alone.
+   */
+  readonly staging?: {
+    /** The turns the cast has the screen for: each ends the card or picture held before it. */
+    readonly cleared: ReadonlySet<string>
+    /** The turns whose words aren't drawn. */
+    readonly uncaptioned: ReadonlySet<string>
+  }
 }
 
 export type ConversationCuts = {
@@ -200,6 +217,9 @@ export function placeNotes(
   return { words, unplaced: unplaced.sort((a, b) => a - b) }
 }
 
+/** The burn-in kind that says a key phrase; it carries no stamp, since it states no fact of a commit. */
+const KEY_CARD = "card"
+
 /** Why the input can't be spliced as given, before any scene is laid. */
 function inputProblems(
   input: ConversationCutInput,
@@ -236,7 +256,7 @@ function inputProblems(
       .map((id) => `${id}: a card is shown on a turn the version doesn't have`),
     ...twice(cards).map((id) => `${id}: a turn shows one card`),
     ...(input.cards ?? [])
-      .filter((c) => !CARD_KINDS.has(c.card.kind))
+      .filter((c) => !CARD_KINDS.has(c.card.kind) && c.card.kind !== KEY_CARD)
       .map((c) => `${c.turn}: ${c.card.kind} isn't a data card`),
     ...pictured
       .filter((id) => !turns.has(id))
@@ -268,7 +288,8 @@ function scenesOf(
   cards: ReadonlyArray<TurnCard>,
   pictures: ReadonlyArray<TurnPicture>,
   ground: string,
-  rests: Rests
+  rests: Rests,
+  staging: ConversationCutInput["staging"]
 ): Array<Shot> {
   const cardOf = new Map(cards.map((c) => [c.turn, c.card]))
   const characterOf = new Map(version.speakers.map((s) => [s.id, s.character]))
@@ -291,7 +312,7 @@ function scenesOf(
     laid.map(({ turn, heard, words }) => ({
       turn: turn.id,
       durationMs: runs(heard),
-      card: cardOf.has(turn.id),
+      card: cardOf.has(turn.id) || staging?.cleared.has(turn.id) === true,
       words: words.map((w) => ({
         text: w.text,
         startMs: voiceIn(turn.id) + w.startMs - heard.inMs,
@@ -301,12 +322,23 @@ function scenesOf(
     pictures,
     { place: WALK_ROOM[cut], ground }
   )
+  let held: BurnIn | null = null
   return laid.flatMap(({ turn, heard, words }) => {
     // A version's every turn names one of its speakers (`speaker-unknown`).
     const character = characterOf.get(turn.speaker)
     if (character === undefined) return []
-    const card = cardOf.get(turn.id)
     const picture = pictureOf.get(turn.id)
+    // A script's card stays up through the turns after it, as a picture does,
+    // each picking up its time where the one before left it.
+    const card: BurnIn | undefined =
+      cardOf.get(turn.id) ??
+      (picture !== undefined || staging?.cleared.has(turn.id) === true
+        ? undefined
+        : (held ?? undefined))
+    held =
+      staging === undefined || card === undefined
+        ? null
+        : { ...card, fromMs: (card.fromMs ?? 0) + runs(heard) }
     const shot: Shot = {
       id: turn.id,
       picture: picture ?? { kind: "card" },
@@ -320,10 +352,13 @@ function scenesOf(
       ...(turn.voice === "kokoro" ? { speaker: "kokoro" } : {}),
       saidBy: CHARACTER_NAMES[character],
       voice: turn.voice === "kokoro" ? "read" : "ad-lib",
+      ...(staging?.uncaptioned.has(turn.id) === true
+        ? { captioned: false }
+        : {}),
       voiceInMs: voiceIn(turn.id),
       overrides: {},
       burnIns: card === undefined ? [] : [card],
-      // A picture is drawn where a card is: the cast floats over it (C1485).
+      // A picture is drawn where a card is.
       layout:
         CUT_LAYOUTS[cut][
           card === undefined && picture === undefined
@@ -395,7 +430,8 @@ export function conversationCutLists(
         input.cards ?? [],
         input.pictures ?? [],
         series.ground,
-        input.rests ?? new Map()
+        input.rests ?? new Map(),
+        input.staging
       ),
       burnIns: [{ kind: "captions", params: {} }],
       ...(input.stamp === undefined ? {} : { stamp: input.stamp }),

@@ -42,6 +42,7 @@ import type { PlayEffect, PlayEvent, PlayIntent, PlayState } from "./machine"
 import { initialState, step } from "./machine"
 import type { CardPlace, CardView } from "./place"
 import { cardPlace, viewCard } from "./place"
+import type { Played } from "./played"
 import type { RoundsStore } from "./store"
 
 /**
@@ -61,18 +62,37 @@ export type NotesPort = {
    * earliest such; null when the phone holds none.
    */
   readonly keptOn: (line: string, since: number) => string | null
+  /**
+   * Calls its argument with true once `keptOn` knows every note this phone
+   * holds: at once when it does, as when this is absent. With false when the
+   * phone couldn't read them; the next call has it try again.
+   */
+  readonly whenRead?: ((then: (read: boolean) => void) => void) | undefined
 }
 
 export type RustRoundsPorts = {
   readonly store: RoundsStore
   /**
-   * The sessions other phones on the same home played, as home last gave
-   * them (HS4, #4050): the same array while nothing changed. Read as the
+   * The sessions home holds that this phone's log doesn't, as home last gave
+   * them: other phones', and its own that have left it (HS4, #4050; LG2): the same array while nothing changed. Read as the
    * session opens and before each thing the person does, never between, so
-   * nothing home says moves the screen under them (C2851). Absent where no
-   * home is.
+   * nothing home says moves the screen under them (C2851), but once as the
+   * phone comes to know which home it has (`playedAtHome`), before which none
+   * is taken in: they may be another home's. Absent where no home is.
    */
   readonly fromHome?: () => ReadonlyArray<unknown>
+  /**
+   * What home says was played, over every sitting it holds (HS8, #4277):
+   * `UNHEARD` before it has, `NOTHING_PLAYED` where the phone has no home,
+   * `READING_HOME` until it knows whether it has, and the same object while
+   * nothing changed. Read when `fromHome` is, and once more as `READING_HOME`
+   * ends, a moment after the app starts, which `subscribe` tells of. Absent
+   * where no home is.
+   */
+  readonly playedAtHome?: {
+    readonly getSnapshot: () => Played
+    readonly subscribe: (listener: () => void) => () => void
+  }
   /**
    * The microphone; null in a build that has none (the viewer's sample on
    * Pages, #2241). There a card says what it would do in place of
@@ -124,6 +144,16 @@ export const NO_MICROPHONE: {
   takes: { getSnapshot: () => NONE, subscribe: () => () => undefined },
 }
 
+/** Each line still waiting on its note, with when its take was started. */
+function unsettled(state: PlayState): ReadonlyMap<string, number> {
+  const { taking, pending, deskPending } = state
+  return new Map(
+    [...(taking === null ? [] : [taking]), ...pending, ...deskPending].map(
+      ({ line, since }) => [line, since]
+    )
+  )
+}
+
 export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
   const pattern = ports.notes?.pattern ?? null
   const notesNow = (): TakePatternSnapshot =>
@@ -145,12 +175,14 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
   }
 
   let heardHome: ReadonlyArray<unknown> = []
-  /** Takes in what home gave of other phones' sessions since it was last read. */
+  /** Takes in what home gave since it was last read: the sessions the log lacks, and what was played. */
   function hearHome(): void {
-    const sessions = ports.fromHome?.() ?? heardHome
-    if (sessions === heardHome) return
+    const played = ports.playedAtHome?.getSnapshot() ?? state.atHome
+    const isReading = played.missing.cards === "reading"
+    const sessions = (isReading ? null : ports.fromHome?.()) ?? heardHome
+    if (sessions === heardHome && played === state.atHome) return
     heardHome = sessions
-    send({ type: "fromHome", sessions })
+    send({ type: "fromHome", sessions, played })
   }
 
   function run(effect: PlayEffect): void {
@@ -235,6 +267,21 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
     }
   }
 
+  /**
+   * Takes in what home said once the phone knows whether it has a home, when
+   * the session opened before it did; returns the stop.
+   */
+  function hearOnceRead(): () => void {
+    const settle = (): void => {
+      const isStillReading = state.atHome.missing.cards === "reading"
+      const now = ports.playedAtHome?.getSnapshot().missing.cards
+      if (isStillReading && now !== "reading") hearHome()
+    }
+    const stop = ports.playedAtHome?.subscribe(settle)
+    settle()
+    return (): void => stop?.()
+  }
+
   // Before the first paint, so the menu opens on what both phones played.
   hearHome()
 
@@ -262,29 +309,40 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
         send({ type: "stored", record: "log", ok: ports.store.flush() })
       }
       // The take, and the cards and pastes an earlier opening left
-      // unsettled: the phone may hold their notes.
-      const unsettled = new Map<string, number>()
-      if (state.taking !== null) {
-        unsettled.set(state.taking.line, state.taking.since)
-      }
-      for (const { line, since } of state.pending) unsettled.set(line, since)
-      for (const { line, since } of state.deskPending) {
-        unsettled.set(line, since)
-      }
-      if (unsettled.size > 0) {
+      // unsettled: the phone may hold their notes, once it has read them.
+      const left = unsettled(state)
+      let here = true
+      const settle = (): void => {
+        const now = unsettled(state)
+        // One settled since, or said again, is this opening's own.
+        const lines = [...left].filter(
+          ([line, since]) => now.get(line) === since
+        )
+        if (!here || lines.length === 0) return
         send({
           type: "reopened",
-          found: [...unsettled].map(([line, since]) => ({
+          found: lines.map(([line, since]) => ({
             line,
             note: ports.notes?.keptOn(line, since) ?? null,
           })),
           busy: notesNow().take.kind !== "idle",
         })
       }
+      const whenRead = ports.notes?.whenRead
+      if (whenRead === undefined) settle()
+      else {
+        // A read that failed is tried once more. Failing again, what waits is
+        // settled by the notes the phone's list has, so a card can record.
+        whenRead((read) => {
+          if (read) settle()
+          else if (here) whenRead(() => settle())
+        })
+      }
       const stopVisibility = ports.onVisibility((hidden) => {
         if (hidden) send({ type: "hidden" })
       })
       const stopPlaces = watchCard()
+      const stopReading = hearOnceRead()
       // What home sent while the screen was away, then each write after.
       const hear = (): void => {
         send({ type: "held", held: ports.store.held() })
@@ -292,7 +350,9 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
       const stopHeld = ports.store.subscribe(hear)
       hear()
       return (): void => {
+        here = false
         stopHeld()
+        stopReading()
         stopVisibility()
         // The screen is gone: the place on it is left before what follows.
         stopPlaces()

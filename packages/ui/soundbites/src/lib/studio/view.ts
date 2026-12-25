@@ -11,13 +11,13 @@ import type {
   TakeKept,
   TakeRowView,
 } from "@some-ui/voice-capture"
-import { NEARLY_UP_MS } from "@some-ui/voice-capture"
+import { isSoundless, NEARLY_UP_MS } from "@some-ui/voice-capture"
 import type { Cut } from "@soundbites/lib/journal/primer"
 import type { Finish } from "@soundbites/lib/project/finish"
 import { finishOf } from "@soundbites/lib/project/finish"
-import { waitingTakes } from "@soundbites/lib/project/let-go"
+import { letGoKeeps, waitingTakes } from "@soundbites/lib/project/let-go"
 import type { Note, Project, ProjectTake } from "@soundbites/lib/project/model"
-import { homeHolds, latest } from "@soundbites/lib/project/model"
+import { canHear, homeHolds, latest } from "@soundbites/lib/project/model"
 import { originConfirmed, originsWaiting } from "@soundbites/lib/project/origin"
 import { capFor, chosenTake, scriptOf } from "@soundbites/lib/project/script"
 
@@ -321,9 +321,13 @@ export function opensOn(project: Project, shotId: string): string | null {
 }
 
 /** How many of a project's takes still have their audio on the phone. */
-export function takesOnPhone(project: Project): number {
+function takesOnPhone(project: Project): number {
   return project.takes.filter((take) => take.onPhone).length
 }
+
+/** Whether a project has a take to share: one on this phone, or on home. */
+export const hasTakeToShare = (project: Project): boolean =>
+  project.takes.some(canHear)
 
 /** A take home holds that is still on the phone, as Start lists it (HF11). */
 export type WaitingTake = {
@@ -336,9 +340,13 @@ export type WaitingTake = {
 }
 
 /** The takes of `project` home holds that wait on the phone, oldest first. */
-export function waitingView(project: Project): ReadonlyArray<WaitingTake> {
+export function waitingView(
+  project: Project,
+  homeHas: (take: string) => boolean
+): ReadonlyArray<WaitingTake> {
   const { shots } = latest(project).cutList
-  return [...waitingTakes(project)]
+  return waitingTakes(project)
+    .filter(({ id }) => homeHas(id))
     .sort((a, b) => a.recordedAt.localeCompare(b.recordedAt))
     .map((take) => {
       const n = shots.findIndex((shot) => shot.id === take.shot) + 1
@@ -461,7 +469,12 @@ const KEPT_UNDER: Readonly<Record<Paired, TakeKept>> = {
 }
 
 /** A project's take as the take pattern's row draws it. */
-function patternTakeOf(take: ProjectTake, paired: Paired): PatternTake {
+function patternTakeOf(
+  take: ProjectTake,
+  { paired, homeHas, letGo }: Pick<StudioState, "paired" | "homeHas" | "letGo">,
+  lacks: (id: string) => boolean
+): PatternTake {
+  const keeps = letGoKeeps(letGo)
   return {
     id: take.id,
     answers: take.shot,
@@ -472,11 +485,19 @@ function patternTakeOf(take: ProjectTake, paired: Paired): PatternTake {
     // only on a phone paired with it (ST34), and saying nothing of home while
     // that isn't known (PO1); on neither, no place (a take carried in
     // without its audio).
-    kept: homeHolds(take)
-      ? { place: "home", since: null }
-      : take.onPhone
-        ? KEPT_UNDER[paired]
-        : null,
+    kept:
+      homeHolds(take) && (!take.onPhone || homeHas(take.id))
+        ? {
+            place: "home",
+            since: null,
+            ...(lacks(take.id) ? { soundless: true as const } : {}),
+          }
+        : take.onPhone
+          ? KEPT_UNDER[paired]
+          : null,
+    ...(homeHolds(take) && !take.onPhone ? { away: true as const } : {}),
+    // The owner's choice keeps it here once home has it (HF11).
+    ...(keeps === undefined ? {} : { keeps }),
     ...(take.deletedAt === undefined ? {} : { deleted: take.deletedAt }),
   }
 }
@@ -486,13 +507,15 @@ function patternTakeOf(take: ProjectTake, paired: Paired): PatternTake {
  * `TakeRow` in `@some-ui/shared`): the button, which records the scene's
  * first take or, once it has one, records it again ("Again" adds a take,
  * and the new one is the scene's chosen take); and the chosen take as a
- * row, with Play it back while its audio is on this phone. The project
+ * row, with Play it back from this phone, or from home once it left. The project
  * model stays the record of every take (`project/model.ts`): this only
  * projects the machine's activity and the chosen take onto the parts.
  */
 export function recordTake(
-  state: Pick<StudioState, "activity" | "paired">,
-  view: Pick<RecordView, "take">
+  state: Pick<StudioState, "activity" | "paired" | "homeHas" | "letGo">,
+  view: Pick<RecordView, "take">,
+  /** Whether home answered it has no sound for a take (OHS1). */
+  lacks: (id: string) => boolean = (): boolean => false
 ): { readonly button: TakeButtonView; readonly row: TakeRowView | null } {
   const { activity } = state
   const settled = activity.kind === "idle" || activity.kind === "playing"
@@ -525,12 +548,15 @@ export function recordTake(
   })()
   const { take } = view
   if (take === null) return { button, row: null }
+  const listed = patternTakeOf(take, state, lacks)
   return {
     button,
     row: {
-      take: patternTakeOf(take, state.paired),
+      take: listed,
       playing: activity.kind === "playing" && activity.take === take.id,
-      canPlay: settled && take.onPhone,
+      canPlay: settled && canHear(take) && !isSoundless(listed),
+      // Studio says its own.
+      unplayable: false,
       // Recording it again is the button's ("Tap to record again").
       canRedo: false,
       canLetGo: false,

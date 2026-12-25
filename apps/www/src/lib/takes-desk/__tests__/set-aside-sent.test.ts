@@ -13,10 +13,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { setAsideReplaced } from "@/lib/idea-takes"
 import type { PatternDesk } from "@/lib/takes-desk"
-import { deskList, patternDesk } from "@/lib/takes-desk"
+import { patternDesk } from "@/lib/takes-desk"
 import type { Take } from "@/lib/takes-desk/runtime"
 import type { MarkOwing } from "@/lib/voice-marks"
 import { wireVoiceMarks } from "@/lib/voice-marks"
+
+import { seededList } from "./desk"
 
 const AT = "2026-11-08T10:00:00.000Z"
 
@@ -46,7 +48,7 @@ function deskOf(takes: ReadonlyArray<Take>): {
     limits: { max: 40, maxMs: 60_000 },
     shelf: memorySaving(shelf),
   })
-  const list = deskList(key, 40)
+  const list = seededList(key, 40)
   for (const each of takes) list.add(each)
   return { desk, listed: list.read }
 }
@@ -127,14 +129,14 @@ describe("a take an answer said again replaced (#2579)", () => {
   it("on the phone's idea desks: set aside where listed, and owed its mark alone once it left the phone", () => {
     const marks = owing()
     unwire = wireVoiceMarks(marks)
-    deskList("some-ui:idea-bundle-takes", 40).add(take("t0"))
+    seededList("some-ui:idea-bundle-takes", 40).add(take("t0"))
     expect(setAsideReplaced(["t0", "left"], AT)).toBe(true)
     expect(marks.owed).toEqual([
       { id: "t0", at: AT, from: "studio" },
       { id: "left", at: AT, from: "studio" },
     ])
-    expect(deskList("some-ui:idea-bundle-takes", 40).read()[0]?.standing).toBe(
-      "set-aside"
-    )
+    expect(
+      seededList("some-ui:idea-bundle-takes", 40).read()[0]?.standing
+    ).toBe("set-aside")
   })
 })

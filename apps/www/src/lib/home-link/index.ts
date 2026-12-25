@@ -1,14 +1,15 @@
 /**
  * The phone's link to its home server: pairing, unpairing, the sync, the
  * clear of finished sessions home holds and the study list's "Let it go",
- * one at a time, each started by a tap (LA8,
- * docs/learner-data-authority.md); the drain of everything the
+ * one at a time, each started by a tap (whose key, LA22;
+ * what leaves the phone, LA23; docs/learner-data-authority.md); the drain of everything the
  * phone keeps (aph, the Jobs record, Practice's record, voice notes, Rust
  * Rounds' rounds, whose run also brings home's rounds and runs back), which
  * a paired phone sends on its own while the app is open (`./lanes`, LA15);
- * Korean's look at the routine's files on home (`./routine`); and the game
- * day's live socket (`./live`, LA21), which alone reads the pairing's token
- * (`./live-pairing`) to open it.
+ * Korean's look at the routine's files on home (`./routine`); and the sockets
+ * to home (`./socket-runtime`, LA21), Game day's live one (`./live`) and the
+ * one that says what another phone wrote (`./moved`), which alone read the
+ * pairing's token (`./live-pairing`) to open.
  * Phone-only (`build.paths.ts`).
  */
 import { useSyncExternalStore } from "react"

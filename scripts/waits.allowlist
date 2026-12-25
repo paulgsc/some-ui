@@ -64,7 +64,6 @@
 1 apps/www/src/components/studio/spoken.tsx
 1 apps/www/src/components/studio/take-conveyor.tsx
 1 apps/www/src/components/studio/template-preview.tsx
-2 apps/www/src/components/studio/video-notes.tsx
 1 apps/www/src/routes/_dashboard/profile.tsx
 1 packages/ui/aph/src/components/aph-history/index.tsx
 3 packages/ui/aph/src/components/aph-log/index.tsx
@@ -146,6 +145,11 @@
 5 apps/www/src/components/settings/account-section.tsx
 1 apps/www/src/components/settings/data-home-section.tsx
 5 apps/www/src/routes/_dashboard/sessions/index.tsx
+
+# Input: notes on a file: Keep the note and Keep listening wait on what is said
+# or picked, and the bar and the strip stay put while the person has a note
+# open at a moment (NM1), until they keep it or put it away.
+4 apps/www/src/components/studio/video-notes.tsx
 
 # Input: a scout's posted date, gray while the person has said the posting
 # shows no date (SC2); and Add, which waits for the scout's fields (its

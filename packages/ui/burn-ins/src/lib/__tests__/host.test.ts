@@ -15,7 +15,7 @@ import {
   overlaps,
   type FrameSize,
 } from "@burn-ins/lib/geometry"
-import { hostBox } from "@burn-ins/lib/host"
+import { hostBox, pointFrom, pointTilts } from "@burn-ins/lib/host"
 import { SAMPLES, SIDELINE_HOSTS, STILL_SAMPLE_MS } from "@burn-ins/lib/samples"
 import {
   CEREMONIES,
@@ -23,8 +23,10 @@ import {
   HOST_CHARACTERS,
   PLACEMENTS,
   SHOTS,
+  WING_SHOWN_TILT,
 } from "@some-ui/styles/brand/host"
 import { COVERS, ROLES } from "@some-ui/styles/brand/host-role"
+import { castFramings } from "@some-ui/video-render"
 import { describe, expect, it } from "vitest"
 
 const beat = {
@@ -338,5 +340,92 @@ describe("the cast on the sideline (PDIP2)", () => {
     )
     if (!p.ok) throw new Error(p.problems.join("; "))
     expect(boxesOf(frameAt(p.value, 1000))).toEqual([])
+  })
+})
+
+describe("where a character points (C2967)", () => {
+  it.each(["cards", "cast-cards"] as const)(
+    "is the side and height the place is at from it, in %s, and never past its area",
+    (layout) => {
+      const at = (x: number, y: number): ReturnType<typeof pointFrom> =>
+        pointFrom({ x, y }, layout)
+      expect(at(0.2, 0.5).x).toBeLessThan(at(0.8, 0.5).x)
+      expect(at(0.5, 0.4).y).toBeLessThan(at(0.5, 0.6).y)
+      expect(at(0, 0)).toEqual({ x: 0, y: 0 })
+      expect(at(1, 1)).toEqual({ x: 1, y: 1 })
+      expect(at(0.5, 0.5).x).toBeCloseTo(0.5)
+    }
+  )
+})
+
+describe("the side a character points from (C2969)", () => {
+  it.each(["cards", "cast-cards"] as const)(
+    "shows the wing over every place in the frame it can be seen pointing at, in %s, whichever side the last was from",
+    (layout) => {
+      const hidden: Array<string> = []
+      for (const before of [0.1, 0.9])
+        for (let x = 0; x <= 20; x++)
+          for (let y = 0; y <= 20; y++) {
+            const at = { x: x / 20, y: y / 20 }
+            const tilts = pointTilts(at, layout)
+            const framed = castFramings(
+              [{ x: before, y: 0.6 }, at].map((place) => ({
+                reason: { kind: "point", at: place },
+                voice: "agent",
+                shared: false,
+                tilts: pointTilts(place, layout),
+              })),
+              { points: true }
+            )[1]
+            const side = framed?.["tin-owlet"]?.placement
+            const drawn =
+              side === "bottom-left" || side === "bottom-right"
+                ? tilts[side]
+                : 90
+            const best = Math.min(tilts["bottom-left"], tilts["bottom-right"])
+            if (drawn > Math.max(WING_SHOWN_TILT, best))
+              hidden.push(JSON.stringify(at))
+          }
+      expect(hidden).toEqual([])
+    }
+  )
+})
+
+describe("the key phrase (C2966)", () => {
+  const key = (
+    params: object,
+    frame: FrameSize = LANDSCAPE
+  ): ReturnType<typeof prepare> =>
+    prepare({ kind: "card", design: "key-v1", params }, frame)
+
+  it.each(FRAMES)(
+    "is in the middle of the screen, inside the body, as large as it fits, in %o",
+    (frame) => {
+      const { body } = geometryOf(frame).regions
+      const sizes = ["Start here", "Healthy is not the same as working"].map(
+        (headline) => {
+          const p = key({ headline }, frame)
+          if (!p.ok || p.value.kind !== "card") throw new Error("not drawn")
+          const { blocks } = p.value.frame
+          for (const { box } of blocks) {
+            expect(inside(box, body)).toBe(true)
+            expect(box.x + box.width / 2).toBeCloseTo(frame.width / 2)
+          }
+          expect(blocks.flatMap((b) => b.rows).join(" ")).toBe(headline)
+          const top = blocks[0]?.box.y ?? 0
+          const last = blocks.at(-1)?.box
+          const foot = (last?.y ?? 0) + (last?.height ?? 0)
+          expect((top + foot) / 2).toBeCloseTo(frame.height / 2)
+          return blocks[0]?.style.sizePx ?? 0
+        }
+      )
+      expect(sizes[0]).toBeGreaterThanOrEqual(sizes[1] ?? 0)
+    }
+  )
+
+  it("is refused when it says nothing, holds a clip's place or doesn't fit", () => {
+    expect(key({}).ok).toBe(false)
+    expect(key({ headline: "Start", slot: true }).ok).toBe(false)
+    expect(key({ headline: "word ".repeat(80) }).ok).toBe(false)
   })
 })

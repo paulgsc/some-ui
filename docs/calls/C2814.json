@@ -1,0 +1,20 @@
+{
+  "id": "C2814",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/voice-capture/src/lib/room.ts"
+  ],
+  "chose": "On a full phone, a recording is refused before it starts when the phone has no room for the longest it may run, counted at 5,000 bytes a second: 0.3 MB for a minute's, and 0.9 MB for three minutes or any longer, of the app's 25 MB. One that would replace another kept on the phone is refused too: the room the other frees may not be enough, and what was said would then be lost. The screen says the phone is full and where room is made; nothing is offered up for deletion, since nothing was lost.",
+  "options": [
+    "ask for the longest the recording may run, three minutes at most (chosen)",
+    "refuse only when almost nothing fits, and end a recording at what fits: the person is cut off at a moment they can't foresee",
+    "give each store a limit of its own, as Game Week's bites have (C2410): it refuses recordings while the phone has room"
+  ],
+  "gray": "The issue asked for a refusal before recording. How much room is enough wasn't settled: the larger the ask, the more often a short note that would have fitted is refused; the smaller, the more often a long one is lost.",
+  "undo": "TAKE_BYTES_PER_SECOND and ASKED_FOR_MS in packages/voice-capture/src/lib/room.ts say how much is asked for; takeRunner in take.ts asks.",
+  "refs": [
+    "#4253",
+    "#3997"
+  ]
+}

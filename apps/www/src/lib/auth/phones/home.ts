@@ -18,6 +18,33 @@ import {
 import type { Phone, Refusal } from "./model"
 import type { PhonesPorts } from "./runtime"
 
+const Counts = z.record(z.string(), z.number())
+
+/**
+ * A phone's report (#4345), its names left open: a newer app names kinds
+ * this page doesn't know. One this page can't read is none, so it never
+ * costs the list.
+ */
+const Running = z
+  .object({
+    build: z.string().nullable(),
+    builtAt: z.string().nullable(),
+    waiting: Counts,
+    refused: Counts,
+    uncounted: z.array(z.string()),
+    room: z.object({
+      usedPercent: z.number().nullable(),
+      notKept: z.array(z.string()),
+    }),
+    off: z.array(z.string()).nullable(),
+    failures: Counts,
+    leftOut: z.number().optional(),
+    changedOn: z.string(),
+  })
+  .nullable()
+  .default(null)
+  .catch(null)
+
 const PhonesView = z.object({
   phones: z.array(
     z.object({
@@ -25,6 +52,7 @@ const PhonesView = z.object({
       pairedOn: z.string().nullable(),
       label: z.string().nullable(),
       renewedAt: z.number(),
+      running: Running,
     })
   ),
 })
@@ -36,6 +64,7 @@ export function phonesFrom(answer: unknown): ReadonlyArray<Phone> {
     pairedOn: phone.pairedOn,
     name: phone.label,
     renewedAt: phone.renewedAt,
+    running: phone.running,
   }))
 }
 

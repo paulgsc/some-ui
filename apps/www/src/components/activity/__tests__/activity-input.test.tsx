@@ -6,17 +6,13 @@
  */
 
 import { ACTIVITY_IDS, getActivity } from "@some-ui/activity-catalog"
-import { cleanup, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { render, screen } from "@testing-library/react"
+import { describe, expect, it } from "vitest"
 
 import {
   ActivityInputHint,
   ActivityInputNote,
 } from "@/components/activity/activity-input"
-
-afterEach(() => {
-  cleanup()
-})
 
 describe("activity input disclosure", () => {
   it("says nothing for an activity that asks nothing worth disclosing", () => {

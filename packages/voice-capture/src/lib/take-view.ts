@@ -15,7 +15,7 @@ import type {
   TakePatternSnapshot,
   TakePlace,
 } from "./take-pattern"
-import { discards } from "./take-pattern"
+import { discards, isSoundless } from "./take-pattern"
 
 /** The last stretch of a take, when the button warns that time is nearly up. */
 export const NEARLY_UP_MS = 10_000
@@ -59,6 +59,8 @@ export type TakeRowView = {
   /** Its audio is being read or playing. */
   readonly playing: boolean
   readonly canPlay: boolean
+  /** The last Play of it brought no audio, until the next play or take: the row says so. */
+  readonly unplayable: boolean
   readonly canRedo: boolean
   readonly canLetGo: boolean
   /**
@@ -77,7 +79,6 @@ export type TakeRowView = {
 export type TakeSaid =
   | { readonly kind: "ended"; readonly ended: TakeEnded }
   | { readonly kind: "setAside"; readonly place: TakePlace }
-  | { readonly kind: "unplayable" }
 
 export type TakeItemView = {
   readonly button: TakeButtonView
@@ -207,16 +208,20 @@ function buttonOf(
 function saidOf(
   snapshot: TakePatternSnapshot,
   answers: ItemLines,
-  mine: (id: string) => boolean
+  mine: (id: string) => boolean,
+  isAway: (id: string) => boolean
 ): TakeSaid | null {
   // While this item's take is under way, the button says how it goes.
   if (snapshot.take.kind !== "idle" && isOf(answers, snapshot.answers))
     return null
-  if (snapshot.unplayable !== null && mine(snapshot.unplayable)) {
-    return { kind: "unplayable" }
-  }
+  // Its own row says that it couldn't play, and one thing is said at a time.
+  if (snapshot.unplayable !== null && mine(snapshot.unplayable)) return null
   if (snapshot.setAside !== null && mine(snapshot.setAside.id)) {
-    return { kind: "setAside", place: snapshot.setAside.place }
+    // One whose audio left is never said to stay on this phone.
+    return {
+      kind: "setAside",
+      place: isAway(snapshot.setAside.id) ? "home" : snapshot.setAside.place,
+    }
   }
   const { ended } = snapshot
   if (ended !== null && isOf(answers, ended.answers))
@@ -250,11 +255,18 @@ export function takeItemView(
   return {
     button: buttonOf(snapshot, answers, current, options),
     supersedes: options.takes.per === "one" ? (current[0]?.id ?? null) : null,
-    said: saidOf(snapshot, answers, (id) => ids.has(id)),
+    said: saidOf(
+      snapshot,
+      answers,
+      (id) => ids.has(id),
+      (id) => takes.some((take) => take.id === id && take.away === true)
+    ),
     current: current.map((take, at) => ({
       take,
       playing: playing(take),
-      canPlay: quiet && (options.play === "each" || at === 0),
+      canPlay:
+        quiet && !isSoundless(take) && (options.play === "each" || at === 0),
+      unplayable: snapshot.unplayable === take.id,
       canRedo: quiet,
       canLetGo: quiet && options.letGo !== "none",
       unsent: unsent(take),
@@ -263,7 +275,8 @@ export function takeItemView(
     earlier: earlier.map((take) => ({
       take,
       playing: playing(take),
-      canPlay: quiet && options.play === "each",
+      canPlay: quiet && !isSoundless(take) && options.play === "each",
+      unplayable: snapshot.unplayable === take.id,
       canRedo: false,
       canLetGo: false,
       unsent: unsent(take),

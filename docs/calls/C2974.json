@@ -1,0 +1,24 @@
+{
+  "id": "C2974",
+  "made": "2026-12-24",
+  "by": "claude",
+  "moves": "C2955",
+  "paths": [
+    "server:crates/db/voice/src/conveyor.rs",
+    "server:apps/servers/file_host/src/mailbox/pass.rs",
+    "apps/www/src/lib/take-conveyor/words.ts"
+  ],
+  "chose": "What becomes of a take made ready for pickup that no run took before its pickup left the mailbox at 30 days (C2934). A day after it leaves, home moves the take back to Cooking itself, only if the owner hasn't moved it since, and marks that move as home's. The phone's row says it was ready for 30 days and no pickup took it, and that moving it to Ready for pickup tries again. The day is for a run that read the pickup just before it went. The labels stay, and the comment stays the owner's. A take whose answer home keeps but can't read stays where it is, since it was probably filed.",
+  "options": [
+    "home moves it back to Cooking, marked, and the phone says why (chosen)",
+    "home puts the pickup back in the mailbox by itself: the owner's words would outstay the 30 days they agreed to",
+    "it stays at Ready for pickup, which no longer means anything will pick it up",
+    "it goes to Canned: nobody set it aside"
+  ],
+  "gray": "The owner chose the stations and agreed to the 30 days, but not what a take nobody picked up becomes, or that home may move one other than on an answer.",
+  "undo": "Record a call that moves this one, and take `put_back` out of the mailbox pass. Moves already made stay, since moves are append-only.",
+  "refs": [
+    "server#1706",
+    "server#1704"
+  ]
+}

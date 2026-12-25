@@ -1,26 +1,41 @@
-import type { TakeKept } from "@some-ui/voice-capture"
+/** @vitest-environment jsdom */
+import type * as VoiceCapture from "@some-ui/voice-capture"
+import type { TakeKept, TakeShelf } from "@some-ui/voice-capture"
 import { microphoneOwner } from "@some-ui/voice-capture"
 import {
+  memorySaving,
   memoryShelf,
   simulatedMicrophone,
   simulatedPlayer,
 } from "@some-ui/voice-capture/testing"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import type * as SceneVoice from "@/lib/scene-voice"
 import { SCENE_NOTES_KEPT, SCENE_NOTES_MAX } from "@/lib/scene-voice/budget"
 import type {
   KeptSceneNote,
   PhoneSceneVoice,
   SceneVoicePorts,
 } from "@/lib/scene-voice/runtime"
-import {
-  createSceneVoice,
-  NEXT_SCENE,
-  sweepNotes,
-} from "@/lib/scene-voice/runtime"
-import type { SoundShelf } from "@/lib/sound-let-go"
-import { letGoNoted } from "@/lib/sound-let-go"
+import { createSceneVoice, NEXT_SCENE } from "@/lib/scene-voice/runtime"
 import type { MarkOwing } from "@/lib/voice-marks"
+
+// The phone's own shelf, in memory, for the one test over `./index`, which
+// makes its own: the package is the real one but for where its sound sits.
+const onPhone = vi.hoisted((): { shelf: TakeShelf | null } => ({ shelf: null }))
+// oxlint-disable-next-line one-owner/no-hand-written-microphone -- the real package and its microphone owner; only the shelf is `memorySaving`.
+vi.mock("@some-ui/voice-capture", async (actual) => {
+  const real = await actual<typeof VoiceCapture>()
+  return {
+    ...real,
+    savingShelf: (
+      options: Parameters<typeof real.savingShelf>[0]
+    ): ReturnType<typeof real.savingShelf> =>
+      onPhone.shelf === null
+        ? real.savingShelf(options)
+        : memorySaving(onPhone.shelf),
+  }
+})
 
 /** The draft's list in memory, as the phone's keeps it (`./index`). */
 function memoryNotes(
@@ -36,13 +51,14 @@ function memoryNotes(
   }
   return {
     read: () => [...listed],
-    add: (note, supersedes): boolean =>
+    add: (note, supersedes): void => {
       write([
         ...listed.map((other): KeptSceneNote =>
           other.id === supersedes ? { ...other, standing: "earlier" } : other
         ),
         note,
-      ]),
+      ])
+    },
     remove: (ids): boolean =>
       removes() && write(listed.filter(({ id }) => !ids.includes(id))),
     prompted: (ids): boolean =>
@@ -85,9 +101,12 @@ function phone(
   voice: PhoneSceneVoice
   audio: ReturnType<typeof memoryShelf>
   listed: Array<KeptSceneNote>
+  /** Whose audio alone the store was told to let go, home holding it. */
+  audioLeft: Array<string>
 } {
   const mic = simulatedMicrophone({ now: Date.now })
   const audio = memoryShelf()
+  const audioLeft: Array<string> = []
   let next = 0
   const voice = createSceneVoice({
     startRecording: mic.startRecording,
@@ -99,9 +118,16 @@ function phone(
     now: Date.now,
     newId: () => `n${(next += 1)}`,
     kept,
+    letGoAudio: (homeHolds) => {
+      audioLeft.push(
+        ...listed.map(({ id }) => id).filter((id) => homeHolds.has(id))
+      )
+      return Promise.resolve()
+    },
+    back: () => Promise.resolve(null),
     marks,
   })
-  return { voice, audio, listed }
+  return { voice, audio, listed, audioLeft }
 }
 
 const pass = async (ms = 0): Promise<void> => {
@@ -226,22 +252,37 @@ describe("createSceneVoice", () => {
     ])
   })
 
-  it("lets go from the phone only notes home holds that a held ask carried or that are out of the draft (LG1)", async () => {
-    const { voice, audio } = phone()
-    await talk(voice)
-    await talk(voice)
-    await talk(voice)
-    await talk(voice)
+  it("lets go of a note home holds once a held ask carried it or it is out of the draft, and until then of its audio alone (LG1)", async () => {
+    const { voice, audio, audioLeft } = phone()
+    for (let n = 0; n < 4; n += 1) await talk(voice)
     voice.pattern.letGo("n4", "home")
-    // Home holds a note as soon as it is kept: the draft keeps it until a
-    // prompt carried it (HF2), or it is out of the draft.
     voice.letGo(new Set(["n1", "n2", "never-heard"]))
-    expect(await audio.ids()).toEqual(["n1", "n2", "n3", "n4"])
+    await pass()
+    expect(ids(voice)).toEqual(["n1", "n2", "n3"])
+    expect(audioLeft).toEqual(["n1", "n2"])
     voice.prompted(["n2", "n3"])
     voice.letGo(new Set(["n1", "n2", "n4", "never-heard"]))
     await pass()
     expect(await audio.ids()).toEqual(["n1", "n3"])
     expect(ids(voice)).toEqual(["n1", "n3"])
+  })
+
+  it("lets go of a note whose audio left before, whatever this phone is paired with now, once it is out of the draft", () => {
+    const { voice, listed } = phone([
+      note("left", { onHome: true }),
+      note("here"),
+    ])
+    expect(
+      voice.getSnapshot().takes.map(({ id, away }) => [id, away ?? false])
+    ).toEqual([
+      ["left", true],
+      ["here", false],
+    ])
+    voice.letGo(new Set())
+    expect(listed).toHaveLength(2)
+    voice.letGoScene()
+    voice.letGo(new Set())
+    expect(listed.map(({ id }) => id)).toEqual(["here"])
   })
 
   it("says where each note is kept, from the voice lane (MIC3)", async () => {
@@ -333,44 +374,77 @@ describe("createSceneVoice", () => {
     expect(listed.map(({ id }) => id)).toContain("aside-0")
     expect(await audio.ids()).toEqual([])
   })
-
-  it("takes the audio back out when its entry cannot be listed", async () => {
-    const { voice, audio } = phone([], { stores: false })
-    await talk(voice)
-    expect(await audio.ids()).toEqual([])
-    expect(voice.pattern.getSnapshot().ended?.ending).toBe("failed")
-  })
 })
 
-describe("sweepNotes (SV1)", () => {
-  const onShelf = (): SoundShelf =>
-    letGoNoted(() => null, "scene", memoryShelf())
+it("KS1: finds a note said again before the app was killed, and keeps one said on a full phone", async () => {
+  vi.useRealTimers()
+  const note = (id: string, second: number): KeptSceneNote => ({
+    id,
+    durationMs: 3_000,
+    mimeType: "audio/webm",
+    at: new Date(Date.UTC(2026, 11, 23, 12, 0, second)).toISOString(),
+  })
+  const KEY = "some-ui:scene-voice"
+  localStorage.setItem(KEY, JSON.stringify([note("a", 0)]))
+  const shelf = memoryShelf()
+  onPhone.shelf = shelf
+  await shelf.put("a", new Blob(["a"]))
+  await shelf.put("b", new Blob(["b"]), { item: note("b", 1), supersedes: "a" })
+  const reopen = async (): Promise<typeof SceneVoice> => {
+    vi.resetModules()
+    const opened = await import("@/lib/scene-voice")
+    opened.sweepSceneVoice()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    return opened
+  }
+  const read = ({
+    sceneNotes,
+  }: typeof SceneVoice): ReadonlyArray<ReadonlyArray<unknown>> =>
+    sceneNotes.read().map(({ id, standing }) => [id, standing])
+  const both = [
+    ["a", "earlier"],
+    ["b", undefined],
+  ]
+  // No room to list it: shown all the same, and found by the next start too.
+  const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError")
+  })
+  expect(read(await reopen())).toEqual(both)
+  full.mockRestore()
+  const again = await reopen()
+  expect(read(again)).toEqual(both)
+  expect(await again.sceneNotes.audio("b")).not.toBeNull()
+  expect(localStorage.getItem(KEY)).toContain('"b"')
 
-  it("lets go a note whose audio never landed, and keeps audio no note names (SWP1)", async () => {
-    const audio = onShelf()
-    await audio.put("kept", new Blob(["v"]))
-    await audio.put("stray", new Blob(["v"]))
-    const remove = vi.fn()
-    const notes = memoryNotes([note("silent"), note("kept")])
-    await sweepNotes({ notes, audio, remove })
-    expect(remove).toHaveBeenCalledWith(["silent"])
-    expect(await audio.ids()).toEqual(["kept", "stray"])
+  // Home deleted one for good that only the shelf has: gone once it is read.
+  await shelf.put("c", new Blob(["c"]), {
+    item: note("c", 2),
+    supersedes: null,
+  })
+  vi.resetModules()
+  const last = await import("@/lib/scene-voice")
+  expect(await last.letGoDeletedScene(new Set(["c"]))).toBe(true)
+  expect(read(last)).toEqual(both)
+  await vi.waitFor(async () => {
+    expect(await shelf.ids()).toEqual(["a", "b"])
   })
 
-  it("never counts silent a note that lands while the shelf's ids are read", async () => {
-    const listed: Array<KeptSceneNote> = []
-    const audio = onShelf()
-    // The note's audio, then its entry, land while the ids are being read.
-    const ids = async (): Promise<Array<string>> => {
-      const before = await audio.ids()
-      await audio.put("late", new Blob(["v"]))
-      listed.push(note("late"))
-      return before
-    }
-    const remove = vi.fn()
-    const notes = memoryNotes(listed)
-    await sweepNotes({ notes, audio: { ...audio, ids }, remove })
-    expect(remove).not.toHaveBeenCalled()
-    expect(await audio.ids()).toEqual(["late"])
+  // Deleted too while the mark that its sound left is being written.
+  const { put } = shelf
+  const writes: Array<() => void> = []
+  shelf.put = async (...args): Promise<void> => {
+    await new Promise<void>((resolve) => writes.push(resolve))
+    await put(...args)
+  }
+  last.phoneSceneVoice().letGo(new Set(["b"]))
+  await vi.waitFor(() => {
+    expect(writes).toHaveLength(1)
   })
+  expect(await last.letGoDeletedScene(new Set(["b"]))).toBe(true)
+  writes[0]?.()
+  await vi.waitFor(async () => {
+    expect(await shelf.ids()).toEqual(["a"])
+  })
+  expect(read(await reopen())).toEqual([["a", "earlier"]])
+  onPhone.shelf = null
 })

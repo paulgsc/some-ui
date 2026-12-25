@@ -35,7 +35,7 @@ import {
 import { pageOf } from "@/lib/front-desk"
 import type { HomeLinkState } from "@/lib/home-link"
 import { homeLink, useHomeLink } from "@/lib/home-link"
-import { watchPairing } from "@/lib/home-link/first-run"
+import { seenHere, watchPairing } from "@/lib/home-link/first-run"
 import type { SignedIn } from "@/lib/home-link/sign-in-words"
 import { SIGN_IN, signInView, TONE_OF } from "@/lib/home-link/sign-in-words"
 import { watchStanding } from "@/lib/home-link/standing"
@@ -82,7 +82,7 @@ export const SignInMarkView = ({
   state: HomeLinkState
 }): JSX.Element => {
   const [open, setOpen] = useState(false)
-  const view = signInView(state)
+  const view = signInView(state, undefined, seenHere())
   const Icon = ICONS[view.signedIn]
   const tone = TONES[TONE_OF[view.signedIn]]
 

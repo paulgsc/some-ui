@@ -11,23 +11,47 @@
  * (`copyPasses`), so Settings never counts as waiting a note this phone
  * cannot send (LA14).
  */
+import { phoneGameBites } from "@/lib/game-bites"
 import { phoneVoiceHome } from "@/lib/voice-home"
-import type { CopyPass, Unsendable } from "@/lib/voice-home/model"
+import type { CopyPass, Unsendable, VoiceOut } from "@/lib/voice-home/model"
 import { NO_PASS, passWith } from "@/lib/voice-home/model"
 import type { StraightNote } from "@/lib/voice-home/runtime"
 
 import { pairing } from "./index"
+import { homeHas } from "./still-on-home"
 import type { Candidate } from "./voice-candidates"
 import { candidates, readStores } from "./voice-candidates"
 import { oweMarks, settleMarks } from "./voice-marks-owed"
-import { reported, reportedUnkept } from "./voice-report"
+import { reported } from "./voice-report"
 
-/** What this phone can't send home, from the last copy pass. */
+/**
+ * What this phone can't send home, from the last copy pass: each note whose
+ * audio is gone that home, asked, answered it doesn't have (VO5).
+ */
 export function unsendable(
   pass: CopyPass,
-  settled: (id: string) => boolean
+  settled: (id: string) => boolean,
+  has: (id: string) => boolean | undefined
 ): Unsendable {
-  return { gone: [...pass.gone].filter((id) => !settled(id)).length }
+  return {
+    gone: [...pass.gone].filter((id) => !settled(id) && has(id) === false)
+      .length,
+  }
+}
+
+/** The notes the last copy pass found gone that home hasn't answered for (VO5). */
+export function goneUnasked(): Array<VoiceOut> {
+  // Read at every app start: no store is read for a phone with none to ask of.
+  if (lastPass.gone.size === 0 || pairing().kind !== "paired") return []
+  const { settled } = phoneVoiceHome()
+  return candidates().flatMap(({ note, away }) =>
+    away !== true &&
+    lastPass.gone.has(note.id) &&
+    !settled(note.id) &&
+    homeHas(pairing(), note.id) === undefined
+      ? [note]
+      : []
+  )
 }
 
 /**
@@ -37,13 +61,15 @@ export function unsendable(
  * while home hasn't said it serves this build, `waitsOnHome`). Its Try again
  * is offered again, which is all this undoes, so a store that lists a note
  * only once read costs a tap, never a refusal. Only once every store this
- * pass could read was read.
+ * pass could read was read; a game bite's waits for its own store, read as
+ * the app opens.
  */
 function settleRetries(listed: ReadonlyArray<Candidate>): void {
   const home = phoneVoiceHome()
   const ids = new Set(listed.map(({ note }) => note.id))
-  for (const { id, retrying } of home.getSnapshot().refused) {
-    if (retrying === true && !ids.has(id)) home.unretry(id)
+  for (const { id, note, retrying } of home.getSnapshot().refused) {
+    if (retrying !== true || ids.has(id)) continue
+    if (note?.of !== "game" || phoneGameBites().isRead()) home.unretry(id)
   }
 }
 
@@ -61,7 +87,6 @@ async function copyAll(): Promise<CopyPass> {
   const gone = new Set<string>()
   // Those with no room for a copy, sent straight from their store (VO3).
   const straight: Array<StraightNote> = []
-  let unkeptCount = 0
   let failed = false
   const listed = await readStores()
   if (!listed) pass = passWith(pass, "fault")
@@ -69,9 +94,10 @@ async function copyAll(): Promise<CopyPass> {
   oweMarks(all)
   settleMarks(all)
   if (listed) settleRetries(all)
-  for (const { note, audio } of all) {
+  for (const { note, audio, away } of all) {
     if (pairing().kind !== "paired") break
-    if (home.settled(note.id)) continue
+    // One whose audio has left for home has none here to copy (LG1).
+    if (home.settled(note.id) || away === true) continue
     try {
       const blob = await audio()
       if (blob === null) {
@@ -87,7 +113,6 @@ async function copyAll(): Promise<CopyPass> {
       if (pairing().kind !== "paired") break
       const end = await home.copy(note, blob)
       if (end === "roomless") straight.push({ note, audio })
-      if (end === "unkept") unkeptCount += 1
       pass = passWith(pass, end)
     } catch (error) {
       if (!failed) reported(error)
@@ -96,13 +121,8 @@ async function copyAll(): Promise<CopyPass> {
     }
   }
   home.goStraight(straight)
-  if (unkeptCount > 0 && unkeptCount !== lastUnkept) reportedUnkept(unkeptCount)
-  lastUnkept = unkeptCount
   return { ...pass, gone }
 }
-
-/** How many copies the last pass found storage would not note. */
-let lastUnkept = 0
 
 let copying: Promise<void> | null = null
 let again = false

@@ -2,7 +2,7 @@
  * The home link's contract, types only: the ports `./runtime`'s
  * `createHomeLink` is handed (`HomeLinkPorts`, the credential's among them)
  * and the link it hands out (`HomeLink`), whose methods' comments say what
- * each may send (LA8, docs/learner-data-authority.md). The runtime is the
+ * each may send (LA15 and LA22, docs/learner-data-authority.md). The runtime is the
  * one implementation; nothing here sends.
  */
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
@@ -129,10 +129,15 @@ export type HomeLink = {
   ) => Promise<Run<T>>
   /**
    * As `send`, for one lane's run of the drain (`./lanes`, LA15);
-   * `refused: preempted` also when a send, a pairing or an Unpair stopped
-   * it to go first (`./model`).
+   * `refused: preempted` also when a send, a pairing, an Unpair or a lane
+   * that goes first stopped it to go first (`./model`). `first`: this lane
+   * holds recordings home doesn't (RGF1), so a run under way steps aside at
+   * its next request, and no other lane starts before this one.
    */
-  drain: <T>(run: (send: HomeCall) => Promise<T>) => Promise<Run<T>>
+  drain: <T>(
+    run: (send: HomeCall) => Promise<T>,
+    options?: { readonly first?: boolean }
+  ) => Promise<Run<T>>
   /**
    * One `GET` of `path` at the paired home's own address, outside the API
    * and without the credential: home's word on itself, which it answers
@@ -142,6 +147,14 @@ export type HomeLink = {
    * `stopped` when its turn was let go.
    */
   look: (path: string) => Promise<Run<HomeAnswer>>
+  /**
+   * One `PUT` of `body` to the paired home with the key, on the drain's turn
+   * of the pace and holding no activity, so it goes beside a lane that is
+   * stuck and takes no screen's or tap's place (#4345). Only `./running`
+   * calls it. `refused` when unpaired, forgotten or pairing; `stopped` when
+   * its turn was let go; throws when home doesn't answer or is held away.
+   */
+  tell: (path: string, body: string) => Promise<Run<HomeAnswer>>
   /**
    * Calls `listener` each time a request with the credential is answered
    * not found other than as home's JSON error, which is how home answers a
@@ -157,7 +170,7 @@ export type HomeLink = {
   lookAgain: () => void
   /**
    * Tells the link home answered a way to it other than a request (Game
-   * day's live socket, LA21), ending a stretch away as an answer would.
+   * day's live socket, or the one that says what another phone wrote, LA21), ending a stretch away as an answer would.
    */
   answered: () => void
 }

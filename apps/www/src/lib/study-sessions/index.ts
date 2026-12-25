@@ -47,8 +47,8 @@ export function useStudySessionsKnown(): StudySessions {
 
 /**
  * A study screen's sessions: the phone's own read as `queryOutcome` says it,
- * with home's beside them. Home is asked as the screen opens and as the app
- * comes back to the front; away from it the screen says nothing of that and
+ * with home's beside them. Home is asked as the screen opens, as the app
+ * comes back to the front and when home tells of another phone's write; away from it the screen says nothing of that and
  * shows what home last gave.
  */
 export function useStudySessions(): QueryOutcome<StudySessions> {

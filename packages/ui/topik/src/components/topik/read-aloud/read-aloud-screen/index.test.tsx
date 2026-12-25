@@ -403,6 +403,9 @@ describe("ReadAloudScreen", () => {
   })
 })
 
+/** When the other phone showed it. */
+const AT_HOME = "2026-08-01T09:00:00.000Z"
+
 describe("ReadAloudScreen's tally (Rem. 7.5)", () => {
   const YESTERDAY = new Date(2026, 8, 27, 12).toISOString()
   /** Every sentence of the deck shown once, read to the end, yesterday. */
@@ -535,13 +538,32 @@ describe("ReadAloudScreen's tally (Rem. 7.5)", () => {
     expect(screen.getByRole("status").textContent).toContain("Cleared.")
   })
 
+  it("says as it asks how much a clear takes, home's joined since the screen opened among it (KPT1)", () => {
+    const storage = memoryStorage()
+    const store = createReadAloudStore(storage)
+    store.saveTally({
+      "other:1": { shown: 1, read: 1, first: AT_HOME, last: AT_HOME },
+    })
+    show(store)
+    expect(screen.getByText(/1 sentence was shown/)).toBeTruthy()
+    const row = { shown: 7, read: 5, first: AT_HOME, last: AT_HOME }
+    store.joinTally({ "other:2": row, "other:3": row }, null)
+    fireEvent.click(
+      screen.getByRole("button", { name: "Clear what is kept about sentences" })
+    )
+    expect(
+      screen.getByText(/This clears when 3 sentences were shown/)
+    ).toBeTruthy()
+  })
+
   it("keeps what it holds, and says so, when the phone cannot clear it", () => {
     const base = memoryStorage()
     createReadAloudStore(base).saveTally(SEEN_YESTERDAY)
     const storage: KeyedStorage = {
       getItem: (key) => base.getItem(key),
       setItem: (key, value) => {
-        if (key === READ_ALOUD_STORAGE_KEYS.tally) throw new Error("quota")
+        if (key === READ_ALOUD_STORAGE_KEYS.tallyCleared)
+          throw new Error("quota")
         base.setItem(key, value)
       },
       removeItem: (key) => base.removeItem(key),
@@ -586,5 +608,52 @@ describe("ReadAloudScreen's tally (Rem. 7.5)", () => {
     for (const row of Object.values(rows)) {
       expect(row).toMatchObject({ shown: 1, read: 1 })
     }
+  })
+
+  it("counts on from what home's joined while the lesson was open (KPT1)", async () => {
+    const storage = memoryStorage()
+    const store = createReadAloudStore(storage)
+    const [one] = buildSet(DECK, { level: 1, seedKey: "tally" }).filter(
+      (item) => item.kind === "sentence"
+    )
+    if (!one) throw new Error("the deck has no sentence")
+    store.saveProgress(1, DECK.id, {
+      queue: [{ item: one, role: "rep" }],
+      returns: {},
+      counted: 0,
+      reported: false,
+    })
+    show(store)
+    // Home's come in with the lesson on screen, before its first showing...
+    const row = { shown: 7, read: 5, first: AT_HOME, last: AT_HOME }
+    store.joinTally({ [tallyKey(one)]: row, "other:1": row }, null)
+    fireEvent.click(screen.getByRole("button", { name: /continue/i }))
+    expect(store.tally()[tallyKey(one)]).toMatchObject({ shown: 8, read: 5 })
+    // ...and more as the sentence is being read.
+    store.joinTally({ "other:2": row }, null)
+    await toSummary()
+    expect(store.tally()["other:2"]).toEqual(row)
+    expect(store.tally()[tallyKey(one)]).toMatchObject({ shown: 8, read: 6 })
+    expect(store.tally()["other:1"]).toEqual(row)
+  })
+
+  it("keeps what is shown though this phone's clock is behind the clear (KPT1)", async () => {
+    const storage = memoryStorage()
+    const store = createReadAloudStore(storage)
+    const [one] = buildSet(DECK, { level: 1, seedKey: "tally" }).filter(
+      (item) => item.kind === "sentence"
+    )
+    if (!one) throw new Error("the deck has no sentence")
+    store.saveProgress(1, DECK.id, {
+      queue: [{ item: one, role: "rep" }],
+      returns: {},
+      counted: 0,
+      reported: false,
+    })
+    store.clearTally("2040-01-01T00:00:00.000Z")
+    show(store)
+    fireEvent.click(screen.getByRole("button", { name: /continue/i }))
+    await toSummary()
+    expect(store.tally()[tallyKey(one)]).toMatchObject({ shown: 1, read: 1 })
   })
 })

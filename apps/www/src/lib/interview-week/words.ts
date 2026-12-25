@@ -29,7 +29,6 @@ import {
 } from "@some-ui/interview-week"
 import type { RehearsedKind } from "@some-ui/job-desk"
 import type { BundleWords } from "@some-ui/shared"
-import { TAKE_WORDS } from "@some-ui/voice-capture"
 
 import { FEED_WORDS } from "@/lib/call-videos/words"
 import { lengthOf } from "@/lib/format"
@@ -39,12 +38,12 @@ import type { Rung, Step } from "./ladder"
 const takes = (n: number): string => (n === 1 ? "1 take" : `${n} takes`)
 
 /**
- * Where the week's takes are kept, said on the Interview page and the look
- * over. A first take goes home as a copy kept for good (owner, 2026-11-17, on
- * retakes); only the send home has by the deadline counts (IWC1).
+ * Where the week's takes go, said on How a week goes and the look over: home,
+ * on their own (owner, 2026-11-19, #3305); the newest of each to reach it by
+ * the deadline counts (IWC1).
  */
 const KEPT =
-  "Your first take of each question goes home on its own and is kept for good, but counts only if you send it. The rest stay on this phone until you send the week."
+  "A question's first take goes home as soon as it's kept. Any other take waits on its page, where you can delete it, until you leave, say it again, put the app away or the deadline is near. Takes go home on their own, whenever this app is open and home is in reach, and then can't be deleted unless home couldn't hear them. The newest of each question or script to reach home by the deadline is the one that counts. Once the week closes, home keeps the first and newest recording of each question, and what it heard in the rest."
 
 const BUNDLE: BundleWords = {
   dot: {
@@ -70,7 +69,7 @@ const BUNDLE: BundleWords = {
   full: {
     title: "This phone has no room left for another take.",
     line: "Nothing was kept. Make room on this phone, then come back to it.",
-    // The desk has no count and keeps its audio once home has it: only the
+    // The desk has no count and lets nothing go to make room: only the
     // phone's room refuses a take, so its room is the key.
     page: "phoneStorage",
   },
@@ -83,15 +82,14 @@ const BUNDLE: BundleWords = {
   },
   // The swiped cards' line; the interview's pages draw no row of cards.
   saidCount: (n, of) => `${n} of ${of} said`,
-  toReview: "Look it over before sending",
+  toReview: "Look it over",
   review: {
     kept: KEPT,
     playAll: "Play all, in order",
     stopAll: "Stop",
-    // Only what is still on this phone goes; "all" read as the takes kept for good too.
-    deleteAll: "Delete from this phone",
-    notSaid:
-      "Not said. Send the week without it and home has it as passed over.",
+    // The look over has no Delete all: what it lists went home (IW20).
+    deleteAll: "",
+    notSaid: "Not said.",
     typed: "",
     sayIt: "Say it",
     delete: "Delete",
@@ -100,21 +98,19 @@ const BUNDLE: BundleWords = {
     answerTitle: "Delete this take?",
     answerLine: (label) =>
       `Your take on ${label} hasn't left this phone, so deleting it removes it for good. You can say it again.`,
-    besideLine: (label) =>
-      `Your take on ${label} hasn't left this phone, so deleting it removes it for good. You can say it again.`,
-    allTitle: "Delete the takes still on this phone?",
-    allLine:
-      "Every take that hasn't left this phone is removed for good. Any that already went home stay.",
+    besideLine: () => "",
+    allTitle: "",
+    allLine: "",
     yes: "Delete for good",
     keep: "Keep it",
   },
   notice: {
-    deleted: TAKE_WORDS.discarded,
-    deletedAll: TAKE_WORDS.discarded,
+    deleted: "Deleted from this phone.",
+    deletedAll: "",
     notKept:
       "This phone couldn't keep that change, so it would be lost if you left now.",
     notSent:
-      "This phone couldn't keep the week's takes as sent, so the send didn't go. The takes are all still here.",
+      "This phone has no room to note which take is your newest, so it hasn't gone home yet. It's kept here, and goes once there's room.",
     notDeleted: "That couldn't be deleted, so it's still here.",
   },
 }
@@ -228,7 +224,7 @@ export const INTERVIEW_WORDS = {
       },
       {
         name: "You speak, on this phone",
-        line: `Tap to record and tap again to stop. A take stops at ${lengthOf(TAKE_MAX_SECONDS * 1000)}. Say one again whenever you like; the newest is the one you send.`,
+        line: `Tap to record and tap again to stop. A take stops at ${lengthOf(TAKE_MAX_SECONDS * 1000)}. Say one again whenever you like; the newest is the one that counts.`,
       },
       {
         name: "Your takes go home",
@@ -312,46 +308,40 @@ export const INTERVIEW_WORDS = {
   /** The look over's names for a card. */
   questionLabel: (n: number): string => `Question ${n}`,
   readLabel: (n: number): string => `Script ${n}`,
-  send: (n: number): string => `Send to home · ${takes(n)}`,
-  sendAgain: (n: number): string => `Send again · ${takes(n)}`,
-  needs: {
-    nothing: "Say one card at least to send the week.",
-    unchanged:
-      "Home already holds the week as it is. Say a card, or say one again, to send it again.",
-    closed:
-      "The week closed at its deadline, so these takes can't count. They stay on this phone.",
-  },
   notNear: {
     away: "Home is out of reach. The takes are kept here and go home when you're back in reach.",
     unpaired:
       "This phone isn't paired with home yet. The takes are kept here and go home once it is.",
     unknown: null,
   },
-  /** Over the brief, once the week was sent and while it is open. */
+  /** On the first page, once something was said and while the week is open. */
   held: (n: number, at: string): string =>
-    `Home has your send from ${weekday(at)} ${clock(at)}: ${takes(n)}.`,
+    `Home has noted which takes are your newest, as of ${weekday(at)} ${clock(at)}: ${takes(n)}.`,
   goesHome: (n: number, at: string): string =>
-    `Your send from ${weekday(at)} ${clock(at)}, ${takes(n)}, is on this phone. It goes home when you're in reach.`,
+    `Your newest takes, as of ${weekday(at)} ${clock(at)}: ${takes(n)}. Home hears which they are once this phone is in reach.`,
   /** While the phone reads whether home had it (PO1). */
   unread: (n: number, at: string): string =>
-    `Your send from ${weekday(at)} ${clock(at)}: ${takes(n)}. Checking whether home has it.`,
+    `Your newest takes, as of ${weekday(at)} ${clock(at)}: ${takes(n)}. Checking whether home has noted them.`,
   openUntil: (week: Pick<InterviewWeek, "due">): string =>
-    `The send home has by ${weekday(week.due)} ${clock(week.due)} is what counts, and is kept for good. Until then you can say any card, say one again and send the week again.`,
-  backToWeek: "Back to the week",
-  /** A take page, once the week was sent: whether the take there is the one home holds. */
+    `Until ${weekday(week.due)} ${clock(week.due)} you can say any card, or say one again. The newest of each to reach home by then is what counts, and is kept for good.`,
+  /** A take page, once its card was said: whether the take there is the one that counts. */
   home: {
-    holds: "This is the take you sent for this.",
-    again:
-      "You sent an earlier take for this. The one here goes when you send again.",
-    /** The take sent is another phone's, or one this phone no longer has (#4049). */
-    elsewhere: "The take sent for this isn't on this phone.",
+    holds: "This is the take that goes home for this.",
+    /** The same, of a question's first take (C560). */
+    first:
+      "This take goes home at once, as a question's first always does, so it can't be deleted here.",
+    goes: "This take goes home when you leave this page or put the app away. Until then you can delete it.",
+    /** A question's first take, which couldn't go: this phone had no room to note it. */
+    waits:
+      "This take hasn't gone home yet. It goes once there's room on this phone.",
+    /** The take that went is here, one said over since by a take then deleted. */
+    earlier:
+      "An earlier take of yours went home for this. It's in Hear your takes.",
+    /** The take that went is another phone's, or one this phone no longer has (#4049). */
+    elsewhere: "The take that went home for this isn't on this phone.",
   },
-  /** After Send. */
-  sent: {
-    title: (n: number): string => `Sent home: ${takes(n)}.`,
-    line: "Home keeps your takes and writes down the words it hears in them. Nothing answers now. The essay comes after the deadline, and covers every card, said or not.",
-    notSaid: "Not said.",
-  },
+  /** A card in a list of what went home, with no take. */
+  notSaid: "Not said.",
   /** Past weeks (IW17): each closed week on this phone, and where its essay is. */
   weeks: {
     title: "Past weeks",
@@ -359,8 +349,8 @@ export const INTERVIEW_WORDS = {
     entryLine: "Each closed week, and where its essay is",
     none: "No week on this phone has closed yet. Once one does, it shows here with its essay.",
     sent: (n: number, at: string): string =>
-      `You sent it ${weekday(at)} ${clock(at)}: ${takes(n)}.`,
-    noSend: "No send from this phone.",
+      `Your newest takes, as of ${weekday(at)} ${clock(at)}: ${takes(n)}.`,
+    noSend: "No take from this phone counted.",
     essay: {
       asking: "Asking home about its essay…",
       unpaired: "Pair this phone with home to see where its essay is.",
@@ -386,25 +376,27 @@ export const INTERVIEW_WORDS = {
       `${sessionName(week)} has closed.`,
     line: (week: Pick<InterviewWeek, "due" | "occasion">): string =>
       occasionOf(week).for === "step"
-        ? `It closed at the end of ${weekday(week.due)}, the step's day. The send home had then is kept for good. Nothing more can be said or sent here.`
-        : `It closed ${weekday(week.due)} ${clock(week.due)}. The send home had then is what counts, kept for good, and the essay comes from home. Nothing more can be said or sent here.`,
+        ? `It closed at the end of ${weekday(week.due)}, the step's day. The newest take of each to have reached home then is kept for good. Nothing more can be said here.`
+        : `It closed ${weekday(week.due)} ${clock(week.due)}. The newest take of each to have reached home then is what counts, kept for good, and the essay comes from home. Nothing more can be said here.`,
     held: (n: number): string =>
-      `The send home had at the deadline: ${takes(n)}.`,
-    noSend: "Home had no send from you at the deadline.",
+      `Your takes home had at the deadline: ${takes(n)}.`,
+    noSend: "Home had no take from you at the deadline.",
+    /** A card whose take here is in no send, as one kept once the week had closed. */
+    notCounted: "Your take on this isn't among those that counted.",
     /**
-     * A send made on this phone that home's record hasn't spoken of this
+     * Takes sent from this phone that home's record hasn't spoken of this
      * opening (RR30): home couldn't be asked, or didn't answer.
      */
     unheard: (at: string): string =>
-      `Your send from ${weekday(at)} ${clock(at)} is shown below. This phone hasn't read home's record of it, so it can't say what counted.`,
+      `Your takes as of ${weekday(at)} ${clock(at)} are shown below. This phone hasn't read home's record of them, so it can't say which counted.`,
     /**
      * Home's record names a send this phone didn't keep (another device's);
      * `mine`, this phone's own last send, shown below, if it kept one.
      */
     elsewhere: (at: string, mine: string | null): string =>
-      `Home holds a send from ${weekday(at)} ${clock(at)} that isn't on this phone, so its takes can't be shown here.${mine === null ? "" : ` Your send from ${weekday(mine)} ${clock(mine)} is shown below.`}`,
+      `Home holds your takes as of ${weekday(at)} ${clock(at)}, said on another phone, so they can't be shown here.${mine === null ? "" : ` This phone's, as of ${weekday(mine)} ${clock(mine)}, are shown below.`}`,
     /** A send made on this phone that home's record says it didn't have by the deadline. */
     late: (at: string): string =>
-      `Your send from ${weekday(at)} ${clock(at)} didn't reach home before the deadline, so it doesn't count. It stays on this phone.`,
+      `Not all you'd said by ${weekday(at)} ${clock(at)} reached home before the deadline, and what didn't can't count. It still goes home.`,
   },
 } as const

@@ -1,0 +1,21 @@
+{
+  "id": "C2878",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/topik/src/lib/topik/core/routine-status/index.ts",
+    "some-ui:packages/ui/topik/src/components/topik/handheld/handheld-lesson/index.tsx"
+  ],
+  "chose": "The routine's mark counts as new only a lesson home still lists that no phone of the owner's has opened. Home says which were opened for the 20 it lists, so an older one opened on the other phone would otherwise read as new here for good, with no way to open it. A scene opened only on the other phone is marked opened here and its word sets still come onto this phone, so it can be read away from home (as C2509 has it for one not opened).",
+  "options": [
+    "New is what is listed and opened nowhere (chosen)",
+    "Keep counting every lesson a run added, listed or not",
+    "Leave a scene opened on the other phone off this phone until it is opened here"
+  ],
+  "gray": "C2509 and the mark were written for one phone, whose own record of what it opened is whole; no ruling says what new means across two.",
+  "undo": "Record a call that moves this one; drop `listed` from routineView's filter, and pass the joined set to scenesToTry.",
+  "refs": [
+    "#4050",
+    "#2106"
+  ]
+}

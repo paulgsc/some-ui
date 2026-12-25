@@ -22,6 +22,7 @@ import type { KeyedStorage } from "@some-ui/core-utils"
 import {
   audioContextConstructor,
   localStorageOrNull,
+  writeText,
 } from "@some-ui/core-utils"
 import type {
   ForeignOutcome,
@@ -32,6 +33,7 @@ import {
   callForeign,
   ForeignDeadlineError,
   reportFailure,
+  reportNotKept,
 } from "@some-ui/intent-kit"
 import type { Presented, SoundPort } from "@some-ui/makjang"
 import type { Speaker } from "@some-ui/speech"
@@ -79,11 +81,9 @@ export function createSoundControl(
     state: () => state,
     set: (on): void => {
       if (state === "withdrawn") return
-      try {
-        storage?.setItem(SOUND_STORAGE_KEY, on ? "on" : "off")
-      } catch {
-        // Ignored: quota, privacy mode: it is on for this page, just not remembered.
-      }
+      // Refused, it is so for this page, just not remembered.
+      if (!writeText(storage, SOUND_STORAGE_KEY, on ? "on" : "off"))
+        reportNotKept("choice")
       become(on ? "on" : "off")
     },
     withdraw: () => become("withdrawn"),

@@ -42,8 +42,9 @@ export type ReflectionsStanding = {
    * The bases of the routine's scene folders Drive holds that the index
    * does not name (`answers:` or `stock:`): read their decks for word ids.
    * An `answers:` folder holding both files answers the index group whose
-   * `base` it carries; one under an earlier base answers none, and a `stock:`
-   * one never does (ROUTINE.md, step 3, RB1).
+   * `base` it carries, or a group with nothing written whose session the phone
+   * shared to Drive under that base, as step 3 says (RB2); one under an earlier base answers
+   * none, and a `stock:` one never does (ROUTINE.md, step 3, RB1).
    */
   readonly lacking: ReadonlyArray<string>
 }

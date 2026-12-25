@@ -5,8 +5,8 @@
  * unread said as such, nothing kept unless ticked, a line missing a piece
  * kept only once it is given, and a refusal leaving the rest as given.
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { fireEvent, render, screen } from "@testing-library/react"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { DayHearing } from "@/lib/clock/day-hearing"
 import type { Offer } from "@/lib/clock/heard-day"
@@ -57,8 +57,6 @@ beforeEach(() => {
   keeping.kept = []
   keeping.marked = []
 })
-afterEach(cleanup)
-
 function open(
   hearing: DayHearing | undefined,
   kept: ReadonlySet<string> = new Set(),

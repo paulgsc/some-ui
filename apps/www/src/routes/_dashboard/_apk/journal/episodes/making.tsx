@@ -1,5 +1,6 @@
 import type { ComponentProps, JSX } from "react"
-import { useConfirmSheet } from "@some-ui/shared"
+import { useState } from "react"
+import { Notice, useConfirmSheet } from "@some-ui/shared"
 import type {
   Project,
   StudioCopy,
@@ -12,6 +13,7 @@ import {
   studioFiles,
   StudioHome,
 } from "@some-ui/soundbites"
+import { missingSaid, NONE_MISSING } from "@some-ui/voice-capture"
 import { createFileRoute, Link } from "@tanstack/react-router"
 
 import { deviceListener } from "@/lib/device-listen"
@@ -37,15 +39,20 @@ const ShareStudio = ({
   project,
   onArrived,
 }: Parameters<StudioShare>[0]): JSX.Element => {
-  const share = useShareIntent((shared: Project, wait) =>
-    shareStudio(
+  const [missing, setMissing] = useState(NONE_MISSING)
+  const without = missingSaid(missing)
+  const share = useShareIntent((shared: Project, wait) => {
+    // What the last copy went without is not said of this one.
+    setMissing(NONE_MISSING)
+    return shareStudio(
       (exportedAt, timeZone) =>
         studioFiles(phoneProjectStore(), shared, exportedAt, timeZone),
       WORDS.share.title,
       undefined,
-      wait
+      wait,
+      setMissing
     )
-  )
+  })
   const { ask, sheet } = useConfirmSheet()
   useIntentEffect(share, ({ outcome, sent }) => {
     if (outcome !== "shared" || sent.length === 0) return
@@ -61,7 +68,10 @@ const ShareStudio = ({
     <>
       <IntentButton
         state={share.state}
-        onPress={() => share.start(project)}
+        onPress={() => {
+          setMissing(NONE_MISSING)
+          share.start(project)
+        }}
         size="sm"
         idleLabel={WORDS.done.share}
         workingLabel={WORDS.done.sharing}
@@ -71,6 +81,11 @@ const ShareStudio = ({
         }}
       />
       {share.said}
+      {without !== null && (
+        <Notice tone="warning" dismissible>
+          {without}
+        </Notice>
+      )}
       {sheet}
     </>
   )

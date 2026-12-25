@@ -6,7 +6,7 @@
 import type { Project } from "./model"
 import { admitted } from "./model"
 import type { Carried, Change, Friction, ProjectStore, Written } from "./store"
-import { ProjectFullError, ProjectRewriteError } from "./store"
+import { leftOnHome, ProjectFullError, ProjectRewriteError } from "./store"
 
 export type MemoryProjectStore = {
   store: ProjectStore
@@ -35,6 +35,8 @@ export function memoryProjectStore(
     for (const take of project.takes)
       if (take.onPhone) audio.set(`${project.id}:${take.id}`, new Blob(["x"]))
   const friction: Array<Friction> = []
+  /** The sittings whose answer has left for home. */
+  const onHome = new Set<string>()
   const notices = new Map<number, string>()
   let noticeKey = 0
   const journal: { carried: Carried } = {
@@ -98,10 +100,10 @@ export function memoryProjectStore(
       return Promise.resolve(carried)
     },
     report: (row) => {
+      const key = `${row.project}:${row.sitting}`
       if (
-        friction.some(
-          (each) => each.project === row.project && each.sitting === row.sitting
-        )
+        friction.some((each) => `${each.project}:${each.sitting}` === key) ||
+        onHome.has(key)
       )
         return Promise.reject(new Error("already answered"))
       friction.push(row)
@@ -109,6 +111,16 @@ export function memoryProjectStore(
       return Promise.resolve()
     },
     friction: () => Promise.resolve([...friction]),
+    letGoFriction: (answers) => {
+      const before = friction.length
+      for (const answer of answers) {
+        const at = friction.findIndex((row) => leftOnHome(row, answer) !== null)
+        const [left] = at < 0 ? [] : friction.splice(at, 1)
+        if (left !== undefined) onHome.add(`${left.project}:${left.sitting}`)
+      }
+      if (friction.length < before) changed()
+      return Promise.resolve()
+    },
     remember: (notice) => {
       notices.set(++noticeKey, notice)
       return Promise.resolve()

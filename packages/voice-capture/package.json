@@ -22,6 +22,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
+    "@some-ui/eslint-kit": "workspace:*",
     "@some-ui/tsconfig": "workspace:*",
     "@some-ui/vite-config": "workspace:*",
     "vite": "^8.4.2"

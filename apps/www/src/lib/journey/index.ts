@@ -11,8 +11,8 @@
  * mailbox without a tap. Drive's is in the record only, for what the share
  * sheet carried there before HF2 (#2177) took it away.
  *
- * It sits outside `lib/home-link`, which only the screens LA8 names may
- * import: these are words and pictures, and reach nothing.
+ * It sits outside `lib/home-link`, which is the phone's alone
+ * (`build.paths.ts`): these are words and pictures, and reach nothing.
  */
 import { assertNever, formatDay } from "@some-ui/core-utils"
 
