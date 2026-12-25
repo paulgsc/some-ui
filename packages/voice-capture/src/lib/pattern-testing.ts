@@ -8,6 +8,8 @@
  * page to hide and show (VC4), and the real pattern over all of them
  * (`simulatedPattern`).
  */
+import type { TakeScreen } from "@some-ui/intent-kit"
+
 import type { savingShelf, TakeShelf } from "./blob-shelf"
 import { savingOver, ShelfFullError } from "./blob-shelf"
 import { microphoneOwner } from "./owner"
@@ -310,11 +312,12 @@ export type SimulatedPattern = {
 /**
  * The real take pattern over the simulated microphone and player, its takes
  * in memory, on a one-microphone owner of its own, so a take one test leaves
- * holds no other's microphone. `recordedAt` is the store's clock; `seed`
- * starts it with takes. It answers on the timers a test fakes.
+ * holds no other's microphone. `screen` is whose takes they are, which a lost
+ * one is said by; `recordedAt` is the store's clock; `seed` starts it with takes. It answers on the timers a test fakes.
  */
 export function simulatedPattern(
   setup: {
+    readonly screen?: TakeScreen
     readonly options?: TakePatternOptions
     readonly recordedAt?: () => number
     readonly seed?: ReadonlyArray<PatternTake>
@@ -332,7 +335,7 @@ export function simulatedPattern(
   let how: KeepResult["outcome"] = "kept"
   const pattern = takePattern(
     {
-      screen: "test",
+      screen: setup.screen ?? "soundbites",
       startRecording: mic.startRecording,
       now: Date.now,
       owner: microphoneOwner(),

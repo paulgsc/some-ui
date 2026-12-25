@@ -44,26 +44,69 @@ const TOLD = {
   opened: "once",
   /** How fast the person types, which the typing game starts from. */
   typingSpeed: "once",
+  /** A game's bite its store still tries to keep, once Game Week had gone. */
+  gameBite: "each",
   /** How the app was used and how its takes ended. */
   usage: "once",
+  /*
+   * A take that wasn't kept once its screen had gone, by the screen it was
+   * said on (`@some-ui/voice-capture`'s VC6): the one list of the screens
+   * that record through the take kit.
+   */
+  "take:clock.today": "each",
+  "take:game-week": "each",
+  "take:interview-week": "each",
+  "take:jobs.notes": "each",
+  "take:leetype.spoken-answer": "each",
+  "take:reflection.voice": "each",
+  "take:rust-rounds.note": "each",
+  "take:rust-rounds.week": "each",
+  "take:soundbites": "each",
+  "take:studio.idea-answers": "each",
+  "take:studio.idea-say-again": "each",
+  "take:studio.new-idea": "each",
+  "take:studio.take-library": "each",
+  "take:studio.video-notes": "each",
+  "take:topik.grammar-lens": "each",
+  "take:topik.scene-voice": "each",
+  "take:topik.shop": "each",
 } as const satisfies Readonly<Record<string, "each" | "once">>
 
 export type NotKept = keyof typeof TOLD
 
+type ScreenOf<Thing> = Thing extends `take:${infer Screen}` ? Screen : never
+
+/** A screen that records, as its takes' outcomes and their loss name it. */
+export type TakeScreen = ScreenOf<NotKept>
+
+/**
+ * Why it wasn't kept, as the log says it: storage refused the write, there
+ * was no room for it, or what makes it failed (a recording).
+ */
+const CAUSES = {
+  refused: "storage refused the write",
+  full: "there was no room for it",
+  failed: "it failed before it could be kept",
+} as const
+
+export type NotKeptWhy = keyof typeof CAUSES
+
+type Listener = (thing: NotKept, why: NotKeptWhy) => void
+
 const told = new Set<NotKept>()
-const listeners = new Set<(thing: NotKept) => void>()
+const listeners = new Set<Listener>()
 /** Told before anything listened (the shell still loading): for the first to. */
-let unheard: ReadonlyArray<NotKept> = []
+let unheard: ReadonlyArray<Parameters<Listener>> = []
 
 /**
  * Calls `listener` for each thing told not kept from now on, and for those
  * told before anything listened. Returns the stop.
  */
-export function onNotKept(listener: (thing: NotKept) => void): () => void {
+export function onNotKept(listener: Listener): () => void {
   listeners.add(listener)
   const waiting = unheard
   unheard = []
-  for (const thing of waiting) listener(thing)
+  for (const each of waiting) listener(...each)
   return (): void => {
     listeners.delete(listener)
   }
@@ -72,17 +115,20 @@ export function onNotKept(listener: (thing: NotKept) => void): () => void {
 /** What this device wouldn't keep since the app opened, each once. */
 export const notKeptSoFar = (): ReadonlyArray<NotKept> => [...told]
 
-/** This device wouldn't keep `thing`: logged, and told to the person. */
-export function reportNotKept(thing: NotKept): void {
+/** This device didn't keep `thing`, and `why`: logged, and told to the person. */
+export function reportNotKept(
+  thing: NotKept,
+  why: NotKeptWhy = "refused"
+): void {
   if (TOLD[thing] === "once" && told.has(thing)) return
   told.add(thing)
   reportFailure({
     port: `not kept (${thing})`,
     error: {
-      ...toIntentError(new Error("storage refused the write")),
-      summary: "This device refused a write.",
+      ...toIntentError(new Error(CAUSES[why])),
+      summary: "This device didn't keep something.",
     },
   })
-  if (listeners.size === 0) unheard = [...unheard, thing]
-  for (const listener of listeners) listener(thing)
+  if (listeners.size === 0) unheard = [...unheard, [thing, why]]
+  for (const listener of listeners) listener(thing, why)
 }

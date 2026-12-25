@@ -5,6 +5,7 @@
  * parts, a part read under Kokoro's question, every take of it kept with Use
  * this one, and the essay's copy on the card's page.
  */
+import type { ReactElement } from "react"
 import { spokenLineOf } from "@some-ui/video-render"
 import type * as ReactRouterModule from "@tanstack/react-router"
 import {
@@ -150,6 +151,30 @@ describe("Studio's Spoken", () => {
     expect(
       within(first).getByText(/Take 1 · Only on home · Using/u)
     ).toBeTruthy()
+  })
+
+  it.each([
+    ["the page goes", "gone"],
+    ["another part takes its place", "moved"],
+  ])("VC4: a take under way ends, kept, when %s", async (_, how) => {
+    const { runtime, sim } = spokenPhone()
+    const id =
+      runtime.keep(
+        parseCard(PASTED) ?? { title: "", category: "introduction", parts: [] }
+      ) ?? ""
+    const page = (n: number): ReactElement => (
+      <SpokenPartPage runtime={runtime} id={id} n={n} />
+    )
+    const { rerender, unmount } = render(page(1))
+    act(() => sim.pattern.tap(spokenLineOf(id, 1), null))
+    await pass(2_000)
+    expect(sim.pattern.getSnapshot().take.kind).toBe("recording")
+    if (how === "gone") unmount()
+    else rerender(page(0))
+    await pass()
+    expect(sim.pattern.getSnapshot().take.kind).toBe("idle")
+    const parts = runtime.cards.getSnapshot().at(0)?.parts
+    expect(parts?.map((part) => part.takes.length)).toEqual([0, 1])
   })
 
   it("offers no Use this one on a take home couldn't hear", async () => {

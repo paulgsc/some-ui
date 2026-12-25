@@ -178,11 +178,13 @@ export const RECONCILE_WORDS = {
     delete: "Delete…",
   },
   actsLabel: "What to do with this take",
-  /** The way back to what a take was said for, to say it again (#3339). */
+  /** The way back to what a take was said for (#3339). */
   source: {
     spoken: "Go back to its spoken card, to record it again",
-    question: "Go to its question, to say it again",
-    read: "Go to its card, to read it aloud again",
+    scene: "Go to its scene, to say it again",
+    // Its week may have closed, and takes no more: only where it leads is said.
+    question: "Go to its question",
+    read: "Go to the card it reads",
   } satisfies Record<TakeSource["kind"], string>,
   keptForGood:
     "Home keeps this kind of take for good, so it can't be deleted here.",

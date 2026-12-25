@@ -30,6 +30,7 @@
  *   note a refine card brings back. With no `back`, or none home gives, it
  *   can't play, and the pattern says so.
  */
+import type { TakeScreen } from "@some-ui/intent-kit"
 import { SOUNDBITE_MIN_MS } from "@some-ui/soundbites/contract"
 import type {
   TakeShelf,
@@ -60,7 +61,7 @@ import { heldOrGone, makesRoom, noRoomFor, takeAtHome } from "./runtime"
 
 export type PatternTakesPorts = {
   /** The screen recording, as each take's outcome names it (CK2). */
-  screen: string
+  screen: TakeScreen
   startRecording: StartRecording
   audio: TakeShelf
   /** The kept takes, newest first. */

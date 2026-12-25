@@ -17,6 +17,7 @@
  * (`build.paths.ts`).
  */
 import { localStorageOrNull } from "@some-ui/core-utils"
+import type { TakeScreen } from "@some-ui/intent-kit"
 import { SOUNDBITE_BITS_PER_SECOND } from "@some-ui/soundbites/contract"
 import type {
   TakeShelf,
@@ -178,7 +179,7 @@ type DeskOptions = {
   /** The list's `localStorage` key and the shelf's database. */
   readonly key: string
   /** The screen recording, as each take's outcome names it (CK2). */
-  readonly screen: string
+  readonly screen: TakeScreen
   readonly dbName: string
   readonly limits: TakeLimits
   /**

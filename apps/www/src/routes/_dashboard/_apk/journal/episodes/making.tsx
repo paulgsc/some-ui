@@ -1,5 +1,5 @@
 import type { ComponentProps, JSX } from "react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Notice, useConfirmSheet } from "@some-ui/shared"
 import type {
   Project,
@@ -14,7 +14,7 @@ import {
   StudioHome,
 } from "@some-ui/soundbites"
 import { missingSaid, NONE_MISSING } from "@some-ui/voice-capture"
-import { createFileRoute, Link } from "@tanstack/react-router"
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 
 import { deviceListener } from "@/lib/device-listen"
 import { studioVideos } from "@/lib/home-link/studio-videos"
@@ -139,10 +139,22 @@ const studioCopy: StudioCopy | undefined =
  * The videos made in sittings (STUDIO ST4), under Studio's Episodes
  * (SFEED1): the video kept on this phone, opened for a sitting, with the
  * ways in to New idea (ST18) and Your ideas (ST19) (`StudioHome`). Opened
- * from Your ideas on a video an idea became, it opens that one.
+ * from Your ideas on a video an idea became, it opens that one, and from a
+ * take home couldn't hear, that video's Record at the scene (#3402).
  */
 const Making = (): JSX.Element => {
-  const { project }: MakingSearch = Route.useSearch()
+  const { project, scene }: MakingSearch = Route.useSearch()
+  const navigate = useNavigate()
+  // Studio reads the scene as it mounts, before this runs: the address lets
+  // it go, so going back or reloading opens no sitting again.
+  useEffect(() => {
+    if (project === undefined || scene === undefined) return
+    void navigate({
+      to: "/journal/episodes/making",
+      search: { project },
+      replace: true,
+    })
+  }, [navigate, project, scene])
   return (
     <>
       <StudioHome
@@ -153,6 +165,7 @@ const Making = (): JSX.Element => {
         ideaLink={IdeaLink}
         ideasLink={IdeasLink}
         initialProject={project}
+        initialScene={scene}
       />
       <div className="mx-auto mt-4 flex w-full max-w-md flex-col">
         <BackLink to="episodes" />
@@ -161,12 +174,18 @@ const Making = (): JSX.Element => {
   )
 }
 
-/** `?project`: the video to open on, as Your ideas links one an idea became. */
-type MakingSearch = { project?: string }
+/**
+ * `?project`: the video to open on, as Your ideas links one an idea became;
+ * `&scene`: the scene of it to record, as a take's way back asks.
+ */
+type MakingSearch = { project?: string; scene?: string }
 
 function validateMakingSearch(search: Record<string, unknown>): MakingSearch {
-  const { project } = search
-  return typeof project === "string" && project !== "" ? { project } : {}
+  const { project, scene } = search
+  if (typeof project !== "string" || project === "") return {}
+  return typeof scene === "string" && scene !== ""
+    ? { project, scene }
+    : { project }
 }
 
 export const Route = createFileRoute(

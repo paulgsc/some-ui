@@ -42,7 +42,13 @@ export type StudioProps = {
    * not on the phone is said, and the phone's videos listed (OPN1).
    * Without it, the one touched last. Read once, on mount.
    */
-  initialProject?: string
+  initialProject?: string | undefined
+  /**
+   * The scene of `initialProject` to record, by id, as a take's way back to
+   * what it was said for asks (#3402); one gone from the video is said, on
+   * the video's Start. Read once, on mount.
+   */
+  initialScene?: string | undefined
 }
 
 export type Dispatch = (intent: StudioIntent) => void

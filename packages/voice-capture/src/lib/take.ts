@@ -7,8 +7,9 @@
  * the effects through `takeRunner`.
  *
  * - A take stops itself at `maxMs`, and is finished, not thrown away.
- * - A take shorter than `minMs`, or one that came back with no bytes (a
- *   recorder that ran but wrote nothing), ends `short`: nothing to keep.
+ * - A take shorter than `minMs` ends `short`: nothing to keep. One long
+ *   enough that came back with no bytes (a recorder that ran but wrote
+ *   nothing) ends `failed`: what was said is lost.
  * - Finishing keeps what was said; discarding keeps nothing.
  */
 import { assertNever } from "@some-ui/core-utils"
@@ -144,8 +145,9 @@ export function stepTake(
     case "taken": {
       if (phase.kind !== "finishing") return taking(phase)
       const { take } = signal
-      if (take.durationMs < limits.minMs || take.blob.size === 0)
-        return { kind: "short", effects: [] }
+      if (take.durationMs < limits.minMs) return { kind: "short", effects: [] }
+      // Long enough, yet nothing in it: the recording was lost, not too short.
+      if (take.blob.size === 0) return { kind: "failed", effects: [] }
       return { kind: "kept", take, effects: [] }
     }
     case "takeFailed": {

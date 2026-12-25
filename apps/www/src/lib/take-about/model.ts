@@ -15,7 +15,11 @@
  * takes by id and home's list for My data carries no ref.
  */
 import type { TakeAbout } from "@some-ui/soundbites"
-import { parseAskId, spokenPartOfLine } from "@some-ui/video-render"
+import {
+  parseAskId,
+  sceneOfLine,
+  spokenPartOfLine,
+} from "@some-ui/video-render"
 
 import { FEED_WORDS } from "@/lib/call-videos/words"
 import type { Note } from "@/lib/episode-feedback/model"
@@ -119,11 +123,10 @@ export function aboutOf(
       number: parseAskId(ref.slice("ask:".length))?.number ?? null,
     }
   }
-  const parts = ref.split(":")
-  if (parts.length === 3) {
-    const [video = "", scene = ""] = parts
-    const known = sources.videos.get(video)
-    const at = known?.scenes.indexOf(scene) ?? -1
+  const named = sceneOfLine(ref)
+  if (named !== null) {
+    const known = sources.videos.get(named.video)
+    const at = known?.scenes.indexOf(named.scene) ?? -1
     return {
       kind: "scene",
       video: known?.title ?? null,

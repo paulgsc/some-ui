@@ -320,12 +320,13 @@ const STUDIO_LINK = anchorTo("#studio")
 
 /**
  * The Studio wing's Home on `projects`, on the clock `now` if given, opened
- * on the video `open` as a link to it does.
+ * on the video `open`, and to record its scene `scene`, as a link does.
  */
 function studioOn(
   projects: ReadonlyArray<Project>,
   now?: () => number,
-  open?: string
+  open?: string,
+  scene?: string
 ): () => JSX.Element {
   const StudioFixture = (): JSX.Element => (
     <StudioHome
@@ -333,6 +334,7 @@ function studioOn(
       ideaLink={IDEA_LINK}
       ideasLink={IDEAS_LINK}
       initialProject={open}
+      initialScene={scene}
     />
   )
   return StudioFixture
@@ -372,6 +374,8 @@ const STUDIO_FIXTURES = {
   /** A link to a video this phone doesn't have (OPN1). */
   "studio-not-found": studioOn([FRESH], undefined, "gone"),
   "studio-not-found-empty": studioOn([], undefined, "gone"),
+  /** A link to a scene that has left the video (#3402). */
+  "studio-scene-gone": studioOn([FRESH], undefined, FRESH.id, "gone"),
   "studio-taken": studioOn([TAKEN]),
   "studio-reviewed": studioOn([REVIEWED]),
   "studio-held": studioOn([HELD]),

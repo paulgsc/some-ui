@@ -603,7 +603,6 @@ export const RustRounds = ({ ports }: RustRoundsProps): JSX.Element => {
     .filter(([, failed]) => failed)
     .map(([record]) => record)
     .join(" ")
-  const { lost } = state
 
   return (
     <div className="mx-auto flex w-full max-w-md min-w-0 flex-col gap-4">
@@ -628,15 +627,6 @@ export const RustRounds = ({ ports }: RustRoundsProps): JSX.Element => {
       {notKept !== "" && (
         <Notice key={notKept} tone="danger" dismissible>
           {WORDS.notKept}
-        </Notice>
-      )}
-      {lost !== null && (
-        <Notice
-          key={`${lost.concept} ${lost.number}`}
-          tone="danger"
-          dismissible
-        >
-          {WORDS.noteLost(lost.concept, lost.number)}
         </Notice>
       )}
     </div>

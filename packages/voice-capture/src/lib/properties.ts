@@ -12,7 +12,8 @@
  *   `voiceNoteRuntime` or www's `lib/takes-desk`, reaches exactly one
  *   ending (`TakeEnding`), within the take's deadlines (VC1) and its cap,
  *   and every ending has a sentence (`TakeEndingWords`) in the snapshot a
- *   screen reads. On Rust Rounds' card it is on screen; each other screen
+ *   screen reads. One lost once the screen had gone, which nobody reads
+ *   there, the shell says (VC6, `./take-outcomes`). On Rust Rounds' card it is on screen; each other screen
  *   joins when it moves to the take pattern (MIC4–MIC6).
  * - _Family:_ every trace of the scenario family (`takeScenarios`): taps
  *   (a start, a stop, a spurious second tap), leaving, the page hidden or

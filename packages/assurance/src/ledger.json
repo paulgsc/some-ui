@@ -660,11 +660,17 @@
               "class": "structural",
               "says": "A take whose audio reached the phone's shelf is kept with what it answers beside it, whether or not its list could be written, and is found at every later start until it is let go.",
               "ref": "some-ui:packages/voice-capture/src/lib/take-shelf.ts#KS1"
+            },
+            {
+              "class": "structural",
+              "says": "A take lost once its screen had gone is said by the shell, by the screen it was said on; every screen that records has words for it, or does not compile.",
+              "ref": "some-ui:packages/voice-capture/src/lib/take-outcomes.ts#VC6"
             }
           ],
           "proof": [
             "some-ui:packages/voice-capture/src/lib/__tests__/take-kit.test.ts#VC2",
-            "some-ui:packages/voice-capture/src/lib/__tests__/take-shelf.test.ts#KS1"
+            "some-ui:packages/voice-capture/src/lib/__tests__/take-shelf.test.ts#KS1",
+            "some-ui:packages/voice-capture/src/lib/__tests__/take-outcomes.test.ts#VC6"
           ],
           "watch": {
             "by": "none"

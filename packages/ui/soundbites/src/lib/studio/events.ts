@@ -157,6 +157,7 @@ type StudioSignal =
       /** What screens that had gone away couldn't keep. */
       readonly notices: ReadonlyArray<StoredNotice>
       readonly roomBytes: number
+      readonly at: string
     }
   | { readonly type: "listFailed"; readonly seq: number }
   | {

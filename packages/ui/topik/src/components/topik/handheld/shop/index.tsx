@@ -11,7 +11,11 @@ import type { JSX, SyntheticEvent } from "react"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { assertNever, cn } from "@some-ui/core-utils"
 import { Button, Input, Notice, RoomPageLink } from "@some-ui/shared"
-import { TAKE_ENDING_WORDS, takeEndingSaid } from "@some-ui/voice-capture"
+import {
+  lostUnseen,
+  TAKE_ENDING_WORDS,
+  takeEndingSaid,
+} from "@some-ui/voice-capture"
 import { PHRASES, type PhraseId } from "@topik/lib/topik/phrases/shelf"
 import type { ShopState } from "@topik/lib/topik/shop"
 import { initialShop, WORDS_MAX } from "@topik/lib/topik/shop"
@@ -97,7 +101,11 @@ const SayIt = ({
   // a take kept is the hunch, so it says nothing.
   const { ended } = pattern
   const why =
-    ended === null || recording || ended.seq <= since || ended.ending === "kept"
+    ended === null ||
+    recording ||
+    ended.seq <= since ||
+    ended.ending === "kept" ||
+    lostUnseen(ended)
       ? null
       : takeEndingSaid(TAKE_ENDING_WORDS, ended)
   return (

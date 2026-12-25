@@ -9,7 +9,7 @@
  * the type is where that is held: each member is a number, a name of a closed
  * list or the build.
  */
-import type { IntentErrorKind, NotKept } from "@some-ui/intent-kit"
+import type { IntentErrorKind, NotKept, TakeScreen } from "@some-ui/intent-kit"
 
 import type { HOME_KINDS } from "@/lib/home-link/kinds"
 import type { PhoneAsk, PhoneSpecial } from "@/lib/phone-permissions/table"
@@ -46,6 +46,16 @@ export type KindCounts = Readonly<Partial<Record<RunningKind, number>>>
 /** A permission the person can turn off; the others come with the install. */
 export type RunningPermission = PhoneAsk | PhoneSpecial
 
+/**
+ * What this phone refused to keep, as home is told it: a take is one thing,
+ * whichever screen it was said on. Home takes no name with a dot, as a
+ * screen's has, and refuses the whole report for one.
+ */
+type RunningNotKept = Exclude<NotKept, `take:${TakeScreen}`> | "take"
+
+const isTake = (thing: NotKept): thing is `take:${TakeScreen}` =>
+  thing.startsWith("take:")
+
 const RUNNING_SCHEMA = "some-ui.phone-running/1"
 
 /** What home is told, key by key as home takes it. */
@@ -65,7 +75,7 @@ export type PhoneRunning = {
     /** Of what the app may keep here, in steps of `ROOM_STEP`; past 100, over it. Null when it couldn't be measured. */
     readonly usedPercent: number | null
     /** What this phone refused to keep since the app opened. */
-    readonly notKept: ReadonlyArray<NotKept>
+    readonly notKept: ReadonlyArray<RunningNotKept>
   }
   /** The permissions that are off; null when they couldn't be read. */
   readonly off: ReadonlyArray<RunningPermission> | null
@@ -103,7 +113,12 @@ const byName = <K extends string>(
   return some
 }
 
-export type RunningParts = Omit<PhoneRunning, "schema">
+export type RunningParts = Omit<PhoneRunning, "schema" | "room"> & {
+  readonly room: {
+    readonly usedPercent: number | null
+    readonly notKept: ReadonlyArray<NotKept>
+  }
+}
 
 /** `parts` as home takes them: a count of none left out, each list sorted, so the same state is always the same bytes. */
 export function reportOf(parts: RunningParts): PhoneRunning {
@@ -117,7 +132,13 @@ export function reportOf(parts: RunningParts): PhoneRunning {
     uncounted: [...new Set(parts.uncounted)].sort(),
     room: {
       usedPercent: parts.room.usedPercent,
-      notKept: [...new Set(parts.room.notKept)].sort(),
+      notKept: [
+        ...new Set(
+          parts.room.notKept.map((thing): RunningNotKept =>
+            isTake(thing) ? "take" : thing
+          )
+        ),
+      ].sort(),
     },
     off: parts.off === null ? null : [...new Set(parts.off)].sort(),
     failures: byName(parts.failures),

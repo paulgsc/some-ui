@@ -5,11 +5,11 @@
  * refusal to `reportNotKept`, and the shell's notice says it over the screen.
  */
 import { stopRecord } from "@/test-support/session-stop"
-import { act, cleanup, render, screen } from "@testing-library/react"
+import { act, cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
-import { NOT_KEPT_WORDS } from "@/lib/not-kept/words"
+import { NOT_KEPT_NO_ROOM, NOT_KEPT_WORDS } from "@/lib/not-kept/words"
 
 beforeEach(() => {
   // What is told once is told once a page: each test is a fresh one.
@@ -253,8 +253,46 @@ describe("the shell's notice", () => {
     expect(said()).toEqual([NOT_KEPT_WORDS.usage, NOT_KEPT_WORDS.choice])
   })
 
+  it("VC6: says a take lost for want of room with the way to make some, and drops it once that is not why", async () => {
+    const { NotKeptNotice } = await import("@/components/not-kept-notice")
+    const { reportNotKept } = await import("@some-ui/intent-kit")
+    const { ROOM_PAGE_WORDS, RoomPagesProvider } =
+      await import("@some-ui/shared")
+    const open = vi.fn()
+    render(
+      <RoomPagesProvider open={open}>
+        <NotKeptNotice />
+      </RoomPagesProvider>
+    )
+    const thing = "take:interview-week"
+    act(() => reportNotKept(thing, "full"))
+    const key = { name: ROOM_PAGE_WORDS.phoneStorage.label }
+    act(() => reportNotKept("take:soundbites", "full"))
+    // Six soundbites are the most the phone holds: home makes room, not storage.
+    act(() =>
+      screen
+        .getByRole("button", { name: ROOM_PAGE_WORDS.sendHome.label })
+        .click()
+    )
+    expect(open).toHaveBeenCalledExactlyOnceWith("sendHome")
+    open.mockClear()
+    act(() =>
+      within(screen.getAllByRole("status")[1])
+        .getByRole("button", { name: "Dismiss" })
+        .click()
+    )
+    expect(screen.getByRole("status").textContent).toContain(
+      `${NOT_KEPT_WORDS[thing]} ${NOT_KEPT_NO_ROOM}`
+    )
+    act(() => screen.getByRole("button", key).click())
+    expect(open).toHaveBeenCalledExactlyOnceWith("phoneStorage")
+    act(() => reportNotKept(thing, "failed"))
+    expect(screen.getByRole("status").textContent).toBe(NOT_KEPT_WORDS[thing])
+    expect(screen.queryByRole("button", key)).toBeNull()
+  })
+
   it("has words for each, in the person's terms", () => {
-    for (const said of Object.values(NOT_KEPT_WORDS))
+    for (const said of [...Object.values(NOT_KEPT_WORDS), NOT_KEPT_NO_ROOM])
       expect(said.match(MACHINERY)).toBeNull()
   })
 })

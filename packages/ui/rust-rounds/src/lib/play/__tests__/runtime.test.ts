@@ -257,11 +257,50 @@ describe("the worked example", () => {
     expect(storedLog(ports.storage)).toEqual([
       expect.objectContaining({ card: "a", note: null }),
     ])
-    // Too short is not lost: nothing to say about it once moved on.
-    expect(runtime.getSnapshot().lost).toBeNull()
   })
 
-  it("says a note lost after moving on, on whatever card is on screen", async () => {
+  /** Each way on from a note under way. */
+  const WAYS: Record<
+    string,
+    (runtime: RustRoundsRuntime, detach: () => void) => void
+  > = {
+    "the next card": (runtime) => runtime.dispatch({ type: "next" }),
+    "the next card, from a Redo": (runtime) =>
+      runtime.dispatch({ type: "next" }),
+    "back from the desk": (runtime) => runtime.dispatch({ type: "deskBack" }),
+    "back from the desk, a paste on it": (runtime) =>
+      runtime.dispatch({ type: "deskBack" }),
+    "the screen going": (_, detach) => detach(),
+  }
+
+  it.each(Object.entries(WAYS))(
+    "VC6: leaves a note lost on the way on to the shell, and says nothing of it: %s",
+    async (way, goOn) => {
+      const ports = testPorts()
+      const runtime = createRustRounds(ports)
+      const detach = runtime.attach()
+      runtime.dispatch({ type: "continue" })
+      if (way.endsWith("Redo")) await noted(runtime)
+      const desk = way.startsWith("back from the desk")
+      if (desk) runtime.dispatch({ type: "desk" })
+      if (way.endsWith("paste on it"))
+        runtime.dispatch({ type: "deskText", text: "error[E0382]" })
+      ports.notes.keeping("failed")
+      if (desk) {
+        runtime.dispatch({ type: "deskTapNote" })
+        await settle(1_000)
+      } else await talking(runtime)
+      goOn(runtime, detach)
+      await settle()
+      const { ended } = ports.notes.pattern.getSnapshot()
+      // Left: the kit tells the shell, and the pattern's parts skip it.
+      expect(ended).toMatchObject({ ending: "failed", left: true })
+      const { said } = runtime.getSnapshot()
+      expect(said === null || said.kind === "ended").toBe(true)
+    }
+  )
+
+  it("logs a card whose note was lost after moving on, with none", async () => {
     const ports = testPorts()
     ports.notes.keeping("failed")
     const runtime = opened(ports)
@@ -269,10 +308,6 @@ describe("the worked example", () => {
     await talking(runtime)
     runtime.dispatch({ type: "next" })
     await settle()
-    expect(runtime.getSnapshot().lost).toEqual({
-      concept: "indexing",
-      number: 1,
-    })
     expect(storedLog(ports.storage)).toEqual([
       expect.objectContaining({ card: "a", note: null }),
     ])
@@ -301,8 +336,6 @@ describe("the worked example", () => {
       } else {
         expect(logged?.note).toBe(first)
       }
-      // The card still has a note: none is lost.
-      expect(runtime.getSnapshot().lost).toBeNull()
     }
   )
 

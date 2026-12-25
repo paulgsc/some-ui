@@ -1,5 +1,7 @@
 import { StrictMode } from "react"
+import { TAKE_ENDING_WORDS } from "@some-ui/voice-capture"
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -103,6 +105,35 @@ describe("the shop", () => {
     )
     type("I need a plumber")
     expect(await screen.findByText(SHOP_WORDS.kept)).toBeTruthy()
+  })
+
+  it.each([
+    ["while it shows says so", false],
+    ["once it had gone leaves that to the app's notice (VC6)", true],
+  ])("a hunch lost %s", async (_, isLeft) => {
+    vi.useFakeTimers()
+    vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+    const takes = lensTakes()
+    const port: ShopPort = {
+      hear: () => Promise.resolve({ kind: "held" }),
+      lookUp: () => Promise.resolve({ kind: "kept" }),
+      keep: () => true,
+      takes,
+    }
+    render(<ShopScreen port={port} onBack={() => undefined} />)
+    takes.keeping("failed")
+    await act(async () => {
+      takes.pattern.tap("a hunch")
+      await vi.advanceTimersByTimeAsync(3_000)
+      if (isLeft) takes.pattern.leave()
+      else takes.pattern.tap("a hunch")
+      await vi.advanceTimersByTimeAsync(1_000)
+    })
+    expect(takes.pattern.getSnapshot().ended?.ending).toBe("failed")
+    expect(screen.queryAllByText(TAKE_ENDING_WORDS.failed)).toHaveLength(
+      isLeft ? 0 : 1
+    )
+    vi.useRealTimers()
   })
 
   it("offers to say it where the port keeps takes, and only there", () => {

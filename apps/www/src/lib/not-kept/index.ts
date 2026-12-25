@@ -6,27 +6,34 @@
  * refused again is said again.
  */
 import { createListeners } from "@some-ui/core-utils"
-import type { NotKept } from "@some-ui/intent-kit"
+import type { NotKept, NotKeptWhy } from "@some-ui/intent-kit"
 import { onNotKept } from "@some-ui/intent-kit"
 
 const listeners = createListeners()
-let said: ReadonlyArray<NotKept> = []
+/** One thing said, and why it wasn't kept. */
+type Said = { readonly thing: NotKept; readonly why: NotKeptWhy }
 
-const say = (next: ReadonlyArray<NotKept>): void => {
+let said: ReadonlyArray<Said> = []
+
+const say = (next: ReadonlyArray<Said>): void => {
   said = next
   listeners.notify()
 }
 
-onNotKept((thing) => {
-  if (!said.includes(thing)) say([...said, thing])
+onNotKept((thing, why) => {
+  // Said already: only why may have changed since.
+  const at = said.find((each) => each.thing === thing)
+  if (at === undefined) say([...said, { thing, why }])
+  else if (at.why !== why)
+    say(said.map((each) => (each === at ? { thing, why } : each)))
 })
 
 /** What is said now, the first told first; the same array until it changes. */
 export const notKeptSaid = {
-  getSnapshot: (): ReadonlyArray<NotKept> => said,
+  getSnapshot: (): ReadonlyArray<Said> => said,
   subscribe: listeners.add,
 }
 
 /** The person closed it. */
 export const closeNotKept = (thing: NotKept): void =>
-  say(said.filter((each) => each !== thing))
+  say(said.filter((each) => each.thing !== thing))
