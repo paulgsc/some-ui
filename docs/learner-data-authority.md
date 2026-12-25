@@ -946,7 +946,7 @@ it with its own ask, not a lane's run.
 
 - _Retired:_ #4278. Its claim was that a reflection reaches home by one path
   only and that the one-tap answers never do. How one reaches home is no longer
-  limited. What still holds: the one-tap answers stay on the phone (LA24); one leaves the phone only once home has it (LA23), and where a
+  limited. What still holds: the one-tap answers stay on the phone (LA24); a reflection leaves the phone only once home has it (LA23), and where a
   reflection may go past home (LA24), which keeps the import lists.
 
 ### LA18 (retired): an ask for the next scene goes home through the drain alone, and the phone lets it go only once home holds it
@@ -1458,7 +1458,8 @@ says it holds, and LA13 how a voice note gets home.
   `SAID_KEPT_IN` lists the link's own modules that import one of those and hand
   none of it on, and `SAID_PATH_ONLY` those that name a path to it and hand none
   back; and `LINK_HOLDERS` holds who outside the link may take the link itself
-  (`homeLink`), which can ask home for any of it. They guard the ways past home (the share sheet and Drive
+  (`homeLink`), and `LANE_WIRERS` its lanes' wiring, either of which can ask
+  home for any of it. They guard the ways past home (the share sheet and Drive
   behind it, the clipboard, a downloaded file, a link, a request to a third
   party, the mailbox); they are no limit on sending to home.
 - _Falsified by:_ a hunk that removes or narrows either LA24 block in
@@ -1469,9 +1470,11 @@ says it holds, and LA13 how a voice note gets home.
   does not list, or to `SAID_READERS` for one, or that takes one from
   `SAID_IN_LINK`; one that adds to `SAID_KEPT_IN` or `SAID_PATH_ONLY` a
   module that hands on what the owner said, or has one they list hand it on; one
-  that adds to `LINK_HOLDERS` a module that opens a way past home this claim does
+  that adds to `LINK_HOLDERS`, `LANE_WIRERS` or `SAID_PATH_OUTSIDE` a module that opens a way past home this claim does
   not list or hands the link on, to `LINK_NAMES` a name that can ask home, or that
-  has one of `LINK_HOLDERS` ask home for what the owner said and pass it on; one, in a module any of these lists names, that passes a reflection
+  has one of `LINK_HOLDERS` ask home for what the owner said and pass it on; one that narrows
+  `SAID_PATHS`, `holdsLink` or `HANDS_LINK_ON`, or has a module of the link hand
+  out the link or a request to a path its caller names; one, in a module any of these lists names, that passes a reflection
   or a value built from one to such a way; one that lets `writtenToSend` pass a
   reflection whose `body.kind` is not `text`, or puts the one-tap answers in the body of any request; or one that passes an ask or its text to
   anything that shares, copies or downloads it, but for "Copy the prompt"; or one that deletes,

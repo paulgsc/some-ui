@@ -237,6 +237,21 @@ const SAID_PATH_ONLY = [
   // Sends a take's moves along the conveyor.
   "lib/home-link/take-stations",
 ]
+/** LA24: the one module outside the link that names such a path: the voice lane's own, over the send it is handed. */
+const SAID_PATH_OUTSIDE = ["lib/voice-home/home.ts"]
+/**
+ * LA24: who outside the link may import its lanes' wiring, whose lane is
+ * handed the link's send for any path.
+ */
+const LANE_WIRERS = [
+  "components/aph/device-aph-lane.tsx",
+  "components/device-home-glyph.tsx",
+  "components/settings/device-kept-on-home.tsx",
+  "lib/idea-hearing/index.ts",
+]
+/** A link module that hands the link itself on. */
+const HANDS_LINK_ON =
+  /\bexport\s*(?:\{[^}]*\b(?:homeLink|createHomeLink)\b|\*[^\n]*"(?:\.|@\/lib\/home-link)(?:\/(?:index|runtime))?"|const\s+\w+[^=\n]*=\s*(?:homeLink|createHomeLink)\b)/
 /**
  * LA24: who outside the link may hold the link itself (`homeLink`), which
  * can ask home for anything, a recording or its words among it; and what else
@@ -456,6 +471,10 @@ function moduleOf(from: string, specifier: string): string | null {
     .replace(/\/index$/, "")
 }
 
+/** `text` without its block comments and whole-line `//` ones. */
+const uncommented = (text: string): string =>
+  text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "")
+
 /** Every value import, re-export or `import()` of a module `matches` names. */
 function valueImportsOf(
   path: string,
@@ -486,7 +505,11 @@ function valueImportsOf(
   return found
 }
 
-/** Whether the file takes the link's index for anything but `LINK_NAMES`. */
+/**
+ * Whether the file takes the link's index for anything but `LINK_NAMES`. It
+ * doesn't see `import x = require()`, `import.meta.glob` or a `..` inside an
+ * `@/` path, none of which this app uses.
+ */
 function holdsLink(path: string, text: string): boolean {
   const isIndex = (specifier: string | null): boolean => {
     const module = specifier === null ? null : moduleOf(path, specifier)
@@ -1086,11 +1109,16 @@ describe("LA24: a reflection goes past home only in the ways listed", () => {
       sources
         .filter((f) => f.startsWith("lib/home-link/"))
         .filter((f) => f !== "lib/home-link/kinds.ts")
-        .filter((f) => SAID_PATHS.test(read(f)))
+        .filter((f) => SAID_PATHS.test(uncommented(read(f))))
         .map((f) => f.replace(/\.ts$/, ""))
         .filter((m) => !SAID_IN_LINK.includes(m) && !SAID_KEPT_IN.includes(m))
         .sort()
     ).toEqual(SAID_PATH_ONLY)
+    expect(
+      sources
+        .filter((f) => !f.startsWith("lib/home-link/"))
+        .filter((f) => SAID_PATHS.test(uncommented(read(f))))
+    ).toEqual(SAID_PATH_OUTSIDE)
   })
 
   it("hands the link itself, which can ask home for anything, only to the modules named", () => {
@@ -1101,6 +1129,32 @@ describe("LA24: a reflection goes past home only in the ways listed", () => {
         .filter((f) => holdsLink(f, readFileSync(join(SRC, f), "utf8")))
         .sort()
     ).toEqual(LINK_HOLDERS)
+    const read = (f: string): string => readFileSync(join(SRC, f), "utf8")
+    expect(
+      sources
+        .filter((f) => !f.startsWith("lib/home-link/"))
+        .filter(
+          (f) =>
+            valueImportsOf(f, read(f), (m) => m === "lib/home-link/lanes")
+              .length > 0
+        )
+        .sort()
+    ).toEqual(LANE_WIRERS)
+    // Nor does a module of the link hand it on.
+    expect(
+      sources
+        .filter((f) => f.startsWith("lib/home-link/"))
+        .filter((f) => HANDS_LINK_ON.test(read(f)))
+    ).toEqual([])
+    for (const text of [
+      'export { homeLink } from "./index"',
+      "export { homeLink as link }",
+      'export * from "./index"',
+      "export const link = homeLink",
+      "export const link: () => HomeLink = homeLink",
+    ]) {
+      expect(HANDS_LINK_ON.test(text), text).toBe(true)
+    }
   })
 
   it("sees each way a module can take the link", () => {
