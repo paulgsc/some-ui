@@ -230,6 +230,12 @@ export type PatternTake = {
    * item to be sent; absent once sent, and on every other pattern's take.
    */
   readonly waits?: true
+  /**
+   * While it `waits`: a start brought it back (KS1), so no take said since
+   * was said over it knowing of it. No clean-up of drafts deletes it while it
+   * is current: it waits until its item goes, then goes home set aside (C2929).
+   */
+  readonly broughtBack?: true
   /** While it `waits`, the pattern's `waitsFor`. */
   readonly waitsFor?: "leave"
   /**

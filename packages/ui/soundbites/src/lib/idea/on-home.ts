@@ -36,7 +36,7 @@ import type { PatternTake } from "@some-ui/voice-capture"
 
 import type { Idea, IdeaFormat } from "./model"
 import { withWords } from "./model"
-import { overtaken, waitingRedos } from "./redo"
+import { overtaken, strandedRedos, waitingRedos } from "./redo"
 
 /** What home heard in a said answer's note. */
 type HomeHeard = {
@@ -673,9 +673,7 @@ export function stepOnHome(state: OnHomeState, event: OnHomeEvent): OnHomeStep {
         return same({ ...state, writing: false, notice: unwritten(write) })
       }
       const { ideas } = state
-      const stranded = waitingRedos(draftRedos(state), event.id).map(
-        (redo) => redo.take
-      )
+      const stranded = strandedRedos(draftRedos(state), event.id)
       const effects: ReadonlyArray<OnHomeEffect> =
         stranded.length === 0
           ? []

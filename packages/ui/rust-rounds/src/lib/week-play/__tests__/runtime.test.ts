@@ -83,6 +83,7 @@ function phone(
     pattern,
     takes: { getSnapshot: store.getSnapshot, subscribe: store.subscribe },
     discard: store.discard,
+    drop: store.drop,
     release: store.release,
   }
   const release = vi.fn(takes.release)
@@ -1028,6 +1029,7 @@ describe("the opening's takes home has judged (C786)", () => {
           pattern,
           takes: { getSnapshot: () => list, subscribe: store.subscribe },
           discard: store.discard,
+          drop: store.drop,
           release: store.release,
         },
         storage,
@@ -1104,6 +1106,7 @@ describe("the opening's take played from home (VC4, #4073)", () => {
         pattern,
         takes: { getSnapshot: store.getSnapshot, subscribe: store.subscribe },
         discard: store.discard,
+        drop: store.drop,
         release: store.release,
       },
       storage: inMemoryStorage(),

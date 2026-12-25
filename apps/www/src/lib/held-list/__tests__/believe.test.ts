@@ -15,6 +15,39 @@ const at = (n: number): Item => {
 }
 
 describe("believe (KS1)", () => {
+  it.each([
+    ["row", { rows: new Map([["a", at(1)]]), marks: [], beside: [] }],
+    [
+      "mark",
+      {
+        rows: new Map<string, Item>(),
+        marks: [{ item: at(1), supersedes: null }],
+        beside: [],
+      },
+    ],
+    [
+      "entry",
+      {
+        rows: new Map<string, Item>(),
+        marks: [],
+        beside: [{ item: at(1), supersedes: null }],
+      },
+    ],
+  ])(
+    "takes what a list moved aside says for older than the %s, whichever says more (#4416)",
+    (_, later) => {
+      const old = { ...at(0), at: 9 }
+      const found = believe(
+        {
+          ...later,
+          aside: [{ item: old, supersedes: null, aside: true }],
+        },
+        onItem<Item>()
+      ).get("a")
+      expect(found?.item).toEqual(at(1))
+    }
+  )
+
   const copies = [0, 1, 2]
   it.each(
     copies.flatMap((row) =>
@@ -27,6 +60,7 @@ describe("believe (KS1)", () => {
         {
           rows: new Map([["a", at(row)]]),
           marks: [{ item: at(mark), supersedes: "z" }],
+          aside: [],
           beside: [{ item: at(beside), supersedes: null }],
         },
         onItem<Item>()

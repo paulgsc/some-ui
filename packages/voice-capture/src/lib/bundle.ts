@@ -467,7 +467,8 @@ export type BundleEffect<K extends BundleKind> =
   /** Deletes an answer's takes, which never left the phone, for good. */
   | { readonly type: "deleteTakes"; readonly takes: ReadonlyArray<string> }
   /**
-   * Deletes, for good and saying nothing, waiting takes nothing will send:
+   * Clears up, saying nothing, waiting takes nothing will send (deleted for
+   * good, but one a start brought back, which goes home set aside, C2929):
    * replaced by a newer take of their answer, or, unless the spec
    * `resends` (BD1), of a kept record that doesn't name them.
    */
@@ -642,7 +643,16 @@ export function bundleMachine<K extends BundleKind>(
           return false
         }
         const item = itemOf(state.draft.id, take.answers)
-        if (item !== null) return currentTake(state, item)?.id !== take.id
+        if (item !== null) {
+          const now = currentTake(state, item)
+          if (now?.id === take.id) return false
+          // One brought back waits as long as the answer said after it does.
+          return (
+            take.broughtBack !== true ||
+            take.standing !== "current" ||
+            now?.waits !== true
+          )
+        }
         // BD1: only its own opening says what becomes of it.
         if (spec.resends) return false
         const owner = kept?.find(

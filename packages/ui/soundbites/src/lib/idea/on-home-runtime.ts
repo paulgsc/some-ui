@@ -30,6 +30,7 @@ import {
   cutShort,
   latestTakes,
   namedTakes,
+  passedOver,
   sayable,
   sendAgain,
   waitingRedos,
@@ -206,7 +207,9 @@ export function createIdeasOnHome(ports: OnHomePorts): OnHomeRuntime {
     if (!setAsideThenRelease(redo, cutShort([idea], takes), deleted, at)) {
       return "unkept"
     }
-    const resent = sendAgain(idea, waitingRedos(takes, id), at)
+    const passed = passedOver([idea], takes)
+    const offered = takes.filter((take) => !passed.includes(take.id))
+    const resent = sendAgain(idea, waitingRedos(offered, id), at)
     if (resent === null) return "unkept"
     const kept = ports.ideas.keep((ideas) =>
       ideas.map((each) => (each.id === id ? resent.idea : each))
@@ -215,7 +218,9 @@ export function createIdeasOnHome(ports: OnHomePorts): OnHomeRuntime {
     // The new takes are the idea's record from here: no clean-up of drafts
     // may reach them, whatever the rest of the send comes to.
     readPhone(kept)
-    return setAsideThenRelease(redo, resent, deleted, at) ? "sent" : "partly"
+    const isSent = setAsideThenRelease(redo, resent, deleted, at)
+    redo.takes.drop(passedOver(kept, takes))
+    return isSent ? "sent" : "partly"
   }
 
   function run(effect: OnHomeEffect): void {
@@ -286,13 +291,15 @@ export function createIdeasOnHome(ports: OnHomePorts): OnHomeRuntime {
           effect.deleted,
           new Date(now()).toISOString()
         )
+        // Those a send cut short left, or found since: tried at each settle.
+        redo.takes.drop(passedOver(kept, takes))
         readPhone(kept)
         return
       }
       case "dropRedos": {
         // Ignored when not stored: they wait, sent by nothing, and are asked
         // for again the next time the screen opens.
-        ports.redo?.takes.discard(effect.takes)
+        ports.redo?.takes.drop(effect.takes)
         return
       }
       case "setAsideRedos": {

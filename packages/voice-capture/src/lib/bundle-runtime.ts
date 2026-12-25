@@ -41,6 +41,11 @@ export type BundleTakes = {
    * left the phone; says whether every one was.
    */
   readonly discard: (ids: ReadonlyArray<string>) => boolean
+  /**
+   * Clears up takes nothing will send, unasked: deletes each for good, but
+   * one a start brought back (KS1), which goes home set aside instead.
+   */
+  readonly drop: (ids: ReadonlyArray<string>) => void
   /** Lets these takes go home: their record is sent. Says whether kept. */
   readonly release: (ids: ReadonlyArray<string>) => boolean
 }
@@ -208,7 +213,7 @@ export function bundleRuntime<K extends BundleKind>(
       case "drop": {
         // Ignored: a take that couldn't be dropped is dropped at the next
         // opening, and waits on the phone, unsent, until then.
-        ports.takes.discard(effect.takes)
+        ports.takes.drop(effect.takes)
         return
       }
       case "deleteAll": {

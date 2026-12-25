@@ -492,6 +492,39 @@ describe("an item whose every take is kept (C783)", () => {
   })
 })
 
+describe("a take a start brought back, no take said over it knowing of it (KS1)", () => {
+  const back: PatternTake = { ...take("t1", "QM-1"), broughtBack: true }
+  const later = { ...take("t2", "QM-1"), recordedAt: LATER }
+  const { waits: _waits, ...laterSent } = later
+  const dropped = (takes: ReadonlyArray<PatternTake>): ReadonlyArray<unknown> =>
+    again([
+      { type: "entered", at: AT },
+      opened([]),
+      { type: "takes", takes },
+    ]).effects.filter(
+      (effect) => Reflect.get(Object(effect), "type") === "drop"
+    )
+  const DROP = [{ type: "drop", takes: ["t1"] }]
+
+  it.each<[string, ReadonlyArray<PatternTake>, ReadonlyArray<unknown>]>([
+    ["waits while the later answer waits", [back, later], []],
+    ["is cleared up once the later answer was sent", [back, laterSent], DROP],
+    ["stays as the answer where none is later", [back], []],
+    [
+      "is a draft as any other once said again",
+      [{ ...back, standing: "earlier" }, later],
+      DROP,
+    ],
+    [
+      "where one never moved aside goes at once",
+      [take("t1", "QM-1"), later],
+      DROP,
+    ],
+  ])("%s", (_, takes, effects) => {
+    expect(dropped(takes)).toEqual(effects)
+  })
+})
+
 describe("a spec that resends, until it closes (RR22)", () => {
   it("opens a week sent on the screen before the cards, beside its last send, its draft kept", () => {
     const draft = { id: "w46", at: AT, typed: {}, later: ["QM-2" as const] }

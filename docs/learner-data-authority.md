@@ -580,7 +580,10 @@ only from the lane's hook and the scene notes read for home only there
   good only while it waits and no kept idea names it (its Delete, or a
   newer take said again for the same answer; soundbites' `draftRedos`): a
   take a send again already kept in the idea is let go home by the next
-  read or send, never deleted. Once a take on either desk no longer waits, the one write
+  read or send, never deleted. No clean-up deletes a waiting take a start
+  brought back, the list lacking it (KS1), unless it was said again since: it
+  waits as its item does, and once that has been sent without it, it goes
+  home (`drop`, C2929). Once a take on either desk no longer waits, the one write
   of its standing is its set-aside, when an answer said again replaces it
   and the idea is sent again (`setAsideReplaced`, through the desk's
   `setAsideSent` inside `setAsideOwing`, both desks' `from` `studio`;

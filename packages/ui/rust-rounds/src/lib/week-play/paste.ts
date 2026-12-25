@@ -16,13 +16,15 @@
  *   one week is never carried into the next; Keep adds it, whole and dated,
  *   to the pastes kept, which only grow.
  * - **One note a paste.** Saying it again replaces it; the one replaced,
- *   which never left the phone, is deleted at Keep.
+ *   which never left the phone, is deleted at Keep. One a start brought back
+ *   (KS1), which nobody replaced, goes home then, set aside (C2929).
  * - **What Keep owes is owed from the record.** Keep's writes after the
  *   paste is kept (letting its note go, deleting the notes it replaced,
  *   clearing the draft) are each redone at every opening from the pastes
  *   kept (`settleKept`), so one the phone couldn't store is done the next
  *   time, never lost: a kept paste's line can't take a new note, so every
- *   other take on it still waiting is one it replaced. Keep never counts
+ *   other take on it still waiting is one it replaced, or one a start brought
+ *   back since (`BundleTakes.drop` tells them apart). Keep never counts
  *   another paste begun at the same instant as kept, and the screen says
  *   when a change to the paste couldn't be kept.
  */
@@ -64,12 +66,12 @@ type PasteEvent =
 
 type PasteEffect =
   | { readonly type: "keepDraft"; readonly draft: PasteDraft | null }
-  /** Keeps `paste`, then lets `release` go home and deletes `discard`. */
+  /** Keeps `paste`, then lets `release` go home and clears up `drop`. */
   | {
       readonly type: "keep"
       readonly paste: KeptPaste
       readonly release: ReadonlyArray<string>
-      readonly discard: ReadonlyArray<string>
+      readonly drop: ReadonlyArray<string>
     }
 
 type PasteStep = {
@@ -133,7 +135,7 @@ function stepPaste(
             type: "keep",
             paste: { ...draft, note: current?.id ?? null },
             release: current === null ? [] : [current.id],
-            discard: all
+            drop: all
               .filter((take) => take.id !== current?.id && take.waits === true)
               .map((take) => take.id),
           },
@@ -162,8 +164,8 @@ function stepPaste(
 /**
  * Redoes what each Keep owes once its paste is kept: its note goes home,
  * every other take still waiting on its line (each one it replaced) is
- * deleted, and week `week`'s draft is cleared if it is that paste. Returns
- * the week's draft as it stands after.
+ * cleared up (`BundleTakes.drop`), and week `week`'s draft is cleared if it
+ * is that paste. Returns the week's draft as it stands after.
  */
 function settleKept(
   takes: BundleTakes,
@@ -175,15 +177,15 @@ function settleKept(
     kept.map((each) => [pasteLine(each.week, each.at), each])
   )
   const release: Array<string> = []
-  const discard: Array<string> = []
+  const drop: Array<string> = []
   for (const take of takes.takes.getSnapshot()) {
     const paste = lines.get(take.answers)
     if (paste === undefined || take.waits !== true) continue
     if (take.id === paste.note) release.push(take.id)
-    else discard.push(take.id)
+    else drop.push(take.id)
   }
   if (release.length > 0) takes.release(release)
-  if (discard.length > 0) takes.discard(discard)
+  if (drop.length > 0) takes.drop(drop)
   const draft = stores.draft.read(week)
   if (draft === null || !lines.has(pasteLine(draft.week, draft.at))) {
     return draft
@@ -239,7 +241,7 @@ export function pasteRuntime(
     const kept = stores.pastes.add(effect.paste)
     if (kept) {
       takes.release(effect.release)
-      takes.discard(effect.discard)
+      takes.drop(effect.drop)
       stores.draft.write(week, null)
     }
     send({ type: "kept", kept })

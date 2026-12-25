@@ -399,13 +399,13 @@ describe("createJobsRuntime", () => {
       standing: "earlier",
       filed: { ref: "scout", at: "2026-12-23T12:01:00.000Z" },
     }
-    for (const id of ["a", "b", "c"]) await p.audio.put(id, new Blob([id]))
+    for (const id of ["a", "b", "c", "d"]) await p.audio.put(id, new Blob([id]))
     p.storage.setItem(
       "some-ui:jobs:unreadable:1",
       JSON.stringify({
         v: 1,
         log: "of a later build",
-        voice: [item("a"), filed, { id: "c" }],
+        voice: [item("a"), filed, { id: "c" }, { id: "d" }],
       })
     )
     const { setItem } = p.storage
@@ -427,9 +427,26 @@ describe("createJobsRuntime", () => {
     p.storage.setItem = setItem
     await voice()
     const runtime = await voice()
-    // Home deleted all three for good, the one this build can't read as well.
+    // Home deleted three for good, one this build can't read among them; the
+    // other it can't read, which home didn't name, stays.
     expect(await runtime.letGoDeleted(new Set(["a", "b", "c"]))).toBe(true)
-    await vi.waitFor(async () => expect(await p.audio.ids()).toEqual([]))
+    await vi.waitFor(async () => expect(await p.audio.ids()).toEqual(["d"]))
+  })
+
+  it("lets no sound go on home's delete while the record can't be read, and says so", async () => {
+    const p = ports()
+    p.storage.setItem("some-ui:jobs", "{")
+    const { setItem } = p.storage
+    // Nor moved aside: the record is only read.
+    p.storage.setItem = (): void => {
+      throw new DOMException("full", "QuotaExceededError")
+    }
+    await p.audio.put("a", new Blob(["a"]))
+    const runtime = createJobsRuntime(p)
+    p.storage.setItem = setItem
+    expect(runtime.getSnapshot().readOnly).toBe(true)
+    expect(await runtime.letGoDeleted(new Set(["a"]))).toBe(false)
+    expect(await p.audio.ids()).toEqual(["a"])
   })
 
   /** A phone whose record takes `room` more characters than it has. */

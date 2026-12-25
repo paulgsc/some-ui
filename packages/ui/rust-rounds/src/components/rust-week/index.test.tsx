@@ -97,6 +97,7 @@ function ports(
       pattern,
       takes: { getSnapshot: store.getSnapshot, subscribe: store.subscribe },
       discard: store.discard,
+      drop: store.drop,
       release: store.release,
     },
     storage,
