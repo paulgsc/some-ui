@@ -1375,8 +1375,9 @@ says it holds, and LA13 how a voice note gets home.
   let go of,
   and, on a phone known to be unpaired, a session whose confirm said it can't
   be brought back (`promiseOf`). A shop's hunch is a question, not a record
-  (`NOT_KINDS`): it goes once home has answered its look-up, whatever the
-  answer (KP4, `lib/shop-home/outbox.ts`).
+  (`NOT_KINDS`): it goes once home has answered its look-up, with
+  phrases or that it kept it (KP4, `lib/shop-home/outbox.ts`); one home refused
+  stays (RFA1).
 - _Falsified by:_ a hunk that removes something from a store of a kind
   `kinds.ts` declares, for room or because it was sent, without home's answer
   for that item under a pairing the claim names; one that makes `confirmHeld` write, or
@@ -1401,7 +1402,8 @@ says it holds, and LA13 how a voice note gets home.
   let go of a record changed since it was sent; one that has the shelf's
   settling take an item from the phone's own without home's list naming those
   very bytes, or without home having answered for that keep before the list was
-  asked for; one that lets a hunch go that home hasn't answered; or one that drops a note's record of home's copy before every
+  asked for; one that lets a hunch go that home hasn't
+  answered, or that it refused; or one that drops a note's record of home's copy before every
   store has let go; one that lets `readSent` return a record kept under a
   pairing to another home or account, or where home named no account; one that
   lets `pair` keep an earlier pairing's `id`, or `load` report an `id` other
@@ -1452,8 +1454,9 @@ says it holds, and LA13 how a voice note gets home.
   or show them may import from `@/` only `REFLECTION_MAY_IMPORT`, and nothing
   from `fetch-kit` or `@capacitor`; and one in `egress-choke-points`
   (`SAID_READERS`) holds who may import the home link's modules that hold what
-  the owner said (`SAID_IN_LINK`), home's words for it included, and the link's
-  own modules that import one of those and hand none of it on (`SAID_KEPT_IN`). They guard the ways past home (the share sheet and Drive
+  the owner said (`SAID_IN_LINK`), home's words for it included;
+  `SAID_KEPT_IN` lists the link's own modules that import one of those and hand
+  none of it on. They guard the ways past home (the share sheet and Drive
   behind it, the clipboard, a downloaded file, a link, a request to a third
   party, the mailbox); they are no limit on sending to home.
 - _Falsified by:_ a hunk that removes or narrows either LA24 block in
@@ -1499,8 +1502,8 @@ says it holds, and LA13 how a voice note gets home.
   (LG1), and its "arrived" is the receiver's copy, not home's.
 - **What a socket says.** Game day, Clock and the study screens hold a socket
   to home open while they show (LA21). On it the phone
-  says it is there with its clock's time and, on Game day, how a game is
-  chosen, which one, the games being watched, the last offer it heard and its
-  clock's offset: no record.
+  says it is there and, on Game day, its clock's time and offset, how a game is
+  chosen, which one, the games being watched and the last offer it heard: no
+  record.
 - **The server's side.** What `file_host` stores and logs is
   `paulgsc/server` `docs/identity.md`.
