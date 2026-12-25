@@ -262,6 +262,10 @@ export const STUDIO_WORDS = {
     empty: "No video yet",
     emptyLine:
       "A video starts as an idea you say out loud. Here is the way through.",
+    /** The video a link named isn't here (OPN1). */
+    notFound: "This phone couldn't find that video",
+    notFoundLine: "Open one of the videos it has, if that's what you wanted.",
+    onThisPhone: "Videos on this phone",
     /** The loop, as steps; the third is the sittings below. */
     steps: {
       idea: {

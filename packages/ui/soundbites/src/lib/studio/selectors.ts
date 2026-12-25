@@ -30,6 +30,14 @@ export function projectOf(state: StudioState): Project | null {
   return projectsOf(state).find((each) => each.id === state.current) ?? null
 }
 
+/**
+ * Whether none is open because the one asked for isn't here (OPN1): Start
+ * says so, and lists the videos the phone has, until one is opened.
+ */
+export function unpicked(state: StudioState): boolean {
+  return state.notFound && state.current === null
+}
+
 /** Whether a take is opening, under way or not yet kept. */
 export function isTaking(activity: StudioActivity): boolean {
   return (

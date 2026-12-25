@@ -318,16 +318,21 @@ const IDEA_LINK = anchorTo("#idea")
 const IDEAS_LINK = anchorTo("#ideas")
 const STUDIO_LINK = anchorTo("#studio")
 
-/** The Studio wing's Home on `projects`, on the clock `now` if given. */
+/**
+ * The Studio wing's Home on `projects`, on the clock `now` if given, opened
+ * on the video `open` as a link to it does.
+ */
 function studioOn(
   projects: ReadonlyArray<Project>,
-  now?: () => number
+  now?: () => number,
+  open?: string
 ): () => JSX.Element {
   const StudioFixture = (): JSX.Element => (
     <StudioHome
       ports={studioPorts(projects, now)}
       ideaLink={IDEA_LINK}
       ideasLink={IDEAS_LINK}
+      initialProject={open}
     />
   )
   return StudioFixture
@@ -364,6 +369,9 @@ const STUDIO_FIXTURES = {
   /** Start with no video: the primer pick alone. */
   "studio-empty": studioOn([]),
   "studio-fresh": studioOn([FRESH]),
+  /** A link to a video this phone doesn't have (OPN1). */
+  "studio-not-found": studioOn([FRESH], undefined, "gone"),
+  "studio-not-found-empty": studioOn([], undefined, "gone"),
   "studio-taken": studioOn([TAKEN]),
   "studio-reviewed": studioOn([REVIEWED]),
   "studio-held": studioOn([HELD]),

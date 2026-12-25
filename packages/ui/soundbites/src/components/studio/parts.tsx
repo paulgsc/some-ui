@@ -38,8 +38,9 @@ export type StudioProps = {
    */
   ideas?: { step: ReactNode; quiet: ReactNode }
   /**
-   * The video to open on, by id (one an idea became, from Your ideas), when
-   * it is on the phone; otherwise the one touched last. Read once, on mount.
+   * The video to open on, by id (one an idea became, from Your ideas); one
+   * not on the phone is said, and the phone's videos listed (OPN1).
+   * Without it, the one touched last. Read once, on mount.
    */
   initialProject?: string
 }
