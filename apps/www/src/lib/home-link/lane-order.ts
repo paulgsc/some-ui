@@ -18,8 +18,8 @@ import type { HomeCall } from "@some-ui/core-utils"
 import { assertNever } from "@some-ui/core-utils"
 
 import { SyncStoppedError } from "@/lib/device-backend/home-sync"
-import { HomeAwayError } from "@/lib/device-backend/native-http/no-answer"
 
+import { wasSent } from "./answers"
 import type { KeptRun } from "./kept-model"
 import type { Kept, KeptPorts } from "./kept-runtime"
 import type { Lane } from "./lanes"
@@ -95,10 +95,8 @@ export function createLaneOrder(ports: {
   readonly goFirst: KeptPorts["keep"]
   /** Whether the link would start a run now. */
   readonly open: () => boolean
-  /** Whether the link is leaving a busy home alone, answering busy itself. */
-  readonly busy: () => boolean
-  /** Whether the link is holding off from a home not reached, sending nothing. */
-  readonly held: () => boolean
+  /** Whether a lane may be asked: paired, and the app in front (LA15). */
+  readonly mayAsk: () => boolean
 }): LaneOrder {
   const firsts = new Map<Pick<Lane, "goesFirst">, First>()
   /** The lanes watched now that never go first. */
@@ -112,6 +110,12 @@ export function createLaneOrder(ports: {
     firsts.set(lane, made)
     return made
   }
+  /** Asks `kept` for a run, where a lane may be asked; false where not. */
+  const ask = (kept: Kept | null): boolean => {
+    if (kept === null || !ports.mayAsk()) return false
+    kept.want()
+    return true
+  }
   const goesNow = (first: First): boolean =>
     isAhead(first.standing) && first.holds()
 
@@ -124,7 +128,7 @@ export function createLaneOrder(ports: {
       const now = first.kept?.getSnapshot()
       if (now === undefined || now.running || !isWaiting(now.last)) continue
       if (!ports.open() || !first.holds()) continue
-      if (isAhead(first.standing) || first.gaveWay) first.kept?.want()
+      if (isAhead(first.standing) || first.gaveWay) ask(first.kept)
       else first.gaveWay = true
     }
   }
@@ -135,8 +139,7 @@ export function createLaneOrder(ports: {
     for (const kept of others) {
       const now = kept.getSnapshot()
       if (now.running || !isWaiting(now.last)) continue
-      first.gaveWay = true
-      kept.want()
+      if (ask(kept)) first.gaveWay = true
     }
   }
 
@@ -146,7 +149,7 @@ export function createLaneOrder(ports: {
       if (isAhead(first.standing)) continue
       first.gaveWay = false
       first.standing = stepStanding(first.standing, "answeredAnother")
-      if (goesNow(first)) first.kept?.want()
+      if (goesNow(first)) ask(first.kept)
     }
   }
 
@@ -157,20 +160,14 @@ export function createLaneOrder(ports: {
       const said: { last: Heard | null } = { last: null }
       try {
         return await run(async (...call) => {
-          const heldBusy = ports.busy()
-          const heldAway = ports.held()
           try {
             const answer = await send(...call)
             if (answer.status !== 429) said.last = "answered"
-            else if (!heldBusy) said.last = "missed"
+            else if (wasSent(answer)) said.last = "missed"
             return answer
           } catch (error) {
-            // Stopped, or held away before it was sent: home said nothing.
-            if (
-              !heldAway &&
-              !(error instanceof SyncStoppedError) &&
-              !(error instanceof HomeAwayError)
-            ) {
+            // Stopped, or turned away by the link: home said nothing.
+            if (wasSent(error) && !(error instanceof SyncStoppedError)) {
               said.last = "missed"
             }
             throw error

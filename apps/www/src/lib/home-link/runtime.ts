@@ -66,6 +66,8 @@ import {
   doorError,
   fromHomesDoor,
   HOME_BUSY,
+  UNSENT_BUSY,
+  unsent,
   homeBusyFor,
   overloaded,
   retryAfterMs,
@@ -373,7 +375,7 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
    * read asks again as it did on the door's answer; otherwise away (AW1).
    */
   const heldError = (): HomeAwayError | HomeBlockedError =>
-    state.blocked?.reason === "door" ? doorError() : new HomeAwayError()
+    unsent(state.blocked?.reason === "door" ? doorError() : new HomeAwayError())
   const lookAgain = (fresh: boolean): void => {
     cancelLapse?.()
     cancelLapse = null
@@ -397,11 +399,11 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
   ): Promise<HomeAnswer> => {
     const away = (): boolean => !tapped && awayNow()
     if (away()) throw heldError()
-    if (homeBusyNow(base)) return HOME_BUSY
+    if (homeBusyNow(base)) return UNSENT_BUSY
     const went = await pace.turn(side === "person")
     if (!went || stopped(side)) throw new SyncStoppedError()
     if (away()) throw heldError()
-    if (homeBusyNow(base)) return HOME_BUSY
+    if (homeBusyNow(base)) return UNSENT_BUSY
     onSent?.(ports.now())
     const answer = await track(side, heard(ports.request(call)))
     if (answer.status === 429) heardBusy(answer, base)
@@ -703,12 +705,12 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     const pairing = await readPairing()
     if (pairing?.id !== link.id) return refused("gone")
     if (awayNow()) throw heldError()
-    if (homeBusyNow()) return { kind: "done", value: HOME_BUSY }
+    if (homeBusyNow()) return { kind: "done", value: UNSENT_BUSY }
     if (!(await pace.turn(false))) return { kind: "stopped" }
     // Home may have asked to be left alone while this waited its turn, or
     // the person may have started pairing again, or unpaired.
     if (awayNow()) throw heldError()
-    if (homeBusyNow()) return { kind: "done", value: HOME_BUSY }
+    if (homeBusyNow()) return { kind: "done", value: UNSENT_BUSY }
     if (pairingNow()) return refused("pairing")
     if (pairingIn(state).kind !== "paired") return refused("unpaired")
     const sent = ports.now()
@@ -861,12 +863,12 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
       const pairing = await readPairing()
       if (pairing === null) return refused("gone")
       if (awayNow()) throw heldError()
-      if (homeBusyNow()) return { kind: "done", value: HOME_BUSY }
+      if (homeBusyNow()) return { kind: "done", value: UNSENT_BUSY }
       // Its turn let go: the app went to the background while it waited.
       if (!(await pace.turn(false))) return { kind: "stopped" }
       // Home may have asked to be left alone while this waited its turn.
       if (awayNow()) throw heldError()
-      if (homeBusyNow()) return { kind: "done", value: HOME_BUSY }
+      if (homeBusyNow()) return { kind: "done", value: UNSENT_BUSY }
       const answer = await heard(
         ports.request({
           method: "GET",

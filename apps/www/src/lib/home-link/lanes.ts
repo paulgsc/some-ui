@@ -29,7 +29,7 @@ import type { KeptRecord } from "./kept-watch"
 import { askKept, watchKept } from "./kept-watch"
 import { createLaneOrder } from "./lane-order"
 import type { HomeLinkState, Pairing } from "./model"
-import { awayHeld, drainStopping, homeBusy, linkOpen } from "./model"
+import { drainStopping, homeBusy, linkOpen } from "./model"
 import { homeRefresher } from "./pull"
 import { servesRefresher, watchServes } from "./serves"
 import type { Serves } from "./serves-model"
@@ -211,8 +211,7 @@ const order = createLaneOrder({
   go: (run) => homeLink().drain(run),
   goFirst: (run) => homeLink().drain(run, { first: true }),
   open: () => linkOpen(homeLink().getSnapshot(), LINK_CLOCK.now()),
-  busy: busyNow,
-  held: () => awayHeld(homeLink().getSnapshot(), LINK_CLOCK.now()),
+  mayAsk: () => pairing().kind === "paired" && inFront(),
 })
 
 /** One runtime per lane per page load, over the first `lane` handed in. */
