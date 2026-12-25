@@ -11,6 +11,7 @@
  * (`copyPasses`), so Settings never counts as waiting a note this phone
  * cannot send (LA14).
  */
+import { phoneGameBites } from "@/lib/game-bites"
 import { phoneVoiceHome } from "@/lib/voice-home"
 import type { CopyPass, Unsendable, VoiceOut } from "@/lib/voice-home/model"
 import { NO_PASS, passWith } from "@/lib/voice-home/model"
@@ -60,13 +61,15 @@ export function goneUnasked(): Array<VoiceOut> {
  * while home hasn't said it serves this build, `waitsOnHome`). Its Try again
  * is offered again, which is all this undoes, so a store that lists a note
  * only once read costs a tap, never a refusal. Only once every store this
- * pass could read was read.
+ * pass could read was read; a game bite's waits for its own store, read as
+ * the app opens.
  */
 function settleRetries(listed: ReadonlyArray<Candidate>): void {
   const home = phoneVoiceHome()
   const ids = new Set(listed.map(({ note }) => note.id))
-  for (const { id, retrying } of home.getSnapshot().refused) {
-    if (retrying === true && !ids.has(id)) home.unretry(id)
+  for (const { id, note, retrying } of home.getSnapshot().refused) {
+    if (retrying !== true || ids.has(id)) continue
+    if (note?.of !== "game" || phoneGameBites().isRead()) home.unretry(id)
   }
 }
 
