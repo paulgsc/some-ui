@@ -216,7 +216,7 @@ const SAID_READERS = [
  * one is of `SAID_IN_LINK` or `SAID_KEPT_IN`.
  */
 const SAID_PATHS =
-  /["`]\/(?:voice-notes|routine\/reflections|routine\/prompts|clock\/records|ideas)\b/
+  /^\/(?:voice-notes|routine\/reflections|routine\/prompts|clock\/records|ideas)\b/
 const SAID_PATH_ONLY = [
   // Sends Clock's records.
   "lib/home-link/clock-send",
@@ -251,7 +251,7 @@ const LANE_WIRERS = [
 ]
 /** A link module that hands the link itself on. */
 const HANDS_LINK_ON =
-  /\bexport\s*(?:\{[^}]*\b(?:homeLink|createHomeLink)\b|\*[^\n]*"(?:\.|@\/lib\/home-link)(?:\/(?:index|runtime))?"|const\s+\w+[^=\n]*=\s*(?:homeLink|createHomeLink)\b)/
+  /\bexport\s*(?:\{[^}]*\b(?:homeLink|createHomeLink)\b|\*[^\n]*"(?:\.|@\/lib\/home-link)(?:\/(?:index|runtime))?"|const\s+\w+[^\n]*=\s*(?:homeLink|createHomeLink)\b(?!\())/
 /**
  * LA24: who outside the link may hold the link itself (`homeLink`), which
  * can ask home for anything, a recording or its words among it; and what else
@@ -471,9 +471,18 @@ function moduleOf(from: string, specifier: string): string | null {
     .replace(/\/index$/, "")
 }
 
-/** `text` without its block comments and whole-line `//` ones. */
-const uncommented = (text: string): string =>
-  text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "")
+/** Whether a string or template of the file starts with one of `SAID_PATHS`. */
+function namesSaid(path: string, text: string): boolean {
+  let names = false
+  walk(parse(path, text), (node) => {
+    if (node.type === "Literal" && typeof node.value === "string") {
+      names ||= SAID_PATHS.test(node.value)
+    } else if (node.type === "TemplateLiteral") {
+      names ||= SAID_PATHS.test(node.quasis[0]?.value.raw ?? "")
+    }
+  })
+  return names
+}
 
 /** Every value import, re-export or `import()` of a module `matches` names. */
 function valueImportsOf(
@@ -508,7 +517,7 @@ function valueImportsOf(
 /**
  * Whether the file takes the link's index for anything but `LINK_NAMES`. It
  * doesn't see `import x = require()`, `import.meta.glob` or a `..` inside an
- * `@/` path, none of which this app uses.
+ * `@/` path, none of which this app reaches the link by.
  */
 function holdsLink(path: string, text: string): boolean {
   const isIndex = (specifier: string | null): boolean => {
@@ -1109,7 +1118,7 @@ describe("LA24: a reflection goes past home only in the ways listed", () => {
       sources
         .filter((f) => f.startsWith("lib/home-link/"))
         .filter((f) => f !== "lib/home-link/kinds.ts")
-        .filter((f) => SAID_PATHS.test(uncommented(read(f))))
+        .filter((f) => namesSaid(f, read(f)))
         .map((f) => f.replace(/\.ts$/, ""))
         .filter((m) => !SAID_IN_LINK.includes(m) && !SAID_KEPT_IN.includes(m))
         .sort()
@@ -1117,7 +1126,9 @@ describe("LA24: a reflection goes past home only in the ways listed", () => {
     expect(
       sources
         .filter((f) => !f.startsWith("lib/home-link/"))
-        .filter((f) => SAID_PATHS.test(uncommented(read(f))))
+        // The app's own page addresses, not home's.
+        .filter((f) => f !== "routeTree.gen.ts")
+        .filter((f) => namesSaid(f, read(f)))
     ).toEqual(SAID_PATH_OUTSIDE)
   })
 
