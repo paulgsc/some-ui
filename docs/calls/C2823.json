@@ -1,0 +1,20 @@
+{
+  "id": "C2823",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/session-stop/runtime.ts",
+    "some-ui:apps/www/src/components/player/live-player.tsx",
+    "some-ui:apps/www/src/components/player/session-chrome.tsx"
+  ],
+  "chose": "A finished session played again has no Got to go button and keeps no stop: hiding the app or leaving only pauses it, and coming back within a minute plays on. A scheduled session keeps both, from its first Play, so one stopped more than 30 minutes ago closes where it stopped when it is next opened, as any other does, even if it was set to scheduled since to play another day: nothing tells the two apart, and set back once more it plays from its start. Stops kept on a replay before this stay.",
+  "options": [
+    "a replay keeps no stop and has no Got to go (chosen)",
+    "make a replay resumable: its stop is offered when it is reopened, and closing it leaves the finished session as it was"
+  ],
+  "gray": "The button offered to pick a replay up within 30 minutes, which reopening never did, and calling it done made the finished session read as cut short. Whether a replay should be something to pick up is the owner's to say; nothing had said it.",
+  "undo": "Pass stops.tap to SessionChrome for a completed session in live-player.tsx and call begin for it, after teaching the stop's close to leave a finished session's record alone.",
+  "refs": [
+    "#2122"
+  ]
+}

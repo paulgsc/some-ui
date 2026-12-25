@@ -476,6 +476,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
               },
               stamp: shared,
               since: file.since,
+              untouched: file.untouched,
             },
             {
               event: { type: "arrived", shareId: shared.id },
@@ -484,8 +485,8 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
           ],
         })
       },
-      fileRefused(name): void {
-        commit({ type: "file-refused", name })
+      fileRefused({ kind, says }): void {
+        commit({ type: "file-refused", kind, says })
       },
       fileTaken(name): void {
         commit({ type: "file-taken", name })

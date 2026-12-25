@@ -227,6 +227,12 @@ jobs:
             --filter='!./extensions/**' \
             --concurrency=100%
 
+      # ORD1 (docs/ci-architecture.md): turbo selects a test by its workspace
+      # and its dependencies', so one that reads another's files as they are
+      # is run here when those change.
+      - name: Test (what reads outside its workspace)
+        run: nix develop .#ci --command pnpm test:outside-readers
+
       # Corpus lint (LTY-FAMILIES A5): "no judgment is allowed unless it can
       # produce its own justification" as a CI failure, the fourth of this
       # repo's data-as-CI-input guardrails (scripts/check-wasm-bindgen-boundary.sh,
@@ -538,7 +544,7 @@ jobs:
           data="$RUNNER_TEMP/promo-data"
           mkdir -p "$data"
           for file in release sample; do
-            curl -fsSL -o "$data/$file.json" \
+            curl -fsSL --retry 2 --retry-delay 15 --retry-all-errors -o "$data/$file.json" \
               "https://raw.githubusercontent.com/paulgsc/testing/853627e77d31499e81d16b3f48d9ae77b3237f46/promo/suspender-ledger/0.3.1/$file.json"
           done
           # HYPER4 (#2727): its series pins the sound kit, made here as
@@ -632,6 +638,11 @@ jobs:
       # reading one file at a time cannot see (packages/eslint/src/test-layout.ts).
       - name: Check test layout
         run: nix develop .#ci --command node scripts/check-test-layout.ts
+
+      # ORD1: each test that reads outside its workspace is listed with what it
+      # reads, for the unit-test job's run of them.
+      - name: Check tests that read outside their workspace
+        run: nix develop .#ci --command node scripts/check-outside-readers.ts
 
       # Artifact retention (CLAUDE.md "Workflow storage") and the RS1
       # fingerprint and RS2 branch-name checks (CLAUDE.md "Cross-repo coupling").
@@ -732,7 +743,6 @@ jobs:
       - name: Check toolchain pins match the flake
         run: scripts/sync-toolchain.sh --check
 
-      - uses: ./.github/actions/pnpm-cache
       # Why not node-ci-setup: it installs the whole workspace, and R1, F1 and
       # HS3 below need only the TypeScript parser, from this one package, and
       # the format check only the root's oxfmt.

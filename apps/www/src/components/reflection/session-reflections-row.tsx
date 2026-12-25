@@ -10,7 +10,8 @@ import { useReflections } from "@/lib/session-reflection/use-reflections"
 /**
  * A session card's line about its reflections: how many are kept and how
  * old; or that they were shared; or, for a finished session with neither,
- * that there are none. Nothing for a draft.
+ * that there are none: on the phone, none on this phone, since another's
+ * spoken ones and quick answers aren't read here. Nothing for a draft.
  */
 export const SessionReflectionsRow = ({
   sessionId,
@@ -19,11 +20,11 @@ export const SessionReflectionsRow = ({
   sessionId: string
   finished: boolean
 }): JSX.Element | null => {
-  const { kept, shared } = useReflections()
+  const { read, shared } = useReflections()
   const now = useMinuteClock().getTime()
   const group = bySession(
     // One recorded again or set aside is kept, but not the session's.
-    kept.filter((r) => r.sessionId === sessionId && inView(r)),
+    read.filter((r) => r.sessionId === sessionId && inView(r)),
     now
   ).at(0)
   const sharedAt = shared.find((m) => m.sessionId === sessionId)?.sharedAt
@@ -51,7 +52,9 @@ export const SessionReflectionsRow = ({
   return (
     <p className="text-muted-foreground mt-2 flex items-center gap-1.5 rounded-lg border border-dashed px-2.5 py-1.5 text-sm">
       <NotebookPen className="size-4" aria-hidden />
-      No reflections
+      {import.meta.env.VITE_DEVICE_BACKEND === "true"
+        ? "No reflections on this phone"
+        : "No reflections"}
     </p>
   )
 }

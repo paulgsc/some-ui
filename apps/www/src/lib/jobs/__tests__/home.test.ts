@@ -7,10 +7,15 @@ import { decisionsFileName } from "@some-ui/job-desk"
 import { sampleBrief } from "@some-ui/job-desk/sample"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import type { Outgoing } from "@/lib/jobs/files"
-import { decisionsFile } from "@/lib/jobs/files"
+import type { Outgoing, OutgoingFile } from "@/lib/jobs/files"
+import {
+  decisionsFile,
+  filesCounts,
+  isFile,
+  scoutsFile,
+} from "@/lib/jobs/files"
 import type { JobsRecordPort } from "@/lib/jobs/home"
-import { exchangeJobs, readDigests } from "@/lib/jobs/home"
+import { eventKeys, exchangeJobs, readDigests } from "@/lib/jobs/home"
 import type {
   HeldBrief,
   JobEvent,
@@ -109,8 +114,8 @@ function keeping(
       k.current = next
       return changed
     },
-    fileRefused: (name: string): void => {
-      k.current = step(k.current, { type: "file-refused", name })
+    fileRefused: ({ kind, says }: OutgoingFile): void => {
+      k.current = step(k.current, { type: "file-refused", kind, says })
     },
     fileTaken: (name: string): void => {
       k.current = step(k.current, { type: "file-taken", name })
@@ -339,6 +344,113 @@ describe("exchangeJobs", () => {
         : home(holding()).send(method, path, body)
     await expect(exchangeJobs(k, send)).rejects.toThrow("stopped")
     expect(k.current.home.held).toEqual(["e1"])
+  })
+
+  it("ITEM1: sends the events behind one home fails at, which alone still waits", async () => {
+    const k = keeping(withLog)
+    const answers = holding()
+    const h = home((call) =>
+      call.path === "/jobs/events/e1"
+        ? { status: 500, body: {} }
+        : answers(call)
+    )
+    expect(await exchangeJobs(k, h.send)).toEqual({
+      kind: "failed",
+      why: "an event: home answered 500",
+    })
+    expect(k.current.home.held).toEqual(["e2", "e3"])
+  })
+
+  it.each([
+    ["answers 500 for", 500],
+    ["never answers for", null],
+  ])(
+    "ITEM1: an answer never goes before the outcome it answers, which home %s once, so home never refuses it",
+    async (_, status) => {
+      // e3 is a reply the phone recorded.
+      const k = keeping(
+        step(withLog, {
+          type: "record",
+          event: {
+            type: "answered",
+            outcomeId: "e3",
+            answer: "done",
+          },
+          stamp: { id: "a1", at: "2026-10-19T10:00:00.000Z" },
+        })
+      )
+      expect(homeOutbox(k.current).map(({ id }) => id)).toContain("a1")
+      const holds = new Set<string>()
+      let trouble = true
+      const answers = holding()
+      const h = home((call) => {
+        const id = /^\/jobs\/events\/(.+)$/.exec(call.path)?.[1]
+        if (id === undefined) return answers(call)
+        if (id === "e3" && trouble) {
+          trouble = false
+          if (status === null) throw new Error("no answer")
+          return { status, body: {} }
+        }
+        // As home does: an answer to an outcome it lacks is refused.
+        if (id === "a1" && !holds.has("e3")) return { status: 422, body: {} }
+        holds.add(id)
+        return answers(call)
+      })
+      const run = async (): Promise<unknown> =>
+        exchangeJobs(k, h.send).catch(() => null)
+      await run()
+      expect(h.calls.map(({ path }) => path)).not.toContain("/jobs/events/a1")
+      await run()
+      expect(k.current.home.refused).toEqual([])
+      expect([...holds].sort()).toEqual(["a1", "e1", "e2", "e3"])
+    }
+  )
+
+  it("keeps what one moment recorded in order, and an arrival behind its share", () => {
+    const at = "2026-10-19T09:00:00.000Z"
+    const e1 = { type: "taken" as const, ...ref() }
+    const later = { ...e1, id: "x2", at: "2026-10-20T09:00:00.000Z" }
+    const arrived: JobEvent = {
+      id: "x4",
+      at: "2026-10-21T09:00:00.000Z",
+      type: "arrived",
+      shareId: "x1",
+    }
+    expect([
+      ...eventKeys([
+        { ...e1, id: "x0", at },
+        { ...e1, id: "x1", at },
+        later,
+        arrived,
+      ]),
+    ]).toEqual([
+      ["x0", "x0"],
+      ["x1", "x0"],
+      ["x2", "x2"],
+      ["x4", "x0"],
+    ])
+  })
+
+  it("keeps an answer behind both the outcome it answers and what the same moment recorded before it", () => {
+    const at = "2026-10-20T09:00:00.000Z"
+    const [, , outcome] = withLog.log
+    if (outcome.type !== "outcome") throw new Error("the fixture changed shape")
+    const taken = { type: "taken" as const, ...ref() }
+    const answered: JobEvent = {
+      id: "a1",
+      at,
+      type: "answered",
+      outcomeId: outcome.id,
+      answer: "done",
+    }
+    expect([
+      ...eventKeys([
+        outcome,
+        { ...taken, id: "x1", at },
+        { ...taken, id: "x2", at },
+        answered,
+      ]),
+    ]).toEqual(["e3", "x1", "x2", "a1"].map((id) => [id, "e3"]))
   })
 
   it("ends on a 401, and on an answer it can't read", async () => {
@@ -1203,6 +1315,18 @@ describe("exchangeJobs, the notice home is owed", () => {
     expect(notices(again.calls)).toEqual([])
   })
 
+  it("STEP1: a notice home fails at holds back neither the runs, the digests nor the briefs", async () => {
+    const h = home(answering(500))
+    const ended = await exchangeJobs(keeping(wanting("t1", null)), h.send)
+    expect(ended.kind).toBe("failed")
+    const paths = h.calls.map((c) => c.path.split("?")[0])
+    expect(paths.slice(-3)).toEqual([
+      "/jobs/runs",
+      "/jobs/digests",
+      "/jobs/briefs",
+    ])
+  })
+
   it("files the reply's notice by its kind, and takes it back by its kind while the run's stays", async () => {
     const k = keeping(noticing("t1", { run: ON("t1"), reply: ON(null) }))
     const h = home(answering(200))
@@ -1509,6 +1633,34 @@ describe("exchangeJobs, filing decisions and scouts with home", () => {
     expect(decisionsToday(k.current, "decisions")).toBeNull()
   })
 
+  it.each([
+    ["PUT /jobs/events/e1", true],
+    ["GET /jobs", false],
+    ["PUT /jobs/files/decisions-2026-10-20.json", true],
+    ["GET /jobs/runs", true],
+    ["GET /jobs/digests?after=2026-10-18", true],
+    ["GET /jobs/briefs", true],
+  ])(
+    "STEP1: home failing at %s holds back no other step, but no file goes before home's whole record is read (JR1)",
+    async (fails, files) => {
+      const k = keeping(withLog, decisionsToday)
+      const answers = filing()
+      const h = home((call) =>
+        `${call.method} ${call.path}` === fails
+          ? { status: 500, body: {} }
+          : answers(call)
+      )
+      expect((await exchangeJobs(k, h.send)).kind).toBe("failed")
+      const asked = h.calls.map((c) => `${c.method} ${c.path}`)
+      expect(asked).toContain("GET /jobs")
+      expect(asked).toContain("GET /jobs/runs")
+      expect(asked).toContain("GET /jobs/briefs")
+      expect(asked.includes("PUT /jobs/files/decisions-2026-10-20.json")).toBe(
+        files
+      )
+    }
+  )
+
   it("files a decisions file that names a voice note, by its id alone", async () => {
     const said = step(opened, {
       type: "voice-kept",
@@ -1537,14 +1689,16 @@ describe("exchangeJobs, filing decisions and scouts with home", () => {
     expect(k.current.log.some((e) => e.type === "shared")).toBe(true)
   })
 
-  it("keeps a refused file by name, reports only its name, and never files it again", async () => {
+  it("keeps a refused file by what it says, reports only its name, and files it no more while it says the same (RFA1)", async () => {
     vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
     const failures: Array<ForeignFailure> = []
     const stop = addFailureSink((failure) => failures.push(failure))
     const k = keeping(withLog, decisionsToday)
     const h = home(filing(422))
     expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
-    expect(k.current.home.refusedFiles).toEqual(["decisions-2026-10-20.json"])
+    expect(k.current.home.refusedFiles).toEqual([
+      expect.stringMatching(/^decisions@/),
+    ])
     const again = home(filing(422))
     await exchangeJobs(k, again.send)
     expect(again.calls.some((c) => c.path.startsWith("/jobs/files/"))).toBe(
@@ -1556,6 +1710,91 @@ describe("exchangeJobs, filing decisions and scouts with home", () => {
       "Home didn’t take decisions-2026-10-20.json; it stays on this phone.",
     ])
   })
+
+  it.each(["decisions", "scouts"] as const)(
+    "offers a %s file home refused once, whatever the day and second call it, and again as it says more or home changes (RFA1)",
+    async (kind) => {
+      vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+      let at = new Date(2026, 9, 20, 20, 0, 0)
+      const k = keeping(withLog, (state, each) => {
+        if (each !== kind) return null
+        return kind === "scouts"
+          ? scoutsFile(state, at)
+          : decisionsFile(
+              state,
+              at.toISOString().slice(0, 10),
+              at.toISOString()
+            )
+      })
+      const add = (n: number): void => {
+        k.current = step(k.current, {
+          type: "record",
+          event:
+            kind === "scouts"
+              ? {
+                  type: "scout",
+                  voice: [],
+                  scout: {
+                    id: `scout-${String(n)}`,
+                    track: "adjacent",
+                    family: "data",
+                    postingText: null,
+                    url: `https://jobs.example/${String(n)}`,
+                    title: "Software engineer",
+                    why: "Close to home",
+                  },
+                }
+              : {
+                  type: "disagree",
+                  day: D.day,
+                  fingerprint: `acme|engineer|${String(n)}`,
+                  note: "No",
+                },
+          stamp: { id: `n${String(n)}`, at: at.toISOString() },
+        })
+      }
+      const names = new Set<string>()
+      /** How many files three runs offer, a second and then a day apart. */
+      const offered = async (status: number): Promise<number> => {
+        let n = 0
+        for (const ms of [1_000, 1_000, 24 * 3_600_000]) {
+          const h = home(filing(status))
+          await exchangeJobs(k, h.send)
+          for (const { path } of h.calls) {
+            if (!path.startsWith("/jobs/files/")) continue
+            n += 1
+            names.add(path)
+          }
+          at = new Date(at.getTime() + ms)
+        }
+        return n
+      }
+      const counted = (): ReturnType<typeof filesCounts> =>
+        filesCounts(k.current, [k.outgoing(kind)].filter(isFile))
+      add(1)
+      expect(await offered(422)).toBe(1)
+      expect(counted()).toEqual({
+        held: 0,
+        waiting: 0,
+        refused: 1,
+      })
+      add(2)
+      expect(await offered(422)).toBe(1)
+      expect(k.current.home.refusedFiles).toHaveLength(1)
+      k.current = step(k.current, { type: "home-is", version: "44" })
+      expect(counted()).toMatchObject({
+        waiting: 1,
+        refused: 0,
+      })
+      expect(await offered(200)).toBe(1)
+      expect(names.size).toBe(3)
+      expect(counted()).toEqual({
+        held: 1,
+        waiting: 0,
+        refused: 0,
+      })
+    }
+  )
 
   it("names the next file past a name another phone filed first, and reports nothing (TP1)", async () => {
     const failures: Array<ForeignFailure> = []

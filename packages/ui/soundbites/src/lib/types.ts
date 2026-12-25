@@ -39,6 +39,18 @@ export type SoundbiteContext = {
   timeZone: string
 }
 
+/**
+ * What a soundbite's note says of when and around what it was said: what
+ * `describeContext` puts in words, whichever phone noted it. A source this
+ * build doesn't know says nothing.
+ */
+export type SoundbiteNoted = {
+  readonly recordedAt: string
+  readonly context: Readonly<
+    Pick<SoundbiteContext, "lastSessionAt" | "openSessions">
+  > & { readonly source: string }
+}
+
 /** One kept recording's metadata. The audio itself is stored beside it. */
 export type Soundbite = {
   id: string

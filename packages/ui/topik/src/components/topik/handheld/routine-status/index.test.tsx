@@ -29,9 +29,12 @@ const HELD: HeldRuns = {
       added: [],
       problems: [],
       voice: { waiting: 1, missed: 1, unread: false },
+      spoken: null,
       nextBy: null,
     },
   ],
+  listed: new Set(),
+  opened: new Set(),
   lookedAt: RAN,
 }
 

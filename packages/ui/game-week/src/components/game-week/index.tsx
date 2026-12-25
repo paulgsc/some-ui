@@ -541,6 +541,10 @@ const Modes = ({
   </div>
 )
 
+/** With no home to say where bites are, the store's own word is all there is. */
+const unheard = (): (() => void) => () => undefined
+const unsaid = (): undefined => undefined
+
 export const GameWeek = ({
   ports,
   outbox,
@@ -555,6 +559,10 @@ export const GameWeek = ({
   useEffect(() => runtime.attach(), [runtime])
   const state = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot)
   const waiting = useSyncExternalStore(outbox.subscribe, outbox.getSnapshot)
+  const kept = useSyncExternalStore(
+    ports.kept?.subscribe ?? unheard,
+    ports.kept?.getSnapshot ?? unsaid
+  )
   const [panel, setPanel] = useState<Panel>("none")
   const { dispatch } = runtime
   const { activity, now } = state
@@ -586,7 +594,7 @@ export const GameWeek = ({
   const blocked = activity.kind === "idle" ? state.blocked : null
   // The bite as the take pattern's parts show it: its button while it
   // records, and the game's newest bites kept, as rows (GWB14).
-  const bite = biteView(state)
+  const bite = biteView(state, kept)
   const { recent } = bite
 
   return (

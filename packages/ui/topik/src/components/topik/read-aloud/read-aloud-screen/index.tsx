@@ -39,7 +39,7 @@ import { toggled } from "@topik/lib/topik/read-aloud/feedback"
 import { lensLines } from "@topik/lib/topik/read-aloud/lens/items"
 import { drawnFrom } from "@topik/lib/topik/read-aloud/set-builder"
 import type { Tally } from "@topik/lib/topik/read-aloud/tally"
-import { noteRead, noteShown } from "@topik/lib/topik/read-aloud/tally"
+import { noteRead, noteShown, showsAt } from "@topik/lib/topik/read-aloud/tally"
 
 type ReadAloudScreenProps = {
   /** The TOPIK level held on the material list, one to six. */
@@ -114,6 +114,8 @@ export const ReadAloudScreen = ({
   const { store } = loaded
   // Two callbacks can run before a render (a rep ends and the next begins),
   // so the latest rows are held here, and the state is what the screen shows.
+  // Home's rows may have joined the phone's since, so each change starts from
+  // what is kept now (`store.tally`).
   const latest = useRef(loaded.tally)
   const [tally, setTally] = useState({ rows: loaded.tally, kept: true })
   const keep = (next: Tally): void => {
@@ -157,20 +159,29 @@ export const ReadAloudScreen = ({
       onRecord={(event, day) => {
         setRecord(store.count(event, day))
         if (event.type !== "rep" || event.key === undefined) return
-        const next = noteRead(latest.current, event.key)
-        if (next !== latest.current) keep(next)
+        const before = store.tally(latest.current)
+        const next = noteRead(before, event.key)
+        if (next !== before) keep(next)
       }}
-      onShown={(key, at) =>
-        keep(noteShown(latest.current, key, new Date(at).toISOString()))
-      }
+      onShown={(key, at) => {
+        const shown = new Date(at).toISOString()
+        const before = store.tally(latest.current)
+        keep(noteShown(before, key, showsAt(shown, store.tallyCleared())))
+      }}
       onPace={(wordId, pace) => store.savePace(wordId, pace)}
       onProgress={(progress) => store.saveProgress(level, deck.id, progress)}
       tally={{
         rows: tally.rows,
         today: dayOf(new Date(now())),
         kept: tally.kept,
+        onAsk: () => {
+          const rows = store.tally(latest.current)
+          latest.current = rows
+          setTally(({ kept }) => ({ rows, kept }))
+          return rows
+        },
         onClear: () => {
-          const cleared = store.saveTally({})
+          const cleared = store.clearTally(new Date(now()).toISOString())
           if (cleared) {
             latest.current = {}
             setTally({ rows: {}, kept: true })

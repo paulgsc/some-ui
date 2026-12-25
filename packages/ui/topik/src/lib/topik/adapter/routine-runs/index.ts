@@ -3,7 +3,9 @@
  * (paulgsc/server `GET /routine/files`'s `runs`, through the Jobs mailbox's
  * `run` folder): when it ran, what it found unanswered, what it added and
  * what it could not do. The handheld says from it when the routine last ran
- * and whether it brought anything new (`core/routine-status`).
+ * and whether it brought anything new (`core/routine-status`): new is what
+ * home still lists that none of the learner's phones opened, so the same
+ * answer's `files`, by name, and `opened` are held beside the runs.
  *
  * Held in memory for the page (`createRunLog`), for each home it reads (the
  * port's `key`). Home keeps every run, so the phone keeps none: before KH6
@@ -38,6 +40,12 @@ export type RoutineRun = {
    * way; `garbled` for a tally this build can't read, which keeps the run.
    */
   voice: VoiceTally | "garbled" | null
+  /**
+   * How many of the reflections it found were only spoken, answered and left
+   * (topik's `ROUTINE.md`, step 12, RB2). Null when the run didn't say,
+   * or said it in a way this build can't read, which keeps the run.
+   */
+  spoken: { answered: number; left: number } | null
   /** By when its next run should have reported; absent, a day and two hours on. */
   nextBy: string | null
 }
@@ -84,10 +92,16 @@ const RunSchema = z.object({
       const tally = VoiceSchema.safeParse(raw)
       return tally.success ? tally.data : "garbled"
     }),
+  spoken: z.object({ answered: Count, left: Count }).nullable().catch(null),
   nextBy: Instant.nullish(),
 })
 
+const Lesson = z.object({ folder: z.string(), name: z.string() })
+
 const AnswerSchema = z.object({
+  files: z.array(Lesson).catch([]),
+  // A home before HS5 (#4050) doesn't say, and each phone knows its own.
+  opened: z.array(z.string()).catch([]),
   runs: z.array(
     z.object({ folder: z.literal("run"), name: z.string(), file: z.unknown() })
   ),
@@ -98,6 +112,10 @@ const AnswerSchema = z.object({
 export type RunsAnswer = {
   /** Newest first. */
   runs: ReadonlyArray<RoutineRun>
+  /** The lessons home lists, each `<folder>/<name>`. */
+  listed: ReadonlyArray<string>
+  /** Those of them any of the learner's phones opened, as home says. */
+  opened: ReadonlyArray<string>
   /** When home answered, by its clock. */
   at: string
 }
@@ -123,7 +141,9 @@ export function parseRoutineRuns(answer: unknown): RunsAnswer | null {
       },
     ]
   })
-  return { runs, at: parsed.data.at }
+  const { files, opened, at } = parsed.data
+  const listed = files.map(({ folder, name }) => `${folder}/${name}`)
+  return { runs, listed, opened, at }
 }
 
 const newestFirst = (a: RoutineRun, b: RoutineRun): number =>
@@ -133,30 +153,46 @@ const newestFirst = (a: RoutineRun, b: RoutineRun): number =>
 export type HeldRuns = {
   /** Newest first, by when each started. */
   runs: ReadonlyArray<RoutineRun>
+  /** The lessons home listed when it last answered, each `<folder>/<name>`. */
+  listed: ReadonlySet<string>
+  /** Every lesson home said one of the learner's phones opened: only added to. */
+  opened: ReadonlySet<string>
   /** When home last answered, by its clock; null before any answer. */
   lookedAt: string | null
 }
 
-const NONE: HeldRuns = { runs: [], lookedAt: null }
+const NONE: HeldRuns = {
+  runs: [],
+  listed: new Set(),
+  opened: new Set(),
+  lookedAt: null,
+}
 
 const later = (a: string | null, b: string | null): string | null =>
   a === null ? b : b === null ? a : a > b ? a : b
 
-/** Both of one home's answers as one: every run of either, once. */
-function merged(a: HeldRuns, b: HeldRuns): HeldRuns {
-  const names = new Set(a.runs.map((run) => run.name))
+const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
+  a.size === b.size && [...a].every((key) => b.has(key))
+
+/** What `was` holds with `answer` beside it: every run and opened lesson of either, once. */
+function merged(was: HeldRuns, answer: RunsAnswer): HeldRuns {
+  const names = new Set(was.runs.map((run) => run.name))
+  const lookedAt = later(was.lookedAt, answer.at)
   return {
-    runs: [...a.runs, ...b.runs.filter((run) => !names.has(run.name))].sort(
-      newestFirst
-    ),
-    lookedAt: later(a.lookedAt, b.lookedAt),
+    runs: [
+      ...was.runs,
+      ...answer.runs.filter((run) => !names.has(run.name)),
+    ].sort(newestFirst),
+    listed: lookedAt === answer.at ? new Set(answer.listed) : was.listed,
+    opened: new Set([...was.opened, ...answer.opened]),
+    lookedAt,
   }
 }
 
 export type RunLog = {
   /** The same object until home says something new for `key`. */
   held: (key: string) => HeldRuns
-  /** Adds the runs not held yet and notes when home answered. */
+  /** Adds the runs and opened lessons not held yet, and notes when home answered. */
   keep: (key: string, answer: RunsAnswer) => void
   subscribe: (listener: () => void) => () => void
 }
@@ -173,9 +209,11 @@ export function createRunLog(): RunLog {
     held: (key) => homes[key] ?? NONE,
     keep(key, answer): void {
       const was = homes[key] ?? NONE
-      const next = merged(was, { runs: answer.runs, lookedAt: answer.at })
+      const next = merged(was, answer)
       if (
         next.runs.length === was.runs.length &&
+        sameSet(next.listed, was.listed) &&
+        sameSet(next.opened, was.opened) &&
         next.lookedAt === was.lookedAt
       ) {
         return

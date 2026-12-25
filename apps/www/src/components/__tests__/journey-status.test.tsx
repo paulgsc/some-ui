@@ -10,16 +10,8 @@
  * say (`tests/ui-fit/jobs-status-fit.spec.ts`).
  */
 import { markForm } from "@/test-support/mark-form"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest"
+import { act, fireEvent, render, screen } from "@testing-library/react"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
 import type { Morning } from "@/lib/jobs/morning"
 import { MORNING_IDS, morningLabel, morningSaid } from "@/lib/jobs/morning"
@@ -45,8 +37,6 @@ beforeAll(() => {
 afterAll(() => {
   vi.unstubAllGlobals()
 })
-
-afterEach(cleanup)
 
 const sample = (id: JourneyId): ReturnType<typeof journey> =>
   journey(id, { since: "2026-10-24T16:14:00Z", runDay: "2026-10-25" })

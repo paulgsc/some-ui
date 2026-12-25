@@ -28,7 +28,6 @@ describe("describeContext", () => {
           source: "reminder",
           lastSessionAt: "2026-10-01T09:00:00.000Z",
           openSessions: 2,
-          timeZone: "UTC",
         },
         recordedAt
       )

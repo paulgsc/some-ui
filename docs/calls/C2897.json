@@ -1,0 +1,19 @@
+{
+  "id": "C2897",
+  "made": "2026-12-24",
+  "by": "owner",
+  "paths": [
+    "apps/www/src/lib/interview-week/index.ts",
+    "apps/www/src/lib/interview-week/runtime.ts"
+  ],
+  "chose": "The owner (2026-12-24, relayed by the coordinator), asked of old interview answers on the phone that were never sent, \"Can they go to your home too?\": \"Yes and all three\".",
+  "options": [
+    "they go home too (chosen)",
+    "they stay on the phone, as its page said"
+  ],
+  "undo": "Record a call that moves this one; have `sendWaiting` pass over takes kept before this build. Takes already home stay there.",
+  "refs": [
+    "#3305",
+    "#4193"
+  ]
+}

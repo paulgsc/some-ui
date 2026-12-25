@@ -89,14 +89,13 @@ describe("the interview week's words (IW5)", () => {
     expect(INTERVIEW_WORDS.cap).toBe("A take stops at 3 min.")
   })
 
-  // IWC1: what counts for the week is the send home has by the deadline.
-  // Home's record answers a question only from the send standing at the
-  // deadline, judged on arrival; a first take home holds unsent is kept but
-  // answers nothing (paulgsc/server interview_weeks.rs `week_record`,
-  // `put_sent`). Every sentence the table can say that says what counts names
-  // the send and home; none says a take counts by being on home, or by being
-  // sent before the deadline without reaching it.
-  it("say that the send home has is what counts (IWC1)", () => {
+  // IWC1: what counts for the week is the newest take of each card that
+  // reached home by the deadline. Home's record answers a question only from
+  // the send standing then (paulgsc/server interview_weeks.rs `week_record`,
+  // `put_sent`), and each take kept makes one (IW20). Every sentence the table
+  // can say that says what counts names home; none says a take counts by being
+  // said, or by leaving this phone in time.
+  it("say that what reached home is what counts (IWC1)", () => {
     const sentences = SHOWN.flatMap((word) => word.split(/(?<=[.!?])\s+/))
     const counting = sentences.filter(
       (sentence) =>
@@ -107,27 +106,26 @@ describe("the interview week's words (IW5)", () => {
     expect(
       counting.filter(
         (sentence) =>
-          !/\bsen[dt]\b/i.test(sentence) || !/\bhome\b/i.test(sentence)
+          !/\bnewest\b/i.test(sentence) || !/\bhome\b/i.test(sentence)
       )
-    ).toEqual([])
-    expect(
-      sentences.filter((sentence) =>
-        /\b(what home (has|had|holds)|home (has|had) \d|sent by)\b/i.test(
-          sentence
-        )
-      )
-    ).toEqual([])
+    ).toEqual([
+      "Say one again whenever you like; the newest is the one that counts.",
+    ])
+  })
+
+  it("never tell the owner to send anything (IW20)", () => {
+    expect(SHOWN.filter((word) => /\bsen[dt]\b/i.test(word))).toEqual([])
   })
 
   it("say what counts in these words (IWC1)", () => {
     expect(INTERVIEW_WORDS.review.kept).toBe(
-      "Your first take of each question goes home on its own and is kept for good, but counts only if you send it. The rest stay on this phone until you send the week."
+      "A question's first take goes home as soon as it's kept. Any other take waits on its page, where you can delete it, until you leave, say it again, put the app away or the deadline is near. Takes go home on their own, whenever this app is open and home is in reach, and then can't be deleted unless home couldn't hear them. The newest of each question or script to reach home by the deadline is the one that counts. Once the week closes, home keeps the first and newest recording of each question, and what it heard in the rest."
     )
     expect(INTERVIEW_WORDS.openUntil(WEEK)).toBe(
-      "The send home has by Sunday 11:59 PM is what counts, and is kept for good. Until then you can say any card, say one again and send the week again."
+      "Until Sunday 11:59 PM you can say any card, or say one again. The newest of each to reach home by then is what counts, and is kept for good."
     )
     expect(INTERVIEW_WORDS.closed.line(WEEK)).toBe(
-      "It closed Sunday 11:59 PM. The send home had then is what counts, kept for good, and the essay comes from home. Nothing more can be said or sent here."
+      "It closed Sunday 11:59 PM. The newest take of each to have reached home then is what counts, kept for good, and the essay comes from home. Nothing more can be said here."
     )
   })
 
@@ -143,10 +141,6 @@ describe("the interview week's words (IW5)", () => {
       expect(rungs).not.toContain(word)
       expect(["read", "aloud"]).not.toContain(word)
     }
-    // Delete names the same takes its confirm does: those still on this phone.
-    expect(INTERVIEW_WORDS.review.deleteAll).toMatch(/\bthis phone$/)
-    expect(INTERVIEW_WORDS.confirm.allTitle).toMatch(/\bon this phone\?$/)
-    expect(INTERVIEW_WORDS.review.deleteAll).not.toMatch(/\ball\b/i)
   })
 
   it("say the brief's week on the owner's clock", () => {

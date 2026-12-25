@@ -65,7 +65,7 @@ export const TALLY_WORDS = {
     /** The second press says what goes, and what stays. */
     title: "Clear what is kept about sentences?",
     goes: (size: number, since: string, today: string): string =>
-      `This clears when ${shownAndRead(size, since, today)}. Your practice record stays.`,
+      `This clears when ${shownAndRead(size, since, today)}. If this phone is paired with home, now or later, it clears on your other phone too. Your practice record stays.`,
     confirm: "Clear it",
     cleared: "Cleared. Every sentence starts as New again.",
     notCleared: "This phone couldn't clear it.",

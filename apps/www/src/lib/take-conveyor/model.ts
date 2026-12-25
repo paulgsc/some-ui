@@ -205,6 +205,8 @@ export type HomeStation = {
   readonly stationAt?: string | null | undefined
   /** Home's newest move number of it: 0 for none, absent before it. */
   readonly stationSeq?: number | null | undefined
+  /** Home made that newest move itself, as no pickup took the take. */
+  readonly stationUnpicked?: boolean | null | undefined
 }
 
 /** What home says of a take, read as stations this phone knows. */
@@ -212,6 +214,7 @@ export const homeStationOf = (take: {
   readonly station?: string | null | undefined
   readonly stationAt?: string | null | undefined
   readonly stationSeq?: number | null | undefined
+  readonly stationUnpicked?: boolean | null | undefined
 }): HomeStation => ({
   station:
     take.station === null
@@ -221,6 +224,7 @@ export const homeStationOf = (take: {
         : undefined,
   stationAt: take.stationAt,
   stationSeq: take.stationSeq,
+  stationUnpicked: take.stationUnpicked,
 })
 
 /** The labels typed, with commas between; none typed keeps the take's. */
@@ -250,6 +254,11 @@ export type TakeStanding = {
    * null.
    */
   readonly missed: Missed | null
+  /**
+   * Home put it back there itself: its pickup left after 30 days and no run
+   * took it (paulgsc/server#1706). Said only while that is its newest move.
+   */
+  readonly unpicked?: true
 }
 
 /**
@@ -269,6 +278,8 @@ export function stationOf(
   if (home.station === null) return null
   const homeAt = home.stationAt ?? null
   const homeSeq = home.stationSeq ?? 0
+  const unpicked =
+    home.stationUnpicked === true ? { unpicked: true as const } : {}
   const mine = state.moves.filter((kept) => kept.take === id)
   // A stale move whose take home already put where it was going (another
   // device made the same move) stands as taken, and isn't one missed.
@@ -307,10 +318,16 @@ export function stationOf(
         }
   const there = unkept?.there
   if (there !== undefined) {
-    // When home's word is that station, it says since when.
-    const at =
-      there.station === home.station && there.seq === homeSeq ? homeAt : null
-    return { station: there.station, at, seq: there.seq, going: false, missed }
+    // When home's word is that station, it says since when, and why.
+    const said = there.station === home.station && there.seq === homeSeq
+    return {
+      station: there.station,
+      at: said ? homeAt : null,
+      seq: there.seq,
+      going: false,
+      missed,
+      ...(said ? unpicked : {}),
+    }
   }
   if (taken !== undefined && taken.seq + 1 > homeSeq) {
     return {
@@ -333,6 +350,7 @@ export function stationOf(
     seq: homeSeq,
     going: false,
     missed,
+    ...unpicked,
   }
 }
 

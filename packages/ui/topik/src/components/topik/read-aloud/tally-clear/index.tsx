@@ -14,6 +14,8 @@ type TallyClearProps = {
   size: number
   since: string | null
   today: string
+  /** What is kept as the question is asked: home's may have joined it since. */
+  onAsk: () => { size: number; since: string | null }
   /** Clear it; whether the phone cleared it. */
   onClear: () => boolean
 }
@@ -22,6 +24,7 @@ export const TallyClear = ({
   size,
   since,
   today,
+  onAsk,
   onClear,
 }: TallyClearProps): JSX.Element | null => {
   const { ask, sheet } = useConfirmSheet()
@@ -43,15 +46,17 @@ export const TallyClear = ({
             variant="ghost"
             className="h-11 rounded-2xl px-4"
             aria-label={clear.askName}
-            onClick={() =>
+            onClick={() => {
+              const now = onAsk()
+              if (now.since === null) return
               ask({
                 title: clear.title,
-                description: clear.goes(size, since, today),
+                description: clear.goes(now.size, now.since, today),
                 confirm: clear.confirm,
                 onConfirm: () =>
                   setOutcome(onClear() ? "cleared" : "notCleared"),
               })
-            }
+            }}
           >
             {clear.ask}
           </Button>

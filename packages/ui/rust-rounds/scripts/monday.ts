@@ -49,6 +49,7 @@ import {
   jsonText,
   list,
   mailboxFromEnv,
+  newestNamed,
   put,
   readJson,
   Refused,
@@ -85,12 +86,9 @@ async function pull(dir: string): Promise<void> {
   await mkdir(join(dir, "brief"), { recursive: true })
   await mkdir(join(dir, "records"), { recursive: true })
   await mkdir(join(dir, "transcript"), { recursive: true })
-  const index = (await list(mailbox, "index"))
-    .filter((item) => RUST_INDEX.test(item.name))
-    .sort((a, b) => (a.name < b.name ? -1 : 1))
-    .at(-1)
+  const index = newestNamed(await list(mailbox, "index"), RUST_INDEX)
   const weeks =
-    index === undefined ? [] : indexWeeks(await get(mailbox, "index", index))
+    index === null ? [] : indexWeeks(await get(mailbox, "index", index))
   for (const { week, record } of weeks) {
     await writeFile(join(dir, "records", `${week}.json`), jsonText(record))
   }
@@ -119,7 +117,7 @@ async function pull(dir: string): Promise<void> {
     heard += 1
   }
   console.log(
-    `pulled ${briefCount} weeks, essays and answers, ${weeks.length} records${index === undefined ? " (home has put no Rust Rounds index yet)" : ""}, ${heard} transcripts of ${wanted.size} notes`
+    `pulled ${briefCount} weeks, essays and answers, ${weeks.length} records${index === null ? " (home has put no Rust Rounds index yet)" : ""}, ${heard} transcripts of ${wanted.size} notes`
   )
 }
 
@@ -211,7 +209,10 @@ async function prepareIn(
   console.log(
     [
       `essays to write: ${bundle.essays.map((e) => e.week).join(", ") || "none"}`,
-      ...bundle.waiting.map((w) => `waiting: ${w.week}, ${w.why}`),
+      ...bundle.waiting.map(
+        (w) =>
+          `waiting: ${w.week}, ${w.why}${w.takes.length === 0 ? "" : `; takes with no words: ${w.takes.join(", ")}`}`
+      ),
       ...bundle.gone.map(
         (week) =>
           `won't be written: ${week}, as home's index no longer lists its record`

@@ -58,6 +58,10 @@ export const ACCOUNT_ERASES = {
       text: "Each reflection you typed about a session and your phone sent home, word for word, with when you wrote it.",
     },
     {
+      label: "Notes around your sessions",
+      text: "When each session was stopped and the reason you picked, and how often it was opened and picked up, every change to them included.",
+    },
+    {
       label: "Asks for the next scene",
       text: "Each next scene you asked for and your phone sent home, word for word, with when you asked.",
     },
@@ -95,7 +99,7 @@ export const ACCOUNT_ERASES = {
     },
     {
       label: "How each recording ended",
-      text: "For each recording your phone sent home a note of: which screen it was on, whether it was kept, stopped or failed, how long the microphone took to open, how long it ran and how loud it got. Never the sound or what you said.",
+      text: "For each recording your phone sent home a note of: which screen it was on, whether it was kept, stopped or failed, how long the microphone took to open, how long it ran and how loud it got. Never the sound or what you said. And the notes of how the app was used: what it offered you, what you took or passed over, and each practice or screen you opened or left, with when and how you got there.",
     },
     {
       label: "Each week's engagement report",

@@ -192,11 +192,11 @@
             "tighter": "lower"
           },
           "verdict": "broken",
-          "conclusion": "Each request has a 30-second limit but the pass has none: at today's constants a full pass may make up to 915 mailbox calls, about 7.6 hours of waiting in the worst case.",
+          "conclusion": "Each request has a 30-second limit but the pass has none: at today's constants a full pass may make up to 936 mailbox calls, about 7.8 hours of waiting in the worst case.",
           "evidence": [
             {
               "class": "derived",
-              "says": "Inbound 7 folders × (10 pages + 20 gets) = 210, outbound 20, the routines' indexes 5 puts (jobs, reflections, call, rust and interview), restore 10 folders × (1 + 50) = 510, archive 13 folders × 10 pages + 20 × (get + archive) = 170: 915 calls, × 30 s = 27,450 s. Filing transcripts, pickups and LeetType logs makes no call; what it files shares outbound's 20, as drama prompts and episode notes do. Archiving lists the folders of reflections, prompts and episode notes only once one is due, and restore walks the 10 folders the routine can ask back (paulgsc/some-ui#2178, #2179). The build-journal session's lists of Drive's takes ride brief, sharing inbound's listing and its 20 gets (paulgsc/some-ui#2401). Not counted: the Jobs notice and the Snips pickup that follow in the same turn of the loop.",
+              "says": "Inbound 7 folders × (10 pages + 20 gets) = 210, outbound 20, the routines' indexes 6 puts (jobs, reflections, call, rust, interview and phones), restore 10 folders × (1 + 50) = 510, archive 15 folders × 10 pages + 20 × (get + archive) = 190: 936 calls, × 30 s = 28,080 s. Filing transcripts, pickups and LeetType logs makes no call; what it files shares outbound's 20, as drama prompts and episode notes do. Archiving lists the folders of reflections, prompts, episode notes, pickups and their answers only once one is due, and restore walks the 10 folders the routine can ask back (paulgsc/some-ui#2178, #2179). The build-journal session's lists of Drive's takes ride brief, sharing inbound's listing and its 20 gets (paulgsc/some-ui#2401). Not counted: the Jobs notice and the Snips pickup that follow in the same turn of the loop.",
               "ref": "server:apps/servers/file_host/src/mailbox/pass.rs"
             }
           ],
@@ -222,7 +222,7 @@
           "evidence": [
             {
               "class": "derived",
-              "says": "Hourly while home holds the mailbox's bell, every 15 minutes while it doesn't (mailbox::INTERVAL and mailbox::UNHELD; the owner's decision of 2026-11-10 and C64, paulgsc/server#500), and no two timer or catch-up passes closer than 15 minutes, so a reconnect's catch-up pass waits for that. A pass is 7 folder listings (brief, scene, drama, run, leetype, picked, outcome); with archiving, + 10 wanted listings + 10 archive listings = 27. A bell down all day is 96 passes, 672 requests (2,592 with archiving), the same 96 passes as before the bell. A bell held all day is 24 passes, 168 (648), plus the upgrade request per reconnect. A day is never more than the 96 passes of a bell that is down: a reconnect's catch-up pass comes no sooner than 15 minutes after the last pass (C64), and only a ring or a file filed, which are work, not idle, runs a pass sooner. The bell's ping is auto-responded and costs no request. Filing LeetType logs reads home's database only. Home's index (index) adds no listing: archiving walks every folder but it (ARCHIVES), the routine's backfill rides brief, which a pass lists anyway, and with no files home computes no index. Once it holds some, it puts one only when a file it counts arrives or an open pick lapses (the index's validThrough), never for the day turning alone, so a day with no arrival and no lapse is exactly 2,592; the day a pick lapses adds one put, which is work, not idle (paulgsc/server#509). Written reflections (reflection) add no request either: home puts each when the phone sends it, which is work, never lists its asks (the routine cannot ask one back, apps/mailbox ASKED), and lists its live files only once a reflection it filed has been in the mailbox for MAILBOX_ARCHIVE_DAYS and is not yet archived, which it reads from its own tables (mailbox_repo::filed_due), so a pass with nothing to do is still 27 requests (paulgsc/some-ui#2178). Drama prompts (prompt) are the same, by the same tables (mailbox_repo::filed_due, unanswered_archives) (paulgsc/some-ui#2179). The reflections routine's index (index-reflections-*) adds no listing either: home computes it from its own tables (mailbox_repo::reflections_inputs) after each pass, and puts one only when something it counts arrives or leaves (a scene, drama, written reflection, drama prompt, list of opened lessons, reflection or scene voice note or its transcript) or a moment it carries passes (its validUntil: a group of reflections settling two hours after its newest, a reflection's or prompt's two-day wait for a voice note ending, a batch of lessons leaving the unopened window). Each such moment is owed to a record that arrived, so it adds one put on that pass, which is work, not idle, and a pass with nothing new and no moment passed is still 27 requests (an_idle_pass_makes_twenty_seven_requests_and_none_reaches_the_index; paulgsc/server#509). The build-journal session's lists of the takes Drive holds add no listing either: they live in brief (drive-takes-<stamp>.json), which a pass lists anyway, and home gets one only when a new one is listed, which is work, not idle; archiving already walks brief (paulgsc/some-ui#2401). The Rust Rounds index (index-rust-*) adds no listing: home builds it from its own tables for the newest 4 weeks it holds, makes a week final once past its due, and puts only when a final week's record changes, so an idle pass is still 27 requests.",
+              "says": "Hourly while home holds the mailbox's bell, every 15 minutes while it doesn't (mailbox::INTERVAL and mailbox::UNHELD; the owner's decision of 2026-11-10 and C64, paulgsc/server#500), and no two timer or catch-up passes closer than 15 minutes, so a reconnect's catch-up pass waits for that. A pass is 7 folder listings (brief, scene, drama, run, leetype, picked, outcome); with archiving, + 10 wanted listings + 10 archive listings = 27. A bell down all day is 96 passes, 672 requests (2,592 with archiving), the same 96 passes as before the bell. A bell held all day is 24 passes, 168 (648), plus the upgrade request per reconnect. A day is never more than the 96 passes of a bell that is down: a reconnect's catch-up pass comes no sooner than 15 minutes after the last pass (C64), and only a ring or a file filed, which are work, not idle, runs a pass sooner. The bell's ping is auto-responded and costs no request. Filing LeetType logs reads home's database only. Home's index (index) adds no listing: archiving walks every folder but it (ARCHIVES), the routine's backfill rides brief, which a pass lists anyway, and with no files home computes no index. Once it holds some, it puts one only when a file it counts arrives or an open pick lapses (the index's validThrough), never for the day turning alone, so a day with no arrival and no lapse is exactly 2,592; the day a pick lapses adds one put, which is work, not idle (paulgsc/server#509). Written reflections (reflection) add no request either: home puts each when the phone sends it, which is work, never lists its asks (the routine cannot ask one back, apps/mailbox ASKED), and lists its live files only once a reflection it filed has been in the mailbox for 30 days (mailbox::pass::days_live, C2934) and is not yet archived, which it reads from its own tables (mailbox_repo::filed_due), so a pass with nothing to do is still 27 requests (paulgsc/some-ui#2178). Drama prompts (prompt) are the same, by the same tables (mailbox_repo::filed_due, unanswered_archives) (paulgsc/some-ui#2179), and so are a take ready for pickup (pickup) and its answer (picked, by picked_due, once its pickup has gone; paulgsc/server#850). The reflections routine's index (index-reflections-*) adds no listing either: home computes it from its own tables (mailbox_repo::reflections_inputs) after each pass, and puts one only when something it counts arrives or leaves (a scene, drama, written reflection, drama prompt, list of opened lessons, reflection or scene voice note or its transcript) or a moment it carries passes (its validUntil: a group of reflections settling two hours after its newest, a reflection's or prompt's two-day wait for a voice note ending, a batch of lessons leaving the unopened window). Each such moment is owed to a record that arrived, so it adds one put on that pass, which is work, not idle, and a pass with nothing new and no moment passed is still 27 requests (an_idle_pass_makes_twenty_seven_requests_and_none_reaches_the_index; paulgsc/server#509). The build-journal session's lists of the takes Drive holds add no listing either: they live in brief (drive-takes-<stamp>.json), which a pass lists anyway, and home gets one only when a new one is listed, which is work, not idle; archiving already walks brief (paulgsc/some-ui#2401). The Rust Rounds index (index-rust-*) adds no listing: home builds it from its own tables for the newest 4 weeks it holds, makes a week final once past its due, and puts only when a final week's record changes, so an idle pass is still 27 requests. The phones' index (index-phones-*) adds no listing: home builds it from its own tables and puts one only when a phone's build, a count of recordings, the list of phones or home's own version changes, or once after home restarts, which is work, not idle (paulgsc/server#1724), so an idle pass is still 27 requests.",
               "ref": "server:apps/servers/file_host/src/mailbox/pass.rs"
             }
           ],
@@ -329,7 +329,7 @@
           "claim": "A file the mailbox refused in a way that could change is handed to it again until it is taken or its tries are spent; one it can never take is final after one answer.",
           "requirement": "When the mailbox refuses a file home put, home hands it again once the last refusal is an hour old, after every file never answered, until the mailbox takes it or the file has 7 answers. Only a refusal that could change is handed again: a file over the mailbox's size limit, or with a name it can't take, is final after one answer, as is any other answer, and every answer is kept as its own row.",
           "verdict": "holds",
-          "conclusion": "A refusal is no longer the end of a file: home tries it again an hour later, up to seven answers in all, so a mailbox that refuses for a few hours catches up once it accepts again. One that refuses for longer leaves those files refused, with every answer kept, and nothing yet tells the owner when a file's tries are spent.",
+          "conclusion": "A refusal is no longer the end of a file: home tries it again an hour later, up to seven answers in all, so a mailbox that refuses for a few hours catches up once it accepts again. One that refuses for longer leaves those files refused, with every answer kept, and nothing yet tells the owner when a file's tries are spent, unless it is a take's pickup (MI9).",
           "evidence": [
             {
               "class": "measured",
@@ -364,6 +364,54 @@
               "decision": "https://github.com/paulgsc/some-ui/pull/3537"
             }
           ]
+        },
+        {
+          "id": "MI9",
+          "kind": "OA6",
+          "property": "outcome",
+          "claim": "When a take you made ready for pickup, a reflection you wrote, a next scene you asked for or a Rust Rounds ask has waited three days with no answer, you are told, or on the next Monday if another had waited that long within the week and it still waits, while home's server runs.",
+          "requirement": "While file_host answers Prometheus, home stamps, for each of the four kinds, since when the oldest one still waiting has waited: a take from the move that made it ready; a reflection or a next-scene ask from when the mailbox took it, or from when home had heard its voice notes or stopped waiting for them; a Rust Rounds ask from the latest of when it was due, when the mailbox took it and when home had heard the take it is about. One answered waits no more, nor does a take that was moved on, set aside or made an idea's answer; one of the last three counts only while the mailbox holds it. An alert fires for about an hour once any is three days old, when none was in the week before, and for an hour every Monday while any is. The first reaches the owner within 20 minutes of the three days, Prometheus's 15 s evaluation and Grafana's 1 min check included. A file_host that stops answering is FileHostDown's to report.",
+          "bound": { "value": 260400, "unit": "seconds", "tighter": "lower" },
+          "verdict": "holds",
+          "conclusion": "While home's server runs, Slack tells you within minutes once something you sent has waited three days, and again on Mondays while any does, whether a run passed it over or it is far back in a long queue; a take counts even if it never reached the mailbox. It names the kind, never the thing. Another that gets there in the same week waits for the Monday, and isn't told of if it is answered before then; the first waits for it too if Grafana was down for its hour. A reflection you only said is counted too, from the release of home's server that lists those (paulgsc/some-ui#4415), unless home heard no words in it; the claim above still speaks only of those you wrote. A note on an episode isn't covered: the routine files it as an issue and home is never told.",
+          "evidence": [
+            {
+              "class": "measured",
+              "says": "A take waits from the move that made it ready until it is picked up, moved on, set aside or made an idea's answer, whether or not home heard it or the mailbox took it; a Rust Rounds ask a run could answer waits until one does or it leaves the mailbox.",
+              "ref": "server:apps/servers/file_host/src/unanswered.rs"
+            },
+            {
+              "class": "measured",
+              "says": "A reflection or a next-scene ask waits from when a run could answer it until a scene or a drama does; both are worked out with the reflections index, whenever what it lists moves.",
+              "ref": "server:apps/servers/file_host/src/mailbox/index/reflections.rs"
+            },
+            {
+              "class": "structural",
+              "says": "unanswered_since_timestamp_seconds is that instant for each kind, 0 when none waits; takes and Rust Rounds asks are stamped after each mailbox pass and every 5 minutes between. SentUnanswered fires for about an hour once one is over 3 days old with none so in the week before, and for an hour each Monday while any is, so it is red in Slack about 6 hours a month at worst, however many wait, of the 7.2 SR1 leaves for every alert; promtool tests it in CI.",
+              "ref": "server:infra/prometheus/rules/home.yml"
+            },
+            {
+              "class": "derived",
+              "says": "Worst case while file_host answers: the wait is already stamped when it turns 259,200 s old, Prometheus evaluates within 15 s and Grafana's rule runs within 60 s, about 259,275 s in all; the bound leaves room for a restart to stamp again.",
+              "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
+            },
+            {
+              "class": "unknown",
+              "says": "A note on an episode that no run files leaves the mailbox after its days, and nothing says so. Nor does anything say that the mailbox refused a reflection or an ask for good, that home couldn't read one it was to list, or that a Rust Rounds ask waits on a take the owner deleted, home hasn't heard or whose words the mailbox refused.",
+              "ref": "server#1713"
+            }
+          ],
+          "proof": [
+            "server:infra/prometheus/rules/home-unanswered.test.yml#SentUnanswered",
+            "server:apps/servers/file_host/src/unanswered.rs#a_take_waits_until_it_is_picked_up_moved_on_or_off_the_conveyor",
+            "server:apps/servers/file_host/src/unanswered.rs#a_rust_ask_waits_from_when_a_run_could_answer_it_until_one_does_or_it_leaves",
+            "server:apps/servers/file_host/src/mailbox/index/reflections.rs#what_waits_for_an_answer_waits_from_when_a_run_could_give_one"
+          ],
+          "watch": {
+            "by": "alert",
+            "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
+          },
+          "amendments": []
         }
       ]
     },
@@ -2501,8 +2549,8 @@
           "property": "work",
           "claim": "A table that states a size it is meant to stay under tells me when it passes that size, and nothing is deleted for it.",
           "requirement": "A table's ceiling, where it has one, is a size in bytes stated in home's code (storage::CEILINGS); a cap on rows, or on one account's records, is not one. When the day's measuring finds a table past its ceiling, and while home's server answers Prometheus, an alert, tested by promtool, names it in Slack for about an hour, and again for the hour from 17:00 UTC each Monday while it is still past. One found past at a later measuring, within a week of another being past, is first told on a Monday, the next one home is on for at that hour, and so is one that goes back under and past again within the week. Either ends early if a measuring finds the table back under, or its ceiling is raised; the hour ending does not say so. It never stands all along, which would spend SR1's 7.2 hours a month. It never deletes anything: what to do is the owner's to say. It is heard at the next measuring, so a table can pass by about a day's growth first. While no day is measured, a table already past is still told on Mondays, and one that passes meanwhile is not told until a day is measured. A restart, or an outage of less than about a week, is not told as new; a longer one is, once home is back. One newly found past as home comes back is told then, if none was in the week before. A server that stops answering is FileHostDown's to tell. A table that states no ceiling is not covered, and nothing says so.",
-          "verdict": "unproven",
-          "conclusion": "One table has a ceiling: game_feed_state, which keeps a small row of what each saved game summary said, at 64 MiB. It was expected to start at about 6 MB. Every other table stays without one until it is given its own; the voice notes' \"about 20 GB\" is a plan in a migration's comment, which nothing checks. The alert is in home's code with its tests, and one state is open: home exports the stored sizes again only when its first check after a restart ends, so one that takes over 15 minutes breaks off an hour of telling while the table is still past. How long that check takes on home is not timed. On home the alert works from the first release that carries it (server#1689, merged on 2026-12-24), once home has measured a day on that release: as read on 2026-12-23, home had measured no day since about the start of 2026-12-13 (UTC), and no day measured with the fix (server#1665) has been read yet. That days go unmeasured is KP11's to tell.",
+          "verdict": "holds",
+          "conclusion": "One table has a ceiling: game_feed_state, which keeps a small row of what each saved game summary said, at 64 MiB. It was expected to start at about 6 MB. Every other table stays without one until it is given its own; the voice notes' \"about 20 GB\" is a plan in a migration's comment, which nothing checks. Home runs the alert since release 403 and, since release 405 on 2026-12-24, exports the stored sizes as it starts, so a slow first check no longer breaks a telling off (server#1728). If that first read of them fails, which logs an error, they come back only when the first check ends. No day home measured since 2026-12-13 has been read yet, and until one is, game_feed_state has no measured size to compare. That days go unmeasured is KP11's to tell.",
           "evidence": [
             {
               "class": "structural",
@@ -2516,7 +2564,7 @@
             },
             {
               "class": "structural",
-              "says": "Read from the code, with no test of its own: the running server exports the ceilings as it starts, and after every check, failed ones too, the newest stored sizes again, which is why a table already past is still told on Mondays while no day is measured.",
+              "says": "The running server exports the stored sizes as it starts, before its first check (tested). That it exports the ceilings then too, and the newest stored sizes after every later check, failed ones too, is read from the code: it is why a table already past is still told on Mondays while no day is measured.",
               "ref": "server:apps/servers/file_host/src/storage.rs"
             },
             {
@@ -2540,7 +2588,19 @@
             "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
           },
           "amendments": [],
-          "tracked": "server#1668"
+          "proof": [
+            "server:apps/servers/file_host/src/storage.rs#the_gauges_reach_the_scrape",
+            "server:apps/servers/file_host/src/storage.rs#a_start_tells_the_stored_sizes_before_its_first_check",
+            "server:infra/prometheus/rules/home-ceiling.test.yml#a table past the most it was meant to hold is told once, then on Mondays while it is (KP12)",
+            "server:infra/prometheus/rules/home-ceiling.test.yml#a second table past its own in the same week is told on the Monday (KP12)",
+            "server:infra/prometheus/rules/home-ceiling.test.yml#a table back under and past again within the week waits for Monday, and after a week is told anew (KP12)",
+            "server:infra/prometheus/rules/home-ceiling.test.yml#a restart in the first hour neither ends the telling nor starts it again (KP12)",
+            "server:infra/prometheus/rules/home-ceiling.test.yml#a table found past as home comes back is told then (KP12)",
+            "server:infra/prometheus/rules/home-ceiling.test.yml#an outage of over a week with a table past is told anew when home is back (KP12)",
+            "server:infra/prometheus/rules/home-ceiling.test.yml#a ceiling raised above the table ends it, in the first hour and on a Monday (KP12)",
+            "server:infra/prometheus/rules/home-ceiling.test.yml#a table back under during Monday's hour ends it (KP12)",
+            "server:infra/prometheus/rules/home-ceiling.test.yml#a raised ceiling holds from its first reading, not once the old one is forgotten (KP12)"
+          ]
         }
       ]
     },
@@ -2892,6 +2952,151 @@
           ],
           "watch": {
             "by": "none"
+          },
+          "amendments": []
+        }
+      ]
+    },
+    {
+      "id": "database-backed-up",
+      "name": "Home's database is backed up as it is written",
+      "why": "Home's database holds the record of the owner's work, and Litestream copies each change to a replica beside it, every second. If it stopped unseen, that would be found on the day the backup is needed (server#1664).",
+      "paths": [
+        "server:infra/litestream/litestream.yml",
+        "server:infra/compose/litestream.yml",
+        "server:apps/servers/file_host/src/backup_watch.rs",
+        "server:infra/database-copy",
+        "server:infra/compose/database-copy.yml"
+      ],
+      "modules": [],
+      "objectives": [
+        {
+          "id": "BK2",
+          "kind": "OA6",
+          "property": "outcome",
+          "claim": "Home's database is backed up as it is written, and I'm told on Slack within an hour when that backup stops.",
+          "requirement": "While home's server runs, Litestream's replica is no more than seconds behind the database's newest transaction, except while it writes a whole new copy, with a snapshot a day kept 71 hours, so about 3 days (C1623, moved by C2862); an alert, tested by promtool, fires soon enough that Slack hears within an hour of the replica last being seen to hold that transaction, or, when home was off since, within an hour of home starting, Prometheus's 15 s and Grafana's 1 min checks included, so a Litestream that stopped, hangs or can't write its replica reads as failing, not as quiet.",
+          "bound": { "value": 3600, "unit": "seconds", "tighter": "lower" },
+          "verdict": "holds",
+          "conclusion": "A process of its own asks Litestream every minute whether the replica holds the database's newest transaction, and checks on disk that its files join up to it. When the two haven't both said yes for 50 minutes, held 5 more, Slack is told: Litestream stopped, hangs, can't write, lost its files or can't keep up, or the watcher itself is gone. After home was off, those minutes count from its start, not from when the backup stopped, so a home that restarts more often than that isn't told. Home runs the watcher since release 402, on 2026-12-24 (server#1688). A whole new copy that takes longer than that is told too: until it ends, what was written since is in no backup. It doesn't see whether a restore works, a file damaged where it lies, or a daily snapshot that wasn't taken, which BK3's alert tells after about 50 hours. Grafana itself is not yet watched. The replica is on the same disk as the database, so losing that disk loses both: the copy on the other disk is BK3's, which restores it daily. A gap that closes within the hour is not said.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "Litestream runs beside home's server and copies each change to its database, every second, to a replica on the same disk.",
+              "ref": "server:infra/compose/litestream.yml"
+            },
+            {
+              "class": "structural",
+              "says": "The replica keeps a snapshot a day for 71 hours, and always the newest.",
+              "ref": "server:infra/litestream/litestream.yml"
+            },
+            {
+              "class": "structural",
+              "says": "Litestream's own metrics can't say that its replica stopped: a replica on disk it can't write leaves them all reading well, so its listener stays off and the watcher asks its control socket instead.",
+              "ref": "server:infra/prometheus/inventory.yml"
+            },
+            {
+              "class": "structural",
+              "says": "A migration is applied only once the replica has caught up to the database: one that hasn't within 15 minutes refuses the run with nothing applied (tested: a_replica_not_caught_up_applies_nothing).",
+              "ref": "server:apps/servers/file_host/src/migrate.rs"
+            },
+            {
+              "class": "structural",
+              "says": "The watcher runs in a container of its own, so it doesn't go quiet with home's server.",
+              "ref": "server:infra/compose/file_host.yml"
+            },
+            {
+              "class": "structural",
+              "says": "DatabaseBackupStale fires when the newest yes of the last 6 hours is over 50 minutes old, held 5 minutes, but not in the first 50 minutes after home starts; DatabaseBackupUnknown when no yes can be read for 50 minutes. HomeOomKill names Litestream sooner if the kernel killed it for memory.",
+              "ref": "server:infra/prometheus/rules/home.yml"
+            },
+            {
+              "class": "structural",
+              "says": "Tests give the watcher a real Litestream's answers (caught up, behind, can't write its replica), one that hangs and one that is stopped, and replicas with files missing: only a replica that caught up, with files that join up to it, moves the time.",
+              "ref": "server:apps/servers/file_host/src/backup_watch.rs"
+            },
+            {
+              "class": "unknown",
+              "says": "No yes from home itself, and no restore from home's own replica, is recorded here; one from a test database's replica gave it back whole on 2026-11-28 (C1621).",
+              "ref": "server#1664"
+            }
+          ],
+          "watch": {
+            "by": "alert",
+            "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
+          },
+          "amendments": [],
+          "proof": [
+            "server:apps/servers/file_host/src/backup_watch.rs#only_a_replica_that_caught_up_moves_the_time",
+            "server:apps/servers/file_host/src/backup_watch.rs#a_yes_its_files_do_not_bear_out_moves_nothing",
+            "server:infra/prometheus/rules/home-backup.test.yml#a database backup that keeps up is quiet (BK2)",
+            "server:infra/prometheus/rules/home-backup.test.yml#a Litestream that stopped, hangs or can't write is told 55 minutes after its last yes, with the watcher up and still asking (BK2)",
+            "server:infra/prometheus/rules/home-backup.test.yml#a backup that stopped is told though releases keep restarting the watcher, which has never had a yes since (BK2)",
+            "server:infra/prometheus/rules/home-backup.test.yml#a backup nothing ever confirmed is told after 50 minutes (BK2)",
+            "server:infra/prometheus/rules/home-backup.test.yml#home coming back from being off is given 50 minutes, and no longer (BK2)",
+            "server:infra/prometheus/rules/home-backup.test.yml#with no boot time to read, a stopped backup is still told (BK2)"
+          ]
+        },
+        {
+          "id": "BK3",
+          "kind": "OA6",
+          "property": "outcome",
+          "claim": "A second copy of home's database is on the computer's other disk, no more than about an hour behind, tried by a real restore each day, and I'm told on Slack when it stops. An older copy that holds a recording, a written record or a study session the database has lost is kept until I remove it.",
+          "requirement": "Each hour home runs, everything the backup (BK2) holds is on a disk that isn't the database's, never opening the database. Each day's snapshot is restored whole and checked by SQLite before it counts. A day's copy goes after 71 hours, as the backup's own do (C2862), never one of the last two daily snapshots proven by a restore, and only if the newest proven copy holds every row it does of the account's records that are only ever added to (recordings, reflections, notes, conversations, answers) and every study session, or the receipt that one was deleted; otherwise, or when it can't be restored in three tries to see that, it is set aside until the owner removes it. A row counts as held if it is there: what it says isn't compared, so a study session may be an older version of itself. A copy from before home left receipts for deleted sessions (server#1717) may list none of its sessions, or not all, so one lost from it can go unnoticed. When a release changes what the copy lists, each copy still kept is listed anew as it last was, so a row lost from it before then, even earlier the same day, can go unnoticed unless an older copy kept still has it. What else is rewritten in place, such as drafts and the shelf, and what is under no account, such as the game feed, isn't compared. So a database replaced by an empty, older or smaller one takes none of what is compared with it, except where the copy can't see it. Then it can be lost from every copy once the older ones go: an older database file put in by hand with the newer one's -wal file left beside it loses what came after the current copy was last checked, up to about a day while snapshots are daily; a storage folder put back as it was within about half a minute of the last hourly copy, or minutes while Litestream was writing the whole database, loses what came in that half minute, or those minutes; a row deleted by hand that came after the current copy was last checked can be lost; so can one that came and was gone again, with no receipt, between two hourly copies, or while the copy had stopped. A revision or a conversation's event whose number was given out again after it was lost isn't missed; nor is a study session deleted, made anew under its id and then lost, nor what a deleted recording left behind, such as its note. Putting an older backup back by home's README avoids the first two, since it sets the copies aside first. Slack hears within 3 hours and 10 minutes of the last good hour, or 2 hours and 10 minutes of home starting, whichever is later, Prometheus's and Grafana's checks included; within 3 hours and 10 minutes when nothing says there is a copy; when none was restored for 50 hours; and of each copy set aside, by name. An hour can count as good over a file damaged inside with its size unchanged, in the backup when it was copied or in the current copy since. That can go unseen until the copy is next restored, which is once a newer one is proven: up to about a day later while snapshots are daily, and for as long as none is. Until then nothing from that file on can be restored from it, nor anything of that day if the file is the snapshot, and it is lost if the data disk dies, or the database is replaced or loses it, meanwhile. In a day's copy already closed and listed, or set aside, only restoring it shows damage to a file, a changed size too, and what only that copy held is lost with it. An hour that fails leaves the last restored copy as it was.",
+          "bound": { "value": 11400, "unit": "seconds", "tighter": "lower" },
+          "verdict": "broken",
+          "conclusion": "Built and tested (server#1709, server#1716), but for what follows. Every row of the account's records that are only ever added to is compared: recordings, reflections, notes, conversations, answers. A study session isn't, since deleting one leaves no receipt, so one the database lost while it kept everything else holds no copy back (server#1717). Two limits begin with that change: on copies from before the receipts, and on a release that changes what the copy lists, since it is one. Until home runs server#1733 (merged on 2026-12-24), nor is anything seen that came after its day's copy was tried and was gone before the next look: in practice, when an older backup is put back by hand without first setting the copies aside, as home's README says to (server#1715). Until then, too, a file already copied is compared by its size alone, so damage inside one, once its copy was tried, isn't seen until that copy is restored before it goes, over 71 hours later. Drafts and the shelf, which are rewritten in place, aren't compared either, nor what is under no account, such as the game feed; and a row is only seen to be there, not what it says. What the first hours on home do is not recorded here. It is no cover for theft or fire, which take both disks, nor for a deletion, which reaches the newest copy within about an hour, while the older days' copies go after 71 hours, except after an account's deletion: those from before it are set aside, its rows with them, until I remove them; renders and other files kept outside the database are not in it. A recording a phone has let go may be on the data disk alone for about an hour.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "Each hour the finished files of Litestream's replica are copied into a folder for the day's snapshot, refused if Litestream doesn't find a whole copy in them or if the folder is on the database's own disk. A new snapshot is restored whole, checked by SQLite, and its rows listed, before it counts.",
+              "ref": "server:infra/database-copy/copy.sh"
+            },
+            {
+              "class": "structural",
+              "says": "The rows are those of every table that belongs to an account and refuses an update, found in the database itself; a test holds that list against the server's own of append-only tables.",
+              "ref": "server:infra/database-copy/rows.sql"
+            },
+            {
+              "class": "structural",
+              "says": "A copy not of the last two proven goes only once it is over 71 hours old and has been restored once more, and only if the newest holds every row it lists, or the receipt of the recording a row is about. One that can't be restored in three tries is set aside. A folder that never got a whole snapshot goes unread.",
+              "ref": "server:infra/database-copy/copy.sh"
+            },
+            {
+              "class": "structural",
+              "says": "A test runs the job against the real Litestream, in the image home runs, on every server pull request: no room, a damaged or unreadable snapshot, a file cut short, a wrong clock, the database's own disk, an empty database begun, an older backup put back, a line of text lost, an account deleted. The last restored copy comes back whole.",
+              "ref": "server:infra/database-copy/copy.test.sh"
+            },
+            {
+              "class": "structural",
+              "says": "DatabaseCopyStale fires at 3 hours, held 5 minutes, or when no copy was restored for 50 hours, and is quiet for the first 2 hours after home starts; DatabaseCopyMissing after 3 hours with no number at all; DatabaseCopyAside for each copy set aside. promtool tests each.",
+              "ref": "server:infra/prometheus/rules/home.yml"
+            },
+            {
+              "class": "structural",
+              "says": "The guide says what the copy holds and doesn't, and how to restore from it when the data disk is lost.",
+              "ref": "server:docs/database-copy.md"
+            },
+            {
+              "class": "unknown",
+              "says": "No copy made on home, and no restore from one by hand, is recorded here.",
+              "ref": "server#1664"
+            }
+          ],
+          "proof": [
+            "server:infra/prometheus/rules/home-copy.test.yml#a copy every hour is quiet (BK3)",
+            "server:infra/prometheus/rules/home-copy.test.yml#a copy that stops is told once it is 3 hours old, and clears with the next (BK3)",
+            "server:infra/prometheus/rules/home-copy.test.yml#home off for a day is not told in the two hours a new copy may take (BK3)",
+            "server:infra/prometheus/rules/home-copy.test.yml#home off for a day with no copy after it is told (BK3)",
+            "server:infra/prometheus/rules/home-copy.test.yml#no copy at all is told after 3 hours, and only as that (BK3)",
+            "server:infra/prometheus/rules/home-copy.test.yml#a copy that keeps up while none was proven for two days is told (BK3)",
+            "server:infra/prometheus/rules/home-copy.test.yml#each copy set aside is told by name until it is let go (BK3)",
+            "server:apps/servers/file_host/src/lifecycle.rs#the_second_copy_compares_every_append_only_table_of_the_accounts"
+          ],
+          "tracked": "server#1717",
+          "watch": {
+            "by": "alert",
+            "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
           },
           "amendments": []
         }
@@ -5240,6 +5445,10 @@
       "why": "Mood events in and out; each write answers with what it kept."
     },
     {
+      "module": "phone",
+      "why": "A paired phone tells home how it is running (some-ui#4345): each write answers with whether home kept it, written over the one before."
+    },
+    {
       "module": "phrases",
       "why": "Looks a hunch's words up in home's meaning index (KP4, paulgsc/server#1261); the answer is the outcome: the phrases that do it, or that home kept the hunch in the same request."
     },
@@ -5261,7 +5470,7 @@
     },
     {
       "module": "session_notes",
-      "why": "What the phone noted around a study session: a stop and its reason, how often it was opened and picked up, and the one-tap answers (some-ui#4281). Each write answers with the entry home kept, or why it kept nothing, so the phone that sends one can compare it with what it sent; each read with the latest version of each. No phone sends one yet."
+      "why": "What the phone noted around a study session: a stop and its reason, how often it was opened and picked up, and the one-tap answers (some-ui#4281). Each write answers with the entry home kept, or why it kept nothing, so the phone that sends one can compare it with what it sent; each read with the latest version of each. The phone sends each once it has settled, and counts it as home's only when the answer carries it as sent (home-link's session-notes)."
     },
     {
       "module": "study_notes",
@@ -5302,8 +5511,8 @@
     {
       "store": "mailbox:item",
       "class": "cache",
-      "growth": "Per file the routine or home puts (folders brief, decisions, scout, scene, drama, run, opened, leetype, leetype-log, transcript, index, reflection, prompt, pickup, picked, snips, deploy, deployed), body <= MAX_BODY_BYTES = 1,048,576; a few KB a day per README (a snip list is one per capture run home fetches, its manifest without whitespace, about 1 to 2 KB a snip, about 200 KB for the 101 snips of the first capture, and a capture runs only when the owner dispatches one, paulgsc/some-ui#3116; a written reflection is its typed line, its session and when, paulgsc/some-ui#2178; a drama prompt about 40 KB per ask, its text at most 256 KiB, paulgsc/some-ui#2179; a list of the takes Drive holds about 78 B a take, at most 10,000 takes, one per build-journal session that lists Drive's takes folder, in brief, paulgsc/some-ui#2401; a deploy ask or a deploy record a few hundred bytes, one per ask and one per deploy home runs, paulgsc/some-ui#3677); bytes leave once archived. Home's index (index) is one per routine (jobs, reflections, call, rust, interview), the latest only: putting a new one drops the one before of its routine in the same write, and it is never archived (owner, paulgsc/server#509). The reflections index grows by about 1 KB a day (the bases answered and the distinct word ids its decks use); the rest of it is bounded by what still waits. The call index grows by about 100 B a week (one week's days and hash). The rust index holds at most the newest 4 final weeks' records, a few KB each plus their pastes (each at most 20,000 characters), under the 1 MiB cap. The interview index likewise holds at most the newest 4 final interview weeks' records (some-ui#2935, paulgsc/server#847).",
-      "horizon": "a file's bytes are deleted once it has been live >= 30 days (ARCHIVE_MIN_AGE_DAYS) and home has archived them (home waits MAILBOX_ARCHIVE_DAYS, >= 30); metadata moves to `archived`, except files in pickup and picked, which are not archived and stay live until server#850 decides (C303). Files in snips are never archived and stay live: home keeps no copy of what a capture can make again (C946). Files in deploy and deployed are never archived and stay live, so a rolled-back deploy stays in sight (C1701, paulgsc/some-ui#3677). An index's row and bytes go when home puts a newer one of its routine, with no `archived` row.",
+      "growth": "Per file the routine or home puts (folders brief, decisions, scout, scene, drama, run, opened, leetype, leetype-log, transcript, index, reflection, prompt, feedback, pickup, picked, snips, deploy, deployed, outcome), body <= MAX_BODY_BYTES = 1,048,576; a few KB a day per README (a snip list is one per capture run home fetches, its manifest without whitespace, about 1 to 2 KB a snip, about 200 KB for the 101 snips of the first capture, and a capture runs only when the owner dispatches one, paulgsc/some-ui#3116; a written reflection is its typed line, its session and when, paulgsc/some-ui#2178; a drama prompt about 40 KB per ask, its text at most 256 KiB, paulgsc/some-ui#2179; a list of the takes Drive holds about 78 B a take, at most 10,000 takes, one per build-journal session that lists Drive's takes folder, in brief, paulgsc/some-ui#2401; a deploy ask or a deploy record a few hundred bytes, one per ask and one per deploy home runs, paulgsc/some-ui#3677); bytes leave once archived (those the horizon names stay). Home's index (index) is one per routine (jobs, reflections, call, rust, interview) and the phones' note (paulgsc/some-ui#4345), the latest only: putting a new one drops the one before of its routine in the same write, and it is never archived (owner, paulgsc/server#509). The reflections index grows by about 1 KB a day (the bases answered and the distinct word ids its decks use); the rest of it is bounded by what still waits. The call index grows by about 100 B a week (one week's days and hash). The rust index holds at most the newest 4 final weeks' records, a few KB each plus their pastes (each at most 20,000 characters), under the 1 MiB cap. The interview index likewise holds at most the newest 4 final interview weeks' records (some-ui#2935, paulgsc/server#847).",
+      "horizon": "a file's bytes are deleted once it has been live >= 30 days (ARCHIVE_MIN_AGE_DAYS) and home has archived them (home waits 30 days for transcript, reflection, prompt, pickup and picked, C2934, and MAILBOX_ARCHIVE_DAYS, >= 30, for the rest, a note in feedback among them while home can't tell whether the routine filed it, C2955, paulgsc/server#1713, each with an hour more); metadata moves to `archived`. Files in outcome are not archived yet and stay live. Files in snips are never archived and stay live: home keeps no copy of what a capture can make again (C946). Files in deploy and deployed are never archived and stay live, so a rolled-back deploy stays in sight (C1701, paulgsc/some-ui#3677). An index's row and bytes go when home puts a newer one of its routine, with no `archived` row.",
       "family": "routine-to-home"
     },
     {
@@ -5373,8 +5582,14 @@
     {
       "store": "phone:failure-log",
       "class": "telemetry",
-      "growth": "bounded: the newest 200 failures this phone reported, each one line with its time (`some-ui.failure-log.v1`).",
+      "growth": "bounded: the newest 200 failures this phone reported, each one line with its time (`some-ui.failure-log.v1`), and one count for each of the four kinds of failure (`some-ui.failure-tally.v1`).",
       "horizon": "the oldest line goes when the 201st is kept (lib/failure-log `keepFailure`; owner, 2026-10-30, docs/discard-sites.md)",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:phone-running",
+      "class": "telemetry",
+      "growth": "bounded: one value, written over: how this phone was running as home last kept it, and for which pairing (`some-ui:phone-running`, lib/phone-running). Lost, home is told again.",
       "family": "what-is-kept"
     },
     {
@@ -5398,7 +5613,7 @@
     {
       "store": "phone:home-sent",
       "class": "cache",
-      "growth": "Per finished session, kept shelf item, LeetType session, Studio sitting, written reflection, ask for the next scene, Studio idea sent whole (ST26), Studio video kept for home to make (ST33), and Rust Rounds week sent, paste kept and card-log sitting (RR14) home holds or refused (one digest, fingerprint or updatedAt each; for a video whose takes home lacks, also those takes' ids), for one pairing and its scope (home's address and the account home named at pairing, MP1, C751); no cap (`some-ui.home.sent.v1`).",
+      "growth": "Per finished session, kept shelf item, LeetType session, Studio sitting, written reflection, ask for the next scene, Studio idea sent whole (ST26), Studio video kept for home to make (ST33), stop and path counts still on the phone (some-ui#4281), and Rust Rounds week sent, paste kept and card-log sitting (RR14) home holds or refused (one digest, fingerprint or updatedAt each; for a video whose takes home lacks, also those takes' ids), for one pairing and its scope (home's address and the account home named at pairing, MP1, C751); no cap (`some-ui.home.sent.v1`).",
       "horizon": "a new pairing to another home or account, or with a home that names no account, starts it over (the next write replaces the old pairing's record); a new pairing to the same home and account, as after a reinstall whose backup restores this record but not the pairing, keeps it (MP1); a refused digest leaves when home later holds the item, and refused digests of items no longer kept are dropped (home-link/standing.ts)",
       "family": "what-is-kept"
     },
@@ -5421,6 +5636,13 @@
       "class": "record",
       "growth": "bounded: each note left on a feed's episode (SFEED6, #2745): the feed, the episode's key, the moment in it, the categories picked from the fixed set and when it was written, a few hundred bytes each, append-only; at 1,000 notes (about 250 KB) a new one is refused and none is dropped (`some-ui:episode-feedback`).",
       "horizon": "the phone keeps every note; none is rewritten or let go",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:episode-notes-home-copy",
+      "class": "cache",
+      "growth": "bounded: the notes on the feeds' episodes home holds from every phone, this one's among them (HOME-STATE, some-ui#4269; lib/episode-feedback/home-notes over lib/home-link/home-copy, localStorage some-ui:episode-notes-home-copy), each as home gave it (GET /feeds/:feed/notes), about 250 bytes; at most 128 KiB of JSON (`COPIES.episodeNotes`), the notes written first let go past it.",
+      "horizon": "each answer of home's for a feed replaces the one before; gone whole when anything else the phone keeps has no other room; what it lets go stays on home and on the phone that left it",
       "family": "what-is-kept"
     },
     {
@@ -5447,19 +5669,19 @@
     {
       "store": "phone:interview-week-drafts",
       "class": "record",
-      "growth": "bounded per week: one draft of the interview week's bundle by week id (the cards left for later, and any take Send let go that its record doesn't name), written over freely, since nothing in it has left the phone; one a week (`some-ui:interview-week.drafts`).",
+      "growth": "bounded per week: one draft of the interview week's bundle by week id (the cards left for later, and any take let go that its record doesn't name), written over freely, since nothing in it has left the phone; one a week (`some-ui:interview-week.drafts`).",
       "family": "what-is-kept"
     },
     {
       "store": "phone:interview-week-sent",
       "class": "record",
-      "growth": "Per send of an interview week from the phone (IW5, #2936): when, each question's and card's take id, and those not said; only grows (a change that drops or rewrites one is refused); a week stays open until its deadline and can be sent again, so a few a week, no cap; the phone keeps every send, and only each week's latest goes home, joined with home's draft of the week first (`PUT /interview-weeks/:id/sent`, `lib/home-link/week-sends`, WJ1); the joined send is kept too, one more only when another phone's changed it, none once the week has closed (`some-ui:interview-week.sent`).",
+      "growth": "Per send of an interview week from the phone, one made as each take goes (IW5, #2936; IW20, #3305): when, each question's and card's take id, and those not said; only grows (a change that drops or rewrites one is refused); a week stays open until its deadline and each take said until then adds one, about 1 KB each, so ten to thirty a week, no cap; the phone keeps every send, and only each week's latest goes home, joined with home's draft of the week first (`PUT /interview-weeks/:id/sent`, `lib/home-link/week-sends`, WJ1); the joined send is kept too, one more only when another phone's changed it, none once the week has closed (`some-ui:interview-week.sent`).",
       "family": "what-is-kept"
     },
     {
       "store": "phone:interview-week-takes",
       "class": "record",
-      "growth": "Per take on an interview week's question or read (IW5, up to three minutes at 32 kbps, ~720 KB; C735): one current take a card, waiting on the phone until the week is sent (`send: on-confirm`), then going home as an interview voice note (IW1); a card said again after a send keeps the take sent, set apart, beside the new one, so a card can hold a few; a take let go before it is sent is deleted for good; its audio leaves the phone once home holds it, open week or closed, and once home says it let go of its own recording as the week closed (IA2) (LG1, C2920; some-ui#4276), the take staying listed and playing from home while home has it; no count of its own (max = +Infinity), so takes home does not hold yet grow until the device's measured room (withRoom, the 25 MiB pool) refuses one; none is evicted to make room (`some-ui:interview-week.takes`, `some-ui.interview-week-takes`).",
+      "growth": "Per take on an interview week's question or read (IW5, up to three minutes at 32 kbps, ~720 KB; C735): one current take a card, going home as an interview voice note (IW1) once its page is left (IW20, #3305; `send: on-confirm`, let go by the send made for it), and deleted for good only by Delete before then; a card said again keeps the earlier take, set apart, beside the new one, so a card can hold a few; its audio leaves the phone once home holds it, open week or closed, and once home says it let go of its own recording as the week closed (IA2) (LG1, C2920; some-ui#4276), the take staying listed and playing from home while home has it; no count of its own (max = +Infinity), so takes home does not hold yet grow until the device's measured room (withRoom, the 25 MiB pool) refuses one; none is evicted to make room (`some-ui:interview-week.takes`, `some-ui.interview-week-takes`).",
       "family": "what-is-kept"
     },
     {
@@ -5532,8 +5754,15 @@
     {
       "store": "phone:round-log-home-copy",
       "class": "cache",
-      "growth": "bounded: the sittings of Rust Rounds' cards home holds from other phones (HOME-STATE HS4, some-ui#4050; lib/home-link/round-log-copy over lib/home-link/home-copy, localStorage some-ui:rust-rounds.home-copy), never one this phone played, each at its last revision (GET /rust-round-log/sessions/:id); at most 512 KiB of JSON (`COPIES.roundLog`), the sittings started longest ago let go past it, and about 110 bytes for each sitting read.",
-      "horizon": "grows by what home gives until the byte bound; what it lets go stays on home and on the phone that played it; gone whole when anything else the phone keeps has no other room",
+      "growth": "bounded: the sittings of Rust Rounds' cards home holds from other phones, and this phone's own once they leave its log (HOME-STATE HS4, some-ui#4050; HS8, some-ui#4277; lib/home-link/round-log-copy over lib/home-link/home-copy, localStorage some-ui:rust-rounds.home-copy), never one still in this phone's log, each at its last revision (GET /rust-round-log/sessions/:id); at most 512 KiB of JSON (`COPIES.roundLog`), the sittings started longest ago let go past it, and about 110 bytes for each sitting read, or 50 for one of this phone's own taken in as it left.",
+      "horizon": "grows by what home gives until the byte bound; what it lets go stays on home, and on another phone that played it until it leaves that phone's log too; gone whole when anything else the phone keeps has no other room",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:work-weeks-home-copy",
+      "class": "cache",
+      "growth": "bounded: the weeks of the Rust Rounds work tracker's spans as home last gave them (HOME-STATE HS8, some-ui#4277; lib/home-link/work-weeks-copy, read in the Rust Rounds lane's run by lib/home-link/rust-spans, GET /rust-work-spans, localStorage some-ui:rust-rounds.work-weeks), so a week's time says the same away from home; at most 64 KiB of JSON (`COPIES.workWeeks`), the week home gave longest ago let go past it.",
+      "horizon": "each answer of a week replaces what was kept of it; gone whole when anything else the phone keeps has no other room, and of what goes only the open week and those with a span still to send are read again; what it lets go stays on home",
       "family": "what-is-kept"
     },
     {
@@ -5548,6 +5777,13 @@
       "class": "record",
       "growth": "one small entry for each item the owner removed from Korean's shelf by hand that home hasn't answered for yet (lib/home-link/shelf-removals, localStorage some-ui.home.shelf-removed.v1), and until home's list is read again after.",
       "horizon": "an entry leaves once home has removed the item, or no longer holds what was removed, and its list has been read since; one made under an earlier pairing goes with the next change here",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:round-played-home-copy",
+      "class": "cache",
+      "growth": "bounded: what home says was played of Rust Rounds' cards over every sitting it holds (HOME-STATE HS8, some-ui#4277; lib/home-link/round-played-copy over lib/home-link/home-copy, localStorage some-ui:rust-rounds.home-played): when each card was last played and the names of the notes and pastes the log has, never a sitting (GET /rust-round-log/played); at most 1 MiB of JSON (`COPIES.roundPlayed`), about 2,400 sittings with ten notes each; past it the names go first, which the native log hears, and then the cards played longest ago, which the menu says too.",
+      "horizon": "each answer of home's replaces the one before; gone whole when anything else the phone keeps has no other room, and read whole again at the next open; what it lets go stays on home",
       "family": "what-is-kept"
     },
     {
@@ -5581,9 +5817,16 @@
     {
       "store": "phone:learner_shelf",
       "class": "record",
-      "growth": "bounded: 20 items per activity (SHELF_CAP, copied from the server), a 21st refused (409), never evicted.",
+      "growth": "bounded: 20 items per activity (SHELF_CAP, copied from the server), a 21st refused (409), never evicted; on a paired phone, only what home hasn't listed (some-ui#4277).",
       "family": "what-is-kept",
-      "horizon": "An item the learner removes goes (the shelf handler's DELETE)."
+      "horizon": "An item the learner removes goes (the shelf handler's DELETE), and one home's list has, just read, moves to phone:device_shelf_copy (lib/shelf-home/settle)."
+    },
+    {
+      "store": "phone:device_shelf_copy",
+      "class": "cache",
+      "growth": "bounded: 20 items per pairing (as home's shelf is; 5 MiB, `CACHE_MAX_BYTES`), and all of it, whatever the pairing, within the phone's storage budget (`ANDROID_BACKUP_BUDGET`, 25 MiB, which counts the whole database): one it has no room for is left on home. Korean's shelf as home holds it, bodies included, to play away from home (HOME-STATE HS8, some-ui#4277; device-backend/shelf-cache). What another pairing cached and this one's home lacks waits here, never evicted, until phone:learner_shelf's twenty have room or while another is kept under its name.",
+      "horizon": "an item goes once home's list, read since, no longer has it, or the owner removes it; what another pairing cached is this one's where its home lists it, and phone:learner_shelf's again where it doesn't",
+      "family": "what-is-kept"
     },
     {
       "store": "phone:leetype-baseline",
@@ -5661,8 +5904,8 @@
     {
       "store": "phone:read-aloud-pace-book",
       "class": "record",
-      "growth": "Per word with a pace; pruned to words the vocabulary still names.",
-      "horizon": "a word's pace goes when a re-picked set drops it",
+      "growth": "Per word with a pace, the other phone's too once home's are joined (some-ui#4050); a word a re-picked set drops keeps one entry saying it started over. Grows with the vocabulary the phones have been given, not with reps; no cap (`topik:read-aloud-paces`).",
+      "horizon": "a word's pace starts over when a re-picked set drops it, here or on the other phone",
       "family": "what-is-kept"
     },
     {
@@ -5682,8 +5925,8 @@
     {
       "store": "phone:read-aloud-tally",
       "class": "record",
-      "growth": "Per read-aloud sentence shown: one row (first and last shown, times shown and read); grows with the sentences the phone has been given, not with reps; no cap (`topik:read-aloud-tally`).",
-      "horizon": "only when the person clears the tally on purpose",
+      "growth": "Per read-aloud sentence shown: one row (first and last shown, times shown and read); the other phone's rows too once home's are joined (some-ui#4050); grows with the sentences the phones have been given, not with reps; no cap (`topik:read-aloud-tally`), and one time, when it was last cleared (`topik:read-aloud-tally-cleared`).",
+      "horizon": "only when the person clears the tally on purpose, on this phone or on the other, which takes this phone's only once home has kept them; home keeps every row it was sent",
       "family": "what-is-kept"
     },
     {
@@ -5705,6 +5948,19 @@
       "class": "record",
       "growth": "bounded: REFLECTION_AUDIO_MAX_BYTES = 20 x 240,000 = 4,800,000 B of spoken reflections' audio home doesn't hold; a take past it is refused (the reflection-voice budget, #2265). The reflections list beside it has no cap of its own since HF3: the offline set is the newest REFLECTION_LIMIT = 20, and past them only the written ones home does not hold (LA16).",
       "horizon": "a written reflection past the offline set goes once home holds it (LA16); a spoken one's audio leaves once home holds it, the reflection staying and playing from home (LG1, some-ui#4276), or when its person lets it go from the hand-off, asked first; a row's Let go sets it aside, kept (D3, MIC5), and an export is a copy",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:reflections-home-copy",
+      "class": "cache",
+      "growth": "bounded: the written reflections home holds that this phone lacks (HOME-STATE HS5, some-ui#4050; lib/home-link/reflections-copy over lib/home-link/home-copy, localStorage some-ui:reflections-home-copy), never this phone's own nor one let go here, each as home gave it (GET /routine/reflections, its newest 1,000 a read); at most 512 KiB of JSON (`COPIES.reflections`), the ones said longest ago let go past it.",
+      "horizon": "grows by what home gives until the byte bound; what it lets go stays on home; gone whole when anything else the phone keeps has no other room",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:reflections-let-go",
+      "class": "record",
+      "growth": "bounded: LET_GO_KEPT = 1,000 of the written reflections its person let go on this phone, each its id and when it was said, about 85 bytes, never its text (`some-ui:reflections-let-go`), so home's copy doesn't bring it back here (C2877). Past them the one said longest ago is forgotten: home gives its newest 1,000 (REFLECTIONS_LISTED), so that one could show again only where some of the 1,000 never reached this home, and be let go again.",
       "family": "what-is-kept"
     },
     {
@@ -5735,7 +5991,14 @@
     {
       "store": "phone:rust-rounds-log",
       "class": "record",
-      "growth": "Per card played in Rust Rounds: one event (pick, note id, rustc's recorded run as printed, up to ~4 KB), per pin, and per error pasted from the desk (the text as pasted and a note id, RR4c); append-only, nothing logged is rewritten; each sitting goes home as it is kept and again as it grows (RR14, #2689, `lib/kept-home`), and the phone keeps its own copy; no cap (`some-ui:rust-rounds.log`).",
+      "growth": "Per card played in Rust Rounds: one event (pick, note id, rustc's recorded run as printed, up to ~4 KB), per pin, and per error pasted from the desk (the text as pasted and a note id, RR4c); append-only, nothing logged is rewritten; each sitting goes home as it is kept and again as it grows (RR14, #2689, `lib/kept-home`), and leaves the phone once home, asked again as it leaves, holds it as it is and nothing more of it is to come (at most 20 a run; LG2, `apps/www/src/lib/home-link/sittings-let-go`; HS8, some-ui#4277), into the phone's bounded copy of home's (`phone:round-log-home-copy`); what home doesn't hold never leaves, and has no cap (`some-ui:rust-rounds.log`).",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:rust-rounds-let-go",
+      "class": "cache",
+      "growth": "bounded: for each home the sittings of Rust Rounds' cards have left this phone for, the pairing and the id of one of them (HOME-STATE HS8, some-ui#4277; LG2, localStorage some-ui:rust-rounds.let-go), so a phone unpaired or paired with another home says some of what was played is elsewhere; about 80 bytes a home.",
+      "horizon": "one entry for each home paired with while a sitting left, folded into one when home's list says two pairings were the same home",
       "family": "what-is-kept"
     },
     {
@@ -5853,8 +6116,8 @@
     {
       "store": "phone:session-stops",
       "class": "record",
-      "growth": "unbounded: every session stopped early (about 280 bytes each) and every session's path counts (about 120 bytes each), in localStorage some-ui:session-stops and some-ui:session-paths; at four sessions a day, each stopped once or twice, at most about 0.8 MB a year. Home is to take both (some-ui#4281), and the phone then keeps only what it hasn't sent and a small cache.",
-      "horizon": "none until home holds them",
+      "growth": "A stop is about 400 bytes and a session's path counts about 250, in localStorage some-ui:session-stops and some-ui:session-paths. Kept: those of every session still on the phone, those home doesn't hold as they are, the newest 50 of each of sessions that have left, and the counts of a session home gave this phone no id for. Sessions stay on the phone until #4363, so until then, and on a phone never paired, both grow without bound, at most about 1 MB a year at four sessions a day.",
+      "horizon": "past the newest 50 of sessions that have left the phone, once home, asked again in that run, holds it as it is (some-ui#4281, SS3); never, for the counts of a session home gave no id for",
       "family": "what-is-kept"
     },
     {
@@ -6139,13 +6402,13 @@
     {
       "store": "server:mailbox_archive",
       "class": "record",
-      "growth": "Per mailbox file home archives (live in the mailbox for MAILBOX_ARCHIVE_DAYS, >= 30): the bytes, <= 1 MiB each; one body per name; append-only.",
+      "growth": "Per mailbox file home archives (live in the mailbox for 30 days, for what the owner said or wrote, or MAILBOX_ARCHIVE_DAYS, >= 30, for the rest): the bytes, <= 1 MiB each; one body per name; append-only.",
       "family": "archive-restore"
     },
     {
       "store": "server:mailbox_archive_answer",
       "class": "telemetry",
-      "growth": "Per ask home made the mailbox to drop a written reflection or a drama prompt it archived that got an answer (archived/unchanged/mismatch/refused/gone): tiny rows, no key, append-only; one per reflection or prompt archived, as none is ever put back (prompts since HF4, #2179). An ask that heard none is made again, by name, on the next pass (paulgsc/server invariant 21).",
+      "growth": "Per ask home made the mailbox to drop a written reflection, a drama prompt, a note on an episode, a pickup or its answer it archived that got an answer (archived/unchanged/mismatch/refused/gone): tiny rows, no key, append-only; one per such file archived, as none is ever put back (prompts since HF4, #2179). An ask that heard none is made again, by name, on the next pass (paulgsc/server invariant 21).",
       "family": "archive-restore"
     },
     {
@@ -6204,6 +6467,13 @@
       "growth": "bounded: at most MAX_LEASES_PER_SUBJECT = 16 contexts per subject; a renewal upserts observed_at, a 17th context trims the oldest.",
       "horizon": "no time horizon (freshness is computed at read); trimmed to the 16 newest contexts per subject by PresenceLeaseRepository::observe",
       "family": "study-nudge"
+    },
+    {
+      "store": "server:phone_running",
+      "class": "telemetry",
+      "growth": "bounded: one row per paired phone, at most MAX_PHONES_PER_SUBJECT = 16 per account (some-ui#4345): how the phone is running, as it last told home by PUT /phone/running. A few hundred bytes (the app's build and when it was made, names and numbers), at most BODY_CEILING = 32 KiB, written over by the phone's next report, and the UTC day it last changed; never a word, id or title of a record.",
+      "horizon": "leaves with its pairing, however that ends, and with the account",
+      "family": "what-is-kept"
     },
     {
       "store": "server:push_subscriptions",
@@ -6406,6 +6676,12 @@
       "store": "server:idea_set_aside",
       "class": "record",
       "growth": "Per idea the owner sets aside: one tiny row, the first mark standing, at most one per idea, so bounded by idea_revision's ideas; append-only (paulgsc/server invariant 32).",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "server:session_note",
+      "class": "record",
+      "growth": "Per version of what the phone noted around a study session (a stop, its path counts, its one-tap answers; some-ui#4281): one JSON body each, at most 64 KiB, about 300 bytes in practice; at most 200 versions a note, past which home answers 409 and keeps what it has; append-only by trigger, and leaves only with the account.",
       "family": "what-is-kept"
     },
     {
@@ -7076,7 +7352,7 @@
       "name": "Home reads the mailbox",
       "why": "The routines put their files in the Jobs mailbox, a Cloudflare Worker; home reads them as soon as the mailbox rings it over a connection home holds open, and at least hourly while it does or every 15 minutes while it does not, keeps a checked copy, archives what has sat a while and puts back what a routine asks for.",
       "serves": ["routine-to-home", "archive-restore"],
-      "witnesses": ["MI1", "MI2", "MI3", "MI4"],
+      "witnesses": ["MI1", "MI2", "MI3", "MI4", "MI9"],
       "segments": [
         {
           "id": "routine-puts",
@@ -7117,6 +7393,11 @@
           "says": "Whether home holds its connection to the mailbox's bell, why each pass ran (ring, connect, local, timer), rings by folder and bell failures by kind, on the MAILBOX dashboard's bell row; Slack is told after 30 minutes without the bell (MailboxBellDown), and every file still arrives on the 15-minute backstop.",
           "status": "live",
           "ref": "server:apps/servers/file_host/src/mailbox/bell.rs"
+        },
+        {
+          "says": "Home stamps since when the oldest take made ready, reflection, next-scene ask and Rust Rounds ask has waited for an answer; Slack is told once one is three days old, and on Mondays while any is (MI9).",
+          "status": "live",
+          "ref": "server:apps/servers/file_host/src/unanswered.rs"
         }
       ],
       "checks": []
@@ -8160,6 +8441,86 @@
       "checks": []
     },
     {
+      "id": "database-backup",
+      "name": "Home's database copied to its replica as it is written",
+      "why": "Home is the store of every record the phone sends, in one database. Litestream, used as is, copies each change to a replica within seconds, which is also the backup a migrating deploy waits on (C1620).",
+      "serves": ["database-backed-up"],
+      "witnesses": ["BK2"],
+      "segments": [
+        {
+          "id": "database",
+          "name": "Home's server writes its database, on home's drive. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": ["server:infra/compose/file_host.yml"]
+        },
+        {
+          "id": "replica",
+          "name": "Litestream reads each change and writes the replica, its snapshots and what it lets go after 71 hours, on the same disk. Someone else's, on home.",
+          "owner": "foreign",
+          "on": "home",
+          "paths": [
+            "server:infra/compose/litestream.yml",
+            "server:infra/litestream/litestream.yml"
+          ]
+        },
+        {
+          "id": "watch",
+          "name": "A process of its own asks Litestream every minute whether the replica is current, checks its files, and exports when it last was. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": ["server:apps/servers/file_host/src/backup_watch.rs"]
+        }
+      ],
+      "signals": [
+        {
+          "says": "A deploy with a migration to apply starts Litestream if it is stopped, and refuses when the replica can't catch up within 15 minutes; DeployFailed tells Slack when home started that deploy, and one started by hand says so where it ran. HomeOomKill tells Slack when the kernel kills Litestream for memory.",
+          "status": "live",
+          "ref": "server:apps/servers/file_host/src/migrate.rs"
+        },
+        {
+          "says": "When the replica last held the newest transaction, asked every minute: DatabaseBackupStale and DatabaseBackupUnknown tell Slack within the hour when it stops. They do not see whether a restore works or a file damaged where it lies, and nothing is told while home itself is off.",
+          "status": "live",
+          "ref": "server:infra/prometheus/rules/home.yml"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "database-copy",
+      "name": "Home's database copied to its other disk, hourly",
+      "why": "The database and its backup share one disk, so losing it would lose both, recordings included. A second copy on the other disk is what is left then.",
+      "serves": ["database-backed-up"],
+      "witnesses": ["BK3"],
+      "segments": [
+        {
+          "id": "replica",
+          "name": "Litestream's finished files, on the database's disk: what is copied. Someone else's, on home.",
+          "owner": "foreign",
+          "on": "home",
+          "paths": ["server:infra/compose/litestream.yml"]
+        },
+        {
+          "id": "copy",
+          "name": "A container of its own copies them to the other disk each hour, restores each day's to prove it, lets the old ones go or sets them aside, and writes what it did to a file Prometheus's node exporter reads. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": [
+            "server:infra/database-copy",
+            "server:infra/compose/database-copy.yml"
+          ]
+        }
+      ],
+      "signals": [
+        {
+          "says": "Its age, the last restore that worked and what it takes are on the STORAGE dashboard, and DatabaseCopyStale, DatabaseCopyMissing and DatabaseCopyAside (each copy set aside, by name) tell Slack. They do not see a study session, or a row gone before the next look, that a copy let go was the last to hold, and nothing is told while home itself is off.",
+          "status": "live",
+          "ref": "server:infra/prometheus/rules/home.yml"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "rust-asks-ringer",
       "name": "Home starts the on-call routine when a Rust Rounds ask is due",
       "why": "An ask put from the phone (try, focus, a fold-in at 6h, tomorrow or Monday, or a thought said on a reading, RR40) waits on the 'Rust Rounds on call' routine. Home fires the routine's API trigger, one fire for all the asks due, so the answer starts within minutes (RR36, some-ui#4058; server#1584).",
@@ -8367,7 +8728,7 @@
         },
         {
           "id": "copy",
-          "name": "A kind's copy of home's: what this phone lacks, a page at a time from where the last read left off (a doc whole, each time), one read at a time and only in front, within its bytes. Ours.",
+          "name": "A kind's copy of home's: what this phone lacks, a page at a time from where the last read left off (a doc whole, each time), one read at a time and only in front, within its bytes. The work tracker's weeks are kept whole instead, as its lane's run reads them (work-weeks-copy), and what was played of Rust Rounds' cards is read whole each time, home's one answer over every sitting, this phone's own included, and kept within its bytes (round-played-copy). Ours.",
           "owner": "ours",
           "on": "phone",
           "paths": [
@@ -8378,8 +8739,12 @@
             "some-ui:apps/www/src/lib/clock/home-records.ts",
             "some-ui:apps/www/src/lib/home-link/leetype-copy.ts",
             "some-ui:apps/www/src/lib/home-link/round-log-copy.ts",
+            "some-ui:apps/www/src/lib/home-link/round-played-copy.ts",
+            "some-ui:apps/www/src/lib/home-link/work-weeks-copy.ts",
             "some-ui:apps/www/src/lib/study-sessions/home.ts",
-            "some-ui:apps/www/src/lib/shelf-home/index.ts"
+            "some-ui:apps/www/src/lib/shelf-home/index.ts",
+            "some-ui:apps/www/src/lib/home-link/reflections-copy.ts",
+            "some-ui:apps/www/src/lib/home-link/soundbite-notes.ts"
           ]
         },
         {
@@ -8391,6 +8756,19 @@
             "some-ui:apps/www/src/lib/home-link/home-read.ts",
             "some-ui:apps/www/src/lib/home-link/logs-read.ts"
           ]
+        },
+        {
+          "id": "moved",
+          "name": "The watch for what another phone just wrote to home (HS8, some-ui#4277): one socket while a screen that shows Clock (the foyer among them) or the study sessions (Practice Home among them) is open and in front, which says the routes written and nothing of the records; the screen then reads its kind again, at most once each 5 seconds. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/home-link/moved.ts",
+            "some-ui:apps/www/src/lib/home-link/moved-machine.ts",
+            "some-ui:apps/www/src/lib/home-link/kinds-written.ts",
+            "some-ui:apps/www/src/lib/home-link/socket-machine.ts",
+            "some-ui:apps/www/src/lib/home-link/socket-runtime.ts"
+          ]
         }
       ],
       "signals": [
@@ -8398,6 +8776,67 @@
           "says": "A read home doesn't answer leaves the last copy, and the next screen open or return to the front reads again; nothing is said, since the copy is home's and the screen still shows the phone's own.",
           "status": "live",
           "ref": "some-ui:apps/www/src/lib/home-link/home-copy.ts"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "phone-running",
+      "name": "A phone tells home how it is running",
+      "why": "Home can't miss what it never heard of: 78 game bites waited on one phone for ten days (some-ui#4345). Each paired phone tells home its version of the app, what waits and was refused, and what it can't do, so the owner sees both phones in one list.",
+      "serves": [],
+      "witnesses": [],
+      "segments": [
+        {
+          "id": "report",
+          "name": "The phone reads its own stores for the report, each part for 20 seconds at most, and one it can't read is said as unknown. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/phone-running",
+            "some-ui:apps/www/src/lib/home-link/running-counts.ts"
+          ]
+        },
+        {
+          "id": "tell",
+          "name": "It goes as the app opens, is paired or comes to the front, and once the drain has been quiet ten seconds, only where it changed, beside the drain and never as the try that looks for home. One home didn't answer goes once home answers something else or is done being busy, and one it failed at, at the next of those moments; one home refused, at the next launch or version of home. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": ["some-ui:apps/www/src/lib/home-link/running.ts"]
+        },
+        {
+          "id": "home-network",
+          "name": "The phone reaches home over the home network, as the paired phone.",
+          "owner": "network",
+          "on": "between",
+          "paths": []
+        },
+        {
+          "id": "kept",
+          "name": "Home keeps each phone's last report beside its pairing and gives it with the list of phones. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": [
+            "server:apps/servers/file_host/src/routes/phone.rs",
+            "server:apps/servers/file_host/src/routes/auth.rs"
+          ]
+        },
+        {
+          "id": "list",
+          "name": "The lan web's Settings, Account draws each phone's report, and which has the older app. Ours.",
+          "owner": "ours",
+          "on": "browser",
+          "paths": [
+            "some-ui:apps/www/src/lib/auth/phones",
+            "some-ui:apps/www/src/components/settings/account-phones.tsx"
+          ]
+        }
+      ],
+      "signals": [
+        {
+          "says": "Each phone's row says what it last told home and the day that last changed, or that it has told nothing. It misses a phone whose reports stopped: an unchanged report and one that never came look the same but for when the phone was last used.",
+          "status": "live",
+          "ref": "some-ui:apps/www/src/components/settings/account-phones.tsx"
         }
       ],
       "checks": []

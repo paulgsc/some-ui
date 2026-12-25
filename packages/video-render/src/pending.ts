@@ -35,18 +35,26 @@ import {
   destinationsOf,
 } from "./feedback"
 import type { Repo } from "./refs"
+import { hearingOf } from "./verdict"
 
 export const PENDING_LABELS = ["pending", "from-studio"] as const
 
-/** The mailbox's transcript of a voice note, as far as filing reads it. */
-const TranscriptSchema = z.object({
-  schema: z.literal("some-ui.voice-transcript/1"),
-  note: z.string().min(1),
-  of: z.string(),
-  ref: z.string(),
-  at: z.iso.datetime({ offset: true }),
-  text: z.string().trim().min(1),
-})
+/**
+ * The mailbox's transcript of a voice note, as far as filing reads it. One
+ * with no text is home's answer for a note it found silent or never heard
+ * (C2956), and only its verdict makes it one.
+ */
+const TranscriptSchema = z
+  .object({
+    schema: z.literal("some-ui.voice-transcript/1"),
+    note: z.string().min(1),
+    of: z.string(),
+    ref: z.string(),
+    at: z.iso.datetime({ offset: true }),
+    text: z.string().trim(),
+    verdict: z.unknown().optional(),
+  })
+  .refine((heard) => heard.text !== "" || hearingOf(heard) !== "heard")
 
 /** A note on an episode, as home files it for the routine. */
 const FeedbackSchema = z.object({
@@ -154,7 +162,7 @@ export type FeedbackToFile = {
   readonly take: string | null
   /**
    * What home heard in the spoken note, for the routine to paraphrase; never
-   * quoted. `null` with a `take` when home hadn't heard it within `HEARD_WITHIN_MS`.
+   * quoted. `null` with a `take` when home couldn't, or hadn't within `HEARD_WITHIN_MS`.
    */
   readonly heard: string | null
   /** The places this note already has an issue for, which this one links. */
@@ -342,6 +350,12 @@ export function toFile(
   /** Notes waiting for home to hear their spoken note, by id. */
   readonly waiting: ReadonlyArray<string>
   /**
+   * Answers to an ask home heard nothing in, by note: there is nothing to
+   * file, and none is, so one heard after all is filed then. One also ready
+   * for pickup is the pickup's, which carries what home heard before.
+   */
+  readonly unheard: ReadonlyArray<string>
+  /**
    * Answers to put in the `picked` folder now: pickups of takes an issue
    * already carries (an answer to an ask, or one filed by a run whose answer
    * didn't land), each naming that issue.
@@ -353,8 +367,9 @@ export function toFile(
   const done = filedNotes(filed)
   const passed: Array<Passed> = []
   const byNote = new Map<string, TakeToFile>()
-  /** What home heard in each note, its newest transcript's. */
-  const heardIn = new Map<string, string>()
+  /** What home heard in each note, its newest transcript's; `null` for nothing. */
+  const heardIn = new Map<string, string | null>()
+  const unheard = new Set<string>()
   transcripts.forEach((raw, place) => {
     const read = TranscriptSchema.safeParse(raw)
     if (!read.success) {
@@ -362,9 +377,15 @@ export function toFile(
       return
     }
     const heard = read.data
-    heardIn.set(heard.note, heard.text)
+    heardIn.set(heard.note, heard.text === "" ? null : heard.text)
     const pending = heard.of === "studio" ? pendingOfRef(heard.ref) : null
     if (pending === null || done.has(heard.note)) return
+    if (heard.text === "") {
+      byNote.delete(heard.note)
+      unheard.add(heard.note)
+      return
+    }
+    unheard.delete(heard.note)
     byNote.set(heard.note, {
       ...pending,
       note: heard.note,
@@ -396,7 +417,7 @@ export function toFile(
     if (
       goesTo.length > 0 &&
       note.take !== null &&
-      heard === null &&
+      !heardIn.has(note.take) &&
       now - Date.parse(note.writtenAt) < HEARD_WITHIN_MS
     ) {
       waiting.push(note.note)
@@ -471,5 +492,12 @@ export function toFile(
     (a, b) =>
       Date.parse(a.at) - Date.parse(b.at) || a.note.localeCompare(b.note)
   )
-  return { items, passed, waiting, answers, unanswered }
+  return {
+    items,
+    passed,
+    waiting,
+    unheard: [...unheard].filter((note) => !newest.has(note)),
+    answers,
+    unanswered,
+  }
 }

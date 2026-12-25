@@ -1,3 +1,5 @@
+import type { JSX } from "react"
+import { PLACE_WORDS } from "@some-ui/core-utils"
 import { COLLECTION_WORDS } from "@some-ui/shared"
 import type { NoRoom, PatternTake, Player } from "@some-ui/voice-capture"
 import { ONE_TAKE, TAKE_WORDS } from "@some-ui/voice-capture"
@@ -12,6 +14,7 @@ import { HEAR_AGAIN_WORDS } from "@soundbites/lib/hear-again/words"
 import type { LibraryRead, LibraryTake } from "@soundbites/lib/library/model"
 import type {
   LibraryAbout,
+  LibraryNoted,
   LibraryOnPhone,
   LibraryPhone,
   LibraryStations,
@@ -20,6 +23,7 @@ import type {
 } from "@soundbites/lib/library/runtime"
 import { LIBRARY_WORDS } from "@soundbites/lib/library/words"
 import { STUDIO_WORDS } from "@soundbites/lib/studio/words"
+import type { SoundbiteNoted } from "@soundbites/lib/types"
 import {
   createMemoryHistory,
   createRootRoute,
@@ -97,6 +101,35 @@ describe("Takes on home (ST32)", () => {
     expect(screen.getByText(W.notHeard)).toBeTruthy()
     expect(screen.getByText(W.shown("newest", null, 2, 2, null))).toBeTruthy()
     expect(screen.getByText(W.setAside(UNHEARD.setAsideAt!))).toBeTruthy()
+  })
+
+  it("counts a take deleted for good in no place, as its row says none (#4348)", async () => {
+    const takes = [
+      TAKE,
+      UNHEARD,
+      { ...TAKE, id: "deleted", status: "deleted" as const },
+    ]
+    render(
+      <TakeLibrary
+        ports={{
+          home: home({
+            takes: () =>
+              Promise.resolve({
+                kind: "read",
+                page: { takes, total: 3, matched: null, by: "newest" },
+              }),
+          }),
+          player: quietPlayer,
+        }}
+        pair={null}
+        compartment="all"
+      />
+    )
+    await settle()
+    const chips = screen.getByRole("group", { name: C.groups })
+    expect(
+      Array.from(chips.querySelectorAll("button"), (b) => b.textContent)
+    ).toContain(`${PLACE_WORDS.home}2`)
   })
 
   it("offers to ask home to try again on a take it heard, where home will, and says what came of it (#3339)", async () => {
@@ -324,6 +357,74 @@ describe("Takes on home (ST32)", () => {
       stations,
     }
 
+    it("says of a soundbite what its phone noted beside it, once home gives it (HS5)", async () => {
+      const bite = (id: string): LibraryTake => ({
+        ...TAKE,
+        id,
+        of: "soundbite",
+        ref: "direct",
+      })
+      const bites: LibraryRead = {
+        kind: "read",
+        page: {
+          takes: [bite("b1"), bite("b2")],
+          total: 2,
+          matched: null,
+          by: "newest",
+        },
+      }
+      let notes: ReadonlyMap<string, SoundbiteNoted> = new Map()
+      const listeners = new Set<() => void>()
+      const noted: LibraryNoted = {
+        subscribe: (listener) => {
+          listeners.add(listener)
+          return () => listeners.delete(listener)
+        },
+        getSnapshot: () => notes,
+      }
+      const library = (compartment: "soundbite" | "scene"): JSX.Element => (
+        <TakeLibrary
+          ports={{
+            home: home({ takes: () => Promise.resolve(bites) }),
+            player: quietPlayer,
+            noted,
+          }}
+          pair={null}
+          compartment={compartment}
+        />
+      )
+      const { unmount } = render(library("soundbite"))
+      await settle()
+      expect(screen.getAllByText(/^Recorded on Soundbites · /)).toHaveLength(2)
+      act(() => {
+        notes = new Map([
+          [
+            "b1",
+            {
+              recordedAt: "2026-11-04T10:00:00.000Z",
+              context: {
+                source: "reminder",
+                lastSessionAt: "2026-11-01T10:00:00.000Z",
+                openSessions: 2,
+              },
+            },
+          ],
+        ])
+        for (const listener of listeners) listener()
+      })
+      expect(
+        screen.getByText(
+          /^From a reminder · 3 days since a session · 2 open · /
+        )
+      ).toBeInTheDocument()
+      expect(screen.getAllByText(/^Recorded on Soundbites · /)).toHaveLength(1)
+      unmount()
+      // Asked for only where soundbites are listed.
+      render(library("scene"))
+      await settle()
+      expect(listeners.size).toBe(0)
+    })
+
     it("opens on a tile per kind and one for all, each with its count", async () => {
       render(
         <TakeLibrary
@@ -389,7 +490,7 @@ describe("Takes on home (ST32)", () => {
         Array.from(bar.querySelectorAll("button")).find((button) =>
           name.test(button.textContent)
         )!
-      expect(chip(/^On home2$/)).toBeTruthy()
+      expect(chip(/^Only on home2$/)).toBeTruthy()
       expect(chip(/^In the oven1$/)).toBeTruthy()
       expect(chip(/^Canned1$/)).toBeTruthy()
       // Canned folds under its own heading below the rest.
@@ -703,9 +804,9 @@ describe("Takes on home (ST32)", () => {
     ).toBeTruthy()
     // Each row says where its take is, after its length.
     const place = (words: string): RegExp => new RegExp(`· ${words}$`)
-    expect(screen.getByText(place(TAKE_WORDS.place.going))).toBeTruthy()
+    expect(screen.getByText(place(PLACE_WORDS.phone))).toBeTruthy()
     // The one home holds shows in home's list, not twice.
-    expect(screen.queryByText(place(TAKE_WORDS.place.home))).toBeNull()
+    expect(screen.queryByText(place(PLACE_WORDS.both))).toBeNull()
     expect(
       screen.getAllByRole("button", {
         name: TAKE_WORDS.rowLabel(TAKE_WORDS.play, 4000),
@@ -779,12 +880,14 @@ describe("one home for every take", () => {
   const onPhone = (takes: ReadonlyArray<PhoneTake>): LibraryOnPhone => ({
     subscribe: () => () => undefined,
     getSnapshot: () => takes,
+    placeOf: ({ storedAt }) => ({ at: "home", since: storedAt }),
   })
   const OWN: PhoneTake = {
     id: "r1",
     of: "rust-round",
     ref: "2026-w46:QM-311",
     recordedAt: "2026-11-18T08:00:00.000Z",
+    place: { at: "phone", why: { says: "going" } },
     audio: () => Promise.resolve(new Blob(["own"])),
   }
   const ports = (
@@ -1067,7 +1170,7 @@ describe("one home for every take", () => {
     )
     await settle()
     expect(screen.getAllByText("Week 46").length).toBe(2)
-    expect(screen.getByText(W.waitsHere)).toBeTruthy()
+    expect(screen.getByText("It goes home on its own.")).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: W.play }))
     await settle()
     await settle()
@@ -1081,9 +1184,9 @@ describe("one home for every take", () => {
       await settle()
     }
     await search("week 46 qm-311")
-    expect(screen.getByText(W.waitsHere)).toBeTruthy()
+    expect(screen.getByText("It goes home on its own.")).toBeTruthy()
     await search("punt")
-    expect(screen.queryByText(W.waitsHere)).toBeNull()
+    expect(screen.queryByText("It goes home on its own.")).toBeNull()
   })
 
   it("puts interview takes of both ref shapes in Interview week, by home's kind or the phone's, never by guessing from the ref", async () => {
@@ -1127,13 +1230,39 @@ describe("one home for every take", () => {
     expect(count("here")).toBe("0")
   })
 
+  it("OHS1: offers no Play of a take whose sound is gone, home's or the phone's own", async () => {
+    render(
+      <TakeLibrary
+        ports={{
+          home: home(),
+          player: quietPlayer,
+          onPhone: {
+            ...onPhone([{ ...OWN, home: true, place: { at: "gone" } }]),
+            placeOf: ({ id, storedAt }) =>
+              id === TAKE.id ? { at: "gone" } : { at: "home", since: storedAt },
+          },
+        }}
+        pair={null}
+        compartment="all"
+      />
+    )
+    await settle()
+    expect(
+      screen.getAllByText(PLACE_WORDS.gone, { selector: "li *" })
+    ).toHaveLength(2)
+    // The other take of home's alone.
+    expect(screen.getAllByRole("button", { name: W.play })).toHaveLength(1)
+  })
+
   it("keeps a take that reached home showing until home's list has it, and plays a take home lists from home", async () => {
     const played: Array<Blob> = []
     render(
       <TakeLibrary
         ports={ports({
           onPhone: onPhone([
-            { ...OWN, home: true },
+            { ...OWN, home: true, place: { at: "home", since: null } },
+            // Its sound is on neither now: nothing says home has it.
+            { ...OWN, id: "gone", home: true, place: { at: "gone" } },
             // Still on the phone too, and listed by home.
             { ...OWN, id: "i1", of: "interview", ref: INTERVIEW.ref },
           ]),
@@ -1253,7 +1382,9 @@ describe("one home for every take", () => {
                 page: { ...newest.page, covers: "studio" },
               }),
           }),
-          onPhone: onPhone([{ ...OWN, home: true }]),
+          onPhone: onPhone([
+            { ...OWN, home: true, place: { at: "home", since: null } },
+          ]),
         })}
         pair={null}
         compartment="all"

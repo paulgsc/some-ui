@@ -6,7 +6,7 @@
  * Fill in keeps nothing that isn't ticked.
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { at, facts } from "@/lib/clock/__tests__/world"
 import type { Block } from "@/lib/clock/blocks"
@@ -49,8 +49,6 @@ beforeEach(async () => {
     clockRecords: (await import("@/lib/clock/records")).clockRecords,
   }
 })
-afterEach(cleanup)
-
 /** Monday at 21:00 with `records` kept, its plan made at 06:00. */
 function monday(known: Known = fold([]), now: Minute = NOW): DayView {
   const kept = freeze(MON, facts(), CLOCK_POLICY, at(MON, 6))

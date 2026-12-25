@@ -11,14 +11,17 @@
 //   the URL and the whole cause chain, so a reader can tell a transient reset
 //   from a network policy block from a proxy CA the runtime does not trust:
 //   four causes with four different remedies.
-// - Retry. A small bounded retry with backoff, for connection-level failures
-//   and 5xx only. A 4xx is an answer, not a blip — a moved or deleted asset —
-//   and fails at once. Retrying cannot introduce drift: callers verify what
+// - Retry (RDL1). A small bounded retry with backoff, for connection-level
+//   failures, 5xx, and a 429, which asks to be asked later and so waits longer.
+//   Any other 4xx is an answer, not a blip — a moved or deleted asset — and
+//   fails at once. Retrying cannot introduce drift: callers verify what
 //   they receive (fonts.mjs by SHA-256) and fail loudly on a mismatch, which
 //   is never retried either.
 
 const ATTEMPTS = 3
 const BACKOFF_MS = 1_000
+/** After a 429: 15 s, then 30 s. */
+const BUSY_BACKOFF_MS = 15_000
 
 /** "fetch failed <- connect ECONNREFUSED 127.0.0.1:9 (ECONNREFUSED)" */
 function describe(err) {
@@ -42,7 +45,10 @@ class HttpError extends Error {
   }
 }
 
-const transient = (err) => !(err instanceof HttpError) || err.status >= 500
+const busy = (err) => err instanceof HttpError && err.status === 429
+
+const transient = (err) =>
+  !(err instanceof HttpError) || err.status >= 500 || busy(err)
 
 /** Downloads `url` into memory, retrying transient failures. */
 export async function download(url) {
@@ -64,7 +70,8 @@ export async function download(url) {
           cause: err,
         })
       }
-      const wait = BACKOFF_MS * 2 ** (attempt - 1)
+      const wait =
+        (busy(err) ? BUSY_BACKOFF_MS : BACKOFF_MS) * 2 ** (attempt - 1)
       // oxlint-disable-next-line no-console
       console.warn(
         `[resume] ${reason}; retrying in ${wait / 1000}s (attempt ${attempt + 1} of ${ATTEMPTS})`

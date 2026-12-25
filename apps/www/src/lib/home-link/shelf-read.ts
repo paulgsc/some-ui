@@ -1,7 +1,8 @@
 /**
  * Korean's shelf as home keeps it (paulgsc/server `handlers/shelf.rs`): the
  * list of what every phone kept, read as the shelf opens, and one kept body,
- * read on the tap that plays it (`lib/shelf-home`; HOME-STATE HS3, #4050).
+ * read once to cache it, or on the tap that plays it (`lib/shelf-home`;
+ * HOME-STATE HS3, #4050, HS8, #4277).
  * Nothing of the phone's is sent.
  */
 import { homeLink } from "./index"
@@ -15,9 +16,19 @@ export function askShelf(): Promise<Asked> {
   )
 }
 
-/** Asks home once for the body kept under `key`; never rejects. */
-export function askShelfItem(key: string): Promise<Asked> {
-  return asked(() => homeLink().keep((send) => send("GET", shelfItemPath(key))))
+/**
+ * Asks home once for the body kept under `key`, on the tap that plays it or
+ * by the shelf itself, to cache it; never rejects.
+ */
+export function askShelfItem(
+  key: string,
+  by: "tap" | "itself"
+): Promise<Asked> {
+  return asked(() =>
+    homeLink().keep((send) => send("GET", shelfItemPath(key)), {
+      onItsOwn: by === "itself",
+    })
+  )
 }
 
 const shelfItemPath = (key: string): string =>

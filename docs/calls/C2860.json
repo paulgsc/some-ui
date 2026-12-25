@@ -1,0 +1,22 @@
+{
+  "id": "C2860",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/handlers/routine.rs",
+    "some-ui:packages/ui/topik/src/lib/topik/adapter/routine-files/index.ts"
+  ],
+  "chose": "Home says which of the routine's lessons any of the owner's phones opened, as an `opened` field on GET /routine/files, read from every list the phones filed since the oldest lesson listed came. This moves C2508, which left it on each phone. The same answer carries the stamp of the newest ask for a next scene, `asked`, never its text.",
+  "options": [
+    "An `opened` field on GET /routine/files, with no new route (chosen)",
+    "A new kind in home's Korean record",
+    "Leave it on each phone (C2508)"
+  ],
+  "gray": "C2508 judged that nothing was lost by keeping it on the phone. With two phones on one home, each marks only what it opened itself, and the list says unopened of a lesson the owner has read.",
+  "undo": "Drop the two fields from GET /routine/files in a server change and raise the epoch. The phone falls back to its own list.",
+  "refs": [
+    "#4050",
+    "#2106"
+  ],
+  "moves": "C2508"
+}

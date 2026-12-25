@@ -41,4 +41,10 @@ interface ImportMetaEnv {
    * empty when unknown. `/assurance` names it as the ledger's copy.
    */
   readonly VITE_BUILD_COMMIT?: string
+
+  /**
+   * When that commit was made, UTC to the second (`buildCommittedAt` in
+   * vite.config.ts), empty when unknown: what orders two phones' builds.
+   */
+  readonly VITE_BUILD_COMMITTED_AT?: string
 }

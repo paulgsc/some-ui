@@ -103,25 +103,47 @@ describe("step", () => {
     expect(left.effects).toEqual([{ type: "leaveTake" }])
   })
 
-  it("starts a take on arrival when asked, once", () => {
-    const arrived = step(initialState("sessions"), {
-      type: "arrived",
-      autoStart: true,
-    })
-    expect(arrived.effects).toEqual([
-      { type: "read", seq: 1 },
-      { type: "announceAutoStart" },
-      { type: "startTake" },
-    ])
-    // StrictMode's remount, or a return: what was in flight carries on.
-    const again = run(
-      arrived.state,
-      { type: "left" },
-      { type: "arrived", autoStart: true }
-    )
-    expect(again.effects).toEqual([])
-    expect(again.state.page).toBe("here")
-  })
+  it.each([
+    { type: "listed", seq: 1, kept: [] },
+    { type: "listFailed", seq: 1 },
+  ] as const)(
+    "starts a take on arrival when asked, once, after the kept ones are read ($type) (SBF1)",
+    (read) => {
+      const arrived = step(initialState("sessions"), {
+        type: "arrived",
+        autoStart: true,
+      })
+      // Taken over at once: leaving before it starts, then going back, must
+      // find no request to start by itself (SBF1).
+      expect(arrived.effects).toEqual([
+        { type: "read", seq: 1 },
+        { type: "announceAutoStart" },
+      ])
+      const due = step(arrived.state, read)
+      expect(due.effects).toEqual([{ type: "autoStart" }])
+      const started = step(due.state, {
+        type: "autoStartSettled",
+        as: "starts",
+      })
+      expect(started.effects).toEqual([{ type: "startTake" }])
+      // StrictMode's remount, or a return: what was in flight carries on.
+      const again = run(
+        started.state,
+        { type: "left" },
+        { type: "arrived", autoStart: true }
+      )
+      expect(again.effects).toEqual([])
+      expect(again.state.page).toBe("here")
+      // Gone before the read landed: it starts nothing on the way back.
+      const gone = run(
+        arrived.state,
+        { type: "left" },
+        { type: "arrived", autoStart: true },
+        read
+      )
+      expect(gone.effects).toEqual([])
+    }
+  )
 
   it("waits to auto-start until a page that arrived hidden is shown", () => {
     const hidden = run(
@@ -129,14 +151,27 @@ describe("step", () => {
       { type: "hidden" },
       { type: "arrived", autoStart: true }
     )
-    expect(hidden.effects).toEqual([{ type: "read", seq: 1 }])
-    expect(hidden.state.autoStartPending).toBe(true)
-    const shown = step(hidden.state, { type: "shown" })
-    expect(shown.effects).toEqual([
+    expect(hidden.effects).toEqual([
+      { type: "read", seq: 1 },
       { type: "announceAutoStart" },
-      { type: "startTake" },
     ])
-    expect(step(shown.state, { type: "shown" }).effects).toEqual([])
+    expect(hidden.state.autoStartPending).toBe(true)
+    // Shown before the read lands, it waits for that too (SBF1).
+    expect(step(hidden.state, { type: "shown" }).effects).toEqual([])
+    const read = step(hidden.state, { type: "listed", seq: 1, kept: [] })
+    expect(read.effects).toEqual([])
+    const shown = step(read.state, { type: "shown" })
+    expect(shown.effects).toEqual([{ type: "autoStart" }])
+    // Not known yet what home holds: asked again once home says.
+    expect(step(shown.state, { type: "homeSaid" }).effects).toEqual([
+      { type: "autoStart" },
+    ])
+    for (const as of ["refused", "overtaken"] as const) {
+      const settled = step(shown.state, { type: "autoStartSettled", as })
+      expect(settled.effects).toEqual([])
+      expect(settled.state.autoStartRefused).toBe(as === "refused")
+      expect(step(settled.state, { type: "homeSaid" }).effects).toEqual([])
+    }
   })
 
   it("re-reads the list when the store changes, only while the page is here", () => {
