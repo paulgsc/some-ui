@@ -6,7 +6,7 @@
  * `./use-study-nudge` read it without loading the plugin.
  */
 
-import { localStorageOrNull } from "@some-ui/core-utils"
+import { localStorageOrNull, writeText } from "@some-ui/core-utils"
 
 /**
  * Runtime state, not preference, so not in `UserSettings`: the cooldown is a
@@ -23,11 +23,8 @@ export function readLastNudgeAt(): string | null {
 }
 
 export function recordNudgeShown(at: Date): void {
-  try {
-    localStorageOrNull()?.setItem(LAST_NUDGE_KEY, at.toISOString())
-  } catch {
-    // Ignored: a refused write (private mode, quota) costs a cooldown, not the feature.
-  }
+  // A refused write (private mode, quota) costs a cooldown, not the feature.
+  writeText(localStorageOrNull(), LAST_NUDGE_KEY, at.toISOString())
 }
 
 /**

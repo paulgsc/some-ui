@@ -18,9 +18,28 @@
  * Most stores open through `openKept` and write through `writeKept`, which
  * name the moved-aside copies `<key>:unreadable:<n>`. `no-raw-storage`
  * (`packages/eslint`) keeps the browser's storage behind `localStorageOrNull`
- * and `sessionStorageOrNull` in apps/www and packages/ui, and KR1
+ * and `sessionStorageOrNull` in apps/www, packages/ui and
+ * packages/some-styles, and KR1
  * (`@some-ui/vite-config/vitest/kept-records`) runs every kept store through
  * these states.
+ *
+ * KR2 (promise, #4274): a write is never refused for room a cache holds.
+ * - Claim: in apps/www, packages/ui and packages/some-styles, every write to
+ *   the page's storage, but a cache's own, lets go of what `givesWay` names
+ *   and tries once more before it is refused, and says whether it landed.
+ * - Family: each function that writes (`writeKept`, `writeRecord`,
+ *   `quarantine`, `writeText`) × storage with room, full with a cache kept,
+ *   full with none, and refusing every call × a cache's own write.
+ * - Proof: `__tests__/storage.test.ts` ("givesWay"); apps/www's
+ *   `lib/__tests__/room-for-writes.test.ts` and topik's
+ *   `adapter/not-kept.test.ts`, over the values written as plain text; and
+ *   `kept-record/no-raw-write` (packages/eslint), which refuses a direct
+ *   `setItem` call anywhere else in those workspaces' source, but for www's
+ *   two ports (`lib/tenant/storage.ts`, whose writers come through here, and
+ *   the viewer's in-memory copies) and tests. It can't see one called
+ *   another way.
+ * - Tolerance: a write larger than what the caches free is still refused; so
+ *   is one for want of the room a cache moved aside as unreadable takes.
  */
 
 import { assertNever } from "./assert-never"
@@ -380,6 +399,20 @@ export function writeRecord(
   } catch {
     return false
   }
+}
+
+/**
+ * Writes `text` to `key` for a value no reader can fail on (a choice, a time,
+ * a line), so there is nothing to copy aside: false when there is no storage
+ * or it refused, the caches let go (`givesWay`). The one way to write that
+ * isn't `writeKept` or `writeRecord` (KR2; `no-raw-write`, packages/eslint).
+ */
+export function writeText(
+  storage: KeyedStorage | null,
+  key: string,
+  text: string
+): boolean {
+  return storage !== null && writeRecord(storage, key, text, (raw) => raw)
 }
 
 /** Removes `key`; false when the storage refused. */

@@ -28,7 +28,9 @@ import {
   localStorageOrNull,
   openKept,
   readJson,
+  removeRecord,
   sessionStorageOrNull,
+  writeText,
 } from "@some-ui/core-utils"
 import type { DramaLesson } from "@topik/lib/topik/core/drama"
 import type { DramaPointStore } from "@topik/lib/topik/core/drama-runtime"
@@ -99,23 +101,14 @@ export function createPastedLessonStore(
 
   const write = (value: string): void => {
     latest = null
-    try {
-      storage?.setItem(PASTED_LESSON_KEY, value)
-    } catch {
-      // Quota, privacy mode: the lesson plays from memory for this visit.
-      // Whatever the slot held before is removed, not left standing: a
-      // reload would otherwise bring back the lesson this one replaced.
-      // Removing needs no room; storage that refuses
-      // writes may still read, so the old value must go, not merely fail
-      // to be overwritten.
-      try {
-        storage?.removeItem(PASTED_LESSON_KEY)
-      } catch {
-        // Ignored: storage that refuses even a removal keeps the replaced
-        // lesson, which a reload in this tab brings back until the tab closes
-        // (session storage); the new lesson still plays from memory now.
-      }
-    }
+    if (storage === null || writeText(storage, PASTED_LESSON_KEY, value)) return
+    // Quota, privacy mode: the lesson plays from memory for this visit.
+    // Whatever the slot held before is removed, not left standing: a reload
+    // would otherwise bring back the lesson this one replaced. Removing needs
+    // no room. Storage that refuses even that keeps the replaced lesson, which
+    // a reload in this tab brings back until the tab closes (session storage);
+    // the new lesson still plays from memory now.
+    removeRecord(storage, PASTED_LESSON_KEY)
   }
 
   const read = (): TreeDocument | null =>
@@ -138,14 +131,12 @@ export function createPastedLessonStore(
         latest = { lessonId, point }
         const held = read()
         if (held === null || treeIdOf(held.tree) !== lessonId) return
-        try {
-          storage?.setItem(
-            PASTED_LESSON_KEY,
-            JSON.stringify({ ...held, point })
-          )
-        } catch {
-          // Ignored: the point lasts this visit, in `latest`.
-        }
+        // Refused, the point lasts this visit, in `latest`.
+        writeText(
+          storage,
+          PASTED_LESSON_KEY,
+          JSON.stringify({ ...held, point })
+        )
       },
     },
     // An empty value is "nothing held", as a removed one is.

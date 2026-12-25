@@ -14,7 +14,12 @@
  * first app version that counts them (`failureTally`): those counts alone, never a line, are
  * what home is told of it (`lib/phone-running`, #4345).
  */
-import { isRecord, jsonOf, localStorageOrNull } from "@some-ui/core-utils"
+import {
+  isRecord,
+  jsonOf,
+  localStorageOrNull,
+  writeText,
+} from "@some-ui/core-utils"
 import type { ForeignFailure, IntentErrorKind } from "@some-ui/intent-kit"
 import { addFailureSink } from "@some-ui/intent-kit"
 
@@ -116,11 +121,8 @@ export function failureTally(): FailureTally {
 export function countFailure({ error }: ForeignFailure): void {
   const so = failureTally()
   tally = { ...so, [error.kind]: (so[error.kind] ?? 0) + 1 }
-  try {
-    localStorageOrNull()?.setItem(FAILURE_TALLY_KEY, JSON.stringify(tally))
-  } catch {
-    // Ignored: counted for this launch alone.
-  }
+  // Refused, it is counted for this launch alone.
+  writeText(localStorageOrNull(), FAILURE_TALLY_KEY, JSON.stringify(tally))
 }
 
 let installed = false

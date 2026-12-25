@@ -85,6 +85,7 @@ import {
   openKept,
   sha256Hex,
   writeKept,
+  writeText,
 } from "@some-ui/core-utils"
 import type { HomeSession } from "@some-ui/leetype"
 import type { HomeHolds } from "@some-ui/voice-capture"
@@ -338,11 +339,13 @@ export function notePairingScope(
   if (storage === null) return
   const now = JSON.stringify({ id, scope })
   try {
-    if (storage.getItem(SCOPE_KEY) !== now) storage.setItem(SCOPE_KEY, now)
+    if (storage.getItem(SCOPE_KEY) === now) return
   } catch {
-    // Ignored: unwritten, the memory stays this pairing's alone, as every
-    // memory was before MP1; nothing is lost but the carry-over.
+    return
   }
+  // Refused, the memory stays this pairing's alone, as every memory was
+  // before MP1; nothing is lost but the carry-over.
+  writeText(storage, SCOPE_KEY, now)
 }
 
 /** The scope noted for pairing `id`, or null. */

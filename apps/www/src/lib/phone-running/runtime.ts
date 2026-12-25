@@ -6,7 +6,7 @@
  * launches; a phone too full to note it tells home again at the next.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
-import { isRecord, jsonOf } from "@some-ui/core-utils"
+import { isRecord, jsonOf, writeText } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
 import type { Ended, PhoneRunning, Told } from "./model"
@@ -70,11 +70,8 @@ export function createRunning(ports: RunningPorts): Running {
 
   const remember = (next: Told): void => {
     told = next
-    try {
-      ports.storage()?.setItem(PHONE_RUNNING_KEY, JSON.stringify(next))
-    } catch {
-      // Ignored: remembered for this launch alone, and told again at the next.
-    }
+    // Refused, it is remembered for this launch alone, and told again at the next.
+    writeText(ports.storage(), PHONE_RUNNING_KEY, JSON.stringify(next))
   }
 
   const once = async (): Promise<void> => {

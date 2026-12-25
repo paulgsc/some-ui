@@ -12,6 +12,7 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import type { KeyedStorage } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -169,7 +170,7 @@ describe("registry integrity", () => {
 })
 
 describe("readStoredPreference", () => {
-  function stored(value: string): Pick<Storage, "getItem" | "setItem"> & {
+  function stored(value: string): KeyedStorage & {
     writes: Array<string>
   } {
     const writes: Array<string> = []
@@ -179,6 +180,7 @@ describe("readStoredPreference", () => {
       setItem: (_key: string, next: string): void => {
         writes.push(next)
       },
+      removeItem: (): void => undefined,
     }
   }
 
