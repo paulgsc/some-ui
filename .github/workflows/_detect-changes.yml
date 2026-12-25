@@ -74,6 +74,9 @@ jobs:
               - 'crates/**/!(*.md)'
               - 'extensions/suspender-ledger/**'
               - 'extensions/common/**'
+              # And every extension's vitest config, which some-vite-config's
+              # own test reads (VP1, ORD1).
+              - 'extensions/*/vitest.config.ts'
               # Root files turbo hashes for every task, or that the Node jobs'
               # tools read: a change to one reaches every package.
               - 'package.json'

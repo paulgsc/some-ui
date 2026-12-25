@@ -143,16 +143,86 @@ export function inView(reflection: Reflection): boolean {
   return body.kind !== "voice" || body.standing === undefined
 }
 
+/** A session's set of one-tap answers. */
+export type AnswerSet = Reflection & {
+  body: Extract<ReflectionBody, { kind: "answers" }>
+}
+
+const isAnswerSet = (r: Reflection): r is AnswerSet => r.body.kind === "answers"
+
+/** `sessionId`'s sets of answers, the one given last first; one, but for `doubledSets`. */
+export function setsOf(
+  kept: ReadonlyArray<Reflection>,
+  sessionId: string
+): Array<AnswerSet> {
+  return kept
+    .filter(isAnswerSet)
+    .filter((set) => set.sessionId === sessionId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
 /** The one-tap answers kept for `sessionId`, if any. */
 export function answersOf(
   kept: ReadonlyArray<Reflection>,
   sessionId: string
 ): { id: string; answers: Answers } | null {
-  for (const r of kept) {
-    if (r.sessionId === sessionId && r.body.kind === "answers")
-      return { id: r.id, answers: r.body.answers }
+  const last = setsOf(kept, sessionId).at(0)
+  return last === undefined ? null : { id: last.id, answers: last.body.answers }
+}
+
+/**
+ * The sets of each session that has more than one, the one given last first:
+ * a build before this one moved its answers over from the list before dates
+ * (`fromLegacy`) after it was answered again. They carry a date a week before
+ * that move, so an answer given longer before it reads as the earlier.
+ */
+export function doubledSets(
+  kept: ReadonlyArray<Reflection>
+): Array<{ last: AnswerSet; others: Array<AnswerSet> }> {
+  const sessions = new Set(kept.filter(isAnswerSet).map((r) => r.sessionId))
+  return [...sessions].flatMap((sessionId) => {
+    const [last, ...others] = setsOf(kept, sessionId)
+    return others.length === 0 ? [] : [{ last, others }]
+  })
+}
+
+/**
+ * One set of a session's: `last`, with what the `others`, the later first,
+ * answered and it doesn't, as if they had been changed in place.
+ */
+export function asOneSet(
+  last: AnswerSet,
+  others: ReadonlyArray<AnswerSet>
+): AnswerSet {
+  const answers = [last, ...others]
+    .reverse()
+    .reduce<Answers>((all, { body }) => ({ ...all, ...body.answers }), {})
+  return {
+    ...last,
+    body: { kind: "answers", answers },
   }
-  return null
+}
+
+/** Whether `set` gives a question another answer than `later` does. */
+export function saysOtherwise(set: AnswerSet, later: AnswerSet): boolean {
+  const { answers } = later.body
+  return Object.entries(set.body.answers).some(
+    ([key, answer]) => key in answers && Reflect.get(answers, key) !== answer
+  )
+}
+
+/** `set` with only what `later` doesn't answer; null when that is nothing. */
+export function unanswered(
+  set: AnswerSet | null,
+  later: AnswerSet
+): AnswerSet | null {
+  if (set === null) return null
+  const answers = Object.entries(set.body.answers)
+  const more = answers.filter(([key]) => !(key in later.body.answers))
+  if (more.length === 0) return null
+  return more.length === answers.length
+    ? set
+    : { ...set, body: { kind: "answers", answers: Object.fromEntries(more) } }
 }
 
 /**
@@ -333,7 +403,7 @@ export function parseReflection(value: unknown): Reflection | null {
 export function fromLegacy(
   rows: ReadonlyArray<unknown>,
   staleAt: string
-): Array<Reflection> {
+): Array<AnswerSet> {
   return rows.flatMap((row) => {
     if (typeof row !== "object" || row === null) return []
     const sessionId: unknown = Reflect.get(row, "id")

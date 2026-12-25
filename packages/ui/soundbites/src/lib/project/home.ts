@@ -8,6 +8,8 @@
  * (`./let-go`): then it waits on the phone, marked.
  * Sending is the app's home link's (www `lib/home-link/voice-copy`, `voice-run`).
  */
+import { sceneLineOf } from "@some-ui/video-render"
+
 import type { LetGoChoice } from "./let-go"
 import { driveHasItIn, mayLeave, onlyHeldLeave, waitingTakes } from "./let-go"
 import type { Project, ProjectEvent } from "./model"
@@ -40,7 +42,7 @@ export function notesForHome(
         .filter((take) => take.onPhone && take.deletedAt === undefined)
         .map((take) => ({
           id: take.id,
-          ref: `${project.id}:${take.shot}:${take.id}`,
+          ref: sceneLineOf(project.id, take.shot, take.id),
           at: take.recordedAt,
           contentType: take.mimeType,
           project: project.id,

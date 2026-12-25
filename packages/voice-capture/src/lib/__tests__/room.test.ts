@@ -99,7 +99,7 @@ function driven(
 } {
   let opened = 0
   const ports = {
-    screen: "test",
+    screen: "jobs.notes" as const,
     startRecording: (): Promise<Recording> => {
       opened += 1
       return Promise.resolve({

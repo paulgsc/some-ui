@@ -1,6 +1,7 @@
 /** How a phone's report is made of what it is told, and whether it goes (#4345). */
 import { describe, expect, it } from "vitest"
 
+import { NOT_KEPT_WORDS } from "@/lib/not-kept/words"
 import type { RunningParts, Told } from "@/lib/phone-running/model"
 import {
   isNews,
@@ -33,6 +34,20 @@ describe("a phone's report", () => {
       off: ["microphone", "usage"],
       failures: { unreachable: 3 },
     })
+  })
+
+  it("names nothing it couldn't keep in a way home refuses the report for, and a lost take as one thing", () => {
+    const isThing = (name: string): name is keyof typeof NOT_KEPT_WORDS =>
+      name in NOT_KEPT_WORDS
+    const all = Object.keys(NOT_KEPT_WORDS).filter(isThing)
+    const { notKept } = reportOf({
+      ...PARTS,
+      room: { usedPercent: 40, notKept: all },
+    }).room
+    // Home's own rule (paulgsc/server, `phone.rs`): 64 names of such letters.
+    for (const name of notKept) expect(name).toMatch(/^[A-Za-z:-]{1,40}$/)
+    expect(notKept.length).toBeLessThanOrEqual(64)
+    expect(notKept.filter((name) => name.startsWith("take"))).toEqual(["take"])
   })
 
   it("counts no higher than home takes", () => {

@@ -99,6 +99,7 @@ export type Pending = {
   readonly line: string
   /** When the take was started (ms since the epoch). */
   readonly since: number
+  /** Read by nothing now; an earlier build can't read a place without it. */
   readonly title: Title
   /**
    * The card's event, with the note it had when left: null, or the note a

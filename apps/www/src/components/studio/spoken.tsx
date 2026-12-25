@@ -54,6 +54,11 @@ const useAttached = (runtime: SpokenRuntime): void => {
   useEffect(() => runtime.attach(), [runtime])
 }
 
+/** The page of the part `line` names is showing (`SpokenRuntime.showPart`). */
+const usePartShown = (runtime: SpokenRuntime, line: string): void => {
+  useEffect(() => runtime.showPart(line), [runtime, line])
+}
+
 const KindChip = ({ kind }: { kind: PartKind }): JSX.Element => (
   <span
     className={cn(
@@ -452,11 +457,11 @@ const SpokenPartPageBody = ({
   n: number
   runtime?: SpokenRuntime
 }): JSX.Element => {
-  useAttached(runtime)
+  const line = spokenLineOf(id, n)
+  usePartShown(runtime, line)
   const card = useCards(runtime).find((each) => each.id === id)
   const part = card === undefined ? undefined : partAt(card, n)
   if (card === undefined || part === undefined) return <Lost />
-  const line = spokenLineOf(card.id, n)
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4">
       <p className="text-muted-foreground text-xs font-semibold">

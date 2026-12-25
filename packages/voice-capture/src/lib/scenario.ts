@@ -294,7 +294,7 @@ export function kitScreens(
       kitScreen(
         makeKit(
           {
-            screen: "test",
+            screen: "soundbites",
             startRecording: phone.startRecording,
             now: phone.now,
             keep: kept.keep,

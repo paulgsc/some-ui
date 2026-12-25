@@ -101,7 +101,7 @@ function capture(options: {
   const keep = memoryKeep(options.keeps ?? [])
   const kit = takeKit(
     {
-      screen: "test",
+      screen: "soundbites",
       startRecording: mic.startRecording,
       now,
       keep: keep.keep,
@@ -534,7 +534,7 @@ describe("SFEED5: an ask's answer, as home hears it", () => {
     const mic = simulatedMicrophone({ now })
     const kit = takeKit(
       {
-        screen: "test",
+        screen: "soundbites",
         startRecording: mic.startRecording,
         now,
         keep: memoryKeep([]).keep,

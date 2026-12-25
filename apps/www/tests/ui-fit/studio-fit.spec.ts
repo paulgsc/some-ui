@@ -110,6 +110,18 @@ const WALKS: Record<
       },
     },
   ],
+  "studio-scene-gone": [
+    {
+      screen: "Start, saying the scene asked for isn't in the video",
+      go: async (page): Promise<void> => {
+        await start(page)
+        await page
+          .getByRole("status")
+          .filter({ hasText: "isn't in this video any more" })
+          .waitFor()
+      },
+    },
+  ],
   "studio-fresh": [
     { screen: "Start, nothing recorded", go: start },
     {

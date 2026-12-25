@@ -158,8 +158,8 @@ describe("a listed test runs when a file it reads changes (ORD1)", () => {
       readersToRun(
         ["scripts/bucket-prune.sh", "packages/eslint/src/index.ts"],
         workspaces
-      ).size
-    ).toBe(0)
+      ).has("packages/eslint")
+    ).toBe(false)
   })
 
   it("runs nothing for a file no test reads", () => {

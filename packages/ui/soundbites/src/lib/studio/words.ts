@@ -367,6 +367,10 @@ export const STUDIO_WORDS = {
     notPlayable: "That take couldn't be played.",
     behind:
       "The phone's videos couldn't be read just now, so this screen may be behind. What you record is still kept.",
+    /** The scene a link named is gone from the video on screen (#3402). */
+    sceneGone: "The scene you asked for isn't in this video any more.",
+    /** The scene a link named is an episode's, which home says now (FEED6). */
+    sceneSaid: `The scene you asked for is in an episode of a show. ${HOME_VOICES}`,
     // The video this phone held before Studio had its name (ST34: one
     // name for the place, so the old one is never said).
     carryFailed:

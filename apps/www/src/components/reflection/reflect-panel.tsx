@@ -136,13 +136,7 @@ export const ReflectPanel = ({
                 options={question.options}
                 value={answers[question.key]}
                 onChange={(next) =>
-                  said(
-                    reflections.setAnswers(
-                      sessionId,
-                      { ...answers, [question.key]: next ?? undefined },
-                      atMs
-                    )
-                  )
+                  said(reflections.answer(sessionId, question.key, next, atMs))
                 }
               />
             </div>

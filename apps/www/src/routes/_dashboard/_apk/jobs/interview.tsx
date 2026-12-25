@@ -16,6 +16,7 @@ import {
   InterviewWeekRuntime,
   NoInterviewWeek,
 } from "@/components/jobs/interview/run"
+import { InSession, sessionOf } from "@/components/jobs/interview/to"
 
 /**
  * The interview week (IW5, #2936; IW8, #3175), the Jobs wing's fourth view
@@ -65,7 +66,10 @@ const PhoneInterview = ({
     <InterviewWeekRuntime ports={ports}>
       <WithOthers others={others}>
         <WeekPlace />
-        <Outlet />
+        {/* A link that named a week keeps to it, page by page (C2833). */}
+        <InSession session={initialSession ?? sessionOf(ports.week.week)}>
+          <Outlet />
+        </InSession>
       </WithOthers>
     </InterviewWeekRuntime>
   )
@@ -74,9 +78,9 @@ const PhoneInterview = ({
 /**
  * The phone's alone: the flag is read inline, so other builds drop the
  * week's storage and microphone (vite-env.d.ts, VITE_DEVICE_BACKEND). A
- * real step's session (#3844) is chosen by the search's `session`; each
- * session mounts its own runtime, and one this phone doesn't hold plays none
- * (OPN1).
+ * real step's session (#3844), or the week a take was said in, is chosen by
+ * the search's `session`; each session mounts its own runtime, and one this
+ * phone doesn't hold plays none (OPN1).
  */
 const InterviewLayout = (): JSX.Element | null => {
   const { session } = Route.useSearch()

@@ -364,7 +364,8 @@ export function createInterviewWeek(
       looked()
       moveCue({ type: "cancel" })
       leaving = true
-      if (bundle.getSnapshot().busy) bundle.dispatch({ type: "tap", item })
+      // Stops and keeps it, its page gone, so one lost is told (VC6).
+      if (bundle.getSnapshot().busy) pattern.leave()
       settleFocus()
     }
   }

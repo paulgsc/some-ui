@@ -90,6 +90,7 @@ const ended = (
     id: ending === "kept" ? "t9" : null,
     reason: ending === "blocked" ? "denied" : null,
     unheard: false,
+    left: false,
   },
 })
 
@@ -103,6 +104,7 @@ const unheardEnd = (id: string, question = "what", seq = 1): BundleEvent => ({
     id,
     reason: null,
     unheard: true,
+    left: false,
   },
 })
 
