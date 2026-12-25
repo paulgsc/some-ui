@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { AgentExportResult } from "@/lib/agent-export"
 import { handOff, shareAgentExport } from "@/lib/agent-export"
 import type { Reflection } from "@/lib/session-reflection"
-import { reflections } from "@/lib/session-reflection"
+import { reflections, SHARED_LIMIT } from "@/lib/session-reflection"
 import { storeEffect } from "@/lib/session-stop"
 
 const written = vi.hoisted(() => new Map<string, string>())
@@ -344,6 +344,20 @@ describe("shareAgentExport", () => {
     ])
     expect(reflections.getSnapshot().shared.map((m) => m.sessionId)).toContain(
       S1
+    )
+  })
+
+  it("marks a big share's newest sessions, whatever order it went in (SHM1)", () => {
+    const ids = Array.from({ length: SHARED_LIMIT + 10 }, (_, n) => `big-${n}`)
+    for (const id of ids)
+      reflections.keep(reflection(id, `of-${id}`, { kind: "text", text: id }))
+    // As the export lists them, the oldest first.
+    handOff(ids, NOW())
+    expect(reflections.getSnapshot().shared.map((m) => m.sessionId)).toEqual(
+      ids
+        .slice(-SHARED_LIMIT)
+        .reverse()
+        .map((id) => `of-${id}`)
     )
   })
 

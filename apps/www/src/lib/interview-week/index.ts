@@ -151,7 +151,7 @@ export function sendWaitingInterviews(): void {
 /**
  * The week's ports, with the session `chosen` (a real step's, #3844) or the
  * week open now among those this phone holds (`sessionToPlay`), or null
- * while it holds none; how home is reached is handed in by the route.
+ * while it holds none, or not the one chosen; how home is reached is handed in by the route.
  */
 export function phoneInterviewPorts(
   reach: Reach,
@@ -170,7 +170,7 @@ export function phoneInterviewPorts(
 
 /** The other sessions this phone holds open now, beside `playing` (#3844). */
 export const phoneOtherSessions = (
-  playing: string
+  playing: string | null
 ): ReadonlyArray<InterviewWeek> =>
   otherSessions(phoneInterviews().held().weeks, Date.now(), playing).map(
     ({ week }) => week

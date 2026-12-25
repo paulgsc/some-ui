@@ -65,7 +65,7 @@ const SEND_HOME = page("sendHome")
 export const WHAT_HAPPENS: Readonly<Record<AtLimit, string>> = {
   refused: "Then refused",
   "oldest-goes": "Then the oldest goes",
-  "makes-room": "Then the oldest home has makes room",
+  "makes-room": "Then the oldest one home has goes",
   "goes-straight": "Then it goes home straight",
   forgotten: "Then forgotten",
 }

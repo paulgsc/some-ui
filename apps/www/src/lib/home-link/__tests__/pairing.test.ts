@@ -29,6 +29,7 @@ import type {
   RunStart,
 } from "@/lib/home-link/model"
 import {
+  drainFree,
   INITIAL,
   pairingIn,
   READING,
@@ -288,4 +289,10 @@ describe("a run asked for while the record is read (#3152)", () => {
       refusalOf(at("pairing, from unpaired"), { type: "syncPressed" })
     ).toBe("pairing")
   })
+})
+
+it("calls no run of a lane free to start while a recording waits to go first (RGF1)", () => {
+  expect(drainFree(run([], PAIRED))).toBe(true)
+  const waits = run([{ type: "firstWaits", waits: true }], PAIRED)
+  expect(drainFree(waits)).toBe(false)
 })

@@ -474,15 +474,30 @@ export const reflections = {
     changed()
   },
 
-  /** These sessions' reflections went out in the whole export's share. */
+  /**
+   * These sessions' reflections went out in the whole export's share. Given
+   * newest first, as the list is, and marked from the oldest, so past
+   * `SHARED_LIMIT` it is the oldest marks that go.
+   *
+   * SHM1 (promise): once a share is marked, the marks kept are the newest
+   * `SHARED_LIMIT` of its sessions and, past those, the latest shared before.
+   * - Family: how many sessions one share has (under the limit, at it, past
+   *   it) × how many were marked before × whether some of them are again.
+   * - Proof: `__tests__/store.test.ts`, "SHM1"; that a share's sessions come
+   *   newest first, `lib/agent-export/index.test.ts`.
+   * - Tolerance: a storage that fills part way marks the oldest alone, and
+   *   says some weren't kept.
+   */
   markShared(sessionIds: ReadonlyArray<string>, at: Date = new Date()): void {
-    const refused = [...new Set(sessionIds)].filter(
-      (sessionId) =>
-        marks.put(
-          { sessionId, sharedAt: at.toISOString() },
-          (m) => m.sessionId === sessionId
-        ) === "unwritable"
-    )
+    const refused = [...new Set(sessionIds)]
+      .reverse()
+      .filter(
+        (sessionId) =>
+          marks.put(
+            { sessionId, sharedAt: at.toISOString() },
+            (m) => m.sessionId === sessionId
+          ) === "unwritable"
+      )
     if (refused.length > 0) reportNotKept("shared")
     changed()
   },

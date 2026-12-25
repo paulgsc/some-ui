@@ -42,9 +42,14 @@ import type { StudioPorts, StudioRuntime } from "@soundbites/lib/studio/runtime"
 import { createStudio } from "@soundbites/lib/studio/runtime"
 import {
   projectOf,
+  unpicked,
   waiting as waitingCount,
 } from "@soundbites/lib/studio/selectors"
-import type { OriginFix, Speaking } from "@soundbites/lib/studio/state"
+import type {
+  OriginFix,
+  Speaking,
+  StudioState,
+} from "@soundbites/lib/studio/state"
 import { initialStudioState } from "@soundbites/lib/studio/state"
 import { keptTimeLog } from "@soundbites/lib/studio/time-store"
 import {
@@ -975,31 +980,188 @@ describe("what Claude sent that doesn't read as scenes", () => {
   )
 })
 
-describe("which video Studio opens on", () => {
-  it("is the one asked for when it is on the phone, else the one touched last (ST19)", () => {
-    const made = (id: string, at: string): Project =>
-      newProject(id, {
-        author: "claude",
-        message: "Primer",
-        at,
-        cutList: cutListOf(primer()),
-        primer: primer(),
-      }).project
-    const projects = [
-      made("older", AT),
-      made("newer", "2026-10-31T09:00:00.000Z"),
-    ]
-    const opensOn = (open?: string): string | null =>
-      step(initialStudioState(open), {
-        type: "listed",
-        seq: 0,
-        projects,
-        notices: [],
-        roomBytes: 0,
-      }).state.current
-    expect(opensOn("older")).toBe("older")
-    expect(opensOn()).toBe("newer")
-    expect(opensOn("gone")).toBe("newer")
+describe("which video Studio opens on (OPN1)", () => {
+  const made = (id: string, at: string): Project =>
+    newProject(id, {
+      author: "claude",
+      message: "Primer",
+      at,
+      cutList: { ...cutListOf(primer()), title: `The ${id} one` },
+      primer: primer(),
+    }).project
+  const both = [made("older", AT), made("newer", "2026-10-31T09:00:00.000Z")]
+  const listed = (
+    state: StudioState,
+    projects: ReadonlyArray<Project>,
+    notices: ReadonlyArray<{ key: number; text: string }> = []
+  ): StudioState =>
+    step(state, {
+      type: "listed",
+      seq: state.readSeq,
+      projects: [...projects],
+      notices: [...notices],
+      roomBytes: 0,
+    }).state
+  const opensOn = (
+    open: string | undefined,
+    projects: ReadonlyArray<Project>
+  ): { current: string | null; notice: string } => {
+    const { current, notice } = listed(initialStudioState(open), projects)
+    return { current, notice }
+  }
+
+  it("is the one asked for when it is on the phone, and the one touched last when none is (ST19)", () => {
+    expect(opensOn("older", both)).toEqual({ current: "older", notice: "" })
+    expect(opensOn(undefined, both)).toEqual({ current: "newer", notice: "" })
+    expect(opensOn(undefined, [])).toEqual({ current: null, notice: "" })
+    // The one asked for alone here, and none asked for on a later read.
+    const alone = both.slice(0, 1)
+    expect(opensOn("older", alone)).toEqual({ current: "older", notice: "" })
+    const none = listed(initialStudioState(), [])
+    expect(listed(none, both).current).toBe("newer")
+  })
+
+  it("opens none when the one asked for isn't on the phone, whatever later reads bring", () => {
+    const gone = listed(initialStudioState("gone"), both)
+    expect(gone.current).toBeNull()
+    expect(unpicked(gone)).toBe(true)
+    expect(step(gone, { type: "recordChosen", at: AT }).state.screen).toEqual({
+      kind: "start",
+    })
+    const next = listed(gone, both)
+    expect(next.current).toBeNull()
+    const picked = step(next, {
+      type: "projectOpened",
+      project: "older",
+      at: AT,
+    })
+    expect(listed(picked.state, both).current).toBe("older")
+  })
+
+  it("goes on saying so whatever each later read holds, and opens none that comes", () => {
+    const reads = [[], both, both.slice(1)]
+    for (const first of reads)
+      for (const second of reads)
+        for (const third of reads) {
+          const states = [first, second, third].reduce<Array<StudioState>>(
+            (seen, read) => [
+              ...seen,
+              listed(seen.at(-1) ?? initialStudioState("gone"), read),
+            ],
+            []
+          )
+          for (const state of states) {
+            expect(state.current).toBeNull()
+            expect(unpicked(state)).toBe(true)
+          }
+        }
+  })
+
+  it.each([
+    ["others left", both.slice(1)],
+    ["none left", []],
+  ])(
+    "opens none when the one on screen is gone from a later read, %s",
+    (_, left) => {
+      const shown = listed(initialStudioState("older"), both)
+      const recording = step(shown, { type: "recordChosen", at: AT }).state
+      const gone = listed({ ...recording, inFlight: null }, left)
+      expect(gone.current).toBeNull()
+      expect(gone.screen).toEqual({ kind: "start" })
+      expect(unpicked(gone)).toBe(true)
+    }
+  )
+
+  it.each([
+    ["others left", both.slice(1)],
+    ["none left", []],
+  ])(
+    "never leaves the microphone on, or a take playing, for a video gone from a later read, %s",
+    (_, left) => {
+      const read = (
+        state: StudioState,
+        projects: ReadonlyArray<Project>
+      ): ReturnType<typeof step> =>
+        step(state, {
+          type: "listed",
+          seq: state.readSeq,
+          projects: [...projects],
+          notices: [],
+          roomBytes: 1_000_000_000,
+        })
+      const shown = read(initialStudioState("older"), both).state
+      const record = step(shown, { type: "recordChosen", at: AT }).state
+      const opening = step(
+        { ...record, inFlight: null },
+        { type: "recordPressed", at: AT }
+      ).state
+      expect(opening.activity.kind).toBe("opening")
+      const recording = step(opening, { type: "micOpened", at: 0 }).state
+      expect(recording.activity.kind).toBe("recording")
+
+      // Under way: ended there, to be kept or said lost.
+      const ended = read(recording, left)
+      expect(ended.state.screen).toEqual({ kind: "start" })
+      expect(ended.state.activity).toMatchObject({
+        kind: "saving",
+        project: "older",
+      })
+      expect(ended.effects).toContainEqual({ type: "finishTake" })
+      // Still opening: let go at once.
+      const early = read(opening, left)
+      expect(early.state.activity.kind).toBe("idle")
+      expect(early.effects).toContainEqual({ type: "discardTake" })
+      // A note being said on Watch: no longer listened to.
+      const watching: StudioState = {
+        ...record,
+        inFlight: null,
+        screen: {
+          kind: "watch",
+          video: null,
+          review: null,
+          atMs: 0,
+          answered: [],
+          listen: "available",
+          speaking: {
+            seq: 1,
+            atMs: 0,
+            for: "note",
+            phase: "listening",
+            ready: true,
+            words: "It drags",
+          },
+          origin: null,
+          asking: null,
+          startAt: null,
+        },
+      }
+      const unheard = read(watching, left)
+      expect(unheard.state.screen).toEqual({ kind: "start" })
+      expect(unheard.effects).toContainEqual({ type: "cancelListening" })
+      expect(read(watching, both).effects).toEqual([])
+      // Playing: stopped.
+      const playing = read(
+        {
+          ...record,
+          inFlight: null,
+          activity: { kind: "playing", take: "t1", seq: 1 },
+        },
+        left
+      )
+      expect(playing.state.activity.kind).toBe("idle")
+      expect(playing.effects).toContainEqual({ type: "stopPlayback" })
+      // One still here goes on.
+      expect(read(recording, both).state.activity.kind).toBe("recording")
+    }
+  )
+
+  it("lists every video to pick from, those with no take on the phone too", () => {
+    expect(
+      othersOnPhone(both, null)
+        .map(({ id }) => id)
+        .sort()
+    ).toEqual(["newer", "older"])
+    expect(othersOnPhone(both, "older")).toEqual([])
   })
 })
 

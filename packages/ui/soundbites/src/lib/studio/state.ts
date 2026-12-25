@@ -161,8 +161,13 @@ export type StudioState = {
   readonly page: "new" | "here" | "left"
   readonly visible: boolean
   readonly shelf: Shelf
-  /** The video on screen, by id; the one worked on last until one is opened. */
+  /**
+   * The video on screen, by id; the one worked on last until one is opened,
+   * and null while the one asked for isn't here (OPN1).
+   */
   readonly current: string | null
+  /** The one asked for isn't here (OPN1): none opens until one is picked. */
+  readonly notFound: boolean
   readonly screen: StudioScreen
   readonly activity: StudioActivity
   /** Why the microphone last refused, until the next try. */
@@ -227,7 +232,8 @@ export type StudioState = {
 }
 
 /**
- * `open`: the video to open on once the phone's are read, if it is there;
+ * `open`: the video to open on once the phone's are read; one that isn't
+ * there is said (OPN1), and none opens in its place;
  * `letGo`: the owner's choice as kept on the phone.
  */
 export function initialStudioState(
@@ -239,6 +245,7 @@ export function initialStudioState(
     visible: true,
     shelf: { kind: "reading" },
     current: open,
+    notFound: false,
     screen: { kind: "start" },
     activity: { kind: "idle" },
     blocked: null,

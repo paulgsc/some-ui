@@ -7,9 +7,10 @@
  * - **A step's sessions** are open until the end of their day, nearest
  *   first; once a step's day has passed its session leaves the list, and
  *   its takes stay where they went.
- * - **A chosen one** (the page's `session`) plays when this phone holds it;
- *   otherwise the week does while open, else the nearest step's, else the
- *   week read back once closed.
+ * - **A chosen one** (the page's `session`) plays when this phone holds it,
+ *   and none does otherwise (OPN1).
+ * - **With none chosen**, the week does while open, else the nearest step's,
+ *   else the week read back once closed.
  */
 import { weekOpenNow } from "@some-ui/core-utils"
 import { occasionOf } from "@some-ui/interview-week"
@@ -42,15 +43,18 @@ const openSteps = (
     )
     .sort((a, b) => Date.parse(a.week.due) - Date.parse(b.week.due))
 
-/** The session to play at `at`: `chosen` when held, else the open week, else the nearest step's, else the closed week. */
+/**
+ * The session to play at `at`: the one `chosen`, or null when it isn't held
+ * (never another in its place, OPN1); with none chosen, the open week, else
+ * the nearest step's, else the closed week.
+ */
 export function sessionToPlay(
   weeks: ReadonlyArray<HeldInterview>,
   at: number,
   chosen: string | null
 ): HeldInterview | null {
-  const picked =
-    chosen === null ? undefined : weeks.find(({ week }) => week.id === chosen)
-  if (picked !== undefined) return picked
+  if (chosen !== null)
+    return weeks.find(({ week }) => week.id === chosen) ?? null
   const week = currentInterview(weeks, at)
   const open = week !== null && !isClosed(week.week, new Date(at).toISOString())
   return (open ? week : null) ?? openSteps(weeks, at).at(0) ?? week
@@ -60,7 +64,7 @@ export function sessionToPlay(
 export const otherSessions = (
   weeks: ReadonlyArray<HeldInterview>,
   at: number,
-  playing: string
+  playing: string | null
 ): Array<HeldInterview> =>
   [currentInterview(weeks, at), ...openSteps(weeks, at)].flatMap((held) =>
     held === null ||
