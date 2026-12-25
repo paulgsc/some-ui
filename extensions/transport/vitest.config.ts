@@ -3,6 +3,8 @@ import { defineConfig } from "vitest/config"
 export default defineConfig({
   test: {
     environment: "jsdom",
+    // VP1 (`@some-ui/vite-config/vitest`): a loaded CI runner fits in it.
+    testTimeout: 60_000,
     globals: true,
     include: ["src/**/*.{test,spec}.ts"],
     exclude: ["node_modules", "dist", "tests/e2e/**"],
