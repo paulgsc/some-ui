@@ -187,7 +187,13 @@ function written(
   reflection: Reflection,
   file: string | null
 ): Record<string, unknown> {
-  const { body, ...rest } = reflection
+  // How home tells the session is home's to read alone.
+  const {
+    body,
+    sessionCreatedAt: _made,
+    homeSessionIds: _ids,
+    ...rest
+  } = reflection
   return body.kind === "voice"
     ? { ...rest, ...body, file }
     : { ...rest, ...body }

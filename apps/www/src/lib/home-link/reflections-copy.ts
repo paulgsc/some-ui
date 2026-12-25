@@ -50,6 +50,7 @@ import type { CopySpec, Held, HomeCopy } from "./home-copy"
 import { homeCopy, isHeld } from "./home-copy"
 import { askReflections } from "./logs-read"
 import { phoneCopy } from "./phone-copy"
+import { mayHoldAnswers } from "./session-notes"
 import { whileOpen } from "./visibility"
 
 /** `GET /routine/reflections`, each as home gave it. */
@@ -96,4 +97,5 @@ export const wireReflectionsHome = (): void =>
     subscribe: copy.subscribe,
     watch: () => whileOpen(copy.refresh),
     sweep: copy.sweep,
+    mayHoldAnswers,
   })

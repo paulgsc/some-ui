@@ -6,6 +6,8 @@ import {
 } from "@some-ui/intent-kit"
 
 import { boundedList } from "@/lib/bounded-list"
+import type { SessionMatch } from "@/lib/session-match"
+import { withMatch } from "@/lib/session-match"
 import type { SessionRecord } from "@/lib/tenant"
 import { finishedNaturally } from "@/lib/wind-down"
 
@@ -28,16 +30,20 @@ import { finishedNaturally } from "@/lib/wind-down"
  * session closes with the time it played (`__tests__/stop-resume.test.ts`).
  *
  * SS3 (promise, Change-Kind: defect, #4281):
- * - Claim: a stop, once kept, and what each session counted stay on this
- *   device however many come after, until home, asked in the run they leave
- *   in, says it holds them as they are; only its own glance or tap taken back
- *   forgets a stop, and both stay while their session is on this device.
+ * - Claim: a stop, once kept, what each session counted and its one-tap
+ *   answers (`lib/session-reflection`, C2928) stay on this device however many
+ *   come after, until home, asked in the run they leave in, says it holds them
+ *   as they are; only its own glance or tap taken back forgets a stop, and all
+ *   stay while their session is on this device, but for answers its person
+ *   lets go: those leave the screens at once, and on a phone that has a home,
+ *   or had one, how they stood is kept apart until home says it holds that.
  * - Family: how many are kept (past any number) × what is written after (a
  *   stop, its reason, its end, another's forgetting, a count) × which list
- *   (the stops, the counts) × whether home holds it as it is, as it was, not
+ *   (the stops, the counts, the answers) × whether home holds it as it is, as it was, not
  *   at all, or no longer, put back from an older copy × whether its session is
- *   still on this device.
- * - Tolerance: counts of one session under one id, kept on two phones
+ *   still on this device × what is done to answers before home hears it
+ *   (changed, taken back, given again, let go).
+ * - Tolerance: counts or answers of one session under one id, kept on two phones
  *   (one backup set up twice, or, before C2823, another phone's played again
  *   from home) or by
  *   a phone set up again from an older backup, take each other's place as
@@ -45,6 +51,10 @@ import { finishedNaturally } from "@/lib/wind-down"
  *   is given again what it lost as each would leave here or changes, not
  *   before. A write the storage refuses, being full, isn't kept; what is kept
  *   already stays. What a build before this one dropped is gone.
+ *   Answers all taken back or let go on a full phone, the app closed in the
+ *   instant before that is noted, leave home's latest as it was; so do
+ *   answers let go on a phone since unpaired that was always too full to keep
+ *   any word of its home.
  * - Proof: `__tests__/index.test.ts`, "SS3", and
  *   `lib/home-link/__tests__/session-notes.test.ts` for what home holds.
  */
@@ -61,14 +71,6 @@ export const REASONS = [
 export type Reason = (typeof REASONS)[number][0]
 
 const OUTCOMES = ["open", "resumed", "done", "lapsed"] as const
-
-/** What tells home, and another phone, which session this phone's id names. */
-export type SessionMatch = {
-  /** When the session was made, ISO: home keeps it for the session too. */
-  sessionCreatedAt?: string
-  /** The ids home has for it, as this phone's copies of it were answered. */
-  homeSessionIds?: ReadonlyArray<string>
-}
 
 export type Stop = SessionMatch & {
   sessionId: string
@@ -223,27 +225,6 @@ export function letGoNotes(
   if (stops.length > 0) store.remove((s) => stops.some((each) => same(each)(s)))
   if (gone.size > 0) paths.remove((p) => gone.has(p.sessionId))
   if (stops.length + gone.size > 0) changed()
-}
-
-/** `kept`, its session named by `match` too; itself when that adds nothing. */
-function withMatch<T extends SessionMatch>(kept: T, match: SessionMatch): T {
-  const ids = [
-    ...new Set([
-      ...(kept.homeSessionIds ?? []),
-      ...(match.homeSessionIds ?? []),
-    ]),
-  ]
-  const madeAt = kept.sessionCreatedAt ?? match.sessionCreatedAt
-  if (
-    madeAt === kept.sessionCreatedAt &&
-    ids.length === (kept.homeSessionIds ?? []).length
-  )
-    return kept
-  return {
-    ...kept,
-    ...(madeAt === undefined ? {} : { sessionCreatedAt: madeAt }),
-    ...(ids.length === 0 ? {} : { homeSessionIds: ids }),
-  }
 }
 
 /** Rewrites what `next` changes of either list, in one write each. */

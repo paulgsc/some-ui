@@ -1,0 +1,23 @@
+{
+  "id": "C3013",
+  "made": "2026-12-25",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/session-reflection/index.ts",
+    "some-ui:apps/www/src/lib/home-link/session-notes.ts",
+    "some-ui:apps/www/src/components/reflection/hand-off.tsx"
+  ],
+  "chose": "When the owner lets a session's quick answers go on a phone that has a home, or had one, they leave the phone's screens at once, and home is told how they last stood, whether or not it was ever sent them. The phone keeps that note until home says it holds it. The Let go sheet says \"Home keeps your quick answers.\" On a phone that never had a home they are gone.",
+  "options": [
+    "Tell home of every set let go, as it stood (chosen)",
+    "Tell home only of a set it may already hold, by the phone's memory of what it sent",
+    "Tell home nothing, so an answer taken back just before stays on home as the last one"
+  ],
+  "gray": "On #4425 the owner said home may keep the quick answers. That was about answers kept with their session, not ones they let go before home ever had them; this reads it one step further. Home is the owner's own store and keeps other things let go on the phone. The second option was built first, and two ways were found for a phone to lose that memory, each leaving home with an answer the owner had taken back. They would notice an answer on home that they had let go here.",
+  "undo": "Have `noteLetGo` in session-reflection note nothing, or only a set home is known to hold, take the line off the Let go sheet, and record a call that moves this one. Home keeps what it was sent.",
+  "refs": [
+    "#4425",
+    "#4281",
+    "#4429"
+  ]
+}

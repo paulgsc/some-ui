@@ -12,6 +12,7 @@ import type { AgentExportResult } from "@/lib/agent-export"
 import { handOff, shareAgentExport } from "@/lib/agent-export"
 import type { Reflection } from "@/lib/session-reflection"
 import { reflections, SHARED_LIMIT } from "@/lib/session-reflection"
+import { giveAnswers } from "@/lib/session-reflection/__tests__/give-answers"
 import { storeEffect } from "@/lib/session-stop"
 
 const written = vi.hoisted(() => new Map<string, string>())
@@ -232,6 +233,19 @@ beforeEach(() => {
 })
 
 describe("shareAgentExport", () => {
+  it("carries a session's one-tap answers as given, without how home tells the session (C2928)", async () => {
+    giveAnswers(S1, { worthwhile: "yes" }, null)
+    reflections.nameAnswers(() => ({
+      sessionCreatedAt: "2026-10-10T08:00:07.000Z",
+      homeSessionIds: ["home-1"],
+    }))
+    await exported(soundbites)
+    const said = written.get("agent-export/context.json")
+    expect(said).toContain('"worthwhile"')
+    expect(said).not.toContain("home-1")
+    expect(said).not.toContain("2026-10-10T08:00:07")
+  })
+
   it("shares context.json with each session's reflections nested, and every recording, keeping them once handed off (LG1)", async () => {
     seedStop(stopRecord(0, { reason: "focus", outcome: "done" }))
     storeEffect({ kind: "count", sessionId: S1, path: "opens" })

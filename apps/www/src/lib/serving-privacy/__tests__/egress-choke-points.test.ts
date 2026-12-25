@@ -155,6 +155,8 @@ const SAID_IN_LINK = [
   "practice",
   "reflections",
   "reflections-copy",
+  // The one-tap answers, with what is noted around a session (C2928).
+  "session-notes",
   "takes-read",
   "voice",
   "voice-audio",
@@ -216,7 +218,7 @@ const SAID_READERS = [
  * one is of `SAID_IN_LINK` or `SAID_KEPT_IN`.
  */
 const SAID_PATHS =
-  /^\/(?:voice-notes|routine\/reflections|routine\/prompts|clock\/records|ideas)\b/
+  /^\/(?:voice-notes|routine\/reflections|routine\/prompts|session-notes|clock\/records|ideas)\b/
 const SAID_PATH_ONLY = [
   // Sends Clock's records.
   "lib/home-link/clock-send",
@@ -1216,7 +1218,7 @@ describe("LA24: a reflection goes past home only in the ways listed", () => {
     expect(problems).toEqual([])
   })
 
-  it("sends a reflection by the route home hands on from one module, the written ones' (the one-tap answers stay on this phone)", () => {
+  it("sends a reflection by the route home hands on from one module, the written ones', and the one-tap answers by one it hands nothing on from (C2928)", () => {
     const read = (f: string): string => readFileSync(join(SRC, f), "utf8")
     const naming = sourceFiles()
       .filter((f) => !isTestFile(f) && f !== "lib/home-link/kinds.ts")
@@ -1227,6 +1229,24 @@ describe("LA24: a reflection goes past home only in the ways listed", () => {
     expect(
       sendCalls(LOGS, read(LOGS)).filter(([method]) => method !== '"GET"')
     ).toEqual([])
+    // The answers' own reader is called in the link by one module (a value
+    // passed on another way is LA24's to review), whose one path is
+    // `/session-notes` (paulgsc/server docs/identity.md, invariant 43).
+    const NOTES = "lib/home-link/session-notes.ts"
+    const link = sourceFiles().filter(
+      (f) => f.startsWith("lib/home-link/") && !isTestFile(f)
+    )
+    expect(link.filter((f) => /\banswerSets\b/.test(read(f)))).toEqual([NOTES])
+    expect(
+      link.filter(
+        (f) =>
+          f !== "lib/home-link/kinds.ts" &&
+          /["`]\/session-notes\b/.test(read(f))
+      )
+    ).toEqual([NOTES])
+    expect(read(NOTES).match(/["`]\/[a-z][^"`$]*/g)).toEqual([
+      "`/session-notes/",
+    ])
   })
 })
 

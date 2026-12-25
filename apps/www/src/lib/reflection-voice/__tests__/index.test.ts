@@ -16,6 +16,7 @@ import { fillStorage } from "@/lib/held-list/__tests__/storage-quota"
 import type { ReflectionVoice } from "@/lib/reflection-voice"
 import { reflectionAudioFrom, reflectionVoice } from "@/lib/reflection-voice"
 import { reflections } from "@/lib/session-reflection"
+import { giveAnswers } from "@/lib/session-reflection/__tests__/give-answers"
 
 /** The reflections' audio, in memory: jsdom has no IndexedDB. */
 let shelf: TakeShelf
@@ -312,6 +313,21 @@ describe("a spoken reflection said just before the app is killed, or on a full p
       expect(rows()).toEqual(both)
       await start()
       expect(rows()).toEqual(both)
+    }
+  )
+
+  it.each([0, 60, 100, 140])(
+    "beside it, answers taken back are noted for home, in the room they leave, with %i characters free (C2928)",
+    async (spare) => {
+      giveAnswers("s1", { worthwhile: "yes" }, null)
+      fillStorage(spare)
+      const id = await say()
+      // Before the spoken one's line takes that room.
+      expect(giveAnswers("s1", {}, null)).toBe("kept")
+      const { given, owed } = reflections.answerSets()
+      expect(given).toEqual([])
+      expect(owed).toMatchObject([{ sessionId: "s1" }])
+      expect(reflections.getSnapshot().kept.map((r) => r.id)).toContain(id)
     }
   )
 

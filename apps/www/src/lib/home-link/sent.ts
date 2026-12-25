@@ -372,6 +372,15 @@ export function readSent(storage: Store, pairing: string): Sent {
   return underHome(readUnder(storage, pairing), homeVersion())
 }
 
+/** Whether this phone keeps what a home it was paired with held. */
+export function wasPaired(storage: Store): boolean {
+  try {
+    return (storage?.getItem(SENT_KEY) ?? null) !== null
+  } catch {
+    return true
+  }
+}
+
 /** Whether `word`, home's answer for one record, is a refusal of it. */
 const isRefusal = (word: string): boolean =>
   word === "refused" || word.startsWith("refused ")

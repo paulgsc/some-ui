@@ -947,7 +947,7 @@ it with its own ask, not a lane's run.
 
 - _Retired:_ #4278. Its claim was that a reflection reaches home by one path
   only and that the one-tap answers never do. How one reaches home is no longer
-  limited. What still holds: the one-tap answers stay on the phone (LA24); a reflection leaves the phone only once home has it (LA23), and where a
+  limited. What still holds: the one-tap answers go to home and no further (LA24); a reflection leaves the phone only once home has it (LA23), and where a
   reflection may go past home (LA24), which keeps the import lists.
 
 ### LA18 (retired): an ask for the next scene goes home through the drain alone, and the phone lets it go only once home holds it
@@ -1362,7 +1362,7 @@ says it holds, and LA13 how a voice note gets home.
   (`letGoUnchanged`); a written reflection or an ask home answered with exactly
   as sent (`heldWritten` for `trimOffline`, `heldPrompts` for
   `sceneAsks.held`), a scene note only once home also holds the ask that named
-  it or it is out of the draft; a session's stops and counts, and a sitting of
+  it or it is out of the draft; a session's stops, counts and one-tap answers, and a sitting of
   Rust Rounds' cards, by what home answers in the very run they leave in (LOA1,
   `leaveOnAnswer`; SS3, LG2); a Studio sitting's answer once home gives it back
   (SFL1); a kept lesson once home had answered for that very keep of it before
@@ -1447,9 +1447,11 @@ says it holds, and LA13 how a voice note gets home.
   home heard in a spoken one, by the same mailbox; an ask's prompt when the
   owner taps "Copy the prompt" (topik's `generate-lesson`); and a reflection in
   the study-context export the owner shares (`lib/agent-export`). **The
-  one-tap answers reach no server**, home among them: they stay on this phone, but
-  for the export its owner shares (kept from LA16; whether home may hold them is
-  the owner's to say). Two lists
+  one-tap answers go to home and no further** (the owner, C2928): by `PUT
+  /session-notes/answers/:key` alone, a route home hands nothing on from
+  (`paulgsc/server`'s `docs/identity.md`, invariant 43), and past home only in
+  the export the owner shares, which stays as it was (Claude's reading of that
+  answer). Two lists
   in `apps/www/oxlint.config.ts` hold where a reflection can travel: only the
   modules in `REFLECTION_IMPORTERS` may import one, and the modules that hold
   or show them may import from `@/` only `REFLECTION_MAY_IMPORT`, and nothing
@@ -1477,12 +1479,12 @@ says it holds, and LA13 how a voice note gets home.
   `SAID_PATHS`, `holdsLink` or `HANDS_LINK_ON`, or has a module of the link hand
   out the link or a request to a path its caller names; one, in a module any of these lists names, that passes a reflection
   or a value built from one to such a way; one that lets `writtenToSend` pass a
-  reflection whose `body.kind` is not `text`, or puts the one-tap answers in the body of any request; or one that passes an ask or its text to
+  reflection whose `body.kind` is not `text`, or puts the one-tap answers in the body of any request but `PUT /session-notes/answers/:key`; or one that passes an ask or its text to
   anything that shares, copies or downloads it, but for "Copy the prompt"; or one that deletes,
   renames or moves anything this claim names without carrying the claim to its
   new place.
 - _Scope:_ `apps/www/src`. What home hands on is `paulgsc/server`'s
-  (`docs/identity.md`, invariants 19, 29 and 31).
+  (`docs/identity.md`, invariants 19, 29, 31 and 43).
 - _Why not enforced:_ the imports are, by lint, and
   `egress-choke-points` ("LA24") runs that lint over new readers, over a
   reflection module importing each way past home that is an import, and over

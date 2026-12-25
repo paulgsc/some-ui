@@ -95,6 +95,7 @@ function keepReflections(): void {
     subscribe: () => nothing,
     watch: () => nothing,
     sweep: () => true,
+    mayHoldAnswers: () => false,
   })
 }
 
