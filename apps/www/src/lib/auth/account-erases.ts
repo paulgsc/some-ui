@@ -15,7 +15,7 @@ export const ACCOUNT_ERASES = {
   goes: [
     {
       label: "Sessions",
-      text: "Your study sessions, and when you started and finished each.",
+      text: "Your study sessions, and when you started and finished each. For any you deleted, which one and when.",
     },
     {
       label: "Saved shelf items",
