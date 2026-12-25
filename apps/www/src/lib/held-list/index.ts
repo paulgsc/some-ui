@@ -15,25 +15,15 @@ import { leftOf } from "@/lib/audio-leaves"
 import { boundedList } from "@/lib/bounded-list"
 import type { SoundShelf } from "@/lib/sound-let-go"
 
+import type { HeldEntry, Stands, Stood } from "./believe"
+import { believe, isSame, latest } from "./believe"
+
+export type { HeldEntry, Stands } from "./believe"
+
 /** What a mark's id starts with, where a take's is its own. */
 const MARK = "replaced:"
 
 type HeldItem = { readonly id: string }
-
-/** Whether a take is current, or out of view and why; absent, current. */
-type Stood = {
-  readonly standing?: "earlier" | "set-aside" | undefined
-  /** When it was set aside. */
-  readonly setAsideAt?: unknown
-}
-
-/** Where an item says how it stands. */
-export type Stands<T> = {
-  readonly of: (item: T) => Stood
-  readonly to: (item: T, stood: Stood) => T
-  /** `went`, an item as the shelf has it, and what `row`, the same, says besides. */
-  readonly both: (went: T, row: T) => T
-}
 
 /** Where the desks' takes and the scene notes say it: on the item itself. */
 export const onItem = <
@@ -48,12 +38,6 @@ export const onItem = <
     waits: row.waits === true ? went.waits : undefined,
   }),
 })
-
-/** What is written beside a take's audio: the take, and the one it supersedes. */
-export type HeldEntry<T> = {
-  readonly item: T
-  readonly supersedes: string | null
-}
 
 export type HeldList<T> = {
   /** Newest first. */
@@ -83,6 +67,13 @@ export type HeldList<T> = {
   readonly listed: () => ReadonlySet<string>
   /** Whether the shelf says more of take `id` than the list was saved with. */
   readonly isBehind: (id: string) => boolean
+  /**
+   * A start's, before it finishes the removals noted and not done: what each
+   * take going then superseded stays so, which only its entry may say. Where
+   * the shelf won't keep that, `open` has the list say it. Rejects when the
+   * shelf couldn't be read, so nothing goes with its word unread.
+   */
+  readonly keepReplaced: () => Promise<void>
   /** What a start finds beside the audio (`openShelf`); the ids with audio. */
   readonly open: () => Promise<ReadonlySet<string>>
 }
@@ -126,7 +117,10 @@ export function heldList<T extends HeldItem>({
   let restored: ReadonlyMap<string, T> = new Map()
 
   /** Those a start found the list was saved with less of. */
-  const behind = new Set<string>()
+  let behind: ReadonlySet<string> = new Set()
+
+  /** What a start found said of each take on the shelf, listed or not. */
+  let believed: ReturnType<typeof believe<T>> = new Map()
 
   /** The list as this page load found it: what it says since may not be saved. */
   let found: ReadonlyMap<string, T> | null = null
@@ -241,6 +235,7 @@ export function heldList<T extends HeldItem>({
   const over = (id: string): string | null =>
     held.find(({ item }) => item.id === id)?.supersedes ??
     joined.get(id) ??
+    believed.get(id)?.supersedes ??
     null
 
   /** Once `ids` are let go: what each superseded stays so. */
@@ -302,20 +297,27 @@ export function heldList<T extends HeldItem>({
     },
     isBehind: (id) => behind.has(id),
     listed: () => new Set(list.read().map(({ id }) => id)),
-    async open(): Promise<ReadonlySet<string>> {
-      const here: Array<HeldEntry<T>> = []
-      const marks: Array<{ id: string; target: string }> = []
-      const left: Array<HeldEntry<T>> = []
-      const saved = atFirst()
-      const saysMore = (id: string, entry: HeldEntry<T> | null): boolean => {
-        const row = saved.get(id)
-        return (
-          entry !== null &&
-          row !== undefined &&
-          !isSame(broughtBack(entry.item, row, stands), row)
-        )
+    async keepReplaced(): Promise<void> {
+      const audio = shelf.audio()
+      const owed = new Set(audio.owed())
+      if (owed.size === 0) return
+      for (const { id: at, entry } of await audio.unlisted()) {
+        const target = owed.has(at) ? entryOf(entry, isItem)?.supersedes : null
+        if (typeof target !== "string") continue
+        replaced = [...replaced, target]
+        await audio.mark(`${MARK}${at}`, { replaced: target }).catch(failed)
       }
-      behind.clear()
+    },
+    async open(): Promise<ReadonlySet<string>> {
+      /** Each entry found, and where it sits: beside audio, or a mark. */
+      let found: ReadonlyArray<{
+        readonly at: string
+        readonly entry: HeldEntry<T>
+      }> = []
+      const marks: Array<{ id: string; target: string }> = []
+      const saved = atFirst()
+      /** What a take was said over, as any entry says. */
+      const under = new Set<string>()
       const audio = shelf.audio()
       const withAudio = await openShelf({
         audio,
@@ -327,14 +329,48 @@ export function heldList<T extends HeldItem>({
             shelf.isFresh(id) || joined.has(id) || audio.owed().includes(at)
           )
         },
-        isBehind: (id, value) => saysMore(id, entryOf(value, isItem)),
-        hold: (value, id) => {
+        isBehind: (id, value) => {
+          const entry = entryOf(value, isItem)
+          if (typeof entry?.supersedes === "string") under.add(entry.supersedes)
+          return (
+            entry !== null &&
+            believe({ rows: saved, marks: [], beside: [entry] }, stands).get(id)
+              ?.isBehind === true
+          )
+        },
+        hold: (value, at) => {
           const entry = entryOf(value, isItem)
           if (entry === null) return
-          if (saysMore(entry.item.id, entry)) behind.add(entry.item.id)
-          // One the list names it was saved before what was done to it.
-          if (leftOf(id) === null && !saved.has(id)) here.push(entry)
-          else left.push(entry)
+          if (entry.supersedes !== null) under.add(entry.supersedes)
+          found = [...found, { at, entry }]
+        },
+        // One the list lacks may be back though it has the one said over it,
+        // whose entry goes now: its own says it was from then on.
+        beforeClear: async (): Promise<void> => {
+          const overtaken = found.filter(
+            ({ entry: { item } }) =>
+              under.has(item.id) && stands.of(item).standing === undefined
+          )
+          const earlier = new Map(
+            overtaken.map(({ at, entry }) => [
+              at,
+              {
+                ...entry,
+                item: stands.to(entry.item, { standing: "earlier" }),
+              },
+            ])
+          )
+          found = found.map(({ at, entry }) => ({
+            at,
+            entry: earlier.get(at) ?? entry,
+          }))
+          for (const [at, entry] of earlier) {
+            // As it reads now: it may have been set aside since it was read.
+            const row = read().find(({ id }) => id === entry.item.id)
+            const item =
+              row === undefined ? entry.item : latest(entry.item, row, stands)
+            await audio.note(at, { ...entry, item })
+          }
         },
         marked: (id, value) => {
           const target: unknown = Reflect.get(Object(value), "replaced")
@@ -342,33 +378,31 @@ export function heldList<T extends HeldItem>({
             marks.push({ id, target })
         },
       })
-      // One that left, then was deleted, has two marks, either the later.
-      const went = new Map<string, HeldEntry<T>>()
-      for (const entry of left) {
-        const { id } = entry.item
-        const other = went.get(id)
-        went.set(
-          id,
-          other === undefined
-            ? entry
-            : { ...entry, item: broughtBack(entry.item, other.item, stands) }
+      const [left, beside] = [true, false].map((isMark) =>
+        found.flatMap(({ at, entry }) =>
+          (leftOf(at) !== null) === isMark ? [entry] : []
         )
-      }
+      )
+      believed = believe({ rows: saved, marks: left, beside }, stands)
+      behind = new Set(
+        [...believed].flatMap(([id, { isBehind }]) => (isBehind ? [id] : []))
+      )
+      // What this page load has done since is in the list as it reads now.
       restored = new Map([
         ...restored,
-        ...[...went.values()].flatMap(({ item }): Array<[string, T]> => {
-          const now = list.read().find(({ id }) => id === item.id)
-          return now === undefined
+        ...list.read().flatMap((row): Array<[string, T]> => {
+          const believedOf = believed.get(row.id)
+          return believedOf === undefined
             ? []
-            : [[item.id, broughtBack(item, now, stands)]]
+            : [[row.id, latest(believedOf.item, row, stands)]]
         }),
       ])
       const shown = new Set(read().map(({ id }) => id))
-      const more = [...went.values(), ...here].filter(({ item }) => {
-        if (shown.has(item.id) || gone.has(item.id)) return false
-        shown.add(item.id)
-        return true
-      })
+      const more = [...believed].flatMap(
+        ([id, { item, supersedes }]): Array<HeldEntry<T>> =>
+          shown.has(id) || gone.has(id) ? [] : [{ item, supersedes }]
+      )
+      for (const { item } of more) shown.add(item.id)
       held = [...held, ...more]
       const stood = (id: string): Stood["standing"] => {
         const was = saved.get(id)
@@ -400,34 +434,6 @@ export function heldList<T extends HeldItem>({
       return withAudio
     },
   }
-}
-
-/** Whether two readings of a take say the same. */
-function isSame(a: object, b: object): boolean {
-  const said = (of: object): string =>
-    JSON.stringify(
-      Object.entries(of)
-        .filter(([, value]) => value !== undefined)
-        .sort(([one], [other]) => (one < other ? -1 : 1))
-    )
-  return said(a) === said(b)
-}
-
-/**
- * `went`, a take as the shelf has it, and what `row`, the list's, says of it
- * besides: a take only gains what it says, whichever was written last. A
- * standing only moves on (current, earlier, set aside), so the further of
- * the two is the later.
- */
-function broughtBack<T>(went: T, row: T, stands: Stands<T>): T {
-  const was = stands.of(went).standing
-  const now = stands.of(row)
-  const further =
-    now.standing === "set-aside"
-      ? was !== "set-aside"
-      : now.standing === "earlier" && was === undefined
-  const both = stands.both(went, row)
-  return further ? stands.to(both, now) : both
 }
 
 /** An entry as it was put beside its audio; null when this build can't read it. */
