@@ -16,8 +16,10 @@ import type { BlobShelf } from "@some-ui/voice-capture"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Pairing } from "@/lib/home-link/model"
-import { setAsidePath } from "@/lib/home-link/set-aside"
-import { asideAt } from "@/lib/home-link/voice-out"
+import type { Serves } from "@/lib/home-link/serves-model"
+import { goingNow, setAsidePath } from "@/lib/home-link/set-aside"
+import { letGoAt } from "@/lib/home-link/voice-marks-owed"
+import { asideAt, lensNote, soundbiteNote } from "@/lib/home-link/voice-out"
 import { sendVoice } from "@/lib/home-link/voice-run"
 import { watchVoiceNotes } from "@/lib/home-link/voice-watch"
 import type { JobsState, VoiceNote } from "@/lib/jobs/model"
@@ -62,6 +64,9 @@ const fakes = vi.hoisted(
     lens: Array<Take>
     leetype: Array<Take>
     rust: Array<Take>
+    week: Array<Take>
+    /** What home last said of this build. */
+    serves: Serves | null
     library: Array<Take>
     bundle: Array<Take>
     redo: Array<Take>
@@ -79,6 +84,8 @@ const fakes = vi.hoisted(
     lens: [],
     leetype: [],
     rust: [],
+    week: [],
+    serves: "fits",
     library: [],
     bundle: [],
     redo: [],
@@ -89,6 +96,16 @@ const fakes = vi.hoisted(
   })
 )
 
+vi.mock("@/lib/home-link/serves-now", () => ({
+  servesNow: (): Serves | null => fakes.serves,
+  onServes: () => (): void => undefined,
+  onHomeVersion: () => (): void => undefined,
+}))
+// The server this build knows takes a note with its mark.
+vi.mock("@some-ui/server-routes", async (actual) => ({
+  ...(await actual<object>()),
+  SERVER_CONTRACT_EPOCH: 53,
+}))
 // The conveyor's moves (CONVEYOR1) are `../take-stations`' to test: none owed here.
 vi.mock("@/lib/take-conveyor", () => ({
   takeConveyor: (): object => ({
@@ -148,7 +165,8 @@ vi.mock("@/lib/leetype-takes", () => ({
   leetypeNotesAtHome: (): void => undefined,
 }))
 vi.mock("@/lib/rust-rounds", () => ({
-  rustWeekDesk: desk(() => []),
+  rustWeekDesk: desk(() => fakes.week),
+  waitsOnHome: (): boolean => false,
   rustRoundsDesk: desk(() => fakes.rust),
   rustRoundRef: () => (): string => "indexing-01:a",
 }))
@@ -371,6 +389,12 @@ const STORES: ReadonlyArray<
     },
   ],
   [
+    "a Rust week's take a start brought back (C2929)",
+    (id, standing): void => {
+      fakes.week = [take(id, standing)]
+    },
+  ],
+  [
     "a take with no scene (ST32)",
     (id, standing): void => {
       fakes.library = [take(id, standing)]
@@ -409,6 +433,8 @@ beforeEach(() => {
   fakes.lens = []
   fakes.leetype = []
   fakes.rust = []
+  fakes.week = []
+  fakes.serves = "fits"
   fakes.library = []
   fakes.bundle = []
   fakes.redo = []
@@ -426,8 +452,10 @@ describe("home's set-aside mark on a note let go on the phone (MIC2)", () => {
       expect(await sendVoice(home(heard), AT_PAIRING)).toEqual({
         kind: "synced",
       })
-      // The note went first, then its mark, in the same run.
-      expect(heard.at(-2)).toMatch(/^\/voice-notes\/n1\?/)
+      // It went with its mark, never without; then the mark, in the same run.
+      const sent = new URL(heard.at(-2) ?? "", "https://home.test")
+      expect(sent.pathname).toBe("/voice-notes/n1")
+      expect(sent.searchParams.get("aside")).toBe(LET_GO)
       expect(marksIn(heard)).toEqual([setAsidePath({ id: "n1", at: LET_GO })])
 
       const again: Array<string> = []
@@ -437,6 +465,81 @@ describe("home's set-aside mark on a note let go on the phone (MIC2)", () => {
       expect(again).toEqual([])
     }
   )
+
+  it.each(STORES)(
+    "keeps %s set aside before home had it here while home can't take it with its mark, and sends it once it can",
+    async (_kind, keep) => {
+      keep("n1", "set-aside")
+      for (const serves of [null, "not-yet", "updating"] as const) {
+        fakes.serves = serves
+        const heard: Array<string> = []
+        expect(await sendVoice(home(heard), AT_PAIRING)).toEqual({
+          kind: "synced",
+        })
+        expect(heard).toEqual([])
+        const state = fakes.home?.getSnapshot() ?? INITIAL_VOICE_HOME
+        expect(state.waiting).toHaveLength(1)
+        // Nor does it ask for a run, or hold the lane's place, until then.
+        expect(
+          goingNow(
+            state.waiting.map(({ id }) => id),
+            state.aside
+          )
+        ).toEqual([])
+      }
+      fakes.serves = "fits"
+      const heard: Array<string> = []
+      await sendVoice(home(heard), AT_PAIRING)
+      expect(heard.at(0)).toContain(`aside=${encodeURIComponent(LET_GO)}`)
+      expect(fakes.home?.getSnapshot().held).toEqual(["n1"])
+    }
+  )
+
+  it("holds a soundbite let go until its store is read, which may never have kept that", async () => {
+    fakes.bites = [bite("b1")]
+    const busy: HomeCall = () => Promise.resolve({ status: 503, body: "" })
+    await sendVoice(busy, AT_PAIRING)
+    expect(fakes.home?.getSnapshot().waiting).toHaveLength(1)
+    fakes.home?.owe("b1", LET_GO, "soundbite")
+    // The app closed before the store's write, and opened elsewhere.
+    fakes.bitesHanded = false
+    fakes.bites = []
+    vi.resetModules()
+    const again = await import("@/lib/home-link/voice-run")
+    const heard: Array<string> = []
+    await again.sendVoice(home(heard), AT_PAIRING)
+    expect(heard).toEqual([])
+  })
+
+  it("sends one another home had the mark of with it too", () => {
+    fakes.home?.owe("n1", LET_GO, "lens")
+    const { marks } = fakes.home ?? {}
+    marks?.answered("marked", "n1")
+    expect(letGoAt(lensNote(take("n1")))).toEqual({
+      when: expect.any(String),
+    })
+    // Its row still here says when.
+    fakes.lens = [take("n1", "set-aside")]
+    expect(fakes.home?.getSnapshot().aside.owed).toEqual([])
+    expect(letGoAt(lensNote(take("n1")))).toEqual({ when: LET_GO })
+    // Nor does a run count it while home can't take the two together.
+    fakes.serves = "not-yet"
+    expect(
+      goingNow(
+        ["n1", "n2"],
+        fakes.home?.getSnapshot().aside ?? INITIAL_VOICE_HOME.aside
+      )
+    ).toEqual(["n2"])
+  })
+
+  it("sends one in view to a home that can't take marks so, as before", async () => {
+    fakes.serves = "not-yet"
+    fakes.lens = [take("n1"), take("n2", "earlier")]
+    const heard: Array<string> = []
+    await sendVoice(home(heard), AT_PAIRING)
+    expect(heard).toHaveLength(2)
+    expect(heard.join()).not.toContain("aside")
+  })
 
   it.each(STORES)(
     "sends no mark for %s a Redo recorded again, nor one in view",
@@ -605,7 +708,7 @@ describe("home's set-aside mark on a note let go on the phone (MIC2)", () => {
     fakes.reflections = []
     const heard: Array<string> = []
     expect(await sendVoice(home(heard), AT_PAIRING)).toEqual({ kind: "synced" })
-    expect(heard.at(0)).toMatch(/^\/voice-notes\/r1\?/)
+    expect(heard.at(0)).toMatch(/^\/voice-notes\/r1\?.*aside=/)
     expect(marksIn(heard)).toEqual([setAsidePath({ id: "r1", at: LET_GO })])
   })
 
@@ -621,6 +724,21 @@ describe("home's set-aside mark on a note let go on the phone (MIC2)", () => {
     expect(await sendVoice(home(heard), AT_PAIRING)).toEqual({ kind: "synced" })
     expect(marksIn(heard)).toEqual([])
     expect(fakes.home?.getSnapshot().aside.owed).toEqual([])
+  })
+
+  it("doesn't say when a soundbite was let go while its set-aside write is pending", async () => {
+    fakes.bites = [bite("b1")]
+    await sendVoice(home([]), AT_PAIRING)
+    const note = soundbiteNote(bite("b1"))
+    expect(letGoAt(note)).toBeNull()
+    fakes.home?.owe("b1", LET_GO, "soundbite")
+    expect(letGoAt(note)).toBe("pending")
+    fakes.bites = [bite("b1", "set-aside")]
+    await sendVoice(
+      home([], () => 404),
+      AT_PAIRING
+    )
+    expect(letGoAt(note)).toEqual({ when: LET_GO })
   })
 
   it("holds back a mark for a note that isn't listed while its store isn't read this launch, and sends it once it is", async () => {

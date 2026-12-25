@@ -90,7 +90,8 @@ async function run(
       heldBack,
     },
     "p1",
-    { own: () => Promise.resolve(null), home: () => Promise.resolve(false) }
+    { own: () => Promise.resolve(null), home: () => Promise.resolve(false) },
+    { at: () => null, taken: () => true }
   )
   expect(answers).toEqual([])
   return { gone, went, settled, heldBack: [...heldBack.keys()], asked }

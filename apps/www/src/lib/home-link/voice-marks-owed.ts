@@ -17,11 +17,12 @@
  * still the owner's record.
  */
 import { phoneVoiceHome } from "@/lib/voice-home"
-import type { AsideMark } from "@/lib/voice-home/model"
+import type { LetGoFirst } from "@/lib/voice-home/home"
+import type { AsideMark, VoiceOut } from "@/lib/voice-home/model"
 import { ASIDE_OWED_MAX } from "@/lib/voice-home/model"
 
 import type { Candidate } from "./voice-candidates"
-import { readNow } from "./voice-candidates"
+import { candidates, readNow } from "./voice-candidates"
 
 /**
  * Which set-aside marks may go to home now (MIC2, LA13): one whose note its
@@ -36,6 +37,26 @@ export function marksSendable(
 ): (mark: AsideMark) => boolean {
   const standing = standingsRead(listed)
   return (mark): boolean => standing.get(mark.id) ?? readNow(mark.from)
+}
+
+/**
+ * When the owner let `note` go, for one about to go home: as its mark is owed
+ * or, that not owed yet, as its store has it. Null for one not set aside, and
+ * `pending` for one whose store has yet to say so, or to be read this launch
+ * (`marksSendable`). One another home took the mark of is set aside for each.
+ */
+export function letGoAt(note: VoiceOut): ReturnType<LetGoFirst["at"]> {
+  const { owed, answered } = phoneVoiceHome().getSnapshot().aside
+  const mark = owed.find(({ id }) => id === note.id)
+  const listed = candidates().find((each) => each.note.id === note.id)
+  const now = (): string => new Date().toISOString()
+  if (listed === undefined) {
+    if (mark !== undefined)
+      return readNow(mark.from) ? { when: mark.at } : "pending"
+    return answered.includes(note.id) ? { when: now() } : null
+  }
+  if (listed.aside === undefined) return mark === undefined ? null : "pending"
+  return { when: mark?.at ?? listed.aside ?? now() }
 }
 
 /**

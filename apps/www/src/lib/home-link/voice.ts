@@ -54,6 +54,8 @@ import type { KeptState } from "./kept-model"
 import type { LaneKindCounts, LaneOf } from "./lanes"
 import { askLane, laneRun, useLaneHome } from "./lanes"
 import type { Pairing } from "./model"
+import { onServes } from "./serves-now"
+import { goingNow } from "./set-aside"
 import { homeHas, homeSaid } from "./still-on-home"
 import { videosCounts, videosKnown, videosMoved } from "./videos"
 import type { Candidate } from "./voice-candidates"
@@ -104,21 +106,27 @@ export const voiceLane: LaneOf<"voice"> = {
     const home = phoneVoiceHome()
     const state = home.getSnapshot()
     return (
-      state.waiting.some(({ id }) => !home.deletedHeldBack.has(id)) ||
-      goingStraight(state).length > 0
+      goingNow(
+        state.waiting.map(({ id }) => id),
+        state.aside
+      ).some((id) => !home.deletedHeldBack.has(id)) ||
+      goingNow(goingStraight(state), state.aside).length > 0
     )
   },
   // A mark owed for a note set aside (MIC2), a Studio idea sent whole
   // (ST26), a note on an episode (SFEED6) and a video kept for home to make
   // (ST33) are something to send too, and so is a note going straight
   // from its store for want of room for a copy (VO3), and one whose audio is
-  // gone, to ask home for (VO5).
+  // gone, to ask home for (VO5). One home can't take with its mark yet counts
+  // once it can, which asks for a run.
   revision: () => {
     const state = sendable(phoneVoiceHome().getSnapshot())
-    const { waiting, aside } = state
+    const { aside } = state
     return (
-      waiting.length +
-      goingStraight(state).length +
+      goingNow(
+        [...state.waiting.map(({ id }) => id), ...goingStraight(state)],
+        aside
+      ).length +
       goneUnasked().length +
       aside.owed.length +
       ideasNow().waiting +
@@ -134,6 +142,7 @@ export const voiceLane: LaneOf<"voice"> = {
       episodeFeedback.subscribe(listener),
       episodeNotesMoved.subscribe(listener),
       videosMoved.subscribe(listener),
+      onServes(listener),
     ]
     return (): void => {
       for (const stop of stops) stop()
