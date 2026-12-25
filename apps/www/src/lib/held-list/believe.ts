@@ -1,9 +1,10 @@
 /**
  * What a start believes of each take (KS1, `@some-ui/voice-capture`'s
- * `take-shelf.ts`). A take is said in up to four places: its row in the
+ * `take-shelf.ts`). A take is said in up to five places: its row in the
  * list, which the device may have saved before what was done last; its entry
  * beside its audio; and one beside each mark that its audio left, or was
- * leaving (`lib/audio-leaves`). None is always the latest, so this alone
+ * leaving (`lib/audio-leaves`), and a list a build moved aside (`./aside`),
+ * whose copy is the oldest there is. Of the rest none is always the latest, so this alone
  * decides, over all of them at once, and whether a copy may be cleared is
  * read off what it decided.
  */
@@ -27,6 +28,8 @@ export type Stands<T> = {
 export type HeldEntry<T> = {
   readonly item: T
   readonly supersedes: string | null
+  /** From a list a build moved aside: the oldest copy of the take there is. */
+  readonly aside?: true
 }
 
 /** A take as a start believes it. */
@@ -37,29 +40,37 @@ export type Believed<T> = HeldEntry<T> & {
 
 /**
  * Each take the shelf says anything of, by id. `rows` is the list as it was
- * saved, `marks` the entries beside its marks, `beside` those beside audio,
+ * saved, `aside` entries from a list moved aside, older than any row, `marks` the entries beside its marks, `beside` those beside audio,
  * which are written with every change while they are there, so where two say
  * otherwise of one thing they are the later.
  */
 export function believe<T extends { readonly id: string }>(
   {
     rows,
+    aside,
     marks,
     beside,
   }: {
     readonly rows: ReadonlyMap<string, T>
+    readonly aside: ReadonlyArray<HeldEntry<T>>
     readonly marks: ReadonlyArray<HeldEntry<T>>
     readonly beside: ReadonlyArray<HeldEntry<T>>
   },
   stands: Stands<T>
 ): ReadonlyMap<string, Believed<T>> {
   const believed = new Map<string, Believed<T>>()
-  for (const { item, supersedes } of [...marks, ...beside]) {
+  for (const entry of [...aside, ...marks, ...beside]) {
+    const { item, supersedes } = entry
     const { id } = item
     const row = rows.get(id)
     const before = believed.get(id)
     const other = before?.item ?? row
-    const both = other === undefined ? item : latest(item, other, stands)
+    const both =
+      other === undefined
+        ? item
+        : entry.aside === true
+          ? latest(other, item, stands)
+          : latest(item, other, stands)
     believed.set(id, {
       item: both,
       supersedes: supersedes ?? before?.supersedes ?? null,

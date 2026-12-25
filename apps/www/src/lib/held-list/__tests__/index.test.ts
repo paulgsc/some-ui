@@ -4,6 +4,7 @@
  * KS1: a take the list lacks is among the store's takes like any other, over
  * each change made to it, and is found again at the next start.
  */
+import { addFailureSink } from "@some-ui/intent-kit"
 import type { TakeShelf } from "@some-ui/voice-capture"
 import { memoryShelf } from "@some-ui/voice-capture/testing"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -1016,5 +1017,121 @@ describe("a take whose audio left for home, killed before the list was saved (KS
     await sound().remove(["b"])
     localStorage.setItem(KEY, saved)
     expect(rows(await start())).toEqual([["a", "earlier", undefined]])
+  })
+})
+
+describe("a take whose list was moved aside for a row one build can't read (KS1, #4416)", () => {
+  /** A row a later build wrote, which `older` can't read. */
+  const later = { id: "b", at: 2, mood: "said later" }
+  const older = (): HeldList<Item> =>
+    heldList({
+      key: KEY,
+      max: 10,
+      isItem: (value): value is Item =>
+        isItem(value) && !Object.hasOwn(value, "mood"),
+      at: ({ at }) => at,
+      stands: onItem<Item>(),
+      shelf: { audio: sound, isFresh: () => false },
+    })
+  const keep = async (rows: ReadonlyArray<object>): Promise<void> => {
+    for (const row of rows)
+      await audio.put(String(Reflect.get(row, "id")), new Blob(["v"]))
+    localStorage.setItem(KEY, JSON.stringify(rows))
+  }
+  /** The older build opens on `rows`, and writes the list it could read of them. */
+  const goBack = async (rows: ReadonlyArray<object>): Promise<void> => {
+    await keep(rows)
+    const on = older()
+    await on.open()
+    await say(on, "z", 9)
+    on.remove(["z"])
+    await audio.remove(["z"])
+    expect(listed()).not.toContain("b")
+  }
+  const failures = (): Array<string> => {
+    const said: Array<string> = []
+    removeSink = addFailureSink(({ error }) => said.push(error.summary))
+    return said
+  }
+  let removeSink = (): void => undefined
+  afterEach(() => removeSink())
+
+  it("is back, as it was, once a build that can read it opens, and the older build says it can't", async () => {
+    await keep([{ id: "c", at: 3 }, later, { id: "a", at: 1 }])
+    const said = failures()
+    const on = older()
+    await on.open()
+    expect(shown(on)).toEqual(["c", "a"])
+    expect(said).toEqual([
+      "1 recording is on this phone, and this version can't read what the phone noted of it.",
+    ])
+    // What the older build does since stands: one let go, one said.
+    expect(on.remove(["a"])).toBe(true)
+    await audio.remove(["a"])
+    await say(on, "d", 4)
+    for (const _start of [1, 2, 3]) {
+      const next = store()
+      await next.open()
+      expect(shown(next)).toEqual(["d", "c", "b"])
+      expect(next.read()).toContainEqual(later)
+    }
+    expect(said).toHaveLength(1)
+    expect(await audio.unlisted()).toEqual([])
+  })
+
+  it("stays gone once let go, though the list moved aside still has it", async () => {
+    await goBack([later])
+    const on = store()
+    await on.open()
+    expect(on.remove(["b"])).toBe(true)
+    await on.open()
+    expect(shown(on)).toEqual([])
+    await audio.remove(["b"])
+    const next = store()
+    await next.open()
+    expect(shown(next)).toEqual([])
+    expect(await audio.unlisted()).toEqual([])
+  })
+
+  it("isn't brought back while its removal is owed", async () => {
+    await goBack([later])
+    sound().owe(["b"])
+    const next = store()
+    await next.open()
+    expect(shown(next)).toEqual([])
+  })
+
+  it("is as the newest list moved aside has it, and is shown and changed on a full phone", async () => {
+    localStorage.setItem(`${KEY}:unreadable:1`, JSON.stringify([later]))
+    await goBack([{ ...later, standing: "earlier" }])
+    fillStorage()
+    const on = store()
+    await on.open()
+    expect(shown(on)).toEqual(["b:earlier"])
+    expect(on.update((item) => ({ ...item, standing: "set-aside" }))).toBe(true)
+    await Promise.resolve()
+    const next = store()
+    await next.open()
+    expect(shown(next)).toEqual(["b:set-aside"])
+  })
+
+  it("is found in an older list where a newer one is damaged, or has a row of it that can't be read", async () => {
+    await goBack([later])
+    localStorage.setItem(`${KEY}:unreadable:2`, '[{"id":"b","at":2,')
+    localStorage.setItem(`${KEY}:unreadable:3`, '[{"id":"b","at":"later"}]')
+    const on = store()
+    await on.open()
+    expect(shown(on)).toEqual(["b"])
+  })
+
+  it("says so of a list moved aside that isn't one at all, and keeps the audio", async () => {
+    await keep([later])
+    localStorage.setItem(KEY, '{"v":2,"takes":[{"id":"b"}]}')
+    const said = failures()
+    const on = store()
+    await on.open()
+    expect(shown(on)).toEqual([])
+    expect(said).toHaveLength(1)
+    expect(await audio.ids()).toEqual(["b"])
   })
 })

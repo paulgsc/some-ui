@@ -637,4 +637,23 @@ describe("the desks' start (KS1)", () => {
       ["a", "earlier"],
     ])
   })
+
+  it("lists a take again from a list moved aside for a row an older build couldn't read, waiting or not as it was (#4416)", async () => {
+    const shelf = memoryShelf()
+    for (const id of ["a", "b"]) await shelf.put(id, new Blob([id]))
+    const waits = { ...row("b", 2), waits: true }
+    localStorage.setItem(
+      "behind:unreadable:1",
+      JSON.stringify([waits, row("a", 1)])
+    )
+    localStorage.setItem("behind", "[]")
+    for (const _start of [1, 2, 3]) {
+      const desk = page(shelf)
+      desk.sweep()
+      await pass()
+      // One waiting for its Send isn't offered to home.
+      expect(desk.kept()).toEqual([row("a", 1)])
+      expect(desk.keptOn("card", 2)).toBe("b")
+    }
+  })
 })

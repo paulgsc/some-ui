@@ -247,6 +247,24 @@ describe("a spoken reflection said just before the app is killed, or on a full p
     }
   )
 
+  it("is back from a list moved aside for a row an older build couldn't read (#4416)", async () => {
+    const id = await say("v1")
+    // Listed, its entry is gone; then the list is moved aside, and begun again.
+    await start()
+    const said = reflections.getSnapshot().kept
+    expect(await shelf.unlisted()).toEqual([])
+    const whole = localStorage.getItem(KEY) ?? ""
+    localStorage.setItem(`${KEY}:unreadable:1`, whole)
+    for (const saved of ["[]", undefined, undefined]) {
+      await start(saved)
+      expect(reflections.getSnapshot().kept).toEqual(said)
+    }
+    expect(phone.letGoReflections([id])).toBe(true)
+    await pass()
+    await start()
+    expect(rows()).toEqual([["v1", "earlier"]])
+  })
+
   it("stays gone once let go", async () => {
     const saved = localStorage.getItem(KEY)
     const id = await say("v1")

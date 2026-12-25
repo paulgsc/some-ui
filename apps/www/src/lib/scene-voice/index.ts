@@ -171,12 +171,15 @@ export async function letGoDeletedScene(
   deleted: ReadonlySet<string>
 ): Promise<boolean> {
   if (!(await leaving.read())) return false
-  return phoneSceneVoice().remove(
+  const isGone = phoneSceneVoice().remove(
     notes
       .read()
       .map(({ id }) => id)
       .filter((id) => deleted.has(id))
   )
+  // Then the audio of one no note this build can read names (#4416).
+  if (isGone) await leaving.letGoDeleted(deleted)
+  return isGone
 }
 
 /**

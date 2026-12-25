@@ -429,6 +429,12 @@ it("KS1: finds a note said again before the app was killed, and keeps one said o
     expect(await shelf.ids()).toEqual(["a", "b"])
   })
 
+  // And one whose note this build can't read, which no list here names (#4416).
+  await shelf.put("unread", new Blob(["u"]))
+  expect(await last.letGoDeletedScene(new Set(["unread"]))).toBe(true)
+  expect(await shelf.get("unread")).toBeNull()
+  await shelf.remove((await shelf.ids()).filter((id) => id.endsWith(":unread")))
+
   // Deleted too while the mark that its sound left is being written.
   const { put } = shelf
   const writes: Array<() => void> = []
@@ -440,8 +446,12 @@ it("KS1: finds a note said again before the app was killed, and keeps one said o
   await vi.waitFor(() => {
     expect(writes).toHaveLength(1)
   })
-  expect(await last.letGoDeletedScene(new Set(["b"]))).toBe(true)
+  const deleting = last.letGoDeletedScene(new Set(["b"]))
+  await vi.waitFor(() => {
+    expect(read(last)).toEqual([["a", "earlier"]])
+  })
   writes[0]?.()
+  expect(await deleting).toBe(true)
   await vi.waitFor(async () => {
     expect(await shelf.ids()).toEqual(["a"])
   })
