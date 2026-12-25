@@ -364,13 +364,28 @@ export type AgentExportResult = ShareResult & {
   }
 }
 
-/** The person says these arrived: their sessions read as shared. */
+/**
+ * The person says these arrived: each session whose every reflection in view
+ * is among them reads as shared (SHL1). One that went without a recording, or
+ * was added to since, doesn't: the mark is the session's, and would say the
+ * one left out went too. One home deleted for good has none to go, and holds
+ * no session back.
+ */
 export function handOff(ids: ReadonlyArray<string>, at = new Date()): void {
   const sent = new Set(ids)
-  const sessionIds = reflections
-    .getSnapshot()
-    .kept.filter((r) => sent.has(r.id))
-    .map((r) => r.sessionId)
+  const kept = reflections.getSnapshot().kept.filter(inView)
+  const heldBack = new Set(
+    kept
+      .filter(
+        ({ id, body }) =>
+          !sent.has(id) &&
+          (body.kind !== "voice" || body.deletedAt === undefined)
+      )
+      .map(({ sessionId }) => sessionId)
+  )
+  const sessionIds = kept
+    .filter(({ id, sessionId }) => sent.has(id) && !heldBack.has(sessionId))
+    .map(({ sessionId }) => sessionId)
   if (sessionIds.length > 0) reflections.markShared(sessionIds, at)
 }
 

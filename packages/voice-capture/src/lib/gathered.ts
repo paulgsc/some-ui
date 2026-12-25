@@ -3,15 +3,17 @@
  *
  * - _Claim:_ in the study export and Studio's share, a recording listed goes
  *   with its audio, this phone's or home's, or is counted (`missing`) and
- *   said on the screen as the sheet opens, and never counts as one that went.
- *   One deleted for good goes in the list alone, and is neither.
+ *   said on the screen as the sheet opens, and never counts as one that went,
+ *   nor its session as shared. One deleted for good goes in the list alone,
+ *   and is neither.
  * - _Family:_ each store shared from (reflections, soundbites, the grammar
  *   lens's takes, LeetType's, Studio's projects) × where the audio is when it
  *   is read (here, gone before the list was read, gone between the list and
  *   the shelf, unreadable, deleted) × home's answer (given, no sound, none)
  *   × how the share ends (shared, put away, let go of once its sheet is open,
  *   never heard back from; let go of before its sheet, or its files not
- *   written, where no copy went and nothing is said).
+ *   written, where no copy went and nothing is said) × what else its session
+ *   holds (all of it went, some was left out, added since, deleted).
  * - _Proof:_ `__tests__/gathered.test.ts` (home's answers), and each share's
  *   own: www's `lib/agent-export/index.test.ts` and
  *   `lib/journal-share/index.test.ts`, soundbites'
