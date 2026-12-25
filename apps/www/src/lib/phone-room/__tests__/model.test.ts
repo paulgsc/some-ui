@@ -6,31 +6,35 @@
 import { measured } from "@some-ui/shared"
 import { describe, expect, it } from "vitest"
 
+import { read, WORD } from "@/lib/my-data/__tests__/places"
 import { RECORDINGS, recordsOf, roomOf } from "@/lib/my-data/collection"
-import type { HomeReading, PhoneNote, PhoneRead } from "@/lib/my-data/model"
+import type { HomeReading, PhoneNote } from "@/lib/my-data/model"
 import { kindOf } from "@/lib/my-data/model"
-import { breakdownOf, viewOf } from "@/lib/phone-room/model"
+import type { PlaceHere } from "@/lib/phone-room/model"
+import { breakdownOf, PLACES_HERE, viewOf } from "@/lib/phone-room/model"
 
 const note = (
   id: string,
   of: PhoneNote["of"],
   bytes: number,
-  place: PhoneNote["place"]
-): PhoneNote => ({ id, of, at: "2026-12-15T09:00:00.000Z", bytes, place })
+  word: keyof typeof WORD
+): PhoneNote => ({
+  id,
+  of,
+  at: "2026-12-15T09:00:00.000Z",
+  bytes,
+  word: WORD[word],
+  keeps: "leaving",
+})
 
 const USE = { databaseBytes: 3000, webViewBytes: 10_000, quotaBytes: 25_000 }
-
-const read = (
-  notes: ReadonlyArray<PhoneNote>,
-  unread: PhoneRead["unread"] = []
-): PhoneRead => ({ notes, unread })
 
 describe("breakdownOf", () => {
   it("adds up to the figure: database, each kind, and the rest", () => {
     const b = breakdownOf(
       USE,
       read([
-        note("a", "lens", 1000, "home"),
+        note("a", "lens", 1000, "has"),
         note("b", "lens", 2000, "phone"),
         note("c", "game", 4000, "going"),
       ])
@@ -43,12 +47,11 @@ describe("breakdownOf", () => {
     expect(b.kinds[1]).toEqual({
       of: "lens",
       parts: {
-        unknown: { bytes: 0, count: 0 },
+        checking: { bytes: 0, count: 0 },
         phone: { bytes: 2000, count: 1 },
-        refused: { bytes: 0, count: 0 },
-        going: { bytes: 0, count: 0 },
-        home: { bytes: 1000, count: 1 },
+        both: { bytes: 1000, count: 1 },
       },
+      refused: 0,
       bytes: 3000,
     })
   })
@@ -71,7 +74,7 @@ it("keeps what this phone can't place yet apart, and names stores not counted", 
     USE,
     read(
       [
-        note("a", "lens", 300, "unknown"),
+        note("a", "lens", 300, "unread"),
         note("b", "lens", 200, "going"),
         note("c", "lens", 50, "refused"),
       ],
@@ -81,13 +84,12 @@ it("keeps what this phone can't place yet apart, and names stores not counted", 
   expect(b.kinds[0]).toEqual({
     of: "lens",
     parts: {
-      unknown: { bytes: 300, count: 1 },
-      phone: { bytes: 0, count: 0 },
-      // One home wouldn't take is its own count, not "only here" (#3975).
-      refused: { bytes: 50, count: 1 },
-      going: { bytes: 200, count: 1 },
-      home: { bytes: 0, count: 0 },
+      checking: { bytes: 300, count: 1 },
+      phone: { bytes: 250, count: 2 },
+      both: { bytes: 0, count: 0 },
     },
+    // One home wouldn't take is said among them (#3975).
+    refused: 1,
     bytes: 550,
   })
   expect(b.uncounted).toEqual(["studio"])
@@ -98,10 +100,10 @@ describe("each number and the list it opens (EDGES, C2790)", () => {
     note("lone", "lens", 300, "phone"),
     note("going", "lens", 200, "going"),
     note("refused", "lens", 50, "refused"),
-    note("both", "lens", 1000, "home"),
+    note("both", "lens", 1000, "has"),
     // Home let its recording go; the copy here still takes its room.
-    note("went", "lens", 400, "home"),
-    note("other", "game", 70, "home"),
+    note("went", "lens", 400, "has"),
+    note("other", "game", 70, "has"),
   ]
   const homes = (ids: ReadonlyArray<string>, count: number): HomeReading => ({
     kind: "read",
@@ -142,9 +144,9 @@ describe("each number and the list it opens (EDGES, C2790)", () => {
       ({ of }) => of === "lens"
     )
     if (lens === undefined) throw new Error("no lens takes")
-    const list = kindOf("lens", "lens", home, NOTES, new Date())
+    const list = kindOf("lens", "lens", home, read(NOTES), new Date())
     const said = (
-      place: PhoneNote["place"] | null
+      place: PlaceHere | null
     ): { bytes: number; count: number } => {
       const view = viewOf("lens", place)
       const records = recordsOf(RECORDINGS, list, view)
@@ -153,7 +155,7 @@ describe("each number and the list it opens (EDGES, C2790)", () => {
         count: records.length,
       }
     }
-    for (const place of ["phone", "going", "refused", "home"] as const)
+    for (const place of PLACES_HERE)
       expect(said(place)).toEqual(lens.parts[place])
     expect(said(null)).toEqual({ bytes: lens.bytes, count: 5 })
   })

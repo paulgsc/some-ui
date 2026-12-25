@@ -3,9 +3,8 @@
  * home didn't take, read outside React for the phone's report
  * (`./running`, #4345). One reader for each kind the phone keeps its own of,
  * by a total map, so a new kind says how it is counted before it compiles.
- * Each asks what the lane that sends it asks (`xToSend`, a lane's counts),
- * but counts what waits for a newer home too, which a lane leaves out until
- * home serves this build, and leaves out a refused recording that is gone.
+ * Each asks what the lane that sends it asks (`xToSend`, a lane's counts), but
+ * leaves out a refused recording that is gone.
  *
  * A kind whose store says it can't be read whole just now (its screens
  * haven't handed it in, it won't open, it hangs) is said uncounted, never as
@@ -27,8 +26,10 @@ import {
 
 import { clockRecords } from "@/lib/clock/records"
 import { ideaKeeping } from "@/lib/idea-keeping"
+import { interviewsToGo } from "@/lib/interview-week"
 import { interviewGoing } from "@/lib/interview-week/home"
 import { phoneJobs } from "@/lib/jobs"
+import { filesCounts } from "@/lib/jobs/files"
 import { homeOutbox } from "@/lib/jobs/sent"
 import { leetypeNotes } from "@/lib/leetype-takes"
 import { orNull } from "@/lib/phone-running/bounded"
@@ -50,7 +51,7 @@ import { appEventsCounts } from "./app-events"
 import { clockCounts } from "./clock"
 import { episodeNotesWaiting } from "./episode-notes"
 import {
-  koreanGoing,
+  koreanWaiting,
   lensGoing,
   logGoing,
   promptsGoing,
@@ -60,14 +61,20 @@ import {
 } from "./going"
 import { ideasWaiting } from "./ideas"
 import { interviewCounts } from "./interview"
+import { jobsFiles } from "./jobs"
 import type { Pairing } from "./model"
 import { notesOf, notesToSend } from "./notes"
 import { heldNow } from "./rust-kept"
-import { spansWaiting, spansRefused } from "./rust-spans"
+import { spansCounts } from "./rust-spans"
 import type { Sent } from "./sent"
 import { readSent, sessionsToSend, shelfToSend } from "./sent"
+import {
+  sessionNotesOf,
+  sessionNotesRefused,
+  sessionNotesToSend,
+} from "./session-notes"
 import { removalsWaiting } from "./shelf-removals"
-import { videoAnswers, videosKnown, videosWaiting } from "./videos"
+import { videosCounts, videosKnown } from "./videos"
 import { notCopied, sendable } from "./voice"
 import { candidates, listedNow } from "./voice-candidates"
 import { copyPasses } from "./voice-copy"
@@ -111,9 +118,10 @@ const COUNTS: Readonly<
   clock: ({ pairing }) => clockCounts(clockRecords(), pairing),
   jobs: () => {
     const { state } = phoneJobs().getSnapshot()
+    const files = filesCounts(state, jobsFiles())
     return {
-      waiting: homeOutbox(state).length,
-      refused: state.home.refused.length,
+      waiting: homeOutbox(state).length + files.waiting,
+      refused: state.home.refused.length + files.refused,
     }
   },
   aph: () => aphOnPhone() ?? UNREAD,
@@ -126,30 +134,23 @@ const COUNTS: Readonly<
     return { waiting, refused: refused.size }
   },
   studioVideos: ({ storage, pairing }) => ({
-    waiting: videosWaiting(storage, pairing),
-    refused: Object.values(videoAnswers(storage, pairing)).filter(
-      ({ kind }) => kind === "refused"
-    ).length,
+    ...videosCounts(storage, pairing),
     ...(videosKnown() ? {} : { partly: true }),
   }),
   appEvents: ({ pairing }) => appEventsCounts(pairing),
   rustRounds: () => roundsCounts(phoneRounds().held()),
-  workSpans: ({ storage, pairing }) => {
-    if (workSpans(storage).list() === null) return UNREAD
-    const waiting = new Set(spansWaiting(storage, pairing))
-    return {
-      waiting: waiting.size,
-      // One another version of home refused goes again: it waits.
-      refused: spansRefused(storage, pairing).filter((id) => !waiting.has(id))
-        .length,
-    }
-  },
+  workSpans: ({ storage, pairing }) =>
+    workSpans(storage).list() === null ? UNREAD : spansCounts(storage, pairing),
   rustWeekSends: (at) =>
     weeksSent(at.storage).list() === null
       ? UNREAD
       : { waiting: rustKept("rustWeeks", at) },
   interviewWeekSends: ({ storage, sent }) => ({
-    waiting: interviewCounts(interviewGoing(storage, Date.now()), sent).waiting,
+    waiting: interviewCounts(
+      interviewGoing(storage, Date.now()),
+      sent,
+      interviewsToGo()
+    ).waiting,
   }),
   practiceSessions: async ({ phone, sent }) => ({
     waiting: sessionsToSend((await phone()).local, sent).length,
@@ -165,7 +166,8 @@ const COUNTS: Readonly<
   },
   korean: async ({ pairing, storage }) => {
     const parts = await Promise.all([
-      koreanGoing(pairing.id, storage),
+      // Not `koreanGoing`: a pace a run still holds back waits as well.
+      koreanWaiting(pairing.id, storage),
       lensGoing(pairing.id, storage),
     ])
     return {
@@ -196,6 +198,13 @@ const COUNTS: Readonly<
       promptsGoing(at.pairing.id, at.storage).length + rustKept("prompts", at),
     ...(roundAsks(at.storage).readable() ? {} : { partly: true }),
   }),
+  sessionNotes: async ({ phone, sent }) => {
+    const notes = sessionNotesOf((await phone()).local)
+    return {
+      waiting: sessionNotesToSend(notes, sent).length,
+      refused: sessionNotesRefused(notes, sent).length,
+    }
+  },
   studyNotes: async ({ sent }) => {
     const kept = soundbiteKeeping()
     const bites = kept === null ? null : await kept.store.list()
@@ -224,7 +233,7 @@ function voiceCounts(): ReadonlyMap<VoiceOf, Counted> {
     return found
   }
   for (const note of waiting) of(note.of).waiting += 1
-  for (const { note } of notCopied(copyPasses.getSnapshot().gone, true)) {
+  for (const { note } of notCopied(copyPasses.getSnapshot().gone)) {
     of(note.of).waiting += 1
   }
   // A refusal an earlier build kept names no note: what it was said for is

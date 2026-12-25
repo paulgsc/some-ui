@@ -57,7 +57,7 @@ describe("finishWork", () => {
         note: "Applied, by email",
       },
     ]
-    expect(finishWork({ mail, decisions: [] })).toEqual(
+    expect(finishWork({ mail, recorded: [] })).toEqual(
       [...mail.map((e) => e.id)].sort()
     )
   })
@@ -90,7 +90,7 @@ describe("finishWork", () => {
       },
     ]
     expect(
-      finishWork({ mail, decisions: [withdrawn("mail-r", "mail-v", "mail-n")] })
+      finishWork({ mail, recorded: [withdrawn("mail-r", "mail-v", "mail-n")] })
     ).toEqual([])
   })
 
@@ -108,16 +108,16 @@ describe("finishWork", () => {
       note: "Applied, by email",
     }
     expect(
-      finishWork({ mail: [applied], decisions: [withdrawn("mail-a")] })
+      finishWork({ mail: [applied], recorded: [withdrawn("mail-a")] })
     ).toEqual(["mail-a"])
   })
 })
 
-// JM1: an empty decisions/ in place of step 2's files drops my withdrawals.
+// JM1: a misnamed folder never reads as an empty one.
 describe("missingFolderProblem", () => {
   it("says to copy the folder's files before making it empty", () => {
-    expect(missingFolderProblem("/run/finish/decisions")).toBe(
-      "/run/finish/decisions is missing: copy into it the files step 2 fetched for it (MAIL.md step 7), and create it empty only when step 2 fetched none"
+    expect(missingFolderProblem("/run/finish/outcome")).toBe(
+      "/run/finish/outcome is missing: copy into it the files step 2 fetched for it (MAIL.md step 7), and create it empty only when step 2 fetched none"
     )
   })
 })

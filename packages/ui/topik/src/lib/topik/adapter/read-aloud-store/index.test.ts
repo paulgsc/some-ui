@@ -93,12 +93,18 @@ describe("the read-aloud store", () => {
     })
   })
 
-  it("prunes the pace book to the vocabulary (Rem. 7.5)", () => {
+  it("starts over the pace of a word the vocabulary dropped (Rem. 7.5)", () => {
     const store = createReadAloudStore(memoryStorage())
     store.savePace("juda", { factor: 1, seen: 1 })
     store.savePace("gone", { factor: 1, seen: 1 })
     store.prunePaces(["juda", "jan"])
-    expect(store.paces()).toEqual({ juda: { factor: 1, seen: 1 } })
+    expect(store.paces()).toEqual({
+      juda: { factor: 1, seen: 1 },
+      gone: { factor: 1, seen: 0, again: 1 },
+    })
+    // A drill begun before then doesn't bring it back.
+    store.savePace("gone", { factor: 1.2, seen: 2 })
+    expect(store.paces()["gone"]).toEqual({ factor: 1, seen: 0, again: 1 })
   })
 
   it("counts reps and sets into the practice record (Def. 6.6)", () => {
@@ -271,10 +277,14 @@ describe("the read-aloud store", () => {
     )
     expect(createReadAloudStore(storage).saveTally(tally)).toBe(true)
     expect(createReadAloudStore(storage).tally()).toEqual(tally)
-    expect(createReadAloudStore(storage).saveTally({})).toBe(true)
+    const cleared = "2026-10-20T10:00:00.000Z"
+    expect(createReadAloudStore(storage).clearTally(cleared)).toBe(true)
     expect(createReadAloudStore(storage).tally()).toEqual({})
+    // A screen still holding the rows doesn't bring them back.
+    expect(createReadAloudStore(storage).tally(tally)).toEqual({})
     for (const gone of [null, refusing]) {
       expect(createReadAloudStore(gone).saveTally(tally)).toBe(false)
+      expect(createReadAloudStore(gone).clearTally(cleared)).toBe(false)
     }
   })
 

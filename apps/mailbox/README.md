@@ -6,7 +6,7 @@ other files. For the Jobs wing: the daily **digest** (`brief`), the phone's **de
 (`scene`) and **dramas** (`drama`), which home serves to the phone, and a **run record** for
 each of the routine's runs (`run`): what it found and added, so the phone can say when the
 routine last ran and whether it brought anything new. Home leaves it which of those lessons the
-phone opened (`opened`), names only, so it keeps three ready. For LeetType: the **session
+phones opened (`opened`), names only, so it keeps three ready. For LeetType: the **session
 files** a routine writes (`leetype`), which home serves to the phone, and
 each finished session's **log** as home holds it (`leetype-log`), so a routine can read how the
 sessions went. For voice notes: what home heard in each one (`transcript`), text only, so the
@@ -350,10 +350,12 @@ role, and it is the owner's call, so it is not built.
   `adapter/routine-runs`) or the jobs routine's (`{"postings","scouts","decisions"}`, its
   `added` today's `brief`; `@some-ui/job-desk`'s `JobsRunSchema`, `ROUTINE.md` §9). The
   reflections routine's also carries `"voice":{"waiting","missed","unread"}`, what became of the
-  voice notes in what it found (topik's `ROUTINE.md`, step 12). Each reader
+  voice notes in what it found, and `"spoken":{"answered","left"}`, what became of the reflections
+  with nothing written (topik's `ROUTINE.md`, step 12). Each reader
   leaves out the other routine's runs. **An opened
   filing** is `{"schema":"some-ui.routine-opened/1","opened":["scene/<name>","drama/<name>"],
-  "at"}`: every listed lesson the phone had opened when it filed, as home builds it
+  "at"}`: every lesson the phone had opened when it filed, and those the owner's other phones had, of
+  the last 30 days' lessons, as home joins what each phone tells it
   (paulgsc/server `PUT /routine/opened`). **A LeetType session** is
   `{"schema":"some-ui.leetype-session/1","file":<the session file, as the phone's session-file
   check takes it>}`: the file itself has no `schema` key, so it travels wrapped. **A LeetType
@@ -435,7 +437,8 @@ role, and it is the owner's call, so it is not built.
   holds each entry to exactly those keys, each id, name and posting's part to its shape (a part
   is one line of at most 300 characters, and a fingerprint is three of them) and every other word to a closed set, so the only text one takes is a posting's company, title and place, and no key in it is for a note, a reason or a debrief of mine (it reads the parsed body, so a key given twice counts by its last value; home writes each once). A home from before it sends an index without `applications`,
   which the Worker takes.
-  `packages/job-desk/ROUTINE.md` says how the routine reads it. The Worker holds it to a `day`
+  `packages/job-desk/ROUTINE.md` says how the morning run reads it, `packages/job-desk/MAIL.md`
+  how the mail pass does, and the interview week's daily run reads its `applications`. The Worker holds it to a `day`
   that is a calendar day (`YYYY-MM-DD`, and `2026-02-30` is not one), a `validThrough` that is
   a calendar day no earlier than `day` or `null`, an `asOf` that is an instant or `null`,
   `from`, `queue` and `new` objects, and `skipped`, `notes` and `picked` lists. Nothing in it
@@ -453,8 +456,9 @@ role, and it is the owner's call, so it is not built.
   form (`[{"id","lemma"}]`); `recent`, the latest three scenes, newest first
   (`[{"name","answers","title","level","genre"}]`); `unopened`, how many of the routine's
   lessons wait unopened and which, and the list of opened lessons it went by
-  (`{"count","lessons","opened"}`); `reflections`, each group of written reflections no scene
-  answers, newest first, with its notes
+  (`{"count","lessons","opened"}`); `reflections`, each group of reflections, written, spoken or both, no scene
+  answers, newest first, with its notes (one with nothing written has `reflections` empty, and is
+  listed once home heard words in one of them; paulgsc/some-ui#4415)
   (`[{"base","session","day","reflections","newestAt","settled","notes":[{"note","transcript"}],"voice":{"state","since","until"}}]`);
   and `prompts`, each drama prompt no drama answers, oldest first
   (`[{"name","prompt","notes":[{"file","note","transcript"}],"voice":{…}}]`).

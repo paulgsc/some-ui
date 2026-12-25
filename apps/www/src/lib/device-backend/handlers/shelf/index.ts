@@ -24,7 +24,7 @@ import type { SqlDriver, SqlRow } from "@/lib/device-backend/sql"
 import { one, text } from "@/lib/device-backend/sql"
 import { budgetedAnswer } from "@/lib/device-backend/storage"
 
-const SHELF_CAP = 20
+export const SHELF_CAP = 20
 const SHELF_BODY_CEILING = 262_144
 
 const ACTIVITIES = ["topik", "leetype"]

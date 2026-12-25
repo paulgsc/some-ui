@@ -7,8 +7,8 @@
  * names each), held by their tests; the order is `lib/status-board`'s.
  */
 import type * as ReactRouterModule from "@tanstack/react-router"
-import { cleanup, render, screen, within } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { render, screen, within } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
 
 import { EMPTY } from "@/lib/jobs/model"
 import { journey } from "@/lib/journey"
@@ -99,8 +99,6 @@ vi.mock(
     return withPlainLink(await importOriginal<typeof ReactRouterModule>())
   }
 )
-
-afterEach(cleanup)
 
 const lane = (
   id: string,

@@ -111,8 +111,9 @@ vi.mock("@/lib/home-link/credential", () => ({
   },
 }))
 vi.mock("@/lib/home-link/going", () => ({
+  shelfOnPhone: (): Promise<unknown> => Promise.resolve({}),
   readPhone: (): Promise<unknown> =>
-    Promise.resolve({ local: [SESSION], kept: [] }),
+    Promise.resolve({ local: [SESSION], kept: [], cached: [] }),
   logGoing: (): Promise<Array<never>> => Promise.resolve([]),
   studioGoing: (): Promise<unknown> =>
     Promise.resolve({ sittings: [], reports: [] }),
@@ -126,6 +127,8 @@ vi.mock("@/lib/home-link/going", () => ({
     Promise.resolve({ going: [], onPhone: () => true }),
   koreanGoing: (): Promise<unknown> =>
     Promise.resolve({ going: [], onPhone: () => true }),
+  koreanWaiting: (): Promise<unknown> =>
+    Promise.resolve({ going: [], onPhone: () => true }),
 }))
 vi.mock("@/lib/jobs", () => ({
   phoneJobs: (): unknown => ({
@@ -133,6 +136,7 @@ vi.mock("@/lib/jobs", () => ({
     subscribe: () => () => undefined,
     keeping: {
       state: () => home.jobs.snapshot?.state,
+      outgoing: () => null,
       answered: (): void => undefined,
       merged: (): boolean => false,
     },
@@ -249,7 +253,7 @@ describe("Practice's sharing mark", () => {
     await act(() => Promise.resolve())
     expect(home.sent).toEqual([])
     fireEvent.click(mark())
-    expect(screen.getAllByText("Only on this phone")).toHaveLength(4)
+    expect(screen.getAllByText("Only on this phone")).toHaveLength(6)
     expect(
       screen.getAllByText(/Pair this phone with home in Settings/).length
     ).toBeGreaterThan(0)
@@ -475,6 +479,7 @@ function aphStore(
     outbox: () => null,
     sent: () => undefined,
     pulled: () => false,
+    homeIs: () => undefined,
     exchanges: () => 0,
     save: () => null,
     review: () => false,
@@ -657,13 +662,14 @@ describe("a pull (PULL3)", () => {
     await mount()
     await waitFor(() => expect(howOf(mark())).toBe("failed"))
     // The watch's first runs, each step one request home fails, are over.
-    await waitFor(() => expect(new Set(sentSince(0)).size).toBe(5))
+    await waitFor(() => expect(new Set(sentSince(0)).size).toBe(6))
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     const before = home.sent.length
     const { PULL_HOME } = await import("@/lib/home-link/words")
     expect(await pull()).toEqual([PULL_HOME.what])
     // One run each, and each step of it asked once, however the one before it
-    // failed (STEP1): Practice's sessions; the Jobs record, its runs and its
+    // failed (STEP1): Practice's sessions, then home's paces and
+    // tally of read aloud (KPT1); the Jobs record, its runs and its
     // briefs, then the interview weeks; Rust Rounds' rounds, then its weeks.
     const asked = home.sent
       .slice(before)
@@ -671,6 +677,8 @@ describe("a pull (PULL3)", () => {
       .filter((path) => path !== "/compat" && !path.startsWith("/phone/"))
     expect(asked[0]).toMatch(/^\/sessions\//)
     expect(asked.slice(1)).toEqual([
+      "/korean/pace",
+      "/korean/tally",
       "/jobs",
       "/jobs/runs",
       "/jobs/briefs",

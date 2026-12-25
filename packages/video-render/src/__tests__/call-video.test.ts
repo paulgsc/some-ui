@@ -32,6 +32,7 @@ import {
 } from "@video-render/call"
 import type { CallWeek } from "@video-render/call"
 import { nodePorts, readSeries } from "@video-render/node"
+import { OCT_30_WEEK, PINNED_LIMIT_MS, readPinned } from "@video-render/pinned"
 import { render } from "@video-render/render"
 import type { BurnInRequest, Compositions, Ports } from "@video-render/render"
 import type { Series } from "@video-render/series"
@@ -56,25 +57,17 @@ const NOISE = 8
 const TAKES_MS = [300, 2_100, 900, 600] as const
 const takeMs = (i: number): number => TAKES_MS[i % TAKES_MS.length] ?? 600
 
-const OCT_30 =
-  "https://raw.githubusercontent.com/paulgsc/testing/aecb9131591e1ee443f34caff32ae564af569844/call/2026-10-30.json"
-
 let root = ""
 let oct30: CallWeek | null = null
 
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "call-video-"))
-  try {
-    const response = await fetch(OCT_30)
-    if (!response.ok) throw new Error(`${OCT_30}: ${String(response.status)}`)
-    const parsed = parseCallWeek(await response.json())
-    if (!parsed.ok) throw new Error(parsed.problems.join("; "))
-    oct30 = parsed.value
-  } catch (error) {
-    // Under CI an unread week is a failure, never a skip that proved nothing.
-    if (process.env["CI"]) throw error
-  }
-}, 60_000)
+  const raw = await readPinned(OCT_30_WEEK)
+  if (raw === null) return
+  const parsed = parseCallWeek(raw)
+  if (!parsed.ok) throw new Error(parsed.problems.join("; "))
+  oct30 = parsed.value
+}, PINNED_LIMIT_MS)
 
 afterAll(async () => {
   if (root) await rm(root, { recursive: true, force: true })

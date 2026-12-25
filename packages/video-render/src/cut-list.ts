@@ -207,6 +207,8 @@ export const BurnInSchema = z.object({
   kind: BurnInKindSchema,
   design: BurnInDesignSchema.optional(),
   params: z.record(z.string(), z.unknown()).default({}),
+  /** How far into its own time a scene's burn-in starts: a card held on from the scene before (C2966). */
+  fromMs: ms.optional(),
 })
 
 /**
@@ -409,6 +411,8 @@ export const ShotSchema = z.object({
   saidBy: z.string().trim().min(1).max(16).optional(),
   /** This scene's voice under a Mixed plan: the point said, or the line read. */
   voice: z.enum(["ad-lib", "read"]).optional(),
+  /** Whether the video's captions draw this scene's words; they do unless it says not (C2965). */
+  captioned: z.boolean().optional(),
   /** When the take starts, after the scene does. */
   voiceInMs: ms.default(200),
   /** This scene's own look, over the video's. */

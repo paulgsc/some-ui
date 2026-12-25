@@ -20,7 +20,9 @@ import {
 } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { Lane } from "@/lib/home-link/lanes"
+import type { Lane, LaneKind } from "@/lib/home-link/lanes"
+import { laneTotals } from "@/lib/home-link/lanes"
+import type { RefusedKind } from "@/lib/home-link/refused-records"
 import type { Sent } from "@/lib/home-link/sent"
 import { NO_STUDIO } from "@/lib/home-link/studio-log"
 
@@ -62,6 +64,11 @@ vi.mock("@/lib/home-link/index", async (actual) => ({
   }),
   pairing: (): unknown => ({ kind: "paired", id: PAIRING }),
   usePairing: (): unknown => ({ kind: "paired", id: PAIRING }),
+  useHomeLink: (): unknown => ({ link: { kind: "paired" } }),
+}))
+vi.mock("@/lib/tenant", async (actual) => ({
+  ...(await actual<object>()),
+  useSessions: (): unknown => ({ data: [] }),
 }))
 vi.mock("@/lib/home-link/lanes", async (actual) => ({
   ...(await actual<object>()),
@@ -153,15 +160,8 @@ function home(takes: boolean): Home {
   }
 }
 
-type Kind =
-  | "shelf"
-  | "ideas"
-  | "episodeNotes"
-  | "videos"
-  | "spans"
-  | "jobs"
-  | "hunches"
-  | "appEvents"
+/** A note around a session is `session-notes.test.ts`'s, and its count `practice.test.ts`'s. */
+type Kind = Exclude<RefusedKind, "sessionNotes">
 
 type Launch = {
   readonly practice: Lane
@@ -277,6 +277,7 @@ async function launch(): Promise<Launch> {
     letGoHeldTakes: () => Promise.resolve(0),
     letGoDeletedTakes: () => Promise.resolve(0),
     letGo: () => null,
+    keeps: () => undefined,
     atHome: (): void => undefined,
     waitingIds: () => [],
     letGoOnDrive: () => Promise.resolve(0),
@@ -304,6 +305,7 @@ async function launch(): Promise<Launch> {
         Promise.resolve({
           local: [],
           kept: going.kept,
+          cached: [],
         }),
       logGoing: () => Promise.resolve([]),
       studioGoing: () => Promise.resolve(NO_STUDIO),
@@ -311,6 +313,8 @@ async function launch(): Promise<Launch> {
       letGoHeld: () => undefined,
       promptsGoing: () => [],
       letGoHeldPrompts: () => undefined,
+      sessionNotesGoing: () => ({ going: [], onPhone: () => true }),
+      letGoHeldSessionNotes: () => undefined,
       hunchesGoing: () => (going.hunches ? shop.hunchOutbox.going() : []),
       hunchesAnswered: shop.hunchOutbox.answered,
       notesGoing: () => Promise.resolve({ going: [], onPhone: () => true }),
@@ -781,6 +785,69 @@ describe("RFA1: the notes of how the app was used", () => {
       [2, 0],
       [2, 0],
     ])
+  })
+})
+
+/** The row of its lane's sheet each kind home can refuse is counted on. */
+const ROW = {
+  shelf: "shelf",
+  ideas: "ideas",
+  episodeNotes: "episodeNotes",
+  videos: "videos",
+  spans: "workSpans",
+  jobs: "jobs",
+  hunches: "hunches",
+  appEvents: "endings",
+} as const satisfies Record<Kind, LaneKind>
+
+describe.each(KINDS)("WOR1: %s home refused", (kind) => {
+  it("is counted as refused by its lane, which is then not all clear", async () => {
+    const phone = await launch()
+    phone.keepNote()
+    phone.keepSpan(true)
+    phone.keepJobAndHunch()
+    phone.keepEvent("e1")
+    await phone.hear(43)
+    const refused = (): number => {
+      const lane = phone[LANE[kind]]
+      const { result, unmount } = renderHook(() => lane.useCounts())
+      const n = result.current.refused[ROW[kind]] ?? 0
+      unmount()
+      return n
+    }
+    expect(refused()).toBe(0)
+    await phone.send[kind](home(false).send)
+    expect(refused()).toBe(1)
+  })
+})
+
+describe.each(["videos", "spans"] as const)("WOR1: %s", (kind) => {
+  it("are counted by their lane as waiting or as refused, and as waiting again under another version", async () => {
+    const phone = await launch()
+    if (kind === "spans") phone.keepSpan(true)
+    const counts = (): ReadonlyArray<number | undefined> => {
+      const { result, unmount } = renderHook(() =>
+        laneTotals(phone[LANE[kind]].useCounts())
+      )
+      const { waiting, refused, held } = result.current
+      unmount()
+      return [waiting, refused[ROW[kind]], held[ROW[kind]]]
+    }
+    await phone.hear(43)
+    // The videos kept are known once a run has read them.
+    await phone.send[kind](() =>
+      Promise.resolve({ status: 503, body: "" })
+    ).catch(() => undefined)
+    const [waiting] = counts()
+    if (waiting === undefined) throw new Error("not counted")
+    expect(waiting).toBeGreaterThan(0)
+    expect(counts()).toEqual([waiting, 0, 0])
+    await phone.send[kind](home(false).send)
+    expect(counts()).toEqual([waiting - 1, 1, 0])
+    await phone.hear(44)
+    expect(counts()).toEqual([waiting, 0, 0])
+    await phone.send[kind](home(true).send)
+    expect(counts()).toEqual([waiting - 1, 0, 1])
   })
 })
 

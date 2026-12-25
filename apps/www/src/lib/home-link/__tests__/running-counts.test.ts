@@ -5,6 +5,7 @@
  * themselves: what waits, what home didn't take, and what it can't count.
  */
 import { WEEK_SENT_KEY } from "@some-ui/rust-rounds"
+import { renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { biteOf } from "./phone-stores"
@@ -35,15 +36,32 @@ vi.mock("@/lib/home-link/going", async (original): Promise<object> => ({
     if (phone.hangs) return new Promise(() => undefined)
     return phone.opens
       ? Promise.resolve({
-          local: [
-            { id: "s1", status: "completed", updatedAt: "u", createdAt: "c" },
-            { id: "s2", status: "draft", updatedAt: "u", createdAt: "c" },
-          ],
-          kept: [{ activity: "topik", key: "k", body: "{}" }],
+          local: SESSIONS,
+          kept: [SHELVED],
         })
       : Promise.reject(new Error("won't open"))
   },
 }))
+
+/** A kept shelf item, and two sessions, one finished. */
+const SHELVED = { activity: "topik", key: "k", body: "{}", savedAt: "t" }
+const SESSIONS = [
+  { id: "s1", status: "completed", updatedAt: "u", createdAt: "c" },
+  { id: "s2", status: "draft", updatedAt: "u", createdAt: "c" },
+]
+const SCOUTED = {
+  type: "scout",
+  voice: [],
+  scout: {
+    id: "scout-1",
+    track: "adjacent",
+    family: "data",
+    postingText: null,
+    url: "https://jobs.example/1",
+    title: "Software engineer",
+    why: "Close to home",
+  },
+} as const
 
 const PAIRED = { kind: "paired", id: "p" } as const
 
@@ -149,6 +167,39 @@ describe("what waits on this phone, by kind", () => {
     )
   })
 
+  it("counts a sentence a run holds back until home's are read, and never as none where it can't be read", async () => {
+    localStorage.setItem(
+      "topik:read-aloud-tally",
+      JSON.stringify({
+        version: 1,
+        rows: {
+          "s:1": {
+            first: "2026-12-20T09:00:00.000Z",
+            last: "2026-12-21T09:00:00.000Z",
+            shown: 4,
+            read: 2,
+          },
+        },
+      })
+    )
+    const { runningCounts } = await import("@/lib/home-link/running-counts")
+    const { koreanGoing } = await import("@/lib/home-link/going")
+    // Home hasn't been read, as after it failed to answer: nothing is sent.
+    expect((await koreanGoing("p", localStorage)).going).toEqual([])
+    const held = await runningCounts(PAIRED)
+    expect(held.waiting.korean).toBe(1)
+    expect(held.uncounted).not.toContain("korean")
+    vi.doMock("@some-ui/topik", () => {
+      throw new Error("won't load")
+    })
+    try {
+      expect((await koreanGoing("p", localStorage)).unread).toBe(true)
+      expect((await runningCounts(PAIRED)).uncounted).toContain("korean")
+    } finally {
+      vi.doUnmock("@some-ui/topik")
+    }
+  })
+
   it("counts what waits for home to serve this build", async () => {
     const { roundAsks } = await import("@some-ui/rust-rounds")
     const { runningCounts } = await import("@/lib/home-link/running-counts")
@@ -249,6 +300,58 @@ describe("what waits on this phone, by kind", () => {
     hunchOutbox.answered(new Set(), new Set(["shop/2"]))
     const { waiting, refused } = await runningCounts(PAIRED)
     expect([waiting.hunches, refused.hunches]).toEqual([1, 1])
+  })
+
+  it("counts a file of the Jobs record as waiting once home has its steps, or as refused, as the lane does (WOR1)", async () => {
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { isFile } = await import("@/lib/jobs/files")
+    const { jobsLane } = await import("@/lib/home-link/jobs")
+    const { runningCounts } = await import("@/lib/home-link/running-counts")
+    const jobs = phoneJobs()
+    /** Waiting and refused, by the lane, then by the report. */
+    const counts = async (): Promise<unknown> => {
+      const { result, unmount } = renderHook(() => jobsLane.useCounts())
+      const { waiting, refused } = result.current
+      unmount()
+      const report = await runningCounts(PAIRED)
+      return [
+        [waiting.jobs, refused.jobFiles],
+        [report.waiting.jobs ?? 0, report.refused.jobs ?? 0],
+      ]
+    }
+    jobs.record(SCOUTED)
+    const step = jobs.getSnapshot().state.log[0]?.id ?? ""
+    // The step waits, and its file with it, counted once.
+    expect(await counts()).toEqual([
+      [1, 0],
+      [1, 0],
+    ])
+    jobs.keeping.answered([step], [])
+    expect(await counts()).toEqual([
+      [1, 0],
+      [1, 0],
+    ])
+    // Owed or no more, with no step added, it moves the lane, once for each.
+    const owed = jobsLane.revision()
+    const file = jobs.keeping.outgoing("scouts")
+    if (!isFile(file)) throw new Error("no file")
+    jobs.keeping.fileRefused(file)
+    const aside = jobsLane.revision()
+    expect(aside).not.toBe(owed)
+    jobs.homeIs("44")
+    expect(jobsLane.revision()).toBe(owed)
+    jobs.keeping.fileRefused(file)
+    expect(jobsLane.revision()).toBe(aside)
+    expect(await counts()).toEqual([
+      [0, 1],
+      [0, 1],
+    ])
+    jobs.keeping.filed("scouts", file)
+    // Filing adds two steps of the record, which wait themselves.
+    expect(await counts()).toEqual([
+      [2, 0],
+      [2, 0],
+    ])
   })
 
   it("waits for no store that hangs past its time", async () => {

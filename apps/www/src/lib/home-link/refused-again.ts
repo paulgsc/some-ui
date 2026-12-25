@@ -18,7 +18,7 @@ const rest = movesSignal()
 /** Kept shelf items go again (Practice's lane). */
 export const shelfAgain = shelf.moves
 
-/** Ideas, episode notes, videos, the work tracker's spans or the app events go again. */
+/** Ideas, episode notes, videos, the work tracker's spans, notes around a session or the app events go again. */
 export const refusedAgain = rest.moves
 
 /** Home said it runs `version`. */

@@ -5,8 +5,8 @@
  * counted, and what happens at it; a count that failed says so.
  */
 import { elsewhere } from "@some-ui/shared"
-import { cleanup, render, screen } from "@testing-library/react"
-import { afterEach, expect, it, vi } from "vitest"
+import { render, screen } from "@testing-library/react"
+import { expect, it, vi } from "vitest"
 
 import type * as ReactRouterModule from "@tanstack/react-router"
 
@@ -99,8 +99,6 @@ vi.mock("@/lib/limits", async (actual): Promise<typeof LimitsModule> => {
     rowsOf: (): ReadonlyArray<LimitRow> => rows,
   }
 })
-
-afterEach(cleanup)
 
 it("shows each limit, where it stands, and what happens at it", async () => {
   render(<DeviceLimits concern="phone" />)

@@ -42,7 +42,7 @@ export const CompletionSummary = ({
   const finalElapsedMs = session.finalElapsedMs ?? session.totalDurationMs
   const finishedNaturally = endedInLead(finalElapsedMs, session.totalDurationMs)
   const addedMs = finalElapsedMs - session.totalDurationMs
-  const cutShort = cutShortStop(session.id)
+  const cutShort = cutShortStop(session)
   const phone = hasAudience("apk")
   const reflectionsId = useId()
 

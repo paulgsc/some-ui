@@ -23,10 +23,18 @@ import type { LensEntry } from "@/lib/home-link/lens-record"
 import { lensDigest, lensKey, lensToSend } from "@/lib/home-link/lens-record"
 import { notesOnPhone } from "@/lib/home-link/notes"
 import type { KeyedGoing } from "@/lib/home-link/sent"
-import { digestOf, markOffered, readSent, SENT_KEY } from "@/lib/home-link/sent"
+import {
+  SENT_KEY,
+  digestOf,
+  markOffered,
+  readSent,
+  rememberSent,
+} from "@/lib/home-link/sent"
+import type { SessionNote } from "@/lib/home-link/session-notes"
 import { HomeUnansweredError } from "@/lib/home-link/shelf"
 import type { StudioGoing } from "@/lib/home-link/studio-log"
 import { NO_STUDIO } from "@/lib/home-link/studio-log"
+import type { PathCounts } from "@/lib/session-stop"
 import type { PendingHunch } from "@/lib/shop-home/outbox"
 import type { CopyResult } from "@/lib/tenant/sessions-copy"
 import { SessionNotFoundError } from "@/lib/tenant/sessions-repository"
@@ -96,6 +104,8 @@ function setup(
     letGoHeld?: DrainPorts["letGoHeld"]
     prompts?: DrainPorts["promptsGoing"]
     letGoHeldPrompts?: DrainPorts["letGoHeldPrompts"]
+    sessionNotes?: DrainPorts["sessionNotesGoing"]
+    letGoHeldSessionNotes?: DrainPorts["letGoHeldSessionNotes"]
     hunchesGoing?: DrainPorts["hunchesGoing"]
     hunchesAnswered?: DrainPorts["hunchesAnswered"]
     notes?: DrainPorts["notesGoing"]
@@ -128,6 +138,7 @@ function setup(
       Promise.resolve({
         local: over.local ?? [session("s1", "t1"), session("s2", "t1")],
         kept: over.kept ?? KEPT,
+        cached: [],
       }),
     logGoing: over.log ?? ((): Promise<Array<never>> => Promise.resolve([])),
     studioGoing:
@@ -136,6 +147,11 @@ function setup(
     letGoHeld: over.letGoHeld ?? ((): void => undefined),
     promptsGoing: over.prompts ?? ((): Array<never> => []),
     letGoHeldPrompts: over.letGoHeldPrompts ?? ((): void => undefined),
+    sessionNotesGoing:
+      over.sessionNotes ??
+      ((): KeyedGoing<never> => ({ going: [], onPhone: () => true })),
+    letGoHeldSessionNotes:
+      over.letGoHeldSessionNotes ?? ((): void => undefined),
     hunchesGoing: over.hunchesGoing ?? ((): Array<PendingHunch> => []),
     hunchesAnswered: over.hunchesAnswered ?? ((): void => undefined),
     notesGoing: over.notes ?? nothingGoing,
@@ -169,6 +185,7 @@ describe("the drain", () => {
       Promise.resolve({
         local: [session("s1", "t2"), session("s2", "t1")],
         kept: [KEPT[0], { ...KEPT[1], body: "[1]" }],
+        cached: [],
       })
     await drainHome(send, ports)
     expect(copies.at(-1)).toEqual(["s1"])
@@ -249,6 +266,7 @@ describe("the drain", () => {
       Promise.resolve({
         local: [],
         kept: [{ ...KEPT[0], body: '{"a":2}' }, KEPT[1]],
+        cached: [],
       })
     await drainHome(send, ports)
     expect(puts.at(-1)).toBe("/shelf/topik/a")
@@ -267,6 +285,7 @@ describe("the drain", () => {
       Promise.resolve({
         local: [],
         kept: [{ ...KEPT[0], body: '{"a":2}' }, KEPT[1]],
+        cached: [],
       })
     await drainHome(send, ports)
     const sent = readSent(ports.storage, PAIRING)
@@ -279,7 +298,7 @@ describe("the drain", () => {
     })
     await drainHome(sendAgain, again)
     again.read = (): ReturnType<DrainPorts["read"]> =>
-      Promise.resolve({ local: [], kept: [KEPT[1]] })
+      Promise.resolve({ local: [], kept: [KEPT[1]], cached: [] })
     await drainHome(sendAgain, again)
     expect(readSent(again.storage, PAIRING).refused).toEqual({})
   })
@@ -1034,5 +1053,85 @@ describe("the drain's asks for the next scene (LA18)", () => {
     }
     await expect(drainHome(send, ports)).rejects.toThrow(HomeUnansweredError)
     expect(lets).toEqual([{ [ASK.stamp]: expect.any(String) }])
+  })
+})
+
+describe("the drain's notes around a session (C2927)", () => {
+  const counts = (sessionId: string): PathCounts => ({
+    sessionId,
+    opens: 1,
+    glances: 0,
+    takenBack: 0,
+    pickUps: 0,
+  })
+  const note = (sessionId: string): SessionNote => ({
+    kind: "paths",
+    key: sessionId,
+    as: `as ${sessionId}`,
+    note: counts(sessionId),
+  })
+  const echo = (sessionId: string): HomeAnswer => ({
+    status: 200,
+    body: JSON.stringify({ entry: { body: counts(sessionId) } }),
+  })
+  const LINE: KeyedGoing<SessionNote> = {
+    going: [note("s1"), note("s2")],
+    onPhone: () => true,
+  }
+
+  it("lets go by what home answered in this run alone, however the part ends, given this phone's sessions", async () => {
+    const lets: Array<unknown> = []
+    const local = [session("s1", "t1")]
+    const { ports } = setup({
+      kept: [],
+      local,
+      sessionNotes: () => LINE,
+      letGoHeldSessionNotes: (answers, sessions) => {
+        lets.push([Object.keys(answers), sessions])
+      },
+    })
+    rememberSent(ports.storage, readSent(ports.storage, PAIRING), {
+      sessionNotes: { "paths/earlier": "held" },
+    })
+    let calls = 0
+    const send: HomeCall = () => {
+      calls += 1
+      return calls === 1
+        ? Promise.resolve(echo("s1"))
+        : Promise.reject(noAnswer())
+    }
+    await expect(drainHome(send, ports)).rejects.toThrow(HomeUnansweredError)
+    expect(lets).toEqual([[["paths/s1"], local]])
+  })
+
+  it("forgets what home held of one before sending it again, so an answer lost leaves it waiting", async () => {
+    const { ports, send } = setup({ kept: [], sessionNotes: () => LINE })
+    rememberSent(ports.storage, readSent(ports.storage, PAIRING), {
+      sessionNotes: { "paths/s1": "as it was", "paths/other": "as it is" },
+    })
+    const kept: Array<unknown> = []
+    const lost: HomeCall = (method, path, body) => {
+      if (!path.startsWith("/session-notes/")) return send(method, path, body)
+      kept.push(readSent(ports.storage, PAIRING).sessionNotes)
+      return Promise.reject(noAnswer())
+    }
+    await expect(drainHome(lost, ports)).rejects.toThrow(HomeUnansweredError)
+    expect(kept).toEqual([{ "paths/other": "as it is" }])
+    expect(readSent(ports.storage, PAIRING).sessionNotes).toEqual(kept[0])
+  })
+
+  it("goes on to what follows, and isn't short, when home keeps none yet", async () => {
+    const answered: Array<ReadonlySet<string>> = []
+    const { ports, send, puts } = setup({
+      kept: [],
+      answers: [{ status: 404, body: "" }],
+      sessionNotes: () => LINE,
+      hunchesAnswered: (hunches) => {
+        answered.push(hunches)
+      },
+    })
+    await expect(drainHome(send, ports)).resolves.toEqual({ kind: "synced" })
+    expect(puts).toEqual(["/session-notes/paths/s1"])
+    expect(answered).toHaveLength(1)
   })
 })

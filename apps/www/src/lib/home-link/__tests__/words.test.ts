@@ -151,6 +151,8 @@ describe("each lane's sharing words", () => {
       "Only on this phone",
       "Only on this phone",
       "Only on this phone",
+      "Only on this phone",
+      "Only on this phone",
     ])
   })
 
@@ -219,6 +221,10 @@ describe("each lane's sharing words", () => {
       "1 on home",
       "4 on home",
       "2 on home",
+      // Not counted: the notes around sessions, some of which leave this phone
+      // once home holds them, and the shop's hunches.
+      "Kept on home",
+      "Kept on home",
     ])
     expect(view.rows[1]?.more).toEqual(["Home didn't take 2."])
   })
@@ -281,7 +287,7 @@ describe("each lane's sharing words", () => {
       where: "kept",
       how: "busy",
       word: "Home busy",
-      line: "Home is busy right now. 2 sessions, reflections and asks wait on this phone and go next time.",
+      line: "Home is busy right now. 2 items wait on this phone and go next time.",
     })
     expect(laneView(WORDS.aph, busy).line).toBe(
       "Home is busy right now. 2 changes wait on this phone and go next time."

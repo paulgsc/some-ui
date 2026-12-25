@@ -13,7 +13,6 @@ import { Link } from "@tanstack/react-router"
 
 import { hasAudience } from "@/lib/build-profile"
 import {
-  isCountedAtHome,
   onUntold,
   toldRefused,
   untoldIn,
@@ -31,7 +30,7 @@ export const RefusedNotice = (): JSX.Element | null => {
     <Notice tone="warning" onDismiss={told}>
       {REFUSED.notice(n)}{" "}
       <RecordingsRoute
-        view={{ filter: null, picks: { place: "refused" } }}
+        view={{ filter: "refused" }}
         className="font-medium underline"
       >
         {REFUSED.see(n)}
@@ -47,7 +46,7 @@ export const RefusedRecordsNotice = (): JSX.Element | null => {
   return (
     <Notice tone="warning" onDismiss={toldRefused}>
       {REFUSED_RECORDS.notice(of)}{" "}
-      {hasAudience("apk") && of.some(([kind]) => isCountedAtHome(kind)) && (
+      {hasAudience("apk") && (
         <Link to="/settings/home" className="font-medium underline">
           {REFUSED_RECORDS.see}
         </Link>

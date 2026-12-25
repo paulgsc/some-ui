@@ -18,11 +18,12 @@ import { homeLink, pairing } from "./index"
 import { jobsLane } from "./jobs"
 import { laneRun } from "./lanes"
 import type { Pairing } from "./model"
-import { practiceLane } from "./practice"
+import { practiceLane, sessionsRead, settledNotes } from "./practice"
 import { rustRoundsLane } from "./rust-rounds"
 import { spansRefused } from "./rust-spans"
 import type { Sent } from "./sent"
 import { heldUnder, readSent, rememberSent } from "./sent"
+import { sessionNoteKey, sessionNotesRefused } from "./session-notes"
 import { videoAnswers, videosMoved } from "./videos"
 import { voiceLane } from "./voice"
 
@@ -33,6 +34,7 @@ export type RefusedKind =
   | "videos"
   | "spans"
   | "jobs"
+  | "sessionNotes"
   | "hunches"
   | "appEvents"
 
@@ -43,6 +45,7 @@ const KINDS: ReadonlyArray<RefusedKind> = [
   "videos",
   "spans",
   "jobs",
+  "sessionNotes",
   "hunches",
   "appEvents",
 ]
@@ -104,6 +107,15 @@ function refusedOf(kind: RefusedKind): ReadonlyArray<string> {
       return phoneJobs()
         .keeping.state()
         .home.refused.map(({ id }) => id)
+    }
+    case "sessionNotes": {
+      // Each as it is: one refused, changed and refused again is told again.
+      const sent = heldUnder(storage, under)
+      return sent === null
+        ? []
+        : sessionNotesRefused(settledNotes(sessionsRead()), sent).map(
+            (note) => `${sessionNoteKey(note)} ${note.as}`
+          )
     }
     case "hunches": {
       return hunchOutbox.refused()
@@ -171,10 +183,6 @@ export const untoldIn = (
     const found = key.split(",").find((each) => each.startsWith(`${kind}:`))
     return found === undefined ? [] : [[kind, Number(found.split(":")[1])]]
   })
-
-/** Whether Settings, Home counts what home didn't take of `kind`. */
-export const isCountedAtHome = (kind: RefusedKind): boolean =>
-  kind !== "videos" && kind !== "spans" && kind !== "hunches"
 
 /**
  * How many marks of being told are kept, the newest: at 60 to 150 characters

@@ -129,6 +129,7 @@ function storeOf(kept: boolean): AphStore {
     remove: () => false,
     submit: () => false,
     deleteDraft: () => false,
+    homeIs: () => undefined,
     editSettings: () => false,
   }
 }

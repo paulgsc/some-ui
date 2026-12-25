@@ -351,6 +351,22 @@ describe("a stuck report", () => {
     expect(paces.map((each) => each.pace.seen)).toEqual([4, 5])
   })
 
+  it("keeps that a word started over as it counts on (KPT1)", () => {
+    const host = new Host()
+    host.send({
+      type: "begin-set",
+      at: 0,
+      level: 1,
+      progress: freshSet([JUSEYO]),
+      paces: { juda: { factor: 1, seen: 0, again: 2 } },
+    })
+    host.run()
+    expect(host.of("save-pace").at(-1)?.pace).toMatchObject({
+      seen: 1,
+      again: 2,
+    })
+  })
+
   it("leaves a sentence's pace alone: it has none (Cor. 4.6 (ii))", () => {
     const host = new Host()
     host.begin([ONE_CUP, JUSEYO])

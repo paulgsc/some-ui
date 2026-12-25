@@ -7,8 +7,8 @@
  */
 
 import type { ReactNode } from "react"
-import { cleanup, render, screen } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { render, screen } from "@testing-library/react"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { authority } from "@/lib/authority"
 
@@ -35,10 +35,6 @@ const { AccountUnavailableBanner } =
 beforeEach(() => {
   window.localStorage.clear()
   authority.resetForTests()
-})
-
-afterEach(() => {
-  cleanup()
 })
 
 describe("AccountUnavailableBanner", () => {

@@ -89,7 +89,9 @@ vi.mock("@/lib/home-link/credential", () => ({
   },
 }))
 vi.mock("@/lib/home-link/going", () => ({
-  readPhone: (): Promise<unknown> => Promise.resolve({ local: [], kept: [] }),
+  shelfOnPhone: (): Promise<unknown> => Promise.resolve({}),
+  readPhone: (): Promise<unknown> =>
+    Promise.resolve({ local: [], kept: [], cached: [] }),
   logGoing: (): Promise<Array<never>> => Promise.resolve([]),
   studioGoing: (): Promise<unknown> =>
     Promise.resolve({ sittings: [], reports: [] }),
@@ -102,6 +104,8 @@ vi.mock("@/lib/home-link/going", () => ({
   lensGoing: (): Promise<unknown> =>
     Promise.resolve({ going: [], onPhone: () => true }),
   koreanGoing: (): Promise<unknown> =>
+    Promise.resolve({ going: [], onPhone: () => true }),
+  koreanWaiting: (): Promise<unknown> =>
     Promise.resolve({ going: [], onPhone: () => true }),
 }))
 vi.mock("@/lib/jobs", async () => {
@@ -126,6 +130,7 @@ vi.mock("@/lib/jobs", async () => {
           `${String(home.noticeOffered)}:${String(home.noticeAsking)}`
         ),
       subscribe: () => () => undefined,
+      keeping: { outgoing: () => null },
       wantNotice: (kind: string, on: boolean) =>
         home.wanted.push(`${kind}:${String(on)}`),
     }),
@@ -207,21 +212,21 @@ const sendable = (): Array<HTMLButtonElement> =>
 describe("what this phone keeps on home", () => {
   it("says each record is kept on home once paired, and sends nothing", async () => {
     await mount()
-    // Practice's four kinds, aph, the Jobs record and its interview weeks,
-    // voice notes, Studio's ideas, notes on episodes, Rust Rounds' five
+    // Practice's six kinds, aph, the Jobs record, its files and its
+    // interview weeks, voice notes, Studio's ideas, notes on episodes and videos, Rust Rounds' six
     // (weeks sent, pastes, rounds, the card log, what you asked the
-    // routine for), how the app was used
+    // routine for, the work you timed), how the app was used
     // and Clock's record.
     expect(
       screen.getAllByText(/^Kept on home$|^None on home yet$/)
-    ).toHaveLength(17)
+    ).toHaveLength(22)
     expect(home.sent).toEqual([])
   })
 
   it("says everything is only on this phone while it isn't paired", async () => {
     home.record = null
     await mount()
-    expect(screen.getAllByText(/^Only on this phone$/)).toHaveLength(17)
+    expect(screen.getAllByText(/^Only on this phone$/)).toHaveLength(22)
     expect(sendable()).toEqual([])
     expect(home.sent).toEqual([])
   })
@@ -283,8 +288,8 @@ describe("what this phone keeps on home", () => {
       .getAllByText(/^A game bite recorded/)
       .map((line) => [line.getAttribute("params"), line.getAttribute("search")])
     expect(ways).toEqual([
-      ['{"kind":"game"}', '{"place":"refused"}'],
-      ['{"kind":"game"}', '{"place":"refused"}'],
+      ['{"kind":"game"}', '{"show":"refused"}'],
+      ['{"kind":"game"}', '{"show":"refused"}'],
       ['{"kind":"game"}', "{}"],
     ])
     const tryAgain = screen.getAllByRole("button", { name: "Try again" })

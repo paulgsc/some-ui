@@ -5,6 +5,7 @@
  * first (`readStores`) and the lane's count renders what those reads found
  * (`storesRead`); My data reads them now instead (`recordingsOnPhone`).
  */
+import type { Keeps } from "@some-ui/core-utils"
 import { createListeners } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
@@ -50,6 +51,7 @@ import {
   sceneNote,
   soundbiteNote,
 } from "./voice-out"
+import { reported } from "./voice-report"
 
 /**
  * One note on this phone that could go home, where its audio is, and, for
@@ -167,6 +169,35 @@ export function candidates(served?: boolean): Array<Candidate> {
 }
 
 /**
+ * Whether `of`'s store said, in the last copy pass, every note it has: not
+ * one whose page hasn't handed it in or that couldn't be listed, nor a Rust
+ * Rounds take held back until home says it serves this build (`waitsOnHome`).
+ */
+function saysAll(of: VoiceOut["of"]): boolean {
+  if (of === "studio" || of === "soundbite") return listedNow(of)
+  return of !== "rust-round" || servesNow() === "fits"
+}
+
+/**
+ * The audio of `note` in the store it was recorded in, for one with no copy
+ * waiting (VO5, `lib/voice-home/home`): null when it has none, undefined
+ * while that can't be read.
+ */
+export async function ownAudio(
+  note: VoiceOut
+): Promise<Blob | null | undefined> {
+  const from = candidates().find((each) => each.note.id === note.id)
+  if (from?.away === true) return null
+  try {
+    const audio = (await from?.audio()) ?? null
+    return audio === null && !saysAll(note.of) ? undefined : audio
+  } catch (error) {
+    reported(error)
+    return undefined
+  }
+}
+
+/**
  * Every note on this phone that could go home, Studio's takes and the
  * soundbites taken as given (`studio`, `sounds`): the copy pass's own reads,
  * or My data's (`recordingsOnPhone`).
@@ -266,7 +297,7 @@ function listed(
       aside: asideAt(take),
       away: take.onHome === true,
     }))
-  // IW5: only the takes of a week sent; one still waiting is not listed.
+  // IW20: only the takes that went; one its page still holds is not listed.
   const interview = interviewDesk.kept().map((take) => ({
     note: lineNote("interview")(take),
     audio: (): Promise<Blob | null> => interviewDesk.audio(take.id),
@@ -334,6 +365,10 @@ export type OnPhone = {
   readonly audio: () => Promise<Blob | null>
   /** Its audio left this phone once home held it (LG1). */
   readonly away?: boolean
+  /** The rule that keeps its copy here once home has it, where it isn't LG1's (#4348). */
+  readonly keeps?: Keeps
+  /** It names nothing home could hold it for, so no run sends it. */
+  readonly staysHere?: true
 }
 
 /**
@@ -362,6 +397,11 @@ export async function recordingsOnPhone(): Promise<{
             audio: (): Promise<Blob | null> =>
               studio.store.audio(project, note.id),
           }))
+  // The owner's choice in Studio, which is of a project's takes alone (HF11).
+  const stays = studio?.keeps()
+  const byChoice = new Set(
+    stays === undefined ? [] : takes.map(({ note }) => note.id)
+  )
   if (studio === null) unread.push("studio")
   const kept = soundbiteKeeping()
   const bites: ReadonlyArray<Candidate> =
@@ -386,6 +426,7 @@ export async function recordingsOnPhone(): Promise<{
       at: new Date(take.takenAt).toISOString(),
       audio: (): Promise<Blob | null> => rustRoundsDesk.audio(take.id),
       away: take.onHome === true,
+      staysHere: true,
     }))
   const notes: ReadonlyArray<OnPhone> = [
     ...listed(takes, bites).map(({ note, audio, away }) => ({
@@ -396,6 +437,7 @@ export async function recordingsOnPhone(): Promise<{
       at: note.at,
       audio,
       ...(away === true ? { away } : {}),
+      ...(stays !== undefined && byChoice.has(note.id) ? { keeps: stays } : {}),
     })),
     ...unnamed,
   ]

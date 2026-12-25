@@ -13,9 +13,11 @@ import {
   describeWorkflowViolation,
   findArtifactFamilyViolations,
   findBuildRecordViolations,
+  findCacheActionViolations,
   findCacheViolations,
   findChangesetsPairingViolations,
   findDependentsFilterViolations,
+  findIgnoredPnpmSettingViolations,
   findInlineInstallViolations,
   findPathsFilterViolations,
   findPrCommitHookViolations,
@@ -405,7 +407,7 @@ describe("findCacheViolations", () => {
     const text = steps(
       "      - uses: actions/cache@v6",
       "        with:",
-      "          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}",
+      "          key: cargo-registry-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}",
       "      - uses: actions/cache/restore@v6",
       "        with:",
       "          key: cargo-target-${{ runner.os }}-x"
@@ -427,6 +429,71 @@ describe("findCacheViolations", () => {
         key: "turbo-${{ github.sha }}",
       },
     ])
+  })
+})
+
+describe("findCacheActionViolations (CRL1)", () => {
+  it.each([
+    [
+      "- uses: DeterminateSystems/magic-nix-cache-action@84c0677 # v15",
+      "DeterminateSystems/magic-nix-cache-action",
+    ],
+    ["  uses: 'Swatinem/rust-cache@v2'", "Swatinem/rust-cache"],
+    [
+      "- { uses: mozilla-actions/sccache-action@v1 }",
+      "mozilla-actions/sccache-action",
+    ],
+    ["- {name: Nix, uses: a/Cache@v1}", "a/Cache"],
+    ['- "uses": "a/b/cache@v1"', "a/b/cache"],
+    ["- uses : a/b-cache@v1", "a/b-cache"],
+    ["- [{uses: actions/checkout@v7}, {uses: a/b-cache@v1}]", "a/b-cache"],
+    ["- { uses: actions/checkout@v7, x: { uses: a/b-cache@v1 } }", "a/b-cache"],
+    ["steps: [{uses: a/b-cache@v1}]", "a/b-cache"],
+    ["jobs: {a: {steps: [{uses: a/b-cache@v1}]}}", "a/b-cache"],
+    ['- {"uses":"a/b-cache@v1"}', "a/b-cache"],
+    ["- &s {uses: a/b-cache@v1}", "a/b-cache"],
+    ["- uses:", ""],
+    ["- uses: >-", ">-"],
+    ["- uses: &x a/b-cache@v1", "&x"],
+  ])("reports %s", (line, action) => {
+    expect(findCacheActionViolations(F, steps(`      ${line}`))).toEqual([
+      { kind: "cacheAction", file: F, line: 4, action },
+    ])
+  })
+
+  it.each([
+    "- uses: actions/cache@55cc834 # v6.1.0",
+    "- uses: actions/cache/restore@v6",
+    "- uses: ./.github/actions/cargo-cache",
+    "- uses: actions/checkout@v7 # no cache",
+    "# - uses: DeterminateSystems/magic-nix-cache-action@v15",
+    "- run: echo 'uses: a/b-cache@v1'",
+    "- { uses: actions/checkout@v7, with: { path: cache } }",
+    "- uses: docker://alpine:3",
+  ])("accepts %s", (line) => {
+    expect(findCacheActionViolations(F, steps(`      ${line}`))).toEqual([])
+  })
+})
+
+describe("findIgnoredPnpmSettingViolations (PNV1)", () => {
+  it.each([
+    '- run: echo "npm_config_store_dir=/x" >> "$GITHUB_ENV"',
+    "- env: { npm_config_store_dir: /x }",
+    "  NPM_CONFIG_REGISTRY: https://example.com",
+    "- run: npm_config_store_dir=/x pnpm install",
+  ])("reports %s", (line) => {
+    expect(findIgnoredPnpmSettingViolations(F, steps(`      ${line}`))).toEqual(
+      [{ kind: "ignoredPnpmSetting", file: F, line: 4 }]
+    )
+  })
+
+  it.each([
+    "- run: pnpm_config_store_dir=/x pnpm install",
+    "- run: pnpm install # not npm_config_store_dir",
+  ])("accepts %s", (line) => {
+    expect(findIgnoredPnpmSettingViolations(F, steps(`      ${line}`))).toEqual(
+      []
+    )
   })
 })
 

@@ -9,15 +9,8 @@
  * be read (by a newer Clock or not), and a version that arrives while the
  * draft is open.
  */
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { fold } from "@/lib/clock/fold"
 import type { TreeBody } from "@/lib/clock/mode-basket"
@@ -46,8 +39,6 @@ beforeEach(async () => {
     keepClockRecord: (await import("@/lib/clock/records")).keepClockRecord,
   }
 })
-afterEach(cleanup)
-
 const mount = async (): Promise<void> => {
   render(<M.ClockModes />)
   await act(() => Promise.resolve())

@@ -23,7 +23,12 @@
  * - anything else leaves that idea waiting, and the others go (ITEM1).
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
-import { createTurns, isRecord, jsonOf } from "@some-ui/core-utils"
+import {
+  createTurns,
+  fingerprintOf,
+  isRecord,
+  jsonOf,
+} from "@some-ui/core-utils"
 import type { IdeaForHome } from "@some-ui/soundbites"
 
 import { ideaKeeping, ideaMoved } from "@/lib/idea-keeping"
@@ -33,7 +38,7 @@ import { sendKeyed, untakenTold } from "./keyed-send"
 import type { Pairing } from "./model"
 import { refusedAgain } from "./refused-again"
 import type { Sent } from "./sent"
-import { fingerprintOf, readSent, rememberSent, heldUnder } from "./sent"
+import { readSent, rememberSent, heldUnder } from "./sent"
 
 /** How home answered for one idea, as `sent.ideas` remembers it. */
 type Answered = "held" | "refused"

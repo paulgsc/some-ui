@@ -38,6 +38,7 @@
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import {
   createTurns,
+  fingerprintOf,
   inSteps,
   isRecord,
   jsonOf,
@@ -59,7 +60,7 @@ import { sendKeyed, untakenTold } from "./keyed-send"
 import type { Pairing } from "./model"
 import { refusedAgain } from "./refused-again"
 import type { Sent } from "./sent"
-import { fingerprintOf, readSent, rememberSent, heldUnder } from "./sent"
+import { readSent, rememberSent, heldUnder } from "./sent"
 
 /** `answer` for `video`, as `sent.videos` keeps it. */
 function entryOf(answer: VideoAnswer, video: VideoForHome): string {
@@ -372,12 +373,33 @@ export function videoAnswers(
   )
 }
 
-/** How many videos this run knows wait to go home under `pairing`. */
-export function videosWaiting(
+/**
+ * Of the videos this run knows, how many home holds, how many go at the next
+ * run, and how many do neither: home refused them, or lacks takes it deleted
+ * for good, without which it takes none. A version of a video that a later
+ * one replaced is no longer missed.
+ */
+export function videosCounts(
   storage: KeyedStorage | null,
   pairing: Pairing
-): number {
+): {
+  readonly held: number
+  readonly waiting: number
+  readonly refused: number
+} {
+  const { videos } = known
   const sent = heldUnder(storage, pairing)
-  if (sent === null) return known.videos.length
-  return videosToSend(known.videos, sent).length
+  if (sent === null) return { held: 0, waiting: videos.length, refused: 0 }
+  const going = new Set(videosToSend(videos, sent))
+  const isHeld = (video: VideoForHome): boolean =>
+    answerOf(sent.videos[video.key], video)?.kind === "held"
+  const isReplaced = ({ video, rev }: VideoForHome): boolean =>
+    videos.some((other) => other.video === video && other.rev > rev)
+  return {
+    held: videos.filter(isHeld).length,
+    waiting: going.size,
+    refused: videos.filter(
+      (video) => !going.has(video) && !isHeld(video) && !isReplaced(video)
+    ).length,
+  }
 }

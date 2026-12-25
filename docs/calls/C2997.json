@@ -1,0 +1,25 @@
+{
+  "id": "C2997",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    "server:crates/nfl_feed/src/unread.rs",
+    "server:crates/db/game_feed/src/standing.rs",
+    "server:apps/servers/file_host/src/reconcile/prune.rs",
+    "server:apps/servers/file_host/docs/game-feed.md"
+  ],
+  "chose": "A saved ESPN summary stays when it holds, in the parts home reads (header, status, teams, weather, drives, plays), anything the reading did not take that is not on a written list of what is left on purpose. What the list does not know keeps the answer. So does the first answer to leave out a play told before, or to list it again. The dry run names the 60 commonest such things, how many answers hold each and the first that does, and says how many more there are. An answer stamped over an hour before one that came earlier stays too, since home's clock was wrong as one of the two came. The rest of C2911 stands.",
+  "options": [
+    "judge each answer by its own shape, and keep it on anything not known (chosen)",
+    "keep only the cases found so far: a play with no id, a state not known, a game begun with no play",
+    "raise the version of the reading to take more fields, and read all of home's answers back again",
+    "keep nothing more, since ESPN still gives a finished game's plays"
+  ],
+  "gray": "A harmless new field ESPN adds keeps every answer that has it until the list names it, so a prune may let less go than it could. The box score, news and odds are still not looked at, and go.",
+  "undo": "To let the answers kept for one reason go: for a field not known, name it on the list in unread.rs; for any other, take out its check, in unread.rs or, for a play gone or listed again, in `prove` in standing.rs. To drop the whole rule, take the whole check out of `prove` and the wrong-clock keep out of prune.rs. The rule only keeps more, so it loses nothing; what a prune lets go after it is undone does not come back.",
+  "refs": [
+    "server#1668",
+    "server#1730"
+  ],
+  "moves": "C2911"
+}

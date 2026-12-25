@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Guardrail over .github/: artifact retention and the retention families
 // (CLAUDE.md, "Workflow storage"), inline installs (node-ci-setup),
-// turbo filters that build a folder's dependents (EXB1), PR
+// turbo filters that build a folder's dependents (EXB1), caching by
+// `actions/cache` alone (CRL1), settings pnpm ignores (PNV1), PR
 // commits with the git hooks off (WR1), changesets/action paired with the
 // Changesets CLI's major (CS1), paths-filter negations (CD1), every ui-fit spec run on a PR
 // (UF1), and the RS1 fingerprint and RS2
@@ -26,9 +27,11 @@ import {
   describeWorkflowViolation,
   findArtifactFamilyViolations,
   findBuildRecordViolations,
+  findCacheActionViolations,
   findCacheViolations,
   findChangesetsPairingViolations,
   findDependentsFilterViolations,
+  findIgnoredPnpmSettingViolations,
   findInlineInstallViolations,
   findPathsFilterViolations,
   findPrCommitHookViolations,
@@ -62,6 +65,8 @@ for (const [file, text] of texts) {
     ...findArtifactFamilyViolations(file, text, producers.get(file) ?? [])
   )
   violations.push(...findCacheViolations(file, text))
+  violations.push(...findCacheActionViolations(file, text))
+  violations.push(...findIgnoredPnpmSettingViolations(file, text))
   violations.push(...findBuildRecordViolations(file, text))
   violations.push(...findPrCommitHookViolations(file, text))
   violations.push(...findChangesetsPairingViolations(file, text, cliMajor))

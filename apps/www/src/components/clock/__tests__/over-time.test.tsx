@@ -4,8 +4,8 @@
  * Clock's Over time (#3708, CLK5): nothing before Clock keeps a plan, then
  * each week from the one before, "Before" first.
  */
-import { act, cleanup, render, screen } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { act, render, screen } from "@testing-library/react"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import type * as OverTime from "@/components/clock/over-time"
@@ -26,8 +26,6 @@ beforeEach(async () => {
     keepTodaysPlan: (await import("@/lib/clock/today")).keepTodaysPlan,
   }
 })
-afterEach(cleanup)
-
 const mount = async (): Promise<void> => {
   render(<M.ClockOverTime />)
   await act(() => Promise.resolve())

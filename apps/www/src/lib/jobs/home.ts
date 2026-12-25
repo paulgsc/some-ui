@@ -69,9 +69,10 @@
  *    by id and carries no audio; each note goes home by the voice lane
  *    (LA13), and the run reads what home heard in it (paulgsc/server#596).
  *    A `200` records the file shared and arrived; a `422` is a refusal,
- *    kept by name and the file not filed again until home changes; a `409` is a name home
- *    holds another file under, another phone's (TP1), noted as taken, and
- *    the next exchange files under the day's next name;
+ *    kept by what the file says, which isn't filed again until it says more
+ *    or home changes (RFA1); a `409` is a name home holds another file
+ *    under, another phone's (TP1), noted as taken, and the next exchange
+ *    files under the day's next name;
  * 2¾. whether home should tell this phone of each kind of notice, the
  *    morning run in and a reply that waits on me (`PUT` or `DELETE
  *    /jobs/notice`, `./notice`'s `noticeFiling`): at most, for each kind,
@@ -128,7 +129,7 @@ import { z } from "zod"
 
 import { newestDay } from "./digests"
 import type { Outgoing, OutgoingFile } from "./files"
-import { isFile } from "./files"
+import { isFile, isRefusedFile } from "./files"
 import type {
   HeldBrief,
   HomeRefusal,
@@ -136,7 +137,7 @@ import type {
   JobsState,
   ShareKind,
 } from "./model"
-import { DIGESTS_PER_RUN } from "./model"
+import { DIGESTS_PER_RUN, SHARE_KINDS } from "./model"
 import type { NoticeAction, NoticeFiling, NoticeKind } from "./notice"
 import { NOTICE_KINDS, noticeAfter, noticeBody, noticeFiling } from "./notice"
 import { homeOutbox } from "./sent"
@@ -175,8 +176,8 @@ export type JobsRecordPort = {
   outgoing: (kind: ShareKind) => Outgoing
   /** Home holds `file`: recorded shared and arrived. False if not kept. */
   filed: (kind: ShareKind, file: OutgoingFile) => boolean
-  /** Home refused the file of this name. */
-  fileRefused: (name: string) => void
+  /** Home refused this file. */
+  fileRefused: (file: OutgoingFile) => void
   /** Home holds another file under this name: another phone's (TP1). */
   fileTaken: (name: string) => void
   /** What home answered of this phone's notices (`./notice`'s `noticeAfter`). */
@@ -541,8 +542,6 @@ async function readBriefs(
   }
 }
 
-const FILED: ReadonlyArray<ShareKind> = ["decisions", "scouts"]
-
 /** Step 2½. */
 const fileOutgoing = (
   keeping: JobsRecordPort,
@@ -550,12 +549,12 @@ const fileOutgoing = (
 ): Promise<HomeExchanged> =>
   eachInTurn(
     fileTurns(keeping),
-    FILED,
+    SHARE_KINDS,
     (kind) => kind,
     async (kind): Promise<ItemEnd> => {
       const file = keeping.outgoing(kind)
       if (!isFile(file)) return PASSED
-      if (keeping.state().home.refusedFiles.includes(file.name)) return PASSED
+      if (isRefusedFile(keeping.state(), file)) return PASSED
       const answer = await send(
         "PUT",
         `/jobs/files/${encodeURIComponent(file.name)}`,
@@ -569,7 +568,7 @@ const fileOutgoing = (
         return PASSED
       }
       if (answer.status === 422) {
-        keeping.fileRefused(file.name)
+        keeping.fileRefused(file)
         // The name only, never the file: it is the owner's decisions.
         reportFailure({
           port: "home server (files)",

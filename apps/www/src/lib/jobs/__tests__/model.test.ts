@@ -376,12 +376,23 @@ describe("step", () => {
 })
 
 describe("a file home refused", () => {
-  it("is kept by name, once", () => {
-    const refused = step(EMPTY, { type: "file-refused", name: "scouts-1.json" })
-    expect(refused.home.refusedFiles).toEqual(["scouts-1.json"])
-    expect(step(refused, { type: "file-refused", name: "scouts-1.json" })).toBe(
-      refused
-    )
+  it("is kept by what it said, the last of each kind, and an earlier build's by name let go", () => {
+    const refuse = (
+      state: JobsState,
+      kind: "decisions" | "scouts",
+      says: string
+    ): JobsState => step(state, { type: "file-refused", kind, says })
+    const named = {
+      ...EMPTY,
+      home: { ...EMPTY.home, refusedFiles: ["scouts-20261018T145200.json"] },
+    }
+    const refused = refuse(refuse(named, "scouts", "a"), "decisions", "b")
+    expect(refused.home.refusedFiles).toEqual(["scouts@a", "decisions@b"])
+    expect(refuse(refused, "scouts", "a")).toBe(refused)
+    expect(refuse(refused, "scouts", "c").home.refusedFiles).toEqual([
+      "decisions@b",
+      "scouts@c",
+    ])
   })
 
   it("forgets what home refused once under each other version of home (RFA1)", () => {
@@ -394,7 +405,7 @@ describe("a file home refused", () => {
           held: [],
           refused: [{ id, why: "x" }],
         }),
-        { type: "file-refused", name: "decisions-1.json" }
+        { type: "file-refused", kind: "decisions", says: "1" }
       )
     const before = refuse(log)
     const heard = step(before, { type: "home-is", version: "43" })
@@ -896,13 +907,14 @@ describe("digests home holds (fetched)", () => {
     const logged = record(opened, { type: "taken", ...ref() })
     const state = fetch(logged, "2026-10-19")
     const { digests: _d, current: _c, firstOpened: _f, ...rest } = state
-    const { log, briefs, voice, home, carried } = logged
+    const { log, briefs, voice, home, carried, untouched } = logged
     expect(rest).toEqual({
       log,
       briefs,
       voice,
       home: { ...home, lookedAt: FETCHED_AT },
       carried,
+      untouched,
     })
   })
 
