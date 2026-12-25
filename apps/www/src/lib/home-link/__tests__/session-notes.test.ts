@@ -5,7 +5,7 @@
  * of its part of the drain (#4281, C2927): what goes and when, how it names
  * its session, what counts as home's, and what leaves the phone after (SS3),
  * over every answer home can give; that a refusal waits for a change or
- * another home (RFA1); and that no one-tap answer goes.
+ * another home (RFA1); and that no one-tap answer goes (LA24).
  */
 import { sessionRecord } from "@/test-support/session-record"
 import { seedStop, stopRecord } from "@/test-support/session-stop"
@@ -192,7 +192,7 @@ describe("what goes", () => {
     expect(sessionNotesOf(null)).toEqual([])
   })
 
-  it("is never a one-tap answer, which this phone doesn't send yet", async () => {
+  it("is never a one-tap answer, which stays here (LA24)", async () => {
     reflections.setAnswers("s1", { worthwhile: "somewhat" }, 5)
     seedStop(settled(1))
     count("s1")

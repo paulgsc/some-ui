@@ -601,7 +601,7 @@ export const HOME_KINDS = {
       at: "apps/www/src/lib/home-link/reflections-copy.ts",
     },
     stays:
-      "The one-tap answers, which stay on this phone today (LA24 lets them go home, never on from it). A spoken one's row is kept as its voice note is (`voiceNotes`). One let go on this phone stays gone from it, though home and the other phone keep it (C2877).",
+      "The one-tap answers, which never go home (LA24). A spoken one's row is kept as its voice note is (`voiceNotes`). One let go on this phone stays gone from it, though home and the other phone keep it (C2877).",
     keeps: {
       own: {
         by: "unsent",
@@ -668,7 +668,7 @@ export const HOME_KINDS = {
       gap: "When and why a session on another phone was stopped, and how often it was opened. Two phones that count one session, the one that made it among them, send their counts under one name (C2875): home's latest is one phone's alone, and its versions hold the other's.",
     },
     stays:
-      "A stop still open, and the counts of a session neither finished nor cut short. The route takes the one-tap answers too, which this phone doesn't send yet (LA24).",
+      "A stop still open, and the counts of a session neither finished nor cut short. The route takes the one-tap answers too, which stay here (LA24).",
     keeps: {
       own: {
         by: "unsent",

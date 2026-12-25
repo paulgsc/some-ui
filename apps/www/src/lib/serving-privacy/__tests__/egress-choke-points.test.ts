@@ -210,6 +210,64 @@ const SAID_READERS = [
   "routes/_dashboard/_apk/rust-rounds.tsx",
 ]
 
+/**
+ * LA24: the link's modules that name a path to what the owner said and hand
+ * no words back: they send, or answer by a note's id. Any other that names
+ * one is of `SAID_IN_LINK` or `SAID_KEPT_IN`.
+ */
+const SAID_PATHS =
+  /["`]\/(?:voice-notes|routine\/reflections|routine\/prompts|clock\/records|ideas)\b/
+const SAID_PATH_ONLY = [
+  // Sends Clock's records.
+  "lib/home-link/clock-send",
+  // Deletes a note, by id.
+  "lib/home-link/delete-note",
+  // The receipts of what was deleted, in fixed words.
+  "lib/home-link/deleted-read",
+  // Asks home to hear a note sooner, by id.
+  "lib/home-link/fast-track",
+  // Sends the ideas.
+  "lib/home-link/ideas",
+  // Which takes Drive holds, by id.
+  "lib/home-link/on-drive",
+  // Sends the asks for the next scene.
+  "lib/home-link/prompts",
+  // Marks a note set aside, by id.
+  "lib/home-link/set-aside",
+  // Sends a take's moves along the conveyor.
+  "lib/home-link/take-stations",
+]
+/**
+ * LA24: who outside the link may hold the link itself (`homeLink`), which
+ * can ask home for anything, a recording or its words among it; and what else
+ * its index hands out, none of which can ask home.
+ */
+const LINK_HOLDERS = [
+  // The sign-in mark: the standing watch and the pairing watch.
+  "components/device-sign-in-mark.tsx",
+  // Korean's port to the routine's files: hears the link change.
+  "components/player/device-routine-files.ts",
+  // Pairs.
+  "components/settings/device-pair-form.tsx",
+  // Stops a run.
+  "components/settings/device-section.tsx",
+  // Signs out.
+  "components/settings/device-sign-out.tsx",
+  // Studio's idea answers: loads the pairing and hears the link change.
+  "lib/idea-hearing/index.ts",
+  // LeetType's session files: reads whether the phone is paired.
+  "lib/leetype-files/home.ts",
+]
+const LINK_NAMES = new Set([
+  "LINK_CLOCK",
+  "hostOf",
+  "pairing",
+  "pairingAddress",
+  "typedCode",
+  "useHomeLink",
+  "usePairing",
+])
+
 /** LA22, #2843: whether home works with this build, asked without the key. */
 const COMPAT_READ = "lib/home-link/compat-read.ts"
 
@@ -426,6 +484,41 @@ function valueImportsOf(
     }
   })
   return found
+}
+
+/** Whether the file takes the link's index for anything but `LINK_NAMES`. */
+function holdsLink(path: string, text: string): boolean {
+  const isIndex = (specifier: string | null): boolean => {
+    const module = specifier === null ? null : moduleOf(path, specifier)
+    return module === "lib/home-link" || module === "lib/home-link/index"
+  }
+  let holds = false
+  walk(parse(path, text), (node) => {
+    if (node.type === "ImportExpression") {
+      holds ||= isIndex(stringText(node.source))
+    } else if (
+      (node.type === "ExportNamedDeclaration" ||
+        node.type === "ExportAllDeclaration") &&
+      node.source !== null
+    ) {
+      holds ||= !typeOnly(node) && isIndex(node.source.value)
+    } else if (
+      node.type === "ImportDeclaration" &&
+      !typeOnly(node) &&
+      isIndex(node.source.value)
+    ) {
+      holds ||= node.specifiers.some(
+        (named) =>
+          named.type !== "ImportSpecifier" ||
+          (named.importKind !== "type" &&
+            !(
+              named.imported.type === "Identifier" &&
+              LINK_NAMES.has(named.imported.name)
+            ))
+      )
+    }
+  })
+  return holds
 }
 
 // The index alone: `native-http/no-answer` holds an error class, no request.
@@ -988,6 +1081,47 @@ describe("LA24: a reflection goes past home only in the ways listed", () => {
         .filter((m) => !SAID_IN_LINK.includes(m))
         .sort()
     ).toEqual(SAID_KEPT_IN)
+    // Nor may a new one ask home for it under a path of its own.
+    expect(
+      sources
+        .filter((f) => f.startsWith("lib/home-link/"))
+        .filter((f) => f !== "lib/home-link/kinds.ts")
+        .filter((f) => SAID_PATHS.test(read(f)))
+        .map((f) => f.replace(/\.ts$/, ""))
+        .filter((m) => !SAID_IN_LINK.includes(m) && !SAID_KEPT_IN.includes(m))
+        .sort()
+    ).toEqual(SAID_PATH_ONLY)
+  })
+
+  it("hands the link itself, which can ask home for anything, only to the modules named", () => {
+    const sources = sourceFiles().filter((f) => !isTestFile(f))
+    expect(
+      sources
+        .filter((f) => !f.startsWith("lib/home-link/"))
+        .filter((f) => holdsLink(f, readFileSync(join(SRC, f), "utf8")))
+        .sort()
+    ).toEqual(LINK_HOLDERS)
+  })
+
+  it("sees each way a module can take the link", () => {
+    const at = "lib/new-reader/index.ts"
+    for (const text of [
+      'import { homeLink } from "@/lib/home-link"',
+      'import { homeLink as link, hostOf } from "@/lib/home-link"',
+      'import * as home from "@/lib/home-link/index"',
+      'export { homeLink } from "@/lib/home-link"',
+      'export * from "../home-link"',
+      'const home = await import("@/lib/home-link")',
+    ]) {
+      expect(holdsLink(at, text), text).toBe(true)
+    }
+    for (const text of [
+      'import { hostOf, usePairing } from "@/lib/home-link"',
+      'import type { HomeLink } from "@/lib/home-link"',
+      'import { type HomeLink, pairing } from "@/lib/home-link"',
+    ]) {
+      expect(holdsLink(at, text), text).toBe(false)
+    }
   })
 
   it("has no oxlint-disable of the import lists where they apply", () => {
@@ -1016,7 +1150,7 @@ describe("LA24: a reflection goes past home only in the ways listed", () => {
     expect(problems).toEqual([])
   })
 
-  it("sends a reflection by the route home hands on from one module, the written ones' (the one-tap answers may go home, never on from it)", () => {
+  it("sends a reflection by the route home hands on from one module, the written ones' (the one-tap answers stay on this phone)", () => {
     const read = (f: string): string => readFileSync(join(SRC, f), "utf8")
     const naming = sourceFiles()
       .filter((f) => !isTestFile(f) && f !== "lib/home-link/kinds.ts")

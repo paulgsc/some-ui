@@ -12,9 +12,8 @@
  * Nothing here sends (LA23 and LA24, docs/learner-data-authority.md). A
  * written reflection goes home through the drain (`lib/home-link/reflections`),
  * which tells this store what home holds (`trimOffline`); a spoken one goes as
- * its voice note (LA13); the one-tap answers go nowhere yet, and may go home but
- * never on from it. The import guard for the ways past home is
- * `oxlint.config.ts`.
+ * its voice note (LA13), and the one-tap answers stay here (LA24). The import
+ * guard for the ways past home is `oxlint.config.ts`.
  */
 import {
   jsonOf,

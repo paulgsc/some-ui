@@ -945,8 +945,8 @@ it with its own ask, not a lane's run.
 ### LA16 (retired): written reflections are kept on home, append-only, and the phone lets one go only once home holds it
 
 - _Retired:_ #4278. Its claim was that a reflection reaches home by one path
-  only and that the one-tap answers never do. Home may hold any of them. What
-  still holds: one leaves the phone only once home has it (LA23), and where a
+  only and that the one-tap answers never do. How one reaches home is no longer
+  limited. What still holds: the one-tap answers stay on the phone (LA24); one leaves the phone only once home has it (LA23), and where a
   reflection may go past home (LA24), which keeps the import lists.
 
 ### LA18 (retired): an ask for the next scene goes home through the drain alone, and the phone lets it go only once home holds it
@@ -1445,10 +1445,10 @@ says it holds, and LA13 how a voice note gets home.
   from `PUT /routine/reflections/:id` and `PUT /routine/prompts/:stamp`; what
   home heard in a spoken one, by the same mailbox; an ask's prompt when the
   owner taps "Copy the prompt" (topik's `generate-lesson`); and a reflection in
-  the study-context export the owner shares (`lib/agent-export`). **The one-tap
-  answers may go home, and must not go on from it** to the mailbox or a
-  routine: they go home only by a route home does not hand on, never in a
-  written reflection's body, an ask, a Jobs file or a LeetType event. Two lists
+  the study-context export the owner shares (`lib/agent-export`). **The
+  one-tap answers reach no server**, home among them: they stay on this phone, but
+  for the export its owner shares (kept from LA16; whether home may hold them is
+  the owner's to say). Two lists
   in `apps/www/oxlint.config.ts` hold where a reflection can travel: only the
   modules in `REFLECTION_IMPORTERS` may import one, and the modules that hold
   or show them may import from `@/` only `REFLECTION_MAY_IMPORT`, and nothing
@@ -1456,7 +1456,9 @@ says it holds, and LA13 how a voice note gets home.
   (`SAID_READERS`) holds who may import the home link's modules that hold what
   the owner said (`SAID_IN_LINK`), home's words for it included;
   `SAID_KEPT_IN` lists the link's own modules that import one of those and hand
-  none of it on. They guard the ways past home (the share sheet and Drive
+  none of it on, and `SAID_PATH_ONLY` those that name a path to it and hand none
+  back; and `LINK_HOLDERS` holds who outside the link may take the link itself
+  (`homeLink`), which can ask home for any of it. They guard the ways past home (the share sheet and Drive
   behind it, the clipboard, a downloaded file, a link, a request to a third
   party, the mailbox); they are no limit on sending to home.
 - _Falsified by:_ a hunk that removes or narrows either LA24 block in
@@ -1465,11 +1467,13 @@ says it holds, and LA13 how a voice note gets home.
   covers; one that adds a name to `REFLECTION_MAY_IMPORT` or
   `REFLECTION_IMPORTERS` for a module that opens a way past home this claim
   does not list, or to `SAID_READERS` for one, or that takes one from
-  `SAID_IN_LINK`; one that adds to `SAID_KEPT_IN` a module that hands on what
-  the owner said, or has one it lists hand it on; one, in a module any of these lists names, that passes a reflection
+  `SAID_IN_LINK`; one that adds to `SAID_KEPT_IN` or `SAID_PATH_ONLY` a
+  module that hands on what the owner said, or has one they list hand it on; one
+  that adds to `LINK_HOLDERS` a module that opens a way past home this claim does
+  not list or hands the link on, to `LINK_NAMES` a name that can ask home, or that
+  has one of `LINK_HOLDERS` ask home for what the owner said and pass it on; one, in a module any of these lists names, that passes a reflection
   or a value built from one to such a way; one that lets `writtenToSend` pass a
-  reflection whose `body.kind` is not `text`, or puts the one-tap answers in
-  the body of a request home hands on; or one that passes an ask or its text to
+  reflection whose `body.kind` is not `text`, or puts the one-tap answers in the body of any request; or one that passes an ask or its text to
   anything that shares, copies or downloads it, but for "Copy the prompt"; or one that deletes,
   renames or moves anything this claim names without carrying the claim to its
   new place.
