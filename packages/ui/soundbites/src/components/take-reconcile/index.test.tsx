@@ -314,7 +314,7 @@ describe("Takes › Needs your attention (HEARD3)", () => {
     await settle()
     const back = screen.getAllByRole("link", { name: W.source.question })
     expect(back).toHaveLength(1)
-    expect(back[0]?.getAttribute("href")).toBe("#question:a-time-you:")
+    expect(back[0]?.getAttribute("href")).toBe("#question:a-time-you:2026-w46")
   })
 
   it("keeps a selection at once, each through Keep, and says how many (C2654)", async () => {

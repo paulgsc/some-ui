@@ -54,7 +54,9 @@
  *   audio being read, the microphone opening and a take recording; and
  *   VC2/VC3's generated family with each screen watching the page itself);
  *   Studio's (`studio.test.ts`) and Takes' (`take-library`) own tests, hidden
- *   and gone mid-play, Takes' through a route change on the real router.
+ *   and gone mid-play, Takes' through a route change on the real router;
+ *   Studio's Spoken's (www's `routes/__tests__/studio-spoken.test.tsx`), its
+ *   page gone as it records.
  *   The screens that read a take's audio themselves, outside a pattern
  *   (Takes, Kept, Needs your attention, My data, Studio's spoken takes, the
  *   week's opening in Rust Rounds), watch the page while the read is pending
@@ -68,6 +70,7 @@
  */
 import type { HomeWord, Keeps, RecordPlace } from "@some-ui/core-utils"
 import { assertNever, placeOf } from "@some-ui/core-utils"
+import type { TakeScreen } from "@some-ui/intent-kit"
 
 import { onPageVisibility } from "./page"
 import type { Player, WatchPage } from "./player"
@@ -639,6 +642,8 @@ export function takePatternSnapshot(
 }
 
 export type TakePattern = {
+  /** The screen its takes are said on, as each one's outcome names it. */
+  readonly screen: TakeScreen
   readonly options: TakePatternOptions
   /** The same object while nothing changed. */
   readonly getSnapshot: () => TakePatternSnapshot
@@ -656,7 +661,10 @@ export type TakePattern = {
    * `send: "on-confirm"` a take on this phone alone is deleted for good.
    */
   readonly letGo: (id: string, place: TakePlace) => void
-  /** The screen went: a take under way is kept, and nothing plays. */
+  /**
+   * The screen went, or moved on to another item: a take under way is kept,
+   * and nothing plays. One lost is the shell's to say (VC6).
+   */
   readonly leave: () => void
 }
 
@@ -894,6 +902,7 @@ export function takePattern(
   }
 
   return {
+    screen: ports.screen,
     options,
     getSnapshot: () => snapshot,
     subscribe(listener): () => void {

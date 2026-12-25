@@ -19,9 +19,20 @@
 
 import { expect, test } from "@playwright/test"
 
-import { expectFitsPhone, PHONE_VIEWPORTS, servePhonePage } from "./harness"
+import {
+  expectFitsPhone,
+  fitsEachPhone,
+  PHONE_VIEWPORTS,
+  servePhonePage,
+} from "./harness"
 
 const PAGE = servePhonePage()
+
+fitsEachPhone(
+  "a link to an interview this phone doesn't have",
+  ["interview-not-held"],
+  "a"
+)
 
 test.describe("the interview week fits the phone", () => {
   PAGE.skipUnbuilt()

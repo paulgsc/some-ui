@@ -20,6 +20,7 @@ export function spokenPhone(overrides: Partial<SpokenPorts> = {}): {
   readonly runtime: SpokenRuntime
 } {
   const sim = simulatedPattern({
+    screen: "studio.take-library",
     options: deskPatternOptions(
       // The Takes desk's three minutes a take.
       { max: LIBRARY_TAKES_MAX, maxMs: 180_000 },

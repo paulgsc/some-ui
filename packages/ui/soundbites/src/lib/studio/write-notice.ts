@@ -135,6 +135,10 @@ export function refusedNotice(
       ? WORDS.notice.full(state.letGo, waiting(state))
       : WORDS.notice.notKept
   if (pending.kind === "close") return state.notice
+  // A link opens a sitting as the phone says what it kept for this screen,
+  // once: both are said (#3402).
+  if (pending.kind === "open")
+    return [state.notice, WORDS.notice.notSaved].filter(Boolean).join(" ")
   return WORDS.notice.notSaved
 }
 
@@ -186,7 +190,11 @@ export function unchangedNotice(
   }
 }
 
-/** What a write that kept nothing of `pending` lost, for a gone screen. */
+/**
+ * What a write that kept nothing of `pending` lost, for a gone screen. A
+ * sitting not opened says only that: what its screen said beside it was said.
+ */
 export function lostBy(pending: Pending, notice: string): string {
+  if (pending.kind === "open") return WORDS.notice.notSaved
   return pending.kind === "close" ? WORDS.done.notSaved : notice
 }

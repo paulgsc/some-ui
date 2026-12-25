@@ -51,7 +51,7 @@ async function deskOf(ids: ReadonlyArray<string>): Promise<{
   const again = (): PatternDesk =>
     patternDesk({
       key,
-      screen: "test",
+      screen: "rust-rounds.note",
       dbName: key,
       from: "rust-round",
       limits: LIMITS,
@@ -140,7 +140,7 @@ describe("a take whose audio is not on this phone plays from home (RR6)", () => 
     const player = simulatedPlayer()
     const phone = createPatternTakes(
       {
-        screen: "test",
+        screen: "soundbites",
         startRecording: simulatedMicrophone({ now: Date.now }).startRecording,
         owner: microphoneOwner(),
         audio: shelf,

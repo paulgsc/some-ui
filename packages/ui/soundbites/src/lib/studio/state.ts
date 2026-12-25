@@ -161,8 +161,15 @@ export type StudioState = {
   readonly page: "new" | "here" | "left"
   readonly visible: boolean
   readonly shelf: Shelf
-  /** The video on screen, by id; the one worked on last until one is opened. */
+  /**
+   * The video on screen, by id; the one worked on last until one is opened,
+   * and null while the one asked for isn't here (OPN1).
+   */
   readonly current: string | null
+  /** The one asked for isn't here (OPN1): none opens until one is picked. */
+  readonly notFound: boolean
+  /** The scene a link asked to record, until the first read opens it (#3402). */
+  readonly asked: string | null
   readonly screen: StudioScreen
   readonly activity: StudioActivity
   /** Why the microphone last refused, until the next try. */
@@ -226,19 +233,28 @@ export type StudioState = {
   readonly listenSeq: number
 }
 
+/** What a link asks Studio to open on: a video, and a scene of it to record, by id. */
+export type StudioOpening = {
+  readonly video: string
+  readonly scene?: string | undefined
+}
+
 /**
- * `open`: the video to open on once the phone's are read, if it is there;
+ * `open`: what to open on once the phone's videos are read; one that isn't
+ * there is said (OPN1), and none opens in its place;
  * `letGo`: the owner's choice as kept on the phone.
  */
 export function initialStudioState(
-  open: string | null = null,
+  open: StudioOpening | null = null,
   letGo: LetGoStanding = null
 ): StudioState {
   return {
     page: "new",
     visible: true,
     shelf: { kind: "reading" },
-    current: open,
+    notFound: false,
+    current: open?.video ?? null,
+    asked: open?.scene ?? null,
     screen: { kind: "start" },
     activity: { kind: "idle" },
     blocked: null,

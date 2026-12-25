@@ -73,6 +73,7 @@ const ended = (ending: TakeEnding, answers = "card-1"): TakeEnded => ({
   id: ending === "kept" ? "t9" : null,
   reason: ending === "blocked" ? "denied" : null,
   unheard: false,
+  left: false,
 })
 
 describe("one item's takes", () => {

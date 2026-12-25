@@ -9,6 +9,7 @@
 import type { JSX } from "react"
 import { useSyncExternalStore } from "react"
 import { PLACE_WORDS } from "@some-ui/core-utils"
+import { onNotKept } from "@some-ui/intent-kit"
 import type {
   MicOwner,
   PatternTake,
@@ -71,7 +72,7 @@ function screenOn(
   const store = memoryTakes({ now: Date.now, seed })
   const pattern = takePattern(
     {
-      screen: "test",
+      screen: "soundbites",
       startRecording: on.mic.startRecording,
       now: Date.now,
       owner: on.owner,
@@ -551,6 +552,33 @@ describe("the take button, row and list", () => {
       screen.getByRole("button", { name: W.rowLabel(W.redo, 2_000) })
     )
     expect(submit).not.toHaveBeenCalled()
+  })
+
+  it("VC6: leaves a take lost once the screen had gone to the shell, and says one lost on it", async () => {
+    vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+    const told: Array<string> = []
+    const stop = onNotKept((thing) => told.push(thing))
+    const on = phone()
+    const fails = { ...SPEAKING, finish: { kind: "fail", ms: 100 } } as const
+    on.mic.script(fails, fails)
+    const { pattern, store } = screenOn(on)
+    const first = render(<Screen pattern={pattern} store={store} />)
+    act(() => pattern.tap("card-1"))
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    first.unmount()
+    pattern.leave()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(told).toEqual(["take:soundbites"])
+    render(<Screen pattern={pattern} store={store} />)
+    expect(screen.queryByText(TAKE_ENDING_WORDS.failed)).toBeNull()
+
+    act(() => pattern.tap("card-1"))
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    act(() => pattern.tap("card-1"))
+    await act(() => vi.advanceTimersByTimeAsync(200))
+    expect(screen.getByText(TAKE_ENDING_WORDS.failed)).toBeInTheDocument()
+    expect(told).toHaveLength(1)
+    stop()
   })
 
   it("lets a take go without asking, sets it aside and says where it is kept (D3)", async () => {

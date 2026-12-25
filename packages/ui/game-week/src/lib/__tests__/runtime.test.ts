@@ -12,6 +12,7 @@ import {
 import type { GameWeekPorts } from "@game-week/lib/runtime"
 import { createGameWeek } from "@game-week/lib/runtime"
 import { NOTICES } from "@game-week/lib/words"
+import { onNotKept } from "@some-ui/intent-kit"
 import { microphoneOwner } from "@some-ui/voice-capture"
 import {
   simulatedMicrophone,
@@ -237,6 +238,39 @@ describe("createGameWeek", () => {
     })
   })
 
+  it.each([
+    ["while it is said", false],
+    ["while it is finished", true],
+  ])(
+    "VC6: a bite whose recording fails once the page is left %s is told, naming it, and not again on return",
+    async (_, stopped) => {
+      vi.useFakeTimers()
+      vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+      const told: Array<string> = []
+      const stop = onNotKept((thing) => {
+        if (thing.startsWith("take:")) told.push(thing)
+      })
+      const runtime = createGameWeek({
+        ...ports(memoryStore()),
+        startRecording: simulatedMicrophone({
+          now: () => T0,
+          fallback: { ...SPEAKING, finish: { kind: "fail", ms: 100 } },
+        }).startRecording,
+      })
+      const detach = runtime.attach()
+      runtime.dispatch({ type: "say", said: { how: "said-first" } })
+      await vi.advanceTimersByTimeAsync(0)
+      if (stopped) runtime.dispatch({ type: "done" })
+      detach()
+      await vi.advanceTimersByTimeAsync(200)
+      expect(told).toEqual(["take:game-week"])
+      runtime.attach()()
+      expect(runtime.getSnapshot().notice).toBe("")
+      stop()
+      vi.restoreAllMocks()
+    }
+  )
+
   it("leaves a bite the store refused to the store, and says so", async () => {
     vi.useFakeTimers()
     const runtime = createGameWeek(ports(memoryStore(true)))
@@ -251,6 +285,65 @@ describe("createGameWeek", () => {
     expect(runtime.getSnapshot().undo).toEqual({ id: "bite-1", until: null })
     expect(runtime.getSnapshot().notice).toBe(NOTICES.notKept)
     detach()
+  })
+
+  it("VC6: a bite the store refuses once the page is left is told, as still tried", async () => {
+    vi.useFakeTimers()
+    vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+    const told: Array<string> = []
+    const stop = onNotKept((thing) => told.push(thing))
+    const runtime = createGameWeek(ports(memoryStore(true)))
+    const detach = runtime.attach()
+    runtime.dispatch({ type: "say", said: { how: "said-first" } })
+    await vi.advanceTimersByTimeAsync(1_000)
+    detach()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(runtime.getSnapshot().keeping).toMatchObject([{ held: true }])
+    expect(told).toEqual(["gameBite"])
+    // Neither that again, nor that it was kept.
+    runtime.attach()()
+    expect(runtime.getSnapshot().notice).toBe("")
+    stop()
+    vi.restoreAllMocks()
+  })
+
+  it("still says, on return, that a bite was too short, though the one before it is refused meanwhile", async () => {
+    vi.useFakeTimers()
+    vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+    let refuse: (why: Error) => void = () => undefined
+    const mic = simulatedMicrophone({
+      now: () => T0,
+      fallback: { ...SPEAKING, durationMs: 100 },
+    })
+    mic.script({ ...SPEAKING, durationMs: 3_000 })
+    const runtime = createGameWeek({
+      ...ports({
+        ...memoryStore(),
+        keep: () =>
+          new Promise((_, reject) => {
+            refuse = reject
+          }),
+      }),
+      startRecording: mic.startRecording,
+    })
+    const detach = runtime.attach()
+    const say = (): void =>
+      runtime.dispatch({ type: "say", said: { how: "said-first" } })
+    say()
+    await vi.advanceTimersByTimeAsync(3_000)
+    runtime.dispatch({ type: "done" })
+    await vi.advanceTimersByTimeAsync(200)
+    runtime.dispatch({ type: "answer", said: null })
+    say()
+    await vi.advanceTimersByTimeAsync(0)
+    detach()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(runtime.getSnapshot().notice).toBe(NOTICES.tooShort)
+    refuse(new Error("full"))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(runtime.getSnapshot().keeping).toMatchObject([{ held: true }])
+    expect(runtime.getSnapshot().notice).toBe(NOTICES.tooShort)
+    vi.restoreAllMocks()
   })
 
   it("says a bite the store could only save on the phone is saved there", async () => {

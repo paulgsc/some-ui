@@ -116,6 +116,8 @@ export type AudioLeavesPorts = {
     readonly listed: () => ReadonlySet<string>
     /** Whether the shelf says more of a row than the list was saved with. */
     readonly isBehind: (id: string) => boolean
+    /** Keeps what the takes about to go say of others; rejects unread. */
+    readonly keepReplaced: () => Promise<void>
     readonly open: () => Promise<unknown>
   }
   /** Rows read otherwise than before, though the list may not have changed. */
@@ -248,6 +250,25 @@ export function audioLeaves(ports: AudioLeavesPorts): AudioLeaves {
   }
 
   /**
+   * Writes `id`'s mark with the row as it reads. The shelf looks for room
+   * before it writes, so what is done to the row meanwhile finds no mark to
+   * be noted beside: it is written after, once `landed` has the mark known.
+   */
+  const writeMark = async (
+    id: string,
+    deletedAt?: number,
+    landed = (): unknown => undefined
+  ): Promise<void> => {
+    const at = leftId(id, deletedAt)
+    const entry = ports.beside?.entry(id)
+    await ports.shelf().put(at, new Blob([]), entry)
+    landed()
+    const now = ports.beside?.entry(id)
+    if (now !== undefined && JSON.stringify(now) !== JSON.stringify(entry))
+      await ports.shelf().note(at, now)
+  }
+
+  /**
    * Marks these rows beside the audio, then, those home deleted, in the
    * list. Where the shelf takes no mark the list says it instead. Gives
    * those one of them says, and what kept it from saying the rest.
@@ -268,14 +289,8 @@ export function audioLeaves(ports: AudioLeavesPorts): AudioLeaves {
         const was = { ...left.get(id), ...leaving.get(id) }
         // One deleted before keeps its first time, so it has one such mark.
         const said = deletedAt === undefined ? was : { deletedAt, ...was }
-        await ports
-          .shelf()
-          .put(
-            leftId(id, deletedAt === undefined ? undefined : said.deletedAt),
-            new Blob([]),
-            ports.beside?.entry(id)
-          )
-        leaving.set(id, said)
+        const at = deletedAt === undefined ? undefined : said.deletedAt
+        await writeMark(id, at, () => leaving.set(id, said))
         marked.add(id)
       }
     } catch (error) {
@@ -298,9 +313,9 @@ export function audioLeaves(ports: AudioLeavesPorts): AudioLeaves {
 
   /**
    * At a start: `saved` is the list as this start found it. A mark it says
-   * too is done with, unless its entry says more of the row; the rest go into the list, in one write for each time
-   * they left. One of a row the list doesn't name stays: its entry may be one
-   * this build can't read.
+   * too is done with, unless the shelf says more of the row; the rest go into
+   * the list, in one write for each time they left. One of a row the list
+   * doesn't name stays: its entry may be one this build can't read.
    */
   const settle = async (saved: ReadonlyArray<AudioRow>): Promise<void> => {
     const was = new Map(saved.map((row) => [row.id, row]))
@@ -326,7 +341,7 @@ export function audioLeaves(ports: AudioLeavesPorts): AudioLeaves {
 
   /** The ids `id`'s marks are kept under. */
   const marksOf = (id: string): ReadonlyArray<string> => {
-    const deletedAt = (left.get(id) ?? leaving.get(id))?.deletedAt
+    const deletedAt = leaving.get(id)?.deletedAt ?? left.get(id)?.deletedAt
     return deletedAt === undefined
       ? [leftId(id)]
       : [leftId(id), leftId(id, deletedAt)]
@@ -382,15 +397,8 @@ export function audioLeaves(ports: AudioLeavesPorts): AudioLeaves {
     }
     // Room for these now, perhaps: the list may be killed before it is saved.
     for (const id of unmarked) {
-      await ports
-        .shelf()
-        .put(
-          leftId(id, left.get(id)?.deletedAt),
-          new Blob([]),
-          ports.beside?.entry(id)
-        )
-        // Ignored: the list says it.
-        .catch(() => undefined)
+      // Ignored: the list says it.
+      await writeMark(id, left.get(id)?.deletedAt).catch(() => undefined)
     }
     // Only now, its audio gone. Unwritten, the mark beside it says it.
     if (deletedAt === undefined) ports.mark(ids)
@@ -415,6 +423,7 @@ export function audioLeaves(ports: AudioLeavesPorts): AudioLeaves {
           .filter((id) => !listed.has(id) && owed.has(leftId(id)))
           .flatMap(marksOf)
       )
+    await ports.beside?.keepReplaced()
     // One on home, or deleted by it, is listed without its audio.
     await ports
       .sound()
@@ -428,14 +437,22 @@ export function audioLeaves(ports: AudioLeavesPorts): AudioLeaves {
           audio.has(id) && (gone || leaving.get(id)?.deletedAt !== undefined)
       )
       .map(({ id }) => id)
+    // Its entry goes with its audio, so its mark says all that one did first.
+    for (const id of deleted) {
+      // Ignored: where the shelf won't take it, it goes all the same, as home's word is.
+      await writeMark(id, leaving.get(id)?.deletedAt).catch(() => undefined)
+    }
     await ports.sound().remove(deleted)
     for (const id of deleted) {
       left.set(id, leaving.get(id) ?? {})
       leaving.delete(id)
       here.delete(id)
     }
-    // One cut short as home held it stays as it was: its mark says nothing now.
-    const stale = [...leaving.keys()].filter((id) => listed.has(id))
+    // One cut short as home held it stays as it was: its mark says nothing
+    // now, unless what sits beside it is the only word of something done.
+    const stale = [...leaving.keys()].filter(
+      (id) => listed.has(id) && ports.beside?.isBehind(id) !== true
+    )
     if (stale.length > 0) {
       const marks = stale.flatMap(marksOf)
       for (const id of stale) leaving.delete(id)

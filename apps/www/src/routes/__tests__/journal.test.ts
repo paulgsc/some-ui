@@ -1,6 +1,6 @@
 /**
  * The videos made in sittings (`/journal/episodes/making`) open on the
- * video `?project` names, as Your ideas
+ * video `?project` names, and to record its `&scene` (#3402), as Your ideas
  * links the one an idea became (ST19); anything else is dropped, and they
  * open on the one touched last.
  */
@@ -19,6 +19,17 @@ describe("/journal/episodes/making's search", () => {
     expect(read({ project: "week-8-picks-20261030" })).toEqual({
       project: "week-8-picks-20261030",
     })
+  })
+
+  it("takes the scene of it to record (#3402)", () => {
+    expect(read({ project: "week-8", scene: "path" })).toEqual({
+      project: "week-8",
+      scene: "path",
+    })
+    expect(read({ project: "week-8", scene: "" })).toEqual({
+      project: "week-8",
+    })
+    expect(read({ scene: "path" })).toEqual({})
   })
 
   it("drops anything else", () => {

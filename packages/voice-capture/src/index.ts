@@ -6,7 +6,7 @@ export { microphoneOwner, phoneMicrophone } from "./lib/owner"
 export { onPageVisibility, readWhileShown } from "./lib/page"
 export type { StorageRoom } from "./lib/room"
 export type { TakeOutcome } from "./lib/take-outcomes"
-export { setTakeOutcomes } from "./lib/take-outcomes"
+export { lostUnseen, setTakeOutcomes, tellLostTake } from "./lib/take-outcomes"
 export { claimedRoom, roomForTake, setStorageRoom, withRoom } from "./lib/room"
 export type { PlayEffect, PlaySlice, PlayStep } from "./lib/home-play"
 export {

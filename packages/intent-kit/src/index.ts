@@ -31,7 +31,7 @@ export {
   reportFailure,
 } from "./foreign"
 
-export type { NotKept } from "./not-kept"
+export type { NotKept, NotKeptWhy, TakeScreen } from "./not-kept"
 export { notKeptSoFar, onNotKept, reportNotKept } from "./not-kept"
 
 export type { PickedFileState } from "./picked-file"
