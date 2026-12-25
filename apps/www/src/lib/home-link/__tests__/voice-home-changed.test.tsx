@@ -47,6 +47,7 @@ vi.mock("@/lib/game-bites", () => ({
     subscribe: () => (): void => undefined,
     audio: () => Promise.resolve(new Blob(["said"])),
     letGo: () => Promise.resolve(true),
+    isRead: () => true,
   }),
 }))
 vi.mock("@/lib/home-link/compat-read", () => ({

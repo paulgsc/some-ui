@@ -26,6 +26,8 @@ export type StoredBite = KeptBite & {
    * way, whatever the clock.
    */
   readonly wentAt?: number
+  /** When what it was about was last said again, so the later of two copies is known. */
+  readonly amendedAt?: number
 }
 
 /** What became of an answer: noted, or too late, the bite already on its way. */
