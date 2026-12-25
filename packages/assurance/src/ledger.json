@@ -6732,7 +6732,7 @@
     {
       "store": "server:session_deletion",
       "class": "record",
-      "growth": "Per study session the owner deletes, one at a time or several at once: one small receipt row each time (whose, the session's id, when), about 200 bytes with its key, and nothing of what the session held (owner, some-ui#4424); a session made anew after its delete and deleted again leaves another. Written in the transaction that deletes the session, append-only (a trigger aborts UPDATE); sessions deleted before paulgsc/server#1727 have none. Past 64 MiB home tells the owner and deletes nothing.",
+      "growth": "Per study session the owner deletes from home, one at a time or several at once: one small receipt row each time (whose, the session's id, when), about 200 bytes with its key, and nothing of what the session held (owner, some-ui#4424); a session made anew after its delete and deleted again leaves another. Written in the transaction that deletes the session, append-only (a trigger aborts UPDATE); sessions deleted before paulgsc/server#1727 have none. Past 64 MiB, its key aside, home tells the owner and deletes nothing.",
       "horizon": "kept for good, a receipt of what went; it is the subject's, so it goes only with the account",
       "family": "what-is-kept"
     },
