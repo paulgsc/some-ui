@@ -241,6 +241,7 @@ describe("Ideas on home (ST26 c)", () => {
       pattern,
       takes: { getSnapshot: () => NO_TAKES, subscribe: () => () => undefined },
       discard: () => true,
+      drop: () => undefined,
       release: () => true,
     }
     render(<IdeasOnHome home={home()} takes={takes} pair={null} />)

@@ -72,16 +72,17 @@ const desk = patternDesk({
  * the week is sent (`send: "on-confirm"`), then going home as a Rust Rounds
  * voice note named by its line, `<week>:<ticket>` (`lib/home-link/voice-out`).
  * Up to three minutes a take, under home's ceiling for a note. No count of
- * its own, as the notes' desk: only the device's room refuses a take. No
- * set-aside marks: a take here is let go only by the week's Delete, Redo or
- * clean-up before Send, for good, and only while it waits. Once home holds a
+ * its own, as the notes' desk: only the device's room refuses a take. A
+ * take here is let go only by the week's Delete, Redo or clean-up before
+ * Send, for good, and only while it waits; the clean-up sets aside, with its
+ * mark owed, one a start brought back instead (C2929). Once home holds a
  * take, its audio leaves this phone, the take staying listed and playing from
  * home after (LG1, `lib/home-link/voice-let-go`).
  */
 const weekDesk = patternDesk({
   key: WEEK_TAKES_KEY,
   screen: "rust-rounds.week",
-  from: null,
+  from: "rust-round",
   dbName: "some-ui.rust-week-takes",
   limits: { max: Number.POSITIVE_INFINITY, maxMs: 180_000 },
   shape: { ...ONE_TAKE, send: "on-confirm" },

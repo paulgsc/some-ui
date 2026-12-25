@@ -22,10 +22,12 @@
  *   as that can be written, and stays until a start finds the list saved with
  *   it. A row whose audio left is never taken for one whose audio never
  *   landed (`sweep`), and one whose audio is still here never reads as on
- *   home for a mark alone.
+ *   home for a mark alone. `letGoDeleted` removes the audio of an id no row
+ *   can be read of as well, marked first the same way (#4416).
  * - _Family:_ this device's storage (room, full with copies of home's to
  *   drop, full with none, unreadable) × the audio's room (some, none) × why
- *   it goes (held, deleted, held and then deleted) × how many go at once ×
+ *   it goes (held, deleted, held and then deleted) × whether a row names it
+ *   × how many go at once ×
  *   the app closed, or a write failed, between the mark, the list's write and
  *   the removal × home's word standing or not by the time the audio would go
  *   (paired again) × the list's write lost to a kill, the row with it or not
@@ -47,7 +49,8 @@
  *   shelf, moments later; until then its row reads as on home. Where the
  *   shelf took no mark, even once the audio had gone, a kill before the list
  *   was saved loses the row with its audio's leaving, or what home's delete
- *   said of it. The soundbites and Studio's takes keep row and audio in one
+ *   said of it. A scene note home deleted while the list of notes couldn't be
+ *   read stays, saying it is on home, though its sound has gone. The soundbites and Studio's takes keep row and audio in one
  *   database, and mark both in one write of their own.
  *
  * **SV1 (retired): the sweep lets go only a note whose audio never landed.**
@@ -150,6 +153,7 @@ export type AudioLeaves = {
   /**
    * The same, of each row home deleted for good, marked so; one named that
    * isn't listed may be on the shelf alone, so that is read all the same.
+   * Audio here under one of these ids that no row names goes too (#4416).
    */
   readonly letGoDeleted: (deleted: ReadonlySet<string>) => Promise<void>
   /**
@@ -522,7 +526,23 @@ export function audioLeaves(ports: AudioLeavesPorts): AudioLeaves {
     },
     letGoDeleted: async (deleted): Promise<void> => {
       await ready()
-      await inTurn(() => release(deleted, () => true, Date.now()))
+      await inTurn(async () => {
+        const at = Date.now()
+        await release(deleted, () => true, at)
+        // Its audio may be here with no row this build can read (KS1): the
+        // owner deleted it all the same, and no later build is to find it.
+        const listed = new Set(ports.rows().map(({ id }) => id))
+        const rowless = (await stored()).filter(
+          (id) => deleted.has(id) && !listed.has(id)
+        )
+        // Marked first, as a row's is: one that only can't be read just now
+        // says it was deleted once it is.
+        for (const id of rowless) {
+          await ports.shelf().put(leftId(id, at), new Blob([]))
+          left.set(id, { deletedAt: at })
+        }
+        await ports.sound().remove(rowless)
+      })
     },
     sweep: starting.begin,
     isRead: starting.isRead,

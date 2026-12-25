@@ -25,6 +25,11 @@
  * - anything else leaves the mark owed, sent last the next time, and the
  *   others go (ITEM1, core-utils' `each-in-turn`).
  *
+ * A note let go before home holds it goes with its mark, in one request
+ * (`PUT /voice-notes/:id?aside=`, `takesAside`), so home never has it
+ * unmarked, to hear and file. Its mark is then sent here all the same: home
+ * keeps the first, and the phone hears it was taken.
+ *
  * A request that fails on the way (no answer) throws, as the lane's other
  * requests do, and the mark stays owed for the next run.
  */
@@ -38,8 +43,43 @@ import {
   WENT,
 } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
+import { SERVER_CONTRACT_EPOCH } from "@some-ui/server-routes"
 
-import type { AsideMark, AsidePort } from "@/lib/voice-home/model"
+import type {
+  AsideMark,
+  AsidePort,
+  VoiceHomeState,
+} from "@/lib/voice-home/model"
+
+import { servesNow } from "./serves-now"
+
+/**
+ * The contract epoch from which home takes a note with its mark
+ * (paulgsc/server#1769). An older home drops the mark and says nothing, so
+ * the phone asks first: this build asks home for its own epoch
+ * (`./serves-model`), and is served only by a home at least as new.
+ */
+const ASIDE_EPOCH = 53
+
+// Widened from the snapshot's literal, which moves with each sync.
+const SNAPSHOT_EPOCH: number = SERVER_CONTRACT_EPOCH
+
+/** Whether home takes a note and its set-aside mark together, as it last said. */
+export const takesAside = (): boolean =>
+  SNAPSHOT_EPOCH >= ASIDE_EPOCH && servesNow() === "fits"
+
+/**
+ * Of `ids`, about to go home, those a run can send now: all but the ones let
+ * go first, while home can't take one with its mark.
+ */
+export function goingNow(
+  ids: ReadonlyArray<string>,
+  { owed, answered }: VoiceHomeState["aside"]
+): ReadonlyArray<string> {
+  if (owed.length + answered.length === 0 || takesAside()) return ids
+  const letGo = new Set([...owed.map(({ id }) => id), ...answered])
+  return ids.filter((id) => !letGo.has(id))
+}
 
 /** The mark's request, as home takes it: the note's id, and `at` in the query. */
 export function setAsidePath(mark: AsideMark): string {

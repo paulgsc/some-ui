@@ -9,14 +9,17 @@
  * - _Claim:_ once `shelveTake`'s write lands, the take is kept: its store
  *   shows it at once, plays it, sends it and lets it go as any other, and
  *   finds it again at every later start (`openShelf`), whether or not its
- *   list could be written. Only letting it go removes it. Where a take stays
+ *   list could be written, or a build that can't read its row moved that
+ *   list aside. Only letting it go removes it. Where a take stays
  *   shown once its audio has gone home, the mark that says so keeps its entry
  *   until the list is known to be saved so (AUL1, www's `lib/audio-leaves`).
  * - _Family:_ why the list lacks it (storage full, a list that can't be
- *   read, the app closed between the two writes, or killed before the device
+ *   read, one moved aside for a row this build can't read or couldn't then
+ *   (#4416), the app closed between the two writes, or killed before the device
  *   saved the list), what is done to it since (said again, set aside, sent,
  *   let go, held by home) and whether the list was saved with that, when it
- *   is listed (with a later change that fits, at a later start), and the store (a takes desk of either kind, the scene
+ *   is listed (with a later change that fits, at a later start), and the
+ *   store (a takes desk of either kind, the scene
  *   notes, Jobs, the spoken reflections, whose list holds written ones too;
  *   Game Week's bites, whose own store does the same over this shelf).
  * - _Proof:_ `__tests__/take-shelf.test.ts` (what a start finds and clears);
@@ -38,7 +41,23 @@
  *   a phone too full to note it, whose removal then failed as well, is shown
  *   again, as it was first kept. One said again whose later take was
  *   let go, where neither the list nor the shelf could be written with that,
- *   is current again. An entry no build can read keeps its audio, unshown. A
+ *   is current again. A row no build can read keeps its audio, unshown,
+ *   which each start tells the phone's log of; an entry beside the audio that
+ *   this build can't read keeps it too, and is told nowhere. One brought back from
+ *   a list moved aside is as the newest that can be read had it: what was said
+ *   again in its place meanwhile leaves both current. One let go since, where
+ *   only a damaged list says so, is current again, its owed mark taken back,
+ *   and goes home as one never let go. The later is the one
+ *   shown. Any still waiting for its Send that a start gives back, the list
+ *   lacking it, waits behind it, shown once that is deleted, and goes home set
+ *   aside, named by no answer, once its item has gone without it: no clean-up of
+ *   drafts deletes it (C2929). Behind one a week closed on unsent, it waits
+ *   on, unshown, as that one waits; so does one on a paste whose draft was
+ *   lost, and one said again for an idea set aside before it was found. After
+ *   Delete all on an idea, it is an answer no idea names. What only a list that
+ *   can't be read says of it is lost to it, and one whose audio had left for
+ *   home by then is at home alone. One home deleted for good while a build
+ *   from before this couldn't list it comes back, saying it is on home. A
  *   take whose card or paste in Rust Rounds waited on it as the app closed is
  *   kept, but goes without that place when the shelf then can't be read twice
  *   running. A take said again before a start could read the one already said
@@ -92,8 +111,10 @@ export function shelveTake(
  * (`named`) is cleared, but one that says more of it than the list was saved
  * with (`isBehind`), which goes to `hold` too. A take kept since (`fresh`)
  * is passed over: its list may not have been saved yet. An entry with no
- * audio (`TakeShelf.mark`) goes to `marked`. Resolves the ids that have
- * audio.
+ * audio (`TakeShelf.mark`) goes to `marked`. Audio that neither the list nor
+ * an entry names is looked for in the lists moved aside (`aside`), and given
+ * its entry back from there, so it is held as any other. Resolves the ids that
+ * have audio.
  */
 export async function openShelf(ports: {
   readonly audio: TakeShelf
@@ -111,12 +132,32 @@ export async function openShelf(ports: {
    * one about to go may be all that says it. Rejects to keep them all.
    */
   readonly beforeClear?: (() => Promise<void>) | undefined
+  /**
+   * The entry of `id` in a list moved aside; `unread` when one has it and
+   * this build can't read it, null when none does.
+   */
+  readonly aside?: ((id: string) => object | "unread" | null) | undefined
+  /** How many are named only by a row this build can't read. */
+  readonly unread?: ((count: number) => void) | undefined
 }): Promise<ReadonlySet<string>> {
   const { audio } = ports
   const before = new Set(ports.named())
   const stored = new Set(await audio.ids())
   const saved: Array<string> = []
-  for (const { id, entry } of await audio.unlisted()) {
+  const entries = await audio.unlisted()
+  const named = new Set([...before, ...entries.map(({ id }) => id)])
+  let unread = 0
+  for (const id of stored) {
+    if (named.has(id) || ports.fresh(id)) continue
+    const entry = ports.aside?.(id) ?? null
+    if (entry === "unread") unread += 1
+    if (entry === null || entry === "unread") continue
+    // Ignored: held for this launch, and looked for again at the next.
+    await audio.mark(id, entry).catch(() => undefined)
+    ports.hold(entry, id)
+  }
+  if (unread > 0) ports.unread?.(unread)
+  for (const { id, entry } of entries) {
     if (ports.fresh(id)) continue
     if (before.has(id) && ports.isBehind?.(id, entry) !== true) saved.push(id)
     else if (stored.has(id)) ports.hold(entry, id)

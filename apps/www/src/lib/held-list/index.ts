@@ -7,6 +7,7 @@
  * has is written alone. An item no audio sits beside (`put`) is written with
  * those the list has.
  */
+import { localStorageOrNull } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import type { savingShelf, TakeShelf } from "@some-ui/voice-capture"
 import { openShelf } from "@some-ui/voice-capture"
@@ -15,6 +16,7 @@ import { leftOf } from "@/lib/audio-leaves"
 import { boundedList } from "@/lib/bounded-list"
 import type { SoundShelf } from "@/lib/sound-let-go"
 
+import { reportUnread, rowsAside } from "./aside"
 import type { HeldEntry, Stands, Stood } from "./believe"
 import { believe, isSame, latest } from "./believe"
 
@@ -85,6 +87,7 @@ export function heldList<T extends HeldItem>({
   at,
   stands,
   shelf,
+  given = (item): T => item,
   changed = (): void => undefined,
 }: {
   readonly key: string
@@ -99,6 +102,8 @@ export function heldList<T extends HeldItem>({
     /** The ids of the marks beside where a take's audio is or was. */
     readonly marks?: (id: string) => ReadonlyArray<string>
   }
+  /** A take as a start gives it back, the list lacking it. */
+  readonly given?: (item: T) => T
   /** A start found takes the list lacks, or had otherwise. */
   readonly changed?: () => void
 }): HeldList<T> {
@@ -321,6 +326,12 @@ export function heldList<T extends HeldItem>({
       const audio = shelf.audio()
       const withAudio = await openShelf({
         audio,
+        aside: rowsAside({
+          storage: localStorageOrNull(),
+          prefix: `${key}:unreadable:`,
+          read: (row) => (isItem(row) ? row : null),
+        }),
+        unread: (count) => reportUnread(key, count),
         named: () => saved.keys(),
         // One let go, its removal not done yet, isn't shown again.
         fresh: (at) => {
@@ -334,8 +345,15 @@ export function heldList<T extends HeldItem>({
           if (typeof entry?.supersedes === "string") under.add(entry.supersedes)
           return (
             entry !== null &&
-            believe({ rows: saved, marks: [], beside: [entry] }, stands).get(id)
-              ?.isBehind === true
+            believe(
+              {
+                rows: saved,
+                aside: entry.aside === true ? [entry] : [],
+                marks: [],
+                beside: entry.aside === true ? [] : [entry],
+              },
+              stands
+            ).get(id)?.isBehind === true
           )
         },
         hold: (value, at) => {
@@ -378,12 +396,20 @@ export function heldList<T extends HeldItem>({
             marks.push({ id, target })
         },
       })
-      const [left, beside] = [true, false].map((isMark) =>
-        found.flatMap(({ at, entry }) =>
-          (leftOf(at) !== null) === isMark ? [entry] : []
-        )
+      const those = (
+        isOne: (at: string, entry: HeldEntry<T>) => boolean
+      ): ReadonlyArray<HeldEntry<T>> =>
+        found.flatMap(({ at, entry }) => (isOne(at, entry) ? [entry] : []))
+      const isMark = (at: string): boolean => leftOf(at) !== null
+      believed = believe(
+        {
+          rows: saved,
+          aside: those((_, entry) => entry.aside === true),
+          marks: those((at, entry) => entry.aside !== true && isMark(at)),
+          beside: those((at, entry) => entry.aside !== true && !isMark(at)),
+        },
+        stands
       )
-      believed = believe({ rows: saved, marks: left, beside }, stands)
       behind = new Set(
         [...believed].flatMap(([id, { isBehind }]) => (isBehind ? [id] : []))
       )
@@ -400,7 +426,9 @@ export function heldList<T extends HeldItem>({
       const shown = new Set(read().map(({ id }) => id))
       const more = [...believed].flatMap(
         ([id, { item, supersedes }]): Array<HeldEntry<T>> =>
-          shown.has(id) || gone.has(id) ? [] : [{ item, supersedes }]
+          shown.has(id) || gone.has(id)
+            ? []
+            : [{ item: withAudio.has(id) ? given(item) : item, supersedes }]
       )
       for (const { item } of more) shown.add(item.id)
       held = [...held, ...more]
@@ -445,6 +473,12 @@ function entryOf<T>(
   const item: unknown = Reflect.get(value, "item")
   const supersedes: unknown = Reflect.get(value, "supersedes")
   return isItem(item)
-    ? { item, supersedes: typeof supersedes === "string" ? supersedes : null }
+    ? {
+        item,
+        supersedes: typeof supersedes === "string" ? supersedes : null,
+        ...(Reflect.get(value, "aside") === true
+          ? { aside: true as const }
+          : {}),
+      }
     : null
 }

@@ -202,9 +202,21 @@ function bodyOnly(body: string): boolean {
   return details !== undefined && Object.keys(details).join() === "body"
 }
 
-function pathOf(note: VoiceOut): string {
+/** How a note the owner let go before home held it goes (paulgsc/server's SA1). */
+export type LetGoFirst = {
+  /**
+   * When the owner let `note` go, ISO 8601; null for one not set aside, and
+   * `pending` while its store hasn't kept that yet.
+   */
+  readonly at: (note: VoiceOut) => { readonly when: string } | "pending" | null
+  /** Whether home keeps a note and its set-aside mark in one write (epoch 53). */
+  readonly taken: () => boolean
+}
+
+function pathOf(note: VoiceOut, aside?: string): string {
   const query = new URLSearchParams({ of: note.of, ref: note.ref, at: note.at })
-  // A game bite's fields (`VoiceOut.fields`), which never name these three.
+  if (aside !== undefined) query.set("aside", aside)
+  // A game bite's fields (`VoiceOut.fields`), which never name these.
   for (const [name, value] of Object.entries(note.fields ?? {})) {
     if (!query.has(name)) query.set(name, value)
   }
@@ -213,14 +225,17 @@ function pathOf(note: VoiceOut): string {
 
 /**
  * Sends each copy waiting over `send`, which reaches the home of `pairing`:
- * what home says it holds is that pairing's word (HP1, `./model`).
+ * what home says it holds is that pairing's word (HP1, `./model`). One the
+ * owner let go goes with that said, and waits while home can't take the two
+ * together: home would hear it, and file its words, before its mark came.
  */
 export function exchangeVoice(
   port: VoiceHomePort,
   send: HomeCall,
   deleted: DeletedPort,
   pairing: string,
-  elsewhere: Elsewhere
+  elsewhere: Elsewhere,
+  letGoFirst: LetGoFirst
 ): Promise<HomeExchanged> {
   return eachInTurn(
     port.turns,
@@ -261,7 +276,11 @@ export function exchangeVoice(
         return refuse("longer than home keeps", "too-long")
       }
       const { base64, sha256 } = await port.encode(blob)
-      const answer = await send("PUT", pathOf(note), {
+      // Read last: it may have been let go as its audio was read.
+      const aside = letGoFirst.at(note)
+      if (aside === "pending" || (aside !== null && !letGoFirst.taken()))
+        return { kind: "waits" }
+      const answer = await send("PUT", pathOf(note, aside?.when), {
         contentType: note.contentType,
         base64,
       })

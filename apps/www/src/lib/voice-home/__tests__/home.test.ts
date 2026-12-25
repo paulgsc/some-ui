@@ -13,6 +13,7 @@ import type {
   AskHome,
   DeletedPort,
   Elsewhere,
+  LetGoFirst,
   VoiceHomePort,
 } from "@/lib/voice-home/home"
 import { exchangeVoice, NOTE_CEILING } from "@/lib/voice-home/home"
@@ -114,14 +115,16 @@ function exchange(
     heldBack: new Map(),
   },
   homeHas: AskHome = () => Promise.resolve(false),
-  own: Elsewhere["own"] = () => Promise.resolve(null)
+  own: Elsewhere["own"] = () => Promise.resolve(null),
+  letGoFirst: LetGoFirst = { at: () => null, taken: () => true }
 ): ReturnType<typeof exchangeVoice> {
   return exchangeVoice(
     p,
     send,
     { note: () => undefined, ...deleted },
     PAIRING,
-    { own, home: homeHas }
+    { own, home: homeHas },
+    letGoFirst
   )
 }
 
@@ -134,6 +137,27 @@ const deletedForGood: HomeAnswer = {
 }
 
 describe("sending voice notes home", () => {
+  it.each([
+    ["with its mark", { when: "2026-10-28T12:05:00.000Z" }, true, 1],
+    ["not yet, where home takes no mark", { when: "x" }, false, 0],
+    ["not yet, while its store hasn't kept that", "pending" as const, true, 0],
+  ])(
+    "sends one let go before home had it %s, and the others as ever (SA1)",
+    async (_, at, taken, sent) => {
+      const p = port([note("n1"), note("n2")])
+      const h = home()
+      await exchange(p, h.send, undefined, undefined, undefined, {
+        at: ({ id }) => (id === "n1" ? at : null),
+        taken: () => taken,
+      })
+      const paths = h.sent.map(({ path }) => path)
+      expect(paths).toHaveLength(sent + 1)
+      expect(
+        paths.filter((path) => path.includes("aside=2026-10-28"))
+      ).toHaveLength(sent)
+    }
+  )
+
   it("sends each note as its audio, with what it belongs to, and counts it home's once the hash matches", async () => {
     const p = port([note("n1"), note("n2", "jobs")])
     const h = home()

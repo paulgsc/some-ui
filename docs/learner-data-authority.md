@@ -565,7 +565,7 @@ only from the lane's hook and the scene notes read for home only there
   when storage refused it and then holds it nowhere), before the store
   writes the standing, writes nothing when it can't, and takes the mark
   back when that write fails. Whether home holds the note yet, and whether
-  the phone is paired, do not matter: a mark goes only once
+  the phone is paired, do not matter: a mark goes by itself only once
   home holds its note or listed it (VO5), or its audio has left this phone
   (`marksDue`). So no exit that lets a held note go needs a check of
   its own. The stores with Let go are spoken reflections, Jobs notes, scene
@@ -580,7 +580,16 @@ only from the lane's hook and the scene notes read for home only there
   good only while it waits and no kept idea names it (its Delete, or a
   newer take said again for the same answer; soundbites' `draftRedos`): a
   take a send again already kept in the idea is let go home by the next
-  read or send, never deleted. Once a take on either desk no longer waits, the one write
+  read or send, never deleted. No clean-up deletes a waiting take a start
+  brought back, the list lacking it (KS1), unless it was said again since: it
+  waits as its item does, and once that has been sent without it, it is set
+  aside, its mark owed, and then goes home (`drop`, C2929; a Rust week's too,
+  whose desk's `from` is `rust-round`). A note let go before home held it goes
+  with its mark, in one request (`aside`, `lib/home-link/set-aside.ts`), and
+  waits on this phone until home says it serves a build that sends one
+  (epoch 53), so home never has it unmarked, to hear and file its words
+  (paulgsc/server's SA1); so does one whose
+  store has yet to keep that, or to be read this launch. Once a take on either desk no longer waits, the one write
   of its standing is its set-aside, when an answer said again replaces it
   and the idea is sent again (`setAsideReplaced`, through the desk's
   `setAsideSent` inside `setAsideOwing`, both desks' `from` `studio`;
@@ -677,7 +686,10 @@ only from the lane's hook and the scene notes read for home only there
   `lib/leetype-takes`, `lib/library-takes`) a `from` of null, or a store the wrong `from`; one to
   `lib/voice-home/runtime.ts` that has `owe` say yes of a mark storage did
   not keep, or keep one it refused in memory; one to
-  `lib/home-link/set-aside.ts` that gives up a mark on a `404`; a hunk to
+  `lib/home-link/set-aside.ts` that gives up a mark on a `404`, or has
+  `takesAside` say yes before home said it serves this build at epoch 53 or
+  later; one to `lib/voice-home/home.ts` or `letGoAt` that sends a note set
+  aside without `aside`; a hunk to
   `lib/home-link/lanes.ts` that makes `paired` anything but the link
   holding a pairing; a hunk to `lib/home-link/voice.ts` that makes the lane's `exchange` anything but
   `sendVoice`, or calls `watchVoiceNotes` from anywhere but `useVoiceHome`'s
@@ -725,7 +737,12 @@ only from the lane's hook and the scene notes read for home only there
   set-aside write lands after a pass read it as current has its mark taken
   back by that pass and owed again by the next, which reads it set aside;
   if a new soundbite makes room with it in between, home never gets its
-  mark. While home runs a server without the set-aside route (before
+  mark, and one that goes in between goes unmarked and is marked by a later
+  run (home hears no soundbite). One let go before home had it
+  waits, after the app starts, until a page that reads the soundbites is
+  opened (#4437). A home put back to a version before epoch 53 while the app
+  stays in front is sent such a note as if it still took the mark with it,
+  until the phone next asks what it serves. While home runs a server without the set-aside route (before
   paulgsc/server#638), marks past `ASIDE_OWED_MAX` are lost, the oldest of
   those whose notes left the phone first; once home runs one with it, the
   marks owed drain.
@@ -766,7 +783,9 @@ audio the Jobs runtime let go once their share arrived in Drive (`arrived()`,
 was silent, so the run ended as if all had gone.
 
 - _Claim:_ on a paired phone, the count Settings says waits
-  (`voiceLane.useCounts`) is only notes this phone can still copy or send;
+  (`voiceLane.useCounts`) is only notes this phone can still copy or send,
+  now or once what each waits for comes (a home new enough for it; for a
+  soundbite let go, its page opened, LA13);
   one it can never send is named with why (`unsentLines`: gone from this
   phone, as the Jobs notes let go before LG1 are, once home, asked, answers
   that it lacks it too, and until then neither counted nor named (VO5,

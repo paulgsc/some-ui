@@ -28,6 +28,7 @@ import {
 } from "@some-ui/voice-capture"
 
 import type { HeldEntry } from "@/lib/held-list"
+import { reportUnread } from "@/lib/held-list/aside"
 import { shelfStart } from "@/lib/held-list/start"
 import { letGoNoted } from "@/lib/sound-let-go"
 import type { MarkOwing } from "@/lib/voice-marks"
@@ -54,7 +55,13 @@ import { EMPTY, step } from "./model"
 import type { NoticeKind } from "./notice"
 import { NOTICE_KINDS } from "./notice"
 import { readOn } from "./standing"
-import { openStored, readVoiceEntry, THIS_BUILD, writeStored } from "./stored"
+import {
+  openStored,
+  readVoiceEntry,
+  THIS_BUILD,
+  voiceAside,
+  writeStored,
+} from "./stored"
 
 /** Reading a picked file: nothing in hand, reading, or not a digest (and why). */
 type Importing =
@@ -525,6 +532,8 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         const found = new Map<string, HeldEntry<VoiceNote>>()
         await openShelf({
           audio,
+          aside: voiceAside(ports.storage),
+          unread: (count) => reportUnread("jobs voice notes", count),
           named: () => saved.keys(),
           // Out of the draft there, still in it here: the record was killed
           // before it was saved so.
@@ -537,8 +546,11 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
             if (entry === null) return
             const { filed, ...item } = entry.item
             // Filed by an event the record was killed before it was saved
-            // with, it isn't: its form is recorded again.
-            const isFiled = state.log.some(({ at }) => at === filed?.at)
+            // with, it isn't: its form is recorded again. One from a record
+            // moved aside was, though that event isn't in this one's log.
+            const isFiled =
+              entry.aside === true ||
+              state.log.some(({ at }) => at === filed?.at)
             found.set(item.id, isFiled ? entry : { ...entry, item })
           },
         })
@@ -747,8 +759,15 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       }),
     voice,
     letGo,
-    letGoDeleted: async (deleted): Promise<boolean> =>
-      (await start.read()) && letGo(deleted),
+    letGoDeleted: async (deleted): Promise<boolean> => {
+      if (readOnly || !(await start.read()) || !letGo(deleted)) return false
+      // Its audio may be here with no entry this build can read (KS1).
+      const listed = new Set(state.voice.map(({ id }) => id))
+      await audio.remove(
+        (await audio.ids()).filter((id) => deleted.has(id) && !listed.has(id))
+      )
+      return true
+    },
     sweep: (): void => void start.begin(),
   }
 }

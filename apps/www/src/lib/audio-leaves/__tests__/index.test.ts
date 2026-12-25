@@ -279,6 +279,31 @@ it("AUL1: a row that waits keeps its audio, whatever home says of it", async () 
   expect(on.shown()).toEqual([["a", false, false]])
 })
 
+it("AUL1: audio no row names stays when home holds it, and goes when home deleted it for good (#4416)", async () => {
+  const on = await phone([row("a")])
+  await on.shelf.put("unread", new Blob(["v"]))
+  await on.leaves.letGo(new Set(["unread"]))
+  expect(await on.leaves.stored()).toEqual(["a", "unread"])
+  await on.leaves.letGoDeleted(new Set(["unread"]))
+  expect(await on.leaves.stored()).toEqual(["a"])
+})
+
+it("AUL1: a row that couldn't be read as home's delete came says so once it can, and stays (#4416)", async () => {
+  const on = await phone([row("a"), row("b")])
+  const whole = on.list
+  on.list = []
+  await on.leaves.letGoDeleted(new Set(["a"]))
+  expect(await on.leaves.stored()).toEqual(["b"])
+  on.list = whole
+  for (const _start of [1, 2, 3]) {
+    await on.start()
+    expect(on.shown()).toEqual([
+      ["a", true, true],
+      ["b", false, false],
+    ])
+  }
+})
+
 it("AUL1: many go at once with one write of the list, full or not", async () => {
   const ids = Array.from({ length: 200 }, (_, n) => `t${String(n)}`)
   for (const room of [true, false]) {
