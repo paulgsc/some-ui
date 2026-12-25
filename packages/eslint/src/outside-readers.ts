@@ -63,6 +63,10 @@ export const OUTSIDE_READERS: ReadonlyArray<OutsideReader> = [
     "apps/mobile/android/app/src/main/",
     "apps/mobile/review/policy.json",
   ]),
+  // Which of the phone's Java reads the pairing's key or opens a connection (LA22).
+  when(`${WWW}/lib/serving-privacy/__tests__/egress-choke-points.test.ts`, [
+    "apps/mobile/android/app/src/main/java/",
+  ]),
   when(`${WWW}/lib/phone-permissions/__tests__/launch-words.test.ts`, [
     "apps/mobile/android/app/src/androidTest/",
   ]),

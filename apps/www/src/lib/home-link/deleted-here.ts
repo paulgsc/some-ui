@@ -11,7 +11,7 @@
  *   gone, under any other pairing no copy pass lists the recording
  *   (`candidates`) and no run sends its copy; and each start, each store
  *   handed in and each new pairing tries to let it go again. The home that
- *   deleted it can be sent it, and only answers deleted for good (LA8).
+ *   deleted it can be sent it, and only answers deleted for good (LA23).
  * - _Family:_ each kind (`VOICE_OFS`) × where the receipt came (My data's
  *   delete, one of several, or a run's `409`) × how the store failed (its
  *   audio stayed, its mark wasn't stored, its page hasn't handed it in) × the

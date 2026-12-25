@@ -128,7 +128,7 @@ export function reflectionVoice(
   let changed = (): void => undefined
   const held = heldList({
     key: REFLECTIONS_KEY,
-    // The offline set bounds the written ones (LA16), nothing the spoken.
+    // The offline set bounds the written ones (LA23), nothing the spoken.
     max: Number.POSITIVE_INFINITY,
     isItem: isReflection,
     at: ({ createdAt }) => Date.parse(createdAt),

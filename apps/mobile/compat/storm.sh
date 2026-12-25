@@ -85,7 +85,7 @@ lanes_read() {
 
 # The stand-in home, over https with the run's certificate when run-level.sh
 # made one and trust-ca.sh got its CA into the system store: a paired phone
-# reaches home only over https (LA8).
+# reaches home only over https (LA22).
 paired=no
 stub_tls=()
 if [ -n "${COMPAT_CERTS:-}" ] && bash "$here/trust-ca.sh" "$COMPAT_CERTS/ca.pem" > "$out/trust-ca.log" 2>&1; then

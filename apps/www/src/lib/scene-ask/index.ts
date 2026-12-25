@@ -1,5 +1,5 @@
 /**
- * "Ask for the next scene" on the phone (LA18, docs/learner-data-authority.md;
+ * "Ask for the next scene" on the phone (LA23, docs/learner-data-authority.md;
  * docs/makjang/README.md, "Asking home for the next scene"): topik's
  * `SceneAsk` port. An ask keeps the next scene's prompt on this phone, in
  * `localStorage`, and the Practice lane's drain sends it home
@@ -165,7 +165,7 @@ export type SceneAsksPorts = {
 export type PhoneSceneAsks = SceneAsk & {
   /** Every ask kept on this phone, oldest first. */
   kept: () => Array<AskedPrompt>
-  /** Home holds these asks as they were sent (LA18: the drain alone). */
+  /** Home holds these asks as they were sent (LA23: the drain alone). */
   held: (stamps: ReadonlySet<string>) => void
   /** The home link hands in the newest ask home holds, by its stamp. */
   fromHome: (home: AskedOnHome) => void

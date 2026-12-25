@@ -23,7 +23,7 @@ beforeEach(() => {
 })
 
 describe("reflections", () => {
-  it("never refuses one for room, and drops none past the offline set (LA16)", () => {
+  it("never refuses one for room, and drops none past the offline set (LA23)", () => {
     const many = REFLECTION_LIMIT * 3
     for (let i = 0; i < many; i++)
       expect(reflections.keep(line(`r${i}`, `s${i % 3}`))).toBe("kept")

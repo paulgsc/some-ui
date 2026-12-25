@@ -5991,8 +5991,8 @@
     {
       "store": "phone:reflection-audio",
       "class": "record",
-      "growth": "bounded: REFLECTION_AUDIO_MAX_BYTES = 20 x 240,000 = 4,800,000 B of spoken reflections' audio home doesn't hold; a take past it is refused (the reflection-voice budget, #2265). The reflections list beside it has no cap of its own since HF3: the offline set is the newest REFLECTION_LIMIT = 20, and past them only the written ones home does not hold (LA16).",
-      "horizon": "a written reflection past the offline set goes once home holds it (LA16); a spoken one's audio leaves once home holds it, the reflection staying and playing from home (LG1, some-ui#4276), or when its person lets it go from the hand-off, asked first; a row's Let go sets it aside, kept (D3, MIC5), and an export is a copy",
+      "growth": "bounded: REFLECTION_AUDIO_MAX_BYTES = 20 x 240,000 = 4,800,000 B of spoken reflections' audio home doesn't hold; a take past it is refused (the reflection-voice budget, #2265). The reflections list beside it has no cap of its own since HF3: the offline set is the newest REFLECTION_LIMIT = 20, and past them only the written ones home does not hold (LA23).",
+      "horizon": "a written reflection past the offline set goes once home holds it (LA23); a spoken one's audio leaves once home holds it, the reflection staying and playing from home (LG1, some-ui#4276), or when its person lets it go from the hand-off, asked first; a row's Let go sets it aside, kept (D3, MIC5), and an export is a copy",
       "family": "what-is-kept"
     },
     {
@@ -6135,14 +6135,14 @@
       "store": "phone:scene-voice",
       "class": "record",
       "growth": "bounded: SCENE_NOTES_MAX = 5 notes in the draft; SCENE_NOTES_KEPT = 20 notes on the phone, those set aside or recorded again counted until home holds them; past 20 a new note is refused, unless one home holds out of the draft is still here, whose going the phone couldn't store; SCENE_AUDIO_MAX_BYTES = 20 x 240,000 = 4,800,000 B (raised from 5 when Redo and Let go began keeping notes: MIC5, paulgsc/some-ui#2439 review).",
-      "horizon": "a note's audio leaves once home holds it, playing from home while it is in the draft (LG1, some-ui#4276); the note only once home holds it and holds the ask that named it, or holds it and it is out of the draft, set aside or recorded again (letGo, prompted, LA18; D2, D3); sweepSceneVoice finishes removing audio of a note let go (SWP1) and drops notes whose audio never landed; audio no note names stays",
+      "horizon": "a note's audio leaves once home holds it, playing from home while it is in the draft (LG1, some-ui#4276); the note only once home holds it and holds the ask that named it, or holds it and it is out of the draft, set aside or recorded again (letGo, prompted, LA23; D2, D3); sweepSceneVoice finishes removing audio of a note let go (SWP1) and drops notes whose audio never landed; audio no note names stays",
       "family": "what-is-kept"
     },
     {
       "store": "phone:scene-asks",
       "class": "record",
       "growth": "Per ask for the next scene (HF4, #2179): its stamp, when, the prompt's markdown (about 40 KB, most of it the tree prompt) and the ids of the scene notes it names; no cap, since each waits on the phone until home holds it (`some-ui:scene-asks`).",
-      "horizon": "an ask goes once home answers with it as it was sent (paulgsc/server drama_prompt, append-only) and a newer ask is kept; the newest stays to say home has it (LA18)",
+      "horizon": "an ask goes once home answers with it as it was sent (paulgsc/server drama_prompt, append-only) and a newer ask is kept; the newest stays to say home has it (LA23)",
       "family": "what-is-kept"
     },
     {

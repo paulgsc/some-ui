@@ -185,8 +185,8 @@ const LaneMark = ({ lane }: { lane: Lane }): JSX.Element => {
 }
 
 /**
- * Whether this phone is paired with home (#3152), for a screen that may not
- * reach the link itself (LA8): the Jobs wing's cards, which say where their
+ * Whether this phone is paired with home (#3152), for a screen that doesn't
+ * read the link itself: the Jobs wing's cards, which say where their
  * files are, and nothing of it while the pairing record is read (#3157).
  */
 export function useHomePairing(): Pairing {

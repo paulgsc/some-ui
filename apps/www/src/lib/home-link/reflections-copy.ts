@@ -1,5 +1,5 @@
 /**
- * The written reflections home keeps (LA16), read back (HOME-STATE HS5,
+ * The written reflections home keeps, read back (HOME-STATE HS5,
  * #4050; `./kinds`' `reflections`, over `./home-copy`), so one typed on one
  * phone is read on the other. Home gives them whole and never drops one, so
  * this is a log's copy of one page, asked for as a screen that reads them

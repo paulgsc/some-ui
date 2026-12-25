@@ -6,9 +6,9 @@
  * from the phone alone, and the LeetType, Studio, reflection, ask, note and
  * lens parts already narrowed to what home does not hold as it is now
  * (`./sent`). Nothing here sends; it lets go of a written reflection
- * (`letGoHeldReflections`, LA16), of a sitting's answer home gave back
+ * (`letGoHeldReflections`, LA23), of a sitting's answer home gave back
  * (`studioGoing`, SFL1) and of an ask home holds, with the scene
- * notes it named (`letGoHeldPrompts`, LA18).
+ * notes it named (`letGoHeldPrompts`, LA23).
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import type { HomeSession } from "@some-ui/leetype"
@@ -125,7 +125,7 @@ export function reflectionsGoing(
 
 /**
  * Lets go of the written reflections past the offline set that `sent` says
- * home holds as they are (LA16). The one-tap answers and spoken
+ * home holds as they are (LA23). The one-tap answers and spoken
  * reflections stay; so does every one home does not hold.
  */
 export function letGoHeldReflections(sent: Sent): void {
@@ -144,7 +144,7 @@ export function promptsGoing(
 }
 
 /**
- * Lets go of the asks `sent` says home holds as they were sent (LA18): the
+ * Lets go of the asks `sent` says home holds as they were sent (LA23): the
  * scene notes each named are marked carried first (`prompted`), so the
  * draft lets each go once home holds it too, then the asks are marked held,
  * the store keeping the newest to say so. Every ask home does not hold

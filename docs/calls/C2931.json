@@ -1,0 +1,20 @@
+{
+  "id": "C2931",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/oxlint.config.ts",
+    "some-ui:docs/learner-data-authority.md"
+  ],
+  "chose": "The lint that says which modules may import a reflection stays, for what it does past home (LA24): it is the only thing that stops a new module reading a reflection and handing it to the share sheet, the clipboard, a download, a link, a third party or the Jobs mailbox. A guard on those doors alone was weighed and is looser: a new module could read a reflection and hand it on through a helper no door check sees. For the same reason a test pins which modules outside the home link may import its modules that hold what the owner said (SAID_READERS): the link re-exposes them, and the old list of its callers was what stopped a new one. Neither is a limit on sending to home, and this touches no kind but reflections and recordings.",
+  "options": [
+    "Keep the import lists, with their reason moved to what lies past home (chosen)",
+    "Pin who may open each way past home, and let any module read a reflection",
+    "Pin both the doors and every module that reaches one through any chain of imports"
+  ],
+  "gray": "The inventory proposed dropping the lint for a guard on the share sheet, and the coordinator asked that no way past home end up looser; no check says how tight the old fence was for a value passed on through another module.",
+  "undo": "Drop the two LA24 blocks in apps/www/oxlint.config.ts and pin the callers of lib/share-files, lib/clipboard and each other way in egress-choke-points instead.",
+  "refs": [
+    "#4278"
+  ]
+}

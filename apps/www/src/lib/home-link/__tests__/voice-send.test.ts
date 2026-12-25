@@ -1233,7 +1233,7 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
     expect(fakes.deleted).toEqual([["t1"]])
   })
 
-  it("LA8: a copy whose take Studio couldn't let go stays waiting, held back for the launch, and the next launch's deleted_for_good lets it go", async () => {
+  it("LA23: a copy whose take Studio couldn't let go stays waiting, held back for the launch, and the next launch's deleted_for_good lets it go", async () => {
     setUp(5, {})
     handStudioIn()
     const deletedForGood: HomeCall = () =>

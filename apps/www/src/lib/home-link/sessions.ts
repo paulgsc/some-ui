@@ -1,10 +1,9 @@
 /**
  * The sessions half of the drain (`./drain`): the phone's own finished
- * sessions copied into the paired home account (LA8, LA15). Only the
- * session records go, each one's plan, status and times (canon Rem. 7.6
- * (a)); its stops and path counts (`./session-notes`), soundbites
- * (`./notes`) and written reflections (`./reflections`, LA16) go as parts of
- * their own. Nothing
+ * sessions copied into the paired home account (LA15, LA23). Here the
+ * session records go, each one's plan, status and times; stops and path counts
+ * (`./session-notes`), soundbites (`./notes`) and written reflections
+ * (`./reflections`) go as kinds of their own (`./kinds`). Nothing
  * on home is deleted, and a copy cannot be taken back from here.
  *
  * The clear (`./clear`) reads the finished sessions back (`readHeld`,

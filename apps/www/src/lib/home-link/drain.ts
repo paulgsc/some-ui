@@ -7,8 +7,8 @@
  * items PUT as the shelf sends them (`./shelf`), each finished LeetType
  * session PUT event by event and read back (`./leetype-log`), then Studio's
  * sittings and answers the same way (`./studio-log`), then each written
- * reflection (`./reflections`, LA16), then each ask for the next scene
- * (`./prompts`, LA18), then each soundbite's record and LeetType answer's
+ * reflection (`./reflections`, LA23), then each ask for the next scene
+ * (`./prompts`, LA23), then each soundbite's record and LeetType answer's
  * note home lacks (`./notes`), whose stores then hear what home holds of
  * them (`holdNotes`, OS1), the grammar-lens entries home lacks as they
  * are (`./lens-record`), and the rest of Korean's record likewise
@@ -18,10 +18,10 @@
  * are taken in, joined with the phone's before they go (`joinKorean`, KPT1),
  * where a clear of the tally on the other phone takes this one's rows from
  * before it (C2844). Nothing else on the phone is let go but written
- * reflections (`letGoHeld`, LA16), what is noted around a session, asked of
+ * reflections (`letGoHeld`, LA23), what is noted around a session, asked of
  * home again as it goes (`letGoHeldSessionNotes`, SS3), Studio's answers home
  * gave back (`sendStudio`, SFL1), the asks home holds, with the scene notes
- * they named (`letGoHeldPrompts`, LA18), the hunches and removals it answered,
+ * they named (`letGoHeldPrompts`, LA23), the hunches and removals it answered,
  * and the sound of a note it holds (`holdNotes`, LG1): a session leaves on home's word only
  * by a tap, the clear in Settings (`./clear`) or the study list's "Let it go"
  * (`./study-let-go`), once home has read it back.
