@@ -866,7 +866,7 @@ export const STUDIO_WORDS = {
      */
     full: {
       title: "This phone holds as many takes as it can.",
-      line: "Nothing was kept. A take home has makes room for the next. Type this one, or come back to it later.",
+      line: "Nothing was kept. Sending takes home makes room. Type this one, or come back to it later.",
       page: "sendHome",
     },
     /**

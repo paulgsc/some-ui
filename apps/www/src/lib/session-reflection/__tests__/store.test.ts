@@ -5,7 +5,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Reflection } from "@/lib/session-reflection"
-import { REFLECTION_LIMIT, reflections } from "@/lib/session-reflection"
+import {
+  REFLECTION_LIMIT,
+  reflections,
+  SHARED_LIMIT,
+} from "@/lib/session-reflection"
 
 function line(id: string, sessionId = "s1"): Reflection {
   return {
@@ -178,8 +182,33 @@ describe("reflections", () => {
   it("remembers which sessions were shared", () => {
     reflections.markShared(["s1", "s1", "s2"], new Date("2026-10-10T21:42:00Z"))
     expect(reflections.getSnapshot().shared).toEqual([
-      { sessionId: "s2", sharedAt: "2026-10-10T21:42:00.000Z" },
       { sessionId: "s1", sharedAt: "2026-10-10T21:42:00.000Z" },
+      { sessionId: "s2", sharedAt: "2026-10-10T21:42:00.000Z" },
     ])
   })
+
+  const some = (of: string, count: number): Array<string> =>
+    Array.from({ length: count }, (_, n) => `${of}${String(n)}`)
+  it.each(
+    [1, SHARED_LIMIT - 1, SHARED_LIMIT, SHARED_LIMIT + 10].flatMap((count) =>
+      [0, 20, SHARED_LIMIT].flatMap((before) =>
+        [false, true].map((again) => ({ count, before, again }))
+      )
+    )
+  )(
+    "SHM1: a share of $count sessions keeps its newest marked, $before marked before it (some of them again: $again)",
+    ({ count, before, again }) => {
+      // Newest first, as the list is.
+      const earlier = some("before", before)
+      const shared = [
+        ...some("new", count),
+        ...(again ? earlier.slice(0, 5) : []),
+      ]
+      reflections.markShared(earlier)
+      reflections.markShared(shared)
+      expect(reflections.getSnapshot().shared.map((m) => m.sessionId)).toEqual(
+        [...new Set([...shared, ...earlier])].slice(0, SHARED_LIMIT)
+      )
+    }
+  )
 })
