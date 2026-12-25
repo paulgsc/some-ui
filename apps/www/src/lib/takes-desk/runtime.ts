@@ -21,6 +21,7 @@
  *   record to count on the item it was started on.
  */
 import { makesRoomFor } from "@some-ui/core-utils"
+import type { TakeScreen } from "@some-ui/intent-kit"
 import { SOUNDBITE_MIN_MS } from "@some-ui/soundbites/contract"
 import type {
   TakeShelf,
@@ -117,7 +118,7 @@ export type Take = {
 
 export type TakesPorts = {
   /** The screen recording, as each take's outcome names it (CK2). */
-  screen: string
+  screen: TakeScreen
   startRecording: StartRecording
   audio: TakeShelf
   /** The kept takes, newest first. */
@@ -348,6 +349,8 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
       take: viewOf(take),
       // Why the microphone refuses is said whatever was hushed.
       said:
+        // One lost once the screen had gone is the shell's to say (VC6): only
+        // `reset` leaves a take, and it hushes this.
         atRest && ended !== null && (blocked !== null || !quiet)
           ? takeEndingSaid(TAKE_ENDING_WORDS, ended)
           : null,

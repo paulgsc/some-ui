@@ -624,6 +624,15 @@ function then(first: Step, next: (state: StudioState) => Step): Step {
   }
 }
 
+/** The recording came to nothing; the screen gone, the next Start says so (VC6). */
+function recordingLost(state: StudioState): Step {
+  const { notKept } = WORDS.notice
+  return then(
+    told({ ...state, activity: { kind: "idle" } }, notKept, notKept),
+    pump
+  )
+}
+
 /** A note of the owner's from Watch: kept now, or held as `asking` on an episode. */
 function noted(state: StudioState, project: Project, note: NoteDraft): Step {
   const { screen } = state
@@ -1807,6 +1816,7 @@ export function step(state: StudioState, event: StudioEvent): Step {
           activity: { kind: "idle" },
           notice: WORDS.notice.tooShort,
         })
+      if (next.kind === "failed") return recordingLost(state)
       if (next.kind !== "kept") return stay(state)
       return enqueue(state, {
         kind: "keep",
@@ -1827,12 +1837,7 @@ export function step(state: StudioState, event: StudioEvent): Step {
     }
 
     case "takeFailed": {
-      if (activity.kind !== "saving") return stay(state)
-      return pump({
-        ...state,
-        activity: { kind: "idle" },
-        notice: WORDS.notice.notKept,
-      })
+      return activity.kind === "saving" ? recordingLost(state) : stay(state)
     }
 
     case "written": {

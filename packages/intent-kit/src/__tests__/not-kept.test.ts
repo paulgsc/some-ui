@@ -14,7 +14,10 @@ describe("reportNotKept (#2122)", () => {
     const stops = [onNotKept(told), addFailureSink(logged)]
     reportNotKept("choice")
     reportNotKept("choice")
-    expect(told.mock.calls).toEqual([["choice"], ["choice"]])
+    expect(told.mock.calls).toEqual([
+      ["choice", "refused"],
+      ["choice", "refused"],
+    ])
     expect(logged).toHaveBeenCalledTimes(2)
     for (const stop of stops) stop()
     reportNotKept("choice")
@@ -31,7 +34,10 @@ describe("reportNotKept (#2122)", () => {
     reportNotKept("readAloud")
     reportNotKept("readAloud")
     reportNotKept("usage")
-    expect(told.mock.calls).toEqual([["readAloud"], ["usage"]])
+    expect(told.mock.calls).toEqual([
+      ["readAloud", "refused"],
+      ["usage", "refused"],
+    ])
     expect(logged).toHaveBeenCalledTimes(2)
   })
 
@@ -52,7 +58,29 @@ describe("reportNotKept (#2122)", () => {
     const second = vi.fn()
     onNotKept(first)
     onNotKept(second)
-    expect(first.mock.calls).toEqual([["usage"]])
+    expect(first.mock.calls).toEqual([["usage", "refused"]])
     expect(second).not.toHaveBeenCalled()
+  })
+
+  it("logs and tells why it wasn't kept", async () => {
+    const { onNotKept, reportNotKept } = await import("@intent-kit/not-kept")
+    const { addFailureSink } = await import("@intent-kit/foreign")
+    const told = vi.fn()
+    const causes: Array<unknown> = []
+    onNotKept(told)
+    addFailureSink(({ error }) => causes.push(error.cause))
+    reportNotKept("choice")
+    reportNotKept("take:soundbites", "full")
+    reportNotKept("take:soundbites", "failed")
+    expect(told.mock.calls).toEqual([
+      ["choice", "refused"],
+      ["take:soundbites", "full"],
+      ["take:soundbites", "failed"],
+    ])
+    expect(causes.map(String)).toEqual([
+      "Error: storage refused the write",
+      "Error: there was no room for it",
+      "Error: it failed before it could be kept",
+    ])
   })
 })

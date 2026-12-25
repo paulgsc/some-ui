@@ -53,7 +53,7 @@ function desk(max = 40): {
   const holds = new Set<string>()
   const phone = createTakes(
     {
-      screen: "test",
+      screen: "soundbites",
       startRecording: mic.startRecording,
       audio,
       takes: {

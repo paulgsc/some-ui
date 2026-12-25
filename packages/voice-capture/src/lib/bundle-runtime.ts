@@ -24,6 +24,7 @@ import type {
   BundleState,
   HomeReach,
 } from "./bundle"
+import { tellLost } from "./take-outcomes"
 import type { PatternTake, TakePattern } from "./take-pattern"
 
 /** The phone's desk of a bundle's takes, as a bundle uses it. */
@@ -125,15 +126,23 @@ export function bundleRuntime<K extends BundleKind>(
   let state = machine.initial(ports.context(), ports.newId(), at())
   const listeners = new Set<() => void>()
   const { pattern } = ports.takes
-  const { idOf, resends } = machine.spec
+  const { closed, idOf, resends } = machine.spec
 
   const send = (event: BundleEvent<K>): void => {
+    const wasClosed = closed(state.draft, state.at)
     const next = machine.stepBundle(state, event)
     if (next.state !== state) {
       state = next.state
       for (const listener of listeners) listener()
     }
     for (const effect of next.effects) run(effect)
+    // Closing as a take runs, the cards give way to the read-back: the take
+    // is left by its screen, so it is kept, or told of when it is lost (VC6).
+    if (!wasClosed && state.busy && closed(state.draft, state.at)) {
+      // After the run of effects that started the take, never within it: the
+      // pattern may be what told of this.
+      queueMicrotask(() => pattern.leave())
+    }
   }
 
   // Letting takes go publishes them again: one that couldn't go waits for the
@@ -260,8 +269,13 @@ export function bundleRuntime<K extends BundleKind>(
     const busy = now.take.kind !== "idle"
     if (busy !== (before.take.kind !== "idle")) send({ type: "busy", busy })
     if (now.ended !== null && now.ended !== before.ended) {
+      const wasClosed = closed(state.draft, state.at)
       send({ type: "ended", ended: now.ended })
       sendUnheld()
+      // It ended by itself, and only then was the close seen: the card that
+      // would say it was lost is gone (VC6).
+      if (!wasClosed && !now.ended.left && closed(state.draft, state.at))
+        tellLost(pattern.screen, now.ended)
     }
     const playing = now.playback.kind === "quiet" ? null : now.playback.id
     send({

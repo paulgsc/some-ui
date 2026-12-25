@@ -42,7 +42,7 @@ function deskOf(takes: ReadonlyArray<Take>): {
   const shelf = memoryShelf()
   const desk = patternDesk({
     key,
-    screen: "test",
+    screen: "soundbites",
     dbName: key,
     from: "studio",
     limits: { max: 40, maxMs: 60_000 },

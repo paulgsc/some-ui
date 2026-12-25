@@ -58,8 +58,12 @@ describe("a take", () => {
       stepTake(finishing, { type: "taken", take: take(999) }, LIMITS).kind
     ).toBe("short")
     expect(
-      stepTake(finishing, { type: "taken", take: take(5_000, "") }, LIMITS).kind
+      stepTake(finishing, { type: "taken", take: take(999, "") }, LIMITS).kind
     ).toBe("short")
+    // Long enough with nothing in it: lost, which "too short" would hide (VC6).
+    expect(
+      stepTake(finishing, { type: "taken", take: take(5_000, "") }, LIMITS).kind
+    ).toBe("failed")
   })
 
   it("finishes only a take that is recording, and discards one opening too", () => {

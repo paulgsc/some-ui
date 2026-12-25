@@ -1657,6 +1657,45 @@ describe("two screens at once", () => {
     expect(runtime.getSnapshot().stale).toBe(false)
   })
 
+  it.each([
+    ["fails", "while it is said", false, { finish: { kind: "fail", ms: 20 } }],
+    [
+      "fails",
+      "while it is finished",
+      true,
+      { finish: { kind: "fail", ms: 20 } },
+    ],
+    [
+      "comes back empty",
+      "while it is said",
+      false,
+      { bytes: 0, durationMs: 5_000 },
+    ],
+  ] as const)(
+    "VC6: a take whose recording %s once the screen is left %s is said by the next Start (#4215)",
+    async (_, __, stopped, how) => {
+      const memory = memoryProjectStore()
+      const mic = simulatedMicrophone({
+        now: Date.now,
+        fallback: { ...SPEAKING, ...how },
+      })
+      const first = await opened(memory, mic.startRecording)
+      first.dispatch({ type: "recordChosen" })
+      await until(first, settledWrites)
+      first.dispatch({ type: "recordPressed" })
+      await until(first, (state) => state.activity.kind === "recording")
+      if (stopped) first.dispatch({ type: "recordPressed" })
+      first.detach()
+      await until(first, (state) => state.activity.kind === "idle")
+      const { notKept } = STUDIO_WORDS.notice
+      expect([...memory.notices.values()]).toEqual([notKept])
+      const next = studio(memory, speaking(), "u")
+      await until(next, (state) => state.shelf.kind === "read")
+      expect(next.getSnapshot().notice).toBe(notKept)
+      await vi.waitFor(() => expect(memory.notices.size).toBe(0))
+    }
+  )
+
   it("a take refused after the screen went away is said by the next Start", async () => {
     const memory = memoryProjectStore()
     const first = await opened(memory)

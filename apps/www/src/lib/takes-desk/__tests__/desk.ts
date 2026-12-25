@@ -90,7 +90,7 @@ export function testDesk(
   let next = 0
   const phone = createPatternTakes(
     {
-      screen: "test",
+      screen: "soundbites",
       startRecording: mic.startRecording,
       owner,
       audio: shelf,

@@ -108,6 +108,11 @@ export type SpokenRuntime = {
    * take under way. Returns its leaving, which stops what plays.
    */
   readonly attach: () => () => void
+  /**
+   * `attach`, for the page of the part `line` names. Its leaving also stops
+   * and keeps a take of that part under way (VC6).
+   */
+  readonly showPart: (line: string) => () => void
 }
 
 export function createSpokenRuntime(ports: SpokenPorts): SpokenRuntime {
@@ -240,6 +245,23 @@ export function createSpokenRuntime(ports: SpokenPorts): SpokenRuntime {
     }
   }
 
+  const attach = (): (() => void) => {
+    // Each pick is asked about as a page opens, and one home heard nothing
+    // in is let go once home answers (SCR3); until then, and while home
+    // can't be reached, the pick stands, and the essay refuses it (HEARD).
+    askHeard(
+      cards
+        .getSnapshot()
+        .flatMap((card) => card.parts.flatMap((part) => part.using ?? []))
+    )
+    const stopListening = ports.pattern.subscribe(listen)
+    return (): void => {
+      stopListening()
+      run(stopped(play.getSnapshot()))
+      prompter.set(stepPrompter(prompter.getSnapshot(), { type: "ended" }))
+    }
+  }
+
   return {
     cards,
     keep(pasted): string | null {
@@ -271,20 +293,12 @@ export function createSpokenRuntime(ports: SpokenPorts): SpokenRuntime {
     takes: ports.takes,
     placeOf: ports.placeOf,
     askHeard,
-    attach(): () => void {
-      // Each pick is asked about as a page opens, and one home heard nothing
-      // in is let go once home answers (SCR3); until then, and while home
-      // can't be reached, the pick stands, and the essay refuses it (HEARD).
-      askHeard(
-        cards
-          .getSnapshot()
-          .flatMap((card) => card.parts.flatMap((part) => part.using ?? []))
-      )
-      const stopListening = ports.pattern.subscribe(listen)
+    attach,
+    showPart(line): () => void {
+      const detach = attach()
       return (): void => {
-        stopListening()
-        run(stopped(play.getSnapshot()))
-        prompter.set(stepPrompter(prompter.getSnapshot(), { type: "ended" }))
+        detach()
+        if (ports.pattern.getSnapshot().answers === line) ports.pattern.leave()
       }
     },
   }

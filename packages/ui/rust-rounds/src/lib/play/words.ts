@@ -62,9 +62,6 @@ export const WORDS = {
   voiceNote: "Your note",
   /** A take an earlier opening left here, of which the phone holds no note. */
   noteMissing: "The note you started here wasn't kept. Tap to say it again.",
-  /** A card left before its note was kept, and the note was lost. */
-  noteLost: (concept: string, number: number): string =>
-    `The note on ${concept}, card ${number} couldn't be kept.`,
   /** The phone's room for voice notes is used up; on the menu and a card. */
   // It stays until a note is kept, and home may hold notes this phone hasn't
   // read of yet, so it says nothing of whether home has them (PO1).

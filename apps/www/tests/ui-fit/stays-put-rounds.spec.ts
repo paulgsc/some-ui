@@ -137,7 +137,8 @@ const RUST_LOST: ReadonlyArray<Tap> = [
     },
     reflows: "screen: the next card",
   },
-  lands(/couldn't be kept/, "the note is lost"),
+  lands(/note you said on a Rust Rounds card/, "the note is lost"),
+  putAway("puts the lost note's notice away"),
 ]
 
 /** Talks for a moment, then stops the note: one long enough to keep. */

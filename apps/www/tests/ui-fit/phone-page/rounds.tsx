@@ -31,6 +31,7 @@ import {
 import { STRESS_FILES } from "@tests/ui-fit/panel-page/incident"
 
 import { PANELS } from "@/lib/playable"
+import { NotKeptNotice } from "@/components/not-kept-notice"
 
 import type { FitActions } from "./fit-actions"
 import { useFitActions } from "./fit-actions"
@@ -117,7 +118,14 @@ function rustPorts(refine: boolean): {
       home: { sent: [], fetched: [], refused: [], unread: [], ended: [] },
     })
   }
-  const { pattern, store: takes, mic, keeping } = simulatedPattern()
+  const {
+    pattern,
+    store: takes,
+    mic,
+    keeping,
+  } = simulatedPattern({
+    screen: "rust-rounds.note",
+  })
   let copies = true
   const ports: RustRoundsPorts = {
     store,
@@ -151,7 +159,13 @@ const RustFixture = ({ refine }: { refine: boolean }): JSX.Element => {
   // oxlint-disable-next-line owner-guard/no-mount-snapshot -- the runtime is made once per mount, as the app's is
   const [{ ports, actions }] = useState(() => rustPorts(refine))
   useFitActions(actions)
-  return <RustRounds ports={ports} />
+  return (
+    <>
+      <RustRounds ports={ports} />
+      {/* The shell's, which says a note lost after moving on (VC6). */}
+      <NotKeptNotice />
+    </>
+  )
 }
 
 const WAITING = {
