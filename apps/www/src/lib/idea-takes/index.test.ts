@@ -1,9 +1,13 @@
 /** @vitest-environment node */
 import { fileURLToPath } from "node:url"
 import type { homeHearing as HomeHearing } from "@some-ui/soundbites"
-import type { BlobShelf, HeardAnswer, Listened } from "@some-ui/voice-capture"
+import type { TakeShelf, HeardAnswer, Listened } from "@some-ui/voice-capture"
 import { microphoneOwner } from "@some-ui/voice-capture"
-import { simulatedMicrophone, SPEAKING } from "@some-ui/voice-capture/testing"
+import {
+  memoryShelf,
+  simulatedMicrophone,
+  SPEAKING,
+} from "@some-ui/voice-capture/testing"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { ideaTakesOf } from "@/lib/idea-takes"
@@ -38,7 +42,8 @@ function desk(max = 40): {
   const now = (): number => Date.now()
   const mic = simulatedMicrophone({ now })
   const listed: Array<Take> = []
-  const audio: BlobShelf = {
+  const audio: TakeShelf = {
+    ...memoryShelf(),
     put: () => Promise.resolve(),
     get: () => Promise.resolve(new Blob(["v"])),
     remove: () => Promise.resolve(),
@@ -53,9 +58,8 @@ function desk(max = 40): {
       audio,
       takes: {
         read: () => [...listed],
-        add: (take): boolean => {
+        add: (take): void => {
           listed.unshift(take)
-          return true
         },
         remove: (): boolean => true,
       },

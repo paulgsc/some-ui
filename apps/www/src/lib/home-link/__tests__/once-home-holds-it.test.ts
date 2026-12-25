@@ -8,7 +8,7 @@
  * never does; and each row stays and plays from home.
  */
 import { givesWay } from "@some-ui/core-utils"
-import type { BlobShelf, PatternTake } from "@some-ui/voice-capture"
+import type { PatternTake, TakeShelf } from "@some-ui/voice-capture"
 import { isSoundless } from "@some-ui/voice-capture"
 import {
   afterEach,
@@ -45,13 +45,13 @@ import { rustRoundsDesk, rustWeekDesk } from "@/lib/rust-rounds"
 import { phoneSceneVoice, sceneNotes } from "@/lib/scene-voice"
 import { reflections } from "@/lib/session-reflection"
 import type { PatternDesk, Take } from "@/lib/takes-desk"
-import { deskList } from "@/lib/takes-desk"
+import { seededList } from "@/lib/takes-desk/__tests__/desk"
 import type { VoiceOf } from "@/lib/voice-home/model"
 import { INITIAL_VOICE_HOME } from "@/lib/voice-home/model"
 
 type Fakes = {
   /** Each shelf in memory, by its database. */
-  readonly shelves: Map<string, BlobShelf>
+  readonly shelves: Map<string, TakeShelf>
   held: ReadonlyArray<string>
   /** The pairing the voice record's word is under, and the link's own now. */
   recorded: string | null
@@ -238,7 +238,7 @@ const DESKS: ReadonlyArray<{
   },
 ]
 
-const shelfOf = (db: string): BlobShelf => {
+const shelfOf = (db: string): TakeShelf => {
   const shelf = fakes.shelves.get(`some-ui.${db}`)
   if (shelf === undefined) throw new Error(`no store keeps ${db}`)
   return shelf
@@ -274,7 +274,7 @@ async function backlog(): Promise<void> {
   for (const { key, db, many } of DESKS) {
     const shelf = shelfOf(db)
     await shelf.remove(await shelf.ids())
-    const list = deskList(`some-ui:${key}`, Number.POSITIVE_INFINITY)
+    const list = seededList(`some-ui:${key}`, Number.POSITIVE_INFINITY)
     for (let n = 0; n < many; n += 1) {
       const id = `${db}-${String(n)}`
       await shelf.put(id, new Blob([id]))
@@ -509,7 +509,7 @@ it("a take whose audio left is asked of home at each play, and says so when home
 })
 
 it("ends a week's Play all at a take home gives none of, so what its row says of it stands", async () => {
-  const list = deskList(TAKES_KEY, Number.POSITIVE_INFINITY)
+  const list = seededList(TAKES_KEY, Number.POSITIVE_INFINITY)
   for (const { id } of WEEK.cards) {
     list.add({
       id,

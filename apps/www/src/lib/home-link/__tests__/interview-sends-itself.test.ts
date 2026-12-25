@@ -24,7 +24,7 @@ import { STEP, WEEK } from "@/lib/interview-week/__tests__/fixture"
 import { createInterviewWeek } from "@/lib/interview-week/runtime"
 import type { InterviewSent } from "@/lib/interview-week/spec"
 import { interviewSent, TAKES_KEY } from "@/lib/interview-week/store"
-import { deskList } from "@/lib/takes-desk"
+import { seededList } from "@/lib/takes-desk/__tests__/desk"
 
 // The Jobs record's half of the lane is its own test's.
 vi.mock("@/lib/jobs/home", async (actual) => ({
@@ -86,7 +86,7 @@ describe("a take kept with no page showing (IW20)", () => {
       weeks: [{ week: WEEK, sha256: "a".repeat(64) }],
       unread: [],
     })
-    deskList(TAKES_KEY, Number.POSITIVE_INFINITY).add({
+    seededList(TAKES_KEY, Number.POSITIVE_INFINITY).add({
       id: "left",
       line: `${WEEK.id}:conflict`,
       takenAt: Date.parse("2026-11-18T18:00:00Z"),
@@ -119,7 +119,7 @@ describe("a take kept with no page showing (IW20)", () => {
       ],
       unread: [],
     })
-    const list = deskList(TAKES_KEY, Number.POSITIVE_INFINITY)
+    const list = seededList(TAKES_KEY, Number.POSITIVE_INFINITY)
     list.remove(["left"])
     const take = {
       takenAt: Date.parse("2026-11-18T18:00:00Z"),
@@ -163,7 +163,7 @@ describe("a take kept with no page showing (IW20)", () => {
     const leave = week.focus("conflict")
     const detach = week.attach()
     expect(waits()).toEqual([undefined])
-    deskList(TAKES_KEY, Number.POSITIVE_INFINITY).add({
+    seededList(TAKES_KEY, Number.POSITIVE_INFINITY).add({
       id: "here",
       line: `${WEEK.id}:conflict`,
       takenAt: Date.now(),
@@ -192,7 +192,7 @@ describe("a take kept with no page showing (IW20)", () => {
     "waits no more once let go, though another phone's newer take stands over it (held %s)",
     async (held) => {
       vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
-      const list = deskList(TAKES_KEY, Number.POSITIVE_INFINITY)
+      const list = seededList(TAKES_KEY, Number.POSITIVE_INFINITY)
       list.remove(["left"])
       list.add({
         id: "mine",

@@ -19,8 +19,6 @@
  */
 import { assertNever } from "@some-ui/core-utils"
 
-import type { BlobShelf } from "./blob-shelf"
-import { ShelfFullError } from "./blob-shelf"
 import type { RecordingFailure, StartRecording, Take } from "./recorder"
 import { RECORDING_FAILURE_COPY } from "./recorder"
 import type {
@@ -187,38 +185,6 @@ export function voiceNoteSaid(
   return state.kind === "idle" && state.last !== null && !quiet
     ? VOICE_NOTE_SAID[state.last]
     : null
-}
-
-/**
- * Keeps a take as a voice note: its audio on `audio` first, then its entry,
- * through `list`, so an entry always has its audio; an entry that cannot be
- * listed takes its audio back out. `saved` hears how it ended. `saving`
- * marks the audio in flight.
- */
-export function shelveTake(
-  ports: {
-    audio: BlobShelf
-    saving: (id: string, inFlight: boolean) => void
-  },
-  id: string,
-  take: Take,
-  list: () => boolean,
-  saved: (outcome: VoiceNoteOutcome) => void
-): void {
-  ports.saving(id, true)
-  ports.audio.put(id, take.blob).then(
-    () => {
-      ports.saving(id, false)
-      const listed = list()
-      // Ignored: its owner's shelf finishes a removal that failed.
-      if (!listed) ports.audio.remove([id]).catch(() => undefined)
-      saved(listed ? "kept" : "failed")
-    },
-    (error: unknown) => {
-      ports.saving(id, false)
-      saved(error instanceof ShelfFullError ? "full" : "failed")
-    }
-  )
 }
 
 export type VoiceNoteRuntime = {

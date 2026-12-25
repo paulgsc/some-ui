@@ -409,6 +409,38 @@ describe("shareAgentExport", () => {
     fromHome.clear()
   })
 
+  it("SHL1: marks a session shared only when each of its reflections went (#4321)", async () => {
+    const markedShared = (): ReadonlyArray<string> =>
+      reflections.getSnapshot().shared.map(({ sessionId }) => sessionId)
+    const another = "written-since"
+    // S1's spoken one goes with nothing: its written one alone went.
+    audioRead.fails = true
+    const partly = await exported(soundbites)
+    expect(partly.sent).toContain("t1")
+    handOff(partly.sent, NOW())
+    expect(markedShared()).toEqual(["gone-session"])
+
+    audioRead.fails = false
+    const whole = await exported(soundbites)
+    // Said after the copy was made: it didn't go.
+    reflections.keep(reflection(another, S1, { kind: "text", text: "more" }))
+    handOff(whole.sent, NOW())
+    expect(markedShared()).toEqual(["gone-session"])
+    // Gone, it holds its session back no more.
+    reflections.letGo([another])
+    handOff(whole.sent, NOW())
+    expect(markedShared()).toContain(S1)
+  })
+
+  it("SHL1: marks a session shared whose spoken reflection was deleted for good: it has none to go", async () => {
+    reflections.markOnHome(["v1"], NOW().toISOString())
+    const { sent } = await exported(soundbites)
+    handOff(sent, NOW())
+    expect(reflections.getSnapshot().shared.map((m) => m.sessionId)).toContain(
+      S1
+    )
+  })
+
   it("names no file for a recording whose audio is gone", async () => {
     await exported({
       ...soundbites,

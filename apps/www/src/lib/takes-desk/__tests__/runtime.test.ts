@@ -1,5 +1,5 @@
 import type {
-  BlobShelf,
+  TakeShelf,
   ObservedEnding,
   StartRecording,
   TakeKept,
@@ -11,6 +11,7 @@ import type {
   ScenarioScreen,
 } from "@some-ui/voice-capture/testing"
 import {
+  memoryShelf,
   assertTakeProperties,
   simulatedMicrophone,
   SPEAKING,
@@ -41,11 +42,12 @@ const NOW = 1_760_000_000_000
 
 function ports(listed: Array<Take> = []): TakesPorts & {
   listed: Array<Take>
-  audio: BlobShelf
+  audio: TakeShelf
   home: Set<string>
 } {
   const home = new Set<string>()
-  const audio: BlobShelf = {
+  const audio: TakeShelf = {
+    ...memoryShelf(),
     put: vi.fn(() => Promise.resolve()),
     get: () => Promise.resolve(new Blob(["abc"])),
     remove: vi.fn(() => Promise.resolve()),
@@ -62,9 +64,8 @@ function ports(listed: Array<Take> = []): TakesPorts & {
     startRecording: speaking(),
     takes: {
       read: () => [...listed],
-      add: (take): boolean => {
+      add: (take): void => {
         listed.unshift(take)
-        return true
       },
       remove: (ids): boolean => {
         listed.splice(
@@ -348,18 +349,18 @@ describe("VC2, VC3: every take on the desk ends once, says how, and holds the mi
   const desks =
     (count: number) =>
     (phone: ScenarioPhone): ScenarioBuild => {
-      const audio = new Map<string, Blob>()
-      const shelf: BlobShelf = {
-        put: (id, blob) => {
-          audio.set(id, blob)
-          return Promise.resolve()
+      const stored = new Set<string>()
+      const memory = memoryShelf()
+      const shelf: TakeShelf = {
+        ...memory,
+        put: (id, blob, entry) => {
+          stored.add(id)
+          return memory.put(id, blob, entry)
         },
-        get: (id) => Promise.resolve(audio.get(id) ?? null),
         remove: (ids) => {
-          for (const id of ids) audio.delete(id)
-          return Promise.resolve()
+          for (const id of ids) stored.delete(id)
+          return memory.remove(ids)
         },
-        ids: () => Promise.resolve([...audio.keys()]),
       }
       let ids = 0
       const screens = Array.from({ length: count }, (_, at): ScenarioScreen => {
@@ -404,7 +405,7 @@ describe("VC2, VC3: every take on the desk ends once, says how, and holds the mi
           },
         }
       })
-      return { screens, audio: () => [...audio.keys()] }
+      return { screens, audio: () => [...stored] }
     }
 
   it("holds on every generated trace", async () => {

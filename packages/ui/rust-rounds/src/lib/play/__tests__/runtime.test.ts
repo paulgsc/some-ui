@@ -617,6 +617,93 @@ describe("leaving and coming back", () => {
     expect(keptRounds(storage).open().pending).toEqual([])
   })
 
+  it("settles a card an ended app left waiting only once the phone has read its notes (KS1)", async () => {
+    const storage = inMemoryStorage()
+    const first = opened(testPorts(storage))
+    first.dispatch({ type: "continue" })
+    await talking(first)
+    first.dispatch({ type: "next" })
+    // The phone holds the note, and finds it only once it has read them all.
+    const notes = testNotes([keptNote("note-kept", LINE_A)])
+    let known = false
+    let read = (_all: boolean): void => undefined
+    const slow = {
+      ...testPorts(storage),
+      notes: {
+        ...notes,
+        keptOn: (line: string, since: number): string | null =>
+          known ? notes.keptOn(line, since) : null,
+        whenRead: (then: (all: boolean) => void): void => {
+          read = then
+        },
+      },
+    }
+    const leave = createRustRounds(slow).attach()
+    const early = read
+    expect(storedLog(storage)).toEqual([])
+    // Left before it had: the next opening's to settle.
+    leave()
+    early(true)
+    expect(storedLog(storage)).toEqual([])
+    expect(keptRounds(storage).open().pending).toHaveLength(1)
+
+    createRustRounds(slow).attach()
+    known = true
+    read(true)
+    expect(storedLog(storage)).toEqual([
+      expect.objectContaining({ card: "a", note: "note-kept" }),
+    ])
+    expect(keptRounds(storage).open().pending).toEqual([])
+  })
+
+  it.each([
+    ["with the note the second read found", true, "note-kept"],
+    ["without it once the second read failed too", false, null],
+  ])(
+    "reads the phone's notes again after a failed read, and records on its card %s (KS1)",
+    async (_, second, note) => {
+      const storage = inMemoryStorage()
+      const first = opened(testPorts(storage))
+      first.dispatch({ type: "continue" })
+      await talking(first)
+      // The app is ended as the take is under way, and opens on the card.
+      const notes = testNotes([keptNote("note-kept", LINE_A)])
+      const asked: Array<(read: boolean) => void> = []
+      const again = createRustRounds({
+        ...testPorts(storage),
+        notes: {
+          ...notes,
+          // What the phone couldn't read, it doesn't know.
+          keptOn: (line, since) => (second ? notes.keptOn(line, since) : null),
+          whenRead: (then) => void asked.push(then),
+        },
+      })
+      again.attach()
+      asked[0]?.(false)
+      // Held for no later card: a tap while it reads does nothing.
+      again.dispatch({ type: "tapNote" })
+      asked[1]?.(second)
+      await settle(0)
+      expect(asked).toHaveLength(2)
+      expect(notes.mic.asked()).toBe(0)
+      expect(again.getSnapshot().place?.visit.note).toBe(note)
+      again.dispatch({ type: "tapNote" })
+      await settle(2_000)
+      expect(again.getSnapshot().notes.take.kind).toBe("recording")
+    }
+  )
+
+  it("reads no more once the screen has gone", () => {
+    const asked: Array<(read: boolean) => void> = []
+    const leave = createRustRounds({
+      ...testPorts(inMemoryStorage()),
+      notes: { ...testNotes(), whenRead: (then) => void asked.push(then) },
+    }).attach()
+    leave()
+    asked[0]?.(false)
+    expect(asked).toHaveLength(1)
+  })
+
   it.each([
     ["the Redo's note, which the phone holds", true],
     ["its first note, when the phone holds no other", false],

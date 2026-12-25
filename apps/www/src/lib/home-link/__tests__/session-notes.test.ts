@@ -411,7 +411,7 @@ describe("what leaves (SS3)", () => {
     expect(allStops()).toHaveLength(before)
   })
 
-  it("is never the counts of a session home gave no id for, which may be another phone's, played again here", async () => {
+  it("is never the counts of a session home gave no id for, which may be another phone's, played again here before C2823", async () => {
     seed()
     await run(homeOf().send, [])
     expect(kept()).toEqual([NOTES_KEPT, MANY])

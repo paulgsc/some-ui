@@ -26,6 +26,8 @@ type Phone = {
   /** Whether the list takes a write. */
   room: boolean
   readonly writes: () => number
+  /** Hears each change, as a store's screens and the voice lane do. */
+  changed: () => void
   /** Each row as the store shows it: on home, and deleted. */
   readonly shown: () => ReadonlyArray<readonly [string, boolean, boolean]>
   /** The app starts again, and its start's sweep is done. */
@@ -67,7 +69,7 @@ async function phone(
         return true
       },
       isSaving: (id) => id === "saving",
-      changed: () => undefined,
+      changed: () => on.changed(),
       drop: (ids) => {
         on.list = on.list.filter(({ id }) => !ids.includes(id))
       },
@@ -81,6 +83,7 @@ async function phone(
     list: rows,
     room: true,
     writes: () => writes,
+    changed: () => undefined,
     shown: () =>
       on.list.map(({ id, onHome, deleted }) => {
         const left = leaves.left(id)
@@ -174,6 +177,35 @@ describe.each(["held", "deleted"] as const)("AUL1: a row home %s", (why) => {
     await expect(go[why](on, "a")).rejects.toThrow("idb")
     expect(await on.leaves.stored()).toEqual(["a"])
     expect(on.shown()).toEqual([["a", false, false]])
+  })
+
+  it("tells of no change where nothing could go, so what lets go on each change doesn't without end", async () => {
+    const on = await phone([row("a"), row("b")])
+    on.room = false
+    const put = vi.spyOn(on.shelf, "put").mockRejectedValue(new Error("idb"))
+    let passes = 0
+    const letGo = async (): Promise<void> => {
+      passes += 1
+      if (passes < 9) await go[why](on, "a", "b").catch(() => undefined)
+    }
+    on.changed = (): void => void letGo()
+    await letGo()
+    await vi.waitFor(async () => {
+      expect(await on.leaves.stored()).toEqual(["a", "b"])
+    })
+    expect(passes).toBe(1)
+    // One goes and the other can't: told of as that one
+    // goes (one deleted as it is marked, too), and never again.
+    on.room = true
+    put.mockRestore()
+    vi.spyOn(on.shelf, "put").mockImplementation((id) =>
+      id.endsWith(":a") ? Promise.resolve() : Promise.reject(new Error("idb"))
+    )
+    on.room = false
+    await letGo()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(await on.leaves.stored()).toEqual(["b"])
+    expect(passes).toBe(why === "held" ? 3 : 4)
   })
 
   it("leaves with the shelf refusing the mark, while the list takes it", async () => {
@@ -303,6 +335,41 @@ it("AUL1: a row let go takes its audio and its mark with it", async () => {
   await on.leaves.letGo(new Set(["a"]))
   await on.leaves.remove(["a", "b"])
   expect(await on.shelf.ids()).toEqual([])
+})
+
+it("AUL1: a start tells of a row its own list brings back as on home, its audio here", async () => {
+  const on = await phone([row("a")])
+  const { ids } = on.shelf
+  let reads = 0
+  // As a store reads what sits beside the audio, between the start's two reads.
+  vi.spyOn(on.shelf, "ids").mockImplementation(() => {
+    reads += 1
+    if (reads === 2) on.list = [row("a", { onHome: true })]
+    return ids()
+  })
+  const told: Array<unknown> = []
+  on.changed = (): void => void told.push(on.shown())
+  await on.start()
+  expect(told.at(-1)).toEqual([["a", false, false]])
+})
+
+it("AUL1: a row let go frees its room at once, though a pass is under way, and leaves no mark", async () => {
+  const on = await phone([row("a"), row("b")])
+  let write = (): void => undefined
+  const { put } = on.shelf
+  vi.spyOn(on.shelf, "put").mockImplementationOnce(async (id, blob) => {
+    await new Promise<void>((resolve) => (write = resolve))
+    await put(id, blob)
+  })
+  const passing = on.leaves.letGo(new Set(["a"]))
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  on.list = on.list.filter(({ id }) => id !== "a")
+  const removing = on.leaves.remove(["a"])
+  // What a take kept in its place finds.
+  expect(await on.shelf.ids()).toEqual(["b"])
+  write()
+  await Promise.all([passing, removing])
+  expect(await on.shelf.ids()).toEqual(["b"])
 })
 
 describe("a start", () => {

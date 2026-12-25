@@ -19,9 +19,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { UNREAD_RECORDS } from "@/test-support/unread-record"
 import type { PatternDesk } from "@/lib/takes-desk"
-import { deskList, patternDesk } from "@/lib/takes-desk"
+import { patternDesk } from "@/lib/takes-desk"
 import { createPatternTakes } from "@/lib/takes-desk/pattern"
 import type { Take } from "@/lib/takes-desk/runtime"
+
+import { seededList } from "./desk"
 
 const LIMITS = { max: Number.POSITIVE_INFINITY, maxMs: 60_000 }
 
@@ -56,7 +58,7 @@ async function deskOf(ids: ReadonlyArray<string>): Promise<{
       shelf: memorySaving(shelf),
     })
   const desk = again()
-  const list = deskList(key, LIMITS.max)
+  const list = seededList(key, LIMITS.max)
   for (const id of ids) {
     await shelf.put(id, new Blob([id]))
     list.add(take(id))
@@ -142,7 +144,7 @@ describe("a take whose audio is not on this phone plays from home (RR6)", () => 
         startRecording: simulatedMicrophone({ now: Date.now }).startRecording,
         owner: microphoneOwner(),
         audio: shelf,
-        takes: deskList("plays-from-home", LIMITS.max),
+        takes: seededList("plays-from-home", LIMITS.max),
         saving: () => undefined,
         player: {
           play: (blob): ReturnType<typeof player.play> => {
@@ -299,7 +301,7 @@ describe("a note home deleted for good (#2579, HEARD4)", () => {
         .mockRejectedValueOnce(new Error("idb"))
       await expect(desk.letGo(new Set(["held"]))).rejects.toThrow("idb")
       spoil(localStorage, key, `${key}.aside`)
-      const list = deskList(key, LIMITS.max)
+      const list = seededList(key, LIMITS.max)
       // Begun again, it names nothing from before.
       if (list.read().length > 0) list.remove(["held"])
       desk.sweep()

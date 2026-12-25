@@ -961,7 +961,8 @@ home, so that what keeps cutting study short can be read over time.
   from where it stopped, so time played adds up, and the activity starts its
   content again) or **Call it done**.
 - **Past 30 minutes**, whether the stop screen is still up, the app is
-  reopened or Practice's Home is, the session closes as it stood, dated when it
+  reopened or Practice's Home is (a scheduled session, only once it is
+  reopened itself), the session closes as it stood, dated when it
   stopped, and counts toward **Studied today**; a close whose write failed is
   retried. Practice's Home asks once, optionally, why the latest finished session was
   cut short, and its wrap reads "12 min, banked".
@@ -971,10 +972,12 @@ leaving, the reason and where it was given (the stop, the return, the wrap or
 Practice's Home), how it ended (picked up, called done or lapsed) and when, which says
 how long the person was away. Beside the records, each session counts what
 they cannot show: how often its screen opened unfinished, the glances, the
-taps taken back and the pick-ups. A
-departure the app cannot see, such as a crash while on screen, leaves no stop
+taps taken back and the pick-ups. A scheduled session with
+no stop to answer for counts as opened at its first Play. A departure the app cannot see, such as a crash while on screen, leaves no stop
 and only one more open, and the session starts again from the beginning when
-reopened. A finished session played again keeps no stop on Back. The policy is
+reopened. A finished session played again keeps no stop and has no **Got to
+go**: leaving it only pauses it (C2823). A scheduled one keeps its stops from its
+first Play. The policy is
 one pure `step` in `apps/www/src/lib/session-stop`, run by `./runtime`; the
 player only forwards taps, `visibilitychange`, the page going away and its
 own closing. The desktop web keeps the same stops and offers the same
@@ -990,8 +993,8 @@ it was made and home's own ids for it, beside this phone's. Home keeps every
 version and hands none to the mailbox. The phone keeps those of every session
 still on it, everything home doesn't hold as it is, and of sessions that have
 left the newest 50 stops and 50 counts (`NOTES_KEPT`); counts whose session
-home gave this phone no id for (another phone's played again here, or one
-deleted before home had it) all stay. On a phone that isn't
+home gave this phone no id for (one deleted before home had it, or another
+phone's played again here before C2823) all stay. On a phone that isn't
 paired nothing leaves, however many there are. No screen on another phone shows
 them yet. They also leave in what the person shares (both shares in
 `lib/agent-export` carry the ones on this phone) and, as WebView storage, in

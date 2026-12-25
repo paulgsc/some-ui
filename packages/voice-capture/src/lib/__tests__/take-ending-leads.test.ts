@@ -18,10 +18,12 @@ import { RECORDING_FAILURE_COPY } from "@voice-capture/lib/recorder"
 import { TAKE_ENDING_WORDS } from "@voice-capture/lib/take-kit"
 import { expect, it } from "vitest"
 
+// `blocked` says the microphone's own reasons, below. Only it is taken out by
+// name, so another ending that isn't a plain sentence doesn't compile here.
+const { blocked: _blocked, ...endings } = TAKE_ENDING_WORDS
+
 const SENTENCES = [
-  ...Object.values(TAKE_ENDING_WORDS).filter(
-    (said) => typeof said === "string"
-  ),
+  ...Object.values(endings),
   ...Object.values(RECORDING_FAILURE_COPY),
 ].filter((sentence) => sentence !== "Kept.")
 

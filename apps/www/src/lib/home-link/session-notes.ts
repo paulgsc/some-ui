@@ -84,6 +84,8 @@ export function sessionNotesOf(
     sessions?.filter((s) => s.status !== "completed").map((s) => s.id)
   )
   // Cut short is as good as finished: the screens finish it when next open.
+  // Set back since it finished, it plays afresh, and its counts go again as
+  // they grow.
   const isEnded = (sessionId: string): boolean => {
     if (!unfinished.has(sessionId)) return true
     const last = stops.find((stop) => stop.sessionId === sessionId)

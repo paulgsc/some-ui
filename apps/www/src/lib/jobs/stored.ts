@@ -232,6 +232,29 @@ const NoticeOfKind = z.object({
   unoffered: z.boolean(),
 })
 
+/** A voice note as the record keeps it. */
+const VoiceNoteSchema = z.object({
+  id: z.string(),
+  mimeType: z.string(),
+  durationMs: z.number(),
+  owner: z.string(),
+  at: z.string().optional(),
+  standing: z.enum(["earlier", "set-aside"]).optional(),
+  setAsideAt: z.string().optional(),
+  filed: z.object({ ref: z.string(), at: z.string() }).optional(),
+})
+
+const VoiceEntrySchema = z.object({
+  item: VoiceNoteSchema,
+  supersedes: z.string().nullable(),
+})
+
+/** A note's entry as it was put beside its audio (KS1); null when unreadable. */
+export const readVoiceEntry = (
+  value: unknown
+): z.infer<typeof VoiceEntrySchema> | null =>
+  VoiceEntrySchema.safeParse(value).data ?? null
+
 const StoredSchema = z.object({
   v: z.literal(VERSION),
   digests: z.array(DigestSchema),
@@ -250,18 +273,7 @@ const StoredSchema = z.object({
         return read.success ? [{ name, file: read.data }] : []
       })
     ),
-  voice: z.array(
-    z.object({
-      id: z.string(),
-      mimeType: z.string(),
-      durationMs: z.number(),
-      owner: z.string(),
-      at: z.string().optional(),
-      standing: z.enum(["earlier", "set-aside"]).optional(),
-      setAsideAt: z.string().optional(),
-      filed: z.object({ ref: z.string(), at: z.string() }).optional(),
-    })
-  ),
+  voice: z.array(VoiceNoteSchema),
   // A record kept by the first Jobs build has no `home`: nothing there yet.
   // One kept before HF8 (#2182) carries a `kept` switch, which is dropped.
   home: z

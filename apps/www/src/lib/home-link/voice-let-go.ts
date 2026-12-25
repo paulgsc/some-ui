@@ -96,7 +96,7 @@ import { lensTakesDesk } from "@/lib/lens-takes"
 import { libraryTakesDesk } from "@/lib/library-takes"
 import { reflectionsLeaving } from "@/lib/reflection-voice"
 import { rustRoundsDesk, rustWeekDesk } from "@/lib/rust-rounds"
-import { phoneSceneVoice, sceneNotes } from "@/lib/scene-voice"
+import { letGoDeletedScene, phoneSceneVoice } from "@/lib/scene-voice"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
 import { studioKeeping } from "@/lib/studio-keeping"
 import { phoneVoiceHome } from "@/lib/voice-home"
@@ -211,17 +211,9 @@ const DELETED_LETS_GO: Readonly<Record<VoiceOf, LetsGoDeleted>> = {
   day: eachDeleted("day"),
   leetype: eachDeleted("leetype"),
   reflection: eachDeleted("reflection"),
-  jobs: (deleted) => Promise.resolve(phoneJobs().letGo(deleted)),
+  jobs: (deleted) => phoneJobs().letGoDeleted(deleted),
   // A scene note goes whole, as home's word lets one go.
-  scene: (deleted) =>
-    Promise.resolve(
-      phoneSceneVoice().remove(
-        sceneNotes
-          .read()
-          .filter((note) => deleted.has(note.id))
-          .map(({ id }) => id)
-      )
-    ),
+  scene: (deleted) => letGoDeletedScene(deleted),
   game: (deleted) => phoneGameBites().letGo(deleted),
   soundbite: async (deleted) => {
     const kept = soundbiteKeeping()
@@ -249,14 +241,14 @@ export function readyToLetGo(of: VoiceOf): boolean {
  * #2477; HEARD4, #3079), each named by home's receipt, and of nothing else:
  * each kind as `DELETED_LETS_GO` says. A receipt is home's word that it held
  * the note, so once the kind's stores have let go, a copy still waiting for
- * an answer this phone never heard goes as a held one does, and any
- * set-aside mark still owed for one is dropped, since home holds no note to
- * mark now; until then the copy waits, so the voice run sends it again and
- * home's `deleted_for_good` brings it back here (LA23). Resolves false when
- * the kind's store isn't handed in (`readyToLetGo`), a store couldn't store
- * its mark, or the write failed (that said to the native log); never
- * rejects. Its callers are `lib/my-data`'s delete, on home's receipt, and
- * the voice run (`sendVoice`), on home's `deleted_for_good`, for an
+ * an answer this phone never heard goes as a held one does, and any set-aside
+ * mark still owed for one is dropped, since home holds no note to mark now;
+ * until then the copy waits, so the voice run sends it again and home's
+ * `deleted_for_good` brings it back here (LA23). Resolves false when the
+ * kind's store isn't handed in (`readyToLetGo`), a store couldn't store its
+ * mark or read its shelf, or the write failed (that said to the native log);
+ * never rejects. Its callers are `lib/my-data`'s delete, on home's receipt,
+ * and the voice run (`sendVoice`), on home's `deleted_for_good`, for an
  * interview take only once home says it is one (`./went-at-close`, IA2).
  */
 export async function letGoDeleted(
