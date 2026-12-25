@@ -1889,7 +1889,6 @@ describe("LA13: what copies a voice note for home", () => {
     // `\s*`: a call chain prettier breaks still reads them.
     expect(using(/sceneNotes\s*\./)).toEqual([
       "lib/home-link/voice-candidates.ts",
-      "lib/home-link/voice-let-go.ts",
     ])
   })
 

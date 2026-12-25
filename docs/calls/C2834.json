@@ -1,0 +1,25 @@
+{
+  "id": "C2834",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/voice-capture/src/lib/take-shelf.ts",
+    "some-ui:apps/www/src/lib/held-list/index.ts",
+    "some-ui:apps/www/src/lib/takes-desk/index.ts",
+    "some-ui:apps/www/src/lib/scene-voice/index.ts",
+    "some-ui:apps/www/src/lib/jobs/runtime.ts"
+  ],
+  "chose": "Once the phone has stored what you said, it is kept, even when the phone has no room left to add it to that screen's list. It shows on its card at once, plays, goes home, is said again and is let go like any other, and the app says nothing of the list. If the app closes or is killed before the list was saved, the take is there again when it next opens, where and when you said it.",
+  "options": [
+    "show it as kept, since its sound and what it answers are stored (chosen)",
+    "delete the sound and say it was lost, as before",
+    "keep it aside, say it couldn't be added yet, and add it later: it couldn't be sent, played or deleted meanwhile, and could come back after you had deleted its answer"
+  ],
+  "gray": "Whether a take the phone has but couldn't list counts as kept is on the screen; no check settles it.",
+  "undo": "Have `shelveTake` remove the audio when the list refuses its take, and read the lists through `lib/bounded-list` again.",
+  "refs": [
+    "#4240",
+    "#4215",
+    "#2122"
+  ]
+}

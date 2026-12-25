@@ -453,6 +453,8 @@ export type JobsAction =
    * names stays as it is.
    */
   | { type: "voice-set-aside"; id: string; at: string }
+  /** A note as its entry beside its audio has it, which the record missed. */
+  | { type: "voice-as-noted"; note: VoiceNote }
   /**
    * Home holds these notes, so their audio leaves the phone and their
    * entries go with it; the log still names them.
@@ -845,6 +847,13 @@ export function step(state: JobsState, action: JobsAction): JobsState {
     case "voice-set-aside": {
       const voice = standAside(state, action.id, "set-aside", action.at)
       return voice === state.voice ? state : { ...state, voice }
+    }
+    case "voice-as-noted": {
+      const { note } = action
+      return {
+        ...state,
+        voice: state.voice.map((n) => (n.id === note.id ? note : n)),
+      }
     }
     case "voice-held": {
       const voice = state.voice.filter((n) => !action.ids.includes(n.id))

@@ -118,10 +118,10 @@ export function rustRoundRef(): (line: string) => string | null {
  * microphone.
  */
 export function notesPort(
-  on: Pick<PatternDesk, "phone" | "keptOn">
+  on: Pick<PatternDesk, "phone" | "keptOn" | "whenRead">
 ): NotesPort {
   const { pattern, takes } = on.phone()
-  return { pattern, takes, keptOn: on.keptOn }
+  return { pattern, takes, keptOn: on.keptOn, whenRead: on.whenRead }
 }
 
 let rounds: RoundsStore | null = null

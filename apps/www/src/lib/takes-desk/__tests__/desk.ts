@@ -9,6 +9,7 @@ import type { MicOwner, TakeKept } from "@some-ui/voice-capture"
 import type { SimulatedMicrophone } from "@some-ui/voice-capture/testing"
 import { memoryShelf, simulatedPlayer } from "@some-ui/voice-capture/testing"
 
+import { letGoNoted } from "@/lib/sound-let-go"
 import { deskList, keptOn } from "@/lib/takes-desk"
 import type { DeskShape, PatternPhone } from "@/lib/takes-desk/pattern"
 import { createPatternTakes } from "@/lib/takes-desk/pattern"
@@ -36,8 +37,20 @@ export type TestDesk = {
     /** Home holds a take, as this phone heard at `at`. */
     readonly held: (id: string, at?: string) => void
   }
+  /** What a start finds beside the audio (KS1). */
+  readonly open: () => Promise<unknown>
   readonly keptOn: (line: string, since: number) => string | null
 }
+
+/** A desk's list with nothing beside its audio, for a test to fill. */
+export const seededList = (
+  key: string,
+  max: number
+): ReturnType<typeof deskList> =>
+  deskList(key, max, {
+    audio: () => letGoNoted(() => null, key, memoryShelf()),
+    isFresh: () => false,
+  })
 
 /** Each desk's list under a key of its own. */
 let desks = 0
@@ -51,8 +64,11 @@ export function testDesk(
   tickMs?: number
 ): TestDesk {
   desks += 1
-  const takes = deskList(`test-desk-${String(desks)}`, limits.max)
   const shelf = memoryShelf()
+  const takes = deskList(`test-desk-${String(desks)}`, limits.max, {
+    audio: () => letGoNoted(() => null, "test-desk", shelf),
+    isFresh: () => false,
+  })
   // Under one pairing, whose home's word the desk reads (HP1).
   let lane = stepVoiceHome(INITIAL_VOICE_HOME, {
     kind: "paired",
@@ -94,6 +110,7 @@ export function testDesk(
   return {
     phone,
     listed: takes.read,
+    open: takes.open,
     shelf,
     home: {
       copied,
