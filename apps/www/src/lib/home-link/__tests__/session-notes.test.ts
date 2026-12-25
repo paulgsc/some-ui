@@ -24,7 +24,7 @@ import {
   sessionNotesOf,
   sessionNotesRefused,
 } from "@/lib/home-link/session-notes"
-import { reflections } from "@/lib/session-reflection"
+import { giveAnswers } from "@/lib/session-reflection/__tests__/give-answers"
 import type { Stop } from "@/lib/session-stop"
 import {
   allPathCounts,
@@ -193,7 +193,7 @@ describe("what goes", () => {
   })
 
   it("is never a one-tap answer, which stays here (LA24)", async () => {
-    reflections.setAnswers("s1", { worthwhile: "somewhat" }, 5)
+    giveAnswers("s1", { worthwhile: "somewhat" }, 5)
     seedStop(settled(1))
     count("s1")
     const { send, asked, held } = homeOf()

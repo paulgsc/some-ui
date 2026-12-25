@@ -15,12 +15,14 @@
  * its voice note (LA13), and the one-tap answers stay here (LA24). The import
  * guard for the ways past home is `oxlint.config.ts`.
  */
+import type { KeyedStorage } from "@some-ui/core-utils"
 import {
   jsonOf,
   localStorageOrNull,
   openRecord,
   quarantine,
   removeRecord,
+  writeKept,
 } from "@some-ui/core-utils"
 import { reportNotKept } from "@some-ui/intent-kit"
 
@@ -28,14 +30,19 @@ import { boundedList } from "@/lib/bounded-list"
 
 import type { ReflectionsAtHome } from "./at-home"
 import { besideKept } from "./at-home"
-import type { Answers, Reflection } from "./policy"
+import type { Answers, AnswerSet, Reflection } from "./policy"
 import {
   admit,
   answersOf,
+  asOneSet,
   beyondOffline,
+  doubledSets,
   fromLegacy,
   parseReflection,
+  saysOtherwise,
+  setsOf,
   STALE_AFTER_MS,
+  unanswered,
   withAnswers,
 } from "./policy"
 
@@ -149,49 +156,161 @@ const letGoOnes = boundedList(
   (a, b) => b.createdAt.localeCompare(a.createdAt) || (a.id < b.id ? -1 : 1)
 )
 
-/** Followed by 1, 2 …: the old list, as stored, when not all of it moved over. */
+/** Followed by 1, 2 …: what of the old list could not be read, or could not move over. */
 const LEGACY_PREFIX = `${LEGACY_KEY}:unreadable:`
 
-function migrateLegacy(now: number): void {
+const readRows = (raw: string): Array<unknown> | null => {
+  const rows = jsonOf(raw)
+  return Array.isArray(rows) ? rows : null
+}
+
+/** The rows of the list before dates; null when there is none, or it can't be read. */
+function oldRows(storage: KeyedStorage): ReadonlyArray<unknown> | null {
+  const opened = openRecord(storage, LEGACY_KEY, readRows, LEGACY_PREFIX)
+  if (opened.kind === "unreadable" || opened.kind === "empty") return null
+  // Not a list at all: copied aside whole, nothing to move.
+  return opened.kind === "kept" ? opened.value : []
+}
+
+/** Leaves only `rows` in the list before dates: no more than it has, so they fit. */
+const leaveOld = (
+  storage: KeyedStorage,
+  rows: ReadonlyArray<unknown>
+): boolean =>
+  rows.length === 0
+    ? removeRecord(storage, LEGACY_KEY)
+    : writeKept(storage, LEGACY_KEY, rows, (raw) => {
+        const value = readRows(raw)
+        return value === null ? null : { value, whole: true }
+      })
+
+/**
+ * Moves the list before dates over. An answer whose session was answered again
+ * joins that set. What is stored, or answered since, leaves the old list in
+ * the same look, whatever else can't move yet: so what waits there never says
+ * other than the session's set, and none is written over one changed since.
+ */
+function moveOld(now: number): void {
   const storage = localStorageOrNull()
   if (storage === null) return
-  const opened = openRecord(
-    storage,
-    LEGACY_KEY,
-    (raw) => {
-      const rows = jsonOf(raw)
-      return Array.isArray(rows) ? rows : null
-    },
-    LEGACY_PREFIX
-  )
-  // Unreadable storage: read again next time. Moved: copied aside, nothing
-  // to move over.
-  if (opened.kind === "empty" || opened.kind === "unreadable") return
-  const rows: ReadonlyArray<unknown> =
-    opened.kind === "kept" ? opened.value : []
+  const rows = oldRows(storage)
+  if (rows === null) return
   const staleAt = new Date(now - STALE_AFTER_MS).toISOString()
-  const moved = fromLegacy(rows, staleAt)
-  // Oldest first, so the list (newest first) keeps their order. The old list
-  // goes only once every row is stored; otherwise it is read again next
-  // time, and `legacy-<sessionId>` ids keep the move idempotent.
-  let movedAll = true
-  for (const reflection of [...moved].reverse()) {
-    movedAll &&= list.put(reflection)
-  }
-  if (!movedAll) return
-  // A row it could not move over goes nowhere: the old list is copied
-  // aside first, as stored.
-  if (moved.length < rows.length) {
-    let raw: string | null
-    try {
-      raw = storage.getItem(LEGACY_KEY)
-    } catch {
-      return
+  // Oldest first, so the list (newest first) keeps their order.
+  const waiting: Array<unknown> = []
+  const odd: Array<unknown> = []
+  for (const row of [...rows].reverse()) {
+    const set = fromLegacy([row], staleAt).at(0)
+    if (set === undefined) {
+      odd.unshift(row)
+      continue
     }
-    if (raw !== null && !quarantine(storage, raw, LEGACY_PREFIX)) return
+    // Answered again before this moved: that is the later, whatever its date.
+    const sets = setsOf(list.read(), set.sessionId)
+    const own = sets.at(0)
+    const more = sets.reduce<AnswerSet | null>(unanswered, set)
+    if (more === null) continue
+    if (!list.put(own === undefined ? more : asOneSet(own, [more])))
+      waiting.unshift({ id: set.sessionId, answers: more.body.answers })
   }
-  // Unremoved, it is read again next time, as above.
-  removeRecord(storage, LEGACY_KEY)
+  const left = [...waiting, ...odd]
+  const isLess = JSON.stringify(left) !== JSON.stringify(rows)
+  if (left.length > 0 && isLess && !leaveOld(storage, left)) return
+  if (waiting.length > 0) return
+  // A row it could not move over goes nowhere: they are copied aside first.
+  if (
+    odd.length > 0 &&
+    !quarantine(storage, JSON.stringify(odd), LEGACY_PREFIX)
+  )
+    return
+  // Unremoved, it is read again next time.
+  leaveOld(storage, [])
+}
+
+/** The session whose answers `row` of the list before dates is. */
+const oldSession = (row: unknown): string | undefined =>
+  fromLegacy([row], "").at(0)?.sessionId
+
+/**
+ * Drops what the list before dates still has of these sessions, whose answers
+ * their person let go.
+ */
+function dropOld(sessionIds: ReadonlySet<string>): void {
+  const storage = localStorageOrNull()
+  const rows = storage === null ? null : oldRows(storage)
+  if (storage === null || rows === null) return
+  const left = rows.filter((row) => !sessionIds.has(oldSession(row) ?? ""))
+  if (left.length < rows.length) leaveOld(storage, left)
+}
+
+/** Followed by 1, 2 …: a set that said otherwise than the one it was joined with. */
+const JOINED_PREFIX = `${REFLECTIONS_KEY}:joined:`
+
+/** Copies `set` aside, as it is, once; false where the phone has no room. */
+function copiedAside(set: Reflection): boolean {
+  const storage = localStorageOrNull()
+  return (
+    storage !== null && quarantine(storage, JSON.stringify(set), JOINED_PREFIX)
+  )
+}
+
+/**
+ * Makes one of a session's sets of answers where it has more (`doubledSets`).
+ * One that says otherwise of a question is copied aside first: by their dates
+ * alone it could be the later. With no room for the copy, the sets stay as
+ * they are. With none to join them they stay too, the one given last the
+ * session's, and the others keep only what no later one answers.
+ */
+function joinSets(): void {
+  for (const { last, others } of doubledSets(list.read())) {
+    const later = (n: number): ReadonlyArray<AnswerSet> => [
+      last,
+      ...others.slice(0, n),
+    ]
+    const odd = others.filter((other, n) =>
+      later(n).some((set) => saysOtherwise(other, set))
+    )
+    if (!odd.every(copiedAside)) continue
+    if (list.put(asOneSet(last, others))) {
+      list.remove(others.map(({ id }) => id))
+      continue
+    }
+    for (const [n, other] of others.entries()) {
+      const more = later(n).reduce(unanswered, other)
+      if (more === null) list.remove([other.id])
+      else if (more !== other) list.put(more)
+    }
+  }
+}
+
+/**
+ * Leaves one set of answers a session, and moves what waits in the list
+ * before dates over. Each answer (`reflections.answer`) does this first.
+ *
+ * OSA1 (promise, Change-Kind: defect, #4281):
+ * - Claim: a session has one set of answers, and an answer from the list
+ *   before dates never takes the place of one given, changed or taken back
+ *   since: it adds only what that set doesn't answer, and none is lost. Of
+ *   two sets an earlier build left, one that says otherwise is copied aside.
+ * - Family: when that list moves (before or after the session is answered
+ *   again) × how far (whole, cut short by a full phone or a kill between any
+ *   two writes, a row that can't move) × what is done between two tries (given,
+ *   changed, taken back, let go) × two sets an earlier build left × which list
+ *   keeps them (the plain one, the phone's).
+ * - Proof: `__tests__/one-set.test.ts` generates them, and `store.test.ts`,
+ *   "one set of answers a session", has each case found by itself.
+ * - Tolerance: two sets an earlier build left are told apart by their dates
+ *   alone (`doubledSets`); while a full phone can't join them both stay, the
+ *   later one the session's, and where it can't copy aside one that says
+ *   otherwise of a question, that answer can't be taken back until it can. An old answer that waits for room shows once it
+ *   has moved, which may be after the last of the others is taken back; letting
+ *   the set go drops it too, unless the app closed in the instant between the
+ *   two. A phone put back from a backup taken before the move has the old
+ *   answers again.
+ */
+function settle(): void {
+  joinSets()
+  moveOld(Date.now())
 }
 
 /** `r` with its audio marked gone, and deleted at `deletedAt` when given. */
@@ -295,7 +414,7 @@ export const reflections = {
 
   getSnapshot(): ReflectionsSnapshot {
     if (snapshot === null) {
-      migrateLegacy(Date.now())
+      settle()
       const kept = list.read().map((r) => {
         const left = leftOf(r.id)
         if (left === "here") return stillHere(r)
@@ -325,21 +444,33 @@ export const reflections = {
     return put(admit(list.read(), reflection), reflection.id)
   },
 
-  /** Sets a session's one-tap answers; all cleared lets the set go. */
-  setAnswers(
+  /**
+   * Answers one question of a session's, or takes that answer back; the last
+   * taken back lets the set go. Only it changes: the others stay as they are
+   * kept now, whatever the screen shows. Settled once, before they are read:
+   * what a second look moved over would be written over.
+   */
+  answer(
     sessionId: string,
-    answers: Answers,
+    key: keyof Answers,
+    answer: string | null,
     atMs: number | null,
     now: Date = new Date()
   ): KeepResult {
+    settle()
     const kept = list.read()
-    const id = answersOf(kept, sessionId)?.id ?? crypto.randomUUID()
+    const was = answersOf(kept, sessionId)
+    const id = was?.id ?? crypto.randomUUID()
+    const createdAt = now.toISOString()
+    const { [key]: _was, ...others } = was?.answers ?? {}
+    // An earlier build's other set says otherwise, with no room to copy that
+    // aside: taken back here, that answer would show in this one's place.
+    const [, ...left] = setsOf(kept, sessionId)
+    if (answer === null && left.some(({ body }) => key in body.answers))
+      return "failed"
+    const answers = answer === null ? others : { ...others, [key]: answer }
     return put(
-      withAnswers(kept, sessionId, answers, {
-        id,
-        createdAt: now.toISOString(),
-        atMs,
-      }),
+      withAnswers(kept, sessionId, answers, { id, createdAt, atMs }),
       id
     )
   },
@@ -404,6 +535,13 @@ export const reflections = {
    */
   letGo(ids: ReadonlyArray<string>): boolean {
     const gone = new Set(ids)
+    const answered = new Set(
+      list
+        .read()
+        .flatMap((r) =>
+          gone.has(r.id) && r.body.kind === "answers" ? [r.sessionId] : []
+        )
+    )
     const said = new Map(
       reflections.getSnapshot().read.map((r) => [r.id, r.createdAt])
     )
@@ -422,6 +560,7 @@ export const reflections = {
         if (put === "unwritable") refused.push(id)
       }
     })
+    if (removed && answered.size > 0) dropOld(answered)
     const remembered = removed && refused.length === 0
     snapshot = null
     // One of home's not remembered stays listed, for its let go to be tried again.
