@@ -117,11 +117,19 @@ export const OUTSIDE_READERS: ReadonlyArray<OutsideReader> = [
   when("packages/react-hooks/src/lib/use-mobile/use-mobile.test.tsx", [
     "packages/some-styles/tailwind.css",
   ]),
-  // Every workspace's vitest config, a new one's too (VP1).
+  // Every workspace's vitest config (VP1). A new extension's comes with its
+  // entry in the lockfile.
   when("packages/some-vite-config/src/vitest/__tests__/presets.test.ts", [
     "apps/",
-    "extensions/",
     "packages/",
+    "extensions/common/vitest.config.ts",
+    "extensions/some-censor/vitest.config.ts",
+    "extensions/some-drama/vitest.config.ts",
+    "extensions/some-filter/vitest.config.ts",
+    "extensions/some-mujik/vitest.config.ts",
+    "extensions/suspender-ledger/vitest.config.ts",
+    "extensions/transport/vitest.config.ts",
+    "pnpm-lock.yaml",
   ]),
   when("packages/ui/shared/src/components/ui/reading/index.test.tsx", [
     "apps/www/src/",

@@ -39,9 +39,10 @@ type TestPresetOptions = {
  *   video-palette, a process that never returns, each accent and each
  *   alignment to the chroma grid.
  * - **Proof:** `testTimeout` in both presets and in each config of its own
- *   (`__tests__/presets.test.ts` reads every one there is, and runs when any
- *   workspace changes: ORD1), which vitest gives every test that names no limit, and `PROCESS_TIMEOUT_MS` in video-render's
- *   video-palette.test.ts, which kills a hung one.
+ *   (`__tests__/presets.test.ts` reads every one there is, and runs when one
+ *   changes or arrives: ORD1), which vitest gives every test that names no
+ *   limit, and `PROCESS_TIMEOUT_MS` in video-render's video-palette.test.ts,
+ *   which kills a hung one.
  * - **Tolerance:** a test slower than its limit, or a process of
  *   video-palette's past 5 s, fails; a hook, and a test or file that names a
  *   limit, keep their own, so a limit written to raise the old default now
