@@ -11,8 +11,9 @@ import type { HomeCall } from "@some-ui/core-utils"
 import type { KeptBite } from "@some-ui/game-week"
 import type { MemoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
-import type { BlobShelf } from "@some-ui/voice-capture"
+import type { TakeShelf } from "@some-ui/voice-capture"
 import { ShelfFullError } from "@some-ui/voice-capture"
+import { memoryShelf } from "@some-ui/voice-capture/testing"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { fakeClock } from "@/test-support/fake-clock"
@@ -83,23 +84,26 @@ const FULL = {
 type Device = {
   storage: MemoryStorage
   bites: Map<string, Blob>
+  /** What sits beside each on the bites' shelf (KS1). */
+  beside: Map<string, object>
   copies: Map<string, Blob>
   full: { audio: boolean; storage: boolean }
 }
 
-const shelfOver = (device: Device, held: Map<string, Blob>): BlobShelf => ({
-  put: (id, blob): Promise<void> => {
-    if (device.full.audio) return Promise.reject(new ShelfFullError())
-    held.set(id, blob)
-    return Promise.resolve()
-  },
-  get: (id) => Promise.resolve(held.get(id) ?? null),
-  remove: (ids): Promise<void> => {
-    for (const id of ids) held.delete(id)
-    return Promise.resolve()
-  },
-  ids: () => Promise.resolve([...held.keys()]),
-})
+const shelfOver = (
+  device: Device,
+  audio: Map<string, Blob>,
+  entries = new Map<string, object>()
+): TakeShelf => {
+  const shelf = memoryShelf({ audio, entries })
+  return {
+    ...shelf,
+    put: (...put): Promise<void> =>
+      device.full.audio
+        ? Promise.reject(new ShelfFullError())
+        : shelf.put(...put),
+  }
+}
 
 type Page = {
   store: GameBites
@@ -122,7 +126,7 @@ function open(device: Device, clock = fakeClock(T0)): Page {
   }
   const store = createGameBites({
     storage,
-    shelf: shelfOver(device, device.bites),
+    shelf: shelfOver(device, device.bites, device.beside),
     now: clock.now,
     after: clock.after,
     onVisibility: () => (): void => undefined,
@@ -177,6 +181,7 @@ const settle = async (): Promise<void> => {
 const device = (full: Device["full"]): Device => ({
   storage: memoryStorage(),
   bites: new Map(),
+  beside: new Map(),
   copies: new Map(),
   full: { ...full },
 })
@@ -254,10 +259,10 @@ describe.each(["audio", "storage", "both"] as const)(
   }
 )
 
-it("GWB30: one saved on the shelf goes home after a relaunch, its saved copy with it", async () => {
+it("GWB30: one saved on the shelf goes home after a relaunch, and leaves once storage notes that home has it", async () => {
   const phone = device(FULL.storage)
   await open(phone).say("b1")
-  expect([...phone.bites.keys()].sort()).toEqual(["b1", "parked:b1"])
+  expect([...phone.beside.keys()]).toEqual(["b1"])
   const page = open(phone, fakeClock(T0 + HOLD_MS))
   await settle()
   await page.run()
@@ -265,7 +270,7 @@ it("GWB30: one saved on the shelf goes home after a relaunch, its saved copy wit
   const stop = watchVoiceNotes()
   await settle()
   // Storage won't note that home has it: nothing leaves the shelf yet.
-  expect(phone.bites.size).toBe(2)
+  expect(phone.bites.size).toBe(1)
   phone.full.storage = false
   await page.store.letGo(new Set(["b1"]))
   stop()
@@ -307,6 +312,25 @@ it("tells the game's rows whether the sound of a bite home holds is still here, 
   expect(gameKept.getSnapshot()("b1").here).toBeNull()
   await settle()
   expect(gameKept.getSnapshot()("b1").here).toBe(false)
+})
+
+it("a bite home refused, tried again, goes at the next launch, though its first pass comes before the bites are read", async () => {
+  const phone = device({ audio: false, storage: false })
+  const page = open(phone)
+  await page.say("b1")
+  page.clock.pass(HOLD_MS)
+  await settle()
+  await page.run(() =>
+    Promise.resolve({ status: 422, body: JSON.stringify({ error: "fields" }) })
+  )
+  app.home?.retry("b1")
+  const next = open(phone, fakeClock(T0 + 60_000))
+  const stop = watchVoiceNotes()
+  await settle()
+  await copyRunning()
+  stop()
+  await next.run()
+  expect([...onHome.keys()]).toEqual(["b1"])
 })
 
 it("GWB30: closing its Undo is enough: the lane is told there is something to send", async () => {

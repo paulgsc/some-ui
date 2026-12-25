@@ -103,8 +103,6 @@ vi.mock("@/lib/session-reflection", () => ({
   },
 }))
 vi.mock("@/lib/reflection-voice", () => ({
-  isSaving: (): boolean => false,
-  onAudioSettled: () => (): void => undefined,
   reflectionAudio: (): unknown => ({ get: AUDIO }),
   reflectionNotesKept: (): void => undefined,
   reflectionAudioFrom: (): void => undefined,

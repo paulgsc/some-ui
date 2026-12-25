@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { testReflections } from "@/lib/reflection-voice/__tests__/takes"
 import type { ReflectionTakes } from "@/lib/reflection-voice/runtime"
-import { REDO_REFUSED } from "@/lib/reflection-voice/words"
 
 const pass = async (ms = 0): Promise<void> => {
   await vi.advanceTimersByTimeAsync(ms)
@@ -32,7 +31,7 @@ afterEach(() => {
 })
 
 describe("createVoiceNote", () => {
-  it("keeps the reflection with its session and the moment it was started, then its audio", async () => {
+  it("keeps the reflection with its session and the moment it was started, beside its audio", async () => {
     const phone = testReflections("s1")
     await talk(phone.voice, 90_000)
     expect(phone.kept()).toEqual([
@@ -49,7 +48,9 @@ describe("createVoiceNote", () => {
         },
       },
     ])
-    expect(await phone.audio.ids()).toEqual(["v1"])
+    expect(await phone.audio.unlisted()).toMatchObject([
+      { id: "v1", entry: { item: { id: "v1" }, supersedes: null } },
+    ])
     expect(phone.voice.pattern.getSnapshot().ended?.ending).toBe("kept")
     expect(phone.voice.getSnapshot()).toMatchObject([
       {
@@ -86,14 +87,7 @@ describe("createVoiceNote", () => {
     ])
   })
 
-  it("stores no audio when the reflection could not be kept", async () => {
-    const phone = testReflections("s1", { stores: () => "failed" })
-    await talk(phone.voice, null)
-    expect(await phone.audio.ids()).toEqual([])
-    expect(phone.voice.pattern.getSnapshot().ended?.ending).toBe("failed")
-  })
-
-  it("takes the reflection back out when its audio cannot be kept, and supersedes nothing", async () => {
+  it("lists nothing when its audio cannot be kept, and supersedes nothing", async () => {
     const audio = memoryShelf()
     const phone = testReflections("s1", { audio })
     await talk(phone.voice, null)
@@ -104,22 +98,11 @@ describe("createVoiceNote", () => {
     expect(phone.voice.pattern.getSnapshot().ended?.ending).toBe("full")
   })
 
-  it("unsays a Let go the phone won't store, says a Redo it half-stored, and keeps both the session's", async () => {
+  it("unsays a Let go the phone won't store", async () => {
     const phone = testReflections("s1", { standsAside: () => false })
     await talk(phone.voice, null)
     phone.voice.pattern.letGo("v1", "phone")
-    // The pattern takes back its "Set aside" line; nothing else is said.
     expect(phone.voice.pattern.getSnapshot().setAside).toBeNull()
-    expect(phone.voice.refused()).toBeNull()
     expect(phone.voice.getSnapshot()).toMatchObject([{ standing: "current" }])
-    await talk(phone.voice, null, "v1")
-    expect(phone.voice.refused()).toBe(REDO_REFUSED)
-    expect(phone.voice.getSnapshot().map(({ standing }) => standing)).toEqual([
-      "current",
-      "current",
-    ])
-    // The next tap clears it.
-    phone.voice.tap(null)
-    expect(phone.voice.refused()).toBeNull()
   })
 })

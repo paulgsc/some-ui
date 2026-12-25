@@ -86,8 +86,8 @@ export type PatternTakesPorts = {
     /** Lets these waiting takes go home. Says whether the device stored it. */
     release: (ids: ReadonlyArray<string>) => boolean
   }
-  /** A take whose audio is being written, and when done. */
-  saving: (id: string, inFlight: boolean) => void
+  /** A take whose audio is about to be written. */
+  saving: (id: string) => void
   now: () => number
   newId: () => string
   /** Where this take is kept, from what home told this phone (`lib/home-link`). */

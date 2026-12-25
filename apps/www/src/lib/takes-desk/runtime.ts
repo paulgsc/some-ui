@@ -126,8 +126,8 @@ export type TakesPorts = {
     add: (take: Take) => void
     remove: (ids: ReadonlyArray<string>) => boolean
   }
-  /** A take whose audio is being written, and when done. */
-  saving: (id: string, inFlight: boolean) => void
+  /** A take whose audio is about to be written. */
+  saving: (id: string) => void
   now: () => number
   newId: () => string
   /** Whether home holds this take's audio, read back (`lib/home-link`). */

@@ -241,9 +241,22 @@ export function memoryTakes(options: {
 /** A `TakeShelf` in memory: what is put is there until removed; `full` refuses every `put`. */
 export function memoryShelf({
   full = false,
-}: { readonly full?: boolean } = {}): TakeShelf {
-  const audio = new Map<string, Blob>()
-  const entries = new Map<string, object>()
+  audio = new Map(),
+  entries = new Map(),
+}: {
+  readonly full?: boolean
+  /** What is on it, for a test whose shelf outlives a page. */
+  readonly audio?: Map<string, Blob>
+  readonly entries?: Map<string, object>
+} = {}): TakeShelf {
+  const leave: TakeShelf["leave"] = (ids, more) => {
+    for (const id of ids) {
+      audio.delete(id)
+      entries.delete(id)
+    }
+    for (const { id, entry } of more) entries.set(id, entry)
+    return Promise.resolve()
+  }
   return {
     put: (id, blob, entry): Promise<void> => {
       if (full) return Promise.reject(new ShelfFullError())
@@ -252,13 +265,8 @@ export function memoryShelf({
       return Promise.resolve()
     },
     get: (id) => Promise.resolve(audio.get(id) ?? null),
-    remove: (ids): Promise<void> => {
-      for (const id of ids) {
-        audio.delete(id)
-        entries.delete(id)
-      }
-      return Promise.resolve()
-    },
+    remove: (ids) => leave(ids, []),
+    leave,
     ids: () => Promise.resolve([...audio.keys()]),
     note: (id, entry): Promise<void> => {
       if (entries.has(id)) entries.set(id, entry)
@@ -279,7 +287,7 @@ export function memoryShelf({
 
 /**
  * `savingShelf`'s shape over `shelf` (a `memoryShelf` unless a test gives its
- * own), for a store that takes its shelf as a seam: what it is told is being
+ * own), for a store that takes its shelf as a seam: what it is told is
  * written is tracked by `savingShelf`'s own tracker (MIC7c, #2447).
  */
 export function memorySaving(

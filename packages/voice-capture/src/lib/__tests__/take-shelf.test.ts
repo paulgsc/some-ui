@@ -33,7 +33,7 @@ describe("shelveTake (KS1)", () => {
     expect(await keep(ports, "a", list)).toEqual({ outcome: "kept", id: "a" })
     expect(list).toHaveBeenCalledOnce()
     expect(await audio.unlisted()).toEqual([{ id: "a", entry: { id: "a" } }])
-    expect([saving.isSaving("a"), saving.isFresh("a")]).toEqual([false, true])
+    expect(saving.isFresh("a")).toBe(true)
   })
 
   it("lists nothing of a take the shelf refused", async () => {

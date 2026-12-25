@@ -15,7 +15,7 @@
  *   only to try again, so closing the app loses it;
  * - `parked`: refused by storage, saved with its audio on the shelf to try
  *   again, so a relaunch finds it (GWB20, #3719);
- * - `keeping`: noted, its audio being written;
+ * - `keeping`: noted by an earlier build as its audio was being written;
  * - `held-back`: kept, its Undo still open: not yet noted on its way
  *   (`wentAt`), though its hold may have run out a moment ago;
  * - `on-its-way`: kept, for the voice lane to copy for home;
@@ -24,7 +24,7 @@
  *   until this page load has read the shelf.
  *
  * A bite the record names is where the record says, whatever else names it:
- * the record is written last, so it is the furthest a bite has got.
+ * what the shelf says beside it is read into it as the page opens.
  */
 import type { KeptBite, StoredBite } from "@some-ui/game-week"
 
@@ -51,7 +51,7 @@ type HomeAudio = "here" | "gone" | "unread"
 export type BiteStores = {
   /** In this device's storage: each bite once kept, and since when home holds it (`homeSince`). */
   readonly record: ReadonlyArray<StoredBite>
-  /** Noted before a bite's audio is written, so a launch after a stop between the two finds it. */
+  /** An earlier build's: noted before a bite's audio was written. */
   readonly keeping: ReadonlyArray<KeptBite>
   /** Refused by storage and the shelf, held in memory only to try again. */
   readonly unkept: ReadonlyArray<KeptBite>
@@ -122,10 +122,9 @@ export type Gone = "undone" | "lost"
  * every store (`undone`, by Undo while it is held back; `lost`, see below).
  * Staying put is always allowed.
  *
- * `keeping` → `unkept` is a keep whose audio or record write failed;
- * `queued` → `unkept` one refused before it noted the bite. Either goes on
- * to `parked` once the shelf takes it; `keeping` → `parked` is a parked
- * bite's try that failed again.
+ * A keep goes from `queued` straight to the record, or to `parked` when
+ * storage refused it, or to `unkept` when the shelf did; each is tried again.
+ * `keeping` is an earlier build's note, which a launch adds to the record.
  * An unkept or parked bite whose Undo is over goes home from where it is
  * (GWB30), and is then home's.
  * A parked bite is never lost: only Undo, its keep or home holding it takes
@@ -133,43 +132,34 @@ export type Gone = "undone" | "lost"
  *
  * The table says what the code does, defects included:
  * - `lost` happens only when the page goes (`mayMove`'s `relaunch`): a
- *   queued bite, or an unkept one the shelf refused too, both in memory
- *   only, and a keeping note whose audio never reached the shelf, which
+ *   queued bite, or an unkept one the shelf refused, both in memory only,
+ *   and an earlier build's note whose audio never reached the shelf, which
  *   names nothing to keep (GB2's Tolerance);
  * - `on-its-way` → `held-back` happens only when the page goes too: a
- *   bite noted on its way while storage refused the note, its page closed
- *   before a write kept it, is read off the clock again at the next launch
- *   (GB2's Tolerance, GWB25);
- * - `home-holds` → `parked`, `keeping` or `lost`, likewise: a held bite home
- *   took while storage refused to note it. Its saved copy or its note, if
- *   it has one, is found again and offered again; home has it either way
- *   (GWB30).
+ *   bite noted on its way, its page closed before storage took the note, is
+ *   read off the clock again at the next launch (GB2's Tolerance, GWB25);
+ * - `home-holds` → any earlier place, or `lost`, likewise: a held bite home
+ *   took while storage and the shelf both refused to note it. One with its
+ *   audio on the shelf is offered again; home has it either way (GWB30).
  */
 export const MOVES: Readonly<
   Record<PlaceKind, ReadonlyArray<PlaceKind | Gone>>
 > = {
-  // A keep notes the bite before anything else, so it passes through keeping.
-  queued: ["keeping", "unkept", "lost"],
-  unkept: ["keeping", "parked", "home-holds", "undone", "lost"],
-  parked: ["keeping", "home-holds", "undone"],
-  keeping: [
-    "unkept",
-    "parked",
-    "held-back",
-    "on-its-way",
-    "home-holds",
-    "lost",
-  ],
+  queued: ["held-back", "on-its-way", "parked", "unkept", "lost"],
+  unkept: ["held-back", "on-its-way", "parked", "home-holds", "undone", "lost"],
+  parked: ["held-back", "on-its-way", "home-holds", "undone"],
+  keeping: ["held-back", "on-its-way", "lost"],
   "held-back": ["on-its-way", "undone"],
   "on-its-way": ["home-holds", "held-back"],
-  "home-holds": ["parked", "keeping", "lost"],
+  "home-holds": ["parked", "held-back", "on-its-way", "lost"],
 }
 
 /** The moves only a page that went makes (`MOVES`' own words on each). */
 const AT_RELAUNCH: ReadonlySet<string> = new Set([
   "on-its-way → held-back",
   "home-holds → parked",
-  "home-holds → keeping",
+  "home-holds → held-back",
+  "home-holds → on-its-way",
 ])
 
 /** Whether a bite may move from `from` to `to`; `lost` only when the page went (`relaunch`). */

@@ -68,7 +68,6 @@ async function phone(
         )
         return true
       },
-      isSaving: (id) => id === "saving",
       changed: () => on.changed(),
       drop: (ids) => {
         on.list = on.list.filter(({ id }) => !ids.includes(id))
@@ -375,16 +374,11 @@ it("AUL1: a row let go frees its room at once, though a pass is under way, and l
 describe("a start", () => {
   it("lets go of a row whose audio never landed, and of no other", async () => {
     const on = await phone(
-      [
-        row("silent"),
-        row("kept"),
-        row("saving"),
-        row("home", { onHome: true }),
-      ],
+      [row("silent"), row("kept"), row("home", { onHome: true })],
       ["kept", "stray"]
     )
     await on.start()
-    expect(on.list.map(({ id }) => id)).toEqual(["kept", "saving", "home"])
+    expect(on.list.map(({ id }) => id)).toEqual(["kept", "home"])
     expect(await on.shelf.ids()).toEqual(["kept", "stray"])
   })
 

@@ -118,8 +118,6 @@ export type AudioLeavesPorts = {
     readonly isBehind: (id: string) => boolean
     readonly open: () => Promise<unknown>
   }
-  /** Whether the row's audio is being written. */
-  readonly isSaving: (id: string) => boolean
   /** Rows read otherwise than before, though the list may not have changed. */
   readonly changed: () => void
   /** Lets these rows go: their audio never landed. */
@@ -448,8 +446,7 @@ export function audioLeaves(ports: AudioLeavesPorts): AudioLeaves {
     const silent: Array<string> = []
     for (const { id, onHome } of now) {
       if (onHome || audio.has(id) || !listed.has(id)) continue
-      if (ports.isSaving(id)) continue
-      // Written since the ids were read, where a row comes before its audio.
+      // Written since the ids were read.
       if ((await ports.shelf().get(id)) === null) silent.push(id)
     }
     if (silent.length > 0) ports.drop(silent)

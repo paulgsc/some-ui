@@ -54,7 +54,8 @@ export {
 export type { ReflectionsAtHome } from "./at-home"
 export type { Answers, Reflection } from "./policy"
 
-const KEY = "some-ui:reflections"
+/** Where the list is kept: the phone's keeps each one's sound beside it. */
+export const REFLECTIONS_KEY = "some-ui:reflections"
 /** Before reflections had dates; read once, moved over, then removed. */
 const LEGACY_KEY = "some-ui:session-reflections"
 const SHARED_KEY = "some-ui:reflections-shared"
@@ -89,13 +90,42 @@ export type ReflectionsSnapshot = {
 /** What keeping one came to. `failed`: the device would not store it. */
 export type KeepResult = "kept" | "failed"
 
+export const isReflection = (value: unknown): value is Reflection =>
+  parseReflection(value) !== null
+
+/** The kept reflections, newest first; each write says whether it stored. */
+type ReflectionList = {
+  readonly read: () => Array<Reflection>
+  /** Puts one first, in place of the one with its id. */
+  readonly put: (reflection: Reflection) => boolean
+  /**
+   * `freed` is called once they are gone, before anything else is written in
+   * the room they leave.
+   */
+  readonly remove: (ids: ReadonlyArray<string>, freed?: () => void) => boolean
+  readonly update: (change: (reflection: Reflection) => Reflection) => boolean
+}
+
 // No limit of its own: the offline set is `./policy`'s, so the list never
 // drops one home does not hold (`boundedList` slices silently past a limit).
-const list = boundedList(
-  KEY,
+const typed = boundedList(
+  REFLECTIONS_KEY,
   Number.POSITIVE_INFINITY,
-  (value): value is Reflection => parseReflection(value) !== null
+  isReflection
 )
+
+/** This list alone, until the phone gives the one with sound (`over`). */
+let list: ReflectionList = {
+  read: typed.read,
+  put: (reflection) =>
+    typed.put(reflection, ({ id }) => id === reflection.id) !== "unwritable",
+  remove: (ids, freed) => {
+    const removed = typed.remove(({ id }) => ids.includes(id))
+    if (removed) freed?.()
+    return removed
+  },
+  update: typed.update,
+}
 
 const marks = boundedList(
   SHARED_KEY,
@@ -146,8 +176,7 @@ function migrateLegacy(now: number): void {
   // time, and `legacy-<sessionId>` ids keep the move idempotent.
   let movedAll = true
   for (const reflection of [...moved].reverse()) {
-    movedAll &&=
-      list.put(reflection, (r) => r.id === reflection.id) !== "unwritable"
+    movedAll &&= list.put(reflection)
   }
   if (!movedAll) return
   // A row it could not move over goes nowhere: the old list is copied
@@ -222,7 +251,7 @@ function changed(): void {
 function onStorage(event: StorageEvent): void {
   if (
     event.key === null ||
-    event.key === KEY ||
+    event.key === REFLECTIONS_KEY ||
     event.key === SHARED_KEY ||
     event.key === LET_GO_KEY
   )
@@ -232,14 +261,23 @@ function onStorage(event: StorageEvent): void {
 /** Writes `id` as `next` has it (kept, or gone); `failed` if refused. */
 function put(next: ReadonlyArray<Reflection>, id: string): KeepResult {
   const incoming = next.find((r) => r.id === id)
-  const written = incoming
-    ? list.put(incoming, (r) => r.id === id) !== "unwritable"
-    : list.remove((r) => r.id === id)
+  const written = incoming ? list.put(incoming) : list.remove([id])
   changed()
   return written ? "kept" : "failed"
 }
 
 export const reflections = {
+  /**
+   * Keeps the reflections in `make`'s list from now on, over the same
+   * `REFLECTIONS_KEY`: the phone's, whose spoken ones are read from beside
+   * their sound too (`lib/reflection-voice`). `make` is given what to call
+   * when the list changes other than through this store.
+   */
+  over(make: (changed: () => void) => ReflectionList): void {
+    list = make(changed)
+    changed()
+  },
+
   subscribe(listener: () => void): () => void {
     if (listeners.size === 0) window.addEventListener("storage", onStorage)
     listeners.add(listener)
@@ -282,7 +320,7 @@ export const reflections = {
     return snapshot
   },
 
-  /** Keeps a typed line or a voice note's metadata; never refuses for room. */
+  /** Keeps a written one; never refuses for room. A spoken one is `lib/reflection-voice`'s. */
   keep(reflection: Reflection): KeepResult {
     return put(admit(list.read(), reflection), reflection.id)
   },
@@ -372,24 +410,19 @@ export const reflections = {
     const spoken = new Set(
       list.read().flatMap((r) => (r.body.kind === "text" ? [] : [r.id]))
     )
-    const removed = list.remove((r) => gone.has(r.id))
-    // After the removal, which frees the room its id takes; one of home's
-    // frees none, so a full phone can refuse it.
-    const remembered =
-      removed &&
-      [...gone]
-        .filter((id) => !spoken.has(id))
-        .every(
-          (id) =>
-            letGoOnes.put(
-              {
-                id,
-                // One that left the list while it was asked about: as new.
-                createdAt: said.get(id) ?? new Date().toISOString(),
-              },
-              (other) => other.id === id
-            ) !== "unwritable"
-        )
+    // Written once they are removed, which frees the room their ids take; one
+    // of home's frees none, so a full phone can refuse it.
+    const refused: Array<string> = []
+    const removed = list.remove([...gone], () => {
+      for (const id of gone) {
+        if (spoken.has(id)) continue
+        // One that left the list while it was asked about: as new.
+        const createdAt = said.get(id) ?? new Date().toISOString()
+        const put = letGoOnes.put({ id, createdAt }, (other) => other.id === id)
+        if (put === "unwritable") refused.push(id)
+      }
+    })
+    const remembered = removed && refused.length === 0
     snapshot = null
     // One of home's not remembered stays listed, for its let go to be tried again.
     const swept = !remembered || (atHome?.sweep(gone) ?? true)
@@ -435,9 +468,9 @@ export const reflections = {
    * written reflections home read back).
    */
   trimOffline(held: ReadonlySet<string>): void {
-    const gone = new Set(beyondOffline(list.read(), held))
-    if (gone.size === 0) return
-    list.remove((r) => gone.has(r.id))
+    const gone = beyondOffline(list.read(), held)
+    if (gone.length === 0) return
+    list.remove(gone)
     changed()
   },
 
