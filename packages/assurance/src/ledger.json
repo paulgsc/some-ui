@@ -369,11 +369,11 @@
           "id": "MI9",
           "kind": "OA6",
           "property": "outcome",
-          "claim": "When a take you made ready for pickup, a reflection you wrote, a next scene you asked for or a Rust Rounds ask has waited three days with no answer, you are told, or on the next Monday if another had waited that long within the week and it still waits, while home's server runs.",
-          "requirement": "While file_host answers Prometheus, home stamps, for each of the four kinds, since when the oldest one still waiting has waited: a take from the move that made it ready; a reflection or a next-scene ask from when the mailbox took it, or from when home had heard its voice notes or stopped waiting for them; a Rust Rounds ask from the latest of when it was due, when the mailbox took it and when home had heard the take it is about. One answered waits no more, nor does a take that was moved on, set aside or made an idea's answer; one of the last three counts only while the mailbox holds it. An alert fires for about an hour once any is three days old, when none was in the week before, and for an hour every Monday while any is. The first reaches the owner within 20 minutes of the three days, Prometheus's 15 s evaluation and Grafana's 1 min check included. A file_host that stops answering is FileHostDown's to report.",
+          "claim": "When a take you made ready for pickup, a reflection you wrote or spoke, a next scene you asked for or a Rust Rounds ask has waited three days with no answer, you are told, or on the next Monday if another had waited that long within the week and it still waits, while home's server runs.",
+          "requirement": "While file_host answers Prometheus, home stamps, for each of the four kinds, since when the oldest one still waiting has waited: a take from the move that made it ready; a reflection or a next-scene ask from when the mailbox took it, or from when home had heard its voice notes or stopped waiting for them; a reflection only spoken from when home had heard its notes or stopped waiting for them, but no earlier than when the mailbox took the first words heard in it; a Rust Rounds ask from the latest of when it was due, when the mailbox took it and when home had heard the take it is about. One answered waits no more, nor does a take that was moved on, set aside or made an idea's answer; one of the last three counts only while the mailbox holds it, or, for a reflection you spoke, in whole or in part, while home holds a note of it that it heard words in and you haven't set aside. An alert fires for about an hour once any is three days old, when none was in the week before, and for an hour every Monday while any is. The first reaches the owner within 20 minutes of the three days, Prometheus's 15 s evaluation and Grafana's 1 min check included. A file_host that stops answering is FileHostDown's to report.",
           "bound": { "value": 260400, "unit": "seconds", "tighter": "lower" },
           "verdict": "holds",
-          "conclusion": "While home's server runs, Slack tells you within minutes once something you sent has waited three days, and again on Mondays while any does, whether a run passed it over or it is far back in a long queue; a take counts even if it never reached the mailbox. It names the kind, never the thing. Another that gets there in the same week waits for the Monday, and isn't told of if it is answered before then; the first waits for it too if Grafana was down for its hour. A reflection you only said is counted too, from the release of home's server that lists those (paulgsc/some-ui#4415), unless home heard no words in it; the claim above still speaks only of those you wrote. A note on an episode isn't covered: the routine files it as an issue and home is never told.",
+          "conclusion": "While home's server runs, Slack tells you within minutes once something you sent has waited three days, and again on Mondays while any does, whether a run passed it over or it is far back in a long queue; a take counts even if it never reached the mailbox. It names the kind, never the thing. Another that gets there in the same week waits for the Monday, and isn't told of if it is answered before then; the first waits for it too if Grafana was down for its hour. A reflection you only said counts once the words home heard in it have reached the mailbox and its other notes are heard, or two days have passed; one with no words in it waits under Takes, Needs your attention, instead. A spoken one answered only by a scene kept in Drive counts until its notes are set aside or deleted, since home can't see that scene. A note on an episode isn't covered: the routine files it as an issue and home is never told.",
           "evidence": [
             {
               "class": "measured",
@@ -397,7 +397,7 @@
             },
             {
               "class": "unknown",
-              "says": "A note on an episode that no run files leaves the mailbox after its days, and nothing says so. Nor does anything say that the mailbox refused a reflection or an ask for good, that home couldn't read one it was to list, or that a Rust Rounds ask waits on a take the owner deleted, home hasn't heard or whose words the mailbox refused.",
+              "says": "A note on an episode that no run files leaves the mailbox after its days, and nothing says so. Nor does anything say that the mailbox refused a reflection or an ask for good, that home couldn't read one it was to list, that the mailbox refused the words of a reflection you only spoke, or that a Rust Rounds ask waits on a take the owner deleted, home hasn't heard or whose words the mailbox refused.",
               "ref": "server#1713"
             }
           ],
@@ -405,13 +405,21 @@
             "server:infra/prometheus/rules/home-unanswered.test.yml#SentUnanswered",
             "server:apps/servers/file_host/src/unanswered.rs#a_take_waits_until_it_is_picked_up_moved_on_or_off_the_conveyor",
             "server:apps/servers/file_host/src/unanswered.rs#a_rust_ask_waits_from_when_a_run_could_answer_it_until_one_does_or_it_leaves",
-            "server:apps/servers/file_host/src/mailbox/index/reflections.rs#what_waits_for_an_answer_waits_from_when_a_run_could_give_one"
+            "server:apps/servers/file_host/src/mailbox/index/reflections.rs#what_waits_for_an_answer_waits_from_when_a_run_could_give_one",
+            "server:apps/servers/file_host/src/mailbox/index/reflections.rs#a_session_only_spoken_about_waits_for_an_answer_too"
           ],
           "watch": {
             "by": "alert",
             "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-12-24",
+              "change": "The claim covers a reflection you only spoke, once words home heard in it have reached the mailbox, beside one you wrote.",
+              "why": "The routine now answers a session reflected on only by voice (#4415), so one left unanswered is told of like any other. Before, nothing listed it and nothing said so.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/4415#issuecomment-8048292663"
+            }
+          ]
         }
       ]
     },
