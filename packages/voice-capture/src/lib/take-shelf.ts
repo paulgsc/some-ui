@@ -18,7 +18,8 @@
  *   (#4416), the app closed between the two writes, or killed before the device
  *   saved the list), what is done to it since (said again, set aside, sent,
  *   let go, held by home) and whether the list was saved with that, when it
- *   is listed (with a later change that fits, at a later start), and the store (a takes desk of either kind, the scene
+ *   is listed (with a later change that fits, at a later start), and the
+ *   store (a takes desk of either kind, the scene
  *   notes, Jobs, the spoken reflections, whose list holds written ones too;
  *   Game Week's bites, whose own store does the same over this shelf).
  * - _Proof:_ `__tests__/take-shelf.test.ts` (what a start finds and clears);
@@ -44,7 +45,16 @@
  *   which each start tells the phone's log of; an entry beside the audio that
  *   this build can't read keeps it too, and is told nowhere. One brought back from
  *   a list moved aside is as the newest that can be read had it: what was said
- *   again in its place meanwhile leaves both current, what only a list that
+ *   again in its place meanwhile leaves both current. One let go since, where
+ *   only a damaged list says so, is current again, its owed mark taken back,
+ *   and goes home as one never let go. The later is the one
+ *   shown. Any still waiting for its Send that a start gives back, the list
+ *   lacking it, waits behind it, shown once that is deleted, and goes home set
+ *   aside, named by no answer, once its item has gone without it: no clean-up of
+ *   drafts deletes it (C2929). Behind one a week closed on unsent, it waits
+ *   on, unshown, as that one waits; so does one on a paste whose draft was
+ *   lost, and one said again for an idea set aside before it was found. After
+ *   Delete all on an idea, it is an answer no idea names. What only a list that
  *   can't be read says of it is lost to it, and one whose audio had left for
  *   home by then is at home alone. One home deleted for good while a build
  *   from before this couldn't list it comes back, saying it is on home. A

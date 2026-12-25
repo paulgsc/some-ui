@@ -1,0 +1,27 @@
+{
+  "id": "C2929",
+  "made": "2026-12-25",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/takes-desk/pattern.ts",
+    "some-ui:packages/voice-capture/src/lib/bundle.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/week-play/paste.ts",
+    "some-ui:packages/ui/soundbites/src/lib/idea/redo.ts"
+  ],
+  "chose": "A take that was waiting for its Send, missing from the phone's list and found again at a start (#4416), whether an older build couldn't read its row or the app was closed before the list was saved, is never deleted by a clean-up of drafts. Until its item is sent it waits on the phone, as the screen says every answer does. If a later take answers the same thing, that one is shown and sent, and the one found again shows once the later one is deleted; after Delete all on an idea, it is under Your ideas, as an answer no idea names. Once its item has been sent without it, or its idea is set aside, it goes home by itself, set aside and named by no answer: home keeps it, and nothing there hears it or passes its words on, since the owner never sent it. My data plays it there, and can delete an idea's answer, but not a Rust week's take or an error's note, which home doesn't delete. The mark can't be taken off again. The owner's own Delete deletes it only while it is the one shown. One the owner had said again, over it, is a draft as before. In three rare places it waits on the phone unshown: behind an answer a Rust week closed on without its Send, as that answer waits; on a pasted error whose draft was lost; and as an answer said again for an idea that was set aside before it was found. So that home never holds one without its mark, to hear it, every voice note let go before home has it, of any kind, goes with its mark in one request, and waits on the phone until home runs a version that takes the two together (epoch 53). That is all of them, not only those found again: which one a clean-up let go would need a flag kept on each recording and on each copy waiting to go, and one lost would let home hear it.",
+  "options": [
+    "Wait with its item, then go home set aside once that was sent without it (chosen)",
+    "The same, but go home as any take does, to be heard there and its words filed for the mailbox and a routine, though the owner never sent it",
+    "Go home as soon as it is found again, though the screen says answers stay on this phone until they are sent",
+    "Be deleted as any draft a later take stands over, though the owner never replaced it and never saw it was there",
+    "Stay on the phone for good in a list of its own, a new place to look for what happens rarely"
+  ],
+  "gray": "The owner ruled that a take deleted or said again before its Send is gone for good, since it never left the phone (#2453). They never said what becomes of one they didn't replace, that the app had lost from view. They would notice a recording gone, or one on home they don't remember sending.",
+  "undo": "Have the desk's drop delete every take it is given, drop the broughtBack exceptions in bundle.ts and redo.ts, and record a call that moves this one.",
+  "refs": [
+    "#4416",
+    "#4277",
+    "#4050",
+    "server#1769"
+  ]
+}

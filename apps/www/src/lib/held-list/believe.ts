@@ -2,11 +2,11 @@
  * What a start believes of each take (KS1, `@some-ui/voice-capture`'s
  * `take-shelf.ts`). A take is said in up to five places: its row in the
  * list, which the device may have saved before what was done last; its entry
- * beside its audio; and one beside each mark that its audio left, or was
- * leaving (`lib/audio-leaves`), and a list a build moved aside (`./aside`),
- * whose copy is the oldest there is. Of the rest none is always the latest, so this alone
- * decides, over all of them at once, and whether a copy may be cleared is
- * read off what it decided.
+ * beside its audio; one beside each mark that its audio left, or was leaving
+ * (`lib/audio-leaves`); and a list a build moved aside (`./aside`), always the
+ * oldest. None of the others is always the latest, so this alone decides, over
+ * all of them at once, and whether a copy may be cleared is read off what it
+ * decided.
  */
 
 /** Whether a take is current, or out of view and why; absent, current. */
@@ -40,9 +40,10 @@ export type Believed<T> = HeldEntry<T> & {
 
 /**
  * Each take the shelf says anything of, by id. `rows` is the list as it was
- * saved, `aside` entries from a list moved aside, older than any row, `marks` the entries beside its marks, `beside` those beside audio,
- * which are written with every change while they are there, so where two say
- * otherwise of one thing they are the later.
+ * saved, `aside` what a list moved aside says, older than any row, `marks` the
+ * entries beside its marks, `beside` those beside audio, which are written with
+ * every change while they are there, so where two say otherwise of one thing
+ * they are the later.
  */
 export function believe<T extends { readonly id: string }>(
   {

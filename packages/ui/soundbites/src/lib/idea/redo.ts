@@ -17,9 +17,12 @@
  * - **One waiting take per answer.** A take said again before the idea is
  *   sent replaces the waiting one, which never left the phone and nothing
  *   will send, so it is deleted for good (`overtaken`), as a new idea's is
- *   before its Send. Only a draft: a take a kept idea names (`namedTakes`)
- *   is the idea's record, even while it still waits after a send again cut
- *   short, and is never offered, overtaken or deleted as a draft.
+ *   before its Send. One a start brought back (KS1), which nobody replaced,
+ *   waits behind the newer instead: offered once that is deleted, gone home
+ *   set aside once it is sent (`passedOver`, C2929). Only a draft: a
+ *   take a kept idea names (`namedTakes`) is the idea's record, even while it
+ *   still waits after a send again cut short, and is never offered, overtaken
+ *   or deleted as a draft.
  * - **A send cut short is finished** (`cutShort`): a waiting take the idea
  *   kept already names goes home, and the take before it is set aside.
  */
@@ -66,6 +69,55 @@ export function waitingRedos(
   })
 }
 
+/** Whether a start brought `take` back (KS1), and nobody replaced it since. */
+const isBack = (take: PatternTake): boolean =>
+  take.broughtBack === true && take.standing === "current"
+
+/**
+ * The takes a start brought back, still waiting, on an answer `ideas` say a
+ * later take is now: never sent as that answer again.
+ */
+export function passedOver(
+  ideas: ReadonlyArray<Idea>,
+  takes: ReadonlyArray<PatternTake>
+): ReadonlyArray<string> {
+  return takes
+    .filter((take) => {
+      if (take.waits !== true || !isBack(take)) return false
+      const said = answerOf(take.answers)
+      const last = ideas
+        .find((idea) => idea.id === said?.idea)
+        ?.answers.find((answer) => answer.question === said?.question)
+        // The first was said with the idea, before any said again: later only
+        // by a clock set back.
+        ?.takes?.slice(1)
+        .at(-1)
+      return (
+        last !== undefined &&
+        last.take !== take.id &&
+        Date.parse(last.at) > Date.parse(take.recordedAt)
+      )
+    })
+    .map((take) => take.id)
+}
+
+/** The waiting takes of `idea` that go home with it as it is set aside. */
+export function strandedRedos(
+  takes: ReadonlyArray<PatternTake>,
+  idea: string
+): ReadonlyArray<string> {
+  const waiting = waitingRedos(takes, idea).map((redo) => redo.take)
+  return takes
+    .filter(
+      (take) =>
+        waiting.includes(take.id) ||
+        (take.waits === true &&
+          isBack(take) &&
+          answerOf(take.answers)?.idea === idea)
+    )
+    .map((take) => take.id)
+}
+
 /**
  * The waiting takes nothing will send: on an answer whose newest waiting
  * take replaced them. Each never left the phone.
@@ -79,6 +131,7 @@ export function overtaken(
       if (take.waits !== true || answerOf(take.answers) === null) return false
       // One set aside with its idea (#2805) is never a draft to delete.
       if (take.standing === "set-aside") return false
+      if (isBack(take)) return false
       const keeper = kept.get(take.answers)
       return keeper !== undefined && keeper.id !== take.id
     })

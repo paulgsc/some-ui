@@ -140,9 +140,18 @@ export type PatternPhone = {
   readonly recount: () => void
   /**
    * Deletes these takes for good, with their audio, of those still waiting
-   * for their item (`send: "on-confirm"`); says whether the list stored it.
+   * for their item (`send: "on-confirm"`), as the owner asked; says whether
+   * the list stored it. One brought back that a later take on its line hides
+   * was never what they were shown: it stays, and shows once that has gone.
    */
   readonly discard: (ids: ReadonlyArray<string>) => boolean
+  /**
+   * Clears up the drafts of items already sent, or replaced by the owner,
+   * unasked: each still waiting is deleted for good, but one brought back
+   * (`broughtBack`) that nobody replaced goes home set aside, so home keeps
+   * it and nothing there hears it or files its words (C2929).
+   */
+  readonly drop: (ids: ReadonlyArray<string>) => void
   /**
    * Lets these waiting takes go home: the screen sent their item. Says
    * whether the list stored it.
@@ -201,6 +210,9 @@ export function createPatternTakes(
       ...(take.waits === true
         ? {
             waits: true as const,
+            ...(take.broughtBack === true
+              ? { broughtBack: true as const }
+              : {}),
             ...(shape.waitsFor === undefined
               ? {}
               : { waitsFor: shape.waitsFor }),
@@ -233,7 +245,7 @@ export function createPatternTakes(
     return stored
   }
 
-  const discard = (ids: ReadonlyArray<string>): boolean => {
+  const remove = (ids: ReadonlyArray<string>): boolean => {
     // The list first, as `letGo`; it removes only the waiting ones, and the
     // audio goes only for those.
     const removed = ports.takes.discard(ids)
@@ -243,6 +255,60 @@ export function createPatternTakes(
     }
     publish()
     return removed !== null && removed.length === ids.length
+  }
+
+  /** Those of `ids` still waiting that a start brought back and nobody replaced. */
+  const back = (ids: ReadonlyArray<string>): ReadonlyArray<Take> =>
+    ports.takes.read().filter(
+      ({ id, waits, broughtBack, standing }) =>
+        waits === true &&
+        broughtBack === true &&
+        // Set aside, a clean-up cut short left it before it could go.
+        standing !== "earlier" &&
+        ids.includes(id)
+    )
+  const without = (
+    ids: ReadonlyArray<string>,
+    spared: ReadonlyArray<Take>
+  ): ReadonlyArray<string> =>
+    ids.filter((id) => !spared.some((take) => take.id === id))
+
+  /** LA13: set aside only once its mark is owed (`lib/voice-marks`). */
+  const setAside = (id: string): boolean => {
+    const at = ports.now()
+    return setAsideOwing(
+      id,
+      ports.from,
+      new Date(at).toISOString(),
+      () => ports.takes.setAside(id, at),
+      ports.marks
+    )
+  }
+
+  const discard = (ids: ReadonlyArray<string>): boolean => {
+    const all = ports.takes.read()
+    // Hidden by a later one on its line, so never what the owner was shown.
+    const hidden = back(ids).filter((take) =>
+      all.some(
+        (other) =>
+          other.line === take.line &&
+          other.standing === undefined &&
+          other.takenAt > take.takenAt
+      )
+    )
+    return remove(without(ids, hidden))
+  }
+
+  const drop = (ids: ReadonlyArray<string>): void => {
+    const spared = back(ids)
+    // Set aside before it may go: the owner never sent it, and nothing on home
+    // is to hear it (D3). One the phone couldn't store so waits on, kept, for
+    // the next clean-up, as one not let go does.
+    const aside = spared.filter(
+      ({ id, standing }) => standing === "set-aside" || setAside(id)
+    )
+    if (aside.length > 0) ports.takes.release(aside.map(({ id }) => id))
+    remove(without(ids, spared))
   }
 
   const release = (ids: ReadonlyArray<string>): boolean => {
@@ -296,21 +362,14 @@ export function createPatternTakes(
         }
         shelveTake(ports, id, take, entry, list, done)
       },
-      // LA13: set aside only once its mark is owed (`lib/voice-marks`).
       setAside: (id, done) => {
-        const at = ports.now()
-        const stored = setAsideOwing(
-          id,
-          ports.from,
-          new Date(at).toISOString(),
-          () => ports.takes.setAside(id, at),
-          ports.marks
-        )
+        const stored = setAside(id)
         if (stored) publish()
         done(stored)
       },
       discard: (id, done) => {
-        done(discard([id]))
+        // The owner's tap on that very take, shown.
+        done(remove([id]))
       },
       audio: async (id) => {
         const here = await ports.audio.get(id)
@@ -337,6 +396,7 @@ export function createPatternTakes(
     letGo,
     recount: publish,
     discard,
+    drop,
     release,
   }
 }

@@ -82,6 +82,7 @@ function desk(keeps: boolean): {
         },
       },
       discard: () => true,
+      drop: () => undefined,
       release,
     },
     list,

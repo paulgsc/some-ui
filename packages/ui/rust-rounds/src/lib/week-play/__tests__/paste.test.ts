@@ -40,17 +40,18 @@ function phone(
 ): {
   week: RustWeek
   release: ReturnType<typeof vi.fn>
-  discard: ReturnType<typeof vi.fn>
+  drop: ReturnType<typeof vi.fn>
 } {
   const { pattern, store } = simulated
   const release = vi.fn(store.release)
-  const discard = vi.fn(store.discard)
+  const drop = vi.fn(store.drop)
   const week = createRustWeek({
     week: { week: playing, sha256: "a", runs: {}, ended: [] },
     takes: {
       pattern,
       takes: { getSnapshot: store.getSnapshot, subscribe: store.subscribe },
-      discard,
+      discard: store.discard,
+      drop,
       release,
     },
     storage,
@@ -69,7 +70,7 @@ function phone(
     },
   })
   week.attach()
-  return { week, release, discard }
+  return { week, release, drop }
 }
 
 const onConfirm = (): SimulatedPattern =>
@@ -206,7 +207,7 @@ describe("an error pasted in a week (RR13)", () => {
     await sayNote(first.week, simulated)
     await sayNote(first.week, simulated)
     // A Keep whose delete of the replaced note the phone couldn't store.
-    first.discard.mockReturnValueOnce(false)
+    first.drop.mockReturnValueOnce(undefined)
     first.week.paste.dispatch({ type: "keep" })
     const [kept] = pasteStores(storage).pastes.list()
     const replaced = simulated.store
@@ -214,7 +215,7 @@ describe("an error pasted in a week (RR13)", () => {
       .find((take) => take.id !== kept?.note)
     expect(replaced?.waits).toBe(true)
     const again = phone(storage, simulated)
-    expect(again.discard).toHaveBeenCalledWith([replaced?.id])
+    expect(again.drop).toHaveBeenCalledWith([replaced?.id])
     expect(simulated.store.getSnapshot().map((take) => take.id)).toEqual([
       kept?.note,
     ])

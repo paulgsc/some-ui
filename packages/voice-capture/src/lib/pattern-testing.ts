@@ -119,6 +119,8 @@ export type MemoryTakes = {
    * whether every one was.
    */
   readonly discard: (ids: ReadonlyArray<string>) => boolean
+  /** Clears up takes nothing will send, as a desk does (`BundleTakes.drop`). */
+  readonly drop: (ids: ReadonlyArray<string>) => void
   /** Sends these waiting takes: each is then going home. */
   readonly release: (ids: ReadonlyArray<string>) => boolean
 }
@@ -139,7 +141,9 @@ export function memoryTakes(options: {
   let takes: ReadonlyArray<PatternTake> = options.seed ?? []
   const audio = new Map<string, Blob>()
   const listeners = new Set<() => void>()
-  const waiting = new Set<string>()
+  const waiting = new Set(
+    takes.filter((take) => take.waits === true).map((take) => take.id)
+  )
   let next = takes.length
   const write = (to: ReadonlyArray<PatternTake>): void => {
     takes = to
@@ -153,6 +157,26 @@ export function memoryTakes(options: {
     }
     if (gone.length > 0) write(takes.filter((take) => !gone.includes(take.id)))
     return gone.length === ids.length
+  }
+  const release = (
+    ids: ReadonlyArray<string>,
+    standing?: "set-aside"
+  ): boolean => {
+    const sent = ids.filter((id) => waiting.delete(id))
+    if (sent.length > 0) {
+      write(
+        takes.map((take): PatternTake => {
+          if (!sent.includes(take.id)) return take
+          const { waits: _sent, ...released } = take
+          return {
+            ...released,
+            kept: { place: "going" },
+            standing: standing ?? take.standing,
+          }
+        })
+      )
+    }
+    return true
   }
   return {
     getSnapshot: () => takes,
@@ -224,19 +248,19 @@ export function memoryTakes(options: {
         ),
     },
     discard,
-    release: (ids): boolean => {
-      const sent = ids.filter((id) => waiting.delete(id))
-      if (sent.length > 0) {
-        write(
-          takes.map((take): PatternTake => {
-            if (!sent.includes(take.id)) return take
-            const { waits: _sent, ...released } = take
-            return { ...released, kept: { place: "going" } }
-          })
+    drop: (ids): void => {
+      const back = takes
+        .filter(
+          (take) =>
+            ids.includes(take.id) &&
+            take.broughtBack === true &&
+            take.standing === "current"
         )
-      }
-      return true
+        .map((take) => take.id)
+      release(back, "set-aside")
+      discard(ids.filter((id) => !back.includes(id)))
     },
+    release: (ids) => release(ids),
   }
 }
 

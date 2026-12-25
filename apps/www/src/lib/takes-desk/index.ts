@@ -65,6 +65,7 @@ const isTake = (value: unknown): value is Take =>
   STANDINGS.includes(Reflect.get(value, "standing")) &&
   ["undefined", "number"].includes(typeof Reflect.get(value, "setAsideAt")) &&
   ["undefined", "true"].includes(String(Reflect.get(value, "waits"))) &&
+  ["undefined", "true"].includes(String(Reflect.get(value, "broughtBack"))) &&
   ["undefined", "true"].includes(String(Reflect.get(value, "onHome"))) &&
   ["undefined", "true"].includes(String(Reflect.get(value, "soundless"))) &&
   ["undefined", "number"].includes(typeof Reflect.get(value, "deletedAt"))
@@ -243,6 +244,11 @@ export function deskList(
     isItem: isTake,
     at: ({ takenAt }) => takenAt,
     stands: onItem<Take>(),
+    // One said again since, as its own list had it, is a draft as any other.
+    given: (take): Take =>
+      take.waits === true && inView(take)
+        ? { ...take, broughtBack: true }
+        : take,
     shelf,
     changed,
   })

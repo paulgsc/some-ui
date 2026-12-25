@@ -95,6 +95,13 @@ export type Take = {
    */
   waits?: true
   /**
+   * On such a desk: true once a start brought it back, still waiting, the
+   * list lacking it (KS1). What was said or sent before that was without it,
+   * so a clean-up of drafts sends it home set aside instead of deleting it, unless it
+   * was said again since (`./pattern`'s `drop`).
+   */
+  broughtBack?: true
+  /**
    * True once the take's audio has left this phone, so no sweep reads it as
    * lost: once home holds it, the take then heard from home (LG1, #4276), or
    * once home deleted it for good (`letGoDeleted`, #2579), the take then

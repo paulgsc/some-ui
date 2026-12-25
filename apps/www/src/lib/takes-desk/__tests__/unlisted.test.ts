@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { fillStorage } from "@/lib/held-list/__tests__/storage-quota"
 import { patternDesk, sent, takesDesk } from "@/lib/takes-desk"
+import { wireVoiceMarks } from "@/lib/voice-marks"
 
 import type { TestDesk } from "./desk"
 import { testDesk } from "./desk"
@@ -326,6 +327,7 @@ describe("the desks' start (KS1)", () => {
     const desk = patternDesk({
       ...options,
       key: "behind",
+      from: "rust-round",
       shelf: memorySaving(shelf),
     })
     desk.audioFrom(() => Promise.resolve(null))
@@ -406,6 +408,183 @@ describe("the desks' start (KS1)", () => {
     expect(next.kept()).toMatchObject([
       { id: "b", deletedAt: expect.any(Number) },
     ])
+  })
+
+  describe("one still waiting that a start gives back (#4416)", () => {
+    type Shelf = ReturnType<typeof memoryShelf>
+    const waiting = (id: string, at: number): object => ({
+      ...row(id, at),
+      waits: true,
+    })
+    /** `aside` moved aside by an older build, which then kept `list`. */
+    const phone = async (
+      aside: ReadonlyArray<object>,
+      list: ReadonlyArray<object>
+    ): Promise<Shelf> => {
+      const shelf = memoryShelf()
+      for (const each of [...aside, ...list])
+        await shelf.put(String(Reflect.get(each, "id")), new Blob(["said"]))
+      localStorage.setItem("behind:unreadable:1", JSON.stringify(aside))
+      if (list.length > 0) localStorage.setItem("behind", JSON.stringify(list))
+      return shelf
+    }
+    const start = async (
+      shelf: Shelf
+    ): Promise<ReturnType<typeof patternDesk>> => {
+      const desk = page(shelf)
+      desk.sweep()
+      await pass()
+      return desk
+    }
+
+    it.each([
+      ["beside one said later for the same item", [waiting("b", 2)]],
+      ["its item sent without it", []],
+    ])(
+      "goes home when a clean-up would drop it, %s, a start and a kill between or not",
+      async (_, list) => {
+        const shelf = await phone([waiting("a", 1)], list)
+        const kill = saved()
+        await start(shelf)
+        for (const isKilled of [false, true]) {
+          if (isKilled) kill()
+          const desk = await start(shelf)
+          expect(desk.phone().takes.getSnapshot()).toContainEqual(
+            expect.objectContaining({ id: "a", waits: true })
+          )
+          expect(desk.kept()).toEqual([])
+        }
+        const desk = await start(shelf)
+        desk.phone().drop(["a"])
+        await pass()
+        const again = await start(shelf)
+        for (const each of [desk, again]) {
+          expect(await each.stored()).toContain("a")
+          expect(each.kept()).toMatchObject([
+            {
+              id: "a",
+              standing: "set-aside",
+              setAsideAt: expect.any(Number),
+            },
+          ])
+        }
+      }
+    )
+
+    it("has its mark owed before it may go, and goes at the next clean-up when the app closed between the two", async () => {
+      const shelf = await phone([waiting("a", 1)], [])
+      const desk = await start(shelf)
+      const owe = vi.fn(() => false)
+      const unwire = wireVoiceMarks({ owe, unowe: () => undefined })
+      desk.phone().drop(["a"])
+      expect(owe).toHaveBeenCalledTimes(1)
+      // Its mark not kept, it isn't let go, nor deleted.
+      expect(desk.kept()).toEqual([])
+      expect(await desk.stored()).toEqual(["a"])
+      unwire()
+      expect(desk.setAsideWaiting("a", "2026-12-25T00:00:00.000Z")).toBe(true)
+      expect(desk.kept()).toEqual([])
+      const next = await start(shelf)
+      next.phone().drop(["a"])
+      await pass()
+      expect(next.kept()).toMatchObject([{ id: "a", standing: "set-aside" }])
+      expect(await next.stored()).toEqual(["a"])
+    })
+
+    it("is dropped as any draft when its own list says it was said again, as one never moved aside is", async () => {
+      const shelf = await phone(
+        [{ ...waiting("a", 1), standing: "earlier" }],
+        [waiting("c", 3), waiting("b", 2)]
+      )
+      const desk = await start(shelf)
+      desk.phone().drop(["a", "b"])
+      await pass()
+      expect(await desk.stored()).toEqual(["c"])
+      expect(desk.kept()).toEqual([])
+    })
+
+    it("is a draft as any other once the owner says it again", async () => {
+      const again = {
+        ...waiting("a", 1),
+        broughtBack: true,
+        standing: "earlier",
+      }
+      const shelf = await phone([], [waiting("b", 2), again])
+      const desk = await start(shelf)
+      desk.phone().drop(["a"])
+      await pass()
+      expect(await desk.stored()).toEqual(["b"])
+      expect(desk.kept()).toEqual([])
+    })
+
+    it("says no more than the list does of a take listed since it was found", async () => {
+      const shelf = memoryShelf()
+      const now = { ...waiting("a", 1), durationMs: 2 }
+      // Its entry, from the list moved aside, not cleared before a kill.
+      await shelf.put("a", new Blob(["said"]), {
+        item: { ...waiting("a", 1), durationMs: 1 },
+        supersedes: null,
+        aside: true,
+      })
+      localStorage.setItem("behind", JSON.stringify([now]))
+      const desk = await start(shelf)
+      expect(desk.phone().takes.getSnapshot()).toMatchObject([
+        { id: "a", durationMs: 2 },
+      ])
+    })
+
+    it.each([
+      ["goes home: the later was said without it", null, ["a", "b"]],
+      ["is deleted: the later was said over it", "a", ["b"]],
+    ])(
+      "found by the entry beside its sound, and dropped, %s",
+      async (_, supersedes, stays) => {
+        const shelf = memoryShelf()
+        for (const [item, over] of [
+          [waiting("a", 1), null],
+          [waiting("b", 2), supersedes],
+        ] as const)
+          await shelf.put(String(Reflect.get(item, "id")), new Blob(["said"]), {
+            item,
+            supersedes: over,
+          })
+        const desk = await start(shelf)
+        desk.phone().drop(["a"])
+        await pass()
+        expect(await desk.stored()).toEqual(stays)
+        expect(desk.kept().map(({ id }) => id)).toEqual(
+          supersedes === null ? ["a"] : []
+        )
+      }
+    )
+
+    it("shows once the owner deletes the answer that hid it, and is deleted when it is the one shown", async () => {
+      const hidden = await phone([waiting("a", 1)], [waiting("b", 2)])
+      const one = await start(hidden)
+      expect(one.phone().discard(["b", "a"])).toBe(true)
+      await pass()
+      expect(await one.stored()).toEqual(["a"])
+      expect(one.kept()).toEqual([])
+      expect(one.phone().takes.getSnapshot()).toMatchObject([
+        { id: "a", standing: "current", waits: true, broughtBack: true },
+      ])
+      expect(one.phone().discard(["a"])).toBe(true)
+      await pass()
+      expect(await one.stored()).toEqual([])
+      expect(one.phone().takes.getSnapshot()).toEqual([])
+    })
+
+    it("waits on, its sound here, while the phone can't store that it goes", async () => {
+      const shelf = await phone([waiting("a", 1)], [waiting("b", 2)])
+      const desk = await start(shelf)
+      refuseWrites()
+      desk.phone().drop(["a"])
+      await pass()
+      expect(await desk.stored()).toContain("a")
+      expect(desk.phone().takes.getSnapshot()).toContainEqual(
+        expect.objectContaining({ id: "a", waits: true })
+      )
+    })
   })
 
   it("keeps a take whose audio went home, however often a page reads the shelf before a kill", async () => {

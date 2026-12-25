@@ -185,6 +185,17 @@ describe("saying an answer again, as data (#2579)", () => {
     expect(asideWaiting(takes)).toEqual(["aside"])
   })
 
+  it("never deletes one a start brought back unless it was said again since, and offers it once the newer has gone (KS1)", () => {
+    const r1 = take("r1", LINE, "2026-11-08T09:00:00.000Z", {
+      broughtBack: true,
+    })
+    const r2 = take("r2", LINE, "2026-11-08T09:05:00.000Z")
+    expect(overtaken([r1, r2])).toEqual([])
+    expect(overtaken([{ ...r1, standing: "earlier" }, r2])).toEqual(["r1"])
+    expect(waitingRedos([r1, r2], "idea-1")).toMatchObject([{ take: "r2" }])
+    expect(waitingRedos([r1], "idea-1")).toMatchObject([{ take: "r1" }])
+  })
+
   it("waits one take per answer: a newer waiting take overtakes the older, and a sent one is never touched", () => {
     const takes = [
       take("r1", LINE, "2026-11-08T09:00:00.000Z", { standing: "earlier" }),
@@ -439,6 +450,8 @@ function phone(
     readonly unreleasable?: ReadonlyArray<string>
     /** The desk can't set a waiting take aside. */
     readonly unsettable?: boolean
+    /** The desk can't store what a clean-up does. */
+    readonly undroppable?: boolean
   } = {}
 ): Phone {
   const storage = inMemoryStorage()
@@ -477,6 +490,9 @@ function phone(
     redo: {
       takes: {
         ...bundleTakesOf(simulated),
+        ...(options.undroppable === true
+          ? { drop: (): void => undefined }
+          : {}),
         release: (ids): boolean =>
           ids.some((id) => options.unreleasable?.includes(id) === true)
             ? false
@@ -612,6 +628,86 @@ describe("an answer said again, end to end on the simulated microphone (#2579)",
     expect(on.setAside).not.toHaveBeenCalled()
     expect(takesOf(on)[0]?.waits).toBe(true)
     detach()
+  })
+
+  describe("one a start brought back, behind a newer (KS1, C2929)", () => {
+    const back = take("a", LINE, "2026-11-08T09:00:00.000Z", {
+      broughtBack: true,
+    })
+    const newer = take("b", LINE, "2026-11-08T09:05:00.000Z")
+    const goneHome = [
+      expect.objectContaining({ id: "a", standing: "set-aside" }),
+      expect.objectContaining({ id: "b" }),
+    ]
+
+    it("goes home once the newer is sent, never as the answer, though the send was cut short", async () => {
+      const on = phone({ seed: [back, newer] })
+      let detach = on.attach()
+      await pass()
+      expect(takesOf(on)).toEqual([back, newer])
+      on.runtime.dispatch({ type: "sendAgain" })
+      expect(firstTakes(on)).toEqual(["t0", "b"])
+      expect(takesOf(on)).toEqual(goneHome)
+      expect(takesOf(on).map((each) => each.waits)).toEqual([
+        undefined,
+        undefined,
+      ])
+      detach()
+
+      // The newer kept and gone, this one left waiting by a kill.
+      const again = phone({
+        kept: on.ideas.list() ?? [],
+        seed: [back, { ...newer, waits: undefined }],
+      })
+      detach = again.attach()
+      again.runtime.dispatch({ type: "sendAgain" })
+      expect(firstTakes(again)).toEqual(["t0", "b"])
+      await pass()
+      expect(takesOf(again)).toEqual(goneHome)
+      expect(takesOf(again)[0]?.waits).toBeUndefined()
+      detach()
+    })
+
+    it("never stands over the newer sent, though the phone can't store its going", async () => {
+      const on = phone({ seed: [back, newer], undroppable: true })
+      const detach = on.attach()
+      await pass()
+      on.runtime.dispatch({ type: "sendAgain" })
+      on.runtime.dispatch({ type: "sendAgain" })
+      expect(on.runtime.getSnapshot().notice).not.toBe("sentAgain")
+      expect(firstTakes(on)).toEqual(["t0", "b"])
+      expect(takesOf(on)[0]).toEqual(back)
+      detach()
+    })
+
+    it("is sent as the answer though a clock set back has it before the first", async () => {
+      const early = { ...back, recordedAt: "2026-01-01T00:00:00.000Z" }
+      const on = phone({ seed: [early] })
+      const detach = on.attach()
+      await pass()
+      expect(takesOf(on)).toEqual([early])
+      on.runtime.dispatch({ type: "sendAgain" })
+      expect(firstTakes(on)).toEqual(["t0", "a"])
+      detach()
+    })
+
+    it("goes home set aside with its idea, as the newer does", async () => {
+      const on = phone({ seed: [back, newer] })
+      const detach = on.attach()
+      await pass()
+      on.runtime.dispatch({ type: "askSetAside" })
+      on.runtime.dispatch({ type: "confirmed" })
+      await pass()
+      expect(on.setAsideWaiting).toHaveBeenCalledWith(
+        ["a", "b"],
+        expect.any(String)
+      )
+      expect(takesOf(on).map((each) => each.waits)).toEqual([
+        undefined,
+        undefined,
+      ])
+      detach()
+    })
   })
 
   it("says so when the replaced take couldn't be set aside, and the next read finishes it", async () => {
@@ -844,9 +940,9 @@ describe("a new idea's screen never reaches an answer said again (#2579)", () =>
     // The same take on the new idea's desk is the bundle's to drop…
     const bundleDesk = simulatedPattern({ options, seed: [waiting] })
     const redoDesk = simulatedPattern({ options, seed: [waiting] })
-    const discard = vi.fn(bundleDesk.store.discard)
+    const drop = vi.fn(bundleDesk.store.drop)
     const bundle = createIdeaBundle({
-      takes: { ...bundleTakesOf(bundleDesk), discard },
+      takes: { ...bundleTakesOf(bundleDesk), drop },
       drafts: keptDraftStore(() => storage),
       ideas,
       lists: () => IDEA_LISTS_SEED,
@@ -860,7 +956,7 @@ describe("a new idea's screen never reaches an answer said again (#2579)", () =>
     })
     const detach = bundle.attach()
     await pass()
-    expect(discard).toHaveBeenCalledWith(["r1"])
+    expect(drop).toHaveBeenCalledWith(["r1"])
     // …while on the desk of answers said again, nothing the bundle runs
     // can reach it.
     expect(redoDesk.store.getSnapshot()).toEqual([waiting])
