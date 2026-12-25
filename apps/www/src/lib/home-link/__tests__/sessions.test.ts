@@ -22,6 +22,7 @@ import type * as ShelfHandlers from "@/lib/device-backend/handlers/shelf"
 import { SyncStoppedError } from "@/lib/device-backend/home-sync"
 import type { DeviceBackend } from "@/lib/device-backend/interceptor"
 import { createDeviceFetch } from "@/lib/device-backend/interceptor"
+import type { ClearPorts } from "@/lib/home-link/clear"
 import { clearHeld } from "@/lib/home-link/clear"
 import { drainHome } from "@/lib/home-link/drain"
 import { letGoUnchanged } from "@/lib/home-link/let-go"
@@ -31,6 +32,7 @@ import {
   HomeForgotPhoneError,
   homeTransport,
 } from "@/lib/home-link/sessions"
+import { NO_STUDIO } from "@/lib/home-link/studio-log"
 import type { LetGoPorts, Pairing } from "@/lib/home-link/study-let-go"
 import { letSessionGo } from "@/lib/home-link/study-let-go"
 import {
@@ -272,13 +274,20 @@ describe("letting the phone's copies go once home holds them", () => {
   /** One run of the drain over the phone's sessions, under the pairing. */
   const drain = (): ReturnType<typeof drainHome> =>
     drainHome(send, {
-      read: () => Promise.resolve({ local: [...phone.sessions], kept: [] }),
+      sendRemovals: () => Promise.resolve(),
+      read: () =>
+        Promise.resolve({ local: [...phone.sessions], kept: [], cached: [] }),
       logGoing: () => Promise.resolve([]),
-      studioGoing: () => Promise.resolve({ sittings: [], reports: [] }),
+      studioGoing: () => Promise.resolve(NO_STUDIO),
       reflectionsGoing: () => [],
       letGoHeld: () => undefined,
       promptsGoing: () => [],
       letGoHeldPrompts: () => undefined,
+      sessionNotesGoing: () => ({
+        going: [],
+        onPhone: (): boolean => true,
+      }),
+      letGoHeldSessionNotes: () => undefined,
       hunchesGoing: () => [],
       hunchesAnswered: () => undefined,
       notesGoing: () => Promise.resolve({ going: [], onPhone: () => true }),
@@ -291,7 +300,8 @@ describe("letting the phone's copies go once home holds them", () => {
 
   /** Settings' clear, over the phone's sessions and the link's `send`. */
   const clear = (
-    refresh: () => void = () => undefined
+    refresh: () => void = () => undefined,
+    remember: ClearPorts["remember"] = () => undefined
   ): ReturnType<typeof clearHeld> =>
     clearHeld(refresh, NOW, {
       sessions: () => Promise.resolve([...phone.sessions]),
@@ -299,8 +309,21 @@ describe("letting the phone's copies go once home holds them", () => {
         if (phone.send === null) throw new Error("no send")
         return { kind: "done", value: await r(phone.send) }
       },
+      remember,
       letGo: letGoUnchanged,
     })
+
+  it("remembers what the clear read back as home's, though no drain did (C2841)", async () => {
+    phone.sessions = [onPhone("a", "completed"), onPhone("b", "completed")]
+    // A drain that ended partway: home holds one, and nothing remembers it.
+    await copy([onPhone("a", "completed")])
+    const remembered: Array<string> = []
+    await clear(undefined, (held) => {
+      remembered.push(...held.map((s) => s.id))
+    })
+    expect(phone.sessions.map((s) => s.id)).toEqual(["b"])
+    expect(remembered).toEqual(["a"])
+  })
 
   it("drains finished sessions, and the clear lets go of those home holds and what the phone kept about them, keeping unfinished and today's", async () => {
     phone.sessions = [
@@ -372,13 +395,20 @@ describe("letting the phone's copies go once home holds them", () => {
       )
     phone.send = undated
     await drainHome(undated, {
-      read: () => Promise.resolve({ local: [...phone.sessions], kept: [] }),
+      sendRemovals: () => Promise.resolve(),
+      read: () =>
+        Promise.resolve({ local: [...phone.sessions], kept: [], cached: [] }),
       logGoing: () => Promise.resolve([]),
-      studioGoing: () => Promise.resolve({ sittings: [], reports: [] }),
+      studioGoing: () => Promise.resolve(NO_STUDIO),
       reflectionsGoing: () => [],
       letGoHeld: () => undefined,
       promptsGoing: () => [],
       letGoHeldPrompts: () => undefined,
+      sessionNotesGoing: () => ({
+        going: [],
+        onPhone: (): boolean => true,
+      }),
+      letGoHeldSessionNotes: () => undefined,
       hunchesGoing: () => [],
       hunchesAnswered: () => undefined,
       notesGoing: () => Promise.resolve({ going: [], onPhone: () => true }),
@@ -446,8 +476,10 @@ describe("the study list's Let it go", () => {
   let removed: Array<string>
   let refreshed: number
   let reported: Array<string>
+  let remembered: Array<string>
 
   beforeEach(() => {
+    remembered = []
     removed = []
     refreshed = 0
     reported = []
@@ -476,6 +508,9 @@ describe("the study list's Let it go", () => {
           return { kind: "done", value: await r(phone.send) }
         },
         letGo: letGoUnchanged,
+        remember: (session) => {
+          remembered.push(session.id)
+        },
         stop: () => undefined,
         remove: (asked) => {
           removed.push(asked)
@@ -497,6 +532,8 @@ describe("the study list's Let it go", () => {
     phone.sessions = [onPhone("a", "paused"), onPhone("b", "completed")]
     await expect(letGo("a")).resolves.toEqual({ kind: "kept-home" })
     expect(phone.sessions.map((s) => s.id)).toEqual(["b"])
+    // Asked to be remembered; `rememberHeld` keeps finished ones alone.
+    expect(remembered).toEqual(["a"])
     expect(removed).toEqual([])
     expect(refreshed).toBe(1)
     // Home holds it as the phone did, and only it: nothing else went.

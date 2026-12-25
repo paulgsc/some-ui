@@ -131,6 +131,8 @@ export function memoryTakes(options: {
   readonly kept?: TakeKept | undefined
   /** Each take waits on the phone until `release` (`send: "on-confirm"`). */
   readonly held?: boolean | undefined
+  /** What each held take waits for, as its row says. */
+  readonly waitsFor?: TakePatternOptions["waitsFor"]
 }): MemoryTakes {
   let takes: ReadonlyArray<PatternTake> = options.seed ?? []
   const audio = new Map<string, Blob>()
@@ -188,7 +190,14 @@ export function memoryTakes(options: {
             recordedAt: new Date(options.now()).toISOString(),
             standing: "current",
             kept: options.held === true ? ON_PHONE : (options.kept ?? ON_PHONE),
-            ...(options.held === true ? { waits: true as const } : {}),
+            ...(options.held === true
+              ? {
+                  waits: true as const,
+                  ...(options.waitsFor === undefined
+                    ? {}
+                    : { waitsFor: options.waitsFor }),
+                }
+              : {}),
           },
         ])
         done({ outcome: "kept", id })
@@ -291,6 +300,7 @@ export function simulatedPattern(
     now: setup.recordedAt ?? Date.now,
     seed: setup.seed,
     held: setup.options?.send === "on-confirm",
+    waitsFor: setup.options?.waitsFor,
   })
   let how: KeepResult["outcome"] = "kept"
   const pattern = takePattern(

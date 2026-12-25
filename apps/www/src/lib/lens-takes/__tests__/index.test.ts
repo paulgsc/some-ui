@@ -6,6 +6,7 @@ import type { BlobShelf } from "@some-ui/voice-capture"
 import { memorySaving, memoryShelf } from "@some-ui/voice-capture/testing"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { UNREAD_RECORDS } from "@/test-support/unread-record"
 import { lensDesk } from "@/lib/lens-takes"
 import type { PatternDesk } from "@/lib/takes-desk"
 
@@ -51,6 +52,12 @@ const ids = (): Array<string> => {
     : []
 }
 
+/** Every step of a sweep over a shelf in memory has run. */
+const settled = (): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 5)
+  })
+
 beforeEach(() => {
   localStorage.clear()
   unreadable.clear()
@@ -68,14 +75,11 @@ describe("lensTakesForExport", () => {
     await shelved("a", "c")
     unreadable.add("c")
     listed("a", "b", "c")
-    const out = await desk.forExport()
-    expect(
-      out.map(({ take, audio, read }) => [take.id, audio !== null, read])
-    ).toEqual([
-      ["a", true, true],
-      ["b", false, true],
-      ["c", false, false],
-    ])
+    const [a, b, c] = desk.forExport()
+    expect([a.take.id, b.take.id, c.take.id]).toEqual(["a", "b", "c"])
+    expect(await a.audio()).not.toBeNull()
+    expect(await b.audio()).toBeNull()
+    await expect(c.audio()).rejects.toThrow("idb")
   })
 })
 
@@ -83,22 +87,49 @@ describe("lensTakesForExport, out of view", () => {
   it("leaves out a take recorded again or set aside, which stays on the phone (D2, D3)", async () => {
     await shelved("a", "b", "c")
     listed("a", "b:earlier", "c:set-aside")
-    const out = await desk.forExport()
+    const out = desk.forExport()
     expect(out.map(({ take }) => take.id)).toEqual(["a"])
     expect(ids()).toEqual(["a", "b", "c"])
   })
 })
 
 describe("sweepLensTakes", () => {
-  it("removes audio no take names, and lets go of a take with no audio", async () => {
-    await shelved("kept", "stray")
-    const remove = vi.spyOn(shelf, "remove")
-    listed("kept", "silent")
+  it("finishes letting go of audio whose removal failed, and lets go of a take with no audio", async () => {
+    await shelved("kept", "gone")
+    listed("kept", "silent", "gone")
+    vi.spyOn(shelf, "remove").mockRejectedValueOnce(new Error("idb"))
+    desk.phone().letGo(["gone"])
+    await settled()
+    expect(await shelf.ids()).toEqual(["kept", "gone"])
     desk.sweep()
-    await vi.waitFor(() => {
-      expect(remove).toHaveBeenCalledWith(["stray"])
-    })
+    await settled()
     expect(await shelf.ids()).toEqual(["kept"])
     expect(ids()).toEqual(["kept"])
+  })
+
+  it.each(UNREAD_RECORDS)(
+    "SWP1: removes no audio while the list %s",
+    async (_, spoil) => {
+      await shelved("a", "b")
+      listed("b", "silent")
+      spoil(localStorage, KEY, `${KEY}:unreadable:`)
+      // At each start, over the list begun since at the last.
+      for (const start of [1, 2, 3]) {
+        if (start === 3) listed("c")
+        desk.sweep()
+        await settled()
+        expect(await shelf.ids()).toEqual(["a", "b"])
+      }
+    }
+  )
+
+  it("SWP1: removes no audio while one take in the list can't be read", async () => {
+    await shelved("a", "b")
+    listed("a", "b")
+    const [a] = JSON.parse(localStorage.getItem(KEY) ?? "[]")
+    localStorage.setItem(KEY, JSON.stringify([a, { id: "b", shape: "new" }]))
+    desk.sweep()
+    await settled()
+    expect(await shelf.ids()).toEqual(["a", "b"])
   })
 })

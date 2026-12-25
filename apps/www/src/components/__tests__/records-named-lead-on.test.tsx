@@ -8,7 +8,7 @@
  */
 import type { JSX } from "react"
 import { MemoryRouted } from "@/test-support/memory-routed"
-import { fakeQueryResult, withQueryClient } from "@/test-support/query-client"
+import { withQueryClient } from "@/test-support/query-client"
 import { sessionRecord } from "@/test-support/session-record"
 import { createRootRoute } from "@tanstack/react-router"
 import { cleanup, render, screen } from "@testing-library/react"
@@ -18,7 +18,6 @@ import type { Note } from "@/lib/episode-feedback"
 import { CATEGORIES } from "@/lib/episode-feedback/model"
 import { phoneCallDeleting } from "@/lib/my-data"
 import { reflections } from "@/lib/session-reflection"
-import type * as TenantModule from "@/lib/tenant"
 import { HandOff } from "@/components/reflection/hand-off"
 import { EpisodeRow } from "@/components/settings/device-my-data-calls"
 import { FeedbackList } from "@/components/studio/episode-feedback"
@@ -28,26 +27,9 @@ vi.mock("@/lib/build-profile", async (importOriginal) => ({
   hasAudience: (audience: string): boolean => audience === "apk",
 }))
 
-vi.mock(
-  "@/lib/tenant",
-  async (importOriginal): Promise<typeof TenantModule> => {
-    const actual = await importOriginal<typeof TenantModule>()
-    return {
-      ...actual,
-      useSessions: () =>
-        fakeQueryResult({
-          data: [
-            sessionRecord({
-              id: "s1",
-              name: "Evening reading",
-              status: "completed",
-            }),
-          ],
-          isError: false,
-        }),
-    }
-  }
-)
+const SESSIONS = [
+  sessionRecord({ id: "s1", name: "Evening reading", status: "completed" }),
+]
 
 afterEach(() => {
   cleanup()
@@ -76,7 +58,15 @@ const NOTE: Note = {
 
 describe("a record another screen names", () => {
   it("a note opens its episode at its moment", async () => {
-    show(() => <FeedbackList notes={[NOTE]} place={() => "On home"} />)
+    show(() => (
+      <FeedbackList
+        notes={[NOTE]}
+        known={() => ({
+          word: { says: "has", since: null },
+          isOwn: true,
+        })}
+      />
+    ))
     const card = await screen.findByRole("link")
     expect(card.getAttribute("href")).toBe(
       "/journal/episodes/call/2026-11-06?at=192000"
@@ -113,7 +103,7 @@ describe("a record another screen names", () => {
         atMs: null,
         body: { kind: "text", text: "Particles again." },
       })
-    show(() => <HandOff />)
+    show(() => <HandOff sessions={SESSIONS} />)
     const name = await screen.findByRole("link", { name: "Evening reading" })
     expect(name.getAttribute("href")).toBe("/sessions/s1")
     expect(screen.getByText("A deleted session").closest("a")).toBeNull()

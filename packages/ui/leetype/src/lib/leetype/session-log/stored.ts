@@ -19,7 +19,12 @@
  * (`apps/www/src/lib/demo/viewer-storage.ts`), so nothing is kept there.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
-import { openRecord, readAs, writeRecord } from "@some-ui/core-utils"
+import {
+  localStorageOrNull,
+  openRecord,
+  readAs,
+  writeRecord,
+} from "@some-ui/core-utils"
 import { z } from "zod"
 
 import type { SessionEvent, SessionLog } from "./model"
@@ -53,6 +58,11 @@ function readIndex(storage: KeyedStorage): ReadonlyArray<string> | null {
     return null
   }
 }
+
+/** The ids of the sessions this phone holds; none when the index can't be read. */
+export const ownSessions = (
+  storage: KeyedStorage | null = localStorageOrNull()
+): ReadonlySet<string> => new Set(storage ? readIndex(storage) : null)
 
 /** One session's events, `[]` for none (or one now moved aside), or null when the storage threw. */
 function readSession(

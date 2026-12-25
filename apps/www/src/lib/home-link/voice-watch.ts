@@ -22,11 +22,12 @@ import { onStudioKept, studioKeeping } from "@/lib/studio-keeping"
 import { phoneVoiceHome } from "@/lib/voice-home"
 import { wireVoiceMarks } from "@/lib/voice-marks"
 
+import { onHomeSound } from "./home-sound"
 import { homeLink, pairing } from "./index"
-import { onServes } from "./serves-now"
+import { onHomeVersion, onServes } from "./serves-now"
 import { copySoon } from "./voice-copy"
-import { holdOffline } from "./voice-held"
-import { letGoHeld } from "./voice-let-go"
+import { tellWhereKept } from "./voice-held"
+import { letGoDeletedHere, letGoHeld } from "./voice-let-go"
 import { linkPairing } from "./voice-run"
 
 /**
@@ -66,7 +67,7 @@ export function watchVoiceNotes(): () => void {
         ideaRedoDesk.phone().takes.subscribe(copySoon),
         // A week's takes go once it is sent (RR13): its Send is a change.
         rustWeekDesk.phone().takes.subscribe(copySoon),
-        // An interview week's takes go once it is sent (IW5).
+        // An interview week's take goes once its page is left (IW20).
         interviewDesk.phone().takes.subscribe(copySoon),
         libraryTakesDesk.phone().takes.subscribe(copySoon),
         // A point's note waits for home to serve this build (RR24, C681).
@@ -79,7 +80,7 @@ export function watchVoiceNotes(): () => void {
       takes = true
       stores.push(studio.store.subscribe(copySoon))
     }
-    // Likewise a soundbite, once its page has handed its store in.
+    // Likewise a soundbite, once its store is handed in.
     const bites = soundbiteKeeping()
     if (stores.length > 0 && bites !== null && !saidBites) {
       saidBites = true
@@ -96,23 +97,49 @@ export function watchVoiceNotes(): () => void {
       phoneVoiceHome().unowe(id)
     },
   })
-  holdOffline()
+  tellWhereKept()
   changed()
   letGoHeld()
+  void letGoDeletedHere()
+  let under: string | null = null
   const stops = [
     unwire,
     phoneVoiceHome().subscribe(letGoHeld),
-    // What home holds moved: the offline sets may make room again.
-    phoneVoiceHome().subscribe(holdOffline),
-    homeLink().subscribe(holdOffline),
+    // Another version of home may read what the last one couldn't (VO4).
+    onHomeVersion((version) => {
+      phoneVoiceHome().homeIs(version)
+      copySoon()
+    }),
+    // What home holds moved: each row says so.
+    phoneVoiceHome().subscribe(tellWhereKept),
+    // Home answered whether it has a note's sound (OHS1): one it lacks, still
+    // here, goes to it again (HLS1).
+    onHomeSound(() => {
+      tellWhereKept()
+      copySoon()
+    }),
+    // The pairing read, or a new one: what home holds is known now.
+    homeLink().subscribe(() => {
+      tellWhereKept()
+      const now = pairing()
+      const id = now.kind === "paired" ? now.id : null
+      if (id === under) return
+      under = id
+      letGoHeld()
+      void letGoDeletedHere()
+    }),
     homeLink().subscribe(changed),
     onStudioKept(() => {
+      tellWhereKept()
       changed()
       letGoHeld()
+      void letGoDeletedHere()
     }),
     onSoundbitesKept(() => {
-      holdOffline()
+      tellWhereKept()
       changed()
+      letGoHeld()
+      void letGoDeletedHere()
     }),
   ]
   return (): void => {

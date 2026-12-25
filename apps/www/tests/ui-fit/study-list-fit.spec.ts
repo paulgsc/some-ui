@@ -7,7 +7,8 @@
  * the list with long names, every status and two activities a session, its
  * filter chips picked, and the list with nothing in it, each leaving the
  * page as it was and never wider than the phone; and a session's
- * reflections read in their sheet and its menu open, each sheet inside the
+ * reflections, and those on sessions not here, read in their sheet and its
+ * menu open, each sheet inside the
  * screen once it has slid in (`sheetFits`).
  *
  * Run against a built phone page:
@@ -71,10 +72,34 @@ test.describe("the study list fits the phone", () => {
         await expect(page.getByRole("dialog")).toHaveCount(0)
 
         await page
+          .getByRole("button", { name: /^Reflections on other sessions/ })
+          .click()
+        await expect(page.getByRole("dialog")).toBeVisible()
+        await sheetFits(page, `${fixture}, reflections on other sessions`)
+        await page.keyboard.press("Escape")
+        await expect(page.getByRole("dialog")).toHaveCount(0)
+
+        await page
           .getByRole("button", { name: /^More for Morning drill 1$/ })
           .click()
         await expect(page.getByRole("dialog")).toBeVisible()
         await sheetFits(page, `${fixture}, its menu`)
+        await expect(
+          page.getByRole("button", { name: "Let it go" })
+        ).toBeVisible()
+        await page.keyboard.press("Escape")
+        await expect(page.getByRole("dialog")).toHaveCount(0)
+
+        // Another phone's: a copy to study again, and nothing here to let go.
+        await page
+          .getByRole("button", { name: /^More for Morning drill 4$/ })
+          .click()
+        await expect(
+          page.getByRole("button", { name: "Duplicate" })
+        ).toBeVisible()
+        await expect(
+          page.getByRole("button", { name: "Let it go" })
+        ).toHaveCount(0)
       })
     }
   }

@@ -17,7 +17,7 @@
 // sweeps cannot downgrade. A re-run that fails a validated run resets it.
 //
 // Cache scopes: `per-ref` keeps the newest `keep` per lineage (the key less
-// its last `-` segment) per ref; `shared` (content-addressed, the Nix store)
+// its last `-` segment) per ref; `shared` (the same content for every ref)
 // keeps one copy across refs, `main`'s when it has one, since every PR reads
 // main's caches; `pool` (Docker's layer blobs) is never pruned by age. Every
 // scope drops a ref that is no longer live. Undeclared names and keys are
@@ -38,10 +38,8 @@ export type ArtifactFamily = {
 export type CacheFamily = {
   readonly kind: "cache"
   readonly label: string
-  // The literal start of every key in the family; `pattern` instead where the
-  // key starts with content (Nix store paths).
-  readonly prefix?: string
-  readonly pattern?: RegExp
+  // The literal start of every key in the family.
+  readonly prefix: string
   readonly scope: "per-ref" | "shared" | "pool"
   readonly keep: number
 }
@@ -279,7 +277,6 @@ export const ARTIFACT_FAMILIES: ReadonlyArray<ArtifactFamily> = [
 ]
 
 export const CACHE_FAMILIES: ReadonlyArray<CacheFamily> = [
-  { kind: "cache", label: "pnpm", prefix: "pnpm-", scope: "per-ref", keep: 1 },
   {
     kind: "cache",
     label: "cargo registry",
@@ -332,18 +329,9 @@ export const CACHE_FAMILIES: ReadonlyArray<CacheFamily> = [
     scope: "per-ref",
     keep: 1,
   },
-  // magic-nix-cache: `<hash>.nar.zstd-<nonce>` and `<hash>.narinfo-<nonce>`,
-  // written under a random nonce and looked up by the part before it.
-  {
-    kind: "cache",
-    label: "Nix store",
-    pattern: /^[0-9a-z]{32,52}\.(?:nar\.zstd|narinfo)-/,
-    scope: "shared",
-    keep: 1,
-  },
-  // nix-installer-action and magic-nix-cache-action keep their own binaries
-  // under `determinatesystem-<tool>-<platform>-<etag>`, one lineage per tool
-  // and platform, read by every ref, so main's copy is the one kept. A PR that
+  // nix-installer-action keeps its own binary under
+  // `determinatesystem-<tool>-<platform>-<etag>`, one lineage per platform,
+  // read by every ref, so main's copy is the one kept. A PR that
   // fetches a newer release first loses its copy to main's older one until
   // main's next nix job saves it: a download, never a failure.
   {
@@ -448,12 +436,8 @@ export function cacheFamily(
   families: ReadonlyArray<CacheFamily> = CACHE_FAMILIES
 ): CacheFamily | undefined {
   return families
-    .filter((family) =>
-      family.prefix === undefined
-        ? (family.pattern?.test(key) ?? false)
-        : key.startsWith(family.prefix)
-    )
-    .sort((a, b) => (b.prefix?.length ?? 0) - (a.prefix?.length ?? 0))[0]
+    .filter((family) => key.startsWith(family.prefix))
+    .sort((a, b) => b.prefix.length - a.prefix.length)[0]
 }
 
 export function artifactLineage(name: string): string {

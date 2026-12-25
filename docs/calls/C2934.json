@@ -1,0 +1,14 @@
+{
+  "id": "C2934",
+  "made": "2026-12-23",
+  "by": "owner",
+  "paths": [
+    "server:apps/servers/file_host/src/mailbox/pass.rs",
+    "apps/mailbox/README.md"
+  ],
+  "chose": "Asked: \"Is it OK to have your spoken words, typed reflections, next-scene asks, episode notes and Studio pickups deleted from Cloudflare after 30 days, once your server has its own copy?\" The owner, 2026-12-23, answering this and a second question together: \"Yes, it's okay for both.\"",
+  "undo": "Give those folders MAILBOX_ARCHIVE_DAYS again in `days_live`; what has left stays in home's archive, and home puts a transcript back when a routine asks.",
+  "refs": [
+    "server#850"
+  ]
+}

@@ -109,10 +109,6 @@ beforeEach(() => {
   letGoOfNudgeAsk.mockClear()
 })
 
-afterEach(() => {
-  cleanup()
-})
-
 describe("study-nudge-section: enabling reminders", () => {
   it("a declined permission shows the permission toast, and does not call onChange", async () => {
     requestNudgePermission.mockResolvedValue("denied")

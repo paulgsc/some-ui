@@ -27,22 +27,19 @@ import { useMinuteClock } from "@/lib/clock"
 import { headStart } from "@/lib/head-start"
 import { isOfferedActivityId } from "@/lib/playable"
 import { HOME_OFFERS, studyCardOffers } from "@/lib/practice-home"
-import { matchQueryOutcome, queryOutcome } from "@/lib/query-outcome"
+import { matchQueryOutcome } from "@/lib/query-outcome"
 import {
   closedPatch,
   closingStop,
   cutShortStop,
+  finishedSince,
   latestStop,
   REASONS,
 } from "@/lib/session-stop"
 import { touchedToday } from "@/lib/study-nudge"
+import { useStudySessions } from "@/lib/study-sessions"
 import type { SessionRecord } from "@/lib/tenant"
-import {
-  resumableSession,
-  sessionsQuery,
-  useSessions,
-  useUpdateSession,
-} from "@/lib/tenant"
+import { resumableSession, sessionsQuery, useUpdateSession } from "@/lib/tenant"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 import { StopReasons } from "@/components/player/session-stop"
 import { NextLesson } from "@/components/practice/next-lesson"
@@ -100,11 +97,10 @@ const StudyCard = ({
   visit: Visit
 }): JSX.Element => {
   const [launching, setLaunching] = useState(false)
-  const outcome = queryOutcome(useSessions())
-  const status = matchQueryOutcome(outcome, {
+  const status = matchQueryOutcome(useStudySessions(), {
     pending: (): StudyStatus => ({ kind: "pending" }),
     failed: (_error, retry): StudyStatus => ({ kind: "failed", retry }),
-    ready: (sessions, refreshError): StudyStatus => ({
+    ready: ({ sessions }, refreshError): StudyStatus => ({
       kind: "ready",
       open: resumableSession(sessions),
       today: sessions.filter(
@@ -121,23 +117,41 @@ const StudyCard = ({
   // An open session stopped past its window closes here, as it stood, and
   // a close whose write failed is retried each minute this Home is open.
   const openId = status.kind === "ready" ? (status.open?.id ?? null) : null
+  const openCompletedAt =
+    status.kind === "ready" ? status.open?.completedAt : undefined
   const openStop = openId === null ? null : latestStop(openId)
-  const stopped = openStop?.outcome === "open" ? openStop : null
+  // One the session has finished since is no longer there to pick up.
+  const stopped =
+    openStop?.outcome === "open" &&
+    !finishedSince(
+      openStop,
+      openCompletedAt ? { completedAt: openCompletedAt } : {}
+    )
+      ? openStop
+      : null
   const { mutate: updateSession } = useUpdateSession()
   const minute = now.getTime()
   useEffect(() => {
     const closing =
-      openId === null ? null : closingStop(openId, new Date(minute))
+      openId === null
+        ? null
+        : closingStop(
+            {
+              id: openId,
+              ...(openCompletedAt ? { completedAt: openCompletedAt } : {}),
+            },
+            new Date(minute)
+          )
     if (closing)
       updateSession({ id: closing.sessionId, patch: closedPatch(closing) })
-  }, [openId, minute, updateSession])
+  }, [openId, openCompletedAt, minute, updateSession])
 
   const lastFinished = done
     ? status.today.reduce((a, b) =>
         (b.completedAt ?? "") > (a.completedAt ?? "") ? b : a
       )
     : null
-  const cut = lastFinished && cutShortStop(lastFinished.id)
+  const cut = lastFinished && cutShortStop(lastFinished)
 
   const lessons =
     status.kind === "ready" &&

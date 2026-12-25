@@ -10,12 +10,11 @@
  *   it supersedes, out of the draft (D2); Let go sets a note aside, kept
  *   (D3), and the scene's Let go sets every note in the draft aside at once.
  *   An ask names only the draft's notes.
- * - **Nothing the person does removes a note** (#2265, MIC5). A note leaves
- *   this phone only on home's word (LG1, `letGo`): once home holds it and
- *   holds the ask that carried it, or once home holds it and it is out of the
- *   draft. Until then it counts toward the phone's `SCENE_NOTES_KEPT`; past
- *   them a new note makes room by letting go the oldest of those home holds
- *   that `letGo` would let go, and is refused while there is none (`noRoom`).
+ * - **Nothing the person does removes a note** (#2265, MIC5). Its audio
+ *   leaves this phone once home holds it (LG1, `letGo`, #4276), and the note
+ *   with it once home holds the ask that carried it, or it is out of the
+ *   draft; one still in the draft stays, and plays from home. The phone keeps
+ *   `SCENE_NOTES_KEPT` at most, and refuses a new one past them (`noRoom`).
  * - **Where each note is kept**, and since when, is read from the voice
  *   lane (`kept`, MIC3).
  */
@@ -64,10 +63,20 @@ export type KeptSceneNote = SceneNote & {
    * and on one set aside before the phone noted when.
    */
   readonly setAsideAt?: string
+  /**
+   * True once its audio left this phone, home holding it while it is
+   * still in the draft (LG1, #4276): the note stays, and plays from home.
+   */
+  readonly onHome?: true
 }
 
 /** Topik's port, and what the voice lane and the drain tell it. */
 export type PhoneSceneVoice = SceneVoice & {
+  /** Topik's, its audio leaving only while home's word still `stands` (HP1). */
+  letGo: (
+    homeHolds: ReadonlySet<string>,
+    stands?: () => boolean
+  ) => Promise<void>
   /** An ask home holds carried these notes (`lib/home-link/going`, LA18). */
   prompted: (ids: ReadonlyArray<string>) => void
   /** Where notes are kept has changed: each row says it again. */
@@ -115,6 +124,13 @@ export type SceneVoicePorts = {
   newId: () => string
   /** Where this note is kept, from what home told this phone (`lib/home-link`). */
   kept: (id: string) => TakeKept
+  /** Lets go of the audio of the notes home holds, which stay listed. */
+  letGoAudio: (
+    homeHolds: ReadonlySet<string>,
+    stands?: () => boolean
+  ) => Promise<void>
+  /** A note's audio from home, for one this phone does not hold now. */
+  back: (id: string) => Promise<Blob | null>
   /** What owes home a note's set-aside mark; the phone's unless a test gives its own. */
   marks?: MarkOwing | undefined
   /** The kit's `audioPlayer` unless a test gives its own. */
@@ -141,12 +157,16 @@ export function createSceneVoice(ports: SceneVoicePorts): PhoneSceneVoice {
       recordedAt: note.at ?? new Date(0).toISOString(),
       standing: note.standing ?? "current",
       kept: ports.kept(note.id),
+      ...(note.onHome === true ? { away: true as const } : {}),
     }))
 
   /** A note home holds may leave the phone once out of the draft, or asked with. */
   const leaves = (note: KeptSceneNote): boolean =>
     note.prompted === true || !inDraft(note)
-  /** The note a new one makes room by letting go at the phone's cap, if any. */
+  /**
+   * The note a new one makes room by letting go at the phone's cap, if any:
+   * one home holds whose own leaving the phone hasn't stored yet.
+   */
   const roomFor = (
     held: (id: string) => boolean = (id) =>
       takeAtHome(ports.kept(id)) === "held"
@@ -155,7 +175,11 @@ export function createSceneVoice(ports: SceneVoicePorts): PhoneSceneVoice {
     return makesRoom(
       notes,
       SCENE_NOTES_KEPT,
-      (id) => notes.some((note) => note.id === id && leaves(note)) && held(id),
+      (id) =>
+        notes.some(
+          (note) =>
+            note.id === id && leaves(note) && (note.onHome === true || held(id))
+        ),
       (note) => Date.parse(note.at ?? new Date(0).toISOString())
     )
   }
@@ -175,7 +199,6 @@ export function createSceneVoice(ports: SceneVoicePorts): PhoneSceneVoice {
       owner: ports.owner,
       deadlines: ports.deadlines,
       player: ports.player,
-      // `sweepSceneVoice` clears what a failed listing leaves.
       keep: (take, _answers, supersedes, done) => {
         if (noRoom() !== null) {
           done({ outcome: "full" })
@@ -225,7 +248,7 @@ export function createSceneVoice(ports: SceneVoicePorts): PhoneSceneVoice {
         if (stored) publish()
         done(stored)
       },
-      audio: (id) => ports.audio.get(id),
+      audio: async (id) => (await ports.audio.get(id)) ?? ports.back(id),
     },
     SCENE_OPTIONS
   )
@@ -256,8 +279,7 @@ export function createSceneVoice(ports: SceneVoicePorts): PhoneSceneVoice {
   const remove = (ids: ReadonlyArray<string>): boolean => {
     if (ids.length === 0) return true
     if (!ports.notes.remove(ids)) return false
-    // Ignored: audio no note names is cleared by the next sweep
-    // (`sweepSceneVoice`).
+    // Ignored: its removal is noted, so the next sweep finishes one that failed.
     ports.audio.remove(ids).catch(() => undefined)
     publish()
     return true
@@ -278,17 +300,18 @@ export function createSceneVoice(ports: SceneVoicePorts): PhoneSceneVoice {
         pattern.letGo(note.id, ports.kept(note.id).place)
       }
     },
-    letGo(homeHolds): void {
+    letGo(homeHolds, stands?: () => boolean): Promise<void> {
       remove(
         ports.notes
           .read()
           .filter(
             (note) =>
-              homeHolds.has(note.id) &&
-              (note.prompted === true || !inDraft(note))
+              (homeHolds.has(note.id) || note.onHome === true) && leaves(note)
           )
           .map(({ id }) => id)
       )
+      // Those still in the draft: their audio alone.
+      return ports.letGoAudio(homeHolds, stands)
     },
     prompted(ids): void {
       if (ids.length > 0 && ports.notes.prompted(ids)) publish()
@@ -296,30 +319,4 @@ export function createSceneVoice(ports: SceneVoicePorts): PhoneSceneVoice {
     recount: publish,
     remove,
   }
-}
-
-/**
- * **SV1: the sweep lets go only a note whose audio never landed.**
- * The list is read before the shelf's ids: a note is listed only once its
- * audio is written (`shelveTake`), so every note listed then whose id the
- * shelf lacks is silent, and one that lands while the ids are read is
- * neither listed in that read nor counted silent. Audio is removed only when
- * the list read after the ids names no note for it and it is not being
- * written.
- */
-export async function sweepNotes(ports: {
-  readonly notes: Pick<SceneVoicePorts["notes"], "read">
-  readonly audio: BlobShelf
-  readonly isSaving: (id: string) => boolean
-  /** Lets these notes go, through the runtime. */
-  readonly remove: (ids: ReadonlyArray<string>) => void
-}): Promise<void> {
-  const listed = ports.notes.read().map(({ id }) => id)
-  const stored = await ports.audio.ids()
-  const silent = listed.filter((id) => !stored.includes(id))
-  if (silent.length > 0) ports.remove(silent)
-  const named = ports.notes.read().map(({ id }) => id)
-  await ports.audio.remove(
-    stored.filter((id) => !named.includes(id) && !ports.isSaving(id))
-  )
 }

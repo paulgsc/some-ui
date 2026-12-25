@@ -12,6 +12,7 @@ import {
   runOf,
 } from "@rust-rounds/lib/play/held"
 import { appendToLog, EMPTY_LOG } from "@rust-rounds/lib/play/log"
+import { playedOf } from "@rust-rounds/lib/play/played"
 import { INDEXING_01, INDEXING_01_RUNS } from "@rust-rounds/lib/worked-example"
 import { WORKED_LOG } from "@rust-rounds/lib/worked-example/fixture"
 import { describe, expect, it } from "vitest"
@@ -47,17 +48,20 @@ const played = (card: string, at: string): CardEvent => ({
 
 describe("nextCard", () => {
   it("goes on through the cards not played yet, across rounds in Mixed", () => {
-    expect(nextCard(ROUNDS, EMPTY_LOG, null, null)).toEqual({
+    expect(nextCard(ROUNDS, playedOf(EMPTY_LOG), null, null)).toEqual({
       round: INDEXING_01.id,
       card: "a",
     })
     expect(
-      nextCard(ROUNDS, EMPTY_LOG, null, { round: INDEXING_01.id, card: "d" })
+      nextCard(ROUNDS, playedOf(EMPTY_LOG), null, {
+        round: INDEXING_01.id,
+        card: "d",
+      })
     ).toEqual({ round: BORROW.id, card: "a" })
   })
 
   it("keeps to the concept picked", () => {
-    expect(nextCard(ROUNDS, EMPTY_LOG, "borrowing", null)).toEqual({
+    expect(nextCard(ROUNDS, playedOf(EMPTY_LOG), "borrowing", null)).toEqual({
       round: BORROW.id,
       card: "a",
     })
@@ -66,7 +70,7 @@ describe("nextCard", () => {
   it("brings back the card played longest ago once every card is played", () => {
     // The worked log played a to d in order; borrowing is not in it.
     expect(
-      nextCard([INDEXING_01], WORKED_LOG, null, {
+      nextCard([INDEXING_01], playedOf(WORKED_LOG), null, {
         round: INDEXING_01.id,
         card: "d",
       })
@@ -84,17 +88,20 @@ describe("nextCard", () => {
       }
     )
     expect(
-      nextCard(ROUNDS, log, "borrowing", { round: BORROW.id, card: "a" })
+      nextCard(ROUNDS, playedOf(log), "borrowing", {
+        round: BORROW.id,
+        card: "a",
+      })
     ).toEqual({ round: BORROW.id, card: "a" })
   })
 })
 
 describe("what is new", () => {
   it("names rounds with nothing played, and refine cards waiting", () => {
-    expect(newRounds(ROUNDS, WORKED_LOG).map((round) => round.id)).toEqual([
-      BORROW.id,
-    ])
-    expect(refinesWaiting(ROUNDS, WORKED_LOG)).toBe(1)
+    expect(
+      newRounds(ROUNDS, playedOf(WORKED_LOG)).map((round) => round.id)
+    ).toEqual([BORROW.id])
+    expect(refinesWaiting(ROUNDS, playedOf(WORKED_LOG))).toBe(1)
   })
 })
 

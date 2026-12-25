@@ -2,14 +2,14 @@
  * The game day's live socket, the app's half (GWB4, #2078): where it is,
  * when to try again, home's clock against the phone's, and the week kept on
  * the phone. Pure; `./live-machine` is the socket's state machine, `./live`
- * the runtime that owns the socket and the timers, and the messages
+ * the runtime that runs it, and the messages
  * themselves are `@some-ui/game-week`'s (`readHome`, `helloText`, `pingText`).
  */
 import { isRecord, jsonOf } from "@some-ui/core-utils"
-import type { FeedLink, Game } from "@some-ui/game-week"
+import type { Game } from "@some-ui/game-week"
 
-/** Where the socket is, under the paired home's origin. */
-const LIVE_PATH = "/ws/game-week"
+/** Where Game day's socket is, under the paired home's origin. */
+export const LIVE_PATH = "/ws/game-week"
 
 const isString = (value: unknown): value is string => typeof value === "string"
 
@@ -28,6 +28,9 @@ export function clockSample(
   return { offsetMs: homeAt - (phoneAt + roundTripMs / 2), roundTripMs }
 }
 
+/** How the phone stands with home, as a socket of its says. */
+export type SocketLink = "asking" | "away" | "update" | "unpaired"
+
 /** Home could not read what the phone sent (`4400 unreadable`). */
 export const UNREADABLE = 4400
 
@@ -37,14 +40,14 @@ export const UNREADABLE = 4400
  * (`./live-machine`); any other is a message this build sends that home
  * cannot read, so it waits for an update, as `4426` does.
  */
-export function linkAfterClose(code: number): FeedLink {
+export function linkAfterClose(code: number): SocketLink {
   if (code === 4426 || code === UNREADABLE) return "update"
   if (code === 4401) return "unpaired"
   return "away"
 }
 
 /** Whether, after a close that left the phone at `link`, it tries again. */
-export function triesAgain(link: FeedLink): boolean {
+export function triesAgain(link: SocketLink): boolean {
   return link === "away"
 }
 
@@ -54,10 +57,11 @@ export function retryDelayMs(attempt: number): number {
 }
 
 /**
- * The socket's address under a paired home's API base (`https://host/api/v1`,
- * or under a path): `wss:` only, `null` for a base that is not `https:`.
+ * The address of home's socket at `at` under a paired home's API base
+ * (`https://host/api/v1`, or under a path): `wss:` only, `null` for a base
+ * that is not `https:`.
  */
-export function liveUrl(base: string): string | null {
+export function liveUrl(base: string, at: string): string | null {
   let url: URL
   try {
     url = new URL(base)
@@ -66,7 +70,7 @@ export function liveUrl(base: string): string | null {
   }
   if (url.protocol !== "https:") return null
   const path = url.pathname.replace(/\/+$/, "").replace(/\/api\/v1$/, "")
-  return `wss://${url.host}${path}${LIVE_PATH}`
+  return `wss://${url.host}${path}${at}`
 }
 
 /** The week this phone last had from home, as kept, or null for none. */

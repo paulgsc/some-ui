@@ -1,0 +1,20 @@
+{
+  "id": "C2999",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    ".github/actions/nix-setup/action.yml",
+    "nix/rust/default.nix",
+    "flake.nix",
+    "packages/eslint/src/retention.ts"
+  ],
+  "chose": "CI keeps no cache of the Nix store: each job fetches its paths from cache.nixos.org and assembles the Rust toolchain from static.rust-lang.org's tarballs, as every job whose cache was refused already did. To win back the time that costs, the ci and deny shells take Rust's minimal profile with clippy, rustfmt and the wasm target, without rust-docs, rust-src and rust-analyzer; the default dev shell keeps them. The store entries already in the Actions cache are left for GitHub to evict, which it does seven days after their last use, rather than kept as a family for the sweep to delete. C1106's Determinate Nix stays; its `use-flakehub: disabled` goes with the action it configured.",
+  "options": [
+    "no store cache, and a smaller Rust in CI (taken)",
+    "one Actions cache entry for the whole store per flake.lock, by an existing action: over a gigabyte to save and restore on each ref, inside a 10 GB limit the other caches share",
+    "keep magic-nix-cache-action and fetch the résumé's fonts some other way: the pnpm and build caches would still be refused"
+  ],
+  "gray": "Every CI job's length depends on it, and no check says whether a few seconds a job, or two outside hosts, is worth a cache that works.",
+  "undo": "Add the store cache step back to nix-setup with its family in retention.ts, allow its action in findCacheActionViolations (CRL1), and put `rust.deps` back in the ci and deny shells.",
+  "refs": ["#4396", "#4392", "#3381"]
+}

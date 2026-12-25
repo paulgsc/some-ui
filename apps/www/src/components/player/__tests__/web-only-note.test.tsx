@@ -3,12 +3,10 @@
  */
 
 import type { RegistryEntry } from "@some-ui/types"
-import { cleanup, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { render, screen } from "@testing-library/react"
+import { describe, expect, it } from "vitest"
 
 import { withWebOnlyNotes } from "@/components/player/web-only-note"
-
-afterEach(cleanup)
 
 describe("withWebOnlyNotes", () => {
   it("says where an unbound web panel is played", () => {

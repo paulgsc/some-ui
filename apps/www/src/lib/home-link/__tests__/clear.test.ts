@@ -58,6 +58,7 @@ function ports(
     gone,
     sessions: () => Promise.resolve([finished("a"), finished("b")]),
     run: async (r) => ({ kind: "done", value: await r(send) }),
+    remember: () => undefined,
     letGo: (sessions): Promise<number> => {
       gone.push(...sessions.map((s) => s.id))
       return Promise.resolve(sessions.length)

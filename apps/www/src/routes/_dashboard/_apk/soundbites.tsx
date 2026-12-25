@@ -1,6 +1,6 @@
 import type { JSX } from "react"
-import { useEffect } from "react"
-import { useConfirmSheet } from "@some-ui/shared"
+import { useEffect, useState } from "react"
+import { Notice, useConfirmSheet } from "@some-ui/shared"
 import type { SoundbiteSituation, SoundbiteSource } from "@some-ui/soundbites"
 import {
   phoneSoundbiteKeeping,
@@ -8,6 +8,7 @@ import {
   Soundbites,
   soundbitesOweMarks,
 } from "@some-ui/soundbites"
+import { missingSaid, NONE_MISSING } from "@some-ui/voice-capture"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { handOff, shareAgentExport } from "@/lib/agent-export"
@@ -17,8 +18,9 @@ import { useIntentEffect } from "@/lib/intent"
 import { IntentButton } from "@/lib/intent/render"
 import { useShareIntent } from "@/lib/share-intent"
 import { keepSoundbites } from "@/lib/soundbite-keeping"
+import { useStudySessionsKnown } from "@/lib/study-sessions"
 import type { SessionRecord, SessionStatus } from "@/lib/tenant"
-import { sessionsQuery, useSessions } from "@/lib/tenant"
+import { sessionsQuery } from "@/lib/tenant"
 import { voiceMarks } from "@/lib/voice-marks"
 import { arrived, goingOut } from "@/components/reflection/copy"
 
@@ -77,9 +79,13 @@ function situationFrom(
  * Held while a take is in flight, so the export cannot miss it.
  */
 const ShareWithAgent = ({ taking }: { taking: boolean }): JSX.Element => {
-  const share = useShareIntent((_: undefined, wait) =>
-    shareAgentExport(phoneSoundbiteStore(), undefined, wait)
-  )
+  const [missing, setMissing] = useState(NONE_MISSING)
+  const without = missingSaid(missing)
+  const share = useShareIntent((_: undefined, wait) => {
+    // What the last copy went without is not said of this one.
+    setMissing(NONE_MISSING)
+    return shareAgentExport(phoneSoundbiteStore(), undefined, wait, setMissing)
+  })
   const { ask, sheet } = useConfirmSheet()
   useIntentEffect(share, (result) => {
     const going = goingOut({
@@ -98,12 +104,16 @@ const ShareWithAgent = ({ taking }: { taking: boolean }): JSX.Element => {
       <p className="text-muted-foreground text-sm">
         Your sessions with their reflections, soundbites, stop reasons,
         grammar-lens answers and takes, and LeetType answers and takes, as files
-        for an agent to read. You pick where they go. It&apos;s a copy: nothing
-        leaves this phone for it.
+        for an agent to read, with the recordings home has fetched from there.
+        You pick where they go. It&apos;s a copy: nothing leaves this phone for
+        it.
       </p>
       <IntentButton
         state={share.state}
-        onPress={() => share.start(undefined)}
+        onPress={() => {
+          setMissing(NONE_MISSING)
+          share.start(undefined)
+        }}
         disabled={taking}
         variant="outline"
         size="sm"
@@ -112,6 +122,11 @@ const ShareWithAgent = ({ taking }: { taking: boolean }): JSX.Element => {
         wait={{ letGo: share.letGo, said: share.waitingSaid("Preparing...") }}
       />
       {share.said}
+      {without !== null && (
+        <Notice tone="warning" dismissible>
+          {without}
+        </Notice>
+      )}
       {sheet}
     </section>
   )
@@ -131,7 +146,7 @@ const SoundbitesRoute = (): JSX.Element => {
   const navigate = useNavigate()
   // Never waited on: the recording starts whether or not the list has
   // loaded, and a soundbite saved before it has notes no sessions.
-  const { data: sessions } = useSessions()
+  const { sessions } = useStudySessionsKnown()
   // The way in. Read once by the page, which keeps it until a take is
   // stored, so clearing `?say=` below does not lose it.
   const source = sourceOf(say)
@@ -157,12 +172,12 @@ const SoundbitesRoute = (): JSX.Element => {
         key={arrival}
         source={source}
         autoStart={source !== "direct"}
-        // Forget the request once honoured, so going back or reloading does
+        // Forget the request once taken over, so going back or reloading does
         // not open the microphone again.
         onAutoStart={() =>
           void navigate({ to: "/soundbites", search: {}, replace: true })
         }
-        situation={() => situationFrom(sessions ?? [])}
+        situation={() => situationFrom(sessions)}
         footer={shareFooter}
       />
     </div>

@@ -26,7 +26,7 @@ export type MyDataPorts = {
     of: Of | null,
     wanted: () => boolean
   ) => Promise<EveryNote | null>
-  /** This phone's recordings; never rejects (one it can't read is left out). */
+  /** This phone's recordings; never rejects (what it can't read, it says). */
   readonly readPhone: () => Promise<PhoneRead>
   /**
    * Calls `listener` once the pairing record has been read, at once if it
@@ -104,7 +104,7 @@ export function createMyData(ports: MyDataPorts): MyData {
     const phone = await ports.readPhone()
     dispatch({ type: "phoneRead", seq, phone })
     if (seq !== state.phoneSeq || unplaced !== null) return
-    if (!phone.notes.some((note) => note.place === "unknown")) return
+    if (!phone.notes.some((note) => note.word.says === "unread")) return
     const wait = { known: false }
     const stop = ports.placesKnown(() => {
       if (wait.known) return

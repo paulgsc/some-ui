@@ -1,16 +1,22 @@
 /**
  * The take pattern's words: one pure table, in the person's
- * terms (CLAUDE.md, "State in the person's terms"). It says what is kept
- * where and what a control does, never the machinery: no state name, no
+ * terms (CLAUDE.md, "State in the person's terms"). It says what a control
+ * does and how a take ended; where one is kept is every record's one table
+ * (`placeOfTake`, #4348). Never the machinery: no state name, no
  * "supersede", no "set-aside" as the code spells it. A screen adds its
  * item's words around the parts (what the take answers), never its own
  * "Too short" or "Kept": those are `ended`, the shared `TAKE_ENDING_WORDS`.
  */
-import { assertNever, formatTimecode } from "@some-ui/core-utils"
+import {
+  assertNever,
+  dayOf,
+  formatDay,
+  formatTimecode,
+} from "@some-ui/core-utils"
 
 import type { TakeEndingWords } from "./take-kit"
 import { TAKE_ENDING_WORDS, takeEndingSaid } from "./take-kit"
-import type { TakeKept, TakePlace } from "./take-pattern"
+import type { TakePlace } from "./take-pattern"
 import type { TakeButtonView, TakeSaid } from "./take-view"
 
 export type TakeWords = {
@@ -44,27 +50,12 @@ export type TakeWords = {
   readonly nearlyUp: (leftMs: number) => string
   /** A take's length. */
   readonly length: (ms: number) => string
-  /**
-   * Where a take is kept (MIC3), as its store read it from what home told
-   * this phone: `keptSaid` picks one.
-   */
-  readonly place: {
-    readonly phone: string
-    readonly going: string
-    /** On this phone: home didn't take it. Settings says why, and offers Try again. */
-    readonly refused: string
-    /** On this phone, while whether it goes home isn't known yet. */
-    readonly unknown: string
-    /** On home, when this phone didn't note since when. */
-    readonly home: string
-    readonly homeSince: (when: string) => string
-    /** On this phone, waiting for the screen to send its item (`on-confirm`). */
-    readonly unsent: string
-    /** Deleted for good from My data, when this phone heard so (MD3). */
-    readonly deleted: (when: string) => string
-  }
-  /** A moment, as `place.homeSince` says it: its day and time. */
+  /** Deleted for good from My data, when this phone heard so (MD3): said in place of where it is. */
+  readonly deleted: (when: string) => string
+  /** A moment, as a row says it: its day and time. */
   readonly when: (iso: string) => string
+  /** The day of a moment: all a row has room for beside why a take is there. */
+  readonly day: (iso: string) => string
   readonly play: string
   readonly stop: string
   readonly redo: string
@@ -84,6 +75,10 @@ export type TakeWords = {
   /** Said once a take is set aside (D3), by where it is kept. */
   readonly setAside: Readonly<Record<TakePlace, string>>
   readonly unplayable: string
+  /** The same, of a take whose audio is on home and not on this phone. */
+  readonly unplayableAway: string
+  /** The same, once home has its sound no more. */
+  readonly unplayableSoundless: string
   /** Every way a take ends. */
   readonly ended: TakeEndingWords
 }
@@ -119,16 +114,7 @@ export const TAKE_WORDS: TakeWords = {
     return `${seconds} second${seconds === 1 ? "" : "s"} left`
   },
   length: (ms) => formatTimecode(ms),
-  place: {
-    phone: "Kept on this phone",
-    going: "On this phone, going home",
-    refused: "On this phone. Home didn't take it",
-    unknown: "On this phone",
-    home: "On home",
-    homeSince: (when) => `On home since ${when}`,
-    unsent: "On this phone. Nothing has been sent",
-    deleted: (when) => `Deleted for good on ${when}`,
-  },
+  deleted: (when) => `Deleted for good on ${when}`,
   when: (iso) =>
     new Date(iso).toLocaleString(undefined, {
       day: "numeric",
@@ -136,6 +122,7 @@ export const TAKE_WORDS: TakeWords = {
       hour: "numeric",
       minute: "2-digit",
     }),
+  day: (iso) => formatDay(dayOf(new Date(iso))),
   play: "Play",
   stop: "Stop",
   redo: "Redo",
@@ -154,6 +141,10 @@ export const TAKE_WORDS: TakeWords = {
     unknown: "Set aside. It's on this phone.",
   },
   unplayable: "Couldn't play that take.",
+  unplayableAway:
+    "This take went home and isn't on this phone. It plays when this phone can reach home, if home still has its sound.",
+  unplayableSoundless:
+    "This take's sound is gone from home too, so it can't play.",
   // The pattern's row offers Redo beside the take, so it says so.
   ended: {
     ...TAKE_ENDING_WORDS,
@@ -196,26 +187,6 @@ export function buttonLabel(words: TakeWords, view: TakeButtonView): string {
   return words.buttonLabel[view.kind]
 }
 
-/** Where a take is kept, and since when. */
-export function keptSaid(words: TakeWords, kept: TakeKept): string {
-  switch (kept.place) {
-    case "phone":
-    case "going":
-    case "refused":
-    case "unknown": {
-      return words.place[kept.place]
-    }
-    case "home": {
-      return kept.since === null
-        ? words.place.home
-        : words.place.homeSince(words.when(kept.since))
-    }
-    default: {
-      return assertNever(kept)
-    }
-  }
-}
-
 /** The line said beside the button. */
 export function takeSaid(words: TakeWords, said: TakeSaid): string {
   switch (said.kind) {
@@ -224,9 +195,6 @@ export function takeSaid(words: TakeWords, said: TakeSaid): string {
     }
     case "setAside": {
       return words.setAside[said.place]
-    }
-    case "unplayable": {
-      return words.unplayable
     }
     default: {
       return assertNever(said)

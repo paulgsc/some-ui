@@ -7,6 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react"
+import { reportNotKept } from "@some-ui/intent-kit"
 import type { SessionTheme, ThemePreference } from "@some-ui/styles/theme"
 import {
   applyPreference,
@@ -54,7 +55,7 @@ export const ThemeProvider = ({
   }, [preference, systemDark])
 
   const setPreference = useCallback((next: ThemePreference): void => {
-    writeStoredPreference(next)
+    if (!writeStoredPreference(next)) reportNotKept("choice")
     setPreferenceState(next)
   }, [])
 

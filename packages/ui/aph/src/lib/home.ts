@@ -13,7 +13,8 @@
  * - every entry changed on this phone that home has not confirmed, each as it
  *   was last changed (`pending`), drafts among them: those stay here, out of
  *   the outbox, until submitted, and leave it if deleted;
- * - the ones home refused, with why, so they are not sent again unchanged.
+ * - the ones home refused, with why, so they are not sent again unchanged
+ *   until home runs another version (`underHome`, RFA1).
  *
  * An entry leaves `pending` only once home answers with the same entry
  * (`sameEntry`), so the phone never lets go of something home does not hold,
@@ -30,12 +31,16 @@ export type HomeRecord = {
   readonly settingsPending: boolean
   readonly pending: ReadonlyArray<Entry>
   readonly refused: ReadonlyArray<Refusal>
+  /** The version of home last heard, which refused those; null before any. */
+  readonly refusedBy: string | null
 }
 
 /** What the phone has to send: what is pending and was not refused. */
 export type Outbox = {
   readonly settings: AphSettings | null
   readonly entries: ReadonlyArray<Entry>
+  /** The version of home it is for, as last heard. */
+  readonly by: string | null
 }
 
 /** Home's record as `GET /aph` answers it. */
@@ -55,6 +60,8 @@ export type Receipt = {
     readonly entry: Entry
     readonly why: string
   }>
+  /** The outbox's `by`: another version heard since, nothing is refused by it. */
+  readonly by: string | null
 }
 
 function canonicalSettings(s: AphSettings): string {
@@ -76,9 +83,26 @@ export function sameSettings(a: AphSettings, b: AphSettings): boolean {
 /** The first home record: everything this phone holds, not yet sent. */
 export function startHome(
   settings: AphSettings,
-  entries: ReadonlyArray<Entry>
+  entries: ReadonlyArray<Entry>,
+  refusedBy: string | null
 ): HomeRecord {
-  return { settings, settingsPending: true, pending: entries, refused: [] }
+  return {
+    settings,
+    settingsPending: true,
+    pending: entries,
+    refused: [],
+    refusedBy,
+  }
+}
+
+/**
+ * `record` once home says it runs `version`: what another version refused
+ * waits again, once under each (RFA1, apps/www `lib/home-link/sent`).
+ */
+export function underHome(record: HomeRecord, version: string): HomeRecord {
+  return record.refusedBy === version
+    ? record
+    : { ...record, refused: [], refusedBy: version }
 }
 
 /** What waits to go home: drafts stay on this phone until submitted. */
@@ -87,6 +111,7 @@ export function outboxOf(record: HomeRecord): Outbox {
   return {
     settings: record.settingsPending ? record.settings : null,
     entries: record.pending.filter((e) => !refused.has(e.id) && !isDraft(e)),
+    by: record.refusedBy,
   }
 }
 
@@ -126,13 +151,14 @@ export function recordChange(
     settingsPending: record.settingsPending || settingsChanged,
     pending: [...record.pending.filter((e) => !ids.has(e.id)), ...changed],
     refused: record.refused.filter((r) => !ids.has(r.id)),
+    refusedBy: record.refusedBy,
   }
 }
 
 /**
  * `record` after a send: each entry home answered with exactly as it is
  * still pending leaves `pending`, each it refused as it is still pending is
- * marked refused, and the settings stop pending when home holds them as they
+ * marked refused, unless home was heard as another version since, and the settings stop pending when home holds them as they
  * are. Anything changed on the phone since it was sent stays as it is.
  */
 export function afterSend(record: HomeRecord, receipt: Receipt): HomeRecord {
@@ -141,8 +167,10 @@ export function afterSend(record: HomeRecord, receipt: Receipt): HomeRecord {
     const home = held.get(e.id)
     return home === undefined || !sameEntry(home, e)
   })
-  const stillAsSent = receipt.refused.filter(({ entry }) =>
-    pending.some((e) => e.id === entry.id && sameEntry(e, entry))
+  const stillAsSent = receipt.refused.filter(
+    ({ entry }) =>
+      receipt.by === record.refusedBy &&
+      pending.some((e) => e.id === entry.id && sameEntry(e, entry))
   )
   const refusedIds = new Set(stillAsSent.map(({ entry }) => entry.id))
   return {
@@ -160,6 +188,7 @@ export function afterSend(record: HomeRecord, receipt: Receipt): HomeRecord {
       ),
       ...stillAsSent.map(({ entry, why }) => ({ id: entry.id, why })),
     ],
+    refusedBy: record.refusedBy,
   }
 }
 

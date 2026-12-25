@@ -6,11 +6,12 @@
  *
  * A note's audio is copied here while the phone is paired with home,
  * so letting it go from the screen it was recorded on never loses it before
- * home has it. The copy goes once home holds the note; `held` only grows,
+ * home has it. The copy goes once home holds the note; `held` loses a note
+ * only once home answers it has no sound for it (HLS1),
  * and `refused` loses a note only once the owner asked to try it again
  * (`retried`) and its store offered it again (`copied`), or, with no room
  * for a copy, home answered it sent straight (VO3), so a note is never
- * sent twice unasked. A copy pass says
+ * sent twice unasked, but once home is another version (VO4). A copy pass says
  * what it could not copy (`CopyPass`), and the run after it says why
  * (`runEnd`, LA14).
  *
@@ -52,8 +53,8 @@
  *   send, to be tried once it is.
  *
  * **VO3 (promise): a phone too full for a copy still sends home (#3975).**
- * - _Claim:_ a note the copy pass could not copy for want of room
- *   (`roomless`), whichever store lists it, is sent home in the same run
+ * - _Claim:_ a note the copy pass could not copy for want of room, or as
+ *   storage won't keep the record of its copy (#4250; `roomless`), whichever store lists it, is sent home in the same run
  *   straight from that store (`./runtime`'s `goStraight`), reads as going
  *   home on a paired phone, and leaves `roomless` for `held` (then its
  *   store lets it go, LG1), `refused` (its row says home didn't take it,
@@ -61,7 +62,8 @@
  *   a copy once there is room, its store having no recording of it, or a
  *   Try again set back; never failing the run for room, since room is what
  *   sending it frees, and asking for a run as a copy waiting does.
- * - _Family:_ the room for a copy (none, or some) × each store the lane
+ * - _Family:_ the room for a copy (none, or some) × storage for its
+ *   record (none, or some) × each store the lane
  *   lists, once it lists the note (every `VoiceOf`: the pass and the
  *   exchange never read the kind; when each store is listed is
  *   `lib/home-link/voice-candidates`' own, and VO2's Tolerance)
@@ -93,17 +95,47 @@
  *   note sent to it again, never a refusal alone (a delete's receipt sends
  *   that word too).
  *
+ * **VO4 (promise): a note home couldn't read goes again once home changes
+ * (#4250).**
+ * - _Claim:_ a note home refused for its fields (`because: "fields"`, or no
+ *   kind, from an earlier build), of any `VoiceOf`, is tried again without
+ *   being asked (`home-is`) when this phone hears home run another version
+ *   than the one last heard as it refused, once for each change heard; a
+ *   refusal for any other reason is not. As with Try again, it stays refused
+ *   until its store offers it, and its copy here is kept throughout. The
+ *   app says once, for each note home didn't take, that it didn't.
+ * - _Family:_ the refusal's kind (each of `REFUSAL_KINDS`, none) × the
+ *   version that refused it (the one heard now, another, none noted) ×
+ *   home's answer to the new try (held, refused again, none) × a store that
+ *   lists the note, only once read, or no longer × room for a copy or none
+ *   × the app closed in between.
+ * - _Proof:_ `__tests__/model.test.ts` "VO4", and through the lane's own run
+ *   `lib/home-link/__tests__/voice-home-changed.test.tsx`.
+ * - _Tolerance:_ the version is the contract epoch home answers `/compat`
+ *   with, asked as the app starts, comes back or is pulled, and again once
+ *   home is back when that ask found no answer (HR1): a home changed
+ *   without a new epoch is not noticed, and Try again is then the way. One
+ *   whose store isn't read at that moment is tried at a later hearing. A
+ *   home that still can't read a note costs one send of it per change; so
+ *   does one refused before any version was heard, or by a home that changed
+ *   since it was last heard. One refused by a home put back to an older
+ *   version, unheard, waits for the next new one. With storage too full to
+ *   keep the record of one going, it goes straight (VO3), and is sent again
+ *   after a restart if home's answer couldn't be kept either.
+ *
  * A note the owner let go where it was recorded (D3, epic #2368) owes home
  * its set-aside mark (`aside`, MIC2 #2372): owed at Let go, before the
  * standing is written (`lib/voice-marks`), with when, and kept even after
  * the note leaves this phone, until home takes the mark or never can. Home
- * takes it only for a note it holds (`marksDue`).
+ * takes it only for a note it holds (`marksDue`), and is asked again while it
+ * doesn't, for one whose audio has left this phone and can't be sent anew.
  *
  * **HP1: home's word that it holds a note counts only under the pairing
  * that said it.**
  *
  * - _Claim:_ in this record, a note reads as held (`held`, `heldAt`,
- *   `settled`, `keptIn`, `marksDue`, and through them every store that lets
+ *   `settled`, `keptIn`, `marksDue` but for a note whose audio has left
+ *   this phone, which this home may hold all the same, and through them every store that lets
  *   audio go on what home holds, LG1) only if home said it holds that note
  *   under the pairing this phone holds now; while the phone is unpaired none
  *   reads as held, and what an earlier pairing's home said is kept, never
@@ -117,7 +149,8 @@
  *   pairing's id back) × where each note was when it changed (waiting,
  *   held, refused, not copied) × an answer from home heard after the
  *   pairing changed under its run × a record written before this was
- *   noted, first seen paired or unpaired.
+ *   noted, first seen paired or unpaired × each store that lets audio go:
+ *   those that read this record, and the two with a mark of their own.
  * - _Proof:_ `__tests__/model.test.ts` ("HP1": every pairing change from
  *   every holding, a late answer, and an earlier build's record) and
  *   `__tests__/runtime.test.ts` ("HP1": the store follows the pairing it is
@@ -125,11 +158,18 @@
  *   across a relaunch; a word heard late keeps the copy's audio). The desks
  *   read where a take is through `keptIn`
  *   (`lib/takes-desk/__tests__/runtime.test.ts`'s "MIC3" test), so none
- *   another pairing's home holds makes room at a cap.
+ *   another pairing's home holds makes room at a cap. The two stores with a mark
+ *   of their own that a home held a take, Studio's projects and the game
+ *   bites, let its audio go only while this pairing's home holds it, and offer
+ *   it to that home until then (#4300): soundbites' `studio/__tests__/studio.test.ts`
+ *   and `project/__tests__/home.test.ts`, and `lib/game-bites/__tests__/store.test.ts`
+ *   ("HP1").
  * - _Tolerance:_ a record written before HP1 noted no pairing: what it says
  *   home holds is taken as the word of the first pairing this phone is seen
  *   under after it, or, when it is first seen unpaired, kept as no
- *   pairing's word (C288); while the link is still read it reads as held. A phone re-paired
+ *   pairing's word (C288); while the link is still read
+ *   the record reads as held, which no store may let go on
+ *   (`lib/home-link/voice-held`'s `wordStands`). A phone re-paired
  *   with another home before that build reads the old home's word as the
  *   new one's. Until the voice lane hands the record the
  *   home link's pairing (`follow`: at the app shell's mount, or a run), it
@@ -138,6 +178,45 @@
  *   record's held word and stay across a change of pairing (#2955). A build
  *   before HP1, installed over this one, reads no `others` and its first
  *   write drops them.
+ *
+ * **HLS1: a recording home answered it has no sound for is not held, so
+ * nothing lets this phone's copy go, and it goes home again.**
+ *
+ * - _Claim:_ once the home paired with now, asked for the sound of a note it
+ *   held, answers that it has none, the note reads as not held here (`held`,
+ *   `settled`, `keptIn`, `marksDue`), across a restart, until that home
+ *   gives the sound or takes the note again (one it refused when sent again
+ *   stays refused, whatever sound it gives). So a copy still on this phone
+ *   is offered and sent as any other is, its set-aside mark too, and every
+ *   way a sound leaves on "home has it" passes it by: each reads `held`, and
+ *   a let-go under way stops at its next look (`voice-let-go`'s `stands`).
+ * - _Family:_ every way a sound, or a row with one, leaves on home's word
+ *   (every kind's own let-go, Studio's choice, its change, "Drive has it" tapped
+ *   or heard from home, a cap that makes room) × home's answers in order
+ *   (none, given, none given at all; held again, refused) × the pairing
+ *   changing × a restart.
+ * - _Proof:_ `__tests__/model.test.ts` and `runtime.test.ts` ("HLS1"): the
+ *   record over the answers, the pairings and a restart;
+ *   `lib/home-link/__tests__/voice-send.test.ts` ("HLS1"): what every
+ *   kind's let-go, a cap and Studio are told home holds, and the second send;
+ *   `once-home-holds-it.test.ts` ("HLS1"): a let-go under way, over the
+ *   desks' own stores;
+ *   `studio.test.ts` in soundbites ("HP1") and `once-home-holds-it.test.ts`
+ *   hold that each store lets go by what this record says.
+ * - _Why a second send is enough:_ home stores a note and its sound in one
+ *   write and never the one alone (paulgsc/server `voice_repo::put_note`), so
+ *   one it has no sound for it doesn't have (put back from an older backup),
+ *   and it stores it anew. The two it let go of on purpose, one deleted for
+ *   good and a closed week's middle take, it answers `deleted_for_good`,
+ *   which leaves as before (LA8, IA2).
+ * - _Tolerance:_ home isn't asked before a sound leaves: one lost and never
+ *   asked for since still reads as held (C2921). The answer is remembered for
+ *   the launch alone while storage takes no write; a home asked again
+ *   says so again. An earlier build installed over this one reads what is
+ *   lost as not held either. A let-go past its last look as the answer comes
+ *   still ends. And a home put back from a backup older than a "Delete for
+ *   good" has lost that receipt too, so a copy that deletion hadn't yet
+ *   reached is stored there again, to be deleted anew.
  */
 import type { HomeExchanged } from "@some-ui/core-utils"
 import { assertNever, isRecord } from "@some-ui/core-utils"
@@ -217,9 +296,15 @@ export type VoiceRefusal = {
   readonly note?: VoiceOut
   /**
    * The owner asked to try it again (`retried`): no longer settled, so its
-   * store offers it again, and it waits once copied.
+   * store offers it again, and it waits once copied. The phone asks too,
+   * once home changes (VO4).
    */
   readonly retrying?: true
+  /**
+   * The version of home that refused it, as this phone had last heard it
+   * (VO4); none when it had heard none, or an earlier build kept it.
+   */
+  readonly by?: string
 }
 
 /**
@@ -271,6 +356,12 @@ export const NO_ASIDE: AsideState = { owed: [], answered: [] }
 type Holding = {
   readonly held: ReadonlyArray<string>
   readonly heldAt: Readonly<Record<string, string>>
+  /**
+   * What that home held once, and answered since that it has no sound for
+   * (HLS1), each with when it was first heard held, or null: no longer in
+   * `held`, until home gives the sound or takes the note again.
+   */
+  readonly lost?: Readonly<Record<string, string | null>>
 }
 
 export type VoiceHomeState = {
@@ -289,6 +380,8 @@ export type VoiceHomeState = {
    * none, and nothing here guesses one.
    */
   readonly heldAt: Readonly<Record<string, string>>
+  /** What the home of `pairing` held once and has no sound for now (HLS1). */
+  readonly lost?: Holding["lost"]
   /** What each other pairing's home holds, by pairing id (HP1). */
   readonly others: Readonly<Record<string, Holding>>
   /** What home will never hold, with why. */
@@ -300,6 +393,13 @@ export type VoiceHomeState = {
   readonly roomless: ReadonlyArray<string>
   /** Set-aside marks owed to home, and those it took (MIC2). */
   readonly aside: AsideState
+  /** The version of home last heard (`home-is`, VO4); null before any. */
+  readonly home: string | null
+  /**
+   * The notes whose notice that home didn't take them the person put away
+   * (VO4), kept while one goes again; dropped once home holds it.
+   */
+  readonly told: ReadonlyArray<string>
 }
 
 export const INITIAL_VOICE_HOME: VoiceHomeState = {
@@ -311,11 +411,24 @@ export const INITIAL_VOICE_HOME: VoiceHomeState = {
   refused: [],
   roomless: [],
   aside: NO_ASIDE,
+  home: null,
+  told: [],
 }
 
 /** What home said of a note: it holds it, under `pairing` (HP1), or it never will. */
 export type NoteAnswered =
-  | { readonly kind: "held"; readonly id: string; readonly pairing: string }
+  | {
+      readonly kind: "held"
+      readonly id: string
+      readonly pairing: string
+      /** Settled by home's receipt that it is deleted for good, not stored. */
+      readonly deleted?: true
+    }
+  /**
+   * This phone has its audio nowhere, and home lists it (VO5): its copy waits
+   * no more. Not held: a list names no SHA-256, so nothing leaves on it.
+   */
+  | { readonly kind: "listed"; readonly id: string; readonly pairing: string }
   | {
       readonly kind: "refused"
       readonly id: string
@@ -333,6 +446,8 @@ export type VoiceHomeEvent =
    * it no longer goes straight, nor reads as going home (VO3).
    */
   | { readonly kind: "unsendable"; readonly id: string }
+  /** The home of `pairing` lists a note whose audio this phone has nowhere (VO5). */
+  | { readonly kind: "listed"; readonly id: string; readonly pairing: string }
   /**
    * Home holds it, as this phone heard at `at` (ISO 8601), under `pairing`
    * (HP1).
@@ -341,6 +456,16 @@ export type VoiceHomeEvent =
       readonly kind: "held"
       readonly id: string
       readonly at: string
+      readonly pairing: string
+      readonly deleted?: true
+    }
+  /**
+   * The home of `pairing`, asked for the sound of a note it held, answered
+   * that it has none, or gave it (HLS1).
+   */
+  | {
+      readonly kind: "no-sound" | "sound"
+      readonly id: string
       readonly pairing: string
     }
   /** The phone holds this pairing now, or none (HP1). */
@@ -363,6 +488,10 @@ export type VoiceHomeEvent =
    * the ask.
    */
   | { readonly kind: "unretried"; readonly id: string }
+  /** Home said which version it runs (VO4). */
+  | { readonly kind: "home-is"; readonly version: string }
+  /** The person put away the notice that home didn't take these notes. */
+  | { readonly kind: "told"; readonly ids: ReadonlyArray<string> }
   /** The owner set this note aside at `at`, kept in `from`. */
   | {
       readonly kind: "aside"
@@ -393,7 +522,8 @@ export type VoiceHomeEvent =
  * (`lib/home-link/set-aside`): the marks due, and home's answer for good.
  */
 export type AsidePort = {
-  readonly due: () => ReadonlyArray<AsideMark>
+  /** Those due, and those owed for the notes `away` names. */
+  readonly due: (away?: ReadonlySet<string>) => ReadonlyArray<AsideMark>
   readonly answered: (kind: "marked" | "unmarkable", id: string) => void
 }
 
@@ -419,6 +549,21 @@ export function doneWaiting(
  */
 export const retryable = (refusal: VoiceRefusal): boolean =>
   refusal.because !== "too-long"
+
+/** Said of a note whose recording is gone (`./home`), kind or none. */
+export const GONE_WHY = "its recording is gone from this phone"
+
+/** Whether `refusal`'s recording is gone from this phone, as either build kept it. */
+export const isGone = (refusal: VoiceRefusal): boolean =>
+  refusal.because === "gone" || refusal.why === GONE_WHY
+
+/**
+ * Whether another version of home could take a note this one refused (VO4):
+ * one refused for its fields, or by an earlier build that kept no kind.
+ */
+const homeCouldLearn = (refusal: VoiceRefusal): boolean =>
+  refusal.because === "fields" ||
+  (refusal.because === undefined && !isGone(refusal))
 
 /**
  * The notes going home straight from their own store (VO3): no room for a
@@ -467,12 +612,17 @@ export function keptIn(state: VoiceHomeState): (id: string) => TakeKept {
 }
 
 /**
- * The marks home can take now: those owed for a note it holds, oldest
- * first. A mark for a note home does not hold yet waits for it.
+ * The marks home can take now: those owed for a note it holds, or whose
+ * audio is on this phone no more (`away`), so that home can't come to hold
+ * it from here; oldest first. A mark for a note home does not hold yet waits
+ * for it.
  */
-export function marksDue(state: VoiceHomeState): ReadonlyArray<AsideMark> {
+export function marksDue(
+  state: VoiceHomeState,
+  away: ReadonlySet<string> = new Set()
+): ReadonlyArray<AsideMark> {
   const held = new Set(state.held)
-  return state.aside.owed.filter((mark) => held.has(mark.id))
+  return state.aside.owed.filter(({ id }) => held.has(id) || away.has(id))
 }
 
 /** `aside` with the mark for `id` no longer owed. */
@@ -487,11 +637,35 @@ const without = (
 /** `a` with what `b` holds after it, each note once, its first time kept. */
 function merged(a: Holding, b: Holding): Holding {
   const seen = new Set(a.held)
+  const held = [...a.held, ...b.held.filter((id) => !seen.has(id))]
   return {
-    held: [...a.held, ...b.held.filter((id) => !seen.has(id))],
+    held,
     heldAt: { ...b.heldAt, ...a.heldAt },
+    ...lostBut({ ...b.lost, ...a.lost }, new Set(held)),
   }
 }
+
+/** `lost` without `ids`, or nothing when that leaves none. */
+function lostBut(
+  lost: NonNullable<Holding["lost"]>,
+  ids: ReadonlySet<string>
+): Pick<Holding, "lost"> {
+  const left = Object.entries(lost).filter(([id]) => !ids.has(id))
+  return left.length === 0 ? {} : { lost: Object.fromEntries(left) }
+}
+
+/** What the home of `state.pairing` holds, as one value. */
+const holdingNow = ({ held, heldAt, lost }: Holding): Holding =>
+  lost === undefined ? { held, heldAt } : { held, heldAt, lost }
+
+/** `state` with `holding` in place of what it held. */
+function withHolding(state: VoiceHomeState, holding: Holding): VoiceHomeState {
+  const { lost: _was, ...rest } = state
+  return { ...rest, ...holding }
+}
+
+const holdsNone = ({ held, lost }: Holding): boolean =>
+  held.length === 0 && lost === undefined
 
 /**
  * Where an earlier build's word goes when the first pairing this phone is
@@ -510,27 +684,25 @@ function repaired(
   pairing: string | null
 ): VoiceHomeState {
   if (pairing === null && state.pairing === null) {
-    if (state.held.length === 0) return state
+    if (holdsNone(state)) return state
     return {
-      ...state,
-      held: [],
-      heldAt: {},
+      ...withHolding(state, { held: [], heldAt: {} }),
       others: {
         ...state.others,
         [UNKNOWN_PAIRING]: merged(
           state.others[UNKNOWN_PAIRING] ?? { held: [], heldAt: {} },
-          { held: state.held, heldAt: state.heldAt }
+          holdingNow(state)
         ),
       },
     }
   }
   if (pairing === state.pairing) return state
-  const current: Holding = { held: state.held, heldAt: state.heldAt }
+  const current = holdingNow(state)
   const others: Record<string, Holding> = { ...state.others }
   let next: Holding = { held: [], heldAt: {} }
   if (state.pairing === null) {
     next = current
-  } else if (current.held.length > 0) {
+  } else if (!holdsNone(current)) {
     others[state.pairing] = Object.hasOwn(others, state.pairing)
       ? merged(others[state.pairing], current)
       : current
@@ -539,7 +711,7 @@ function repaired(
     next = merged(others[pairing], next)
     delete others[pairing]
   }
-  return { ...state, pairing, held: next.held, heldAt: next.heldAt, others }
+  return { ...withHolding(state, next), pairing, others }
 }
 
 export function stepVoiceHome(
@@ -563,6 +735,19 @@ export function stepVoiceHome(
       }
       return { ...state, roomless: [...state.roomless, event.id] }
     }
+    case "listed": {
+      // Another home's word says nothing of this one's (HP1).
+      if (event.pairing !== state.pairing) return state
+      // Its set-aside mark goes first: a copy that waits is what keeps a mark
+      // from being forgotten once no store lists the note (MIC2, #4322).
+      if (state.aside.owed.some(({ id }) => id === event.id)) return state
+      const waiting = state.waiting.filter(({ id }) => id !== event.id)
+      const roomless = without(state.roomless, event.id)
+      return waiting.length === state.waiting.length &&
+        roomless.length === state.roomless.length
+        ? state
+        : { ...state, waiting, roomless }
+    }
     case "unsendable": {
       return state.roomless.includes(event.id)
         ? { ...state, roomless: without(state.roomless, event.id) }
@@ -570,6 +755,30 @@ export function stepVoiceHome(
     }
     case "paired": {
       return repaired(state, event.pairing)
+    }
+    case "no-sound": {
+      if (event.pairing !== state.pairing || !state.held.includes(event.id))
+        return state
+      const { [event.id]: _since, ...heldAt } = state.heldAt
+      return {
+        ...state,
+        held: without(state.held, event.id),
+        heldAt,
+        lost: { ...state.lost, [event.id]: state.heldAt[event.id] ?? null },
+      }
+    }
+    case "sound": {
+      const since = state.lost?.[event.id]
+      if (event.pairing !== state.pairing || since === undefined) return state
+      // Sent again and refused: the sound home gives isn't this copy's.
+      if (state.refused.some(({ id }) => id === event.id)) return state
+      return withHolding(
+        state,
+        merged(holdingNow(state), {
+          held: [event.id],
+          heldAt: since === null ? {} : { [event.id]: since },
+        })
+      )
     }
     case "held":
     case "refused": {
@@ -587,16 +796,31 @@ export function stepVoiceHome(
       // A refusal tried again and sent straight, with no copy to offer it
       // again (VO2, VO3): home's new word replaces it.
       const earlier = state.refused.filter(({ id }) => id !== event.id)
+      // Stored anew, home has no mark on it, whatever it took before (HLS1);
+      // one deleted for good takes none.
+      const anew =
+        event.kind === "held" &&
+        event.deleted !== true &&
+        Object.hasOwn(state.lost ?? {}, event.id)
       return event.kind === "held"
         ? {
-            ...state,
+            ...withHolding(
+              state,
+              merged(holdingNow(state), {
+                held: [event.id],
+                heldAt: { [event.id]: event.at },
+              })
+            ),
             waiting,
             roomless,
             refused: earlier,
-            ...merged(
-              { held: state.held, heldAt: state.heldAt },
-              { held: [event.id], heldAt: { [event.id]: event.at } }
-            ),
+            told: without(state.told, event.id),
+            aside: anew
+              ? {
+                  ...state.aside,
+                  answered: without(state.aside.answered, event.id),
+                }
+              : state.aside,
           }
         : {
             ...state,
@@ -609,6 +833,7 @@ export function stepVoiceHome(
                 why: event.why,
                 because: event.because,
                 note: copied ?? event.note,
+                ...(state.home === null ? {} : { by: state.home }),
               },
             ],
             // A note home will never hold can never take its mark.
@@ -644,6 +869,26 @@ export function stepVoiceHome(
         roomless: without(state.roomless, event.id),
       }
     }
+    case "home-is": {
+      const { version } = event
+      const goes = (each: VoiceRefusal): boolean =>
+        each.retrying !== true && each.by !== version && homeCouldLearn(each)
+      if (state.home === version && !state.refused.some(goes)) return state
+      return {
+        ...state,
+        home: version,
+        // As `retried`: each stays refused until its store offers it again.
+        refused: state.refused.map((each) =>
+          goes(each) ? { ...each, retrying: true } : each
+        ),
+      }
+    }
+    case "told": {
+      const news = event.ids.filter((id) => !state.told.includes(id))
+      return news.length === 0
+        ? state
+        : { ...state, told: [...state.told, ...news] }
+    }
     case "aside": {
       const { owed, answered } = state.aside
       if (
@@ -668,11 +913,13 @@ export function stepVoiceHome(
     }
     case "gone": {
       const gone = new Set(event.ids)
-      // A mark is owed to whichever home holds its note, this pairing's or not.
-      const held = new Set([
-        ...state.held,
-        ...Object.values(state.others).flatMap((holding) => holding.held),
-      ])
+      // A mark is owed to whichever home holds its note, this pairing's or
+      // not, or held it: it may give the sound after all.
+      const held = new Set(
+        [holdingNow(state), ...Object.values(state.others)].flatMap(
+          (holding) => [...holding.held, ...Object.keys(holding.lost ?? {})]
+        )
+      )
       const waiting = new Set(state.waiting.map((note) => note.id))
       const owed = state.aside.owed.filter(
         (mark) =>
@@ -715,8 +962,9 @@ export function stepVoiceHome(
 
 /**
  * How copying one note for home ended (`./runtime`'s `copy`): copied (or
- * already), no room on the copies' shelf, so it goes straight from its own
- * store (VO3), or storage that would not keep the record naming it.
+ * already), no room for the copy or for the record naming it, so it goes
+ * straight from its own store (VO3), or refused still, other audio being
+ * kept under its id (VO2).
  */
 export type CopyEnd = "copied" | "roomless" | "unkept"
 
@@ -724,7 +972,7 @@ export type CopyEnd = "copied" | "roomless" | "unkept"
 export type CopyPass = {
   /** Notes whose audio is gone from this phone: they can never go home. */
   readonly gone: ReadonlySet<string>
-  /** Notes this phone failed to copy: storage that would not keep, or an error. */
+  /** Notes this phone failed to copy: other audio under its id, or an error. */
   readonly faults: number
 }
 
@@ -818,7 +1066,18 @@ function holdingOf(value: unknown): Holding | null {
     return null
   }
   const heldAt = heldAtOf(value.heldAt)
-  return heldAt === null ? null : { held: value.held, heldAt }
+  if (heldAt === null) return null
+  // A record kept before home could be heard to lose one says none lost.
+  const lost = isRecord(value.lost)
+    ? Object.entries(value.lost).flatMap(([id, since]) =>
+        since === null || isString(since) ? [[id, since] as const] : []
+      )
+    : []
+  return {
+    held: value.held,
+    heldAt,
+    ...lostBut(Object.fromEntries(lost), new Set(value.held)),
+  }
 }
 
 /** The record's `others`, or none for one written before HP1. */
@@ -849,7 +1108,8 @@ function isRefusal(value: unknown): value is KeptRefusal {
     isString(value.id) &&
     isString(value.why) &&
     (value.because === undefined || isString(value.because)) &&
-    (value.retrying === undefined || value.retrying === true)
+    (value.retrying === undefined || value.retrying === true) &&
+    (value.by === undefined || isString(value.by))
   )
 }
 
@@ -923,11 +1183,12 @@ export function parseVoiceHome(raw: string): VoiceHomeState | null {
   return {
     waiting: value.waiting,
     pairing,
-    held: holding.held,
-    heldAt: holding.heldAt,
+    ...holding,
     others,
     refused: value.refused.map(refusalOf),
     roomless: value.roomless,
     aside,
+    home: isString(value.home) ? value.home : null,
+    told: Array.isArray(value.told) ? value.told.filter(isString) : [],
   }
 }

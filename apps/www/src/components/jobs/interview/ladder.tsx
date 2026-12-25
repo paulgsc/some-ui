@@ -12,7 +12,7 @@ import { useEffect } from "react"
 import type { Question, WorkSource } from "@some-ui/interview-week"
 import { workSourceKey } from "@some-ui/interview-week"
 import { bandOf, BundleTake, TakeRow, Teleprompter } from "@some-ui/shared"
-import { recordedAfter, TAKE_WORDS } from "@some-ui/voice-capture"
+import { TAKE_WORDS } from "@some-ui/voice-capture"
 import { ChevronLeft } from "lucide-react"
 
 import type { Rung, SayRung, Step } from "@/lib/interview-week/ladder"
@@ -29,7 +29,7 @@ import type { Interview } from "./run"
 import { currentOf, playOnly, useInterview, viewOf } from "./run"
 import type { Page } from "./to"
 import { To } from "./to"
-import { doneLine, Opening } from "./week"
+import { doneLine, Opening, wentLine } from "./week"
 
 /** A page's way back: a link, so Android's back and this step the same way. */
 export const BackTo = ({
@@ -352,7 +352,7 @@ export const CueLine = ({
   )
 }
 
-/** Once the week was sent: whether the take here is the one home holds. */
+/** Under a take: that it goes once its page is left, or which take went. */
 const HomeLine = ({
   held,
   item,
@@ -361,17 +361,22 @@ const HomeLine = ({
   item: string
 }): JSX.Element | null => {
   const { state } = held
-  const sent = sentTakeOf(state.sent, item)
-  if (sent === null) return null
   const now = currentOf(held, item)
-  return (
-    <p className="text-muted-foreground text-sm">
-      {now !== null && now.id !== sent.take && recordedAfter(now, sent)
-        ? WORDS.home.again
-        : state.takes.some(({ id }) => id === sent.take)
-          ? WORDS.home.holds
-          : WORDS.home.elsewhere}
-    </p>
+  const sent = sentTakeOf(state.sent, item)
+  const first = held.run.machine.isKeptFirst(held.state, item)
+  const line =
+    now?.waits === true
+      ? // A first take goes at once, so one waiting had no room to.
+        first
+        ? WORDS.home.waits
+        : WORDS.home.goes
+      : now !== null && now.id === sent?.take
+        ? first
+          ? WORDS.home.first
+          : WORDS.home.holds
+        : wentLine(held, item)
+  return line === null ? null : (
+    <p className="text-muted-foreground text-sm">{line}</p>
   )
 }
 
@@ -399,22 +404,24 @@ export const TakeOn = ({
     )
   }
   return (
-    <BundleTake
-      machine={run.machine}
-      state={state}
-      takes={takes}
-      snapshot={snapshot}
-      dispatch={rung === null ? run.dispatch : run.dispatchOn(rung)}
-      words={WORDS}
-      item={item}
-      counting={cue.kind === "counting" && cue.item === item ? cue.left : null}
-      head={
-        <>
-          {head}
-          <HomeLine held={held} item={item} />
-        </>
-      }
-    />
+    <>
+      <BundleTake
+        machine={run.machine}
+        state={state}
+        takes={takes}
+        snapshot={snapshot}
+        dispatch={rung === null ? run.dispatch : run.dispatchOn(rung)}
+        words={WORDS}
+        item={item}
+        counting={
+          cue.kind === "counting" && cue.item === item ? cue.left : null
+        }
+        head={head}
+      />
+      {/* Under the take: home's sync can bring it while a take is under way
+        (#4228), and nothing above it may move then (HS1). */}
+      <HomeLine held={held} item={item} />
+    </>
   )
 }
 

@@ -5,8 +5,10 @@
  * standing in (`@some-ui/voice-capture/testing`). Every line asserted is the
  * pattern's own words, so a screen built on the parts says the same.
  */
+
 import type { JSX } from "react"
 import { useSyncExternalStore } from "react"
+import { PLACE_WORDS } from "@some-ui/core-utils"
 import type {
   MicOwner,
   PatternTake,
@@ -15,6 +17,7 @@ import type {
   TakeRowView,
 } from "@some-ui/voice-capture"
 import {
+  setStorageRoom,
   microphoneOwner,
   TAKE_ENDING_WORDS,
   TAKE_WORDS,
@@ -155,7 +158,7 @@ describe("the take button, row and list", () => {
     await pass(0)
     expect(screen.getByText(TAKE_ENDING_WORDS.kept)).toBeInTheDocument()
     expect(screen.getByRole("listitem")).toHaveTextContent(
-      `0:02 · ${W.place.phone}`
+      `0:02 · ${PLACE_WORDS.phone}`
     )
     expect(takeButton()).toHaveTextContent(W.button.again)
     expect(on.mic.open()).toBe(0)
@@ -192,9 +195,11 @@ describe("the take button, row and list", () => {
     expect(
       screen.getAllByRole("listitem").map((row) => row.textContent)
     ).toEqual([
-      expect.stringContaining(W.place.homeSince(W.when(since))),
-      expect.stringContaining(W.place.going),
-      expect.stringContaining(W.place.phone),
+      expect.stringContaining(
+        `${PLACE_WORDS.both}It leaves this phone soon. On home since ${W.day(since)}.`
+      ),
+      expect.stringContaining("It goes home on its own."),
+      expect.stringContaining(PLACE_WORDS.phone),
     ])
   })
 
@@ -278,6 +283,7 @@ describe("the take button, row and list", () => {
             canPlay: false,
             canRedo: false,
             canLetGo: false,
+            unplayable: false,
             unsent: false,
             canDelete: false,
           }}
@@ -304,6 +310,7 @@ describe("the take button, row and list", () => {
       canPlay: false,
       canRedo: false,
       canLetGo: false,
+      unplayable: false,
       unsent: false,
       canDelete: true,
     }
@@ -331,7 +338,7 @@ describe("the take button, row and list", () => {
       </ul>
     )
     expect(screen.getByRole("listitem")).toHaveTextContent(
-      TAKE_WORDS.place.deleted(TAKE_WORDS.when(deleted))
+      TAKE_WORDS.deleted(TAKE_WORDS.when(deleted))
     )
     expect(
       screen.getByRole("button", {
@@ -339,6 +346,44 @@ describe("the take button, row and list", () => {
       })
     ).toBeDisabled()
   })
+
+  it.each([
+    [undefined, TAKE_WORDS.unplayable],
+    [true as const, TAKE_WORDS.unplayableAway],
+  ])(
+    "says over the screen that its Play brought nothing, and that it is on home when its audio left (away: %s)",
+    (away, line) => {
+      const row = (unplayable: boolean): JSX.Element => (
+        <ul>
+          <TakeRow
+            row={{
+              take: {
+                id: "t1",
+                answers: "card-1",
+                durationMs: 4_000,
+                recordedAt: "2026-11-01T09:00:00.000Z",
+                standing: "current",
+                kept: { place: "home", since: null },
+                ...(away === undefined ? {} : { away }),
+              },
+              playing: false,
+              canPlay: true,
+              canRedo: false,
+              canLetGo: false,
+              unplayable,
+              unsent: false,
+              canDelete: false,
+            }}
+            onPlay={() => undefined}
+          />
+        </ul>
+      )
+      const { rerender } = render(row(false))
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+      rerender(row(true))
+      expect(screen.getByRole("alert")).toHaveTextContent(line)
+    }
+  )
 
   it("says a take that never left the phone is unsent, and offers Delete in Let go's place (ST26)", () => {
     const letGo = vi.fn()
@@ -353,11 +398,13 @@ describe("the take button, row and list", () => {
               recordedAt: "2026-11-01T09:00:00.000Z",
               standing: "current",
               kept: { place: "phone" },
+              waits: true,
             },
             playing: false,
             canPlay: true,
             canRedo: true,
             canLetGo: true,
+            unplayable: false,
             unsent: true,
             canDelete: false,
           }}
@@ -367,7 +414,7 @@ describe("the take button, row and list", () => {
       </ul>
     )
     expect(screen.getByRole("listitem")).toHaveTextContent(
-      TAKE_WORDS.place.unsent
+      `${PLACE_WORDS.phone}It goes home once you send it.`
     )
     expect(
       screen.queryByRole("button", { name: /Let it go/ })
@@ -378,6 +425,28 @@ describe("the take button, row and list", () => {
       })
     )
     expect(letGo).toHaveBeenCalledOnce()
+  })
+
+  it("opens what fills the phone when the phone is full before a take, whatever page the screen names (FP1)", async () => {
+    setStorageRoom(() => Promise.resolve(false))
+    const { pattern, store } = screenOn(phone(), ONE, [])
+    render(
+      <TakeList
+        fullPage="sendHome"
+        pattern={pattern}
+        answers="card-1"
+        takes={store.getSnapshot()}
+      />
+    )
+    fireEvent.click(screen.getByRole("button", { name: W.buttonLabel.ready }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100)
+    })
+    setStorageRoom(null)
+    const said = screen.getByRole("status")
+    expect(said).toHaveTextContent(W.ended.blocked("full"))
+    expect(said).toHaveTextContent(ROOM_PAGE_WORDS.phoneStorage.where)
+    expect(said).not.toHaveTextContent(ROOM_PAGE_WORDS.sendHome.where)
   })
 
   it("says the screen's full words over the screen, keeps the button and Redo disabled, and still plays and lets go every take", async () => {

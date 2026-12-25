@@ -36,6 +36,14 @@ function everyWord(): Array<string> {
         at: AT,
         seq: 0,
         going: false,
+        missed: null,
+        unpicked: true,
+      }),
+      standing({
+        station,
+        at: AT,
+        seq: 0,
+        going: false,
         missed: { to: station, why: "stale" },
       }),
       standing({
@@ -106,6 +114,21 @@ describe("TAKE_CONVEYOR_WORDS", () => {
       })
     ).toBe(
       "In the oven. Your move to Ready for pickup wasn't made: it had already moved on."
+    )
+  })
+
+  it("says a take no pickup took is back, why, and how to try again", () => {
+    expect(
+      TAKE_CONVEYOR_WORDS.standing({
+        station: "cooking",
+        at: AT,
+        seq: 3,
+        going: false,
+        missed: null,
+        unpicked: true,
+      })
+    ).toMatch(
+      /^Cooking since .*\. It was ready for 30 days and no pickup took it, so home put it back\. Move it to Ready for pickup to try again\.$/
     )
   })
 

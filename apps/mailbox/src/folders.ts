@@ -32,7 +32,7 @@ import {
   WAITING_NAME,
   waitingRefusal,
 } from "./outcome-shapes"
-import { isCalendarDay } from "./shape-checks"
+import { DECISIONS_NAME, isCalendarDay } from "./shape-checks"
 import {
   driveTakesRefusal,
   essayRefusal,
@@ -131,7 +131,7 @@ export function kindOf(rules: FolderRules, name: string): FolderRules | null {
 
 const DECISIONS: FolderRules & { readonly folder: "decisions" } = {
   folder: "decisions",
-  name: /^decisions-\d{4}-\d{2}-\d{2}(-\d+)?\.json$/,
+  name: DECISIONS_NAME,
   schema: "some-ui.job-decisions/1",
 }
 
@@ -257,7 +257,7 @@ const FOLDERS: {
     schema: "some-ui.routine-run/1",
   },
   opened: {
-    // Which of the routine's lessons the phone has opened, names only, as
+    // Which of the routine's lessons any of the phones has opened, names only, as
     // home filed them.
     folder: "opened",
     name: /^opened-\d{8}T\d{9}Z\.json$/,

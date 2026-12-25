@@ -1,0 +1,22 @@
+{
+  "id": "C2851",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/leetype/src/lib/leetype/session-log/index.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/play/runtime.ts",
+    "some-ui:apps/www/src/lib/home-link/leetype-copy.ts",
+    "some-ui:apps/www/src/lib/home-link/round-log-copy.ts"
+  ],
+  "chose": "When what another phone played shows on this one (HS4, #4050): each phone asks home as LeetType or Rust Rounds opens and as the app comes back to the front while it is open, and what home gave is taken in only as a LeetType session's first screen opens, or as the person next acts on the cards, never while a screen stands. So a round doesn't lose its place under a thumb because home answered. What home gives after that shows the next time.",
+  "options": [
+    "Take it in as a screen opens or the person acts (chosen)",
+    "Take it in the moment home answers, as Clock does, moving the lines and buttons then on screen",
+    "Wait for home before the first screen shows"
+  ],
+  "gray": "C2530 says when a phone reads home, not when a screen shows what it read; HS1 holds a screen still while it is used, and TP1's Clock screens change as home answers.",
+  "undo": "Record a call that moves this one; have the cards' runtime subscribe to the copy, and LeetType's store publish what home gives while its first screen shows.",
+  "refs": [
+    "#4050"
+  ]
+}

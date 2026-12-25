@@ -193,7 +193,7 @@ export function voiceNoteSaid(
  * Keeps a take as a voice note: its audio on `audio` first, then its entry,
  * through `list`, so an entry always has its audio; an entry that cannot be
  * listed takes its audio back out. `saved` hears how it ended. `saving`
- * marks the audio in flight, so a sweep leaves it be.
+ * marks the audio in flight.
  */
 export function shelveTake(
   ports: {
@@ -210,7 +210,7 @@ export function shelveTake(
     () => {
       ports.saving(id, false)
       const listed = list()
-      // Ignored: audio no note names is cleared by its owner's sweep.
+      // Ignored: its owner's shelf finishes a removal that failed.
       if (!listed) ports.audio.remove([id]).catch(() => undefined)
       saved(listed ? "kept" : "failed")
     },
@@ -273,7 +273,12 @@ export function voiceNoteRuntime(
   }
 
   const take = takeRunner(
-    { startRecording: ports.startRecording, now: ports.now, tickMs: TICK_MS },
+    {
+      startRecording: ports.startRecording,
+      now: ports.now,
+      tickMs: TICK_MS,
+      maxMs: limits.maxMs,
+    },
     dispatch
   )
 

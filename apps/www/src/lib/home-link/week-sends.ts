@@ -3,32 +3,40 @@
  * Rounds' in `./rust-kept`, the interview week's in `./interview`). Home
  * keeps one draft of a week and each send replaces it whole
  * (paulgsc/server `rust_round_repo::draft`), so the phone never sends what it
- * holds alone: it reads home's draft from the week's record, joins the two,
- * and sends the join when home lacks some of it.
+ * holds alone: it reads home's draft, joins the two, and sends the join when
+ * home lacks some of it, naming the draft it was joined over
+ * (paulgsc/server#1653), so home refuses it if another stands by then.
  *
  * **WJ1 (promise): no phone's send drops an answer another phone's draft
  * holds.**
- * - _Claim:_ in `sendWeeks`, every `PUT` that can replace home's draft
- *   of a week follows a read of that week's record in the same turn and
- *   carries every ticket, point,
- *   question, card, hand-off and decided fork home's draft held then, each
- *   with the take recorded last; a phone whose answers another send dropped
+ * - _Claim:_ in `sendWeeks`, to a home that reads which draft a send names,
+ *   every `PUT` that can replace home's draft of a week names the draft it
+ *   was joined over, read whole in the same turn, and carries every ticket,
+ *   point, question, card, hand-off, decided fork and opening take that draft
+ *   holds, each with the take recorded last (every one, of the opening);
+ *   where another send replaced that draft since, the phone joins again over
+ *   the one that stands, in `OFFERS_PER_RUN` offers at most, and what is left
+ *   waits, kept, for the next run; a phone whose answers another send dropped
  *   puts them back at its next run while the week is open; two phones with
  *   nothing new to say stop sending; and a take here that a send doesn't
  *   name, another phone's standing over it, goes home with that send, and is
  *   never deleted on this phone until it has (`owed`, voice-capture's
  *   `lib/bundle`).
- *   No page of a week, as it opens, says an answer its send holds wasn't said.
+ *   No page of a week, as it opens or while it is open, says an answer its
+ *   send holds wasn't said.
  * - _Family:_ kind of week (Rust Rounds, interview) × which phone sends
  *   first, and whose send is the later by its own clock × what each holds of
  *   an item (only one side, both with one take newer, both at one moment, the
  *   same take) × what a send carries (answers by ticket and by point, reads,
  *   decisions, hand-offs, opening takes, an older one included) × home's
  *   answer to the read (a draft, none, closed, unreadable, refused, no
- *   answer) and to the phone's own send (its draft whole, or refused) × a
+ *   answer) and to a send (kept, its draft whole, none, unreadable, or
+ *   refused) × how often its draft moves within a run × whether home reads
+ *   which draft a send names, or stopped since it said so × a
  *   week whose tickets grew since a send × a pick made since the last Send
  *   × what this phone remembers of home, or lost, and a store that
  *   can't keep the join × a send landing between a phone's read and its own
+ *   × a page open as the join is kept, or not
  *   × a take owed home (let go with its Send, or not until the next opening)
  *   by what comes between (a Redo, a later Send, Delete all, a Send not kept).
  * - _Proof:_ `__tests__/week-sends.test.ts`, two phones on one home in
@@ -36,29 +44,30 @@
  *   `lib/week-play/__tests__/join.test.ts` for a week's own fields;
  *   voice-capture's `lib/__tests__/bundle.test.ts` "a take another phone's
  *   newer one stands over" for the takes owed;
- *   the two weeks' screen tests, "#4049", for what their pages say.
- * - _Tolerance:_ what a send drops because it landed between this phone's
- *   read and its own, or because its phone runs a build from before this, or
- *   because home's record names only one opening take a question, is back once
- *   the phone that said it next runs; after the deadline it is not. A
+ *   the two weeks' screen tests, "#4049", for what their pages say, and their
+ *   runtime tests, "#4228", for a page open as the join is kept.
+ * - _Tolerance:_ a send from a build before this, or one made while home
+ *   hasn't said it serves this build (an older home, or an app just opened),
+ *   names no draft, and a home put back to an older version since it said so
+ *   doesn't read one. Such a send can drop what landed since its phone read
+ *   home, and an older opening take home's record doesn't name; each is back
+ *   once the phone that said it next runs, but not after the deadline; two
+ *   phones each holding one can go on putting theirs back at a home put back
+ *   so, until either asks it again whether it serves this build. A
  *   decision so dropped is not put back, since home holding another then
  *   reads as one made since. Takes are ordered by the clocks of the phones
- *   that made them. An owed take is forgotten where the phone can write neither the draft nor
- *   the take's mark, and one owed goes home with no send kept where the app
- *   dies between the two. A join over home's 16 KiB is refused, as one phone's own
- *   send that long is. A page already open when another phone's answers arrive
- *   goes on saying they weren't said until it is reopened (#4228).
- *
- * paulgsc/server#1653 closes the first and the third: a send will name the
- * draft it was joined over.
+ *   that made them. An owed take is forgotten where the phone can write
+ *   neither the draft nor the take's mark, and one owed goes home with no
+ *   send kept where the app dies between the two. A join over home's 16 KiB
+ *   is refused, as one phone's own send that long is. An answer to Rust
+ *   Rounds' opening, which its page reads from home's record as it opens,
+ *   shows there once the page is reopened.
  *
  * **How home's draft is read whole.** The week's record tells every answer,
- * but of the opening only the take the week plays. Home answers a send no
- * later than its draft with that draft whole, and writes nothing
- * (`superseded`, or `unchanged` for the draft itself; `put_draft`), so where
- * home's draft is the later one the phone offers its own send as it is and
- * joins over what home answers. A send later than home's would replace it, so
- * that one is joined over the record.
+ * but of the opening only the take the week plays. So the phone first
+ * offers its join over the record as one joined over no draft: a home that
+ * holds one answers with it whole and writes nothing (`412`), and a home that
+ * holds none keeps the send (`sendOver`). An older home is sent to as `sendUnnamed` says.
  *
  * What stands on home once the turn is over is kept beside the phone's own
  * sends (`add`), so the next Send here carries it too, and a closed week
@@ -101,7 +110,40 @@ export type WeekSends<S extends Send, D extends Draft<S>> = {
   readonly hear: (sent: S) => void
   /** Keeps `sent`, which stands on home, after `mine`, the last this phone kept. */
   readonly add: (sent: S, mine: S) => void
+  /** Home takes a send that names the draft it was joined over (`OVER_EPOCH`). */
+  readonly takesOver: boolean
 }
+
+/** The contract epoch from which home reads `over` (paulgsc/server#1656). */
+export const OVER_EPOCH = 46
+
+/**
+ * How many times one run offers a week, at most: once to read home's draft
+ * whole, once joined over it, and once more each time another phone's send
+ * lands in between. What is left waits for the next run.
+ */
+export const OFFERS_PER_RUN = 5
+
+/** This phone's send joined over a draft of home's. */
+type Joined<S> = {
+  /** It says something that draft doesn't. */
+  readonly adds: boolean
+  /** That draft, as this phone keeps it once it stands. */
+  readonly stands: S
+  /** What goes over it. */
+  readonly next: S
+}
+
+/** Home's answer to one `PUT`. */
+type Answered<S> =
+  /** The draft that stands after it. */
+  | { readonly kind: "stands"; readonly sent: S }
+  /** Another draft stands than the one named: that one, or none. */
+  | { readonly kind: "moved"; readonly sent: S | null }
+  /** Home can't take this body: another at its moment, or one that breaks a rule. */
+  | { readonly kind: "refused" }
+  /** Counted in the report: no answer, or one this phone can't read. */
+  | { readonly kind: "counted" }
 
 const same = (a: unknown, b: unknown): boolean =>
   canonicalJson(a) === canonicalJson(b)
@@ -129,33 +171,143 @@ export async function sendWeeks<S extends Send, D extends Draft<S>>(
     as.hear(stands)
   }
 
-  /**
-   * One `PUT` of `body`: the draft that stands after it, as home says; null
-   * once counted in `report` (refused, unreadable, or no answer). `over`, the
-   * draft as the record tells it, stands where home refuses `body` itself:
-   * another body at its moment (`409`), or one it can't take (`422`), which
-   * a join over the record may cure.
-   */
-  const put = async (path: string, body: S, over?: S): Promise<S | null> => {
-    const text = canonicalJson(body)
-    const answer = await answerOrEnd(send, report, "PUT", `${path}/sent`, text)
-    if (answer === null) return null
-    const refused = answer.status === 409 || answer.status === 422
-    if (refused && over !== undefined) return over
-    const bucket = bucketOf(answer.status)
-    if (bucket !== "held") {
-      report[bucket] += 1
-      return null
-    }
+  /** One `PUT` of `body`, naming the draft it was joined `over` where home reads one. */
+  const put = async (
+    body: S,
+    over?: { readonly sent: S | null }
+  ): Promise<Answered<S>> => {
+    const query =
+      over === undefined
+        ? ""
+        : `?over=${encodeURIComponent(over.sent?.at ?? "none")}`
+    const answer = await answerOrEnd(
+      send,
+      report,
+      "PUT",
+      `${as.path(body.week)}/sent${query}`,
+      canonicalJson(body)
+    )
+    if (answer === null) return { kind: "counted" }
     const said = jsonOf(answer.body)
+    if (over !== undefined && answer.status === 412) {
+      if (isRecord(said) && said.sent === null) {
+        return { kind: "moved", sent: null }
+      }
+      const moved = isRecord(said) ? as.read(said.sent) : null
+      if (moved !== null) return { kind: "moved", sent: moved }
+      report.differs += 1
+      return { kind: "counted" }
+    }
+    const bucket = bucketOf(answer.status)
+    if (bucket === "refused") return { kind: "refused" }
+    if (bucket === "other") {
+      report.other += 1
+      return { kind: "counted" }
+    }
     const stands = isRecord(said) ? as.read(said.sent) : null
-    if (stands === null) report.differs += 1
-    return stands
+    if (stands !== null) return { kind: "stands", sent: stands }
+    report.differs += 1
+    return { kind: "counted" }
+  }
+
+  /** `next` was home's answer to `put`: it stands, or the next run looks again. */
+  const finish = (answer: Answered<S>, next: S, latest: S): void => {
+    if (answer.kind === "refused") report.refused += 1
+    else if (answer.kind === "stands" && same(answer.sent, next)) {
+      settle(next, latest)
+    } else if (answer.kind !== "counted") report.differs += 1
+  }
+
+  /** `body` no earlier than any take it names, which home refuses for good. */
+  const dated = (body: S): S => {
+    const ahead = as
+      .moments(body)
+      .filter((moment) => Date.parse(moment) > Date.parse(body.at))
+    return ahead.length === 0 ? body : { ...body, at: ahead.reduce(justAfter) }
+  }
+
+  /**
+   * To a home that reads `over`. The first offer is joined over what the
+   * record tells and names no draft, so a home that holds one brings it whole
+   * and writes nothing; one that adds nothing to the record is offered as the
+   * draft itself. Each offer after it names the draft it was joined over. A home put back to a version that doesn't read `over` then keeps
+   * the join over its record, as `sendUnnamed`'s does.
+   */
+  const sendOver = async (
+    mine: S,
+    record: S | null,
+    joinOver: (sent: S) => Joined<S>,
+    latest: S
+  ): Promise<void> => {
+    let over: S | null = null
+    const first = record === null ? null : joinOver(record)
+    let next = first?.adds === false ? first.stands : dated(first?.next ?? mine)
+    for (let offers = 0; offers < OFFERS_PER_RUN; offers += 1) {
+      const answer = await put(next, { sent: over })
+      // Home's own draft as its record tells it, which a home put back to an
+      // older version refuses where the record leaves something out: it has
+      // all `mine` says either way.
+      if (answer.kind === "refused" && next === first?.stands) {
+        settle(next, latest)
+        return
+      }
+      if (answer.kind !== "moved") {
+        finish(answer, next, latest)
+        return
+      }
+      over = answer.sent
+      if (over === null) {
+        next = dated(mine)
+        continue
+      }
+      const joined = joinOver(over)
+      if (!joined.adds) {
+        settle(joined.stands, latest)
+        return
+      }
+      next = dated(joined.next)
+    }
+    report.differs += 1
+  }
+
+  /**
+   * To a home from before `over`. Home answers a send no later than its draft
+   * with that draft whole, and writes nothing (`superseded`), so `mine` is
+   * offered as it is where home's draft is the later one. A send later than
+   * home's would replace it, so that one is joined over the record.
+   */
+  const sendUnnamed = async (
+    mine: S,
+    record: S | null,
+    joinOver: (sent: S) => Joined<S>,
+    latest: S
+  ): Promise<void> => {
+    let next = mine
+    if (record !== null) {
+      let stands = record
+      if (!later(mine, record)) {
+        const answer = await put(mine)
+        if (answer.kind === "counted") return
+        if (answer.kind === "stands") stands = answer.sent
+      }
+      const joined = joinOver(stands)
+      if (!joined.adds) {
+        settle(joined.stands, latest)
+        return
+      }
+      next = joined.next
+    }
+    next = dated(next)
+    finish(await put(next), next, latest)
   }
 
   for (const latest of going) {
-    const path = as.path(latest.week)
-    const read = await answerOrEnd(send, report, "GET", `${path}/record`)
+    const read = await answerOrEnd(
+      send,
+      report,
+      "GET",
+      `${as.path(latest.week)}/record`
+    )
     if (read === null) return
     if (read.status !== 200) {
       report.other += 1
@@ -170,49 +322,36 @@ export async function sendWeeks<S extends Send, D extends Draft<S>>(
     if (draft.closed) continue
     // Whether home had the send as it was made: never asked of `fitted`.
     const held = as.held(latest)
+    if (draft.sent?.at === latest.at && held) {
+      report.held += 1
+      continue
+    }
     // As the week is now: a ticket added since the send is passed over in it,
     // which home asks of every send (C2565).
     const fitted = as.join(draft, latest, latest, held)
+    // At its own moment while it is joined: what this phone knows of its
+    // decisions is read by it.
     const mine = same(fitted, latest) ? latest : fitted
-    let next = mine
-    if (draft.sent !== null) {
-      let { sent } = draft
-      if (sent.at === latest.at && held) {
-        report.held += 1
-        continue
-      }
-      if (!later(mine, sent)) {
-        const whole = await put(path, mine, sent)
-        if (report.forgotten || report.unreachable) return
-        if (whole === null) continue
-        sent = whole
-      }
+    const joinOver = (sent: S): Joined<S> => {
       const joined = as.join(draft, sent, mine, held)
       // Home's own, in the join's order, at the same moment.
       const theirs = as.join(draft, sent, { ...sent, at: mine.at }, held)
-      if (same(joined, theirs)) {
-        settle({ ...joined, at: sent.at }, latest)
-        continue
+      return {
+        adds: !same(joined, theirs),
+        stands: { ...joined, at: sent.at },
+        // Home's draft adds nothing to a later send: it goes as it was made.
+        next:
+          same(joined, mine) && later(mine, sent)
+            ? mine
+            : { ...joined, at: justAfter(sent.at, mine.at) },
       }
-      // Home's draft adds nothing to a later send: it goes as it was made.
-      next =
-        same(joined, mine) && later(mine, sent)
-          ? mine
-          : { ...joined, at: justAfter(sent.at, mine.at) }
     }
-    // A take from a phone whose clock was ahead can be later than the send
-    // that carries it, which home would refuse at every run.
-    const { at } = next
-    const ahead = as
-      .moments(next)
-      .filter((moment) => Date.parse(moment) > Date.parse(at))
-    if (ahead.length > 0) next = { ...next, at: ahead.reduce(justAfter) }
-    const stands = await put(path, next)
+    await (as.takesOver ? sendOver : sendUnnamed)(
+      mine,
+      draft.sent,
+      joinOver,
+      latest
+    )
     if (report.forgotten || report.unreachable) return
-    if (stands === null) continue
-    // Another body is a later send that landed since the read: the next run
-    // reads it and joins again.
-    if (same(stands, next)) settle(next, latest)
-    else report.differs += 1
   }
 }

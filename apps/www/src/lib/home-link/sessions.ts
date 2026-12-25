@@ -2,8 +2,9 @@
  * The sessions half of the drain (`./drain`): the phone's own finished
  * sessions copied into the paired home account (LA8, LA15). Only the
  * session records go, each one's plan, status and times (canon Rem. 7.6
- * (a)); stops and soundbites stay on the phone, and written reflections go
- * as the drain's own part (`./reflections`, LA16). Nothing
+ * (a)); its stops and path counts (`./session-notes`), soundbites
+ * (`./notes`) and written reflections (`./reflections`, LA16) go as parts of
+ * their own. Nothing
  * on home is deleted, and a copy cannot be taken back from here.
  *
  * The clear (`./clear`) reads the finished sessions back (`readHeld`,
@@ -63,15 +64,19 @@ export function causedBy(
  * Copies `local` home through `send`, reading home only to plan the copy,
  * and confirms nothing: the drain's half (`./drain`), which never lets a
  * phone session go, and the first half of the study list's "Let it go"
- * (`./study-let-go`), which reads back before it does.
+ * (`./study-let-go`), which reads back before it does. `offered` are those
+ * sent only because home lost their finish (`./offer-again`).
  */
 export function copyHome(
   send: HomeCall,
-  local: ReadonlyArray<SessionRecord>
+  local: ReadonlyArray<SessionRecord>,
+  offered?: ReadonlySet<string>
 ): Promise<CopyResult> {
   return copySessionsTo(
     local,
-    createHttpSessionsRepository(homeTransport(send))
+    createHttpSessionsRepository(homeTransport(send)),
+    undefined,
+    offered
   )
 }
 

@@ -140,8 +140,31 @@ export const SessionEventSchema = z.discriminatedUnion("type", [
 export type SessionEvent = z.infer<typeof SessionEventSchema>
 export type SessionLog = ReadonlyArray<SessionEvent>
 
+/** A spoken answer as home keeps it: without its `ticks` (`./home`). */
+const HomeSpokenSchema = z.strictObject({
+  ...Stamp,
+  ...OnScreen,
+  type: z.literal("spoken"),
+  answer: z.discriminatedUnion("as", [
+    z.strictObject({ as: z.literal("passed") }),
+    z.strictObject({
+      as: z.literal("recorded"),
+      seconds: z.number().positive(),
+      strong: z.boolean(),
+    }),
+    z.strictObject({ as: z.literal("typed"), strong: z.boolean() }),
+  ]),
+})
+export type HomeSpoken = z.infer<typeof HomeSpokenSchema>
+
+/** An event this phone knows: its own, or one home gave of another phone's. */
+export const KnownEventSchema = z.union([SessionEventSchema, HomeSpokenSchema])
+type KnownEvent = z.infer<typeof KnownEventSchema>
+/** What the screens read: every session known, whichever phone played it, in time order. */
+export type KnownLog = ReadonlyArray<KnownEvent>
+
 /** `log` in the order its events happened: the store lays it out session by session. */
-export const byTime = (log: SessionLog): Array<SessionEvent> =>
+export const byTime = <E extends KnownEvent>(log: ReadonlyArray<E>): Array<E> =>
   [...log].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
 
 export function append(log: SessionLog, event: SessionEvent): SessionLog {
@@ -208,7 +231,7 @@ class Assistance {
   }
 }
 
-export function ledgerOf(log: SessionLog, session: string): SessionLedger {
+export function ledgerOf(log: KnownLog, session: string): SessionLedger {
   // By time, not position: the store lays the log out session by session.
   let until = -Infinity
   for (const event of log) {
@@ -277,7 +300,7 @@ export function ledgerOf(log: SessionLog, session: string): SessionLedger {
  * What waits on a reading now, across every session in `log`: the ledger's
  * `parked` as of the log's last event, whichever session it is in.
  */
-export function parkedNow(log: SessionLog): SessionLedger["parked"] {
+export function parkedNow(log: KnownLog): SessionLedger["parked"] {
   const last = byTime(log).at(-1)
   return last === undefined ? [] : ledgerOf(log, last.session).parked
 }

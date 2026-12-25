@@ -7,8 +7,10 @@
  * - **Up to `REFLECTION_LIMIT` a session**, beside each other, each played
  *   on its own. Redo makes the new take the session's and keeps the one it
  *   records again, out of view (D2); Let go sets one aside, kept (D3). Both
- *   stay listed, with their audio, and go home as every spoken reflection
- *   does; neither removes anything (#2265, MIC5).
+ *   stay listed, and go home as every spoken reflection does; neither
+ *   removes anything (#2265, MIC5).
+ * - **Its audio leaves once home holds it** (LG1, #4276): the reflection
+ *   stays, and plays from home (`back`).
  * - **Where each is kept**, and since when, is read from the voice lane
  *   (`kept`, MIC3).
  */
@@ -59,6 +61,11 @@ export type VoicePorts = {
   newId: () => string
   /** Where a spoken reflection is kept, from what home told this phone. */
   kept: (id: string) => TakeKept
+  /**
+   * A spoken reflection's audio from home, for one this phone does not hold
+   * now (LG1); null when home doesn't give it.
+   */
+  back: (id: string) => Promise<Blob | null>
   /** The kit's `audioPlayer` unless a test gives its own. */
   player?: Player | undefined
   /** The phone's one microphone unless a test gives its own. */
@@ -111,8 +118,7 @@ export function createVoiceNote(
        * The reflection first, so it holds its slot (or says there is none),
        * then its audio; audio that cannot be kept takes the reflection back
        * out. In that order, audio on the shelf always has a reflection
-       * naming it, and `sweepOrphans` can never remove a take still being
-       * saved. Only a take kept supersedes: one whose audio fails leaves the
+       * naming it. Only a take kept supersedes: one whose audio fails leaves the
        * earlier take as it was.
        */
       keep: (take, _answers, supersedes, done) => {
@@ -156,7 +162,7 @@ export function createVoiceNote(
         say(null)
         done(ports.setAside(id))
       },
-      audio: (id) => ports.audio.get(id),
+      audio: async (id) => (await ports.audio.get(id)) ?? ports.back(id),
     },
     REFLECTION_TAKE_OPTIONS
   )
@@ -183,7 +189,10 @@ export function createVoiceNote(
             standing: body.standing ?? "current",
             // Its recording home deleted for good is on neither (HEARD4).
             ...(body.deletedAt === undefined
-              ? { kept: ports.kept(reflection.id) }
+              ? {
+                  kept: ports.kept(reflection.id),
+                  ...(body.onHome === true ? { away: true as const } : {}),
+                }
               : { kept: null, deleted: body.deletedAt }),
           },
         ]

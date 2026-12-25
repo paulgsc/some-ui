@@ -13,8 +13,10 @@ import {
   vi,
 } from "vitest"
 
-import type { StopEvent, StopState } from "@/lib/session-stop"
+import type { Stop, StopEvent, StopState } from "@/lib/session-stop"
 import {
+  allPathCounts,
+  allStops,
   closedPatch,
   closingStop,
   cutShortStop,
@@ -206,9 +208,17 @@ describe("stored stops", () => {
     }
 
     stopAt(21 * MIN)
-    expect(cutShortStop("session-1")).not.toBeNull()
+    expect(cutShortStop({ id: "session-1" })).not.toBeNull()
     stopAt(24 * MIN)
-    expect(cutShortStop("session-1")).toBeNull()
+    expect(cutShortStop({ id: "session-1" })).toBeNull()
+  })
+
+  it("is not cut short by a stop it didn't end at: a replay's, or one it was played past", () => {
+    const { sessionId: id, elapsedMs } = seedStop(
+      stopRecord(0, { outcome: "done" })
+    )
+    expect(cutShortStop({ id, finalElapsedMs: elapsedMs })).not.toBeNull()
+    expect(cutShortStop({ id, finalElapsedMs: 1_200_000 })).toBeNull()
   })
 
   it("merges an update into the stored record, not a stale copy", () => {
@@ -218,10 +228,33 @@ describe("stored stops", () => {
     expect(updateStop(stale, { outcome: "done" }).reason).toBe("call")
   })
 
+  it("leaves an open stop alone once its session finished since, on another device say", () => {
+    const { sessionId: id, stoppedAt } = seedStop(stopRecord(3_600_000))
+    const since = new Date(Date.parse(stoppedAt) + 60_000).toISOString()
+    expect(closingStop({ id, completedAt: since }, now)).toBeNull()
+    expect(latestStop(id)?.outcome).toBe("open")
+  })
+
+  it.each(["done", "lapsed"] as const)(
+    "a stop %s closes its session once, and again only while that wasn't written",
+    (outcome) => {
+      const stop = seedStop(stopRecord(3_600_000, { outcome }))
+      const id = stop.sessionId
+      const at = (ms: number): string =>
+        new Date(Date.parse(stop.stoppedAt) + ms).toISOString()
+      expect(closingStop({ id }, now)).toEqual(stop)
+      // Finished before this stop: this close is still owed.
+      expect(closingStop({ id, completedAt: at(-60_000) }, now)).toEqual(stop)
+      // Written, to the second; or finished again since.
+      expect(closingStop({ id, completedAt: at(-900) }, now)).toBeNull()
+      expect(closingStop({ id, completedAt: at(60_000) }, now)).toBeNull()
+    }
+  )
+
   it("closes a session at its stop, dated by how it ended", () => {
     const stop = seedStop(stopRecord(PICK_UP_MS + 1))
 
-    const closing = closingStop(stop.sessionId, now)
+    const closing = closingStop({ id: stop.sessionId }, now)
 
     expect(latestStop(stop.sessionId)?.outcome).toBe("lapsed")
     expect(closing && closedPatch(closing)).toEqual({
@@ -229,6 +262,50 @@ describe("stored stops", () => {
       completedAt: stop.stoppedAt,
       finalElapsedMs: 738_000,
     })
-    expect(closingStop("other", now)).toBeNull()
+    expect(closingStop({ id: "other" }, now)).toBeNull()
+  })
+})
+
+describe("SS3: no stop and no session's counts are dropped for a later one", () => {
+  const MANY = 300
+  const stopOf = (n: number): Stop =>
+    stopRecord(PICK_UP_MS + 1 + n * 60_000, { sessionId: `session-${n}` })
+  const names = (): Array<string> =>
+    allStops()
+      .map((s) => s.sessionId)
+      .sort()
+  const all = Array.from({ length: MANY }, (_, n) => `session-${n}`).sort()
+
+  beforeEach(() => {
+    for (let n = 0; n < MANY; n += 1) {
+      seedStop(stopOf(n))
+      storeEffect({ kind: "count", sessionId: `session-${n}`, path: "opens" })
+    }
+  })
+
+  it("keeps every one written", () => {
+    expect(names()).toEqual(all)
+    expect(allPathCounts()).toHaveLength(MANY)
+  })
+
+  it.each<[string, () => void]>([
+    ["a reason", (): void => void updateStop(stopOf(0), { reason: "call" })],
+    ["an end", (): void => void closingStop({ id: "session-0" }, now)],
+    [
+      "a count",
+      (): void =>
+        storeEffect({ kind: "count", sessionId: "session-0", path: "pickUps" }),
+    ],
+  ])("keeps the others through %s for the oldest", (_, write) => {
+    const was = JSON.stringify([allStops(), allPathCounts()])
+    write()
+    expect(JSON.stringify([allStops(), allPathCounts()])).not.toBe(was)
+    expect(names()).toEqual(all)
+    expect(allPathCounts()).toHaveLength(MANY)
+  })
+
+  it("forgets a glance alone", () => {
+    storeEffect({ kind: "forget", stop: stopOf(0) })
+    expect(names()).toEqual(all.filter((id) => id !== "session-0"))
   })
 })

@@ -3,14 +3,19 @@
  * is opened by its first addition, a card event is appended to it, and
  * nothing already logged is rewritten or dropped (CLAUDE.md, "Never lose the
  * record"). A session has a start and no end: leaving is not finishing.
+ *
+ * Beside it, `withHome` lays the sessions other phones played (HS4, #4050)
+ * into the log the screens read; the kept log never takes one.
  */
 import type {
   CardEvent,
   CardRef,
   DeskPaste,
   RoundLog,
+  Session,
 } from "@rust-rounds/lib/formats"
-import { LOG_SCHEMA } from "@rust-rounds/lib/formats"
+import { LOG_SCHEMA, RoundLogSchema } from "@rust-rounds/lib/formats"
+import { canonicalJson, isRecord } from "@some-ui/core-utils"
 
 export const EMPTY_LOG: RoundLog = { schema: LOG_SCHEMA, sessions: [] }
 
@@ -93,5 +98,63 @@ export function appendToLog(
       found === undefined
         ? [...log.sessions, next]
         : log.sessions.map((each) => (each === found ? next : each)),
+  }
+}
+
+/** A session as home holds it: the log's, with the log's schema beside it. */
+function sessionOf(value: unknown): Session | null {
+  if (!isRecord(value)) return null
+  const { schema, ...session } = value
+  const read = RoundLogSchema.safeParse({ schema, sessions: [session] })
+  return read.success ? (read.data.sessions[0] ?? null) : null
+}
+
+/**
+ * Whether `held`, a session as home gives it, is an earlier version of
+ * `ours`: the same, with less added. Only a longer one can take its place.
+ */
+export function isEarlier(held: unknown, ours: unknown): boolean {
+  const [was, now] = [sessionOf(held), sessionOf(ours)]
+  if (was === null || now === null) return false
+  if (was.id !== now.id || was.startedAt !== now.startedAt) return false
+  const lists = ["cards", "pinned", "fromMyDesk", "tutorGuessedWrong"] as const
+  return (
+    canonicalJson(was) !== canonicalJson(now) &&
+    lists.every(
+      (list) =>
+        canonicalJson(was[list]) ===
+        canonicalJson(now[list].slice(0, was[list].length))
+    )
+  )
+}
+
+const sizeOf = (session: Session): number =>
+  session.cards.length + session.pinned.length + session.fromMyDesk.length
+
+/**
+ * `log` with each session of `held` it lacks, and home's fuller one where it
+ * holds an earlier read of it, in the order they started; one this build
+ * can't read is passed over. The same `log` when nothing moved.
+ */
+export function withHome(
+  log: RoundLog,
+  held: ReadonlyArray<unknown>
+): RoundLog {
+  const sessions = new Map(log.sessions.map((each) => [each.id, each]))
+  let moved = false
+  for (const value of held) {
+    const session = sessionOf(value)
+    if (session === null) continue
+    const has = sessions.get(session.id)
+    if (has !== undefined && sizeOf(has) >= sizeOf(session)) continue
+    sessions.set(session.id, session)
+    moved = true
+  }
+  if (!moved) return log
+  return {
+    ...log,
+    sessions: [...sessions.values()].sort(
+      (a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt)
+    ),
   }
 }

@@ -7,7 +7,15 @@
  * the drain's last part, so a home that can't look up holds back nothing
  * else.
  */
-import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
+import type { HomeCall, HomeExchanged, ItemEnd } from "@some-ui/core-utils"
+import {
+  createTurns,
+  eachInTurn,
+  FORGOTTEN_HERE,
+  PASSED,
+  unexpectedOf,
+  WENT,
+} from "@some-ui/core-utils"
 
 import type { PendingHunch } from "@/lib/shop-home/outbox"
 
@@ -22,29 +30,44 @@ export type HunchesSent = {
   readonly ended: HomeExchanged | null
 }
 
+/** Whose turn it is among the hunches. */
+const turns = createTurns(Infinity)
+
 export async function sendHunches(
   going: ReadonlyArray<PendingHunch>,
   send: HomeCall
 ): Promise<HunchesSent> {
   const answered = new Set<string>()
   const refused = new Set<string>()
-  for (const pending of going) {
-    const { hunch } = pending
-    const body = lookupBody(pending)
-    const answer = await send("POST", "/phrases/lookup", body)
-    if (answer.status === 200) {
-      answered.add(hunch)
-      continue
+  const ended = await eachInTurn(
+    turns,
+    going,
+    ({ hunch }) => hunch,
+    async (pending): Promise<ItemEnd> => {
+      const { hunch } = pending
+      const body = lookupBody(pending)
+      const answer = await send("POST", "/phrases/lookup", body)
+      if (answer.status === 200) {
+        answered.add(hunch)
+        return WENT
+      }
+      if (answer.status === 422) {
+        refused.add(hunch)
+        return PASSED
+      }
+      if (answer.status === 401) return FORGOTTEN_HERE
+      // No route yet, meaning off: the rest wait for the next run.
+      if (answer.status === 404) {
+        return { kind: "ends", ended: { kind: "synced" } }
+      }
+      return unexpectedOf("a hunch", answer.status)
     }
-    if (answer.status === 422) {
-      refused.add(hunch)
-      continue
-    }
-    if (answer.status === 401)
-      return { answered, refused, ended: { kind: "forgotten" } }
-    // Anything else (no route yet, meaning off, busy, a fault on home):
-    // the rest wait for the next run, and the run goes on.
-    break
+  )
+  // One home couldn't look up now goes on a later run (ITEM1), which this
+  // run doesn't call a failure.
+  return {
+    answered,
+    refused,
+    ended: ended.kind === "forgotten" ? ended : null,
   }
-  return { answered, refused, ended: null }
 }

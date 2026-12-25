@@ -13,6 +13,7 @@ import { reflections } from "@/lib/session-reflection"
 import { HandOff } from "@/components/reflection/hand-off"
 import { HandOffStrip } from "@/components/reflection/hand-off-strip"
 import { SessionReflectionsRow } from "@/components/reflection/session-reflections-row"
+import { NOT_STORED } from "@/components/reflection/written-rows"
 
 beforeEach(() => {
   localStorage.clear()
@@ -36,7 +37,9 @@ function keep(id: string, sessionId: string, createdAt: string): void {
 
 describe("HandOffStrip", () => {
   it("is absent with nothing kept", () => {
-    const { container } = render(withQueryClient(<HandOffStrip />))
+    const { container } = render(
+      withQueryClient(<HandOffStrip sessions={[]} />)
+    )
     expect(container.textContent).toBe("")
   })
 
@@ -44,7 +47,7 @@ describe("HandOffStrip", () => {
     keep("a", "s1", new Date().toISOString())
     keep("b", "s2", new Date().toISOString())
 
-    render(withQueryClient(<HandOffStrip />))
+    render(withQueryClient(<HandOffStrip sessions={[]} />))
 
     expect(screen.getByText(/2 kept · oldest today/)).toBeTruthy()
   })
@@ -71,7 +74,7 @@ describe("HandOff", () => {
     reflections.standAside("v1", "set-aside")
     reflections.standAside("v2", "earlier")
 
-    render(withQueryClient(<HandOff />))
+    render(withQueryClient(<HandOff sessions={[]} />))
 
     expect(screen.getByText(/3 reflections, 2 set aside ·/)).toBeTruthy()
     fireEvent.click(
@@ -82,6 +85,26 @@ describe("HandOff", () => {
         /including 2 set aside or recorded again\. They won't be shared/
       )
     ).toBeTruthy()
+  })
+})
+
+describe("HandOff's let go", () => {
+  it("says so when the phone won't store it, and keeps them listed", () => {
+    vi.stubEnv("VITE_DEVICE_BACKEND", "true")
+    keep("a", "s1", new Date().toISOString())
+    render(withQueryClient(<HandOff sessions={[]} />))
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Let go of the reflections/ })
+    )
+    const setItem = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new DOMException("full", "QuotaExceededError")
+      })
+    fireEvent.click(screen.getByRole("button", { name: "Let go" }))
+    setItem.mockRestore()
+    expect(screen.getByText(NOT_STORED)).toBeTruthy()
+    expect(screen.getByText(/1 reflection ·/)).toBeTruthy()
   })
 })
 

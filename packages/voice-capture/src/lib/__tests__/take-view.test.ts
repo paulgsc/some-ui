@@ -4,6 +4,7 @@
  * reads in the person's terms, with no machinery behind it (CLAUDE.md,
  * "State in the person's terms").
  */
+import { placeSaid, placeWhy } from "@some-ui/core-utils"
 import type { RecordingFailure } from "@voice-capture/lib/recorder"
 import type { TakeEnded } from "@voice-capture/lib/take-kit"
 import type {
@@ -12,12 +13,12 @@ import type {
   TakePatternOptions,
   TakePatternSnapshot,
 } from "@voice-capture/lib/take-pattern"
+import { placeOfTake } from "@voice-capture/lib/take-pattern"
 import type { TakeButtonView, TakeSaid } from "@voice-capture/lib/take-view"
 import { takeItemView } from "@voice-capture/lib/take-view"
 import {
   buttonLabel,
   buttonSaid,
-  keptSaid,
   TAKE_WORDS,
   takeSaid,
 } from "@voice-capture/lib/take-words"
@@ -96,14 +97,28 @@ describe("one item's takes", () => {
       canPlay: true,
       canRedo: true,
       canLetGo: true,
+      unplayable: false,
       unsent: false,
     })
     expect(view.earlier[0]).toMatchObject({
       canPlay: true,
       canRedo: false,
       canLetGo: false,
+      unplayable: false,
       unsent: false,
     })
+  })
+
+  it("OHS1: offers no Play of one whose sound left and home has none of, and does of one still here", () => {
+    const kept = { place: "home", since: null, soundless: true } as const
+    const view = (over: Partial<PatternTake>): boolean | undefined =>
+      takeItemView(IDLE, [taken("t1", "01", { kept, ...over })], "card-1", ONE)
+        .current[0]?.canPlay
+    expect(view({ away: true })).toBe(false)
+    expect(view({})).toBe(true)
+    expect(view({ away: true, kept: { place: "home", since: null } })).toBe(
+      true
+    )
   })
 
   it("offers no Let go on any take under a pattern with none (CLK9)", () => {
@@ -132,7 +147,6 @@ describe("one item's takes", () => {
       false
     )
     expect(TAKE_WORDS.discard).toBe("Delete")
-    expect(TAKE_WORDS.place.unsent).toMatch(/Nothing has been sent/)
   })
 
   it("adds beside under `many`, up to its max, and plays only the newest under `latest`", () => {
@@ -190,6 +204,7 @@ describe("one item's takes", () => {
       canPlay: false,
       canRedo: false,
       canLetGo: false,
+      unplayable: false,
       unsent: false,
     })
     expect(takeItemView(recording, [], "card-2", ONE).button).toEqual({
@@ -231,8 +246,8 @@ describe("one item's takes", () => {
     })
     expect(takeItemView(over("card-2:c"), takes, mine, ONE).said).toBeNull()
     expect(
-      takeItemView({ ...IDLE, unplayable: "t1" }, takes, mine, ONE).said
-    ).toEqual({ kind: "unplayable" })
+      takeItemView({ ...IDLE, unplayable: "t1" }, takes, mine, ONE).earlier[0]
+    ).toMatchObject({ unplayable: true })
   })
 
   it("says an ending beside the item it answered, once its take is over", () => {
@@ -252,7 +267,7 @@ describe("one item's takes", () => {
     ).toBeNull()
   })
 
-  it("says a take set aside, or one that couldn't play, beside its own item", () => {
+  it("says a take set aside beside its own item, and one that couldn't play on its own row", () => {
     const takes = [
       taken("t1", "01", {
         standing: "set-aside",
@@ -265,9 +280,46 @@ describe("one item's takes", () => {
       place: "home",
     })
     expect(takeItemView(aside, takes, "card-2", ONE).said).toBeNull()
+    // Its audio left, and this phone is paired anew: never said to stay here.
+    const away = [
+      taken("t1", "01", {
+        standing: "set-aside",
+        away: true,
+        kept: { place: "phone" },
+      }),
+    ]
+    const here = { ...IDLE, setAside: { id: "t1", place: "phone" as const } }
+    expect(takeItemView(here, away, "card-1", ONE).said).toEqual({
+      kind: "setAside",
+      place: "home",
+    })
+    expect(takeItemView(aside, takes, "card-1", ONE).current).toEqual([])
+    // One thing is said at a time: a take that couldn't play, over what was
+    // last said of its item.
+    const both = { ...IDLE, ended: ended("short"), unplayable: "t2" }
     expect(
-      takeItemView({ ...IDLE, unplayable: "t1" }, takes, "card-1", ONE).said
-    ).toEqual({ kind: "unplayable" })
+      takeItemView(both, [taken("t2", "02")], "card-1", ONE).said
+    ).toBeNull()
+    const listed = [
+      taken("t2", "02"),
+      taken("t3", "03", { standing: "earlier" }),
+    ]
+    for (const [id, of] of [
+      ["t2", "current"],
+      ["t3", "earlier"],
+    ] as const) {
+      const view = takeItemView(
+        { ...IDLE, unplayable: id },
+        listed,
+        "card-1",
+        ONE
+      )
+      expect(view.said).toBeNull()
+      expect(view[of].map((row) => row.unplayable)).toEqual([true])
+      expect(
+        [...view.current, ...view.earlier].filter((row) => row.unplayable)
+      ).toHaveLength(1)
+    }
   })
 
   it("marks the take that plays", () => {
@@ -336,19 +388,19 @@ function everyLine(): Array<string> {
     { kind: "setAside", place: "phone" },
     { kind: "setAside", place: "going" },
     { kind: "setAside", place: "home" },
-    { kind: "unplayable" },
   ]
   const w = TAKE_WORDS
   return [
     ...buttons.flatMap((view) => [buttonSaid(w, view), buttonLabel(w, view)]),
     ...said.map((line) => takeSaid(w, line)),
+    w.unplayable,
+    w.unplayableAway,
     ...REASONS.map((reason) => w.ended.blocked(reason)),
     w.elapsed(12_000, 60_000),
     w.left(48_000),
     w.nearlyUp(9_100),
     w.nearlyUp(1_000),
     w.length(7_400),
-    ...KEPT.map((kept) => keptSaid(w, kept)),
     w.play,
     w.stop,
     w.redo,
@@ -404,12 +456,64 @@ describe("the take pattern's words", () => {
   it("say where each take is kept, and since when only once the phone noted it (MIC3)", () => {
     const w = TAKE_WORDS
     const since = "2026-11-01T09:15:00.000Z"
-    expect(KEPT.map((kept) => keptSaid(w, kept))).toEqual([
-      "Kept on this phone",
-      "On this phone, going home",
-      `On home since ${w.when(since)}`,
-      "On home",
+    const said = (over: Partial<PatternTake>): ReadonlyArray<unknown> => {
+      const place = placeOfTake(taken("t1", "01", over))
+      return place === null
+        ? [null]
+        : [placeSaid(place), placeWhy(place, w.day)]
+    }
+    expect(KEPT.map((kept) => said({ kept })[0])).toEqual([
+      "Only on this phone",
+      "Only on this phone",
+      "On home and this phone",
+      "On home and this phone",
     ])
+    expect(said({ kept: { place: "home", since }, away: true })).toEqual([
+      "Only on home",
+      `Plays only on home's network. On home since ${w.day(since)}.`,
+    ])
+    expect(said({ kept: { place: "phone" }, waits: true })[1]).toMatch(
+      /once you send it/
+    )
+    // One with no Send goes as its page is left (IW20).
+    expect(
+      said({ kept: { place: "phone" }, waits: true, waitsFor: "leave" })[1]
+    ).toMatch(/once you leave its page/)
+    expect(
+      said({ kept: { place: "home", since: null }, keeps: "drive" })[1]
+    ).toMatch(/Drive/)
+    // Still here once home lost its sound: only here, and why (HLS1).
+    expect(said({ kept: { place: "phone", soundless: true } })).toEqual([
+      "Only on this phone",
+      "Home lost its sound, so it goes there again.",
+    ])
+    // On neither, or deleted for good, no place is said.
+    expect(said({ kept: null })).toEqual([null])
+    expect(said({ kept: { place: "home", since }, deleted: since })).toEqual([
+      null,
+    ])
+  })
+
+  it("never say a take whose sound left is on this phone (LG1, OHS1)", () => {
+    const at = (over: Partial<PatternTake>): string | undefined =>
+      placeOfTake(taken("t1", "01", { ...over, away: true }))?.at
+    for (const place of ["phone", "going", "refused"] as const)
+      expect(at({ kept: { place } })).toBe("sent")
+    // What home said of it is still being read: not that home is another.
+    expect(at({ kept: { place: "unknown" } })).toBe("checking")
+    expect(at({ kept: { place: "home", since: null } })).toBe("home")
+    expect(at({ kept: { place: "home", since: null, soundless: true } })).toBe(
+      "gone"
+    )
+    expect(at({ kept: { place: "phone", soundless: true } })).toBe("gone")
+    expect(at({ kept: { place: "home", since: null }, soundless: true })).toBe(
+      "gone"
+    )
+  })
+
+  it("say a take's day and time in the person's words", () => {
+    const w = TAKE_WORDS
+    const since = "2026-11-01T09:15:00.000Z"
     // Its day and time, never the stored form.
     expect(w.when(since)).not.toContain("2026-11-01")
     expect(w.when(since)).toMatch(/\d/)

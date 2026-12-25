@@ -1,6 +1,7 @@
 import { readAs } from "@core-utils/lib/home-exchange"
 import type { KeyedStorage } from "@core-utils/lib/storage"
 import {
+  givesWay,
   onJson,
   openKept,
   openRecord,
@@ -198,5 +199,44 @@ describe("readAs", () => {
       }),
     }
     expect(readAs(schema, "not json")).toBeNull()
+  })
+})
+
+describe("givesWay", () => {
+  /** Storage with room for `room` characters of values. */
+  const small = (room: number): ReturnType<typeof storage> => {
+    const s = storage()
+    const setItem = s.setItem.bind(s)
+    s.setItem = (key, value): void => {
+      const others = [...s.map].filter(([held]) => held !== key)
+      if (others.reduce((n, [, v]) => n + v.length, value.length) > room)
+        throw new DOMException("full", "QuotaExceededError")
+      setItem(key, value)
+    }
+    return s
+  }
+  const text = (raw: string): string => raw
+
+  it("lets the caches go for a record there is no other room for, and only then", () => {
+    givesWay(["cache-a", "cache-b"])
+    const s = small(10)
+    s.setItem("cache-a", "1234")
+    s.setItem("cache-b", "1234")
+    expect(writeRecord(s, "own", "12", text)).toBe(true)
+    expect([...s.map.keys()]).toEqual(["cache-a", "cache-b", "own"])
+    expect(writeRecord(s, "own", "12345678", text)).toBe(true)
+    expect([...s.map]).toEqual([["own", "12345678"]])
+  })
+
+  it("lets nothing go for a cache's own write, and refuses a record too big without them", () => {
+    givesWay(["cache-a", "cache-b"])
+    const s = small(10)
+    s.setItem("own", "123456")
+    s.setItem("cache-a", "1234")
+    expect(writeRecord(s, "cache-b", "12", text)).toBe(false)
+    expect(writeRecord(s, "cache-b:unreadable:1", "12", text)).toBe(false)
+    expect(s.getItem("cache-a")).toBe("1234")
+    expect(writeRecord(s, "own", "12345678901", text)).toBe(false)
+    expect(s.getItem("own")).toBe("123456")
   })
 })

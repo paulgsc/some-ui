@@ -1,8 +1,8 @@
 /**
  * The takes of Studio's idea answers, on the phone, in three desks (each at
- * most forty takes of at most a minute; at its cap a new take makes room by
- * letting go the oldest home holds, and is refused while home holds none,
- * HF5). Each take goes home as a Studio voice note
+ * most forty takes of at most a minute; at its cap a new take lets the oldest
+ * row home holds go, and is refused while home holds none, HF5). A take's
+ * audio leaves once home holds it, its row staying (LG1, #4276). Each take goes home as a Studio voice note
  * (`lib/home-link/voice-out`: `studio`, or `idea:<idea>:<question>`).
  *
  * - **A new idea's answers** (ST26, #2453): the take pattern with `send:

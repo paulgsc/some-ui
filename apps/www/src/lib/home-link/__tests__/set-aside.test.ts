@@ -85,11 +85,12 @@ describe("home's set-aside mark (MIC2)", () => {
     expect(vi.mocked(reportFailure)).toHaveBeenCalledTimes(2)
   })
 
-  it("ends the run where home forgot the phone or answered otherwise, the mark still owed", async () => {
-    for (const [status, end] of [
-      [401, { kind: "forgotten" }],
-      [403, { kind: "failed", why: "a set-aside mark: home answered 403" }],
-      [500, { kind: "failed", why: "a set-aside mark: home answered 500" }],
+  it("ends the run where home forgot the phone or is busy, and goes past a mark it answers otherwise, still owed (ITEM1)", async () => {
+    for (const [status, end, sends] of [
+      [401, { kind: "forgotten" }, 1],
+      [429, { kind: "failed", why: "a set-aside mark: home answered 429" }, 1],
+      [403, { kind: "failed", why: "a set-aside mark: home answered 403" }, 2],
+      [500, { kind: "failed", why: "a set-aside mark: home answered 500" }, 2],
     ] as const) {
       const marks = port([
         { id: "n1", at: AT },
@@ -97,8 +98,8 @@ describe("home's set-aside mark (MIC2)", () => {
       ])
       const sent: Array<[string, string, unknown]> = []
       expect(await markSetAside(marks, home({ n1: status }, sent))).toEqual(end)
-      expect(sent).toHaveLength(1)
-      expect(marks.answers).toEqual([])
+      expect(sent).toHaveLength(sends)
+      expect(marks.answers).toHaveLength(sends - 1)
     }
   })
 

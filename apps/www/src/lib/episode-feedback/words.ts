@@ -38,6 +38,8 @@ export const FEEDBACK_WORDS = {
   /** On an episode's page, under its video. */
   leave: "Leave a note here",
   at: (ms: number): string => `At ${formatTimecode(ms)}`,
+  /** Why the video stays put while a note is open (NM1), and how to move it. */
+  held: "The video stays here until you keep the note or tap Not now.",
   said: "What it said",
   shown: "How it looked or sounded",
   pick: "Pick what the note is about. Each goes where it belongs.",
@@ -62,21 +64,32 @@ export const FEEDBACK_WORDS = {
     fullWhy: "Every note is kept for good, so none goes to make room.",
   },
   keptHere: "Note kept on this phone.",
-  /** The episode page's count of its notes. */
-  onThis: (n: number): string => `${counted(n, "note")} on this episode`,
+  /**
+   * The episode page's count of its notes: `n` shown, and `more` home gave
+   * that this phone can't show. All there are only once home `isHeard`.
+   */
+  onThis: (n: number, more: number, isHeard: boolean): string => {
+    const all = `${counted(n + more, "note")} on this episode${
+      more === 0 ? "" : ` (${String(more)} not shown on this phone)`
+    }`
+    if (isHeard) return all
+    return n + more === 0
+      ? "Your notes on this episode aren't known yet"
+      : `At least ${all}`
+  },
   /** Where every note is kept, on the Feedback page. */
-  kept: "Every note stays on this phone, and each goes home on its own while the phone is paired.",
-  /** One note's place, by what home last said of it. */
-  onHome: (storedAt: string, today: string): string =>
-    `On home since ${dayWords(storedAt, today)}`,
-  /** Home read it back when it was sent; its list wasn't read just now. */
-  onHomeSent: "On home",
-  onPhone: "On this phone; it goes home on its own while paired",
-  /** Its feed's notes home doesn't keep yet. */
-  waits: "On this phone; it goes home once home runs a newer version",
-  notTaken: "Home didn't take this note, so it stays on this phone",
-  /** While the phone is still reading whether it's paired with home. */
-  notKnown: "On this phone; whether home has it too isn't known yet",
+  kept: "The notes you left, on this phone or another on the same home. One left here goes home on its own while this phone is paired.",
+  /** Notes home gave that this phone can't show: no room, or words it lacks. */
+  more: (n: number): string =>
+    `Home keeps ${counted(n, "more note")} that this phone can't show.`,
+  /** Before home has been heard, with none kept here. */
+  reading: "Looking for your notes on home…",
+  /** What a drag down reads, as "Couldn't check … just now" says it. */
+  pull: "your notes",
+  /** The day home stored a note, as its place says since when. */
+  day: dayWords,
+  /** Under "Only on home", of a note left on another phone. */
+  homeSince: (day: string): string => `Since ${day}.`,
   /** Why the page says nothing of home. */
   home: {
     unpaired: "This phone isn't paired with home, so the notes are only here.",
@@ -88,8 +101,15 @@ export const FEEDBACK_WORDS = {
      */
     notYet: (names: ReadonlyArray<string>): string =>
       `Home doesn't keep notes on ${listed(names.map(inSentence))} yet, so those wait on this phone until home runs a newer version.`,
-    away: "Home didn't answer, so this is what the phone knows of it.",
-    busy: "This phone was busy with home just then, so this is what the phone knows of it. Drag down to try again.",
+    away: "Home didn't answer, so this is what the phone last knew of it.",
+    busy: "This phone was busy with home just then, so this is what the phone last knew of it. Drag down to try again.",
+  },
+  /** The same, where there is no note to show. */
+  noneHere: {
+    unpaired:
+      "This phone isn't paired with home, so notes you left on another phone don't show here.",
+    away: "Home didn't answer, and this phone has no copy of your notes to show.",
+    busy: "This phone was busy with home just then, and has no copy of your notes to show. Drag down to try again.",
   },
   goes: "Where it goes",
 } as const

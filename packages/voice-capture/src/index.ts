@@ -7,7 +7,7 @@ export { onPageVisibility, readWhileShown } from "./lib/page"
 export type { StorageRoom } from "./lib/room"
 export type { TakeOutcome } from "./lib/take-outcomes"
 export { setTakeOutcomes } from "./lib/take-outcomes"
-export { claimedRoom, setStorageRoom, withRoom } from "./lib/room"
+export { claimedRoom, roomForTake, setStorageRoom, withRoom } from "./lib/room"
 export type { PlayEffect, PlaySlice, PlayStep } from "./lib/home-play"
 export {
   audioRead,
@@ -93,6 +93,8 @@ export type {
 export {
   discards,
   initialTakePattern,
+  isSoundless,
+  placeOfTake,
   ON_PHONE,
   stepTakePattern,
   ONE_TAKE,
@@ -114,13 +116,7 @@ export {
   takeItemView,
 } from "./lib/take-view"
 export type { TakeWords } from "./lib/take-words"
-export {
-  buttonLabel,
-  buttonSaid,
-  keptSaid,
-  TAKE_WORDS,
-  takeSaid,
-} from "./lib/take-words"
+export { buttonLabel, buttonSaid, TAKE_WORDS, takeSaid } from "./lib/take-words"
 export type {
   TakeView,
   TakeEnding,
@@ -205,3 +201,5 @@ export { joinTakes, justAfter, recordedAfter } from "./lib/week-join"
 export type { HeardAnswer, NotHeard } from "./lib/heard"
 export type { NoRoom } from "./lib/no-room"
 export { noRoomWhile } from "./lib/no-room"
+export type { Missing } from "./lib/gathered"
+export { gathered, missingSaid, NONE_MISSING } from "./lib/gathered"

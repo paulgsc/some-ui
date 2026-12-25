@@ -44,13 +44,14 @@ import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { PhoneFull } from "@/lib/device-backend/storage-view"
-import type { HomeLink, HomeLinkState } from "@/lib/home-link"
+import type { HomeLink, HomeLinkState, Pairing } from "@/lib/home-link"
 import { LET_GO } from "@/lib/home-link/words"
 
 const UNPAIRED: HomeLinkState = {
   link: { kind: "unpaired", note: null },
   activity: { kind: "idle" },
   drain: { kind: "idle" },
+  firstWaits: false,
   pairFailure: null,
   homeBusyUntil: null,
   busyHomes: {},
@@ -64,6 +65,7 @@ const UNREADABLE: HomeLinkState = {
   link: { kind: "unpaired", note: "unreadable" },
   activity: { kind: "idle" },
   drain: { kind: "idle" },
+  firstWaits: false,
   pairFailure: null,
   homeBusyUntil: null,
   busyHomes: {},
@@ -85,6 +87,7 @@ const PAIRED: HomeLinkState = {
   },
   activity: { kind: "idle" },
   drain: { kind: "idle" },
+  firstWaits: false,
   pairFailure: null,
   homeBusyUntil: null,
   busyHomes: {},
@@ -103,12 +106,14 @@ const home = vi.hoisted(
 
 vi.mock("@/lib/home-link", async () => {
   const { hostOf } = await import("@/lib/home-link/address")
+  const { pairingIn } = await import("@/lib/home-link/model")
   const current = (): HomeLinkState => {
     if (home.state === null) throw new Error("no pairing set")
     return home.state
   }
   return {
     hostOf,
+    pairing: (): Pairing => pairingIn(current()),
     useHomeLink: current,
     homeLink: (): Pick<HomeLink, "load" | "getSnapshot" | "send"> => ({
       load: (): Promise<void> => Promise.resolve(),

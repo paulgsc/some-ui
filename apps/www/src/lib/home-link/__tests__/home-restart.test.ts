@@ -15,12 +15,15 @@
  *   tapped, edited or pulled, every lane whose run met home restarting runs
  *   again and is synced, and what home says of this build is asked again
  *   once home answers, at most one hold (AW1's, ten minutes at most) after
- *   home is back.
+ *   home is back, whether home had said it is updating or the ask itself
+ *   found home down, silent or busy (#4250: the app opened before the phone
+ *   reached home, whose version was then never heard).
  * - _Family:_ how home's restart answers (`502`, `504`, no answer at all);
  *   how long it lasts (under the first hold, one hold, several, past the
  *   longest), against the holds' doubling; whether home had said it is
- *   updating (the on-demand deploy, #2843) or said nothing; how many lanes
- *   are asked as it starts (one, three); who meets it (a lane's run, a
+ *   updating (the on-demand deploy, #2843) or said nothing, the app opened
+ *   while it is down; how many lanes
+ *   are asked as it starts (none, one, three); who meets it (a lane's run, a
  *   screen's read on its own polled through the hold, a read the person
  *   opened (`askWhileBusy`'s, My data's), a pairing or Unpair,
  *   which AW1 leaves out of the hold and which ends no stretch on it).
@@ -35,7 +38,12 @@
  *   (the app back in front, a pull), since nothing sends on a timer; a
  *   `504` for a slow request home is still working on reads the same as a
  *   restart, and what it carried goes again with the hold's next try, which
- *   home's keyed writes answer unchanged.
+ *   home's keyed writes answer unchanged; an ask of what home says of this
+ *   build that home itself failed (`500`, or a `503` that isn't its
+ *   overload) waits for the next moment
+ *   `./serves` names, or a later stretch's end, and so does one a network
+ *   change ended the hold of while no lane runs (the app always runs some,
+ *   and any lane's answer ends the stretch).
  *
  * **HR2: home starting up slows the phone only while it says so.**
  *
@@ -79,7 +87,12 @@ import { MACHINERY } from "./machinery"
 const BASE = "https://home.example/api/v1"
 
 const made = vi.hoisted(
-  (): { link: HomeLink | null; clock: FakeClock | null } => ({
+  (): {
+    link: HomeLink | null
+    clock: FakeClock | null
+    network: (() => void) | null
+  } => ({
+    network: null,
     link: null,
     clock: null,
   })
@@ -128,6 +141,8 @@ type Home = {
   readonly down: Down
   /** What `/compat` says while home has not yet restarted. */
   updating: boolean
+  /** How many more `/compat` asks home is too busy to answer (`429`). */
+  busy: number
 }
 
 /** Caddy's own page for an upstream it couldn't reach: not home's JSON. */
@@ -145,6 +160,7 @@ async function pairedHome(down: Down, upAt: number): Promise<Home> {
     upAt,
     down,
     updating: true,
+    busy: 0,
   }
   made.link = createHomeLink({
     credential: {
@@ -164,6 +180,10 @@ async function pairedHome(down: Down, upAt: number): Promise<Home> {
         return Promise.resolve(doorAnswer(home.down === "502" ? 502 : 504))
       }
       if (path.startsWith("/compat")) {
+        if (home.busy > 0) {
+          home.busy -= 1
+          return Promise.resolve({ status: 429, body: "", retryAfter: "30" })
+        }
         return Promise.resolve({
           status: 200,
           body: JSON.stringify(
@@ -176,6 +196,10 @@ async function pairedHome(down: Down, upAt: number): Promise<Home> {
       return Promise.resolve({ status: 200, body: "{}" })
     },
     onHidden: () => (): void => undefined,
+    onNetwork: (listener): (() => void) => {
+      made.network = listener
+      return (): void => undefined
+    },
     now: clock.now,
     after: clock.after,
   })
@@ -264,23 +288,6 @@ describe("HR1: back from a restart, with the app left in front", () => {
   })
 
   for (const down of DOWN) {
-    it(`with nothing said of this build, every lane still catches up (${down})`, async () => {
-      const home = await pairedHome(down, 0)
-      home.upAt = home.clock.now() + 240_000
-      const serves = createServes({
-        read: () => askCompat(22),
-        now: () => made.clock?.now() ?? 0,
-      })
-      const lanes = [watchedLane("aph"), watchedLane("jobs")]
-      await settled(lanes, serves)
-      await wait(home, 240_000 + LONGEST_HOLD_MS, lanes, serves)
-      expect(lanes.map((kept) => kept.getSnapshot().last?.kind)).toEqual([
-        "synced",
-        "synced",
-      ])
-      // Nothing asked what home says of this build: there was no watch.
-      expect(serves.getSnapshot().serves).toBeNull()
-    })
     for (const lasts of RESTARTS) {
       for (const ids of LANES) {
         it(`every lane and what home says of this build catch up (${down}, ${String(lasts / 1000)} s, ${String(ids.length)} lane(s))`, async () => {
@@ -319,6 +326,66 @@ describe("HR1: back from a restart, with the app left in front", () => {
       }
     }
   }
+
+  for (const down of DOWN) {
+    for (const lasts of RESTARTS) {
+      for (const ids of [[], ...LANES]) {
+        it(`the app opened while home is down hears what home says once it is back (${down}, ${String(lasts / 1000)} s, ${String(ids.length)} lane(s))`, async () => {
+          const home = await pairedHome(down, 0)
+          home.upAt = home.clock.now() + lasts
+          home.updating = false
+          const serves = watchedServes()
+          const lanes = ids.map((id) => watchedLane(id))
+          await settled(lanes, serves)
+          expect(serves.getSnapshot().serves).toBeNull()
+
+          await wait(home, lasts + LONGEST_HOLD_MS, lanes, serves)
+
+          expect(serves.getSnapshot().serves).toBe("fits")
+          expect(lanes.map((kept) => kept.getSnapshot().last?.kind)).toEqual(
+            ids.map(() => "synced")
+          )
+          // Asked again once a hold, and not once more after home answered.
+          const holds = Math.ceil(Math.log2(lasts / 30_000 + 1)) + 2
+          const asks = (): number =>
+            home.sent.filter((path) => path.startsWith("/compat")).length
+          expect(asks()).toBeLessThanOrEqual(holds + 2)
+          const heard = asks()
+          await wait(home, LONGEST_HOLD_MS, lanes, serves)
+          expect(asks()).toBe(heard)
+        })
+      }
+    }
+  }
+
+  it("a network change that finds home back hears what home says, before the hold ends", async () => {
+    const home = await pairedHome("silent", 0)
+    home.upAt = home.clock.now() + 12_000
+    home.updating = false
+    const serves = watchedServes()
+    const lanes = [watchedLane("aph"), watchedLane("voice")]
+    await settled(lanes, serves)
+    await wait(home, 15_000, lanes, serves)
+    expect(serves.getSnapshot().serves).toBeNull()
+    made.network?.()
+    window.dispatchEvent(new Event("online"))
+    await settled(lanes, serves)
+    expect(serves.getSnapshot().serves).toBe("fits")
+  })
+
+  it("asks again what home was too busy to say, once its Retry-After has passed", async () => {
+    const home = await pairedHome("silent", 0)
+    home.updating = false
+    home.busy = 1
+    const serves = watchedServes()
+    await settled([], serves)
+    expect(serves.getSnapshot().serves).toBeNull()
+    await wait(home, 25_000, [], serves)
+    expect(home.sent).toHaveLength(1)
+    await wait(home, 10_000, [], serves)
+    expect(serves.getSnapshot().serves).toBe("fits")
+    expect(home.sent).toHaveLength(2)
+  })
 
   it("a restart no request met leaves home's last word until the next moment (tolerance)", async () => {
     const home = await pairedHome("502", 0)

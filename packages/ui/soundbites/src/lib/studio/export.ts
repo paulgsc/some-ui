@@ -2,13 +2,16 @@
  * A Studio project as files for Claude: `project.json` (the project file,
  * from which any session resumes), `takes.json` (the scenes in order, each
  * with its chosen take's file, the shape the Build Journal's splicer reads),
- * and the audio of every take still on the phone, each named as the cut list
+ * and the audio of every take on the phone or on home, each named as the cut list
  * names it (`takeFile`).
  */
 import { sha256Hex } from "@some-ui/core-utils"
+import type { Missing } from "@some-ui/voice-capture"
+import { gathered } from "@some-ui/voice-capture"
+import { audioFromHome, homeHasNone } from "@soundbites/lib/home-held"
 import { projectFile } from "@soundbites/lib/project/file"
-import type { Project } from "@soundbites/lib/project/model"
-import { latest } from "@soundbites/lib/project/model"
+import type { Project, ProjectTake } from "@soundbites/lib/project/model"
+import { canHear, latest } from "@soundbites/lib/project/model"
 import { chosenTake, scriptOf, takeFile } from "@soundbites/lib/project/script"
 import type { ProjectStore } from "@soundbites/lib/project/store"
 
@@ -30,7 +33,7 @@ function takesManifest(
       kind: "build-journal-takes",
       version: 1,
       about:
-        "Voice takes for one Build Journal video, recorded on the phone in Studio. Cuts play in this order; each chosen take's audio is the file named in `take.file` (sent with this share, or with an earlier one), and a cut with `take: null` was not recorded. `take.sha256` is the SHA-256 of the file sent with this share (null when it went with an earlier one), and `take.homeNote` the voice note home keeps it as. project.json holds every revision, note, take and sitting.",
+        "Voice takes for one Build Journal video, recorded on the phone in Studio. Cuts play in this order; each chosen take's audio is the file named in `take.file` (sent with this share, or with an earlier one), and a cut with `take: null` was not recorded. `take.sha256` is the SHA-256 of the file sent with this share (null when this share doesn't carry it: it went with an earlier one, or its audio couldn't be had this time), and `take.homeNote` the voice note home keeps it as. project.json holds every revision, note, take and sitting.",
       title: latest(project).cutList.title,
       project: project.id,
       rev: latest(project).rev,
@@ -70,28 +73,30 @@ function takesManifest(
 
 /**
  * The project as files, and the takes they carry (for "they arrived"). A
- * take whose audio is no longer on the phone is listed, not sent.
+ * take whose audio has left for home is read from there (`fromHome`, LG1); one
+ * neither gives is listed, not sent.
  */
 export async function studioFiles(
   store: Pick<ProjectStore, "audio">,
   project: Project,
   exportedAt: string,
-  timeZone: string
+  timeZone: string,
+  fromHome: (id: string) => Promise<Blob | null> = audioFromHome
 ): Promise<{
   files: Array<StudioFile>
   sent: Array<string>
+  /** What neither the phone nor home gave (SHL1): said on the screen. */
+  missing: Missing
 }> {
-  const audio = await Promise.all(
-    project.takes
-      .filter((take) => take.onPhone)
-      .map(async (take) => ({
-        take,
-        blob: await store.audio(project.id, take.id),
-      }))
-  )
+  const home = gathered(fromHome, homeHasNone)
+  const audio: Array<{ take: ProjectTake; blob: Blob | null }> = []
+  // One at a time: home answers one ask of this phone's at once.
+  for (const take of project.takes.filter(canHear)) {
+    const blob = await home.audio(take.id, store.audio(project.id, take.id))
+    audio.push({ take, blob })
+  }
   const sending = audio.filter(
-    (each): each is { take: (typeof each)["take"]; blob: Blob } =>
-      each.blob !== null
+    (each): each is { take: ProjectTake; blob: Blob } => each.blob !== null
   )
   const hashes = new Map(
     await Promise.all(
@@ -114,5 +119,6 @@ export async function studioFiles(
       })),
     ],
     sent: sending.map((each) => each.take.id),
+    missing: home.missing(),
   }
 }

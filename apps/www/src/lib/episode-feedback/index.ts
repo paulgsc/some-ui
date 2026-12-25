@@ -9,6 +9,8 @@ import type { Appended } from "@/lib/bounded-list"
 import type { Note } from "./model"
 import { keepNote, readNotes } from "./store"
 
+export type { HeldPlayer } from "./held-player"
+export { createHeldPlayer, isHeld } from "./held-player"
 export * from "./model"
 export * from "./words"
 

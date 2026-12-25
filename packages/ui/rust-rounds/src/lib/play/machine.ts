@@ -65,6 +65,7 @@ import type {
 } from "@rust-rounds/lib/formats"
 import { expectMatches, SLUG } from "@rust-rounds/lib/formats"
 import { intakeReply } from "@rust-rounds/lib/intake"
+import type { LeftOut } from "@rust-rounds/lib/tutor-copy"
 import { copyForTutor } from "@rust-rounds/lib/tutor-copy"
 import type { CopySignal, CopyState as HandCopy } from "@some-ui/core-utils"
 import { assertNever, settleCopy, startCopy } from "@some-ui/core-utils"
@@ -86,7 +87,15 @@ import {
   runOf,
 } from "./held"
 import type { LogAdd, SessionHead } from "./log"
-import { appendToLog, holdsAdd } from "./log"
+import { appendToLog, holdsAdd, withHome } from "./log"
+import type { Played } from "./played"
+import {
+  cardKey,
+  joinPlayed,
+  NOTHING_PLAYED,
+  playedBeyond,
+  playedOf,
+} from "./played"
 import type {
   Again,
   DeskDraft,
@@ -146,7 +155,12 @@ type KeptRecord = "log" | "held" | "place"
 export type PlayState = {
   readonly screen: Screen
   readonly held: Held
+  /** Every session known: the kept log's, and those only home has (`fromHome`). */
   readonly log: RoundLog
+  /** The sessions of `log` the kept log lacks, by id: other phones', and its own that left. */
+  readonly elsewhere: ReadonlySet<string>
+  /** What home says was played, over every sitting it holds (`fromHome`). */
+  readonly atHome: Played
   readonly head: SessionHead
   /** The card on screen, not logged yet; the menu's Continue returns to it. */
   readonly place: Place | null
@@ -239,6 +253,12 @@ type PlaySignal =
     }
   /** What plays, as stored after any write of it. */
   | { readonly type: "held"; readonly held: Held }
+  /** The sessions the kept log lacks, each as home gave it, and what home says was played. */
+  | {
+      readonly type: "fromHome"
+      readonly sessions: ReadonlyArray<unknown>
+      readonly played: Played
+    }
 
 /** An intent, stamped with when it happened (ISO 8601) by the runtime. */
 export type PlayEvent = (PlayIntent & { readonly at: string }) | PlaySignal
@@ -327,6 +347,8 @@ export function initialState(
     },
     held: opened.held,
     log: opened.log,
+    elsewhere: new Set(),
+    atHome: NOTHING_PLAYED,
     head,
     place,
     notes,
@@ -538,6 +560,22 @@ function logWithPending(state: PlayState): RoundLog {
   )
 }
 
+/**
+ * What was played, as the cards read it: home's answer with every sitting
+ * here over it. A card waiting on its note counts as played.
+ */
+export const playedNow = (state: PlayState): Played =>
+  joinPlayed(state.atHome, playedOf(logWithPending(state)))
+
+/** Whether a tutor's copy, made now, lacks sittings home holds. */
+export function leftOutOf(state: PlayState): LeftOut {
+  const played = playedNow(state)
+  if (playedBeyond(played, playedOf(logWithPending(state)))) return "some"
+  const { cards, names } = played.missing
+  if (cards === "elsewhere") return "some"
+  return cards === null && names === null ? "none" : "unknown"
+}
+
 /** Puts `ref` on screen, fresh; `from` is the card it was reached from. */
 function enter(
   state: PlayState,
@@ -547,17 +585,15 @@ function enter(
 ): Step {
   const located = locate(playable(state.held), ref)
   if (located === null) return stay({ ...state, screen: { kind: "menu" } })
-  const played = logWithPending(state).sessions.some((session) =>
-    session.cards.some(
-      (event) => event.round === ref.round && event.card === ref.card
-    )
-  )
+  const played = playedNow(state)
   const again: Again =
     from?.round === ref.round && from.card === ref.card
       ? "same"
-      : played
+      : played.lastAt.has(cardKey(ref))
         ? "played"
-        : "fresh"
+        : played.missing.cards === null
+          ? "fresh"
+          : "unknown"
   const next: PlayState = {
     ...state,
     screen: { kind: "card" },
@@ -585,10 +621,9 @@ function moveOn(state: PlayState, at: string, menu: string | null): Step {
   const current =
     visit === null ? null : { round: visit.round, card: visit.card }
   const left = leave(state, at)
-  // A card waiting on its note counts as played: it is not served as new.
   const ref = nextCard(
     playable(left.state.held),
-    logWithPending(left.state),
+    playedNow(left.state),
     menu,
     current
   )
@@ -841,7 +876,10 @@ function takeReply(state: PlayState, reply: string): Step {
     screen: { kind: "tutor", reply, answer: value },
   })
   if (reply.trim() === "") return stay(answer({ kind: "empty" }))
-  const taken = intakeReply(reply, state.log, playable(state.held))
+  const taken = intakeReply(reply, state.log, playable(state.held), {
+    ...state.log,
+    sessions: state.log.sessions.filter(({ id }) => !state.elsewhere.has(id)),
+  })
   if (!taken.ok) {
     return stay(answer({ kind: "refused", fixRequest: taken.fixRequest }))
   }
@@ -959,16 +997,18 @@ function onIntent(state: PlayState, event: PlayIntent & { at: string }): Step {
       // With the cards still waiting on their note, as they stand: a card
       // just left is in the copy, without the note that has not landed yet.
       const log = logWithPending(state)
+      const played = playedNow(state)
       return copying(
         state,
         "log",
         copyForTutor({
           log,
+          leftOut: leftOutOf(state),
           rounds: playable(state.held),
           notes: notesNow(state.held),
           // What home transcribed reaches the phone with RR6 (#2237).
           transcripts: new Map(),
-          findings: findingsNow(state.held, log),
+          findings: findingsNow(state.held, played),
         })
       )
     }
@@ -1006,6 +1046,7 @@ const SIGNALS: ReadonlySet<string> = new Set<PlaySignal["type"]>([
   "left",
   "stored",
   "held",
+  "fromHome",
 ])
 
 const isSignal = (event: PlayEvent): event is PlaySignal =>
@@ -1041,6 +1082,21 @@ export function step(state: PlayState, event: PlayEvent): Step {
       return event.held === state.held
         ? stay(state)
         : stay({ ...state, held: mergeHeld(event.held, state.held) })
+    }
+    case "fromHome": {
+      const log = withHome(state.log, event.sessions)
+      if (log === state.log)
+        return stay(
+          event.played === state.atHome
+            ? state
+            : { ...state, atHome: event.played }
+        )
+      const before = new Set(state.log.sessions.map(({ id }) => id))
+      const elsewhere = new Set([
+        ...state.elsewhere,
+        ...log.sessions.flatMap(({ id }) => (before.has(id) ? [] : [id])),
+      ])
+      return stay({ ...state, log, elsewhere, atHome: event.played })
     }
     case "stored": {
       const failed = !event.ok

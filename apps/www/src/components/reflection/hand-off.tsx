@@ -1,6 +1,7 @@
 import type { JSX } from "react"
+import { useState } from "react"
 import { counted } from "@some-ui/core-utils"
-import { Badge, Button, useConfirmSheet } from "@some-ui/shared"
+import { Badge, Button, Notice, useConfirmSheet } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 import { Trash2 } from "lucide-react"
 
@@ -8,9 +9,9 @@ import { useMinuteClock } from "@/lib/clock"
 import { bySession, describeAge, inView } from "@/lib/session-reflection"
 import type { Reflection } from "@/lib/session-reflection"
 import { useReflections } from "@/lib/session-reflection/use-reflections"
-import { useSessions } from "@/lib/tenant"
 
 import { letGo } from "./let-go"
+import { NOT_STORED } from "./written-rows"
 
 /** Spoken ones recorded again or set aside: kept, each holding a slot. */
 const outOfView = (reflections: ReadonlyArray<Reflection>): number =>
@@ -22,17 +23,28 @@ function counts(reflections: ReadonlyArray<Reflection>): string {
   return `${counted(reflections.length, "reflection")}${aside === 0 ? "" : `, ${String(aside)} set aside`}`
 }
 
+/** What Let go reads of a study session: its name, and its page. */
+export type NamedSession = { readonly id: string; readonly name: string }
+
 /**
  * Every session holding reflections, the longest-waiting first, its name
  * opening it, each to share (on the phone) or let go: what makes room once
  * all the slots are taken.
  */
-export const HandOff = (): JSX.Element | null => {
+export const HandOff = ({
+  sessions,
+}: {
+  /** The study list's sessions, which name each group. */
+  sessions: ReadonlyArray<NamedSession>
+}): JSX.Element | null => {
   const { kept } = useReflections()
   const now = useMinuteClock().getTime()
-  const { data: sessions } = useSessions()
   const { ask, sheet } = useConfirmSheet()
+  const [refused, setRefused] = useState(false)
+  const go = (ids: ReadonlyArray<string>): void => setRefused(!letGo(ids))
   const groups = bySession(kept, now)
+  // A refusal leaves its group here to be said over: only the id to remember
+  // could be refused with it gone, and the removal just freed its room.
   if (groups.length === 0) return null
 
   // The phone asks in a sheet; the desktop web keeps the browser's dialog
@@ -55,14 +67,14 @@ export const HandOff = (): JSX.Element | null => {
           `Let go of ${what}? They won't be shared, and can't be brought back.`
         )
       )
-        letGo(ids)
+        go(ids)
       return
     }
     ask({
       title: `Let go of ${counted(ids.length, "reflection")}?`,
       description: `From "${name}"${including}. They won't be shared, and can't be brought back.`,
       confirm: "Let go",
-      onConfirm: () => letGo(ids),
+      onConfirm: () => go(ids),
     })
   }
 
@@ -71,7 +83,7 @@ export const HandOff = (): JSX.Element | null => {
       <p className="text-muted-foreground text-sm">Oldest first</p>
       <ul className="flex flex-col gap-2">
         {groups.map((group) => {
-          const session = sessions?.find((s) => s.id === group.sessionId)
+          const session = sessions.find((s) => s.id === group.sessionId)
           const name = session?.name ?? "A deleted session"
           return (
             <li
@@ -111,6 +123,11 @@ export const HandOff = (): JSX.Element | null => {
           )
         })}
       </ul>
+      {refused && (
+        <Notice tone="danger" onDismiss={() => setRefused(false)}>
+          {NOT_STORED}
+        </Notice>
+      )}
       {sheet}
     </div>
   )

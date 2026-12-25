@@ -43,6 +43,9 @@ const SESSIONS: ReadonlyArray<SessionRecord> = Array.from(
     })
 )
 
+/** Another phone's, finished: "Morning drill 4". */
+const FROM_HOME: ReadonlySet<string> = new Set(["study-4"])
+
 /** Whether this page kept them yet: once per page, never on a render. */
 let kept = false
 
@@ -75,6 +78,24 @@ function keepReflections(): void {
       text: "The particles in the second passage kept tripping me, and I read every sentence twice before it landed.",
     },
   })
+  // Typed on another phone, on a session this one doesn't have.
+  const held = [
+    "The shop scene went well. I ordered without looking anything up, and she understood me the first time.",
+    "Too fast tonight.",
+  ].map((text, n) => ({
+    id: `fit-elsewhere-${String(n)}`,
+    sessionId: "another-phone",
+    createdAt: `2026-12-1${String(8 - n)}T09:00:00.000Z`,
+    atMs: null,
+    body: { kind: "text", text },
+  }))
+  const nothing = (): void => undefined
+  reflections.fromHome({
+    held: () => held,
+    subscribe: () => nothing,
+    watch: () => nothing,
+    sweep: () => true,
+  })
 }
 
 const routed = (Screen: () => JSX.Element): (() => JSX.Element) => {
@@ -90,9 +111,11 @@ const routed = (Screen: () => JSX.Element): (() => JSX.Element) => {
 export const STUDY_LIST_FIXTURES = {
   "study-list": routed(() => {
     keepReflections()
-    return <PhoneStudyList sessions={SESSIONS} />
+    return <PhoneStudyList sessions={SESSIONS} fromHome={FROM_HOME} />
   }),
-  "study-list-empty": routed(() => <PhoneStudyList sessions={[]} />),
+  "study-list-empty": routed(() => (
+    <PhoneStudyList sessions={[]} fromHome={new Set()} />
+  )),
 } satisfies Record<string, () => JSX.Element>
 
 export type StudyListId = keyof typeof STUDY_LIST_FIXTURES

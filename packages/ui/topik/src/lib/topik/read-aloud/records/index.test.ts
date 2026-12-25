@@ -110,13 +110,14 @@ describe("the pace book (Cor. 4.6 (iii))", () => {
     expect(readPaceBook(undefined)).toBeNull()
   })
 
-  it("is bounded by the vocabulary (Rem. 7.5)", () => {
+  it("starts over each word the vocabulary dropped (Rem. 7.5)", () => {
     const book = {
       juda: { factor: 1, seen: 1 },
       gone: { factor: 1, seen: 1 },
     }
     expect(prunePaceBook(book, ["juda", "hana"])).toEqual({
       juda: { factor: 1, seen: 1 },
+      gone: { factor: 1, seen: 0, again: 1 },
     })
   })
 })

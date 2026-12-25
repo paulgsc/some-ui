@@ -40,7 +40,10 @@ import {
   readHere,
   reflectionLine,
 } from "@/lib/session-reflection/read-here"
-import { useReflections } from "@/lib/session-reflection/use-reflections"
+import {
+  useReflections,
+  useReflectionsFromHome,
+} from "@/lib/session-reflection/use-reflections"
 import type { StudyPage } from "@/lib/study-list"
 import {
   activityTags,
@@ -49,8 +52,10 @@ import {
   targetOf,
 } from "@/lib/study-list"
 import { STATUS_LABEL, STUDY_LIST } from "@/lib/study-list/words"
+import { useStudyAgain } from "@/lib/study-sessions"
 import type { SessionRecord } from "@/lib/tenant"
-import { useDeleteSession, useDuplicateSession } from "@/lib/tenant"
+import { useDeleteSession } from "@/lib/tenant"
+import { ReflectionsElsewhere } from "@/components/reflection/elsewhere"
 import { HandOffStrip } from "@/components/reflection/hand-off-strip"
 import { ReflectionSheet } from "@/components/reflection/reflection-sheet"
 import { SessionReflectionsRow } from "@/components/reflection/session-reflections-row"
@@ -174,10 +179,13 @@ const useLetGo: (session: SessionRecord) => LetGoControl =
  */
 const SessionActs = ({
   session,
+  fromHome,
   open,
   onClose,
 }: {
   session: SessionRecord
+  /** Another phone's, on this one only as home's: there is nothing here to let go. */
+  fromHome: boolean
   open: boolean
   onClose: () => void
 }): JSX.Element => {
@@ -187,10 +195,11 @@ const SessionActs = ({
   // Duplicate offers itself again. The copy still shows in the list if it
   // is made, as the wait says: the mutation reads the list again on success,
   // whoever still waits on it.
-  const copy = useDuplicateSession()
-  const duplicate = useAsyncIntent((id: string) => copy.mutateAsync(id), {
-    presentation: "interactive",
-  })
+  const copy = useStudyAgain()
+  const duplicate = useAsyncIntent(
+    (from: SessionRecord) => copy.mutateAsync(from),
+    { presentation: "interactive" }
+  )
   const duplicating = isIntentWorking(duplicate.state)
   return (
     <>
@@ -221,23 +230,25 @@ const SessionActs = ({
               disabled={duplicating}
               onClick={() => {
                 onClose()
-                if (!duplicating) duplicate.start(session.id)
+                if (!duplicating) duplicate.start(session)
               }}
             >
               <Copy className="size-5" aria-hidden />
               {WORDS.duplicate}
             </Button>
-            <Button
-              variant="ghost"
-              className="text-destructive hover:text-destructive h-12 justify-start gap-3 text-base"
-              onClick={() => {
-                onClose()
-                letGo.ask()
-              }}
-            >
-              <Trash2 className="size-5" aria-hidden />
-              {WORDS.letGo}
-            </Button>
+            {!fromHome && (
+              <Button
+                variant="ghost"
+                className="text-destructive hover:text-destructive h-12 justify-start gap-3 text-base"
+                onClick={() => {
+                  onClose()
+                  letGo.ask()
+                }}
+              >
+                <Trash2 className="size-5" aria-hidden />
+                {WORDS.letGo}
+              </Button>
+            )}
           </div>
         </SheetContent>
       </Sheet>
@@ -248,13 +259,17 @@ const SessionActs = ({
 
 export const PhoneStudyList = ({
   sessions,
+  fromHome,
   initialFilter,
 }: {
   sessions: ReadonlyArray<SessionRecord>
+  /** The ids of those another phone finished (`lib/study-sessions`). */
+  fromHome: ReadonlySet<string>
   /** The filter a link opens it under (My data's Written reflections). */
   initialFilter?: "written"
 }): JSX.Element => {
-  const { kept } = useReflections()
+  useReflectionsFromHome()
+  const { read: reflections } = useReflections()
   // The session whose reflections are open here, if any.
   const [reading, setReading] = useState<string | null>(null)
   // Each session whose menu was opened, by id, and the one open now.
@@ -262,7 +277,7 @@ export const PhoneStudyList = ({
   const [menu, setMenu] = useState<string | null>(null)
 
   const preview = (session: SessionRecord): PreviewEdge | null => {
-    if (readHere(session.id, kept).length === 0) return null
+    if (readHere(session.id, reflections).length === 0) return null
     const showing = reading === session.id
     return {
       kind: "preview",
@@ -289,7 +304,7 @@ export const PhoneStudyList = ({
   const read = sessions.find((session) => session.id === reading) ?? null
   const written = new Set(
     sessions.flatMap(({ id }) =>
-      readHere(id, kept).some((r) => r.body.kind === "text") ? [id] : []
+      readHere(id, reflections).some((r) => r.body.kind === "text") ? [id] : []
     )
   )
 
@@ -304,7 +319,7 @@ export const PhoneStudyList = ({
           </Link>
         </Button>
       </div>
-      <HandOffStrip />
+      <HandOffStrip sessions={sessions} />
       <Collection
         kind={studySessions(written)}
         initialFilter={initialFilter}
@@ -316,12 +331,15 @@ export const PhoneStudyList = ({
         empty={WORDS.empty}
         Link={StudyLink}
       />
+      {/* Under the list, so one home's answer brings moves no session (HS1). */}
+      <ReflectionsElsewhere sessions={sessions} />
       {sessions
         .filter((session) => acted.has(session.id))
         .map((session) => (
           <SessionActs
             key={session.id}
             session={session}
+            fromHome={fromHome.has(session.id)}
             open={menu === session.id}
             onClose={() => setMenu(null)}
           />
@@ -334,7 +352,9 @@ export const PhoneStudyList = ({
         title={READ_HERE.title}
         description={read?.name ?? ""}
       >
-        <ReadHere reflections={read === null ? [] : readHere(read.id, kept)} />
+        <ReadHere
+          reflections={read === null ? [] : readHere(read.id, reflections)}
+        />
       </ReflectionSheet>
     </div>
   )

@@ -10,14 +10,15 @@
 
 import { useEffect, useEffectEvent } from "react"
 
-import { useSessions, useSettings } from "@/lib/tenant"
+import { useStudySessionsKnown } from "@/lib/study-sessions"
+import { useSettings } from "@/lib/tenant"
 
 import type { NudgePreferences } from "./index"
 import { DEFAULT_NUDGE_PREFERENCES } from "./index"
 import { readLastNudgeAt } from "./nudge-record"
 
 export function useStudyNudge(): void {
-  const { data: sessions } = useSessions()
+  const { sessions } = useStudySessionsKnown()
   const { data: settings } = useSettings()
 
   const preferences: NudgePreferences =
@@ -26,7 +27,7 @@ export function useStudyNudge(): void {
   // What leaving the screen schedules from: the latest sessions and
   // preferences, read when it happens, so the listener is installed once.
   const nudgeInput = useEffectEvent(() => ({
-    sessions: sessions ?? [],
+    sessions,
     preferences,
     lastNudgeAt: readLastNudgeAt(),
   }))

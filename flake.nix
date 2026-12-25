@@ -72,7 +72,7 @@
         # nix/video.
         ci = pkgs.mkShell {
           buildInputs =
-            rust.deps
+            rust.ciDeps
             ++ node.deps
             ++ pdf.deps
             ++ video.deps
@@ -89,7 +89,7 @@
         # Keeps cargo-deny out of the main ci shell closure.
         deny = pkgs.mkShell {
           buildInputs =
-            rust.deps
+            rust.ciDeps
             ++ node.deps
             ++ deny.deps;
 

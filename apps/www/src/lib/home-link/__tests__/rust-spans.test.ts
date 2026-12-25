@@ -10,17 +10,22 @@ import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
 import { inMemoryStorage } from "@some-ui/core-utils"
 import type { SpanEvent } from "@some-ui/rust-rounds"
 import { workSpans } from "@some-ui/rust-rounds"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import {
-  homeWeekSpans,
+  onSpansHeard,
   sendRustSpans,
   spanAtHome,
   spansOpenAtHome,
 } from "@/lib/home-link/rust-spans"
-import { readSent } from "@/lib/home-link/sent"
+import { readSent, rememberSent } from "@/lib/home-link/sent"
+import { homeWeekIn } from "@/lib/home-link/work-weeks-copy"
 
 const PAIRING = "pairing-1"
+vi.mock("@/lib/home-link/index", async (original) => ({
+  ...(await original<object>()),
+  pairing: (): unknown => ({ kind: "paired", id: "pairing-1" }),
+}))
 const WEEK = "2026-w47"
 
 const start = (id: string, at: string): SpanEvent => ({
@@ -136,7 +141,9 @@ describe("the tracker's spans, sent home", () => {
       "a/start": "held",
       "a/close": "held",
     })
-    expect(homeWeekSpans(WEEK)).toHaveLength(1)
+    expect(homeWeekIn(storage, { kind: "paired", id: PAIRING }, WEEK)).toEqual([
+      expect.objectContaining({ id: "a" }),
+    ])
     expect(spansOpenAtHome()).toBeNull()
 
     // Nothing goes twice.
@@ -183,6 +190,46 @@ describe("the tracker's spans, sent home", () => {
     home.calls.length = 0
     await sendRustSpans(home.send, storage, PAIRING, WEEK)
     expect(home.calls).toEqual([`GET /rust-work-spans?week=${WEEK}`])
+  })
+
+  it("tells who shows the week what home gave of it, though the run then fails", async () => {
+    const storage = inMemoryStorage()
+    workSpans(storage).keep(() => [
+      start("a", "2026-11-19T09:00:00.000Z"),
+      close("a", "2026-11-19T09:30:00.000Z", 600),
+    ])
+    rememberSent(storage, readSent(storage, PAIRING), {
+      rustSpans: { "a/start": "again", "a/close": "again" },
+    })
+    const home = memoryHome()
+    const send: HomeCall = async (method, path, body) => {
+      if (method === "POST") throw new Error("no answer")
+      return home.send(method, path, body)
+    }
+    const told = vi.fn()
+    const stop = onSpansHeard(told)
+    await expect(sendRustSpans(send, storage, PAIRING, WEEK)).rejects.toThrow(
+      "no answer"
+    )
+    stop()
+    expect(told).toHaveBeenCalledOnce()
+  })
+
+  it("tells who listens once a run, with the span open as home now has it", async () => {
+    const storage = inMemoryStorage()
+    const home = memoryHome()
+    await sendRustSpans(home.send, storage, PAIRING, WEEK)
+    expect(spansOpenAtHome()).toBeNull()
+    workSpans(storage).keep(() => [start("a", "2026-11-19T09:00:00.000Z")])
+    const told: Array<[string, string | null | undefined]> = []
+    const stop = onSpansHeard(() => {
+      const said = spanAtHome(readSent(storage, PAIRING))("a/start")
+      const open = spansOpenAtHome()
+      told.push([said, open === null ? null : open?.id])
+    })
+    await sendRustSpans(home.send, storage, PAIRING, WEEK)
+    stop()
+    expect(told).toEqual([["held", "a"]])
   })
 
   it("says nothing of what is open while this phone's start waits on another span", async () => {
