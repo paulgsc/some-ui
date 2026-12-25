@@ -11,23 +11,47 @@
  * (`copyPasses`), so Settings never counts as waiting a note this phone
  * cannot send (LA14).
  */
+import { phoneGameBites } from "@/lib/game-bites"
 import { phoneVoiceHome } from "@/lib/voice-home"
-import type { CopyPass, Unsendable } from "@/lib/voice-home/model"
+import type { CopyPass, Unsendable, VoiceOut } from "@/lib/voice-home/model"
 import { NO_PASS, passWith } from "@/lib/voice-home/model"
 import type { StraightNote } from "@/lib/voice-home/runtime"
 
 import { pairing } from "./index"
+import { homeHas } from "./still-on-home"
 import type { Candidate } from "./voice-candidates"
 import { candidates, readStores } from "./voice-candidates"
 import { oweMarks, settleMarks } from "./voice-marks-owed"
 import { reported } from "./voice-report"
 
-/** What this phone can't send home, from the last copy pass. */
+/**
+ * What this phone can't send home, from the last copy pass: each note whose
+ * audio is gone that home, asked, answered it doesn't have (VO5).
+ */
 export function unsendable(
   pass: CopyPass,
-  settled: (id: string) => boolean
+  settled: (id: string) => boolean,
+  has: (id: string) => boolean | undefined
 ): Unsendable {
-  return { gone: [...pass.gone].filter((id) => !settled(id)).length }
+  return {
+    gone: [...pass.gone].filter((id) => !settled(id) && has(id) === false)
+      .length,
+  }
+}
+
+/** The notes the last copy pass found gone that home hasn't answered for (VO5). */
+export function goneUnasked(): Array<VoiceOut> {
+  // Read at every app start: no store is read for a phone with none to ask of.
+  if (lastPass.gone.size === 0 || pairing().kind !== "paired") return []
+  const { settled } = phoneVoiceHome()
+  return candidates().flatMap(({ note, away }) =>
+    away !== true &&
+    lastPass.gone.has(note.id) &&
+    !settled(note.id) &&
+    homeHas(pairing(), note.id) === undefined
+      ? [note]
+      : []
+  )
 }
 
 /**
@@ -37,13 +61,15 @@ export function unsendable(
  * while home hasn't said it serves this build, `waitsOnHome`). Its Try again
  * is offered again, which is all this undoes, so a store that lists a note
  * only once read costs a tap, never a refusal. Only once every store this
- * pass could read was read.
+ * pass could read was read; a game bite's waits for its own store, read as
+ * the app opens.
  */
 function settleRetries(listed: ReadonlyArray<Candidate>): void {
   const home = phoneVoiceHome()
   const ids = new Set(listed.map(({ note }) => note.id))
-  for (const { id, retrying } of home.getSnapshot().refused) {
-    if (retrying === true && !ids.has(id)) home.unretry(id)
+  for (const { id, note, retrying } of home.getSnapshot().refused) {
+    if (retrying !== true || ids.has(id)) continue
+    if (note?.of !== "game" || phoneGameBites().isRead()) home.unretry(id)
   }
 }
 

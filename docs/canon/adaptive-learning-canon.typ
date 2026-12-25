@@ -80,7 +80,7 @@
     skill
   ]
   #v(1em)
-  #text(size: 9.5pt)[Version 1.22 --- 2026-11-03]
+  #text(size: 9.5pt)[Version 1.23 --- 2026-12-23]
   #v(2cm)
 ]
 
@@ -2996,6 +2996,7 @@ also survives its relaxation.
   owner's own storage, in the same role as the device, and anything a learner
   writes may be kept there: the deviations, the evidence ring, reports, the
   practice record, the pace, the sentence tally, reflections and recordings.
+  Home is the record's store and the source of truth, and the device shows it.
   The device keeps what home has not yet confirmed, and what the owner keeps
   for use away from home. Sending to home is the default and asks nothing of
   the owner. Theorem 7.2 holds with home in the role of local storage, and the
@@ -4271,6 +4272,14 @@ no right or wrong (\#2545), and by home's Whisper, which already hears
 the voice notes sent to it where it is turned on (paulgsc/server\#460). Filed ahead of `packages/ui/topik`'s
 spoken turn (TALK8, \#2553) and the turn pattern it runs on (TALK1,
 \#2546). Moves the front-matter version line.
+
+*v1.23 --- 2026-12-23.* Says in Remark 7.7 that home is the store of the
+owner's record and the source of truth, which the device shows. The remark
+already let anything be kept there; it did not say which copy is the record.
+Motivated by the owner's direction that the database is the true store and a
+phone's own storage is not (\#4278). Filed with the rules in
+`docs/learner-data-authority.md` that still limited what may be sent to home
+retired. Moves the front-matter version line.
 
 #pagebreak()
 

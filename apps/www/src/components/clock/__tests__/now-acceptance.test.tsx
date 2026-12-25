@@ -54,8 +54,6 @@ beforeEach(() => {
   localStorage.clear()
   deckShown(minuteOf(new Date()), CLOCK_POLICY, 0)
 })
-afterEach(cleanup)
-
 /** Now at `now`, over what the phone has kept so far. */
 function show(
   now: number,

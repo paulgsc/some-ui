@@ -8,13 +8,13 @@ import { createSessionLogStore } from "@some-ui/leetype"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import { expect, it } from "vitest"
 
-import { COPY_KEYS } from "@/lib/home-link/copy-keys"
+import { COPIES } from "@/lib/home-link/copy-keys"
 // What the app's shell loads, which names them.
 import "@/lib/home-link/lanes"
 
 it("keeps a session's next step on a full phone, in place of every copy of home's", () => {
   const storage = memoryStorage()
-  for (const key of Object.values(COPY_KEYS)) storage.setItem(key, "{}")
+  for (const { key } of Object.values(COPIES)) storage.setItem(key, "{}")
   const { removeItem } = storage
   // Full until something goes.
   storage.full = true
@@ -34,6 +34,6 @@ it("keeps a session's next step on a full phone, in place of every copy of home'
   })
   expect(kept).toBe(true)
   expect(createSessionLogStore(storage).getSnapshot().log).toHaveLength(1)
-  for (const key of Object.values(COPY_KEYS))
+  for (const { key } of Object.values(COPIES))
     expect(storage.map.has(key)).toBe(false)
 })

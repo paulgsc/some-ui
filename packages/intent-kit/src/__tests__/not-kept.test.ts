@@ -35,6 +35,15 @@ describe("reportNotKept (#2122)", () => {
     expect(logged).toHaveBeenCalledTimes(2)
   })
 
+  it("says what wasn't kept since the app opened, each once", async () => {
+    const { notKeptSoFar, reportNotKept } = await import("@intent-kit/not-kept")
+    expect(notKeptSoFar()).toEqual([])
+    reportNotKept("choice")
+    reportNotKept("choice")
+    reportNotKept("usage")
+    expect(notKeptSoFar()).toEqual(["choice", "usage"])
+  })
+
   it("holds what was told before the shell listened, for the first that does", async () => {
     const { onNotKept, reportNotKept } = await import("@intent-kit/not-kept")
     reportNotKept("usage")

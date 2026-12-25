@@ -41,6 +41,7 @@ export function phoneJobs(): JobsRuntime {
       storage: browserLocalStorage,
       audio: shelf.shelf(),
       saving: shelf.saving,
+      isFresh: shelf.isFresh,
       startRecording: micRecorder({
         bitsPerSecond: SOUNDBITE_BITS_PER_SECOND,
       }),

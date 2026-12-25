@@ -41,11 +41,13 @@ vi.mock("@/lib/voice-home", () => ({
 }))
 vi.mock("@/lib/game-bites", () => ({
   phoneGameBites: (): unknown => ({
+    owed: (): Array<never> => [],
     ready: () => app.bites,
     getSnapshot: () => app.bites,
     subscribe: () => (): void => undefined,
     audio: () => Promise.resolve(new Blob(["said"])),
     letGo: () => Promise.resolve(true),
+    isRead: () => true,
   }),
 }))
 vi.mock("@/lib/home-link/compat-read", () => ({

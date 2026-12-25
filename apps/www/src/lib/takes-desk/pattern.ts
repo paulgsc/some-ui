@@ -32,7 +32,7 @@
  */
 import { SOUNDBITE_MIN_MS } from "@some-ui/soundbites/contract"
 import type {
-  BlobShelf,
+  TakeShelf,
   HomeHolds,
   MicOwner,
   NoRoom,
@@ -51,6 +51,7 @@ import {
   takePattern,
 } from "@some-ui/voice-capture"
 
+import type { HeldEntry } from "@/lib/held-list"
 import type { MarkFrom, MarkOwing } from "@/lib/voice-marks"
 import { setAsideOwing } from "@/lib/voice-marks"
 
@@ -61,15 +62,15 @@ export type PatternTakesPorts = {
   /** The screen recording, as each take's outcome names it (CK2). */
   screen: string
   startRecording: StartRecording
-  audio: BlobShelf
+  audio: TakeShelf
   /** The kept takes, newest first. */
   takes: {
     read: () => Array<Take>
     /**
      * Lists `take` first, and marks the take it supersedes an earlier one,
-     * in one write. Says whether the device stored it.
+     * in one write.
      */
-    add: (take: Take, supersedes?: string | null) => boolean
+    add: (take: Take, supersedes?: string | null) => void
     remove: (ids: ReadonlyArray<string>) => boolean
     /**
      * Marks a take set aside at `at` (ms since the epoch), keeping it. Says
@@ -85,8 +86,8 @@ export type PatternTakesPorts = {
     /** Lets these waiting takes go home. Says whether the device stored it. */
     release: (ids: ReadonlyArray<string>) => boolean
   }
-  /** A take whose audio is being written, and when done. */
-  saving: (id: string, inFlight: boolean) => void
+  /** A take whose audio is about to be written. */
+  saving: (id: string) => void
   now: () => number
   newId: () => string
   /** Where this take is kept, from what home told this phone (`lib/home-link`). */
@@ -155,7 +156,7 @@ const takenAt = (take: Take): number => take.takenAt
  * `ONE_TAKE`'s unless a desk says.
  */
 export type DeskShape = Pick<TakePatternOptions, "takes" | "play" | "send"> &
-  Partial<Pick<TakePatternOptions, "letGo">>
+  Partial<Pick<TakePatternOptions, "letGo" | "waitsFor">>
 
 /** The pattern options a desk records under: its shape, and its cap on a take. */
 export function deskPatternOptions(
@@ -196,7 +197,14 @@ export function createPatternTakes(
               : {}),
           }
         : { kept: null, deleted: new Date(take.deletedAt).toISOString() }),
-      ...(take.waits === true ? { waits: true as const } : {}),
+      ...(take.waits === true
+        ? {
+            waits: true as const,
+            ...(shape.waitsFor === undefined
+              ? {}
+              : { waitsFor: shape.waitsFor }),
+          }
+        : {}),
     }))
   let snapshot = listed()
   const publish = (): void => {
@@ -272,32 +280,20 @@ export function createPatternTakes(
           return
         }
         const id = ports.newId()
-        shelveTake(
-          ports,
+        const item: Take = {
           id,
-          take,
-          () => {
-            const kept = ports.takes.add(
-              {
-                id,
-                line: answers,
-                takenAt: ports.now(),
-                durationMs: Math.round(take.durationMs),
-                mimeType: take.mimeType,
-                ...(holds ? { waits: true as const } : {}),
-              },
-              supersedes
-            )
-            if (kept) publish()
-            return kept
-          },
-          (outcome) =>
-            done(
-              outcome === "kept"
-                ? { outcome, id }
-                : { outcome: outcome === "full" ? "full" : "failed" }
-            )
-        )
+          line: answers,
+          takenAt: ports.now(),
+          durationMs: Math.round(take.durationMs),
+          mimeType: take.mimeType,
+          ...(holds ? { waits: true as const } : {}),
+        }
+        const entry: HeldEntry<Take> = { item, supersedes }
+        const list = (): void => {
+          ports.takes.add(item, supersedes)
+          publish()
+        }
+        shelveTake(ports, id, take, entry, list, done)
       },
       // LA13: set aside only once its mark is owed (`lib/voice-marks`).
       setAside: (id, done) => {

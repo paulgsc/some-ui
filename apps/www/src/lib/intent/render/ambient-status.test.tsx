@@ -3,14 +3,10 @@
  */
 
 import { failed, idle, succeeded, working } from "@some-ui/intent-kit"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { fireEvent, render, screen } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
 
 import { AmbientIntentStatus } from "./ambient-status"
-
-afterEach(() => {
-  cleanup()
-})
 
 describe("AmbientIntentStatus", () => {
   it("idle, working, succeeded: renders nothing - ambient means quiet progress", () => {

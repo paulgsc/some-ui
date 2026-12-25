@@ -1,7 +1,7 @@
 /**
  * What a person types to pair, read strictly: an `https:` address (a bare
  * host becomes one, `http://` is refused, since the pairing's credential
- * travels over https only; LA8), and a code read the way the server reads
+ * travels over https only; LA22), and a code read the way the server reads
  * it (Crockford base32: case, spaces and dashes ignored, `I`/`L` as `1`,
  * `O` as `0`).
  */

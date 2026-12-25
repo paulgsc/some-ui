@@ -66,9 +66,12 @@ afterEach(() => {
   visibility = "visible"
 })
 
+const MADE = "2026-12-20T09:00:00.000Z"
+
 describe("useSessionStop", () => {
   it("stops the orchestrator where it is, on a tap", () => {
-    const { result } = renderHook(() => useSessionStop("s"))
+    const { result } = renderHook(() => useSessionStop("s", MADE))
+    act(() => result.current.stops.begin())
 
     act(() => result.current.stops.tap())
 
@@ -77,12 +80,15 @@ describe("useSessionStop", () => {
       via: "tap",
       elapsedMs: 738_000,
       scene: "reading",
+      // Named by its start too, though the session is deleted after.
+      sessionCreatedAt: MADE,
     })
     expect(result.current.state.kind).toBe("open")
   })
 
   it("keeps a stop on leaving the app, and drops it after a glance", () => {
-    const { result } = renderHook(() => useSessionStop("s"))
+    const { result } = renderHook(() => useSessionStop("s", MADE))
+    act(() => result.current.stops.begin())
 
     setVisibility("hidden")
     expect(latestStop("s")?.via).toBe("left")
@@ -94,7 +100,7 @@ describe("useSessionStop", () => {
   })
 
   it("keeps a stop when the player closes mid-session, by Back or a link", () => {
-    const { result, unmount } = renderHook(() => useSessionStop("s"))
+    const { result, unmount } = renderHook(() => useSessionStop("s", MADE))
     act(() => result.current.stops.begin())
 
     unmount()
@@ -105,7 +111,7 @@ describe("useSessionStop", () => {
 
   it("keeps nothing when the player closes with nothing playing", () => {
     mode = { is_running: false, is_paused: false }
-    const { result, unmount } = renderHook(() => useSessionStop("s"))
+    const { result, unmount } = renderHook(() => useSessionStop("s", MADE))
     act(() => result.current.stops.begin())
 
     unmount()
@@ -115,7 +121,7 @@ describe("useSessionStop", () => {
 
   it("pauses, but keeps nothing, for a session it never took over", () => {
     // StrictMode's first cleanup too: `begin` waits for `configure`.
-    const { unmount } = renderHook(() => useSessionStop("s"), {
+    const { unmount } = renderHook(() => useSessionStop("s", MADE), {
       wrapper: StrictMode,
     })
 
@@ -129,7 +135,7 @@ describe("useSessionStop", () => {
   it("restarts where it stopped, its +5 min restored, after reopening", () => {
     seedStop(stopRecord(5 * 60_000, { sessionId: "s", plannedMs: 1_500_000 }))
     mode = { is_running: false, is_paused: false }
-    const { result } = renderHook(() => useSessionStop("s"))
+    const { result } = renderHook(() => useSessionStop("s", MADE))
 
     act(() => result.current.stops.begin())
     act(() => result.current.stops.pickUp())
@@ -145,7 +151,7 @@ describe("useSessionStop", () => {
 
   it("ends the session when reopened past the window", () => {
     seedStop(stopRecord(PICK_UP_MS + 60_000, { sessionId: "s" }))
-    const { result } = renderHook(() => useSessionStop("s"))
+    const { result } = renderHook(() => useSessionStop("s", MADE))
 
     act(() => result.current.stops.begin())
 
@@ -155,7 +161,7 @@ describe("useSessionStop", () => {
 
   it("on the desktop, keeps no stop and plays on when the tab hides", () => {
     phone = false
-    const { result } = renderHook(() => useSessionStop("s"))
+    const { result } = renderHook(() => useSessionStop("s", MADE))
     act(() => result.current.stops.begin())
 
     setVisibility("hidden")

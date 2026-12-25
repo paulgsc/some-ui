@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest"
 import {
   clockSample,
   linkAfterClose,
+  LIVE_PATH,
   liveUrl,
   parseWeek,
   retryDelayMs,
@@ -26,14 +27,14 @@ describe("the socket", () => {
   })
 
   it("opens where home serves it, over wss only", () => {
-    expect(liveUrl("https://home.example/api/v1")).toBe(
+    expect(liveUrl("https://home.example/api/v1", LIVE_PATH)).toBe(
       "wss://home.example/ws/game-week"
     )
-    expect(liveUrl("https://home.example/api/file-host/api/v1")).toBe(
-      "wss://home.example/api/file-host/ws/game-week"
-    )
-    expect(liveUrl("http://home.example/api/v1")).toBeNull()
-    expect(liveUrl("not a url")).toBeNull()
+    expect(
+      liveUrl("https://home.example/api/file-host/api/v1", LIVE_PATH)
+    ).toBe("wss://home.example/api/file-host/ws/game-week")
+    expect(liveUrl("http://home.example/api/v1", LIVE_PATH)).toBeNull()
+    expect(liveUrl("not a url", LIVE_PATH)).toBeNull()
   })
 })
 

@@ -51,7 +51,9 @@ describe("every recording on this phone, for My data", () => {
   })
 
   it("reads Studio's takes and the soundbites now, with no copy pass, and keeps a Rust Rounds note no card names", async () => {
+    const choice: { is: string | undefined } = { is: undefined }
     stores.studio = {
+      keeps: (): string | undefined => choice.is,
       store: {
         list: (): Promise<Array<unknown>> => Promise.resolve([]),
         audio: (): Promise<Blob | null> => Promise.resolve(new Blob(["s"])),
@@ -96,5 +98,51 @@ describe("every recording on this phone, for My data", () => {
       { id: "note-1", of: "rust-round", at: "2026-11-01T11:00:00.000Z" },
     ])
     await expect(notes[0]?.audio()).resolves.toBeInstanceOf(Blob)
+    expect(notes.map(({ staysHere }) => staysHere)).toEqual([
+      undefined,
+      undefined,
+      true,
+    ])
+    // Only Studio's takes wait on a choice, once the owner made it (#4348).
+    expect(notes.map(({ keeps }) => keeps)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ])
+    choice.is = "drive"
+    const kept = (await recordingsOnPhone()).notes
+    expect(kept.map(({ keeps }) => keeps)).toEqual([
+      "drive",
+      undefined,
+      undefined,
+    ])
+  })
+
+  it("says of a spoken reflection whose sound went home that it isn't here, so no pass takes it for lost (LG1)", async () => {
+    const { reflections } = await import("@/lib/session-reflection")
+    for (const [id, onHome] of [
+      ["said-1", undefined],
+      ["said-2", true],
+    ] as const)
+      reflections.keep({
+        id,
+        sessionId: "s1",
+        createdAt: "2026-11-01T12:00:00.000Z",
+        atMs: null,
+        body: {
+          kind: "voice",
+          durationMs: 4_000,
+          mimeType: "audio/webm",
+          bytes: 3,
+          ...(onHome === undefined ? {} : { onHome }),
+        },
+      })
+    const { notes } = await recordingsOnPhone()
+    expect(
+      notes.map(({ id, away }): [string, boolean] => [id, away === true]).sort()
+    ).toEqual([
+      ["said-1", false],
+      ["said-2", true],
+    ])
   })
 })

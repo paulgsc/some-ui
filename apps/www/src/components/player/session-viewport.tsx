@@ -24,6 +24,7 @@ import { sceneAsks } from "@/lib/scene-ask"
 import { phoneSceneVoice } from "@/lib/scene-voice"
 import { lookIn, runsNatively } from "@/lib/share-files"
 import { createShelfClient } from "@/lib/shelf-client"
+import { phoneShelf } from "@/lib/shelf-home"
 import { phoneShop } from "@/lib/shop-home"
 import type { SessionRecord } from "@/lib/tenant"
 import {
@@ -97,6 +98,11 @@ const useSessionFilesFromHome =
 /** Only the app pairs with a home. */
 const LEETYPE_SESSIONS = ON_PHONE ? leetypeFromHome() : undefined
 
+/** Korean's shelf: in the app, with what the owner's other phone kept (HS3). */
+const createShelf = ON_PHONE
+  ? phoneShelf
+  : (): ReturnType<typeof createShelfClient> => createShelfClient("topik")
+
 /** What the player renders: the bound panels, and a note for a web one. */
 const PLAYER_PANELS = withWebOnlyNotes(PANELS, WEB_PANEL_KEYS)
 
@@ -163,7 +169,7 @@ export const SessionViewport = ({
     () =>
       signedIn
         ? {
-            topik: createShelfClient("topik"),
+            topik: createShelf(),
             routineFiles: createRoutineFilesClient(),
           }
         : undefined,

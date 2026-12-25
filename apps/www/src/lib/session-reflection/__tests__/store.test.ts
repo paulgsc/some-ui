@@ -5,7 +5,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Reflection } from "@/lib/session-reflection"
-import { REFLECTION_LIMIT, reflections } from "@/lib/session-reflection"
+import {
+  REFLECTION_LIMIT,
+  reflections,
+  SHARED_LIMIT,
+} from "@/lib/session-reflection"
 
 function line(id: string, sessionId = "s1"): Reflection {
   return {
@@ -23,7 +27,7 @@ beforeEach(() => {
 })
 
 describe("reflections", () => {
-  it("never refuses one for room, and drops none past the offline set (LA16)", () => {
+  it("never refuses one for room, and drops none past the offline set (LA23)", () => {
     const many = REFLECTION_LIMIT * 3
     for (let i = 0; i < many; i++)
       expect(reflections.keep(line(`r${i}`, `s${i % 3}`))).toBe("kept")
@@ -75,6 +79,78 @@ describe("reflections", () => {
     ])
   })
 
+  it("reads home's beside this phone's own, which stay as they were (HS5)", () => {
+    reflections.keep(line("mine"))
+    let held: ReadonlyArray<unknown> = [line("mine"), line("theirs")]
+    const told = new Set<() => void>()
+    const asking = { now: 0 }
+    const nothing = (): void => undefined
+    const stop = reflections.watchHome()
+    const listener = vi.fn()
+    const unsubscribe = reflections.subscribe(listener)
+    reflections.fromHome({
+      held: () => held,
+      subscribe: (heard) => {
+        told.add(heard)
+        return (): void => void told.delete(heard)
+      },
+      watch: () => {
+        asking.now += 1
+        return (): void => {
+          asking.now -= 1
+        }
+      },
+      sweep: () => true,
+    })
+    const ids = (): Array<string> =>
+      reflections.getSnapshot().read.map((r) => r.id)
+    expect(ids()).toEqual(["mine", "theirs"])
+    // A screen open before home was handed in is asking too, once.
+    expect(asking.now).toBe(1)
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    // Home's copy telling of the link alone moves nothing.
+    for (const heard of told) heard()
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    held = [...held, line("later")]
+    for (const heard of told) heard()
+    expect(ids()).toEqual(["mine", "theirs", "later"])
+    expect(reflections.getSnapshot().kept.map((r) => r.id)).toEqual(["mine"])
+
+    // Let go on this phone, whoever wrote it: gone from here for good.
+    reflections.letGo(["mine", "theirs"])
+    expect(ids()).toEqual(["later"])
+    expect(reflections.wasLetGo("theirs")).toBe(true)
+    expect(reflections.wasLetGo("later")).toBe(false)
+
+    // A phone too full to remember one says it isn't let go, and shows it.
+    const { setItem } = Storage.prototype
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key,
+      value
+    ) {
+      if (key === "some-ui:reflections-let-go")
+        throw new DOMException("full", "QuotaExceededError")
+      setItem.call(this, key, value)
+    })
+    expect(reflections.letGo(["later"])).toBe(false)
+    vi.restoreAllMocks()
+    expect(ids()).toEqual(["later"])
+
+    stop()
+    expect(asking.now).toBe(0)
+    unsubscribe()
+    expect(told.size).toBe(0)
+    reflections.fromHome({
+      held: () => [],
+      subscribe: () => nothing,
+      watch: () => nothing,
+      sweep: () => true,
+    })
+  })
+
   it("moves the old answers list over once, as stale answers", () => {
     localStorage.setItem(
       "some-ui:session-reflections",
@@ -106,8 +182,33 @@ describe("reflections", () => {
   it("remembers which sessions were shared", () => {
     reflections.markShared(["s1", "s1", "s2"], new Date("2026-10-10T21:42:00Z"))
     expect(reflections.getSnapshot().shared).toEqual([
-      { sessionId: "s2", sharedAt: "2026-10-10T21:42:00.000Z" },
       { sessionId: "s1", sharedAt: "2026-10-10T21:42:00.000Z" },
+      { sessionId: "s2", sharedAt: "2026-10-10T21:42:00.000Z" },
     ])
   })
+
+  const some = (of: string, count: number): Array<string> =>
+    Array.from({ length: count }, (_, n) => `${of}${String(n)}`)
+  it.each(
+    [1, SHARED_LIMIT - 1, SHARED_LIMIT, SHARED_LIMIT + 10].flatMap((count) =>
+      [0, 20, SHARED_LIMIT].flatMap((before) =>
+        [false, true].map((again) => ({ count, before, again }))
+      )
+    )
+  )(
+    "SHM1: a share of $count sessions keeps its newest marked, $before marked before it (some of them again: $again)",
+    ({ count, before, again }) => {
+      // Newest first, as the list is.
+      const earlier = some("before", before)
+      const shared = [
+        ...some("new", count),
+        ...(again ? earlier.slice(0, 5) : []),
+      ]
+      reflections.markShared(earlier)
+      reflections.markShared(shared)
+      expect(reflections.getSnapshot().shared.map((m) => m.sessionId)).toEqual(
+        [...new Set([...shared, ...earlier])].slice(0, SHARED_LIMIT)
+      )
+    }
+  )
 })

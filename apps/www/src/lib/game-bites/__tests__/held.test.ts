@@ -9,6 +9,7 @@ import { fakeClock } from "@/test-support/fake-clock"
 import type { KeptBite } from "@some-ui/game-week"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import { ShelfFullError } from "@some-ui/voice-capture"
+import { memoryShelf } from "@some-ui/voice-capture/testing"
 import { expect, it, vi } from "vitest"
 
 import type { GameBites } from "@/lib/game-bites/runtime"
@@ -52,6 +53,7 @@ function device(): {
 } {
   const storage = memoryStorage()
   const shelf = new Map<string, Blob>()
+  const onShelf = memoryShelf({ audio: shelf })
   let gate = Promise.resolve()
   let removal: Promise<void> | null = null
   const phone: ReturnType<typeof device> = {
@@ -94,17 +96,20 @@ function device(): {
           },
         },
         shelf: {
-          put: async (id, blob): Promise<void> => {
+          ...onShelf,
+          put: async (...put): Promise<void> => {
             await gate
             if (phone.shelfFull) throw new ShelfFullError()
-            shelf.set(id, blob)
+            await onShelf.put(...put)
           },
-          get: (id) => Promise.resolve(shelf.get(id) ?? null),
+          mark: async (...mark): Promise<void> => {
+            await gate
+            await onShelf.mark(...mark)
+          },
           remove: async (ids): Promise<void> => {
             await removal
-            for (const id of ids) shelf.delete(id)
+            await onShelf.remove(ids)
           },
-          ids: () => Promise.resolve([...shelf.keys()]),
         },
         now: clock.now,
         after: clock.after,

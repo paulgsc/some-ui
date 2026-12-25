@@ -8,7 +8,7 @@
  * page to hide and show (VC4), and the real pattern over all of them
  * (`simulatedPattern`).
  */
-import type { BlobShelf, savingShelf } from "./blob-shelf"
+import type { savingShelf, TakeShelf } from "./blob-shelf"
 import { savingOver, ShelfFullError } from "./blob-shelf"
 import { microphoneOwner } from "./owner"
 import type { Playback, Player, WatchPage } from "./player"
@@ -131,6 +131,8 @@ export function memoryTakes(options: {
   readonly kept?: TakeKept | undefined
   /** Each take waits on the phone until `release` (`send: "on-confirm"`). */
   readonly held?: boolean | undefined
+  /** What each held take waits for, as its row says. */
+  readonly waitsFor?: TakePatternOptions["waitsFor"]
 }): MemoryTakes {
   let takes: ReadonlyArray<PatternTake> = options.seed ?? []
   const audio = new Map<string, Blob>()
@@ -188,7 +190,14 @@ export function memoryTakes(options: {
             recordedAt: new Date(options.now()).toISOString(),
             standing: "current",
             kept: options.held === true ? ON_PHONE : (options.kept ?? ON_PHONE),
-            ...(options.held === true ? { waits: true as const } : {}),
+            ...(options.held === true
+              ? {
+                  waits: true as const,
+                  ...(options.waitsFor === undefined
+                    ? {}
+                    : { waitsFor: options.waitsFor }),
+                }
+              : {}),
           },
         ])
         done({ outcome: "kept", id })
@@ -229,33 +238,60 @@ export function memoryTakes(options: {
   }
 }
 
-/** A `BlobShelf` in memory: what is put is there until removed; `full` refuses every `put`. */
+/** A `TakeShelf` in memory: what is put is there until removed; `full` refuses every `put`. */
 export function memoryShelf({
   full = false,
-}: { readonly full?: boolean } = {}): BlobShelf {
-  const audio = new Map<string, Blob>()
+  audio = new Map(),
+  entries = new Map(),
+}: {
+  readonly full?: boolean
+  /** What is on it, for a test whose shelf outlives a page. */
+  readonly audio?: Map<string, Blob>
+  readonly entries?: Map<string, object>
+} = {}): TakeShelf {
+  const leave: TakeShelf["leave"] = (ids, more) => {
+    for (const id of ids) {
+      audio.delete(id)
+      entries.delete(id)
+    }
+    for (const { id, entry } of more) entries.set(id, entry)
+    return Promise.resolve()
+  }
   return {
-    put: (id, blob): Promise<void> => {
+    put: (id, blob, entry): Promise<void> => {
       if (full) return Promise.reject(new ShelfFullError())
       audio.set(id, blob)
+      if (entry !== undefined) entries.set(id, entry)
       return Promise.resolve()
     },
     get: (id) => Promise.resolve(audio.get(id) ?? null),
-    remove: (ids): Promise<void> => {
-      for (const id of ids) audio.delete(id)
+    remove: (ids) => leave(ids, []),
+    leave,
+    ids: () => Promise.resolve([...audio.keys()]),
+    note: (id, entry): Promise<void> => {
+      if (entries.has(id)) entries.set(id, entry)
       return Promise.resolve()
     },
-    ids: () => Promise.resolve([...audio.keys()]),
+    mark: (id, entry): Promise<void> => {
+      entries.set(id, entry)
+      return Promise.resolve()
+    },
+    unlisted: () =>
+      Promise.resolve([...entries].map(([id, entry]) => ({ id, entry }))),
+    listed: (ids): Promise<void> => {
+      for (const id of ids) entries.delete(id)
+      return Promise.resolve()
+    },
   }
 }
 
 /**
  * `savingShelf`'s shape over `shelf` (a `memoryShelf` unless a test gives its
- * own), for a store that takes its shelf as a seam: what it is told is being
+ * own), for a store that takes its shelf as a seam: what it is told is
  * written is tracked by `savingShelf`'s own tracker (MIC7c, #2447).
  */
 export function memorySaving(
-  shelf: BlobShelf = memoryShelf()
+  shelf: TakeShelf = memoryShelf()
 ): ReturnType<typeof savingShelf> {
   return savingOver(() => shelf)
 }
@@ -291,6 +327,7 @@ export function simulatedPattern(
     now: setup.recordedAt ?? Date.now,
     seed: setup.seed,
     held: setup.options?.send === "on-confirm",
+    waitsFor: setup.options?.waitsFor,
   })
   let how: KeepResult["outcome"] = "kept"
   const pattern = takePattern(

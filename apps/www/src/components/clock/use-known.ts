@@ -4,7 +4,8 @@
  * the apps recorded (CLK15) and the alarms every phone read, and the policy
  * it guesses with, the owner's accepted moves applied (CLK11). The season,
  * the sittings and every phone's records (TP1) are asked of home each time a
- * screen opens, the day turns or the app comes back to the front.
+ * screen opens, the day turns or the app comes back to the front, and the
+ * records again when another phone sends home one (`home-link/moved`).
  */
 import { useEffect, useMemo, useSyncExternalStore } from "react"
 
@@ -33,6 +34,7 @@ import { minuteOf } from "@/lib/clock/time"
 import { policyOf } from "@/lib/clock/tune"
 import type { Minute } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
+import { whileWatched } from "@/lib/home-link/moved"
 import { onFront } from "@/lib/home-link/visibility"
 
 export function useClockKnown(): {
@@ -64,11 +66,15 @@ export function useClockKnown(): {
     const refresh = (): void => {
       void refreshSeason()
       void refreshRecorded()
-      void refreshHomeRecords()
     }
     refresh()
-    // Another phone may have told home something while this one was away.
-    return onFront(refresh)
+    const stop = onFront(refresh)
+    // Another phone may have told home something while this one was away, or tells it now.
+    const unwatch = whileWatched("clock", refreshHomeRecords)
+    return (): void => {
+      stop()
+      unwatch()
+    }
   }, [today, zone])
   return { now, known, records: all, policy }
 }

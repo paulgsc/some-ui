@@ -11,15 +11,18 @@ import type { HomeCall } from "@some-ui/core-utils"
 import type { KeptBite } from "@some-ui/game-week"
 import type { MemoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
-import type { BlobShelf } from "@some-ui/voice-capture"
+import type { TakeShelf } from "@some-ui/voice-capture"
 import { ShelfFullError } from "@some-ui/voice-capture"
+import { memoryShelf } from "@some-ui/voice-capture/testing"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { fakeClock } from "@/test-support/fake-clock"
 import type { GameBites } from "@/lib/game-bites/runtime"
 import { createGameBites, RETRY_MS } from "@/lib/game-bites/runtime"
-import { voiceLane } from "@/lib/home-link/voice"
+import { deletedHere, noteDeleted } from "@/lib/home-link/deleted-here"
+import { gameKept, voiceLane } from "@/lib/home-link/voice"
 import { copyRunning } from "@/lib/home-link/voice-copy"
+import { letGoDeleted } from "@/lib/home-link/voice-let-go"
 import { sendVoice } from "@/lib/home-link/voice-run"
 import { watchVoiceNotes } from "@/lib/home-link/voice-watch"
 import type { Encoded } from "@/lib/voice-home/home"
@@ -29,14 +32,21 @@ import { createVoiceHome } from "@/lib/voice-home/runtime"
 // jsdom's Blob has no text(), which a device's has.
 vi.stubGlobal("Blob", NodeBlob)
 
-const PAIRING = "pairing-1"
 const T0 = Date.UTC(2026, 11, 23, 17)
 const HOLD_MS = 5_000
 
 const app = vi.hoisted(
-  (): { bites: GameBites | null; home: VoiceHome | null } => ({
+  (): {
+    bites: GameBites | null
+    home: VoiceHome | null
+    pairing: string
+    /** Who listens to the link, to hear the pairing move. */
+    readonly heard: Set<() => void>
+  } => ({
     bites: null,
     home: null,
+    pairing: "pairing-1",
+    heard: new Set(),
   })
 )
 vi.mock("@/lib/game-bites", () => ({
@@ -48,10 +58,15 @@ vi.mock("@/lib/voice-home", () => ({
 vi.mock("@/lib/home-link", async (actual) => ({
   ...(await actual<object>()),
   homeLink: (): unknown => ({
-    subscribe: () => (): void => undefined,
+    subscribe: (listener: () => void): (() => void) => {
+      app.heard.add(listener)
+      return (): void => {
+        app.heard.delete(listener)
+      }
+    },
     getSnapshot: () => ({ link: { kind: "paired" } }),
   }),
-  pairing: (): unknown => ({ kind: "paired", id: PAIRING }),
+  pairing: (): unknown => ({ kind: "paired", id: app.pairing }),
 }))
 vi.mock("@some-ui/topik", () => ({}))
 vi.mock("@some-ui/intent-kit", async (actual) => ({
@@ -69,23 +84,26 @@ const FULL = {
 type Device = {
   storage: MemoryStorage
   bites: Map<string, Blob>
+  /** What sits beside each on the bites' shelf (KS1). */
+  beside: Map<string, object>
   copies: Map<string, Blob>
   full: { audio: boolean; storage: boolean }
 }
 
-const shelfOver = (device: Device, held: Map<string, Blob>): BlobShelf => ({
-  put: (id, blob): Promise<void> => {
-    if (device.full.audio) return Promise.reject(new ShelfFullError())
-    held.set(id, blob)
-    return Promise.resolve()
-  },
-  get: (id) => Promise.resolve(held.get(id) ?? null),
-  remove: (ids): Promise<void> => {
-    for (const id of ids) held.delete(id)
-    return Promise.resolve()
-  },
-  ids: () => Promise.resolve([...held.keys()]),
-})
+const shelfOver = (
+  device: Device,
+  audio: Map<string, Blob>,
+  entries = new Map<string, object>()
+): TakeShelf => {
+  const shelf = memoryShelf({ audio, entries })
+  return {
+    ...shelf,
+    put: (...put): Promise<void> =>
+      device.full.audio
+        ? Promise.reject(new ShelfFullError())
+        : shelf.put(...put),
+  }
+}
 
 type Page = {
   store: GameBites
@@ -108,7 +126,7 @@ function open(device: Device, clock = fakeClock(T0)): Page {
   }
   const store = createGameBites({
     storage,
-    shelf: shelfOver(device, device.bites),
+    shelf: shelfOver(device, device.bites, device.beside),
     now: clock.now,
     after: clock.after,
     onVisibility: () => (): void => undefined,
@@ -139,7 +157,7 @@ function open(device: Device, clock = fakeClock(T0)): Page {
       // Refused by both stores, the keep throws: the screen says so.
       return store.keep(bite, new Blob([`audio of ${id}`])).catch(() => null)
     },
-    run: (home = answering) => sendVoice(home, { pairing: PAIRING }),
+    run: (home = answering) => sendVoice(home, { pairing: app.pairing }),
   }
 }
 
@@ -163,12 +181,15 @@ const settle = async (): Promise<void> => {
 const device = (full: Device["full"]): Device => ({
   storage: memoryStorage(),
   bites: new Map(),
+  beside: new Map(),
   copies: new Map(),
   full: { ...full },
 })
 
 beforeEach(() => {
   onHome.clear()
+  localStorage.clear()
+  app.pairing = "pairing-1"
 })
 
 describe.each(["audio", "storage", "both"] as const)(
@@ -238,10 +259,10 @@ describe.each(["audio", "storage", "both"] as const)(
   }
 )
 
-it("GWB30: one saved on the shelf goes home after a relaunch, its saved copy with it", async () => {
+it("GWB30: one saved on the shelf goes home after a relaunch, and leaves once storage notes that home has it", async () => {
   const phone = device(FULL.storage)
   await open(phone).say("b1")
-  expect([...phone.bites.keys()].sort()).toEqual(["b1", "parked:b1"])
+  expect([...phone.beside.keys()]).toEqual(["b1"])
   const page = open(phone, fakeClock(T0 + HOLD_MS))
   await settle()
   await page.run()
@@ -249,7 +270,7 @@ it("GWB30: one saved on the shelf goes home after a relaunch, its saved copy wit
   const stop = watchVoiceNotes()
   await settle()
   // Storage won't note that home has it: nothing leaves the shelf yet.
-  expect(phone.bites.size).toBe(2)
+  expect(phone.bites.size).toBe(1)
   phone.full.storage = false
   await page.store.letGo(new Set(["b1"]))
   stop()
@@ -259,6 +280,57 @@ it("GWB30: one saved on the shelf goes home after a relaunch, its saved copy wit
   await settle()
   expect(again.store.places()).toMatchObject([{ kind: "home-holds" }])
   expect(again.store.ready()).toEqual([])
+})
+
+it("tells the game's rows whether the sound of a bite home holds is still here, not its stamp (#4348)", async () => {
+  const phone = device({ audio: false, storage: false })
+  const page = open(phone)
+  await page.say("b1")
+  expect(gameKept.getSnapshot()("b1").here).toBe(true)
+  page.clock.pass(HOLD_MS)
+  await page.run()
+  const leaves = phone.bites.delete.bind(phone.bites)
+  phone.bites.delete = (): never => {
+    throw new Error("blocked")
+  }
+  let told = 0
+  const stop = gameKept.subscribe(() => {
+    told += 1
+  })
+  expect(await page.store.letGo(new Set(["b1"]))).toBe(false)
+  const kept = gameKept.getSnapshot()
+  expect(kept("b1")).toMatchObject({ kept: { place: "home" }, here: true })
+  expect(gameKept.getSnapshot()).toBe(kept)
+  phone.bites.delete = leaves
+  told = 0
+  expect(await page.store.letGo(new Set(["b1"]))).toBe(true)
+  expect(told).toBeGreaterThan(0)
+  expect(gameKept.getSnapshot()("b1").here).toBe(false)
+  stop()
+  // Not known until a new page load has read its shelf.
+  open(phone, fakeClock(T0 + 2 * HOLD_MS))
+  expect(gameKept.getSnapshot()("b1").here).toBeNull()
+  await settle()
+  expect(gameKept.getSnapshot()("b1").here).toBe(false)
+})
+
+it("a bite home refused, tried again, goes at the next launch, though its first pass comes before the bites are read", async () => {
+  const phone = device({ audio: false, storage: false })
+  const page = open(phone)
+  await page.say("b1")
+  page.clock.pass(HOLD_MS)
+  await settle()
+  await page.run(() =>
+    Promise.resolve({ status: 422, body: JSON.stringify({ error: "fields" }) })
+  )
+  app.home?.retry("b1")
+  const next = open(phone, fakeClock(T0 + 60_000))
+  const stop = watchVoiceNotes()
+  await settle()
+  await copyRunning()
+  stop()
+  await next.run()
+  expect([...onHome.keys()]).toEqual(["b1"])
 })
 
 it("GWB30: closing its Undo is enough: the lane is told there is something to send", async () => {
@@ -274,4 +346,74 @@ it("GWB30: closing its Undo is enough: the lane is told there is something to se
   expect(voiceLane.revision()).toBe(1)
   expect(voiceLane.goesFirst?.()).toBe(true)
   stop()
+})
+
+it.each([false, true])(
+  "DHG1: a bite deleted for good whose audio wouldn't leave is never sent to another home, and goes once it can (app started again: %s)",
+  async (restarted) => {
+    const phone = device({ audio: false, storage: false })
+    let page = open(phone)
+    await page.say("b1")
+    page.clock.pass(HOLD_MS)
+    await settle()
+    await page.run()
+    expect(onHome.has("b1")).toBe(true)
+    // Home A deletes it, and this phone can't remove its audio.
+    const removing = vi.spyOn(phone.bites, "delete").mockImplementation(() => {
+      throw new Error("idb")
+    })
+    expect(await letGoDeleted("game", ["b1"])).toBe(false)
+    onHome.clear()
+    app.pairing = "pairing-2"
+    for (const listener of [...app.heard]) listener()
+    if (restarted) page = open(phone, fakeClock(T0 + 2 * HOLD_MS))
+    await settle()
+    // Its audio is still here, and home B, which never had it, isn't sent it.
+    expect(phone.bites.has("b1")).toBe(true)
+    await page.run()
+    expect(onHome.size).toBe(0)
+
+    // As the app starts, it tries again by itself.
+    removing.mockRestore()
+    const stop = watchVoiceNotes()
+    await vi.waitFor(() => {
+      expect(phone.bites.has("b1")).toBe(false)
+      expect(deletedHere()).toEqual([])
+    })
+
+    // And so it does once paired anew.
+    noteDeleted("game", ["b2"], "pairing-1")
+    app.pairing = "pairing-3"
+    for (const listener of [...app.heard]) listener()
+    await vi.waitFor(() => {
+      expect(deletedHere()).toEqual([])
+    })
+    stop()
+  }
+)
+
+it("DHG1: home A's word that one was deleted, heard once the phone is paired with home B, is A's: B isn't sent it", async () => {
+  const phone = device({ audio: false, storage: false })
+  const page = open(phone)
+  await page.say("b1")
+  page.clock.pass(HOLD_MS)
+  await settle()
+  vi.spyOn(phone.bites, "delete").mockImplementation(() => {
+    throw new Error("idb")
+  })
+  const deletedAtA: HomeCall = () => {
+    app.pairing = "pairing-2"
+    for (const listener of [...app.heard]) listener()
+    return Promise.resolve({
+      status: 409,
+      body: JSON.stringify({ error: { code: "deleted_for_good" } }),
+    })
+  }
+  await page.run(deletedAtA)
+  expect(deletedHere()).toEqual([
+    { id: "b1", of: "game", pairing: "pairing-1" },
+  ])
+  await page.run()
+  expect(phone.bites.has("b1")).toBe(true)
+  expect(onHome.size).toBe(0)
 })

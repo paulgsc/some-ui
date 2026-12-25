@@ -11,12 +11,14 @@
  *   removes anything (#2265, MIC5).
  * - **Its audio leaves once home holds it** (LG1, #4276): the reflection
  *   stays, and plays from home (`back`).
+ * - **Kept once its audio is stored** (KS1, `@some-ui/voice-capture`'s
+ *   `take-shelf.ts`): what the list says of a take is written beside its
+ *   audio, in one write, so it is kept though the list has no room for it.
  * - **Where each is kept**, and since when, is read from the voice lane
  *   (`kept`, MIC3).
  */
 import { SOUNDBITE_TAKE_LIMITS } from "@some-ui/soundbites/contract"
 import type {
-  BlobShelf,
   MicOwner,
   PatternTake,
   Player,
@@ -25,13 +27,13 @@ import type {
   TakeKept,
   TakePattern,
   TakePatternOptions,
+  TakeShelf,
 } from "@some-ui/voice-capture"
-import { ONE_TAKE, ShelfFullError, takePattern } from "@some-ui/voice-capture"
+import { ONE_TAKE, shelveTake, takePattern } from "@some-ui/voice-capture"
 
-import type { KeepResult, Reflection } from "@/lib/session-reflection"
+import type { HeldEntry } from "@/lib/held-list"
+import type { Reflection } from "@/lib/session-reflection"
 import { REFLECTION_LIMIT } from "@/lib/session-reflection"
-
-import { REDO_REFUSED } from "./words"
 
 /** The reflections' choice of the pattern's options. */
 const REFLECTION_TAKE_OPTIONS: TakePatternOptions = {
@@ -42,20 +44,17 @@ const REFLECTION_TAKE_OPTIONS: TakePatternOptions = {
 
 export type VoicePorts = {
   startRecording: StartRecording
-  audio: BlobShelf
+  audio: TakeShelf
   /** Every reflection kept, as the list holds them. */
   read: () => ReadonlyArray<Reflection>
   /** Tells `listener` when the list, or where its notes are kept, changes. */
   subscribe: (listener: () => void) => () => void
-  keep: (reflection: Reflection) => KeepResult
-  /** Marks a spoken reflection a Redo recorded again (D2); says whether it stored. */
-  supersede: (id: string) => boolean
+  /** Lists a take whose audio and entry are stored, and the one it supersedes earlier (D2). */
+  add: (entry: HeldEntry<Reflection>) => void
   /** Marks a spoken reflection set aside (D3); says whether it stored. */
   setAside: (id: string) => boolean
-  /** Takes back out a reflection whose audio could not be kept. */
-  letGo: (ids: ReadonlyArray<string>) => void
-  /** A kept voice reflection whose audio is being written, and when done. */
-  saving: (id: string, inFlight: boolean) => void
+  /** A take whose audio is about to be written. */
+  saving: (id: string) => void
   /** Milliseconds since the epoch. */
   now: () => number
   newId: () => string
@@ -83,12 +82,6 @@ export type ReflectionTakes = {
   readonly tap: (atMs: number | null, supersedes?: string | null) => void
   /** The session's spoken reflections as the pattern lists them; the same array while nothing changed. */
   readonly getSnapshot: () => ReadonlyArray<PatternTake>
-  /**
-   * `REDO_REFUSED` once the phone kept a Redo's take but not the earlier one
-   * moved out of view, until the next tap or step; null otherwise. A refused
-   * Let go is the pattern's (`setAside`'s `done`).
-   */
-  readonly refused: () => string | null
   readonly subscribe: (listener: () => void) => () => void
 }
 
@@ -98,13 +91,6 @@ export function createVoiceNote(
 ): ReflectionTakes {
   // How far into the session the take under way was started: one at a time.
   let startedAt: number | null = null
-  let refused: string | null = null
-  const refusedListeners = new Set<() => void>()
-  const say = (next: string | null): void => {
-    if (next === refused) return
-    refused = next
-    for (const listener of refusedListeners) listener()
-  }
 
   const pattern = takePattern(
     {
@@ -114,16 +100,9 @@ export function createVoiceNote(
       owner: ports.owner,
       deadlines: ports.deadlines,
       player: ports.player,
-      /**
-       * The reflection first, so it holds its slot (or says there is none),
-       * then its audio; audio that cannot be kept takes the reflection back
-       * out. In that order, audio on the shelf always has a reflection
-       * naming it. Only a take kept supersedes: one whose audio fails leaves the
-       * earlier take as it was.
-       */
       keep: (take, _answers, supersedes, done) => {
         const id = ports.newId()
-        const kept = ports.keep({
+        const item: Reflection = {
           id,
           sessionId,
           createdAt: new Date(ports.now()).toISOString(),
@@ -134,32 +113,12 @@ export function createVoiceNote(
             mimeType: take.mimeType,
             bytes: take.blob.size,
           },
-        })
-        if (kept !== "kept") {
-          done({ outcome: kept })
-          return
         }
-        ports.saving(id, true)
-        ports.audio.put(id, take.blob).then(
-          () => {
-            ports.saving(id, false)
-            if (supersedes !== null && !ports.supersede(supersedes)) {
-              say(REDO_REFUSED)
-            }
-            done({ outcome: "kept", id })
-          },
-          (error: unknown) => {
-            ports.saving(id, false)
-            ports.letGo([id])
-            done({
-              outcome: error instanceof ShelfFullError ? "full" : "failed",
-            })
-          }
-        )
+        const entry = { item, supersedes }
+        shelveTake(ports, id, take, entry, () => ports.add(entry), done)
       },
       // A Let go the phone won't store: the pattern takes its line back.
       setAside: (id, done) => {
-        say(null)
         done(ports.setAside(id))
       },
       audio: async (id) => (await ports.audio.get(id)) ?? ports.back(id),
@@ -205,22 +164,14 @@ export function createVoiceNote(
     pattern,
     tap: (atMs, supersedes = null): void => {
       if (pattern.getSnapshot().take.kind === "idle") startedAt = atMs
-      say(null)
       pattern.tap(sessionId, supersedes)
     },
     getSnapshot: read,
-    refused: () => refused,
-    subscribe: (listener) => {
-      refusedListeners.add(listener)
-      const stop = ports.subscribe(() => {
+    subscribe: (listener) =>
+      ports.subscribe(() => {
         // Where a note is kept can move while the list stays the same.
         stale = true
         listener()
-      })
-      return (): void => {
-        refusedListeners.delete(listener)
-        stop()
-      }
-    },
+      }),
   }
 }

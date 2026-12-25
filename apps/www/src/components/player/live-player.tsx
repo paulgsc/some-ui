@@ -10,7 +10,7 @@ import {
   useOrchestratorClock,
   useOrchestratorStore,
 } from "@/lib/orchestrator"
-import { closedPatch } from "@/lib/session-stop"
+import { closedPatch, finishedSince, latestStop } from "@/lib/session-stop"
 import type { SessionRecord } from "@/lib/tenant"
 import { useUpdateSession } from "@/lib/tenant"
 import { SessionAudioNotice } from "@/components/audio/session-audio-notice"
@@ -38,6 +38,20 @@ type LivePlayerProps = {
 }
 
 /**
+ * How opening an unfinished session takes it over: from its latest stop, or
+ * `afresh` where the session has finished since that stop. Null for a scheduled
+ * one with no stop to answer for, which waits for Play.
+ */
+function takeOver(session: SessionRecord): "from-stop" | "afresh" | null {
+  const stop = latestStop(session.id)
+  const over = stop !== null && finishedSince(stop, session)
+  if (session.status !== "scheduled") return over ? "afresh" : "from-stop"
+  return stop === null || over || stop.outcome === "resumed"
+    ? null
+    : "from-stop"
+}
+
+/**
  * Drives the single, app-wide mock orchestrator with this session's scenes.
  * Render with `key={session.id}` so each session gets a fresh mount and
  * "configured yet" guard.
@@ -49,7 +63,11 @@ export const LivePlayer = ({
 }: LivePlayerProps): JSX.Element => {
   const configure = useOrchestratorStore((s) => s.configure)
   const start = useOrchestratorStore((s) => s.start)
-  const { state: stop, stops, hold } = useSessionStop(session.id)
+  const {
+    state: stop,
+    stops,
+    hold,
+  } = useSessionStop(session.id, session.createdAt)
   const closedAt = stop.kind === "closed" ? stop.stop : null
   // Until this mount's configure resolves, the app-wide store still holds
   // the previous session's terminal mode.
@@ -72,12 +90,24 @@ export const LivePlayer = ({
 
     void configure(session.scenes).then(() => {
       setConfigured(true)
-      if (session.status === "active" || session.status === "paused") {
-        stops.begin()
-      }
+      if (session.status === "completed") return
+      const from = takeOver(session)
+      if (from !== null) stops.begin(from === "afresh")
     })
     // oxlint-disable-next-line react/exhaustive-deps -- runs exactly once per mount; caller remounts this component per session id via key
   }, [])
+
+  // Play on an unfinished session not taken over yet, a scheduled one or one
+  // set back while this was open, takes it over, so its stops are kept and
+  // picked up. A finished one only plays again.
+  const play = (): void => {
+    // Before it is configured, another unfinished one is about to be.
+    const takes =
+      session.status === "scheduled" ||
+      (configured && session.status !== "completed")
+    if (takes && !stops.begun()) stops.begin(true)
+    else void start()
+  }
 
   const writeBack = useEffectEvent((): void => {
     if (hasWrittenBackRef.current || session.status === "completed") return
@@ -153,8 +183,8 @@ export const LivePlayer = ({
             key={stop.kind}
             sessionId={session.id}
             scenes={session.scenes}
-            onPlay={() => void start()}
-            onGotToGo={stops.tap}
+            onPlay={play}
+            onGotToGo={session.status === "completed" ? null : stops.tap}
             holdSession={hold}
           />
         )}
@@ -165,7 +195,7 @@ export const LivePlayer = ({
         />
         {!isMobile && <WindDownNudge className="self-center" />}
         {!isMobile && <NowNextStrip scenes={session.scenes} />}
-        {!isMobile && <TransportControls onPlay={() => void start()} />}
+        {!isMobile && <TransportControls onPlay={play} />}
         {!isMobile && (
           <ReflectButton
             sessionId={session.id}

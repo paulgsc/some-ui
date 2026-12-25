@@ -12,6 +12,7 @@ import type { KoreanEntry } from "@some-ui/topik"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import { describe, expect, it } from "vitest"
 
+import type { Kept } from "@/lib/device-backend/handlers/shelf"
 import { SyncStoppedError } from "@/lib/device-backend/home-sync"
 import { FileHostUnreachableError } from "@/lib/file-host-config"
 import { FileHostResponseError } from "@/lib/file-host-config/client"
@@ -22,8 +23,18 @@ import type { LensEntry } from "@/lib/home-link/lens-record"
 import { lensDigest, lensKey, lensToSend } from "@/lib/home-link/lens-record"
 import { notesOnPhone } from "@/lib/home-link/notes"
 import type { KeyedGoing } from "@/lib/home-link/sent"
-import { digestOf, markOffered, readSent, SENT_KEY } from "@/lib/home-link/sent"
+import {
+  SENT_KEY,
+  digestOf,
+  markOffered,
+  readSent,
+  rememberSent,
+} from "@/lib/home-link/sent"
+import type { SessionNote } from "@/lib/home-link/session-notes"
 import { HomeUnansweredError } from "@/lib/home-link/shelf"
+import type { StudioGoing } from "@/lib/home-link/studio-log"
+import { NO_STUDIO } from "@/lib/home-link/studio-log"
+import type { PathCounts } from "@/lib/session-stop"
 import type { PendingHunch } from "@/lib/shop-home/outbox"
 import type { CopyResult } from "@/lib/tenant/sessions-copy"
 import { SessionNotFoundError } from "@/lib/tenant/sessions-repository"
@@ -44,8 +55,8 @@ const session = (
 ): SessionRecord => sessionRecord({ id, updatedAt, status })
 
 const KEPT = [
-  { activity: "topik", key: "a", body: '{"a":1}' },
-  { activity: "leetype", key: "b", body: "[]" },
+  { activity: "topik", key: "a", body: '{"a":1}', savedAt: "t" },
+  { activity: "leetype", key: "b", body: "[]", savedAt: "t" },
 ]
 
 /** One sitting of Studio's time log, just opened, and its answer. */
@@ -84,7 +95,7 @@ const copied = (n: number): CopyResult => ({
 function setup(
   over: {
     local?: ReadonlyArray<SessionRecord>
-    kept?: ReadonlyArray<{ activity: string; key: string; body: string }>
+    kept?: ReadonlyArray<Kept>
     answers?: Array<HomeAnswer>
     copy?: DrainPorts["copy"]
     log?: DrainPorts["logGoing"]
@@ -93,6 +104,8 @@ function setup(
     letGoHeld?: DrainPorts["letGoHeld"]
     prompts?: DrainPorts["promptsGoing"]
     letGoHeldPrompts?: DrainPorts["letGoHeldPrompts"]
+    sessionNotes?: DrainPorts["sessionNotesGoing"]
+    letGoHeldSessionNotes?: DrainPorts["letGoHeldSessionNotes"]
     hunchesGoing?: DrainPorts["hunchesGoing"]
     hunchesAnswered?: DrainPorts["hunchesAnswered"]
     notes?: DrainPorts["notesGoing"]
@@ -110,6 +123,9 @@ function setup(
   const copies: Array<Array<string>> = []
   const answers = over.answers ?? []
   const send: HomeCall = (method, path) => {
+    // Home's shelf, read before anything is sent there: nothing on it.
+    if (method === "GET" && path.startsWith("/shelf/"))
+      return Promise.resolve({ status: 200, body: '{"items":[]}' })
     expect(method).toBe("PUT")
     puts.push(path)
     return Promise.resolve(
@@ -117,20 +133,25 @@ function setup(
     )
   }
   const ports: DrainPorts = {
+    sendRemovals: (): Promise<void> => Promise.resolve(),
     read: () =>
       Promise.resolve({
         local: over.local ?? [session("s1", "t1"), session("s2", "t1")],
         kept: over.kept ?? KEPT,
+        cached: [],
       }),
     logGoing: over.log ?? ((): Promise<Array<never>> => Promise.resolve([])),
     studioGoing:
-      over.studio ??
-      ((): Promise<{ sittings: []; reports: [] }> =>
-        Promise.resolve({ sittings: [], reports: [] })),
+      over.studio ?? ((): Promise<StudioGoing> => Promise.resolve(NO_STUDIO)),
     reflectionsGoing: over.reflections ?? ((): Array<never> => []),
     letGoHeld: over.letGoHeld ?? ((): void => undefined),
     promptsGoing: over.prompts ?? ((): Array<never> => []),
     letGoHeldPrompts: over.letGoHeldPrompts ?? ((): void => undefined),
+    sessionNotesGoing:
+      over.sessionNotes ??
+      ((): KeyedGoing<never> => ({ going: [], onPhone: () => true })),
+    letGoHeldSessionNotes:
+      over.letGoHeldSessionNotes ?? ((): void => undefined),
     hunchesGoing: over.hunchesGoing ?? ((): Array<PendingHunch> => []),
     hunchesAnswered: over.hunchesAnswered ?? ((): void => undefined),
     notesGoing: over.notes ?? nothingGoing,
@@ -153,17 +174,18 @@ describe("the drain", () => {
   it("sends everything once, then only what changed", async () => {
     const { ports, send, puts, copies } = setup()
     await expect(drainHome(send, ports)).resolves.toEqual({ kind: "synced" })
-    expect(copies).toEqual([["s1", "s2"]])
+    expect(copies).toEqual([["s1"], ["s2"]])
     expect(puts).toEqual(["/shelf/topik/a", "/shelf/leetype/b"])
 
     await drainHome(send, ports)
-    expect(copies).toHaveLength(1)
+    expect(copies).toHaveLength(2)
     expect(puts).toHaveLength(2)
 
     ports.read = (): ReturnType<DrainPorts["read"]> =>
       Promise.resolve({
         local: [session("s1", "t2"), session("s2", "t1")],
         kept: [KEPT[0], { ...KEPT[1], body: "[1]" }],
+        cached: [],
       })
     await drainHome(send, ports)
     expect(copies.at(-1)).toEqual(["s1"])
@@ -186,7 +208,8 @@ describe("the drain", () => {
     )
     await drainHome(send, ports)
     await drainHome(send, ports)
-    expect(offered).toEqual([[], ["s1"]])
+    // One copy for each session, s1 and s2, then s1 alone.
+    expect(offered).toEqual([[], [], ["s1"]])
   })
 
   it("sends an item home was too busy for again next time", async () => {
@@ -243,6 +266,7 @@ describe("the drain", () => {
       Promise.resolve({
         local: [],
         kept: [{ ...KEPT[0], body: '{"a":2}' }, KEPT[1]],
+        cached: [],
       })
     await drainHome(send, ports)
     expect(puts.at(-1)).toBe("/shelf/topik/a")
@@ -261,6 +285,7 @@ describe("the drain", () => {
       Promise.resolve({
         local: [],
         kept: [{ ...KEPT[0], body: '{"a":2}' }, KEPT[1]],
+        cached: [],
       })
     await drainHome(send, ports)
     const sent = readSent(ports.storage, PAIRING)
@@ -273,7 +298,7 @@ describe("the drain", () => {
     })
     await drainHome(sendAgain, again)
     again.read = (): ReturnType<DrainPorts["read"]> =>
-      Promise.resolve({ local: [], kept: [KEPT[1]] })
+      Promise.resolve({ local: [], kept: [KEPT[1]], cached: [] })
     await drainHome(sendAgain, again)
     expect(readSent(again.storage, PAIRING).refused).toEqual({})
   })
@@ -283,7 +308,8 @@ describe("the drain", () => {
     let stopped = false
     const sendThenStop: HomeCall = (method, path, body) => {
       if (stopped) return Promise.reject(new SyncStoppedError())
-      stopped = true
+      // At the first item sent: home's list, read before it, isn't one.
+      stopped = method === "PUT"
       return send(method, path, body)
     }
     await expect(drainHome(sendThenStop, ports)).rejects.toBeInstanceOf(
@@ -292,14 +318,25 @@ describe("the drain", () => {
     expect(puts).toEqual(["/shelf/topik/a"])
   })
 
+  it("sends nothing to Korean's shelf when its list can't be read, and goes on with the rest", async () => {
+    const { ports, puts } = setup({ local: [] })
+    const unlisted: HomeCall = (method, path) => {
+      if (method === "PUT") puts.push(path)
+      return Promise.resolve({ status: 500, body: "" })
+    }
+    await expect(drainHome(unlisted, ports)).resolves.toEqual({
+      kind: "failed",
+      why: "refused",
+    })
+    expect(puts).toEqual(["/shelf/leetype/b"])
+    expect(readSent(ports.storage, PAIRING).shelf).toEqual({})
+  })
+
   it("starts from nothing under another pairing", async () => {
     const { ports, send, copies } = setup({ kept: [] })
     await drainHome(send, ports)
     await drainHome(send, { ...ports, pairing: "pairing-2" })
-    expect(copies).toEqual([
-      ["s1", "s2"],
-      ["s1", "s2"],
-    ])
+    expect(copies).toEqual([["s1"], ["s2"], ["s1"], ["s2"]])
   })
 
   it("ends forgotten when home no longer knows this phone", async () => {
@@ -340,7 +377,7 @@ describe("the drain", () => {
       kind: "failed",
       why: "a session: home answered 404",
     })
-    expect(ports.storage?.getItem(SENT_KEY) ?? null).toBeNull()
+    expect(readSent(ports.storage, PAIRING).sessions).toEqual({})
   })
 })
 
@@ -353,8 +390,16 @@ function fullHome(
   const calls: Array<[string, string]> = []
   const send: HomeCall = (method, path, body) => {
     calls.push([method, path])
-    if (path.startsWith("/shelf/") || path.startsWith("/studio/friction/")) {
+    if (method === "GET" && path.startsWith("/shelf/"))
+      return Promise.resolve({ status: 200, body: '{"items":[]}' })
+    if (path.startsWith("/shelf/"))
       return Promise.resolve({ status: 200, body: '{"change":"kept"}' })
+    if (path.startsWith("/studio/friction/")) {
+      const report: unknown = JSON.parse(typeof body === "string" ? body : "{}")
+      return Promise.resolve({
+        status: 200,
+        body: JSON.stringify({ change: "added", report }),
+      })
     }
     return logs.send(method, path, body)
   }
@@ -391,6 +436,72 @@ describe("the drain's LeetType and Studio parts", () => {
     expect(logPuts(h.calls)).toEqual([])
   })
 
+  it("STEP1: sends the shelf and LeetType though home fails at a session's copy, and says that failure", async () => {
+    const h = fullHome()
+    const { ports } = setup({
+      kept: [KEPT[0]],
+      log: () => Promise.resolve([leetypeSession("a")]),
+      copy: () =>
+        Promise.resolve({
+          outcome: {
+            kind: "partial",
+            copied: 0,
+            remaining: 1,
+            error: new FileHostResponseError(500, "/sessions", null),
+          },
+          alreadyThere: 0,
+        }),
+    })
+    await expect(drainHome(h.send, ports)).resolves.toEqual({
+      kind: "failed",
+      why: "a session: home answered 500",
+    })
+    expect(h.calls).toContainEqual(["PUT", "/shelf/topik/a"])
+    expect(logPuts(h.calls)).not.toEqual([])
+  })
+
+  it("ITEM1: copies the sessions behind one home fails at, remembers them, and next time copies only that one", async () => {
+    const copies: Array<string> = []
+    const { ports, send } = setup({
+      kept: [],
+      copy: (_, local) => {
+        const [id = ""] = local.map((s) => s.id)
+        copies.push(id)
+        return id === "s1"
+          ? Promise.reject(new FileHostResponseError(500, "/sessions", null))
+          : Promise.resolve(copied(1))
+      },
+    })
+    const failed = { kind: "failed", why: "a session: home answered 500" }
+    expect(await drainHome(send, ports)).toEqual(failed)
+    expect(Object.keys(readSent(ports.storage, PAIRING).sessions)).toEqual([
+      "s2",
+    ])
+    expect(await drainHome(send, ports)).toEqual(failed)
+    expect(copies).toEqual(["s1", "s2", "s1"])
+  })
+
+  it("STEP1: sends the sessions, the shelf and LeetType though home fails at a removal, and says so", async () => {
+    const h = fullHome()
+    const { ports, copies } = setup({
+      local: [session("r1", "t1"), session("r2", "t1")],
+      kept: [KEPT[0]],
+      log: () => Promise.resolve([leetypeSession("a")]),
+    })
+    await expect(
+      drainHome(h.send, {
+        ...ports,
+        sendRemovals: (_send, report) => {
+          report.other += 1
+          return Promise.resolve()
+        },
+      })
+    ).resolves.toEqual({ kind: "failed", why: "refused" })
+    expect(copies).toEqual([["r1"], ["r2"]])
+    expect(h.calls).toContainEqual(["PUT", "/shelf/topik/a"])
+    expect(logPuts(h.calls)).not.toEqual([])
+  })
+
   it("sends no LeetType when the shelf ended forgotten or unreachable", async () => {
     for (const answer of [{ status: 401, body: "" }, noAnswer()]) {
       const { ports, send } = setup({
@@ -419,14 +530,19 @@ describe("the drain's LeetType and Studio parts", () => {
   it("sends LeetType and Studio when home's shelf is full, then says the shelf was", async () => {
     const h = fullHome()
     const shelfFull: HomeCall = (method, path, body) =>
-      path.startsWith("/shelf/")
+      method === "PUT" && path.startsWith("/shelf/")
         ? Promise.resolve({ status: 409, body: "" })
         : h.send(method, path, body)
     const { ports } = setup({
       local: [],
       kept: [KEPT[0]],
       log: () => Promise.resolve([leetypeSession("a")]),
-      studio: () => Promise.resolve({ sittings: [SITTING], reports: [REPORT] }),
+      studio: () =>
+        Promise.resolve({
+          ...NO_STUDIO,
+          sittings: [SITTING],
+          reports: [REPORT],
+        }),
     })
     await expect(drainHome(shelfFull, ports)).resolves.toEqual({
       kind: "failed",
@@ -439,7 +555,7 @@ describe("the drain's LeetType and Studio parts", () => {
     const sent = readSent(ports.storage, PAIRING)
     expect(sent.shelf).toEqual({})
     expect(Object.keys(sent.leetype)).toEqual(["a"])
-    expect(Object.keys(sent.studio)).toHaveLength(2)
+    expect(Object.keys(sent.studio)).toEqual([SITTING.name])
   })
 
   it("puts LeetType after a clean sessions copy and shelf, and remembers what home read back", async () => {
@@ -450,7 +566,10 @@ describe("the drain's LeetType and Studio parts", () => {
       log: () => Promise.resolve([leetypeSession("a")]),
     })
     await expect(drainHome(h.send, ports)).resolves.toEqual({ kind: "synced" })
-    expect(h.calls[0]?.[1]).toBe("/shelf/topik/a")
+    expect(h.calls.slice(0, 2)).toEqual([
+      ["GET", "/shelf/topik"],
+      ["PUT", "/shelf/topik/a"],
+    ])
     expect(logPuts(h.calls)).toEqual([
       "/leetype/sessions/a/events/a-1",
       "/leetype/sessions/a/events/a-2",
@@ -466,7 +585,12 @@ describe("the drain's LeetType and Studio parts", () => {
       local: [],
       kept: [],
       log: () => Promise.resolve([leetypeSession("a")]),
-      studio: () => Promise.resolve({ sittings: [SITTING], reports: [REPORT] }),
+      studio: () =>
+        Promise.resolve({
+          ...NO_STUDIO,
+          sittings: [SITTING],
+          reports: [REPORT],
+        }),
     })
     await expect(drainHome(h.send, ports)).resolves.toEqual({ kind: "synced" })
     expect(
@@ -480,7 +604,6 @@ describe("the drain's LeetType and Studio parts", () => {
     ])
     expect(readSent(ports.storage, PAIRING).studio).toEqual({
       [SITTING.name]: digestOf(SITTING),
-      [`report:${REPORT.id}`]: expect.any(String),
     })
   })
 
@@ -700,7 +823,7 @@ describe("the drain's LeetType and Studio parts", () => {
   })
 })
 
-describe("the drain's written reflections (LA16)", () => {
+describe("the drain's written reflections (LA23)", () => {
   const LINE = {
     id: "r1",
     sessionId: "s1",
@@ -841,8 +964,13 @@ describe("the drain's hunches home didn't answer (KP4)", () => {
     })
   })
 
-  it("leaves the rest for the next run on any other answer", async () => {
-    for (const status of [404, 429, 500, 503]) {
+  it("ITEM1: goes past a hunch home fails at, and leaves the rest where home has no route or is busy, never failing the run", async () => {
+    for (const [status, asked] of [
+      [404, 1],
+      [429, 1],
+      [500, 2],
+      [503, 2],
+    ] as const) {
       const answered: Array<ReadonlySet<string>> = []
       const { ports } = setup({
         kept: [],
@@ -853,13 +981,13 @@ describe("the drain's hunches home didn't answer (KP4)", () => {
       })
       const { send, sent } = sending([status])
       expect(await drainHome(send, ports)).toEqual({ kind: "synced" })
-      expect(sent).toHaveLength(1)
-      expect(answered).toEqual([new Set()])
+      expect(sent).toHaveLength(asked)
+      expect(answered.map(({ size }) => size)).toEqual([asked - 1])
     }
   })
 })
 
-describe("the drain's asks for the next scene (LA18)", () => {
+describe("the drain's asks for the next scene (LA23)", () => {
   const ASK = {
     stamp: "drama-20261031T071503120Z",
     at: "2026-10-31T07:15:03.120Z",
@@ -925,5 +1053,85 @@ describe("the drain's asks for the next scene (LA18)", () => {
     }
     await expect(drainHome(send, ports)).rejects.toThrow(HomeUnansweredError)
     expect(lets).toEqual([{ [ASK.stamp]: expect.any(String) }])
+  })
+})
+
+describe("the drain's notes around a session (C2927)", () => {
+  const counts = (sessionId: string): PathCounts => ({
+    sessionId,
+    opens: 1,
+    glances: 0,
+    takenBack: 0,
+    pickUps: 0,
+  })
+  const note = (sessionId: string): SessionNote => ({
+    kind: "paths",
+    key: sessionId,
+    as: `as ${sessionId}`,
+    note: counts(sessionId),
+  })
+  const echo = (sessionId: string): HomeAnswer => ({
+    status: 200,
+    body: JSON.stringify({ entry: { body: counts(sessionId) } }),
+  })
+  const LINE: KeyedGoing<SessionNote> = {
+    going: [note("s1"), note("s2")],
+    onPhone: () => true,
+  }
+
+  it("lets go by what home answered in this run alone, however the part ends, given this phone's sessions", async () => {
+    const lets: Array<unknown> = []
+    const local = [session("s1", "t1")]
+    const { ports } = setup({
+      kept: [],
+      local,
+      sessionNotes: () => LINE,
+      letGoHeldSessionNotes: (answers, sessions) => {
+        lets.push([Object.keys(answers), sessions])
+      },
+    })
+    rememberSent(ports.storage, readSent(ports.storage, PAIRING), {
+      sessionNotes: { "paths/earlier": "held" },
+    })
+    let calls = 0
+    const send: HomeCall = () => {
+      calls += 1
+      return calls === 1
+        ? Promise.resolve(echo("s1"))
+        : Promise.reject(noAnswer())
+    }
+    await expect(drainHome(send, ports)).rejects.toThrow(HomeUnansweredError)
+    expect(lets).toEqual([[["paths/s1"], local]])
+  })
+
+  it("forgets what home held of one before sending it again, so an answer lost leaves it waiting", async () => {
+    const { ports, send } = setup({ kept: [], sessionNotes: () => LINE })
+    rememberSent(ports.storage, readSent(ports.storage, PAIRING), {
+      sessionNotes: { "paths/s1": "as it was", "paths/other": "as it is" },
+    })
+    const kept: Array<unknown> = []
+    const lost: HomeCall = (method, path, body) => {
+      if (!path.startsWith("/session-notes/")) return send(method, path, body)
+      kept.push(readSent(ports.storage, PAIRING).sessionNotes)
+      return Promise.reject(noAnswer())
+    }
+    await expect(drainHome(lost, ports)).rejects.toThrow(HomeUnansweredError)
+    expect(kept).toEqual([{ "paths/other": "as it is" }])
+    expect(readSent(ports.storage, PAIRING).sessionNotes).toEqual(kept[0])
+  })
+
+  it("goes on to what follows, and isn't short, when home keeps none yet", async () => {
+    const answered: Array<ReadonlySet<string>> = []
+    const { ports, send, puts } = setup({
+      kept: [],
+      answers: [{ status: 404, body: "" }],
+      sessionNotes: () => LINE,
+      hunchesAnswered: (hunches) => {
+        answered.push(hunches)
+      },
+    })
+    await expect(drainHome(send, ports)).resolves.toEqual({ kind: "synced" })
+    expect(puts).toEqual(["/session-notes/paths/s1"])
+    expect(answered).toHaveLength(1)
   })
 })

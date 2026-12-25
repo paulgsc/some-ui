@@ -118,10 +118,10 @@ export function rustRoundRef(): (line: string) => string | null {
  * microphone.
  */
 export function notesPort(
-  on: Pick<PatternDesk, "phone" | "keptOn">
+  on: Pick<PatternDesk, "phone" | "keptOn" | "whenRead">
 ): NotesPort {
   const { pattern, takes } = on.phone()
-  return { pattern, takes, keptOn: on.keptOn }
+  return { pattern, takes, keptOn: on.keptOn, whenRead: on.whenRead }
 }
 
 let rounds: RoundsStore | null = null
@@ -344,6 +344,9 @@ const keptAtOnce = createListeners()
  */
 export const onKeptAtOnce = (listener: () => void): (() => void) =>
   keptAtOnce.add(listener)
+
+/** Something kept here is to go home again (LG2): the lane's ask for a run. */
+export const sendAtOnce = (): void => keptAtOnce.notify()
 
 /** Keeps `ask` of the routine on this phone, and asks the lane for a run. */
 function askRoutine(ask: RustAskBody): boolean {

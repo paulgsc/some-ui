@@ -299,6 +299,14 @@ describe("the essays owed", () => {
     expect(bundle.waiting[0]?.why).toMatch(/without its words/)
   })
 
+  it("wait while the mailbox has no words for a take, naming each such take", () => {
+    const [waiting] = prepared([]).waiting
+    expect(waiting?.why).toMatch(/^the mailbox has no words for .*30 days$/)
+    expect(waiting?.takes).toEqual(["note-1", "note-2"])
+    const one = prepared([transcript("note-1", ANSWER)]).waiting[0]
+    expect(one?.takes).toEqual(["note-2"])
+  })
+
   it("read the verbatim decode over a plain one, whatever its number", () => {
     const heard = heardByNote([
       transcript("n", "verbatim um text"),

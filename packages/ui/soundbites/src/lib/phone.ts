@@ -12,13 +12,18 @@ import {
   onPageVisibility,
 } from "@some-ui/voice-capture"
 
-import { soundbiteAudioFrom, soundbitesAtHome } from "./home-held"
+import {
+  soundbiteAudioFrom,
+  soundbitesAtHome,
+  soundbitesKeptWhere,
+} from "./home-held"
 import type { BundlePorts } from "./idea/bundle-runtime"
 import { keptDraftStore, keptIdeaLists } from "./idea/draft"
 import type { IdeaPorts } from "./idea/runtime"
 import type { ShelfPorts } from "./idea/shelf-runtime"
 import { keptIdeaStore } from "./idea/store"
 import { SOUNDBITE_BITS_PER_SECOND } from "./policy"
+import { takesAtHome, takesHome } from "./project/at-home"
 import type { VideoForHome } from "./project/dna"
 import { videosForHome } from "./project/dna"
 import type { StudioNote } from "./project/home"
@@ -30,6 +35,7 @@ import {
   waitingIds,
 } from "./project/home"
 import type { LetGoChoice } from "./project/let-go"
+import { letGoKeeps } from "./project/let-go"
 import type { Project, Sitting } from "./project/model"
 import type { ProjectStore } from "./project/store"
 import { indexedDbProjectStore } from "./project/store"
@@ -60,11 +66,13 @@ export function phoneSoundbiteStore(): SoundbiteStore {
 export function phoneSoundbiteKeeping(): {
   readonly store: SoundbiteStore
   readonly atHome: typeof soundbitesAtHome
+  readonly keptWhere: typeof soundbitesKeptWhere
   readonly audioFrom: typeof soundbiteAudioFrom
 } {
   return {
     store: phoneSoundbiteStore(),
     atHome: soundbitesAtHome,
+    keptWhere: soundbitesKeptWhere,
     audioFrom: soundbiteAudioFrom,
   }
 }
@@ -97,6 +105,7 @@ export function phoneStudioPorts(): StudioPorts {
     onVisibility: onPageVisibility,
     timeLog: keptTimeLog(),
     letGo: keptLetGo(),
+    takesHome,
   }
 }
 
@@ -141,7 +150,7 @@ export type StudioKeeping = {
   /** What the lanes read of Studio's projects. */
   readonly store: Pick<
     ProjectStore,
-    "list" | "audio" | "friction" | "subscribe"
+    "list" | "audio" | "friction" | "letGoFriction" | "subscribe"
   >
   /** The time log as kept on the phone. */
   readonly timeLog: () => ReadonlyArray<TimeEvent>
@@ -161,8 +170,12 @@ export type StudioKeeping = {
    * home's receipt alone (MY-DATA MD3).
    */
   readonly letGoDeletedTakes: (deleted: ReadonlySet<string>) => Promise<number>
+  /** Says which takes the home paired with now holds, and again on each move (HP1). */
+  readonly atHome: typeof takesAtHome
   /** The owner's choice of when a take home holds leaves the phone, as kept. */
   readonly letGo: () => LetGoChoice
+  /** The rule that choice keeps a take home holds here by, if any (`letGoKeeps`). */
+  readonly keeps: () => ReturnType<typeof letGoKeeps>
   /** The ids of the takes home holds that are still on the phone. */
   readonly waitingIds: (
     projects: ReadonlyArray<Project>
@@ -194,20 +207,30 @@ export function phoneStudioKeeping(): StudioKeeping {
     // made, on home's word; with one that can't be read, none leaves.
     letGoHeldTakes: (held, stands): Promise<number> => {
       const choice = keptLetGo()
-      return choice.unread()
-        ? Promise.resolve(0)
-        : letGoHeldTakes(store, held, choice.read(), stands)
+      // Noted as home's all the same, so the choice made next has them to act
+      // on (#4304).
+      return letGoHeldTakes(
+        store,
+        held,
+        choice.unread() ? "drive" : choice.read(),
+        stands
+      )
     },
     // Home's receipt for a take My data deleted (MD3): whatever the choice.
     letGoDeletedTakes: (deleted) => letGoDeletedTakes(store, deleted),
+    atHome: takesAtHome,
     letGo: () => keptLetGo().read(),
+    keeps: (): ReturnType<typeof letGoKeeps> => {
+      const choice = keptLetGo()
+      return letGoKeeps(choice.unread() ? "unread" : choice.read())
+    },
     waitingIds,
     // Home's word that Drive has a take too (HF11), as the owner chose.
     letGoOnDrive: (onDrive): Promise<number> => {
       const choice = keptLetGo()
       return choice.unread()
         ? Promise.resolve(0)
-        : letGoOnDrive(store, onDrive, choice.read())
+        : letGoOnDrive(store, onDrive, choice.read(), takesHome.holds)
     },
     sittingKey,
     videosForHome,

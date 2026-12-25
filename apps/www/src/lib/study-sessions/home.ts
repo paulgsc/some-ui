@@ -10,13 +10,16 @@
  *   two set up from one backup.
  *   Home can hold an unfinished one (let go from a study list, or home's own
  *   proposal): it isn't shown.
- * - **One session, two ids.** Home keeps a phone's session under an id of
- *   its own, dated when the phone made it (`tenant/sessions-copy`), so
- *   `createdAt`, as an instant, says which is which.
+ * - **One session, by when it was made.** Home keeps a phone's session
+ *   under the id the phone gave it, but one copied before C2875, or whose id
+ *   is taken there, under another (`tenant/sessions-copy`). Each is
+ *   dated when the phone made it, so `createdAt`, as an instant, says which
+ *   is which.
  * - **Finished twice, shown twice.** Two phones set up from one backup can
  *   each finish the same session, and home keeps both (SCF1,
  *   `tenant/sessions-copy`): when it finished is part of the key, so each
- *   phone shows its own and the other's.
+ *   phone shows its own and the other's, but one home keeps under its own's
+ *   id (the Tolerance).
  * - **The phone's own is shown as the phone has it** (C2840). A finished
  *   session changes on home only from the web, and that change shows on a
  *   phone that holds none of its own. One deleted there leaves this phone's
@@ -25,7 +28,8 @@
  *   still shows it.
  *
  * Asked of home each time a study screen opens or the app comes back to the
- * front (`refreshHomeSessions`), and kept on the phone, so a screen opened
+ * front, and while one is open as home tells of another phone's write
+ * (`refreshHomeSessions`), and kept on the phone, so a screen opened
  * away from home shows what home last gave. The send, the clear and the
  * export read the phone's own store, never this.
  *
@@ -46,15 +50,21 @@
  *   (paulgsc/server#630), or under a pairing whose memory of what was sent
  *   is gone, shows again, as another phone's; so does one let go unfinished
  *   and then finished on the web, or on another phone set up from the same
- *   backup. A finished session changed on the web shows as changed on the
- *   phone that didn't make it only, but one finished again there shows
- *   beside this phone's own. Of a session finished on two phones, neither
+ *   backup. One left part-way here and let go so, then finished on the web
+ *   with the time it had at that stop, or no time said, can read here as cut
+ *   short, from this phone's note of the stop: Practice Home says where it was
+ *   left, and its page says its time as banked. A finished session changed on
+ *   the web shows as changed on the phone that didn't make it only; one finished again there does too,
+ *   but where home's copy has another id, and then it shows beside this
+ *   phone's own. Of a session finished on two phones, neither
  *   finish shows on the one that let its own go: what it sent doesn't say
  *   which was its own. One of the two deleted on home still shows on the
  *   phone that made it, until home lists no copy of the session, finished
  *   or not, and shows there again if the other finish reaches home later.
  *   Where home keeps the other phone's finish under the id this phone's own
- *   has, this phone shows its own alone. Home can't tell this phone a
+ *   has, as it does for the first of the two sent since C2875, this phone
+ *   shows its own alone, at every later read too; home still holds the
+ *   other, and a phone with neither shows both. Home can't tell this phone a
  *   session it lost (restored from an older backup) from one deleted, so
  *   that one leaves the screens too; the phone keeps its row and its export
  *   carries it. A copy home dated when it arrived, not when it was made
@@ -65,7 +75,8 @@
  *   A session let go while the phone's storage refuses even what it sent
  *   shows again, as another phone's. A reflection made here on another
  *   phone's session is kept under home's id for it, which the phone that
- *   made the session doesn't know. Past `SESSIONS_COPY_MAX_BYTES`, the
+ *   made the session doesn't know where that isn't its own (C2875). Past its
+ *   bytes (`COPIES.studySessions`), the
  *   sessions made first aren't shown; home still holds them. When the
  *   phone's storage is full the copy goes whole (`copy-keys`): started
  *   again away from home, the phone shows its own alone, one deleted on
@@ -77,6 +88,7 @@ import { isRecord, localStorageOrNull } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import { pairing } from "@/lib/home-link"
+import { COPIES } from "@/lib/home-link/copy-keys"
 import type {
   AsIs,
   DocCopy,
@@ -99,13 +111,6 @@ import { askStudySessions } from "@/lib/home-link/sessions-read"
 import type { SessionRecord } from "@/lib/tenant"
 import { sessionsRepository } from "@/lib/tenant/queries"
 import { isSessionRecord } from "@/lib/tenant/sessions-repository"
-
-/**
- * The most this copy keeps, as JSON: a hundred finished sessions or more.
- * It shares the page's storage with the owner's own records, and goes whole
- * when they have no other room (`copy-keys`).
- */
-const SESSIONS_COPY_MAX_BYTES = 512 * 1024
 
 /** An instant as one text, however each side spells it. */
 const instant = (at: unknown): string =>
@@ -174,7 +179,7 @@ export const sessionsCopy = (
     same: () => true,
     takes: (record) => record.status === "completed",
     order: (record) => Number(instant(record.createdAt)) || 0,
-    maxBytes: SESSIONS_COPY_MAX_BYTES,
+    maxBytes: COPIES.studySessions.bytes,
   })
 
 /**
@@ -274,9 +279,3 @@ export const studySessionsUnder = (
   under: Pairing
 ): StudySessions =>
   studySessions(own, held, sentUnder(localStorageOrNull(), under))
-
-/** Home's session `id`, as `held` gives it, or null. */
-export function homeSession(held: DocCopy, id: string): SessionRecord | null {
-  const record = held.held.find((r) => r.id === id)
-  return record === undefined ? null : sessionIn(record)
-}

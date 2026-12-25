@@ -1,4 +1,4 @@
-export type { BlobShelf } from "./lib/blob-shelf"
+export type { BlobShelf, TakeShelf } from "./lib/blob-shelf"
 export { blobShelf, savingShelf, ShelfFullError } from "./lib/blob-shelf"
 export { bytesBesides, bytesOf, connection, done, result } from "./lib/idb"
 export type { MicLease, MicOwner } from "./lib/owner"
@@ -93,6 +93,8 @@ export type {
 export {
   discards,
   initialTakePattern,
+  isSoundless,
+  placeOfTake,
   ON_PHONE,
   stepTakePattern,
   ONE_TAKE,
@@ -114,13 +116,8 @@ export {
   takeItemView,
 } from "./lib/take-view"
 export type { TakeWords } from "./lib/take-words"
-export {
-  buttonLabel,
-  buttonSaid,
-  keptSaid,
-  TAKE_WORDS,
-  takeSaid,
-} from "./lib/take-words"
+export { buttonLabel, buttonSaid, TAKE_WORDS, takeSaid } from "./lib/take-words"
+export { openShelf, shelveTake } from "./lib/take-shelf"
 export type {
   TakeView,
   TakeEnding,
@@ -129,7 +126,6 @@ export type {
   VoiceNoteState,
 } from "./lib/voice-note"
 export {
-  shelveTake,
   takeView,
   VOICE_NOTE_SAID,
   takeEnding,

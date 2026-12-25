@@ -6,8 +6,24 @@
  * the file. `@some-ui/job-desk` owns the shapes, and each file is checked
  * with it before it is filed, so the routine never reads one the phone
  * could not.
+ *
+ * **JFO1 (promise): a day's untouched picks are filed once (#4388).**
+ * - _Claim:_ whatever the phone's clock reads, a day's picks left untouched
+ *   are said by one decisions file this phone files, and by no later one
+ *   once home holds it.
+ * - _Family:_ the clock moved between the digest's opening and the file, or
+ *   the file and the opening (back or on, by seconds, hours or past a day) ×
+ *   the app closed between or not × the clock put right after.
+ * - _Proof:_ `__tests__/runtime.test.ts` "JFO1", through the runtime.
+ * - _Tolerance:_ a file whose days this phone has no note of (another
+ *   phone's, a build's from before #4388, or its own from before the record
+ *   was restored from home) is known by when it was made, so there a day can
+ *   be said once more, or not at all, a clock moved or not. A file a morning
+ *   run missed is filed again with what it carried, days said among it; a
+ *   clock set back and put right can make one look missed, once. One that
+ *   says untouched picks alone is never found missed (#4395).
  */
-import { extensionOf } from "@some-ui/core-utils"
+import { extensionOf, fingerprintOf } from "@some-ui/core-utils"
 import type { Decisions, Scouts } from "@some-ui/job-desk"
 import {
   decisionsFileName,
@@ -17,7 +33,14 @@ import {
 } from "@some-ui/job-desk"
 
 import type { JobEvent, JobsState, ShareKind, VoiceNote } from "./model"
-import { deliveredThrough, sharesOn, untouchedReported } from "./sent"
+import { refusedFile } from "./model"
+import {
+  deliveredThrough,
+  filedShares,
+  homeOutbox,
+  sharesOn,
+  untouchedReported,
+} from "./sent"
 import {
   debriefOf,
   decisionOf,
@@ -30,11 +53,19 @@ import { carriesPickVoice } from "./voice-forms"
 export type OutgoingFile = {
   kind: ShareKind
   name: string
+  /**
+   * What it says, whatever it is called and whenever it was made: a file
+   * home refused is known by it (`isRefusedFile`), since the name moves with
+   * the day, and a scouts file's with the second.
+   */
+  says: string
   json: string
   /** Where in the log what it covers begins. */
   since: number
   /** The log's length it covers. */
   through: number
+  /** The days whose picks it says were left untouched. */
+  untouched: ReadonlyArray<string>
 }
 
 /**
@@ -102,8 +133,10 @@ export function decisionsFile(
 
   const picks: Decisions["picks"] = []
   const notes: Record<string, string> = {}
+  const untouched: Array<string> = []
   for (const digest of state.digests) {
     const stale = digest.day < day && !untouchedReported(state, digest.day)
+    if (stale) untouched.push(digest.day)
     for (const pick of digest.picks) {
       const key = `${digest.day}/${pick.id}`
       const decision = decisionOf(state, digest.day, pick.id)
@@ -220,9 +253,11 @@ export function decisionsFile(
   return {
     kind: "decisions",
     name: freeName(state, day),
+    says: fingerprintOf({ ...file, day: "", digestDay: "", sharedAt: "" }),
     json: JSON.stringify(file, null, 2),
     since: deliveredThrough(state, "decisions"),
     through: state.log.length,
+    untouched,
   }
 }
 
@@ -260,9 +295,11 @@ export function scoutsFile(state: JobsState, at: Date): Outgoing {
   return {
     kind: "scouts",
     name: scoutsFileName(stamp),
+    says: fingerprintOf({ ...file, sharedAt: "" }),
     json: JSON.stringify(file, null, 2),
     since: deliveredThrough(state, "scouts"),
     through: state.log.length,
+    untouched: [],
   }
 }
 
@@ -291,4 +328,32 @@ function unshareable(
 /** Whether `outgoing` is a file to file. */
 export function isFile(outgoing: Outgoing): outgoing is OutgoingFile {
   return outgoing !== null && !("problem" in outgoing)
+}
+
+/** Whether home, as it is now, refused a file of this kind that says the same. */
+export const isRefusedFile = (
+  { home }: JobsState,
+  { kind, says }: OutgoingFile
+): boolean => home.refusedFiles.includes(refusedFile(kind, says))
+
+/**
+ * Of the files of the record for the morning run: how many were filed with
+ * home, by this phone or another, and of `files`, those an exchange would
+ * file now, how many wait and how many home refused. One waits only once
+ * home has the steps it is made of, which are counted till then.
+ */
+export function filesCounts(
+  state: JobsState,
+  files: ReadonlyArray<OutgoingFile>
+): {
+  readonly held: number
+  readonly waiting: number
+  readonly refused: number
+} {
+  const refused = files.filter((file) => isRefusedFile(state, file)).length
+  return {
+    held: filedShares(state),
+    waiting: homeOutbox(state).length > 0 ? 0 : files.length - refused,
+    refused,
+  }
 }

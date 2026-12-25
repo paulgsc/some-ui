@@ -5,7 +5,8 @@
  *   and the line saying how the picture was recorded, in the header band;
  * - `card`, over the series' ground: the same kicker and a headline of up to
  *   two rows, then a panel in the picture's window holding the card's body
- *   and its note, or, for a slot, the body under "Native clip to come".
+ *   and its note, or, for a slot, the body under "Native clip to come". Its
+ *   second design, `key-v1`, is a key phrase alone in the middle (C2966).
  *
  * `v1` follows the layout and colours of the build-journal skill's
  * `render.py`, which drew every short published so far, in the burn-ins' one
@@ -28,12 +29,23 @@ import {
   barlow,
   bottomOf,
   fitLine,
+  KERNING_MARGIN,
   setText,
+  widthOf,
   type At,
   type TextBlock,
+  type TextStyle,
 } from "./text"
 
 export const JOURNAL_DESIGNS = ["v1"] as const
+
+/**
+ * The card's designs: `v1`, and `key-v1`, a key phrase or statement in the
+ * middle of the screen (C2966), its headline as large as it fits, with
+ * nothing behind it.
+ */
+export const CARD_DESIGNS = [...JOURNAL_DESIGNS, "key-v1"] as const
+export type CardDesign = (typeof CARD_DESIGNS)[number]
 
 /** `render.py`'s palette. Video colours, not the app's, so literals. */
 export const INK = {
@@ -173,7 +185,92 @@ const rowsLeft = (
 export const cardHeadline = (text: string, g: Geometry): TextBlock | null =>
   setText(text, barlow(800, 54, INK.text), headerRow(g, HEADLINE_DY), 2)
 
-export function cardFrame(p: CardParams, g: Geometry): Parsed<TextFrame> {
+/** A key phrase's sizes, largest first: the first that fits is used. */
+const KEY_SIZES = [132, 120, 108, 96, 84, 72, 64] as const
+const KEY_ROWS = 3
+/** The body and the note, each: the room is the bound. */
+const KEY_REST_ROWS = 6
+/** Between the stack's parts. */
+const KEY_GAP_PX = 28
+
+/** `text` in rows as even as its row count allows, so none is left a word alone; null past `maxRows`. */
+function evenRows(
+  text: string,
+  style: TextStyle,
+  widthPx: number,
+  maxRows: number
+): TextBlock | null {
+  const at = (width: number): At => ({ x: 0, y: 0, width })
+  let best = setText(text, style, at(widthPx), maxRows)
+  if (best === null) return null
+  const rows = best.rows.length
+  for (let width = widthPx - 20; width > 0; width -= 20) {
+    const narrower = setText(text, style, at(width), rows)
+    if (narrower === null) return best
+    best = narrower
+  }
+  return best
+}
+
+/** `key-v1`: the kicker, the phrase, then the body and the note, one stack in the middle of the screen. */
+function keyFrame(p: CardParams, g: Geometry): Parsed<TextFrame> {
+  if (p.slot)
+    return { ok: false, problems: ["a key phrase holds no clip's place"] }
+  if (p.headline.trim() === "")
+    return { ok: false, problems: ["a key phrase says something"] }
+  const { body } = g.regions
+  for (const size of KEY_SIZES) {
+    const parts = [
+      evenRows(p.kicker, barlow(800, 30, INK.accent), body.width, 1),
+      evenRows(
+        p.headline,
+        barlow(800, size, INK.text, 1.1),
+        body.width,
+        KEY_ROWS
+      ),
+      evenRows(p.body, barlow(600, 48, INK.text), body.width, KEY_REST_ROWS),
+      evenRows(p.note, barlow(600, 34, INK.muted), body.width, KEY_REST_ROWS),
+    ]
+    const stack = parts.flatMap((b) => (b && b.rows.length > 0 ? [b] : []))
+    const height =
+      stack.reduce((sum, b) => sum + b.box.height, 0) +
+      (stack.length - 1) * KEY_GAP_PX
+    if (parts.includes(null) || height > body.height) continue
+    // The middle of the screen, or as low as the body lets a taller stack be.
+    let y = Math.min(
+      (g.frame.height - height) / 2,
+      body.y + body.height - height
+    )
+    const blocks = stack.flatMap((b) => {
+      const top = y
+      y += b.box.height + KEY_GAP_PX
+      const rowPx = b.box.height / b.rows.length
+      return b.rows.map((row, i) => {
+        // As it draws, so it is its letters that are centred.
+        const width = widthOf(row, b.style) / KERNING_MARGIN
+        return {
+          box: {
+            x: (g.frame.width - width) / 2,
+            y: top + i * rowPx,
+            width,
+            height: rowPx,
+          },
+          rows: [row],
+          style: b.style,
+        }
+      })
+    })
+    return { ok: true, value: { panels: [], blocks } }
+  }
+  return { ok: false, problems: ["the key phrase doesn't fit"] }
+}
+
+export function cardFrame(
+  p: CardParams,
+  g: Geometry,
+  design: CardDesign = "v1"
+): Parsed<TextFrame> {
+  if (design === "key-v1") return keyFrame(p, g)
   const space = cardSpace(g)
   const { inner } = space
   const head = cardHeadline(p.headline, g)

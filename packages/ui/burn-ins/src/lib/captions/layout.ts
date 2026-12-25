@@ -3,7 +3,8 @@
  * bottom of its band. In the cards layout the band is the safe area's
  * bottom (`../geometry`), in the lower third; in a sideline layout it is
  * the `captions` region (PDIP2), and beside a guide's phone the band next
- * to it (C2742). The theme is the one sized for the frame
+ * to it (C2742). Under a card a character points at it is the lower third
+ * between the cast's two places (C2967). The theme is the one sized for the frame
  * (`sizedFor`). A look with a speaker chip puts it over the caption's left
  * edge, in whose colour, when the line names its speaker.
  */
@@ -28,6 +29,7 @@ export type CaptionGeometry =
   | Geometry<"sideline-talk">
   | Geometry<"sideline-card">
   | Geometry<"beside">
+  | Geometry<"cast-cards">
 
 /** How far above the safe area's bottom edge a caption's box ends. */
 const CAPTION_LIFT_PX = 48
@@ -49,6 +51,15 @@ function bandOf(g: CaptionGeometry): Band {
       x: safe.x,
       width: safe.width,
       bottom: safe.y + safe.height - CAPTION_LIFT_PX,
+    }
+  }
+  if (g.layout === "cast-cards") {
+    // As high as in the cards layout, so a caption holds still between them.
+    const r = g.regions["cast-captions"]
+    return {
+      x: r.x,
+      width: r.width,
+      bottom: r.y + r.height - CAPTION_LIFT_PX,
     }
   }
   const r =

@@ -10,6 +10,9 @@
  * test keeps them in sync.
  */
 
+import type { KeyedStorage } from "@some-ui/core-utils"
+import { localStorageOrNull, writeText } from "@some-ui/core-utils"
+
 import type { SessionTheme, SessionThemeId } from "./registry"
 import {
   getSessionTheme,
@@ -33,18 +36,6 @@ const SYSTEM_DARK: SessionThemeId = "dark"
  * `light` and `dark` stay one tap away for anyone who wants the plain look.
  */
 export const DEFAULT_PREFERENCE: ThemePreference = "mochi"
-
-type StorageLike = Pick<Storage, "getItem" | "setItem">
-
-function safeStorage(): StorageLike | null {
-  try {
-    if (typeof window === "undefined") return null
-    return window.localStorage
-  } catch {
-    // Access can throw in sandboxed/privacy contexts.
-    return null
-  }
-}
 
 /**
  * Session themes that were removed, mapped to the theme that replaced them, so
@@ -92,7 +83,7 @@ function successorOf(id: string): SessionThemeId | undefined {
 }
 
 export function readStoredPreference(
-  storage: StorageLike | null = safeStorage()
+  storage: KeyedStorage | null = localStorageOrNull()
 ): ThemePreference | null {
   const stored = storage?.getItem(THEME_STORAGE_KEY)
   if (!stored) return null
@@ -107,18 +98,12 @@ export function readStoredPreference(
 /** Keeps the choice for the next load; false when this device would not. */
 export function writeStoredPreference(
   preference: ThemePreference,
-  storage: StorageLike | null = safeStorage()
+  storage: KeyedStorage | null = localStorageOrNull()
 ): boolean {
-  try {
-    if (storage === null) return false
-    storage.setItem(THEME_STORAGE_KEY, preference)
-    return true
-  } catch {
-    // Ignored here, for the caller to say: the chosen theme still applies to this page; only keeping it
-    // fails (storage full or blocked), so the next load starts from the last
-    // kept choice, or the system default when there is none.
-    return false
-  }
+  // False is the caller's to say: the chosen theme still applies to this page;
+  // only keeping it fails (storage full or blocked), so the next load starts
+  // from the last kept choice, or the system default when there is none.
+  return writeText(storage, THEME_STORAGE_KEY, preference)
 }
 
 /**

@@ -75,6 +75,12 @@ function renderWith(fields: Parameters<typeof fakeQueryResult<Sessions>>[0]): {
   }
 }
 
+/** Started and never finished, so with no `completedAt`. */
+function unfinished(id: string): SessionRecord {
+  const { completedAt: _never, ...session } = finished(id, 0)
+  return { ...session, status: "active" }
+}
+
 describe("Practice's study card", () => {
   it("says the sessions could not be read, and retries, rather than offering Start", () => {
     renderWith({ data: undefined, isError: true, error: new Error("offline") })
@@ -143,7 +149,7 @@ describe("Practice's study card", () => {
   })
 
   it("offers Pick up for a session stopped within the window", () => {
-    const open = { ...finished("Open", 0), status: "active" as const }
+    const open = unfinished("Open")
     seedStop(stopRecord(5 * 60_000, { sessionId: "Open" }))
     renderWith({ data: [open], isError: false })
 
@@ -153,7 +159,7 @@ describe("Practice's study card", () => {
   })
 
   it("closes a stop past the window as it stood, dated when it stopped", () => {
-    const open = { ...finished("Open", 0), status: "active" as const }
+    const open = unfinished("Open")
     const stop = seedStop(
       stopRecord(PICK_UP_MS + 60_000, { sessionId: "Open" })
     )
@@ -169,6 +175,18 @@ describe("Practice's study card", () => {
     })
     expect(latestStop("Open")?.outcome).toBe("lapsed")
   })
+
+  it.each(["open", "done", "lapsed"] as const)(
+    "leaves a session finished since its stop, then set back to paused, open: the old stop %s",
+    (outcome) => {
+      seedStop(stopRecord(PICK_UP_MS + 60_000, { sessionId: "Back", outcome }))
+      const back = { ...finished("Back", 0), status: "paused" as const }
+      renderWith({ data: [back], isError: false })
+      expect(updateSession).not.toHaveBeenCalled()
+      expect(screen.queryByText(/Stopped at/)).toBeNull()
+      expect(screen.queryByText(/Pick up/)).toBeNull()
+    }
+  )
 
   it("asks about the session finished last, not the one listed first", () => {
     seedStop(stopRecord(0, { sessionId: "Late", outcome: "done" }))

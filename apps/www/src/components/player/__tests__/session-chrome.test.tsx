@@ -81,14 +81,16 @@ function withProviders(node: ReactNode): JSX.Element {
   )
 }
 
-const mount = (): ReturnType<typeof render> =>
+const mount = (
+  onGotToGo: (() => void) | null = gotToGo
+): ReturnType<typeof render> =>
   render(
     withProviders(
       <SessionChrome
         sessionId="s1"
         scenes={[]}
         onPlay={vi.fn()}
-        onGotToGo={gotToGo}
+        onGotToGo={onGotToGo}
         holdSession={holdSession}
       />
     )
@@ -127,6 +129,14 @@ afterEach(() => {
 })
 
 describe("SessionChrome", () => {
+  it("offers no way to keep a stop on a finished session played again (C2823)", () => {
+    mount(null)
+    expect(screen.queryByRole("button", { name: /got to go/i })).toBeNull()
+    expect(
+      screen.getByRole("button", { name: /session controls/i })
+    ).toBeDefined()
+  })
+
   it("costs one icon and the way out at rest — no resident transport band", () => {
     mount()
 

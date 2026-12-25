@@ -6,6 +6,7 @@
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { isRecord, openRecord, writeRecord } from "@some-ui/core-utils"
 import { reportNotKept } from "@some-ui/intent-kit"
+import type { TakeKept } from "@some-ui/voice-capture"
 
 import type { KeptBite } from "./bite"
 import type { ModeId } from "./modes"
@@ -25,6 +26,8 @@ export type StoredBite = KeptBite & {
    * way, whatever the clock.
    */
   readonly wentAt?: number
+  /** When what it was about was last said again, so the later of two copies is known. */
+  readonly amendedAt?: number
 }
 
 /** What became of an answer: noted, or too late, the bite already on its way. */
@@ -143,6 +146,22 @@ export const NO_BITES: ReadonlySet<string> = new Set()
 export const NONE_DONE_WAITING: DoneWaitingPort = {
   getSnapshot: () => NO_BITES,
   subscribe: () => (): void => undefined,
+}
+
+/** Where a bite is kept: what home's word makes of it, and whether its sound is on this phone. */
+export type BiteKept = {
+  readonly kept: TakeKept
+  /** Null while its store hasn't read whether it is. */
+  readonly here: boolean | null
+}
+
+/**
+ * Where each bite is kept, as home's word reaches this phone and as its store
+ * has its sound (#4348). The snapshot is a new function each time one moves.
+ */
+export type BitesKeptPort = {
+  getSnapshot: () => (id: string) => BiteKept
+  subscribe: (listener: () => void) => () => void
 }
 
 export type OutboxPort = {

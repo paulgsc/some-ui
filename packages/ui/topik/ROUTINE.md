@@ -3,7 +3,7 @@
 A scheduled task runs this every morning at 09:00 Pacific, in a fresh session
 with the GitHub MCP tools, the mailbox (2a) and a checkout of
 `paulgsc/some-ui`, and with the Google Drive connector when it has one. It
-answers the study reflections the owner writes on their phone and the drama
+answers the study reflections the owner writes or says on their phone and the drama
 prompts they ask for there, which home keeps and hands it through the Jobs
 mailbox, and those the owner shared from their phone into Google Drive before.
 For each study reflection: a scene of word sets, one to read aloud and one for
@@ -51,7 +51,8 @@ do:
   whose folder an earlier run wrote and whose mailbox put failed. Their decks
   are read for word ids (step 4), and one that holds both files answers the
   reflection its folder names, as step 3 says: when home's index stands, only
-  under the group's `base`, never under an earlier one. A run without Drive
+  under the group's `base`, never under an earlier one, or, for a group with
+  nothing written, under the base of a file the phone shared. A run without Drive
   can't read them, so it may answer a reflection one of them already
   answers, and a word id it writes may already mean another word in one of
   them: it says so in the summary.
@@ -181,7 +182,18 @@ Each transcript is a file in the mailbox's `transcript` folder,
 `transcript-<note>-<n>.json`, holding
 `{"schema":"some-ui.voice-transcript/1","note","of","ref","at","text","language","model","heardAt"}`:
 `note` is the phone's id for the note, and `language` is Whisper's code (`en`
-or `ko`).
+or `ko`). **One with an empty `text`** is home's answer for a note it found
+silent or never heard (its `verdict`'s `kind` is `nothing_said` or `failed`):
+that note has nothing to read and never holds its reflection or prompt back.
+While another of its notes hasn't been heard, that one makes it wait, as
+below; once none does, answer it from what it says in writing and in the
+notes home did hear, never from a guess at what was said, and say in the
+summary that home couldn't hear it. One with nothing
+written either is **nothing to go on**, below. Home files its older silent notes many at a time, so one run may find many
+reflections and prompts free to answer at once: the limits of steps 3 and 7
+hold, and the rest wait for later runs. Count such a note in none
+of `voice`'s numbers: the phone says of a `missed` note that home never got
+it, and home has this one, under Takes, "Needs your attention".
 
 Once per run, list the folder, live and archived, as 2a says. Then:
 
@@ -192,7 +204,9 @@ Once per run, list the folder, live and archived, as 2a says. Then:
   For a session read from the mailbox (step 3), its spoken reflections are
   the live transcripts whose body has `"of": "reflection"` and whose `ref` is
   the session's id, one note per distinct `note` (the highest `<n>` of each),
-  in the order of their `at`.
+  in the order of their `at`. A session may have only these, and nothing
+  written: it is a reflection as much as any other, and home's index lists it
+  (step 3, RB2).
 - **A drama prompt's scene notes** are named by its `Scene, spoken` line, in
   the order they were said (`drama-<stamp>.voice-<n>.<ext>`, in the order of
   `<n>`). The prompt names each one's id in a line under its agent note,
@@ -225,16 +239,20 @@ from the mailbox has its notes in the index (step 3's `reflections`, step 7's
 `prompts`): its `notes`, each the phone's `note` id (and, for a prompt, the
 voice `file` its `notes` line names) and its newest `transcript` (`name` and
 `sha256`, or `null` while home hasn't heard it), and its `voice`. Its
-`voice.state` is `heard` (every note has a transcript, or it has none),
+`voice.state` is `heard` (every note has a transcript, or it has
+none; a transcript may be an empty one, so read each before you answer, and
+answer as above when it is),
 `waiting` (one hasn't, and its two days, from `voice.since` to `voice.until`,
 aren't over: it waits, as below) or `missed` (they are over: answer it from
-what it says in writing, as below). Don't list the `transcript` folder or work
-out the wait for these: fetch each transcript by that name as "Each transcript
+what it says in writing, if anything, and in the notes home did hear, as below). Don't list the `transcript` folder or work
+out the wait for these, but for a group a Drive reflection file holds part of
+go by the `transcript` of the notes no file holds (step 3): fetch each transcript by that name as "Each transcript
 you use" says, and check its bytes against that `sha256` as well. A missing
 one is asked back as "Archived" says, and then it waits. A reflection or
 prompt read from Drive keeps the rules above.
 
-A note home hasn't heard is one with no transcript to use (for an older drama
+A note home hasn't heard is one with no transcript at all to use (an empty one
+is an answer, above; for an older drama
 prompt, fewer distinct notes than voice files beside it), including one asked
 back this run. Its reflection or prompt waits, so what was said is read once
 home has heard it: don't answer it this run, and skip it in step 3 or 7 so it
@@ -246,13 +264,28 @@ scene notes too, before the prompt is shared), and from a phone that isn't
 paired not until it is. So once its voice file
 (or, without one, the reflection's file) has been in Drive for two days, or,
 for a reflection or prompt read from the mailbox, its file has been there for
-two days (its `putAt`; a reflection group's newest), and
+two days (its `putAt`; a reflection group's newest; for a group with nothing
+written, the index's `voice` says when, counted from when home took its newest
+note), and
 nothing is coming back for it (this run asked none back for it, and
 `GET "$JOBS_MAILBOX_URL/v1/transcript/wanted"` lists no open ask for it: a
 note with an id by its transcript's name, and for an older drama prompt any
-open ask), stop waiting: answer the reflection or prompt from what it says in writing, and
-count it in `voice.missed`. For a prompt with nothing written
-but its notes, write the drama its request block describes.
+open ask), stop waiting: answer the reflection or prompt from what it says in writing, if
+anything, and in the notes home did hear, and
+count it in `voice.missed`.
+
+**Nothing to go on.** When home heard none of its notes, by an empty `text`
+or because its two days are over, and nothing is written beside them:
+
+- a drama prompt still asks for something: write the drama its request block
+  describes;
+- a reflection is left. Write no scene for it, and let it use up none of step
+  3's limit. A reflection file in Drive can be one. A mailbox group
+  has something written, or, when home's index lists it with nothing written,
+  words home heard in one of its notes, so
+  it is one only if you read its notes and find no words after all. Count it in none of the run record's
+  numbers (step 12: not `found`, `voice` or `spoken`), don't call the run `partly`
+  for it or name it in `problems`, and name it in the summary.
 
 If the transcript listing isn't the object 2a describes, every voice note
 waits, whatever its age, and `voice.unread` is `true`; those notes count in
@@ -324,39 +357,66 @@ Voice notes never go to the mailbox from this run.
    next run, since more of that session may be on its way; a reflection
    written on the same day after its group was answered is not answered
    again (say so in the summary). Its spoken reflections ("Voice notes",
-   above) belong to it when their transcript's `at` falls on the same day.
+   above) belong to it when their transcript's `at` falls on the same day,
+   less any whose `note` a Drive reflection file holds: those belong to that
+   file.
+   A session with only spoken ones that day makes no group here: only home's
+   index tells which of its notes the owner has set aside, which home hasn't
+   heard and which have left the mailbox, so it waits for a run on which the
+   index stands (RB2; step 12's `spoken`).
    The routine cannot ask an archived reflection back, so a group whose
    reflections have left the listing waits no more and is not counted.
 
    **When home's index stands (2b)**, the mailbox's side of this step is its
-   `reflections`: each group of written reflections no scene home holds
-   answers, newest first, with its `base`, `session`, `day`, the names of its
-   reflections in the order they were written, `newestAt`, and `settled`
+   `reflections`: each group of reflections, written, spoken or both, that no
+   scene home holds answers, newest first, with its `base`, `session`, `day`,
+   the names of its written
+   reflections in the order they were written, its `notes`, `newestAt` (its
+   newest of either kind), and `settled`
    (`false` while its newest is under two hours old: it waits for the next
-   run). Don't list the `reflection` folder or group the reflections
+   run). A group whose `reflections` is `[]` has nothing written and is
+   answered from its `notes` alone; it is never one to skip for that (RB2). Don't
+   list the `reflection` folder or group the reflections
    yourself: fetch each named one as above. Home has already applied the
-   earlier-base rule above to the scenes it holds, and each group's `base` is
+   earlier-base rule to the scenes it holds (the one above for a group with
+   anything written, its own for the rest), and each group's `base` is
    the session's last 8; don't run `scripts/base.mjs` for these groups. The
    index lists only the groups no scene home holds answers, so the run can't
    count a day's other groups or tell whether an earlier base is shared. A
    group of the index is answered only by a scene folder only Drive holds: one
    whose base in 2b's `lacking` is the group's `base` and that holds both
-   files, as above. One that carries the group's `base` and holds one file
+   files, as above; or, for a group whose `reflections` is `[]`, one that
+   holds both files, whose base there ends in the same `_` and last 8 as
+   the group's `base` and has no `_reflection_` in it (the base of a file the
+   phone shared to Drive, `<day>_<session name>_<last 8>`), and which was
+   made (its folder's created time) after the group's `newestAt`: one made
+   before can't hold what was said since. One that carries the group's `base` and holds one file
    only is finished as step 4's last paragraph says. A scene in `lacking`
    under an earlier base (`<day>_reflection_` and a session's first 8,
    `<day>_reflection_session-` for most) answers no group of the index,
    whichever session it seems to match, and is never finished for one:
    matched by eye, one old scene could hide a second session's reflection. A
    group such a scene did answer is then answered again, with a second scene
-   (RB1's Tolerance). A group whose reflections a Drive reflection file holds
-   belongs to that file, as above.
+   (RB1's Tolerance). Each of a group's reflections that a Drive
+   reflection file holds as an entry (a written one by its `reflection`, a note
+   by its `note`) belongs to that file and is answered with it, as above. A
+   group whose every one is held so is no group to answer apart. One with any
+   that no file holds, such as a note said after the session was shared, is
+   answered from those alone, under its own `base`, and waits only on those of
+   its notes. Answer a group with nothing written before any file its session has
+   in Drive (one whose base ends in the same `_` and last 8), whatever the day
+   of either: while it isn't answered, for whatever reason, leave that file
+   unanswered too, since the file's scene would be newer than the note and home
+   would take the group as answered by it. One with nothing to go on, or
+   whose every note a file holds, holds no file back. And a scene in `lacking` under a shared file's base doesn't
+   answer a group when that file can be read and lacks one of its notes.
 
    Take the unanswered ones, from the mailbox and from Drive together,
    newest first, skipping any that wait on a voice note ("Voice notes"), at
    most three this run. If there are none, go to part B.
 
 4. For each: read the reflection (a Drive file's JSON, or a mailbox group's
-   typed lines in the order of their `at`) and what home heard in each of its
+   typed lines, if it has any, in the order of their `at`) and what home heard in each of its
    voice notes ("Voice notes" above; one home hasn't heard makes the reflection
    wait). Do part C for it now, before you write anything,
    then choose its context and write the pair, both following the deck prompt
@@ -583,7 +643,7 @@ answered.
 D1. List the mailbox's `opened` folder as 2a says (live items only), then read
 the newest file (the highest `seq`) with `GET "$JOBS_MAILBOX_URL/v1/opened/items/<name>"`:
 `{"schema":"some-ui.routine-opened/1","opened":["scene/<name>","drama/<name>",...],"at":...}`.
-These are the lessons the phone had opened when home filed it.
+These are the lessons of the last 30 days any of the learner's phones had opened when home filed it.
 
 D2. List the mailbox's `scene` and `drama` folders (live items, paged as 2a
 says). A lesson is unopened when it was put in the last 30 days (its `putAt`)
@@ -652,17 +712,25 @@ carries is answered with that issue. Last,
 list the `feedback` folder's live items the same way, fetch each
 `feedback-<note>.json` once, and save their bodies as one JSON list in a
 third (the feedback file); if that listing is refused, save `[]` and say in
-the summary that the notes on episodes wait for the next run. Then list the
+the summary that the notes on episodes wait for the next run. Some notes were
+heard, but their words left the mailbox after 30 days: `take` names one with no
+live transcript and an archived one. Only when `paulgsc/some-ui`'s list of
+filed issues was read in full, and only for a note with a place no issue there
+carries (`render pending` would give it an item), ask that transcript back by
+its name, as "Archived" under "Voice notes" says, leave the note out of the
+feedback file, and say in the summary that it waits for the next run: it would
+otherwise be filed as one home couldn't hear. Never ask one back for a note
+already filed everywhere it goes: a note stays in the mailbox longer than its
+words do (90 days, paulgsc/server#1713), and they needn't come back. Then list the
 `pickup` folder's live items, fetch each `pickup-<note>-<seq>.json` once, and
 save their bodies as one JSON list in a fourth (the pickups file); and list the
 `picked` folder's live items and save just their names as one JSON list in a
 fifth (the picked file). If either listing is refused, save `[]` for both and
 say in the summary that the takes ready for pickup wait for the next run. When either repository's list of filed issues was refused, save `[]` for the pickups and picked files too, so no take is filed or answered this run: a take is filed once across both repositories, and a list that is missing could file it twice. If a repository's list is refused, file nothing in that
 repository this run and say so in the summary: a take whose issue the list
-didn't show would be filed twice. A take whose transcript, or a note whose
-file, home archived before any run filed it (the mailbox archives after 30
-days) is not asked back and is never filed; a daily run reaches every one
-well before then.
+didn't show would be filed twice. An ask's take whose transcript, or a note whose
+file, home archived before any run filed it (after 30 days, and 90) is not
+asked back and is never filed; a daily run reaches every one well before then.
 
 E2. From the repo root, run
 
@@ -675,6 +743,8 @@ transcript, note (`in: "feedback"`) or take ready for pickup (`in: "pickup"`)
 that didn't read, by its place in its
 list, and why; and `waiting`, the notes held back because home hasn't heard
 their spoken note yet (each waits two days at most, then is filed saying so);
+`unheard`, the answers to an ask home heard nothing in, by note, which are
+never filed as answers (the recording is under Takes, "Needs your attention");
 `answers`, the answers to put back for takes ready for pickup that an issue
 already carries (E5); and `unanswered`, such takes whose issue the filed list
 didn't say where to find, which wait for the next run. Each item names its `kind`, the `repo` it concerns, its `note`
@@ -811,6 +881,7 @@ its line and answers it again.
   ],
   "problems": ["<one plain sentence per thing you could not do>"],
   "voice": { "waiting": 0, "missed": 0, "unread": false },
+  "spoken": { "answered": 0, "left": 0 },
   "nextBy": "<tomorrow 10:00 America/Los_Angeles, as ISO-8601 UTC>"
 }
 ```
@@ -833,10 +904,23 @@ its line and answers it again.
   states in its own words and with its own mark.
 - `voice`: what became of the voice notes in what you found ("Voice notes"):
   `waiting`, how many reflections and drama requests wait for home to hear
-  one; `missed`, how many you answered without one home never heard; and
+  one; `missed`, how many you answered without one home never heard (not one it
+  answered with an empty `text`); and
   `unread`, whether the transcript listing couldn't be read. Write it on
   every run, zeros and `false` included, so a run that says nothing of them
-  is never mistaken for one where all was heard.
+  is never mistaken for one that didn't look. A note home answered with an
+  empty `text` is in none of the three, so zeros don't say all was heard.
+- `spoken`: of the groups home's index lists that you count in `found`, those
+  whose `reflections` is `[]` (RB2; a file in Drive isn't one, whatever it
+  holds):
+  `answered`, how many you put a scene for this run; `left`, how many you
+  didn't, for whatever reason: the limit, a note not heard yet, an ask for its
+  words, a failure. Write it on every run, zeros included, so one that passes
+  them over again shows. Leave `spoken` out only when home's index didn't
+  stand, since you couldn't tell then, and put last in `problems` "Home hadn't
+  caught up, so any session you only spoke about waits for the next run." The
+  run isn't `partly` for that alone; with nothing added, the phone says the
+  first of `problems` beside the mark, so that sentence when it is the only one.
 - `nextBy`: compute it with `node` (`Intl` knows daylight saving), not by hand.
 
 Put it as
@@ -846,7 +930,8 @@ and is not retried.
 
 ## Summary
 
-13. End with a short summary: which reflections you answered, and for each its
+13. End with a short summary: which reflections you answered (saying which had
+    nothing written), and for each its
     scene's title, genre, premise, level and `from`, with the checker's
     second line for each deck; the issues you filed (number, title), the
     existing ones you matched, any feedback you did not file and why; which
@@ -860,10 +945,11 @@ and is not retried.
     its answer was put), each of `answers` put (its name and issue), the items
     left for the next run, the `unanswered`
     takes,
-    the notes `waiting` for their spoken note to be heard, and each `passed`
+    the notes `waiting` for their spoken note to be heard, the `unheard`
+    answers to an ask, and each `passed`
     transcript, note or take, never what home heard in a Studio take; for each other voice note, its
-    transcript's name and `text`, or that
-    home hasn't heard it; Drive (whether this session had it, each copy made
+    transcript's name and `text`, that home couldn't hear it (an empty
+    `text`), or that home hasn't heard it; Drive (whether this session had it, each copy made
     or failed, each reflection, prompt or scene read from it because only
     Drive holds it, or, without it, what that left undone); and anything you
     skipped and why. If nothing was new anywhere, say so in
@@ -885,14 +971,17 @@ part no test can see.
 - _Claim:_ step 3 has the run take every group's base from
   `scripts/base.mjs`, or, when home's index stands, from the index's
   `reflections` with only a scene carrying a group's `base` (none under an
-  earlier base) in 2b's `lacking` answering it, and `scripts/base.mjs` prints
+  earlier base) in 2b's `lacking` answering it, or, for a group with nothing
+  written, one under a Drive file's base for its session, and `scripts/base.mjs` prints
   `groupBases(readGroups(<the file>))` of the module it loads,
   `src/lib/topik/reflection-base/index.ts`, or says that the groups don't
   read.
 - _Falsified by_ a hunk in this file's step 3 that has the run work out a base
   any other way, or that drops or changes the earlier-base clause; a hunk in
   step 3's "When home's index stands (2b)" passage that has a scene in
-  `lacking` answer an index group under any base but the group's `base`, or
+  `lacking` answer an index group under any base but the group's `base` (or,
+  for one whose `reflections` is `[]`, a base with no `_reflection_` that ends
+  in the same last 8), or
   that drops or changes the sentence saying an earlier-base scene there
   answers none; a hunk that changes which bases `lacking` holds (`baseOf` or
   `reflectionsIndexStands` in `src/lib/topik/home-index/index.ts`, or
@@ -912,8 +1001,53 @@ part no test can see.
   left the listing, when one of them was answered under the earlier base, is
   taken as answered by that scene. Earlier-base scenes are written only by runs
   from HF3 (#2396, 2026-10-31) until RB1 reached main, and a reflection leaves
-  the listing only once home archives it, at least 30 days on, so such a group
-  would have to arrive more than a month late. And when home's index stands, a
+  the listing only once home archives it, at least 30 days on, so such a
+  written group
+  would have to arrive more than a month late. One with nothing written is
+  matched to them by home alone, and only one from that span could be hidden. And when home's index stands, a
   group an earlier-base scene only Drive holds answers is answered again, with
   a second scene: such a scene is one an earlier run wrote in that span whose
   mailbox put failed, and its reflections must still be in the listing.
+
+**RB2: a session reflected on in either way is a reflection to answer.**
+
+Until #4415 a session with nothing written made no group, here or in home's
+index, so what the owner only said was never answered and no record said so.
+Which groups the index lists is held by the tests of paulgsc/server's
+`mailbox::index::reflections`. What follows is the part no test can see.
+
+- _Claim:_ when home's index stands, step 3 has the run take every group it
+  lists, whether its reflections are written, spoken or both, as one to answer,
+  unless a scene folder only Drive holds answers it or Drive reflection files
+  hold all of it, as step 3 says (when they hold part, from the rest); "Voice notes" has it answer one from its writing, if any, and
+  every note home did hear; and step 12 has it say in `spoken` how many of
+  the listed ones with nothing written it answered and left, but for one it
+  read and found to be nothing to go on. When the index doesn't stand, the run
+  answers no session of the mailbox's with nothing written, leaves `spoken`
+  out, and says in `problems` that any such session waits.
+- _Family:_ what the group holds (written, spoken, both) × whether home's index
+  stands × what home heard in each note (words, nothing, not heard yet, words
+  archived) × what already answers it (a scene home holds, a Drive scene under
+  its `base` or a shared file's, a Drive reflection file that holds all of it
+  or part, nothing).
+- _Falsified by_ a hunk in this file that adds, drops or changes a reason for
+  the run to skip, leave out or not count a group the index lists, or what
+  answers one, without this claim following it; one that has it answer a group
+  from its written side alone while home heard one of its notes; one that drops
+  or changes `spoken` in step 12, when it may be left out or what `problems`
+  says then; or one that has a run on which the index doesn't stand answer a
+  session of the mailbox's with nothing written.
+- _Scope:_ this file's "Voice notes" and steps 3, 4 and 12. Outside it: which
+  groups the index lists, and what of home's answers them, is paulgsc/server's
+  `waiting_groups`, which no hunk here can show.
+- _Why not enforced:_ the run follows this file by hand, and only a reader can
+  say what its steps have it leave out.
+- _Tolerance:_ a session with nothing written waits for as long as home's
+  index doesn't stand. A note said after its group was answered isn't answered,
+  as a written one isn't. Nor is one said after its session was shared to
+  Drive and before a scene answered the shared file, when that scene was
+  written before this rule or by a run that couldn't see the note: that scene
+  is the newer, so home takes the group as answered though it never held the
+  note.
+  A home whose index still lists only groups with
+  something written gives a run no other, and its `spoken` then says zeros.

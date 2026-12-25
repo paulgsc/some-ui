@@ -39,20 +39,22 @@ const ShareStudio = ({
   project,
   onArrived,
 }: Parameters<StudioShare>[0]): JSX.Element => {
-  const share = useShareIntent((shared: Project, wait) =>
-    shareStudio(
+  const [missing, setMissing] = useState(NONE_MISSING)
+  const without = missingSaid(missing)
+  const share = useShareIntent((shared: Project, wait) => {
+    // What the last copy went without is not said of this one.
+    setMissing(NONE_MISSING)
+    return shareStudio(
       (exportedAt, timeZone) =>
         studioFiles(phoneProjectStore(), shared, exportedAt, timeZone),
       WORDS.share.title,
       undefined,
-      wait
+      wait,
+      setMissing
     )
-  )
+  })
   const { ask, sheet } = useConfirmSheet()
-  const [missing, setMissing] = useState(NONE_MISSING)
-  const without = missingSaid(missing)
-  useIntentEffect(share, ({ outcome, sent, missing: left }) => {
-    setMissing(left)
+  useIntentEffect(share, ({ outcome, sent }) => {
     if (outcome !== "shared" || sent.length === 0) return
     ask({
       title: WORDS.share.arrivedTitle,

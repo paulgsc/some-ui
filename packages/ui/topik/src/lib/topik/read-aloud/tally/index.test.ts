@@ -155,14 +155,19 @@ describe("the sentence tally (Rem. 7.5)", () => {
     expect(storedTally(emptyTally())).toBeNull()
   })
 
-  it("keeps a row a clock set back wrote, with its last date before its first", () => {
-    const set = noteShown(noteShown(emptyTally(), "cafe", WED), "cafe", MON)
-    expect(rowOf(set, "cafe")).toMatchObject({ first: WED, last: MON })
-    expect(readTally(JSON.parse(JSON.stringify(storedTally(set))))).toEqual({
-      value: set,
+  it("keeps the latest date a clock set back would move, and reads a row an older build let it move", () => {
+    const set = noteShown(noteShown({}, "cafe", WED), "cafe", MON)
+    expect(rowOf(set, "cafe")).toEqual({
+      first: WED,
+      last: WED,
+      shown: 2,
+      read: 0,
+    })
+    const older = { cafe: { first: WED, last: MON, shown: 2, read: 1 } }
+    expect(readTally({ version: 1, rows: older })).toEqual({
+      value: older,
       whole: true,
     })
-    expect(tallySince(set)).toBe(WED)
   })
 
   describe("parsed, not trusted", () => {

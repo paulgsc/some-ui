@@ -7,10 +7,11 @@
  * (`intakeSet`, or `intakeTree` here, so a drama the phone could not play
  * is never listed).
  *
- * Which files were opened is kept on the device (`createOpenedStore`), by
- * folder and name, so the list can say so; an opened file stays listed,
- * since home's list is the only way back to it. The record only grows: a
- * few names a day.
+ * Which files this phone opened is kept on it (`createOpenedStore`), by
+ * folder and name, and which any of the learner's phones opened comes with
+ * home's answer (C2860, `adapter/routine-runs`' `opened`), so the list can
+ * say so of either; an opened file stays listed, since home's list is the
+ * only way back to it. The record only grows: a few names a day.
  *
  * Home's answer is not kept on the device (KH6, #2106, C2509): the host
  * holds the last one in memory under its pairing, and a scene's sets join
@@ -21,7 +22,8 @@
  * go (the owner, C2510: "yes, retire both, home keeps everything").
  */
 
-import { localStorageOrNull } from "@some-ui/core-utils"
+import type { KeyedStorage } from "@some-ui/core-utils"
+import { localStorageOrNull, writeText } from "@some-ui/core-utils"
 import {
   reportFailure,
   reportNotKept,
@@ -213,7 +215,7 @@ type NamesStore = {
 /** A failed read is none; a failed write is `refused`'s, and missed next time. */
 function createNamesStore(
   key: string,
-  storage: Pick<Storage, "getItem" | "setItem"> | null,
+  storage: KeyedStorage | null,
   refused: () => void
 ): NamesStore {
   const read = (): Set<string> => {
@@ -233,13 +235,8 @@ function createNamesStore(
       const fresh = more.filter((name) => !names.has(name))
       if (fresh.length === 0) return
       names = new Set([...names, ...fresh])
-      try {
-        if (storage === null) throw new Error("no storage")
-        storage.setItem(key, JSON.stringify({ version: 1, names: [...names] }))
-      } catch {
-        // Quota, privacy mode, no storage.
-        refused()
-      }
+      const text = JSON.stringify({ version: 1, names: [...names] })
+      if (!writeText(storage, key, text)) refused()
     },
   }
 }
@@ -252,7 +249,7 @@ export type OpenedStore = {
 
 /** The names opened on this device: the list says which (a record). */
 export function createOpenedStore(
-  storage: Pick<Storage, "getItem" | "setItem"> | null = localStorageOrNull()
+  storage: KeyedStorage | null = localStorageOrNull()
 ): OpenedStore {
   const store = createNamesStore(ROUTINE_OPENED_KEY, storage, () =>
     reportNotKept("opened")
@@ -278,7 +275,7 @@ export type ArrivedStore = {
  * left. A few names a day.
  */
 export function createArrivedStore(
-  storage: Pick<Storage, "getItem" | "setItem"> | null = localStorageOrNull()
+  storage: KeyedStorage | null = localStorageOrNull()
 ): ArrivedStore {
   const store = createNamesStore(ROUTINE_ARRIVED_KEY, storage, () =>
     // Nobody opened anything (C2509): logged, and it comes in again.

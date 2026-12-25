@@ -7,7 +7,7 @@
  * button that adds one.
  *
  * Pairing shows a one-time code and the address to type with it on the
- * phone; the phone itself sends nothing until it is tapped there (LA8).
+ * phone, where the pairing is finished with a tap (LA22).
  * Below it, the phones paired with this account, each with Rename and Sign
  * out (`./account-phones`, SIGNIN7). What it says of the phone is
  * `lib/auth/phone-pairing-words`', in the phone's own page names.
@@ -92,7 +92,7 @@ export const AccountSection = (): JSX.Element => {
   })
   const pairing =
     pairIntent.state.status === "succeeded" ? pairIntent.state.value : null
-  // The phone pairs over https only (LA8): a code it could not use is not
+  // The phone pairs over https only (LA22): a code it could not use is not
   // offered.
   const pairAt = absoluteFileHostBase()
   const pairable = pairAt?.startsWith("https:") ?? false

@@ -1,3 +1,7 @@
-import { defineConfig, maishatuRecommended } from "@some-ui/eslint-kit"
+import {
+  defineConfig,
+  keptRecordConfig,
+  maishatuRecommended,
+} from "@some-ui/eslint-kit"
 
-export default defineConfig(maishatuRecommended)
+export default defineConfig(maishatuRecommended, keptRecordConfig)

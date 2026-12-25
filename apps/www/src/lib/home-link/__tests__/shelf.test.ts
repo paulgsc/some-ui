@@ -11,9 +11,9 @@ import { SyncStoppedError } from "@/lib/device-backend/home-sync"
 import { emptyReport, sendKept } from "@/lib/home-link/shelf"
 
 const KEPT = [
-  { activity: "topik", key: "a", body: '{ "a": 1 }' },
-  { activity: "topik", key: "b", body: "[1]" },
-  { activity: "leetype", key: "d", body: "{}" },
+  { activity: "topik", key: "a", body: '{ "a": 1 }', savedAt: "t" },
+  { activity: "topik", key: "b", body: "[1]", savedAt: "t" },
+  { activity: "leetype", key: "d", body: "{}", savedAt: "t" },
 ]
 
 function home(answers: Array<HomeAnswer | Error>): {

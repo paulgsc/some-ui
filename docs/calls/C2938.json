@@ -1,0 +1,21 @@
+{
+  "id": "C2938",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/episode-feedback/home-notes.ts",
+    "some-ui:apps/www/src/components/studio/episode-feedback.tsx"
+  ],
+  "chose": "How a note left on an episode shows on the other phone (#4269, the first two-phone proof of C2922). Studio's Feedback page, and the count under an episode's video, show home's notes from every phone with this phone's that home doesn't list yet beside them, each once, and a small copy of home's last answer shows them away from home. A note doesn't say which phone it was left on. What was said with one left on the other phone isn't played here: the line says it was said, as it does for this phone's own. With no note known yet, the page says it is looking on home rather than that there are none, until home has answered.",
+  "options": [
+    "Every phone's notes in one list, with no word on which phone (chosen)",
+    "The other phone's in a list of their own, or marked as its",
+    "This phone's alone, as before, saying when home stored each"
+  ],
+  "gray": "The owner asked that both phones show the same thing. They didn't say whether a note should name its phone, or what a spoken note offers where its recording isn't on the phone.",
+  "undo": "Record a call that moves this one; have the page read lib/episode-feedback's own notes alone and drop home-notes.",
+  "refs": [
+    "#4269",
+    "#4277"
+  ]
+}

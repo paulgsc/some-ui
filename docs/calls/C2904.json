@@ -1,0 +1,21 @@
+{
+  "id": "C2904",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/reconcile/prune.rs",
+    "server:apps/servers/file_host/docs/game-feed.md"
+  ],
+  "chose": "The margins of what a prune of the saved ESPN answers keeps: the last 7 days, 5 minutes either side of a bite in a known game, 8 hours either side of any other, and each day's first and last scoreboard. These are only the margins: it also keeps each game's newest summary, and its newest when it last gained a play, the newest scoreboard before each bite's window, and that game's newest summary before a 5-minute one, every summary of a game whose bites are not settled, every scoreboard too where a bite does not read, and every season and refusal. game-feed.md has the whole rule.",
+  "options": [
+    "these margins (chosen)",
+    "only the answers a bite home holds reads today, with no margin",
+    "keep whole games with a bite in them"
+  ],
+  "gray": "The margins decide what of the owner's 18 GB would go. Before anything does, the owner sees how much would go and stay, by kind and by game.",
+  "undo": "Change RECENT or AROUND in prune.rs, or give prune.rs its own span in place of the feed's POST_GRACE, before the owner approves a list; what has been deleted does not come back.",
+  "refs": [
+    "server#1668",
+    "server#1683"
+  ]
+}

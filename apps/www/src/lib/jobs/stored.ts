@@ -232,6 +232,29 @@ const NoticeOfKind = z.object({
   unoffered: z.boolean(),
 })
 
+/** A voice note as the record keeps it. */
+const VoiceNoteSchema = z.object({
+  id: z.string(),
+  mimeType: z.string(),
+  durationMs: z.number(),
+  owner: z.string(),
+  at: z.string().optional(),
+  standing: z.enum(["earlier", "set-aside"]).optional(),
+  setAsideAt: z.string().optional(),
+  filed: z.object({ ref: z.string(), at: z.string() }).optional(),
+})
+
+const VoiceEntrySchema = z.object({
+  item: VoiceNoteSchema,
+  supersedes: z.string().nullable(),
+})
+
+/** A note's entry as it was put beside its audio (KS1); null when unreadable. */
+export const readVoiceEntry = (
+  value: unknown
+): z.infer<typeof VoiceEntrySchema> | null =>
+  VoiceEntrySchema.safeParse(value).data ?? null
+
 const StoredSchema = z.object({
   v: z.literal(VERSION),
   digests: z.array(DigestSchema),
@@ -250,18 +273,7 @@ const StoredSchema = z.object({
         return read.success ? [{ name, file: read.data }] : []
       })
     ),
-  voice: z.array(
-    z.object({
-      id: z.string(),
-      mimeType: z.string(),
-      durationMs: z.number(),
-      owner: z.string(),
-      at: z.string().optional(),
-      standing: z.enum(["earlier", "set-aside"]).optional(),
-      setAsideAt: z.string().optional(),
-      filed: z.object({ ref: z.string(), at: z.string() }).optional(),
-    })
-  ),
+  voice: z.array(VoiceNoteSchema),
   // A record kept by the first Jobs build has no `home`: nothing there yet.
   // One kept before HF8 (#2182) carries a `kept` switch, which is dropped.
   home: z
@@ -270,6 +282,8 @@ const StoredSchema = z.object({
       refused: z.array(z.object({ id: z.string(), why: z.string() })),
       // A record kept before files went home has none.
       refusedFiles: z.array(z.string()).default([]),
+      // A record kept before #4311 names no version: its refusals go again.
+      refusedBy: z.string().nullable().default(null),
       // A record kept before the phone noted when home last answered has none.
       lookedAt: z.iso.datetime().nullable().default(null),
       // A record kept before the phone read the runs' records has none. Each
@@ -326,6 +340,7 @@ const StoredSchema = z.object({
       held: [],
       refused: [],
       refusedFiles: [],
+      refusedBy: null,
       lookedAt: null,
       runs: null,
       notice: NO_NOTICE,
@@ -339,6 +354,8 @@ const StoredSchema = z.object({
     }),
   // A record kept before shares noted where they began has none.
   carried: z.record(z.string(), z.number()).default({}),
+  // One kept before #4388 goes by when each file was filed.
+  untouched: z.record(z.string(), z.array(z.string())).default({}),
 })
 
 /**
@@ -384,6 +401,7 @@ const parseFor =
         voice,
         home,
         carried,
+        untouched,
       } = stored.data
       const listed = BriefCount.safeParse(json).data?.briefs.length ?? 0
       const unreadByAnother =
@@ -407,6 +425,7 @@ const parseFor =
         voice,
         home: reread,
         carried,
+        untouched,
       }
     } catch {
       return null

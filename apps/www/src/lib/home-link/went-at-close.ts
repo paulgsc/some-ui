@@ -16,7 +16,7 @@
  *   (`recordingLetGoAt`) has its audio let go here, its row left as it is,
  *   and is settled under the pairing the run goes under (HP1), never sent
  *   again under it. On any other answer it stays, held back for the launch
- *   (LA8); on none the run ends, as on any request home doesn't answer, and
+ *   (LA23); on none the run ends, as on any request home doesn't answer, and
  *   the next one tries it again.
  * - _Family:_ each way the phone can send such a take again (paired again
  *   with the same home; its record of what home holds restored from an older

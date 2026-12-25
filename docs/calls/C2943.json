@@ -1,0 +1,25 @@
+{
+  "id": "C2943",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    "server:infra/database-copy/copy.sh",
+    "server:infra/database-copy/restore.sh",
+    "server:docs/database-copy.md",
+    "server:docs/home-compute.md"
+  ],
+  "chose": "The second copy of the database never judges whether what comes belongs to the day's copy. It takes only what plainly goes on from it. Anything else closes that copy as it is and begins a new one, with hard links to the files the two share. At most 12 for one daily snapshot; then nothing more is copied until the next, and Slack is told after about 3 hours.",
+  "options": [
+    "never judge, only divide (chosen)",
+    "go on judging each file, and restore the copy as it was before to compare",
+    "judge only what server#1715 asked for, and leave damaged files as before"
+  ],
+  "gray": "Six reviews of the second option each found a case its judgement got wrong: a put-back it did not see, or something harmless or damaged taken for one. When the copy only divides, a wrong guess costs two restores and not a copy. It costs more restores on a day when Litestream writes the whole database again: at most 24 if none fails, one after another, some 400 GB written and read at 17 GB each; one that fails is tried up to three times, so 72.",
+  "undo": "Revert server#1733 whole: copy.sh, restore.sh, their test, the docs and the alerts' words, but keep what server#1727 (study sessions and their receipts) added to them, if it is in. Do it when the newest snapshot has no folder whose name ends in -02 or up. Otherwise the old version copies into the day's first folder, or nothing if a file there changed size, while its restore.sh takes the last, so until the next daily snapshot a restore must name the first. Older folders ending in -02 and up are then let go by the old rule, or set aside if they hold what the newest lacks or can't be restored; let go of none by hand before looking.",
+  "refs": [
+    "server#1715",
+    "server#1733",
+    "server#1302",
+    "#4193"
+  ]
+}

@@ -1,7 +1,7 @@
 /**
  * The Android app's Home page (Settings → Home, paulgsc/some-ui#2107): the
  * Home server block, where the phone is paired, signed out (SIGNIN3) and synced, and
- * where a finished session home holds is cleared from the phone (LA8,
+ * where a finished session home holds is cleared from the phone (LA23,
  * docs/learner-data-authority.md), each a tap that names where it goes.
  * Everything else the phone keeps goes to home on its own once paired
  * (LA15), and this page says what is kept where and what waits
@@ -30,6 +30,7 @@ import { homeLink, hostOf, useHomeLink } from "@/lib/home-link"
 import { addressOf, homeWebPage } from "@/lib/home-link/address"
 import type { ClearEnd } from "@/lib/home-link/clear"
 import { clearHeld, finishedOnPhone } from "@/lib/home-link/clear"
+import { seenHere } from "@/lib/home-link/first-run"
 import {
   HOME_ADDRESS_KEY,
   remember,
@@ -40,6 +41,7 @@ import {
   SIGN_OUT,
   signInView,
   UNPAIRED_NOTES,
+  lessonsLine,
 } from "@/lib/home-link/sign-in-words"
 import type { SyncResult } from "@/lib/home-link/sync"
 import { lastSync, syncLessonsFrom } from "@/lib/home-link/sync"
@@ -105,7 +107,7 @@ const StopButton = ({ stopping }: { stopping: boolean }): JSX.Element => (
 )
 
 /**
- * "Clear finished sessions home holds" in two presses (LA8): a count of the
+ * "Clear finished sessions home holds" in two presses (LA23): a count of the
  * finished sessions this phone holds, a confirm naming that count and the
  * host, then the one button that asks home about each and lets go of those
  * it holds exactly as the phone does (`lib/home-link/clear`). It sends
@@ -232,6 +234,8 @@ export const DeviceSection = (): JSX.Element => {
     say(result, openRoom === null ? null : (): void => openRoom("phoneStorage"))
   })
   const synced = lastSync()
+  const lessons =
+    link.kind === "unpaired" ? lessonsLine(note, seenHere()) : null
 
   return (
     <section className="space-y-4" aria-labelledby="home-heading">
@@ -331,6 +335,9 @@ export const DeviceSection = (): JSX.Element => {
                 {UNPAIRED_NOTES[note]}
               </Notice>
             ) : null}
+            {lessons === null ? null : (
+              <p className="text-muted-foreground text-xs">{lessons}</p>
+            )}
           </>
         )}
 

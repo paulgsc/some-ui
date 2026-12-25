@@ -23,7 +23,7 @@
 import { makesRoomFor } from "@some-ui/core-utils"
 import { SOUNDBITE_MIN_MS } from "@some-ui/soundbites/contract"
 import type {
-  BlobShelf,
+  TakeShelf,
   HomeHolds,
   MicOwner,
   NoRoom,
@@ -42,6 +42,8 @@ import {
   takeEndingSaid,
   takeKit,
 } from "@some-ui/voice-capture"
+
+import type { HeldEntry } from "@/lib/held-list"
 
 /** What a kit desk shows of its takes. */
 type KitTakeSnapshot = {
@@ -107,8 +109,8 @@ export type Take = {
   deletedAt?: number
   /**
    * True once home said it let its recording go: an interview take's, as its
-   * week closed (C560), or, for a launch, one it answered it has no sound for. Its row says so, and
-   * it plays from nowhere.
+   * week closed (C560). Its row says so, and it plays from nowhere. One home
+   * only answers it has no sound for says so by where it is kept (OHS1).
    */
   soundless?: true
 }
@@ -117,16 +119,15 @@ export type TakesPorts = {
   /** The screen recording, as each take's outcome names it (CK2). */
   screen: string
   startRecording: StartRecording
-  audio: BlobShelf
+  audio: TakeShelf
   /** The kept takes, newest first. */
   takes: {
     read: () => Array<Take>
-    /** Says whether the device stored it. */
-    add: (take: Take) => boolean
+    add: (take: Take) => void
     remove: (ids: ReadonlyArray<string>) => boolean
   }
-  /** A take whose audio is being written, and when done. */
-  saving: (id: string, inFlight: boolean) => void
+  /** A take whose audio is about to be written. */
+  saving: (id: string) => void
   now: () => number
   newId: () => string
   /** Whether home holds this take's audio, read back (`lib/home-link`). */
@@ -298,6 +299,7 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
       keep: (take, line, done) => {
         const id = ports.newId()
         const forItem = takingItem
+        const current = (): boolean => forItem === item
         const durationMs = Math.round(take.durationMs)
         if (noRoom() !== null) {
           done({ outcome: "full" })
@@ -317,29 +319,23 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
           done({ outcome: "failed" })
           return
         }
-        shelveTake(
-          ports,
+        const entered: Take = {
           id,
-          take,
-          () => {
-            const listed = ports.takes.add({
-              id,
-              line,
-              takenAt: ports.now(),
-              durationMs,
-              mimeType: take.mimeType,
-            })
-            if (listed) kept = { id, durationMs }
-            if (listed && forItem === item) last = kept
-            return listed
-          },
-          (outcome) =>
-            done(
-              outcome === "kept"
-                ? { outcome, id }
-                : { outcome: outcome === "full" ? "full" : "failed" }
-            )
-        )
+          line,
+          takenAt: ports.now(),
+          durationMs,
+          mimeType: take.mimeType,
+        }
+        const entry: HeldEntry<Take> = {
+          item: entered,
+          supersedes: null,
+        }
+        const list = (): void => {
+          ports.takes.add(entered)
+          kept = { id, durationMs }
+          if (current()) last = kept
+        }
+        shelveTake(ports, id, take, entry, list, done)
       },
     },
     { minMs: SOUNDBITE_MIN_MS, maxMs: limits.maxMs }

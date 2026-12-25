@@ -17,7 +17,8 @@ import {
  * `some-ui jobs/Decisions/` as `decisions-<day>.json`, with the voice notes
  * it names beside it. It is how the routine learns: what I took, what I
  * passed and why, how applying went, and what happened afterwards. The
- * routine cannot reach home, so this file is its only view of the record.
+ * routine cannot reach home, so its view of the record is these files and
+ * what home works out from them in its Jobs index (`./applications`).
  *
  * Append-only by convention: a later file never edits an earlier one. It
  * adds outcomes for earlier picks by fingerprint, withdraws an earlier

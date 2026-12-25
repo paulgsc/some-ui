@@ -17,6 +17,7 @@ const keptRecordConfig: Preset = [
             "Use localStorageOrNull or sessionStorageOrNull from @some-ui/core-utils, and openKept/writeKept to read and write a kept record.",
         },
       ],
+      "kept-record/no-raw-write": "error",
     },
   },
 ]

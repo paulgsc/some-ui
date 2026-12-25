@@ -3,15 +3,24 @@
  * ("How it's running"): every failure `reportFailure` reports, as the same
  * line the native log gets (`lib/native-log`), with when. `adb logcat` needs
  * a computer; this needs only the phone. Kept in the page's storage, on this
- * phone only, and sent nowhere.
+ * phone only: no line of it is sent anywhere.
  *
  * It keeps the newest `FAILURE_LOG_CAP` and lets older ones go
  * (`boundedList`; owner, 2026-10-30, `docs/discard-sites.md`): a diagnostic
  * trail, not the study record. Device build only; installed with the native
  * log (`device-backend/boot`).
+ *
+ * Beside the lines it counts every failure by its kind, from the
+ * first app version that counts them (`failureTally`): those counts alone, never a line, are
+ * what home is told of it (`lib/phone-running`, #4345).
  */
-import { isRecord } from "@some-ui/core-utils"
-import type { ForeignFailure } from "@some-ui/intent-kit"
+import {
+  isRecord,
+  jsonOf,
+  localStorageOrNull,
+  writeText,
+} from "@some-ui/core-utils"
+import type { ForeignFailure, IntentErrorKind } from "@some-ui/intent-kit"
 import { addFailureSink } from "@some-ui/intent-kit"
 
 import { boundedList } from "@/lib/bounded-list"
@@ -70,11 +79,60 @@ export function keepFailure(
   for (const listener of listeners) listener()
 }
 
+export const FAILURE_TALLY_KEY = "some-ui.failure-tally.v1"
+
+export type FailureTally = Readonly<Partial<Record<IntentErrorKind, number>>>
+
+const TALLIED = {
+  unreachable: true,
+  rejected: true,
+  unavailable: true,
+  unknown: true,
+} as const satisfies Readonly<Record<IntentErrorKind, true>>
+
+const isTallied = (kind: string): kind is IntentErrorKind => kind in TALLIED
+
+/** The counts this page holds: ahead of the stored ones only on a phone too full to write them. */
+let tally: FailureTally | null = null
+
+function readTally(): FailureTally {
+  const counts: Partial<Record<IntentErrorKind, number>> = {}
+  try {
+    const kept = jsonOf(
+      localStorageOrNull()?.getItem(FAILURE_TALLY_KEY) ?? "null"
+    )
+    if (!isRecord(kept)) return counts
+    for (const [kind, count] of Object.entries(kept)) {
+      if (isTallied(kind) && typeof count === "number") counts[kind] = count
+    }
+  } catch {
+    // Ignored: unreadable, the count starts over.
+  }
+  return counts
+}
+
+/** How many failures of each kind this phone has counted. */
+export function failureTally(): FailureTally {
+  tally ??= readTally()
+  return tally
+}
+
+/** Counts `failure`; best effort, as `keepFailure` is. */
+export function countFailure({ error }: ForeignFailure): void {
+  const so = failureTally()
+  tally = { ...so, [error.kind]: (so[error.kind] ?? 0) + 1 }
+  // Refused, it is counted for this launch alone.
+  writeText(localStorageOrNull(), FAILURE_TALLY_KEY, JSON.stringify(tally))
+}
+
 let installed = false
 
 /** Keeps every reported failure from now on. Once per page. */
 export function installFailureLog(): void {
   if (installed) return
   installed = true
-  addFailureSink((failure) => keepFailure(failure))
+  addFailureSink((failure) => {
+    keepFailure(failure)
+    countFailure(failure)
+  })
 }

@@ -65,7 +65,7 @@ const SEND_HOME = page("sendHome")
 export const WHAT_HAPPENS: Readonly<Record<AtLimit, string>> = {
   refused: "Then refused",
   "oldest-goes": "Then the oldest goes",
-  "makes-room": "Then the oldest home has makes room",
+  "makes-room": "Then the oldest one home has goes",
   "goes-straight": "Then it goes home straight",
   forgotten: "Then forgotten",
 }
@@ -263,18 +263,6 @@ export const PHONE_LIMITS = {
     atLimit: "refused",
     key: { kind: "none", why: NO_PAGE.shelfKorean },
     then: "Another isn't kept until you remove one. Keeping the same one again replaces it.",
-  },
-  stops: {
-    what: "Sessions you stopped early",
-    standing: kept,
-    atLimit: "oldest-goes",
-    then: "When another is stopped, the oldest goes.",
-  },
-  sessionPaths: {
-    what: "How each session was opened and picked up",
-    standing: (count, limit) => `${count} of ${limit} sessions counted`,
-    atLimit: "oldest-goes",
-    then: "When another session is counted, the oldest one's counts go.",
   },
   jobDigests: {
     what: "Job digests",

@@ -7,14 +7,16 @@ import type {
   HomeExchanged,
   KeyedStorage,
 } from "@some-ui/core-utils"
-import { inMemoryStorage } from "@some-ui/core-utils"
+import { canonicalJson, inMemoryStorage } from "@some-ui/core-utils"
 import type { WeekSent } from "@some-ui/rust-rounds"
 import { keptGoing, weeksSent } from "@some-ui/rust-rounds"
+import { SERVER_CONTRACT_EPOCH } from "@some-ui/server-routes"
 import { describe, expect, it } from "vitest"
 
 import { sendInterviews } from "@/lib/home-link/interview"
 import { holdsWeekSend, sendRustKept } from "@/lib/home-link/rust-kept"
 import { readSent, SENT_KEY } from "@/lib/home-link/sent"
+import { OFFERS_PER_RUN, OVER_EPOCH } from "@/lib/home-link/week-sends"
 import { interviewGoing } from "@/lib/interview-week/home"
 import type { InterviewSent } from "@/lib/interview-week/spec"
 import { interviewSent } from "@/lib/interview-week/store"
@@ -32,6 +34,8 @@ type Says = Readonly<Record<string, string>>
 
 type Kind = {
   readonly route: string
+  /** Where the phone keeps the kind's sends. */
+  readonly key: string
   /** Three items, the last of the kind's other shape (a point, a read). */
   readonly items: readonly [string, string, string]
   /** Send pressed at `at`, holding `says`, each take named by its phone. */
@@ -104,6 +108,7 @@ const interviewDraftOf = (home: WeekHome): InterviewSent => {
 
 const RUST: Kind = {
   route: "/rust-weeks/2026-w47",
+  key: "some-ui:rust-rounds.week-sent",
   items: ["QM-311", "QM-312", "QM-313:2"],
   press: (storage, phone, at, says) => {
     const answers = Object.entries(says).map(([item, recorded]) => {
@@ -126,7 +131,7 @@ const RUST: Kind = {
     ])
   },
   run: (home, on) =>
-    sendRustKept(home.send, keptGoing(on, NOW, true), on, "p1"),
+    sendRustKept(home.send, keptGoing(on, NOW, true), on, "p1", !home.older),
   onHome: (home) => rustTakes(draftOf(home)),
   kept: (storage) => weeksSent(storage).list()?.length ?? 0,
   last: (storage) => rustTakes(weeksSent(storage).list()?.at(-1)),
@@ -134,6 +139,7 @@ const RUST: Kind = {
 
 const INTERVIEW: Kind = {
   route: "/interview-weeks/2026-w47",
+  key: "some-ui:interview-week.sent",
   items: ["conflict", "why-now", "read:epic-2931"],
   press: (storage, phone, at, says) => {
     const entries = Object.entries(says)
@@ -160,7 +166,7 @@ const INTERVIEW: Kind = {
     ])
   },
   run: (home, on) =>
-    sendInterviews(home.send, interviewGoing(on, NOW), on, "p1"),
+    sendInterviews(home.send, interviewGoing(on, NOW), on, "p1", !home.older),
   onHome: (home) => interviewTakes(interviewDraftOf(home)),
   kept: (storage) => interviewSent(storage).list()?.length ?? 0,
   last: (storage) => interviewTakes(interviewSent(storage).list()?.at(-1)),
@@ -169,10 +175,24 @@ const INTERVIEW: Kind = {
 const puts = (home: WeekHome): number =>
   home.calls.filter((call) => call.startsWith("PUT")).length
 
+/** A home in memory; `older`, one from before a send names its draft. */
+const homeOf = (older: boolean): WeekHome => {
+  const home = weekHome()
+  home.older = older
+  return home
+}
+
+// "Home serves this build" says it reads `over` only from there on.
+it("WJ1: this build asks for a home that reads which draft a send names", () => {
+  expect(SERVER_CONTRACT_EPOCH).toBeGreaterThanOrEqual(OVER_EPOCH)
+})
+
 describe.each([
-  ["Rust Rounds", RUST],
-  ["the interview", INTERVIEW],
-])("WJ1: a week of %s answered on two phones", (_name, kind) => {
+  ["Rust Rounds", RUST, false],
+  ["the interview", INTERVIEW, false],
+  ["Rust Rounds, to an older home", RUST, true],
+  ["the interview, to an older home", INTERVIEW, true],
+])("WJ1: a week of %s answered on two phones", (_name, kind, older) => {
   const [one, two, three] = kind.items
 
   // Each phone answers its own item and both answer `two`; whichever's take
@@ -186,7 +206,7 @@ describe.each([
   ])(
     "keeps every answer when %s sends first, a at %s and b at %s",
     async (first, atA, atB) => {
-      const home = weekHome()
+      const home = homeOf(older)
       const phones = { a: inMemoryStorage(), b: inMemoryStorage() }
       kind.press(phones.a, "a", atA, { [one]: "09:00", [two]: "09:30" })
       kind.press(phones.b, "b", atB, { [two]: "09:40", [three]: "09:10" })
@@ -223,7 +243,7 @@ describe.each([
   )
 
   it("keeps what stands on home when two phones send at one moment", async () => {
-    const home = weekHome()
+    const home = homeOf(older)
     const a = inMemoryStorage()
     const b = inMemoryStorage()
     kind.press(a, "a", "10:05", { [one]: "09:30" })
@@ -238,7 +258,7 @@ describe.each([
   })
 
   it("keeps home's take of two made at one moment, and settles", async () => {
-    const home = weekHome()
+    const home = homeOf(older)
     const a = inMemoryStorage()
     const b = inMemoryStorage()
     kind.press(a, "a", "10:05", { [one]: "09:00" })
@@ -248,25 +268,28 @@ describe.each([
     expect(home.writes).toBe(1)
   })
 
-  it("puts back what a send landing between its read and its own dropped", async () => {
-    const home = weekHome()
+  // Both phones read an empty draft; a's send lands first.
+  it("has every answer in the end though a send lands between its read and its own", async () => {
+    const home = homeOf(older)
     const a = inMemoryStorage()
     const b = inMemoryStorage()
     kind.press(a, "a", "10:05", { [one]: "09:00" })
     kind.press(b, "b", "10:07", { [two]: "09:10" })
-    // Both read an empty draft; a's lands first, and b's replaces it.
     let landed: Promise<unknown> = Promise.resolve()
     home.onRead = (): void => {
       landed = kind.run(home, a)
     }
     await kind.run(home, b)
     await landed
+    const all = { [one]: "a-09:00", [two]: "b-09:10" }
+    // An older home's draft lacks a's until a runs again.
+    expect(kind.onHome(home)).toEqual(older ? { [two]: "b-09:10" } : all)
     for (const phone of [a, b, a, b]) await kind.run(home, phone)
-    expect(kind.onHome(home)).toEqual({ [one]: "a-09:00", [two]: "b-09:10" })
+    expect(kind.onHome(home)).toEqual(all)
   })
 
   it("carries a later Send here though the other phone's clock is ahead", async () => {
-    const home = weekHome()
+    const home = homeOf(older)
     const a = inMemoryStorage()
     const b = inMemoryStorage()
     kind.press(b, "b", "10:14", { [two]: "09:10" })
@@ -286,7 +309,7 @@ describe.each([
     ["can't be read", { status: 200, body: '{"sent":7}' }],
     ["is refused", { status: 500, body: "{}" }],
   ])("sends nothing over a record that %s, and goes again", async (_, said) => {
-    const home = weekHome()
+    const home = homeOf(older)
     const a = inMemoryStorage()
     kind.press(a, "a", "10:05", { [one]: "09:00" })
     home.answer = (method): typeof said | null =>
@@ -300,9 +323,11 @@ describe.each([
 })
 
 describe.each([
-  ["Rust Rounds", RUST, "some-ui:rust-rounds.week-sent"],
-  ["the interview", INTERVIEW, "some-ui:interview-week.sent"],
-])("WJ1: a phone that remembers or keeps less, %s", (_name, kind, key) => {
+  ["Rust Rounds", RUST, false],
+  ["the interview", INTERVIEW, false],
+  ["Rust Rounds, to an older home", RUST, true],
+  ["the interview, to an older home", INTERVIEW, true],
+])("WJ1: a phone that remembers or keeps less, %s", (_name, kind, older) => {
   const [one, two] = kind.items
 
   /** Two phones' answers on home, each phone having run once. */
@@ -311,7 +336,7 @@ describe.each([
     a: KeyedStorage
     b: KeyedStorage
   }> => {
-    const home = weekHome()
+    const home = homeOf(older)
     const a = inMemoryStorage()
     const b = inMemoryStorage()
     kind.press(a, "a", "10:05", { [one]: "09:00" })
@@ -343,7 +368,8 @@ describe.each([
       getItem: (of) => a.getItem(of),
       removeItem: (of) => a.removeItem(of),
       setItem: (of, value) => {
-        if (of === key) throw new DOMException("full", "QuotaExceededError")
+        if (of === kind.key)
+          throw new DOMException("full", "QuotaExceededError")
         a.setItem(of, value)
       },
     }
@@ -360,7 +386,7 @@ describe.each([
   ])(
     "goes to a home with %s though it names a take later than itself",
     async (_, earlier) => {
-      const home = weekHome()
+      const home = homeOf(older)
       if (earlier) {
         const b = inMemoryStorage()
         kind.press(b, "b", "09:30", { [two]: "08:00" })
@@ -378,7 +404,7 @@ describe.each([
   )
 
   it("sends nothing when home doesn't answer its read, or has closed the week", async () => {
-    const home = weekHome()
+    const home = homeOf(older)
     const a = inMemoryStorage()
     kind.press(a, "a", "10:05", { [one]: "09:00" })
     home.answer = (): HomeAnswer => ({ status: 429, body: "{}" })
@@ -390,9 +416,116 @@ describe.each([
   })
 })
 
-describe("WJ1: a week of Rust Rounds' own fields", () => {
-  it("joins over the record when home refuses the phone's own send", async () => {
+describe.each([
+  ["Rust Rounds", RUST],
+  ["the interview", INTERVIEW],
+])("WJ1: a send of %s over a draft that keeps moving", (_name, kind) => {
+  const [one, two, three] = kind.items
+
+  /** Before each `PUT` of the run, another phone's send lands, `times` times, each with a newer take of `three`. */
+  const moving = (home: WeekHome, times: number): void => {
+    let landed = 0
+    const land = (): void => {
+      if (landed === times) return
+      landed += 1
+      const at = new Date(Date.parse(t("10:10")) + landed).toISOString()
+      const other = inMemoryStorage()
+      kind.press(other, "b", "10:10", {
+        [two]: "09:10",
+        [three]: `09:2${landed}`,
+      })
+      const [sent] = JSON.parse(other.getItem(kind.key) ?? "[]")
+      home.drafts.set(kind.route, canonicalJson({ ...sent, at }))
+    }
+    home.onPut = land
+  }
+
+  it("joins again over each one, within a run", async () => {
     const home = weekHome()
+    const a = inMemoryStorage()
+    kind.press(a, "a", "10:05", { [one]: "09:00" })
+    moving(home, OFFERS_PER_RUN - 1)
+    expect(await kind.run(home, a)).toEqual({ kind: "synced" })
+    expect(kind.onHome(home)).toEqual({
+      [one]: "a-09:00",
+      [two]: "b-09:10",
+      [three]: `b-09:2${OFFERS_PER_RUN - 1}`,
+    })
+    expect(puts(home)).toBe(OFFERS_PER_RUN)
+  })
+
+  it("stops at the limit having written nothing, and goes at the next run", async () => {
+    const home = weekHome()
+    const a = inMemoryStorage()
+    kind.press(a, "a", "10:05", { [one]: "09:00" })
+    moving(home, OFFERS_PER_RUN)
+    expect(await kind.run(home, a)).toEqual({ kind: "failed", why: "refused" })
+    expect(puts(home)).toBe(OFFERS_PER_RUN)
+    expect(home.writes).toBe(0)
+    const theirs = { [two]: "b-09:10", [three]: `b-09:2${OFFERS_PER_RUN}` }
+    expect(kind.onHome(home)).toEqual(theirs)
+    expect(kind.last(a)).toEqual({ [one]: "a-09:00" })
+    home.onPut = null
+    expect(await kind.run(home, a)).toEqual({ kind: "synced" })
+    expect(kind.onHome(home)).toEqual({ [one]: "a-09:00", ...theirs })
+  })
+
+  it.each([
+    ["can't be read", '{"sent":7}'],
+    ["isn't there", "{}"],
+  ])("sends nothing over a draft that %s", async (_, body) => {
+    const home = weekHome()
+    const a = inMemoryStorage()
+    kind.press(a, "a", "10:05", { [one]: "09:00" })
+    home.answer = (method): HomeAnswer | null =>
+      method === "PUT" ? { status: 412, body } : null
+    expect(await kind.run(home, a)).toEqual({ kind: "failed", why: "refused" })
+    expect(puts(home)).toBe(1)
+  })
+
+  it("goes over none again when home then holds none", async () => {
+    const home = weekHome()
+    const a = inMemoryStorage()
+    kind.press(a, "a", "10:05", { [one]: "09:00" })
+    let refused = false
+    home.answer = (method): HomeAnswer | null => {
+      if (method !== "PUT" || refused) return null
+      refused = true
+      return { status: 412, body: '{"sent":null}' }
+    }
+    expect(await kind.run(home, a)).toEqual({ kind: "synced" })
+    expect(kind.onHome(home)).toEqual({ [one]: "a-09:00" })
+    const sent = home.calls.filter((call) => call.startsWith("PUT"))
+    const offer = `PUT ${kind.route}/sent?over=none`
+    expect(sent).toEqual([offer, offer])
+  })
+
+  it("keeps both phones' answers at a home put back to before it read `over`", async () => {
+    const home = weekHome()
+    const a = inMemoryStorage()
+    const b = inMemoryStorage()
+    kind.press(a, "a", "10:05", { [one]: "09:00" })
+    kind.press(b, "b", "10:07", { [two]: "09:10" })
+    await kind.run(home, a)
+    // The phone goes on naming drafts; home no longer reads them.
+    const { send } = home
+    home.send = (method, path, body): Promise<HomeAnswer> =>
+      send(method, path.replace(/\?.*$/, ""), body)
+    await kind.run(home, b)
+    const all = { [one]: "a-09:00", [two]: "b-09:10" }
+    expect(kind.onHome(home)).toEqual(all)
+    // Nor do the two then trade it.
+    const { writes } = home
+    for (const phone of [a, b, a, b, a]) await kind.run(home, phone)
+    expect(home.writes).toBe(writes)
+    expect(kind.onHome(home)).toEqual(all)
+  })
+})
+
+describe("WJ1: a week of Rust Rounds' own fields", () => {
+  // A home that reads `over` is never offered the phone's own send alone.
+  it("joins over the record when an older home refuses the phone's own send", async () => {
+    const home = homeOf(true)
     const a = inMemoryStorage()
     const b = inMemoryStorage()
     RUST.press(a, "a", "10:05", { "QM-311": "09:00" })
@@ -412,8 +545,12 @@ describe("WJ1: a week of Rust Rounds' own fields", () => {
     })
   })
 
-  it("brings back an older opening take home's record doesn't name", async () => {
-    const home = weekHome()
+  // Home's record names only the newest opening take of each question.
+  it.each([
+    ["never leaves", "home's draft", false],
+    ["comes back to", "an older home's draft", true],
+  ])("an older opening take %s %s", async (_verb, _where, older) => {
+    const home = homeOf(older)
     const a = inMemoryStorage()
     const b = inMemoryStorage()
     const opened = (
@@ -433,23 +570,83 @@ describe("WJ1: a week of Rust Rounds' own fields", () => {
       opening: NonNullable<WeekSent["opening"]>
     ): void => {
       const [sent] = weeksSent(storage).list() ?? []
-      storage.setItem(
-        "some-ui:rust-rounds.week-sent",
-        JSON.stringify([{ ...sent, opening }])
-      )
+      storage.setItem(RUST.key, JSON.stringify([{ ...sent, opening }]))
     }
     withOpening(a, opened("a", "08:00", "08:10"))
     withOpening(b, opened("b", "08:05", "08:20"))
-    for (const phone of [a, b, a, b]) await RUST.run(home, phone)
+    const all = ["a-08:00", "b-08:05", "a-08:10", "b-08:20"]
+    const opening = (): ReadonlyArray<string> | undefined =>
+      draftOf(home).opening?.map(({ take }) => take)
+    await RUST.run(home, a)
+    await RUST.run(home, b)
+    expect(opening()).toEqual(
+      older ? all.filter((take) => take !== "a-08:00") : all
+    )
+    for (const phone of [a, b]) await RUST.run(home, phone)
     const settled = home.drafts.get(RUST.route)
-    expect(draftOf(home).opening?.map(({ take }) => take)).toEqual([
-      "a-08:00",
-      "b-08:05",
-      "a-08:10",
-      "b-08:20",
-    ])
+    expect(opening()).toEqual(all)
     for (const phone of [a, b, a]) await RUST.run(home, phone)
     expect(home.drafts.get(RUST.route)).toBe(settled)
+  })
+
+  it("settles at a home put back to an older version whose record leaves a take out", async () => {
+    const home = weekHome()
+    const opened = (
+      clock: string
+    ): NonNullable<WeekSent["opening"]>[number] => ({
+      n: 1,
+      ...taken("a", clock),
+      version: 2,
+      ms: 1_000,
+    })
+    const a = inMemoryStorage()
+    RUST.press(a, "a", "10:05", { "QM-311": "09:00" })
+    const [sent] = weeksSent(a).list() ?? []
+    a.setItem(
+      RUST.key,
+      JSON.stringify([{ ...sent, opening: [opened("08:00"), opened("08:10")] }])
+    )
+    await RUST.run(home, a)
+    const { send } = home
+    home.send = (method, path, body): Promise<HomeAnswer> =>
+      send(method, path.replace(/\?.*$/, ""), body)
+    const b = inMemoryStorage()
+    RUST.press(b, "a", "10:04", { "QM-311": "09:00" })
+    expect(await RUST.run(home, b)).toEqual({ kind: "synced" })
+    expect(home.writes).toBe(1)
+    const sends = puts(home)
+    await RUST.run(home, b)
+    expect(puts(home)).toBe(sends)
+  })
+
+  it("keeps a decision though another send lands between a phone's read and its own", async () => {
+    const home = weekHome()
+    const a = inMemoryStorage()
+    const b = inMemoryStorage()
+    const ref = "2026-w47:QM-311:1:verdict"
+    const decided = (
+      storage: KeyedStorage,
+      phone: string,
+      at: string,
+      decision: Decided
+    ): void => {
+      RUST.press(storage, phone, at, { "QM-311": "09:00" })
+      const [sent] = weeksSent(storage).list() ?? []
+      storage.setItem(
+        RUST.key,
+        JSON.stringify([{ ...sent, verdicts: [{ ref, decision }] }])
+      )
+    }
+    decided(a, "a", "10:05", { kind: "own" })
+    decided(b, "b", "10:07", { kind: "option", option: "B" })
+    let landed: Promise<unknown> = Promise.resolve()
+    home.onRead = (): void => {
+      landed = RUST.run(home, a)
+    }
+    await RUST.run(home, b)
+    await landed
+    for (const phone of [a, b, a, b]) await RUST.run(home, phone)
+    expect(draftOf(home).verdicts).toEqual([{ ref, decision: { kind: "own" } }])
   })
 
   it("never trades a fork's decision between two phones: the pick made last stands", async () => {
@@ -551,6 +748,54 @@ describe("WJ1: a week of Rust Rounds' own fields", () => {
     })
   })
 
+  // The take beside it came from a phone whose clock was ahead, so the send
+  // goes under a later moment than it was made at.
+  it.each([
+    ["a home", false],
+    ["an older home", true],
+  ])(
+    "keeps a newer decision sent with a take ahead of it, to %s",
+    async (_, older) => {
+      const home = homeOf(older)
+      const a = inMemoryStorage()
+      const ref = "2026-w47:QM-311:1:verdict"
+      const pick = (option: string): PickedOption => ({
+        kind: "option",
+        option,
+      })
+      const sent = (
+        at: string,
+        recorded: string,
+        option: string
+      ): WeekSent => ({
+        week: "2026-w47",
+        at: t(at),
+        answers: [{ ticket: "QM-311", ...taken("b", recorded) }],
+        passed: ["QM-312", "QM-313"],
+        verdicts: [{ ref, decision: pick(option) }],
+      })
+      home.drafts.set(RUST.route, canonicalJson(sent("10:20", "10:17", "B")))
+      weeksSent(a).keep(() => [
+        sent("10:10", "09:00", "B"),
+        sent("10:14", "10:17", "A"),
+      ])
+      a.setItem(
+        "some-ui:rust-rounds.week-picks",
+        JSON.stringify([
+          {
+            week: "2026-w47",
+            ticket: "QM-311",
+            fork: 1,
+            pick: pick("A"),
+            at: t("10:12"),
+          },
+        ])
+      )
+      expect(await RUST.run(home, a)).toEqual({ kind: "synced" })
+      expect(draftOf(home).verdicts).toEqual([{ ref, decision: pick("A") }])
+    }
+  )
+
   it("never trades a decision each phone sent before, picked again since", async () => {
     const home = weekHome()
     const phones = { a: inMemoryStorage(), b: inMemoryStorage() }
@@ -563,7 +808,7 @@ describe("WJ1: a week of Rust Rounds' own fields", () => {
       const [sent] = weeksSent(phones[on]).list() ?? []
       const ref = "2026-w47:QM-311:1:verdict"
       phones[on].setItem(
-        "some-ui:rust-rounds.week-sent",
+        RUST.key,
         JSON.stringify([{ ...sent, verdicts: [{ ref, decision }] }])
       )
       phones[on].setItem(
