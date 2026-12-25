@@ -26,7 +26,7 @@ import { phoneEpisodeNotes, sendEpisodeNotes } from "./episode-notes"
 import { phoneIdeas, sendIdeas } from "./ideas"
 import { homeLink, pairing } from "./index"
 import { askOnDrive } from "./on-drive"
-import { markSetAside } from "./set-aside"
+import { markSetAside, takesAside } from "./set-aside"
 import { blockedOf, unanswered } from "./settle"
 import { askHomeOf, askOfGone, homeHas } from "./still-on-home"
 import { sendStationMoves } from "./take-stations"
@@ -39,7 +39,7 @@ import {
   readyToLetGo,
   settleRefused,
 } from "./voice-let-go"
-import { marksSendable } from "./voice-marks-owed"
+import { letGoAt, marksSendable } from "./voice-marks-owed"
 import { letGoRefused } from "./went-at-close"
 
 /**
@@ -185,7 +185,8 @@ export async function sendVoice(
         heldBack: home.deletedHeldBack,
       },
       at.pairing,
-      { own: ownAudio, home: ask }
+      { own: ownAudio, home: ask },
+      { at: letGoAt, taken: takesAside }
     )
     // One can wait though the step synced: its store isn't read yet (VO5).
     for (const { id } of keeping.state().waiting) leftBehind.add(id)

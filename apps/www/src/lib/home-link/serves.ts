@@ -135,9 +135,10 @@ export function watchServes(
     releases = state.awayReleases
     if (!samePairing(now, pairing)) {
       pairing = now
-      // Reading or unpaired: nothing is asked, and nothing known is kept.
-      if (now.kind !== "paired") serves.forget()
-      else ask("start")
+      // What another home said is no word of this one: nothing known is kept,
+      // and reading or unpaired, nothing is asked.
+      serves.forget()
+      ask("start")
     } else if (serves.owes() === "link" && !serves.getSnapshot().asking) {
       ask("start")
     } else if (

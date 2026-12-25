@@ -214,6 +214,25 @@ describe("when the phone asks", () => {
     stop()
   })
 
+  it("keeps nothing one home said once paired straight over to another, before that one answers (LA13)", async () => {
+    const waits = new Promise<CompatAsked>(() => undefined)
+    const read = vi
+      .fn<() => Promise<CompatAsked>>()
+      .mockResolvedValueOnce(answer({ supported: true }))
+      .mockReturnValue(waits)
+    const serves = createServes({ read, now: () => 0 })
+    const w = world(PAIRED)
+    const stop = watchServes(serves, w.ports)
+    await settle()
+    expect(serves.getSnapshot().serves).toBe("fits")
+    const { link } = PAIRED
+    if (link.kind !== "paired") throw new Error("not paired")
+    w.set({ ...PAIRED, link: { ...link, id: "another" } })
+    expect(serves.getSnapshot()).toMatchObject({ serves: null, asking: true })
+    expect(read).toHaveBeenCalledTimes(2)
+    stop()
+  })
+
   it("asks once more when the link frees after turning an ask away", async () => {
     const read = vi
       .fn<() => Promise<CompatAsked>>()
