@@ -109,7 +109,7 @@ export type StudioRuntime = {
   checkAgain: () => Promise<void>
 }
 
-/** `open`: the video to open on, by id, rather than the latest touched. */
+/** `open`: the video to open on, by id; without one, the latest touched. */
 export function createStudio(
   ports: StudioPorts,
   open: string | null = null

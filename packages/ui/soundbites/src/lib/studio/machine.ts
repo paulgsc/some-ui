@@ -42,6 +42,12 @@
  *   the others and opens any of them, so each one's takes can be shared and
  *   let go. An old Journal episode Studio can't move is no video: its notice
  *   says the room it takes, each time Studio opens.
+ * - **A video asked for that isn't here is never swapped for another**
+ *   (OPN1). When a read lands without the one asked for (`?project=`) or on
+ *   screen, none opens (`notFound`): Start says so and lists the phone's
+ *   videos, until one is opened. Record is never a tap from another video.
+ *   A take or a spoken note under way on one that went ends with its screen,
+ *   as on leaving.
  * - **One activity at a time.** Playing, opening the microphone, recording
  *   and keeping a take are arms of one union.
  * - **A scene runs its take and a breath.** Keeping a take writes, in the
@@ -655,6 +661,7 @@ function withProjects(
     ...state,
     shelf: { kind: "read", projects },
     current: shown?.id ?? null,
+    notFound: state.notFound && shown === null,
     screen: placed(state.screen, shown),
   }
 }
@@ -714,6 +721,33 @@ function stopPlay(state: StudioState, notice?: string): Step {
       notice: notice ?? state.notice,
     },
     effects: [{ type: "stopPlayback" }],
+  }
+}
+
+/**
+ * `state`, moved to Start from `screen` since its video went: Start has no
+ * Stop, so what played or listened there ends, as when the page is left. A
+ * microphone still opening is let go at once.
+ */
+function endedWith(state: StudioState, screen: StudioScreen): Step {
+  const speaking = screen.kind === "watch" ? screen.speaking : null
+  const ended: Step =
+    state.activity.kind === "playing"
+      ? stopPlay(state)
+      : state.activity.kind === "opening"
+        ? {
+            state: { ...state, activity: { kind: "idle" } },
+            effects: [{ type: "discardTake" }],
+          }
+        : finishRecording(state)
+  return {
+    state: ended.state,
+    effects: [
+      ...(speaking !== null && stillHearing(speaking)
+        ? [{ type: "cancelListening" } as const]
+        : []),
+      ...ended.effects,
+    ],
   }
 }
 
@@ -947,27 +981,35 @@ export function step(state: StudioState, event: StudioEvent): Step {
         ? event.notices.filter((each) => !state.said.includes(each.key))
         : []
       const keys = onView ? event.notices.map((each) => each.key) : []
+      // The one asked for, or on screen, isn't here: none opens in its place.
+      const missing = state.current !== null && !kept
+      const current = kept
+        ? state.current
+        : missing || state.notFound
+          ? null
+          : (currentOf(event.projects)?.id ?? null)
       const shown = withProjects(
         {
           ...state,
+          notFound: missing || state.notFound,
+          screen: missing ? { kind: "start" } : screen,
           roomBytes: event.roomBytes,
           said: [...state.said, ...fresh.map((each) => each.key)],
-          notice:
-            fresh.length === 0
-              ? state.notice
-              : [...fresh.map((each) => each.text), state.notice]
-                  .filter(Boolean)
-                  .join(" "),
+          notice: [...fresh.map((each) => each.text), state.notice]
+            .filter(Boolean)
+            .join(" "),
         },
         event.projects,
-        kept ? state.current : (currentOf(event.projects)?.id ?? null)
+        current
       )
       const answered = answers(state, event.seq)
+      const ended = missing ? endedWith(shown, screen) : stay(shown)
       // Shown, so the store may let them go.
       return then(
         {
-          state: answered ? { ...shown, checking: null } : shown,
+          state: answered ? { ...ended.state, checking: null } : ended.state,
           effects: [
+            ...ended.effects,
             ...(keys.length === 0 ? [] : [{ type: "forget" as const, keys }]),
             ...(answered ? [{ type: "checked" as const, ok: true }] : []),
           ],

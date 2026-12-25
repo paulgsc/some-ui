@@ -381,7 +381,8 @@ export function othersOnPhone(
         (each) =>
           each.id !== current &&
           each.episode === undefined &&
-          takesOnPhone(each) > 0
+          // With none open, every one: this list is the only way to each.
+          (current === null || takesOnPhone(each) > 0)
       )
       .map((each) => ({
         id: each.id,
