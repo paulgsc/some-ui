@@ -863,7 +863,7 @@ describe("LA24: a reflection goes past home only in the ways listed", () => {
         writeFileSync(join(root, path), text)
       }
       const run = spawnSync(
-        join(WWW, "../../node_modules/.bin/oxlint"),
+        join(resolve(WWW, "../.."), "node_modules/.bin/oxlint"),
         ["--format", "json", "src"],
         { cwd: root, encoding: "utf8" }
       )
