@@ -147,8 +147,8 @@ export async function koreanEntries(
  * Keeps on home each of this phone's tally rows that a clear among `bodies`,
  * made on the other phone, is about to take and home doesn't list (KPT1):
  * what a clear takes is always on home first. Whether the clear may be
- * applied: not while home hasn't answered for one (`report` says when that
- * ends the run), so it waits for the next run. One home refuses for good
+ * applied: not while home hasn't answered that it holds one (`report` says
+ * when that ends the run), so it waits for the next run. One home refuses for good
  * holds nothing back: it is reported, and goes with the clear.
  */
 async function keepCut(
@@ -169,7 +169,7 @@ async function keepCut(
     for (const entry of going) {
       const one = emptyLogReport()
       await sendEach([entry], KOREAN_SENT, send, one, () => undefined)
-      if (one.forgotten || one.unreachable || one.other > 0) {
+      if (one.forgotten || one.unreachable || one.other + one.differs > 0) {
         report.forgotten = one.forgotten
         report.unreachable = one.unreachable
         return false

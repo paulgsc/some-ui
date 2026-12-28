@@ -15,7 +15,8 @@
  * - Family: which phone read, counted, cleared or dropped a word × the order
  *   of each phone's reads and sends × home answering or away × one row on
  *   both phones or on one × the phone keeping what it joined or full × home
- *   keeping, not answering for, or refusing a row a clear is to take.
+ *   keeping, not answering for, answering with another, or refusing a row a
+ *   clear is to take.
  * - Tolerance: showings of one sentence on both phones, neither having read
  *   the other's, count as the higher of the two and not their sum. A clear
  *   takes what the other phone counted of a sentence begun before it from

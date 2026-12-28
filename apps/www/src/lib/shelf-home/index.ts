@@ -45,7 +45,8 @@
  *   same bytes, a different item the other phone kept, or one kept since
  *   the removal) × what this phone remembers sending (this build's memory,
  *   an older build's by the bytes alone, one of an item no longer here,
- *   none: a reset phone) × the shelf full or not × paired or not.
+ *   none: a reset phone) × the shelf full or not × paired or not, or paired
+ *   anew while a removal is noted or sent.
  * - Tolerance: a phone still on an older build sends over another's item of
  *   the same name, and never removes on home. Home has no delete or keep
  *   that depends on what it holds, so an item another phone sends in the
@@ -58,8 +59,8 @@
  *   or where a list asked for before home let it go lands after the removal
  *   is settled; nothing is lost or removed by it. A phone paired afresh
  *   with no memory of what it sent sends what it still holds again. An item
- *   removed while home was away, on a phone paired again before it was
- *   sent, stays on home and shows again. Where the list is out of date,
+ *   whose removal hadn't reached home when the phone paired anew, home away
+ *   or the pairing made as it was noted, stays on home and shows again. Where the list is out of date,
  *   Keep can say an item is already kept, or the shelf full, by what home
  *   last gave. An item home answered for and then no longer has (home
  *   restored from an older backup, or an older build's sent over it) leaves

@@ -238,6 +238,28 @@ const settle = async (...phones: ReadonlyArray<Phone>): Promise<void> => {
   for (const p of phones) await p.read()
 }
 
+it("keeps a removal made under the next pairing, whatever one from before it was still waiting on (#4399)", async () => {
+  const p = await phone("a")
+  await p.shelf.keep("cafe", '{"v":1}')
+  await p.shelf.keep("park", '{"v":2}')
+  await p.drain()
+  await p.removes("cafe")
+  const park = (await p.shelf.list()).items.find(({ key }) => key === "park")
+  if (park === undefined) throw new Error("not kept")
+  // Paired anew, and another item removed, as home answers the first.
+  deleting = (): Promise<void> => {
+    noteRemoved(p.storage, "b", park, true)
+    return Promise.resolve()
+  }
+  await p.drain()
+  expect(deleting).toBeNull()
+  expect(removalsWaiting(p.storage, "a")).toBe(0)
+  expect(removalsWaiting(p.storage, "b")).toBe(1)
+  // A tap from before, noted only now.
+  noteRemoved(p.storage, "a", park, true)
+  expect(removalsWaiting(p.storage, "b")).toBe(1)
+})
+
 describe("HS8: the phone keeps what home doesn't hold, and a cache of what it does", () => {
   it("never lets a kept item go before home has answered that it holds it, whatever comes first", async () => {
     const steps = ["reads", "sends", "other reads", "other sends"] as const
