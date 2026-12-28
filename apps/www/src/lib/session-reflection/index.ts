@@ -135,22 +135,16 @@ type ReflectionList = {
 }
 
 /**
- * From when a phone remembers each written one let go on it (`LET_GO_KEY`,
- * #4231): one said since, in a copy an earlier build set aside, comes back
- * unless it is remembered so.
- */
-const LET_GO_SINCE = "2026-12-24T00:00:00.000Z"
-
-/**
  * How one this build can't read comes back once one can (UR1, #4421): never
  * one let go on this phone, which home's copy of it may have been. Of a copy
- * whose build noted nothing, only what is known not to have been let go: a
- * written one. A spoken one is found by its sound (KS1).
+ * whose build noted nothing, a written one: at worst one let go before a phone
+ * remembered those, which shows once more, as home's copy of one does (C2877,
+ * C3020). Never a set of quick answers, whose answers taken back it would give
+ * again. A spoken one is found by its sound (KS1).
  */
 export const unreadReflections: UnreadRows<Reflection> = {
   at: ({ createdAt }) => Date.parse(createdAt),
-  fromCopy: ({ body, createdAt }) =>
-    body.kind === "text" && createdAt >= LET_GO_SINCE,
+  fromCopy: ({ body }) => body.kind === "text",
   gone: () => {
     const ids = new Set(letGoOnes.read().map(({ id }) => id))
     return ({ id }) => ids.has(id)

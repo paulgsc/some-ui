@@ -121,11 +121,10 @@ describe.each(["plain", "phone"] as const)("the %s list (UR1)", (which) => {
     })
   })
 
-  it("has a written one back from a copy whose build noted nothing, but for one let go or from before a phone remembered those", async () => {
+  it("brings a written one back from a copy whose build noted nothing, one let go there too, and lets it go for good, but no quick answers", async () => {
     store([
       later(line("w", "26")),
       line("gone", "26"),
-      later(line("before", "20")),
       later(line("q", "26", { kind: "answers", answers: {} })),
     ])
     const older = await open(which)
@@ -133,7 +132,11 @@ describe.each(["plain", "phone"] as const)("the %s list (UR1)", (which) => {
     older.keep(line("b", "27"))
     // As an earlier build leaves it: the copy alone.
     localStorage.removeItem(`${KEY}:unread`)
+    localStorage.removeItem("some-ui:reflections-let-go")
     upgrade()
+    const newer = await open(which)
+    expect(kept(newer)).toEqual(["b", "w", "gone"])
+    expect(newer.letGo(["gone"])).toBe(true)
     expect(kept(await open(which))).toEqual(["b", "w"])
   })
 })

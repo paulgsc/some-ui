@@ -60,7 +60,7 @@ describe("phoneSpokenTakes", () => {
     expect(notes.map(({ typed }) => typed)).toContain("0")
   })
 
-  it("has a note this build couldn't read back once it can, in the place of one home holds where forty are kept (UR1)", () => {
+  it("has a note this build couldn't read back once it can, in the place of one home has just said it holds where forty are kept (UR1)", () => {
     const KEY = "some-ui:leetype-take-notes"
     const noted = (id: string, notedAt: number): object => ({
       ...NOTE,
@@ -68,11 +68,12 @@ describe("phoneSpokenTakes", () => {
       notedAt,
     })
     const held = new Set<string>()
-    const homeSays = (): void =>
+    const homeSays = (now: ReadonlyArray<string> = []): void =>
       leetypeNotesAtHome(
         () =>
           (id): HomeHolds =>
-            held.has(id) ? "held" : "notHeld"
+            held.has(id) ? "held" : "notHeld",
+        () => (id) => now.includes(id)
       )
     const ids = (): ReadonlyArray<string> =>
       spoken.leetypeTakesForExport().notes.map(({ id }) => id)
@@ -98,18 +99,20 @@ describe("phoneSpokenTakes", () => {
           '"notedAt":$1'
         )
       )
-    held.add("on-home")
+    // Home said so on an earlier launch, and may have lost it since.
+    held.add("on-home").add("old")
     homeSays()
     expect(ids()).toHaveLength(40)
     expect(ids()).toContain("old")
     expect(ids()).not.toContain("later")
-    // Home holds the oldest: it makes room.
-    held.add("old")
-    homeSays()
+    // It holds the oldest, asked again: that one makes room.
+    homeSays(["old"])
     expect(ids()).toHaveLength(40)
     expect(ids()).toContain("later")
     expect(ids()).not.toContain("old")
+    // One home holds waits as any other, and isn't dropped for that.
     expect(ids()).not.toContain("on-home")
+    expect(localStorage.getItem(`${KEY}:unread`)).toContain('"on-home"')
   })
 
   it("makes room past forty by letting go the oldest note home holds, and only one it holds (HF5)", () => {

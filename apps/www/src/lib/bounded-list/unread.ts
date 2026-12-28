@@ -41,10 +41,10 @@
  *   row, the write that would leave it out is refused, and says so. A copy
  *   that isn't a list, whole, is never read again, nor one an earlier build
  *   made that says just what one looked through already did. Of a copy an
- *   earlier build made, a set of quick answers doesn't come back, nor a
- *   reflection from before a phone remembered those let go (`LET_GO_SINCE`),
- *   nor a stop, a count or answers owed (C3020); and a reflection let go under
- *   a build from before that, put on the phone again since, comes back. A
+ *   earlier build made, a set of quick answers, a stop, a count and answers
+ *   owed never come back (C3020). A written reflection let go under a build
+ *   from before a phone remembered those comes back, and can be let go again
+ *   (C2877). A
  *   build that couldn't read a session's quick answers can't take them back:
  *   one taken back there, or the whole set let go, comes back as it was given
  *   before. An app killed between the two writes of a phone too full for the

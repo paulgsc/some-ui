@@ -307,10 +307,16 @@ export function allStops(): Array<Stop> {
 /** Whether this device kept `stop`: its own dialog says when it didn't. */
 export const isStopKept = (stop: Stop): boolean => store.read().some(same(stop))
 
-export function latestStop(sessionId: string): Stop | null {
+export const latestStop = (sessionId: string): Stop | null =>
+  latestOf(store.read(), sessionId)
+
+/** Session `sessionId`'s last among `stops`. */
+export function latestOf(
+  stops: ReadonlyArray<Stop>,
+  sessionId: string
+): Stop | null {
   // By when, not by place: a write to an older one puts it first.
-  return store
-    .read()
+  return stops
     .filter((s) => s.sessionId === sessionId)
     .reduce<Stop | null>(
       (last, s) => (last === null || s.stoppedAt > last.stoppedAt ? s : last),

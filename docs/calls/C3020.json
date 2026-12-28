@@ -4,18 +4,23 @@
   "by": "claude",
   "paths": [
     "some-ui:apps/www/src/lib/bounded-list/unread.ts",
+    "some-ui:apps/www/src/lib/bounded-list/index.ts",
     "some-ui:apps/www/src/lib/session-reflection/index.ts",
-    "some-ui:apps/www/src/lib/leetype-takes/index.ts"
+    "some-ui:apps/www/src/lib/leetype-takes/index.ts",
+    "some-ui:apps/www/src/lib/session-stop/index.ts",
+    "some-ui:apps/www/src/lib/clock/records.ts",
+    "some-ui:apps/www/src/lib/episode-feedback/store.ts"
   ],
-  "chose": "When an older version of the app can't read something the owner wrote, it now notes exactly which, and the first version that can read it puts it back where it was, among the others by when it was said. That holds for a written reflection, a set of quick answers and what home is still to hear of them, a LeetType answer note unless home holds it, a note on an episode, Clock's records, and a session's stops and counts. What versions before this one had already moved aside, noting nothing, comes back only where the phone knows it wasn't let go: a reflection written since 2026-12-24, when the phone began to remember those let go, unless it remembers this one; any note on an episode or Clock record, since none is ever let go; and a LeetType note, unless home holds it. An older reflection, a set of quick answers, a stop or a session's counts moved aside before now stays in its copy on the phone, unshown. A quick answer taken back, or the whole set let go, in a version that couldn't read the one given before comes back as it was given before, since that version never had it to let go.",
+  "chose": "When an older version of the app can't read something the owner wrote, it now notes exactly which, and the first version that can read it puts it back where it was, among the others by when it was said. That holds for a written reflection, a set of quick answers and what home is still to hear of them, a LeetType answer note, a note on an episode, Clock's records, and a session's stops and counts. In a full list of LeetType notes it waits until one can make way that home has just said it holds. What versions before this one had already moved aside, noting nothing, comes back where at worst it shows once more: a written reflection, a note on an episode, a Clock record and a LeetType note. Only a written reflection can have been let go there, by a version that remembered nothing: it shows again, as home's copy of one does (C2877), and can be let go again. A set of quick answers, a stop or a session's counts moved aside before now stays in its copy on the phone, unshown, since bringing one back could give an answer taken back again, or count a stop its person undid. A quick answer taken back, or the whole set let go, in a version that couldn't read the one given before comes back as it was given before, since that version never had it to let go.",
   "options": [
-    "Bring back from old copies only what is known not to have been let go (chosen)",
-    "Bring back everything an old copy has that the phone's list lacks, so some that were let go would show again",
+    "Bring back from old copies what at worst shows once more (chosen)",
+    "Bring back from old copies only what is known not to have been let go, so a reflection written before now stays unshown and nobody is told",
+    "Bring back everything an old copy has that the phone's list lacks, answers taken back and stops undone included",
     "Bring back nothing from old copies, only what is noted from now on",
     "List what old copies have and let the owner choose, a new screen for what may never have happened"
   ],
   "gray": "Something let go that shows again, and something written that never does, are both wrong, and an old copy doesn't say which is which. The owner would notice either. No case has been seen on a phone.",
-  "undo": "Make `fromCopy` answer yes or no for all in session-reflection and leetype-takes, and record a call that moves this one. The copies stay on the phone either way.",
+  "undo": "Make `fromCopy` answer yes or no for all in session-reflection, session-stop, leetype-takes, clock/records and episode-feedback/store, or leave `unread` out of a list for it to bring nothing back, and record a call that moves this one. The copies and the notes stay on the phone either way.",
   "refs": [
     "#4421",
     "#4423",
