@@ -63,6 +63,11 @@ vi.mock("@/lib/tenant/queries", () => ({
   },
 }))
 
+vi.mock("@/lib/tenant", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useSessions: (): unknown => ({ data: undefined }),
+}))
+
 const finished = (name: string, createdAt: string): SessionRecord =>
   sessionRecord({ id: `home-${name}`, name, status: "completed", createdAt })
 

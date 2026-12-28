@@ -25,7 +25,7 @@ import { createDeviceFetch } from "@/lib/device-backend/interceptor"
 import type { ClearPorts } from "@/lib/home-link/clear"
 import { clearHeld } from "@/lib/home-link/clear"
 import { drainHome } from "@/lib/home-link/drain"
-import { letGoUnchanged } from "@/lib/home-link/let-go"
+import { deleteHere, letGoUnchanged } from "@/lib/home-link/let-go"
 import { SENT_KEY } from "@/lib/home-link/sent"
 import {
   causedBy,
@@ -40,6 +40,8 @@ import {
   writeDurableFailure,
 } from "@/lib/intent/durable-failure"
 import { ForeignCallError } from "@/lib/intent/foreign"
+import { sessionsLetGo } from "@/lib/study-sessions/let-go"
+import { RECEIPT_KEY } from "@/lib/tenant/copy-receipt"
 import { createHttpSessionsRepository } from "@/lib/tenant/http-sessions-repository"
 import { copySessionsTo } from "@/lib/tenant/sessions-copy"
 import type * as TenantStorage from "@/lib/tenant/storage"
@@ -82,6 +84,13 @@ vi.mock("@/lib/tenant/queries", () => ({
   sessionsRepository: {
     list: (): Promise<Array<SessionRecord>> =>
       Promise.resolve([...phone.sessions]),
+    get: (id: string): Promise<SessionRecord | null> =>
+      Promise.resolve(phone.sessions.find((s) => s.id === id) ?? null),
+    remove: (id: string): Promise<void> => {
+      if (id === "stuck") return Promise.reject(new Error("no room"))
+      phone.sessions = phone.sessions.filter((s) => s.id !== id)
+      return Promise.resolve()
+    },
   },
 }))
 vi.mock("@/lib/device-backend/boot", () => ({
@@ -469,6 +478,67 @@ describe("letting the phone's copies go once home holds them", () => {
         : send(method, path, body)
     await expect(clear()).resolves.toEqual({ kind: "stopped" })
     expect(phone.sessions.map((s) => s.id)).toEqual(["a"])
+  })
+})
+
+describe("what a session let go by hand leaves (C3004)", () => {
+  const madeOf = (...made: ReadonlyArray<SessionRecord>): Array<string> =>
+    made.map((s) => String(Date.parse(s.createdAt)))
+  const at = (id: string, minute: number): SessionRecord => ({
+    ...onPhone(id, "completed"),
+    createdAt: new Date(Date.UTC(2026, 9, 10, 8, minute)).toISOString(),
+  })
+
+  it("remembers each finished one that left, and none that stayed or was not finished", async () => {
+    const storage = memoryStorage()
+    vi.stubGlobal("window", { localStorage: storage })
+    const [gone, changed] = [at("a", 1), at("b", 2)]
+    const paused = { ...at("c", 3), status: "paused" as const }
+    phone.sessions = [gone, { ...changed, updatedAt: "2027" }, paused]
+    await expect(letGoUnchanged([gone, changed, paused])).resolves.toBe(2)
+    expect(sessionsLetGo(storage).made).toEqual(madeOf(gone))
+  })
+
+  it("remembers it on the room its receipt leaves, where the phone had none", async () => {
+    const storage = memoryStorage()
+    let room = 0
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string): string | null => storage.getItem(key),
+        removeItem: (key: string): void => {
+          storage.removeItem(key)
+        },
+        setItem: (key: string, value: string): void => {
+          if (room === 0) throw new Error("quota")
+          storage.setItem(key, value)
+        },
+      },
+    })
+    const gone = at("a", 1)
+    phone.sessions = [gone]
+    receipt.setItem(
+      RECEIPT_KEY,
+      JSON.stringify({ a: [{ remoteId: "a", complete: true }] })
+    )
+    phone.receipt = {
+      ...receipt,
+      setItem: (key, value): void => {
+        receipt.setItem(key, value)
+        room = 1
+      },
+    }
+    await letGoUnchanged([gone])
+    expect(sessionsLetGo(storage).made).toEqual(madeOf(gone))
+  })
+
+  it("remembers one deleted while the phone isn't paired, and none it couldn't delete", async () => {
+    const storage = memoryStorage()
+    vi.stubGlobal("window", { localStorage: storage })
+    const [gone, stuck] = [at("a", 1), at("stuck", 2)]
+    phone.sessions = [gone, stuck]
+    await deleteHere("a")
+    await expect(deleteHere("stuck")).rejects.toThrow("no room")
+    expect(sessionsLetGo(storage).made).toEqual(madeOf(gone))
   })
 })
 

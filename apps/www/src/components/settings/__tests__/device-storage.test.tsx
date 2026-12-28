@@ -154,7 +154,12 @@ vi.mock("@/lib/device-backend/storage-view", () => ({
 
 /** What the phone let go on home's word. */
 const letGo = vi.hoisted((): { ids: Array<string> } => ({ ids: [] }))
-vi.mock("@/lib/home-link/let-go", () => ({
+vi.mock("@/lib/home-link/let-go", async () => ({
+  deleteHere: await import("@/lib/tenant/queries").then(
+    ({ sessionsRepository }) =>
+      (id: string): Promise<void> =>
+        sessionsRepository.remove(id)
+  ),
   letGoUnchanged: (held: ReadonlyArray<{ id: string }>): Promise<number> => {
     letGo.ids.push(...held.map(({ id }) => id))
     return Promise.resolve(held.length)

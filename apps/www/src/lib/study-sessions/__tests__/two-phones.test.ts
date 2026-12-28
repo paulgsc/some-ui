@@ -34,8 +34,9 @@ import {
   sessionsCopy,
   studySessions,
 } from "@/lib/study-sessions/home"
+import { sessionsLetGo } from "@/lib/study-sessions/let-go"
 import type { SessionRecord } from "@/lib/tenant"
-import { RECEIPT_KEY } from "@/lib/tenant/copy-receipt"
+import { readReceipt, RECEIPT_KEY } from "@/lib/tenant/copy-receipt"
 import { createHttpSessionsRepository } from "@/lib/tenant/http-sessions-repository"
 import { newSessionId } from "@/lib/tenant/session-id"
 import { copySessionsTo } from "@/lib/tenant/sessions-copy"
@@ -156,7 +157,11 @@ function phone(
     pairing: () => paired.now,
     watchPairing: () => (): void => undefined,
   })
-  const view = (): StudySessions => studySessions(own, copy.docs(), sent())
+  const view = (): StudySessions =>
+    studySessions(own, copy.docs(), sent(), {
+      letGo: sessionsLetGo(storage),
+      receipt: readReceipt(storage),
+    })
   return {
     own,
     storage,
