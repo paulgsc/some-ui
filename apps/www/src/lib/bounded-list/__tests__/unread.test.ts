@@ -208,6 +208,18 @@ describe("of a copy an earlier build made, which noted nothing (UR1)", () => {
     expect(ids(newer())).toEqual(["b"])
   })
 
+  it("brings one back from a later copy than the one the list reads the same as, and lets it go for good", () => {
+    const own = JSON.stringify([row("a", 1)])
+    localStorage.setItem(KEY, own)
+    localStorage.setItem(`${KEY}:unreadable:1`, own)
+    localStorage.setItem(`${KEY}:unreadable:2`, JSON.stringify([made("b", 2)]))
+    const list = newer({ fromCopy: () => true })
+    expect(ids(list)).toEqual(["b", "a"])
+    expect(list.remove(same("b"))).toBe(true)
+    expect(ids(list)).toEqual(["a"])
+    expect(ids(list)).toEqual(["a"])
+  })
+
   it("passes over a copy that is no list", () => {
     localStorage.setItem(KEY, "{")
     plain().put(row("a", 1), () => false)

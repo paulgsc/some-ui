@@ -161,21 +161,34 @@ export function rowsApart<T>(
    * come back, and without what the list stored now has: that is the list's,
    * whatever a write that was cut short left noted.
    */
-  const look = (): { was: Noted; now: Noted; text: string | null } => {
+  const look = (): {
+    was: Noted
+    now: Noted
+    text: string | null
+    /** How many copies there are, for the write over the list to count. */
+    last: number
+  } => {
     const was = open()
     const text = textAt(key)
-    let copies = was.copies
-    let copy = textAt(`${prefix}${copies + 1}`)
-    if (was.rows.length === 0 && copy === null) return { was, now: was, text }
+    let { copies } = was
+    let last = copies
+    let copy = textAt(`${prefix}${last + 1}`)
+    if (was.rows.length === 0 && copy === null)
+      return { was, now: was, text, last }
     const listed = new Set(rowsOf(text).map(name))
     const letGo = gone()
     const rows = new Map(was.rows.map((row) => [name(row), row]))
-    // The list's own copy, as it is stored now, waits for the write over it.
-    while (copy !== null && copy !== text) {
-      for (const row of rowsOf(copy))
-        if (!isItem(row) || fromCopy(row)) rows.set(name(row), row)
-      copies += 1
-      copy = textAt(`${prefix}${copies + 1}`)
+    // The list's own copy, as it is stored now, waits for the write over it,
+    // uncounted, and so do those after it, looked through all the same.
+    let isOwnPassed = false
+    while (copy !== null) {
+      if (copy === text) isOwnPassed = true
+      else
+        for (const row of rowsOf(copy))
+          if (!isItem(row) || fromCopy(row)) rows.set(name(row), row)
+      last += 1
+      if (!isOwnPassed) copies = last
+      copy = textAt(`${prefix}${last + 1}`)
     }
     const left = [...rows].flatMap(([each, row]) =>
       listed.has(each) || (isItem(row) && letGo(row)) ? [] : [row]
@@ -184,7 +197,7 @@ export function rowsApart<T>(
       copies === was.copies && left.length === was.rows.length
         ? was
         : { copies, rows: left }
-    return { was, now, text }
+    return { was, now, text, last }
   }
 
   /** What was stored, put back as it was: it fitted, so it does again. */
@@ -204,7 +217,7 @@ export function rowsApart<T>(
       return now.rows.filter(isItem).sort((a, b) => at(b) - at(a))
     },
     write(next, shown, store, forRead = false): boolean {
-      const { was, now, text } = look()
+      const { was, now, text, last } = look()
       const holds = new Set(next.map(name))
       const isLetGo = (row: unknown): boolean =>
         shown.has(name(row)) && !holds.has(name(row))
@@ -214,16 +227,14 @@ export function rowsApart<T>(
         const each = name(row)
         return !isItem(row) && !read.has(each) && !holds.has(each)
       })
-      const isCopied =
-        text !== null && textAt(`${prefix}${now.copies + 1}`) === text
       const keep = now.rows.filter((row) => !isLetGo(row))
       const noted: Noted = {
-        copies: now.copies + (isCopied ? 1 : 0),
+        copies: last,
         rows: [...keep, ...leaving],
       }
       const isSame =
         now === was &&
-        !isCopied &&
+        last === now.copies &&
         leaving.length === 0 &&
         keep.length === was.rows.length
 
