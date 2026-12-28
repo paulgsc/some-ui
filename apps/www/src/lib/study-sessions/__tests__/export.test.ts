@@ -12,7 +12,12 @@ import { shareAgentExport } from "@/lib/agent-export"
 import { readSent, rememberSent, sessionsHeld } from "@/lib/home-link/sent"
 import { reflections } from "@/lib/session-reflection"
 import { storeEffect } from "@/lib/session-stop"
-import { noteLetGo, SESSIONS_LET_GO_KEY } from "@/lib/study-sessions/let-go"
+import {
+  instant,
+  noteLetGo,
+  SESSIONS_LET_GO_KEY,
+  sessionsLetGo,
+} from "@/lib/study-sessions/let-go"
 import type { SessionRecord } from "@/lib/tenant"
 
 const phone = vi.hoisted(
@@ -216,4 +221,15 @@ it("puts one that left where it was in the list, and asks nothing before the rec
   phone.home = null
   expect(await exported()).not.toHaveProperty("sessionsLacking")
   expect(phone.asked).toBe(0)
+})
+
+it("writes down what was let go to one home at the first read of another", async () => {
+  localStorage.removeItem(SESSIONS_LET_GO_KEY)
+  phone.own = [newer]
+  phone.under = "p2"
+  await copyHolds()
+  expect(sessionsLetGo(localStorage)).toEqual({
+    whole: true,
+    made: [instant(older.createdAt)],
+  })
 })

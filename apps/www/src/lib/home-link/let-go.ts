@@ -7,15 +7,21 @@
  * and stays gone from this phone's screens.
  */
 import { localStorageOrNull } from "@some-ui/core-utils"
+import type { IntentError } from "@some-ui/intent-kit"
+import { reportFailure } from "@some-ui/intent-kit"
 
 import { deviceBackend } from "@/lib/device-backend/boot"
 import { removeUnchanged } from "@/lib/device-backend/handlers/sessions"
 import { clearDurableFailure } from "@/lib/intent/durable-failure"
+import { ForeignCallError } from "@/lib/intent/foreign"
 import { forgetLetGo, noteLetGo } from "@/lib/study-sessions/let-go"
 import { forgetCopies } from "@/lib/tenant/copy-receipt"
 import { sessionsRepository } from "@/lib/tenant/queries"
-import { NotKeptError } from "@/lib/tenant/storage"
 import type { SessionRecord } from "@/lib/tenant/types"
+
+/** Why a session stayed where the phone has no room to remember it was let go. */
+export const NO_ROOM =
+  "This phone is full, so the session stays. Make room, then try again."
 
 /** A session as home read it back: what `letGoUnchanged` checks. */
 export type SessionAsOf = Readonly<
@@ -65,7 +71,17 @@ async function removeNoted(
 ): Promise<Array<string>> {
   const storage = localStorageOrNull()
   const finished = sessions.filter(({ status }) => status === "completed")
-  if (!noteLetGo(storage, finished)) throw new NotKeptError()
+  if (!noteLetGo(storage, finished)) {
+    const error: IntentError = {
+      kind: "rejected",
+      retryable: true,
+      summary: NO_ROOM,
+      cause: null,
+    }
+    // Said here, since a `ForeignCallError` is taken for one said already.
+    reportFailure({ port: "study sessions (let go)", error })
+    throw new ForeignCallError(error)
+  }
   let left: Array<string> = []
   try {
     left = await remove()

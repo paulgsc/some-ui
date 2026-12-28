@@ -25,7 +25,7 @@ import { createDeviceFetch } from "@/lib/device-backend/interceptor"
 import type { ClearPorts } from "@/lib/home-link/clear"
 import { clearHeld } from "@/lib/home-link/clear"
 import { drainHome } from "@/lib/home-link/drain"
-import { deleteHere, letGoUnchanged } from "@/lib/home-link/let-go"
+import { deleteHere, letGoUnchanged, NO_ROOM } from "@/lib/home-link/let-go"
 import { SENT_KEY } from "@/lib/home-link/sent"
 import {
   causedBy,
@@ -44,7 +44,6 @@ import { sessionsLetGo } from "@/lib/study-sessions/let-go"
 import { createHttpSessionsRepository } from "@/lib/tenant/http-sessions-repository"
 import { copySessionsTo } from "@/lib/tenant/sessions-copy"
 import type * as TenantStorage from "@/lib/tenant/storage"
-import { NotKeptError } from "@/lib/tenant/storage"
 import type { SessionRecord } from "@/lib/tenant/types"
 
 const BASE = "https://home.example/api/v1"
@@ -520,8 +519,8 @@ describe("what a session let go by hand leaves (C3004)", () => {
     })
     const paused = { ...at("b", 2), status: "paused" as const }
     phone.sessions = [at("a", 1), paused]
-    await expect(letGoUnchanged([at("a", 1)])).rejects.toThrow(NotKeptError)
-    await expect(deleteHere("a")).rejects.toThrow(NotKeptError)
+    await expect(letGoUnchanged([at("a", 1)])).rejects.toThrow(NO_ROOM)
+    await expect(deleteHere("a")).rejects.toThrow(NO_ROOM)
     expect(phone.sessions).toHaveLength(2)
     // One not finished shows nowhere else, so nothing need be remembered.
     await expect(letGoUnchanged([paused])).resolves.toBe(1)

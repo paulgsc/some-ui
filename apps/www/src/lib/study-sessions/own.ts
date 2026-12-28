@@ -53,8 +53,8 @@ export async function ownStudySessions(): Promise<OwnSessions> {
   const whole = (left: ReadonlyArray<SessionRecord>): OwnSessions["sessions"] =>
     left.length === 0 ? own : [...own, ...left].sort(newestMade)
   const left = beside(homeSessionsCopy())
-  // Told by whatever home they went to: signed out, or paired with another
-  // since, the export still says some are missing.
+  // Told by the home they went to: signed out, or paired with another that
+  // nothing was sent to yet, the export still says some are missing.
   const memory = lastSent(storage)
   const lacking = lackingOf(own, left, memory, remembered.letGo)
   if (lacking === 0) return { sessions: whole(left), lacking }
