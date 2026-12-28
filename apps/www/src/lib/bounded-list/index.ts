@@ -74,15 +74,20 @@ export function boundedList<T>(
   const open = opener(key, items, isItem, store, unread, (kept, back) => {
     if (unread === undefined) return null
     const { at, mayLeave } = unread
-    const over = kept.length + back.length - limit
+    const says = mayLeave?.()
+    const mayGo = (item: T): boolean => says?.(item) === true
+    // One that may leave itself takes only free room, never another's place:
+    // so a read settles the list, and the next finds nothing to change.
+    const stays = back.filter((item) => !mayGo(item))
+    const over = kept.length + stays.length - limit
     // The oldest that may, for as many as come back past the limit.
     const leaving = new Set(
-      over <= 0 || mayLeave === undefined
-        ? []
-        : [...kept].reverse().filter(mayLeave()).slice(0, over)
+      over <= 0 ? [] : [...kept].reverse().filter(mayGo).slice(0, over)
     )
     const staying = kept.filter((item) => !leaving.has(item))
-    const coming = back.slice(0, Math.max(0, limit - staying.length))
+    const coming = [...stays, ...back.filter(mayGo)]
+      .slice(0, Math.max(0, limit - staying.length))
+      .sort((a, b) => at(b) - at(a))
     return { next: putBack(staying, coming, at), coming }
   })
   const { write } = open

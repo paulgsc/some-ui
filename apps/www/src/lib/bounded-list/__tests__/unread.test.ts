@@ -261,6 +261,31 @@ describe("at the list's limit and on a full phone (UR1)", () => {
     expect(ids(newer({ mayLeave: () => same("c") }, 2))).toEqual(["d", "b"])
   })
 
+  it("settles a full list in one read: one that may leave itself takes free room alone", () => {
+    const noted = (rows: ReadonlyArray<Row>): void =>
+      localStorage.setItem(`${KEY}:unread`, JSON.stringify({ copies: 0, rows }))
+    const list = newer(
+      {
+        mayLeave:
+          () =>
+          (each): boolean =>
+            ["b", "w0"].includes(each.id),
+      },
+      3
+    )
+    // `b` may make way; so may `w0`, which waits, and not `w1`.
+    noted([row("w0", 9), row("w1", 0)])
+    const settled = ids(list)
+    expect(settled).toEqual(["c", "a", "w1"])
+    expect(ids(list)).toEqual(settled)
+
+    // With one free place, the one that may not leave comes first.
+    newer().replace([row("c", 3), row("a", 1)])
+    noted([row("w0", 9), row("w1", 0)])
+    expect(ids(list)).toEqual(["c", "a", "w1"])
+    expect(ids(list)).toEqual(["c", "a", "w1"])
+  })
+
   it("is shown though it can't be stored, goes in with the next write, and is let go of from there", () => {
     older().put(row("d", 4), () => false)
     const room = full()
