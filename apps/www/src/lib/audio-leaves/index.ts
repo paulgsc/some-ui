@@ -25,7 +25,9 @@
  *   home for a mark alone. `letGoDeleted` removes the audio of an id no row
  *   can be read of as well, marked first the same way (#4416). The game bites
  *   (`lib/game-bites`), whose store is their own, let go of one deleted for
- *   good the same, row or none, and say no while its audio is here (#4422).
+ *   good the same where a row can be read of it, and with no mark where none
+ *   can: nothing here lists it, and what home deleted stays noted until its
+ *   audio has gone (DHG1). They say no while it is here (#4422).
  * - _Family:_ this device's storage (room, full with copies of home's to
  *   drop, full with none, unreadable) × the audio's room (some, none) × why
  *   it goes (held, deleted, held and then deleted) × whether a row names it
@@ -35,7 +37,7 @@
  *   (paired again) × the list's write lost to a kill, the row with it or not
  *   × a start before (read the shelf, or couldn't) and after, the storage
  *   still full or not × the store (a takes desk, the reflections, the scene
- *   notes).
+ *   notes; the game bites, of one deleted).
  * - _Proof:_ `__tests__/index.test.ts` (each state, over rows in memory), and
  *   each store's own: `lib/takes-desk/__tests__/audio-leaves.test.ts`,
  *   `lib/held-list/__tests__` (the row lost with the list's write),

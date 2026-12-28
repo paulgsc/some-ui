@@ -451,6 +451,7 @@ it.each(["goes", "goes only at a later try"])(
     for (const listener of [...app.heard]) listener()
     const again = open(phone, fakeClock(T0 + 3 * HOLD_MS))
     await settle()
+    expect(again.store.getSnapshot().map(({ id }) => id)).toEqual(["b1"])
     const heard: Array<string> = []
     await again.run((method, path, body) => {
       heard.push(method)

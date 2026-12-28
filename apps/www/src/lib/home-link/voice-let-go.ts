@@ -201,8 +201,8 @@ const DELETED_LETS_GO: Readonly<Record<VoiceOf, LetsGoDeleted>> = {
   studio: async (deleted) => {
     const studio = studioKeeping()
     if (studio === null) return false
-    // One a project this build can't read names is here still, and stays
-    // noted until a build that can lets it go (#4422).
+    // One whose sound is still here, or can't be told, for a project this
+    // build can't read, stays noted until it is let go (#4422).
     const all = await studio.letGoDeletedTakes(deleted)
     return (await eachDeleted("studio")(deleted)) && all
   },
