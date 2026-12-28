@@ -615,11 +615,11 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         )
       },
       outgoing: (kind) => fileFor(kind, ports.now()),
+      takesUntouched: () =>
+        ports.homeTakesUntouched?.() ?? Promise.resolve(false),
       // Home holds it, so it is shared and has arrived, in one change: a
       // record of one without the other would file it again. Both at one
       // instant (`./journey`).
-      takesUntouched: () =>
-        ports.homeTakesUntouched?.() ?? Promise.resolve(false),
       filed(kind, file, saysDays = false): boolean {
         const shared = stamp()
         return commit({

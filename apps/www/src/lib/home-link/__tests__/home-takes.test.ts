@@ -22,6 +22,24 @@ vi.mock("@/lib/home-link/compat-read", () => ({
       home.says = resolve
     }),
 }))
+const link = vi.hoisted(() => ({
+  isStopping: false,
+  heard: new Set<() => void>(),
+}))
+vi.mock("@/lib/home-link", async (actual) => ({
+  ...(await actual<object>()),
+  homeLink: (): unknown => ({
+    getSnapshot: () => ({
+      drain: { kind: "draining", stopping: link.isStopping },
+    }),
+    subscribe: (listener: () => void): (() => void) => {
+      link.heard.add(listener)
+      return (): void => {
+        link.heard.delete(listener)
+      }
+    },
+  }),
+}))
 vi.mock("@some-ui/server-routes", async (actual) => ({
   ...(await actual<object>()),
   get SERVER_CONTRACT_EPOCH(): number {
@@ -53,6 +71,8 @@ beforeEach(() => {
   vi.resetModules()
   vi.useFakeTimers()
   home.epoch = 54
+  link.isStopping = false
+  link.heard.clear()
   return (): void => {
     vi.useRealTimers()
   }
@@ -102,6 +122,23 @@ describe("whether home keeps the days a jobs file said, with its share", () => {
     expect(told).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1)
     expect(told).toHaveBeenCalledWith(false)
+  })
+
+  it("isn't waited for by a run told to stop, which leaves nothing waiting or listening", async () => {
+    const app = await started()
+    void app.ask()
+    const told = vi.fn()
+    void app.takes().then(told)
+    await vi.advanceTimersByTimeAsync(1_000)
+    for (const listener of link.heard) listener()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(told).not.toHaveBeenCalled()
+    link.isStopping = true
+    for (const listener of link.heard) listener()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(told).toHaveBeenCalledWith(false)
+    expect(vi.getTimerCount()).toBe(0)
+    expect(link.heard.size).toBe(0)
   })
 
   it("is no at once in a build made against an older home", async () => {

@@ -7,7 +7,8 @@
 import { SERVER_CONTRACT_EPOCH } from "@some-ui/server-routes"
 
 import { askCompat } from "./compat-read"
-import { LINK_CLOCK } from "./index"
+import { homeLink, LINK_CLOCK } from "./index"
+import { drainStopping } from "./model"
 import { heardHomeVersion } from "./refused-again"
 import type { ServesRun } from "./serves"
 import { createServes } from "./serves"
@@ -74,27 +75,34 @@ export const servesNow = (): Serves | null =>
 /**
  * The same, once the ask under way has ended, or the first has: what home
  * said by then, or in `within` ms. A run that settles something for good by it
- * waits so, since the link answers the ask beside the run. Never asks.
+ * waits so, since the link answers the ask beside the run. A run told to stop
+ * waits no more: a person's tap waits for it to end. Never asks.
  */
 export function servesSoon(within: number): Promise<Serves | null> {
   const run = servesRun()
+  const link = homeLink()
+  const isStopped = (): boolean => drainStopping(link.getSnapshot())
   const hasEnded = (): boolean => {
     const { serves: said, asking, askedAt } = run.getSnapshot()
     return !asking && (said !== null || askedAt !== null)
   }
   return new Promise((resolve) => {
-    if (hasEnded()) {
+    if (hasEnded() || isStopped()) {
       resolve(servesNow())
       return
     }
     const end = (): void => {
       clearTimeout(timer)
-      stop()
+      unheard()
+      unwatch()
       resolve(servesNow())
     }
     const timer = setTimeout(end, within)
-    const stop = run.subscribe(() => {
+    const unheard = run.subscribe(() => {
       if (hasEnded()) end()
+    })
+    const unwatch = link.subscribe(() => {
+      if (isStopped()) end()
     })
   })
 }

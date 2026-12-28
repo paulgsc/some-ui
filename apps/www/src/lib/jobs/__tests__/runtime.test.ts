@@ -631,14 +631,24 @@ describe("createJobsRuntime", () => {
             homeTakesUntouched: async (): Promise<boolean> => {
               order.push("waits")
               await settle()
+              // Decided while the file waits: it says so.
+              const { picks } = runtime.getSnapshot().state.digests[0]
+              runtime.record({
+                type: "archived",
+                day: "2026-10-18",
+                pickId: picks[0].id,
+                fingerprint: picks[0].fingerprint,
+              })
               order.push("said")
               return takes
             },
           })
         )
         runtime.keeping.fetched([digest("2026-10-18")])
-        const send: HomeCall = (method, path) => {
+        let filed = ""
+        const send: HomeCall = (method, path, sent) => {
           if (method === "PUT") order.push(path.split("-")[0])
+          if (path.startsWith("/jobs/files/")) filed = String(sent)
           const body =
             path === "/jobs" ? { events: [] } : { digests: [], runs: [] }
           return Promise.resolve({ status: 200, body: JSON.stringify(body) })
@@ -649,6 +659,9 @@ describe("createJobsRuntime", () => {
           "said",
           "/jobs/files/decisions",
         ])
+        expect(
+          DecisionsSchema.parse(JSON.parse(filed)).picks.map((p) => p.decision)
+        ).toContain("archived")
         const share = runtime.keeping
           .state()
           .log.find(({ type }) => type === "shared")

@@ -560,12 +560,19 @@ const fileOutgoing = (
     SHARE_KINDS,
     (kind) => kind,
     async (kind): Promise<ItemEnd> => {
-      const file = keeping.outgoing(kind)
-      if (!isFile(file)) return PASSED
-      if (isRefusedFile(keeping.state(), file)) return PASSED
+      const toFile = (): OutgoingFile | null => {
+        const made = keeping.outgoing(kind)
+        return isFile(made) && !isRefusedFile(keeping.state(), made)
+          ? made
+          : null
+      }
+      if (toFile() === null) return PASSED
       // Known before the file goes: what its share says is settled for good
-      // as home takes it, and this may wait a moment for home's word.
+      // as home takes it, and this may wait a moment for home's word. Made
+      // after, so it says what was decided meanwhile.
       const saysDays = kind === "decisions" && (await keeping.takesUntouched())
+      const file = toFile()
+      if (file === null) return PASSED
       const answer = await send(
         "PUT",
         `/jobs/files/${encodeURIComponent(file.name)}`,

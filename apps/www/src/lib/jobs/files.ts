@@ -20,9 +20,9 @@
  * - _Proof:_ `__tests__/runtime.test.ts` "JFO1", through the runtime.
  * - _Tolerance:_ a file whose days nothing says (filed while home didn't take
  *   them with the share, `UNTOUCHED_EPOCH`, or hadn't said whether it does in
- *   the time a file waits; of more than `UNTOUCHED_MAX` days; by an earlier build, or read
- *   here by one) is known by when it was made, so there a day can be said once
- *   more, or not at all, a clock moved or not (#4395). Two phones that each
+ *   the time a file waits; of more than `UNTOUCHED_MAX` days; by an earlier
+ *   build, or read here by one) is known by when it was made, so there a day
+ *   can be said once more, or not at all, a clock moved or not (#4395). Two phones that each
  *   file before either reads the other's share both say a day. A day another
  *   phone's file said that a run missed is that phone's to say again, so not
  *   said again if that phone is gone, nor is one this phone's own file said
