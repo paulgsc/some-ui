@@ -882,6 +882,7 @@ its line and answers it again.
   "problems": ["<one plain sentence per thing you could not do>"],
   "voice": { "waiting": 0, "missed": 0, "unread": false },
   "spoken": { "answered": 0, "left": 0 },
+  "answeredInDrive": { "asOf": "<the index's asOf>", "bases": ["<base>"] },
   "nextBy": "<tomorrow 10:00 America/Los_Angeles, as ISO-8601 UTC>"
 }
 ```
@@ -921,6 +922,22 @@ its line and answers it again.
   caught up, so any session you only spoke about waits for the next run." The
   run isn't `partly` for that alone; with nothing added, the phone says the
   first of `problems` beside the mark, so that sentence when it is the only one.
+- `answeredInDrive`: the groups home's index lists that Drive already
+  answered, which home can't see and would list for good (#4415). `asOf` is the
+  `asOf` of the index the run read, copied exactly; `bases` holds the `base`,
+  copied exactly, of each group you left out of `found` because Drive
+  reflection files hold every one of its written reflections and notes as an
+  entry (step 3), when each of those files is answered. Home then stops listing
+  the group until something of it arrives after that `asOf`. Never name one:
+  - because a scene folder carries its base, or its session's, alone: a note
+    heard late would never get its answer;
+  - with any reflection or note no file holds;
+  - whose file isn't answered yet, whether this run left it or it waits on a
+    voice note. One this run answered in full counts as answered.
+
+  Leave the key out when there is none to name, and when home's index didn't
+  stand or this session had no Drive.
+
 - `nextBy`: compute it with `node` (`Intl` knows daylight saving), not by hand.
 
 Put it as
@@ -949,7 +966,8 @@ and is not retried.
     answers to an ask, and each `passed`
     transcript, note or take, never what home heard in a Studio take; for each other voice note, its
     transcript's name and `text`, that home couldn't hear it (an empty
-    `text`), or that home hasn't heard it; Drive (whether this session had it, each copy made
+    `text`), or that home hasn't heard it; each base named in
+    `answeredInDrive`; Drive (whether this session had it, each copy made
     or failed, each reflection, prompt or scene read from it because only
     Drive holds it, or, without it, what that left undone); and anything you
     skipped and why. If nothing was new anywhere, say so in
@@ -1022,7 +1040,8 @@ Which groups the index lists is held by the tests of paulgsc/server's
   hold all of it, as step 3 says (when they hold part, from the rest); "Voice notes" has it answer one from its writing, if any, and
   every note home did hear; and step 12 has it say in `spoken` how many of
   the listed ones with nothing written it answered and left, but for one it
-  read and found to be nothing to go on. When the index doesn't stand, the run
+  read and found to be nothing to go on, and, with Drive, name in `answeredInDrive` the
+  groups, and only those, that answered Drive reflection files hold all of. When the index doesn't stand, the run
   answers no session of the mailbox's with nothing written, leaves `spoken`
   out, and says in `problems` that any such session waits.
 - _Family:_ what the group holds (written, spoken, both) × whether home's index
@@ -1035,7 +1054,9 @@ Which groups the index lists is held by the tests of paulgsc/server's
   answers one, without this claim following it; one that has it answer a group
   from its written side alone while home heard one of its notes; one that drops
   or changes `spoken` in step 12, when it may be left out or what `problems`
-  says then; or one that has a run on which the index doesn't stand answer a
+  says then; one that changes which groups step 12 names in
+  `answeredInDrive`, or has its `asOf` be anything but the index's own; or one
+  that has a run on which the index doesn't stand answer a
   session of the mailbox's with nothing written.
 - _Scope:_ this file's "Voice notes" and steps 3, 4 and 12. Outside it: which
   groups the index lists, and what of home's answers them, is paulgsc/server's
@@ -1049,5 +1070,7 @@ Which groups the index lists is held by the tests of paulgsc/server's
   written before this rule or by a run that couldn't see the note: that scene
   is the newer, so home takes the group as answered though it never held the
   note.
+  A note home first hears after its session's Drive file was answered without it
+  has its group listed again, and the next run may name it as answered.
   A home whose index still lists only groups with
   something written gives a run no other, and its `spoken` then says zeros.
