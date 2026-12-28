@@ -440,6 +440,8 @@ type Phone = {
   readonly attach: () => () => void
   /** Whether the storage takes no write, for want of room. */
   readonly refuse: (isFull: boolean) => void
+  /** The start's read of the shelf ends, and the desk lists what it found. */
+  readonly find: () => void
 }
 
 /** Ideas on home over `home`'s ideas, the phone keeping `kept`. */
@@ -453,6 +455,8 @@ function phone(
     readonly unread?: Idea
     readonly ideas?: (kept: IdeaStore) => IdeaStore
     readonly seed?: ReadonlyArray<PatternTake>
+    /** The desk lists none until `find`. */
+    readonly late?: boolean
     /** Takes whose release the desk refuses. */
     readonly unreleasable?: ReadonlyArray<string>
     /** The desk can't set a waiting take aside. */
@@ -482,6 +486,21 @@ function phone(
     options: { ...ONE_TAKE, send: "on-confirm" },
     seed: options.seed,
   })
+  let isFound = options.late !== true
+  const finding = new Set<() => void>()
+  const bundle = bundleTakesOf(simulated)
+  const desk: typeof bundle.takes = {
+    ...bundle.takes,
+    getSnapshot: () => (isFound ? bundle.takes.getSnapshot() : []),
+    subscribe: (listener) => {
+      finding.add(listener)
+      const stop = bundle.takes.subscribe(listener)
+      return (): void => {
+        finding.delete(listener)
+        stop()
+      }
+    },
+  }
   const setAside = vi.fn((_ids: ReadonlyArray<string>, _at: string) => true)
   const setAsideWaiting = vi.fn(
     (_ids: ReadonlyArray<string>, _at: string) => options.unsettable !== true
@@ -512,7 +531,8 @@ function phone(
     lists: keptIdeaLists(() => storage),
     redo: {
       takes: {
-        ...bundleTakesOf(simulated),
+        ...bundle,
+        takes: desk,
         ...(options.undroppable === true
           ? { drop: (): void => undefined }
           : {}),
@@ -534,6 +554,10 @@ function phone(
     setAsideWaiting,
     refuse: (next): void => {
       isFull = next
+    },
+    find: (): void => {
+      isFound = true
+      for (const listener of finding) listener()
     },
     attach: (): (() => void) => {
       const detach = runtime.attach(false)
@@ -811,6 +835,19 @@ describe("an answer said again, end to end on the simulated microphone (#2579)",
         detach()
       }
     )
+
+    it("goes too where a start finds it only once home's list was read, asked for once", async () => {
+      const asked = answers({ kind: "read", value: { setAside: true } })
+      const on = phone({ home: [], asked, late: true, seed: [back] })
+      const detach = on.attach()
+      await pass()
+      expect(asked).not.toHaveBeenCalled()
+      on.find()
+      await pass()
+      expect(asked.mock.calls).toEqual([["idea-1"]])
+      expect(on.setAsideWaiting).toHaveBeenCalledWith(["a"], expect.any(String))
+      detach()
+    })
 
     it("isn't deleted for a newer one where the unread idea could be moved aside only after the screen opened", async () => {
       const said = take("a", LINE, "2026-11-08T09:00:00.000Z")

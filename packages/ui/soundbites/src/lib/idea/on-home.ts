@@ -301,15 +301,32 @@ function dropsOf(redo: RedoState): ReadonlyArray<string> {
   return overtaken(listed).filter((id) => !redo.dropping.includes(id))
 }
 
-/** `state` with `redo`, asking to delete any draft it newly finds overtaken. */
+/**
+ * `state` with `redo`, asking to delete any draft it newly finds overtaken,
+ * and asking home for any idea a take newly found waits for that home, its
+ * list read already, didn't list: a start may find one after that.
+ */
 function withRedo(state: OnHomeState, redo: RedoState): OnHomeStep {
   const drop = dropsOf(redo)
+  const next: OnHomeState = {
+    ...state,
+    redo: { ...redo, dropping: [...redo.dropping, ...drop] },
+  }
+  const { ideas } = state
+  const asked =
+    ideas.kind === "read" ? unlistedIdeas(state, ideas.value.ideas) : []
+  const unlisted =
+    ideas.kind === "read" ? unlistedIdeas(next, ideas.value.ideas) : []
   return {
-    state: {
-      ...state,
-      redo: { ...redo, dropping: [...redo.dropping, ...drop] },
-    },
-    effects: drop.length === 0 ? [] : [{ type: "dropRedos", takes: drop }],
+    state: next,
+    effects: [
+      ...(drop.length === 0
+        ? []
+        : [{ type: "dropRedos", takes: drop } as const]),
+      ...unlisted
+        .filter((id) => !asked.includes(id))
+        .map((id): OnHomeEffect => ({ type: "askIdea", id })),
+    ],
   }
 }
 
