@@ -12,6 +12,7 @@ import {
 import { micRecorder, savingShelf } from "@some-ui/voice-capture"
 
 import { MOBILE_APP } from "@/lib/build-profile"
+import { homeTakes } from "@/lib/home-link/home-takes"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import { nativeNotice } from "./notice-native"
@@ -32,6 +33,9 @@ const shelf = savingShelf({
 /** The voice notes' audio, by note id, for the home link's voice lane. */
 export const jobVoiceAudio = shelf.shelf
 
+/** The contract epoch from which home keeps a share's `untouched` (paulgsc/server#1792). */
+const UNTOUCHED_EPOCH = 54
+
 let jobs: JobsRuntime | null = null
 
 /** Made on first use, so importing this module reads nothing. */
@@ -48,6 +52,7 @@ export function phoneJobs(): JobsRuntime {
       now: () => new Date(),
       dayOf,
       newId: () => crypto.randomUUID(),
+      homeTakesUntouched: () => homeTakes(UNTOUCHED_EPOCH),
       ...(MOBILE_APP ? { notice: nativeNotice } : {}),
     })
     jobs.sweep()

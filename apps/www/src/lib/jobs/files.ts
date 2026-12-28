@@ -14,16 +14,22 @@
  * - _Family:_ the clock moved between the digest's opening and the file, or
  *   the file and the opening (back or on, by seconds, hours or past a day) ×
  *   the app closed between or not × the clock put right after × the file read
- *   by a run, or missed, with a step in it or none.
+ *   by a run, or missed, with a step in it or none × whose file said the day
+ *   (this phone's, another's on the same home, this one's from before its
+ *   record was restored) × whether that file's share says its days.
  * - _Proof:_ `__tests__/runtime.test.ts` "JFO1", through the runtime.
- * - _Tolerance:_ a file whose days this phone has no note of (another
- *   phone's, a build's from before #4388, or its own from before the record
- *   was restored from home) is known by when it was made, so there a day can
- *   be said once more, or not at all, a clock moved or not (#4395: what
- *   another phone's file said is home's to keep with its share). A file a
- *   morning run missed that carried a step or said a day's untouched picks is
- *   filed again with what it carried, and its days said again, once for each
- *   run that missed them; so are the days of a file after it, read or not,
+ * - _Tolerance:_ a file whose days nothing says (filed while home didn't take
+ *   them with the share, `UNTOUCHED_EPOCH`, by an earlier build, or read here
+ *   by one) is known by when it was made, so there a day can be said once
+ *   more, or not at all, a clock moved or not (#4395). Two phones that each
+ *   file before either reads the other's share both say a day. A day another
+ *   phone's file said that a run missed is that phone's to say again, so not
+ *   said again if that phone is gone, nor is one this phone's own file said
+ *   before its record was restored from home, which can't tell whose it was.
+ *   A file a morning run missed that carried a step or said a day's untouched
+ *   picks is filed again with what it carried, and its days said again, once
+ *   for each run that missed them; so are the days of a file after it, read
+ *   or not,
  *   where the first missed carried a step. One that held only an answer to a
  *   next step isn't filed again: home works those out from every file it
  *   holds. A file made with the clock back looks missed, once, by a run made
