@@ -42,14 +42,14 @@
  *   that isn't a list, whole, is never read again, nor one an earlier build
  *   made that says just what one looked through already did. Of a copy an
  *   earlier build made, a set of quick answers, a stop, a count and answers
- *   owed never come back (C3020). A written reflection let go under a build
+ *   owed don't come back, unless a build from UR1 on that couldn't read them
+ *   either noted them first (C3020). A written reflection let go under a build
  *   from before a phone remembered those comes back, and can be let go again
- *   (C2877). A
- *   build that couldn't read a session's quick answers can't take them back:
- *   one taken back there, or the whole set let go, comes back as it was given
- *   before. An app killed between the two writes of a phone too full for the
- *   note beside the list leaves a row to its copy, as if by an earlier build. The rows of other
- *   stores that move a value aside are #4460's.
+ *   (C2877). A build that couldn't read a session's quick answers can't take
+ *   them back: one taken back there, or the whole set let go, comes back as it
+ *   was given before. An app killed between the two writes of a phone too full
+ *   for the note beside the list leaves a row to its copy, as if by an earlier
+ *   build. The rows of other stores that move a value aside are #4460's.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import {

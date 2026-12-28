@@ -233,13 +233,12 @@ export function spokenTakesOn(desk: PatternDesk): {
       note: (note): boolean => {
         // Refused when full, never evicting one home does not hold.
         if (noRoomForNotes() !== null) return false
+        // In one write: a note that waits to come back would take the place
+        // between two (UR1).
         const room = roomFor()
-        if (room !== null && !notes.remove(({ id }) => id === room.id)) {
-          return false
-        }
         const kept = notes.put(
           { ...note, id: crypto.randomUUID(), notedAt: Date.now() },
-          () => false
+          ({ id }) => id === room?.id
         )
         notesMoved()
         return kept !== "unwritable"
