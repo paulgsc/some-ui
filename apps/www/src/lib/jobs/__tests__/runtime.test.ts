@@ -267,6 +267,25 @@ describe("createJobsRuntime", () => {
       }
     )
 
+    it("are said again once for a run that missed them, though with the clock ahead, now put right", () => {
+      const on = phone("2026-10-20T17:00:00Z")
+      on.runtime().keeping.fetched([digest("2026-10-19")])
+      const [{ picks }] = on.runtime().getSnapshot().state.digests
+      on.runtime().record({
+        type: "archived",
+        day: "2026-10-19",
+        pickId: picks[0].id,
+        fingerprint: picks[0].fingerprint,
+      })
+      on.file()
+      on.set("2026-10-21T16:00:00Z")
+      on.runtime().keeping.fetched([reading("2026-10-21", [])])
+      on.set("2026-10-21T20:00:00Z")
+      expect(on.file()?.untouched).toEqual(["2026-10-19"])
+      on.set("2026-10-21T17:30:00Z")
+      expect(on.file()).toBeNull()
+    })
+
     it("are not said again once the phone may have let go of the run that read them", () => {
       const on = phone("2026-10-16T17:00:00Z")
       on.runtime().keeping.fetched([digest("2026-10-15")])

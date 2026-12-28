@@ -168,7 +168,7 @@ function wentBy(leg: ShareLeg, runs: Runs): Runs["made"][number] | undefined {
 }
 
 /**
- * The event at `index`, by `asOf`: read once a run named any file that
+ * The event at `index`, by `runs`: read once a run named any file that
  * carried it; else, by the file that carried it to arrive last, missed when
  * that file went home and a run made well after home could hand it on went
  * by without it; else on its way.
@@ -176,8 +176,7 @@ function wentBy(leg: ShareLeg, runs: Runs): Runs["made"][number] | undefined {
 function fateOf(
   legs: ReadonlyArray<ShareLeg>,
   runs: Runs,
-  index: number,
-  asOf: number
+  index: number
 ): Fate {
   const carriers = legs.filter((l) => l.since <= index && index < l.through)
   for (const leg of carriers) {
@@ -185,7 +184,8 @@ function fateOf(
     if (day !== undefined) return { kind: "read", leg, day }
   }
   const arrived = carriers
-    .filter((l) => l.arrival !== null && at(l.arrival.at) <= asOf)
+    // One stamped later than now, the clock ahead then, carries it as well.
+    .filter((l) => l.arrival !== null)
     .sort((a, b) => a.arrivalIndex - b.arrivalIndex)
   const leg = arrived.at(-1)
   if (leg?.arrival == null) return { kind: "unsent" }
@@ -282,7 +282,7 @@ function firstMissed(
   for (let i = Math.max(0, from); i < Math.min(to, state.log.length); i += 1) {
     const e = state.log.at(i)
     if (e === undefined || kindOf(e) !== kind) continue
-    if (fateOf(legs, runs, i, asOf).kind === "missed") return i
+    if (fateOf(legs, runs, i).kind === "missed") return i
   }
   return null
 }
