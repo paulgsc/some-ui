@@ -78,14 +78,30 @@ const isNote = (value: unknown): value is LeetypeTakeNote => {
   )
 }
 
+// Not known until the voice lane says (`leetypeNotesAtHome`, PO1).
+let notesAtHome: () => (id: string) => HomeHolds = () => () => "unread"
+const isOnHome = ({ id }: LeetypeTakeNote): boolean =>
+  notesAtHome()(id) === "held"
+
+/**
+ * A note leaves only once home holds it, for a new one's room: so one this
+ * build couldn't read comes back unless home holds it, in the place of one
+ * home does where the list is full (UR1, #4421).
+ */
 const notes = boundedList(
   "some-ui:leetype-take-notes",
   LEETYPE_TAKES_MAX,
-  isNote
+  isNote,
+  undefined,
+  {
+    id: ({ id }) => id,
+    at: ({ notedAt: at }) => at,
+    fromCopy: () => true,
+    gone: isOnHome,
+    mayLeave: isOnHome,
+  }
 )
 
-// Not known until the voice lane says (`leetypeNotesAtHome`, PO1).
-let notesAtHome: () => (id: string) => HomeHolds = () => () => "unread"
 /** Those reading the port or the notes, told when the notes or their room change. */
 const notesListeners = new Set<() => void>()
 /** Moves with each change to the notes or their room. */

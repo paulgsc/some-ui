@@ -80,7 +80,17 @@ function freeText(record: ClockRecord): ReadonlyArray<string> {
   }
 }
 
-const list = appendList(CLOCK_RECORDS_KEY, CLOCK_RECORDS_MAX, isClockRecord)
+const list = appendList(
+  CLOCK_RECORDS_KEY,
+  CLOCK_RECORDS_MAX,
+  isClockRecord,
+  // None is ever let go, so any the list lacks comes back (UR1).
+  {
+    id: ({ id }) => id,
+    at: ({ recordedAt }) => Date.parse(recordedAt),
+    fromCopy: () => true,
+  }
+)
 const listeners = createListeners()
 let snapshot: ReadonlyArray<ClockRecord> | null = null
 

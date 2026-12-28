@@ -112,6 +112,13 @@ const store = boundedList(
       OUTCOMES.some((o) => o === field("outcome")) &&
       (reason === null || REASONS.some(([id]) => id === reason))
     )
+  },
+  undefined,
+  {
+    id: ({ sessionId, stoppedAt }) => `${sessionId}/${stoppedAt}`,
+    at: ({ stoppedAt }) => Date.parse(stoppedAt),
+    // One home holds may have left, and that build may have read it (UR1).
+    fromCopy: () => false,
   }
 )
 
