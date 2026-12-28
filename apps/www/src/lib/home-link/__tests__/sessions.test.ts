@@ -41,10 +41,10 @@ import {
 } from "@/lib/intent/durable-failure"
 import { ForeignCallError } from "@/lib/intent/foreign"
 import { sessionsLetGo } from "@/lib/study-sessions/let-go"
-import { RECEIPT_KEY } from "@/lib/tenant/copy-receipt"
 import { createHttpSessionsRepository } from "@/lib/tenant/http-sessions-repository"
 import { copySessionsTo } from "@/lib/tenant/sessions-copy"
 import type * as TenantStorage from "@/lib/tenant/storage"
+import { NotKeptError } from "@/lib/tenant/storage"
 import type { SessionRecord } from "@/lib/tenant/types"
 
 const BASE = "https://home.example/api/v1"
@@ -56,12 +56,15 @@ const PAIRING = "pairing-1"
  */
 type Phone = {
   sessions: Array<SessionRecord>
+  /** Told as rows are about to go. */
+  leaving: () => void
   send: HomeCall | null
   receipt: KeyedStorage | null
 }
 
 const phone = vi.hoisted((): Phone => ({
   sessions: [],
+  leaving: () => undefined,
   send: null,
   receipt: null,
 }))
@@ -109,6 +112,11 @@ vi.mock("@/lib/device-backend/handlers/sessions", async (actual) => ({
     _db: unknown,
     asOf: ReadonlyArray<{ id: string; updatedAt: string }>
   ): Promise<Array<string>> => {
+    try {
+      phone.leaving()
+    } catch (error) {
+      return Promise.reject(error instanceof Error ? error : new Error("?"))
+    }
     const gone = phone.sessions.filter((s) =>
       asOf.some((a) => a.id === s.id && a.updatedAt === s.updatedAt)
     )
@@ -145,8 +153,10 @@ beforeEach(async () => {
   receipt = inMemoryStorage()
   sent = []
   phone.sessions = []
+  phone.leaving = (): void => undefined
   phone.send = send
   phone.receipt = receipt
+  vi.stubGlobal("window", { localStorage: memoryStorage() })
 })
 
 afterEach(() => {
@@ -499,35 +509,40 @@ describe("what a session let go by hand leaves (C3004)", () => {
     expect(sessionsLetGo(storage).made).toEqual(madeOf(gone))
   })
 
-  it("remembers it on the room its receipt leaves, where the phone had none", async () => {
-    const storage = memoryStorage()
-    let room = 0
+  it("keeps one it has no room to remember, which would show again from home", async () => {
     vi.stubGlobal("window", {
       localStorage: {
-        getItem: (key: string): string | null => storage.getItem(key),
-        removeItem: (key: string): void => {
-          storage.removeItem(key)
-        },
-        setItem: (key: string, value: string): void => {
-          if (room === 0) throw new Error("quota")
-          storage.setItem(key, value)
+        ...memoryStorage(),
+        setItem: (): void => {
+          throw new Error("quota")
         },
       },
     })
-    const gone = at("a", 1)
-    phone.sessions = [gone]
-    receipt.setItem(
-      RECEIPT_KEY,
-      JSON.stringify({ a: [{ remoteId: "a", complete: true }] })
-    )
-    phone.receipt = {
-      ...receipt,
-      setItem: (key, value): void => {
-        receipt.setItem(key, value)
-        room = 1
-      },
+    const paused = { ...at("b", 2), status: "paused" as const }
+    phone.sessions = [at("a", 1), paused]
+    await expect(letGoUnchanged([at("a", 1)])).rejects.toThrow(NotKeptError)
+    await expect(deleteHere("a")).rejects.toThrow(NotKeptError)
+    expect(phone.sessions).toHaveLength(2)
+    // One not finished shows nowhere else, so nothing need be remembered.
+    await expect(letGoUnchanged([paused])).resolves.toBe(1)
+  })
+
+  it("remembers it before it goes, for an app closed between the two", async () => {
+    const storage = memoryStorage()
+    vi.stubGlobal("window", { localStorage: storage })
+    const [gone, stuck] = [at("a", 1), at("stuck", 2)]
+    phone.sessions = [gone, stuck]
+    const made: Array<ReadonlyArray<string>> = []
+    phone.leaving = (): void => {
+      made.push(sessionsLetGo(storage).made)
     }
     await letGoUnchanged([gone])
+    expect(made).toEqual([madeOf(gone)])
+    // The phone's store failing leaves nothing remembered of one still here.
+    phone.leaving = (): void => {
+      throw new Error("no store")
+    }
+    await expect(letGoUnchanged([stuck])).rejects.toThrow("no store")
     expect(sessionsLetGo(storage).made).toEqual(madeOf(gone))
   })
 

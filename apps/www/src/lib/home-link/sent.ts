@@ -372,6 +372,10 @@ export function readSent(storage: Store, pairing: string): Sent {
   return underHome(readUnder(storage, pairing), homeVersion())
 }
 
+/** The memory kept here, whichever pairing it is under; null where there is none. */
+export const lastSent = (storage: Store): Sent | null =>
+  openKept<Sent | null>(storage, SENT_KEY, readSentRecord, null).value
+
 /** Whether this phone keeps what a home it was paired with held. */
 export function wasPaired(storage: Store): boolean {
   try {

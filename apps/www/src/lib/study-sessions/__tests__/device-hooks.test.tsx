@@ -17,12 +17,14 @@ type Link = {
   readonly listeners: Set<() => void>
   sessions: ReadonlyArray<SessionRecord>
   options: Array<unknown>
+  own: ReadonlyArray<SessionRecord> | undefined
 }
 const link = vi.hoisted((): Link => ({
   state: { kind: "reading" },
   listeners: new Set(),
   sessions: [],
   options: [],
+  own: undefined,
 }))
 
 vi.mock("@/lib/home-link/index", async () => {
@@ -65,7 +67,7 @@ vi.mock("@/lib/tenant/queries", () => ({
 
 vi.mock("@/lib/tenant", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useSessions: (): unknown => ({ data: undefined }),
+  useSessions: (): unknown => ({ data: link.own }),
 }))
 
 const finished = (name: string, createdAt: string): SessionRecord =>
@@ -77,6 +79,7 @@ beforeEach(() => {
   localStorage.clear()
   link.state = { kind: "reading" }
   link.options = []
+  link.own = undefined
 })
 afterEach(() => {
   cleanup()
@@ -114,6 +117,24 @@ it("opens nothing at the address of a session let go here, whose id home has too
   ])
   await waitFor(() => expect(result.current[1]?.name).toBe("other"))
   expect(result.current[0]).toBeNull()
+})
+
+it("opens home's other finish at its own address while this phone's row is here", async () => {
+  vi.stubEnv("VITE_DEVICE_BACKEND", "true")
+  link.state = { kind: "paired", id: "p2" }
+  const mine = finished("mine", "2026-12-23T09:00:00.000Z")
+  link.own = [mine]
+  link.sessions = [
+    { ...mine, id: "home-copy", completedAt: "2026-12-23T10:00:00.000Z" },
+  ]
+  const { RECEIPT_KEY } = await import("@/lib/tenant/copy-receipt")
+  localStorage.setItem(
+    RECEIPT_KEY,
+    JSON.stringify({ [mine.id]: [{ remoteId: "home-copy", complete: true }] })
+  )
+  const { useHomeStudySession } = await import("@/lib/study-sessions")
+  const { result } = renderHook(() => useHomeStudySession("home-copy"))
+  await waitFor(() => expect(result.current?.name).toBe("mine"))
 })
 
 const OWN: ReadonlyArray<SessionRecord> = []

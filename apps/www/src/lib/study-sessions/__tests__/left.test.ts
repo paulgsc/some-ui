@@ -167,6 +167,13 @@ describe("a session of this phone's own that left it", () => {
     ).toEqual([])
   })
 
+  it("is not taken for one made at another time under its id", () => {
+    const mine = done("mine")
+    const { sent } = phone(mine)
+    const { left } = see([], [home({ ...mine, createdAt: at(5) })], sent)
+    expect([...left]).toEqual([])
+  })
+
   it("goes by this phone's id where home has it under another", () => {
     const mine = done("mine")
     const { sent } = phone(mine)

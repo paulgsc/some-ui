@@ -34,7 +34,10 @@ const phone = vi.hoisted(
 )
 
 vi.mock("@/lib/home-link/index", () => ({
-  pairing: (): unknown => ({ kind: "paired", id: phone.under }),
+  pairing: (): unknown =>
+    phone.under === ""
+      ? { kind: "unpaired" }
+      : { kind: "paired", id: phone.under },
   homeLink: (): unknown => ({ subscribe: () => (): void => undefined }),
 }))
 vi.mock("@/lib/home-link/voice-audio", () => ({
@@ -88,7 +91,7 @@ const done = (name: string, minute: number): SessionRecord =>
     updatedAt: at(minute + 12),
   })
 /** `session` as home gives it: dated by when its copy came. */
-const home = (session: SessionRecord, id = session.id): unknown => ({
+const home = (session: SessionRecord, id = session.id): SessionRecord => ({
   ...session,
   id,
   updatedAt: at(600),
@@ -143,7 +146,9 @@ it("is the same file once an older session has left, with home not asked", async
 it("asks home for one its copy lacks, and says how many it goes without where home is away", async () => {
   const before = await exported()
   phone.own = [newer]
-  phone.home = [home(newer), home(older)]
+  // Home has it unfinished beside, as one let go part-way leaves it: not it.
+  const paused = { ...home(older, "home-2"), status: "paused" }
+  phone.home = [home(older), paused, home(newer)]
   expect(await exported()).toEqual(before)
   expect(phone.asked).toBe(1)
 
@@ -180,4 +185,35 @@ it("leaves out one let go by hand, asking nothing of home", async () => {
   expect(said).not.toHaveProperty("sessionsLacking")
   expect(phone.asked).toBe(0)
   expect(localStorage.getItem(SESSIONS_LET_GO_KEY)).not.toBeNull()
+})
+
+it("says how many it goes without signed out, and paired with another home since", async () => {
+  phone.own = [newer]
+  await copyHolds(home(newer), home(older))
+  for (const [under, there] of [
+    ["", null],
+    ["p2", []],
+  ] as const) {
+    phone.under = under
+    phone.home = there === null ? null : [...there]
+    expect(await exported()).toMatchObject({
+      sessionsLacking: 1,
+      sessions: [{ id: newer.id }],
+    })
+  }
+})
+
+it("puts one that left where it was in the list, and asks nothing before the record is whole", async () => {
+  const oldest = done("oldest", -40)
+  phone.own = [newer, oldest]
+  expect((await exported()).sessions).toMatchObject([
+    { id: newer.id },
+    { id: older.id },
+    { id: oldest.id },
+  ])
+  localStorage.removeItem(SESSIONS_LET_GO_KEY)
+  phone.asked = 0
+  phone.home = null
+  expect(await exported()).not.toHaveProperty("sessionsLacking")
+  expect(phone.asked).toBe(0)
 })

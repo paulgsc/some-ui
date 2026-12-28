@@ -103,20 +103,21 @@ export const sentMade = (sent: Sent): ReadonlySet<string> =>
   )
 
 /**
- * Writes down, once, those let go before this record: what `sent` says home
- * holds and `own` lacks, `sent` read before `own` so one sent since isn't
- * taken for one. True once the record is whole.
+ * Writes down, once, those let go before this record: what `sent` says a home
+ * holds, whichever the phone was paired with, and `own` lacks; `sent` is read
+ * before `own`, so one sent since isn't taken for one. True once the record
+ * is whole.
  */
 export function fillLetGo(
   storage: KeyedStorage | null,
   own: ReadonlyArray<Made>,
-  sent: Sent
+  sent: Sent | null
 ): boolean {
   const { whole, made } = sessionsLetGo(storage)
   if (whole) return true
   const here = new Set(own.map(({ createdAt }) => instant(createdAt)))
   return keep(storage, true, [
     ...made,
-    ...[...sentMade(sent)].filter((at) => !here.has(at)),
+    ...[...(sent === null ? [] : sentMade(sent))].filter((at) => !here.has(at)),
   ])
 }

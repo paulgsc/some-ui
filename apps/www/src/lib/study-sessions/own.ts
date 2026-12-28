@@ -10,7 +10,7 @@ import { pairing } from "@/lib/home-link"
 import type { DocCopy } from "@/lib/home-link/home-copy"
 import { readHome } from "@/lib/home-link/home-read"
 import type { Sent } from "@/lib/home-link/sent"
-import { heldUnder } from "@/lib/home-link/sent"
+import { heldUnder, lastSent } from "@/lib/home-link/sent"
 import { askStudySessions } from "@/lib/home-link/sessions-read"
 import type { SessionRecord } from "@/lib/tenant"
 import { sessionsRepository } from "@/lib/tenant/queries"
@@ -52,16 +52,29 @@ export async function ownStudySessions(): Promise<OwnSessions> {
   }
   const whole = (left: ReadonlyArray<SessionRecord>): OwnSessions["sessions"] =>
     left.length === 0 ? own : [...own, ...left].sort(newestMade)
-  let left = beside(homeSessionsCopy())
-  const lacking = lackingOf(own, left, sent, remembered.letGo)
+  const left = beside(homeSessionsCopy())
+  // Told by whatever home they went to: signed out, or paired with another
+  // since, the export still says some are missing.
+  const memory = lastSent(storage)
+  const lacking = lackingOf(own, left, memory, remembered.letGo)
   if (lacking === 0) return { sessions: whole(left), lacking }
   const read = await readHome(askStudySessions, SESSIONS_ANSWER)
   const now = pairing()
-  const isSame = now.kind === "paired" && now.id === sent?.pairing
-  if (read.kind !== "read" || !isSame) return { sessions: whole(left), lacking }
-  // Home's word: one it doesn't list was deleted there.
-  left = beside({ held: read.value.filter(isFinished), over: {} })
-  return { sessions: whole(left), lacking: 0 }
+  if (
+    read.kind !== "read" ||
+    sent === null ||
+    now.kind !== "paired" ||
+    now.id !== sent.pairing
+  )
+    return { sessions: whole(left), lacking }
+  const given = beside({ held: read.value.filter(isFinished), over: {} })
+  // Home's word where it is the home they went to: one it doesn't list was
+  // deleted there.
+  const isTheirs = sentMade(sent).size > 0
+  return {
+    sessions: whole(given),
+    lacking: isTheirs ? 0 : lackingOf(own, given, memory, remembered.letGo),
+  }
 }
 
 /** How many sessions home was sent, in neither `own` nor `left`, weren't let go. */

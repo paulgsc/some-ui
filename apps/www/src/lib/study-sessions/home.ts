@@ -34,8 +34,8 @@
  * Asked of home each time a study screen opens or the app comes back to the
  * front, and while one is open as home tells of another phone's write
  * (`refreshHomeSessions`), and kept on the phone, so a screen opened
- * away from home shows what home last gave. The send, the clear and the
- * export read the phone's own store, never this.
+ * away from home shows what home last gave. The send and the clear
+ * read the phone's own store, never this; the export reads both (`./own`).
  *
  * TWP1 (promise, #4050):
  * - Claim: a study session one phone finished and sent home shows on the
@@ -77,8 +77,8 @@
  *   "Remove it" of a session deleted on home sends it home again first, as
  *   it says, and the other phone then shows it: this phone's row may be the
  *   last copy of one home lost, so a tap doesn't let it go unsent (C2841).
- *   A session let go while the phone's storage refuses even what it sent
- *   shows again, as another phone's. A reflection made here on another
+ *   Where the phone's storage won't take that a session was let go, it stays
+ *   on the phone, which says so. A reflection made here on another
  *   phone's session is kept under home's id for it, which the phone that
  *   made the session doesn't know where that isn't its own (C2875). Past its
  *   bytes (`COPIES.studySessions`), the
@@ -86,7 +86,8 @@
  *   phone's storage is full the copy goes whole (`copy-keys`): started
  *   again away from home, the phone shows its own alone, one deleted on
  *   home among them, until home answers.
- * - Proof: `__tests__/two-phones.test.ts`, and for the doc's copy itself
+ * - Proof: `__tests__/two-phones.test.ts`, `__tests__/left.test.ts` for one
+ *   that left, `home-link/__tests__/sessions.test.ts` for the let go itself, and for the doc's copy itself
  *   `lib/home-link/__tests__/home-copy.test.ts`.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
@@ -109,6 +110,7 @@ import { phoneCopy } from "@/lib/home-link/phone-copy"
 import type { Sent } from "@/lib/home-link/sent"
 import {
   heldUnder,
+  lastSent,
   offeredIn,
   sentUnder,
   sessionsHeld,
@@ -340,8 +342,7 @@ export const rememberedIn = (storage: KeyedStorage | null): Remembered => ({
 async function rememberLetGo(): Promise<void> {
   const storage = localStorageOrNull()
   if (sessionsLetGo(storage).whole) return
-  const sent = heldUnder(storage, pairing())
-  if (sent === null) return
+  const sent = lastSent(storage)
   try {
     fillLetGo(storage, await sessionsRepository.list(), sent)
   } catch {

@@ -18,6 +18,7 @@ import type { DeviceBackend } from "@/lib/device-backend/interceptor"
 import { createDeviceFetch } from "@/lib/device-backend/interceptor"
 import type { Pairing } from "@/lib/home-link/model"
 import {
+  lastSent,
   readSent,
   rememberHeld,
   rememberSent,
@@ -34,7 +35,11 @@ import {
   sessionsCopy,
   studySessions,
 } from "@/lib/study-sessions/home"
-import { sessionsLetGo } from "@/lib/study-sessions/let-go"
+import {
+  fillLetGo,
+  noteLetGo,
+  sessionsLetGo,
+} from "@/lib/study-sessions/let-go"
 import type { SessionRecord } from "@/lib/tenant"
 import { readReceipt, RECEIPT_KEY } from "@/lib/tenant/copy-receipt"
 import { createHttpSessionsRepository } from "@/lib/tenant/http-sessions-repository"
@@ -194,11 +199,16 @@ function phone(
   }
 }
 
-const letGo = (p: Phone, name: string): void => {
+/** As a build before the record of what was let go did it. */
+const letGo = (p: Phone, name: string): Array<SessionRecord> =>
   p.own.splice(
     p.own.findIndex((s) => s.name === name),
     1
   )
+/** As `home-link/let-go` does it, the record whole as a read of home's leaves it (C3004). */
+const letGoNoted = (p: Phone, name: string): void => {
+  fillLetGo(p.storage, p.own, lastSent(p.storage))
+  noteLetGo(p.storage, letGo(p, name))
 }
 const rename = (p: Phone, name: string, to: string): void => {
   const i = p.own.findIndex((s) => s.name === name)
@@ -280,52 +290,60 @@ describe("HS3: a session one phone finished shows on the other", () => {
     expect(b.view().sessions[1]?.updatedAt).toContain("2026-12-23T09:11")
   })
 
-  it("holds in every order of A's finish, send and let go, the web's delete and B's read", async () => {
-    type Step = "finish" | "send" | "let go" | "delete" | "read"
-    const steps: ReadonlyArray<Step> = [
-      "finish",
-      "send",
-      "let go",
-      "delete",
-      "read",
-    ]
-    for (const order of orderings<Step>(steps)) {
-      const before = (x: Step, y: Step): boolean =>
-        order.indexOf(x) < order.indexOf(y)
-      // Only a finished session can be let go, and only once home has it.
-      if (!before("finish", "send") || !before("send", "let go")) continue
-      backend = await openDeviceBackend(openNodeSqlite(), () =>
-        Date.parse("2026-12-23T18:00:00Z")
-      )
-      const a = phone("a")
-      const b = phone("b")
-      for (const step of order) {
-        if (step === "finish") a.own.push(made("ay"))
-        if (step === "send") await a.send()
-        if (step === "let go") letGo(a, "ay")
-        if (step === "delete") await deleteOnHome("ay")
-        if (step === "read") {
-          await a.read()
-          await b.read()
-          const there = (await onHome("ay")) !== undefined
-          expect(b.sees(), order.join(", ")).toEqual(there ? ["ay"] : [])
-          // Home never told A of one it doesn't have yet, so A's stays.
-          const unsent = before("read", "send") && before("finish", "read")
-          const here = before("finish", "read") && before("read", "let go")
-          expect(a.sees(), order.join(", ")).toEqual(
-            here && (there || unsent) ? ["ay"] : []
-          )
+  it.each([
+    ["before the record of it", letGo],
+    ["with it", letGoNoted],
+  ])(
+    "holds in every order of A's finish, send and let go (%s), the web's delete and B's read",
+    async (_, letsGo) => {
+      type Step = "finish" | "send" | "let go" | "delete" | "read"
+      const steps: ReadonlyArray<Step> = [
+        "finish",
+        "send",
+        "let go",
+        "delete",
+        "read",
+      ]
+      for (const order of orderings<Step>(steps)) {
+        const before = (x: Step, y: Step): boolean =>
+          order.indexOf(x) < order.indexOf(y)
+        // Only a finished session can be let go, and only once home has it.
+        if (!before("finish", "send") || !before("send", "let go")) continue
+        backend = await openDeviceBackend(openNodeSqlite(), () =>
+          Date.parse("2026-12-23T18:00:00Z")
+        )
+        const a = phone("a")
+        const b = phone("b")
+        for (const step of order) {
+          if (step === "finish") a.own.push(made("ay"))
+          if (step === "send") await a.send()
+          if (step === "let go") letsGo(a, "ay")
+          if (step === "delete") await deleteOnHome("ay")
+          if (step === "read") {
+            await a.read()
+            await b.read()
+            const there = (await onHome("ay")) !== undefined
+            expect(b.sees(), order.join(", ")).toEqual(there ? ["ay"] : [])
+            // Home never told A of one it doesn't have yet, so A's stays.
+            const unsent = before("read", "send") && before("finish", "read")
+            const here = before("finish", "read") && before("read", "let go")
+            expect(a.sees(), order.join(", ")).toEqual(
+              here && (there || unsent) ? ["ay"] : []
+            )
+          }
         }
+        await a.send()
+        await a.read()
+        await b.read()
+        const stands = before("delete", "send")
+        expect(b.sees(), order.join(", ")).toEqual(stands ? ["ay"] : [])
+        expect(a.sees(), order.join(", ")).toEqual([])
+        expect((await onHome("ay")) !== undefined, order.join(", ")).toBe(
+          stands
+        )
       }
-      await a.send()
-      await a.read()
-      await b.read()
-      const stands = before("delete", "send")
-      expect(b.sees(), order.join(", ")).toEqual(stands ? ["ay"] : [])
-      expect(a.sees(), order.join(", ")).toEqual([])
-      expect((await onHome("ay")) !== undefined, order.join(", ")).toBe(stands)
     }
-  })
+  )
 
   it("keeps a deletion on home on both phones, never sent again, while A keeps its own row", async () => {
     const a = phone("a")
@@ -446,6 +464,22 @@ describe("HS3: a session one phone finished shows on the other", () => {
     // The app starting: the copy is there, and what it let go isn't known.
     const { held, over } = { held: [{ ...made("lunch") }], over: {} }
     expect(studySessions([], { held, over }, "unread").sessions).toEqual([])
+  })
+
+  it("keeps one let go gone under another pairing, and the next time under the first", async () => {
+    const paired: { now: Pairing } = { now: { kind: "paired", id: "a-1" } }
+    const a = phone("a", paired)
+    a.own.push(made("ay", 1), made("bee", 2))
+    await a.send()
+    letGo(a, "ay")
+    // Written down under the home paired with next, which was sent nothing.
+    paired.now = { kind: "paired", id: "a-2" }
+    fillLetGo(a.storage, a.own, lastSent(a.storage))
+    for (const id of ["a-2", "a-1"]) {
+      paired.now = { kind: "paired", id }
+      await a.read()
+      expect(a.sees(), id).toEqual(["bee"])
+    }
   })
 
   it("remembers no unfinished session as let go", () => {
