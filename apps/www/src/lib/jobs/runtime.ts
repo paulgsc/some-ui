@@ -125,8 +125,8 @@ export type JobsPorts = {
   /** The local calendar day of `at`, `YYYY-MM-DD`. */
   dayOf: (at: Date) => string
   newId: () => string
-  /** Whether home keeps the days a decisions file said, with its share (#4395). */
-  homeTakesUntouched?: () => boolean
+  /** Whether home keeps the days a decisions file said, with its share, once it says (#4395). */
+  homeTakesUntouched?: () => Promise<boolean>
   /** The push service, where this build has one. */
   notice?: NoticePort
   /** The kit's `audioPlayer` unless a test gives its own. */
@@ -618,7 +618,9 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       // Home holds it, so it is shared and has arrived, in one change: a
       // record of one without the other would file it again. Both at one
       // instant (`./journey`).
-      filed(kind, file): boolean {
+      takesUntouched: () =>
+        ports.homeTakesUntouched?.() ?? Promise.resolve(false),
+      filed(kind, file, saysDays = false): boolean {
         const shared = stamp()
         return commit({
           type: "record-all",
@@ -633,7 +635,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
                 voice: [],
                 ...(kind === "decisions" &&
                 file.untouched.length <= UNTOUCHED_MAX &&
-                ports.homeTakesUntouched?.() === true
+                saysDays
                   ? { untouched: file.untouched }
                   : {}),
               },

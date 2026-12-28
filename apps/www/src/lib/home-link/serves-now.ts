@@ -70,3 +70,31 @@ export function onHomeVersion(listener: (version: string) => void): () => void {
  */
 export const servesNow = (): Serves | null =>
   serves?.getSnapshot().serves ?? null
+
+/**
+ * The same, once the ask under way has ended, or the first has: what home
+ * said by then, or in `within` ms. A run that settles something for good by it
+ * waits so, since the link answers the ask beside the run. Never asks.
+ */
+export function servesSoon(within: number): Promise<Serves | null> {
+  const run = servesRun()
+  const hasEnded = (): boolean => {
+    const { serves: said, asking, askedAt } = run.getSnapshot()
+    return !asking && (said !== null || askedAt !== null)
+  }
+  return new Promise((resolve) => {
+    if (hasEnded()) {
+      resolve(servesNow())
+      return
+    }
+    const end = (): void => {
+      clearTimeout(timer)
+      stop()
+      resolve(servesNow())
+    }
+    const timer = setTimeout(end, within)
+    const stop = run.subscribe(() => {
+      if (hasEnded()) end()
+    })
+  })
+}

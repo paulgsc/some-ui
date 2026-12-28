@@ -7,10 +7,21 @@
  */
 import { SERVER_CONTRACT_EPOCH } from "@some-ui/server-routes"
 
-import { servesNow } from "./serves-now"
+import { servesNow, servesSoon } from "./serves-now"
 
 // Widened from the snapshot's literal, which moves with each sync.
 const SNAPSHOT_EPOCH: number = SERVER_CONTRACT_EPOCH
 
 export const homeTakes = (epoch: number): boolean =>
   SNAPSHOT_EPOCH >= epoch && servesNow() === "fits"
+
+/** How long a run waits for what home says of this build: its ask is out already. */
+const SAID_WITHIN_MS = 10_000
+
+/**
+ * The same, for what can't be said later, once home has said it: waits for
+ * the ask the app made as it started, or came back, `SAID_WITHIN_MS` at most.
+ * False where no answer came by then. Never asks (LA22).
+ */
+export const homeTakesSoon = async (epoch: number): Promise<boolean> =>
+  SNAPSHOT_EPOCH >= epoch && (await servesSoon(SAID_WITHIN_MS)) === "fits"

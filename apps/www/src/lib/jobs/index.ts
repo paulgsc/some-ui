@@ -12,7 +12,7 @@ import {
 import { micRecorder, savingShelf } from "@some-ui/voice-capture"
 
 import { MOBILE_APP } from "@/lib/build-profile"
-import { homeTakes } from "@/lib/home-link/home-takes"
+import { homeTakesSoon } from "@/lib/home-link/home-takes"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import { nativeNotice } from "./notice-native"
@@ -52,7 +52,7 @@ export function phoneJobs(): JobsRuntime {
       now: () => new Date(),
       dayOf,
       newId: () => crypto.randomUUID(),
-      homeTakesUntouched: () => homeTakes(UNTOUCHED_EPOCH),
+      homeTakesUntouched: () => homeTakesSoon(UNTOUCHED_EPOCH),
       ...(MOBILE_APP ? { notice: nativeNotice } : {}),
     })
     jobs.sweep()

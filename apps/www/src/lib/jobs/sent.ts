@@ -73,7 +73,8 @@ export const daysSaid = (
 /**
  * Whether a decisions share that arrived already reported `day`'s untouched
  * picks: one whose file said so; or, of a share whose days aren't known (an
- * earlier build's), one made after that digest was first opened, on a later
+ * earlier build's, one filed while home didn't take them, or one of more than
+ * `UNTOUCHED_MAX`), one made after that digest was first opened, on a later
  * day.
  */
 export function untouchedReported(state: JobsState, day: string): boolean {

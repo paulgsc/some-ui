@@ -396,7 +396,6 @@ describe("createJobsRuntime", () => {
             now: () => now,
             dayOf: (when) => when.toISOString().slice(0, 10),
             newId: () => `${name}${(n += 1)}`,
-            homeTakesUntouched: () => takes,
           })
         )
         const push = (): void => {
@@ -425,7 +424,7 @@ describe("createJobsRuntime", () => {
               runtime.keeping.fileTaken(made.name)
               return null
             }
-            expect(runtime.keeping.filed("decisions", made)).toBe(true)
+            expect(runtime.keeping.filed("decisions", made, takes)).toBe(true)
             names.push(made.name)
             push()
             return made.untouched
@@ -583,9 +582,7 @@ describe("createJobsRuntime", () => {
       ])
       for (const share of shares(false))
         expect(share).not.toHaveProperty("untouched")
-      const runtime = createJobsRuntime(
-        ports({ homeTakesUntouched: () => true })
-      )
+      const runtime = createJobsRuntime(ports())
       runtime.addScout(
         {
           url: "https://example.com/1",
@@ -599,7 +596,7 @@ describe("createJobsRuntime", () => {
       )
       const file = runtime.keeping.outgoing("scouts")
       if (!isFile(file)) throw new Error("expected a file")
-      runtime.keeping.filed("scouts", file)
+      runtime.keeping.filed("scouts", file, true)
       expect(
         runtime.keeping.state().log.find(({ type }) => type === "shared")
       ).not.toHaveProperty("untouched")
@@ -607,21 +604,58 @@ describe("createJobsRuntime", () => {
 
     it("are left out of a share of more days than home keeps", () => {
       const share = (days: number): JobEvent | undefined => {
-        const runtime = createJobsRuntime(
-          ports({ homeTakesUntouched: () => true, dayOf: () => "2026-10-19" })
-        )
+        const runtime = createJobsRuntime(ports({ dayOf: () => "2026-10-19" }))
         runtime.keeping.fetched([digest("2026-10-18")])
         const file = runtime.keeping.outgoing("decisions")
         if (!isFile(file)) throw new Error("expected a file")
         const untouched = Array.from({ length: days }, (_, i) =>
           new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10)
         )
-        runtime.keeping.filed("decisions", { ...file, untouched })
+        runtime.keeping.filed("decisions", { ...file, untouched }, true)
         return runtime.keeping.state().log.find(({ type }) => type === "shared")
       }
       expect(share(UNTOUCHED_MAX)).toHaveProperty("untouched")
       expect(share(UNTOUCHED_MAX + 1)).not.toHaveProperty("untouched")
     })
+
+    it.each([
+      ["takes them", true],
+      ["doesn't", false],
+    ])(
+      "go with the share as home, waited for before the file goes, %s",
+      async (_, takes) => {
+        const order: Array<string> = []
+        const runtime = createJobsRuntime(
+          ports({
+            dayOf: () => "2026-10-19",
+            homeTakesUntouched: async (): Promise<boolean> => {
+              order.push("waits")
+              await settle()
+              order.push("said")
+              return takes
+            },
+          })
+        )
+        runtime.keeping.fetched([digest("2026-10-18")])
+        const send: HomeCall = (method, path) => {
+          if (method === "PUT") order.push(path.split("-")[0])
+          const body =
+            path === "/jobs" ? { events: [] } : { digests: [], runs: [] }
+          return Promise.resolve({ status: 200, body: JSON.stringify(body) })
+        }
+        await exchangeJobs(runtime.keeping, send).catch(() => undefined)
+        expect(order.slice(0, 3)).toEqual([
+          "waits",
+          "said",
+          "/jobs/files/decisions",
+        ])
+        const share = runtime.keeping
+          .state()
+          .log.find(({ type }) => type === "shared")
+        expect(share).toBeDefined()
+        expect(Object.hasOwn(share ?? {}, "untouched")).toBe(takes)
+      }
+    )
 
     it("are kept with a share read back from home, so a restored phone knows what it said", () => {
       const share = {
