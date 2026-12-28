@@ -100,8 +100,9 @@ export type IdeaStore = {
     change: (ideas: ReadonlyArray<Idea>) => ReadonlyArray<Idea>
   ) => ReadonlyArray<Idea> | null
   /**
-   * Whether a copy moved aside, since a build couldn't read it whole, names
-   * `take`: an idea this build can't read may have it as its record.
+   * Whether an idea this build can't read may have `take` as its record: a
+   * copy moved aside names it, or the ideas can't be read or moved aside now,
+   * so none can be told.
    */
   unreadNames: (take: string) => boolean
 }
@@ -125,6 +126,7 @@ export function keptIdeaStore(
       return writeKept(storage(), IDEAS_KEY, next, readIdeas) ? next : null
     },
     unreadNames: (take): boolean =>
+      !open().writable ||
       quarantined(storage(), `${IDEAS_KEY}:unreadable:`).some((copy) =>
         copy.includes(JSON.stringify(take))
       ),

@@ -350,8 +350,9 @@ export function createIdeasOnHome(ports: OnHomePorts): OnHomeRuntime {
       const desk = ports.redo?.takes.takes
       const listed = (): void => {
         if (desk === undefined) return
-        // One an idea this phone can't read names is that idea's record,
-        // sent or not, which only a build that reads it can say (C3019).
+        // One an idea this phone can't read names, or may, is that idea's
+        // record, sent or not, which only a build that reads it can say
+        // (C3019).
         const takes = desk
           .getSnapshot()
           .filter((take) => !ports.ideas.unreadNames(take.id))

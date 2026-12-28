@@ -9,6 +9,7 @@
  * leaving: the real take pattern on the shared simulated microphone, the
  * real idea store in a page's storage.
  */
+import type { KeyedStorage } from "@some-ui/core-utils"
 import { inMemoryStorage } from "@some-ui/core-utils"
 import type { PatternTake } from "@some-ui/voice-capture"
 import { ONE_TAKE } from "@some-ui/voice-capture"
@@ -437,6 +438,8 @@ type Phone = {
     (ids: ReadonlyArray<string>, at: string) => boolean
   >
   readonly attach: () => () => void
+  /** Whether the storage takes no write, for want of room. */
+  readonly refuse: (isFull: boolean) => void
 }
 
 /** Ideas on home over `home`'s ideas, the phone keeping `kept`. */
@@ -458,7 +461,15 @@ function phone(
     readonly undroppable?: boolean
   } = {}
 ): Phone {
-  const storage = inMemoryStorage()
+  const memory = inMemoryStorage()
+  let isFull = false
+  const storage: KeyedStorage = {
+    ...memory,
+    setItem: (key, value) => {
+      if (isFull) throw new DOMException("full", "QuotaExceededError")
+      memory.setItem(key, value)
+    },
+  }
   const store = keptIdeaStore(() => storage)
   store.keep(() => options.kept ?? [SENT])
   if (options.unread !== undefined)
@@ -521,6 +532,9 @@ function phone(
     ideas,
     setAside,
     setAsideWaiting,
+    refuse: (next): void => {
+      isFull = next
+    },
     attach: (): (() => void) => {
       const detach = runtime.attach(false)
       runtime.dispatch({ type: "open", id: "idea-1" })
@@ -797,6 +811,19 @@ describe("an answer said again, end to end on the simulated microphone (#2579)",
         detach()
       }
     )
+
+    it("isn't deleted for a newer one where the unread idea could be moved aside only after the screen opened", async () => {
+      const said = take("a", LINE, "2026-11-08T09:00:00.000Z")
+      const { idea } = sendAgain(SENT, waitingRedos([said], "idea-1"), LATER)!
+      const on = phone({ home: [], unread: idea, seed: [said, newer] })
+      on.refuse(true)
+      const detach = on.attach()
+      on.refuse(false)
+      await pass()
+      expect(on.ideas.list()).toEqual([SENT])
+      expect(takesOf(on)).toContainEqual(said)
+      detach()
+    })
 
     it("asks nothing of one home lists, nor of one a kept idea names", async () => {
       const asked = answers({ kind: "read", value: { setAside: true } })
