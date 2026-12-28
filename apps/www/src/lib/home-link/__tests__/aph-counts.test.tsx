@@ -65,6 +65,7 @@ import { beforeEach, expect, it, vi } from "vitest"
 
 import type * as AphModule from "@/lib/home-link/aph"
 import { laneTotals } from "@/lib/home-link/lanes"
+import type { Pairing } from "@/lib/home-link/model"
 
 vi.mock("@/lib/device-backend/native-http", () => ({
   homeRequest: (): never => {
@@ -203,4 +204,35 @@ it("tells aph's store which version home runs, heard before its screens open or 
   expect(homeIs).toHaveBeenCalledTimes(1)
   lane.subscribe(() => undefined)()
   expect(homeIs).toHaveBeenCalledTimes(2)
+})
+
+it("tells aph's exchange once the phone has left the pairing its run goes by (LOA1)", async () => {
+  const { laneExchange } = await import("@/lib/home-link/kept-runtime")
+  let now: Pairing = { kind: "paired", id: "p1" }
+  const told: Array<boolean> = []
+  const lane = aph.aphLane({
+    store: storeOf(
+      {
+        kind: "home",
+        unsent: 0,
+        refused: [],
+        hidden: 0,
+        edits: 0,
+        pulled: true,
+      },
+      0
+    ),
+    exchange: (_store, _send, stands) => {
+      told.push(stands())
+      now = { kind: "paired", id: "p2" }
+      told.push(stands())
+      return Promise.resolve({ kind: "synced" })
+    },
+    read: () => Promise.resolve({ kind: "synced" }),
+  })
+  await laneExchange(
+    lane,
+    () => now
+  )(() => Promise.resolve({ status: 200, body: "{}" }))
+  expect(told).toEqual([true, false])
 })

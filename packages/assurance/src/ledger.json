@@ -5912,14 +5912,14 @@
       "store": "phone:leetype-takes",
       "class": "record",
       "growth": "bounded: 40 spoken answers, each <= 60 s: 40 x 60 x 4,000 = 9,600,000 B of audio home doesn't hold, and 40 answer notes; past 40, a new one makes room with the oldest row home holds, and is refused while home holds none.",
-      "horizon": "a take's audio leaves once home holds it, its row staying and playing from home (LG1, some-ui#4276); its row, or a note, only to make room at 40, and only once home holds it (HF5 #2180); a study-context export is a copy; a take whose audio never landed is swept",
+      "horizon": "a take's audio leaves once home holds it, its row staying and playing from home (LG1, some-ui#4276); its row, or a note, only to make room at 40, and only once home holds it (HF5 #2180), which it is asked again of the notes next in line once a launch (AHD1, some-ui#4399); a study-context export is a copy; a take whose audio never landed is swept",
       "family": "what-is-kept"
     },
     {
       "store": "phone:lens-record",
       "class": "record",
       "growth": "Per grammar-lens item seen (session, line, showing): one entry each, rewritten in place for the same item; an offline set of LENS_RECORD_MAX = 1,000 entries (about 700 KB): past it, a new one makes room with the earliest home holds as it is, and is refused while home holds none (`topik:lens-record`).",
-      "horizon": "an entry leaves the phone only to make room at 1,000, and only once home holds it as it is (HF5 #2180, LG1); a study-context export is a copy",
+      "horizon": "an entry leaves the phone only to make room at 1,000, and only once home holds it as it is (HF5 #2180, LG1), which it is asked again of those next in line once a launch (AHD1, some-ui#4399); a study-context export is a copy",
       "family": "what-is-kept"
     },
     {
@@ -6008,7 +6008,7 @@
       "store": "phone:reflection-audio",
       "class": "record",
       "growth": "bounded: REFLECTION_AUDIO_MAX_BYTES = 20 x 240,000 = 4,800,000 B of spoken reflections' audio home doesn't hold; a take past it is refused (the reflection-voice budget, #2265). The reflections list beside it has no cap of its own since HF3: the offline set is the newest REFLECTION_LIMIT = 20, and past them only the written ones home does not hold (LA23) and the one-tap answers of a session still on the phone or that home does not hold (some-ui#4281, SS3). Answers all taken back, or let go on a phone that has or had a home, wait beside it until home hears how they were left, about 250 bytes a session (`some-ui:answers-owed`); on a phone with no home now, until it has one.",
-      "horizon": "a written reflection past the offline set goes once home holds it (LA23), and a session's one-tap answers once the session has left too and home, asked again in that run, holds them; a spoken one's audio leaves once home holds it, the reflection staying and playing from home (LG1, some-ui#4276), or when its person lets it go from the hand-off, asked first; a row's Let go sets it aside, kept (D3, MIC5), and an export is a copy",
+      "horizon": "a written reflection past the offline set goes once home, asked again in that run, holds it (LA23), and a session's one-tap answers once the session has left too and home, asked again in that run, holds them; a spoken one's audio leaves once home holds it, the reflection staying and playing from home (LG1, some-ui#4276), or when its person lets it go from the hand-off, asked first; a row's Let go sets it aside, kept (D3, MIC5), and an export is a copy",
       "family": "what-is-kept"
     },
     {
@@ -6158,7 +6158,7 @@
       "store": "phone:scene-asks",
       "class": "record",
       "growth": "Per ask for the next scene (HF4, #2179): its stamp, when, the prompt's markdown (about 40 KB, most of it the tree prompt) and the ids of the scene notes it names; no cap, since each waits on the phone until home holds it (`some-ui:scene-asks`).",
-      "horizon": "an ask goes once home answers with it as it was sent (paulgsc/server drama_prompt, append-only) and a newer ask is kept; the newest stays to say home has it (LA23)",
+      "horizon": "an ask goes once home answers, in that run, with it as it was sent (paulgsc/server drama_prompt, append-only) and a newer ask is kept; the newest stays to say home has it (LA23)",
       "family": "what-is-kept"
     },
     {
@@ -6198,7 +6198,7 @@
       "store": "phone:soundbites",
       "class": "record",
       "growth": "bounded: SOUNDBITE_LIMIT = 6 takes, each <= 1 min at 32 kbps (240,000 B), SOUNDBITES_MAX_BYTES = 1,440,000 B of audio home doesn't hold; a 7th replaces the oldest home holds (or the one picked of those), and is refused while home holds none.",
-      "horizon": "a soundbite's audio leaves once home holds it and its record, its row staying and playing from home (LG1, some-ui#4276), and the row only to make room for a 7th (HF5 #2180); or when the person deletes it",
+      "horizon": "a soundbite's audio leaves once home holds it and its record, its row staying and playing from home (LG1, some-ui#4276), and the row only to make room for a 7th (HF5 #2180), home asked again for its record once a launch (AHD1, some-ui#4399); or when the person deletes it",
       "family": "what-is-kept"
     },
     {

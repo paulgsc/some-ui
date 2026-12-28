@@ -93,7 +93,9 @@ export type { ReadAloudFeedback } from "./lib/topik/read-aloud/feedback"
 export type { KoreanAtHome } from "./lib/topik/adapter/korean-at-home"
 export type { LensRecordExport } from "./lib/topik/adapter/lens-record-store"
 export {
+  LENS_RECORD_MAX,
   lensRecordForExport,
+  lensRecordKept,
   onLensRecordWritten,
 } from "./lib/topik/adapter/lens-record-store"
 export type {

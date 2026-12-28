@@ -205,8 +205,12 @@ export function laneExchange(lane: Lane, pairing: () => Pairing): Exchange {
     const under = pairing()
     // The link runs a lane only once paired; nothing to send otherwise.
     if (under.kind !== "paired") return Promise.resolve({ kind: "synced" })
-    return sayingBusy((send) => lane.exchange(send, { pairing: under.id }))(
-      link
-    )
+    const stands = (): boolean => {
+      const now = pairing()
+      return now.kind === "paired" && now.id === under.id
+    }
+    return sayingBusy((send) =>
+      lane.exchange(send, { pairing: under.id, stands })
+    )(link)
   }
 }

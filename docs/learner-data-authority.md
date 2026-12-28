@@ -1381,9 +1381,13 @@ says it holds, and LA13 how a voice note gets home.
   (`letGoUnchanged`); a written reflection or an ask home answered with exactly
   as sent (`heldWritten` for `trimOffline`, `heldPrompts` for
   `sceneAsks.held`), a scene note only once home also holds the ask that named
-  it or it is out of the draft; a session's stops, counts and one-tap answers, and a sitting of
+  it or it is out of the draft; each of those two, a session's stops, counts and one-tap answers, and a sitting of
   Rust Rounds' cards, by what home answers in the very run they leave in (LOA1,
-  `leaveOnAnswer`; SS3, LG2); a Studio sitting's answer once home gives it back
+  `leaveOnAnswer`; SS3, LG2), never by what it said in an earlier one, since it
+  may have been put back from an older copy; what a list at its cap lets go to make
+  room (a soundbite's record, a LeetType answer's note, a grammar-lens entry) by
+  what home last answered, asked of it again once a launch for the next in line
+  (AHD1, `lib/home-link/ask-ahead.ts`); a Studio sitting's answer once home gives it back
   (SFL1); a kept lesson once home had answered for that very keep of it before
   its list was asked for (`heldAsIs`) and the list has its very bytes, and then only from
   the phone's own list into its cache (`lib/shelf-home/settle.ts`); and a
@@ -1409,7 +1413,8 @@ says it holds, and LA13 how a voice note gets home.
   pairing is anything but unpaired, or calls the plain delete (`ports.remove`)
   under a promise of home; one that passes `trimOffline` anything but
   `heldWritten`, or `sceneAsks.held` or a scene voice's `prompted` anything but
-  `heldPrompts`, over the store's own list and what home answered; one that
+  `heldPrompts`, over the store's own list and what home answered in that run
+  (`partOnAnswer` in `lib/home-link/drain.ts`); one that
   lets `afterHeld` or `afterAsk` drop or replace an ask not marked held; one
   that has `sendWhole`, `sendEach` or `sendKeyed` count an item held on an
   answer that does not carry it back as sent, but for a `409` whose own copy at
@@ -1418,7 +1423,9 @@ says it holds, and LA13 how a voice note gets home.
   called for a note home neither gave a receipt for nor refused as
   `deleted_for_good`, or `letGoRefused` let an interview take's audio go on
   any answer but home's word that it let the recording go; one that has
-  `leaveOnAnswer` let go by an answer heard before that run, or a caller of it
+  `leaveOnAnswer` let go by an answer heard before that run, or a lane let go of
+  anything on a run's word that home holds it once its `stands` is false
+  (`Under`, `lib/home-link/lanes.ts`, where the rule is stated for every lane), or a caller of `leaveOnAnswer`
   let go of a record changed since it was sent; one that has the shelf's
   settling take an item from the phone's own without home's list naming those
   very bytes, or without home having answered for that keep before the list was
@@ -1441,7 +1448,7 @@ says it holds, and LA13 how a voice note gets home.
 - _Why not enforced:_ each part is held by its own test
   (`lib/home-link/__tests__/`: `sessions.test.ts`, `clear.test.ts`,
   `drain.test.ts`, `reflections.test.ts`, `prompts.test.ts`,
-  `leave-on-answer.test.ts`, `sittings-let-go.test.ts`, `studio-log.test.ts`,
+  `leave-on-answer.test.ts`, `asked-again.test.ts`, `sittings-let-go.test.ts`, `studio-log.test.ts`,
   `went-at-close.test.ts`, `voice-send.test.ts`; `lib/session-reflection/__tests__/policy.test.ts`;
   `lib/scene-ask/index.test.ts`; `lib/scene-voice/runtime.test.ts`;
   `components/settings/__tests__/device-storage.test.tsx`), and who starts a

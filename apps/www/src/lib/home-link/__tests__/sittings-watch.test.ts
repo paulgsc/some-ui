@@ -179,7 +179,7 @@ function running(lane: Lane): () => void {
       ran = lane.revision()
       runs += 1
       if (runs > 20) throw new Error("the lane never settles")
-      await lane.exchange(answering, { pairing: id })
+      await lane.exchange(answering, { pairing: id, stands: () => true })
     }
     isBusy = false
   }
@@ -233,7 +233,10 @@ it("lets go what a run came to hold, as the lane's run ends", async () => {
   expect(logged()).toBe(1)
   await homeHolds([SITTING])
   const { rustRoundsLane } = await import("@/lib/home-link/rust-rounds")
-  await rustRoundsLane.exchange(answering, { pairing: "p1" })
+  await rustRoundsLane.exchange(answering, {
+    pairing: "p1",
+    stands: () => true,
+  })
   await vi.waitFor(() => expect(logged()).toBe(0))
   stop()
 })
@@ -634,7 +637,7 @@ it("stays when the phone is paired with another home while it is asked for", asy
       link.pairing = { kind: "paired", id: "p2" }
       return answering(...asked)
     },
-    { pairing: "p1" }
+    { pairing: "p1", stands: () => true }
   )
   expect(sent).toHaveLength(2)
   expect(logged()).toBe(1)

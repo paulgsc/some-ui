@@ -89,11 +89,17 @@ const send: HomeCall = (method, path, body) => {
 
 const run = (
   storage: ReturnType<typeof inMemoryStorage>,
-  pairing = "p"
+  pairing = "p",
+  stands = (): boolean => true
 ): ReturnType<typeof drainHome> => {
   return drainHome(
     send,
-    koreanPorts({ koreanGoing, koreanJoinDue, joinKorean }, pairing, storage)
+    koreanPorts(
+      { koreanGoing, koreanJoinDue, joinKorean },
+      pairing,
+      storage,
+      stands
+    )
   )
 }
 
@@ -276,6 +282,32 @@ it("doesn't clear until home has every row, home going away or failing between t
     expect(asked.filter((ask) => ask.startsWith("PUT"))).toEqual([
       "PUT /korean/tally/~cut~s~3a~2",
     ])
+  }
+})
+
+it("clears nothing on what a home the phone signed out of answers, whichever answer comes after (LOA1)", async () => {
+  for (const last of ["GET", "PUT"] as const) {
+    entries = new Map()
+    koreanJoinAgain()
+    const storage = cleared()
+    let isPaired = true
+    // The tally is the second read.
+    let reads = 0
+    onGet = (): void => {
+      reads += 1
+      if (last === "GET" && reads === 2) isPaired = false
+    }
+    onPut = (): null => {
+      isPaired = false
+      return null
+    }
+    await run(storage, "p", () => isPaired).catch(() => undefined)
+    expect(isPaired).toBe(false)
+    expect(rowsOf(storage)).toEqual({ "s:1": ROW, "s:2": ROW })
+    expect(storage.getItem("topik:read-aloud-tally-cleared")).toBeNull()
+    expect(koreanJoinDue("p")).toBe(true)
+    onGet = null
+    onPut = null
   }
 })
 

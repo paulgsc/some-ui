@@ -195,13 +195,15 @@ async function keepCut(
  * phone's own: `sent` as it then stands, an entry home holds as it is held,
  * and one the phone knows more of to be sent. A home that doesn't answer with
  * a kind is asked again on the next run, and what the phone has of it to send
- * waits, which the run says as home not taking it.
+ * waits, which the run says as home not taking it. Nothing is joined once the
+ * phone no longer `stands` under the pairing home answered by.
  */
 export async function joinKorean(
   send: HomeCall,
   report: LogReport,
   storage: KeyedStorage | null,
-  sent: Sent
+  sent: Sent,
+  stands: () => boolean
 ): Promise<Sent> {
   const { JOINED_KINDS, joinFromHome, readAloudForHome } =
     await import("@some-ui/topik")
@@ -228,6 +230,8 @@ export async function joinKorean(
       isWhole = false
       continue
     }
+    // A clear in them takes rows here on this home's word that it has them (LOA1).
+    if (!stands()) return now
     const { isKept, held, lacking } = joinFromHome(kind, bodies, storage)
     run.answers.set(kind, isKept ? null : bodies)
     const lacks = new Set(lacking.map(koreanKey))
