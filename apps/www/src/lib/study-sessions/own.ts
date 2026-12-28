@@ -68,10 +68,7 @@ export async function ownStudySessions(): Promise<OwnSessions> {
     now.id !== sent.pairing
   )
     return { sessions: whole(left), lacking }
-  const given = beside({
-    held: read.value.filter(isFinished),
-    over: {},
-  })
+  const given = beside({ held: read.value.filter(isFinished), over: {} })
   // Home's word where it is the home they went to: one it doesn't list was
   // deleted there.
   const isTheirs = sentMade(sent).size > 0

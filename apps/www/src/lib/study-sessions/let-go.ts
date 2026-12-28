@@ -11,9 +11,9 @@
  *
  * The last `SESSIONS_LET_GO_KEPT` let go are remembered beside those of the
  * latest let go, since nothing the phone keeps is unbounded: one let go
- * before them is forgotten, and can show again from home, and be let go again. Never one of the
- * last thousand for a let go that then fails. Of those let go together, the
- * oldest made count as let go first.
+ * before them is forgotten, and can show again from home, and be let go
+ * again. Never one of the last thousand for a let go that then fails. Of
+ * those let go together, the oldest made count as let go first.
  */
 import type { KeyedStorage, Salvaged } from "@some-ui/core-utils"
 import { isRecord, onJson, openKept, writeKept } from "@some-ui/core-utils"

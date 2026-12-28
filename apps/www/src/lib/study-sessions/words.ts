@@ -1,6 +1,6 @@
 /**
  * What the study list and a session's page say of the older sessions home
- * keeps (C2940), in the person's terms (`./__tests__/words.test.ts`).
+ * keeps (C2940), in the person's terms (`./__tests__/again.test.ts`).
  */
 export const OLDER = {
   /** The page of one home hasn't given yet. */
