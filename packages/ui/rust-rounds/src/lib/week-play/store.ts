@@ -37,6 +37,7 @@ import {
   CAME_BACK_WITH,
   canonicalJson,
   openKept,
+  quarantined,
   readJson,
   writeKept,
 } from "@some-ui/core-utils"
@@ -249,6 +250,8 @@ export type PasteStores = {
   readonly draft: {
     /** Week `week`'s, or null for none (or one that can't be read). */
     readonly read: (week: string) => PasteDraft | null
+    /** Whether the drafts could be read, or what couldn't was kept aside. */
+    readonly readable: () => boolean
     /** Sets week `week`'s, leaving every other week's as it is. */
     readonly write: (week: string, draft: PasteDraft | null) => boolean
   }
@@ -268,6 +271,7 @@ export function pasteStores(storage: KeyedStorage | null): PasteStores {
         const draft = openDrafts().value[week]
         return draft?.week === week ? draft : null
       },
+      readable: () => openDrafts().writable,
       write(week, draft): boolean {
         const opened = openDrafts()
         if (!opened.writable) return false
@@ -278,6 +282,22 @@ export function pasteStores(storage: KeyedStorage | null): PasteStores {
     },
     pastes: keptOnce(storage, PASTES_KEY, parsePastes, (paste) => paste.at),
   }
+}
+
+/**
+ * Whether a copy of the weeks sent, the drafts or the pastes that a build
+ * moved aside, since it couldn't read it whole (`openKept`), names `text` (a
+ * take's id, or when a paste was begun): what owns it may be there.
+ */
+export function unreadNames(
+  storage: KeyedStorage | null,
+  text: string
+): boolean {
+  return [WEEK_SENT_KEY, DRAFTS_KEY, PASTE_DRAFTS_KEY, PASTES_KEY].some((key) =>
+    quarantined(storage, `${key}:unreadable:`).some((copy) =>
+      copy.includes(JSON.stringify(text))
+    )
+  )
 }
 
 const RoundsAskSchema: z.ZodType<RustAskBody> = z.object({

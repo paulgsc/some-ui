@@ -235,7 +235,7 @@ async function handIn(): Promise<void> {
       })),
     notesForHome: () => [],
     letGoHeldTakes: () => Promise.resolve(0),
-    letGoDeletedTakes: () => Promise.resolve(0),
+    letGoDeletedTakes: () => Promise.resolve(true),
     letGo: () => null,
     atHome: (): void => undefined,
     keeps: () => undefined,

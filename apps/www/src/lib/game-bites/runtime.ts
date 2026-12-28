@@ -25,7 +25,8 @@
  * run one after another, in the order made.
  *
  * Nothing here lets a bite go but Undo while it is held back, and no audio
- * leaves the shelf but that of a bite the record says home holds (`letGo`);
+ * leaves the shelf but that of a bite the record says home holds (`letGo`),
+ * or of one home deleted for good, named or not (`letGoDeleted`);
  * a held one's, in memory, goes once home answers it holds it. There is no
  * sweep, and audio nothing names stays on the shelf. Once home holds a bite
  * (its voice note and `game_bite` row, kept for good), the record notes
@@ -148,14 +149,19 @@ export type GameBites = BiteStore & {
   shelved: (id: string) => boolean | null
   /**
    * Notes since when home holds each of `homeHolds` this record has on its way,
-   * then lets the audio of every bite home holds go: also the let-go of
-   * those home deleted for good, which it held first (LA19). False when the
+   * then lets the audio of every bite home holds go. False when the
    * record or the shelf refused, said to the log; the next call tries again.
    */
   letGo: (
     homeHolds: ReadonlySet<string>,
     stands?: () => boolean
   ) => Promise<boolean>
+  /**
+   * The same of those home deleted for good, which it held first (LA19), and
+   * of any whose sound is here though this build can read no bite of it
+   * (#4422, AUL1). False too while the sound of one is still here.
+   */
+  letGoDeleted: (deleted: ReadonlySet<string>) => Promise<boolean>
   /** Whether what the shelf says beside the record has been read, so `ready` names every bite to send. */
   isRead: () => boolean
   /** Bites the phone could not keep yet, held only in this page load's memory: closing the app loses them. */
@@ -1011,6 +1017,26 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     return true
   }
 
+  /** `letGoNow` of those home deleted for good, whatever names them. */
+  async function letGoDeletedNow(
+    deleted: ReadonlySet<string>
+  ): Promise<boolean> {
+    if (!(await letGoNow(deleted, () => true))) return false
+    const onIt = await readShelf()
+    const here = [...deleted].filter((id) => onIt.has(id))
+    const listed = new Set(
+      [...bites, ...held.map(({ bite }) => bite)].map(({ id }) => id)
+    )
+    const rowless = here.filter((id) => !listed.has(id))
+    // With an earlier build's saved copy, of no use without it.
+    const ids = rowless.flatMap((id) => [id, `${PARKED_PREFIX}${id}`])
+    if (ids.length > 0) {
+      await shelf.remove(ids)
+      onShelf(ids, false)
+    }
+    return here.length === rowless.length
+  }
+
   void inTurn(readBeside).finally(retrySoon)
   wakeAtNextHold()
   ports.onVisibility((hidden) => {
@@ -1050,6 +1076,14 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       ).catch((error: unknown) => {
         reportFailure({
           port: "game bites (let go once home holds them)",
+          error: toIntentError(error),
+        })
+        return false
+      }),
+    letGoDeleted: (deleted) =>
+      inTurn(() => letGoDeletedNow(deleted)).catch((error: unknown) => {
+        reportFailure({
+          port: "game bites (let go once home deleted them)",
           error: toIntentError(error),
         })
         return false

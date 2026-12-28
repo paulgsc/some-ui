@@ -275,7 +275,7 @@ async function launch(): Promise<Launch> {
     timeLog: () => [],
     notesForHome: () => [],
     letGoHeldTakes: () => Promise.resolve(0),
-    letGoDeletedTakes: () => Promise.resolve(0),
+    letGoDeletedTakes: () => Promise.resolve(true),
     letGo: () => null,
     keeps: () => undefined,
     atHome: (): void => undefined,

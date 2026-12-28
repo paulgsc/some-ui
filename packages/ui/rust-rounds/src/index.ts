@@ -80,6 +80,7 @@ export type { AskReadings, ReadingsAnswer } from "./lib/readings"
 export { readingsKept, takeReadings } from "./lib/readings"
 export type { AskReplies, RepliesAnswer } from "./lib/replies"
 export type { RustWeekPorts } from "./lib/week-play/runtime"
+export { settleFoundAgain } from "./lib/week-play/found-again"
 export { currentWeek, weekBefore } from "./lib/week-play/runtime"
 export type { WeekSent } from "./lib/week-play/spec"
 export type {

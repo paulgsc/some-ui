@@ -31,7 +31,7 @@
  *   build kept (no kind, no note), or one whose kind or note a newer build
  *   wrote × tried again twice, with other audio offered under its id, or
  *   with no recording its store can give × a store that lists it only once
- *   read (Studio or the soundbites before their screens hand them in, a
+ *   read (Studio or the soundbites before their stores are handed in, a
  *   Rust week point or opening line while home hasn't said it serves this
  *   build), or never again (deleted where it was recorded) × storage that
  *   won't keep the record of it waiting × a shelf with no room.

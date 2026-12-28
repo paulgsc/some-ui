@@ -52,6 +52,7 @@ ideas.onKept(ideaMoved)
 export function sendingStore(store: IdeaStore): IdeaStore {
   return {
     list: store.list,
+    unreadNames: store.unreadNames,
     keep: (change): ReturnType<IdeaStore["keep"]> => {
       const kept = store.keep(change)
       if (kept !== null) ideaMoved()

@@ -50,6 +50,7 @@ const LISTS: HomeLists = { topics: ["Studio"], keywords: ["voice"] }
 
 function home(more: Partial<IdeasHome> = {}): IdeasHome {
   return {
+    idea: () => Promise.resolve({ kind: "older" }),
     ideas: () =>
       Promise.resolve({
         kind: "read",
