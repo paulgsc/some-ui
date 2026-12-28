@@ -55,37 +55,28 @@ const LINE: SessionRecord = sessionRecord({
   name: "Evening reading",
   status: "completed",
 })
-const known = (
-  lines: ReadonlyArray<string>
-): Pick<StudySessions, "fromHome" | "lines"> => ({
+const known: Pick<StudySessions, "fromHome"> = {
   fromHome: new Map([["session-a", "home-a"]]),
-  lines: new Set(lines),
-})
+}
 
 beforeEach(() => {
   Object.assign(phone, { made: [], status: 200, asked: [] })
 })
 
 it("copies one it holds in its own store, and one kept whole from its plan", async () => {
-  const none = { fromHome: new Map<string, string>(), lines: new Set<string>() }
+  const none = { fromHome: new Map<string, string>() }
   await studyAgain(LINE, none, wholeStudySession)
   expect(phone.made).toEqual(["session-a"])
-  await studyAgain({ ...LINE, scenes: SCENES }, known([]), wholeStudySession)
+  await studyAgain({ ...LINE, scenes: SCENES }, known, wholeStudySession)
   expect(phone.made[1]).toMatchObject({
     name: "Evening reading (copy)",
     scenes: SCENES,
   })
-  // Whole already on its own page, though the list has a line of it.
-  await studyAgain(
-    { ...LINE, scenes: SCENES },
-    known(["session-a"]),
-    wholeStudySession
-  )
   expect(phone.asked).toEqual([])
 })
 
 it("reads an older one whole from home first, and makes nothing where home doesn't give it", async () => {
-  await studyAgain(LINE, known(["session-a"]), wholeStudySession)
+  await studyAgain(LINE, known, wholeStudySession)
   expect(phone.asked).toEqual(["home-a"])
   expect(phone.made).toEqual([expect.objectContaining({ scenes: SCENES })])
 
@@ -96,7 +87,7 @@ it("reads an older one whole from home first, and makes nothing where home doesn
     phone.status = status
     const failed: unknown = await studyAgain(
       LINE,
-      known(["session-a"]),
+      known,
       wholeStudySession
     ).catch((error: unknown) => error)
     expect(mapFileHostError(failed)).toMatchObject({ summary, retryable })

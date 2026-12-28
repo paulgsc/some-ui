@@ -65,9 +65,14 @@ const olderSessionQuery = (
   queryOptions({
     queryKey: ["home-study-session", pairing, homeId] as const,
     queryFn: () => readStudySession(homeId),
-    // Each opening asks again: the answer before may have been none.
-    staleTime: 0,
+    // Once read it is kept: a finished session doesn't change, and an answer
+    // that came to nothing never takes the place of one being played. One not
+    // given is asked for at each opening, and as the network comes back.
+    staleTime: ({ state }) => (state.data?.kind === "read" ? Infinity : 0),
     refetchOnMount: true,
+    refetchOnReconnect: true,
+    // Being away from home is the link's to say, offline too.
+    networkMode: "always",
   })
 
 /** A session this phone holds none of, on its own page. */

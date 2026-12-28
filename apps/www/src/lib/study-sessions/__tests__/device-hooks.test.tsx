@@ -8,6 +8,7 @@
 import type { JSX, ReactNode } from "react"
 import { withQueryClient } from "@/test-support/query-client"
 import { sessionRecord } from "@/test-support/session-record"
+import { onlineManager } from "@tanstack/react-query"
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -254,11 +255,46 @@ describe("an older session, kept as a line (C2940)", () => {
     await waitFor(() => expect(page.current).toBeNull())
   })
 
+  it("stays open once read, whatever home answers as the network comes back", async () => {
+    link.one = (): Promise<unknown> => answer(all[0])
+    const page = await opened("home-s0")
+    await waitFor(() => expect(nameOf(page.current)).toBe("s0"))
+    let asked = 0
+    link.one = (): Promise<unknown> => {
+      asked += 1
+      return Promise.resolve({ status: 500, body: "" })
+    }
+    await act(async () => {
+      onlineManager.setOnline(false)
+      onlineManager.setOnline(true)
+      await Promise.resolve()
+    })
+    expect(asked).toBe(0)
+    expect(nameOf(page.current)).toBe("s0")
+  })
+
+  it("says so with the phone offline, and asks again as it is back online", async () => {
+    onlineManager.setOnline(false)
+    try {
+      link.one = (): Promise<unknown> => Promise.reject(new Error("offline"))
+      const page = await opened("home-s0")
+      await waitFor(() => expect(page.current?.kind).toBe("not-given"))
+      link.one = (): Promise<unknown> => answer(all[0])
+      act(() => onlineManager.setOnline(true))
+      await waitFor(() => expect(nameOf(page.current)).toBe("s0"))
+    } finally {
+      onlineManager.setOnline(true)
+    }
+  })
+
   it("stays open, whole, when it becomes an older one meanwhile", async () => {
-    link.one = (): Promise<unknown> => new Promise(() => undefined)
+    let asked = 0
+    link.one = (): Promise<unknown> => {
+      asked += 1
+      return Promise.resolve({ status: 500, body: "" })
+    }
     const page = await opened("home-s1")
     await waitFor(() => expect(nameOf(page.current)).toBe("s1"))
-    const seen: Array<string | undefined> = []
     link.sessions = [...all, finished("new", "2026-12-23T11:00:00.000Z")]
     act(() => {
       document.dispatchEvent(new Event("visibilitychange"))
@@ -269,8 +305,11 @@ describe("an older session, kept as a line (C2940)", () => {
         homeSessionsCopy().held.find((r) => r.id === "home-s1")
       ).not.toHaveProperty("scenes")
     )
-    seen.push(nameOf(page.current))
-    expect(seen).toEqual(["s1"])
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(asked).toBe(0)
+    expect(nameOf(page.current)).toBe("s1")
     expect(page.current).toMatchObject({ session: { scenes: SCENES } })
   })
 })

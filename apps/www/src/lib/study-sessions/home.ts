@@ -131,6 +131,7 @@ import {
   NONE_LET_GO,
   sentMade,
   sessionsLetGo,
+  sessionsLetGoMoved,
 } from "./let-go"
 
 /** The session and its finish; one not finished has none. */
@@ -202,8 +203,16 @@ export const sessionsCopy = (
     | "pairing"
     | "watchPairing"
   >
-): HomeDocs =>
-  homeDocs<"all">({
+): HomeDocs => {
+  // Read once for each time it moves: an answer asks it of every session.
+  let gone: { at: number; made: ReadonlySet<string> } | null = null
+  const wasLetGo = (record: Held): boolean => {
+    const at = sessionsLetGoMoved.getSnapshot()
+    if (gone?.at !== at)
+      gone = { at, made: new Set(sessionsLetGo(ports.storage()).made) }
+    return gone.made.has(instant(record.createdAt))
+  }
+  return homeDocs<"all">({
     ...ports,
     pages: ["all"],
     onPage: () => true,
@@ -211,11 +220,13 @@ export const sessionsCopy = (
     keyOf,
     versionOf: (key) => key.split(" ")[0] ?? "",
     same: () => true,
-    takes: isFinished,
+    // One let go here is never shown, so it takes no room from the rest.
+    takes: (record) => isFinished(record) && !wasLetGo(record),
     order: (record) => Number(instant(record.createdAt)) || 0,
     maxBytes: COPIES.studySessions.bytes,
     shorter: { whole: WHOLE_AT_HOME, line: lineOf },
   })
+}
 
 const isLine = (record: Held): boolean => !Object.hasOwn(record, "scenes")
 

@@ -9,15 +9,16 @@ import type { StudySessions } from "./home"
 
 export async function studyAgain(
   session: SessionRecord,
-  { fromHome, lines }: Pick<StudySessions, "fromHome" | "lines">,
+  { fromHome }: Pick<StudySessions, "fromHome">,
   /** An older one read whole from home (`./older`). */
   whole: (line: SessionRecord, homeId: string) => Promise<SessionRecord>
 ): Promise<SessionRecord> {
   const homeId = fromHome.get(session.id)
   if (homeId === undefined) return sessionsRepository.duplicate(session.id)
-  // Its page hands it over whole already.
-  const isShort = lines.has(session.id) && session.scenes.length === 0
-  const from = isShort ? await whole(session, homeId) : session
+  // By what it was handed, not by what the list has now: a line, however old
+  // the tap, has no scenes to copy, and its page hands it over whole.
+  const from =
+    session.scenes.length === 0 ? await whole(session, homeId) : session
   return sessionsRepository.create({
     name: `${from.name} (copy)`,
     activities: from.activities,

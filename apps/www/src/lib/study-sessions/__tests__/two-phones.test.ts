@@ -482,6 +482,18 @@ describe("HS3: a session one phone finished shows on the other", () => {
     }
   })
 
+  it("gives no room to one let go here: another is kept whole in its place", async () => {
+    const [a, b] = [phone("a"), phone("b")]
+    for (let i = 0; i < 21; i += 1) a.own.push(made(`s${String(i)}`, i))
+    await a.send()
+    await b.read()
+    expect(b.view().lines.size).toBe(1)
+    noteLetGo(b.storage, [made("s20", 20)])
+    await b.read()
+    expect(b.view().sessions).toHaveLength(20)
+    expect(b.view().lines.size).toBe(0)
+  })
+
   it("remembers no unfinished session as let go", () => {
     const storage = inMemoryStorage()
     rememberHeld(storage, { kind: "paired", id: "a-1" }, [

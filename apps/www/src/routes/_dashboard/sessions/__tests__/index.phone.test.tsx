@@ -433,6 +433,7 @@ describe("sessions list on the phone", () => {
         name: "Lunch drill",
         status: "completed",
         createdAt: "2026-12-23T12:00:00+00:00",
+        scenes: [{ scene_name: "one", start_time: 0, duration: 5, ui: [] }],
       }),
     ]
     const posted: Array<string> = []
