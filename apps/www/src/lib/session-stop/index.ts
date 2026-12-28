@@ -42,7 +42,8 @@ import { finishedNaturally } from "@/lib/wind-down"
  *   (the stops, the counts, the answers) × whether home holds it as it is, as it was, not
  *   at all, or no longer, put back from an older copy × whether its session is
  *   still on this device × what is done to answers before home hears it
- *   (changed, taken back, given again, let go).
+ *   (changed, taken back, given again, let go) × whether every build that
+ *   writes the list can read it (UR1, `lib/bounded-list/unread.ts`).
  * - Tolerance: counts or answers of one session under one id, kept on two phones
  *   (one backup set up twice, or, before C2823, another phone's played again
  *   from home) or by
@@ -50,15 +51,23 @@ import { finishedNaturally } from "@/lib/wind-down"
  *   home's latest; home keeps each version. A home put back from an older copy
  *   is given again what it lost as each would leave here or changes, not
  *   before. A write the storage refuses, being full, isn't kept; what is kept
- *   already stays. What a build before this one dropped is gone.
+ *   already stays. What a build before this one dropped is gone, and what one
+ *   from before UR1 moved aside stays in its copy, unshown (C3020). What UR1
+ *   accepts, this does: a session counted again under a build that couldn't
+ *   read its counts keeps the later tally; answers taken back or let go under
+ *   one that couldn't read them come back as given before, and home, if it
+ *   hadn't heard they went, isn't told; and an app killed on a phone too full for the note leaves a row
+ *   to its copy.
  *   Answers all taken back or let go on a full phone, the app closed in the
  *   instant before that is noted, leave home's latest as it was; so do
  *   answers let go on a phone since unpaired that was always too full to keep
  *   any word of its home. What is owed isn't kept for one home or another: a
  *   phone paired with one, then another, then the first again can leave the
  *   first with an answer taken back in between.
- * - Proof: `__tests__/index.test.ts`, "SS3", and
- *   `lib/home-link/__tests__/session-notes.test.ts` for what home holds.
+ * - Proof: `__tests__/index.test.ts`, "SS3" and, for a row a build couldn't
+ *   read, "UR1", with `lib/session-reflection/__tests__/unread.test.ts` for
+ *   the answers; `lib/home-link/__tests__/session-notes.test.ts` for what home
+ *   holds.
  */
 
 export const REASONS = [
@@ -118,7 +127,18 @@ const store = boundedList(
   "some-ui:session-stops",
   // Neither list drops anything by itself (SS3): `letGoNotes` alone does.
   Number.POSITIVE_INFINITY,
-  isStop
+  isStop,
+  undefined,
+  {
+    // Two of a session's that say no time aren't one stop.
+    id: ({ sessionId, stoppedAt }) =>
+      typeof sessionId === "string" && typeof stoppedAt === "string"
+        ? `${sessionId}/${stoppedAt}`
+        : null,
+    at: ({ stoppedAt }) => Date.parse(stoppedAt),
+    // One home holds may have left, and that build may have read it (UR1).
+    fromCopy: () => false,
+  }
 )
 
 /**
@@ -157,7 +177,14 @@ const paths = boundedList(
     typeof value === "object" &&
     value !== null &&
     typeof Reflect.get(value, "sessionId") === "string" &&
-    PATHS.every((path) => typeof Reflect.get(value, path) === "number")
+    PATHS.every((path) => typeof Reflect.get(value, path) === "number"),
+  undefined,
+  {
+    id: ({ sessionId }) => sessionId,
+    // Counts say no time: after those counted since.
+    at: () => 0,
+    fromCopy: () => false,
+  }
 )
 
 /** Each counted session's paths, most recently counted first. */
@@ -353,8 +380,21 @@ const latestAtHome = (sessionId: string): Stop | null =>
 /** Whether this device kept `stop`: its own dialog says when it didn't. */
 export const isStopKept = (stop: Stop): boolean => store.read().some(same(stop))
 
-export function latestStop(sessionId: string): Stop | null {
-  return store.read().find((s) => s.sessionId === sessionId) ?? null
+export const latestStop = (sessionId: string): Stop | null =>
+  latestOf(store.read(), sessionId)
+
+/** Session `sessionId`'s last among `stops`. */
+export function latestOf(
+  stops: ReadonlyArray<Stop>,
+  sessionId: string
+): Stop | null {
+  // By when, not by place: a write to an older one puts it first.
+  return stops
+    .filter((s) => s.sessionId === sessionId)
+    .reduce<Stop | null>(
+      (last, s) => (last === null || s.stoppedAt > last.stoppedAt ? s : last),
+      null
+    )
 }
 
 /**

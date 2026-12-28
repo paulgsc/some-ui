@@ -27,6 +27,7 @@ import {
 } from "@some-ui/core-utils"
 import { reportNotKept } from "@some-ui/intent-kit"
 
+import type { UnreadRows } from "@/lib/bounded-list"
 import { boundedList } from "@/lib/bounded-list"
 import type { SessionMatch } from "@/lib/session-match"
 import { withMatch } from "@/lib/session-match"
@@ -139,12 +140,34 @@ type ReflectionList = {
   readonly update: (change: (reflection: Reflection) => Reflection) => boolean
 }
 
+/**
+ * How one this build can't read comes back once one can (UR1, #4421): never
+ * one let go on this phone, which home's copy of it may have been. Of a copy
+ * whose build noted nothing, a written one: at worst one let go before a phone
+ * remembered those, which shows once more, as home's copy of one does (C2877,
+ * C3020). Never a set of quick answers, whose answers taken back it would give
+ * again. A spoken one is found by its sound (KS1).
+ */
+export const unreadReflections: UnreadRows<Reflection> = {
+  at: ({ createdAt }) => Date.parse(createdAt),
+  fromCopy: ({ body }) => body.kind === "text",
+  gone: () => {
+    const ids = new Set(letGoOnes.read().map(({ id }) => id))
+    const sets = new Set(answersLetGo.read().map(givingOf))
+    return (one) =>
+      ids.has(one.id) ||
+      (one.body.kind === "answers" && sets.has(givingOf(one)))
+  },
+}
+
 // No limit of its own: the offline set is `./policy`'s, so the list never
 // drops one home does not hold (`boundedList` slices silently past a limit).
 const typed = boundedList(
   REFLECTIONS_KEY,
   Number.POSITIVE_INFINITY,
-  isReflection
+  isReflection,
+  undefined,
+  unreadReflections
 )
 
 /** This list alone, until the phone gives the one with sound (`over`). */
@@ -196,7 +219,14 @@ const owed = boundedList(
     value !== null &&
     ["id", "sessionId", "createdAt"].every(
       (key) => typeof Reflect.get(value, key) === "string"
-    )
+    ),
+  undefined,
+  {
+    id: ({ sessionId }) => sessionId,
+    at: ({ createdAt }) => Date.parse(createdAt),
+    // One home has heard since, that build may have read.
+    fromCopy: () => false,
+  }
 )
 
 /**
