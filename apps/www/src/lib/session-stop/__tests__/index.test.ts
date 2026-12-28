@@ -339,6 +339,21 @@ describe("a stop or a count this build couldn't read (UR1)", () => {
     expect(latestStop(sessionId)?.stoppedAt).toBe(stoppedAt)
   })
 
+  it("has both of a session's back where a later build says their time another way", () => {
+    const stops = [stopRecord(2), stopRecord(3)]
+    later(
+      STOPS,
+      stops.map(({ stoppedAt, ...rest }) => ({ ...rest, endedAt: stoppedAt }))
+    )
+    seedStop(stopRecord(1))
+    for (const key of Object.keys(localStorage))
+      localStorage.setItem(
+        key,
+        (localStorage.getItem(key) ?? "").replaceAll('"endedAt"', '"stoppedAt"')
+      )
+    expect(allStops()).toHaveLength(3)
+  })
+
   it("has a session's counts back after those counted since, and its own since instead of them", () => {
     const counts = { opens: 1, glances: 0, takenBack: 0, pickUps: 0 }
     later(PATHS, [

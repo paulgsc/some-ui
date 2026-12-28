@@ -115,8 +115,11 @@ const store = boundedList(
   },
   undefined,
   {
+    // Two of a session's that say no time aren't one stop.
     id: ({ sessionId, stoppedAt }) =>
-      `${String(sessionId)}/${String(stoppedAt)}`,
+      typeof sessionId === "string" && typeof stoppedAt === "string"
+        ? `${sessionId}/${stoppedAt}`
+        : null,
     at: ({ stoppedAt }) => Date.parse(stoppedAt),
     // One home holds may have left, and that build may have read it (UR1).
     fromCopy: () => false,

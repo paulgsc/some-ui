@@ -27,6 +27,9 @@ const isAny = (value: unknown): value is Row =>
 const isOld = (value: unknown): value is Row =>
   isAny(value) && value.shape === undefined
 
+const isNamed = (value: unknown): value is Row =>
+  isAny(value) && typeof value.at === "number"
+
 const ROWS: UnreadRows<Row> = {
   at: ({ at }) => at,
   fromCopy: () => false,
@@ -268,6 +271,119 @@ describe("at the list's limit and on a full phone (UR1)", () => {
     expect(older().put(row("d", 4), () => false)).toBe("kept")
     expect(ids(newer())).toEqual(["d", "c", "b", "a"])
   })
+})
+
+describe("where a row's note doesn't fit beside the list (UR1)", () => {
+  it("is noted in the room the list leaves", () => {
+    localStorage.clear()
+    newer().replace([row("c", 3), { ...made("b", 2), text: "x".repeat(500) }])
+    // Moves it aside: the copy has its room already.
+    older().read()
+    const room = nearlyFull(120)
+    expect(older().remove(same("c"))).toBe(true)
+    room()
+    expect(ids(newer())).toEqual(["b"])
+  })
+
+  it.each([
+    ["left out unread", older, "c"],
+    ["let go, which its copy would bring back", newer, "b"],
+  ])("refuses the write, all as it was, where one is %s", (_, build, id) => {
+    older().read()
+    const room = full(`${KEY}:unread`)
+    const was = localStorage.getItem(KEY)
+    expect(build().remove(same(id))).toBe(false)
+    expect(localStorage.getItem(KEY)).toBe(was)
+    room()
+    expect(ids(newer())).toEqual(["c", "b", "a"])
+  })
+
+  it("counts no copy for a write the list itself refused", () => {
+    older().read()
+    const noted = localStorage.getItem(`${KEY}:unread`)
+    const set = Storage.prototype.setItem
+    const spy = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(function (this: Storage, key, value) {
+        if (key === KEY) throw new DOMException("full", "QuotaExceededError")
+        set.call(this, key, value)
+      })
+    expect(older().put(row("d", 4), () => false)).toBe("unwritable")
+    spy.mockRestore()
+    expect(JSON.parse(localStorage.getItem(`${KEY}:unread`) ?? "")).toEqual(
+      noted === null ? { copies: 0, rows: [] } : JSON.parse(noted)
+    )
+  })
+})
+
+describe("two rows alike (UR1)", () => {
+  it("keeps apart two that say no name, and brings none back beside one of its name let go", () => {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify([{ at: 1 }, { at: 2 }, row("a", 1), { id: "a", at: "1" }])
+    )
+    const list = boundedList(KEY, 10, isNamed, undefined, ROWS)
+    list.remove(same("a"))
+    // Looked through once more by a build that can't read them either.
+    list.put(row("c", 3), () => false)
+    for (const key of Object.keys(localStorage))
+      localStorage.setItem(
+        key,
+        (localStorage.getItem(key) ?? "")
+          .replaceAll('{"at":1}', '{"at":1,"id":"one"}')
+          .replaceAll('{"at":2}', '{"at":2,"id":"two"}')
+          .replaceAll('"at":"1"', '"at":1')
+      )
+    expect(ids(newer())).toEqual(["c", "two", "one"])
+  })
+})
+
+describe("two builds over one list, in any order (UR1)", () => {
+  it.each(["room", "nearly full"])(
+    "loses no row and brings back none let go: %s",
+    (space) => {
+      let seed = 7
+      const under = (n: number): number => {
+        seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648
+        return Math.floor(seed / 256) % n
+      }
+      for (let run = 0; run < 300; run++) {
+        localStorage.clear()
+        const live = new Map<string, Row>()
+        const said: Array<string> = []
+        const wants = (isNew: boolean): ReadonlyArray<string> =>
+          [...live.values()]
+            .filter((each) => isNew || each.shape === undefined)
+            .sort((a, b) => b.at - a.at)
+            .map(({ id }) => id)
+        for (let turn = 1; turn < 10; turn++) {
+          const isNew = under(2) === 0
+          const room =
+            space === "room" ? (): void => undefined : nearlyFull(under(160))
+          const list = isNew ? newer({}, 99) : older(99)
+          const seen = ids(list)
+          expect(seen, said.join("; ")).toEqual(wants(isNew))
+          const act = under(3)
+          if (act === 1) {
+            const next: Row = {
+              ...(isNew && under(2) === 0 ? made : row)(`r${turn}`, turn),
+              text: "x".repeat(under(60)),
+            }
+            const put = list.put(next, () => false)
+            if (put !== "unwritable") live.set(next.id, next)
+            said.push(`${isNew ? "new" : "old"} put ${next.id} ${put}`)
+          } else if (act === 2 && seen.length > 0) {
+            const id = seen[under(seen.length)]
+            const isGone = list.remove(same(id))
+            if (isGone) live.delete(id)
+            said.push(`${isNew ? "new" : "old"} let go ${id} ${isGone}`)
+          }
+          room()
+        }
+        expect(ids(newer({}, 99)), said.join("; ")).toEqual(wants(true))
+      }
+    }
+  )
 })
 
 describe("a list that only grows (UR1)", () => {

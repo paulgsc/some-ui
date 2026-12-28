@@ -38,7 +38,7 @@
  *   `lib/session-stop/__tests__/index.test.ts`.
  * - _Tolerance:_ a row under an id the list has gives way to the list's. One
  *   damaged past reading stays noted, unshown. On a phone too full to note a
- *   row, its copy alone has it, and `fromCopy` speaks for it later. A copy
+ *   row, the write that would leave it out is refused, and says so. A copy
  *   that isn't a list, whole, is never read again, nor one an earlier build
  *   made that says just what one looked through already did. Of a copy an
  *   earlier build made, a set of quick answers doesn't come back, nor a
@@ -46,11 +46,20 @@
  *   nor a stop, a count or answers owed (C3020); and a reflection let go under
  *   a build from before that, put on the phone again since, comes back. A
  *   build that couldn't read a session's quick answers can't take them back:
- *   one taken back there comes back as it was given before. The rows of other
+ *   one taken back there, or the whole set let go, comes back as it was given
+ *   before. An app killed between the two writes of a phone too full for the
+ *   note beside the list leaves a row to its copy, as if by an earlier build. The rows of other
  *   stores that move a value aside are #4460's.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
-import { isRecord, jsonOf, openKept, writeKept } from "@some-ui/core-utils"
+import {
+  isRecord,
+  jsonOf,
+  openKept,
+  removeRecord,
+  writeKept,
+  writeText,
+} from "@some-ui/core-utils"
 
 /** What a list that keeps the owner's words says of its rows. */
 export type UnreadRows<T> = {
@@ -99,9 +108,9 @@ export type RowsApart<T> = {
   /** The rows to put back in the list, by when each was said, newest first. */
   readonly back: () => ReadonlyArray<T>
   /**
-   * Writes the list as `next` through `store`: first notes each row stored
-   * now that this build can't read, and forgets each of `shown` that `next`
-   * lets go; once stored, forgets the notes of what it holds.
+   * Writes the list as `next` through `store`, noting each row stored now
+   * that this build can't read, and forgetting each of `shown` that `next`
+   * lets go. False, with all as it was, where the storage hasn't the room.
    */
   readonly write: (
     next: ReadonlyArray<T>,
@@ -175,40 +184,12 @@ export function rowsApart<T>(
     return { was, now, text }
   }
 
-  /**
-   * Notes, before the list is written as `next`, what that write leaves out
-   * unread, and forgets `letGo`. False where one let go can't be forgotten,
-   * which would come back.
-   */
-  const prepare = (
-    { was, now, text }: ReturnType<typeof look>,
-    holds: ReadonlySet<string>,
-    letGo: ReadonlySet<string>
-  ): boolean => {
-    const listed = rowsOf(text)
-    const read = new Set(listed.filter(isItem).map(name))
-    const keep = now.rows.filter((row) => !letGo.has(name(row)))
-    const leaving = listed.filter((row) => {
-      const each = name(row)
-      return !isItem(row) && !read.has(each) && !holds.has(each)
-    })
-    const copied =
-      text !== null && textAt(`${prefix}${now.copies + 1}`) === text ? 1 : 0
-    const same =
-      copied === 0 &&
-      leaving.length === 0 &&
-      now === was &&
-      keep.length === was.rows.length
-    if (same) return true
-    if (save({ copies: now.copies + copied, rows: [...keep, ...leaving] }))
-      return true
-    // No room for those: the copy has them, and is looked through later.
-    if (save({ copies: now.copies, rows: keep })) return true
-    const kept = new Set(keep.map(name))
-    return (
-      letGo.size === 0 &&
-      was.rows.every((row) => kept.has(name(row)) || holds.has(name(row)))
-    )
+  /** What was stored, put back as it was: it fitted, so it does again. */
+  const putBackText = (text: string | null): void => {
+    const store = storage()
+    if (store === null) return
+    if (text === null) removeRecord(store, key)
+    else writeText(store, key, text)
   }
 
   return {
@@ -220,35 +201,62 @@ export function rowsApart<T>(
       return now.rows.filter(isItem).sort((a, b) => at(b) - at(a))
     },
     write(next, shown, store): boolean {
-      const seen = look()
+      const { was, now, text } = look()
       const holds = new Set(next.map(name))
-      const letGo = new Set(
-        [...shown.keys()].filter((each) => !holds.has(each))
-      )
-      const stored = (rows: ReadonlyArray<T>): boolean => {
-        if (!store(rows)) return false
-        // What isn't forgotten here is at the next look, which finds it listed.
-        const has = new Set(rows.map(name))
-        const noted = open()
-        const left = noted.rows.filter((row) => !has.has(name(row)))
-        if (left.length < noted.rows.length) save({ ...noted, rows: left })
-        return true
+      const isLetGo = (row: unknown): boolean =>
+        shown.has(name(row)) && !holds.has(name(row))
+      const listed = rowsOf(text)
+      const read = new Set(listed.filter(isItem).map(name))
+      const leaving = listed.filter((row) => {
+        const each = name(row)
+        return !isItem(row) && !read.has(each) && !holds.has(each)
+      })
+      const isCopied =
+        text !== null && textAt(`${prefix}${now.copies + 1}`) === text
+      const keep = now.rows.filter((row) => !isLetGo(row))
+      const noted: Noted = {
+        copies: now.copies + (isCopied ? 1 : 0),
+        rows: [...keep, ...leaving],
       }
-      if (prepare(seen, holds, letGo)) {
-        if (stored(next)) return true
-        // Those that came back may be what doesn't fit: they wait, noted.
+      const isSame =
+        now === was &&
+        !isCopied &&
+        leaving.length === 0 &&
+        keep.length === was.rows.length
+
+      /** The rows stored: `next`, or without those that came back, which wait. */
+      const stored = (): ReadonlyArray<T> | null => {
+        if (store(next)) return next
         const waits = next.filter((row) => shown.has(name(row)))
         const asNoted = waits.every(
           (row) => JSON.stringify(row) === JSON.stringify(shown.get(name(row)))
         )
-        if (
-          waits.length > 0 &&
-          asNoted &&
-          stored(next.filter((row) => !shown.has(name(row))))
-        )
-          return true
+        const others = next.filter((row) => !shown.has(name(row)))
+        return waits.length > 0 && asNoted && store(others) ? others : null
       }
-      if (letGo.size > 0) save(seen.now)
+
+      if (isSame || save(noted)) {
+        if (stored() !== null) return true
+        if (!isSame) save(was)
+        return false
+      }
+      // No room for the notes beside the list as it is: the list first, which
+      // leaves the room of what it lets out, and as it was if they still don't
+      // fit. Until then the copy has what a kill would leave out.
+      const has = stored()
+      if (has === null) return false
+      const names = new Set(has.map(name))
+      const rows = noted.rows.filter((row) => !names.has(name(row)))
+      if (save({ ...noted, rows })) return true
+      // Not noted, this write would lose a row, or let one go that comes back.
+      const kept = new Set([...rows.map(name), ...names])
+      const isSafe =
+        leaving.length === 0 &&
+        ![...shown.values()].some(isLetGo) &&
+        was.rows.every((row) => kept.has(name(row))) &&
+        (!isCopied || listed.every((row) => kept.has(name(row))))
+      if (isSafe) return true
+      putBackText(text)
       return false
     },
   }
