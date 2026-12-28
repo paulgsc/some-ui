@@ -16,10 +16,10 @@
  *   was about are closed: `game`, the game's ESPN id, when it was kept, and
  *   every field it keeps;
  * - a Studio take still on the phone (`@some-ui/soundbites`' `notesForHome`,
- *   handed in by Studio's route, `lib/studio-keeping`): `studio`, the take as
+ *   handed in as the app starts, `lib/studio-keeping`): `studio`, the take as
  *   `<project>:<shot>:<take>`, when it was recorded; one an
  *   earlier home held is offered to the home paired with now (#4300);
- * - a soundbite (`@some-ui/soundbites`' store, handed in by its page,
+ * - a soundbite (`@some-ui/soundbites`' store, handed in then too,
  *   `lib/soundbite-keeping`; HF5 #2180): `soundbite`, how it came to be
  *   recorded, when it was; its record goes as a study note (`./notes`);
  * - a grammar-lens take (`lib/lens-takes`): `lens`, the line, when taken;
