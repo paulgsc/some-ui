@@ -185,7 +185,7 @@ export type Refused = {
   readonly retry: boolean
 }
 
-/** The stores a page hands in as it opens (Studio's and the soundbites'). */
+/** The stores the phone's routes hand in as the app starts (Studio's and the soundbites'). */
 export type HandedIn = "studio" | "soundbite"
 
 /**

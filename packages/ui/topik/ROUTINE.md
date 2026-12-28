@@ -399,7 +399,12 @@ Voice notes never go to the mailbox from this run.
    group such a scene did answer is then answered again, with a second scene
    (RB1's Tolerance). Each of a group's reflections that a Drive
    reflection file holds as an entry (a written one by its `reflection`, a note
-   by its `note`) belongs to that file and is answered with it, as above. A
+   by its `note`) belongs to that file and is answered with it, as above.
+   But when every file that holds it is answered, and every scene under any of
+   those files' bases was made before the entry's `at` (a folder's created
+   time, a mailbox scene's `putAt`), none can hold it: take it as one no file
+   holds. Older files of different sessions can share one base,
+   and one's scene then seems to answer the other's file. A
    group whose every one is held so is no group to answer apart. One with any
    that no file holds, such as a note said after the session was shared, is
    answered from those alone, under its own `base`, and waits only on those of
@@ -408,7 +413,8 @@ Voice notes never go to the mailbox from this run.
    of either: while it isn't answered, for whatever reason, leave that file
    unanswered too, since the file's scene would be newer than the note and home
    would take the group as answered by it. One with nothing to go on, or
-   whose every note a file holds, holds no file back. And a scene in `lacking` under a shared file's base doesn't
+   whose every note a file holds (none taken as one no file holds, above),
+   holds no file back. And a scene in `lacking` under a shared file's base doesn't
    answer a group when that file can be read and lacks one of its notes.
 
    Take the unanswered ones, from the mailbox and from Drive together,
@@ -927,11 +933,14 @@ its line and answers it again.
   `asOf` of the index the run read, copied exactly; `bases` holds the `base`,
   copied exactly, of each group you left out of `found` because Drive
   reflection files hold every one of its written reflections and notes as an
-  entry (step 3), when each of those files is answered. Home then stops listing
+  entry (step 3), when each of those files is answered, and each of those
+  entries has a scene, under the base of a file that holds it, made after its
+  `at`. Home then stops listing
   the group until something of it arrives after that `asOf`. Never name one:
   - because a scene folder carries its base, or its session's, alone: a note
     heard late would never get its answer;
-  - with any reflection or note no file holds;
+  - with any reflection or note no file holds, or that step 3 takes as one no
+    file holds: answer that group;
   - whose file isn't answered yet, whether this run left it or it waits on a
     voice note. One this run answered in full counts as answered.
 
@@ -1037,7 +1046,9 @@ Which groups the index lists is held by the tests of paulgsc/server's
 - _Claim:_ when home's index stands, step 3 has the run take every group it
   lists, whether its reflections are written, spoken or both, as one to answer,
   unless a scene folder only Drive holds answers it or Drive reflection files
-  hold all of it, as step 3 says (when they hold part, from the rest); "Voice notes" has it answer one from its writing, if any, and
+  hold all of it, as step 3 says (when they hold part, from the rest; a
+  reflection later than every scene of the files that hold it, all answered,
+  is one no file holds); "Voice notes" has it answer one from its writing, if any, and
   every note home did hear; and step 12 has it say in `spoken` how many of
   the listed ones with nothing written it answered and left, but for one it
   read and found to be nothing to go on, and, with Drive, name in `answeredInDrive` the
@@ -1048,7 +1059,8 @@ Which groups the index lists is held by the tests of paulgsc/server's
   stands × what home heard in each note (words, nothing, not heard yet, words
   archived) × what already answers it (a scene home holds, a Drive scene under
   its `base` or a shared file's, a Drive reflection file that holds all of it
-  or part, nothing).
+  or part, one whose every scene was made before the entry,
+  nothing).
 - _Falsified by_ a hunk in this file that adds, drops or changes a reason for
   the run to skip, leave out or not count a group the index lists, or what
   answers one, without this claim following it; one that has it answer a group
@@ -1072,5 +1084,9 @@ Which groups the index lists is held by the tests of paulgsc/server's
   note.
   A note home first hears after its session's Drive file was answered without it
   has its group listed again, and the next run may name it as answered.
+  A file whose base another session's file shares, and a scene made for that
+  one after both were said, still seems answered, and the run names its group
+  so: when a scene was made is all the run goes by. A file whose entries
+  home's index doesn't list goes by its base alone.
   A home whose index still lists only groups with
   something written gives a run no other, and its `spoken` then says zeros.
