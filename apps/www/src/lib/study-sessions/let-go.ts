@@ -9,9 +9,10 @@
  * one let go. `fillLetGo` writes those down once, from what is known then;
  * until it has (`whole`), that is still how one is told (`./home`).
  *
- * The newest `SESSIONS_LET_GO_KEPT` by when they were made are remembered,
- * since nothing the phone keeps is unbounded. One made before them can show
- * again.
+ * The last `SESSIONS_LET_GO_KEPT` let go are remembered, since nothing the
+ * phone keeps is unbounded: past them the one let go longest ago is
+ * forgotten, and can show again from home. Of those let go together, the
+ * oldest made count as let go first.
  */
 import type { KeyedStorage, Salvaged } from "@some-ui/core-utils"
 import { isRecord, onJson, openKept, writeKept } from "@some-ui/core-utils"
@@ -26,7 +27,7 @@ export const SESSIONS_LET_GO_KEPT = 1000
 export type SessionsLetGo = {
   /** Whether those let go before this record are in it. */
   readonly whole: boolean
-  /** When each was made, as an instant (`instant`), the newest first. */
+  /** When each was made, as an instant (`instant`), the last let go first. */
   readonly made: ReadonlyArray<string>
 }
 
@@ -50,18 +51,23 @@ const read = onJson((value): Salvaged<SessionsLetGo> | null => {
 export const sessionsLetGo = (storage: KeyedStorage | null): SessionsLetGo =>
   openKept(storage, SESSIONS_LET_GO_KEY, read, NONE_LET_GO).value
 
-/** Keeps `made`, bounded as above; false where the storage won't take it. */
+/**
+ * Keeps `made`, the last let go first, bounded as above; false where the
+ * storage won't take it.
+ */
 function keep(
   storage: KeyedStorage | null,
   whole: boolean,
   made: ReadonlyArray<string>
 ): boolean {
-  const newest = [...new Set(made)]
+  const last = [...new Set(made)]
     .filter((at) => at !== "")
-    .sort((a, b) => Number(b) - Number(a))
     .slice(0, SESSIONS_LET_GO_KEPT)
-  return writeKept(storage, SESSIONS_LET_GO_KEY, { whole, made: newest }, read)
+  return writeKept(storage, SESSIONS_LET_GO_KEY, { whole, made: last }, read)
 }
+
+const newestMadeFirst = (made: ReadonlyArray<string>): Array<string> =>
+  [...made].sort((a, b) => Number(b) - Number(a))
 
 type Made = Pick<SessionRecord, "createdAt">
 
@@ -73,8 +79,8 @@ export function noteLetGo(
   if (sessions.length === 0) return true
   const { whole, made } = sessionsLetGo(storage)
   return keep(storage, whole, [
+    ...newestMadeFirst(sessions.map(({ createdAt }) => instant(createdAt))),
     ...made,
-    ...sessions.map(({ createdAt }) => instant(createdAt)),
   ])
 }
 
@@ -118,6 +124,8 @@ export function fillLetGo(
   const here = new Set(own.map(({ createdAt }) => instant(createdAt)))
   return keep(storage, true, [
     ...made,
-    ...[...(sent === null ? [] : sentMade(sent))].filter((at) => !here.has(at)),
+    ...newestMadeFirst(
+      [...(sent === null ? [] : sentMade(sent))].filter((at) => !here.has(at))
+    ),
   ])
 }

@@ -55,6 +55,8 @@ const PAIRING = "pairing-1"
  */
 type Phone = {
   sessions: Array<SessionRecord>
+  /** Told once the rows are read, before they are answered. */
+  listed: () => void
   /** Told as rows are about to go. */
   leaving: () => void
   send: HomeCall | null
@@ -64,6 +66,7 @@ type Phone = {
 const phone = vi.hoisted((): Phone => ({
   sessions: [],
   leaving: () => undefined,
+  listed: () => undefined,
   send: null,
   receipt: null,
 }))
@@ -84,8 +87,11 @@ vi.mock("@/lib/home-link/index", () => ({
 }))
 vi.mock("@/lib/tenant/queries", () => ({
   sessionsRepository: {
-    list: (): Promise<Array<SessionRecord>> =>
-      Promise.resolve([...phone.sessions]),
+    list: (): Promise<Array<SessionRecord>> => {
+      const rows = [...phone.sessions]
+      phone.listed()
+      return Promise.resolve(rows)
+    },
     get: (id: string): Promise<SessionRecord | null> =>
       Promise.resolve(phone.sessions.find((s) => s.id === id) ?? null),
     remove: (id: string): Promise<void> => {
@@ -153,6 +159,7 @@ beforeEach(async () => {
   sent = []
   phone.sessions = []
   phone.leaving = (): void => undefined
+  phone.listed = (): void => undefined
   phone.send = send
   phone.receipt = receipt
   vi.stubGlobal("window", { localStorage: memoryStorage() })
@@ -552,6 +559,36 @@ describe("what a session let go by hand leaves (C3004)", () => {
     phone.sessions = [gone, stuck]
     await deleteHere("a")
     await expect(deleteHere("stuck")).rejects.toThrow("no room")
+    expect(sessionsLetGo(storage).made).toEqual(madeOf(gone))
+  })
+
+  it("still remembers one another removal took first, asked for together or after", async () => {
+    const storage = memoryStorage()
+    vi.stubGlobal("window", { localStorage: storage })
+    const [gone, changed] = [at("a", 1), at("b", 2)]
+    phone.sessions = [gone, { ...changed, updatedAt: "2027" }]
+    await expect(
+      Promise.all([letGoUnchanged([gone]), letGoUnchanged([gone, changed])])
+    ).resolves.toEqual([1, 0])
+    expect(sessionsLetGo(storage).made).toEqual(madeOf(gone))
+    await expect(letGoUnchanged([gone])).resolves.toBe(0)
+    expect(sessionsLetGo(storage).made).toEqual(madeOf(gone))
+  })
+
+  it("runs one removal at a time, so one can't forget what another is about to take", async () => {
+    const storage = memoryStorage()
+    vi.stubGlobal("window", { localStorage: storage })
+    const gone = at("a", 1)
+    phone.sessions = [gone]
+    // As home read it before it was saved again: this one leaves it here.
+    const stale = { ...gone, updatedAt: "2020" }
+    let second: Promise<number> | null = null
+    phone.listed = (): void => {
+      second ??= letGoUnchanged([gone])
+    }
+    await expect(letGoUnchanged([stale])).resolves.toBe(0)
+    await expect(second).resolves.toBe(1)
+    expect(phone.sessions).toEqual([])
     expect(sessionsLetGo(storage).made).toEqual(madeOf(gone))
   })
 })

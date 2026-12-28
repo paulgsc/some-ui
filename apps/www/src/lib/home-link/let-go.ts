@@ -61,11 +61,27 @@ export async function deleteHere(id: string): Promise<void> {
 /**
  * Runs `remove`, which answers the ids that went, with each finished one of
  * `sessions` remembered as let go first: an app closed as they go still knows
- * them for that, and while a row is here it shows all the same. One that
- * stayed is forgotten again. Where the phone can't remember them, nothing is
- * removed: they would show again from home.
+ * them for that, and while a row is here it shows all the same. One whose
+ * row stayed is forgotten again; one `remove` didn't answer because another
+ * removal had already taken it is not. Where the phone can't remember them,
+ * nothing is removed: they would show again from home.
+ *
+ * One at a time, so what one finds still here isn't leaving under another.
  */
-async function removeNoted(
+function removeNoted(
+  sessions: ReadonlyArray<SessionAsOf>,
+  remove: () => Promise<Array<string>>
+): Promise<Array<string>> {
+  const run = removing.then(() => noteAndRemove(sessions, remove))
+  // Ignored: `run` itself tells its caller; this only says it has ended.
+  removing = run.catch(() => undefined)
+  return run
+}
+
+/** The last removal asked for, settled once it has ended either way. */
+let removing: Promise<unknown> = Promise.resolve()
+
+async function noteAndRemove(
   sessions: ReadonlyArray<SessionAsOf>,
   remove: () => Promise<Array<string>>
 ): Promise<Array<string>> {
@@ -87,9 +103,22 @@ async function removeNoted(
     left = await remove()
     return left
   } finally {
-    forgetLetGo(
-      storage,
-      finished.filter(({ id }) => !left.includes(id))
-    )
+    const others = finished.filter(({ id }) => !left.includes(id))
+    if (others.length > 0) forgetLetGo(storage, await stillHere(others))
+  }
+}
+
+/**
+ * Those of `sessions` whose row is on the phone. None where it can't be
+ * read: a row here shows whatever is remembered of it.
+ */
+async function stillHere(
+  sessions: ReadonlyArray<SessionAsOf>
+): Promise<ReadonlyArray<SessionAsOf>> {
+  try {
+    const here = new Set((await sessionsRepository.list()).map(({ id }) => id))
+    return sessions.filter(({ id }) => here.has(id))
+  } catch {
+    return []
   }
 }

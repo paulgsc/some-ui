@@ -98,7 +98,7 @@ describe("the record of what was let go by hand", () => {
     expect(sessionsLetGo(storage)).toEqual({ whole: true, made: [] })
   })
 
-  it("keeps the newest made, and is not whole where the phone won't take it", () => {
+  it("keeps the last let go, and is not whole where the phone won't take it", () => {
     const { storage, sent } = phone()
     const many = Array.from({ length: SESSIONS_LET_GO_KEPT + 1 }, (_, i) =>
       done(`many-${String(i)}`, i)
@@ -107,6 +107,11 @@ describe("the record of what was let go by hand", () => {
     const { made } = sessionsLetGo(storage)
     expect(made).toHaveLength(SESSIONS_LET_GO_KEPT)
     expect(made).not.toContain(instant(many[0]?.createdAt))
+    // The one just let go is kept, however old: the first let go makes way.
+    const oldest = sessionRecord({ createdAt: "2020-01-01T00:00:00Z" })
+    noteLetGo(storage, [oldest])
+    const after = sessionsLetGo(storage).made
+    expect(after).toEqual([instant(oldest.createdAt), ...made.slice(0, -1)])
     const full = {
       ...inMemoryStorage(),
       setItem: (): void => {
