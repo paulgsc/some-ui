@@ -39,11 +39,11 @@
  *   each. A set can still go again over the other phone's where this phone
  *   never heard home take it, forgot that home had (paired anew), joined it
  *   from two an earlier build left, had it from a build before this one and
- *   named its session since, knows the session by two ids and hasn't read
+ *   named its session since, was refused its session's name, knows the session by two ids and hasn't read
  *   what the other phone gave under the second, or in the moments between a
  *   run's read and its write. What a home put back from an older copy lost
  *   shows on the phone that gave it alone, until it leaves there or either
- *   phone answers again (SS3). This phone's own that another's took the place
+ *   phone answers again (SS3), or for good where this phone's copy has let it go too. This phone's own that another's took the place
  *   of stay here, unseen, about 300 bytes a set, and show again where the copy
  *   has let the other's go; one the copy has no room for the other's of is
  *   asked after at each run. A session is matched by its id, or home's id for it that the note names: one home

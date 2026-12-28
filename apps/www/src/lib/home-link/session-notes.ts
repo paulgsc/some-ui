@@ -364,12 +364,11 @@ export function letGoHeldSessionNotes(
     },
     isOneOf(sessions)
   )
-  const isAnswersHeld = (set: Parameters<typeof answersNote>[0]): boolean =>
+  const isAnswersHeld = (set: Parameters<typeof answersNote>[0]): boolean => {
+    const note = answersNote(set)
     // Named anew while it went, home has yet to hear the name.
-    {
-      const note = answersNote(set)
-      return saidOf(answers[sessionNoteKey(note)], note) === "whole"
-    }
+    return saidOf(answers[sessionNoteKey(note)], note) === "whole"
+  }
   reflections.letGoAnswers(
     { given: isAnswersHeld, owed: isAnswersHeld },
     isOneOf(sessions)
@@ -388,6 +387,7 @@ const untaken = untakenTold("Session notes (send to home)", {
 type Standing = {
   readonly body: Readonly<Record<string, unknown>>
   readonly revision: number
+  readonly writtenAt: string
 }
 
 /** What stands on home of each session's answers, by key; null where it can't be read, which `report` says when that ends the run. */
@@ -403,7 +403,7 @@ async function answersStanding(
     const page = answer?.status === 200 ? readAs(NOTES_PAGE, answer.body) : null
     if (page === null) return null
     for (const { key, body, revision, writtenAt } of page.entries) {
-      standing.set(key, { body, revision })
+      standing.set(key, { body, revision, writtenAt })
       const id = sessionNoteKey({ kind: "answers", key })
       acked.set(id, { id, revision, writtenAt, note: body })
     }
@@ -421,7 +421,10 @@ const isItself = (
   standing.id === note.id &&
   standing.createdAt === note.createdAt
 
-/** Whether home, which had `each` later than what is `there` now, was put back from an older copy since. */
+/**
+ * Whether what is `there` on home now stood before `each` did: home was put
+ * back from an older copy, and nothing given since.
+ */
 function isPutBack(
   each: Extract<SessionNote, { kind: "answers" }>,
   there: Standing
@@ -432,7 +435,8 @@ function isPutBack(
     had !== undefined &&
     isItself(each, had.note) &&
     typeof had.revision === "number" &&
-    had.revision > there.revision
+    had.revision > there.revision &&
+    Date.parse(String(had.writtenAt)) > Date.parse(there.writtenAt)
   )
 }
 

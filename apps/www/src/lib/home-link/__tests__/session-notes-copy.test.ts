@@ -524,6 +524,23 @@ describe("a session's answers", () => {
     expect(shown("s1")).toEqual(both)
   })
 
+  it("stay where the other phone has answered since a home was put back", async () => {
+    sendAnswers("s1", 1, { worthwhile: "no" }, { id: "theirs" })
+    const before = home.rows().at(-1)?.seq ?? 0
+    await copy.refresh()
+    answer("difficulty", "right", 2)
+    await run()
+    answer("difficulty", "too-hard", 3)
+    await run()
+    const own = reflections.getSnapshot().kept.map(({ id }) => id)
+    home.backTo(before)
+    sendAnswers("s1", 4, { worthwhile: "somewhat" }, { id: "theirs" })
+    expect(reflections.letGo(own)).toBe(true)
+    expect(await run()).toEqual([])
+    await copy.refresh()
+    expect(shown("s1")).toEqual({ worthwhile: "somewhat" })
+  })
+
   it("named while they are on their way stay until home hears the name", async () => {
     answer("worthwhile", "yes", 1)
     const [own] = reflections.getSnapshot().kept
