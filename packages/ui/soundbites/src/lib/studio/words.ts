@@ -296,9 +296,11 @@ export const STUDIO_WORDS = {
     ideaReply:
       "That's Claude's reply about one of your ideas. Open it from the idea, in Your ideas.",
     startHere: "Start here",
-    others: "Other videos with takes on the phone",
+    others: "Other videos on this phone",
     onPhone: (n: number): string =>
-      `${plural(n, "take", "takes")} on the phone`,
+      n === 0
+        ? "No takes on this phone"
+        : `${plural(n, "take", "takes")} on the phone`,
     open: "Open",
     shareLine:
       "Share this video's takes with Claude so a session can hear them. One that has left this phone for home is fetched from there.",

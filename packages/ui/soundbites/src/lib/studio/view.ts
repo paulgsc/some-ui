@@ -366,9 +366,14 @@ type OtherVideo = {
 }
 
 /**
- * The videos besides the one on screen whose takes still take room on the
- * phone, most takes first: Start lists them, so each can be opened and its
- * takes shared and let go.
+ * The videos the phone holds besides the one on screen, those with the most
+ * takes still on the phone first. No other list in Studio leads to them, so
+ * each is here wherever its takes are.
+ *
+ * Promise STV1. Claim: `othersOnPhone` lists every video held that isn't an
+ * episode and isn't the one open. Family: where a video's takes are (on the
+ * phone, all gone home, never any) × whether a video is open. Proof: "STV1" in
+ * `__tests__/studio.test.ts`. An episode is reached from its show.
  */
 export function othersOnPhone(
   projects: ReadonlyArray<Project>,
@@ -377,13 +382,7 @@ export function othersOnPhone(
   return (
     projects
       // An episode is reached from its show (`showsOnPhone`).
-      .filter(
-        (each) =>
-          each.id !== current &&
-          each.episode === undefined &&
-          // With none open, every one: this list is the only way to each.
-          (current === null || takesOnPhone(each) > 0)
-      )
+      .filter((each) => each.id !== current && each.episode === undefined)
       .map((each) => ({
         id: each.id,
         title: latest(each).cutList.title,
