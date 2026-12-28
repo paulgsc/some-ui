@@ -36,8 +36,10 @@
  *   `lib/episode-feedback/__tests__/store.test.ts`,
  *   `lib/clock/__tests__/records.test.ts`,
  *   `lib/session-stop/__tests__/index.test.ts`.
- * - _Tolerance:_ a row under an id the list has gives way to the list's. One
- *   damaged past reading stays noted, unshown. On a phone too full to note a
+ * - _Tolerance:_ a row under an id the list has gives way to the list's. In
+ *   a full list (LeetType's notes, Clock's records, the notes on an episode)
+ *   one waits, noted and unshown, until there is a place. One damaged past
+ *   reading stays noted, unshown. On a phone too full to note a
  *   row, the write that would leave it out is refused, and says so. A copy
  *   that isn't a list, whole, is never read again, nor one an earlier build
  *   made that says just what one looked through already did. Of a copy an
