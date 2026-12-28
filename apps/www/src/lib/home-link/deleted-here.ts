@@ -10,21 +10,29 @@
  * - _Claim:_ from home's receipt for a delete until this phone's copy has
  *   gone, under any other pairing no copy pass lists the recording
  *   (`candidates`) and no run sends its copy; and each start, each store
- *   handed in and each new pairing tries to let it go again. The home that
+ *   handed in and each new pairing tries to let it go again. One whose row
+ *   this build can't read goes, or stays noted, as any other does (#4422), so
+ *   a later build that reads it has none to offer. The home that
  *   deleted it can be sent it, and only answers deleted for good (LA23).
  * - _Family:_ each kind (`VOICE_OFS`) × where the receipt came (My data's
  *   delete, one of several, or a run's `409`) × how the store failed (its
- *   audio stayed, its mark wasn't stored, its page hasn't handed it in) × the
+ *   audio stayed, its mark wasn't stored, its page hasn't handed it in) ×
+ *   whether this build can read the row that names it × the
  *   app started again or not × the pairing after (the same home, another,
  *   none).
  * - _Proof:_ "DHG1" in `__tests__/once-home-holds-it.test.ts` (the desks and
  *   the reflections), `voice-held-bites.test.ts` (the game bites) and
- *   `voice-send.test.ts` (a store not handed in), and `delete-note.test.ts`
- *   (each receipt noted as it comes).
+ *   `voice-send.test.ts` (a store not handed in, a Studio project that can't
+ *   be read), soundbites' `lib/__tests__/store.test.ts` and
+ *   `lib/project/__tests__/home.test.ts` (a row or a project it can't read),
+ *   and `delete-note.test.ts` (each receipt noted as it comes).
  * - _Tolerance:_ with storage so full that the note isn't stored, it holds for
  *   this launch alone. An interview take's `409` can mean its week closed
  *   (IA2), so it is noted once home's list says it was deleted. Until its
- *   copy goes, its row and My data go on listing it, on this phone.
+ *   copy goes, its row and My data go on listing it, on this phone. A game
+ *   bite let go while no row of it could be read says, to a build that can,
+ *   that its recording is gone, not that it was deleted. A Studio take named
+ *   by a project no build can read stays here for good, and noted.
  */
 import type { TakeKept } from "@some-ui/voice-capture"
 import { ON_PHONE } from "@some-ui/voice-capture"

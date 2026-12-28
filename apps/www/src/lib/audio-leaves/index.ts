@@ -23,7 +23,9 @@
  *   it. A row whose audio left is never taken for one whose audio never
  *   landed (`sweep`), and one whose audio is still here never reads as on
  *   home for a mark alone. `letGoDeleted` removes the audio of an id no row
- *   can be read of as well, marked first the same way (#4416).
+ *   can be read of as well, marked first the same way (#4416). The game bites
+ *   (`lib/game-bites`), whose store is their own, let go of one deleted for
+ *   good the same, row or none, and say no while its audio is here (#4422).
  * - _Family:_ this device's storage (room, full with copies of home's to
  *   drop, full with none, unreadable) × the audio's room (some, none) × why
  *   it goes (held, deleted, held and then deleted) × whether a row names it
@@ -37,7 +39,8 @@
  * - _Proof:_ `__tests__/index.test.ts` (each state, over rows in memory), and
  *   each store's own: `lib/takes-desk/__tests__/audio-leaves.test.ts`,
  *   `lib/held-list/__tests__` (the row lost with the list's write),
- *   `lib/reflection-voice/__tests__`, `lib/scene-voice/runtime.test.ts`.
+ *   `lib/reflection-voice/__tests__`, `lib/scene-voice/runtime.test.ts`, and
+ *   the bites' in `lib/home-link/__tests__/voice-held-bites.test.ts`.
  * - _Tolerance:_ with neither storage to be written, or the shelf not to be
  *   read, nothing leaves, and the caller hears so. While the shelf hangs,
  *   what lets go waits on it. A removal cut short on home's word that it

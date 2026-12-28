@@ -392,6 +392,61 @@ it.each([false, true])(
   }
 )
 
+it.each(["goes", "goes only at a later try"])(
+  "DHG1: a bite home deleted whose row an older build can't read %s, and a newer build never offers it to another home (#4422)",
+  async (how) => {
+    const phone = device({ audio: false, storage: false })
+    const page = open(phone)
+    await page.say("b1")
+    page.clock.pass(HOLD_MS)
+    await settle()
+    await page.run()
+    expect(onHome.has("b1")).toBe(true)
+    // An older build, which can't read how the newer one wrote b1.
+    const [key, newer] = [...phone.storage.map].find(
+      ([, value]) => value.includes('"gameId"') && value.includes("b1")
+    ) ?? ["", ""]
+    const older = newer.replace('"gameId":"401772981"', '"gameId":401772981')
+    expect(older).not.toBe(newer)
+    phone.storage.setItem(key, older)
+    phone.beside.clear()
+    const old = open(phone, fakeClock(T0 + 2 * HOLD_MS))
+    await settle()
+    expect(old.store.getSnapshot()).toEqual([])
+    expect(phone.bites.has("b1")).toBe(true)
+
+    if (how !== "goes") {
+      const removing = vi
+        .spyOn(phone.bites, "delete")
+        .mockImplementation(() => {
+          throw new Error("idb")
+        })
+      expect(await letGoDeleted("game", ["b1"])).toBe(false)
+      expect(deletedHere().map(({ id }) => id)).toEqual(["b1"])
+      removing.mockRestore()
+    }
+    expect(await letGoDeleted("game", ["b1"])).toBe(true)
+    expect(phone.bites.has("b1")).toBe(false)
+    expect(deletedHere()).toEqual([])
+
+    // The newer build again, reading the row moved aside, and another home.
+    for (const [at, value] of phone.storage.map)
+      if (value === older) phone.storage.setItem(at, newer)
+    onHome.clear()
+    app.pairing = "pairing-2"
+    for (const listener of [...app.heard]) listener()
+    const again = open(phone, fakeClock(T0 + 3 * HOLD_MS))
+    await settle()
+    const heard: Array<string> = []
+    await again.run((method, path, body) => {
+      heard.push(method)
+      return answering(method, path, body)
+    })
+    // Asked for by id at most, never sent.
+    expect(heard).not.toContain("PUT")
+  }
+)
+
 it("DHG1: home A's word that one was deleted, heard once the phone is paired with home B, is A's: B isn't sent it", async () => {
   const phone = device({ audio: false, storage: false })
   const page = open(phone)

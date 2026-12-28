@@ -101,20 +101,27 @@ export async function letGoHeldTakes(
  * is gone from home on the owner's own "Delete for good", so this phone's
  * copy goes too. The take's record stays in its shot, off the phone, marked
  * with when this phone heard home deleted it (`deletedAt`, MD4), so its rows
- * say so. Project by project,
- * each in its own write; how many projects changed.
+ * say so. Project by project, each in its own write. False while a project
+ * this build can't read may name one: that take is still here (#4422).
  */
 export async function letGoDeletedTakes(
   store: ProjectStore,
   deleted: ReadonlySet<string>,
   at: string = new Date().toISOString()
-): Promise<number> {
-  if (deleted.size === 0) return 0
-  return writeEach(store, (project) => {
+): Promise<boolean> {
+  if (deleted.size === 0) return true
+  await writeEach(store, (project) => {
     const gone = heldByHome(project, deleted, () => true) ?? project
     const marked = markedDeleted(gone, deleted, at)
     return marked === project ? null : marked
   })
+  const kept = await store.listWhole()
+  return (
+    kept !== null &&
+    !kept.setAside.some((row) =>
+      [...deleted].some((id) => row.includes(JSON.stringify(id)))
+    )
+  )
 }
 
 /**

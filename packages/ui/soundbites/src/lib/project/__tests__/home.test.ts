@@ -84,7 +84,7 @@ describe("Studio's takes on their way home", () => {
       const heard = "2026-11-03T09:00:00.000Z"
       expect(
         await letGoDeletedTakes(memory.store, new Set(["t1"]), heard)
-      ).toBe(1)
+      ).toBe(true)
       expect([...memory.audio.keys()]).toEqual(["p1:t2"])
       const [project] = await memory.store.list()
       expect(project?.takes).toEqual([
@@ -98,8 +98,30 @@ describe("Studio's takes on their way home", () => {
       ])
       expect(project?.takes[1]?.deletedAt).toBeUndefined()
       // Heard again, the first time stands.
-      expect(await letGoDeletedTakes(memory.store, new Set(["t1"]))).toBe(0)
-      expect(await letGoDeletedTakes(memory.store, new Set())).toBe(0)
+      expect(await letGoDeletedTakes(memory.store, new Set(["t1"]))).toBe(true)
+      const [again] = await memory.store.list()
+      expect(again).toEqual(project)
+      expect(await letGoDeletedTakes(memory.store, new Set())).toBe(true)
+    }
+  )
+
+  it.each([
+    ["a project this build can't read names it", ['{"takes":[{"id":"t1"}]}']],
+    ["the rows it can't read can't be told", null],
+  ])(
+    "DHG1: says one home deleted for good may be here still while %s (#4422)",
+    async (_why, setAside) => {
+      const { store } = memoryProjectStore([])
+      const unread = {
+        ...store,
+        listWhole: (): ReturnType<typeof store.listWhole> =>
+          Promise.resolve(setAside === null ? null : { value: [], setAside }),
+      }
+      expect(await letGoDeletedTakes(unread, new Set(["t1"]))).toBe(false)
+      // Of another, a project that doesn't name it says nothing.
+      expect(await letGoDeletedTakes(unread, new Set(["t9"]))).toBe(
+        setAside !== null
+      )
     }
   )
 
