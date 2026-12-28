@@ -148,8 +148,8 @@ function logUnread(error: unknown): void {
 
 /**
  * Reads each store on every change to it, until the returned stop: the
- * soundbites once their page hands their store in, Studio's answers once its
- * route hands its projects in, and the lens record and LeetType's session
+ * soundbites once their store is handed in, Studio's answers once its
+ * projects are, and the lens record and LeetType's session
  * log once the phone is paired. The log is read again only on an event that
  * can finish a session (a start or an end) or one in a session already
  * finished, so a step of a session under way costs nothing here.

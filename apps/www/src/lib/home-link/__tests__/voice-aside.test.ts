@@ -18,7 +18,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { Pairing } from "@/lib/home-link/model"
 import type { Serves } from "@/lib/home-link/serves-model"
 import { goingNow, setAsidePath } from "@/lib/home-link/set-aside"
-import { letGoAt } from "@/lib/home-link/voice-marks-owed"
+import { storesRead } from "@/lib/home-link/voice-candidates"
+import { copyRunning, copySoon } from "@/lib/home-link/voice-copy"
+import { landed, letGoAt } from "@/lib/home-link/voice-marks-owed"
 import { asideAt, lensNote, soundbiteNote } from "@/lib/home-link/voice-out"
 import { sendVoice } from "@/lib/home-link/voice-run"
 import { watchVoiceNotes } from "@/lib/home-link/voice-watch"
@@ -76,6 +78,8 @@ const fakes = vi.hoisted(
     linked: Set<() => void>
     /** Whether the soundbites page has handed its store in this launch. */
     bitesHanded: boolean
+    /** Whether their store takes some milliseconds to read, as a device's does. */
+    bitesSlow: boolean
   } => ({
     home: null,
     reflections: [],
@@ -93,6 +97,7 @@ const fakes = vi.hoisted(
     paired: true,
     linked: new Set(),
     bitesHanded: true,
+    bitesSlow: false,
   })
 )
 
@@ -141,7 +146,11 @@ vi.mock("@/lib/soundbite-keeping", () => ({
     fakes.bitesHanded
       ? {
           store: {
-            list: (): Promise<Array<Soundbite>> => Promise.resolve(fakes.bites),
+            list: async (): Promise<Array<Soundbite>> => {
+              if (fakes.bitesSlow)
+                await new Promise((resolve) => setTimeout(resolve, 5))
+              return fakes.bites
+            },
             audio: AUDIO,
             subscribe: () => (): void => undefined,
             letGoOnHome: (): Promise<void> => Promise.resolve(),
@@ -441,6 +450,7 @@ beforeEach(() => {
   fakes.scene = []
   fakes.paired = true
   fakes.bitesHanded = true
+  fakes.bitesSlow = false
 })
 
 describe("home's set-aside mark on a note let go on the phone (MIC2)", () => {
@@ -712,19 +722,87 @@ describe("home's set-aside mark on a note let go on the phone (MIC2)", () => {
     expect(marksIn(heard)).toEqual([setAsidePath({ id: "r1", at: LET_GO })])
   })
 
-  it("sends no mark for a soundbite its store still lists as current, and takes it back: the write is pending, or the app closed before it landed", async () => {
+  it.each(["held on home", "not on home yet"])(
+    "keeps the mark of a soundbite %s while its set-aside write is pending, sending neither, and sends both once it lands (#4437)",
+    async (where) => {
+      fakes.bites = [bite("b1")]
+      const isHeld = where === "held on home"
+      const busy: HomeCall = () => Promise.resolve({ status: 503, body: "" })
+      await sendVoice(isHeld ? home([]) : busy, AT_PAIRING)
+      const stop = watchVoiceNotes()
+      // Owed at Let go; the pass before its write lands reads it as current.
+      expect(voiceMarks.owe("b1", LET_GO, "soundbite")).toBe(true)
+      stop()
+      const heard: Array<string> = []
+      expect(await sendVoice(home(heard), AT_PAIRING)).toEqual({
+        kind: "synced",
+      })
+      expect(heard).toEqual([])
+      expect(fakes.home?.getSnapshot().aside.owed).toHaveLength(1)
+
+      fakes.bites = [bite("b1", "set-aside")]
+      expect(await sendVoice(home(heard), AT_PAIRING)).toEqual({
+        kind: "synced",
+      })
+      expect(marksIn(heard)).toEqual([setAsidePath({ id: "b1", at: LET_GO })])
+      const sent = heard.filter((path) => !path.includes("/set-aside?"))
+      expect(sent).toHaveLength(isHeld ? 0 : 1)
+      if (!isHeld)
+        expect(sent.at(0)).toContain(`aside=${encodeURIComponent(LET_GO)}`)
+    }
+  )
+
+  it("sends the mark of a soundbite whose let-go lands as a pass is under way, in the run that asks for (#4437)", async () => {
     fakes.bites = [bite("b1")]
     await sendVoice(home([]), AT_PAIRING)
-    expect(fakes.home?.getSnapshot().held).toEqual(["b1"])
     const stop = watchVoiceNotes()
-    // Owed at Let go, its write to the soundbites' store not landed.
+    await vi.waitFor(() => {
+      expect(copyRunning()).toBeNull()
+    })
     expect(voiceMarks.owe("b1", LET_GO, "soundbite")).toBe(true)
-    stop()
+    fakes.bites = [bite("b1", "set-aside")]
+    fakes.bitesSlow = true
+    // As its store tells of the write: a pass, and as it reads, the run.
     const heard: Array<string> = []
-    expect(await sendVoice(home(heard), AT_PAIRING)).toEqual({ kind: "synced" })
-    expect(marksIn(heard)).toEqual([])
-    expect(fakes.home?.getSnapshot().aside.owed).toEqual([])
+    const run = new Promise((resolve) => {
+      const stopHearing = storesRead.subscribe(() => {
+        if (landed(["b1"]).length > 0) {
+          stopHearing()
+          resolve(sendVoice(home(heard), AT_PAIRING))
+        }
+      })
+    })
+    copySoon()
+    expect(await run).toEqual({ kind: "synced" })
+    stop()
+    expect(marksIn(heard)).toEqual([setAsidePath({ id: "b1", at: LET_GO })])
   })
+
+  it.each(["the write failed", "the app closed before it landed"])(
+    "takes back the mark of a soundbite its store lists as current: %s",
+    async (how) => {
+      fakes.bites = [bite("b1")]
+      await sendVoice(home([]), AT_PAIRING)
+      const stop = watchVoiceNotes()
+      expect(voiceMarks.owe("b1", LET_GO, "soundbite")).toBe(true)
+      const isFailed = how === "the write failed"
+      if (isFailed) {
+        voiceMarks.unowe("b1")
+        // Owed once more by nothing under way, it is taken back all the same.
+        fakes.home?.owe("b1", LET_GO, "soundbite")
+      }
+      stop()
+      // Closed, the next launch knows of no write still to land.
+      if (!isFailed) vi.resetModules()
+      const run = isFailed
+        ? sendVoice
+        : (await import("@/lib/home-link/voice-run")).sendVoice
+      const heard: Array<string> = []
+      expect(await run(home(heard), AT_PAIRING)).toEqual({ kind: "synced" })
+      expect(marksIn(heard)).toEqual([])
+      expect(fakes.home?.getSnapshot().aside.owed).toEqual([])
+    }
+  )
 
   it("doesn't say when a soundbite was let go while its set-aside write is pending", async () => {
     fakes.bites = [bite("b1")]

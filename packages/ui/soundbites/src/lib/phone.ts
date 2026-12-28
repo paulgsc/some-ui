@@ -167,9 +167,9 @@ export type StudioKeeping = {
   ) => Promise<number>
   /**
    * Lets the audio of each take home deleted for good leave the phone, on
-   * home's receipt alone (MY-DATA MD3).
+   * home's receipt alone (MY-DATA MD3); false while one may be here still.
    */
-  readonly letGoDeletedTakes: (deleted: ReadonlySet<string>) => Promise<number>
+  readonly letGoDeletedTakes: (deleted: ReadonlySet<string>) => Promise<boolean>
   /** Says which takes the home paired with now holds, and again on each move (HP1). */
   readonly atHome: typeof takesAtHome
   /** The owner's choice of when a take home holds leaves the phone, as kept. */
