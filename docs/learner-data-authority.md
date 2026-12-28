@@ -582,8 +582,9 @@ only from the lane's hook and the scene notes read for home only there
   take a send again already kept in the idea is let go home by the next
   read or send, never deleted. No clean-up deletes a waiting take a start
   brought back, the list lacking it (KS1), unless it was said again since: it
-  waits as its item does, and once that has been sent without it, it is set
-  aside, its mark owed, and then goes home (`drop`, C2929; a Rust week's too,
+  waits as its item does, and once that has been sent without it, or no
+  screen reaches it any more (C3019: a week that is over, a pasted error's
+  lost draft, an idea set aside on home), it is set aside, its mark owed, and then goes home (`drop`, C2929; a Rust week's too,
   whose desk's `from` is `rust-round`). A note let go before home held it goes
   with its mark, in one request (`aside`, `lib/home-link/set-aside.ts`), and
   waits on this phone until home says it serves a build that sends one

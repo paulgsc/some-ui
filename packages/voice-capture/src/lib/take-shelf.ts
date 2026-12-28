@@ -55,8 +55,9 @@
  *   paste whose draft was lost, and one said again for an idea set aside
  *   before it was found (C3019): a week's at the first start once the next is
  *   on the phone, an idea's as Ideas on home is next open and home answers.
- *   One whose week, or whose week's own record, this phone can't read waits
- *   on, unshown. After
+ *   An answer whose week isn't on this phone, or one whose week's own record
+ *   it can't read, waits on, unshown; with the phone's clock ahead past the
+ *   next week's start, that one on the phone already, one goes early. After
  *   Delete all on an idea, it is an answer no idea names. What only a list that
  *   can't be read says of it is lost to it, and one whose audio had left for
  *   home by then is at home alone. One home deleted for good while a build

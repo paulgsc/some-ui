@@ -56,6 +56,19 @@ const back = (
   ...more,
 })
 
+/** Storage with `key` unreadable, naming nothing, and no room to copy it aside. */
+function unread(key: string): KeyedStorage {
+  const storage = inMemoryStorage()
+  storage.setItem(`some-ui:rust-rounds.${key}`, "{")
+  return {
+    getItem: (at) => storage.getItem(at),
+    removeItem: (at): void => storage.removeItem(at),
+    setItem: (): void => {
+      throw new DOMException("full", "QuotaExceededError")
+    },
+  }
+}
+
 /** What became of `take`, over the kit's own desk. */
 function fate(
   take: PatternTake,
@@ -142,6 +155,41 @@ describe("an answer of a week, brought back", () => {
     expect(fate(back(ANSWER, { id: "c" }), storage)).toBe("aside")
   })
 
+  it("goes as it is where a send names it among the opening's answers", () => {
+    const storage = inMemoryStorage()
+    const opening = { n: 1, take: "a", recordedAt: SAID, version: 1 }
+    weeksSent(storage).keep(() => [{ ...sent("b"), opening: [opening] }])
+    expect(fate(back(`${W46.id}:opening:1`), storage)).toBe("sent")
+  })
+
+  it("goes by its own week's sends, not another's", () => {
+    const storage = inMemoryStorage()
+    weeksSent(storage).keep(() => [{ ...sent("a"), week: W47.id }])
+    expect(fate(back(ANSWER), storage)).toBe("aside")
+  })
+
+  it("waits on a line this build can't read", () => {
+    expect(fate(back(`${W46.id}:a later kind:x`), inMemoryStorage())).toBe(
+      "waits"
+    )
+  })
+
+  it.each(["week-sent", "week-drafts"])(
+    "waits while %s can't be read, nor kept aside for want of room",
+    (key) => {
+      expect(fate(back(ANSWER), unread(key))).toBe("waits")
+    }
+  )
+
+  it("waits while a draft this build couldn't read names it", () => {
+    const storage = inMemoryStorage()
+    storage.setItem(
+      "some-ui:rust-rounds.week-drafts",
+      JSON.stringify({ [W46.id]: { owed: ["a"] } })
+    )
+    expect(fate(back(ANSWER), storage)).toBe("waits")
+  })
+
   it("leaves one never brought back, one replaced since and one said to go at once", () => {
     const storage = inMemoryStorage()
     expect(fate(back(ANSWER, { broughtBack: undefined }), storage)).toBe(
@@ -164,6 +212,17 @@ describe("the note on a pasted error, brought back", () => {
     pasteStores(storage).draft.write(W46.id, { ...draft, at: "later" })
     expect(fate(back(NOTE), storage, THIS_WEEK)).toBe("aside")
   })
+
+  it("goes by its paste alone, whether its week is held here or not", () => {
+    expect(fate(back(NOTE), inMemoryStorage(), THIS_WEEK, [])).toBe("aside")
+  })
+
+  it.each(["week-paste-drafts", "week-pastes"])(
+    "waits while %s can't be read, nor kept aside for want of room",
+    (key) => {
+      expect(fate(back(NOTE), unread(key))).toBe("waits")
+    }
+  )
 
   it("waits with a paste being written, until its week is over", () => {
     const storage = inMemoryStorage()

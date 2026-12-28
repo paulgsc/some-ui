@@ -11,8 +11,9 @@
  * (www's `lib/rust-rounds`), of every week held. Nothing here deletes, and a
  * take whose owner can't be told keeps waiting:
  *
- * - its week isn't among those held, or is the one that opens now, whose own
- *   opening says what becomes of its takes (`./runtime`'s bundle);
+ * - an answer whose week isn't among those held, or is the one that opens
+ *   now, whose own opening says what becomes of its takes (`./runtime`'s
+ *   bundle); a paste's note goes by its paste, whatever is held of the week;
  * - the sends, the drafts or the pastes can't be read, or a copy of one moved
  *   aside because a build couldn't read it names the take or its paste: a
  *   later build may read it.
