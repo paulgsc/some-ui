@@ -90,7 +90,7 @@ describe("the voice lane, for a note let go before home had it (LA13)", () => {
     }
   )
 
-  it("asks for a run once the soundbites' store has kept a let-go, with none of their pages opened (#4437)", async () => {
+  it("moves what asks for a run once the soundbites' store is read to have kept a let-go, with none of their pages opened (#4437)", async () => {
     fakes.serves = "fits"
     const LET_GO = "2026-12-25T00:01:00.000Z"
     let bites: Array<Soundbite> = [bite("b1"), bite("b2")]
@@ -124,10 +124,27 @@ describe("the voice lane, for a note let go before home had it (LA13)", () => {
       standing: "set-aside",
       setAsideAt: LET_GO,
     }))
+    // What the watch hears as the store is read, however the pass goes on.
+    const heard: Array<number> = []
+    const stop = voiceLane.subscribe(() => heard.push(voiceLane.revision()))
     await readStores()
+    stop()
+    expect(heard).toContain(before + 3)
     // The note, its mark, and the other's mark.
     expect(voiceLane.revision()).toBe(before + 3)
     expect(voiceLane.goesFirst?.()).toBe(true)
+
+    // Their rows gone, each read of the store says the same all through, so
+    // no run's own pass asks for another.
+    bites = []
+    await readStores()
+    const gone: Array<number> = []
+    const stopAgain = voiceLane.subscribe(() => gone.push(voiceLane.revision()))
+    const reading = readStores()
+    gone.push(voiceLane.revision())
+    await reading
+    stopAgain()
+    expect(new Set(gone)).toEqual(new Set([before + 3]))
     kept.mockRestore()
   })
 })

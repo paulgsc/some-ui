@@ -23,7 +23,12 @@ import { ASIDE_OWED_MAX } from "@/lib/voice-home/model"
 import type { MarkOwing } from "@/lib/voice-marks"
 
 import type { Candidate } from "./voice-candidates"
-import { candidates, readNow, soundbitesRead } from "./voice-candidates"
+import {
+  candidates,
+  listedNow,
+  readNow,
+  soundbitesRead,
+} from "./voice-candidates"
 
 /**
  * Which set-aside marks may go to home now (MIC2, LA13): one whose note its
@@ -63,8 +68,8 @@ export const letGoMarks: MarkOwing = {
 /**
  * Of `ids`, with a note or its mark to send, those whose store has kept what
  * became of them: all but the soundbites let go whose store has yet to say so,
- * or to be read (`letGoAt`'s `pending`). Every other store writes as its mark
- * is owed.
+ * or to be read (`letGoAt`'s `pending`), by the last read of it that ended.
+ * Every other store writes as its mark is owed.
  */
 export function landed(ids: ReadonlyArray<string>): ReadonlyArray<string> {
   const { owed } = phoneVoiceHome().getSnapshot().aside
@@ -77,13 +82,13 @@ export function landed(ids: ReadonlyArray<string>): ReadonlyArray<string> {
   )
   return ids.filter((id) => {
     const mark = marks.get(id)
-    return mark === undefined || isKept(mark, listed.get(id))
+    if (mark === undefined) return true
+    const note = listed.get(id)
+    return note === undefined
+      ? listedNow("soundbite")
+      : note.aside !== undefined
   })
 }
-
-/** Whether the store of `mark`'s note says it is set aside, or no more lists it, read now. */
-const isKept = (mark: AsideMark, note: Candidate | undefined): boolean =>
-  note === undefined ? readNow(mark.from) : note.aside !== undefined
 
 /**
  * When the owner let `note` go, for one about to go home: as its mark is owed
@@ -96,8 +101,11 @@ export function letGoAt(note: VoiceOut): ReturnType<LetGoFirst["at"]> {
   const mark = owed.find(({ id }) => id === note.id)
   const listed = candidates().find((each) => each.note.id === note.id)
   const now = (): string => new Date().toISOString()
-  if (mark !== undefined)
-    return isKept(mark, listed) ? { when: mark.at } : "pending"
+  if (mark !== undefined) {
+    const isKept =
+      listed === undefined ? readNow(mark.from) : listed.aside !== undefined
+    return isKept ? { when: mark.at } : "pending"
+  }
   if (listed === undefined)
     return answered.includes(note.id) ? { when: now() } : null
   return listed.aside === undefined ? null : { when: listed.aside ?? now() }
@@ -121,11 +129,12 @@ function standingsRead(
 /**
  * Settles the marks owed against what the stores list (MIC2, LA13): one
  * whose note is listed as current is taken back, its set-aside write never
- * having landed before the app closed (`owedHere`); one whose note no store it could be in lists, read, and
- * whose copy neither waits nor is held is forgotten, since it left the
- * phone before home had it and no mark of it can be taken; and past
- * `ASIDE_OWED_MAX`, the oldest marks of notes that left the phone are
- * dropped, so a home that never takes a mark leaves the record bounded.
+ * having landed before the app closed (`owedHere`); one whose note no store
+ * it could be in lists, read, and whose copy neither waits nor is held is
+ * forgotten, since it left the phone before home had it and no mark of it
+ * can be taken; and past `ASIDE_OWED_MAX`, the oldest marks of notes that
+ * left the phone are dropped, so a home that never takes a mark leaves the
+ * record bounded.
  */
 export function settleMarks(listed: ReadonlyArray<Candidate>): void {
   const home = phoneVoiceHome()

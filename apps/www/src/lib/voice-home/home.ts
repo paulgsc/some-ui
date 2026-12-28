@@ -142,8 +142,8 @@ export type VoiceHomePort = {
  * which `letGo` tells apart (IA2, `lib/home-link/went-at-close`). `letGo` is the
  * delete path's own let-go on a receipt (`letGoDeleted`), kind by kind;
  * `ready` says whether a kind's let-go can run in this launch: Studio's
- * and the soundbites' wait for their page to hand its store in, and every
- * other kind is ready at once (HEARD4, #3079). A note so answered whose kind
+ * and the soundbites' once their stores are handed in, as the app starts, and
+ * every other kind at once (HEARD4, #3079). A note so answered whose kind
  * isn't ready is held back, for this launch only, in `heldBack`: until its
  * kind is ready (`unready`), so the first run that can sends it once more
  * and lets it go; or for the rest of the launch once its let-go failed

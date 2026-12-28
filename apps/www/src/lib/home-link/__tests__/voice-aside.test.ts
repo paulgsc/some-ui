@@ -750,7 +750,11 @@ describe("home's set-aside mark on a note let go on the phone (MIC2)", () => {
       const stop = watchVoiceNotes()
       expect(voiceMarks.owe("b1", LET_GO, "soundbite")).toBe(true)
       const isFailed = how === "the write failed"
-      if (isFailed) voiceMarks.unowe("b1")
+      if (isFailed) {
+        voiceMarks.unowe("b1")
+        // Owed once more by nothing under way, it is taken back all the same.
+        fakes.home?.owe("b1", LET_GO, "soundbite")
+      }
       stop()
       // Closed, the next launch knows of no write still to land.
       if (!isFailed) vi.resetModules()

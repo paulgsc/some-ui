@@ -768,7 +768,8 @@ only from the lane's hook and the scene notes read for home only there
   `pattern.test.ts`, `scene-voice/runtime.test.ts`, `jobs/__tests__/runtime.test.ts`,
   soundbites' `components/soundbites/index.test.tsx`, `voice-marks/index.test.ts`),
   and the marks' path end to end, `marksSendable` and `settleMarks`
-  included, by `voice-aside.test.ts`, `set-aside.test.ts`
+  included, by `voice-aside.test.ts`, `set-aside.test.ts`, what asks for its
+  run by `voice-lane-aside.test.ts`,
   and `lib/voice-home/__tests__/model.test.ts` and `runtime.test.ts`.
 
 ### LA14: Settings never says a voice note waits that this phone cannot send

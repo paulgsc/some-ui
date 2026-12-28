@@ -145,6 +145,8 @@ export const voiceLane: LaneOf<"voice"> = {
     const stops = [
       phoneVoiceHome().subscribe(listener),
       copyPasses.subscribe(listener),
+      // A soundbite's set-aside landed, as the store was read (LA13).
+      storesRead.subscribe(listener),
       ideasMoved.subscribe(listener),
       episodeFeedback.subscribe(listener),
       episodeNotesMoved.subscribe(listener),
