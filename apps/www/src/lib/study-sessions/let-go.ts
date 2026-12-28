@@ -120,10 +120,16 @@ export function fillLetGo(
 ): boolean {
   const { whole, made } = sessionsLetGo(storage)
   if (whole) return true
-  const here = new Set(own.map(({ createdAt }) => instant(createdAt)))
+  const known = new Set([
+    ...made,
+    ...own.map(({ createdAt }) => instant(createdAt)),
+  ])
   const before = newestMadeFirst(
-    [...(sent === null ? [] : sentMade(sent))].filter((at) => !here.has(at))
+    [...(sent === null ? [] : sentMade(sent))].filter((at) => !known.has(at))
   )
-  const room = Math.max(0, SESSIONS_LET_GO_KEPT - made.length)
-  return keep(storage, true, [...made, ...before.slice(0, room)])
+  // Beside `made`, whose latest may be of a let go that fails yet.
+  return keep(storage, true, [
+    ...made,
+    ...before.slice(0, SESSIONS_LET_GO_KEPT),
+  ])
 }

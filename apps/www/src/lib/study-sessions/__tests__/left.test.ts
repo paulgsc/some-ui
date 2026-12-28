@@ -117,10 +117,15 @@ describe("the record of what was let go by hand", () => {
     // It stayed after all: none of the last thousand went for it.
     forgetLetGo(storage, [oldest])
     expect(sessionsLetGo(storage).made).toEqual(last)
-    // Filled with what was let go before, it makes no room for more.
-    const { sent: before } = phone(done("before", 9000))
-    fillLetGo(storage, [], before)
-    expect(sessionsLetGo(storage)).toEqual({ whole: true, made: last })
+    // Filled as a let go is under way that then fails, it has all of
+    // those let go before all the same, none of them taken up by one noted.
+    const before = phone(...many)
+    const under = many.slice(-600)
+    noteLetGo(before.storage, under)
+    fillLetGo(before.storage, [], before.sent)
+    expect(sessionsLetGo(before.storage).made).toHaveLength(many.length)
+    forgetLetGo(before.storage, under)
+    expect(sessionsLetGo(before.storage).made).toHaveLength(many.length - 600)
     const full = {
       ...inMemoryStorage(),
       setItem: (): void => {
