@@ -274,7 +274,7 @@ type PhoneIdeas = {
 type RedoState = {
   /** What the ideas kept on this phone say; null until they are read. */
   readonly phone: PhoneIdeas | null
-  /** The takes on the desk of answers said again, as last listed. */
+  /** The takes on the desk of answers said again, as last listed (`redoTakes`). */
   readonly takes: ReadonlyArray<PatternTake>
   /** Waiting takes already asked to be deleted, so none is asked twice. */
   readonly dropping: ReadonlyArray<string>
@@ -433,7 +433,10 @@ export type OnHomeEvent =
       readonly listed: boolean
       readonly write: HomeWrite<HomeLists>
     }
-  /** The desk of answers said again listed its takes. */
+  /**
+   * The desk of answers said again listed its takes, less any that an idea
+   * this phone can't read names.
+   */
   | { readonly type: "redoTakes"; readonly takes: ReadonlyArray<PatternTake> }
   /** The ideas on this phone were read: which answers it can say again. */
   | {

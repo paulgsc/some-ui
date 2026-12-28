@@ -28,7 +28,11 @@
  *   begun while another is under way), and each store's own test: `takes-desk/__tests__/unlisted.test.ts`,
  *   `scene-voice/runtime.test.ts`, `jobs/__tests__/runtime.test.ts`,
  *   `reflection-voice/__tests__/index.test.ts`,
- *   `game-bites/__tests__/late-saved.test.ts`.
+ *   `game-bites/__tests__/late-saved.test.ts`; and that one found again which
+ *   nothing on the phone can show goes home, or waits (C3019):
+ *   `rust-rounds/__tests__/found-again.test.ts`,
+ *   packages/ui/rust-rounds' `week-play/__tests__/found-again.test.ts` and
+ *   packages/ui/soundbites' `idea/__tests__/redo.test.ts`.
  * - _Tolerance:_ audio the shelf itself refused was never stored (#4224). An
  *   entry is cleared at the first start that finds its take listed; a page
  *   loaded again without the app closing counts as one, so a kill in the

@@ -11,6 +11,7 @@ import {
   localStorageOrNull,
   onJson,
   openKept,
+  quarantined,
   salvageList,
   writeKept,
 } from "@some-ui/core-utils"
@@ -98,6 +99,11 @@ export type IdeaStore = {
   keep: (
     change: (ideas: ReadonlyArray<Idea>) => ReadonlyArray<Idea>
   ) => ReadonlyArray<Idea> | null
+  /**
+   * Whether a copy moved aside, since a build couldn't read it whole, names
+   * `take`: an idea this build can't read may have it as its record.
+   */
+  unreadNames: (take: string) => boolean
 }
 
 /** Ideas kept in `storage` (the page's own, looked up on each call). */
@@ -118,5 +124,9 @@ export function keptIdeaStore(
       if (!grows(opened.value, next)) return null
       return writeKept(storage(), IDEAS_KEY, next, readIdeas) ? next : null
     },
+    unreadNames: (take): boolean =>
+      quarantined(storage(), `${IDEAS_KEY}:unreadable:`).some((copy) =>
+        copy.includes(JSON.stringify(take))
+      ),
   }
 }

@@ -50,7 +50,7 @@ import {
   waitingRedos,
 } from "@soundbites/lib/idea/redo"
 import type { IdeaStore } from "@soundbites/lib/idea/store"
-import { keptIdeaStore } from "@soundbites/lib/idea/store"
+import { IDEAS_KEY, keptIdeaStore } from "@soundbites/lib/idea/store"
 import type { Mock } from "vitest"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -446,6 +446,8 @@ function phone(
     /** What home answers when asked for one idea by its id. */
     readonly asked?: Mock<IdeasHome["idea"]>
     readonly kept?: ReadonlyArray<Idea>
+    /** An idea a later build kept, which this one can't read. */
+    readonly unread?: Idea
     readonly ideas?: (kept: IdeaStore) => IdeaStore
     readonly seed?: ReadonlyArray<PatternTake>
     /** Takes whose release the desk refuses. */
@@ -459,6 +461,11 @@ function phone(
   const storage = inMemoryStorage()
   const store = keptIdeaStore(() => storage)
   store.keep(() => options.kept ?? [SENT])
+  if (options.unread !== undefined)
+    storage.setItem(
+      IDEAS_KEY,
+      JSON.stringify([...(store.list() ?? []), { ...options.unread, at: 1 }])
+    )
   const ideas = options.ideas?.(store) ?? store
   const simulated = simulatedPattern({
     options: { ...ONE_TAKE, send: "on-confirm" },
@@ -623,7 +630,7 @@ describe("an answer said again, end to end on the simulated microphone (#2579)",
 
   it("changes nothing when the phone can't keep the idea: the take still waits", async () => {
     const on = phone({
-      ideas: (kept): IdeaStore => ({ list: kept.list, keep: () => null }),
+      ideas: (kept): IdeaStore => ({ ...kept, keep: () => null }),
     })
     const detach = on.attach()
     await pass()
@@ -763,6 +770,33 @@ describe("an answer said again, end to end on the simulated microphone (#2579)",
       expect(takesOf(on)).toEqual([back])
       detach()
     })
+
+    it.each([
+      ["home says the idea is set aside", []],
+      ["a newer one was said since", [newer]],
+    ])(
+      "stays as it is where an idea this phone can't read names it, though %s",
+      async (_why, more) => {
+        const said = take("a", LINE, "2026-11-08T09:00:00.000Z")
+        const { idea } = sendAgain(SENT, waitingRedos([said], "idea-1"), LATER)!
+        const asked = answers({ kind: "read", value: { setAside: true } })
+        const on = phone({
+          home: [],
+          kept: [],
+          unread: idea,
+          seed: [said, ...more],
+          asked,
+        })
+        const detach = on.attach()
+        await pass()
+        expect(on.ideas.list()).toEqual([])
+        expect(takesOf(on)).toContainEqual(said)
+        expect(
+          on.setAsideWaiting.mock.calls.flatMap(([ids]) => ids)
+        ).not.toContain("a")
+        detach()
+      }
+    )
 
     it("asks nothing of one home lists, nor of one a kept idea names", async () => {
       const asked = answers({ kind: "read", value: { setAside: true } })

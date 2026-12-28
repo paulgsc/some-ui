@@ -1,7 +1,8 @@
 /**
  * Studio's Ideas on home and its lists (ST26 (c), #2453; paulgsc/server
  * `handlers::ideas`): one request each time the screen opens or is asked
- * again, or each tap of a write, through the link's `keep` (LA8). The reads
+ * again, one more for each idea an answer waits here for that home didn't
+ * list, and one for each tap of a write, through the link's `keep` (LA8). The reads
  * send nothing of the phone's; a write sends only the idea's id and the
  * mark, or the list's entry. What the screen makes of the answers is
  * `lib/idea-home`'s, its one caller.
