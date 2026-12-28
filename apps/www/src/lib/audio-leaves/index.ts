@@ -55,7 +55,9 @@
  *   shelf took no mark, even once the audio had gone, a kill before the list
  *   was saved loses the row with its audio's leaving, or what home's delete
  *   said of it. A scene note home deleted while the list of notes couldn't be
- *   read stays, saying it is on home, though its sound has gone. The soundbites and Studio's takes keep row and audio in one
+ *   read stays, saying it is on home, though its sound has gone. A game bite
+ *   with a row goes only once its record can be written; until then what home
+ *   deleted stays noted, and it is tried again. The soundbites and Studio's takes keep row and audio in one
  *   database, and mark both in one write of their own.
  *
  * **SV1 (retired): the sweep lets go only a note whose audio never landed.**
