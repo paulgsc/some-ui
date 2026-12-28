@@ -28,7 +28,7 @@ import {
 } from "@/lib/home-link/going"
 import { lensEntriesAtHome, lensKey } from "@/lib/home-link/lens-record"
 import type { Pairing } from "@/lib/home-link/model"
-import { notesAtHome } from "@/lib/home-link/notes"
+import { notesAtHome, notesSaidAtHome } from "@/lib/home-link/notes"
 import { notePairingScope, readSent } from "@/lib/home-link/sent"
 import { NO_STUDIO } from "@/lib/home-link/studio-log"
 import {
@@ -151,7 +151,10 @@ beforeEach(() => {
   launchAgain()
   pair("p1")
   kept.bites = []
-  leetypeNotesAtHome(() => notesAtHome("leetype"))
+  leetypeNotesAtHome(
+    () => notesAtHome("leetype"),
+    () => notesSaidAtHome("leetype")
+  )
 })
 
 const line = (n: number): void => {
@@ -461,6 +464,37 @@ describe("what a list at its cap lets go next (AHD1)", () => {
     home.asked.length = 0
     await run(home.send)
     expect(home.asked).toEqual([])
+  })
+
+  it("makes way for a note this build couldn't read only once home, asked again, holds it (UR1)", async () => {
+    const [notes] = LISTS
+    const home = homeOf()
+    notes.fill(LEETYPE_TAKES_MAX)
+    await run(home.send)
+    // An older build noted one it couldn't read, which home had, and lost.
+    const back = { ...leetypeNotes()[0], id: "back", notedAt: 1_000 }
+    localStorage.setItem(
+      "some-ui:leetype-take-notes:unread",
+      JSON.stringify({ copies: 0, rows: [back] })
+    )
+    const ids = (): ReadonlyArray<string> => leetypeNotes().map(({ id }) => id)
+    home.held.clear()
+    launchAgain()
+    expect(ids()).toContain("n0")
+    expect(ids()).not.toContain("back")
+    home.says.now = "nothing"
+    await run(home.send)
+    expect(ids()).toContain("n0")
+
+    home.says.now = "holds"
+    await run(home.send)
+    expect(ids()).toContain("back")
+    expect(ids()).not.toContain("n0")
+    expect(home.held.has(notes.path(0))).toBe(true)
+    expect(ids()).toHaveLength(LEETYPE_TAKES_MAX)
+    // Home held it before it was lost there: it goes again as any other.
+    await run(home.send)
+    expect(home.held.has("/study-notes/leetype/back")).toBe(true)
   })
 
   it("is what a new answer note then takes the place of", async () => {

@@ -185,6 +185,20 @@ describe("what goes", () => {
     ])
   })
 
+  it("is no count of a session still being played, though an older stop that ended it was written since", () => {
+    const old = seedStop(settled(5, { sessionId: "on" }))
+    count("on")
+    seedStop(settled(1, { sessionId: "on", outcome: "resumed" }))
+    const counts = (): ReadonlyArray<unknown> =>
+      sessionNotesOf([session("on", "paused")]).filter(
+        ({ kind }) => kind === "paths"
+      )
+    expect(counts()).toEqual([])
+    // A write puts it first in the list.
+    updateStop(old, { reason: "call" })
+    expect(counts()).toEqual([])
+  })
+
   it("is a stop nobody came back to, as lapsed, past its 30 minutes and not before", async () => {
     const left = seedStop(
       stopRecord(PICK_UP_MS + 1000, { sessionId: "a", reason: "call" })

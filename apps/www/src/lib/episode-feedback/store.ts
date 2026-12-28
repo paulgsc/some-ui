@@ -14,7 +14,12 @@ export const MAX = 1000
 const notes = appendList(
   "some-ui:episode-feedback",
   MAX,
-  (value: unknown): value is Note => NoteSchema.safeParse(value).success
+  (value: unknown): value is Note => NoteSchema.safeParse(value).success,
+  // None is ever let go, so any the list lacks comes back (UR1).
+  {
+    at: ({ writtenAt }) => Date.parse(writtenAt),
+    fromCopy: () => true,
+  }
 )
 
 /** Every kept note, oldest first. */
