@@ -31,8 +31,8 @@
  *   (IA2), so it is noted once home's list says it was deleted. Until its
  *   copy goes, its row and My data go on listing it, on this phone. A game
  *   bite let go while no row of it could be read says, to a build that can,
- *   that its recording is gone, not that it was deleted. A Studio take named
- *   by a project no build can read stays here for good, and noted.
+ *   that its recording is gone, not that it was deleted. A Studio take
+ *   whose sound is here in a project no build can read stays, and noted.
  */
 import type { TakeKept } from "@some-ui/voice-capture"
 import { ON_PHONE } from "@some-ui/voice-capture"

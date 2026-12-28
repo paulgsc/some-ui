@@ -392,6 +392,20 @@ it.each([false, true])(
   }
 )
 
+it("AUL1: a bite deleted for good whose Undo is still open here isn't called gone until its sound is (#4422)", async () => {
+  const phone = device({ audio: false, storage: false })
+  const page = open(phone)
+  await page.say("b1")
+  expect(await letGoDeleted("game", ["b1"])).toBe(false)
+  expect(phone.bites.has("b1")).toBe(true)
+  expect(deletedHere().map(({ id }) => id)).toEqual(["b1"])
+  page.clock.pass(HOLD_MS)
+  await settle()
+  expect(await letGoDeleted("game", ["b1"])).toBe(true)
+  expect(phone.bites.has("b1")).toBe(false)
+  expect(deletedHere()).toEqual([])
+})
+
 it.each(["goes", "goes only at a later try"])(
   "DHG1: a bite home deleted whose row an older build can't read %s, and a newer build never offers it to another home (#4422)",
   async (how) => {

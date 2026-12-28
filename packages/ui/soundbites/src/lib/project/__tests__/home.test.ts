@@ -105,19 +105,36 @@ describe("Studio's takes on their way home", () => {
     }
   )
 
+  const NAMES = '"takes":[{"id":"t1"}]'
   it.each([
-    ["a project this build can't read names it", ['{"takes":[{"id":"t1"}]}']],
-    ["the rows it can't read can't be told", null],
+    [
+      "a project it can't read has its sound",
+      [`{"id":"p1",${NAMES}}`],
+      "p1",
+      false,
+    ],
+    ["the project naming it can't be told", [`{${NAMES}}`], null, false],
+    ["the rows it can't read can't be told", null, null, false],
+    [
+      "a project it can't read only names it",
+      [`{"id":"p1",${NAMES}}`],
+      null,
+      true,
+    ],
   ])(
-    "DHG1: says one home deleted for good may be here still while %s (#4422)",
-    async (_why, setAside) => {
+    "DHG1: says whether one home deleted for good is still here, where %s (#4422)",
+    async (_why, setAside, here, gone) => {
       const { store } = memoryProjectStore([])
       const unread = {
         ...store,
+        audio: (project: string, take: string): Promise<Blob | null> =>
+          Promise.resolve(
+            project === here && take === "t1" ? new Blob(["said"]) : null
+          ),
         listWhole: (): ReturnType<typeof store.listWhole> =>
           Promise.resolve(setAside === null ? null : { value: [], setAside }),
       }
-      expect(await letGoDeletedTakes(unread, new Set(["t1"]))).toBe(false)
+      expect(await letGoDeletedTakes(unread, new Set(["t1"]))).toBe(gone)
       // Of another, a project that doesn't name it says nothing.
       expect(await letGoDeletedTakes(unread, new Set(["t9"]))).toBe(
         setAside !== null

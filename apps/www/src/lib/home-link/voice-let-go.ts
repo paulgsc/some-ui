@@ -248,7 +248,8 @@ export function readyToLetGo(of: VoiceOf): boolean {
  * until then the copy waits, so the voice run sends it again and home's
  * `deleted_for_good` brings it back here (LA23). Resolves false when the
  * kind's store isn't handed in (`readyToLetGo`), a store couldn't store its
- * mark or read its shelf, or the write failed (that said to the native log);
+ * mark or read its shelf, one is here still in a Studio project this build
+ * can't read (#4422), or the write failed (that said to the native log);
  * never rejects. Its callers are `lib/my-data`'s delete, on home's receipt,
  * and the voice run (`sendVoice`), on home's `deleted_for_good`, for an
  * interview take only once home says it is one (`./went-at-close`, IA2).
@@ -288,8 +289,9 @@ export async function letGoDeleted(
 export async function letGoDeletedHere(): Promise<void> {
   const here = deletedHere()
   for (const of of VOICE_OFS) {
-    const ids = here.filter((each) => each.of === of).map(({ id }) => id)
-    if (ids.length > 0) await letGoDeleted(of, ids)
+    // Each by itself, so one that can't go yet keeps none of the others.
+    for (const { id } of here.filter((each) => each.of === of))
+      await letGoDeleted(of, [id])
   }
 }
 

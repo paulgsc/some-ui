@@ -1028,7 +1028,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       [...bites, ...held.map(({ bite }) => bite)].map(({ id }) => id)
     )
     const rowless = here.filter((id) => !listed.has(id))
-    // With an earlier build's saved copy, which would bring it back.
+    // With an earlier build's saved copy, of no use without it.
     const ids = rowless.flatMap((id) => [id, `${PARKED_PREFIX}${id}`])
     if (ids.length > 0) {
       await shelf.remove(ids)
