@@ -8,7 +8,7 @@ import { UNREAD_RECORDS } from "@/test-support/unread-record"
 import { isFile } from "@/lib/jobs/files"
 import { exchangeJobs } from "@/lib/jobs/home"
 import type { PickRef, VoiceNote } from "@/lib/jobs/model"
-import { EMPTY } from "@/lib/jobs/model"
+import { DIGESTS_KEPT, EMPTY } from "@/lib/jobs/model"
 import { NO_NOTICE } from "@/lib/jobs/notice"
 import type { NoticeAsked, NoticePort } from "@/lib/jobs/runtime"
 import { createJobsRuntime } from "@/lib/jobs/runtime"
@@ -237,6 +237,46 @@ describe("createJobsRuntime", () => {
         .runtime()
         .keeping.fetched([reading("2026-10-23", [again?.name ?? ""])])
       expect(other.file()?.untouched).toEqual(["2026-10-22"])
+    })
+
+    it("are not said again once a run named the file while the clock was ahead, now put right", () => {
+      const on = phone("2026-10-20T17:00:00Z")
+      on.runtime().keeping.fetched([digest("2026-10-19")])
+      const first = on.file()
+      expect(first?.untouched).toEqual(["2026-10-19"])
+      on.set("2026-10-22T18:00:00Z")
+      on.runtime().keeping.fetched([reading("2026-10-21", [first?.name ?? ""])])
+      on.set("2026-10-22T16:00:00Z")
+      on.runtime().keeping.fetched([reading("2026-10-22", [])])
+      expect(on.file()?.untouched ?? []).not.toContain("2026-10-19")
+    })
+
+    it("are not said again once the phone may have let go of the run that read them", () => {
+      const on = phone("2026-10-16T17:00:00Z")
+      on.runtime().keeping.fetched([digest("2026-10-15")])
+      const [{ picks }] = on.runtime().getSnapshot().state.digests
+      // A step keeps the digest here past the newest `DIGESTS_KEPT`.
+      on.runtime().record({
+        type: "archived",
+        day: "2026-10-15",
+        pickId: picks[0].id,
+        fingerprint: picks[0].fingerprint,
+      })
+      expect(on.file()?.untouched).toEqual(["2026-10-15"])
+      on.set("2026-12-20T17:00:00Z")
+      on.runtime().keeping.fetched(
+        Array.from({ length: DIGESTS_KEPT + 1 }, (_, i) =>
+          reading(
+            new Date(Date.UTC(2026, 9, 20 + i)).toISOString().slice(0, 10),
+            []
+          )
+        )
+      )
+      const { digests } = on.runtime().getSnapshot().state
+      expect(digests.map(({ day }) => day)).toContain("2026-10-15")
+      const { untouched = [] } = on.file() ?? {}
+      expect(untouched).toContain("2026-11-19")
+      expect(untouched).not.toContain("2026-10-15")
     })
 
     it("leave out a pick decided since", () => {

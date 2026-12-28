@@ -882,13 +882,7 @@ export function step(state: JobsState, action: JobsAction): JobsState {
           : { ...state.untouched, [event.id]: action.untouched }
       const at = Date.parse(event.at)
       const later = state.digests
-        .filter(
-          ({ day, createdAt }) =>
-            Math.max(
-              Date.parse(createdAt),
-              Date.parse(state.firstOpened[day] ?? createdAt)
-            ) > at
-        )
+        .filter(({ createdAt }) => Date.parse(createdAt) > at)
         .map(({ day }) => day)
       const before =
         later.length === 0

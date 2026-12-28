@@ -23,8 +23,9 @@
  *   another phone's file said is home's to keep with its share). A file a
  *   morning run missed, by the share, whether it carried a step or not, is
  *   filed again with what it carried, and its days said again, once for each
- *   run that missed them; so are the days of a file after it that a run did
- *   read, where the first missed carried a step.
+ *   run that missed them; so are the days of a file after it, read or not,
+ *   where the first missed carried a step. A file made with the clock back
+ *   looks missed, once, by a run made before it that came just after.
  */
 import { extensionOf, fingerprintOf } from "@some-ui/core-utils"
 import type { Decisions, Scouts } from "@some-ui/job-desk"

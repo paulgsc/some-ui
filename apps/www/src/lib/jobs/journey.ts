@@ -286,6 +286,8 @@ function firstMissed(
  */
 function daysMissed(state: JobsState, asOf: number): ReadonlyArray<string> {
   const runs = runsBy(state, asOf)
+  // By any run here, one that came while the clock was ahead of `asOf` too.
+  const { read } = runsNow(state)
   const saying = new Map<string, Array<ShareLeg>>()
   for (const leg of ledger(state, "decisions")) {
     if (leg.arrival === null || !Object.hasOwn(state.untouched, leg.share.id))
@@ -297,7 +299,7 @@ function daysMissed(state: JobsState, asOf: number): ReadonlyArray<string> {
     const last = legs.at(-1)
     return last?.arrival == null ||
       at(last.arrival.at) < runs.horizon ||
-      legs.some(({ share }) => runs.read.has(share.file)) ||
+      legs.some(({ share }) => read.has(share.file)) ||
       wentBy(last, runs) === undefined
       ? []
       : legs.map(({ share }) => share.id)
