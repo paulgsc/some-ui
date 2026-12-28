@@ -351,7 +351,9 @@ role, and it is the owner's call, so it is not built.
   `added` today's `brief`; `@some-ui/job-desk`'s `JobsRunSchema`, `ROUTINE.md` §9). The
   reflections routine's also carries `"voice":{"waiting","missed","unread"}`, what became of the
   voice notes in what it found, and `"spoken":{"answered","left"}`, what became of the reflections
-  with nothing written (topik's `ROUTINE.md`, step 12). Each reader
+  with nothing written (topik's `ROUTINE.md`, step 12), and, when there
+  are any to name, `"answeredInDrive":{"asOf","bases"}`, the groups of home's index that
+  answered Drive reflection files hold all of, which home then stops listing. Each reader
   leaves out the other routine's runs. **An opened
   filing** is `{"schema":"some-ui.routine-opened/1","opened":["scene/<name>","drama/<name>"],
   "at"}`: every lesson the phone had opened when it filed, and those the owner's other phones had, of
