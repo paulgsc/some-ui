@@ -144,7 +144,7 @@ describe("a session of this phone's own that left it", () => {
     sent: Parameters<typeof studySessions>[2],
     remembered: Remembered = whole
   ): ReturnType<typeof studySessions> =>
-    studySessions(own, { held, over: {} }, sent, remembered)
+    studySessions(own, { held, over: {}, past: false }, sent, remembered)
 
   it("shows from home as it last moved here, beside another phone's", () => {
     const [mine, other] = [done("mine"), done("other", 1)]
@@ -157,7 +157,7 @@ describe("a session of this phone's own that left it", () => {
     expect(sessions.map((s) => s.name)).toEqual(["other", "mine"])
     expect(sessions[1]?.updatedAt).toBe(mine.updatedAt)
     expect(sessions[0]?.updatedAt).toBe(other.completedAt)
-    expect([...fromHome].sort()).toEqual([mine.id, other.id])
+    expect([...fromHome.keys()].sort()).toEqual([mine.id, other.id])
     expect([...left]).toEqual([mine.id])
   })
 

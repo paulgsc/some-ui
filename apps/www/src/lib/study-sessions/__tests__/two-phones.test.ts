@@ -284,7 +284,7 @@ describe("HS3: a session one phone finished shows on the other", () => {
     await b.read()
     expect(a.view().sessions.map((s) => s.name)).toEqual(["bee", "ay"])
     expect(b.view().sessions.map((s) => s.name)).toEqual(["bee", "ay"])
-    expect([...b.view().fromHome]).toEqual([(await onHome("ay"))?.id])
+    expect([...b.view().fromHome.keys()]).toEqual([(await onHome("ay"))?.id])
     expect(b.storage.getItem("b:copy")).not.toContain('"bee"')
     // It last moved when it finished, not when home took the copy.
     expect(b.view().sessions[1]?.updatedAt).toContain("2026-12-23T09:11")
@@ -462,8 +462,8 @@ describe("HS3: a session one phone finished shows on the other", () => {
     expect(a.sees()).toEqual(["bee"])
     expect(b.sees()).toEqual(["bee", "lunch"])
     // The app starting: the copy is there, and what it let go isn't known.
-    const { held, over } = { held: [{ ...made("lunch") }], over: {} }
-    expect(studySessions([], { held, over }, "unread").sessions).toEqual([])
+    const copy = { held: [{ ...made("lunch") }], over: {}, past: false }
+    expect(studySessions([], copy, "unread").sessions).toEqual([])
   })
 
   it("keeps one let go gone under another pairing, and the next time under the first", async () => {

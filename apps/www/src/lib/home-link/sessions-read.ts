@@ -16,3 +16,12 @@ export function askStudySessions(): Promise<Asked> {
     homeLink().keep((send) => send("GET", "/sessions"), { onItsOwn: true })
   )
 }
+
+/** Asks home once for the session it has under `id` (`GET /sessions/:id`), as an older one is opened; never rejects. */
+export function askStudySession(id: string): Promise<Asked> {
+  return asked(() =>
+    homeLink().keep((send) =>
+      send("GET", `/sessions/${encodeURIComponent(id)}`)
+    )
+  )
+}

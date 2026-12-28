@@ -1,6 +1,7 @@
 import type { JSX } from "react"
 import type { IntentError } from "@some-ui/intent-kit"
 import {
+  Button,
   Card,
   CardContent,
   CardHeader,
@@ -13,6 +14,7 @@ import { headStart } from "@/lib/head-start"
 import { IntentFailure } from "@/lib/intent/render"
 import { matchQueryOutcome, queryOutcome } from "@/lib/query-outcome"
 import { useHomeStudySession } from "@/lib/study-sessions"
+import { OLDER } from "@/lib/study-sessions/words"
 import { sessionQuery, useSession } from "@/lib/tenant"
 import { LivePlayer } from "@/components/player/live-player"
 import type { LessonOpening } from "@/components/player/session-viewport"
@@ -36,6 +38,30 @@ const SessionNotFound = (): JSX.Element => (
       <Link to="/sessions" className="text-primary underline">
         Back to sessions
       </Link>
+    </CardContent>
+  </Card>
+)
+
+/** An older session home didn't give: it is there still, and says so. */
+const OnHome = ({
+  name,
+  again,
+}: {
+  name: string
+  again: () => void
+}): JSX.Element => (
+  <Card className="max-w-3xl">
+    <CardHeader>
+      <CardTitle>{OLDER.title}</CardTitle>
+    </CardHeader>
+    <CardContent className="space-y-4">
+      <p className="text-muted-foreground text-sm">{OLDER.why(name)}</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button onClick={again}>{OLDER.again}</Button>
+        <Button asChild variant="outline">
+          <Link to="/sessions">{OLDER.back}</Link>
+        </Button>
+      </div>
     </CardContent>
   </Card>
 )
@@ -82,7 +108,7 @@ export const SessionPlayer = ({
   opening?: LessonOpening
 }): JSX.Element => {
   const outcome = queryOutcome(useSession(sessionId))
-  // One another phone finished has no record here, only home's.
+  // One another phone finished, or that left this one, is home's alone.
   const elsewhere = useHomeStudySession(sessionId)
 
   return matchQueryOutcome(outcome, {
@@ -91,7 +117,12 @@ export const SessionPlayer = ({
     // session is absent (the route-arrival Safety invariant).
     failed: (error, retry) => <PlayerFailure error={error} onRetry={retry} />,
     ready: (own, refreshError) => {
-      const session = own ?? elsewhere
+      if (own === null && elsewhere?.kind === "asking")
+        return <PlayerSkeleton />
+      if (own === null && elsewhere?.kind === "not-given")
+        return <OnHome name={elsewhere.name} again={elsewhere.again} />
+      const session =
+        own ?? (elsewhere?.kind === "whole" ? elsewhere.session : null)
       if (!session) {
         // A cached "no session" through a failed refresh is not reconfirmed:
         // the same Safety invariant.

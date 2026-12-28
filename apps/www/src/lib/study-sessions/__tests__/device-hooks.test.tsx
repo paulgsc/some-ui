@@ -1,4 +1,3 @@
-import { sessionRecord } from "@/test-support/session-record"
 /**
  * @vitest-environment jsdom
  *
@@ -6,10 +5,14 @@ import { sessionRecord } from "@/test-support/session-record"
  * after the sessions are: a session this phone let go stays gone, however
  * the two land, and home is asked as a read of the screen's own (AW1).
  */
+import type { JSX, ReactNode } from "react"
+import { withQueryClient } from "@/test-support/query-client"
+import { sessionRecord } from "@/test-support/session-record"
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Pairing } from "@/lib/home-link"
+import type { SessionAtHome } from "@/lib/study-sessions/device-hooks"
 import type { SessionRecord } from "@/lib/tenant"
 
 type Link = {
@@ -18,6 +21,8 @@ type Link = {
   sessions: ReadonlyArray<SessionRecord>
   options: Array<unknown>
   own: ReadonlyArray<SessionRecord> | undefined
+  /** Home's answer to a read of one session, by its path. */
+  one: (path: string) => Promise<unknown>
 }
 const link = vi.hoisted((): Link => ({
   state: { kind: "reading" },
@@ -25,6 +30,7 @@ const link = vi.hoisted((): Link => ({
   sessions: [],
   options: [],
   own: undefined,
+  one: () => Promise.reject(new Error("not asked for one")),
 }))
 
 vi.mock("@/lib/home-link/index", async () => {
@@ -42,17 +48,21 @@ vi.mock("@/lib/home-link/index", async () => {
     homeLink: (): unknown => ({
       subscribe,
       keep: async (
-        run: (send: () => Promise<unknown>) => Promise<unknown>,
+        run: (
+          send: (method: string, path: string) => Promise<unknown>
+        ) => Promise<unknown>,
         options: unknown
       ): Promise<unknown> => {
         link.options.push(options)
         return {
           kind: "done",
-          value: await run(() =>
-            Promise.resolve({
-              status: 200,
-              body: JSON.stringify(link.sessions),
-            })
+          value: await run((_method, path) =>
+            path === "/sessions"
+              ? Promise.resolve({
+                  status: 200,
+                  body: JSON.stringify(link.sessions),
+                })
+              : link.one(path)
           ),
         }
       },
@@ -73,6 +83,11 @@ vi.mock("@/lib/tenant", async (importOriginal) => ({
 const finished = (name: string, createdAt: string): SessionRecord =>
   sessionRecord({ id: `home-${name}`, name, status: "completed", createdAt })
 
+const wrapper = ({ children }: { children: ReactNode }): JSX.Element =>
+  withQueryClient(<>{children}</>)
+const nameOf = (at: SessionAtHome | null | undefined): string | undefined =>
+  at?.kind === "whole" ? at.session.name : at?.kind
+
 beforeEach(() => {
   // The page keeps one copy as it loads: each test starts a page.
   vi.resetModules()
@@ -91,8 +106,10 @@ it("asks home as a session's own page opens, and lets one deleted there go from 
   link.state = { kind: "paired", id: "p2" }
   link.sessions = [finished("other", "2026-12-23T10:00:00.000Z")]
   const { useHomeStudySession } = await import("@/lib/study-sessions")
-  const { result } = renderHook(() => useHomeStudySession("home-other"))
-  await waitFor(() => expect(result.current?.name).toBe("other"))
+  const { result } = renderHook(() => useHomeStudySession("home-other"), {
+    wrapper,
+  })
+  await waitFor(() => expect(nameOf(result.current)).toBe("other"))
   link.sessions = []
   act(() => {
     document.dispatchEvent(new Event("visibilitychange"))
@@ -111,11 +128,11 @@ it("opens nothing at the address of a session let go here, whose id home has too
     sessions: sessionsHeld([gone]),
   })
   const { useHomeStudySession } = await import("@/lib/study-sessions")
-  const { result } = renderHook(() => [
-    useHomeStudySession("home-gone"),
-    useHomeStudySession("home-other"),
-  ])
-  await waitFor(() => expect(result.current[1]?.name).toBe("other"))
+  const { result } = renderHook(
+    () => [useHomeStudySession("home-gone"), useHomeStudySession("home-other")],
+    { wrapper }
+  )
+  await waitFor(() => expect(nameOf(result.current[1])).toBe("other"))
   expect(result.current[0]).toBeNull()
 })
 
@@ -133,8 +150,10 @@ it("opens home's other finish at its own address while this phone's row is here"
     JSON.stringify({ [mine.id]: [{ remoteId: "home-copy", complete: true }] })
   )
   const { useHomeStudySession } = await import("@/lib/study-sessions")
-  const { result } = renderHook(() => useHomeStudySession("home-copy"))
-  await waitFor(() => expect(result.current?.name).toBe("mine"))
+  const { result } = renderHook(() => useHomeStudySession("home-copy"), {
+    wrapper,
+  })
+  await waitFor(() => expect(nameOf(result.current)).toBe("mine"))
 })
 
 const OWN: ReadonlyArray<SessionRecord> = []
@@ -169,4 +188,89 @@ it("keeps a session let go here gone when the pairing is read after the list, an
   await waitFor(() => expect(link.options).toHaveLength(1))
   expect(result.current).toEqual(["other"])
   expect(link.options).toEqual([{ onItsOwn: true }])
+})
+
+describe("an older session, kept as a line (C2940)", () => {
+  const SCENES = [{ scene_name: "one", start_time: 0, duration: 5, ui: [] }]
+  /** Twenty-one of home's, made a minute apart: the first is the older one. */
+  const all = Array.from({ length: 21 }, (_, i): SessionRecord => ({
+    ...finished(
+      `s${String(i)}`,
+      new Date(Date.UTC(2026, 11, 23, 9, i)).toISOString()
+    ),
+    scenes: SCENES,
+  }))
+  const answer = (value: unknown): Promise<unknown> =>
+    Promise.resolve({ status: 200, body: JSON.stringify(value) })
+
+  const opened = async (
+    id: string
+  ): Promise<{ readonly current: SessionAtHome | null }> => {
+    vi.stubEnv("VITE_DEVICE_BACKEND", "true")
+    link.state = { kind: "paired", id: "p2" }
+    link.sessions = all
+    const { useHomeStudySession } = await import("@/lib/study-sessions")
+    return renderHook(() => useHomeStudySession(id), { wrapper }).result
+  }
+
+  it("opens from home, whole", async () => {
+    const paths: Array<string> = []
+    link.one = (path): Promise<unknown> => {
+      paths.push(path)
+      return answer(all[0])
+    }
+    const page = await opened("home-s0")
+    await waitFor(() => expect(nameOf(page.current)).toBe("s0"))
+    expect(page.current).toMatchObject({ session: { scenes: SCENES } })
+    expect(paths).toEqual(["/sessions/home-s0"])
+    // The newest twenty are here whole: nothing is asked for one.
+    const newest = await opened("home-s1")
+    await waitFor(() => expect(nameOf(newest.current)).toBe("s1"))
+    expect(newest.current).toMatchObject({ session: { scenes: SCENES } })
+    expect(paths).toHaveLength(1)
+  })
+
+  it("says so where home doesn't give it, and opens once asked again", async () => {
+    link.one = (): Promise<unknown> =>
+      Promise.resolve({ status: 500, body: "" })
+    const page = await opened("home-s0")
+    await waitFor(() => expect(page.current?.kind).toBe("not-given"))
+    link.one = (): Promise<unknown> => answer(all[0])
+    act(() => {
+      if (page.current?.kind === "not-given") page.current.again()
+    })
+    await waitFor(() => expect(nameOf(page.current)).toBe("s0"))
+  })
+
+  it("is gone where home no longer has it, and not before it says so", async () => {
+    let say: (answer: unknown) => void = () => undefined
+    link.one = (): Promise<unknown> =>
+      new Promise((resolve) => {
+        say = resolve
+      })
+    const page = await opened("home-s0")
+    await waitFor(() => expect(page.current?.kind).toBe("asking"))
+    act(() => say({ status: 404, body: "" }))
+    await waitFor(() => expect(page.current).toBeNull())
+  })
+
+  it("stays open, whole, when it becomes an older one meanwhile", async () => {
+    link.one = (): Promise<unknown> => new Promise(() => undefined)
+    const page = await opened("home-s1")
+    await waitFor(() => expect(nameOf(page.current)).toBe("s1"))
+    const seen: Array<string | undefined> = []
+    link.sessions = [...all, finished("new", "2026-12-23T11:00:00.000Z")]
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"))
+    })
+    const { homeSessionsCopy } = await import("@/lib/study-sessions/home")
+    await waitFor(() =>
+      expect(
+        homeSessionsCopy().held.find((r) => r.id === "home-s1")
+      ).not.toHaveProperty("scenes")
+    )
+    seen.push(nameOf(page.current))
+    expect(seen).toEqual(["s1"])
+    expect(page.current).toMatchObject({ session: { scenes: SCENES } })
+  })
 })

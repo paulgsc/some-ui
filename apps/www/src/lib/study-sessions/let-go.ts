@@ -11,7 +11,7 @@
  *
  * The last `SESSIONS_LET_GO_KEPT` let go are remembered beside those of the
  * latest let go, since nothing the phone keeps is unbounded: one let go
- * before them is forgotten, and can show again from home. Never one of the
+ * before them is forgotten, and can show again from home, and be let go again. Never one of the
  * last thousand for a let go that then fails. Of those let go together, the
  * oldest made count as let go first.
  */
@@ -19,6 +19,7 @@ import type { KeyedStorage, Salvaged } from "@some-ui/core-utils"
 import { isRecord, onJson, openKept, writeKept } from "@some-ui/core-utils"
 
 import type { Sent } from "@/lib/home-link/sent"
+import { movesSignal } from "@/lib/moves"
 import type { SessionRecord } from "@/lib/tenant/types"
 
 export const SESSIONS_LET_GO_KEY = "some-ui:study-sessions-let-go"
@@ -40,6 +41,10 @@ export const instant = (at: unknown): string => {
   return Number.isNaN(ms) ? "" : String(ms)
 }
 
+const letGoMoves = movesSignal()
+/** Moves each time the record does, for a screen to look again. */
+export const sessionsLetGoMoved = letGoMoves.moves
+
 const read = onJson((value): Salvaged<SessionsLetGo> | null => {
   if (!isRecord(value) || !Array.isArray(value.made)) return null
   const made = value.made.filter((at): at is string => typeof at === "string")
@@ -59,7 +64,14 @@ function keep(
   made: ReadonlyArray<string>
 ): boolean {
   const last = [...new Set(made)].filter((at) => at !== "")
-  return writeKept(storage, SESSIONS_LET_GO_KEY, { whole, made: last }, read)
+  const isKept = writeKept(
+    storage,
+    SESSIONS_LET_GO_KEY,
+    { whole, made: last },
+    read
+  )
+  if (isKept) letGoMoves.moved()
+  return isKept
 }
 
 const newestMadeFirst = (made: ReadonlyArray<string>): Array<string> =>

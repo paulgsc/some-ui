@@ -46,6 +46,7 @@ import {
 import type * as BuildProfileModule from "@/lib/build-profile"
 import type { HomeLink, HomeLinkState, Pairing } from "@/lib/home-link"
 import { reflections } from "@/lib/session-reflection"
+import { OLDER } from "@/lib/study-sessions/words"
 import type * as TenantModule from "@/lib/tenant"
 import type { SessionRecord } from "@/lib/tenant"
 
@@ -188,6 +189,8 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 // "Let it go" by it when it loads.
 vi.stubEnv("VITE_DEVICE_BACKEND", "true")
 const { Route } = await import("@/routes/_dashboard/sessions/index")
+const { PhoneStudyList } =
+  await import("@/components/sessions/phone-study-list")
 const SessionsRoute = routeComponent(Route)
 
 let deletes: Array<string>
@@ -292,6 +295,29 @@ describe("sessions list on the phone", () => {
 
     fireEvent.keyDown(sheet, { key: "Escape" })
     expect(screen.queryByText('"Particles again."')).toBeNull()
+  })
+
+  it("offers Let it go on one of this phone's own that left it, never on another phone's, and says the oldest are on home (C2940)", () => {
+    const [mine, theirs] = ["Mine", "Theirs"].map((name) =>
+      sessionRecord({ id: name, name, status: "completed" })
+    )
+    render(
+      withQueryClient(
+        <PhoneStudyList
+          sessions={[mine, theirs]}
+          fromHome={new Map([mine, theirs].map(({ id }) => [id, id]))}
+          left={new Set([mine.id])}
+          past
+        />
+      )
+    )
+    expect(screen.getByText(OLDER.past)).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "More for Mine" }))
+    expect(screen.getByRole("button", { name: "Let it go" })).toBeTruthy()
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    fireEvent.click(screen.getByRole("button", { name: "More for Theirs" }))
+    expect(screen.getByRole("button", { name: "Duplicate" })).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Let it go" })).toBeNull()
   })
 
   it("reads the filter a link names from the address, and drops any other", () => {

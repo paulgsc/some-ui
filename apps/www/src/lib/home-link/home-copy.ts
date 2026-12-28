@@ -10,7 +10,9 @@
  *   (`takes`, the kind's `stays`) is not kept at all, and goes from the copy
  *   once it no longer does. Past `maxBytes` the
  *   oldest (`order`) go from the copy, never from the phone's own record,
- *   whose storage this copy shares: home still holds them. When what
+ *   whose storage this copy shares: home still holds them; a doc's copy
+ *   says it lacks some (`past`). A kind can keep only its newest whole, and a
+ *   line of each older one (`shorter`). When what
  *   else the phone keeps has no other room, the whole copy goes
  *   (`./copy-keys`), and the next start reads from the beginning.
  * - **A log is grow-only, by id.** A record is never edited, so the same id
@@ -94,6 +96,12 @@ export type Copy<C> = {
    * another version of it (in `held`), or no longer holds it.
    */
   readonly over: AsIs
+  /**
+   * A doc's alone (a log's is false): whether home last gave some the copy
+   * has no room for. Where its pages are several, it stays said until the
+   * copy starts again.
+   */
+  readonly past: boolean
   readonly through: C | null
   readonly pairing: string | null
 }
@@ -102,12 +110,13 @@ export type Copy<C> = {
 export const EMPTY_COPY: Copy<never> = {
   held: [],
   over: {},
+  past: false,
   through: null,
   pairing: null,
 }
 
 /** What a copy shows when it isn't this pairing's: nothing, the same array each time. */
-const NONE: DocCopy = { held: [], over: {} }
+const NONE: DocCopy = { held: [], over: {}, past: false }
 
 /** How a read ends on a phone paired with no home, the same object each time. */
 const UNPAIRED: ReadEnd<never> = {
@@ -117,7 +126,7 @@ const UNPAIRED: ReadEnd<never> = {
 }
 
 /** What a doc's view reads of its copy. */
-export type DocCopy = Pick<Copy<unknown>, "held" | "over">
+export type DocCopy = Pick<Copy<unknown>, "held" | "over" | "past">
 
 /** What every kind's copy is told, a log's or a doc's. */
 type ReadSpec<P, C> = {
@@ -161,6 +170,15 @@ type KeepSpec = {
   /** Which go first past `maxBytes`: the lowest. */
   readonly order: (record: Held) => number
   readonly maxBytes: number
+  /**
+   * Past the newest `whole` of them by `order`, `line` of each is kept in its
+   * place: what a list says of it, its rest read from home as it is opened. A
+   * line's own line is itself. Absent, each is kept as home gave it.
+   */
+  readonly shorter?: {
+    readonly whole: number
+    readonly line: (record: Held) => Held
+  }
 }
 
 /** What a log's copy is told about it. */
@@ -257,6 +275,7 @@ export function withPage<C>(
   return {
     held: within([...kept, ...lacking], spec),
     over: copy.over,
+    past: copy.past,
     through,
     pairing: copy.pairing,
   }
@@ -296,7 +315,9 @@ export function withAnswer<P>(
     fresh.delete(key)
     return now === undefined ? [] : [now]
   })
-  const held = within([...placed, ...fresh.values()], spec)
+  const all = [...placed, ...fresh.values()]
+  const held = within(all, spec)
+  const isOther = (r: Held): boolean => !onPage(page, keyOf(r))
   const stays = new Set(held.map(keyOf))
   const versionOf = spec.versionOf ?? ((key: string): string => key)
   const listed = new Set([...given.keys()].map(versionOf))
@@ -314,6 +335,7 @@ export function withAnswer<P>(
   const next: Copy<null> = {
     held,
     over,
+    past: held.length < all.length || (copy.past && held.some(isOther)),
     through: null,
     pairing: copy.pairing,
   }
@@ -351,11 +373,28 @@ export function docView<T>(
   }
 }
 
-/** `held` with the lowest `order` let go until it fits `maxBytes`, in its order. */
-function within(
-  held: ReadonlyArray<Held>,
-  spec: Pick<KeepSpec, "order" | "maxBytes">
+/** `records` with a line in place of each past the newest `whole`, in its order. */
+function shortened(
+  records: ReadonlyArray<Held>,
+  { order, shorter }: Pick<KeepSpec, "order" | "shorter">
 ): ReadonlyArray<Held> {
+  if (shorter === undefined || records.length <= shorter.whole) return records
+  const newest = new Set(
+    records
+      .map((r, i) => ({ i, at: order(r) }))
+      .sort((a, b) => b.at - a.at || b.i - a.i)
+      .slice(0, shorter.whole)
+      .map(({ i }) => i)
+  )
+  return records.map((r, i) => (newest.has(i) ? r : shorter.line(r)))
+}
+
+/** `records`, `shortened`, with the lowest `order` let go until they fit `maxBytes`, in their order. */
+function within(
+  records: ReadonlyArray<Held>,
+  spec: Pick<KeepSpec, "order" | "maxBytes" | "shorter">
+): ReadonlyArray<Held> {
+  const held = shortened(records, spec)
   const sizes = held.map((r) => JSON.stringify(r).length + 1)
   let total = sizes.reduce((a, b) => a + b, 0)
   if (total <= spec.maxBytes) return held
@@ -528,6 +567,7 @@ function copyOf<P, C>(
       value: {
         held,
         over: stringsIn(value.over),
+        past: value.past === true,
         through: spec.readThrough(value.through),
         pairing,
       },
