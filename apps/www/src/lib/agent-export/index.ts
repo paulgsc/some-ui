@@ -3,9 +3,10 @@
  * (Claude, ChatGPT) to read, handed to Android's share sheet so the person
  * picks where they go (Drive, say); nothing here sends anything anywhere.
  *
- * One share, `shareAgentExport`: everything, as one `context.json` (sessions,
- * each with its reflections and path counts, stops, soundbites and the
- * read-aloud practice record) and every recording beside it. The
+ * One share, `shareAgentExport`: everything, as one `context.json` (this
+ * phone's sessions, those that left it for home among them, each with its
+ * reflections and path counts, stops, soundbites and the read-aloud practice
+ * record) and every recording beside it. The
  * reflections that went out read as shared once the person says they arrived
  * (`handOff`). Written reflections reach the routine from home through the
  * Jobs mailbox (LA24).
@@ -55,8 +56,8 @@ import {
 } from "@/lib/session-stop"
 import type { SharedFile, ShareWait } from "@/lib/share-files"
 import { atSheet, shareFiles } from "@/lib/share-files"
+import { ownStudySessions } from "@/lib/study-sessions/own"
 import type { SessionRecord } from "@/lib/tenant"
-import { sessionsRepository } from "@/lib/tenant/queries"
 
 type Gathered = ReturnType<typeof gathered>
 
@@ -114,6 +115,10 @@ const ABOUT = [
   LEETYPE_SESSIONS,
   LEETYPE_ROUND_LEDGER,
 ].join("\n")
+
+/** Said only where some are left out. */
+const SESSIONS_LACKING =
+  "`sessionsLacking` is how many finished sessions had left the phone for the learner's home server and are not in `sessions`, since that server didn't give them just then; one deleted there may be counted. What the phone still keeps about them is in `reflectionsWithoutSession`, `pathsWithoutSession` and `stops`."
 
 function soundbiteFile(bite: Soundbite): string {
   return `soundbite-${bite.id}.${extensionOf(bite.mimeType)}`
@@ -433,7 +438,7 @@ export async function shareAgentExport(
     const blob = await home.audio(bite.id, soundbites.audio(bite.id))
     if (blob) audio.set(bite.id, blob)
   }
-  const sessions = await sessionsRepository.list()
+  const { sessions, lacking } = await ownStudySessions()
   // The record before the takes: a take kept in between is then exported
   // without its count, and its entry, rewritten, differs from the one sent
   // and stays for the next export; the other way round, the entry would go
@@ -460,7 +465,7 @@ export async function shareAgentExport(
   )
   const context = JSON.stringify(
     {
-      about: ABOUT,
+      about: lacking === 0 ? ABOUT : `${ABOUT}\n${SESSIONS_LACKING}`,
       exportedAt,
       timeZone: timeZone(),
       // How the codes below read on screen.
@@ -470,6 +475,7 @@ export async function shareAgentExport(
         reflections: bySession.get(session.id)?.entries ?? [],
         paths: pathCounts(session.id),
       })),
+      ...(lacking === 0 ? {} : { sessionsLacking: lacking }),
       // Reflections on a session this phone holds none of: deleted or let
       // go, or another phone's, under home's id for it.
       reflectionsWithoutSession: [...bySession]
