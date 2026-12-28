@@ -388,12 +388,7 @@ export function eventJourney(
   const event = ctx.state.log.at(index)
   const kind = event === undefined || index < 0 ? null : kindOf(event)
   if (kind === null) return null
-  const fate = fateOf(
-    ledger(ctx.state, kind),
-    runsNow(ctx.state),
-    index,
-    Infinity
-  )
+  const fate = fateOf(ledger(ctx.state, kind), runsNow(ctx.state), index)
   switch (fate.kind) {
     case "read": {
       const via = fate.leg.filed ? "home" : "drive"
