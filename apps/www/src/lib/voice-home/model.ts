@@ -48,7 +48,7 @@
  *   is said only as "a voice note"; a refusal stays listed after its note
  *   is deleted where it was recorded (a way to clear it is the owner's);
  *   Try again on a note in a store not read yet (Studio or the soundbites
- *   before their screens hand them in, a Rust week point or opening line
+ *   before they are handed in as the app starts, a Rust week point or opening line
  *   while home hasn't said it serves this build) is set back at the next
  *   send, to be tried once it is.
  *

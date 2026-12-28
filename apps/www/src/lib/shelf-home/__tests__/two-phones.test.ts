@@ -23,6 +23,7 @@ import { drainHome } from "@/lib/home-link/drain"
 import { readSent, rememberSent } from "@/lib/home-link/sent"
 import {
   noteRemoved,
+  PAIRINGS_KEPT,
   removalsUnder,
   removalsWaiting,
   sendRemovals,
@@ -258,6 +259,16 @@ it("keeps a removal made under the next pairing, whatever one from before it was
   // A tap from before, noted only now.
   noteRemoved(p.storage, "a", park, true)
   expect(removalsWaiting(p.storage, "b")).toBe(1)
+})
+
+it("keeps the removals of the last few pairings alone, however often the phone pairs anew", async () => {
+  const p = await phone("a")
+  await p.shelf.keep("cafe", '{"v":1}')
+  const [cafe] = (await p.shelf.list()).items
+  const pairings = Array.from({ length: 8 }, (_, n) => `p${String(n)}`)
+  for (const pairing of pairings) noteRemoved(p.storage, pairing, cafe, true)
+  const waiting = pairings.filter((id) => removalsWaiting(p.storage, id) > 0)
+  expect(waiting).toEqual(pairings.slice(-PAIRINGS_KEPT))
 })
 
 describe("HS8: the phone keeps what home doesn't hold, and a cache of what it does", () => {

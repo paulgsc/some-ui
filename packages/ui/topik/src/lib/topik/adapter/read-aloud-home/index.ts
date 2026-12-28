@@ -23,7 +23,9 @@
  *   both phones' screens, home keeping it, and the two phones' clocks say which came first, of a row the
  *   clearing phone never read or had no room to keep. A showing on a phone
  *   whose clock is behind a clear it knows of is dated just after it, and
- *   the screen says that date. A row home refuses for good (it takes any
+ *   the screen says that date. While home answers a row a clear is to take
+ *   with another one, neither the clear nor this phone's tally goes on, and
+ *   each run says it fell short. A row home refuses for good (it takes any
  *   object) goes with the clear and is reported; so may a showing made on a
  *   phone out of room, once there is room again. Two phones in front at once can each send
  *   over the other's until the one that counted more comes to the front

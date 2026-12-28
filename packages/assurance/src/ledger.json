@@ -5836,8 +5836,8 @@
     {
       "store": "phone:shelf-removed",
       "class": "record",
-      "growth": "one small entry for each item the owner removed from Korean's shelf by hand that home hasn't answered for yet (lib/home-link/shelf-removals, localStorage some-ui.home.shelf-removed.v1), and until home's list is read again after.",
-      "horizon": "an entry leaves once home has removed the item, or no longer holds what was removed, and its list has been read since; one made under an earlier pairing goes with the next change here",
+      "growth": "one small entry for each item the owner removed from Korean's shelf by hand that home hasn't answered for yet (lib/home-link/shelf-removals, localStorage some-ui.home.shelf-removed.v1), and until home's list is read again after; those of this pairing and the two before it (`PAIRINGS_KEPT`).",
+      "horizon": "an entry leaves once home has removed the item, or no longer holds what was removed, and its list has been read since; one made under an earlier pairing, which no run would send, goes with the next change here once two others have been written to since",
       "family": "what-is-kept"
     },
     {
