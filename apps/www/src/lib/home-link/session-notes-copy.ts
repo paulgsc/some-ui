@@ -38,10 +38,15 @@
  *   which can be the ones given first, on the phone that was away; home keeps
  *   each. A set can still go again over the other phone's where this phone
  *   never heard home take it, forgot that home had (paired anew), joined it
- *   from two an earlier build left, or in the moments between a run's read
- *   and its write. This phone's own that another's took the place of stay
- *   here, unseen, about 300 bytes a set, and show again
- *   where the copy has let the other's go. A session is matched by its id, or home's id for it that the note names: one home
+ *   from two an earlier build left, had it from a build before this one and
+ *   named its session since, knows the session by two ids and hasn't read
+ *   what the other phone gave under the second, or in the moments between a
+ *   run's read and its write. What a home put back from an older copy lost
+ *   shows on the phone that gave it alone, until it leaves there or either
+ *   phone answers again (SS3). This phone's own that another's took the place
+ *   of stay here, unseen, about 300 bytes a set, and show again where the copy
+ *   has let the other's go; one the copy has no room for the other's of is
+ *   asked after at each run. A session is matched by its id, or home's id for it that the note names: one home
  *   keeps under an id the note doesn't name shows no note. A stop's reason is
  *   picked on the phone that was stopped (C3014). Past the copy's bytes
  *   (`COPIES.sessionNotes`) the notes written first aren't shown. Answers let
@@ -66,7 +71,7 @@ import { phoneCopy } from "./phone-copy"
 import {
   answersHeldAtHome,
   NOTES_PAGE,
-  onNotesAcked,
+  overNotesCopy,
   sessionNoteKey,
 } from "./session-notes"
 import type { Asked } from "./while-busy"
@@ -260,7 +265,7 @@ export const answersAtHome = {
 
 /** Hands the stops to the screens that show one, and the copy what home says as this phone's go. */
 export const wireStopsHome = (): void => {
-  onNotesAcked(copy.adopt)
+  overNotesCopy(copy)
   stopsFromHome.hand({
     held: stopsIn(copy.held),
     subscribe: copy.subscribe,

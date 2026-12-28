@@ -12,7 +12,7 @@ import { afterAll, describe, expect, it } from "vitest"
 
 import type { HomeCopy } from "@/lib/home-link/home-copy"
 import type { Pairing } from "@/lib/home-link/model"
-import { answersHeldAtHome, onNotesAcked } from "@/lib/home-link/session-notes"
+import { answersHeldAtHome, overNotesCopy } from "@/lib/home-link/session-notes"
 import { answersIn, sessionNotesCopy } from "@/lib/home-link/session-notes-copy"
 import type { Answers } from "@/lib/session-reflection"
 import {
@@ -140,7 +140,7 @@ async function play(seed: number, steps: number): Promise<void> {
   const phones = [phoneOf("A"), phoneOf("B")] as const
   let now: Phone | null = null
   const wire = ({ copy, pairing }: Phone): void => {
-    onNotesAcked(copy.adopt)
+    overNotesCopy(copy)
     reflections.fromHome({
       held: () => [],
       answers: answersIn(copy.held),

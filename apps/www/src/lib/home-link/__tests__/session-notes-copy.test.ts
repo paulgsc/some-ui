@@ -17,7 +17,7 @@ import type { Pairing } from "@/lib/home-link/model"
 import { readSent, rememberSent } from "@/lib/home-link/sent"
 import {
   answersHeldAtHome,
-  onNotesAcked,
+  overNotesCopy,
   stopKey,
 } from "@/lib/home-link/session-notes"
 import {
@@ -65,7 +65,7 @@ function start(): void {
     subscribe: copy.subscribe,
     watch,
   })
-  onNotesAcked(copy.adopt)
+  overNotesCopy(copy)
   reflections.fromHome({
     held: () => [],
     answers: answersIn(copy.held),
@@ -505,6 +505,40 @@ describe("a session's answers", () => {
     home.backTo(0)
     expect(await run()).toEqual(["answers/s1"])
     expect(reflections.answerSets().owed).toEqual([])
+  })
+
+  it("go again over what stood before them, where a home put back has that", async () => {
+    sendAnswers("s1", 1, { worthwhile: "no" }, { id: "theirs" })
+    await copy.refresh()
+    const before = home.rows().at(-1)?.seq ?? 0
+    answer("difficulty", "right", 2)
+    for (let n = 1; n <= REFLECTION_LIMIT; n += 1)
+      answer("worthwhile", "yes", n + 2, `other-${String(n)}`)
+    await run(true, [sessionRecord({ id: "s1" })])
+    home.backTo(before)
+    const both = { worthwhile: "no", difficulty: "right" }
+    expect(await run()).toContain("answers/s1")
+    expect(
+      home.rows().find((r) => r.key === "s1" && r.revision === 2)?.body
+    ).toMatchObject({ answers: both })
+    expect(shown("s1")).toEqual(both)
+  })
+
+  it("named while they are on their way stay until home hears the name", async () => {
+    answer("worthwhile", "yes", 1)
+    const [own] = reflections.getSnapshot().kept
+    reflections.letGo([own.id])
+    const { put } = home
+    home.put = (...given): Row => {
+      reflections.nameAnswers(() => ({ homeSessionIds: ["h1"] }))
+      return put(...given)
+    }
+    await run()
+    expect(reflections.answerSets().owed).toHaveLength(1)
+    home.put = put
+    expect(await run()).toEqual(["answers/s1"])
+    expect(reflections.answerSets().owed).toEqual([])
+    expect(home.rows().at(-1)?.body).toHaveProperty("homeSessionIds", ["h1"])
   })
 
   it("show as one session's where this phone's own copy of it goes by another id", async () => {
