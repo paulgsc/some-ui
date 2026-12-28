@@ -371,6 +371,7 @@ const StoredSchema = z.object({
   carried: z.record(z.string(), z.number()).default({}),
   // One kept before #4388 goes by when each file was filed.
   untouched: z.record(z.string(), z.array(z.string())).default({}),
+  before: z.record(z.string(), z.array(z.string())).default({}),
 })
 
 /**
@@ -417,6 +418,7 @@ const parseFor =
         home,
         carried,
         untouched,
+        before,
       } = stored.data
       const listed = BriefCount.safeParse(json).data?.briefs.length ?? 0
       const unreadByAnother =
@@ -441,6 +443,7 @@ const parseFor =
         home: reread,
         carried,
         untouched,
+        before,
       }
     } catch {
       return null

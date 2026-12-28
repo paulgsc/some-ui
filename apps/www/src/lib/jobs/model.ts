@@ -371,6 +371,13 @@ export type JobsState = {
    * is; a share made before it was kept, or by another phone, has none.
    */
   untouched: Readonly<Record<string, ReadonlyArray<string>>>
+  /**
+   * The days of the digests the phone already had as a share was filed, whose
+   * times read later than the share's, by the share's id: the phone's clock was
+   * back, and none of those runs went by the file (`./journey`, #4395). None
+   * for a share filed with the clock right.
+   */
+  before: Readonly<Record<string, ReadonlyArray<string>>>
 }
 
 export const EMPTY: JobsState = {
@@ -398,6 +405,7 @@ export const EMPTY: JobsState = {
   },
   carried: {},
   untouched: {},
+  before: {},
 }
 
 type Stamp = { id: string; at: string }
@@ -872,7 +880,21 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         action.untouched === undefined
           ? state.untouched
           : { ...state.untouched, [event.id]: action.untouched }
-      return { ...state, log, voice, carried, untouched }
+      const at = Date.parse(event.at)
+      const later = state.digests
+        .filter(
+          ({ day, createdAt }) =>
+            Math.max(
+              Date.parse(createdAt),
+              Date.parse(state.firstOpened[day] ?? createdAt)
+            ) > at
+        )
+        .map(({ day }) => day)
+      const before =
+        later.length === 0
+          ? state.before
+          : { ...state.before, [event.id]: later }
+      return { ...state, log, voice, carried, untouched, before }
     }
     case "record-all": {
       let next = state

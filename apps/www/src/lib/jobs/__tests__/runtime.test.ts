@@ -1,5 +1,7 @@
 import { inMemoryStorage } from "@some-ui/core-utils"
 import type { HomeCall, KeyedStorage } from "@some-ui/core-utils"
+import type { Digest } from "@some-ui/job-desk"
+import { DecisionsSchema } from "@some-ui/job-desk"
 import { describe, expect, it, vi } from "vitest"
 
 import { UNREAD_RECORDS } from "@/test-support/unread-record"
@@ -157,6 +159,138 @@ describe("createJobsRuntime", () => {
       expect(said).toEqual([["2026-10-14"], ["2026-10-13"]])
     }
   )
+
+  describe("a day's untouched picks a morning run missed (JFO1, #4395)", () => {
+    /** A runtime on a clock the test sets, and its exchange's filing. */
+    const phone = (
+      at: string
+    ): {
+      runtime: () => ReturnType<typeof createJobsRuntime>
+      reopen: () => void
+      set: (at: string) => void
+      file: () => { name: string; untouched: ReadonlyArray<string> } | null
+    } => {
+      let now = new Date(at)
+      const p = ports({
+        now: () => now,
+        dayOf: (when) => when.toISOString().slice(0, 10),
+      })
+      let runtime = createJobsRuntime(p)
+      return {
+        runtime: () => runtime,
+        reopen: (): void => {
+          runtime = createJobsRuntime(p)
+        },
+        set: (next): void => {
+          now = new Date(next)
+        },
+        file: (): { name: string; untouched: ReadonlyArray<string> } | null => {
+          const made = runtime.keeping.outgoing("decisions")
+          if (!isFile(made)) return null
+          expect(runtime.keeping.filed("decisions", made)).toBe(true)
+          return { name: made.name, untouched: made.untouched }
+        },
+      }
+    }
+    const reading = (day: string, read: ReadonlyArray<string>): Digest => ({
+      ...digest(day),
+      read: [...read],
+    })
+
+    it("are said again once by the file after it, though it carried no step, and once more if that is missed too", () => {
+      const on = phone("2026-10-16T17:00:00Z")
+      on.runtime().keeping.fetched([digest("2026-10-15")])
+      const first = on.file()
+      expect(first?.untouched).toEqual(["2026-10-15"])
+      expect(on.file()).toBeNull()
+
+      on.set("2026-10-22T17:00:00Z")
+      on.runtime().keeping.fetched([reading("2026-10-22", [])])
+      on.reopen()
+      const second = on.file()
+      expect(second?.untouched).toEqual(["2026-10-15"])
+      expect(second?.name).not.toBe(first?.name)
+      expect(on.file()).toBeNull()
+
+      on.set("2026-10-23T17:00:00Z")
+      on.runtime().keeping.fetched([reading("2026-10-23", [])])
+      expect(on.file()?.untouched).toEqual(["2026-10-15", "2026-10-22"])
+      expect(on.file()).toBeNull()
+    })
+
+    it("are not said again once a run named the file, or the one that said them again", () => {
+      const on = phone("2026-10-16T17:00:00Z")
+      on.runtime().keeping.fetched([digest("2026-10-15")])
+      const first = on.file()
+      on.set("2026-10-22T17:00:00Z")
+      on.runtime().keeping.fetched([reading("2026-10-22", [first?.name ?? ""])])
+      expect(on.file()).toBeNull()
+
+      const other = phone("2026-10-16T17:00:00Z")
+      other.runtime().keeping.fetched([digest("2026-10-15")])
+      other.file()
+      other.set("2026-10-22T17:00:00Z")
+      other.runtime().keeping.fetched([reading("2026-10-22", [])])
+      const again = other.file()
+      other.set("2026-10-23T17:00:00Z")
+      other
+        .runtime()
+        .keeping.fetched([reading("2026-10-23", [again?.name ?? ""])])
+      expect(other.file()?.untouched).toEqual(["2026-10-22"])
+    })
+
+    it("leave out a pick decided since", () => {
+      const on = phone("2026-10-16T17:00:00Z")
+      on.runtime().keeping.fetched([digest("2026-10-15")])
+      on.file()
+      on.set("2026-10-22T17:00:00Z")
+      on.runtime().keeping.fetched([reading("2026-10-22", [])])
+      const [pick] = on.runtime().getSnapshot().state.digests[0].picks
+      on.runtime().record({
+        type: "archived",
+        day: "2026-10-15",
+        pickId: pick.id,
+        fingerprint: pick.fingerprint,
+      })
+      const made = on.runtime().keeping.outgoing("decisions")
+      if (!isFile(made)) throw new Error("expected a file")
+      const said = DecisionsSchema.parse(JSON.parse(made.json)).picks
+      expect(
+        said.filter(({ pickId }) => pickId === pick.id).map((p) => p.decision)
+      ).toEqual(["archived"])
+      expect(said.some(({ decision }) => decision === "untouched")).toBe(true)
+    })
+
+    it.each([false, true])(
+      "are said once where a file was made with the clock back past a run already here, and the clock put right (app started again: %s)",
+      (restarted) => {
+        const on = phone("2026-10-20T17:00:00Z")
+        on.runtime().keeping.fetched([
+          digest("2026-10-17"),
+          digest("2026-10-20"),
+        ])
+        const [, { picks }] = on.runtime().getSnapshot().state.digests
+        on.runtime().record({
+          type: "archived",
+          day: "2026-10-20",
+          pickId: picks[0].id,
+          fingerprint: picks[0].fingerprint,
+        })
+        on.set("2026-10-19T15:00:00Z")
+        const first = on.file()
+        expect(first?.untouched).toEqual(["2026-10-17"])
+        if (restarted) on.reopen()
+        on.set("2026-10-20T18:00:00Z")
+        // The run of 10-20 came before the file: it passed nothing by.
+        expect(on.file()).toBeNull()
+        // One after it that didn't name it did.
+        on.set("2026-10-21T17:00:00Z")
+        on.runtime().keeping.fetched([reading("2026-10-21", [])])
+        expect(on.file()?.untouched).toContain("2026-10-17")
+        expect(on.file()).toBeNull()
+      }
+    )
+  })
 
   it("refuses every change when the storage can't be read", () => {
     const blocked: KeyedStorage = {

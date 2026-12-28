@@ -82,6 +82,8 @@ type ShareLeg = {
   readonly arrivalIndex: number
   /** Filed with home by an exchange, not shared by the sheet. */
   readonly filed: boolean
+  /** The days of the runs the phone had by then, whatever its clock read (`before`). */
+  readonly before: ReadonlyArray<string>
 }
 
 /** Which file an event goes out in, or null for one no file carries. */
@@ -149,6 +151,23 @@ type Fate =
   | { kind: "unsent" }
 
 /**
+ * The first run that went by `leg`'s file, filed with home and not named by
+ * any: one made well after home could hand it on, and come to the phone after
+ * the filing too: a phone's clock running behind the run's can't make a run
+ * that went by early, nor one put right since make one that came before it.
+ */
+function wentBy(leg: ShareLeg, runs: Runs): Runs["made"][number] | undefined {
+  if (!leg.filed || leg.arrival === null) return undefined
+  const since = at(leg.arrival.at)
+  return runs.made.find(
+    (d) =>
+      d.created > since + HANDOVER_MS + RUN_MS &&
+      d.came > since &&
+      !leg.before.includes(d.day)
+  )
+}
+
+/**
  * The event at `index`, by `asOf`: read once a run named any file that
  * carried it; else, by the file that carried it to arrive last, missed when
  * that file went home and a run made well after home could hand it on went
@@ -170,15 +189,8 @@ function fateOf(
     .sort((a, b) => a.arrivalIndex - b.arrivalIndex)
   const leg = arrived.at(-1)
   if (leg?.arrival == null) return { kind: "unsent" }
-  const since = at(leg.arrival.at)
-  if (since < runs.horizon) return { kind: "too-old" }
-  // Come to the phone after the filing too: a phone's clock running behind
-  // the run's can't make a run that went by early.
-  const missed = leg.filed
-    ? runs.made.find(
-        (d) => d.created > since + HANDOVER_MS + RUN_MS && d.came > since
-      )
-    : undefined
+  if (at(leg.arrival.at) < runs.horizon) return { kind: "too-old" }
+  const missed = wentBy(leg, runs)
   return missed
     ? { kind: "missed", leg, day: missed.day }
     : { kind: "on-way", leg }
@@ -235,6 +247,7 @@ function ledger(state: JobsState, kind: ShareKind): ReadonlyArray<ShareLeg> {
       arrival: arrived?.event ?? null,
       arrivalIndex: arrived?.index ?? -1,
       filed,
+      before: Object.hasOwn(state.before, e.id) ? state.before[e.id] : [],
     })
   })
   const byKind =
@@ -265,9 +278,37 @@ function firstMissed(
 }
 
 /**
+ * The shares whose untouched picks are to be said again: known by the share,
+ * since one that says those alone carries no event to miss (#4395). A day is
+ * said by each file that says it: read once a run named any of them, and
+ * missed when a run went by the last. Its shares then count as not arrived,
+ * so the next file says it, and is the one a run reads or misses.
+ */
+function daysMissed(state: JobsState, asOf: number): ReadonlyArray<string> {
+  const runs = runsBy(state, asOf)
+  const saying = new Map<string, Array<ShareLeg>>()
+  for (const leg of ledger(state, "decisions")) {
+    if (leg.arrival === null || !Object.hasOwn(state.untouched, leg.share.id))
+      continue
+    for (const day of state.untouched[leg.share.id])
+      saying.set(day, [...(saying.get(day) ?? []), leg])
+  }
+  return [...saying.values()].flatMap((legs) => {
+    const last = legs.at(-1)
+    return last?.arrival == null ||
+      at(last.arrival.at) < runs.horizon ||
+      legs.some(({ share }) => runs.read.has(share.file)) ||
+      wentBy(last, runs) === undefined
+      ? []
+      : legs.map(({ share }) => share.id)
+  })
+}
+
+/**
  * `state` as an exchange builds `kind`'s file from it: with every share
  * that carried the first event a run missed, or anything after it, counted
- * as not arrived, so the file takes back in what that run never read.
+ * as not arrived, so the file takes back in what that run never read; and
+ * each whose untouched picks a run missed (`daysMissed`).
  * Otherwise `state` itself.
  */
 export function deliveryView(
@@ -276,12 +317,13 @@ export function deliveryView(
   now: Date
 ): JobsState {
   const missed = firstMissed(state, kind, now.getTime())
-  if (missed === null) return state
-  const undone = new Set(
-    ledger(state, kind)
-      .filter((l) => l.through > missed)
-      .map((l) => l.share.id)
-  )
+  const undone = new Set([
+    ...ledger(state, kind)
+      .filter((l) => missed !== null && l.through > missed)
+      .map((l) => l.share.id),
+    ...(kind === "decisions" ? daysMissed(state, now.getTime()) : []),
+  ])
+  if (undone.size === 0) return state
   return {
     ...state,
     log: state.log.map((e) =>

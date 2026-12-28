@@ -13,15 +13,18 @@
  *   once home holds it.
  * - _Family:_ the clock moved between the digest's opening and the file, or
  *   the file and the opening (back or on, by seconds, hours or past a day) ×
- *   the app closed between or not × the clock put right after.
+ *   the app closed between or not × the clock put right after × the file read
+ *   by a run, or missed, with a step in it or none.
  * - _Proof:_ `__tests__/runtime.test.ts` "JFO1", through the runtime.
  * - _Tolerance:_ a file whose days this phone has no note of (another
  *   phone's, a build's from before #4388, or its own from before the record
  *   was restored from home) is known by when it was made, so there a day can
- *   be said once more, or not at all, a clock moved or not. A file a morning
- *   run missed is filed again with what it carried, days said among it; a
- *   clock set back and put right can make one look missed, once. One that
- *   says untouched picks alone is never found missed (#4395).
+ *   be said once more, or not at all, a clock moved or not (#4395: what
+ *   another phone's file said is home's to keep with its share). A file a
+ *   morning run missed, by the share, whether it carried a step or not, is
+ *   filed again with what it carried, and its days said again, once for each
+ *   run that missed them; so are the days of a file after it that a run did
+ *   read, where the first missed carried a step.
  */
 import { extensionOf, fingerprintOf } from "@some-ui/core-utils"
 import type { Decisions, Scouts } from "@some-ui/job-desk"
