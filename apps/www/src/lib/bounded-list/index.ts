@@ -145,7 +145,7 @@ function opener<T>(
     const back = new Map(merged.coming.map((row) => [apart.name(row), row]))
     const opened = { value: merged.next, writable: kept.writable, back }
     // Stored whole or not at all: `back` tells the next write what waits.
-    return kept.writable && apart.write(merged.next, new Map(), store)
+    return kept.writable && apart.write(merged.next, new Map(), store, true)
       ? { ...opened, back: new Map() }
       : opened
   }

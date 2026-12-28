@@ -111,11 +111,14 @@ export type RowsApart<T> = {
    * Writes the list as `next` through `store`, noting each row stored now
    * that this build can't read, and forgetting each of `shown` that `next`
    * lets go. False, with all as it was, where the storage hasn't the room.
+   * `forRead`, storing what came back as it is read, it never tries the list
+   * before the notes: each read would write it and put it back.
    */
   readonly write: (
     next: ReadonlyArray<T>,
     shown: Back<T>,
-    store: (next: ReadonlyArray<T>) => boolean
+    store: (next: ReadonlyArray<T>) => boolean,
+    forRead?: boolean
   ) => boolean
 }
 
@@ -200,7 +203,7 @@ export function rowsApart<T>(
       if (now !== was) save(now)
       return now.rows.filter(isItem).sort((a, b) => at(b) - at(a))
     },
-    write(next, shown, store): boolean {
+    write(next, shown, store, forRead = false): boolean {
       const { was, now, text } = look()
       const holds = new Set(next.map(name))
       const isLetGo = (row: unknown): boolean =>
@@ -240,6 +243,7 @@ export function rowsApart<T>(
         if (!isSame) save(was)
         return false
       }
+      if (forRead) return false
       // No room for the notes beside the list as it is: the list first, which
       // leaves the room of what it lets out, and as it was if they still don't
       // fit. Until then the copy has what a kill would leave out.
@@ -252,9 +256,11 @@ export function rowsApart<T>(
       const kept = new Set([...rows.map(name), ...names])
       const isSafe =
         leaving.length === 0 &&
-        ![...shown.values()].some(isLetGo) &&
         was.rows.every((row) => kept.has(name(row))) &&
-        (!isCopied || listed.every((row) => kept.has(name(row))))
+        // A copy not counted as looked through has all it lets go of.
+        (noted.copies === was.copies ||
+          (![...shown.values()].some(isLetGo) &&
+            listed.every((row) => kept.has(name(row)))))
       if (isSafe) return true
       putBackText(text)
       return false

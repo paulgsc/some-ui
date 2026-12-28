@@ -298,6 +298,62 @@ describe("where a row's note doesn't fit beside the list (UR1)", () => {
     expect(ids(newer())).toEqual(["c", "b", "a"])
   })
 
+  it("refuses to let one go that an older copy, not looked through yet, would bring back", () => {
+    older().read()
+    const room = full(`${KEY}:unread`)
+    expect(newer().put(row("d", 4), () => false)).toBe("kept")
+    expect(newer().remove(same("b"))).toBe(false)
+    room()
+    older().put(row("e", 5), () => false)
+    expect(ids(newer())).toEqual(["e", "d", "c", "b", "a"])
+  })
+
+  it("refuses to let one go that is only shown, from such a copy", () => {
+    plain().put(row("d", 4), () => false)
+    const room = full(`${KEY}:unread`)
+    const list = newer({ fromCopy: () => true })
+    expect(ids(list)).toContain("b")
+    expect(list.remove(same("b"))).toBe(false)
+    room()
+    expect(ids(list)).toEqual(["d", "c", "b", "a"])
+  })
+
+  it("leaves out of the notes what the list then holds, so the rest fits", () => {
+    localStorage.clear()
+    const long = (n: number): string => "x".repeat(n)
+    const back = { ...made("b", 2), text: long(500) }
+    localStorage.setItem(
+      `${KEY}:unread`,
+      JSON.stringify({ copies: 0, rows: [back] })
+    )
+    localStorage.setItem(
+      KEY,
+      JSON.stringify([
+        row("c", 3),
+        { id: "z", shape: "later", text: long(700) },
+      ])
+    )
+    // Its copy has its room already.
+    older().read()
+    const room = nearlyFull(250)
+    expect(newer().put(row("e", 5), () => false)).toBe("kept")
+    room()
+    expect(ids(newer())).toEqual(["e", "c", "b"])
+    expect(localStorage.getItem(`${KEY}:unread`)).toContain('"z"')
+  })
+
+  it("writes nothing over the list to read it", () => {
+    plain().put(row("d", 4), () => false)
+    const was = localStorage.getItem(KEY)
+    const room = full(`${KEY}:unread`)
+    const set = vi.mocked(Storage.prototype.setItem)
+    set.mockClear()
+    expect(ids(newer({ fromCopy: () => true }))).toContain("b")
+    expect(set.mock.calls.filter(([key]) => key === KEY)).toEqual([])
+    expect(localStorage.getItem(KEY)).toBe(was)
+    room()
+  })
+
   it("counts no copy for a write the list itself refused", () => {
     older().read()
     const noted = localStorage.getItem(`${KEY}:unread`)

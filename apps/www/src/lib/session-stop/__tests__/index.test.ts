@@ -346,12 +346,14 @@ describe("a stop or a count this build couldn't read (UR1)", () => {
       stops.map(({ stoppedAt, ...rest }) => ({ ...rest, endedAt: stoppedAt }))
     )
     seedStop(stopRecord(1))
+    // Looked through once more by this build, which can't read them.
+    seedStop({ ...stopRecord(4), sessionId: "other" })
     for (const key of Object.keys(localStorage))
       localStorage.setItem(
         key,
         (localStorage.getItem(key) ?? "").replaceAll('"endedAt"', '"stoppedAt"')
       )
-    expect(allStops()).toHaveLength(3)
+    expect(allStops()).toHaveLength(4)
   })
 
   it("has a session's counts back after those counted since, and its own since instead of them", () => {
