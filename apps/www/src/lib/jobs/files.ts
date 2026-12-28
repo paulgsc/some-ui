@@ -21,11 +21,14 @@
  *   was restored from home) is known by when it was made, so there a day can
  *   be said once more, or not at all, a clock moved or not (#4395: what
  *   another phone's file said is home's to keep with its share). A file a
- *   morning run missed, by the share, whether it carried a step or not, is
+ *   morning run missed that carried a step or said a day's untouched picks is
  *   filed again with what it carried, and its days said again, once for each
  *   run that missed them; so are the days of a file after it, read or not,
- *   where the first missed carried a step. A file made with the clock back
- *   looks missed, once, by a run made before it that came just after.
+ *   where the first missed carried a step. One that held only an answer to a
+ *   next step isn't filed again: home works those out from every file it
+ *   holds. A file made with the clock back looks missed, once, by a run made
+ *   before it that came just after; one made with the clock ahead isn't known
+ *   to be missed until a run made after the time it says.
  */
 import { extensionOf, fingerprintOf } from "@some-ui/core-utils"
 import type { Decisions, Scouts } from "@some-ui/job-desk"
