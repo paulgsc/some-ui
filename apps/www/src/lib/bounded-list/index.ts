@@ -27,15 +27,13 @@ import {
   writeKept,
 } from "@some-ui/core-utils"
 
-import type { UnreadRows } from "./unread"
+import type { Back, UnreadRows } from "./unread"
 import { putBack, rowsApart } from "./unread"
 
 export type { UnreadRows } from "./unread"
 
 /** The list as opened, with what came back into it and isn't stored yet. */
-type Open<T> = Kept<Array<T>> & { readonly back: ReadonlySet<string> }
-
-const NOTHING: ReadonlySet<string> = new Set()
+type Open<T> = Kept<Array<T>> & { readonly back: Back<T> }
 
 /**
  * What a `put` came to: `kept` with room for more; `at-limit`, kept, with the
@@ -81,7 +79,7 @@ export function boundedList<T>(
     const leaving = new Set(
       over <= 0 || mayLeave === undefined
         ? []
-        : [...kept].reverse().filter(mayLeave).slice(0, over)
+        : [...kept].reverse().filter(mayLeave()).slice(0, over)
     )
     const staying = kept.filter((item) => !leaving.has(item))
     const coming = back.slice(0, Math.max(0, limit - staying.length))
@@ -130,23 +128,25 @@ function opener<T>(
     unread === undefined
       ? null
       : rowsApart(localStorageOrNull, key, `${key}:unreadable:`, isItem, unread)
-  const write = (next: ReadonlyArray<T>, { back }: Open<T>): boolean => {
-    if (!store(next)) return false
-    if (back.size > 0) apart?.settled(back)
-    return true
-  }
+  const write = (
+    next: ReadonlyArray<T>,
+    { back, writable }: Open<T>
+  ): boolean =>
+    apart === null ? store(next) : writable && apart.write(next, back, store)
   // Looked up on each call: the viewer's in-memory copy
   // (`lib/demo/viewer-storage`) or a test's may replace it.
   const now = (): Open<T> => {
     const kept = openKept<Array<T>>(localStorageOrNull(), key, items, [])
-    const found = apart?.back(kept.value) ?? []
+    const nothing = { ...kept, back: new Map<string, T>() }
+    if (apart === null) return nothing
+    const found = apart.back()
     const merged = found.length === 0 ? null : merge(kept.value, found)
-    if (merged === null || unread === undefined || merged.coming.length === 0)
-      return { ...kept, back: NOTHING }
-    const back = new Set(merged.coming.map(unread.id))
+    if (merged === null || merged.coming.length === 0) return nothing
+    const back = new Map(merged.coming.map((row) => [apart.name(row), row]))
     const opened = { value: merged.next, writable: kept.writable, back }
-    return kept.writable && write(merged.next, opened)
-      ? { ...opened, back: NOTHING }
+    // Stored whole or not at all: `back` tells the next write what waits.
+    return kept.writable && apart.write(merged.next, new Map(), store)
+      ? { ...opened, back: new Map() }
       : opened
   }
   return { now, write }

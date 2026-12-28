@@ -86,7 +86,6 @@ const list = appendList(
   isClockRecord,
   // None is ever let go, so any the list lacks comes back (UR1).
   {
-    id: ({ id }) => id,
     at: ({ recordedAt }) => Date.parse(recordedAt),
     fromCopy: () => true,
   }

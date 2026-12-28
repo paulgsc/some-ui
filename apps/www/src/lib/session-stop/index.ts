@@ -115,7 +115,8 @@ const store = boundedList(
   },
   undefined,
   {
-    id: ({ sessionId, stoppedAt }) => `${sessionId}/${stoppedAt}`,
+    id: ({ sessionId, stoppedAt }) =>
+      `${String(sessionId)}/${String(stoppedAt)}`,
     at: ({ stoppedAt }) => Date.parse(stoppedAt),
     // One home holds may have left, and that build may have read it (UR1).
     fromCopy: () => false,
@@ -158,7 +159,14 @@ const paths = boundedList(
     typeof value === "object" &&
     value !== null &&
     typeof Reflect.get(value, "sessionId") === "string" &&
-    PATHS.every((path) => typeof Reflect.get(value, path) === "number")
+    PATHS.every((path) => typeof Reflect.get(value, path) === "number"),
+  undefined,
+  {
+    id: ({ sessionId }) => sessionId,
+    // Counts say no time: after those counted since.
+    at: () => 0,
+    fromCopy: () => false,
+  }
 )
 
 /** Each counted session's paths, most recently counted first. */
@@ -288,7 +296,14 @@ export function allStops(): Array<Stop> {
 export const isStopKept = (stop: Stop): boolean => store.read().some(same(stop))
 
 export function latestStop(sessionId: string): Stop | null {
-  return store.read().find((s) => s.sessionId === sessionId) ?? null
+  // By when, not by place: a write to an older one puts it first.
+  return store
+    .read()
+    .filter((s) => s.sessionId === sessionId)
+    .reduce<Stop | null>(
+      (last, s) => (last === null || s.stoppedAt > last.stoppedAt ? s : last),
+      null
+    )
 }
 
 /**

@@ -137,3 +137,26 @@ describe.each(["plain", "phone"] as const)("the %s list (UR1)", (which) => {
     expect(kept(await open(which))).toEqual(["b", "w"])
   })
 })
+
+it("has what home was still to hear of a session's answers back once a build reads it (UR1)", async () => {
+  const OWED = "some-ui:answers-owed"
+  const set = (sessionId: string, createdAt: unknown): object => ({
+    id: `set-${sessionId}`,
+    sessionId,
+    createdAt,
+  })
+  const at = "2026-12-26T09:00:00.000Z"
+  localStorage.setItem(OWED, JSON.stringify([set("s1", 7), set("s2", at)]))
+  const older = await open("plain")
+  older.answer("s2", "difficulty", "right", null)
+  expect(older.answerSets().owed).toEqual([])
+
+  localStorage.setItem(
+    `${OWED}:unread`,
+    (localStorage.getItem(`${OWED}:unread`) ?? "").replace("7", `"${at}"`)
+  )
+  const newer = await open("plain")
+  expect(newer.answerSets().owed.map(({ sessionId }) => sessionId)).toEqual([
+    "s1",
+  ])
+})

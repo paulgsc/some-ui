@@ -12,7 +12,9 @@ import type { ClockRecord } from "@/lib/clock/record"
 import { cellsOf, isClockRecord, runsOf } from "@/lib/clock/record"
 import {
   CLOCK_NOTE_MAX,
+  CLOCK_RECORDS_KEY,
   clockRecords,
+  clockRecordsAfresh,
   keepClockRecord,
 } from "@/lib/clock/records"
 
@@ -292,4 +294,28 @@ describe("CLR3: the phone only adds records: one id holds one record for good", 
       keepClockRecord({ ...plan, id: "p2", body: { ...plan.body, cells } })
     ).toBe("too-long")
   })
+})
+
+it("has a record this build couldn't read back once one can, in its place (UR1)", () => {
+  localStorage.clear()
+  const [first, second, third] = ONE_OF_EACH.map((record, index) => ({
+    ...record,
+    recordedAt: `2026-12-2${String(index % 3)}T09:00:00.000Z`,
+  }))
+  localStorage.setItem(
+    CLOCK_RECORDS_KEY,
+    JSON.stringify([first, { ...second, kind: `later-${second.kind}` }])
+  )
+  expect(keepClockRecord(third)).toBe("kept")
+  expect(clockRecords().map(({ id }) => id)).toEqual([first.id, third.id])
+  for (const key of Object.keys(localStorage))
+    localStorage.setItem(
+      key,
+      (localStorage.getItem(key) ?? "").replaceAll('"later-', '"')
+    )
+  expect(clockRecordsAfresh().map(({ id }) => id)).toEqual([
+    first.id,
+    second.id,
+    third.id,
+  ])
 })

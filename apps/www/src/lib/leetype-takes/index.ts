@@ -80,8 +80,10 @@ const isNote = (value: unknown): value is LeetypeTakeNote => {
 
 // Not known until the voice lane says (`leetypeNotesAtHome`, PO1).
 let notesAtHome: () => (id: string) => HomeHolds = () => () => "unread"
-const isOnHome = ({ id }: LeetypeTakeNote): boolean =>
-  notesAtHome()(id) === "held"
+const onHome = (): ((note: LeetypeTakeNote) => boolean) => {
+  const holds = notesAtHome()
+  return ({ id }) => holds(id) === "held"
+}
 
 /**
  * A note leaves only once home holds it, for a new one's room: so one this
@@ -94,11 +96,10 @@ const notes = boundedList(
   isNote,
   undefined,
   {
-    id: ({ id }) => id,
     at: ({ notedAt: at }) => at,
     fromCopy: () => true,
-    gone: isOnHome,
-    mayLeave: isOnHome,
+    gone: onHome,
+    mayLeave: onHome,
   }
 )
 

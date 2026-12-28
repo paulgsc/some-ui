@@ -3,10 +3,12 @@
  * (UR1, #4421). `openKept` copies a list with such a row aside whole and goes
  * on with the rows it could read, so nothing is lost and nothing finds it
  * either: a take has its sound to be found by (KS1, `lib/held-list/aside`),
- * and a written line has nothing. So each row a build couldn't read is noted
- * here, by itself, and put back into the list by the first build that reads
- * it. A build that couldn't read a row never showed it, so it can't have let
- * it go: what is noted here is exactly what may come back.
+ * and a written line has nothing. So a write that leaves such a row out of the
+ * list notes it here first, by itself, and the first build that reads it puts
+ * it back. A build that couldn't read a row never showed it, so it can't have
+ * let it go: what is noted here is exactly what may come back. A row is the
+ * list's or noted here, never both for long: each look forgets the notes of
+ * what the list holds, so one let go from the list has none to come back by.
  *
  * A copy an earlier build made, which noted nothing, says less: a row of it
  * that reads now may be one that build read too, and that was let go since.
@@ -23,29 +25,40 @@
  *   LeetType answer notes; the notes on an episode; Clock's records; a
  *   session's stops and counts; the answers owed) × why a row couldn't be
  *   read (a later build's, damaged) × the builds between (the older one
- *   writes, or only reads, or notes nothing, or runs twice; one still can't
- *   read it) × what is done since (the row said again, let go, its home copy
- *   let go; another added, the list at its cap) × the storage (room, or full
- *   as the row is noted or put back).
+ *   writes, or only reads, or notes nothing, or runs twice, or writes the
+ *   list as it was once before; one still can't read it) × what is done since
+ *   (the row said again, let go by either build, its home copy let go;
+ *   another added or let go, the list at its cap) × the storage (room, or full
+ *   as the row is noted, put back or forgotten).
  * - _Proof:_ `__tests__/unread.test.ts` over the list itself, and each store's
- *   own: `lib/session-reflection/__tests__/unread.test.ts`,
- *   `lib/leetype-takes/index.test.ts`.
+ *   own, under "UR1": `lib/session-reflection/__tests__/unread.test.ts` (the
+ *   answers owed too), `lib/leetype-takes/index.test.ts`,
+ *   `lib/episode-feedback/__tests__/store.test.ts`,
+ *   `lib/clock/__tests__/records.test.ts`,
+ *   `lib/session-stop/__tests__/index.test.ts`.
  * - _Tolerance:_ a row under an id the list has gives way to the list's. One
  *   damaged past reading stays noted, unshown. On a phone too full to note a
  *   row, its copy alone has it, and `fromCopy` speaks for it later. A copy
- *   that isn't a list, whole, is never read again. Of a copy an earlier build
- *   made, a set of quick answers doesn't come back, nor a reflection from
- *   before a phone remembered those let go (`LET_GO_SINCE`), nor a stop
- *   (C3020); and a reflection let go under a build from before that, put on the
- *   phone again since, comes back. The rows of other stores that move a value
- *   aside are #4460's.
+ *   that isn't a list, whole, is never read again, nor one an earlier build
+ *   made that says just what one looked through already did. Of a copy an
+ *   earlier build made, a set of quick answers doesn't come back, nor a
+ *   reflection from before a phone remembered those let go (`LET_GO_SINCE`),
+ *   nor a stop, a count or answers owed (C3020); and a reflection let go under
+ *   a build from before that, put on the phone again since, comes back. A
+ *   build that couldn't read a session's quick answers can't take them back:
+ *   one taken back there comes back as it was given before. The rows of other
+ *   stores that move a value aside are #4460's.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { isRecord, jsonOf, openKept, writeKept } from "@some-ui/core-utils"
 
 /** What a list that keeps the owner's words says of its rows. */
 export type UnreadRows<T> = {
-  readonly id: (item: T) => string
+  /**
+   * What names a row, read off one this build can't otherwise read too; not
+   * a string where it has no name. Its `id` where not given.
+   */
+  readonly id?: (row: Readonly<Record<string, unknown>>) => unknown
   /** When it was said, ms since the epoch: its place among the others. */
   readonly at: (item: T) => number
   /**
@@ -53,10 +66,10 @@ export type UnreadRows<T> = {
    * nothing, may come back though the list lacks it.
    */
   readonly fromCopy: (item: T) => boolean
-  /** Whether it was let go, or is home's, whatever is noted. */
-  readonly gone?: (item: T) => boolean
-  /** Whether it may leave a full list for one that comes back. */
-  readonly mayLeave?: (item: T) => boolean
+  /** Asked once a look: which were let go, or are home's, whatever is noted. */
+  readonly gone?: () => (item: T) => boolean
+  /** Asked once a look: which may leave a full list for one that comes back. */
+  readonly mayLeave?: () => (item: T) => boolean
 }
 
 type Noted = {
@@ -74,11 +87,27 @@ const readNoted = (raw: string): { value: Noted; whole: boolean } | null => {
     : null
 }
 
+const NONE: Noted = { copies: 0, rows: [] }
+const NEVER = (): boolean => false
+
+/** The rows that came back and aren't stored in the list yet, by name. */
+export type Back<T> = ReadonlyMap<string, T>
+
 export type RowsApart<T> = {
-  /** The rows to put back beside `listed`, by when each was said, newest first. */
-  readonly back: (listed: ReadonlyArray<T>) => ReadonlyArray<T>
-  /** These are in the list as stored, or were let go of it. */
-  readonly settled: (ids: ReadonlySet<string>) => void
+  /** What names `item`. */
+  readonly name: (item: T) => string
+  /** The rows to put back in the list, by when each was said, newest first. */
+  readonly back: () => ReadonlyArray<T>
+  /**
+   * Writes the list as `next` through `store`: first notes each row stored
+   * now that this build can't read, and forgets each of `shown` that `next`
+   * lets go; once stored, forgets the notes of what it holds.
+   */
+  readonly write: (
+    next: ReadonlyArray<T>,
+    shown: Back<T>,
+    store: (next: ReadonlyArray<T>) => boolean
+  ) => boolean
 }
 
 /** The rows kept apart of the list under `key`, whose copies are under `prefix`. */
@@ -87,60 +116,140 @@ export function rowsApart<T>(
   key: string,
   prefix: string,
   isItem: (value: unknown) => value is T,
-  { id, at, fromCopy, gone = (): boolean => false }: UnreadRows<T>
+  {
+    id = ({ id: own }): unknown => own,
+    at,
+    fromCopy,
+    gone = (): typeof NEVER => NEVER,
+  }: UnreadRows<T>
 ): RowsApart<T> {
   const place = `${key}:unread`
-  const NONE: Noted = { copies: 0, rows: [] }
   const open = (): Noted => openKept(storage(), place, readNoted, NONE).value
-  const write = (noted: Noted): boolean =>
+  const save = (noted: Noted): boolean =>
     writeKept(storage(), place, noted, readNoted)
-  const copyAt = (n: number): string | null => {
+  const textAt = (at: string): string | null => {
     try {
-      return storage()?.getItem(`${prefix}${n}`) ?? null
+      return storage()?.getItem(at) ?? null
     } catch {
       return null
     }
   }
+  const rowsOf = (text: string | null): ReadonlyArray<unknown> => {
+    const list: unknown = text === null ? null : jsonOf(text)
+    return Array.isArray(list) ? list : []
+  }
+  // One damaged past naming is known by all it says.
+  const name = (row: unknown): string => {
+    const own = isRecord(row) ? id(row) : null
+    return typeof own === "string" ? own : JSON.stringify(row)
+  }
 
-  /** Notes what each copy not looked through yet has that may come back. */
-  const look = (listed: ReadonlySet<string>): Noted => {
+  /**
+   * What is noted, with what each copy not looked through yet has that may
+   * come back, and without what the list stored now has: that is the list's,
+   * whatever a write that was cut short left noted.
+   */
+  const look = (): { was: Noted; now: Noted; text: string | null } => {
     const was = open()
-    let { copies } = was
-    const rows = new Map(was.rows.map((row) => [JSON.stringify(row), row]))
-    for (
-      let copy = copyAt(copies + 1);
-      copy !== null;
-      copy = copyAt(copies + 1)
-    ) {
+    const text = textAt(key)
+    let copies = was.copies
+    let copy = textAt(`${prefix}${copies + 1}`)
+    if (was.rows.length === 0 && copy === null) return { was, now: was, text }
+    const listed = new Set(rowsOf(text).map(name))
+    const letGo = gone()
+    const rows = new Map(was.rows.map((row) => [name(row), row]))
+    // The list's own copy, as it is stored now, waits for the write over it.
+    while (copy !== null && copy !== text) {
+      for (const row of rowsOf(copy))
+        if (!isItem(row) || fromCopy(row)) rows.set(name(row), row)
       copies += 1
-      const list: unknown = jsonOf(copy)
-      if (!Array.isArray(list)) continue
-      const each: ReadonlyArray<unknown> = list
-      for (const row of each)
-        if (isItem(row) ? !listed.has(id(row)) && fromCopy(row) : true)
-          rows.set(JSON.stringify(row), row)
+      copy = textAt(`${prefix}${copies + 1}`)
     }
-    if (copies === was.copies) return was
-    const noted = { copies, rows: [...rows.values()] }
-    // Ignored where there is no room: looked through again at the next read.
-    write(noted)
-    return noted
+    const left = [...rows].flatMap(([each, row]) =>
+      listed.has(each) || (isItem(row) && letGo(row)) ? [] : [row]
+    )
+    const now =
+      copies === was.copies && left.length === was.rows.length
+        ? was
+        : { copies, rows: left }
+    return { was, now, text }
+  }
+
+  /**
+   * Notes, before the list is written as `next`, what that write leaves out
+   * unread, and forgets `letGo`. False where one let go can't be forgotten,
+   * which would come back.
+   */
+  const prepare = (
+    { was, now, text }: ReturnType<typeof look>,
+    holds: ReadonlySet<string>,
+    letGo: ReadonlySet<string>
+  ): boolean => {
+    const listed = rowsOf(text)
+    const read = new Set(listed.filter(isItem).map(name))
+    const keep = now.rows.filter((row) => !letGo.has(name(row)))
+    const leaving = listed.filter((row) => {
+      const each = name(row)
+      return !isItem(row) && !read.has(each) && !holds.has(each)
+    })
+    const copied =
+      text !== null && textAt(`${prefix}${now.copies + 1}`) === text ? 1 : 0
+    const same =
+      copied === 0 &&
+      leaving.length === 0 &&
+      now === was &&
+      keep.length === was.rows.length
+    if (same) return true
+    if (save({ copies: now.copies + copied, rows: [...keep, ...leaving] }))
+      return true
+    // No room for those: the copy has them, and is looked through later.
+    if (save({ copies: now.copies, rows: keep })) return true
+    const kept = new Set(keep.map(name))
+    return (
+      letGo.size === 0 &&
+      was.rows.every((row) => kept.has(name(row)) || holds.has(name(row)))
+    )
   }
 
   return {
-    back(listed): ReadonlyArray<T> {
-      const has = new Set(listed.map(id))
-      const { rows } = look(has)
-      const back = new Map<string, T>()
-      for (const row of rows)
-        if (isItem(row) && !has.has(id(row)) && !gone(row))
-          back.set(id(row), row)
-      return [...back.values()].sort((a, b) => at(b) - at(a))
+    name,
+    back(): ReadonlyArray<T> {
+      const { was, now } = look()
+      // Ignored where there is no room: looked through again at the next read.
+      if (now !== was) save(now)
+      return now.rows.filter(isItem).sort((a, b) => at(b) - at(a))
     },
-    settled(ids): void {
-      const noted = open()
-      const rows = noted.rows.filter((row) => !isItem(row) || !ids.has(id(row)))
-      if (rows.length < noted.rows.length) write({ ...noted, rows })
+    write(next, shown, store): boolean {
+      const seen = look()
+      const holds = new Set(next.map(name))
+      const letGo = new Set(
+        [...shown.keys()].filter((each) => !holds.has(each))
+      )
+      const stored = (rows: ReadonlyArray<T>): boolean => {
+        if (!store(rows)) return false
+        // What isn't forgotten here is at the next look, which finds it listed.
+        const has = new Set(rows.map(name))
+        const noted = open()
+        const left = noted.rows.filter((row) => !has.has(name(row)))
+        if (left.length < noted.rows.length) save({ ...noted, rows: left })
+        return true
+      }
+      if (prepare(seen, holds, letGo)) {
+        if (stored(next)) return true
+        // Those that came back may be what doesn't fit: they wait, noted.
+        const waits = next.filter((row) => shown.has(name(row)))
+        const asNoted = waits.every(
+          (row) => JSON.stringify(row) === JSON.stringify(shown.get(name(row)))
+        )
+        if (
+          waits.length > 0 &&
+          asNoted &&
+          stored(next.filter((row) => !shown.has(name(row))))
+        )
+          return true
+      }
+      if (letGo.size > 0) save(seen.now)
+      return false
     },
   }
 }

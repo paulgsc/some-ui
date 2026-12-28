@@ -17,7 +17,6 @@ const notes = appendList(
   (value: unknown): value is Note => NoteSchema.safeParse(value).success,
   // None is ever let go, so any the list lacks comes back (UR1).
   {
-    id: ({ id }) => id,
     at: ({ writtenAt }) => Date.parse(writtenAt),
     fromCopy: () => true,
   }

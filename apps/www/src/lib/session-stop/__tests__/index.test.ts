@@ -309,3 +309,51 @@ describe("SS3: no stop and no session's counts are dropped for a later one", () 
     expect(names()).toEqual(all.filter((id) => id !== "session-0"))
   })
 })
+
+describe("a stop or a count this build couldn't read (UR1)", () => {
+  const STOPS = "some-ui:session-stops"
+  const PATHS = "some-ui:session-paths"
+  const later = (key: string, rows: ReadonlyArray<object>): void =>
+    localStorage.setItem(key, JSON.stringify(rows))
+  const upgrade = (field: string): void => {
+    for (const key of Object.keys(localStorage))
+      localStorage.setItem(
+        key,
+        (localStorage.getItem(key) ?? "").replaceAll(
+          `"${field}":"1"`,
+          `"${field}":1`
+        )
+      )
+  }
+
+  it("has the stop back in its place, and it isn't its session's latest though an older one's was written since", () => {
+    const other: Stop = { ...stopRecord(3), sessionId: "other" }
+    later(STOPS, [{ ...stopRecord(2), elapsedMs: "1" }, other])
+    expect(allStops()).toHaveLength(1)
+    seedStop(stopRecord(1))
+    // Written first in the list, though it's the oldest of them.
+    updateStop(other, { reason: "call" })
+    upgrade("elapsedMs")
+    expect(allStops()).toHaveLength(3)
+    const { sessionId, stoppedAt } = stopRecord(1)
+    expect(latestStop(sessionId)?.stoppedAt).toBe(stoppedAt)
+  })
+
+  it("has a session's counts back after those counted since, and its own since instead of them", () => {
+    const counts = { opens: 1, glances: 0, takenBack: 0, pickUps: 0 }
+    later(PATHS, [
+      { ...counts, sessionId: "a", opens: "1" },
+      { ...counts, sessionId: "b", opens: "1" },
+    ])
+    storeEffect({ kind: "count", path: "glances", sessionId: "a" })
+    storeEffect({ kind: "count", path: "glances", sessionId: "c" })
+    upgrade("opens")
+    expect(allPathCounts().map((each) => each.sessionId)).toEqual([
+      "c",
+      "a",
+      "b",
+    ])
+    expect(pathCounts("a")).toMatchObject({ opens: 0, glances: 1 })
+    expect(pathCounts("b")).toMatchObject({ opens: 1 })
+  })
+})

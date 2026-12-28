@@ -148,11 +148,13 @@ const LET_GO_SINCE = "2026-12-24T00:00:00.000Z"
  * written one. A spoken one is found by its sound (KS1).
  */
 export const unreadReflections: UnreadRows<Reflection> = {
-  id: ({ id }) => id,
   at: ({ createdAt }) => Date.parse(createdAt),
   fromCopy: ({ body, createdAt }) =>
     body.kind === "text" && createdAt >= LET_GO_SINCE,
-  gone: ({ id }) => letGoOnes.read().some((each) => each.id === id),
+  gone: () => {
+    const ids = new Set(letGoOnes.read().map(({ id }) => id))
+    return ({ id }) => ids.has(id)
+  },
 }
 
 // No limit of its own: the offline set is `./policy`'s, so the list never

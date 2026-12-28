@@ -12,7 +12,12 @@ import type { UnreadRows } from "@/lib/bounded-list"
 import { appendList, boundedList } from "@/lib/bounded-list"
 
 const KEY = "some-ui:words"
-type Row = { readonly id: string; readonly at: number; readonly shape?: "new" }
+type Row = {
+  readonly id: string
+  readonly at: number
+  readonly shape?: "new"
+  readonly text?: string
+}
 
 const isAny = (value: unknown): value is Row =>
   typeof value === "object" &&
@@ -23,7 +28,6 @@ const isOld = (value: unknown): value is Row =>
   isAny(value) && value.shape === undefined
 
 const ROWS: UnreadRows<Row> = {
-  id: ({ id }) => id,
   at: ({ at }) => at,
   fromCopy: () => false,
 }
@@ -56,7 +60,29 @@ function full(prefix = ""): () => void {
   return () => spy.mockRestore()
 }
 
+/** Has room for `more` characters past what is stored, until the stop. */
+function nearlyFull(more: number): () => void {
+  const used = (): number =>
+    Object.entries(localStorage).reduce(
+      (sum, [key, value]) => sum + key.length + String(value).length,
+      0
+    )
+  const most = used() + more
+  const set = Storage.prototype.setItem
+  const spy = vi
+    .spyOn(Storage.prototype, "setItem")
+    .mockImplementation(function (this: Storage, key, value) {
+      const was = this.getItem(key)
+      const grows = value.length - (was === null ? -key.length : was.length)
+      if (used() + grows > most)
+        throw new DOMException("full", "QuotaExceededError")
+      set.call(this, key, value)
+    })
+  return () => spy.mockRestore()
+}
+
 beforeEach(() => {
+  vi.restoreAllMocks()
   localStorage.clear()
   newer().replace([row("c", 3), made("b", 2), row("a", 1)])
 })
@@ -102,7 +128,7 @@ describe("a row an older build couldn't read (UR1)", () => {
     localStorage.clear()
     newer().replace([made("b", 2)])
     older().put(row("a", 1), () => false)
-    expect(ids(newer({ gone: ({ id }) => id === "b" }))).toEqual(["a"])
+    expect(ids(newer({ gone: () => same("b") }))).toEqual(["a"])
   })
 
   it("is found though the older build only read the list, and one damaged keeps none of the others", () => {
@@ -112,6 +138,51 @@ describe("a row an older build couldn't read (UR1)", () => {
     expect(ids(newer())).toEqual(["b", "a"])
     newer().put(row("d", 4), () => false)
     expect(ids(newer())).toEqual(["d", "b", "a"])
+  })
+})
+
+describe("let go once it is the list's again (UR1)", () => {
+  it("stays gone though the older build only read the list", () => {
+    expect(ids(older())).toEqual(["c", "a"])
+    expect(ids(newer())).toEqual(["c", "b", "a"])
+    newer().remove(same("b"))
+    expect(ids(newer())).toEqual(["c", "a"])
+  })
+
+  it.each([
+    ["the newer build", newer],
+    ["the older one", older],
+  ])("stays gone, said again under its id and let go by %s", (_, build) => {
+    older().put(row("b", 9), () => false)
+    build().remove(same("b"))
+    expect(ids(newer())).toEqual(["c", "a"])
+  })
+
+  it("stays gone though its note outlived the write that put it back", () => {
+    older().put(row("d", 4), () => false)
+    const room = full(`${KEY}:unread`)
+    expect(ids(newer())).toEqual(["d", "c", "b", "a"])
+    room()
+    newer().remove(same("b"))
+    expect(ids(newer())).toEqual(["d", "c", "a"])
+  })
+
+  it("is refused where its note can't be forgotten, and is still there", () => {
+    older().put(row("d", 4), () => false)
+    const room = full(`${KEY}:unread`)
+    expect(newer().remove(same("b"))).toBe(false)
+    expect(ids(newer())).toEqual(["d", "c", "b", "a"])
+    room()
+    expect(newer().remove(same("b"))).toBe(true)
+    expect(ids(newer())).toEqual(["d", "c", "a"])
+  })
+
+  it("comes back each time, though the list reads the same as it was once set aside", () => {
+    older().put(row("d", 4), () => false)
+    older().remove(same("d"))
+    expect(ids(newer())).toEqual(["c", "b", "a"])
+    older().put(row("e", 5), () => false)
+    expect(ids(newer())).toEqual(["e", "c", "b", "a"])
   })
 })
 
@@ -146,10 +217,7 @@ describe("at the list's limit and on a full phone (UR1)", () => {
     older(2).put(row("d", 4), () => false)
     expect(ids(older(2))).toEqual(["d", "c"])
     expect(ids(newer({}, 2))).toEqual(["d", "c"])
-    expect(ids(newer({ mayLeave: ({ id }) => id === "c" }, 2))).toEqual([
-      "d",
-      "b",
-    ])
+    expect(ids(newer({ mayLeave: () => same("c") }, 2))).toEqual(["d", "b"])
   })
 
   it("is shown though it can't be stored, goes in with the next write, and is let go of from there", () => {
@@ -172,6 +240,24 @@ describe("at the list's limit and on a full phone (UR1)", () => {
     room()
     expect(list.remove(same("b"))).toBe(true)
     expect(ids(newer())).toEqual(["d", "c", "a"])
+  })
+
+  it("doesn't keep another from being let go where it doesn't fit", () => {
+    localStorage.clear()
+    newer().replace([
+      row("c", 3),
+      { ...made("b", 2), text: "x".repeat(500) },
+      row("a", 1),
+    ])
+    older().put(row("d", 4), () => false)
+    const room = nearlyFull(50)
+    expect(ids(newer())).toEqual(["d", "c", "b", "a"])
+    expect(newer().remove(same("a"))).toBe(true)
+    expect(ids(newer())).toEqual(["d", "c", "b"])
+    // Changed itself, it can't wait as it was noted.
+    expect(newer().update((each) => ({ ...each, at: 9 }))).toBe(false)
+    room()
+    expect(ids(newer())).toEqual(["d", "c", "b"])
   })
 
   it("isn't lost where a full phone couldn't note it: its copy is looked through again", () => {
