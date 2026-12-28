@@ -6216,7 +6216,7 @@
     {
       "store": "phone:unreadable-copies",
       "class": "record",
-      "growth": "Per distinct unreadable value found under any kept key: one verbatim copy at the first free <prefix><n> (core-utils quarantine; identical copies are not repeated); no cap (`<key>:unreadable:<n> (also some-ui:voice-home.unreadable.<n>, some-ui:game-bites.unreadable.<n>, some-ui:game-bites.keeping.unreadable.<n>, some-ui:game-week.prefs.unreadable.<n>, aph:state:unreadable:<n>, aph:home:unreadable:<n>)`).",
+      "growth": "Per distinct unreadable value found under any kept key: one verbatim copy at the first free <prefix><n> (core-utils quarantine; identical copies are not repeated); no cap (`<key>:unreadable:<n> (also some-ui:voice-home.unreadable.<n>, some-ui:game-bites.unreadable.<n>, some-ui:game-bites.keeping.unreadable.<n>, some-ui:game-week.prefs.unreadable.<n>, aph:state:unreadable:<n>, aph:home:unreadable:<n>)`). Beside it, under `<key>:unread` for the lists of the owner's words and answers (UR1), each row a build couldn't read, once, until the list has it again.",
       "family": "what-is-kept"
     },
     {

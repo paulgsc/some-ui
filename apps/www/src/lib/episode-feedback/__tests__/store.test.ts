@@ -62,3 +62,23 @@ describe("the phone's notes", () => {
     expect(notesOn(all, "call", "2026-11-13").map((n) => n.id)).toEqual(["a"])
   })
 })
+
+it("has a note this build couldn't read back once one can, one an earlier build moved aside too (UR1)", () => {
+  const KEY = "some-ui:episode-feedback"
+  const later = { ...note("b"), atMs: "1000" }
+  localStorage.setItem(KEY, JSON.stringify([note("a"), later]))
+  expect(keepNote(note("c"))).toBe("kept")
+  expect(readNotes().map((n) => n.id)).toEqual(["a", "c"])
+  const noted = localStorage.getItem(`${KEY}:unread`)
+  expect(noted).toContain('"b"')
+  for (const key of Object.keys(localStorage))
+    localStorage.setItem(
+      key,
+      (localStorage.getItem(key) ?? "").replaceAll('"1000"', "1000")
+    )
+  // As an earlier build leaves it: the copy alone.
+  localStorage.removeItem(`${KEY}:unread`)
+  expect(new Set(readNotes().map((n) => n.id))).toEqual(
+    new Set(["a", "b", "c"])
+  )
+})
