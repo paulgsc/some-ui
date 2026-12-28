@@ -22,7 +22,7 @@ const NONE: ReadonlyArray<SessionRecord> = []
 const NOT_HOME: ReadonlySet<string> = new Set()
 
 const useOwnAlone = (own: ReadonlyArray<SessionRecord>): StudySessions =>
-  useMemo(() => ({ sessions: own, fromHome: NOT_HOME }), [own])
+  useMemo(() => ({ sessions: own, fromHome: NOT_HOME, left: NOT_HOME }), [own])
 
 /** Picked inline, so no other build ships the Android app's. */
 const useBeside: typeof useWithHome =
@@ -59,7 +59,8 @@ export function useStudySessions(): QueryOutcome<StudySessions> {
 }
 
 /**
- * The session `id` another phone finished, as home last gave it, for a page
+ * The session `id` as home last gave it, another phone's or one that left
+ * this one, for a page
  * whose own store holds none; null in a build with no home. The page asks
  * home as the list does, so one deleted there while it is open leaves it.
  */
