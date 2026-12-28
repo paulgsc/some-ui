@@ -200,15 +200,9 @@ describe("reflections", () => {
       for (let n = 0; n < REFLECTION_LIMIT; n += 1)
         reflections.keep(line(`t${String(n)}`, "s2"))
       leftover()
-      const note = reflections.answerSets().given.at(0)
-      reflections.fromHome({
-        ...NO_HOME,
-        answers: () => [{ note, writtenAt: 1 }],
-      })
       const all = (): boolean => true
       reflections.letGoAnswers({ given: all, owed: all }, () => false)
       expect(reflections.answerSets()).toEqual({ given: [], owed: [] })
-      reflections.fromHome(NO_HOME)
     })
 
     it("keep the names of their session as they are changed and taken back, and naming one twice, or on a full phone, tells nobody", () => {

@@ -1001,8 +1001,8 @@ paired nothing leaves, however many there are. Another
 phone paired to the same home reads the stops and the answers back
 (`lib/home-link/session-notes-copy`, NRB1): Practice's Home and the wrap say a
 session was cut short there, and what came up, which is picked on the phone
-that stopped (C3014); and the one-tap answers show as last given on either,
-where a tap here changes them on both. The counts stay with the phone that
+that stopped (C3014); and the one-tap answers show as home last had them,
+with what this phone hasn't sent yet over them, where a tap here changes them on both. The counts stay with the phone that
 made them, since no screen shows them. They also leave in what the person shares (both shares in
 `lib/agent-export` carry the ones on this phone) and, as WebView storage, in
 Android's backup ("What the phone keeps", PD3).

@@ -70,9 +70,9 @@ export function besideKept(
   })
 }
 
-/** `value`, a set as its phone sent it (with no answers, once all were taken back), under each id its session goes by. */
-function homeSets(value: unknown): Array<AnswerSet> {
-  if (!isRecord(value)) return []
+/** `value`, a set as its phone sent it (with no answers, once all were taken back); null when it isn't one. */
+function homeSet(value: unknown): AnswerSet | null {
+  if (!isRecord(value)) return null
   const { id, sessionId, createdAt, atMs, sessionCreatedAt, homeSessionIds } =
     value
   if (
@@ -81,34 +81,56 @@ function homeSets(value: unknown): Array<AnswerSet> {
     typeof createdAt !== "string" ||
     Number.isNaN(Date.parse(createdAt))
   )
-    return []
+    return null
   const homes: ReadonlyArray<unknown> = Array.isArray(homeSessionIds)
     ? homeSessionIds
     : []
   const ids = homes.filter((each) => typeof each === "string")
-  return [...new Set([sessionId, ...ids])].map((session) => ({
+  return {
     id,
-    sessionId: session,
+    sessionId,
     createdAt,
     atMs: typeof atMs === "number" ? atMs : null,
     ...(typeof sessionCreatedAt === "string" ? { sessionCreatedAt } : {}),
     ...(ids.length === 0 ? {} : { homeSessionIds: ids }),
     body: { kind: "answers", answers: cleanAnswers(value.answers) },
-  }))
+  }
 }
 
 /**
  * The set home holds of each session's answers, by each id the session goes
- * by: the last it wrote, where it is under two.
+ * by, there or by `own`, this phone's sets: the last it wrote, where it is
+ * under two.
  */
 export function setsAtHome(
-  held: ReadonlyArray<AnswersAtHome>
+  held: ReadonlyArray<AnswersAtHome>,
+  own: ReadonlyArray<SessionNamed>
 ): ReadonlyMap<string, AnswerSet> {
+  const oldestFirst = [...held]
+    .sort((a, b) => a.writtenAt - b.writtenAt)
+    .map(({ note }) => homeSet(note))
+    .filter((set) => set !== null)
+  const aliases = aliasesOf([...oldestFirst, ...own])
   const latest = new Map<string, AnswerSet>()
-  const oldestFirst = [...held].sort((a, b) => a.writtenAt - b.writtenAt)
-  for (const { note } of oldestFirst)
-    for (const set of homeSets(note)) latest.set(set.sessionId, set)
+  for (const set of oldestFirst)
+    for (const sessionId of aliases.get(set.sessionId) ?? [])
+      latest.set(sessionId, { ...set, sessionId })
   return latest
+}
+
+type SessionNamed = Pick<Reflection, "sessionId" | "homeSessionIds">
+
+/** Every id each session goes by, itself among them, by each: two of `named` that share one are one session's. */
+function aliasesOf(
+  named: ReadonlyArray<SessionNamed>
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const by = new Map<string, Set<string>>()
+  for (const { sessionId, homeSessionIds = [] } of named) {
+    const ids = [sessionId, ...homeSessionIds]
+    const all = new Set(ids.flatMap((id) => [id, ...(by.get(id) ?? [])]))
+    for (const id of all) by.set(id, all)
+  }
+  return by
 }
 
 /** Which set, and which giving of it: a set keeps its id as it is changed. */

@@ -20,16 +20,13 @@ import type { Pairing } from "@/lib/home-link/model"
 import type { Sent } from "@/lib/home-link/sent"
 import { readSent, rememberSent, SENT_KEY } from "@/lib/home-link/sent"
 import {
-  answersHeldAtHome,
   letGoHeldSessionNotes,
   mayHoldAnswers,
-  onNotesAcked,
   sendSessionNotes,
   sessionNotesGoing,
   sessionNotesOf,
   sessionNotesRefused,
 } from "@/lib/home-link/session-notes"
-import type { AnswersAtHome } from "@/lib/session-reflection"
 import { REFLECTION_LIMIT, reflections } from "@/lib/session-reflection"
 import { giveAnswers } from "@/lib/session-reflection/__tests__/give-answers"
 import type { Stop } from "@/lib/session-stop"
@@ -76,9 +73,28 @@ function homeOf(answer: (path: string) => HomeAnswer | null = () => null): {
     held,
     asked,
     send: (method, path, sent): Promise<HomeAnswer> => {
-      asked.push(`${method} ${path}`)
+      // What it is sent, not what it is asked of what stands there.
+      if (method !== "GET") asked.push(`${method} ${path}`)
       const said = answer(path)
       if (said !== null) return Promise.resolve(said)
+      if (method === "GET") {
+        const entries = [...held].flatMap(([key, versions]) =>
+          key.startsWith("/session-notes/answers/")
+            ? [
+                {
+                  key: key.slice("/session-notes/answers/".length),
+                  revision: versions.length,
+                  body: versions.at(-1),
+                  writtenAt: MADE,
+                },
+              ]
+            : []
+        )
+        return Promise.resolve({
+          status: 200,
+          body: JSON.stringify({ entries, next: entries.length, more: false }),
+        })
+      }
       const body: unknown = JSON.parse(typeof sent === "string" ? sent : "")
       const was = held.get(path) ?? []
       const isSame = JSON.stringify(was.at(-1)) === JSON.stringify(body)
@@ -416,7 +432,7 @@ describe("what goes", () => {
     })
   })
 
-  it("asks home again of answers taken back that it held, before the note of it goes", async () => {
+  it("goes, the note of answers taken back that home holds, once home says so again", async () => {
     giveAnswers("s1", { worthwhile: "yes" }, null)
     const { send, asked } = homeOf()
     await run(send, [])
@@ -426,7 +442,7 @@ describe("what goes", () => {
     expect(reflections.answerSets().owed).toHaveLength(1)
     asked.length = 0
     await run(send, [])
-    expect(asked).toEqual([`PUT ${ANSWERS}`])
+    expect(asked).toEqual([])
     expect(reflections.answerSets().owed).toEqual([])
   })
 
@@ -632,20 +648,6 @@ describe("what leaves (SS3)", () => {
   })
 
   it("is a session's answers past the newest reflections, once it left and home, asked again, holds them", async () => {
-    // What home says it holds, as its copy here keeps it (NRB1).
-    let atHome: ReadonlyArray<AnswersAtHome> = []
-    onNotesAcked((notes) => {
-      atHome = [...atHome, ...notes.map(({ note }) => ({ note, writtenAt: 1 }))]
-    })
-    reflections.fromHome({
-      answers: () => atHome,
-      heldAnswers: () => answersHeldAtHome({ kind: "paired", id: PAIRING }),
-      held: () => [],
-      subscribe: () => (): void => undefined,
-      watch: () => (): void => undefined,
-      sweep: () => true,
-      mayHoldAnswers,
-    })
     const all = Array.from({ length: REFLECTION_LIMIT + 2 }, (_, n) =>
       session(`s${String(n)}`)
     )

@@ -103,7 +103,7 @@ const ANSWERS_LET_GO_KEPT = 1000
 
 type LetGo = { id: string; createdAt: string }
 
-export type { AnswersAtHome, AnswersOwed } from "./at-home"
+export type { AnswersOwed } from "./at-home"
 
 type SharedMark = { sessionId: string; sharedAt: string }
 
@@ -417,8 +417,14 @@ function followHome(): void {
   })
 }
 
-const homeSetsNow = (): ReturnType<typeof setsAtHome> =>
-  setsAtHome(atHome?.answers() ?? [])
+const homeSetsNow = (
+  own: ReturnType<typeof ownSets>
+): ReturnType<typeof setsAtHome> => {
+  const held = atHome?.answers() ?? []
+  return held.length === 0
+    ? new Map()
+    : setsAtHome(held, [...own.given, ...own.owed])
+}
 
 /** This phone's word on each session's answers: the set given, or, with none, that they were taken back or let go. */
 function ownSets(kept: ReadonlyArray<Reflection>): {
@@ -438,26 +444,17 @@ function ownSets(kept: ReadonlyArray<Reflection>): {
 
 /** `kept` with each session's answers as home has them, what waits here over them (`withHomes`). */
 function asAtHome(kept: ReadonlyArray<Reflection>): ReadonlyArray<Reflection> {
-  const home = homeSetsNow()
+  const own = ownSets(kept)
+  const home = homeSetsNow(own)
   if (atHome === null || home.size === 0) return kept
   const isHeld = atHome.heldAnswers()
-  const { given, owed: back } = ownSets(kept)
-  const waiting = [...given, ...back].filter((set) => !isHeld(set))
+  const waiting = [...own.given, ...own.owed].filter((set) => !isHeld(set))
   return withHomes(
     kept,
     home,
     new Set(waiting.map(({ sessionId }) => sessionId)),
     new Set(answersLetGo.read().map(givingOf))
   )
-}
-
-/** Whether what home has of the session of `set`, this phone's, is that very set. */
-const standsAtHome = (
-  set: Pick<Reflection, "id" | "sessionId" | "createdAt">,
-  home: ReturnType<typeof setsAtHome>
-): boolean => {
-  const theirs = home.get(set.sessionId)
-  return theirs !== undefined && givingOf(theirs) === givingOf(set)
 }
 
 function changed(): void {
@@ -656,15 +653,8 @@ export const reflections = {
    * app closed as they were given again left it, or a build that doesn't know it.
    */
   nameAnswers(matchOf: (sessionId: string) => SessionMatch): void {
-    const home = homeSetsNow()
-    const isHeld = atHome?.heldAnswers()
-    // Named anew, one home has had goes again: never over another phone's.
     const named = <T extends AnswersOwed>(set: T): T =>
-      home.has(set.sessionId) &&
-      !standsAtHome(set, home) &&
-      isHeld?.(set) === true
-        ? set
-        : withMatch(set, matchOf(set.sessionId))
+      withMatch(set, matchOf(set.sessionId))
     const { given, owed: back } = reflections.answerSets()
     forgetOwed(new Set(given.map(({ sessionId }) => sessionId)))
     const isGivenSame = given.every((set) => named(set) === set)
@@ -681,8 +671,7 @@ export const reflections = {
   /**
    * The answers that may leave once home says it holds them: the sets past
    * the offline set whose session left this phone, and those taken back or
-   * let go. A set only where home's last is that very one: asked again over
-   * another phone's, it would take its place, so it stays.
+   * let go.
    */
   answersToLeave(onPhone: (sessionId: string) => boolean): {
     readonly given: ReadonlyArray<Reflection>
@@ -694,12 +683,25 @@ export const reflections = {
     const waiting = new Set(
       (storage === null ? null : oldRows(storage))?.map(oldSession)
     )
-    const home = homeSetsNow()
     return {
       given: olderAnswers(list.read(), onPhone).filter(
-        (set) => !waiting.has(set.sessionId) && standsAtHome(set, home)
+        ({ sessionId }) => !waiting.has(sessionId)
       ),
       owed: back,
+    }
+  },
+
+  /**
+   * Whether another set stands on home, as last read, in the place of one of
+   * this phone's; one reading, for one look.
+   */
+  passedAtHome(): (
+    set: Pick<Reflection, "id" | "sessionId" | "createdAt">
+  ) => boolean {
+    const home = homeSetsNow(ownSets(list.read()))
+    return (set) => {
+      const theirs = home.get(set.sessionId)
+      return theirs !== undefined && givingOf(theirs) !== givingOf(set)
     }
   },
 

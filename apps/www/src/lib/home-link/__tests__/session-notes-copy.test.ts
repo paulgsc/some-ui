@@ -9,29 +9,22 @@
  */
 import { sessionRecord } from "@/test-support/session-record"
 import { seedStop, stopRecord } from "@/test-support/session-stop"
-import type { HomeCall } from "@some-ui/core-utils"
 import { inMemoryStorage } from "@some-ui/core-utils"
 import { beforeEach, describe, expect, it } from "vitest"
 
 import type { HomeCopy } from "@/lib/home-link/home-copy"
-import { emptyLogReport } from "@/lib/home-link/leetype-log"
 import type { Pairing } from "@/lib/home-link/model"
 import { readSent, rememberSent } from "@/lib/home-link/sent"
 import {
   answersHeldAtHome,
-  letGoHeldSessionNotes,
   onNotesAcked,
-  sendSessionNotes,
-  sessionNotesGoing,
   stopKey,
 } from "@/lib/home-link/session-notes"
-import type { ReadKind } from "@/lib/home-link/session-notes-copy"
 import {
   answersIn,
   sessionNotesCopy,
   stopsIn,
 } from "@/lib/home-link/session-notes-copy"
-import type { Asked } from "@/lib/home-link/while-busy"
 import type { Answers } from "@/lib/session-reflection"
 import {
   answersOf,
@@ -48,97 +41,8 @@ import {
 } from "@/lib/session-stop"
 import type { SessionRecord } from "@/lib/tenant/types"
 
-type Row = {
-  seq: number
-  kind: ReadKind
-  key: string
-  revision: number
-  body: object
-  writtenAt: string
-}
-
-const PAGE = 3
-
-/** Home: its rows, and what it is asked. `backTo` puts it back from an older copy. */
-function homeOf(): {
-  put: (kind: ReadKind, key: string, body: object) => Row
-  ask: (kind: ReadKind, after: number) => Promise<Asked>
-  backTo: (seq: number) => void
-  asked: Array<string>
-  says: { now: "all" | "nothing" | "older" }
-  rows: () => ReadonlyArray<Row>
-} {
-  let rows: Array<Row> = []
-  let clock = 0
-  const asked: Array<string> = []
-  const says: { now: "all" | "nothing" | "older" } = { now: "all" }
-  return {
-    asked,
-    says,
-    rows: () => rows,
-    backTo: (seq): void => {
-      rows = rows.filter((row) => row.seq <= seq)
-    },
-    put: (kind, key, body): Row => {
-      const was = rows.filter((row) => row.kind === kind && row.key === key)
-      const last = was.at(-1)
-      if (
-        last !== undefined &&
-        JSON.stringify(last.body) === JSON.stringify(body)
-      )
-        return last
-      clock += 1
-      const row = {
-        seq: (rows.at(-1)?.seq ?? 0) + 1,
-        kind,
-        key,
-        revision: was.length + 1,
-        body,
-        writtenAt: new Date(
-          Date.UTC(2026, 11, 20) + clock * 1000
-        ).toISOString(),
-      }
-      rows.push(row)
-      return row
-    },
-    ask: (kind, after): Promise<Asked> => {
-      asked.push(`${kind} ${String(after)}`)
-      if (says.now === "nothing")
-        return Promise.resolve({ kind: "unreachable" })
-      if (says.now === "older")
-        return Promise.resolve({
-          kind: "answered",
-          answer: { status: 404, body: "" },
-        })
-      const latest = rows.filter(
-        (row) =>
-          row.kind === kind &&
-          row.seq > after &&
-          !rows.some(
-            (r) =>
-              r.kind === kind && r.key === row.key && r.revision > row.revision
-          )
-      )
-      const page = latest.slice(0, PAGE)
-      return Promise.resolve({
-        kind: "answered",
-        answer: {
-          status: 200,
-          body: JSON.stringify({
-            entries: page.map(({ key, revision, body, writtenAt }) => ({
-              key,
-              revision,
-              body,
-              writtenAt,
-            })),
-            next: page.at(-1)?.seq ?? after,
-            more: latest.length > PAGE,
-          }),
-        },
-      })
-    },
-  }
-}
+import type { Row } from "./session-notes-home"
+import { homeOf, runNotes } from "./session-notes-home"
 
 const paired: { now: Pairing } = { now: { kind: "paired", id: "p1" } }
 let home: ReturnType<typeof homeOf>
@@ -245,41 +149,17 @@ const answer = (
   ).toBe("kept")
 }
 
-const PUT = /^\/session-notes\/(stop|answers)\/(.+)$/
-
-/** One run of this phone's part of the drain, as `drainHome` runs it; what went, by its key. */
-async function run(
+/** One run of this phone's part of the drain; what went, by its key. */
+const run = (
   isReached = true,
   sessions: ReadonlyArray<SessionRecord> = []
-): Promise<Array<string>> {
-  const { going: notes, onPhone } = sessionNotesGoing(
-    "p1",
-    localStorage,
-    sessions
-  )
-  const put: Array<string> = []
-  const send: HomeCall = (_, path, sent) => {
-    const [, kind, key] = PUT.exec(path) ?? []
-    if (!isReached || (kind !== "stop" && kind !== "answers"))
-      return Promise.resolve({ status: 503, body: "" })
-    put.push(`${kind}/${key}`)
-    const note: object = JSON.parse(String(sent))
-    const { seq: _seq, kind: _kind, ...entry } = home.put(kind, key, note)
-    return Promise.resolve({ status: 200, body: JSON.stringify({ entry }) })
-  }
-  const said: Record<string, string> = {}
-  await sendSessionNotes(notes, send, emptyLogReport(), (key, word) => {
-    said[key] = word
+): Promise<Array<string>> =>
+  runNotes({
+    home,
+    pairing: "p1",
+    sessions,
+    reached: isReached ? "all" : "none",
   })
-  rememberSent(
-    localStorage,
-    readSent(localStorage, "p1"),
-    { sessionNotes: said },
-    { sessionNotes: onPhone }
-  )
-  letGoHeldSessionNotes(said, sessions)
-  return put
-}
 
 describe("a stop on the other phone", () => {
   it("shows at the next read, with its reason once that is picked, and is never among this phone's own", async () => {
@@ -563,7 +443,7 @@ describe("a session's answers", () => {
     expect(shown("s1")).toBeUndefined()
   })
 
-  it("changed here go once each, and are named anew only while they stand at home", async () => {
+  it("changed here go once each, and go named anew only while they stand at home", async () => {
     answer("worthwhile", "yes", 1)
     await run()
     answer("worthwhile", "no", 2)
@@ -576,14 +456,85 @@ describe("a session's answers", () => {
     sendAnswers("s1", 3, { worthwhile: "somewhat" }, { id: "theirs" })
     await copy.refresh()
     name("h1")
-    expect(named()).toBeUndefined()
+    expect(await run()).toEqual([])
+    expect(shown("s1")).toEqual({ worthwhile: "somewhat" })
     // Answered over here, it is to go anyway.
     answer("difficulty", "right", 4)
     name("h1")
-    expect(named()).toEqual(["h1"])
+    expect(named()).toContain("h1")
     expect(await run()).toEqual(["answers/s1"])
     name("h2")
     expect(named()).toContain("h2")
+  })
+
+  it("let go here, never go over what the other phone gave since, read or not", async () => {
+    for (const isRead of [true, false]) {
+      const session = `s${String(isRead)}`
+      answer("worthwhile", "yes", 1, session)
+      await run()
+      const own = reflections
+        .getSnapshot()
+        .kept.filter((r) => r.sessionId === session)
+      expect(reflections.letGo(own.map(({ id }) => id))).toBe(true)
+      sendAnswers(session, 2, { worthwhile: "no" }, { id: "theirs" })
+      if (isRead) await copy.refresh()
+      expect(await run()).toEqual([])
+      expect(shown(session)).toEqual({ worthwhile: "no" })
+    }
+  })
+
+  it("leaving, never go over a change this phone hasn't read, home away before or not", async () => {
+    for (const isAway of [true, false]) {
+      const session = `s${String(isAway)}`
+      answer("worthwhile", "yes", 0, session)
+      for (let n = 1; n <= REFLECTION_LIMIT; n += 1)
+        answer("worthwhile", "yes", n, `${session}-${String(n)}`)
+      await run(true, [sessionRecord({ id: session })])
+      if (isAway) await run(false)
+      sendAnswers(session, 2, { worthwhile: "no" }, { id: "theirs" })
+      expect(await run()).not.toContain(`answers/${session}`)
+      expect(shown(session)).toEqual({ worthwhile: "no" })
+    }
+  })
+
+  it("go again where a home put back lost them, and leave once it has them", async () => {
+    answer("worthwhile", "yes", 1)
+    await run()
+    const [own] = reflections.getSnapshot().kept
+    reflections.letGo([own.id])
+    home.backTo(0)
+    expect(await run()).toEqual(["answers/s1"])
+    expect(reflections.answerSets().owed).toEqual([])
+  })
+
+  it("show as one session's where this phone's own copy of it goes by another id", async () => {
+    answer("worthwhile", "yes", 1, "ours")
+    reflections.nameAnswers(() => ({ homeSessionIds: ["theirs"] }))
+    await run()
+    const both = { worthwhile: "yes", difficulty: "right" } as const
+    sendAnswers("theirs", 2, both)
+    await copy.refresh()
+    expect(shown("ours")).toEqual(both)
+    expect(shown("theirs")).toEqual(both)
+  })
+
+  it("show a change home dated no later than the one before", async () => {
+    sendAnswers("s1", 1, { worthwhile: "yes" })
+    await copy.refresh()
+    const was = home.rows().at(-1)?.writtenAt ?? ""
+    sendAnswers("s1", 2, { worthwhile: "no" }).writtenAt = was
+    await copy.refresh()
+    expect(shown("s1")).toEqual({ worthwhile: "no" })
+  })
+
+  it("held by what an earlier build remembered of them don't go again", async () => {
+    answer("worthwhile", "yes", 1)
+    await run()
+    const sent = readSent(localStorage, "p1")
+    const [, whole = ""] = (sent.sessionNotes["answers/s1"] ?? "").split(" ")
+    rememberSent(localStorage, sent, { sessionNotes: { "answers/s1": whole } })
+    sendAnswers("s1", 2, { worthwhile: "no" }, { id: "theirs" })
+    expect(await run()).toEqual([])
   })
 
   it("past the newest, leave where they stand at home, and stay where the other phone's do", async () => {
@@ -599,7 +550,8 @@ describe("a session's answers", () => {
     )
     sendAnswers("s0", 2, { worthwhile: "somewhat" }, { id: "theirs" })
     await copy.refresh()
-    expect(await run()).toEqual(["answers/s1"])
+    // Home says it has the other: nothing is written over.
+    expect(await run()).toEqual([])
     expect(ids()).toContain("s0")
     expect(ids()).not.toContain("s1")
     expect(shown("s1")).toEqual({ worthwhile: "yes" })

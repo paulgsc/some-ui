@@ -10,7 +10,8 @@
  *   and by nothing remembered, however that ended, and only while the phone
  *   is under the pairing it was sent by; and what was remembered of
  *   each record it sends is forgotten first, so an answer that never comes
- *   leaves the record waiting to go, not held.
+ *   leaves the record waiting to go, not held. A session's one-tap answers
+ *   alone stay remembered: their sender asks home what stands first (NRB1).
  * - _Family:_ what home answers of each (as sent, otherwise, refused, nothing)
  *   × how the sending ends (done, thrown partway) × what was remembered
  *   before (held, nothing) × the pairing as it ends (the same, another, none).

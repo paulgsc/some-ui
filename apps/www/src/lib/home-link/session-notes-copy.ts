@@ -23,8 +23,9 @@
  *   last had them, from either phone, with what this phone hasn't sent yet
  *   laid over them, so both come to show the same. Nothing read is sent home,
  *   or written among this phone's own, but by its person answering over it,
- *   and then with every answer that showed; and no set home has had goes again
- *   over another phone's.
+ *   and then with every answer that showed; and no set home said it had goes
+ *   again over another phone's: a run reads what stands there before it sends
+ *   any (`./session-notes`).
  * - Family: which phone noted it (this one, and has it still or has let it
  *   leave once home held it (SS3); another) × what it is (a stop with
  *   or without its reason; answers given, changed, taken back, let go here) ×
@@ -35,9 +36,11 @@
  *   another).
  * - Tolerance: of answers given on both phones the last to reach home stands,
  *   which can be the ones given first, on the phone that was away; home keeps
- *   each. So does one a phone sends again having lost what it remembers of
- *   home. This phone's own that another's took the place of stay here, unseen,
- *   about 300 bytes a set, as do any the copy has no room for, and show again
+ *   each. A set can still go again over the other phone's where this phone
+ *   never heard home take it, forgot that home had (paired anew), joined it
+ *   from two an earlier build left, or in the moments between a run's read
+ *   and its write. This phone's own that another's took the place of stay
+ *   here, unseen, about 300 bytes a set, and show again
  *   where the copy has let the other's go. A session is matched by its id, or home's id for it that the note names: one home
  *   keeps under an id the note doesn't name shows no note. A stop's reason is
  *   picked on the phone that was stopped (C3014). Past the copy's bytes
@@ -45,7 +48,8 @@
  *   go here by a build before this one show again, and so do those let go on a
  *   phone too full to remember it. A home put back that has the last note read
  *   at a higher version again reads as one that wasn't.
- * - Proof: `__tests__/session-notes-copy.test.ts`.
+ * - Proof: `__tests__/session-notes-copy.test.ts`, and for the answers
+ *   `__tests__/two-phones-answers.test.ts`, which generates their orders.
  */
 import { readAs } from "@some-ui/core-utils"
 import { z } from "zod"
@@ -61,6 +65,7 @@ import { whileWatched } from "./moved"
 import { phoneCopy } from "./phone-copy"
 import {
   answersHeldAtHome,
+  NOTES_PAGE,
   onNotesAcked,
   sessionNoteKey,
 } from "./session-notes"
@@ -69,20 +74,10 @@ import type { Asked } from "./while-busy"
 const KINDS = ["stop", "answers"] as const
 export type ReadKind = (typeof KINDS)[number]
 
-const ENTRY = z.object({
-  key: z.string(),
-  revision: z.number(),
-  body: z.record(z.string(), z.unknown()),
-  writtenAt: z.string(),
-})
 /** One home gave, and the place its page ended at, which is the last one's own. */
-type Entry = z.infer<typeof ENTRY> & { readonly page: number }
-/** `GET /session-notes/:kind`. */
-const PAGE = z.object({
-  entries: z.array(ENTRY),
-  next: z.number(),
-  more: z.boolean(),
-})
+type Entry = z.infer<typeof NOTES_PAGE>["entries"][number] & {
+  readonly page: number
+}
 
 /** The last note a read of a kind had, and its place on home. */
 const MARK = z.object({
@@ -109,6 +104,9 @@ const NO_OWN: ReadonlySet<string> = new Set()
 const writtenAt = ({ writtenAt: at }: Held): number =>
   Date.parse(String(at)) || 0
 
+const revisionOf = ({ revision }: Held): number =>
+  typeof revision === "number" ? revision : 0
+
 /** The copy over `ports`: what the app uses, and what a test hands in. */
 export function sessionNotesCopy(
   ports: Pick<
@@ -133,7 +131,7 @@ export function sessionNotesCopy(
       if (asked.kind === "busy" || asked.kind === "away")
         return { kind: "unreachable" }
       if (asked.kind !== "answered") return asked
-      const page = readAs(PAGE, asked.answer.body)
+      const page = readAs(NOTES_PAGE, asked.answer.body)
       if (asked.answer.status !== 200 || page === null) return asked
       const { next, more } = page
       entries.push(...page.entries.map((entry) => ({ ...entry, page: next })))
@@ -169,8 +167,9 @@ export function sessionNotesCopy(
             writtenAt: last.writtenAt,
           }
     const notes = read.entries.map(
-      ({ key, writtenAt: written, body }): Held => ({
+      ({ key, revision, writtenAt: written, body }): Held => ({
         id: sessionNoteKey({ kind, key }),
+        revision,
         writtenAt: written,
         note: body,
       })
@@ -194,8 +193,10 @@ export function sessionNotesCopy(
     // leaves the phone later (SS3) is here already.
     own: () => NO_OWN,
     takes: () => true,
-    // A note's last version is its state.
-    grows: (held, got) => writtenAt(got) > writtenAt(held),
+    // A note's last version is its state, whatever home's clock did between
+    // the two; a home put back from an older copy counts them from lower.
+    grows: (held, got) =>
+      revisionOf(got) > revisionOf(held) || writtenAt(got) > writtenAt(held),
     order: writtenAt,
     maxBytes: COPIES.sessionNotes.bytes,
   })

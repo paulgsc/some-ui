@@ -1248,6 +1248,8 @@ describe("LA24: a reflection goes past home only in the ways listed", () => {
       )
     ).toEqual([LOGS, NOTES])
     expect(read(NOTES).match(/["`]\/[a-z][^"`$]*/g)).toEqual([
+      // What stands there, read before a set is sent (NRB1).
+      "`/session-notes/answers?after=",
       "`/session-notes/",
     ])
   })
