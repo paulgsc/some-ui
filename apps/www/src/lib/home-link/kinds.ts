@@ -662,24 +662,19 @@ export const HOME_KINDS = {
     shape: "doc",
     writes: ["PUT /session-notes/:kind/:key"],
     read: {
-      by: "later",
-      story: "HS5",
+      by: "copy",
       route: "GET /session-notes/:kind",
-      gap: "When and why a session on another phone was stopped, how often it was opened, and the quick answers given there. Two phones that count one session, the one that made it among them, send their counts under one name (C2875): home's latest is one phone's alone, and its versions hold the other's.",
+      at: "apps/www/src/lib/home-link/session-notes-copy.ts",
     },
     stays:
-      "A stop still open, and the counts of a session neither finished nor cut short.",
+      "A stop still open; and how often a session was opened, glanced away from and picked up, which no screen shows. Two phones that count one session, the one that made it among them, send their counts under one name (C2875): home's latest is one phone's alone, and its versions hold the other's.",
     keeps: {
       own: {
         by: "unsent",
         proof: ["apps/www/src/lib/home-link/__tests__/session-notes.test.ts"],
       },
-      cache: {
-        at: [
-          "apps/www/src/lib/session-stop/index.ts",
-          "apps/www/src/lib/session-reflection/policy.ts",
-        ],
-      },
+      // Beside it, this phone's own newest (`session-stop`, `session-reflection/policy`).
+      cache: "sessionNotes",
     },
   },
   studyNotes: {

@@ -91,6 +91,8 @@ function keepReflections(): void {
   }))
   const nothing = (): void => undefined
   reflections.fromHome({
+    answers: () => [],
+    heldAnswers: () => (): boolean => false,
     held: () => held,
     subscribe: () => nothing,
     watch: () => nothing,

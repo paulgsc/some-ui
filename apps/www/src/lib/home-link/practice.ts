@@ -84,6 +84,7 @@ import {
   sessionNotesRefused,
   sessionNotesToSend,
 } from "./session-notes"
+import { wireStopsHome } from "./session-notes-copy"
 import { onShelfRemoval, removalsWaiting, sendRemovals } from "./shelf-removals"
 import type { StudioReport } from "./studio-log"
 import { studioToSend } from "./studio-log"
@@ -240,6 +241,7 @@ export const practiceLane: LaneOf<"practice"> = {
     const stopReads = watchPracticeStores()
     const stopHidden = onHidden(koreanJoinAgain)
     wireReflectionsHome()
+    wireStopsHome()
     sceneAsks.fromHome(routineReads())
     const unsubscribeCache = queryClient.getQueryCache().subscribe((event) => {
       if (!isSessionsQuery(event.query.queryHash)) return

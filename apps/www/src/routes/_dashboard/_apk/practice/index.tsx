@@ -33,9 +33,11 @@ import {
   closingStop,
   cutShortStop,
   finishedSince,
+  isStopKept,
   latestStop,
-  REASONS,
+  reasonSaid,
 } from "@/lib/session-stop"
+import { useStopsFromHome } from "@/lib/session-stop/use-stops-from-home"
 import { touchedToday } from "@/lib/study-nudge"
 import { useStudySessions } from "@/lib/study-sessions"
 import type { SessionRecord } from "@/lib/tenant"
@@ -151,6 +153,7 @@ const StudyCard = ({
         (b.completedAt ?? "") > (a.completedAt ?? "") ? b : a
       )
     : null
+  useStopsFromHome()
   const cut = lastFinished && cutShortStop(lastFinished)
 
   const lessons =
@@ -263,11 +266,10 @@ const StudyCard = ({
         <div className="flex flex-col gap-2">
           <p className="text-muted-foreground text-sm">
             Cut short at {formatTimecode(cut.elapsedMs)}
-            {cut.reason
-              ? `: ${REASONS.find(([id]) => id === cut.reason)?.[1] ?? ""}`
-              : "."}
+            {cut.reason ? `: ${reasonSaid(cut.reason)}` : "."}
           </p>
-          {cut.reason === null && (
+          {/* Another phone's is picked there (C3014). */}
+          {cut.reason === null && isStopKept(cut) && (
             <StopReasons key={cut.stoppedAt} stop={cut} from="home" />
           )}
         </div>

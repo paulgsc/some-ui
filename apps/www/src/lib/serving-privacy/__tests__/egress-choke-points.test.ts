@@ -157,6 +157,8 @@ const SAID_IN_LINK = [
   "reflections-copy",
   // The one-tap answers, with what is noted around a session (C2928).
   "session-notes",
+  // Those of every phone, read back (NRB1).
+  "session-notes-copy",
   "takes-read",
   "voice",
   "voice-audio",
@@ -1230,7 +1232,8 @@ describe("LA24: a reflection goes past home only in the ways listed", () => {
       sendCalls(LOGS, read(LOGS)).filter(([method]) => method !== '"GET"')
     ).toEqual([])
     // The answers' own reader is called in the link by one module (a value
-    // passed on another way is LA24's to review), whose one path is
+    // passed on another way is LA24's to review; `LOGS` alone reads them back,
+    // NRB1), whose one path is
     // `/session-notes` (paulgsc/server docs/identity.md, invariant 43).
     const NOTES = "lib/home-link/session-notes.ts"
     const link = sourceFiles().filter(
@@ -1243,7 +1246,7 @@ describe("LA24: a reflection goes past home only in the ways listed", () => {
           f !== "lib/home-link/kinds.ts" &&
           /["`]\/session-notes\b/.test(read(f))
       )
-    ).toEqual([NOTES])
+    ).toEqual([LOGS, NOTES])
     expect(read(NOTES).match(/["`]\/[a-z][^"`$]*/g)).toEqual([
       "`/session-notes/",
     ])
