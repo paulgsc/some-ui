@@ -376,7 +376,7 @@ describe("two builds over one list, in any order (UR1)", () => {
             const id = seen[under(seen.length)]
             const isGone = list.remove(same(id))
             if (isGone) live.delete(id)
-            said.push(`${isNew ? "new" : "old"} let go ${id} ${isGone}`)
+            said.push(`${isNew ? "new" : "old"} let go ${id} ${String(isGone)}`)
           }
           room()
         }
