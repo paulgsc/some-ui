@@ -8,6 +8,7 @@ import { useEffect, useMemo, useSyncExternalStore } from "react"
 import { usePairing } from "@/lib/home-link"
 import { whileWatched } from "@/lib/home-link/moved"
 import type { SessionRecord } from "@/lib/tenant"
+import { useSessions } from "@/lib/tenant"
 
 import type { StudySessions } from "./home"
 import {
@@ -39,10 +40,12 @@ export function useWithHome(own: ReadonlyArray<SessionRecord>): StudySessions {
   )
 }
 
-/** The session `id` as home last gave it: another phone's, on its own page. */
+/** The session `id` as home last gave it, beside this phone's own, on its page. */
 export function useSessionAtHome(id: string): SessionRecord | null {
-  // As the list has it, so one let go here opens nothing at its old address.
-  const { sessions } = useWithHome(NONE)
+  const { data: own } = useSessions()
+  // As the list has it, so one let go here opens nothing at its old address,
+  // and one that left opens under the id this phone gave it.
+  const { sessions } = useWithHome(own ?? NONE)
   return sessions.find((session) => session.id === id) ?? null
 }
 
