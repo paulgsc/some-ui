@@ -257,6 +257,16 @@ function ledger(state: JobsState, kind: ShareKind): ReadonlyArray<ShareLeg> {
   return legs
 }
 
+/**
+ * The runs that may have gone by a file by `asOf`, with what any run here
+ * read, one that came while the clock was ahead of `asOf` too: a file read is
+ * read, and never filed again for a clock put right.
+ */
+const runsGoneBy = (state: JobsState, asOf: number): Runs => ({
+  ...runsBy(state, asOf),
+  read: runsNow(state).read,
+})
+
 /** The first event of `kind` a run missed, by `asOf`, or null. */
 function firstMissed(
   state: JobsState,
@@ -264,7 +274,7 @@ function firstMissed(
   asOf: number
 ): number | null {
   const legs = ledger(state, kind)
-  const runs = runsBy(state, asOf)
+  const runs = runsGoneBy(state, asOf)
   // Only what a file filed with home carried can be missed.
   const filed = legs.filter((l) => l.filed)
   const from = Math.min(...filed.map((l) => l.since))
@@ -285,9 +295,7 @@ function firstMissed(
  * so the next file says it, and is the one a run reads or misses.
  */
 function daysMissed(state: JobsState, asOf: number): ReadonlyArray<string> {
-  const runs = runsBy(state, asOf)
-  // By any run here, one that came while the clock was ahead of `asOf` too.
-  const { read } = runsNow(state)
+  const runs = runsGoneBy(state, asOf)
   const saying = new Map<string, Array<ShareLeg>>()
   for (const leg of ledger(state, "decisions")) {
     if (leg.arrival === null || !Object.hasOwn(state.untouched, leg.share.id))
@@ -299,7 +307,7 @@ function daysMissed(state: JobsState, asOf: number): ReadonlyArray<string> {
     const last = legs.at(-1)
     return last?.arrival == null ||
       at(last.arrival.at) < runs.horizon ||
-      legs.some(({ share }) => read.has(share.file)) ||
+      legs.some(({ share }) => runs.read.has(share.file)) ||
       wentBy(last, runs) === undefined
       ? []
       : legs.map(({ share }) => share.id)

@@ -239,17 +239,33 @@ describe("createJobsRuntime", () => {
       expect(other.file()?.untouched).toEqual(["2026-10-22"])
     })
 
-    it("are not said again once a run named the file while the clock was ahead, now put right", () => {
-      const on = phone("2026-10-20T17:00:00Z")
-      on.runtime().keeping.fetched([digest("2026-10-19")])
-      const first = on.file()
-      expect(first?.untouched).toEqual(["2026-10-19"])
-      on.set("2026-10-22T18:00:00Z")
-      on.runtime().keeping.fetched([reading("2026-10-21", [first?.name ?? ""])])
-      on.set("2026-10-22T16:00:00Z")
-      on.runtime().keeping.fetched([reading("2026-10-22", [])])
-      expect(on.file()?.untouched ?? []).not.toContain("2026-10-19")
-    })
+    it.each([
+      ["none", false],
+      ["one", true],
+    ])(
+      "are not said again once a run named the file while the clock was ahead, now put right, a step in it: %s",
+      (_, stepped) => {
+        const on = phone("2026-10-20T17:00:00Z")
+        on.runtime().keeping.fetched([digest("2026-10-19")])
+        const [{ picks }] = on.runtime().getSnapshot().state.digests
+        if (stepped)
+          on.runtime().record({
+            type: "archived",
+            day: "2026-10-19",
+            pickId: picks[0].id,
+            fingerprint: picks[0].fingerprint,
+          })
+        const first = on.file()
+        expect(first?.untouched).toEqual(["2026-10-19"])
+        on.set("2026-10-22T18:00:00Z")
+        on.runtime().keeping.fetched([
+          reading("2026-10-21", [first?.name ?? ""]),
+        ])
+        on.set("2026-10-22T16:00:00Z")
+        on.runtime().keeping.fetched([reading("2026-10-22", [])])
+        expect(on.file()?.untouched ?? []).not.toContain("2026-10-19")
+      }
+    )
 
     it("are not said again once the phone may have let go of the run that read them", () => {
       const on = phone("2026-10-16T17:00:00Z")
