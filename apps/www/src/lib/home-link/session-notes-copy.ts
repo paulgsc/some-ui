@@ -3,7 +3,8 @@
  * (HOME-STATE HS5, #4050; #4281; `./kinds`' `sessionNotes`, over
  * `./home-copy`): each stop and each session's one-tap answers, so a session
  * cut short on one phone says so on the other, and both show the answers home
- * last had. Its counts aren't read: no screen shows them. The words around them
+ * last had. Its counts are asked for only as the export is made (`countsAtHome`),
+ * and kept nowhere: no screen shows them. The words around them
  * are `lib/session-stop`'s and `lib/session-reflection`'s, which are handed
  * the copy (`wireStopsHome`, `./reflections-copy`) and lay it beside this
  * phone's own; what goes home and what leaves is this phone's own alone.
@@ -114,6 +115,29 @@ const writtenAt = ({ writtenAt: at }: Held): number =>
 const revisionOf = ({ revision }: Held): number =>
   typeof revision === "number" ? revision : 0
 
+/** Every page from `after` on by `ask`, or the answer that wasn't one. */
+async function readOn(
+  ask: (after: number) => Promise<Asked>,
+  inFront: () => boolean,
+  after: number
+): Promise<{ readonly entries: Array<Entry> } | Asked> {
+  const entries: Array<Entry> = []
+  for (let at = after; ;) {
+    const from = at
+    const asked = await askHome(() => ask(from), inFront)
+    // Asked again already while the link was busy.
+    if (asked.kind === "busy" || asked.kind === "away")
+      return { kind: "unreachable" }
+    if (asked.kind !== "answered") return asked
+    const page = readAs(NOTES_PAGE, asked.answer.body)
+    if (asked.answer.status !== 200 || page === null) return asked
+    const { next, more } = page
+    entries.push(...page.entries.map((entry) => ({ ...entry, page: next })))
+    if (!more || next <= at) return { entries }
+    at = next
+  }
+}
+
 /** The copy over `ports`: what the app uses, and what a test hands in. */
 export function sessionNotesCopy(
   ports: Pick<
@@ -125,31 +149,14 @@ export function sessionNotesCopy(
   }
 ): HomeCopy {
   const { ask, ...spec } = ports
-  /** Every page of `kind` from `after` on, or the answer that wasn't one. */
-  const readOn = async (
-    kind: ReadKind,
-    after: number
-  ): Promise<{ readonly entries: Array<Entry> } | Asked> => {
-    const entries: Array<Entry> = []
-    for (let at = after; ;) {
-      const from = at
-      const asked = await askHome(() => ask(kind, from), spec.inFront)
-      // Asked again already while the link was busy.
-      if (asked.kind === "busy" || asked.kind === "away")
-        return { kind: "unreachable" }
-      if (asked.kind !== "answered") return asked
-      const page = readAs(NOTES_PAGE, asked.answer.body)
-      if (asked.answer.status !== 200 || page === null) return asked
-      const { next, more } = page
-      entries.push(...page.entries.map((entry) => ({ ...entry, page: next })))
-      if (!more || next <= at) return { entries }
-      at = next
-    }
-  }
   // One read runs at a time, so this is the page being read's.
   let reached: Mark | undefined
   const readKind = async ({ kind, from }: Page): Promise<Asked> => {
-    let read = await readOn(kind, from === undefined ? 0 : from.at - 1)
+    let read = await readOn(
+      (after) => ask(kind, after),
+      spec.inFront,
+      from === undefined ? 0 : from.at - 1
+    )
     // Home lost the last it had: from the start.
     if (
       from !== undefined &&
@@ -161,7 +168,7 @@ export function sessionNotesCopy(
             (revision === from.revision && at === from.writtenAt))
       )
     )
-      read = await readOn(kind, 0)
+      read = await readOn((after) => ask(kind, after), spec.inFront, 0)
     if (!("entries" in read)) return read
     const last = read.entries.at(-1)
     reached =
@@ -273,4 +280,23 @@ export const wireStopsHome = (): void => {
     subscribe: copy.subscribe,
     watch,
   })
+}
+
+/** Reads the stops and answers now; whether home gave all it has. */
+export const readNotesNow = async (): Promise<boolean> => {
+  await copy.refresh()
+  return copy.ended()?.kind === "read"
+}
+
+/**
+ * Each session's counts as home holds them, asked for as the export is made
+ * and kept nowhere: no screen shows them. Null where home didn't give them.
+ */
+export async function countsAtHome(): Promise<ReadonlyArray<unknown> | null> {
+  const read = await readOn(
+    (after) => askSessionNotes("paths", after),
+    phoneCopy("sessionNotes").inFront,
+    0
+  )
+  return "entries" in read ? read.entries.map(({ body }) => body) : null
 }

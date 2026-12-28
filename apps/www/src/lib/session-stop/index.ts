@@ -170,14 +170,16 @@ const PATHS = [
   "pickUps",
 ] as const satisfies ReadonlyArray<Path>
 
+const isPathCounts = (value: unknown): value is PathCounts =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof Reflect.get(value, "sessionId") === "string" &&
+  PATHS.every((path) => typeof Reflect.get(value, path) === "number")
+
 const paths = boundedList(
   "some-ui:session-paths",
   Number.POSITIVE_INFINITY,
-  (value): value is PathCounts =>
-    typeof value === "object" &&
-    value !== null &&
-    typeof Reflect.get(value, "sessionId") === "string" &&
-    PATHS.every((path) => typeof Reflect.get(value, path) === "number"),
+  isPathCounts,
   undefined,
   {
     id: ({ sessionId }) => sessionId,
@@ -324,8 +326,8 @@ const handed = createListeners()
 
 /**
  * Those of the other phones (NRB1, `lib/home-link/session-notes-copy`), for a
- * screen that shows a stop (`./use-stops-from-home`): what sends, exports,
- * picks up or closes a session reads this phone's own alone.
+ * screen that shows a stop (`./use-stops-from-home`): what sends, picks
+ * up or closes a session reads this phone's own alone.
  */
 export const stopsFromHome = {
   /** The home link hands them in; the Android app alone. */
@@ -376,6 +378,49 @@ const latestAtHome = (sessionId: string): Stop | null =>
         last === null || stop.stoppedAt > last.stoppedAt ? stop : last,
       null
     )
+
+/** Whether a note's session is one of `sessions`, by its id or home's for it. */
+const isOf =
+  (sessions: ReadonlySet<string>) =>
+  ({
+    sessionId,
+    homeSessionIds = [],
+  }: Pick<Stop, "sessionId" | "homeSessionIds">): boolean =>
+    [sessionId, ...homeSessionIds].some((id) => sessions.has(id))
+
+/**
+ * This phone's own stops, and beside them those of `sessions` home holds that
+ * it lacks (NRB1), newest first.
+ */
+export function everyStop(sessions: ReadonlySet<string>): Array<Stop> {
+  const own = store.read()
+  const theirs = stopsFromHome
+    .held()
+    .filter(isStop)
+    .filter((stop) => isOf(sessions)(stop) && !own.some(same(stop)))
+  return [...own, ...theirs].sort((a, b) =>
+    b.stoppedAt.localeCompare(a.stoppedAt)
+  )
+}
+
+/**
+ * This phone's own counts, and beside them those of `sessions` among
+ * `atHome`, home's, that it has none of its own for.
+ */
+export function everyPathCounts(
+  atHome: ReadonlyArray<unknown>,
+  sessions: ReadonlySet<string>
+): Array<PathCounts> {
+  const own = paths.read()
+  const ids = new Set(own.map(({ sessionId }) => sessionId))
+  return [
+    ...own,
+    ...atHome
+      .filter(isPathCounts)
+      .filter(isOf(sessions))
+      .filter(({ sessionId }) => !ids.has(sessionId)),
+  ]
+}
 
 /** Whether this device kept `stop`: its own dialog says when it didn't. */
 export const isStopKept = (stop: Stop): boolean => store.read().some(same(stop))

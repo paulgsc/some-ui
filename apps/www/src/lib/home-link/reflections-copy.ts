@@ -115,3 +115,9 @@ export const wireReflectionsHome = (): void =>
     sweep: copy.sweep,
     mayHoldAnswers,
   })
+
+/** Reads the written ones now; whether home gave them. */
+export const readReflectionsNow = async (): Promise<boolean> => {
+  await copy.refresh()
+  return copy.ended()?.kind === "read"
+}
