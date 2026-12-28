@@ -542,7 +542,7 @@ only from the lane's hook and the scene notes read for home only there
   new idea's only once its idea is sent, from `watchVoiceNotes`, which
   only `useVoiceHome`'s effect starts, and from the lane's exchange,
   `sendVoice`); the lane's runs are asked for as LA15 says, its
-  exchange is `sendVoice` (a copy pass, then `exchangeVoice` over the
+  exchange is `sendVoice` (a copy pass, waited for with any it owes after it, then `exchangeVoice` over the
   store's `keeping`, less what another home deleted (DHG1), asking home by id
   for one whose audio is nowhere here (VO5), its end read with the pass's by `runEnd`, LA14, then,
   only once that exchange is `synced`, one `letGoOnHomesWord(send)`, home's
