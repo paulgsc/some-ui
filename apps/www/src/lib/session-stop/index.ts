@@ -42,7 +42,8 @@ import { finishedNaturally } from "@/lib/wind-down"
  *   (the stops, the counts, the answers) × whether home holds it as it is, as it was, not
  *   at all, or no longer, put back from an older copy × whether its session is
  *   still on this device × what is done to answers before home hears it
- *   (changed, taken back, given again, let go).
+ *   (changed, taken back, given again, let go) × whether every build that
+ *   writes the list can read it (UR1, `lib/bounded-list/unread.ts`).
  * - Tolerance: counts or answers of one session under one id, kept on two phones
  *   (one backup set up twice, or, before C2823, another phone's played again
  *   from home) or by
@@ -50,15 +51,18 @@ import { finishedNaturally } from "@/lib/wind-down"
  *   home's latest; home keeps each version. A home put back from an older copy
  *   is given again what it lost as each would leave here or changes, not
  *   before. A write the storage refuses, being full, isn't kept; what is kept
- *   already stays. What a build before this one dropped is gone.
+ *   already stays. What a build before this one dropped is gone, and what one
+ *   from before UR1 moved aside stays in its copy, unshown (C3020).
  *   Answers all taken back or let go on a full phone, the app closed in the
  *   instant before that is noted, leave home's latest as it was; so do
  *   answers let go on a phone since unpaired that was always too full to keep
  *   any word of its home. What is owed isn't kept for one home or another: a
  *   phone paired with one, then another, then the first again can leave the
  *   first with an answer taken back in between.
- * - Proof: `__tests__/index.test.ts`, "SS3", and
- *   `lib/home-link/__tests__/session-notes.test.ts` for what home holds.
+ * - Proof: `__tests__/index.test.ts`, "SS3" and, for a row a build couldn't
+ *   read, "UR1", with `lib/session-reflection/__tests__/unread.test.ts` for
+ *   the answers; `lib/home-link/__tests__/session-notes.test.ts` for what home
+ *   holds.
  */
 
 export const REASONS = [
