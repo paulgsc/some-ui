@@ -24,7 +24,9 @@
  *   kept (`settleKept`), so one the phone couldn't store is done the next
  *   time, never lost: a kept paste's line can't take a new note, so every
  *   other take on it still waiting is one it replaced, or one a start brought
- *   back since (`BundleTakes.drop` tells them apart). Keep never counts
+ *   back since (`BundleTakes.drop` tells them apart). One brought back whose
+ *   draft was lost, or in a week that is over, is `./found-again`'s. Keep never
+ *   counts
  *   another paste begun at the same instant as kept, and the screen says
  *   when a change to the paste couldn't be kept.
  */

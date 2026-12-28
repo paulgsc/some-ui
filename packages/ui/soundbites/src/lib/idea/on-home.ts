@@ -34,6 +34,7 @@ import type { HomeRead } from "@some-ui/core-utils"
 import { assertNever, dayOf } from "@some-ui/core-utils"
 import type { PatternTake } from "@some-ui/voice-capture"
 
+import { answerOf } from "./draft"
 import type { Idea, IdeaFormat } from "./model"
 import { withWords } from "./model"
 import { overtaken, strandedRedos, waitingRedos } from "./redo"
@@ -273,7 +274,7 @@ type PhoneIdeas = {
 type RedoState = {
   /** What the ideas kept on this phone say; null until they are read. */
   readonly phone: PhoneIdeas | null
-  /** The takes on the desk of answers said again, as last listed. */
+  /** The takes on the desk of answers said again, as last listed (`redoTakes`). */
   readonly takes: ReadonlyArray<PatternTake>
   /** Waiting takes already asked to be deleted, so none is asked twice. */
   readonly dropping: ReadonlyArray<string>
@@ -300,16 +301,62 @@ function dropsOf(redo: RedoState): ReadonlyArray<string> {
   return overtaken(listed).filter((id) => !redo.dropping.includes(id))
 }
 
-/** `state` with `redo`, asking to delete any draft it newly finds overtaken. */
+/**
+ * `state` with `redo`, asking to delete any draft it newly finds overtaken,
+ * and asking home for any idea a take newly found waits for that home, its
+ * list read already, didn't list: a start may find one after that.
+ */
 function withRedo(state: OnHomeState, redo: RedoState): OnHomeStep {
   const drop = dropsOf(redo)
-  return {
-    state: {
-      ...state,
-      redo: { ...redo, dropping: [...redo.dropping, ...drop] },
-    },
-    effects: drop.length === 0 ? [] : [{ type: "dropRedos", takes: drop }],
+  const next: OnHomeState = {
+    ...state,
+    redo: { ...redo, dropping: [...redo.dropping, ...drop] },
   }
+  const { ideas } = state
+  const asked =
+    ideas.kind === "read" ? unlistedIdeas(state, ideas.value.ideas) : []
+  const unlisted =
+    ideas.kind === "read" ? unlistedIdeas(next, ideas.value.ideas) : []
+  return {
+    state: next,
+    effects: [
+      ...(drop.length === 0
+        ? []
+        : [{ type: "dropRedos", takes: drop } as const]),
+      ...unlisted
+        .filter((id) => !asked.includes(id))
+        .map((id): OnHomeEffect => ({ type: "askIdea", id })),
+    ],
+  }
+}
+
+/** Sends home, set aside, what waits here of `idea`, set aside there. */
+function strandedOf(
+  state: OnHomeState,
+  idea: string
+): ReadonlyArray<OnHomeEffect> {
+  const stranded = strandedRedos(draftRedos(state), idea)
+  return stranded.length === 0
+    ? []
+    : [{ type: "setAsideRedos", takes: stranded }]
+}
+
+/**
+ * The ideas an answer said again waits for here that home didn't list: set
+ * aside there, on another phone or before a start here found the answer
+ * (#4436), or not on this home yet. Home says which (`askIdea`).
+ */
+function unlistedIdeas(
+  state: OnHomeState,
+  listed: ReadonlyArray<HomeIdea>
+): ReadonlyArray<string> {
+  const waiting = draftRedos(state).flatMap((take) => {
+    const idea = answerOf(take.answers)?.idea
+    return take.waits === true && idea !== undefined ? [idea] : []
+  })
+  return [...new Set(waiting)].filter(
+    (id) => !listed.some((idea) => idea.id === id)
+  )
 }
 
 /** The notes home says were deleted for good from My data. */
@@ -377,6 +424,12 @@ export type OnHomeEvent =
         readonly more: boolean
       }>
     }
+  /** Home, asked for one idea by its id, answered whether it is set aside. */
+  | {
+      readonly type: "ideaAsked"
+      readonly id: string
+      readonly read: HomeRead<{ readonly setAside: boolean }>
+    }
   | {
       readonly type: "listsRead"
       readonly seq: number
@@ -397,7 +450,10 @@ export type OnHomeEvent =
       readonly listed: boolean
       readonly write: HomeWrite<HomeLists>
     }
-  /** The desk of answers said again listed its takes. */
+  /**
+   * The desk of answers said again listed its takes, less any that an idea
+   * this phone can't read names.
+   */
   | { readonly type: "redoTakes"; readonly takes: ReadonlyArray<PatternTake> }
   /** The ideas on this phone were read: which answers it can say again. */
   | {
@@ -409,6 +465,8 @@ export type OnHomeEvent =
 export type OnHomeEffect =
   | { readonly type: "readIdeas"; readonly seq: number }
   | { readonly type: "readLists"; readonly seq: number }
+  /** Asks home for one idea by its id: one waiting here that its list lacks. */
+  | { readonly type: "askIdea"; readonly id: string }
   | {
       readonly type: "furnish"
       readonly id: string
@@ -583,9 +641,17 @@ export function stepOnHome(state: OnHomeState, event: OnHomeEvent): OnHomeStep {
                   type: "settleRedos",
                   deleted: deletedNotes(event.read.value.ideas),
                 },
+                ...unlistedIdeas(state, event.read.value.ideas).map(
+                  (id): OnHomeEffect => ({ type: "askIdea", id })
+                ),
               ]
             : [],
       }
+    }
+    case "ideaAsked": {
+      const { id, read } = event
+      if (read.kind !== "read" || !read.value.setAside) return same(state)
+      return { state, effects: strandedOf(state, id) }
     }
     case "listsRead": {
       if (event.seq !== state.seq) return same(state)
@@ -673,11 +739,7 @@ export function stepOnHome(state: OnHomeState, event: OnHomeEvent): OnHomeStep {
         return same({ ...state, writing: false, notice: unwritten(write) })
       }
       const { ideas } = state
-      const stranded = strandedRedos(draftRedos(state), event.id)
-      const effects: ReadonlyArray<OnHomeEffect> =
-        stranded.length === 0
-          ? []
-          : [{ type: "setAsideRedos", takes: stranded }]
+      const effects = strandedOf(state, event.id)
       // Home's list leaves an idea set aside out, as this one now is.
       return {
         effects,

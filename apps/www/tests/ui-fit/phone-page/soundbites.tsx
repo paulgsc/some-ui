@@ -163,6 +163,7 @@ const Library = (): JSX.Element => {
 
 /** Home's lists of subjects and keywords, which it keeps as they are. */
 const IDEAS_HOME: IdeasHome = {
+  idea: () => Promise.resolve({ kind: "older" }),
   ideas: () =>
     Promise.resolve({ kind: "read", value: { ideas: [], more: false } }),
   lists: () =>

@@ -136,8 +136,7 @@ export function phoneOnlyTakes(): LibraryOnPhone {
           phoneGameBites().subscribe(read),
           whenPlacesKnown(read),
           onHomeSound(read),
-          // Studio's and the soundbites' stores, once a page hands each in:
-          // Studio's route hands its own in after Takes first reads.
+          // Studio's and the soundbites' stores, once each is handed in.
           onStudioKept(read),
           onSoundbitesKept(read),
         ]
