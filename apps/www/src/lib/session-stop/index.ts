@@ -55,8 +55,8 @@ import { finishedNaturally } from "@/lib/wind-down"
  *   from before UR1 moved aside stays in its copy, unshown (C3020). What UR1
  *   accepts, this does: a session counted again under a build that couldn't
  *   read its counts keeps the later tally; answers taken back or let go under
- *   one that couldn't read them come back as given before, and home isn't told
- *   they went; and an app killed on a phone too full for the note leaves a row
+ *   one that couldn't read them come back as given before, and home, if it
+ *   hadn't heard they went, isn't told; and an app killed on a phone too full for the note leaves a row
  *   to its copy.
  *   Answers all taken back or let go on a full phone, the app closed in the
  *   instant before that is noted, leave home's latest as it was; so do
