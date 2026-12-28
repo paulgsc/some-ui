@@ -125,6 +125,9 @@ export function readNow(from: string | undefined): boolean {
   return true
 }
 
+/** The soundbites as the last read of their store found them. */
+export const soundbitesRead = (): ReadonlyArray<Candidate> => soundbites
+
 async function readStudio(): Promise<void> {
   const studio = studioKeeping()
   if (studio === null) return

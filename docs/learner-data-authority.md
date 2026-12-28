@@ -600,10 +600,13 @@ only from the lane's hook and the scene notes read for home only there
   landed (`sweepIdeaTakes`), which takes a waiting one too. A mark
   goes to home only while its note reads set aside where it is kept, or
   is listed nowhere by its store, read this pass (`marksSendable`; the
-  soundbites count as read only once the pass has read them): one whose
-  note reads current, its write still pending or never landed (the app
-  closed between the owe and the soundbites' write), is taken back by the
-  next copy pass (`settleMarks`). A pass also forgets a mark whose note
+  soundbites count as read only once the pass has read them). One whose
+  note reads current, its write still pending in this launch, stays owed
+  (`owedHere`) and holds its note back, and asks for a run once it lands
+  (`landed`, #4437): it is taken back only by that write failing. One owed
+  by a launch before, whose write never landed (the app closed between the
+  owe and the soundbites' write), is taken back by the next copy pass
+  (`settleMarks`). A pass also forgets a mark whose note
   its store, read, no longer lists and whose copy neither waits nor is
   held, and past `ASIDE_OWED_MAX` (500) owed marks drops the oldest whose
   note has left the phone, home holding it or not (a home without the
@@ -676,7 +679,9 @@ only from the lane's hook and the scene notes read for home only there
   that writes it when the mark was not owed or keeps it when the mark was
   taken back, or that drops `wireVoiceMarks` from `watchVoiceNotes` or
   `soundbitesOweMarks` from the soundbites route, or calls it later than
-  first in `watchVoiceNotes`; one that lets `sendVoice` hand `markSetAside`
+  first in `watchVoiceNotes`; one that has a pass take back a mark owed in
+  this launch, or the lane's `revision` count one its store has yet to
+  keep; one that lets `sendVoice` hand `markSetAside`
   a mark `marksSendable` does not pass, or reads the soundbites' standing
   from a list the pass did not read; one that drops `settleMarks` from
   `copyAll`, or has it forget a mark whose copy waits or is held, or drop
@@ -733,14 +738,7 @@ only from the lane's hook and the scene notes read for home only there
   phone that was never paired is not copied until it is. A scene note kept
   before HF2 noted when is told home as of its copy. A note set aside
   before marks were owed at Let go, or before the lane was wired, may leave
-  the phone before the pass that owes its mark. A soundbite whose
-  set-aside write lands after a pass read it as current has its mark taken
-  back by that pass and owed again by the next, which reads it set aside;
-  if a new soundbite makes room with it in between, home never gets its
-  mark, and one that goes in between goes unmarked and is marked by a later
-  run (home hears no soundbite). One let go before home had it
-  waits, after the app starts, until a page that reads the soundbites is
-  opened (#4437). A home put back to a version before epoch 53 while the app
+  the phone before the pass that owes its mark. A home put back to a version before epoch 53 while the app
   stays in front is sent such a note as if it still took the mark with it,
   until the phone next asks what it serves. While home runs a server without the set-aside route (before
   paulgsc/server#638), marks past `ASIDE_OWED_MAX` are lost, the oldest of
@@ -785,7 +783,7 @@ was silent, so the run ended as if all had gone.
 - _Claim:_ on a paired phone, the count Settings says waits
   (`voiceLane.useCounts`) is only notes this phone can still copy or send,
   now or once what each waits for comes (a home new enough for it; for a
-  soundbite let go, its page opened, LA13);
+  soundbite let go, its store keeping that, LA13);
   one it can never send is named with why (`unsentLines`: gone from this
   phone, as the Jobs notes let go before LG1 are, once home, asked, answers
   that it lacks it too, and until then neither counted nor named (VO5,

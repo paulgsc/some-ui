@@ -712,19 +712,57 @@ describe("home's set-aside mark on a note let go on the phone (MIC2)", () => {
     expect(marksIn(heard)).toEqual([setAsidePath({ id: "r1", at: LET_GO })])
   })
 
-  it("sends no mark for a soundbite its store still lists as current, and takes it back: the write is pending, or the app closed before it landed", async () => {
-    fakes.bites = [bite("b1")]
-    await sendVoice(home([]), AT_PAIRING)
-    expect(fakes.home?.getSnapshot().held).toEqual(["b1"])
-    const stop = watchVoiceNotes()
-    // Owed at Let go, its write to the soundbites' store not landed.
-    expect(voiceMarks.owe("b1", LET_GO, "soundbite")).toBe(true)
-    stop()
-    const heard: Array<string> = []
-    expect(await sendVoice(home(heard), AT_PAIRING)).toEqual({ kind: "synced" })
-    expect(marksIn(heard)).toEqual([])
-    expect(fakes.home?.getSnapshot().aside.owed).toEqual([])
-  })
+  it.each(["held on home", "not on home yet"])(
+    "keeps the mark of a soundbite %s while its set-aside write is pending, sending neither, and sends both once it lands (#4437)",
+    async (where) => {
+      fakes.bites = [bite("b1")]
+      const isHeld = where === "held on home"
+      const busy: HomeCall = () => Promise.resolve({ status: 503, body: "" })
+      await sendVoice(isHeld ? home([]) : busy, AT_PAIRING)
+      const stop = watchVoiceNotes()
+      // Owed at Let go; the pass before its write lands reads it as current.
+      expect(voiceMarks.owe("b1", LET_GO, "soundbite")).toBe(true)
+      stop()
+      const heard: Array<string> = []
+      expect(await sendVoice(home(heard), AT_PAIRING)).toEqual({
+        kind: "synced",
+      })
+      expect(heard).toEqual([])
+      expect(fakes.home?.getSnapshot().aside.owed).toHaveLength(1)
+
+      fakes.bites = [bite("b1", "set-aside")]
+      expect(await sendVoice(home(heard), AT_PAIRING)).toEqual({
+        kind: "synced",
+      })
+      expect(marksIn(heard)).toEqual([setAsidePath({ id: "b1", at: LET_GO })])
+      const sent = heard.filter((path) => !path.includes("/set-aside?"))
+      expect(sent).toHaveLength(isHeld ? 0 : 1)
+      if (!isHeld)
+        expect(sent.at(0)).toContain(`aside=${encodeURIComponent(LET_GO)}`)
+    }
+  )
+
+  it.each(["the write failed", "the app closed before it landed"])(
+    "takes back the mark of a soundbite its store lists as current: %s",
+    async (how) => {
+      fakes.bites = [bite("b1")]
+      await sendVoice(home([]), AT_PAIRING)
+      const stop = watchVoiceNotes()
+      expect(voiceMarks.owe("b1", LET_GO, "soundbite")).toBe(true)
+      const isFailed = how === "the write failed"
+      if (isFailed) voiceMarks.unowe("b1")
+      stop()
+      // Closed, the next launch knows of no write still to land.
+      if (!isFailed) vi.resetModules()
+      const run = isFailed
+        ? sendVoice
+        : (await import("@/lib/home-link/voice-run")).sendVoice
+      const heard: Array<string> = []
+      expect(await run(home(heard), AT_PAIRING)).toEqual({ kind: "synced" })
+      expect(marksIn(heard)).toEqual([])
+      expect(fakes.home?.getSnapshot().aside.owed).toEqual([])
+    }
+  )
 
   it("doesn't say when a soundbite was let go while its set-aside write is pending", async () => {
     fakes.bites = [bite("b1")]

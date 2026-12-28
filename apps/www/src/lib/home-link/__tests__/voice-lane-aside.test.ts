@@ -1,14 +1,19 @@
 /**
  * @vitest-environment jsdom
  *
- * The voice lane while a note let go before home had it waits for a home that
- * takes it with its mark (LA13): it holds no place and asks for no run until
- * then, and asks for one as home says it can.
+ * The voice lane while a note let go before home had it waits, for a home that
+ * takes it with its mark or for its store to keep that it was let go (LA13):
+ * it holds no place and asks for no run until then, and asks for one once
+ * either comes.
  */
+import type { Soundbite } from "@some-ui/soundbites"
 import { describe, expect, it, vi } from "vitest"
 
 import type { Serves } from "@/lib/home-link/serves-model"
 import { voiceLane } from "@/lib/home-link/voice"
+import { readStores } from "@/lib/home-link/voice-candidates"
+import { letGoMarks } from "@/lib/home-link/voice-marks-owed"
+import { keepSoundbites } from "@/lib/soundbite-keeping"
 import { phoneVoiceHome } from "@/lib/voice-home"
 import type { VoiceOut } from "@/lib/voice-home/model"
 
@@ -37,6 +42,20 @@ const note = (id: string): VoiceOut => ({
   ref: "line",
   at: "2026-12-25T00:00:00.000Z",
   contentType: "audio/webm",
+})
+
+const bite = (id: string): Soundbite => ({
+  id,
+  recordedAt: "2026-12-25T00:00:00.000Z",
+  durationMs: 5000,
+  mimeType: "audio/webm",
+  bytes: 4,
+  context: {
+    source: "reminder",
+    lastSessionAt: null,
+    openSessions: 0,
+    timeZone: "UTC",
+  },
 })
 
 describe("the voice lane, for a note let go before home had it (LA13)", () => {
@@ -70,4 +89,45 @@ describe("the voice lane, for a note let go before home had it (LA13)", () => {
       kept.mockRestore()
     }
   )
+
+  it("asks for a run once the soundbites' store has kept a let-go, with none of their pages opened (#4437)", async () => {
+    fakes.serves = "fits"
+    const LET_GO = "2026-12-25T00:01:00.000Z"
+    let bites: Array<Soundbite> = [bite("b1"), bite("b2")]
+    // As the app's start hands it in (`_apk/-phone-stores.ts`).
+    keepSoundbites({
+      store: {
+        list: () => Promise.resolve(bites),
+        audio: () => Promise.resolve(null),
+        subscribe: () => (): void => undefined,
+        letGoDeleted: () => Promise.resolve(),
+        letGoOnHome: () => Promise.resolve(),
+      },
+      atHome: () => undefined,
+      keptWhere: () => undefined,
+      audioFrom: () => undefined,
+    })
+    const home = phoneVoiceHome()
+    // b1 waits to go; home holds b2, which only its mark is owed for.
+    expect(letGoMarks.owe("b1", LET_GO, "soundbite")).toBe(true)
+    expect(letGoMarks.owe("b2", LET_GO, "soundbite")).toBe(true)
+    const state = home.getSnapshot()
+    const kept = vi
+      .spyOn(home, "getSnapshot")
+      .mockReturnValue({ ...state, waiting: [note("b1")], held: ["b2"] })
+    await readStores()
+    const before = voiceLane.revision()
+    expect(voiceLane.goesFirst?.()).toBe(false)
+
+    bites = bites.map((each) => ({
+      ...each,
+      standing: "set-aside",
+      setAsideAt: LET_GO,
+    }))
+    await readStores()
+    // The note, its mark, and the other's mark.
+    expect(voiceLane.revision()).toBe(before + 3)
+    expect(voiceLane.goesFirst?.()).toBe(true)
+    kept.mockRestore()
+  })
 })

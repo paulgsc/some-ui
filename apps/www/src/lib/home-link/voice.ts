@@ -62,6 +62,7 @@ import type { Candidate } from "./voice-candidates"
 import { candidates, storesRead } from "./voice-candidates"
 import { copyPasses, goneUnasked, unsendable } from "./voice-copy"
 import { voiceKept } from "./voice-held"
+import { landed } from "./voice-marks-owed"
 import { sendVoice } from "./voice-run"
 import { watchVoiceNotes } from "./voice-watch"
 
@@ -76,6 +77,12 @@ const episodeNotesNow = (): ReturnType<typeof episodeNotesWaiting> =>
 /** The Studio ideas home doesn't hold yet, and holds, under the pairing now. */
 const ideasNow = (): ReturnType<typeof ideasWaiting> =>
   ideasWaiting(localStorageOrNull(), pairing())
+
+/** Of `ids`, about to go home, those a run can send now (LA13). */
+const canGo = (
+  ids: ReadonlyArray<string>,
+  aside: VoiceHomeState["aside"]
+): ReadonlyArray<string> => landed(goingNow(ids, aside))
 
 /** The record without the copies no run sends: another home deleted them (DHG1). */
 export const sendable = (state: VoiceHomeState): VoiceHomeState => {
@@ -106,11 +113,11 @@ export const voiceLane: LaneOf<"voice"> = {
     const home = phoneVoiceHome()
     const state = home.getSnapshot()
     return (
-      goingNow(
+      canGo(
         state.waiting.map(({ id }) => id),
         state.aside
       ).some((id) => !home.deletedHeldBack.has(id)) ||
-      goingNow(goingStraight(state), state.aside).length > 0
+      canGo(goingStraight(state), state.aside).length > 0
     )
   },
   // A mark owed for a note set aside (MIC2), a Studio idea sent whole
@@ -118,17 +125,17 @@ export const voiceLane: LaneOf<"voice"> = {
   // (ST33) are something to send too, and so is a note going straight
   // from its store for want of room for a copy (VO3), and one whose audio is
   // gone, to ask home for (VO5). One home can't take with its mark yet counts
-  // once it can, which asks for a run.
+  // once it can, and one let go once its store says so, which asks for a run.
   revision: () => {
     const state = sendable(phoneVoiceHome().getSnapshot())
     const { aside } = state
     return (
-      goingNow(
+      canGo(
         [...state.waiting.map(({ id }) => id), ...goingStraight(state)],
         aside
       ).length +
       goneUnasked().length +
-      aside.owed.length +
+      landed(aside.owed.map(({ id }) => id)).length +
       ideasNow().waiting +
       episodeNotesNow().waiting +
       videosNow().waiting
