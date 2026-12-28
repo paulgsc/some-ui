@@ -269,6 +269,10 @@ it("keeps the removals of the last few pairings alone, however often the phone p
   for (const pairing of pairings) noteRemoved(p.storage, pairing, cafe, true)
   const waiting = pairings.filter((id) => removalsWaiting(p.storage, id) > 0)
   expect(waiting).toEqual(pairings.slice(-PAIRINGS_KEPT))
+  // Two late ones from before never take this pairing's.
+  noteRemoved(p.storage, "p5", cafe, true)
+  noteRemoved(p.storage, "p6", cafe, true)
+  expect(removalsWaiting(p.storage, "p7")).toBe(1)
 })
 
 describe("HS8: the phone keeps what home doesn't hold, and a cache of what it does", () => {

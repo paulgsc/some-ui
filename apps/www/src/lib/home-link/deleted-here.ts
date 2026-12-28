@@ -16,7 +16,7 @@
  *   deleted it can be sent it, and only answers deleted for good (LA23).
  * - _Family:_ each kind (`VOICE_OFS`) × where the receipt came (My data's
  *   delete, one of several, or a run's `409`) × how the store failed (its
- *   audio stayed, its mark wasn't stored, its page hasn't handed it in) ×
+ *   audio stayed, its mark wasn't stored, it hasn't been handed in yet) ×
  *   whether this build can read the row that names it × the
  *   app started again or not × the pairing after (the same home, another,
  *   none).
