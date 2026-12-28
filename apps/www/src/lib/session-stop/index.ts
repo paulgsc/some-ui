@@ -52,7 +52,12 @@ import { finishedNaturally } from "@/lib/wind-down"
  *   is given again what it lost as each would leave here or changes, not
  *   before. A write the storage refuses, being full, isn't kept; what is kept
  *   already stays. What a build before this one dropped is gone, and what one
- *   from before UR1 moved aside stays in its copy, unshown (C3020).
+ *   from before UR1 moved aside stays in its copy, unshown (C3020). What UR1
+ *   accepts, this does: a session counted again under a build that couldn't
+ *   read its counts keeps the later tally; answers taken back or let go under
+ *   one that couldn't read them come back as given before, and home isn't told
+ *   they went; and an app killed on a phone too full for the note leaves a row
+ *   to its copy.
  *   Answers all taken back or let go on a full phone, the app closed in the
  *   instant before that is noted, leave home's latest as it was; so do
  *   answers let go on a phone since unpaired that was always too full to keep
