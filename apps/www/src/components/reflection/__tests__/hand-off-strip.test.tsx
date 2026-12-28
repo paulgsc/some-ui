@@ -98,6 +98,8 @@ describe("HandOff's let go", () => {
     (_, isAnswered, hasHome, isSaid) => {
       vi.stubEnv("VITE_DEVICE_BACKEND", "true")
       reflections.fromHome({
+        answers: () => [],
+        heldAnswers: () => (): boolean => false,
         held: () => [],
         subscribe: () => (): void => undefined,
         watch: () => (): void => undefined,

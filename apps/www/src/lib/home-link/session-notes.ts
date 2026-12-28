@@ -30,7 +30,8 @@
  *   once a launch, and the rest of the drain goes on.
  */
 import type { HomeCall, KeyedStorage } from "@some-ui/core-utils"
-import { fingerprintOf, localStorageOrNull } from "@some-ui/core-utils"
+import { fingerprintOf, localStorageOrNull, readAs } from "@some-ui/core-utils"
+import { z } from "zod"
 
 import type { SessionMatch } from "@/lib/session-match"
 import type {
@@ -56,8 +57,9 @@ import { untakenTold } from "./keyed-send"
 import type { Answers } from "./leave-on-answer"
 import type { EachSent, LogReport } from "./leetype-log"
 import { entryCarries, sendEach } from "./leetype-log"
+import type { Pairing } from "./model"
 import type { KeyedGoing, Sent } from "./sent"
-import { readSent, wasPaired } from "./sent"
+import { lastSent, readSent, wasPaired } from "./sent"
 
 /** A session's answers as home is told them: none, once all are taken back. */
 type AnswersNote = Omit<Reflection, "body"> & { readonly answers: Given }
@@ -73,9 +75,16 @@ export type SessionNote = {
   | { readonly kind: "answers"; readonly note: AnswersNote }
 )
 
+/** A stop's key on home: its session, and when it was. */
+export const stopKey = ({
+  sessionId,
+  stoppedAt,
+}: Pick<Stop, "sessionId" | "stoppedAt">): string =>
+  `${sessionId}.${String(Date.parse(stoppedAt))}`
+
 const stopNote = (note: Stop): SessionNote => ({
   kind: "stop",
-  key: `${note.sessionId}.${String(Date.parse(note.stoppedAt))}`,
+  key: stopKey(note),
   as: fingerprintOf(note),
   note,
 })
@@ -219,6 +228,7 @@ export function sessionNotesGoing(
     ...answers.given.map(answersNote),
     ...answers.owed.map(answersNote),
   ].filter((note) => isHeld(note, sent.sessionNotes))
+  acked = []
   return {
     going: [...sessionNotesToSend(notes, sent), ...leaving],
     onPhone: (key) => keys.has(key),
@@ -232,14 +242,50 @@ const isOneOf = (
   return (sessionId) => ids.has(sessionId)
 }
 
+/** A stop or a set of answers as home holds it, by home's own answer. */
+type NoteAtHome = {
+  readonly id: string
+  readonly writtenAt: string
+  readonly note: unknown
+}
+
+/** What home answered in this run that it now holds of this phone's. */
+let acked: Array<NoteAtHome> = []
+
+/** Hears what home said it holds, at a run's end (`./session-notes-copy`). */
+let hearAcked: (notes: ReadonlyArray<NoteAtHome>) => void = () => undefined
+export const onNotesAcked = (hear: typeof hearAcked): void => {
+  hearAcked = hear
+}
+
+const ACK = z.object({ entry: z.object({ writtenAt: z.string() }) })
+
 /**
- * Lets go of the older of those home said, in this run (`answers`), it holds
- * as they are now (SS3).
+ * Whether home has said it holds a set of answers of this phone's as it is
+ * now, under the pairing held now, or, while that is still read, the one it
+ * was sent by; one reading, for one look.
+ */
+export function answersHeldAtHome(
+  now: Pairing = pairing()
+): (set: AnswersOwed) => boolean {
+  const storage = localStorageOrNull()
+  if (now.kind === "unpaired") return () => false
+  const sent =
+    now.kind === "paired" ? readSent(storage, now.id) : lastSent(storage)
+  return (set) => sent !== null && isHeld(answersNote(set), sent.sessionNotes)
+}
+
+/**
+ * Keeps in the copy of home's what home said it now holds, so a screen shows
+ * no older word of home's in its place (NRB1). Then lets go of the older of
+ * those home said, in this run (`answers`), it holds as they are now (SS3).
  */
 export function letGoHeldSessionNotes(
   answers: Answers,
   sessions: ReadonlyArray<SessionRecord>
 ): void {
+  if (acked.length > 0) hearAcked(acked)
+  acked = []
   letGoNotes(
     {
       stop: (stop) => isHeld(stopNote(stop), answers),
@@ -277,10 +323,14 @@ export async function sendSessionNotes(
     path: ({ kind, key }) =>
       `/session-notes/${kind}/${encodeURIComponent(key)}`,
     body: ({ note }) => note,
-    heldAs: (each, text, body) =>
-      Promise.resolve(
-        entryCarries(body, text) ? [sessionNoteKey(each), each.as] : null
-      ),
+    heldAs: (each, text, body) => {
+      if (!entryCarries(body, text)) return Promise.resolve(null)
+      const key = sessionNoteKey(each)
+      const writtenAt = readAs(ACK, body)?.entry.writtenAt
+      if (each.kind !== "paths" && writtenAt !== undefined)
+        acked.push({ id: key, writtenAt, note: each.note })
+      return Promise.resolve([key, each.as])
+    },
     refused: (each, status) => {
       answered(sessionNoteKey(each), `${REFUSED}${each.as}`)
       untaken(sessionNoteKey(each), status)

@@ -72,6 +72,12 @@ export const COPIES = {
     bytes: 512 * 1024,
     holds: "newest",
   },
+  sessionNotes: {
+    key: "some-ui:session-notes-home-copy",
+    // About four hundred stops and sets of answers.
+    bytes: 128 * 1024,
+    holds: "newest",
+  },
   roundPlayed: {
     key: "some-ui:rust-rounds.home-played",
     // About 2,400 sittings with a note on each of ten cards.

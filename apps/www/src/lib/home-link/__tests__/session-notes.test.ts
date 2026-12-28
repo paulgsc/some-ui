@@ -20,13 +20,16 @@ import type { Pairing } from "@/lib/home-link/model"
 import type { Sent } from "@/lib/home-link/sent"
 import { readSent, rememberSent, SENT_KEY } from "@/lib/home-link/sent"
 import {
+  answersHeldAtHome,
   letGoHeldSessionNotes,
   mayHoldAnswers,
+  onNotesAcked,
   sendSessionNotes,
   sessionNotesGoing,
   sessionNotesOf,
   sessionNotesRefused,
 } from "@/lib/home-link/session-notes"
+import type { AnswersAtHome } from "@/lib/session-reflection"
 import { REFLECTION_LIMIT, reflections } from "@/lib/session-reflection"
 import { giveAnswers } from "@/lib/session-reflection/__tests__/give-answers"
 import type { Stop } from "@/lib/session-stop"
@@ -85,7 +88,12 @@ function homeOf(answer: (path: string) => HomeAnswer | null = () => null): {
         status: 200,
         body: JSON.stringify({
           change: "added",
-          entry: { key: path, revision: versions.length, body },
+          entry: {
+            key: path,
+            revision: versions.length,
+            body,
+            writtenAt: MADE,
+          },
         }),
       })
     },
@@ -281,6 +289,8 @@ describe("what goes", () => {
         sessionNotes: { "stop/other": "held" },
       })
       reflections.fromHome({
+        answers: () => [],
+        heldAnswers: () => (): boolean => false,
         held: () => [],
         subscribe: () => (): void => undefined,
         watch: () => (): void => undefined,
@@ -622,6 +632,20 @@ describe("what leaves (SS3)", () => {
   })
 
   it("is a session's answers past the newest reflections, once it left and home, asked again, holds them", async () => {
+    // What home says it holds, as its copy here keeps it (NRB1).
+    let atHome: ReadonlyArray<AnswersAtHome> = []
+    onNotesAcked((notes) => {
+      atHome = [...atHome, ...notes.map(({ note }) => ({ note, writtenAt: 1 }))]
+    })
+    reflections.fromHome({
+      answers: () => atHome,
+      heldAnswers: () => answersHeldAtHome({ kind: "paired", id: PAIRING }),
+      held: () => [],
+      subscribe: () => (): void => undefined,
+      watch: () => (): void => undefined,
+      sweep: () => true,
+      mayHoldAnswers,
+    })
     const all = Array.from({ length: REFLECTION_LIMIT + 2 }, (_, n) =>
       session(`s${String(n)}`)
     )

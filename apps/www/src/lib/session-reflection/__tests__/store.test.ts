@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { fillStorage } from "@/lib/held-list/__tests__/storage-quota"
-import type { Reflection } from "@/lib/session-reflection"
+import type { Reflection, ReflectionsAtHome } from "@/lib/session-reflection"
 import {
   REFLECTION_LIMIT,
   reflections,
@@ -27,6 +27,18 @@ beforeEach(() => {
   localStorage.clear()
   reflections.letGo(reflections.getSnapshot().kept.map((r) => r.id))
 })
+
+/** The home link with nothing of home's, as before one is paired. */
+const NOTHING: ReadonlyArray<never> = []
+const NO_HOME: ReflectionsAtHome = {
+  held: () => NOTHING,
+  answers: () => NOTHING,
+  heldAnswers: () => (): boolean => false,
+  subscribe: () => (): void => undefined,
+  watch: () => (): void => undefined,
+  sweep: () => true,
+  mayHoldAnswers: () => false,
+}
 
 describe("reflections", () => {
   /** What a kill, or a build that doesn't know them, leaves. */
@@ -188,9 +200,15 @@ describe("reflections", () => {
       for (let n = 0; n < REFLECTION_LIMIT; n += 1)
         reflections.keep(line(`t${String(n)}`, "s2"))
       leftover()
+      const note = reflections.answerSets().given.at(0)
+      reflections.fromHome({
+        ...NO_HOME,
+        answers: () => [{ note, writtenAt: 1 }],
+      })
       const all = (): boolean => true
       reflections.letGoAnswers({ given: all, owed: all }, () => false)
       expect(reflections.answerSets()).toEqual({ given: [], owed: [] })
+      reflections.fromHome(NO_HOME)
     })
 
     it("keep the names of their session as they are changed and taken back, and naming one twice, or on a full phone, tells nobody", () => {
@@ -216,6 +234,8 @@ describe("reflections", () => {
   describe("a set let go that home may hold (C2928)", () => {
     const holds = (mayHold: boolean): void =>
       reflections.fromHome({
+        answers: () => [],
+        heldAnswers: () => (): boolean => false,
         held: () => [],
         subscribe: () => (): void => undefined,
         watch: () => (): void => undefined,
@@ -328,13 +348,15 @@ describe("reflections", () => {
   it("reads home's beside this phone's own, which stay as they were (HS5)", () => {
     reflections.keep(line("mine"))
     let held: ReadonlyArray<unknown> = [line("mine"), line("theirs")]
+    const answers: ReadonlyArray<never> = []
     const told = new Set<() => void>()
     const asking = { now: 0 }
-    const nothing = (): void => undefined
     const stop = reflections.watchHome()
     const listener = vi.fn()
     const unsubscribe = reflections.subscribe(listener)
     reflections.fromHome({
+      answers: () => answers,
+      heldAnswers: () => (): boolean => false,
       held: () => held,
       subscribe: (heard) => {
         told.add(heard)
@@ -390,13 +412,7 @@ describe("reflections", () => {
     expect(asking.now).toBe(0)
     unsubscribe()
     expect(told.size).toBe(0)
-    reflections.fromHome({
-      held: () => [],
-      subscribe: () => nothing,
-      watch: () => nothing,
-      sweep: () => true,
-      mayHoldAnswers: () => false,
-    })
+    reflections.fromHome(NO_HOME)
   })
 
   it("moves the old answers list over once, as stale answers", () => {
