@@ -189,6 +189,8 @@ describe("let go once it is the list's again (UR1)", () => {
   })
 })
 
+const ANY: Partial<UnreadRows<Row>> = { fromCopy: () => true }
+
 describe("of a copy an earlier build made, which noted nothing (UR1)", () => {
   it("brings back what still can't be read once it can, and a row that reads now only as `fromCopy` says", () => {
     plain().put(row("d", 4), () => false)
@@ -219,6 +221,30 @@ describe("of a copy an earlier build made, which noted nothing (UR1)", () => {
     expect(ids(list)).toEqual(["a"])
     expect(ids(list)).toEqual(["a"])
   })
+
+  it.each([
+    ["read", (): boolean => true, ["z", "b", "a"]],
+    [
+      "written",
+      (): boolean => newer(ANY).put(row("d", 4), () => false) !== "unwritable",
+      ["d", "z", "b", "a"],
+    ],
+  ])(
+    "finds a later copy's row as a note outlived is forgotten, the list first %s",
+    (_, first, want) => {
+      const listed = JSON.stringify([made("b", 2), row("a", 1)])
+      localStorage.setItem(KEY, listed)
+      localStorage.setItem(`${KEY}:unreadable:1`, listed)
+      localStorage.setItem(`${KEY}:unreadable:2`, JSON.stringify([row("z", 3)]))
+      localStorage.setItem(
+        `${KEY}:unread`,
+        JSON.stringify({ copies: 0, rows: [made("b", 2)] })
+      )
+      expect(first()).toBe(true)
+      expect(ids(newer(ANY))).toEqual(want)
+      expect(ids(newer(ANY))).toEqual(want)
+    }
+  )
 
   it("passes over a copy that is no list", () => {
     localStorage.setItem(KEY, "{")

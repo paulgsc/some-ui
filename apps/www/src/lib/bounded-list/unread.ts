@@ -193,10 +193,9 @@ export function rowsApart<T>(
     const left = [...rows].flatMap(([each, row]) =>
       listed.has(each) || (isItem(row) && letGo(row)) ? [] : [row]
     )
+    const isAsNoted = JSON.stringify(left) === JSON.stringify(was.rows)
     const now =
-      copies === was.copies && left.length === was.rows.length
-        ? was
-        : { copies, rows: left }
+      copies === was.copies && isAsNoted ? was : { copies, rows: left }
     return { was, now, text, last }
   }
 
