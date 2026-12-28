@@ -70,6 +70,14 @@ export function stillHearing(speaking: Speaking | null): boolean {
   return speaking?.phase === "listening" || speaking?.phase === "finishing"
 }
 
+/** Whether a take, a playback or a spoken note is under way on the screen. */
+export function underWay({ activity, screen }: StudioState): boolean {
+  return (
+    activity.kind !== "idle" ||
+    (screen.kind === "watch" && stillHearing(screen.speaking))
+  )
+}
+
 /** How many takes home holds wait on the phone for the owner's choice. */
 export function waiting(state: StudioState): number {
   return waitingCount(projectsOf(state), state.homeHas)

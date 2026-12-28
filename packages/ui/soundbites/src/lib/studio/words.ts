@@ -316,6 +316,9 @@ export const STUDIO_WORDS = {
     newVideo: "A new video",
     cancel: "Keep things as they are",
     opened: (title: string): string => `Opened “${title}”.`,
+    /** It landed while something was under way, so it wasn't opened (STP1). */
+    listed: (title: string): string =>
+      `“${title}” is saved. It is on Studio’s Start.`,
     revised: (title: string): string =>
       `“${title}” has a new version. Every take is still kept.`,
   },
