@@ -1168,13 +1168,51 @@ describe("which video Studio opens on (OPN1)", () => {
     }
   )
 
-  it("lists every video to pick from, those with no take on the phone too", () => {
-    expect(
-      othersOnPhone(both, null)
-        .map(({ id }) => id)
-        .sort()
-    ).toEqual(["newer", "older"])
-    expect(othersOnPhone(both, "older")).toEqual([])
+  // STV1: where a video's takes are × whether a video is open.
+  describe("STV1: Start lists every other video held", () => {
+    const [bare] = both
+    if (bare === undefined) throw new Error("no video to list")
+    const take = {
+      id: "t1",
+      shot: "path",
+      recordedAt: AT,
+      durationMs: 4_000,
+      mimeType: "audio/webm",
+      keptBy: [],
+      onPhone: true,
+    } satisfies Project["takes"][number]
+    const held = [
+      { ...bare, id: "none", takes: [] },
+      { ...bare, id: "home", takes: [{ ...take, onPhone: false }] },
+      { ...bare, id: "phone", takes: [take] },
+      // Reached from its show, so never listed here.
+      {
+        ...episodeProjectOf("episode", episodeText(), AT).project,
+        takes: [take],
+      },
+    ]
+
+    it.each([
+      [null, ["home", "none", "phone"]],
+      ["none", ["home", "phone"]],
+      ["home", ["none", "phone"]],
+      ["phone", ["home", "none"]],
+    ])("with %s open", (open, listed) => {
+      expect(
+        othersOnPhone(held, open)
+          .map(({ id }) => id)
+          .sort()
+      ).toEqual(listed)
+    })
+
+    it("puts one with takes still on the phone first", () => {
+      expect(othersOnPhone(held, null)[0]?.id).toBe("phone")
+    })
+
+    it("says a video has none on the phone, not a count of nothing", () => {
+      expect(STUDIO_WORDS.start.onPhone(0)).toBe("No takes on this phone")
+      expect(STUDIO_WORDS.start.onPhone(1)).toBe("1 take on the phone")
+    })
   })
 })
 

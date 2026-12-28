@@ -38,7 +38,7 @@
  *   its close returns it, never against the screen's copy. The answer waits
  *   in `filings`, not on the Done screen, so leaving that screen or the page
  *   loses none: it is filed when the close lands, or said lost if it fails.
- * - **Every video holding takes on the phone can be reached.** Start lists
+ * - **Every video held can be reached.** Start lists
  *   the others and opens any of them, so each one's takes can be shared and
  *   let go. An old Journal episode Studio can't move is no video: its notice
  *   says the room it takes, each time Studio opens.

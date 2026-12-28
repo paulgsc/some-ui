@@ -514,7 +514,7 @@ describe("Studio", () => {
     expect(screen.queryByText(W.letGo.unread)).toBeNull()
   })
 
-  it("lists the other videos holding takes on the phone, and opens one", async () => {
+  it("lists the other videos on the phone, and opens one", async () => {
     const video = (id: string, title: string, at: string): Project =>
       newProject(id, {
         author: "claude",
