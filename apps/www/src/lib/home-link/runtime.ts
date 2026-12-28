@@ -653,6 +653,9 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
         if (!path.startsWith("/")) {
           return Promise.reject(new Error(`not a path: ${path}`))
         }
+        // Its place is the one it was asked at, not its turn on the pace: a
+        // write that goes ahead of it holds the newer record (WRO1).
+        const writeOrder = ports.writeOrder?.next(method, path) ?? null
         // When the request went; a busy answer sends nothing and says
         // nothing of the key.
         let sent: number | null = null
@@ -665,6 +668,7 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
             token: pairing.token,
             ...(body === undefined ? {} : { body }),
             ...(range === undefined ? {} : { range }),
+            ...(writeOrder === null ? {} : { writeOrder }),
           },
           tapped,
           (at) => {
@@ -672,6 +676,7 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
           }
         ).then((answer) => {
           if (sent !== null) heardKey(pairing.id, answer, sent)
+          if (writeOrder !== null) ports.writeOrder?.heard(answer)
           // Home answers a route it doesn't have in plain words ("not
           // found"); a record it doesn't hold comes as its JSON error.
           if (

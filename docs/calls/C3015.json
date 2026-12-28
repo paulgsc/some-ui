@@ -1,0 +1,20 @@
+{
+  "id": "C3015",
+  "made": "2026-12-28",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/write-order.ts",
+    "some-ui:apps/www/src/lib/home-link/runtime.ts",
+    "some-ui:apps/www/src/lib/device-backend/native-http/index.ts"
+  ],
+  "chose": "A phone numbers its writes in the order it sends them, and home refuses one numbered no higher than the highest it has had from that phone for that kind. So a write that reaches home late, after the phone gave up on it, never takes a newer one's place. No clock is asked, and two phones' numbers are never compared: of their writes, the last to arrive still stands. A refused write isn't sent again as it was: the record waits, and the next run sends what it holds by then. Home keeps the highest in memory, so a write still on its way as home restarts can still land.",
+  "options": [
+    "The phone numbers its writes and home keeps the highest per phone and kind (chosen)",
+    "Each write names the version it follows (`over=`), as a week's send does (WJ1): it needs a version check in each kind's store and a version remembered for each record on the phone, and it misses a change made, unheard and changed back, where the late one still names the version that stands",
+    "Each write carries the phone's time: a clock can be set back",
+    "Keep the highest on home's disk: one more write for each write, for a gap of a few seconds at each restart"
+  ],
+  "gray": "The issue suggested `over=` and the coordinator of the run chose the number. It decides what home refuses, and which kinds the rule covers first: aph, ideas and their lists, Korean's record, session notes and the shelf. The owner would notice it only as an older version no longer coming back.",
+  "undo": "Stop handing the link `writeOrder` in `home-link/index.ts`; home takes a write with no number as before.",
+  "refs": ["#4431", "#4050"]
+}
