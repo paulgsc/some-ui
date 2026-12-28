@@ -66,9 +66,9 @@ describe("a kind that keeps only its newest whole", () => {
     const full = withAnswer(EMPTY_COPY, "a", answer, {}, small)
     expect(full.held.length).toBeLessThan(answer.length)
     expect(full.past).toBe(true)
-    expect(withAnswer(full, "a", answer.slice(0, 2), {}, small).past).toBe(
-      false
-    )
+    expect(
+      withAnswer(full, "a", answer.slice(0, 2), {}, small).past
+    ).toBeUndefined()
     // Another page's answer doesn't unsay it.
     expect(withAnswer(full, "b", [], {}, small).past).toBe(true)
   })

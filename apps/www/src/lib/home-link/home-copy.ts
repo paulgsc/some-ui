@@ -97,11 +97,11 @@ export type Copy<C> = {
    */
   readonly over: AsIs
   /**
-   * A doc's alone (a log's is false): whether home last gave some the copy
-   * has no room for. Where its pages are several, it stays said until the
+   * A doc's alone: home last gave some the copy has no room for. Absent where
+   * it has them all. Where its pages are several, it stays said until the
    * copy starts again.
    */
-  readonly past: boolean
+  readonly past?: true
   readonly through: C | null
   readonly pairing: string | null
 }
@@ -110,13 +110,12 @@ export type Copy<C> = {
 export const EMPTY_COPY: Copy<never> = {
   held: [],
   over: {},
-  past: false,
   through: null,
   pairing: null,
 }
 
 /** What a copy shows when it isn't this pairing's: nothing, the same array each time. */
-const NONE: DocCopy = { held: [], over: {}, past: false }
+const NONE: DocCopy = { held: [], over: {} }
 
 /** How a read ends on a phone paired with no home, the same object each time. */
 const UNPAIRED: ReadEnd<never> = {
@@ -275,7 +274,6 @@ export function withPage<C>(
   return {
     held: within([...kept, ...lacking], spec),
     over: copy.over,
-    past: copy.past,
     through,
     pairing: copy.pairing,
   }
@@ -317,7 +315,9 @@ export function withAnswer<P>(
   })
   const all = [...placed, ...fresh.values()]
   const held = within(all, spec)
-  const isOther = (r: Held): boolean => !onPage(page, keyOf(r))
+  const isPast =
+    held.length < all.length ||
+    (copy.past === true && held.some((r) => !onPage(page, keyOf(r))))
   const stays = new Set(held.map(keyOf))
   const versionOf = spec.versionOf ?? ((key: string): string => key)
   const listed = new Set([...given.keys()].map(versionOf))
@@ -335,9 +335,9 @@ export function withAnswer<P>(
   const next: Copy<null> = {
     held,
     over,
-    past: held.length < all.length || (copy.past && held.some(isOther)),
     through: null,
     pairing: copy.pairing,
+    ...(isPast ? { past: true } : {}),
   }
   return JSON.stringify(next) === JSON.stringify(copy) ? copy : next
 }
@@ -567,9 +567,9 @@ function copyOf<P, C>(
       value: {
         held,
         over: stringsIn(value.over),
-        past: value.past === true,
         through: spec.readThrough(value.through),
         pairing,
+        ...(value.past === true ? { past: true } : {}),
       },
       whole: held.length === value.held.length,
     }

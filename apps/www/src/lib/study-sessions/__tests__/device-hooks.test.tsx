@@ -6,7 +6,10 @@
  * the two land, and home is asked as a read of the screen's own (AW1).
  */
 import type { JSX, ReactNode } from "react"
-import { withQueryClient } from "@/test-support/query-client"
+import {
+  createTestQueryClient,
+  withQueryClient,
+} from "@/test-support/query-client"
 import { sessionRecord } from "@/test-support/session-record"
 import { onlineManager } from "@tanstack/react-query"
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
@@ -84,8 +87,9 @@ vi.mock("@/lib/tenant", async (importOriginal) => ({
 const finished = (name: string, createdAt: string): SessionRecord =>
   sessionRecord({ id: `home-${name}`, name, status: "completed", createdAt })
 
+let queryClient = createTestQueryClient()
 const wrapper = ({ children }: { children: ReactNode }): JSX.Element =>
-  withQueryClient(<>{children}</>)
+  withQueryClient(children, queryClient)
 const nameOf = (at: SessionAtHome | null | undefined): string | undefined =>
   at?.kind === "whole" ? at.session.name : at?.kind
 
@@ -93,6 +97,7 @@ beforeEach(() => {
   // The page keeps one copy as it loads: each test starts a page.
   vi.resetModules()
   localStorage.clear()
+  queryClient = createTestQueryClient()
   link.state = { kind: "reading" }
   link.options = []
   link.own = undefined
@@ -267,7 +272,8 @@ describe("an older session, kept as a line (C2940)", () => {
     await act(async () => {
       onlineManager.setOnline(false)
       onlineManager.setOnline(true)
-      await Promise.resolve()
+      // As a pull does, and lessons brought from home.
+      await queryClient.invalidateQueries()
     })
     expect(asked).toBe(0)
     expect(nameOf(page.current)).toBe("s0")

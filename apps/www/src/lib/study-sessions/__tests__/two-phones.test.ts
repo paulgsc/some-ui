@@ -462,7 +462,7 @@ describe("HS3: a session one phone finished shows on the other", () => {
     expect(a.sees()).toEqual(["bee"])
     expect(b.sees()).toEqual(["bee", "lunch"])
     // The app starting: the copy is there, and what it let go isn't known.
-    const copy = { held: [{ ...made("lunch") }], over: {}, past: false }
+    const copy = { held: [{ ...made("lunch") }], over: {} }
     expect(studySessions([], copy, "unread").sessions).toEqual([])
   })
 

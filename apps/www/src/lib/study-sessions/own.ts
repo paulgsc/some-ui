@@ -71,7 +71,6 @@ export async function ownStudySessions(): Promise<OwnSessions> {
   const given = beside({
     held: read.value.filter(isFinished),
     over: {},
-    past: false,
   })
   // Home's word where it is the home they went to: one it doesn't list was
   // deleted there.

@@ -144,7 +144,7 @@ describe("a session of this phone's own that left it", () => {
     sent: Parameters<typeof studySessions>[2],
     remembered: Remembered = whole
   ): ReturnType<typeof studySessions> =>
-    studySessions(own, { held, over: {}, past: false }, sent, remembered)
+    studySessions(own, { held, over: {} }, sent, remembered)
 
   it("shows from home as it last moved here, beside another phone's", () => {
     const [mine, other] = [done("mine"), done("other", 1)]

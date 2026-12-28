@@ -220,7 +220,7 @@ export const sessionsCopy = (
     keyOf,
     versionOf: (key) => key.split(" ")[0] ?? "",
     same: () => true,
-    // One let go here is never shown, so it takes no room from the rest.
+    // One let go here takes no room from those the screens show.
     takes: (record) => isFinished(record) && !wasLetGo(record),
     order: (record) => Number(instant(record.createdAt)) || 0,
     maxBytes: COPIES.studySessions.bytes,
@@ -366,7 +366,7 @@ export function studySessions(
     fromHome,
     lines,
     left,
-    past: copy.past,
+    past: copy.past === true,
   }
 }
 
