@@ -214,6 +214,7 @@ async function phone(pairing: string | null, was?: Phone): Promise<Phone> {
         logGoing: () => Promise.resolve([]),
         studioGoing: () => Promise.resolve(NO_STUDIO),
         reflectionsGoing: () => [],
+        stands: () => true,
         letGoHeld: () => undefined,
         promptsGoing: () => [],
         letGoHeldPrompts: () => undefined,

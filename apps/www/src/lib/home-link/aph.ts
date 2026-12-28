@@ -31,7 +31,11 @@ import { answered, askWhileBusy } from "./while-busy"
 /** aph's store, its exchange with home over it, and its read of home's record. */
 export type AphKeeping = {
   store: AphStore
-  exchange: (store: AphStore, send: HomeCall) => Promise<HomeExchanged>
+  exchange: (
+    store: AphStore,
+    send: HomeCall,
+    stands: () => boolean
+  ) => Promise<HomeExchanged>
   read: (store: AphStore, send: HomeCall) => Promise<HomeExchanged>
 }
 
@@ -93,9 +97,9 @@ export function aphLane(aph: AphKeeping): Lane {
 function declared({ store, ...aph }: AphKeeping): Lane {
   return {
     id: "aph",
-    exchange: (send) =>
+    exchange: (send, { stands }) =>
       store.where().kind === "home" || store.keepOnHome()
-        ? aph.exchange(store, send)
+        ? aph.exchange(store, send, stands)
         : Promise.resolve({
             kind: "failed",
             why: "this phone couldn't move aph's record",

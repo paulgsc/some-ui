@@ -12,7 +12,9 @@
 import type { HomeCall } from "@some-ui/core-utils"
 
 import type { Reflection } from "@/lib/session-reflection"
+import { beyondOffline } from "@/lib/session-reflection"
 
+import type { Answers } from "./leave-on-answer"
 import type { LogReport, WholeLane } from "./leetype-log"
 import { heldBy, sendWhole } from "./leetype-log"
 import type { Sent } from "./sent"
@@ -43,15 +45,33 @@ export function writtenToSend(
   return kept.filter(isWritten).filter((reflection) => !held(reflection))
 }
 
-/** The ids of the written reflections in `kept` home holds as they are now. */
-export function heldWritten(
+/**
+ * What a run carries of `kept`: those home does not hold as they are now, and
+ * those past the offline set it once said it holds, to be asked again as they
+ * leave (LOA1).
+ */
+export function writtenGoing(
   kept: ReadonlyArray<Reflection>,
   sent: Sent
+): Array<Written> {
+  const older = new Set(
+    beyondOffline(kept, heldWritten(kept, sent.reflections))
+  )
+  return [
+    ...writtenToSend(kept, sent),
+    ...kept.filter(isWritten).filter(({ id }) => older.has(id)),
+  ]
+}
+
+/** The ids of the written reflections in `kept` that `answers` says home holds as they are now. */
+export function heldWritten(
+  kept: ReadonlyArray<Reflection>,
+  answers: Answers
 ): Set<string> {
   return new Set(
     kept
       .filter(isWritten)
-      .filter(heldBy(REFLECTIONS, sent.reflections))
+      .filter(heldBy(REFLECTIONS, answers))
       .map((reflection) => reflection.id)
   )
 }
