@@ -65,6 +65,10 @@ export type StudyNote = {
 /** `sent.notes`' key for a note. */
 const noteKey = (kind: NoteKind, id: string): string => `${kind}:${id}`
 
+/** The same, of a note. */
+export const studyNoteKey = ({ kind, id }: StudyNote): string =>
+  noteKey(kind, id)
+
 /** Each soundbite's record and each answer's note, as home is told them. */
 export function notesOf(
   bites: ReadonlyArray<Soundbite>,
@@ -172,7 +176,7 @@ async function notedOnHome(
  * bytes or, for a soundbite's home refused, holds all that was noted (SNH1),
  * by one read of home's records.
  */
-const noteSent = (): EachSent<StudyNote> => {
+export const noteSent = (): EachSent<StudyNote> => {
   let read: ReturnType<typeof notedOnHome> | null = null
   return {
     path: (note): string =>
@@ -198,14 +202,15 @@ const noteSent = (): EachSent<StudyNote> => {
   }
 }
 
-/** Sends `going` (`sendEach`); `held` hears each key `sent.notes` should remember. */
+/** Sends `going` (`sendEach`), several sends of one run by one `as`; `held` hears each key `sent.notes` should remember. */
 export async function sendNotes(
   going: ReadonlyArray<StudyNote>,
   send: HomeCall,
   report: LogReport,
-  held: (key: string, digest: string) => void
+  held: (key: string, digest: string) => void,
+  as: EachSent<StudyNote> = noteSent()
 ): Promise<void> {
-  await sendEach(going, noteSent(), send, report, held)
+  await sendEach(going, as, send, report, held)
 }
 
 /**

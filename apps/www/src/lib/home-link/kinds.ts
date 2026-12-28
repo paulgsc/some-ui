@@ -606,6 +606,7 @@ export const HOME_KINDS = {
       own: {
         by: "unsent",
         proof: [
+          "apps/www/src/lib/home-link/__tests__/asked-again.test.ts",
           "apps/www/src/lib/home-link/__tests__/drain.test.ts",
           "apps/www/src/lib/session-reflection/__tests__/store.test.ts",
         ],
@@ -699,6 +700,7 @@ export const HOME_KINDS = {
           "packages/ui/soundbites/src/lib/__tests__/policy.test.ts",
           "apps/www/src/lib/leetype-takes/index.test.ts",
           "apps/www/src/lib/home-link/__tests__/drain.test.ts",
+          "apps/www/src/lib/home-link/__tests__/asked-again.test.ts",
         ],
       },
       cache: {

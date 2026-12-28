@@ -772,14 +772,14 @@ the last send went, with **Send now** for what waits.
 - **LeetType sessions** and **Studio sittings and answers** go the same way,
   event by event and read back, and stay on the phone.
 - **Written reflections** go next, one PUT each, and count as home's only once
-  home answers with each as sent; the drain then lets go of the ones past the
-  phone's offline set that home holds (`docs/learner-data-authority.md`,
-  LA23).
+  home answers with each as sent. The ones past the phone's offline set are
+  sent once more, and leave on what home answers in that run
+  (`docs/learner-data-authority.md`, LA23).
 - **Asks for the next scene** go after those, one PUT each of the prompt's stamp and
   markdown, and count as home's only once home answers with each as sent.
   Home hands each to the reflections routine through the Jobs mailbox, and
   the drama comes back through home. The drain then lets go of each ask home
-  holds but the newest, and marks the scene notes it named, which leave the
+  answered it holds, in that run, but the newest, and marks the scene notes it named, which leave the
   draft once home holds them too (LA23).
 - **What is noted around a session** (its stops, path counts and one-tap answers) goes after
   the asks, and the older of it leaves once home, in that run, answers that it
@@ -926,7 +926,7 @@ when) through the Jobs mailbox, so nothing goes through the share sheet. The
 phone keeps an offline set, its newest 20 reflections (`REFLECTION_LIMIT`,
 `lib/session-reflection`), and past it only the written ones home does not
 hold yet: one leaves the phone on its own only once it is past the set and
-home holds it. A spoken reflection goes home as its voice note, and the one-tap
+home, asked again, says it holds it. A spoken reflection goes home as its voice note, and the one-tap
 answers with what is noted around their session (below), changed or taken back
 as they are here; home hands them to nothing. A set past those 20 leaves the
 phone only once its session has and home holds it. One older than a week reads as **stale**. The study

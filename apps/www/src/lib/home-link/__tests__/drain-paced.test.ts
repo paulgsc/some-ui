@@ -232,6 +232,7 @@ function practiceLane(
       })
     },
     reflectionsGoing: () => writtenToSend([LINE], readSent(storage, PAIRING)),
+    stands: () => true,
     letGoHeld: () => undefined,
     promptsGoing: () => [],
     letGoHeldPrompts: () => undefined,

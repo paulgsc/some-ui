@@ -12,6 +12,7 @@ import type { AppEvent } from "@/lib/app-events"
 import { appEventsWaiting, letGoHeldAppEvents } from "@/lib/app-events"
 
 import { homeVersion } from "./home-version"
+import type { Under } from "./lanes"
 import type { WholeLane } from "./leetype-log"
 import { emptyLogReport, sendWhole, sentOutcome } from "./leetype-log"
 import type { Sent } from "./sent"
@@ -41,11 +42,11 @@ export function appEventsGoing(sent: Sent | null): ReadonlyArray<AppEvent> {
   )
 }
 
-/** One exchange under `pairing`: what waits goes, and what home holds leaves the phone. */
+/** One exchange under `pairing`: what waits goes, and what home holds leaves the phone, while that stands. */
 export async function exchangeAppEvents(
   send: HomeCall,
   storage: KeyedStorage | null,
-  pairing: string
+  { pairing, stands }: Under
 ): Promise<HomeExchanged> {
   const report = emptyLogReport()
   const going = [...appEventsGoing(readSent(storage, pairing))].reverse()
@@ -76,7 +77,7 @@ export async function exchangeAppEvents(
     )
   } finally {
     // What home holds, as this run heard it, however the run ended.
-    letGoHeldAppEvents(held)
+    if (stands()) letGoHeldAppEvents(held)
     const here = new Set(appEventsWaiting().map(({ id }) => id))
     const { appEvents } = readSent(storage, pairing)
     if (Object.keys(appEvents).some((id) => !here.has(id))) remember({})

@@ -471,6 +471,28 @@ describe("a lane's run", () => {
     expect(under).toEqual(["p"])
   })
 
+  it("tells the exchange whether that pairing still stands (LOA1)", async () => {
+    let now: Pairing = UNDER
+    const told: Array<boolean> = []
+    const declared: Lane = {
+      ...lane(1, SYNCED),
+      exchange: (_, { stands }) => {
+        for (const then of [
+          UNDER,
+          { kind: "paired", id: "other" } as const,
+          UNPAIRED,
+          READING,
+        ]) {
+          now = then
+          told.push(stands())
+        }
+        return Promise.resolve(SYNCED)
+      },
+    }
+    await laneExchange(declared, () => now)(home().send)
+    expect(told).toEqual([true, false, false, false])
+  })
+
   it("says home was busy, however the exchange ended after it", async () => {
     const busy = { kind: "failed", why: "busy" }
     const failed: HomeExchanged = { kind: "failed", why: "home answered 429" }

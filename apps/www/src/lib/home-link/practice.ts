@@ -156,7 +156,7 @@ onKept(() => {
 
 export const practiceLane: LaneOf<"practice"> = {
   id: "practice",
-  exchange: (send, { pairing }) => {
+  exchange: (send, { pairing, stands }) => {
     const storage = localStorageOrNull()
     return drainHome(send, {
       read: readPhone,
@@ -166,7 +166,7 @@ export const practiceLane: LaneOf<"practice"> = {
       studioGoing: () => studioGoing(pairing, storage),
       reflectionsGoing: () => reflectionsGoing(pairing, storage),
       letGoHeld: letGoHeldReflections,
-      promptsGoing: () => promptsGoing(pairing, storage),
+      promptsGoing,
       letGoHeldPrompts,
       sessionNotesGoing: (local) => sessionNotesGoing(pairing, storage, local),
       letGoHeldSessionNotes,
@@ -182,11 +182,12 @@ export const practiceLane: LaneOf<"practice"> = {
       koreanGoing: () => koreanGoing(pairing, storage),
       ...(koreanJoinDue(pairing)
         ? {
-            joinKorean: (call, report, sent) =>
-              joinKorean(call, report, storage, sent),
+            joinKorean: (call, report, sent, still) =>
+              joinKorean(call, report, storage, sent, still),
           }
         : {}),
       pairing,
+      stands,
       storage,
     })
   },

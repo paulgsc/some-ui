@@ -52,11 +52,11 @@ import { clockCounts } from "./clock"
 import { episodeNotesWaiting } from "./episode-notes"
 import {
   koreanWaiting,
-  lensGoing,
+  lensWaiting,
   logGoing,
-  promptsGoing,
+  promptsWaiting,
   readPhone,
-  reflectionsGoing,
+  reflectionsWaiting,
   studioGoing,
 } from "./going"
 import { ideasWaiting } from "./ideas"
@@ -168,7 +168,7 @@ const COUNTS: Readonly<
     const parts = await Promise.all([
       // Not `koreanGoing`: a pace a run still holds back waits as well.
       koreanWaiting(pairing.id, storage),
-      lensGoing(pairing.id, storage),
+      lensWaiting(pairing.id, storage),
     ])
     return {
       waiting: parts.reduce((sum, { going }) => sum + going.length, 0),
@@ -190,12 +190,9 @@ const COUNTS: Readonly<
       async () => (await studioGoing(pairing.id, storage)).reports.length
     ),
   roundLog: (at) => ({ waiting: rustKept("roundLog", at) }),
-  reflections: ({ pairing, storage }) => ({
-    waiting: reflectionsGoing(pairing.id, storage).length,
-  }),
+  reflections: ({ sent }) => ({ waiting: reflectionsWaiting(sent) }),
   prompts: (at) => ({
-    waiting:
-      promptsGoing(at.pairing.id, at.storage).length + rustKept("prompts", at),
+    waiting: promptsWaiting(at.sent) + rustKept("prompts", at),
     ...(roundAsks(at.storage).readable() ? {} : { partly: true }),
   }),
   sessionNotes: async ({ phone, sent }) => {

@@ -217,7 +217,8 @@ it("counts a pace a run holds back until home's are read, and not once home hold
       }),
     emptyLogReport(),
     localStorage,
-    readSent(localStorage, PAIRED.id)
+    readSent(localStorage, PAIRED.id),
+    () => true
   )
   expect(await counted("korean")).toEqual(NONE)
 })

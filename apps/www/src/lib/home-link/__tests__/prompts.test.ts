@@ -40,7 +40,7 @@ describe("what goes", () => {
   it("is each ask home does not hold; once held, it is offered as held and not sent", async () => {
     const kept = [asked(0), asked(1)]
     expect(promptsToSend(kept, none)).toEqual(kept)
-    expect(heldPrompts(kept, none)).toEqual([])
+    expect(heldPrompts(kept, {})).toEqual([])
 
     const remembered: Record<string, string> = {}
     const { send } = home([echo(asked(0)), echo(asked(1))])
@@ -49,7 +49,7 @@ describe("what goes", () => {
     })
     const sent: Sent = { ...none, prompts: remembered }
     expect(promptsToSend(kept, sent)).toEqual([])
-    expect(heldPrompts(kept, sent)).toEqual(kept)
+    expect(heldPrompts(kept, remembered)).toEqual(kept)
     expect(
       Object.values(remembered).every((digest) => digest.length < 32)
     ).toBe(true)
@@ -60,7 +60,7 @@ describe("what goes", () => {
       at: asked(0).at,
       held: true as const,
     }
-    expect(heldPrompts([marked], sent)).toEqual([])
+    expect(heldPrompts([marked], remembered)).toEqual([])
     expect(promptsToSend([marked], none)).toEqual([])
   })
 })

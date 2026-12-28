@@ -52,6 +52,7 @@ import {
 
 export {
   answersOf,
+  beyondOffline,
   bySession,
   describeAge,
   inOrder,
@@ -801,7 +802,7 @@ export const reflections = {
   /**
    * Lets go of the reflections past the offline set that `held` names,
    * which home holds as they are (LA23; the drain alone calls it, with the
-   * written reflections home read back).
+   * written reflections home answered for in that very run, LOA1).
    */
   trimOffline(held: ReadonlySet<string>): void {
     const gone = beyondOffline(list.read(), held)
