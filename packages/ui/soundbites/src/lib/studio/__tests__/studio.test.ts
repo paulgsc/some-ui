@@ -42,6 +42,7 @@ import type { StudioPorts, StudioRuntime } from "@soundbites/lib/studio/runtime"
 import { createStudio } from "@soundbites/lib/studio/runtime"
 import {
   projectOf,
+  projectsOf,
   unpicked,
   waiting as waitingCount,
 } from "@soundbites/lib/studio/selectors"
@@ -1167,6 +1168,218 @@ describe("which video Studio opens on (OPN1)", () => {
       expect(read(recording, both).state.activity.kind).toBe("recording")
     }
   )
+
+  // STP1: the write that lands × what is under way as it lands.
+  describe("STP1: a write that lands never takes the Stop away", () => {
+    const shown = step(initialStudioState({ video: "older" }), {
+      type: "listed",
+      seq: initialStudioState().readSeq,
+      projects: [...both],
+      notices: [],
+      roomBytes: 1_000_000_000,
+      at: AT,
+    }).state
+    const record = {
+      ...step(shown, { type: "recordChosen", at: AT }).state,
+      inFlight: null,
+    }
+    const opening = step(record, { type: "recordPressed", at: AT }).state
+    const recording = step(opening, { type: "micOpened", at: 0 }).state
+    const watch = (phase: "listening" | "finishing"): StudioState => ({
+      ...record,
+      screen: {
+        kind: "watch",
+        video: null,
+        review: null,
+        atMs: 0,
+        answered: [],
+        listen: "available",
+        speaking: {
+          seq: 1,
+          atMs: 0,
+          for: "note",
+          phase,
+          ready: true,
+          words: "It drags",
+        },
+        origin: null,
+        asking: null,
+        startAt: null,
+      },
+    })
+    const busy: ReadonlyArray<[string, StudioState]> = [
+      ["a take opening", opening],
+      ["a take recording", recording],
+      [
+        "a take being kept",
+        step(recording, { type: "recordPressed", at: AT }).state,
+      ],
+      [
+        "a take playing",
+        { ...record, activity: { kind: "playing", take: "t1", seq: 1 } },
+      ],
+      ["a note being heard", watch("listening")],
+      ["a note finishing", watch("finishing")],
+    ]
+    const lands = (
+      state: StudioState,
+      kind: "create" | "revise"
+    ): ReturnType<typeof step> => {
+      const id = kind === "create" ? "made" : "older"
+      const project = made(id, AT)
+      return step(
+        {
+          ...state,
+          inFlight: { kind, project: id, primer: primer(), at: AT },
+        },
+        {
+          type: "written",
+          written: {
+            before: kind === "create" ? null : project,
+            project,
+            changed: true,
+          },
+        }
+      )
+    }
+
+    /** A next version of the video open, without the scene on Record. */
+    const without = (state: StudioState): ReturnType<typeof step> => {
+      const whole = made("older", AT)
+      const shot = record.screen.kind === "record" ? record.screen.shot : ""
+      const next = newProject("older", {
+        author: "claude",
+        message: "Shorter",
+        at: AT,
+        cutList: {
+          ...cutListOf(primer()),
+          shots: cutListOf(primer()).shots.filter(({ id }) => id !== shot),
+        },
+        primer: primer(),
+      }).project
+      return step(
+        {
+          ...state,
+          inFlight: {
+            kind: "revise",
+            project: "older",
+            primer: primer(),
+            at: AT,
+          },
+        },
+        {
+          type: "written",
+          written: { before: whole, project: next, changed: true },
+        }
+      )
+    }
+
+    it.each(busy.slice(0, 3))(
+      "keeps %s on Record, for its own scene, when the version drops the scene",
+      (_, state) => {
+        const { state: landed } = without(state)
+        expect(landed.activity).toEqual(state.activity)
+        expect(landed.screen.kind).toBe("record")
+        expect(landed.screen).not.toEqual(state.screen)
+      }
+    )
+
+    it("ends one read from the phone's storage too, and only when its scene went", () => {
+      const playing: StudioState = {
+        ...record,
+        activity: { kind: "playing", take: "t1", seq: 1 },
+      }
+      const read = (
+        projects: ReadonlyArray<Project>
+      ): ReturnType<typeof step> =>
+        step(playing, {
+          type: "listed",
+          seq: playing.readSeq,
+          projects: [...projects],
+          notices: [],
+          roomBytes: 1_000_000_000,
+          at: AT,
+        })
+      const dropped = projectOf(without(playing).state)
+      if (dropped === null) throw new Error("no video open")
+      expect(read([dropped]).state.activity.kind).toBe("idle")
+      expect(read([dropped]).effects).toContainEqual({ type: "stopPlayback" })
+      expect(read(both).state.activity.kind).toBe("playing")
+    })
+
+    it("ends a playback whose scene the version drops", () => {
+      const { state: landed, effects } = without({
+        ...record,
+        activity: { kind: "playing", take: "t1", seq: 1 },
+      })
+      expect(landed.activity.kind).toBe("idle")
+      expect(effects).toContainEqual({ type: "stopPlayback" })
+    })
+
+    it.each([["nothing", record] as const, ...busy])(
+      "with %s under way, a picked video's file opens it only if nothing is",
+      (name, state) => {
+        const [, newer] = both
+        if (newer === undefined) throw new Error("no other video")
+        const theirs = run(
+          { project: newer, taking: null, closing: null },
+          {
+            type: "revised",
+            author: "claude",
+            message: "Slower",
+            at: AT,
+            cutList: latest(newer).cutList,
+          }
+        ).project
+        const read = step(state, {
+          type: "primerRead",
+          seq: state.pickSeq,
+          text: projectFile(theirs),
+          at: AT,
+        }).state
+        expect(
+          [read.inFlight, ...read.queue].map((each) => each?.kind)
+        ).toContain("merge")
+        expect(read.current).toBe(name === "nothing" ? "newer" : "older")
+      }
+    )
+
+    it("is told apart by what is under way", () => {
+      expect(busy.map(([, { activity }]) => activity.kind)).toEqual([
+        "opening",
+        "recording",
+        "saving",
+        "playing",
+        "idle",
+        "idle",
+      ])
+    })
+
+    describe.each(["create", "revise"] as const)("%s", (kind) => {
+      it.each(busy)("leaves %s on its screen and video", (_, state) => {
+        const { state: landed, effects } = lands(state, kind)
+        expect(landed.screen).toEqual(state.screen)
+        expect(landed.activity).toEqual(state.activity)
+        expect(landed.current).toBe("older")
+        for (const type of ["finishTake", "discardTake", "stopPlayback"])
+          expect(effects.map((each) => each.type)).not.toContain(type)
+        if (kind === "create") {
+          expect(othersOnPhone(projectsOf(landed), landed.current)).toEqual(
+            expect.arrayContaining([expect.objectContaining({ id: "made" })])
+          )
+          expect(landed.notice).toBe(STUDIO_WORDS.start.listed(primer().title))
+        }
+      })
+
+      it("brings Start up with nothing under way", () => {
+        const { state: landed } = lands(record, kind)
+        expect(landed.screen).toEqual({ kind: "start" })
+        expect(landed.current).toBe(kind === "create" ? "made" : "older")
+        if (kind === "create")
+          expect(landed.notice).toBe(STUDIO_WORDS.start.opened(primer().title))
+      })
+    })
+  })
 
   // STV1: where a video's takes are × whether a video is open.
   describe("STV1: Start lists every other video held", () => {

@@ -48,6 +48,16 @@
  *   videos, until one is opened. Record is never a tap from another video.
  *   A take or a spoken note under way on one that went ends with its screen,
  *   as on leaving.
+ * - **What lands never takes the Stop away** (STP1). Claim: when a new video,
+ *   a next version or a picked video's file lands, Start comes up, or another
+ *   video opens, only with nothing under way; a new video then waits on
+ *   Start's list. A version without the scene on Record shows the one the
+ *   video resumes at: a take goes on there with its Stop, for the scene it
+ *   began on, and a playback ends. Family: what lands (a new video, a next
+ *   version with the scene or without it, written here or read, a video's
+ *   file) × what is under way
+ *   (nothing, a take opening, recording or being kept, a playback, a spoken
+ *   note). Proof: "STP1" in `__tests__/studio.test.ts`.
  * - **A link to a scene opens it once** (#3402): the first read opens Record
  *   there, as Record on Start does; a scene gone from the video, or an
  *   episode's, is said on the video's Start.
@@ -130,6 +140,7 @@ import {
   projectOf,
   projectsOf,
   stillHearing,
+  underWay,
   waiting,
 } from "./selectors"
 import type {
@@ -470,7 +481,13 @@ function pickedProject(state: StudioState, text: string): Step {
       notice: WORDS.merge[merged.kind],
     })
   return enqueue(
-    { ...state, current: kept.id, primerProblem: null, choosing: null },
+    {
+      ...state,
+      // What began while the file was read keeps its video (STP1).
+      current: underWay(state) ? state.current : kept.id,
+      primerProblem: null,
+      choosing: null,
+    },
     { kind: "merge", project: kept.id, file }
   )
 }
@@ -734,6 +751,20 @@ function stopPlay(state: StudioState, notice?: string): Step {
     },
     effects: [{ type: "stopPlayback" }],
   }
+}
+
+/**
+ * `state`, whose video changed under `screen`: a version without the scene on
+ * Record shows another, whose row has no Stop for what the old one played, so
+ * that ends (STP1).
+ */
+function endedUnseen(state: StudioState, screen: StudioScreen): Step {
+  return state.activity.kind === "playing" &&
+    screen.kind === "record" &&
+    state.screen.kind === "record" &&
+    state.screen.shot !== screen.shot
+    ? stopPlay(state)
+    : stay(state)
 }
 
 /**
@@ -1059,7 +1090,9 @@ export function step(state: StudioState, event: StudioEvent): Step {
         current
       )
       const answered = answers(state, event.seq)
-      const ended = missing ? endedWith(shown, screen) : stay(shown)
+      const ended = missing
+        ? endedWith(shown, screen)
+        : endedUnseen(shown, screen)
       // Shown, so the store may let them go.
       return then(
         then(
@@ -1848,18 +1881,18 @@ export function step(state: StudioState, event: StudioEvent): Step {
         written.project === null
           ? projectsOf(state)
           : replaced(projectsOf(state), written.project)
+      // What is under way stays on its own screen and video, its Stop with it
+      // (STP1): the video that landed waits on Start's list.
+      const moves = written.changed && !underWay(state)
       const opened =
-        pending.kind === "create" && written.changed
-          ? pending.project
-          : state.current
+        pending.kind === "create" && moves ? pending.project : state.current
       const landed = withProjects(
         {
           ...state,
           inFlight: null,
           activity: pending.kind === "keep" ? { kind: "idle" } : activity,
           screen:
-            (pending.kind === "create" || pending.kind === "revise") &&
-            written.changed
+            (pending.kind === "create" || pending.kind === "revise") && moves
               ? { kind: "start" }
               : screen,
         },
@@ -1880,7 +1913,10 @@ export function step(state: StudioState, event: StudioEvent): Step {
                 ? null
                 : lostBy(pending, notice)
             ),
-            (now) => closeSettled(now, pending, closedSitting(pending, written))
+            (now) =>
+              then(endedUnseen(now, screen), (ended) =>
+                closeSettled(ended, pending, closedSitting(pending, written))
+              )
           ),
           (now) => handHome(now, pending, written)
         ),

@@ -12,7 +12,7 @@ import { latest } from "@soundbites/lib/project/model"
 import type { Written } from "@soundbites/lib/project/store"
 
 import type { Pending } from "./operation"
-import { waiting } from "./selectors"
+import { underWay, waiting } from "./selectors"
 import type { StudioState } from "./state"
 import { originView } from "./view"
 import { STUDIO_WORDS } from "./words"
@@ -65,7 +65,9 @@ export function landedNotice(
       return WORDS.notice.kept(pending.take.durationMs)
     }
     case "create": {
-      return WORDS.start.opened(pending.primer.title)
+      return underWay(state)
+        ? WORDS.start.listed(pending.primer.title)
+        : WORDS.start.opened(pending.primer.title)
     }
     case "revise": {
       return WORDS.start.revised(pending.primer.title)
