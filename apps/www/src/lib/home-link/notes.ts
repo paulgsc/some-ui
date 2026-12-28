@@ -45,6 +45,7 @@ import { z } from "zod"
 
 import type { LeetypeTakeNote } from "@/lib/leetype-takes"
 
+import { askedUnder } from "./ask-ahead"
 import { pairing } from "./index"
 import type { EachSent, LogReport } from "./leetype-log"
 import { sendEach } from "./leetype-log"
@@ -220,4 +221,17 @@ export async function sendNotes(
 export function notesAtHome(kind: NoteKind): (id: string) => HomeHolds {
   const sent = sentUnder(localStorageOrNull(), pairing())
   return (id) => homeHolds(sent, (memory) => noteKey(kind, id) in memory.notes)
+}
+
+/**
+ * Whether the paired home has said it holds each note of `kind` since the app
+ * started (AHD1), and nothing it said since takes that back. Asked as
+ * `notesAtHome` is.
+ */
+export function notesSaidAtHome(kind: NoteKind): (id: string) => boolean {
+  const paired = pairing()
+  if (paired.kind !== "paired") return () => false
+  const asked = askedUnder(paired.id)
+  const holds = notesAtHome(kind)
+  return (id) => asked.has(noteKey(kind, id)) && holds(id) === "held"
 }

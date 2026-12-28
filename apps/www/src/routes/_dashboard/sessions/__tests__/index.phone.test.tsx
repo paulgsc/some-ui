@@ -171,7 +171,12 @@ vi.mock(
   }
 )
 // The phone's own database is the list: home holding it lets it go there.
-vi.mock("@/lib/home-link/let-go", () => ({
+vi.mock("@/lib/home-link/let-go", async () => ({
+  deleteHere: await import("@/lib/tenant/queries").then(
+    ({ sessionsRepository }) =>
+      (id: string): Promise<void> =>
+        sessionsRepository.remove(id)
+  ),
   letGoUnchanged: (held: ReadonlyArray<{ id: string }>): Promise<number> => {
     rows.list = rows.list.filter((s) => !held.some((h) => h.id === s.id))
     return Promise.resolve(held.length)

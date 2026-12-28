@@ -6025,6 +6025,12 @@
       "family": "what-is-kept"
     },
     {
+      "store": "phone:study-sessions-let-go",
+      "class": "record",
+      "growth": "bounded: SESSIONS_LET_GO_KEPT = 1,000 of the finished study sessions its person let go on this phone, beside those of the latest let go (at most the finished ones the phone had), each only when it was made, about 15 bytes (`some-ui:study-sessions-let-go`), so home's copy doesn't bring it back here (C2841, C3004). One let go before them is forgotten, and can show again from home.",
+      "family": "what-is-kept"
+    },
+    {
       "store": "phone:reflections-shared",
       "class": "telemetry",
       "growth": "bounded: SHARED_LIMIT = 50 marks; \"old ones may fall off\".",
@@ -6210,7 +6216,7 @@
     {
       "store": "phone:unreadable-copies",
       "class": "record",
-      "growth": "Per distinct unreadable value found under any kept key: one verbatim copy at the first free <prefix><n> (core-utils quarantine; identical copies are not repeated); no cap (`<key>:unreadable:<n> (also some-ui:voice-home.unreadable.<n>, some-ui:game-bites.unreadable.<n>, some-ui:game-bites.keeping.unreadable.<n>, some-ui:game-week.prefs.unreadable.<n>, aph:state:unreadable:<n>, aph:home:unreadable:<n>)`).",
+      "growth": "Per distinct unreadable value found under any kept key: one verbatim copy at the first free <prefix><n> (core-utils quarantine; identical copies are not repeated); no cap (`<key>:unreadable:<n> (also some-ui:voice-home.unreadable.<n>, some-ui:game-bites.unreadable.<n>, some-ui:game-bites.keeping.unreadable.<n>, some-ui:game-week.prefs.unreadable.<n>, aph:state:unreadable:<n>, aph:home:unreadable:<n>)`). Beside it, under `<key>:unread` for the lists of the owner's words and answers (UR1), each row a build couldn't read, once, until the list has it again.",
       "family": "what-is-kept"
     },
     {
