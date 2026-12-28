@@ -7,7 +7,8 @@
  * that keeps it on the phone and says why (`./words`' `LET_GO.ended`).
  *
  * One that left this phone once home held it (#4363) is on home already: it
- * is remembered as let go here, and home is asked nothing.
+ * is remembered as let go here, and home is asked nothing, so what is said is
+ * that home had it when it last answered.
  *
  * On a phone that is not paired there is no home to keep a copy, so the
  * session is deleted as it always was, after a confirm that says it can't be
@@ -69,6 +70,10 @@ export type Pairing = "paired" | "unpaired" | "unreadable" | "unsure"
 export type LetGoEnd =
   /** Gone from this phone; home holds it as it was. */
   | { readonly kind: "kept-home" }
+  /** Off this phone's list; home alone had it, when it last answered. */
+  | { readonly kind: "off-list" }
+  /** Still on this phone's list: the phone couldn't remember that it was let go. */
+  | { readonly kind: "still-listed" }
   /** Gone from this phone, which is not paired: no copy anywhere. */
   | { readonly kind: "deleted" }
   /** It was no longer on this phone. */
@@ -148,7 +153,11 @@ export function promiseOf(state: HomeLinkState): LetGoPromise {
 
 /** The ends where the session left this phone. */
 export function leftPhone(end: LetGoEnd): boolean {
-  return end.kind === "kept-home" || end.kind === "deleted"
+  return (
+    end.kind === "kept-home" ||
+    end.kind === "off-list" ||
+    end.kind === "deleted"
+  )
 }
 
 function phonePorts(): LetGoPorts {
@@ -241,6 +250,14 @@ export async function letSessionGo(
           : "This phone couldn't let a session go.",
       },
     })
+  } else if (end.kind === "still-listed") {
+    ports.report({
+      port: PORT,
+      error: {
+        ...toIntentError(new NotKeptError()),
+        summary: "This phone couldn't remember that a session was let go.",
+      },
+    })
   } else if (end.kind === "refused") {
     ports.report({
       port: PORT,
@@ -319,11 +336,11 @@ async function keptHome(
     return { kind: "not-let-go", held: false, error }
   }
   if (left !== null) {
-    // Home keeps it and this phone holds no row of it: it only leaves the screens.
+    // This phone holds no row of it: it only leaves the screens.
     if (letGoNow(signal)) return { kind: "stopped" }
     return ports.hide(left)
-      ? said(refresh, { kind: "kept-home" })
-      : { kind: "not-let-go", held: true, error: new NotKeptError() }
+      ? said(refresh, { kind: "off-list" })
+      : { kind: "still-listed" }
   }
   if (session === null) return said(refresh, { kind: "missing" })
   const asked = session

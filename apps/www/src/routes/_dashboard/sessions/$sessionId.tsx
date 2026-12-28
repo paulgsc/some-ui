@@ -34,7 +34,7 @@ const SessionNotFound = (): JSX.Element => (
       <CardTitle>Session not found</CardTitle>
     </CardHeader>
     <CardContent className="text-muted-foreground text-sm">
-      This session may have been deleted.{" "}
+      It isn&apos;t among the sessions known here.{" "}
       <Link to="/sessions" className="text-primary underline">
         Back to sessions
       </Link>
@@ -42,17 +42,17 @@ const SessionNotFound = (): JSX.Element => (
   </Card>
 )
 
-/** An older session home didn't give: it is there still, and says so. */
+/** An older session home didn't give, or one that may be: never said to be gone. */
 const OnHome = ({
   name,
   again,
 }: {
-  name: string
+  name: string | null
   again: () => void
 }): JSX.Element => (
   <Card className="max-w-3xl">
     <CardHeader>
-      <CardTitle>{OLDER.title}</CardTitle>
+      <CardTitle>{OLDER.title(name)}</CardTitle>
     </CardHeader>
     <CardContent className="space-y-4">
       <p className="text-muted-foreground text-sm">{OLDER.why(name)}</p>

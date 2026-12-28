@@ -51,6 +51,8 @@ vi.mock("@/lib/home-link/index", async () => {
       useSyncExternalStore(subscribe, () => link.state),
     homeLink: (): unknown => ({
       subscribe,
+      load: () => Promise.resolve(),
+      getSnapshot: () => ({ link: link.state }),
       keep: async (
         run: (
           send: (method: string, path: string) => Promise<unknown>
@@ -76,6 +78,7 @@ vi.mock("@/lib/home-link/index", async () => {
 vi.mock("@/lib/tenant/queries", () => ({
   sessionsRepository: {
     list: (): Promise<Array<never>> => Promise.resolve([]),
+    get: (): Promise<null> => Promise.resolve(null),
   },
 }))
 
@@ -194,6 +197,167 @@ it("keeps a session let go here gone when the pairing is read after the list, an
   await waitFor(() => expect(link.options).toHaveLength(1))
   expect(result.current).toEqual(["other"])
   expect(link.options).toEqual([{ onItsOwn: true }])
+})
+
+it("lets one that left go from the list as the app does it: found, noted, and gone at once (C2940)", async () => {
+  vi.stubEnv("VITE_DEVICE_BACKEND", "true")
+  link.state = { kind: "paired", id: "p1" }
+  const mine = finished("mine", "2026-12-23T09:00:00.000Z")
+  const other = finished("other", "2026-12-23T10:00:00.000Z")
+  link.sessions = [mine, other]
+  const { rememberSent, readSent, sessionsHeld } =
+    await import("@/lib/home-link/sent")
+  const { fillLetGo, sessionsLetGo } =
+    await import("@/lib/study-sessions/let-go")
+  // Nothing was let go before; this phone sent one, and holds no row of it.
+  fillLetGo(localStorage, [], null)
+  rememberSent(localStorage, readSent(localStorage, "p1"), {
+    sessions: sessionsHeld([mine]),
+  })
+  const { useHomeRead, useWithHome } =
+    await import("@/lib/study-sessions/device-hooks")
+  const { result } = renderHook(() => {
+    useHomeRead()
+    return useWithHome(OWN)
+  })
+  const names = (): ReadonlyArray<string> =>
+    result.current.sessions.map((s) => s.name)
+  await waitFor(() => expect(names()).toEqual(["other", "mine"]))
+  expect([...result.current.left]).toEqual([mine.id])
+  const { letSessionGo } = await import("@/lib/home-link/study-let-go")
+  // Another phone's is none of this one's to let go.
+  await expect(letSessionGo(other.id, "home")).resolves.toEqual({
+    kind: "missing",
+  })
+  await act(async () => {
+    await expect(letSessionGo(mine.id, "home")).resolves.toEqual({
+      kind: "off-list",
+    })
+  })
+  expect(sessionsLetGo(localStorage).made).toHaveLength(1)
+  expect(names()).toEqual(["other"])
+})
+
+describe("one the list has no room for (C2940)", () => {
+  const mine = {
+    ...finished("mine", "2026-12-23T09:00:00.000Z"),
+    completedAt: "2026-12-23T09:10:00.000Z",
+  }
+  let asked = 0
+  const says = (status: number, session?: SessionRecord): void => {
+    asked = 0
+    link.one = (): Promise<unknown> => {
+      asked += 1
+      return Promise.resolve({ status, body: JSON.stringify(session) })
+    }
+  }
+  /** Its page, over a copy that ran out of room, with `held` in it. */
+  const opened = async (
+    held: ReadonlyArray<SessionRecord> = []
+  ): Promise<{ readonly current: SessionAtHome | null }> => {
+    vi.stubEnv("VITE_DEVICE_BACKEND", "true")
+    link.state = { kind: "paired", id: "p1" }
+    link.own = []
+    const { COPIES } = await import("@/lib/home-link/copy-keys")
+    // Ones made later, that fill the copy by themselves.
+    link.sessions = [
+      ...held,
+      ...Array.from({ length: 3 }, (_, i) =>
+        sessionRecord({
+          ...finished(`big${String(i)}`, `2026-12-24T0${String(i)}:00:00.000Z`),
+          name: "x".repeat(COPIES.studySessions.bytes / 2.5),
+        })
+      ),
+    ]
+    const { useHomeStudySession } = await import("@/lib/study-sessions")
+    return renderHook(() => useHomeStudySession(mine.id), { wrapper }).result
+  }
+
+  it("opens from home at its own address", async () => {
+    says(200, mine)
+    const page = await opened([mine])
+    await waitFor(() => expect(nameOf(page.current)).toBe("mine"))
+  })
+
+  it("says only that it may be on home where home can't be asked, and opens on a try", async () => {
+    says(500)
+    const page = await opened([mine])
+    const under = (state: Pairing): void =>
+      act(() => {
+        link.state = state
+        for (const listener of [...link.listeners]) listener()
+      })
+    await waitFor(() => expect(page.current?.kind).toBe("not-given"))
+    // As the app starts, whose home to ask isn't known yet.
+    under({ kind: "reading" })
+    expect(page.current).toEqual({ kind: "asking" })
+    under({ kind: "paired", id: "p1" })
+    await waitFor(() =>
+      expect(page.current).toMatchObject({ kind: "not-given", name: null })
+    )
+    says(200, mine)
+    act(() => {
+      if (page.current?.kind === "not-given") page.current.again()
+    })
+    await waitFor(() => expect(nameOf(page.current)).toBe("mine"))
+  })
+
+  it("is none where home has none, or has it unfinished, and where it was let go here", async () => {
+    for (const answer of [
+      (): void => says(404),
+      (): void => says(200, { ...mine, status: "paused" }),
+    ]) {
+      cleanup()
+      queryClient = createTestQueryClient()
+      vi.resetModules()
+      localStorage.clear()
+      answer()
+      const page = await opened()
+      await waitFor(() => expect(asked).toBe(1))
+      await waitFor(() => expect(page.current).toBeNull())
+    }
+    cleanup()
+    queryClient = createTestQueryClient()
+    vi.resetModules()
+    localStorage.clear()
+    const { noteLetGo } = await import("@/lib/study-sessions/let-go")
+    noteLetGo(localStorage, [mine])
+    says(200, mine)
+    const page = await opened()
+    await waitFor(() => expect(asked).toBe(1))
+    await waitFor(() => expect(page.current).toBeNull())
+  })
+
+  it("stays open as others arrive and its line falls out", async () => {
+    vi.stubEnv("VITE_DEVICE_BACKEND", "true")
+    link.state = { kind: "paired", id: "p1" }
+    link.own = []
+    link.sessions = [mine]
+    const { useHomeStudySession } = await import("@/lib/study-sessions")
+    const page = renderHook(() => useHomeStudySession(mine.id), {
+      wrapper,
+    }).result
+    await waitFor(() => expect(nameOf(page.current)).toBe("mine"))
+    says(500)
+    const { COPIES } = await import("@/lib/home-link/copy-keys")
+    link.sessions = [
+      mine,
+      ...["2026-12-24", "2026-12-25", "2026-12-26"].map((day) => ({
+        ...finished(day, `${day}T09:00:00.000Z`),
+        name: "x".repeat(COPIES.studySessions.bytes / 2.5),
+      })),
+    ]
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"))
+    })
+    const { homeSessionsCopy } = await import("@/lib/study-sessions/home")
+    await waitFor(() => expect(homeSessionsCopy().past).toBe(true))
+    expect(homeSessionsCopy().held.some((r) => r.id === mine.id)).toBe(false)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(nameOf(page.current)).toBe("mine")
+  })
 })
 
 describe("an older session, kept as a line (C2940)", () => {

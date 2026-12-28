@@ -6,6 +6,7 @@ import type { SessionRecord } from "@/lib/tenant"
 import { sessionsRepository } from "@/lib/tenant/queries"
 
 import type { StudySessions } from "./home"
+import { isLine } from "./line"
 
 export async function studyAgain(
   session: SessionRecord,
@@ -17,8 +18,7 @@ export async function studyAgain(
   if (homeId === undefined) return sessionsRepository.duplicate(session.id)
   // By what it was handed, not by what the list has now: a line, however old
   // the tap, has no scenes to copy, and its page hands it over whole.
-  const from =
-    session.scenes.length === 0 ? await whole(session, homeId) : session
+  const from = isLine(session) ? await whole(session, homeId) : session
   return sessionsRepository.create({
     name: `${from.name} (copy)`,
     activities: from.activities,

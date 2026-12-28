@@ -6,12 +6,14 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react"
 
 import type { HomeRead } from "@some-ui/core-utils"
+import { localStorageOrNull } from "@some-ui/core-utils"
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { usePairing } from "@/lib/home-link"
 import { whileWatched } from "@/lib/home-link/moved"
 import type { SessionRecord } from "@/lib/tenant"
 import { useSessions } from "@/lib/tenant"
+import { homeIdsOf, readReceipt } from "@/lib/tenant/copy-receipt"
 
 import type { StudySessions } from "./home"
 import {
@@ -20,7 +22,7 @@ import {
   studySessionsUnder,
   subscribeHomeSessions,
 } from "./home"
-import { sessionsLetGoMoved } from "./let-go"
+import { instant, sessionsLetGo, sessionsLetGoMoved } from "./let-go"
 import { bodyOf, readStudySession } from "./older"
 
 const NONE: ReadonlyArray<SessionRecord> = []
@@ -81,10 +83,13 @@ export type SessionAtHome =
   | { readonly kind: "whole"; readonly session: SessionRecord }
   /** An older one, being read from home. */
   | { readonly kind: "asking" }
-  /** An older one home didn't give: `name` is what the list calls it. */
+  /**
+   * One home didn't give: `name` is what the list calls it, null where the
+   * phone has no room to list it, so it may be one.
+   */
   | {
       readonly kind: "not-given"
-      readonly name: string
+      readonly name: string | null
       readonly again: () => void
     }
 
@@ -92,7 +97,8 @@ export type SessionAtHome =
  * The session `id` as home has it, beside this phone's own, on its page: null
  * where home has none. An older one is read whole as the page opens; one the
  * phone keeps whole is held on to while it is open, should it become an older
- * one meanwhile.
+ * one meanwhile. Where home has more than the phone has room to list, one not
+ * listed is asked for too, and an open one stays.
  */
 export function useSessionAtHome(id: string): SessionAtHome | null {
   const queryClient = useQueryClient()
@@ -100,14 +106,20 @@ export function useSessionAtHome(id: string): SessionAtHome | null {
   const now = usePairing()
   // As the list has it, so one let go here opens nothing at its old address,
   // and one that left opens under the id this phone gave it.
-  const { sessions, fromHome, lines } = useWithHome(own ?? NONE)
+  const known = useWithHome(own ?? NONE)
+  const { sessions, fromHome, lines, past } = known
   const session = sessions.find((each) => each.id === id)
-  const homeId = fromHome.get(id) ?? ""
+  const isUnlisted =
+    session === undefined &&
+    past &&
+    own !== undefined &&
+    !own.some((each) => each.id === id)
+  const homeId = fromHome.get(id) ?? (isUnlisted ? lastHomeId(id) : "")
   const isShort = lines.has(id)
   const under = now.kind === "paired" ? now.id : ""
   const read = useQuery({
     ...olderSessionQuery(under, homeId),
-    enabled: isShort && under !== "",
+    enabled: (isShort || isUnlisted) && under !== "",
   })
   const whole = session !== undefined && !isShort ? session : null
   useEffect(() => {
@@ -119,7 +131,23 @@ export function useSessionAtHome(id: string): SessionAtHome | null {
   }, [queryClient, whole, under, homeId])
   const { data, refetch, isFetching } = read
   return useMemo((): SessionAtHome | null => {
-    if (session === undefined) return null
+    if (session === undefined) {
+      if (!isUnlisted) return null
+      // Whose home to ask isn't known yet as the app starts.
+      if (under === "")
+        return now.kind === "reading" ? { kind: "asking" } : null
+      if (data?.kind === "read")
+        return mayShow(data.value)
+          ? { kind: "whole", session: { ...data.value, id } }
+          : null
+      if (data?.kind === "older" && !isFetching) return null
+      if (data === undefined || isFetching) return { kind: "asking" }
+      return {
+        kind: "not-given",
+        name: null,
+        again: (): void => void refetch(),
+      }
+    }
     if (!isShort) return { kind: "whole", session }
     if (data?.kind === "read")
       return { kind: "whole", session: { ...session, ...bodyOf(data.value) } }
@@ -131,8 +159,33 @@ export function useSessionAtHome(id: string): SessionAtHome | null {
       name: session.name,
       again: (): void => void refetch(),
     }
-  }, [session, isShort, data, isFetching, refetch])
+    // oxlint-disable-next-line react/exhaustive-deps -- `known` moves as what was let go does, which `mayShow` reads itself
+  }, [
+    id,
+    known,
+    now.kind,
+    session,
+    isShort,
+    isUnlisted,
+    under,
+    data,
+    isFetching,
+    refetch,
+  ])
 }
+
+/** Home's id for this phone's session `id`, or `id`, as it is for any other. */
+const lastHomeId = (id: string): string => {
+  const storage = localStorageOrNull()
+  return storage === null
+    ? id
+    : (homeIdsOf(readReceipt(storage), id).at(-1) ?? id)
+}
+
+/** Whether one home gave for an address the list hasn't is shown: finished (C2840), and not let go here. */
+const mayShow = (session: SessionRecord): boolean =>
+  session.status === "completed" &&
+  !sessionsLetGo(localStorageOrNull()).made.includes(instant(session.createdAt))
 
 /** Asks home for its sessions as the screen opens, as the app comes back to the front, and when home tells of another phone's write of one. */
 export function useHomeRead(): void {

@@ -10,6 +10,7 @@ import { MACHINERY, strings } from "@/lib/home-link/__tests__/machinery"
 import { mapFileHostError } from "@/lib/intent/errors"
 import { studyAgain } from "@/lib/study-sessions/again"
 import type { StudySessions } from "@/lib/study-sessions/home"
+import { asLine } from "@/lib/study-sessions/line"
 import { wholeStudySession } from "@/lib/study-sessions/older"
 import { OLDER } from "@/lib/study-sessions/words"
 import type { SessionRecord } from "@/lib/tenant"
@@ -50,11 +51,12 @@ vi.mock("@/lib/tenant/queries", () => ({
   },
 }))
 
-const LINE: SessionRecord = sessionRecord({
+const PLAIN: SessionRecord = sessionRecord({
   id: "session-a",
   name: "Evening reading",
   status: "completed",
 })
+const LINE = asLine({ ...PLAIN })
 const known: Pick<StudySessions, "fromHome"> = {
   fromHome: new Map([["session-a", "home-a"]]),
 }
@@ -72,6 +74,9 @@ it("copies one it holds in its own store, and one kept whole from its plan", asy
     name: "Evening reading (copy)",
     scenes: SCENES,
   })
+  // One whole with no scenes, as home proposed it, is no older one.
+  await studyAgain(PLAIN, known, wholeStudySession)
+  expect(phone.made[2]).toMatchObject({ scenes: [] })
   expect(phone.asked).toEqual([])
 })
 
@@ -98,6 +103,9 @@ it("reads an older one whole from home first, and makes nothing where home doesn
 it("names no machinery", () => {
   for (const words of [
     ...strings(OLDER),
+    OLDER.title(null),
+    OLDER.title("Evening reading"),
+    OLDER.why(null),
     OLDER.why("Evening reading"),
     OLDER.notCopied("Evening reading"),
   ])

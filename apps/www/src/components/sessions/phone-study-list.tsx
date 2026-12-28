@@ -170,7 +170,7 @@ function usePlainLetGo(session: SessionRecord): LetGoControl {
 }
 
 /** The Android app keeps a home copy first; picked inline, so no other build ships it. */
-const useLetGo: (session: SessionRecord) => LetGoControl =
+const useLetGo: (session: SessionRecord, isAtHome: boolean) => LetGoControl =
   import.meta.env.VITE_DEVICE_BACKEND === "true" ? useHomeLetGo : usePlainLetGo
 
 /**
@@ -181,17 +181,20 @@ const useLetGo: (session: SessionRecord) => LetGoControl =
  */
 const SessionActs = ({
   session,
+  isAtHome,
   mayLetGo,
   open,
   onClose,
 }: {
   session: SessionRecord
+  /** Whether home alone has it, and this phone only lists it. */
+  isAtHome: boolean
   /** False for another phone's, on this one only as home's: there is nothing here to let go. */
   mayLetGo: boolean
   open: boolean
   onClose: () => void
 }): JSX.Element => {
-  const letGo = useLetGo(session)
+  const letGo = useLetGo(session, isAtHome)
   // While a copy is under way, Duplicate is gray and the wait is said, with
   // its way out: Stop waiting drops the wait and its late result, and
   // Duplicate offers itself again. The copy still shows in the list if it
@@ -341,6 +344,7 @@ export const PhoneStudyList = ({
           <SessionActs
             key={session.id}
             session={session}
+            isAtHome={fromHome.has(session.id)}
             mayLetGo={!fromHome.has(session.id) || left.has(session.id)}
             open={menu === session.id}
             onClose={() => setMenu(null)}

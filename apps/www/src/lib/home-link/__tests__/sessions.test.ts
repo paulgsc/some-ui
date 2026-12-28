@@ -681,13 +681,16 @@ describe("the study list's Let it go", () => {
 
   it("hides one that left this phone already, asking home nothing (#4363)", async () => {
     phone.left = [onPhone("a", "completed")]
-    await expect(letGo("a")).resolves.toEqual({ kind: "kept-home" })
+    await expect(letGo("a")).resolves.toEqual({ kind: "off-list" })
     expect(hidden).toEqual(["a"])
     expect(refreshed).toBe(1)
     expect(sent).toEqual([])
     await expect(
       letGo("a", "paired", "home", { hide: () => false })
-    ).resolves.toMatchObject({ kind: "not-let-go", held: true })
+    ).resolves.toEqual({ kind: "still-listed" })
+    expect(reported).toEqual([
+      "home-link: This phone couldn't remember that a session was let go.",
+    ])
     // One neither here nor left is as it was: no longer on this phone.
     await expect(letGo("b")).resolves.toEqual({ kind: "missing" })
   })

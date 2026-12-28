@@ -4,9 +4,14 @@
  */
 export const OLDER = {
   /** The page of one home hasn't given yet. */
-  title: "This session is on home",
-  why: (name: string): string =>
-    `This phone keeps your newest sessions. “${name}” is an older one, so it opens from home, and couldn't be read there just now.`,
+  title: (name: string | null): string =>
+    name === null
+      ? "This session isn't listed here"
+      : "This session is on home",
+  why: (name: string | null): string =>
+    name === null
+      ? "This phone doesn't list this session. It may be one of your older ones, kept on home, and home couldn't be asked just now."
+      : `This phone keeps your newest sessions. “${name}” is an older one, so it opens from home, and couldn't be read there just now.`,
   again: "Try again",
   back: "Back to sessions",
   /** A copy of one asked for, which needs all of it. */

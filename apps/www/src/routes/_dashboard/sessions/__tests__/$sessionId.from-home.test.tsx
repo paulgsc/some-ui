@@ -76,11 +76,18 @@ it("says an older one is on home while home doesn't give it, and asks again on a
   const again = vi.fn()
   home = { kind: "not-given", name: "Evening reading", again }
   render(withQueryClient(<SessionPlayer sessionId="session-1" />))
-  expect(screen.getByText(OLDER.title)).toBeTruthy()
+  expect(screen.getByText(OLDER.title("Evening reading"))).toBeTruthy()
   expect(screen.getByText(OLDER.why("Evening reading"))).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: OLDER.again }))
   expect(again).toHaveBeenCalledTimes(1)
   // Never read as one deleted, whether it is being asked for or not given.
+  expect(screen.queryByText("Session not found")).toBeNull()
+  cleanup()
+  // One the list has no room for: it may be on home, which is all that's known.
+  home = { kind: "not-given", name: null, again }
+  render(withQueryClient(<SessionPlayer sessionId="session-1" />))
+  expect(screen.getByText(OLDER.title(null))).toBeTruthy()
+  expect(screen.getByText(OLDER.why(null))).toBeTruthy()
   expect(screen.queryByText("Session not found")).toBeNull()
   cleanup()
   home = { kind: "asking" }
@@ -90,6 +97,7 @@ it("says an older one is on home while home doesn't give it, and asks again on a
   home = null
   render(withQueryClient(<SessionPlayer sessionId="session-1" />))
   expect(screen.getByText("Session not found")).toBeTruthy()
+  expect(screen.queryByText(/deleted/)).toBeNull()
 })
 
 it("shows this phone's own whatever home says of it", () => {

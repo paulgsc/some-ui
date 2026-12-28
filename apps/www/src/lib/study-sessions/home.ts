@@ -84,7 +84,8 @@
  *   phone's session is kept under home's id for it, which the phone that
  *   made the session doesn't know where that isn't its own (C2875). Past its
  *   bytes (`COPIES.studySessions`), the
- *   sessions made first aren't shown, and the list says so; home still holds them. When the
+ *   sessions made first aren't shown, and the list says so; home still holds them, and
+ *   one opens from there at its own address. When the
  *   phone's storage is full the copy goes whole (`copy-keys`): started
  *   again away from home, the phone shows its own alone, one deleted on
  *   home among them, until home answers.
@@ -133,6 +134,7 @@ import {
   sessionsLetGo,
   sessionsLetGoMoved,
 } from "./let-go"
+import { asLine } from "./line"
 
 /** The session and its finish; one not finished has none. */
 const finishKey = (createdAt: unknown, completedAt: unknown): string =>
@@ -202,7 +204,10 @@ export const sessionsCopy = (
     | "inFront"
     | "pairing"
     | "watchPairing"
-  >
+  > & {
+    /** This phone's own sessions, as they are now. */
+    readonly own: () => Promise<ReadonlyArray<SessionRecord>>
+  }
 ): HomeDocs => {
   // Read once for each time it moves: an answer asks it of every session.
   let gone: { at: number; made: ReadonlySet<string> } | null = null
@@ -212,8 +217,22 @@ export const sessionsCopy = (
       gone = { at, made: new Set(sessionsLetGo(ports.storage()).made) }
     return gone.made.has(instant(record.createdAt))
   }
+  // When each of its own was made, as an answer comes. One here still, though
+  // noted as let go (the app closed before its row went), is no let go: another
+  // phone's finish of it shows. Null where they can't be read: none is left out.
+  let here: ReadonlySet<string> | null = null
+  const { own, heard, ...rest } = ports
   return homeDocs<"all">({
-    ...ports,
+    ...rest,
+    heard: async (answer, under, before): Promise<void> => {
+      await heard?.(answer, under, before)
+      try {
+        here = new Set((await own()).map((s) => instant(s.createdAt)))
+      } catch {
+        // Ignored: the screen's own read of the same store says it failed.
+        here = null
+      }
+    },
     pages: ["all"],
     onPage: () => true,
     answer: SESSIONS_ANSWER,
@@ -221,14 +240,18 @@ export const sessionsCopy = (
     versionOf: (key) => key.split(" ")[0] ?? "",
     same: () => true,
     // One let go here takes no room from those the screens show.
-    takes: (record) => isFinished(record) && !wasLetGo(record),
+    takes: (record) =>
+      isFinished(record) &&
+      (here === null ||
+        here.has(instant(record.createdAt)) ||
+        !wasLetGo(record)),
     order: (record) => Number(instant(record.createdAt)) || 0,
     maxBytes: COPIES.studySessions.bytes,
     shorter: { whole: WHOLE_AT_HOME, line: lineOf },
   })
 }
 
-const isLine = (record: Held): boolean => !Object.hasOwn(record, "scenes")
+const isShort = (record: Held): boolean => !Object.hasOwn(record, "scenes")
 
 /**
  * Home's copy as this phone's screens read it, a line's scenes none, or null when this build
@@ -236,7 +259,7 @@ const isLine = (record: Held): boolean => !Object.hasOwn(record, "scenes")
  * session is taken to have last moved when it finished.
  */
 function sessionIn(record: Held): SessionRecord | null {
-  const session: unknown = isLine(record) ? { ...record, scenes: [] } : record
+  const session: unknown = isShort(record) ? { ...record, scenes: [] } : record
   if (!isRecord(session) || !isSessionRecord(session)) return null
   return { ...session, updatedAt: session.completedAt ?? session.updatedAt }
 }
@@ -341,9 +364,9 @@ export function studySessions(
   const beside: Array<SessionRecord> = []
   const show = (session: SessionRecord, record: Held): void => {
     ids.add(session.id)
-    beside.push(session)
+    beside.push(isShort(record) ? asLine(session) : session)
     fromHome.set(session.id, record.id)
-    if (isLine(record)) lines.add(session.id)
+    if (isShort(record)) lines.add(session.id)
   }
   const rest: Array<readonly [SessionRecord, Held]> = []
   for (const record of view.home) {
@@ -394,6 +417,7 @@ async function rememberLetGo(): Promise<void> {
 
 const copy = sessionsCopy({
   ...phoneCopy("studySessions"),
+  own: () => sessionsRepository.list(),
   ask: askStudySessions,
   heard: async (answer, under): Promise<void> => {
     await offerAgain(answer, under, {

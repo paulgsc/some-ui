@@ -145,6 +145,7 @@ function phone(
   const copy = sessionsCopy({
     key: `${name}:copy`,
     storage: () => storage,
+    own: () => Promise.resolve([...own]),
     ask: async (): Promise<Asked> => {
       if (away.now) return { kind: "unreachable" }
       const answer = await send("GET", "/sessions")
@@ -557,6 +558,14 @@ describe("HS3: a session one phone finished shows on the other", () => {
       .view()
       .sessions.map((s) => String(s.completedAt).slice(14, 16))
       .sort()
+
+  it("shows the other's finish of one noted as let go whose row is here still", async () => {
+    // The app closed between the note and the row's going.
+    const { a } = await finishedTwice()
+    noteLetGo(a.storage, a.own)
+    await a.read()
+    expect(finishes(a)).toHaveLength(2)
+  })
 
   it("shows both finishes of a session two phones each finished, each once, on both", async () => {
     const { a, b } = await finishedTwice()
