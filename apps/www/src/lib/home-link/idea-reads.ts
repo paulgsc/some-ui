@@ -1,7 +1,9 @@
 /**
  * Studio's Ideas on home and its lists (ST26 (c), #2453; paulgsc/server
  * `handlers::ideas`): one request each time the screen opens or is asked
- * again, or each tap of a write, through the link's `keep` (LA8). The reads
+ * again, one more for each idea an answer waits here for that home didn't
+ * list (as the list is read, or as a start finds the answer after), and one
+ * for each tap of a write, through the link's `keep` (LA8). The reads
  * send nothing of the phone's; a write sends only the idea's id and the
  * mark, or the list's entry. What the screen makes of the answers is
  * `lib/idea-home`'s, its one caller.
@@ -15,6 +17,7 @@ import { asked } from "./while-busy"
 /** The one request each ask may send. */
 export type IdeasAsk =
   | { readonly kind: "ideas" }
+  | { readonly kind: "idea"; readonly id: string }
   | { readonly kind: "lists" }
   | {
       readonly kind: "furnish"
@@ -34,6 +37,9 @@ function ideasPath(ask: IdeasAsk): string {
   switch (ask.kind) {
     case "ideas": {
       return "/ideas"
+    }
+    case "idea": {
+      return `/ideas/${encodeURIComponent(ask.id)}`
     }
     case "lists": {
       return "/idea-lists"
@@ -70,6 +76,7 @@ export async function askIdeas(ask: IdeasAsk): Promise<IdeasAsked> {
     homeLink().keep((send) => {
       switch (ask.kind) {
         case "ideas":
+        case "idea":
         case "lists": {
           return send("GET", path)
         }

@@ -107,10 +107,13 @@ async function sendOut(
 async function readBack(
   store: AphStore,
   send: HomeCall,
-  learned: Learned
+  learned: Learned,
+  stands: () => boolean
 ): Promise<HomeExchanged> {
   const record = await readHome(send)
   if ("kind" in record) return record
+  // `exchangeWithHome` drops what was learned, too.
+  if (!stands()) return { kind: "synced" }
   // First, so what home just took is no longer laid over its record.
   store.sent(learned)
   learned.held = []
@@ -125,28 +128,36 @@ async function readBack(
 async function exchange(
   store: AphStore,
   send: HomeCall,
-  learned: Learned
+  learned: Learned,
+  stands: () => boolean
 ): Promise<HomeExchanged> {
   const box = store.outbox()
   if (box === null) return { kind: "synced" }
   return inSteps([
     (): Promise<HomeExchanged> => sendOut(box, send, learned),
-    (): Promise<HomeExchanged> => readBack(store, send, learned),
+    (): Promise<HomeExchanged> => readBack(store, send, learned, stands),
   ])
 }
 
-/** Steps 1 to 3 through `send`. Throws what `send` throws. */
+/**
+ * Steps 1 to 3 through `send`. Throws what `send` throws. What was learned is
+ * dropped once the phone no longer `stands` under the pairing it was sent by
+ * (signed out, or paired anew, before the run ended): the home it has now may
+ * hold none of it (LOA1).
+ */
 export async function exchangeWithHome(
   store: AphStore,
-  send: HomeCall
+  send: HomeCall,
+  stands: () => boolean
 ): Promise<HomeExchanged> {
   const by = store.outbox()?.by ?? null
   const learned: Learned = { settings: null, held: [], refused: [], by }
   try {
-    return await exchange(store, send, learned)
+    return await exchange(store, send, learned, stands)
   } finally {
     const { settings, held, refused } = learned
-    if (settings !== null || held.length > 0 || refused.length > 0) {
+    const isAny = settings !== null || held.length > 0 || refused.length > 0
+    if (isAny && stands()) {
       store.sent(learned)
     }
   }

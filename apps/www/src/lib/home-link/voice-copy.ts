@@ -57,7 +57,7 @@ export function goneUnasked(): Array<VoiceOut> {
 /**
  * Sets back to refused each note tried again that no store lists now (VO2):
  * deleted where it was recorded, or in a store not read yet (Studio or the
- * soundbites before their screens hand them in, a Rust week's take that waits
+ * soundbites before their stores are handed in, a Rust week's take that waits
  * while home hasn't said it serves this build, `waitsOnHome`). Its Try again
  * is offered again, which is all this undoes, so a store that lists a note
  * only once read costs a tap, never a refusal. Only once every store this

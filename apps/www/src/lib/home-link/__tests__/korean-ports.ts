@@ -16,7 +16,8 @@ type Korean = {
 export function koreanPorts(
   korean: Korean,
   pairing: string,
-  storage: KeyedStorage
+  storage: KeyedStorage,
+  stands: () => boolean = () => true
 ): DrainPorts {
   const nothing = (): Promise<{ going: []; onPhone: () => boolean }> =>
     Promise.resolve({ going: [], onPhone: () => true })
@@ -26,6 +27,7 @@ export function koreanPorts(
     logGoing: () => Promise.resolve([]),
     studioGoing: () => Promise.resolve(NO_STUDIO),
     reflectionsGoing: () => [],
+    stands,
     letGoHeld: () => undefined,
     promptsGoing: () => [],
     letGoHeldPrompts: () => undefined,
@@ -39,8 +41,8 @@ export function koreanPorts(
     koreanGoing: () => korean.koreanGoing(pairing, storage),
     ...(korean.koreanJoinDue(pairing)
       ? {
-          joinKorean: (call, report, sent) =>
-            korean.joinKorean(call, report, storage, sent),
+          joinKorean: (call, report, sent, still) =>
+            korean.joinKorean(call, report, storage, sent, still),
         }
       : {}),
     pairing,

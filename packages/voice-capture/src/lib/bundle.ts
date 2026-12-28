@@ -616,7 +616,10 @@ export function bundleMachine<K extends BundleKind>(
    * - _Claim:_ where the spec `resends`, a `drop` names only takes of the
    *   draft open, each replaced by a newer take kept for its answer. A draft
    *   sent can still be said into and sent again, so its records don't say
-   *   which of its takes will go: only its own opening does.
+   *   which of its takes will go: only its own opening does. Once no screen
+   *   opens a draft any more, one a start brought back (KS1) is its kind's to
+   *   send home (Rust Rounds' `lib/week-play/found-again`), never a `drop`
+   *   of another's opening.
    * - _Family:_ the other draft's takes (said again after its send, first
    *   said after it, replaced since) × its sends kept (none, one, several, the
    *   take named by the first, by a later one, by none) × the item's id (the
