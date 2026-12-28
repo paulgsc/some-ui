@@ -60,6 +60,14 @@ const IDEA = {
 }
 
 describe("Ideas on home's reads of home (ST26 c)", () => {
+  it("reads one idea by its id, set aside or not", async () => {
+    asked.answers = [answered(200, { ...IDEA, setAside: true })]
+    const read = await ideasHome.idea("i1")
+    expect(read.kind === "read" && read.value.setAside).toBe(true)
+    asked.answers = [answered(404)]
+    expect(await ideasHome.idea("i1")).toEqual({ kind: "older" })
+  })
+
   it("reads the ideas, and says a home without the route keeps none yet", async () => {
     asked.answers = [answered(200, { ideas: [IDEA], more: false })]
     const read = await ideasHome.ideas()

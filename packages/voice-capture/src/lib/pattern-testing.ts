@@ -254,7 +254,7 @@ export function memoryTakes(options: {
           (take) =>
             ids.includes(take.id) &&
             take.broughtBack === true &&
-            take.standing === "current"
+            take.standing !== "earlier"
         )
         .map((take) => take.id)
       release(back, "set-aside")
