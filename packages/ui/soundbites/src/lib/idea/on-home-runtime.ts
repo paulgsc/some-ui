@@ -45,6 +45,10 @@ export type IdeasHome = {
       readonly more: boolean
     }>
   >
+  /** One idea by its id, as home holds it, set aside or not. */
+  readonly idea: (
+    id: string
+  ) => Promise<HomeRead<{ readonly setAside: boolean }>>
   readonly lists: () => Promise<HomeRead<HomeLists>>
   /** The mark as it now stands. */
   readonly furnish: (
@@ -228,6 +232,11 @@ export function createIdeasOnHome(ports: OnHomePorts): OnHomeRuntime {
       case "readIdeas": {
         const { seq } = effect
         later(ports.home.ideas(), (read) => ({ type: "ideasRead", seq, read }))
+        return
+      }
+      case "askIdea": {
+        const { id } = effect
+        later(ports.home.idea(id), (read) => ({ type: "ideaAsked", id, read }))
         return
       }
       case "readLists": {

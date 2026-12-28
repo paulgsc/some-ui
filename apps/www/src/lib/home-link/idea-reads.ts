@@ -15,6 +15,7 @@ import { asked } from "./while-busy"
 /** The one request each ask may send. */
 export type IdeasAsk =
   | { readonly kind: "ideas" }
+  | { readonly kind: "idea"; readonly id: string }
   | { readonly kind: "lists" }
   | {
       readonly kind: "furnish"
@@ -34,6 +35,9 @@ function ideasPath(ask: IdeasAsk): string {
   switch (ask.kind) {
     case "ideas": {
       return "/ideas"
+    }
+    case "idea": {
+      return `/ideas/${encodeURIComponent(ask.id)}`
     }
     case "lists": {
       return "/idea-lists"
@@ -70,6 +74,7 @@ export async function askIdeas(ask: IdeasAsk): Promise<IdeasAsked> {
     homeLink().keep((send) => {
       switch (ask.kind) {
         case "ideas":
+        case "idea":
         case "lists": {
           return send("GET", path)
         }

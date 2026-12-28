@@ -1,0 +1,27 @@
+{
+  "id": "C3019",
+  "made": "2026-12-28",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/week-play/found-again.ts",
+    "some-ui:apps/www/src/lib/rust-rounds/index.ts",
+    "some-ui:packages/ui/soundbites/src/lib/idea/on-home.ts",
+    "some-ui:packages/ui/soundbites/src/lib/idea/redo.ts"
+  ],
+  "moves": "C2929",
+  "chose": "C2929 left a found-again recording waiting on the phone, unshown, in three rare places. Each goes home now, as the others do: set aside, so home keeps it and nothing there hears it. An answer to a Rust week goes at the app's first start after the week has closed and the next one is on the phone, since no screen opens that week again. That holds too where it was the week's last answer, never sent. The note on a pasted error goes once its draft was lost, or its week is over. An answer said again for an idea goes once home, asked for that idea by its id, says it was set aside. An idea can be set aside on another phone, so an answer said on this phone that waits for such an idea goes the same way, found again or not. An answer the week's Send did name goes as sent, not set aside. One whose week, draft, paste or send this phone can't read keeps waiting, unshown, as does one whose week isn't on this phone.",
+  "options": [
+    "Send each home set aside once nothing on the phone can show it (chosen)",
+    "Show each somewhere on the phone, such as a list of recordings found again, and wait for the owner to say",
+    "Send an answer of a past week home as any answer is, though the owner never sent it",
+    "Leave them waiting on the phone, unshown, as C2929 did"
+  ],
+  "gray": "The owner never said what becomes of an answer they recorded, didn't send, and can no longer see. They would notice one in My data they don't remember sending, or one missing. The mark can't be taken off again, and home doesn't delete a Rust week's take.",
+  "undo": "Take `settleFoundAgain` out of the start's sweep of the week's takes, drop the ask for an unlisted idea in on-home.ts, and record a call that moves this one. What went home stays there, set aside.",
+  "refs": [
+    "#4436",
+    "#4416",
+    "#4423",
+    "#4050"
+  ]
+}

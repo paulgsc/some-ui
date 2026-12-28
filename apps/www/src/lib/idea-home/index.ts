@@ -86,6 +86,7 @@ const held = <T>(value: T | null): { readonly value: T } | null =>
 
 export const ideasHome: IdeasHome = {
   ideas: () => read({ kind: "ideas" }, IdeasSchema),
+  idea: (id) => read({ kind: "idea", id }, IdeaSchema),
   lists: () => read({ kind: "lists" }, ListsSchema),
   furnish: (id, furnishing) =>
     write({ kind: "furnish", id, furnishing }, ({ status, body }) =>
