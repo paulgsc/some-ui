@@ -9,9 +9,10 @@
  * one let go. `fillLetGo` writes those down once, from what is known then;
  * until it has (`whole`), that is still how one is told (`./home`).
  *
- * The last `SESSIONS_LET_GO_KEPT` let go are remembered, since nothing the
- * phone keeps is unbounded: past them the one let go longest ago is
- * forgotten, and can show again from home. Of those let go together, the
+ * The last `SESSIONS_LET_GO_KEPT` let go are remembered beside those of the
+ * latest let go, since nothing the phone keeps is unbounded: one let go
+ * before them is forgotten, and can show again from home. Never one of the
+ * last thousand for a let go that then fails. Of those let go together, the
  * oldest made count as let go first.
  */
 import type { KeyedStorage, Salvaged } from "@some-ui/core-utils"
@@ -51,18 +52,13 @@ const read = onJson((value): Salvaged<SessionsLetGo> | null => {
 export const sessionsLetGo = (storage: KeyedStorage | null): SessionsLetGo =>
   openKept(storage, SESSIONS_LET_GO_KEY, read, NONE_LET_GO).value
 
-/**
- * Keeps `made`, the last let go first, bounded as above; false where the
- * storage won't take it.
- */
+/** Keeps `made`, the last let go first; false where the storage won't take it. */
 function keep(
   storage: KeyedStorage | null,
   whole: boolean,
   made: ReadonlyArray<string>
 ): boolean {
-  const last = [...new Set(made)]
-    .filter((at) => at !== "")
-    .slice(0, SESSIONS_LET_GO_KEPT)
+  const last = [...new Set(made)].filter((at) => at !== "")
   return writeKept(storage, SESSIONS_LET_GO_KEY, { whole, made: last }, read)
 }
 
@@ -71,7 +67,10 @@ const newestMadeFirst = (made: ReadonlyArray<string>): Array<string> =>
 
 type Made = Pick<SessionRecord, "createdAt">
 
-/** Remembers each of `sessions` as let go by hand; false where the storage won't. */
+/**
+ * Remembers each of `sessions` as let go by hand, beside the last
+ * `SESSIONS_LET_GO_KEPT`; false where the storage won't.
+ */
 export function noteLetGo(
   storage: KeyedStorage | null,
   sessions: ReadonlyArray<Made>
@@ -80,7 +79,7 @@ export function noteLetGo(
   const { whole, made } = sessionsLetGo(storage)
   return keep(storage, whole, [
     ...newestMadeFirst(sessions.map(({ createdAt }) => instant(createdAt))),
-    ...made,
+    ...made.slice(0, SESSIONS_LET_GO_KEPT),
   ])
 }
 
@@ -122,10 +121,9 @@ export function fillLetGo(
   const { whole, made } = sessionsLetGo(storage)
   if (whole) return true
   const here = new Set(own.map(({ createdAt }) => instant(createdAt)))
-  return keep(storage, true, [
-    ...made,
-    ...newestMadeFirst(
-      [...(sent === null ? [] : sentMade(sent))].filter((at) => !here.has(at))
-    ),
-  ])
+  const before = newestMadeFirst(
+    [...(sent === null ? [] : sentMade(sent))].filter((at) => !here.has(at))
+  )
+  const room = Math.max(0, SESSIONS_LET_GO_KEPT - made.length)
+  return keep(storage, true, [...made, ...before.slice(0, room)])
 }

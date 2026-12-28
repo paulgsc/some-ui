@@ -53,7 +53,7 @@
  *   session this phone let go before home kept when a session was made
  *   (paulgsc/server#630), or by a build before `./let-go` under a pairing
  *   whose memory of what was sent is gone, shows again, as another phone's;
- *   so does one let go before the last 1,000 let go (C3004), and one let go unfinished
+ *   so does one let go before the last 1,000 (C3004), and one let go unfinished
  *   and then finished on the web, or on another phone set up from the same
  *   backup. One left part-way here and let go so, then finished on the web
  *   with the time it had at that stop, or no time said, can read here as cut
