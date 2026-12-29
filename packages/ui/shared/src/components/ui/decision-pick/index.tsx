@@ -17,6 +17,10 @@ import { cn } from "../../../lib/utils"
  * option is a button, pressed while picked, in a group named for the fork;
  * what an option `shows` (a preview's clip, HOST16) sits above its button,
  * outside it.
+ *
+ * A Quickfire card (#4471) is the same pick with no recommendation and no
+ * option of one's own: it leaves those words out, and what they'd say isn't
+ * drawn. Nothing here can say a pick was right or wrong.
  */
 
 /** An option as listed: its id ("A"), what it would do, and whether it is the recommended one. */
@@ -44,11 +48,11 @@ export type DecisionPickWords = {
   /** The group's name, for a screen reader: the fork's question. */
   readonly label: string
   /** The tag on the recommended option: "Recommended". */
-  readonly recommended: string
-  /** The own option's words: "Something else: say it". */
-  readonly own: string
-  /** What stands while nothing is picked: "Going with the recommended". */
-  readonly none: string
+  readonly recommended?: string
+  /** The own option's words: "Something else: say it"; left out, there is no own option. */
+  readonly own?: string
+  /** What stands while nothing is picked: "Going with the recommended"; left out, nothing. */
+  readonly none?: string
 }
 
 export type DecisionPickProps = {
@@ -125,20 +129,22 @@ export const DecisionPick = ({
           </div>
         )
       })}
-      <button
-        type="button"
-        aria-pressed={isPicked(picked, null)}
-        disabled={disabled}
-        onClick={() => onPick({ kind: "own" })}
-        className={rowClass(isPicked(picked, null))}
-      >
-        <span aria-hidden="true" className="font-extrabold">
-          +
-        </span>
-        <span>{words.own}</span>
-      </button>
+      {words.own !== undefined && (
+        <button
+          type="button"
+          aria-pressed={isPicked(picked, null)}
+          disabled={disabled}
+          onClick={() => onPick({ kind: "own" })}
+          className={rowClass(isPicked(picked, null))}
+        >
+          <span aria-hidden="true" className="font-extrabold">
+            +
+          </span>
+          <span>{words.own}</span>
+        </button>
+      )}
     </div>
-    {picked === null && (
+    {picked === null && words.none !== undefined && (
       <p className="text-muted-foreground text-xs">{words.none}</p>
     )}
   </div>

@@ -23,8 +23,8 @@
  * - **Shared by the three copied by clipboard** (tutor, partner and card): the copy
  *   step (`CopyState`, `startCopy`, `settleCopy`, `runCopy`), which numbers
  *   each copy so a late answer from an older one is stale, and `fenced`,
- *   the one way a copy quotes text a chat must read verbatim (with Rust
- *   Rounds' `CopyFallback`, where a refused copy is selected). The agent's is
+ *   the one way a copy quotes text a chat must read verbatim (with
+ *   `@some-ui/shared`'s `CopyFallback`, where a refused copy is selected). The agent's is
  *   files on the share sheet, whose wait is `shareFiles`'.
  * - **Not shared: the return.** Each case's return is a different fact,
  *   asked where its case lives. The tutor's is the chat's reply, pasted

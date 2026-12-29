@@ -367,6 +367,7 @@ jobs:
               tests/ui-fit/clock-fit.spec.ts \
               tests/ui-fit/episodes-fit.spec.ts \
               tests/ui-fit/interview-fit.spec.ts \
+              tests/ui-fit/quickfire-fit.spec.ts \
               tests/ui-fit/journal-fit.spec.ts \
               tests/ui-fit/previews-fit.spec.ts \
               tests/ui-fit/rust-week-fit.spec.ts \

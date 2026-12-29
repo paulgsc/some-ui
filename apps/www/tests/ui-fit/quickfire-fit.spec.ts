@@ -1,0 +1,49 @@
+/**
+ * Does Quickfire fit the phone? (QF2, #4471.) Its list, a card with code
+ * before and after a pick, and the copy the clipboard refused, at each of the
+ * phone's sizes; a pick moves nothing above what it adds.
+ *
+ *   pnpm --filter www build:fit-phone
+ *   pnpm --filter www test:ui-fit tests/ui-fit/quickfire-fit.spec.ts
+ */
+import { expect, test } from "@playwright/test"
+
+import { expectFitsPhone, PHONE_VIEWPORTS, servePhonePage } from "./harness"
+
+const PAGE = servePhonePage()
+
+test.describe("Quickfire fits the phone", () => {
+  PAGE.skipUnbuilt()
+
+  for (const phone of PHONE_VIEWPORTS) {
+    test(`at ${phone.name} (${phone.width}x${phone.height})`, async ({
+      page,
+    }) => {
+      PAGE.expectBuilt()
+      await page.setViewportSize({ width: phone.width, height: phone.height })
+      const errors: Array<string> = []
+      page.on("pageerror", (error) => errors.push(error.message))
+      await page.goto(PAGE.url("quickfire"), { waitUntil: "load" })
+      const set = page.getByRole("button", { name: /^TypeScript/ })
+      await expect(set).toBeVisible()
+      await expectFitsPhone(page, "the week's sets")
+
+      await set.click()
+      const choice = page.getByRole("button", { name: /^B ?done/ })
+      await expect(choice).toBeVisible()
+      await expectFitsPhone(page, "a card, nothing picked")
+
+      const before = await choice.boundingBox()
+      await choice.click()
+      await expect(page.getByText("Say why")).toBeVisible()
+      expect(await choice.boundingBox()).toEqual(before)
+      await expectFitsPhone(page, "a card, picked")
+
+      await page.getByRole("button", { name: "Copy for a chatbot" }).click()
+      await page.getByText(/wouldn't copy it/).click()
+      await expect(page.getByText(/I picked B/)).toBeVisible()
+      await expectFitsPhone(page, "the copy, to select by hand")
+      expect(errors, errors.join("\n")).toEqual([])
+    })
+  }
+})

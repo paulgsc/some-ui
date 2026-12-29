@@ -1,0 +1,37 @@
+/**
+ * Every word Quickfire puts on the phone (QF2), in one pure table. It never
+ * says whether a pick was right, only that the week's video tells it.
+ */
+import { pacificWeekday } from "@some-ui/core-utils"
+import type { Level, QuickfireSet, Topic } from "@some-ui/interview-week"
+import { SUBJECT_NAMES } from "@some-ui/interview-week"
+
+const LEVELS: Record<Level, string> = {
+  everyday: "Comes up most days",
+  sometimes: "Comes up now and then",
+  seldom: "Rarely comes up",
+}
+
+const topic = (of: Topic): string =>
+  of === "decisions" ? "Decisions" : SUBJECT_NAMES[of]
+
+export const QUICKFIRE_WORDS = {
+  title: "Quickfire",
+  line: "Short questions: pick an answer, then say why.",
+  none: "This week's cards aren't on this phone yet. They come from home, when it's in reach.",
+  topic,
+  level: (of: Level): string => LEVELS[of],
+  openUntil: ({ due }: Pick<QuickfireSet, "due">): string =>
+    `Open until the end of ${pacificWeekday(due)}`,
+  back: "All cards",
+  cards: "cards",
+  code: "The code",
+  sayWhy: "Say why",
+  /** Under a card once something is picked. */
+  told: "This week's video tells the answer. You can still change your pick.",
+  copy: "Copy for a chatbot",
+  copied: "Copied. Paste it into any chatbot to hear what it thinks.",
+  copyFailed: "This phone wouldn't copy it. Select it here instead",
+  notKept:
+    "This phone couldn't keep your pick. Free some space and pick again.",
+} as const
