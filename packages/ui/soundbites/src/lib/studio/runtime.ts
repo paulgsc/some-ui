@@ -15,7 +15,7 @@ import type {
   TakeDeadlines,
   TurnListener,
 } from "@some-ui/voice-capture"
-// oxlint-disable-next-line one-owner/no-local-microphone -- Studio runs its own take until its machine embeds the take kit (#2442)
+// oxlint-disable-next-line one-owner/no-local-microphone -- Studio's Record runs a take of its own, from before the kit's (C3040)
 import {
   NO_HOME,
   NO_LISTENER,
