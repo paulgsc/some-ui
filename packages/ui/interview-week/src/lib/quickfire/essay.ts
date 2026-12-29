@@ -17,12 +17,12 @@
  * the week fits its length, one of a card picked wrong last: the teaching
  * never gives way, no take is ever cut, and the card says it was left out.
  *
- * **When a week has more cards than an essay teaches** (C3048), a fixed
- * order picks them: one of each language, then those picked wrong, then those
- * picked right with a reason said, then the rest. The essay says how many are
- * left, its description names each with its answer, and `untaught` lists
- * them, a wrong one marked to be asked again, and one whose reason was said
- * marked so, since it isn't played.
+ * **When a week has more cards than an essay teaches** (C3048), a fixed order
+ * picks them (C3049): one of each language, then those picked wrong, then
+ * those with a reason to play, then those with no pick, then those picked
+ * right. The essay says how many are left, its description names each with
+ * its answer, and `untaught` lists them, a wrong one marked to be asked
+ * again, and one whose reason was said marked so, since it isn't played.
  *
  * The answer is told here and nowhere else, so only a week home lists as
  * `closed` makes an essay. A card with no pick, or no reason said, is taught
@@ -85,38 +85,50 @@ const within = (head: string, detail: string): string => {
   return whole.length <= QUIZ_MOST.proof ? whole : head
 }
 
-/**
- * What settled a card, as its foot shows it. The one reader of a run's
- * result here, so QF5 (#4474) moves it to `@some-ui/program-proof`'s in one
- * place.
- */
+/** Whether a program ran and printed nothing, so what it shows is that it was accepted. */
+const isQuiet = (run: Extract<Proof, { kind: "run" }>["run"]): boolean =>
+  run.outcome === "prints" && run.stdout.trim() === ""
+
+/** What settled a card, as its foot shows it. */
 function proofLine(proof: Proof): string {
   if (proof.kind === "docs")
     return within(
       `From ${new URL(proof.url).host}`,
       `, version ${proof.version}`
     )
-  const { result } = proof
-  const ran = `Run with ${proof.tool} ${proof.version}`
-  switch (result.outcome) {
+  const { react, run } = proof
+  const made =
+    "language" in run
+      ? react === undefined
+        ? run.outcome === "compile-error" || isQuiet(run)
+          ? `tsc ${run.toolchain}`
+          : `node ${run.node}`
+        : `React ${react}`
+      : `rustc ${run.toolchain}`
+  switch (run.outcome) {
     case "compile-error": {
       return within(
-        `${ran}: refused`,
-        result.code === null ? "" : `, ${result.code}`
+        `Run with ${made}: refused`,
+        run.code === null ? "" : `, ${run.code}`
       )
     }
-    case "accepted": {
-      return `${ran}: accepted`
-    }
     case "prints": {
-      return within(ran, `: ${result.stdout.trim().split("\n").join(", ")}`)
+      return isQuiet(run)
+        ? `Run with ${made}: accepted`
+        : within(
+            `Run with ${made}`,
+            `: ${run.stdout.trim().split("\n").join(", ")}`
+          )
     }
     case "panics":
     case "throws": {
-      return `${ran}: it ${result.outcome}`
+      return `Run with ${made}: it ${run.outcome}`
+    }
+    case "stopped": {
+      return `Run with ${made}: it was stopped`
     }
     default: {
-      return assertNever(result)
+      return assertNever(run)
     }
   }
 }
@@ -131,7 +143,7 @@ const proofOf = (answer: Answer): string => {
       ? line
       : proof.kind === "docs"
         ? "From the official documentation"
-        : `Run with ${proof.tool}`
+        : "Run with its own tools"
   })
   return rest.reduce((line, next) => within(line, ` · ${next}`), first ?? "")
 }

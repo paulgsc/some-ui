@@ -499,7 +499,9 @@ recording and transcribes it (paulgsc/server#460).
 Which notes go, and what each is told home as, is enforced by test
 (`lib/home-link/__tests__/voice-copy.test.ts`): a spoken reflection by its session
 and when it was said, a written one never; a Jobs voice note by the first pick
-or scout event that names it, a draft's never; a scene note as the drama's
+or scout event that names it, a draft's only once it is filed, with the event
+that recorded its form or, on a pick no longer open, once that form wasn't
+used or said in for three days (#2443, C3042); a scene note as the drama's
 next scene (`next-scene`), by when it was kept, shared or not (HF2, #2177;
 `voice-send.test.ts` sends one never shared); a game bite
 (`lib/game-bites`) by its game, with every field it keeps, once its hold

@@ -1,6 +1,7 @@
 /**
- * Which of this phone's own study sessions left it on their own once home
- * held them (`lib/study-sessions/leave`, SOL1, #4363): by this phone's id and
+ * Which of this phone's own finished study sessions left it: on their own once
+ * home held them (`lib/study-sessions/leave`, SOL1, #4363), or let go by hand
+ * (`letGo`; SLG1, `lib/home-link/let-go`): by this phone's id and
  * home's, when each was made and last moved here, and the home that has it.
  * Written in the transaction that removes the row, so there is never a moment
  * the phone knows a session by neither, wherever the app is closed. The
@@ -28,7 +29,7 @@ export type LeftFor = {
 export type LeftSession = LeftFor & {
   /** This phone's id for it, by which its reflections and stops name it. */
   readonly id: string
-  /** Home's id for it, to read it by: the copy it left on, or the one home last listed it under. */
+  /** Home's id for it, to read it by: the copy it left on, or the one home last listed it under; for one let go by hand, this phone's own until home lists it. */
   readonly homeId: string
   readonly createdAt: string
   /** When it finished: with `createdAt`, it is how home's copy is told (`lib/study-sessions/keys`). */
@@ -37,7 +38,7 @@ export type LeftSession = LeftFor & {
   readonly updatedAt: string
   /** Whether that home had it when its list was last read. */
   readonly listed: boolean
-  /** Whether its person let it go by hand since: kept here, so an app killed right after knows it. */
+  /** Whether its person let it go by hand, from its row or since: kept here, so an app killed right after knows it. */
   readonly letGo: boolean
 }
 
@@ -58,7 +59,7 @@ const leftOf = (row: SqlRow): LeftSession => ({
   letGo: num(row, "let_go") === 1,
 })
 
-/** Every one that left, those let go by hand since among them, the newest made first. */
+/** Every one that left, those let go by hand among them, the newest made first. */
 export async function everyLeft(
   db: SqlDriver
 ): Promise<ReadonlyArray<LeftSession>> {
@@ -67,6 +68,40 @@ export async function everyLeft(
   )
   return rows.map(leftOf)
 }
+
+/** Forgets those past `LEFT_KEPT`, in its caller's transaction. */
+export async function keepNewest(db: SqlDriver): Promise<void> {
+  await db.run(
+    `DELETE FROM device_session_left WHERE id NOT IN (
+       SELECT id FROM device_session_left ORDER BY created_at DESC, id LIMIT ?
+     )`,
+    [LEFT_KEPT]
+  )
+}
+
+/**
+ * Notes `one`, whose row its caller deletes in the same transaction, as let go
+ * by hand. It left for no home in particular: whichever has it, it stays off
+ * the screens.
+ */
+export async function noteLetGoRow(
+  db: SqlDriver,
+  { id, createdAt, completedAt, updatedAt }: Omit<Leaving, "homeId">
+): Promise<void> {
+  await db.run(
+    `INSERT OR REPLACE INTO device_session_left
+       (id, home_id, created_at, completed_at, updated_at, pairing, scope, listed, let_go)
+     VALUES (?, ?, ?, ?, ?, '', NULL, 0, 1)`,
+    [id, id, createdAt, completedAt, updatedAt]
+  )
+}
+
+/** Marks `id`, which left, as let go by hand, in its caller's transaction. */
+export const markLetGo = (
+  db: SqlDriver,
+  id: string
+): Promise<{ changes: number }> =>
+  db.run("UPDATE device_session_left SET let_go = 1 WHERE id = ?", [id])
 
 /**
  * Removes each of `leaving` that is still exactly as it was, by `id` and
@@ -98,13 +133,7 @@ export async function leaveUnchanged(
       )
       left.push(id)
     }
-    if (left.length > 0)
-      await db.run(
-        `DELETE FROM device_session_left WHERE id NOT IN (
-           SELECT id FROM device_session_left ORDER BY created_at DESC, id LIMIT ?
-         )`,
-        [LEFT_KEPT]
-      )
+    if (left.length > 0) await keepNewest(db)
     if (!left.every(may)) throw new Error("one may no longer leave")
     return left
   })
@@ -117,9 +146,7 @@ export const hasLeft = async (db: SqlDriver, id: string): Promise<boolean> =>
 
 /** Marks `id`, which left, as let go by hand; false where it hadn't left. */
 export async function letGoLeft(db: SqlDriver, id: string): Promise<boolean> {
-  const { changes } = await db.transaction(() =>
-    db.run("UPDATE device_session_left SET let_go = 1 WHERE id = ?", [id])
-  )
+  const { changes } = await db.transaction(() => markLetGo(db, id))
   return changes > 0
 }
 

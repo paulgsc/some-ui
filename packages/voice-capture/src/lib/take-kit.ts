@@ -24,6 +24,7 @@ import { assertNever } from "@some-ui/core-utils"
 import type { TakeScreen } from "@some-ui/intent-kit"
 import type { MicOwner } from "./owner"
 
+import { heldOrLost } from "./held-takes"
 import type { RecordingFailure, StartRecording, Take } from "./recorder"
 import { RECORDING_FAILURE_COPY } from "./recorder"
 import type { TakeDeadlines, TakeLimits, TakeSignal } from "./take"
@@ -57,6 +58,8 @@ export type TakeEnded = {
   readonly unheard: boolean
   /** The screen had gone, or was hidden, before it ended (VC6). */
   readonly left: boolean
+  /** Its storage refused it, and it is held to be tried again (`./held-takes`). */
+  readonly held?: true
 }
 
 /**
@@ -96,7 +99,16 @@ export type TakeKitState = {
 /** What `keep` answers: the take's id once kept, or why it was not. */
 export type KeepResult =
   | { readonly outcome: "kept"; readonly id: string }
-  | { readonly outcome: Extract<VoiceNoteOutcome, "full" | "failed"> }
+  | {
+      readonly outcome: Extract<VoiceNoteOutcome, "full" | "failed">
+      /**
+       * The write storage refused, to be made again as it was (`shelveTake`):
+       * the take is held, where its screen holds takes (`./held-takes`).
+       * Absent, there is nothing to try again (a list at its cap), and the
+       * take is lost.
+       */
+      readonly again?: (() => Promise<KeepResult["outcome"]>) | undefined
+    }
 
 export type TakeKitEvent =
   | {
@@ -226,6 +238,11 @@ export function stepTakeKit(
           reason: next.state.kind === "blocked" ? next.state.reason : null,
           unheard: ending === "kept" && peak !== null && peak < HEARD_FLOOR,
           left,
+          ...(event.type === "kept" &&
+          event.result.outcome !== "kept" &&
+          event.result.again !== undefined
+            ? { held: true as const }
+            : {}),
         }
   if (
     next.state === state.note &&
@@ -406,7 +423,7 @@ export function takeKit(ports: TakeKitPorts, limits: TakeLimits): TakeKit {
         ports.keep(effect.take, effect.answers, (result) => {
           if (answered) return
           answered = true
-          dispatch({ type: "kept", result })
+          dispatch({ type: "kept", result: heldOrLost(ports.screen, result) })
         })
       } else {
         runner.run(effect)

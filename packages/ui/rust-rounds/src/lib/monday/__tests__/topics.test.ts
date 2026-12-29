@@ -1,4 +1,3 @@
-import type { DueConcept } from "@rust-rounds/lib/decay"
 import type { Week } from "@rust-rounds/lib/formats/week"
 import { WeekSchema } from "@rust-rounds/lib/formats/week"
 import { TYPESCRIPT_RUNS } from "@rust-rounds/lib/monday/sample/typescript"
@@ -10,6 +9,7 @@ import {
 } from "@rust-rounds/lib/monday/topics"
 import type { Seed } from "@rust-rounds/lib/monday/topics"
 import { QUILLMOSS_WEEK } from "@rust-rounds/lib/sample-week"
+import type { DueConcept } from "@some-ui/video-render/decay"
 import { describe, expect, it } from "vitest"
 
 const seed = (at: string): Seed => ({

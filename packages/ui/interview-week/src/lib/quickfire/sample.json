@@ -40,14 +40,13 @@
         "proof": [
           {
             "kind": "run",
-            "tool": "rustc",
-            "version": "1.100.1",
-            "command": "rustc --edition 2024 -C opt-level=0",
             "program": "fn main() {\n    let a = [1, 2, 3];\n    let b = a;\n    println!(\"{a:?} {b:?}\");\n\n    let v = vec![1, 2, 3];\n    let w = v;\n    println!(\"{v:?} {w:?}\");\n}\n",
-            "result": {
+            "run": {
               "outcome": "compile-error",
+              "toolchain": "1.100.1",
               "code": "E0382",
-              "says": "copy.rs:8:16, the only error: borrow of moved value: `v`"
+              "stderr": "error[E0382]: borrow of moved value: `v`\n --> main.rs:8:16\n  |\n6 |     let v = vec![1, 2, 3];\n  |         - move occurs because `v` has type `Vec<i32>`, which does not implement the `Copy` trait\n7 |     let w = v;\n  |             - value moved here\n8 |     println!(\"{v:?} {w:?}\");\n  |                ^ value borrowed here after move\n  |\nhelp: consider cloning the value if the performance cost is acceptable\n  |\n7 |     let w = v.clone();\n  |              ++++++++\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0382`.\n",
+              "span": null
             }
           }
         ]
@@ -90,12 +89,11 @@
         "proof": [
           {
             "kind": "run",
-            "tool": "rustc",
-            "version": "1.100.1",
-            "command": "rustc --edition 2024 -C opt-level=0",
             "program": "struct Bell;\n\nimpl Drop for Bell {\n    fn drop(&mut self) {\n        println!(\"ring\");\n    }\n}\n\nfn main() {\n    let _ = Bell;\n    println!(\"end\");\n}\n",
-            "result": {
+            "run": {
               "outcome": "prints",
+              "toolchain": "1.100.1",
+              "compileStderr": "",
               "stdout": "ring\nend\n"
             }
           }
@@ -144,11 +142,11 @@
         "proof": [
           {
             "kind": "run",
-            "tool": "node",
-            "version": "22.24.0",
-            "command": "node each.ts",
             "program": "const wait = (ms: number) =>\n  new Promise((r) => setTimeout(r, ms))\n\nconst list = [300, 100, 200]\nlist.forEach(async (ms) => {\n  await wait(ms)\n  console.log(ms)\n})\nconsole.log(\"done\")\n",
-            "result": {
+            "run": {
+              "language": "typescript",
+              "toolchain": "7.0.2",
+              "node": "22.24.0",
               "outcome": "prints",
               "stdout": "done\n100\n200\n300\n"
             }
@@ -193,14 +191,30 @@
         "proof": [
           {
             "kind": "run",
-            "tool": "tsc",
-            "version": "7.0.2",
-            "command": "tsc --noEmit --strict --ignoreConfig sat.ts",
             "program": "type Sizes =\n  Record<\"xl\", number | string>\n\nconst a: Sizes = { xl: \"XL\" }\nconst b = { xl: \"XL\" } satisfies Sizes\n\na.xl.toLowerCase()\nb.xl.toLowerCase()\n",
-            "result": {
+            "run": {
+              "language": "typescript",
+              "toolchain": "7.0.2",
+              "node": "22.24.0",
               "outcome": "compile-error",
               "code": "TS2339",
-              "says": "sat.ts(7,6), a.xl, the only error: Property 'toLowerCase' does not exist on type 'string | number'."
+              "stderr": "main.ts:7:6 - error TS2339: Property 'toLowerCase' does not exist on type 'string | number'.\n  Property 'toLowerCase' does not exist on type 'number'.\n\n7 a.xl.toLowerCase()\n       ~~~~~~~~~~~\n\n\nFound 1 error in main.ts:7\n\n",
+              "diagnostics": [
+                {
+                  "code": "TS2339",
+                  "message": "Property 'toLowerCase' does not exist on type 'string | number'.\n  Property 'toLowerCase' does not exist on type 'number'.",
+                  "at": {
+                    "file": "main.ts",
+                    "span": {
+                      "lineStart": 7,
+                      "columnStart": 6,
+                      "lineEnd": 7,
+                      "columnEnd": 17
+                    }
+                  },
+                  "related": []
+                }
+              ]
             }
           }
         ]
@@ -244,11 +258,12 @@
         "proof": [
           {
             "kind": "run",
-            "tool": "react",
-            "version": "19.2.8",
-            "command": "tsx ref.tsx",
-            "program": "/** @jsxRuntime automatic */\n/** @jsxImportSource react */\n\nimport { JSDOM } from \"jsdom\"\nimport { act, useRef, useState } from \"react\"\n\nlet renders = 0\nlet add = { ref: () => {}, state: () => {} }\nlet kept = { ref: 0, state: 0 }\n\nfunction Counter() {\n  renders += 1\n  const ref = useRef(0)\n  const [state, setState] = useState(0)\n  add = {\n    ref: () => {\n      ref.current += 1\n    },\n    state: () => setState((n) => n + 1),\n  }\n  kept = { ref: ref.current, state }\n  return null\n}\n\nconst { window } = new JSDOM(\"<main></main>\")\nObject.assign(globalThis, {\n  window,\n  document: window.document,\n  IS_REACT_ACT_ENVIRONMENT: true,\n})\nconst { createRoot } = await import(\"react-dom/client\")\nconst root = createRoot(window.document.querySelector(\"main\")!)\nawait act(async () => root.render(<Counter />))\nawait act(async () => add.ref())\nconsole.log(`after the ref: ${renders} render`)\nawait act(async () => add.state())\nconsole.log(`after the state: ${renders} renders, ref ${kept.ref}`)\n",
-            "result": {
+            "program": "import { act, useRef, useState } from \"react\"\nimport { createRoot } from \"react-dom/client\"\n\nlet renders = 0\nlet add = { ref: () => {}, state: () => {} }\nlet kept = { ref: 0, state: 0 }\n\nfunction Counter() {\n  renders += 1\n  const ref = useRef(0)\n  const [state, setState] = useState(0)\n  add = {\n    ref: () => {\n      ref.current += 1\n    },\n    state: () => setState((n) => n + 1),\n  }\n  kept = { ref: ref.current, state }\n  return null\n}\n\nconst root = createRoot(document.createElement(\"main\"))\nawait act(async () => root.render(<Counter />))\nawait act(async () => add.ref())\nconsole.log(`after the ref: ${renders} render`)\nawait act(async () => add.state())\nconsole.log(`after the state: ${renders} renders, ref ${kept.ref}`)\n",
+            "react": "19.2.8",
+            "run": {
+              "language": "typescript",
+              "toolchain": "7.0.2",
+              "node": "22.24.0",
               "outcome": "prints",
               "stdout": "after the ref: 1 render\nafter the state: 2 renders, ref 1\n"
             }
@@ -299,11 +314,12 @@
         "proof": [
           {
             "kind": "run",
-            "tool": "react",
-            "version": "19.2.8",
-            "command": "tsx effect.tsx",
-            "program": "/** @jsxRuntime automatic */\n/** @jsxImportSource react */\n\nimport { JSDOM } from \"jsdom\"\nimport { act, useEffect } from \"react\"\n\nconst seen: Array<string> = []\nconst log = (line: string) => seen.push(line)\n\nfunction Room({ id }: { id: number }) {\n  useEffect(() => {\n    log(`open ${id}`)\n    return () => {\n      log(`close ${id}`)\n    }\n  }, [id])\n  log(`render ${id}`)\n  return null\n}\n\nconst { window } = new JSDOM(\"<main></main>\")\nObject.assign(globalThis, {\n  window,\n  document: window.document,\n  IS_REACT_ACT_ENVIRONMENT: true,\n})\nconst { createRoot } = await import(\"react-dom/client\")\nconst root = createRoot(window.document.querySelector(\"main\")!)\nawait act(async () => root.render(<Room id={1} />))\nseen.length = 0\nawait act(async () => root.render(<Room id={2} />))\nconsole.log(seen.join(\", \"))\n",
-            "result": {
+            "program": "import { act, useEffect } from \"react\"\nimport { createRoot } from \"react-dom/client\"\n\nconst seen: Array<string> = []\nconst log = (line: string) => seen.push(line)\n\nfunction Room({ id }: { id: number }) {\n  useEffect(() => {\n    log(`open ${id}`)\n    return () => {\n      log(`close ${id}`)\n    }\n  }, [id])\n  log(`render ${id}`)\n  return null\n}\n\nconst root = createRoot(document.createElement(\"main\"))\nawait act(async () => root.render(<Room id={1} />))\nseen.length = 0\nawait act(async () => root.render(<Room id={2} />))\nconsole.log(seen.join(\", \"))\n",
+            "react": "19.2.8",
+            "run": {
+              "language": "typescript",
+              "toolchain": "7.0.2",
+              "node": "22.24.0",
               "outcome": "prints",
               "stdout": "render 2, close 1, open 2\n"
             }
@@ -358,16 +374,10 @@
         },
         "proof": [
           {
-            "kind": "run",
-            "tool": "next",
+            "kind": "docs",
+            "url": "https://nextjs.org/docs/messages/react-client-hook-in-server-component",
             "version": "16.5.3",
-            "command": "next build, with this as app/page.tsx",
-            "program": "import { useState } from \"react\"\n\nexport default function Page() {\n  const [on, setOn] = useState(false)\n  return (\n    <button onClick={() => setOn(!on)}>\n      {on ? \"On\" : \"Off\"}\n    </button>\n  )\n}\n",
-            "result": {
-              "outcome": "compile-error",
-              "code": null,
-              "says": "app/page.tsx:1:10: You're importing a module that depends on `useState` into a React Server Component module. This API is only available in Client Components. To fix, mark the file (or its parent) with the `\"use client\"` directive."
-            }
+            "says": "You are using a React client hook in a Server Component."
           }
         ]
       },

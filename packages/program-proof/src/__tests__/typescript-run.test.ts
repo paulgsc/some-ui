@@ -16,6 +16,7 @@ const ran = (
 ): ReturnType<typeof typeScriptRun> =>
   typeScriptRun({
     source: "f(1)\n",
+    file: "main.ts",
     toolchain: "7.0.2",
     node: "22.24.0",
     compile: { ...ENDED, ...compile },

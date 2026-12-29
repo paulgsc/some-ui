@@ -6,12 +6,12 @@
  */
 
 import { PLACE_WORDS } from "@some-ui/core-utils"
+import { heldTakes } from "@some-ui/voice-capture"
 import { memoryShelf, takeButton } from "@some-ui/voice-capture/testing"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { testReflections } from "@/lib/reflection-voice/__tests__/takes"
-import { REFLECTION_TAKE_WORDS } from "@/lib/reflection-voice/words"
 import { ReflectionTakeList } from "@/components/reflection/device-reflection-voice"
 
 const pass = (ms = 0): Promise<void> =>
@@ -66,12 +66,16 @@ describe("ReflectionTakeList", () => {
     expect(await phone.audio.ids()).toHaveLength(2)
   })
 
-  it("says where room is made when the phone has none for another spoken one", async () => {
+  it("leaves one the phone has no room for to the app's notice, held to be tried again (#4224)", async () => {
     const phone = testReflections("s1", { audio: memoryShelf({ full: true }) })
     render(
       <ReflectionTakeList voice={phone.voice} sessionId="s1" atMs={null} />
     )
     await record(3_000)
-    expect(screen.getByText(REFLECTION_TAKE_WORDS.ended.full)).toBeTruthy()
+    expect(screen.queryByRole("status")).toBeNull()
+    expect(heldTakes.getSnapshot().get("reflection.voice")).toMatchObject({
+      held: 1,
+      why: "full",
+    })
   })
 })

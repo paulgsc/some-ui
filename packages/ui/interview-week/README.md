@@ -46,6 +46,13 @@ week's essay does. The routine writes a card whole, and `offer` (`key.ts`) split
   proof. A proof is a run of the subject's own tools or its official docs'
   page and version (`PROOFS`); a decision's is its recorded call at a commit. The package exports nothing of it
   (`__tests__/apart.test.ts`, C3027).
+- **The routine** (`routine.ts`, `finish.ts`, `scripts/quickfire.ts`, #4474),
+  run as `QUICKFIRE-ROUTINE.md` says. Each week it writes a set for each
+  subject: at most three facts to ask again, chosen from the decay record
+  (`@some-ui/video-render/decay`) of what was picked, and the rest new
+  (C3033). QP1: `finish` runs each program itself (`@some-ui/program-proof`)
+  and finds each quote on its page, and refuses a card whose proof doesn't
+  hold (C3034). Its essay half writes the closed week's essay (`essay.ts`).
 
 A card's level says how commonly its fact is met: `everyday`, `sometimes` or
 `seldom` (C3026). `sample.json` holds eight proved cards, two a subject, keys
@@ -58,7 +65,8 @@ and why not each other choice (C3047). `essayOwed` gives the routine what a week
 owed, or why it has to wait: a set is still open, or a take isn't heard yet. The
 model writes only what is said (`sample-words.json`), and `quickfireEssay` checks it
 and gives the file to put. It teaches at most `TAUGHT_MOST` cards: one of each
-language, then the ones picked wrong, then the rest (C3048); the others are named in the video's description
+language, then the ones picked wrong, the ones with a reason to play, the ones with no pick,
+then the ones picked right (C3049); the others are named in the video's description
 and listed as `untaught`. A newer take home couldn't make out is said beside the
 one it plays. Each card's newest take that couldn't be made out, with none heard after it,
 is listed as `unheard` for the routine to report, an untaught card's too. When the owner's takes run long, the longest is left out
