@@ -1,0 +1,23 @@
+{
+  "id": "C3047",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/essay.ts",
+    "some-ui:packages/ui/burn-ins/src/lib/quiz.ts",
+    "some-ui:packages/video-render/src/sample/series/cheat-sheet/v8.json"
+  ],
+  "chose": "How each card is taught, one chapter a card. First the question, its code and its choices, on a card that says nothing of the answer or the pick, so whoever watches can pick too. Then the owner's reason, their take played whole. Then the same card answered: the right choice and the pick marked in words, a few words under each choice, and what settled it at the foot, while the voice says what is right, why, why not each other choice (the one picked first), and how it's known. The essay replies to what the owner said, and only to that. A card with no pick, or no reason, is taught the same and nothing says it was left (C2553). A take home couldn't make out is said to be so, in code's words (C430). It keeps no score. The card shows code that gives names values, which every other card refuses: it is written for the card, never read from a machine's settings.",
+  "options": [
+    "ask, the owner's voice, then the answer (chosen)",
+    "show the owner's pick with the question; rejected: whoever watches would lean on it before picking",
+    "the answer with the question, as a cheat sheet does; rejected: nothing is left to recall",
+    "end on how many were right; rejected: Rust Rounds and the interview week keep no score"
+  ],
+  "gray": "The owner asked for \"pedagogical explanations\" and named no order or look.",
+  "undo": "Record a call that moves this one, and change `chapter` in essay.ts. A change of look is a new design of the quiz card and a new version of the series.",
+  "refs": [
+    "#4469",
+    "#4473"
+  ]
+}

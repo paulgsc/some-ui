@@ -1,0 +1,317 @@
+{
+  "schema": "some-ui.cut-list/2",
+  "title": "Quickfire: TypeScript, week 2 of 2027",
+  "series": {
+    "id": "cheat-sheet",
+    "version": 8
+  },
+  "look": "plain",
+  "voice": "read",
+  "shots": [
+    {
+      "id": "intro",
+      "picture": {
+        "kind": "card"
+      },
+      "durationMs": 10000,
+      "voiceInMs": 200,
+      "overrides": {},
+      "burnIns": [
+        {
+          "kind": "flow",
+          "params": {
+            "kicker": "QUICKFIRE",
+            "title": "TypeScript, week 2 of 2027",
+            "steps": [
+              {
+                "label": "Pick one",
+                "note": "Each card asks, and says nothing yet."
+              },
+              {
+                "label": "Say why",
+                "note": "The reason, in the owner's own voice."
+              },
+              {
+                "label": "The answer",
+                "note": "What is right, why, and why not the rest."
+              }
+            ]
+          }
+        }
+      ],
+      "idea": {
+        "origin": "agent"
+      },
+      "spoken": {
+        "role": "intro",
+        "said": "This is Quickfire, TypeScript, week 2 of 2027: short facts that are easy to know and easy to forget. This set is about two places where TypeScript code reads one way and runs another: an async callback inside for each, and what a type annotation forgets. Each one is asked, then answered, with why. Pick one before the answer comes."
+      }
+    },
+    {
+      "id": "q1",
+      "picture": {
+        "kind": "card"
+      },
+      "durationMs": 10000,
+      "voiceInMs": 200,
+      "overrides": {},
+      "burnIns": [
+        {
+          "kind": "quiz",
+          "params": {
+            "kicker": "TYPESCRIPT · CARD 1 OF 2",
+            "title": "wait(ms) resolves after ms milliseconds. Does forEach respect the await? What does this print?",
+            "code": "const list = [300, 100, 200]\nlist.forEach(async (ms) => {\n  await wait(ms)\n  console.log(ms)\n})\nconsole.log(\"done\")",
+            "choices": [
+              {
+                "id": "A",
+                "text": "done, 300, 100, 200"
+              },
+              {
+                "id": "B",
+                "text": "100, 200, 300, done"
+              },
+              {
+                "id": "C",
+                "text": "done, 100, 200, 300"
+              },
+              {
+                "id": "D",
+                "text": "300, 100, 200, done"
+              }
+            ]
+          }
+        }
+      ],
+      "idea": {
+        "origin": "agent"
+      },
+      "spoken": {
+        "role": "scene",
+        "chapter": "Chapter 1. Does for each respect an await inside its callback, and what does this print?",
+        "narration": "A: done, three hundred, one hundred, two hundred. B: one hundred, two hundred, three hundred, done. C: done, one hundred, two hundred, three hundred. D: three hundred, one hundred, two hundred, done."
+      }
+    },
+    {
+      "id": "q1-why",
+      "picture": {
+        "kind": "card"
+      },
+      "durationMs": 10000,
+      "voiceInMs": 200,
+      "overrides": {},
+      "burnIns": [],
+      "idea": {
+        "origin": "agent"
+      },
+      "spoken": {
+        "role": "spoken",
+        "category": "questions",
+        "exchanges": [
+          {
+            "ask": {
+              "voice": "kokoro",
+              "said": "You picked D. Why?"
+            },
+            "answer": {
+              "voice": "owner",
+              "take": "t1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "q1-answer",
+      "picture": {
+        "kind": "card"
+      },
+      "durationMs": 10000,
+      "voiceInMs": 200,
+      "overrides": {},
+      "burnIns": [
+        {
+          "kind": "quiz",
+          "params": {
+            "kicker": "TYPESCRIPT · CARD 1 OF 2",
+            "title": "wait(ms) resolves after ms milliseconds. Does forEach respect the await? What does this print?",
+            "code": "const list = [300, 100, 200]\nlist.forEach(async (ms) => {\n  await wait(ms)\n  console.log(ms)\n})\nconsole.log(\"done\")",
+            "choices": [
+              {
+                "id": "A",
+                "text": "done, 300, 100, 200",
+                "note": "The waits run together, not in the list's order"
+              },
+              {
+                "id": "B",
+                "text": "100, 200, 300, done",
+                "note": "That needs await Promise.all over a map"
+              },
+              {
+                "id": "C",
+                "text": "done, 100, 200, 300",
+                "note": "forEach drops each promise, so nothing waits"
+              },
+              {
+                "id": "D",
+                "text": "300, 100, 200, done",
+                "note": "A for...of loop with an await does this"
+              }
+            ],
+            "right": "C",
+            "picked": "D",
+            "proof": "Run with node 22.24.0: done, 100, 200, 300"
+          }
+        }
+      ],
+      "idea": {
+        "origin": "agent"
+      },
+      "spoken": {
+        "role": "scene",
+        "narration": "The answer is C: done, one hundred, two hundred, three hundred. For each calls the callback three times and drops the promise each call returns. So all three waits start at once, done prints straight away, and the shortest wait ends first. You expected each turn to wait for the one before. The await does pause, but only inside its own callback; for each never looks at the promise that comes back. Why not D, three hundred, one hundred, two hundred, done? That is what a for of loop does with an await in its body: it finishes each turn before the next one starts. Why not A, done, three hundred, one hundred, two hundred? The waits run together, not one after another, so the order of the list doesn't decide which ends first. Why not B, one hundred, two hundred, three hundred, done? For done to come last, something has to wait for the three promises. That is await promise dot all, over a map. For each returns undefined, so there is nothing to await. How that's known: Node twenty-two ran it, and printed done, then one hundred, two hundred and three hundred."
+      }
+    },
+    {
+      "id": "q2",
+      "picture": {
+        "kind": "card"
+      },
+      "durationMs": 10000,
+      "voiceInMs": 200,
+      "overrides": {},
+      "burnIns": [
+        {
+          "kind": "quiz",
+          "params": {
+            "kicker": "TYPESCRIPT · CARD 2 OF 2",
+            "title": "Which of the last two lines does the compiler refuse?",
+            "code": "type Sizes =\n  Record<\"xl\", number | string>\n\nconst a: Sizes = { xl: \"XL\" }\nconst b = { xl: \"XL\" } satisfies Sizes\n\na.xl.toLowerCase()\nb.xl.toLowerCase()",
+            "choices": [
+              {
+                "id": "A",
+                "text": "Only a.xl.toLowerCase()"
+              },
+              {
+                "id": "B",
+                "text": "Only b.xl.toLowerCase()"
+              },
+              {
+                "id": "C",
+                "text": "Both"
+              },
+              {
+                "id": "D",
+                "text": "Neither"
+              }
+            ]
+          }
+        }
+      ],
+      "idea": {
+        "origin": "agent"
+      },
+      "spoken": {
+        "role": "scene",
+        "chapter": "Chapter 2. One value is annotated with a type, and the other satisfies it. Which of the last two lines does the compiler refuse?",
+        "narration": "A: only the one on a. B: only the one on b. C: both. D: neither."
+      }
+    },
+    {
+      "id": "q2-answer",
+      "picture": {
+        "kind": "card"
+      },
+      "durationMs": 10000,
+      "voiceInMs": 200,
+      "overrides": {},
+      "burnIns": [
+        {
+          "kind": "quiz",
+          "params": {
+            "kicker": "TYPESCRIPT · CARD 2 OF 2",
+            "title": "Which of the last two lines does the compiler refuse?",
+            "code": "type Sizes =\n  Record<\"xl\", number | string>\n\nconst a: Sizes = { xl: \"XL\" }\nconst b = { xl: \"XL\" } satisfies Sizes\n\na.xl.toLowerCase()\nb.xl.toLowerCase()",
+            "choices": [
+              {
+                "id": "A",
+                "text": "Only a.xl.toLowerCase()",
+                "note": "The annotation widened it to number | string"
+              },
+              {
+                "id": "B",
+                "text": "Only b.xl.toLowerCase()",
+                "note": "satisfies keeps the object's own type"
+              },
+              {
+                "id": "C",
+                "text": "Both",
+                "note": "Only the annotated one was widened"
+              },
+              {
+                "id": "D",
+                "text": "Neither",
+                "note": "The annotation is its type from then on"
+              }
+            ],
+            "right": "A",
+            "proof": "Run with tsc 7.0.2: refused, TS2339"
+          }
+        }
+      ],
+      "idea": {
+        "origin": "agent"
+      },
+      "spoken": {
+        "role": "scene",
+        "narration": "The answer is A: only the one on a. The annotation makes every entry a number or a string, and a number has no to lower case. Why not B, only the one on b? Satisfies checks the object against the type and then keeps the object's own type, where x l is a string. Why not C, both? Only the annotated one was widened. Why not D, neither? TypeScript doesn't remember that the entry on a was a string. The annotation is its type from then on. How that's known: The TypeScript compiler refused that one line, and no other."
+      }
+    },
+    {
+      "id": "close",
+      "picture": {
+        "kind": "card"
+      },
+      "durationMs": 10000,
+      "voiceInMs": 200,
+      "overrides": {},
+      "burnIns": [
+        {
+          "kind": "flow",
+          "params": {
+            "kicker": "QUICKFIRE",
+            "title": "What to come back to",
+            "steps": [
+              {
+                "label": "Pick one",
+                "note": "Each card asks, and says nothing yet."
+              },
+              {
+                "label": "Say why",
+                "note": "The reason, in the owner's own voice."
+              },
+              {
+                "label": "The answer",
+                "note": "What is right, why, and why not the rest."
+              }
+            ]
+          }
+        }
+      ],
+      "idea": {
+        "origin": "agent"
+      },
+      "spoken": {
+        "role": "close",
+        "said": "Come back to the for each card first. When you want each turn to finish before the next, write a for of loop; when you want them together and then to go on, await promise dot all."
+      }
+    }
+  ],
+  "burnIns": [],
+  "stamp": {
+    "sources": ["paulgsc/some-ui@86ed76f"],
+    "date": "2027-01-18"
+  },
+  "revisions": [],
+  "notes": []
+}

@@ -50,6 +50,15 @@ A card's level says how commonly its fact is met: `everyday`, `sometimes` or
 `seldom` (C3026). `sample.json` holds eight proved cards, two a subject, keys
 and all; it is public, so the routine must not offer them.
 
+`essay.ts` (#4473, C3045) turns a closed set into its essay, a cards essay
+(`@some-ui/video-render`'s `cards-essay.ts`) of one chapter a card: the question,
+the owner's own reason, then the answer, why, and why not each other choice
+(C3047). `essayOwed` gives the routine what a set is owed, or why it has to wait:
+its week is still open, or a take isn't heard yet. The model writes only what is
+said (`sample-words.json`), and `quickfireEssay` checks it and gives the file to
+put. One essay a set (C3046). The sample's is `@some-ui/video-render`'s showcase
+`sample/videos/quickfire`.
+
 `src/lib/monday` and `scripts/monday.ts` (#2935): the Monday routine that
 writes each week, run as `ROUTINE.md` says. Code chooses every question's
 family and variant, each decision question's recorded call, and each card's

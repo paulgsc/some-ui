@@ -160,10 +160,12 @@ const writtenFields = {
   code: CodeSchema.refine(({ text }) => {
     const lines = text.split("\n")
     return (
+      // What the essay's card can draw (`@some-ui/burn-ins`' monospace).
+      /^[\n\x20-\x7e]*$/.test(text) &&
       lines.length <= SHORT.codeLines &&
       lines.every((line) => line.length <= SHORT.codeColumns)
     )
-  }, `a card's code is at most ${SHORT.codeLines} lines of ${SHORT.codeColumns} characters`).optional(),
+  }, `a card's code is at most ${SHORT.codeLines} lines of ${SHORT.codeColumns} plain characters`).optional(),
   /** Each choice with whether it is right and why it is right or wrong; exactly one is. */
   choices: z
     .array(
