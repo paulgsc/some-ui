@@ -4,7 +4,8 @@ const now = vi.hoisted(() => ({ serves: "fits", epoch: 53 }))
 vi.mock("@/lib/home-link/serves-now", () => ({
   servesNow: (): string => now.serves,
 }))
-vi.mock("@some-ui/server-routes", () => ({
+vi.mock("@some-ui/server-routes", async (actual) => ({
+  ...(await actual<object>()),
   get SERVER_CONTRACT_EPOCH(): number {
     return now.epoch
   },

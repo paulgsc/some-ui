@@ -1,7 +1,7 @@
 /**
  * The decay record's sample (RR19, paulgsc/some-ui#2695): six judged weeks
  * ending on Quillmoss's week 46, so every state is drawn. The sample essay
- * (`@some-ui/video-render`'s `sample-essay.json`) carries the chart and role
+ * (`sample-essay.json`) carries the chart and role
  * line the record derives from it.
  *
  * - **Borrows into a reused buffer:** relational in week 41, unchecked past
@@ -12,7 +12,7 @@
  * - **Cancellation safety:** left silent in week 45.
  * - **'static and threads:** left silent in week 46.
  */
-import type { Concept, Judged } from "@rust-rounds/lib/decay"
+import type { Concept, Judged } from "@video-render/decay"
 
 const concept = (id: string, name: string): Concept => ({ id, name })
 

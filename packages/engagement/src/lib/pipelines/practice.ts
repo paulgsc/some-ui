@@ -543,6 +543,41 @@ const rustRounds: Pipeline = {
   ],
 }
 
+/** Quickfire on the phone (`apps/www` `components/quickfire`, #4471). */
+const quickfire: Pipeline = {
+  id: "quickfire",
+  name: "Quickfire",
+  wing: "practice",
+  domain: "practice",
+  opened: { kind: "root", affordance: "screen" },
+  affordances: [
+    // Quickfire itself, on screen: its root, so every day it is opened counts.
+    {
+      id: "screen",
+      surface: "apk",
+      name: "Quickfire",
+      routes: ["/quickfire"],
+      offer: null,
+      emits: ["taken", "left"],
+      touches: false,
+      places: [
+        { id: "sets", name: "The week's sets" },
+        { id: "cards", name: "A set's cards" },
+      ],
+    },
+    // Practice Home's card, while the phone holds a set open now.
+    {
+      id: "home-card",
+      surface: "apk",
+      name: "Quickfire on Practice Home",
+      routes: ["/practice"],
+      offer: "listed",
+      emits: ["offered", "taken", "passed-over"],
+      touches: true,
+    },
+  ],
+}
+
 /**
  * LeetType: session files on the phone (under 768px wide), the typing game on
  * the desktop. Its own session log (`session-log/model.ts`, epic #1908) maps
@@ -637,6 +672,7 @@ export const PRACTICE: ReadonlyArray<Pipeline> = [
   bites,
   topik,
   rustRounds,
+  quickfire,
   leetype,
   honeycomb,
 ]

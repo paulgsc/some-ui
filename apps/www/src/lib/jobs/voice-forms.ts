@@ -1,12 +1,15 @@
 /**
  * Whose voice notes are whose (`./model`'s `voice`): the owner a form records
  * its notes under, which notes a form's draft holds, and how its take rows
- * list them. A note leaves its form once an event names it.
+ * list them. A note leaves its form once an event names it, or once its form
+ * is given up on (`abandonedVoice`).
  */
+import { hasLapsed, pacificDay } from "@some-ui/job-desk"
 import type { PatternTake } from "@some-ui/voice-capture"
 import { ON_PHONE } from "@some-ui/voice-capture"
 
 import type { JobEvent, JobsState, VoiceNote } from "./model"
+import { standingOf } from "./standing"
 
 /** Voice ids the log names: no longer a draft's to set aside. */
 export function named(log: ReadonlyArray<JobEvent>): Set<string> {
@@ -38,8 +41,8 @@ export function formVoice(
 
 /**
  * `owner`'s notes as the take pattern lists them, answering `owner`. A
- * draft's note goes home only once an event names it, so each is kept on
- * this phone.
+ * note listed here has not gone home (an event names it, or it is filed,
+ * first), so each is kept on this phone.
  */
 export function formTakes(state: JobsState, owner: string): Array<PatternTake> {
   return formVoice(state, owner).map((note, at) => ({
@@ -68,6 +71,58 @@ export function pickOwner(
   form: "pass" | "fit" | "debrief"
 ): string {
   return `${day}/${pickId}/${form}`
+}
+
+/** The pick whose form `owner` is, or null for the scout's. */
+function pickOf(owner: string): { day: string; pickId: string } | null {
+  const at =
+    /^(?<day>\d{4}-\d{2}-\d{2})\/(?<pickId>[^/]+)\/(?:pass|fit|debrief)$/
+  const found = at.exec(owner)?.groups
+  return found === undefined ? null : { day: found.day, pickId: found.pickId }
+}
+
+/**
+ * On Pacific day `today`, the notes of forms given up on, each as home is
+ * told it (`VoiceNote`'s `filed`): under its pick, as said when it was. A form
+ * is given up on once its pick is no longer open (lapsed, passed, archived or
+ * debriefed), and nothing was said in it for as long as a pick waits before it
+ * lapses (`hasLapsed`), so a form gone back to keeps all it holds (C3042); nor
+ * is it `inUse`, open now or used as lately (`./form-use`). Its notes no event
+ * names go, those in the draft and those out of it alike.
+ *
+ * Two kinds of form are never given up on: the scout's, which stays open for
+ * the next scout, whose event files what is out of its draft; and one of a
+ * pick taken and never debriefed, which stays open.
+ *
+ * It reads the log, so it is asked only of one that has all home holds.
+ */
+export function abandonedVoice(
+  state: JobsState,
+  today: string,
+  inUse: ReadonlySet<string>
+): ReadonlyMap<string, NonNullable<VoiceNote["filed"]>> {
+  const given = new Map<string, NonNullable<VoiceNote["filed"]>>()
+  for (const owner of new Set(state.voice.map((note) => note.owner))) {
+    const pick = pickOf(owner)
+    if (pick === null || inUse.has(owner)) continue
+    const notes = formVoice(state, owner)
+    const waited = notes.every((note) => {
+      const at = new Date(note.at ?? "")
+      // One kept before the phone noted when is as old as its digest.
+      const said = Number.isNaN(at.getTime()) ? pick.day : pacificDay(at)
+      return hasLapsed(said, today)
+    })
+    if (
+      waited &&
+      standingOf(state, pick.day, pick.pickId, today).kind !== "open"
+    )
+      for (const { id, at } of notes)
+        given.set(id, {
+          ref: `${pick.day}:${pick.pickId}`,
+          at: at ?? new Date(pick.day).toISOString(),
+        })
+  }
+  return given
 }
 
 export const SCOUT_OWNER = "scout"

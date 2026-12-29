@@ -21,13 +21,15 @@ import {
   TalkGlyph,
 } from "@some-ui/shared"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { Check, SquareTerminal } from "lucide-react"
+import { Check, SquareTerminal, Zap } from "lucide-react"
 
 import { useMinuteClock } from "@/lib/clock"
 import { headStart } from "@/lib/head-start"
 import { isOfferedActivityId } from "@/lib/playable"
 import { HOME_OFFERS, studyCardOffers } from "@/lib/practice-home"
 import { matchQueryOutcome } from "@/lib/query-outcome"
+import { phoneQuickfire } from "@/lib/quickfire"
+import { QUICKFIRE_WORDS } from "@/lib/quickfire/words"
 import {
   closedPatch,
   closingStop,
@@ -48,6 +50,7 @@ import { NextLesson } from "@/components/practice/next-lesson"
 
 const SAY_WHY = [HOME_OFFERS.sayWhy]
 const RUST_ROUNDS = [HOME_OFFERS.rustRounds]
+const QUICKFIRE = [HOME_OFFERS.quickfire]
 
 /**
  * Practice's Home: where studying picks up. What is open, what was finished
@@ -348,6 +351,35 @@ const RustRoundsCard = ({ visit }: { visit: Visit }): JSX.Element => {
   )
 }
 
+/** Quickfire's way in (#4471). */
+const QuickfireCard = ({ visit }: { visit: Visit }): JSX.Element => {
+  useShelf(visit, "quickfire", QUICKFIRE)
+  return (
+    <CardLink asChild className="p-4">
+      <Link to="/quickfire" onClick={() => visit.take(HOME_OFFERS.quickfire)}>
+        <span className="bg-brand/30 text-brand-foreground dark:text-brand flex size-12 shrink-0 items-center justify-center rounded-2xl">
+          <Zap aria-hidden className="size-6" />
+        </span>
+        <CardLinkBody className="gap-0">
+          <span className="font-bold">{QUICKFIRE_WORDS.title}</span>
+          <span className="text-muted-foreground text-sm">
+            {QUICKFIRE_WORDS.line}
+          </span>
+        </CardLinkBody>
+      </Link>
+    </CardLink>
+  )
+}
+
+/**
+ * Quickfire's card, while this phone holds a set open now: read once as Home
+ * opens, as Rust Rounds' line is. The phone's alone, so other builds drop it.
+ */
+const QuickfireWayIn = ({ visit }: { visit: Visit }): JSX.Element | null => {
+  const [here] = useState(() => phoneQuickfire().getSnapshot().sets.length > 0)
+  return here ? <QuickfireCard visit={visit} /> : null
+}
+
 /**
  * Two low hills along the bottom of the screen, a shade off the ground, so a
  * tall phone's Home ends in a landscape and not in an empty field. Fixed to
@@ -413,6 +445,9 @@ const PracticeHome = (): JSX.Element => {
 
       <StudyCard now={now} visit={visit} />
       <RustRoundsCard visit={visit} />
+      {import.meta.env.VITE_DEVICE_BACKEND === "true" && (
+        <QuickfireWayIn visit={visit} />
+      )}
     </div>
   )
 }

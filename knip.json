@@ -55,7 +55,14 @@
     },
     "packages/program-proof": {
       "ignoreBinaries": ["unshare"],
-      "ignoreDependencies": ["tsx"]
+      "ignoreDependencies": [
+        "tsx",
+        "@types/react",
+        "@types/react-dom",
+        "happy-dom",
+        "react",
+        "react-dom"
+      ]
     },
     "packages/eslint": {
       "entry": ["src/index.ts", "src/syntax.ts", "src/plugins/*.ts"]

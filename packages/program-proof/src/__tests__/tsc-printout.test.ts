@@ -4,7 +4,7 @@ import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { plainText, tscDiagnostics } from "@program-proof/tsc-printout"
-import { TSC_FLAGS } from "@program-proof/typescript"
+import { TSC_FLAGS, TSC_MAJOR } from "@program-proof/typescript"
 import { afterAll, describe, expect, it } from "vitest"
 
 /**
@@ -38,6 +38,13 @@ const span = (
 ): object => ({ lineStart, columnStart, lineEnd, columnEnd })
 
 describe("tsc's errors, read from its printout", () => {
+  it("is the major version a person is told to run", () => {
+    const said = spawnSync(process.execPath, [TSC, "--version"], {
+      encoding: "utf8",
+    }).stdout
+    expect(said).toMatch(new RegExp(`^Version ${TSC_MAJOR}\\.`))
+  })
+
   it("takes a program with nothing wrong in it", () => {
     expect(printed("export const at: number = Date.now()\n")).toBe("")
   })

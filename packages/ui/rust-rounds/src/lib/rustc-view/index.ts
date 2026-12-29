@@ -1,6 +1,6 @@
 /**
  * rustc's result as the phone lays it out (RR23, #3243), as plain data:
- * `components/rustc-run` only paints this, so what it shows is decided and
+ * `components/program-run` only paints this, so what it shows is decided and
  * tested here without a DOM.
  *
  * Two readings of one compile error, both in rustc's words (the owner's call
@@ -46,7 +46,8 @@ type LooseSuggestion = {
 }
 
 export type ChildView = {
-  readonly level: string
+  /** Null for what tsc adds to an error, which it gives no level. */
+  readonly level: string | null
   readonly message: string
   /** rustc prints a child with no span as `= note: …`. */
   readonly spanless: boolean

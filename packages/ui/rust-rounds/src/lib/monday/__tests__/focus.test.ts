@@ -146,6 +146,7 @@ describe("fociToFold (C2567)", () => {
 describe("chooseTopics with foci (C2567)", () => {
   it(`folds at most ${FOCUS_MOST} foci, oldest first, before any pasted error`, () => {
     const choice = chooseTopics({
+      typescript: false,
       weeks: [],
       focus: [
         focusAt("2026-11-14T00:00:00.000Z"),

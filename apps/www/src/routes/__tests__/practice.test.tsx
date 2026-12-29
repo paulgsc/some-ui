@@ -19,6 +19,11 @@ import type * as ReactRouterModule from "@tanstack/react-router"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import {
+  NOW as QUICKFIRE_NOW,
+  TYPESCRIPT,
+} from "@/lib/quickfire/__tests__/fixture"
+import { quickfireStore } from "@/lib/quickfire/store"
 import { latestStop, PICK_UP_MS, stopsFromHome } from "@/lib/session-stop"
 import type * as TenantModule from "@/lib/tenant"
 import type { SessionRecord } from "@/lib/tenant"
@@ -50,6 +55,7 @@ vi.mock(
   }
 )
 
+vi.stubEnv("VITE_DEVICE_BACKEND", "true")
 const { Route } = await import("@/routes/_dashboard/_apk/practice/index")
 const PracticeHome = routeComponent(Route)
 
@@ -58,6 +64,7 @@ afterEach(() => {
   refetch.mockClear()
   updateSession.mockClear()
   localStorage.clear()
+  vi.useRealTimers()
 })
 
 type Sessions = Array<SessionRecord>
@@ -332,6 +339,18 @@ function finished(
     finalElapsedMs: elapsedMs,
   })
 }
+
+describe("Quickfire's card (#4471)", () => {
+  it("is on Home only while this phone holds a set open now", () => {
+    vi.useFakeTimers({ now: QUICKFIRE_NOW, toFake: ["Date"] })
+    renderWith({ data: [], isError: false })
+    expect(screen.queryByText("Quickfire")).toBeNull()
+    cleanup()
+    quickfireStore(localStorage).hold(TYPESCRIPT)
+    renderWith({ data: [], isError: false })
+    expect(screen.getByText("Quickfire").closest("a")).toBeTruthy()
+  })
+})
 
 describe("what Practice Home offers and what was taken (ENGAGE)", () => {
   afterEach(() => {
