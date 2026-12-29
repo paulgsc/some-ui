@@ -626,9 +626,9 @@ describe("exchangeJobs", () => {
       through: 0,
       untouched: [],
     }
-    /** Home holding `events`, and `unread` more it says it couldn't read. */
+    /** Home holding `events`, and `unread`, the ids of those it couldn't read. */
     const leaving =
-      (events: ReadonlyArray<unknown>, unread?: number) =>
+      (events: ReadonlyArray<unknown>, unread?: ReadonlyArray<string>) =>
       (call: Call): { status: number; body: unknown } =>
         call.method === "GET" && call.path === "/jobs"
           ? {
@@ -639,7 +639,7 @@ describe("exchangeJobs", () => {
     const run = async (
       start: JobsState,
       events: ReadonlyArray<unknown>,
-      unread?: number
+      unread?: ReadonlyArray<string>
     ): Promise<unknown> => {
       let whole = false
       const k = keeping(start, (_state, kind) =>
@@ -669,18 +669,38 @@ describe("exchangeJobs", () => {
     }
 
     it.each([
-      ["nothing, from a home that says so", EMPTY, [e1, e2, e3], 0, all],
+      ["nothing, from a home that says so", EMPTY, [e1, e2, e3], [], all],
       ["nothing, from a home before it", EMPTY, [e1, e2, e3], undefined, all],
-      ["what home couldn't read", EMPTY, [e1], 2, { ...none, lacks: 2 }],
-      ["what this build can't", EMPTY, [e1, odd], 0, { ...none, lacks: 1 }],
-      ["both", EMPTY, [e1, odd], 2, { ...none, lacks: 3 }],
-      ["only what the record has", again, [e1], 2, all],
-      ["one more than it has", again, [e1], 3, { ...none, lacks: 1 }],
+      [
+        "what home couldn't read",
+        EMPTY,
+        [e1],
+        ["e2", "e3"],
+        { ...none, lacks: 2 },
+      ],
+      ["what this build can't", EMPTY, [e1, odd], [], { ...none, lacks: 1 }],
+      ["both", EMPTY, [e1, odd], ["e2", "e3"], { ...none, lacks: 3 }],
+      ["only what the record has", again, [e1], ["e2", "e3"], all],
+      [
+        "one it lacks beside those it has",
+        again,
+        [e1],
+        ["e2", "e3", "x"],
+        { ...none, lacks: 1 },
+      ],
+      [
+        // As from an older copy home was put back from: e2 and e3 are gone.
+        "one it lacks, where home has lost some it has",
+        again,
+        [e1],
+        ["x"],
+        { ...none, lacks: 1 },
+      ],
       [
         "some, once it had read it all",
         withLog,
         [e1, e2, e3, odd],
-        1,
+        ["x"],
         { files: true, lacks: 2, read: true, whole: false },
       ],
     ] as const)("leaving out %s", async (_, start, events, unread, ends) => {
@@ -691,9 +711,9 @@ describe("exchangeJobs", () => {
       const k = keeping(EMPTY, (_state, kind) =>
         kind === "decisions" ? file : null
       )
-      await exchangeJobs(k, home(leaving([e1, e3], 1)).send)
+      await exchangeJobs(k, home(leaving([e1, e3], ["e2"])).send)
       expect(k.current.log.map((e) => e.id)).toEqual(["e1", "e3"])
-      const h = home(leaving([e1, e2, e3], 0))
+      const h = home(leaving([e1, e2, e3], []))
       await exchangeJobs(k, h.send)
       expect(h.calls.some((c) => c.path.startsWith("/jobs/files"))).toBe(true)
       expect(k.current.home).toMatchObject({ recordRead: true, recordLacks: 0 })

@@ -48,9 +48,7 @@
  *   read is of the whole record (TP1), so an event passed over is taken in
  *   at the first exchange that can read it. A record that had read the whole
  *   copy once files on while a later read leaves one out: it has all it
- *   recorded itself, and another phone's are that phone's to file. Home says
- *   only how many it left out, so one it gave this record and one it never
- *   did can stand for each other in that count; a field of a known
+ *   recorded itself, and another phone's are that phone's to file; a field of a known
  *   kind this build doesn't know is not kept in this log (home keeps it).
  * - Proof: `__tests__/home.test.ts`: an empty phone, a reset phone with an
  *   event of its own (home's copy first), a reset phone with a share filed
@@ -218,8 +216,8 @@ const EventAnswer = z.object({ event: z.object({ id: z.string() }) })
  */
 const HeldSchema = z.object({
   events: z.array(z.unknown()),
-  /** How many more home holds and couldn't read; absent from a home that serves all or none. */
-  unread: z.int().nonnegative().default(0),
+  /** The ids of those home holds and couldn't read; absent from a home that serves all or none. */
+  unread: z.array(z.string()).default([]),
 })
 /** An event's id as home holds it, or empty when it has none. */
 const idOf = (raw: unknown): string =>
@@ -375,13 +373,9 @@ async function readRecord(
   const { log, home } = keeping.state()
   const inLog = new Set(log.map((e) => e.id))
   const lacking = events.some((e) => !inLog.has(e.id))
-  // Home says only how many it couldn't read. Those it once took from here,
-  // or gave, and serves no more are among them, and this record has them.
-  const served = new Set(record.events.map(idOf))
-  const own = home.held.filter((id) => inLog.has(id) && !served.has(id))
-  const lacks =
-    Math.max(0, record.unread - own.length) +
-    passed.filter((id) => !inLog.has(id)).length
+  const lacks = [...record.unread, ...passed].filter(
+    (id) => !inLog.has(id)
+  ).length
   // A whole read is merged even when nothing is lacking, so the record
   // notes it read home's copy (`recordRead`) and lays the next after the log.
   if (lacking || whole || lacks !== home.recordLacks) {
