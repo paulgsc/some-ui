@@ -29,6 +29,7 @@ import {
 import type { LessonItem } from "@topik/lib/topik/core/lesson-feed"
 import {
   FEED_FIRST,
+  HOME_NAMES_NEWEST,
   LESSON_FEED_WORDS,
   levelsHeld,
   searchLessons,
@@ -124,6 +125,8 @@ type MaterialListProps = {
    * the routine", at the top. Absent where the host reaches no home.
    */
   fromRoutine?: ReadonlyArray<LessonItem>
+  /** How many home named, those this phone couldn't read among them. */
+  routineNamed?: number
   /** What came of the last one opened. */
   routineNote?: StorageNote | null
   /** A scene opens on the set `setId`; a drama plays. */
@@ -419,11 +422,14 @@ const RoutineTile = ({
  */
 const FromRoutine = ({
   items,
+  isCut,
   note,
   onOpen,
   visit,
 }: {
   items: ReadonlyArray<LessonItem>
+  /** Home may keep older ones it didn't name. */
+  isCut: boolean
   note: StorageNote | null
   onOpen: (key: string, setId?: string) => void
   visit: Visit | undefined
@@ -474,7 +480,9 @@ const FromRoutine = ({
         data-slot="routine-search-status"
         className="text-muted-foreground px-1 text-sm empty:hidden"
       >
-        {status}
+        {[status, isCut ? LESSON_FEED_WORDS.newest : ""]
+          .filter(Boolean)
+          .join(" ")}
       </p>
       {note !== null && <NoteNotice note={note} slot="routine-note" />}
     </section>
@@ -675,6 +683,7 @@ export const MaterialList = ({
   setFileHint,
   setNote,
   fromRoutine = [],
+  routineNamed = fromRoutine.length,
   routineNote = null,
   onOpenRoutine,
   routineStatus,
@@ -755,6 +764,7 @@ export const MaterialList = ({
       {onOpenRoutine && routineShown.length > 0 && (
         <FromRoutine
           items={routineShown}
+          isCut={routineNamed >= HOME_NAMES_NEWEST}
           note={routineNote}
           onOpen={onOpenRoutine}
           visit={visit}

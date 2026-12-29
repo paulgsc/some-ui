@@ -12,12 +12,14 @@ clean machine, using only the public npm registry. The archive is
 ├── extensions/
 │   ├── common/             # shared extension code (bundled into this extension)
 │   ├── docs/               # AMO reviewer gateway and compliance notes
+│   ├── transport/          # messaging layer other extensions share; unused here
 │   └── suspender-ledger/   # this extension: source, README.build.md,
 │                           # amo-notes.md, release/ (notes and file hashes)
 ├── packages/
 │   ├── eslint/             # shared Oxlint config kit (workspace devDependency)
 │   ├── some-styles/        # shared styles (other extensions use it; unused here)
 │   └── tsconfig/           # shared TypeScript config (workspace devDependency)
+├── patches/                # the workspace's dependency patches (none applies here)
 ├── package.json            # root workspace manifest, pruned to this archive
 ├── pnpm-workspace.yaml     # monorepo workspace layout
 ├── pnpm-lock.yaml          # pinned dependency versions, pruned to match

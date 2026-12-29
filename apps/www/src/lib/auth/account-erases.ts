@@ -94,8 +94,16 @@ export const ACCOUNT_ERASES = {
       text: "The same for each week of mock interview's essay: its video home made from your takes, its YouTube links, and the note of each one that went.",
     },
     {
+      label: "Quickfire's picks",
+      text: "Every pick you made on a card and your phone sent home, the ones you changed included, with when you made it.",
+    },
+    {
       label: "Cards essays withdrawn for your takes",
       text: "Which cards essays' videos went from home for good because a recording one of their spoken cards played was deleted or let go, and which recording it was.",
+    },
+    {
+      label: "Cards essays made for you",
+      text: "Each essay made from your own cards and answers, the video home made of it, the YouTube links you saved for it, and the note of each one that went from home: when, why and how big.",
     },
     {
       label: "How each recording ended",
@@ -130,6 +138,10 @@ export const ACCOUNT_ERASES = {
     },
     { label: "In Drive", text: "Your Drive copies." },
     {
+      label: "On YouTube",
+      text: "Any video you uploaded there stays until you take it down.",
+    },
+    {
       label: "In the mailbox",
       text: "Files still in the mailbox stay until you remove them there, because deleting here doesn't reach it. For each file it has let go, the mailbox keeps a note of its name, size and dates, never what was in it.",
     },
@@ -138,8 +150,8 @@ export const ACCOUNT_ERASES = {
       text: "Home's copy of each Rust Rounds program, what rustc printed for it, and when the first round holding it reached home. They are kept by their code alone, linked to no one once your rounds are gone.",
     },
     {
-      label: "Cards essays",
-      text: "Each cards essay's cards, and the YouTube link saved for it. A video home already made from one stays as it is, your takes' voices included.",
+      label: "Public cards essays",
+      text: "The cards essays whose cards anyone can read: each one's cards, and the YouTube link saved for it. A video home already made from one stays as it is, your voice included where it plays a recording of yours.",
     },
     {
       label: "Logs and backups",

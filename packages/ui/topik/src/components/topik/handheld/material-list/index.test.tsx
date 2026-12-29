@@ -3,6 +3,10 @@ import type { EngagementEvent } from "@some-ui/engagement"
 import { createVisit } from "@some-ui/engagement"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import type { LessonItem } from "@topik/lib/topik/core/lesson-feed"
+import {
+  HOME_NAMES_NEWEST,
+  LESSON_FEED_WORDS,
+} from "@topik/lib/topik/core/lesson-feed"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { MaterialList } from "."
@@ -76,6 +80,36 @@ describe("MaterialList's level filter", () => {
       />
     )
     expect(screen.queryByRole("radiogroup")).toBeNull()
+  })
+})
+
+describe("a list as long as home names (#2123)", () => {
+  const lessons = (n: number): Array<LessonItem> =>
+    Array.from({ length: n }, (_, i) => scene(i + 1, i === 0 ? 1 : 2))
+  const said = (): string =>
+    document.querySelector('[data-slot="routine-search-status"]')
+      ?.textContent ?? ""
+
+  it("says the older ones aren't on it, a level picked or a search under way too, and a shorter one says nothing", () => {
+    const { rerender } = render(
+      <MaterialList {...list({ fromRoutine: lessons(HOME_NAMES_NEWEST) })} />
+    )
+    expect(said()).toContain(LESSON_FEED_WORDS.newest)
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "nothing like it" },
+    })
+    expect(said()).toBe(
+      `${LESSON_FEED_WORDS.none("nothing like it")} ${LESSON_FEED_WORDS.newest}`
+    )
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } })
+    fireEvent.click(screen.getByRole("radio", { name: "TOPIK 1" }))
+    expect(said()).toBe(LESSON_FEED_WORDS.newest)
+    rerender(
+      <MaterialList
+        {...list({ fromRoutine: lessons(HOME_NAMES_NEWEST - 1) })}
+      />
+    )
+    expect(said()).not.toContain(LESSON_FEED_WORDS.newest)
   })
 })
 

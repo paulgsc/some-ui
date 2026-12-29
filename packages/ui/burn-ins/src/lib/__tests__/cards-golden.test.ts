@@ -73,10 +73,14 @@ function drawn(): string {
   return createHash("sha256").update(JSON.stringify(out)).digest("hex")
 }
 
+/**
+ * Pinned again for C3057, which took the web address off the authorship
+ * mark's end card: every other kind drew the same bytes before and after.
+ */
 describe("the cards layout", () => {
   it("draws every sample exactly as it did before layouts were a family", () => {
     expect(drawn()).toBe(
-      "9abde1237b726f5e46091e9bec348a6737da2aa4f2f0e85cc17441f9d86a5252"
+      "700ef6a39e6541068ccbe6b5d94638a8d6504988b157961959fcf08fc8bb9a13"
     )
   })
 })

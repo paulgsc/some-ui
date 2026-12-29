@@ -1,22 +1,20 @@
 /**
- * The link the authorship mark's end card names (STUDIO ST16): a page on
- * the public site that teaches the grammar and draws this video's record,
- * read from the link alone, so the page keeps nothing and needs no store.
+ * The code of a video's record (STUDIO ST16), which a page on the public site
+ * reads from a link alone, so the page keeps nothing and needs no store. The
+ * authorship mark's end card printed that link until 2026-12-29 (C3057): new
+ * videos print no address, and the link at the end of an older one still
+ * opens its record.
  *
  * Each scene between the intro and the end card is one character: its
  * origin (3), its wording (2) and its set of hands (8) are 48 states, one
  * digit of 48 URL-safe characters with no look-alikes (no I, l, O, 0 or 1),
  * so a link typed from a paused video reads back exactly or not at all.
  *
- * The digits and the orders below are frozen: a published video's end card
- * prints codes in them, so reordering any list changes what an old link
- * says. A change is a new parameter, never an edit.
+ * The digits and the orders below are frozen: published videos print codes in
+ * them, so reordering any list changes what an old link says.
  */
 
 import type { AuthoredScene, AuthorshipParams } from "./authorship"
-
-/** The record page, as the end card prints it. */
-const RECORD_ADDRESS = "paulgsc.github.io/some-ui/authorship"
 
 const DIGITS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxy"
 
@@ -57,10 +55,6 @@ export function scenesOf(code: string): ReadonlyArray<SceneRecord> | null {
   }
   return scenes
 }
-
-/** The page for these scenes, as the end card prints it. */
-export const recordLink = (scenes: ReadonlyArray<SceneRecord>): string =>
-  `${RECORD_ADDRESS}?r=${recordCode(scenes)}`
 
 /** A second a scene: the record page draws the intro and the end card, never the time between. */
 const PAGE_SCENE_MS = 1000

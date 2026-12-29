@@ -28,6 +28,8 @@ import {
 import { readDrafts, writeDrafts } from "@/lib/jobs/drafts"
 import { EMPTY } from "@/lib/jobs/model"
 import { openStored, writeStored } from "@/lib/jobs/stored"
+import { REACT, TYPESCRIPT } from "@/lib/quickfire/__tests__/fixture"
+import { quickfireStore } from "@/lib/quickfire/store"
 import type { Stop } from "@/lib/session-stop"
 import { allPathCounts, allStops, storeEffect } from "@/lib/session-stop"
 import {
@@ -86,7 +88,59 @@ const GAME_BITE = {
   holdUntil: 0,
 }
 
+const PICK = {
+  set: TYPESCRIPT.id,
+  card: "q1",
+  choice: "A",
+  at: "2027-01-12T18:00:00.000Z",
+}
+
 const stores: ReadonlyArray<KeptStore> = [
+  {
+    name: "Quickfire's picks",
+    key: "some-ui:quickfire.picks",
+    older: '{"v":0,"picks":[]}',
+    partly: JSON.stringify([PICK, { card: "newer" }]),
+    open: (storage): KeptHandle => {
+      const store = quickfireStore(storage)
+      return {
+        write: (): unknown => store.pick({ ...PICK, choice: "B" }),
+        read: (): unknown => store.picks(),
+      }
+    },
+  },
+  {
+    name: "which pick each Quickfire reason was said for",
+    key: "some-ui:quickfire.said",
+    older: '{"v":0,"said":[]}',
+    partly: JSON.stringify([
+      { take: "t1", pick: "p1", choice: "A" },
+      { take: "newer" },
+    ]),
+    open: (storage): KeptHandle => {
+      const store = quickfireStore(storage)
+      return {
+        write: (): void => {
+          store.begin({ pick: "p2", choice: "B" })
+          store.tie("t2")
+        },
+        read: (): unknown => store.said(),
+      }
+    },
+  },
+  {
+    name: "Quickfire's sets",
+    key: "some-ui:quickfire.sets",
+    older: '{"v":0,"sets":[]}',
+    partly: JSON.stringify([TYPESCRIPT, { id: "newer" }]),
+    open: (storage): KeptHandle => {
+      const store = quickfireStore(storage)
+      return {
+        write: (): unknown => store.hold(REACT),
+        read: (): unknown => store.sets(),
+      }
+    },
+  },
   {
     // GB2: the game bites' record, read entry by entry (GWB21, #3720).
     name: "the game bites kept on this phone",

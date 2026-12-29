@@ -829,6 +829,23 @@ describe("Quickfire (MB2, #4469)", () => {
     }
   })
 
+  it("takes the essay interview-week builds of a week, under its own day alone", async () => {
+    // The builder's own sample (`essay.test.ts` holds that it writes this file),
+    // so the Worker takes what the routine will put.
+    const body = readFileSync(
+      fileURLToPath(
+        new URL(
+          "../../../../packages/video-render/src/sample/videos/quickfire/cut-list.json",
+          import.meta.url
+        ).href
+      ),
+      "utf8"
+    )
+    expect((await put(deps(), "brief", ESSAY_AS, { body })).status).toBe(201)
+    const other = "cards-essay-quickfire-2027-w02-2027-01-19.json"
+    expect((await put(deps(), "brief", other, { body })).status).toBe(422)
+  })
+
   it("refuses a cards essay of another day, with no scenes, or misnamed", async () => {
     const refusal = async (body: unknown, name = ESSAY_AS): Promise<unknown> =>
       json(await put(deps(), "brief", name, { body: JSON.stringify(body) }))
@@ -848,7 +865,7 @@ describe("Quickfire (MB2, #4469)", () => {
         "cards-essay-quickfire-2027-02-30.json"
       )
     ).toEqual({ error: "stamp.date must be the day the name carries" })
-    const longest = `cards-essay-${"a".repeat(117)}-2027-01-18.json`
+    const longest = `cards-essay-${"a".repeat(99)}-2027-01-18.json`
     expect(
       (await put(deps(), "brief", longest, { body: JSON.stringify(ESSAY) }))
         .status
@@ -856,7 +873,7 @@ describe("Quickfire (MB2, #4469)", () => {
     for (const name of [
       "cards-essay-2027-01-18.json",
       "cards-essay-Quickfire-2027-01-18.json",
-      `cards-essay-${"a".repeat(118)}-2027-01-18.json`,
+      `cards-essay-${"a".repeat(100)}-2027-01-18.json`,
     ]) {
       const answer = await put(deps(), "brief", name, {
         body: JSON.stringify(ESSAY),

@@ -99,9 +99,8 @@ every Residual Ledger `first_step` in those three parts, in that order (#2814, N
 ### Three rules for every job (2026-12-29, C3055)
 
 Claude proposed these after a trial: a small program whose code AI wrote, scored by an outside
-service, with the owner only deciding and guiding by talking
-(paulgsc/patient-risk-scoring). The owner: "Yeah, add those three rules to the coordinator's
-guide". Put them in every brief, and hold your own work to them.
+service, with the owner only deciding and guiding by talking. The owner: "Yeah, add those three
+rules to the coordinator's guide". Put them in every brief, and hold your own work to them.
 
 1. **Write the shortest version that could work first,** and say what evidence justifies more.
    In the trial, a 28-line script gave the same answers as about 2,000 lines on the real data,
@@ -115,6 +114,16 @@ guide". Put them in every brief, and hold your own work to them.
    request, the address, the key's header, a second send. In the trial 134 tests passed and would
    have missed each of those. The reviewer changes the code in its own copy and reports which
    changes no test noticed. It is part of the fresh-context review below, not a second one.
+
+### Count the owner's approvals first (2026-12-29)
+
+Before starting a job that repeats, work out how many times it will need the owner. A session
+can't see the prompt a tool call puts on their phone, so count one for each connector call that
+deletes, sends or changes something of theirs, unless they have said it doesn't ask. If the job
+would take more than one or two, find another way, or tell them the number and ask first. On Dec 28 a one-time
+cleanup went item by item, and each item put its own approval on the owner's phone. The owner:
+"So if we have n, I have to do n approvals? That's not sustainable." A job that hands them
+grunt work defeats the reason for giving it to an agent.
 
 ### Review before CI (the owner, 2026-12-08)
 

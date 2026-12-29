@@ -40,6 +40,8 @@ export type SettlePorts = {
   readonly own: () => Promise<ReadonlyArray<ShelfItem>>
   /** What the owner removed by hand under a pairing, as it stands (`home-link/shelf-removals`). */
   readonly removals: (under: string) => ReadonlyArray<Removal>
+  /** Settles once `removals` can be told (`RemovalNotes`' `recall`). */
+  readonly recalled: () => Promise<void>
   /** One kept body from home, as it was kept; null when home doesn't give it. */
   readonly bodyAtHome: (key: string) => Promise<string | null>
 }
@@ -60,6 +62,7 @@ export function createSettler({
   cache,
   own,
   removals,
+  recalled,
   bodyAtHome,
 }: SettlePorts): Settler {
   const moves = createListeners()
@@ -126,6 +129,7 @@ export function createSettler({
       const now = (lists += 1)
       const listed = new Map(itemsIn(list).map((item) => [item.key, item]))
       try {
+        await recalled()
         await moveBy(listed, under, heldAsIs)
       } catch {
         // Ignored: nothing moved but whole; the next list settles the rest,

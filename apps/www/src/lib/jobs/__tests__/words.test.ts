@@ -191,6 +191,7 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
   whatHappened: [words.whatHappened],
   sayItAloud: [words.sayItAloud],
   voiceGoesHome: [words.voiceGoesHome],
+  pickVoiceGoesHome: [words.pickVoiceGoesHome],
   endedAs: (["submitted", "gave-up", "closed"] as const).map(words.endedAs),
   outcomeLabels: Object.values(words.outcomeLabels),
   outcomeOn: [words.outcomeOn("rejected", DAY)],

@@ -3,7 +3,8 @@
  * `handlers::ideas`): one request each time the screen opens or is asked
  * again, one more for each idea an answer waits here for that home didn't
  * list (as the list is read, or as a start finds the answer after), and one
- * for each tap of a write, through the link's `keep` (LA8). The reads
+ * for each tap of a write (again where home calls it late, WRO1), through
+ * the link's `keep` (LA8). The reads
  * send nothing of the phone's; a write sends only the idea's id and the
  * mark, or the list's entry. What the screen makes of the answers is
  * `lib/idea-home`'s, its one caller.

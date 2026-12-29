@@ -2,7 +2,6 @@
  * What tsc and node did with a program, read into the run that says so
  * (`TypeScriptRun`). The processes themselves are `./prove`'s.
  */
-import { LANGUAGE_FACTS } from "./language"
 import type { Ended } from "./printed"
 import { isCut, kept } from "./printed"
 import { plainText, tscDiagnostics } from "./tsc-printout"
@@ -10,6 +9,8 @@ import type { TypeScriptRun } from "./typescript"
 
 export type TypeScriptRan = {
   readonly source: string
+  /** The file it was compiled as. */
+  readonly file: string
   readonly toolchain: string
   readonly node: string
   /** tsc's. It prints its errors to `stdout`. */
@@ -42,7 +43,7 @@ const refusedSyntax = (stderr: string): boolean =>
   /\bERR_(?:INVALID|UNSUPPORTED)_TYPESCRIPT_SYNTAX\b/.test(stderr)
 
 export function typeScriptRun(ran: TypeScriptRan): TypeScriptRun {
-  const { compile, run } = ran
+  const { compile, run, file } = ran
   const by = {
     language: "typescript",
     toolchain: ran.toolchain,
@@ -62,7 +63,6 @@ export function typeScriptRun(ran: TypeScriptRan): TypeScriptRun {
     const printed = tscWords(compile.stdout)
     const said = { stdout: "", stderr: `${printed}${compile.stderr}` }
     if (compile.stopped !== null) return stopped(compile.stopped, said)
-    const { file } = LANGUAGE_FACTS.typescript
     const all = tscDiagnostics(printed, file, ran.source)
     const [first] = all
     // tsc exits 1 or 2 for a program's errors, each at a place in a file.

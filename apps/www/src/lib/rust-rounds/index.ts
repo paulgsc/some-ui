@@ -52,6 +52,7 @@ import { copyText } from "@/lib/clipboard"
 import { bandPace } from "@/lib/interview-week/store"
 import type { PatternDesk } from "@/lib/takes-desk"
 import { patternDesk } from "@/lib/takes-desk"
+import type { DeskShape } from "@/lib/takes-desk/pattern"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
 export type { Take as RustRoundTake } from "@/lib/takes-desk"
@@ -67,6 +68,13 @@ const desk = patternDesk({
   // No count of its own: only the device's room refuses a note.
   limits: { max: Number.POSITIVE_INFINITY, maxMs: NOTE_MAX_MS },
 })
+
+export const WEEK_SHAPE: DeskShape = {
+  ...ONE_TAKE,
+  send: "on-confirm",
+  // A pasted error names its note as it is kept, and never after.
+  mayComeLate: (line) => takeOf(line)?.kind !== "paste",
+}
 
 /**
  * A week's takes (RR13): one per ticket, each waiting on this phone until
@@ -86,7 +94,7 @@ const weekDesk = patternDesk({
   from: "rust-round",
   dbName: "some-ui.rust-week-takes",
   limits: { max: Number.POSITIVE_INFINITY, maxMs: 180_000 },
-  shape: { ...ONE_TAKE, send: "on-confirm" },
+  shape: WEEK_SHAPE,
 })
 
 /**
