@@ -1147,12 +1147,52 @@ describe("a next step's brief rides brief (MB2, JOBMAIL-STEP)", () => {
     ).toBe(403)
   })
 
-  it("still takes a /2 deck, kept readable (JOBMAIL-ACT)", async () => {
-    const body = JSON.stringify({
-      ...BRIEF_BODY,
-      schema: "some-ui.job-brief/2",
-    })
-    expect((await put(deps(), "brief", BRIEF_AS, { body })).status).toBe(201)
+  it.each(["some-ui.job-brief/3", "some-ui.job-brief/2"])(
+    "still takes a deck put as %s, kept readable",
+    async (schema) => {
+      const body = JSON.stringify({ ...BRIEF_BODY, schema })
+      expect((await put(deps(), "brief", BRIEF_AS, { body })).status).toBe(201)
+    }
+  )
+
+  it("takes every ask of the fictional inbox as a /4 deck beside its event, two from one message included (#4550)", async () => {
+    const samples: ReadonlyArray<{
+      event: { id: string; schema: string; outcome: string }
+      request: unknown
+      applied: unknown
+    }> = JSON.parse(
+      readFileSync(
+        fileURLToPath(
+          new URL(
+            "../../../../packages/job-desk/src/sample.requests.json",
+            import.meta.url
+          ).href
+        ),
+        "utf8"
+      )
+    )
+    const cards = BRIEF_BODY.cards
+    if (!Array.isArray(cards)) throw new Error("the sample's cards")
+    const d = deps()
+    for (const { event, request, applied } of samples) {
+      const deck = JSON.stringify({
+        ...BRIEF_BODY,
+        schema: "some-ui.job-brief/4",
+        outcomeId: event.id,
+        outcome: event.outcome,
+        cards: [request, applied, ...cards.slice(1)],
+      })
+      const kind =
+        event.schema === "some-ui.job-waiting/1" ? "waiting" : "outcome"
+      for (const [folder, name, body] of [
+        ["outcome", `${kind}-${event.id}.json`, JSON.stringify(event)],
+        ["brief", `job-brief-${event.id}.json`, deck],
+      ] as const) {
+        const response = await put(d, folder, name, { body })
+        expect([name, response.status]).toEqual([name, 201])
+      }
+    }
+    expect(samples.map((s) => s.event.id)).toContain("mail-18f0000000000015-a2")
   })
 
   it("holds it to its own name and outcome, and takes no prep plan", async () => {
@@ -5717,6 +5757,45 @@ describe("a step settled from mail rides outcome (MB2, JOBMAIL-ACT)", () => {
       422,
       expect.stringContaining(why),
     ])
+  })
+
+  it("takes each of job-desk's sample bookings as a /2, and nothing less or more than one (#4550)", async () => {
+    const samples: ReadonlyArray<{ id: string; booking: object }> = JSON.parse(
+      readFileSync(
+        fileURLToPath(
+          new URL(
+            "../../../../packages/job-desk/src/sample.bookings.json",
+            import.meta.url
+          ).href
+        ),
+        "utf8"
+      )
+    )
+    const d = deps()
+    for (const step of samples) {
+      const body = JSON.stringify(step)
+      const response = await put(d, "outcome", `${step.id}.json`, { body })
+      expect([step.id, response.status]).toEqual([step.id, 201])
+    }
+    const [step] = samples
+    const { join: _join, ...missing } = { join: null, ...step?.booking }
+    for (const [part, why] of [
+      [{ booking: missing }, "a step/2 is one scheduled"],
+      [{ booking: { ...step?.booking, note: "x" } }, "a step/2 is one"],
+      [{ booking: null }, "a step/2 is one scheduled"],
+      [{ settled: "done", evidence: "completed" }, "a step/2 is one"],
+      [{ on: "2026-12-30" }, "on is not part of"],
+      [{ schema: STEP.schema }, "booking is not part of"],
+    ] as const) {
+      const response = await asRoutine(
+        { ...step, ...part },
+        `${step?.id ?? ""}.json`
+      )
+      expect([response.status, await response.text()]).toEqual([
+        422,
+        expect.stringContaining(why),
+      ])
+    }
   })
 
   it("holds it to its own name", async () => {

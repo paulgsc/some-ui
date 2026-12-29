@@ -36,7 +36,8 @@ export function finishWork(
           return trashed && !withdrawn.has(e.id) ? [e.id] : []
         }
         case "some-ui.job-waiting/1":
-        case "some-ui.job-step/1": {
+        case "some-ui.job-step/1":
+        case "some-ui.job-step/2": {
           return []
         }
         default: {

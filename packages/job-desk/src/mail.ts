@@ -8,7 +8,12 @@ import {
 } from "./application"
 import { JobOutcomeSchema, outcomeFileName, outcomeFindings } from "./outcome"
 import { parseWith, type Parsed } from "./shared"
-import { JobStepSchema, stepFileName, stepFindings } from "./step"
+import {
+  JobStepSchema,
+  JobStepSchema2,
+  stepFileName,
+  stepFindings,
+} from "./step"
 import { JobWaitingSchema, waitingFileName, waitingFindings } from "./waiting"
 
 /**
@@ -26,7 +31,8 @@ import { JobWaitingSchema, waitingFileName, waitingFindings } from "./waiting"
  *   but answers no application the pass can name; home's `mail-waiting` event.
  * - `some-ui.job-step/1` (`./step`): what my mail showed of a step I left
  *   owed past its day (JOBMAIL-ACT); home's `step-settled` event. Its id is
- *   `step-<the reply's id>`: one per step, not per message.
+ *   `step-<the reply's id>`: one per step, not per message. `/2` is a
+ *   booking with its time, link or place (#4550).
  *
  * A new kind of mail event is a new member here, never a pipeline of its
  * own: the Worker (`apps/mailbox/src/outcome-shapes.ts`) and home
@@ -37,6 +43,7 @@ export const MailEventSchema = z.discriminatedUnion("schema", [
   JobApplicationSchema,
   JobWaitingSchema,
   JobStepSchema,
+  JobStepSchema2,
 ])
 
 export type MailEvent = z.infer<typeof MailEventSchema>
@@ -65,7 +72,8 @@ export function mailFileName(event: MailEvent): string {
     case "some-ui.job-waiting/1": {
       return waitingFileName(event.id)
     }
-    case "some-ui.job-step/1": {
+    case "some-ui.job-step/1":
+    case "some-ui.job-step/2": {
       return stepFileName(event.outcomeId)
     }
     default: {
@@ -89,7 +97,8 @@ export function mailFindings(
     case "some-ui.job-waiting/1": {
       return waitingFindings(event, name)
     }
-    case "some-ui.job-step/1": {
+    case "some-ui.job-step/1":
+    case "some-ui.job-step/2": {
       return stepFindings(event, name)
     }
     default: {

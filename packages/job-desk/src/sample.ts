@@ -1,9 +1,12 @@
 import type { JobBrief } from "./brief"
-import { JobBriefSchema } from "./brief"
+import { BRIEF_SCHEMA_4, JobBriefSchema } from "./brief"
 import type { Digest } from "./digest"
 import { DigestSchema } from "./digest"
+import type { MailEvent } from "./mail"
+import { MailEventSchema } from "./mail"
 import brief from "./sample.brief.json"
 import sample from "./sample.digest.json"
+import requests from "./sample.requests.json"
 
 /**
  * A complete digest on made-up postings: the template a run copies, and what
@@ -21,4 +24,39 @@ export function sampleDigest(): Digest {
  */
 export function sampleBrief(): JobBrief {
   return JobBriefSchema.parse(brief)
+}
+
+/** An ask read from one fictional message: its mail event, and its deck's `/4` file. */
+export type SampleRequest = {
+  /** Which message of the fictional inbox it is (#4550). */
+  readonly message: string
+  readonly event: MailEvent
+  readonly brief: JobBrief
+}
+
+/**
+ * The fictional inbox's asks as `/4` decks, each with the mail event it came
+ * as: every fact its own message's, over `sampleBrief`'s research.
+ * `sample.requests.json` keeps what differs, so home's tests read one file.
+ */
+export function sampleRequests(): ReadonlyArray<SampleRequest> {
+  const { sources, written, cards } = sampleBrief()
+  const [, ...research] = cards
+  return requests.map(
+    ({ message, event, company, role, request, applied }) => ({
+      message,
+      event: MailEventSchema.parse(event),
+      brief: JobBriefSchema.parse({
+        schema: BRIEF_SCHEMA_4,
+        outcomeId: event.id,
+        fingerprint: event.fingerprint ?? null,
+        outcome: event.outcome,
+        written,
+        sources,
+        company,
+        role,
+        cards: [request, applied, ...research],
+      }),
+    })
+  )
 }

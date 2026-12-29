@@ -1,0 +1,52 @@
+[
+  {
+    "schema": "some-ui.job-step/2",
+    "id": "step-mail-18f0000000000005",
+    "outcomeId": "mail-18f0000000000005",
+    "due": "2026-12-30",
+    "settled": "scheduled",
+    "evidence": "invite",
+    "booking": {
+      "at": {
+        "day": "2026-12-30",
+        "time": "14:00",
+        "zone": "America/Los_Angeles"
+      },
+      "mode": "video",
+      "join": "https://meet.northline-systems.example/intro",
+      "place": null
+    }
+  },
+  {
+    "schema": "some-ui.job-step/2",
+    "id": "step-mail-18f0000000000015-a2",
+    "outcomeId": "mail-18f0000000000015-a2",
+    "due": "2027-01-05",
+    "settled": "scheduled",
+    "evidence": "booking",
+    "booking": {
+      "at": {
+        "day": "2027-01-05",
+        "time": "10:00",
+        "zone": null
+      },
+      "mode": "in-person",
+      "join": null,
+      "place": "Davis office"
+    }
+  },
+  {
+    "schema": "some-ui.job-step/2",
+    "id": "step-mail-18f0000000000009",
+    "outcomeId": "mail-18f0000000000009",
+    "due": "2026-12-31",
+    "settled": "scheduled",
+    "evidence": "booking",
+    "booking": {
+      "at": null,
+      "mode": null,
+      "join": null,
+      "place": null
+    }
+  }
+]

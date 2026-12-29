@@ -17,7 +17,13 @@
 import type { JSX, ReactNode } from "react"
 import { useState } from "react"
 import { assertNever, mailtoOf } from "@some-ui/core-utils"
-import type { Board, JobBrief, Step, StepState } from "@some-ui/job-desk"
+import type {
+  Board,
+  ContentCard,
+  JobBrief,
+  Step,
+  StepState,
+} from "@some-ui/job-desk"
 import {
   contentCards,
   MAX_ANSWER_NOTE,
@@ -44,7 +50,7 @@ import type { Answer } from "@/lib/jobs/model"
 import { BoardNotice } from "./board-notice"
 import { useJobs } from "./parts"
 
-type Point = JobBrief["cards"][1]["points"][number]
+type Point = ContentCard["points"][number]
 
 /** One point, and where it came from, in small type under it. */
 const PointLine = ({

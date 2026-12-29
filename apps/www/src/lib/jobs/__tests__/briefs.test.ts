@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest"
 import { booked, briefLink, briefView, stepKindOf } from "@/lib/jobs/briefs"
 import type { JobEvent, JobsState } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
+import { EventSchema } from "@/lib/jobs/stored"
 
 const FP = "acme|data analyst|remote"
 const AT = "2026-12-09T10:00:00.000Z"
@@ -154,6 +155,32 @@ describe("coming up", () => {
     // What I said stands over what mail showed.
     const mine: JobsState = { ...base, log: [...base.log, byMail] }
     expect(booked(mine).map((b) => b.on)).toEqual(["2026-12-12"])
+  })
+
+  it("keeps what mail says of a booking, and comes up on its day (#4550)", () => {
+    const settled = {
+      id: "step-s1",
+      at: "2026-12-13T10:00:00.000Z",
+      type: "step-settled",
+      outcomeId: "s1",
+      due: "2026-12-12",
+      settled: "scheduled",
+      on: "2026-12-15",
+      evidence: "invite",
+      source: "mail",
+      booking: {
+        at: { day: "2026-12-15", time: "14:00", zone: "America/Los_Angeles" },
+        mode: "video",
+        join: "https://meet.acme.example/intro",
+        place: null,
+      },
+    }
+    const event = EventSchema.parse(settled)
+    expect(event).toEqual(settled)
+    const state = { ...base, log: [outcome("s1", "screen"), event] }
+    expect(booked(state).map((b) => [b.outcomeId, b.on])).toEqual([
+      ["s1", "2026-12-15"],
+    ])
   })
 
   it("reads a retired go as going through with no day, after the days set", () => {

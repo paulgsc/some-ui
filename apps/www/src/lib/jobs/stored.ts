@@ -19,6 +19,7 @@ import {
   DigestSchema,
   FRICTION,
   FrictionSchema,
+  BookingSchema,
   JobBriefSchema,
   JobsRunSchema,
   MAX_POSTING_TEXT,
@@ -161,6 +162,7 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
       settled: z.literal("scheduled"),
       on: z.string().optional(),
       evidence: z.enum(["booking", "invite"]),
+      booking: BookingSchema.optional(),
     }),
     z.object({
       ...Settled,

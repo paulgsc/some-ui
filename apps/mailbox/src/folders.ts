@@ -249,8 +249,12 @@ const FOLDERS: {
       {
         folder: "brief",
         name: JOB_BRIEF_NAME,
-        // JOBMAIL-ACT: /3 adds highlights, lowlights and the step's act; /2 stays readable.
-        schema: ["some-ui.job-brief/3", "some-ui.job-brief/2"],
+        // #4550: /4 adds the exact request and the application as saved; /3 and /2 stay.
+        schema: [
+          "some-ui.job-brief/4",
+          "some-ui.job-brief/3",
+          "some-ui.job-brief/2",
+        ],
         refuses: jobBriefRefusal,
       },
     ],
@@ -427,10 +431,11 @@ const FOLDERS: {
         refuses: waitingRefusal,
       },
       {
-        // JOBMAIL-ACT: a step the owner left owed past its day, settled from their mail.
+        // JOBMAIL-ACT: a step the owner left owed past its day, settled from
+        // their mail; /2 is a booking with its time, link or place (#4550).
         folder: "outcome",
         name: STEP_NAME,
-        schema: "some-ui.job-step/1",
+        schema: ["some-ui.job-step/2", "some-ui.job-step/1"],
         refuses: stepRefusal,
       },
     ],

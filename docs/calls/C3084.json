@@ -1,0 +1,20 @@
+{
+  "id": "C3084",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/ask-id.ts"
+  ],
+  "chose": "One email can make several asks. The first keeps the id a message's one event has today, `mail-<message id>`, and each after it adds `-a2`, `-a3` and on, up to nine. Its answer, settlement and brief stay keyed by that id. Whatever trashes a message reads the message id back with `messageOf`. A clause that asks nothing is not an ask: when it shows an earlier step was done or booked, it is that step's settlement (`some-ui.job-step/1`), under that step's own id.",
+  "options": [
+    "keep the first id and add a suffix for the rest (chosen)",
+    "one event holding a list of asks, which every reader keyed by event id would have to change for",
+    "a new id for every ask, which would leave kept answers pointing at nothing"
+  ],
+  "gray": "How several asks of one email are told apart decides what the owner can answer apart, and whether what is already kept still matches.",
+  "undo": "Stop the mail pass writing a second ask of a message; ids already kept stay readable.",
+  "refs": [
+    "#4548",
+    "#4550"
+  ]
+}

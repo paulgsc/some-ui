@@ -28,6 +28,7 @@ import type {
   FRICTION,
   JobBrief,
   JobsRun,
+  Booking,
   JobStep,
   NextStepReason,
   OUTCOMES,
@@ -431,10 +432,15 @@ export const EMPTY: JobsState = {
 type Stamp = { id: string; at: string }
 
 /** An event as a screen asks for it: the runtime stamps `id` and `at`. */
-/** A `some-ui.job-step/1`'s fields as home records them: each member's, without the file's schema and id. */
+/**
+ * A `some-ui.job-step/1`'s fields as home records them: each member's,
+ * without the file's schema and id. A `/2` is recorded as the same scheduled
+ * event, its day as `on`, with its `booking` beside it (#4550).
+ */
 type SettledFields = JobStep extends infer S
-  ? S extends JobStep
-    ? Omit<S, "schema" | "id">
+  ? S extends { schema: "some-ui.job-step/1" }
+    ? Omit<S, "schema" | "id"> &
+        (S extends { settled: "scheduled" } ? { booking?: Booking } : unknown)
     : never
   : never
 

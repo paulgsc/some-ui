@@ -1,4 +1,4 @@
-import type { OwnerAnswer, TaskState } from "@some-ui/core-utils"
+import type { OwnerAnswer, TaskSignal, TaskState } from "@some-ui/core-utils"
 import { assertNever, taskDueDay, taskState } from "@some-ui/core-utils"
 import { z } from "zod"
 
@@ -6,7 +6,14 @@ import type { StepAnswer } from "./applications"
 import type { JobBrief } from "./brief"
 import { stepOf } from "./brief"
 import type { NextStepAnswer, NextStepReason } from "./next-step"
-import { EventIdSchema, parseWith, type Parsed } from "./shared"
+import { MEETING_MODES, PlaceSchema, whenFindings, WhenSchema } from "./request"
+import {
+  EventIdSchema,
+  HttpsUrlSchema,
+  MAX_URL,
+  parseWith,
+  type Parsed,
+} from "./shared"
 
 /**
  * A next step's course (JOBMAIL-ACT, #3789): jobs' member of the owed task
@@ -34,6 +41,8 @@ import { EventIdSchema, parseWith, type Parsed } from "./shared"
  */
 
 export const STEP_SCHEMA = "some-ui.job-step/1"
+/** A booking with what its confirmation says of it (#4550). */
+export const STEP_SCHEMA_2 = "some-ui.job-step/2"
 
 /**
  * Policy (C771): how many days after its deck a step that names no day
@@ -77,10 +86,56 @@ export const JobStepSchema = z.discriminatedUnion("settled", [
   z.strictObject({ ...settledBase, settled: z.literal("lapsed") }),
 ])
 
-export type JobStep = z.infer<typeof JobStepSchema>
+/**
+ * What a confirmation says of a booking, each null when it doesn't: when, how
+ * and where they meet me, and the link that joins it.
+ */
+export const BookingSchema = z.strictObject({
+  at: WhenSchema.nullable(),
+  mode: z.enum(MEETING_MODES).nullable(),
+  join: HttpsUrlSchema.max(MAX_URL).nullable(),
+  place: PlaceSchema.nullable(),
+})
+
+export type Booking = z.infer<typeof BookingSchema>
+
+/**
+ * `some-ui.job-step/2` (#4550): a step booked, as `/1`'s `scheduled` is, with
+ * the booking its confirmation gives in place of `/1`'s one day. A done and a
+ * lapse have nothing more to say, so they stay `/1`, which reads for good.
+ */
+export const JobStepSchema2 = z.strictObject({
+  ...settledBase,
+  schema: z.literal(STEP_SCHEMA_2),
+  settled: z.literal("scheduled"),
+  evidence: z.enum(BOOKED_EVIDENCE),
+  booking: BookingSchema,
+})
+
+export type JobStep =
+  | z.infer<typeof JobStepSchema>
+  | z.infer<typeof JobStepSchema2>
+
+/** What mail settled of each step in the `outcome` folder, by its reply's id: the first stands, as home keeps it. */
+export function settledIn(
+  mail: ReadonlyArray<{ readonly schema: string } | JobStep>
+): ReadonlyMap<string, JobStep> {
+  const settled = new Map<string, JobStep>()
+  for (const e of mail) {
+    if (isStep(e) && !settled.has(e.outcomeId)) settled.set(e.outcomeId, e)
+  }
+  return settled
+}
+
+const isStep = (e: { readonly schema: string }): e is JobStep =>
+  e.schema === STEP_SCHEMA || e.schema === STEP_SCHEMA_2
 
 export function parseJobStep(raw: string): Parsed<JobStep> {
-  return parseWith(JobStepSchema, "a step settled from mail", raw)
+  return parseWith(
+    z.union([JobStepSchema, JobStepSchema2]),
+    "a step settled from mail",
+    raw
+  )
 }
 
 /** The id and mailbox name of the settlement of `outcomeId`'s step. */
@@ -99,6 +154,9 @@ export function stepFindings(
   }
   if (name !== stepFileName(step.outcomeId)) {
     findings.push(`The file must be named ${stepFileName(step.outcomeId)}.`)
+  }
+  if (step.schema === STEP_SCHEMA_2 && step.booking.at !== null) {
+    findings.push(...whenFindings(step.booking.at))
   }
   return findings
 }
@@ -136,6 +194,15 @@ function ownerOf(answer: Answer): OwnerAnswer<NextStepReason | null> {
   }
 }
 
+/** A settlement in the node's terms: a /2 booking's day is its own. */
+function signalOf(step: JobStep): TaskSignal {
+  if (step.schema === STEP_SCHEMA) return step
+  const { at } = step.booking
+  return at === null
+    ? { settled: "scheduled" }
+    : { settled: "scheduled", on: at.day }
+}
+
 /**
  * Where a step stands, from my standing answer and the pass's settlement,
  * either absent: `taskState`, with mine over my mail's.
@@ -153,7 +220,10 @@ export function stepState(
   answer: Answer | null,
   settled: JobStep | null
 ): TaskState<NextStepReason | null> {
-  return taskState(answer === null ? null : ownerOf(answer), settled)
+  return taskState(
+    answer === null ? null : ownerOf(answer),
+    settled === null ? null : signalOf(settled)
+  )
 }
 
 /** The calendar day of `instant` in America/Los_Angeles. */

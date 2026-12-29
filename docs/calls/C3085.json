@@ -1,0 +1,23 @@
+{
+  "id": "C3085",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/request.ts",
+    "some-ui:packages/job-desk/src/brief.ts",
+    "some-ui:apps/mailbox/src/folders.ts",
+    "some-ui:packages/job-desk/src/step.ts"
+  ],
+  "chose": "The exact request lives in the deck's next version, `some-ui.job-brief/4`, and the mail events that make asks keep their shapes. Its first card holds the excerpt (at most 300 characters), the day to answer by apart from when it happens (set, or times offered), each with a time and zone only when the email gives them, the length, how and where they meet, attempts, the rule on AI help, attachments' names, their page, who a reply goes to, the link to the message, and the earlier ask it takes the place of. Its second holds the application as saved when it was sent; everything looked up later stays in the other cards, as of the deck's day. A fact the email doesn't give is null, shown as not known. `/3` and `/2` stay readable. The excerpt must be in the message's own text, word for word but for line breaks (`excerptFindings`). A booking's confirmation gets a next version too, `some-ui.job-step/2`: the time and zone, how they meet, the joining link and the place, under the same rule. Home records it as the same `step-settled` event, its day as `on` and the rest as `booking`, so an older phone still reads the day.",
+  "options": [
+    "the facts in the deck's next version (chosen)",
+    "the facts on the mail event, which a phone from before it could fail to read along with the whole record",
+    "a file of its own per request, with one more folder and reader"
+  ],
+  "gray": "Until a request's deck comes, the phone can say only what kind of ask it is. An older phone shows a /4 ask with no brief until it is updated.",
+  "undo": "Have the mail pass write `/3` again; `/4` decks kept stay readable.",
+  "refs": [
+    "#4548",
+    "#4550"
+  ]
+}

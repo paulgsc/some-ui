@@ -330,7 +330,8 @@ role, and it is the owner's call, so it is not built.
   letters, digits, `-` or `_`), its questions' and cards' ids held as a week's are.
   `brief` also takes `job-brief-<id>.json` (MB2, JOBMAIL-STEP, the owner's words of 2026-12-09
   on paulgsc/some-ui#3789), the deck for a next step a reply asks of the owner,
-  `some-ui.job-brief/3` (JOBMAIL-ACT: highlights, lowlights and how the step is done) or the
+  `some-ui.job-brief/4` (paulgsc/some-ui#4550: the exact request, with one short excerpt of the
+  email and its attachments' names, C3081), `/3` (JOBMAIL-ACT: highlights, lowlights and how the step is done) or the
   earlier `/2`, named for the body's `outcomeId` (1 to 64 letters, digits, `-` or `_`),
   and `-rN` with `N` from 2 for a correction. The `job-prep-…` kind it once took is retired.
   `brief` also takes `interview-week-YYYY-wNN.json` (MB2, IW4 paulgsc/some-ui#2935), a week of
@@ -355,7 +356,7 @@ role, and it is the owner's call, so it is not built.
   must be UTF-8 JSON with no byte-order mark.
 - **Schema**: the top-level `schema` must be `some-ui.job-digest/1`, `some-ui.job-decisions/1`,
   `some-ui.job-scouts/1`, `some-ui.routine-scene/1`, `some-ui.routine-drama/1`, `some-ui.routine-run/1`,
-  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1`, `some-ui.job-outcome/1` or `some-ui.quickfire-key/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-week/3` for a real step's mock session, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.quickfire-set/1` for a week's Quickfire cards, `some-ui.cut-list/2` for a cards essay, `some-ui.job-brief/3` (or the earlier `/2`) for a next step's brief, `some-ui.job-application/1`, `some-ui.job-waiting/1` and `some-ui.job-step/1` for the rest of the family of jobs events read from mail in `outcome`, `some-ui.rust-ask/1` for a Rust Rounds ask and `some-ui.rust-paste/1` for the paste it is
+  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1`, `some-ui.job-outcome/1` or `some-ui.quickfire-key/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-week/3` for a real step's mock session, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.quickfire-set/1` for a week's Quickfire cards, `some-ui.cut-list/2` for a cards essay, `some-ui.job-brief/4` (or the earlier `/3` and `/2`) for a next step's brief, `some-ui.job-application/1`, `some-ui.job-waiting/1`, `some-ui.job-step/1` and `some-ui.job-step/2` for the rest of the family of jobs events read from mail in `outcome`, `some-ui.rust-ask/1` for a Rust Rounds ask and `some-ui.rust-paste/1` for the paste it is
   about in `prompt`, and `some-ui.rust-answer/1` for the routine's answer to an ask in `brief`). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, an application read from a confirmation, a reply that waits, a list of Drive's takes, a Quickfire set and its key, a cards essay's stamp and `shots`, a week's `id`, which must be the name's (below), an interview week's question and card ids, and a next step's brief's `outcomeId` (the name's), outcome and top-level keys; the readers validate the full shape.
 - **A scene** is `{"schema":"some-ui.routine-scene/1","answers":"<reflection>","title":"<the
   scene folder's name>","decks":[<read-aloud deck>,<lens deck>]}`, each deck exactly as the
@@ -739,7 +740,10 @@ role, and it is the owner's call, so it is not built.
   `step-` and the reply's id, which the name carries; the reply's id; the day the step fell
   due; how it settled (`scheduled`, `done` or `lapsed`); what showed it (`booking` or `invite`
   for a scheduled step, `completed` for a done one, none for a lapse); and, on a scheduled step
-  only, the day it is booked for. No word of any email.
+  only, the day it is booked for. No word of any email. A `some-ui.job-step/2` (`JobStepSchema2`,
+  paulgsc/some-ui#4550) is a step booked, with `booking` in place of the day: `at` (its day, and
+  its time and zone when the mail gives them), `mode`, `join` (the link that joins it) and
+  `place`, each there and null when not known. Of the email's words it holds the place alone.
 - **A list of the takes Drive holds** is
   `{"schema":"some-ui.drive-takes/1","at","takes":[{"sha256"}]}`: when the build-journal
   session listed Drive's Build Journal takes folder (an instant, which the name carries to the
@@ -1281,7 +1285,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   (2026-12-10, JOBMAIL-ACT #3789; the owner's words of 2026-12-10 on #3789):_ `ROLES` is
   unchanged; `brief`'s next-step brief takes `some-ui.job-brief/3` or `/2` and nothing else,
   under the same name and `jobBriefRefusal`; `outcome`'s `also` holds three kinds, the third a
-  step settled from mail, taken only as `step-<id>.json` and held to `some-ui.job-step/1` and
+  step settled from mail, taken only as `step-<id>.json` and held to `some-ui.job-step/1` or `/2` and
   `stepRefusal`; `core.test.ts`' "a next step's brief rides brief" pins a `/2` still taken, and
   "a step settled from mail rides outcome" pins each settlement taken and every refusal.
   _Checked at the real step's session amendment (2026-12-11, paulgsc/some-ui#3844; the owner's

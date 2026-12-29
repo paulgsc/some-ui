@@ -43,7 +43,10 @@ function settledSteps(state: JobsState): ReadonlyMap<string, Settled> {
 /** A settled event as job-desk's file, for `stepState`. */
 const asStep = (e: Settled): JobStep => {
   const { type: _type, source: _source, at: _at, ...rest } = e
-  return { ...rest, schema: "some-ui.job-step/1" }
+  if (rest.settled !== "scheduled")
+    return { ...rest, schema: "some-ui.job-step/1" }
+  const { booking: _booking, ...step } = rest
+  return { ...step, schema: "some-ui.job-step/1" }
 }
 
 /** Where the step of the reply `outcomeId` stands: my answer over what mail showed. */

@@ -1,12 +1,12 @@
 import { addDays, signalMay } from "@some-ui/core-utils"
 
-import type { JobBrief, NextStepKind } from "./brief"
+import type { JobBrief } from "./brief"
 import { standingBriefs, stepOf } from "./brief"
 import type { Owed, OwedInput } from "./brief-owed"
 import { waitingOf } from "./brief-owed"
 import { standingAnswers } from "./next-step"
-import type { JobStep } from "./step"
-import { dueDay, stepState } from "./step"
+import type { NextStepKind } from "./request"
+import { dueDay, settledIn, stepState } from "./step"
 
 /**
  * What the mail pass does about the steps I answered or left (MAIL.md steps
@@ -145,12 +145,7 @@ export function stepWork(input: StepWorkInput): {
     )
     .map((a) => a.outcomeId)
     .sort()
-  // The first settlement of a step stands, as home keeps it.
-  const settled = new Map<string, JobStep>()
-  for (const e of input.mail) {
-    if (e.schema === "some-ui.job-step/1" && !settled.has(e.outcomeId))
-      settled.set(e.outcomeId, e)
-  }
+  const settled = settledIn(input.mail)
   const decks = standingBriefs(input.briefs)
   const steps = waitingOf(input)
   const replaced = replacedIn(input, steps, withdrawn)
