@@ -125,6 +125,15 @@ describe("chooseTopics", () => {
         ["ts-promise-order", "typescript", "due"],
       ]
     )
+    // A second TypeScript one waits for the Rust one due after it.
+    expect(
+      from({
+        due: ["ts-promise-order", "ts-total-tables", "drop-order"].map(due),
+      })
+    ).toEqual([
+      ["ts-promise-order", "typescript", "due"],
+      ["drop-order", "rust", "due"],
+    ])
     expect(from({ due: [due("ts-promise-order")] })).toEqual([
       ["ts-promise-order", "typescript", "due"],
       RUST,

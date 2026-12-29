@@ -786,7 +786,7 @@ goes into the summary, an issue, a commit or `paulgsc/testing`.
      the idea said back, say plainly what they have right, then the one
      thing that most needs putting right, if anything does. Where they are
      right, say so and stop.
-   - **Rest on the passage.** Be sure of each claim about Rust from the
+   - **Rest on the passage.** Be sure of each claim about the language from the
      passage or the source's own page, and say which. When `chapter` is
      null, open the reading's `url` and read it there. When the source
      doesn't settle it, say that.

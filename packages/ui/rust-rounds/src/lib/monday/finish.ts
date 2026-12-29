@@ -805,6 +805,12 @@ const listed = (heads: CodeHeads): string =>
  */
 export const TYPESCRIPT_LINE = `Its program is ${LANGUAGE_FACTS.typescript.name}.`
 
+/** What a language's tickets are judged by when no area of theirs names a reference. */
+const REFERENCE_OF: Readonly<Record<Language, Reference>> = {
+  rust: "rust-reference",
+  typescript: "typescript-handbook",
+}
+
 /** Stands for the run of a TypeScript program that wasn't proved, in a week that isn't put. */
 const NOT_PROVED: TypeScriptRun = {
   language: "typescript",
@@ -1000,6 +1006,11 @@ function buildWeek(
       const area = AREAS.find((a) => a.id === concept.id)
       if (area !== undefined) named.add(area.reference)
     }
+  // Each language a ticket is written in is judged by a source of its own,
+  // though no area says which.
+  for (const language of new Set(given.tickets.map(languageOf)))
+    if (!AREAS.some((a) => a.language === language && named.has(a.reference)))
+      named.add(REFERENCE_OF[language])
   const references = ReferenceSchema.options.filter((r) => named.has(r))
   // At least one ticket reads each repository the routine has a clone of
   // (RR32): the owner's own code, from both sides, every week.
@@ -1047,7 +1058,7 @@ function buildWeek(
         problems
       )
     ),
-    references: references.length > 0 ? references : ["rust-reference"],
+    references,
     rubric: "solo",
   }
   checkBuilt(week.tickets, runs, problems)

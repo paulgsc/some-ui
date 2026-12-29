@@ -327,9 +327,10 @@ export function chooseTopics({
   while (topics.length < room) {
     const held = topics.length
     const owed = typescript && !topics.some(isTypeScript)
-    // The last place is TypeScript's while the week has none; an area new to
-    // the week is Rust's otherwise, so each language comes back in its turn.
+    // The last place is TypeScript's while the week has none, and once it has
+    // one the other is Rust's, so each language comes back in its turn.
     if (owed && topics.length === room - 1) takeFirst(isTypeScript)
+    else if (typescript && !owed) takeFirst((topic) => !isTypeScript(topic))
     else takeFirst((topic) => topic.why === "due" || !isTypeScript(topic))
     if (topics.length === held) break
   }

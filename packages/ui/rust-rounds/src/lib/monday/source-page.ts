@@ -87,8 +87,8 @@ const childrenOf = (node: Node): Array<Node> =>
     isElement(child) ? !child.matches(ASIDES) : child.nodeType === TEXT
   )
 
-/** A line of the TypeScript Handbook's code, or an error it shows under one: a box of its own, with no newline in it. */
-const LINE = "pre div.line, pre .error"
+/** A line of the TypeScript Handbook's code, or a type or an error it shows under one: a box of its own, with no newline in it. */
+const LINE = "pre div.line, pre .meta-line, pre .error"
 
 /** The text a reader sees in `node`, as it is spaced there. */
 function textOf(node: Node): string {

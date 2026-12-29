@@ -175,7 +175,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
       { kind: "rustWeeks", label: "Weeks you sent" },
       {
         kind: "rustPastes",
-        label: "What rustc said, pasted from your code",
+        label: "Errors pasted from your code",
       },
       { kind: "rounds", label: "Rounds" },
       {

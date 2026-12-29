@@ -175,6 +175,19 @@ describe("finish, a TypeScript ticket (RR41)", () => {
     ).toEqual(refused)
   })
 
+  it("is judged by a TypeScript source, though its concept is in no area", () => {
+    const ticket = {
+      ...typeScriptTicket(SIGNALS),
+      concepts: [{ id: "narrow-late", name: "Narrowing late" }],
+    }
+    const done = finished(TYPESCRIPT_FROM, [ticket])
+    expect(problems(done)).toEqual([])
+    const file = done.ok
+      ? done.files.find((f) => f.name.startsWith("rust-week-"))?.body
+      : null
+    expect(WeekV2Schema.parse(file).references).toContain("typescript-handbook")
+  })
+
   it("is held to what tsc and node did, by name", () => {
     const { "TB-104": _program, ...rest } = RUNS
     const ticket = [typeScriptTicket(SIGNALS)]
