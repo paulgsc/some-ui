@@ -149,6 +149,11 @@ export const OUTSIDE_READERS: ReadonlyArray<OutsideReader> = [
     "Repo guards runs it on every pull request (CD1)."
   ),
   elsewhere(
+    "packages/eslint/tests/microphone-exemptions.test.ts",
+    ["apps/", "packages/", "extensions/", "scripts/"],
+    "Repo guards runs it on every pull request (MIC7)."
+  ),
+  elsewhere(
     "packages/eslint/tests/workflow-guards.test.ts",
     [".github/workflows/server-route-snapshot.yml"],
     "`pnpm check:workflows` holds that file's fingerprint on every pull request (RS1)."
