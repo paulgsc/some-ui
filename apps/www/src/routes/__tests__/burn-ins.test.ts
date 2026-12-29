@@ -55,7 +55,7 @@ describe("/authorship's search", () => {
   const validate = Authorship.options.validateSearch
   if (typeof validate !== "function") throw new Error("no validateSearch")
 
-  it("reads back the record of every link an end card prints", () => {
+  it("reads back the record of every link an end card printed", () => {
     for (const code of ["HFWaMp", "true"]) {
       expect(validate(defaultParseSearch(`?r=${code}`))).toEqual({ r: code })
     }

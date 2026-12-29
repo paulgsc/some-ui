@@ -667,7 +667,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "apps/www/src/landing/authorship.tsx",
         "apps/www/src/lib/web-surface/burn-ins/authorship.tsx",
       ],
-      why: "the record every published video's end card links to (C1055, #3401): without these its page draws nothing",
+      why: "the record an older video's end card links to (C1055, #3401): without these its page draws nothing",
     },
     {
       profile: "pages",

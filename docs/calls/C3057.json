@@ -1,0 +1,21 @@
+{
+  "id": "C3057",
+  "made": "2026-12-29",
+  "by": "owner",
+  "paths": [
+    "some-ui:packages/ui/burn-ins/src/lib/authorship.ts",
+    "some-ui:packages/ui/burn-ins/src/lib/authorship-link.ts",
+    "some-ui:apps/www/src/routes/authorship.tsx"
+  ],
+  "chose": "The authorship mark's end card prints no web address: it keeps who did what, scene by scene. Claude asked whether the address of a video's record page should go too, under the no-funnels rule (C3056). The owner: \"Yeah, take the address off the end card too\". The page stays, since videos already published print its link.",
+  "options": [
+    "take the address off and keep the rest of the card (chosen)",
+    "keep the address, as the attribution"
+  ],
+  "gray": "The address credited who did what, which the owner still wants shown, but it was a link away from the video and named the repository.",
+  "undo": "Record a call that moves this one, then restore the link's two rows on the end card and recordLink from git history.",
+  "refs": [
+    "#2274",
+    "#4193"
+  ]
+}

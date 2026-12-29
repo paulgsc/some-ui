@@ -38,7 +38,7 @@ What follows from them:
   say that the code is public, and leaves it there. `UploadCopySchema` refuses such an address in
   the title and description a show fills, and the stages' closing line has none
   (`frame-words.ts`); a description written by hand, what a script says and what a picture shows
-  are review's. The authorship end card's address waits on the owner.
+  are review's. The authorship end card prints no address either (C3057).
 - **No editorial work for the owner** (owner, 2026-11-21, C1028). The owner doesn't edit
   videos or design thumbnails. Every thumbnail comes from one deterministic, generic template
   that code fills from the episode's own facts, and a change of style (a pencil look, glass,
@@ -61,7 +61,7 @@ What follows from them:
   behind its words, and the code one link away at the top of the page (owner, C1065). It is
   static pages with no app (#3401): a landing, whose one small script only enhances its
   show and without which it reads whole (C1422), the résumé, and
-  `/authorship`, the record every published video's end card links, whose one script draws
+  `/authorship`, the record that videos made before 2026-12-29 link at their end, whose one script draws
   it. The extensions comb and the apps on sample data stay on `lan` and in the capture build
   Snips photographs.
 - **One screen, two readings.** Where the owner and a viewer can reach the same screen, it
