@@ -19,7 +19,8 @@ import { hasAudience } from "@/lib/build-profile"
 import { formatDurationMs } from "@/lib/format"
 import { useIntent, useIntentEffect } from "@/lib/intent"
 import { IntentButton } from "@/lib/intent/render"
-import { cutShortStop } from "@/lib/session-stop"
+import { cutShortStop, isStopKept, reasonSaid } from "@/lib/session-stop"
+import { useStopsFromHome } from "@/lib/session-stop/use-stops-from-home"
 import { useStudyAgain } from "@/lib/study-sessions"
 import type { SessionRecord } from "@/lib/tenant"
 import { finishedNaturally as endedInLead } from "@/lib/wind-down"
@@ -42,6 +43,7 @@ export const CompletionSummary = ({
   const finalElapsedMs = session.finalElapsedMs ?? session.totalDurationMs
   const finishedNaturally = endedInLead(finalElapsedMs, session.totalDurationMs)
   const addedMs = finalElapsedMs - session.totalDurationMs
+  useStopsFromHome()
   const cutShort = cutShortStop(session)
   const phone = hasAudience("apk")
   const reflectionsId = useId()
@@ -137,7 +139,18 @@ export const CompletionSummary = ({
             })}
           </div>
 
-          {cutShort && <StopReasons stop={cutShort} from="close" />}
+          {cutShort &&
+            (isStopKept(cutShort) ? (
+              <StopReasons stop={cutShort} from="close" />
+            ) : (
+              // Another phone's: its reason is picked there (C3014).
+              cutShort.reason !== null && (
+                <div>
+                  <p className="text-muted-foreground text-sm">What came up</p>
+                  <p className="font-semibold">{reasonSaid(cutShort.reason)}</p>
+                </div>
+              )
+            ))}
 
           <section aria-labelledby={reflectionsId} className="space-y-3">
             <h3 id={reflectionsId} className="font-semibold">

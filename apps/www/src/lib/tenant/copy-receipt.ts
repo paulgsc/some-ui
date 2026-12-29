@@ -89,20 +89,27 @@ export const homeIdsOf = (receipt: Receipt, localId: string): Array<string> =>
  * has the same `createdAt` (`sessions-copy`'s `planTransfer`), so it never
  * patches the copy of a session that left. Best effort: a receipt that
  * cannot be written keeps the entries, as before, and so does an entry a
- * copy in flight writes back after this.
+ * copy in flight writes back after this. `made` says when each was made,
+ * where the caller knows, for what was noted around it to keep too.
  */
 export function forgetCopies(
   localIds: ReadonlyArray<string>,
-  storage: KeyedStorage = browserLocalStorage
+  storage: KeyedStorage = browserLocalStorage,
+  made: ReadonlyMap<string, string> = new Map()
 ): void {
   if (localIds.length === 0) return
   const receipt = readReceipt(storage)
-  if (!localIds.some((id) => Object.hasOwn(receipt, id))) return
+  const isCopied = localIds.some((id) => Object.hasOwn(receipt, id))
+  if (!isCopied && made.size === 0) return
   const homes = new Map(localIds.map((id) => [id, homeIdsOf(receipt, id)]))
   const name = (): void => {
-    const matchOf = (id: string): SessionMatch => ({
-      homeSessionIds: homes.get(id) ?? [],
-    })
+    const matchOf = (id: string): SessionMatch => {
+      const sessionCreatedAt = made.get(id)
+      return {
+        ...(sessionCreatedAt === undefined ? {} : { sessionCreatedAt }),
+        homeSessionIds: homes.get(id) ?? [],
+      }
+    }
     nameNotes(matchOf)
     reflections.nameAnswers(matchOf)
   }

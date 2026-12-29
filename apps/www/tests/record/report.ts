@@ -32,7 +32,7 @@
 import { parseArgs } from "node:util"
 
 import { CALL_OPTIONS } from "./call-recording"
-import { runCommand } from "./command"
+import { runCommand, sayingWhere } from "./command"
 import { recordReport } from "./report-recording"
 
 const { values } = parseArgs({
@@ -43,4 +43,6 @@ const { values } = parseArgs({
   },
 })
 
-await runCommand(() => recordReport(values))
+await runCommand(() =>
+  sayingWhere("record:report", values, () => recordReport(values))
+)

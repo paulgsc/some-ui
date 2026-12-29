@@ -74,7 +74,7 @@ const ServedSessionFileSchema = z
   })
   .refine((file) => Object.hasOwn(file.screens, file.start), {
     path: ["start"],
-    message: "start is not a screen",
+    error: "start is not a screen",
   })
 
 const seeded = readSeeds([
@@ -163,7 +163,7 @@ export const contracts = [
               file.name === HELD_FILE && `"${file.sha256}"` === HELD_ETAG
           ) && !files.some((file) => file.name === OTHER_FILE),
         {
-          message:
+          error:
             "the held file is not listed with its version, or another subject's file is",
         }
       ),

@@ -66,8 +66,13 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   [`${COPY_KEYS}#COPIES.reflections`]: COPY,
   "apps/www/src/lib/session-reflection/index.ts#LET_GO_KEPT":
     "How many written reflections let go here the phone remembers by id, so home's copy doesn't bring them back (C2877): never the record, which home keeps.",
+  [`${COPY_KEYS}#COPIES.sessionNotes`]: COPY,
+  "apps/www/src/lib/session-reflection/index.ts#ANSWERS_LET_GO_KEPT":
+    "How many sets of quick answers let go here the phone remembers by id, so home's copy doesn't bring them back (NRB1): never the record, which home keeps.",
   "apps/www/src/lib/study-sessions/let-go.ts#SESSIONS_LET_GO_KEPT":
     "How many finished study sessions let go here the phone remembers, by when each was made, so home's copy doesn't bring them back (C3004): never the record, which home keeps.",
+  "apps/www/src/lib/device-backend/sessions-left/index.ts#LEFT_KEPT":
+    "How many study sessions that left the phone for home it remembers by their ids (SOL1), never the record, which home keeps: past it one shows as another phone's.",
   [`${COPY_KEYS}#COPIES.roundPlayed`]:
     "Home's answer over every sitting of Rust Rounds' cards (HS8, #4277), never the record: past it the cards' menu says what this phone can't tell (WORDS.newNotKnown).",
   "apps/www/src/lib/clock/record.ts#WORD_MAX":
@@ -82,6 +87,8 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "apps/www/src/lib/cooking/board.ts#TRAINS_MAX":
     "How many trains the Cooking page draws at once (C1118): nothing is kept or dropped, and a run with more says so on the page.",
   "apps/www/src/lib/snips-desk/index.ts#NOTE_MAX": ONE_ITEM,
+  "apps/www/src/lib/quickfire/budget.ts#QUICKFIRE_TAKES_MAX":
+    "Quickfire's reasons take their row with their way home (#4472): until then no set reaches a phone, so none can be said.",
   "packages/ui/topik/src/lib/topik/shop/index.ts#WORDS_MAX":
     "Home's own bound on one hunch's words (server hunch::MAX_WORDS_CHARS): longer words heard are cut to it, as home cuts them, and the field takes no more.",
   "apps/www/src/lib/phone-name/index.ts#NAME_MAX":
@@ -164,6 +171,8 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "apps/www/src/lib/pull-refresh/model.ts#MAX_PX": TIME,
   "apps/www/src/lib/tenant/transfer-lock/index.ts#LEASE_TTL_MS": TIME,
   "apps/www/src/lib/jobs/course.ts#NO_REPLY_DAYS": TIME,
+  "apps/www/src/lib/jobs/model.ts#UNTOUCHED_MAX":
+    "Home's own bound on the days a decisions file's share names (paulgsc/server#1792): a share of more names none, and the file still says them all. Not a bound on what is kept.",
   "apps/www/src/lib/loc-report/collect.ts#WINDOW_DAYS": TIME,
   "packages/ui/aph/src/lib/model.ts#BACKFILL_DAYS": TIME,
   "packages/ui/topik/src/lib/topik/core/portion/index.ts#DUE_DAYS": TIME,

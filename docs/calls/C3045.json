@@ -1,0 +1,23 @@
+{
+  "id": "C3045",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/essay.ts",
+    "some-ui:packages/video-render/src/cards-essay.ts",
+    "some-ui:apps/mailbox/src/folders.ts"
+  ],
+  "chose": "The reach for Quickfire's essay (#4473). Verdict: fold it into the cards essay we have, and build only the gap. A closed week becomes a cards essay (cards-essay.ts): each question and each answer is a scene with a card, and the owner's reason is its spoken card, category `questions`, which already plays a take whole. So the recorder, the voices, the captions, the thumbnail, the Renders page, the upload link and what happens when a take is deleted are the ones that exist. What is ours, in one sentence: the owner's own voice from home, between a question and an answer that was proved. The gap is one card design, a question with lettered choices, and a private way in: cards essays reach home through paulgsc/testing, which is public, and this one says what the owner picked, so its script goes to home through the mailbox.",
+  "options": [
+    "a new case of the cards essay, its script through the mailbox (chosen)",
+    "a data essay of its own, as Rust Rounds' and the interview's are; rejected: it needs another folder, render job, stage and set of tables on home for scenes the cards essay already draws",
+    "a cards essay through paulgsc/testing as today; rejected: that repository is public, and the picks are the owner's record",
+    "a quiz-video tool; rejected untried: the owner's voice would leave home for a third party"
+  ],
+  "gray": "The issue names the cards essay, and Rust Rounds' and the interview's essays are nearer in purpose. No check says which a new weekly essay should extend.",
+  "undo": "Record a call that moves this one, and write the week's essay in another format from the same sets, keys and words.",
+  "refs": [
+    "#4469",
+    "#4473"
+  ]
+}

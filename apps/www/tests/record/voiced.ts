@@ -21,6 +21,7 @@ import {
   chaptersFound,
   chaptersOf,
   DEFAULT_POLICY,
+  descriptionText,
   estimatedMs,
   FEWEST_CHAPTERS,
   MB,
@@ -58,7 +59,7 @@ import {
 import { serve } from "@tests/ui-fit/harness"
 
 import { openRecorder, renderWithBurnIns } from "./burn-ins"
-import { fail, here } from "./command"
+import { commandProgress, fail, here } from "./command"
 import { clearThumbnail, writeThumbnail } from "./thumbnail"
 
 /**
@@ -306,6 +307,10 @@ export async function recordStills({
   if (announce) console.log(`scenes ${String(shots.length)}`)
   for (const [i, shot] of shots.entries()) {
     const file = shot.file ?? stillFile(i, shot.id)
+    commandProgress().step({
+      name: "recording scene",
+      of: { index: i + 1, total: shots.length },
+    })
     await page.goto(shot.url)
     const shown = await shownFrame(page, frame(shot.id))
     await page.evaluate(async () => {
@@ -379,6 +384,7 @@ export async function renderCut(
   // The scenes are recorded; home's board now says they are being put
   // together (#2899). Read by paulgsc/server's render worker.
   console.log("assembling")
+  commandProgress().step({ name: "assembling the video" })
   const { preview } = options
   const cut = preview ? previewOf(whole) : { ok: true as const, value: whole }
   if (!cut.ok) fail(["The preview can't be cut:", ...cut.problems])
@@ -392,12 +398,13 @@ export async function renderCut(
   })
   // An episode's thumbnail, made with its video, once the video is (C1026);
   // a preview has none.
-  if (!preview)
-    await writeThumbnail(
-      options.browser,
-      root,
-      thumbnailInput(options.thumbnail, whole)
-    )
+  if (preview) return
+  commandProgress().step({ name: "the thumbnail" })
+  await writeThumbnail(
+    options.browser,
+    root,
+    thumbnailInput(options.thumbnail, whole)
+  )
 }
 
 /**
@@ -405,8 +412,8 @@ export async function renderCut(
  * `series`, its burn-ins (each scene's captions) drawn by the recorder page
  * of the app at `origin` (`./burn-ins`). The episode's chapters at the
  * scenes' real times (`marks`, SFEED4) go in `description.txt` beside it,
- * for the upload's YouTube description; with too few to show, it is not
- * written.
+ * for the upload's YouTube description, and after them what the cut list's
+ * own `description` adds; with neither, it is not written.
  */
 async function renderStills(
   root: string,
@@ -460,16 +467,19 @@ async function renderStills(
     const file = join(root, "description.txt")
     await rm(file, { force: true })
     const found = chaptersFound(done.value.shotTimes, marks)
-    const lines = chapterLines(chaptersOf(done.value.shotTimes, marks))
+    const lines = descriptionText(
+      chapterLines(chaptersOf(done.value.shotTimes, marks)),
+      cutList.description
+    )
     const description = UploadCopySchema.shape.description.safeParse(lines)
     // A render that marks chapters says why it wrote none (#3032).
     if (marks.length > 0 && found.length < FEWEST_CHAPTERS)
       process.stderr.write(
         `no chapters: ${String(found.length)} found, YouTube shows chapters from ${String(FEWEST_CHAPTERS)}\n`
       )
-    else if (lines !== "" && !description.success)
+    if (lines !== "" && !description.success)
       process.stderr.write(
-        `no chapters written: ${description.error.issues.map((i) => i.message).join("; ")}\n`
+        `no description written: ${description.error.issues.map((i) => i.message).join("; ")}\n`
       )
     else if (lines !== "") {
       await writeFile(file, lines)

@@ -30,7 +30,8 @@ import type { KeepResult } from "./take-kit"
 /**
  * Whether a take each screen's storage refused is held. Only where the next
  * start puts one written late where it belongs, whatever was done since: an
- * item is one thing for good (a question of a week, a session, a day), and
+ * item is one thing for good (a question of a week, a card of a set, a
+ * session, a day), and
  * nothing but another take answers it. A desk with one line for which that
  * isn't so leaves that line's `again` out (www's `takes-desk/pattern`,
  * `mayComeLate`). `false` is a take still lost as it is refused (#4224):
@@ -53,6 +54,7 @@ const HOLDS: Readonly<Record<TakeScreen, boolean>> = {
   "interview-week": true,
   "jobs.notes": false,
   "leetype.spoken-answer": false,
+  quickfire: true,
   "reflection.voice": true,
   "rust-rounds.note": false,
   "rust-rounds.week": true,

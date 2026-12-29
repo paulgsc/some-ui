@@ -117,6 +117,7 @@ function keeping(
     fileRefused: ({ kind, says }: OutgoingFile): void => {
       k.current = step(k.current, { type: "file-refused", kind, says })
     },
+    takesUntouched: (): Promise<boolean> => Promise.resolve(false),
     fileTaken: (name: string): void => {
       k.current = step(k.current, { type: "file-taken", name })
     },

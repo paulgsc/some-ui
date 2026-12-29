@@ -51,7 +51,7 @@ import type {
   ShareKind,
   VoiceNote,
 } from "./model"
-import { EMPTY, step } from "./model"
+import { EMPTY, step, UNTOUCHED_MAX } from "./model"
 import type { NoticeKind } from "./notice"
 import { NOTICE_KINDS } from "./notice"
 import { readOn } from "./standing"
@@ -125,6 +125,8 @@ export type JobsPorts = {
   /** The local calendar day of `at`, `YYYY-MM-DD`. */
   dayOf: (at: Date) => string
   newId: () => string
+  /** Whether home keeps the days a decisions file said, with its share, once it says (#4395). */
+  homeTakesUntouched?: () => Promise<boolean>
   /** The push service, where this build has one. */
   notice?: NoticePort
   /** The kit's `audioPlayer` unless a test gives its own. */
@@ -613,10 +615,12 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         )
       },
       outgoing: (kind) => fileFor(kind, ports.now()),
+      takesUntouched: () =>
+        ports.homeTakesUntouched?.() ?? Promise.resolve(false),
       // Home holds it, so it is shared and has arrived, in one change: a
       // record of one without the other would file it again. Both at one
       // instant (`./journey`).
-      filed(kind, file): boolean {
+      filed(kind, file, saysDays = false): boolean {
         const shared = stamp()
         return commit({
           type: "record-all",
@@ -629,6 +633,11 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
                 file: file.name,
                 through: file.through,
                 voice: [],
+                ...(kind === "decisions" &&
+                file.untouched.length <= UNTOUCHED_MAX &&
+                saysDays
+                  ? { untouched: file.untouched }
+                  : {}),
               },
               stamp: shared,
               since: file.since,

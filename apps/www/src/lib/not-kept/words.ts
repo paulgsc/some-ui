@@ -69,6 +69,8 @@ export const NOT_KEPT_WORDS: Readonly<Record<NotKept, string>> = {
     "The line you said in the grammar lens wasn't kept, so you'd have to say it again.",
   "take:topik.scene-voice":
     "What you said for the drama's next scene wasn't kept, so you'd have to say it again.",
+  "take:quickfire":
+    "The reason you said for a Quickfire card wasn't kept, so you'd have to say it again.",
   "take:topik.shop":
     "The guess you said in the shop wasn't kept, so you'd have to say it again.",
 }
@@ -97,6 +99,7 @@ const TAKE_ROOM: Readonly<Record<TakeScreen, RoomPage>> = {
   "studio.video-notes": "phoneStorage",
   "topik.grammar-lens": "sendHome",
   "topik.scene-voice": "sendHome",
+  quickfire: "sendHome",
   "topik.shop": "sendHome",
 }
 

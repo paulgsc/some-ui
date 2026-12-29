@@ -8,7 +8,7 @@
  * sources; E0433 offers two imports as alternatives at one place; E0308
  * offers `Ok(…)` or `Err(…)`, each a suggestion in two parts.
  */
-import type { RustcRun } from "@rust-rounds/lib/formats"
+import type { RustcRun } from "@some-ui/program-proof"
 
 export const E0507_PROGRAM =
   '#[derive(Debug)]\nstruct Ride { name: String, minutes: u32 }\n\nfn main() {\n    let open = vec![\n        Ride { name: String::from("Loop"), minutes: 12 },\n        Ride { name: String::from("Drop"), minutes: 4 },\n    ];\n    let last = open[open.len() - 1];\n    println!("{} waits {}", last.name, last.minutes);\n}\n'

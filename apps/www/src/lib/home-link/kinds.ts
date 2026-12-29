@@ -92,8 +92,14 @@ type HomeKeeps = {
     /**
      * Only what home hasn't answered that it holds, and `stays`: `proof` is
      * the tests that show a record leave once home holds it, and only then.
+     * `beside` says which few it keeps though home holds them, as a part of
+     * its cache, and where their number is.
      */
-    | { readonly by: "unsent"; readonly proof: ReadonlyArray<string> }
+    | {
+        readonly by: "unsent"
+        readonly proof: ReadonlyArray<string>
+        readonly beside?: string
+      }
     /** What home holds too, beyond any cache it names: the debt of #4277. */
     | {
         readonly by: "all"
@@ -453,11 +459,13 @@ export const HOME_KINDS = {
       "A session not finished yet (C2840): it stays with the phone it runs on until it is, so no two phones work on the same one, but two set up from one backup.",
     keeps: {
       own: {
-        by: "all",
-        waits:
-          "The list, the export and a session's reflections already read one no longer here from home (C3004); letting go of an older one home answered it holds is #4363's next step.",
-        loses:
-          "Away from home, an older session's own page, and those past the copy's bytes.",
+        by: "unsent",
+        proof: [
+          "apps/www/src/lib/study-sessions/__tests__/leave.test.ts",
+          "apps/www/src/lib/study-sessions/__tests__/leave-random.test.ts",
+        ],
+        beside:
+          "Its own newest twenty finished, whole, though home holds them (C2940): `KEPT_HERE` in `lib/study-sessions/leave`, whose SOL1 says which others wait: today's, one home has had for less than a day, one in use, one home has two differing copies of.",
       },
       cache: "studySessions",
     },
@@ -656,31 +664,26 @@ export const HOME_KINDS = {
     },
   },
   // Its cache is bounded by the sessions on this phone, whose notes stay with
-  // them (their own `all`, until #4363), the newest few beside, and the
-  // counts of a session home gave this phone no id for (C2927).
+  // them, the newest few beside, and the counts of a session home gave this
+  // phone no id for (C2927).
   sessionNotes: {
     // Each version is kept, but a note's last is its state.
     shape: "doc",
     writes: ["PUT /session-notes/:kind/:key"],
     read: {
-      by: "later",
-      story: "HS5",
+      by: "copy",
       route: "GET /session-notes/:kind",
-      gap: "When and why a session on another phone was stopped, how often it was opened, and the quick answers given there. Two phones that count one session, the one that made it among them, send their counts under one name (C2875): home's latest is one phone's alone, and its versions hold the other's.",
+      at: "apps/www/src/lib/home-link/session-notes-copy.ts",
     },
     stays:
-      "A stop still open, and the counts of a session neither finished nor cut short.",
+      "A stop still open; and how often a session was opened, glanced away from and picked up, which no screen shows. Two phones that count one session, the one that made it among them, send their counts under one name (C2875): home's latest is one phone's alone, and its versions hold the other's.",
     keeps: {
       own: {
         by: "unsent",
         proof: ["apps/www/src/lib/home-link/__tests__/session-notes.test.ts"],
       },
-      cache: {
-        at: [
-          "apps/www/src/lib/session-stop/index.ts",
-          "apps/www/src/lib/session-reflection/policy.ts",
-        ],
-      },
+      // Beside it, this phone's own newest (`session-stop`, `session-reflection/policy`).
+      cache: "sessionNotes",
     },
   },
   studyNotes: {

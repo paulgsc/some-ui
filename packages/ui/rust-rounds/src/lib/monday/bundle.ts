@@ -8,22 +8,22 @@
  * ticket's answer was (a take and what home heard in it, or the silence and
  * how often the ticket was opened), and next week's frame: its id, when it
  * opens and is due, and its seeds and topics (`chooseTopics`), the decay
- * record's concepts due first (RR19, `@rust-rounds/lib/decay`). The model then
+ * record's concepts due first (RR19, `@some-ui/video-render/decay`). The model then
  * writes only the values `values.ts` asks for; `finish.ts` builds and checks
  * the two files from the bundle and those values.
  */
-import type { DueConcept, Judged } from "@rust-rounds/lib/decay"
-import { dueAt, recordOf, weeksBetween } from "@rust-rounds/lib/decay"
 import { REFERENCES } from "@rust-rounds/lib/formats/week"
 import type { Reference, Ticket, Week } from "@rust-rounds/lib/formats/week"
 import { REAL_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
+import type { MayHold } from "@rust-rounds/lib/monday/home-takes"
+import { weekMayHold } from "@rust-rounds/lib/monday/home-takes"
 import {
   heardByNote,
   noWordsFor,
   readFinalRecord,
 } from "@rust-rounds/lib/monday/record"
 import type { Heard, WeekRecord } from "@rust-rounds/lib/monday/record"
-import { chooseTopics } from "@rust-rounds/lib/monday/topics"
+import { chooseTopics, referencesOf } from "@rust-rounds/lib/monday/topics"
 import type {
   Focus,
   Seed,
@@ -36,6 +36,8 @@ import type { CodeRepo } from "@some-ui/core-utils"
 import { pacificDay, weekAround } from "@some-ui/core-utils"
 import type { Essay, Worked } from "@some-ui/video-render"
 import { parseEssay, WORK_MODELS } from "@some-ui/video-render"
+import type { DueConcept, Judged } from "@some-ui/video-render/decay"
+import { dueAt, recordOf, weeksBetween } from "@some-ui/video-render/decay"
 import { z } from "zod"
 
 const BUNDLE_SCHEMA = "some-ui.rust-monday/1"
@@ -201,6 +203,10 @@ type NextFrame = {
    * `REAL_CODE_FROM`, when no ticket may.
    */
   readonly code: CodeHeads | null
+  /** Whether it holds TypeScript (RR41), and so must: a ticket at least. */
+  readonly typescript: boolean
+  /** Why it holds none, when it holds none. */
+  readonly noTypeScript: string | null
 }
 
 export type Bundle = {
@@ -651,6 +657,7 @@ export function prepare({
   records,
   transcripts,
   code = {},
+  typescript: here = { may: false, why: "nothing says home takes it" },
 }: {
   readonly now: Date
   /** The mailbox's `brief` folder's weeks and essays. */
@@ -661,6 +668,8 @@ export function prepare({
   readonly transcripts: ReadonlyArray<MailboxFile>
   /** Each repository's commit, from the clones given (RR32); none given, none read. */
   readonly code?: CodeHeads
+  /** Whether home takes a TypeScript program and it's proved here (`./home-takes`). */
+  readonly typescript?: MayHold
 }): Prepared {
   const { weeks, essays, essayNames, unread, newer } = readBrief(brief)
   const heard = heardByNote(transcripts)
@@ -734,7 +743,9 @@ export function prepare({
       ...(week.company === undefined ? {} : { company: week.company }),
       story: week.story,
       sla: week.sla,
-      references: fullNames(week.references),
+      // A TypeScript focus folded into a week of Rust adds no reference to
+      // it, since a revision changes nothing else (C2565).
+      references: fullNames(referencesOf(week.references, week.tickets)),
       ...(opening.exchanges.length > 0
         ? { opening: { exchanges: opening.exchanges } }
         : {}),
@@ -779,7 +790,10 @@ export function prepare({
   const due = dueAt(recordOf(judgedOf(history)), nextId, pending)
   let next: NextFrame | null = null
   if (!weeks.some((week) => week.id === nextId)) {
+    const held = weekMayHold(nextId, here)
+    const typescript = held.may
     const choice: TopicChoice = chooseTopics({
+      typescript,
       weeks,
       focus: foci,
       seeds,
@@ -790,6 +804,8 @@ export function prepare({
       opens: around.opens,
       due: around.due,
       ...choice,
+      typescript,
+      noTypeScript: held.may ? null : held.why,
       unheardFocus,
       pastesSaid: pastesSaidIn(weeks, finals, heard, essayNames),
       inTheWay: inTheWayIn(weeks, finals, heard),

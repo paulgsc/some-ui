@@ -11,10 +11,10 @@
  *
  * Tests read it; the phone reads `/2` weeks once home serves them.
  */
-import type { RustcRun } from "@rust-rounds/lib/formats"
 import type { WeekV2 } from "@rust-rounds/lib/formats/week"
 import { readWeek } from "@rust-rounds/lib/week-check"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
+import type { RustcRun } from "@some-ui/program-proof"
 
 export const TALLOWBROOK_WEEK_FILE: WeekV2 = {
   schema: "some-ui.rust-week/2",

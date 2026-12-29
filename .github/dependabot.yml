@@ -47,6 +47,12 @@ updates:
         patterns:
           - "tailwindcss"
           - "@tailwindcss/*"
+      # Radix's popups (tooltip, dialog, menu, select) stack through one
+      # shared @radix-ui/react-dismissable-layer. A bump of one component alone
+      # installs a second copy, which can't see the first's layers (#4112).
+      radix:
+        patterns:
+          - "@radix-ui/*"
       # Every Playwright pin moves as one: @playwright/test (the e2e suites)
       # and playwright-core (packages/video-motion, which draws the
       # compositions); "playwright" is not a direct dependency today and is

@@ -47,6 +47,7 @@ import type * as BuildProfileModule from "@/lib/build-profile"
 import type { HomeLink, HomeLinkState, Pairing } from "@/lib/home-link"
 import { LET_GO } from "@/lib/home-link/words"
 import { reflections } from "@/lib/session-reflection"
+import type { StudySessions } from "@/lib/study-sessions"
 import { OLDER } from "@/lib/study-sessions/words"
 import type * as TenantModule from "@/lib/tenant"
 import type { SessionRecord } from "@/lib/tenant"
@@ -184,6 +185,14 @@ vi.mock("@/lib/home-link/let-go", async () => ({
     return Promise.resolve(held.length)
   },
 }))
+// None has left this phone on its own.
+vi.mock("@/lib/study-sessions/left", () => ({
+  sessionsLeft: {
+    every: (): Promise<Array<never>> => Promise.resolve([]),
+    has: (): Promise<boolean> => Promise.resolve(false),
+    heard: (): Promise<void> => Promise.resolve(),
+  },
+}))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 // The Android app's build has its device backend; the route picks the row's
@@ -198,6 +207,24 @@ let deletes: Array<string>
 let deleteStatus = 200
 /** What the address asks the list to show (`?show=`). */
 let search: { show?: "written" } = {}
+
+/** One of this phone's own that isn't listed just now. */
+const GONE: StudySessions["missing"] = new Map([
+  [
+    "session-old",
+    {
+      id: "session-old",
+      homeId: "session-old",
+      createdAt: "2026-12-20T09:00:00.000Z",
+      completedAt: "2026-12-20T09:10:00.000Z",
+      updatedAt: "2026-12-20T09:10:00.000Z",
+      pairing: "p1",
+      scope: null,
+      listed: true,
+      letGo: false,
+    },
+  ],
+])
 
 const EVENING = sessionRecord({ id: "session-1", name: "Evening reading" })
 
@@ -306,13 +333,14 @@ describe("sessions list on the phone", () => {
       withQueryClient(
         <PhoneStudyList
           sessions={[mine, theirs]}
-          fromHome={new Map([mine, theirs].map(({ id }) => [id, id]))}
+          fromHome={new Set([mine, theirs].map(({ id }) => id))}
           left={new Set([mine.id])}
-          past
+          missing={GONE}
+          past={false}
         />
       )
     )
-    expect(screen.getByText(OLDER.past)).toBeTruthy()
+    expect(screen.getByText(OLDER.missing)).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "More for Mine" }))
     fireEvent.click(screen.getByRole("button", { name: "Let it go" }))
     // Home isn't asked, so nothing more is said of it.
@@ -321,6 +349,19 @@ describe("sessions list on the phone", () => {
     fireEvent.click(screen.getByRole("button", { name: "More for Theirs" }))
     expect(screen.getByRole("button", { name: "Duplicate" })).toBeTruthy()
     expect(screen.queryByRole("button", { name: "Let it go" })).toBeNull()
+  })
+
+  it("says the oldest are on home alone where the phone has no room to list them (C2940)", () => {
+    const shown = {
+      sessions: [],
+      fromHome: new Set<string>(),
+      left: new Set<string>(),
+      missing: GONE,
+      past: true,
+    }
+    render(withQueryClient(<PhoneStudyList {...shown} />))
+    expect(screen.getByText(OLDER.past)).toBeTruthy()
+    expect(screen.queryByText(OLDER.missing)).toBeNull()
   })
 
   it("reads the filter a link names from the address, and drops any other", () => {
@@ -341,6 +382,8 @@ describe("sessions list on the phone", () => {
     const nothing = (): void => undefined
     const watch = vi.fn(() => nothing)
     reflections.fromHome({
+      answers: () => [],
+      heldAnswers: () => (): boolean => false,
       held: () => [
         typed("theirs", "session-1", "2026-12-20"),
         typed("older", "session-elsewhere", "2026-12-18"),
@@ -387,6 +430,8 @@ describe("sessions list on the phone", () => {
     expect(screen.queryByText('"Typed as newer"')).toBeNull()
     expect(screen.getByText('"Typed as older"')).toBeTruthy()
     reflections.fromHome({
+      answers: () => [],
+      heldAnswers: () => (): boolean => false,
       held: () => [],
       subscribe: () => nothing,
       watch: () => nothing,

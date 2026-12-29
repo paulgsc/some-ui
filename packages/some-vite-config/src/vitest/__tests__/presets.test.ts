@@ -5,7 +5,7 @@
  * Library unmounts what a test rendered.
  */
 import { globSync, readFileSync } from "node:fs"
-import { dirname, join, resolve } from "node:path"
+import { join, resolve } from "node:path"
 import { expect, it } from "vitest"
 
 import {
@@ -24,10 +24,7 @@ it.each([
   expect(config.test?.globals).toBe(true)
 })
 
-/** Configs that name a limit of their own, under a minute. */
-const OWN_LIMIT = ["packages/eslint", "packages/some-styles"]
-
-it("every workspace's config gives its tests the same, or is listed as naming its own", () => {
+it("every workspace's config gives its tests the same", () => {
   const root = resolve(import.meta.dirname, "../../../../..")
   const configs = globSync(
     ["apps/*", "extensions/*", "packages/*", "packages/ui/*"].map(
@@ -45,7 +42,5 @@ it("every workspace's config gives its tests the same, or is listed as naming it
         text(config)
       )
   )
-  expect(without.map((config) => dirname(config)).sort()).toEqual(OWN_LIMIT)
-  for (const config of without)
-    expect(text(config), config).toMatch(/\btestTimeout: [\d_]+,/)
+  expect(without).toEqual([])
 })
