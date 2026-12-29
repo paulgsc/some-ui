@@ -691,7 +691,8 @@ export function prepare({
   // EO1: a week that can't be written takes no place from a later one that
   // can: the limit counts what is written, never what is tried. Held by
   // monday.test.ts, over where such weeks stand, how each is held up (no
-  // record, one refused, no words) and which are written already.
+  // record, one refused, no words) and which are written already: a test for
+  // each state of the first, so each has VP1's minute on a slow CI runner.
   const weeksAfter = (id: string): number =>
     weeks.filter((week) => week.id > id).length
   const ended: Array<EndedWeek> = []
