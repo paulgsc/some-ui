@@ -19,6 +19,8 @@ export function useRoutineFiles(
     // its host.
     queryKey: ["routine-files", feed?.key ?? feed !== undefined],
     queryFn: () => (feed ? feed.list() : []),
+    // Read from home: it waits for a network.
+    networkMode: "online",
     enabled: feed !== undefined,
     // Asked on the lesson opening and the app coming back to the front, and
     // at no other moment: never on an interval, a reconnect or a retry

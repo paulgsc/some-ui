@@ -61,6 +61,7 @@ export const clipFramesQuery = (
 ): FramesQueryOptions =>
   queryOptions({
     queryKey: framesKey(id, frames),
+    networkMode: "online",
     queryFn: streamedQuery<
       FrameRead,
       ReadonlyArray<FrameShown>,

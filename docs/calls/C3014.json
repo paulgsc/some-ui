@@ -1,0 +1,26 @@
+{
+  "id": "C3014",
+  "made": "2026-12-28",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/session-notes-copy.ts",
+    "some-ui:apps/www/src/lib/session-stop/index.ts",
+    "some-ui:apps/www/src/lib/session-reflection/at-home.ts",
+    "some-ui:apps/www/src/routes/_dashboard/_apk/practice/index.tsx",
+    "some-ui:apps/www/src/components/player/completion-summary.tsx"
+  ],
+  "chose": "A session cut short on one phone says so on the other: when it stopped, and what came up once that is picked. What came up is picked only on the phone that was stopped; the other shows it and doesn't ask. The three quick answers show as home last had them, from either phone, with what this phone hasn't sent yet over them; a tap on either changes them for both, and of two given apart the one that reaches home last stands, with no phone's clock asked.",
+  "options": [
+    "Show the stop on both, pick its reason where it stopped, and let either phone change the quick answers (chosen)",
+    "Let either phone pick the reason too",
+    "Show the quick answers on the other phone without letting it change them",
+    "Of two sets given apart, let the one with the later time on its phone's clock stand"
+  ],
+  "gray": "The owner said home may keep these and that both phones show the same answers (#4425), not where each may be changed. The reason is asked of whoever was interrupted, on the phone in their hand, and a stop has no time of its last change to tell two picks apart. The quick answers already took a tap on either phone, which until now replaced the other's without showing them. The owner would notice the reasons missing on the second phone.",
+  "undo": "Show `StopReasons` for a stop of the other phone's too, have `updateStop` send it, and give a stop the time its reason was picked so the later one stands.",
+  "refs": [
+    "#4281",
+    "#4425",
+    "#4050"
+  ]
+}
