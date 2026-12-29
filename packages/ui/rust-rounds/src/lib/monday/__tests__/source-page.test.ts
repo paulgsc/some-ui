@@ -2,7 +2,7 @@
  * A passage copied from a source's page (RR39, C2751). The family: where the
  * link opens (a heading, a rule's label, an encoded anchor, no anchor, one
  * that isn't there), what the page holds between the two ends (paragraphs,
- * lists, snippets, notes, powers, the page's own marks), and ends that name
+ * lists, snippets, notes, powers, the page's own marks, what is never drawn), and ends that name
  * nothing, or more than one place.
  */
 import type { PassageBlock } from "@rust-rounds/lib/formats/chapter"
@@ -96,6 +96,15 @@ describe("a passage copied from its source", () => {
     const span = { from: "The modes, `Vec<T>` included, aren't", to: "A note." }
     expect(copy("#modes", span)).toEqual(whole)
     expect(copy("#r-one", span)).toEqual(whole)
+  })
+
+  it("holds no word a browser never draws, and every one it does", () => {
+    const doc = document.implementation.createHTMLDocument()
+    doc.body.innerHTML = `<main><p>Refs <svg><title>unseen</title><desc>unseen</desc><metadata>unseen</metadata></svg><math><semantics><mi>x</mi><annotation>unseen</annotation><annotation-xml>unseen</annotation-xml></semantics></math> <audio>unseen</audio><canvas>unseen</canvas><datalist>unseen</datalist><iframe>unseen</iframe><meter>unseen</meter><noembed>unseen</noembed><noframes>unseen</noframes><noscript>unseen</noscript><progress>unseen</progress><ruby>hold<rp>unseen</rp></ruby><script>unseen</script><style>unseen</style><template>unseen</template><title>unseen</title><video>unseen</video> <object>values</object>.</p></main>`
+    expect(copyPassage(doc, "https://x/", { from: "Refs", to: "." })).toEqual({
+      ok: true,
+      passage: [text("Refs x hold values.")],
+    })
   })
 
   it("takes a block whole, wherever in it its ends are", () => {

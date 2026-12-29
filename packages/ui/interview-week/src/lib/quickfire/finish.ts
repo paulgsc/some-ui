@@ -12,13 +12,14 @@
  * each card for that.
  * Family: each subject; each kind of proof (a run, a page); and where on a
  * page the words sit: in its text, or where a browser never draws them (a
- * comment, an attribute, an element of `./page`'s `UNSEEN`).
- * Tolerance: words a page hides by its styling or a `hidden` attribute.
+ * comment, an attribute, an element of core-utils' `UNDRAWN`).
+ * Tolerance: words a page hides by its styling, or until they are asked for.
  * Proof: "QP1" and "what a page says" in `__tests__/routine.test.ts`.
  *
  * QP2: a proof that can't be made costs its own set and no other.
- * Family: each subject; each kind of proof; and how it fails: its port
- * refuses, its port throws, or what the port gave can't be read.
+ * Family: each subject, and how each kind of its proof fails: a run that is
+ * stopped or throws; a page that is refused, throws, ends at no address, or
+ * is nested past reading.
  * Proof: `provedAlone`, and "QP2" in `__tests__/routine.test.ts`.
  */
 import { issueLines } from "@interview-week/lib/issues"

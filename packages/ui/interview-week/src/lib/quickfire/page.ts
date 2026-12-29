@@ -3,6 +3,7 @@
  * documentation is read there and never remembered: the page is asked for as
  * the routine runs, and what is quoted has to be on it, by whole sentences.
  */
+import { UNDRAWN } from "@some-ui/core-utils"
 import type { DefaultTreeAdapterTypes } from "parse5"
 import { parse } from "parse5"
 
@@ -37,23 +38,8 @@ function sentencesOf(text: string): Array<string> {
   return out
 }
 
-/** The elements whose text a browser never draws as the page's (QP1), what stands in for a picture or a player included. */
-export const UNSEEN: ReadonlySet<string> = new Set([
-  "audio",
-  "canvas",
-  "datalist",
-  "iframe",
-  "noembed",
-  "noframes",
-  "noscript",
-  "object",
-  "script",
-  "style",
-  "svg",
-  "template",
-  "title",
-  "video",
-])
+/** What a page holds and a reader never sees (QP1). */
+const UNSEEN: ReadonlySet<string> = new Set(UNDRAWN)
 
 type Node = DefaultTreeAdapterTypes.Node
 

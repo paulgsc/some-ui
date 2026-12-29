@@ -1,7 +1,7 @@
 /**
  * A week's readings (RR39, #4153), each a chapter of its published file
  * (RR40). The family: the week before or from `READINGS_FROM`; a page that
- * is there, isn't, or is out of reach, and holds the passage or doesn't; and a passage or a
+ * is there, isn't, is out of reach, or can't be read, and holds the passage or doesn't; and a passage or a
  * chapter too long. `source-page.test.ts` holds how a passage is copied.
  */
 import type { Chapter } from "@rust-rounds/lib/formats/chapter"
@@ -16,8 +16,15 @@ const PAGE = "https://doc.rust-lang.org/reference/types/closure.html"
 
 const page: Pages = (url) => {
   if (url === `${PAGE}?down`) return { kind: "away", why: "it answered 503" }
-  if (url !== PAGE) return { kind: "wrong", why: "it answered 404" }
   const doc = document.implementation.createHTMLDocument()
+  if (url === `${PAGE}?deep`) {
+    // Stands in for some 4,000 nested blocks, which take seconds to build.
+    doc.querySelector = (): never => {
+      throw new RangeError("Maximum call stack size exceeded")
+    }
+    return { kind: "page", doc }
+  }
+  if (url !== PAGE) return { kind: "wrong", why: "it answered 404" }
   doc.body.innerHTML = `<h2 id="modes">Modes</h2><p>The compiler tries each mode.</p><pre>let c = 1;</pre><p>${"word ".repeat(500)}end.</p>`
   return { kind: "page", doc }
 }
@@ -107,14 +114,21 @@ describe("a ticket's readings", () => {
     })
   })
 
-  it("are left out, and hold nothing back, when their source is out of reach", () => {
-    expect(read(ticket({ ...reading, url: `${PAGE}?down` }))).toEqual({
-      readings: undefined,
-      chapters: [],
-      leftOut: [expect.stringMatching(/it answered 503/)],
-      problems: [],
-    })
-  })
+  it.each([
+    ["is out of reach", "down", /it answered 503/],
+    ["is nested past reading", "deep", /it can't be read/],
+  ])(
+    "are left out, and hold nothing back, when their page %s",
+    (_, query, why) => {
+      const { readings, chapters, leftOut, problems } = read(
+        ticket({ ...reading, url: `${PAGE}?${query}` }, reading)
+      )
+      expect(readings).toHaveLength(1)
+      expect(chapters).toHaveLength(1)
+      expect(leftOut).toEqual([expect.stringMatching(why)])
+      expect(problems).toEqual([])
+    }
+  )
 
   it("start with READINGS_FROM: none before it, at least one from it", () => {
     expect(read(ticket(reading), "2027-w01")).toEqual({

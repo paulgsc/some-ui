@@ -143,7 +143,16 @@ export function readingsOf(
       return []
     }
     const { passage: _span, plain: _inTheChapter, ...rest } = reading
-    const built = chapterOf(reading, ticket.id, i + 1, page)
+    let built: ReturnType<typeof chapterOf>
+    try {
+      built = chapterOf(reading, ticket.id, i + 1, page)
+    } catch (error) {
+      // Nor does one whose page can't be read once it is here, as when it is
+      // nested deeper than the stack holds.
+      const why = error instanceof Error ? error.message : String(error)
+      reader.leftOut.push(`${at}: ${reading.url}: it can't be read: ${why}`)
+      return []
+    }
     if (!built.ok) {
       problems.push(`week: ${at}: ${built.why}`)
       return []

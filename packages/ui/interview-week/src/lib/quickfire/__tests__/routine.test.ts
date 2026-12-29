@@ -3,7 +3,7 @@ import { CARRIED_RULES } from "@interview-week/lib/quickfire/carried"
 import { finishQuickfire } from "@interview-week/lib/quickfire/finish"
 import type { Proving } from "@interview-week/lib/quickfire/finish"
 import { offer, PROOFS } from "@interview-week/lib/quickfire/key"
-import { quoteProblem, UNSEEN } from "@interview-week/lib/quickfire/page"
+import { quoteProblem } from "@interview-week/lib/quickfire/page"
 import {
   CARDS_A_SET,
   keyFileName,
@@ -662,6 +662,8 @@ describe("what a page says", () => {
       "<p>Refs <!-- > never --> cause a re-render.</p>",
       "<p>Refs cause a re&#45;render.<p>And no end tag.",
       "<P>Refs <Code>cause</Code> a re-render.</P>",
+      "<object>Refs cause a re-render.</object>",
+      "<svg><text>Refs cause a re-render.</text></svg>",
     ])
       expect(page(odd, REFS)).toBeNull()
     for (const unseen of [
@@ -670,8 +672,29 @@ describe("what a page says", () => {
       "<scr<script></script>ipt>Refs cause a re-render, never.",
       '<p title="Refs cause a re-render.">No.</p>',
       "<template><p>Refs cause a re-render.</p></template>",
-      "<p><svg><title>Refs cause a re-render.</title></svg></p>",
-      ...[...UNSEEN].map((tag) => `<${tag}>${REFS}</${tag}>`),
+      // Written out, not read from the list the code skips.
+      ...["title", "desc", "metadata"].map(
+        (tag) => `<p><svg><${tag}>${REFS}</${tag}></svg></p>`
+      ),
+      ...["annotation", "annotation-xml"].map(
+        (tag) =>
+          `<math><semantics><mi>x</mi><${tag}>${REFS}</${tag}></semantics></math>`
+      ),
+      `<ruby>x<rp>${REFS}</rp></ruby>`,
+      ...[
+        "audio",
+        "canvas",
+        "datalist",
+        "iframe",
+        "meter",
+        "noembed",
+        "noframes",
+        "noscript",
+        "progress",
+        "style",
+        "title",
+        "video",
+      ].map((tag) => `<p><${tag}>${REFS}</${tag}></p>`),
     ])
       expect(page(unseen, REFS)).not.toBeNull()
   })
@@ -710,7 +733,7 @@ describe("one failure", () => {
   const names = ({ files }: Finished): Array<string> =>
     files.map(({ name }) => name)
 
-  it("costs no other subject: a site that is down, a tool that is missing, a set not written", async () => {
+  it("costs no other subject when a set isn't written", async () => {
     const both = await finished(five(), two(), { sets: [next] })
     expect([both.problems, names(both)]).toEqual([
       [],
@@ -720,24 +743,6 @@ describe("one failure", () => {
         "quickfire-set-2027-w02-nextjs.json",
       ],
     ])
-    const down = await finished(five(), two(), {
-      sets: [next],
-      proving: {
-        ...PROVING,
-        page: () => Promise.resolve({ ok: false, why: "it answered 503" }),
-      },
-    })
-    expect(names(down)).toEqual(RUST)
-    expect(down.problems.join("\n")).toContain("2027-w02-nextjs, card 1")
-    const missing = await finished(five(), two(), {
-      sets: [next],
-      proving: {
-        ...PROVING,
-        run: () => Promise.reject(new Error("nothing was run: no rustc")),
-      },
-    })
-    expect(names(missing)).toHaveLength(2)
-    expect(missing.problems.join("\n")).toContain("nothing was run: no rustc")
     const unwritten = await finished(five(), two())
     expect(names(unwritten)).toEqual(RUST)
     expect(unwritten.problems).toEqual(["2027-w02-nextjs: not written"])
@@ -766,6 +771,23 @@ describe("one failure", () => {
       { page: () => Promise.resolve({ ok: true, html: PAGE, at: "" }) },
     ],
     ["its run thrown", "run", { run: () => Promise.reject(new Error("no")) }],
+    [
+      "its run stopped",
+      "run",
+      {
+        run: () =>
+          Promise.resolve({
+            run: {
+              outcome: "stopped",
+              toolchain: "1.100.1",
+              compileStderr: "",
+              why: "time",
+              stdout: "",
+              stderr: "",
+            },
+          }),
+      },
+    ],
   ]
   const cases = SUBJECTS.flatMap((subject) =>
     FAILS.filter(
