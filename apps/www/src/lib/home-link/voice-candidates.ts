@@ -18,6 +18,7 @@ import { jobVoiceAudio, phoneJobs } from "@/lib/jobs"
 import { leetypeTakesDesk } from "@/lib/leetype-takes"
 import { lensTakesDesk } from "@/lib/lens-takes"
 import { libraryTakesDesk } from "@/lib/library-takes"
+import { quickfireDesk } from "@/lib/quickfire"
 import { reflectionAudio } from "@/lib/reflection-voice"
 import {
   waitsOnHome,
@@ -40,6 +41,7 @@ import {
   dayNote,
   gameNote,
   hunchNote,
+  quickfireNote,
   ideaNote,
   jobsNotes,
   leetypeNote,
@@ -257,6 +259,11 @@ function listed(
     audio: (): Promise<Blob | null> => hunchTakesDesk.audio(take.id),
     away: take.onHome === true,
   }))
+  const quickfire = quickfireDesk.kept().map((take) => ({
+    note: quickfireNote(take),
+    audio: (): Promise<Blob | null> => quickfireDesk.audio(take.id),
+    away: take.onHome === true,
+  }))
   const days = dayTakesDesk.kept().map((take) => ({
     note: dayNote(take),
     audio: (): Promise<Blob | null> => dayTakesDesk.audio(take.id),
@@ -339,6 +346,7 @@ function listed(
     ...sounds,
     ...lens,
     ...hunches,
+    ...quickfire,
     ...days,
     ...leetype,
     ...rust,

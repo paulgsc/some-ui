@@ -47,6 +47,7 @@ import {
   useLaneView,
 } from "@/lib/home-link/lanes"
 import { practiceLane } from "@/lib/home-link/practice"
+import { quickfireLane } from "@/lib/home-link/quickfire"
 import { watchRunning } from "@/lib/home-link/running"
 import { rustRoundsLane } from "@/lib/home-link/rust-rounds"
 import { useVoiceHome } from "@/lib/home-link/voice"
@@ -248,6 +249,7 @@ export const HomeLanes = (): JSX.Element => {
       <LaneWatch lane={rustRoundsLane} />
       <LaneWatch lane={appEventsLane} />
       <LaneWatch lane={clockLane} />
+      <LaneWatch lane={quickfireLane} />
       <VoiceWatch />
       {aph === null ? null : <LaneWatch key={aph.id} lane={aph} />}
     </>

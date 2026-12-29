@@ -1,6 +1,6 @@
 /**
- * This phone's record of its own study sessions that left it on their own
- * (`device-backend/sessions-left`), as the app reads and writes it. Device
+ * This phone's record of its own study sessions that left it, on their own or
+ * let go by hand (`device-backend/sessions-left`), as the app reads and writes it. Device
  * build only (`build.paths.ts`).
  */
 import { queryClient } from "@/providers/tanstack-query"

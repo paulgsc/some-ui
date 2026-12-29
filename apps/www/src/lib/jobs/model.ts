@@ -53,7 +53,13 @@ import { isYours, standingOutcomes } from "./course"
 import type { NoticeAction, NoticeState } from "./notice"
 import { NO_NOTICE, stepNotice } from "./notice"
 import { DECIDED, decisionOf, isPickStep, openOf, progressOf } from "./standing"
-import { formVoice, named, pickOwner, SCOUT_OWNER } from "./voice-forms"
+import {
+  abandonedVoice,
+  formVoice,
+  named,
+  pickOwner,
+  SCOUT_OWNER,
+} from "./voice-forms"
 
 export type PassReason = (typeof PASS_REASONS)[number]
 export type FrictionChip = (typeof FRICTION)[number]
@@ -65,6 +71,9 @@ export type ShareKind = (typeof SHARE_KINDS)[number]
 /** How `home.refusedFiles` names a file of `kind` that said `says` (`OutgoingFile`). */
 export const refusedFile = (kind: ShareKind, says: string): string =>
   `${kind}@${says}`
+
+/** The most days home keeps with a share; one with more says none. */
+export const UNTOUCHED_MAX = 366
 
 /** The digests no event names that the phone keeps a copy of. */
 export const DIGESTS_KEPT = 30
@@ -104,8 +113,10 @@ export type VoiceNote = {
    */
   setAsideAt?: string
   /**
-   * For a note out of the draft: the event that recorded its form, by what
-   * home is told it belongs to (`<day>:<pick>`, or the scout's id) and when.
+   * What home is told a note no event names belongs to (`<day>:<pick>`, or
+   * the scout's id), and its time: that of the event that recorded its form,
+   * for one out of the draft; or, for any whose form was given up on
+   * (`forms-given-up`), when it was said, so one filed again says the same.
    * It goes home under that, and leaves the form (#2443).
    */
   filed?: { ref: string; at: string }
@@ -250,6 +261,14 @@ export type JobEvent = { id: string; at: string } & (
       /** The log's length when it was made: it covers every event before. */
       through: number
       voice: ReadonlyArray<string>
+      /**
+       * The days whose picks a decisions file said were left untouched, none
+       * among them, for my other phones (#4395): absent where home didn't take
+       * it yet as the file was filed (`UNTOUCHED_EPOCH`), and in one an earlier
+       * build made. Said as it is recorded and never after, since home holds
+       * one event under an id for good.
+       */
+      untouched?: ReadonlyArray<string>
     }
   /** A share's files arrived (filed with home, or confirmed before HF2): they count as sent. */
   | { type: "arrived"; shareId: string }
@@ -368,7 +387,8 @@ export type JobsState = {
    * The days whose picks each share's file said were left untouched, by the
    * share's id, none among them (`untouchedReported`): known by the file, not
    * by the clock, which can move (#4388). The phone's own note, as `carried`
-   * is; a share made before it was kept, or by another phone, has none.
+   * is; a share made before it was kept has none, and one of another phone's
+   * says its own (`daysSaid`).
    */
   untouched: Readonly<Record<string, ReadonlyArray<string>>>
   /**
@@ -461,6 +481,17 @@ export type JobsAction =
    * names stays as it is.
    */
   | { type: "voice-set-aside"; id: string; at: string }
+  /**
+   * On Pacific day `today`, files the notes of forms given up on
+   * (`abandonedVoice`), so they go home and leave the phone (#2443). Only of
+   * a log that has all home holds; `inUse`: the forms open or used
+   * lately (`./form-use`), by owner.
+   */
+  | {
+      type: "forms-given-up"
+      today: string
+      inUse: ReadonlySet<string>
+    }
   /** A note as its entry beside its audio has it, which the record missed. */
   | { type: "voice-as-noted"; note: VoiceNote }
   /**
@@ -855,6 +886,17 @@ export function step(state: JobsState, action: JobsAction): JobsState {
     case "voice-set-aside": {
       const voice = standAside(state, action.id, "set-aside", action.at)
       return voice === state.voice ? state : { ...state, voice }
+    }
+    case "forms-given-up": {
+      const given = abandonedVoice(state, action.today, action.inUse)
+      if (given.size === 0) return state
+      return {
+        ...state,
+        voice: state.voice.map((note) => {
+          const filed = given.get(note.id)
+          return filed === undefined ? note : { ...note, filed }
+        }),
+      }
     }
     case "voice-as-noted": {
       const { note } = action

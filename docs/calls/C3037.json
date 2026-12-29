@@ -1,0 +1,23 @@
+{
+  "id": "C3037",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/topics.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/finish.ts",
+    "some-ui:packages/ui/rust-rounds/ROUTINE.md"
+  ],
+  "chose": "From 2027-w01 one topic of every week is TypeScript's, and the other, where there is room for two, is the first of the rest (a concept due, or a Rust area), never a second TypeScript one. With three tickets already taken by what the owner asked for and pasted, the one place left is TypeScript's. Each topic names its language and `finish` holds its ticket to it, and at least one TypeScript ticket reads some-ui's own TypeScript, so the drill comes from code the owner works on. The twelve areas are what some-ui's code leans on: discriminated unions, late results over newer ones, exhaustive switches, closures over moving state, unknown data at the edge, promise order, structural types, lost async errors, inference, readonly over mutable data, missing and undefined, total tables.",
+  "options": [
+    "one topic in each language every week (chosen)",
+    "all areas in one list, longest untouched first: the twelve new ones would push Rust's out for six weeks",
+    "leave the language to the model: a week of Rust alone again, which the owner has just said isn't what they asked for"
+  ],
+  "gray": "The owner asked for TypeScript and said nothing of the share; they notice it as what each week is about.",
+  "undo": "Record a call that moves this one and change the choice in `chooseTopics`.",
+  "refs": [
+    "#4475",
+    "#4054",
+    "#2231"
+  ]
+}

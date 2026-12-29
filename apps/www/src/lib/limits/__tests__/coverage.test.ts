@@ -72,7 +72,7 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "apps/www/src/lib/study-sessions/let-go.ts#SESSIONS_LET_GO_KEPT":
     "How many finished study sessions let go here the phone remembers, by when each was made, so home's copy doesn't bring them back (C3004): never the record, which home keeps.",
   "apps/www/src/lib/device-backend/sessions-left/index.ts#LEFT_KEPT":
-    "How many study sessions that left the phone for home it remembers by their ids (SOL1), never the record, which home keeps: past it one shows as another phone's.",
+    "How many study sessions that left the phone, for home or let go by hand, it remembers by their ids (SOL1, SLG1), never the record, which home keeps: past it one shows as another phone's.",
   [`${COPY_KEYS}#COPIES.roundPlayed`]:
     "Home's answer over every sitting of Rust Rounds' cards (HS8, #4277), never the record: past it the cards' menu says what this phone can't tell (WORDS.newNotKnown).",
   "apps/www/src/lib/clock/record.ts#WORD_MAX":
@@ -87,6 +87,8 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "apps/www/src/lib/cooking/board.ts#TRAINS_MAX":
     "How many trains the Cooking page draws at once (C1118): nothing is kept or dropped, and a run with more says so on the page.",
   "apps/www/src/lib/snips-desk/index.ts#NOTE_MAX": ONE_ITEM,
+  "apps/www/src/lib/home-link/copy-keys.ts#COPIES.quickfirePicks":
+    "A copy of the picks home holds: the oldest go from the copy, never from home.",
   "packages/ui/topik/src/lib/topik/shop/index.ts#WORDS_MAX":
     "Home's own bound on one hunch's words (server hunch::MAX_WORDS_CHARS): longer words heard are cut to it, as home cuts them, and the field takes no more.",
   "apps/www/src/lib/phone-name/index.ts#NAME_MAX":
@@ -110,7 +112,7 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "apps/www/src/lib/voice-home/model.ts#ASIDE_ANSWERED_MAX":
     "Which set-aside notes home has answered: forgetting one costs one more ask of home, never a mark.",
   "apps/www/src/lib/voice-home/model.ts#ASIDE_OWED_MAX":
-    "Marks owed home that a note was set aside, once the note has left the phone: what it drops is SM3's (#2122), not a record the person keeps.",
+    "Marks owed home that a note was set aside, once the note has left the phone: past it the oldest goes unsaid, on purpose, as no ordinary use was found to reach it (#2122); not a record the person keeps.",
   "packages/ui/soundbites/src/lib/policy.ts#SOUNDBITE_TAKE_MAX_BYTES": ONE_ITEM,
   "apps/www/src/lib/leetype-takes/index.ts#MAX_MS": ONE_ITEM,
   "apps/www/src/lib/idea-takes/index.ts#MAX_MS": ONE_ITEM,
@@ -169,6 +171,8 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "apps/www/src/lib/pull-refresh/model.ts#MAX_PX": TIME,
   "apps/www/src/lib/tenant/transfer-lock/index.ts#LEASE_TTL_MS": TIME,
   "apps/www/src/lib/jobs/course.ts#NO_REPLY_DAYS": TIME,
+  "apps/www/src/lib/jobs/model.ts#UNTOUCHED_MAX":
+    "Home's own bound on the days a decisions file's share names (paulgsc/server#1792): a share of more names none, and the file still says them all. Not a bound on what is kept.",
   "apps/www/src/lib/loc-report/collect.ts#WINDOW_DAYS": TIME,
   "packages/ui/aph/src/lib/model.ts#BACKFILL_DAYS": TIME,
   "packages/ui/topik/src/lib/topik/core/portion/index.ts#DUE_DAYS": TIME,
@@ -186,6 +190,7 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "apps/www/src/lib/jobs/runtime.ts#DRAFT_NOT_KEPT": NOT_A_BOUND,
   "apps/www/src/lib/jobs/runtime.ts#NOT_KEPT": NOT_A_BOUND,
   "apps/www/src/lib/home-link/kept-model.ts#INITIAL_KEPT": NOT_A_BOUND,
+  "apps/www/src/lib/home-link/write-order.ts#MOST_KEPT": NOT_A_BOUND,
   "packages/ui/game-week/src/lib/bite.ts#MAX_OFFSET_MS":
     "The clock offset a bite carries home, within what home takes: a range on one field, not a bound on what is kept.",
   "apps/www/src/lib/studio-index/words.ts#FEED_KEPT": NOT_A_BOUND,

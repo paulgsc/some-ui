@@ -86,7 +86,7 @@ export const BurnInsPreview: ComponentType<BurnInsPreviewProps> =
     : Nothing
 
 /**
- * The page an authorship mark's end card names (`/authorship`): the mark's
+ * The page an older video's end card names (`/authorship`): the mark's
  * key and one video's record, read from its link; nothing where the build
  * has no web surface.
  */

@@ -16,11 +16,13 @@
  *
  * One slot: pasting another tree replaces it. It is read back through
  * `intakeTree`, both audits and all, so the choices a learner meets are only
- * ever a `checked` intake's (MK4), and every failure is silent: losing it
- * costs a paste. Its resume point (canon Rem. 4.13) is kept in the tree's own
- * document, so it lasts exactly as long as its lesson and goes when the slot
- * is replaced. The phone plays scene trees only (docs/makjang/README.md), so
- * a conversation lesson a build before that left here reads as nothing.
+ * ever a `checked` intake's (MK4). Losing it costs a paste, so no failure
+ * stops the lesson: a tree or a place this device won't hold is told by the
+ * app's shell (`reportNotKept`, #2122), and plays on. Its resume point
+ * (canon Rem. 4.13) is kept in the tree's own document, so it lasts exactly
+ * as long as its lesson and goes when the slot is replaced. The phone plays
+ * scene trees only (docs/makjang/README.md), so a conversation lesson a
+ * build before that left here reads as nothing.
  */
 
 import type { KeyedStorage, Salvaged } from "@some-ui/core-utils"
@@ -32,6 +34,7 @@ import {
   sessionStorageOrNull,
   writeText,
 } from "@some-ui/core-utils"
+import { reportNotKept } from "@some-ui/intent-kit"
 import type { DramaLesson } from "@topik/lib/topik/core/drama"
 import type { DramaPointStore } from "@topik/lib/topik/core/drama-runtime"
 import { intakeTree } from "@topik/lib/topik/generation/tree-intake"
@@ -99,9 +102,11 @@ export function createPastedLessonStore(
   // The point written last this visit; it goes with whatever slot it was in.
   let latest: { lessonId: string; point: unknown } | null = null
 
-  const write = (value: string): void => {
+  /** Puts `value` in the slot; false when this device wouldn't take it. */
+  const write = (value: string): boolean => {
     latest = null
-    if (storage === null || writeText(storage, PASTED_LESSON_KEY, value)) return
+    if (storage === null) return false
+    if (writeText(storage, PASTED_LESSON_KEY, value)) return true
     // Quota, privacy mode: the lesson plays from memory for this visit.
     // Whatever the slot held before is removed, not left standing: a reload
     // would otherwise bring back the lesson this one replaced. Removing needs
@@ -109,6 +114,7 @@ export function createPastedLessonStore(
     // a reload in this tab brings back until the tab closes (session storage);
     // the new lesson still plays from memory now.
     removeRecord(storage, PASTED_LESSON_KEY)
+    return false
   }
 
   const read = (): TreeDocument | null =>
@@ -116,7 +122,9 @@ export function createPastedLessonStore(
 
   return {
     getTree: (): DramaLesson | null => treeOfDocument(read()),
-    setTree: (lesson): void => write(serializePastedTree(lesson)),
+    setTree: (lesson): void => {
+      if (!write(serializePastedTree(lesson))) reportNotKept("scene")
+    },
     points: {
       get: (lessonId): unknown => {
         if (latest?.lessonId === lessonId) return latest.point
@@ -132,15 +140,12 @@ export function createPastedLessonStore(
         const held = read()
         if (held === null || treeIdOf(held.tree) !== lessonId) return
         // Refused, the point lasts this visit, in `latest`.
-        writeText(
-          storage,
-          PASTED_LESSON_KEY,
-          JSON.stringify({ ...held, point })
-        )
+        const next = JSON.stringify({ ...held, point })
+        if (!writeText(storage, PASTED_LESSON_KEY, next)) reportNotKept("drama")
       },
     },
     // An empty value is "nothing held", as a removed one is.
-    clear: (): void => write(""),
+    clear: (): void => void write(""),
   }
 }
 

@@ -72,6 +72,8 @@ export type HomeRequest = {
   body?: unknown
   /** Sent as `If-None-Match`. */
   ifNoneMatch?: string
+  /** Sent as `X-Write-Order`: this write's place among the phone's own (WRO1, `lib/home-link/write-order`). */
+  writeOrder?: number
   /**
    * Sent as `Range: bytes=start-end`: the answer's body is those bytes as
    * base64, read as the plugin's `blob`, so a large file comes a part at a
@@ -138,7 +140,7 @@ const PORT: ForeignPort = {
 }
 
 export async function homeRequest(call: HomeRequest): Promise<HomeAnswer> {
-  const { method, url, token, body, ifNoneMatch, range } = call
+  const { method, url, token, body, ifNoneMatch, writeOrder, range } = call
   if (token !== undefined && new URL(url).protocol !== "https:") {
     throw new InsecureHomeError()
   }
@@ -149,6 +151,7 @@ export async function homeRequest(call: HomeRequest): Promise<HomeAnswer> {
     headers["Content-Type"] = bytes?.contentType ?? "application/json"
   }
   if (ifNoneMatch !== undefined) headers["If-None-Match"] = ifNoneMatch
+  if (writeOrder !== undefined) headers["X-Write-Order"] = String(writeOrder)
   if (range !== undefined && range !== "whole") {
     headers.Range = `bytes=${String(range.start)}-${String(range.end)}`
   }

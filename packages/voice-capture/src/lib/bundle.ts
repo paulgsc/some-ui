@@ -987,6 +987,8 @@ export function bundleMachine<K extends BundleKind>(
       case "blocked":
       case "failed":
       case "full": {
+        // Held, so the app's notice says it (VC6), and this card nothing.
+        if (ended.held === true) return same(withMode(state, item, null))
         // A card that has its take keeps it; the pattern says how this one ended.
         if (currentTake(state, item) !== null) return same(state)
         return same(

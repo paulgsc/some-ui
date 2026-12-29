@@ -1,7 +1,7 @@
 /**
  * The public site's one script (PAGES, #3401; C1055): the authorship record
- * every published video's end card links to (STUDIO ST16), drawn from the
- * record its link carries (`?r`, `@some-ui/burn-ins`' `recordLink`) and
+ * an older video's end card links to (STUDIO ST16), drawn from the
+ * record its link carries (`?r`, `@some-ui/burn-ins`' `recordCode`) and
  * nothing else. No router, no app and no storage around it; the page keeps
  * nothing. Its template is landing/authorship.html.
  */

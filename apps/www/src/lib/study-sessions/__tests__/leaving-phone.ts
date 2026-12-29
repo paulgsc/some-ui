@@ -341,7 +341,8 @@ export class TestPhone {
 
   /**
    * "Let it go" of a session shown here (`home-link/study-let-go`), once home
-   * holds it; false where the list doesn't offer it, or the phone won't.
+   * holds it, noted in the database as its row goes (SLG1); false where the
+   * list doesn't offer it.
    */
   letGo(name: string): boolean {
     const row = this.own.find((s) => s.name === name)
@@ -355,8 +356,22 @@ export class TestPhone {
       noteLetGo(this.storage, [one])
       return true
     }
-    if (!noteLetGo(this.storage, [row])) return false
     this.own = this.own.filter((s) => s !== row)
+    this.left = [
+      ...this.left.filter(({ id }) => id !== row.id),
+      {
+        id: row.id,
+        homeId: row.id,
+        createdAt: row.createdAt,
+        completedAt: row.completedAt ?? null,
+        updatedAt: row.updatedAt,
+        pairing: "",
+        scope: null,
+        listed: false,
+        letGo: true,
+      },
+    ]
+    noteLetGo(this.storage, [row])
     this.forget([row.id])
     return true
   }
