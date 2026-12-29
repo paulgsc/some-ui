@@ -31,7 +31,7 @@ import type { CodeHeads, MailboxFile } from "@rust-rounds/lib/monday/bundle"
 import { briefWeeks, newerRevisions } from "@rust-rounds/lib/monday/bundle"
 import type { Finished, WhatIfRun } from "@rust-rounds/lib/monday/finish"
 import { checkBuilt, ticketOf } from "@rust-rounds/lib/monday/finish"
-import { holdsTypeScript } from "@rust-rounds/lib/monday/home-takes"
+import type { MayHold } from "@rust-rounds/lib/monday/home-takes"
 import type { Pages, Reader } from "@rust-rounds/lib/monday/reader"
 import { NO_PAGES } from "@rust-rounds/lib/monday/reader"
 import type { FoldValues } from "@rust-rounds/lib/monday/values"
@@ -157,7 +157,7 @@ export function fold({
   runs,
   tried = {},
   heads,
-  homeTakesTypeScript = false,
+  typescript,
   read,
   page = NO_PAGES,
 }: {
@@ -171,8 +171,8 @@ export function fold({
   readonly tried?: Readonly<Record<string, WhatIfRun>>
   /** Each repository's commit, from the clones given (RR32); none given, none read. */
   readonly heads: CodeHeads
-  /** Whether home takes a TypeScript program (`./home-takes`); not said, it doesn't. */
-  readonly homeTakesTypeScript?: boolean
+  /** Whether the week it folds into may hold TypeScript (`weekMayHold`). */
+  readonly typescript: MayHold
   readonly read: ReadFile
   /** The pages the new tickets' readings are copied from (RR39). */
   readonly page?: Pages
@@ -188,7 +188,7 @@ export function fold({
       ticket,
       values.week,
       heads,
-      holdsTypeScript(values.week, homeTakesTypeScript),
+      typescript,
       tried,
       runs,
       read,

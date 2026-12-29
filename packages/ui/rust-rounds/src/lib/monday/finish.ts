@@ -13,7 +13,7 @@
  *   forks, options, programs, the owner's transcripts and the silences'
  *   counts), and next week's id, dates, references, rubric and family;
  * - **the chart and the role line**, both the decay record's (RR19, #2695,
- *   `@rust-rounds/lib/decay`), read over every week the mailbox holds an
+ *   `@some-ui/video-render/decay`), read over every week the mailbox holds an
  *   essay for and this one; the essay pins its template's voices version,
  *   which draws everything the versions before it do (C841);
  * - a seed ticket's source, as a sentence at the end of its spec (#2685);
@@ -39,8 +39,6 @@
  * (`questionFit`) while the routine can still shorten their words, every topic and seed covered by a ticket, and each
  * topic's concept named as the area table names it.
  */
-import type { Judged } from "@rust-rounds/lib/decay"
-import { chartOf, recordOf, roleAt } from "@rust-rounds/lib/decay"
 import type { ReadingsFile } from "@rust-rounds/lib/formats/chapter"
 import { readingsFile } from "@rust-rounds/lib/formats/chapter"
 import {
@@ -60,7 +58,6 @@ import type {
 import {
   ACADEMY_ON_CODE_FROM,
   REAL_CODE_FROM,
-  TYPESCRIPT_FROM,
 } from "@rust-rounds/lib/formats/week-id"
 import type {
   Bundle,
@@ -70,6 +67,7 @@ import type {
   History,
 } from "@rust-rounds/lib/monday/bundle"
 import { judgedOf, judgedWeek } from "@rust-rounds/lib/monday/bundle"
+import type { MayHold } from "@rust-rounds/lib/monday/home-takes"
 import type { Pages, Reader } from "@rust-rounds/lib/monday/reader"
 import { NO_PAGES, readingsOf } from "@rust-rounds/lib/monday/reader"
 import { AREAS, referencesOf } from "@rust-rounds/lib/monday/topics"
@@ -117,6 +115,8 @@ import {
   pointsFit,
   questionFit,
 } from "@some-ui/video-render"
+import type { Judged } from "@some-ui/video-render/decay"
+import { chartOf, recordOf, roleAt } from "@some-ui/video-render/decay"
 
 /**
  * A deep dive is said in 2 to 5 minutes (owner, 2026-11-07), held as words at
@@ -818,6 +818,36 @@ const NOT_PROVED: TypeScriptRun = {
   stderr: "",
 }
 
+/** Whether next week holds TypeScript, as `prepare` settled it. */
+export const heldBy = (next: Bundle["next"]): MayHold =>
+  next === null || next.typescript
+    ? { may: true }
+    : { may: false, why: next.noTypeScript ?? "prepare says why" }
+
+/** Whether any of `tickets`' programs, a starter's too, is TypeScript. */
+export const anyTypeScript = (
+  tickets: Parameters<typeof programsOf>[0]
+): boolean =>
+  programsOf(tickets).some(({ language }) => language === "typescript")
+
+/**
+ * Each ticket in TypeScript, a starter's too, that a week may not hold, and
+ * why. Asked before any program is run: a machine that can't prove one would
+ * only say that nothing was run.
+ */
+export const typeScriptTooEarly = (
+  tickets: Parameters<typeof programsOf>[0],
+  held: MayHold
+): Array<string> =>
+  held.may
+    ? []
+    : tickets
+        .filter((ticket) => anyTypeScript([ticket]))
+        .map(
+          ({ id }) =>
+            `week: ${id}: this week can't hold TypeScript (${held.why}); write it in Rust`
+        )
+
 /**
  * A ticket as the week holds it, from its values (RR32, RR38): its real
  * code read at the commits given, its academy built (`academyOf`), its
@@ -828,8 +858,8 @@ export function ticketOf(
   values: WeekTicketValues,
   week: string,
   heads: CodeHeads | null,
-  /** Whether the week holds TypeScript (`holdsTypeScript`). */
-  typescript: boolean,
+  /** Whether the week holds TypeScript (`weekMayHold`). */
+  typescript: MayHold,
   tried: Readonly<Record<string, WhatIfRun>>,
   runs: Readonly<Record<string, ProgramRun>>,
   read: ReadFile,
@@ -846,13 +876,7 @@ export function ticketOf(
   const readings = readingsOf(values, week, reader, problems)
   const code = codeOf(values, heads, read, problems)
   const academy = academyOf(values, week, heads, tried, read, problems)
-  if (
-    !typescript &&
-    programsOf([values]).some(({ language }) => language === "typescript")
-  )
-    problems.push(
-      `week: ${values.id}: TypeScript programs wait for ${TYPESCRIPT_FROM}, and for a home that takes them (prepare says); write it in Rust`
-    )
+  problems.push(...typeScriptTooEarly([values], typescript))
   const built = {
     academy,
     ...(code === undefined ? {} : { code }),
@@ -1047,7 +1071,7 @@ function buildWeek(
         values,
         next.id,
         next.code,
-        next.typescript,
+        heldBy(next),
         tried,
         runs,
         read,

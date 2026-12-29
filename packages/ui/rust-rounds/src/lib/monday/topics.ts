@@ -11,7 +11,7 @@
  *    ticket (the owner's answer on #2685); foci and seeds together at most
  *    `SEEDS_MOST`.
  * 2. **What the decay record marks due** (RR19, #2695,
- *    `@rust-rounds/lib/decay`): concepts that decayed, may have faded, or are
+ *    `@some-ui/video-render/decay`): concepts that decayed, may have faded, or are
  *    met and not yet known, each past its Leitner recheck, in its order.
  * 3. **The references' areas** (`AREAS`): the area no week touched longest
  *    ago first, one never touched before any, ties in the table's order.
@@ -24,10 +24,10 @@
  * A topic is a concept id: next week's tickets must name each one in their
  * `concepts`, so the decay record later counts it under the same row.
  */
-import type { DueConcept } from "@rust-rounds/lib/decay"
 import type { Reference, Week } from "@rust-rounds/lib/formats/week"
 import { languageOf, ReferenceSchema } from "@rust-rounds/lib/formats/week"
 import type { Language } from "@some-ui/program-proof"
+import type { DueConcept } from "@some-ui/video-render/decay"
 
 /** An area of a reference a ticket can press on: a concept, by its stable id. */
 export type Area = {
@@ -301,7 +301,7 @@ export function chooseTopics({
   seeds,
   due,
 }: {
-  /** Whether the week the topics are for holds TypeScript (`holdsTypeScript`). */
+  /** Whether the week the topics are for holds TypeScript (`weekMayHold`). */
   readonly typescript: boolean
   /** Every week the mailbox holds, ended or not. */
   readonly weeks: ReadonlyArray<Week>

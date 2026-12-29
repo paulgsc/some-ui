@@ -171,6 +171,8 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "apps/www/src/lib/pull-refresh/model.ts#MAX_PX": TIME,
   "apps/www/src/lib/tenant/transfer-lock/index.ts#LEASE_TTL_MS": TIME,
   "apps/www/src/lib/jobs/course.ts#NO_REPLY_DAYS": TIME,
+  "apps/www/src/lib/jobs/model.ts#UNTOUCHED_MAX":
+    "Home's own bound on the days a decisions file's share names (paulgsc/server#1792): a share of more names none, and the file still says them all. Not a bound on what is kept.",
   "apps/www/src/lib/loc-report/collect.ts#WINDOW_DAYS": TIME,
   "packages/ui/aph/src/lib/model.ts#BACKFILL_DAYS": TIME,
   "packages/ui/topik/src/lib/topik/core/portion/index.ts#DUE_DAYS": TIME,
