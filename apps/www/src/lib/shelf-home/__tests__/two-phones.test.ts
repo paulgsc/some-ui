@@ -819,6 +819,123 @@ describe("SHF1: the app killed, the page's storage put back as it was last saved
     expect(await again.sees()).toEqual(["cafe"])
   })
 
+  it("never removes a newer keep of the other phone's, killed at any write of home's answer", async () => {
+    const waited = new Set<boolean>()
+    for (let writes = 0; writes < 5; writes += 1) {
+      const said = `killed after ${String(writes)}`
+      home = await open()
+      const [a, b] = [await phone("a"), await phone("b")]
+      await a.shelf.keep("cafe", "{}")
+      await settle(a, b)
+      await a.removes("cafe")
+      const start = saved(a)
+      const kill = killedAfter(a, writes)
+      await a.drain().catch(() => undefined)
+      kill.end()
+      const isAsked = (await onHome()).length === 0
+      if (isAsked) {
+        await b.read()
+        await b.shelf.keep("cafe", "{}")
+        await b.drain()
+      }
+      const again = await start()
+      await again.sees()
+      waited.add(isAsked && again.waiting() === 1)
+      await settle(again, b)
+      expect(await onHome(), said).toEqual(isAsked ? ["cafe {}"] : [])
+      expect(await again.sees(), said).toEqual(isAsked ? ["cafe"] : [])
+      expect(again.waiting(), said).toBe(0)
+    }
+    // Home had answered, and the phone never noted it, at one of them.
+    expect(waited).toEqual(new Set([true, false]))
+  })
+
+  it("asks again for the very copy it asked for, where home never heard", async () => {
+    const a = await phone("a")
+    await a.shelf.keep("cafe", "{}")
+    await settle(a)
+    await a.removes("cafe")
+    const { run } = home.context.db
+    home.context.db.run = (): ReturnType<typeof run> =>
+      Promise.reject(new Error("home failed"))
+    await a.drain()
+    home.context.db.run = run
+    expect(a.waiting()).toBe(1)
+    await a.drain()
+    expect(await onHome()).toEqual([])
+    expect(a.waiting()).toBe(0)
+  })
+
+  it("leaves one kept again whole everywhere, or gone everywhere, killed at any write of that keep", async () => {
+    for (let writes = 0; writes < 6; writes += 1) {
+      const said = `killed after ${String(writes)}`
+      home = await open()
+      const a = await phone("a")
+      await a.shelf.keep("cafe", "{}")
+      await settle(a)
+      await a.removes("cafe")
+      const start = saved(a)
+      const kill = killedAfter(a, writes)
+      const isKept = await a.shelf.keep("cafe", "{}").then(
+        () => true,
+        () => false
+      )
+      kill.end()
+      const again = await start()
+      await settle(again)
+      await settle(again)
+      const there = await onHome()
+      expect(await again.sees(), said).toEqual(there.length > 0 ? ["cafe"] : [])
+      if (isKept) expect(there, said).toEqual(["cafe {}"])
+    }
+  })
+
+  it("keeps one kept again while the page had no room to say it was removed", async () => {
+    const a = await phone("a")
+    await a.shelf.keep("cafe", "{}")
+    await settle(a)
+    const start = saved(a)
+    await a.removes("cafe")
+    const full = await start()
+    const { setItem } = full.storage
+    full.storage.setItem = (): void => {
+      throw new Error("quota")
+    }
+    await full.read()
+    expect(await full.sees()).toEqual(["cafe"])
+    await full.shelf.keep("cafe", "{}")
+    full.storage.setItem = setItem
+    // Room again: it goes home, and is cached here.
+    await settle(full)
+    expect(await full.rows()).toEqual([])
+    const again = await phone("a", full)
+    await settle(again)
+    await settle(again)
+    expect(await onHome()).toEqual(["cafe {}"])
+    expect(await again.sees()).toEqual(["cafe"])
+  })
+
+  it("brings back nothing home answered for as another of its name couldn't be removed", async () => {
+    const a = await phone("a")
+    await a.shelf.keep("cafe", '{"v":1}')
+    await settle(a)
+    await a.removes("cafe")
+    await a.shelf.keep("cafe", '{"v":2}')
+    const { db } = a.backend.context
+    const { transaction } = db
+    // The removal waits its turn behind home's answer, and then fails.
+    db.transaction = async (): Promise<never> => {
+      db.transaction = transaction
+      await a.drain()
+      throw new Error("no store")
+    }
+    await expect(a.removes("cafe")).rejects.toThrow("no store")
+    expect(a.waiting()).toBe(0)
+    expect(await a.sees()).toEqual(["cafe"])
+    await settle(a)
+    expect(await onHome()).toEqual(['cafe {"v":2}'])
+  })
+
   it("keeps one kept again since it was removed", async () => {
     const a = await phone("a")
     await a.shelf.keep("cafe", "{}")

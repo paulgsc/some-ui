@@ -10,7 +10,8 @@
  *
  * **Only what was removed goes.** A removal names the bytes the shelf showed
  * (`hashes`), and home's list is read just before: something else the other
- * phone kept under the same name stays.
+ * phone kept under the same name stays, and so do those bytes kept again
+ * since home was asked for them and its answer never came.
  *
  * Once home has answered for it, the entry stays with nothing waiting
  * (`hashes` empty), naming home's copies it was removed from by when each was
@@ -40,6 +41,7 @@ import type { ShelfItem } from "@some-ui/shared"
 
 import type { RemovedItem } from "@/lib/device-backend/shelf-removed"
 import {
+  askingFor,
   forgetItemsRemoved,
   itemsRemoved,
   takeOverRemoved,
@@ -158,15 +160,35 @@ export function noteRemoved(
   })
 }
 
-/** Puts the removal of a key back as it `was`: the phone couldn't remove the item. */
-export function putBack(storage: Store, was: Removal): void {
-  put(storage, was)
+/**
+ * Takes back what `noteRemoved` added to `was` for `item`, which the phone
+ * couldn't remove: from the record as it is now, since home can have answered
+ * for another of its name meanwhile.
+ */
+export function takeBack(
+  storage: Store,
+  was: Removal,
+  { key, contentHash, savedAt }: ShelfItem
+): void {
+  const now = removalOf(storage, was.pairing, key)
+  put(storage, {
+    ...now,
+    hashes: now.hashes.filter(
+      (h) => h !== contentHash || was.hashes.includes(h)
+    ),
+    seen: now.seen.filter((at) => at !== savedAt || was.seen.includes(at)),
+  })
 }
 
 /** The database's word on what waits. */
 export type RemovalNotes = {
   /** Puts the page's copy right, once in the app's life. Throws where the store can't be read. */
   readonly recall: () => Promise<void>
+  /** Home is about to be asked for its copy kept at `savedAt`; false where that is a keep since (`askingFor`). */
+  readonly asking: (
+    item: Omit<RemovedItem, "seenAt">,
+    savedAt: string
+  ) => Promise<boolean>
   /** `hashes` of `key` no longer wait. */
   readonly settled: (
     pairing: string,
@@ -208,6 +230,7 @@ export function removalNotes(
         recalled = null
         throw error
       })),
+    asking: async (item, savedAt) => askingFor(await db(), item, savedAt),
     settled: async (pairing, key, hashes) =>
       forgetItemsRemoved(await db(), pairing, key, hashes),
   }
@@ -256,9 +279,10 @@ export async function noteKept(
   pairing: string,
   { key, contentHash }: ShelfItem
 ): Promise<void> {
-  if (!removalOf(storage, pairing, key).hashes.includes(contentHash)) return
+  // Whatever the page's copy says: it can lack one it had no room for.
   await notes.settled(pairing, key, [contentHash])
-  without(storage, pairing, key, [contentHash])
+  if (removalOf(storage, pairing, key).hashes.includes(contentHash))
+    without(storage, pairing, key, [contentHash])
 }
 
 /** Takes `hashes` out of what waits of `key`, as it is now; `seen`, home's copy they were removed from. */
@@ -323,6 +347,12 @@ export async function sendRemovals(
       without(storage, pairing, key, removal.hashes)
       continue
     }
+    const { contentHash, savedAt } = there
+    if (!(await notes.asking({ pairing, key, contentHash }, savedAt))) {
+      await notes.settled(pairing, key, [contentHash])
+      without(storage, pairing, key, [contentHash])
+      continue
+    }
     const answer = await answered(report, () =>
       send("DELETE", `/shelf/topik/${encodeURIComponent(removal.key)}`)
     )
@@ -332,7 +362,7 @@ export async function sendRemovals(
       continue
     }
     // What was removed while home answered still waits.
-    await notes.settled(pairing, key, [there.contentHash])
-    without(storage, pairing, key, [there.contentHash], [there.savedAt])
+    await notes.settled(pairing, key, [contentHash])
+    without(storage, pairing, key, [contentHash], [savedAt])
   }
 }

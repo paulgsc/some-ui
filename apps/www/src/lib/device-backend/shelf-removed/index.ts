@@ -7,7 +7,7 @@
  * starts, since a kill can put it back as it was a moment before.
  */
 import type { SqlDriver } from "@/lib/device-backend/sql"
-import { text, textOrNull } from "@/lib/device-backend/sql"
+import { one, text, textOrNull } from "@/lib/device-backend/sql"
 
 /** One removal waiting for home. */
 export type RemovedItem = {
@@ -82,6 +82,34 @@ export async function takeOverRemoved(
   await db.transaction(async () => {
     await db.run(INSERT, [...TAKEN_OVER, null])
     for (const item of items) await insert(db, item)
+  })
+}
+
+/**
+ * Notes that home is about to be asked to remove its copy kept at `savedAt`,
+ * and says whether to: false where it was asked for another before, whose
+ * answer never came. Home did remove that one, and this is a keep since.
+ */
+export async function askingFor(
+  db: SqlDriver,
+  { pairing, key, contentHash }: Omit<RemovedItem, "seenAt">,
+  savedAt: string
+): Promise<boolean> {
+  const at = [pairing, key, contentHash]
+  const IS_IT = "WHERE pairing = ? AND key = ? AND content_hash = ?"
+  return db.transaction(async () => {
+    const row = await one(
+      db,
+      `SELECT asked_at FROM device_shelf_removed ${IS_IT}`,
+      at
+    )
+    const asked = row === null ? null : textOrNull(row, "asked_at")
+    if (asked !== null) return asked === savedAt
+    await db.run(`UPDATE device_shelf_removed SET asked_at = ? ${IS_IT}`, [
+      savedAt,
+      ...at,
+    ])
+    return true
   })
 }
 

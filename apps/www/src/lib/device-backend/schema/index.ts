@@ -231,6 +231,7 @@ const MIGRATIONS: ReadonlyArray<string> = [
       key          TEXT NOT NULL,
       content_hash TEXT NOT NULL,
       seen_at      TEXT,
+      asked_at     TEXT,
       PRIMARY KEY (pairing, key, content_hash)
   );
   `,
