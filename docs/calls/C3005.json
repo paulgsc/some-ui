@@ -1,0 +1,26 @@
+{
+  "id": "C3005",
+  "made": "2026-12-28",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/study-sessions/leave.ts",
+    "some-ui:apps/www/src/lib/device-backend/sessions-left/index.ts",
+    "some-ui:apps/www/src/lib/home-link/kinds.ts"
+  ],
+  "chose": "How C2922 reads for study sessions (HS8, #4363). A finished study session leaves the phone on its own once home's list, read for the study screens under the pairing the phone has now, has it with everything it carries, as the phone had sent it before that list was asked for, and has had it so for a day, which gives its hourly second copy time to take it. The newest twenty finished stay whole as the phone's own, beside the newest twenty of home's (C2940), and so do every unfinished one, today's, one whose page is open or was in the last half hour and one whose last save failed. One that left still shows in the list as before, under this phone's name for it, and opens from home. What is noted around it (its stop, its quick answers) goes as that of any session no longer here does, past the newest fifty once home holds it, and shows, and is exported, from home (#4281, C3016). What home has had longer may all go at the first read after this build. The phone notes each that left, by its id here and at home, in the write that removes it, the newest 5,000. So a phone signed out, paired with another home, or whose copy of home's was lost, says that some aren't listed, and so does the export; they show again once the home that has them answers. The clear in Settings still takes the finished sessions kept on this phone off its list, as C2841 has it, though not those that already left; Let it go takes off either. A home put back from a backup older than a session that left has lost it, and the phone can't send it again, since only a line of it is here: home's second copy, where it was made in that day, is what has it then. The phone's newest twenty are still here, though it doesn't offer those of its own accord either (C2841): it can't tell one deleted there from one lost, so of one that left and home no longer lists it says nothing.",
+  "options": [
+    "The newest twenty stay as the phone's own, older ones leave as home's list is read (chosen)",
+    "Every session home holds leaves, the newest too: a phone too full for its copy of home's would then show none away from home",
+    "The moment home lists it: home losing its last hour would then lose it for good",
+    "Each asked of home once more as it leaves, a request a session, where the list just read has all of each",
+    "Keep the whole of what left until a second read, days later, still lists it"
+  ],
+  "gray": "The owner said what home has isn't kept on the phone, with a few slots that cycle; not what a list shows of what left, nor what a phone signed out says of it.",
+  "undo": "Record a call that moves this one, and drop `leaves` from the sessions' copy in lib/study-sessions/home: nothing more leaves, and what left still shows from home.",
+  "refs": [
+    "#4363",
+    "#4277",
+    "#4281",
+    "#4465"
+  ]
+}

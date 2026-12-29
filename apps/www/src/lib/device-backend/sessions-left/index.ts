@@ -1,0 +1,153 @@
+/**
+ * Which of this phone's own study sessions left it on their own once home
+ * held them (`lib/study-sessions/leave`, SOL1, #4363): by this phone's id and
+ * home's, when each was made and last moved here, and the home that has it.
+ * Written in the transaction that removes the row, so there is never a moment
+ * the phone knows a session by neither, wherever the app is closed. The
+ * session itself shows from the phone's copy of home's (`lib/study-sessions/home`).
+ */
+import { DEVICE_SUBJECT } from "@/lib/device-backend/common"
+import type { SqlDriver, SqlRow } from "@/lib/device-backend/sql"
+import { num, text, textOrNull } from "@/lib/device-backend/sql"
+
+/**
+ * How many are remembered, the newest made: about 1 MB, some years of them.
+ * One past them shows as another phone's would.
+ */
+const LEFT_KEPT = 5000
+
+/** The home a session left for: the pairing, and home's address and account where it named one (MP1). */
+export type LeftFor = {
+  readonly pairing: string
+  readonly scope: string | null
+}
+
+export type LeftSession = LeftFor & {
+  /** This phone's id for it, by which its reflections and stops name it. */
+  readonly id: string
+  /** Home's id for it, to read it by: the copy it left on, or the one home last listed it under. */
+  readonly homeId: string
+  readonly createdAt: string
+  /** When it finished: with `createdAt`, it is how home's copy is told (`lib/study-sessions/keys`). */
+  readonly completedAt: string | null
+  /** When it last moved here. */
+  readonly updatedAt: string
+  /** Whether that home had it when its list was last read. */
+  readonly listed: boolean
+}
+
+export type Leaving = Pick<
+  LeftSession,
+  "id" | "homeId" | "createdAt" | "completedAt" | "updatedAt"
+>
+
+const leftOf = (row: SqlRow): LeftSession => ({
+  id: text(row, "id"),
+  homeId: text(row, "home_id"),
+  createdAt: text(row, "created_at"),
+  completedAt: textOrNull(row, "completed_at"),
+  updatedAt: text(row, "updated_at"),
+  pairing: text(row, "pairing"),
+  scope: textOrNull(row, "scope"),
+  listed: num(row, "listed") === 1,
+})
+
+/** Every one that left and wasn't let go by hand since, the newest made first. */
+export async function everyLeft(
+  db: SqlDriver
+): Promise<ReadonlyArray<LeftSession>> {
+  const rows = await db.all(
+    "SELECT id, home_id, created_at, completed_at, updated_at, pairing, scope, listed FROM device_session_left ORDER BY created_at DESC, id"
+  )
+  return rows.map(leftOf)
+}
+
+/**
+ * Removes each of `leaving` that is still exactly as it was, by `id` and
+ * `updatedAt`, and notes that it left for `home`, all in one transaction.
+ * Returns the ids that went.
+ */
+export async function leaveUnchanged(
+  db: SqlDriver,
+  leaving: ReadonlyArray<Leaving>,
+  { pairing, scope }: LeftFor
+): Promise<ReadonlyArray<string>> {
+  return db.transaction(async () => {
+    const left: Array<string> = []
+    for (const { id, homeId, createdAt, completedAt, updatedAt } of leaving) {
+      const { changes } = await db.run(
+        "DELETE FROM sessions WHERE subject_id = ? AND id = ? AND updated_at = ?",
+        [DEVICE_SUBJECT, id, updatedAt]
+      )
+      if (changes === 0) continue
+      await db.run(
+        `INSERT OR REPLACE INTO device_session_left
+           (id, home_id, created_at, completed_at, updated_at, pairing, scope, listed)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+        [id, homeId, createdAt, completedAt, updatedAt, pairing, scope]
+      )
+      left.push(id)
+    }
+    if (left.length > 0)
+      await db.run(
+        `DELETE FROM device_session_left WHERE id NOT IN (
+           SELECT id FROM device_session_left ORDER BY created_at DESC, id LIMIT ?
+         )`,
+        [LEFT_KEPT]
+      )
+    return left
+  })
+}
+
+/** Forgets that `id` left, its person having let it go by hand; false where it hadn't. */
+export async function forgetLeft(db: SqlDriver, id: string): Promise<boolean> {
+  const { changes } = await db.transaction(() =>
+    db.run("DELETE FROM device_session_left WHERE id = ?", [id])
+  )
+  return changes > 0
+}
+
+/**
+ * What `home`'s whole list moves of `left`, `homeIdOf` saying by what id it
+ * has each, null for none: one it has is there by that, whatever pairing it left under; one that left for this
+ * home, by its pairing or its address and account, and isn't listed is gone
+ * from there.
+ */
+export const movedBy = (
+  left: ReadonlyArray<LeftSession>,
+  homeIdOf: (one: LeftSession) => string | null,
+  home: LeftFor
+): ReadonlyArray<LeftSession> =>
+  left.flatMap((row): Array<LeftSession> => {
+    const there = homeIdOf(row)
+    const listed = there !== null
+    const homeId = there ?? row.homeId
+    const isThisHome =
+      row.pairing === home.pairing ||
+      (row.scope !== null && row.scope === home.scope)
+    if (!listed && !isThisHome) return []
+    const isSame =
+      row.listed === listed &&
+      row.homeId === homeId &&
+      row.pairing === home.pairing &&
+      row.scope === home.scope
+    return isSame ? [] : [{ ...row, ...home, homeId, listed }]
+  })
+
+/** Hears `home`'s list (`movedBy`), and says whether anything moved. */
+export async function heardLeft(
+  db: SqlDriver,
+  homeIdOf: (one: LeftSession) => string | null,
+  home: LeftFor
+): Promise<boolean> {
+  const moved = movedBy(await everyLeft(db), homeIdOf, home)
+  if (moved.length === 0) return false
+  await db.transaction(async () => {
+    for (const { id, homeId, pairing, scope, listed } of moved)
+      await db.run(
+        "UPDATE device_session_left SET home_id = ?, pairing = ?, scope = ?, listed = ? WHERE id = ?",
+        [homeId, pairing, scope, listed ? 1 : 0, id]
+      )
+  })
+  return true
+}

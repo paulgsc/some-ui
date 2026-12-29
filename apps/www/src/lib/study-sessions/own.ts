@@ -6,101 +6,122 @@
  */
 import { localStorageOrNull } from "@some-ui/core-utils"
 
+import type { LeftSession } from "@/lib/device-backend/sessions-left"
 import { pairing } from "@/lib/home-link"
 import type { DocCopy } from "@/lib/home-link/home-copy"
 import { readHome } from "@/lib/home-link/home-read"
-import type { Sent } from "@/lib/home-link/sent"
-import { heldUnder, lastSent } from "@/lib/home-link/sent"
 import { askStudySessions } from "@/lib/home-link/sessions-read"
 import type { SessionRecord } from "@/lib/tenant"
 import { sessionsRepository } from "@/lib/tenant/queries"
 
 import {
+  homeIdIn,
   homeSessionsCopy,
   isFinished,
   newestMade,
-  rememberedIn,
   SESSIONS_ANSWER,
-  studySessions,
   studySessionsUnder,
 } from "./home"
-import type { SessionsLetGo } from "./let-go"
-import { instant, sentMade } from "./let-go"
+import { sessionsLeft } from "./left"
+import {
+  forgetLetGo,
+  instant,
+  noteLetGo,
+  oneRemoval,
+  sessionsLetGo,
+} from "./let-go"
 
 /** Every session of this phone's own, those that left it among them. */
 export type OwnSessions = {
   /** Newest made first, as the phone's own list comes. */
   readonly sessions: ReadonlyArray<SessionRecord>
-  /** How many more this phone sent home and can't give just now; one deleted there may be counted. */
+  /** How many more left it and can't be given just now. */
   readonly lacking: number
 }
 
 /**
  * This phone's own rows, hidden ones among them, and beside them those that
- * left it, as home's copy here has them. Where that lacks one this phone
- * sent and didn't let go, home is asked once for them all.
+ * left it, as home's copy here has them. Where that lacks one, home is asked
+ * once for them all.
  */
 export async function ownStudySessions(): Promise<OwnSessions> {
-  const storage = localStorageOrNull()
-  // Read before the rows, as `heldAsIs` is.
   const under = pairing()
-  const sent = heldUnder(storage, under)
+  // The rows first: one leaving between the two reads is in both.
   const own = await sessionsRepository.list()
-  const remembered = rememberedIn(storage)
-  const beside = (held: DocCopy): ReadonlyArray<SessionRecord> => {
-    const { sessions, left } = studySessions(own, held, sent, remembered)
-    return sessions.filter(({ id }) => left.has(id))
-  }
-  const whole = (left: ReadonlyArray<SessionRecord>): OwnSessions["sessions"] =>
-    left.length === 0 ? own : [...own, ...left].sort(newestMade)
-  const left = beside(homeSessionsCopy())
-  // Told by the home they went to: signed out, or paired with another that
-  // nothing was sent to yet, the export still says some are missing.
-  const memory = lastSent(storage)
-  const lacking = lackingOf(own, left, memory, remembered.letGo)
-  if (lacking === 0) return { sessions: whole(left), lacking }
+  const departed = await sessionsLeft.every()
+  const found = beside(own, homeSessionsCopy(), departed)
+  if (lackingOf(own, departed, found) === 0) return whole(own, found, 0)
   const read = await readHome(askStudySessions, SESSIONS_ANSWER)
   const now = pairing()
-  if (
-    read.kind !== "read" ||
-    sent === null ||
-    now.kind !== "paired" ||
-    now.id !== sent.pairing
+  const isSame =
+    now.kind === "paired" && under.kind === "paired" && now.id === under.id
+  if (read.kind !== "read" || !isSame)
+    return whole(own, found, lackingOf(own, departed, found))
+  // Home's word, which says of each that left for it whether it is there.
+  await sessionsLeft.heard(homeIdIn(read.value), now.id)
+  const heard = await sessionsLeft.every()
+  const given = beside(
+    own,
+    { held: read.value.filter(isFinished), over: {} },
+    heard
   )
-    return { sessions: whole(left), lacking }
-  const given = beside({ held: read.value.filter(isFinished), over: {} })
-  // Home's word where it is the home they went to: one it doesn't list was
-  // deleted there.
-  const isTheirs = sentMade(sent).size > 0
-  return {
-    sessions: whole(given),
-    lacking: isTheirs ? 0 : lackingOf(own, given, memory, remembered.letGo),
-  }
+  return whole(own, given, lackingOf(own, heard, given))
 }
+
+/** Those of `departed` that `held` has, as they read here. */
+function beside(
+  own: ReadonlyArray<SessionRecord>,
+  held: DocCopy,
+  departed: ReadonlyArray<LeftSession>
+): ReadonlyArray<SessionRecord> {
+  const { sessions, left } = studySessionsUnder(own, held, pairing(), departed)
+  return sessions.filter(({ id }) => left.has(id))
+}
+
+const whole = (
+  own: ReadonlyArray<SessionRecord>,
+  left: ReadonlyArray<SessionRecord>,
+  lacking: number
+): OwnSessions => ({
+  sessions: left.length === 0 ? own : [...own, ...left].sort(newestMade),
+  lacking,
+})
+
+/** How many of `departed` a home has, by its last word, that are in neither `own` nor `found`, nor let go. */
+function lackingOf(
+  own: ReadonlyArray<SessionRecord>,
+  departed: ReadonlyArray<LeftSession>,
+  found: ReadonlyArray<SessionRecord>
+): number {
+  const known = new Set([...own, ...found].map(({ id }) => id))
+  const gone = new Set(sessionsLetGo(localStorageOrNull()).made)
+  return departed.filter(
+    ({ id, listed, createdAt }) =>
+      listed && !known.has(id) && !gone.has(instant(createdAt))
+  ).length
+}
+
+/**
+ * Lets go by hand of `session`, which left this phone: noted first, so once it
+ * is no longer one that left only the note hides it. False, and as it was,
+ * where the phone won't.
+ */
+export const hideLeft = (session: SessionRecord): Promise<boolean> =>
+  oneRemoval(async () => {
+    const storage = localStorageOrNull()
+    if (!noteLetGo(storage, [session])) return false
+    try {
+      await sessionsLeft.forget(session.id)
+      return true
+    } catch {
+      forgetLetGo(storage, [session])
+      return false
+    }
+  })
 
 /** The session `id` that left this phone, as home's copy here has it; null where none did. */
 export async function leftSession(id: string): Promise<SessionRecord | null> {
   const own = await sessionsRepository.list()
-  const { sessions, left } = studySessionsUnder(
-    own,
-    homeSessionsCopy(),
-    pairing()
-  )
-  return left.has(id) ? (sessions.find((s) => s.id === id) ?? null) : null
-}
-
-/** How many sessions home was sent, in neither `own` nor `left`, weren't let go. */
-function lackingOf(
-  own: ReadonlyArray<SessionRecord>,
-  left: ReadonlyArray<SessionRecord>,
-  sent: Sent | null,
-  letGo: SessionsLetGo
-): number {
-  // Until the record is whole, one no longer here was let go.
-  if (sent === null || !letGo.whole) return 0
-  const known = new Set([
-    ...letGo.made,
-    ...[...own, ...left].map(({ createdAt }) => instant(createdAt)),
-  ])
-  return [...sentMade(sent)].filter((made) => !known.has(made)).length
+  const left = beside(own, homeSessionsCopy(), await sessionsLeft.every())
+  return left.find((session) => session.id === id) ?? null
 }

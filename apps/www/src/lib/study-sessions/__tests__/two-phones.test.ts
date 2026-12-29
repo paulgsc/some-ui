@@ -29,6 +29,7 @@ import { homeTransport } from "@/lib/home-link/sessions"
 import type { Asked } from "@/lib/home-link/while-busy"
 import type { Reflection } from "@/lib/session-reflection"
 import { elsewhere, readHere } from "@/lib/session-reflection/read-here"
+import { atHomeAs } from "@/lib/study-sessions/at-home"
 import type { StudySessions } from "@/lib/study-sessions/home"
 import {
   heldAsIsOf,
@@ -41,7 +42,7 @@ import {
   sessionsLetGo,
 } from "@/lib/study-sessions/let-go"
 import type { SessionRecord } from "@/lib/tenant"
-import { readReceipt, RECEIPT_KEY } from "@/lib/tenant/copy-receipt"
+import { RECEIPT_KEY } from "@/lib/tenant/copy-receipt"
 import { createHttpSessionsRepository } from "@/lib/tenant/http-sessions-repository"
 import { newSessionId } from "@/lib/tenant/session-id"
 import { copySessionsTo } from "@/lib/tenant/sessions-copy"
@@ -166,7 +167,7 @@ function phone(
   const view = (): StudySessions =>
     studySessions(own, copy.docs(), sent(), {
       letGo: sessionsLetGo(storage),
-      receipt: readReceipt(storage),
+      left: [],
     })
   return {
     own,
@@ -285,7 +286,7 @@ describe("HS3: a session one phone finished shows on the other", () => {
     await b.read()
     expect(a.view().sessions.map((s) => s.name)).toEqual(["bee", "ay"])
     expect(b.view().sessions.map((s) => s.name)).toEqual(["bee", "ay"])
-    expect([...b.view().fromHome.keys()]).toEqual([(await onHome("ay"))?.id])
+    expect([...b.view().fromHome]).toEqual([(await onHome("ay"))?.id])
     expect(b.storage.getItem("b:copy")).not.toContain('"bee"')
     // It last moved when it finished, not when home took the copy.
     expect(b.view().sessions[1]?.updatedAt).toContain("2026-12-23T09:11")
@@ -488,11 +489,13 @@ describe("HS3: a session one phone finished shows on the other", () => {
     for (let i = 0; i < 21; i += 1) a.own.push(made(`s${String(i)}`, i))
     await a.send()
     await b.read()
-    expect(b.view().lines.size).toBe(1)
+    const lines = (): number =>
+      b.view().sessions.filter((s) => atHomeAs(s)?.isLine).length
+    expect(lines()).toBe(1)
     noteLetGo(b.storage, [made("s20", 20)])
     await b.read()
     expect(b.view().sessions).toHaveLength(20)
-    expect(b.view().lines.size).toBe(0)
+    expect(lines()).toBe(0)
   })
 
   it("remembers no unfinished session as let go", () => {

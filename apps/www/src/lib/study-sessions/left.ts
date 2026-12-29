@@ -1,0 +1,59 @@
+/**
+ * This phone's record of its own study sessions that left it on their own
+ * (`device-backend/sessions-left`), as the app reads and writes it. Device
+ * build only (`build.paths.ts`).
+ */
+import { queryClient } from "@/providers/tanstack-query"
+import { localStorageOrNull } from "@some-ui/core-utils"
+
+import { deviceBackend } from "@/lib/device-backend/boot"
+import type { Leaving, LeftSession } from "@/lib/device-backend/sessions-left"
+import {
+  everyLeft,
+  forgetLeft,
+  heardLeft,
+  leaveUnchanged,
+} from "@/lib/device-backend/sessions-left"
+import type { SqlDriver } from "@/lib/device-backend/sql"
+import { scopeOfPairing } from "@/lib/home-link/sent"
+import { sessionsKey } from "@/lib/tenant/queries"
+
+const db = async (): Promise<SqlDriver> => (await deviceBackend()).context.db
+
+const changed = (): void =>
+  void queryClient.invalidateQueries({ queryKey: sessionsKey })
+
+export const sessionsLeft = {
+  every: async (): Promise<ReadonlyArray<LeftSession>> => everyLeft(await db()),
+  has: async (id: string): Promise<boolean> =>
+    (await everyLeft(await db())).some((one) => one.id === id),
+  /** Removes each of `leaving` unchanged since, noted as left for the home of `under`; the ids that went. */
+  leave: async (
+    leaving: ReadonlyArray<Leaving>,
+    under: string
+  ): Promise<ReadonlyArray<string>> => {
+    const left = await leaveUnchanged(await db(), leaving, {
+      pairing: under,
+      scope: scopeOfPairing(localStorageOrNull(), under),
+    })
+    if (left.length > 0) changed()
+    return left
+  },
+  /** Hears what home lists `under` a pairing. Never throws: the next read tells it again. */
+  heard: async (
+    homeIdOf: (one: LeftSession) => string | null,
+    under: string
+  ): Promise<void> => {
+    try {
+      const scope = scopeOfPairing(localStorageOrNull(), under)
+      if (await heardLeft(await db(), homeIdOf, { pairing: under, scope }))
+        changed()
+    } catch {
+      // Ignored: the store can't be read just now, which its own reads say.
+    }
+  },
+  /** Forgets one its person lets go by hand. */
+  forget: async (id: string): Promise<void> => {
+    if (await forgetLeft(await db(), id)) changed()
+  },
+}

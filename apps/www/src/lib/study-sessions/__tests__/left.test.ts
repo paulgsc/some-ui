@@ -8,11 +8,12 @@ import type { KeyedStorage } from "@some-ui/core-utils"
 import { inMemoryStorage } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 
+import type { LeftSession } from "@/lib/device-backend/sessions-left"
 import type { Held } from "@/lib/home-link/home-copy"
 import type { Sent } from "@/lib/home-link/sent"
 import { readSent, rememberSent, sessionsHeld } from "@/lib/home-link/sent"
-import type { Remembered } from "@/lib/study-sessions/home"
-import { studySessions } from "@/lib/study-sessions/home"
+import type { Remembered, StudySessions } from "@/lib/study-sessions/home"
+import { homeIdIn, studySessions } from "@/lib/study-sessions/home"
 import {
   fillLetGo,
   forgetLetGo,
@@ -55,7 +56,23 @@ const phone = (
   })
   return { storage, sent }
 }
-const whole: Remembered = { letGo: { whole: true, made: [] }, receipt: {} }
+const WHOLE = { whole: true, made: [] }
+const whole: Remembered = { letGo: WHOLE, left: [] }
+/** `session` as the phone notes one that left it, home having it as `homeId`. */
+const gone = (
+  { id, createdAt, completedAt, updatedAt }: SessionRecord,
+  homeId = id,
+  listed = true
+): LeftSession => ({
+  id,
+  homeId,
+  createdAt,
+  completedAt: completedAt ?? null,
+  updatedAt,
+  pairing: "p1",
+  scope: null,
+  listed,
+})
 
 describe("the record of what was let go by hand", () => {
   it("is filled once, from what was sent and is no longer here", () => {
@@ -137,123 +154,149 @@ describe("the record of what was let go by hand", () => {
   })
 })
 
-describe("a session of this phone's own that left it", () => {
-  const see = (
-    own: ReadonlyArray<SessionRecord>,
-    held: ReadonlyArray<Held>,
-    sent: Parameters<typeof studySessions>[2],
-    remembered: Remembered = whole
-  ): ReturnType<typeof studySessions> =>
-    studySessions(own, { held, over: {} }, sent, remembered)
+const see = (
+  own: ReadonlyArray<SessionRecord>,
+  held: ReadonlyArray<Held>,
+  sent: Parameters<typeof studySessions>[2],
+  remembered: Remembered = whole
+): ReturnType<typeof studySessions> =>
+  studySessions(own, { held, over: {} }, sent, remembered)
 
+describe("a session of this phone's own that left it", () => {
   it("shows from home as it last moved here, beside another phone's", () => {
     const [mine, other] = [done("mine"), done("other", 1)]
     const { sent } = phone(mine)
-    const { sessions, fromHome, left } = see(
+    const { sessions, fromHome, left, missing } = see(
       [],
       [home(mine), home(other)],
-      sent
+      sent,
+      { letGo: WHOLE, left: [gone(mine)] }
     )
     expect(sessions.map((s) => s.name)).toEqual(["other", "mine"])
     expect(sessions[1]?.updatedAt).toBe(mine.updatedAt)
     expect(sessions[0]?.updatedAt).toBe(other.completedAt)
-    expect([...fromHome.keys()].sort()).toEqual([mine.id, other.id])
+    expect([...fromHome].sort()).toEqual([mine.id, other.id])
     expect([...left]).toEqual([mine.id])
+    expect(missing.size).toBe(0)
   })
 
-  it("stays gone once let go by hand, however it was told", () => {
+  it("shows whatever is known of what was sent, but for one let go since", () => {
     const mine = done("mine")
     const { sent } = phone(mine)
     const noted = { whole: true, made: [instant(mine.createdAt)] }
-    for (const letGo of [noted, { whole: false, made: [] }])
-      expect(
-        see([], [home(mine)], sent, { letGo, receipt: {} }).sessions
-      ).toEqual([])
-    // Under a pairing that remembers nothing sent, the record still tells.
-    expect(
-      see([], [home(mine)], null, { letGo: noted, receipt: {} }).sessions
-    ).toEqual([])
+    for (const known of [sent, null, "unread"] as const) {
+      const seen = (letGo: Remembered["letGo"]): StudySessions =>
+        see([], [home(mine)], known, { letGo, left: [gone(mine)] })
+      expect([...seen({ whole: false, made: [] }).left]).toEqual([mine.id])
+      // The app was closed before it was forgotten as one that left.
+      expect(seen(noted).sessions).toEqual([])
+      expect(seen(noted).missing.size).toBe(0)
+    }
   })
 
-  it("shows as the app starts, before its pairing is read, once the record is whole", () => {
-    const mine = done("mine")
-    expect(see([], [home(mine)], "unread").sessions).toHaveLength(1)
-    expect(
-      see([], [home(mine)], "unread", {
-        letGo: { whole: false, made: [] },
-        receipt: {},
-      }).sessions
-    ).toEqual([])
-  })
-
-  it("is not taken for one made at another time under its id", () => {
+  it("is said to be missing while home has it and the phone's copy doesn't, not while its pairing is read", () => {
     const mine = done("mine")
     const { sent } = phone(mine)
-    const { left } = see([], [home({ ...mine, createdAt: at(5) })], sent)
-    expect([...left]).toEqual([])
-  })
-
-  it("goes by this phone's id where home has it under another", () => {
-    const mine = done("mine")
-    const { sent } = phone(mine)
-    const receipt = { [mine.id]: [{ remoteId: "home-1", complete: true }] }
-    const { sessions, left } = see([], [home(mine, "home-1")], sent, {
-      ...whole,
-      receipt,
-    })
-    expect(sessions.map((s) => s.id)).toEqual([mine.id])
-    expect([...left]).toEqual([mine.id])
-    // While its row is here, home's copy that finished otherwise is another.
-    const row = { ...mine, completedAt: at(30) }
+    const without = (
+      left: ReadonlyArray<LeftSession>,
+      known: Parameters<typeof studySessions>[2] = sent
+    ): boolean => see([], [], known, { letGo: WHOLE, left }).missing.size > 0
+    expect(without([gone(mine)])).toBe(true)
+    expect(without([gone(mine)], null)).toBe(true)
+    expect(without([gone(mine)], "unread")).toBe(false)
+    // Deleted on home, as it last said.
+    expect(without([gone(mine, mine.id, false)])).toBe(false)
+    // Here again, as from an older backup of the phone.
     expect(
-      see([row], [home(mine, "home-1")], sent, { ...whole, receipt })
-        .sessions.map((s) => s.id)
-        .sort()
-    ).toEqual(["home-1", mine.id])
+      see([mine], [], sent, { letGo: WHOLE, left: [gone(mine)] })
+    ).toMatchObject({ missing: new Map(), sessions: [mine] })
   })
 
-  it("shows this phone's finish, not the one another phone sent first under its id (#4315)", () => {
+  it("goes by this phone's id where home has it under another, and shows the other's finish home has under its own (SCF1, #4315)", () => {
     const mine = done("mine")
     const theirs = { ...mine, completedAt: at(40) }
     const { sent } = phone(mine)
-    const receipt = { [mine.id]: [{ remoteId: "home-2", complete: true }] }
+    const remembered = { letGo: WHOLE, left: [gone(mine, "home-2")] }
     for (const held of [
       [home(theirs), home(mine, "home-2")],
       [home(mine, "home-2"), home(theirs)],
     ]) {
-      const { sessions } = see([], held, sent, { ...whole, receipt })
+      const { sessions, left } = see([], held, sent, remembered)
       expect(sessions.map((s) => [s.id, s.completedAt])).toEqual([
         [mine.id, mine.completedAt],
       ])
+      expect([...left]).toEqual([mine.id])
     }
     // The other's alone is not this phone's own.
-    expect([
-      ...see([], [home(theirs)], sent, { ...whole, receipt }).left,
-    ]).toEqual([])
-  })
-
-  it("takes the last of its copies home lists, and shows the one before as another phone's (SCF1)", () => {
-    const mine = done("mine")
-    const theirs = { ...mine, completedAt: at(40) }
-    const { sent } = phone(mine)
-    const receipt = {
-      [mine.id]: ["home-1", "home-2"].map((remoteId) => ({
-        remoteId,
-        complete: true,
-      })),
-    }
-    const { sessions, left } = see(
+    const { left, missing } = see([], [home(theirs)], sent, remembered)
+    expect([[...left], [...missing.keys()]]).toEqual([[], [mine.id]])
+    const { sessions } = see(
       [],
       [home(theirs, "home-1"), home(mine, "home-2")],
       sent,
-      { ...whole, receipt }
+      remembered
     )
-    expect(sessions.map((s) => [s.id, s.completedAt]).sort()).toEqual(
-      [
-        ["home-1", theirs.completedAt],
-        [mine.id, mine.completedAt],
-      ].sort()
-    )
+    expect(sessions.map((s) => s.id).sort()).toEqual(["home-1", mine.id])
+  })
+})
+
+it("keeps its name where home has its finish twice, whichever it lists last, and takes no other's under its id (SCF1, SCF2)", () => {
+  const mine = done("mine")
+  const { sent } = phone(mine)
+  const theirs = { ...mine, completedAt: at(40) }
+  const remembered = { letGo: WHOLE, left: [gone(mine)] }
+  for (const held of [
+    [home(mine, "home-9")],
+    [home(mine, "home-9"), home(mine)],
+  ]) {
+    const { sessions, left, missing } = see([], held, sent, remembered)
+    expect(sessions.map((s) => s.id)).toEqual([mine.id])
     expect([...left]).toEqual([mine.id])
+    expect(missing.size).toBe(0)
+  }
+  // By the id it left on, or the one home has it under now.
+  const [other, both] = [home(mine, "home-9"), home(mine)]
+  expect(homeIdIn([other])(gone(mine))).toBe("home-9")
+  expect(homeIdIn([other, both])(gone(mine))).toBe(mine.id)
+  // As a second home has the other phone's finish, sent there first.
+  const { left, missing } = see([], [home(theirs)], sent, remembered)
+  expect([...left]).toEqual([])
+  expect([...missing.keys()]).toEqual([mine.id])
+  expect(homeIdIn([home(theirs)])(gone(mine))).toBeNull()
+  expect(homeIdIn([{ ...home(mine), status: "paused" }])(gone(mine))).toBeNull()
+})
+
+describe("a session let go by hand", () => {
+  it("isn't said to be missing, though the phone still has it as one that left", () => {
+    const mine = done("mine")
+    const letGo = { whole: true, made: [instant(mine.createdAt)] }
+    expect(see([], [], null, { letGo, left: [gone(mine)] }).missing.size).toBe(
+      0
+    )
+  })
+
+  it("stays gone, however it was told", () => {
+    const mine = done("mine")
+    const { sent } = phone(mine)
+    const noted = { whole: true, made: [instant(mine.createdAt)] }
+    for (const letGo of [noted, { whole: false, made: [] }])
+      expect(see([], [home(mine)], sent, { letGo, left: [] }).sessions).toEqual(
+        []
+      )
+    // Under a pairing that remembers nothing sent, the record still tells.
+    expect(
+      see([], [home(mine)], null, { letGo: noted, left: [] }).sessions
+    ).toEqual([])
+  })
+
+  it("hides none of home's as the app starts, once the record is whole", () => {
+    const other = done("other")
+    expect(see([], [home(other)], "unread").sessions).toHaveLength(1)
+    expect(
+      see([], [home(other)], "unread", {
+        letGo: { whole: false, made: [] },
+        left: [],
+      }).sessions
+    ).toEqual([])
   })
 })

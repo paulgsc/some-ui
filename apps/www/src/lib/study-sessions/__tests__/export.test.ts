@@ -9,6 +9,7 @@ import { sessionRecord } from "@/test-support/session-record"
 import { beforeEach, expect, it, vi } from "vitest"
 
 import { shareAgentExport } from "@/lib/agent-export"
+import type { LeftSession } from "@/lib/device-backend/sessions-left"
 import { readSent, rememberSent, sessionsHeld } from "@/lib/home-link/sent"
 import { reflections } from "@/lib/session-reflection"
 import { storeEffect } from "@/lib/session-stop"
@@ -23,6 +24,7 @@ import type { SessionRecord } from "@/lib/tenant"
 const phone = vi.hoisted(
   (): {
     own: Array<SessionRecord>
+    left: ReadonlyArray<LeftSession>
     home: Array<unknown> | null
     asked: number
     shared: string
@@ -30,6 +32,7 @@ const phone = vi.hoisted(
     during: () => void
   } => ({
     own: [],
+    left: [],
     home: [],
     asked: 0,
     shared: "",
@@ -66,7 +69,30 @@ vi.mock("@/lib/home-link/sessions-read", () => ({
     )
   },
 }))
+vi.mock("@/lib/study-sessions/left", async () => {
+  const { movedBy } = await import("@/lib/device-backend/sessions-left")
+  return {
+    sessionsLeft: {
+      every: (): Promise<ReadonlyArray<LeftSession>> =>
+        Promise.resolve(phone.left),
+      heard: (
+        homeIdOf: (one: LeftSession) => string | null,
+        under: string
+      ): Promise<void> => {
+        const moved = movedBy(phone.left, homeIdOf, {
+          pairing: under,
+          scope: null,
+        })
+        phone.left = phone.left.map(
+          (row) => moved.find(({ id }) => id === row.id) ?? row
+        )
+        return Promise.resolve()
+      },
+    },
+  }
+})
 vi.mock("@/lib/tenant/queries", () => ({
+  sessionsKey: ["tenant", "sessions"],
   sessionsRepository: {
     list: (): Promise<Array<SessionRecord>> => Promise.resolve([...phone.own]),
   },
@@ -106,6 +132,28 @@ const home = (session: SessionRecord, id = session.id): SessionRecord => ({
 })
 const [older, newer] = [done("older", 0), done("newer", 20)]
 
+/** `session` leaves the phone on its own, for the home of `p1`. */
+const leaves = ({
+  id,
+  createdAt,
+  completedAt,
+  updatedAt,
+}: SessionRecord): void => {
+  phone.own = phone.own.filter((s) => s.id !== id)
+  phone.left = [
+    {
+      id,
+      homeId: id,
+      createdAt,
+      completedAt: completedAt ?? null,
+      updatedAt,
+      pairing: "p1",
+      scope: null,
+      listed: true,
+    },
+  ]
+}
+
 const exported = async (): Promise<Record<string, unknown>> => {
   await shareAgentExport(
     { list: () => Promise.resolve([]), audio: () => Promise.resolve(null) },
@@ -125,7 +173,7 @@ const copyHolds = async (...held: ReadonlyArray<unknown>): Promise<void> => {
 
 beforeEach(async () => {
   localStorage.clear()
-  Object.assign(phone, { under: "p1", during: () => undefined })
+  Object.assign(phone, { left: [], under: "p1", during: () => undefined })
   phone.own = [newer, older]
   rememberSent(localStorage, readSent(localStorage, "p1"), {
     sessions: sessionsHeld(phone.own),
@@ -145,7 +193,7 @@ it("is the same file once an older session has left, with home not asked", async
   })
   const before = await exported()
   expect(before.sessions).toHaveLength(2)
-  phone.own = [newer]
+  leaves(older)
   await copyHolds(home(newer), home(older), home(done("another phone's", 5)))
   expect(await exported()).toEqual(before)
   expect(phone.asked).toBe(0)
@@ -153,7 +201,7 @@ it("is the same file once an older session has left, with home not asked", async
 
 it("asks home for one its copy lacks, and says how many it goes without where home is away", async () => {
   const before = await exported()
-  phone.own = [newer]
+  leaves(older)
   // Home has it unfinished beside, as one let go part-way leaves it: not it.
   const paused = { ...home(older, "home-2"), status: "paused" }
   phone.home = [home(older), paused, home(newer)]
@@ -174,7 +222,7 @@ it("asks home for one its copy lacks, and says how many it goes without where ho
 })
 
 it("takes nothing from a home the phone was paired away from while it answered", async () => {
-  phone.own = [newer]
+  leaves(older)
   phone.home = [home(newer), home(older)]
   phone.during = (): void => {
     phone.under = "p2"
@@ -192,11 +240,17 @@ it("leaves out one let go by hand, asking nothing of home", async () => {
   expect(said.sessions).toHaveLength(1)
   expect(said).not.toHaveProperty("sessionsLacking")
   expect(phone.asked).toBe(0)
-  expect(localStorage.getItem(SESSIONS_LET_GO_KEY)).not.toBeNull()
+  // Nor where the app was closed before it was forgotten as one that left.
+  leaves(older)
+  await copyHolds(home(newer))
+  phone.home = [home(newer), home(older)]
+  const again = await exported()
+  expect(again.sessions).toHaveLength(1)
+  expect(again).not.toHaveProperty("sessionsLacking")
 })
 
 it("says how many it goes without signed out, and paired with another home since", async () => {
-  phone.own = [newer]
+  leaves(older)
   await copyHolds(home(newer), home(older))
   for (const [under, there] of [
     ["", null],
@@ -211,19 +265,15 @@ it("says how many it goes without signed out, and paired with another home since
   }
 })
 
-it("puts one that left where it was in the list, and asks nothing before the record is whole", async () => {
+it("puts one that left where it was in the list", async () => {
   const oldest = done("oldest", -40)
-  phone.own = [newer, oldest]
+  phone.own.push(oldest)
+  leaves(older)
   expect((await exported()).sessions).toMatchObject([
     { id: newer.id },
     { id: older.id },
     { id: oldest.id },
   ])
-  localStorage.removeItem(SESSIONS_LET_GO_KEY)
-  phone.asked = 0
-  phone.home = null
-  expect(await exported()).not.toHaveProperty("sessionsLacking")
-  expect(phone.asked).toBe(0)
 })
 
 it("writes down what was let go to one home at the first read of another", async () => {
@@ -235,4 +285,11 @@ it("writes down what was let go to one home at the first read of another", async
     whole: true,
     made: [instant(older.createdAt)],
   })
+})
+
+it("writes down none that left on its own as let go", async () => {
+  localStorage.removeItem(SESSIONS_LET_GO_KEY)
+  leaves(older)
+  await copyHolds(home(newer), home(older))
+  expect(sessionsLetGo(localStorage)).toEqual({ whole: true, made: [] })
 })

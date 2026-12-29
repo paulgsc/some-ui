@@ -1,10 +1,11 @@
 /**
- * How a session leaves this phone on home's word: once home has read it back
+ * How a session leaves this phone by hand, on home's word: once home has read it back
  * as the phone holds it (LA23, LG1). Its two callers are the
  * clear of finished sessions home holds (`./clear`) and the study list's
  * "Let it go" of one session (`./study-let-go`). Each is by hand, so a
  * finished one is remembered as let go here (`lib/study-sessions/let-go`)
- * and stays gone from this phone's screens.
+ * and stays gone from this phone's screens. An older one that leaves on its
+ * own is `lib/study-sessions/leave`'s.
  */
 import { localStorageOrNull } from "@some-ui/core-utils"
 import type { IntentError } from "@some-ui/intent-kit"
@@ -14,7 +15,7 @@ import { deviceBackend } from "@/lib/device-backend/boot"
 import { removeUnchanged } from "@/lib/device-backend/handlers/sessions"
 import { clearDurableFailure } from "@/lib/intent/durable-failure"
 import { ForeignCallError } from "@/lib/intent/foreign"
-import { forgetLetGo, noteLetGo } from "@/lib/study-sessions/let-go"
+import { forgetLetGo, noteLetGo, oneRemoval } from "@/lib/study-sessions/let-go"
 import { forgetCopies } from "@/lib/tenant/copy-receipt"
 import { sessionsRepository } from "@/lib/tenant/queries"
 import type { SessionRecord } from "@/lib/tenant/types"
@@ -66,20 +67,13 @@ export async function deleteHere(id: string): Promise<void> {
  * removal had already taken it is not. Where the phone can't remember them,
  * nothing is removed: they would show again from home.
  *
- * One at a time, so what one finds still here isn't leaving under another.
+ * In turn (`oneRemoval`), so what one finds still here isn't leaving under
+ * another.
  */
-function removeNoted(
+const removeNoted = (
   sessions: ReadonlyArray<SessionAsOf>,
   remove: () => Promise<Array<string>>
-): Promise<Array<string>> {
-  const run = removing.then(() => noteAndRemove(sessions, remove))
-  // Ignored: `run` itself tells its caller; this only says it has ended.
-  removing = run.catch(() => undefined)
-  return run
-}
-
-/** The last removal asked for, settled once it has ended either way. */
-let removing: Promise<unknown> = Promise.resolve()
+): Promise<Array<string>> => oneRemoval(() => noteAndRemove(sessions, remove))
 
 async function noteAndRemove(
   sessions: ReadonlyArray<SessionAsOf>,

@@ -209,6 +209,20 @@ export type DocSpec<P> = Omit<
       under: string,
       heldAsIs: AsIs
     ) => Promise<void>
+    /**
+     * How the phone's own records leave it for this copy; absent, none do.
+     * `which` is asked of each answer, by the `heldAsIs` taken before it was
+     * asked for, and names those that leave on it; the copy takes them in as
+     * home's, and `gone` lets them go only once it is stored so, under the
+     * pairing the answer came under. Neither throws.
+     */
+    readonly leaves?: {
+      readonly which: (
+        answer: ReadonlyArray<Held>,
+        heldAsIs: AsIs
+      ) => Promise<ReadonlySet<string>>
+      readonly gone: (under: string) => Promise<void>
+    }
     /** Every page of the kind: a doc is read whole, each time. */
     readonly pages: ReadonlyArray<P>
     /** The key by which home's record and the phone's own are one. */
@@ -492,9 +506,10 @@ export function homeCopy<P, C>(spec: CopySpec<P, C>): HomeCopy<P> {
 
 /** A doc's copy, kept under `spec.key`. */
 export function homeDocs<P>(spec: DocSpec<P>): HomeDocs<P> {
-  const { heard, ...rest } = spec
-  // One read runs at a time, so this is the one the answer being heard is of.
+  const { heard, leaves, ...rest } = spec
+  // One read runs at a time, so these are of the answer being heard.
   let before: AsIs = {}
+  let leaving: ReadonlySet<string> = new Set()
   const {
     shown,
     change: _change,
@@ -503,11 +518,16 @@ export function homeDocs<P>(spec: DocSpec<P>): HomeDocs<P> {
   } = copyOf<P, null>(
     {
       ...rest,
-      ...(heard === undefined
+      heard: async (answer, under): Promise<void> => {
+        await heard?.(answer, under, before)
+        leaving = (await leaves?.which(answer, before)) ?? new Set()
+      },
+      ...(leaves === undefined
         ? {}
         : {
-            heard: (answer, under): Promise<void> =>
-              heard(answer, under, before),
+            landed: async (under): Promise<void> => {
+              if (leaving.size > 0) await leaves.gone(under)
+            },
           }),
       pages: () => spec.pages,
       readThrough: () => null,
@@ -524,7 +544,16 @@ export function homeDocs<P>(spec: DocSpec<P>): HomeDocs<P> {
       return heldAsIs === null
         ? null
         : (was, answer): Copy<null> =>
-            withAnswer(was, page, answer, heldAsIs, spec)
+            withAnswer(
+              was,
+              page,
+              answer,
+              // What leaves on this answer is home's from here on.
+              Object.fromEntries(
+                Object.entries(heldAsIs).filter(([key]) => !leaving.has(key))
+              ),
+              spec
+            )
     }
   )
   return { docs: shown, ...copy }
@@ -555,6 +584,8 @@ function copyOf<P, C>(
     /** The keys (`keyOf`) a copy with room keeps of `answer`, for `lacks`; absent, a log's. */
     readonly gives?: (answer: ReadonlyArray<Held>) => ReadonlyArray<string>
     readonly keyOf?: (record: Held) => string
+    /** Told once an answer has landed on the copy and the storage holds it so. */
+    readonly landed?: (under: string) => Promise<void>
   },
   landing: (page: P) => Landing<C> | Promise<Landing<C> | null>
 ): Pick<HomeCopy<P>, "subscribe" | "refresh" | "readNow" | "ended"> & {
@@ -683,6 +714,7 @@ function copyOf<P, C>(
         store(next)
         copy = next
       }
+      if (stored && spec.landed !== undefined) await spec.landed(under.id)
       // What it let go for room is said with the copy, not once every page
       // is read: the read may stop here.
       if (last?.under === under.id)

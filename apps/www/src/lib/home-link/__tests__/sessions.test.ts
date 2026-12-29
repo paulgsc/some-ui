@@ -89,7 +89,15 @@ vi.mock("@/lib/home-link/index", () => ({
     },
   }),
 }))
+// None has left this phone on its own.
+vi.mock("@/lib/study-sessions/left", () => ({
+  sessionsLeft: {
+    every: (): Promise<Array<never>> => Promise.resolve([]),
+  },
+}))
 vi.mock("@/lib/tenant/queries", () => ({
+  sessionsKey: ["tenant", "sessions"],
+  sessionKey: (id: string): ReadonlyArray<string> => ["tenant", "sessions", id],
   sessionsRepository: {
     list: (): Promise<Array<SessionRecord>> => {
       const rows = [...phone.sessions]
@@ -636,7 +644,7 @@ describe("the study list's Let it go", () => {
           Promise.resolve(phone.left.find((s) => s.id === asked) ?? null),
         hide: (session) => {
           hidden.push(session.id)
-          return true
+          return Promise.resolve(true)
         },
         pairing: () => Promise.resolve(pairing),
         run: async (r) => {
@@ -686,7 +694,7 @@ describe("the study list's Let it go", () => {
     expect(refreshed).toBe(1)
     expect(sent).toEqual([])
     await expect(
-      letGo("a", "paired", "home", { hide: () => false })
+      letGo("a", "paired", "home", { hide: () => Promise.resolve(false) })
     ).resolves.toEqual({ kind: "still-listed" })
     expect(reported).toEqual([
       "home-link: This phone couldn't remember that a session was let go.",

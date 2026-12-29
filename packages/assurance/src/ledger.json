@@ -6038,6 +6038,12 @@
       "family": "what-is-kept"
     },
     {
+      "store": "phone:device_session_left",
+      "class": "record",
+      "growth": "bounded: LEFT_KEPT = 5,000 rows of about 200 bytes, one for each study session that left the phone on its own once home held it (some-ui#4363, SOL1): its id here and at home, when it was made and last moved, and the home that has it; counts toward the 25 MiB pool. Past them the one made longest ago is forgotten, and shows as another phone's.",
+      "family": "what-is-kept"
+    },
+    {
       "store": "phone:study-sessions-let-go",
       "class": "record",
       "growth": "bounded: SESSIONS_LET_GO_KEPT = 1,000 of the finished study sessions its person let go on this phone, beside those of the latest let go (at most the finished ones the phone had), each only when it was made, about 15 bytes (`some-ui:study-sessions-let-go`), so home's copy doesn't bring it back here (C2841, C3004). One let go before them is forgotten, and can show again from home.",
@@ -6196,21 +6202,21 @@
     {
       "store": "phone:session-stops",
       "class": "record",
-      "growth": "A stop is about 400 bytes and a session's path counts about 250, in localStorage some-ui:session-stops and some-ui:session-paths. Kept: those of every session still on the phone, those home doesn't hold as they are, the newest 50 of each of sessions that have left, and the counts of a session home gave this phone no id for. Sessions stay on the phone until #4363, so until then, and on a phone never paired, both grow without bound, at most about 1 MB a year at four sessions a day.",
+      "growth": "A stop is about 400 bytes and a session's path counts about 250, in localStorage some-ui:session-stops and some-ui:session-paths. Kept: those of every session still on the phone, those home doesn't hold as they are, the newest 50 of each of sessions that have left, and the counts of a session home gave this phone no id for. On a phone never paired both grow without bound, at most about 1 MB a year at four sessions a day.",
       "horizon": "past the newest 50 of sessions that have left the phone, once home, asked again in that run, holds it as it is (some-ui#4281, SS3); never, for the counts of a session home gave no id for",
       "family": "what-is-kept"
     },
     {
       "store": "phone:sessions",
       "class": "record",
-      "growth": "Per study session on the phone (SQLite copy of server sessions), one row each; counts toward the 25 MiB pool; finished sessions leave once home holds them (an archive is a copy, LG1).",
-      "horizon": "a finished session (completed, not today's: mayLeavePhone) leaves once home reads it back (Clear finished sessions home holds), never on an archive share (LG1, HF2 #2177); the person may delete any session; over budget the app names the oldest finished one and removes it on a yes",
+      "growth": "Per study session on the phone (SQLite copy of server sessions), one row each; counts toward the 25 MiB pool. On a paired phone: the unfinished, those home doesn't hold as they are or hasn't for a day, today's, and the newest twenty finished (C2940); on one never paired, all of them.",
+      "horizon": "a finished session (completed, not today's: mayLeavePhone) past the newest twenty leaves once home's list, just read, has it as the phone does, and has for a day (SOL1, lib/study-sessions/leave), and any once home reads it back (Clear finished sessions home holds), never on an archive share (LG1, HF2 #2177); the person may delete any session; over budget the app names the oldest finished one and removes it on a yes",
       "family": "what-is-kept"
     },
     {
       "store": "phone:sessions-copy-receipt",
       "class": "cache",
-      "growth": "Per phone session copied to home: the ids home's copies were made under (and any unconfirmed attempt), per account asked; no cap (`some-ui.tenant.sessions.transfers.v1`).",
+      "growth": "Per phone session copied to home: the ids home's copies were made under (and any unconfirmed attempt), per account asked, until the session leaves the phone; no cap (`some-ui.tenant.sessions.transfers.v1`).",
       "family": "what-is-kept"
     },
     {

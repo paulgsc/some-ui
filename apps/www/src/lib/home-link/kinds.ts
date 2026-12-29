@@ -453,12 +453,13 @@ export const HOME_KINDS = {
       "A session not finished yet (C2840): it stays with the phone it runs on until it is, so no two phones work on the same one, but two set up from one backup.",
     keeps: {
       own: {
-        by: "all",
-        waits:
-          "The list, the export and a session's reflections already read one no longer here from home (C3004); letting go of an older one home answered it holds is #4363's next step.",
-        loses:
-          "Away from home, an older session's own page, and those past the copy's bytes.",
+        by: "unsent",
+        proof: [
+          "apps/www/src/lib/study-sessions/__tests__/leave.test.ts",
+          "apps/www/src/lib/study-sessions/__tests__/leave-random.test.ts",
+        ],
       },
+      // Beside it, this phone's own newest twenty (`study-sessions/leave`).
       cache: "studySessions",
     },
   },
@@ -656,8 +657,8 @@ export const HOME_KINDS = {
     },
   },
   // Its cache is bounded by the sessions on this phone, whose notes stay with
-  // them (their own `all`, until #4363), the newest few beside, and the
-  // counts of a session home gave this phone no id for (C2927).
+  // them, the newest few beside, and the counts of a session home gave this
+  // phone no id for (C2927).
   sessionNotes: {
     // Each version is kept, but a note's last is its state.
     shape: "doc",

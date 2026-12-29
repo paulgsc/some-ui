@@ -110,6 +110,22 @@ export function forgetLetGo(
   )
 }
 
+/** The last removal asked for, settled once it has ended either way. */
+let removing: Promise<unknown> = Promise.resolve()
+
+/**
+ * Runs `remove` once every removal of sessions asked for before it has ended:
+ * by hand (`home-link/let-go`, `./own`) or on their own (`./leave`). Each
+ * notes or forgets what was let go by which rows it finds, so two at once
+ * could forget one the other is taking.
+ */
+export function oneRemoval<T>(remove: () => Promise<T>): Promise<T> {
+  const run = removing.then(remove)
+  // Ignored: `run` itself tells its caller; this only says it has ended.
+  removing = run.catch(() => undefined)
+  return run
+}
+
 /** When each session `sent` remembers home holding was made, where it says. */
 export const sentMade = (sent: Sent): ReadonlySet<string> =>
   new Set(
@@ -121,23 +137,23 @@ export const sentMade = (sent: Sent): ReadonlySet<string> =>
 
 /**
  * Writes down, once, those let go before this record: what `sent` says a home
- * holds, whichever the phone was paired with, and `own` lacks; `sent` is read
- * before `own`, so one sent since isn't taken for one. True once the record
- * is whole.
+ * holds, whichever the phone was paired with, and `known` lacks, this phone's
+ * rows and those that left on their own; `sent` is read before `known`, so one
+ * sent since isn't taken for one. True once the record is whole.
  */
 export function fillLetGo(
   storage: KeyedStorage | null,
-  own: ReadonlyArray<Made>,
+  known: ReadonlyArray<Made>,
   sent: Sent | null
 ): boolean {
   const { whole, made } = sessionsLetGo(storage)
   if (whole) return true
-  const known = new Set([
+  const counted = new Set([
     ...made,
-    ...own.map(({ createdAt }) => instant(createdAt)),
+    ...known.map(({ createdAt }) => instant(createdAt)),
   ])
   const before = newestMadeFirst(
-    [...(sent === null ? [] : sentMade(sent))].filter((at) => !known.has(at))
+    [...(sent === null ? [] : sentMade(sent))].filter((at) => !counted.has(at))
   )
   // Beside `made`, whose latest may be of a let go that fails yet.
   return keep(storage, true, [
