@@ -6,6 +6,7 @@ import { ROOM_PAGE_WORDS } from "@some-ui/shared"
 import { describe, expect, it } from "vitest"
 
 import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
+import { DIGESTS_PER_RUN } from "@/lib/jobs/model"
 import type { LimitWords } from "@/lib/limits/words"
 import {
   HOME_LIMITS,
@@ -68,5 +69,11 @@ describe("limit words", () => {
         expect(words.standing("7", "20")).toContain("20")
       }
     }
+  })
+
+  it("says how many digests a new phone gets as the phone takes them (#2123)", () => {
+    expect(PHONE_LIMITS.jobDigests.then).toContain(
+      `the newest ${String(DIGESTS_PER_RUN)}.`
+    )
   })
 })
