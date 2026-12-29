@@ -211,5 +211,9 @@ describe("a pull's ask of home", () => {
     link.pairedAt = 8
     await pullOver([one])
     expect(one.runs).toBe(2)
+    // Paired as the clock ran ahead, which it no longer does.
+    link.pairedAt = 600
+    await pullOver([one])
+    expect(one.runs).toBe(2)
   })
 })

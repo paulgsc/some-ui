@@ -87,12 +87,12 @@ export function homeRefresher({
    */
   const answered = (lane: Kept, since: number): KeptRun | null => {
     const { running, last } = lane.getSnapshot()
-    return !running &&
-      last?.kind === "synced" &&
-      (last.at > since ||
-        (last.at > (pairedAt() ?? -Infinity) && justRead(last.at, now())))
-      ? last
-      : null
+    if (running || last?.kind !== "synced") return null
+    if (last.at > since) return last
+    const paired = pairedAt()
+    // Paired later than now: the clock was set back since, and tells nothing.
+    const isOtherHomes = paired !== null && paired <= now() && last.at <= paired
+    return !isOtherHomes && justRead(last.at, now()) ? last : null
   }
   const pullLane = async (
     lane: Kept,
