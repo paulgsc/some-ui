@@ -26,7 +26,7 @@ import type { KeptState } from "./kept-model"
 import type { Kept, KeptPorts } from "./kept-runtime"
 import { createKept, laneExchange } from "./kept-runtime"
 import type { KeptRecord } from "./kept-watch"
-import { askKept, watchKept } from "./kept-watch"
+import { askKept, nudgeKept, watchKept } from "./kept-watch"
 import { createLaneOrder } from "./lane-order"
 import type { HomeLinkState, Pairing } from "./model"
 import { drainStopping, homeBusy, linkOpen } from "./model"
@@ -290,7 +290,7 @@ export function laneRun(lane: Lane): Pick<Kept, "getSnapshot" | "subscribe"> {
 }
 
 /** `laneRun` in React: for a screen that shows a lane the app shell drains (a wing's mark, Settings). */
-function useLaneRun(lane: Lane): KeptState {
+export function useLaneRun(lane: Lane): KeptState {
   const run = laneRun(lane)
   return useSyncExternalStore(run.subscribe, run.getSnapshot)
 }
@@ -395,6 +395,11 @@ export function useServes(): Serves | null {
 export function askLane(lane: Lane): void {
   homeLink().lookAgain()
   askKept(wire(lane).sending, document)
+}
+
+/** As a screen that reads what `lane` brings opens without it: asks for a run, or joins the one under way. */
+export function nudgeLane(lane: Lane): void {
+  nudgeKept(wire(lane).sending, document)
 }
 
 const handed = new Map<LaneId, Lane>()
