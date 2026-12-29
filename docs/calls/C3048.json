@@ -1,0 +1,26 @@
+{
+  "id": "C3048",
+  "made": "2026-12-29",
+  "by": "claude",
+  "moves": "C1426",
+  "paths": [
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/essay.ts",
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/owed.ts",
+    "some-ui:packages/video-render/src/cards-essay.ts",
+    "some-ui:packages/video-render/src/cut-list.ts"
+  ],
+  "chose": "A week of Quickfire's essay runs at most twenty minutes, the owner's takes included as nearly as their words tell, where every other spoken cards essay keeps C1426's twelve by its words. The teaching has fourteen of them, which is twelve cards at about a minute each, some hundred and twenty words, so a full week is written tighter than a short one; the takes have at least six, about half a minute a card. The essay's length doesn't decide how much the owner practises, so a week may ask more than twelve, and a fixed order picks which are taught: one of each language, so each has its chapter, then the cards picked wrong, then those picked right with a reason said, then the rest, ties in the order they were asked. The close says how many aren't taught, and the video's description names each on a line, what it tests, its question and its answer, as many as it holds, and how many more there are. The routine gets the whole list, a wrong one marked to be asked again. When the takes run past their share, the longest is left out, whole, then the next, until the week fits, and a card picked wrong keeps its take longest; any that then fits comes back. The teaching never gives way, no take is ever cut short, and the essay says on that card that the recording was left out and that home still has it. Home's render worker holds a cards essay to fifteen minutes today, so a full week needs that raised there first, and to well past twenty, since the recorder counts a fast speaker's words as slower than they were said: the other essays' sixty.",
+  "options": [
+    "twenty minutes, twelve cards taught, the others named in the description (chosen)",
+    "hold the week itself to twelve cards; rejected: the essay's length would decide how much the owner practises",
+    "keep twelve minutes; rejected: twelve cards' teaching alone fills it, with no room for the owner's voice",
+    "no limit, as long as the takes run; rejected: twelve takes of three minutes would make an hour of a week that is meant to be quick",
+    "trim each take to its share; rejected: nothing of the owner's is cut or edited"
+  ],
+  "gray": "The owner gave no length. Twelve minutes was their bound for another essay, and how much of a long answer to play is theirs to notice.",
+  "undo": "Record a call that moves this one, and change QUICKFIRE_MOST_MS in cards-essay.ts, TAUGHT_MOST, TEACHING_MOST_MS and rankOf in owed.ts, and leftOutOf in essay.ts.",
+  "refs": [
+    "#4469",
+    "#4473"
+  ]
+}

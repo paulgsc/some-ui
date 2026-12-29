@@ -8,6 +8,7 @@ import { FlowLayer } from "@burn-ins/components/stage/flow"
 import { GameCardLayer } from "@burn-ins/components/stage/game-card"
 import { HostLayer } from "@burn-ins/components/stage/host"
 import { LegendLayer } from "@burn-ins/components/stage/legend"
+import { QuizLayer } from "@burn-ins/components/stage/quiz"
 import { RuleLayer } from "@burn-ins/components/stage/rule"
 import { ScatterLayer } from "@burn-ins/components/stage/scatter"
 import { StatPairLayer } from "@burn-ins/components/stage/stat-pair"
@@ -73,6 +74,9 @@ const Layer = ({
     }
     case "scatter": {
       return <ScatterLayer frame={frame.frame} units={units} />
+    }
+    case "quiz": {
+      return <QuizLayer frame={frame.frame} units={units} />
     }
     case "host": {
       return <HostLayer frame={frame.frame} units={units} />
