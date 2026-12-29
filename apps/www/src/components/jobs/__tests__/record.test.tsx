@@ -88,7 +88,8 @@ describe("Record's application cards", () => {
             source: "mail",
           },
         ],
-        false
+        false,
+        0
       )
     })
     expect(screen.getAllByText("Indeed")).toHaveLength(2)
@@ -102,6 +103,28 @@ describe("Record's application cards", () => {
     })
     // Answered, the reply no longer waits, and its chip still says the board.
     expect(screen.getAllByText("Indeed")).toHaveLength(1)
+  })
+
+  it("says the record is incomplete while the phone lacks some of home's (JR1)", async () => {
+    await showRecord([])
+    const { phoneJobs } = await import("@/lib/jobs")
+    const LACKS = /what you see here is incomplete/
+    const WAITS = /goes to the morning run once it can/
+    act(() => {
+      phoneJobs().keeping.merged([], true, 2)
+    })
+    expect(screen.getByText(LACKS)).toBeTruthy()
+    expect(screen.getByText(WAITS)).toBeTruthy()
+    // Once it has read it all, a later read that lacks some holds nothing back.
+    act(() => {
+      phoneJobs().keeping.merged([], true, 0)
+    })
+    expect(screen.queryByText(LACKS)).toBeNull()
+    act(() => {
+      phoneJobs().keeping.merged([], false, 1)
+    })
+    expect(screen.getByText(LACKS)).toBeTruthy()
+    expect(screen.queryByText(WAITS)).toBeNull()
   })
 
   it("while waiting, offers only the outcomes still ahead", async () => {

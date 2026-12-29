@@ -342,6 +342,12 @@ type JobsHome = {
    */
   recordRead: boolean
   /**
+   * How many events home held at the last read that it couldn't serve, or
+   * this build couldn't read, and this record doesn't have (JR1): while any
+   * is lacking, what the phone shows is incomplete.
+   */
+  recordLacks: number
+  /**
    * The shares this record made before it read home's whole copy, by id
    * (JR1): home's copy went in front of them, so what each covers by place
    * no longer matches what it carried. None counts as delivering anything
@@ -419,6 +425,7 @@ export const EMPTY: JobsState = {
     briefsUnread: [],
     briefsUnreadBy: null,
     recordRead: false,
+    recordLacks: 0,
     unvouched: [],
     received: [],
     takenFiles: [],
@@ -527,6 +534,11 @@ export type JobsAction =
        * from; every later read lays it after.
        */
       whole: boolean
+      /**
+       * How many events home holds that this phone neither read nor has
+       * (JR1): above 0, the read isn't home's whole copy.
+       */
+      lacks: number
     }
   /** Home said which version it runs: what another refused goes again (RFA1). */
   | { type: "home-is"; version: string }
@@ -1026,7 +1038,9 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         inLog.add(e.id)
         return true
       })
-      const recordRead = state.home.recordRead || action.whole
+      const recordRead =
+        state.home.recordRead || (action.whole && action.lacks === 0)
+      const recordLacks = action.lacks
       // Shares made before home's copy goes in front of them stop vouching
       // for what they covered (JR1, #3830).
       // So does a share a later read brings (TP1, #4048): it is another
@@ -1043,9 +1057,10 @@ export function step(state: JobsState, action: JobsAction): JobsState {
               ),
             ]
       if (lacking.length === 0) {
-        return recordRead === state.home.recordRead
+        return recordRead === state.home.recordRead &&
+          recordLacks === state.home.recordLacks
           ? state
-          : { ...state, home: { ...state.home, recordRead } }
+          : { ...state, home: { ...state.home, recordRead, recordLacks } }
       }
       const held = new Set(state.home.held)
       return {
@@ -1056,6 +1071,7 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         home: {
           ...state.home,
           recordRead,
+          recordLacks,
           unvouched,
           received: [...state.home.received, ...lacking.map((e) => e.id)],
           held: [

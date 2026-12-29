@@ -184,6 +184,7 @@ describe("decisionsFile", () => {
     const mail = step(state, {
       type: "home-record",
       whole: false,
+      lacks: 0,
       events: [
         {
           id: "mail-18c2f0a9b3d4e5f6",
@@ -546,6 +547,7 @@ describe("a log home restored", () => {
       type: "home-record",
       events: held,
       whole: true,
+      lacks: 0,
     })
     const again = fileOf(
       decisionsFile(restored, "2026-10-20", "2026-10-20T22:00:00Z")
@@ -577,6 +579,7 @@ describe("a log home restored", () => {
       type: "home-record",
       events: made.log,
       whole: true,
+      lacks: 0,
     })
     const file = fileOf(scoutsFile(restored, new Date(2026, 9, 18, 20, 5, 0)))
     expect(JSON.parse(file.json).scouts[0].voice).toEqual([

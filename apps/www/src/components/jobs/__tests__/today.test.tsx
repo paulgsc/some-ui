@@ -547,7 +547,8 @@ describe("Today, while an application waits on me (JOBMAIL-FIRST)", () => {
           source: "mail",
         },
       ],
-      false
+      false,
+      0
     )
     await reopenToday()
     expect(screen.getByText("LinkedIn")).toBeTruthy()
@@ -575,7 +576,8 @@ describe("Today, while an application waits on me (JOBMAIL-FIRST)", () => {
           source: "mail",
         },
       ],
-      false
+      false,
+      0
     )
     await reopenToday()
     expect(screen.getByText("Waits on you")).toBeTruthy()

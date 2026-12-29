@@ -392,6 +392,19 @@ const inboxWaitAsks: Readonly<Record<WaitingOutcome, string>> = {
   offer: "made an offer",
 }
 
+/**
+ * That this phone lacks some of the record home holds (`home.recordLacks`),
+ * and, on one that has never had it all, that what I say here waits.
+ */
+export function recordLacking(lacks: number, hadAll: boolean): string | null {
+  if (lacks === 0) return null
+  const missing =
+    "Part of your Jobs record on home can’t be read yet, so what you see here is incomplete."
+  return hadAll
+    ? missing
+    : `${missing} What you decide here is kept, and goes to the morning run once it can.`
+}
+
 /** Says I did my part on what an application waits on me for (`answered`). */
 export const didMyPart = "I’ve done my part"
 

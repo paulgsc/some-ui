@@ -635,6 +635,7 @@ describe("courseOf", () => {
     const late = step(interview, {
       type: "home-record",
       whole: false,
+      lacks: 0,
       events: [
         {
           id: "mail-2",
@@ -660,6 +661,7 @@ describe("courseOf", () => {
     const late = step(interview, {
       type: "home-record",
       whole: false,
+      lacks: 0,
       events: [
         {
           id: "mail-1",
@@ -1150,7 +1152,8 @@ describe("what home read from mail beyond a reply (C1940, C1942)", () => {
   const fromHome = (
     state: JobsState,
     events: ReadonlyArray<JobEvent>
-  ): JobsState => step(state, { type: "home-record", whole: false, events })
+  ): JobsState =>
+    step(state, { type: "home-record", whole: false, lacks: 0, events })
 
   it("lists an application read from a confirmation, sent the day it was, beside the picks", () => {
     const state = fromHome(record(opened, { type: "taken", ...ref() }), [

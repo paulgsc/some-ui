@@ -157,8 +157,17 @@ function keeping(
     ): void => {
       k.current = step(k.current, { type: "home-answered", held, refused })
     },
-    merged: (events: ReadonlyArray<JobEvent>, whole: boolean): boolean => {
-      const next = step(k.current, { type: "home-record", events, whole })
+    merged: (
+      events: ReadonlyArray<JobEvent>,
+      whole: boolean,
+      lacks: number
+    ): boolean => {
+      const next = step(k.current, {
+        type: "home-record",
+        events,
+        whole,
+        lacks,
+      })
       const changed = next !== k.current
       k.current = next
       return changed
@@ -331,6 +340,7 @@ describe("exchangeJobs", () => {
       briefsUnread: [],
       briefsUnreadBy: null,
       recordRead: true,
+      recordLacks: 0,
       unvouched: [],
       received: [],
       takenFiles: [],
@@ -604,6 +614,96 @@ describe("exchangeJobs", () => {
     expect(kept.kind === "kept" && kept.state.home.unvouched).toEqual([
       "s-before",
     ])
+  })
+
+  describe("JR1: a read that leaves something out", () => {
+    const file: Outgoing = {
+      kind: "decisions",
+      name: "decisions-2026-10-20.json",
+      says: "x",
+      json: "{}",
+      since: 0,
+      through: 0,
+      untouched: [],
+    }
+    /** Home holding `events`, and `unread` more it says it couldn't read. */
+    const leaving =
+      (events: ReadonlyArray<unknown>, unread?: number) =>
+      (call: Call): { status: number; body: unknown } =>
+        call.method === "GET" && call.path === "/jobs"
+          ? {
+              status: 200,
+              body: { events, ...(unread === undefined ? {} : { unread }) },
+            }
+          : holding()(call)
+    const run = async (
+      start: JobsState,
+      events: ReadonlyArray<unknown>,
+      unread?: number
+    ): Promise<unknown> => {
+      let whole = false
+      const k = keeping(start, (_state, kind) =>
+        kind === "decisions" ? file : null
+      )
+      k.recordWhole = (): void => {
+        whole = true
+      }
+      const h = home(leaving(events, unread))
+      await exchangeJobs(k, h.send)
+      return {
+        files: h.calls.some((c) => c.path.startsWith("/jobs/files")),
+        lacks: k.current.home.recordLacks,
+        read: k.current.home.recordRead,
+        whole,
+      }
+    }
+    const [e1, e2, e3] = withLog.log
+    const odd = { id: "odd", at: e1.at, type: "a-newer-kind" }
+    const all = { files: true, lacks: 0, read: true, whole: true }
+    const none = { files: false, read: false, whole: false }
+    /** A reset record that recorded the last two again itself, held by home. */
+    const again: JobsState = {
+      ...withLog,
+      log: [e2, e3],
+      home: { ...withLog.home, recordRead: false, held: ["e2", "e3"] },
+    }
+
+    it.each([
+      ["nothing, from a home that says so", EMPTY, [e1, e2, e3], 0, all],
+      ["nothing, from a home before it", EMPTY, [e1, e2, e3], undefined, all],
+      ["what home couldn't read", EMPTY, [e1], 2, { ...none, lacks: 2 }],
+      ["what this build can't", EMPTY, [e1, odd], 0, { ...none, lacks: 1 }],
+      ["both", EMPTY, [e1, odd], 2, { ...none, lacks: 3 }],
+      ["only what the record has", again, [e1], 2, all],
+      ["one more than it has", again, [e1], 3, { ...none, lacks: 1 }],
+      [
+        "some, once it had read it all",
+        withLog,
+        [e1, e2, e3, odd],
+        1,
+        { files: true, lacks: 2, read: true, whole: false },
+      ],
+    ] as const)("leaving out %s", async (_, start, events, unread, ends) => {
+      expect(await run(start, events, unread)).toEqual(ends)
+    })
+
+    it("files once a later read leaves nothing out, with what came first kept", async () => {
+      const k = keeping(EMPTY, (_state, kind) =>
+        kind === "decisions" ? file : null
+      )
+      await exchangeJobs(k, home(leaving([e1, e3], 1)).send)
+      expect(k.current.log.map((e) => e.id)).toEqual(["e1", "e3"])
+      const h = home(leaving([e1, e2, e3], 0))
+      await exchangeJobs(k, h.send)
+      expect(h.calls.some((c) => c.path.startsWith("/jobs/files"))).toBe(true)
+      expect(k.current.home).toMatchObject({ recordRead: true, recordLacks: 0 })
+      expect(new Set(k.current.log.map((e) => e.id))).toEqual(
+        new Set([
+          ...["e1", "e2", "e3"],
+          ...k.current.log.slice(3).map((e) => e.id),
+        ])
+      )
+    })
   })
 
   it("keeps whether home's copy was read, and reads it once on a record kept before (JR1)", () => {

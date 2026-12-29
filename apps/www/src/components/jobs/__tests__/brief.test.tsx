@@ -294,7 +294,8 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
             source: "mail",
           },
         ],
-        false
+        false,
+        0
       )
     })
     expect(
@@ -322,7 +323,8 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
           source: "mail",
         },
       ],
-      false
+      false,
+      0
     )
     const name = "job-brief-mail-n1.json"
     phoneJobs().keeping.briefsFetched(
