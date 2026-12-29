@@ -287,6 +287,13 @@ describe("decisionsFile", () => {
       outcomeId: screen,
       answer: "scheduled",
       on: "2026-10-22",
+      note: "After the dentist",
+    })
+    state = record(state, {
+      type: "answered",
+      outcomeId: screen,
+      answer: "done",
+      note: "It went badly",
     })
     // A go is retired: only an older record holds one.
     const old: JobEvent = {
@@ -299,7 +306,7 @@ describe("decisionsFile", () => {
       note: "Need a week",
     }
     state = { ...state, log: [...state.log, old] }
-    const [no, set, go] = state.log.slice(-3)
+    const [no, set, done, go] = state.log.slice(-4)
     const shared = JSON.parse(
       fileOf(decisionsFile(state, "2026-10-18", "2026-10-18T23:00:00Z")).json
     ).nextSteps
@@ -317,6 +324,7 @@ describe("decisionsFile", () => {
         answer: "scheduled",
         on: "2026-10-22",
       },
+      { id: done.id, at: done.at, outcomeId: screen, answer: "done" },
       { id: go.id, at: go.at, outcomeId: screen, answer: "go" },
     ])
   })

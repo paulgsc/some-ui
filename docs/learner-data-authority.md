@@ -133,7 +133,8 @@ a job board's notice that a company wrote there, the board's own messages
 page at its plain address (C2232). What the
 owner did about the step (scheduled and on what day, done, or not and why)
 stays in the Jobs record on home, and reaches the routine only in the
-decisions file and, without the why, in home's Jobs index (C2933).
+decisions file and in home's Jobs index (C2933), without the why or the
+owner's words (C3087: files shared before it hold both).
 
 JOBMAIL-ACT (#3789; the owner, 2026-12-10: "I don't want to be at the email
 until like I need to be") adds no third party. From the deck's /3 on (MAIL.md's
