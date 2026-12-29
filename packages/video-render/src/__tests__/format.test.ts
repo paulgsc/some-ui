@@ -194,6 +194,20 @@ describe("an upload's copy", () => {
     expect(fits("a", "")).toBe(false)
   })
 
+  it("never links the code, and may say it is public (C3056)", () => {
+    for (const address of [
+      "https://github.com/paulgsc/some-ui",
+      "GitHub.com/paulgsc",
+      "git@github.com:paulgsc/server.git",
+      "https://raw.githubusercontent.com/paulgsc/some-ui/main/README.md",
+      "paulgsc.github.io/some-ui/authorship?r=A",
+    ]) {
+      expect(fits("a", `The code: ${address}`), address).toBe(false)
+      expect(fits(address, "a"), address).toBe(false)
+    }
+    expect(fits("a", "The code is public.")).toBe(true)
+  })
+
   it("may be absent from an episode file made before shows carried one", () => {
     const made = episodeOf(format(1), input([[], [], []]))
     if (!made.ok) throw new Error(made.problems.join("; "))

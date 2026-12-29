@@ -572,7 +572,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
     {
       modules: ["apps/www/src/lib/web-surface/burn-ins/**"],
       profiles: ["lan", "pages"],
-      why: "what every video carries, its preview, its recorder page and their font, desktop pages for tuning and recording what the renderer lays over a video, and the authorship record every published video's end card links, the one the public site serves (C1055): only the web door (src/lib/web-surface) binds it, and not in the Android app's build",
+      why: "what every video carries, its preview, its recorder page and their font, desktop pages for tuning and recording what the renderer lays over a video, and the authorship record an older video's end card links, the one the public site serves (C1055): only the web door (src/lib/web-surface) binds it, and not in the Android app's build",
     },
     {
       modules: ["apps/www/src/lib/testing-data/**"],
@@ -678,7 +678,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "apps/www/src/landing/authorship.tsx",
         "apps/www/src/lib/web-surface/burn-ins/authorship.tsx",
       ],
-      why: "the record every published video's end card links to (C1055, #3401): without these its page draws nothing",
+      why: "the record an older video's end card links to (C1055, #3401): without these its page draws nothing",
     },
     {
       profile: "pages",

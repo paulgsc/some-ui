@@ -44,9 +44,10 @@ it is; each module's header does the same for its part:
   video, and the mark in the gutter beside the picture between them. Its
   params come only from `@some-ui/video-render`'s `authorshipParams`.
 - `src/lib/authorship-link.ts`, `src/components/authorship-record`: the link
-  the end card prints, one character a scene, and the page it opens,
-  `/authorship?r=…`, which draws the mark's key and that video's record from
-  the link alone and keeps nothing.
+  end cards printed until 2026-12-29 (C3057), one character a scene, and the
+  page it opens, `/authorship?r=…`, which draws the mark's key and that
+  video's record from the link alone and keeps nothing. New videos print no
+  address; the page stays for the ones already out.
 - `src/lib/game-card.ts`: Game Week Bites' cards (GWB12), design `gridiron-v1`.
 - `src/lib/preview-mark.ts`: the mark on every frame of a template's preview
   (SFEED12, #2757), design `plate-v1`, in the frame's foot: under the band

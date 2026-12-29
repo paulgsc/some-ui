@@ -1,0 +1,15 @@
+{
+  "id": "C3056",
+  "made": "2026-12-29",
+  "by": "owner",
+  "paths": [
+    "some-ui:CLAUDE.md",
+    "some-ui:packages/video-render/src/episode.ts",
+    "some-ui:apps/www/src/lib/web-surface/call/frame-words.ts"
+  ],
+  "chose": "No video essay, and no YouTube description, links the repository. The owner: \"I'm actually not a fan of like putting my GitHub link in my video essays and in the YouTube description. To me, it goes against my own idiom. I view it as funneling, and I don't like funnels. … Like if you want to find my repo, you can find it. It's public. … But we can just say that the repo is public … We will not add the link to the repository in the video essay.\"",
+  "undo": "Record a call that moves this one, then put the address back on the stages' closing line and drop the check in UploadCopySchema.",
+  "refs": [
+    "#4193"
+  ]
+}
