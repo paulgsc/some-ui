@@ -621,8 +621,8 @@ const Today = (): JSX.Element => {
   const freshReplies = replies.filter((w) => !known.has(w.id)).length
   const freshJobs = rows.filter((r) =>
     owedOf(r.course).some((o) => !known.has(o.id))
-  ).length
-  const fresh = freshJobs + freshReplies
+  )
+  const fresh = freshJobs.length + freshReplies
   // Read once, as Today opens, and let go for good once nothing listed waits.
   const [opensOnWaiting, setOpensOnWaiting] = useState(shown > 0)
   if (opensOnWaiting && shown === 0) setOpensOnWaiting(false)
@@ -644,7 +644,7 @@ const Today = (): JSX.Element => {
             },
           }}
         >
-          {waitsOnYouNow(freshJobs, freshReplies)}
+          {waitsOnYouNow(freshJobs.length, freshReplies)}
         </Notice>
       )}
       {first && (
