@@ -534,14 +534,19 @@ function put(next: ReadonlyArray<Reflection>, id: string): KeepResult {
 }
 
 /**
- * Removes `set`, all its answers taken back at `at`, with that noted for home:
+ * Removes `set`, all its answers taken back at `at`, with that noted for home,
+ * its session named by `match` too:
  * before the set goes, where there is room, so an app closed between the two
  * has the set still, or else in the room it leaves, before anything the list
- * lacks takes that. Neither, and the set is put back, unless the phone is
+ * lacks takes that. Neither, and the set is put back as it was, unless the phone is
  * full, can't read the notes there, and gave that room to a spoken one.
  */
-function takeBack(set: Reflection, at: string): KeepResult {
-  const { body: _answers, ...said } = set
+function takeBack(
+  set: Reflection,
+  match: SessionMatch,
+  at: string
+): KeepResult {
+  const { body: _answers, ...said } = withMatch(set, match)
   const note = (): boolean =>
     owed.put(
       { ...said, createdAt: at },
@@ -673,8 +678,7 @@ export const reflections = {
     const set = was ?? last
     // Named as the session is, not as the set that showed: that may be
     // another phone's, which names none.
-    if (set !== undefined && !has)
-      return takeBack(withMatch(set, match), createdAt)
+    if (set !== undefined && !has) return takeBack(set, match, createdAt)
     const result = put(next, id)
     // None given, none taken back: home may still have the last to hear of.
     if (has && result === "kept") forgetOwed(new Set([sessionId]))
