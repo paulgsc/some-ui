@@ -13,7 +13,7 @@ import {
 import type { Prepared } from "@rust-rounds/lib/monday/bundle"
 import { prepare } from "@rust-rounds/lib/monday/bundle"
 import { finish, TYPESCRIPT_LINE } from "@rust-rounds/lib/monday/finish"
-import { holdsTypeScript } from "@rust-rounds/lib/monday/home-takes"
+import { weekMayHold } from "@rust-rounds/lib/monday/home-takes"
 import type { Pages } from "@rust-rounds/lib/monday/reader"
 import {
   SAMPLE_BRIEF,
@@ -55,12 +55,14 @@ function sampled(id: keyof typeof WEEKS): Prepared {
   const next = prepared.bundle.next
   if (next === null) throw new Error("the sample owes no next week")
   const [monday, sunday] = WEEKS[id]
+  const held = weekMayHold(id, { may: true })
   const week = {
     id,
     opens: `${monday}T00:00:00-08:00`,
     due: `${sunday}T23:59:00-08:00`,
     code: { "some-ui": UI },
-    typescript: holdsTypeScript(id, true),
+    typescript: held.may,
+    noTypeScript: held.may ? null : held.why,
   }
   return {
     ...prepared,
@@ -153,7 +155,7 @@ describe("finish, a TypeScript ticket (RR41)", () => {
 
   it("is refused before its first week, a starter alone too", () => {
     const refused = [
-      `week: TB-104: TypeScript programs wait for ${TYPESCRIPT_FROM}, and for a home that takes them (prepare says); write it in Rust`,
+      `week: TB-104: this week can't hold TypeScript (TypeScript starts with ${TYPESCRIPT_FROM}); write it in Rust`,
     ]
     expect(
       problems(finished(REAL_CODE_FROM, [typeScriptTicket(SIGNALS)]))
