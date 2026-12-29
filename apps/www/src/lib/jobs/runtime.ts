@@ -240,6 +240,8 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
   let problem: string | null = null
   const keptDrafts = readDrafts(ports.storage)
   let drafts = keptDrafts.drafts
+  /** The forms typed in since the app opened, by owner. */
+  const inUse = new Set<string>()
   let picks = 0
   const listeners = new Set<() => void>()
   let notice: NoticeView = {
@@ -457,6 +459,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
     const next = withDraft(drafts, owner, draft)
     if (next === drafts) return
     drafts = next
+    inUse.add(owner)
     const kept =
       !readOnly && keptDrafts.writable && writeDrafts(ports.storage, drafts)
     if (draft !== null) {
@@ -524,23 +527,6 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
     return true
   }
 
-  /**
-   * Files the notes of forms given up on (#2443): at each start, once the
-   * shelf's notes are in, and each time home answers, so an app left open
-   * for days does it too. Bookkeeping nobody asked for: quiet.
-   */
-  function fileGivenUp(): void {
-    const now = ports.now()
-    commit(
-      {
-        type: "forms-given-up",
-        today: pacificDay(now),
-        at: now.toISOString(),
-      },
-      true
-    )
-  }
-
   const start = shelfStart(() => {
     const named = (): Array<string> => state.voice.map((n) => n.id)
     return audio
@@ -565,8 +551,8 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
             // Filed by an event the record was killed before it was saved
             // with, it isn't: its form is recorded again. One from a record
             // moved aside was, though that event isn't in this one's log.
-            // One of a form given up on names no event: this start files it
-            // again (`fileGivenUp`).
+            // One of a form given up on names no event: the next exchange
+            // files it again (`recordWhole`).
             const isFiled =
               entry.aside === true ||
               state.log.some(({ at }) => at === filed?.at)
@@ -591,7 +577,6 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
           over.set(item.id, supersedes)
           showSaid({ type: "voice-as-noted", note: item })
         }
-        fileGivenUp()
         return true
       })
       .catch((error: unknown) => {
@@ -614,6 +599,21 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         commit({ type: "home-answered", held, refused })
       },
       merged: (events, whole) => commit({ type: "home-record", events, whole }),
+      // Files the notes of forms given up on (#2443), now the log has all home
+      // holds: a record reset, or a pick another phone took, reads as lapsed
+      // before that. Bookkeeping nobody asked for: quiet.
+      recordWhole(): void {
+        const now = ports.now()
+        commit(
+          {
+            type: "forms-given-up",
+            today: pacificDay(now),
+            at: now.toISOString(),
+            inUse,
+          },
+          true
+        )
+      },
       fetched(digests, runs): void {
         const action: JobsAction = {
           type: "fetched",
@@ -624,7 +624,6 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         // Only that home answered, and what its runs did, copies of home's
         // that nobody asked for: quiet.
         commit(action, step(state, action).digests === state.digests)
-        fileGivenUp()
       },
       // Copies of home's that nobody asked for: quiet.
       briefsFetched(files, after, unread): void {

@@ -471,9 +471,16 @@ export type JobsAction =
   | { type: "voice-set-aside"; id: string; at: string }
   /**
    * On Pacific day `today`, files the notes of forms given up on
-   * (`abandonedVoice`), so they go home and leave the phone (#2443).
+   * (`abandonedVoice`), so they go home and leave the phone (#2443). Only of
+   * a log that has all home holds; `inUse`: the forms used since the app
+   * opened, by owner.
    */
-  | { type: "forms-given-up"; today: string; at: string }
+  | {
+      type: "forms-given-up"
+      today: string
+      at: string
+      inUse: ReadonlySet<string>
+    }
   /** A note as its entry beside its audio has it, which the record missed. */
   | { type: "voice-as-noted"; note: VoiceNote }
   /**
@@ -870,7 +877,7 @@ export function step(state: JobsState, action: JobsAction): JobsState {
       return voice === state.voice ? state : { ...state, voice }
     }
     case "forms-given-up": {
-      const refs = abandonedVoice(state, action.today)
+      const refs = abandonedVoice(state, action.today, action.inUse)
       if (refs.size === 0) return state
       return {
         ...state,

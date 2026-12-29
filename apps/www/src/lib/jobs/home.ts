@@ -155,6 +155,8 @@ export type JobsRecordPort = {
    * false if the record couldn't keep them.
    */
   merged: (events: ReadonlyArray<JobEvent>, whole: boolean) => boolean
+  /** The log has all home holds, as of this exchange's read. */
+  recordWhole: () => void
   /**
    * Digests home holds, for the record to take in, and its runs' records
    * (none from a home that doesn't keep them).
@@ -347,11 +349,14 @@ async function readRecord(
   const lacking = events.some((e) => !inLog.has(e.id))
   // A whole read is merged even when nothing is lacking, so the record
   // notes it read home's copy (`recordRead`) and lays the next after the log.
-  if (!lacking && !whole) return null
-  const kept = keeping.merged(events, whole)
-  if (lacking && !kept) {
-    return { kind: "failed", why: "this phone couldn't keep home's record" }
+  if (lacking || whole) {
+    const kept = keeping.merged(events, whole)
+    if (lacking && !kept) {
+      return { kind: "failed", why: "this phone couldn't keep home's record" }
+    }
   }
+  // Not while home holds one this build can't read: it may say more.
+  if (passed.length === 0) keeping.recordWhole()
   return null
 }
 

@@ -395,11 +395,16 @@ describe("the notes of a form given up on (#2443)", () => {
       (next, note) => step(next, { type: "voice-kept", note }),
       state
     )
-  const giveUp = (state: JobsState, today: string): JobsState =>
+  const giveUp = (
+    state: JobsState,
+    today: string,
+    inUse: ReadonlyArray<string> = []
+  ): JobsState =>
     step(state, {
       type: "forms-given-up",
       today,
       at: `${today}T18:00:00.000Z`,
+      inUse: new Set(inUse),
     })
   const filed = (state: JobsState): Array<string> =>
     state.voice.flatMap((note) => (note.filed === undefined ? [] : [note.id]))
@@ -459,12 +464,14 @@ describe("the notes of a form given up on (#2443)", () => {
     }
   )
 
-  it("leaves one said lately, one an event names and the scout's, and takes one kept before the phone noted when", () => {
+  it("leaves all of a form said in lately or typed in, one an event names and the scout's, and takes one kept before the phone noted when", () => {
+    const pass = pickOwner(DAY, SW.id, "pass")
     let state = keep(
       opened,
       said("old"),
+      said("other", EARLY, pickOwner(DAY, SW.id, "debrief")),
       said("late", "2026-10-20T17:00:00Z"),
-      said("named", EARLY),
+      said("named", EARLY, pass),
       said("scout", EARLY, SCOUT_OWNER)
     )
     state = record(state, {
@@ -476,8 +483,10 @@ describe("the notes of a form given up on (#2443)", () => {
     })
     // Passed, but none has waited long enough yet.
     expect(giveUp(state, "2026-10-20")).toBe(state)
-    expect(filed(giveUp(state, "2026-10-21"))).toEqual(["old"])
-    expect(filed(giveUp(state, "2026-10-23"))).toEqual(["old", "late"])
+    // One said lately keeps the older one beside it.
+    expect(filed(giveUp(state, "2026-10-21"))).toEqual(["other"])
+    expect(filed(giveUp(state, "2026-10-23"))).toEqual(["old", "other", "late"])
+    expect(filed(giveUp(state, "2026-10-23", [owner]))).toEqual(["other"])
   })
 })
 

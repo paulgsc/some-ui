@@ -5776,7 +5776,7 @@
       "store": "phone:job-voice",
       "class": "record",
       "growth": "bounded: JOB_VOICE_MAX_BYTES = JOB_VOICE_NOTES (40) x 240,000 = 9,600,000 B of Jobs voice notes; past it a take is refused.",
-      "horizon": "a note's audio leaves once home holds it (letGo, LG1), and nothing else removes one: a draft's note set aside or recorded again (D2, D3, MIC5) is filed with the event that records its form and goes home under it, then leaves the same way; one on a pick's form given up on (the pick no longer open, the note itself waited the days a pick waits before it lapses) is filed under the pick and leaves the same way (#2443, C3042), while the scout form's wait for the next scout; a Drive share is a copy",
+      "horizon": "a note's audio leaves once home holds it (letGo, LG1), and nothing else removes one: a draft's note set aside or recorded again (D2, D3, MIC5) is filed with the event that records its form and goes home under it, then leaves the same way; one on a pick's form given up on (the pick no longer open, nothing said in the form for the days a pick waits before it lapses) is filed under the pick and leaves the same way (#2443, C3042); one on a pick taken and never debriefed stays, and the scout form's wait for the next scout; a Drive share is a copy",
       "family": "what-is-kept"
     },
     {

@@ -41,8 +41,8 @@ export function formVoice(
 
 /**
  * `owner`'s notes as the take pattern lists them, answering `owner`. A
- * draft's note goes home only once an event names it, so each is kept on
- * this phone.
+ * note listed here has not gone home (an event names it, or it is filed,
+ * first), so each is kept on this phone.
  */
 export function formTakes(state: JobsState, owner: string): Array<PatternTake> {
   return formVoice(state, owner).map((note, at) => ({
@@ -84,29 +84,38 @@ function pickOf(owner: string): { day: string; pickId: string } | null {
 /**
  * On Pacific day `today`, the notes of forms given up on, each with its
  * pick as home is told it (`<day>:<pick>`): no event names one, its pick is
- * no longer open (lapsed, passed, archived or debriefed), and it has itself
- * waited as long as a pick does before it lapses (`hasLapsed`), so one said
- * lately stays in the form it was said in (C3042). Those in the draft and
- * those out of it alike. The scout's form is never one: it stays open for
- * the next scout, whose event files what is out of its draft.
+ * no longer open (lapsed, passed, archived or debriefed), and nothing was
+ * said in its form for as long as a pick waits before it lapses
+ * (`hasLapsed`), so a form gone back to keeps all it holds (C3042). Those in
+ * the draft and those out of it alike. None of a form in `inUse`.
+ *
+ * Two kinds of form are never given up on: the scout's, which stays open for
+ * the next scout, whose event files what is out of its draft; and one of a
+ * pick taken and never debriefed, which stays open.
+ *
+ * It reads the log, so it is asked only of one that has all home holds.
  */
 export function abandonedVoice(
   state: JobsState,
-  today: string
+  today: string,
+  inUse: ReadonlySet<string>
 ): ReadonlyMap<string, string> {
-  const keep = named(state.log)
   const refs = new Map<string, string>()
-  for (const note of state.voice) {
-    const pick = pickOf(note.owner)
-    if (pick === null || note.filed !== undefined || keep.has(note.id)) continue
-    const at = new Date(note.at ?? "")
-    // One kept before the phone noted when is as old as its digest.
-    const said = Number.isNaN(at.getTime()) ? pick.day : pacificDay(at)
+  for (const owner of new Set(state.voice.map((note) => note.owner))) {
+    const pick = pickOf(owner)
+    if (pick === null || inUse.has(owner)) continue
+    const notes = formVoice(state, owner)
+    const waited = notes.every((note) => {
+      const at = new Date(note.at ?? "")
+      // One kept before the phone noted when is as old as its digest.
+      const said = Number.isNaN(at.getTime()) ? pick.day : pacificDay(at)
+      return hasLapsed(said, today)
+    })
     if (
-      hasLapsed(said, today) &&
+      waited &&
       standingOf(state, pick.day, pick.pickId, today).kind !== "open"
     )
-      refs.set(note.id, `${pick.day}:${pick.pickId}`)
+      for (const { id } of notes) refs.set(id, `${pick.day}:${pick.pickId}`)
   }
   return refs
 }

@@ -28,9 +28,6 @@ const blob = (text: string): Blob =>
 const settle = (): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, 0))
 
-/** What home is told a note of the pick given up on below belongs to. */
-const REFS = ["2026-10-18:acme-swe"]
-
 describe("createJobsRuntime", () => {
   it("opens a picked digest, and a later pick wins over one still being read", async () => {
     const runtime = createJobsRuntime(ports())
@@ -802,14 +799,21 @@ describe("createJobsRuntime", () => {
     }
   )
 
-  it.each(["a start", "home's answer"])(
-    "files the notes of a form given up on at %s, and again when it was killed before that was saved (#2443)",
-    async (when) => {
+  describe("a form given up on (#2443)", () => {
+    const OWNER = pickOwner("2026-10-18", "acme-swe", "debrief")
+    const REFS = ["2026-10-18:acme-swe"]
+    /** A phone with a note said on the 18th, now the 21st, and home's record. */
+    const phone = async (
+      record: ReadonlyArray<object>
+    ): Promise<{
+      p: ReturnType<typeof ports>
+      open: () => Promise<ReturnType<typeof createJobsRuntime>>
+      exchange: (on: ReturnType<typeof createJobsRuntime>) => Promise<unknown>
+    }> => {
       let now = new Date("2026-10-18T17:00:00Z")
       const p = ports({ now: () => now })
-      const owner = pickOwner("2026-10-18", "acme-swe", "pass")
       await p.audio.put("a", new Blob(["a"]), {
-        item: { ...note("a", owner), at: now.toISOString() },
+        item: { ...note("a", OWNER), at: now.toISOString() },
         supersedes: null,
       })
       const open = async (): Promise<ReturnType<typeof createJobsRuntime>> => {
@@ -818,22 +822,71 @@ describe("createJobsRuntime", () => {
         await settle()
         return runtime
       }
-      const filed = (runtime: ReturnType<typeof createJobsRuntime>): unknown =>
-        runtime.getSnapshot().state.voice.map((each) => each.filed?.ref)
-      const first = await open()
-      expect(filed(first)).toEqual([undefined])
-      const saved = p.storage.getItem(STORAGE_KEY) ?? ""
+      await open()
       now = new Date("2026-10-21T17:00:00Z")
-      if (when === "a start") expect(filed(await open())).toEqual(REFS)
-      else {
-        first.keeping.fetched([], undefined)
-        expect(filed(first)).toEqual(REFS)
-      }
+      const send: HomeCall = (method, path) =>
+        Promise.resolve(
+          method === "GET" && path === "/jobs"
+            ? { status: 200, body: JSON.stringify({ events: record }) }
+            : { status: 503, body: "" }
+        )
+      return { p, open, exchange: (on) => exchangeJobs(on.keeping, send) }
+    }
+    const filed = (runtime: ReturnType<typeof createJobsRuntime>): unknown =>
+      runtime.getSnapshot().state.voice.map((each) => each.filed?.ref)
+    const taken = {
+      id: "t1",
+      at: "2026-10-18T18:00:00.000Z",
+      type: "taken",
+      day: "2026-10-18",
+      pickId: "acme-swe",
+      fingerprint: "a|b|c",
+    }
+
+    it("has its notes filed once the phone has read home's record, and again when it was killed before that was saved", async () => {
+      const { p, open, exchange } = await phone([])
+      const runtime = await open()
+      expect(filed(runtime)).toEqual([undefined])
+      const saved = p.storage.getItem(STORAGE_KEY) ?? ""
+      await exchange(runtime)
+      expect(filed(runtime)).toEqual(REFS)
       await settle()
       p.storage.setItem(STORAGE_KEY, saved)
-      expect(filed(await open())).toEqual(REFS)
-    }
-  )
+      const next = await open()
+      await exchange(next)
+      expect(filed(next)).toEqual(REFS)
+    })
+
+    it("isn't one whose pick home's record says was taken, on a phone whose own was reset or lacks it", async () => {
+      const { p, open, exchange } = await phone([taken])
+      p.storage.setItem(STORAGE_KEY, "{torn")
+      const runtime = await open()
+      expect(filed(runtime)).toEqual([undefined])
+      await exchange(runtime)
+      expect(runtime.getSnapshot().state.log).toHaveLength(1)
+      expect(filed(runtime)).toEqual([undefined])
+      expect(formTakes(runtime.getSnapshot().state, OWNER)).toHaveLength(1)
+    })
+
+    it("isn't known while home holds an event this build can't read, nor one typed in since the app opened", async () => {
+      const unread = await phone([{ ...taken, type: "from-a-later-build" }])
+      const later = await unread.open()
+      await unread.exchange(later)
+      expect(filed(later)).toEqual([undefined])
+
+      const { open, exchange } = await phone([])
+      const runtime = await open()
+      runtime.draft(OWNER, {
+        form: "debrief",
+        minutes: null,
+        friction: null,
+        chips: [],
+        what: "I",
+      })
+      await exchange(runtime)
+      expect(filed(runtime)).toEqual([undefined])
+    })
+  })
 
   it("KS1: a note its record has no room for keeps nothing else from being stored", async () => {
     const { p, say, room } = filling()
