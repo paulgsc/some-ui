@@ -22,8 +22,7 @@ import { endsAsks } from "./waiting"
  * - `due`: each step with a deck that I neither answered nor the pass
  *   settled, of an application nothing ended since (`endedIn`), whose day
  *   (`dueDay`) is before `today`, oldest first, at most `MAX_DUE_PER_RUN`;
- *   `later` counts the rest. A later ask of the application leaves it due:
- *   each ask is settled on its own (C3078).
+ *   `later` counts the rest.
  * - `booked`: each step with a deck, not ended, declined or lapsed, nor
  *   done with a later ask of its application come since (or a confirmation
  *   of the later one could be for either), until
@@ -68,8 +67,7 @@ export type StepWorkInput = OwedInput & {
 
 /**
  * Whether an outcome recorded on the phone ended a step (`endsAsks`), as the
- * phone's course reads it (`openAsks`): a later ask of the same application
- * never does (C3078). Such a step is never settled, nor rehearsed. A
+ * phone's course reads it (`openAsks`). Such a step is never settled, nor rehearsed. A
  * rejection read from mail is `waitingOf`'s. A phone outcome carries a day
  * and no time, so one the same day counts as later: the pass leaves alone
  * what it can't order.
@@ -90,7 +88,6 @@ export function endedIn(
     )
 }
 
-/** Whether the application of a step asked something later. */
 const askedSince =
   (steps: ReadonlyArray<Owed>) =>
   (w: Owed): boolean =>
@@ -162,7 +159,7 @@ export function stepWork(input: StepWorkInput): {
   const decks = standingBriefs(input.briefs)
   const steps = waitingOf(input)
   const ended = endedIn(input, withdrawn)
-  const superseded = askedSince(steps)
+  const askedLater = askedSince(steps)
   // What the signal may still say of each step with a deck that nothing
   // ended: a verdict past its day (`due`), a booking any day (`booked`).
   const open = steps.flatMap((w) => {
@@ -190,7 +187,7 @@ export function stepWork(input: StepWorkInput): {
       state.state === "declined" ||
       // A booking after a step lapsed is news, read as a reply that waits.
       state.state === "lapsed" ||
-      (state.state === "done" && superseded(w))
+      (state.state === "done" && askedLater(w))
     return [{ step, may, last, over }]
   })
   const all = open

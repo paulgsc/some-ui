@@ -91,9 +91,8 @@ export function waitingReplies(
  */
 export function noticeBoard(
   log: ReadonlyArray<JobEvent>,
-  id: string | null
+  id: string
 ): Board | null {
-  if (id === null) return null
   for (const e of log) {
     if (e.id !== id) continue
     if (
@@ -240,7 +239,7 @@ const NO_REPLY_DAYS = 30
  * `owed`, on `waiting` and `ended`, is every ask of it still open, oldest
  * first (C3078): each reply, screen, interview or offer since it was sent
  * that I haven't answered, my mail hasn't settled, and nothing since ended
- * (`openAsks`). A later ask never hides an earlier one.
+ * (`openAsks`).
  */
 export type Course =
   | { kind: "applying" }

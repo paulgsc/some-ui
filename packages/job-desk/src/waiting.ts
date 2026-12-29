@@ -38,8 +38,7 @@ export type WaitingOutcome = (typeof WAITING_OUTCOMES)[number]
 /**
  * Whether an outcome ends every ask of its application that came before it:
  * a rejection, or no reply in thirty days. No ask ends another (C3078): each
- * stays open until it is answered, settled from mail or taken back. The
- * phone's course and the mail pass both read it here.
+ * stays open until it is answered, settled from mail or taken back.
  */
 export function endsAsks(outcome: (typeof OUTCOMES)[number]): boolean {
   return outcome === "rejected" || outcome === "no-reply-30d"

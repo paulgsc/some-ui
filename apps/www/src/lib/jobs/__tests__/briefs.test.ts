@@ -2,13 +2,7 @@ import type { JobBrief } from "@some-ui/job-desk"
 import { sampleBrief } from "@some-ui/job-desk/sample"
 import { describe, expect, it } from "vitest"
 
-import {
-  booked,
-  briefView,
-  goingBriefs,
-  hasBrief,
-  stepKindOf,
-} from "@/lib/jobs/briefs"
+import { booked, briefView, goingBriefs, stepKindOf } from "@/lib/jobs/briefs"
 import type { JobEvent, JobsState } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
 
@@ -17,7 +11,7 @@ const AT = "2026-12-09T10:00:00.000Z"
 
 const outcome = (
   id: string,
-  event: "screen" | "interview" | "rejected" | "no-reply-30d",
+  event: "screen" | "interview" | "rejected",
   fingerprint = FP
 ): JobEvent => ({
   id,
@@ -61,9 +55,7 @@ describe("a reply's deck", () => {
     expect(briefView(state, "other").brief).toBeNull()
   })
 
-  it("is there to open once it came, and among those I'm going through with until it's done", () => {
-    expect(hasBrief(state, "s1")).toBe(true)
-    expect(hasBrief(state, "i1")).toBe(false)
+  it("is among those I'm going through with until it's done", () => {
     expect(goingBriefs(state, ["s1", "i1"])).toEqual([])
     const scheduled: JobsState = {
       ...state,
@@ -120,7 +112,6 @@ describe("coming up", () => {
         role: "Data Analyst",
         kind: "assessment",
         on: "2026-12-12",
-        brief: true,
       },
     ])
   })
@@ -193,9 +184,9 @@ describe("coming up", () => {
         held("job-brief-s0.json", { ...brief, outcomeId: "s0" }),
       ],
     }
-    expect(booked(state).map((b) => [b.outcomeId, b.on, b.brief])).toEqual([
-      ["s1", "2026-12-12", true],
-      ["s0", null, true],
+    expect(booked(state).map((b) => [b.outcomeId, b.on])).toEqual([
+      ["s1", "2026-12-12"],
+      ["s0", null],
     ])
   })
 
@@ -204,36 +195,33 @@ describe("coming up", () => {
     expect(booked(asked).map((b) => b.outcomeId)).toEqual(["s1"])
   })
 
-  it.each(["rejected", "no-reply-30d"] as const)(
-    "lets it go once the application ended since the reply (%s), whatever else ended before",
-    (end) => {
-      // Read from mail after I scheduled it, though sent before I did.
-      const at = "2026-12-09T10:30:00.000Z"
-      const ended = {
-        ...base,
-        log: [...base.log, { ...outcome("r1", end), at }],
-      }
-      expect(booked(ended)).toEqual([])
-      // Held while the list is on screen.
-      expect(booked(ended, new Set(["s1"]))).toHaveLength(1)
-      // Taken back, it never happened.
-      const back: JobEvent = {
-        id: "w1",
-        at: "2026-12-10T09:00:00.000Z",
-        type: "outcome-withdrawn",
-        outcomeId: "r1",
-      }
-      expect(booked({ ...ended, log: [...ended.log, back] })).toHaveLength(1)
-      // An end from before the reply, heard late, or another job's, isn't its.
-      const before = "2026-12-09T09:00:00.000Z"
-      for (const other of [
-        { ...outcome("r2", end), at: before },
-        { ...outcome("r3", end, "globex|analyst|remote"), at },
-      ]) {
-        expect(booked({ ...base, log: [...base.log, other] })).toHaveLength(1)
-      }
+  it("lets it go once the application ended since the reply, whatever ended before", () => {
+    // Read from mail after I scheduled it, though sent before I did.
+    const at = "2026-12-09T10:30:00.000Z"
+    const ended = {
+      ...base,
+      log: [...base.log, { ...outcome("r1", "rejected"), at }],
     }
-  )
+    expect(booked(ended)).toEqual([])
+    // Held while the list is on screen.
+    expect(booked(ended, new Set(["s1"]))).toHaveLength(1)
+    // Taken back, it never happened.
+    const back: JobEvent = {
+      id: "w1",
+      at: "2026-12-10T09:00:00.000Z",
+      type: "outcome-withdrawn",
+      outcomeId: "r1",
+    }
+    expect(booked({ ...ended, log: [...ended.log, back] })).toHaveLength(1)
+    // An end from before the reply, heard late, or another job's, isn't its.
+    const before = "2026-12-09T09:00:00.000Z"
+    for (const other of [
+      { ...outcome("r2", "rejected"), at: before },
+      { ...outcome("r3", "rejected", "globex|analyst|remote"), at },
+    ]) {
+      expect(booked({ ...base, log: [...base.log, other] })).toHaveLength(1)
+    }
+  })
 
   it("lists a reply no application was matched to, by its company, until I say it's done", () => {
     const reply: JobEvent = {
@@ -261,7 +249,6 @@ describe("coming up", () => {
         role: null,
         kind: null,
         on: null,
-        brief: false,
       },
     ])
     const done = answered(
@@ -368,6 +355,5 @@ describe("one kind of step", () => {
     }
     expect(stepKindOf(state, "s1")).toBe("assessment")
     expect(stepKindOf(state, "s2")).toBeNull()
-    expect(stepKindOf(state, null)).toBeNull()
   })
 })

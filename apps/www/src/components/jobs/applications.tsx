@@ -48,9 +48,6 @@ import {
   courseBadge,
   askSays,
   courseSays,
-  didMyPart,
-  didMyPartAsk,
-  didMyPartWhy,
   findApplication,
   heardSince,
   noneMatch,
@@ -78,6 +75,7 @@ import { sectionHeading } from "@/components/job-reading"
 
 import { BoardNotice, BoardOf } from "./board-notice"
 import { BriefLink } from "./brief-links"
+import { DidMyPart } from "./did-my-part"
 import { useJobs } from "./parts"
 
 /** Each stand's colour: light on the card, stepped for a dark one. */
@@ -333,8 +331,7 @@ const PivotTable = ({
 
 /**
  * One ask of an application that waits on me: what it is and the day it
- * came, the way into its deck, and a way to say I did it (`answered`), which
- * leaves the application's other asks waiting (C3078).
+ * came, the way into its deck, and a way to say I did it.
  */
 const OpenAsk = ({
   ask: { id, event, on },
@@ -344,29 +341,13 @@ const OpenAsk = ({
   company: string
 }): JSX.Element => {
   const { state } = useJobs()
-  const { ask, sheet } = useConfirmSheet()
   const says = askSays(event, on, stepKindOf(state, id))
   return (
     <li className="flex flex-col gap-2 border-t pt-2">
       <p className="text-sm">{says}</p>
       <BoardNotice board={noticeBoard(state.log, id)} />
       <BriefLink outcomeId={id} />
-      <Button
-        type="button"
-        size="sm"
-        className="self-start"
-        onClick={() =>
-          ask({
-            title: didMyPartAsk(company),
-            description: `${says} ${didMyPartWhy}`,
-            confirm: didMyPart,
-            onConfirm: () => phoneJobs().answerOutcome(id),
-          })
-        }
-      >
-        {didMyPart}
-      </Button>
-      {sheet}
+      <DidMyPart outcomeId={id} company={company} says={says} />
     </li>
   )
 }

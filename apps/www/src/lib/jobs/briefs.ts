@@ -86,9 +86,8 @@ export function briefView(state: JobsState, outcomeId: string): BriefView {
  */
 export function stepKindOf(
   state: JobsState,
-  outcomeId: string | null
+  outcomeId: string
 ): NextStepKind | null {
-  if (outcomeId === null) return null
   const brief = standingBriefs(state.briefs).get(outcomeId)
   return brief === undefined ? null : stepOf(brief).kind
 }
@@ -102,11 +101,6 @@ const goingThrough = (
 ): a is Answered & { answer: "scheduled" | "go" } =>
   a.answer === "scheduled" || a.answer === "go"
 
-/** Whether the reply `outcomeId` has a deck to open. */
-export function hasBrief(state: JobsState, outcomeId: string): boolean {
-  return standingBriefs(state.briefs).has(outcomeId)
-}
-
 /**
  * The decks of the steps among `outcomes` (every reply of an application)
  * I'm going through with, by their replies' ids, the newest first, so each
@@ -118,11 +112,12 @@ export function goingBriefs(
   state: JobsState,
   outcomes: ReadonlyArray<string>
 ): ReadonlyArray<string> {
+  const briefs = standingBriefs(state.briefs)
   const answers = standingAnswers(state.log)
   const settled = settledSteps(state)
   return outcomes
     .flatMap((id): ReadonlyArray<{ outcomeId: string; at: string }> => {
-      if (!hasBrief(state, id)) return []
+      if (!briefs.has(id)) return []
       const a = answers.get(id)
       if (a !== undefined) return goingThrough(a) ? [a] : []
       const s = settled.get(id)
@@ -142,8 +137,6 @@ export type Booked = {
   readonly kind: NextStepKind | null
   /** The day I set, when I set one. */
   readonly on: string | null
-  /** Whether a deck came, to open again for its portal. */
-  readonly brief: boolean
 }
 
 /** The company and role a reply is about, from the record, when no deck says. */
@@ -174,8 +167,7 @@ function fingerprintOf(state: JobsState, outcomeId: string): string | null {
  * Every step I scheduled (or said go to, before that was retired), or my
  * mail showed booked while I said nothing (JOBMAIL-ACT), and haven't said is
  * done, soonest day first and those with no day after, while nothing since
- * the reply ended it (`openAskIds`): a later ask of its application leaves
- * it (C3078). Those in `held` stay whatever came since, so a list on screen
+ * the reply ended it (`openAskIds`). Those in `held` stay whatever came since, so a list on screen
  * holds still (HS1).
  */
 export function booked(
@@ -214,7 +206,6 @@ export function booked(
           ...names,
           kind: brief === null ? null : stepOf(brief).kind,
           on: a.on,
-          brief: brief !== null,
         },
       ]
     })

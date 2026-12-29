@@ -5,7 +5,7 @@ import { isBriefFileFor } from "./brief"
 import type { MailEvent } from "./mail"
 import { standingAnswers } from "./next-step"
 import type { WaitingOutcome } from "./waiting"
-import { WAITING_OUTCOMES } from "./waiting"
+import { endsAsks, WAITING_OUTCOMES } from "./waiting"
 
 /**
  * Which replies the mail pass (MAIL.md, "The deck") owes a brief on a run,
@@ -20,7 +20,8 @@ import { WAITING_OUTCOMES } from "./waiting"
  * - I haven't answered it (`nextSteps`: scheduled,
  *   done, no-go, or a retired go);
  * - I haven't taken it back (`withdrawals`);
- * - its application wasn't rejected after it (by mail or on the phone);
+ * - its application wasn't rejected after it (by mail or on the phone), nor
+ *   said on the phone to have had no reply (`endsAsks`);
  * - it is from no earlier than `since` (#4295).
  *
  * Each next step gets its own deck, since its first card is that step: a
@@ -133,7 +134,7 @@ export function waitingOf(input: OwedInput): ReadonlyArray<Owed> {
   }
   for (const file of input.recorded) {
     for (const o of file.outcomes) {
-      if (o.event === "rejected" && !withdrawn.has(o.id))
+      if (endsAsks(o.event) && !withdrawn.has(o.id))
         reject(o.fingerprint, o.on, null)
     }
   }

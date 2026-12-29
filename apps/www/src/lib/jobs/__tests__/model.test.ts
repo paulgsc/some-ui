@@ -1302,7 +1302,6 @@ describe("what home read from mail beyond a reply (C1940, C1942)", () => {
     expect(noticeBoard(state.log, "mail-r2")).toBe("linkedin")
     expect(noticeBoard(state.log, "mail-w1")).toBeNull()
     expect(noticeBoard(state.log, "nothing")).toBeNull()
-    expect(noticeBoard(state.log, null)).toBeNull()
   })
 
   it("lets a reply that waits go once my mail settled its step (JOBMAIL-ACT)", () => {

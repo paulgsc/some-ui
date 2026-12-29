@@ -10,7 +10,7 @@ import { Link } from "@tanstack/react-router"
 import { hasAudience } from "@/lib/build-profile"
 import { phoneJobs } from "@/lib/jobs"
 import { BRIEF_WORDS as W } from "@/lib/jobs/brief-words"
-import { booked, hasBrief, stepKindOf } from "@/lib/jobs/briefs"
+import { booked, stepKindOf } from "@/lib/jobs/briefs"
 
 import { useJobs } from "./parts"
 
@@ -29,12 +29,12 @@ export const BriefLink = ({
   named?: boolean
 }): JSX.Element | null => {
   const { state } = useJobs()
-  const kind = named ? stepKindOf(state, outcomeId) : null
+  const kind = stepKindOf(state, outcomeId)
   // The deck is the phone's alone (the `apk` audience).
-  if (!hasAudience("apk") || !hasBrief(state, outcomeId)) return null
+  if (!hasAudience("apk") || kind === null) return null
   return (
     <Link to="/jobs/brief/$outcomeId" params={{ outcomeId }} className={LINK}>
-      {kind === null ? W.read : W.readOf(kind)}
+      {named ? W.readOf(kind) : W.read}
     </Link>
   )
 }

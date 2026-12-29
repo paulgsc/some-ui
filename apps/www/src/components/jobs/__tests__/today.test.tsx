@@ -594,13 +594,6 @@ describe("Today, while an application waits on me (JOBMAIL-FIRST)", () => {
     expect(screen.queryByText(INTERVIEW)).toBeNull()
     expect(screen.getByText(SCREEN)).toBeTruthy()
     expect(screen.getByText(OFFER)).toBeTruthy()
-    const log = phoneJobs().getSnapshot().state.log
-    expect(log.at(-1)).toMatchObject({
-      type: "answered",
-      outcomeId: log.find(
-        (e) => e.type === "outcome" && e.event === "interview"
-      )?.id,
-    })
   })
 
   it("badges a reply that waits from a board's message notice with the board (C2235)", async () => {
