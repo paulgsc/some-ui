@@ -38,6 +38,7 @@ import type { FormDraft, FormDrafts } from "./drafts"
 import { draftRecordedBy, readDrafts, withDraft, writeDrafts } from "./drafts"
 import type { Outgoing } from "./files"
 import { decisionsFile, scoutsFile } from "./files"
+import { formUse } from "./form-use"
 import type { JobsRecordPort } from "./home"
 import { deliveryView } from "./journey"
 import type {
@@ -151,6 +152,11 @@ export type JobsRuntime = {
   read: (pick: PickRef) => boolean
   /** Keeps what `owner`'s form holds, or clears it with null. */
   draft: (owner: string, draft: FormDraft | null) => void
+  /**
+   * `owner`'s form is on the screen, its notes to play and let go, until the
+   * function this gives is called: none of them leaves it meanwhile (#2443).
+   */
+  formOpen: (owner: string) => () => void
   /** Adds a scout, with an id of its own and the voice notes it names. */
   addScout: (scout: ScoutDraft, voice: ReadonlyArray<string>) => boolean
   /** Records what happened to an application, dated today. */
@@ -240,8 +246,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
   let problem: string | null = null
   const keptDrafts = readDrafts(ports.storage)
   let drafts = keptDrafts.drafts
-  /** The forms typed or spoken in since the app opened, by owner. */
-  const inUse = new Set<string>()
+  const forms = formUse(ports.storage, ports.now, Object.keys(drafts))
   /** The start has read the shelf, so the notes only it had are listed. */
   let hasStarted = false
   let picks = 0
@@ -300,11 +305,6 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
     },
     JOB_VOICE_OPTIONS
   )
-
-  voice.subscribe(() => {
-    const { answers } = voice.getSnapshot()
-    if (answers !== null) inUse.add(answers)
-  })
 
   const snapshotNow = (): JobsSnapshot => ({
     state,
@@ -466,7 +466,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
     const next = withDraft(drafts, owner, draft)
     if (next === drafts) return
     drafts = next
-    inUse.add(owner)
+    forms.used(owner)
     const kept =
       !readOnly && keptDrafts.writable && writeDrafts(ports.storage, drafts)
     if (draft !== null) {
@@ -559,7 +559,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
             // with, it isn't: its form is recorded again. One from a record
             // moved aside was, though that event isn't in this one's log.
             // One of a form given up on names no event: the next exchange
-            // files it again (`recordWhole`).
+            // files it again (`recordWhole`), under the same time.
             const isFiled =
               entry.aside === true ||
               state.log.some(({ at }) => at === filed?.at)
@@ -613,12 +613,13 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       // Nor before the shelf is read: it may have a later note of the form's.
       recordWhole(): void {
         if (!hasStarted) return
-        const now = ports.now()
+        const { answers } = voice.getSnapshot()
+        const inUse = new Set(forms.inUse())
+        if (answers !== null) inUse.add(answers)
         commit(
           {
             type: "forms-given-up",
-            today: pacificDay(now),
-            at: now.toISOString(),
+            today: pacificDay(ports.now()),
             inUse,
           },
           true
@@ -748,6 +749,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       )
     },
     draft: setDraft,
+    formOpen: forms.open,
     addScout: (scout, voice) =>
       commit({
         type: "record",

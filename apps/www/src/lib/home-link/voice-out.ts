@@ -9,7 +9,7 @@
  * - a Jobs voice note (`lib/jobs`), once an event names it, or once the
  *   event that records its form files it out of the draft, or its form is
  *   given up on (#2443): `jobs`, the pick (`<day>:<pick>`) or scout, when
- *   that event was made, or it was filed;
+ *   that event was made, or it was said;
  * - the drama's next scene said aloud (`lib/scene-voice`), once it is kept,
  *   asked for or not, set aside or not (HF2, #2177; MIC5): `scene`,
  *   `next-scene` (an ask names it by its id), when it was kept;

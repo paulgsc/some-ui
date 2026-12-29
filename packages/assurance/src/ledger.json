@@ -5782,7 +5782,7 @@
     {
       "store": "phone:jobs-drafts",
       "class": "record",
-      "growth": "Per Jobs form (pass, fit note, debrief) with unsaved typing: one draft each, keyed by the pick's owner; no cap (`some-ui:jobs:drafts`).",
+      "growth": "Per Jobs form (pass, fit note, debrief) with unsaved typing: one draft each, keyed by the pick's owner; no cap (`some-ui:jobs:drafts`). Beside them, when each form was last used (`some-ui:jobs:forms-used`), dropped once it is 3 days old.",
       "horizon": "a form's draft is cleared once the event that settles it is recorded",
       "family": "what-is-kept"
     },

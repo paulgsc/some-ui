@@ -82,12 +82,13 @@ function pickOf(owner: string): { day: string; pickId: string } | null {
 }
 
 /**
- * On Pacific day `today`, the notes of forms given up on, each with its
- * pick as home is told it (`<day>:<pick>`): no event names one, its pick is
- * no longer open (lapsed, passed, archived or debriefed), and nothing was
- * said in its form for as long as a pick waits before it lapses
- * (`hasLapsed`), so a form gone back to keeps all it holds (C3042). Those in
- * the draft and those out of it alike. None of a form in `inUse`.
+ * On Pacific day `today`, the notes of forms given up on, each as home is
+ * told it (`VoiceNote`'s `filed`): under its pick, as said when it was. A form
+ * is given up on once its pick is no longer open (lapsed, passed, archived or
+ * debriefed), and nothing was said in it for as long as a pick waits before it
+ * lapses (`hasLapsed`), so a form gone back to keeps all it holds (C3042); nor
+ * is it `inUse`, open now or used as lately (`./form-use`). Its notes no event
+ * names go, those in the draft and those out of it alike.
  *
  * Two kinds of form are never given up on: the scout's, which stays open for
  * the next scout, whose event files what is out of its draft; and one of a
@@ -99,8 +100,8 @@ export function abandonedVoice(
   state: JobsState,
   today: string,
   inUse: ReadonlySet<string>
-): ReadonlyMap<string, string> {
-  const refs = new Map<string, string>()
+): ReadonlyMap<string, NonNullable<VoiceNote["filed"]>> {
+  const given = new Map<string, NonNullable<VoiceNote["filed"]>>()
   for (const owner of new Set(state.voice.map((note) => note.owner))) {
     const pick = pickOf(owner)
     if (pick === null || inUse.has(owner)) continue
@@ -115,9 +116,13 @@ export function abandonedVoice(
       waited &&
       standingOf(state, pick.day, pick.pickId, today).kind !== "open"
     )
-      for (const { id } of notes) refs.set(id, `${pick.day}:${pick.pickId}`)
+      for (const { id, at } of notes)
+        given.set(id, {
+          ref: `${pick.day}:${pick.pickId}`,
+          at: at ?? new Date(pick.day).toISOString(),
+        })
   }
-  return refs
+  return given
 }
 
 export const SCOUT_OWNER = "scout"

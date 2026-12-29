@@ -403,7 +403,6 @@ describe("the notes of a form given up on (#2443)", () => {
     step(state, {
       type: "forms-given-up",
       today,
-      at: `${today}T18:00:00.000Z`,
       inUse: new Set(inUse),
     })
   const filed = (state: JobsState): Array<string> =>
@@ -457,7 +456,7 @@ describe("the notes of a form given up on (#2443)", () => {
       if (!goes) return
       expect(after.voice[0]?.filed).toEqual({
         ref: `${DAY}:${SW.id}`,
-        at: "2026-10-21T18:00:00.000Z",
+        at: EARLY,
       })
       // Once is all: another day finds nothing to do.
       expect(giveUp(after, "2026-10-29")).toBe(after)

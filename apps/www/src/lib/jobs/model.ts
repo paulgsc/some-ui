@@ -111,10 +111,10 @@ export type VoiceNote = {
   setAsideAt?: string
   /**
    * What home is told a note no event names belongs to (`<day>:<pick>`, or
-   * the scout's id), and when it was filed: with the event that recorded its
-   * form, for one out of the draft, or once its form was given up on, for
-   * any (`forms-given-up`). It goes home under that, and leaves the form
-   * (#2443).
+   * the scout's id), and its time: that of the event that recorded its form,
+   * for one out of the draft; or, for any whose form was given up on
+   * (`forms-given-up`), when it was said, so one filed again says the same.
+   * It goes home under that, and leaves the form (#2443).
    */
   filed?: { ref: string; at: string }
 }
@@ -472,13 +472,12 @@ export type JobsAction =
   /**
    * On Pacific day `today`, files the notes of forms given up on
    * (`abandonedVoice`), so they go home and leave the phone (#2443). Only of
-   * a log that has all home holds; `inUse`: the forms typed or spoken in
-   * since the app opened, by owner.
+   * a log that has all home holds; `inUse`: the forms open or used
+   * lately (`./form-use`), by owner.
    */
   | {
       type: "forms-given-up"
       today: string
-      at: string
       inUse: ReadonlySet<string>
     }
   /** A note as its entry beside its audio has it, which the record missed. */
@@ -877,15 +876,13 @@ export function step(state: JobsState, action: JobsAction): JobsState {
       return voice === state.voice ? state : { ...state, voice }
     }
     case "forms-given-up": {
-      const refs = abandonedVoice(state, action.today, action.inUse)
-      if (refs.size === 0) return state
+      const given = abandonedVoice(state, action.today, action.inUse)
+      if (given.size === 0) return state
       return {
         ...state,
         voice: state.voice.map((note) => {
-          const ref = refs.get(note.id)
-          return ref === undefined
-            ? note
-            : { ...note, filed: { ref, at: action.at } }
+          const filed = given.get(note.id)
+          return filed === undefined ? note : { ...note, filed }
         }),
       }
     }
