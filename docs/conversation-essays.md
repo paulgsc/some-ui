@@ -367,20 +367,33 @@ The owner's pick on 2026-12-22 ("version D" of the voice bake-off in
 `podcast/car-and-clock/voice-bakeoff/`), "not perfect, but much better than the synthetic":
 
 - **The guide** (`tb` in the script): Chatterbox's stock voice. It explains and leads.
-- **The owner's voice** (`sp`): Chatterbox's copy of the owner, made from a short span of one
-  of their takes. It asks what the owner would ask ("what's that, and why does it matter?")
+- **The owner's voice** (`sp`): a copy of the owner, made from a short span of one
+  of their takes by the engine the cast file names. It asks what the owner would ask ("what's that, and why does it matter?")
   and says the owner's lines, written the way the owner talks. One asking while the other answers
   is one structure, not the cast's job: the owner's voice can also tell the story, doubt it or
   try the thing out.
 - **The owner themselves** (`mo`), only where they gave a recording for it: a span of one of their
   takes, in their own recorded voice ("Making one", below).
 
-Which take and which span is `podcast/reference/cast.json` in Drive (`podcast.cast/1`), read at
-run time; the repo names nothing of the owner's voice. The take's md5 is read from Drive on
+Which engine, which take and which span is `podcast/reference/cast.json` in Drive, read at
+run time (`packages/video-render/src/explainer-cast.ts`); the repo names nothing of the owner's voice. The take's md5 is read from Drive on
 every run, so a take replaced there is fetched again. No audio of the owner's, real or copied,
 is ever committed. That is the owner's never-list, which `record:explainer` holds by refusing a
-work folder inside any git work tree (C2633, C2634). The model is
-the original Chatterbox, the one version D was made with (C2632).
+work folder inside any git work tree (C2633, C2634). The guide's
+model is the original Chatterbox, the one version D was made with (C2632).
+
+The owner's voice has two engines, each a case of the cast that holds all it needs:
+
+- **`voxcpm2`,** the owner's pick on 2026-12-29 after hearing blind sets of both: "it's good
+  enough. So you can green light this" (C3073). VoxCPM2, untrained, carries on from the clip, so
+  a `podcast.cast/2` gives it the clip's exact words, the seeds to try, and its two settings
+  (`guidance`, `steps`). The clip's manner comes through in the copy, so choose one where the
+  owner talks as an essay should sound. End it just after a word: a clip cut into
+  the next one has that word said before the lines, so one that doesn't end in quiet is refused.
+- **`chatterbox`,** version D's copy. A `podcast.cast/1` still says its lines this way.
+
+A line VoxCPM2 says is tried with each seed in turn until it is heard as written, and the
+take heard closest is laid. The guide's lines are never tried again.
 
 ### The look
 

@@ -1,0 +1,18 @@
+{
+  "id": "C3073",
+  "made": "2026-12-29",
+  "by": "owner",
+  "paths": [
+    "some-ui:packages/video-render/src/explainer-cast.ts",
+    "some-ui:apps/www/tests/record/explainer.ts",
+    "some-ui:packages/video-render/essay-voice/essay_voice.py",
+    "some-ui:docs/conversation-essays.md"
+  ],
+  "moves": "C2632",
+  "chose": "\"it's good enough. So you can green light this\" (asked: \"Does N sound like you enough to use in a video essay?\", N being VoxCPM2's copy of their voice, untrained, from one short clip of them). Before it, of a blind set where C was Chatterbox's copy: \"set C is out. It's not my voice.\" An explainer's owner lines are said by VoxCPM2; the guide stays Chatterbox's stock voice, as C2632 has it.",
+  "undo": "A later owner call that moves this one. The cast file in Drive names the engine, so putting back a `podcast.cast/1` file brings Chatterbox's copy back with no change here.",
+  "refs": [
+    "#4119",
+    "#2980"
+  ]
+}
