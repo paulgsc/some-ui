@@ -1,8 +1,8 @@
 /**
  * Why a Quickfire file is refused (README, "What a put must satisfy"), past
  * its schema: a week's set of cards, which home reads and serves to the
- * phone, and its key, which holds the answers and no token of home's may read
- * (`roles.ts`; paulgsc/some-ui#4469, C3028).
+ * phone, and its key, which holds the answers and which home may read only to
+ * archive it, once its week is over (`isKeyOpen`; paulgsc/some-ui#4469, C3031).
  *
  * The set is held to its keys, to a closed set of words where it has one, to
  * text elsewhere, and its bytes to exactly
@@ -37,8 +37,11 @@ const CODE_KEYS: ReadonlySet<string> = new Set(["language", "text"])
 const CHOICE_KEYS: ReadonlySet<string> = new Set(["id", "text"])
 const KEY_KEYS: ReadonlySet<string> = new Set(["schema", "set", "answers"])
 
-/** `TOPICS` in `packages/ui/interview-week/src/lib/quickfire/set.ts`. */
-const TOPICS: ReadonlySet<string> = new Set([
+/**
+ * The closed sets of words `packages/ui/interview-week/src/lib/quickfire/set.ts`
+ * holds, which this Worker can't import; `core.test.ts` holds them the same.
+ */
+export const TOPICS: ReadonlySet<string> = new Set([
   "rust",
   "typescript",
   "react",
@@ -63,9 +66,13 @@ export function isSetId(id: unknown): id is string {
 const SUBJECTS: ReadonlySet<string> = new Set(
   [...TOPICS].filter((topic) => topic !== "decisions")
 )
-const KINDS: ReadonlySet<string> = new Set(["knowledge", "decision"])
-const LEVELS: ReadonlySet<string> = new Set(["everyday", "sometimes", "seldom"])
-const LANGUAGES: ReadonlySet<string> = new Set(["rust", "typescript"])
+export const KINDS: ReadonlySet<string> = new Set(["knowledge", "decision"])
+export const LEVELS: ReadonlySet<string> = new Set([
+  "everyday",
+  "sometimes",
+  "seldom",
+])
+export const LANGUAGES: ReadonlySet<string> = new Set(["rust", "typescript"])
 
 /** Whether `value` is one of `words`, or left out. */
 const isWord = (value: unknown, words: ReadonlySet<string>): boolean =>
@@ -194,4 +201,22 @@ export function quickfireKeyRefusal(
   return Array.isArray(body.answers) && body.answers.length > 0
     ? null
     : "answers must be a list of at least one"
+}
+
+const DAY_MS = 86_400_000
+
+/**
+ * Whether the week of the key named `name` is over at `now`: past its Sunday
+ * everywhere on the owner's clock (Monday 08:00 UTC, midnight in Pacific
+ * standard time), so the answers are no secret from the phone any longer.
+ */
+export function isKeyOpen(name: string, now: Date): boolean {
+  const [year, week] = (
+    /^quickfire-key-(\d{4})-w(\d{2})-/.exec(name)?.slice(1) ?? []
+  ).map(Number)
+  if (year === undefined || week === undefined) return false
+  // An ISO year's first week holds January 4.
+  const fourth = Date.UTC(year, 0, 4)
+  const monday = fourth - ((new Date(fourth).getUTCDay() + 6) % 7) * DAY_MS
+  return now.getTime() >= monday + week * 7 * DAY_MS + 8 * 3_600_000
 }

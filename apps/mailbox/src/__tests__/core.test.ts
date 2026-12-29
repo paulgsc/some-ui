@@ -6,6 +6,13 @@ import { MAX_BODY_BYTES } from "@mailbox/body"
 import { handle } from "@mailbox/core"
 import type { Deps } from "@mailbox/deps"
 import { LIST_LIMIT_MAX } from "@mailbox/listing"
+import {
+  isKeyOpen,
+  KINDS,
+  LANGUAGES,
+  LEVELS,
+  TOPICS,
+} from "@mailbox/quickfire-shapes"
 import { ringMessage, RINGS } from "@mailbox/ring"
 import type { Folder, Store } from "@mailbox/store"
 import { describe, expect, it } from "vitest"
@@ -693,48 +700,105 @@ describe("Quickfire (MB2, #4469)", () => {
     expect(rings).toEqual([])
   })
 
-  it("neither of home's tokens lists, reads, puts, archives, restores or asks for a key", async () => {
-    const d = deps()
-    const body = JSON.stringify(KEY)
-    expect((await putKey(d, KEY)).status).toBe(201)
-    const sha = createHash("sha256").update(body).digest("hex")
-    for (const token of [HOME, ARCHIVE]) {
-      const at = "/v1/quickfire-key"
-      const answers = [
-        await send(d, "GET", `${at}/items`, { token }),
-        await send(d, "GET", `${at}/items/${KEY_AS}`, { token }),
-        await put(d, "quickfire-key", KEY_AS, { token, body }),
-        await send(d, "DELETE", `${at}/items/${KEY_AS}`, {
-          token,
-          headers: { "if-match": `"${sha}"` },
-        }),
-        await send(d, "GET", `${at}/archived`, { token }),
-        await send(d, "GET", `${at}/wanted`, { token }),
-        await send(d, "PUT", `${at}/wanted/${KEY_AS}`, { token }),
-      ]
-      expect(answers.map(({ status }) => status)).toEqual(
-        answers.map(() => 403)
-      )
-      for (const answer of answers) {
+  const AT = "/v1/quickfire-key"
+  const SHA = createHash("sha256").update(JSON.stringify(KEY)).digest("hex")
+  /** Everything a token may try on the key. */
+  const tried = (d: Deps, token: string): Promise<Array<Response>> =>
+    Promise.all([
+      send(d, "GET", `${AT}/items`, { token }),
+      send(d, "GET", `${AT}/items/${KEY_AS}`, { token }),
+      put(d, "quickfire-key", KEY_AS, { token, body: JSON.stringify(KEY) }),
+      send(d, "DELETE", `${AT}/items/${KEY_AS}`, {
+        token,
+        headers: { "if-match": `"${SHA}"` },
+      }),
+      send(d, "GET", `${AT}/archived`, { token }),
+      send(d, "GET", `${AT}/wanted`, { token }),
+      send(d, "PUT", `${AT}/wanted/${KEY_AS}`, { token }),
+    ])
+
+  it("home's token lists, reads, puts, archives and asks for no key, its week over or not", async () => {
+    for (const now of ["2027-01-12T00:00:00Z", "2027-06-01T00:00:00Z"]) {
+      const d: Deps = { ...deps(), now: () => new Date(now) }
+      expect((await putKey(d, KEY)).status).toBe(201)
+      for (const answer of await tried(d, HOME)) {
+        expect(answer.status).toBe(403)
         expect(await answer.text()).not.toContain("quickfire-key-")
       }
     }
   })
 
-  it("nothing archives a key, and the routine can't ask for one back", async () => {
-    const d = deps()
+  it("the archive token reads a key only once its week is over, then archives it as any file", async () => {
+    let now = new Date("2027-01-11T12:00:00Z")
+    const d: Deps = { ...deps(), now: () => now }
+    const read = (): Promise<Response> =>
+      send(d, "GET", `${AT}/items/${KEY_AS}`, { token: ARCHIVE })
+    const drop = (): Promise<Response> =>
+      send(d, "DELETE", `${AT}/items/${KEY_AS}`, {
+        token: ARCHIVE,
+        headers: { "if-match": `"${SHA}"` },
+      })
     expect((await putKey(d, KEY)).status).toBe(201)
-    const sha = createHash("sha256").update(JSON.stringify(KEY)).digest("hex")
-    const at = "/v1/quickfire-key"
-    const answers = [
-      await send(d, "DELETE", `${at}/items/${KEY_AS}`, {
-        headers: { "if-match": `"${sha}"` },
-      }),
-      await send(d, "GET", `${at}/archived`),
-      await send(d, "GET", `${at}/wanted`),
-      await send(d, "PUT", `${at}/wanted/${KEY_AS}`),
-    ]
-    expect(answers.map(({ status }) => status)).toEqual([403, 403, 403, 403])
+    // The set is due Sunday, January 17, at 23:59 Pacific.
+    for (const early of ["2027-01-11T12:00:00Z", "2027-01-18T07:59:59Z"]) {
+      now = new Date(early)
+      const refused = await read()
+      expect(refused.status).toBe(403)
+      expect(await json(refused)).toEqual({
+        error: "a key is read only once its week is over",
+      })
+      expect((await drop()).status).toBe(422)
+    }
+    now = new Date("2027-01-18T08:00:00Z")
+    expect(await (await read()).text()).toBe(JSON.stringify(KEY))
+    now = new Date("2027-04-12T00:00:00Z")
+    expect((await drop()).status).toBe(200)
+    expect((await read()).status).toBe(410)
+    // The routine asks for it back as for any record, and home restores it.
+    expect((await send(d, "PUT", `${AT}/wanted/${KEY_AS}`)).status).toBe(202)
+    const back = await put(d, "quickfire-key", KEY_AS, {
+      token: ARCHIVE,
+      body: JSON.stringify(KEY),
+    })
+    expect(back.status).toBe(201)
+  })
+
+  it("the week of a key is its ISO week, in a year of 53 and across New Year", () => {
+    const open = (week: string, now: string): boolean =>
+      isKeyOpen(`quickfire-key-${week}-rust.json`, new Date(now))
+    // 2026-w53 runs December 28 to January 3; 2027-w01 starts January 4.
+    expect(open("2026-w53", "2027-01-04T07:59:59Z")).toBe(false)
+    expect(open("2026-w53", "2027-01-04T08:00:00Z")).toBe(true)
+    expect(open("2027-w01", "2027-01-11T07:59:59Z")).toBe(false)
+    expect(open("2027-w01", "2027-01-11T08:00:00Z")).toBe(true)
+    expect(isKeyOpen("quickfire-set-2020-w01-rust.json", NOW)).toBe(false)
+  })
+
+  it("knows the words the set's own schema does", () => {
+    const schema = readFileSync(
+      fileURLToPath(
+        new URL(
+          "../../../../packages/ui/interview-week/src/lib/quickfire/set.ts",
+          import.meta.url
+        ).href
+      ),
+      "utf8"
+    )
+    const words = (pattern: RegExp): Array<string> =>
+      [...(pattern.exec(schema)?.[1] ?? "").matchAll(/"([a-z]+)"/g)].map(
+        ([, word = ""]) => word
+      )
+    const subjects = words(/SUBJECTS = \[([^\]]+)\]/)
+    expect([...TOPICS]).toEqual([
+      ...subjects,
+      ...words(/TOPICS = \[\.\.\.SUBJECTS, ([^\]]+)\]/),
+    ])
+    expect([...LEVELS]).toEqual(words(/LEVELS = \[([^\]]+)\]/))
+    expect([...LANGUAGES]).toEqual(words(/language: z\.enum\(\[([^\]]+)\]/))
+    const kinds = [...schema.matchAll(/kind: z\.literal\("([a-z]+)"\)/g)].map(
+      ([, kind = ""]) => kind
+    )
+    expect([...KINDS]).toEqual(kinds)
   })
 
   it("home reads a set and the essay that tells its answers, and puts neither", async () => {

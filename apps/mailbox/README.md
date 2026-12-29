@@ -114,8 +114,7 @@ goes only once its pickup has (`C2955`), and home answers no ask for one. Home's
 the same bytes again from what it keeps. Nor is a snip list (`snips`): it is a capture's
 manifest, which the same commit's capture makes again, and home keeps no copy of what a capture
 can make (owner, 2026-11-21, #3114; `docs/calls/C946.json`). Each list stays live, and no role
-lists it as archived or asks it back. Nor is a Quickfire set's key (`quickfire-key`), which home
-may not read: each stays live, a few kilobytes a set.
+lists it as archived or asks it back.
 
 The site's pictures (`site-assets`, read by a `pages` role) were a second view here from
 2026-11-22 (C1071) until the owner moved that story (paulgsc/some-ui#3401, comment of
@@ -214,11 +213,11 @@ mailbox"; `docs/calls/C1701.json`).
 
 ### Who may do what
 
-| Secret          | Role      | May                                                                                                                                                                                                                                                                                                       |
-| --------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ROUTINE_TOKEN` | `routine` | read every folder; put `brief`, `scene`, `drama`, `run`, `leetype`, `picked`, `deploy`, `outcome` and `quickfire-key`; list what is archived and ask for it back, in every folder but `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips`, `deploy`, `deployed`, `outcome` and `quickfire-key` |
-| `HOME_TOKEN`    | `home`    | read `brief`, `scene`, `drama`, `run`, `leetype`, `picked`, `outcome` and `deploy`; put `decisions`, `scout`, `opened`, `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `deployed`; listen on the bell                                                    |
-| `ARCHIVE_TOKEN` | `archive` | read every folder but `quickfire-key`; archive a file, put an archived one back and list the open asks, in every folder but `index`, `snips`, `deploy`, `deployed` and `quickfire-key`                                                                                                                    |
+| Secret          | Role      | May                                                                                                                                                                                                                                                                                      |
+| --------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ROUTINE_TOKEN` | `routine` | read every folder; put `brief`, `scene`, `drama`, `run`, `leetype`, `picked`, `deploy`, `outcome` and `quickfire-key`; list what is archived and ask for it back, in every folder but `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips`, `deploy`, `deployed` and `outcome` |
+| `HOME_TOKEN`    | `home`    | read `brief`, `scene`, `drama`, `run`, `leetype`, `picked`, `outcome` and `deploy`; put `decisions`, `scout`, `opened`, `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `deployed`; listen on the bell                                   |
+| `ARCHIVE_TOKEN` | `archive` | read every folder, a key in `quickfire-key` only once its week is over; archive a file, put an archived one back and list the open asks, in every folder but `index`, `snips`, `deploy` and `deployed`                                                                                   |
 
 A fourth role, `pages` (`PAGES_TOKEN`), read the site's pictures from 2026-11-22 (C1071) until
 the owner moved that story (paulgsc/some-ui#3401, comment of 2026-11-23); it is removed with
@@ -239,8 +238,10 @@ is one home holds, which is all the routine needs to know of it (#3789).
 
 `quickfire-key` holds the answers to the week's Quickfire cards, which the phone never tells
 (the owner, 2026-12-28, [paulgsc/some-ui#4469](https://github.com/paulgsc/some-ui/issues/4469):
-"It doesn't tell you whether it was right or not"). Only the routine reads or puts it: neither
-of home's tokens may, so home can't serve an answer to a phone.
+"It doesn't tell you whether it was right or not"). Only the routine reads or puts one
+while its week runs. The `home` token never may, and the `archive` token only from the Monday
+after (08:00 UTC), when the essay may tell the answers anyway; home then keeps it as it keeps
+every file (`C3031`), and serves it on no route.
 
 Home holds two tokens. `archive` is apart from `home` so the token home uses every pass cannot
 drop a byte. A secret that is unset or empty authenticates no one, and one value set for two
@@ -342,8 +343,9 @@ role, and it is the owner's call, so it is not built.
   named for its `id`, and `cards-essay-<key>.json`, a cards essay's cut
   list (`some-ui.cut-list/2`) as home renders one, named for its key: a slug of at most 80
   characters and its stamp's day, which must be the body's `stamp.date`, with at least one of
-  `shots`. The one that tells a week's Quickfire answers comes this way because it plays my own
-  takes, which the public repository's `cards/` can't name.
+  `shots`. The one that tells a week's Quickfire answers will come this way, once
+  [paulgsc/some-ui#4473](https://github.com/paulgsc/some-ui/issues/4473) lands, because it plays
+  my own takes, which the public repository's `cards/` can't name.
   `quickfire-key` takes `quickfire-key-YYYY-wNN-<topic>.json`, a set's answers, named for its
   `set`.
   Anything else, an audio file's name included, is `422`.
@@ -950,10 +952,11 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   [#2142](https://github.com/paulgsc/some-ui/issues/2142): "the bell is `home`'s only"), and
   it holds exactly three roles: `routine` (get every folder, put `brief`, `scene`,
   `drama`, `run`, `leetype`, `picked`, `deploy`, `outcome` and `quickfire-key`, ask every folder but `index`, `reflection`, `prompt`,
-  `feedback`, `pickup`, `snips`, `deploy`, `deployed`, `outcome` and `quickfire-key`), `home`
+  `feedback`, `pickup`, `snips`, `deploy`, `deployed` and `outcome`), `home`
   (get `brief`, `scene`, `drama`, `run`, `leetype`, `picked`, `outcome` and `deploy`, put `decisions`, `scout`, `opened`,
-  `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `deployed`) and `archive` (get every folder but `quickfire-key`,
-  move every folder but `index`, `snips`, `deploy`, `deployed` and `quickfire-key`). The owner's decisions: the roles and their first folders, 2026-10-23, and `scene` and `drama` the same day; `run` and
+  `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `deployed`) and `archive` (get every folder, a key in
+  `quickfire-key` only once its week is over (`isKeyOpen`), move every folder but `index`, `snips`,
+  `deploy` and `deployed`). The owner's decisions: the roles and their first folders, 2026-10-23, and `scene` and `drama` the same day; `run` and
   `opened` 2026-10-24; `leetype` and `leetype-log` 2026-10-24 too; `transcript` 2026-10-25;
   `index` 2026-10-31, paulgsc/server#509, and kept out of `ask` and `move` the same day, since
   it is a view and not a record; `reflection` 2026-10-26, paulgsc/some-ui#2174 decision D2, and
@@ -973,8 +976,8 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   #3789, the owner's story that the jobs run reads their email and records each reply as the
   job's status, kept out of `ask` because an outcome archived is one home holds, `C1894`; `quickfire-key`
   2026-12-29, #4469, the owner's words of 2026-12-28 that the phone "doesn't tell you whether it
-  was right or not", in the routine's `get` and `put` and no other list, so neither of home's
-  tokens reads an answer, `C3028`).
+  was right or not", in `RECORDS` and never in `HOME_READS`, so the `home` token reads no
+  answer and `archive` none while its week runs, `C3031`).
   The routine's `brief` also takes its one-time backfill: a Jobs decisions or
   scouts file under its Drive name, only as the phone names one (`sharedDay`: a real calendar
   day, a decisions share number from 2 to 99, a scouts stamp at a real time) and only for a
@@ -1086,8 +1089,9 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   out of order, a key beyond the set's, a card's, its code's or a choice's own, anything but text in one that isn't a list
   or the code, bytes other than `JSON.stringify`'s, or an id the name does not carry), loosens the `cards-essay` name or `cardsEssayRefusal` (a stamp of another day than the
   name's, or no shots), loosens the `quickfire-key` name or
-  `quickfireKeyRefusal`, or adds `quickfire-key` to `ALL`, `RECORDS`, `ASKED`, `HOME_READS` or
-  any list of the `home` or `archive` role,
+  `quickfireKeyRefusal`, adds `quickfire-key` to `HOME_READS` or any list of the
+  `home` role, or removes `serve`'s `isKeyOpen` check, lets it pass another role or opens a key
+  before its week is over,
   or removes `kindOf`'s reading of `also`; or removes or bypasses the `kindOf` check or the
   `kind.refuses` call in `bodyOf` (`body.ts`), the `kindOf` check in `read` (`items.ts`) or in
   `restore` and `ask` (`archiving.ts`), or takes `write`'s putter from anything but
@@ -1296,12 +1300,13 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   home can keep each phone's version and share the counts"):_ `ROLES` is unchanged; `index` takes
   one more routine, `phones`, whose every key is a version or a count (`phonesShape`); and
   `core.test.ts`' "the phones' note" pins one taken and each refusal.
-  _Checked at the Quickfire amendment (2026-12-29, `C3028`, paulgsc/some-ui#4469; the owner's
+  _Checked at the Quickfire amendment (2026-12-29, `C3028` and `C3031`, which moves it, paulgsc/some-ui#4469; the owner's
   words of 2026-12-28, quoted in the claim):_ `ROLES` has three entries; `quickfire-key` is in the
-  routine's `get` and `put` and in none of `ALL`, `RECORDS`, `ASKED`, `HOME_READS` or any list of
-  the `home` or `archive` role, so nothing rings for it or archives it; `brief`'s `also` gains a
-  set and a cards essay's cut list; and `core.test.ts`' "Quickfire (MB2)" pins that neither of home's
-  tokens lists, reads, puts, archives or asks for a key, that home reads a set and an essay, and
+  routine's `put` and in `RECORDS`, and in no list of the `home` role, and `serve` refuses the
+  archive role's read of a key until `isKeyOpen`; `brief`'s `also` gains a
+  set and a cards essay's cut list; and `core.test.ts`' "Quickfire (MB2)" pins that the `home` token
+  lists, reads, puts, archives and asks for none, that the `archive` token reads one only from the
+  Monday after its week and then archives it, that home reads a set and an essay, and
   that a set carrying an answer is refused. `index` takes one more routine, `quickfire`
   (`quickfireShape`), `transcript` one more `of`, and the phones' note one more kind of recording,
   each on the same words: the picks and what was said are what the essay is written from.
@@ -1422,6 +1427,10 @@ safe. If `PAGES_TOKEN` was ever put, `wrangler secret delete PAGES_TOKEN` remove
 `MAILBOX_PAGES_TOKEN` can go from GitHub's Actions secrets; nothing reads either now.
 For archiving (`0002_archive.sql`), also put `ARCHIVE_TOKEN` (step 4) and give the
 same value to home as `MAILBOX_ARCHIVE_TOKEN`.
+
+Once the first Quickfire set or cards essay is in `brief` (paulgsc/some-ui#4469), roll forward,
+never back to a Worker from before those kinds: it would still list the file but answer `404` to
+its read, and home's pass would stop there, before the folders after `brief`.
 
 The bell's Durable Object (`Bell`) is not a D1 migration: `wrangler deploy` creates its class
 itself, from `wrangler.jsonc`'s `migrations` (`v1`, `new_sqlite_classes`). Until home listens,

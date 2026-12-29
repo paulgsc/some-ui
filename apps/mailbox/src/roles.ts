@@ -55,16 +55,15 @@ const RECORDS: ReadonlyArray<Folder> = [
   "pickup",
   "picked",
   "outcome",
+  "quickfire-key",
 ]
 
 /**
- * Every folder both the routine and the archive role read: the records, home's index, `snips`, a capture's list, which
+ * Every folder: the records, home's index, `snips`, a capture's list, which
  * nothing archives or asks back: home keeps no copy of what a capture can make
  * again (owner, 2026-11-21, #3114; `docs/calls/C946.json`), and the deploy
  * relay's `deploy` and `deployed`, which nothing archives either (README,
- * "The deploy relay"). `quickfire-key` is not among them: it holds the answers
- * the phone never tells, so neither of home's tokens may read it, and nothing
- * archives it (paulgsc/some-ui#4469, C3028).
+ * "The deploy relay").
  */
 const ALL: ReadonlyArray<Folder> = [
   ...RECORDS,
@@ -95,6 +94,9 @@ export const ASKED: ReadonlyArray<Folder> = RECORDS.filter(
  * deployed (paulgsc/some-ui#2875), and `outcome`, which home's half of
  * JOBMAIL adds the same way (#3789).
  * A file added to one rings the bell (`RINGS`).
+ * Never `quickfire-key`: it holds the answers of the week's Quickfire cards,
+ * which the phone is not told (paulgsc/some-ui#4469). The archive role takes
+ * one like any record, once its week is over (`core.ts`, `serve`; C3031).
  */
 export const HOME_READS: ReadonlyArray<Folder> = [
   "brief",
@@ -111,7 +113,7 @@ export const ROLES: { readonly [R in Role]: Grant & { readonly role: R } } = {
   routine: {
     role: "routine",
     token: (tokens) => tokens.routine,
-    get: [...ALL, "quickfire-key"],
+    get: ALL,
     put: [
       "brief",
       "scene",
