@@ -15,14 +15,16 @@
  * answers doesn't hold it back either.
  *
  * **CBU1 (promise): what a screen waits for never waits on a backlog.**
- * - _Claim:_ a lane the link turned away for another lane's run waits on at
- *   most one of that run's requests where it carries more pressing things
- *   (`carries`: content before the owner's records, and those before notes of
- *   how the app was used); the run then steps aside before its next request,
- *   and goes on once the link frees, sending nothing home answered again.
+ * - _Claim:_ a lane turned away for another lane's run waits on at most one
+ *   of that run's requests where it carries more pressing things (`carries`:
+ *   content before the owner's records, and those before notes of how the app
+ *   was used), or two where home was busy or silent and has just answered
+ *   again; the run then steps aside before its next request, and goes on once
+ *   the link frees, sending nothing home answered again.
  * - _Family:_ what each lane carries × which was asked first × how long the
- *   backlog is × where its run was × whether home takes it, refuses it or
- *   doesn't answer × how many lanes wait × by a moment or a pull.
+ *   backlog is × where its run was × whether home takes it, refuses it, or was
+ *   silent or busy before or after it came to wait × how many lanes wait × by
+ *   a moment or a pull.
  * - _Proof:_ `__tests__/recordings-first.test.ts`, "CBU1", over the real link,
  *   500 real app events among them, and beside a lane with recordings (RGF1),
  *   which goes ahead of all three; `components/__tests__/device-home-glyph.test.tsx`
@@ -129,15 +131,27 @@ export function createLaneOrder(ports: {
   /** Every lane watched now. */
   const watched = new Map<Carries, Kept>()
   /**
+   * Those home was busy at that have been asked ahead of another since: again
+   * only once home has answered one of the others, so none is held back by a
+   * lane home is only ever busy at.
+   */
+  const triedAhead = new Set<Kept>()
+  /**
    * The lane that waits for the link with the most pressing things, of those
-   * that carry more pressing ones than `lane`: its last run was turned away.
+   * that carry more pressing ones than `lane`: its last run was turned away,
+   * by another's or by home being busy.
    */
   const waitingAhead = (lane: Carries): Kept | null => {
     let ahead: Kept | null = null
     let most = pressing(lane)
     for (const [each, kept] of watched) {
       const { running, last } = kept.getSnapshot()
-      if (running || last?.kind !== "busy" || pressing(each) <= most) continue
+      const isTurnedAway =
+        last?.kind === "busy" ||
+        (last?.kind === "failed" &&
+          last.why === "busy" &&
+          !triedAhead.has(kept))
+      if (running || !isTurnedAway || pressing(each) <= most) continue
       ahead = kept
       most = pressing(each)
     }
@@ -161,17 +175,19 @@ export function createLaneOrder(ports: {
     (lane: Carries, go: KeptPorts["keep"]): KeptPorts["keep"] =>
     async <T>(run: Run<T>) => {
       const letAhead = (): void => {
-        if (ports.open()) ask(waitingAhead(lane))
+        const ahead = ports.open() ? waitingAhead(lane) : null
+        if (ask(ahead) && ahead !== null) triedAhead.add(ahead)
       }
       const turn = { isGivenUp: false }
       letAhead()
       const outcome = await go((send) =>
-        run((...call) => {
+        run(async (...call) => {
           // Where none would go, the one ahead can't start: this one hears so.
           turn.isGivenUp ||= ports.sends() && waitingAhead(lane) !== null
-          return turn.isGivenUp
-            ? Promise.reject(new SyncStoppedError())
-            : send(...call)
+          if (turn.isGivenUp) throw new SyncStoppedError()
+          const answer = await send(...call)
+          if (answer.status !== 429) triedAhead.clear()
+          return answer
         })
       ).catch((error: unknown) => {
         if (turn.isGivenUp) return { kind: "stopped" } as const

@@ -732,6 +732,47 @@ describe("CBU1: what a screen waits for doesn't wait on a backlog", () => {
         expect(home.sent).toHaveLength(45)
       })
 
+  for (const toAll of ["silent", "busy"] as const)
+    for (const made of ["before", "during"] as const)
+      for (const [ahead, behind] of [
+        ["content", "usage"],
+        ["content", undefined],
+        [undefined, "usage"],
+      ] as const)
+        it(`${ahead ?? "a record"} made ${made} home was ${toAll} goes next once that ends, before ${behind ?? "a record"}'s`, async () => {
+          const home = await pairedHome()
+          const long = backlog("practice", 60, false, behind)
+          const short = backlog("quickfire", 0, false, ahead)
+          await until(() => home.sent.length >= 3)
+          if (made === "before") short.add(3)
+          home.toAll = toAll
+          await pass(30_000)
+          if (made === "during") short.add(3)
+          await pass(600_000)
+          expect(short.left()).toBe(3)
+          home.toAll = null
+          const from = home.sent.length
+          await until(() => short.left() === 0)
+          // One of the other's may find home there again, and one be on its way.
+          expect(before(home.sent.slice(from), "quickfire/")).toBeLessThan(3)
+          await until(() => long.left() === 0)
+          expect(long.run().last?.kind).toBe("synced")
+        })
+
+  it("holds back no usage though home is only ever busy at content", async () => {
+    const home = await pairedHome()
+    const usage = backlog("app-events", 20, false, "usage")
+    const content = backlog("voice", 0, false, "content")
+    await until(() => home.sent.length >= 3)
+    // Home answers this one's requests alone as a recording's.
+    home.says = "busy"
+    content.add(1)
+    await until(() => usage.left() === 0)
+    expect(content.left()).toBe(1)
+    home.says = "yes"
+    await until(() => content.left() === 0)
+  })
+
   it("steps aside for nothing as pressing as itself, or less", async () => {
     for (const carries of [undefined, "content", "usage"] as const) {
       const home = await pairedHome()
