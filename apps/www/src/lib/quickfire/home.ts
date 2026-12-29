@@ -7,7 +7,7 @@
  *   phone lacks whose week runs now, by its own route, through `readSet`, the
  *   one door a set comes in by: one that says which choice is right is
  *   refused there. The first copy read of an id is the one kept.
- * - **The picks** (`sendPicks`): one `PUT` each, in the order made, known by
+ * - **The picks** (`sendPicks`): one `PUT` each, a card's in the order made, known by
  *   its card and its instant, so a second send is the same pick. One leaves
  *   this phone on home's answer that it holds it (LOA1).
  * - **A set's record** (`readRecord`): the pick that stands on each of its
@@ -28,7 +28,11 @@ import {
   WENT,
 } from "@some-ui/core-utils"
 import type { QuickfirePick, QuickfireSet } from "@some-ui/interview-week"
-import { QuickfirePickSchema, readSet } from "@some-ui/interview-week"
+import {
+  QuickfirePickSchema,
+  readSet,
+  reasonRef,
+} from "@some-ui/interview-week"
 import { z } from "zod"
 
 import { broughtBack, movedOn } from "./moments"
@@ -165,7 +169,9 @@ export function sendPicks(
   return eachInTurn(
     pickTurns,
     store.picks(),
-    pickId,
+    // By card: one that fails holds back the later ones on it, or it could be
+    // moved past one home has already.
+    ({ set, card }) => reasonRef(set, card),
     async (pick): Promise<ItemEnd> => {
       // Given a new moment since this run began: it goes on the next.
       const isHere = store

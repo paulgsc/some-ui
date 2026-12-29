@@ -520,6 +520,34 @@ describe("a pick", () => {
     expect(last && pickId(last)).toBe(note?.pick)
   })
 
+  it("that fails holds back the later one on its card, and they land in order", async () => {
+    const home = homeWith(TYPESCRIPT)
+    const phone = phoneOn(home)
+    await phone.run()
+    phone.quickfire.pick(SET, "q1", "A")
+    phone.quickfire.pick(SET, "q1", "B")
+    phone.quickfire.pick(SET, "q2", "C")
+    const at = new Date(NOW).toISOString()
+    home.picks.push({ set: SET, card: "q1", choice: "D", at })
+    const { send } = home
+    let hasFailed = false
+    home.send = (method, path, body): Promise<HomeAnswer> => {
+      if (method !== "PUT" || hasFailed) return send(method, path, body)
+      hasFailed = true
+      return Promise.resolve({ status: 500, body: "{}" })
+    }
+    await phone.run()
+    // The other card's goes all the same.
+    expect(phone.store.picks().map(({ choice }) => choice)).toEqual(["A", "B"])
+    await phone.run()
+    await phone.run()
+    expect(phone.store.picks()).toEqual([])
+    const onQ1 = home.picks.filter(({ card }) => card === "q1")
+    expect(onQ1.map(({ choice }) => choice)).toEqual(["D", "A", "B"])
+    await phone.read()
+    expect(phone.picked()).toBe("B")
+  })
+
   it("stays when the pairing ended under the run (LOA1)", async () => {
     const home = homeWith(TYPESCRIPT)
     const phone = phoneOn(home, () => false)
