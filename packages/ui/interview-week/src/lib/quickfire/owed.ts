@@ -289,13 +289,19 @@ function setOwed(
 export const pickedWrong = ({ pick, answer }: CardOwed): boolean =>
   pick !== null && pick !== answer.right
 
-/** How soon a card is taught when there are too many: wrong, right with a reason said, the rest. */
+/**
+ * How soon a card is taught when there are too many (C3049): picked wrong; a
+ * reason said that home could hear, which the essay can play; no pick, whose
+ * fact a later week may ask again; picked right with no reason to play.
+ */
 const rankOf = (card: CardOwed): number =>
   pickedWrong(card)
     ? 0
-    : card.pick !== null && card.reason.kind === "take"
+    : card.reason.kind === "take"
       ? 1
-      : 2
+      : card.pick === null
+        ? 2
+        : 3
 
 /** The cards an essay of `sets` teaches, at most `TAUGHT_MOST`: each set's first by `rankOf`, then the rest by it, ties in order. */
 function taughtOf(sets: ReadonlyArray<SetOwed>): ReadonlySet<CardOwed> {
