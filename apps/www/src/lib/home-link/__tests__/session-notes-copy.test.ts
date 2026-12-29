@@ -206,6 +206,38 @@ describe("a stop on the other phone", () => {
     expect(cut("s2")?.reason).toBe("focus")
   })
 
+  it("never hides an earlier one of this phone's own the session ended at, read back or not", async () => {
+    const first = stopped("s1", 0, { reason: "move" })
+    sendStop({ ...first, reason: null })
+    seedStop(first)
+    // A replay's, by a build before C2823.
+    seedStop(stopped("s1", 9, { elapsedMs: 300_000 }))
+    expect(cut("s1")?.reason).toBe("move")
+    await copy.refresh()
+    expect(cut("s1")?.reason).toBe("move")
+  })
+
+  it("is the last of all, if it ended the session, where the session doesn't say where it ended", async () => {
+    const reason = (id: string): string | null =>
+      cutShortStop({ id })?.reason ?? null
+    seedStop(stopped("s1", 0, { reason: "move" }))
+    sendStop(stopped("s1", 9, { outcome: "resumed", reason: "call" }))
+    sendStop(stopped("s2", 0, { reason: "focus" }))
+    sendStop(stopped("s2", 9, { reason: "call" }))
+    seedStop(stopped("s3", 9, { reason: "move" }))
+    sendStop(stopped("s3", 0, { reason: "call" }))
+    // The same one, read back.
+    seedStop(stopped("s4", 0, { reason: "move" }))
+    sendStop(stopped("s4", 0, { reason: null }))
+    await copy.refresh()
+    expect(["s1", "s2", "s3", "s4"].map(reason)).toEqual([
+      null,
+      "call",
+      "move",
+      "move",
+    ])
+  })
+
   it("shows still once this phone's own of it has left for home (SS3)", async () => {
     const mine = stopped("s0", 0, { reason: "move" })
     seedStop(mine)
@@ -747,6 +779,41 @@ describe("a session's answers", () => {
       expect(given.length + owed.length, at).toBe(1)
       expect(owed.length, at).toBe(said === "kept" ? 1 : 0)
     }
+  })
+
+  it("of the other phone alone, are never this phone's own for a taking back that didn't fit", async () => {
+    let refused = 0
+    for (let spare = 0; spare <= 700; spare += 10) {
+      localStorage.clear()
+      home = homeOf()
+      storage = inMemoryStorage()
+      start()
+      // It names nothing; another note says home's other id for the session.
+      sendAnswers(
+        "other",
+        0,
+        { worthwhile: "yes" },
+        {
+          id: "o",
+          sessionCreatedAt: minute(0),
+          homeSessionIds: ["s1", "a-long-id-home-has-for-this-session"],
+        }
+      )
+      sendAnswers("s1", 1, { worthwhile: "no" }, { id: "theirs" })
+      await copy.refresh()
+      fillStorage(spare)
+      const said = reflections.answer(
+        "s1",
+        "worthwhile",
+        null,
+        null,
+        new Date(minute(2))
+      )
+      vi.restoreAllMocks()
+      if (said === "failed") refused += 1
+      expect(reflections.answerSets().given, String(spare)).toEqual([])
+    }
+    expect(refused).toBeGreaterThan(0)
   })
 
   it("show a change home dated no later than the one before", async () => {

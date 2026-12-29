@@ -552,12 +552,14 @@ function takeBack(
       { ...said, createdAt: at },
       (other) => other.sessionId === set.sessionId
     ) !== "unwritable"
+  const isOwn = list.read().some(({ id }) => id === set.id)
   let isNoted = note()
   const isGone = list.remove([set.id], () => {
     isNoted ||= note()
   })
   if (!isGone) forgetOwed(new Set([set.sessionId]))
-  else if (!isNoted) list.put(set)
+  // Another phone's, read from home, was never in the list (NRB1).
+  else if (!isNoted && isOwn) list.put(set)
   changed()
   return isGone && isNoted ? "kept" : "failed"
 }

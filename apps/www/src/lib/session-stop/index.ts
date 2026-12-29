@@ -361,6 +361,9 @@ export const stopsFromHome = {
 }
 const NONE_HELD: ReadonlyArray<unknown> = []
 
+const lastFirst = (a: Stop, b: Stop): number =>
+  b.stoppedAt.localeCompare(a.stoppedAt)
+
 /** The stops another phone sent home of the session home or that phone names `sessionId`, the last first. */
 const allAtHome = (sessionId: string): ReadonlyArray<Stop> =>
   stopsFromHome
@@ -371,7 +374,7 @@ const allAtHome = (sessionId: string): ReadonlyArray<Stop> =>
         stop.sessionId === sessionId ||
         stop.homeSessionIds?.includes(sessionId) === true
     )
-    .sort((a, b) => b.stoppedAt.localeCompare(a.stoppedAt))
+    .sort(lastFirst)
 
 /** Whether this device kept `stop`: its own dialog says when it didn't. */
 export const isStopKept = (stop: Stop): boolean => store.read().some(same(stop))
@@ -422,13 +425,16 @@ export function msSinceStop(stop: Stop, now: Date): number {
 /**
  * Ended at its stop, not at its end: what the wrap and Home call cut short.
  * Measured against the plan at the stop, which includes any "+5 min". This
- * phone's own last, where the session ended there, or the other phone's that
- * it did end at (NRB1), whatever either stopped it at since.
+ * phone's own that the session ended at, or else the other phone's (NRB1),
+ * whatever either stopped it at since.
  */
 export function cutShortStop(
   session: Pick<SessionRecord, "id" | "finalElapsedMs">
 ): Stop | null {
-  const own = latestStop(session.id)
+  const own = store
+    .read()
+    .filter(({ sessionId }) => sessionId === session.id)
+    .sort(lastFirst)
   const theirs = allAtHome(session.id)
   const { finalElapsedMs } = session
   const isEnd = (stop: Stop): boolean =>
@@ -438,17 +444,13 @@ export function cutShortStop(
     // finished another time: set back and played again, or this was a replay's.
     (finalElapsedMs === undefined ||
       Math.abs(finalElapsedMs - stop.elapsedMs) < 1_000)
+  // This phone's own first, whatever the other's clock says of theirs.
+  if (finalElapsedMs !== undefined)
+    return own.find(isEnd) ?? theirs.find(isEnd) ?? null
   // Nothing says where it ended: only the last stop of all can say it did.
   // The same one, sent home and read back, is this phone's own.
-  if (finalElapsedMs === undefined) {
-    const last = theirs.at(0)
-    const isTheirs =
-      last !== undefined && (own === null || last.stoppedAt > own.stoppedAt)
-    const end = isTheirs ? last : own
-    return end !== null && isEnd(end) ? end : null
-  }
-  // This phone's own first, whatever the other's clock says of theirs.
-  return own !== null && isEnd(own) ? own : (theirs.find(isEnd) ?? null)
+  const last = [...own, ...theirs].sort(lastFirst).at(0)
+  return last !== undefined && isEnd(last) ? last : null
 }
 
 /**
