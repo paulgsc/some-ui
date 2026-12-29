@@ -49,12 +49,15 @@
  *   unseen, about 300 bytes a set, and show again where the copy has let the
  *   other's go; one the copy has no room for the other's of is asked after at
  *   each run. A session is matched by its id, or home's id for it that the note
- *   names: one home keeps under an id the note doesn't name shows no note. A
- *   stop's reason is picked on the phone that was stopped (C3014). Past the
- *   copy's bytes (`COPIES.sessionNotes`) the notes written first aren't shown.
- *   Answers let go here by a build before this one show again, and so do those
- *   let go on a phone too full to remember it. A home put back that has the last
- *   note read at a higher version again reads as one that wasn't.
+ *   names: one home keeps under an id the note doesn't name shows no note. Where
+ *   the copy has let go of the note that names a session's two ids, its answers
+ *   show by each id apart; and of two sets an earlier build left under the two,
+ *   the older shows again once the later is let go. A stop's reason is picked on
+ *   the phone that was stopped (C3014). Past the copy's bytes
+ *   (`COPIES.sessionNotes`) the notes written first aren't shown. Answers let go
+ *   here by a build before this one show again, and so do those let go on a
+ *   phone too full to remember it. A home put back that has the last note read
+ *   at a higher version again reads as one that wasn't.
  * - Proof: `__tests__/session-notes-copy.test.ts`, and for the answers
  *   `__tests__/two-phones-answers.test.ts`, which generates their orders.
  */

@@ -636,6 +636,45 @@ describe("a session's answers", () => {
     }
   })
 
+  it("given again after a taking back, are still one set by either id, home having heard it or not", async () => {
+    const vias = ["ours", "theirs"] as const
+    let n = 0
+    for (const back of vias)
+      for (const again of vias)
+        for (const last of vias)
+          for (const isHeard of [true, false]) {
+            n += 1
+            const ids = {
+              ours: `ours-${String(n)}`,
+              theirs: `theirs-${String(n)}`,
+            }
+            const at = [back, again, last, String(isHeard)].join(", ")
+            const both = (answers: Answers | undefined): void => {
+              expect(shown(ids.ours), at).toEqual(answers)
+              expect(shown(ids.theirs), at).toEqual(answers)
+            }
+            answer("worthwhile", "yes", 1, ids.ours)
+            // Named once: its session leaves after, and none names it again.
+            reflections.nameAnswers((id) =>
+              id === ids.ours ? { homeSessionIds: [ids.theirs] } : {}
+            )
+            await run()
+            answer("worthwhile", null, 2, ids[back])
+            if (isHeard) await run()
+            both(undefined)
+            answer("worthwhile", "no", 3, ids[again])
+            both({ worthwhile: "no" })
+            await run()
+            await copy.refresh()
+            both({ worthwhile: "no" })
+            answer("worthwhile", null, 4, ids[last])
+            both(undefined)
+            await run()
+            await copy.refresh()
+            both(undefined)
+          }
+  })
+
   it("show a change home dated no later than the one before", async () => {
     sendAnswers("s1", 1, { worthwhile: "yes" })
     await copy.refresh()

@@ -32,11 +32,10 @@ import { boundedList } from "@/lib/bounded-list"
 import type { SessionMatch } from "@/lib/session-match"
 import { withMatch } from "@/lib/session-match"
 
-import type { AnswersOwed, ReflectionsAtHome } from "./at-home"
+import type { AnswersOwed, ReflectionsAtHome, SetsAtHome } from "./at-home"
 import {
   besideKept,
   givingOf,
-  idsOf,
   setsAtHome,
   underEachId,
   withHomes,
@@ -454,14 +453,9 @@ function followHome(): void {
   })
 }
 
-const homeSetsNow = (
-  own: ReturnType<typeof ownSets>
-): ReturnType<typeof setsAtHome> => {
-  const held = atHome?.answers() ?? []
-  return held.length === 0
-    ? new Map()
-    : setsAtHome(held, [...own.given, ...own.owed])
-}
+/** What home holds of each session's answers, and the ids each goes by. */
+const homeSetsNow = (own: ReturnType<typeof ownSets>): SetsAtHome =>
+  setsAtHome(atHome?.answers() ?? [], [...own.given, ...own.owed])
 
 /** This phone's word on each session's answers: the set given, or, with none, that they were taken back or let go. */
 function ownSets(kept: ReadonlyArray<Reflection>): {
@@ -482,29 +476,36 @@ function ownSets(kept: ReadonlyArray<Reflection>): {
 /** `kept` with each session's answers as home has them, what waits here over them (`withHomes`). */
 function asAtHome(kept: ReadonlyArray<Reflection>): ReadonlyArray<Reflection> {
   const own = ownSets(kept)
-  const home = homeSetsNow(own)
-  const shown = underEachId(kept)
-  if (atHome === null || home.size === 0) return shown
+  const { latest, idsOf } = homeSetsNow(own)
+  const shown = underEachId(kept, idsOf)
+  if (atHome === null || latest.size === 0) return shown
   const isHeld = atHome.heldAnswers()
   const waiting = [...own.given, ...own.owed].filter((set) => !isHeld(set))
   return withHomes(
     shown,
-    home,
-    new Set(waiting.flatMap(idsOf)),
+    latest,
+    new Set(waiting.flatMap(({ sessionId }) => idsOf(sessionId))),
     new Set(answersLetGo.read().map(givingOf))
   )
 }
 
 /**
- * The id this phone keeps `session`'s answers by, or their being taken back,
- * where the session goes by more than one; else `session`.
+ * The session `session` as this phone keeps its answers, or their being taken
+ * back: by which id, where it goes by more than one, and what tells home it.
  */
-function keptUnder(kept: ReadonlyArray<Reflection>, session: string): string {
-  const { given, owed: back } = ownSets(kept)
-  const own = [...given, ...back]
-  return own.some(({ sessionId }) => sessionId === session)
-    ? session
-    : (own.find((set) => idsOf(set).includes(session))?.sessionId ?? session)
+function keptAs(
+  kept: ReadonlyArray<Reflection>,
+  session: string
+): { readonly sessionId: string; readonly match: SessionMatch } {
+  const own = ownSets(kept)
+  const { idsOf, matchOf } = homeSetsNow(own)
+  const here = new Set(
+    [...own.given, ...own.owed].map(({ sessionId }) => sessionId)
+  )
+  return {
+    sessionId: idsOf(session).find((id) => here.has(id)) ?? session,
+    match: matchOf(session),
+  }
 }
 
 function changed(): void {
@@ -648,7 +649,7 @@ export const reflections = {
   ): KeepResult {
     settle()
     const kept = list.read()
-    const sessionId = keptUnder(kept, session)
+    const { sessionId, match } = keptAs(kept, session)
     const was = setsOf(kept, sessionId).at(0)
     const last = setsOf(asAtHome(kept), sessionId).at(0)
     const id = was?.id ?? last?.id ?? crypto.randomUUID()
@@ -660,7 +661,7 @@ export const reflections = {
     if (answer === null && left.some(({ body }) => key in body.answers))
       return "failed"
     const answers = answer === null ? others : { ...others, [key]: answer }
-    const { sessionCreatedAt, homeSessionIds } = last ?? was ?? {}
+    const { sessionCreatedAt, homeSessionIds } = match
     const next = withAnswers(kept, sessionId, answers, {
       ...(sessionCreatedAt === undefined ? {} : { sessionCreatedAt }),
       ...(homeSessionIds === undefined ? {} : { homeSessionIds }),
@@ -749,9 +750,9 @@ export const reflections = {
   passedAtHome(): (
     set: Pick<Reflection, "id" | "sessionId" | "createdAt">
   ) => boolean {
-    const home = homeSetsNow(ownSets(list.read()))
+    const { latest } = homeSetsNow(ownSets(list.read()))
     return (set) => {
-      const theirs = home.get(set.sessionId)
+      const theirs = latest.get(set.sessionId)
       return theirs !== undefined && givingOf(theirs) !== givingOf(set)
     }
   },
