@@ -918,8 +918,8 @@ describe("the essay's length", () => {
     const owed = saidAgain(spoken(set(TAUGHT_MOST), 60_000))
     const essay = essayOf(owed, wordy(owed, owed.wordsPerCard))
     if (!essay.ok) throw new Error(essay.problems.join("\n"))
-    const out = essay.leftOut[0]?.slice("take-".length)
-    expect(out).toBeDefined()
+    expect(essay.leftOut.length).toBeGreaterThan(0)
+    const out = essay.leftOut[0]!.slice("take-".length)
     expect(shotText(essay.body, `typescript-${out}-answer`)).toContain(
       "You said why again, and that recording couldn't be made out."
     )
