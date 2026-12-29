@@ -20,8 +20,12 @@ import type { JobsSnapshot } from "@/lib/jobs"
 import { phoneJobs } from "@/lib/jobs"
 import type { JourneyContext } from "@/lib/jobs/journey"
 import type { ShareKind } from "@/lib/jobs/model"
-import { formTakes } from "@/lib/jobs/voice-forms"
-import { openFromDrive, voiceGoesHome } from "@/lib/jobs/words"
+import { formTakes, SCOUT_OWNER } from "@/lib/jobs/voice-forms"
+import {
+  openFromDrive,
+  pickVoiceGoesHome,
+  voiceGoesHome,
+} from "@/lib/jobs/words"
 import type { Journey, Noun } from "@/lib/journey"
 import { lookIn } from "@/lib/share-files"
 import { journeyBarState, StatusCard } from "@/components/journey-status"
@@ -53,8 +57,10 @@ export function builderHref(
  * `owner`'s voice notes on the take pattern's parts: tap to talk, tap to
  * keep, then each note's row with Play, Redo and Let it go. Many a form,
  * each a minute at most (`JOB_VOICE_OPTIONS`). A note goes home with what
- * it is added to; Let go sets it aside, kept on this phone (D3), and Redo
- * keeps the one it records again (D2), neither added to the form.
+ * it is added to. Let go sets it aside (D3), and Redo keeps the one it
+ * records again (D2), neither added to the form: each goes home beside what
+ * was. Those of a form given up on go home without one, never while it is
+ * open here (`formOpen`, #2443).
  */
 export const VoiceNotes = ({
   owner,
@@ -66,6 +72,7 @@ export const VoiceNotes = ({
 }): JSX.Element => {
   const { state } = useJobs()
   const { voice } = phoneJobs()
+  useEffect(() => phoneJobs().formOpen(owner), [owner])
   // Leaving the form ends its note under way rather than recording on, and
   // stops one of its notes playing, whose Stop goes with it.
   useEffect(
@@ -97,7 +104,7 @@ export const VoiceNotes = ({
         label="Voice notes"
       />
       <p className="text-muted-foreground text-xs">
-        {hint}. {voiceGoesHome}
+        {hint}. {owner === SCOUT_OWNER ? voiceGoesHome : pickVoiceGoesHome}
       </p>
     </div>
   )

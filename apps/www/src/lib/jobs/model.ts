@@ -53,7 +53,13 @@ import { isYours, standingOutcomes } from "./course"
 import type { NoticeAction, NoticeState } from "./notice"
 import { NO_NOTICE, stepNotice } from "./notice"
 import { DECIDED, decisionOf, isPickStep, openOf, progressOf } from "./standing"
-import { formVoice, named, pickOwner, SCOUT_OWNER } from "./voice-forms"
+import {
+  abandonedVoice,
+  formVoice,
+  named,
+  pickOwner,
+  SCOUT_OWNER,
+} from "./voice-forms"
 
 export type PassReason = (typeof PASS_REASONS)[number]
 export type FrictionChip = (typeof FRICTION)[number]
@@ -107,8 +113,10 @@ export type VoiceNote = {
    */
   setAsideAt?: string
   /**
-   * For a note out of the draft: the event that recorded its form, by what
-   * home is told it belongs to (`<day>:<pick>`, or the scout's id) and when.
+   * What home is told a note no event names belongs to (`<day>:<pick>`, or
+   * the scout's id), and its time: that of the event that recorded its form,
+   * for one out of the draft; or, for any whose form was given up on
+   * (`forms-given-up`), when it was said, so one filed again says the same.
    * It goes home under that, and leaves the form (#2443).
    */
   filed?: { ref: string; at: string }
@@ -473,6 +481,17 @@ export type JobsAction =
    * names stays as it is.
    */
   | { type: "voice-set-aside"; id: string; at: string }
+  /**
+   * On Pacific day `today`, files the notes of forms given up on
+   * (`abandonedVoice`), so they go home and leave the phone (#2443). Only of
+   * a log that has all home holds; `inUse`: the forms open or used
+   * lately (`./form-use`), by owner.
+   */
+  | {
+      type: "forms-given-up"
+      today: string
+      inUse: ReadonlySet<string>
+    }
   /** A note as its entry beside its audio has it, which the record missed. */
   | { type: "voice-as-noted"; note: VoiceNote }
   /**
@@ -867,6 +886,17 @@ export function step(state: JobsState, action: JobsAction): JobsState {
     case "voice-set-aside": {
       const voice = standAside(state, action.id, "set-aside", action.at)
       return voice === state.voice ? state : { ...state, voice }
+    }
+    case "forms-given-up": {
+      const given = abandonedVoice(state, action.today, action.inUse)
+      if (given.size === 0) return state
+      return {
+        ...state,
+        voice: state.voice.map((note) => {
+          const filed = given.get(note.id)
+          return filed === undefined ? note : { ...note, filed }
+        }),
+      }
     }
     case "voice-as-noted": {
       const { note } = action

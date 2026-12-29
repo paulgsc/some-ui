@@ -40,7 +40,8 @@
  *   and the higher is sent again by the phone that has it.
  * - Proof: `index.test.ts`, and through the real drain, www's
  *   `lib/home-link/__tests__/korean-join.test.ts` and, at random,
- *   `korean-random.test.ts`.
+ *   `korean-random.test.ts`, its sweep a test for each answer, so each has
+ *   VP1's minute on a slow CI runner.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { localStorageOrNull } from "@some-ui/core-utils"
