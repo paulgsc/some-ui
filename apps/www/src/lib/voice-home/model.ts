@@ -52,9 +52,10 @@
  *   Try again on a note no longer in its store is set back at the next
  *   send. One in a store that hasn't said all it has (Studio or the
  *   soundbites before their stores are handed in, a Rust week point or
- *   opening line while home hasn't said it serves this build) waits to go
- *   until it has, however long that is, and its row says it goes with the next
- *   send meanwhile.
+ *   opening line while home hasn't said it serves this build), or one an
+ *   earlier build kept without saying what it was, which waits for every
+ *   store, waits to go until it has, however long that is, and its row says
+ *   it goes with the next send meanwhile.
  *
  * **VO3 (promise): a phone too full for a copy still sends home (#3975).**
  * - _Claim:_ a note the copy pass could not copy for want of room, or as
