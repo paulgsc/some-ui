@@ -247,33 +247,30 @@ function drawHeading(p: QuizParams, g: Geometry): TextFrame | null {
   return null
 }
 
-/** The code in a window from the top left of `room`, at the largest size that fits; null when none does. */
-function drawCode(code: string, room: Box): CodeDrawing | null {
+/** The code in a window from the top left of `room`, at `sizePx`; null when it runs past it. */
+function codeAt(code: string, room: Box, sizePx: number): CodeDrawing | null {
   const lines = code.split("\n")
-  // As wide as its longest line may be, so a short program keeps its size.
+  // As wide as its longest line, so a short program leaves room beside it.
   const longest = Math.max(...lines.map((line) => line.length))
-  for (const sizePx of CODE_SIZES) {
-    const lineHeightPx = sizePx * CODE_LEADING
-    const width = monoWidth("x".repeat(longest), sizePx) + 2 * CODE_PAD
-    const height = lines.length * lineHeightPx + 2 * CODE_PAD
-    if (width > room.width || height > room.height) continue
-    return {
-      window: {
-        box: { x: room.x, y: room.y, width, height },
-        fill: CARD_INK.window,
-        edge: INK.edge,
-        edgePx: EDGE_PX,
-        radiusPx: 16,
-      },
-      type: { sizePx, lineHeightPx, colour: CARD_INK.key },
-      lines: lines.map((text, i) => ({
-        x: room.x + CODE_PAD,
-        y: room.y + CODE_PAD + i * lineHeightPx,
-        text,
-      })),
-    }
+  const lineHeightPx = sizePx * CODE_LEADING
+  const width = monoWidth("x".repeat(longest), sizePx) + 2 * CODE_PAD
+  const height = lines.length * lineHeightPx + 2 * CODE_PAD
+  if (width > room.width || height > room.height) return null
+  return {
+    window: {
+      box: { x: room.x, y: room.y, width, height },
+      fill: CARD_INK.window,
+      edge: INK.edge,
+      edgePx: EDGE_PX,
+      radiusPx: 16,
+    },
+    type: { sizePx, lineHeightPx, colour: CARD_INK.key },
+    lines: lines.map((text, i) => ({
+      x: room.x + CODE_PAD,
+      y: room.y + CODE_PAD + i * lineHeightPx,
+      text,
+    })),
   }
-  return null
 }
 
 /** The choices and the proof down `room`, at `size`; null when they run past it. */
@@ -395,6 +392,36 @@ function choicesAt(
   return { choices, proof, proofMs: leadMs + p.choices.length * gapMs }
 }
 
+/** The choices at the largest size `room` holds, and that size. */
+function drawChoices(
+  p: QuizParams,
+  room: Box
+):
+  | (Pick<QuizDrawing, "choices" | "proof" | "proofMs"> & {
+      readonly size: number
+    })
+  | null {
+  for (const size of CHOICE_SIZES) {
+    const drawn = choicesAt(p, room, size)
+    if (drawn !== null) return { ...drawn, size }
+  }
+  return null
+}
+
+/** What `code` leaves of `body`: beside it when `wide`, else under it. */
+function besideOf(body: Box, wide: boolean, code: CodeDrawing | null): Box {
+  if (code === null) return body
+  const { width, height } = code.window.box
+  const dx = wide ? width + COLUMN_GAP : 0
+  const dy = wide ? 0 : height + COLUMN_GAP
+  return {
+    x: body.x + dx,
+    y: body.y + dy,
+    width: body.width - dx,
+    height: body.height - dy,
+  }
+}
+
 export function drawQuiz(p: QuizParams, g: Geometry): Parsed<QuizDrawing> {
   const stamp = drawStamp(p.stamp, g)
   if (!stamp.ok) return stamp
@@ -411,33 +438,30 @@ export function drawQuiz(p: QuizParams, g: Geometry): Parsed<QuizDrawing> {
   // Room for the last choice's rise.
   const body = { ...whole, height: whole.height - ITEM.risePx }
   const wide = body.width > body.height * 2
-  const code =
+  const above = { ...body, height: Math.floor(body.height * 0.45) }
+  const codes: ReadonlyArray<CodeDrawing | null> =
     p.code === undefined
-      ? null
-      : drawCode(
-          p.code,
-          wide ? body : { ...body, height: Math.floor(body.height * 0.45) }
+      ? [null]
+      : CODE_SIZES.flatMap(
+          (size) => codeAt(p.code ?? "", wide ? body : above, size) ?? []
         )
-  if (p.code !== undefined && code === null)
+  if (codes.length === 0)
     return { ok: false, problems: ["the code doesn't fit"] }
-  const taken = code?.window.box
-  const dx = taken === undefined || !wide ? 0 : taken.width + COLUMN_GAP
-  const dy = taken === undefined || wide ? 0 : taken.height + COLUMN_GAP
-  const room: Box = {
-    x: body.x + dx,
-    y: body.y + dy,
-    width: body.width - dx,
-    height: body.height - dy,
+  // Of the code's sizes, the one that leaves the smaller of the two types
+  // largest; the larger code on a tie.
+  let best: { readonly least: number; readonly value: QuizDrawing } | null =
+    null
+  for (const code of codes) {
+    const drawn = drawChoices(p, besideOf(body, wide, code))
+    if (drawn === null) continue
+    const { size, ...choices } = drawn
+    const least = Math.min(size, code?.type.sizePx ?? size)
+    if (best === null || least > best.least)
+      best = { least, value: { heading, stamp: stamp.value, code, ...choices } }
   }
-  for (const size of CHOICE_SIZES) {
-    const drawn = choicesAt(p, room, size)
-    if (drawn !== null)
-      return {
-        ok: true,
-        value: { heading, stamp: stamp.value, code, ...drawn },
-      }
-  }
-  return { ok: false, problems: ["the choices don't fit"] }
+  return best === null
+    ? { ok: false, problems: ["the choices don't fit"] }
+    : { ok: true, value: best.value }
 }
 
 const movedPanel = (p: Panel, dy: number): Panel => ({

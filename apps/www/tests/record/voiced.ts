@@ -21,6 +21,7 @@ import {
   chaptersFound,
   chaptersOf,
   DEFAULT_POLICY,
+  descriptionText,
   estimatedMs,
   FEWEST_CHAPTERS,
   MB,
@@ -405,8 +406,8 @@ export async function renderCut(
  * `series`, its burn-ins (each scene's captions) drawn by the recorder page
  * of the app at `origin` (`./burn-ins`). The episode's chapters at the
  * scenes' real times (`marks`, SFEED4) go in `description.txt` beside it,
- * for the upload's YouTube description; with too few to show, it is not
- * written.
+ * for the upload's YouTube description, and after them what the cut list's
+ * own `description` adds; with neither, it is not written.
  */
 async function renderStills(
   root: string,
@@ -460,16 +461,19 @@ async function renderStills(
     const file = join(root, "description.txt")
     await rm(file, { force: true })
     const found = chaptersFound(done.value.shotTimes, marks)
-    const lines = chapterLines(chaptersOf(done.value.shotTimes, marks))
+    const lines = descriptionText(
+      chapterLines(chaptersOf(done.value.shotTimes, marks)),
+      cutList.description
+    )
     const description = UploadCopySchema.shape.description.safeParse(lines)
     // A render that marks chapters says why it wrote none (#3032).
     if (marks.length > 0 && found.length < FEWEST_CHAPTERS)
       process.stderr.write(
         `no chapters: ${String(found.length)} found, YouTube shows chapters from ${String(FEWEST_CHAPTERS)}\n`
       )
-    else if (lines !== "" && !description.success)
+    if (lines !== "" && !description.success)
       process.stderr.write(
-        `no chapters written: ${description.error.issues.map((i) => i.message).join("; ")}\n`
+        `no description written: ${description.error.issues.map((i) => i.message).join("; ")}\n`
       )
     else if (lines !== "") {
       await writeFile(file, lines)

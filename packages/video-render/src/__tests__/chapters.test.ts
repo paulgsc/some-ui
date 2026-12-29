@@ -10,6 +10,7 @@ import {
   chapterLines,
   chaptersFound,
   chaptersOf,
+  descriptionText,
   FEWEST_CHAPTERS,
   OPENING,
 } from "@video-render/chapters"
@@ -257,5 +258,17 @@ describe("a week split into parts (#3032)", () => {
         FEWEST_CHAPTERS
       )
     }
+  })
+})
+
+describe("an upload's description", () => {
+  it("is its chapters, then what its cut list adds", () => {
+    const lines = "0:00 Opening\n0:20 Rust\n"
+    expect(descriptionText(lines)).toBe(lines)
+    expect(descriptionText(lines, "Also asked.")).toBe(
+      `${lines}\nAlso asked.\n`
+    )
+    expect(descriptionText("", "Also asked.")).toBe("Also asked.\n")
+    expect(descriptionText("")).toBe("")
   })
 })

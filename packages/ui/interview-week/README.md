@@ -56,9 +56,10 @@ and all; it is public, so the routine must not offer them.
 and why not each other choice (C3047). `essayOwed` gives the routine what a week is
 owed, or why it has to wait: a set is still open, or a take isn't heard yet. The
 model writes only what is said (`sample-words.json`), and `quickfireEssay` checks it
-and gives the file to put. A week holds at most `WEEK_CARDS_MOST` cards over every
-language, which the routine sizes it to; when the owner's takes run long, the longest
-is left out whole, and the essay says so (C3048). The sample's essay is
+and gives the file to put. It teaches at most `TAUGHT_MOST` cards over every
+language, the ones picked wrong first; the others are named in the video's description
+and listed as `untaught`. When the owner's takes run long, the longest is left out
+whole, and the essay says so (C3048). The sample's essay is
 `@some-ui/video-render`'s showcase `sample/videos/quickfire`.
 
 `src/lib/monday` and `scripts/monday.ts` (#2935): the Monday routine that

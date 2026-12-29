@@ -14,8 +14,14 @@
  *    each other choice isn't, and what settled it.
  *
  * **When the takes run long** (C3048), the longest is left out, whole, until
- * the week fits its length: the teaching never gives way, no take is ever
+ * the week fits its length, one of a card picked wrong last: the teaching never gives way, no take is ever
  * cut, and the essay says each one it leaves out.
+ *
+ * **When a week has more cards than an essay teaches** (C3048), a fixed
+ * order picks them: one of each language, then those picked wrong, then those
+ * picked right with a reason said, then the rest. The essay says how many are
+ * left, its description names each with its answer, and `untaught` lists
+ * them, a wrong one marked to be asked again.
  *
  * The answer is told here and nowhere else, so only a week home lists as
  * `closed` makes an essay. A card with no pick, or no reason said, is taught
@@ -55,6 +61,7 @@ import { QUIZ_MOST } from "@some-ui/burn-ins/contract"
 import { assertNever } from "@some-ui/core-utils"
 import {
   CUT_LIST_SCHEMA,
+  DESCRIPTION_MOST_BYTES,
   estimatedCardsMs,
   parseCardsEssay,
   QUICKFIRE_KEY,
@@ -123,8 +130,8 @@ type Reason =
       /** Whether the pick was made or changed after it was said, so it may speak for another choice. */
       readonly beforePick: boolean
     }
-  /** Something was said, and home couldn't make it out. */
-  | { readonly kind: "unheard" }
+  /** Something was said, and home couldn't make any of it out. */
+  | { readonly kind: "unheard"; readonly beforePick: boolean }
   | { readonly kind: "none" }
 
 /** One card as the model reads it to write its words: everything code knows of it. */
@@ -138,7 +145,20 @@ type CardOwed = {
 type SetOwed = {
   readonly set: string
   readonly topic: Topic
+  /** The cards the essay teaches, in the set's order: at least one. */
   readonly cards: ReadonlyArray<CardOwed>
+}
+
+/** A card of the week the essay names and doesn't teach. */
+type Untaught = {
+  readonly set: string
+  readonly topic: Topic
+  readonly card: string
+  readonly question: string
+  /** The right choice, as the card shows it. */
+  readonly answer: string
+  /** It was picked wrong, so the routine asks it again. */
+  readonly again: boolean
 }
 
 /** The essay a closed week is owed, before the model writes a word. */
@@ -146,6 +166,8 @@ export type EssayOwed = {
   readonly week: string
   /** Its sets, in `TOPICS`' order. */
   readonly sets: ReadonlyArray<SetOwed>
+  /** The week's other cards, in order. */
+  readonly untaught: ReadonlyArray<Untaught>
   /**
    * How many words each card's fields may take together, on average over the
    * week, so the teaching keeps to its length. A choice's `said` counts
@@ -156,11 +178,10 @@ export type EssayOwed = {
 }
 
 /**
- * The most cards a week's sets may hold together, over every language
- * (C3048): what `TEACHING_MOST_MS` teaches at about a minute each. The
- * routine sizes the week to it.
+ * The most cards an essay teaches, over every language (C3048): what
+ * `TEACHING_MOST_MS` holds at about a minute each. A week may ask more.
  */
-export const WEEK_CARDS_MOST = 12
+export const TAUGHT_MOST = 12
 
 /** The teaching's share of `QUICKFIRE_MOST_MS`; the owner's takes have the rest. */
 const TEACHING_MOST_MS = 840_000
@@ -172,6 +193,8 @@ const AROUND_MS = 60_000
 const CARD_PAUSES_MS = 2_400
 /** What a spoken card adds to its take: Kokoro's question, and the pauses. */
 const TAKE_AROUND_MS = 6_000
+/** What a take runs on past its last word, as recordings do. */
+const TRAIL_MS = 2_000
 /** Saying that a take was left out. */
 const LEFT_OUT_MS = 10_000
 /** The most words a card is given however short the week, so each line is one the speaker takes. */
@@ -198,21 +221,28 @@ function reasonOf(
   const newestFirst = [...takes].sort(
     (a, b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt)
   )
+  const beforePick = (recordedAt: string): boolean =>
+    pick !== null && Date.parse(pick.at) > Date.parse(recordedAt)
   for (const { take, recordedAt } of newestFirst) {
     const got = heard.get(take)
     if (got?.hearing !== "heard" || got.text.trim() === "") continue
     const transcript = got.text.trim()
+    const saidMs =
+      got.words?.at(-1)?.endMs ?? transcript.split(/\s+/).length * WORD_MS
     return {
       kind: "take",
       take,
       transcript,
-      ms: got.words?.at(-1)?.endMs ?? transcript.split(/\s+/).length * WORD_MS,
-      beforePick: pick !== null && Date.parse(pick.at) > Date.parse(recordedAt),
+      ms: saidMs + TRAIL_MS,
+      beforePick: beforePick(recordedAt),
     }
   }
-  return newestFirst.some(({ take }) => heard.get(take)?.hearing === "unheard")
-    ? { kind: "unheard" }
-    : { kind: "none" }
+  const garbled = newestFirst.find(
+    ({ take }) => heard.get(take)?.hearing === "unheard"
+  )
+  return garbled === undefined
+    ? { kind: "none" }
+    : { kind: "unheard", beforePick: beforePick(garbled.recordedAt) }
 }
 
 /** One set of a week: what the phone was given, its key, and home's record of it. */
@@ -262,6 +292,46 @@ function setOwed(
   return { set: set.id, topic: set.topic, cards }
 }
 
+const pickedWrong = ({ pick, answer }: CardOwed): boolean =>
+  pick !== null && pick !== answer.right
+
+/** How soon a card is taught when there are too many: wrong, right with a reason said, the rest. */
+const rankOf = (card: CardOwed): number =>
+  pickedWrong(card)
+    ? 0
+    : card.pick !== null && card.reason.kind === "take"
+      ? 1
+      : 2
+
+/** The cards an essay of `sets` teaches, at most `TAUGHT_MOST`: each set's first by `rankOf`, then the rest by it, ties in order. */
+function taughtOf(sets: ReadonlyArray<SetOwed>): ReadonlySet<CardOwed> {
+  // `sort` is stable, so ties keep their set's and card's order.
+  const byRank = (cards: ReadonlyArray<CardOwed>): ReadonlyArray<CardOwed> =>
+    [...cards].sort((a, b) => rankOf(a) - rankOf(b))
+  const firsts = sets.flatMap(({ cards }) => byRank(cards).slice(0, 1))
+  const others = byRank(
+    sets.flatMap(({ cards }) => cards.filter((card) => !firsts.includes(card)))
+  )
+  return new Set([...firsts, ...others].slice(0, TAUGHT_MOST))
+}
+
+const untaughtOf = (
+  { set, topic, cards }: SetOwed,
+  taught: ReadonlySet<CardOwed>
+): Array<Untaught> =>
+  cards
+    .filter((owed) => !taught.has(owed))
+    .map((owed) => ({
+      set,
+      topic,
+      card: owed.card.id,
+      question: owed.card.question,
+      answer:
+        owed.card.choices.find(({ id }) => id === owed.answer.right)?.text ??
+        "",
+      again: pickedWrong(owed),
+    }))
+
 /**
  * The essay `week` is owed, from every set offered in it (its key and home's
  * record of it) and the mailbox's transcripts; or why it has to wait: the
@@ -286,11 +356,6 @@ export function essayOwed(input: {
     if (typeof owed === "string") return waits(owed)
     sets.push(owed)
   }
-  const cards = held.flatMap(({ set }) => set.cards)
-  if (cards.length > WEEK_CARDS_MOST)
-    return waits(
-      `${week} has ${cards.length} cards, and an essay teaches at most ${WEEK_CARDS_MOST}`
-    )
   const unread = held.flatMap(({ record }) =>
     record.cards.flatMap(({ takes }) =>
       takes.flatMap(({ take }) => (heard.has(take) ? [] : [take]))
@@ -298,7 +363,19 @@ export function essayOwed(input: {
   )
   if (unread.length > 0)
     return waits("home hasn't sent the words of every take", unread)
-  return { ok: true, essay: { week, sets, wordsPerCard: wordsPerCard(cards) } }
+  const taught = taughtOf(sets)
+  return {
+    ok: true,
+    essay: {
+      week,
+      sets: sets.map((set) => ({
+        ...set,
+        cards: set.cards.filter((card) => taught.has(card)),
+      })),
+      untaught: sets.flatMap((set) => untaughtOf(set, taught)),
+      wordsPerCard: wordsPerCard([...taught].map(({ card }) => card)),
+    },
+  }
 }
 
 const Said = z.string().trim().min(1)
@@ -394,47 +471,60 @@ const sentence = (text: string): string =>
 
 const COUNTED =
   "(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|none|all|both|every|half|most)"
+const NUMBER =
+  "(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|none|both)"
 
-/** Words that keep a score, which the essay never does: the ones a check can know. */
+/**
+ * Words that keep a score, which the essay never does: the plain ones a check
+ * can know. Read only where the week is spoken of (`Where`), since a card's
+ * teaching counts and judges things of its own.
+ */
 const SCORES = new RegExp(
   [
-    `\\byou(?:['’]ve| have)? (?:got|had|picked|answered|missed) ${COUNTED}\\b[^.?!]*\\b(?:right|wrong|correct|correctly)\\b`,
-    `\\b(?:right|wrong|correct) (?:on|about) ${COUNTED}\\b`,
-    `\\b${COUNTED} of (?:your|the|these|them)\\b[^.?!]*\\b(?:right|wrong|correct)\\b`,
+    `\\byou(?:['’]ve| have)? (?:got|had|picked|answered|missed)\\b[^.?!]*\\b${COUNTED}\\b[^.?!]*\\b(?:right|wrong|correct|correctly)\\b`,
+    `\\byou(?:['’]ve| have)? missed ${COUNTED}\\b`,
+    `\\b(?:right|wrong|correct) (?:on|about) ${COUNTED}(?: \\w+){0,2} (?:cards?|picks?|questions?)\\b`,
+    `\\b${COUNTED} of (?:your|the|these|them)\\b[^.?!]*\\b(?:cards?|picks?|answers?|questions?)\\b[^.?!]*\\b(?:right|wrong|correct)\\b`,
+    `\\b${NUMBER} (?:(?:cards?|picks?|answers?) )?(?:were |are )?(?:right|wrong|correct)(?=[,.;!]| and\\b|$)`,
     `\\b(?:you(?:['’]ve| have)? scored|your (?:score|grade)|a score of|out of (?:ten|twelve|10|12))\\b`,
   ].join("|"),
   "i"
 )
 
-/** Words that remark on a card left alone, which the essay never does (C2553): the ones a check can know. */
+/** Words that remark on a card left alone, which the essay never does (C2553): the plain ones, read where `SCORES` are. */
 const REMARKS =
-  /\b(?:unanswered|you skipped|left (?:\w+ ){0,4}(?:blank|empty|alone|open)|(?:had|has|with) no (?:pick|answer|reason)|you (?:didn['’]t|did not|never) (?:pick|choose|chose|answer|answered))\b/i
+  /\b(?:unanswered|you skipped|you left [^.?!]{0,40}\b(?:blank|empty|alone|open)|(?:cards?|questions?|one|it) (?:had|has|got) no (?:pick|answer|reason)|no (?:pick|answer|reason) (?:on|for|to)|you (?:didn['’]t|did not|never) (?:pick|choose|chose|answer|answered|say|said))\b/i
 
-/** Words that give the answer before it is told. */
-const TELLS = /\b(?:the )?(?:right |correct )?answer(?:'s| is|:)/i
+/** Words that give a card's answer before it is told: the plain ones. A choice's letter is a capital, unlike "a". */
+const TELLS =
+  /(?<!\b(?:[Ii]f|[Ww]hat|[Ww]hether|[Ww]hen) )\b[Tt]he (?:right |correct )?answer(?:['’]s| is|:)|\b(?:right|correct) (?:one|choice|answer|option|pick)(?:['’]s| is|:) [A-F]\b|\b[A-F] is (?:right|correct|the (?:right|correct|answer))\b/
 
-/** Every string the model wrote, by where it is, and whether it is said before the card's answer. */
+/** What a string is said about: the week and the owner, a card before its answer, or a card's teaching. */
+type Where = "week" | "asking" | "teaching"
+
+/** Every string the model wrote, by where it is. */
 function written(
   words: QuickfireWords
-): Array<{ at: string; text: string; before?: true }> {
-  const out: Array<{ at: string; text: string; before?: true }> = [
-    { at: "opening", text: words.opening, before: true },
-    { at: "close", text: words.close },
+): Array<{ at: string; text: string; of: Where }> {
+  const out: Array<{ at: string; text: string; of: Where }> = [
+    { at: "opening", text: words.opening, of: "week" },
+    { at: "close", text: words.close, of: "week" },
   ]
   for (const { set, cards } of words.sets)
     for (const c of cards) {
       const at = `sets["${set}"].cards["${c.card}"]`
       out.push(
-        { at: `${at}.ask`, text: c.ask, before: true },
-        { at: `${at}.proof`, text: c.proof }
+        { at: `${at}.ask`, text: c.ask, of: "asking" },
+        { at: `${at}.proof`, text: c.proof, of: "teaching" }
       )
-      if (c.reply !== undefined) out.push({ at: `${at}.reply`, text: c.reply })
+      if (c.reply !== undefined)
+        out.push({ at: `${at}.reply`, text: c.reply, of: "week" })
       for (const choice of c.choices) {
-        const of = `${at}.choices["${choice.id}"]`
+        const one = `${at}.choices["${choice.id}"]`
         out.push(
-          { at: `${of}.said`, text: choice.said, before: true },
-          { at: `${of}.why`, text: choice.why },
-          { at: `${of}.note`, text: choice.note }
+          { at: `${one}.said`, text: choice.said, of: "asking" },
+          { at: `${one}.why`, text: choice.why, of: "teaching" },
+          { at: `${one}.note`, text: choice.note, of: "teaching" }
         )
       }
     }
@@ -489,16 +579,16 @@ function wordsProblems(
     const wrote = words.sets.find((w) => w.set === set.set)
     if (wrote !== undefined) problems.push(...setProblems(set, wrote))
   }
-  for (const { at, text, before } of written(words)) {
+  for (const { at, text, of } of written(words)) {
     for (const name of employersIn(text, employers))
       problems.push(`${at}: names ${name}, a company; the essay names none`)
-    if (SCORES.test(text))
+    if (of === "week" && SCORES.test(text))
       problems.push(`${at}: keeps a score; teach the card instead`)
-    if (REMARKS.test(text))
+    if (of === "week" && REMARKS.test(text))
       problems.push(
         `${at}: remarks on a card left alone; teach it as any other`
       )
-    if (before === true && TELLS.test(text))
+    if ((of === "asking" || at === "opening") && TELLS.test(text))
       problems.push(`${at}: it is said before the answer, and tells one`)
   }
   return problems
@@ -506,22 +596,25 @@ function wordsProblems(
 
 type Card = { readonly kind: "quiz" | "flow"; readonly params: object }
 
-/** What the opening and the close show: how every card goes, in fixed words that fit. */
-const shapeCard = (title: string): Card => ({
-  kind: "flow",
-  params: {
-    kicker: "QUICKFIRE",
-    title,
-    steps: [
-      { label: "Pick one", note: "Each card asks, and says nothing yet." },
-      { label: "Say why", note: "The reason, in the owner's own voice." },
-      {
-        label: "The answer",
-        note: "What is right, why, and why not the rest.",
-      },
-    ],
-  },
-})
+const flowCard = (
+  title: string,
+  steps: ReadonlyArray<{ readonly label: string; readonly note: string }>
+): Card => ({ kind: "flow", params: { kicker: "QUICKFIRE", title, steps } })
+
+/** What the opening shows: how every card goes, in fixed words that fit. */
+const shapeCard = (title: string): Card =>
+  flowCard(title, [
+    { label: "Pick one", note: "Each card asks, and says nothing yet." },
+    { label: "Say why", note: "The reason, in the owner's own voice." },
+    { label: "The answer", note: "What is right, why, and why not the rest." },
+  ])
+
+/** What the close shows: how to use the essay again. */
+const againCard = flowCard("Coming back to it", [
+  { label: "One language", note: "Each is a chapter of its own." },
+  { label: "Pause and pick", note: "Before the answer is marked." },
+  { label: "Say why", note: "Aloud, then hear if it holds." },
+])
 
 const shot = (id: string, spoken: object, card?: Card): object => ({
   id,
@@ -573,8 +666,10 @@ function cardShots(
   const played =
     reason.kind === "take" && !leftOut.has(reason.take) ? reason : null
   const pickAsked = played !== null && !played.beforePick
+  // A reason said before the pick stands before it, never as its reason.
+  const changed = reason.kind !== "none" && reason.beforePick
   const told = [
-    ...(pick !== null && !pickAsked ? [`You picked ${pick}.`] : []),
+    ...(pick !== null && !pickAsked && !changed ? [`You picked ${pick}.`] : []),
     ...(reason.kind === "unheard"
       ? ["You said why, and the recording couldn't be made out."]
       : []),
@@ -583,6 +678,7 @@ function cardShots(
           "You said why, at length: the recording is left out to keep this essay to its time, and home still has it.",
         ]
       : []),
+    ...(pick !== null && changed ? [`After that, you picked ${pick}.`] : []),
     `The answer is ${right.id}: ${sentence(right.said)}`,
     sentence(right.why),
     ...(words.reply === undefined ? [] : [sentence(words.reply)]),
@@ -644,6 +740,37 @@ function cardShots(
   ]
 }
 
+/**
+ * What the video's description says of the cards the essay doesn't teach:
+ * each question and its answer on a line, as many as it holds, and how many
+ * more there are. YouTube refuses `<` and `>`, so ‹ and › stand for them.
+ */
+function untaughtText(untaught: ReadonlyArray<Untaught>): string {
+  const bytes = (text: string): number => new TextEncoder().encode(text).length
+  const head = "Also asked this week, and not taught in the video:"
+  const more = (n: number): string => `And ${n} more, kept at home.`
+  const flat = (text: string): string =>
+    text.replace(/\s+/g, " ").trim().replaceAll("<", "‹").replaceAll(">", "›")
+  const lines = untaught.map(
+    ({ topic, question, answer }) =>
+      `${TOPIC_NAMES[topic]}: ${flat(question)} Answer: ${flat(answer)}`
+  )
+  for (let n = lines.length; ; n--) {
+    const left = lines.length - n
+    const text = [head, ...lines.slice(0, n), ...(left > 0 ? [more(left)] : [])]
+    const whole = text.join("\n")
+    if (n === 0 || bytes(whole) <= DESCRIPTION_MOST_BYTES) return whole
+  }
+}
+
+/** What the close says of them; nothing when every card is taught. */
+const untaughtSaid = (n: number): string =>
+  n === 0
+    ? ""
+    : n === 1
+      ? "One more card was asked this week. Its question and answer are in this video's description. "
+      : `${n} more cards were asked this week. Their questions and answers are in this video's description. `
+
 /** The week's cut list, for `parseCardsEssay` to read. */
 function cutOf(
   owed: EssayOwed,
@@ -672,6 +799,9 @@ function cutOf(
       sources: [`paulgsc/some-ui@${stamp.commit}`],
       date: stamp.date,
     },
+    ...(owed.untaught.length === 0
+      ? {}
+      : { description: untaughtText(owed.untaught) }),
     shots: [
       shot(
         "intro",
@@ -684,8 +814,11 @@ function cutOf(
       ...shots,
       shot(
         "close",
-        { role: "close", said: sentence(words.close) },
-        shapeCard("What to come back to")
+        {
+          role: "close",
+          said: `${untaughtSaid(owed.untaught.length)}${sentence(words.close)}`,
+        },
+        againCard
       ),
     ],
   }
@@ -696,14 +829,20 @@ export const essayWeekOf = (name: string): string | null =>
   QUICKFIRE_KEY.exec(/^cards-essay-(.+)\.json$/.exec(name)?.[1] ?? "")?.[1] ??
   null
 
-/** The takes to leave out, longest first, until the rest fit `roomMs`. */
+/** The takes to leave out until the rest fit `roomMs`: longest first, those of cards picked wrong last. */
 function longestPast(
-  takes: ReadonlyArray<{ readonly take: string; readonly ms: number }>,
+  takes: ReadonlyArray<{
+    readonly take: string
+    readonly ms: number
+    readonly wrong: boolean
+  }>,
   roomMs: number
 ): Array<string> {
   let ms = takes.reduce((sum, take) => sum + take.ms + TAKE_AROUND_MS, 0)
   const out: Array<string> = []
-  for (const take of [...takes].sort((a, b) => b.ms - a.ms)) {
+  for (const take of [...takes].sort(
+    (a, b) => Number(a.wrong) - Number(b.wrong) || b.ms - a.ms
+  )) {
     if (ms <= roomMs) break
     ms += LEFT_OUT_MS - take.ms - TAKE_AROUND_MS
     out.push(take.take)
@@ -751,7 +890,11 @@ export function quickfireEssay(input: {
   const whole = made(new Set())
   if (!whole.ok) return whole
   const takes = owed.sets.flatMap(({ cards }) =>
-    cards.flatMap(({ reason }) => (reason.kind === "take" ? [reason] : []))
+    cards.flatMap((card) =>
+      card.reason.kind === "take"
+        ? [{ ...card.reason, wrong: pickedWrong(card) }]
+        : []
+    )
   )
   // The estimate counts a spoken card's question and pauses, never its take.
   const teachingMs =
@@ -760,7 +903,7 @@ export function quickfireEssay(input: {
     return {
       ok: false,
       problems: [
-        `the words run about ${(teachingMs / 60_000).toFixed(1)} minutes, and the teaching at most ${TEACHING_MOST_MS / 60_000}: keep to about ${owed.wordsPerCard} words a card, each choice's said counted twice`,
+        `the words run about ${(teachingMs / 60_000).toFixed(1)} minutes, and the teaching at most ${TEACHING_MOST_MS / 60_000}: keep to about ${owed.wordsPerCard} words a card, each choice's said counted twice, and the opening and close to a sentence or two`,
       ],
     }
   const leftOut = longestPast(takes, QUICKFIRE_MOST_MS - teachingMs)

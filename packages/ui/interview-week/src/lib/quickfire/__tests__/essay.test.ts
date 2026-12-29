@@ -4,7 +4,7 @@ import {
   essayWeekOf,
   indexSets,
   quickfireEssay,
-  WEEK_CARDS_MOST,
+  TAUGHT_MOST,
 } from "@interview-week/lib/quickfire/essay"
 import type {
   EssayOwed,
@@ -257,7 +257,16 @@ describe("a closed week's essay", () => {
     expect(owed.sets[1]?.cards[0]?.reason).toMatchObject({ beforePick: true })
     const cut = made(owed, WORDS)
     expect(shotText(cut, `${FIRST}-why`)).toContain("What do you say?")
-    expect(shotText(cut, `${FIRST}-answer`)).toContain("You picked D.")
+    expect(shotText(cut, `${FIRST}-answer`)).toContain(
+      "After that, you picked D."
+    )
+    const garbled = ready(
+      [held(TYPESCRIPT, [{ ...WRONG, pick: later }]), held(RUST)],
+      [heard("t1", "mm", "garbled")]
+    )
+    expect(shotText(made(garbled, QUIET), `${FIRST}-answer`)).toContain(
+      "couldn't be made out. After that, you picked D."
+    )
     expect(
       shotText(made(ready(WEEK, [SAID]), WORDS), `${FIRST}-why`)
     ).toContain("You picked D. Why?")
@@ -324,6 +333,7 @@ describe("what an essay waits for", () => {
     expect(why([held(RUST, [picked])])).toContain("doesn't have")
     expect(why([held(RUST, [], { set: "2027-w02-react" })])).toContain("record")
     expect(why([held(RUST, [], { cards: [] })])).toContain("no q1")
+    expect(why([{ ...held(RUST), key: TYPESCRIPT.key }])).toContain("its key")
     const other = essayOwed({
       week: "2027-w03",
       sets: [held(RUST)],
@@ -364,6 +374,10 @@ describe("the model's words", () => {
     "Three of your four picks were right.",
     "You were right on every card.",
     "Your score is good.",
+    "You got the first two right.",
+    "You got just one right.",
+    "You missed three.",
+    "Nine correct, three wrong.",
   ])("never keep a score: %s", (close) => {
     expect(changed((_, w) => (w.close = close))).toContain("keeps a score")
   })
@@ -372,6 +386,8 @@ describe("the model's words", () => {
     "You didn't answer two.",
     "You left the second card empty.",
     "The second card had no pick.",
+    "There was no pick on the second card.",
+    "You didn't say why on the second card.",
   ])("never remark on a card left alone: %s", (close) => {
     expect(changed((_, w) => (w.close = close))).toContain("left alone")
   })
@@ -384,6 +400,48 @@ describe("the model's words", () => {
     "Both of the names are still good.",
   ])("may still teach: %s", (reply) => {
     expect(changed((c) => (c.reply = reply))).toBe("")
+  })
+
+  it.each([
+    "After the move, the vector is left empty.",
+    "The socket is left open until the effect cleans up.",
+    "With no reason to render again, React skips the child.",
+    "You never choose the lifetime; the compiler does.",
+    "Most of the time a for of loop is the right one.",
+    "One of these borrows is wrong, so the compiler stops.",
+    "None of the others is right.",
+  ])("may say why: %s", (why) => {
+    expect(changed((c) => (c.choices[0]!.why = why))).toBe("")
+  })
+
+  it.each([
+    "You were right about one thing: the await does pause.",
+    "You were right about all three waits starting at once.",
+  ])("may reply: %s", (reply) => {
+    expect(changed((c) => (c.reply = reply))).toBe("")
+  })
+
+  it.each([
+    "The answer is C. Which?",
+    "The answer’s C.",
+    "C is right. Which?",
+    "The right one is C.",
+    "The correct choice is C.",
+  ])("may not tell the answer while asking: %s", (ask) => {
+    expect(changed((c) => (c.ask = ask))).toContain("tells one")
+  })
+
+  it.each([
+    "Which answer is right?",
+    "What answer is printed?",
+    "If the answer is a number, what is its type?",
+    "A trait is a set of methods. Which type has it?",
+  ])("may ask: %s", (ask) => {
+    expect(changed((c) => (c.ask = ask))).toBe("")
+  })
+
+  it("answer the week they were asked for", () => {
+    expect(changed((_, w) => (w.week = "2027-w03"))).toContain("2027-w02's")
   })
 
   it("name no company, and tell no answer before it is told", () => {
@@ -459,7 +517,7 @@ describe("the essay's length", () => {
   /** Each card's words, `n` of them as the budget counts: each `said` twice, the notes not at all. */
   const wordy = (owed: EssayOwed, n: number): QuickfireWords => ({
     week: owed.week,
-    opening: words(40),
+    opening: words(50),
     sets: owed.sets.map(({ set: id, cards }) => ({
       set: id,
       cards: cards.map(({ card, reason }) => {
@@ -479,7 +537,7 @@ describe("the essay's length", () => {
         }
       }),
     })),
-    close: words(40),
+    close: words(50),
   })
 
   /** A set with a take of `ms` on every card. */
@@ -507,7 +565,7 @@ describe("the essay's length", () => {
     )
 
   it.each(
-    [1, 2, 4, 8, WEEK_CARDS_MOST].flatMap((cards) =>
+    [1, 2, 4, 8, TAUGHT_MOST].flatMap((cards) =>
       [2, 4, 6].map((choices) => [cards, choices] as const)
     )
   )(
@@ -521,25 +579,59 @@ describe("the essay's length", () => {
     }
   )
 
-  it("refuses teaching that runs past its share, and more cards than a week holds", () => {
-    const owed = ready([held(set(WEEK_CARDS_MOST))])
+  it("refuses teaching that runs past its share", () => {
+    const owed = ready([held(set(TAUGHT_MOST))])
     expect(problemsOf(owed, wordy(owed, owed.wordsPerCard + 40))).toContain(
       "the teaching at most 14"
     )
-    const react = offered(topicOf("react"))
-    const many = owedOf([held(set(WEEK_CARDS_MOST)), held(react)])
-    expect(many.ok ? "" : many.why).toContain("at most 12")
+  })
+
+  it("counts a take by its words when home kept no times, and its trail", () => {
+    // Nine words at the calm pace, and two seconds.
+    expect(ready(WEEK, [SAID]).sets[1]?.cards[0]?.reason).toMatchObject({
+      ms: 5_600,
+    })
+  })
+
+  it("plays every take the week has room for, and no more", () => {
+    const owedAt = (ms: number): EssayOwed => spoken(set(3), ms)
+    const essay = (ms: number): number => {
+      const got = essayOf(owedAt(ms), wordy(owedAt(ms), 60))
+      if (!got.ok) throw new Error(got.problems.join("\n"))
+      return got.leftOut.length
+    }
+    // The words, a spoken card's own pauses with them; the takes have the rest.
+    const words3 = estimatedCardsMs(
+      made(owedAt(1_000), wordy(owedAt(1_000), 60))
+    )
+    const room = Math.floor((QUICKFIRE_MOST_MS - words3) / 3) - 2_000
+    expect([essay(room - 100), essay(room + 100)]).toEqual([0, 1])
+  })
+
+  it("leaves out a wrong card's take only after every other", () => {
+    const offer = set(TAUGHT_MOST)
+    const owed = spoken(offer, 60_000)
+    const cards = owed.sets[0]!.cards
+    const essay = essayOf(owed, wordy(owed, owed.wordsPerCard))
+    if (!essay.ok) throw new Error(essay.problems.join("\n"))
+    const wrongOf = (take: string): boolean => {
+      const card = cards.find(({ card: { id } }) => take === `take-${id}`)!
+      return card.pick !== card.answer.right
+    }
+    const rights = cards.filter((c) => c.pick === c.answer.right).length
+    expect(rights).toBeGreaterThan(0)
+    expect(essay.leftOut.map(wrongOf)).toEqual(
+      essay.leftOut.map((_, i) => i >= rights)
+    )
   })
 
   it("leaves out the longest takes whole when they run long, says so, and still teaches", () => {
-    const owed = spoken(set(WEEK_CARDS_MOST), 60_000)
+    const owed = spoken(set(TAUGHT_MOST), 60_000)
     const essay = essayOf(owed, wordy(owed, owed.wordsPerCard))
     if (!essay.ok) throw new Error(essay.problems.join("\n"))
-    // The longest are the last cards'.
     expect(essay.leftOut.length).toBeGreaterThan(0)
-    expect(essay.leftOut[0]).toBe("take-q12")
     const plays = JSON.stringify(essay.body)
-    for (const { id } of set(WEEK_CARDS_MOST).set.cards) {
+    for (const { id } of set(TAUGHT_MOST).set.cards) {
       const out = essay.leftOut.includes(`take-${id}`)
       expect(plays.includes(`"take":"take-${id}"`)).toBe(!out)
       const told = shotText(essay.body, `typescript-${id}-answer`)
@@ -547,13 +639,161 @@ describe("the essay's length", () => {
       expect(told).toContain("The answer is")
     }
     // What is left fits twenty minutes, each take counted whole.
-    const kept = WEEK_CARDS_MOST - essay.leftOut.length
+    const kept = TAUGHT_MOST - essay.leftOut.length
     expect(estimatedCardsMs(essay.body) + kept * 60_000).toBeLessThanOrEqual(
       QUICKFIRE_MOST_MS
     )
     expect(
       essayOf(spoken(set(3), 60_000), wordy(spoken(set(3), 60_000), 200))
     ).toMatchObject({ ok: true, leftOut: [] })
+  })
+})
+
+describe("a week with more cards than an essay teaches", () => {
+  /** Twelve cards of `topic`, whose first choice as written is right. */
+  const twelve = (topic: string, question = "What is this"): Made => {
+    const card = topicOf(topic)!.cards[0]!
+    return offered({
+      topic,
+      cards: Array.from({ length: 12 }, (_, i) => ({
+        ...card,
+        question: `${question} ${i + 1}?`,
+      })),
+    })
+  }
+  const right = (offer: Made, i: number): string => offer.key.answers[i]!.right
+  const wrong = (offer: Made, i: number): string =>
+    right(offer, i) === "A" ? "B" : "A"
+  const picks = (
+    offer: Made,
+    of: Record<number, "wrong" | "right" | "said">
+  ): SetHeld =>
+    held(
+      offer,
+      offer.set.cards.map((_, i) => {
+        const how = of[i]
+        if (how === undefined) return {}
+        return {
+          pick: {
+            choice: how === "wrong" ? wrong(offer, i) : right(offer, i),
+            at: AT,
+          },
+          takes:
+            how === "said"
+              ? [{ take: `${offer.set.topic}-${i}`, recordedAt: AT }]
+              : [],
+        }
+      })
+    )
+  const said = (offer: Made, i: number): Transcript =>
+    heard(`${offer.set.topic}-${i}`, "Because.")
+  const taught = (owed: EssayOwed): Record<string, Array<string>> =>
+    Object.fromEntries(
+      owed.sets.map(({ topic, cards }) => [topic, cards.map((c) => c.card.id)])
+    )
+
+  it("teaches one of each language, the wrong, then the right that were spoken for, then the rest in order", () => {
+    const [rust, ts, react] = [
+      twelve("rust"),
+      twelve("typescript"),
+      twelve("react"),
+    ]
+    const owed = ready(
+      [
+        picks(react, {}),
+        picks(ts, { 2: "right", 11: "said", 5: "wrong" }),
+        picks(
+          rust,
+          Object.fromEntries([3, 4, 5, 6, 7, 8, 9].map((i) => [i, "wrong"]))
+        ),
+      ],
+      [said(ts, 11)]
+    )
+    expect(taught(owed)).toEqual({
+      // Seven wrong, and the first two of the rest.
+      rust: ["q1", "q2", "q4", "q5", "q6", "q7", "q8", "q9", "q10"],
+      typescript: ["q6", "q12"],
+      react: ["q1"],
+    })
+    expect(owed.untaught).toHaveLength(24)
+    expect(owed.untaught.some(({ again }) => again)).toBe(false)
+  })
+
+  it("lists each card left over with its answer, a wrong one to be asked again", () => {
+    const [rust, ts] = [twelve("rust"), twelve("typescript")]
+    const all = Object.fromEntries(
+      Array.from({ length: 12 }, (_, i) => [i, "wrong" as const])
+    )
+    const owed = ready([
+      picks(rust, all),
+      picks(ts, { 0: "wrong", 1: "wrong" }),
+    ])
+    // Rust's first, TypeScript's first, then the wrong in order.
+    expect(taught(owed)).toEqual({
+      rust: Array.from({ length: 11 }, (_, i) => `q${i + 1}`),
+      typescript: ["q1"],
+    })
+    const [left, next, last] = owed.untaught
+    const card = rust.set.cards[11]!
+    expect(left).toEqual({
+      set: "2027-w02-rust",
+      topic: "rust",
+      card: "q12",
+      question: "What is this 12?",
+      answer: card.choices.find(({ id }) => id === right(rust, 11))?.text,
+      again: true,
+    })
+    expect([next?.card, next?.again]).toEqual(["q2", true])
+    expect([last?.card, last?.again]).toEqual(["q3", false])
+  })
+
+  /** Words for whatever `owed` teaches. */
+  const plain = (owed: EssayOwed): QuickfireWords => ({
+    week: owed.week,
+    opening: "Two languages.",
+    sets: owed.sets.map(({ set, cards }) => ({
+      set,
+      cards: cards.map(({ card }) => ({
+        card: card.id,
+        ask: "Which?",
+        proof: "It ran.",
+        choices: card.choices.map(({ id }) => ({
+          id,
+          said: "this",
+          why: "It is so.",
+          note: "so",
+        })),
+      })),
+    })),
+    close: "Come back.",
+  })
+
+  it("says how many aren't taught, and names each in the description", () => {
+    const owed = ready([
+      held(twelve("rust")),
+      held(twelve("typescript", "Is Array<T>  one")),
+    ])
+    const cut = made(owed, plain(owed))
+    expect(shotText(cut, "close")).toContain("12 more cards were asked")
+    const lines = cut.description?.split("\n") ?? []
+    expect(lines).toHaveLength(13)
+    expect(lines.at(-1)).toMatch(/^TypeScript: Is Array‹T› one 12\? Answer: .+/)
+    const every = made(ready(SILENT), QUIET)
+    expect(every.description).toBeUndefined()
+    expect(shotText(every, "close")).not.toContain("more card")
+  })
+
+  it("says how many more there are when the description can't hold them all", () => {
+    const long = `${"long ".repeat(26)}ones`
+    const owed = ready(
+      ["rust", "typescript", "react", "nextjs"].map((topic) =>
+        held(twelve(topic, long))
+      )
+    )
+    const lines = made(owed, plain(owed)).description?.split("\n") ?? []
+    const more = Number(/^And (\d+) more/.exec(lines.at(-1) ?? "")?.[1])
+    expect(more).toBeGreaterThan(0)
+    expect(lines.length - 2 + more).toBe(owed.untaught.length)
   })
 })
 

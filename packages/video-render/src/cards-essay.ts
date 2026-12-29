@@ -110,9 +110,11 @@ export const CARDS_MOST_MS = 720_000
 
 /**
  * The longest a week of Quickfire's cards runs, the owner's takes included
- * (C3048, which moves C1426 for this kind alone): a week is one essay of
+ * as nearly as their words tell (C3048, which moves C1426 for this kind alone): a week is one essay of
  * several languages, each a chapter that can be rewatched on its own, so it
- * holds what would be several essays.
+ * holds what would be several essays. What writes the essay counts the takes
+ * (`quickfireEssay`, `@some-ui/interview-week`); here only its words are, as
+ * for every cards essay.
  */
 export const QUICKFIRE_MOST_MS = 1_200_000
 

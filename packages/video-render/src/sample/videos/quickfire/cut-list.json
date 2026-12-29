@@ -468,19 +468,19 @@
           "kind": "flow",
           "params": {
             "kicker": "QUICKFIRE",
-            "title": "What to come back to",
+            "title": "Coming back to it",
             "steps": [
               {
-                "label": "Pick one",
-                "note": "Each card asks, and says nothing yet."
+                "label": "One language",
+                "note": "Each is a chapter of its own."
+              },
+              {
+                "label": "Pause and pick",
+                "note": "Before the answer is marked."
               },
               {
                 "label": "Say why",
-                "note": "The reason, in the owner's own voice."
-              },
-              {
-                "label": "The answer",
-                "note": "What is right, why, and why not the rest."
+                "note": "Aloud, then hear if it holds."
               }
             ]
           }
