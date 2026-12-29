@@ -152,13 +152,17 @@ export function withHomes(
   waits: ReadonlySet<string>,
   letGo: ReadonlySet<string>
 ): ReadonlyArray<Reflection> {
+  // By the id it is kept under: a session's other ids show it from home's.
+  const under = (
+    r: Pick<Reflection, "id" | "createdAt" | "sessionId">
+  ): string => `${givingOf(r)} ${r.sessionId}`
   const own = new Set(
-    kept.flatMap((r) => (r.body.kind === "answers" ? [givingOf(r)] : []))
+    kept.flatMap((r) => (r.body.kind === "answers" ? [under(r)] : []))
   )
   const theirs = [...home.values()].filter(
     (set) =>
       !waits.has(set.sessionId) &&
-      !own.has(givingOf(set)) &&
+      !own.has(under(set)) &&
       !letGo.has(givingOf(set))
   )
   if (theirs.length === 0) return kept

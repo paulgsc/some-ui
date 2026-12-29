@@ -569,6 +569,21 @@ describe("a session's answers", () => {
     expect(shown("theirs")).toEqual(both)
   })
 
+  it("this phone's own show by the session's other id too, and a tap there keeps them", async () => {
+    answer("worthwhile", "yes", 1, "ours")
+    reflections.nameAnswers(() => ({ homeSessionIds: ["theirs"] }))
+    await run()
+    expect(shown("ours")).toEqual({ worthwhile: "yes" })
+    expect(shown("theirs")).toEqual({ worthwhile: "yes" })
+    answer("difficulty", "right", 2, "theirs")
+    const both = { worthwhile: "yes", difficulty: "right" }
+    expect(shown("theirs")).toEqual(both)
+    await run()
+    await copy.refresh()
+    expect(shown("theirs")).toEqual(both)
+    expect(shown("ours")).toEqual(both)
+  })
+
   it("show a change home dated no later than the one before", async () => {
     sendAnswers("s1", 1, { worthwhile: "yes" })
     await copy.refresh()
