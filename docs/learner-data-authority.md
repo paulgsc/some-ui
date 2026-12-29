@@ -1461,7 +1461,7 @@ says it holds, and LA13 how a voice note gets home.
   Held when declared: gathered from LA8, LA15, LA16 and LA18, and its
   pairing clause reworded for MP1, which they didn't say.
 - _Tolerance:_ a list `docs/discard-sites.md` records as dropping its oldest
-  at a cap whatever home holds, until #2122 settles it; and what LA13's
+  at a cap whatever home holds, until the owner rules on it (#2265, #4499); and what LA13's
   Tolerance names of a note let go before it was
   copied. Home refuses a `createdAt` more than five minutes past its own
   clock, so on a phone whose clock runs further ahead that session's copy is

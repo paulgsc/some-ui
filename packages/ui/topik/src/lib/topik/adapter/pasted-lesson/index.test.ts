@@ -158,7 +158,7 @@ describe("what the app is told (#2122)", () => {
   })
 
   it.each(["full", "blocked"])(
-    "is a tree not held (storage %s), once, not again at each place in it",
+    "is each tree not held (storage %s), and not each place in it",
     (why) => {
       const storage = inMemoryStorage()
       const full = {
@@ -172,7 +172,10 @@ describe("what the app is told (#2122)", () => {
       store.setTree(TREE)
       store.points.set(TREE.id, point)
       store.points.set(TREE.id, { route: ["b", "a"] })
-      expect(told).toEqual(["drama"])
+      expect(told).toEqual(["scene"])
+      // Another is another loss, and said again.
+      store.setTree(otherLesson())
+      expect(told).toEqual(["scene", "scene"])
     }
   )
 

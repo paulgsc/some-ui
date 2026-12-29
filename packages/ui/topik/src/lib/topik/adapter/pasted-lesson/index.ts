@@ -18,10 +18,11 @@
  * `intakeTree`, both audits and all, so the choices a learner meets are only
  * ever a `checked` intake's (MK4). Losing it costs a paste, so no failure
  * stops the lesson: a tree or a place this device won't hold is told by the
- * app's shell (`reportNotKept`, #2122), and plays on. Its resume point (canon Rem. 4.13) is kept in the tree's own
- * document, so it lasts exactly as long as its lesson and goes when the slot
- * is replaced. The phone plays scene trees only (docs/makjang/README.md), so
- * a conversation lesson a build before that left here reads as nothing.
+ * app's shell (`reportNotKept`, #2122), and plays on. Its resume point
+ * (canon Rem. 4.13) is kept in the tree's own document, so it lasts exactly
+ * as long as its lesson and goes when the slot is replaced. The phone plays
+ * scene trees only (docs/makjang/README.md), so a conversation lesson a
+ * build before that left here reads as nothing.
  */
 
 import type { KeyedStorage, Salvaged } from "@some-ui/core-utils"
@@ -122,7 +123,7 @@ export function createPastedLessonStore(
   return {
     getTree: (): DramaLesson | null => treeOfDocument(read()),
     setTree: (lesson): void => {
-      if (!write(serializePastedTree(lesson))) reportNotKept("drama")
+      if (!write(serializePastedTree(lesson))) reportNotKept("scene")
     },
     points: {
       get: (lessonId): unknown => {

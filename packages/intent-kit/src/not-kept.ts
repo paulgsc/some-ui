@@ -36,7 +36,9 @@ const TOLD = {
   choice: "each",
   /** Read aloud's paces, its day counts and the set left unfinished. */
   readAloud: "once",
-  /** A scene the person added, the place in a drama, and the drama played last. */
+  /** A scene the person pasted or opened, held while they play it. */
+  scene: "each",
+  /** The place in a drama, and the drama played last. */
   drama: "once",
   /** What the person said of a drama as it ended, written at each letter. */
   dramaReview: "once",
