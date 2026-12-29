@@ -447,7 +447,7 @@ const RECORDED_SET_KEYS: ReadonlySet<string> = new Set([
  * Quickfire's index (paulgsc/some-ui#4472): every set past its week among the
  * newest home holds, each as home's record of it (paulgsc/server
  * `GET /quickfire-sets/:id/record`), named once: each card's picks and the
- * takes said on it, which the routine joins with the key home never held.
+ * takes said on it, which the routine joins with the set's key. Home's record never holds the key's answers.
  */
 const quickfireShape: IndexShape = (body) => {
   const why = asOfRefusal(body) ?? shapeOf([], ["sets"], body)

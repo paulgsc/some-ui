@@ -920,12 +920,13 @@ export const essayRefusal =
   }
 
 /**
- * A cards essay's name in `brief`: `cards-essay-` and its key, a slug of at
- * most 80 characters and its stamp's day (`CARDS_KEY` in
- * `packages/video-render/src/cards-essay.ts`, which this Worker can't import).
+ * A cards essay's name in `brief`: `cards-essay-` and its key, a slug
+ * and its stamp's day (`CARDS_KEY` in `packages/video-render/src/cards-essay.ts`,
+ * which this Worker can't import), at most the 128 characters home takes
+ * (paulgsc/server `cards_essays/pass.rs`, `MAX_KEY`).
  */
 export const CARDS_ESSAY_NAME =
-  /^cards-essay-(?=.{12,91}\.json$)[a-z0-9]+(?:-[a-z0-9]+)*-(\d{4}-\d{2}-\d{2})\.json$/
+  /^cards-essay-(?=.{12,128}\.json$)[a-z0-9]+(?:-[a-z0-9]+)*-(\d{4}-\d{2}-\d{2})\.json$/
 
 /** A cards essay's cut list (`some-ui.cut-list/2`): its key's day is its stamp's, and it has scenes. */
 export function cardsEssayRefusal(

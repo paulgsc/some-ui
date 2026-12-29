@@ -240,8 +240,10 @@ is one home holds, which is all the routine needs to know of it (#3789).
 (the owner, 2026-12-28, [paulgsc/some-ui#4469](https://github.com/paulgsc/some-ui/issues/4469):
 "It doesn't tell you whether it was right or not"). Only the routine reads or puts one
 while its week runs. The `home` token never may, and the `archive` token only from the Monday
-after (08:00 UTC), when the essay may tell the answers anyway; home then keeps it as it keeps
-every file (`C3031`), and serves it on no route.
+after (08:00 UTC), when the essay may tell the answers anyway; home then keeps it as
+it keeps every file (`C3031`), and serves it on no route, once
+[paulgsc/some-ui#4472](https://github.com/paulgsc/some-ui/issues/4472) lands. Until then no
+key is archived.
 
 Home holds two tokens. `archive` is apart from `home` so the token home uses every pass cannot
 drop a byte. A secret that is unset or empty authenticates no one, and one value set for two
@@ -341,8 +343,8 @@ role, and it is the owner's call, so it is not built.
   `brief` also takes `quickfire-set-YYYY-wNN-<topic>.json` (MB2, paulgsc/some-ui#4469), a
   week's Quickfire cards on one topic (`rust`, `typescript`, `react`, `nextjs` or `decisions`),
   named for its `id`, and `cards-essay-<key>.json`, a cards essay's cut
-  list (`some-ui.cut-list/2`) as home renders one, named for its key: a slug of at most 80
-  characters and its stamp's day, which must be the body's `stamp.date`, with at least one of
+  list (`some-ui.cut-list/2`) as home renders one, named for its key: a slug and its stamp's day,
+  at most 128 characters in all, which must be the body's `stamp.date`, with at least one of
   `shots`. The one that tells a week's Quickfire answers will come this way, once
   [paulgsc/some-ui#4473](https://github.com/paulgsc/some-ui/issues/4473) lands, because it plays
   my own takes, which the public repository's `cards/` can't name.
@@ -536,7 +538,8 @@ role, and it is the owner's call, so it is not built.
   week's essay. The Worker holds it to an `asOf` that is an instant or `null`, and a `sets` list
   whose every set has a `set` id no other in the list has, `closed` true, no key but `set`,
   `opens`, `due`, `closed` and `cards`, and `cards` that each have `picks` and `takes` lists. It
-  carries no answer, since home holds none.
+  carries no answer: the Worker takes no other key on a set, and the routine joins it with the
+  set's key itself.
   The phones' note is
   `{"schema":"some-ui.routine-index/1","routine":"phones","home","phones":[{"phone","build"}],"recordings":{"<kind>":{"held","waiting","refused"}}}`
   (paulgsc/some-ui#4345): `home`, the commit home runs; `phones`, each phone paired with home, by
@@ -1428,7 +1431,10 @@ safe. If `PAGES_TOKEN` was ever put, `wrangler secret delete PAGES_TOKEN` remove
 For archiving (`0002_archive.sql`), also put `ARCHIVE_TOKEN` (step 4) and give the
 same value to home as `MAILBOX_ARCHIVE_TOKEN`.
 
-Once the first Quickfire set or cards essay is in `brief` (paulgsc/some-ui#4469), roll forward,
+Deploy the Worker with Quickfire's kinds before home's half of them (paulgsc/some-ui#4472), and
+once that half runs, roll it forward, never back: an older Worker answers `404` to
+`quickfire-key`'s listings, which home's pass reads, and the pass stops there. The same holds once
+the first Quickfire set or cards essay is in `brief` (paulgsc/some-ui#4469): roll forward,
 never back to a Worker from before those kinds: it would still list the file but answer `404` to
 its read, and home's pass would stop there, before the folders after `brief`.
 

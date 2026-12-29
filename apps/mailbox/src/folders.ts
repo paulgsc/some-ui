@@ -395,7 +395,7 @@ const FOLDERS: {
   },
   "quickfire-key": {
     // The answers of a Quickfire set, which the routine alone reads until the
-    // week's essay tells them (`roles.ts`; paulgsc/some-ui#4469).
+    // set's week is over (`roles.ts`; paulgsc/some-ui#4469).
     folder: "quickfire-key",
     name: /^quickfire-key-\d{4}-w\d{2}-[a-z]{1,20}\.json$/,
     schema: "some-ui.quickfire-key/1",

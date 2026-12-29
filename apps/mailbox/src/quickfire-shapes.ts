@@ -158,7 +158,7 @@ export function quickfireSetRefusal(
   }
   const texts = textsRefusal(body, SET_KEYS, "Quickfire set", ["cards"])
   if (texts !== null) return texts
-  if (!body.id.endsWith(`-${String(body.topic)}`)) {
+  if (body.topic !== body.id.slice(body.id.lastIndexOf("-") + 1)) {
     return "topic must be the id's"
   }
   if (!isInstant(body.opens) || !isInstant(body.due)) {

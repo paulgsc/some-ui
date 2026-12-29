@@ -763,6 +763,15 @@ describe("Quickfire (MB2, #4469)", () => {
     expect(back.status).toBe(201)
   })
 
+  it("refuses an index of no moment, or whose sets are no list", async () => {
+    expect(await json(await putIndex({ ...INDEX, asOf: "Monday" }))).toEqual({
+      error: "asOf must be when home last took in what the index counts",
+    })
+    expect(await json(await putIndex({ ...INDEX, sets: {} }))).toEqual({
+      error: "sets must be a list",
+    })
+  })
+
   it("the week of a key is its ISO week, in a year of 53 and across New Year", () => {
     const open = (week: string, now: string): boolean =>
       isKeyOpen(`quickfire-key-${week}-rust.json`, new Date(now))
@@ -832,10 +841,22 @@ describe("Quickfire (MB2, #4469)", () => {
     expect(await refusal({ ...ESSAY, shots: [] })).toEqual({
       error: "shots must be a list of at least one",
     })
+    // A day no calendar has, though the name and the stamp agree.
+    expect(
+      await refusal(
+        { ...ESSAY, stamp: { ...ESSAY.stamp, date: "2027-02-30" } },
+        "cards-essay-quickfire-2027-02-30.json"
+      )
+    ).toEqual({ error: "stamp.date must be the day the name carries" })
+    const longest = `cards-essay-${"a".repeat(117)}-2027-01-18.json`
+    expect(
+      (await put(deps(), "brief", longest, { body: JSON.stringify(ESSAY) }))
+        .status
+    ).toBe(201)
     for (const name of [
       "cards-essay-2027-01-18.json",
       "cards-essay-Quickfire-2027-01-18.json",
-      `cards-essay-${"a".repeat(81)}-2027-01-18.json`,
+      `cards-essay-${"a".repeat(118)}-2027-01-18.json`,
     ]) {
       const answer = await put(deps(), "brief", name, {
         body: JSON.stringify(ESSAY),
@@ -942,6 +963,26 @@ describe("Quickfire (MB2, #4469)", () => {
       { ...SET, topic: "react" },
       "topic must be the id's",
     ],
+    [
+      "more than a topic for its topic",
+      { ...SET, topic: "w02-rust" },
+      "topic must be the id's",
+    ],
+    [
+      "a list for its topic",
+      { ...SET, topic: ["rust"] },
+      "a Quickfire set's topic must be text",
+    ],
+    [
+      "a card of no kind",
+      { ...SET, cards: [{ ...CARD, kind: undefined }] },
+      "a card's kind, subject and level must be words a set knows",
+    ],
+    [
+      "choices that are no list",
+      { ...SET, cards: [{ ...CARD, choices: undefined }] },
+      "a card's choices must be a list",
+    ],
     ["no cards", { ...SET, cards: [] }, "cards must be a list of at least one"],
     [
       "a topic no set has",
@@ -1028,6 +1069,11 @@ describe("Quickfire (MB2, #4469)", () => {
     [
       "a card with no takes",
       [{ ...RECORD, cards: [{ ...RECORD.cards[0], takes: null }] }],
+      "each set's cards must be a list, each with its picks and takes",
+    ],
+    [
+      "a card with no picks",
+      [{ ...RECORD, cards: [{ ...RECORD.cards[0], picks: null }] }],
       "each set's cards must be a list, each with its picks and takes",
     ],
     [
