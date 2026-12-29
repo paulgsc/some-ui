@@ -114,7 +114,14 @@ import {
 } from "@some-ui/video-render/node"
 
 import { CALL_OPTIONS, FRAME } from "./call-recording"
-import { fail, here, jsonOr, launchChromium, runCommand } from "./command"
+import {
+  fail,
+  here,
+  jsonOr,
+  launchChromium,
+  runCommand,
+  sayingWhere,
+} from "./command"
 import { cardsEssayFacts } from "./thumbnail-facts"
 import {
   placeBed,
@@ -668,4 +675,4 @@ async function main(): Promise<void> {
   }
 }
 
-await runCommand(main)
+await runCommand(() => sayingWhere("record:cards", values, main))

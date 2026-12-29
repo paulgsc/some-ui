@@ -168,7 +168,8 @@ export type HomeLink = {
   stop: () => void
   /**
    * Ends a hold away from home (AW1), so the next ask goes at once: the
-   * person pulled to check again (`AwayEvent`'s `lookAgain`).
+   * person pulled to check again, or asked for an export (`AwayEvent`'s
+   * `lookAgain`).
    */
   lookAgain: () => void
   /**

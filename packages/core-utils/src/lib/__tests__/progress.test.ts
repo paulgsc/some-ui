@@ -75,6 +75,42 @@ describe("startProgress", () => {
     expect(said.some((s) => s.line.includes("an estimate"))).toBe(true)
   })
 
+  it("says a part beside its step, which keeps its count and its time left", () => {
+    const { clock, advance } = manualClock()
+    const said: Array<string> = []
+    const progress = startProgress("motion prove", clock, (line) =>
+      said.push(line)
+    )
+    const run = (index: number, expectedMs?: number): void =>
+      progress.step({
+        name: "run",
+        of: { index, total: 2 },
+        ...(expectedMs === undefined ? {} : { expectedMs }),
+      })
+    run(2, 340_000)
+    advance(10_000)
+    progress.part({ name: "scene", of: { index: 1, total: 3 } })
+    advance(HEARTBEAT_MS)
+    run(1)
+    expect(said.slice(1)).toEqual([
+      "[motion prove] run 2 of 2, scene 1 of 3: started, 0:10 so far · about 6 minutes left, an estimate from the run before",
+      "[motion prove] run 2 of 2, scene 1 of 3: still working, 0:15 on this step, 0:25 so far · about 5 minutes left, an estimate from the run before",
+      "[motion prove] run 1 of 2: started, 0:25 so far",
+    ])
+  })
+
+  it("says a part alone where no step was named", () => {
+    const { clock, advance } = manualClock()
+    const said: Array<string> = []
+    const progress = startProgress("render", clock, (line) => said.push(line))
+    progress.part({ name: "scene", of: { index: 1, total: 3 } })
+    advance(HEARTBEAT_MS)
+    expect(said).toEqual([
+      "[render] scene 1 of 3: started, 0:00 so far",
+      "[render] scene 1 of 3: still working, 0:15 on this step, 0:15 so far",
+    ])
+  })
+
   it("stops when finished, and a new step restarts the wait", () => {
     const { clock, advance } = manualClock()
     const said: Array<string> = []
