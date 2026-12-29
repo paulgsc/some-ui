@@ -1,17 +1,21 @@
 /**
- * When each pick's form was last used on this phone, so its notes are taken
- * as given up on only once nobody has been in it for days (`abandonedVoice`,
- * #2443): typed in, opened or left. What was said is dated by its own note.
+ * The last day each pick's form was used on this phone, so its notes are
+ * taken as given up on only once nobody has been in it for days
+ * (`abandonedVoice`, #2443): typed in, or on the screen. What was said is
+ * dated by its own note.
  *
  * Kept under a key of its own, since Android ends the app at any time and
- * its drafts bring the form back: it is no record, and an entry goes once it
- * is old enough to say nothing. It is read as it is asked, so what another
- * open copy of the app wrote counts too; one left open there, untouched for
- * days, doesn't.
+ * its drafts bring the form back. It is no record. It counts in Pacific days,
+ * as a pick's lapse does, so a form is noted once a day however much it is
+ * used. An older day goes at the next write, but for a form with something
+ * typed: with none, a draft is taken as typed when it is found (an older
+ * build's, or one whose day couldn't be kept), and dropping it would make an
+ * abandoned form look used again and again.
  *
- * It errs to in use. A draft with no entry (an older build's, or one whose
- * time couldn't be kept) is taken as typed when it is found, and a time that
- * can't be kept takes the older ones with it, so none stands for it.
+ * Every open copy of the app reads and adds to the one list, the later day
+ * standing. A day that can't be kept takes the list with it, so no older one
+ * stands for it; then a form opened with nothing typed counts as unused once
+ * the app closes.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import {
@@ -24,11 +28,14 @@ import { hasLapsed, pacificDay } from "@some-ui/job-desk"
 
 export const FORM_USE_KEY = "some-ui:jobs:forms-used"
 
-type Used = Readonly<Record<string, string>>
+/** Each form's last day, `YYYY-MM-DD`, by owner. */
+type Days = ReadonlyMap<string, string>
 
-const readUsed = onJson(
+const readDays = onJson(
   salvageEntries((value): string | null =>
-    typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : null
+    typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? value
+      : null
   )
 )
 
@@ -37,36 +44,50 @@ export type FormUse = {
   readonly used: (owner: string) => void
   /** Its form is on the screen until the function this gives is called. */
   readonly open: (owner: string) => () => void
+  /** The app is in use now, and so is each form on the screen. */
+  readonly seen: () => void
   /** The forms open now, or used too lately to be given up on. */
   readonly inUse: () => ReadonlySet<string>
 }
 
-/** `drafts`: the owners of the forms with something typed as the app opened. */
+/** `drafts`: the owners of the forms with something typed, now. */
 export function formUse(
   storage: KeyedStorage,
   now: () => Date,
-  drafts: ReadonlyArray<string>
+  drafts: () => ReadonlyArray<string>
 ): FormUse {
   /** This run's own, which hold whether or not the phone kept them. */
-  let mine: Used = {}
+  let mine: Days = new Map()
+  let isKept = true
   const opened: Array<string> = []
 
-  const stored = (): Used => openKept(storage, FORM_USE_KEY, readUsed, {}).value
-  const isLate = (at: string): boolean =>
-    !hasLapsed(pacificDay(new Date(at)), pacificDay(now()))
-  const all = (): Array<[string, string]> => [
-    ...Object.entries(stored()),
-    ...Object.entries(mine),
-  ]
-
-  const used = (...owners: ReadonlyArray<string>): void => {
-    const at = now().toISOString()
-    mine = {
-      ...mine,
-      ...Object.fromEntries(owners.map((owner) => [owner, at])),
+  const later = (one: Days, other: Days): Days => {
+    const days = new Map(one)
+    for (const [owner, day] of other) {
+      const known = days.get(owner)
+      if (known === undefined || known < day) days.set(owner, day)
     }
-    const next = Object.fromEntries(all().filter(([, each]) => isLate(each)))
-    if (writeKept(storage, FORM_USE_KEY, next, readUsed)) return
+    return days
+  }
+  const stored = (): Days =>
+    new Map(Object.entries(openKept(storage, FORM_USE_KEY, readDays, {}).value))
+
+  const noteDay = (owners: ReadonlyArray<string>): void => {
+    if (owners.length === 0) return
+    const today = pacificDay(now())
+    if (isKept && owners.every((owner) => mine.get(owner) === today)) return
+    mine = later(mine, new Map(owners.map((owner) => [owner, today])))
+    const typed = new Set(drafts())
+    const next = [...later(stored(), mine)].filter(
+      ([owner, day]) => typed.has(owner) || !hasLapsed(day, today)
+    )
+    isKept = writeKept(
+      storage,
+      FORM_USE_KEY,
+      Object.fromEntries(next),
+      readDays
+    )
+    if (isKept) return
     try {
       storage.removeItem(FORM_USE_KEY)
     } catch {
@@ -75,28 +96,32 @@ export function formUse(
   }
 
   const known = stored()
-  const undated = drafts.filter((owner) => !Object.hasOwn(known, owner))
-  if (undated.length > 0) used(...undated)
+  noteDay(drafts().filter((owner) => !known.has(owner)))
 
   return {
-    used: (owner) => used(owner),
+    used: (owner) => noteDay([owner]),
+    seen: () => noteDay(opened),
     open: (owner) => {
       opened.push(owner)
-      used(owner)
+      noteDay([owner])
       let isOpen = true
       return (): void => {
         if (!isOpen) return
         isOpen = false
         opened.splice(opened.indexOf(owner), 1)
-        used(owner)
+        noteDay([owner])
       }
     },
-    inUse: () =>
-      new Set([
+    inUse: (): ReadonlySet<string> => {
+      noteDay(opened)
+      const today = pacificDay(now())
+      const days = [...later(stored(), mine)]
+      return new Set([
         ...opened,
-        ...all()
-          .filter(([, at]) => isLate(at))
+        ...days
+          .filter(([, day]) => !hasLapsed(day, today))
           .map(([owner]) => owner),
-      ]),
+      ])
+    },
   }
 }

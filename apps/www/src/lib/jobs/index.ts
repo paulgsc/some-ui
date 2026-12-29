@@ -9,7 +9,11 @@ import {
   SOUNDBITE_BITS_PER_SECOND,
   SOUNDBITE_TAKE_MAX_BYTES,
 } from "@some-ui/soundbites/contract"
-import { micRecorder, savingShelf } from "@some-ui/voice-capture"
+import {
+  micRecorder,
+  onPageVisibility,
+  savingShelf,
+} from "@some-ui/voice-capture"
 
 import { MOBILE_APP } from "@/lib/build-profile"
 import { browserLocalStorage } from "@/lib/tenant/storage"
@@ -46,6 +50,7 @@ export function phoneJobs(): JobsRuntime {
         bitsPerSecond: SOUNDBITE_BITS_PER_SECOND,
       }),
       now: () => new Date(),
+      onVisibility: onPageVisibility,
       dayOf,
       newId: () => crypto.randomUUID(),
       ...(MOBILE_APP ? { notice: nativeNotice } : {}),

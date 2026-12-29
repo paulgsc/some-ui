@@ -812,12 +812,25 @@ describe("createJobsRuntime", () => {
       exchange: (on: ReturnType<typeof createJobsRuntime>) => Promise<unknown>
       /** Lets `days` go by. */
       wait: (days: number) => void
+      /** Puts the app away, as it is before Android ends it. */
+      putAway: () => void
     }> => {
       let now = new Date("2026-10-18T17:00:00Z")
       const wait = (days: number): void => {
         now = new Date(now.getTime() + days * 24 * 60 * 60 * 1000)
       }
-      const p = ports({ now: () => now })
+      const away = new Set<() => void>()
+      const p = ports({
+        now: () => now,
+        onVisibility: (listener) => {
+          away.add(listener)
+          return (): void => void away.delete(listener)
+        },
+      })
+      const putAway = (): void => {
+        for (const listener of away) listener()
+        away.clear()
+      }
       await p.audio.put("a", new Blob(["a"]), {
         item: { ...note("a", OWNER), at: now.toISOString() },
         supersedes: null,
@@ -836,7 +849,13 @@ describe("createJobsRuntime", () => {
             ? { status: 200, body: JSON.stringify({ events: record }) }
             : { status: 503, body: "" }
         )
-      return { p, open, exchange: (on) => exchangeJobs(on.keeping, send), wait }
+      return {
+        p,
+        open,
+        exchange: (on) => exchangeJobs(on.keeping, send),
+        wait,
+        putAway,
+      }
     }
     const filed = (runtime: ReturnType<typeof createJobsRuntime>): unknown =>
       runtime.getSnapshot().state.voice.map((each) => each.filed?.ref)
@@ -861,15 +880,22 @@ describe("createJobsRuntime", () => {
       fingerprint: "a|b|c",
     }
 
-    it("keeps the notes of a form open or used in the last days, and files those of any other once, in every order of using it, waiting, closing the app and an exchange", async () => {
-      const STEPS = ["type", "open or leave", "reload", "2 days", "exchange"]
+    it("keeps the notes of a form open or used in the last days, and files those of any other once, in every order of using it or another, waiting, closing the app and an exchange", async () => {
+      const STEPS = [
+        "type",
+        "type in another",
+        "open or leave",
+        "reload",
+        "2 days",
+        "exchange",
+      ]
       const LONG = 4
       for (let n = 0; n < STEPS.length ** LONG; n += 1) {
         const order = Array.from(
           { length: LONG },
           (_, at) => STEPS[Math.floor(n / STEPS.length ** at) % STEPS.length]
         )
-        const { open, exchange, wait } = await phone([])
+        const { open, exchange, wait, putAway } = await phone([])
         let runtime = await open()
         let leave: (() => void) | null = null
         let since = Number.POSITIVE_INFINITY
@@ -880,6 +906,13 @@ describe("createJobsRuntime", () => {
             case "type": {
               runtime.draft(OWNER, TYPED)
               since = 0
+              break
+            }
+            case "type in another": {
+              runtime.draft(pickOwner("2026-10-18", "other", "fit"), {
+                form: "fit",
+                note: "I",
+              })
               break
             }
             case "open or leave": {
@@ -893,13 +926,15 @@ describe("createJobsRuntime", () => {
             }
             case "reload": {
               // Killed: the form isn't left, it is gone.
+              putAway()
               runtime = await open()
               leave = null
               break
             }
             case "2 days": {
               wait(2)
-              since += 2
+              // On the screen it is in use all the while.
+              if (leave === null) since += 2
               break
             }
             case "exchange": {
@@ -973,6 +1008,62 @@ describe("createJobsRuntime", () => {
       wait(3)
       await exchange(runtime)
       expect(filed(runtime)).toEqual(REFS)
+    })
+
+    it("goes home though its draft was never cleared and another form is used every day, the app closing each night", async () => {
+      const { open, exchange, wait, putAway } = await phone([])
+      let runtime = await open()
+      runtime.draft(OWNER, TYPED)
+      const went: Array<unknown> = []
+      for (let day = 1; day <= 5; day += 1) {
+        wait(1)
+        putAway()
+        runtime = await open()
+        // Away from home as the other form is used, the app closed since.
+        runtime.draft(pickOwner("2026-10-18", "other", "fit"), {
+          form: "fit",
+          note: String(day),
+        })
+        putAway()
+        runtime = await open()
+        await exchange(runtime)
+        went.push(...filedAt(runtime))
+      }
+      expect(went).toEqual([undefined, undefined, SAID, SAID, SAID])
+    })
+
+    it("is dated by its last day in any open copy, whichever writes last", async () => {
+      const { open, exchange, wait } = await phone([])
+      const [one, other] = [await open(), await open()]
+      one.draft(OWNER, TYPED)
+      wait(2)
+      other.formOpen(OWNER)()
+      one.draft(pickOwner("2026-10-18", "other", "fit"), {
+        form: "fit",
+        note: "I",
+      })
+      wait(1)
+      await exchange(one)
+      expect(filed(one)).toEqual([undefined])
+      const next = await open()
+      await exchange(next)
+      expect(filed(next)).toEqual([undefined])
+    })
+
+    it("keeps one filed, when its record was lost before it was saved, out of a form recorded before the next exchange", async () => {
+      const { p, open } = await phone([])
+      p.storage.removeItem(STORAGE_KEY)
+      await p.audio.put("a", new Blob(["a"]), {
+        item: {
+          ...note("a", OWNER),
+          at: SAID,
+          filed: { ref: REFS[0], at: SAID },
+        },
+        supersedes: null,
+      })
+      const runtime = await open()
+      expect(filed(runtime)).toEqual(REFS)
+      expect(formTakes(runtime.getSnapshot().state, OWNER)).toEqual([])
     })
 
     it("isn't one another open copy of the app was used in", async () => {

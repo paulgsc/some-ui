@@ -128,6 +128,8 @@ export type JobsPorts = {
   newId: () => string
   /** The push service, where this build has one. */
   notice?: NoticePort
+  /** Hears the page shown and hidden, at once and on each change. */
+  onVisibility?: ((listener: () => void) => () => void) | undefined
   /** The kit's `audioPlayer` unless a test gives its own. */
   player?: Player | undefined
   /** The phone's one microphone unless a test gives its own. */
@@ -246,7 +248,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
   let problem: string | null = null
   const keptDrafts = readDrafts(ports.storage)
   let drafts = keptDrafts.drafts
-  const forms = formUse(ports.storage, ports.now, Object.keys(drafts))
+  const forms = formUse(ports.storage, ports.now, () => Object.keys(drafts))
   /** The start has read the shelf, so the notes only it had are listed. */
   let hasStarted = false
   let picks = 0
@@ -305,6 +307,12 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
     },
     JOB_VOICE_OPTIONS
   )
+  // A form left on the screen is in use for as long as the app is: as its
+  // notes play or go, and as the app is shown or put away, the last this
+  // hears before Android may end it.
+  voice.subscribe(forms.seen)
+  // Lifetime: the page's own, as this runtime is made once per page load.
+  ports.onVisibility?.(forms.seen)
 
   const snapshotNow = (): JobsSnapshot => ({
     state,
@@ -558,10 +566,11 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
             // Filed by an event the record was killed before it was saved
             // with, it isn't: its form is recorded again. One from a record
             // moved aside was, though that event isn't in this one's log.
-            // One of a form given up on names no event: the next exchange
-            // files it again (`recordWhole`), under the same time.
+            // One of a form given up on names no event, and is dated as it
+            // was said: home may hold it so already, so it stays filed.
             const isFiled =
               entry.aside === true ||
+              (filed !== undefined && filed.at === item.at) ||
               state.log.some(({ at }) => at === filed?.at)
             found.set(item.id, isFiled ? entry : { ...entry, item })
           },

@@ -148,9 +148,10 @@ function jobsRef(event: JobEvent): string | null {
 
 /**
  * Each voice note the Jobs record names, as home is told it, by the first
- * event that names it, and each filed without one (`VoiceNote`'s `filed`); a note whose entry is gone (let go, or home holds
- * it) is left out. One whose entry stays but whose audio is gone is offered,
- * found gone and named as such (LA14).
+ * event that names it, and each filed without one (`VoiceNote`'s `filed`). A
+ * note whose entry is gone (let go, or home holds it) is left out. One whose
+ * entry stays but whose audio is gone is offered, found gone and named as
+ * such (LA14).
  */
 export function jobsNotes(state: JobsState): Array<VoiceOut> {
   const types = new Map(state.voice.map((note) => [note.id, note.mimeType]))

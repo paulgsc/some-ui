@@ -12,7 +12,7 @@ const used = (form: ReturnType<typeof formUse>): Array<string> => [
 it("forgets a form three days after its last use, here and on the phone", () => {
   const storage = inMemoryStorage()
   const now = vi.fn(day(1))
-  const forms = formUse(storage, now, [])
+  const forms = formUse(storage, now, () => [])
   forms.used("a")
   now.mockImplementation(day(3))
   forms.used("b")
@@ -26,7 +26,7 @@ it("forgets a form three days after its last use, here and on the phone", () => 
 
 it("holds a form for as long as any of its places on the screen is open", () => {
   const now = vi.fn(day(1))
-  const forms = formUse(inMemoryStorage(), now, [])
+  const forms = formUse(inMemoryStorage(), now, () => [])
   const [one, two] = [forms.open("a"), forms.open("a")]
   now.mockImplementation(day(9))
   one()
@@ -40,7 +40,7 @@ it("holds a form for as long as any of its places on the screen is open", () => 
 
 it("leaves no older time standing for one the phone couldn't keep, and reads one it can't as none", () => {
   const storage = inMemoryStorage()
-  formUse(storage, day(1), []).used("a")
+  formUse(storage, day(1), () => []).used("a")
   const full = {
     ...storage,
     getItem: storage.getItem,
@@ -49,12 +49,27 @@ it("leaves no older time standing for one the phone couldn't keep, and reads one
       throw new Error("full")
     },
   }
-  const forms = formUse(full, day(5), ["a"])
+  const forms = formUse(full, day(5), () => ["a"])
   forms.used("a")
   expect(used(forms)).toEqual(["a"])
   // The app closed, its draft still there: taken as typed when it opens.
-  expect(used(formUse(storage, day(6), ["a"]))).toEqual(["a"])
+  expect(used(formUse(storage, day(6), () => ["a"]))).toEqual(["a"])
 
   storage.setItem(FORM_USE_KEY, '{"b":"no day","c":7')
-  expect(used(formUse(storage, day(6), ["b"]))).toEqual(["b"])
+  expect(used(formUse(storage, day(6), () => ["b"]))).toEqual(["b"])
+})
+
+it("counts a form on the screen as used each day the app is, and keeps an abandoned draft's last day", () => {
+  const storage = inMemoryStorage()
+  const now = vi.fn(day(1))
+  const forms = formUse(storage, now, () => ["typed"])
+  forms.open("a")
+  now.mockImplementation(day(9))
+  forms.seen()
+  // The app ended with it open: it was last used on the 9th, not the 1st.
+  now.mockImplementation(day(10))
+  const next = formUse(storage, now, () => ["typed"])
+  expect(used(next)).toEqual(["a"])
+  next.used("b")
+  expect(used(formUse(storage, now, () => ["typed"]))).toEqual(["a", "b"])
 })
