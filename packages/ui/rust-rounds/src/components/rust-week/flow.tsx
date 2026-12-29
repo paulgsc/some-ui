@@ -32,6 +32,7 @@ import {
   WhatIfBody,
 } from "@rust-rounds/components/rust-week/academy-item"
 import { OpeningPage } from "@rust-rounds/components/rust-week/opening"
+import { TicketProgram } from "@rust-rounds/components/rust-week/program"
 import { ReadingPage } from "@rust-rounds/components/rust-week/reading-page"
 import { Readings } from "@rust-rounds/components/rust-week/readings"
 import { RealCode } from "@rust-rounds/components/rust-week/real-code"
@@ -41,7 +42,6 @@ import {
 } from "@rust-rounds/components/rust-week/thoughts"
 import { Ticked } from "@rust-rounds/components/rust-week/ticked"
 import { WorkItThrough } from "@rust-rounds/components/rust-week/work-it-through"
-import { RunView } from "@rust-rounds/components/rustc-run"
 import { Tracker } from "@rust-rounds/components/work-tracker"
 import type { CommandsRuntime } from "@rust-rounds/lib/box-commands/runtime"
 import { currentPick } from "@rust-rounds/lib/decisions"
@@ -53,7 +53,7 @@ import type {
   Ticket,
   Week,
 } from "@rust-rounds/lib/formats/week"
-import { academyKindOf } from "@rust-rounds/lib/formats/week"
+import { academyKindOf, languageOf } from "@rust-rounds/lib/formats/week"
 import type { WeekReadings } from "@rust-rounds/lib/readings"
 import type {
   FlowRuntime,
@@ -74,6 +74,7 @@ import { isSaidAtOnceLine } from "@rust-rounds/lib/week-play/take-of"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
 import { cn } from "@some-ui/core-utils"
+import { LANGUAGE_FACTS } from "@some-ui/program-proof"
 import {
   Button,
   CardLink,
@@ -265,11 +266,6 @@ const ReadPage = ({
   /** What reading `n`'s card says of a reply (`cardSays`). */
   says: (n: number) => string | null
 }): JSX.Element => {
-  const run = held.runs[ticket.id] ?? null
-  const span =
-    run?.outcome === "compile-error" && run.span !== null
-      ? [run.span]
-      : undefined
   const forks = ticket.forks.some((fork) => fork.options.length > 0)
   const academy = ticket.academy.length > 0
   const toRead = (n: number): void => flow.dispatch({ type: "reading", n })
@@ -278,19 +274,7 @@ const ReadPage = ({
       <p>{ticket.spec}</p>
       <Constraints week={held.week} ticket={ticket} />
       <RealCode ticket={ticket} commands={commands} />
-      <CodeCard
-        code={ticket.program}
-        label={ticket.id}
-        spans={span}
-        appearance="code"
-      />
-      <RunView
-        run={run}
-        program={ticket.program}
-        appearance="code"
-        none={held.ended.includes(ticket.id) ? WORDS.noRun : WORDS.noRunYet}
-        silent={WORDS.rustcSilent}
-      />
+      <TicketProgram held={held} ticket={ticket} />
       <Readings
         ticket={ticket}
         at={{ kind: "ticket" }}
@@ -390,7 +374,7 @@ const AcademyPage = ({
   )
 }
 
-/** A starter's own part of its page: its `main.rs`, its commands for the box, and what to try. */
+/** A starter's own part of its page: its program, its commands for the box, and what to try. */
 const StarterBody = ({
   starter,
   commands,
@@ -401,13 +385,19 @@ const StarterBody = ({
   target: { week: string; ticket: string; n: number }
 }): JSX.Element => (
   <>
-    <CodeCard code={starter.starter} label="main.rs" appearance="code" />
+    <CodeCard
+      code={starter.starter}
+      language={languageOf(starter)}
+      label={LANGUAGE_FACTS[languageOf(starter)].file}
+      appearance="code"
+    />
     {commands !== null && (
       <CommandsBubble
         commands={commands}
         target={{
           kind: "starter",
           ...target,
+          language: languageOf(starter),
           starter: starter.starter,
         }}
       />

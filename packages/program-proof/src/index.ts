@@ -25,6 +25,7 @@ export type {
 } from "./typescript"
 export {
   TSC_FLAGS,
+  TSC_MAJOR,
   TypeScriptExpectSchema,
   TypeScriptRunSchema,
 } from "./typescript"

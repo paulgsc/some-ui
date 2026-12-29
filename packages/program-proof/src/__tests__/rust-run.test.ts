@@ -65,6 +65,7 @@ describe("recorded", () => {
     for (const [run, why] of [
       [{ status: null, stopped: "time" }, "time"],
       [{ stdout: "x".repeat(PRINTED_MOST + 1) }, "output"],
+      [{ status: 101, stderr: "x".repeat(PRINTED_MOST + 1) }, "output"],
       [{ status: 3 }, "exit"],
     ] as const)
       expect(ran(run)).toMatchObject({ outcome: "stopped", why })

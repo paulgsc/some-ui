@@ -183,7 +183,7 @@ describe("a week on the phone (RR13)", () => {
     for (const { question: point } of first.forks) {
       expect(card).toHaveTextContent(point)
     }
-    expect(card).toHaveTextContent(WORDS.rustcSilent)
+    expect(card).toHaveTextContent(WORDS.silent("rustc"))
     expect(card).toHaveTextContent("7 ok")
     // A ticket home hasn't run says so, never guessing what rustc does.
     expect(
