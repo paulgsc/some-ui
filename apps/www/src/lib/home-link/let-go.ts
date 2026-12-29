@@ -1,10 +1,11 @@
 /**
- * How a session leaves this phone on home's word: once home has read it back
+ * How a session leaves this phone by hand, on home's word: once home has read it back
  * as the phone holds it (LA23, LG1). Its two callers are the
  * clear of finished sessions home holds (`./clear`) and the study list's
  * "Let it go" of one session (`./study-let-go`). Each is by hand, so a
  * finished one is remembered as let go here (`lib/study-sessions/let-go`)
- * and stays gone from this phone's screens.
+ * and stays gone from this phone's screens. An older one that leaves on its
+ * own is `lib/study-sessions/leave`'s.
  */
 import { localStorageOrNull } from "@some-ui/core-utils"
 import type { IntentError } from "@some-ui/intent-kit"
@@ -14,7 +15,7 @@ import { deviceBackend } from "@/lib/device-backend/boot"
 import { removeUnchanged } from "@/lib/device-backend/handlers/sessions"
 import { clearDurableFailure } from "@/lib/intent/durable-failure"
 import { ForeignCallError } from "@/lib/intent/foreign"
-import { forgetLetGo, noteLetGo } from "@/lib/study-sessions/let-go"
+import { forgetLetGo, noteLetGo, oneRemoval } from "@/lib/study-sessions/let-go"
 import { forgetCopies } from "@/lib/tenant/copy-receipt"
 import { sessionsRepository } from "@/lib/tenant/queries"
 import type { SessionRecord } from "@/lib/tenant/types"
@@ -32,7 +33,8 @@ export type SessionAsOf = Readonly<
  * Lets go of the phone's copy of each of `held`, which home has read back,
  * only if it is unchanged since home read it, and of what the phone kept
  * about each one that left: its autosave failure and its copy receipt
- * (SL1, #2268). Returns how many left.
+ * (SL1, #2268). Returns how many are gone from it: one that left on its own
+ * meanwhile (`lib/study-sessions/leave`) is, and stays let go.
  */
 export async function letGoUnchanged(
   held: ReadonlyArray<SessionAsOf>
@@ -42,7 +44,14 @@ export async function letGoUnchanged(
   const left = await removeNoted(held, () => removeUnchanged(context.db, held))
   for (const id of left) clearDurableFailure(id)
   forgetCopies(left)
-  return left.length
+  if (left.length === held.length) return left.length
+  try {
+    const here = new Set((await sessionsRepository.list()).map(({ id }) => id))
+    return held.filter(({ id }) => !here.has(id)).length
+  } catch {
+    // Ignored: those that went here are the ones known to be gone.
+    return left.length
+  }
 }
 
 /**
@@ -51,10 +60,12 @@ export async function letGoUnchanged(
  * once the phone is paired with that home again.
  */
 export async function deleteHere(id: string): Promise<void> {
-  const session = await sessionsRepository.get(id)
-  await removeNoted(session === null ? [] : [session], async () => {
-    await sessionsRepository.remove(id)
-    return [id]
+  await oneRemoval(async () => {
+    const session = await sessionsRepository.get(id)
+    return noteAndRemove(session === null ? [] : [session], async () => {
+      await sessionsRepository.remove(id)
+      return [id]
+    })
   })
 }
 
@@ -66,20 +77,13 @@ export async function deleteHere(id: string): Promise<void> {
  * removal had already taken it is not. Where the phone can't remember them,
  * nothing is removed: they would show again from home.
  *
- * One at a time, so what one finds still here isn't leaving under another.
+ * In turn (`oneRemoval`), so what one finds still here isn't leaving under
+ * another.
  */
-function removeNoted(
+const removeNoted = (
   sessions: ReadonlyArray<SessionAsOf>,
   remove: () => Promise<Array<string>>
-): Promise<Array<string>> {
-  const run = removing.then(() => noteAndRemove(sessions, remove))
-  // Ignored: `run` itself tells its caller; this only says it has ended.
-  removing = run.catch(() => undefined)
-  return run
-}
-
-/** The last removal asked for, settled once it has ended either way. */
-let removing: Promise<unknown> = Promise.resolve()
+): Promise<Array<string>> => oneRemoval(() => noteAndRemove(sessions, remove))
 
 async function noteAndRemove(
   sessions: ReadonlyArray<SessionAsOf>,

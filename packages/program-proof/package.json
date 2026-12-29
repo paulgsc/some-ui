@@ -1,0 +1,42 @@
+{
+  "name": "@some-ui/program-proof",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "What a small program does, proved by its language's own compiler: the closed set of languages, what each one's run holds, and (./node) the box a routine compiles and runs one in.",
+  "license": "MIT",
+  "homepage": "https://pgdev.maishatu.com/?tab=github",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/paulgsc/some-ui"
+  },
+  "bugs": {
+    "url": "https://github.com/paulgsc/some-ui/issues"
+  },
+  "keywords": [],
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts"
+  },
+  "dependencies": {
+    "@some-ui/core-utils": "workspace:*",
+    "typescript": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@some-ui/tsconfig": "workspace:*",
+    "@some-ui/vite-config": "workspace:*",
+    "tsx": "^4.22.4"
+  },
+  "scripts": {
+    "clean": "rm -rf .turbo node_modules",
+    "knip": "knip --directory \"$(git rev-parse --show-toplevel)\" --workspace \"$(git rev-parse --show-prefix | sed 's:/*$::')\"",
+    "lint": "pnpm lint:js && pnpm typecheck",
+    "lint:js": "oxlint --type-aware",
+    "test": "vitest run",
+    "test:apart": "sudo -n env \"PATH=$PATH\" vitest run src/__tests__/apart.test.ts src/__tests__/prove.test.ts",
+    "typecheck": "tsc --noEmit"
+  }
+}

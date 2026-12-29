@@ -11,8 +11,9 @@
  * against its cap and its length (the owner, 2026-10-31, epic #2368); none of
  * these words counts time.
  */
-import type { BLOOM_STEPS, RustcRun } from "@rust-rounds/lib/formats"
+import type { BLOOM_STEPS } from "@rust-rounds/lib/formats"
 import { assertNever } from "@some-ui/core-utils"
+import type { RustcRun } from "@some-ui/program-proof"
 
 import type { LeftOut } from "@rust-rounds/lib/tutor-copy"
 import type { Missing } from "./played"
