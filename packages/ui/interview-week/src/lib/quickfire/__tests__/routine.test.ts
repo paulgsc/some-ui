@@ -597,6 +597,24 @@ describe("what a page says", () => {
     ).not.toBeNull()
   })
 
+  it("is read as a browser reads it, however odd the markup", () => {
+    for (const odd of [
+      '<p title="a > b">Refs cause a re-render.</p>',
+      "<p>Refs <!-- > never --> cause a re-render.</p>",
+      "<p>Refs cause a re&#45;render.<p>And no end tag.",
+      "<P>Refs <Code>cause</Code> a re-render.</P>",
+    ])
+      expect(page(odd, REFS)).toBeNull()
+    for (const unseen of [
+      "<script>Refs cause a re-render.</script>",
+      "<!-- Refs cause a re-render. -->",
+      "<scr<script></script>ipt>Refs cause a re-render, never.",
+      '<p title="Refs cause a re-render.">No.</p>',
+      "<template><p>Refs cause a re-render.</p></template>",
+    ])
+      expect(page(unseen, REFS)).not.toBeNull()
+  })
+
   it("doesn't run from one element into the next", () => {
     expect(page("<p>Refs cause</p><p>a re-render.</p>", REFS)).not.toBeNull()
     expect(

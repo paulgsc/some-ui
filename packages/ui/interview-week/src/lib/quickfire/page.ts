@@ -3,30 +3,8 @@
  * documentation is read there and never remembered: the page is asked for as
  * the routine runs, and what is quoted has to be on it, by whole sentences.
  */
-
-const NAMED: Readonly<Record<string, string>> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-}
-
-const decoded = (text: string): string =>
-  text.replace(
-    /&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi,
-    (
-      whole: string,
-      hex: string | undefined,
-      ten: string | undefined,
-      name: string | undefined
-    ) => {
-      if (name !== undefined) return NAMED[name] ?? whole
-      const point = parseInt(hex ?? ten ?? "", hex === undefined ? 10 : 16)
-      return point <= 0x10_ff_ff ? String.fromCodePoint(point) : whole
-    }
-  )
+import type { DefaultTreeAdapterTypes } from "parse5"
+import { parse } from "parse5"
 
 /** The letters of `text` alone, as they are matched: no spaces, one shape of quotation mark, no backticks. */
 const letters = (text: string): string =>
@@ -59,17 +37,36 @@ function sentencesOf(text: string): Array<string> {
   return out
 }
 
-/** Each block of a page (a paragraph, a list's item, a heading), as its sentences. */
-const blocksOf = (html: string): Array<Array<string>> =>
-  html
-    .replace(/<(script|style|template)\b[\s\S]*?<\/\1\s*>/gi, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<\/?([\w-]+)[^>]*>/g, (_tag: string, name: string) =>
-      INLINE.test(name) ? "" : "\u0000"
-    )
-    .split("\u0000")
-    .map((block) => sentencesOf(decoded(block).replace(/\s+/g, " ").trim()))
+/** What a page holds and a reader never sees. */
+const UNSEEN = new Set(["script", "style", "template", "noscript"])
+
+type Node = DefaultTreeAdapterTypes.Node
+
+/** Adds `node`'s text to the last of `blocks`, each block element's to one of its own. */
+function gather(node: Node, blocks: Array<string>): void {
+  if ("value" in node) {
+    blocks.push(`${blocks.pop() ?? ""}${node.value}`)
+    return
+  }
+  if (!("childNodes" in node) || UNSEEN.has(node.nodeName)) return
+  const isBlock = !INLINE.test(node.nodeName)
+  if (isBlock) blocks.push("")
+  for (const child of node.childNodes) gather(child, blocks)
+  if (isBlock) blocks.push("")
+}
+
+/**
+ * Each block of a page (a paragraph, a list's item, a heading), as its
+ * sentences. `parse5` only reads the page into a tree: nothing in it runs and
+ * nothing it names is fetched.
+ */
+function blocksOf(html: string): Array<Array<string>> {
+  const blocks: Array<string> = []
+  gather(parse(html), blocks)
+  return blocks
+    .map((block) => sentencesOf(block.replace(/\s+/g, " ").trim()))
     .filter((sentences) => sentences.length > 0)
+}
 
 /** A sentence's letters without the mark it ends in, which a quote may leave off; a question stays one. */
 const body = (text: string): string => letters(text).replace(/[.!:]+$/, "")
