@@ -31,6 +31,7 @@ export type Folder =
   | "deploy"
   | "deployed"
   | "outcome"
+  | "quickfire-key"
 
 /**
  * The folders that are views, not records: each keeps only the newest item

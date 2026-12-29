@@ -116,6 +116,7 @@ function phone(
   const id = (): string => (paired.now.kind === "paired" ? paired.now.id : "")
   let asks = 0
   const copy = sessionsCopy({
+    left: () => Promise.resolve([]),
     key: "copy",
     storage: () => storage,
     own: () => Promise.resolve([...own]),

@@ -64,6 +64,7 @@ import { JOURNAL_FIXTURES } from "./journal"
 import { MY_DATA_FIXTURES } from "./my-data"
 import { PREVIEWS_FIXTURES } from "./previews"
 import { PULL_FIXTURES } from "./pull"
+import { QUICKFIRE_FIXTURES } from "./quickfire"
 import { ROUNDS_FIXTURES } from "./rounds"
 import { RustWeekCheckingFixture, RustWeekFixture } from "./rust-week"
 import { SettingsBar } from "./settings-bar"
@@ -456,6 +457,8 @@ export const PHONE_FIXTURES = {
   ...BRIEF_FIXTURES,
   /** The interview week (`./interview`, `../interview-fit.spec.ts`). */
   ...INTERVIEW_FIXTURES,
+  /** Quickfire's sets and cards (`./quickfire`, `../quickfire-fit.spec.ts`). */
+  ...QUICKFIRE_FIXTURES,
   /** aph's logger and History (`./aph`, `../stays-put.spec.ts`). */
   ...APH_FIXTURES,
   /** The rounds wing's screens (`./rounds`, `../stays-put-rounds.spec.ts`). */

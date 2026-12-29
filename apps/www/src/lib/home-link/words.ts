@@ -93,7 +93,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     phoneOnly: `Practice is only on this phone. ${PAIR}`,
     partly:
       "Some of Practice is on home. New sessions stay on this phone until it is paired again.",
-    footnote: `Finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, when you stopped a session, why, and how often you opened and picked it up, and your answers to the three quick questions go to home while the app is open. An ask, and how you said a Studio sitting went, leave this phone once home has them. A finished session leaves this phone only when you clear it in Settings, once home has it. What was noted around one that left leaves this phone too, most of it, once home has it: the newest stays. ${OFFLINE_SET_WORDS}`,
+    footnote: `Finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, when you stopped a session, why, and how often you opened and picked it up, and your answers to the three quick questions go to home while the app is open. An ask, and how you said a Studio sitting went, leave this phone once home has them. Once home has had a finished session for a day, it leaves this phone when it's past your newest twenty, and still shows in your list, from home. You can clear the others in Settings. What was noted around one that left leaves this phone too, most of it, once home has it: the newest stays. ${OFFLINE_SET_WORDS}`,
     clash: null,
     unread: null,
   },
@@ -175,7 +175,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
       { kind: "rustWeeks", label: "Weeks you sent" },
       {
         kind: "rustPastes",
-        label: "What rustc said, pasted from your code",
+        label: "Errors pasted from your code",
       },
       { kind: "rounds", label: "Rounds" },
       {

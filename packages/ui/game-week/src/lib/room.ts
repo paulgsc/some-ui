@@ -30,7 +30,8 @@
  * - _Tolerance:_ the limit is checked when a bite starts, so one recording
  *   as it is reached is kept and may pass it by its own length; a bite
  *   handed to the store and not yet kept, saved aside for a later try, or
- *   in a record this build can't read isn't counted until it is kept; bites
+ *   in a record this build can't read isn't counted until it is kept; nor is
+ *   one a home held whose sound is still here for another home (HP1); bites
  *   home refused, or whose recording is gone, don't count, since waiting
  *   never sends them, though home's refused ones still take room.
  */

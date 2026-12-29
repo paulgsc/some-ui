@@ -36,9 +36,9 @@
  *   state (held; held once and its sound lost since, seen as not held, HLS1 in
  *   `lib/voice-home/model.ts`; waiting; refused; unpaired; off the LAN, which the phone sees
  *   alike as not held; held only by the home of another pairing, a re-paired
- *   or reset one, seen as not held either: HP1, `lib/voice-home/model.ts`; a
- *   game bite's own stamp still says it is on home, #2955, though none goes
- *   on it or on a Studio take's mark, neither of which says which home) × this device's
+ *   or reset one, seen as not held either: HP1, `lib/voice-home/model.ts`; none
+ *   goes on a game bite's own stamp or on a Studio take's mark, neither of
+ *   which says which home) × this device's
  *   storage and the audio's room (some, none) × how many go at once × for
  *   Studio's projects, the choice (none made, once home has them, until Drive
  *   has it too, one kept that can't be read, on which none goes: #4304), the owner's "Drive has it", home's word that Drive has it

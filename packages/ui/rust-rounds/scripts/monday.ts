@@ -11,36 +11,45 @@ import { existsSync } from "node:fs"
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { parseArgs } from "node:util"
-import type { RustcRun } from "@rust-rounds/lib/formats"
 import { ReadingsFileSchema } from "@rust-rounds/lib/formats/chapter"
 import { CodeRepoSchema } from "@rust-rounds/lib/formats/code-ref"
 import { ACADEMY_ON_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
 import type { CodeHeads, Prepared } from "@rust-rounds/lib/monday/bundle"
 import { prepare } from "@rust-rounds/lib/monday/bundle"
 import type { Finished, WhatIfRun } from "@rust-rounds/lib/monday/finish"
-import { finish, programsOf, whatIfsOf } from "@rust-rounds/lib/monday/finish"
+import {
+  anyTypeScript,
+  finish,
+  heldBy,
+  programsOf,
+  typeScriptTooEarly,
+  whatIfsOf,
+} from "@rust-rounds/lib/monday/finish"
 import { fold, foldsAtOnce } from "@rust-rounds/lib/monday/fold"
 import type { AskedWhatIf } from "@rust-rounds/lib/monday/held-runs"
 import { heldRuns } from "@rust-rounds/lib/monday/held-runs"
+import type { MayHold } from "@rust-rounds/lib/monday/home-takes"
+import { noTypeScript, weekMayHold } from "@rust-rounds/lib/monday/home-takes"
 import { notesNamed } from "@rust-rounds/lib/monday/mailbox"
 import { heldBack, inPutOrder } from "@rust-rounds/lib/monday/put-order"
 import { indexWeeks, WeekRecordSchema } from "@rust-rounds/lib/monday/record"
 import type { TakesUp } from "@rust-rounds/lib/monday/reply"
 import { answersOf, DaySchema } from "@rust-rounds/lib/monday/reply"
 import {
-  recorded,
-  RUN_SECONDS,
-  RUSTC_FLAGS,
-  toolchainOf,
-} from "@rust-rounds/lib/monday/rustc"
-import {
   FoldValuesSchema,
   REPLY_SCHEMA,
   ValuesSchema,
 } from "@rust-rounds/lib/monday/values"
-import type { ReadFile } from "@some-ui/core-utils"
 import { CODE_REPO_NAMES, CODE_REPOS } from "@some-ui/core-utils"
-import { clonesOf, gitOut, readAt } from "@some-ui/video-render/clones"
+import type { ProgramRun } from "@some-ui/program-proof"
+import type { Apart } from "@some-ui/program-proof/node"
+import {
+  apart,
+  NothingRun,
+  prove,
+  provesHere,
+} from "@some-ui/program-proof/node"
+import { clonesOf, gitOut } from "@some-ui/video-render/clones"
 import {
   fail,
   get,
@@ -57,9 +66,15 @@ import {
   transcriptName,
 } from "@some-ui/video-render/node"
 import { z } from "zod"
-import type { Apart } from "./apart"
-import { apart } from "./apart"
 
+import {
+  essayWaitsHere,
+  homeIn,
+  mayHoldHere,
+  pullHome,
+  readerOf,
+  settleHome,
+} from "./home"
 import { publish, sourcePages } from "./readings"
 import { readDay } from "./replies"
 
@@ -86,7 +101,9 @@ async function pull(dir: string): Promise<void> {
   await mkdir(join(dir, "brief"), { recursive: true })
   await mkdir(join(dir, "records"), { recursive: true })
   await mkdir(join(dir, "transcript"), { recursive: true })
-  const index = newestNamed(await list(mailbox, "index"), RUST_INDEX)
+  const indexes = await list(mailbox, "index")
+  const index = newestNamed(indexes, RUST_INDEX)
+  await pullHome(dir, mailbox, indexes)
   const weeks =
     index === null ? [] : indexWeeks(await get(mailbox, "index", index))
   for (const { week, record } of weeks) {
@@ -151,17 +168,6 @@ const headsOf = (code: CodeFile): CodeHeads =>
     Object.entries(code).map(([repo, held]) => [repo, held.commit])
   )
 
-/** A file at a commit, from the clones `prepare` was given. */
-const readerOf = (code: CodeFile): ReadFile =>
-  readAt(
-    new Map(
-      CodeRepoSchema.options.flatMap((repo): Array<[string, string]> => {
-        const held = code[repo]
-        return held === undefined ? [] : [[CODE_REPOS[repo], held.clone]]
-      })
-    )
-  )
-
 /**
  * Each `--repo <owner/repo>=<clone>` (`clonesOf`, as `render` reads it), a
  * repository the week's real code may name, and the commit it stands at;
@@ -194,8 +200,11 @@ async function preparedIn(dir: string, now: Date): Promise<Prepared> {
     records: (await jsonFilesIn(join(dir, "records"))).map((file) => file.body),
     transcripts: await jsonFilesIn(join(dir, "transcript")),
     code: headsOf(await codeIn(dir)),
+    typescript: (await homeIn(dir)).typescript,
   })
 }
+
+const provesTypeScript = (): Promise<void> => provesHere("typescript")
 
 async function prepareIn(
   dir: string,
@@ -204,10 +213,13 @@ async function prepareIn(
 ): Promise<void> {
   const code = clonesGiven(repos)
   await writeFile(join(dir, "code.json"), jsonText(code))
+  const home = await settleHome(dir, code, provesTypeScript)
   const { bundle } = await preparedIn(dir, now)
   await writeFile(join(dir, "bundle.json"), jsonText(bundle))
+  const waits = bundle.next?.typescript === true ? essayWaitsHere(code) : null
   console.log(
     [
+      ...noTypeScript(bundle.next?.id ?? null, home),
       `essays to write: ${bundle.essays.map((e) => e.week).join(", ") || "none"}`,
       ...bundle.waiting.map(
         (w) =>
@@ -233,6 +245,12 @@ async function prepareIn(
               .map(([repo, commit]) => `${repo} at ${commit}`)
               .join(", ") || "no clone given"
       }`,
+      `TypeScript: ${bundle.next?.typescript === true ? "a ticket at least" : "none this week"}`,
+      ...(waits === null
+        ? []
+        : [
+            `ITS ESSAY CAN'T BE DRAWN YET: ${waits}; home needs a newer one before ${bundle.next?.id ?? "next week"}'s essay`,
+          ]),
       ...bundle.unread.map((u) => `unread: ${u.name}, ${u.why}`),
       ...bundle.newer.map(
         (n) =>
@@ -244,69 +262,20 @@ async function prepareIn(
 
 /**
  * Each of the values' week's programs and academy starters, compiled and run
- * as home records them, by the keys `finish` reads them by.
+ * as home records them, by the keys `finish` reads them by. TypeScript in a
+ * week that may not hold it is refused before any is run.
  */
 async function runPrograms(
-  tickets: Parameters<typeof programsOf>[0]
-): Promise<Record<string, RustcRun>> {
-  if (tickets.length === 0) return {}
-  const version = await apart(({ run }) =>
-    run(["rustc", "--version"], COMPILE_SECONDS)
-  )
-  if (version.status !== 0)
-    fail([
-      "rustc didn't run: install a current stable rustc",
-      version.stderr.trim(),
-    ])
-  const toolchain = toolchainOf(version.stdout)
-  const runs: Record<string, RustcRun> = {}
-  for (const { key, program } of programsOf(tickets)) {
-    runs[key] = await apart(async ({ work, run }) => {
-      await writeFile(join(work, "main.rs"), program)
-      const compile = run(
-        ["rustc", "main.rs", ...RUSTC_FLAGS, "-o", "main"],
-        COMPILE_SECONDS
-      )
-      // Never a compile error: an `expect` of one would take it for its own.
-      if (compile.stopped !== null)
-        return {
-          outcome: "stopped",
-          toolchain,
-          compileStderr: compile.stderr,
-          why: "time",
-          stdout: "",
-          stderr: "",
-        }
-      const ran = compile.status === 0 ? run(["./main"], RUN_SECONDS) : null
-      return recorded({
-        toolchain,
-        compile,
-        run: ran && { ...ran, timedOut: ran.stopped === "time" },
-      })
-    })
-  }
+  tickets: Parameters<typeof programsOf>[0],
+  typescript: MayHold
+): Promise<Record<string, ProgramRun>> {
+  const early = typeScriptTooEarly(tickets, typescript)
+  if (early.length > 0) fail(["not ready:", ...early.map((p) => `- ${p}`)])
+  const runs: Record<string, ProgramRun> = {}
+  for (const { key, language, program } of programsOf(tickets))
+    runs[key] = await prove(language, program)
   return runs
 }
-
-/** Ends the command unless the least program compiles and runs here, apart. */
-async function rustcRuns(): Promise<void> {
-  await apart(async ({ work, run }) => {
-    await writeFile(join(work, "main.rs"), "fn main() {}\n")
-    const compile = run(
-      ["rustc", "main.rs", ...RUSTC_FLAGS, "-o", "main"],
-      COMPILE_SECONDS
-    )
-    const ran = compile.status === 0 ? run(["./main"], RUN_SECONDS) : compile
-    if (ran.status !== 0)
-      fail([
-        "nothing was run: rustc can't compile and run a program here",
-        ran.stderr.trim(),
-      ])
-  })
-}
-
-/** How long a program may take to compile. */
-const COMPILE_SECONDS = 60
 
 /** How long a what-if's command may run: a test run of one package, with its install. */
 const WHAT_IF_SECONDS = 15 * 60
@@ -458,7 +427,8 @@ async function finishIn(dir: string): Promise<void> {
   const values = await readJson(join(dir, "values.json"))
   const parsed = ValuesSchema.safeParse(values)
   const runs = await runPrograms(
-    parsed.success ? (parsed.data.week?.tickets ?? []) : []
+    parsed.success ? (parsed.data.week?.tickets ?? []) : [],
+    heldBy(bundle.next)
   )
   await writeFile(join(dir, "runs.json"), jsonText(runs))
   const code = await codeIn(dir)
@@ -506,7 +476,14 @@ async function foldIn(
   }
   const parsed = FoldValuesSchema.safeParse(values)
   const tickets = parsed.success ? parsed.data.tickets : []
-  const runs = await runPrograms(tickets)
+  // Home and this machine are asked only when it matters.
+  const typescript = anyTypeScript(tickets)
+    ? weekMayHold(
+        parsed.success ? parsed.data.week : "",
+        await mayHoldHere(dir, code, provesTypeScript)
+      )
+    : ({ may: true } as const)
+  const runs = await runPrograms(tickets, typescript)
   await writeFile(join(dir, "runs.json"), jsonText(runs))
   const tried = await tryWhatIfs(
     dir,
@@ -521,6 +498,7 @@ async function foldIn(
     runs,
     tried,
     heads: headsOf(code),
+    typescript,
     read: readerOf(code),
     page: await sourcePages(tickets, parsed.success ? parsed.data.week : null),
   })
@@ -566,7 +544,7 @@ async function reflectionsTo(
   const day = await readDay(mailboxFromEnv(), {
     now,
     takes,
-    rustcRuns,
+    rustcRuns: () => provesHere("rust"),
   })
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, REFLECTIONS), jsonText(day))
@@ -652,7 +630,17 @@ function instantOf(given: string | undefined): Date {
   return now
 }
 
-await runCommand(async () => {
+/** Runs `command`; a program that couldn't be proved here is a refusal, not a crash. */
+async function refusing(command: () => Promise<void>): Promise<void> {
+  try {
+    await command()
+  } catch (e) {
+    if (e instanceof NothingRun) fail([e.message])
+    throw e
+  }
+}
+
+const main = async (): Promise<void> => {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
     options: {
@@ -709,4 +697,6 @@ await runCommand(async () => {
       throw new Refused(USAGE.join("\n"))
     }
   }
-})
+}
+
+await runCommand(() => refusing(main))

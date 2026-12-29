@@ -8,12 +8,18 @@ import { UNREAD_RECORDS } from "@/test-support/unread-record"
 import { isFile } from "@/lib/jobs/files"
 import { FORM_USE_KEY } from "@/lib/jobs/form-use"
 import { exchangeJobs } from "@/lib/jobs/home"
-import type { PickRef, VoiceNote } from "@/lib/jobs/model"
-import { DIGESTS_KEPT, EMPTY } from "@/lib/jobs/model"
+import type { JobEvent, PickRef, VoiceNote } from "@/lib/jobs/model"
+import { DIGESTS_KEPT, EMPTY, UNTOUCHED_MAX } from "@/lib/jobs/model"
 import { NO_NOTICE } from "@/lib/jobs/notice"
 import type { NoticeAsked, NoticePort } from "@/lib/jobs/runtime"
 import { createJobsRuntime } from "@/lib/jobs/runtime"
-import { openStored, STORAGE_KEY, writeStored } from "@/lib/jobs/stored"
+import { homeOutbox } from "@/lib/jobs/sent"
+import {
+  EventSchema,
+  openStored,
+  STORAGE_KEY,
+  writeStored,
+} from "@/lib/jobs/stored"
 import {
   draftVoice,
   formTakes,
@@ -371,6 +377,330 @@ describe("createJobsRuntime", () => {
         expect(on.file()).toBeNull()
       }
     )
+  })
+
+  describe("a day's untouched picks, with two phones on one home (JFO1, #4395)", () => {
+    type On = {
+      set: (at: string) => void
+      sync: () => void
+      file: () => ReadonlyArray<string> | null
+      fetched: (digests: ReadonlyArray<Digest>) => void
+      archive: (day: string, pick: number) => void
+      names: () => ReadonlyArray<string>
+    }
+    /** Phones whose exchanges share one home's record. */
+    const home = (
+      takes = true
+    ): { phone: (name: string) => On; held: Array<JobEvent> } => {
+      const held: Array<JobEvent> = []
+      const phone = (name: string): On => {
+        let now = new Date("2026-10-19T15:00:00Z")
+        let n = 0
+        let first = true
+        const runtime = createJobsRuntime(
+          ports({
+            now: () => now,
+            dayOf: (when) => when.toISOString().slice(0, 10),
+            newId: () => `${name}${(n += 1)}`,
+          })
+        )
+        const push = (): void => {
+          const going = homeOutbox(runtime.keeping.state())
+          held.push(...going)
+          runtime.keeping.answered(
+            going.map(({ id }) => id),
+            []
+          )
+        }
+        const names: Array<string> = []
+        return {
+          set: (at): void => {
+            now = new Date(at)
+          },
+          sync: (): void => {
+            push()
+            runtime.keeping.merged([...held], first)
+            first = false
+          },
+          file: (): ReadonlyArray<string> | null => {
+            const made = runtime.keeping.outgoing("decisions")
+            if (!isFile(made)) return null
+            // As home answers a name another phone's file has.
+            if (held.some((e) => e.type === "shared" && e.file === made.name)) {
+              runtime.keeping.fileTaken(made.name)
+              return null
+            }
+            expect(runtime.keeping.filed("decisions", made, takes)).toBe(true)
+            names.push(made.name)
+            push()
+            return made.untouched
+          },
+          fetched: (digests): void => runtime.keeping.fetched(digests),
+          archive: (day, pick): void => {
+            const found = runtime
+              .getSnapshot()
+              .state.digests.find((d) => d.day === day)?.picks[pick]
+            if (found === undefined) throw new Error("no such pick")
+            runtime.record({
+              type: "archived",
+              day,
+              pickId: found.id,
+              fingerprint: found.fingerprint,
+            })
+          },
+          names: () => names,
+        }
+      }
+      return { phone, held }
+    }
+    const reading = (day: string, read: ReadonlyArray<string>): Digest => ({
+      ...digest(day),
+      read: [...read],
+    })
+
+    it("are said by one of them where the other's file, made after they came, said others", () => {
+      const { phone } = home()
+      const [a, b] = [phone("a"), phone("b")]
+      for (const on of [a, b]) {
+        on.sync()
+        on.fetched([digest("2026-10-18")])
+      }
+      a.set("2026-10-19T16:00:00Z")
+      a.archive("2026-10-18", 0)
+      a.archive("2026-10-18", 1)
+      a.sync()
+      const said = [a.file()]
+      a.fetched([digest("2026-10-19")])
+      b.set("2026-10-20T15:00:00Z")
+      b.sync()
+      b.archive("2026-10-18", 1)
+      b.sync()
+      said.push(b.file())
+      b.fetched([digest("2026-10-19")])
+      a.set("2026-10-20T15:05:00Z")
+      a.sync()
+      said.push(a.file())
+      for (const at of ["16", "17", "18"]) {
+        for (const on of [b, a]) {
+          on.set(`2026-10-20T${at}:00:00Z`)
+          on.sync()
+          said.push(on.file())
+        }
+      }
+      expect(
+        said.flatMap((days) => days ?? []).filter((day) => day === "2026-10-19")
+      ).toEqual(["2026-10-19"])
+    })
+
+    it("a run missed are said again by one phone, whose file the other then finds", () => {
+      const { phone } = home()
+      const [a, b] = [phone("a"), phone("b")]
+      for (const on of [a, b]) {
+        on.sync()
+        on.fetched([digest("2026-10-18")])
+      }
+      // Each files before it reads the other's: both say it.
+      expect(a.file()).toEqual(["2026-10-18"])
+      const taken = b.file()
+      expect(taken ?? b.file()).toEqual(["2026-10-18"])
+      for (const on of [a, b]) {
+        on.set("2026-10-20T17:00:00Z")
+        on.sync()
+        on.fetched([reading("2026-10-20", [])])
+      }
+      expect(a.file()).toEqual(["2026-10-18"])
+      b.sync()
+      expect(b.file()).toBeNull()
+      a.sync()
+      expect(a.file()).toBeNull()
+    })
+
+    it("a run missed are said again by the phone that said them, not the other", () => {
+      const { phone } = home()
+      const [a, b] = [phone("a"), phone("b")]
+      for (const on of [a, b]) {
+        on.sync()
+        on.fetched([digest("2026-10-18")])
+      }
+      expect(a.file()).toEqual(["2026-10-18"])
+      for (const on of [b, a]) {
+        on.set("2026-10-20T17:00:00Z")
+        on.sync()
+        on.fetched([reading("2026-10-20", [])])
+      }
+      expect(b.file()).toBeNull()
+      expect(a.file()).toEqual(["2026-10-18"])
+    })
+
+    it("aren't said again for a file a run missed where the other phone's may still be read", () => {
+      const { phone } = home()
+      const [a, b] = [phone("a"), phone("b")]
+      for (const on of [a, b]) {
+        on.sync()
+        on.fetched([digest("2026-10-18")])
+      }
+      expect(a.file()).toEqual(["2026-10-18"])
+      b.set("2026-10-20T16:30:00Z")
+      expect(b.file()).toEqual(["2026-10-18"])
+      a.set("2026-10-20T17:00:00Z")
+      a.sync()
+      a.fetched([reading("2026-10-20", [])])
+      expect(a.file()).toBeNull()
+      a.set("2026-10-21T17:00:00Z")
+      a.fetched([reading("2026-10-21", b.names())])
+      expect(a.file()).not.toContain("2026-10-18")
+    })
+
+    it("a run missed are said again though home was read between the other phone's share and its arrival", () => {
+      const { phone, held } = home()
+      const [a, b] = [phone("a"), phone("b")]
+      for (const on of [a, b]) {
+        on.sync()
+        on.fetched([digest("2026-10-18")])
+      }
+      expect(a.file()).toEqual(["2026-10-18"])
+      // Its arrival isn't sent yet: b can't tell it went.
+      const arrived = held.pop()
+      expect(arrived?.type).toBe("arrived")
+      b.sync()
+      expect(b.file() ?? b.file()).toEqual(["2026-10-18"])
+      if (arrived !== undefined) held.push(arrived)
+      b.set("2026-10-20T17:00:00Z")
+      b.sync()
+      b.fetched([reading("2026-10-20", [])])
+      expect(b.file()).toEqual(["2026-10-18"])
+    })
+
+    it("go with the share only where home takes them, none among them, and only a decisions file's", () => {
+      const shares = (takes: boolean): ReadonlyArray<JobEvent> => {
+        const { phone, held } = home(takes)
+        const on = phone("a")
+        on.sync()
+        on.fetched([digest("2026-10-18"), digest("2026-10-17")])
+        on.file()
+        on.archive("2026-10-18", 0)
+        on.file()
+        return held.filter(({ type }) => type === "shared")
+      }
+      expect(shares(true)).toMatchObject([
+        { untouched: ["2026-10-17", "2026-10-18"] },
+        { untouched: [] },
+      ])
+      for (const share of shares(false))
+        expect(share).not.toHaveProperty("untouched")
+      const runtime = createJobsRuntime(ports())
+      runtime.addScout(
+        {
+          url: "https://example.com/1",
+          title: "A job",
+          why: "",
+          postingText: null,
+          track: "adjacent",
+          family: "qa",
+        },
+        []
+      )
+      const file = runtime.keeping.outgoing("scouts")
+      if (!isFile(file)) throw new Error("expected a file")
+      runtime.keeping.filed("scouts", file, true)
+      expect(
+        runtime.keeping.state().log.find(({ type }) => type === "shared")
+      ).not.toHaveProperty("untouched")
+    })
+
+    it("are left out of a share of more days than home keeps", () => {
+      const share = (days: number): JobEvent | undefined => {
+        const runtime = createJobsRuntime(ports({ dayOf: () => "2026-10-19" }))
+        runtime.keeping.fetched([digest("2026-10-18")])
+        const file = runtime.keeping.outgoing("decisions")
+        if (!isFile(file)) throw new Error("expected a file")
+        const untouched = Array.from({ length: days }, (_, i) =>
+          new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10)
+        )
+        runtime.keeping.filed("decisions", { ...file, untouched }, true)
+        return runtime.keeping.state().log.find(({ type }) => type === "shared")
+      }
+      expect(share(UNTOUCHED_MAX)).toHaveProperty("untouched")
+      expect(share(UNTOUCHED_MAX + 1)).not.toHaveProperty("untouched")
+    })
+
+    it.each([
+      ["takes them", true],
+      ["doesn't", false],
+    ])(
+      "go with the share as home, waited for before the file goes, %s",
+      async (_, takes) => {
+        const order: Array<string> = []
+        const runtime = createJobsRuntime(
+          ports({
+            dayOf: () => "2026-10-19",
+            homeTakesUntouched: async (): Promise<boolean> => {
+              order.push("waits")
+              await settle()
+              // Decided while the file waits: it says so.
+              const { picks } = runtime.getSnapshot().state.digests[0]
+              runtime.record({
+                type: "archived",
+                day: "2026-10-18",
+                pickId: picks[0].id,
+                fingerprint: picks[0].fingerprint,
+              })
+              order.push("said")
+              return takes
+            },
+          })
+        )
+        runtime.keeping.fetched([digest("2026-10-18")])
+        let filed = ""
+        const send: HomeCall = (method, path, sent) => {
+          if (method === "PUT") order.push(path.split("-")[0])
+          if (path.startsWith("/jobs/files/")) filed = String(sent)
+          const body =
+            path === "/jobs" ? { events: [] } : { digests: [], runs: [] }
+          return Promise.resolve({ status: 200, body: JSON.stringify(body) })
+        }
+        await exchangeJobs(runtime.keeping, send).catch(() => undefined)
+        expect(order.slice(0, 3)).toEqual([
+          "waits",
+          "said",
+          "/jobs/files/decisions",
+        ])
+        expect(
+          DecisionsSchema.parse(JSON.parse(filed)).picks.map((p) => p.decision)
+        ).toContain("archived")
+        const share = runtime.keeping
+          .state()
+          .log.find(({ type }) => type === "shared")
+        expect(share).toBeDefined()
+        expect(Object.hasOwn(share ?? {}, "untouched")).toBe(takes)
+      }
+    )
+
+    it("are kept with a share read back from home, so a restored phone knows what it said", () => {
+      const share = {
+        id: "s1",
+        at: "2026-10-19T15:00:00.000Z",
+        type: "shared",
+        kind: "decisions",
+        day: "2026-10-19",
+        file: "decisions-2026-10-19.json",
+        through: 0,
+        voice: [],
+        untouched: ["2026-10-17"],
+      }
+      expect(EventSchema.parse(share)).toEqual(share)
+      const { phone, held } = home()
+      held.push(EventSchema.parse(share), {
+        id: "s2",
+        at: "2026-10-19T15:00:00.000Z",
+        type: "arrived",
+        shareId: "s1",
+      })
+      const on = phone("a")
+      on.sync()
+      on.fetched([digest("2026-10-17"), digest("2026-10-18")])
+      expect(on.file()).toEqual(["2026-10-18"])
+    })
   })
 
   it("refuses every change when the storage can't be read", () => {

@@ -22,9 +22,11 @@
  * notes they named (`letGoHeldPrompts`, LA23), and what is noted around a
  * session (`letGoHeldSessionNotes`, SS3), each asked of home again as it goes
  * (LOA1), Studio's answers home gave back (`sendStudio`, SFL1), the hunches and removals it answered,
- * and the sound of a note it holds (`holdNotes`, LG1): a session leaves on home's word only
- * by a tap, the clear in Settings (`./clear`) or the study list's "Let it go"
- * (`./study-let-go`), once home has read it back.
+ * and the sound of a note it holds (`holdNotes`, LG1). No session leaves in a
+ * run: an older one does as home's list is read for the study screens
+ * (`lib/study-sessions/leave`, SOL1), and any by a tap, the clear in Settings
+ * (`./clear`) or the study list's "Let it go" (`./study-let-go`), once home
+ * has read it back.
  *
  * A part home turned away (a session's copy it answered otherwise, a full
  * shelf, a refusal, a read-back that did not

@@ -1073,7 +1073,7 @@
     {
       "id": "rust-rounds-recorded",
       "name": "Rust Rounds' programs get run on home",
-      "why": "A Rust Rounds round sent home is kept there, and so is each week the routine puts in the mailbox (RR12, some-ui#2687); home queues each of their programs and, in the background, hands each to the sandboxed rust-runner and keeps what rustc printed, so a card can show a run made on home. A paired phone sends each round pasted on it home, and brings home's rounds and the runs recorded of them back, through its home-link lane while the app is open (RR4b, some-ui#2347); how that lane's runs went is Settings' readout of what this phone keeps on home.",
+      "why": "A Rust Rounds round sent home is kept there, and so is each week the routine puts in the mailbox (RR12, some-ui#2687); home queues each of their Rust programs (a TypeScript one carries its own run in the week, #4475) and, in the background, hands each to the sandboxed rust-runner and keeps what rustc printed, so a card can show a run made on home. A paired phone sends each round pasted on it home, and brings home's rounds and the runs recorded of them back, through its home-link lane while the app is open (RR4b, some-ui#2347); how that lane's runs went is Settings' readout of what this phone keeps on home.",
       "paths": [
         "server:apps/servers/file_host/src/rust_rounds",
         "server:crates/db/rust_round",
@@ -5572,8 +5572,8 @@
     {
       "store": "mailbox:item",
       "class": "cache",
-      "growth": "Per file the routine or home puts (folders brief, decisions, scout, scene, drama, run, opened, leetype, leetype-log, transcript, index, reflection, prompt, feedback, pickup, picked, snips, deploy, deployed, outcome), body <= MAX_BODY_BYTES = 1,048,576; a few KB a day per README (a snip list is one per capture run home fetches, its manifest without whitespace, about 1 to 2 KB a snip, about 200 KB for the 101 snips of the first capture, and a capture runs only when the owner dispatches one, paulgsc/some-ui#3116; a written reflection is its typed line, its session and when, paulgsc/some-ui#2178; a drama prompt about 40 KB per ask, its text at most 256 KiB, paulgsc/some-ui#2179; a list of the takes Drive holds about 78 B a take, at most 10,000 takes, one per build-journal session that lists Drive's takes folder, in brief, paulgsc/some-ui#2401; a deploy ask or a deploy record a few hundred bytes, one per ask and one per deploy home runs, paulgsc/some-ui#3677); bytes leave once archived (those the horizon names stay). Home's index (index) is one per routine (jobs, reflections, call, rust, interview) and the phones' note (paulgsc/some-ui#4345), the latest only: putting a new one drops the one before of its routine in the same write, and it is never archived (owner, paulgsc/server#509). The reflections index grows by about 1 KB a day (the bases answered and the distinct word ids its decks use); the rest of it is bounded by what still waits. The call index grows by about 100 B a week (one week's days and hash). The rust index holds at most the newest 4 final weeks' records, a few KB each plus their pastes (each at most 20,000 characters), under the 1 MiB cap. The interview index likewise holds at most the newest 4 final interview weeks' records (some-ui#2935, paulgsc/server#847).",
-      "horizon": "a file's bytes are deleted once it has been live >= 30 days (ARCHIVE_MIN_AGE_DAYS) and home has archived them (home waits 30 days for transcript, reflection, prompt, pickup and picked, C2934, and MAILBOX_ARCHIVE_DAYS, >= 30, for the rest, a note in feedback among them while home can't tell whether the routine filed it, C2955, paulgsc/server#1713, each with an hour more); metadata moves to `archived`. Files in outcome are not archived yet and stay live. Files in snips are never archived and stay live: home keeps no copy of what a capture can make again (C946). Files in deploy and deployed are never archived and stay live, so a rolled-back deploy stays in sight (C1701, paulgsc/some-ui#3677). An index's row and bytes go when home puts a newer one of its routine, with no `archived` row.",
+      "growth": "Per file the routine or home puts (folders brief, decisions, scout, scene, drama, run, opened, leetype, leetype-log, transcript, index, reflection, prompt, feedback, pickup, picked, snips, deploy, deployed, outcome, quickfire-key), body <= MAX_BODY_BYTES = 1,048,576; a few KB a day per README (a snip list is one per capture run home fetches, its manifest without whitespace, about 1 to 2 KB a snip, about 200 KB for the 101 snips of the first capture, and a capture runs only when the owner dispatches one, paulgsc/some-ui#3116; a written reflection is its typed line, its session and when, paulgsc/some-ui#2178; a drama prompt about 40 KB per ask, its text at most 256 KiB, paulgsc/some-ui#2179; a list of the takes Drive holds about 78 B a take, at most 10,000 takes, one per build-journal session that lists Drive's takes folder, in brief, paulgsc/some-ui#2401; a deploy ask or a deploy record a few hundred bytes, one per ask and one per deploy home runs, paulgsc/some-ui#3677); bytes leave once archived (those the horizon names stay). Home's index (index) is one per routine (jobs, reflections, call, rust, interview, quickfire) and the phones' note (paulgsc/some-ui#4345), the latest only: putting a new one drops the one before of its routine in the same write, and it is never archived (owner, paulgsc/server#509). The reflections index grows by about 1 KB a day (the bases answered and the distinct word ids its decks use); the rest of it is bounded by what still waits. The call index grows by about 100 B a week (one week's days and hash). The rust index holds at most the newest 4 final weeks' records, a few KB each plus their pastes (each at most 20,000 characters), under the 1 MiB cap. The interview index likewise holds at most the newest 4 final interview weeks' records (some-ui#2935, paulgsc/server#847).",
+      "horizon": "a file's bytes are deleted once it has been live >= 30 days (ARCHIVE_MIN_AGE_DAYS) and home has archived them (home waits 30 days for transcript, reflection, prompt, pickup and picked, C2934, and MAILBOX_ARCHIVE_DAYS, >= 30, for the rest, a note in feedback among them while home can't tell whether the routine filed it, C2955, paulgsc/server#1713, each with an hour more); metadata moves to `archived`. Files in outcome are not archived yet and stay live. Files in quickfire-key are not archived until home's half lands (paulgsc/some-ui#4472), and never before their week is over (C3031). Files in snips are never archived and stay live: home keeps no copy of what a capture can make again (C946). Files in deploy and deployed are never archived and stay live, so a rolled-back deploy stays in sight (C1701, paulgsc/some-ui#3677). An index's row and bytes go when home puts a newer one of its routine, with no `archived` row.",
       "family": "routine-to-home"
     },
     {
@@ -6038,6 +6038,12 @@
       "family": "what-is-kept"
     },
     {
+      "store": "phone:device_session_left",
+      "class": "record",
+      "growth": "bounded: LEFT_KEPT = 5,000 rows of about 200 bytes, one for each study session that left the phone on its own once home held it (some-ui#4363, SOL1): its id here and at home, when it was made and last moved, the home that has it, and whether it was let go by hand since; counts toward the 25 MiB pool. Past them the one made longest ago is forgotten, and shows as another phone's.",
+      "family": "what-is-kept"
+    },
+    {
       "store": "phone:study-sessions-let-go",
       "class": "record",
       "growth": "bounded: SESSIONS_LET_GO_KEPT = 1,000 of the finished study sessions its person let go on this phone, beside those of the latest let go (at most the finished ones the phone had), each only when it was made, about 15 bytes (`some-ui:study-sessions-let-go`), so home's copy doesn't bring it back here (C2841, C3004). One let go before them is forgotten, and can show again from home.",
@@ -6061,6 +6067,26 @@
       "class": "record",
       "growth": "Per routine file opened on the phone (folder/name), append-only: a few names a day; no cap (`topik:routine-opened`).",
       "family": "routine-to-home"
+    },
+    {
+      "store": "phone:quickfire-picks",
+      "class": "record",
+      "growth": "Per pick on a Quickfire card (#4471): its set, card, letter and moment, about 100 B; append-only, a changed pick added beside the one before; no cap, and none sent home yet (#4472) (`some-ui:quickfire.picks`).",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:quickfire-sets",
+      "class": "cache",
+      "growth": "Per set of Quickfire cards home gave this phone (#4471): at most 12 cards, a few KB; nothing fetches one yet, so none is held (`some-ui:quickfire.sets`).",
+      "horizon": "none yet: its cap comes with what fetches it (#4472), before any set reaches a phone",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:quickfire-takes",
+      "class": "record",
+      "growth": "bounded: QUICKFIRE_TAKES_MAX = 60 spoken reasons, each <= 60 s: 60 x 60 x 4,000 = 14,400,000 B of audio; none goes home yet (#4472), so past 60 a new one is refused (`some-ui:quickfire.takes`, `some-ui.quickfire-takes`).",
+      "horizon": "none until home takes them (#4472), and no set reaches a phone before then, so none is said; a take whose audio never landed is swept",
+      "family": "what-is-kept"
     },
     {
       "store": "phone:rust-rounds-held",
@@ -6196,21 +6222,21 @@
     {
       "store": "phone:session-stops",
       "class": "record",
-      "growth": "A stop is about 400 bytes and a session's path counts about 250, in localStorage some-ui:session-stops and some-ui:session-paths. Kept: those of every session still on the phone, those home doesn't hold as they are, the newest 50 of each of sessions that have left, and the counts of a session home gave this phone no id for. Sessions stay on the phone until #4363, so until then, and on a phone never paired, both grow without bound, at most about 1 MB a year at four sessions a day.",
+      "growth": "A stop is about 400 bytes and a session's path counts about 250, in localStorage some-ui:session-stops and some-ui:session-paths. Kept: those of every session still on the phone, those home doesn't hold as they are, the newest 50 of each of sessions that have left, and the counts of a session home gave this phone no id for. On a phone never paired both grow without bound, at most about 1 MB a year at four sessions a day.",
       "horizon": "past the newest 50 of sessions that have left the phone, once home, asked again in that run, holds it as it is (some-ui#4281, SS3); never, for the counts of a session home gave no id for",
       "family": "what-is-kept"
     },
     {
       "store": "phone:sessions",
       "class": "record",
-      "growth": "Per study session on the phone (SQLite copy of server sessions), one row each; counts toward the 25 MiB pool; finished sessions leave once home holds them (an archive is a copy, LG1).",
-      "horizon": "a finished session (completed, not today's: mayLeavePhone) leaves once home reads it back (Clear finished sessions home holds), never on an archive share (LG1, HF2 #2177); the person may delete any session; over budget the app names the oldest finished one and removes it on a yes",
+      "growth": "Per study session on the phone (SQLite copy of server sessions), one row each; counts toward the 25 MiB pool. On a paired phone: the unfinished, those home doesn't hold as they are or hasn't for a day, today's, and the newest twenty finished (C2940); on one never paired, all of them.",
+      "horizon": "a finished session (completed, not today's: mayLeavePhone) past the newest twenty leaves once home's list, just read, has it as the phone does, and has for a day (SOL1, lib/study-sessions/leave), and any once home reads it back (Clear finished sessions home holds), never on an archive share (LG1, HF2 #2177); the person may delete any session; over budget the app names the oldest finished one and removes it on a yes",
       "family": "what-is-kept"
     },
     {
       "store": "phone:sessions-copy-receipt",
       "class": "cache",
-      "growth": "Per phone session copied to home: the ids home's copies were made under (and any unconfirmed attempt), per account asked; no cap (`some-ui.tenant.sessions.transfers.v1`).",
+      "growth": "Per phone session copied to home: the ids home's copies were made under (and any unconfirmed attempt), per account asked, until the session leaves the phone; no cap (`some-ui.tenant.sessions.transfers.v1`).",
       "family": "what-is-kept"
     },
     {

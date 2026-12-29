@@ -17,13 +17,17 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "monday": "tsx scripts/monday.ts",
-    "essay": "tsx scripts/essay.ts"
+    "essay": "tsx scripts/essay.ts",
+    "quickfire": "tsx scripts/quickfire.ts"
   },
   "dependencies": {
+    "@some-ui/burn-ins": "workspace:*",
     "@some-ui/core-utils": "workspace:*",
     "@some-ui/eslint-kit": "workspace:*",
     "@some-ui/job-desk": "workspace:*",
+    "@some-ui/program-proof": "workspace:*",
     "@some-ui/video-render": "workspace:*",
+    "parse5": "^7.3.0",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -15,6 +15,7 @@ export { questionOf } from "./model"
 export const asksQuery = queryOptions({
   queryKey: ["asks"],
   queryFn: readAsks,
+  networkMode: "online",
   staleTime: 60_000,
   retry: false,
 })

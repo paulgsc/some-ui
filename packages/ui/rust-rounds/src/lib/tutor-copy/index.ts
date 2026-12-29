@@ -22,7 +22,6 @@ import type {
   CardRef,
   Round,
   RoundLog,
-  RustcRun,
   Session,
   TutorNotes,
 } from "@rust-rounds/lib/formats"
@@ -31,6 +30,7 @@ import type { Finding } from "@rust-rounds/lib/lint"
 import { describeFinding } from "@rust-rounds/lib/lint"
 import { INDEXING_01, INDEXING_01_NOTES } from "@rust-rounds/lib/worked-example"
 import { assertNever, fenced, handOffTitle } from "@some-ui/core-utils"
+import type { RustcRun } from "@some-ui/program-proof"
 
 /**
  * Whether sittings were played that the copy's log lacks: home holds some the

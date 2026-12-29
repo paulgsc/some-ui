@@ -466,12 +466,14 @@ describe("sending voice notes home", () => {
         why: "its recording is gone from this phone",
         because: "gone",
         note: note("gone"),
+        to: PAIRING,
       },
       {
         id: "big",
         why: "longer than home keeps",
         because: "too-long",
         note: note("big"),
+        to: PAIRING,
       },
     ])
   })

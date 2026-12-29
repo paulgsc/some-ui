@@ -6,6 +6,13 @@ import { MAX_BODY_BYTES } from "@mailbox/body"
 import { handle } from "@mailbox/core"
 import type { Deps } from "@mailbox/deps"
 import { LIST_LIMIT_MAX } from "@mailbox/listing"
+import {
+  isKeyOpen,
+  KINDS,
+  LANGUAGES,
+  LEVELS,
+  TOPICS,
+} from "@mailbox/quickfire-shapes"
 import { ringMessage, RINGS } from "@mailbox/ring"
 import type { Folder, Store } from "@mailbox/store"
 import { describe, expect, it } from "vitest"
@@ -638,6 +645,476 @@ describe("an interview essay's script rides brief (MB2, IW6)", () => {
     expect(
       await json(await put(d, "brief", NAME, { body: essay("week-47") }))
     ).toEqual({ error: "week.id must be the week's, like 2026-w46" })
+  })
+})
+
+describe("Quickfire (MB2, #4469)", () => {
+  const ID = "2027-w02-rust"
+  const CARD = {
+    kind: "knowledge",
+    id: "q1",
+    subject: "rust",
+    level: "everyday",
+    question: "Which print does the compiler refuse?",
+    code: { language: "rust", text: "let w = v;" },
+    choices: [
+      { id: "A", text: "Both" },
+      { id: "B", text: "Neither" },
+    ],
+  }
+  const SET = {
+    schema: "some-ui.quickfire-set/1",
+    id: ID,
+    topic: "rust",
+    by: "claude-routine",
+    opens: "2027-01-11T00:00:00-08:00",
+    due: "2027-01-17T23:59:00-08:00",
+    cards: [CARD],
+  }
+  const KEY = {
+    schema: "some-ui.quickfire-key/1",
+    set: ID,
+    answers: [{ kind: "knowledge", card: "q1", right: "B" }],
+  }
+  const SET_AS = `quickfire-set-${ID}.json`
+  const KEY_AS = `quickfire-key-${ID}.json`
+  const ESSAY = {
+    schema: "some-ui.cut-list/2",
+    title: "Quickfire, week 2",
+    stamp: { sources: ["paulgsc/some-ui@0f90e17"], date: "2027-01-18" },
+    shots: [{ id: "intro" }],
+  }
+  const ESSAY_AS = "cards-essay-quickfire-2027-w02-2027-01-18.json"
+  const putSet = (d: Deps, body: unknown, name = SET_AS): Promise<Response> =>
+    put(d, "brief", name, { body: JSON.stringify(body) })
+  const putKey = (d: Deps, body: unknown, name = KEY_AS): Promise<Response> =>
+    put(d, "quickfire-key", name, { body: JSON.stringify(body) })
+
+  it("the routine puts a key and reads it back, and it rings no one", async () => {
+    const rings: Array<Folder> = []
+    const d = deps(memoryStore(), [], rings)
+    expect((await putKey(d, KEY)).status).toBe(201)
+    expect((await putKey(d, KEY)).status).toBe(200)
+    const read = await send(d, "GET", `/v1/quickfire-key/items/${KEY_AS}`)
+    expect(await read.text()).toBe(JSON.stringify(KEY))
+    expect(rings).toEqual([])
+  })
+
+  const AT = "/v1/quickfire-key"
+  const SHA = createHash("sha256").update(JSON.stringify(KEY)).digest("hex")
+  /** Everything a token may try on the key. */
+  const tried = (d: Deps, token: string): Promise<Array<Response>> =>
+    Promise.all([
+      send(d, "GET", `${AT}/items`, { token }),
+      send(d, "GET", `${AT}/items/${KEY_AS}`, { token }),
+      put(d, "quickfire-key", KEY_AS, { token, body: JSON.stringify(KEY) }),
+      send(d, "DELETE", `${AT}/items/${KEY_AS}`, {
+        token,
+        headers: { "if-match": `"${SHA}"` },
+      }),
+      send(d, "GET", `${AT}/archived`, { token }),
+      send(d, "GET", `${AT}/wanted`, { token }),
+      send(d, "PUT", `${AT}/wanted/${KEY_AS}`, { token }),
+    ])
+
+  it("home's token lists, reads, puts, archives and asks for no key, its week over or not", async () => {
+    for (const now of ["2027-01-12T00:00:00Z", "2027-06-01T00:00:00Z"]) {
+      const d: Deps = { ...deps(), now: () => new Date(now) }
+      expect((await putKey(d, KEY)).status).toBe(201)
+      for (const answer of await tried(d, HOME)) {
+        expect(answer.status).toBe(403)
+        expect(await answer.text()).not.toContain("quickfire-key-")
+      }
+    }
+  })
+
+  it("the archive token reads a key only once its week is over, then archives it as any file", async () => {
+    let now = new Date("2027-01-11T12:00:00Z")
+    const d: Deps = { ...deps(), now: () => now }
+    const read = (): Promise<Response> =>
+      send(d, "GET", `${AT}/items/${KEY_AS}`, { token: ARCHIVE })
+    const drop = (): Promise<Response> =>
+      send(d, "DELETE", `${AT}/items/${KEY_AS}`, {
+        token: ARCHIVE,
+        headers: { "if-match": `"${SHA}"` },
+      })
+    expect((await putKey(d, KEY)).status).toBe(201)
+    // The set is due Sunday, January 17, at 23:59 Pacific.
+    for (const early of ["2027-01-11T12:00:00Z", "2027-01-18T07:59:59Z"]) {
+      now = new Date(early)
+      const refused = await read()
+      expect(refused.status).toBe(403)
+      expect(await json(refused)).toEqual({
+        error: "a key is read only once its week is over",
+      })
+      expect((await drop()).status).toBe(422)
+    }
+    now = new Date("2027-01-18T08:00:00Z")
+    expect(await (await read()).text()).toBe(JSON.stringify(KEY))
+    now = new Date("2027-04-12T00:00:00Z")
+    expect((await drop()).status).toBe(200)
+    expect((await read()).status).toBe(410)
+    // The routine asks for it back as for any record, and home restores it.
+    expect((await send(d, "PUT", `${AT}/wanted/${KEY_AS}`)).status).toBe(202)
+    const back = await put(d, "quickfire-key", KEY_AS, {
+      token: ARCHIVE,
+      body: JSON.stringify(KEY),
+    })
+    expect(back.status).toBe(201)
+  })
+
+  it("refuses an index of no moment, or whose sets are no list", async () => {
+    expect(await json(await putIndex({ ...INDEX, asOf: "Monday" }))).toEqual({
+      error: "asOf must be when home last took in what the index counts",
+    })
+    expect(await json(await putIndex({ ...INDEX, sets: {} }))).toEqual({
+      error: "sets must be a list",
+    })
+  })
+
+  it("the week of a key is its ISO week, in a year of 53 and across New Year", () => {
+    const open = (week: string, now: string): boolean =>
+      isKeyOpen(`quickfire-key-${week}-rust.json`, new Date(now))
+    // 2026-w53 runs December 28 to January 3; 2027-w01 starts January 4.
+    expect(open("2026-w53", "2027-01-04T07:59:59Z")).toBe(false)
+    expect(open("2026-w53", "2027-01-04T08:00:00Z")).toBe(true)
+    expect(open("2027-w01", "2027-01-11T07:59:59Z")).toBe(false)
+    expect(open("2027-w01", "2027-01-11T08:00:00Z")).toBe(true)
+    expect(isKeyOpen("quickfire-set-2020-w01-rust.json", NOW)).toBe(false)
+  })
+
+  it("knows the words the set's own schema does", () => {
+    const schema = readFileSync(
+      fileURLToPath(
+        new URL(
+          "../../../../packages/ui/interview-week/src/lib/quickfire/set.ts",
+          import.meta.url
+        ).href
+      ),
+      "utf8"
+    )
+    const words = (pattern: RegExp): Array<string> =>
+      [...(pattern.exec(schema)?.[1] ?? "").matchAll(/"([a-z]+)"/g)].map(
+        ([, word = ""]) => word
+      )
+    const subjects = words(/SUBJECTS = \[([^\]]+)\]/)
+    expect([...TOPICS]).toEqual([
+      ...subjects,
+      ...words(/TOPICS = \[\.\.\.SUBJECTS, ([^\]]+)\]/),
+    ])
+    expect([...LEVELS]).toEqual(words(/LEVELS = \[([^\]]+)\]/))
+    expect([...LANGUAGES]).toEqual(words(/language: z\.enum\(\[([^\]]+)\]/))
+    const kinds = [...schema.matchAll(/kind: z\.literal\("([a-z]+)"\)/g)].map(
+      ([, kind = ""]) => kind
+    )
+    expect([...KINDS]).toEqual(kinds)
+  })
+
+  it("home reads a set and the essay that tells its answers, and puts neither", async () => {
+    const d = deps()
+    const essay = JSON.stringify(ESSAY)
+    const files = [
+      [SET_AS, JSON.stringify(SET)],
+      [ESSAY_AS, essay],
+    ] as const
+    for (const [name, body] of files) {
+      expect((await put(d, "brief", name, { body })).status).toBe(201)
+      const read = await send(d, "GET", `/v1/brief/items/${name}`, {
+        token: HOME,
+      })
+      expect(await read.text()).toBe(body)
+      expect((await put(d, "brief", name, { body, token: HOME })).status).toBe(
+        403
+      )
+    }
+  })
+
+  it("takes the essay interview-week builds of a week, under its own day alone", async () => {
+    // The builder's own sample (`essay.test.ts` holds that it writes this file),
+    // so the Worker takes what the routine will put.
+    const body = readFileSync(
+      fileURLToPath(
+        new URL(
+          "../../../../packages/video-render/src/sample/videos/quickfire/cut-list.json",
+          import.meta.url
+        ).href
+      ),
+      "utf8"
+    )
+    expect((await put(deps(), "brief", ESSAY_AS, { body })).status).toBe(201)
+    const other = "cards-essay-quickfire-2027-w02-2027-01-19.json"
+    expect((await put(deps(), "brief", other, { body })).status).toBe(422)
+  })
+
+  it("refuses a cards essay of another day, with no scenes, or misnamed", async () => {
+    const refusal = async (body: unknown, name = ESSAY_AS): Promise<unknown> =>
+      json(await put(deps(), "brief", name, { body: JSON.stringify(body) }))
+    expect(
+      await refusal(ESSAY, "cards-essay-quickfire-2027-w02-2027-01-19.json")
+    ).toEqual({ error: "stamp.date must be the day the name carries" })
+    expect(await refusal({ ...ESSAY, stamp: undefined })).toEqual({
+      error: "stamp.date must be the day the name carries",
+    })
+    expect(await refusal({ ...ESSAY, shots: [] })).toEqual({
+      error: "shots must be a list of at least one",
+    })
+    // A day no calendar has, though the name and the stamp agree.
+    expect(
+      await refusal(
+        { ...ESSAY, stamp: { ...ESSAY.stamp, date: "2027-02-30" } },
+        "cards-essay-quickfire-2027-02-30.json"
+      )
+    ).toEqual({ error: "stamp.date must be the day the name carries" })
+    const longest = `cards-essay-${"a".repeat(99)}-2027-01-18.json`
+    expect(
+      (await put(deps(), "brief", longest, { body: JSON.stringify(ESSAY) }))
+        .status
+    ).toBe(201)
+    for (const name of [
+      "cards-essay-2027-01-18.json",
+      "cards-essay-Quickfire-2027-01-18.json",
+      `cards-essay-${"a".repeat(100)}-2027-01-18.json`,
+    ]) {
+      const answer = await put(deps(), "brief", name, {
+        body: JSON.stringify(ESSAY),
+      })
+      expect(answer.status).toBe(422)
+    }
+  })
+
+  it.each<[string, unknown, string]>([
+    [
+      "a card that says which is right",
+      { ...SET, cards: [{ ...CARD, right: "B" }] },
+      "right is not part of a card",
+    ],
+    [
+      "a choice that says it is right",
+      {
+        ...SET,
+        cards: [{ ...CARD, choices: [{ id: "A", text: "Both", right: true }] }],
+      },
+      "right is not part of a choice",
+    ],
+    [
+      "a proof in the code",
+      { ...SET, cards: [{ ...CARD, code: { ...CARD.code, proof: "E0382" } }] },
+      "proof is not part of a card's code",
+    ],
+    [
+      "answers beside the cards",
+      { ...SET, answers: KEY.answers },
+      "answers is not part of a Quickfire set",
+    ],
+    [
+      "an answer inside a text",
+      { ...SET, cards: [{ ...CARD, level: { right: "B" } }] },
+      "a card's level must be text",
+    ],
+    [
+      "an answer for a kind",
+      { ...SET, cards: [{ ...CARD, kind: "the right one is A" }] },
+      "a card's kind, subject and level must be words a set knows",
+    ],
+    [
+      "an answer for a level",
+      { ...SET, cards: [{ ...CARD, level: "B" }] },
+      "a card's kind, subject and level must be words a set knows",
+    ],
+    [
+      "an answer for a subject",
+      { ...SET, cards: [{ ...CARD, subject: "B" }] },
+      "a card's kind, subject and level must be words a set knows",
+    ],
+    [
+      "an answer after the sixth choice, with no letter",
+      {
+        ...SET,
+        cards: [
+          {
+            ...CARD,
+            choices: [
+              ...[..."ABCDEF"].map((id) => ({ id, text: id })),
+              { text: "The right one is B" },
+            ],
+          },
+        ],
+      },
+      "choices are lettered A to F, in order",
+    ],
+    [
+      "an answer for its day",
+      { ...SET, opens: "q1 is B" },
+      "opens and due must be instants",
+    ],
+    [
+      "an answer for its deadline",
+      { ...SET, due: "q1 is B" },
+      "opens and due must be instants",
+    ],
+    [
+      "an answer for its writer",
+      { ...SET, by: "q1 is B" },
+      "by must be the routine's name, like claude-routine",
+    ],
+    [
+      "an answer in a card's id",
+      { ...SET, cards: [{ ...CARD, id: "b-is-right" }] },
+      "cards are numbered q1 on, in order",
+    ],
+    [
+      "an answer in a choice's id",
+      {
+        ...SET,
+        cards: [{ ...CARD, choices: [{ id: "A (right)", text: "x" }] }],
+      },
+      "choices are lettered A to F, in order",
+    ],
+    [
+      "an answer for a language",
+      { ...SET, cards: [{ ...CARD, code: { ...CARD.code, language: "A" } }] },
+      "a card's code's language must be rust or typescript",
+    ],
+    [
+      "another topic than its id's",
+      { ...SET, topic: "react" },
+      "topic must be the id's",
+    ],
+    [
+      "more than a topic for its topic",
+      { ...SET, topic: "w02-rust" },
+      "topic must be the id's",
+    ],
+    [
+      "a list for its topic",
+      { ...SET, topic: ["rust"] },
+      "a Quickfire set's topic must be text",
+    ],
+    [
+      "a card of no kind",
+      { ...SET, cards: [{ ...CARD, kind: undefined }] },
+      "a card's kind, subject and level must be words a set knows",
+    ],
+    [
+      "choices that are no list",
+      { ...SET, cards: [{ ...CARD, choices: undefined }] },
+      "a card's choices must be a list",
+    ],
+    ["no cards", { ...SET, cards: [] }, "cards must be a list of at least one"],
+    [
+      "a topic no set has",
+      { ...SET, id: "2027-w02-cobol" },
+      "id must be the set's week and topic, like 2027-w02-rust",
+    ],
+    [
+      "another set's id",
+      { ...SET, id: "2027-w03-rust" },
+      "the name must carry the set's id",
+    ],
+  ])("refuses a set with %s", async (_, body, error) => {
+    const answer = await putSet(deps(), body)
+    expect(answer.status).toBe(422)
+    expect(await json(answer)).toEqual({ error })
+  })
+
+  it("takes a set as the routine writes it, and refuses one with a key given twice", async () => {
+    const twice = JSON.stringify(SET).replace(
+      '"choices":',
+      '"choices":[{"id":"B","text":"Neither","right":true}],"choices":'
+    )
+    const answer = await put(deps(), "brief", SET_AS, { body: twice })
+    expect(await json(answer)).toEqual({
+      error: "a Quickfire set is written as JSON.stringify writes it",
+    })
+    const written = `${JSON.stringify(SET, null, 2)}\n`
+    expect((await put(deps(), "brief", SET_AS, { body: written })).status).toBe(
+      201
+    )
+  })
+
+  const PICK = {
+    choice: "B",
+    at: "2027-01-12T18:00:00.000Z",
+    receivedAt: "2027-01-12T18:00:02.000Z",
+  }
+  const RECORD = {
+    set: ID,
+    opens: SET.opens,
+    due: SET.due,
+    closed: true,
+    cards: [
+      {
+        card: "q1",
+        kind: "knowledge",
+        pick: PICK,
+        picks: [PICK],
+        takes: [{ take: "note-1", recordedAt: "2027-01-12T18:01:00.000Z" }],
+      },
+    ],
+  }
+  const INDEX = {
+    schema: "some-ui.routine-index/1",
+    routine: "quickfire",
+    asOf: "2027-01-17T23:59:00.000-08:00",
+    sets: [RECORD],
+  }
+  const putIndex = (body: unknown): Promise<Response> =>
+    put(deps(), "index", "index-quickfire-20270118T090000000Z.json", {
+      token: HOME,
+      body: JSON.stringify(body),
+    })
+
+  it("home puts what was picked and said in each set past its week", async () => {
+    expect((await putIndex(INDEX)).status).toBe(201)
+    expect((await putIndex({ ...INDEX, asOf: null, sets: [] })).status).toBe(
+      201
+    )
+  })
+
+  it.each<[string, unknown, string]>([
+    [
+      "a set still open",
+      [{ ...RECORD, closed: false }],
+      "each set must be past its week",
+    ],
+    ["a set twice", [RECORD, RECORD], "each set is named once"],
+    [
+      "a set by no set's id",
+      [{ ...RECORD, set: "2027-w02" }],
+      "each set's set must be its id, like 2027-w02-rust",
+    ],
+    [
+      "a card with no takes",
+      [{ ...RECORD, cards: [{ ...RECORD.cards[0], takes: null }] }],
+      "each set's cards must be a list, each with its picks and takes",
+    ],
+    [
+      "a card with no picks",
+      [{ ...RECORD, cards: [{ ...RECORD.cards[0], picks: null }] }],
+      "each set's cards must be a list, each with its picks and takes",
+    ],
+    [
+      "anything beside a set's record",
+      [{ ...RECORD, title: "x" }],
+      "each set is its set, opens, due, closed and cards, and nothing else",
+    ],
+  ])("refuses an index with %s", async (_, sets, error) => {
+    expect(await json(await putIndex({ ...INDEX, sets }))).toEqual({ error })
+  })
+
+  it("refuses a key for another set, with no answers, or sent as a set", async () => {
+    const d = deps()
+    for (const [body, error] of [
+      [{ ...KEY, set: "2027-w03-rust" }, "the name must carry the set's id"],
+      [{ ...KEY, answers: [] }, "answers must be a list of at least one"],
+      [{ ...KEY, cards: [] }, "cards is not part of a Quickfire key"],
+    ] as const) {
+      expect(await json(await putKey(d, body))).toEqual({ error })
+    }
+    expect((await putSet(d, KEY)).status).toBe(422)
+    expect(
+      (await put(d, "brief", KEY_AS, { body: JSON.stringify(KEY) })).status
+    ).toBe(422)
   })
 })
 
@@ -1396,6 +1873,11 @@ describe("voice transcripts", () => {
     }
   })
 
+  it("takes a Quickfire reason's transcript, named by its set and card (#4472)", async () => {
+    const said = { ...HEARD, of: "quickfire", ref: "2027-w02-rust:q1" }
+    expect((await asHome(deps(), NAME, JSON.stringify(said))).status).toBe(201)
+  })
+
   it("takes only a transcript's own shape", async () => {
     const d = deps()
     const { text: _text, ...untold } = HEARD
@@ -1438,7 +1920,7 @@ describe("voice transcripts", () => {
       [{ ...HEARD, note: "k3v" }, "the name must carry the note's id"],
       [
         { ...HEARD, of: "diary" },
-        "of must be reflection, jobs, scene, studio, rust-round or interview",
+        "of must be reflection, jobs, scene, studio, rust-round, interview or quickfire",
       ],
       [{ ...HEARD, ref: 7 }, "ref must name what the note belongs to"],
       [{ ...HEARD, at: "soon" }, "at must be when the note was recorded"],
@@ -1595,7 +2077,7 @@ describe("home's indexes", () => {
     }
     expect(await refused({ ...JOBS, routine: "topik" })).toEqual({
       error:
-        "routine must be jobs or reflections or call or rust or interview or phones",
+        "routine must be jobs or reflections or call or rust or interview or quickfire or phones",
     })
     expect(await refused(JOBS, "index-topik-20261031T144502118Z.json")).toEqual(
       { error: "the name must carry the body's routine" }
@@ -2334,7 +2816,7 @@ describe("the phones' note, in the index folder (#4345)", () => {
 
   it("home puts it, with no phone paired and nothing recorded, and with every kind home keeps", async () => {
     const kinds =
-      "reflection jobs scene game studio soundbite lens leetype rust-round interview hunch day"
+      "reflection jobs scene game studio soundbite lens leetype rust-round interview hunch day quickfire"
     for (const body of [
       NOTE,
       { ...NOTE, phones: [], recordings: {} },
@@ -4871,7 +5353,7 @@ describe("what home puts (MB7)", () => {
     await refuses(
       silence,
       { ...silence.body, of: "diary" },
-      "of must be reflection, jobs, scene, studio, rust-round or interview"
+      "of must be reflection, jobs, scene, studio, rust-round, interview or quickfire"
     )
     const { verdict: _v, ...unjudged } = silence.body
     await refuses(silence, unjudged, "text must be what home heard")
@@ -4890,7 +5372,15 @@ describe("what home puts (MB7)", () => {
     )
   })
 
-  it.each(["reflection", "jobs", "scene", "studio", "rust-round", "interview"])(
+  it.each([
+    "reflection",
+    "jobs",
+    "scene",
+    "studio",
+    "rust-round",
+    "interview",
+    "quickfire",
+  ])(
     "takes a %s note home heard nothing in, or never heard (C2956)",
     async (of) => {
       for (const kind of ["nothing_said", "failed"]) {

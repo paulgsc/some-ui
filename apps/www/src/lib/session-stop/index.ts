@@ -27,7 +27,8 @@ import { finishedNaturally } from "@/lib/wind-down"
  *
  * SS1: a stopped session's clock stays put, and so does one behind the open
  * reflection drawer; each resume goes on from where it was left, and the
- * session closes with the time it played (`__tests__/stop-resume.test.ts`).
+ * session closes with the time it played (`__tests__/stop-resume.test.ts`),
+ * whether or not the phone has a network (OFW1, `providers/tanstack-query`).
  *
  * SS3 (promise, Change-Kind: defect, #4281):
  * - Claim: a stop, once kept, what each session counted and its one-tap
@@ -170,14 +171,16 @@ const PATHS = [
   "pickUps",
 ] as const satisfies ReadonlyArray<Path>
 
+const isPathCounts = (value: unknown): value is PathCounts =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof Reflect.get(value, "sessionId") === "string" &&
+  PATHS.every((path) => typeof Reflect.get(value, path) === "number")
+
 const paths = boundedList(
   "some-ui:session-paths",
   Number.POSITIVE_INFINITY,
-  (value): value is PathCounts =>
-    typeof value === "object" &&
-    value !== null &&
-    typeof Reflect.get(value, "sessionId") === "string" &&
-    PATHS.every((path) => typeof Reflect.get(value, path) === "number"),
+  isPathCounts,
   undefined,
   {
     id: ({ sessionId }) => sessionId,
@@ -324,8 +327,8 @@ const handed = createListeners()
 
 /**
  * Those of the other phones (NRB1, `lib/home-link/session-notes-copy`), for a
- * screen that shows a stop (`./use-stops-from-home`): what sends, exports,
- * picks up or closes a session reads this phone's own alone.
+ * screen that shows a stop (`./use-stops-from-home`): what sends, picks
+ * up or closes a session reads this phone's own alone.
  */
 export const stopsFromHome = {
   /** The home link hands them in; the Android app alone. */
@@ -375,6 +378,29 @@ const allAtHome = (sessionId: string): ReadonlyArray<Stop> =>
         stop.homeSessionIds?.includes(sessionId) === true
     )
     .sort(lastFirst)
+
+/** Whether what home gave names its session as `SessionMatch` says. */
+const isNamed = (note: Pick<Stop, "homeSessionIds">): boolean => {
+  const ids: unknown = note.homeSessionIds
+  return (
+    ids === undefined ||
+    (Array.isArray(ids) && ids.every((id) => typeof id === "string"))
+  )
+}
+
+/** The stops home holds, of any phone, that this phone has none of its own of (NRB1). */
+export function stopsAtHome(): Array<Stop> {
+  const own = store.read()
+  return stopsFromHome
+    .held()
+    .filter(isStop)
+    .filter((stop) => isNamed(stop) && !own.some(same(stop)))
+}
+
+/** The counts among `atHome`, as home gave them. */
+export const pathCountsIn = (
+  atHome: ReadonlyArray<unknown>
+): Array<PathCounts> => atHome.filter(isPathCounts).filter(isNamed)
 
 /** Whether this device kept `stop`: its own dialog says when it didn't. */
 export const isStopKept = (stop: Stop): boolean => store.read().some(same(stop))

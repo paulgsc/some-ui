@@ -1166,6 +1166,7 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
     await home.copy(t7, new Blob(["take"]))
     home.keeping.answered({
       kind: "refused",
+      pairing: PAIRING,
       id: "t7",
       why: "x",
       because: "fields",
