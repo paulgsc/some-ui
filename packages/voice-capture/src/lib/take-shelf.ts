@@ -22,7 +22,8 @@
  *   store (a takes desk of either kind, the scene
  *   notes, Jobs, the spoken reflections, whose list holds written ones too;
  *   Game Week's bites, whose own store does the same over this shelf).
- * - _Proof:_ `__tests__/take-shelf.test.ts` (what a start finds and clears);
+ * - _Proof:_ `__tests__/take-shelf.test.ts` (what a start finds and clears)
+ *   and `__tests__/held-takes.test.ts` (one written only by a later try);
  *   www's `held-list/__tests__` (each reason, over each change, and a start
  *   between; `walk.test.ts`, random orders of them with kills between, one
  *   begun while another is under way), and each store's own test: `takes-desk/__tests__/unlisted.test.ts`,
