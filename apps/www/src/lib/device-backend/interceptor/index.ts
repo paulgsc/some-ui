@@ -12,7 +12,7 @@ import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
 import type { DeviceContext, DeviceRouter } from "@/lib/device-backend/router"
 import { errorResponse } from "@/lib/device-backend/router"
-import { DeviceStorageError } from "@/lib/device-backend/sql"
+import { DeviceStorageError, storageCode } from "@/lib/device-backend/sql"
 
 export type DeviceBackend = { router: DeviceRouter; context: DeviceContext }
 
@@ -67,13 +67,9 @@ export function createDeviceFetch(
       // page says what failed (`lib/intent/errors.ts`). The failure was
       // already reported, with its cause, where it happened.
       if (error instanceof DeviceStorageError) {
-        return errorResponse(
-          503,
-          error.error.retryable
-            ? "device_storage_failed"
-            : "device_storage_unavailable",
-          { message: error.error.summary }
-        )
+        return errorResponse(503, storageCode(error), {
+          message: error.error.summary,
+        })
       }
       // A handler bug answers like a server fault, not like "file_host
       // unreachable", and is reported naming the route (FT1).

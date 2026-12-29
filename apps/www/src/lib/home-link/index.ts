@@ -22,12 +22,14 @@ import { homeRequest } from "@/lib/device-backend/native-http"
 import { noteAnswer } from "./answered"
 import type { HomeLink, HomeLinkPorts } from "./contract"
 import { nativeCredential } from "./credential"
+import { homeVersion } from "./home-version"
 import type { HomeLinkState, Pairing } from "./model"
 import { pairingIn } from "./model"
 import { storedPace } from "./pace"
 import { createHomeLink } from "./runtime"
 import { notePairingScope } from "./sent"
 import { onHidden } from "./visibility"
+import { createWriteOrder } from "./write-order"
 
 export { hostOf, pairingAddress, typedCode } from "./address"
 export type { HomeLinkState, Pairing } from "./model"
@@ -60,6 +62,7 @@ export function homeLink(): HomeLink {
       paceMemory: storedPace(localStorageOrNull()),
       noteScope: (id, scope) =>
         notePairingScope(localStorageOrNull(), id, scope),
+      writeOrder: createWriteOrder(localStorageOrNull(), homeVersion),
       onAnswer: noteAnswer,
       onNetwork: (listener) => {
         window.addEventListener("online", listener)

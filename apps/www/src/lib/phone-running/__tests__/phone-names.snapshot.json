@@ -15,6 +15,7 @@
     "leetype",
     "practiceSessions",
     "prompts",
+    "quickfirePicks",
     "reflections",
     "roundLog",
     "routineOpened",
@@ -39,7 +40,8 @@
     "voiceNotes:rust-round",
     "voiceNotes:interview",
     "voiceNotes:hunch",
-    "voiceNotes:day"
+    "voiceNotes:day",
+    "voiceNotes:quickfire"
   ],
   "notKept": [
     "choice",

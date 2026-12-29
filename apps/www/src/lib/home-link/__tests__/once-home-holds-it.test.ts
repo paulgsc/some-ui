@@ -40,6 +40,7 @@ import { TAKES_KEY } from "@/lib/interview-week/store"
 import { leetypeTakesDesk } from "@/lib/leetype-takes"
 import { lensTakesDesk } from "@/lib/lens-takes"
 import { libraryTakesDesk } from "@/lib/library-takes"
+import { quickfireDesk } from "@/lib/quickfire"
 import { phoneVoiceNote, reflectionsLeaving } from "@/lib/reflection-voice"
 import { rustRoundsDesk, rustWeekDesk } from "@/lib/rust-rounds"
 import { phoneSceneVoice, sceneNotes } from "@/lib/scene-voice"
@@ -164,6 +165,14 @@ const DESKS: ReadonlyArray<{
     key: "hunch-takes",
     db: "hunch-takes",
     many: 38,
+  },
+  {
+    of: "quickfire",
+    desk: quickfireDesk,
+    rows: () => quickfireDesk.phone().takes.getSnapshot(),
+    key: "quickfire.takes",
+    db: "quickfire-takes",
+    many: 58,
   },
   {
     of: "day",

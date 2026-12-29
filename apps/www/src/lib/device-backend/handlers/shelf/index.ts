@@ -25,7 +25,7 @@ import { one, text } from "@/lib/device-backend/sql"
 import { budgetedAnswer } from "@/lib/device-backend/storage"
 
 export const SHELF_CAP = 20
-const SHELF_BODY_CEILING = 262_144
+export const SHELF_BODY_MAX_BYTES = 262_144
 
 const ACTIVITIES = ["topik", "leetype"]
 
@@ -44,8 +44,8 @@ function isPlainKey(key: string): boolean {
 
 /** The body problem `file_host` reports first, or `null`. */
 function bodyProblem(body: string): string | null {
-  if (new TextEncoder().encode(body).length > SHELF_BODY_CEILING) {
-    return `is over the ${SHELF_BODY_CEILING}-byte ceiling`
+  if (new TextEncoder().encode(body).length > SHELF_BODY_MAX_BYTES) {
+    return `is over the ${SHELF_BODY_MAX_BYTES}-byte ceiling`
   }
   const trimmed = body.replace(/^[ \t\r\n]+/, "")
   if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {

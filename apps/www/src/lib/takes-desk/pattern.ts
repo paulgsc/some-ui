@@ -166,7 +166,15 @@ const takenAt = (take: Take): number => take.takenAt
  * `ONE_TAKE`'s unless a desk says.
  */
 export type DeskShape = Pick<TakePatternOptions, "takes" | "play" | "send"> &
-  Partial<Pick<TakePatternOptions, "letGo" | "waitsFor">>
+  Partial<Pick<TakePatternOptions, "letGo" | "waitsFor">> & {
+    /**
+     * Whether a take on this line still lands where it belongs written at any
+     * later time; every line's does unless a desk says. One that doesn't is
+     * lost as storage refuses it, never held (`HOLDS`, voice-capture's
+     * `held-takes`).
+     */
+    readonly mayComeLate?: (line: string) => boolean
+  }
 
 /** The pattern options a desk records under: its shape, and its cap on a take. */
 export function deskPatternOptions(
@@ -360,7 +368,13 @@ export function createPatternTakes(
           ports.takes.add(item, supersedes)
           publish()
         }
-        shelveTake(ports, id, take, entry, list, done)
+        shelveTake(ports, id, take, entry, list, (result) => {
+          done(
+            result.outcome === "kept" || shape.mayComeLate?.(answers) !== false
+              ? result
+              : { outcome: result.outcome }
+          )
+        })
       },
       setAside: (id, done) => {
         const stored = setAside(id)

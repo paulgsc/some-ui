@@ -64,6 +64,7 @@ import { interviewCounts } from "./interview"
 import { jobsFiles } from "./jobs"
 import type { Pairing } from "./model"
 import { notesOf, notesToSend } from "./notes"
+import { quickfireCounts } from "./quickfire"
 import { heldNow } from "./rust-kept"
 import { spansCounts } from "./rust-spans"
 import type { Sent } from "./sent"
@@ -138,6 +139,7 @@ const COUNTS: Readonly<
     ...(videosKnown() ? {} : { partly: true }),
   }),
   appEvents: ({ pairing }) => appEventsCounts(pairing),
+  quickfirePicks: ({ pairing }) => quickfireCounts(pairing),
   rustRounds: () => roundsCounts(phoneRounds().held()),
   workSpans: ({ storage, pairing }) =>
     workSpans(storage).list() === null ? UNREAD : spansCounts(storage, pairing),

@@ -94,6 +94,10 @@ export const ACCOUNT_ERASES = {
       text: "The same for each week of mock interview's essay: its video home made from your takes, its YouTube links, and the note of each one that went.",
     },
     {
+      label: "Quickfire's picks",
+      text: "Every pick you made on a card and your phone sent home, the ones you changed included, with when you made it.",
+    },
+    {
       label: "Cards essays withdrawn for your takes",
       text: "Which cards essays' videos went from home for good because a recording one of their spoken cards played was deleted or let go, and which recording it was.",
     },

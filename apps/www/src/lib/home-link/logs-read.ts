@@ -13,6 +13,8 @@
  * `./round-log-copy`'s, `./round-played-copy`'s, `./reflections-copy`'s,
  * `./session-notes-copy`'s and `./soundbite-notes`'s.
  */
+import { recordPath } from "@/lib/quickfire/home"
+
 import { homeLink } from "./index"
 import type { Asked } from "./while-busy"
 import { asked } from "./while-busy"
@@ -57,6 +59,12 @@ export const askRoundPlayed = (): Promise<Asked> =>
 export const askRoundSitting = (id: string): Promise<Asked> =>
   asked(() =>
     homeLink().keep((send) => send("GET", sittingPath(id)), ON_ITS_OWN)
+  )
+
+/** Asks home once for a Quickfire set's record; never rejects. */
+export const askQuickfireRecord = (set: string): Promise<Asked> =>
+  asked(() =>
+    homeLink().keep((send) => send("GET", recordPath(set)), ON_ITS_OWN)
   )
 
 /** Asks home once for the written reflections it keeps, newest first; never rejects. */

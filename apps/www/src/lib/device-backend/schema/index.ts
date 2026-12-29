@@ -4,11 +4,13 @@
  * included), so a row here is one `file_host` could take verbatim. Each table
  * names its source migration and anything left out.
  *
- * Four tables are the device's own: `device_leetype_session_file` (migration
+ * Five tables are the device's own: `device_leetype_session_file` (migration
  * 4), the LeetType session files picked from storage, which no server serves
  * (`content-store`); `device_shelf_copy` (10), Korean's shelf as home holds it
  * (`shelf-cache`); `device_session_left` (11), which study sessions left the
- * phone once home held them (`sessions-left`); and
+ * phone, once home held them or let go by hand (`sessions-left`);
+ * `device_shelf_removed` (12), what was removed from that shelf by hand and
+ * waits for home (`shelf-removed`); and
  * `device_home_answer` (6), the `ETag` the sync from home last read at each
  * address (`home-sync`). Migration 7 drops the phone's copy of home's
  * Leetype rounds (`leetype_round` and the tables beside it, from 1 and 2),
@@ -206,8 +208,9 @@ const MIGRATIONS: ReadonlyArray<string> = [
       PRIMARY KEY (pairing, key)
   );
   `,
-  // 11 - device only: which study sessions left the phone on their own once
-  // home held them (`sessions-left`, #4363), written with the delete of each.
+  // 11 - device only: which study sessions left the phone, on their own once
+  // home held them or let go by hand (`sessions-left`, #4363, #4506), written
+  // with the delete of each.
   `
   CREATE TABLE IF NOT EXISTS device_session_left (
       id         TEXT PRIMARY KEY,
@@ -219,6 +222,18 @@ const MIGRATIONS: ReadonlyArray<string> = [
       scope      TEXT,
       listed     INTEGER NOT NULL CHECK (listed IN (0, 1)),
       let_go     INTEGER NOT NULL DEFAULT 0 CHECK (let_go IN (0, 1))
+  );
+  `,
+  // 12 - device only: what was removed from Korean's shelf by hand and waits
+  // for home (`shelf-removed`, #4522), written with the delete of each item.
+  `
+  CREATE TABLE IF NOT EXISTS device_shelf_removed (
+      pairing      TEXT NOT NULL,
+      key          TEXT NOT NULL,
+      content_hash TEXT NOT NULL,
+      seen_at      TEXT,
+      asked_at     TEXT,
+      PRIMARY KEY (pairing, key, content_hash)
   );
   `,
 ]
