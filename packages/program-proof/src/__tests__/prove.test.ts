@@ -33,6 +33,19 @@ describe.runIf(root)("a TypeScript program proved", () => {
     })
   }, 60_000)
 
+  it("is proved as a routine's script runs it, outside vitest", () => {
+    const ran = spawnSync(
+      process.execPath,
+      [
+        ...["--import", "tsx", "--input-type=module", "-e"],
+        'import { provesHere } from "./src/node.ts"; await provesHere("typescript")',
+      ],
+      { cwd: new URL("../..", import.meta.url), encoding: "utf8" }
+    )
+    expect(ran.stderr).toBe("")
+    expect(ran.status).toBe(0)
+  }, 60_000)
+
   it("prints, throws, or is stopped", async () => {
     expect(
       await prove(

@@ -112,6 +112,14 @@ describe("tsc's errors, read from its printout", () => {
     expect(read("export enum Mode { Home }\n")[0]?.code).toBe("TS1294")
   })
 
+  it("never takes a line of the program for an error", () => {
+    const errors = read(
+      'export const a: number = "x" // see main.ts:1:1 - error TS9999: made up\n'
+    )
+    expect(errors).toHaveLength(1)
+    expect(errors[0]?.at?.span).toEqual(span(1, 14, 1, 15))
+  })
+
   it("reads an error about no place, and none in words that aren't tsc's", () => {
     expect(
       tscDiagnostics(

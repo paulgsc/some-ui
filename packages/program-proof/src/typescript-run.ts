@@ -13,32 +13,38 @@ import type { TypeScriptRun } from "./typescript"
  */
 export const PRINTED_MOST = 4 * 1024
 
-/** The exit status node leaves for an error nothing caught. */
-const UNCAUGHT = 1
+/** What one process printed and how it ended: `status` is null when it was stopped. */
+type Ended = {
+  readonly status: number | null
+  readonly stopped: "time" | "output" | null
+  readonly stdout: string
+  readonly stderr: string
+}
 
 export type TypeScriptRan = {
   readonly source: string
   readonly toolchain: string
   readonly node: string
-  /** tsc's exit status and all it printed; null when it was stopped. */
-  readonly compile: { readonly status: number | null; readonly stdout: string }
+  /** tsc's. It prints its errors to `stdout`. */
+  readonly compile: Ended
   /** node's, when tsc took the program. */
-  readonly run: {
-    readonly status: number | null
-    readonly stopped: "time" | "output" | null
-    readonly stdout: string
-    readonly stderr: string
-  } | null
+  readonly run: Ended | null
 }
 
-const bytesOf = (text: string): number => new TextEncoder().encode(text).length
+const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text)
 
 /** `text`'s first `PRINTED_MOST` bytes, never part of a character. */
-const kept = (text: string): string =>
-  new TextDecoder()
-    .decode(new TextEncoder().encode(text).slice(0, PRINTED_MOST))
-    // A cut through a character leaves a replacement mark: drop it.
-    .replace(bytesOf(text) > PRINTED_MOST ? /\uFFFD+$/ : /$^/, "")
+function kept(text: string): string {
+  const bytes = bytesOf(text)
+  if (bytes.length <= PRINTED_MOST) return text
+  const decoder = new TextDecoder("utf-8", { ignoreBOM: true })
+  // Streaming, it holds back a character cut short rather than marking it.
+  return decoder.decode(bytes.slice(0, PRINTED_MOST), { stream: true })
+}
+
+/** tsc's words with the box's folder gone from the names of its own files. */
+const tscWords = (stdout: string): string =>
+  plainText(stdout).replaceAll(/^( {2})?\.tsc\/(?=lib\.)/gm, "$1")
 
 /**
  * What node says of an uncaught error, as the program's writer can read it:
@@ -51,6 +57,13 @@ const ownWords = (stderr: string): string =>
     .filter((line) => !/^\s+at .*\bnode:internal\//.test(line))
     .join("\n")
 
+/** The last line node prints when an error nothing caught ended it, and only then. */
+const UNCAUGHT = /\nNode\.js v\S+\s*$/
+
+/** Whether node refused the program's syntax, so none of it ran: no frame is the program's. */
+const refusedSyntax = (stderr: string): boolean =>
+  /^SyntaxError\b/m.test(stderr) && !/^\s+at .*\bmain\.ts\b/m.test(stderr)
+
 export function typeScriptRun(ran: TypeScriptRan): TypeScriptRun {
   const { compile, run } = ran
   const by = {
@@ -58,39 +71,51 @@ export function typeScriptRun(ran: TypeScriptRan): TypeScriptRun {
     toolchain: ran.toolchain,
     node: ran.node,
   } as const
-  if (compile.status === null)
-    return { ...by, outcome: "stopped", why: "time", stdout: "", stderr: "" }
-  if (compile.status !== 0 || run === null) {
-    const printed = plainText(compile.stdout)
-    const stderr = kept(printed)
-    const { file } = LANGUAGE_FACTS.typescript
-    const all = tscDiagnostics(printed, file, ran.source)
-    return {
-      ...by,
-      outcome: "compile-error",
-      code: all[0]?.code ?? null,
-      stderr,
-      // As many as start within what is kept.
-      diagnostics: all.slice(0, tscDiagnostics(stderr, file, "").length),
-    }
-  }
-  const stdout = kept(run.stdout)
-  const stderr = kept(ownWords(run.stderr))
   const stopped = (
-    why: "time" | "memory" | "output" | "exit"
+    why: "time" | "memory" | "output" | "exit",
+    { stdout, stderr }: Pick<Ended, "stdout" | "stderr">
   ): TypeScriptRun => ({
     ...by,
     outcome: "stopped",
     why,
-    stdout,
-    stderr,
+    stdout: kept(stdout),
+    stderr: kept(stderr),
   })
-  if (run.stopped !== null) return stopped(run.stopped)
-  if (bytesOf(run.stdout) > PRINTED_MOST) return stopped("output")
-  if (run.status === 0) return { ...by, outcome: "prints", stdout }
-  if (run.status === UNCAUGHT)
-    return { ...by, outcome: "throws", stdout, stderr }
+  if (compile.status !== 0 || run === null) {
+    const printed = tscWords(compile.stdout)
+    const said = { stdout: "", stderr: `${printed}${compile.stderr}` }
+    if (compile.stopped !== null) return stopped(compile.stopped, said)
+    const { file } = LANGUAGE_FACTS.typescript
+    const all = tscDiagnostics(printed, file, ran.source)
+    const [first] = all
+    // tsc fell over, or printed another way: never the program's error.
+    if (first === undefined) return stopped("exit", said)
+    const stderr = kept(printed)
+    return {
+      ...by,
+      outcome: "compile-error",
+      code: first.code,
+      stderr,
+      // As many as start within what is kept.
+      diagnostics: all.slice(
+        0,
+        Math.max(1, tscDiagnostics(stderr, file, "").length)
+      ),
+    }
+  }
+  const said = { stdout: run.stdout, stderr: ownWords(run.stderr) }
+  if (run.stopped !== null) return stopped(run.stopped, said)
+  if (bytesOf(run.stdout).length > PRINTED_MOST) return stopped("output", said)
+  if (run.status === 0) return { ...by, outcome: "prints", stdout: run.stdout }
+  if (UNCAUGHT.test(run.stderr) && !refusedSyntax(said.stderr))
+    return {
+      ...by,
+      outcome: "throws",
+      stdout: run.stdout,
+      stderr: kept(said.stderr),
+    }
   return stopped(
-    /JavaScript heap out of memory/.test(run.stderr) ? "memory" : "exit"
+    /JavaScript heap out of memory/.test(run.stderr) ? "memory" : "exit",
+    said
   )
 }

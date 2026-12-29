@@ -27,7 +27,8 @@
   },
   "devDependencies": {
     "@some-ui/tsconfig": "workspace:*",
-    "@some-ui/vite-config": "workspace:*"
+    "@some-ui/vite-config": "workspace:*",
+    "tsx": "^4.22.4"
   },
   "scripts": {
     "clean": "rm -rf .turbo node_modules",

@@ -58,21 +58,22 @@ const ran = {
  *
  * - `compile-error`: tsc refused it, so it was not run; `stderr` is what tsc
  *   printed (its first `PRINTED_MOST` bytes), `code` the first error's, and
- *   `diagnostics` each error that starts within it, or none when they
- *   couldn't be read out of it.
+ *   `diagnostics` each error that starts within it.
  * - `prints`: tsc took it, and it ended by itself; `stdout` is what it printed.
  * - `throws`: tsc took it, and an error nothing caught ended it; `stderr`
  *   holds that error.
  * - `stopped`: its time, its memory or too much output ended it, or it ended
- *   some other way (`exit`).
+ *   some other way (`exit`): an exit of its own, a tsc that ended with no
+ *   error it could name, or syntax this node can't run. It says nothing of
+ *   whether the program is right, so no `expect` matches it.
  */
 export const TypeScriptRunSchema = z.discriminatedUnion("outcome", [
   z.strictObject({
     ...ran,
     outcome: z.literal("compile-error"),
-    code: TscCodeSchema.nullable(),
+    code: TscCodeSchema,
     stderr: z.string(),
-    diagnostics: z.array(TscDiagnosticSchema),
+    diagnostics: z.array(TscDiagnosticSchema).min(1),
   }),
   z.strictObject({
     ...ran,
@@ -98,7 +99,9 @@ export type TypeScriptRun = z.infer<typeof TypeScriptRunSchema>
 /**
  * How tsc is run on a program, after the file: the rules this repository's
  * own packages are compiled under (`packages/tsconfig/base.json`), as a
- * module on its own, and no syntax node can't run by erasing the types.
+ * module on its own, refusing the TypeScript syntax that erasing the types
+ * leaves nothing of to run (`enum`). It takes newer JavaScript than the node
+ * at hand may run (`using`, decorators): such a program is `stopped`.
  */
 export const TSC_FLAGS = [
   "--noEmit",

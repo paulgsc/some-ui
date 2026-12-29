@@ -27,7 +27,8 @@ const COLOUR = /\u001B\[[0-9;]*m/g
 export const plainText = (printed: string): string =>
   printed.replaceAll(COLOUR, "")
 
-const ERROR = /^(?:(\S.*?):(\d+):(\d+) - )?error (TS\d{4,5}): (.*)$/
+// A frame's row starts with its line's number, and may hold any text after it.
+const ERROR = /^(?!\d+ )(?:(\S.*?):(\d+):(\d+) - )?error (TS\d{4,5}): (.*)$/
 const RELATED = /^ {2}(\S.*?):(\d+):(\d+) - (.*)$/
 const NUMBERED = /^( *)(\d+)(?: |$)/
 

@@ -7,8 +7,8 @@
  * proved: `NothingRun`, never a run that blames the program.
  */
 import { cp, writeFile } from "node:fs/promises"
+import { createRequire } from "node:module"
 import { dirname, join } from "node:path"
-import { fileURLToPath } from "node:url"
 
 import type { Apart } from "./apart"
 import { apart, NothingRun } from "./apart"
@@ -84,11 +84,14 @@ const TSC_HOME = ".tsc"
  * beside it, for this machine.
  */
 function tscFolder(): string {
-  const own = import.meta.resolve("typescript/package.json")
+  // From `typescript` itself, the one package pnpm links the binary's to.
+  const typescript = createRequire(import.meta.url).resolve(
+    "typescript/package.json"
+  )
   const name = `@typescript/typescript-${process.platform}-${process.arch}`
   try {
     return join(
-      dirname(fileURLToPath(import.meta.resolve(`${name}/package.json`, own))),
+      dirname(createRequire(typescript).resolve(`${name}/package.json`)),
       "lib"
     )
   } catch {
@@ -153,6 +156,7 @@ export async function provesHere(language: Language): Promise<void> {
   if (run.outcome !== "prints")
     throw new NothingRun([
       `nothing was run: ${LANGUAGE_FACTS[language].compiler} can't compile and run a program here`,
+      "compileStderr" in run ? run.compileStderr.trim() : "",
       "stderr" in run ? run.stderr.trim() : "",
     ])
 }

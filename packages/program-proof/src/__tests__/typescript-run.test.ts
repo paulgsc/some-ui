@@ -7,17 +7,18 @@ import type { TypeScriptRan } from "@program-proof/typescript-run"
 import { PRINTED_MOST, typeScriptRun } from "@program-proof/typescript-run"
 import { describe, expect, it } from "vitest"
 
-const TOOK = { status: 0, stdout: "" }
+const ENDED = { status: 0, stopped: null, stdout: "", stderr: "" } as const
+const NODE = "\nNode.js v22.24.0\n"
 const ran = (
   run: Partial<NonNullable<TypeScriptRan["run"]>> | null,
-  compile: TypeScriptRan["compile"] = TOOK
+  compile: Partial<TypeScriptRan["compile"]> = {}
 ): ReturnType<typeof typeScriptRun> =>
   typeScriptRun({
     source: "f(1)\n",
     toolchain: "7.0.2",
     node: "22.24.0",
-    compile,
-    run: run && { status: 0, stopped: null, stdout: "", stderr: "", ...run },
+    compile: { ...ENDED, ...compile },
+    run: run && { ...ENDED, ...run },
   })
 
 describe("typeScriptRun", () => {
@@ -29,18 +30,58 @@ describe("typeScriptRun", () => {
       outcome: "prints",
       stdout: "hi\n",
     })
-    expect(ran({ status: 1 }).outcome).toBe("throws")
+    expect(ran({ stdout: "\uFEFFhi" })).toMatchObject({ stdout: "\uFEFFhi" })
+    expect(ran({ status: 1, stderr: `Error: x${NODE}` }).outcome).toBe("throws")
     for (const [run, why] of [
       [{ status: null, stopped: "time" }, "time"],
       [{ status: null, stopped: "output" }, "output"],
       [{ stdout: "x".repeat(PRINTED_MOST + 1) }, "output"],
       [{ status: 134, stderr: "JavaScript heap out of memory" }, "memory"],
       [{ status: 13 }, "exit"],
+      // An exit of its own, and syntax node never got to run.
+      [{ status: 1, stderr: "said by the program" }, "exit"],
+      [
+        {
+          status: 1,
+          stderr: `main.ts:1\nSyntaxError: Unexpected identifier 'r'\n    at compileSourceTextModule (node:internal/modules/esm/utils:344:16)\n${NODE}`,
+        },
+        "exit",
+      ],
     ] as const)
       expect(ran(run)).toMatchObject({ outcome: "stopped", why })
-    expect(ran(null, { status: null, stdout: "" })).toMatchObject({
+    // A SyntaxError the program threw as it ran is its own.
+    expect(
+      ran({
+        status: 1,
+        stderr: `SyntaxError: Unexpected end of JSON input\n    at JSON.parse (<anonymous>)\n    at file:///tmp/work/main.ts:1:6${NODE}`,
+      }).outcome
+    ).toBe("throws")
+  })
+
+  it("never blames the program for a tsc that fell over", () => {
+    for (const why of ["time", "output"] as const)
+      expect(ran(null, { status: null, stopped: why })).toMatchObject({
+        outcome: "stopped",
+        why,
+      })
+    expect(
+      ran(null, { status: 2, stderr: "fatal error: out of memory" })
+    ).toMatchObject({
       outcome: "stopped",
-      why: "time",
+      why: "exit",
+      stderr: "fatal error: out of memory",
+    })
+  })
+
+  it("names tsc's own files without the box's folder", () => {
+    const run = ran(null, {
+      status: 1,
+      stdout:
+        "main.ts:1:1 - error TS2554: Expected 1.\n\n1 f(1)\n  ~\n\n  .tsc/lib.es5.d.ts:9:3 - Here.\n    9   at\n        ~~\n",
+    })
+    expect(run).toMatchObject({
+      diagnostics: [{ related: [{ at: { file: "lib.es5.d.ts" } }] }],
+      stderr: expect.not.stringContaining(".tsc"),
     })
   })
 
@@ -49,10 +90,11 @@ describe("typeScriptRun", () => {
       ran({
         status: 1,
         stderr:
-          "file:///tmp/work/main.ts:2\nError: boom\n    at f (file:///tmp/work/main.ts:2:32)\n    at ModuleJob.run (node:internal/modules/esm/module_job:271:25)\n    at async node:internal/main/run_main_module:36:49\n",
+          "file:///tmp/work/main.ts:2\nError: boom\n    at f (file:///tmp/work/main.ts:2:32)\n    at ModuleJob.run (node:internal/modules/esm/module_job:271:25)\n    at async node:internal/main/run_main_module:36:49\n\nNode.js v22.24.0\n",
       })
     ).toMatchObject({
-      stderr: "main.ts:2\nError: boom\n    at f (main.ts:2:32)\n",
+      stderr:
+        "main.ts:2\nError: boom\n    at f (main.ts:2:32)\n\nNode.js v22.24.0\n",
     })
   })
 
@@ -92,8 +134,9 @@ describe("expectMatches, over both languages", () => {
     const prints = { outcome: "prints", stdout: "hi" } as const
     expect(expectMatches(prints, ran({ stdout: "hi\n" }))).toBe(true)
     expect(expectMatches(prints, ran({ stdout: "ho\n" }))).toBe(false)
-    expect(expectMatches({ outcome: "throws" }, ran({ status: 1 }))).toBe(true)
-    expect(expectMatches({ outcome: "panics" }, ran({ status: 1 }))).toBe(false)
+    const threw = ran({ status: 1, stderr: `Error: x${NODE}` })
+    expect(expectMatches({ outcome: "throws" }, threw)).toBe(true)
+    expect(expectMatches({ outcome: "panics" }, threw)).toBe(false)
     expect(expectMatches(prints, ran({ status: 13 }))).toBe(false)
   })
 
