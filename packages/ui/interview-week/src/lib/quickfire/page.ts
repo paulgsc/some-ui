@@ -37,8 +37,23 @@ function sentencesOf(text: string): Array<string> {
   return out
 }
 
-/** What a page holds and a reader never sees. */
-const UNSEEN = new Set(["script", "style", "template", "noscript"])
+/** The elements whose text a browser never draws as the page's (QP1), what stands in for a picture or a player included. */
+export const UNSEEN: ReadonlySet<string> = new Set([
+  "audio",
+  "canvas",
+  "datalist",
+  "iframe",
+  "noembed",
+  "noframes",
+  "noscript",
+  "object",
+  "script",
+  "style",
+  "svg",
+  "template",
+  "title",
+  "video",
+])
 
 type Node = DefaultTreeAdapterTypes.Node
 
