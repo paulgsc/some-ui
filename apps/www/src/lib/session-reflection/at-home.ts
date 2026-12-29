@@ -11,6 +11,9 @@
  */
 import { isRecord } from "@some-ui/core-utils"
 
+import type { SessionMatch } from "@/lib/session-match"
+import { withMatch } from "@/lib/session-match"
+
 import type { Answers, AnswerSet, Reflection } from "./policy"
 import { cleanAnswers, parseReflection } from "./policy"
 
@@ -97,28 +100,47 @@ function homeSet(value: unknown): AnswerSet | null {
   }
 }
 
-/**
- * The set home holds of each session's answers, by each id the session goes
- * by, there or by `own`, this phone's sets: the last it wrote, where it is
- * under two.
- */
+type SessionNamed = SessionMatch & Pick<Reflection, "sessionId">
+
+/** A session's answers by each id it goes by, as home and this phone name it. */
+export type SetsAtHome = {
+  /** The set home holds, by each id its session goes by: the last it wrote, where it is under two. */
+  readonly latest: ReadonlyMap<string, AnswerSet>
+  /** Every id the session `sessionId` goes by, itself first. */
+  readonly idsOf: (sessionId: string) => ReadonlyArray<string>
+  /** What tells home that session, as every set of it says. */
+  readonly matchOf: (sessionId: string) => SessionMatch
+}
+
+/** `held`, home's sets, and the names they and `own`, this phone's, give each session. */
 export function setsAtHome(
   held: ReadonlyArray<AnswersAtHome>,
   own: ReadonlyArray<SessionNamed>
-): ReadonlyMap<string, AnswerSet> {
+): SetsAtHome {
   const oldestFirst = [...held]
     .sort((a, b) => a.writtenAt - b.writtenAt)
     .map(({ note }) => homeSet(note))
     .filter((set) => set !== null)
-  const aliases = aliasesOf([...oldestFirst, ...own])
+  const named: ReadonlyArray<SessionNamed> = [...own, ...oldestFirst]
+  const aliases = aliasesOf(named)
+  const idsOf = (sessionId: string): ReadonlyArray<string> => [
+    ...new Set([sessionId, ...(aliases.get(sessionId) ?? [])]),
+  ]
   const latest = new Map<string, AnswerSet>()
   for (const set of oldestFirst)
-    for (const sessionId of aliases.get(set.sessionId) ?? [])
+    for (const sessionId of idsOf(set.sessionId))
       latest.set(sessionId, { ...set, sessionId })
-  return latest
+  return {
+    latest,
+    idsOf,
+    matchOf: (sessionId): SessionMatch => {
+      const ids = new Set(idsOf(sessionId))
+      return named
+        .filter((set) => ids.has(set.sessionId))
+        .reduce<SessionMatch>((match, set) => withMatch(match, set), {})
+    },
+  }
 }
-
-type SessionNamed = Pick<Reflection, "sessionId" | "homeSessionIds">
 
 /** Every id each session goes by, itself among them, by each: two of `named` that share one are one session's. */
 function aliasesOf(
@@ -126,33 +148,32 @@ function aliasesOf(
 ): ReadonlyMap<string, ReadonlySet<string>> {
   const by = new Map<string, Set<string>>()
   for (const { sessionId, homeSessionIds = [] } of named) {
-    const ids = idsOf({ sessionId, homeSessionIds })
-    const all = new Set(ids.flatMap((id) => [id, ...(by.get(id) ?? [])]))
+    const all = new Set(
+      [sessionId, ...homeSessionIds].flatMap((id) => [
+        id,
+        ...(by.get(id) ?? []),
+      ])
+    )
     for (const id of all) by.set(id, all)
   }
   return by
 }
 
-/** Every id the session of `set`, this phone's, goes by. */
-export const idsOf = ({
-  sessionId,
-  homeSessionIds = [],
-}: SessionNamed): ReadonlyArray<string> => [sessionId, ...homeSessionIds]
-
 /**
- * `kept`, each set of answers under its session's other ids too, beside the
- * one it is kept by, so it shows whichever the session is opened by; `kept`
- * itself where none has another.
+ * `kept`, each set of answers under its session's other ids too (`idsOf`),
+ * beside the one it is kept by, so it shows whichever the session is opened
+ * by; `kept` itself where none has another.
  */
 export function underEachId(
-  kept: ReadonlyArray<Reflection>
+  kept: ReadonlyArray<Reflection>,
+  idsOf: SetsAtHome["idsOf"]
 ): ReadonlyArray<Reflection> {
   const taken = new Set(
     kept.flatMap((r) => (r.body.kind === "answers" ? [r.sessionId] : []))
   )
   const more = kept.flatMap((r) =>
     r.body.kind === "answers"
-      ? [...new Set(idsOf(r))]
+      ? idsOf(r.sessionId)
           .filter((id) => !taken.has(id))
           .map((sessionId) => ({ ...r, sessionId }))
       : []
