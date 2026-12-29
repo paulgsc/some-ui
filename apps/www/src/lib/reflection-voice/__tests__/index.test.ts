@@ -71,6 +71,17 @@ describe("letGoReflections", () => {
   })
 })
 
+/** Nothing read from home of the other phones. */
+const NONE_AT_HOME: Parameters<typeof reflections.fromHome>[0] = {
+  held: () => [],
+  answers: () => [],
+  heldAnswers: () => () => false,
+  subscribe: () => () => undefined,
+  watch: () => () => undefined,
+  sweep: () => true,
+  mayHoldAnswers: () => true,
+}
+
 /** This phone's storage takes no write until mocks are restored. */
 function refuseWrites(): void {
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
@@ -209,6 +220,7 @@ describe("a spoken reflection said just before the app is killed, or on a full p
   })
   afterEach(() => {
     stop()
+    reflections.fromHome(NONE_AT_HOME)
     vi.useRealTimers()
     vi.restoreAllMocks()
   })
@@ -334,10 +346,34 @@ describe("a spoken reflection said just before the app is killed, or on a full p
     }
   )
 
-  it.each([0, 60, 100, 140])(
-    "beside it, answers taken back are noted for home, in the room they leave, with %i characters free (C2928)",
-    async (spare) => {
+  it.each(
+    [0, 1, 2].flatMap((ids) =>
+      [0, 20, 40, 60, 80, 100, 140].map((spare) => [spare, ids] as const)
+    )
+  )(
+    "beside it, answers taken back are noted for home, in the room they leave, with %i characters free, home's copy naming %i more ids (C2928)",
+    async (spare, ids) => {
       giveAnswers("s1", { worthwhile: "yes" }, null)
+      if (ids > 0)
+        reflections.fromHome({
+          ...NONE_AT_HOME,
+          answers: () => [
+            {
+              note: {
+                id: "theirs",
+                sessionId: "s1",
+                createdAt: "2026-10-01T09:00:00.000Z",
+                atMs: null,
+                answers: { worthwhile: "no" },
+                sessionCreatedAt: "2026-10-01T09:00:00.000Z",
+                homeSessionIds: Array.from({ length: ids }, () =>
+                  crypto.randomUUID()
+                ),
+              },
+              writtenAt: 1,
+            },
+          ],
+        })
       fillStorage(spare)
       const id = await say()
       // Before the spoken one's line takes that room.

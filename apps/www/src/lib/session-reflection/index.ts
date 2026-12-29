@@ -32,8 +32,14 @@ import { boundedList } from "@/lib/bounded-list"
 import type { SessionMatch } from "@/lib/session-match"
 import { withMatch } from "@/lib/session-match"
 
-import type { ReflectionsAtHome } from "./at-home"
-import { besideKept } from "./at-home"
+import type { AnswersOwed, ReflectionsAtHome, SetsAtHome } from "./at-home"
+import {
+  besideKept,
+  givingOf,
+  setsAtHome,
+  underEachId,
+  withHomes,
+} from "./at-home"
 import type { Answers, AnswerSet, Reflection } from "./policy"
 import {
   admit,
@@ -81,6 +87,8 @@ const LET_GO_KEY = "some-ui:reflections-let-go"
  * would move the whole list aside for it.
  */
 const OWED_KEY = "some-ui:answers-owed"
+/** The sets of answers let go on this phone, which home still holds as they stood: never the answers. */
+const ANSWERS_LET_GO_KEY = "some-ui:answers-let-go"
 /** Shared marks are only a note on a card, so old ones may fall off. */
 export const SHARED_LIMIT = 50
 /**
@@ -93,22 +101,26 @@ export const SHARED_LIMIT = 50
  */
 export const LET_GO_KEPT = 1000
 
+/**
+ * How many sets of answers let go this phone remembers, by when each was
+ * given: far more than its copy of home's has room for (`COPIES.sessionNotes`
+ * in `lib/home-link/copy-keys`), so one forgotten is one the copy lacks.
+ */
+const ANSWERS_LET_GO_KEPT = 1000
+
 type LetGo = { id: string; createdAt: string }
 
-/**
- * A session's set of answers as home is still to hear of it: as it was when
- * let go, or, with no `answers`, all taken back at `createdAt`.
- */
-export type AnswersOwed = Omit<Reflection, "body"> & {
-  readonly answers?: Answers
-}
+export type { AnswersOwed } from "./at-home"
 
 type SharedMark = { sessionId: string; sharedAt: string }
 
 export type ReflectionsSnapshot = {
   /** This phone's own. */
   kept: ReadonlyArray<Reflection>
-  /** Every one there is to read here: this phone's own, then home's beside them. */
+  /**
+   * Every one there is to read here: this phone's own, but a session's answers
+   * as home has them, then home's written ones beside them.
+   */
   read: ReadonlyArray<Reflection>
   shared: ReadonlyArray<SharedMark>
   /** The ids of the written ones let go here, which home may still hold. */
@@ -147,7 +159,10 @@ export const unreadReflections: UnreadRows<Reflection> = {
   fromCopy: ({ body }) => body.kind === "text",
   gone: () => {
     const ids = new Set(letGoOnes.read().map(({ id }) => id))
-    return ({ id }) => ids.has(id)
+    const sets = new Set(answersLetGo.read().map(givingOf))
+    return (one) =>
+      ids.has(one.id) ||
+      (one.body.kind === "answers" && sets.has(givingOf(one)))
   },
 }
 
@@ -184,16 +199,22 @@ const marks = boundedList(
     typeof Reflect.get(value, "sharedAt") === "string"
 )
 
-const letGoOnes = boundedList(
-  LET_GO_KEY,
-  LET_GO_KEPT,
-  (value): value is LetGo =>
-    typeof value === "object" &&
-    value !== null &&
-    typeof Reflect.get(value, "id") === "string" &&
-    typeof Reflect.get(value, "createdAt") === "string",
-  // As home lists them, so the first to go is the first home leaves out.
-  (a, b) => b.createdAt.localeCompare(a.createdAt) || (a.id < b.id ? -1 : 1)
+const isLetGo = (value: unknown): value is LetGo =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof Reflect.get(value, "id") === "string" &&
+  typeof Reflect.get(value, "createdAt") === "string"
+
+/** As home lists the written ones, so the first to go is the first home leaves out. */
+const newestSaid = (a: LetGo, b: LetGo): number =>
+  b.createdAt.localeCompare(a.createdAt) || (a.id < b.id ? -1 : 1)
+
+const letGoOnes = boundedList(LET_GO_KEY, LET_GO_KEPT, isLetGo, newestSaid)
+const answersLetGo = boundedList(
+  ANSWERS_LET_GO_KEY,
+  ANSWERS_LET_GO_KEPT,
+  isLetGo,
+  newestSaid
 )
 
 const owed = boundedList(
@@ -423,12 +444,68 @@ function followHome(): void {
   if (home === null || listeners.size === 0) return
   // The copy also tells of each change to the link, which moves nothing here.
   let held = home.held()
+  let answers = home.answers()
   stopAtHome = home.subscribe(() => {
-    const now = home.held()
-    if (now === held) return
-    held = now
+    if (home.held() === held && home.answers() === answers) return
+    held = home.held()
+    answers = home.answers()
     changed()
   })
+}
+
+/** What home holds of each session's answers, and the ids each goes by. */
+const homeSetsNow = (own: ReturnType<typeof ownSets>): SetsAtHome =>
+  setsAtHome(atHome?.answers() ?? [], [...own.given, ...own.owed])
+
+/** This phone's word on each session's answers: the set given, or, with none, that they were taken back or let go. */
+function ownSets(kept: ReadonlyArray<Reflection>): {
+  readonly given: ReadonlyArray<Reflection>
+  readonly owed: ReadonlyArray<AnswersOwed>
+} {
+  const given = kept.filter(
+    ({ id, sessionId, body }) =>
+      body.kind === "answers" && answersOf(kept, sessionId)?.id === id
+  )
+  const has = new Set(given.map(({ sessionId }) => sessionId))
+  return {
+    given,
+    owed: owed.read().filter(({ sessionId }) => !has.has(sessionId)),
+  }
+}
+
+/** `kept` with each session's answers as home has them, what waits here over them (`withHomes`). */
+function asAtHome(kept: ReadonlyArray<Reflection>): ReadonlyArray<Reflection> {
+  const own = ownSets(kept)
+  const { latest, idsOf } = homeSetsNow(own)
+  const shown = underEachId(kept, idsOf)
+  if (atHome === null || latest.size === 0) return shown
+  const isHeld = atHome.heldAnswers()
+  const waiting = [...own.given, ...own.owed].filter((set) => !isHeld(set))
+  return withHomes(
+    shown,
+    latest,
+    new Set(waiting.flatMap(({ sessionId }) => idsOf(sessionId))),
+    new Set(answersLetGo.read().map(givingOf))
+  )
+}
+
+/**
+ * The session `session` as this phone keeps its answers, or their being taken
+ * back: by which id, where it goes by more than one, and what tells home it.
+ */
+function keptAs(
+  kept: ReadonlyArray<Reflection>,
+  session: string
+): { readonly sessionId: string; readonly match: SessionMatch } {
+  const own = ownSets(kept)
+  const { idsOf, matchOf } = homeSetsNow(own)
+  const here = new Set(
+    [...own.given, ...own.owed].map(({ sessionId }) => sessionId)
+  )
+  return {
+    sessionId: idsOf(session).find((id) => here.has(id)) ?? session,
+    match: matchOf(session),
+  }
 }
 
 function changed(): void {
@@ -442,7 +519,8 @@ function onStorage(event: StorageEvent): void {
     event.key === REFLECTIONS_KEY ||
     event.key === SHARED_KEY ||
     event.key === OWED_KEY ||
-    event.key === LET_GO_KEY
+    event.key === LET_GO_KEY ||
+    event.key === ANSWERS_LET_GO_KEY
   )
     changed()
 }
@@ -456,25 +534,34 @@ function put(next: ReadonlyArray<Reflection>, id: string): KeepResult {
 }
 
 /**
- * Removes `set`, all its answers taken back at `at`, with that noted for home:
- * before the set goes, where there is room, so an app closed between the two
- * has the set still, or else in the room it leaves, before anything the list
- * lacks takes that. Neither, and the set is put back, unless the phone is
- * full, can't read the notes there, and gave that room to a spoken one.
+ * Removes `set`, all its answers taken back at `at`, with that noted for home,
+ * its session named by `match` too where that fits: before the set goes, where
+ * there is room, so an app closed between the two has the set still, or else in
+ * the room it leaves, before anything the list lacks takes that. Neither, and
+ * the set, if this phone's own, is put back as it was, unless the phone is full,
+ * can't read the notes there, and gave that room to a spoken one.
  */
-function takeBack(set: Reflection, at: string): KeepResult {
-  const { body: _answers, ...said } = set
-  const note = (): boolean =>
+function takeBack(
+  set: Reflection,
+  match: SessionMatch,
+  at: string
+): KeepResult {
+  const { body: _answers, ...bare } = set
+  const note = (said: AnswersOwed): boolean =>
     owed.put(
       { ...said, createdAt: at },
       (other) => other.sessionId === set.sessionId
     ) !== "unwritable"
-  let isNoted = note()
+  const isOwn = list.read().some(({ id }) => id === set.id)
+  const named = withMatch(bare, match)
+  let isNoted = note(named)
   const isGone = list.remove([set.id], () => {
-    isNoted ||= note()
+    // As the set was named, it takes no more room than the set did.
+    isNoted ||= note(named) || note(bare)
   })
   if (!isGone) forgetOwed(new Set([set.sessionId]))
-  else if (!isNoted) list.put(set)
+  // Another phone's, read from home, was never in the list (NRB1).
+  else if (!isNoted && isOwn) list.put(set)
   changed()
   return isGone && isNoted ? "kept" : "failed"
 }
@@ -538,9 +625,10 @@ export const reflections = {
       })
       const gone = new Set(letGoOnes.read().map(({ id }) => id))
       const home = besideKept(atHome?.held() ?? [], kept, gone)
+      const here = asAtHome(kept)
       snapshot = {
         kept,
-        read: home.length === 0 ? kept : [...kept, ...home],
+        read: home.length === 0 ? here : [...here, ...home],
         shared: marks.read(),
         letGo: gone,
       }
@@ -556,12 +644,13 @@ export const reflections = {
   /**
    * Answers one question of a session's, or takes that answer back; the last
    * taken back lets the set go, and is kept apart until home hears it
-   * (`answerSets`). Only it changes: the others stay as they are kept now,
-   * whatever the screen shows. Settled once, before they are read:
+   * (`answerSets`). Only it changes: the others stay as they are now, on
+   * this phone or as home last had them from another (NRB1), whatever the
+   * screen shows. Settled once, before they are read:
    * what a second look moved over would be written over.
    */
   answer(
-    sessionId: string,
+    session: string,
     key: keyof Answers,
     answer: string | null,
     atMs: number | null,
@@ -569,19 +658,31 @@ export const reflections = {
   ): KeepResult {
     settle()
     const kept = list.read()
+    const { sessionId, match } = keptAs(kept, session)
     const was = setsOf(kept, sessionId).at(0)
-    const id = was?.id ?? crypto.randomUUID()
+    const last = setsOf(asAtHome(kept), sessionId).at(0)
+    const id = was?.id ?? last?.id ?? crypto.randomUUID()
     const createdAt = now.toISOString()
-    const { [key]: _was, ...others } = was?.body.answers ?? {}
+    const { [key]: _was, ...others } = last?.body.answers ?? {}
     // An earlier build's other set says otherwise, with no room to copy that
     // aside: taken back here, that answer would show in this one's place.
     const [, ...left] = setsOf(kept, sessionId)
     if (answer === null && left.some(({ body }) => key in body.answers))
       return "failed"
     const answers = answer === null ? others : { ...others, [key]: answer }
-    const next = withAnswers(kept, sessionId, answers, { id, createdAt, atMs })
+    const { sessionCreatedAt, homeSessionIds } = match
+    const next = withAnswers(kept, sessionId, answers, {
+      ...(sessionCreatedAt === undefined ? {} : { sessionCreatedAt }),
+      ...(homeSessionIds === undefined ? {} : { homeSessionIds }),
+      id,
+      createdAt,
+      atMs,
+    })
     const has = next.some((r) => r.id === id)
-    if (was !== undefined && !has) return takeBack(was, createdAt)
+    const set = was ?? last
+    // Named as the session is, not as the set that showed: that may be
+    // another phone's, which names none.
+    if (set !== undefined && !has) return takeBack(set, match, createdAt)
     const result = put(next, id)
     // None given, none taken back: home may still have the last to hear of.
     if (has && result === "kept") forgetOwed(new Set([sessionId]))
@@ -606,16 +707,7 @@ export const reflections = {
       snapshot = null
       queueMicrotask(changed)
     }
-    const kept = list.read()
-    const given = kept.filter(
-      ({ id, sessionId, body }) =>
-        body.kind === "answers" && answersOf(kept, sessionId)?.id === id
-    )
-    const has = new Set(given.map(({ sessionId }) => sessionId))
-    return {
-      given,
-      owed: owed.read().filter(({ sessionId }) => !has.has(sessionId)),
-    }
+    return ownSets(list.read())
   },
 
   /**
@@ -659,6 +751,20 @@ export const reflections = {
         ({ sessionId }) => !waiting.has(sessionId)
       ),
       owed: back,
+    }
+  },
+
+  /**
+   * Whether another set stands on home, as last read, in the place of one of
+   * this phone's; one reading, for one look.
+   */
+  passedAtHome(): (
+    set: Pick<Reflection, "id" | "sessionId" | "createdAt">
+  ) => boolean {
+    const { latest } = homeSetsNow(ownSets(list.read()))
+    return (set) => {
+      const theirs = latest.get(set.sessionId)
+      return theirs !== undefined && givingOf(theirs) !== givingOf(set)
     }
   },
 
@@ -738,26 +844,48 @@ export const reflections = {
    * remembered here, and home's copy on this phone lets go of it too: no
    * read brings it back, but one past `LET_GO_KEPT` that home still lists. A
    * set of answers home may hold is noted for it as it stands (`noteLetGo`):
-   * before it goes, where there is room, or else in the room it leaves.
+   * before it goes, where there is room, or else in the room it leaves. One
+   * shown from home stays gone here until it is changed on the other phone.
    */
   letGo(ids: ReadonlyArray<string>): boolean {
-    const gone = new Set(ids)
+    const { read } = reflections.getSnapshot()
     const before = list.read()
+    const named = new Set(ids)
+    const isSet = (r: Reflection): boolean => r.body.kind === "answers"
+    // A session's answers go as they are shown, by whichever id: where they are
+    // home's, given on another phone, home has them as they stood.
+    const sessions = new Set(
+      [...before, ...read]
+        .filter((r) => isSet(r) && named.has(r.id))
+        .map((r) => r.sessionId)
+    )
+    const theirs = read.filter(
+      (r) =>
+        isSet(r) &&
+        sessions.has(r.sessionId) &&
+        !before.some((own) => givingOf(own) === givingOf(r))
+    )
+    const passed = new Set(theirs.map(({ sessionId }) => sessionId))
+    const gone = new Set([
+      ...ids,
+      ...before
+        .filter((r) => isSet(r) && passed.has(r.sessionId))
+        .map(({ id }) => id),
+    ])
+    const own = before.filter((r) => isSet(r) && gone.has(r.id))
     const answered = new Set(
-      before.flatMap((r) =>
-        gone.has(r.id) && r.body.kind === "answers" ? [r.sessionId] : []
-      )
+      own.map((r) => r.sessionId).filter((id) => !passed.has(id))
     )
     forgetOwed(answered)
     // Two of a session a full phone couldn't join yet are noted as one.
     let unnoted = [...answered]
       .map((id) => setsOf(before, id).filter((set) => gone.has(set.id)))
       .filter(([last, ...others]) => !noteLetGo(asOneSet(last, others)))
-    const said = new Map(
-      reflections.getSnapshot().read.map((r) => [r.id, r.createdAt])
-    )
+    const said = new Map(read.map((r) => [r.id, r.createdAt]))
     const spoken = new Set(
-      list.read().flatMap((r) => (r.body.kind === "text" ? [] : [r.id]))
+      [...list.read(), ...theirs].flatMap((r) =>
+        r.body.kind === "text" ? [] : [r.id]
+      )
     )
     // Written once they are removed, which frees the room their ids take; one
     // of home's frees none, so a full phone can refuse it.
@@ -773,6 +901,15 @@ export const reflections = {
       unnoted = unnoted.filter(
         ([last, ...others]) => !noteLetGo(asOneSet(last, others))
       )
+      // Home's copy of one would show here once home has it. Last, since a
+      // full phone does without for its own: home's then shows again (NRB1).
+      const remember = ({ id, createdAt }: Reflection): boolean =>
+        answersLetGo.put(
+          { id, createdAt },
+          (other) => givingOf(other) === givingOf({ id, createdAt })
+        ) !== "unwritable"
+      if (reflections.homeKeepsAnswers()) for (const set of own) remember(set)
+      for (const set of theirs) if (!remember(set)) refused.push(set.id)
     })
     if (!removed) forgetOwed(answered)
     else if (answered.size > 0) {

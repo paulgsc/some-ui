@@ -84,6 +84,8 @@ describe.each(["plain", "phone"] as const)("the %s list (UR1)", (which) => {
     // Shown from home, though this build can't read this phone's own.
     older.fromHome({
       held: () => [line("w", "26")],
+      answers: () => [],
+      heldAnswers: () => (): boolean => false,
       subscribe: () => (): void => undefined,
       watch: () => (): void => undefined,
       sweep: () => true,
@@ -93,6 +95,28 @@ describe.each(["plain", "phone"] as const)("the %s list (UR1)", (which) => {
     older.letGo(["w", "a"])
     upgrade()
     expect(kept(await open(which))).toEqual(["b"])
+  })
+
+  it("never brings back a set of quick answers let go here since, which home's copy of it was", async () => {
+    const answers = { worthwhile: "yes" } as const
+    const set = line("q", "26", { kind: "answers", answers })
+    store([later(set), line("a", "25")])
+    const older = await open(which)
+    older.keep(line("b", "27"))
+    const { body: _answers, ...note } = set
+    older.fromHome({
+      held: () => [],
+      answers: () => [{ note: { ...note, answers }, writtenAt: 1 }],
+      heldAnswers: () => (): boolean => false,
+      subscribe: () => (): void => undefined,
+      watch: () => (): void => undefined,
+      sweep: () => true,
+      mayHoldAnswers: () => true,
+    })
+    expect(older.getSnapshot().read.map(({ id }) => id)).toContain("q")
+    expect(older.letGo(["q"])).toBe(true)
+    upgrade()
+    expect(kept(await open(which))).toEqual(["b", "a"])
   })
 
   it("has a set of quick answers back, joined with those given since", async () => {

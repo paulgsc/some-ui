@@ -20,6 +20,8 @@ const home = vi.hoisted((): { held: Array<unknown> } => ({ held: [] }))
 
 /** As home answers: its newest 1,000, by when each was said. */
 vi.mock("@/lib/home-link/logs-read", () => ({
+  askSessionNotes: (): Promise<Asked> =>
+    Promise.resolve({ kind: "unreachable" }),
   askReflections: (): Promise<Asked> => {
     const at = (r: unknown): string =>
       String(Reflect.get(Object(r), "createdAt"))

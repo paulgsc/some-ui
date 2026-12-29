@@ -6025,6 +6025,19 @@
       "family": "what-is-kept"
     },
     {
+      "store": "phone:session-notes-home-copy",
+      "class": "cache",
+      "growth": "bounded: the stops and one-tap answers home holds from every phone (HOME-STATE HS5, some-ui#4281; lib/home-link/session-notes-copy over lib/home-link/home-copy, localStorage some-ui:session-notes-home-copy), this phone's own among them, each at its newest (GET /session-notes/:kind, asked from where the last read left off); at most 128 KiB of JSON (`COPIES.sessionNotes`), the ones written longest ago let go past it.",
+      "horizon": "grows by what home gives until the byte bound; what it lets go stays on home; gone whole when anything else the phone keeps has no other room",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:answers-let-go",
+      "class": "record",
+      "growth": "bounded: ANSWERS_LET_GO_KEPT = 1,000 of the sets of one-tap answers its person let go on this phone, each its id and when it was given, about 85 bytes, never the answers (`some-ui:answers-let-go`), so home's copy doesn't bring them back here (some-ui#4281). Past them the one given longest ago is forgotten: the copy has no room for that many.",
+      "family": "what-is-kept"
+    },
+    {
       "store": "phone:study-sessions-let-go",
       "class": "record",
       "growth": "bounded: SESSIONS_LET_GO_KEPT = 1,000 of the finished study sessions its person let go on this phone, beside those of the latest let go (at most the finished ones the phone had), each only when it was made, about 15 bytes (`some-ui:study-sessions-let-go`), so home's copy doesn't bring it back here (C2841, C3004). One let go before them is forgotten, and can show again from home.",
