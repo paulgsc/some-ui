@@ -169,8 +169,8 @@ Every card has 1 to 3, and at least one that settles which choice is right:
   of one paragraph); `version` is the one the page
   documents, or for a page with none (MDN) the day it was last modified. Read the page
   with `curl -sL` before you quote it. For `react.dev` and `nextjs.org` add `.md`
-  to the page's address (before any `#`), the copy those sites keep for tools, and quote its words
-  without the markdown's marks; `url` stays the page's own, with no `.md`.
+  to the page's address (before any `#`), the copy those sites keep for tools, and quote its words without the markdown's marks or any
+  `<Tag>`, and never from an example, which the page may keep behind a tab; `url` stays the page's own, with no `.md`.
 
 ### An essay's words
 

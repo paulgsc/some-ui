@@ -860,6 +860,23 @@ describe("the pages a run reads", () => {
     expect(said).not.toContain("doesn't say")
   })
 
+  it("says an address with no page is the card's to correct, asked once", async () => {
+    const { asked, page } = site(() => new Response("", { status: 404 }))
+    const made = await finished(
+      five(docs("Changing a ref doesn't re-render.")),
+      undefined,
+      { proving: { ...PROVING, page } }
+    )
+    expect(made.problems.join("\n")).toContain(
+      "doesn't exist: it answered 404; correct the address"
+    )
+    expect(asked).toHaveLength(1)
+    const busy = await site(() => new Response("", { status: 503 })).page(
+      URL_ONE
+    )
+    expect(busy).toEqual({ ok: false, why: "it answered 503" })
+  })
+
   it("costs one card when a page is nested past reading", async () => {
     const deep = "<div>".repeat(60_000)
     const made = await finished(

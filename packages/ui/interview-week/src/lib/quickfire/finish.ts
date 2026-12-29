@@ -112,7 +112,12 @@ export type Proving = {
         /** Where it was in the end, since a site may send the reader on. */
         readonly at: string
       }
-    | { readonly ok: false; readonly why: string }
+    | {
+        readonly ok: false
+        readonly why: string
+        /** The site answered that it has no such page. */
+        readonly isGone?: true
+      }
   >
 }
 
@@ -171,7 +176,10 @@ async function proved(
     const page = await proving.page(proof.url)
     if (!page.ok)
       return {
-        problem: `${proof.url} can't be read now: ${page.why}. That says nothing of the card, so leave it as it is`,
+        problem:
+          page.isGone === true
+            ? `${proof.url} doesn't exist: ${page.why}; correct the address`
+            : `${proof.url} can't be read now: ${page.why}. That says nothing of the card, so leave it as it is`,
       }
     if (!PROOFS[subject].docs.includes(new URL(page.at).host))
       return {

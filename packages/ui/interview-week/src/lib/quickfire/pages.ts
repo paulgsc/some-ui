@@ -13,6 +13,9 @@ const TRIES = [0, 3_000] as const
 /** How a site marks an answer that is a check for bots: Vercel's and Cloudflare's. */
 const CHECKS = ["x-vercel-mitigated", "cf-mitigated"] as const
 
+/** A site's word that it has no page at an address, which asking again won't change. */
+const GONE: ReadonlySet<number> = new Set([404, 410])
+
 type Page = Awaited<ReturnType<Proving["page"]>>
 
 /** Reads pages through `ask`, each address once, its answer kept for the run. */
@@ -30,7 +33,10 @@ export function pageReader(
           why = "the site answered with a check for bots"
         else if (response.ok)
           return { ok: true, html: await response.text(), at: response.url }
-        else why = `it answered ${response.status}`
+        else {
+          why = `it answered ${response.status}`
+          if (GONE.has(response.status)) return { ok: false, why, isGone: true }
+        }
       } catch (error) {
         const cause = error instanceof Error ? (error.cause ?? error) : error
         why = cause instanceof Error ? cause.message : String(cause)
