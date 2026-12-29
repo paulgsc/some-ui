@@ -509,6 +509,8 @@ describe("the model's words", () => {
     "One is still unanswered.",
     "One remains unanswered.",
     "Two have gone unanswered.",
+    "Come back to the one that went unanswered.",
+    "The one left unanswered is worth a look.",
     "You skipped one.",
     "The second card had no pick.",
     "Two cards were left blank.",
