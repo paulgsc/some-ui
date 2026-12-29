@@ -76,12 +76,13 @@ export type Clones = Readonly<
 >
 
 /**
- * Brings `commit` into a clone that may be shallow. One it holds isn't
- * fetched: that would cut the clone's history short there.
+ * Brings `commit` into a clone that may be behind it or shallow. Never with a
+ * depth: that would make it a new start of the clone's history, and a
+ * checkout behind it could no longer pull.
  */
 function bring(clone: string, commit: string): void {
   if (gitOut(clone, ["cat-file", "-e", `${commit}^{commit}`]) === undefined)
-    gitOut(clone, ["fetch", "-q", "--depth=1", "origin", commit])
+    gitOut(clone, ["fetch", "-q", "origin", commit])
 }
 
 /** A file at a commit, from the run's clones. */

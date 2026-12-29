@@ -25,6 +25,7 @@ import {
 } from "@rust-rounds/lib/monday/sample"
 import { typeScriptTicket } from "@rust-rounds/lib/monday/sample/typescript"
 import { ValuesSchema } from "@rust-rounds/lib/monday/values"
+import { TALLOWBROOK_WEEK_FILE } from "@rust-rounds/lib/sample-week/tallowbrook"
 import { sha256Hex } from "@some-ui/core-utils"
 import { NothingRun } from "@some-ui/program-proof/node"
 import type { Mailbox } from "@some-ui/video-render/node"
@@ -66,18 +67,42 @@ function commit(dir: string, reader: string, image: string): string {
   return git(dir, "rev-parse", "HEAD")
 }
 
+/** some-ui with week-ids as they were (`old`), then as this checkout has them, twice over. */
+const ui = join(SCRATCH, "some-ui")
+/** A clone of it from before all but the first. */
+const uiBehind = join(SCRATCH, "some-ui-behind")
+const uiCommit = (text: string): string => {
+  const folder = join(ui, "packages/ui/rust-rounds/src/lib/formats")
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(folder, "week-id.ts"), text)
+  git(ui, "add", "-A")
+  git(ui, "commit", "-q", "-m", "week ids")
+  return git(ui, "rev-parse", "HEAD")
+}
+
 /** The server's origin, its commits before and with home's half, and a shallow clone of the last. */
 const server = join(SCRATCH, "server")
 const shallow = join(SCRATCH, "shallow")
 let before = ""
 let takes = ""
+/** A server whose release names a render image that draws TypeScript. */
+let draws = ""
 beforeAll(() => {
+  git(SCRATCH, "init", "-q", "-b", "main", ui)
+  const old = uiCommit("export const READINGS_FROM = 1")
+  git(SCRATCH, "clone", "-q", `file://${ui}`, uiBehind)
+  uiCommit("export const READINGS_FROM = 2")
+  const drawn = uiCommit("export const TYPESCRIPT_FROM = 1")
+  uiCommit("export const TYPESCRIPT_FROM = 2")
   git(SCRATCH, "init", "-q", "-b", "main", server)
-  git(server, "config", "uploadpack.allowAnySHA1InWant", "true")
-  const image = `pgathondu/render:${"0".repeat(40)}@sha256:1`
-  before = commit(server, '"rust-week/2"', image)
-  takes = commit(server, '"typescript" => Some(Self::TypeScript),', image)
-  commit(server, '"typescript" => Some(Self::TypeScript), // later', image)
+  for (const origin of [ui, server])
+    git(origin, "config", "uploadpack.allowAnySHA1InWant", "true")
+  const image = (of: string): string => `pgathondu/render:${of}@sha256:1`
+  const half = '"typescript" => Some(Self::TypeScript),'
+  before = commit(server, '"rust-week/2"', image(old))
+  takes = commit(server, half, image(old))
+  draws = commit(server, half, image(drawn))
+  commit(server, `${half} // later`, image(old))
   git(SCRATCH, "clone", "-q", "--depth=1", `file://${server}`, shallow)
 })
 
@@ -177,13 +202,18 @@ describe("whether a run's week may hold TypeScript", () => {
     ).rejects.toThrow("full")
   })
 
-  it("says home's render image is from before, or can't be told", () => {
-    const head = git(server, "rev-parse", "HEAD")
-    const code = {
+  it("says when the release's render image can't draw it, and leaves a checkout behind it able to pull", () => {
+    const at = (head: string): Clones => ({
       server: { clone: server, commit: head },
-      "some-ui": { clone: server, commit: head },
-    }
-    expect(essayWaitsHere(code)).toContain("can't be read here")
+      "some-ui": { clone: uiBehind, commit: "HEAD" },
+    })
+    expect(essayWaitsHere(at(takes))).toMatch(/from before TypeScript$/)
+    expect(essayWaitsHere(at(draws))).toBeNull()
+    git(uiBehind, "pull", "-q", "--ff-only")
+    expect(git(uiBehind, "rev-list", "--count", "HEAD")).toBe("4")
+    expect(
+      essayWaitsHere({ server: { clone: server, commit: draws } })
+    ).toMatch(/can't be read here$/)
     expect(essayWaitsHere({})).toContain("doesn't say")
   })
 })
@@ -191,7 +221,8 @@ describe("whether a run's week may hold TypeScript", () => {
 /** `monday <command>` on the sample, on the Monday that writes 2027-w01. */
 function monday(
   dir: string,
-  command: "prepare" | "finish"
+  command: "prepare" | "finish" | "fold",
+  now = "2027-01-04T18:00:00Z"
 ): { readonly said: string; readonly status: number | null } {
   const { stdout, stderr, status } = spawnSync(
     join(ROOT, "node_modules/.bin/tsx"),
@@ -200,14 +231,16 @@ function monday(
       command,
       "--from",
       dir,
-      ...(command === "prepare"
-        ? [
+      ...(command === "finish"
+        ? []
+        : [
             "--now",
-            "2027-01-04T18:00:00Z",
+            now,
             "--repo",
             `paulgsc/server=${server}`,
-          ]
-        : []),
+            "--repo",
+            `paulgsc/some-ui=${ui}`,
+          ]),
     ],
     { cwd: ROOT, encoding: "utf8" }
   )
@@ -267,5 +300,56 @@ describe("monday, on the week TypeScript starts", { timeout: 120_000 }, () => {
     expect(said).toContain("TypeScript: a ticket at least")
     expect(said).toContain("ITS ESSAY CAN'T BE DRAWN YET")
     expect(nextIn(dir)).toMatchObject({ typescript: true, noTypeScript: null })
+  })
+
+  // No root, no box: nothing can be proved, which is a machine that can't.
+  it.skipIf(root)("writes a week of Rust where it can't be proved", () => {
+    const dir = sampled(takes)
+    expect(monday(dir, "prepare").said).toMatch(
+      /^NO TYPESCRIPT IN 2027-w01: TypeScript can't be proved here: /
+    )
+    expect(nextIn(dir)).toMatchObject({ typescript: false })
+  })
+
+  it("folds no TypeScript into a week home couldn't take, or one from before it", () => {
+    for (const [home, week, opens, sunday, why] of [
+      [before, "2027-w01", "2027-01-04", "2027-01-10", `home runs ${before}`],
+      [
+        takes,
+        "2026-w52",
+        "2026-12-21",
+        "2026-12-27",
+        "TypeScript starts with 2027-w01",
+      ],
+    ] as const) {
+      const dir = run(home)
+      mkdirSync(join(dir, "brief"))
+      const open = {
+        ...TALLOWBROOK_WEEK_FILE,
+        id: week,
+        opens: `${opens}T00:00:00-08:00`,
+        due: `${sunday}T23:59:00-08:00`,
+      }
+      writeFileSync(
+        join(dir, "brief", `rust-week-${week}.json`),
+        JSON.stringify(open)
+      )
+      writeFileSync(
+        join(dir, "fold.json"),
+        JSON.stringify({
+          schema: "some-ui.rust-fold-values/1",
+          ask: "rust-20270104T175500000Z",
+          week,
+          focus: `${week}:FOCUS:${opens}T17:54:00.000Z`,
+          sla: [],
+          tickets: [typeScriptTicket("apps/www/src/main.tsx")],
+        })
+      )
+      const folded = monday(dir, "fold", `${opens}T18:00:00Z`)
+      expect(folded.status).not.toBe(0)
+      expect(folded.said).toContain(
+        `TB-104: this week can't hold TypeScript (${why}`
+      )
+    }
   })
 })

@@ -79,7 +79,10 @@ const ReleaseSchema = z.object({
   }),
 })
 
-/** The some-ui commit home's render image is built from, by the server's release at `head`. */
+/**
+ * The some-ui commit home's render image is built from, by the server's
+ * release at `head`: what home is to run, which it takes up within minutes.
+ */
 export function renderCommit(head: string, read: ReadFile): string | null {
   const file = read(CODE_REPOS.server, head, RELEASE)
   if (file.kind !== "file") return null
@@ -113,8 +116,8 @@ export function essayWaits(
     return "the server's release doesn't say which render image home runs"
   const code = read(CODE_REPOS["some-ui"], commit, FIRST_WEEK)
   if (code.kind !== "file")
-    return `home's render image is of some-ui ${commit}, which can't be read here`
+    return `the render image the server's release names is of some-ui ${commit}, which can't be read here`
   return code.text.includes("TYPESCRIPT_FROM")
     ? null
-    : `home's render image is of some-ui ${commit}, from before TypeScript`
+    : `the render image the server's release names is of some-ui ${commit}, from before TypeScript`
 }

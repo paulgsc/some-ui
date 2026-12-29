@@ -200,7 +200,7 @@ function atDesk(
 }
 
 /** Refuses a node that can't run TypeScript by erasing its types, in words. */
-const NODE_ERASES = `node -e 'if (!process.features.typescript) { console.error("This needs node 22.18 or later; this box has " + process.version); process.exit(1) }'`
+const NODE_ERASES = `node -e 'if (!process.features.typescript) { console.error("This needs node 22.18 or later (on 23, 23.6 or later); this box has " + process.version); process.exit(1) }'`
 
 /** The commands `target` offers, in the order the bubble lists them. */
 export function boxCommands(target: BoxTarget): ReadonlyArray<BoxCommand> {
