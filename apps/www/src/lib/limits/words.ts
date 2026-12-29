@@ -255,7 +255,7 @@ export const PHONE_LIMITS = {
     what: "Quickfire's cards, set by set",
     standing: (count, limit) => `${count} of ${limit} sets kept`,
     atLimit: "oldest-goes",
-    then: "The oldest set leaves this phone, which opens only this week's. Home still has it, and your picks on it.",
+    then: "The oldest set leaves this phone, which opens only this week's. Home still has it. Your picks stay: at home, or here until they get there.",
   },
   practiceDays: {
     what: "Reading-aloud days, day by day",

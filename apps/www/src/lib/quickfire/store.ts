@@ -65,6 +65,10 @@ export const pickId = ({
 }: Pick<QuickfirePick, "set" | "card" | "at">): string =>
   `${reasonRef(set, card)}@${at}`
 
+/** Whether two are one pick: a moment let go of by one may be another's since (`moveTo`). */
+export const samePick = (one: QuickfirePick, other: QuickfirePick): boolean =>
+  pickId(one) === pickId(other) && one.choice === other.choice
+
 export type QuickfireStore = {
   readonly sets: () => ReadonlyArray<QuickfireSet>
   /** Keeps `set` beside the others, the oldest leaving past the cap, unless its id is held; false when not kept. */
@@ -73,15 +77,20 @@ export type QuickfireStore = {
   readonly picks: () => ReadonlyArray<QuickfirePick>
   /** Adds `pick` after the others; false when not kept. */
   readonly pick: (pick: QuickfirePick) => boolean
-  /** Lets go of the pick named `id` (`pickId`), which home holds. */
-  readonly letGo: (id: string) => void
+  /**
+   * Gives unsent picks new moments, by the names they had, their reasons'
+   * notes with them (`./moments`).
+   */
+  readonly moveTo: (moments: ReadonlyMap<string, string>) => void
+  /** Lets go of `pick`, which home holds. */
+  readonly letGo: (pick: QuickfirePick) => void
   /** Which pick each reason on this phone was said for. */
   readonly said: () => ReadonlyArray<SaidFor>
   /** Notes it for one reason, beside the newest of the others: as many as the desk keeps reasons. */
   readonly tie: (said: SaidFor) => void
   /** Called after each change here. */
   readonly subscribe: (listener: () => void) => () => void
-  /** Moves with each pick made: what the lane sends. */
+  /** Moves with each pick made or moved: what the lane sends. */
   readonly revision: () => number
 }
 
@@ -122,9 +131,28 @@ export function quickfireStore(storage: KeyedStorage | null): QuickfireStore {
       if (kept) made += 1
       return told(kept)
     },
-    letGo: (id): void => {
+    moveTo: (moments): void => {
+      if (moments.size === 0) return
+      const names = new Map<string, string>()
+      const moved = picks().map((pick) => {
+        const at = moments.get(pickId(pick))
+        if (at === undefined) return pick
+        const next = { ...pick, at }
+        names.set(pickId(pick), pickId(next))
+        return next
+      })
+      if (!writeKept(storage, PICKS_KEY, moved, readPicks)) return
+      const notes = said().map((each) => ({
+        ...each,
+        pick: names.get(each.pick) ?? each.pick,
+      }))
+      writeKept(storage, SAID_KEY, notes, readSaid)
+      made += 1
+      told(true)
+    },
+    letGo: (pick): void => {
       const held = picks()
-      const left = held.filter((pick) => pickId(pick) !== id)
+      const left = held.filter((each) => !samePick(each, pick))
       if (left.length < held.length)
         told(writeKept(storage, PICKS_KEY, left, readPicks))
     },

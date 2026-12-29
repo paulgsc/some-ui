@@ -43,6 +43,8 @@ type Home = {
   picks: Array<QuickfirePick>
   /** What it answers a pick in place of keeping it: a status, or nothing at all. */
   odd: number | "away" | null
+  /** Its clock: a pick more than five minutes ahead of it is refused. */
+  clock: number
   asked: Array<string>
   send: HomeCall
 }
@@ -58,9 +60,12 @@ function homeWith(...sets: ReadonlyArray<unknown>): Home {
     sets: [...sets],
     picks: [],
     odd: null,
+    clock: NOW,
     asked: [],
     send: (method, path, body): Promise<HomeAnswer> => {
       home.asked.push(`${method} ${path}`)
+      const isAhead = (instant: string): boolean =>
+        Date.parse(instant) > home.clock + 300_000
       const parts = path.split("/").map(decodeURIComponent)
       const id = parts.at(2)
       const what = parts.at(3)
@@ -85,6 +90,7 @@ function homeWith(...sets: ReadonlyArray<unknown>): Home {
       if (home.odd === "away") return Promise.reject(new Error("no answer"))
       if (home.odd !== null) return Promise.resolve(json(home.odd))
       if (!set || !card || !at) return Promise.resolve(json(404))
+      if (isAhead(at)) return Promise.resolve(json(422))
       const { choice } = ChoiceSchema.parse(
         JSON.parse(typeof body === "string" ? body : "")
       )
@@ -108,6 +114,8 @@ type Phone = {
   run: () => Promise<unknown>
   read: () => Promise<void>
   picked: () => string | null
+  /** How many cards' picks are kept as home's, paired or not. */
+  kept: () => number
   /** What went on the clipboard. */
   copied: Array<string>
   desk: WithReasons<FakeDesk>
@@ -225,8 +233,9 @@ function phoneOn(home: Home, stands = (): boolean => true): Phone {
       const ended = await sendPicks(
         {
           store,
+          home: copy.held,
+          now: () => now,
           stands,
-          refused,
           holds: copy.adopt,
           untaken: (pick, status) => {
             if (status !== 404) refused.add(pickId(pick))
@@ -241,8 +250,30 @@ function phoneOn(home: Home, stands = (): boolean => true): Phone {
       await copy.refresh()
       quickfire.refresh()
     },
+    kept: copy.kept,
     picked: () => pickedOf(quickfire.getSnapshot().picks, SET, "q1"),
   }
+}
+
+/** A reason said on q1 of `phone`, with `during` as it is being said; its take. */
+const sayOn = async (
+  phone: Phone,
+  during: () => Promise<void> = () => Promise.resolve()
+): Promise<string> => {
+  const tap = (): void =>
+    phone.desk.say(
+      `${SET}:q1`,
+      null,
+      pickOn(phone.quickfire.getSnapshot().picks, `${SET}:q1`)
+    )
+  tap()
+  await during()
+  tap()
+  phone.quickfire.refresh()
+  const take = phone.desk.getSnapshot().takes.at(-1)?.id ?? ""
+  phone.quickfire.hear(take)
+  await Promise.resolve()
+  return take
 }
 
 describe("this week's sets", () => {
@@ -312,8 +343,8 @@ describe("a pick", () => {
     expect(home.picks).toHaveLength(1)
   })
 
-  it.each([404, 409, 422, 500, 503, 401, "away"] as const)(
-    "stays on this phone when home answers %s",
+  it.each([404, 422, 500, 503, 401, "away"] as const)(
+    "stays on this phone when home answers %s, and goes when it can",
     async (odd) => {
       const home = homeWith(TYPESCRIPT)
       const phone = phoneOn(home)
@@ -323,12 +354,74 @@ describe("a pick", () => {
       await phone.run().catch(() => undefined)
       expect(phone.store.picks()).toHaveLength(1)
       expect(phone.picked()).toBe("B")
-      const isRefused = odd === 409 || odd === 422
-      expect(phone.refused.size).toBe(isRefused ? 1 : 0)
-      // Offered again, but for one home said it won't take.
+      expect(phone.refused.size).toBe(odd === 422 ? 1 : 0)
       home.odd = null
       await phone.run()
-      expect(phone.store.picks()).toHaveLength(isRefused ? 1 : 0)
+      expect(phone.store.picks()).toEqual([])
+    }
+  )
+
+  it.each(["before the next pick", "between runs"] as const)(
+    "made while the clock ran an hour fast goes once it is right, %s, its order kept",
+    async (when) => {
+      const home = homeWith(TYPESCRIPT)
+      const phone = phoneOn(home)
+      await phone.run()
+      phone.clock(NOW + 3_600_000)
+      phone.quickfire.pick(SET, "q1", "A")
+      phone.quickfire.pick(SET, "q1", "B")
+      await sayOn(phone)
+      await phone.run()
+      expect(phone.refused.size).toBe(2)
+      expect(phone.store.picks()).toHaveLength(2)
+      phone.clock(NOW + 1000)
+      if (when === "between runs") await phone.run()
+      const [note] = phone.store.said()
+      phone.quickfire.pick(SET, "q1", "C")
+      expect(phone.picked()).toBe("C")
+      await phone.run()
+      expect(phone.store.picks()).toEqual([])
+      expect(home.picks.map(({ choice }) => choice)).toEqual(["A", "B", "C"])
+      const [, b, c] = home.picks
+      expect(pickId(b)).toBe(phone.store.said()[0].pick)
+      expect(note.choice).toBe("B")
+      expect(Date.parse(c.at)).toBeLessThan(NOW + 2000)
+      await phone.read()
+      expect(phone.picked()).toBe("C")
+    }
+  )
+
+  it.each([
+    "by their own clocks",
+    "both just past home's last, ahead of their clocks",
+  ])(
+    "made at the very instant of another phone's, %s, goes just after it, and stands",
+    async (why) => {
+      const home = homeWith(TYPESCRIPT)
+      const [one, two] = [phoneOn(home), phoneOn(home)]
+      await one.run()
+      await two.run()
+      if (why !== "by their own clocks") {
+        const at = new Date(NOW + 60_000).toISOString()
+        home.picks.push({ set: SET, card: "q1", choice: "D", at })
+        await one.read()
+        await two.read()
+      }
+      one.quickfire.pick(SET, "q1", "A")
+      // Two picks in one millisecond: the second is stamped just past the first.
+      two.quickfire.pick(SET, "q1", "B")
+      two.quickfire.pick(SET, "q1", "C")
+      await one.run()
+      await two.run()
+      expect(two.store.picks().map(({ choice }) => choice)).toEqual(["B", "C"])
+      await two.run()
+      expect(two.store.picks()).toEqual([])
+      await one.read()
+      await two.read()
+      expect(one.picked()).toBe("C")
+      expect(two.picked()).toBe("C")
+      const made = home.picks.map(({ choice }) => choice)
+      expect(made.slice(-3)).toEqual(["A", "B", "C"])
     }
   )
 
@@ -384,26 +477,6 @@ describe("two phones on one home", () => {
     }
   )
 
-  /** A reason said on q1 of `phone`, with `during` as it is being said; its take. */
-  const sayOn = async (
-    phone: Phone,
-    during: () => Promise<void> = () => Promise.resolve()
-  ): Promise<string> => {
-    const tap = (): void =>
-      phone.desk.say(
-        `${SET}:q1`,
-        null,
-        pickOn(phone.quickfire.getSnapshot().picks, `${SET}:q1`)
-      )
-    tap()
-    await during()
-    tap()
-    phone.quickfire.refresh()
-    const take = phone.desk.getSnapshot().takes.at(-1)?.id ?? ""
-    phone.quickfire.hear(take)
-    await Promise.resolve()
-    return take
-  }
   const saidFor = (phone: Phone, take: string): string | undefined =>
     saidForOf(phone.quickfire.getSnapshot(), take)?.choice
   const isCopied = (phone: Phone, take: string): boolean => {
@@ -552,6 +625,7 @@ describe("two phones on one home", () => {
     await phone.run()
     for (let n = 0; n < 600; n += 1) {
       phone.clock(NOW + n * 1000)
+      home.clock = NOW + n * 1000
       phone.quickfire.pick(REACT.id, "q1", n % 2 === 0 ? "A" : "B")
       await phone.run()
     }
@@ -606,6 +680,11 @@ describe("two phones on one home", () => {
     phone.quickfire.pick(SET, "q1", "A")
     await phone.run()
     expect(phone.picked()).toBe("A")
+    phone.pair({ kind: "unpaired" })
+    phone.quickfire.refresh()
+    expect(phone.picked()).toBeNull()
+    // Nothing is read of it, but it is still known that home holds some.
+    expect(phone.kept()).toBe(1)
     phone.pair({ kind: "paired", id: "p2" })
     phone.quickfire.refresh()
     expect(phone.picked()).toBeNull()

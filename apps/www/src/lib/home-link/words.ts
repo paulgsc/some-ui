@@ -243,7 +243,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
       },
     ],
     waits: waits("pick"),
-    phoneOnly: `Your Quickfire picks are only on this phone. ${PAIR}`,
+    phoneOnly: `Quickfire picks you make now stay on this phone. ${PAIR}`,
     partly:
       "Some of your Quickfire picks are on home. New ones stay on this phone until it is paired again.",
     footnote:

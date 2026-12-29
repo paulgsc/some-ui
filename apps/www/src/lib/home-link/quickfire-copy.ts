@@ -7,6 +7,7 @@
  * the app comes back to the front, and kept, so the picks stand away from
  * home. One this phone sent joins it as it leaves (`./quickfire`).
  */
+import { onJson, openKept } from "@some-ui/core-utils"
 import type { QuickfirePick } from "@some-ui/interview-week"
 import { QuickfirePickSchema, reasonRef } from "@some-ui/interview-week"
 import { z } from "zod"
@@ -46,7 +47,19 @@ const KeptSchema = QuickfirePickSchema.extend({ id: z.string() }).transform(
   ({ id: _id, ...pick }): QuickfirePick => pick
 )
 
+const HeldSchema = z.object({ held: z.array(z.unknown()) })
+/** How many records a stored copy holds. */
+const readHeldCount = onJson((value: unknown) => {
+  const read = HeldSchema.safeParse(value)
+  return read.success ? { value: read.data.held.length, whole: true } : null
+})
+
 export type QuickfireCopy = PicksAtHome & {
+  /**
+   * How many cards' picks are kept here as home's, whichever pairing they were
+   * read under: with none now, home still has them.
+   */
+  readonly kept: () => number
   /** Takes in a pick home answered that it holds, as it leaves this phone. */
   readonly adopt: (pick: QuickfirePick) => void
 }
@@ -97,6 +110,7 @@ export function quickfireCopy({
     held,
     subscribe: copy.subscribe,
     watch: () => whileOpen(copy.refresh),
+    kept: () => openKept(ports.storage(), ports.key, readHeldCount, 0).value,
     adopt: (pick) => copy.adopt([heldPick(pick)]),
     refresh: copy.refresh,
   }

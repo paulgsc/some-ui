@@ -20,12 +20,12 @@ import type { Lane, LaneCounts } from "./lanes"
 import type { Pairing } from "./model"
 import { quickfireAtHome } from "./quickfire-copy"
 
-/** The picks each pairing's home refused this page load: kept, not offered it again until reload. */
-const refusedThisLoad = new Map<string, Set<string>>()
+/** The picks each pairing's home refused as it was last asked: kept, and offered it again. */
+const refusedBefore = new Map<string, Set<string>>()
 
 function refusedBy(pairing: string): Set<string> {
-  const refused = refusedThisLoad.get(pairing) ?? new Set<string>()
-  refusedThisLoad.set(pairing, refused)
+  const refused = refusedBefore.get(pairing) ?? new Set<string>()
+  refusedBefore.set(pairing, refused)
   return refused
 }
 
@@ -59,8 +59,9 @@ export const quickfireLane: Lane = {
         sendPicks(
           {
             store,
+            home: quickfireAtHome.held,
+            now: () => Date.now(),
             stands,
-            refused,
             holds: quickfireAtHome.adopt,
             untaken: (pick, status) => {
               if (status !== 404) refused.add(pickId(pick))
@@ -76,10 +77,18 @@ export const quickfireLane: Lane = {
   useCounts: (): LaneCounts => {
     const store = phoneQuickfireStore()
     useSyncExternalStore(store.subscribe, () => store.picks().length)
+    const held = useSyncExternalStore(
+      quickfireAtHome.subscribe,
+      quickfireAtHome.kept
+    )
     // Read again whenever a run ends, which is when home's answers land.
-    const { refused, waiting } = quickfireCounts(usePairing())
+    const pairing = usePairing()
+    const { refused, waiting } = quickfireCounts(pairing)
     return {
-      held: {},
+      // The copy is only the open weeks' picks, so while home has the rest too
+      // it is no count of them; with no home now, it says some are there.
+      held:
+        pairing.kind === "unpaired" && held > 0 ? { quickfirePicks: held } : {},
       refused: { quickfirePicks: refused },
       waiting,
       hidden: 0,
