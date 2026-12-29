@@ -247,6 +247,6 @@ it("closes a set as its week ends, and keeps the reason being said", async () =>
   // Past 23:59 on Sunday, the owner's time, by the page's minute clock.
   await flush(115_000)
   expect(screen.queryByText(/forEach respect/)).toBeNull()
-  expect(screen.getByText(WORDS.none)).toBeTruthy()
+  expect(screen.getByText(WORDS.none.unpaired)).toBeTruthy()
   expect(desk.listed().map(({ line }) => line)).toEqual([`${TYPESCRIPT.id}:q1`])
 })

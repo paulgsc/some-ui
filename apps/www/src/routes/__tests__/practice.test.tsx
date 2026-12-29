@@ -19,11 +19,12 @@ import type * as ReactRouterModule from "@tanstack/react-router"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { phoneQuickfireStore } from "@/lib/quickfire"
 import {
   NOW as QUICKFIRE_NOW,
   TYPESCRIPT,
 } from "@/lib/quickfire/__tests__/fixture"
-import { quickfireStore } from "@/lib/quickfire/store"
+import { QUICKFIRE_WORDS } from "@/lib/quickfire/words"
 import { latestStop, PICK_UP_MS, stopsFromHome } from "@/lib/session-stop"
 import type * as TenantModule from "@/lib/tenant"
 import type { SessionRecord } from "@/lib/tenant"
@@ -341,14 +342,22 @@ function finished(
 }
 
 describe("Quickfire's card (#4471)", () => {
-  it("is on Home only while this phone holds a set open now", () => {
+  const card = (): HTMLElement | null =>
+    screen.getByText("Quickfire").closest("a")
+
+  it("is on Home always, and says so while no set is open now", () => {
     vi.useFakeTimers({ now: QUICKFIRE_NOW, toFake: ["Date"] })
     renderWith({ data: [], isError: false })
-    expect(screen.queryByText("Quickfire")).toBeNull()
+    expect(card()?.textContent).toContain(QUICKFIRE_WORDS.none.unpaired)
+    act(() => {
+      phoneQuickfireStore().hold(TYPESCRIPT)
+    })
+    expect(card()?.textContent).toContain(QUICKFIRE_WORDS.line)
+    // Its week over, the set still held is no longer open.
     cleanup()
-    quickfireStore(localStorage).hold(TYPESCRIPT)
+    vi.setSystemTime(QUICKFIRE_NOW + 7 * 86_400_000)
     renderWith({ data: [], isError: false })
-    expect(screen.getByText("Quickfire").closest("a")).toBeTruthy()
+    expect(card()?.textContent).toContain(QUICKFIRE_WORDS.none.unpaired)
   })
 })
 

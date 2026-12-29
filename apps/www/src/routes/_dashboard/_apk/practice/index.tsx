@@ -25,6 +25,7 @@ import { Check, SquareTerminal, Zap } from "lucide-react"
 
 import { useMinuteClock } from "@/lib/clock"
 import { headStart } from "@/lib/head-start"
+import { usePairing } from "@/lib/home-link"
 import { isOfferedActivityId } from "@/lib/playable"
 import { HOME_OFFERS, studyCardOffers } from "@/lib/practice-home"
 import { matchQueryOutcome } from "@/lib/query-outcome"
@@ -52,6 +53,7 @@ import { NextLesson } from "@/components/practice/next-lesson"
 const SAY_WHY = [HOME_OFFERS.sayWhy]
 const RUST_ROUNDS = [HOME_OFFERS.rustRounds]
 const QUICKFIRE = [HOME_OFFERS.quickfire]
+const NOTHING: typeof QUICKFIRE = []
 
 /**
  * Practice's Home: where studying picks up. What is open, what was finished
@@ -352,9 +354,20 @@ const RustRoundsCard = ({ visit }: { visit: Visit }): JSX.Element => {
   )
 }
 
-/** Quickfire's way in (#4471). */
+/**
+ * Quickfire's way in (#4471), there always (C3075): with no set open now it
+ * says so, and changes as one comes from home. The phone's alone, so other
+ * builds drop it.
+ */
 const QuickfireCard = ({ visit }: { visit: Visit }): JSX.Element => {
-  useShelf(visit, "quickfire", QUICKFIRE)
+  const pairing = usePairing()
+  const store = phoneQuickfireStore()
+  const hasCards = useSyncExternalStore(
+    store.subscribe,
+    () => openSets(store.sets(), Date.now()).length > 0
+  )
+  // Empty, it offers nothing to do, so it isn't counted as passed over.
+  useShelf(visit, "quickfire", hasCards ? QUICKFIRE : NOTHING)
   return (
     <CardLink asChild className="p-4">
       <Link to="/quickfire" onClick={() => visit.take(HOME_OFFERS.quickfire)}>
@@ -364,25 +377,14 @@ const QuickfireCard = ({ visit }: { visit: Visit }): JSX.Element => {
         <CardLinkBody className="gap-0">
           <span className="font-bold">{QUICKFIRE_WORDS.title}</span>
           <span className="text-muted-foreground text-sm">
-            {QUICKFIRE_WORDS.line}
+            {hasCards
+              ? QUICKFIRE_WORDS.line
+              : QUICKFIRE_WORDS.none[pairing.kind]}
           </span>
         </CardLinkBody>
       </Link>
     </CardLink>
   )
-}
-
-/**
- * Quickfire's card, while this phone holds a set open now, one that comes from
- * home while Home is open included. The phone's alone, so other builds drop it.
- */
-const QuickfireWayIn = ({ visit }: { visit: Visit }): JSX.Element | null => {
-  const store = phoneQuickfireStore()
-  const here = useSyncExternalStore(
-    store.subscribe,
-    () => openSets(store.sets(), Date.now()).length > 0
-  )
-  return here ? <QuickfireCard visit={visit} /> : null
 }
 
 /**
@@ -451,7 +453,7 @@ const PracticeHome = (): JSX.Element => {
       <StudyCard now={now} visit={visit} />
       <RustRoundsCard visit={visit} />
       {import.meta.env.VITE_DEVICE_BACKEND === "true" && (
-        <QuickfireWayIn visit={visit} />
+        <QuickfireCard visit={visit} />
       )}
     </div>
   )

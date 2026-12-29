@@ -1,0 +1,22 @@
+{
+  "id": "C3075",
+  "made": "2026-12-29",
+  "by": "claude",
+  "moves": "C3030",
+  "paths": [
+    "some-ui:apps/www/src/routes/_dashboard/_apk/practice/index.tsx",
+    "some-ui:apps/www/src/lib/quickfire/words.ts"
+  ],
+  "chose": "Quickfire's card is on Practice Home always. While the phone holds no set open now, it and the page it opens say this week's cards aren't on this phone, and what they wait for: home having them and the phone reaching it, or a pairing the phone doesn't have. It never says cards will come. The rest of C3030 stands.",
+  "options": [
+    "show the card always and say why it is empty (chosen)",
+    "keep it hidden until a set is here, as C3030 chose; rejected: the owner installed the build, saw nothing, and couldn't tell a missing feature from an empty week",
+    "show it greyed out, with nothing to tap; rejected: the page opens and fills in by itself once a set comes"
+  ],
+  "gray": "C3030 hid the card because it would open an empty page. The owner asked why they couldn't see Quickfire, and didn't say what an empty week should look like.",
+  "undo": "Draw QuickfireCard in the practice route only while openSets has one, and record a call that moves this one.",
+  "refs": [
+    "#4469",
+    "#4471"
+  ]
+}
