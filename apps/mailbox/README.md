@@ -146,8 +146,7 @@ The folders are `brief`, `decisions`, `scout`, `scene`, `drama`, `run`, `opened`
 build-journal session's lists of the takes Drive holds (`drive-takes-…`) and the Monday
 routine's weeks of Rust Rounds (`rust-week-…`) and the essays that answer them
 (`rust-essay-…`), the interview week's routine's weeks (`interview-week-…`) and essays
-(`interview-essay-…`), the Quickfire routine's sets (`quickfire-set-…`) and essays
-(`quickfire-essay-…`), and the mail pass's next-step briefs (`job-brief-…`), which home
+(`interview-essay-…`), the Quickfire routine's sets (`quickfire-set-…`), cards essays home renders (`cards-essay-…`), and the mail pass's next-step briefs (`job-brief-…`), which home
 finds in the listing it makes of
 `brief` every pass anyway, so they cost no listing of their own (MI6). Home's record of each
 final week goes back the same way, as the Rust Rounds routine's index in `index` (below), a
@@ -340,8 +339,11 @@ role, and it is the owner's call, so it is not built.
   as the Rust essay's is, with `-rN` for a correction.
   `brief` also takes `quickfire-set-YYYY-wNN-<topic>.json` (MB2, paulgsc/some-ui#4469), a
   week's Quickfire cards on one topic (`rust`, `typescript`, `react`, `nextjs` or `decisions`),
-  named for its `id`, and `quickfire-essay-YYYY-wNN.json`, the script of the essay that tells
-  that week's answers, named as the Rust essay's is, with `-rN` for a correction.
+  named for its `id`, and `cards-essay-<key>.json`, a cards essay's cut
+  list (`some-ui.cut-list/2`) as home renders one, named for its key: a slug of at most 80
+  characters and its stamp's day, which must be the body's `stamp.date`, with at least one of
+  `shots`. The one that tells a week's Quickfire answers comes this way because it plays my own
+  takes, which the public repository's `cards/` can't name.
   `quickfire-key` takes `quickfire-key-YYYY-wNN-<topic>.json`, a set's answers, named for its
   `set`.
   Anything else, an audio file's name included, is `422`.
@@ -349,8 +351,8 @@ role, and it is the owner's call, so it is not built.
   must be UTF-8 JSON with no byte-order mark.
 - **Schema**: the top-level `schema` must be `some-ui.job-digest/1`, `some-ui.job-decisions/1`,
   `some-ui.job-scouts/1`, `some-ui.routine-scene/1`, `some-ui.routine-drama/1`, `some-ui.routine-run/1`,
-  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1`, `some-ui.job-outcome/1` or `some-ui.quickfire-key/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-week/3` for a real step's mock session, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.quickfire-set/1` for a week's Quickfire cards, `some-ui.quickfire-essay/1` for a Quickfire essay's script, `some-ui.job-brief/3` (or the earlier `/2`) for a next step's brief, `some-ui.job-application/1`, `some-ui.job-waiting/1` and `some-ui.job-step/1` for the rest of the family of jobs events read from mail in `outcome`, `some-ui.rust-ask/1` for a Rust Rounds ask and `some-ui.rust-paste/1` for the paste it is
-  about in `prompt`, and `some-ui.rust-answer/1` for the routine's answer to an ask in `brief`). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, an application read from a confirmation, a reply that waits, a list of Drive's takes, a Quickfire set and its key, a week's `id`, which must be the name's (below), an interview week's question and card ids, and a next step's brief's `outcomeId` (the name's), outcome and top-level keys; the readers validate the full shape.
+  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1`, `some-ui.job-outcome/1` or `some-ui.quickfire-key/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-week/3` for a real step's mock session, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.quickfire-set/1` for a week's Quickfire cards, `some-ui.cut-list/2` for a cards essay, `some-ui.job-brief/3` (or the earlier `/2`) for a next step's brief, `some-ui.job-application/1`, `some-ui.job-waiting/1` and `some-ui.job-step/1` for the rest of the family of jobs events read from mail in `outcome`, `some-ui.rust-ask/1` for a Rust Rounds ask and `some-ui.rust-paste/1` for the paste it is
+  about in `prompt`, and `some-ui.rust-answer/1` for the routine's answer to an ask in `brief`). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, an application read from a confirmation, a reply that waits, a list of Drive's takes, a Quickfire set and its key, a cards essay's stamp and `shots`, a week's `id`, which must be the name's (below), an interview week's question and card ids, and a next step's brief's `outcomeId` (the name's), outcome and top-level keys; the readers validate the full shape.
 - **A scene** is `{"schema":"some-ui.routine-scene/1","answers":"<reflection>","title":"<the
   scene folder's name>","decks":[<read-aloud deck>,<lens deck>]}`, each deck exactly as the
   phone's word set check takes it. **A drama** is `{"schema":"some-ui.routine-drama/1",
@@ -1000,7 +1002,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   [paulgsc/some-ui#3789](https://github.com/paulgsc/some-ui/issues/3789): "the routine that finds
   that job already has done that preparation and has already set up those cards"), and a week's
   Quickfire cards (`quickfire-set-…`, `quickfireSetRefusal`) and the essay that tells their
-  answers (`quickfire-essay-…`, `essayRefusal`), both on the owner's words of 2026-12-28 on
+  answers (`cards-essay-…`, `cardsEssayRefusal`), both on the owner's words of 2026-12-28 on
   [paulgsc/some-ui#4469](https://github.com/paulgsc/some-ui/issues/4469): "routine generates the
   questions" and "at the end of the week, it's folded into its own video essay". `prompt`
   also takes a Rust Rounds ask (`rust-…prompt.json`, `rustAskRefusal` in `ask-shapes.ts`; the
@@ -1037,7 +1039,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `DRIVE_ONLY_ENDED`, or lets `kindOf` take a backfill name `sharedDay` does not read or for a
   day outside them; or adds a kind to any folder's `also`, loosens the `drive-takes` name or
   `driveTakesRefusal` (a key beyond `schema`, `at` and `takes`, or beyond `sha256` per take),
-  loosens the `rust-week` name or `rustWeekRefusal`, loosens the `rust-essay`, `interview-essay` or `quickfire-essay` name or
+  loosens the `rust-week` name or `rustWeekRefusal`, loosens the `rust-essay` or `interview-essay` name or
   `essayRefusal`, loosens the `pickup` name or `pickupRefusal` (a key beyond `schema`,
   `note`, `ref`, `heard`, `labels`, `readyAt` and `seq`, a `comment` included, against `C296`),
   loosens the `picked` name or `pickedRefusal` (a key beyond `schema`, `note`, `seq` and
@@ -1082,7 +1084,8 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   or missing `cards`), or takes a `job-prep` name again,
   loosens the `quickfire-set` name or `quickfireSetRefusal` (`quickfire-shapes.ts`: a word beyond its closed sets, an `opens`, `due` or `by` looser than an instant or a routine's name, a card's or choice's id
   out of order, a key beyond the set's, a card's, its code's or a choice's own, anything but text in one that isn't a list
-  or the code, bytes other than `JSON.stringify`'s, or an id the name does not carry), loosens the `quickfire-key` name or
+  or the code, bytes other than `JSON.stringify`'s, or an id the name does not carry), loosens the `cards-essay` name or `cardsEssayRefusal` (a stamp of another day than the
+  name's, or no shots), loosens the `quickfire-key` name or
   `quickfireKeyRefusal`, or adds `quickfire-key` to `ALL`, `RECORDS`, `ASKED`, `HOME_READS` or
   any list of the `home` or `archive` role,
   or removes `kindOf`'s reading of `also`; or removes or bypasses the `kindOf` check or the
@@ -1297,7 +1300,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   words of 2026-12-28, quoted in the claim):_ `ROLES` has three entries; `quickfire-key` is in the
   routine's `get` and `put` and in none of `ALL`, `RECORDS`, `ASKED`, `HOME_READS` or any list of
   the `home` or `archive` role, so nothing rings for it or archives it; `brief`'s `also` gains a
-  set and an essay's script; and `core.test.ts`' "Quickfire (MB2)" pins that neither of home's
+  set and a cards essay's cut list; and `core.test.ts`' "Quickfire (MB2)" pins that neither of home's
   tokens lists, reads, puts, archives or asks for a key, that home reads a set and an essay, and
   that a set carrying an answer is refused. `index` takes one more routine, `quickfire`
   (`quickfireShape`), `transcript` one more `of`, and the phones' note one more kind of recording,

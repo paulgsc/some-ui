@@ -35,6 +35,8 @@ import {
 import { quickfireKeyRefusal, quickfireSetRefusal } from "./quickfire-shapes"
 import { DECISIONS_NAME, isCalendarDay } from "./shape-checks"
 import {
+  CARDS_ESSAY_NAME,
+  cardsEssayRefusal,
   driveTakesRefusal,
   essayRefusal,
   feedbackRefusal,
@@ -229,14 +231,15 @@ const FOLDERS: {
         schema: "some-ui.quickfire-set/1",
         refuses: quickfireSetRefusal,
       },
-      // The script of the essay that tells a week's Quickfire answers, put once
-      // the week has closed, for home to keep and render (QF4,
+      // A cards essay's cut list, for home to keep and render: the one that
+      // tells a week's Quickfire answers plays the owner's own takes, so it
+      // can't go through the public repository's `cards/` (QF4,
       // paulgsc/some-ui#4473).
       {
         folder: "brief",
-        name: /^quickfire-essay-\d{4}-w\d{2}(-r(?:[2-9]|[1-9]\d+))?\.json$/,
-        schema: "some-ui.quickfire-essay/1",
-        refuses: essayRefusal("quickfire-essay"),
+        name: CARDS_ESSAY_NAME,
+        schema: "some-ui.cut-list/2",
+        refuses: cardsEssayRefusal,
       },
       // The deck for a next step a reply asks of the owner, from the mail
       // pass, for home to keep and serve to the phone (JOBMAIL-STEP, the

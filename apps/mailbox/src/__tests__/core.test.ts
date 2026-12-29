@@ -671,6 +671,13 @@ describe("Quickfire (MB2, #4469)", () => {
   }
   const SET_AS = `quickfire-set-${ID}.json`
   const KEY_AS = `quickfire-key-${ID}.json`
+  const ESSAY = {
+    schema: "some-ui.cut-list/2",
+    title: "Quickfire, week 2",
+    stamp: { sources: ["paulgsc/some-ui@0f90e17"], date: "2027-01-18" },
+    shots: [{ id: "intro" }],
+  }
+  const ESSAY_AS = "cards-essay-quickfire-2027-w02-2027-01-18.json"
   const putSet = (d: Deps, body: unknown, name = SET_AS): Promise<Response> =>
     put(d, "brief", name, { body: JSON.stringify(body) })
   const putKey = (d: Deps, body: unknown, name = KEY_AS): Promise<Response> =>
@@ -732,14 +739,10 @@ describe("Quickfire (MB2, #4469)", () => {
 
   it("home reads a set and the essay that tells its answers, and puts neither", async () => {
     const d = deps()
-    const essay = JSON.stringify({
-      schema: "some-ui.quickfire-essay/1",
-      week: { id: "2027-w02" },
-    })
+    const essay = JSON.stringify(ESSAY)
     const files = [
       [SET_AS, JSON.stringify(SET)],
-      ["quickfire-essay-2027-w02.json", essay],
-      ["quickfire-essay-2027-w02-r2.json", essay],
+      [ESSAY_AS, essay],
     ] as const
     for (const [name, body] of files) {
       expect((await put(d, "brief", name, { body })).status).toBe(201)
@@ -750,6 +753,30 @@ describe("Quickfire (MB2, #4469)", () => {
       expect((await put(d, "brief", name, { body, token: HOME })).status).toBe(
         403
       )
+    }
+  })
+
+  it("refuses a cards essay of another day, with no scenes, or misnamed", async () => {
+    const refusal = async (body: unknown, name = ESSAY_AS): Promise<unknown> =>
+      json(await put(deps(), "brief", name, { body: JSON.stringify(body) }))
+    expect(
+      await refusal(ESSAY, "cards-essay-quickfire-2027-w02-2027-01-19.json")
+    ).toEqual({ error: "stamp.date must be the day the name carries" })
+    expect(await refusal({ ...ESSAY, stamp: undefined })).toEqual({
+      error: "stamp.date must be the day the name carries",
+    })
+    expect(await refusal({ ...ESSAY, shots: [] })).toEqual({
+      error: "shots must be a list of at least one",
+    })
+    for (const name of [
+      "cards-essay-2027-01-18.json",
+      "cards-essay-Quickfire-2027-01-18.json",
+      `cards-essay-${"a".repeat(81)}-2027-01-18.json`,
+    ]) {
+      const answer = await put(deps(), "brief", name, {
+        body: JSON.stringify(ESSAY),
+      })
+      expect(answer.status).toBe(422)
     }
   })
 
@@ -816,6 +843,11 @@ describe("Quickfire (MB2, #4469)", () => {
     [
       "an answer for its day",
       { ...SET, opens: "q1 is B" },
+      "opens and due must be instants",
+    ],
+    [
+      "an answer for its deadline",
+      { ...SET, due: "q1 is B" },
       "opens and due must be instants",
     ],
     [

@@ -16,6 +16,7 @@ import {
   AUDIO_KEY,
   COMMIT,
   DRIVE_KEY,
+  isCalendarDay,
   isCount,
   isInstant,
   isLine,
@@ -898,9 +899,8 @@ export function stepSessionRefusal(
 /**
  * An essay's script, named `<kind>-<week>.json` for the week it answers, and
  * `-r2` on for a correction: a Rust Rounds essay's (`rust-essay`,
- * `some-ui.rust-essay/1`), an interview essay's (`interview-essay`,
- * `some-ui.interview-essay/1`, IW6) or a Quickfire week's
- * (`quickfire-essay`, `some-ui.quickfire-essay/1`, QF4), each by its `week.id` (`EssaySchema` and
+ * `some-ui.rust-essay/1`) or an interview essay's (`interview-essay`,
+ * `some-ui.interview-essay/1`, IW6), each by its `week.id` (`EssaySchema` and
  * `InterviewEssaySchema` in `@some-ui/video-render`).
  */
 export const essayRefusal =
@@ -918,3 +918,27 @@ export const essayRefusal =
       ? null
       : "the name must carry the week's id"
   }
+
+/**
+ * A cards essay's name in `brief`: `cards-essay-` and its key, a slug of at
+ * most 80 characters and its stamp's day (`CARDS_KEY` in
+ * `packages/video-render/src/cards-essay.ts`, which this Worker can't import).
+ */
+export const CARDS_ESSAY_NAME =
+  /^cards-essay-(?=.{12,91}\.json$)[a-z0-9]+(?:-[a-z0-9]+)*-(\d{4}-\d{2}-\d{2})\.json$/
+
+/** A cards essay's cut list (`some-ui.cut-list/2`): its key's day is its stamp's, and it has scenes. */
+export function cardsEssayRefusal(
+  body: Readonly<Record<string, unknown>>,
+  _text: string,
+  name: string
+): string | null {
+  const day = CARDS_ESSAY_NAME.exec(name)?.[1]
+  const stamp = isRecord(body.stamp) ? body.stamp.date : undefined
+  if (!isCalendarDay(stamp) || stamp !== day) {
+    return "stamp.date must be the day the name carries"
+  }
+  return Array.isArray(body.shots) && body.shots.length > 0
+    ? null
+    : "shots must be a list of at least one"
+}
