@@ -33,14 +33,13 @@ const AppointmentSchema = z.strictObject({
 
 /**
  * The same as the phone reads it from home's record: a key a newer home adds
- * is passed over, and a fact this build can't read is not known, so a move
- * is never missed for one word of it.
+ * is passed over. A fact this build can't read makes the whole event one it
+ * can't, which home's record says it lacks until a build that reads it does:
+ * half of one kept would stay half for good, since the log takes an id once.
  */
 export const AppointmentReadSchema = z.object({
-  at: WhenReadSchema.nullable().catch(null),
-  mode: AppointmentSchema.shape.mode.catch(null),
-  join: AppointmentSchema.shape.join.catch(null),
-  place: AppointmentSchema.shape.place.catch(null),
+  ...AppointmentSchema.shape,
+  at: WhenReadSchema.nullable(),
 })
 
 export type Appointment = z.infer<typeof AppointmentSchema>
@@ -110,16 +109,16 @@ export function bookingFindings(
  * 1. The booking with the latest `sent` stands, compared as instants.
  * 2. Of two with the same `sent`, the one with the greater `id` stands,
  *    compared byte by byte.
- * 3. One whose `sent` can't be read as an instant stands under every one
- *    whose can; of two such, the one with the greater `id` stands.
+ * 3. A `sent` is an instant when it is `YYYY-MM-DDTHH:MM:SS`, with or without
+ *    a fraction, then `Z`, on a day the calendar has. One whose `sent` is not
+ *    stands under every one whose is; of two such, the one with the greater
+ *    `id` stands.
  */
 export function standingBooking<
   T extends { readonly id: string; readonly sent: string },
 >(bookings: ReadonlyArray<T>): T | null {
-  const at = ({ sent }: T): number => {
-    const instant = Date.parse(sent)
-    return Number.isNaN(instant) ? -Infinity : instant
-  }
+  const at = ({ sent }: T): number =>
+    SentSchema.safeParse(sent).success ? Date.parse(sent) : -Infinity
   return bookings.reduce<T | null>(
     (held, b) =>
       held === null ||

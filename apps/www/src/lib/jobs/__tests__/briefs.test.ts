@@ -175,6 +175,7 @@ describe("coming up", () => {
                   time: "14:00",
                   until: null,
                   zone: "America/Los_Angeles",
+                  said: "a key a newer home adds",
                 },
                 mode: "video",
                 join: "https://meet.acme.example/intro",
@@ -197,26 +198,25 @@ describe("coming up", () => {
     expect(first).toMatchObject({ appointment: { mode: "video" } })
     expect(days(first)).toEqual([["2026-12-15"], "s1", "scheduled"])
     expect(days(moved, first)).toEqual([["2026-12-16"], "s1", "scheduled"])
-    // One a newer home worded in ways this build can't read still moves it.
-    const odd = EventSchema.parse({
-      ...moved,
-      id: "booking-s1-b9",
-      at: "2026-12-11T12:00:00Z",
-      appointment: {
-        at: {
-          day: "2026-12-17",
-          time: null,
-          until: null,
-          zone: null,
-          said: "a key a newer home adds",
-        },
-        mode: "hologram",
-        join: "tel:1",
-        place: null,
-      },
-    })
-    expect(odd).toMatchObject({ appointment: { mode: null, join: null } })
-    expect(days(first, odd)).toEqual([["2026-12-17"], "s1", "scheduled"])
+    // One with a value this build can't read is passed over whole, so a
+    // build that reads it takes it in later: never kept half read.
+    if (moved.type !== "step-booking" || moved.says !== "booked") {
+      throw new Error("a booking")
+    }
+    const { appointment } = moved
+    for (const odd of [
+      { mode: "hologram" },
+      { join: "tel:1" },
+      { place: 1 },
+      { at: { ...appointment.at, time: "noon" } },
+    ]) {
+      expect(
+        EventSchema.safeParse({
+          ...moved,
+          appointment: { ...appointment, ...odd },
+        }).success
+      ).toBe(false)
+    }
     expect(days(first, moved, off)).toEqual([[], null, "cancelled"])
   })
 

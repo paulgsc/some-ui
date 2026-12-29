@@ -376,8 +376,8 @@ const APPOINTMENT_KEYS = ["at", "mode", "join", "place"] as const
 
 /**
  * README, "What a put must satisfy": a booking read from mail is its id
- * (`booking-`, the ask's and the message's), the ask, when the message was
- * sent, whether it says booked or cancelled, and only on one booked the
+ * (`booking-`, the ask's and the message's), the ask, when Gmail received the
+ * message, whether it says booked or cancelled, and only on one booked the
  * appointment. Of the email it holds the place's words and
  * the joining link alone.
  */

@@ -1078,8 +1078,8 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `settled` beyond `scheduled`, `done` and `lapsed`, evidence beyond each one's, or an `on` on
   anything but a scheduled step), loosens the `booking` name or `bookingRefusal` (a key beyond
   `schema`, `id`, `outcomeId`, `sent`, `says` and `appointment`, an id that does not start with
-  `booking-` and the `outcomeId`, a name that does not carry it, a `says` beyond `booked` and
-  `cancelled`, or an `appointment` beyond `at`, `mode`, `join` and `place`, or on a cancelled one), loosens
+  `booking-` and the `outcomeId`, a name that does not carry it, a `sent` that is no instant in UTC to the
+  whole second, a `says` beyond `booked` and `cancelled`, or an `appointment` beyond `at`, `mode`, `join` and `place`, or on a cancelled one), loosens
   `stampRefusal` (an id, a name that does not carry it, an `on` or a `sent` looser than
   job-desk's, for either), or adds `deploy` or
   `deployed` to `RECORDS`, `ASKED`, `HOME_READS` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`, loosens the `interview-week-step` name or `stepSessionRefusal` (an id other than `step-` and 1 to 64 letters, digits, `-` or `_`, a name that does not carry it, or a schema beyond `some-ui.interview-week/3`),

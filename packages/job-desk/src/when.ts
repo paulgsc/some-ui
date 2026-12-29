@@ -18,7 +18,7 @@ const Timed = z.strictObject({
   zone: z
     .string()
     .max(64)
-    .regex(/^[A-Za-z][A-Za-z0-9_+/-]*$/)
+    .regex(/^(?:UTC|[A-Z][A-Za-z_]*(?:\/[A-Z][A-Za-z0-9_+-]*){1,2})$/)
     .nullable(),
 })
 
@@ -26,8 +26,9 @@ const Timed = z.strictObject({
  * A day an email names, with its time and zone when it gives them, and when
  * a window ends (`until`: "between 1 and 4 PM"). Each is as the email says
  * it, in the email's own zone; `ownDay` says which of my days that is. A zone
- * is an IANA name (`America/Los_Angeles` for "Pacific"), and only beside a
- * time.
+ * is an IANA name with its area, in IANA's own case (`America/Los_Angeles` for
+ * "Pacific"), or `UTC`, and only beside a time: never an abbreviation, since
+ * calendars disagree on whose BST or CST it is.
  */
 export const WhenSchema = z.union([DayAlone, Timed])
 
@@ -36,11 +37,13 @@ export const WhenReadSchema = z.union([DayAlone.strip(), Timed.strip()])
 
 export type When = z.infer<typeof WhenSchema>
 
-/** Whether `zone` is one this machine's calendar knows. */
+/** Whether `zone` is one this machine's calendar knows, in the case it knows it by. */
 function isZone(zone: string): boolean {
   try {
-    new Intl.DateTimeFormat("en", { timeZone: zone })
-    return true
+    const { timeZone } = new Intl.DateTimeFormat("en", {
+      timeZone: zone,
+    }).resolvedOptions()
+    return timeZone === zone || timeZone.toLowerCase() !== zone.toLowerCase()
   } catch {
     return false
   }
@@ -70,7 +73,9 @@ function clockIn(zone: string, instant: number): number {
 
 /**
  * The day in America/Los_Angeles, where I am, that `when` starts on: worked
- * out only when it has both a time and a zone, else the day it names.
+ * out only when it has both a time and a zone, else the day it names. A time
+ * its clock reads twice, or skips, as clocks change is the earlier of the two
+ * instants it could be.
  */
 export function ownDay({ day, time, zone }: When): string {
   if (time === null || zone === null || !isZone(zone)) return day

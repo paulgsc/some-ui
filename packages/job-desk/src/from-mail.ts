@@ -9,14 +9,14 @@ import { MAX_URL } from "./shared"
 
 /**
  * A link, in the one form home, the mailbox and the phone read alike:
- * `https://` in lower case, then no white space, control character or
- * backslash, at most `MAX_URL` characters. Held before the URL parse, which
- * would clean one and take it.
+ * `https://` in lower case, then ASCII you can see but a backslash, the first
+ * of it no slash, at most `MAX_URL` characters. Held before the URL parse,
+ * which would clean one and take it.
  */
 export const MailLinkSchema = z
   .string()
   .max(MAX_URL)
-  .regex(/^https:\/\/[^\s\\\p{Cc}]+$/u)
+  .regex(/^https:\/\/(?!\/)[!-[\]-~]+$/)
   .pipe(z.url({ protocol: /^https$/ }))
 
 /** A message's text with each line break, and the space around it, read as one space. */
@@ -30,17 +30,17 @@ const unbroken = (text: string): string =>
 /**
  * Whether `at` falls inside a word or a figure of `text`: between two
  * letters or digits, before an accent, beside an apostrophe within a word
- * ("can't"), or beside a mark within a figure ("1,500", "3:30").
+ * ("can't"), or beside a mark within a figure ("1,500", "3:30", "10/12", "3-5").
  */
 function isInside(text: string, at: number): boolean {
   const before = text.slice(Math.max(0, at - 3), at)
   const after = text.slice(at, at + 3)
   return (
     (/[\p{L}\p{N}\p{M}]$/u.test(before) &&
-      /^(?:['’]?[\p{L}\p{N}]|\p{M})/u.test(after)) ||
-    (/[\p{L}\p{N}]['’]$/u.test(before) && /^\p{L}/u.test(after)) ||
-    (/\d[.,:]$/.test(before) && /^\d/.test(after)) ||
-    (/\d$/.test(before) && /^[.,:]\d/.test(after))
+      /^(?:['’‘ʼ´`]?[\p{L}\p{N}]|\p{M})/u.test(after)) ||
+    (/[\p{L}\p{N}]['’‘ʼ´`]$/u.test(before) && /^\p{L}/u.test(after)) ||
+    (/\d[.,:/–-]$/.test(before) && /^\d/.test(after)) ||
+    (/\d$/.test(before) && /^[.,:/–-]\d/.test(after))
   )
 }
 
@@ -67,17 +67,20 @@ export function excerptFindings(
 /** A Drive link, or a `data:` URI, as the mailbox finds one (its `DRIVE_LINK`, `DATA_URI`). */
 const LINK_OR_DATA =
   /drive\.google\.com|docs\.google\.com\/(?:uc|open|file)|\bdata:[\w.+-]+\/[\w.+-]+[;,]/i
-/** Bytes in text, as it finds them once line breaks are gone (its `ENCODED_RUN`). */
+/** Bytes in text, as it finds them in `flat` (its `ENCODED_RUN`). */
 const LONG_RUN = /[A-Za-z0-9+/=_-]{256,}/
 
 /**
  * Where in a file about to be put the mailbox would find something it
  * refuses the whole file for (its `carriesRefusal`, MB2), so the pass leaves
- * that out: a page left out still has the message's own link.
+ * that out: a page left out still has the message's own link. Each text is
+ * read as it will be sent, `JSON.stringify`'s, as the mailbox reads it.
  */
 export function mailboxFindings(file: unknown, at = ""): ReadonlyArray<string> {
   if (typeof file === "string") {
-    return LINK_OR_DATA.test(file) || LONG_RUN.test(file.replace(/[\r\n]/g, ""))
+    const sent = JSON.stringify(file)
+    const flat = sent.replace(/\\[nr]/g, "")
+    return LINK_OR_DATA.test(sent) || LONG_RUN.test(flat)
       ? [
           `The mailbox refuses a Drive link or so long a code, at ${at}: leave it out.`,
         ]

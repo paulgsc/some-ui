@@ -71,7 +71,12 @@ describe("some-ui.job-booking/1, what mail says of an appointment (#4550)", () =
     })
     const [early, late] = ["2026-12-30T09:00:00Z", "2026-12-30T10:00:00Z"]
     const [a, b] = [at("b-18f0a", early), at("b-18f0b", early)]
-    const [x, y] = [at("b-18f0y", "soon"), at("b-18f0z", "")]
+    // Neither is the form `sent` takes, though `Date.parse` reads both.
+    const [x, y] = [
+      at("b-18f0y", "2027-02-30T00:00:00Z"),
+      at("b-18f0z", "2027-01-01T00:00:00"),
+    ]
+    expect([x, y].map(({ sent }) => Date.parse(sent))).not.toContain(NaN)
     for (const [these, stands] of [
       [[a, b], b],
       [[at("b-18f0a", late), b], at("b-18f0a", late)],
@@ -187,6 +192,7 @@ describe("some-ui.job-booking/1, what mail says of an appointment (#4550)", () =
     for (const part of [
       { appointment: missing },
       { appointment: { ...appointment, join: "http://meet.example" } },
+      { appointment: { ...appointment, join: "https:///meet.example" } },
       {
         appointment: {
           ...appointment,
@@ -217,14 +223,14 @@ describe("some-ui.job-booking/1, what mail says of an appointment (#4550)", () =
       day: "2026-12-30",
       time: "14:00",
       until: null,
-      zone: "Pacific",
+      zone: "Pacific/Nowhere",
     }
     const zoned = read({
       ...CONFIRMED,
       appointment: { at, mode: null, join: null, place: null },
     })
     expect(mailFindings(zoned, mailFileName(zoned))).toEqual([
-      expect.stringContaining("Pacific is no time zone"),
+      expect.stringContaining("Pacific/Nowhere is no time zone"),
     ])
     const placed = read({
       ...CONFIRMED,

@@ -144,6 +144,12 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
       ["pays $1", "pays $1,500"],
       ["500 a week", "pays $1,500 a week"],
       ["at 3", "at 3:30"],
+      ["by 10", "by 10/12/2026"],
+      ["12/2026", "by 10/12/2026"],
+      ["by 2026-12", "by 2026-12-30"],
+      ["pay 3", "pay 3–5 days"],
+      ["You can", "You can‘t use AI."],
+      ["t use AI", "You can´t use AI."],
       ["cafe", "cafe\u0301"],
     ] as const) {
       expect([cut, finds(cut, text)]).toEqual([cut, 1])
@@ -263,9 +269,11 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
     expect(by("Pacific/Honolulu", "23:00")).toBe("2027-01-07")
     expect(by(PACIFIC, "23:59")).toBe("2027-01-06")
     // With no zone or time to go by, or none known, the day it names.
-    expect([by(null, "09:00"), by(null, null), by("Nowhere", "09:00")]).toEqual(
-      ["2027-01-06", "2027-01-06", "2027-01-06"]
-    )
+    expect([
+      by(null, "09:00"),
+      by(null, null),
+      by("Nowhere/Here", "09:00"),
+    ]).toEqual(["2027-01-06", "2027-01-06", "2027-01-06"])
   })
 
   it("keeps my day across a change of clocks", () => {
@@ -277,6 +285,70 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
     expect(own("2027-03-28", "08:30", "Europe/London")).toBe("2027-03-28")
     expect(own("2027-03-28", "07:30", "Europe/London")).toBe("2027-03-27")
     expect(own("2027-11-07", "00:30", PACIFIC)).toBe("2027-11-07")
+    expect(own("2027-03-14", "03:00", "America/New_York")).toBe("2027-03-13")
+    // An hour Chicago skips, then one it has twice: the earlier instant of each.
+    expect(own("2027-03-14", "02:30", "America/Chicago")).toBe("2027-03-13")
+    expect(own("2027-11-07", "01:30", "America/Chicago")).toBe("2027-11-06")
+  })
+
+  it("falls due on my own day of when it happens, with no day to answer by", () => {
+    const by = (happens: unknown): string | null => {
+      const parsed = read(worksheetWith({ replyBy: null, happens }))
+      if (!parsed.ok) throw new Error(parsed.problem)
+      return stepOf(parsed.value).by
+    }
+    const seoul = (day: string): unknown => ({
+      day,
+      time: "09:00",
+      until: null,
+      zone: "Asia/Seoul",
+    })
+    expect(by({ is: "set", at: seoul("2027-01-06") })).toBe("2027-01-05")
+    expect(
+      by({ is: "offered", times: [seoul("2027-01-08"), seoul("2027-01-06")] })
+    ).toBe("2027-01-07")
+  })
+
+  it("takes a zone by its area and in its own case, never an abbreviation", () => {
+    const zoned = (zone: string): unknown =>
+      worksheetWith({
+        replyBy: { day: "2027-01-06", time: "09:00", until: null, zone },
+      })
+    for (const zone of [
+      "UTC",
+      "Asia/Kolkata",
+      "America/Port-au-Prince",
+      "America/Argentina/Buenos_Aires",
+    ]) {
+      expect([zone, findings(zoned(zone))]).toEqual([zone, []])
+    }
+    for (const zone of ["BST", "CST", "IST", "Pacific", "europe/london"]) {
+      expect([zone, read(zoned(zone)).ok]).toEqual([zone, false])
+    }
+    expect(findings(zoned("America/New_york"))).toEqual([
+      expect.stringContaining("America/New_york is no time zone"),
+    ])
+  })
+
+  it("takes a link only in the form every reader takes alike", () => {
+    for (const link of [
+      "https:///a.example/x",
+      "HTTPS://a.example/x",
+      "https://a.example/\u0000",
+      "https://a.example/\u200b",
+      "https://a.example/x y",
+      "https://a.example\\x",
+      "https://é.example/x",
+      "https://",
+    ]) {
+      for (const key of ["page", "message"]) {
+        expect([link, key, read(worksheetWith({ [key]: link })).ok]).toEqual([
+          link,
+          key,
+          false,
+        ])
+      }
+    }
   })
 
   it("takes each fact at its bounds", () => {
@@ -317,7 +389,7 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
             to: "a@b.example",
             ready: {
               subject: "Re: x",
-              body: `${"a".repeat(200)}\n${"a".repeat(56)}`,
+              body: `${"a".repeat(200)}\r\n${"a".repeat(56)}`,
             },
           },
         },
@@ -328,6 +400,14 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
         expect.stringContaining(why),
       ])
     }
+    // As the mailbox reads the text sent: a tab's `t` lengthens a run, and
+    // after a break `data:` begins no word.
+    const reply = (body: string): unknown =>
+      worksheetWith({
+        reply: { to: "a@b.example", ready: { subject: "Re: x", body } },
+      })
+    expect(findings(reply(`\t${"a".repeat(255)}`))).toHaveLength(1)
+    expect(findings(reply("x\ndata:text/csv,x"))).toEqual([])
     expect(
       findings(worksheetWith({ ai: "allowed", excerpt: null }))
     ).toHaveLength(1)
@@ -338,7 +418,7 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
       day: "2027-01-02",
       time: "17:00",
       until: null,
-      zone: "Pacific",
+      zone: "Pacific/Nowhere",
     }
     for (const part of [
       { replyBy: at },
@@ -346,7 +426,7 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
       { happens: { is: "offered", times: [at] } },
     ]) {
       expect(findings(worksheetWith(part))).toEqual([
-        expect.stringContaining("Pacific is no time zone"),
+        expect.stringContaining("Pacific/Nowhere is no time zone"),
       ])
     }
   })
