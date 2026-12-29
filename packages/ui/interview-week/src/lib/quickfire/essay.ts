@@ -190,6 +190,10 @@ type Place = {
   readonly chapter: number | null
 }
 
+/** Said of a newer take home couldn't make out, by its place beside the pick. */
+const LATER_SAID =
+  "You said why again, and that recording couldn't be made out."
+
 /** What Kokoro asks before the owner's take: about the pick, when the take speaks for it. */
 const whyAsked = (pick: string | null, beforePick: boolean): string =>
   pick === null || beforePick ? "What do you say?" : `You picked ${pick}. Why?`
@@ -226,6 +230,7 @@ function cardShots(
   const pickAsked = played !== null && !played.beforePick
   // A reason said before the pick stands before it, never as its reason.
   const changed = reason.kind !== "none" && reason.beforePick
+  const later = reason.kind === "take" ? reason.later : null
   const told = [
     ...(pick !== null && !pickAsked && !changed ? [`You picked ${pick}.`] : []),
     ...(reason.kind === "unheard"
@@ -236,7 +241,9 @@ function cardShots(
           "You said why. The recording is left out to keep this essay to its time, and home still has it.",
         ]
       : []),
+    ...(later?.beforePick === true ? [LATER_SAID] : []),
     ...(pick !== null && changed ? [`After that, you picked ${pick}.`] : []),
+    ...(later?.beforePick === false ? [LATER_SAID] : []),
     `The answer is ${right.id}: ${sentence(right.said)}`,
     sentence(right.why),
     ...(words.reply === undefined ? [] : [sentence(words.reply)]),
@@ -338,9 +345,9 @@ function untaughtSaid(left: number, named: number): string {
       : `${left} more cards were asked this week.`
   const where =
     named === 0
-      ? "Home keeps them, with their answers."
+      ? "Home keeps what was asked, with the answers."
       : left > named
-        ? `${named} of them are named, with their answers, in this video's description.`
+        ? `This video's description names ${named} of them, with the answers.`
         : left === 1
           ? "It is named, with its answer, in this video's description."
           : "They are named, with their answers, in this video's description."

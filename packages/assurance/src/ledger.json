@@ -1073,7 +1073,7 @@
     {
       "id": "rust-rounds-recorded",
       "name": "Rust Rounds' programs get run on home",
-      "why": "A Rust Rounds round sent home is kept there, and so is each week the routine puts in the mailbox (RR12, some-ui#2687); home queues each of their programs and, in the background, hands each to the sandboxed rust-runner and keeps what rustc printed, so a card can show a run made on home. A paired phone sends each round pasted on it home, and brings home's rounds and the runs recorded of them back, through its home-link lane while the app is open (RR4b, some-ui#2347); how that lane's runs went is Settings' readout of what this phone keeps on home.",
+      "why": "A Rust Rounds round sent home is kept there, and so is each week the routine puts in the mailbox (RR12, some-ui#2687); home queues each of their Rust programs (a TypeScript one carries its own run in the week, #4475) and, in the background, hands each to the sandboxed rust-runner and keeps what rustc printed, so a card can show a run made on home. A paired phone sends each round pasted on it home, and brings home's rounds and the runs recorded of them back, through its home-link lane while the app is open (RR4b, some-ui#2347); how that lane's runs went is Settings' readout of what this phone keeps on home.",
       "paths": [
         "server:apps/servers/file_host/src/rust_rounds",
         "server:crates/db/rust_round",
@@ -6067,6 +6067,26 @@
       "class": "record",
       "growth": "Per routine file opened on the phone (folder/name), append-only: a few names a day; no cap (`topik:routine-opened`).",
       "family": "routine-to-home"
+    },
+    {
+      "store": "phone:quickfire-picks",
+      "class": "record",
+      "growth": "Per pick on a Quickfire card (#4471): its set, card, letter and moment, about 100 B; append-only, a changed pick added beside the one before; no cap, and none sent home yet (#4472) (`some-ui:quickfire.picks`).",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:quickfire-sets",
+      "class": "cache",
+      "growth": "Per set of Quickfire cards home gave this phone (#4471): at most 12 cards, a few KB; nothing fetches one yet, so none is held (`some-ui:quickfire.sets`).",
+      "horizon": "none yet: its cap comes with what fetches it (#4472), before any set reaches a phone",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:quickfire-takes",
+      "class": "record",
+      "growth": "bounded: QUICKFIRE_TAKES_MAX = 60 spoken reasons, each <= 60 s: 60 x 60 x 4,000 = 14,400,000 B of audio; none goes home yet (#4472), so past 60 a new one is refused (`some-ui:quickfire.takes`, `some-ui.quickfire-takes`).",
+      "horizon": "none until home takes them (#4472), and no set reaches a phone before then, so none is said; a take whose audio never landed is swept",
+      "family": "what-is-kept"
     },
     {
       "store": "phone:rust-rounds-held",

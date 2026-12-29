@@ -199,7 +199,7 @@ export const WEEK_WORDS = {
       `${ticket} · ${n}. ${to}`,
   },
   figures: "The scenario's figures, given, not measured",
-  rustcSilent: "rustc had nothing to say.",
+  silent: (compiler: string): string => `${compiler} had nothing to say.`,
   printed: "It printed",
   rustcPrinted: "What rustc printed",
   noRunYet:
@@ -287,8 +287,8 @@ export const WEEK_WORDS = {
   paste: {
     open: "Paste an error",
     heading: "An error from your own code",
-    line: "Paste rustc's output as it printed it. Next week's exercise can be built from it.",
-    label: "Paste it as rustc printed it",
+    line: "Paste what rustc or tsc printed, as it printed it. Next week's exercise can be built from it.",
+    label: "Paste it as it was printed",
     left: (n: number): string => `${n} characters left`,
     say: "Say what you make of it, if you like.",
     where:
@@ -510,6 +510,10 @@ export const WEEK_WORDS = {
         goToCode: "Go to the code at that commit, to look around or try things",
         openStarter: "Open main.rs in Vim, in a desk folder for this exercise",
         runStarter: "Compile and run main.rs with rustc, as home does",
+        openTypeScriptStarter:
+          "Open main.ts in Vim, in a desk folder for this exercise",
+        runTypeScriptStarter:
+          "Check main.ts with tsc and run it with node, as the routine does",
         switchWhatIf:
           "Make its branch from the patch, on your box only, and go to it",
         runWhatIf: "Make its branch, then run what the routine ran",

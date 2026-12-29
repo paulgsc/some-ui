@@ -114,6 +114,10 @@ describe("what the phone gets", () => {
       ok: false,
       problems: ["two of its cards ask the same"],
     })
+    // Written twice, a card comes in two orders, since each is shuffled by its number.
+    const [written] = sample()
+    const twice = { ...written, cards: [written!.cards[0], written!.cards[0]] }
+    expect(problemsOf(twice)).toContain("two of its cards ask the same")
     // The same words over other choices is another card.
     const other = {
       ...card,

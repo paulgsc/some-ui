@@ -1,19 +1,20 @@
 /**
- * rustc's recorded result for a program, as home's rust-runner recorded it
- * (RR3): on a card (`../rust-rounds`) and on a week's ticket
- * (`../rust-week`). Its words are the cards' (`lib/play/words`), and
- * `silent` says a program that compiled with nothing from rustc, where a
+ * What a program did: a Rust one's result as home's rust-runner recorded it
+ * (RR3), a TypeScript one's as the routine proved it (RR41), on a card
+ * (`../rust-rounds`) and on a week's ticket (`../rust-week`). Its words are the cards' (`lib/play/words`), and
+ * `silent` says a program that compiled with nothing from its compiler, where a
  * screen says so.
  *
  * A compile error is laid out as the owner's call C650 says (RR23);
- * `lib/rustc-view` decides what is shown.
+ * `lib/rustc-view` and `lib/tsc-view` decide what is shown.
  */
 import type { JSX, ReactNode } from "react"
-import { runHeading, WORDS } from "@rust-rounds/lib/play/words"
+import { runHeading, toolsOf, WORDS } from "@rust-rounds/lib/play/words"
 import type {
   ChildView,
   DiagnosticView,
   Mark,
+  PrintedRun,
   PrintedTone,
 } from "@rust-rounds/lib/rustc-view"
 import {
@@ -24,8 +25,10 @@ import {
   tickedRuns,
   toneOfLevel,
 } from "@rust-rounds/lib/rustc-view"
+import { tscDiagnosticView, tscPrintedLines } from "@rust-rounds/lib/tsc-view"
 import { cn } from "@some-ui/core-utils"
-import type { Diagnostic, RustcRun } from "@some-ui/program-proof"
+import type { ProgramRun } from "@some-ui/program-proof"
+import { LANGUAGE_FACTS } from "@some-ui/program-proof"
 import { CodeCard, codeSurface } from "@some-ui/shared"
 import type { Appearance } from "@some-ui/styles/theme"
 
@@ -88,12 +91,12 @@ const PRINTED_TONE: Readonly<Record<PrintedTone, string | undefined>> = {
 const levelClass = (level: string): string | undefined =>
   PRINTED_TONE[toneOfLevel(level)]
 
-/** rustc's printout exactly as printed, coloured as a terminal colours it. */
+/** A compiler's printout exactly as printed, coloured as a terminal colours it. */
 const Printout = ({
-  text,
+  lines,
   appearance,
 }: {
-  text: string
+  lines: ReadonlyArray<ReadonlyArray<PrintedRun>>
   appearance: Appearance
 }): JSX.Element => (
   <figure className={cn(codeSurface(appearance), "overflow-hidden")}>
@@ -101,7 +104,7 @@ const Printout = ({
       data-scroll-intent="code-display"
       className="m-0 overflow-x-auto p-3 text-xs leading-relaxed whitespace-pre"
     >
-      {printedLines(text).map((runs, line) => (
+      {lines.map((runs, line) => (
         // The printout is fixed text: a line's place is its identity.
         // oxlint-disable-next-line react/no-array-index-key
         <span key={line}>
@@ -118,7 +121,7 @@ const Printout = ({
   </figure>
 )
 
-/** rustc's words, its backticked names in the code colour, ticks kept. */
+/** A compiler's words, its backticked names in the code colour, ticks kept. */
 const Said = ({ text }: { text: string }): JSX.Element => (
   <>
     {tickedRuns(text).map((run, at) =>
@@ -200,7 +203,11 @@ const Child = ({
       {child.spanless && (
         <span className="text-muted-foreground">{RUSTC_GLYPHS.spanless} </span>
       )}
-      <span className={levelClass(child.level)}>{child.level}:</span>{" "}
+      {child.level !== null && (
+        <>
+          <span className={levelClass(child.level)}>{child.level}:</span>{" "}
+        </>
+      )}
       <Said text={child.message} />
     </Line>
     {child.location !== null && <Location location={child.location} />}
@@ -248,7 +255,10 @@ const OneDiagnostic = ({
     <section data-rustc-diagnostic="" className="flex min-w-0 flex-col gap-0.5">
       <Line className="font-bold">
         <span className={levelClass(view.level)}>{view.head}</span>:{" "}
-        <Said text={view.message} />
+        {/* tsc's reasons narrow line by line, each a step further in. */}
+        <span className="whitespace-pre-wrap">
+          <Said text={view.message} />
+        </span>
       </Line>
       {view.location !== null && <Location location={view.location} />}
       <Marks marks={view.marks} />
@@ -260,26 +270,26 @@ const OneDiagnostic = ({
   )
 }
 
-/** Every diagnostic in rustc's words and order, laid out to wrap. */
+/** Every diagnostic in its compiler's words and order, laid out to wrap. */
 const Diagnostics = ({
-  diagnostics,
-  program,
+  compiler,
+  views,
   appearance,
   region,
 }: {
-  diagnostics: ReadonlyArray<Diagnostic>
-  program: string | null
+  compiler: string
+  views: ReadonlyArray<DiagnosticView>
   appearance: Appearance
   region: string | null
 }): JSX.Element => (
   <figure
-    aria-label={WORDS.rustcSaid}
+    aria-label={WORDS.compilerSaid(compiler)}
     className={cn(
       codeSurface(appearance),
       "flex flex-col gap-3 p-3 text-[0.8125rem] leading-normal"
     )}
   >
-    {diagnosticView(diagnostics, program).map((view, at) => (
+    {views.map((view, at) => (
       <div
         // oxlint-disable-next-line react/no-array-index-key
         key={at}
@@ -294,17 +304,46 @@ const Diagnostics = ({
 
 const PrintoutSection = ({
   label,
-  text,
+  lines,
   appearance,
 }: {
   label: string
-  text: string
+  lines: ReadonlyArray<ReadonlyArray<PrintedRun>>
   appearance: Appearance
 }): JSX.Element => (
   <Labelled label={label}>
-    <Printout text={text} appearance={appearance} />
+    <Printout lines={lines} appearance={appearance} />
   </Labelled>
 )
+
+type Refused = Extract<ProgramRun, { outcome: "compile-error" }>
+
+/** A compile error as the phone lays it out, whichever compiler gave it. */
+type LaidOut = {
+  readonly compiler: string
+  /** Empty when home gave only the printout. */
+  readonly views: ReadonlyArray<DiagnosticView>
+  readonly lines: ReadonlyArray<ReadonlyArray<PrintedRun>>
+  /** Whether the views say all that was printed, so the printout opens on a tap. */
+  readonly whole: boolean
+}
+
+function laidOut(run: Refused, program: string | null): LaidOut {
+  if ("language" in run)
+    return {
+      compiler: LANGUAGE_FACTS.typescript.compiler,
+      views: tscDiagnosticView(run.diagnostics),
+      lines: tscPrintedLines(run.stderr),
+      whole: true,
+    }
+  const diagnostics = run.diagnostics ?? []
+  return {
+    compiler: LANGUAGE_FACTS.rust.compiler,
+    views: diagnosticView(diagnostics, program),
+    lines: printedLines(run.stderr),
+    whole: isWhole(diagnostics, run.stderr),
+  }
+}
 
 const CompileError = ({
   run,
@@ -312,34 +351,38 @@ const CompileError = ({
   appearance,
   region,
 }: {
-  run: Extract<RustcRun, { outcome: "compile-error" }>
+  run: Refused
   program: string | null
   appearance: Appearance
   region: string | null
-}): JSX.Element =>
-  run.diagnostics === undefined || run.diagnostics.length === 0 ? (
-    <PrintoutSection
-      label={WORDS.rustcPrinted}
-      text={run.stderr}
-      appearance={appearance}
-    />
-  ) : (
+}): JSX.Element => {
+  const { compiler, views, lines, whole } = laidOut(run, program)
+  if (views.length === 0)
+    return (
+      <PrintoutSection
+        label={WORDS.compilerPrinted(compiler)}
+        lines={lines}
+        appearance={appearance}
+      />
+    )
+  return (
     <>
       <Diagnostics
-        diagnostics={run.diagnostics}
-        program={program}
+        compiler={compiler}
+        views={views}
         appearance={appearance}
         region={region}
       />
-      {/* Open when the laid-out view isn't all rustc printed. */}
-      <details className="min-w-0" open={!isWhole(run.diagnostics, run.stderr)}>
+      {/* Open when the laid-out view isn't all its compiler printed. */}
+      <details className="min-w-0" open={!whole}>
         <summary className="text-muted-foreground min-h-11 cursor-pointer py-3 text-xs font-semibold">
-          {WORDS.rustcPrinted}
+          {WORDS.compilerPrinted(compiler)}
         </summary>
-        <Printout text={run.stderr} appearance={appearance} />
+        <Printout lines={lines} appearance={appearance} />
       </details>
     </>
   )
+}
 
 export const RunView = ({
   run,
@@ -349,17 +392,17 @@ export const RunView = ({
   silent,
   region = null,
 }: {
-  run: RustcRun | null
-  /** The source rustc compiled, which a suggestion is shown applied to. */
+  run: ProgramRun | null
+  /** The source that was compiled, which a suggestion is shown applied to. */
   program?: string | null
   /**
-   * Art direction for rustc's own text, as `CodeCard` takes it: `inherit`
+   * Art direction for the compiler's own text, as `CodeCard` takes it: `inherit`
    * (default) or the host's `"code"`, so it matches the program's card.
    */
   appearance?: Appearance
   /** What the screen says when there is no run. */
   none: string
-  /** Said when the program compiled and rustc printed nothing while it did. */
+  /** Said when the program compiled and its compiler printed nothing while it did. */
   silent?: string
   /**
    * The ticket this run's parts are named for (`data-region`), so an essay's
@@ -378,7 +421,7 @@ export const RunView = ({
       <p className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="font-semibold">{runHeading(run)}</span>
         <span className="text-muted-foreground font-mono text-xs">
-          {WORDS.rustcVersion(run.toolchain)}
+          {toolsOf(run)}
         </span>
       </p>
       {run.outcome === "compile-error" ? (
@@ -390,12 +433,12 @@ export const RunView = ({
         />
       ) : (
         <>
-          {run.compileStderr === "" ? (
+          {!("compileStderr" in run) || run.compileStderr === "" ? (
             silent !== undefined && <p className="text-sm">{silent}</p>
           ) : (
             <PrintoutSection
               label={WORDS.compiling}
-              text={run.compileStderr}
+              lines={printedLines(run.compileStderr)}
               appearance={appearance}
             />
           )}

@@ -163,3 +163,7 @@
 # Input: an open reading's Back (RR40), gray while a thought on it records,
 # until the person stops the take; never a call.
 1 packages/ui/rust-rounds/src/components/rust-week/reading-page.tsx
+
+# Input: Quickfire (#4471): a card's choices and the way back to the sets wait
+# while the owner's spoken reason records, until they stop it; never a call.
+2 apps/www/src/components/quickfire/index.tsx

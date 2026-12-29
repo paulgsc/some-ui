@@ -34,7 +34,7 @@ const ownWords = (stderr: string): string =>
     .filter((line) => !/^\s+at (?:async )?(?:.*\()?node:/.test(line))
     .join("\n")
 
-/** The last line node prints when an error nothing caught ended it, and only then. */
+/** The last line node prints when an error nothing caught ended it; it exits 1 then. */
 const UNCAUGHT = /\nNode\.js v\S+\s*$/
 
 /** Whether node refused the program's syntax, so none of it ran: a SyntaxError from loading the module, or from erasing its types. */
@@ -65,8 +65,14 @@ export function typeScriptRun(ran: TypeScriptRan): TypeScriptRun {
     if (compile.stopped !== null) return stopped(compile.stopped, said)
     const all = tscDiagnostics(printed, file, ran.source)
     const [first] = all
-    // tsc fell over, or printed another way: never the program's error.
-    if (first === undefined) return stopped("exit", said)
+    // tsc exits 1 or 2 for a program's errors, each at a place in a file.
+    // Anything else is tsc fallen over, set up wrong or printing another way.
+    if (
+      first === undefined ||
+      first.at === null ||
+      (compile.status !== 1 && compile.status !== 2)
+    )
+      return stopped("exit", said)
     const stderr = kept(printed)
     return {
       ...by,
@@ -84,7 +90,11 @@ export function typeScriptRun(ran: TypeScriptRan): TypeScriptRun {
   if (run.stopped !== null) return stopped(run.stopped, said)
   if (isCut(run.stdout)) return stopped("output", said)
   if (run.status === 0) return { ...by, outcome: "prints", stdout: run.stdout }
-  if (UNCAUGHT.test(run.stderr) && !refusedSyntax(run.stderr))
+  if (
+    run.status === 1 &&
+    UNCAUGHT.test(run.stderr) &&
+    !refusedSyntax(run.stderr)
+  )
     return {
       ...by,
       outcome: "throws",
