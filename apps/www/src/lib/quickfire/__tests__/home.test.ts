@@ -231,7 +231,7 @@ function phoneOn(home: Home, stands = (): boolean => true): Phone {
       now = at
     },
     run: async (): Promise<unknown> => {
-      await exchangeSets(store, home.send, now, "p1")
+      await exchangeSets(store, home.send, now, "p1", () => undefined)
       quickfire.refresh()
       const ended = await sendPicks(
         {

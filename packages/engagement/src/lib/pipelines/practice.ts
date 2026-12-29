@@ -565,7 +565,7 @@ const quickfire: Pipeline = {
         { id: "cards", name: "A set's cards" },
       ],
     },
-    // Practice Home's card, while the phone holds a set open now.
+    // Practice Home's card, offered while the phone holds a set open now.
     {
       id: "home-card",
       surface: "apk",
