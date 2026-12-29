@@ -68,8 +68,8 @@ function isLost(
 ): boolean {
   if (session.status !== "completed" || session.completedAt == null)
     return false
-  const last = receipt[session.id]
-    ?.filter((copy) => copy.remoteId !== null)
+  const last = (receipt[session.id] ?? [])
+    .filter((copy) => copy.remoteId !== null)
     .at(-1)
   const there = onHome.find((s) => s.id === last?.remoteId)
   return (
