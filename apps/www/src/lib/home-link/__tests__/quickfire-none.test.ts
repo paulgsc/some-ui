@@ -155,7 +155,7 @@ async function opened(): Promise<World> {
       await Promise.resolve()
       return world.answer(asked)
     },
-    onHidden: () => () => undefined,
+    onHidden: () => (): void => undefined,
     now: clock.now,
     after: clock.after,
   })
