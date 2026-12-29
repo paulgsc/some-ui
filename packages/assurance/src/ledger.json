@@ -6912,6 +6912,18 @@
       "family": "cards-essay-rendered"
     },
     {
+      "store": "server:cards_essay_own_link",
+      "class": "record",
+      "growth": "One tiny row per YouTube video the owner records for a cards essay of their own, one from their mailbox (subject, the essay's key, the video's id, when), the newest standing: about one per essay; append-only, triggers abort UPDATE, DELETE only once the account is gone; subject-scoped, it leaves with the account (#4472, server#1814).",
+      "family": "cards-essay-rendered"
+    },
+    {
+      "store": "server:cards_essay_own_deletion",
+      "class": "record",
+      "growth": "One receipt row when a cards essay of the owner's own goes (subject, the essay's key, cause take-deleted or superseded, for take-deleted the deleted take's voice-note id and the YouTube id when there was one, bytes, when): at most one per essay; append-only, triggers abort UPDATE, DELETE only once the account is gone; subject-scoped, it leaves with the account (#4472, server#1814).",
+      "family": "cards-essay-rendered"
+    },
+    {
       "store": "server:report_week",
       "class": "record",
       "growth": "One row per ended ISO week the owner has engagement records for (subject, week, the period read GET /app-events/weeks/:week answers as JSON, a few KB, when written): about one a week, written once a day after the week ends; append-only, triggers abort UPDATE, DELETE only once the account is gone; subject-scoped, it leaves with the account.",

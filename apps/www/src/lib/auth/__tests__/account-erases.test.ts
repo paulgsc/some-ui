@@ -47,6 +47,7 @@ describe("what deleting the account says", () => {
       "Rust Rounds' essay videos",
       "Interview weeks' essay videos",
       "Cards essays withdrawn for your takes",
+      "Cards essays made for you",
       "How each recording ended",
       "Each week's engagement report",
       "Studio's time log",
@@ -59,7 +60,7 @@ describe("what deleting the account says", () => {
       "In Drive",
       "In the mailbox",
       "Rust Rounds' programs",
-      "Cards essays",
+      "Public cards essays",
       "Logs and backups",
     ])
   })
@@ -68,8 +69,18 @@ describe("what deleting the account says", () => {
     expect(textOf(goes, "Cards essays withdrawn for your takes")).toMatch(
       /was deleted or let go/
     )
-    expect(textOf(stays, "Cards essays")).toMatch(
+    expect(textOf(stays, "Public cards essays")).toMatch(
       /already made from one stays as it is/
+    )
+  })
+
+  it("says an essay made from the owner's own answers goes whole, and only a public one stays (#4472)", () => {
+    const own = textOf(goes, "Cards essays made for you")
+    expect(own).toMatch(/your own cards and answers, the video/)
+    expect(own).toMatch(/YouTube links you saved/)
+    expect(own).toMatch(/when, why and how big/)
+    expect(textOf(stays, "Public cards essays")).toMatch(
+      /not from your own answers/
     )
   })
 
