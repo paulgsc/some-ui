@@ -1,0 +1,22 @@
+{
+  "id": "C3027",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/set.ts",
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/key.ts",
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/__tests__/apart.test.ts"
+  ],
+  "chose": "A Quickfire card is written whole and split by code into two files, so the phone never holds a knowledge card's answer. The set holds neither case's; how a decision drill's reaches the phone is #3181's. The set (`some-ui.quickfire-set/1`) has the question, the code, the choices, the subject and the level, and refuses any field of the key. The key (`some-ui.quickfire-key/1`) has the right choice, why each is right or wrong, the concept and the proof. Choices are shuffled from the set's and the card's ids, and cards are only numbered, so neither an order nor a name hints. The package's one door exports the set's module and never the key's or the sample cards, and a test walks its imports to hold that, so no build of the app holds a key.",
+  "options": [
+    "one file with the key in it, which the phone doesn't show; rejected: a screen, a copy or a later change could show it by accident",
+    "cards named for what they ask; rejected: a name such as when-use-ref gave its answer away",
+    "two files split by code, numbered cards and shuffled choices (chosen)"
+  ],
+  "gray": "The owner said the phone doesn't tell whether a pick was right, not how that is held.",
+  "undo": "Record a call that moves this one. To let the phone hold keys, export key.ts and drop the apart test.",
+  "refs": [
+    "#4469",
+    "#4470"
+  ]
+}
