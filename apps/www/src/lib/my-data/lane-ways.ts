@@ -52,6 +52,7 @@ export const LANE_WAYS: Readonly<Record<LaneKind, LaneWay>> = {
   rustPastes: noWay(WORDS.noPage),
   roundLog: KEPT_WAYS["rust-round-log"],
   endings: noWay(WORDS.noPage),
+  quickfirePicks: noWay(WORDS.noPage),
   clock: { kind: "none", why: null },
 }
 

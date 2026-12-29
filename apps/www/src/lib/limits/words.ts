@@ -94,6 +94,7 @@ export const NO_PAGE = {
   lensRecord:
     "No page lists these yet: each answer shows in its grammar lens session.",
   readings: "No page lists these: each opens from its ticket in Rust Rounds.",
+  quickfireSets: "No page lists the past ones: Quickfire opens this week's.",
   practiceDays:
     "No page lists these yet: your reading-aloud totals count every day.",
   lastDrama:
@@ -157,6 +158,13 @@ export const PHONE_LIMITS = {
   },
   hunchTakes: {
     what: "Things you said to the shop",
+    standing: waiting,
+    atLimit: "refused",
+    key: SEND_HOME,
+    then: UNTIL_HOME,
+  },
+  quickfireTakes: {
+    what: "Quickfire reasons",
     standing: waiting,
     atLimit: "refused",
     key: SEND_HOME,
@@ -244,6 +252,12 @@ export const PHONE_LIMITS = {
     standing: (count, limit) => `${count} of ${limit} weeks kept`,
     atLimit: "oldest-goes",
     then: "The oldest week's readings leave this phone, which opens only the week open now. They are still published.",
+  },
+  quickfireSets: {
+    what: "Quickfire's cards, set by set",
+    standing: (count, limit) => `${count} of ${limit} sets kept`,
+    atLimit: "oldest-goes",
+    then: "The oldest set leaves this phone, which opens only this week's. Home still has it. Your picks stay: at home, or here until they get there.",
   },
   practiceDays: {
     what: "Reading-aloud days, day by day",

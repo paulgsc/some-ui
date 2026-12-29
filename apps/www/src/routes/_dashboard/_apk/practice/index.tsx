@@ -1,5 +1,5 @@
 import type { JSX } from "react"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { cn, formatTimecode } from "@some-ui/core-utils"
 import type { Offer, Visit } from "@some-ui/engagement"
 import { pageVisit, watchVisit } from "@some-ui/engagement"
@@ -28,7 +28,8 @@ import { headStart } from "@/lib/head-start"
 import { isOfferedActivityId } from "@/lib/playable"
 import { HOME_OFFERS, studyCardOffers } from "@/lib/practice-home"
 import { matchQueryOutcome } from "@/lib/query-outcome"
-import { phoneQuickfire } from "@/lib/quickfire"
+import { phoneQuickfireStore } from "@/lib/quickfire"
+import { openSets } from "@/lib/quickfire/runtime"
 import { QUICKFIRE_WORDS } from "@/lib/quickfire/words"
 import {
   closedPatch,
@@ -372,11 +373,15 @@ const QuickfireCard = ({ visit }: { visit: Visit }): JSX.Element => {
 }
 
 /**
- * Quickfire's card, while this phone holds a set open now: read once as Home
- * opens, as Rust Rounds' line is. The phone's alone, so other builds drop it.
+ * Quickfire's card, while this phone holds a set open now, one that comes from
+ * home while Home is open included. The phone's alone, so other builds drop it.
  */
 const QuickfireWayIn = ({ visit }: { visit: Visit }): JSX.Element | null => {
-  const [here] = useState(() => phoneQuickfire().getSnapshot().sets.length > 0)
+  const store = phoneQuickfireStore()
+  const here = useSyncExternalStore(
+    store.subscribe,
+    () => openSets(store.sets(), Date.now()).length > 0
+  )
   return here ? <QuickfireCard visit={visit} /> : null
 }
 

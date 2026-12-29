@@ -153,6 +153,8 @@ const SAID_IN_LINK = [
   // The written reflections of every phone, among other logs (HS5).
   "logs-read",
   "practice",
+  // Hands on the words home heard in a Quickfire reason.
+  "quickfire-copy",
   "reflections",
   "reflections-copy",
   // The one-tap answers, with what is noted around a session (C2928).
@@ -178,6 +180,8 @@ const SAID_KEPT_IN = [
   "lib/home-link/notes-for-export",
   // Follows the stores, and reads which of the shelf is on this phone.
   "lib/home-link/practice-reads",
+  // Sends the picks, letters alone, and takes them into the copy.
+  "lib/home-link/quickfire",
   // Which records home refused, by kind and key.
   "lib/home-link/refused-records",
   // Read Rust Rounds' sittings among the logs, and what was played.
@@ -214,6 +218,7 @@ const SAID_READERS = [
   "lib/take-library/index.ts",
   "lib/take-reconcile/index.ts",
   "routes/_dashboard/_apk/game-week.tsx",
+  "routes/_dashboard/_apk/quickfire.tsx",
   "routes/_dashboard/_apk/rust-rounds.tsx",
 ]
 
