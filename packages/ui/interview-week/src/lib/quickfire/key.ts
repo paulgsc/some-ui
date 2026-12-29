@@ -1,6 +1,6 @@
 /**
  * Quickfire's key, `some-ui.quickfire-key/1` (QF1, paulgsc/some-ui#4470;
- * C3025), and the cards as the routine writes them. The routine writes each
+ * C3027), and the cards as the routine writes them. The routine writes each
  * card whole; `offer` splits it in two files: the set the phone gets
  * (`./set`), its cards numbered and its choices shuffled, and this key,
  * which only the routine reads, and tells in the week's essay after it
@@ -10,7 +10,7 @@
  *
  * **A key is proved, not remembered.** A knowledge card's proof is a run of
  * its subject's own tools on a whole program that holds the card's code, or
- * the official documentation's page and version, or both; `PROOFS` lists what
+ * the official documentation's page and version, or both (C3029); `PROOFS` lists what
  * counts for each subject. A decision's proof is its recorded call at a
  * commit.
  *
@@ -58,15 +58,15 @@ const QUICKFIRE_KEY_SCHEMA = "some-ui.quickfire-key/1"
 const TOOLS = ["rustc", "tsc", "node", "react", "next"] as const
 type Tool = (typeof TOOLS)[number]
 
-type Outcome = "refused" | "accepted" | "prints" | "panics"
+type Outcome = "compile-error" | "accepted" | "prints" | "panics" | "throws"
 
 /** What each tool can show: `tsc` and `next build` run nothing. */
 const SHOWS: Record<Tool, ReadonlyArray<Outcome>> = {
-  rustc: ["refused", "accepted", "prints", "panics"],
-  tsc: ["refused", "accepted"],
-  node: ["prints", "panics"],
-  react: ["prints", "panics"],
-  next: ["refused", "accepted"],
+  rustc: ["compile-error", "accepted", "prints", "panics"],
+  tsc: ["compile-error", "accepted"],
+  node: ["prints", "throws"],
+  react: ["prints", "throws"],
+  next: ["compile-error", "accepted"],
 }
 
 /** Each subject's own proofs: its code's language, the tools that settle it and its official documentation's hosts. */
@@ -91,7 +91,9 @@ const PROOFS: Record<
 /**
  * How a card reads at a glance, in seconds (the owner's "quick fire"). Policy
  * (C771), held where cards are written, so moving it refuses no set a phone
- * already has. The width is what the phone's code card shows unwrapped.
+ * already has. The width is the phone's 40 columns, which
+ * Rust Rounds' programs fit too (`LINE_WIDTH_CAP` in its `lib/lint`; its
+ * `lib/sample-week`).
  */
 const SHORT = {
   question: 140,
@@ -100,16 +102,23 @@ const SHORT = {
   codeColumns: 40,
 } as const
 
+/**
+ * What a run came to. It stands only until QF5 (#4474), which takes
+ * `@some-ui/program-proof`'s (#4475) in its place before any real key exists,
+ * and adds there what that lacks: `react`, `next` and `accepted`. The names
+ * are already that package's wherever the meaning is the same.
+ */
 const OutcomeSchema = z.discriminatedUnion("outcome", [
-  /** The tool refused it; `code` is the first error's, or null when it has none. */
+  /** The tool refused it; `code` is the first error's, or null when it has none. `says` holds where it points. */
   z.strictObject({
-    outcome: z.literal("refused"),
+    outcome: z.literal("compile-error"),
     code: TextSchema.nullable(),
     says: TextSchema,
   }),
   z.strictObject({ outcome: z.literal("accepted") }),
   z.strictObject({ outcome: z.literal("prints"), stdout: TextSchema }),
   z.strictObject({ outcome: z.literal("panics"), says: TextSchema }),
+  z.strictObject({ outcome: z.literal("throws"), says: TextSchema }),
 ])
 
 const RunSchema = z.strictObject({
