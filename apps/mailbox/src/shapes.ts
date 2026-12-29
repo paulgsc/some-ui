@@ -897,8 +897,9 @@ export function stepSessionRefusal(
 /**
  * An essay's script, named `<kind>-<week>.json` for the week it answers, and
  * `-r2` on for a correction: a Rust Rounds essay's (`rust-essay`,
- * `some-ui.rust-essay/1`) or an interview essay's (`interview-essay`,
- * `some-ui.interview-essay/1`, IW6), each by its `week.id` (`EssaySchema` and
+ * `some-ui.rust-essay/1`), an interview essay's (`interview-essay`,
+ * `some-ui.interview-essay/1`, IW6) or a Quickfire week's
+ * (`quickfire-essay`, `some-ui.quickfire-essay/1`, QF4), each by its `week.id` (`EssaySchema` and
  * `InterviewEssaySchema` in `@some-ui/video-render`).
  */
 export const essayRefusal =

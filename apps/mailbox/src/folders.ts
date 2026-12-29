@@ -32,6 +32,7 @@ import {
   WAITING_NAME,
   waitingRefusal,
 } from "./outcome-shapes"
+import { quickfireKeyRefusal, quickfireSetRefusal } from "./quickfire-shapes"
 import { DECISIONS_NAME, isCalendarDay } from "./shape-checks"
 import {
   driveTakesRefusal,
@@ -220,6 +221,23 @@ const FOLDERS: {
         schema: "some-ui.interview-essay/1",
         refuses: essayRefusal("interview-essay"),
       },
+      // A week's Quickfire cards on one topic, without their answers, for home
+      // to keep and serve to the phone (QF3, paulgsc/some-ui#4472).
+      {
+        folder: "brief",
+        name: /^quickfire-set-\d{4}-w\d{2}-[a-z]{1,20}\.json$/,
+        schema: "some-ui.quickfire-set/1",
+        refuses: quickfireSetRefusal,
+      },
+      // The script of the essay that tells a week's Quickfire answers, put once
+      // the week has closed, for home to keep and render (QF4,
+      // paulgsc/some-ui#4473).
+      {
+        folder: "brief",
+        name: /^quickfire-essay-\d{4}-w\d{2}(-r(?:[2-9]|[1-9]\d+))?\.json$/,
+        schema: "some-ui.quickfire-essay/1",
+        refuses: essayRefusal("quickfire-essay"),
+      },
       // The deck for a next step a reply asks of the owner, from the mail
       // pass, for home to keep and serve to the phone (JOBMAIL-STEP, the
       // owner's words of 2026-12-09 on paulgsc/some-ui#3789: "the routine
@@ -371,6 +389,14 @@ const FOLDERS: {
     name: DEPLOYED_NAME,
     schema: "some-ui.deploy-applied/1",
     refuses: deployAppliedRefusal,
+  },
+  "quickfire-key": {
+    // The answers of a Quickfire set, which the routine alone reads until the
+    // week's essay tells them (`roles.ts`; paulgsc/some-ui#4469).
+    folder: "quickfire-key",
+    name: /^quickfire-key-\d{4}-w\d{2}-[a-z]{1,20}\.json$/,
+    schema: "some-ui.quickfire-key/1",
+    refuses: quickfireKeyRefusal,
   },
   outcome: {
     // What the mail pass read of one reply to an application,

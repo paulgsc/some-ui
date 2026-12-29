@@ -641,6 +641,164 @@ describe("an interview essay's script rides brief (MB2, IW6)", () => {
   })
 })
 
+describe("Quickfire (MB2, #4469)", () => {
+  const ID = "2027-w02-rust"
+  const CARD = {
+    kind: "knowledge",
+    id: "q1",
+    subject: "rust",
+    level: "everyday",
+    question: "Which print does the compiler refuse?",
+    code: { language: "rust", text: "let w = v;" },
+    choices: [
+      { id: "A", text: "Both" },
+      { id: "B", text: "Neither" },
+    ],
+  }
+  const SET = {
+    schema: "some-ui.quickfire-set/1",
+    id: ID,
+    topic: "rust",
+    by: "claude-routine",
+    opens: "2027-01-11T00:00:00-08:00",
+    due: "2027-01-17T23:59:00-08:00",
+    cards: [CARD],
+  }
+  const KEY = {
+    schema: "some-ui.quickfire-key/1",
+    set: ID,
+    answers: [{ kind: "knowledge", card: "q1", right: "B" }],
+  }
+  const SET_AS = `quickfire-set-${ID}.json`
+  const KEY_AS = `quickfire-key-${ID}.json`
+  const putSet = (d: Deps, body: unknown, name = SET_AS): Promise<Response> =>
+    put(d, "brief", name, { body: JSON.stringify(body) })
+  const putKey = (d: Deps, body: unknown, name = KEY_AS): Promise<Response> =>
+    put(d, "quickfire-key", name, { body: JSON.stringify(body) })
+
+  it("the routine puts a key and reads it back, and it rings no one", async () => {
+    const rings: Array<Folder> = []
+    const d = deps(memoryStore(), [], rings)
+    expect((await putKey(d, KEY)).status).toBe(201)
+    expect((await putKey(d, KEY)).status).toBe(200)
+    const read = await send(d, "GET", `/v1/quickfire-key/items/${KEY_AS}`)
+    expect(await read.text()).toBe(JSON.stringify(KEY))
+    expect(rings).toEqual([])
+  })
+
+  it("neither of home's tokens lists, reads, puts, archives, restores or asks for a key", async () => {
+    const d = deps()
+    const body = JSON.stringify(KEY)
+    expect((await putKey(d, KEY)).status).toBe(201)
+    const sha = createHash("sha256").update(body).digest("hex")
+    for (const token of [HOME, ARCHIVE]) {
+      const at = "/v1/quickfire-key"
+      const answers = [
+        await send(d, "GET", `${at}/items`, { token }),
+        await send(d, "GET", `${at}/items/${KEY_AS}`, { token }),
+        await put(d, "quickfire-key", KEY_AS, { token, body }),
+        await send(d, "DELETE", `${at}/items/${KEY_AS}`, {
+          token,
+          headers: { "if-match": `"${sha}"` },
+        }),
+        await send(d, "GET", `${at}/archived`, { token }),
+        await send(d, "GET", `${at}/wanted`, { token }),
+        await send(d, "PUT", `${at}/wanted/${KEY_AS}`, { token }),
+      ]
+      expect(answers.map(({ status }) => status)).toEqual(
+        answers.map(() => 403)
+      )
+      for (const answer of answers) {
+        expect(await answer.text()).not.toContain("quickfire-key-")
+      }
+    }
+  })
+
+  it("home reads a set and the essay that tells its answers, and puts neither", async () => {
+    const d = deps()
+    const essay = JSON.stringify({
+      schema: "some-ui.quickfire-essay/1",
+      week: { id: "2027-w02" },
+    })
+    const files = [
+      [SET_AS, JSON.stringify(SET)],
+      ["quickfire-essay-2027-w02.json", essay],
+      ["quickfire-essay-2027-w02-r2.json", essay],
+    ] as const
+    for (const [name, body] of files) {
+      expect((await put(d, "brief", name, { body })).status).toBe(201)
+      const read = await send(d, "GET", `/v1/brief/items/${name}`, {
+        token: HOME,
+      })
+      expect(await read.text()).toBe(body)
+      expect((await put(d, "brief", name, { body, token: HOME })).status).toBe(
+        403
+      )
+    }
+  })
+
+  it.each<[string, unknown, string]>([
+    [
+      "a card that says which is right",
+      { ...SET, cards: [{ ...CARD, right: "B" }] },
+      "right is not part of a card",
+    ],
+    [
+      "a choice that says it is right",
+      {
+        ...SET,
+        cards: [{ ...CARD, choices: [{ id: "A", text: "Both", right: true }] }],
+      },
+      "right is not part of a choice",
+    ],
+    [
+      "a proof in the code",
+      { ...SET, cards: [{ ...CARD, code: { ...CARD.code, proof: "E0382" } }] },
+      "proof is not part of a card's code",
+    ],
+    [
+      "answers beside the cards",
+      { ...SET, answers: KEY.answers },
+      "answers is not part of a Quickfire set",
+    ],
+    [
+      "an answer inside a text",
+      { ...SET, cards: [{ ...CARD, level: { right: "B" } }] },
+      "a card's level must be text",
+    ],
+    ["no cards", { ...SET, cards: [] }, "cards must be a list of at least one"],
+    [
+      "a topic no set has",
+      { ...SET, id: "2027-w02-cobol" },
+      "id must be the set's week and topic, like 2027-w02-rust",
+    ],
+    [
+      "another set's id",
+      { ...SET, id: "2027-w03-rust" },
+      "the name must carry the set's id",
+    ],
+  ])("refuses a set with %s", async (_, body, error) => {
+    const answer = await putSet(deps(), body)
+    expect(answer.status).toBe(422)
+    expect(await json(answer)).toEqual({ error })
+  })
+
+  it("refuses a key for another set, with no answers, or sent as a set", async () => {
+    const d = deps()
+    for (const [body, error] of [
+      [{ ...KEY, set: "2027-w03-rust" }, "the name must carry the set's id"],
+      [{ ...KEY, answers: [] }, "answers must be a list of at least one"],
+      [{ ...KEY, cards: [] }, "cards is not part of a Quickfire key"],
+    ] as const) {
+      expect(await json(await putKey(d, body))).toEqual({ error })
+    }
+    expect((await putSet(d, KEY)).status).toBe(422)
+    expect(
+      (await put(d, "brief", KEY_AS, { body: JSON.stringify(KEY) })).status
+    ).toBe(422)
+  })
+})
+
 describe("a next step's brief rides brief (MB2, JOBMAIL-STEP)", () => {
   /** job-desk's own sample, so the Worker takes what the schema's owner writes. */
   const BRIEF = readFileSync(

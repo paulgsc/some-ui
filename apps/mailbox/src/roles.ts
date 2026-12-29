@@ -58,11 +58,13 @@ const RECORDS: ReadonlyArray<Folder> = [
 ]
 
 /**
- * Every folder: the records, home's index, `snips`, a capture's list, which
+ * Every folder both the routine and the archive role read: the records, home's index, `snips`, a capture's list, which
  * nothing archives or asks back: home keeps no copy of what a capture can make
  * again (owner, 2026-11-21, #3114; `docs/calls/C946.json`), and the deploy
  * relay's `deploy` and `deployed`, which nothing archives either (README,
- * "The deploy relay").
+ * "The deploy relay"). `quickfire-key` is not among them: it holds the answers
+ * the phone never tells, so neither of home's tokens may read it, and nothing
+ * archives it (paulgsc/some-ui#4469, C3028).
  */
 const ALL: ReadonlyArray<Folder> = [
   ...RECORDS,
@@ -109,7 +111,7 @@ export const ROLES: { readonly [R in Role]: Grant & { readonly role: R } } = {
   routine: {
     role: "routine",
     token: (tokens) => tokens.routine,
-    get: ALL,
+    get: [...ALL, "quickfire-key"],
     put: [
       "brief",
       "scene",
@@ -119,6 +121,7 @@ export const ROLES: { readonly [R in Role]: Grant & { readonly role: R } } = {
       "picked",
       "deploy",
       "outcome",
+      "quickfire-key",
     ],
     ask: ASKED,
     move: [],
