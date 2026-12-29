@@ -223,6 +223,7 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
     file: z.string(),
     through: z.number(),
     voice: Ids,
+    untouched: Ids.optional(),
   }),
   z.object({ ...Stamp, type: z.literal("arrived"), shareId: z.string() }),
 ])

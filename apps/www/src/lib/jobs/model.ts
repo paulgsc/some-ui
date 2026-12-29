@@ -66,6 +66,9 @@ export type ShareKind = (typeof SHARE_KINDS)[number]
 export const refusedFile = (kind: ShareKind, says: string): string =>
   `${kind}@${says}`
 
+/** The most days home keeps with a share; one with more says none. */
+export const UNTOUCHED_MAX = 366
+
 /** The digests no event names that the phone keeps a copy of. */
 export const DIGESTS_KEPT = 30
 
@@ -250,6 +253,14 @@ export type JobEvent = { id: string; at: string } & (
       /** The log's length when it was made: it covers every event before. */
       through: number
       voice: ReadonlyArray<string>
+      /**
+       * The days whose picks a decisions file said were left untouched, none
+       * among them, for my other phones (#4395): absent where home didn't take
+       * it yet as the file was filed (`UNTOUCHED_EPOCH`), and in one an earlier
+       * build made. Said as it is recorded and never after, since home holds
+       * one event under an id for good.
+       */
+      untouched?: ReadonlyArray<string>
     }
   /** A share's files arrived (filed with home, or confirmed before HF2): they count as sent. */
   | { type: "arrived"; shareId: string }
@@ -368,7 +379,8 @@ export type JobsState = {
    * The days whose picks each share's file said were left untouched, by the
    * share's id, none among them (`untouchedReported`): known by the file, not
    * by the clock, which can move (#4388). The phone's own note, as `carried`
-   * is; a share made before it was kept, or by another phone, has none.
+   * is; a share made before it was kept has none, and one of another phone's
+   * says its own (`daysSaid`).
    */
   untouched: Readonly<Record<string, ReadonlyArray<string>>>
   /**
