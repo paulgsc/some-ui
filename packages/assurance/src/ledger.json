@@ -6069,6 +6069,26 @@
       "family": "routine-to-home"
     },
     {
+      "store": "phone:quickfire-picks",
+      "class": "record",
+      "growth": "Per pick on a Quickfire card (#4471): its set, card, letter and moment, about 100 B; append-only, a changed pick added beside the one before; no cap, and none sent home yet (#4472) (`some-ui:quickfire.picks`).",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:quickfire-sets",
+      "class": "cache",
+      "growth": "Per set of Quickfire cards home gave this phone (#4471): at most 12 cards, a few KB; nothing fetches one yet, so none is held (`some-ui:quickfire.sets`).",
+      "horizon": "none yet: its cap comes with what fetches it (#4472), before any set reaches a phone",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:quickfire-takes",
+      "class": "record",
+      "growth": "bounded: QUICKFIRE_TAKES_MAX = 60 spoken reasons, each <= 60 s: 60 x 60 x 4,000 = 14,400,000 B of audio; none goes home yet (#4472), so past 60 a new one is refused (`some-ui:quickfire.takes`, `some-ui.quickfire-takes`).",
+      "horizon": "none until home takes them (#4472), and no set reaches a phone before then, so none is said; a take whose audio never landed is swept",
+      "family": "what-is-kept"
+    },
+    {
       "store": "phone:rust-rounds-held",
       "class": "record",
       "growth": "Per round taken from a tutor's reply or from home (a few KB of cards, at most 32 KiB, home's ROUND_CEILING, for one from home), each version of the tutor notes taken with one, one recorded rustc run per read or variant card, filled once when the phone brings it from home (RR4b, at most 4 KiB of what the program printed on each stream), per round the phone knows home holds, refused or can't read, its id, and per card whose program home ended for good without a recording, its key; only added to, never rewritten or dropped, by the session and by the lane alike (each write is merged into what is stored); no cap (`some-ui:rust-rounds.held`).",

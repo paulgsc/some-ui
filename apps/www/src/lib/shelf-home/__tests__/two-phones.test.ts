@@ -1004,7 +1004,7 @@ describe("HS3: Korean's shelf across two phones", () => {
     await settle(a, b)
     // Removed on this phone alone, as the older build did: home keeps it.
     const sent = readSent(a.storage, "a")
-    const bytes = sent.shelf["topik/cafe"]?.split(" ")[0] ?? ""
+    const bytes = sent.shelf["topik/cafe"].split(" ")[0] ?? ""
     await a.removes("cafe")
     a.storage.removeItem("some-ui.home.shelf-removed.v1")
     rememberSent(a.storage, sent, { shelf: { "topik/cafe": bytes } })
@@ -1026,7 +1026,7 @@ describe("HS3: Korean's shelf across two phones", () => {
     await settle(a)
     const sent = readSent(a.storage, "a")
     rememberSent(a.storage, sent, {
-      shelf: { "topik/cafe": sent.shelf["topik/cafe"]?.split(" ")[0] ?? "" },
+      shelf: { "topik/cafe": sent.shelf["topik/cafe"].split(" ")[0] ?? "" },
     })
     await a.removes("cafe")
     deleting = async (): Promise<void> => {
@@ -1044,7 +1044,7 @@ describe("HS3: Korean's shelf across two phones", () => {
     await settle(b, a)
     const sent = readSent(b.storage, "b")
     rememberSent(b.storage, sent, {
-      shelf: { "topik/cafe": sent.shelf["topik/cafe"]?.split(" ")[0] ?? "" },
+      shelf: { "topik/cafe": sent.shelf["topik/cafe"].split(" ")[0] ?? "" },
     })
     await a.removes("cafe")
     await settle(a, b)

@@ -2,8 +2,8 @@ import type { JSX } from "react"
 
 /**
  * A copy the clipboard refused, folded under `label` for the thumb to open
- * and select: the hand-off family's one fallback, for the tutor's copy and
- * a partner's (RR35). Folded, so opening it is the owner's own act and
+ * and select: the hand-off family's one fallback, for the tutor's copy, a
+ * partner's (RR35) and a Quickfire card's (#4471). Folded, so opening it is the owner's own act and
  * nothing grows into the layout on its own (HS1).
  */
 export const CopyFallback = ({

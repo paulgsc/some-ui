@@ -1,5 +1,4 @@
 import ROUTINE from "@rust-rounds-root/ROUTINE.md?raw"
-import { recordOf } from "@rust-rounds/lib/decay"
 import type { ForkOption, Week } from "@rust-rounds/lib/formats/week"
 import { WeekV2Schema } from "@rust-rounds/lib/formats/week"
 import type { MailboxFile, Prepared } from "@rust-rounds/lib/monday/bundle"
@@ -46,6 +45,7 @@ import { isRecord } from "@some-ui/core-utils"
 import type { RustcRun } from "@some-ui/program-proof"
 import { RustcRunSchema } from "@some-ui/program-proof"
 import { ESSAY_FOLD_VERSION, parseEssay } from "@some-ui/video-render"
+import { recordOf } from "@some-ui/video-render/decay"
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 

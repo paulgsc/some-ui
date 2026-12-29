@@ -22,6 +22,11 @@
   },
   "dependencies": {
     "@some-ui/core-utils": "workspace:*",
+    "@types/react": "^19.0.4",
+    "@types/react-dom": "^19.0.2",
+    "happy-dom": "21.0.4",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
     "typescript": "catalog:",
     "zod": "catalog:"
   },

@@ -1,3 +1,6 @@
+import { describe, expect, it } from "vitest"
+
+import type { Judged } from "@video-render/decay"
 import {
   cellOf,
   chartOf,
@@ -5,15 +8,13 @@ import {
   recordOf,
   roleAt,
   weeksBetween,
-} from "@rust-rounds/lib/decay"
-import type { Judged } from "@rust-rounds/lib/decay"
-import { SAMPLE_FIRST, SAMPLE_JUDGED } from "@rust-rounds/lib/decay/sample"
+} from "@video-render/decay"
 import {
   ESSAY_CONCEPTS_MOST,
   ESSAY_WEEKS_MOST,
   sampleEssay,
-} from "@some-ui/video-render"
-import { describe, expect, it } from "vitest"
+} from "@video-render/index"
+import { SAMPLE_FIRST, SAMPLE_JUDGED } from "./fixtures/decay-sample"
 
 const BOUNDS = { weeks: ESSAY_WEEKS_MOST, concepts: ESSAY_CONCEPTS_MOST }
 const DROP = { id: "drop-order", name: "Drop order and destructors" }

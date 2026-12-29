@@ -8,12 +8,10 @@
  * ticket's answer was (a take and what home heard in it, or the silence and
  * how often the ticket was opened), and next week's frame: its id, when it
  * opens and is due, and its seeds and topics (`chooseTopics`), the decay
- * record's concepts due first (RR19, `@rust-rounds/lib/decay`). The model then
+ * record's concepts due first (RR19, `@some-ui/video-render/decay`). The model then
  * writes only the values `values.ts` asks for; `finish.ts` builds and checks
  * the two files from the bundle and those values.
  */
-import type { DueConcept, Judged } from "@rust-rounds/lib/decay"
-import { dueAt, recordOf, weeksBetween } from "@rust-rounds/lib/decay"
 import { REFERENCES } from "@rust-rounds/lib/formats/week"
 import type { Reference, Ticket, Week } from "@rust-rounds/lib/formats/week"
 import { REAL_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
@@ -38,6 +36,8 @@ import type { CodeRepo } from "@some-ui/core-utils"
 import { pacificDay, weekAround } from "@some-ui/core-utils"
 import type { Essay, Worked } from "@some-ui/video-render"
 import { parseEssay, WORK_MODELS } from "@some-ui/video-render"
+import type { DueConcept, Judged } from "@some-ui/video-render/decay"
+import { dueAt, recordOf, weeksBetween } from "@some-ui/video-render/decay"
 import { z } from "zod"
 
 const BUNDLE_SCHEMA = "some-ui.rust-monday/1"
