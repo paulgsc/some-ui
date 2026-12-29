@@ -110,6 +110,8 @@ export const TSC_MAJOR = "7"
  * at hand may run (`using`, decorators): such a program is `stopped`.
  */
 export const TSC_FLAGS = [
+  // A tsconfig.json in a folder above says nothing of the program.
+  "--ignoreConfig",
   "--noEmit",
   "--strict",
   "--noImplicitReturns",

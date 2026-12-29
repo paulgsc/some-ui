@@ -455,7 +455,7 @@ describe("a TypeScript starter's commands (RR41)", () => {
     expect(readFileSync(join(desk, "main.ts"), "utf8")).toBe("console.log(1)\n")
     const run = commandFor(commands, "runTypeScriptStarter")
     expect(run).toContain(
-      "npx --yes -p typescript@7 tsc main.ts --noEmit --strict "
+      "npx --yes -p typescript@7 tsc main.ts --ignoreConfig --noEmit --strict "
     )
     expect(run).toMatch(/ && node main\.ts$/)
   })
