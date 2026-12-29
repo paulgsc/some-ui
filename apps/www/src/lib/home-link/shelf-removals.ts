@@ -20,6 +20,12 @@
  * no `seen`, and one can be let go before a list already asked for lands: the
  * item can then show here until the next read (SHF1's Tolerance,
  * `lib/shelf-home`).
+ *
+ * This is the screens' copy, in the page's storage, which a killed app can
+ * find put back as it was a moment before. What waits is the database's to
+ * say (`device-backend/shelf-removed`), written with the delete of the item:
+ * each move here is made there first, and `recall` puts this right from it
+ * once, as the app starts, before anything reads it.
  */
 import type { HomeCall, KeyedStorage } from "@some-ui/core-utils"
 import {
@@ -31,6 +37,14 @@ import {
   writeKept,
 } from "@some-ui/core-utils"
 import type { ShelfItem } from "@some-ui/shared"
+
+import type { RemovedItem } from "@/lib/device-backend/shelf-removed"
+import {
+  forgetItemsRemoved,
+  itemsRemoved,
+  takeOverRemoved,
+} from "@/lib/device-backend/shelf-removed"
+import type { SqlDriver } from "@/lib/device-backend/sql"
 
 import type { SendReport } from "./shelf"
 import { answered, listOnHome } from "./shelf"
@@ -116,7 +130,12 @@ function put(storage: Store, next: Removal): boolean {
   return kept
 }
 
-const of = (storage: Store, pairing: string, key: string): Removal =>
+/** The removal of `key` under `pairing`, one with nothing in it where there is none. */
+export const removalOf = (
+  storage: Store,
+  pairing: string,
+  key: string
+): Removal =>
   removalsUnder(storage, pairing).find((r) => r.key === key) ?? {
     pairing,
     key,
@@ -131,7 +150,7 @@ export function noteRemoved(
   item: ShelfItem,
   home: boolean
 ): boolean {
-  const was = of(storage, pairing, item.key)
+  const was = removalOf(storage, pairing, item.key)
   return put(storage, {
     ...was,
     hashes: [...new Set([...was.hashes, item.contentHash])],
@@ -139,17 +158,122 @@ export function noteRemoved(
   })
 }
 
+/** Puts the removal of a key back as it `was`: the phone couldn't remove the item. */
+export function putBack(storage: Store, was: Removal): void {
+  put(storage, was)
+}
+
+/** The database's word on what waits. */
+export type RemovalNotes = {
+  /** Puts the page's copy right, once in the app's life. Throws where the store can't be read. */
+  readonly recall: () => Promise<void>
+  /** `hashes` of `key` no longer wait. */
+  readonly settled: (
+    pairing: string,
+    key: string,
+    hashes: ReadonlyArray<string>
+  ) => Promise<void>
+}
+
+export function removalNotes(
+  storage: () => Store,
+  db: () => Promise<SqlDriver>
+): RemovalNotes {
+  let recalled: Promise<void> | null = null
+  const recall = async (): Promise<void> => {
+    const store = storage()
+    const waiting = await itemsRemoved(await db())
+    if (waiting === null)
+      await takeOverRemoved(
+        await db(),
+        all(store).flatMap(({ pairing, key, hashes }) =>
+          hashes.map((contentHash) => ({
+            pairing,
+            key,
+            contentHash,
+            seenAt: null,
+          }))
+        )
+      )
+    else {
+      const next = asNoted(all(store), waiting)
+      if (JSON.stringify(next) === JSON.stringify(all(store))) return
+      writeKept(store, REMOVED_KEY, next, read)
+      listeners.notify()
+    }
+  }
+  return {
+    recall: () =>
+      (recalled ??= recall().catch((error: unknown) => {
+        recalled = null
+        throw error
+      })),
+    settled: async (pairing, key, hashes) =>
+      forgetItemsRemoved(await db(), pairing, key, hashes),
+  }
+}
+
+/**
+ * `here` with what `waiting` says waits, and nothing else waiting. One that
+ * waits here alone was never made, the app closed before its item went, or is
+ * answered for: home's copy it names shows again, till home's list is read
+ * where that has gone.
+ */
+function asNoted(
+  here: ReadonlyArray<Removal>,
+  waiting: ReadonlyArray<RemovedItem>
+): ReadonlyArray<Removal> {
+  const idOf = ({ pairing, key }: Pick<Removal, "pairing" | "key">): string =>
+    JSON.stringify([pairing, key])
+  const noted = new Set(
+    waiting.map((item) => `${idOf(item)} ${item.contentHash}`)
+  )
+  const next = new Map<string, Removal>(
+    here.map((removal) => {
+      const id = idOf(removal)
+      const isNoted = removal.hashes.every((h) => noted.has(`${id} ${h}`))
+      return [id, { ...removal, hashes: [], seen: isNoted ? removal.seen : [] }]
+    })
+  )
+  for (const item of waiting) {
+    const { pairing, key, contentHash, seenAt } = item
+    const was = next.get(idOf(item)) ?? { pairing, key, hashes: [], seen: [] }
+    next.set(idOf(item), {
+      ...was,
+      hashes: [...was.hashes, contentHash],
+      seen: seenAt === null ? was.seen : [...new Set([...was.seen, seenAt])],
+    })
+  }
+  return [...next.values()].filter(
+    ({ hashes, seen }) => hashes.length > 0 || seen.length > 0
+  )
+}
+
 /** The owner kept `item`: the same bytes are no longer removed; anything else removed there still goes. */
-export function noteKept(
+export async function noteKept(
+  storage: Store,
+  notes: RemovalNotes,
+  pairing: string,
+  { key, contentHash }: ShelfItem
+): Promise<void> {
+  if (!removalOf(storage, pairing, key).hashes.includes(contentHash)) return
+  await notes.settled(pairing, key, [contentHash])
+  without(storage, pairing, key, [contentHash])
+}
+
+/** Takes `hashes` out of what waits of `key`, as it is now; `seen`, home's copy they were removed from. */
+function without(
   storage: Store,
   pairing: string,
-  item: ShelfItem
+  key: string,
+  hashes: ReadonlyArray<string>,
+  seen: ReadonlyArray<string> = []
 ): void {
-  const was = of(storage, pairing, item.key)
-  if (!was.hashes.includes(item.contentHash)) return
+  const now = removalOf(storage, pairing, key)
   put(storage, {
-    ...was,
-    hashes: was.hashes.filter((h) => h !== item.contentHash),
+    ...now,
+    hashes: now.hashes.filter((h) => !hashes.includes(h)),
+    seen: [...new Set([...now.seen, ...seen])],
   })
 }
 
@@ -176,8 +300,10 @@ export async function sendRemovals(
   send: HomeCall,
   report: SendReport,
   storage: Store,
+  notes: RemovalNotes,
   pairing: string
 ): Promise<void> {
+  await notes.recall()
   const waiting = removalsUnder(storage, pairing).filter(
     (r) => r.hashes.length > 0
   )
@@ -189,11 +315,12 @@ export async function sendRemovals(
   }
   for (const { key } of waiting) {
     // As it is now: the same item kept again since is no longer removed.
-    const removal = of(storage, pairing, key)
+    const removal = removalOf(storage, pairing, key)
     if (removal.hashes.length === 0) continue
     const there = list.find((item) => item.key === removal.key)
     if (there === undefined || !removal.hashes.includes(there.contentHash)) {
-      put(storage, { ...removal, hashes: [] })
+      await notes.settled(pairing, key, removal.hashes)
+      without(storage, pairing, key, removal.hashes)
       continue
     }
     const answer = await answered(report, () =>
@@ -204,12 +331,8 @@ export async function sendRemovals(
       report.other += 1
       continue
     }
-    // As it is now: what was removed while home answered still waits.
-    const now = of(storage, pairing, key)
-    put(storage, {
-      ...now,
-      hashes: now.hashes.filter((h) => h !== there.contentHash),
-      seen: [...new Set([...now.seen, there.savedAt])],
-    })
+    // What was removed while home answered still waits.
+    await notes.settled(pairing, key, [there.contentHash])
+    without(storage, pairing, key, [there.contentHash], [there.savedAt])
   }
 }

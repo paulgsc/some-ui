@@ -46,7 +46,10 @@
  *   the removal) × what this phone remembers sending (this build's memory,
  *   an older build's by the bytes alone, one of an item no longer here,
  *   none: a reset phone) × the shelf full or not × paired or not, or paired
- *   anew, once or often, while a removal is noted or sent.
+ *   anew, once or often, while a removal is noted or sent × the app killed at
+ *   any write of a removal, of its answer or of a keep after it, with the
+ *   page's storage put back as it was last saved (KS1): the item is then
+ *   where it was, or its removal is known (`device-backend/shelf-removed`).
  * - Tolerance: a phone still on an older build sends over another's item of
  *   the same name, and never removes on home. Home has no delete or keep
  *   that depends on what it holds, so an item another phone sends in the
@@ -57,7 +60,10 @@
  *   no longer listed it when this phone came to send the removal (the other
  *   phone's reached home first, or home's answer to this one's was lost),
  *   or where a list asked for before home let it go lands after the removal
- *   is settled; nothing is lost or removed by it. A phone paired afresh
+ *   is settled, or where the app was killed before the page's storage was
+ *   saved with home's answer; nothing is lost or removed by it. Where the page
+ *   has no room as the app starts, a removal put back so waits for a start
+ *   that has. A phone paired afresh
  *   with no memory of what it sent sends what it still holds again. An item
  *   whose removal hadn't reached home when the phone paired anew, home away
  *   or the pairing made as it was noted, stays on home and shows again. Where
@@ -94,14 +100,18 @@ import { phoneCopy } from "@/lib/home-link/phone-copy"
 import type { Sent } from "@/lib/home-link/sent"
 import { forgetShelfItem, heldUnder } from "@/lib/home-link/sent"
 import { askShelf, askShelfItem } from "@/lib/home-link/shelf-read"
-import type { Removal } from "@/lib/home-link/shelf-removals"
+import type { Removal, RemovalNotes } from "@/lib/home-link/shelf-removals"
 import {
   forgetSettled,
   noteKept,
   noteRemoved,
   onShelfRemoval,
+  PAIRINGS_KEPT,
+  putBack,
+  removalOf,
   removalsUnder,
 } from "@/lib/home-link/shelf-removals"
+import { phoneRemovals } from "@/lib/home-link/shelf-removals-kept"
 import { whileOpen } from "@/lib/home-link/visibility"
 import { createShelfClient, ShelfRefusedError } from "@/lib/shelf-client"
 
@@ -154,6 +164,8 @@ type OwnShelf = NonNullable<ReturnType<typeof createShelfClient>>
 export type ShelfPorts = {
   readonly own: OwnShelf
   readonly storage: () => ReturnType<typeof localStorageOrNull>
+  /** The database's word on what was removed by hand (`home-link/shelf-removals`). */
+  readonly notes: RemovalNotes
   /** The pairing's id, once it is read; null on a phone with none. */
   readonly pairing: () => Promise<string | null>
   readonly copy: ReturnType<typeof shelfCopy>
@@ -233,6 +245,7 @@ export function shelfWithHome(ports: ShelfPorts): ShelfPort {
     readonly view: ReturnType<typeof shelfView>
   }> => {
     const under = await ports.pairing()
+    if (under !== null) await ports.notes.recall()
     // The phone's own before the cache: one moving there between the two
     // reads is in both, never in neither.
     const { items, cap } = await own.list()
@@ -321,7 +334,8 @@ export function shelfWithHome(ports: ShelfPorts): ShelfPort {
       // The same item kept again is no longer removed; something else under
       // its name leaves that removal to go first, which frees the name.
       const under = await ports.pairing()
-      if (under !== null) noteKept(ports.storage(), under, kept.item)
+      if (under !== null)
+        await noteKept(ports.storage(), ports.notes, under, kept.item)
       return kept
     },
     remove: async (key, contentHash): Promise<void> => {
@@ -333,22 +347,18 @@ export function shelfWithHome(ports: ShelfPorts): ShelfPort {
         if (item === undefined) return
         // Another took its name since it was shown: that one was never chosen.
         if (item.contentHash !== contentHash) throw new ShelfChangedError()
-        const kept = noteRemoved(
-          ports.storage(),
-          under,
-          item,
-          !items.includes(item)
-        )
+        const isOwn = items.includes(item)
+        const was = removalOf(ports.storage(), under, key)
+        const kept = noteRemoved(ports.storage(), under, item, !isOwn)
         // Not kept, home would never hear of it: nothing is removed.
         if (!kept) throw new Error("the phone couldn't keep the removal")
-        // Before its own row: what an older pairing cached of it would come
-        // back in its place, were the app closed between the two.
-        await ports.cache.forget(key, contentHash)
-        // Home's was removed: a row of this phone's under its name is another
-        // item, on no screen, and stays.
-        if (items.includes(item)) await own.remove(key)
-        // After it, so one moving there meanwhile goes too.
-        await ports.cache.drop(under, key)
+        try {
+          await ports.cache.remove(under, item, isOwn, PAIRINGS_KEPT)
+        } catch (error) {
+          // It is here as it was, so home isn't told.
+          putBack(ports.storage(), was)
+          throw error
+        }
         // Last: a run before would send again what is being removed.
         if (view.own.includes(item))
           forgetShelfItem(ports.storage(), under, `topik/${key}`)
@@ -393,11 +403,13 @@ export function phoneShelf(): ShelfPort | undefined {
     cache,
     own: async () => (await own.list()).items,
     removals: (under) => removalsUnder(localStorageOrNull(), under),
+    recalled: phoneRemovals.recall,
     bodyAtHome: bodyAtHome("itself"),
   })
   return shelfWithHome({
     own,
     storage: localStorageOrNull,
+    notes: phoneRemovals,
     pairing: () =>
       new Promise((resolve) => {
         whenPairingKnown(() => {

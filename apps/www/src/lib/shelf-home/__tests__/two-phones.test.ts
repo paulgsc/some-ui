@@ -18,12 +18,14 @@ import { everyKept } from "@/lib/device-backend/handlers/shelf"
 import type { DeviceBackend } from "@/lib/device-backend/interceptor"
 import { createDeviceFetch } from "@/lib/device-backend/interceptor"
 import { everyCached, shelfCache } from "@/lib/device-backend/shelf-cache"
+import { itemsRemoved } from "@/lib/device-backend/shelf-removed"
 import { databaseBytes } from "@/lib/device-backend/storage"
 import { drainHome } from "@/lib/home-link/drain"
-import { readSent, rememberSent } from "@/lib/home-link/sent"
+import { readSent, rememberSent, SENT_KEY } from "@/lib/home-link/sent"
 import {
   noteRemoved,
   PAIRINGS_KEPT,
+  removalNotes,
   removalsUnder,
   removalsWaiting,
   sendRemovals,
@@ -143,10 +145,15 @@ async function phone(pairing: string | null, was?: Phone): Promise<Phone> {
     await run?.()
     return answer.status === 200 ? answer.body : null
   }
+  const notes = removalNotes(
+    () => storage,
+    () => Promise.resolve(backend.context.db)
+  )
   const settler = createSettler({
     cache,
     own: async () => (await own.list()).items,
     removals: (under) => removalsUnder(storage, under),
+    recalled: notes.recall,
     bodyAtHome,
   })
   const copy = shelfCopy({
@@ -176,6 +183,7 @@ async function phone(pairing: string | null, was?: Phone): Promise<Phone> {
   const shelf = shelfWithHome({
     own,
     storage: () => storage,
+    notes,
     pairing: () => Promise.resolve(pairing),
     copy,
     cache,
@@ -206,7 +214,8 @@ async function phone(pairing: string | null, was?: Phone): Promise<Phone> {
       const nothing = (): Promise<{ going: []; onPhone: () => boolean }> =>
         Promise.resolve({ going: [], onPhone: () => true })
       return drainHome(send, {
-        sendRemovals: (call, report) => sendRemovals(call, report, storage, id),
+        sendRemovals: (call, report) =>
+          sendRemovals(call, report, storage, notes, id),
         read: async () => ({
           local: [],
           kept: await everyKept(backend.context.db),
@@ -367,12 +376,13 @@ describe("HS8: the phone keeps what home doesn't hold, and a cache of what it do
     await settle(a)
     const item = (await a.shelf.list()).items.find(({ key }) => key === "cafe")
     if (item === undefined) throw new Error("it is cached")
-    // The removal was noted, and the app closed before the cache let it go.
+    // The app closed before the database had the removal: it was never made.
     noteRemoved(a.storage, "a", item, true)
     const again = await phone("a", a)
-    expect(await again.sees()).toEqual([])
-    await again.read()
-    expect(await again.cached()).toEqual([])
+    expect(await again.sees()).toEqual(["cafe"])
+    await settle(again)
+    expect(await again.cached()).toEqual(["cafe"])
+    expect(await onHome()).toEqual(["cafe {}"])
   })
 
   it("keeps, and sends, one removed and kept again while an older list of home's is on its way", async () => {
@@ -708,6 +718,169 @@ describe("HS8: the phone keeps what home doesn't hold, and a cache of what it do
       expect(await onHome(), again).toEqual(left)
       expect(await anew.sees(), again).toHaveLength(left.length)
     }
+  })
+})
+
+describe("SHF1: the app killed, the page's storage put back as it was last saved (#4522)", () => {
+  const KEYS = ["copy", SENT_KEY, "some-ui.home.shelf-removed.v1"]
+  /** What puts the page's storage of `p` back as it is now, and starts its app again. */
+  const saved = (p: Phone): (() => Promise<Phone>) => {
+    const was = KEYS.map((key) => [key, p.storage.getItem(key)] as const)
+    return () => {
+      for (const [key, value] of was)
+        if (value === null) p.storage.removeItem(key)
+        else p.storage.setItem(key, value)
+      return phone("a", p)
+    }
+  }
+  /** Lets `p`'s database run `writes` more, then refuses each; `end` lets it run again. */
+  const killedAfter = (p: Phone, writes: number): { end: () => boolean } => {
+    const { db } = p.backend.context
+    const { run } = db
+    let left = writes
+    db.run = (sql, params): ReturnType<typeof run> => {
+      left -= 1
+      return left < 0 ? Promise.reject(new Error("killed")) : run(sql, params)
+    }
+    return {
+      end: (): boolean => {
+        db.run = run
+        return left < 0
+      },
+    }
+  }
+
+  const PLACES = [
+    ["its own, home never having had it", "a", "unsent"],
+    ["cached here", "a", "settled"],
+    ["the other phone's, its body not read", "b", "heard"],
+  ] as const
+
+  it.each(PLACES)(
+    "leaves an item whole everywhere, or gone everywhere, killed at any write of its removal: %s",
+    async (_where, by, then) => {
+      const ends = new Set<string>()
+      for (let writes = 0; writes < 8; writes += 1) {
+        const said = `killed after ${String(writes)}`
+        home = await open()
+        const [a, b] = [await phone("a"), await phone("b")]
+        await (by === "a" ? a : b).shelf.keep("cafe", "{}")
+        if (then === "settled") await settle(a, b)
+        if (then === "heard") {
+          await b.drain()
+          await a.hears()
+        }
+        expect(await a.sees(), said).toEqual(["cafe"])
+        const start = saved(a)
+        const kill = killedAfter(a, writes)
+        await a.removes("cafe").catch(() => undefined)
+        const isKilled = kill.end()
+        const again = await start()
+        const shown = await again.sees()
+        await settle(again, b)
+        await settle(again, b)
+        const isThere = shown.length > 0
+        expect(await onHome(), said).toEqual(isThere ? ["cafe {}"] : [])
+        expect(await again.sees(), said).toEqual(isThere ? ["cafe"] : [])
+        expect(await b.sees(), said).toEqual(isThere ? ["cafe"] : [])
+        // One that went through is never undone.
+        if (!isKilled) expect(isThere, said).toBe(false)
+        ends.add(isThere ? "there" : "gone")
+      }
+      expect(ends).toEqual(new Set(["there", "gone"]))
+    }
+  )
+
+  it("counts one waiting, and sends it, before any screen opens the shelf", async () => {
+    const a = await phone("a")
+    await a.shelf.keep("cafe", "{}")
+    await settle(a)
+    const start = saved(a)
+    await a.removes("cafe")
+    const again = await start()
+    await again.drain()
+    expect(await onHome()).toEqual([])
+    expect(again.waiting()).toBe(0)
+  })
+
+  it("never removes again what home answered for, though the other phone has kept it since", async () => {
+    const [a, b] = [await phone("a"), await phone("b")]
+    await a.shelf.keep("cafe", "{}")
+    await settle(a, b)
+    await a.removes("cafe")
+    const start = saved(a)
+    await a.drain()
+    await b.read()
+    await b.shelf.keep("cafe", "{}")
+    await b.drain()
+    const again = await start()
+    await settle(again, b)
+    expect(await onHome()).toEqual(["cafe {}"])
+    expect(await again.sees()).toEqual(["cafe"])
+  })
+
+  it("keeps one kept again since it was removed", async () => {
+    const a = await phone("a")
+    await a.shelf.keep("cafe", "{}")
+    await settle(a)
+    await a.removes("cafe")
+    const start = saved(a)
+    await a.shelf.keep("cafe", "{}")
+    const again = await start()
+    expect(again.storage.getItem(KEYS[2])).toContain("cafe")
+    await settle(again)
+    expect(await onHome()).toEqual(["cafe {}"])
+    expect(await again.sees()).toEqual(["cafe"])
+    expect(again.waiting()).toBe(0)
+  })
+
+  it("sends what an older build noted in the page's storage alone", async () => {
+    const a = await phone("a")
+    await a.shelf.keep("cafe", "{}")
+    await settle(a)
+    const [cafe] = (await a.shelf.list()).items
+    await a.backend.context.db.run("DELETE FROM device_shelf_removed")
+    await a.backend.context.db.run("DELETE FROM device_shelf_copy")
+    noteRemoved(a.storage, "a", cafe, true)
+    const start = saved(a)
+    const again = await phone("a", a)
+    expect(await again.sees()).toEqual([])
+    // Killed before it was sent, and once more after.
+    await (await start()).drain()
+    expect(await onHome()).toEqual([])
+    expect((await start()).waiting()).toBe(1)
+    const last = await start()
+    await last.sees()
+    expect(last.waiting()).toBe(0)
+  })
+
+  it("tells home nothing of one the phone couldn't remove, which shows as it was", async () => {
+    const a = await phone("a")
+    await a.shelf.keep("cafe", "{}")
+    await settle(a)
+    const kill = killedAfter(a, 1)
+    await expect(a.removes("cafe")).rejects.toThrow("killed")
+    kill.end()
+    expect(await a.sees()).toEqual(["cafe"])
+    await settle(a)
+    expect(await onHome()).toEqual(["cafe {}"])
+    await a.removes("cafe")
+    await settle(a)
+    expect(await onHome()).toEqual([])
+  })
+
+  it("remembers those of the last few pairings alone", async () => {
+    const pairings = Array.from({ length: 6 }, (_, n) => `p${String(n)}`)
+    let p = await phone("p")
+    for (const pairing of pairings) {
+      p = await phone(pairing, p)
+      await p.shelf.keep(pairing, "{}")
+      await p.removes(pairing)
+    }
+    const waiting = await itemsRemoved(p.backend.context.db)
+    expect(waiting?.map((item) => item.pairing)).toEqual(
+      pairings.slice(-PAIRINGS_KEPT)
+    )
   })
 })
 
