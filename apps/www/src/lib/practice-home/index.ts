@@ -19,6 +19,7 @@ export const HOME_OFFERS = {
   hungry: offer("topik", "hungry"),
   sayWhy: offer("bites", "say-why"),
   rustRounds: offer("rust-rounds", "home-card"),
+  quickfire: offer("quickfire", "home-card"),
 } as const
 
 /** What the study card shows of them, once its sessions are read. */

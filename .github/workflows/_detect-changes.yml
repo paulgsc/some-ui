@@ -17,6 +17,9 @@ on:
       lockfile:
         description: "True if the dependency set the license audit reads may have changed"
         value: ${{ jobs.detect.outputs.lockfile }}
+      source_archive:
+        description: "True if anything an extension's AMO source archive is made from changed"
+        value: ${{ jobs.detect.outputs.source_archive }}
       e2e:
         description: "JSON list of the e2e suites whose files changed (node-e2e's steps, node-motion)"
         value: ${{ jobs.detect.outputs.e2e }}
@@ -33,6 +36,7 @@ jobs:
       ci: ${{ steps.filter.outputs.ci }}
       render: ${{ steps.filter.outputs.render }}
       lockfile: ${{ steps.filter.outputs.lockfile }}
+      source_archive: ${{ steps.filter.outputs.source_archive }}
       e2e: ${{ steps.e2e.outputs.changes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -119,6 +123,18 @@ jobs:
               - '**/package.json'
               - 'pnpm-workspace.yaml'
               - 'scripts/audit-node-licenses.mjs'
+            # What extensions/scripts/package-source.sh archives (AMS1), and
+            # the extensions' own scripts.
+            source_archive:
+              - 'extensions/**'
+              - 'packages/eslint/**'
+              - 'packages/some-styles/**'
+              - 'packages/tsconfig/**'
+              - 'patches/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'tsconfig.json'
             ci:
               - '.github/workflows/**'
               - '.github/actions/**'

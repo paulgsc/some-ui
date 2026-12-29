@@ -51,7 +51,7 @@ import type { Outgoing } from "./files"
 import { isFile, isRefusedFile } from "./files"
 import type { JobEvent, JobsState, ShareKind } from "./model"
 import { DIGESTS_KEPT, fromMail } from "./model"
-import { coveredBy } from "./sent"
+import { coveredBy, daysSaid } from "./sent"
 import { isPickStep } from "./standing"
 
 /** How long home takes to hand a file to the mailbox (its 900-second pass). */
@@ -230,8 +230,9 @@ function ledger(state: JobsState, kind: ShareKind): ReadonlyArray<ShareLeg> {
     // carried nothing that can be placed in the log now.
     const vouched = !unvouched.has(e.id)
     const arrived = arrivals.get(e.id)
+    // By when, not by place: another phone may read home between the two.
     const filed =
-      arrived?.index === index + 1 &&
+      arrived !== undefined &&
       Math.abs(at(arrived.event.at) - at(e.at)) <= FILED_WITHIN_MS
     const before = legs.filter(
       (l) =>
@@ -292,20 +293,24 @@ function firstMissed(
  * since one that says those alone carries no event to miss (#4395). A day is
  * said by each file that says it: read once a run named any of them, and
  * missed when a run went by the last. Its shares then count as not arrived,
- * so the next file says it, and is the one a run reads or misses.
+ * so the next file says it, and is the one a run reads or misses. The phone
+ * that filed one says it again, and only once no other phone's file saying it
+ * may still be read: whichever does first, the other then finds.
  */
 function daysMissed(state: JobsState, asOf: number): ReadonlyArray<string> {
   const runs = runsGoneBy(state, asOf)
   const saying = new Map<string, Array<ShareLeg>>()
   for (const leg of ledger(state, "decisions")) {
-    if (leg.arrival === null || !Object.hasOwn(state.untouched, leg.share.id))
-      continue
-    for (const day of state.untouched[leg.share.id])
+    if (leg.arrival === null) continue
+    for (const day of daysSaid(state, leg.share) ?? [])
       saying.set(day, [...(saying.get(day) ?? []), leg])
   }
   return [...saying.values()].flatMap((legs) => {
-    const last = legs.at(-1)
+    const isOwn = ({ share }: ShareLeg): boolean =>
+      Object.hasOwn(state.untouched, share.id)
+    const last = legs.filter(isOwn).at(-1)
     return last?.arrival == null ||
+      legs.some((leg) => !isOwn(leg) && wentBy(leg, runs) === undefined) ||
       at(last.arrival.at) < runs.horizon ||
       legs.some(({ share }) => runs.read.has(share.file)) ||
       wentBy(last, runs) === undefined

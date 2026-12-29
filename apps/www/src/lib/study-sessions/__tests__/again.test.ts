@@ -58,26 +58,32 @@ const PLAIN: SessionRecord = sessionRecord({
 const LINE = fromHomeAs({ ...PLAIN }, { homeId: "home-a", isLine: true })
 const whole = (session: SessionRecord): SessionRecord =>
   fromHomeAs({ ...session }, { homeId: "home-a", isLine: false })
+const stays = (): Promise<boolean> => Promise.resolve(false)
+
 beforeEach(() => {
   Object.assign(phone, { made: [], status: 200, asked: [] })
 })
 
 it("copies one it holds in its own store, and one kept whole from its plan", async () => {
-  await studyAgain(PLAIN, wholeStudySession)
+  await studyAgain(PLAIN, wholeStudySession, stays)
   expect(phone.made).toEqual(["session-a"])
-  await studyAgain(whole({ ...PLAIN, scenes: SCENES }), wholeStudySession)
+  await studyAgain(
+    whole({ ...PLAIN, scenes: SCENES }),
+    wholeStudySession,
+    stays
+  )
   expect(phone.made[1]).toMatchObject({
     name: "Evening reading (copy)",
     scenes: SCENES,
   })
   // One whole with no scenes, as home proposed it, is no older one.
-  await studyAgain(whole(PLAIN), wholeStudySession)
+  await studyAgain(whole(PLAIN), wholeStudySession, stays)
   expect(phone.made[2]).toMatchObject({ scenes: [] })
   expect(phone.asked).toEqual([])
 })
 
 it("reads an older one whole from home first, and makes nothing where home doesn't give it", async () => {
-  await studyAgain(LINE, wholeStudySession)
+  await studyAgain(LINE, wholeStudySession, stays)
   expect(phone.asked).toEqual(["home-a"])
   expect(phone.made).toEqual([expect.objectContaining({ scenes: SCENES })])
 
@@ -86,19 +92,29 @@ it("reads an older one whole from home first, and makes nothing where home doesn
     [404, OLDER.gone, false],
   ] as const) {
     phone.status = status
-    const failed: unknown = await studyAgain(LINE, wholeStudySession).catch(
-      (error: unknown) => error
-    )
+    const failed: unknown = await studyAgain(
+      LINE,
+      wholeStudySession,
+      stays
+    ).catch((error: unknown) => error)
     expect(mapFileHostError(failed)).toMatchObject({ summary, retryable })
   }
   expect(phone.made).toHaveLength(1)
 })
 
+it("copies one that left for home while its page was open from the plan it was handed", async () => {
+  await studyAgain({ ...PLAIN, scenes: SCENES }, wholeStudySession, () =>
+    Promise.resolve(true)
+  )
+  expect(phone.made).toEqual([expect.objectContaining({ scenes: SCENES })])
+  expect(phone.asked).toEqual([])
+})
+
 it("names no machinery", () => {
   for (const words of [
     ...strings(OLDER),
-    OLDER.title(null),
-    OLDER.title("Evening reading"),
+    OLDER.title(true),
+    OLDER.title(false),
     OLDER.why(null),
     OLDER.why("Evening reading"),
     OLDER.notCopied("Evening reading"),

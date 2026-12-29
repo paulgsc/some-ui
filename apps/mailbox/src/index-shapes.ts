@@ -7,6 +7,7 @@
  *   every body home's mailbox pass puts, of each shape it files, is taken.
  */
 
+import { isSetId } from "./quickfire-shapes"
 import {
   COMMIT,
   DATA_URI,
@@ -74,6 +75,13 @@ const WEEKLY_INDEX_KEYS: ReadonlySet<string> = new Set([
   "asOf",
   "weeks",
 ])
+/** The keys of a `some-ui.routine-index/1` body for Quickfire's routine; any other is refused. */
+const QUICKFIRE_INDEX_KEYS: ReadonlySet<string> = new Set([
+  "schema",
+  "routine",
+  "asOf",
+  "sets",
+])
 /** The keys of a `some-ui.routine-index/1` body for the phones' note; any other is refused. */
 const PHONES_INDEX_KEYS: ReadonlySet<string> = new Set([
   "schema",
@@ -102,6 +110,7 @@ const RECORDING_KINDS: ReadonlySet<string> = new Set([
   "interview",
   "hunch",
   "day",
+  "quickfire",
 ])
 /** Most characters of one pasted error, as home keeps it (paulgsc/server `rust_round_repo::sent::PASTE_MAX_CHARS`). */
 const PASTE_MAX_CHARS = 20_000
@@ -425,6 +434,54 @@ function finalWeeksRefusal(
 const interviewShape: IndexShape = (body) =>
   finalWeeksRefusal(body, ["questions", "cards", "unanswered", "unread"])
 
+/** The keys of each set the Quickfire index lists; any other is refused. */
+const RECORDED_SET_KEYS: ReadonlySet<string> = new Set([
+  "set",
+  "opens",
+  "due",
+  "closed",
+  "cards",
+])
+
+/**
+ * Quickfire's index (paulgsc/some-ui#4472): every set past its week among the
+ * newest home holds, each as home's record of it (paulgsc/server
+ * `GET /quickfire-sets/:id/record`), named once: each card's picks and the
+ * takes said on it, which the routine joins with the set's key. Home's record never holds the key's answers.
+ */
+const quickfireShape: IndexShape = (body) => {
+  const why = asOfRefusal(body) ?? shapeOf([], ["sets"], body)
+  if (why !== null) return why
+  const sets: unknown = body.sets
+  const seen = new Set<string>()
+  for (const set of Array.isArray(sets) ? sets.values() : []) {
+    if (
+      !isRecord(set) ||
+      Object.keys(set).some((key) => !RECORDED_SET_KEYS.has(key))
+    ) {
+      return `each set is its ${listed([...RECORDED_SET_KEYS])}, and nothing else`
+    }
+    if (!isSetId(set.set)) {
+      return "each set's set must be its id, like 2027-w02-rust"
+    }
+    if (seen.has(set.set)) return "each set is named once"
+    seen.add(set.set)
+    if (set.closed !== true) return "each set must be past its week"
+    if (
+      !Array.isArray(set.cards) ||
+      !set.cards.every(
+        (card) =>
+          isRecord(card) &&
+          Array.isArray(card.picks) &&
+          Array.isArray(card.takes)
+      )
+    ) {
+      return "each set's cards must be a list, each with its picks and takes"
+    }
+  }
+  return null
+}
+
 /**
  * The Rust Rounds index (RR18, paulgsc/some-ui#2693): every final week among
  * the newest home holds, each as home's record of it
@@ -541,6 +598,7 @@ const INDEX_ROUTINES = {
   call: { keys: CALL_INDEX_KEYS, shape: callShape },
   rust: { keys: WEEKLY_INDEX_KEYS, shape: rustShape, scanned: rustScanned },
   interview: { keys: WEEKLY_INDEX_KEYS, shape: interviewShape },
+  quickfire: { keys: QUICKFIRE_INDEX_KEYS, shape: quickfireShape },
   phones: { keys: PHONES_INDEX_KEYS, shape: phonesShape },
 } as const satisfies Record<string, IndexRules>
 

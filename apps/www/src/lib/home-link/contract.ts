@@ -14,6 +14,7 @@ import type { HomeRequest } from "@/lib/device-backend/native-http"
 import type { HomeAddress } from "./address"
 import type { HomeLinkState, Run } from "./model"
 import type { PaceMemory } from "./pace"
+import type { WriteOrder } from "./write-order"
 
 /** How long the Keystore is given to answer a read, keep or forget. */
 export const CREDENTIAL_DEADLINE_MS = 5_000
@@ -62,6 +63,8 @@ export type HomeLinkPorts = {
    * phone's record is read, and as a pairing is made.
    */
   noteScope?: (id: string, scope: string | null) => void
+  /** Numbers each write of a kind the last to arrive stands of (WRO1, `./write-order`). */
+  writeOrder?: WriteOrder
   /** Told each time home answers, at `now()` (C2133, `./answered`). */
   onAnswer?: (at: number) => void
 }
@@ -165,7 +168,8 @@ export type HomeLink = {
   stop: () => void
   /**
    * Ends a hold away from home (AW1), so the next ask goes at once: the
-   * person pulled to check again (`AwayEvent`'s `lookAgain`).
+   * person pulled to check again, or asked for an export (`AwayEvent`'s
+   * `lookAgain`).
    */
   lookAgain: () => void
   /**

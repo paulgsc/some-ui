@@ -29,6 +29,9 @@ describe("handOffTitle", () => {
     expect(handOffTitle({ purpose: "agent" })).toBe(
       "Study context for an agent"
     )
+    expect(handOffTitle({ purpose: "card", about: "Rust" })).toBe(
+      "Quickfire: a question about Rust"
+    )
     expect(handOffTitle({ purpose: "partner", ticket: "QM-311" })).toBe(
       "Rust Rounds: QM-311, to work through together"
     )

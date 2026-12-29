@@ -247,7 +247,14 @@ export function exchangeVoice(
         why: string,
         because: Extract<NoteAnswered, { kind: "refused" }>["because"]
       ): ItemEnd => {
-        port.answered({ kind: "refused", id: note.id, note, why, because })
+        port.answered({
+          kind: "refused",
+          id: note.id,
+          note,
+          why,
+          because,
+          pairing,
+        })
         return PASSED
       }
       // With no copy here, its own store can have it still (VO5).

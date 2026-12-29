@@ -144,6 +144,7 @@ const NONE = {
   node: false,
   render: false,
   lockfile: false,
+  source_archive: false,
   ci: false,
 }
 const E2E = [
@@ -269,6 +270,8 @@ describe("CD1: a change-detection flag is true only for a file it names", () => 
     ["packages/ui/topik/package.json", "lockfile"],
     ["scripts/audit-node-licenses.mjs", "lockfile"],
     ["scripts/check-catalog-drift.mjs", "node"],
+    ["extensions/transport/src/x.ts", "source_archive"],
+    ["patches/x@1.0.0.patch", "source_archive"],
     ["infra/render/build.sh", "render"],
     [".github/workflows/pr.yml", "ci"],
     ["flake.lock", "ci"],

@@ -1,0 +1,21 @@
+{
+  "id": "C3033",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/routine.ts"
+  ],
+  "chose": "A Quickfire week is a set of five facts for each of Rust, TypeScript, React and Next.js: twenty, seconds each, about three a day. At most three of a set's five are asked again, by the decay record Rust Rounds has: a fact picked wrong first, then one left with no pick, then one known long enough ago to have faded. Asked again is another card on the same fact, never the same card. A right pick reads as known on the record's scale and a wrong one as met and not yet known. The rest are new, mostly everyday and sometimes facts, with one seldom one in a set of five new ones. The week is sized for practice; the essay teaches the ones worth teaching and lists the rest.",
+  "options": [
+    "three facts a language, so the essay teaches every one; rejected: the coordinator settled that practice sets the size, and the essay chooses",
+    "only new facts until a set has none left; rejected: the owner's point is what one knew and forgets",
+    "five, at most three of them again (chosen)"
+  ],
+  "gray": "How many cards make a week, and how many may be old, is a preference no check settles, and the owner would notice it on the phone.",
+  "undo": "Change CARDS_A_SET, AGAIN_MOST or NEW_LEVELS in routine.ts; sets already put stand.",
+  "refs": [
+    "#4469",
+    "#4473",
+    "#4474"
+  ]
+}

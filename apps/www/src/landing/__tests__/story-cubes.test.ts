@@ -52,7 +52,7 @@ it("pauses a recording out of view, resumes it, and replays from its selected do
   try {
     const dots = document.querySelectorAll<HTMLButtonElement>(".story-cube-dot")
     reveal(true)
-    dots[1]?.click()
+    dots[1].click()
     expect(play).toHaveBeenCalledTimes(1)
     expect(video.hasAttribute("controls")).toBe(false)
     video.currentTime = 3
@@ -62,10 +62,10 @@ it("pauses a recording out of view, resumes it, and replays from its selected do
     reveal(true)
     expect(play).toHaveBeenCalledTimes(2)
     expect(video.currentTime).toBe(3)
-    expect(dots[1]?.getAttribute("aria-label")).toMatch(/replay recording/)
-    dots[1]?.click()
+    expect(dots[1].getAttribute("aria-label")).toMatch(/replay recording/)
+    dots[1].click()
     expect(video.currentTime).toBe(0)
-    dots[0]?.click()
+    dots[0].click()
     expect(pause).toHaveBeenCalledTimes(2)
     reveal(false)
     reveal(true)

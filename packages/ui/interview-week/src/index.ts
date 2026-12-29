@@ -1,4 +1,6 @@
 export * from "@interview-week/lib/faults"
+export type { ChatCopyInput } from "@interview-week/lib/quickfire/copy"
+export { copyForChat } from "@interview-week/lib/quickfire/copy"
 export type {
   Level,
   QuickfireCard,

@@ -15,6 +15,7 @@ import { createListeners } from "@some-ui/core-utils"
 import { DEVICE_SUBJECT } from "@/lib/device-backend/common"
 import { SHELF_CAP } from "@/lib/device-backend/handlers/shelf"
 import type { DeviceContext } from "@/lib/device-backend/router"
+import { noteItemRemoved } from "@/lib/device-backend/shelf-removed"
 import type { SqlDriver, SqlRow } from "@/lib/device-backend/sql"
 import { num, one, text } from "@/lib/device-backend/sql"
 import { budgeted, OverBudgetError } from "@/lib/device-backend/storage"
@@ -72,9 +73,35 @@ export type ShelfCache = {
   /** Keeps home's `item`, read as `body`; whether there was room. */
   readonly keep: (pairing: string, item: Item, body: string) => Promise<boolean>
   readonly drop: (pairing: string, key: string) => Promise<void>
+  /**
+   * Removes `item` for good, by hand: these very bytes under every pairing,
+   * what is cached under its name, and this phone's own row of it where it
+   * `isOwn`; noted for home to remove too (`shelf-removed`), all in one
+   * transaction.
+   */
+  readonly remove: (
+    pairing: string,
+    item: Item,
+    isOwn: boolean,
+    pairings: number
+  ) => Promise<void>
   /** Lets go of these very bytes under every pairing, the owner having removed them. */
   readonly forget: (key: string, contentHash: string) => Promise<void>
 }
+
+type Ran = ReturnType<SqlDriver["run"]>
+
+const forgetBytes = (db: SqlDriver, key: string, contentHash: string): Ran =>
+  db.run("DELETE FROM device_shelf_copy WHERE key = ? AND content_hash = ?", [
+    key,
+    contentHash,
+  ])
+
+const dropKey = (db: SqlDriver, pairing: string, key: string): Ran =>
+  db.run("DELETE FROM device_shelf_copy WHERE pairing = ? AND key = ?", [
+    pairing,
+    key,
+  ])
 
 export function shelfCache(
   context: () => Promise<Pick<DeviceContext, "db" | "budget">>
@@ -205,23 +232,35 @@ export function shelfCache(
         throw error
       }
     },
+    remove: async (pairing, item, isOwn, pairings): Promise<void> => {
+      const { key, contentHash, savedAt } = item
+      const { db } = await context()
+      await db.transaction(async () => {
+        const seenAt = isOwn ? null : savedAt
+        await noteItemRemoved(
+          db,
+          { pairing, key, contentHash, seenAt },
+          pairings
+        )
+        await forgetBytes(db, key, contentHash)
+        // Home's was removed: a row of this phone's under its name is another
+        // item, on no screen, and stays.
+        if (isOwn)
+          await db.run(
+            "DELETE FROM learner_shelf WHERE subject_id = ? AND activity_id = ? AND key = ? AND content_hash = ?",
+            [DEVICE_SUBJECT, ACTIVITY, key, contentHash]
+          )
+        await dropKey(db, pairing, key)
+      })
+      if (isOwn) ownMoves.notify()
+    },
     forget: async (key, contentHash): Promise<void> => {
       const { db } = await context()
-      await db.transaction(() =>
-        db.run(
-          "DELETE FROM device_shelf_copy WHERE key = ? AND content_hash = ?",
-          [key, contentHash]
-        )
-      )
+      await db.transaction(() => forgetBytes(db, key, contentHash))
     },
     drop: async (pairing, key): Promise<void> => {
       const { db } = await context()
-      await db.transaction(() =>
-        db.run("DELETE FROM device_shelf_copy WHERE pairing = ? AND key = ?", [
-          pairing,
-          key,
-        ])
-      )
+      await db.transaction(() => dropKey(db, pairing, key))
     },
   }
 }

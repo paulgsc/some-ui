@@ -5,11 +5,23 @@
  * refusal to `reportNotKept`, and the shell's notice says it over the screen.
  */
 import { stopRecord } from "@/test-support/session-stop"
-import { act, cleanup, render, screen, within } from "@testing-library/react"
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
-import { NOT_KEPT_NO_ROOM, NOT_KEPT_WORDS } from "@/lib/not-kept/words"
+import {
+  HELD_WORDS,
+  heldWords,
+  NOT_KEPT_NO_ROOM,
+  NOT_KEPT_WORDS,
+} from "@/lib/not-kept/words"
 
 beforeEach(() => {
   // What is told once is told once a page: each test is a fresh one.
@@ -291,8 +303,112 @@ describe("the shell's notice", () => {
     expect(screen.queryByRole("button", key)).toBeNull()
   })
 
+  it("offers Try again for the takes held, with the way to make room, and says once they are kept, beside one lost (#4224)", async () => {
+    const { NotKeptNotice } = await import("@/components/not-kept-notice")
+    const { reportNotKept } = await import("@some-ui/intent-kit")
+    const { heldOrLost } = await import("@some-ui/voice-capture")
+    const { ROOM_PAGE_WORDS, RoomPagesProvider } =
+      await import("@some-ui/shared")
+    const { TAKES_UNREAD_KEY } = await import("@/lib/not-kept")
+    const open = vi.fn()
+    render(
+      <RoomPagesProvider open={open}>
+        <NotKeptNotice />
+      </RoomPagesProvider>
+    )
+    const ends: Array<"failed" | "kept"> = ["failed", "kept", "kept"]
+    const refuse = (): unknown =>
+      heldOrLost("reflection.voice", {
+        outcome: "full",
+        again: () => Promise.resolve(ends.shift() ?? "failed"),
+      })
+    const said = (): Array<string | null> =>
+      screen.queryAllByRole("status").map((each) => each.textContent)
+    const press = (name: string): Promise<void> =>
+      act(async () => {
+        screen.getByRole("button", { name }).click()
+        await Promise.resolve()
+      })
+    act(refuse)
+    expect(said()[0]).toContain(NOT_KEPT_NO_ROOM)
+    expect(said()[0]).toContain(HELD_WORDS.until(1))
+    expect(said()[0]).not.toContain("say it again")
+    act(refuse)
+    expect(said()[0]).toContain(HELD_WORDS.until(2))
+    expect(localStorage.getItem(TAKES_UNREAD_KEY)).toContain("reflection.voice")
+    await press(ROOM_PAGE_WORDS.reflections.label)
+    expect(open).toHaveBeenCalledExactlyOnceWith("reflections")
+    await press(HELD_WORDS.tryAgain)
+    await waitFor(() => expect(said()[0]).toContain(HELD_WORDS.still))
+    expect(said()[0]).toContain(HELD_WORDS.until(1))
+    await press(HELD_WORDS.tryAgain)
+    await waitFor(() => expect(said()).toEqual([HELD_WORDS.kept]))
+    // Kept: a later start has nothing to say of them.
+    expect(localStorage.getItem(TAKES_UNREAD_KEY)).toBeNull()
+    // One lost in recording is its own, never hidden behind those kept.
+    act(() => reportNotKept("take:reflection.voice", "failed"))
+    expect(new Set(said())).toEqual(
+      new Set([NOT_KEPT_WORDS["take:reflection.voice"], HELD_WORDS.kept])
+    )
+    act(() => {
+      for (const button of screen.getAllByRole("button", { name: "Dismiss" }))
+        button.click()
+    })
+    expect(said()).toEqual([])
+  })
+
+  it("says a take nobody read of again at the next start, as lost, until it is closed (#4224)", async () => {
+    const start = async (): Promise<void> => {
+      cleanup()
+      vi.resetModules()
+      const { NotKeptNotice } = await import("@/components/not-kept-notice")
+      render(<NotKeptNotice />)
+    }
+    await start()
+    const { reportNotKept } = await import("@some-ui/intent-kit")
+    const { heldOrLost } = await import("@some-ui/voice-capture")
+    act(() => {
+      reportNotKept("choice")
+      heldOrLost("reflection.voice", {
+        outcome: "failed",
+        again: () => Promise.resolve("failed"),
+      })
+    })
+    await start()
+    expect(screen.getByRole("status").textContent).toBe(
+      NOT_KEPT_WORDS["take:reflection.voice"]
+    )
+    act(() => screen.getByRole("button", { name: "Dismiss" }).click())
+    await start()
+    expect(screen.queryByRole("status")).toBeNull()
+    // A note this build can't read says nothing, and stops nothing.
+    localStorage.setItem("some-ui.takes-not-kept.v1", "{torn")
+    await start()
+    expect(screen.queryByRole("status")).toBeNull()
+  })
+
   it("has words for each, in the person's terms", () => {
-    for (const said of [...Object.values(NOT_KEPT_WORDS), NOT_KEPT_NO_ROOM])
+    const takes = {
+      held: 1,
+      trying: false,
+      why: "full",
+      refusedAgain: true,
+      kept: 0,
+      dropped: 1,
+    } as const
+    // One that went, with none held or kept, is lost as any other.
+    expect(heldWords("jobs.notes", { ...takes, held: 0 })).toBe(
+      NOT_KEPT_WORDS["take:jobs.notes"]
+    )
+    for (const [thing, words] of Object.entries(NOT_KEPT_WORDS))
+      if (thing.startsWith("take:"))
+        expect(words).toMatch(/, so you'd have to say it again\.$/)
+    for (const said of [
+      ...Object.values(NOT_KEPT_WORDS),
+      NOT_KEPT_NO_ROOM,
+      heldWords("jobs.notes", takes),
+      heldWords("jobs.notes", { ...takes, held: 0, kept: 1 }),
+    ])
       expect(said.match(MACHINERY)).toBeNull()
   })
 })

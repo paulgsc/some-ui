@@ -58,10 +58,24 @@ export function sharesOn(
 }
 
 /**
+ * The days `share`'s file said were left untouched: this phone's note, or what
+ * the share says itself, another phone's or one restored from home (#4395).
+ * Undefined where neither does.
+ */
+export const daysSaid = (
+  state: JobsState,
+  share: JobEvent & { type: "shared" }
+): ReadonlyArray<string> | undefined =>
+  Object.hasOwn(state.untouched, share.id)
+    ? state.untouched[share.id]
+    : share.untouched
+
+/**
  * Whether a decisions share that arrived already reported `day`'s untouched
- * picks: one whose file said so; or, of a share whose days the phone didn't
- * note (another phone's, or an earlier build's), one made after that digest
- * was first opened, on a later day.
+ * picks: one whose file said so; or, of a share whose days aren't known (an
+ * earlier build's, one filed while home didn't take them, or one of more than
+ * `UNTOUCHED_MAX`), one made after that digest was first opened, on a later
+ * day.
  */
 export function untouchedReported(state: JobsState, day: string): boolean {
   const opened = state.firstOpened[day] ?? ""
@@ -69,9 +83,7 @@ export function untouchedReported(state: JobsState, day: string): boolean {
     (e) =>
       e.type === "shared" &&
       e.kind === "decisions" &&
-      (Object.hasOwn(state.untouched, e.id)
-        ? state.untouched[e.id].includes(day)
-        : e.day > day && e.at >= opened) &&
+      (daysSaid(state, e)?.includes(day) ?? (e.day > day && e.at >= opened)) &&
       hasArrived(state, e.id)
   )
 }

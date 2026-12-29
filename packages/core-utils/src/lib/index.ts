@@ -139,6 +139,7 @@ export {
   manualClock,
   progressLine,
   roughly,
+  SILENT_PROGRESS,
   startProgress,
   systemClock,
 } from "./progress"
@@ -155,3 +156,4 @@ export type { Step } from "./steps"
 export { inSteps, onceSynced } from "./steps"
 export type { Turns } from "./turns"
 export { createTurns, turnsByOwner } from "./turns"
+export { UNDRAWN } from "./undrawn"

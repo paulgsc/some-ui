@@ -92,8 +92,14 @@ type HomeKeeps = {
     /**
      * Only what home hasn't answered that it holds, and `stays`: `proof` is
      * the tests that show a record leave once home holds it, and only then.
+     * `beside` says which few it keeps though home holds them, as a part of
+     * its cache, and where their number is.
      */
-    | { readonly by: "unsent"; readonly proof: ReadonlyArray<string> }
+    | {
+        readonly by: "unsent"
+        readonly proof: ReadonlyArray<string>
+        readonly beside?: string
+      }
     /** What home holds too, beyond any cache it names: the debt of #4277. */
     | {
         readonly by: "all"
@@ -357,6 +363,23 @@ export const HOME_KINDS = {
       cache: null,
     },
   },
+  quickfirePicks: {
+    shape: "log",
+    writes: ["PUT /quickfire-sets/:id/picks/:card/:at"],
+    read: {
+      by: "copy",
+      route: "GET /quickfire-sets/:id/record",
+      at: "apps/www/src/lib/home-link/quickfire-copy.ts",
+    },
+    stays: null,
+    keeps: {
+      own: {
+        by: "unsent",
+        proof: ["apps/www/src/lib/quickfire/__tests__/home.test.ts"],
+      },
+      cache: "quickfirePicks",
+    },
+  },
   rustRounds: {
     shape: "log",
     writes: ["PUT /rust-rounds/:id"],
@@ -453,11 +476,13 @@ export const HOME_KINDS = {
       "A session not finished yet (C2840): it stays with the phone it runs on until it is, so no two phones work on the same one, but two set up from one backup.",
     keeps: {
       own: {
-        by: "all",
-        waits:
-          "The list, the export and a session's reflections already read one no longer here from home (C3004); letting go of an older one home answered it holds is #4363's next step.",
-        loses:
-          "Away from home, an older session's own page, and those past the copy's bytes.",
+        by: "unsent",
+        proof: [
+          "apps/www/src/lib/study-sessions/__tests__/leave.test.ts",
+          "apps/www/src/lib/study-sessions/__tests__/leave-random.test.ts",
+        ],
+        beside:
+          "Its own newest twenty finished, whole, though home holds them (C2940): `KEPT_HERE` in `lib/study-sessions/leave`, whose SOL1 says which others wait: today's, one home has had for less than a day, one in use, one home has two differing copies of.",
       },
       cache: "studySessions",
     },
@@ -656,8 +681,8 @@ export const HOME_KINDS = {
     },
   },
   // Its cache is bounded by the sessions on this phone, whose notes stay with
-  // them (their own `all`, until #4363), the newest few beside, and the
-  // counts of a session home gave this phone no id for (C2927).
+  // them, the newest few beside, and the counts of a session home gave this
+  // phone no id for (C2927).
   sessionNotes: {
     // Each version is kept, but a note's last is its state.
     shape: "doc",

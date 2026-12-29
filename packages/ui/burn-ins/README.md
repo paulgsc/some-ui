@@ -11,7 +11,7 @@ address) through the web surface's door.
 ## What it is
 
 A burn-in is a kind (`captions`, `headline`, `card`, `authorship`,
-`game-card`, `preview-mark`, `status-badge`, `terminal`, `cheat-sheet`, `legend`, `rule`, `flow`, `bars`, `host`, `title-bar`, `disclosure`), a named design and one video's params, which the cut list
+`game-card`, `preview-mark`, `status-badge`, `terminal`, `cheat-sheet`, `legend`, `rule`, `flow`, `bars`, `quiz`, `host`, `title-bar`, `disclosure`), a named design and one video's params, which the cut list
 carries. `src/lib/burn-in.ts` holds the contract and says why it is the way
 it is; each module's header does the same for its part:
 
@@ -81,6 +81,10 @@ it is; each module's header does the same for its part:
 - `src/lib/bars.ts`: the chart card, design `bars-v1`: one to eight rows,
   each a bar stacked from up to four parts in the dataviz palette's fixed
   order, with a legend and an axis, a row at a time (#3387).
+- `src/lib/quiz.ts`: the quiz card (QF4, #4473), design `quiz-v1`: a question
+  with lettered choices and its code. It is asking, or, once it names the
+  right choice, answered: the answer and the pick marked in words, each
+  choice's reason under it, and what settled it.
 - `src/lib/host.ts`: the host (HOST1, #3522), design `cast-v1`: Tin Bird
   or Mochi over the card, beat by beat. Its closed unions (each
   character's emotions and ceremonies, the shots, the placements) and its

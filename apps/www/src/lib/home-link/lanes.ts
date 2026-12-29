@@ -49,6 +49,7 @@ export type LaneId =
   | "rust-rounds"
   | "app-events"
   | "clock"
+  | "quickfire"
 
 /** A kind that can wait on this phone: of home's (`./kinds`), and the shop's hunches. */
 export type WaitingKind = CountedKind | "hunches"
@@ -86,6 +87,7 @@ type LaneKinds = {
     | "rustPastes"
   "app-events": "appEvents"
   clock: "clock"
+  quickfire: "quickfirePicks"
 }
 
 type Every<All extends Named, Named> = [All, Named] extends [Named, All]
@@ -117,6 +119,7 @@ export type LaneKind =
   | "roundLog"
   | "endings"
   | "clock"
+  | "quickfirePicks"
 
 /** What a lane's sheet counts, as its record says. */
 export type LaneCounts = {

@@ -1,0 +1,26 @@
+{
+  "id": "C3042",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/jobs/voice-forms.ts",
+    "apps/www/src/lib/jobs/model.ts",
+    "apps/www/src/lib/jobs/runtime.ts",
+    "apps/www/src/lib/jobs/form-use.ts",
+    "apps/www/src/lib/jobs/home.ts"
+  ],
+  "chose": "A Jobs voice note no form was recorded with goes home under its pick, dated when it was said, and then leaves the phone, once its pick is no longer open (it lapsed, or was passed, archived or debriefed) and nothing was said in that form for as long as a pick waits before it lapses (3 days), nor was the form on the screen, typed in or recorded in for as long. The last day each form was used is kept on the phone, so the app closing in between changes nothing. The form's own words say so under its notes. Two copies of the app open at once share those days, but not that a form is open: one left open in a copy that isn't looked at for 3 days doesn't hold its notes against the other. It is decided just after the phone has read all home holds of the Jobs record, so a pick another phone took isn't mistaken for a lapsed one. Notes in the draft go as well as those recorded again or set aside. The typed part of the draft stays. Two kinds stay on the phone: the scout form's, since the next scout uses it, and those of a pick taken and never debriefed, which stays open. The cost: a lapsed pick gone back to after that shows its old note gone, and a pass recorded then doesn't name it, though home has it under the pick.",
+  "options": [
+    "file a form's notes once its pick closed and nothing was said in it for 3 days",
+    "file it the moment its pick lapses or is archived",
+    "show the room these notes take on the Jobs screen",
+    "leave them on the phone"
+  ],
+  "gray": "The coordinator chose on 2026-12-20 to file them under the pick (#2443), and left open when. A lapsed pick can still be sent or passed, so filing at the lapse could take a note out of a form it was said in a minute ago.",
+  "undo": "Remove the forms-given-up action and recordWhole; the notes already filed stay home's.",
+  "refs": [
+    "#2443",
+    "#2444",
+    "#2182"
+  ]
+}

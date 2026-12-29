@@ -42,6 +42,7 @@ const KIND_WORDS: Readonly<Record<RunningKind, Noun>> = {
   episodeNotes: ["note on an episode", "notes on episodes"],
   studioVideos: ["Studio video", "Studio videos"],
   appEvents: ["note of how the app was used", "notes of how the app was used"],
+  quickfirePicks: ["Quickfire pick", "Quickfire picks"],
   rustRounds: ["Rust round", "Rust rounds"],
   workSpans: ["stretch of Rust work", "stretches of Rust work"],
   rustWeekSends: ["Rust week you sent", "Rust weeks you sent"],
@@ -76,6 +77,7 @@ const KIND_WORDS: Readonly<Record<RunningKind, Noun>> = {
   "voiceNotes:rust-round": ["Rust recording", "Rust recordings"],
   "voiceNotes:interview": ["interview recording", "interview recordings"],
   "voiceNotes:hunch": ["spoken hunch", "spoken hunches"],
+  "voiceNotes:quickfire": ["Quickfire reason", "Quickfire reasons"],
   "voiceNotes:day": ["spoken day", "spoken days"],
 }
 

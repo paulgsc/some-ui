@@ -73,14 +73,14 @@
  *   shows its own alone, at every later read too; home still holds the
  *   other, and a phone with neither shows both. Home can't tell this phone a
  *   session it lost (restored from an older backup) from one deleted, so
- *   that one leaves the screens too; the phone keeps its row and its export
- *   carries it. A copy home dated when it arrived, not when it was made
+ *   that one leaves the screens too; while the phone has its row its export
+ *   carries it, and of one that left (SOL1) nothing is kept here. A copy home dated when it arrived, not when it was made
  *   (before #630), shows beside the one it was made from. The phone-full
  *   "Remove it" of a session deleted on home sends it home again first, as
  *   it says, and the other phone then shows it: this phone's row may be the
  *   last copy of one home lost, so a tap doesn't let it go unsent (C2841).
- *   Where the phone's storage won't take that a session was let go, it stays
- *   on the phone, which says so. A reflection made here on another
+ *   Where the phone's database won't take that a session was let go, it stays
+ *   on the phone, which says so (SLG1, `home-link/let-go`). A reflection made here on another
  *   phone's session is kept under home's id for it, which the phone that
  *   made the session doesn't know where that isn't its own (C2875). Past its
  *   bytes (`COPIES.studySessions`), the
@@ -93,10 +93,10 @@
  *   that left, `home-link/__tests__/sessions.test.ts` for the let go itself, and for the doc's copy itself
  *   `lib/home-link/__tests__/home-copy.test.ts`.
  */
-import type { KeyedStorage } from "@some-ui/core-utils"
 import { isRecord, localStorageOrNull } from "@some-ui/core-utils"
 import { z } from "zod"
 
+import type { LeftSession } from "@/lib/device-backend/sessions-left"
 import { pairing } from "@/lib/home-link"
 import { COPIES } from "@/lib/home-link/copy-keys"
 import type {
@@ -111,24 +111,21 @@ import type { Pairing } from "@/lib/home-link/model"
 import { offerAgain } from "@/lib/home-link/offer-again"
 import { phoneCopy } from "@/lib/home-link/phone-copy"
 import type { Sent } from "@/lib/home-link/sent"
-import {
-  heldUnder,
-  lastSent,
-  offeredIn,
-  sentUnder,
-  sessionsHeld,
-} from "@/lib/home-link/sent"
+import { heldUnder, lastSent, offeredIn, sentUnder } from "@/lib/home-link/sent"
 import { askStudySessions } from "@/lib/home-link/sessions-read"
 import type { SessionRecord } from "@/lib/tenant"
-import type { Receipt } from "@/lib/tenant/copy-receipt"
-import { homeIdsOf, readReceipt } from "@/lib/tenant/copy-receipt"
 import { sessionsRepository } from "@/lib/tenant/queries"
 import { isSessionRecord } from "@/lib/tenant/sessions-repository"
 
 import { fromHomeAs } from "./at-home"
+import { asIs, isFinished, keyOf, leftKey, ownKey } from "./keys"
+import { createLeaver } from "./leave"
+import { phoneLeavePorts } from "./leave-ports"
+import { sessionsLeft } from "./left"
 import type { SessionsLetGo } from "./let-go"
 import {
   fillLetGo,
+  letGoSince,
   instant,
   NONE_LET_GO,
   sentMade,
@@ -136,21 +133,22 @@ import {
   sessionsLetGoMoved,
 } from "./let-go"
 
-/** The session and its finish; one not finished has none. */
-const finishKey = (createdAt: unknown, completedAt: unknown): string =>
-  `${instant(createdAt)} ${instant(completedAt)}`
-
-const keyOf = (record: Held): string =>
-  finishKey(record.createdAt, record.completedAt)
-const ownKey = (session: SessionRecord): string =>
-  finishKey(session.createdAt, session.completedAt)
-
-export const isFinished = (record: Held): boolean =>
-  record.status === "completed"
-
-/** What `sent` says of `session` as it is now (`sessionsHeld`). */
-const asIs = (session: SessionRecord): string =>
-  sessionsHeld([session])[session.id] ?? ""
+/**
+ * By what id `answer` has one that left, null where it hasn't: finished there
+ * still, since one set back isn't shown (C2840). The one it left on where
+ * that is there yet, of two copies of it.
+ */
+export const homeIdIn = (
+  answer: ReadonlyArray<Held>
+): ((one: LeftSession) => string | null) => {
+  const there = new Map<string, ReadonlyArray<string>>()
+  for (const record of answer.filter(isFinished))
+    there.set(keyOf(record), [...(there.get(keyOf(record)) ?? []), record.id])
+  return (one) => {
+    const ids = there.get(leftKey(one)) ?? []
+    return ids.includes(one.homeId) ? one.homeId : (ids[0] ?? null)
+  }
+}
 
 /** Home's answer as what it holds, each kept as home gave it. */
 export const SESSIONS_ANSWER = z
@@ -204,30 +202,36 @@ export const sessionsCopy = (
     | "inFront"
     | "pairing"
     | "watchPairing"
+    | "leaves"
   > & {
     /** This phone's own sessions, as they are now. */
     readonly own: () => Promise<ReadonlyArray<SessionRecord>>
+    /** Those that left it, as they are now. */
+    readonly left: () => Promise<ReadonlyArray<LeftSession>>
   }
 ): HomeDocs => {
   // Read once for each time it moves: an answer asks it of every session.
   let gone: { at: number; made: ReadonlySet<string> } | null = null
+  let marked: ReadonlySet<string> = new Set()
   const wasLetGo = (record: Held): boolean => {
     const at = sessionsLetGoMoved.getSnapshot()
     if (gone?.at !== at)
       gone = { at, made: new Set(sessionsLetGo(ports.storage()).made) }
-    return gone.made.has(instant(record.createdAt))
+    const made = instant(record.createdAt)
+    return gone.made.has(made) || marked.has(made)
   }
   // When each of its own was made, as an answer comes. One here still, though
   // noted as let go (the app closed before its row went), is no let go: another
   // phone's finish of it shows. Null where they can't be read: none is left out.
   let here: ReadonlySet<string> | null = null
-  const { own, heard, ...rest } = ports
+  const { own, left, heard, ...rest } = ports
   return homeDocs<"all">({
     ...rest,
     heard: async (answer, under, before): Promise<void> => {
       await heard?.(answer, under, before)
       try {
         here = new Set((await own()).map((s) => instant(s.createdAt)))
+        marked = letGoSince(await left())
       } catch {
         // Ignored: the screen's own read of the same store says it failed.
         here = null
@@ -268,12 +272,16 @@ function sessionIn(record: Held): SessionRecord | null {
 export type StudySessions = {
   /** Newest made first, as the phone's own list comes. */
   readonly sessions: ReadonlyArray<SessionRecord>
-  /** Those this phone holds no session of its own for: each's id here, and at home. */
-  readonly fromHome: ReadonlyMap<string, string>
-  /** Of those, the older ones kept as a line, with no scenes: they open from home (`./older`). */
-  readonly lines: ReadonlySet<string>
+  /** Those this phone holds no session of its own for, each marked with what it is at home (`./at-home`). */
+  readonly fromHome: ReadonlySet<string>
   /** Of those, this phone's own that left it, under the ids it gave them. */
   readonly left: ReadonlySet<string>
+  /**
+   * This phone's own that left it, weren't let go since, and aren't among
+   * these though the home that has them last listed them: the phone is signed
+   * out or paired with another, or its copy of home's was lost or had no room.
+   */
+  readonly missing: ReadonlyMap<string, LeftSession>
   /** Whether home holds older ones yet, which the phone has no room to list. */
   readonly past: boolean
 }
@@ -281,52 +289,35 @@ export type StudySessions = {
 /** What this phone remembers of the sessions no longer on it. */
 export type Remembered = {
   readonly letGo: SessionsLetGo
-  /** The ids home gave this phone's copies (`tenant/copy-receipt`). */
-  readonly receipt: Receipt
+  /** Those that left, on their own or let go by hand (`device-backend/sessions-left`). */
+  readonly left: ReadonlyArray<LeftSession>
 }
 
-const NOTHING: Remembered = { letGo: NONE_LET_GO, receipt: {} }
-
-/**
- * `session`, home's, under the id this phone gave it and as it last moved
- * here, or null when it is none of this phone's own: a copy the receipt names
- * (one made under another id, before C2875 or where its own was taken), or
- * one home has under its own id. `copied` are the ids the receipt has a copy
- * of, and `here` those with a row.
- */
-function asOwn(
-  session: SessionRecord,
-  sent: Sent | null,
-  names: ReadonlyMap<string, string>,
-  copied: ReadonlySet<string>,
-  here: ReadonlySet<string>
-): SessionRecord | null {
-  const id = names.get(session.id) ?? session.id
-  if (here.has(id)) return null
-  const entry =
-    sent !== null && Object.hasOwn(sent.sessions, id) ? sent.sessions[id] : ""
-  const [updatedAt, createdAt] = entry.split(" ")
-  const isSent =
-    entry !== "" && instant(createdAt) === instant(session.createdAt)
-  if (!names.has(session.id) && (!isSent || copied.has(id))) return null
-  return { ...session, id, ...(isSent ? { updatedAt } : {}) }
-}
+const NOTHING: Remembered = { letGo: NONE_LET_GO, left: [] }
 
 /**
  * `own` and what `copy` holds beside it, as above; `sent` is what this phone
  * knows home holds, and `remembered` what it knows of those no longer here.
- * Until the record of what was let go is whole, one sent and no longer here
- * is one let go; and while the pairing is `unread` (the app starting),
+ * One that left on its own shows unless it was let go since. Until the
+ * record of what was let go is whole, any other sent and no longer here is
+ * one let go; and while the pairing is `unread` (the app starting),
  * nothing says which were, so none of home's shows yet.
  */
 export function studySessions(
   own: ReadonlyArray<SessionRecord>,
   copy: DocCopy,
   sent: Sent | "unread" | null,
-  { letGo, receipt }: Remembered = NOTHING
+  { letGo, left: departed }: Remembered = NOTHING
 ): StudySessions {
+  const here = new Set(own.map((session) => session.id))
+  // Each that left, by its finish; a row here again is this phone's own.
+  const away = new Map(
+    departed.flatMap((one): Array<[string, LeftSession]> =>
+      here.has(one.id) ? [] : [[leftKey(one), one]]
+    )
+  )
   const ownMade = new Set(own.map((session) => instant(session.createdAt)))
-  const gone = new Set(letGo.made)
+  const gone = new Set([...letGo.made, ...letGoSince(departed)])
   const known = sent === "unread" ? null : sent
   const guessed =
     letGo.whole || known === null ? new Set<string>() : sentMade(known)
@@ -336,49 +327,34 @@ export function studySessions(
     asIs,
     left: (record) => {
       const made = instant(record.createdAt)
+      if (gone.has(made)) return !ownMade.has(made)
+      if (away.has(keyOf(record))) return false
       if (!letGo.whole && sent === "unread") return true
-      return (gone.has(made) || guessed.has(made)) && !ownMade.has(made)
+      return guessed.has(made) && !ownMade.has(made)
     },
   })
-  const here = new Set(own.map((session) => session.id))
-  // Of several copies of one, the last home lists is this phone's finish
-  // (SCF1); one before it can hold another phone's.
-  const listed = new Set(view.home.map((record) => record.id))
-  const names = new Map(
-    Object.keys(receipt).flatMap((id): Array<[string, string]> => {
-      const copy = homeIdsOf(receipt, id)
-        .filter((remote) => listed.has(remote))
-        .at(-1)
-      return copy === undefined || here.has(id) ? [] : [[copy, id]]
-    })
-  )
-  const copied = new Set(
-    Object.keys(receipt).filter((id) => homeIdsOf(receipt, id).length > 0)
-  )
   // This phone's own first: a list and a session's page go by id, and home
   // can keep another phone's finish under the id this one gave its own.
   const ids = new Set(view.own.map((session) => session.id))
   const left = new Set<string>()
-  const fromHome = new Map<string, string>()
-  const lines = new Set<string>()
+  const fromHome = new Set<string>()
   const beside: Array<SessionRecord> = []
   const show = (session: SessionRecord, record: Held): void => {
     ids.add(session.id)
     beside.push(
       fromHomeAs(session, { homeId: record.id, isLine: isShort(record) })
     )
-    fromHome.set(session.id, record.id)
-    if (isShort(record)) lines.add(session.id)
+    fromHome.add(session.id)
   }
   const rest: Array<readonly [SessionRecord, Held]> = []
   for (const record of view.home) {
     const session = sessionIn(record)
     if (session === null) continue
-    const named = asOwn(session, known, names, copied, here)
-    if (named === null) rest.push([session, record])
-    else if (!ids.has(named.id)) {
-      left.add(named.id)
-      show(named, record)
+    const one = away.get(keyOf(record))
+    if (one === undefined) rest.push([session, record])
+    else if (!ids.has(one.id)) {
+      left.add(one.id)
+      show({ ...session, id: one.id, updatedAt: one.updatedAt }, record)
     }
   }
   for (const [session, record] of rest)
@@ -389,8 +365,16 @@ export function studySessions(
         ? view.own
         : [...view.own, ...beside].sort(newestMade),
     fromHome,
-    lines,
     left,
+    missing: new Map(
+      sent === "unread"
+        ? []
+        : [...away.values()].flatMap((one): Array<[string, LeftSession]> =>
+            one.listed && !left.has(one.id) && !gone.has(instant(one.createdAt))
+              ? [[one.id, one]]
+              : []
+          )
+    ),
     past: copy.past === true,
   }
 }
@@ -398,19 +382,15 @@ export function studySessions(
 export const newestMade = (a: SessionRecord, b: SessionRecord): number =>
   Number(instant(b.createdAt)) - Number(instant(a.createdAt))
 
-/** What this phone's storage remembers of the sessions no longer on it. */
-export const rememberedIn = (storage: KeyedStorage | null): Remembered => ({
-  letGo: sessionsLetGo(storage),
-  receipt: storage === null ? {} : readReceipt(storage),
-})
-
 /** Writes down what was let go before `./let-go` was kept, once. Never throws. */
 async function rememberLetGo(): Promise<void> {
   const storage = localStorageOrNull()
   if (sessionsLetGo(storage).whole) return
   const sent = lastSent(storage)
   try {
-    fillLetGo(storage, await sessionsRepository.list(), sent)
+    // The rows before those that left: one leaving between is in both.
+    const own = await sessionsRepository.list()
+    fillLetGo(storage, [...own, ...(await sessionsLeft.every())], sent)
   } catch {
     // Ignored: the screen's own read of the same store says it failed, and
     // the next read of home fills it.
@@ -420,6 +400,7 @@ async function rememberLetGo(): Promise<void> {
 const copy = sessionsCopy({
   ...phoneCopy("studySessions"),
   own: () => sessionsRepository.list(),
+  left: sessionsLeft.every,
   ask: askStudySessions,
   heard: async (answer, under): Promise<void> => {
     await offerAgain(answer, under, {
@@ -428,7 +409,9 @@ const copy = sessionsCopy({
       pairing,
     })
     await rememberLetGo()
+    await sessionsLeft.heard(homeIdIn(answer), under)
   },
+  leaves: createLeaver(phoneLeavePorts),
   heldAsIs: async (): Promise<AsIs | null> => {
     // What home holds is read before the sessions: one sent in between
     // counts as not known to be held, and shows as the phone's own.
@@ -447,17 +430,19 @@ export const subscribeHomeSessions = copy.subscribe
 /** Asks home for its study sessions, once at a time, as above. */
 export const refreshHomeSessions = copy.refresh
 
-/** `studySessions` over what this phone knows home holds `under` its pairing. */
+/**
+ * `studySessions` over what this phone knows home holds `under` its pairing,
+ * and `left`, those that left it (`./left`).
+ */
 export const studySessionsUnder = (
   own: ReadonlyArray<SessionRecord>,
   held: DocCopy,
-  under: Pairing
+  under: Pairing,
+  left: ReadonlyArray<LeftSession>
 ): StudySessions => {
   const storage = localStorageOrNull()
-  return studySessions(
-    own,
-    held,
-    sentUnder(storage, under),
-    rememberedIn(storage)
-  )
+  return studySessions(own, held, sentUnder(storage, under), {
+    letGo: sessionsLetGo(storage),
+    left,
+  })
 }

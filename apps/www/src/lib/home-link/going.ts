@@ -43,6 +43,7 @@ import type { Written } from "./reflections"
 import { heldWritten, writtenGoing, writtenToSend } from "./reflections"
 import type { KeyedGoing, Sent } from "./sent"
 import { logToSend, readSent, shelfHeld } from "./sent"
+import { phoneRemovals } from "./shelf-removals-kept"
 import type { StudioGoing } from "./studio-log"
 import {
   letGoReports,
@@ -59,6 +60,8 @@ export async function readPhone(): Promise<{
 }> {
   const local = await sessionsRepository.list()
   const { context } = await deviceBackend()
+  // What waits to be removed is counted beside them.
+  await phoneRemovals.recall()
   // The phone's own first: an item moving to the cache between the two reads
   // is in both.
   const kept = await everyKept(context.db)
@@ -70,6 +73,7 @@ export async function shelfOnPhone(): Promise<
   Readonly<Record<string, string>>
 > {
   const { context } = await deviceBackend()
+  await phoneRemovals.recall()
   return shelfHeld(await everyKept(context.db))
 }
 

@@ -35,6 +35,7 @@ import { phoneJobs } from "@/lib/jobs"
 import { leetypeTakesDesk } from "@/lib/leetype-takes"
 import { lensTakesDesk } from "@/lib/lens-takes"
 import { libraryTakesDesk } from "@/lib/library-takes"
+import { quickfireDesk } from "@/lib/quickfire"
 import { rustWeekDesk } from "@/lib/rust-rounds"
 import { reflections } from "@/lib/session-reflection"
 import { phoneVoiceHome } from "@/lib/voice-home"
@@ -183,6 +184,8 @@ export const voiceLane: LaneOf<"voice"> = {
     useSyncExternalStore(lens.subscribe, lens.getSnapshot)
     const hunches = hunchTakesDesk.phone().takes
     useSyncExternalStore(hunches.subscribe, hunches.getSnapshot)
+    const quickfire = quickfireDesk.phone().takes
+    useSyncExternalStore(quickfire.subscribe, quickfire.getSnapshot)
     const days = dayTakesDesk.phone().takes
     useSyncExternalStore(days.subscribe, days.getSnapshot)
     const leetype = leetypeTakesDesk.phone().takes
@@ -337,22 +340,29 @@ export function outboxView(
   bites: ReadonlyArray<StoredBite>,
   home: VoiceHomeState,
   gone: ReadonlySet<string>,
+  /** Those another home held whose sound is still here, for this one (HP1). */
+  owed: ReadonlySet<string>,
   sending: boolean | null
 ): OutboxView {
   // What the bites' limit counts as waiting is what waits here (GWR1).
   const done = doneWaitingOf(home, gone)
   const homeHolds = new Set(home.held)
-  const since = bites.flatMap(({ homeSince }) =>
-    homeSince === undefined ? [] : [homeSince]
-  )
+  // By this pairing's home, never by the stamp alone: that is the first
+  // home's that took it (HP1).
+  const since = bites.flatMap(({ id, homeSince }) => {
+    if (!homeHolds.has(id)) return []
+    const heard = Date.parse(home.heldAt[id] ?? "")
+    return Number.isNaN(heard) ? (homeSince ?? []) : [heard]
+  })
   return {
     notKept: held.notKept,
     saved: held.saved,
     unread,
-    // A bite the record says home holds never waits, even if home's
-    // answers here were lost.
+    // A bite that left on a home's word never waits, even if home's answers
+    // here were lost; one still here does, for the home paired with now.
     waiting: bites.filter(
-      ({ id, homeSince }) => homeSince === undefined && !done.has(id)
+      ({ id, homeSince }) =>
+        (homeSince === undefined || owed.has(id)) && !done.has(id)
     ).length,
     // One tried again waits again; one whose recording is gone was never
     // home's to refuse.
@@ -397,6 +407,7 @@ export const gameOutbox: OutboxPort = {
       bites.getSnapshot(),
       phoneVoiceHome().getSnapshot(),
       copyPasses.getSnapshot().gone,
+      new Set(bites.owed().map(({ id }) => id)),
       sendsHome(pairing())
     )
     // The same view while nothing changed, as `useSyncExternalStore` asks.

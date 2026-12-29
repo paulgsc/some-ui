@@ -48,6 +48,9 @@ describe("a phone's report", () => {
     for (const name of notKept) expect(name).toMatch(/^[A-Za-z:-]{1,40}$/)
     expect(notKept.length).toBeLessThanOrEqual(64)
     expect(notKept.filter((name) => name.startsWith("take"))).toEqual(["take"])
+    // A scene the person opened is told as the drama, which home lists.
+    expect(notKept).not.toContain("scene")
+    expect(notKept.filter((name) => name === "drama")).toEqual(["drama"])
   })
 
   it("counts no higher than home takes", () => {

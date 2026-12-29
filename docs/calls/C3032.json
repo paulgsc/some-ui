@@ -1,0 +1,21 @@
+{
+  "id": "C3032",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/interview-week/QUICKFIRE-ROUTINE.md",
+    "some-ui:packages/ui/interview-week/scripts/quickfire.ts"
+  ],
+  "chose": "Quickfire's cards and its week's essay are written by a routine of their own, every day at 02:17 Pacific, with the interview week's tools (one more command beside `monday` and `essay`, the same four steps). Most days it owes nothing and ends in a line. Daily, because an essay waits for home to hear every take, and so a missed Monday is made up on Tuesday.",
+  "options": [
+    "a section of the interview week's daily routine; rejected: one session would write twenty cards, a week and two essays, and one's failure would hold back the other's",
+    "a Monday only; rejected: an essay whose takes home hears on Tuesday would wait a week",
+    "a routine of its own, daily, over the shared tools (chosen)"
+  ],
+  "gray": "The story asks for a case of the Monday tools and not a second copy, and doesn't say whether that is one scheduled run or two.",
+  "undo": "Turn the scheduled task off, and name QUICKFIRE-ROUTINE.md's steps in ROUTINE.md instead.",
+  "refs": [
+    "#4469",
+    "#4474"
+  ]
+}
