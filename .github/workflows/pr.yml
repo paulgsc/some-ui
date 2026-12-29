@@ -588,6 +588,25 @@ jobs:
           cp infra/render/Dockerfile.dockerignore "$RUNNER_TEMP/stage.Dockerfile.dockerignore"
           docker build --file "$RUNNER_TEMP/stage.Dockerfile" .
 
+  # ── The archives AMO's reviewers build from ─────────────────────────────
+  # Each extension's source archive, built by its own README (AMS1,
+  # extensions/scripts/check-source-archive.sh). Here and not in extension.yml,
+  # which CI Gate doesn't wait on, and which starts no extension's checks for a
+  # change to the root files every archive carries. No workspace install: each
+  # archive has its own.
+  extension-source:
+    name: Extension source archives build (AMS1)
+    needs: changes
+    if: needs.changes.outputs.source_archive == 'true' || needs.changes.outputs.ci == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/nix-setup
+      - name: Build each extension from its source archive
+        run: nix develop .#ci --command bash extensions/scripts/check-source-archive.sh
+
   # ── Dependency license audit ────────────────────────────────────────────
   deny:
     name: Deny Checks
@@ -837,6 +856,7 @@ jobs:
         node-e2e,
         node-motion,
         render-stage,
+        extension-source,
         deny,
         guards,
       ]
@@ -852,4 +872,4 @@ jobs:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
-          allowed-skips: rust, node-checks, node-lint, node-test, node-e2e, node-motion, render-stage, deny
+          allowed-skips: rust, node-checks, node-lint, node-test, node-e2e, node-motion, render-stage, extension-source, deny
