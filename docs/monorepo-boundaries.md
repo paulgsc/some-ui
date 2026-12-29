@@ -306,8 +306,9 @@ owner. Outside it, `one-owner/no-local-microphone`,
 browser's microphone, running a take of its own, a microphone written by hand
 in a test, and a copy of how a take ended. Each exemption is an
 `oxlint-disable` that says why, and
-`packages/eslint/tests/microphone-exemptions.test.ts` counts them by file, so
-a new one is a change to its list: Studio's Record, whose own take is older
+`packages/eslint/tests/microphone-exemptions.test.ts` counts them by file,
+with each lint disable that names no rule and each `patternEmbedder`, so a new
+one is a change to its list. Studio's Record is on it, whose own take is older
 than the kit's (C3040), and three tests that put only the shelf in memory.
 Code written to get past them (`Reflect.get`, an alias of a namespace or of
 `vi`) is out of their scope. A runtime whose own machine embeds

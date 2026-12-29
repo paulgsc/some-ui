@@ -23,7 +23,7 @@ const ROOT = fileURLToPath(new URL("../../../", import.meta.url))
 const LET_OFF = [
   /one-owner\/no-(?:local-microphone|hand-written-microphone|local-take-words)\b/g,
   /\bpatternEmbedder\(/g,
-  /(?:ox|es)lint-disable(?:-next-line|-line)?[ \t]*(?:\*\/|--|$)/gm,
+  /(?:ox|es)lint-disable(?:-next-line|-line)?(?:[ \t]*(?:\*\/|--|$)|[ \t]+-)/gm,
 ]
 
 const timesIn = (text: string): number =>
@@ -83,6 +83,7 @@ it("counts each shape that lets a file off, and no other disable", () => {
     'patternEmbedder(["src/lib/runtime.ts"])',
     "/* eslint-disable */",
     "// oxlint-disable-next-line -- why",
+    "// oxlint-disable-next-line - why",
     "x() // oxlint-disable-line\ny()",
   ])
     expect(timesIn(text), text).toBe(1)
