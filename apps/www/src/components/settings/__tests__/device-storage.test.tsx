@@ -349,9 +349,14 @@ describe("the phone-full offer", () => {
   it("closes the offer when the session is no longer on the phone", async () => {
     home.state = PAIRED
     home.send = keepingHome()
-    vi.stubGlobal("fetch", () =>
+    // The phone's own store: it has no session, and none by that id.
+    vi.stubGlobal("fetch", (input: RequestInfo | URL) =>
       Promise.resolve(
-        new Response(JSON.stringify({ error: "not_found" }), { status: 404 })
+        String(input).endsWith("/sessions")
+          ? new Response("[]", { status: 200 })
+          : new Response(JSON.stringify({ error: "not_found" }), {
+              status: 404,
+            })
       )
     )
     render(withQueryClient(<DeviceStoragePrompt />))

@@ -89,7 +89,7 @@ export function useSessionLetGo(): SessionLetGo {
         asked.id,
         asked.promised,
         (end) => {
-          if (end.kind === "kept-home") {
+          if (end.kind === "kept-home" || end.kind === "off-list") {
             toast.success(LET_GO.ended(end, asked.host))
           }
           void queryClient.invalidateQueries({ queryKey: sessionsKey })
@@ -109,7 +109,11 @@ export function useSessionLetGo(): SessionLetGo {
   }
 }
 
-export function useHomeLetGo(session: SessionRecord): LetGoControl {
+export function useHomeLetGo(
+  session: SessionRecord,
+  /** Whether home alone has it, and this phone only lists it. */
+  isAtHome: boolean
+): LetGoControl {
   const { ask, sheet } = useConfirmSheet()
   const letGo = useSessionLetGo()
   const { host, promise } = letGo
@@ -117,7 +121,8 @@ export function useHomeLetGo(session: SessionRecord): LetGoControl {
   const lines = matchIntent(letGo.state, {
     idle: (): JSX.Element | null => null,
     working: (): JSX.Element | null =>
-      promise === "home" ? (
+      // One home alone has isn't sent there: nothing to wait on.
+      promise === "home" && !isAtHome ? (
         <WaitingNotice
           waiting={waiting(LET_GO.working(host), letGo.letGo)}
           letGoLabel={LET_GO.keepHere}
@@ -140,7 +145,9 @@ export function useHomeLetGo(session: SessionRecord): LetGoControl {
       const asked = host
       ask({
         title: LET_GO.title,
-        description: LET_GO.question(session.name, promised, asked),
+        description: isAtHome
+          ? LET_GO.offList(session.name, asked)
+          : LET_GO.question(session.name, promised, asked),
         confirm: LET_GO.confirm,
         onConfirm: () => letGo.start(session.id, promised, asked),
       })
