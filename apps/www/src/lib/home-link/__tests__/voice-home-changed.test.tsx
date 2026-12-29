@@ -14,6 +14,7 @@ import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import { ShelfFullError } from "@some-ui/voice-capture"
 import { memoryShelf } from "@some-ui/voice-capture/testing"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import type { MockInstance } from "vitest"
 import { afterEach, expect, it, vi } from "vitest"
 
 import { servesRun } from "@/lib/home-link/serves-now"
@@ -349,18 +350,46 @@ it("says home didn't take it, once, though it is refused again later", async () 
   expect(screen.queryByRole("status")).toBeNull()
 })
 
+/** The Rust week holding one take, `w1`, on `line`. */
+function weekHolds(line: string): MockInstance<(typeof rustWeekDesk)["kept"]> {
+  vi.spyOn(rustWeekDesk, "audio").mockResolvedValue(new Blob(["said"]))
+  return vi
+    .spyOn(rustWeekDesk, "kept")
+    .mockReturnValue([
+      { id: "w1", line, takenAt: 0, mimeType: "audio/webm", durationMs: 1 },
+    ])
+}
+
+it("HP1: one an earlier build kept refused, saying neither whose it is nor which home, waits for its store and is asked of this home (#2955)", async () => {
+  weekHolds("2026-w46:QM-311:1")
+  app.bites = []
+  servesRun().forget()
+  const storage = memoryStorage()
+  storage.setItem(
+    "some-ui:voice-home",
+    JSON.stringify({
+      waiting: [],
+      held: [],
+      refused: [{ id: "w1", why: "x" }],
+      roomless: [],
+      pairing: "p1",
+    })
+  )
+  open(storage)
+  // Its store holds it back until home says what it serves.
+  await copyRunning()
+  expect(app.home?.getSnapshot().refused).toMatchObject([
+    { id: "w1", retrying: true },
+  ])
+  await front()
+  await run(homeTaking(FIXED).send)
+  expect(app.home?.getSnapshot()).toMatchObject({ held: ["w1"], refused: [] })
+})
+
 it.each(["2026-w46:QM-311:1", "2026-w46:QM-311"])(
   "HP1: a Rust week's take (%s) one home refused goes to the next, though it waits until that one says what it serves (#2955)",
   async (line) => {
-    const take = {
-      id: "w1",
-      line,
-      takenAt: 0,
-      mimeType: "audio/webm",
-      durationMs: 1,
-    }
-    const kept = vi.spyOn(rustWeekDesk, "kept").mockReturnValue([take])
-    vi.spyOn(rustWeekDesk, "audio").mockResolvedValue(new Blob(["said"]))
+    const kept = weekHolds(line)
     const pairAnew = async (id: string): Promise<void> => {
       app.pairing = id
       servesRun().forget()

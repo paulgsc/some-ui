@@ -13,8 +13,13 @@
  */
 import { phoneGameBites } from "@/lib/game-bites"
 import { phoneVoiceHome } from "@/lib/voice-home"
-import type { CopyPass, Unsendable, VoiceOut } from "@/lib/voice-home/model"
-import { NO_PASS, passWith } from "@/lib/voice-home/model"
+import type {
+  CopyPass,
+  Unsendable,
+  VoiceOf,
+  VoiceOut,
+} from "@/lib/voice-home/model"
+import { NO_PASS, passWith, VOICE_OFS } from "@/lib/voice-home/model"
 import type { StraightNote } from "@/lib/voice-home/runtime"
 
 import { pairing } from "./index"
@@ -54,6 +59,10 @@ export function goneUnasked(): Array<VoiceOut> {
   )
 }
 
+/** Whether `of`'s store has said every note it has. */
+const saysIts = (of: VoiceOf): boolean =>
+  saysAll(of) && (of !== "game" || phoneGameBites().isRead())
+
 /**
  * Sets back to refused each note tried again that no store lists now (VO2):
  * deleted where it was recorded. Its Try again is offered again, which is all
@@ -61,15 +70,17 @@ export function goneUnasked(): Array<VoiceOut> {
  * own said all it has (`saysAll`): Studio's and the soundbites' once handed
  * in, a Rust week's once home says it serves this build (`waitsOnHome`), a
  * game bite's once read, as the app opens. Until then it goes on waiting to
- * go, so a note offered to a home paired anew is asked of it (HP1).
+ * go, so a note offered to a home paired anew is asked of it (HP1). One an
+ * earlier build kept doesn't say whose it is, so it waits for every store.
  */
 function settleRetries(listed: ReadonlyArray<Candidate>): void {
   const home = phoneVoiceHome()
   const ids = new Set(listed.map(({ note }) => note.id))
   for (const { id, note, retrying } of home.getSnapshot().refused) {
     if (retrying !== true || ids.has(id)) continue
-    if (note !== undefined && !saysAll(note.of)) continue
-    if (note?.of !== "game" || phoneGameBites().isRead()) home.unretry(id)
+    const said =
+      note === undefined ? VOICE_OFS.every(saysIts) : saysIts(note.of)
+    if (said) home.unretry(id)
   }
 }
 

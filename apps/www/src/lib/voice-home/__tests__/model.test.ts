@@ -569,7 +569,7 @@ describe("what home holds, by the pairing that said so (HP1, #2437)", () => {
     }
   )
 
-  it("a note this home held before another refused it is home's again, and one put away stays so as it is offered to another home (#2955)", () => {
+  it("a refusal put away stays so as its note is offered to another home (#2955)", () => {
     const refusedByB = step(
       copied(step(first, { kind: "paired", pairing: ANOTHER }), NOTE),
       {
@@ -581,9 +581,6 @@ describe("what home holds, by the pairing that said so (HP1, #2437)", () => {
       },
       { kind: "told", ids: ["n1", "n9"] }
     )
-    const back = step(refusedByB, { kind: "paired", pairing: PAIRING })
-    expect(back.held).toEqual(["n1"])
-    expect(back.refused.map(({ id }) => id)).toEqual(["n3"])
     const third = step(refusedByB, { kind: "paired", pairing: "pairing-3" })
     expect(third.told).toEqual(["n1", "n9"])
     expect(third.refused.map(({ id }) => id)).toEqual(["n3", "n1"])

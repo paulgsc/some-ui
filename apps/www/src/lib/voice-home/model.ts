@@ -605,16 +605,12 @@ function offeredAnew(state: VoiceHomeState): VoiceHomeState {
   if (pairing === null) return state
   const goes = (each: VoiceRefusal): boolean =>
     each.to !== pairing && homesWord(each)
-  const going = new Set(state.refused.filter(goes).map(({ id }) => id))
-  if (going.size === 0) return state
+  if (!state.refused.some(goes)) return state
   return {
     ...state,
-    // One this home held before another refused it is home's already.
-    refused: state.refused
-      .filter(({ id }) => !going.has(id) || !state.held.includes(id))
-      .map((each) =>
-        goes(each) ? { ...each, retrying: true, to: pairing } : each
-      ),
+    refused: state.refused.map((each) =>
+      goes(each) ? { ...each, retrying: true, to: pairing } : each
+    ),
   }
 }
 
