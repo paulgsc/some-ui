@@ -61,8 +61,21 @@ vi.mock("@/lib/tenant/sessions-backend", () => ({
       },
       removeMany: (ids) => store().removeMany(ids),
       updateStatusMany: (ids, status) => store().updateStatusMany(ids, status),
-      duplicate: (id) => store().duplicate(id),
+      duplicate: (id): Promise<SessionRecord> => {
+        phone.asked.push("duplicate")
+        return store().duplicate(id)
+      },
     }
+  },
+}))
+/** Home, which gives no answer; how often it was asked for a session. */
+const home = vi.hoisted(() => ({ asked: 0 }))
+vi.mock("@/lib/home-link/sessions-read", () => ({
+  askStudySessions: (): Promise<unknown> =>
+    Promise.resolve({ kind: "unreachable" }),
+  askStudySession: (): Promise<unknown> => {
+    home.asked += 1
+    return Promise.resolve({ kind: "unreachable" })
   },
 }))
 // The player's own screens, which this isn't about.
@@ -122,6 +135,7 @@ beforeEach(async () => {
   db = openNodeSqlite()
   session = await (await open(db)).create(PLAN)
   phone.asked = []
+  home.asked = 0
 })
 afterEach(() => {
   cleanup()
@@ -364,6 +378,35 @@ describe("OFW1: offline, the phone keeps and reads its own", () => {
     act(() => result.current.mutate(session))
     await settle()
     expect(await phone.store?.list()).toHaveLength(2)
+  })
+
+  it("fails at once to copy an older session, which home alone has whole, and makes none later either", async () => {
+    const { wrapper } = await app()
+    const { useStudyAgain } = await import("@/lib/study-sessions")
+    const { fromHomeAs } = await import("@/lib/study-sessions/at-home")
+    const { OLDER } = await import("@/lib/study-sessions/words")
+    const { mapFileHostError } = await import("@/lib/intent/errors")
+    const older = fromHomeAs(
+      { ...session, scenes: [] },
+      { homeId: "home-1", isLine: true }
+    )
+    const { result } = renderHook(useStudyAgain, { wrapper })
+    goOffline()
+    act(() => result.current.mutate(older))
+    await settle()
+    expect(result.current.status).toBe("error")
+    expect(mapFileHostError(result.current.error)).toMatchObject({
+      summary: OLDER.notCopied(session.name),
+      retryable: true,
+    })
+    expect(home.asked).toBe(1)
+    act(() => {
+      window.dispatchEvent(new Event("online"))
+    })
+    expect(onlineManager.isOnline()).toBe(true)
+    await settle()
+    expect(home.asked).toBe(1)
+    expect(phone.asked).toEqual([])
   })
 
   it("reads its sessions, one of them, its profile and its settings", async () => {

@@ -78,6 +78,17 @@ const OWN: Readonly<Record<string, number>> = {
   "packages/ui/topik/src/lib/topik/adapter/server/tree-feed-queries/index.ts": 2,
 }
 
+/**
+ * Every file with a write, and how many: each goes to the phone's own store,
+ * but for the copy of an older session, which home alone has whole
+ * (`lib/study-sessions/older`): offline it fails and says so. One that needs a
+ * network is written so, and named in OFW1's Tolerance.
+ */
+const WRITES: Readonly<Record<string, number>> = {
+  "apps/www/src/lib/study-sessions/index.ts": 1,
+  "apps/www/src/lib/tenant/hooks.ts": 8,
+}
+
 const REPO = fileURLToPath(new URL("../../../../../", import.meta.url))
 const sources = (dir: string): ReadonlyArray<string> =>
   readdirSync(`${REPO}${dir}`, { recursive: true, encoding: "utf8" })
@@ -89,22 +100,32 @@ const sources = (dir: string): ReadonlyArray<string> =>
     )
     .map((file) => `${dir}/${file}`)
 
-it("OFW1: each file with a read is the phone's own, or says whether it waits for a network", () => {
+/** How often each file of the app's and its packages' says each of `words`, its comments left out. */
+function counted(
+  ...words: ReadonlyArray<RegExp>
+): ReadonlyArray<{ file: string; counts: ReadonlyArray<number> }> {
   const packages = readdirSync(`${REPO}packages/ui`).map(
     (name) => `packages/ui/${name}`
   )
-  const reads = ["apps/www/src", ...packages]
-    .flatMap(sources)
-    .flatMap((file) => {
-      const source = readFileSync(`${REPO}${file}`, "utf8").replace(
-        /^\s*(\*|\/\/).*$/gm,
-        ""
-      )
-      const count = source.match(/\bqueryFn(:|,|\()/g)?.length ?? 0
-      const said =
-        source.match(/\bnetworkMode: "(online|always)"/g)?.length ?? 0
-      return count === 0 ? [] : [{ file, count, said }]
-    })
+  return ["apps/www/src", ...packages].flatMap(sources).map((file) => {
+    const source = readFileSync(`${REPO}${file}`, "utf8").replace(
+      /^\s*(\*|\/\/).*$/gm,
+      ""
+    )
+    return {
+      file,
+      counts: words.map((word) => source.match(word)?.length ?? 0),
+    }
+  })
+}
+
+it("OFW1: each file with a read is the phone's own, or says whether it waits for a network", () => {
+  const reads = counted(
+    /\bqueryFn(:|,|\()/g,
+    /\bnetworkMode: "(online|always)"/g
+  ).flatMap(({ file, counts: [count = 0, said = 0] }) =>
+    count === 0 ? [] : [{ file, count, said }]
+  )
   expect(
     Object.fromEntries(
       reads
@@ -115,4 +136,14 @@ it("OFW1: each file with a read is the phone's own, or says whether it waits for
   expect(reads.filter(({ count, said }) => said > 0 && said !== count)).toEqual(
     []
   )
+})
+
+it("OFW1: each write is one that was looked at", () => {
+  expect(
+    Object.fromEntries(
+      counted(/\bmutationFn(:|,|\()/g).flatMap(
+        ({ file, counts: [count = 0] }) => (count === 0 ? [] : [[file, count]])
+      )
+    )
+  ).toEqual(WRITES)
 })
