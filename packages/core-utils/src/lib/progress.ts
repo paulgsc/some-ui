@@ -123,6 +123,14 @@ export type Progress = {
   readonly stop: () => void
 }
 
+/** Says nothing: for work asked to be quiet, or that isn't a command's own. */
+export const SILENT_PROGRESS: Progress = {
+  step: () => undefined,
+  waiting: () => undefined,
+  finish: () => undefined,
+  stop: () => undefined,
+}
+
 /**
  * The real clock: `Date.now`, and a timer that never keeps a process alive
  * on its own (`unref` where the host has it), so a command that throws

@@ -121,6 +121,13 @@ Each module's header says why it is the way it is.
 pnpm --filter @some-ui/video-render render <video folder> --series <series folder>
 ```
 
+A render, `call-facts` and www's episode recorders (`record:call`,
+`record:cards`, `record:conversation`, `record:essay`, `record:report`,
+`record:preview`, `record:short`) say where they are on stderr as they go
+(`src/command-progress.ts`, #2793): each step of how many, the time so far, and
+a line at least every 15 s. `--quiet` leaves that out; what a command makes and
+prints on stdout is the same either way.
+
 Needs `ffmpeg` and `ffprobe` on `PATH`; the repo's nix shells carry them
 (`nix/video`).
 

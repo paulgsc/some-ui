@@ -58,7 +58,7 @@ import {
 import { serve } from "@tests/ui-fit/harness"
 
 import { openRecorder, renderWithBurnIns } from "./burn-ins"
-import { fail, here } from "./command"
+import { commandProgress, fail, here } from "./command"
 import { clearThumbnail, writeThumbnail } from "./thumbnail"
 
 /**
@@ -306,6 +306,10 @@ export async function recordStills({
   if (announce) console.log(`scenes ${String(shots.length)}`)
   for (const [i, shot] of shots.entries()) {
     const file = shot.file ?? stillFile(i, shot.id)
+    commandProgress().step({
+      name: "recording scene",
+      of: { index: i + 1, total: shots.length },
+    })
     await page.goto(shot.url)
     const shown = await shownFrame(page, frame(shot.id))
     await page.evaluate(async () => {

@@ -139,6 +139,7 @@ export {
   manualClock,
   progressLine,
   roughly,
+  SILENT_PROGRESS,
   startProgress,
   systemClock,
 } from "./progress"

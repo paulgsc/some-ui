@@ -19,6 +19,7 @@ import { basename, dirname, join, resolve as resolvePath } from "node:path"
 import { fileURLToPath } from "node:url"
 import { z } from "zod"
 
+import { commandProgress } from "./command-progress"
 import { parseCutList } from "./cut-list"
 import type { Parsed } from "./cut-list"
 import { parseFormat } from "./format"
@@ -444,6 +445,7 @@ export async function renderFolder(
       readonly brand?: string
     }
 ): Promise<Rendered> {
+  const progress = commandProgress()
   const cutList = parseCutList(await readJson(join(root, "cut-list.json")))
   if (!cutList.ok) {
     return {
@@ -473,6 +475,7 @@ export async function renderFolder(
   if (!placed.ok) return placed
   const own: Ports = {
     ...nodePorts(root),
+    step: progress.step,
     ...(recordBurnIn ? { recordBurnIn } : {}),
     ...(checkBurnIns ? { checkBurnIns } : {}),
     ...(compositions ? { compositions } : {}),
@@ -533,6 +536,7 @@ export async function runCommand(main: () => Promise<void>): Promise<void> {
   }
 }
 
+export * from "./command-progress"
 export * from "./mailbox"
 export * from "./speaking"
 

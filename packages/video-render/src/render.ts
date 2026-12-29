@@ -6,6 +6,8 @@
  * with its last lines.
  */
 
+import type { ProgressStep } from "@some-ui/core-utils"
+
 import { authorshipParams } from "./authorship"
 import { withBadgesSeen } from "./badges"
 import { isAuthorship, isCaptions, isComposition, isOverlay } from "./cut-list"
@@ -166,6 +168,8 @@ export type Ports = {
   readonly checkBurnIns?: (
     requests: ReadonlyArray<BurnInRequest>
   ) => Promise<ReadonlyArray<string>>
+  /** Says which step the render is on (#2793), when someone is listening. */
+  readonly step?: (step: ProgressStep) => void
   /** Draws a composition scene's picture (HYPER2), when one can. */
   readonly compositions?: Compositions
 }
@@ -332,7 +336,11 @@ export async function render(
 
   const layers: Array<Layer> = []
   if (record) {
-    for (const r of layered) {
+    for (const [i, r] of layered.entries()) {
+      ports.step?.({
+        name: "drawing what lies over the scenes,",
+        of: { index: i + 1, total: layered.length },
+      })
       if (!(await record(r))) return notRecorded(r)
       layers.push({ file: r.out, startFrame: r.startFrame })
     }
@@ -341,8 +349,12 @@ export async function render(
   // Each scene's captions, recorded just before its segment (`captionRequests`).
   const captionOf = new Map(captions.map((c) => [c.scene, c.request]))
   const segments: Array<string> = []
-  for (const scene of scenes) {
+  for (const [i, scene] of scenes.entries()) {
     const id = scene.shot.shot.id
+    ports.step?.({
+      name: "scene",
+      of: { index: i + 1, total: scenes.length },
+    })
     const caption = record && captionOf.get(id)
     if (caption && !(await record(caption))) return notRecorded(caption)
     const out = `${work}/${id}.mkv`
@@ -372,6 +384,7 @@ export async function render(
     segments.push(out)
   }
 
+  ports.step?.({ name: "the sound" })
   const voiceFile = `${work}/voice.wav`
   const takes = placeTakes(scenes, fps)
   const voiceCall = planVoice(takes, toMs(totalFrames, fps), voiceFile)
@@ -433,6 +446,10 @@ export async function render(
     const parts: Array<string> = []
     const partScenes: Array<Scene> = []
     for (const [k, part] of sceneParts.entries()) {
+      ports.step?.({
+        name: "joining the scenes, part",
+        of: { index: k + 1, total: sceneParts.length },
+      })
       const file = `${partsDir}/${k + 1}.mkv`
       const ran = await ports.ffmpeg(
         planJoin(part, segmentParts[k] ?? [], series, file)
@@ -446,6 +463,7 @@ export async function render(
     joined = { scenes: partScenes, segments: parts }
   }
 
+  ports.step?.({ name: "putting the video together" })
   const assembled = await ports.ffmpeg(
     planAssembly(
       {

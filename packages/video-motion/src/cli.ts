@@ -8,7 +8,11 @@ import { pipeline } from "node:stream/promises"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 import type { Progress } from "@some-ui/core-utils"
-import { startProgress, systemClock } from "@some-ui/core-utils"
+import {
+  SILENT_PROGRESS,
+  startProgress,
+  systemClock,
+} from "@some-ui/core-utils"
 import { PIPELINES } from "@some-ui/engagement"
 import type { SessionThemeId } from "@some-ui/styles/theme/registry"
 import { DEFAULT_POLICY, frictionOf } from "@some-ui/video-render"
@@ -76,6 +80,7 @@ const USAGE = [
   "       motion dashboards-sample <folder> --origin <grafana url> --version <file_host version>",
   "       motion promo <release folder> --out <folder> [--brand <folder>] [--theme <app theme>] [--prove]",
   "       motion walkthrough <words.json> --walk <walk folder> --out <folder> [--home <weekly.json>] [--takes <folder> | --speaker <url>] [--brand <folder>] [--theme <app theme>] [--prove]",
+  "prove, video, promo and walkthrough say where they are as they go; --quiet leaves that out",
 ].join("\n")
 
 /** A walk of one app: its sample's schema and the steps it makes of one. */
@@ -150,6 +155,7 @@ const { positionals, values } = parseArgs({
     speaker: { type: "string" },
     origin: { type: "string" },
     version: { type: "string" },
+    quiet: { type: "boolean", default: false },
   },
 })
 
@@ -177,12 +183,7 @@ const say = (line: string): void => {
  * and what it prints on stdout stay the same. Begun by `main` for the
  * commands that render, finished however they end; silent for the rest.
  */
-let progress: Progress = {
-  step: () => undefined,
-  waiting: () => undefined,
-  finish: () => undefined,
-  stop: () => undefined,
-}
+let progress: Progress = SILENT_PROGRESS
 
 /** `sameBytes` with this command's ports. */
 const sameBytes = (
@@ -695,7 +696,8 @@ const LONG = new Set(["prove", "promo", "walkthrough", "video"])
 
 async function main(): Promise<void> {
   const [command] = positionals
-  if (command === undefined || !LONG.has(command)) return dispatch()
+  if (command === undefined || !LONG.has(command) || values.quiet)
+    return dispatch()
   progress = startProgress(`motion ${command}`, systemClock, (line) => {
     process.stderr.write(`${line}\n`)
   })
