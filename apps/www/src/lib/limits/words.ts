@@ -269,7 +269,7 @@ export const PHONE_LIMITS = {
     standing: (count, limit) =>
       `${count} kept. Past ${limit}, the oldest ones go`,
     atLimit: "oldest-goes",
-    then: "The oldest digest no pick still needs leaves this phone. Home keeps every one.",
+    then: "The oldest digest no pick still needs leaves this phone. Home keeps every one, and gives a phone new to it the newest 7.",
   },
   jobRuns: {
     what: "The morning runs' records",
@@ -294,6 +294,18 @@ export const HOME_LIMITS = {
     // Nothing is turned away past it (#3980), so no key: nothing to lift.
     atLimit: "goes-straight",
     then: "Past it, a note isn't copied here: it goes home straight from the screen it was recorded on, and is kept there as before.",
+  },
+  oneRecord: {
+    what: "The largest one thing home takes, besides a recording",
+    standing: using,
+    // Nothing adds up to it: each is held to it alone.
+    nothing: (limit) => `Up to ${limit} each`,
+    atLimit: "refused",
+    key: {
+      kind: "none",
+      why: "No step makes home take a larger one. Everything else still goes.",
+    },
+    then: "A larger one stays on this phone, and this page counts it among what home didn't take.",
   },
 } as const satisfies Readonly<Record<string, LimitWords>>
 

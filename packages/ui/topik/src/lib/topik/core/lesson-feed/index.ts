@@ -67,6 +67,13 @@ export type LessonItem = {
 /** How many the list shows before a search. */
 export const FEED_FIRST = 3
 
+/**
+ * The most of the routine's lessons home names in one answer, the newest
+ * (paulgsc/server `FILES_PER_ANSWER`): a list this long says the older ones
+ * aren't on it (#2123).
+ */
+export const HOME_NAMES_NEWEST = 20
+
 const LEVEL = /^TOPIK ([1-6])$/
 
 /** What a set holds: a lens set's lines, any other set's words. */
@@ -256,6 +263,8 @@ export const LESSON_FEED_WORDS = {
   /** Under the first few, while more wait. */
   more: (shown: number, total: number): string =>
     `${shown} of ${total} shown, the ones not opened first. Search for the rest.`,
+  /** After the rest, where home may keep more than it named. */
+  newest: `Only the newest ${String(HOME_NAMES_NEWEST)} the routine left are listed. Home keeps the older ones.`,
   found: (n: number): string => `${counted(n, "lesson")} found.`,
   none: (query: string): string =>
     `Nothing from the routine matches “${query.trim()}”.`,
