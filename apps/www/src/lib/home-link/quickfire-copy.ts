@@ -1,7 +1,7 @@
 /**
  * Home's copy of the picks made in Quickfire (QF2, #4471; `./kinds`'
- * `quickfirePicks`, over `./home-copy`): every pick home holds on the sets of
- * the weeks open now, this phone's and another's, so a card picked on one
+ * `quickfirePicks`, over `./home-copy`): the newest picks home holds on each
+ * card of the weeks open now, this phone's and another's, so a card picked on one
  * phone is picked on the other. Read a set at a time
  * (`GET /quickfire-sets/:id/record`) as Quickfire opens and as
  * the app comes back to the front, and kept, so the picks stand away from

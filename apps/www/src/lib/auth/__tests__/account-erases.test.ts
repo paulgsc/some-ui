@@ -46,6 +46,7 @@ describe("what deleting the account says", () => {
       "Rust Rounds' rounds",
       "Rust Rounds' essay videos",
       "Interview weeks' essay videos",
+      "Quickfire's picks",
       "Cards essays withdrawn for your takes",
       "How each recording ended",
       "Each week's engagement report",
@@ -97,6 +98,12 @@ describe("what deleting the account says", () => {
     expect(voice).toMatch(/a recording from a game, also what it was about/)
     expect(textOf(goes, "Filed with home for the mailbox")).toMatch(
       /what home heard in your voice notes/
+    )
+  })
+
+  it("says every Quickfire pick goes, one changed since too (#4472)", () => {
+    expect(textOf(goes, "Quickfire's picks")).toMatch(
+      /every pick .* the ones you changed included/i
     )
   })
 
