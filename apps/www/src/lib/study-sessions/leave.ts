@@ -9,8 +9,9 @@
  * - Claim: a study session leaves this phone on its own only on home's
  *   list, asked for within the last `FRESH_MS` under the pairing the phone
  *   holds then, that has it with all it carries (`sameRecord`), as this
- *   phone had sent it before the list was asked for and still has it; once the phone's copy of
- *   home's is stored with it, or with as many as it has room for; noted as
+ *   phone had sent it before the list was asked for and still has it; once
+ *   the phone's copy of home's is stored with it, or with as many as it has
+ *   room for; noted as
  *   left in the very write that removes it, while that pairing still
  *   stands; and never one home was sent, or sent a change of, within the
  *   last `SETTLED_MS`, nor one unfinished, finished or started today, among
@@ -24,8 +25,8 @@
  *   after) × the pairing, its page and its save as the list comes and as
  *   its row goes (the same, another, none; closed, open; whole, failed),
  *   and how long between × the pairing after (the same home anew, another,
- *   another and back) × room in the page's storage × the app closed between any two
- *   writes, with what that storage last took kept or put back (KS1) × which
+ *   another and back) × room in the page's storage × the app closed between
+ *   any two writes, with what that storage last took kept or put back (KS1) × which
  *   phone made it, two finishing one session among them × its id at home
  *   (its own, another).
  * - Proof: `__tests__/leave.test.ts`; in random orders over two phones and
