@@ -6,12 +6,14 @@
  */
 import { WeekV2Schema } from "@rust-rounds/lib/formats/week"
 import {
+  READINGS_FROM,
   REAL_CODE_FROM,
   TYPESCRIPT_FROM,
 } from "@rust-rounds/lib/formats/week-id"
 import type { Prepared } from "@rust-rounds/lib/monday/bundle"
 import { prepare } from "@rust-rounds/lib/monday/bundle"
 import { finish, TYPESCRIPT_LINE } from "@rust-rounds/lib/monday/finish"
+import { holdsTypeScript } from "@rust-rounds/lib/monday/home-takes"
 import type { Pages } from "@rust-rounds/lib/monday/reader"
 import {
   SAMPLE_BRIEF,
@@ -40,7 +42,7 @@ const SIGNALS = "apps/www/src/lib/clock/signals-home.ts"
 
 const WEEKS = {
   [REAL_CODE_FROM]: ["2026-12-28", "2027-01-03"],
-  [TYPESCRIPT_FROM]: ["2027-01-11", "2027-01-17"],
+  [TYPESCRIPT_FROM]: ["2027-01-04", "2027-01-10"],
 } as const
 
 function sampled(id: keyof typeof WEEKS): Prepared {
@@ -58,6 +60,7 @@ function sampled(id: keyof typeof WEEKS): Prepared {
     opens: `${monday}T00:00:00-08:00`,
     due: `${sunday}T23:59:00-08:00`,
     code: { "some-ui": UI },
+    typescript: holdsTypeScript(id, true),
   }
   return {
     ...prepared,
@@ -90,7 +93,7 @@ function finished(
   const values = ValuesSchema.parse(SAMPLE_VALUES)
   if (values.week === null) throw new Error("the sample writes no week")
   const { company: _retired, ...week } = values.week
-  const readings = id < TYPESCRIPT_FROM ? {} : { readings: [reading] }
+  const readings = id < READINGS_FROM ? {} : { readings: [reading] }
   return finish({
     ...sampled(id),
     values: {
@@ -150,7 +153,7 @@ describe("finish, a TypeScript ticket (RR41)", () => {
 
   it("is refused before its first week, a starter alone too", () => {
     const refused = [
-      `week: TB-104: TypeScript programs start with ${TYPESCRIPT_FROM}, for phones from before them; write it in Rust`,
+      `week: TB-104: TypeScript programs wait for ${TYPESCRIPT_FROM}, and for a home that takes them (prepare says); write it in Rust`,
     ]
     expect(
       problems(finished(REAL_CODE_FROM, [typeScriptTicket(SIGNALS)]))

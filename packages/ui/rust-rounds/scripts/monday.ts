@@ -21,6 +21,12 @@ import { finish, programsOf, whatIfsOf } from "@rust-rounds/lib/monday/finish"
 import { fold, foldsAtOnce } from "@rust-rounds/lib/monday/fold"
 import type { AskedWhatIf } from "@rust-rounds/lib/monday/held-runs"
 import { heldRuns } from "@rust-rounds/lib/monday/held-runs"
+import type { HomeTakes } from "@rust-rounds/lib/monday/home-takes"
+import {
+  homeCommit,
+  homeTakes,
+  PHONES_INDEX,
+} from "@rust-rounds/lib/monday/home-takes"
 import { notesNamed } from "@rust-rounds/lib/monday/mailbox"
 import { heldBack, inPutOrder } from "@rust-rounds/lib/monday/put-order"
 import { indexWeeks, WeekRecordSchema } from "@rust-rounds/lib/monday/record"
@@ -85,7 +91,18 @@ async function pull(dir: string): Promise<void> {
   await mkdir(join(dir, "brief"), { recursive: true })
   await mkdir(join(dir, "records"), { recursive: true })
   await mkdir(join(dir, "transcript"), { recursive: true })
-  const index = newestNamed(await list(mailbox, "index"), RUST_INDEX)
+  const indexes = await list(mailbox, "index")
+  const index = newestNamed(indexes, RUST_INDEX)
+  const phones = newestNamed(indexes, PHONES_INDEX)
+  await writeFile(
+    join(dir, HOME),
+    jsonText({
+      commit:
+        phones === null
+          ? null
+          : homeCommit(await get(mailbox, "index", phones)),
+    })
+  )
   const weeks =
     index === null ? [] : indexWeeks(await get(mailbox, "index", index))
   for (const { week, record } of weeks) {
@@ -185,6 +202,42 @@ function clonesGiven(given: ReadonlyArray<string>): CodeFile {
   return code
 }
 
+/** What home runs, as `pull` found it said, and `prepare` what that home takes. */
+const HOME = "home.json"
+const HomeFileSchema = z.object({
+  commit: z.string().nullable(),
+  typescript: z.boolean().default(false),
+})
+
+/** `<run>/home.json`, or a home nothing says anything of. */
+async function homeIn(dir: string): Promise<z.infer<typeof HomeFileSchema>> {
+  if (!existsSync(join(dir, HOME))) return { commit: null, typescript: false }
+  return HomeFileSchema.parse(await readJson(join(dir, HOME)))
+}
+
+/** Whether the home `pull` found takes a TypeScript program, by the server's clone. */
+async function homeTakesIn(dir: string, code: CodeFile): Promise<HomeTakes> {
+  const { commit } = await homeIn(dir)
+  const clone = code.server?.clone
+  // A shallow clone may not hold the release home runs. One it holds isn't
+  // fetched: that would cut the clone's history short there.
+  if (
+    commit !== null &&
+    clone !== undefined &&
+    gitOut(clone, ["cat-file", "-e", `${commit}^{commit}`]) === undefined
+  )
+    spawnSync("git", [
+      "-C",
+      clone,
+      "fetch",
+      "-q",
+      "--depth=1",
+      "origin",
+      commit,
+    ])
+  return homeTakes(commit, readerOf(code))
+}
+
 /** What `prepare` makes of the run's folder at `now`. */
 async function preparedIn(dir: string, now: Date): Promise<Prepared> {
   return prepare({
@@ -193,6 +246,7 @@ async function preparedIn(dir: string, now: Date): Promise<Prepared> {
     records: (await jsonFilesIn(join(dir, "records"))).map((file) => file.body),
     transcripts: await jsonFilesIn(join(dir, "transcript")),
     code: headsOf(await codeIn(dir)),
+    homeTakesTypeScript: (await homeIn(dir)).typescript,
   })
 }
 
@@ -203,6 +257,9 @@ async function prepareIn(
 ): Promise<void> {
   const code = clonesGiven(repos)
   await writeFile(join(dir, "code.json"), jsonText(code))
+  const home = await homeTakesIn(dir, code)
+  const { commit } = await homeIn(dir)
+  await writeFile(join(dir, HOME), jsonText({ commit, typescript: home.takes }))
   const { bundle } = await preparedIn(dir, now)
   await writeFile(join(dir, "bundle.json"), jsonText(bundle))
   console.log(
@@ -231,6 +288,13 @@ async function prepareIn(
           : Object.entries(bundle.next.code)
               .map(([repo, commit]) => `${repo} at ${commit}`)
               .join(", ") || "no clone given"
+      }`,
+      `TypeScript: ${
+        bundle.next?.typescript
+          ? "a ticket at least"
+          : home.takes
+            ? "none this week"
+            : `none this week; ${home.why}`
       }`,
       ...bundle.unread.map((u) => `unread: ${u.name}, ${u.why}`),
       ...bundle.newer.map(
@@ -467,6 +531,7 @@ async function foldIn(
     runs,
     tried,
     heads: headsOf(code),
+    homeTakesTypeScript: (await homeTakesIn(dir, code)).takes,
     read: readerOf(code),
     page: await sourcePages(tickets, parsed.success ? parsed.data.week : null),
   })

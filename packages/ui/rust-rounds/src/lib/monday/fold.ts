@@ -31,6 +31,7 @@ import type { CodeHeads, MailboxFile } from "@rust-rounds/lib/monday/bundle"
 import { briefWeeks, newerRevisions } from "@rust-rounds/lib/monday/bundle"
 import type { Finished, WhatIfRun } from "@rust-rounds/lib/monday/finish"
 import { checkBuilt, ticketOf } from "@rust-rounds/lib/monday/finish"
+import { holdsTypeScript } from "@rust-rounds/lib/monday/home-takes"
 import type { Pages, Reader } from "@rust-rounds/lib/monday/reader"
 import { NO_PAGES } from "@rust-rounds/lib/monday/reader"
 import type { FoldValues } from "@rust-rounds/lib/monday/values"
@@ -156,6 +157,7 @@ export function fold({
   runs,
   tried = {},
   heads,
+  homeTakesTypeScript = false,
   read,
   page = NO_PAGES,
 }: {
@@ -169,6 +171,8 @@ export function fold({
   readonly tried?: Readonly<Record<string, WhatIfRun>>
   /** Each repository's commit, from the clones given (RR32); none given, none read. */
   readonly heads: CodeHeads
+  /** Whether home takes a TypeScript program (`./home-takes`); not said, it doesn't. */
+  readonly homeTakesTypeScript?: boolean
   readonly read: ReadFile
   /** The pages the new tickets' readings are copied from (RR39). */
   readonly page?: Pages
@@ -180,7 +184,17 @@ export function fold({
   const problems: Array<string> = []
   const reader: Reader = { page, chapters: [], leftOut: [] }
   const built = values.tickets.map((ticket) =>
-    ticketOf(ticket, values.week, heads, tried, runs, read, reader, problems)
+    ticketOf(
+      ticket,
+      values.week,
+      heads,
+      holdsTypeScript(values.week, homeTakesTypeScript),
+      tried,
+      runs,
+      read,
+      reader,
+      problems
+    )
   )
   const added = built.map((ticket) => ({ ...ticket, focus: values.focus }))
   checkBuilt(added, runs, problems)

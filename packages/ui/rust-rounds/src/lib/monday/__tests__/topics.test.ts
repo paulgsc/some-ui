@@ -1,7 +1,6 @@
 import type { DueConcept } from "@rust-rounds/lib/decay"
 import type { Week } from "@rust-rounds/lib/formats/week"
 import { WeekSchema } from "@rust-rounds/lib/formats/week"
-import { TYPESCRIPT_FROM } from "@rust-rounds/lib/formats/week-id"
 import { TYPESCRIPT_RUNS } from "@rust-rounds/lib/monday/sample/typescript"
 import { AREAS, chooseTopics, SEEDS_MOST } from "@rust-rounds/lib/monday/topics"
 import type { Seed } from "@rust-rounds/lib/monday/topics"
@@ -34,7 +33,7 @@ describe("chooseTopics", () => {
 
   it("takes the areas no week touched first, in the table's order", () => {
     const { topics } = chooseTopics({
-      next: "2026-w53",
+      typescript: false,
       weeks: [QUILLMOSS_WEEK],
       focus: [],
       seeds: [],
@@ -63,7 +62,7 @@ describe("chooseTopics", () => {
         .map((id, i) => touching(`2026-w${41 + i}`, id, id, id)),
     ]
     const { topics } = chooseTopics({
-      next: "2026-w53",
+      typescript: false,
       weeks,
       focus: [],
       seeds: [],
@@ -74,7 +73,7 @@ describe("chooseTopics", () => {
 
   it("puts what the decay record marks due before any area", () => {
     const { topics } = chooseTopics({
-      next: "2026-w53",
+      typescript: false,
       weeks: [],
       focus: [],
       seeds: [],
@@ -93,12 +92,12 @@ describe("chooseTopics", () => {
     ])
   })
 
-  /** The topics of 2027-w02, the first week with TypeScript (RR41). */
+  /** The topics of the first week with TypeScript (RR41). */
   const from = (
     given: Partial<Parameters<typeof chooseTopics>[0]>
   ): Array<[string, string | null, string]> =>
     chooseTopics({
-      next: TYPESCRIPT_FROM,
+      typescript: true,
       weeks: [],
       focus: [],
       seeds: [],
@@ -168,7 +167,7 @@ describe("chooseTopics", () => {
       "2026-11-11T09:00:00Z",
     ].map(seed)
     const choice = chooseTopics({
-      next: "2026-w53",
+      typescript: false,
       weeks: [],
       focus: [],
       seeds,

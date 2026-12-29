@@ -7,14 +7,15 @@
     "some-ui:packages/ui/rust-rounds/src/lib/formats/week-id.ts",
     "some-ui:packages/ui/rust-rounds/src/lib/weeks/index.ts",
     "some-ui:packages/ui/rust-rounds/src/lib/monday/finish.ts",
-    "server:crates/db/rust_round/src/week.rs"
+    "server:crates/db/rust_round/src/week.rs",
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/home-takes.ts"
   ],
-  "chose": "A ticket's program, and an academy starter, has a `language`: a closed union, `rust` (or left out, as every week already kept) or `typescript`. A TypeScript ticket carries in the week what tsc and node did with its program (`ran`), as the routine proved it, the way a what-if carries its run (C2612). Home records Rust programs alone, so it needs no node and runs no more kinds of untrusted code; its half is to leave a TypeScript program out of its queue. They start with 2027-w02 (`TYPESCRIPT_FROM`), the week readings start, so one APK install serves both, and `finish` refuses one earlier. That APK, and home's half, must be out before Monday 2027-01-11; the week moves if they aren't.",
+  "chose": "A ticket's program, and an academy starter, has a `language`: a closed union, `rust` (or left out, as every week already kept) or `typescript`. A TypeScript ticket carries in the week what tsc and node did with its program (`ran`), as the routine proved it, the way a what-if carries its run (C2612). Home records Rust programs alone, so it needs no node and runs no more kinds of untrusted code; its half is to leave a TypeScript program out of its queue. They start with 2027-w01 (`TYPESCRIPT_FROM`), the week Monday 2027-01-04's run writes, and `finish` refuses one earlier: the owner has asked for them since December, and the coordinator holds this week's phone install for the APK that reads them. Home's half is held by its own code, not by the date: `prepare` reads the commit home says it runs (its phones note in the mailbox, #4345) and what that commit's week reader takes in the server's clone, and a home from before it, or one nothing says anything of, gets a week of Rust, said in the summary. The phone's half is held by the date alone, since a phone paired and never updated would hold it back for good: the APK must be on the owner's phone by Monday 2027-01-04, or the week moves to 2027-w02.",
   "options": [
     "the run carried in the week, proved by the routine (chosen)",
     "home's rust-runner grows node and tsc and records it: a second toolchain, whose memory limits V8 can't live under, in the sandbox for untrusted code, to repeat a run already made",
     "a new `/3` week format: every reader changes for one field older weeks can leave out",
-    "start with 2027-w03: a week's margin, and a second install for the owner"
+    "start with 2027-w02, the week readings start: a week's more margin, and another week of Rust alone"
   ],
   "gray": "Nothing says who proves a program home can't run, or which week an installed phone can take it; the owner would see a week that won't open, or another week of Rust alone.",
   "undo": "Record a call that moves this one; move `TYPESCRIPT_FROM`, or have home record the program and drop `ran`.",

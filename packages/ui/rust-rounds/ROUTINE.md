@@ -41,7 +41,8 @@ heard in each take.
    Next week's tickets read real code from both repositories (RR32, #4054):
    this checkout for some-ui, that clone for the server. If the clone fails,
    go on without it and say so in the summary: `prepare` is then given
-   some-ui alone, and no ticket reads the server.
+   some-ui alone, no ticket reads the server, and no program is TypeScript,
+   since only the server's code says whether home takes one.
 
 Run every command below from `packages/ui/rust-rounds`, with a scratch folder
 outside the checkout as `<run>`.
@@ -147,7 +148,8 @@ outside the checkout as `<run>`.
    have given up on one it heard late, and Sunday's are due only after this
    run. Then go on to step 7.
 7. **Summarize:** list each file put with its answer, each week `waiting`
-   and why, each week `gone`, each focus folded and its ticket, any focus left for a later
+   and why, each week `gone`, each focus folded and its ticket, whether the week holds
+   TypeScript, and why not when `prepare` said so, any focus left for a later
    Monday (`notFolded`, offered again while home's index holds its week) or
    that home heard nothing in (`unheardFocus`), any
    pasted error the bundle couldn't seed (`notSeeded`), each reflection
@@ -363,10 +365,11 @@ deliberation screens). Both were in place before this section reached
 - `id`: a key like `RR-101`, unique in the week: capitals, a hyphen,
   digits.
 - `language`: what its `program` is written in, `rust` or `typescript`; leave
-  it out for Rust. From 2027-w02 (`TYPESCRIPT_FROM`, #4475) **every week has
-  at least one TypeScript ticket on some-ui's own TypeScript**: its `code`
-  names a `.ts` or `.tsx` file there. `finish` refuses a week without one
-  from then, and TypeScript before it. Each of the bundle's `topics` names
+  it out for Rust. When the bundle's `next.typescript` is `true` (from
+  2027-w01, `TYPESCRIPT_FROM`, #4475, once home takes it) **the week has at
+  least one TypeScript ticket on some-ui's own TypeScript**: its `code` names
+  a `.ts` or `.tsx` file there. `finish` refuses such a week without one, and
+  any TypeScript, a starter's too, while it is `false`. Each of the bundle's `topics` names
   its language, and a ticket in that language answers it. A pasted error is
   answered in the language it came from. Code adds a sentence to a TypeScript
   ticket's spec saying what it is, and keeps in the week what its program did
@@ -586,8 +589,8 @@ two together at most three. Next come the concepts the decay record marks due a
 recheck (RR19, #2695, the bundle's `due`): decayed first, then those that may
 have faded, then those met and not yet known, each past its recheck on the
 Leitner system. Last come the
-areas of the references that no week touched longest ago. From 2027-w02 one
-topic a week is TypeScript's: the only one when three tickets are already
+areas of the references that no week touched longest ago. In a week that holds TypeScript, one
+topic is TypeScript's: the only one when three tickets are already
 taken, and otherwise beside a Rust one or one that is due. Write to the
 topics the bundle gives, and never choose others in their place.
 

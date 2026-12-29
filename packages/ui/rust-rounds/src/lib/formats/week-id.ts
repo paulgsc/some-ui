@@ -38,7 +38,8 @@ export const READINGS_FROM = "2027-w02"
  * The first week with a TypeScript ticket (RR41, #4475), and from it every
  * week has one: a phone from before them refuses a week that holds one, and
  * home would give its program to rustc, so no week does until an APK that
- * reads them and home's half are both out. The same week as readings, so
- * one install serves both. Policy (C771), moved with the story (C3036).
+ * reads them and home's half are both out: before Monday 2027-01-04, whose
+ * run writes this week, or it moves to 2027-w02. Policy (C771), moved with
+ * the story (C3036).
  */
-export const TYPESCRIPT_FROM = "2027-w02"
+export const TYPESCRIPT_FROM = "2027-w01"

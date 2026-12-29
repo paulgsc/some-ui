@@ -16,7 +16,7 @@
  * 3. **The references' areas** (`AREAS`): the area no week touched longest
  *    ago first, one never touched before any, ties in the table's order.
  *
- * From `TYPESCRIPT_FROM` one topic of every week is TypeScript's and, where
+ * In a week that holds TypeScript (`./home-takes`) one topic is TypeScript's and, where
  * there is room for two, the other is what comes first above (RR41, C3037):
  * the last place is kept for a TypeScript one, due before new, unless one is
  * in already.
@@ -27,7 +27,6 @@
 import type { DueConcept } from "@rust-rounds/lib/decay"
 import type { Reference, Week } from "@rust-rounds/lib/formats/week"
 import { languageOf } from "@rust-rounds/lib/formats/week"
-import { TYPESCRIPT_FROM } from "@rust-rounds/lib/formats/week-id"
 import type { Language } from "@some-ui/program-proof"
 
 /** An area of a reference a ticket can press on: a concept, by its stable id. */
@@ -273,14 +272,14 @@ const oldestFirst = <T extends { readonly at: string }>(
  * two, so a week stays within four tickets.
  */
 export function chooseTopics({
-  next,
+  typescript,
   weeks,
   focus,
   seeds,
   due,
 }: {
-  /** The id of the week the topics are for. */
-  readonly next: string
+  /** Whether the week the topics are for holds TypeScript (`holdsTypeScript`). */
+  readonly typescript: boolean
   /** Every week the mailbox holds, ended or not. */
   readonly weeks: ReadonlyArray<Week>
   readonly focus: ReadonlyArray<Focus>
@@ -316,7 +315,6 @@ export function chooseTopics({
       })
       .map(({ area }): Topic => ({ ...area, why: "area" }))
   )
-  const both = next >= TYPESCRIPT_FROM
   const topics: Array<Topic> = []
   const takeFirst = (takes: (topic: Topic) => boolean): void => {
     const topic = inTurn.find(
@@ -328,7 +326,7 @@ export function chooseTopics({
     language === "typescript"
   while (topics.length < room) {
     const held = topics.length
-    const owed = both && !topics.some(isTypeScript)
+    const owed = typescript && !topics.some(isTypeScript)
     // The last place is TypeScript's while the week has none; an area new to
     // the week is Rust's otherwise, so each language comes back in its turn.
     if (owed && topics.length === room - 1) takeFirst(isTypeScript)

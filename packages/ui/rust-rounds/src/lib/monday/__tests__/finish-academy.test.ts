@@ -60,7 +60,10 @@ function sampled(
   if (next === null) throw new Error("the sample owes no next week")
   return {
     ...prepared,
-    bundle: { ...prepared.bundle, next: { ...next, ...week, code: heads } },
+    bundle: {
+      ...prepared.bundle,
+      next: { ...next, ...week, code: heads, typescript: true },
+    },
   }
 }
 

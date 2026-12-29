@@ -28,7 +28,7 @@
  *   least one ticket reads each repository the bundle gives a commit for;
  * - **what a TypeScript ticket's program did** (RR41, #4475), as proved
  *   (`ran`), and the sentence of its spec that names its language. From
- *   `TYPESCRIPT_FROM` every week holds one, on some-ui's real TypeScript;
+ *   `TYPESCRIPT_FROM`, once home takes them (`next.typescript`), every week holds one, on some-ui's real TypeScript;
  * - **a reading's passage and its minutes** (RR39, #4153): the model names
  *   the passage and says it plainly, and `@rust-rounds/lib/monday/reader`
  *   copies it from the source's page into the week's published readings.
@@ -826,6 +826,8 @@ export function ticketOf(
   values: WeekTicketValues,
   week: string,
   heads: CodeHeads | null,
+  /** Whether the week holds TypeScript (`holdsTypeScript`). */
+  typescript: boolean,
   tried: Readonly<Record<string, WhatIfRun>>,
   runs: Readonly<Record<string, ProgramRun>>,
   read: ReadFile,
@@ -843,11 +845,11 @@ export function ticketOf(
   const code = codeOf(values, heads, read, problems)
   const academy = academyOf(values, week, heads, tried, read, problems)
   if (
-    week < TYPESCRIPT_FROM &&
+    !typescript &&
     programsOf([values]).some(({ language }) => language === "typescript")
   )
     problems.push(
-      `week: ${values.id}: TypeScript programs start with ${TYPESCRIPT_FROM}, for phones from before them; write it in Rust`
+      `week: ${values.id}: TypeScript programs wait for ${TYPESCRIPT_FROM}, and for a home that takes them (prepare says); write it in Rust`
     )
   const built = {
     academy,
@@ -1009,7 +1011,7 @@ function buildWeek(
         )
   // The owner's TypeScript every week (RR41), on some-ui's own.
   if (
-    next.id >= TYPESCRIPT_FROM &&
+    next.typescript &&
     !given.tickets.some(
       (t) =>
         t.language === "typescript" &&
@@ -1033,7 +1035,17 @@ function buildWeek(
     opening: openingOfWeek(next.id),
     sla: given.sla,
     tickets: given.tickets.map((values) =>
-      ticketOf(values, next.id, next.code, tried, runs, read, reader, problems)
+      ticketOf(
+        values,
+        next.id,
+        next.code,
+        next.typescript,
+        tried,
+        runs,
+        read,
+        reader,
+        problems
+      )
     ),
     references: references.length > 0 ? references : ["rust-reference"],
     rubric: "solo",
