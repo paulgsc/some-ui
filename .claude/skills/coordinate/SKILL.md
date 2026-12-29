@@ -96,6 +96,26 @@ every Residual Ledger `first_step` in those three parts, in that order (#2814, N
   "Damien" for the daemon. Give your reading of a slip after their words, marked as yours
   (above; #4026).
 
+### Three rules for every job (2026-12-29, C3055)
+
+Claude proposed these after a trial: a small program written entirely by AI, scored by an
+outside service, with the owner only deciding and guiding by talking
+(paulgsc/patient-risk-scoring). The owner: "Yeah, add those three rules to the coordinator's
+guide". Put them in every brief, and hold your own work to them.
+
+1. **Write the shortest version that could work first,** and say what evidence justifies more.
+   In the trial, a 28-line script gave the same answers as about 2,000 lines, and nobody had
+   checked that until the end. Evidence is as `CLAUDE.md` has it ("Build only what is ours, and
+   only on evidence").
+2. **Try the real thing early,** wherever reading it is free and the owner has allowed it. In the
+   trial, hundreds of made-up failures missed how the real service asks callers to wait; the first
+   real read showed it within minutes. This grants nothing: a read the owner hasn't allowed still
+   waits for their word, and so does anything that writes, submits or spends.
+3. **Before calling work done, have a fresh reviewer try to break it at its edges:** the exact
+   request, the address, the key's header, a second send. In the trial 134 tests passed and would
+   have missed each of those. The reviewer changes the code in its own copy and reports which
+   changes no test noticed. It is part of the fresh-context review below, not a second one.
+
 ### Review before CI (the owner, 2026-12-08)
 
 The owner, close paraphrase, in the coordinator session of Dec 8 (#3790): a pull request stays
