@@ -31,6 +31,13 @@ What follows from them:
   and sets every thumbnail in YouTube Studio themselves. Home makes and keeps the files
   (the video, its thumbnail, its description and chapters) for the owner to download.
   Nothing here calls YouTube's API or asks for its OAuth, and no story should plan to.
+- **No funnels: a video never links the code** (owner, 2026-12-29, C3056). "I'm actually not a
+  fan of like putting my GitHub link in my video essays and in the YouTube description. … I view
+  it as funneling, and I don't like funnels. … Like if you want to find my repo, you can find it.
+  It's public." So no video shows, says or describes an address of a repository. A credit may
+  say that the code is public, and leaves it there. `UploadCopySchema` refuses such an address in
+  an upload's title or description, and the stages' closing line has none (`frame-words.ts`);
+  what a script says or a picture shows is review's.
 - **No editorial work for the owner** (owner, 2026-11-21, C1028). The owner doesn't edit
   videos or design thumbnails. Every thumbnail comes from one deterministic, generic template
   that code fills from the episode's own facts, and a change of style (a pencil look, glass,

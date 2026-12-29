@@ -25,17 +25,27 @@ export const UPLOAD_DESCRIPTION_MAX_BYTES = 5_000
 const NO_ANGLES = /^[^<>]*$/
 
 /**
+ * An address of the owner's code on GitHub. No upload carries one (C3056):
+ * the code is public, and a video doesn't send anyone to it.
+ */
+const CODE_ADDRESS = /github\.com\/paulgsc|paulgsc\.github\.io/i
+const NO_CODE_LINK = "an upload never links the code (C3056)"
+
+/**
  * What an upload says on YouTube, as its show fills it: a title and a
- * description within YouTube's limits, with no `<` or `>`.
+ * description within YouTube's limits, with no `<` or `>` and no link to the
+ * code.
  */
 export const UploadCopySchema = z.object({
   title: words
     .regex(NO_ANGLES, "YouTube refuses < and > in a title")
+    .refine((title) => !CODE_ADDRESS.test(title), { error: NO_CODE_LINK })
     .refine((title) => [...title].length <= UPLOAD_TITLE_MAX_CHARS, {
       error: `a title has at most ${UPLOAD_TITLE_MAX_CHARS} characters`,
     }),
   description: words
     .regex(NO_ANGLES, "YouTube refuses < and > in a description")
+    .refine((text) => !CODE_ADDRESS.test(text), { error: NO_CODE_LINK })
     .refine(
       (text) =>
         new TextEncoder().encode(text).length <= UPLOAD_DESCRIPTION_MAX_BYTES,
