@@ -52,8 +52,8 @@
  *   listened, is said only by its own screen, on return. One held is lost if
  *   the app closes, the notice is closed, or `HELD_TAKES_MAX` were refused
  *   after it, which its notice says. One a try kept is found at the
- *   next start, and shown but where its week or idea is done with, when it
- *   goes home unshown (C3019).
+ *   next start, and shown, or goes home set aside where `./held-takes` says
+ *   (C3019).
  *   What was not closed is said again at the next start, unless storage
  *   refused that note too. The app closed while a take records or is being
  *   kept says nothing (C3043). A list at its cap holds none, nor

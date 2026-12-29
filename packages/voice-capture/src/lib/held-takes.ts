@@ -9,8 +9,9 @@
  * nothing is told to the screen: the next start finds the take on the shelf,
  * as it does any whose list lacks it (KS1, `./take-shelf`), and shows it. Where
  * a newer was said since, that one stays the item's, and the late one is
- * listed beside it, or goes home unshown where its week or idea is done with
- * (C3019). Only takes that is right
+ * listed beside it; on the Rust week and an idea said again, once the newer
+ * was sent, the week is over or the idea was set aside, it goes home set
+ * aside and isn't shown (C3019). Only takes that is right
  * for are held (`HOLDS`).
  *
  * `HELD_TAKES_MAX` in all, over every screen, the oldest going first, since
