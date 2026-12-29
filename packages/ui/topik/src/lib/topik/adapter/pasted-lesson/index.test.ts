@@ -1,6 +1,6 @@
 import { inMemoryStorage } from "@some-ui/core-utils"
 import { workedLesson } from "@topik/lib/topik/generation/tree-intake/worked-example"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
   createPastedLessonStore,
@@ -8,6 +8,16 @@ import {
   purgeRetiredLessons,
   RETIRED_KEYS,
 } from "."
+
+/** What the app is told this device wouldn't keep. */
+const told = vi.hoisted((): Array<string> => [])
+vi.mock("@some-ui/intent-kit", async (actual) => ({
+  ...(await actual<object>()),
+  reportNotKept: (thing: string): void => void told.push(thing),
+}))
+beforeEach(() => {
+  told.length = 0
+})
 
 /** Another tree, under another id. */
 const otherLesson = (): ReturnType<typeof workedLesson> => ({
@@ -79,7 +89,7 @@ describe("createPastedLessonStore", () => {
     expect(createPastedLessonStore(storage).getTree()).toBeNull()
   })
 
-  it("is silent when storage refuses", () => {
+  it("never throws when storage refuses", () => {
     const refusing = {
       getItem: (): string => {
         throw new Error("denied")
@@ -130,6 +140,58 @@ describe("a replacement storage refuses", () => {
     }
     createPastedLessonStore(full).setTree(otherLesson())
     expect(store.getTree()).toBeNull()
+  })
+})
+
+describe("what the app is told (#2122)", () => {
+  const TREE = workedLesson()
+  const point = { route: ["b"] }
+
+  it("is nothing while this device holds the tree and its place, nor as it is let go", () => {
+    const store = createPastedLessonStore(inMemoryStorage())
+    store.setTree(TREE)
+    store.points.set(TREE.id, point)
+    store.clear()
+    expect(told).toEqual([])
+    createPastedLessonStore(null).clear()
+    expect(told).toEqual([])
+  })
+
+  it.each(["full", "blocked"])(
+    "is a tree not held (storage %s), once, not again at each place in it",
+    (why) => {
+      const storage = inMemoryStorage()
+      const full = {
+        getItem: (key: string): string | null => storage.getItem(key),
+        removeItem: (key: string): void => storage.removeItem(key),
+        setItem: (): void => {
+          throw new Error("QuotaExceededError")
+        },
+      }
+      const store = createPastedLessonStore(why === "full" ? full : null)
+      store.setTree(TREE)
+      store.points.set(TREE.id, point)
+      store.points.set(TREE.id, { route: ["b", "a"] })
+      expect(told).toEqual(["drama"])
+    }
+  )
+
+  it("is a place not held in a tree that is", () => {
+    const storage = inMemoryStorage()
+    createPastedLessonStore(storage).setTree(TREE)
+    const full = {
+      getItem: (key: string): string | null => storage.getItem(key),
+      removeItem: (key: string): void => storage.removeItem(key),
+      setItem: (): void => {
+        throw new Error("QuotaExceededError")
+      },
+    }
+    const store = createPastedLessonStore(full)
+    store.points.set(TREE.id, point)
+    expect(told).toEqual(["drama"])
+    // The tree is still there, and the place lasts the visit.
+    expect(store.getTree()).toEqual(TREE)
+    expect(store.points.get(TREE.id)).toEqual(point)
   })
 })
 

@@ -25,7 +25,7 @@ export const NOT_KEPT_WORDS: Readonly<Record<NotKept, string>> = {
   readAloud:
     "This device couldn't keep how your reading aloud is going just now: your pace, today's count or your place in a set may be missing next time.",
   drama:
-    "This device couldn't keep your place in the drama, or that you played it.",
+    "This device couldn't keep all of the drama, so a scene you added, your place in it or that you played it may be gone once you leave this page.",
   dramaReview:
     "This device couldn't keep what you said about the drama, or that you played it, so the next prompt may go without both.",
   opened:
