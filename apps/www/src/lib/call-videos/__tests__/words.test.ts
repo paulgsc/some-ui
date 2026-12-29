@@ -171,6 +171,18 @@ describe("VIDEOS_WORDS and FEED_WORDS", () => {
       expect(episodeName("cards-essay", { ...essay, title })).toBe(
         "Zfs, as of Monday, November 2"
       )
+    // Home's key for a week of Quickfire's holds when home received it, which
+    // is said nowhere; another essay's digits are its own name's.
+    for (const key of [
+      "quickfire-2027-w02-20270118160000123-2027-01-18",
+      "quickfire-2027-w02-2027-01-18",
+    ])
+      expect(FEED_WORDS["cards-essay"].label(key)).toBe(
+        "Quickfire 2027 w02, as of Monday, January 18"
+      )
+    expect(
+      FEED_WORDS["cards-essay"].label("zfs-20270118160000123-2027-01-18")
+    ).toBe("Zfs 20270118160000123, as of Monday, January 18")
     // The other feeds have no title: their label, as before.
     expect(episodeName("call", { key: "2026-10-30", title: null })).toBe(
       "2026-10-30 to 2026-11-05"
