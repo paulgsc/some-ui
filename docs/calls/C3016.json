@@ -1,0 +1,23 @@
+{
+  "id": "C3016",
+  "made": "2026-12-28",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/agent-export/index.ts",
+    "some-ui:apps/www/src/lib/home-link/notes-for-export.ts"
+  ],
+  "chose": "The study-context export the owner shares reads what home holds of the sessions it lists (their stops, quick answers, written reflections and counts), and puts it beside this phone's own: what left this phone since, and what the other phone noted of them. Notes of sessions this phone doesn't list stay out, as the other phone's sessions do (C3004). The file says whether home gave them. It still goes only by the owner's tap, to where they pick.",
+  "options": [
+    "What home holds of the sessions the export lists, whichever phone noted it (chosen)",
+    "Everything home holds of them, the other phone's own sessions too",
+    "Only what this phone noted: home doesn't say which phone wrote a note",
+    "Keep the notes of every session on the phone, so the export finds them there: the phone keeps what home holds, which C2920 ends",
+    "Leave them out, and say so in the file"
+  ],
+  "gray": "C2928 let the quick answers past home only in this export, 'which stays as it was'; it said nothing of what the other phone noted of the same session. The owner would notice such a note in a file shared from this phone.",
+  "undo": "Have the export read `allStops`, `allPathCounts` and the snapshot's `kept`, and drop `home-link/notes-for-export.ts`.",
+  "refs": [
+    "#4465",
+    "#4050"
+  ]
+}

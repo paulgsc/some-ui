@@ -1481,7 +1481,8 @@ says it holds, and LA13 how a voice note gets home.
   /session-notes/answers/:key` alone, a route home hands nothing on from
   (`paulgsc/server`'s `docs/identity.md`, invariant 43), and past home only in
   the export the owner shares, which stays as it was (Claude's reading of that
-  answer). Two lists
+  answer) but that it carries what home holds of the sessions
+  it lists too, from either phone (C3016). Two lists
   in `apps/www/oxlint.config.ts` hold where a reflection can travel: only the
   modules in `REFLECTION_IMPORTERS` may import one, and the modules that hold
   or show them may import from `@/` only `REFLECTION_MAY_IMPORT`, and nothing
