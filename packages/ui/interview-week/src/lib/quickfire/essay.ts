@@ -14,14 +14,15 @@
  *    each other choice isn't, and what settled it.
  *
  * **When the takes run long** (C3048), the longest is left out, whole, until
- * the week fits its length, one of a card picked wrong last: the teaching never gives way, no take is ever
- * cut, and the essay says each one it leaves out.
+ * the week fits its length, one of a card picked wrong last: the teaching
+ * never gives way, no take is ever cut, and the card says it was left out.
  *
  * **When a week has more cards than an essay teaches** (C3048), a fixed
  * order picks them: one of each language, then those picked wrong, then those
  * picked right with a reason said, then the rest. The essay says how many are
  * left, its description names each with its answer, and `untaught` lists
- * them, a wrong one marked to be asked again.
+ * them, a wrong one marked to be asked again, and one whose reason was said
+ * marked so, since it isn't played.
  *
  * The answer is told here and nowhere else, so only a week home lists as
  * `closed` makes an essay. A card with no pick, or no reason said, is taught
@@ -66,6 +67,7 @@ import {
   DESCRIPTION_MOST_BYTES,
   estimatedCardsMs,
   parseCardsEssay,
+  parseCutList,
   QUICKFIRE_KEY,
   QUICKFIRE_MOST_MS,
 } from "@some-ui/video-render"
@@ -122,7 +124,15 @@ function proofLine(proof: Proof): string {
 const proofOf = (answer: Answer): string => {
   if (answer.kind === "decision")
     return `From the recorded call ${answer.proof.call}`
-  const [first, ...rest] = answer.proof.map(proofLine)
+  // A version too long for the card leaves the line without its details.
+  const [first, ...rest] = answer.proof.map((proof) => {
+    const line = proofLine(proof)
+    return line.length <= QUIZ_MOST.proof
+      ? line
+      : proof.kind === "docs"
+        ? "From the official documentation"
+        : `Run with ${proof.tool}`
+  })
   return rest.reduce((line, next) => within(line, ` · ${next}`), first ?? "")
 }
 
@@ -315,11 +325,13 @@ function untaughtSaid(left: number, named: number): string {
       ? "One more card was asked this week."
       : `${left} more cards were asked this week.`
   const where =
-    left === named
-      ? left === 1
-        ? "It is named, with its answer, in this video's description."
-        : "They are named, with their answers, in this video's description."
-      : `${named} of them are named, with their answers, in this video's description.`
+    named === 0
+      ? "Home keeps them, with their answers."
+      : left > named
+        ? `${named} of them are named, with their answers, in this video's description.`
+        : left === 1
+          ? "It is named, with its answer, in this video's description."
+          : "They are named, with their answers, in this video's description."
   return `${asked} ${where} `
 }
 
@@ -449,9 +461,12 @@ export function quickfireEssay(input: {
   const problems = wordsProblems(owed, words, input.resumeEmployers)
   if (problems.length > 0) return { ok: false, problems }
   const key = `quickfire-${owed.week}-${date}`
+  const cut = (leftOut: ReadonlySet<string>): object =>
+    cutOf(owed, words, { commit, date }, leftOut)
   const made = (leftOut: ReadonlySet<string>): Parsed<CutList> =>
-    parseCardsEssay(key, cutOf(owed, words, { commit, date }, leftOut))
-  const whole = made(new Set())
+    parseCardsEssay(key, cut(leftOut))
+  // Measured before the essay is parsed, which would only say to split it.
+  const whole = parseCutList(cut(new Set()))
   if (!whole.ok) return whole
   const takes = owed.sets.flatMap(({ cards }) =>
     cards.flatMap((card) =>
@@ -471,7 +486,7 @@ export function quickfireEssay(input: {
       ],
     }
   const leftOut = leftOutOf(takes, QUICKFIRE_MOST_MS - teachingMs)
-  const essay = leftOut.length === 0 ? whole : made(new Set(leftOut))
+  const essay = made(new Set(leftOut))
   return essay.ok
     ? { ok: true, name: `cards-essay-${key}.json`, body: essay.value, leftOut }
     : essay

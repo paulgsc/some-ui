@@ -436,6 +436,13 @@ describe("the model's words", () => {
     "Pick one before the answer is shown.",
     "Pick one of these and say why the other three are wrong.",
     "Come back to which names are still good after a move.",
+    "If you never pick a key, React uses the index.",
+    "When you never say what type a value has, TypeScript infers one.",
+    "This week is about a promise that is left unanswered.",
+    "Rust gives no answer for the old name after a move.",
+    "Once you've got a borrow, a move is wrong until it ends.",
+    "If you missed one idea this week, make it ownership.",
+    "Start with the ones you got wrong.",
   ])("may open and close with: %s", (text) => {
     expect(changed((_, w) => (w.opening = text))).toBe("")
     expect(changed((_, w) => (w.close = text))).toBe("")
@@ -563,6 +570,10 @@ describe("what an essay shows and names", () => {
     expect(
       proofOf("rust", [run("rustc", { outcome: "panics", says: "at 1" })])
     ).toContain('"proof":"Run with rustc 1.0: it panics"')
+    const lengthy = proofOf("rust", [
+      { ...run("rustc", { outcome: "accepted" }), version: "1".repeat(100) },
+    ])
+    expect(lengthy).toContain('"proof":"Run with rustc"')
     const docs = {
       kind: "docs",
       url: "https://react.dev/reference",
@@ -710,6 +721,10 @@ describe("the essay's length", () => {
     expect(problemsOf(owed, wordy(owed, owed.wordsPerCard + 40))).toContain(
       "the teaching at most 14"
     )
+    // Far too long still says how long to be, never to split the week.
+    const far = problemsOf(owed, wordy(owed, owed.wordsPerCard + 200))
+    expect(far).toContain("the teaching at most 14")
+    expect(far).not.toContain("split")
   })
 
   it("counts a take by its words when home kept no times, and its trail", () => {
@@ -897,6 +912,7 @@ describe("a week with more cards than an essay teaches", () => {
       concept: { id: "copy-or-move", name: "What copies and what moves" },
       answer: card.choices.find(({ id }) => id === right(rust, 11))?.text,
       again: true,
+      spoken: false,
     })
     expect([next?.card, next?.again]).toEqual(["q2", true])
     expect([last?.card, last?.again]).toEqual(["q3", false])

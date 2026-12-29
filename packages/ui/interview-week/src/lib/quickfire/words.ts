@@ -60,8 +60,8 @@ const NUMBER =
 /** Words that keep a score, in what is said of the week: the plain ones. */
 const SCORES = new RegExp(
   [
-    `\\byou(?:['’]ve| have)? (?:got|had|picked|answered|missed)\\b[^.?!]*\\b(?:right|wrong|correct|correctly)\\b`,
-    `\\byou(?:['’]ve| have)? missed ${NUMBER}\\b`,
+    `\\byou(?:['’]ve| have)? (?:got|had|picked|answered|missed) (?!right|wrong)[^.?!,]*\\b(?:right|wrong|correct|correctly)\\b`,
+    `\\byou(?:['’]ve| have)? missed ${NUMBER}(?= (?:cards?|picks?|questions?)\\b|[.,;!]|$)`,
     `\\byou were (?:right|wrong|correct) (?:on|about)\\b[^.?!]*\\b(?:cards?|picks?|questions?)\\b`,
     `\\b(?:cards?|picks?|answers?|(?:all|none|most|half|both|${NUMBER}) of (?:them|yours)|only ${NUMBER}) (?:was|were) (?:right|wrong|correct)\\b`,
     `\\b${NUMBER} (?:right|correct),? (?:and )?${NUMBER} wrong\\b`,
@@ -72,8 +72,19 @@ const SCORES = new RegExp(
 )
 
 /** Words that remark on a card left alone, in what is said of the week (C2553): the plain ones. */
-const REMARKS =
-  /\b(?:unanswered|you skipped|you left [^.?!]{0,40}\b(?:blank|empty|alone|open)|(?:cards?|questions?) (?:was|were) left\b|(?:cards?|questions?) (?:was|were)(?:n['’]t| not) (?:picked|answered)|(?:cards?|questions?) (?:had|has|got) no (?:pick|answer|reason)|no (?:pick|answer|reason) (?:on|for) the\b|you (?:didn['’]t|did not|never) (?:pick|choose|answer|say))\b/i
+const REMARKS = new RegExp(
+  [
+    `\\b(?:cards?|questions?|one)\\b[^.?!]{0,20}\\bunanswered\\b`,
+    `\\byou skipped\\b`,
+    `\\byou left [^.?!]{0,40}\\b(?:blank|empty|alone|open)\\b`,
+    `\\b(?:cards?|questions?) (?:was|were) left\\b`,
+    `\\b(?:cards?|questions?) (?:was|were)(?:n['’]t| not) (?:picked|answered)\\b`,
+    `\\b(?:cards?|questions?) (?:had|has|got) no (?:pick|answer|reason)\\b`,
+    `\\bno (?:pick|answer|reason) (?:on|for) the (?:\\w+ )?(?:card|question)\\b`,
+    `\\byou (?:didn['’]t|did not|never) (?:pick|choose|answer|say)\\b[^.?!,]*\\b(?:cards?|questions?|why|${NUMBER})\\b`,
+  ].join("|"),
+  "i"
+)
 
 /** Words that give a card's answer before it is told: the plain ones. A choice's letter is a capital, unlike "a". */
 const TELLS =

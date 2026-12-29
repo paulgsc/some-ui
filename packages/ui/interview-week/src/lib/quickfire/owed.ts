@@ -121,6 +121,8 @@ export type Untaught = {
   readonly answer: string
   /** It was picked wrong, so the routine asks it again. */
   readonly again: boolean
+  /** The owner said why, and the essay doesn't play it. */
+  readonly spoken: boolean
 }
 
 /** The essay a closed week is owed, before the model writes a word. */
@@ -315,6 +317,7 @@ const untaughtOf = (
         owed.card.choices.find(({ id }) => id === owed.answer.right)?.text ??
         "",
       again: pickedWrong(owed),
+      spoken: owed.reason.kind !== "none",
     }))
 
 /**
