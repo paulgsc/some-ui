@@ -124,6 +124,9 @@ export const BRIEF_WORDS = {
   } satisfies Record<NextStepReason, string>,
   /** An optional line of my own, sent with the tap. */
   ownWords: "In your own words (optional)",
+  /** Under it: true of what I say from this version on (C3087). */
+  ownWordsStay:
+    "What you write here, and why you let one pass, stay on this phone and home. The morning run only learns what you answered.",
   /** What I said, kept: shown on the first and last cards once I answered. */
   said: {
     scheduled: (on: string | undefined): string =>

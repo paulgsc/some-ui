@@ -1,0 +1,24 @@
+{
+  "id": "C3087",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/jobs/files.ts",
+    "some-ui:packages/job-desk/src/next-step.ts",
+    "some-ui:apps/www/src/lib/jobs/brief-words.ts"
+  ],
+  "moves": "C1973",
+  "chose": "What I answered to a next step still goes in the decisions file, but not my words with it, my reason for a no-go, or how ready I felt. Those stay in the Jobs record on the phone and home. The screen where they are written says so, for what is said from this version on. Files already shared with them still read, and nothing already in the mailbox or its archive is deleted.",
+  "options": [
+    "Leave out all three, on every answer (chosen)",
+    "Leave out only the note and reason of a no-go: the same words on another answer would still go, and no run reads those either",
+    "Keep sending them, as C1973 chose"
+  ],
+  "gray": "C1973 shared every answer whole so that a later comparison with practice could read the reasons (#3802). That comparison reads home's own record, where they still are. No run or tool reads them from the file, and the file goes to the cloud mailbox, so the owner's private words left home for nothing.",
+  "undo": "Put the fields back in `nextSteps` in files.ts and drop the line under the box; the schema still takes them.",
+  "refs": [
+    "#4552",
+    "#4548",
+    "#3802"
+  ]
+}

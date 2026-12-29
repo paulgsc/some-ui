@@ -36,6 +36,9 @@ function seed(): string {
 
 const noop = (): void => undefined
 
+/** The sample's last card, where I answer: past every page there is. */
+const LAST = Number.MAX_SAFE_INTEGER
+
 /** The deck at `card`, in a column at least the body's height, as a route that fills gets. */
 const brief = (card: number): (() => JSX.Element) => {
   const Brief = (): JSX.Element => (
@@ -50,7 +53,7 @@ const brief = (card: number): (() => JSX.Element) => {
 
 export const BRIEF_FIXTURES = {
   "brief-first": routed(brief(0), "/jobs/brief/x"),
-  "brief-last": routed(brief(5), "/jobs/brief/x"),
+  "brief-last": routed(brief(LAST), "/jobs/brief/x"),
 }
 
 export type BriefId = keyof typeof BRIEF_FIXTURES

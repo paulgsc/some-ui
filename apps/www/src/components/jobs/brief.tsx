@@ -306,6 +306,7 @@ const Decide = ({
           onChange={(e) => onSaying({ ...saying, note: e.target.value })}
         />
       </div>
+      <p className="text-muted-foreground text-xs">{W.ownWordsStay}</p>
     </div>
   )
 }
