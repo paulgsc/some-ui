@@ -15,14 +15,20 @@ import type { Quickfire } from "./runtime"
 import { createQuickfire } from "./runtime"
 import { quickfireStore } from "./store"
 
+/** No Let go: the take is the owner's words, and home keeps it as said. */
+export const QUICKFIRE_SHAPE = {
+  takes: ONE_TAKE.takes,
+  play: ONE_TAKE.play,
+  letGo: "none",
+} as const
+
 const desk = patternDesk({
   key: "some-ui:quickfire.takes",
   screen: "quickfire",
   from: null,
   dbName: "some-ui.quickfire-takes",
   limits: { max: QUICKFIRE_TAKES_MAX, maxMs: QUICKFIRE_TAKE_MAX_MS },
-  // No Let go: the take is the owner's words, and home keeps it as said.
-  shape: { takes: ONE_TAKE.takes, play: ONE_TAKE.play, letGo: "none" },
+  shape: QUICKFIRE_SHAPE,
 })
 
 export const sweepQuickfireTakes = desk.sweep
