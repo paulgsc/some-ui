@@ -260,6 +260,7 @@ export const RoutineStatus = ({
   today: string
 }): JSX.Element => {
   const [open, setOpen] = useState(false)
+  const heading = ROUTINE_WORDS.history(SHOWN_RUNS, held.runs.length)
   return (
     <>
       <CardLink asChild className="min-h-12 shrink-0 px-4 py-2.5">
@@ -322,12 +323,9 @@ export const RoutineStatus = ({
             {ROUTINE_WORDS.what}
           </p>
           {held.runs.length > 0 && (
-            <section
-              aria-label={ROUTINE_WORDS.history(SHOWN_RUNS, held.runs.length)}
-              className="mt-4"
-            >
+            <section aria-label={heading} className="mt-4">
               <h3 className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
-                {ROUTINE_WORDS.history(SHOWN_RUNS, held.runs.length)}
+                {heading}
               </h3>
               <ol className="mt-2 flex flex-col gap-2">
                 {held.runs.slice(0, SHOWN_RUNS).map((run) => (

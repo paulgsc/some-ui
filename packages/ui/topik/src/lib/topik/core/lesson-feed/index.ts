@@ -264,7 +264,7 @@ export const LESSON_FEED_WORDS = {
   more: (shown: number, total: number): string =>
     `${shown} of ${total} shown, the ones not opened first. Search for the rest.`,
   /** After the rest, where home may keep more than it named. */
-  newest: `Only the newest ${String(HOME_NAMES_NEWEST)} the routine left are listed. Home keeps the older ones.`,
+  newest: `Only the newest ${String(HOME_NAMES_NEWEST)} the routine left are listed. Home may keep older ones.`,
   found: (n: number): string => `${counted(n, "lesson")} found.`,
   none: (query: string): string =>
     `Nothing from the routine matches “${query.trim()}”.`,

@@ -67,13 +67,6 @@ export type LimitRow = {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/**
- * Home's own bound on one record it is sent, whichever kind (paulgsc/server's
- * 256 KiB ceilings: a Jobs event, a word set or prompt, a typing session or
- * round, a kept lesson, a video's description). A recording has its own.
- */
-const HOME_RECORD_MAX_BYTES = 256 * 1024
-
 /** The bytes a shelf's audio holds, read from the shelf. */
 async function shelfBytes(shelf: BlobShelf): Promise<number> {
   const blobs = await Promise.all(
@@ -465,6 +458,22 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     read: shelfCount,
   },
   {
+    id: "shelfKoreanSize",
+    concern: "phone",
+    words: PHONE_LIMITS.shelfKoreanSize,
+    unit: "bytes",
+    opens: none("shelfKoreanSize"),
+    sources: [
+      `${WWW}/device-backend/handlers/shelf/index.ts#SHELF_BODY_MAX_BYTES`,
+    ],
+    // Nothing here counts toward it: each thing kept is held to it alone.
+    read: async (): Promise<LimitCount> => {
+      const { SHELF_BODY_MAX_BYTES } =
+        await import("@/lib/device-backend/handlers/shelf")
+      return { kept: null, limit: SHELF_BODY_MAX_BYTES }
+    },
+  },
+  {
     id: "jobDigests",
     concern: "phone",
     words: PHONE_LIMITS.jobDigests,
@@ -524,16 +533,6 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
         limit: VOICE_HOME_MAX_BYTES,
       }
     },
-  },
-  {
-    id: "oneRecord",
-    concern: "home",
-    words: HOME_LIMITS.oneRecord,
-    unit: "bytes",
-    opens: page("/settings/home"),
-    sources: [`${WWW}/limits/index.ts#HOME_RECORD_MAX_BYTES`],
-    // Nothing here counts toward it: each record is held to it alone.
-    read: () => Promise.resolve({ kept: null, limit: HOME_RECORD_MAX_BYTES }),
   },
   {
     id: "failureLog",

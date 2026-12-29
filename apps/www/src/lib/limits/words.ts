@@ -100,6 +100,8 @@ export const NO_PAGE = {
     "No page shows it: the next drama prompt reads it, until it is forgotten.",
   shelfKorean:
     "No page lists it: keeping one more in a Korean lesson opens what you kept there, with Remove on each.",
+  shelfKoreanSize:
+    "Nothing makes room for a larger one. What's already kept stays.",
 } as const
 
 /** This phone: what it keeps itself (Settings → This phone). */
@@ -264,6 +266,15 @@ export const PHONE_LIMITS = {
     key: { kind: "none", why: NO_PAGE.shelfKorean },
     then: "Another isn't kept until you remove one. Keeping the same one again replaces it.",
   },
+  shelfKoreanSize: {
+    what: "The largest Korean thing kept to replay",
+    standing: using,
+    // Nothing adds up to it: each is held to it alone.
+    nothing: (limit) => `Up to ${limit} each`,
+    atLimit: "refused",
+    key: { kind: "none", why: NO_PAGE.shelfKoreanSize },
+    then: "A larger one isn't kept, here or on home.",
+  },
   jobDigests: {
     what: "Job digests",
     standing: (count, limit) =>
@@ -294,18 +305,6 @@ export const HOME_LIMITS = {
     // Nothing is turned away past it (#3980), so no key: nothing to lift.
     atLimit: "goes-straight",
     then: "Past it, a note isn't copied here: it goes home straight from the screen it was recorded on, and is kept there as before.",
-  },
-  oneRecord: {
-    what: "The largest one thing home takes, besides a recording",
-    standing: using,
-    // Nothing adds up to it: each is held to it alone.
-    nothing: (limit) => `Up to ${limit} each`,
-    atLimit: "refused",
-    key: {
-      kind: "none",
-      why: "No step makes home take a larger one. Everything else still goes.",
-    },
-    then: "A larger one stays on this phone, and this page counts it among what home didn't take.",
   },
 } as const satisfies Readonly<Record<string, LimitWords>>
 
