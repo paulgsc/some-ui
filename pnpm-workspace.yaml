@@ -8,7 +8,7 @@ packages:
   - crates/*
 overrides:
   "@types/react": ^19.0.4
-  ws: ^8.21.1
+  ws: ^8.23.0
   # fx-runner (via web-ext) pins shell-quote 1.7.3, which Dependabot cannot
   # bump; <= 1.8.3 is GHSA-affected (quote() leaves newlines in .op). One
   # repo-wide floor also dedupes concurrently's exact 1.8.4 pin.
