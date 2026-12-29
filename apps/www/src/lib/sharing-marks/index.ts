@@ -3,7 +3,7 @@
  * is kept, and how its last exchange with home went (or that home doesn't
  * work with this version of the app, #2843), each a mark of its own
  * (`components/sharing-marks`). Two states share one only where they are the
- * same news: turned away or cut off, and refused for its name or anything else
+ * same news, as a run turned away and one cut off are
  * (`lib/home-link/__tests__/words.test.ts`, the glyph's own test).
  *
  * It sits outside `lib/home-link`, which is the phone's alone
