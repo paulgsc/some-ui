@@ -7,9 +7,9 @@
  */
 import { withQueryClient } from "@/test-support/query-client"
 import { sessionRecord } from "@/test-support/session-record"
-import { stopRecord } from "@/test-support/session-stop"
+import { seedStop, stopRecord } from "@/test-support/session-stop"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { shareAgentExport } from "@/lib/agent-export"
 import type * as CopyKeys from "@/lib/home-link/copy-keys"
@@ -17,15 +17,19 @@ import type * as LogsRead from "@/lib/home-link/logs-read"
 import type { Pairing } from "@/lib/home-link/model"
 import { practiceLane } from "@/lib/home-link/practice"
 import type { Asked } from "@/lib/home-link/while-busy"
-import { reflections } from "@/lib/session-reflection"
-import { cutShortStop, stopsFromHome } from "@/lib/session-stop"
+import type { Reflection } from "@/lib/session-reflection"
+import { REFLECTION_LIMIT, reflections } from "@/lib/session-reflection"
+import { cutShortStop, stopsFromHome, storeEffect } from "@/lib/session-stop"
 import { ReflectPanel } from "@/components/reflection/reflect-panel"
 
 const home = vi.hoisted(
-  (): { notes: Record<string, unknown>; status: number } => ({
-    notes: {},
-    status: 200,
-  })
+  (): {
+    notes: Record<string, unknown>
+    status: number
+    written: Array<unknown>
+    /** Runs once, as its counts are asked for: the last ask of an export. */
+    asking: (() => void) | null
+  } => ({ notes: {}, status: 200, written: [], asking: null })
 )
 const shared = vi.hoisted((): { context: string } => ({ context: "{}" }))
 /** The sessions this phone lists. */
@@ -60,9 +64,16 @@ vi.mock("@/lib/home-link/logs-read", async (actual) => ({
   askReflections: (): Promise<Asked> =>
     Promise.resolve({
       kind: "answered",
-      answer: { status: 200, body: '{"reflections":[]}' },
+      answer: {
+        status: home.status,
+        body: JSON.stringify({ reflections: home.written }),
+      },
     }),
   askSessionNotes: (kind: string, after: number): Promise<Asked> => {
+    if (kind === "paths") {
+      home.asking?.()
+      home.asking = null
+    }
     const body = home.notes[kind]
     const entries =
       body === undefined || after >= 1
@@ -108,6 +119,7 @@ let unwatch = (): void => undefined
 beforeEach(() => {
   localStorage.clear()
   home.status = 200
+  home.written = []
   listed.ids = ["s1"]
   const { stoppedAt: _now, ...stop } = stopRecord(0, {
     sessionId: "s1",
@@ -166,47 +178,117 @@ it("the other phone's answers show pressed on the panel, are added to, and leave
   expect(chip("Keen")).toBe("false")
 })
 
-it("what home holds of a session is in the export, though none of it is on this phone (#4465)", async () => {
-  const counts = { opens: 2, glances: 1, takenBack: 0, pickUps: 0 }
-  home.notes.paths = { sessionId: "s1", ...counts }
-  const none = {
-    list: (): Promise<[]> => Promise.resolve([]),
-    audio: (): Promise<null> => Promise.resolve(null),
+describe("the study-context export (SEX1, #4465)", () => {
+  const COUNTS = { opens: 2, glances: 1, takenBack: 0, pickUps: 0 }
+  const GAVE = { reflections: true, stopsAndAnswers: true, counts: true }
+  const written = (id: string, sessionId: string, n = 0): Reflection => ({
+    id,
+    sessionId,
+    createdAt: new Date(Date.UTC(2026, 11, 20, 9, n)).toISOString(),
+    atMs: null,
+    body: { kind: "text", text: id },
+  })
+  /** What it says, and whether the screen is told that it lacks some. */
+  const exported = async (): Promise<unknown> => {
+    await shareAgentExport({
+      list: (): Promise<[]> => Promise.resolve([]),
+      audio: (): Promise<null> => Promise.resolve(null),
+    })
+    return JSON.parse(shared.context)
   }
-  await shareAgentExport(none)
-  expect(JSON.parse(shared.context)).toMatchObject({
-    fromHome: true,
-    sessions: [
-      {
-        id: "s1",
-        reflections: [{ kind: "answers", answers: { difficulty: "right" } }],
-        paths: counts,
-      },
-    ],
-    pathsWithoutSession: [],
-    stops: [{ sessionId: "s1", reason: "call" }],
-  })
-  // None of it is this phone's own.
-  expect(reflections.getSnapshot().kept).toEqual([])
 
-  // Home doesn't give them just now: what was read is there, and it says so.
-  home.status = 500
-  await shareAgentExport(none)
-  expect(JSON.parse(shared.context)).toMatchObject({
-    fromHome: false,
-    sessions: [{ reflections: [{ kind: "answers" }], paths: null }],
-    stops: [{ sessionId: "s1" }],
+  it("has what home holds of a session, though none of it is on this phone, and says where home didn't give it", async () => {
+    home.notes.paths = { sessionId: "s1", ...COUNTS }
+    home.written = [written("w", "s1")]
+    expect(await exported()).toMatchObject({
+      fromHome: GAVE,
+      sessions: [
+        {
+          id: "s1",
+          reflections: expect.arrayContaining([
+            expect.objectContaining({ answers: { difficulty: "right" } }),
+            expect.objectContaining({ text: "w" }),
+          ]),
+          paths: COUNTS,
+        },
+      ],
+      pathsWithoutSession: [],
+      stops: [{ sessionId: "s1", reason: "call" }],
+    })
+    // None of it is this phone's own.
+    expect(reflections.getSnapshot().kept).toEqual([])
+
+    // Home doesn't give them just now: what was read is there.
+    home.status = 500
+    expect(await exported()).toMatchObject({
+      fromHome: { reflections: false, stopsAndAnswers: false, counts: false },
+      sessions: [{ paths: null }],
+      stops: [{ sessionId: "s1" }],
+    })
   })
 
-  // Of a session this phone doesn't list, nothing of home's (C3016).
-  home.status = 200
-  listed.ids = ["another"]
-  await shareAgentExport(none)
-  expect(JSON.parse(shared.context)).toMatchObject({
-    fromHome: true,
-    sessions: [{ id: "another", reflections: [], paths: null }],
-    reflectionsWithoutSession: [],
-    pathsWithoutSession: [],
-    stops: [],
+  it("has nothing of home's on a session this phone doesn't list, but its own (C3016)", async () => {
+    home.notes.paths = { sessionId: "s1", ...COUNTS }
+    home.written = [written("w", "s1")]
+    listed.ids = ["another"]
+    reflections.keep(written("mine", "gone"))
+    expect(await exported()).toMatchObject({
+      fromHome: GAVE,
+      sessions: [{ id: "another", reflections: [], paths: null }],
+      reflectionsWithoutSession: [{ sessionId: "gone", text: "mine" }],
+      pathsWithoutSession: [],
+      stops: [],
+    })
+  })
+
+  it("puts what the other phone noted by home's id for a session under the one listed here, once", async () => {
+    listed.ids = ["ours"]
+    seedStop(
+      stopRecord(0, {
+        sessionId: "ours",
+        homeSessionIds: ["s1"],
+        outcome: "done",
+        reason: "focus",
+      })
+    )
+    storeEffect({ kind: "count", sessionId: "ours", path: "opens" })
+    home.notes.paths = { sessionId: "s1", ...COUNTS }
+    home.written = [written("w", "s1")]
+    const said = await exported()
+    expect(said).toMatchObject({
+      sessions: [
+        {
+          id: "ours",
+          reflections: [{ kind: "answers" }, { text: "w" }],
+          // This phone's own count.
+          paths: { opens: 1 },
+        },
+      ],
+      reflectionsWithoutSession: [],
+      pathsWithoutSession: [],
+    })
+    expect(said).toHaveProperty(
+      "stops",
+      expect.arrayContaining([
+        expect.objectContaining({ sessionId: "ours", reason: "focus" }),
+        expect.objectContaining({ sessionId: "ours", reason: "call" }),
+      ])
+    )
+  })
+
+  it("has a written one that leaves this phone as the export is made, but not one let go then", async () => {
+    for (let n = 0; n < REFLECTION_LIMIT + 2; n += 1)
+      reflections.keep(written(`t${String(n)}`, "s1", n))
+    home.written = reflections.getSnapshot().kept.slice()
+    home.asking = (): void => {
+      reflections.trimOffline(new Set(["t0", "t1"]))
+      reflections.letGo(["t5"])
+    }
+    const said = JSON.stringify(await exported())
+    expect(reflections.getSnapshot().kept.map(({ id }) => id)).not.toContain(
+      "t0"
+    )
+    expect(said).toContain('"text":"t0"')
+    expect(said).not.toContain('"text":"t5"')
   })
 })

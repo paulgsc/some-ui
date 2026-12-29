@@ -18,14 +18,18 @@
  * RR35), whose return is "it arrived" (`handOff`), not which model read it.
  *
  * SEX1 (promise, Change-Kind: defect, #4465):
- * - Claim: each stop, set of quick answers, written reflection and count of a
- *   session the export lists that this phone or its paired home holds is in
- *   it once, or the export says home didn't give all it has (`fromHome`).
- * - Family: what it is × where it is (this phone, home alone, both) × which
- *   phone noted it × home answering, failing, away, or none paired.
+ * - Claim: each stop, written reflection, session's quick answers and count
+ *   of a session the export lists that this phone or its paired home holds is
+ *   in it once, under that session, or the export and the screen say home
+ *   didn't give all it has (`fromHome`).
+ * - Family: what it is × where it is (this phone, home alone, both, leaving
+ *   as the export is made) × which phone noted it × the id it names its
+ *   session by × home answering, failing, away or held away, or none paired.
  * - Tolerance: of what home holds, the stops, answers and reflections written
- *   first, past what this phone's copies have room for (`COPIES`), aren't in
- *   it; the file says so. Of counts two phones sent under one session's name
+ *   first, past what this phone's copies have room for (`COPIES`) or home
+ *   gives (its newest 1,000 reflections), aren't in it, nor is a note under an
+ *   id neither it nor this phone names the session by; the file says so. A
+ *   session's quick answers are the set NRB1 shows. Of counts two phones sent
  *   it has this phone's, else the last to reach home. What its person let go
  *   on this phone isn't in it.
  * - Proof: `index.test.ts`, and `lib/home-link/__tests__/session-notes-shown.test.tsx`
@@ -66,12 +70,22 @@ import {
   QUESTIONS,
   reflections,
 } from "@/lib/session-reflection"
-import type { PathCounts } from "@/lib/session-stop"
-import { everyPathCounts, everyStop, REASONS } from "@/lib/session-stop"
+import type { PathCounts, Stop } from "@/lib/session-stop"
+import {
+  allPathCounts,
+  allStops,
+  pathCountsIn,
+  REASONS,
+  stopsAtHome,
+} from "@/lib/session-stop"
 import type { SharedFile, ShareWait } from "@/lib/share-files"
 import { atSheet, shareFiles } from "@/lib/share-files"
 import { ownStudySessions } from "@/lib/study-sessions/own"
 import type { SessionRecord } from "@/lib/tenant"
+import { homeIdsOf, readReceipt } from "@/lib/tenant/copy-receipt"
+
+import type { Note, OfSession } from "./of-session"
+import { ofSession } from "./of-session"
 
 type Gathered = ReturnType<typeof gathered>
 
@@ -112,7 +126,7 @@ const PATHS =
   '`paths` counts, for one session, what the stops cannot show: `opens`, how many times the session\'s screen opened while it was unfinished, the first time included, or, of a scheduled one with no stop to pick up or close, its first Play (more than one means it was left and reopened); `glances`, departures the learner was back from within a minute; `takenBack`, "Got to go" taps taken back before leaving ("Oops, keep going"); and `pickUps`, stops picked up again (each also reads `resumed`). They are counted from the first app version that counted them; null means none were counted for that session, or, for an old one, that it was dropped when a phone kept only the 20 sessions counted most recently. Those of a session no longer on the phone can have left it once the learner\'s home server had them, and are then read from there (`fromHome`); of a session counted on two phones, those are one phone\'s. A departure the app could not see (the app crashing while on screen) leaves no stop and no glance, only one more `opens` once the session is reopened, and it then starts from the beginning.'
 
 const FROM_HOME =
-  "`fromHome` says whether the learner's home server, which keeps what each of their phones noted, gave its reflections, stops and counts of these sessions for this export: true, so what had left this phone, or another phone noted of a session listed here, is here too, but for the oldest past what the phone has room to read back; false, so some may be missing; null, no such server."
+  "`fromHome` says which of these the learner's home server, which keeps what each of their phones noted, gave whole for this export: `reflections`, the written ones; `stopsAndAnswers`; and `counts`, the `paths`. Where true, what had left this phone, or another phone noted of a session listed here, is here too, but for the oldest past what that server gives at once and this phone has room to read back, and a note that server keeps under an id this phone doesn't know for the session. Where false, some may be missing. The whole field is null when there is no such server."
 
 const ABOUT = [
   "Exported from the some-ui study app on the learner's phone, for an agent helping them.",
@@ -437,51 +451,75 @@ async function withHome<T extends { id: string; deletedAt?: number }>(
   return out
 }
 
-/** The counts of `sessionId` among `counts`, by its id or home's for it. */
-const countsOf = (
-  sessionId: string,
-  counts: ReadonlyArray<PathCounts>
-): PathCounts | null =>
-  counts.find((each) => each.sessionId === sessionId) ??
-  counts.find((each) => each.homeSessionIds?.includes(sessionId) === true) ??
-  null
-
-/**
- * `read`, each set of answers once: a session known by two ids shows its set
- * under both, and goes under the one of `sessions`, else the first.
- */
+/** Each set of answers in `read` once: a session known by two ids shows its set under both. */
 function oncePerSet(
-  read: ReadonlyArray<Reflection>,
-  sessions: ReadonlyArray<Pick<SessionRecord, "id">> = []
+  read: ReadonlyArray<Reflection>
 ): ReadonlyArray<Reflection> {
-  const listed = new Set(sessions.map(({ id }) => id))
-  const under = new Map<string, Reflection>()
-  for (const each of read) {
-    const was = under.get(each.id)
-    if (
-      was === undefined ||
-      (!listed.has(was.sessionId) && listed.has(each.sessionId))
-    )
-      under.set(each.id, each)
-  }
-  return [...under.values()]
+  const ids = new Set<string>()
+  return read.filter(({ id }) => !ids.has(id) && ids.add(id).has(id))
+}
+
+/** What this phone knows of home's ids for its sessions, by its own notes and its copy receipt. */
+function namesHere(sessions: ReadonlyArray<SessionRecord>): Array<Note> {
+  const storage = localStorageOrNull()
+  const receipt = storage === null ? {} : readReceipt(storage)
+  return [
+    ...sessions.map(({ id }) => ({
+      sessionId: id,
+      homeSessionIds: homeIdsOf(receipt, id),
+    })),
+    ...allStops(),
+    ...allPathCounts(),
+    ...reflections.getSnapshot().kept,
+  ]
 }
 
 /**
- * The reflections on `sessions`, home's beside this phone's own, and this
- * phone's own on any other.
+ * The reflections there are to read of the listed sessions (`of`), home's
+ * beside this phone's own, each under the id its session is listed by, and
+ * this phone's own on any other. `before` are its own before home was asked:
+ * a written one that has left since, home holding it, is in neither the list
+ * nor home's copy of what the list lacks.
  */
-function ownReflections(
-  sessions: ReadonlyArray<SessionRecord>
+function reflectionsOf(
+  { listedAs, asListed }: OfSession,
+  before: ReadonlyArray<Reflection>
 ): ReadonlyArray<Reflection> {
-  const listed = new Set(sessions.map(({ id }) => id))
-  const { kept, read } = reflections.getSnapshot()
-  // On another, this phone's own even where home's stands in its place.
-  const own = new Set(kept.filter(({ sessionId }) => !listed.has(sessionId)))
-  const shown = read.filter(
-    (each) => listed.has(each.sessionId) || own.delete(each)
+  const { kept, read, letGo } = reflections.getSnapshot()
+  const ids = new Set(read.map(({ id }) => id))
+  const left = before.filter(
+    ({ id, body }) => body.kind === "text" && !ids.has(id) && !letGo.has(id)
   )
-  return oncePerSet([...shown, ...own], sessions)
+  // On another, this phone's own even where home's stands in its place.
+  const own = new Set(kept.filter((each) => listedAs(each) === null))
+  const shown = [...read, ...left].filter(
+    (each) => listedAs(each) !== null || own.delete(each) || left.includes(each)
+  )
+  return oncePerSet([...shown, ...own].map(asListed))
+}
+
+/** Every stop of a listed session (`of`), home's beside this phone's own, and its own of any other, newest first. */
+const stopsOf = ({ listedAs, asListed }: OfSession): ReadonlyArray<Stop> =>
+  [...allStops(), ...stopsAtHome().filter((stop) => listedAs(stop) !== null)]
+    .map(asListed)
+    .sort((a, b) => b.stoppedAt.localeCompare(a.stoppedAt))
+
+/**
+ * One count a listed session (`of`), this phone's own before the last of
+ * `atHome`, home's; and this phone's own of any other.
+ */
+function countsOf(
+  { listedAs, asListed }: OfSession,
+  atHome: ReadonlyArray<unknown>
+): ReadonlyArray<PathCounts> {
+  const theirs = pathCountsIn(atHome).filter((each) => listedAs(each) !== null)
+  const by = new Map(
+    // Home gives them oldest first; the last set stands.
+    [...theirs, ...allPathCounts()]
+      .map(asListed)
+      .map((each) => [each.sessionId, each])
+  )
+  return [...by.values()]
 }
 
 /** Opens the share sheet with everything, reflections nested per session. */
@@ -490,7 +528,7 @@ export async function shareAgentExport(
   now: () => Date = () => new Date(),
   wait?: ShareWait,
   /** Told what it goes without as its sheet opens, however that then ends (SHL1). */
-  opening?: (missing: Missing) => void
+  opening?: (missing: Missing, lacksNotes: boolean) => void
 ): Promise<AgentExportResult> {
   const audio = new Map<string, Blob>()
   const home = gathered(askAudio, homeHasNoSound)
@@ -503,10 +541,14 @@ export async function shareAgentExport(
     const blob = await home.audio(bite.id, soundbites.audio(bite.id))
     if (blob) audio.set(bite.id, blob)
   }
-  const { sessions, lacking } = await ownStudySessions()
+  const before = reflections.getSnapshot().kept
   const notes = await readNotesForExport()
-  const listed = new Set(sessions.map(({ id }) => id))
-  const counts = everyPathCounts(notes?.counts ?? [], listed)
+  const { sessions, lacking } = await ownStudySessions()
+  const of = ofSession(
+    sessions.map(({ id }) => id),
+    namesHere(sessions)
+  )
+  const counts = countsOf(of, notes?.counts ?? [])
   // The record before the takes: a take kept in between is then exported
   // without its count, and its entry, rewritten, differs from the one sent
   // and stays for the next export; the other way round, the entry would go
@@ -526,7 +568,7 @@ export async function shareAgentExport(
   )
   const exportedAt = now().toISOString()
   const { bySession, files, sent } = await writeOut(
-    ownReflections(sessions),
+    reflectionsOf(of, before),
     sessions,
     exportedAt,
     home
@@ -541,7 +583,7 @@ export async function shareAgentExport(
       sessions: sessions.map((session) => ({
         ...summary(session),
         reflections: bySession.get(session.id)?.entries ?? [],
-        paths: countsOf(session.id, counts),
+        paths: counts.find((each) => each.sessionId === session.id) ?? null,
       })),
       ...(lacking === 0 ? {} : { sessionsLacking: lacking }),
       // Reflections on a session this phone holds none of: deleted or let
@@ -552,10 +594,10 @@ export async function shareAgentExport(
           entries.map((entry) => ({ sessionId, ...entry }))
         ),
       pathsWithoutSession: counts.filter(
-        (each) => !sessions.some((s) => countsOf(s.id, counts) === each)
+        (each) => !sessions.some((s) => s.id === each.sessionId)
       ),
-      stops: everyStop(listed),
-      fromHome: notes === null ? null : notes.isWhole,
+      stops: stopsOf(of),
+      fromHome: notes === null ? null : notes.gave,
       readAloudPractice: await readAloudPractice(),
       readAloudFeedback: await readAloudFeedback(),
       grammarLens: lens,
@@ -604,7 +646,12 @@ export async function shareAgentExport(
         ),
         ...files,
       ],
-      atSheet(wait, () => opening?.(home.missing()))
+      atSheet(wait, () =>
+        opening?.(
+          home.missing(),
+          notes !== null && Object.values(notes.gave).includes(false)
+        )
+      )
     ),
   })
   // Only those that went with their audio (SHL1).

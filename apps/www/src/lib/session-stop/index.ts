@@ -379,48 +379,28 @@ const latestAtHome = (sessionId: string): Stop | null =>
       null
     )
 
-/** Whether a note's session is one of `sessions`, by its id or home's for it. */
-const isOf =
-  (sessions: ReadonlySet<string>) =>
-  ({
-    sessionId,
-    homeSessionIds = [],
-  }: Pick<Stop, "sessionId" | "homeSessionIds">): boolean =>
-    [sessionId, ...homeSessionIds].some((id) => sessions.has(id))
-
-/**
- * This phone's own stops, and beside them those of `sessions` home holds that
- * it lacks (NRB1), newest first.
- */
-export function everyStop(sessions: ReadonlySet<string>): Array<Stop> {
-  const own = store.read()
-  const theirs = stopsFromHome
-    .held()
-    .filter(isStop)
-    .filter((stop) => isOf(sessions)(stop) && !own.some(same(stop)))
-  return [...own, ...theirs].sort((a, b) =>
-    b.stoppedAt.localeCompare(a.stoppedAt)
+/** Whether what home gave names its session as `SessionMatch` says. */
+const isNamed = (note: Pick<Stop, "homeSessionIds">): boolean => {
+  const ids: unknown = note.homeSessionIds
+  return (
+    ids === undefined ||
+    (Array.isArray(ids) && ids.every((id) => typeof id === "string"))
   )
 }
 
-/**
- * This phone's own counts, and beside them those of `sessions` among
- * `atHome`, home's, that it has none of its own for.
- */
-export function everyPathCounts(
-  atHome: ReadonlyArray<unknown>,
-  sessions: ReadonlySet<string>
-): Array<PathCounts> {
-  const own = paths.read()
-  const ids = new Set(own.map(({ sessionId }) => sessionId))
-  return [
-    ...own,
-    ...atHome
-      .filter(isPathCounts)
-      .filter(isOf(sessions))
-      .filter(({ sessionId }) => !ids.has(sessionId)),
-  ]
+/** The stops home holds, of any phone, that this phone has none of its own of (NRB1). */
+export function stopsAtHome(): Array<Stop> {
+  const own = store.read()
+  return stopsFromHome
+    .held()
+    .filter(isStop)
+    .filter((stop) => isNamed(stop) && !own.some(same(stop)))
 }
+
+/** The counts among `atHome`, as home gave them. */
+export const pathCountsIn = (
+  atHome: ReadonlyArray<unknown>
+): Array<PathCounts> => atHome.filter(isPathCounts).filter(isNamed)
 
 /** Whether this device kept `stop`: its own dialog says when it didn't. */
 export const isStopKept = (stop: Stop): boolean => store.read().some(same(stop))

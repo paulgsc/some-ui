@@ -1128,7 +1128,8 @@ use them for: shaping the next lesson, and finding where the app gets in the
 way) plus each soundbite's and voice reflection's audio to the app's cache,
 then opens Android's share sheet, where the person picks where they go
 (Drive, say). On a paired phone it reads what home holds of these
-sessions' reflections, stops, answers and counts first, and says in the file whether home gave them. The export is a copy: nothing it carried leaves the phone
+sessions' reflections, stops, answers and counts first, and says in the file, and on the page, where home
+didn't give them. The export is a copy: nothing it carried leaves the phone
 for it (LG1, HF1 #2176).
 `apps/www/src/lib/agent-export`. A WebView cannot download a blob, so this
 goes through `@capacitor/filesystem` and `@capacitor/share`: neither adds a

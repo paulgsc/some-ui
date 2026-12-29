@@ -43,7 +43,10 @@ vi.mock("@/lib/home-link/index", () => ({
     phone.under === ""
       ? { kind: "unpaired" }
       : { kind: "paired", id: phone.under },
-  homeLink: (): unknown => ({ subscribe: () => (): void => undefined }),
+  homeLink: (): unknown => ({
+    subscribe: () => (): void => undefined,
+    lookAgain: (): void => undefined,
+  }),
 }))
 vi.mock("@/lib/home-link/voice-audio", () => ({
   askAudio: (): Promise<null> => Promise.resolve(null),
