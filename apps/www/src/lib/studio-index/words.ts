@@ -212,7 +212,7 @@ export const FEED_KEPT = {
     home: {
       what: "Every essay as home first read it, each essay's video and what it was made from, and its YouTube link once you save it.",
       letGo:
-        "An essay's video goes for good when a take it plays is deleted or let go, and home won't make it again. One with no video yet is dropped when a newer essay on the same subject comes. Home keeps every essay's cards.",
+        "An essay's video goes for good when a take it plays is deleted or let go, and home won't make one for that essay again. One with no video yet is dropped when a newer essay on the same subject comes. Home keeps every essay's cards.",
     },
     phone: {
       what: "A copy of each essay you watched.",

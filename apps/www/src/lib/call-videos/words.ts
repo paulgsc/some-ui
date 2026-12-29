@@ -227,7 +227,7 @@ export const FEED_WORDS = {
   "cards-essay": {
     heading: FEED_FACTS["cards-essay"].name,
     intro:
-      "Home makes each cards essay's video once the essay reaches it. Watch it here, share it to YouTube, then save its link. Home keeps every one until a recording it plays is deleted or let go: then its video goes from home, and home won't list or make it again.",
+      "Home makes each cards essay's video once the essay reaches it. Watch it here, share it to YouTube, then save its link. Home keeps every video until a recording it plays is deleted or let go: then it goes from home, and home won't list or make that essay again.",
     voice: null,
     unpaired: "Pair this phone with home to see the cards essays.",
     older:
