@@ -65,7 +65,8 @@ and why not each other choice (C3047). `essayOwed` gives the routine what a week
 owed, or why it has to wait: a set is still open, or a take isn't heard yet. The
 model writes only what is said (`sample-words.json`), and `quickfireEssay` checks it
 and gives the file to put. It teaches at most `TAUGHT_MOST` cards: one of each
-language, then the ones picked wrong, then the rest (C3048); the others are named in the video's description
+language, then the ones picked wrong, the ones with a reason to play, the ones with no pick,
+then the ones picked right (C3049); the others are named in the video's description
 and listed as `untaught`. A newer take home couldn't make out is said beside the
 one it plays. Each card's newest take that couldn't be made out, with none heard after it,
 is listed as `unheard` for the routine to report, an untaught card's too. When the owner's takes run long, the longest is left out

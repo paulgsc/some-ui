@@ -14,8 +14,8 @@ import {
 } from "@interview-week/lib/monday/employers"
 import { essayWeekOf } from "@interview-week/lib/quickfire/essay"
 import { finishQuickfire } from "@interview-week/lib/quickfire/finish"
-import type { Proving } from "@interview-week/lib/quickfire/finish"
 import { indexSets } from "@interview-week/lib/quickfire/owed"
+import { pageReader } from "@interview-week/lib/quickfire/pages"
 import type { Bundle, Published } from "@interview-week/lib/quickfire/routine"
 import {
   KEY_FILE,
@@ -147,25 +147,10 @@ async function prepareIn(dir: string, now: Date): Promise<void> {
 /** How long a documentation page may take to answer. */
 const ANSWER_MS = 30_000
 
-/** The page at `url`, asked for once more when the first try got none. */
-const page: Proving["page"] = async (url) => {
-  let why = ""
-  for (const wait of [0, 3000]) {
-    await setTimeout(wait)
-    try {
-      const response = await fetch(url, {
-        signal: AbortSignal.timeout(ANSWER_MS),
-      })
-      if (response.ok)
-        return { ok: true, html: await response.text(), at: response.url }
-      why = `it answered ${response.status}`
-    } catch (error) {
-      const cause = error instanceof Error ? (error.cause ?? error) : error
-      why = cause instanceof Error ? cause.message : String(cause)
-    }
-  }
-  return { ok: false, why }
-}
+const page = pageReader(
+  (url) => fetch(url, { signal: AbortSignal.timeout(ANSWER_MS) }),
+  setTimeout
+)
 
 async function finishIn(dir: string): Promise<void> {
   const bundle = await remadeBundle(dir, (now) => preparedIn(dir, now))

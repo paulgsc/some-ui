@@ -61,7 +61,7 @@ it, and never write an answer in the summary, an issue or a pull request.
    **Know when to stop:** a card still refused after three tries gives way to
    another fact (one asked `again` keeps its concept and asks it another way).
    A set or an essay still not ready after three tries more, or whose docs
-   site doesn't answer, is left for the next run, which owes it again: take
+   site doesn't answer (`can't be read now`, which says nothing of the card: don't rewrite it), is left for the next run, which owes it again: take
    its entry out of `values.json`, go on with the rest, and say so in the
    summary. `finish` then lists it as `not written` and ends with an error, which
    is expected: what is under `ready` can be put.
@@ -167,7 +167,10 @@ Every card has 1 to 3, and at least one that settles which choice is right:
   `developer.mozilla.org`, `react.dev`, `nextjs.org`). `says` is the page's
   own sentence that settles it, whole and word for word (or several in a row
   of one paragraph); `version` is the one the page
-  documents, or for a page with none (MDN) the day it was last modified. Read the page with `curl -sL` before you quote it.
+  documents, or for a page with none (MDN) the day it was last modified. Read the page
+  with `curl -sL` before you quote it. For `react.dev` and `nextjs.org` add `.md`
+  to the page's address (before any `#`), the copy those sites keep for tools, and quote its words without the markdown's marks or any
+  `<Tag>`, and never from an example, which the page may keep behind a tab; `url` stays the page's own, with no `.md`.
 
 ### An essay's words
 
