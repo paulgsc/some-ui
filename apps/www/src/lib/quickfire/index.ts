@@ -18,14 +18,20 @@ import { createQuickfire } from "./runtime"
 import type { QuickfireStore } from "./store"
 import { quickfireStore } from "./store"
 
+/** No Let go: the take is the owner's words, and home keeps it as said. */
+export const QUICKFIRE_SHAPE = {
+  takes: ONE_TAKE.takes,
+  play: ONE_TAKE.play,
+  letGo: "none",
+} as const
+
 export const quickfireDesk = patternDesk({
   key: "some-ui:quickfire.takes",
   screen: "quickfire",
   from: null,
   dbName: "some-ui.quickfire-takes",
   limits: { max: QUICKFIRE_TAKES_MAX, maxMs: QUICKFIRE_TAKE_MAX_MS },
-  // No Let go: the take is the owner's words, and home keeps it as said.
-  shape: { takes: ONE_TAKE.takes, play: ONE_TAKE.play, letGo: "none" },
+  shape: QUICKFIRE_SHAPE,
 })
 
 export const sweepQuickfireTakes = quickfireDesk.sweep
@@ -47,7 +53,9 @@ let takes: QuickfireTakes | null = null
 
 /** The phone's spoken reasons, each tied to its pick as it is kept. */
 export function phoneQuickfireTakes(): QuickfireTakes {
-  takes ??= withReasons(patternPort(quickfireDesk), phoneQuickfireStore())
+  takes ??= withReasons(patternPort(quickfireDesk), phoneQuickfireStore(), () =>
+    Date.now()
+  )
   return takes
 }
 

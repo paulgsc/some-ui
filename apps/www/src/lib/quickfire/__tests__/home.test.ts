@@ -110,14 +110,29 @@ type Phone = {
   picked: () => string | null
   /** What went on the clipboard. */
   copied: Array<string>
-  desk: WithReasons<ReturnType<typeof deskOf>>
+  desk: WithReasons<FakeDesk>
+}
+
+type FakeDesk = Parameters<typeof withReasons>[0] & {
+  /** The next take kept is refused by the phone, and held. */
+  refuse: () => void
+  /** The takes held are tried again, and kept as they were said. */
+  tryAgain: () => void
 }
 
 /** The desk of reasons as `withReasons` reads it: a tap starts one, the next keeps it. */
-function deskOf(): Parameters<typeof withReasons>[0] {
-  const takes: Array<{ id: string; answers: string }> = []
+function deskOf(now: () => number): FakeDesk {
+  type FakeTake = { id: string; answers: string; recordedAt: string }
+  const takes: Array<FakeTake> = []
+  let heldBack: Array<FakeTake> = []
+  let isRefusing = false
+  let made = 0
   const listeners = new Set<() => void>()
   let answers: string | null = null
+  const list = (take: FakeTake): void => {
+    takes.push(take)
+    for (const listener of listeners) listener()
+  }
   return {
     pattern: {
       getSnapshot: () => ({ answers }),
@@ -126,12 +141,24 @@ function deskOf(): Parameters<typeof withReasons>[0] {
           answers = line
           return
         }
-        takes.push({ id: `t${takes.length}`, answers })
-        for (const listener of listeners) listener()
+        const recordedAt = new Date(now()).toISOString()
+        const take = { id: `t${made}`, answers, recordedAt }
+        made += 1
+        if (isRefusing) heldBack.push(take)
+        else list(take)
+        isRefusing = false
         answers = null
       },
     },
     getSnapshot: () => ({ takes }),
+    refuse: (): void => {
+      isRefusing = true
+    },
+    tryAgain: (): void => {
+      const late = heldBack
+      heldBack = []
+      for (const take of late) list(take)
+    },
     subscribe: (listener): (() => void) => {
       listeners.add(listener)
       return (): void => void listeners.delete(listener)
@@ -180,7 +207,11 @@ function phoneOn(home: Home, stands = (): boolean => true): Phone {
     quickfire,
     refused,
     copied,
-    desk: withReasons(deskOf(), store),
+    desk: withReasons(
+      deskOf(() => now),
+      store,
+      () => now
+    ),
     pair: (next): void => {
       pairing = next
       for (const listener of watching) listener()
@@ -425,6 +456,37 @@ describe("two phones on one home", () => {
     expect(saidFor(phone, take)).toBe("B")
     expect(isCopied(phone, take)).toBe(false)
   })
+
+  it.each(["while the next is said", "after the next"] as const)(
+    "keep a reason the phone refused to its own pick, when it is kept %s",
+    async (when) => {
+      const phone = phoneOn(homeWith(TYPESCRIPT))
+      await phone.run()
+      const { desk, quickfire } = phone
+      const tap = (): void =>
+        desk.say(
+          `${SET}:q1`,
+          null,
+          pickOn(quickfire.getSnapshot().picks, `${SET}:q1`)
+        )
+      quickfire.pick(SET, "q1", "A")
+      desk.refuse()
+      tap()
+      phone.clock(NOW + 10_000)
+      tap()
+      phone.clock(NOW + 20_000)
+      quickfire.pick(SET, "q1", "B")
+      tap()
+      phone.clock(NOW + 25_000)
+      if (when === "while the next is said") desk.tryAgain()
+      phone.clock(NOW + 30_000)
+      tap()
+      if (when === "after the next") desk.tryAgain()
+      quickfire.refresh()
+      expect(saidFor(phone, "t0")).toBe("A")
+      expect(saidFor(phone, "t1")).toBe("B")
+    }
+  )
 
   it("say a reason for none when nothing was noted of it", async () => {
     const phone = phoneOn(homeWith(TYPESCRIPT))

@@ -5,9 +5,15 @@
  * pick (`./store`'s `tie`). This follows the desk for as long as the port
  * lives, not the page's, since a reason under way as the page is left is kept
  * after. One whose note was lost (the app closed between) is said for none.
+ *
+ * A take can be listed late: one the phone refused is kept when it is tried
+ * again (VC6), maybe after another was started on its card. So each start has
+ * its moment, and a take is the last one started on its card before it ended:
+ * one phone, one microphone and one clock, so no other start lies between.
  */
 import type { PatternTake, TakePattern } from "@some-ui/voice-capture"
 
+import { QUICKFIRE_TAKES_MAX } from "./budget"
 import type { QuickfireStore, SaidFor } from "./store"
 
 type Desk = {
@@ -15,7 +21,9 @@ type Desk = {
     readonly getSnapshot: () => { readonly answers: string | null }
   }
   readonly getSnapshot: () => {
-    readonly takes: ReadonlyArray<Pick<PatternTake, "id" | "answers">>
+    readonly takes: ReadonlyArray<
+      Pick<PatternTake, "id" | "answers" | "recordedAt">
+    >
   }
   readonly subscribe: (listener: () => void) => () => void
 }
@@ -34,24 +42,34 @@ export type WithReasons<Port extends Desk> = Port & {
 
 export function withReasons<Port extends Desk>(
   port: Port,
-  store: Pick<QuickfireStore, "tie">
+  store: Pick<QuickfireStore, "tie">,
+  now: () => number
 ): WithReasons<Port> {
   const listed = new Set(port.getSnapshot().takes.map(({ id }) => id))
-  let started: { line: string; pick: PickOnCard | null } | null = null
+  let starts: ReadonlyArray<{
+    readonly line: string
+    readonly pick: PickOnCard | null
+    readonly at: number
+  }> = []
   port.subscribe(() => {
-    for (const { id, answers } of port.getSnapshot().takes) {
+    for (const { id, answers, recordedAt } of port.getSnapshot().takes) {
       if (listed.has(id)) continue
       listed.add(id)
-      if (started?.line !== answers) continue
-      const { pick } = started
-      started = null
-      if (pick !== null) store.tie({ take: id, ...pick })
+      const pick = starts
+        .filter(
+          ({ line, at }) => line === answers && at <= Date.parse(recordedAt)
+        )
+        .at(-1)?.pick
+      if (pick !== undefined && pick !== null) store.tie({ take: id, ...pick })
     }
   })
   return {
     ...port,
     say: (line, supersedes, pick): void => {
-      if (port.pattern.getSnapshot().answers === null) started = { line, pick }
+      if (port.pattern.getSnapshot().answers === null)
+        starts = [...starts, { line, pick, at: now() }].slice(
+          -QUICKFIRE_TAKES_MAX
+        )
       port.pattern.tap(line, supersedes)
     },
   }

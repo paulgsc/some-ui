@@ -35,6 +35,11 @@ import {
   shapeRejected,
   unprocessable,
 } from "@/lib/device-backend/router"
+import {
+  keepNewest,
+  markLetGo,
+  noteLetGoRow,
+} from "@/lib/device-backend/sessions-left"
 import type { SqlDriver, SqlRow, SqlValue } from "@/lib/device-backend/sql"
 import { num, numOrNull, one, text, textOrNull } from "@/lib/device-backend/sql"
 import { budgetedAnswer } from "@/lib/device-backend/storage"
@@ -283,23 +288,48 @@ function layoutField(body: Record<string, unknown>): string | null | undefined {
 export type RemovableSession = { id: string; name: string; finishedAt: string }
 
 /**
- * Deletes each of `asOf` that is still exactly as it was then, by `id` and
- * `updatedAt` in one statement each, all in one transaction: a session saved
- * since is kept, however late that save lands. Returns the ids that went.
+ * Lets go by hand of each of `asOf` that is still exactly as it was then, by
+ * `id` and `updatedAt` (null: as it is now), all in one transaction: a session
+ * saved since is kept, however late that save lands. Each finished one is
+ * noted as let go in it too, and so is one that had left the phone already
+ * (`sessions-left`), so an app killed right after knows them (SLG1). Returns
+ * the ids that went.
  */
 export async function removeUnchanged(
   db: SqlDriver,
-  asOf: ReadonlyArray<Pick<SessionRecord, "id" | "updatedAt">>
+  asOf: ReadonlyArray<{
+    readonly id: string
+    readonly updatedAt: string | null
+  }>
 ): Promise<Array<string>> {
   return db.transaction(async () => {
     const removed: Array<string> = []
     for (const { id, updatedAt } of asOf) {
-      const { changes } = await db.run(
-        "DELETE FROM sessions WHERE subject_id = ? AND id = ? AND updated_at = ?",
-        [DEVICE_SUBJECT, id, updatedAt]
+      const row = await one(
+        db,
+        "SELECT status, created_at, completed_at, updated_at FROM sessions WHERE subject_id = ? AND id = ?",
+        [DEVICE_SUBJECT, id]
       )
-      if (changes > 0) removed.push(id)
+      if (row === null) {
+        await markLetGo(db, id)
+        continue
+      }
+      const now = text(row, "updated_at")
+      if (updatedAt !== null && updatedAt !== now) continue
+      await db.run("DELETE FROM sessions WHERE subject_id = ? AND id = ?", [
+        DEVICE_SUBJECT,
+        id,
+      ])
+      if (text(row, "status") === "completed")
+        await noteLetGoRow(db, {
+          id,
+          createdAt: text(row, "created_at"),
+          completedAt: textOrNull(row, "completed_at"),
+          updatedAt: now,
+        })
+      removed.push(id)
     }
+    if (removed.length > 0) await keepNewest(db)
     return removed
   })
 }

@@ -39,7 +39,11 @@ const Quickfire = (): JSX.Element => {
         write: () => Promise.reject(new Error("refused")),
         now: () => NOW,
       }),
-      takes: withReasons(patternPort({ phone: () => desk.phone }), store),
+      takes: withReasons(
+        patternPort({ phone: () => desk.phone }),
+        store,
+        () => NOW
+      ),
     }
   })
   const [open, setOpen] = useState<string | null>(null)

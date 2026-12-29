@@ -7,11 +7,12 @@
 import { useState } from "react"
 import type { JSX } from "react"
 import { inMemoryStorage } from "@some-ui/core-utils"
-import { microphoneOwner } from "@some-ui/voice-capture"
+import { heldTakes, letHeldGo, microphoneOwner } from "@some-ui/voice-capture"
 import { simulatedMicrophone, takeButton } from "@some-ui/voice-capture/testing"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
+import { QUICKFIRE_SHAPE } from "@/lib/quickfire"
 import {
   NO_HOME,
   NOW,
@@ -48,10 +49,26 @@ let systemBack: () => void = () => undefined
 
 function open(
   limits = { max: 60, maxMs: 60_000 },
-  { write, keeps = true }: { write?: () => Promise<void>; keeps?: boolean } = {}
+  {
+    write,
+    keeps = true,
+    refusing,
+  }: {
+    write?: () => Promise<void>
+    keeps?: boolean
+    refusing?: "quickfire"
+  } = {}
 ): TestDesk {
   const mic = simulatedMicrophone({ now: Date.now })
-  const desk = testDesk(mic, microphoneOwner(), limits)
+  const desk = testDesk(
+    mic,
+    microphoneOwner(),
+    limits,
+    undefined,
+    QUICKFIRE_SHAPE,
+    undefined,
+    refusing
+  )
   const store = quickfireStore(inMemoryStorage())
   store.hold(TYPESCRIPT)
   store.hold(REACT)
@@ -61,7 +78,11 @@ function open(
     write: write ?? ((): Promise<void> => Promise.resolve()),
     now: Date.now,
   })
-  const takes = withReasons(patternPort({ phone: () => desk.phone }), store)
+  const takes = withReasons(
+    patternPort({ phone: () => desk.phone }),
+    store,
+    Date.now
+  )
   const Phone = (): JSX.Element => {
     const [set, setSet] = useState<string | null>(null)
     systemBack = (): void => setSet(null)
@@ -118,6 +139,24 @@ it("keeps a spoken reason under its card, and turns no card meanwhile", async ()
   fireEvent.click(takeButton())
   await flush()
   expect(desk.listed().map(({ line }) => line)).toEqual([`${TYPESCRIPT.id}:q1`])
+})
+
+it("leaves a reason the phone had no room for to the app's notice, which holds it, and offers the card as before (#4224)", async () => {
+  vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+  open(undefined, { refusing: "quickfire" })
+  fireEvent.click(choice(/^A ?300/))
+  const before = document.body.textContent
+  fireEvent.click(takeButton())
+  await flush(3_000)
+  fireEvent.click(takeButton())
+  await flush(100)
+  expect(heldTakes.getSnapshot().get("quickfire")).toMatchObject({
+    held: 1,
+    why: "full",
+  })
+  expect(document.body.textContent).toBe(before)
+  expect(takeButton()).toHaveProperty("disabled", false)
+  letHeldGo("quickfire")
 })
 
 it("says which pick a reason was said for, though the pick changes", async () => {
