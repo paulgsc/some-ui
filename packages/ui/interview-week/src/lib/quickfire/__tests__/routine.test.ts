@@ -1,0 +1,557 @@
+import { finishQuickfire } from "@interview-week/lib/quickfire/finish"
+import type { Proving } from "@interview-week/lib/quickfire/finish"
+import { offer } from "@interview-week/lib/quickfire/key"
+import { pageSays } from "@interview-week/lib/quickfire/page"
+import {
+  CARDS_A_SET,
+  keyFileName,
+  prepareQuickfire,
+  setFileName,
+} from "@interview-week/lib/quickfire/routine"
+import type { Bundle } from "@interview-week/lib/quickfire/routine"
+import { weekAround } from "@some-ui/core-utils"
+import { describe, expect, it } from "vitest"
+
+const RUST_RUN = { outcome: "prints", toolchain: "1.100.1", compileStderr: "" }
+const WEEK_MS = 7 * 86_400_000
+const DOCS: Record<string, string> = {
+  typescript: "www.typescriptlang.org",
+  react: "react.dev",
+  nextjs: "nextjs.org",
+}
+/** A Tuesday in 2027's week `n`. */
+const week = (n: number): Date =>
+  new Date(Date.parse("2027-01-05T12:00:00-08:00") + (n - 1) * WEEK_MS)
+
+/** A set of Rust facts as an earlier run put it: one card a concept, "yes" its right choice. */
+function put(
+  now: Date,
+  concepts: ReadonlyArray<string>,
+  topic = "rust"
+): Extract<ReturnType<typeof offer>, { ok: true }> {
+  const made = offer(
+    {
+      topic,
+      cards: concepts.map((id) => ({
+        kind: "knowledge",
+        subject: topic,
+        level: "sometimes",
+        question: `Is it ${id}, in ${weekAround(now).id}?`,
+        choices: [
+          { text: "yes", right: true, why: "It is." },
+          { text: "no", right: false, why: "It is." },
+        ],
+        concept: { id, name: id },
+        proof: [
+          topic === "rust"
+            ? {
+                kind: "run",
+                program: "fn main() {}",
+                run: { ...RUST_RUN, stdout: "" },
+              }
+            : {
+                kind: "docs",
+                url: `https://${DOCS[topic] ?? ""}/page`,
+                version: "1",
+                says: "It says so on this page.",
+              },
+        ],
+      })),
+    },
+    now,
+    "claude-routine"
+  )
+  if (!made.ok) throw new Error(made.problems.join("\n"))
+  return made
+}
+
+/** A card that is public, key and all. */
+const PUBLISHED = [
+  {
+    subject: "rust",
+    concept: { id: "public", name: "A public fact" },
+    question: "Is this one public?",
+  },
+]
+
+type Pick = "right" | "wrong" | null
+type Put = {
+  readonly made: ReturnType<typeof put>
+  picks?: ReadonlyArray<Pick>
+}
+
+const file = (
+  name: string,
+  body: unknown
+): { name: string; body: unknown } => ({
+  name,
+  body: JSON.parse(JSON.stringify(body)),
+})
+
+/** The mailbox after `puts`, home listing those with `picks` as closed. */
+function mailbox(
+  puts: ReadonlyArray<Put>
+): Omit<Parameters<typeof prepareQuickfire>[0], "now"> {
+  return {
+    published: PUBLISHED,
+    brief: puts.map(({ made: { set } }) => file(setFileName(set.id), set)),
+    keys: puts.map(({ made: { set, key } }) => file(keyFileName(set.id), key)),
+    transcripts: [],
+    index: {
+      schema: "some-ui.routine-index/1",
+      routine: "quickfire",
+      asOf: null,
+      sets: puts.flatMap(({ made: { set, key }, picks }) =>
+        picks === undefined
+          ? []
+          : [
+              {
+                set: set.id,
+                opens: set.opens,
+                due: set.due,
+                closed: true,
+                cards: set.cards.map(({ id }, i) => {
+                  const right = key.answers[i]?.right
+                  const pick = picks[i] ?? null
+                  return {
+                    card: id,
+                    picks: [],
+                    pick:
+                      pick === null
+                        ? null
+                        : {
+                            choice:
+                              pick === "right"
+                                ? right
+                                : right === "A"
+                                  ? "B"
+                                  : "A",
+                            at: set.opens,
+                          },
+                    takes: [],
+                  }
+                }),
+              },
+            ]
+      ),
+    },
+  }
+}
+
+const rustIn = (bundle: Bundle): Bundle["sets"][number] => {
+  const found = bundle.sets.find(({ topic }) => topic === "rust")
+  if (found === undefined) throw new Error("no Rust set owed")
+  return found
+}
+const againIn = (bundle: Bundle): Array<string> =>
+  rustIn(bundle).cards.flatMap(({ again }) =>
+    again === null ? [] : [`${again.id}: ${again.why}`]
+  )
+
+describe("what a week is owed", () => {
+  it("is a set for each subject, all new facts, from an empty mailbox", () => {
+    const bundle = prepareQuickfire({ now: week(2), ...mailbox([]) })
+    expect(bundle.sets.map(({ id }) => id)).toEqual([
+      "2027-w02-rust",
+      "2027-w02-typescript",
+      "2027-w02-react",
+      "2027-w02-nextjs",
+    ])
+    for (const { cards } of bundle.sets) {
+      expect(cards).toHaveLength(CARDS_A_SET)
+      expect(cards.every(({ again }) => again === null)).toBe(true)
+    }
+    expect(bundle.essays).toEqual([])
+  })
+
+  it("is nothing more once its sets are put", () => {
+    const bundle = prepareQuickfire({
+      now: week(2),
+      ...mailbox([{ made: put(week(2), ["moves"]) }]),
+    })
+    expect(bundle.sets.map(({ topic }) => topic)).not.toContain("rust")
+  })
+
+  it("asks again what was missed: wrong, then left, never what was just known", () => {
+    const made = put(week(1), ["left", "known", "wrong"])
+    const bundle = prepareQuickfire({
+      now: week(2),
+      ...mailbox([{ made, picks: [null, "right", "wrong"] }]),
+    })
+    expect(againIn(bundle)).toEqual([
+      "wrong: not-yet-known",
+      "left: not-answered",
+    ])
+    const [first] = rustIn(bundle).cards
+    expect(first).toMatchObject({
+      level: "sometimes",
+      again: { asked: [{ question: "Is it wrong, in 2027-w01?", code: null }] },
+    })
+    expect(rustIn(bundle).cards).toHaveLength(CARDS_A_SET)
+    expect(rustIn(bundle).met.map(({ id }) => id)).toEqual([
+      "public",
+      "left",
+      "known",
+      "wrong",
+    ])
+  })
+
+  it("brings a known fact back once it may have faded, and first when it decayed", () => {
+    const first = { made: put(week(1), ["known"]), picks: ["right"] } as const
+    const at = (n: number, puts: ReadonlyArray<Put>): Array<string> =>
+      againIn(prepareQuickfire({ now: week(n), ...mailbox(puts) }))
+    expect(at(2, [first])).toEqual([])
+    expect(at(3, [first])).toEqual(["known: faded"])
+    const later: Put = {
+      made: put(week(3), ["left", "known"]),
+      picks: [null, "wrong"],
+    }
+    expect(at(4, [first, later])).toEqual([
+      "known: decayed",
+      "left: not-answered",
+    ])
+  })
+
+  it("doesn't ask again what it is still to hear about", () => {
+    const first: Put = { made: put(week(1), ["wrong"]), picks: ["wrong"] }
+    const open: Put = { made: put(week(2), ["wrong"]) }
+    expect(
+      againIn(prepareQuickfire({ now: week(3), ...mailbox([first, open]) }))
+    ).toEqual([])
+  })
+
+  it("keeps at least two new facts however much was missed", () => {
+    const made = put(week(1), ["a", "b", "c", "d", "e"])
+    const picks = ["wrong", "wrong", "wrong", "wrong", "wrong"] as const
+    const { cards } = rustIn(
+      prepareQuickfire({ now: week(2), ...mailbox([{ made, picks }]) })
+    )
+    expect(cards.filter(({ again }) => again === null)).toHaveLength(2)
+  })
+
+  it("owes a closed week its essay, waits while home's record is missing, and says it once", () => {
+    const made = put(week(1), ["moves"])
+    const owed = prepareQuickfire({
+      now: week(2),
+      ...mailbox([{ made, picks: ["right"] }]),
+    })
+    expect(owed.essays.map((essay) => essay.week)).toEqual(["2027-w01"])
+    const waiting = prepareQuickfire({ now: week(2), ...mailbox([{ made }]) })
+    expect(waiting.essays).toEqual([])
+    expect(waiting.waiting.map((w) => w.week)).toEqual(["2027-w01"])
+    const held = mailbox([{ made, picks: ["right"] }])
+    const written = prepareQuickfire({
+      now: week(2),
+      ...held,
+      brief: [
+        ...held.brief,
+        file("cards-essay-quickfire-2027-w01-2027-01-11.json", {}),
+      ],
+    })
+    expect([written.essays, written.waiting]).toEqual([[], []])
+  })
+
+  it("owes a full week of four sets its essay", () => {
+    const topics = ["rust", "typescript", "react", "nextjs"]
+    const puts = topics.map((topic) => ({
+      made: put(week(1), ["a", "b", "c", "d", "e"], topic),
+      picks: ["wrong", "right", null, "right", "wrong"] as const,
+    }))
+    const { essays, waiting } = prepareQuickfire({
+      now: week(2),
+      ...mailbox(puts),
+    })
+    expect(waiting).toEqual([])
+    expect(essays.map((essay) => essay.sets.length)).toEqual([4])
+    const taught = essays.flatMap(({ sets }) =>
+      sets.flatMap(({ cards }) => cards)
+    )
+    expect(taught.length + (essays[0]?.untaught.length ?? 0)).toBe(
+      topics.length * CARDS_A_SET
+    )
+  })
+
+  it("waits for a language it can't read, by home's record or its own file", () => {
+    const full = mailbox([
+      { made: put(week(1), ["a"]), picks: ["right"] },
+      { made: put(week(1), ["b"], "react"), picks: ["right"] },
+    ])
+    const why = "2027-w01-react"
+    const gone = (name: string): boolean => /react/.test(name)
+    const cases = [
+      { ...full, keys: full.keys.filter(({ name }) => !gone(name)) },
+      {
+        ...full,
+        brief: full.brief.filter(({ name }) => !gone(name)),
+        keys: full.keys.filter(({ name }) => !gone(name)),
+      },
+      { ...full, brief: [], keys: [] },
+    ]
+    for (const held of cases) {
+      const { essays, waiting } = prepareQuickfire({ now: week(2), ...held })
+      expect(essays).toEqual([])
+      expect(waiting.map((w) => w.why).join()).toContain(why)
+    }
+  })
+
+  it("never writes a set over a key whose set was never put", () => {
+    const { brief: _never, ...rest } = mailbox([
+      { made: put(week(2), ["moves"]) },
+    ])
+    const bundle = prepareQuickfire({ now: week(2), ...rest, brief: [] })
+    expect(bundle.sets.map(({ topic }) => topic)).not.toContain("rust")
+    expect(bundle.unread).toEqual([
+      {
+        name: "quickfire-key-2027-w02-rust.json",
+        why: "its set was never put",
+      },
+    ])
+  })
+})
+
+/** What the model writes for one card, in the test's own words. */
+const card = (n: number, over: object = {}): Record<string, unknown> => ({
+  question: `Does case ${n} print?`,
+  choices: [
+    { text: "yes", right: true, why: "It does." },
+    { text: "no", right: false, why: "It does." },
+  ],
+  concept: { id: `case-${n}`, name: `Case ${n}` },
+  proof: [
+    {
+      kind: "run",
+      program: `fn main() { println!("${n}"); }`,
+      expect: { outcome: "prints", stdout: `${n}\n` },
+    },
+  ],
+  ...over,
+})
+
+const PAGE =
+  '<p>Changing a <code>ref</code> doesn&#x27;t<!-- --> re-render.</p><script>"Not said."</script>'
+
+/** Runs each program as printing its own number, and one page of docs. */
+const PROVING: Proving = {
+  run: (_subject, program) =>
+    Promise.resolve({
+      run:
+        program === "throw"
+          ? {
+              language: "typescript",
+              outcome: "throws",
+              toolchain: "7.0.2",
+              node: "22.24.0",
+              stdout: "",
+              stderr:
+                'main.js:1\nlocalStorage.setItem("Rendered more hooks")\n^\n\nReferenceError: localStorage is not defined\n    at main.js:1:1\n\nNode.js v22.24.0',
+            }
+          : {
+              outcome: "prints",
+              toolchain: "1.100.1",
+              compileStderr: "",
+              stdout: `${/"(\d+)"/.exec(program)?.[1] ?? ""}\n`,
+            },
+    }),
+  page: (url) =>
+    Promise.resolve(
+      url.endsWith("/gone")
+        ? { ok: false, why: "it answered 404" }
+        : { ok: true, html: PAGE }
+    ),
+}
+
+/** A bundle owed one Rust set, after `puts`. */
+function rustOwed(puts: ReadonlyArray<Put> = []): Bundle {
+  const bundle = prepareQuickfire({ now: week(2), ...mailbox(puts) })
+  return { ...bundle, sets: [rustIn(bundle)], essays: [] }
+}
+
+const finished = (
+  cards: ReadonlyArray<unknown>,
+  bundle = rustOwed()
+): ReturnType<typeof finishQuickfire> =>
+  finishQuickfire({
+    bundle,
+    values: {
+      schema: "some-ui.quickfire-values/1",
+      sets: [{ id: "2027-w02-rust", cards }],
+      essays: [],
+    },
+    proving: PROVING,
+    published: PUBLISHED,
+    commit: "a".repeat(40),
+    date: "2027-01-12",
+    resumeEmployers: ["Quillmoss"],
+  })
+
+const five = (first: object = {}): Array<unknown> =>
+  [1, 2, 3, 4, 5].map((n) => card(n, n === 1 ? first : {}))
+
+const docs = (
+  says: string,
+  url = "https://doc.rust-lang.org/book"
+): object => ({
+  proof: [{ kind: "docs", url, version: "1.100.1", says }],
+})
+
+describe("QP1: a card whose key isn't proved is never offered", () => {
+  it("offers the key, then its set, once every card is proved", async () => {
+    const made = await finished(five())
+    if (!made.ok) throw new Error(made.problems.join("\n"))
+    expect(made.files.map(({ name }) => name)).toEqual([
+      "quickfire-key-2027-w02-rust.json",
+      "quickfire-set-2027-w02-rust.json",
+    ])
+    expect(JSON.stringify(made.files[1]?.body)).not.toMatch(/It does|fn main/)
+  })
+
+  const refused: Array<[string, object, string]> = [
+    [
+      "a program that does something else",
+      {
+        proof: [
+          {
+            kind: "run",
+            program: 'fn main() { println!("7"); }',
+            expect: { outcome: "prints", stdout: "8\n" },
+          },
+        ],
+      },
+      'it printed "7\\n"',
+    ],
+    [
+      "a sentence the page doesn't say",
+      docs("It is not said there."),
+      "doesn't say",
+    ],
+    ["a word that is on any page", docs("ref"), "quote the whole sentence"],
+    [
+      "a page that isn't there",
+      docs("It says so on this page.", "https://doc.rust-lang.org/gone"),
+      "it answered 404",
+    ],
+    [
+      "someone else's page",
+      docs("It says so on this page.", "https://example.com/"),
+      "isn't rust's own docs",
+    ],
+    [
+      "a throw that doesn't say why",
+      {
+        proof: [{ kind: "run", program: "x", expect: { outcome: "panics" } }],
+      },
+      "says is what a program that throws",
+    ],
+    [
+      "a throw for another reason",
+      {
+        proof: [
+          {
+            kind: "run",
+            program: "throw",
+            expect: { outcome: "throws" },
+            says: "Rendered more hooks",
+          },
+        ],
+      },
+      "localStorage is not defined",
+    ],
+    ["a quote of no letters", docs("` ` ` ` ` ` ` ` ` ` `"), "doesn't say"],
+    ["no proof", { proof: [] }, "no proof"],
+    [
+      "a run it only states",
+      {
+        proof: [
+          { kind: "run", program: "x", run: { ...RUST_RUN, stdout: "" } },
+        ],
+      },
+      "Unrecognized key",
+    ],
+  ]
+  it.each(refused)("refuses %s", async (_, over, problem) => {
+    const made = await finished(five(over))
+    expect(made.ok ? "" : made.problems.join("\n")).toContain(problem)
+  })
+
+  it("takes a throw that says its own message", async () => {
+    const proof = [
+      {
+        kind: "run",
+        program: "throw",
+        expect: { outcome: "throws" },
+        says: "is not defined",
+      },
+    ]
+    const made = await finished(five({ proof }))
+    // The stand-in ran it as TypeScript, which is all that is wrong.
+    expect(made.ok ? [] : made.problems).toEqual([
+      '2027-w02-rust: card "q1": a typescript run doesn\'t prove rust',
+    ])
+  })
+
+  it("takes a sentence the page says, however it is marked up", async () => {
+    expect(
+      (await finished(five(docs("Changing a `ref` doesn’t re-render.")))).ok
+    ).toBe(true)
+    expect(pageSays(PAGE, "Changing a ref does re-render.")).toBe(false)
+  })
+})
+
+describe("a card that doesn't fill its slot", () => {
+  const missed = rustOwed([{ made: put(week(1), ["moves"]), picks: ["wrong"] }])
+  const cases: Array<[string, object, string, Bundle?]> = [
+    ["a new fact with no concept", { concept: undefined }, "names its concept"],
+    [
+      "the same new fact twice",
+      { concept: { id: "case-2", name: "Case 2" } },
+      "asked already",
+    ],
+    [
+      "a public card's fact",
+      { concept: { id: "public", name: "Another" } },
+      "asked already",
+    ],
+    [
+      "a question that speaks of its answer",
+      { question: "The right answer is null: is it?" },
+      "speaks of the right answer",
+    ],
+    [
+      "code no phone's width holds",
+      { code: { language: "rust", text: "/".repeat(41) } },
+      "2027-w02-rust, card 1: code",
+    ],
+    [
+      "a public card's words",
+      { question: "is this one  public?" },
+      "same words",
+    ],
+    ["a company", { question: "Does Quillmoss print?" }, "names Quillmoss"],
+    [
+      "a missed card asked in the same words",
+      { question: "Is it moves, in 2027-w01?", concept: undefined },
+      "same words",
+      missed,
+    ],
+    [
+      "a missed fact given another concept",
+      {},
+      "leave its concept out",
+      missed,
+    ],
+  ]
+  it.each(cases)("refuses %s", async (_, over, problem, bundle) => {
+    const made = await finished(five(over), bundle)
+    expect(made.ok ? "" : made.problems.join("\n")).toContain(problem)
+  })
+
+  it("asks a missed fact another way, under the concept it had", async () => {
+    const made = await finished(five({ concept: undefined }), missed)
+    if (!made.ok) throw new Error(made.problems.join("\n"))
+    expect(JSON.stringify(made.files[0]?.body)).toContain('"id":"moves"')
+  })
+
+  it("refuses a set short of its cards", async () => {
+    expect((await finished([card(1)])).ok).toBe(false)
+  })
+})

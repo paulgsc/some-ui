@@ -52,42 +52,35 @@ import {
   shuffledBySeed,
   weekAround,
 } from "@some-ui/core-utils"
+import { RustcRunSchema, TypeScriptRunSchema } from "@some-ui/program-proof"
 import { z } from "zod"
 
 const QUICKFIRE_KEY_SCHEMA = "some-ui.quickfire-key/1"
 
-/** What can run a proof. `react` is node with React and a DOM; `next` is `next build`. */
-const TOOLS = ["rustc", "tsc", "node", "react", "next"] as const
-type Tool = (typeof TOOLS)[number]
+/** What a run is of: a Rust or a TypeScript program, or a TypeScript one that ran with React. */
+type Ran = "rust" | "typescript" | "react"
 
-type Outcome = "compile-error" | "accepted" | "prints" | "panics" | "throws"
-
-/** What each tool can show: `tsc` and `next build` run nothing. */
-const SHOWS: Record<Tool, ReadonlyArray<Outcome>> = {
-  rustc: ["compile-error", "accepted", "prints", "panics"],
-  tsc: ["compile-error", "accepted"],
-  node: ["prints", "throws"],
-  react: ["prints", "throws"],
-  next: ["compile-error", "accepted"],
-}
-
-/** Each subject's own proofs: its code's language, the tools that settle it and its official documentation's hosts. */
-const PROOFS: Record<
+/**
+ * Each subject's own proofs: its code's language, the program whose run
+ * settles it, and its official documentation's hosts. Next.js has no run (C3034): a
+ * build of it is a whole site's, so its docs settle it.
+ */
+export const PROOFS: Record<
   Subject,
   {
     readonly language: z.infer<typeof CodeSchema>["language"]
-    readonly tools: ReadonlyArray<Tool>
+    readonly runs: Ran | null
     readonly docs: ReadonlyArray<string>
   }
 > = {
-  rust: { language: "rust", tools: ["rustc"], docs: ["doc.rust-lang.org"] },
+  rust: { language: "rust", runs: "rust", docs: ["doc.rust-lang.org"] },
   typescript: {
     language: "typescript",
-    tools: ["tsc", "node"],
+    runs: "typescript",
     docs: ["www.typescriptlang.org", "developer.mozilla.org"],
   },
-  react: { language: "typescript", tools: ["react"], docs: ["react.dev"] },
-  nextjs: { language: "typescript", tools: ["next"], docs: ["nextjs.org"] },
+  react: { language: "typescript", runs: "react", docs: ["react.dev"] },
+  nextjs: { language: "typescript", runs: null, docs: ["nextjs.org"] },
 }
 
 /**
@@ -104,43 +97,37 @@ const SHORT = {
   codeColumns: QUIZ_MOST.codeColumns,
 } as const
 
-/**
- * What a run came to. It stands only until QF5 (#4474), which takes
- * `@some-ui/program-proof`'s (#4475) in its place before any real key exists,
- * and adds there what that lacks: `react`, `next` and `accepted`. The names
- * are already that package's wherever the meaning is the same.
- */
-const OutcomeSchema = z.discriminatedUnion("outcome", [
-  /** The tool refused it; `code` is the first error's, or null when it has none. `says` holds where it points. */
-  z.strictObject({
-    outcome: z.literal("compile-error"),
-    code: TextSchema.nullable(),
-    says: TextSchema,
-  }),
-  z.strictObject({ outcome: z.literal("accepted") }),
-  z.strictObject({ outcome: z.literal("prints"), stdout: TextSchema }),
-  z.strictObject({ outcome: z.literal("panics"), says: TextSchema }),
-  z.strictObject({ outcome: z.literal("throws"), says: TextSchema }),
-])
-
+/** A program run whole, and what it did, as `@some-ui/program-proof` recorded it. */
 const RunSchema = z.strictObject({
   kind: z.literal("run"),
-  tool: z.enum(TOOLS),
-  /** The tool's own version (React's for `react`), like `7.0.2`. */
-  version: TextSchema,
-  /** The command, so the run can be made again. */
-  command: TextSchema,
   /** The whole program run; it holds the card's code. */
   program: TextSchema,
-  result: OutcomeSchema,
+  /** The React it ran with. */
+  react: TextSchema.optional(),
+  run: z
+    .union([RustcRunSchema, TypeScriptRunSchema])
+    .refine(
+      ({ outcome }) => outcome !== "stopped",
+      "a run that was stopped shows nothing"
+    ),
 })
 
-const DocsSchema = z.strictObject({
+/** What `proof` is a run of. */
+const ranOf = ({ react, run }: z.infer<typeof RunSchema>): Ran =>
+  react !== undefined ? "react" : "language" in run ? run.language : "rust"
+
+/** A few words are on any page, so a quote this short would settle nothing. */
+const QUOTE_LEAST = 20
+
+export const DocsSchema = z.strictObject({
   kind: z.literal("docs"),
   url: z.url({ protocol: /^https$/ }),
   version: TextSchema,
   /** The page's own sentence that settles it. */
-  says: TextSchema,
+  says: TextSchema.min(
+    QUOTE_LEAST,
+    `quote the whole sentence, at least ${QUOTE_LEAST} characters`
+  ),
 })
 
 const KnowledgeProofSchema = z
@@ -154,10 +141,11 @@ const DecisionProofSchema = z.strictObject({
   commit: z.string().regex(FULL_COMMIT, "a commit's 40 hex digits"),
 })
 
-/** What the card tests, stable across weeks: the decay record's row (QF5). */
+/** What the card tests, stable across weeks: the decay record's row (#4474). */
 const ConceptSchema = z.strictObject({ id: IdSchema, name: TextSchema })
 
-const writtenFields = {
+/** What every card is written with, whatever its case. */
+export const writtenFields = {
   question: TextSchema.max(SHORT.question),
   code: CodeSchema.refine(({ text }) => {
     const lines = text.split("\n")
@@ -244,7 +232,7 @@ function proofProblems(
   { id, subject, code }: Extract<QuickfireCard, { kind: "knowledge" }>,
   proofs: KnowledgeProof
 ): Array<string> {
-  const { language, tools, docs } = PROOFS[subject]
+  const { language, runs, docs } = PROOFS[subject]
   const problems: Array<string> = []
   if (code !== undefined && code.language !== language) {
     problems.push(`card "${id}": ${subject}'s code is ${language}`)
@@ -256,12 +244,10 @@ function proofProblems(
       }
       continue
     }
-    const { tool, program, result } = proof
-    if (!tools.includes(tool)) {
-      problems.push(`card "${id}": ${tool} doesn't prove ${subject}`)
-    }
-    if (!SHOWS[tool].includes(result.outcome)) {
-      problems.push(`card "${id}": ${tool} can't show "${result.outcome}"`)
+    const { program } = proof
+    const ran = ranOf(proof)
+    if (ran !== runs) {
+      problems.push(`card "${id}": a ${ran} run doesn't prove ${subject}`)
     }
     if (code !== undefined && !program.includes(code.text)) {
       problems.push(`card "${id}": its run isn't of the code it shows`)

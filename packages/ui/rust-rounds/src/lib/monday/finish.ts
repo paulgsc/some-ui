@@ -12,7 +12,7 @@
  *   forks, options, programs, the owner's transcripts and the silences'
  *   counts), and next week's id, dates, references, rubric and family;
  * - **the chart and the role line**, both the decay record's (RR19, #2695,
- *   `@rust-rounds/lib/decay`), read over every week the mailbox holds an
+ *   `@some-ui/video-render/decay`), read over every week the mailbox holds an
  *   essay for and this one; the essay pins its template's voices version,
  *   which draws everything the versions before it do (C841);
  * - a seed ticket's source, as a sentence at the end of its spec (#2685);
@@ -35,8 +35,6 @@
  * (`questionFit`) while the routine can still shorten their words, every topic and seed covered by a ticket, and each
  * topic's concept named as the area table names it.
  */
-import type { Judged } from "@rust-rounds/lib/decay"
-import { chartOf, recordOf, roleAt } from "@rust-rounds/lib/decay"
 import type { ReadingsFile } from "@rust-rounds/lib/formats/chapter"
 import { readingsFile } from "@rust-rounds/lib/formats/chapter"
 import {
@@ -107,6 +105,8 @@ import {
   pointsFit,
   questionFit,
 } from "@some-ui/video-render"
+import type { Judged } from "@some-ui/video-render/decay"
+import { chartOf, recordOf, roleAt } from "@some-ui/video-render/decay"
 
 /**
  * A deep dive is said in 2 to 5 minutes (owner, 2026-11-07), held as words at

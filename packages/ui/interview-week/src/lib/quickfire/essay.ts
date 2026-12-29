@@ -85,38 +85,50 @@ const within = (head: string, detail: string): string => {
   return whole.length <= QUIZ_MOST.proof ? whole : head
 }
 
-/**
- * What settled a card, as its foot shows it. The one reader of a run's
- * result here, so QF5 (#4474) moves it to `@some-ui/program-proof`'s in one
- * place.
- */
+/** Whether a program ran and printed nothing, so what it shows is that it was accepted. */
+const isQuiet = (run: Extract<Proof, { kind: "run" }>["run"]): boolean =>
+  run.outcome === "prints" && run.stdout.trim() === ""
+
+/** What settled a card, as its foot shows it. */
 function proofLine(proof: Proof): string {
   if (proof.kind === "docs")
     return within(
       `From ${new URL(proof.url).host}`,
       `, version ${proof.version}`
     )
-  const { result } = proof
-  const ran = `Run with ${proof.tool} ${proof.version}`
-  switch (result.outcome) {
+  const { react, run } = proof
+  const made =
+    "language" in run
+      ? react === undefined
+        ? run.outcome === "compile-error" || isQuiet(run)
+          ? `tsc ${run.toolchain}`
+          : `node ${run.node}`
+        : `React ${react}`
+      : `rustc ${run.toolchain}`
+  switch (run.outcome) {
     case "compile-error": {
       return within(
-        `${ran}: refused`,
-        result.code === null ? "" : `, ${result.code}`
+        `Run with ${made}: refused`,
+        run.code === null ? "" : `, ${run.code}`
       )
     }
-    case "accepted": {
-      return `${ran}: accepted`
-    }
     case "prints": {
-      return within(ran, `: ${result.stdout.trim().split("\n").join(", ")}`)
+      return isQuiet(run)
+        ? `Run with ${made}: accepted`
+        : within(
+            `Run with ${made}`,
+            `: ${run.stdout.trim().split("\n").join(", ")}`
+          )
     }
     case "panics":
     case "throws": {
-      return `${ran}: it ${result.outcome}`
+      return `Run with ${made}: it ${run.outcome}`
+    }
+    case "stopped": {
+      return `Run with ${made}: it was stopped`
     }
     default: {
-      return assertNever(result)
+      return assertNever(run)
     }
   }
 }
@@ -131,7 +143,7 @@ const proofOf = (answer: Answer): string => {
       ? line
       : proof.kind === "docs"
         ? "From the official documentation"
-        : `Run with ${proof.tool}`
+        : "Run with its own tools"
   })
   return rest.reduce((line, next) => within(line, ` · ${next}`), first ?? "")
 }

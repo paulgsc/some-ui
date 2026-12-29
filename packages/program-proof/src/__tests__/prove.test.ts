@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process"
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { NothingRun } from "@program-proof/apart"
-import { prove, provesHere } from "@program-proof/prove"
+import { prove, proveReact, provesHere } from "@program-proof/prove"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 /**
@@ -125,4 +125,131 @@ describe.runIf(rustc)("a Rust program proved", () => {
       compileStderr: expect.stringContaining("No space left on device"),
     })
   }, 120_000)
+})
+
+/** A component that says each of its renders, and a root to render it in. */
+const REACT = (body: string): string =>
+  `import { act, useEffect, useRef, useState } from "react"
+import { createRoot } from "react-dom/client"
+
+${body}
+
+const page = document.createElement("div")
+await act(async () => createRoot(page).render(<App />))
+`
+
+describe.runIf(root)("a React program proved", () => {
+  it("runs with React in a page of its own", async () => {
+    const { run, react } = await proveReact(
+      `${REACT(`function App() {
+  const count = useRef(0)
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    count.current += 1
+    console.log("effect", count.current, on)
+    if (!on) setOn(true)
+  }, [on])
+  return <button>{String(on)}</button>
+}`)}console.log(page.innerHTML)
+`
+    )
+    expect(react).toMatch(/^19\./)
+    expect(run).toMatchObject({
+      outcome: "prints",
+      stdout: "effect 1 false\neffect 2 true\n<button>true</button>\n",
+    })
+  }, 60_000)
+
+  it("has what a browser's window has", async () => {
+    const { run } = await proveReact(
+      `localStorage.setItem("a", "1")
+const input = document.createElement("input")
+await new Promise((done) => requestAnimationFrame(done))
+input.addEventListener("keydown", (e) => console.log(e.key))
+input.dispatchEvent(new KeyboardEvent("keydown", { key: "x" }))
+console.log(localStorage.getItem("a"), input instanceof HTMLInputElement, window.innerWidth > 0)
+export {}
+`
+    )
+    expect(run).toMatchObject({
+      outcome: "prints",
+      stdout: "x\n1 true true\n",
+    })
+  }, 60_000)
+
+  it("calls a form's action with what was typed, and an abort's listener", async () => {
+    const { run } = await proveReact(
+      `${REACT(`function App() {
+  return (
+    <form action={(data: FormData) => console.log("got", data.get("q"))}>
+      <input name="q" defaultValue="hi" />
+      <button type="submit">Send</button>
+    </form>
+  )
+}`)}document.body.append(page)
+await act(async () => page.querySelector("button")!.click())
+const stop = new AbortController()
+stop.signal.addEventListener("abort", () => console.log("aborted"))
+page.addEventListener("x", () => console.log("heard"), { signal: stop.signal })
+stop.abort()
+page.dispatchEvent(new Event("x"))
+`
+    )
+    expect(run).toMatchObject({
+      outcome: "prints",
+      stdout: "got hi\naborted\n",
+    })
+  }, 60_000)
+
+  it("gives web classes that take one another", async () => {
+    const { run } = await proveReact(
+      `const form = new FormData()
+form.set("q", "hi")
+console.log(await new Response(new Blob(["zz"])).text())
+console.log((await new Request("https://a.test/", { method: "POST", body: form }).formData()).get("q"))
+const url = URL.createObjectURL(new Blob(["a"]))
+URL.revokeObjectURL(url)
+console.log(url.startsWith("blob:"), new URL("/b", "https://a.test").pathname)
+console.log(new URLSearchParams("a=1").get("a"), new TextDecoder().decode(new TextEncoder().encode("ok")))
+const stop = new AbortController()
+console.log(stop.signal instanceof AbortSignal, structuredClone([1]) instanceof Array)
+const { port1, port2 } = new MessageChannel()
+port2.onmessage = ({ data }) => { console.log(data); port2.close() }
+port1.postMessage("sent")
+try { new URL("nope") } catch (error) { console.log(error instanceof TypeError) }
+try { void fetch("https://a.test") } catch (error) { console.log(String(error)) }
+window.fetch = async () => new Response("mine")
+console.log(await (await fetch("/x")).text())
+export {}
+`
+    )
+    expect(run).toMatchObject({
+      outcome: "prints",
+      stdout:
+        "zz\nhi\ntrue /b\n1 ok\ntrue true\ntrue\nError: a proved program has no network: give it a fetch of its own\nmine\nsent\n",
+    })
+  }, 60_000)
+
+  it("is refused by tsc where React's own types refuse it, in its own file", async () => {
+    const { run } = await proveReact(
+      REACT(`function App() {
+  return <button disabled="yes">x</button>
+}`)
+    )
+    expect(run).toMatchObject({
+      outcome: "compile-error",
+      code: "TS2322",
+      diagnostics: [{ at: { file: "main.tsx", span: { lineStart: 5 } } }],
+    })
+  }, 60_000)
+
+  it("throws what React throws", async () => {
+    const { run } = await proveReact(
+      REACT(`function App() {
+  if (useRef(1).current === 1) throw new Error("no")
+  return <p />
+}`)
+    )
+    expect(run.outcome).toBe("throws")
+  }, 60_000)
 })

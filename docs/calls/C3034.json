@@ -1,0 +1,24 @@
+{
+  "id": "C3034",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/key.ts",
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/page.ts",
+    "some-ui:packages/program-proof/src/prove.ts"
+  ],
+  "moves": "C3029",
+  "chose": "What proves a Quickfire card, now that the routine runs it. A Rust or TypeScript card's run is @some-ui/program-proof's, as Rust Rounds' is. A React card's is that package's too: tsc makes the program, then node runs it with React and a page of its own. Next.js has no run and is proved by its docs alone. A quote from any docs counts only when code finds it on the page as the routine runs. `accepted` is not needed, since a program tsc takes is run, and one that prints nothing shows it was accepted.",
+  "options": [
+    "a `next build` for each Next.js card, as C3029 planned; rejected for now: it installs and builds a whole site, a couple of hundred megabytes, for the one framework the owner said they don't care about",
+    "take a quoted sentence on the model's word; rejected: a remembered quote is what a proof is meant to rule out",
+    "runs for Rust, TypeScript and React, and a checked quote for Next.js (chosen)"
+  ],
+  "gray": "C3029 planned a build for Next.js, and what checking a quote means was left open.",
+  "undo": "Record a call that moves this one; give nextjs a run in PROOFS (key.ts) and a prover in program-proof.",
+  "refs": [
+    "#4469",
+    "#4474",
+    "#4475"
+  ]
+}

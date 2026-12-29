@@ -1,14 +1,17 @@
 /**
- * What the interview week's two routine commands share (`./monday.ts`, the
- * week; `./essay.ts`, the essay on the week that ended): the checkout's root,
+ * What this package's routine commands share (`./monday.ts`, the interview
+ * week; `./essay.ts`, the essay on the week that ended; `./quickfire.ts`,
+ * the week's Quickfire cards): the checkout's root,
  * the bundle made again so `finish` never builds from one edited since, the
- * files `finish` writes to `out`, their put into `brief`, and the four
+ * files `finish` writes to `out`, their put, and the four
  * subcommands.
  */
 import { execFileSync } from "node:child_process"
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { setTimeout } from "node:timers/promises"
 import { parseArgs } from "node:util"
+import { putFiles } from "@interview-week/lib/monday/put"
 import {
   fail,
   here,
@@ -65,19 +68,16 @@ export async function writeOut(
   )
 }
 
-/** Puts every file `finish` wrote into `brief`. */
+/** Puts every file `finish` wrote (`putFiles`). */
 async function putOut(dir: string): Promise<void> {
   const mailbox = mailboxFromEnv()
-  const lines: Array<string> = []
-  let failed = false
-  for (const file of await jsonFilesIn(join(dir, "out"))) {
-    const { status, text } = await put(mailbox, "brief", file.name, file.body)
-    const ok = status === 201 || status === 200
-    failed ||= !ok
-    lines.push(`${file.name}: ${status}${ok ? "" : ` ${text.trim()}`}`)
-  }
+  const { lines, failed } = await putFiles(
+    await jsonFilesIn(join(dir, "out")),
+    (folder, name, body) => put(mailbox, folder, name, body),
+    setTimeout
+  )
   console.log(lines.join("\n") || "nothing to put")
-  if (failed) fail(["a put was refused"])
+  if (failed) fail(["a put was refused or never answered"])
 }
 
 /** Runs `name`'s subcommand from the command line: pull, prepare, finish or put. */
