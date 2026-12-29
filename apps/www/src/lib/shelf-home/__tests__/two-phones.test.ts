@@ -923,15 +923,17 @@ describe("SHF1: the app killed, the page's storage put back as it was last saved
       await a.shelf.keep("cafe", "{}")
       await settle(a)
       const { db } = a.backend.context
+      /** What waited as the shelf last said a removal moved, since that run. */
+      let told = 0
       const { transaction } = db
       // A run comes between the note of it and the phone's own delete.
       db.transaction = async <T>(write: () => Promise<T>): Promise<T> => {
         db.transaction = transaction
         await a.drain()
+        told = 0
         if (!isMade) throw new Error("no store")
         return transaction(write)
       }
-      let told = 0
       const stop = onShelfRemoval(() => (told = a.waiting()))
       const removed = a.removes("cafe")
       await (isMade ? removed : expect(removed).rejects.toThrow("no store"))
