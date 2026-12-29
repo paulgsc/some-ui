@@ -48,7 +48,7 @@
  *   is said only as "a voice note"; a refusal stays listed after its note
  *   is deleted where it was recorded (a way to clear it is the owner's);
  *   Try again on a note in a store not read yet (Studio or the soundbites
- *   before their screens hand them in, a Rust week point or opening line
+ *   before they are handed in as the app starts, a Rust week point or opening line
  *   while home hasn't said it serves this build) is set back at the next
  *   send, to be tried once it is.
  *
@@ -88,7 +88,7 @@
  *   not sent, and no refusal is kept for it; and until a copy pass has
  *   listed its store in this launch, a note with no room reads as going
  *   home but is not sent (Studio's and the soundbites' notes wait for their
- *   pages to hand their stores in); and a Try again a pass sets back while
+ *   stores to be handed in as the app starts); and a Try again a pass sets back while
  *   the note is going straight drops home's held answer to that send, so
  *   its row says home didn't take it, though home holds it, until the next
  *   Try again, which home answers as held. Home's held word settles only a
