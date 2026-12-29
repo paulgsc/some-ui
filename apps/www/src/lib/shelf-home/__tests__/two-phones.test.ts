@@ -24,6 +24,7 @@ import { drainHome } from "@/lib/home-link/drain"
 import { readSent, rememberSent, SENT_KEY } from "@/lib/home-link/sent"
 import {
   noteRemoved,
+  onShelfRemoval,
   PAIRINGS_KEPT,
   removalNotes,
   removalsUnder,
@@ -913,6 +914,34 @@ describe("SHF1: the app killed, the page's storage put back as it was last saved
     await settle(again)
     expect(await onHome()).toEqual(["cafe {}"])
     expect(await again.sees()).toEqual(["cafe"])
+  })
+
+  it("asks home for none the phone is removing yet, or couldn't, and for one it has, once it says so", async () => {
+    for (const isMade of [false, true]) {
+      home = await open()
+      const a = await phone("a")
+      await a.shelf.keep("cafe", "{}")
+      await settle(a)
+      const { db } = a.backend.context
+      const { transaction } = db
+      // A run comes between the note of it and the phone's own delete.
+      db.transaction = async <T>(write: () => Promise<T>): Promise<T> => {
+        db.transaction = transaction
+        await a.drain()
+        if (!isMade) throw new Error("no store")
+        return transaction(write)
+      }
+      let told = 0
+      const stop = onShelfRemoval(() => (told = a.waiting()))
+      const removed = a.removes("cafe")
+      await (isMade ? removed : expect(removed).rejects.toThrow("no store"))
+      stop()
+      expect(await onHome()).toEqual(["cafe {}"])
+      expect(told).toBe(isMade ? 1 : 0)
+      await settle(a)
+      expect(await onHome()).toEqual(isMade ? [] : ["cafe {}"])
+      expect(await a.sees()).toEqual(isMade ? [] : ["cafe"])
+    }
   })
 
   it("brings back nothing home answered for as another of its name couldn't be removed", async () => {

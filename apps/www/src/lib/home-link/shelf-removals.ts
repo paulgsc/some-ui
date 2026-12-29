@@ -39,7 +39,7 @@ import {
 } from "@some-ui/core-utils"
 import type { ShelfItem } from "@some-ui/shared"
 
-import type { RemovedItem } from "@/lib/device-backend/shelf-removed"
+import type { Asking, RemovedItem } from "@/lib/device-backend/shelf-removed"
 import {
   askingFor,
   forgetItemsRemoved,
@@ -160,6 +160,11 @@ export function noteRemoved(
   })
 }
 
+/** Says a removal noted is made: a run that met it before that passed it over. */
+export const removalMade = (): void => {
+  listeners.notify()
+}
+
 /**
  * Takes back what `noteRemoved` added to `was` for `item`, which the phone
  * couldn't remove: from the record as it is now, since home can have answered
@@ -184,11 +189,11 @@ export function takeBack(
 export type RemovalNotes = {
   /** Puts the page's copy right, once in the app's life. Throws where the store can't be read. */
   readonly recall: () => Promise<void>
-  /** Home is about to be asked for its copy kept at `savedAt`; false where that is a keep since (`askingFor`). */
+  /** Whether to ask home for its copy kept at `savedAt` (`askingFor`). */
   readonly asking: (
     item: Omit<RemovedItem, "seenAt">,
     savedAt: string
-  ) => Promise<boolean>
+  ) => Promise<Asking>
   /** `hashes` of `key` no longer wait. */
   readonly settled: (
     pairing: string,
@@ -348,7 +353,10 @@ export async function sendRemovals(
       continue
     }
     const { contentHash, savedAt } = there
-    if (!(await notes.asking({ pairing, key, contentHash }, savedAt))) {
+    const asking = await notes.asking({ pairing, key, contentHash }, savedAt)
+    // The phone is removing it yet, or couldn't: a run after says.
+    if (asking === "not-made") continue
+    if (asking === "kept-since") {
       await notes.settled(pairing, key, [contentHash])
       without(storage, pairing, key, [contentHash])
       continue

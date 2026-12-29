@@ -85,16 +85,20 @@ export async function takeOverRemoved(
   })
 }
 
-/**
- * Notes that home is about to be asked to remove its copy kept at `savedAt`,
- * and says whether to: false where it was asked for another before, whose
- * answer never came. Home did remove that one, and this is a keep since.
- */
+/** What to do of a removal as home is about to be asked for its copy. */
+export type Asking =
+  | "ask"
+  /** Another copy was asked for before and no answer came: this is a keep since. */
+  | "kept-since"
+  /** It isn't here: not made yet, or not to be. */
+  | "not-made"
+
+/** Notes that home is about to be asked to remove its copy kept at `savedAt`, and says whether to. */
 export async function askingFor(
   db: SqlDriver,
   { pairing, key, contentHash }: Omit<RemovedItem, "seenAt">,
   savedAt: string
-): Promise<boolean> {
+): Promise<Asking> {
   const at = [pairing, key, contentHash]
   const IS_IT = "WHERE pairing = ? AND key = ? AND content_hash = ?"
   return db.transaction(async () => {
@@ -103,13 +107,14 @@ export async function askingFor(
       `SELECT asked_at FROM device_shelf_removed ${IS_IT}`,
       at
     )
-    const asked = row === null ? null : textOrNull(row, "asked_at")
-    if (asked !== null) return asked === savedAt
+    if (row === null) return "not-made"
+    const asked = textOrNull(row, "asked_at")
+    if (asked !== null) return asked === savedAt ? "ask" : "kept-since"
     await db.run(`UPDATE device_shelf_removed SET asked_at = ? ${IS_IT}`, [
       savedAt,
       ...at,
     ])
-    return true
+    return "ask"
   })
 }
 

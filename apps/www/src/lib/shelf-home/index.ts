@@ -63,9 +63,9 @@
  *   is settled, or where the app was killed before the page's storage was
  *   saved with home's answer; nothing is lost or removed by it. Where the page
  *   has no room as the app starts, a removal put back so waits for a start
- *   that has, and the item shows till then. Killed between home's answer to a
- *   run already under way and the phone's own delete, a moment after the tap,
- *   the item goes from home, and from here once its list is read. A phone paired afresh
+ *   that has, and the item shows till then. Home put back from a
+ *   backup older than a removal it never answered can show the item again, to
+ *   be removed again. A phone paired afresh
  *   with no memory of what it sent sends what it still holds again. An item
  *   whose removal hadn't reached home when the phone paired anew, home away
  *   or the pairing made as it was noted, stays on home and shows again. Where
@@ -109,6 +109,7 @@ import {
   noteRemoved,
   onShelfRemoval,
   PAIRINGS_KEPT,
+  removalMade,
   removalOf,
   removalsUnder,
   takeBack,
@@ -361,6 +362,7 @@ export function shelfWithHome(ports: ShelfPorts): ShelfPort {
           takeBack(ports.storage(), was, item)
           throw error
         }
+        removalMade()
         // Last: a run before would send again what is being removed.
         if (view.own.includes(item))
           forgetShelfItem(ports.storage(), under, `topik/${key}`)
