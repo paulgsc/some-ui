@@ -5,10 +5,11 @@
  * take ended, so a later try stores it as what it is, said when it was and
  * about what it was about, whatever the screen has gone on to.
  *
- * A try only writes. Which takes its item has may have moved since (one said
- * again, words typed, an idea sent), so nothing is told to the screen: the
- * next start finds the take on the shelf and puts it where it belongs, as
- * it does any whose list lacks it (KS1, `./take-shelf`).
+ * A try only writes. Which takes its item has may have moved since, so
+ * nothing is told to the screen: the next start finds the take on the shelf,
+ * as it does any whose list lacks it (KS1, `./take-shelf`), and shows it, or
+ * keeps it as an earlier one where a newer was said. Only takes that is right
+ * for are held (`HOLDS`).
  *
  * `HELD_TAKES_MAX` in all, over every screen, the oldest going first, since
  * sound in memory is the app's own room: a take the kit records runs three
@@ -27,13 +28,16 @@ import type { KeepResult } from "./take-kit"
  * Whether a take each screen's storage refused is held. Only where the next
  * start puts one written late where it belongs, whatever was done since: an
  * item is one thing for good (a question of a week, a session, a day), and
- * nothing but another take answers it. `false` is a take still lost as it
- * is refused (#4224):
+ * nothing but another take answers it. A desk with one line for which that
+ * isn't so leaves that line's `again` out (www's `takes-desk/pattern`,
+ * `mayComeLate`). `false` is a take still lost as it is refused (#4224):
  *
  * - `jobs.notes`, `topik.scene-voice`: the scout form and the next scene's
  *   ask are one name for each in turn, so a late one would join the next;
  * - `studio.new-idea`, `studio.idea-answers`: typed words can answer
- *   instead, and a late take would stand in front of them;
+ *   instead, and a late take would stand in front of them. The answers'
+ *   desk says its own refusals, so holding one there is that desk's to
+ *   leave unsaid too (`lostUnseen`);
  * - `rust-rounds.note`, `leetype.spoken-answer`, `topik.shop`,
  *   `topik.grammar-lens`, `studio.video-notes`: what was being answered
  *   takes its take as it is kept, and may have gone on without one;
@@ -92,8 +96,8 @@ let holdings: ReadonlyArray<{
   readonly again: Again
 }> = []
 
-/** Those let go as their notice was closed. */
-const closed = new WeakSet()
+/** The tries under way: closing a screen's notice ends its own. */
+const tries = new Map<TakeScreen, symbol>()
 
 const NONE: HeldTakes = {
   held: 0,
@@ -155,7 +159,7 @@ export function holdTake(screen: TakeScreen, why: Why, again: Again): void {
 
 /** The person closed what is said of `screen`'s: those still held go. */
 export function letHeldGo(screen: TakeScreen): void {
-  for (const each of holdings) if (each.screen === screen) closed.add(each)
+  tries.delete(screen)
   holdings = holdings.filter((each) => each.screen !== screen)
   const next = new Map(shown)
   if (next.delete(screen)) {
@@ -171,16 +175,18 @@ export function letHeldGo(screen: TakeScreen): void {
  */
 export async function tryHeldAgain(screen: TakeScreen): Promise<void> {
   const mine = holdings.filter((each) => each.screen === screen)
-  if (mine.length === 0 || shown.get(screen)?.trying === true) return
+  if (mine.length === 0 || tries.has(screen)) return
+  const turn = Symbol(screen)
+  tries.set(screen, turn)
   change(screen, { trying: true })
   for (const holding of mine) {
     if (!holdings.includes(holding)) continue
     // Ignored: `again` says how it went, and one that throws was refused.
     const went = await holding.again().catch((): Why => "failed")
     // Closed meanwhile: what is said now is of takes refused since.
-    if (closed.has(holding)) continue
+    if (tries.get(screen) !== turn) return
+    const wasHeld = holdings.includes(holding)
     if (went === "kept") {
-      const wasHeld = holdings.includes(holding)
       holdings = holdings.filter((each) => each !== holding)
       const { kept = 0, dropped = 0 } = shown.get(screen) ?? {}
       // One dropped as it was written isn't lost after all.
@@ -188,7 +194,8 @@ export async function tryHeldAgain(screen: TakeScreen): Promise<void> {
         kept: kept + 1,
         dropped: wasHeld ? dropped : Math.max(0, dropped - 1),
       })
-    } else change(screen, { why: went, refusedAgain: true })
+    } else if (wasHeld) change(screen, { why: went, refusedAgain: true })
   }
-  if (shown.has(screen)) change(screen, { trying: false })
+  tries.delete(screen)
+  change(screen, { trying: false })
 }

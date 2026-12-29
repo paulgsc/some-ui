@@ -86,8 +86,6 @@ type TakeEnd = {
   readonly reason: RecordingFailure | null
   /** Kept, and the microphone never heard talking in it (MIC8, D4). */
   readonly unheard: boolean
-  /** Its storage refused it, and it is held to be tried again (VC6). */
-  readonly held?: true | undefined
 }
 
 type Phase =
@@ -163,12 +161,12 @@ function unkept(end: TakeEnd): Listened {
       return { kind: "heard", words: "" }
     }
     case "full": {
-      return { kind: "notKept", why: "full", held: end.held }
+      return { kind: "notKept", why: "full" }
     }
     case "failed":
     case "kept": {
       // Kept with no id is a take nobody can ask home about.
-      return { kind: "notKept", why: "failed", held: end.held }
+      return { kind: "notKept", why: "failed" }
     }
     case "blocked": {
       return { kind: "refused", reason: end.reason ?? "failed" }

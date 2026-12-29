@@ -6,17 +6,18 @@
     "packages/voice-capture/src/lib/held-takes.ts",
     "packages/voice-capture/src/lib/take-shelf.ts",
     "packages/voice-capture/src/lib/take-outcomes.ts",
+    "apps/www/src/lib/takes-desk/pattern.ts",
     "apps/www/src/lib/not-kept/index.ts",
     "apps/www/src/components/not-kept-notice.tsx"
   ],
-  "chose": "A take whose write the phone's storage refused is held in memory as that write, sound and entry, and the app's own notice says so wherever the person is, on its own screen too, with Try again. A try makes the same write again and nothing more: the take shows once the app is closed and opened again, and the notice says so. It is so only on the screens where a take written late always lands where it belongs: the interview week, the Rust week, an idea said again, a session's spoken reflections, a day said in Clock, and a take back in Studio. On the others (Jobs, a new idea, the drama's next scene, a Rust Rounds card, LeetType, the shop, the grammar lens, video notes, the soundbites) a refused take is still lost, and said so. At most three are held in all, the oldest going first and said to have gone: a take runs three minutes at most, about 720 KB, so about 2 MB. Closing the notice lets them go. The next start says what was not closed, as lost. A list at its cap holds nothing. The start of a take is not noted, so the app ended by Android while one records or is being kept still says nothing.",
+  "chose": "A take whose write the phone's storage refused is held in memory as that write, sound and entry, and the app's own notice says so wherever the person is, on its own screen too, with Try again. A try makes the same write again and nothing more: the next start finds the take and shows it, or keeps it as an earlier one where it was said again since. It is so only where a take written late lands right whatever was done since: the interview week, the Rust week but for the note on a pasted error, an idea said again, a session's spoken reflections, a day said in Clock, and a take back in Studio, on Takes or a spoken card. Everywhere else (Jobs, a new idea and the answers to Claude's questions, the drama's next scene, a Rust Rounds card, a pasted error, LeetType, the shop, the grammar lens, video notes and episode notes, Game Week, the soundbites and Studio's own takes) a refused take is lost as before, or tried again by a store of its own. At most three are held in all, the oldest going first and said to have gone: a take runs three minutes at most, about 720 KB, so about 2 MB. Closing the notice lets them go. The next start says what was not closed, as lost. A list at its cap holds nothing. The start of a take is not noted, so the app ended by Android while one records or is being kept still says nothing.",
   "options": [
     "make only the refused write again, where the next start places the take right, and let it",
     "run the screen's whole keep again, so the take shows at once",
     "note each take's start, so the next opening can say one never ended"
   ],
   "gray": "#4224 asks for the hold and Try again, and leaves open how many, for how long, and whether to note a take's start. Running the whole keep later stamps the take with the later time and the item then open, and can take the place of one said or typed since. The next start already places a take its list lacks (KS1), but takes nothing to have been done since, so where typed words, the next scout or a logged card may have come first, a late take would stand in their place. A page that is hidden already finishes and keeps its take, so an app killed mid-take is mostly one killed in the moment of keeping, when a note of its start would say a take was lost that is on the phone.",
-  "undo": "Drop holdRefused and held-takes.ts; the screens say their own refusals again through lostUnseen.",
+  "undo": "Drop heldOrLost and held-takes.ts; the screens say their own refusals again through lostUnseen.",
   "refs": [
     "#4224",
     "#4215",

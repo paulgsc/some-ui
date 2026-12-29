@@ -130,7 +130,7 @@ export const HELD_WORDS = {
     n === 1
       ? "An older one had to go, so you'd have to say that one again."
       : `${String(n)} older ones had to go, so you'd have to say those again.`,
-  kept: "What you said is kept. It shows once you close the app and open it again.",
+  kept: "What you said is kept on this phone. Close the app and open it again to find it, unless you've said it again since.",
 } as const
 
 /** What is said of the takes held for `screen`; how to make room is beside it. */

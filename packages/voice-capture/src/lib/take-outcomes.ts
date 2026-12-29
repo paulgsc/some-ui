@@ -51,12 +51,13 @@
  * - _Tolerance:_ a take too short to keep, or let go before the microphone
  *   listened, is said only by its own screen, on return. One held is lost if
  *   the app closes, the notice is closed, or `HELD_TAKES_MAX` were refused
- *   after it, which its notice says. One a try kept shows at the next start.
+ *   after it, which its notice says. One a try kept shows at the next
+ *   start, or is an earlier take there where a newer was said.
  *   What was not closed is said again at the next start, unless storage
  *   refused that note too. The app closed while a take records or is being
  *   kept says nothing (C3043). A list at its cap holds none, nor
- *   does a screen `HOLDS` leaves out, or Studio's own takes: those are lost
- *   as they are refused. `gameBite`'s notice stays until it is closed, though a later try
+ *   does a screen `HOLDS` or a line `mayComeLate` leaves out, or Studio's own
+ *   takes: those are lost as they are refused. `gameBite`'s notice stays until it is closed, though a later try
  *   may have kept the bite.
  */
 import type { TakeScreen } from "@some-ui/intent-kit"

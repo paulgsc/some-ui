@@ -142,6 +142,42 @@ describe("what is held", () => {
     })
   })
 
+  it("ends a try with its notice, so a later one's is its own", async () => {
+    const ends: Array<(end: "kept" | "failed") => void> = []
+    const slow = (): void =>
+      holdTake(SCREEN, "full", () => new Promise((done) => ends.push(done)))
+    slow()
+    const first = tryHeldAgain(SCREEN)
+    letHeldGo(SCREEN)
+    slow()
+    const second = tryHeldAgain(SCREEN)
+    ends[0]?.("kept")
+    await first
+    expect(held()).toMatchObject({ held: 1, kept: 0, trying: true })
+    // The first has ended, and the second's is still the one under way.
+    await tryHeldAgain(SCREEN)
+    expect(ends).toHaveLength(2)
+    ends[1]?.("kept")
+    await second
+    expect(held()).toMatchObject({ held: 0, kept: 1, trying: false })
+  })
+
+  it("says nothing was tried of those left when one dropped mid-try fails", async () => {
+    let end = (_: "failed"): void => undefined
+    holdTake(SCREEN, "failed", () => new Promise((done) => (end = done)))
+    const trying = tryHeldAgain(SCREEN)
+    for (let n = 0; n < HELD_TAKES_MAX; n += 1) hold(SCREEN)
+    end("failed")
+    await trying
+    expect(held()).toMatchObject({
+      held: HELD_TAKES_MAX,
+      dropped: 1,
+      why: "full",
+      refusedAgain: false,
+      trying: false,
+    })
+  })
+
   it("is nothing on a screen a late take could be put wrong on", () => {
     const again = (): Promise<"kept"> => Promise.resolve("kept")
     expect(heldOrLost("jobs.notes", { outcome: "full", again })).toEqual({

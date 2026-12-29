@@ -13,8 +13,8 @@
  *   list aside. Only letting it go removes it. Where a take stays
  *   shown once its audio has gone home, the mark that says so keeps its entry
  *   until the list is known to be saved so (AUL1, www's `lib/audio-leaves`).
- * - _Family:_ why the list lacks it (storage full, written only by a later try, a list that can't be
- *   read, one moved aside for a row this build can't read or couldn't then
+ * - _Family:_ why the list lacks it (storage full, written only by a
+ *   later try, a list that can't be read, one moved aside for a row this build can't read or couldn't then
  *   (#4416), the app closed between the two writes, or killed before the device
  *   saved the list), what is done to it since (said again, set aside, sent,
  *   let go, held by home) and whether the list was saved with that, when it
@@ -33,8 +33,9 @@
  *   `rust-rounds/__tests__/found-again.test.ts`,
  *   packages/ui/rust-rounds' `week-play/__tests__/found-again.test.ts` and
  *   packages/ui/soundbites' `idea/__tests__/redo.test.ts`.
- * - _Tolerance:_ audio the shelf itself refused was never stored: it is held
- *   in memory, and written again when the person asks (`./held-takes`). An
+ * - _Tolerance:_ audio the shelf itself refused was never stored: on
+ *   the screens that hold them (`HOLDS`, `./held-takes`) it is held in memory
+ *   and written again when the person asks, and elsewhere it is lost. An
  *   entry is cleared at the first start that finds its take listed; a page
  *   loaded again without the app closing counts as one, so a kill in the
  *   seconds after it can still lose the list's last change, as one can at any
