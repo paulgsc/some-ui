@@ -1,0 +1,20 @@
+{
+  "id": "C3055",
+  "made": "2026-12-29",
+  "by": "claude",
+  "agreed": "2026-12-29",
+  "paths": [
+    "some-ui:.claude/skills/coordinate/SKILL.md"
+  ],
+  "chose": "Every brief carries three working rules: write the shortest version that could work first and say what evidence justifies more; try the real thing early, wherever reading it is free and the owner has allowed it; before calling work done, have a fresh reviewer break it at its edges and report what no test noticed.",
+  "options": [
+    "three rules in the coordinator's guide, for every job (chosen)",
+    "a note in the residual ledger only",
+    "a check in CI for each"
+  ],
+  "gray": "One trial taught them, and its score can't say whether the larger program was worth its size. How much of that one job should bind every later one was open, and none of the three can be told from a diff by a check.",
+  "undo": "Record a call that moves this one, and remove the section \"Three rules for every job\" from the guide.",
+  "refs": [
+    "#4193"
+  ]
+}

@@ -41,7 +41,8 @@ const isWritten = (reflection: Reflection): reflection is Written =>
  * Reflecting on one session, at any moment of it or after: say it (phone),
  * type it, or tap how it is going. The spoken ones are the take pattern's
  * rows (`DeviceReflectionVoice`); the written ones are listed below
- * (`WrittenRows`), those another phone sent home among them.
+ * (`WrittenRows`), those another phone sent home among them, and the answers
+ * are as home has them, from any phone (NRB1).
  */
 export const ReflectPanel = ({
   sessionId,
@@ -61,7 +62,7 @@ export const ReflectPanel = ({
   const own = inOrder(
     read.filter((r): r is Written => r.sessionId === sessionId && isWritten(r))
   )
-  const answers = answersOf(kept, sessionId)?.answers ?? {}
+  const answers = answersOf(read, sessionId)?.answers ?? {}
   const stale = staleCount(kept, now)
 
   const said = (result: KeepResult): boolean => {

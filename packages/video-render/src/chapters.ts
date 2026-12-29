@@ -125,6 +125,12 @@ function joined(
   return kept.map(({ startMs, title }) => ({ startMs, title }))
 }
 
+/** An upload's description: its chapters' `lines`, then what its cut list adds, a blank line between. */
+export const descriptionText = (lines: string, own?: string): string =>
+  [lines, ...(own === undefined ? [] : [`${own}\n`])]
+    .filter((part) => part !== "")
+    .join("\n")
+
 /** The chapters as a YouTube description's lines, one per chapter. */
 export const chapterLines = (chapters: ReadonlyArray<Chapter>): string =>
   chapters.map((c) => `${clockTime(c.startMs)} ${c.title}\n`).join("")

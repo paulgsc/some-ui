@@ -7,6 +7,7 @@
  * names is read from there.
  */
 import { TextSchema } from "@rust-rounds/lib/formats"
+import type { Language } from "@some-ui/program-proof"
 import { z } from "zod"
 
 import { ChapterIdSchema } from "./chapter"
@@ -27,11 +28,15 @@ const SourceSchema = z.enum([
   "cargo-book",
   "performance-book",
   "ownership-paper",
+  "typescript-handbook",
+  "node-learn",
 ])
 type ReadingSource = z.infer<typeof SourceSchema>
 
 type SourceFacts = {
   readonly name: string
+  /** What its code is written in. */
+  readonly language: Language
   readonly root: string
   readonly by: string
   readonly licence: string
@@ -46,16 +51,19 @@ type SourceFacts = {
 export const READING_SOURCES: Record<ReadingSource, SourceFacts> = {
   "rust-reference": {
     name: "The Rust Reference",
+    language: "rust",
     root: "https://doc.rust-lang.org/reference/",
     ...RUST_PROJECT,
   },
   rustonomicon: {
     name: "The Rustonomicon",
+    language: "rust",
     root: "https://doc.rust-lang.org/nomicon/",
     ...RUST_PROJECT,
   },
   "async-book": {
     name: "Asynchronous Programming in Rust",
+    language: "rust",
     root: "https://rust-lang.github.io/async-book/",
     by: "Aaron Turon and the Rust Project contributors",
     licence: "MIT",
@@ -63,26 +71,31 @@ export const READING_SOURCES: Record<ReadingSource, SourceFacts> = {
   },
   std: {
     name: "The Rust standard library's documentation",
+    language: "rust",
     root: "https://doc.rust-lang.org/std/",
     ...RUST_PROJECT,
   },
   "error-codes": {
     name: "The Rust error codes index",
+    language: "rust",
     root: "https://doc.rust-lang.org/error_codes/",
     ...RUST_PROJECT,
   },
   "rust-book": {
     name: "The Rust Programming Language",
+    language: "rust",
     root: "https://doc.rust-lang.org/book/",
     ...RUST_PROJECT,
   },
   "cargo-book": {
     name: "The Cargo Book",
+    language: "rust",
     root: "https://doc.rust-lang.org/cargo/",
     ...RUST_PROJECT,
   },
   "performance-book": {
     name: "The Rust Performance Book",
+    language: "rust",
     root: "https://nnethercote.github.io/perf-book/",
     by: "Nicholas Nethercote",
     licence: "MIT or Apache-2.0",
@@ -90,10 +103,27 @@ export const READING_SOURCES: Record<ReadingSource, SourceFacts> = {
   },
   "ownership-paper": {
     name: "A Grounded Conceptual Model for Ownership Types in Rust",
+    language: "rust",
     root: "https://arxiv.org/abs/2309.04134",
     by: "Will Crichton, Gavin Gray and Shriram Krishnamurthi",
     licence: "CC BY 4.0",
     terms: "https://creativecommons.org/licenses/by/4.0/",
+  },
+  "typescript-handbook": {
+    name: "The TypeScript Handbook",
+    language: "typescript",
+    root: "https://www.typescriptlang.org/docs/handbook/",
+    by: "Microsoft and the TypeScript contributors",
+    licence: "CC BY 4.0",
+    terms: "https://github.com/microsoft/TypeScript-Website/blob/v2/LICENSE",
+  },
+  "node-learn": {
+    name: "Learn Node.js",
+    language: "typescript",
+    root: "https://nodejs.org/learn/",
+    by: "the Node.js contributors",
+    licence: "MIT",
+    terms: "https://github.com/nodejs/learn/blob/main/LICENSE",
   },
 }
 

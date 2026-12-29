@@ -20,6 +20,7 @@ import { authenticate } from "./authenticate"
 import type { Deps } from "./deps"
 import { read, write } from "./items"
 import { list } from "./listing"
+import { isKeyOpen } from "./quickfire-shapes"
 import type { Grant } from "./roles"
 import { routeOf } from "./routes"
 import type { Folder } from "./store"
@@ -54,6 +55,14 @@ async function serve(
   }
   if (request.method === "GET") {
     if (!may(grant.get)) return refuse(403, "forbidden")
+    // Home's archive takes a key's answers only once its week is over (MB2).
+    if (
+      folder === "quickfire-key" &&
+      grant.role !== "routine" &&
+      !isKeyOpen(name, deps.now())
+    ) {
+      return refuse(403, "a key is read only once its week is over")
+    }
     return read(rules, name, deps.store)
   }
   if (request.method === "DELETE") {

@@ -16,10 +16,15 @@ import { setEngagementSink } from "@some-ui/engagement"
 import { keptRounds, keptWeeks, QUILLMOSS_WEEK } from "@some-ui/rust-rounds"
 import { RUST_ESSAY_LINK, RUST_ROUNDS_TITLE } from "@some-ui/rust-rounds/entry"
 import type * as ReactRouterModule from "@tanstack/react-router"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { latestStop, PICK_UP_MS } from "@/lib/session-stop"
+import {
+  NOW as QUICKFIRE_NOW,
+  TYPESCRIPT,
+} from "@/lib/quickfire/__tests__/fixture"
+import { quickfireStore } from "@/lib/quickfire/store"
+import { latestStop, PICK_UP_MS, stopsFromHome } from "@/lib/session-stop"
 import type * as TenantModule from "@/lib/tenant"
 import type { SessionRecord } from "@/lib/tenant"
 
@@ -50,6 +55,7 @@ vi.mock(
   }
 )
 
+vi.stubEnv("VITE_DEVICE_BACKEND", "true")
 const { Route } = await import("@/routes/_dashboard/_apk/practice/index")
 const PracticeHome = routeComponent(Route)
 
@@ -58,6 +64,7 @@ afterEach(() => {
   refetch.mockClear()
   updateSession.mockClear()
   localStorage.clear()
+  vi.useRealTimers()
 })
 
 type Sessions = Array<SessionRecord>
@@ -216,6 +223,33 @@ describe("Practice's study card", () => {
       reasonFrom: "home",
     })
   })
+
+  it("says one cut short on the other phone was, with its reason once home has that, and never asks here (NRB1, C3014)", () => {
+    const stop = stopRecord(0, { sessionId: "Theirs", outcome: "done" })
+    let held: ReadonlyArray<unknown> = [stop]
+    let heard = (): void => undefined
+    stopsFromHome.hand({
+      held: () => held,
+      subscribe: (listener) => {
+        heard = listener
+        return (): void => undefined
+      },
+      watch: () => (): void => undefined,
+    })
+    renderWith({
+      data: [finished("Theirs", 738_000, 1_200_000)],
+      isError: false,
+    })
+    expect(screen.getByText("Cut short at 12:18.")).toBeTruthy()
+    expect(
+      screen.queryByRole("button", { name: /call or message/i })
+    ).toBeNull()
+
+    held = [{ ...stop, reason: "call", reasonFrom: "home" }]
+    act(heard)
+    expect(screen.getByText("Cut short at 12:18: Call or message")).toBeTruthy()
+    held = []
+  })
 })
 
 /** The card's link: the router stub renders it as a plain `<a>`. */
@@ -305,6 +339,18 @@ function finished(
     finalElapsedMs: elapsedMs,
   })
 }
+
+describe("Quickfire's card (#4471)", () => {
+  it("is on Home only while this phone holds a set open now", () => {
+    vi.useFakeTimers({ now: QUICKFIRE_NOW, toFake: ["Date"] })
+    renderWith({ data: [], isError: false })
+    expect(screen.queryByText("Quickfire")).toBeNull()
+    cleanup()
+    quickfireStore(localStorage).hold(TYPESCRIPT)
+    renderWith({ data: [], isError: false })
+    expect(screen.getByText("Quickfire").closest("a")).toBeTruthy()
+  })
+})
 
 describe("what Practice Home offers and what was taken (ENGAGE)", () => {
   afterEach(() => {

@@ -1,0 +1,51 @@
+/**
+ * Quickfire's screens (QF2, #4471), for `../quickfire-fit.spec.ts`: the
+ * week's sets and a card of each, on the simulated microphone.
+ */
+import type { JSX } from "react"
+import { useState } from "react"
+import { inMemoryStorage } from "@some-ui/core-utils"
+import { microphoneOwner } from "@some-ui/voice-capture"
+import { simulatedMicrophone } from "@some-ui/voice-capture/testing"
+
+import { NOW, REACT, TYPESCRIPT } from "@/lib/quickfire/__tests__/fixture"
+import { createQuickfire } from "@/lib/quickfire/runtime"
+import { quickfireStore } from "@/lib/quickfire/store"
+import { patternPort } from "@/lib/takes-desk"
+import { testDesk } from "@/lib/takes-desk/__tests__/desk"
+import { QuickfireScreen } from "@/components/quickfire"
+
+const Quickfire = (): JSX.Element => {
+  const [{ quickfire, takes }] = useState(() => {
+    const store = quickfireStore(inMemoryStorage())
+    store.hold(TYPESCRIPT)
+    store.hold(REACT)
+    const desk = testDesk(
+      simulatedMicrophone({ now: () => NOW }),
+      microphoneOwner(),
+      { max: 60, maxMs: 60_000 }
+    )
+    return {
+      // A clipboard that refuses, so the copy's text is on the screen.
+      quickfire: createQuickfire({
+        store,
+        write: () => Promise.reject(new Error("refused")),
+        now: () => NOW,
+      }),
+      takes: patternPort({ phone: () => desk.phone }),
+    }
+  })
+  const [open, setOpen] = useState<string | null>(null)
+  return (
+    <QuickfireScreen
+      quickfire={quickfire}
+      takes={takes}
+      open={open}
+      onOpen={setOpen}
+    />
+  )
+}
+
+export const QUICKFIRE_FIXTURES = {
+  quickfire: Quickfire,
+} satisfies Record<string, () => JSX.Element>

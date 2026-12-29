@@ -68,4 +68,26 @@ describe("VoiceNotes", () => {
     unmount()
     expect(player.current?.playing()).toBe(0)
   })
+
+  it("holds a pick's form open while its notes are on the screen, and says when one leaves it (#2443)", async () => {
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { pickOwner, SCOUT_OWNER } = await import("@/lib/jobs/voice-forms")
+    const { VoiceNotes } = await import("@/components/jobs/parts")
+    const { pickVoiceGoesHome, voiceGoesHome } =
+      await import("@/lib/jobs/words")
+    const leave = vi.fn()
+    const open = vi.spyOn(phoneJobs(), "formOpen").mockReturnValue(leave)
+    const owner = pickOwner("2026-10-18", "acme-swe", "pass")
+    const { rerender, unmount } = render(
+      <VoiceNotes owner={owner} hint="Or say why" />
+    )
+    expect(open).toHaveBeenCalledExactlyOnceWith(owner)
+    expect(screen.getByText(`Or say why. ${pickVoiceGoesHome}`)).toBeTruthy()
+    rerender(<VoiceNotes owner={SCOUT_OWNER} hint="Or say why" />)
+    expect(leave).toHaveBeenCalledOnce()
+    expect(screen.getByText(`Or say why. ${voiceGoesHome}`)).toBeTruthy()
+    unmount()
+    expect(leave).toHaveBeenCalledTimes(2)
+    open.mockRestore()
+  })
 })

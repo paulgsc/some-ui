@@ -4,7 +4,7 @@
  * goes home once, home's rounds and the runs it recorded come back and are
  * only added to what plays, and nothing the session wrote meanwhile is lost.
  */
-import type { Round, RustcRun } from "@rust-rounds/lib/formats"
+import type { Round } from "@rust-rounds/lib/formats"
 import { resolvePrograms } from "@rust-rounds/lib/formats"
 import type { RoundFromHome } from "@rust-rounds/lib/home"
 import {
@@ -25,6 +25,7 @@ import { keptRounds } from "@rust-rounds/lib/play/store"
 import { INDEXING_01, INDEXING_01_RUNS } from "@rust-rounds/lib/worked-example"
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
 import { inMemoryStorage, isRecord } from "@some-ui/core-utils"
+import type { RustcRun } from "@some-ui/program-proof"
 import { describe, expect, it } from "vitest"
 
 const PASTED: Round = { ...INDEXING_01, id: "indexing-02" }

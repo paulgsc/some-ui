@@ -192,6 +192,9 @@ holds the APK to it).
   home holds** reads back the finished ones (completed, not today's:
   `mayLeavePhone`), and the study list's **Let it go** and the phone-full
   offer's **Remove it** copy the one session home and read it back first.
+  A finished one past the newest twenty leaves on its own once home's list has
+  it as the phone does, and has for a day, and still shows in the list, from home (#4363, SOL1 in
+  `apps/www/src/lib/study-sessions/leave.ts`).
   Nothing else lets a session go, so unfinished sessions and today's stay
   unless the person lets one go, since the study card and the nudge read
   them.
@@ -787,8 +790,9 @@ the last send went, with **Send now** for what waits.
 - **aph**, the **Jobs record** and **voice notes** go by their own
   exchanges, below.
 
-**Clear finished sessions home holds...**, in Settings → Home, is the one
-way a finished session leaves the phone for home's sake: a confirm names how
+**Clear finished sessions home holds...**, in Settings → Home, lets the
+finished sessions still kept on this phone go at once, out of its list too (one
+that left on its own stays listed, from home): a confirm names how
 many and the host, then each finished session (not today's) is read back
 from home (`confirmHeld`), and only those home holds exactly as the phone
 does leave; the rest stay, and the line says so. It sends nothing.
@@ -997,9 +1001,15 @@ still on it, everything home doesn't hold as it is, and of sessions that have
 left the newest 50 stops and 50 counts (`NOTES_KEPT`); counts whose session
 home gave this phone no id for (one deleted before home had it, or another
 phone's played again here before C2823) all stay. On a phone that isn't
-paired nothing leaves, however many there are. No screen on another phone shows
-them yet. They also leave in what the person shares (both shares in
-`lib/agent-export` carry the ones on this phone) and, as WebView storage, in
+paired nothing leaves, however many there are. Another
+phone paired to the same home reads the stops and the answers back
+(`lib/home-link/session-notes-copy`, NRB1): Practice's Home and the wrap say a
+session was cut short there, and what came up, which is picked on the phone
+that stopped (C3014); and the one-tap answers show as home last had them,
+with what this phone hasn't sent yet over them, where a tap here changes them on both. The counts stay with the phone that
+made them, since no screen shows them. They also leave in what the person shares (`lib/agent-export`
+carries this phone's, and beside them what home gives it as the export is made,
+counts included: C3016) and, as WebView storage, in
 Android's backup ("What the phone keeps", PD3).
 
 ## aph: my figure, their figure, and the goal
@@ -1121,7 +1131,9 @@ note saying what an agent should
 use them for: shaping the next lesson, and finding where the app gets in the
 way) plus each soundbite's and voice reflection's audio to the app's cache,
 then opens Android's share sheet, where the person picks where they go
-(Drive, say). The export is a copy: nothing it carried leaves the phone
+(Drive, say). On a paired phone it reads what home holds of these
+sessions' reflections, stops, answers and counts first, and says in the file, and on the page, where home
+didn't give them. The export is a copy: nothing it carried leaves the phone
 for it (LG1, HF1 #2176).
 `apps/www/src/lib/agent-export`. A WebView cannot download a blob, so this
 goes through `@capacitor/filesystem` and `@capacitor/share`: neither adds a

@@ -594,8 +594,10 @@ describe("a listener's play waits for a pause in the conversation (#3580)", () =
     ...(hears === undefined ? {} : { hears }),
   })
 
-  it("never plays while the other speaker talks, nor in a gap too short to play in", () => {
-    for (let seed = 0; seed < 12; seed++) {
+  // One test a stream: all twelve in one ran out of time on a busy runner (VP1).
+  it.each(Array.from({ length: 12 }, (_, seed) => seed))(
+    "never plays while the other speaker talks, nor in a gap too short to play in (seed %i)",
+    (seed) => {
       const hears = heard(seed)
       const end = hears.at(-1)?.endMs ?? 0
       for (let t = 0; t < end; t += 50) {
@@ -604,7 +606,7 @@ describe("a listener's play waits for a pause in the conversation (#3580)", () =
         if (play === null || play === undefined) continue
         expect(
           hears.some((w) => w.startMs <= t && t < w.endMs),
-          `seed ${String(seed)} at ${String(t)}`
+          `at ${String(t)}`
         ).toBe(false)
         const before = [...hears].reverse().find((w) => w.endMs <= t)
         const after = hears.find((w) => w.startMs > t)
@@ -614,7 +616,7 @@ describe("a listener's play waits for a pause in the conversation (#3580)", () =
           )
       }
     }
-  })
+  )
 
   it("joins cross-talk, so a word inside another never opens a pause (Codex on #3594)", () => {
     const words = [

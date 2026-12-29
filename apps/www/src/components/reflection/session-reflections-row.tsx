@@ -11,7 +11,7 @@ import { useReflections } from "@/lib/session-reflection/use-reflections"
  * A session card's line about its reflections: how many are kept and how
  * old; or that they were shared; or, for a finished session with neither,
  * that there are none: on the phone, none on this phone, since another's
- * spoken ones and quick answers aren't read here. Nothing for a draft.
+ * spoken ones aren't read here. Nothing for a draft.
  */
 export const SessionReflectionsRow = ({
   sessionId,

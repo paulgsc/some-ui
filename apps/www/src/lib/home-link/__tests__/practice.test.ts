@@ -122,6 +122,10 @@ vi.mock("@/lib/home-link/credential", () => ({
   },
 }))
 // The phone's ports for a run, carrying only the notes (`./going`'s `notesGoing`).
+// None was removed from the shelf by hand.
+vi.mock("@/lib/home-link/shelf-removals-kept", () => ({
+  phoneRemovals: { recall: (): Promise<void> => Promise.resolve() },
+}))
 vi.mock("@/lib/home-link/going", () => ({
   shelfOnPhone: (): Promise<unknown> => Promise.resolve(fakes.shelf),
   readPhone: (): Promise<unknown> =>
@@ -859,16 +863,16 @@ describe("Practice's lane, for what is noted around a session (#4281)", () => {
 
   it("ends, and still gives the answers, on a phone too full to name their session", () => {
     act(() => {
-      giveAnswers("read", { worthwhile: "yes" }, null)
+      giveAnswers("unnamed", { worthwhile: "yes" }, null)
       queryClient.setQueryData(sessionsKey, [
-        sessionRecord({ id: "read", createdAt: LOGGED.at }),
+        sessionRecord({ id: "unnamed", createdAt: LOGGED.at }),
       ])
     })
     fillStorage()
     // As the app starts, and as another is given.
     const { stop } = watched()
     act(() => {
-      expect(giveAnswers("read", { worthwhile: "no" }, null)).toBe("kept")
+      expect(giveAnswers("unnamed", { worthwhile: "no" }, null)).toBe("kept")
     })
     expect(reflections.answerSets().given).toMatchObject([
       { body: { answers: { worthwhile: "no" } } },

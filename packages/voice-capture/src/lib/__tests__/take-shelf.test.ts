@@ -41,9 +41,13 @@ describe("shelveTake (KS1)", () => {
     const audio = { ...memoryShelf(), put: vi.fn() }
     const ports = { audio, saving: (): void => undefined }
     audio.put.mockRejectedValueOnce(new ShelfFullError())
-    expect(await keep(ports, "a", list)).toEqual({ outcome: "full" })
+    expect(await keep(ports, "a", list)).toEqual({
+      outcome: "full",
+      // The same write, to be made again (#4224).
+      again: expect.any(Function),
+    })
     audio.put.mockRejectedValueOnce(new Error("shut"))
-    expect(await keep(ports, "b", list)).toEqual({ outcome: "failed" })
+    expect(await keep(ports, "b", list)).toMatchObject({ outcome: "failed" })
     expect(list).not.toHaveBeenCalled()
   })
 })

@@ -22,9 +22,11 @@
  * notes they named (`letGoHeldPrompts`, LA23), and what is noted around a
  * session (`letGoHeldSessionNotes`, SS3), each asked of home again as it goes
  * (LOA1), Studio's answers home gave back (`sendStudio`, SFL1), the hunches and removals it answered,
- * and the sound of a note it holds (`holdNotes`, LG1): a session leaves on home's word only
- * by a tap, the clear in Settings (`./clear`) or the study list's "Let it go"
- * (`./study-let-go`), once home has read it back.
+ * and the sound of a note it holds (`holdNotes`, LG1). No session leaves in a
+ * run: an older one does as home's list is read for the study screens
+ * (`lib/study-sessions/leave`, SOL1), and any by a tap, the clear in Settings
+ * (`./clear`) or the study list's "Let it go" (`./study-let-go`), once home
+ * has read it back.
  *
  * A part home turned away (a session's copy it answered otherwise, a full
  * shelf, a refusal, a read-back that did not
@@ -390,6 +392,7 @@ export async function drainHome(
     sender,
     field,
     onPhone,
+    isHad,
     letGo,
   }: {
     readonly going: ReadonlyArray<T>
@@ -398,9 +401,13 @@ export async function drainHome(
     readonly sender: LogSender<ReadonlyArray<T>>
     readonly field: "reflections" | "prompts" | "sessionNotes"
     readonly onPhone?: (key: string) => boolean
+    /** Whether `sender` asks home for what stands of one, before it sends it: that home had it is remembered however the asking ends (NRB1). */
+    readonly isHad?: (item: T) => boolean
     readonly letGo: (answers: Answers) => void
   }): Promise<HomeExchanged | null> => {
-    const again = new Set(going.map(keyOf))
+    const again = new Set(
+      going.filter((item) => isHad?.(item) !== true).map(keyOf)
+    )
     return leaveOnAnswer({
       forget: () => {
         if (!Object.keys(sent[field]).some((key) => again.has(key))) return
@@ -507,6 +514,7 @@ export async function drainHome(
     sender: sendSessionNotes,
     field: "sessionNotes",
     onPhone: around.onPhone,
+    isHad: (note) => note.isHad === true,
     letGo: (answers) => ports.letGoHeldSessionNotes(answers, local),
   })
   if (aroundEnded !== null) return aroundEnded

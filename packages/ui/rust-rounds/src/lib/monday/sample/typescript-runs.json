@@ -1,0 +1,33 @@
+{
+  "TB-104": {
+    "language": "typescript",
+    "toolchain": "7.0.2",
+    "node": "22.24.0",
+    "outcome": "prints",
+    "stdout": "2\n1\n"
+  },
+  "TB-104/academy/1": {
+    "language": "typescript",
+    "toolchain": "7.0.2",
+    "node": "22.24.0",
+    "outcome": "compile-error",
+    "code": "TS2339",
+    "stderr": "main.ts:5:41 - error TS2339: Property 'mode' does not exist on type 'Signal'.\n  Property 'mode' does not exist on type '{ kind: \"alarm\"; at: number; }'.\n\n5 const modeOf = (s: Signal): string => s.mode\n                                          ~~~~\n\n\nFound 1 error in main.ts:5\n\n",
+    "diagnostics": [
+      {
+        "code": "TS2339",
+        "message": "Property 'mode' does not exist on type 'Signal'.\n  Property 'mode' does not exist on type '{ kind: \"alarm\"; at: number; }'.",
+        "at": {
+          "file": "main.ts",
+          "span": {
+            "lineStart": 5,
+            "columnStart": 41,
+            "lineEnd": 5,
+            "columnEnd": 45
+          }
+        },
+        "related": []
+      }
+    ]
+  }
+}
