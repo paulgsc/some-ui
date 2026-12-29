@@ -19,6 +19,7 @@ import {
   whyOf,
 } from "./call-facts"
 import type { CallFacts } from "./call-facts"
+import { commandProgress } from "./command-progress"
 import { fail, Refused } from "./node"
 import { WORK_REPOS } from "./refs"
 
@@ -149,7 +150,11 @@ export async function callFacts(from: string, to: string): Promise<CallFacts> {
         byDay: after.folder,
       })
     )
-  for (const repo of WORK_REPOS) {
+  for (const [i, repo] of WORK_REPOS.entries()) {
+    commandProgress().step({
+      name: `asking GitHub about ${repo}, repository`,
+      of: { index: i + 1, total: WORK_REPOS.length },
+    })
     const changes = new Map<number, "story" | "defect">()
     const commits = await search(
       "search/commits",

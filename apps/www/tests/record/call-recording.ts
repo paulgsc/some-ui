@@ -20,7 +20,7 @@ import {
 } from "@some-ui/video-render"
 import type { CallWeek } from "@some-ui/video-render"
 
-import { fail, here, launchChromium } from "./command"
+import { fail, here, launchChromium, QUIET_OPTION } from "./command"
 import { callFacts } from "./thumbnail-facts"
 import {
   placeBed,
@@ -95,6 +95,7 @@ export const CALL_OPTIONS = {
   // Home's brand folder: the owner's files the series names (#2673).
   brand: { type: "string" },
   ...POLICY_OPTIONS,
+  ...QUIET_OPTION,
 } as const
 
 export type CallValues = {

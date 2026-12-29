@@ -121,7 +121,14 @@ import {
 import { z } from "zod"
 
 import { CALL_OPTIONS } from "./call-recording"
-import { fail, here, jsonOr, runCommand } from "./command"
+import {
+  commandProgress,
+  fail,
+  here,
+  jsonOr,
+  runCommand,
+  sayingWhere,
+} from "./command"
 import { conversationSeries, renderConversationCuts } from "./conversation-cuts"
 import {
   EpisodeSchema,
@@ -238,8 +245,12 @@ async function podcast(
     const file = join(takes, "..", "work", `${take}.heard.json`)
     heardOf.set(take, (await readAs(HeardSchema, file)).words)
   }
-  for (const t of turns) {
+  for (const [i, t] of turns.entries()) {
     const tid = id(t.n)
+    commandProgress().step({
+      name: "making turn",
+      of: { index: i + 1, total: turns.length },
+    })
     if (existsSync(join(root, turnWordsFile(tid)))) continue
     if (t.who !== "mo") {
       const heard = await readAs(HeardSchema, join(lines, `${tid}.heard.json`))
@@ -293,6 +304,7 @@ async function podcast(
   const rests = restsOf(turns)
   const laid = laidPodcast(version, "kokoro", made, rests)
   if (!laid.ok) fail(laid.problems)
+  commandProgress().step({ name: "laying the podcast" })
   const ms = await layAudio(
     ports,
     version.turns.map((t, i) => {
@@ -1203,4 +1215,4 @@ async function main(): Promise<void> {
   else fail([`--stage ${String(values.stage)}: a stage is podcast or video`])
 }
 
-await runCommand(main)
+await runCommand(() => sayingWhere("record:conversation-script", values, main))

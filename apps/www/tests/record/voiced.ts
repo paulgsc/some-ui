@@ -59,7 +59,7 @@ import {
 import { serve } from "@tests/ui-fit/harness"
 
 import { openRecorder, renderWithBurnIns } from "./burn-ins"
-import { fail, here } from "./command"
+import { commandProgress, fail, here } from "./command"
 import { clearThumbnail, writeThumbnail } from "./thumbnail"
 
 /**
@@ -307,6 +307,10 @@ export async function recordStills({
   if (announce) console.log(`scenes ${String(shots.length)}`)
   for (const [i, shot] of shots.entries()) {
     const file = shot.file ?? stillFile(i, shot.id)
+    commandProgress().step({
+      name: "recording scene",
+      of: { index: i + 1, total: shots.length },
+    })
     await page.goto(shot.url)
     const shown = await shownFrame(page, frame(shot.id))
     await page.evaluate(async () => {
@@ -380,6 +384,7 @@ export async function renderCut(
   // The scenes are recorded; home's board now says they are being put
   // together (#2899). Read by paulgsc/server's render worker.
   console.log("assembling")
+  commandProgress().step({ name: "assembling the video" })
   const { preview } = options
   const cut = preview ? previewOf(whole) : { ok: true as const, value: whole }
   if (!cut.ok) fail(["The preview can't be cut:", ...cut.problems])
@@ -393,12 +398,13 @@ export async function renderCut(
   })
   // An episode's thumbnail, made with its video, once the video is (C1026);
   // a preview has none.
-  if (!preview)
-    await writeThumbnail(
-      options.browser,
-      root,
-      thumbnailInput(options.thumbnail, whole)
-    )
+  if (preview) return
+  commandProgress().step({ name: "the thumbnail" })
+  await writeThumbnail(
+    options.browser,
+    root,
+    thumbnailInput(options.thumbnail, whole)
+  )
 }
 
 /**

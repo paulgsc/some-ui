@@ -20,7 +20,7 @@ import { fakeClock } from "@/test-support/fake-clock"
 import type { GameBites } from "@/lib/game-bites/runtime"
 import { createGameBites, RETRY_MS } from "@/lib/game-bites/runtime"
 import { deletedHere, noteDeleted } from "@/lib/home-link/deleted-here"
-import { gameKept, voiceLane } from "@/lib/home-link/voice"
+import { gameKept, gameOutbox, voiceLane } from "@/lib/home-link/voice"
 import { copyRunning } from "@/lib/home-link/voice-copy"
 import { letGoDeleted } from "@/lib/home-link/voice-let-go"
 import { sendVoice } from "@/lib/home-link/voice-run"
@@ -486,4 +486,88 @@ it("DHG1: home A's word that one was deleted, heard once the phone is paired wit
   await page.run()
   expect(phone.bites.has("b1")).toBe(true)
   expect(onHome.size).toBe(0)
+})
+
+describe("HP1: a phone paired with another home (#2955)", () => {
+  const pairAnew = async (): Promise<void> => {
+    app.pairing = "pairing-2"
+    for (const listener of [...app.heard]) listener()
+    await settle()
+  }
+
+  it("no longer says a bite the first home holds is on home, its sound here or gone, until this one takes it", async () => {
+    const phone = device({ audio: false, storage: false })
+    const page = open(phone)
+    const stop = watchVoiceNotes()
+    await page.say("left")
+    await page.say("here")
+    page.clock.pass(HOLD_MS)
+    await settle()
+    await page.run()
+    await page.store.letGo(new Set(["left"]))
+    expect(gameOutbox.getSnapshot()).toMatchObject({
+      waiting: 0,
+      onHome: { count: 2 },
+    })
+    // The second's sound is still here as the phone is paired anew.
+    phone.bites.set("here", new Blob(["audio of here"]))
+    phone.bites.delete("left")
+    await pairAnew()
+    open(phone, page.clock)
+    await settle()
+    app.home?.follow({
+      current: () => ({ kind: "paired", id: app.pairing }),
+      subscribe: () => (): void => undefined,
+    })
+    expect(gameOutbox.getSnapshot()).toMatchObject({
+      waiting: 1,
+      onHome: null,
+    })
+    expect(gameKept.getSnapshot()("left").kept.place).not.toBe("home")
+    onHome.clear()
+    page.clock.pass(60_000)
+    await copyRunning()
+    await sendVoice(answering, { pairing: app.pairing })
+    expect([...onHome.keys()]).toEqual(["here"])
+    expect(gameOutbox.getSnapshot()).toMatchObject({
+      waiting: 0,
+      onHome: { count: 1, since: page.clock.now() },
+    })
+    stop()
+  })
+
+  it.each([409, 422])(
+    "offers a bite the first home refused (%s) to this one, once",
+    async (status) => {
+      const phone = device({ audio: false, storage: false })
+      const page = open(phone)
+      const stop = watchVoiceNotes()
+      await page.say("b1")
+      page.clock.pass(HOLD_MS)
+      await settle()
+      let asked = 0
+      const refusing: HomeCall = (): ReturnType<HomeCall> => {
+        asked += 1
+        return Promise.resolve({ status, body: JSON.stringify({ error: "x" }) })
+      }
+      await page.run(refusing)
+      await page.run(refusing)
+      expect(asked).toBe(1)
+      expect(gameOutbox.getSnapshot()).toMatchObject({ refused: 1, waiting: 0 })
+      await pairAnew()
+      await copyRunning()
+      expect(gameOutbox.getSnapshot()).toMatchObject({ refused: 0, waiting: 1 })
+      // This one won't take it either: asked once, and no more.
+      await page.run(refusing)
+      await page.run(refusing)
+      expect(asked).toBe(2)
+      app.pairing = "pairing-3"
+      for (const listener of [...app.heard]) listener()
+      await settle()
+      await copyRunning()
+      await page.run()
+      expect([...onHome.keys()]).toEqual(["b1"])
+      stop()
+    }
+  )
 })

@@ -390,14 +390,15 @@ describe("homeCopy", () => {
       kind: "answered",
       answer: { status: 200, body: JSON.stringify({ records: [] }) },
     }
-    await copy.refresh()
+    expect(await copy.readNow()).toBe(true)
     expect(copy.ended()?.kind).toBe("read")
-    // Stopped by the app going to the background: the last end stands.
+    // Stopped by the app going to the background: the last end stands, and
+    // isn't this read's, nor one asked there.
     const read = copy.ended()
-    answers = { kind: "unreachable" }
-    const stopped = copy.refresh()
+    const stopped = copy.readNow()
     front.now = false
-    await stopped
+    expect(await copy.readNow()).toBe(false)
+    expect(await stopped).toBe(false)
     front.now = true
     expect(copy.ended()).toBe(read)
     // Another pairing's end is not this one's, and with no home there is no read.
