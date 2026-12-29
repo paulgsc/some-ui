@@ -366,11 +366,16 @@ const QuickfireCard = ({ visit }: { visit: Visit }): JSX.Element => {
     store.subscribe,
     () => openSets(store.sets(), Date.now()).length > 0
   )
-  // Empty, it offers nothing to do, so it isn't counted as passed over.
+  // Empty, it offers nothing to do, so it isn't counted as offered, tapped or not.
   useShelf(visit, "quickfire", hasCards ? QUICKFIRE : NOTHING)
   return (
     <CardLink asChild className="p-4">
-      <Link to="/quickfire" onClick={() => visit.take(HOME_OFFERS.quickfire)}>
+      <Link
+        to="/quickfire"
+        onClick={() => {
+          if (hasCards) visit.take(HOME_OFFERS.quickfire)
+        }}
+      >
         <span className="bg-brand/30 text-brand-foreground dark:text-brand flex size-12 shrink-0 items-center justify-center rounded-2xl">
           <Zap aria-hidden className="size-6" />
         </span>
@@ -379,7 +384,7 @@ const QuickfireCard = ({ visit }: { visit: Visit }): JSX.Element => {
           <span className="text-muted-foreground text-sm">
             {hasCards
               ? QUICKFIRE_WORDS.line
-              : QUICKFIRE_WORDS.none[pairing.kind]}
+              : QUICKFIRE_WORDS.none(pairing.kind)}
           </span>
         </CardLinkBody>
       </Link>

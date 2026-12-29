@@ -21,14 +21,14 @@ const topic = (of: Topic): string =>
 export const QUICKFIRE_WORDS = {
   title: "Quickfire",
   line: "Short questions: pick an answer, then say why.",
-  /** With no set open now, by whether the phone is paired with home; never a promise that cards will come. */
-  none: {
-    reading: "This week's cards aren't on this phone yet.",
-    paired:
-      "This week's cards aren't on this phone yet. They come once home has them and this phone can reach it.",
-    unpaired:
-      "This week's cards aren't on this phone. They come from home, and this phone isn't paired with it.",
-  } satisfies Readonly<Record<Pairing["kind"], string>>,
+  /**
+   * With no set open now: where the cards come from, never that they will, since
+   * a paired phone may be away, or signed out by home.
+   */
+  none: (pairing: Pairing["kind"]): string =>
+    pairing === "unpaired"
+      ? "This week's cards aren't on this phone. They come from home, and this phone isn't paired with it."
+      : "This week's cards aren't on this phone yet. They come from home.",
   topic,
   level: (of: Level): string => LEVELS[of],
   openUntil: ({ due }: Pick<QuickfireSet, "due">): string =>

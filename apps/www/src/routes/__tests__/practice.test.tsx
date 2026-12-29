@@ -19,6 +19,8 @@ import type * as ReactRouterModule from "@tanstack/react-router"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import type * as HomeLink from "@/lib/home-link"
+import type { Pairing } from "@/lib/home-link/model"
 import { phoneQuickfireStore } from "@/lib/quickfire"
 import {
   NOW as QUICKFIRE_NOW,
@@ -55,6 +57,19 @@ vi.mock(
     return withPlainLink(await importOriginal<typeof ReactRouterModule>())
   }
 )
+
+/** What the screen hears of the pairing; the phone's own when null. */
+let mockPairing: Pairing | null = null
+vi.mock("@/lib/home-link", async (original): Promise<object> => {
+  const actual = await original<typeof HomeLink>()
+  return {
+    ...actual,
+    usePairing: (): Pairing => {
+      const own = actual.usePairing()
+      return mockPairing ?? own
+    },
+  }
+})
 
 vi.stubEnv("VITE_DEVICE_BACKEND", "true")
 const { Route } = await import("@/routes/_dashboard/_apk/practice/index")
@@ -348,7 +363,7 @@ describe("Quickfire's card (#4471)", () => {
   it("is on Home always, and says so while no set is open now", () => {
     vi.useFakeTimers({ now: QUICKFIRE_NOW, toFake: ["Date"] })
     renderWith({ data: [], isError: false })
-    expect(card()?.textContent).toContain(QUICKFIRE_WORDS.none.unpaired)
+    expect(card()?.textContent).toContain(QUICKFIRE_WORDS.none("unpaired"))
     act(() => {
       phoneQuickfireStore().hold(TYPESCRIPT)
     })
@@ -357,13 +372,48 @@ describe("Quickfire's card (#4471)", () => {
     cleanup()
     vi.setSystemTime(QUICKFIRE_NOW + 7 * 86_400_000)
     renderWith({ data: [], isError: false })
-    expect(card()?.textContent).toContain(QUICKFIRE_WORDS.none.unpaired)
+    expect(card()?.textContent).toContain(QUICKFIRE_WORDS.none("unpaired"))
   })
+})
+
+describe("Quickfire's card with no cards, by the pairing", () => {
+  afterEach(() => {
+    mockPairing = null
+  })
+  it.each([
+    [{ kind: "reading" }, false],
+    // Home may be away, or have signed this phone out: no word of either.
+    [{ kind: "paired", id: "p" }, false],
+    [{ kind: "unpaired" }, true],
+  ] satisfies ReadonlyArray<[Pairing, boolean]>)(
+    "%o: says they come from home, and not paired is %s",
+    (pairing, isSaid) => {
+      mockPairing = pairing
+      renderWith({ data: [], isError: false })
+      const said = screen.getByText("Quickfire").closest("a")?.textContent
+      expect(said).toContain("aren't on this phone")
+      expect(said).toContain("come from home")
+      expect(said?.includes("isn't paired")).toBe(isSaid)
+      expect(said).not.toMatch(/\bonce\b|\bwill\b|\bsoon\b/)
+    }
+  )
 })
 
 describe("what Practice Home offers and what was taken (ENGAGE)", () => {
   afterEach(() => {
     setEngagementSink(null)
+  })
+
+  it("counts a tap on Quickfire's card with no cards as nothing offered or taken", () => {
+    setEngagementSink(() => undefined)
+    const used: Array<EngagementEvent> = []
+    setEngagementSink((event) => used.push(event))
+    renderWith({ data: [], isError: false })
+    const card = screen.getByText("Quickfire").closest("a")
+    if (card === null) throw new Error("no Quickfire card")
+    fireEvent.click(card)
+    expect(used.filter(({ pipeline }) => pipeline === "quickfire")).toEqual([])
+    expect(used.some(({ kind }) => kind === "taken")).toBe(false)
   })
 
   it("offers each card once, takes the one pressed, and passes the rest over", () => {

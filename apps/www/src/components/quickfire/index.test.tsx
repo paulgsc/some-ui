@@ -12,6 +12,8 @@ import { simulatedMicrophone, takeButton } from "@some-ui/voice-capture/testing"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
+import type * as HomeLink from "@/lib/home-link"
+import type { Pairing } from "@/lib/home-link/model"
 import { QUICKFIRE_SHAPE } from "@/lib/quickfire"
 import {
   NO_HOME,
@@ -29,7 +31,21 @@ import { testDesk } from "@/lib/takes-desk/__tests__/desk"
 
 import { QuickfireScreen } from "."
 
+/** What the screen hears of the pairing; the phone's own when null. */
+let mockPairing: Pairing | null = null
+vi.mock("@/lib/home-link", async (original): Promise<object> => {
+  const actual = await original<typeof HomeLink>()
+  return {
+    ...actual,
+    usePairing: (): Pairing => {
+      const own = actual.usePairing()
+      return mockPairing ?? own
+    },
+  }
+})
+
 beforeEach(() => {
+  mockPairing = null
   vi.useFakeTimers({ now: NOW })
 })
 afterEach(() => {
@@ -245,8 +261,9 @@ it("closes a set as its week ends, and keeps the reason being said", async () =>
   fireEvent.click(takeButton())
   await flush(2_000)
   // Past 23:59 on Sunday, the owner's time, by the page's minute clock.
+  mockPairing = { kind: "paired", id: "p" }
   await flush(115_000)
   expect(screen.queryByText(/forEach respect/)).toBeNull()
-  expect(screen.getByText(WORDS.none.unpaired)).toBeTruthy()
+  expect(screen.getByText(WORDS.none("paired"))).toBeTruthy()
   expect(desk.listed().map(({ line }) => line)).toEqual([`${TYPESCRIPT.id}:q1`])
 })

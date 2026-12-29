@@ -305,7 +305,7 @@ export const QuickfireScreen = ({
             <h1 className="text-2xl font-bold tracking-tight">{WORDS.title}</h1>
             <p className="text-muted-foreground">
               {snapshot.sets.length === 0
-                ? WORDS.none[pairing.kind]
+                ? WORDS.none(pairing.kind)
                 : WORDS.line}
             </p>
           </header>
