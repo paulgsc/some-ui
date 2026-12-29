@@ -43,7 +43,13 @@ import type { Preset } from "./define-config.js"
  * see define-config.ts for how the blocks become Oxlint's config (C2190).
  */
 export { defineConfig } from "./define-config.js"
-export type { Block, IgnoreBlock, Preset, Rules } from "./define-config.js"
+export type {
+  Block,
+  IgnoreBlock,
+  LintConfig,
+  Preset,
+  Rules,
+} from "./define-config.js"
 
 /**
  * Full recommended preset

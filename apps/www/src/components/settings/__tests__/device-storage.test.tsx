@@ -165,6 +165,12 @@ vi.mock("@/lib/home-link/let-go", async () => ({
     return Promise.resolve(held.length)
   },
 }))
+// None has left this phone on its own.
+vi.mock("@/lib/study-sessions/left", () => ({
+  sessionsLeft: {
+    every: (): Promise<Array<never>> => Promise.resolve([]),
+  },
+}))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const { DeviceStoragePrompt } =

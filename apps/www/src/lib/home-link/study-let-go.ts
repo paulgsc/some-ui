@@ -40,8 +40,8 @@ import {
   FileHostResponseError,
 } from "@/lib/file-host-config/client"
 import { ForeignCallError } from "@/lib/intent/foreign"
-import { noteLetGo } from "@/lib/study-sessions/let-go"
-import { leftSession } from "@/lib/study-sessions/own"
+import { oneRemoval } from "@/lib/study-sessions/let-go"
+import { hideLeft, leftSession } from "@/lib/study-sessions/own"
 import { sessionsRepository } from "@/lib/tenant/queries"
 import { emptyHeldReport } from "@/lib/tenant/sessions-copy"
 import { SessionNotFoundError } from "@/lib/tenant/sessions-repository"
@@ -111,7 +111,7 @@ export type LetGoPorts = {
   /** One that left this phone and shows from home; null where `id` is none. */
   left: (id: string) => Promise<SessionRecord | null>
   /** Remembers one of those as let go here; false where the phone won't. */
-  hide: (session: SessionRecord) => boolean
+  hide: (session: SessionRecord) => Promise<boolean>
   /** The pairing, once the link has read the phone's own record. */
   pairing: () => Promise<Pairing>
   /** One run of the paired link: `homeLink().send`. */
@@ -162,9 +162,10 @@ export function leftPhone(end: LetGoEnd): boolean {
 
 function phonePorts(): LetGoPorts {
   return {
-    session: (id) => sessionsRepository.get(id),
+    // In turn: one read as it leaves on its own could be put back yet.
+    session: (id) => oneRemoval(() => sessionsRepository.get(id)),
     left: leftSession,
-    hide: (session) => noteLetGo(localStorageOrNull(), [session]),
+    hide: hideLeft,
     pairing: async (): Promise<Pairing> => {
       const link = homeLink()
       await link.load()
@@ -338,7 +339,7 @@ async function keptHome(
   if (left !== null) {
     // This phone holds no row of it: it only leaves the screens.
     if (letGoNow(signal)) return { kind: "stopped" }
-    return ports.hide(left)
+    return (await ports.hide(left))
       ? said(refresh, { kind: "off-list" })
       : { kind: "still-listed" }
   }

@@ -1,4 +1,4 @@
-import { programEnv } from "@rust-rounds/lib/monday/program-env"
+import { programEnv } from "@program-proof/program-env"
 import { describe, expect, it } from "vitest"
 
 describe("programEnv (RR38)", () => {

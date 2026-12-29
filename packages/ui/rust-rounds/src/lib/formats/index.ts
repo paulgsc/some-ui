@@ -16,7 +16,7 @@
  * Every object is strict: a key the format does not name is refused, so a
  * `rubric` or a `correct` on a card never gets in. The app grades nothing.
  */
-import { assertNever } from "@some-ui/core-utils"
+import { RustcRunSchema, RustExpectSchema } from "@some-ui/program-proof"
 import { z } from "zod"
 
 export const ROUND_SCHEMA = "some-ui.rust-round/2"
@@ -57,28 +57,7 @@ export const TextSchema = z
 
 export const WhenSchema = z.iso.datetime({ offset: true })
 
-/** rustc's error code, like `E0277`; null for an error rustc gives no code. */
-const ErrorCodeSchema = z
-  .string()
-  .regex(/^E\d{4}$/, "an error code looks like E0277")
-  .nullable()
-
 // ── The round ──────────────────────────────────────────────────────────────
-
-/**
- * The tutor's guess at what rustc does with a card's program. It is never
- * shown as a verdict; a guess that differs from the recorded run is logged
- * (`tutorGuessedWrong`) so the tutor can learn from it.
- */
-export const ExpectSchema = z.discriminatedUnion("outcome", [
-  z.strictObject({
-    outcome: z.literal("compile-error"),
-    code: ErrorCodeSchema,
-  }),
-  z.strictObject({ outcome: z.literal("prints"), stdout: z.string() }),
-  z.strictObject({ outcome: z.literal("panics") }),
-])
-export type Expect = z.infer<typeof ExpectSchema>
 
 const ChoicesV1Schema = z
   .array(z.strictObject({ pick: TextSchema, say: z.string() }))
@@ -98,7 +77,12 @@ const ReadCardSchema = z.strictObject({
   program: ProgramSchema,
   /** What the card asks the owner to talk about in rustc's result. */
   ask: TextSchema,
-  expect: ExpectSchema,
+  /**
+   * The tutor's guess at what rustc does with the program. It is never shown
+   * as a verdict; a guess that differs from the recorded run is logged
+   * (`tutorGuessedWrong`) so the tutor can learn from it.
+   */
+  expect: RustExpectSchema,
 })
 
 /** One line of an earlier card's program, replaced. */
@@ -122,7 +106,7 @@ const VariantCardSchema = z.strictObject({
   of: SlugSchema,
   hunk: HunkSchema,
   ask: TextSchema,
-  expect: ExpectSchema,
+  expect: RustExpectSchema,
 })
 
 /** Revised Bloom, low to high. Shown only inside a refine card's prompt. */
@@ -263,117 +247,6 @@ export const RoundSchema = z
     })
   })
 export type Round = z.infer<typeof RoundSchema>
-
-// ── What rustc did ─────────────────────────────────────────────────────────
-
-/**
- * rustc's primary span, as its JSON diagnostics give it (`line_start`, …,
- * camelCased): 1-based, columns counted in characters (code points), the end
- * column exclusive. The phone's code card takes the same shape.
- */
-const SpanSchema = z.strictObject({
-  lineStart: z.int().positive(),
-  columnStart: z.int().positive(),
-  lineEnd: z.int().positive(),
-  columnEnd: z.int().positive(),
-})
-
-/**
- * One stretch rustc's JSON diagnostic points at (`file_name`, `line_start`,
- * …, camelCased), as home records it (paulgsc/server's
- * `rust_rounds_wire::Span`): columns in characters, the end exclusive. A
- * suggestion's span carries the text it would put there.
- */
-const DiagnosticSpanSchema = z.strictObject({
-  /** `main.rs` for the program's own, or a path in the toolchain's sources. */
-  file: z.string(),
-  lineStart: z.int().nonnegative(),
-  lineEnd: z.int().nonnegative(),
-  columnStart: z.int().nonnegative(),
-  columnEnd: z.int().nonnegative(),
-  isPrimary: z.boolean(),
-  label: z.string().nullable(),
-  suggestedReplacement: z.string().nullable(),
-})
-export type DiagnosticSpan = z.infer<typeof DiagnosticSpanSchema>
-
-/** A `note:` or `help:` under a diagnostic, in rustc's order. */
-const DiagnosticChildSchema = z.strictObject({
-  level: z.string(),
-  message: z.string(),
-  spans: z.array(DiagnosticSpanSchema),
-})
-export type DiagnosticChild = z.infer<typeof DiagnosticChildSchema>
-
-/**
- * One diagnostic rustc gave under `--error-format=json`, in its order, as
- * home records it (`rust_rounds_wire::Diagnostic`): its level (`error`,
- * `warning`, `failure-note`, …), its code (an `E` code or a lint's name),
- * message, spans and children, and `rendered`, the text rustc prints for it
- * without the flag.
- */
-const DiagnosticSchema = z.strictObject({
-  level: z.string(),
-  code: z.string().nullable(),
-  message: z.string(),
-  spans: z.array(DiagnosticSpanSchema),
-  children: z.array(DiagnosticChildSchema),
-  rendered: z.string().nullable(),
-})
-export type Diagnostic = z.infer<typeof DiagnosticSchema>
-
-/** The toolchain that recorded the run, like `1.97.0`. Messages change between versions. */
-const ToolchainSchema = TextSchema
-
-/**
- * One recorded run of a card's program, by home (RR3, paulgsc/server): the
- * authority on what rustc did. Text is exactly as printed.
- *
- * - `compile-error`: rustc refused it; `stderr` is every diagnostic it
- *   printed, `code` the first error's code, `span` its primary span, and
- *   `diagnostics` every diagnostic as rustc's JSON gave it, in order (RR23).
- *   A run from a home older than RR23 has no `diagnostics`; the phone shows
- *   it as printed.
- * - `prints`: it compiled, ran and exited 0; `stdout` is what it printed.
- * - `panics`: it compiled and panicked (exit 101); `stderr` holds the panic.
- * - `stopped`: it compiled and the sandbox ended it, or it exited some other
- *   way: a time, memory or output limit, or another exit code (`exit`).
- *
- * A program that compiled also has `compileStderr`: what rustc printed while
- * compiling it, such as warnings, or nothing.
- */
-export const RustcRunSchema = z.discriminatedUnion("outcome", [
-  z.strictObject({
-    outcome: z.literal("compile-error"),
-    toolchain: ToolchainSchema,
-    code: ErrorCodeSchema,
-    stderr: z.string(),
-    span: SpanSchema.nullable(),
-    diagnostics: z.array(DiagnosticSchema).optional(),
-  }),
-  z.strictObject({
-    outcome: z.literal("prints"),
-    toolchain: ToolchainSchema,
-    compileStderr: z.string(),
-    stdout: z.string(),
-  }),
-  z.strictObject({
-    outcome: z.literal("panics"),
-    toolchain: ToolchainSchema,
-    compileStderr: z.string(),
-    stdout: z.string(),
-    stderr: z.string(),
-  }),
-  z.strictObject({
-    outcome: z.literal("stopped"),
-    toolchain: ToolchainSchema,
-    compileStderr: z.string(),
-    why: z.enum(["time", "memory", "output", "exit"]),
-    stdout: z.string(),
-    stderr: z.string(),
-  }),
-])
-export type RustcRun = z.infer<typeof RustcRunSchema>
 
 // ── The log ────────────────────────────────────────────────────────────────
 
@@ -531,29 +404,4 @@ export function resolvePrograms(round: Round): Map<string, string> {
     if (resolved.program !== null) programs.set(id, resolved.program)
   }
   return programs
-}
-
-/**
- * Whether the tutor's guess is what rustc did: the same outcome, the same
- * error code, the same stdout (trailing whitespace aside). A run the sandbox
- * stopped matches no guess.
- */
-export function expectMatches(expect: Expect, run: RustcRun): boolean {
-  switch (expect.outcome) {
-    case "compile-error": {
-      return run.outcome === "compile-error" && run.code === expect.code
-    }
-    case "prints": {
-      return (
-        run.outcome === "prints" &&
-        run.stdout.trimEnd() === expect.stdout.trimEnd()
-      )
-    }
-    case "panics": {
-      return run.outcome === "panics"
-    }
-    default: {
-      return assertNever(expect)
-    }
-  }
 }
