@@ -150,34 +150,38 @@ final class ClockOutbox {
         return prefs(context).getLong(SENT_CLOSED_AT + kind, 0L);
     }
 
-    /** The held records home has not taken yet, oldest first. */
+    /** The held records home has neither taken nor refused, oldest first. */
     private static synchronized List<JSONObject> owed(Context context) {
         JSONArray queue = queue(prefs(context));
         List<JSONObject> owed = new ArrayList<>();
         for (int i = 0; i < queue.length(); i++) {
             JSONObject record = recordOf(queue, i);
-            if (record != null && !queue.optJSONObject(i).optBoolean("home")) owed.add(record);
+            JSONObject entry = queue.optJSONObject(i);
+            if (record != null && !entry.optBoolean("home") && !entry.optBoolean("refused")) owed.add(record);
         }
         return owed;
     }
 
-    /** Marks this record as home's, and when its kind last reached home with no page. */
-    private static synchronized void taken(Context context, JSONObject sent) {
+    /**
+     * Marks this record `as` "home", taken, with when its kind last reached
+     * home with no page; or "refused", which native code offers no more: it
+     * stays held for the page, whose own send says what went wrong.
+     */
+    private static synchronized void answered(Context context, JSONObject sent, String as) {
         SharedPreferences prefs = prefs(context);
         JSONArray queue = queue(prefs);
         for (int i = 0; i < queue.length(); i++) {
             JSONObject record = recordOf(queue, i);
             if (record == null || !sent.optString("id").equals(record.optString("id"))) continue;
             try {
-                queue.getJSONObject(i).put("home", true);
+                queue.getJSONObject(i).put(as, true);
             } catch (JSONException never) {
                 // Ignored: it is sent again, and home answers unchanged.
             }
         }
-        prefs.edit()
-            .putString(QUEUE, queue.toString())
-            .putLong(SENT_CLOSED_AT + sent.optString("kind"), System.currentTimeMillis())
-            .commit();
+        SharedPreferences.Editor edit = prefs.edit().putString(QUEUE, queue.toString());
+        if ("home".equals(as)) edit.putLong(SENT_CLOSED_AT + sent.optString("kind"), System.currentTimeMillis());
+        edit.commit();
     }
 
     /** One native send at a time, whoever starts it. */
@@ -248,8 +252,7 @@ final class ClockOutbox {
         ConnectivityManager connectivity = context.getSystemService(ConnectivityManager.class);
         if (connectivity == null) return;
         String records = base.replaceAll("/+$", "") + "/clock/records/";
-        // 200: added or already held as it is. Anything else waits for the
-        // page's own send, which says what went wrong.
+        // Home answers 200 for one added or already held as it is.
         sends(context).run(owed(context), DeviceSignalsPlugin::inFront, turnsEndAt, (record) -> {
             HomeRoutes.Request request = new HomeRoutes.Request();
             request.method = "PUT";
@@ -259,6 +262,6 @@ final class ClockOutbox {
             request.body = record.toString().getBytes(StandardCharsets.UTF_8);
             request.timeoutMs = REQUEST_TIMEOUT_MS;
             return HomeRoutes.route(connectivity, request, endsAt, null).answer;
-        }, (record) -> taken(context, record));
+        }, (record) -> answered(context, record, "home"), (record) -> answered(context, record, "refused"));
     }
 }

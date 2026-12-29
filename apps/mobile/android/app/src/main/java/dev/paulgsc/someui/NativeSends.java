@@ -82,10 +82,19 @@ final class NativeSends {
 
     /**
      * Sends each of `owed`, in order, at its turn, while no page is in front
-     * and before `endsAt` on the clock; tells `taken` each one home took.
-     * Ends at the first home didn't take: `send` answers null for no answer.
+     * and before `endsAt` on the clock; tells `taken` each one home took, and
+     * `refused` each it answered it never will as it is, which the run goes on
+     * past. Any other end is home's or the phone's, not that record's, and
+     * ends the run: `send` answers null for no answer.
      */
-    <T> void run(List<T> owed, BooleanSupplier pageInFront, long endsAt, Function<T, HomeRoutes.Answer> send, Consumer<T> taken) {
+    <T> void run(
+        List<T> owed,
+        BooleanSupplier pageInFront,
+        long endsAt,
+        Function<T, HomeRoutes.Answer> send,
+        Consumer<T> taken,
+        Consumer<T> refused
+    ) {
         for (T each : owed) {
             for (long wait = turnIn(); wait > 0; wait = turnIn()) {
                 if (pageInFront.getAsBoolean() || clock.now() + wait >= endsAt) return;
@@ -102,9 +111,15 @@ final class NativeSends {
             if (answer == null) return;
             long busyFor = busyFor(answer);
             if (busyFor > 0) busy(busyFor);
-            if (answer.status != 200) return;
-            taken.accept(each);
+            if (answer.status == 200) taken.accept(each);
+            else if (isOfTheRecord(answer.status)) refused.accept(each);
+            else return;
         }
+    }
+
+    /** Whether `status` says home won't take this record as it is: malformed, another under its id, or too large. */
+    private static boolean isOfTheRecord(int status) {
+        return status == 400 || status == 409 || status == 413 || status == 422;
     }
 
     /** How long `answer` asks home to be left alone (www's `overloaded` and `homeBusyFor`), or 0. */

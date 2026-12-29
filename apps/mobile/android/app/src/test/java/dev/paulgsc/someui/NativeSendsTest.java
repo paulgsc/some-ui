@@ -17,13 +17,13 @@ import org.junit.Test;
  * - Claim: with a page in front nothing native is sent; with none, one record
  *   goes at a time, EVERY_MS apart across runs and processes, none while home
  *   asked to be left alone, whichever of the page and native code heard it,
- *   and none past the run's time. So with the page's own pace, home's bucket
+ *   none past the run's time, and none held back by one home refuses. So with the page's own pace, home's bucket
  *   of 60 never goes below 11.
  * - Family: how many are owed; a run after another, in this process or a new
  *   one; the phone restarted between them; the page in front, or coming to
  *   the front part way; when in a native run the page opens and spends its
- *   burst; home's answer (taken, 429 or overload with a wait it can or can't
- *   read, another status, none); a busy the page heard; the run's time.
+ *   burst; home's answer (taken, the record refused, 429 or overload with a
+ *   wait it can or can't read, another status, none); a busy the page heard; the run's time.
  * - Proof: here; `home-link/__tests__/busy-elsewhere.test.ts` for the page
  *   keeping what native code heard, and telling what it heard.
  * - Tolerance: one request already out as the page comes to the front. A
@@ -73,8 +73,9 @@ public class NativeSendsTest {
         new NativeSends(phone, phone).run(Collections.nCopies(count, 0), inFront, phone.now + budgetMs, (each) -> {
             sent.add(phone.now);
             return reply;
-        }, taken::add);
-        assertEquals(reply != null && reply.status == 200 ? sent.size() : 0, taken.size());
+        }, taken::add, taken::add);
+        boolean settles = reply != null && (reply.status == 200 || reply.status == 422);
+        assertEquals(settles ? sent.size() : 0, taken.size());
         return sent;
     }
 
@@ -103,7 +104,7 @@ public class NativeSendsTest {
     }
 
     @Test
-    public void endsAtTheFirstHomeDidNotTakeAndKeepsHomesWaitAcrossRuns() {
+    public void endsAtAnAnswerThatIsNotOfTheRecordAndKeepsHomesWaitAcrossRuns() {
         String overload = "{\"error\":{\"code\":\"service_overloaded\"}}";
         Object[][] cases = {
             { answer(429, "7", ""), 7_000L },
@@ -115,6 +116,8 @@ public class NativeSendsTest {
             { answer(503, null, overload), 0L },
             { answer(503, "9", "{}"), 0L },
             { answer(500, "9", ""), 0L },
+            { answer(401, null, ""), 0L },
+            { answer(404, null, ""), 0L },
             { null, 0L },
         };
         for (Object[] each : cases) {
@@ -125,6 +128,24 @@ public class NativeSendsTest {
             assertEquals(held, new NativeSends(phone, phone).busyLeft());
             List<Long> next = run(phone, 1, CLOSED, 700_000L, OK);
             assertEquals(at + Math.max(held, NativeSends.EVERY_MS), (long) next.get(0));
+        }
+    }
+
+    /** One home refuses for good is set aside, still at its turn, so those behind it go. */
+    @Test
+    public void goesOnPastARecordHomeRefuses() {
+        for (int status : new int[] { 400, 409, 413, 422 }) {
+            Phone phone = new Phone();
+            List<String> taken = new ArrayList<>();
+            List<String> refused = new ArrayList<>();
+            List<Long> sent = new ArrayList<>();
+            new NativeSends(phone, phone).run(java.util.Arrays.asList("bad", "a", "b"), CLOSED, phone.now + 60_000L, (each) -> {
+                sent.add(phone.now);
+                return "bad".equals(each) ? answer(status, null, "") : OK;
+            }, taken::add, refused::add);
+            assertEquals(java.util.Arrays.asList("a", "b"), taken);
+            assertEquals(Collections.singletonList("bad"), refused);
+            assertEquals(2 * NativeSends.EVERY_MS, sent.get(2) - sent.get(0));
         }
     }
 
