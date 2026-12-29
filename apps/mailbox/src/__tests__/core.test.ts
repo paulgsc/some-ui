@@ -714,6 +714,22 @@ describe("Quickfire (MB2, #4469)", () => {
     }
   })
 
+  it("nothing archives a key, and the routine can't ask for one back", async () => {
+    const d = deps()
+    expect((await putKey(d, KEY)).status).toBe(201)
+    const sha = createHash("sha256").update(JSON.stringify(KEY)).digest("hex")
+    const at = "/v1/quickfire-key"
+    const answers = [
+      await send(d, "DELETE", `${at}/items/${KEY_AS}`, {
+        headers: { "if-match": `"${sha}"` },
+      }),
+      await send(d, "GET", `${at}/archived`),
+      await send(d, "GET", `${at}/wanted`),
+      await send(d, "PUT", `${at}/wanted/${KEY_AS}`),
+    ]
+    expect(answers.map(({ status }) => status)).toEqual([403, 403, 403, 403])
+  })
+
   it("home reads a set and the essay that tells its answers, and puts neither", async () => {
     const d = deps()
     const essay = JSON.stringify({
@@ -766,6 +782,34 @@ describe("Quickfire (MB2, #4469)", () => {
       { ...SET, cards: [{ ...CARD, level: { right: "B" } }] },
       "a card's level must be text",
     ],
+    [
+      "an answer for a kind",
+      { ...SET, cards: [{ ...CARD, kind: "the right one is A" }] },
+      "a card's kind, subject and level must be words a set knows",
+    ],
+    [
+      "an answer in a card's id",
+      { ...SET, cards: [{ ...CARD, id: "b-is-right" }] },
+      "cards are numbered q1 on, in order",
+    ],
+    [
+      "an answer in a choice's id",
+      {
+        ...SET,
+        cards: [{ ...CARD, choices: [{ id: "A (right)", text: "x" }] }],
+      },
+      "choices are lettered A to F, in order",
+    ],
+    [
+      "an answer for a language",
+      { ...SET, cards: [{ ...CARD, code: { ...CARD.code, language: "A" } }] },
+      "a card's code's language must be rust or typescript",
+    ],
+    [
+      "another topic than its id's",
+      { ...SET, topic: "react" },
+      "topic must be the id's",
+    ],
     ["no cards", { ...SET, cards: [] }, "cards must be a list of at least one"],
     [
       "a topic no set has",
@@ -781,6 +825,86 @@ describe("Quickfire (MB2, #4469)", () => {
     const answer = await putSet(deps(), body)
     expect(answer.status).toBe(422)
     expect(await json(answer)).toEqual({ error })
+  })
+
+  it("takes a set as the routine writes it, and refuses one with a key given twice", async () => {
+    const twice = JSON.stringify(SET).replace(
+      '"choices":',
+      '"choices":[{"id":"B","text":"Neither","right":true}],"choices":'
+    )
+    const answer = await put(deps(), "brief", SET_AS, { body: twice })
+    expect(await json(answer)).toEqual({
+      error: "a Quickfire set is written as JSON.stringify writes it",
+    })
+    const written = `${JSON.stringify(SET, null, 2)}\n`
+    expect((await put(deps(), "brief", SET_AS, { body: written })).status).toBe(
+      201
+    )
+  })
+
+  const PICK = {
+    choice: "B",
+    at: "2027-01-12T18:00:00.000Z",
+    receivedAt: "2027-01-12T18:00:02.000Z",
+  }
+  const RECORD = {
+    set: ID,
+    opens: SET.opens,
+    due: SET.due,
+    closed: true,
+    cards: [
+      {
+        card: "q1",
+        kind: "knowledge",
+        pick: PICK,
+        picks: [PICK],
+        takes: [{ take: "note-1", recordedAt: "2027-01-12T18:01:00.000Z" }],
+      },
+    ],
+  }
+  const INDEX = {
+    schema: "some-ui.routine-index/1",
+    routine: "quickfire",
+    asOf: "2027-01-17T23:59:00.000-08:00",
+    sets: [RECORD],
+  }
+  const putIndex = (body: unknown): Promise<Response> =>
+    put(deps(), "index", "index-quickfire-20270118T090000000Z.json", {
+      token: HOME,
+      body: JSON.stringify(body),
+    })
+
+  it("home puts what was picked and said in each set past its week", async () => {
+    expect((await putIndex(INDEX)).status).toBe(201)
+    expect((await putIndex({ ...INDEX, asOf: null, sets: [] })).status).toBe(
+      201
+    )
+  })
+
+  it.each<[string, unknown, string]>([
+    [
+      "a set still open",
+      [{ ...RECORD, closed: false }],
+      "each set must be past its week",
+    ],
+    ["a set twice", [RECORD, RECORD], "each set is named once"],
+    [
+      "a set by no set's id",
+      [{ ...RECORD, set: "2027-w02" }],
+      "each set's set must be its id, like 2027-w02-rust",
+    ],
+    [
+      "a card with no takes",
+      [{ ...RECORD, cards: [{ ...RECORD.cards[0], takes: null }] }],
+      "each set's cards must be a list, each with its picks and takes",
+    ],
+    [
+      "anything beside a set's record",
+      [{ ...RECORD, title: "x" }],
+      "each set is its set, opens, due, closed and cards, and nothing else",
+    ],
+  ])("refuses an index with %s", async (_, sets, error) => {
+    expect(await json(await putIndex({ ...INDEX, sets }))).toEqual({ error })
   })
 
   it("refuses a key for another set, with no answers, or sent as a set", async () => {
@@ -1554,6 +1678,11 @@ describe("voice transcripts", () => {
     }
   })
 
+  it("takes a Quickfire reason's transcript, named by its set and card (#4472)", async () => {
+    const said = { ...HEARD, of: "quickfire", ref: "2027-w02-rust:q1" }
+    expect((await asHome(deps(), NAME, JSON.stringify(said))).status).toBe(201)
+  })
+
   it("takes only a transcript's own shape", async () => {
     const d = deps()
     const { text: _text, ...untold } = HEARD
@@ -1596,7 +1725,7 @@ describe("voice transcripts", () => {
       [{ ...HEARD, note: "k3v" }, "the name must carry the note's id"],
       [
         { ...HEARD, of: "diary" },
-        "of must be reflection, jobs, scene, studio, rust-round or interview",
+        "of must be reflection, jobs, scene, studio, rust-round, interview or quickfire",
       ],
       [{ ...HEARD, ref: 7 }, "ref must name what the note belongs to"],
       [{ ...HEARD, at: "soon" }, "at must be when the note was recorded"],
@@ -1753,7 +1882,7 @@ describe("home's indexes", () => {
     }
     expect(await refused({ ...JOBS, routine: "topik" })).toEqual({
       error:
-        "routine must be jobs or reflections or call or rust or interview or phones",
+        "routine must be jobs or reflections or call or rust or interview or quickfire or phones",
     })
     expect(await refused(JOBS, "index-topik-20261031T144502118Z.json")).toEqual(
       { error: "the name must carry the body's routine" }
@@ -2492,7 +2621,7 @@ describe("the phones' note, in the index folder (#4345)", () => {
 
   it("home puts it, with no phone paired and nothing recorded, and with every kind home keeps", async () => {
     const kinds =
-      "reflection jobs scene game studio soundbite lens leetype rust-round interview hunch day"
+      "reflection jobs scene game studio soundbite lens leetype rust-round interview hunch day quickfire"
     for (const body of [
       NOTE,
       { ...NOTE, phones: [], recordings: {} },
@@ -5029,7 +5158,7 @@ describe("what home puts (MB7)", () => {
     await refuses(
       silence,
       { ...silence.body, of: "diary" },
-      "of must be reflection, jobs, scene, studio, rust-round or interview"
+      "of must be reflection, jobs, scene, studio, rust-round, interview or quickfire"
     )
     const { verdict: _v, ...unjudged } = silence.body
     await refuses(silence, unjudged, "text must be what home heard")
@@ -5048,7 +5177,15 @@ describe("what home puts (MB7)", () => {
     )
   })
 
-  it.each(["reflection", "jobs", "scene", "studio", "rust-round", "interview"])(
+  it.each([
+    "reflection",
+    "jobs",
+    "scene",
+    "studio",
+    "rust-round",
+    "interview",
+    "quickfire",
+  ])(
     "takes a %s note home heard nothing in, or never heard (C2956)",
     async (of) => {
       for (const kind of ["nothing_said", "failed"]) {

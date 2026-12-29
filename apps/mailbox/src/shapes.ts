@@ -162,6 +162,7 @@ const NOTE_OF: ReadonlySet<unknown> = new Set([
   "studio",
   "rust-round",
   "interview",
+  "quickfire",
 ])
 
 /**
@@ -193,7 +194,7 @@ export function transcriptRefusal(
     return "the name must carry the note's id"
   }
   if (!NOTE_OF.has(body.of))
-    return "of must be reflection, jobs, scene, studio, rust-round or interview"
+    return "of must be reflection, jobs, scene, studio, rust-round, interview or quickfire"
   if (typeof body.ref !== "string" || !NOTE_REF.test(body.ref)) {
     return "ref must name what the note belongs to"
   }

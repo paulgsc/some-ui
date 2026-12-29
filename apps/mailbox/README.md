@@ -340,18 +340,17 @@ role, and it is the owner's call, so it is not built.
   as the Rust essay's is, with `-rN` for a correction.
   `brief` also takes `quickfire-set-YYYY-wNN-<topic>.json` (MB2, paulgsc/some-ui#4469), a
   week's Quickfire cards on one topic (`rust`, `typescript`, `react`, `nextjs` or `decisions`),
-  named for its `id`. It is held to its own keys, each text but the cards, their code and their
-  choices, so a set that carries an answer is refused. And `brief` takes
-  `quickfire-essay-YYYY-wNN.json`, the script of the essay that tells that week's answers, named
-  as the Rust essay's is, with `-rN` for a correction. `quickfire-key` takes
-  `quickfire-key-YYYY-wNN-<topic>.json`, a set's answers, named for its `set`.
+  named for its `id`, and `quickfire-essay-YYYY-wNN.json`, the script of the essay that tells
+  that week's answers, named as the Rust essay's is, with `-rN` for a correction.
+  `quickfire-key` takes `quickfire-key-YYYY-wNN-<topic>.json`, a set's answers, named for its
+  `set`.
   Anything else, an audio file's name included, is `422`.
 - **Content type** `application/json` (parameters such as `charset` are ignored), and the body
   must be UTF-8 JSON with no byte-order mark.
 - **Schema**: the top-level `schema` must be `some-ui.job-digest/1`, `some-ui.job-decisions/1`,
   `some-ui.job-scouts/1`, `some-ui.routine-scene/1`, `some-ui.routine-drama/1`, `some-ui.routine-run/1`,
   `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1`, `some-ui.job-outcome/1` or `some-ui.quickfire-key/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-week/3` for a real step's mock session, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.quickfire-set/1` for a week's Quickfire cards, `some-ui.quickfire-essay/1` for a Quickfire essay's script, `some-ui.job-brief/3` (or the earlier `/2`) for a next step's brief, `some-ui.job-application/1`, `some-ui.job-waiting/1` and `some-ui.job-step/1` for the rest of the family of jobs events read from mail in `outcome`, `some-ui.rust-ask/1` for a Rust Rounds ask and `some-ui.rust-paste/1` for the paste it is
-  about in `prompt`, and `some-ui.rust-answer/1` for the routine's answer to an ask in `brief`). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, an application read from a confirmation, a reply that waits, a list of Drive's takes, a week's `id`, which must be the name's (below), an interview week's question and card ids, and a next step's brief's `outcomeId` (the name's), outcome and top-level keys; the readers validate the full shape.
+  about in `prompt`, and `some-ui.rust-answer/1` for the routine's answer to an ask in `brief`). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, an application read from a confirmation, a reply that waits, a list of Drive's takes, a Quickfire set and its key, a week's `id`, which must be the name's (below), an interview week's question and card ids, and a next step's brief's `outcomeId` (the name's), outcome and top-level keys; the readers validate the full shape.
 - **A scene** is `{"schema":"some-ui.routine-scene/1","answers":"<reflection>","title":"<the
   scene folder's name>","decks":[<read-aloud deck>,<lens deck>]}`, each deck exactly as the
   phone's word set check takes it. **A drama** is `{"schema":"some-ui.routine-drama/1",
@@ -382,7 +381,7 @@ role, and it is the owner's call, so it is not built.
   "text","language","model","heardAt","words","verdict"}`: the note's phone id (the id in its exported file name,
   `<base>_voice-<at>-<id>`, in a Jobs voice entry, and in a drama prompt's `notes` line), what
   it belongs to (`of` is `reflection` with `ref` its session, `jobs` with the pick or scout, `scene` with the drama prompt's
-  stamp, `studio` with a Studio take's `<project>:<shot>:<take>`, or an idea answer's `idea:<idea>:<question>`, or `rust-round` with a Rust Rounds card's `<round>:<card>`, or `<round>:<card>:<note>` on a refine card, naming the earlier note, or `interview` with an interview week's `<week>:<question>`, or `<week>:read:<card>` for a teleprompter read), when it was recorded, what home heard, the language heard (Whisper's code, `en` or
+  stamp, `studio` with a Studio take's `<project>:<shot>:<take>`, or an idea answer's `idea:<idea>:<question>`, or `rust-round` with a Rust Rounds card's `<round>:<card>`, or `<round>:<card>:<note>` on a refine card, naming the earlier note, or `interview` with an interview week's `<week>:<question>`, or `<week>:read:<card>` for a teleprompter read, or `quickfire` with a Quickfire card's `<set>:<card>`), when it was recorded, what home heard, the language heard (Whisper's code, `en` or
   `ko`), the model that heard it, and when; and `words`, each word heard as
   `{"text","startMs","endMs","p","language"}`: its time in milliseconds from the note's start,
   how sure the model was of it, 0 to 1, and the language it was heard in (Whisper's code).
@@ -415,7 +414,7 @@ role, and it is the owner's call, so it is not built.
   copy. Home puts a new one only when something it counts arrives or a moment the index
   carries passes (for the Jobs index, an open pick lapsing): a new day alone moves nothing
   else, so a day with neither puts none. Its `routine` names the routine, as the file's
-  name does: `jobs`, `reflections`, `call`, `rust` or `interview`, or `phones` for the phones' note,
+  name does: `jobs`, `reflections`, `call`, `rust`, `interview` or `quickfire`, or `phones` for the phones' note,
   which no routine reads. The Worker holds every index to its routine's keys and
   no other, a name that carries the body's `routine`, and no audio or Drive link, by the same
   tests as a transcript, each refusal with its reason (`an index carries no audio` or
@@ -525,6 +524,15 @@ role, and it is the owner's call, so it is not built.
   Worker holds it as it holds the Rust Rounds index, with `questions`, `cards`, `unanswered`
   and `unread` lists in place of `tickets` and `pastes`. It carries no text the owner typed, so
   the whole body is scanned for encoded bytes.
+  Quickfire's index is
+  `{"schema":"some-ui.routine-index/1","routine":"quickfire","asOf","sets":[<record>…]}`
+  (paulgsc/some-ui#4472): `sets`, those past their week among the newest home holds, each
+  exactly as `GET /quickfire-sets/:id/record` gives it, with each card's picks and the note ids
+  of what was said on it. The routine joins it with the set's key (`quickfire-key`) to write the
+  week's essay. The Worker holds it to an `asOf` that is an instant or `null`, and a `sets` list
+  whose every set has a `set` id no other in the list has, `closed` true, no key but `set`,
+  `opens`, `due`, `closed` and `cards`, and `cards` that each have `picks` and `takes` lists. It
+  carries no answer, since home holds none.
   The phones' note is
   `{"schema":"some-ui.routine-index/1","routine":"phones","home","phones":[{"phone","build"}],"recordings":{"<kind>":{"held","waiting","refused"}}}`
   (paulgsc/some-ui#4345): `home`, the commit home runs; `phones`, each phone paired with home, by
@@ -538,6 +546,17 @@ role, and it is the owner's call, so it is not built.
   phone's may be `null`), the phones to at most 32, each kind to those home keeps (a new kind
   needs a deploy here first), and each count to a whole number from 0. And since it keeps the
   bytes as sent, it takes them only as `JSON.stringify` writes that body, with no key given twice.
+- **A Quickfire set** is `{"schema":"some-ui.quickfire-set/1","id","topic","by","opens","due","cards"}`,
+  each card its `kind`, `id`, `question`, `choices` and, where it has them, `code`, `subject` and
+  `level` (`packages/ui/interview-week/src/lib/quickfire`). It must never say which choice is
+  right, so the Worker refuses any other key at any depth, a value that isn't text, a kind,
+  subject, level, language or topic it doesn't know, cards not numbered `q1` on, choices not
+  lettered `A` on, no cards, and bytes other than `JSON.stringify` writes for the body (with no
+  indent, or two spaces and a last newline), so no key is given twice. The words of a question, a
+  choice or the code can't be checked for a hint. **A key** is
+  `{"schema":"some-ui.quickfire-key/1","set","answers"}`, those three keys only, with at least one
+  answer; the routine holds the rest. Either is refused for audio or a Drive link, by the
+  transcript's tests.
 - **A written reflection** is `{"schema":"some-ui.reflection/1","reflection","session","at","text"}`:
   the phone's id for it (which the name carries), the session it is about (the phone's id for
   it, as a reflection transcript's `ref` names it), when it was written, and the typed line.
@@ -1060,9 +1079,9 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `some-ui.job-brief/3`'s and `/2`'s, a schema beyond those two, an `outcomeId` the name does not carry or looser than job-desk's
   `EventIdSchema`, an `outcome` beyond `reply`, `screen`, `interview` and `offer`, or an empty
   or missing `cards`), or takes a `job-prep` name again,
-  loosens the `quickfire-set` name or `quickfireSetRefusal` (`quickfire-shapes.ts`: a key beyond
-  the set's, a card's, its code's or a choice's own, anything but text in one that isn't a list
-  or the code, or an id the name does not carry), loosens the `quickfire-key` name or
+  loosens the `quickfire-set` name or `quickfireSetRefusal` (`quickfire-shapes.ts`: a word beyond its closed sets, a card's or choice's id
+  out of order, a key beyond the set's, a card's, its code's or a choice's own, anything but text in one that isn't a list
+  or the code, bytes other than `JSON.stringify`'s, or an id the name does not carry), loosens the `quickfire-key` name or
   `quickfireKeyRefusal`, or adds `quickfire-key` to `ALL`, `RECORDS`, `ASKED`, `HOME_READS` or
   any list of the `home` or `archive` role,
   or removes `kindOf`'s reading of `also`; or removes or bypasses the `kindOf` check or the
@@ -1279,7 +1298,9 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   the `home` or `archive` role, so nothing rings for it or archives it; `brief`'s `also` gains a
   set and an essay's script; and `core.test.ts`' "Quickfire (MB2)" pins that neither of home's
   tokens lists, reads, puts, archives or asks for a key, that home reads a set and an essay, and
-  that a set carrying an answer is refused.
+  that a set carrying an answer is refused. `index` takes one more routine, `quickfire`
+  (`quickfireShape`), `transcript` one more `of`, and the phones' note one more kind of recording,
+  each on the same words: the picks and what was said are what the essay is written from.
 
 **MB3: No token reaches the repo or a log.**
 

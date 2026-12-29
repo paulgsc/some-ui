@@ -4,8 +4,10 @@
  * phone, and its key, which holds the answers and no token of home's may read
  * (`roles.ts`; paulgsc/some-ui#4469, C3028).
  *
- * The set is held to its keys and to text in each, so one that carries an
- * answer never reaches home. `readSet` in `@some-ui/interview-week`, which
+ * The set is held to its keys, to a closed set of words where it has one, to
+ * text elsewhere, and its bytes to exactly
+ * what it says (a key given twice, of which only the last is read, could carry
+ * one), so a set that carries an answer never reaches home. `readSet` in `@some-ui/interview-week`, which
  * this Worker can't import, holds the rest before the routine puts one.
  *
  * - MB2: which of these refusals take the owner's decision to loosen is the
@@ -44,15 +46,28 @@ const TOPICS: ReadonlySet<string> = new Set([
   "decisions",
 ])
 
+const LETTERS = "ABCDEF"
+
 const NO_AUDIO = "a Quickfire file carries no audio"
 const NO_DRIVE = "a Quickfire file carries no Drive link"
 
 /** Whether `id` is a set's: its week, then its topic, like `2027-w02-rust`. */
-function isSetId(id: unknown): id is string {
+export function isSetId(id: unknown): id is string {
   if (typeof id !== "string") return false
   const cut = id.lastIndexOf("-")
   return WEEK_ID.test(id.slice(0, cut)) && TOPICS.has(id.slice(cut + 1))
 }
+
+const SUBJECTS: ReadonlySet<string> = new Set(
+  [...TOPICS].filter((topic) => topic !== "decisions")
+)
+const KINDS: ReadonlySet<string> = new Set(["knowledge", "decision"])
+const LEVELS: ReadonlySet<string> = new Set(["everyday", "sometimes", "seldom"])
+const LANGUAGES: ReadonlySet<string> = new Set(["rust", "typescript"])
+
+/** Whether `value` is one of `words`, or left out. */
+const isWord = (value: unknown, words: ReadonlySet<string>): boolean =>
+  value === undefined || (typeof value === "string" && words.has(value))
 
 /** Why `value` isn't `what`: text under `keys` alone, but for those in `nested`. */
 function textsRefusal(
@@ -71,17 +86,32 @@ function textsRefusal(
   return null
 }
 
-function cardRefusal(card: unknown): string | null {
+function cardRefusal(card: unknown, index: number): string | null {
   const refused = textsRefusal(card, CARD_KEYS, "card", ["code", "choices"])
   if (refused !== null || !isRecord(card)) return refused
+  if (card.id !== `q${index + 1}`) return "cards are numbered q1 on, in order"
+  if (
+    card.kind === undefined ||
+    !isWord(card.kind, KINDS) ||
+    !isWord(card.subject, SUBJECTS) ||
+    !isWord(card.level, LEVELS)
+  ) {
+    return "a card's kind, subject and level must be words a set knows"
+  }
   if (card.code !== undefined) {
     const code = textsRefusal(card.code, CODE_KEYS, "card's code")
     if (code !== null) return code
+    if (!isRecord(card.code) || !isWord(card.code.language, LANGUAGES)) {
+      return "a card's code's language must be rust or typescript"
+    }
   }
   if (!Array.isArray(card.choices)) return "a card's choices must be a list"
-  for (const choice of card.choices) {
+  for (const [at, choice] of card.choices.entries()) {
     const why = textsRefusal(choice, CHOICE_KEYS, "choice")
     if (why !== null) return why
+    if (!isRecord(choice) || choice.id !== LETTERS[at]) {
+      return "choices are lettered A to F, in order"
+    }
   }
   return null
 }
@@ -101,6 +131,12 @@ export function quickfireSetRefusal(
     "Quickfire set"
   )
   if (shape !== null) return shape
+  if (
+    text !== JSON.stringify(body) &&
+    text !== `${JSON.stringify(body, null, 2)}\n`
+  ) {
+    return "a Quickfire set is written as JSON.stringify writes it"
+  }
   if (!isSetId(body.id)) {
     return "id must be the set's week and topic, like 2027-w02-rust"
   }
@@ -109,11 +145,14 @@ export function quickfireSetRefusal(
   }
   const texts = textsRefusal(body, SET_KEYS, "Quickfire set", ["cards"])
   if (texts !== null) return texts
+  if (!body.id.endsWith(`-${String(body.topic)}`)) {
+    return "topic must be the id's"
+  }
   if (!Array.isArray(body.cards) || body.cards.length === 0) {
     return "cards must be a list of at least one"
   }
-  for (const card of body.cards) {
-    const why = cardRefusal(card)
+  for (const [index, card] of body.cards.entries()) {
+    const why = cardRefusal(card, index)
     if (why !== null) return why
   }
   return null

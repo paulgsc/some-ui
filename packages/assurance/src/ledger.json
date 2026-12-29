@@ -285,7 +285,7 @@
           "claim": "What the routines leave grows by a stated model, and home keeps every file.",
           "requirement": "The mailbox keeps a file's bytes only until home holds it and it has been live 30 days; home keeps a row per file put, per file handed over and per Jobs event, for good; the bytes this adds per file and per day are stated from measurement.",
           "verdict": "unproven",
-          "conclusion": "Each file the routines put is kept on home for good and leaves the mailbox once home holds it; how many bytes a day that adds has not been measured yet.",
+          "conclusion": "Each file the routines put is kept on home for good and leaves the mailbox once home holds it; how many bytes a day that adds has not been measured yet. A Quickfire key is an exception: home may not read one, so its few kilobytes stay in the mailbox (some-ui C3028).",
           "evidence": [
             {
               "class": "structural",
