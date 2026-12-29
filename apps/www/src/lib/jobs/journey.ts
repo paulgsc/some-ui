@@ -48,7 +48,7 @@ import type { Journey } from "@/lib/journey"
 import { journey, mostUrgent } from "@/lib/journey"
 
 import type { Outgoing } from "./files"
-import { isFile, isRefusedFile } from "./files"
+import { holdsFilesBack, isFile, isRefusedFile } from "./files"
 import type { JobEvent, JobsState, ShareKind } from "./model"
 import { DIGESTS_KEPT, fromMail } from "./model"
 import { coveredBy, daysSaid } from "./sent"
@@ -382,9 +382,7 @@ function outgoingJourney(ctx: JourneyContext, kind: ShareKind): Journey | null {
   if (isRefusedFile(ctx.state, file)) {
     return journey("home-refused")
   }
-  // The exchange files nothing for a record that never had all home's (JR1).
-  const { recordRead, recordLacks } = ctx.state.home
-  if (!recordRead && recordLacks > 0) return journey("held-back")
+  if (holdsFilesBack(ctx.state)) return journey("held-back")
   return journey("on-phone")
 }
 
@@ -403,6 +401,8 @@ export function eventJourney(
       return journey("read", { via, runDay: fate.day })
     }
     case "missed": {
+      // The next file would take it again, and none goes yet.
+      if (holdsFilesBack(ctx.state)) return journey("held-back")
       const since = fate.leg.arrival?.at ?? null
       return journey("missed-run", { since, runDay: fate.day })
     }

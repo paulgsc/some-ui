@@ -1046,15 +1046,17 @@ export function step(state: JobsState, action: JobsAction): JobsState {
       // So does a share a later read brings (TP1, #4048): it is another
       // phone's, counting events by their place in that phone's log. Home's
       // copy on the first read keeps its shares, which bound what the next
-      // file restates.
+      // file restates, but not when it leaves an event out: places are then
+      // off, and a share would cover what it never carried.
       const unvouched =
         lacking.length === 0
           ? state.home.unvouched
           : [
               ...state.home.unvouched,
-              ...(action.whole ? state.log : lacking).flatMap((e) =>
-                e.type === "shared" ? [e.id] : []
-              ),
+              ...[
+                ...(action.whole ? state.log : []),
+                ...(action.whole && action.lacks === 0 ? [] : lacking),
+              ].flatMap((e) => (e.type === "shared" ? [e.id] : [])),
             ]
       if (lacking.length === 0) {
         return recordRead === state.home.recordRead &&

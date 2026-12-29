@@ -16,7 +16,8 @@
  *   share the record made before the read no longer covers by place what it
  *   carried: it vouches for nothing (`home.unvouched`), and the next file
  *   restates what came back and what the record holds since home's own last
- *   share. Restating is never loss: a decisions file may repeat what an
+ *   share, or since the start where that read left something out, since
+ *   that share's places are then off. Restating is never loss: a decisions file may repeat what an
  *   earlier one said, and the same event id is the same answer. Every
  *   later exchange reads the whole copy too, and lays what the log lacks
  *   after it (TP1, #4048): another phone on the same home records there as
@@ -25,8 +26,8 @@
  *   read brings counts as sent by this record (`home.received`).
  *   A read that leaves out an event the record doesn't have, one home
  *   couldn't read (`unread`, beside the events) or this build can't, is not
- *   home's whole copy: until one is, the record files nothing and says it is
- *   incomplete (`home.recordLacks`).
+ *   home's whole copy: until the first that is, the record files nothing
+ *   and says it is incomplete (`home.recordLacks`).
  * - Family: the log at that exchange (empty; events recorded since the
  *   record began; a record set aside as unreadable and begun again; a
  *   record kept before JR1) × whether home's copy holds anything it lacks

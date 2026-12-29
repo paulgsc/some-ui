@@ -731,6 +731,47 @@ describe("exchangeJobs", () => {
       }
     })
 
+    it("vouches for no share of home's while an event it counted is missing", async () => {
+      const k = keeping(EMPTY)
+      const share: ReadonlyArray<JobEvent> = [
+        {
+          id: "h-share",
+          at: e3.at,
+          type: "shared",
+          kind: "decisions",
+          day: "2026-10-18",
+          file: "decisions-2026-10-18.json",
+          through: 3,
+          voice: [],
+        },
+        { id: "h-arrived", at: e3.at, type: "arrived", shareId: "h-share" },
+      ]
+      await exchangeJobs(k, home(leaving([e1, ...share], ["e2", "e3"])).send)
+      expect(k.current.home.unvouched).toEqual(["h-share"])
+      expect(deliveredThrough(k.current, "decisions")).toBe(0)
+      // Even once home no longer names what it couldn't read.
+      await exchangeJobs(k, home(leaving([e1, ...share], [])).send)
+      expect(k.current.home.recordRead).toBe(true)
+      expect(deliveredThrough(k.current, "decisions")).toBe(0)
+    })
+
+    it("counts no file as waiting to go while none would", () => {
+      const having = (recordLacks: number): number =>
+        filesCounts(
+          {
+            ...withLog,
+            home: {
+              ...withLog.home,
+              recordRead: false,
+              recordLacks,
+              held: ["e1", "e2", "e3"],
+            },
+          },
+          [file].filter(isFile)
+        ).waiting
+      expect([having(1), having(0)]).toEqual([0, 1])
+    })
+
     it("files once a later read leaves nothing out, with what came first kept", async () => {
       const k = keeping(EMPTY, (_state, kind) =>
         kind === "decisions" ? file : null
