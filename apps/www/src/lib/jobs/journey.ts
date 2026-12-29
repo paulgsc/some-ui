@@ -382,6 +382,9 @@ function outgoingJourney(ctx: JourneyContext, kind: ShareKind): Journey | null {
   if (isRefusedFile(ctx.state, file)) {
     return journey("home-refused")
   }
+  // The exchange files nothing for a record that never had all home's (JR1).
+  const { recordRead, recordLacks } = ctx.state.home
+  if (!recordRead && recordLacks > 0) return journey("held-back")
   return journey("on-phone")
 }
 

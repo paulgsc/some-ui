@@ -682,6 +682,13 @@ describe("exchangeJobs", () => {
       ["both", EMPTY, [e1, odd], ["e2", "e3"], { ...none, lacks: 3 }],
       ["only what the record has", again, [e1], ["e2", "e3"], all],
       [
+        "what this build can't, though the record has it",
+        withLog,
+        [e1, e2, { ...odd, id: "e3" }],
+        [],
+        { ...all, whole: false },
+      ],
+      [
         "one it lacks beside those it has",
         again,
         [e1],
@@ -707,6 +714,23 @@ describe("exchangeJobs", () => {
       expect(await run(start, events, unread)).toEqual(ends)
     })
 
+    it("still files nothing when the next read leaves the same one out", async () => {
+      const k = keeping(EMPTY, (_state, kind) =>
+        kind === "decisions" ? file : null
+      )
+      for (let i = 0; i < 2; i += 1) {
+        const h = home(leaving([e1, e3], ["e2"]))
+        await exchangeJobs(k, h.send)
+        expect(h.calls.some((c) => c.path.startsWith("/jobs/files"))).toBe(
+          false
+        )
+        expect(k.current.home).toMatchObject({
+          recordRead: false,
+          recordLacks: 1,
+        })
+      }
+    })
+
     it("files once a later read leaves nothing out, with what came first kept", async () => {
       const k = keeping(EMPTY, (_state, kind) =>
         kind === "decisions" ? file : null
@@ -728,12 +752,18 @@ describe("exchangeJobs", () => {
 
   it("keeps whether home's copy was read, and reads it once on a record kept before (JR1)", () => {
     const storage = inMemoryStorage()
-    const read = { ...withLog, home: { ...withLog.home, recordRead: true } }
+    const read = {
+      ...withLog,
+      home: { ...withLog.home, recordRead: true, recordLacks: 2 },
+    }
     expect(writeStored(storage, read)).toBe(true)
     const kept = openStored(storage)
-    expect(kept.kind === "kept" && kept.state.home.recordRead).toBe(true)
+    expect(kept.kind === "kept" && kept.state.home).toMatchObject({
+      recordRead: true,
+      recordLacks: 2,
+    })
     // A record kept before JR1 has no such note: it reads home's copy once.
-    const { recordRead: _gone, ...before } = read.home
+    const { recordRead: _read, recordLacks: _lacks, ...before } = read.home
     storage.setItem(
       STORAGE_KEY,
       JSON.stringify({
@@ -742,7 +772,10 @@ describe("exchangeJobs", () => {
       })
     )
     const old = openStored(storage)
-    expect(old.kind === "kept" && old.state.home.recordRead).toBe(false)
+    expect(old.kind === "kept" && old.state.home).toMatchObject({
+      recordRead: false,
+      recordLacks: 0,
+    })
   })
 
   it("gives a reset phone its decisions back even after it recorded one, before it files anything (#3830)", async () => {

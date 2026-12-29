@@ -109,7 +109,7 @@ describe("Record's application cards", () => {
     await showRecord([])
     const { phoneJobs } = await import("@/lib/jobs")
     const LACKS = /what you see here is incomplete/
-    const WAITS = /goes to the morning run once it can/
+    const WAITS = /goes to the morning run once it can be read/
     act(() => {
       phoneJobs().keeping.merged([], true, 2)
     })

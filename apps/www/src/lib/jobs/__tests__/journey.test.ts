@@ -163,6 +163,18 @@ describe("JB2: a file waiting to leave the phone", () => {
     })
   })
 
+  it("waits while the record never had all of home's, and not once it has (JR1)", () => {
+    const state = record(opened, taken())
+    const having = (recordRead: boolean, recordLacks: number): JobsState => ({
+      ...state,
+      home: { ...state.home, recordRead, recordLacks },
+    })
+    expect(idOf(having(false, 2))).toBe("held-back")
+    expect(idOf(having(false, 2), UNPAIRED)).toBe("unpaired")
+    expect(idOf(having(false, 0))).toBe("on-phone")
+    expect(idOf(having(true, 2))).toBe("on-phone")
+  })
+
   it("says nothing of a file waiting while the pairing is still being read", () => {
     const state = record(opened, taken())
     expect(kindJourney(context(state, READING), "decisions")).toBeNull()

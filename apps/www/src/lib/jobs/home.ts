@@ -48,16 +48,20 @@
  *   read is of the whole record (TP1), so an event passed over is taken in
  *   at the first exchange that can read it. A record that had read the whole
  *   copy once files on while a later read leaves one out: it has all it
- *   recorded itself, and another phone's are that phone's to file; a field of a known
- *   kind this build doesn't know is not kept in this log (home keeps it).
+ *   recorded itself, and another phone's are that phone's to file. So does
+ *   one an earlier build noted as read whole though it had passed an event
+ *   over: which it was isn't known now, and its files went before too. A
+ *   field of a known kind this build doesn't know is not kept in this log
+ *   (home keeps it).
  * - Proof: `__tests__/home.test.ts`: an empty phone, a reset phone with an
  *   event of its own (home's copy first), a reset phone with a share filed
  *   (the next file owes home's events and its own), the note kept and read
  *   once on a record kept before; and "TP1: two phones on one home", in
  *   every order of the other phone's record and exchange, its share
  *   crossing over, and a reset phone; and
- *   "JR1: a read that leaves something out", over what was left out, by whom,
- *   and whether the record has it.
+ *   "JR1: a read that leaves something out", over what was left out, by home
+ *   or by this build, whether the record has it, and one partial read after
+ *   another.
  *
  * In order:
  *
@@ -384,7 +388,8 @@ async function readRecord(
       return { kind: "failed", why: "this phone couldn't keep home's record" }
     }
   }
-  // Not while home holds one neither can read: it may say more.
+  // Not while this build passed one over, even one the log has: home's copy
+  // of it may say more.
   if (lacks === 0 && passed.length === 0) keeping.recordWhole()
   return null
 }
