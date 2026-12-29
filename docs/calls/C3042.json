@@ -1,0 +1,24 @@
+{
+  "id": "C3042",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/jobs/voice-forms.ts",
+    "apps/www/src/lib/jobs/model.ts",
+    "apps/www/src/lib/jobs/runtime.ts"
+  ],
+  "chose": "A Jobs voice note no form was recorded with goes home under its pick, and then leaves the phone, once two things hold: its pick is no longer open (it lapsed, or was passed, archived or debriefed), and the note itself is as old as a pick gets before it lapses (3 days). Notes in the draft go as well as those recorded again or set aside. The typed part of the draft stays. The scout form never counts as given up on, since the next scout uses it.",
+  "options": [
+    "file a note once its pick closed and it waited 3 days itself",
+    "file it the moment its pick lapses or is archived",
+    "show the room these notes take on the Jobs screen",
+    "leave them on the phone"
+  ],
+  "gray": "The coordinator chose on 2026-12-20 to file them under the pick (#2443), and left open when. A lapsed pick can still be sent or passed, so filing at the lapse could take a note out of a form it was said in a minute ago.",
+  "undo": "Remove the forms-given-up action and its two callers; the notes already filed stay home's.",
+  "refs": [
+    "#2443",
+    "#2444",
+    "#2182"
+  ]
+}

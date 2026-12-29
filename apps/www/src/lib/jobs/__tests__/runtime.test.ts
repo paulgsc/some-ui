@@ -13,7 +13,12 @@ import { NO_NOTICE } from "@/lib/jobs/notice"
 import type { NoticeAsked, NoticePort } from "@/lib/jobs/runtime"
 import { createJobsRuntime } from "@/lib/jobs/runtime"
 import { openStored, STORAGE_KEY, writeStored } from "@/lib/jobs/stored"
-import { draftVoice, formTakes, SCOUT_OWNER } from "@/lib/jobs/voice-forms"
+import {
+  draftVoice,
+  formTakes,
+  pickOwner,
+  SCOUT_OWNER,
+} from "@/lib/jobs/voice-forms"
 
 import { digest, ports, run } from "./fixture"
 
@@ -22,6 +27,9 @@ const blob = (text: string): Blob =>
 
 const settle = (): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, 0))
+
+/** What home is told a note of the pick given up on below belongs to. */
+const REFS = ["2026-10-18:acme-swe"]
 
 describe("createJobsRuntime", () => {
   it("opens a picked digest, and a later pick wins over one still being read", async () => {
@@ -791,6 +799,39 @@ describe("createJobsRuntime", () => {
         ["a", true, !killed],
         ["b", true, !killed],
       ])
+    }
+  )
+
+  it.each(["a start", "home's answer"])(
+    "files the notes of a form given up on at %s, and again when it was killed before that was saved (#2443)",
+    async (when) => {
+      let now = new Date("2026-10-18T17:00:00Z")
+      const p = ports({ now: () => now })
+      const owner = pickOwner("2026-10-18", "acme-swe", "pass")
+      await p.audio.put("a", new Blob(["a"]), {
+        item: { ...note("a", owner), at: now.toISOString() },
+        supersedes: null,
+      })
+      const open = async (): Promise<ReturnType<typeof createJobsRuntime>> => {
+        const runtime = createJobsRuntime(p)
+        runtime.sweep()
+        await settle()
+        return runtime
+      }
+      const filed = (runtime: ReturnType<typeof createJobsRuntime>): unknown =>
+        runtime.getSnapshot().state.voice.map((each) => each.filed?.ref)
+      const first = await open()
+      expect(filed(first)).toEqual([undefined])
+      const saved = p.storage.getItem(STORAGE_KEY) ?? ""
+      now = new Date("2026-10-21T17:00:00Z")
+      if (when === "a start") expect(filed(await open())).toEqual(REFS)
+      else {
+        first.keeping.fetched([], undefined)
+        expect(filed(first)).toEqual(REFS)
+      }
+      await settle()
+      p.storage.setItem(STORAGE_KEY, saved)
+      expect(filed(await open())).toEqual(REFS)
     }
   )
 

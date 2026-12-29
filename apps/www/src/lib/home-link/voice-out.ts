@@ -7,8 +7,9 @@
  * - a reflection said aloud (`lib/reflection-voice`), recorded again or set
  *   aside or not (MIC5): `reflection`, its session, when it was said;
  * - a Jobs voice note (`lib/jobs`), once an event names it, or once the
- *   event that records its form files it out of the draft (#2443): `jobs`,
- *   the pick (`<day>:<pick>`) or scout, when that event was made;
+ *   event that records its form files it out of the draft, or its form is
+ *   given up on (#2443): `jobs`, the pick (`<day>:<pick>`) or scout, when
+ *   that event was made, or it was filed;
  * - the drama's next scene said aloud (`lib/scene-voice`), once it is kept,
  *   asked for or not, set aside or not (HF2, #2177; MIC5): `scene`,
  *   `next-scene` (an ask names it by its id), when it was kept;
@@ -163,8 +164,9 @@ export function jobsNotes(state: JobsState): Array<VoiceOut> {
       notes.set(id, { id, of: "jobs", ref, at: event.at, contentType })
     }
   }
-  // A form's notes out of its draft (recorded again or set aside) go home
-  // with the event that recorded the form, which names none of them (#2443).
+  // Notes no event names go home once filed (#2443): a form's out of its
+  // draft (recorded again or set aside) with the event that recorded it, and
+  // all of a form given up on.
   for (const note of state.voice) {
     if (note.filed === undefined || notes.has(note.id)) continue
     notes.set(note.id, {

@@ -7,7 +7,7 @@
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { assertNever } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
-import { parseDigest } from "@some-ui/job-desk"
+import { pacificDay, parseDigest } from "@some-ui/job-desk"
 import {
   SOUNDBITE_MAX_MS,
   SOUNDBITE_MIN_MS,
@@ -524,6 +524,23 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
     return true
   }
 
+  /**
+   * Files the notes of forms given up on (#2443): at each start, once the
+   * shelf's notes are in, and each time home answers, so an app left open
+   * for days does it too. Bookkeeping nobody asked for: quiet.
+   */
+  function fileGivenUp(): void {
+    const now = ports.now()
+    commit(
+      {
+        type: "forms-given-up",
+        today: pacificDay(now),
+        at: now.toISOString(),
+      },
+      true
+    )
+  }
+
   const start = shelfStart(() => {
     const named = (): Array<string> => state.voice.map((n) => n.id)
     return audio
@@ -548,6 +565,8 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
             // Filed by an event the record was killed before it was saved
             // with, it isn't: its form is recorded again. One from a record
             // moved aside was, though that event isn't in this one's log.
+            // One of a form given up on names no event: this start files it
+            // again (`fileGivenUp`).
             const isFiled =
               entry.aside === true ||
               state.log.some(({ at }) => at === filed?.at)
@@ -572,6 +591,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
           over.set(item.id, supersedes)
           showSaid({ type: "voice-as-noted", note: item })
         }
+        fileGivenUp()
         return true
       })
       .catch((error: unknown) => {
@@ -604,6 +624,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         // Only that home answered, and what its runs did, copies of home's
         // that nobody asked for: quiet.
         commit(action, step(state, action).digests === state.digests)
+        fileGivenUp()
       },
       // Copies of home's that nobody asked for: quiet.
       briefsFetched(files, after, unread): void {

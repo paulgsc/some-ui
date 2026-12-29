@@ -29,7 +29,12 @@ import {
   timedMinutes,
 } from "@/lib/jobs/standing"
 import { EventSchema } from "@/lib/jobs/stored"
-import { draftVoice, formTakes, pickOwner } from "@/lib/jobs/voice-forms"
+import {
+  draftVoice,
+  formTakes,
+  pickOwner,
+  SCOUT_OWNER,
+} from "@/lib/jobs/voice-forms"
 
 import { digest, OPENED_AT, run } from "./fixture"
 
@@ -372,6 +377,107 @@ describe("step", () => {
       at: expect.any(String),
     })
     expect(state.voice.find((v) => v.id === "v2")?.filed).toBeUndefined()
+  })
+})
+
+describe("the notes of a form given up on (#2443)", () => {
+  const owner = pickOwner(DAY, SW.id, "fit")
+  const said = (id: string, at?: string, of = owner): VoiceNote => ({
+    id,
+    mimeType: "audio/webm",
+    durationMs: 2000,
+    owner: of,
+    ...(at === undefined ? {} : { at }),
+  })
+  const EARLY = "2026-10-18T17:00:00Z"
+  const keep = (state: JobsState, ...notes: Array<VoiceNote>): JobsState =>
+    notes.reduce(
+      (next, note) => step(next, { type: "voice-kept", note }),
+      state
+    )
+  const giveUp = (state: JobsState, today: string): JobsState =>
+    step(state, {
+      type: "forms-given-up",
+      today,
+      at: `${today}T18:00:00.000Z`,
+    })
+  const filed = (state: JobsState): Array<string> =>
+    state.voice.flatMap((note) => (note.filed === undefined ? [] : [note.id]))
+
+  /** Each way a pick stands, and whether its unrecorded notes go. */
+  const stands: Record<
+    ReturnType<typeof standingOf>["kind"],
+    { steps: ReadonlyArray<Draft>; goes: boolean }
+  > = {
+    open: { steps: [{ type: "taken", ...ref() }], goes: false },
+    lapsed: { steps: [], goes: true },
+    passed: {
+      steps: [{ type: "passed", ...ref(), reasons: [], note: "", voice: [] }],
+      goes: true,
+    },
+    archived: { steps: [{ type: "archived", ...ref() }], goes: true },
+    done: {
+      steps: [
+        { type: "taken", ...ref() },
+        { type: "apply-opened", ...ref() },
+        {
+          type: "debrief",
+          ...ref(),
+          result: "submitted",
+          minutes: 1,
+          friction: null,
+          chips: [],
+          what: "",
+          voice: [],
+        },
+      ],
+      goes: true,
+    },
+  }
+
+  it.each(Object.entries(stands))(
+    "go home under the pick once it is %s and they have waited, in the draft or out of it",
+    (kind, { steps, goes }) => {
+      let state = steps.reduce(record, opened)
+      state = keep(state, said("draft", EARLY), said("aside", EARLY))
+      state = step(state, {
+        type: "voice-set-aside",
+        id: "aside",
+        at: EARLY,
+      })
+      expect(standingOf(state, DAY, SW.id, "2026-10-21").kind).toBe(kind)
+      const after = giveUp(state, "2026-10-21")
+      expect(filed(after)).toEqual(goes ? ["draft", "aside"] : [])
+      expect(formTakes(after, owner)).toHaveLength(goes ? 0 : 2)
+      if (!goes) return
+      expect(after.voice[0]?.filed).toEqual({
+        ref: `${DAY}:${SW.id}`,
+        at: "2026-10-21T18:00:00.000Z",
+      })
+      // Once is all: another day finds nothing to do.
+      expect(giveUp(after, "2026-10-29")).toBe(after)
+    }
+  )
+
+  it("leaves one said lately, one an event names and the scout's, and takes one kept before the phone noted when", () => {
+    let state = keep(
+      opened,
+      said("old"),
+      said("late", "2026-10-20T17:00:00Z"),
+      said("named", EARLY),
+      said("scout", EARLY, SCOUT_OWNER)
+    )
+    state = record(state, {
+      type: "passed",
+      ...ref(),
+      reasons: [],
+      note: "",
+      voice: ["named"],
+    })
+    // Passed, but none has waited long enough yet.
+    expect(giveUp(state, "2026-10-20")).toBe(state)
+    expect(filed(giveUp(state, "2026-10-21"))).toEqual(["old"])
+    expect(filed(giveUp(state, "2026-10-23"))).toEqual(["old", "late"])
   })
 })
 
