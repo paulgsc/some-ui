@@ -120,9 +120,9 @@ const stores: ReadonlyArray<KeptStore> = [
     open: (storage): KeptHandle => {
       const store = quickfireStore(storage)
       return {
-        write: (): unknown => {
+        write: (): void => {
           store.begin({ pick: "p2", choice: "B" })
-          return store.tie("t2")
+          store.tie("t2")
         },
         read: (): unknown => store.said(),
       }
