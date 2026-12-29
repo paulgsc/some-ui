@@ -3,8 +3,9 @@
  * C3027), and the cards as the routine writes them. The routine writes each
  * card whole; `offer` splits it in two files: the set the phone gets
  * (`./set`), its cards numbered and its choices shuffled, and this key,
- * which only the routine reads, and tells in the week's essay after it
- * closes. Nothing the package exports may import this
+ * which only the routine reads while the week runs, and tells in the week's
+ * essay after it closes; home archives it only then, once #4472
+ * lands (C3031). Nothing the package exports may import this
  * module or the sample cards (`__tests__/apart.test.ts`), so no build of the
  * app holds a key.
  *
@@ -44,6 +45,7 @@ import {
   IdSchema,
   TextSchema,
 } from "@interview-week/lib/week"
+import { QUIZ_MOST } from "@some-ui/burn-ins/contract"
 import {
   fnv1a,
   FULL_COMMIT,
@@ -91,15 +93,15 @@ const PROOFS: Record<
 /**
  * How a card reads at a glance, in seconds (the owner's "quick fire"). Policy
  * (C771), held where cards are written, so moving it refuses no set a phone
- * already has. The width is the phone's 40 columns, which
+ * already has. The numbers are what the essay's card draws (`QUIZ_MOST`). The width is the phone's 40 columns, which
  * Rust Rounds' programs fit too (`LINE_WIDTH_CAP` in its `lib/lint`; its
  * `lib/sample-week`).
  */
 const SHORT = {
-  question: 140,
-  choice: 80,
-  codeLines: 12,
-  codeColumns: 40,
+  question: QUIZ_MOST.title,
+  choice: QUIZ_MOST.choice,
+  codeLines: QUIZ_MOST.codeLines,
+  codeColumns: QUIZ_MOST.codeColumns,
 } as const
 
 /**
@@ -160,10 +162,12 @@ const writtenFields = {
   code: CodeSchema.refine(({ text }) => {
     const lines = text.split("\n")
     return (
+      // What the essay's card can draw (`@some-ui/burn-ins`' monospace).
+      /^[\n\x20-\x7e]*$/.test(text) &&
       lines.length <= SHORT.codeLines &&
       lines.every((line) => line.length <= SHORT.codeColumns)
     )
-  }, `a card's code is at most ${SHORT.codeLines} lines of ${SHORT.codeColumns} characters`).optional(),
+  }, `a card's code is at most ${SHORT.codeLines} lines of ${SHORT.codeColumns} plain characters`).optional(),
   /** Each choice with whether it is right and why it is right or wrong; exactly one is. */
   choices: z
     .array(

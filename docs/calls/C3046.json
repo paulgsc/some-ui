@@ -1,0 +1,21 @@
+{
+  "id": "C3046",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/essay.ts",
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/owed.ts"
+  ],
+  "chose": "One essay a week, for every language's set together, not one a set. The owner said the cards become \"its own video essay\" at the week's end, and each upload is work by their own hand. Each language is a chapter, so one can be rewatched alone. It is written once every set of the week has closed, since it tells the answers.",
+  "options": [
+    "one essay a week, a chapter a language (chosen)",
+    "one essay a set; rejected: up to four uploads a week, each by hand, that the owner didn't ask for",
+    "one essay a week with a chapter a card; rejected: a language could not be found or rewatched as one"
+  ],
+  "gray": "The owner spoke of the week's cards before there were sets by language.",
+  "undo": "Record a call that moves this one, and give `essayOwed` one set at a time.",
+  "refs": [
+    "#4469",
+    "#4473"
+  ]
+}

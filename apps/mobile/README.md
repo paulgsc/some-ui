@@ -1003,8 +1003,9 @@ phone paired to the same home reads the stops and the answers back
 session was cut short there, and what came up, which is picked on the phone
 that stopped (C3014); and the one-tap answers show as home last had them,
 with what this phone hasn't sent yet over them, where a tap here changes them on both. The counts stay with the phone that
-made them, since no screen shows them. They also leave in what the person shares (both shares in
-`lib/agent-export` carry the ones on this phone) and, as WebView storage, in
+made them, since no screen shows them. They also leave in what the person shares (`lib/agent-export`
+carries this phone's, and beside them what home gives it as the export is made,
+counts included: C3016) and, as WebView storage, in
 Android's backup ("What the phone keeps", PD3).
 
 ## aph: my figure, their figure, and the goal
@@ -1126,7 +1127,9 @@ note saying what an agent should
 use them for: shaping the next lesson, and finding where the app gets in the
 way) plus each soundbite's and voice reflection's audio to the app's cache,
 then opens Android's share sheet, where the person picks where they go
-(Drive, say). The export is a copy: nothing it carried leaves the phone
+(Drive, say). On a paired phone it reads what home holds of these
+sessions' reflections, stops, answers and counts first, and says in the file, and on the page, where home
+didn't give them. The export is a copy: nothing it carried leaves the phone
 for it (LG1, HF1 #2176).
 `apps/www/src/lib/agent-export`. A WebView cannot download a blob, so this
 goes through `@capacitor/filesystem` and `@capacitor/share`: neither adds a

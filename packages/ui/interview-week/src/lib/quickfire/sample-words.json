@@ -1,0 +1,142 @@
+{
+  "week": "2027-w02",
+  "opening": "This week, Rust asks who owns a value and for how long, and TypeScript asks when a callback is waited for, and what a type keeps.",
+  "sets": [
+    {
+      "set": "2027-w02-rust",
+      "cards": [
+        {
+          "card": "q1",
+          "ask": "An array is given a second name, and so is a vec, and then all four names are printed. Which print does the compiler refuse?",
+          "choices": [
+            {
+              "id": "A",
+              "said": "both",
+              "why": "The array is copied, not moved, so both of its names are still good.",
+              "note": "The array is copied, so only the Vec is moved"
+            },
+            {
+              "id": "B",
+              "said": "neither",
+              "why": "The vec did move, and printing its old name borrows a value that is gone.",
+              "note": "Printing v borrows a value that has moved"
+            },
+            {
+              "id": "C",
+              "said": "only the second, of v and w",
+              "why": "A vec owns memory on the heap, so it isn't Copy. Giving it a new name moves it, and the old name can't be used again.",
+              "note": "A Vec isn't Copy, so w = v moves it"
+            },
+            {
+              "id": "D",
+              "said": "only the first, of a and b",
+              "why": "An array of whole numbers is Copy, because what it holds is Copy. So b is a copy, and a can still be used.",
+              "note": "An array of Copy values is Copy too"
+            }
+          ],
+          "proof": "The Rust compiler refused that one line, as a borrow of a moved value, and no other."
+        },
+        {
+          "card": "q2",
+          "ask": "A bell prints ring when it is dropped. It is bound to a bare underscore, and the next line prints end. What comes out, in order?",
+          "choices": [
+            {
+              "id": "A",
+              "said": "nothing, since it doesn't compile",
+              "why": "Binding to an underscore is allowed. It is the usual way to say a value isn't wanted.",
+              "note": "let _ = value is allowed"
+            },
+            {
+              "id": "B",
+              "said": "ring, then end",
+              "why": "A bare underscore binds nothing. The new bell is a temporary, dropped at the end of its own statement, before the next line runs.",
+              "note": "_ binds nothing, so the Bell drops at once"
+            },
+            {
+              "id": "C",
+              "said": "only end",
+              "why": "The bell is still made, and still dropped.",
+              "note": "The Bell is still made, and still dropped"
+            },
+            {
+              "id": "D",
+              "said": "end, then ring",
+              "why": "That is what a name does, even one that starts with an underscore: it lives to the end of the block.",
+              "note": "A name like _bell lives to the block's end"
+            }
+          ],
+          "proof": "The program was run, and it printed ring, then end."
+        }
+      ]
+    },
+    {
+      "set": "2027-w02-typescript",
+      "cards": [
+        {
+          "card": "q1",
+          "ask": "Does for each respect an await inside its callback, and what does this print?",
+          "choices": [
+            {
+              "id": "A",
+              "said": "done, three hundred, one hundred, two hundred",
+              "why": "The waits run together, not one after another, so the order of the list doesn't decide which ends first.",
+              "note": "The waits run together, not in the list's order"
+            },
+            {
+              "id": "B",
+              "said": "one hundred, two hundred, three hundred, done",
+              "why": "For done to come last, something has to wait for the three promises. That is await promise dot all, over a map. For each returns undefined, so there is nothing to await.",
+              "note": "That needs await Promise.all over a map"
+            },
+            {
+              "id": "C",
+              "said": "done, one hundred, two hundred, three hundred",
+              "why": "For each calls the callback three times and drops the promise each call returns. So all three waits start at once, done prints straight away, and the shortest wait ends first.",
+              "note": "forEach drops each promise, so nothing waits"
+            },
+            {
+              "id": "D",
+              "said": "three hundred, one hundred, two hundred, done",
+              "why": "That is what a for of loop does with an await in its body: it finishes each turn before the next one starts.",
+              "note": "A for...of loop with an await does this"
+            }
+          ],
+          "proof": "Node twenty-two ran it, and printed done, then one hundred, two hundred and three hundred.",
+          "reply": "You expected each turn to wait for the one before. The await does pause, but only inside its own callback; for each never looks at the promise that comes back."
+        },
+        {
+          "card": "q2",
+          "ask": "One value is annotated with a type, and the other satisfies it. Which of the last two lines does the compiler refuse?",
+          "choices": [
+            {
+              "id": "A",
+              "said": "only the one on a",
+              "why": "The annotation makes every entry a number or a string, and a number has no to lower case.",
+              "note": "The annotation widened it to number | string"
+            },
+            {
+              "id": "B",
+              "said": "only the one on b",
+              "why": "Satisfies checks the object against the type and then keeps the object's own type, where x l is a string.",
+              "note": "satisfies keeps the object's own type"
+            },
+            {
+              "id": "C",
+              "said": "both",
+              "why": "Only the annotated one was widened.",
+              "note": "Only the annotated one was widened"
+            },
+            {
+              "id": "D",
+              "said": "neither",
+              "why": "TypeScript doesn't remember that the entry on a was a string. The annotation is its type from then on.",
+              "note": "The annotation is its type from then on"
+            }
+          ],
+          "proof": "The TypeScript compiler refused that one line, and no other."
+        }
+      ]
+    }
+  ],
+  "close": "Come back to the for each card first. When you want each turn to finish before the next, write a for of loop; when you want them together and then to go on, await promise dot all."
+}
