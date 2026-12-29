@@ -15,8 +15,8 @@
 import type { JSX, ReactNode } from "react"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { CopyFallback } from "@rust-rounds/components/copy-fallback"
-import { RunView } from "@rust-rounds/components/rustc-run"
-import type { Card, Round, RustcRun } from "@rust-rounds/lib/formats"
+import { RunView } from "@rust-rounds/components/program-run"
+import type { Card, Round } from "@rust-rounds/lib/formats"
 import { programLines, resolvePrograms } from "@rust-rounds/lib/formats"
 import {
   conceptsOf,
@@ -37,6 +37,7 @@ import type { NotesPort, RustRoundsPorts } from "@rust-rounds/lib/play/runtime"
 import { createRustRounds, NO_MICROPHONE } from "@rust-rounds/lib/play/runtime"
 import type { Again, Visit } from "@rust-rounds/lib/play/store"
 import { WORDS } from "@rust-rounds/lib/play/words"
+import type { RustcRun } from "@some-ui/program-proof"
 import {
   Button,
   CodeCard,

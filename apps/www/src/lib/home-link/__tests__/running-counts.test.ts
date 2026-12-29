@@ -81,6 +81,10 @@ describe("what waits on this phone, by kind", () => {
   it("counts recordings by what each was said for, copied or not, and the refused still here", async () => {
     const { phoneVoiceHome } = await import("@/lib/voice-home")
     const home = phoneVoiceHome()
+    home.follow({
+      current: () => PAIRED,
+      subscribe: () => (): void => undefined,
+    })
     const kept = async (id: string, of: "game" | "jobs"): Promise<void> => {
       await home.copy(
         {
@@ -98,7 +102,13 @@ describe("what waits on this phone, by kind", () => {
     await kept("c", "game")
     await kept("d", "jobs")
     const refuse = (id: string, because: "fields" | "gone"): void =>
-      home.keeping.answered({ kind: "refused", id, why: "no", because })
+      home.keeping.answered({
+        kind: "refused",
+        id,
+        why: "no",
+        because,
+        pairing: PAIRED.id,
+      })
     refuse("c", "fields")
     // Its recording left this phone: nothing of it is still here.
     refuse("d", "gone")

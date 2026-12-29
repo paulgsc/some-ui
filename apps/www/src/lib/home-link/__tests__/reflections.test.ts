@@ -50,7 +50,7 @@ const none: Sent = readSent(inMemoryStorage(), "p1")
 describe("what goes", () => {
   it("is each typed line home does not hold as it is; never a spoken one or the answers", () => {
     expect(writtenToSend(KEPT, none).map((r) => r.id)).toEqual(["t1", "t2"])
-    expect(heldWritten(KEPT, none)).toEqual(new Set())
+    expect(heldWritten(KEPT, {})).toEqual(new Set())
   })
 
   it("leaves out the ones home holds, and offers one again once its words change", async () => {
@@ -66,11 +66,11 @@ describe("what goes", () => {
     )
     const sent: Sent = { ...none, reflections: remembered }
     expect(writtenToSend(KEPT, sent)).toEqual([])
-    expect(heldWritten(KEPT, sent)).toEqual(new Set(["t1", "t2"]))
+    expect(heldWritten(KEPT, remembered)).toEqual(new Set(["t1", "t2"]))
 
     const edited = [typed("t1", "other words"), ...KEPT.slice(1)]
     expect(writtenToSend(edited, sent).map((r) => r.id)).toEqual(["t1"])
-    expect(heldWritten(edited, sent)).toEqual(new Set(["t2"]))
+    expect(heldWritten(edited, remembered)).toEqual(new Set(["t2"]))
   })
 })
 

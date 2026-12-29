@@ -31,6 +31,7 @@ export function gameMomentsQuery(
   return queryOptions({
     queryKey: ["home", "game-moments", gameId] as const,
     queryFn: () => readMomentsOf(gameId, reader),
+    networkMode: "online",
     staleTime: 15_000,
     retry: false,
     refetchInterval: (query): number | false => momentsAgainIn(query.state),

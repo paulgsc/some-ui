@@ -16,6 +16,7 @@ import {
   AUDIO_KEY,
   COMMIT,
   DRIVE_KEY,
+  isCalendarDay,
   isCount,
   isInstant,
   isLine,
@@ -162,6 +163,7 @@ const NOTE_OF: ReadonlySet<unknown> = new Set([
   "studio",
   "rust-round",
   "interview",
+  "quickfire",
 ])
 
 /**
@@ -193,7 +195,7 @@ export function transcriptRefusal(
     return "the name must carry the note's id"
   }
   if (!NOTE_OF.has(body.of))
-    return "of must be reflection, jobs, scene, studio, rust-round or interview"
+    return "of must be reflection, jobs, scene, studio, rust-round, interview or quickfire"
   if (typeof body.ref !== "string" || !NOTE_REF.test(body.ref)) {
     return "ref must name what the note belongs to"
   }
@@ -916,3 +918,30 @@ export const essayRefusal =
       ? null
       : "the name must carry the week's id"
   }
+
+/**
+ * A cards essay's name in `brief`: `cards-essay-` and its key, a slug
+ * and its stamp's day (`CARDS_KEY` in `packages/video-render/src/cards-essay.ts`,
+ * which this Worker can't import), at most 110 characters: home puts when it
+ * received the file into the key, 18 more, and renders none over 128
+ * (paulgsc/server, the `cards_essay_own` view). So a name home would leave as a
+ * plain file is refused here, where the routine sees it.
+ */
+export const CARDS_ESSAY_NAME =
+  /^cards-essay-(?=.{12,110}\.json$)[a-z0-9]+(?:-[a-z0-9]+)*-(\d{4}-\d{2}-\d{2})\.json$/
+
+/** A cards essay's cut list (`some-ui.cut-list/2`): its key's day is its stamp's, and it has scenes. */
+export function cardsEssayRefusal(
+  body: Readonly<Record<string, unknown>>,
+  _text: string,
+  name: string
+): string | null {
+  const day = CARDS_ESSAY_NAME.exec(name)?.[1]
+  const stamp = isRecord(body.stamp) ? body.stamp.date : undefined
+  if (!isCalendarDay(stamp) || stamp !== day) {
+    return "stamp.date must be the day the name carries"
+  }
+  return Array.isArray(body.shots) && body.shots.length > 0
+    ? null
+    : "shots must be a list of at least one"
+}

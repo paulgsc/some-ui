@@ -10,7 +10,7 @@ import { sessionRecord } from "@/test-support/session-record"
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
 import type { KoreanEntry } from "@some-ui/topik"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import type { Kept } from "@/lib/device-backend/handlers/shelf"
 import { SyncStoppedError } from "@/lib/device-backend/home-sync"
@@ -144,6 +144,7 @@ function setup(
     studioGoing:
       over.studio ?? ((): Promise<StudioGoing> => Promise.resolve(NO_STUDIO)),
     reflectionsGoing: over.reflections ?? ((): Array<never> => []),
+    stands: () => true,
     letGoHeld: over.letGoHeld ?? ((): void => undefined),
     promptsGoing: over.prompts ?? ((): Array<never> => []),
     letGoHeldPrompts: over.letGoHeldPrompts ?? ((): void => undefined),
@@ -203,7 +204,7 @@ describe("the drain", () => {
     await drainHome(send, ports)
     markOffered(ports.storage, PAIRING, [session("s1", "t1")])
     // The study list reads when it was made off the entry's second word.
-    expect(readSent(ports.storage, PAIRING).sessions["s1"]?.split(" ")[1]).toBe(
+    expect(readSent(ports.storage, PAIRING).sessions["s1"].split(" ")[1]).toBe(
       session("s1", "t1").createdAt
     )
     await drainHome(send, ports)
@@ -837,8 +838,8 @@ describe("the drain's written reflections (LA23)", () => {
       kept: [],
       answers: [echo(LINE)],
       reflections: () => [LINE],
-      letGoHeld: (sent) => {
-        trims.push(sent.reflections)
+      letGoHeld: (answers) => {
+        trims.push(answers)
       },
     })
     await expect(drainHome(send, ports)).resolves.toEqual({ kind: "synced" })
@@ -855,8 +856,8 @@ describe("the drain's written reflections (LA23)", () => {
       kept: [],
       answers: [echo({ ...LINE, body: { kind: "text", text: "other" } })],
       reflections: () => [LINE],
-      letGoHeld: (sent) => {
-        trims.push(sent.reflections)
+      letGoHeld: (answers) => {
+        trims.push(answers)
       },
     })
     await drainHome(send, ports)
@@ -869,11 +870,11 @@ describe("the drain's written reflections (LA23)", () => {
     const { ports } = setup({
       kept: [],
       reflections: () => [LINE, { ...LINE, id: "r2" }],
-      letGoHeld: (sent) => {
-        trims.push(sent.reflections)
+      letGoHeld: (answers) => {
+        trims.push(answers)
       },
-      letGoHeldPrompts: (sent) => {
-        asks.push(sent.prompts)
+      letGoHeldPrompts: (answers) => {
+        asks.push(answers)
       },
     })
     let calls = 0
@@ -885,7 +886,8 @@ describe("the drain's written reflections (LA23)", () => {
     }
     await expect(drainHome(send, ports)).rejects.toThrow(HomeUnansweredError)
     expect(trims).toEqual([{ r1: expect.any(String) }])
-    expect(asks).toEqual([{}])
+    // None was asked of home in this run, so none may leave on it.
+    expect(asks).toEqual([])
   })
 })
 
@@ -938,6 +940,17 @@ describe("the drain's hunches home didn't answer (KP4)", () => {
     ])
     expect(answered).toEqual([new Set(["r-1"])])
     expect(refusals).toEqual([new Set(["r-2"])])
+  })
+
+  it("hears nothing of them once the phone signed out before home answered (LOA1)", async () => {
+    const answered = vi.fn()
+    const { ports } = setup({
+      kept: [],
+      hunchesGoing: () => [PLUMBER],
+      hunchesAnswered: answered,
+    })
+    await drainHome(sending([200]).send, { ...ports, stands: () => false })
+    expect(answered).not.toHaveBeenCalled()
   })
 
   it("asks for the hunches last, after Korean's record", async () => {
@@ -1005,8 +1018,8 @@ describe("the drain's asks for the next scene (LA23)", () => {
       kept: [],
       answers: [echo({ stamp: ASK.stamp, text: ASK.text })],
       prompts: () => [ASK],
-      letGoHeldPrompts: (sent) => {
-        lets.push(sent.prompts)
+      letGoHeldPrompts: (answers) => {
+        lets.push(answers)
       },
     })
     await expect(drainHome(send, ports)).resolves.toEqual({ kind: "synced" })
@@ -1022,8 +1035,8 @@ describe("the drain's asks for the next scene (LA23)", () => {
       kept: [],
       answers: [echo({ stamp: ASK.stamp, text: "other" })],
       prompts: () => [ASK],
-      letGoHeldPrompts: (sent) => {
-        lets.push(sent.prompts)
+      letGoHeldPrompts: (answers) => {
+        lets.push(answers)
       },
     })
     await expect(drainHome(send, ports)).resolves.toEqual({
@@ -1040,8 +1053,8 @@ describe("the drain's asks for the next scene (LA23)", () => {
     const { ports } = setup({
       kept: [],
       prompts: () => [ASK, second],
-      letGoHeldPrompts: (sent) => {
-        lets.push(sent.prompts)
+      letGoHeldPrompts: (answers) => {
+        lets.push(answers)
       },
     })
     let calls = 0

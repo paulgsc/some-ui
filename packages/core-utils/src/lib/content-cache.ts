@@ -39,13 +39,43 @@ export const CONTENT_CACHES = {
   readings: { cap: 2 },
 } as const satisfies Readonly<Record<ContentKind, ContentCache>>
 
+/** How many of `items` go for `incoming` more to fit under `max`: one out for one in at most. */
+const overBy = (kept: number, max: number, incoming: number): number =>
+  Math.max(0, Math.min(incoming, kept + incoming - max))
+
 /**
- * What `items` lets go to take `incoming` more under `max`: the oldest by
- * `at` of those home holds (`held`), as few as make room; empty while there
+ * Of `items`, those next in line to leave were `incoming` more to come under
+ * `max`: the oldest by `at` of those home holds (`held`), fewer where home
+ * holds fewer. An `at` that is not a number (a date that didn't parse) counts
+ * as oldest.
+ */
+export function nextToLeave<T>(
+  items: ReadonlyArray<T>,
+  max: number,
+  incoming: number,
+  held: (item: T) => boolean,
+  at: (item: T) => number
+): Array<T> {
+  const over = overBy(items.length, max, incoming)
+  if (over === 0) return []
+  const age = (item: T): number => {
+    const when = at(item)
+    return Number.isNaN(when) ? Number.NEGATIVE_INFINITY : when
+  }
+  return items
+    .filter(held)
+    .map((item) => ({ item, when: age(item) }))
+    .sort((a, b) => (a.when < b.when ? -1 : a.when > b.when ? 1 : 0))
+    .slice(0, over)
+    .map(({ item }) => item)
+}
+
+/**
+ * What `items` lets go to take `incoming` more under `max`: those
+ * `nextToLeave` names, as few as make room; empty while there
  * is room, and null when home holds too few to make it. Never one home
  * lacks. Past `max` already (an older, looser bound), it is one out for one
- * in, never a catch-up. An `at` that is not a number (a date that didn't
- * parse) counts as oldest.
+ * in, never a catch-up.
  */
 export function makesRoomFor<T>(
   items: ReadonlyArray<T>,
@@ -54,19 +84,8 @@ export function makesRoomFor<T>(
   held: (item: T) => boolean,
   at: (item: T) => number
 ): Array<T> | null {
-  const over = Math.min(incoming, items.length + incoming - max)
-  if (over <= 0) return []
-  const age = (item: T): number => {
-    const when = at(item)
-    return Number.isNaN(when) ? Number.NEGATIVE_INFINITY : when
-  }
-  const oldest = items
-    .filter(held)
-    .map((item) => ({ item, when: age(item) }))
-    .sort((a, b) => (a.when < b.when ? -1 : a.when > b.when ? 1 : 0))
-    .slice(0, over)
-    .map(({ item }) => item)
-  return oldest.length === over ? oldest : null
+  const leaving = nextToLeave(items, max, incoming, held, at)
+  return leaving.length === overBy(items.length, max, incoming) ? leaving : null
 }
 
 /** `makesRoomFor` under the cap of the content `kind`. */

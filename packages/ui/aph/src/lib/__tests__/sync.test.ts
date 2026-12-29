@@ -8,7 +8,7 @@ import type { AphSettings, Entry } from "@aph/lib/model"
 import type { AphStore } from "@aph/lib/store"
 import { createAphStore } from "@aph/lib/store"
 import { EntrySchema, HOME_KEY, SettingsSchema } from "@aph/lib/stored"
-import { exchangeWithHome, readFromHome } from "@aph/lib/sync"
+import { exchangeWithHome as exchange, readFromHome } from "@aph/lib/sync"
 import type { HomeCall } from "@some-ui/core-utils"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import { describe, expect, it, vi } from "vitest"
@@ -46,6 +46,13 @@ const ENTRIES = [
   entry("b", "2026-10-15"),
   entry("c", "2026-10-16"),
 ]
+
+/** The exchange, under a pairing that stands unless `stands` says. */
+const exchangeWithHome = (
+  store: AphStore,
+  send: HomeCall,
+  stands = (): boolean => true
+): ReturnType<typeof exchange> => exchange(store, send, stands)
 
 class Stopped extends Error {}
 
@@ -249,6 +256,27 @@ describe("an exchange with home", () => {
       by: null,
     })
   })
+
+  it.each(["PUT", "GET"])(
+    "lets go of nothing where the phone signed out before home's answer to a %s (LOA1)",
+    async (last) => {
+      const store = keptOnHome()
+      const before = store.outbox()
+      const home = fakeHome()
+      let isPaired = true
+      await exchangeWithHome(
+        store,
+        async (method, path, body) => {
+          const answer = await home.send(method, path, body)
+          if (method === last) isPaired = false
+          return answer
+        },
+        () => isPaired
+      )
+      expect(before?.entries.length).toBeGreaterThan(0)
+      expect(store.outbox()).toEqual(before)
+    }
+  )
 
   it("keeps what home confirmed before a stop, and the rest waiting", async () => {
     const store = keptOnHome()

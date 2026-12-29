@@ -23,6 +23,7 @@ import { drainHome } from "@/lib/home-link/drain"
 import { readSent, rememberSent } from "@/lib/home-link/sent"
 import {
   noteRemoved,
+  PAIRINGS_KEPT,
   removalsUnder,
   removalsWaiting,
   sendRemovals,
@@ -214,6 +215,7 @@ async function phone(pairing: string | null, was?: Phone): Promise<Phone> {
         logGoing: () => Promise.resolve([]),
         studioGoing: () => Promise.resolve(NO_STUDIO),
         reflectionsGoing: () => [],
+        stands: () => true,
         letGoHeld: () => undefined,
         promptsGoing: () => [],
         letGoHeldPrompts: () => undefined,
@@ -236,6 +238,42 @@ const settle = async (...phones: ReadonlyArray<Phone>): Promise<void> => {
   for (const p of phones) await p.drain()
   for (const p of phones) await p.read()
 }
+
+it("keeps a removal made under the next pairing, whatever one from before it was still waiting on (#4399)", async () => {
+  const p = await phone("a")
+  await p.shelf.keep("cafe", '{"v":1}')
+  await p.shelf.keep("park", '{"v":2}')
+  await p.drain()
+  await p.removes("cafe")
+  const park = (await p.shelf.list()).items.find(({ key }) => key === "park")
+  if (park === undefined) throw new Error("not kept")
+  // Paired anew, and another item removed, as home answers the first.
+  deleting = (): Promise<void> => {
+    noteRemoved(p.storage, "b", park, true)
+    return Promise.resolve()
+  }
+  await p.drain()
+  expect(deleting).toBeNull()
+  expect(removalsWaiting(p.storage, "a")).toBe(0)
+  expect(removalsWaiting(p.storage, "b")).toBe(1)
+  // A tap from before, noted only now.
+  noteRemoved(p.storage, "a", park, true)
+  expect(removalsWaiting(p.storage, "b")).toBe(1)
+})
+
+it("keeps the removals of the last few pairings alone, however often the phone pairs anew", async () => {
+  const p = await phone("a")
+  await p.shelf.keep("cafe", '{"v":1}')
+  const [cafe] = (await p.shelf.list()).items
+  const pairings = Array.from({ length: 8 }, (_, n) => `p${String(n)}`)
+  for (const pairing of pairings) noteRemoved(p.storage, pairing, cafe, true)
+  const waiting = pairings.filter((id) => removalsWaiting(p.storage, id) > 0)
+  expect(waiting).toEqual(pairings.slice(-PAIRINGS_KEPT))
+  // Two late ones from before never take this pairing's.
+  noteRemoved(p.storage, "p5", cafe, true)
+  noteRemoved(p.storage, "p6", cafe, true)
+  expect(removalsWaiting(p.storage, "p7")).toBe(1)
+})
 
 describe("HS8: the phone keeps what home doesn't hold, and a cache of what it does", () => {
   it("never lets a kept item go before home has answered that it holds it, whatever comes first", async () => {
@@ -966,7 +1004,7 @@ describe("HS3: Korean's shelf across two phones", () => {
     await settle(a, b)
     // Removed on this phone alone, as the older build did: home keeps it.
     const sent = readSent(a.storage, "a")
-    const bytes = sent.shelf["topik/cafe"]?.split(" ")[0] ?? ""
+    const bytes = sent.shelf["topik/cafe"].split(" ")[0] ?? ""
     await a.removes("cafe")
     a.storage.removeItem("some-ui.home.shelf-removed.v1")
     rememberSent(a.storage, sent, { shelf: { "topik/cafe": bytes } })
@@ -988,7 +1026,7 @@ describe("HS3: Korean's shelf across two phones", () => {
     await settle(a)
     const sent = readSent(a.storage, "a")
     rememberSent(a.storage, sent, {
-      shelf: { "topik/cafe": sent.shelf["topik/cafe"]?.split(" ")[0] ?? "" },
+      shelf: { "topik/cafe": sent.shelf["topik/cafe"].split(" ")[0] ?? "" },
     })
     await a.removes("cafe")
     deleting = async (): Promise<void> => {
@@ -1006,7 +1044,7 @@ describe("HS3: Korean's shelf across two phones", () => {
     await settle(b, a)
     const sent = readSent(b.storage, "b")
     rememberSent(b.storage, sent, {
-      shelf: { "topik/cafe": sent.shelf["topik/cafe"]?.split(" ")[0] ?? "" },
+      shelf: { "topik/cafe": sent.shelf["topik/cafe"].split(" ")[0] ?? "" },
     })
     await a.removes("cafe")
     await settle(a, b)

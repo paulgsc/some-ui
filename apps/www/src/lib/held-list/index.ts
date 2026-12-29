@@ -13,6 +13,7 @@ import type { savingShelf, TakeShelf } from "@some-ui/voice-capture"
 import { openShelf } from "@some-ui/voice-capture"
 
 import { leftOf } from "@/lib/audio-leaves"
+import type { UnreadRows } from "@/lib/bounded-list"
 import { boundedList } from "@/lib/bounded-list"
 import type { SoundShelf } from "@/lib/sound-let-go"
 
@@ -89,6 +90,7 @@ export function heldList<T extends HeldItem>({
   shelf,
   given = (item): T => item,
   changed = (): void => undefined,
+  unread,
 }: {
   readonly key: string
   readonly max: number
@@ -106,8 +108,14 @@ export function heldList<T extends HeldItem>({
   readonly given?: (item: T) => T
   /** A start found takes the list lacks, or had otherwise. */
   readonly changed?: () => void
+  /**
+   * How a row with no sound here comes back once a build can read it (UR1,
+   * `lib/bounded-list`), for a list that has such rows. Not for a desk whose
+   * takes wait for a Send, which comes back marked so (`given`).
+   */
+  readonly unread?: UnreadRows<T>
 }): HeldList<T> {
-  const list = boundedList(key, max, isItem)
+  const list = boundedList(key, max, isItem, undefined, unread)
   let held: ReadonlyArray<HeldEntry<T>> = []
   /** Takes superseded by one let go since, as the shelf's marks say. */
   let replaced: ReadonlyArray<string> = []

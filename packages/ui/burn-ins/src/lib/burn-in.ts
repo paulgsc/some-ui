@@ -141,6 +141,15 @@ import {
   PreviewMarkParamsSchema,
 } from "./preview-mark"
 import {
+  drawQuiz,
+  QUIZ_DESIGNS,
+  quizAt,
+  quizBoxes,
+  QuizParamsSchema,
+  type QuizDrawing,
+  type QuizFrame,
+} from "./quiz"
+import {
   drawReaction,
   DESIGN_STAGE,
   REACTION_DESIGNS,
@@ -211,6 +220,7 @@ export const KINDS = [
   "bars",
   "stat-pair",
   "scatter",
+  "quiz",
   "host",
   "title-bar",
   "disclosure",
@@ -238,6 +248,7 @@ export const DESIGNS = {
   "stat-pair": STAT_PAIR_DESIGNS,
   reaction: REACTION_DESIGNS,
   scatter: SCATTER_DESIGNS,
+  quiz: QUIZ_DESIGNS,
   host: HOST_DESIGNS,
   "title-bar": TITLE_BAR_DESIGNS,
   disclosure: DISCLOSURE_DESIGNS,
@@ -282,6 +293,7 @@ const REGIONS_OF = {
   bars: FULL_CARD,
   "stat-pair": FULL_CARD,
   scatter: FULL_CARD,
+  quiz: FULL_CARD,
   // None in the cards layout: the host floats over the card, wherever it
   // sits (C1485, `./host`). On the sideline it stands on its character's
   // own sideline, and claims it; a card's panel covers the left one. Under
@@ -507,6 +519,11 @@ export type Prepared =
       readonly drawing: ScatterDrawing
     }
   | {
+      readonly kind: "quiz"
+      readonly design: (typeof QUIZ_DESIGNS)[number]
+      readonly drawing: QuizDrawing
+    }
+  | {
       readonly kind: "host"
       readonly design: (typeof HOST_DESIGNS)[number]
       readonly drawing: HostDrawing
@@ -600,6 +617,11 @@ export type BurnInFrame =
       readonly kind: "scatter"
       readonly design: (typeof SCATTER_DESIGNS)[number]
       readonly frame: ScatterFrame
+    }
+  | {
+      readonly kind: "quiz"
+      readonly design: (typeof QUIZ_DESIGNS)[number]
+      readonly frame: QuizFrame
     }
   | {
       readonly kind: "host"
@@ -864,7 +886,8 @@ function prepareSideline(
     case "flow":
     case "bars":
     case "stat-pair":
-    case "scatter": {
+    case "scatter":
+    case "quiz": {
       return notIn(name, kind, g.layout)
     }
     default: {
@@ -1061,6 +1084,15 @@ function prepareCards(
           }
         : c
     }
+    case "quiz": {
+      const c = checked(name, QUIZ_DESIGNS, b, QuizParamsSchema, drawQuiz, g)
+      return c.ok
+        ? {
+            ok: true,
+            value: { kind, design: c.value.design, drawing: c.value.value },
+          }
+        : c
+    }
     case "host": {
       return prepareHost(name, b, g)
     }
@@ -1146,6 +1178,9 @@ export function frameAt(p: Prepared, t: number): BurnInFrame {
     case "scatter": {
       return { kind: p.kind, design: p.design, frame: scatterAt(p.drawing, t) }
     }
+    case "quiz": {
+      return { kind: p.kind, design: p.design, frame: quizAt(p.drawing, t) }
+    }
     case "host": {
       return {
         kind: p.kind,
@@ -1220,6 +1255,9 @@ export function boxesOf(f: BurnInFrame): ReadonlyArray<Box> {
     }
     case "scatter": {
       return scatterBoxes(f.frame)
+    }
+    case "quiz": {
+      return quizBoxes(f.frame)
     }
     case "host": {
       // None in the cards layout: the host claims no region and covers what

@@ -62,8 +62,11 @@ function home(answer: (event: AppEvent) => HomeAnswer | Error): {
   return { send, puts }
 }
 
-const sendEvents = (send: HomeCall): Promise<HomeExchanged> =>
-  exchangeAppEvents(send, localStorage, "p1")
+const sendEvents = (
+  send: HomeCall,
+  stands = (): boolean => true
+): Promise<HomeExchanged> =>
+  exchangeAppEvents(send, localStorage, { pairing: "p1", stands })
 
 const holds = (sent: AppEvent): HomeAnswer => ({
   status: 200,
@@ -85,6 +88,12 @@ describe("sending the app events home (TE2)", () => {
     await expect(sendEvents(send)).resolves.toEqual({ kind: "synced" })
     expect(puts).toEqual(["/app-events/e1", "/app-events/e2"])
     expect(ids()).toEqual([])
+  })
+
+  it("lets go of none once the phone signed out of that home, or paired anew, before it answered (LOA1)", async () => {
+    keepAppEvent(event("e1", "2026-11-03T09:00:00.000Z"))
+    await sendEvents(home(holds).send, () => false)
+    expect(ids()).toEqual(["e1"])
   })
 
   it("lets go of an engagement event home echoes as home writes it (ENG2)", async () => {
@@ -134,7 +143,10 @@ describe("sending the app events home (TE2)", () => {
     expect(again.puts).toEqual(["/app-events/differs"])
     expect(ids()).toEqual(["refused"])
     const other = home(holds)
-    await exchangeAppEvents(other.send, localStorage, "p2")
+    await exchangeAppEvents(other.send, localStorage, {
+      pairing: "p2",
+      stands: () => true,
+    })
     expect(other.puts).toEqual(["/app-events/refused"])
     expect(ids()).toEqual([])
   })

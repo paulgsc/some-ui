@@ -231,7 +231,7 @@ describe("the layouts a frame is drawn in", () => {
 })
 
 describe("the regions each kind draws in", () => {
-  it("shares a region only between a scene's headline and its card, one or the other, the authorship mark's bare cards, a game card or a status badge in the body, and a full card (terminal, cheat sheet, legend, rule, flow, bars, stat pair, scatter) in both", () => {
+  it("shares a region only between a scene's headline and its card, one or the other, the authorship mark's bare cards, a game card or a status badge in the body, and a full card (terminal, cheat sheet, legend, rule, flow, bars, stat pair, scatter, quiz) in both", () => {
     const sharing = KINDS.flatMap((a, i) =>
       KINDS.slice(i + 1).flatMap((b) =>
         shared(a, b).length > 0 ? [[a, b]] : []
@@ -248,6 +248,7 @@ describe("the regions each kind draws in", () => {
       ["headline", "bars"],
       ["headline", "stat-pair"],
       ["headline", "scatter"],
+      ["headline", "quiz"],
       ["card", "authorship"],
       ["card", "game-card"],
       ["card", "status-badge"],
@@ -259,6 +260,7 @@ describe("the regions each kind draws in", () => {
       ["card", "bars"],
       ["card", "stat-pair"],
       ["card", "scatter"],
+      ["card", "quiz"],
       ["authorship", "game-card"],
       ["authorship", "status-badge"],
       ["authorship", "terminal"],
@@ -269,6 +271,7 @@ describe("the regions each kind draws in", () => {
       ["authorship", "bars"],
       ["authorship", "stat-pair"],
       ["authorship", "scatter"],
+      ["authorship", "quiz"],
       ["game-card", "status-badge"],
       ["game-card", "terminal"],
       ["game-card", "cheat-sheet"],
@@ -278,6 +281,7 @@ describe("the regions each kind draws in", () => {
       ["game-card", "bars"],
       ["game-card", "stat-pair"],
       ["game-card", "scatter"],
+      ["game-card", "quiz"],
       ["status-badge", "terminal"],
       ["status-badge", "cheat-sheet"],
       ["status-badge", "legend"],
@@ -286,6 +290,7 @@ describe("the regions each kind draws in", () => {
       ["status-badge", "bars"],
       ["status-badge", "stat-pair"],
       ["status-badge", "scatter"],
+      ["status-badge", "quiz"],
       ["terminal", "cheat-sheet"],
       ["terminal", "legend"],
       ["terminal", "rule"],
@@ -293,27 +298,35 @@ describe("the regions each kind draws in", () => {
       ["terminal", "bars"],
       ["terminal", "stat-pair"],
       ["terminal", "scatter"],
+      ["terminal", "quiz"],
       ["cheat-sheet", "legend"],
       ["cheat-sheet", "rule"],
       ["cheat-sheet", "flow"],
       ["cheat-sheet", "bars"],
       ["cheat-sheet", "stat-pair"],
       ["cheat-sheet", "scatter"],
+      ["cheat-sheet", "quiz"],
       ["legend", "rule"],
       ["legend", "flow"],
       ["legend", "bars"],
       ["legend", "stat-pair"],
       ["legend", "scatter"],
+      ["legend", "quiz"],
       ["rule", "flow"],
       ["rule", "bars"],
       ["rule", "stat-pair"],
       ["rule", "scatter"],
+      ["rule", "quiz"],
       ["flow", "bars"],
       ["flow", "stat-pair"],
       ["flow", "scatter"],
+      ["flow", "quiz"],
       ["bars", "stat-pair"],
       ["bars", "scatter"],
+      ["bars", "quiz"],
       ["stat-pair", "scatter"],
+      ["stat-pair", "quiz"],
+      ["scatter", "quiz"],
     ])
   })
 })

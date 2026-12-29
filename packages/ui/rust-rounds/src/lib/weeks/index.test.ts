@@ -4,7 +4,8 @@
  * week comes once and is kept whole, each ticket's first recorded run fills
  * in, and nothing else of the phone's changes.
  */
-import type { RustcRun } from "@rust-rounds/lib/formats"
+import { WEEK_SCHEMA } from "@rust-rounds/lib/formats/week"
+import { TYPESCRIPT_RUNS } from "@rust-rounds/lib/monday/sample/typescript"
 import { WEEKS_KEY } from "@rust-rounds/lib/play/keys"
 import {
   QUILLMOSS_WEEK,
@@ -15,10 +16,12 @@ import {
   heldFromHome,
   heldWeek,
   keptWeeks,
+  runOf,
   WEEK_READS_PER_EXCHANGE,
 } from "@rust-rounds/lib/weeks"
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
 import { inMemoryStorage } from "@some-ui/core-utils"
+import type { RustcRun } from "@some-ui/program-proof"
 import { describe, expect, it } from "vitest"
 
 const PRINTS: RustcRun = {
@@ -38,6 +41,27 @@ type Served = {
 }
 
 const SHA = "a".repeat(64)
+
+/** The least a `/2` ticket's fork and academy hold. */
+const OPTIONS = ["A", "B"].map((id) => ({
+  id,
+  recommended: id === "A",
+  decision: "Do it",
+  why: "It works",
+  model: { id: "one", name: "One" },
+  cites: ["S1"],
+}))
+const EXERCISE = {
+  title: "Try it",
+  why: "To see",
+  forks: [1],
+  tests: [{ fork: 1, option: "A" }],
+  keywords: ["Copy"],
+  clarity: ["What moved?"],
+  starter: "fn main() {}\n",
+  tries: ["Run it"],
+  expect: { outcome: "prints", stdout: "" },
+}
 
 function home(served: Array<Served>): {
   send: HomeCall
@@ -197,7 +221,7 @@ describe("the weeks from home (RR13)", () => {
       week: { ...QUILLMOSS_WEEK_FILE, tickets: [] },
     }
     await exchangeWeeks(store, home([broken]).send)
-    expect(store.held()).toEqual({ weeks: [], unread: [`2026-w46@${SHA}`] })
+    expect(store.held()).toEqual({ weeks: [], unread: [`2026-w46@${SHA}/2`] })
     const again = home([broken])
     await exchangeWeeks(store, again.send)
     expect(again.calls).toEqual(["GET /rust-weeks"])
@@ -285,6 +309,62 @@ describe("the weeks from home (RR13)", () => {
     const send: HomeCall = () => Promise.resolve({ status: 401, body: "" })
     expect(await exchangeWeeks(store, send)).toEqual({ kind: "forgotten" })
     expect(store.held()).toEqual({ weeks: [], unread: [] })
+  })
+})
+
+describe("a week with a TypeScript ticket (RR41)", () => {
+  const [first, ...rest] = QUILLMOSS_WEEK.tickets
+  if (first === undefined) throw new Error("the sample has a ticket")
+  const ran = TYPESCRIPT_RUNS["TB-104"]
+  const written = {
+    ...week46(),
+    week: {
+      ...QUILLMOSS_WEEK,
+      schema: WEEK_SCHEMA,
+      tickets: [
+        {
+          ...first,
+          language: "typescript",
+          expect: { outcome: "throws" },
+          ran,
+        },
+        ...rest,
+      ].map((ticket) => ({
+        ...ticket,
+        forks: ticket.forks.map((fork) => ({ ...fork, options: OPTIONS })),
+        academy: [EXERCISE],
+      })),
+    },
+  }
+  const recorded = { ended: "recorded", rustc: PRINTS } as const
+
+  it("plays from the run it carries, and waits on home only for Rust", async () => {
+    const store = keptWeeks(inMemoryStorage())
+    const others = Object.fromEntries(rest.map(({ id }) => [id, [recorded]]))
+    // An older home gave it to rustc too: that says nothing of it.
+    const served = { ...written, runs: { ...others, [first.id]: [recorded] } }
+    await exchangeWeeks(store, home([served]).send)
+    const held = heldWeek(store.held(), written.id)
+    const ticket = held?.week.tickets[0]
+    if (!held || ticket === undefined) throw new Error("no week was kept")
+    expect(runOf(held, ticket)).toEqual(ran)
+    expect(held.runs[first.id]).toBeUndefined()
+    const again = home([served])
+    await exchangeWeeks(store, again.send)
+    expect(again.calls).toEqual(["GET /rust-weeks"])
+  })
+})
+
+describe("a week an older build couldn't read", () => {
+  it("is asked for once more by a build that reads more, and kept", async () => {
+    const storage = inMemoryStorage()
+    storage.setItem(
+      WEEKS_KEY,
+      JSON.stringify({ weeks: [], unread: [`2026-w46@${SHA}`] })
+    )
+    const store = keptWeeks(storage)
+    await exchangeWeeks(store, home([week46()]).send)
+    expect(heldWeek(store.held(), "2026-w46")).not.toBeNull()
   })
 })
 

@@ -39,7 +39,7 @@ export const COPIES = {
   },
   studySessions: {
     key: "some-ui:study-sessions-home-copy",
-    // A hundred finished sessions or more.
+    // Twenty whole and about eight hundred lines (C2940).
     bytes: 512 * 1024,
     holds: "newest",
   },
@@ -70,6 +70,12 @@ export const COPIES = {
     key: "some-ui:reflections-home-copy",
     // About two thousand lines of the length one is typed at.
     bytes: 512 * 1024,
+    holds: "newest",
+  },
+  sessionNotes: {
+    key: "some-ui:session-notes-home-copy",
+    // About four hundred stops and sets of answers.
+    bytes: 128 * 1024,
     holds: "newest",
   },
   roundPlayed: {

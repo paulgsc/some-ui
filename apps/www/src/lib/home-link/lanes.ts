@@ -158,14 +158,25 @@ export function laneTotals({
   }
 }
 
+/** What a run goes under. */
+export type Under = {
+  readonly pairing: string
+  /**
+   * Whether the phone is still under it. The rule for every lane, a new one
+   * too (LOA1, LA23): a run the person signed out of, or paired anew past, can
+   * end after that, so whatever leaves this phone because home said, in this
+   * run, that it holds it asks this first, with nothing awaited between. A
+   * lane that lets nothing go has no use for it. Made in one place,
+   * `./kept-runtime`'s `laneExchange`.
+   */
+  readonly stands: () => boolean
+}
+
 /** What a record declares to be drained to home. */
 export type LaneOf<Id extends LaneId> = {
   readonly id: Id
   /** One exchange through `send`, under `pairing`. Throws what `send` throws. */
-  readonly exchange: (
-    send: HomeCall,
-    at: { pairing: string }
-  ) => Promise<HomeExchanged>
+  readonly exchange: (send: HomeCall, at: Under) => Promise<HomeExchanged>
   /**
    * Whether it holds recordings home doesn't (RGF1): then its run goes before
    * every other lane's, one under way included, which goes on after it.

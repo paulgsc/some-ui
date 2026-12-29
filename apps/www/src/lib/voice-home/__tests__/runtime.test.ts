@@ -121,6 +121,7 @@ describe("the voice notes on their way home", () => {
     home.keeping.answered({ kind: "held", id: "n1", pairing: PAIRING })
     home.keeping.answered({
       kind: "refused",
+      pairing: PAIRING,
       id: "n2",
       why: "x",
       because: "fields",
@@ -139,6 +140,7 @@ describe("the voice notes on their way home", () => {
     await first.copy(note("n2"), new Blob(["b"]))
     first.keeping.answered({
       kind: "refused",
+      pairing: PAIRING,
       id: "n2",
       why: "x",
       because: "fields",
@@ -378,8 +380,15 @@ describe("a note home refused, tried again (GWB23)", () => {
     const s = shelf()
     const storage = memoryStorage()
     const home = createVoiceHome({ storage, shelf: s, encode: byText, now })
+    home.follow(pairing)
     await home.copy(note("n1"), new Blob([audio]))
-    home.keeping.answered({ kind: "refused", id: "n1", why: "x", because })
+    home.keeping.answered({
+      kind: "refused",
+      pairing: PAIRING,
+      id: "n1",
+      why: "x",
+      because,
+    })
     return { home, s, storage }
   }
 
@@ -421,9 +430,11 @@ describe("a note home refused, tried again (GWB23)", () => {
       },
     }
     const home = createVoiceHome({ storage, shelf: s, encode: byText, now })
+    home.follow(pairing)
     await home.copy(note("n1"), new Blob(["a"]))
     home.keeping.answered({
       kind: "refused",
+      pairing: PAIRING,
       id: "n1",
       why: "x",
       because: "fields",
@@ -452,9 +463,11 @@ describe("a note home refused, tried again (GWB23)", () => {
       encode: byText,
       now,
     })
+    home.follow(pairing)
     await home.copy(note("n1"), new Blob(["a"]))
     home.keeping.answered({
       kind: "refused",
+      pairing: PAIRING,
       id: "n1",
       why: "x",
       because: "fields",
@@ -515,9 +528,11 @@ describe("a note home refused, tried again (GWB23)", () => {
       encode,
       now,
     })
+    home.follow(pairing)
     await home.copy(note("n1"), new Blob(["a"]))
     home.keeping.answered({
       kind: "refused",
+      pairing: PAIRING,
       id: "n1",
       why: "gone",
       because: "gone",

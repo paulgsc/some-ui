@@ -126,7 +126,15 @@ const S1 = vi.hoisted(() => "session-3f1c9a2e-8b7d-4e6f-a5c4-91d2e7b06a1f")
 const S2 = vi.hoisted(() => "session-3f1c9a2e-8b7d-4e6f-a5c4-0c55d13a9b42")
 /** Sessions listed after S1's, for a test that needs a second one. */
 const moreSessions = vi.hoisted((): Array<unknown> => [])
+// None has left this phone on its own.
+vi.mock("@/lib/study-sessions/left", () => ({
+  sessionsLeft: {
+    every: (): Promise<Array<never>> => Promise.resolve([]),
+  },
+}))
 vi.mock("@/lib/tenant/queries", () => ({
+  sessionsKey: ["tenant", "sessions"],
+  sessionKey: (id: string): ReadonlyArray<string> => ["tenant", "sessions", id],
   sessionsRepository: {
     list: (): Promise<Array<unknown>> =>
       Promise.resolve([
@@ -300,6 +308,8 @@ describe("shareAgentExport", () => {
           paths: { opens: 1 },
         },
       ],
+      // Paired with none.
+      fromHome: null,
       reflectionsWithoutSession: [{ sessionId: "gone-session", id: "t2" }],
       pathsWithoutSession: [{ sessionId: "gone-session", glances: 1 }],
       stops: [{ sessionId: "session-1", reason: "focus" }],

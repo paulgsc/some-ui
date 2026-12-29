@@ -5,12 +5,14 @@
  * notes (`./notes`) and the grammar-lens record (`./lens-record`), each read
  * from the phone alone, and the LeetType, Studio, reflection, ask, note and
  * lens parts already narrowed to what home does not hold as it is now
- * (`./sent`). Nothing here sends; it lets go of a written reflection
+ * (`./sent`) and what is asked of it again as it leaves, or before it may
+ * (LOA1, `./ask-ahead`). Nothing here sends; it lets go of a written reflection
  * (`letGoHeldReflections`, LA23), of a sitting's answer home gave back
  * (`studioGoing`, SFL1) and of an ask home holds, with the scene
  * notes it named (`letGoHeldPrompts`, LA23).
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
+import { nextToLeave } from "@some-ui/core-utils"
 import type { HomeSession } from "@some-ui/leetype"
 import type { KoreanEntry } from "@some-ui/topik"
 
@@ -27,16 +29,18 @@ import { studioKeeping } from "@/lib/studio-keeping"
 import { sessionsRepository } from "@/lib/tenant/queries"
 import type { SessionRecord } from "@/lib/tenant/types"
 
+import { ASKED_AHEAD, askedUnder } from "./ask-ahead"
 import { pairing as pairedWith } from "./index"
 import { koreanEntries, koreanKey, koreanToSend } from "./korean-record"
+import type { Answers } from "./leave-on-answer"
 import { finishedOnPhone } from "./leetype-log"
 import type { LensEntry } from "./lens-record"
-import { lensKey, lensToSend } from "./lens-record"
+import { lensDigest, lensKey, lensToSend } from "./lens-record"
 import type { StudyNote } from "./notes"
-import { notesOf, notesOnPhone, notesToSend } from "./notes"
-import { heldPrompts, promptsToSend } from "./prompts"
+import { notesOf, notesOnPhone, notesToSend, studyNoteKey } from "./notes"
+import { heldPrompts, promptsPending, promptsToSend } from "./prompts"
 import type { Written } from "./reflections"
-import { heldWritten, writtenToSend } from "./reflections"
+import { heldWritten, writtenGoing, writtenToSend } from "./reflections"
 import type { KeyedGoing, Sent } from "./sent"
 import { logToSend, readSent, shelfHeld } from "./sent"
 import type { StudioGoing } from "./studio-log"
@@ -111,55 +115,69 @@ export async function studioGoing(
 
 /**
  * The written reflections a run under `pairing` carries: what home doesn't
- * hold as it is now. Reads only this phone.
+ * hold as it is now, and what may leave, to be asked again. Reads only this
+ * phone.
  */
 export function reflectionsGoing(
   pairing: string,
   storage: KeyedStorage | null
 ): Array<Written> {
-  return writtenToSend(
+  return writtenGoing(
     reflections.getSnapshot().kept,
     readSent(storage, pairing)
   )
 }
 
+/** How many of them wait: what home doesn't hold as it is now. */
+export const reflectionsWaiting = (sent: Sent): number =>
+  writtenToSend(reflections.getSnapshot().kept, sent).length
+
 /**
- * Lets go of the written reflections past the offline set that `sent` says
- * home holds as they are (LA23). Spoken reflections stay, and the one-tap
+ * Lets go of the written reflections past the offline set that home said, in
+ * this run (`answers`), it holds as they are (LA23, LOA1). Spoken reflections stay, and the one-tap
  * answers leave by `./session-notes`; so does every one home does not hold.
  */
-export function letGoHeldReflections(sent: Sent): void {
-  reflections.trimOffline(heldWritten(reflections.getSnapshot().kept, sent))
+export function letGoHeldReflections(answers: Answers): void {
+  reflections.trimOffline(heldWritten(reflections.getSnapshot().kept, answers))
 }
 
-/**
- * The asks for the next scene a run under `pairing` carries: what home
- * doesn't hold as it is now. Reads only this phone.
- */
-export function promptsGoing(
-  pairing: string,
-  storage: KeyedStorage | null
-): Array<PendingAsk> {
-  return promptsToSend(sceneAsks.kept(), readSent(storage, pairing))
-}
+/** The asks for the next scene a run carries (`promptsPending`). Reads only this phone. */
+export const promptsGoing = (): Array<PendingAsk> =>
+  promptsPending(sceneAsks.kept())
+
+/** How many of them wait: what home doesn't hold as it is now. */
+export const promptsWaiting = (sent: Sent): number =>
+  promptsToSend(sceneAsks.kept(), sent).length
 
 /**
- * Lets go of the asks `sent` says home holds as they were sent (LA23): the
+ * Lets go of the asks home said, in this run (`answers`), it holds as they
+ * were sent (LA23, LOA1): the
  * scene notes each named are marked carried first (`prompted`), so the
  * draft lets each go once home holds it too, then the asks are marked held,
  * the store keeping the newest to say so. Every ask home does not hold
  * stays.
  */
-export function letGoHeldPrompts(sent: Sent): void {
-  const held = heldPrompts(sceneAsks.kept(), sent)
+export function letGoHeldPrompts(answers: Answers): void {
+  const held = heldPrompts(sceneAsks.kept(), answers)
   if (held.length === 0) return
   phoneSceneVoice().prompted(held.flatMap((prompt) => prompt.notes))
   sceneAsks.held(new Set(held.map((prompt) => prompt.stamp)))
 }
 
+/** Of `items`, those home hasn't answered for since the app started, asked ahead (AHD1). */
+const notAsked = <T>(
+  pairing: string,
+  items: ReadonlyArray<T>,
+  keyOf: (item: T) => string
+): Array<T> => {
+  const asked = askedUnder(pairing)
+  return items.filter((item) => !asked.has(keyOf(item)))
+}
+
 /**
  * What a run under `pairing` carries of the soundbites' records and
- * LeetType's answer notes: those home doesn't hold yet, and which notes are
+ * LeetType's answer notes: those home doesn't hold yet, those next in line to
+ * leave, asked again once a launch (AHD1), and which notes are
  * still on the phone. Reads only this phone; a store it cannot read carries
  * none.
  */
@@ -167,7 +185,8 @@ export async function notesGoing(
   pairing: string,
   storage: KeyedStorage | null
 ): Promise<KeyedGoing<StudyNote>> {
-  const { leetypeNotes } = await import("@/lib/leetype-takes")
+  const { leetypeNotes, LEETYPE_TAKES_MAX } =
+    await import("@/lib/leetype-takes")
   const kept = soundbiteKeeping()
   const bites =
     kept === null
@@ -178,8 +197,25 @@ export async function notesGoing(
           return null
         })
   const notes = notesOf(bites ?? [], leetypeNotes())
+  const sent = readSent(storage, pairing)
+  const isHeld = (note: StudyNote): boolean => studyNoteKey(note) in sent.notes
+  // Of six soundbites, whichever the person picks may be the next to go.
+  const leaving = [
+    ...notesOf(bites ?? [], []).filter(isHeld),
+    ...notesOf(
+      [],
+      nextToLeave(
+        leetypeNotes(),
+        LEETYPE_TAKES_MAX,
+        ASKED_AHEAD,
+        (note) => notesOf([], [note]).every(isHeld),
+        ({ notedAt }) => notedAt
+      )
+    ),
+  ]
   return {
-    going: notesToSend(notes, readSent(storage, pairing)),
+    going: notesToSend(notes, sent),
+    ahead: notAsked(pairing, leaving, studyNoteKey),
     onPhone: notesOnPhone(notes, bites !== null),
   }
 }
@@ -209,8 +245,11 @@ async function keyedGoing<T>(
   }
 }
 
-/** What a run carries of the grammar-lens record (`./lens-record`). */
-export const lensGoing = (
+/**
+ * The grammar-lens entries home doesn't hold as they are, and which are on
+ * the phone, for a count of what waits.
+ */
+export const lensWaiting = (
   pairing: string,
   storage: KeyedStorage | null
 ): Promise<KeyedGoing<LensEntry>> =>
@@ -221,6 +260,35 @@ export const lensGoing = (
     lensKey,
     lensToSend
   )
+
+/**
+ * What a run carries of the grammar-lens record (`./lens-record`), and those
+ * next in line to leave it, asked again once a launch (AHD1).
+ */
+export async function lensGoing(
+  pairing: string,
+  storage: KeyedStorage | null
+): Promise<KeyedGoing<LensEntry>> {
+  const waiting = await lensWaiting(pairing, storage)
+  if (waiting.unread === true) return waiting
+  const { LENS_RECORD_MAX, lensRecordForExport, lensRecordKept } =
+    await import("@some-ui/topik")
+  const { lens } = readSent(storage, pairing)
+  const { entries } = lensRecordForExport()
+  // Those this build can't read take room as well.
+  const unread = lensRecordKept() - entries.length
+  const leaving = nextToLeave(
+    entries,
+    LENS_RECORD_MAX - unread,
+    ASKED_AHEAD,
+    (entry) => lens[lensKey(entry)] === lensDigest(entry),
+    ({ closedAt }) => Date.parse(closedAt)
+  )
+  return {
+    ...waiting,
+    ahead: notAsked(pairing, leaving, lensKey),
+  }
+}
 
 /**
  * What this phone has of the rest of Korean's record that home doesn't hold

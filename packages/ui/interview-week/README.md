@@ -30,6 +30,48 @@ C2121), with three families only a step asks (`logistics`, `the-role`,
 `approach`). `@some-ui/job-desk`'s `rehearsalsOwed` decides which steps are
 owed one. A step's session has no essay.
 
+`src/lib/quickfire` (#4470, epic #4469): Quickfire's cards, short facts of a
+language or a framework, each a question with choices. The owner picks one and
+may say why aloud; the phone never says whether a fact's pick was right, and the
+week's essay does. The routine writes a card whole, and `offer` (`key.ts`) splits it:
+
+- **The set** (`set.ts`, `some-ui.quickfire-set/1`), which the phone gets: one
+  per week and topic, named `2027-w02-typescript`. A card is `knowledge`
+  (Rust, TypeScript, React, Next.js) or `decision` (a recorded call, #3181).
+  Its cards are numbered and its choices shuffled, and the schema refuses
+  anything of the key. A spoken reason's ref is `<set>:<card>`.
+- **The key** (`key.ts`, `some-ui.quickfire-key/1`), which only the routine
+  reads while its week runs, and home archives
+  after, once #4472 lands (C3031): the right choice, why each is right or wrong, the concept and the
+  proof. A proof is a run of the subject's own tools or its official docs'
+  page and version (`PROOFS`); a decision's is its recorded call at a commit. The package exports nothing of it
+  (`__tests__/apart.test.ts`, C3027).
+- **The routine** (`routine.ts`, `finish.ts`, `scripts/quickfire.ts`, #4474),
+  run as `QUICKFIRE-ROUTINE.md` says. Each week it writes a set for each
+  subject: at most three facts to ask again, chosen from the decay record
+  (`@some-ui/video-render/decay`) of what was picked, and the rest new
+  (C3033). QP1: `finish` runs each program itself (`@some-ui/program-proof`)
+  and finds each quote on its page, and refuses a card whose proof doesn't
+  hold (C3034). Its essay half writes the closed week's essay (`essay.ts`).
+
+A card's level says how commonly its fact is met: `everyday`, `sometimes` or
+`seldom` (C3026). `sample.json` holds eight proved cards, two a subject, keys
+and all; it is public, so the routine must not offer them.
+
+`essay.ts`, with `owed.ts` and `words.ts` (#4473, C3045), turns a closed week into its essay, a cards essay
+(`@some-ui/video-render`'s `cards-essay.ts`) with a chapter for each language
+(C3046). For each card: the question, the owner's own reason, then the answer, why,
+and why not each other choice (C3047). `essayOwed` gives the routine what a week is
+owed, or why it has to wait: a set is still open, or a take isn't heard yet. The
+model writes only what is said (`sample-words.json`), and `quickfireEssay` checks it
+and gives the file to put. It teaches at most `TAUGHT_MOST` cards: one of each
+language, then the ones picked wrong, then the rest (C3048); the others are named in the video's description
+and listed as `untaught`. A newer take home couldn't make out is said beside the
+one it plays. Each card's newest take that couldn't be made out, with none heard after it,
+is listed as `unheard` for the routine to report, an untaught card's too. When the owner's takes run long, the longest is left out
+whole, and the essay says so (C3048). The sample's essay is
+`@some-ui/video-render`'s showcase `sample/videos/quickfire`.
+
 `src/lib/monday` and `scripts/monday.ts` (#2935): the Monday routine that
 writes each week, run as `ROUTINE.md` says. Code chooses every question's
 family and variant, each decision question's recorded call, and each card's

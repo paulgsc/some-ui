@@ -154,10 +154,21 @@ vi.mock("@/lib/device-backend/storage-view", () => ({
 
 /** What the phone let go on home's word. */
 const letGo = vi.hoisted((): { ids: Array<string> } => ({ ids: [] }))
-vi.mock("@/lib/home-link/let-go", () => ({
+vi.mock("@/lib/home-link/let-go", async () => ({
+  deleteHere: await import("@/lib/tenant/queries").then(
+    ({ sessionsRepository }) =>
+      (id: string): Promise<void> =>
+        sessionsRepository.remove(id)
+  ),
   letGoUnchanged: (held: ReadonlyArray<{ id: string }>): Promise<number> => {
     letGo.ids.push(...held.map(({ id }) => id))
     return Promise.resolve(held.length)
+  },
+}))
+// None has left this phone on its own.
+vi.mock("@/lib/study-sessions/left", () => ({
+  sessionsLeft: {
+    every: (): Promise<Array<never>> => Promise.resolve([]),
   },
 }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -344,9 +355,14 @@ describe("the phone-full offer", () => {
   it("closes the offer when the session is no longer on the phone", async () => {
     home.state = PAIRED
     home.send = keepingHome()
-    vi.stubGlobal("fetch", () =>
+    // The phone's own store: it has no session, and none by that id.
+    vi.stubGlobal("fetch", (input: RequestInfo | URL) =>
       Promise.resolve(
-        new Response(JSON.stringify({ error: "not_found" }), { status: 404 })
+        String(input).endsWith("/sessions")
+          ? new Response("[]", { status: 200 })
+          : new Response(JSON.stringify({ error: "not_found" }), {
+              status: 404,
+            })
       )
     )
     render(withQueryClient(<DeviceStoragePrompt />))

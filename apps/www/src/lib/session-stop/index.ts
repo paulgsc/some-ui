@@ -27,7 +27,8 @@ import { finishedNaturally } from "@/lib/wind-down"
  *
  * SS1: a stopped session's clock stays put, and so does one behind the open
  * reflection drawer; each resume goes on from where it was left, and the
- * session closes with the time it played (`__tests__/stop-resume.test.ts`).
+ * session closes with the time it played (`__tests__/stop-resume.test.ts`),
+ * whether or not the phone has a network (OFW1, `providers/tanstack-query`).
  *
  * SS3 (promise, Change-Kind: defect, #4281):
  * - Claim: a stop, once kept, what each session counted and its one-tap
@@ -42,7 +43,8 @@ import { finishedNaturally } from "@/lib/wind-down"
  *   (the stops, the counts, the answers) × whether home holds it as it is, as it was, not
  *   at all, or no longer, put back from an older copy × whether its session is
  *   still on this device × what is done to answers before home hears it
- *   (changed, taken back, given again, let go).
+ *   (changed, taken back, given again, let go) × whether every build that
+ *   writes the list can read it (UR1, `lib/bounded-list/unread.ts`).
  * - Tolerance: counts or answers of one session under one id, kept on two phones
  *   (one backup set up twice, or, before C2823, another phone's played again
  *   from home) or by
@@ -50,15 +52,23 @@ import { finishedNaturally } from "@/lib/wind-down"
  *   home's latest; home keeps each version. A home put back from an older copy
  *   is given again what it lost as each would leave here or changes, not
  *   before. A write the storage refuses, being full, isn't kept; what is kept
- *   already stays. What a build before this one dropped is gone.
+ *   already stays. What a build before this one dropped is gone, and what one
+ *   from before UR1 moved aside stays in its copy, unshown (C3020). What UR1
+ *   accepts, this does: a session counted again under a build that couldn't
+ *   read its counts keeps the later tally; answers taken back or let go under
+ *   one that couldn't read them come back as given before, and home, if it
+ *   hadn't heard they went, isn't told; and an app killed on a phone too full for the note leaves a row
+ *   to its copy.
  *   Answers all taken back or let go on a full phone, the app closed in the
  *   instant before that is noted, leave home's latest as it was; so do
  *   answers let go on a phone since unpaired that was always too full to keep
  *   any word of its home. What is owed isn't kept for one home or another: a
  *   phone paired with one, then another, then the first again can leave the
  *   first with an answer taken back in between.
- * - Proof: `__tests__/index.test.ts`, "SS3", and
- *   `lib/home-link/__tests__/session-notes.test.ts` for what home holds.
+ * - Proof: `__tests__/index.test.ts`, "SS3" and, for a row a build couldn't
+ *   read, "UR1", with `lib/session-reflection/__tests__/unread.test.ts` for
+ *   the answers; `lib/home-link/__tests__/session-notes.test.ts` for what home
+ *   holds.
  */
 
 export const REASONS = [
@@ -71,6 +81,10 @@ export const REASONS = [
 ] as const
 
 export type Reason = (typeof REASONS)[number][0]
+
+/** A reason in the words it is picked by. */
+export const reasonSaid = (reason: Reason): string =>
+  REASONS.find(([id]) => id === reason)?.[1] ?? ""
 
 const OUTCOMES = ["open", "resumed", "done", "lapsed"] as const
 
@@ -97,21 +111,34 @@ export type Stop = SessionMatch & {
 export const PICK_UP_MS = 30 * 60_000
 /** Back within this after leaving: a glance, not a stop. */
 export const GLANCE_MS = 60_000
+const isStop = (value: unknown): value is Stop => {
+  if (typeof value !== "object" || value === null) return false
+  const field = (key: keyof Stop): unknown => Reflect.get(value, key)
+  const reason = field("reason")
+  return (
+    typeof field("sessionId") === "string" &&
+    typeof field("stoppedAt") === "string" &&
+    typeof field("elapsedMs") === "number" &&
+    OUTCOMES.some((o) => o === field("outcome")) &&
+    (reason === null || REASONS.some(([id]) => id === reason))
+  )
+}
+
 const store = boundedList(
   "some-ui:session-stops",
   // Neither list drops anything by itself (SS3): `letGoNotes` alone does.
   Number.POSITIVE_INFINITY,
-  (value): value is Stop => {
-    if (typeof value !== "object" || value === null) return false
-    const field = (key: keyof Stop): unknown => Reflect.get(value, key)
-    const reason = field("reason")
-    return (
-      typeof field("sessionId") === "string" &&
-      typeof field("stoppedAt") === "string" &&
-      typeof field("elapsedMs") === "number" &&
-      OUTCOMES.some((o) => o === field("outcome")) &&
-      (reason === null || REASONS.some(([id]) => id === reason))
-    )
+  isStop,
+  undefined,
+  {
+    // Two of a session's that say no time aren't one stop.
+    id: ({ sessionId, stoppedAt }) =>
+      typeof sessionId === "string" && typeof stoppedAt === "string"
+        ? `${sessionId}/${stoppedAt}`
+        : null,
+    at: ({ stoppedAt }) => Date.parse(stoppedAt),
+    // One home holds may have left, and that build may have read it (UR1).
+    fromCopy: () => false,
   }
 )
 
@@ -144,14 +171,23 @@ const PATHS = [
   "pickUps",
 ] as const satisfies ReadonlyArray<Path>
 
+const isPathCounts = (value: unknown): value is PathCounts =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof Reflect.get(value, "sessionId") === "string" &&
+  PATHS.every((path) => typeof Reflect.get(value, path) === "number")
+
 const paths = boundedList(
   "some-ui:session-paths",
   Number.POSITIVE_INFINITY,
-  (value): value is PathCounts =>
-    typeof value === "object" &&
-    value !== null &&
-    typeof Reflect.get(value, "sessionId") === "string" &&
-    PATHS.every((path) => typeof Reflect.get(value, path) === "number")
+  isPathCounts,
+  undefined,
+  {
+    id: ({ sessionId }) => sessionId,
+    // Counts say no time: after those counted since.
+    at: () => 0,
+    fromCopy: () => false,
+  }
 )
 
 /** Each counted session's paths, most recently counted first. */
@@ -277,11 +313,113 @@ export function allStops(): Array<Stop> {
   return store.read()
 }
 
+/** The stops home keeps from every phone, as the home link hands them in. */
+type StopsAtHome = {
+  /** Home's, as last read: the same array until one moves. */
+  readonly held: () => ReadonlyArray<unknown>
+  readonly subscribe: (listener: () => void) => () => void
+  /** Asks home while a screen that shows a stop is open, until the returned stop. */
+  readonly watch: () => () => void
+}
+
+let atHome: StopsAtHome | null = null
+const handed = createListeners()
+
+/**
+ * Those of the other phones (NRB1, `lib/home-link/session-notes-copy`), for a
+ * screen that shows a stop (`./use-stops-from-home`): what sends, picks
+ * up or closes a session reads this phone's own alone.
+ */
+export const stopsFromHome = {
+  /** The home link hands them in; the Android app alone. */
+  hand(port: StopsAtHome): void {
+    atHome = port
+    handed.notify()
+  },
+  held: (): ReadonlyArray<unknown> => atHome?.held() ?? NONE_HELD,
+  subscribe(listener: () => void): () => void {
+    let stop = atHome?.subscribe(listener)
+    const unlisten = handed.add(() => {
+      stop?.()
+      stop = atHome?.subscribe(listener)
+      listener()
+    })
+    return (): void => {
+      unlisten()
+      stop?.()
+    }
+  },
+  /** Asks home until the returned stop; from when they are handed in, if later. */
+  watch(): () => void {
+    let stop = atHome?.watch()
+    const unlisten = handed.add(() => {
+      stop?.()
+      stop = atHome?.watch()
+    })
+    return (): void => {
+      unlisten()
+      stop?.()
+    }
+  },
+}
+const NONE_HELD: ReadonlyArray<unknown> = []
+
+const lastFirst = (a: Stop, b: Stop): number =>
+  b.stoppedAt.localeCompare(a.stoppedAt)
+
+/** The stops another phone sent home of the session home or that phone names `sessionId`, the last first. */
+const allAtHome = (sessionId: string): ReadonlyArray<Stop> =>
+  stopsFromHome
+    .held()
+    .filter(isStop)
+    .filter(
+      (stop) =>
+        stop.sessionId === sessionId ||
+        stop.homeSessionIds?.includes(sessionId) === true
+    )
+    .sort(lastFirst)
+
+/** Whether what home gave names its session as `SessionMatch` says. */
+const isNamed = (note: Pick<Stop, "homeSessionIds">): boolean => {
+  const ids: unknown = note.homeSessionIds
+  return (
+    ids === undefined ||
+    (Array.isArray(ids) && ids.every((id) => typeof id === "string"))
+  )
+}
+
+/** The stops home holds, of any phone, that this phone has none of its own of (NRB1). */
+export function stopsAtHome(): Array<Stop> {
+  const own = store.read()
+  return stopsFromHome
+    .held()
+    .filter(isStop)
+    .filter((stop) => isNamed(stop) && !own.some(same(stop)))
+}
+
+/** The counts among `atHome`, as home gave them. */
+export const pathCountsIn = (
+  atHome: ReadonlyArray<unknown>
+): Array<PathCounts> => atHome.filter(isPathCounts).filter(isNamed)
+
 /** Whether this device kept `stop`: its own dialog says when it didn't. */
 export const isStopKept = (stop: Stop): boolean => store.read().some(same(stop))
 
-export function latestStop(sessionId: string): Stop | null {
-  return store.read().find((s) => s.sessionId === sessionId) ?? null
+export const latestStop = (sessionId: string): Stop | null =>
+  latestOf(store.read(), sessionId)
+
+/** Session `sessionId`'s last among `stops`. */
+export function latestOf(
+  stops: ReadonlyArray<Stop>,
+  sessionId: string
+): Stop | null {
+  // By when, not by place: a write to an older one puts it first.
+  return stops
+    .filter((s) => s.sessionId === sessionId)
+    .reduce<Stop | null>(
+      (last, s) => (last === null || s.stoppedAt > last.stoppedAt ? s : last),
+      null
+    )
 }
 
 /**
@@ -312,21 +450,33 @@ export function msSinceStop(stop: Stop, now: Date): number {
 
 /**
  * Ended at its stop, not at its end: what the wrap and Home call cut short.
- * Measured against the plan at the stop, which includes any "+5 min".
+ * Measured against the plan at the stop, which includes any "+5 min". This
+ * phone's own that the session ended at, or else the other phone's (NRB1),
+ * whatever either stopped it at since.
  */
 export function cutShortStop(
   session: Pick<SessionRecord, "id" | "finalElapsedMs">
 ): Stop | null {
-  const stop = latestStop(session.id)
-  if (stop?.outcome !== "done" && stop?.outcome !== "lapsed") return null
-  if (finishedNaturally(stop.elapsedMs, stop.plannedMs)) return null
-  // `closedPatch` ends the session where it stopped. Ended elsewhere, it
-  // finished another time: set back and played again, or this was a replay's.
+  const own = store
+    .read()
+    .filter(({ sessionId }) => sessionId === session.id)
+    .sort(lastFirst)
+  const theirs = allAtHome(session.id)
   const { finalElapsedMs } = session
-  return finalElapsedMs === undefined ||
-    Math.abs(finalElapsedMs - stop.elapsedMs) < 1_000
-    ? stop
-    : null
+  const isEnd = (stop: Stop): boolean =>
+    (stop.outcome === "done" || stop.outcome === "lapsed") &&
+    !finishedNaturally(stop.elapsedMs, stop.plannedMs) &&
+    // `closedPatch` ends the session where it stopped. Ended elsewhere, it
+    // finished another time: set back and played again, or this was a replay's.
+    (finalElapsedMs === undefined ||
+      Math.abs(finalElapsedMs - stop.elapsedMs) < 1_000)
+  // This phone's own first, whatever the other's clock says of theirs.
+  if (finalElapsedMs !== undefined)
+    return own.find(isEnd) ?? theirs.find(isEnd) ?? null
+  // Nothing says where it ended: only the last stop of all can say it did.
+  // The same one, sent home and read back, is this phone's own.
+  const last = [...own, ...theirs].sort(lastFirst).at(0)
+  return last !== undefined && isEnd(last) ? last : null
 }
 
 /**

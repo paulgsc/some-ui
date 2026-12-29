@@ -71,7 +71,14 @@ import {
 import { z } from "zod"
 
 import { CALL_OPTIONS } from "./call-recording"
-import { fail, here, jsonOr, runCommand } from "./command"
+import {
+  commandProgress,
+  fail,
+  here,
+  jsonOr,
+  runCommand,
+  sayingWhere,
+} from "./command"
 import { conversationSeries, renderConversationCuts } from "./conversation-cuts"
 import { policyOf } from "./voiced"
 
@@ -200,7 +207,11 @@ async function podcast(
     if (!files.ok)
       fail([`The takes in ${at} don't fit the version:`, ...files.problems])
     const takeOf = new Map(Object.entries(files.value))
-    for (const s of spans) {
+    for (const [i, s] of spans.entries()) {
+      commandProgress().step({
+        name: "the owner's turn",
+        of: { index: i + 1, total: spans.length },
+      })
       const take = takeOf.get(s.take)
       if (take === undefined) fail([`${s.turn}: home handed no take ${s.take}`])
       const work = join("cache", "condition", s.turn)
@@ -240,6 +251,7 @@ async function podcast(
   }
   const laid = laidPodcast(version, voice, await madeTurns(root, version))
   if (!laid.ok) fail(laid.problems)
+  commandProgress().step({ name: "laying the podcast" })
   const ms = await layAudio(
     ports,
     version.turns.map((t, i) => ({
@@ -307,4 +319,4 @@ async function main(): Promise<void> {
   else await video(state, version, root)
 }
 
-await runCommand(main)
+await runCommand(() => sayingWhere("record:conversation", values, main))

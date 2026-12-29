@@ -349,7 +349,7 @@ export function notePairingScope(
 }
 
 /** The scope noted for pairing `id`, or null. */
-function scopeOfPairing(storage: Store, id: string): string | null {
+export function scopeOfPairing(storage: Store, id: string): string | null {
   if (storage === null) return null
   let raw: string | null
   try {
@@ -371,6 +371,10 @@ function scopeOfPairing(storage: Store, id: string): string | null {
 export function readSent(storage: Store, pairing: string): Sent {
   return underHome(readUnder(storage, pairing), homeVersion())
 }
+
+/** The memory kept here, whichever pairing it is under; null where there is none. */
+export const lastSent = (storage: Store): Sent | null =>
+  openKept<Sent | null>(storage, SENT_KEY, readSentRecord, null).value
 
 /** Whether this phone keeps what a home it was paired with held. */
 export function wasPaired(storage: Store): boolean {
@@ -453,6 +457,8 @@ function readUnder(storage: Store, pairing: string): Sent {
  */
 export type KeyedGoing<T> = {
   readonly going: ReadonlyArray<T>
+  /** What home once said it holds and may leave next, to be asked of it again (AHD1, `./ask-ahead`). */
+  readonly ahead?: ReadonlyArray<T>
   /** True for a key whose item is on the phone, or may be (unread). */
   readonly onPhone: (key: string) => boolean
   /** It couldn't be read, so `going` says nothing of what waits. */
@@ -461,6 +467,8 @@ export type KeyedGoing<T> = {
 
 /** For each map `sent` keeps only while its item is on the phone, which stay. */
 export type Staying = {
+  readonly reflections?: (key: string) => boolean
+  readonly prompts?: (key: string) => boolean
   readonly notes?: (key: string) => boolean
   readonly lens?: (key: string) => boolean
   readonly korean?: (key: string) => boolean
@@ -522,8 +530,11 @@ export function rememberSent(
     refused: { ...without(sent.refused, more.shelf), ...more.refused },
     leetype: { ...sent.leetype, ...more.leetype },
     studio: { ...sent.studio, ...more.studio },
-    reflections: { ...sent.reflections, ...more.reflections },
-    prompts: { ...sent.prompts, ...more.prompts },
+    reflections: keptOnly(
+      { ...sent.reflections, ...more.reflections },
+      stays.reflections
+    ),
+    prompts: keptOnly({ ...sent.prompts, ...more.prompts }, stays.prompts),
     notes: keptOnly({ ...sent.notes, ...more.notes }, stays.notes),
     lens: keptOnly({ ...sent.lens, ...more.lens }, stays.lens),
     korean: keptOnly({ ...sent.korean, ...more.korean }, stays.korean),

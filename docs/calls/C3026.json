@@ -1,0 +1,20 @@
+{
+  "id": "C3026",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/set.ts"
+  ],
+  "chose": "A knowledge card names one of three levels, by how commonly its fact is met and never by how long its card is: `everyday` (in most days' code), `sometimes` (in some weeks') and `seldom` (the first to be forgotten). Skills tests of this kind mostly publish three steps too, easy to hard or by years of experience, with no shared definition of what a step is, so ours says what it means. That is from a search's summaries of their public help pages, not a study of them. A decision card has no level.",
+  "options": [
+    "easy, medium and hard; rejected: no test maker's definition is shared, and a routine would guess",
+    "years of experience, as some tests do; rejected: it grades the owner, not the fact",
+    "how commonly the fact is met, in three steps (chosen)"
+  ],
+  "gray": "The owner asked for the levels such tests recommend, 'if there's levels or whatever', and then described the cards as things you know and forget. No published scheme fits that, and how many steps to have was open.",
+  "undo": "Change LEVELS in set.ts. A level already in a set on home must keep reading, so add the new names beside the old.",
+  "refs": [
+    "#4469",
+    "#4470"
+  ]
+}

@@ -24,13 +24,26 @@
  *   `answersToLeave`) is
  *   sent once more, and leaves only on that run's answer: home says it is
  *   unchanged, or takes it again.
+ * - **A session's answers are asked after first** (NRB1): both phones write
+ *   the one set, so a run that has any to send reads what stands on home. One
+ *   home has had goes again only where home has none of that session's, or
+ *   that very one without its names; where another phone's stands, given since, it stays.
+ *   The read is of every session's answers, 200 a request, so a tap costs home
+ *   one more request for each 200 sessions answered.
  * - **Refused** (`409`, `422`): kept here, and not offered again as it is
  *   until home is another version (RFA1, `./sent`).
  * - **A home that keeps none yet** (`404`): they wait, said to the native log
  *   once a launch, and the rest of the drain goes on.
  */
 import type { HomeCall, KeyedStorage } from "@some-ui/core-utils"
-import { fingerprintOf, localStorageOrNull } from "@some-ui/core-utils"
+import {
+  canonicalJson,
+  fingerprintOf,
+  isRecord,
+  localStorageOrNull,
+  readAs,
+} from "@some-ui/core-utils"
+import { z } from "zod"
 
 import type { SessionMatch } from "@/lib/session-match"
 import type {
@@ -44,6 +57,7 @@ import {
   allPathCounts,
   allStops,
   lapseStops,
+  latestOf,
   letGoNotes,
   nameNotes,
   olderNotes,
@@ -51,13 +65,16 @@ import {
 import { homeIdsOf, readReceipt } from "@/lib/tenant/copy-receipt"
 import type { SessionRecord } from "@/lib/tenant/types"
 
+import type { HomeCopy } from "./home-copy"
 import { pairing } from "./index"
 import { untakenTold } from "./keyed-send"
 import type { Answers } from "./leave-on-answer"
 import type { EachSent, LogReport } from "./leetype-log"
 import { entryCarries, sendEach } from "./leetype-log"
+import type { Pairing } from "./model"
 import type { KeyedGoing, Sent } from "./sent"
-import { readSent, wasPaired } from "./sent"
+import { lastSent, readSent, wasPaired } from "./sent"
+import { answerOrEnd } from "./shelf"
 
 /** A session's answers as home is told them: none, once all are taken back. */
 type AnswersNote = Omit<Reflection, "body"> & { readonly answers: Given }
@@ -65,17 +82,26 @@ type AnswersNote = Omit<Reflection, "body"> & { readonly answers: Given }
 /** One note as home is told it: `note` is the phone's own record. */
 export type SessionNote = {
   readonly key: string
-  /** `note`'s fingerprint, by which `./sent` knows it. */
+  /** `note`'s fingerprint, by which `./sent` knows it; an answers note's own first, then with its session's names (`answersNote`). */
   readonly as: string
+  /** Home has had it as it is: sent again only by what stands there now. */
+  readonly isHad?: true
 } & (
   | { readonly kind: "stop"; readonly note: Stop }
   | { readonly kind: "paths"; readonly note: PathCounts }
   | { readonly kind: "answers"; readonly note: AnswersNote }
 )
 
+/** A stop's key on home: its session, and when it was. */
+export const stopKey = ({
+  sessionId,
+  stoppedAt,
+}: Pick<Stop, "sessionId" | "stoppedAt">): string =>
+  `${sessionId}.${String(Date.parse(stoppedAt))}`
+
 const stopNote = (note: Stop): SessionNote => ({
   kind: "stop",
-  key: `${note.sessionId}.${String(Date.parse(note.stoppedAt))}`,
+  key: stopKey(note),
   as: fingerprintOf(note),
   note,
 })
@@ -94,12 +120,30 @@ function answersNote({
 }: AnswersOwed & Partial<Reflection>): SessionNote {
   const given = body?.kind === "answers" ? body.answers : answers
   const note = { ...set, answers: given ?? {} }
+  const { sessionCreatedAt: _made, homeSessionIds: _ids, ...itself } = note
   return {
     kind: "answers",
     key: note.sessionId,
-    as: fingerprintOf(note),
+    as: `${fingerprintOf(itself)} ${fingerprintOf(note)}`,
     note,
   }
+}
+
+/** What `said` says of a note, where it is of `note`: `itself`, named otherwise since, or `whole`. */
+function saidOf(
+  said: string | undefined,
+  note: SessionNote
+): "whole" | "itself" | null {
+  if (said === undefined) return null
+  if (said === note.as) return "whole"
+  if (note.kind !== "answers") return null
+  // A build before the two kept the whole one's alone.
+  const [itself, whole] = note.as.split(" ")
+  return said === whole
+    ? "whole"
+    : said.split(" ")[0] === itself
+      ? "itself"
+      : null
 }
 
 /**
@@ -119,7 +163,7 @@ export function sessionNotesOf(
   // they grow.
   const isEnded = (sessionId: string): boolean => {
     if (!unfinished.has(sessionId)) return true
-    const last = stops.find((stop) => stop.sessionId === sessionId)
+    const last = latestOf(stops, sessionId)
     return last?.outcome === "done" || last?.outcome === "lapsed"
   }
   return [
@@ -152,10 +196,14 @@ const REFUSED = "refused "
 export const isNoteHeld = (said: string): boolean => !said.startsWith(REFUSED)
 
 const isHeld = (note: SessionNote, answers: Answers): boolean =>
-  answers[sessionNoteKey(note)] === note.as
+  saidOf(answers[sessionNoteKey(note)], note) !== null
 
-const isRefused = (note: SessionNote, answers: Answers): boolean =>
-  answers[sessionNoteKey(note)] === `${REFUSED}${note.as}`
+const isRefused = (note: SessionNote, answers: Answers): boolean => {
+  const said = answers[sessionNoteKey(note)] ?? ""
+  return (
+    !isNoteHeld(said) && saidOf(said.slice(REFUSED.length), note) === "whole"
+  )
+}
 
 /** Of `notes`, those home neither holds nor refused as they are now. */
 export const sessionNotesToSend = (
@@ -175,20 +223,45 @@ export const sessionNotesRefused = (
   notes.filter((note) => isRefused(note, sent.sessionNotes))
 
 /**
+ * A session a note here can be of: one on this phone, or, with home's id for
+ * it, one that left (`lib/study-sessions/left`), which the receipt no longer has.
+ */
+export type NamedSession = Pick<SessionRecord, "id" | "createdAt"> & {
+  readonly homeId?: string
+}
+
+/** Home's ids for the session `id`: from the copy receipt, and `sessions`. */
+export function homeIdsHere(
+  storage: KeyedStorage | null,
+  sessions: ReadonlyArray<NamedSession>
+): (id: string) => ReadonlyArray<string> {
+  const receipt = storage === null ? {} : readReceipt(storage)
+  const left = new Map(sessions.map(({ id, homeId }) => [id, homeId]))
+  return (id) => {
+    const homeId = left.get(id)
+    return [
+      ...homeIdsOf(receipt, id),
+      // Its own id says nothing more.
+      ...(homeId === undefined || homeId === id ? [] : [homeId]),
+    ]
+  }
+}
+
+/**
  * Names the session of each note here by what this phone knows of it: when it
- * was made, from `sessions`, and home's ids for it, from the copy receipt.
+ * was made, from `sessions`, and home's ids for it (`homeIdsHere`).
  */
 export function nameSessionNotes(
   storage: KeyedStorage | null,
-  sessions: ReadonlyArray<SessionRecord>
+  sessions: ReadonlyArray<NamedSession>
 ): void {
   const made = new Map(sessions.map((s) => [s.id, s.createdAt]))
-  const receipt = storage === null ? {} : readReceipt(storage)
+  const homeIds = homeIdsHere(storage, sessions)
   const matchOf = (sessionId: string): SessionMatch => {
     const sessionCreatedAt = made.get(sessionId)
     return {
       ...(sessionCreatedAt === undefined ? {} : { sessionCreatedAt }),
-      homeSessionIds: homeIdsOf(receipt, sessionId),
+      homeSessionIds: homeIds(sessionId),
     }
   }
   nameNotes(matchOf)
@@ -216,11 +289,25 @@ export function sessionNotesGoing(
   const leaving = [
     ...older.stops.map(stopNote),
     ...older.paths.map(pathsNote),
-    ...answers.given.map(answersNote),
-    ...answers.owed.map(answersNote),
   ].filter((note) => isHeld(note, sent.sessionNotes))
+  // Asked after again: the sets that may leave, and those named since. One
+  // another phone's stands in the place of isn't: it waits here for nothing.
+  const isPassed = reflections.passedAtHome()
+  const mayGo = new Set(
+    [...answers.given, ...answers.owed].map((s) => s.sessionId)
+  )
+  const had = notes.flatMap((note) =>
+    note.kind === "answers" &&
+    isHeld(note, sent.sessionNotes) &&
+    (mayGo.has(note.key) ||
+      saidOf(sent.sessionNotes[sessionNoteKey(note)], note) === "itself") &&
+    !isPassed(note.note)
+      ? [{ ...note, isHad: true as const }]
+      : []
+  )
+  acked.clear()
   return {
-    going: [...sessionNotesToSend(notes, sent), ...leaving],
+    going: [...sessionNotesToSend(notes, sent), ...leaving, ...had],
     onPhone: (key) => keys.has(key),
   }
 }
@@ -232,14 +319,70 @@ const isOneOf = (
   return (sessionId) => ids.has(sessionId)
 }
 
+/** A stop or a set of answers as home holds it, by home's own answer. */
+type NoteAtHome = {
+  readonly id: string
+  readonly revision: number
+  readonly writtenAt: string
+  readonly note: unknown
+}
+
+/** What home said in this run that it holds, by id: what stood as it was read, then this phone's own as home took them. */
+const acked = new Map<string, NoteAtHome>()
+
+/** This phone's copy of home's (`./session-notes-copy`): what it holds, and what hears, at a run's end, what home said it holds. */
+let copyHere: Pick<HomeCopy, "held" | "adopt"> = {
+  held: () => [],
+  adopt: () => undefined,
+}
+export const overNotesCopy = (copy: typeof copyHere): void => {
+  copyHere = copy
+}
+
+const ACK = z.object({
+  entry: z.object({ writtenAt: z.string(), revision: z.number() }),
+})
+
+/** `GET /session-notes/:kind`: each note at its newest, in the order written. */
+export const NOTES_PAGE = z.object({
+  entries: z.array(
+    z.object({
+      key: z.string(),
+      revision: z.number(),
+      body: z.record(z.string(), z.unknown()),
+      writtenAt: z.string(),
+    })
+  ),
+  next: z.number(),
+  more: z.boolean(),
+})
+
 /**
- * Lets go of the older of those home said, in this run (`answers`), it holds
- * as they are now (SS3).
+ * Whether home has said it holds a set of answers of this phone's as it is
+ * now, under the pairing held now, or, while that is still read, the one it
+ * was sent by; one reading, for one look.
+ */
+export function answersHeldAtHome(
+  now: Pairing = pairing()
+): (set: AnswersOwed) => boolean {
+  const storage = localStorageOrNull()
+  if (now.kind === "unpaired") return () => false
+  const sent =
+    now.kind === "paired" ? readSent(storage, now.id) : lastSent(storage)
+  return (set) => sent !== null && isHeld(answersNote(set), sent.sessionNotes)
+}
+
+/**
+ * Keeps in the copy of home's what home said it now holds, so a screen shows
+ * no older word of home's in its place (NRB1). Then lets go of the older of
+ * those home said, in this run (`answers`), it holds as they are now (SS3).
  */
 export function letGoHeldSessionNotes(
   answers: Answers,
   sessions: ReadonlyArray<SessionRecord>
 ): void {
+  if (acked.size > 0) copyHere.adopt([...acked.values()])
+  acked.clear()
   letGoNotes(
     {
       stop: (stop) => isHeld(stopNote(stop), answers),
@@ -247,8 +390,11 @@ export function letGoHeldSessionNotes(
     },
     isOneOf(sessions)
   )
-  const isAnswersHeld = (set: Parameters<typeof answersNote>[0]): boolean =>
-    isHeld(answersNote(set), answers)
+  const isAnswersHeld = (set: Parameters<typeof answersNote>[0]): boolean => {
+    const note = answersNote(set)
+    // Named anew while it went, home has yet to hear the name.
+    return saidOf(answers[sessionNoteKey(note)], note) === "whole"
+  }
   reflections.letGoAnswers(
     { given: isAnswersHeld, owed: isAnswersHeld },
     isOneOf(sessions)
@@ -263,8 +409,96 @@ const untaken = untakenTold("Session notes (send to home)", {
     "Home didn't take what was noted around a session, so it stays on this phone.",
 })
 
+/** What stands on home of one session's answers. */
+type Standing = {
+  readonly body: Readonly<Record<string, unknown>>
+  readonly revision: number
+  readonly writtenAt: string
+}
+
+/** What stands on home of each session's answers, by key; null where it can't be read, which `report` says when that ends the run. */
+async function answersStanding(
+  send: HomeCall,
+  report: LogReport
+): Promise<ReadonlyMap<string, Standing> | null> {
+  const standing = new Map<string, Standing>()
+  // From the first: one put back from an older copy counts from lower.
+  for (let after = 0; ;) {
+    const path = `/session-notes/answers?after=${String(after)}`
+    const answer = await answerOrEnd(send, report, "GET", path)
+    const page = answer?.status === 200 ? readAs(NOTES_PAGE, answer.body) : null
+    if (page === null) return null
+    for (const { key, body, revision, writtenAt } of page.entries) {
+      standing.set(key, { body, revision, writtenAt })
+      const id = sessionNoteKey({ kind: "answers", key })
+      acked.set(id, { id, revision, writtenAt, note: body })
+    }
+    if (!page.more || page.next <= after) return standing
+    after = page.next
+  }
+}
+
+/** Whether `standing`, on home, is `note` as this phone gave it, named or not. */
+const isItself = (
+  { note }: Extract<SessionNote, { kind: "answers" }>,
+  standing: unknown
+): boolean =>
+  isRecord(standing) &&
+  standing.id === note.id &&
+  standing.createdAt === note.createdAt
+
 /**
- * Sends `going` (`sendEach`); `answered` hears what `sent.sessionNotes`
+ * Whether what is `there` on home now stood before `each` did: home was put
+ * back from an older copy, and nothing given since.
+ */
+function isPutBack(
+  each: Extract<SessionNote, { kind: "answers" }>,
+  there: Standing
+): boolean {
+  const id = sessionNoteKey(each)
+  const had = copyHere.held().find((held) => held.id === id)
+  return (
+    had !== undefined &&
+    isItself(each, had.note) &&
+    typeof had.revision === "number" &&
+    had.revision > there.revision &&
+    Date.parse(String(had.writtenAt)) > Date.parse(there.writtenAt)
+  )
+}
+
+/**
+ * Of `going`, those to send now: a set of answers only by what stands on home
+ * (above), which `report` says it couldn't read when that ends the run. One
+ * that stands there as it is is `answered` by that.
+ */
+async function answersLast(
+  going: ReadonlyArray<SessionNote>,
+  send: HomeCall,
+  report: LogReport,
+  answered: (key: string, said: string) => void
+): Promise<ReadonlyArray<SessionNote>> {
+  if (!going.some(({ kind }) => kind === "answers")) return going
+  const standing = await answersStanding(send, report)
+  if (report.unreachable || report.forgotten) return []
+  return going.filter((each) => {
+    if (each.kind !== "answers") return true
+    if (standing === null) return each.isHad !== true
+    const there = standing.get(each.key)
+    if (there === undefined) return true
+    if (canonicalJson(there.body) === canonicalJson(each.note)) {
+      answered(sessionNoteKey(each), each.as)
+      return false
+    }
+    return (
+      each.isHad !== true ||
+      isItself(each, there.body) ||
+      isPutBack(each, there)
+    )
+  })
+}
+
+/**
+ * Sends `going` (`sendEach`), its answers by what stands on home (above); `answered` hears what `sent.sessionNotes`
  * should remember of each home held or refused.
  */
 export async function sendSessionNotes(
@@ -277,10 +511,14 @@ export async function sendSessionNotes(
     path: ({ kind, key }) =>
       `/session-notes/${kind}/${encodeURIComponent(key)}`,
     body: ({ note }) => note,
-    heldAs: (each, text, body) =>
-      Promise.resolve(
-        entryCarries(body, text) ? [sessionNoteKey(each), each.as] : null
-      ),
+    heldAs: (each, text, body) => {
+      if (!entryCarries(body, text)) return Promise.resolve(null)
+      const key = sessionNoteKey(each)
+      const entry = readAs(ACK, body)?.entry
+      if (each.kind !== "paths" && entry !== undefined)
+        acked.set(key, { id: key, ...entry, note: each.note })
+      return Promise.resolve([key, each.as])
+    },
     refused: (each, status) => {
       answered(sessionNoteKey(each), `${REFUSED}${each.as}`)
       untaken(sessionNoteKey(each), status)
@@ -289,5 +527,6 @@ export async function sendSessionNotes(
       untaken(sessionNoteKey(each), 404)
     },
   }
-  await sendEach(going, how, send, report, answered)
+  const now = await answersLast(going, send, report, answered)
+  await sendEach(now, how, send, report, answered)
 }
