@@ -32,7 +32,11 @@ import {
 } from "@/lib/study-sessions/home"
 import { KEPT_HERE } from "@/lib/study-sessions/leave"
 import { sessionsLeft } from "@/lib/study-sessions/left"
-import { oneRemoval, sessionsLetGo } from "@/lib/study-sessions/let-go"
+import {
+  oneRemoval,
+  SESSIONS_LET_GO_KEY,
+  sessionsLetGo,
+} from "@/lib/study-sessions/let-go"
 import type { SessionRecord } from "@/lib/tenant"
 import { RECEIPT_KEY } from "@/lib/tenant/copy-receipt"
 import { createHttpSessionsRepository } from "@/lib/tenant/http-sessions-repository"
@@ -94,6 +98,13 @@ async function keep(
 const names = async (): Promise<ReadonlyArray<string>> =>
   (await phone.store?.list())?.map(({ name }) => name) ?? []
 let kept: Array<SessionRecord> = []
+/** The note of what was let go by hand, never saved. */
+const noteLost = (): void => {
+  localStorage.setItem(
+    SESSIONS_LET_GO_KEY,
+    JSON.stringify({ whole: true, made: [] })
+  )
+}
 
 beforeEach(async () => {
   localStorage.clear()
@@ -240,6 +251,9 @@ it("exports one that left, asks home once for it where its copy was lost, and le
   phone.backend = backend
   expect(await leftSession(id)).not.toBeNull()
   expect(await hideLeft(left)).toBe(true)
+  expect(await leftSession(id)).toBeNull()
+  // Killed right after, the page's storage put back without the note of it.
+  noteLost()
   expect(await leftSession(id)).toBeNull()
   await refreshHomeSessions()
   expect((await ownStudySessions()).sessions).toHaveLength(KEPT_HERE)

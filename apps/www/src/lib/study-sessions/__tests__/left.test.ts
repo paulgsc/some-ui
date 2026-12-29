@@ -72,6 +72,7 @@ const gone = (
   pairing: "p1",
   scope: null,
   listed,
+  letGo: false,
 })
 
 describe("the record of what was let go by hand", () => {

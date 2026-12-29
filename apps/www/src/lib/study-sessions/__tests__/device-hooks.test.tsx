@@ -86,9 +86,11 @@ vi.mock("@/lib/study-sessions/left", () => ({
     every: (): Promise<ReadonlyArray<LeftSession>> =>
       Promise.resolve(link.left),
     heard: (): Promise<void> => Promise.resolve(),
-    forget: (id: string): Promise<void> => {
-      link.left = link.left.filter((one) => one.id !== id)
-      return Promise.resolve()
+    letGo: (id: string): Promise<boolean> => {
+      link.left = link.left.map((one) =>
+        one.id === id ? { ...one, letGo: true } : one
+      )
+      return Promise.resolve(true)
     },
   },
 }))
@@ -245,6 +247,7 @@ it("lets one that left go from the list as the app does it: found, noted, and go
       pairing: "p1",
       scope: null,
       listed: true,
+      letGo: false,
     },
   ]
   const { useHomeRead, useWithHome } =
@@ -447,6 +450,7 @@ describe("one that left, which the phone's copy hasn't", () => {
         pairing: "p2",
         scope: null,
         listed: true,
+        letGo: false,
       },
     ]
     const { useHomeStudySession } = await import("@/lib/study-sessions")

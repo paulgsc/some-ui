@@ -221,6 +221,7 @@ const GONE: StudySessions["missing"] = new Map([
       pairing: "p1",
       scope: null,
       listed: true,
+      letGo: false,
     },
   ],
 ])

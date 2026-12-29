@@ -92,8 +92,14 @@ type HomeKeeps = {
     /**
      * Only what home hasn't answered that it holds, and `stays`: `proof` is
      * the tests that show a record leave once home holds it, and only then.
+     * `beside` says which few it keeps though home holds them, as a part of
+     * its cache, and where their number is.
      */
-    | { readonly by: "unsent"; readonly proof: ReadonlyArray<string> }
+    | {
+        readonly by: "unsent"
+        readonly proof: ReadonlyArray<string>
+        readonly beside?: string
+      }
     /** What home holds too, beyond any cache it names: the debt of #4277. */
     | {
         readonly by: "all"
@@ -458,8 +464,9 @@ export const HOME_KINDS = {
           "apps/www/src/lib/study-sessions/__tests__/leave.test.ts",
           "apps/www/src/lib/study-sessions/__tests__/leave-random.test.ts",
         ],
+        beside:
+          "Its own newest twenty finished, whole, though home holds them (C2940): `KEPT_HERE` in `lib/study-sessions/leave`.",
       },
-      // Beside it, this phone's own newest twenty (`study-sessions/leave`).
       cache: "studySessions",
     },
   },

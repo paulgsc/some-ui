@@ -46,11 +46,14 @@ const DOES = [
   "kill",
 ] as const
 
-type Kept = Pick<SessionRecord, "name" | "totalDurationMs">
+/** What a change moves, all of it on an older one's line too. */
+type Kept = Pick<SessionRecord, "name" | "totalDurationMs" | "activities">
 const isIt =
   (a: Kept) =>
   (b: Kept): boolean =>
-    a.name === b.name && a.totalDurationMs === b.totalDurationMs
+    a.name === b.name &&
+    a.totalDurationMs === b.totalDurationMs &&
+    JSON.stringify(a.activities) === JSON.stringify(b.activities)
 
 class World {
   readonly broke: Array<string> = []
@@ -117,7 +120,7 @@ class World {
           !phone.own.some(({ id }) => id === session.id) &&
           !(
             left.has(session.id) &&
-            sessions.some((s) => s.id === session.id && s.name === name)
+            sessions.some((s) => s.id === session.id && isIt(session)(s))
           )
         )
           this.broke.push(
@@ -166,6 +169,8 @@ class World {
       const shown = sees.filter((s) => s.name === name)
       if (isThere && shown.length !== 1)
         this.broke.push(`${name} shows ${String(shown.length)} times`)
+      if (isThere && !shown.some(isIt(session)))
+        this.broke.push(`${name} shows otherwise than as it was last changed`)
       if (shown.some((s) => s.id !== session.id))
         this.broke.push(`${name} shows under another id than this phone's`)
     }
@@ -208,6 +213,10 @@ class World {
         const session: SessionRecord = {
           ...was,
           totalDurationMs: was.totalDurationMs + this.count,
+          // Sent once its receipt is lost, home keeps it beside the one before.
+          activities: [
+            { activityId: "topik", config: { level: String(this.count) } },
+          ],
           updatedAt: new Date(
             Date.UTC(2026, 11, 26, 0, 0, this.count)
           ).toISOString(),
@@ -234,9 +243,11 @@ class World {
         const made = this.made.get(shown.name)
         if (made?.by !== phone) return
         if (!(await phone.home.list()).some(isIt(made.session))) return
+        const isRow = phone.own.some(({ id }) => id === shown.id)
         if (!phone.letGo(shown.name)) return
-        // Saved: killed before, it would show again, as a tap undone.
-        phone.save()
+        // Saved: killed before, it would show again, as a tap undone. One that
+        // had left is marked in the database, which a kill doesn't undo.
+        if (isRow) phone.save()
         this.gone.get(phone)?.add(made.session.createdAt)
         return
       }
@@ -328,7 +339,9 @@ it("SOL1: loses no session and hides none, in random orders over two phones and 
   let left = 0
   for (let seed = SEED; seed < SEED + RUNS; seed += 1) {
     const next = unitIntervalsBySeed(seed)
-    const world = new World([await openHome(), await openHome()], next)
+    const homes = [await openHome(), await openHome()] as const
+    for (const { ties } of homes) ties.isFirstLast = next() < 0.5
+    const world = new World(homes, next)
     await world.run()
     left += world.left.count
     expect(

@@ -18,6 +18,9 @@ export const sessionsLeftKey = [...sessionsKey, "left"] as const
 const finishKey = (createdAt: unknown, completedAt: unknown): string =>
   `${instant(createdAt)} ${instant(completedAt)}`
 
+export const isFinished = (record: Held): boolean =>
+  record.status === "completed"
+
 export const keyOf = (record: Held): string =>
   finishKey(record.createdAt, record.completedAt)
 export const ownKey = (session: SessionRecord): string =>

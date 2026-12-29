@@ -118,7 +118,7 @@ import { sessionsRepository } from "@/lib/tenant/queries"
 import { isSessionRecord } from "@/lib/tenant/sessions-repository"
 
 import { fromHomeAs } from "./at-home"
-import { asIs, keyOf, leftKey, ownKey } from "./keys"
+import { asIs, isFinished, keyOf, leftKey, ownKey } from "./keys"
 import { createLeaver } from "./leave"
 import { phoneLeavePorts } from "./leave-ports"
 import { sessionsLeft } from "./left"
@@ -148,9 +148,6 @@ export const homeIdIn = (
     return ids.includes(one.homeId) ? one.homeId : (ids[0] ?? null)
   }
 }
-
-export const isFinished = (record: Held): boolean =>
-  record.status === "completed"
 
 /** Home's answer as what it holds, each kept as home gave it. */
 export const SESSIONS_ANSWER = z
@@ -314,7 +311,10 @@ export function studySessions(
     )
   )
   const ownMade = new Set(own.map((session) => instant(session.createdAt)))
-  const gone = new Set(letGo.made)
+  const gone = new Set([
+    ...letGo.made,
+    ...departed.flatMap((one) => (one.letGo ? [instant(one.createdAt)] : [])),
+  ])
   const known = sent === "unread" ? null : sent
   const guessed =
     letGo.whole || known === null ? new Set<string>() : sentMade(known)

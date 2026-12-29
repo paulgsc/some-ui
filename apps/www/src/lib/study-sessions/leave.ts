@@ -6,29 +6,29 @@
  * list is read for the study screens: no request of their own.
  *
  * SOL1 (promise, #4363):
- * - Claim: a study session leaves this phone on its own only on home's
- *   list, asked for within the last `FRESH_MS` under the pairing the phone
- *   holds then, that has it with all it carries (`sameRecord`), as this
- *   phone had sent it before the list was asked for and still has it; once
- *   the phone's copy of home's is stored with it, or with as many as it has
- *   room for; noted as
- *   left in the very write that removes it, while that pairing still
- *   stands; and never one home was sent, or sent a change of, within the
- *   last `SETTLED_MS`, nor one unfinished, finished or started today, among
- *   the newest `KEPT_HERE` as that list came, whose page the app still holds, or whose last
- *   save failed. It then shows, and is exported, as while it was here, or
- *   is said to be missing; and what is noted of it, before it left or
- *   since, is named by home's id for it too.
+ * - Claim: a study session leaves this phone on its own only on home's list,
+ *   asked for within the last `FRESH_MS` under the pairing the phone holds
+ *   then, that has it with all it carries (`sameRecord`), and no other
+ *   finished copy of it that differs, as this phone had sent it before the
+ *   list was asked for and still has it; once the phone's copy of home's is
+ *   stored with it, or with as many as it has room for; noted as left in the
+ *   very write that removes it, while that pairing still stands; and never one
+ *   home was sent, or sent a change of, within the last `SETTLED_MS`, nor one
+ *   unfinished, finished or started today, among the newest `KEPT_HERE` as
+ *   that list came, whose page the app still holds, or whose last save failed.
+ *   It then shows, and is exported, as while it was here, or is said to be
+ *   missing; and what is noted of it, before it left or since, is named by
+ *   home's id for it too.
  * - Family: what home's list has of it (all of it, another finish, another
- *   wording, none), and since when × when it was sent, changed, or let go
- *   against the list (before it was asked for, while it was on its way,
- *   after) × the pairing, its page and its save as the list comes and as
- *   its row goes (the same, another, none; closed, open; whole, failed),
- *   and how long between × the pairing after (the same home anew, another,
- *   another and back) × room in the page's storage × the app closed between
- *   any two writes, with what that storage last took kept or put back (KS1) × which
- *   phone made it, two finishing one session among them × its id at home
- *   (its own, another).
+ *   wording, two of it that differ, none), and since when × when it was sent,
+ *   changed, or let go against the list (before it was asked for, while it was
+ *   on its way, after) × the pairing, its page and its save as the list comes
+ *   and as its row goes (the same, another, none; closed, open; whole,
+ *   failed), and how long between × the pairing after (the same home anew,
+ *   another, another and back) × room in the page's storage × the app closed
+ *   between any two writes, with what that storage last took kept or put back
+ *   (KS1) × which phone made it, two finishing one session among them × its id
+ *   at home (its own, another).
  * - Proof: `__tests__/leave.test.ts`; in random orders over two phones and
  *   two homes `__tests__/leave-random.test.ts`; the app's own wiring
  *   `__tests__/leave-wiring.test.ts`; the record of what left
@@ -45,17 +45,19 @@
  *   one's on home (SCF1) after that day is not put right, as SCF2 does while
  *   the row is here. The newest `KEPT_HERE` as that list came are still here
  *   whole, but for any let go by hand. One opened in the instant it leaves is
- *   read from home. Signed out, paired with another home, or with a copy that
- *   lost them or had no room, the older ones don't show, and the list and the
- *   export say so. Of one a home no longer lists, deleted or lost there, or
- *   set back to unfinished, or finished again there, which shows as another's,
- *   nothing is said: the phone can't tell which (C2841). One deleted on home
- *   while the phone is paired anew goes on being said to be missing where the
- *   home names no account or has another address since. One whose "Let it go"
- *   was asked for and cut short, and which then left on its own with the app
- *   closed before that was forgotten, stays off the screens and the export, as
- *   was asked. The phone remembers the newest 5,000 that left: one made before
- *   them shows as another phone's.
+ *   read from home. Where home comes by a copy of it that differs after it
+ *   left, from another phone of the same backup, or is another home that has
+ *   an older one, the last that home lists shows. Signed out, paired with
+ *   another home, or with a copy that lost them or had no room, the older ones
+ *   don't show, and the list and the export say so. Of one a home no longer
+ *   lists, deleted or lost there, or set back to unfinished, or finished again
+ *   there, which shows as another's, nothing is said: the phone can't tell
+ *   which (C2841). One deleted on home while the phone is paired anew goes on
+ *   being said to be missing where the home names no account or has another
+ *   address since. One whose "Let it go" was asked for and cut short, and
+ *   which then left on its own with the app closed before that was forgotten,
+ *   stays off the screens and the export, as was asked. The phone remembers
+ *   the newest 5,000 that left: one made before them shows as another phone's.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 
@@ -66,7 +68,7 @@ import { sameRecord } from "@/lib/tenant/sessions-copy"
 import { isSessionRecord } from "@/lib/tenant/sessions-repository"
 import type { SessionRecord } from "@/lib/tenant/types"
 
-import { asIs, ownKey } from "./keys"
+import { asIs, isFinished, keyOf, ownKey } from "./keys"
 import { forgetLetGo, instant, oneRemoval } from "./let-go"
 
 /** How many finished ones stay as the phone's own, the newest finished (C2940). */
@@ -168,9 +170,20 @@ export function createLeaver(ports: LeavePorts, kept = KEPT_HERE): Leaver {
           isSessionRecord(record) ? [[record.id, record]] : []
         )
       )
+      // The copy keeps one of each finish, home's last, whichever id it has.
+      const finishes = new Map<string, Array<Held>>()
+      for (const record of answer.filter(isFinished))
+        finishes.set(keyOf(record), [
+          ...(finishes.get(keyOf(record)) ?? []),
+          record,
+        ])
+      const isAllOfIt = (session: SessionRecord): boolean =>
+        (finishes.get(ownKey(session)) ?? []).every(
+          (there) => isSessionRecord(there) && sameRecord(session, there)
+        )
       leaving = older(own, kept).flatMap((session): typeof leaving => {
         if (heldAsIs[ownKey(session)] !== asIs(session)) return []
-        if (!ports.mayLeave(session)) return []
+        if (!ports.mayLeave(session) || !isAllOfIt(session)) return []
         const homeId = [session.id, ...homeIdsOf(receipt, session.id)].find(
           (id) => {
             const there = atHome.get(id)

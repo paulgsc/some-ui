@@ -10,10 +10,10 @@ import { openDeviceBackend } from "@/lib/device-backend/backend"
 import type { Leaving, LeftSession } from "@/lib/device-backend/sessions-left"
 import {
   everyLeft,
-  forgetLeft,
   hasLeft,
   heardLeft,
   leaveUnchanged,
+  letGoLeft,
 } from "@/lib/device-backend/sessions-left"
 import type { SqlDriver } from "@/lib/device-backend/sql"
 
@@ -66,16 +66,18 @@ it("removes each that is unchanged, and notes those alone", async () => {
   const changed = { ...two, updatedAt: "2026-12-22T00:00:00.000Z" }
   expect(await leaveUnchanged(db, [one, changed], A, any)).toEqual(["one"])
   expect(await rows()).toEqual(["two"])
-  expect(await everyLeft(db)).toEqual([{ ...one, ...A, listed: true }])
+  expect(await everyLeft(db)).toEqual([
+    { ...one, ...A, listed: true, letGo: false },
+  ])
   // One not here, as let go by hand meanwhile, isn't noted as having left.
   expect(await leaveUnchanged(db, [{ ...one, id: "none" }], A, any)).toEqual([])
   expect([await hasLeft(db, "one"), await hasLeft(db, "two")]).toEqual([
     true,
     false,
   ])
-  expect(await forgetLeft(db, "one")).toBe(true)
-  expect(await forgetLeft(db, "one")).toBe(false)
-  expect(await everyLeft(db)).toEqual([])
+  expect(await letGoLeft(db, "one")).toBe(true)
+  expect(await letGoLeft(db, "two")).toBe(false)
+  expect(await everyLeft(db)).toMatchObject([{ id: "one", letGo: true }])
 })
 
 it("remembers the newest 5,000, forgetting the one made longest ago, and hears of them all in a few calls", async () => {

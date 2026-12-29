@@ -17,19 +17,13 @@ import { sessionsRepository } from "@/lib/tenant/queries"
 import {
   homeIdIn,
   homeSessionsCopy,
-  isFinished,
   newestMade,
   SESSIONS_ANSWER,
   studySessionsUnder,
 } from "./home"
+import { isFinished } from "./keys"
 import { sessionsLeft } from "./left"
-import {
-  forgetLetGo,
-  instant,
-  noteLetGo,
-  oneRemoval,
-  sessionsLetGo,
-} from "./let-go"
+import { instant, noteLetGo, oneRemoval, sessionsLetGo } from "./let-go"
 
 /** Every session of this phone's own, those that left it among them. */
 export type OwnSessions = {
@@ -108,25 +102,23 @@ function lackingOf(
   const known = new Set([...own, ...found].map(({ id }) => id))
   const gone = new Set(sessionsLetGo(localStorageOrNull()).made)
   return departed.filter(
-    ({ id, listed, createdAt }) =>
-      listed && !known.has(id) && !gone.has(instant(createdAt))
+    ({ id, listed, letGo, createdAt }) =>
+      listed && !letGo && !known.has(id) && !gone.has(instant(createdAt))
   ).length
 }
 
 /**
- * Lets go by hand of `session`, which left this phone: noted first, so once it
- * is no longer one that left only the note hides it. False, and as it was,
- * where the phone won't.
+ * Lets go by hand of `session`, which left this phone: marked with the note
+ * that it left, in the phone's database, so an app killed right after still
+ * knows; and remembered beside the others let go, where there is room, for
+ * another phone's finish of it. False, and as it was, where the phone won't.
  */
 export const hideLeft = (session: SessionRecord): Promise<boolean> =>
   oneRemoval(async () => {
-    const storage = localStorageOrNull()
-    if (!noteLetGo(storage, [session])) return false
     try {
-      await sessionsLeft.forget(session.id)
-      return true
+      const isMarked = await sessionsLeft.letGo(session.id)
+      return noteLetGo(localStorageOrNull(), [session]) || isMarked
     } catch {
-      forgetLetGo(storage, [session])
       return false
     }
   })

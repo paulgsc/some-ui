@@ -217,7 +217,8 @@ const MIGRATIONS: ReadonlyArray<string> = [
       updated_at TEXT NOT NULL,
       pairing    TEXT NOT NULL,
       scope      TEXT,
-      listed     INTEGER NOT NULL CHECK (listed IN (0, 1))
+      listed     INTEGER NOT NULL CHECK (listed IN (0, 1)),
+      let_go     INTEGER NOT NULL DEFAULT 0 CHECK (let_go IN (0, 1))
   );
   `,
 ]

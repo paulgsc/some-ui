@@ -6040,7 +6040,7 @@
     {
       "store": "phone:device_session_left",
       "class": "record",
-      "growth": "bounded: LEFT_KEPT = 5,000 rows of about 200 bytes, one for each study session that left the phone on its own once home held it (some-ui#4363, SOL1): its id here and at home, when it was made and last moved, and the home that has it; counts toward the 25 MiB pool. Past them the one made longest ago is forgotten, and shows as another phone's.",
+      "growth": "bounded: LEFT_KEPT = 5,000 rows of about 200 bytes, one for each study session that left the phone on its own once home held it (some-ui#4363, SOL1): its id here and at home, when it was made and last moved, the home that has it, and whether it was let go by hand since; counts toward the 25 MiB pool. Past them the one made longest ago is forgotten, and shows as another phone's.",
       "family": "what-is-kept"
     },
     {

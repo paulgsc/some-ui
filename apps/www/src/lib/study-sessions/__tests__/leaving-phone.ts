@@ -55,15 +55,29 @@ class Closed extends Error {}
 export type Home = {
   /** Its clock, by which it dates each write. */
   readonly clock: { now: number }
+  /**
+   * Whether, of two made at one time, it lists the one it was sent first
+   * last: its order says nothing of them (`ORDER BY created_at DESC`).
+   */
+  readonly ties: { isFirstLast: boolean }
   send: HomeCall
   list: () => Promise<Array<SessionRecord>>
   remove: (id: string) => Promise<void>
   patch: (id: string, patch: Partial<SessionRecord>) => Promise<void>
 }
 
+/** The list `body`, those made at one time the other way round. */
+function tiesTurned(body: string): string {
+  const all: Array<SessionRecord> = JSON.parse(body)
+  return JSON.stringify(
+    all.reverse().sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  )
+}
+
 /** A home of its own: a second device backend, which answers `/sessions` as `file_host` does. */
 export async function openHome(): Promise<Home> {
   const clock = { now: Date.parse("2026-12-27T18:00:00Z") }
+  const ties = { isFirstLast: false }
   const backend: DeviceBackend = await openDeviceBackend(
     openNodeSqlite(),
     () => clock.now
@@ -79,11 +93,19 @@ export async function openHome(): Promise<Home> {
         ? { body: given, headers: { "content-type": "application/json" } }
         : {}),
     })
-    return { status: response.status, body: await response.text() }
+    const body = await response.text()
+    return {
+      status: response.status,
+      body:
+        method === "GET" && path === "/sessions" && ties.isFirstLast
+          ? tiesTurned(body)
+          : body,
+    }
   }
   const web = createHttpSessionsRepository(homeTransport(send))
   return {
     clock,
+    ties,
     send,
     list: () => web.list(),
     remove: async (id): Promise<void> => {
@@ -246,6 +268,7 @@ export class TestPhone {
                 pairing: under,
                 scope: null,
                 listed: true,
+                letGo: false,
               })),
             ]
             return Promise.resolve([...ids])
@@ -319,8 +342,11 @@ export class TestPhone {
     if (row === undefined) {
       const { sessions, left } = this.view()
       const one = sessions.find((s) => s.name === name && left.has(s.id))
-      if (one === undefined || !noteLetGo(this.storage, [one])) return false
-      this.left = this.left.filter(({ id }) => id !== one.id)
+      if (one === undefined) return false
+      this.left = this.left.map((each) =>
+        each.id === one.id ? { ...each, letGo: true } : each
+      )
+      noteLetGo(this.storage, [one])
       return true
     }
     if (!noteLetGo(this.storage, [row])) return false

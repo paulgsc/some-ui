@@ -215,6 +215,40 @@ describe("SOL1: older sessions leave once home holds them", () => {
     }
   })
 
+  it("stays while home has two of it that differ, whichever it lists last", async () => {
+    const row = phone.own[0]
+    for (const isOldFirst of [true, false]) {
+      const each = new TestPhone(home, `p-two-${String(isOldFirst)}`)
+      each.own = many(KEPT_HERE + 1)
+      await each.send()
+      // Home's of before an edit, under an id the phone no longer knows.
+      const old = { ...row, id: "before", totalDurationMs: 1 }
+      const list = home.list
+      const both = async (): Promise<ReadonlyArray<unknown>> => {
+        const now = await list()
+        return isOldFirst ? [old, ...now] : [...now, old]
+      }
+      const { send } = home
+      each.home = {
+        ...home,
+        send: async (...call): Promise<{ status: number; body: string }> => {
+          const answer = await send(...call)
+          return call[0] === "GET" && call[1] === "/sessions"
+            ? { ...answer, body: JSON.stringify(await both()) }
+            : answer
+        },
+      }
+      await each.read()
+      expect(names(each), String(isOldFirst)).toContain("s0")
+      const shown = each.view().sessions.filter(({ name }) => name === "s0")
+      expect(shown).toMatchObject([{ totalDurationMs: row.totalDurationMs }])
+      // Once home has it alone, it goes.
+      each.home = home
+      await each.read()
+      expect(names(each)).not.toContain("s0")
+    }
+  })
+
   it("goes by this phone's id where home has it under another", async () => {
     const other = await openHome()
     const each = new TestPhone(other)
@@ -327,7 +361,7 @@ describe("what is remembered of those that left", () => {
   })
 
   it("lets the oldest go though its copy of home's has no room for them, and says so", async () => {
-    const big = new TestPhone(home, "p-big")
+    const big = new TestPhone(await openHome(), "p-big")
     big.own = many(KEPT_HERE + 3).map((session, i) => ({
       ...session,
       id: `${session.id}big`,

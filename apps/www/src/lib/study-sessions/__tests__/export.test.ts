@@ -150,6 +150,7 @@ const leaves = ({
       pairing: "p1",
       scope: null,
       listed: true,
+      letGo: false,
     },
   ]
 }

@@ -132,6 +132,7 @@ export const STUDY_LIST_FIXTURES = {
                 pairing: "p1",
                 scope: null,
                 listed: true,
+                letGo: false,
               },
             ],
           ])

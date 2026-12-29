@@ -10,10 +10,10 @@ import { deviceBackend } from "@/lib/device-backend/boot"
 import type { Leaving, LeftSession } from "@/lib/device-backend/sessions-left"
 import {
   everyLeft,
-  forgetLeft,
   hasLeft,
   heardLeft,
   leaveUnchanged,
+  letGoLeft,
 } from "@/lib/device-backend/sessions-left"
 import type { SqlDriver } from "@/lib/device-backend/sql"
 import { scopeOfPairing } from "@/lib/home-link/sent"
@@ -62,8 +62,10 @@ export const sessionsLeft = {
       // Ignored: the store can't be read just now, which its own reads say.
     }
   },
-  /** Forgets one its person lets go by hand. */
-  forget: async (id: string): Promise<void> => {
-    if (await forgetLeft(await db(), id)) changed()
+  /** Marks one as let go by hand; false where it hadn't left. */
+  letGo: async (id: string): Promise<boolean> => {
+    const isLeft = await letGoLeft(await db(), id)
+    if (isLeft) changed()
+    return isLeft
   },
 }

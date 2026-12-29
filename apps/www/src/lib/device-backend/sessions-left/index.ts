@@ -37,6 +37,8 @@ export type LeftSession = LeftFor & {
   readonly updatedAt: string
   /** Whether that home had it when its list was last read. */
   readonly listed: boolean
+  /** Whether its person let it go by hand since: kept here, so an app killed right after knows it. */
+  readonly letGo: boolean
 }
 
 export type Leaving = Pick<
@@ -53,14 +55,15 @@ const leftOf = (row: SqlRow): LeftSession => ({
   pairing: text(row, "pairing"),
   scope: textOrNull(row, "scope"),
   listed: num(row, "listed") === 1,
+  letGo: num(row, "let_go") === 1,
 })
 
-/** Every one that left and wasn't let go by hand since, the newest made first. */
+/** Every one that left, those let go by hand since among them, the newest made first. */
 export async function everyLeft(
   db: SqlDriver
 ): Promise<ReadonlyArray<LeftSession>> {
   const rows = await db.all(
-    "SELECT id, home_id, created_at, completed_at, updated_at, pairing, scope, listed FROM device_session_left ORDER BY created_at DESC, id"
+    "SELECT id, home_id, created_at, completed_at, updated_at, pairing, scope, listed, let_go FROM device_session_left ORDER BY created_at DESC, id"
   )
   return rows.map(leftOf)
 }
@@ -112,10 +115,10 @@ export const hasLeft = async (db: SqlDriver, id: string): Promise<boolean> =>
   (await one(db, "SELECT id FROM device_session_left WHERE id = ?", [id])) !==
   null
 
-/** Forgets that `id` left, its person having let it go by hand; false where it hadn't. */
-export async function forgetLeft(db: SqlDriver, id: string): Promise<boolean> {
+/** Marks `id`, which left, as let go by hand; false where it hadn't left. */
+export async function letGoLeft(db: SqlDriver, id: string): Promise<boolean> {
   const { changes } = await db.transaction(() =>
-    db.run("DELETE FROM device_session_left WHERE id = ?", [id])
+    db.run("UPDATE device_session_left SET let_go = 1 WHERE id = ?", [id])
   )
   return changes > 0
 }
