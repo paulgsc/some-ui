@@ -1381,7 +1381,7 @@ says it holds, and LA13 how a voice note gets home.
   (`letGoUnchanged`); a written reflection or an ask home answered with exactly
   as sent (`heldWritten` for `trimOffline`, `heldPrompts` for
   `sceneAsks.held`), a scene note only once home also holds the ask that named
-  it or it is out of the draft; each of those two, a session's stops, counts and one-tap answers, and a sitting of
+  it or it is out of the draft; a written reflection, an ask, a session's stops, counts and one-tap answers, and a sitting of
   Rust Rounds' cards, by what home answers in the very run they leave in (LOA1,
   `leaveOnAnswer`; SS3, LG2), never by what it said in an earlier one, since it
   may have been put back from an older copy; what a list at its cap lets go to make
@@ -1395,7 +1395,11 @@ says it holds, and LA13 how a voice note gets home.
   with (LG1), or, for an interview take, on home's word that it let the
   recording go as its week closed (`recordingLetGoAt`, IA2). The other removals are the owner's own act: a delete home
   answered with a receipt or refuses as `deleted_for_good` (`letGoDeleted`,
-  LA19), an item removed by hand from Korean's shelf, a draft's delete or a game bite's Undo before it was sent, a reflection they
+  LA19), an item removed by hand from Korean's shelf, the tally
+  rows from before their clear of it on another phone, each of which waits
+  until home has it, or a row of that sentence saying at least as much
+  (`keepCut`, KPT1; one it refuses for good goes with the clear, and is
+  reported), a draft's delete or a game bite's Undo before it was sent, a reflection they
   let go of,
   and, on a phone known to be unpaired, a session whose confirm said it can't
   be brought back (`promiseOf`). A shop's hunch is a question, not a record
