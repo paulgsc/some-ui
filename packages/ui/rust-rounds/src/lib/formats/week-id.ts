@@ -33,3 +33,12 @@ export const ACADEMY_ON_CODE_FROM = "2027-w02"
  * APK that reads them is out. Policy (C771), moved with the story (C2751).
  */
 export const READINGS_FROM = "2027-w02"
+
+/**
+ * The first week with a TypeScript ticket (RR41, #4475), and from it every
+ * week has one: a phone from before them refuses a week that holds one, and
+ * home would give its program to rustc, so no week does until an APK that
+ * reads them and home's half are both out. The same week as readings, so
+ * one install serves both. Policy (C771), moved with the story (C3036).
+ */
+export const TYPESCRIPT_FROM = "2027-w02"

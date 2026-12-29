@@ -1,4 +1,8 @@
+import type { DueConcept } from "@rust-rounds/lib/decay"
 import type { Week } from "@rust-rounds/lib/formats/week"
+import { WeekSchema } from "@rust-rounds/lib/formats/week"
+import { TYPESCRIPT_FROM } from "@rust-rounds/lib/formats/week-id"
+import { TYPESCRIPT_RUNS } from "@rust-rounds/lib/monday/sample/typescript"
 import { AREAS, chooseTopics, SEEDS_MOST } from "@rust-rounds/lib/monday/topics"
 import type { Seed } from "@rust-rounds/lib/monday/topics"
 import { QUILLMOSS_WEEK } from "@rust-rounds/lib/sample-week"
@@ -24,12 +28,13 @@ const touching = (id: string, ...concepts: Array<string>): Week => ({
 })
 
 describe("chooseTopics", () => {
-  it("names each area once, under one of the four references", () => {
+  it("names each area once", () => {
     expect(new Set(AREAS.map((a) => a.id)).size).toBe(AREAS.length)
   })
 
   it("takes the areas no week touched first, in the table's order", () => {
     const { topics } = chooseTopics({
+      next: "2026-w53",
       weeks: [QUILLMOSS_WEEK],
       focus: [],
       seeds: [],
@@ -42,7 +47,9 @@ describe("chooseTopics", () => {
   })
 
   it("then the area touched longest ago", () => {
-    const untouched = AREAS.map((a) => a.id)
+    const untouched = AREAS.filter((a) => a.language === "rust").map(
+      (a) => a.id
+    )
     const weeks = [
       touching(
         "2026-w40",
@@ -55,12 +62,19 @@ describe("chooseTopics", () => {
         .slice(3)
         .map((id, i) => touching(`2026-w${41 + i}`, id, id, id)),
     ]
-    const { topics } = chooseTopics({ weeks, focus: [], seeds: [], due: [] })
+    const { topics } = chooseTopics({
+      next: "2026-w53",
+      weeks,
+      focus: [],
+      seeds: [],
+      due: [],
+    })
     expect(topics.map((t) => t.id)).toEqual(untouched.slice(0, 2))
   })
 
   it("puts what the decay record marks due before any area", () => {
     const { topics } = chooseTopics({
+      next: "2026-w53",
       weeks: [],
       focus: [],
       seeds: [],
@@ -79,6 +93,73 @@ describe("chooseTopics", () => {
     ])
   })
 
+  /** The topics of 2027-w02, the first week with TypeScript (RR41). */
+  const from = (
+    given: Partial<Parameters<typeof chooseTopics>[0]>
+  ): Array<[string, string | null, string]> =>
+    chooseTopics({
+      next: TYPESCRIPT_FROM,
+      weeks: [],
+      focus: [],
+      seeds: [],
+      due: [],
+      ...given,
+    }).topics.map(({ id, language, why }) => [id, language, why])
+  const due = (id: string): DueConcept => ({
+    id,
+    name: id,
+    why: "decayed",
+    last: "2026-w50",
+  })
+  const RUST = ["borrows-into-a-reused-buffer", "rust", "area"]
+  const TYPESCRIPT = ["ts-discriminated-unions", "typescript", "area"]
+
+  it("gives every week one topic in each language, where there is room", () => {
+    expect(from({})).toEqual([RUST, TYPESCRIPT])
+    expect(from({ due: [due("drop-order"), due("send-and-sync")] })).toEqual([
+      ["drop-order", "rust", "due"],
+      TYPESCRIPT,
+    ])
+    expect(from({ due: [due("drop-order"), due("ts-promise-order")] })).toEqual(
+      [
+        ["drop-order", "rust", "due"],
+        ["ts-promise-order", "typescript", "due"],
+      ]
+    )
+    expect(from({ due: [due("ts-promise-order")] })).toEqual([
+      ["ts-promise-order", "typescript", "due"],
+      RUST,
+    ])
+  })
+
+  it("keeps the one place three seeds leave for TypeScript", () => {
+    const seeds = ["2026-11-10", "2026-11-11", "2026-11-12"].map((day) =>
+      seed(`${day}T09:00:00Z`)
+    )
+    expect(from({ seeds, due: [due("drop-order")] })).toEqual([TYPESCRIPT])
+  })
+
+  it("reads a concept outside the areas by the ticket that last touched it", () => {
+    const [first, ...rest] = touching("2026-w50", "mine").tickets
+    if (first === undefined) throw new Error("the sample has a ticket")
+    const written = {
+      ...first,
+      language: "typescript",
+      expect: { outcome: "throws" },
+      ran: TYPESCRIPT_RUNS["TB-104"],
+    }
+    const week = WeekSchema.parse({
+      ...QUILLMOSS_WEEK,
+      id: "2026-w50",
+      tickets: [written, ...rest],
+    })
+    expect(from({ weeks: [week], due: [due("mine")] })[0]).toEqual([
+      "mine",
+      "typescript",
+      "due",
+    ])
+  })
+
   it(`seeds at most ${SEEDS_MOST} pasted errors, oldest first, leaving one topic`, () => {
     const seeds = [
       "2026-11-13T09:00:00Z",
@@ -86,7 +167,13 @@ describe("chooseTopics", () => {
       "2026-11-12T09:00:00-08:00",
       "2026-11-11T09:00:00Z",
     ].map(seed)
-    const choice = chooseTopics({ weeks: [], focus: [], seeds, due: [] })
+    const choice = chooseTopics({
+      next: "2026-w53",
+      weeks: [],
+      focus: [],
+      seeds,
+      due: [],
+    })
     expect(choice.seeds.map((s) => s.at)).toEqual([
       "2026-11-10T09:00:00Z",
       "2026-11-11T09:00:00Z",

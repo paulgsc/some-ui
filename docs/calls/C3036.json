@@ -1,0 +1,27 @@
+{
+  "id": "C3036",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/formats/week.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/formats/week-id.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/weeks/index.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/finish.ts",
+    "server:crates/db/rust_round/src/week.rs"
+  ],
+  "chose": "A ticket's program, and an academy starter, has a `language`: a closed union, `rust` (or left out, as every week already kept) or `typescript`. A TypeScript ticket carries in the week what tsc and node did with its program (`ran`), as the routine proved it, the way a what-if carries its run (C2612). Home records Rust programs alone, so it needs no node and runs no more kinds of untrusted code; its half is to leave a TypeScript program out of its queue. They start with 2027-w02 (`TYPESCRIPT_FROM`), the week readings start, so one APK install serves both, and `finish` refuses one earlier. That APK, and home's half, must be out before Monday 2027-01-11; the week moves if they aren't.",
+  "options": [
+    "the run carried in the week, proved by the routine (chosen)",
+    "home's rust-runner grows node and tsc and records it: a second toolchain, whose memory limits V8 can't live under, in the sandbox for untrusted code, to repeat a run already made",
+    "a new `/3` week format: every reader changes for one field older weeks can leave out",
+    "start with 2027-w03: a week's margin, and a second install for the owner"
+  ],
+  "gray": "Nothing says who proves a program home can't run, or which week an installed phone can take it; the owner would see a week that won't open, or another week of Rust alone.",
+  "undo": "Record a call that moves this one; move `TYPESCRIPT_FROM`, or have home record the program and drop `ran`.",
+  "refs": [
+    "#4475",
+    "#4054",
+    "#4060",
+    "#2231"
+  ]
+}

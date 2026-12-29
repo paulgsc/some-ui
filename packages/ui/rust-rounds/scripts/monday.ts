@@ -33,7 +33,7 @@ import {
 } from "@rust-rounds/lib/monday/values"
 import type { ReadFile } from "@some-ui/core-utils"
 import { CODE_REPO_NAMES, CODE_REPOS } from "@some-ui/core-utils"
-import type { RustcRun } from "@some-ui/program-proof"
+import type { ProgramRun } from "@some-ui/program-proof"
 import type { Apart } from "@some-ui/program-proof/node"
 import {
   apart,
@@ -247,10 +247,10 @@ async function prepareIn(
  */
 async function runPrograms(
   tickets: Parameters<typeof programsOf>[0]
-): Promise<Record<string, RustcRun>> {
-  const runs: Record<string, RustcRun> = {}
-  for (const { key, program } of programsOf(tickets))
-    runs[key] = await prove("rust", program)
+): Promise<Record<string, ProgramRun>> {
+  const runs: Record<string, ProgramRun> = {}
+  for (const { key, language, program } of programsOf(tickets))
+    runs[key] = await prove(language, program)
   return runs
 }
 

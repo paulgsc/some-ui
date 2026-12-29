@@ -97,6 +97,12 @@ export const TypeScriptRunSchema = z.discriminatedUnion("outcome", [
 export type TypeScriptRun = z.infer<typeof TypeScriptRunSchema>
 
 /**
+ * The pinned tsc's major version (`pnpm-workspace.yaml`), for a command a
+ * person runs elsewhere; `tsc-printout.test` holds it to what is installed.
+ */
+export const TSC_MAJOR = "7"
+
+/**
  * How tsc is run on a program, after the file: the rules this repository's
  * own packages are compiled under (`packages/tsconfig/base.json`), as a
  * module on its own, refusing the TypeScript syntax that erasing the types

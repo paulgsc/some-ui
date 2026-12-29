@@ -780,6 +780,7 @@ export function prepare({
   let next: NextFrame | null = null
   if (!weeks.some((week) => week.id === nextId)) {
     const choice: TopicChoice = chooseTopics({
+      next: nextId,
       weeks,
       focus: foci,
       seeds,

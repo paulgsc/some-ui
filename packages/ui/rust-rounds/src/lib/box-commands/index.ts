@@ -2,7 +2,7 @@
  * Commands for the owner's box (RR37, paulgsc/some-ui#4059, C2611): what
  * a step of a week offers to paste on the home box's shell, each whole,
  * written from what the step already holds. Nothing is installed on the
- * box: git, Vim and rustc do the work as they are.
+ * box: git, Vim, rustc, npx and node do the work as they are.
  *
  * One family, `BoxTarget`, a case per thing a step can hand the box, and
  * each case's commands a member of `BoxCommandFor`, so a new case is one
@@ -11,8 +11,9 @@
  *
  * - **code:** real code a ticket reads (a `CodeRef`): open it in Vim at its
  *   first line, or go to it, in a checkout of that commit (`pinned`).
- * - **starter:** an academy exercise's `main.rs`: open it in Vim, or run it
- *   with rustc as home does, in a desk folder of its own.
+ * - **starter:** an academy exercise's `main.rs` or `main.ts`: open it in
+ *   Vim, or run it as it was proved (rustc as home does; the same tsc and
+ *   rules as the routine, then node), in a desk folder of its own.
  * - **whatIf** (RR38): code that never lands. Make the local branch
  *   `academy/<week>/<name>` at its base with its patch applied, in a checkout of
  *   its own, and go there, or run its command there. Never pushed: the
@@ -27,7 +28,7 @@
  * (the owner's 2026-12-20 answer, as the coordinator read it: `rr` keeps its
  * own clones). A repository is cloned once, blobs fetched as read; each
  * commit gets a checkout of its own, made once and reused after, which a
- * moving `main` never changes. A desk folder's `main.rs` is written only
+ * moving `main` never changes. A desk folder's program is written only
  * when there is none, so a command pasted again never overwrites what the
  * owner did there.
  *
@@ -39,6 +40,8 @@
 import type { Week } from "@rust-rounds/lib/formats/week"
 import type { CodeRef } from "@some-ui/core-utils"
 import { assertNever, CODE_REPOS } from "@some-ui/core-utils"
+import type { Language } from "@some-ui/program-proof"
+import { LANGUAGE_FACTS, TSC_FLAGS, TSC_MAJOR } from "@some-ui/program-proof"
 
 /** What a step hands the box. */
 export type BoxTarget =
@@ -51,7 +54,8 @@ export type BoxTarget =
       readonly ticket: string
       /** The exercise, from 1. */
       readonly n: number
-      /** The whole `main.rs`. */
+      readonly language: Language
+      /** The whole program. */
       readonly starter: string
     }
   | {
@@ -82,6 +86,8 @@ export type BoxCommandFor =
   | "goToCode"
   | "openStarter"
   | "runStarter"
+  | "openTypeScriptStarter"
+  | "runTypeScriptStarter"
   | "switchWhatIf"
   | "runWhatIf"
   | "clearCheckouts"
@@ -175,17 +181,18 @@ function endWord(text: string, base: string): string {
 
 /**
  * Sets `rr_d` to the exercise's desk folder, goes there, and writes its
- * `main.rs` only when there is none, then `then`.
+ * program only when there is none, then `then`.
  */
 function atDesk(
   target: Extract<BoxTarget, { kind: "starter" }>,
   then: string
 ): string {
   const folder = `${target.week}-${target.ticket}-${target.n}`
+  const { file } = LANGUAGE_FACTS[target.language]
   const text = target.starter.replace(/\n+$/, "")
   const end = endWord(text, "RR_MAIN")
   return [
-    `rr_d="${CACHE}/desk/${folder}"; mkdir -p "$rr_d" && cd "$rr_d" && { [ -e main.rs ] || cat > main.rs <<'${end}'`,
+    `rr_d="${CACHE}/desk/${folder}"; mkdir -p "$rr_d" && cd "$rr_d" && { [ -e ${file} ] || cat > ${file} <<'${end}'`,
     text,
     end,
     `} && ${then}`,
@@ -206,6 +213,21 @@ export function boxCommands(target: BoxTarget): ReadonlyArray<BoxCommand> {
       ]
     }
     case "starter": {
+      if (target.language === "typescript")
+        return [
+          {
+            for: "openTypeScriptStarter",
+            command: atDesk(target, "vim main.ts"),
+          },
+          {
+            for: "runTypeScriptStarter",
+            // As the routine proved it: a module, under the same rules.
+            command: atDesk(
+              target,
+              `echo '{ "type": "module" }' > package.json && npx --yes -p typescript@${TSC_MAJOR} tsc main.ts ${TSC_FLAGS.join(" ")} && node main.ts`
+            ),
+          },
+        ]
       return [
         { for: "openStarter", command: atDesk(target, "vim main.rs") },
         {

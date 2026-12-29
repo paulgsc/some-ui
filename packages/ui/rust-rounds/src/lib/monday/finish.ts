@@ -4,7 +4,8 @@
  * the app's own parser before it can leave: an essay (`some-ui.rust-essay/1`,
  * `parseEssay`) for each week the bundle owes one, and next week
  * (`some-ui.rust-week/2`, `readWeek`; C730), every program and every
- * academy starter run with a real rustc and matching its `expect`.
+ * academy starter run with its language's own compiler and matching its
+ * `expect`.
  *
  * What code writes, never the model:
  *
@@ -25,6 +26,9 @@
  *   it stood before a fix) and copies the lines in from that commit (`read`),
  *   refusing a file or lines that aren't there. From `REAL_CODE_FROM`, at
  *   least one ticket reads each repository the bundle gives a commit for;
+ * - **what a TypeScript ticket's program did** (RR41, #4475), as proved
+ *   (`ran`), and the sentence of its spec that names its language. From
+ *   `TYPESCRIPT_FROM` every week holds one, on some-ui's real TypeScript;
  * - **a reading's passage and its minutes** (RR39, #4153): the model names
  *   the passage and says it plainly, and `@rust-rounds/lib/monday/reader`
  *   copies it from the source's page into the week's published readings.
@@ -40,6 +44,7 @@ import { chartOf, recordOf, roleAt } from "@rust-rounds/lib/decay"
 import type { ReadingsFile } from "@rust-rounds/lib/formats/chapter"
 import { readingsFile } from "@rust-rounds/lib/formats/chapter"
 import {
+  languageOf,
   MONDAY_TICKETS_MOST,
   ReferenceSchema,
   WEEK_SCHEMA,
@@ -56,6 +61,7 @@ import type {
 import {
   ACADEMY_ON_CODE_FROM,
   REAL_CODE_FROM,
+  TYPESCRIPT_FROM,
 } from "@rust-rounds/lib/formats/week-id"
 import type {
   Bundle,
@@ -93,8 +99,13 @@ import {
   excerptAt,
   pacificDay,
 } from "@some-ui/core-utils"
-import type { RustExpect, RustcRun } from "@some-ui/program-proof"
-import { expectMatches } from "@some-ui/program-proof"
+import type {
+  Language,
+  ProgramExpect,
+  ProgramRun,
+  TypeScriptRun,
+} from "@some-ui/program-proof"
+import { expectMatches, LANGUAGE_FACTS } from "@some-ui/program-proof"
 import type { Essay, EssayFork, EssayPointAnswer } from "@some-ui/video-render"
 import {
   ESSAY_CHART_ROWS,
@@ -121,30 +132,39 @@ export const DIVE_WORDS_MOST = 5 * WORDS_A_MINUTE
 const ROUTINE_BY = "claude-routine"
 
 /**
- * Every program of a week's tickets that rustc runs, by the key `finish`
- * reads its run by: a ticket's program by its id, and exercise n (from 1)
- * of its academy's starter by `TB-101/academy/n`, as home records them.
+ * Every program of a week's tickets that is run, by the key `finish` reads
+ * its run by: a ticket's program by its id, and exercise n (from 1) of its
+ * academy's starter by `TB-101/academy/n`, as home keys them.
  */
 export function programsOf(
   tickets: ReadonlyArray<{
     readonly id: string
+    readonly language?: Language | undefined
     readonly program: string
-    readonly expect: RustExpect
+    readonly expect: ProgramExpect
     readonly academy: ReadonlyArray<
       | { readonly kind: "tour" | "whatIf" }
       | {
-          readonly kind?: "starter"
+          readonly kind?: "starter" | undefined
+          readonly language?: Language | undefined
           readonly title: string
           readonly starter: string
-          readonly expect: RustExpect
+          readonly expect: ProgramExpect
         }
     >
   }>
-): Array<{ key: string; what: string; program: string; expect: RustExpect }> {
+): Array<{
+  key: string
+  what: string
+  language: Language
+  program: string
+  expect: ProgramExpect
+}> {
   return tickets.flatMap((ticket) => [
     {
       key: ticket.id,
       what: `${ticket.id}'s program`,
+      language: languageOf(ticket),
       program: ticket.program,
       expect: ticket.expect,
     },
@@ -156,6 +176,7 @@ export function programsOf(
             {
               key: `${ticket.id}/academy/${i + 1}`,
               what: `${ticket.id}'s exercise ${i + 1} ("${item.title}")`,
+              language: languageOf(item),
               program: item.starter,
               expect: item.expect,
             },
@@ -779,16 +800,34 @@ const listed = (heads: CodeHeads): string =>
   CODE_REPO_NAMES.filter((r) => heads[r] !== undefined).join(" and ") || "none"
 
 /**
+ * The sentence a TypeScript ticket's spec says its language with, wherever
+ * the spec is read: the phone, the essay and a copy for a chat.
+ */
+export const TYPESCRIPT_LINE = `Its program is ${LANGUAGE_FACTS.typescript.name}.`
+
+/** Stands for the run of a TypeScript program that wasn't proved, in a week that isn't put. */
+const NOT_PROVED: TypeScriptRun = {
+  language: "typescript",
+  outcome: "stopped",
+  toolchain: "none",
+  node: "none",
+  why: "exit",
+  stdout: "",
+  stderr: "",
+}
+
+/**
  * A ticket as the week holds it, from its values (RR32, RR38): its real
  * code read at the commits given, its academy built (`academyOf`), its
- * readings checked (`readingsOf`), and the line naming its seed added to its
- * spec.
+ * readings checked (`readingsOf`), the lines naming its language and its
+ * seed added to its spec, and, for a TypeScript one, what its program did.
  */
 export function ticketOf(
   values: WeekTicketValues,
   week: string,
   heads: CodeHeads | null,
   tried: Readonly<Record<string, WhatIfRun>>,
+  runs: Readonly<Record<string, ProgramRun>>,
   read: ReadFile,
   reader: Reader,
   problems: Array<string>
@@ -803,34 +842,46 @@ export function ticketOf(
   const readings = readingsOf(values, week, reader, problems)
   const code = codeOf(values, heads, read, problems)
   const academy = academyOf(values, week, heads, tried, read, problems)
-  const ticket = {
-    ...rest,
+  if (
+    week < TYPESCRIPT_FROM &&
+    programsOf([values]).some(({ language }) => language === "typescript")
+  )
+    problems.push(
+      `week: ${values.id}: TypeScript programs start with ${TYPESCRIPT_FROM}, for phones from before them; write it in Rust`
+    )
+  const built = {
     academy,
     ...(code === undefined ? {} : { code }),
     ...(readings === undefined ? {} : { readings }),
+    spec: [
+      values.spec,
+      ...(rest.language === "typescript" ? [TYPESCRIPT_LINE] : []),
+      ...(seed === undefined ? [] : [seedLine(seed)]),
+    ].join(" "),
   }
-  return seed === undefined
-    ? ticket
-    : { ...ticket, spec: `${ticket.spec} ${seedLine(seed)}` }
+  if (rest.language !== "typescript") return { ...rest, ...built }
+  const run = runs[values.id]
+  const ran = run !== undefined && "language" in run ? run : NOT_PROVED
+  return { ...rest, ...built, ran }
 }
 
 /**
- * What rustc and the essay make of tickets as read: each program and
+ * What their compilers and the essay make of tickets as read: each program and
  * starter run as its `expect` says, and its questions in the room the essay
  * gives them, since its essay restates each fork's question, and its
  * question scene the whole ticket, as written.
  */
 export function checkBuilt(
   tickets: Week["tickets"],
-  runs: Readonly<Record<string, RustcRun>>,
+  runs: Readonly<Record<string, ProgramRun>>,
   problems: Array<string>
 ): void {
   // Two tickets of one id share their runs' keys: `readWeek` says so instead.
   const once = tickets.filter(
     ({ id }) => tickets.filter((ticket) => ticket.id === id).length === 1
   )
-  for (const { key, what, expect } of programsOf(once))
-    checkRun(what, expect, runs[key], problems)
+  for (const { key, ...said } of programsOf(once))
+    checkRun(said, runs[key], problems)
   for (const ticket of tickets) {
     const points = ticket.forks.map((fork) => fork.question)
     for (const unfit of [
@@ -853,7 +904,7 @@ export function checkBuilt(
 function buildWeek(
   bundle: Bundle,
   values: Values,
-  runs: Readonly<Record<string, RustcRun>>,
+  runs: Readonly<Record<string, ProgramRun>>,
   tried: Readonly<Record<string, WhatIfRun>>,
   read: ReadFile,
   reader: Reader,
@@ -921,6 +972,17 @@ function buildWeek(
       problems.push(
         `week: no ticket names the topic ${topic.id} in its concepts`
       )
+    else if (
+      topic.language !== null &&
+      !given.tickets.some(
+        (t) =>
+          languageOf(t) === topic.language &&
+          t.concepts.some((c) => c.id === topic.id)
+      )
+    )
+      problems.push(
+        `week: the topic ${topic.id} is ${LANGUAGE_FACTS[topic.language].name}'s; write a ticket that names it in ${LANGUAGE_FACTS[topic.language].name}`
+      )
     else if (named.some((c) => c.name !== topic.name))
       problems.push(
         `week: name the topic ${topic.id} "${topic.name}", as the bundle does`
@@ -945,6 +1007,18 @@ function buildWeek(
         problems.push(
           `week: no ticket reads real code from ${repo}; at least one does each week`
         )
+  // The owner's TypeScript every week (RR41), on some-ui's own.
+  if (
+    next.id >= TYPESCRIPT_FROM &&
+    !given.tickets.some(
+      (t) =>
+        t.language === "typescript" &&
+        t.code?.some((c) => c.repo === "some-ui" && /\.tsx?$/.test(c.path))
+    )
+  )
+    problems.push(
+      "week: no TypeScript ticket reads some-ui's own TypeScript; at least one does each week"
+    )
   const week = {
     schema: WEEK_SCHEMA,
     id: next.id,
@@ -959,7 +1033,7 @@ function buildWeek(
     opening: openingOfWeek(next.id),
     sla: given.sla,
     tickets: given.tickets.map((values) =>
-      ticketOf(values, next.id, next.code, tried, read, reader, problems)
+      ticketOf(values, next.id, next.code, tried, runs, read, reader, problems)
     ),
     references: references.length > 0 ? references : ["rust-reference"],
     rubric: "solo",
@@ -984,27 +1058,31 @@ function buildWeek(
   return { file, held: reading.week }
 }
 
-/** Whether rustc did with `what` what its `expect` says, as home records it. */
+/** Whether a program did what its `expect` says, when its compiler had it. */
 function checkRun(
-  what: string,
-  expect: RustExpect,
-  run: RustcRun | undefined,
+  {
+    what,
+    language,
+    expect,
+  }: Omit<ReturnType<typeof programsOf>[number], "key" | "program">,
+  run: ProgramRun | undefined,
   problems: Array<string>
 ): void {
+  const { compiler } = LANGUAGE_FACTS[language]
   if (run === undefined) {
-    problems.push(`week: ${what} hasn't been run with rustc`)
+    problems.push(`week: ${what} hasn't been run with ${compiler}`)
   } else if (run.outcome === "stopped") {
     problems.push(
       `week: ${what} was stopped (${run.why}); a program finishes at once`
     )
   } else if (!expectMatches(expect, run)) {
     problems.push(
-      `week: ${what} expects ${JSON.stringify(expect)}, and rustc ${run.toolchain} gave ${describeRun(run)}`
+      `week: ${what} expects ${JSON.stringify(expect)}, and ${compiler} ${run.toolchain} gave ${describeRun(run)}`
     )
   }
 }
 
-function describeRun(run: RustcRun): string {
+function describeRun(run: ProgramRun): string {
   switch (run.outcome) {
     case "compile-error": {
       return `a compile error (${run.code ?? "no code"})`
@@ -1014,6 +1092,9 @@ function describeRun(run: RustcRun): string {
     }
     case "panics": {
       return "a panic"
+    }
+    case "throws": {
+      return "an error nothing caught"
     }
     case "stopped": {
       return `a stop (${run.why})`
@@ -1038,10 +1119,10 @@ export function finish({
   readonly history: History
   readonly values: unknown
   /**
-   * Each of next week's programs and academy starters, run with rustc, by
+   * What each of next week's programs and academy starters did, by
    * `programsOf`'s keys.
    */
-  readonly runs: Readonly<Record<string, RustcRun>>
+  readonly runs: Readonly<Record<string, ProgramRun>>
   /** Each of next week's what-ifs (RR38), run at its base, by `whatIfsOf`'s keys. */
   readonly tried?: Readonly<Record<string, WhatIfRun>>
   /**

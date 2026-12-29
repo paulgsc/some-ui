@@ -43,7 +43,7 @@ import {
 } from "@rust-rounds/lib/week-check"
 import { takeOf } from "@rust-rounds/lib/week-play/take-of"
 import type { ReadFile } from "@some-ui/core-utils"
-import type { RustcRun } from "@some-ui/program-proof"
+import type { ProgramRun } from "@some-ui/program-proof"
 
 /** What `fold` says of a week with no room for the focus (C2565). */
 const FULL =
@@ -163,8 +163,8 @@ export function fold({
   readonly brief: ReadonlyArray<MailboxFile>
   readonly now: Date
   readonly values: unknown
-  /** The new tickets' programs and starters, run with rustc, by `programsOf`'s keys. */
-  readonly runs: Readonly<Record<string, RustcRun>>
+  /** What the new tickets' programs and starters did, by `programsOf`'s keys. */
+  readonly runs: Readonly<Record<string, ProgramRun>>
   /** The new tickets' what-ifs (RR38), run at their bases, by `whatIfsOf`'s keys. */
   readonly tried?: Readonly<Record<string, WhatIfRun>>
   /** Each repository's commit, from the clones given (RR32); none given, none read. */
@@ -180,7 +180,7 @@ export function fold({
   const problems: Array<string> = []
   const reader: Reader = { page, chapters: [], leftOut: [] }
   const built = values.tickets.map((ticket) =>
-    ticketOf(ticket, values.week, heads, tried, read, reader, problems)
+    ticketOf(ticket, values.week, heads, tried, runs, read, reader, problems)
   )
   const added = built.map((ticket) => ({ ...ticket, focus: values.focus }))
   checkBuilt(added, runs, problems)

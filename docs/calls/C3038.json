@@ -1,0 +1,24 @@
+{
+  "id": "C3038",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/formats/reading.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/formats/week.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/finish.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/source-page.ts"
+  ],
+  "chose": "TypeScript answers are judged against the TypeScript Handbook and the ECMAScript specification. Its readings come from the Handbook (CC BY 4.0) and Learn Node.js (MIT), licences the list already takes (C2751). A TypeScript ticket's language is said by a sentence code adds to its spec, which the phone, the essay and a copy for a chat all show, so the essay needs no new version of its template; its card zooms name tsc because the phone's own card does.",
+  "options": [
+    "the Handbook and Learn Node.js (chosen)",
+    "MDN, the best page on much of this: its CC BY-SA asks that what is made from it be shared alike, terms no source on the list has",
+    "a language field and a label in the essay, as a version 10 of its template: every reader of an essay changes to say what one sentence says"
+  ],
+  "gray": "Which sources count, and where the essay says the language, are choices no check settles; the owner reads both.",
+  "undo": "Record a call that moves this one; add a source to `READING_SOURCES`, or the label to the essay's next version.",
+  "refs": [
+    "#4475",
+    "#4153",
+    "#2231"
+  ]
+}

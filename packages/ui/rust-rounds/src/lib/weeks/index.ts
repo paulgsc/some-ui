@@ -1,7 +1,8 @@
 /**
  * The weeks this phone holds (RR13, paulgsc/some-ui#2688): each week the
  * routine wrote and home keeps (RR12), with rustc's recorded result for
- * each ticket's program once home's `rust-runner` has one, read from home
+ * each Rust ticket's program once home's `rust-runner` has one (a
+ * TypeScript ticket carries its own, RR41: `runOf` answers for both), read from home
  * by `exchangeWeeks` and kept here, so a week plays from what the phone
  * holds, before, during and after a run, and with no home at all.
  *
@@ -29,7 +30,7 @@
  * `lib/home-link/rust-rounds.ts`, LA15), after the rounds'; no screen waits
  * on it.
  */
-import type { Week } from "@rust-rounds/lib/formats/week"
+import type { Ticket, Week } from "@rust-rounds/lib/formats/week"
 import {
   upgradeWeek,
   WeekSchema,
@@ -51,7 +52,7 @@ import {
   unexpectedAnswer,
   writeKept,
 } from "@some-ui/core-utils"
-import type { RustcRun } from "@some-ui/program-proof"
+import type { ProgramRun, RustcRun } from "@some-ui/program-proof"
 import { RustcRunSchema } from "@some-ui/program-proof"
 import { z } from "zod"
 
@@ -68,7 +69,7 @@ export type HeldWeek = {
   readonly week: Week
   /** The SHA-256 home lists it by: the copy this phone keeps. */
   readonly sha256: string
-  /** rustc's recorded result for each ticket's program, by ticket. */
+  /** rustc's recorded result for each Rust ticket's program, by ticket. */
   readonly runs: Readonly<Partial<Record<string, RustcRun>>>
   /** Tickets home ended for good with no recording this phone can play. */
   readonly ended: ReadonlyArray<string>
@@ -80,6 +81,10 @@ export type WeeksHeld = {
   /** Weeks home served that this phone can't read, as `<id>@<sha256>`. */
   readonly unread: ReadonlyArray<string>
 }
+
+/** What `ticket`'s program did, whichever language it is in, or null when home has no run of it yet. */
+export const runOf = (held: HeldWeek, ticket: Ticket): ProgramRun | null =>
+  ticket.language === "typescript" ? ticket.ran : (held.runs[ticket.id] ?? null)
 
 const NO_WEEKS: WeeksHeld = { weeks: [], unread: [] }
 
@@ -148,7 +153,7 @@ type WeekFromHome = z.infer<typeof WeekWithRunsSchema>
 /** Whether a held week still has a ticket waiting on its run. */
 const waits = (held: HeldWeek): boolean =>
   held.week.tickets.some(
-    ({ id }) => held.runs[id] === undefined && !held.ended.includes(id)
+    (ticket) => runOf(held, ticket) === null && !held.ended.includes(ticket.id)
   )
 
 /** Whose turn it is to be read: one home can't give keeps none behind it (TRN1). */
@@ -205,7 +210,13 @@ function takeFromHome(held: WeeksHeld, from: WeekFromHome): WeeksHeld {
       : { ...mine, week: reading.week, sha256: from.sha256 })
   const runs: Partial<Record<string, RustcRun>> = { ...base.runs }
   const ended = new Set(base.ended)
-  const tickets = new Set(base.week.tickets.map(({ id }) => id))
+  // A home from before RR41 may hold rustc's word on a TypeScript program:
+  // the ticket's own run is the one that counts.
+  const tickets = new Set(
+    base.week.tickets.flatMap((ticket) =>
+      ticket.language === "typescript" ? [] : [ticket.id]
+    )
+  )
   for (const { ticket, runs: kept } of from.tickets) {
     if (!tickets.has(ticket) || runs[ticket] !== undefined) continue
     const run = recorded(kept)

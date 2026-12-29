@@ -26,7 +26,7 @@ type Block = {
   readonly drawn: ReadonlyArray<PassageBlock>
 }
 
-/** What mdBook, rustdoc and arXiv draw around a page's words. */
+/** What mdBook, rustdoc, arXiv, the TypeScript Handbook and Learn Node.js draw around a page's words. */
 const ASIDES = [
   "script",
   "style",
@@ -49,6 +49,14 @@ const ASIDES = [
   ".grammar-hidden",
   // arXiv's "Abstract:".
   ".descriptor",
+  // The TypeScript Handbook's name for a snippet's language, its "Try" link,
+  // an error's bare number, and the copy of an error kept behind the one shown.
+  "pre .language-id",
+  "pre .playground-link",
+  "pre .error .code",
+  "pre .error-behind",
+  // What Learn Node.js puts under a snippet: its language and a copy button.
+  "[class$='_footer']",
 ].join(",")
 
 /** The elements that are one block whole, whatever they hold. */
@@ -79,11 +87,15 @@ const childrenOf = (node: Node): Array<Node> =>
     isElement(child) ? !child.matches(ASIDES) : child.nodeType === TEXT
   )
 
+/** A line of the TypeScript Handbook's code, or an error it shows under one: a box of its own, with no newline in it. */
+const LINE = "pre div.line, pre .error"
+
 /** The text a reader sees in `node`, as it is spaced there. */
-const textOf = (node: Node): string =>
-  node.nodeType === TEXT
-    ? (node.nodeValue ?? "")
-    : childrenOf(node).map(textOf).join("")
+function textOf(node: Node): string {
+  if (node.nodeType === TEXT) return node.nodeValue ?? ""
+  const text = childrenOf(node).map(textOf).join("")
+  return isElement(node) && node.matches(LINE) ? `${text.trimEnd()}\n` : text
+}
 
 /** What is raised or lowered, in brackets when it is more than one term: `2^(n − 1)`. */
 const grouped = (inner: string): string =>

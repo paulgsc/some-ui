@@ -20,16 +20,21 @@ import {
   SAMPLE_VALUES,
 } from "@rust-rounds/lib/monday/sample"
 import sampleRuns from "@rust-rounds/lib/monday/sample/runs.json"
+import {
+  TYPESCRIPT_RUNS,
+  typeScriptTicket,
+} from "@rust-rounds/lib/monday/sample/typescript"
 import { ValuesSchema } from "@rust-rounds/lib/monday/values"
 import type { ReadFile } from "@some-ui/core-utils"
-import type { RustcRun } from "@some-ui/program-proof"
+import type { ProgramRun } from "@some-ui/program-proof"
 import { RustcRunSchema } from "@some-ui/program-proof"
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 
-const RUNS: Record<string, RustcRun> = z
-  .record(z.string(), RustcRunSchema)
-  .parse(sampleRuns)
+const RUNS: Record<string, ProgramRun> = {
+  ...z.record(z.string(), RustcRunSchema).parse(sampleRuns),
+  ...TYPESCRIPT_RUNS,
+}
 
 const UI = "1111111111111111111111111111111111111111"
 const EARLIER = "3333333333333333333333333333333333333333"
@@ -98,7 +103,7 @@ const whatIf = {
   expect: "fails",
 }
 
-/** What a week from `FROM` also needs: a reading a ticket (`reader.test.ts` holds those). */
+/** What a week from `FROM` also needs: a reading a ticket (`reader.test.ts` holds those), and a TypeScript ticket (`finish-typescript.test.ts`). */
 const reading = {
   for: { kind: "ticket" },
   source: "rustonomicon",
@@ -124,17 +129,20 @@ function valuesWith(items: ReadonlyArray<unknown>): unknown {
     ...values,
     week: {
       ...week,
-      tickets: values.week.tickets.map((ticket, i) =>
-        i === 0
-          ? {
-              ...ticket,
-              readings: [reading],
-              academy: [...items, ...ticket.academy].slice(0, 8),
-              // Each week reads real code from each repository it has a clone of.
-              code: [{ repo: "some-ui", path: CONFIG, lines: [1, 1] }],
-            }
-          : { ...ticket, readings: [reading] }
-      ),
+      tickets: [
+        ...values.week.tickets.map((ticket, i) =>
+          i === 0
+            ? {
+                ...ticket,
+                readings: [reading],
+                academy: [...items, ...ticket.academy].slice(0, 8),
+                // Each week reads real code from each repository it has a clone of.
+                code: [{ repo: "some-ui", path: CONFIG, lines: [1, 1] }],
+              }
+            : { ...ticket, readings: [reading] }
+        ),
+        { ...typeScriptTicket(CONFIG), readings: [reading] },
+      ],
     },
   }
 }
@@ -148,7 +156,7 @@ const weekOf = (done: ReturnType<typeof finish>): unknown =>
     : undefined
 
 /** The sample's runs, keyed for an academy that two items now lead. */
-function runsShifted(by: number): Record<string, RustcRun> {
+function runsShifted(by: number): Record<string, ProgramRun> {
   return Object.fromEntries(
     Object.entries(RUNS).map(([key, run]) => {
       const place = /^TB-101\/academy\/(\d+)$/.exec(key)?.[1]
@@ -197,7 +205,7 @@ describe("finish, the academy on real code (RR38)", () => {
     expect(
       WeekV2Schema.parse(weekOf(done)).tickets.map((t) => t.readings)
     ).toEqual(
-      ["tb-101-1", "tb-102-1", "tb-103-1"].map((chapter) => [
+      ["tb-101-1", "tb-102-1", "tb-103-1", "tb-104-1"].map((chapter) => [
         { ...kept, minutes: 1, chapter },
       ])
     )
@@ -208,6 +216,7 @@ describe("finish, the academy on real code (RR38)", () => {
       "tb-101-1",
       "tb-102-1",
       "tb-103-1",
+      "tb-104-1",
     ])
     const { expect: _said, ...written } = whatIf
     expect(academy?.[1]).toEqual({
