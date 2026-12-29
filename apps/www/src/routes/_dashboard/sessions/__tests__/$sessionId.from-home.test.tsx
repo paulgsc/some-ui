@@ -74,19 +74,28 @@ it("opens home's where this phone holds none, and this phone's where it does", (
 
 it("says an older one is on home while home doesn't give it, and asks again on a tap", () => {
   const again = vi.fn()
-  home = { kind: "not-given", name: "Evening reading", again }
+  home = { kind: "not-given", name: "Evening reading", isOnHome: true, again }
   render(withQueryClient(<SessionPlayer sessionId="session-1" />))
-  expect(screen.getByText(OLDER.title("Evening reading"))).toBeTruthy()
+  expect(screen.getByText(OLDER.title(true))).toBeTruthy()
   expect(screen.getByText(OLDER.why("Evening reading"))).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: OLDER.again }))
   expect(again).toHaveBeenCalledTimes(1)
   // Never read as one deleted, whether it is being asked for or not given.
   expect(screen.queryByText("Session not found")).toBeNull()
   cleanup()
-  // One the list has no room for: it may be on home, which is all that's known.
-  home = { kind: "not-given", name: null, again }
+  home = { kind: "not-given", name: null, isOnHome: true, again: null }
   render(withQueryClient(<SessionPlayer sessionId="session-1" />))
-  expect(screen.getByText(OLDER.title(null))).toBeTruthy()
+  expect(screen.getByText(OLDER.unpaired)).toBeTruthy()
+  expect(screen.queryByRole("button", { name: OLDER.again })).toBeNull()
+  cleanup()
+  home = { kind: "not-given", name: null, isOnHome: true, again }
+  render(withQueryClient(<SessionPlayer sessionId="session-1" />))
+  expect(screen.getByText(OLDER.left)).toBeTruthy()
+  cleanup()
+  // One the list has no room for: it may be on home, which is all that's known.
+  home = { kind: "not-given", name: null, isOnHome: false, again }
+  render(withQueryClient(<SessionPlayer sessionId="session-1" />))
+  expect(screen.getByText(OLDER.title(false))).toBeTruthy()
   expect(screen.getByText(OLDER.why(null))).toBeTruthy()
   expect(screen.queryByText("Session not found")).toBeNull()
   cleanup()
@@ -104,7 +113,7 @@ it("shows this phone's own whatever home says of it", () => {
   own = sessionRecord({ name: "Mine", status: "completed" })
   for (const other of [
     { kind: "asking" },
-    { kind: "not-given", name: "Mine", again: vi.fn() },
+    { kind: "not-given", name: "Mine", isOnHome: true, again: vi.fn() },
   ] as const) {
     home = other
     render(withQueryClient(<SessionPlayer sessionId="session-1" />))

@@ -4,7 +4,6 @@
  * week comes once and is kept whole, each ticket's first recorded run fills
  * in, and nothing else of the phone's changes.
  */
-import type { RustcRun } from "@rust-rounds/lib/formats"
 import { WEEKS_KEY } from "@rust-rounds/lib/play/keys"
 import {
   QUILLMOSS_WEEK,
@@ -19,6 +18,7 @@ import {
 } from "@rust-rounds/lib/weeks"
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
 import { inMemoryStorage } from "@some-ui/core-utils"
+import type { RustcRun } from "@some-ui/program-proof"
 import { describe, expect, it } from "vitest"
 
 const PRINTS: RustcRun = {

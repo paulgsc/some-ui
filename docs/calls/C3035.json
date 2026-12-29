@@ -1,0 +1,21 @@
+{
+  "id": "C3035",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/program-proof",
+    "some-ui:packages/ui/rust-rounds/scripts/monday.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/formats/index.ts"
+  ],
+  "chose": "What a small program does, proved by its own compiler, is one private package, `@some-ui/program-proof`, for Rust Rounds (#4475) and Quickfire (#4469). Languages are a closed union (`rust`, `typescript`), and each member owes its facts, its `expect` and run, and a prover, which the compiler lists. Rust Rounds' rustc proof, its runs' schemas and the box programs run in (C2761's `apart`, unchanged) moved there, so there is one of each. TypeScript is proved by the pinned `tsc` of this repository (`pnpm-workspace.yaml`), under the rules our own packages are compiled with, then run by node with its types erased, both inside the box. The errors are read back out of tsc's `--pretty` printout, since TypeScript 7 has no stable compiler API; a test reads what the pinned tsc really prints, so an upgrade that prints another way fails there. The run says which node ran it, as node isn't pinned: the routine's machine brings its own.",
+  "options": [
+    "one shared package both routines prove through (chosen)",
+    "the TypeScript proof inside `packages/ui/rust-rounds`, which Quickfire would import: a card surface depending on another surface's package",
+    "in `packages/video-render`, where the routines' other shared tools live: a video renderer given a second job",
+    "the TypeScript playground, or an online runner: the program and its run would live with a third party, and no routine could hold its answer to a version we pin",
+    "TypeScript 7's `unstable` API for the errors: it says it will change, and the printout is needed for the phone anyway"
+  ],
+  "gray": "Neither story says where the proof lives, which rules TypeScript is held to, or what stands for `rustc` when a language's compiler and runtime are two programs.",
+  "undo": "Record a call that moves this one, and move the package's files back beside the routine that uses them.",
+  "refs": ["#4475", "#4469", "#4116", "#2231"]
+}

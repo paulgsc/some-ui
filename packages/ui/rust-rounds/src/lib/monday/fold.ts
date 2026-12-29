@@ -19,7 +19,6 @@
  * a ticket for it (a run put the revision and ended before its answer),
  * `fold` gives the answer alone.
  */
-import type { RustcRun } from "@rust-rounds/lib/formats"
 import { readingsFile } from "@rust-rounds/lib/formats/chapter"
 import type { Week } from "@rust-rounds/lib/formats/week"
 import {
@@ -44,6 +43,7 @@ import {
 } from "@rust-rounds/lib/week-check"
 import { takeOf } from "@rust-rounds/lib/week-play/take-of"
 import type { ReadFile } from "@some-ui/core-utils"
+import type { RustcRun } from "@some-ui/program-proof"
 
 /** What `fold` says of a week with no room for the focus (C2565). */
 const FULL =

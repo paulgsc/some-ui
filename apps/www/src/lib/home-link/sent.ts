@@ -349,7 +349,7 @@ export function notePairingScope(
 }
 
 /** The scope noted for pairing `id`, or null. */
-function scopeOfPairing(storage: Store, id: string): string | null {
+export function scopeOfPairing(storage: Store, id: string): string | null {
   if (storage === null) return null
   let raw: string | null
   try {

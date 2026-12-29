@@ -37,8 +37,6 @@
  */
 import type { Judged } from "@rust-rounds/lib/decay"
 import { chartOf, recordOf, roleAt } from "@rust-rounds/lib/decay"
-import type { Expect, RustcRun } from "@rust-rounds/lib/formats"
-import { expectMatches } from "@rust-rounds/lib/formats"
 import type { ReadingsFile } from "@rust-rounds/lib/formats/chapter"
 import { readingsFile } from "@rust-rounds/lib/formats/chapter"
 import {
@@ -95,6 +93,8 @@ import {
   excerptAt,
   pacificDay,
 } from "@some-ui/core-utils"
+import type { RustExpect, RustcRun } from "@some-ui/program-proof"
+import { expectMatches } from "@some-ui/program-proof"
 import type { Essay, EssayFork, EssayPointAnswer } from "@some-ui/video-render"
 import {
   ESSAY_CHART_ROWS,
@@ -129,18 +129,18 @@ export function programsOf(
   tickets: ReadonlyArray<{
     readonly id: string
     readonly program: string
-    readonly expect: Expect
+    readonly expect: RustExpect
     readonly academy: ReadonlyArray<
       | { readonly kind: "tour" | "whatIf" }
       | {
           readonly kind?: "starter"
           readonly title: string
           readonly starter: string
-          readonly expect: Expect
+          readonly expect: RustExpect
         }
     >
   }>
-): Array<{ key: string; what: string; program: string; expect: Expect }> {
+): Array<{ key: string; what: string; program: string; expect: RustExpect }> {
   return tickets.flatMap((ticket) => [
     {
       key: ticket.id,
@@ -987,7 +987,7 @@ function buildWeek(
 /** Whether rustc did with `what` what its `expect` says, as home records it. */
 function checkRun(
   what: string,
-  expect: Expect,
+  expect: RustExpect,
   run: RustcRun | undefined,
   problems: Array<string>
 ): void {

@@ -3,8 +3,6 @@
  * focus said in a week home made final, that no ticket names yet, gets a
  * ticket of its own in next week, before pasted errors and topics.
  */
-import type { RustcRun } from "@rust-rounds/lib/formats"
-import { RustcRunSchema } from "@rust-rounds/lib/formats"
 import type { MailboxFile, Prepared } from "@rust-rounds/lib/monday/bundle"
 import { fociToFold, prepare } from "@rust-rounds/lib/monday/bundle"
 import { finish } from "@rust-rounds/lib/monday/finish"
@@ -22,6 +20,8 @@ import { chooseTopics, FOCUS_MOST } from "@rust-rounds/lib/monday/topics"
 import { ValuesSchema } from "@rust-rounds/lib/monday/values"
 import { QUILLMOSS_WEEK } from "@rust-rounds/lib/sample-week"
 import { readWeek } from "@rust-rounds/lib/week-check"
+import type { RustcRun } from "@some-ui/program-proof"
+import { RustcRunSchema } from "@some-ui/program-proof"
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 
