@@ -45,7 +45,9 @@ import {
 
 import type * as BuildProfileModule from "@/lib/build-profile"
 import type { HomeLink, HomeLinkState, Pairing } from "@/lib/home-link"
+import { LET_GO } from "@/lib/home-link/words"
 import { reflections } from "@/lib/session-reflection"
+import { OLDER } from "@/lib/study-sessions/words"
 import type * as TenantModule from "@/lib/tenant"
 import type { SessionRecord } from "@/lib/tenant"
 
@@ -171,7 +173,12 @@ vi.mock(
   }
 )
 // The phone's own database is the list: home holding it lets it go there.
-vi.mock("@/lib/home-link/let-go", () => ({
+vi.mock("@/lib/home-link/let-go", async () => ({
+  deleteHere: await import("@/lib/tenant/queries").then(
+    ({ sessionsRepository }) =>
+      (id: string): Promise<void> =>
+        sessionsRepository.remove(id)
+  ),
   letGoUnchanged: (held: ReadonlyArray<{ id: string }>): Promise<number> => {
     rows.list = rows.list.filter((s) => !held.some((h) => h.id === s.id))
     return Promise.resolve(held.length)
@@ -183,6 +190,8 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 // "Let it go" by it when it loads.
 vi.stubEnv("VITE_DEVICE_BACKEND", "true")
 const { Route } = await import("@/routes/_dashboard/sessions/index")
+const { PhoneStudyList } =
+  await import("@/components/sessions/phone-study-list")
 const SessionsRoute = routeComponent(Route)
 
 let deletes: Array<string>
@@ -289,6 +298,31 @@ describe("sessions list on the phone", () => {
     expect(screen.queryByText('"Particles again."')).toBeNull()
   })
 
+  it("offers Let it go on one of this phone's own that left it, never on another phone's, and says the oldest are on home (C2940)", () => {
+    const [mine, theirs] = ["Mine", "Theirs"].map((name) =>
+      sessionRecord({ id: name, name, status: "completed" })
+    )
+    render(
+      withQueryClient(
+        <PhoneStudyList
+          sessions={[mine, theirs]}
+          fromHome={new Map([mine, theirs].map(({ id }) => [id, id]))}
+          left={new Set([mine.id])}
+          past
+        />
+      )
+    )
+    expect(screen.getByText(OLDER.past)).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "More for Mine" }))
+    fireEvent.click(screen.getByRole("button", { name: "Let it go" }))
+    // Home isn't asked, so nothing more is said of it.
+    expect(screen.getByText(LET_GO.offList("Mine", "home"))).toBeTruthy()
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    fireEvent.click(screen.getByRole("button", { name: "More for Theirs" }))
+    expect(screen.getByRole("button", { name: "Duplicate" })).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Let it go" })).toBeNull()
+  })
+
   it("reads the filter a link names from the address, and drops any other", () => {
     const validate = Route.options.validateSearch
     if (typeof validate !== "function") throw new Error("no validateSearch")
@@ -307,6 +341,8 @@ describe("sessions list on the phone", () => {
     const nothing = (): void => undefined
     const watch = vi.fn(() => nothing)
     reflections.fromHome({
+      answers: () => [],
+      heldAnswers: () => (): boolean => false,
       held: () => [
         typed("theirs", "session-1", "2026-12-20"),
         typed("older", "session-elsewhere", "2026-12-18"),
@@ -353,6 +389,8 @@ describe("sessions list on the phone", () => {
     expect(screen.queryByText('"Typed as newer"')).toBeNull()
     expect(screen.getByText('"Typed as older"')).toBeTruthy()
     reflections.fromHome({
+      answers: () => [],
+      heldAnswers: () => (): boolean => false,
       held: () => [],
       subscribe: () => nothing,
       watch: () => nothing,
@@ -402,6 +440,7 @@ describe("sessions list on the phone", () => {
         name: "Lunch drill",
         status: "completed",
         createdAt: "2026-12-23T12:00:00+00:00",
+        scenes: [{ scene_name: "one", start_time: 0, duration: 5, ui: [] }],
       }),
     ]
     const posted: Array<string> = []

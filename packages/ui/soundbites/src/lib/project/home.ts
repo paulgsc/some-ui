@@ -8,6 +8,7 @@
  * (`./let-go`): then it waits on the phone, marked.
  * Sending is the app's home link's (www `lib/home-link/voice-copy`, `voice-run`).
  */
+import { isRecord, jsonOf } from "@some-ui/core-utils"
 import { sceneLineOf } from "@some-ui/video-render"
 
 import type { LetGoChoice } from "./let-go"
@@ -101,20 +102,33 @@ export async function letGoHeldTakes(
  * is gone from home on the owner's own "Delete for good", so this phone's
  * copy goes too. The take's record stays in its shot, off the phone, marked
  * with when this phone heard home deleted it (`deletedAt`, MD4), so its rows
- * say so. Project by project,
- * each in its own write; how many projects changed.
+ * say so. Project by project, each in its own write. False while one
+ * is here still in a project this build can't read, or may be (#4422): with
+ * its sound gone, a build that can read it would take it for one lost.
  */
 export async function letGoDeletedTakes(
   store: ProjectStore,
   deleted: ReadonlySet<string>,
   at: string = new Date().toISOString()
-): Promise<number> {
-  if (deleted.size === 0) return 0
-  return writeEach(store, (project) => {
+): Promise<boolean> {
+  if (deleted.size === 0) return true
+  await writeEach(store, (project) => {
     const gone = heldByHome(project, deleted, () => true) ?? project
     const marked = markedDeleted(gone, deleted, at)
     return marked === project ? null : marked
   })
+  const kept = await store.listWhole()
+  if (kept === null) return false
+  for (const row of kept.setAside) {
+    const named = [...deleted].filter((id) => row.includes(JSON.stringify(id)))
+    if (named.length === 0) continue
+    const project = jsonOf(row)
+    if (!isRecord(project) || typeof project.id !== "string") return false
+    // One home held left before, most often: named, and not here.
+    for (const take of named)
+      if ((await store.audio(project.id, take)) !== null) return false
+  }
+  return true
 }
 
 /**

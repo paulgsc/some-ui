@@ -387,6 +387,7 @@ describe("the study list's Let it go", () => {
       { kind: "kept-home" },
       { kind: "deleted" },
       { kind: "missing" },
+      { kind: "off-list" },
       { kind: "not-held" },
       { kind: "changed" },
       { kind: "unreachable" },
@@ -399,24 +400,32 @@ describe("the study list's Let it go", () => {
       { kind: "unreadable" },
       { kind: "not-let-go", held: true, error: new Error("locked") },
       { kind: "not-let-go", held: false, error: new Error("locked") },
+      { kind: "still-listed" },
     ]
     const lines = ends.map((end) => LET_GO.ended(end, "home.example"))
     expect(new Set(lines).size).toBe(lines.length)
     expect(lines[0]).toBe("Gone from this phone. home.example keeps it.")
     // Whose busy it is: home's answer, or this phone's own sending.
-    expect(lines[7]).toBe(
+    expect(lines[8]).toBe(
       "home.example is busy just now. Try again in a minute; it stays on this phone."
     )
-    expect(lines[8]).toBe(
+    expect(lines[9]).toBe(
       "This phone is busy sending to home.example. Try again in a minute; it stays on this phone."
     )
-    expect(lines[12]).toBe(
+    expect(lines[13]).toBe(
       "This phone couldn't read its pairing with home just now, so it stays here. Try again."
     )
-    // Every end but the two that left says the session is still here.
+    // One home alone had: said as of its last answer, since it isn't asked.
+    expect(lines[3]).toBe(
+      "Off this phone's list. Nothing was deleted on home.example, which had it when it last answered."
+    )
+    expect(LET_GO.offList("Evening reading", "home.example")).toBe(
+      '"Evening reading" leaves this phone\'s list. Nothing is deleted on home.example, which had it when it last answered.'
+    )
+    // Every end but those that left says the session is still here.
     expect(
       lines
-        .filter((_, i) => i > 2)
+        .filter((_, i) => i > 3)
         .every((line) => /stays|still here/.test(line))
     ).toBe(true)
     const asked = [

@@ -19,10 +19,10 @@ import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import type { BlobShelf, HomeHolds, TakeKept } from "@some-ui/voice-capture"
 import { ON_PHONE, placeOfTake, ShelfFullError } from "@some-ui/voice-capture"
 import { renderHook } from "@testing-library/react"
-import { beforeAll, describe, expect, it, vi } from "vitest"
+import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest"
 
 import { episodeFeedback } from "@/lib/episode-feedback"
-import { forgetDeleted } from "@/lib/home-link/deleted-here"
+import { deletedHere, forgetDeleted } from "@/lib/home-link/deleted-here"
 import { heardOfSound, lackedNow, pairedAs } from "@/lib/home-link/home-sound"
 import type { Pairing } from "@/lib/home-link/model"
 import { readSent, rememberSent, SENT_KEY } from "@/lib/home-link/sent"
@@ -43,7 +43,7 @@ import {
   voiceRefusal,
   whenPlacesKnown,
 } from "@/lib/home-link/voice-held"
-import { letGoDeleted } from "@/lib/home-link/voice-let-go"
+import { letGoDeleted, letGoDeletedHere } from "@/lib/home-link/voice-let-go"
 import { linkPairing, sendVoice } from "@/lib/home-link/voice-run"
 import { watchVoiceNotes } from "@/lib/home-link/voice-watch"
 import { REFUSED } from "@/lib/home-link/words"
@@ -80,6 +80,8 @@ const fakes = vi.hoisted(
     deleted: Array<ReadonlyArray<string>>
     /** Whether Studio's store fails to let a deleted take go. */
     deleteFails: boolean
+    /** A project Studio can't read names a take home deleted. */
+    projectUnread: boolean
     /** Whether the phone is paired with home, as its record was read. */
     paired: Pairing["kind"]
     /** Who listens to the link, to hear the pairing become known. */
@@ -97,6 +99,7 @@ const fakes = vi.hoisted(
     onDrive: [],
     deleted: [],
     deleteFails: false,
+    projectUnread: false,
     paired: "paired",
     linkListeners: new Set(),
     asked: [],
@@ -1014,7 +1017,7 @@ function handStudioIn(): void {
     letGoDeletedTakes: (deleted) => {
       if (fakes.deleteFails) return Promise.reject(new Error("disk full"))
       fakes.deleted.push([...deleted])
-      return Promise.resolve(1)
+      return Promise.resolve(!fakes.projectUnread)
     },
     letGo: () => fakes.letGo,
     keeps: () => (fakes.letGo === "drive" ? "drive" : undefined),
@@ -1231,6 +1234,20 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
     expect(fakes.home?.getSnapshot().waiting).toEqual([])
     expect(await fakes.home?.keeping.audio("t1")).toBeNull()
     expect(fakes.deleted).toEqual([["t1"]])
+  })
+
+  it("DHG1: a take home deleted, named by a project this build can't read, stays noted until one can let it go (#4422)", async () => {
+    setUp(5, {})
+    handStudioIn()
+    fakes.projectUnread = true
+    onTestFinished(() => {
+      fakes.projectUnread = false
+    })
+    expect(await letGoDeleted("studio", ["t8"], "home-a")).toBe(false)
+    expect(deletedHere().map(({ id }) => id)).toContain("t8")
+    fakes.projectUnread = false
+    await letGoDeletedHere()
+    expect(deletedHere().map(({ id }) => id)).not.toContain("t8")
   })
 
   it("LA23: a copy whose take Studio couldn't let go stays waiting, held back for the launch, and the next launch's deleted_for_good lets it go", async () => {

@@ -125,6 +125,9 @@ export function readNow(from: string | undefined): boolean {
   return true
 }
 
+/** The soundbites as the last read of their store found them. */
+export const soundbitesRead = (): ReadonlyArray<Candidate> => soundbites
+
 async function readStudio(): Promise<void> {
   const studio = studioKeeping()
   if (studio === null) return
@@ -375,7 +378,7 @@ export type OnPhone = {
  * and the Rust Rounds notes that wait on the phone because their line names
  * no card home could hold. Reads only: the copy pass's own lists and marks
  * are left as they are. `unread` names the stores not handed in yet in this
- * run of the app (Studio's and the soundbites' pages hand theirs in), whose
+ * run of the app (Studio's and the soundbites', handed in as it starts), whose
  * recordings are then not listed.
  */
 export async function recordingsOnPhone(): Promise<{

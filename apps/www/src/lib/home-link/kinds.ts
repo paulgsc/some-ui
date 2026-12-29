@@ -455,9 +455,9 @@ export const HOME_KINDS = {
       own: {
         by: "all",
         waits:
-          "A session this phone sent and no longer holds is left out of its own list; and the reflections on one copied home before C2875 name it by this phone's id, which home doesn't have.",
+          "The list, the export and a session's reflections already read one no longer here from home (C3004); letting go of an older one home answered it holds is #4363's next step.",
         loses:
-          "The session from its own list, and its reflections' place beside it.",
+          "Away from home, an older session's own page, and those past the copy's bytes.",
       },
       cache: "studySessions",
     },
@@ -663,24 +663,19 @@ export const HOME_KINDS = {
     shape: "doc",
     writes: ["PUT /session-notes/:kind/:key"],
     read: {
-      by: "later",
-      story: "HS5",
+      by: "copy",
       route: "GET /session-notes/:kind",
-      gap: "When and why a session on another phone was stopped, how often it was opened, and the quick answers given there. Two phones that count one session, the one that made it among them, send their counts under one name (C2875): home's latest is one phone's alone, and its versions hold the other's.",
+      at: "apps/www/src/lib/home-link/session-notes-copy.ts",
     },
     stays:
-      "A stop still open, and the counts of a session neither finished nor cut short.",
+      "A stop still open; and how often a session was opened, glanced away from and picked up, which no screen shows. Two phones that count one session, the one that made it among them, send their counts under one name (C2875): home's latest is one phone's alone, and its versions hold the other's.",
     keeps: {
       own: {
         by: "unsent",
         proof: ["apps/www/src/lib/home-link/__tests__/session-notes.test.ts"],
       },
-      cache: {
-        at: [
-          "apps/www/src/lib/session-stop/index.ts",
-          "apps/www/src/lib/session-reflection/policy.ts",
-        ],
-      },
+      // Beside it, this phone's own newest (`session-stop`, `session-reflection/policy`).
+      cache: "sessionNotes",
     },
   },
   studyNotes: {

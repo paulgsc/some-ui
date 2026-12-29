@@ -84,7 +84,7 @@ describe("Studio's takes on their way home", () => {
       const heard = "2026-11-03T09:00:00.000Z"
       expect(
         await letGoDeletedTakes(memory.store, new Set(["t1"]), heard)
-      ).toBe(1)
+      ).toBe(true)
       expect([...memory.audio.keys()]).toEqual(["p1:t2"])
       const [project] = await memory.store.list()
       expect(project?.takes).toEqual([
@@ -98,8 +98,47 @@ describe("Studio's takes on their way home", () => {
       ])
       expect(project?.takes[1]?.deletedAt).toBeUndefined()
       // Heard again, the first time stands.
-      expect(await letGoDeletedTakes(memory.store, new Set(["t1"]))).toBe(0)
-      expect(await letGoDeletedTakes(memory.store, new Set())).toBe(0)
+      expect(await letGoDeletedTakes(memory.store, new Set(["t1"]))).toBe(true)
+      const [again] = await memory.store.list()
+      expect(again).toEqual(project)
+      expect(await letGoDeletedTakes(memory.store, new Set())).toBe(true)
+    }
+  )
+
+  const NAMES = '"takes":[{"id":"t1"}]'
+  it.each([
+    [
+      "a project it can't read has its sound",
+      [`{"id":"p1",${NAMES}}`],
+      "p1",
+      false,
+    ],
+    ["the project naming it can't be told", [`{${NAMES}}`], null, false],
+    ["the rows it can't read can't be told", null, null, false],
+    [
+      "a project it can't read only names it",
+      [`{"id":"p1",${NAMES}}`],
+      null,
+      true,
+    ],
+  ])(
+    "DHG1: says whether one home deleted for good is still here, where %s (#4422)",
+    async (_why, setAside, here, gone) => {
+      const { store } = memoryProjectStore([])
+      const unread = {
+        ...store,
+        audio: (project: string, take: string): Promise<Blob | null> =>
+          Promise.resolve(
+            project === here && take === "t1" ? new Blob(["said"]) : null
+          ),
+        listWhole: (): ReturnType<typeof store.listWhole> =>
+          Promise.resolve(setAside === null ? null : { value: [], setAside }),
+      }
+      expect(await letGoDeletedTakes(unread, new Set(["t1"]))).toBe(gone)
+      // Of another, a project that doesn't name it says nothing.
+      expect(await letGoDeletedTakes(unread, new Set(["t9"]))).toBe(
+        setAside !== null
+      )
     }
   )
 

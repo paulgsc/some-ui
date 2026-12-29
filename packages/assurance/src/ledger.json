@@ -5836,8 +5836,8 @@
     {
       "store": "phone:shelf-removed",
       "class": "record",
-      "growth": "one small entry for each item the owner removed from Korean's shelf by hand that home hasn't answered for yet (lib/home-link/shelf-removals, localStorage some-ui.home.shelf-removed.v1), and until home's list is read again after.",
-      "horizon": "an entry leaves once home has removed the item, or no longer holds what was removed, and its list has been read since; one made under an earlier pairing goes with the next change here",
+      "growth": "one small entry for each item the owner removed from Korean's shelf by hand that home hasn't answered for yet (lib/home-link/shelf-removals, localStorage some-ui.home.shelf-removed.v1), and until home's list is read again after; those of the last three pairings written to (`PAIRINGS_KEPT`).",
+      "horizon": "an entry leaves once home has removed the item, or no longer holds what was removed, and its list has been read since; one made under an earlier pairing, which no run would send, goes once three others have been written to since",
       "family": "what-is-kept"
     },
     {
@@ -5850,7 +5850,7 @@
     {
       "store": "phone:study-sessions-home-copy",
       "class": "cache",
-      "growth": "bounded: the finished study sessions home holds from every phone that this phone holds none of its own for (HOME-STATE HS3, some-ui#4050; lib/study-sessions/home over lib/home-link/home-copy, localStorage some-ui:study-sessions-home-copy), and by when it was made each of this phone's own that home no longer holds; at most 512 KiB of JSON (`COPIES.studySessions`), the sessions made first let go past it.",
+      "growth": "bounded: the finished study sessions home holds from every phone that this phone holds none of its own for (HOME-STATE HS3, some-ui#4050; lib/study-sessions/home over lib/home-link/home-copy, localStorage some-ui:study-sessions-home-copy), and by when it was made each of this phone's own that home no longer holds; the newest twenty whole and a line of each older one, without its scenes (C2940); at most 512 KiB of JSON (`COPIES.studySessions`), the sessions made first let go past it.",
       "horizon": "each answer of home's replaces the one before; gone whole when anything else the phone keeps has no other room; what it lets go stays on home and on the phone that made it",
       "family": "what-is-kept"
     },
@@ -6022,6 +6022,25 @@
       "store": "phone:reflections-let-go",
       "class": "record",
       "growth": "bounded: LET_GO_KEPT = 1,000 of the written reflections its person let go on this phone, each its id and when it was said, about 85 bytes, never its text (`some-ui:reflections-let-go`), so home's copy doesn't bring it back here (C2877). Past them the one said longest ago is forgotten: home gives its newest 1,000 (REFLECTIONS_LISTED), so that one could show again only where some of the 1,000 never reached this home, and be let go again.",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:session-notes-home-copy",
+      "class": "cache",
+      "growth": "bounded: the stops and one-tap answers home holds from every phone (HOME-STATE HS5, some-ui#4281; lib/home-link/session-notes-copy over lib/home-link/home-copy, localStorage some-ui:session-notes-home-copy), this phone's own among them, each at its newest (GET /session-notes/:kind, asked from where the last read left off); at most 128 KiB of JSON (`COPIES.sessionNotes`), the ones written longest ago let go past it.",
+      "horizon": "grows by what home gives until the byte bound; what it lets go stays on home; gone whole when anything else the phone keeps has no other room",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:answers-let-go",
+      "class": "record",
+      "growth": "bounded: ANSWERS_LET_GO_KEPT = 1,000 of the sets of one-tap answers its person let go on this phone, each its id and when it was given, about 85 bytes, never the answers (`some-ui:answers-let-go`), so home's copy doesn't bring them back here (some-ui#4281). Past them the one given longest ago is forgotten: the copy has no room for that many.",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:study-sessions-let-go",
+      "class": "record",
+      "growth": "bounded: SESSIONS_LET_GO_KEPT = 1,000 of the finished study sessions its person let go on this phone, beside those of the latest let go (at most the finished ones the phone had), each only when it was made, about 15 bytes (`some-ui:study-sessions-let-go`), so home's copy doesn't bring it back here (C2841, C3004). One let go before them is forgotten, and can show again from home.",
       "family": "what-is-kept"
     },
     {
@@ -6210,7 +6229,7 @@
     {
       "store": "phone:unreadable-copies",
       "class": "record",
-      "growth": "Per distinct unreadable value found under any kept key: one verbatim copy at the first free <prefix><n> (core-utils quarantine; identical copies are not repeated); no cap (`<key>:unreadable:<n> (also some-ui:voice-home.unreadable.<n>, some-ui:game-bites.unreadable.<n>, some-ui:game-bites.keeping.unreadable.<n>, some-ui:game-week.prefs.unreadable.<n>, aph:state:unreadable:<n>, aph:home:unreadable:<n>)`).",
+      "growth": "Per distinct unreadable value found under any kept key: one verbatim copy at the first free <prefix><n> (core-utils quarantine; identical copies are not repeated); no cap (`<key>:unreadable:<n> (also some-ui:voice-home.unreadable.<n>, some-ui:game-bites.unreadable.<n>, some-ui:game-bites.keeping.unreadable.<n>, some-ui:game-week.prefs.unreadable.<n>, aph:state:unreadable:<n>, aph:home:unreadable:<n>)`). Beside it, under `<key>:unread` for the lists of the owner's words and answers (UR1), each row a build couldn't read, once, until the list has it again.",
       "family": "what-is-kept"
     },
     {

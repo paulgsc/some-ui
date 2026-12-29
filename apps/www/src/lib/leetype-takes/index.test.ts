@@ -60,6 +60,98 @@ describe("phoneSpokenTakes", () => {
     expect(notes.map(({ typed }) => typed)).toContain("0")
   })
 
+  it("has a note this build couldn't read back once it can, in the place of one home has just said it holds where forty are kept (UR1)", () => {
+    const KEY = "some-ui:leetype-take-notes"
+    const noted = (id: string, notedAt: number): object => ({
+      ...NOTE,
+      id,
+      notedAt,
+    })
+    const held = new Set<string>()
+    const homeSays = (now: ReadonlyArray<string> = []): void =>
+      leetypeNotesAtHome(
+        () =>
+          (id): HomeHolds =>
+            held.has(id) ? "held" : "notHeld",
+        () => (id) => now.includes(id)
+      )
+    const ids = (): ReadonlyArray<string> =>
+      spoken.leetypeTakesForExport().notes.map(({ id }) => id)
+    homeSays()
+    localStorage.setItem(
+      KEY,
+      JSON.stringify([
+        { ...noted("later", 2), notedAt: "2" },
+        { ...noted("on-home", 1), notedAt: "1" },
+        noted("old", 0),
+      ])
+    )
+    const takes = spoken.phoneSpokenTakes()
+    for (let index = 0; index < 39; index++) takes.note(NOTE)
+    expect(ids()).toHaveLength(40)
+
+    // The build that wrote them, again.
+    for (const key of Object.keys(localStorage))
+      localStorage.setItem(
+        key,
+        (localStorage.getItem(key) ?? "").replaceAll(
+          /"notedAt":"(\d)"/g,
+          '"notedAt":$1'
+        )
+      )
+    // Home said so on an earlier launch, and may have lost it since.
+    held.add("on-home").add("old")
+    homeSays()
+    expect(ids()).toHaveLength(40)
+    expect(ids()).toContain("old")
+    expect(ids()).not.toContain("later")
+    // It holds the oldest, asked again: that one makes room.
+    homeSays(["old"])
+    expect(ids()).toHaveLength(40)
+    expect(ids()).toContain("later")
+    expect(ids()).not.toContain("old")
+    // One home holds waits as any other, and isn't dropped for that.
+    expect(ids()).not.toContain("on-home")
+    expect(localStorage.getItem(`${KEY}:unread`)).toContain('"on-home"')
+  })
+
+  it.each([
+    ["older than the rest", 0],
+    ["newer than the rest", Date.UTC(2100, 0, 1)],
+  ])(
+    "keeps one that waits to come back, %s, and every other but the one a new answer takes the place of (UR1)",
+    (_, notedAt) => {
+      const KEY = "some-ui:leetype-take-notes"
+      const takes = spoken.phoneSpokenTakes()
+      for (let index = 0; index < 40; index++) takes.note(NOTE)
+      const ids = (): ReadonlyArray<string> =>
+        spoken.leetypeTakesForExport().notes.map(({ id }) => id)
+      const [, , , leaves, ...others] = ids()
+      localStorage.setItem(
+        `${KEY}:unread`,
+        JSON.stringify({
+          copies: 0,
+          rows: [{ ...NOTE, id: "waits", notedAt }],
+        })
+      )
+      // Home said so on an earlier launch: room for a new answer, no more.
+      leetypeNotesAtHome(
+        () =>
+          (id): HomeHolds =>
+            id === leaves ? "held" : "notHeld"
+      )
+      expect(ids()).not.toContain("waits")
+      expect(takes.note({ ...NOTE, typed: "new" })).toBe(true)
+      expect(ids()).toHaveLength(40)
+      expect(ids()).toEqual(expect.arrayContaining(others))
+      expect(ids()).not.toContain(leaves)
+      expect(
+        spoken.leetypeTakesForExport().notes.map(({ typed }) => typed)
+      ).toContain("new")
+      expect(localStorage.getItem(`${KEY}:unread`)).toContain('"waits"')
+    }
+  )
+
   it("makes room past forty by letting go the oldest note home holds, and only one it holds (HF5)", () => {
     const takes = spoken.phoneSpokenTakes()
     const now = vi.spyOn(Date, "now")

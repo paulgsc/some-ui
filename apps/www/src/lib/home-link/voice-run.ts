@@ -136,9 +136,13 @@ export async function sendVoice(
 ): Promise<HomeExchanged> {
   phoneVoiceHome().follow(linkPairing)
   copySoon()
-  const running = copyRunning()
-  if (running !== null) await running
-  const pass = running === null ? NO_PASS : copyPasses.getSnapshot()
+  let pass = NO_PASS
+  // And the pass that one under way owes after it: what a run sends goes by
+  // the stores as last read, which a pass just begun has yet to read (LA13).
+  for (let on = copyRunning(); on !== null; on = copyRunning()) {
+    await on
+    pass = copyPasses.getSnapshot()
+  }
   const home = phoneVoiceHome()
   const ask = askHomeOf(send, at.pairing)
   // Those home lists as it is asked in this run (VO5).

@@ -38,6 +38,7 @@ import {
   keptRounds,
   keptWeeks,
   roundAsks,
+  settleFoundAgain,
   takeOf,
   waitsOnServed,
   weekBefore,
@@ -88,10 +89,23 @@ const weekDesk = patternDesk({
   shape: { ...ONE_TAKE, send: "on-confirm" },
 })
 
-/** Finishes letting go of audio cut short (SWP1), and lets go of a take without any. */
+/**
+ * Finishes letting go of audio cut short (SWP1), lets go of a take without
+ * any, and sends home those of a week a start brought back that no screen
+ * reaches (`settleFoundAgain`, C3019), once that start has read them.
+ */
 export function sweepRustRoundsNotes(): void {
   desk.sweep()
   weekDesk.sweep()
+  weekDesk.whenRead((read) => {
+    if (read)
+      settleFoundAgain(
+        weekDesk.phone(),
+        phoneWeeks().held().weeks,
+        browserLocalStorage,
+        Date.now()
+      )
+  })
 }
 
 /** The week's desk, for the copy home (`lib/home-link/voice-copy`). */

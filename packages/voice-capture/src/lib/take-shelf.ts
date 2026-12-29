@@ -28,7 +28,11 @@
  *   begun while another is under way), and each store's own test: `takes-desk/__tests__/unlisted.test.ts`,
  *   `scene-voice/runtime.test.ts`, `jobs/__tests__/runtime.test.ts`,
  *   `reflection-voice/__tests__/index.test.ts`,
- *   `game-bites/__tests__/late-saved.test.ts`.
+ *   `game-bites/__tests__/late-saved.test.ts`; and that one found again which
+ *   nothing on the phone can show goes home, or waits (C3019):
+ *   `rust-rounds/__tests__/found-again.test.ts`,
+ *   packages/ui/rust-rounds' `week-play/__tests__/found-again.test.ts` and
+ *   packages/ui/soundbites' `idea/__tests__/redo.test.ts`.
  * - _Tolerance:_ audio the shelf itself refused was never stored (#4224). An
  *   entry is cleared at the first start that finds its take listed; a page
  *   loaded again without the app closing counts as one, so a kill in the
@@ -51,9 +55,13 @@
  *   shown. Any still waiting for its Send that a start gives back, the list
  *   lacking it, waits behind it, shown once that is deleted, and goes home set
  *   aside, named by no answer, once its item has gone without it: no clean-up of
- *   drafts deletes it (C2929). Behind one a week closed on unsent, it waits
- *   on, unshown, as that one waits; so does one on a paste whose draft was
- *   lost, and one said again for an idea set aside before it was found. After
+ *   drafts deletes it (C2929). So does one of a week that is over, one on a
+ *   paste whose draft was lost, and one said again for an idea set aside
+ *   before it was found (C3019): a week's at the first start once the next is
+ *   on the phone, an idea's as Ideas on home is next open and home answers.
+ *   An answer whose week isn't on this phone, or one whose week's own record
+ *   it can't read, waits on, unshown; with the phone's clock ahead past the
+ *   next week's start, that one on the phone already, one goes early. After
  *   Delete all on an idea, it is an answer no idea names. What only a list that
  *   can't be read says of it is lost to it, and one whose audio had left for
  *   home by then is at home alone. One home deleted for good while a build

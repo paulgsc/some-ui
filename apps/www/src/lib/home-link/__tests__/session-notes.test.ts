@@ -73,9 +73,28 @@ function homeOf(answer: (path: string) => HomeAnswer | null = () => null): {
     held,
     asked,
     send: (method, path, sent): Promise<HomeAnswer> => {
-      asked.push(`${method} ${path}`)
+      // What it is sent, not what it is asked of what stands there.
+      if (method !== "GET") asked.push(`${method} ${path}`)
       const said = answer(path)
       if (said !== null) return Promise.resolve(said)
+      if (method === "GET") {
+        const entries = [...held].flatMap(([key, versions]) =>
+          key.startsWith("/session-notes/answers/")
+            ? [
+                {
+                  key: key.slice("/session-notes/answers/".length),
+                  revision: versions.length,
+                  body: versions.at(-1),
+                  writtenAt: MADE,
+                },
+              ]
+            : []
+        )
+        return Promise.resolve({
+          status: 200,
+          body: JSON.stringify({ entries, next: entries.length, more: false }),
+        })
+      }
       const body: unknown = JSON.parse(typeof sent === "string" ? sent : "")
       const was = held.get(path) ?? []
       const isSame = JSON.stringify(was.at(-1)) === JSON.stringify(body)
@@ -85,7 +104,12 @@ function homeOf(answer: (path: string) => HomeAnswer | null = () => null): {
         status: 200,
         body: JSON.stringify({
           change: "added",
-          entry: { key: path, revision: versions.length, body },
+          entry: {
+            key: path,
+            revision: versions.length,
+            body,
+            writtenAt: MADE,
+          },
         }),
       })
     },
@@ -185,6 +209,20 @@ describe("what goes", () => {
     ])
   })
 
+  it("is no count of a session still being played, though an older stop that ended it was written since", () => {
+    const old = seedStop(settled(5, { sessionId: "on" }))
+    count("on")
+    seedStop(settled(1, { sessionId: "on", outcome: "resumed" }))
+    const counts = (): ReadonlyArray<unknown> =>
+      sessionNotesOf([session("on", "paused")]).filter(
+        ({ kind }) => kind === "paths"
+      )
+    expect(counts()).toEqual([])
+    // A write puts it first in the list.
+    updateStop(old, { reason: "call" })
+    expect(counts()).toEqual([])
+  })
+
   it("is a stop nobody came back to, as lapsed, past its 30 minutes and not before", async () => {
     const left = seedStop(
       stopRecord(PICK_UP_MS + 1000, { sessionId: "a", reason: "call" })
@@ -281,6 +319,8 @@ describe("what goes", () => {
         sessionNotes: { "stop/other": "held" },
       })
       reflections.fromHome({
+        answers: () => [],
+        heldAnswers: () => (): boolean => false,
         held: () => [],
         subscribe: () => (): void => undefined,
         watch: () => (): void => undefined,
@@ -406,7 +446,7 @@ describe("what goes", () => {
     })
   })
 
-  it("asks home again of answers taken back that it held, before the note of it goes", async () => {
+  it("goes, the note of answers taken back that home holds, once home says so again", async () => {
     giveAnswers("s1", { worthwhile: "yes" }, null)
     const { send, asked } = homeOf()
     await run(send, [])
@@ -416,7 +456,7 @@ describe("what goes", () => {
     expect(reflections.answerSets().owed).toHaveLength(1)
     asked.length = 0
     await run(send, [])
-    expect(asked).toEqual([`PUT ${ANSWERS}`])
+    expect(asked).toEqual([])
     expect(reflections.answerSets().owed).toEqual([])
   })
 
