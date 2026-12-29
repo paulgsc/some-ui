@@ -13,11 +13,15 @@
  * pull stops reaching home there. Away from home (AW1, `./away`), a pull
  * lets the link's hold go first: the person asked to check again.
  *
+ * A lane in step moments ago isn't asked again (HERD5): what this phone
+ * changes in its record runs the lane by itself (`./kept-watch`), so its
+ * last run still answers.
+ *
  * Each run ends in its lane's runtime (`./kept-runtime`), so the marks that
  * read it (the header's, Settings') show how the pull went, lane by lane;
  * the pull itself says only whether all of them got in step.
  */
-import { CHECK_MS } from "@/lib/pull-refresh/model"
+import { CHECK_MS, justRead } from "@/lib/pull-refresh/policy"
 import type { Refresher } from "@/lib/pull-refresh/refreshers"
 
 import { homeLink, LINK_CLOCK } from "./index"
@@ -68,13 +72,17 @@ export function homeRefresher({
 }: HomePullPorts): Refresher {
   /**
    * The run that already answers a pull sent at `since`: the lane's last,
-   * if it got in step with home after the pull went out and none runs now
-   * (HERD4). The watch reads a lane the pull hasn't reached yet as the
+   * if it got in step with home after the pull went out, or just before it
+   * (HERD5), and none runs now (HERD4). The watch reads a lane the pull hasn't reached yet as the
    * drain frees, and that run joins the pull as one under way would (HERD1).
    */
   const answered = (lane: Kept, since: number): KeptRun | null => {
     const { running, last } = lane.getSnapshot()
-    return !running && last?.kind === "synced" && last.at > since ? last : null
+    return !running &&
+      last?.kind === "synced" &&
+      (last.at > since || justRead(last.at, now()))
+      ? last
+      : null
   }
   const pullLane = async (
     lane: Kept,

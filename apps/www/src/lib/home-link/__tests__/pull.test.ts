@@ -14,7 +14,7 @@ import { createKept } from "@/lib/home-link/kept-runtime"
 import type { Pairing } from "@/lib/home-link/model"
 import type { HomePullPorts } from "@/lib/home-link/pull"
 import { homeRefresher } from "@/lib/home-link/pull"
-import { CHECK_MS } from "@/lib/pull-refresh/model"
+import { CHECK_MS } from "@/lib/pull-refresh/policy"
 
 const link = vi.hoisted(() => ({
   /** Whether a run holds the link, which turns any other away (`keep`). */

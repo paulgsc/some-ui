@@ -67,6 +67,10 @@ export function useMyData(page: Page, note?: string): MyDataState {
     const drop = screenRefreshers.register({
       what: MY_DATA.pullWhat,
       checkAgain: data.checkAgain,
+      stands: () => {
+        const { home, list } = data.getSnapshot()
+        return home.kind === "read" && list === "idle"
+      },
     })
     return (): void => {
       drop()

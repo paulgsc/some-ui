@@ -869,7 +869,9 @@ it with its own ask, not a lane's run.
   (`retryVoiceNote`) call; or, for a pull (a drag down from the top
   of a page, PULL3), from `pullKept`, which only `homeRefresher`
   (`lib/home-link/pull.ts`) calls, for each lane `useLaneHome` watches, one at a
-  time, and once more for a lane whose run the link turned away. A pull lets
+  time, and once more for a lane whose run the link turned away, but not for
+  a lane that got in step within `FRESH_MS` of it, which that run answers
+  (HERD5; a change on this phone runs its lane by itself). A pull lets
   the hold away from home go but keeps the stretch's tries, so pulls one after
   another do not start its backoff over; and a moment that changed nothing on
   this phone joins the run under way (`nudge`) rather than asking another after

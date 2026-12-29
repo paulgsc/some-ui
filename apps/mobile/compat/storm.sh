@@ -212,6 +212,9 @@ pull_end() {
 phase() {
   local name=$1
   shift
+  # What was read just before is not read again by a pull (HERD5, FRESH_MS in
+  # lib/pull-refresh/policy.ts), so each phase starts once nothing was.
+  sleep "$(budget_of .freshSeconds)"
   curl -sf -X POST "$control/reset" > /dev/null
   local before
   before=$(native_count "$PULL_CHECKED")
@@ -301,12 +304,14 @@ pull_then_back() {
 }
 
 background() {
+  local end pull_at
   adb shell input keyevent 3
   sleep 15
+  # Coming back runs the lanes, and that run answers the pull after it
+  # (HERD5): home's reads count from the coming back.
+  pull_at=$(date +%s%3N)
   adb shell am start -W -n "$pkg/.WingPractice" > /dev/null
   sleep 5
-  local end pull_at
-  pull_at=$(date +%s%3N)
   end=$(one_pull)
   lanes_read "$pull_at" "background: after coming back from the background" > /dev/null || true
   echo "$end"
@@ -320,11 +325,12 @@ offline() {
   sleep 5
   local cut
   cut=$(one_pull)
+  local back pull_at
+  # As in background: the network coming back runs the lanes.
+  pull_at=$(date +%s%3N)
   adb shell svc wifi enable || true
   adb shell svc data enable || true
   sleep 15
-  local back pull_at
-  pull_at=$(date +%s%3N)
   back=$(one_pull)
   if [ "$(adb shell pidof "$pkg" | tr -d '\r')" != "$pid_before" ]; then
     fail_refresh "offline: the app's process changed across the network toggle (it restarted)"
