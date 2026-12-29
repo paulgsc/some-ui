@@ -22,6 +22,7 @@
  */
 import type { Pick as ForkPick } from "@rust-rounds/lib/decisions"
 import type { CodeExcerpt, Ticket, Week } from "@rust-rounds/lib/formats/week"
+import { languageOf } from "@rust-rounds/lib/formats/week"
 import { codeLanguageOf } from "@rust-rounds/lib/week-play/code"
 import {
   CODE_REPOS,
@@ -163,7 +164,7 @@ export function copyForPartner(input: PartnerCopyInput): string {
     ...forkLines(ticket),
     "## A small drill of the same pattern",
     "",
-    fenced(ticket.program, "rust"),
+    fenced(ticket.program, languageOf(ticket)),
     "",
     ...predictionLines(ticket, input.prediction),
   ]

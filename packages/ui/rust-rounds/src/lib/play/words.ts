@@ -11,8 +11,9 @@
  * against its cap and its length (the owner, 2026-10-31, epic #2368); none of
  * these words counts time.
  */
-import type { BLOOM_STEPS, RustcRun } from "@rust-rounds/lib/formats"
+import type { BLOOM_STEPS } from "@rust-rounds/lib/formats"
 import { assertNever } from "@some-ui/core-utils"
+import type { ProgramRun, RustcRun } from "@some-ui/program-proof"
 
 import type { LeftOut } from "@rust-rounds/lib/tutor-copy"
 import type { Missing } from "./played"
@@ -84,9 +85,8 @@ export const WORDS = {
     evaluate: "Weigh it",
     create: "Make your own",
   } satisfies Readonly<Record<Aim, string>>,
-  rustcVersion: (toolchain: string): string => `rustc ${toolchain}`,
-  rustcPrinted: "What rustc printed",
-  rustcSaid: "What rustc said",
+  compilerPrinted: (compiler: string): string => `What ${compiler} printed`,
+  compilerSaid: (compiler: string): string => `What ${compiler} said`,
   rustcSuggested: "rustc's suggested change",
   noRun:
     "No run of this program is on this phone yet. It shows here once home has run it and this phone has been near home.",
@@ -141,8 +141,33 @@ export const WORDS = {
     "On my phone I'd tap here and say it out loud, and the note would be kept for the tutor. This sample has no microphone, so nothing is recorded: carry on.",
 } as const
 
-/** What rustc did with the program, said plainly; its output follows as printed. */
-export function runHeading(run: RustcRun): string {
+/** What compiled the program, and what ran it when that is a tool of its own. */
+export const toolsOf = (run: ProgramRun): string =>
+  "language" in run
+    ? `tsc ${run.toolchain}${run.outcome === "compile-error" ? "" : ` · node ${run.node}`}`
+    : `rustc ${run.toolchain}`
+
+/** What the program came to, said plainly; its compiler's output follows as printed. */
+export function runHeading(run: ProgramRun): string {
+  if ("language" in run) {
+    switch (run.outcome) {
+      case "compile-error": {
+        return "tsc found errors in it"
+      }
+      case "prints": {
+        return "tsc took it, and it ran"
+      }
+      case "throws": {
+        return "tsc took it, and it threw an error as it ran"
+      }
+      case "stopped": {
+        return "It didn't run to its end"
+      }
+      default: {
+        return assertNever(run)
+      }
+    }
+  }
   switch (run.outcome) {
     case "compile-error": {
       return "rustc didn't compile it"

@@ -37,6 +37,7 @@ import {
   useServes,
 } from "@/lib/home-link/lanes"
 import { practiceLane } from "@/lib/home-link/practice"
+import { quickfireLane } from "@/lib/home-link/quickfire"
 import { rustRoundsLane } from "@/lib/home-link/rust-rounds"
 import { useRefusals, useUnsendable, voiceLane } from "@/lib/home-link/voice"
 import {
@@ -72,6 +73,7 @@ const PAGES: Readonly<Record<LaneId, BoardPage>> = {
   "rust-rounds": "practice",
   "app-events": "home-settings",
   clock: "home-settings",
+  quickfire: "practice",
 }
 
 /**
@@ -268,6 +270,14 @@ const ClockRow = (): JSX.Element => (
   <Row id="clock" reading={useLaneView(clockLane)} lane={clockLane} />
 )
 
+const QuickfireRow = (): JSX.Element => (
+  <Row
+    id="quickfire"
+    reading={useLaneView(quickfireLane)}
+    lane={quickfireLane}
+  />
+)
+
 /**
  * Each record kept on home as the status page shows it (#2165): where it is
  * kept and how its last send went, read without a watch of its own
@@ -290,6 +300,7 @@ export function useLaneRows(): {
       laneRow("rust-rounds", useLaneView(rustRoundsLane)),
       laneRow("app-events", useLaneView(appEventsLane)),
       laneRow("clock", useLaneView(clockLane)),
+      laneRow("quickfire", useLaneView(quickfireLane)),
     ],
     pairing: practice.pairing,
   }
@@ -309,6 +320,7 @@ export const KeptOnHome = (): JSX.Element => (
       <RustRoundsRow />
       <AppEventsRow />
       <ClockRow />
+      <QuickfireRow />
     </ul>
     <div className="space-y-1">
       <p className="text-sm font-medium">{KEPT_ON_HOME.neverTitle}</p>

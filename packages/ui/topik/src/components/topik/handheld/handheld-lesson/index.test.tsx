@@ -58,6 +58,10 @@ import type { TreeFeed } from "@topik/lib/topik/adapter/tree-feed"
 import { createServedPointStore } from "@topik/lib/topik/adapter/tree-feed"
 import type { LastDrama } from "@topik/lib/topik/core/last-drama"
 import {
+  HOME_NAMES_NEWEST,
+  LESSON_FEED_WORDS,
+} from "@topik/lib/topik/core/lesson-feed"
+import {
   workedExample,
   workedLesson,
 } from "@topik/lib/topik/generation/tree-intake/worked-example"
@@ -553,6 +557,41 @@ describe("HandheldLesson", () => {
     })
     // What this phone opened itself is its own record still.
     expect([...opened.opened()]).toEqual([])
+  })
+
+  it("says older ones aren't listed when home named all it does, one this phone can't read among them (#2123)", async () => {
+    const names = (n: number): Array<string> =>
+      Array.from({ length: n }, (_, i) => `scene-${String(i)}.json`)
+    const said = async (named: number): Promise<string> => {
+      cleanup()
+      const runs = createRunLog()
+      runs.keep("", {
+        runs: [],
+        listed: names(named).map((name) => `scene/${name}`),
+        opened: [],
+        at: "2026-12-23T09:00:00.000Z",
+      })
+      renderLesson({
+        homeSets: PAIRED,
+        readAloudStore: storeOn(memoryStorage()),
+        routineFeed: {
+          // All but the last could be read.
+          list: () =>
+            Promise.resolve(
+              names(named - 1).map((name) => sceneNamed(name, name))
+            ),
+          runs,
+        },
+      })
+      const list = await screen.findByRole("region", {
+        name: "From the routine",
+      })
+      return list.textContent
+    }
+    expect(await said(HOME_NAMES_NEWEST)).toContain(LESSON_FEED_WORDS.newest)
+    expect(await said(HOME_NAMES_NEWEST - 1)).not.toContain(
+      LESSON_FEED_WORDS.newest
+    )
   })
 
   it("brings a scene in once: one that came in and left to make room stays left, whatever home's sets say (KH6)", async () => {

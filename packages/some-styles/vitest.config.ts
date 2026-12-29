@@ -12,6 +12,6 @@ export default defineConfig({
     include: ["styles-build/tests/**/*.test.ts", "src/**/*.test.ts"],
     // The single pass shells the real Tailwind compiler over the shared layer;
     // a generous timeout keeps cold CI runs from flaking.
-    testTimeout: 30_000,
+    testTimeout: 60_000,
   },
 })

@@ -15,7 +15,8 @@
         "routine",
         "leetype_files",
         "episode_notes",
-        "interview_weeks"
+        "interview_weeks",
+        "quickfire_sets"
       ],
       "objectives": [
         {
@@ -1073,7 +1074,7 @@
     {
       "id": "rust-rounds-recorded",
       "name": "Rust Rounds' programs get run on home",
-      "why": "A Rust Rounds round sent home is kept there, and so is each week the routine puts in the mailbox (RR12, some-ui#2687); home queues each of their programs and, in the background, hands each to the sandboxed rust-runner and keeps what rustc printed, so a card can show a run made on home. A paired phone sends each round pasted on it home, and brings home's rounds and the runs recorded of them back, through its home-link lane while the app is open (RR4b, some-ui#2347); how that lane's runs went is Settings' readout of what this phone keeps on home.",
+      "why": "A Rust Rounds round sent home is kept there, and so is each week the routine puts in the mailbox (RR12, some-ui#2687); home queues each of their Rust programs (a TypeScript one carries its own run in the week, #4475) and, in the background, hands each to the sandboxed rust-runner and keeps what rustc printed, so a card can show a run made on home. A paired phone sends each round pasted on it home, and brings home's rounds and the runs recorded of them back, through its home-link lane while the app is open (RR4b, some-ui#2347); how that lane's runs went is Settings' readout of what this phone keeps on home.",
       "paths": [
         "server:apps/servers/file_host/src/rust_rounds",
         "server:crates/db/rust_round",
@@ -4875,8 +4876,8 @@
           "id": "CE2",
           "kind": "RE9",
           "property": "work",
-          "claim": "What home keeps for cards essays grows by one row per essay home takes and one folder per essay it renders or tries; no essay's video or folder is let go until its YouTube link is confirmed, but one whose spoken cards play a take later deleted is withdrawn, its video and folder removed, with two receipts; its row never is.",
-          "requirement": "server:cards_essay gains one append-only row per essay home takes (its key, the cut list as served, at most 1 MiB, with its SHA-256, and when), and the render worker's renders folder one folder per essay (cards.mp4, cut-list.json, shot-times.json); a failed essay keeps only its finished steps until it renders. Only a withdrawal for a deleted take deletes a video or folder today (server#1055); otherwise (C338) an essay's video and folder are kept until it can be let go after a confirmed YouTube link, as other episodes are, which comes with some-ui#2999 (the owner, on some-ui#2996); its row and the routine's repository keep every essay regardless (CARDS-ROUTINE: never deleted); server:cards_essay_video_deletion gains at most two append-only receipt rows per essay withdrawn for a deleted take, and they leave with the account.",
+          "claim": "What home keeps for cards essays grows by one row per essay home takes and one folder per essay it renders or tries; no essay's video or folder is let go until its YouTube link is confirmed, but one whose spoken cards play a take later deleted is withdrawn, its video and folder removed, with two receipts; its row never is. An essay of the owner's own, from their mailbox, has no such row: its file is kept until their account is deleted, a take it plays being deleted or let go removes its video and folder with one receipt, and file, video, folder, link and receipt all go with the account.",
+          "requirement": "server:cards_essay gains one append-only row per essay home takes (its key, the cut list as served, at most 1 MiB, with its SHA-256, and when), and the render worker's renders folder one folder per essay (cards.mp4, cut-list.json, shot-times.json); a failed essay keeps only its finished steps until it renders. Only a withdrawal for a deleted take deletes a video or folder today (server#1055); otherwise (C338) an essay's video and folder are kept until it can be let go after a confirmed YouTube link, as other episodes are, which comes with some-ui#2999 (the owner, on some-ui#2996); its row and the routine's repository keep every essay regardless (CARDS-ROUTINE: never deleted); server:cards_essay_video_deletion gains at most two append-only receipt rows per essay withdrawn for a deleted take, and they leave with the account. An essay of the owner's own (some-ui#4472, server#1814) comes from their mailbox, never from paulgsc/testing, and gains no cards_essay row: its file is their mailbox_item, which a trigger keeps while the account exists; server:cards_essay_own_link gains one append-only row per YouTube video recorded for it, and server:cards_essay_own_deletion at most one append-only receipt, when a take it plays is deleted or let go (its video and folder go) or a later essay of theirs of its slug replaces it before its video is made. Deleting the account removes the file and both tables' rows, and its video and folder go at the first tidy after, which runs each minute but waits for a pass under way; what a render under way still writes goes at the first tidy after it.",
           "verdict": "unproven",
           "conclusion": "Structural on home's table: the row's bound (MAX_BODY) and its append-only triggers come with server#854; how large an essay's video is, and so the growth per essay, is unknown until essays render on home.",
           "tracked": "some-ui#2979",
@@ -4896,6 +4897,12 @@
               "change": "An essay whose spoken cards play a take later deleted from My data, or whose recording is let go, is withdrawn: its video and folder are removed before any YouTube link is confirmed, with two receipts in a new store, server:cards_essay_video_deletion.",
               "why": "docs/identity.md's essay-render exception, rule (c), held for cards essays only until the render started (server#1054); a video made kept the owner's voice. The owner accepted the gap be closed (\"add it\", 2026-11-20, relayed in run some-ui#3311); server#1055 closes it as the Rust Rounds essay's withdrawal does.",
               "decision": "https://github.com/paulgsc/server/issues/1055"
+            },
+            {
+              "on": "2026-12-29",
+              "change": "An essay of the owner's own, made from their answers and sent through their mailbox, is a second case: no cards_essay row and no copy in paulgsc/testing, its file kept until the account is deleted, one receipt when it is withdrawn or replaced, and all of it gone with the account. What is kept of a public essay is unchanged.",
+              "why": "The essay can say what the owner picked and said in a week of Quickfire. They were asked whether this is the right rule for their private Quickfire essays: the script stays on home until they delete their account, its video goes if they delete or let go of a recording it plays and isn't made again, everything about these essays goes with the account, they are kept only on home, public essays stay as they are, and one essay can't be deleted by itself. The recommendation was to keep it so. They answered, to this and one other question together: \"yes, go with your reccs\". The question didn't say that a later essay of the same slug replaces one with no video yet: that is the rule cards essays already have (server#1285, C1642), and the replaced one's file stays on home.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/4469#issuecomment-8174857944"
             }
           ]
         }
@@ -5573,7 +5580,7 @@
       "store": "mailbox:item",
       "class": "cache",
       "growth": "Per file the routine or home puts (folders brief, decisions, scout, scene, drama, run, opened, leetype, leetype-log, transcript, index, reflection, prompt, feedback, pickup, picked, snips, deploy, deployed, outcome, quickfire-key), body <= MAX_BODY_BYTES = 1,048,576; a few KB a day per README (a snip list is one per capture run home fetches, its manifest without whitespace, about 1 to 2 KB a snip, about 200 KB for the 101 snips of the first capture, and a capture runs only when the owner dispatches one, paulgsc/some-ui#3116; a written reflection is its typed line, its session and when, paulgsc/some-ui#2178; a drama prompt about 40 KB per ask, its text at most 256 KiB, paulgsc/some-ui#2179; a list of the takes Drive holds about 78 B a take, at most 10,000 takes, one per build-journal session that lists Drive's takes folder, in brief, paulgsc/some-ui#2401; a deploy ask or a deploy record a few hundred bytes, one per ask and one per deploy home runs, paulgsc/some-ui#3677); bytes leave once archived (those the horizon names stay). Home's index (index) is one per routine (jobs, reflections, call, rust, interview, quickfire) and the phones' note (paulgsc/some-ui#4345), the latest only: putting a new one drops the one before of its routine in the same write, and it is never archived (owner, paulgsc/server#509). The reflections index grows by about 1 KB a day (the bases answered and the distinct word ids its decks use); the rest of it is bounded by what still waits. The call index grows by about 100 B a week (one week's days and hash). The rust index holds at most the newest 4 final weeks' records, a few KB each plus their pastes (each at most 20,000 characters), under the 1 MiB cap. The interview index likewise holds at most the newest 4 final interview weeks' records (some-ui#2935, paulgsc/server#847).",
-      "horizon": "a file's bytes are deleted once it has been live >= 30 days (ARCHIVE_MIN_AGE_DAYS) and home has archived them (home waits 30 days for transcript, reflection, prompt, pickup and picked, C2934, and MAILBOX_ARCHIVE_DAYS, >= 30, for the rest, a note in feedback among them while home can't tell whether the routine filed it, C2955, paulgsc/server#1713, each with an hour more); metadata moves to `archived`. Files in outcome are not archived yet and stay live. Files in quickfire-key are not archived until home's half lands (paulgsc/some-ui#4472), and never before their week is over (C3031). Files in snips are never archived and stay live: home keeps no copy of what a capture can make again (C946). Files in deploy and deployed are never archived and stay live, so a rolled-back deploy stays in sight (C1701, paulgsc/some-ui#3677). An index's row and bytes go when home puts a newer one of its routine, with no `archived` row.",
+      "horizon": "a file's bytes are deleted once it has been live >= 30 days (ARCHIVE_MIN_AGE_DAYS) and home has archived them (home waits 30 days for transcript, reflection, prompt, pickup and picked, C2934, and MAILBOX_ARCHIVE_DAYS, >= 30, for the rest, a note in feedback among them while home can't tell whether the routine filed it, C2955, paulgsc/server#1713, each with an hour more); metadata moves to `archived`. Files in outcome are not archived yet and stay live. A Quickfire key (quickfire-key) goes the same way and never before its week is over (C3031): home lists that folder only while a set it holds has a key due, and then takes every key live for MAILBOX_ARCHIVE_DAYS whose bytes the mailbox gives out, and never reads or serves one (paulgsc/server#1807). If no other key ever falls due, a key that came late or whose set never reached home stays until home restarts. Files in snips are never archived and stay live: home keeps no copy of what a capture can make again (C946). Files in deploy and deployed are never archived and stay live, so a rolled-back deploy stays in sight (C1701, paulgsc/some-ui#3677). An index's row and bytes go when home puts a newer one of its routine, with no `archived` row.",
       "family": "routine-to-home"
     },
     {
@@ -5776,13 +5783,13 @@
       "store": "phone:job-voice",
       "class": "record",
       "growth": "bounded: JOB_VOICE_MAX_BYTES = JOB_VOICE_NOTES (40) x 240,000 = 9,600,000 B of Jobs voice notes; past it a take is refused.",
-      "horizon": "a note's audio leaves once home holds it (letGo, LG1), and nothing else removes one: a draft's note set aside or recorded again (D2, D3, MIC5) is filed with the event that records its form and goes home under it, then leaves the same way; one on a form never recorded stays on the phone (#2443); a Drive share is a copy",
+      "horizon": "a note's audio leaves once home holds it (letGo, LG1), and nothing else removes one: a draft's note set aside or recorded again (D2, D3, MIC5) is filed with the event that records its form and goes home under it, then leaves the same way; one on a pick's form given up on (the pick no longer open, the form neither said in nor used for the days a pick waits before it lapses) is filed under the pick and leaves the same way (#2443, C3042); one on a pick taken and never debriefed stays, and the scout form's wait for the next scout; a Drive share is a copy",
       "family": "what-is-kept"
     },
     {
       "store": "phone:jobs-drafts",
       "class": "record",
-      "growth": "Per Jobs form (pass, fit note, debrief) with unsaved typing: one draft each, keyed by the pick's owner; no cap (`some-ui:jobs:drafts`).",
+      "growth": "Per Jobs form (pass, fit note, debrief) with unsaved typing: one draft each, keyed by the pick's owner; no cap (`some-ui:jobs:drafts`). Beside them, the last day each form was used (`some-ui:jobs:forms-used`): one 3 days old goes at the next write, unless its draft is still there.",
       "horizon": "a form's draft is cleared once the event that settles it is recorded",
       "family": "what-is-kept"
     },
@@ -5838,6 +5845,13 @@
       "class": "record",
       "growth": "one small entry for each item the owner removed from Korean's shelf by hand that home hasn't answered for yet (lib/home-link/shelf-removals, localStorage some-ui.home.shelf-removed.v1), and until home's list is read again after; those of the last three pairings written to (`PAIRINGS_KEPT`).",
       "horizon": "an entry leaves once home has removed the item, or no longer holds what was removed, and its list has been read since; one made under an earlier pairing, which no run would send, goes once three others have been written to since",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:device_shelf_removed",
+      "class": "record",
+      "growth": "one row of about 150 bytes for each item the owner removed from Korean's shelf by hand that home hasn't answered for yet (lib/device-backend/shelf-removed, SHF1, some-ui#4522): its name, its bytes' hash and the pairing, written with the delete of the item, which phone:shelf-removed is put right from as the app starts; those of the last three pairings written to (`PAIRINGS_KEPT`), and one row saying an older build's were taken over.",
+      "horizon": "a row leaves once home has removed the item, or no longer holds what was removed, or it is kept again; one made under an earlier pairing goes once three others have been written to since",
       "family": "what-is-kept"
     },
     {
@@ -6038,6 +6052,12 @@
       "family": "what-is-kept"
     },
     {
+      "store": "phone:device_session_left",
+      "class": "record",
+      "growth": "bounded: LEFT_KEPT = 5,000 rows of about 200 bytes, one for each finished study session that left the phone, on its own once home held it (some-ui#4363, SOL1) or let go by hand (some-ui#4506, SLG1): its id here and at home, when it was made and last moved, the home that has it, and whether it was let go by hand; counts toward the 25 MiB pool. Past them the one made longest ago is forgotten, and shows as another phone's.",
+      "family": "what-is-kept"
+    },
+    {
       "store": "phone:study-sessions-let-go",
       "class": "record",
       "growth": "bounded: SESSIONS_LET_GO_KEPT = 1,000 of the finished study sessions its person let go on this phone, beside those of the latest let go (at most the finished ones the phone had), each only when it was made, about 15 bytes (`some-ui:study-sessions-let-go`), so home's copy doesn't bring it back here (C2841, C3004). One let go before them is forgotten, and can show again from home.",
@@ -6061,6 +6081,40 @@
       "class": "record",
       "growth": "Per routine file opened on the phone (folder/name), append-only: a few names a day; no cap (`topik:routine-opened`).",
       "family": "routine-to-home"
+    },
+    {
+      "store": "phone:quickfire-picks",
+      "class": "record",
+      "growth": "Per pick on a Quickfire card (#4471): its set, card, letter and moment, about 100 B; a changed pick is added beside the one before. Only what home hasn't answered that it holds: each leaves on that answer (lib/quickfire/home, LOA1), into phone:quickfire-home-picks; one home refuses, or with no home, stays and is offered again, its moment brought back if this phone's clock ran ahead as it was made (lib/quickfire/moments) (`some-ui:quickfire.picks`).",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:quickfire-home-picks",
+      "class": "cache",
+      "growth": "bounded: the pick that stands at home on each card of the Quickfire sets open now, whichever phone made it (#4471; lib/home-link/quickfire-copy over lib/home-link/home-copy, localStorage some-ui:quickfire.home-picks), read from GET /quickfire-sets/:id/record; one a card, a later one in place of the one before; at most 32 KiB of JSON (`COPIES.quickfirePicks`), over 200 cards.",
+      "horizon": "past 32 KiB the oldest go from the copy; gone whole when anything else the phone keeps has no other room, and read again at the next open; home keeps every one",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:quickfire-said",
+      "class": "record",
+      "growth": "bounded: the newest 60 (`QUICKFIRE_TAKES_MAX`, as many as the desk keeps reasons), one per spoken Quickfire reason (#4471): its take, and the pick it was said for by name and letter, about 120 B (`some-ui:quickfire.said`).",
+      "horizon": "past 60 the oldest goes; the reason itself is on home, and only the line saying which pick it was said for goes with the note",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:quickfire-sets",
+      "class": "cache",
+      "growth": "bounded: the sets of Quickfire cards home gave this phone (#4471), the newest 10 (`CONTENT_CACHES.quickfireSets`) of at most 12 cards, a few KB each (`some-ui:quickfire.sets`).",
+      "horizon": "past 10 the oldest set leaves; home holds every one",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:quickfire-takes",
+      "class": "record",
+      "growth": "bounded: QUICKFIRE_TAKES_MAX = 60 spoken reasons, each <= 60 s: 60 x 60 x 4,000 = 14,400,000 B of audio; each goes home by the voice lane, and past 60 that home hasn't taken a new one is refused (`some-ui:quickfire.takes`, `some-ui.quickfire-takes`).",
+      "horizon": "a take's audio leaves once home holds it (LG1); one whose audio never landed is swept",
+      "family": "what-is-kept"
     },
     {
       "store": "phone:rust-rounds-held",
@@ -6196,21 +6250,21 @@
     {
       "store": "phone:session-stops",
       "class": "record",
-      "growth": "A stop is about 400 bytes and a session's path counts about 250, in localStorage some-ui:session-stops and some-ui:session-paths. Kept: those of every session still on the phone, those home doesn't hold as they are, the newest 50 of each of sessions that have left, and the counts of a session home gave this phone no id for. Sessions stay on the phone until #4363, so until then, and on a phone never paired, both grow without bound, at most about 1 MB a year at four sessions a day.",
+      "growth": "A stop is about 400 bytes and a session's path counts about 250, in localStorage some-ui:session-stops and some-ui:session-paths. Kept: those of every session still on the phone, those home doesn't hold as they are, the newest 50 of each of sessions that have left, and the counts of a session home gave this phone no id for. On a phone never paired both grow without bound, at most about 1 MB a year at four sessions a day.",
       "horizon": "past the newest 50 of sessions that have left the phone, once home, asked again in that run, holds it as it is (some-ui#4281, SS3); never, for the counts of a session home gave no id for",
       "family": "what-is-kept"
     },
     {
       "store": "phone:sessions",
       "class": "record",
-      "growth": "Per study session on the phone (SQLite copy of server sessions), one row each; counts toward the 25 MiB pool; finished sessions leave once home holds them (an archive is a copy, LG1).",
-      "horizon": "a finished session (completed, not today's: mayLeavePhone) leaves once home reads it back (Clear finished sessions home holds), never on an archive share (LG1, HF2 #2177); the person may delete any session; over budget the app names the oldest finished one and removes it on a yes",
+      "growth": "Per study session on the phone (SQLite copy of server sessions), one row each; counts toward the 25 MiB pool. On a paired phone: the unfinished, those home doesn't hold as they are or hasn't for a day, today's, and the newest twenty finished (C2940); on one never paired, all of them.",
+      "horizon": "a finished session (completed, not today's: mayLeavePhone) past the newest twenty leaves once home's list, just read, has it as the phone does, and has for a day (SOL1, lib/study-sessions/leave), and any once home reads it back (Clear finished sessions home holds), never on an archive share (LG1, HF2 #2177); the person may delete any session; over budget the app names the oldest finished one and removes it on a yes",
       "family": "what-is-kept"
     },
     {
       "store": "phone:sessions-copy-receipt",
       "class": "cache",
-      "growth": "Per phone session copied to home: the ids home's copies were made under (and any unconfirmed attempt), per account asked; no cap (`some-ui.tenant.sessions.transfers.v1`).",
+      "growth": "Per phone session copied to home: the ids home's copies were made under (and any unconfirmed attempt), per account asked, until the session leaves the phone; no cap (`some-ui.tenant.sessions.transfers.v1`).",
       "family": "what-is-kept"
     },
     {
@@ -6619,6 +6673,12 @@
       "family": "what-is-kept"
     },
     {
+      "store": "server:quickfire_pick",
+      "class": "record",
+      "growth": "Per pick on a Quickfire card a paired phone sends (#4472): its set, card, moment and letter, about 150 B; a changed pick is a row beside the one before, and the latest moment stands; append-only (triggers abort UPDATE, and DELETE while the account stands); leaves with the account.",
+      "family": "what-is-kept"
+    },
+    {
       "store": "server:rust_week_paste",
       "class": "record",
       "growth": "Per error pasted in a Rust Rounds week that a paired phone sends (RR14): rustc's output as pasted, <= PASTE_MAX_CHARS = 20,000 characters, and its note's take id; one row per (subject, week, when it was begun), never updated; a few a week; append-only; leaves with the account.",
@@ -6908,7 +6968,19 @@
     {
       "store": "server:cards_essay_video_deletion",
       "class": "record",
-      "growth": "Per step of a cards essay's video going (the video, then the rest), one receipt row (the essay's key, step, cause take-deleted or let-go, the subject and the deleted take's voice-note id for take-deleted, the YouTube id when there was one, bytes, when): at most two per essay; append-only. A take-deleted row names the subject's note and leaves with the account; a let-go row (some-ui#2999, nothing writes one yet) names no one and is kept for good.",
+      "growth": "Per step of a cards essay's video going (the video, then the rest), one receipt row (the essay's key, step, cause take-deleted, superseded or let-go, the subject and the deleted take's voice-note id for take-deleted, the YouTube id when there was one, bytes, when): at most two per essay; append-only. A take-deleted row names the subject's note and leaves with the account; a superseded row (server#1285) or a let-go row (some-ui#2999, nothing writes one yet) names no one and is kept for good.",
+      "family": "cards-essay-rendered"
+    },
+    {
+      "store": "server:cards_essay_own_link",
+      "class": "record",
+      "growth": "One tiny row per YouTube video the owner records for a cards essay of their own, one from their mailbox (subject, the essay's key, the video's id, when), the newest standing: about one per essay; append-only, triggers abort UPDATE, DELETE only once the account is gone; subject-scoped, it leaves with the account (#4472, server#1814).",
+      "family": "cards-essay-rendered"
+    },
+    {
+      "store": "server:cards_essay_own_deletion",
+      "class": "record",
+      "growth": "One receipt row when a cards essay of the owner's own goes (subject, the essay's key, cause take-deleted or superseded, for take-deleted the deleted take's voice-note id and the YouTube id when there was one, bytes, when): at most one per essay; append-only, triggers abort UPDATE, DELETE only once the account is gone; subject-scoped, it leaves with the account (#4472, server#1814).",
       "family": "cards-essay-rendered"
     },
     {

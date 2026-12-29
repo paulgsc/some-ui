@@ -25,7 +25,7 @@ import { createDeviceFetch } from "@/lib/device-backend/interceptor"
 import type { ClearPorts } from "@/lib/home-link/clear"
 import { clearHeld } from "@/lib/home-link/clear"
 import { drainHome } from "@/lib/home-link/drain"
-import { deleteHere, letGoUnchanged, NO_ROOM } from "@/lib/home-link/let-go"
+import { letGoUnchanged } from "@/lib/home-link/let-go"
 import { SENT_KEY } from "@/lib/home-link/sent"
 import {
   causedBy,
@@ -89,7 +89,15 @@ vi.mock("@/lib/home-link/index", () => ({
     },
   }),
 }))
+// None has left this phone on its own.
+vi.mock("@/lib/study-sessions/left", () => ({
+  sessionsLeft: {
+    every: (): Promise<Array<never>> => Promise.resolve([]),
+  },
+}))
 vi.mock("@/lib/tenant/queries", () => ({
+  sessionsKey: ["tenant", "sessions"],
+  sessionKey: (id: string): ReadonlyArray<string> => ["tenant", "sessions", id],
   sessionsRepository: {
     list: (): Promise<Array<SessionRecord>> => {
       const rows = [...phone.sessions]
@@ -119,7 +127,7 @@ vi.mock("@/lib/device-backend/handlers/sessions", async (actual) => ({
   // The phone's own sessions are this file's list, not a database.
   removeUnchanged: (
     _db: unknown,
-    asOf: ReadonlyArray<{ id: string; updatedAt: string }>
+    asOf: ReadonlyArray<{ id: string; updatedAt: string | null }>
   ): Promise<Array<string>> => {
     try {
       phone.leaving()
@@ -127,7 +135,10 @@ vi.mock("@/lib/device-backend/handlers/sessions", async (actual) => ({
       return Promise.reject(error instanceof Error ? error : new Error("?"))
     }
     const gone = phone.sessions.filter((s) =>
-      asOf.some((a) => a.id === s.id && a.updatedAt === s.updatedAt)
+      asOf.some(
+        (a) =>
+          a.id === s.id && (a.updatedAt === null || a.updatedAt === s.updatedAt)
+      )
     )
     phone.sessions = phone.sessions.filter((s) => !gone.includes(s))
     return Promise.resolve(gone.map((s) => s.id))
@@ -521,53 +532,6 @@ describe("what a session let go by hand leaves (C3004)", () => {
     expect(sessionsLetGo(storage).made).toEqual(madeOf(gone))
   })
 
-  it("keeps one it has no room to remember, which would show again from home", async () => {
-    vi.stubGlobal("window", {
-      localStorage: {
-        ...memoryStorage(),
-        setItem: (): void => {
-          throw new Error("quota")
-        },
-      },
-    })
-    const paused = { ...at("b", 2), status: "paused" as const }
-    phone.sessions = [at("a", 1), paused]
-    await expect(letGoUnchanged([at("a", 1)])).rejects.toThrow(NO_ROOM)
-    await expect(deleteHere("a")).rejects.toThrow(NO_ROOM)
-    expect(phone.sessions).toHaveLength(2)
-    // One not finished shows nowhere else, so nothing need be remembered.
-    await expect(letGoUnchanged([paused])).resolves.toBe(1)
-  })
-
-  it("remembers it before it goes, for an app closed between the two", async () => {
-    const storage = memoryStorage()
-    vi.stubGlobal("window", { localStorage: storage })
-    const [gone, stuck] = [at("a", 1), at("stuck", 2)]
-    phone.sessions = [gone, stuck]
-    const made: Array<ReadonlyArray<string>> = []
-    phone.leaving = (): void => {
-      made.push(sessionsLetGo(storage).made)
-    }
-    await letGoUnchanged([gone])
-    expect(made).toEqual([madeOf(gone)])
-    // The phone's store failing leaves nothing remembered of one still here.
-    phone.leaving = (): void => {
-      throw new Error("no store")
-    }
-    await expect(letGoUnchanged([stuck])).rejects.toThrow("no store")
-    expect(sessionsLetGo(storage).made).toEqual(madeOf(gone))
-  })
-
-  it("remembers one deleted while the phone isn't paired, and none it couldn't delete", async () => {
-    const storage = memoryStorage()
-    vi.stubGlobal("window", { localStorage: storage })
-    const [gone, stuck] = [at("a", 1), at("stuck", 2)]
-    phone.sessions = [gone, stuck]
-    await deleteHere("a")
-    await expect(deleteHere("stuck")).rejects.toThrow("no room")
-    expect(sessionsLetGo(storage).made).toEqual(madeOf(gone))
-  })
-
   it("still remembers one another removal took first, asked for together or after", async () => {
     const storage = memoryStorage()
     vi.stubGlobal("window", { localStorage: storage })
@@ -575,9 +539,9 @@ describe("what a session let go by hand leaves (C3004)", () => {
     phone.sessions = [gone, { ...changed, updatedAt: "2027" }]
     await expect(
       Promise.all([letGoUnchanged([gone]), letGoUnchanged([gone, changed])])
-    ).resolves.toEqual([1, 0])
+    ).resolves.toEqual([1, 1])
     expect(sessionsLetGo(storage).made).toEqual(madeOf(gone))
-    await expect(letGoUnchanged([gone])).resolves.toBe(0)
+    await expect(letGoUnchanged([gone])).resolves.toBe(1)
     expect(sessionsLetGo(storage).made).toEqual(madeOf(gone))
   })
 
@@ -636,7 +600,7 @@ describe("the study list's Let it go", () => {
           Promise.resolve(phone.left.find((s) => s.id === asked) ?? null),
         hide: (session) => {
           hidden.push(session.id)
-          return true
+          return Promise.resolve(true)
         },
         pairing: () => Promise.resolve(pairing),
         run: async (r) => {
@@ -686,7 +650,7 @@ describe("the study list's Let it go", () => {
     expect(refreshed).toBe(1)
     expect(sent).toEqual([])
     await expect(
-      letGo("a", "paired", "home", { hide: () => false })
+      letGo("a", "paired", "home", { hide: () => Promise.resolve(false) })
     ).resolves.toEqual({ kind: "still-listed" })
     expect(reported).toEqual([
       "home-link: This phone couldn't remember that a session was let go.",

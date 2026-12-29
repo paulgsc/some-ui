@@ -263,6 +263,21 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     },
   },
   {
+    id: "quickfireTakes",
+    concern: "phone",
+    words: PHONE_LIMITS.quickfireTakes,
+    unit: "count",
+    opens: recordings("quickfire"),
+    sources: [`${WWW}/quickfire/budget.ts#QUICKFIRE_TAKES_MAX`],
+    read: async (): Promise<LimitCount> => {
+      const [{ quickfireDesk }, { QUICKFIRE_TAKES_MAX }] = await Promise.all([
+        import("@/lib/quickfire"),
+        import("@/lib/quickfire/budget"),
+      ])
+      return deskCount(quickfireDesk, QUICKFIRE_TAKES_MAX)
+    },
+  },
+  {
     id: "dayTakes",
     concern: "phone",
     words: PHONE_LIMITS.dayTakes,
@@ -425,6 +440,19 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     },
   },
   {
+    id: "quickfireSets",
+    concern: "phone",
+    words: PHONE_LIMITS.quickfireSets,
+    unit: "count",
+    opens: none("quickfireSets"),
+    sources: [`${CONTENT_CACHE}#CONTENT_CACHES.quickfireSets`],
+    read: async (): Promise<LimitCount> => ({
+      kept: (await import("@/lib/quickfire")).phoneQuickfireStore().sets()
+        .length,
+      limit: CONTENT_CACHES.quickfireSets.cap,
+    }),
+  },
+  {
     id: "practiceDays",
     concern: "phone",
     words: PHONE_LIMITS.practiceDays,
@@ -456,6 +484,22 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     opens: none("shelfKorean"),
     sources: [`${WWW}/device-backend/handlers/shelf/index.ts#SHELF_CAP`],
     read: shelfCount,
+  },
+  {
+    id: "shelfKoreanSize",
+    concern: "phone",
+    words: PHONE_LIMITS.shelfKoreanSize,
+    unit: "bytes",
+    opens: none("shelfKoreanSize"),
+    sources: [
+      `${WWW}/device-backend/handlers/shelf/index.ts#SHELF_BODY_MAX_BYTES`,
+    ],
+    // Nothing here counts toward it: each thing kept is held to it alone.
+    read: async (): Promise<LimitCount> => {
+      const { SHELF_BODY_MAX_BYTES } =
+        await import("@/lib/device-backend/handlers/shelf")
+      return { kept: null, limit: SHELF_BODY_MAX_BYTES }
+    },
   },
   {
     id: "jobDigests",

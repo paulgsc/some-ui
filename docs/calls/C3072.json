@@ -1,0 +1,21 @@
+{
+  "id": "C3072",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/owed.ts",
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/routine.ts"
+  ],
+  "chose": "A closed week of Quickfire in which nothing was picked and nothing was said, in any of its sets, is owed no essay, and the routine doesn't list it as waiting or not written. One pick or one spoken reason is enough for the whole week's essay, a reason home couldn't make out included; a recording home heard as silence isn't one. The essay teaches what the owner picked and said, so a week they never opened gives it nothing to answer, and its facts may be asked again as any card left with no pick is (C3033). It is worked out on every run from home's record, so a pick or a reason that reaches home late makes the week owed after all, while the routine still looks for it, 28 days past its due. A week home hasn't listed closed, or with a set that can't be read, still waits, as before.",
+  "options": [
+    "no essay for a week with no pick and no reason (chosen)",
+    "an essay for every closed week; rejected: it would teach cards nobody saw, the first of them written before the phone could show them",
+    "an essay only for a week with some share of its cards picked; rejected: it would leave out what the owner did pick and say"
+  ],
+  "gray": "The owner asked for the week's cards, picked and spoken for, to become an essay, and didn't say what a week they didn't touch should give.",
+  "undo": "Record a call that moves this one, and take the check for no pick and no reason out of essayOwed in owed.ts, with its tests in __tests__/essay.test.ts and __tests__/routine.test.ts, and where essay.ts's header, routine.ts, QUICKFIRE-ROUTINE.md and the package's README say it.",
+  "refs": [
+    "#4469",
+    "#4473"
+  ]
+}

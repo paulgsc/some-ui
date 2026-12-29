@@ -184,6 +184,8 @@ export const ROOMS: ReadonlyArray<Room> = [
   { id: "soundbites", wing: "practice", roots: ["/soundbites"], tab: "Bites" },
   // Opened from Practice Home's card (#2235, the owner's D2), not a tab.
   { id: "rust-rounds", wing: "practice", roots: ["/rust-rounds"] },
+  // Opened from Practice Home's card too (#4471), not a tab.
+  { id: "quickfire", wing: "practice", roots: ["/quickfire"] },
   {
     id: "rust-rounds-sample",
     wing: "practice",

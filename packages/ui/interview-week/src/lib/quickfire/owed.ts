@@ -1,5 +1,5 @@
 /**
- * What a closed Quickfire week is owed an essay on (QF4,
+ * What a closed Quickfire week is owed an essay on, if it is owed one (QF4,
  * paulgsc/some-ui#4473), before the model writes a word: every card of the
  * week with its answer, the owner's pick and what home heard of their reason,
  * the twelve the essay teaches and the ones it only names, or why it has to
@@ -76,6 +76,9 @@ export function indexSets(body: unknown): Array<SetRecord> {
   })
 }
 
+/** A take home couldn't make out, and whether the pick was made or changed after it. */
+type Unheard = { readonly take: string; readonly beforePick: boolean }
+
 /** What became of the owner's reason for a card. */
 type Reason =
   | {
@@ -87,9 +90,14 @@ type Reason =
       readonly ms: number
       /** Whether the pick was made or changed after it was said, so it may speak for another choice. */
       readonly beforePick: boolean
+      /**
+       * A newer take home couldn't make out, null when there is none: the
+       * last word on the pick may be in it, so the essay says there was one.
+       */
+      readonly later: Unheard | null
     }
   /** Something was said, and home couldn't make any of it out. */
-  | { readonly kind: "unheard"; readonly beforePick: boolean }
+  | ({ readonly kind: "unheard" } & Unheard)
   | { readonly kind: "none" }
 
 /** One card as the model reads it to write its words: everything code knows of it. */
@@ -132,6 +140,8 @@ export type EssayOwed = {
   readonly sets: ReadonlyArray<SetOwed>
   /** The week's other cards, in order. */
   readonly untaught: ReadonlyArray<Untaught>
+  /** Each card's newest take home couldn't make out, when none after it was heard, for the routine to say: the untaught cards' too. */
+  readonly unheard: ReadonlyArray<string>
   /**
    * How many words each card's fields may take together, on average over the
    * week, so the teaching keeps to its length. A choice's `said` counts
@@ -205,8 +215,11 @@ function reasonOf(
   const settled = settledAt(pick, picks)
   const beforePick = (recordedAt: string): boolean =>
     settled !== null && settled > Date.parse(recordedAt)
+  let later: Unheard | null = null
   for (const { take, recordedAt } of newestFirst) {
     const got = heard.get(take)
+    if (got?.hearing === "unheard")
+      later ??= { take, beforePick: beforePick(recordedAt) }
     if (got?.hearing !== "heard" || got.text.trim() === "") continue
     const transcript = got.text.trim()
     const saidMs =
@@ -217,14 +230,10 @@ function reasonOf(
       transcript,
       ms: saidMs + TRAIL_MS,
       beforePick: beforePick(recordedAt),
+      later,
     }
   }
-  const garbled = newestFirst.find(
-    ({ take }) => heard.get(take)?.hearing === "unheard"
-  )
-  return garbled === undefined
-    ? { kind: "none" }
-    : { kind: "unheard", beforePick: beforePick(garbled.recordedAt) }
+  return later === null ? { kind: "none" } : { kind: "unheard", ...later }
 }
 
 /** One set of a week: what the phone was given, its key, and home's record of it. */
@@ -241,7 +250,9 @@ type Waits = {
   readonly why: string
   readonly takes: ReadonlyArray<string>
 }
-export type Owed = { readonly ok: true; readonly essay: EssayOwed } | Waits
+export type Owed =
+  /** The essay; null when the week owes none, since nothing was picked or said in it. */
+  { readonly ok: true; readonly essay: EssayOwed | null } | Waits
 
 const waits = (why: string, takes: ReadonlyArray<string> = []): Waits => ({
   ok: false,
@@ -257,7 +268,7 @@ function setOwed(
 ): SetOwed | string {
   if (set.id !== setIdOf(week, set.topic)) return `${set.id} isn't ${week}'s`
   if (record === null)
-    return `${set.id}: home's index has no record of it that reads`
+    return `${set.id}: home's index doesn't list it, so its week may still be open, or lists it in a shape this can't read`
   if (record.set !== set.id || key.set !== set.id)
     return `${set.id}: its record is ${record.set}'s and its key ${key.set}'s`
   if (!record.closed)
@@ -280,13 +291,19 @@ function setOwed(
 export const pickedWrong = ({ pick, answer }: CardOwed): boolean =>
   pick !== null && pick !== answer.right
 
-/** How soon a card is taught when there are too many: wrong, right with a reason said, the rest. */
+/**
+ * How soon a card is taught when there are too many (C3049): picked wrong; a
+ * reason said that home could hear, which the essay can play; no pick, whose
+ * fact a later week may ask again; picked right with no reason to play.
+ */
 const rankOf = (card: CardOwed): number =>
   pickedWrong(card)
     ? 0
-    : card.pick !== null && card.reason.kind === "take"
+    : card.reason.kind === "take"
       ? 1
-      : 2
+      : card.pick === null
+        ? 2
+        : 3
 
 /** The cards an essay of `sets` teaches, at most `TAUGHT_MOST`: each set's first by `rankOf`, then the rest by it, ties in order. */
 function taughtOf(sets: ReadonlyArray<SetOwed>): ReadonlySet<CardOwed> {
@@ -323,7 +340,10 @@ const untaughtOf = (
 /**
  * The essay `week` is owed, from every set offered in it (its key and home's
  * record of it) and the mailbox's transcripts; or why it has to wait: the
- * week is still open, or home hasn't heard every take of it.
+ * week is still open, or home hasn't heard every take of it. A closed week in
+ * which nothing was picked and nothing said owes none (C3072), a take home
+ * heard as silence included; a pick or a reason that reaches home later still
+ * makes it owed.
  */
 export function essayOwed(input: {
   readonly week: string
@@ -351,6 +371,10 @@ export function essayOwed(input: {
   )
   if (unread.length > 0)
     return waits("home hasn't sent the words of every take", unread)
+  const isLeft = ({ pick, reason }: CardOwed): boolean =>
+    pick === null && reason.kind === "none"
+  if (sets.every(({ cards }) => cards.every(isLeft)))
+    return { ok: true, essay: null }
   const taught = taughtOf(sets)
   return {
     ok: true,
@@ -361,6 +385,15 @@ export function essayOwed(input: {
         cards: set.cards.filter((card) => taught.has(card)),
       })),
       untaught: sets.flatMap((set) => untaughtOf(set, taught)),
+      unheard: sets.flatMap(({ cards }) =>
+        cards.flatMap(({ reason }) =>
+          reason.kind === "unheard"
+            ? [reason.take]
+            : reason.kind === "take" && reason.later !== null
+              ? [reason.later.take]
+              : []
+        )
+      ),
       wordsPerCard: wordsPerCard([...taught].map(({ card }) => card)),
     },
   }

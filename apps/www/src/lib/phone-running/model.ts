@@ -48,13 +48,17 @@ export type RunningPermission = PhoneAsk | PhoneSpecial
 
 /**
  * What this phone refused to keep, as home is told it: a take is one thing,
- * whichever screen it was said on. Home takes no name with a dot, as a
+ * whichever screen it was said on, and a scene the person opened is part of
+ * the drama. Home takes no name with a dot, as a
  * screen's has, and refuses the whole report for one.
  */
-type RunningNotKept = Exclude<NotKept, `take:${TakeScreen}`> | "take"
+type RunningNotKept = Exclude<NotKept, `take:${TakeScreen}` | "scene"> | "take"
 
 const isTake = (thing: NotKept): thing is `take:${TakeScreen}` =>
   thing.startsWith("take:")
+
+const toldAs = (thing: NotKept): RunningNotKept =>
+  isTake(thing) ? "take" : thing === "scene" ? "drama" : thing
 
 const RUNNING_SCHEMA = "some-ui.phone-running/1"
 
@@ -132,13 +136,7 @@ export function reportOf(parts: RunningParts): PhoneRunning {
     uncounted: [...new Set(parts.uncounted)].sort(),
     room: {
       usedPercent: parts.room.usedPercent,
-      notKept: [
-        ...new Set(
-          parts.room.notKept.map((thing): RunningNotKept =>
-            isTake(thing) ? "take" : thing
-          )
-        ),
-      ].sort(),
+      notKept: [...new Set(parts.room.notKept.map(toldAs))].sort(),
     },
     off: parts.off === null ? null : [...new Set(parts.off)].sort(),
     failures: byName(parts.failures),

@@ -20,6 +20,7 @@ export const LEAVES: Readonly<Record<Of, string>> = {
   lens: ONCE_HOME_HAS,
   leetype: ONCE_HOME_HAS,
   hunch: ONCE_HOME_HAS,
+  quickfire: ONCE_HOME_HAS,
   day: ONCE_HOME_HAS,
   reflection: ONCE_HOME_HAS,
   interview: `${ONCE_HOME_HAS} When a week closes, home lets the sound go of a question's takes between its first and its latest. What it heard in them stays.`,
@@ -48,7 +49,7 @@ export const PHONE_ROOM = {
   pull: "what fills this phone",
   database: {
     name: "Sessions and records",
-    line: "Your study sessions, lessons and the other records the app keeps for itself. A finished session leaves this phone when you let it go: from your study list, by clearing finished sessions in Settings, Home, or when the phone is full and offers to. Opens your sessions.",
+    line: "Your study sessions, lessons and the other records the app keeps for itself. An older finished session leaves this phone by itself once home has it, and still shows in your list. Any finished one leaves when you let it go: from your study list, by clearing finished sessions in Settings, Home, or when the phone is full and offers to. Opens your sessions.",
   },
   /** Ones home wouldn't take: their own page tries each again where it can. */
   refused: (n: number): string =>

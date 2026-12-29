@@ -84,6 +84,12 @@ export const COPIES = {
     bytes: 1024 * 1024,
     holds: "answer",
   },
+  quickfirePicks: {
+    key: "some-ui:quickfire.home-picks",
+    // Over two hundred cards, one pick each: a week is at most 60.
+    bytes: 32 * 1024,
+    holds: "newest",
+  },
 } as const satisfies Readonly<Record<string, PhoneCopy>>
 
 export type CopyId = keyof typeof COPIES

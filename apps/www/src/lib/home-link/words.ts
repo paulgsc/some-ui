@@ -32,6 +32,11 @@ type Row = {
   readonly label: string
   /** What is in it, where its label can't say. */
   readonly what?: string
+  /**
+   * What is counted as held is only a part of what home has, so the row says
+   * no number, and never that none is there.
+   */
+  readonly isPart?: true
 }
 
 /** One lane's own words; `SHEET` holds the ones every lane shares. */
@@ -93,7 +98,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     phoneOnly: `Practice is only on this phone. ${PAIR}`,
     partly:
       "Some of Practice is on home. New sessions stay on this phone until it is paired again.",
-    footnote: `Finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, when you stopped a session, why, and how often you opened and picked it up, and your answers to the three quick questions go to home while the app is open. An ask, and how you said a Studio sitting went, leave this phone once home has them. A finished session leaves this phone only when you clear it in Settings, once home has it. What was noted around one that left leaves this phone too, most of it, once home has it: the newest stays. ${OFFLINE_SET_WORDS}`,
+    footnote: `Finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, when you stopped a session, why, and how often you opened and picked it up, and your answers to the three quick questions go to home while the app is open. An ask, and how you said a Studio sitting went, leave this phone once home has them. Once home has had a finished session for a day, it leaves this phone when it's past your newest twenty, and still shows in your list, from home. You can clear the others in Settings. What was noted around one that left leaves this phone too, most of it, once home has it: the newest stays. ${OFFLINE_SET_WORDS}`,
     clash: null,
     unread: null,
   },
@@ -175,7 +180,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
       { kind: "rustWeeks", label: "Weeks you sent" },
       {
         kind: "rustPastes",
-        label: "What rustc said, pasted from your code",
+        label: "Errors pasted from your code",
       },
       { kind: "rounds", label: "Rounds" },
       {
@@ -233,6 +238,25 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     clash: null,
     unread: null,
   },
+  quickfire: {
+    markLabel: "Where your Quickfire picks are kept",
+    title: "Quickfire and home",
+    rows: [
+      {
+        kind: "quickfirePicks",
+        label: "Your picks",
+        isPart: true,
+      },
+    ],
+    waits: waits("pick"),
+    phoneOnly: `Quickfire picks you make now stay on this phone. ${PAIR}`,
+    partly:
+      "Some of your Quickfire picks are on home. New ones stay on this phone until it is paired again.",
+    footnote:
+      "Each pick you make goes to home, which keeps every one, a changed one beside the one before. It leaves this phone once home has it. What you say about a pick goes with your voice notes.",
+    clash: null,
+    unread: null,
+  },
 }
 
 /** The words every lane's sheet shares. */
@@ -271,6 +295,7 @@ export const REFUSED = {
     "rust-round": "A Rust Rounds answer",
     interview: "An interview answer",
     hunch: "A hunch",
+    quickfire: "A Quickfire reason",
     day: "Your day, said for Clock",
   },
   /** A refusal an earlier build kept, without the note it was. */
@@ -414,6 +439,7 @@ export const KEPT_ON_HOME = {
     "rust-rounds": "Rust Rounds",
     "app-events": "How the app was used",
     clock: "Clock",
+    quickfire: "Quickfire",
   } satisfies Record<LaneId, string>,
   neverTitle: "What doesn't go to home",
   never: [
@@ -435,6 +461,7 @@ export const KEPT_ON_HOME = {
     "rust-rounds": "Rust Rounds",
     "app-events": "Settings",
     clock: "Clock",
+    quickfire: "Practice",
   } satisfies Record<LaneId, string>,
 } as const
 
@@ -643,11 +670,23 @@ export type LaneView = {
   notes: Array<string>
 }
 
+/** What a row says when `held` is a part of what home has (`isPart`). */
+function partOnHome(
+  { pairing }: LaneFacts,
+  held: number
+): Pick<LaneRow, "value" | "on"> {
+  if (pairing !== "unpaired") return { value: "Kept on home", on: "home" }
+  return held > 0
+    ? { value: "Some on home", on: "home" }
+    : { value: "New ones stay here", on: "phone" }
+}
+
 /** How many of `row` are on home, as far as `facts` can say. */
 function onHome(row: Row, facts: LaneFacts): Pick<LaneRow, "value" | "on"> {
   // Before any count: which of them home holds is kept under the pairing.
   if (facts.pairing === "reading") return { value: "Checking", on: "unread" }
   const held = facts.held[row.kind]
+  if (row.isPart) return partOnHome(facts, held ?? 0)
   if (held !== undefined && held > 0)
     return { value: `${String(held)} on home`, on: "home" }
   if (facts.pairing === "unpaired")
@@ -710,7 +749,12 @@ export function laneView(words: LaneWords, facts: LaneFacts): LaneView {
     const some = Object.values(facts.held).some((n) => n > 0)
     return some
       ? show("partly", null, "Partly on home", words.partly)
-      : show("phone", null, "Phone only", words.phoneOnly)
+      : show(
+          "phone",
+          null,
+          words.rows.some(({ isPart }) => isPart) ? "Not paired" : "Phone only",
+          words.phoneOnly
+        )
   }
 
   const later =

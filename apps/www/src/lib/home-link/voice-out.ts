@@ -7,8 +7,9 @@
  * - a reflection said aloud (`lib/reflection-voice`), recorded again or set
  *   aside or not (MIC5): `reflection`, its session, when it was said;
  * - a Jobs voice note (`lib/jobs`), once an event names it, or once the
- *   event that records its form files it out of the draft (#2443): `jobs`,
- *   the pick (`<day>:<pick>`) or scout, when that event was made;
+ *   event that records its form files it out of the draft, or its form is
+ *   given up on (#2443): `jobs`, the pick (`<day>:<pick>`) or scout, when
+ *   that event was made, or it was said;
  * - the drama's next scene said aloud (`lib/scene-voice`), once it is kept,
  *   asked for or not, set aside or not (HF2, #2177; MIC5): `scene`,
  *   `next-scene` (an ask names it by its id), when it was kept;
@@ -72,6 +73,7 @@ import type { JobEvent, JobsState } from "@/lib/jobs/model"
 import type { LeetypeTake } from "@/lib/leetype-takes"
 import type { LensTake } from "@/lib/lens-takes"
 import type { LibraryTake } from "@/lib/library-takes"
+import type { QuickfireTake } from "@/lib/quickfire"
 import type { RustRoundTake } from "@/lib/rust-rounds"
 import type { KeptSceneNote } from "@/lib/scene-voice"
 import type { Reflection } from "@/lib/session-reflection/policy"
@@ -147,9 +149,10 @@ function jobsRef(event: JobEvent): string | null {
 
 /**
  * Each voice note the Jobs record names, as home is told it, by the first
- * event that names it; a note whose entry is gone (let go, or home holds
- * it) is left out. One whose entry stays but whose audio is gone is offered,
- * found gone and named as such (LA14).
+ * event that names it, and each filed without one (`VoiceNote`'s `filed`). A
+ * note whose entry is gone (let go, or home holds it) is left out. One whose
+ * entry stays but whose audio is gone is offered, found gone and named as
+ * such (LA14).
  */
 export function jobsNotes(state: JobsState): Array<VoiceOut> {
   const types = new Map(state.voice.map((note) => [note.id, note.mimeType]))
@@ -163,8 +166,9 @@ export function jobsNotes(state: JobsState): Array<VoiceOut> {
       notes.set(id, { id, of: "jobs", ref, at: event.at, contentType })
     }
   }
-  // A form's notes out of its draft (recorded again or set aside) go home
-  // with the event that recorded the form, which names none of them (#2443).
+  // Notes no event names go home once filed (#2443): a form's out of its
+  // draft (recorded again or set aside) with the event that recorded it, and
+  // all of a form given up on.
   for (const note of state.voice) {
     if (note.filed === undefined || notes.has(note.id)) continue
     notes.set(note.id, {
@@ -218,6 +222,10 @@ const deskNote =
 
 /** A hunch spoken in the shop, as home is told it: its ref is the hunch's name. */
 export const hunchNote: (take: HunchTake) => VoiceOut = deskNote("hunch")
+
+/** Why a Quickfire pick was made, as home is told it: its ref is the card's. */
+export const quickfireNote: (take: QuickfireTake) => VoiceOut =
+  deskNote("quickfire")
 
 /** A day said for Clock, as home is told it: its ref is the ISO date it is about. */
 export const dayNote: (take: DayTake) => VoiceOut = deskNote("day")
