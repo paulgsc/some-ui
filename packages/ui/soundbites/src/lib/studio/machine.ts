@@ -95,7 +95,7 @@ import { assertNever, isRecord, jsonOf, youtubeLink } from "@some-ui/core-utils"
 import type { Idea } from "@some-ui/video-render"
 import { EPISODE_SCHEMA, readReview } from "@some-ui/video-render"
 import type { TakePhase } from "@some-ui/voice-capture"
-// oxlint-disable-next-line one-owner/no-local-microphone -- Studio runs its own take until its machine embeds the take kit (#2442)
+// oxlint-disable-next-line one-owner/no-local-microphone -- Studio's Record runs a take of its own, from before the kit's (C3040)
 import {
   discardTake,
   finishTake,
