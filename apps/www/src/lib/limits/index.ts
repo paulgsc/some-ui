@@ -263,6 +263,21 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     },
   },
   {
+    id: "quickfireTakes",
+    concern: "phone",
+    words: PHONE_LIMITS.quickfireTakes,
+    unit: "count",
+    opens: recordings("quickfire"),
+    sources: [`${WWW}/quickfire/budget.ts#QUICKFIRE_TAKES_MAX`],
+    read: async (): Promise<LimitCount> => {
+      const [{ quickfireDesk }, { QUICKFIRE_TAKES_MAX }] = await Promise.all([
+        import("@/lib/quickfire"),
+        import("@/lib/quickfire/budget"),
+      ])
+      return deskCount(quickfireDesk, QUICKFIRE_TAKES_MAX)
+    },
+  },
+  {
     id: "dayTakes",
     concern: "phone",
     words: PHONE_LIMITS.dayTakes,
@@ -423,6 +438,19 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
         limit: CONTENT_CACHES.readings.cap,
       }
     },
+  },
+  {
+    id: "quickfireSets",
+    concern: "phone",
+    words: PHONE_LIMITS.quickfireSets,
+    unit: "count",
+    opens: none("quickfireSets"),
+    sources: [`${CONTENT_CACHE}#CONTENT_CACHES.quickfireSets`],
+    read: async (): Promise<LimitCount> => ({
+      kept: (await import("@/lib/quickfire")).phoneQuickfireStore().sets()
+        .length,
+      limit: CONTENT_CACHES.quickfireSets.cap,
+    }),
   },
   {
     id: "practiceDays",

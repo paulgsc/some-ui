@@ -46,7 +46,9 @@ describe("what deleting the account says", () => {
       "Rust Rounds' rounds",
       "Rust Rounds' essay videos",
       "Interview weeks' essay videos",
+      "Quickfire's picks",
       "Cards essays withdrawn for your takes",
+      "Cards essays made for you",
       "How each recording ended",
       "Each week's engagement report",
       "Studio's time log",
@@ -57,9 +59,10 @@ describe("what deleting the account says", () => {
     expect(stays.map(({ label }) => label)).toEqual([
       "On your phones",
       "In Drive",
+      "On YouTube",
       "In the mailbox",
       "Rust Rounds' programs",
-      "Cards essays",
+      "Public cards essays",
       "Logs and backups",
     ])
   })
@@ -68,9 +71,20 @@ describe("what deleting the account says", () => {
     expect(textOf(goes, "Cards essays withdrawn for your takes")).toMatch(
       /was deleted or let go/
     )
-    expect(textOf(stays, "Cards essays")).toMatch(
+    expect(textOf(stays, "Public cards essays")).toMatch(
       /already made from one stays as it is/
     )
+  })
+
+  it("says an essay made from the owner's own answers goes whole, and only a public one stays (#4472)", () => {
+    const own = textOf(goes, "Cards essays made for you")
+    expect(own).toMatch(/your own cards and answers, the video/)
+    expect(own).toMatch(/YouTube links you saved/)
+    expect(own).toMatch(/when, why and how big/)
+    expect(textOf(stays, "Public cards essays")).toMatch(
+      /whose cards anyone can read/
+    )
+    expect(textOf(stays, "On YouTube")).toMatch(/until you take it down/)
   })
 
   it("says the mailbox's files go, archived ones too, and what stays in the mailbox", () => {
@@ -97,6 +111,12 @@ describe("what deleting the account says", () => {
     expect(voice).toMatch(/a recording from a game, also what it was about/)
     expect(textOf(goes, "Filed with home for the mailbox")).toMatch(
       /what home heard in your voice notes/
+    )
+  })
+
+  it("says every Quickfire pick goes, one changed since too (#4472)", () => {
+    expect(textOf(goes, "Quickfire's picks")).toMatch(
+      /every pick .* the ones you changed included/i
     )
   })
 

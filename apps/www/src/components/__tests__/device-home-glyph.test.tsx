@@ -666,7 +666,7 @@ describe("a pull (PULL3)", () => {
     await mount()
     await waitFor(() => expect(howOf(mark())).toBe("failed"))
     // The watch's first runs, each step one request home fails, are over.
-    await waitFor(() => expect(new Set(sentSince(0)).size).toBe(6))
+    await waitFor(() => expect(new Set(sentSince(0)).size).toBe(7))
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     const before = home.sent.length
     const { PULL_HOME } = await import("@/lib/home-link/words")
@@ -689,6 +689,7 @@ describe("a pull (PULL3)", () => {
       "/interview-weeks",
       "/rust-rounds",
       "/rust-weeks",
+      "/quickfire-sets",
     ])
     expect(howOf(mark())).toBe("failed")
   })

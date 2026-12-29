@@ -8,9 +8,11 @@
  * one whose words start as named to the one whose words end as named, and
  * only from the section its link opens on. A page's own marks (a rule's
  * label, a footnote's number, a snippet's hidden lines) are not its words,
- * and a picture is said to be there. The page is only read.
+ * nor is what a browser never draws; and a picture is said to be there. The
+ * page is only read.
  */
 import type { PassageBlock } from "@rust-rounds/lib/formats/chapter"
+import { UNDRAWN } from "@some-ui/core-utils"
 
 /** Where a passage starts and ends, by the page's own words there. */
 export type Span = { readonly from: string; readonly to: string }
@@ -28,8 +30,7 @@ type Block = {
 
 /** What mdBook, rustdoc, arXiv, the TypeScript Handbook and Learn Node.js draw around a page's words. */
 const ASIDES = [
-  "script",
-  "style",
+  ...UNDRAWN,
   "button",
   "nav",
   ".boring",
@@ -135,7 +136,9 @@ function drawnOf(el: Element, depth: number): Array<PassageBlock> {
     return code === "" ? [] : [{ kind: "code", code, depth }]
   }
   if (el.tagName === "TR") {
-    const cells = [...el.children].map((cell) => lineOf([cell]))
+    const cells = childrenOf(el)
+      .filter(isElement)
+      .map((cell) => lineOf([cell]))
     // A blank cell keeps its place, so none after it reads as its column's.
     const text = cells.map((cell) => (cell === "" ? "(blank)" : cell))
     return cells.every((cell) => cell === "")

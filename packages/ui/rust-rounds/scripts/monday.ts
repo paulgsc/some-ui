@@ -527,7 +527,7 @@ async function writeOut(
       "ready:",
       ...files.map((f) => `- ${f.name}`),
       ...(readings === null ? [] : [`- ${READINGS}, for put to publish`]),
-      ...leftOut.map((each) => `left out, its source out of reach: ${each}`),
+      ...leftOut.map((each) => `left out, its page not read: ${each}`),
     ].join("\n")
   )
 }

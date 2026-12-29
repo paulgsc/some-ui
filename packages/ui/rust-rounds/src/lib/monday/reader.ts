@@ -32,7 +32,7 @@ export type TicketReadings = Pick<WeekTicketValues, "id" | "readings">
 export type Reader = {
   readonly page: (url: string) => SourcePage
   readonly chapters: Array<Chapter>
-  /** Each reading the week goes without, its source out of reach. */
+  /** Each reading the week goes without, its page out of reach or past reading. */
   readonly leftOut: Array<string>
 }
 
@@ -143,7 +143,18 @@ export function readingsOf(
       return []
     }
     const { passage: _span, plain: _inTheChapter, ...rest } = reading
-    const built = chapterOf(reading, ticket.id, i + 1, page)
+    let built: ReturnType<typeof chapterOf>
+    try {
+      built = chapterOf(reading, ticket.id, i + 1, page)
+    } catch (error) {
+      // Nor does one whose page is nested deeper than the stack holds. Any
+      // other throw is a fault of ours, never said to be the page's.
+      if (!(error instanceof RangeError)) throw error
+      reader.leftOut.push(
+        `${at}: ${reading.url}: it can't be read: ${error.message}`
+      )
+      return []
+    }
     if (!built.ok) {
       problems.push(`week: ${at}: ${built.why}`)
       return []

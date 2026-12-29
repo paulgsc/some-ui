@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { CARRIED_RULES } from "@interview-week/lib/quickfire/carried"
 import { finishQuickfire } from "@interview-week/lib/quickfire/finish"
 import type { Proving } from "@interview-week/lib/quickfire/finish"
-import { offer } from "@interview-week/lib/quickfire/key"
+import { offer, PROOFS } from "@interview-week/lib/quickfire/key"
 import { quoteProblem } from "@interview-week/lib/quickfire/page"
 import { pageReader } from "@interview-week/lib/quickfire/pages"
 import {
@@ -12,6 +12,8 @@ import {
   setFileName,
 } from "@interview-week/lib/quickfire/routine"
 import type { Bundle } from "@interview-week/lib/quickfire/routine"
+import { SUBJECTS } from "@interview-week/lib/quickfire/set"
+import type { Subject } from "@interview-week/lib/quickfire/set"
 import { weekAround } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 
@@ -457,7 +459,64 @@ const docs = (
   proof: [{ kind: "docs", url, version: "1.100.1", says }],
 })
 
+const REF = "Changing a ref doesn't re-render."
+
+/** A proof that `subject`'s own docs say `says`, at `path`. */
+const quoting = (subject: Subject, says: string, path = "page"): object =>
+  docs(says, `https://${PROOFS[subject].docs[0] ?? ""}/${path}`)
+
+/** Every subject's set, each card proved by its docs but the first of `subject`'s, which is `first`. */
+function fourSets(
+  subject: Subject,
+  first: object,
+  proving = PROVING
+): Promise<Finished> {
+  const bundle = prepareQuickfire({ now: week(2), ...mailbox([]) })
+  return finishQuickfire({
+    bundle,
+    values: {
+      schema: "some-ui.quickfire-values/1",
+      sets: SUBJECTS.map((topic) => ({
+        id: `2027-w02-${topic}`,
+        cards: [1, 2, 3, 4, 5].map((n) =>
+          card(n, topic === subject && n === 1 ? first : quoting(topic, REF))
+        ),
+      })),
+      essays: [],
+    },
+    proving,
+    published: PUBLISHED,
+    commit: "a".repeat(40),
+    date: "2027-01-12",
+    resumeEmployers: [],
+  })
+}
+
 describe("QP1: a card whose key isn't proved is never offered", () => {
+  it.each(SUBJECTS)(
+    "is so of %s, by its docs and by a run",
+    async (subject) => {
+      const wrong = {
+        proof: [
+          {
+            kind: "run",
+            program: 'fn main() { println!("7"); }',
+            expect: { outcome: "prints", stdout: "8\n" },
+          },
+        ],
+      }
+      for (const first of [quoting(subject, "It is not said there."), wrong]) {
+        const made = await fourSets(subject, first)
+        expect(made.problems).toEqual([
+          expect.stringContaining(`2027-w02-${subject}, card 1: `),
+        ])
+        expect(made.files.map(({ name }) => name)).not.toContain(
+          setFileName(`2027-w02-${subject}`)
+        )
+      }
+    }
+  )
+
   it("offers the key, then its set, once every card is proved", async () => {
     const made = await finished(five())
     if (!made.ok) throw new Error(made.problems.join("\n"))
@@ -642,6 +701,8 @@ describe("what a page says", () => {
       "<p>Refs <!-- > never --> cause a re-render.</p>",
       "<p>Refs cause a re&#45;render.<p>And no end tag.",
       "<P>Refs <Code>cause</Code> a re-render.</P>",
+      "<object>Refs cause a re-render.</object>",
+      "<svg><text>Refs cause a re-render.</text></svg>",
     ])
       expect(page(odd, REFS)).toBeNull()
     for (const unseen of [
@@ -650,6 +711,29 @@ describe("what a page says", () => {
       "<scr<script></script>ipt>Refs cause a re-render, never.",
       '<p title="Refs cause a re-render.">No.</p>',
       "<template><p>Refs cause a re-render.</p></template>",
+      // Written out, not read from the list the code skips.
+      ...["title", "desc", "metadata"].map(
+        (tag) => `<p><svg><${tag}>${REFS}</${tag}></svg></p>`
+      ),
+      ...["annotation", "annotation-xml"].map(
+        (tag) =>
+          `<math><semantics><mi>x</mi><${tag}>${REFS}</${tag}></semantics></math>`
+      ),
+      `<ruby>x<rp>${REFS}</rp></ruby>`,
+      ...[
+        "audio",
+        "canvas",
+        "datalist",
+        "iframe",
+        "meter",
+        "noembed",
+        "noframes",
+        "noscript",
+        "progress",
+        "style",
+        "title",
+        "video",
+      ].map((tag) => `<p><${tag}>${REFS}</${tag}></p>`),
     ])
       expect(page(unseen, REFS)).not.toBeNull()
   })
@@ -688,7 +772,7 @@ describe("one failure", () => {
   const names = ({ files }: Finished): Array<string> =>
     files.map(({ name }) => name)
 
-  it("costs no other subject: a site that is down, a tool that is missing, a set not written", async () => {
+  it("costs no other subject when a set isn't written", async () => {
     const both = await finished(five(), two(), { sets: [next] })
     expect([both.problems, names(both)]).toEqual([
       [],
@@ -698,28 +782,82 @@ describe("one failure", () => {
         "quickfire-set-2027-w02-nextjs.json",
       ],
     ])
-    const down = await finished(five(), two(), {
-      sets: [next],
-      proving: {
-        ...PROVING,
-        page: () => Promise.resolve({ ok: false, why: "it answered 503" }),
-      },
-    })
-    expect(names(down)).toEqual(RUST)
-    expect(down.problems.join("\n")).toContain("2027-w02-nextjs, card 1")
-    const missing = await finished(five(), two(), {
-      sets: [next],
-      proving: {
-        ...PROVING,
-        run: () => Promise.reject(new Error("nothing was run: no rustc")),
-      },
-    })
-    expect(names(missing)).toHaveLength(2)
-    expect(missing.problems.join("\n")).toContain("nothing was run: no rustc")
     const unwritten = await finished(five(), two())
     expect(names(unwritten)).toEqual(RUST)
     expect(unwritten.problems).toEqual(["2027-w02-nextjs: not written"])
   })
+
+  const deep = "<div>".repeat(12_000)
+  const FAILS: Array<[string, "docs" | "run", Partial<Proving>]> = [
+    [
+      "its page refused",
+      "docs",
+      { page: () => Promise.resolve({ ok: false, why: "no" }) },
+    ],
+    [
+      "its page thrown",
+      "docs",
+      { page: () => Promise.reject(new Error("no")) },
+    ],
+    [
+      "its page nested past reading",
+      "docs",
+      { page: (at) => Promise.resolve({ ok: true, html: deep, at }) },
+    ],
+    [
+      "its page at no address",
+      "docs",
+      { page: () => Promise.resolve({ ok: true, html: PAGE, at: "" }) },
+    ],
+    ["its run thrown", "run", { run: () => Promise.reject(new Error("no")) }],
+    [
+      "its run stopped",
+      "run",
+      {
+        run: () =>
+          Promise.resolve({
+            run: {
+              outcome: "stopped",
+              toolchain: "1.100.1",
+              compileStderr: "",
+              why: "time",
+              stdout: "",
+              stderr: "",
+            },
+          }),
+      },
+    ],
+  ]
+  const cases = SUBJECTS.flatMap((subject) =>
+    FAILS.filter(
+      ([, kind]) => kind === "docs" || PROOFS[subject].runs !== null
+    ).map(([name, kind, fails]) => ({ subject, name, kind, fails }))
+  )
+
+  it.each(cases)(
+    "QP2: costs $subject its own set and no other: $name",
+    async ({ subject, kind, fails }) => {
+      const made = await fourSets(
+        subject,
+        kind === "run" ? {} : quoting(subject, REF, "fails"),
+        {
+          run: fails.run ?? PROVING.run,
+          page: (url) =>
+            (url.endsWith("/fails") ? fails.page : undefined)?.(url) ??
+            PROVING.page(url),
+        }
+      )
+      expect(made.problems).toEqual([
+        expect.stringContaining(`2027-w02-${subject}, card 1: `),
+      ])
+      expect(names(made)).toEqual(
+        SUBJECTS.filter((topic) => topic !== subject).flatMap((topic) => [
+          keyFileName(`2027-w02-${topic}`),
+          setFileName(`2027-w02-${topic}`),
+        ])
+      )
+    }
+  )
 
   it("of an essay holds back no set", async () => {
     const bundle = prepareQuickfire({

@@ -210,6 +210,8 @@ words ("use ref", "one hundred"):
 - `proof`: what settled it, said.
 - `reply`: only for a card whose `reason` is a `take`. Read its `transcript`
   and answer the reasoning itself: what of it holds, and where it slips.
+  When its `reason.beforePick` is true, the pick was made or changed after it
+  was said: answer the reasoning, and never call it the reason for `pick`.
 - `close`: what to come back to.
 - Keep each card's words to about the essay's `wordsPerCard`, a `said`
   counted twice.

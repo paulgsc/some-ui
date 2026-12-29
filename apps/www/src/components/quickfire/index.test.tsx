@@ -13,7 +13,13 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { QUICKFIRE_SHAPE } from "@/lib/quickfire"
-import { NOW, REACT, TYPESCRIPT } from "@/lib/quickfire/__tests__/fixture"
+import {
+  NO_HOME,
+  NOW,
+  REACT,
+  TYPESCRIPT,
+} from "@/lib/quickfire/__tests__/fixture"
+import { withReasons } from "@/lib/quickfire/reasons"
 import { createQuickfire } from "@/lib/quickfire/runtime"
 import { quickfireStore } from "@/lib/quickfire/store"
 import { QUICKFIRE_WORDS as WORDS } from "@/lib/quickfire/words"
@@ -67,11 +73,16 @@ function open(
   store.hold(TYPESCRIPT)
   store.hold(REACT)
   const quickfire = createQuickfire({
+    ...NO_HOME,
     store: keeps ? store : { ...store, pick: (): boolean => false },
     write: write ?? ((): Promise<void> => Promise.resolve()),
     now: Date.now,
   })
-  const takes = patternPort({ phone: () => desk.phone })
+  const takes = withReasons(
+    patternPort({ phone: () => desk.phone }),
+    store,
+    Date.now
+  )
   const Phone = (): JSX.Element => {
     const [set, setSet] = useState<string | null>(null)
     systemBack = (): void => setSet(null)

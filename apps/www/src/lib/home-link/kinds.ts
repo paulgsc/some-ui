@@ -363,6 +363,23 @@ export const HOME_KINDS = {
       cache: null,
     },
   },
+  quickfirePicks: {
+    shape: "log",
+    writes: ["PUT /quickfire-sets/:id/picks/:card/:at"],
+    read: {
+      by: "copy",
+      route: "GET /quickfire-sets/:id/record",
+      at: "apps/www/src/lib/home-link/quickfire-copy.ts",
+    },
+    stays: null,
+    keeps: {
+      own: {
+        by: "unsent",
+        proof: ["apps/www/src/lib/quickfire/__tests__/home.test.ts"],
+      },
+      cache: "quickfirePicks",
+    },
+  },
   rustRounds: {
     shape: "log",
     writes: ["PUT /rust-rounds/:id"],
