@@ -70,7 +70,7 @@ export type OutcomeEvent = {
 }
 
 /** Whether the owner used what was offered (ENG1's union), as home keeps it. */
-export type EngagementAppEvent = EngagementEvent & {
+type EngagementAppEvent = EngagementEvent & {
   readonly family: "engagement"
   readonly id: string
   readonly build: string | null
