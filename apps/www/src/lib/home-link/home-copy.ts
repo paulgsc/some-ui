@@ -211,12 +211,13 @@ export type DocSpec<P> = Omit<
     ) => Promise<void>
     /**
      * How the phone's own records leave it for this copy; absent, none do.
-     * `which` is asked of each answer, by the `heldAsIs` taken before it was
+     * `asking` is told as each answer is about to be asked for. `which` is asked of each answer, by the `heldAsIs` taken before it was
      * asked for, and names those that leave on it; the copy takes them in as
      * home's, and `gone` lets them go only once it is stored so, under the
      * pairing the answer came under. Neither throws.
      */
     readonly leaves?: {
+      readonly asking: () => void
       readonly which: (
         answer: ReadonlyArray<Held>,
         heldAsIs: AsIs
@@ -541,6 +542,7 @@ export function homeDocs<P>(spec: DocSpec<P>): HomeDocs<P> {
     async (page) => {
       const heldAsIs = await spec.heldAsIs()
       before = heldAsIs ?? {}
+      leaves?.asking()
       return heldAsIs === null
         ? null
         : (was, answer): Copy<null> =>

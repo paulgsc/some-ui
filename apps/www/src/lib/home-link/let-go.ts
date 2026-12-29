@@ -33,7 +33,8 @@ export type SessionAsOf = Readonly<
  * Lets go of the phone's copy of each of `held`, which home has read back,
  * only if it is unchanged since home read it, and of what the phone kept
  * about each one that left: its autosave failure and its copy receipt
- * (SL1, #2268). Returns how many left.
+ * (SL1, #2268). Returns how many are gone from it: one that left on its own
+ * meanwhile (`lib/study-sessions/leave`) is, and stays let go.
  */
 export async function letGoUnchanged(
   held: ReadonlyArray<SessionAsOf>
@@ -43,7 +44,14 @@ export async function letGoUnchanged(
   const left = await removeNoted(held, () => removeUnchanged(context.db, held))
   for (const id of left) clearDurableFailure(id)
   forgetCopies(left)
-  return left.length
+  if (left.length === held.length) return left.length
+  try {
+    const here = new Set((await sessionsRepository.list()).map(({ id }) => id))
+    return held.filter(({ id }) => !here.has(id)).length
+  } catch {
+    // Ignored: those that went here are the ones known to be gone.
+    return left.length
+  }
 }
 
 /**

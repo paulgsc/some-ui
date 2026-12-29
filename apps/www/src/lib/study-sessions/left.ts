@@ -11,6 +11,7 @@ import type { Leaving, LeftSession } from "@/lib/device-backend/sessions-left"
 import {
   everyLeft,
   forgetLeft,
+  hasLeft,
   heardLeft,
   leaveUnchanged,
 } from "@/lib/device-backend/sessions-left"
@@ -25,17 +26,18 @@ const changed = (): void =>
 
 export const sessionsLeft = {
   every: async (): Promise<ReadonlyArray<LeftSession>> => everyLeft(await db()),
-  has: async (id: string): Promise<boolean> =>
-    (await everyLeft(await db())).some((one) => one.id === id),
-  /** Removes each of `leaving` unchanged since, noted as left for the home of `under`; the ids that went. */
+  has: async (id: string): Promise<boolean> => hasLeft(await db(), id),
+  /** Removes each of `leaving` unchanged since that `may` still go, noted as left for the home of `under`; the ids that went. */
   leave: async (
     leaving: ReadonlyArray<Leaving>,
-    under: string
+    under: string,
+    may: (id: string) => boolean
   ): Promise<ReadonlyArray<string>> => {
-    const left = await leaveUnchanged(await db(), leaving, {
+    const home = {
       pairing: under,
       scope: scopeOfPairing(localStorageOrNull(), under),
-    })
+    }
+    const left = await leaveUnchanged(await db(), leaving, home, may)
     if (left.length > 0) changed()
     return left
   },

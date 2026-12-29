@@ -93,6 +93,37 @@ describe("SOL1: older sessions leave once home holds them", () => {
     expect(phone.own).toHaveLength(KEPT_HERE + 2)
   })
 
+  it("lets the oldest hundred go on one read, and the rest on the next", async () => {
+    phone.own = many(KEPT_HERE + 130)
+    await phone.send()
+    const all = phone.sees()
+    await phone.read()
+    expect(phone.own).toHaveLength(KEPT_HERE + 30)
+    expect(names(phone)).not.toContain("s0")
+    expect(names(phone)).toContain("s100")
+    expect(phone.sees()).toEqual(all)
+    await phone.read()
+    expect(phone.own).toHaveLength(KEPT_HERE)
+    expect(phone.sees()).toEqual(all)
+  })
+
+  it("lets none go on a list asked for long before, the phone asleep since", async () => {
+    phone.onHeard = (): void => {
+      phone.now += 10 * 60 * 1000
+    }
+    await phone.read()
+    expect(phone.own).toHaveLength(KEPT_HERE + 2)
+    phone.onHeard = (): void => undefined
+    phone.onAnswer = (): void => {
+      phone.now += 10 * 60 * 1000
+    }
+    await phone.read()
+    expect(phone.own).toHaveLength(KEPT_HERE + 2)
+    phone.onAnswer = (): void => undefined
+    await phone.read()
+    expect(phone.own).toHaveLength(KEPT_HERE)
+  })
+
   it("keeps one home doesn't hold as it is: not sent, changed since, changed or deleted there", async () => {
     phone.own.unshift(finished("unsent", -40))
     await phone.read()

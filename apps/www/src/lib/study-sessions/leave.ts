@@ -7,9 +7,9 @@
  *
  * SOL1 (promise, #4363):
  * - Claim: a study session leaves this phone on its own only on home's
- *   list, just read under the pairing the phone holds then, that has it
- *   with all it carries (`sameRecord`), as this phone had sent it before
- *   the list was asked for and still has it; once the phone's copy of
+ *   list, asked for within the last `FRESH_MS` under the pairing the phone
+ *   holds then, that has it with all it carries (`sameRecord`), as this
+ *   phone had sent it before the list was asked for and still has it; once the phone's copy of
  *   home's is stored with it, or with as many as it has room for; noted as
  *   left in the very write that removes it, while that pairing still
  *   stands; and never one home was sent, or sent a change of, within the
@@ -21,9 +21,10 @@
  * - Family: what home's list has of it (all of it, another finish, another
  *   wording, none), and since when × when it was sent, changed, or let go
  *   against the list (before it was asked for, while it was on its way,
- *   after) × the pairing as the list comes and as its turn to go does (the
- *   same, another, none), and after (the same home anew, another, another
- *   and back) × room in the page's storage × the app closed between any two
+ *   after) × the pairing, its page and its save as the list comes and as
+ *   its row goes (the same, another, none; closed, open; whole, failed),
+ *   and how long between × the pairing after (the same home anew, another,
+ *   another and back) × room in the page's storage × the app closed between any two
  *   writes, with what that storage last took kept or put back (KS1) × which
  *   phone made it, two finishing one session among them × its id at home
  *   (its own, another).
@@ -35,7 +36,9 @@
  * - Tolerance: only a line of it is kept (C2940), so a home put back from a
  *   backup older than it has lost it, and the phone can't send it again:
  *   home's own second copy, made hourly, has had a day to take it. The day
- *   is by home's clock against this phone's. Another phone set up from the
+ *   is by home's clock against this phone's. One deleted on home, or
+ *   changed there, in the moments between its list and the row's going is
+ *   gone here, as one deleted a moment later is. Another phone set up from the
  *   same backup that writes its own finish, or its own change, of it over
  *   this one's on home (SCF1) after that day is not put right, as SCF2 does
  *   while the row is here. The newest `KEPT_HERE` are still here whole. One
@@ -75,6 +78,19 @@ export const KEPT_HERE = 20
  */
 const SETTLED_MS = 24 * 60 * 60 * 1000
 
+/**
+ * How old home's word may be as a row goes on it: a phone put to sleep between
+ * the two, or a removal before it that takes long, leaves it to the next read.
+ */
+const FRESH_MS = 2 * 60 * 1000
+
+/**
+ * How many leave on one read, the oldest first: each is two calls out of the
+ * page, with every other write waiting behind them. Years of them go over a
+ * few reads.
+ */
+const LEAVE_AT_ONCE = 100
+
 export type LeavePorts = {
   readonly now: () => number
   /** Whether the phone still has the pairing home answered `under` (LOA1). */
@@ -83,16 +99,22 @@ export type LeavePorts = {
   readonly storage: () => KeyedStorage | null
   /** Whether it may leave on its own now: its page not held, no failed save, not today's. */
   readonly mayLeave: (session: SessionRecord) => boolean
-  /** Removes each that is unchanged since, noted with it as left for the home of `under`; the ids that went. */
+  /**
+   * Removes each that is unchanged since and that `may` still go, asked in the
+   * very write, noted with it as left for the home of `under`; the ids that went.
+   */
   readonly leave: (
     leaving: ReadonlyArray<Leaving>,
-    under: string
+    under: string,
+    may: (id: string) => boolean
   ) => Promise<ReadonlyArray<string>>
   /** Forgets this phone's copies of them, naming what is noted around each by when it was made. */
   readonly forget: (left: ReadonlyArray<SessionRecord>) => void
 }
 
 export type Leaver = {
+  /** Told as home's list is about to be asked for. */
+  readonly asking: () => void
   /**
    * Which leave on `answer`, by key: those the copy takes in. The copy
    * (`home-link/home-copy`, `leaves`) sees to it that the answer is this
@@ -122,7 +144,11 @@ const older = (
 
 export function createLeaver(ports: LeavePorts, kept = KEPT_HERE): Leaver {
   let leaving: ReadonlyArray<{ session: SessionRecord; homeId: string }> = []
+  let askedAt = 0
   return {
+    asking: (): void => {
+      askedAt = ports.now()
+    },
     which: async (answer, heldAsIs): Promise<ReadonlySet<string>> => {
       leaving = []
       const storage = ports.storage()
@@ -156,6 +182,7 @@ export function createLeaver(ports: LeavePorts, kept = KEPT_HERE): Leaver {
         )
         return homeId === undefined ? [] : [{ session, homeId }]
       })
+      leaving = leaving.slice(-LEAVE_AT_ONCE)
       return new Set(leaving.map(({ session }) => ownKey(session)))
     },
     gone: (under): Promise<void> => {
@@ -163,14 +190,28 @@ export function createLeaver(ports: LeavePorts, kept = KEPT_HERE): Leaver {
       leaving = []
       return going.length === 0
         ? Promise.resolve()
-        : oneRemoval(() => remove(going, under))
+        : oneRemoval(() => remove(going, under, askedAt))
     },
   }
 
-  async function remove(going: typeof leaving, under: string): Promise<void> {
-    // Signed out, or paired anew, while it waited its turn: home's word was
-    // given to a pairing the phone no longer has.
-    if (!ports.stands(under)) return
+  async function remove(
+    going: typeof leaving,
+    under: string,
+    asked: number
+  ): Promise<void> {
+    const byId = new Map(going.map(({ session }) => [session.id, session]))
+    // Asked as each row goes: while it waited its turn the phone can have been
+    // signed out or paired anew, home's word have grown old, or the session's
+    // page have been opened.
+    const may = (id: string): boolean => {
+      const session = byId.get(id)
+      return (
+        session !== undefined &&
+        ports.stands(under) &&
+        Math.abs(ports.now() - asked) <= FRESH_MS &&
+        ports.mayLeave(session)
+      )
+    }
     let left: ReadonlySet<string>
     try {
       left = new Set(
@@ -182,7 +223,8 @@ export function createLeaver(ports: LeavePorts, kept = KEPT_HERE): Leaver {
             completedAt: session.completedAt ?? null,
             updatedAt: session.updatedAt,
           })),
-          under
+          under,
+          may
         )
       )
     } catch {

@@ -583,9 +583,9 @@ describe("what a session let go by hand leaves (C3004)", () => {
     phone.sessions = [gone, { ...changed, updatedAt: "2027" }]
     await expect(
       Promise.all([letGoUnchanged([gone]), letGoUnchanged([gone, changed])])
-    ).resolves.toEqual([1, 0])
+    ).resolves.toEqual([1, 1])
     expect(sessionsLetGo(storage).made).toEqual(madeOf(gone))
-    await expect(letGoUnchanged([gone])).resolves.toBe(0)
+    await expect(letGoUnchanged([gone])).resolves.toBe(1)
     expect(sessionsLetGo(storage).made).toEqual(madeOf(gone))
   })
 

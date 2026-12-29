@@ -230,10 +230,12 @@ export class TestPhone {
           storage: () => this.storage,
           mayLeave: ({ id, status }) =>
             status === "completed" && !this.open.has(id),
-          leave: (leaving, under) => {
+          leave: (leaving, under, may) => {
             this.write()
-            const going = leaving.filter(({ id, updatedAt }) =>
-              this.own.some((s) => s.id === id && s.updatedAt === updatedAt)
+            const going = leaving.filter(
+              ({ id, updatedAt }) =>
+                may(id) &&
+                this.own.some((s) => s.id === id && s.updatedAt === updatedAt)
             )
             const ids = new Set(going.map(({ id }) => id))
             this.own = this.own.filter(({ id }) => !ids.has(id))

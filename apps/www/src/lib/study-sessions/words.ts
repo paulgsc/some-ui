@@ -25,5 +25,5 @@ export const OLDER = {
   past: "Some of your older sessions are on home, and aren't listed on this phone.",
   /** Under the list, where some of this phone's older ones aren't in it just now. */
   missing:
-    "Some of your older sessions aren't listed here now. They are on the home this phone sent them to, and show again once it answers.",
+    "Some of your older sessions aren't listed here now. They are on the home this phone sent them to, and show again once this phone is paired with it and reaches it.",
 } as const

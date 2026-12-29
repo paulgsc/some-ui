@@ -304,3 +304,69 @@ it("lets none go once the phone is paired anew while it waits its turn (LOA1)", 
   await Promise.all([first, read])
   expect(await names()).toHaveLength(KEPT_HERE + 1)
 })
+
+it("counts one let go by hand that left on its own meanwhile as gone, and keeps it off the list", async () => {
+  await refreshHomeSessions()
+  const { letGoUnchanged } = await import("@/lib/home-link/let-go")
+  // Home read both back for the person before the one left.
+  expect(await letGoUnchanged([kept[0], kept[1]])).toBe(2)
+  const { ownStudySessions } = await import("@/lib/study-sessions/own")
+  const { sessions, lacking } = await ownStudySessions()
+  expect(sessions.map(({ name }) => name)).not.toContain("s0")
+  expect(lacking).toBe(0)
+  // One changed since is here still.
+  expect(await letGoUnchanged([{ ...kept[2], updatedAt: "older" }])).toBe(0)
+})
+
+it("keeps one while its write waits behind another, once the phone is paired anew, its page opened or its save failed", async () => {
+  const [{ id }] = kept
+  const db = phone.backend?.context.db
+  if (db === undefined) throw new Error("no store")
+  const meanwhile: ReadonlyArray<readonly [string, () => () => void]> = [
+    [
+      "paired anew",
+      () => {
+        phone.under = "p2"
+        return () => {
+          phone.under = "p1"
+        }
+      },
+    ],
+    [
+      "its page opened",
+      () => {
+        queryClient.setQueryData(sessionKey(id), kept[0])
+        return () => {
+          queryClient.removeQueries({ queryKey: sessionKey(id) })
+        }
+      },
+    ],
+    [
+      "its save failed",
+      () => {
+        writeDurableFailure(id, { kind: "unreachable", summary: "not saved" })
+        return () => {
+          clearDurableFailure(id)
+        }
+      },
+    ],
+  ]
+  const real = db.transaction.bind(db)
+  for (const [what, happens] of meanwhile) {
+    const undo: Array<() => void> = []
+    const waits = vi.spyOn(db, "transaction").mockImplementation((write) =>
+      // Behind a write that takes a while.
+      real(() => {
+        if (undo.length === 0) undo.push(happens())
+        return write()
+      })
+    )
+    await refreshHomeSessions()
+    expect(waits, what).toHaveBeenCalled()
+    waits.mockRestore()
+    for (const back of undo) back()
+    expect(await names(), what).toHaveLength(KEPT_HERE + 1)
+  }
+  await refreshHomeSessions()
+  expect(await names()).toHaveLength(KEPT_HERE)
+})

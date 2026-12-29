@@ -155,7 +155,7 @@ const ABOUT = [
 
 /** Said only where some are left out. */
 const SESSIONS_LACKING =
-  "`sessionsLacking` is how many finished sessions had left the phone for the learner's home server and are not in `sessions`, since that server didn't give them just then, or the phone is no longer paired with it. What the phone still keeps about them is in `reflectionsWithoutSession`, `pathsWithoutSession` and `stops`."
+  "`sessionsLacking` is how many finished sessions had left the phone for the learner's home server and are not in `sessions`, since that server didn't give them just then, or the phone is no longer paired with it; one deleted there since may be counted. What the phone still keeps about them is in `reflectionsWithoutSession`, `pathsWithoutSession` and `stops`."
 
 function soundbiteFile(bite: Soundbite): string {
   return `soundbite-${bite.id}.${extensionOf(bite.mimeType)}`

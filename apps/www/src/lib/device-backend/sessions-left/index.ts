@@ -8,13 +8,16 @@
  */
 import { DEVICE_SUBJECT } from "@/lib/device-backend/common"
 import type { SqlDriver, SqlRow } from "@/lib/device-backend/sql"
-import { num, text, textOrNull } from "@/lib/device-backend/sql"
+import { num, one, text, textOrNull } from "@/lib/device-backend/sql"
 
 /**
  * How many are remembered, the newest made: about 1 MB, some years of them.
  * One past them shows as another phone's would.
  */
 const LEFT_KEPT = 5000
+
+/** How many rows one statement names, each statement a call out of the page. */
+const AT_ONCE = 500
 
 /** The home a session left for: the pairing, and home's address and account where it named one (MP1). */
 export type LeftFor = {
@@ -64,17 +67,21 @@ export async function everyLeft(
 
 /**
  * Removes each of `leaving` that is still exactly as it was, by `id` and
- * `updatedAt`, and notes that it left for `home`, all in one transaction.
+ * `updatedAt`, and that `may` still go, and notes that it left for `home`, all
+ * in one transaction. `may` is asked in it, since it can wait behind another:
+ * as each goes, and of them all again last, where a no puts every one back.
  * Returns the ids that went.
  */
 export async function leaveUnchanged(
   db: SqlDriver,
   leaving: ReadonlyArray<Leaving>,
-  { pairing, scope }: LeftFor
+  { pairing, scope }: LeftFor,
+  may: (id: string) => boolean
 ): Promise<ReadonlyArray<string>> {
   return db.transaction(async () => {
     const left: Array<string> = []
     for (const { id, homeId, createdAt, completedAt, updatedAt } of leaving) {
+      if (!may(id)) continue
       const { changes } = await db.run(
         "DELETE FROM sessions WHERE subject_id = ? AND id = ? AND updated_at = ?",
         [DEVICE_SUBJECT, id, updatedAt]
@@ -95,9 +102,15 @@ export async function leaveUnchanged(
          )`,
         [LEFT_KEPT]
       )
+    if (!left.every(may)) throw new Error("one may no longer leave")
     return left
   })
 }
+
+/** Whether `id` is one that left. */
+export const hasLeft = async (db: SqlDriver, id: string): Promise<boolean> =>
+  (await one(db, "SELECT id FROM device_session_left WHERE id = ?", [id])) !==
+  null
 
 /** Forgets that `id` left, its person having let it go by hand; false where it hadn't. */
 export async function forgetLeft(db: SqlDriver, id: string): Promise<boolean> {
@@ -140,14 +153,31 @@ export async function heardLeft(
   homeIdOf: (one: LeftSession) => string | null,
   home: LeftFor
 ): Promise<boolean> {
-  const moved = movedBy(await everyLeft(db), homeIdOf, home)
+  const left = await everyLeft(db)
+  const moved = movedBy(left, homeIdOf, home)
   if (moved.length === 0) return false
+  const homeIds = new Map(left.map(({ id, homeId }) => [id, homeId]))
   await db.transaction(async () => {
-    for (const { id, homeId, pairing, scope, listed } of moved)
-      await db.run(
-        "UPDATE device_session_left SET home_id = ?, pairing = ?, scope = ?, listed = ? WHERE id = ?",
-        [homeId, pairing, scope, listed ? 1 : 0, id]
+    // Paired anew, every one of them moves alike: many to a statement.
+    for (const listed of [true, false]) {
+      const ids = moved.flatMap((row) =>
+        row.listed === listed ? [row.id] : []
       )
+      for (let i = 0; i < ids.length; i += AT_ONCE) {
+        const some = ids.slice(i, i + AT_ONCE)
+        await db.run(
+          `UPDATE device_session_left SET pairing = ?, scope = ?, listed = ?
+           WHERE id IN (${some.map(() => "?").join(", ")})`,
+          [home.pairing, home.scope, listed ? 1 : 0, ...some]
+        )
+      }
+    }
+    for (const { id, homeId } of moved)
+      if (homeIds.get(id) !== homeId)
+        await db.run(
+          "UPDATE device_session_left SET home_id = ? WHERE id = ?",
+          [homeId, id]
+        )
   })
   return true
 }
