@@ -26,12 +26,12 @@
  *   as the export is made) × which phone noted it × the id it names its
  *   session by × home answering, failing, away or held away, or none paired.
  * - Tolerance: of what home holds, the stops, answers and reflections written
- *   first, past what this phone's copies have room for (`COPIES`) or home
- *   gives (its newest 1,000 reflections), aren't in it, nor is a note under an
- *   id neither it nor this phone names the session by; the file says so. A
- *   session's quick answers are the set NRB1 shows. Of counts two phones sent
- *   it has this phone's, else the last to reach home. What its person let go
- *   on this phone isn't in it.
+ *   first, past what this phone's copies have room for (`COPIES`) or home gives
+ *   (its newest 1,000 reflections), aren't in it, nor is a note under an id
+ *   neither it nor this phone names the session by; the file says so. A
+ *   session's quick answers are the set NRB1 shows. Of a session's counts it has
+ *   this phone's, the last counted where it has them under two ids, else the
+ *   last to reach home. What its person let go on this phone isn't in it.
  * - Proof: `index.test.ts`, and `lib/home-link/__tests__/session-notes-shown.test.tsx`
  *   through the app's own wiring.
  *

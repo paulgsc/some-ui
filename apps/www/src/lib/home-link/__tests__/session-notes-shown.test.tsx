@@ -12,6 +12,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { shareAgentExport } from "@/lib/agent-export"
+import { fillStorage } from "@/lib/held-list/__tests__/storage-quota"
 import type * as HomeLinkIndex from "@/lib/home-link"
 import type { HomeLink } from "@/lib/home-link"
 import type * as CopyKeys from "@/lib/home-link/copy-keys"
@@ -330,6 +331,33 @@ describe("the study-context export (SEX1, #4465)", () => {
       ],
     })
     expect(JSON.stringify(said)).not.toContain('"difficulty":"right"')
+  })
+
+  it("has one set of answers a session on a phone too full to keep home's id beside them", async () => {
+    listed.ids = ["ours"]
+    const receipt = { ours: [{ remoteId: "s1", complete: true }] }
+    localStorage.setItem(RECEIPT_KEY, JSON.stringify(receipt))
+    // Home's is shown already as this phone's own is given.
+    await exported()
+    reflections.answer("ours", "difficulty", "too-easy", null)
+    fillStorage()
+    const said = JSON.stringify(await exported())
+    vi.restoreAllMocks()
+    expect(said.match(/"kind":"answers"/g)).toHaveLength(1)
+    expect(said).toContain('"difficulty":"too-easy"')
+  })
+
+  it("has the count this phone counted last, of a session it counted under two ids", async () => {
+    listed.ids = ["ours"]
+    const receipt = { ours: [{ remoteId: "s1", complete: true }] }
+    localStorage.setItem(RECEIPT_KEY, JSON.stringify(receipt))
+    storeEffect({ kind: "count", sessionId: "s1", path: "opens" })
+    storeEffect({ kind: "count", sessionId: "ours", path: "opens" })
+    storeEffect({ kind: "count", sessionId: "ours", path: "opens" })
+    expect(await exported()).toMatchObject({
+      sessions: [{ id: "ours", paths: { opens: 2 } }],
+      pathsWithoutSession: [],
+    })
   })
 
   it("asks home though the link holds its own asks after a silence, since the person asked", async () => {
