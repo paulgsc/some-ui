@@ -35,7 +35,19 @@ const home = vi.hoisted(
     asking: (() => void) | null
     /** The link holds its own asks after home didn't answer (AW1). */
     isHeld: boolean
-  } => ({ notes: {}, status: 200, written: [], asking: null, isHeld: false })
+    /** Where its notes stand in the order written: later each test, past what the one copy has read. */
+    at: number
+    /** Whether the app is in front. */
+    isInFront: boolean
+  } => ({
+    notes: {},
+    status: 200,
+    written: [],
+    asking: null,
+    isHeld: false,
+    at: 0,
+    isInFront: true,
+  })
 )
 const shared = vi.hoisted((): { context: string } => ({ context: "{}" }))
 /** The sessions this phone lists. */
@@ -98,12 +110,12 @@ vi.mock("@/lib/home-link/logs-read", async (actual) => ({
     }
     const body = home.notes[kind]
     const entries =
-      body === undefined || after >= 1
+      body === undefined || after >= home.at
         ? []
         : [
             {
               key: "k",
-              revision: 1,
+              revision: home.at,
               body,
               writtenAt: "2026-12-20T09:00:00.000Z",
             },
@@ -114,7 +126,7 @@ vi.mock("@/lib/home-link/logs-read", async (actual) => ({
         status: home.status,
         body: JSON.stringify({
           entries,
-          next: entries.length === 0 ? after : 1,
+          next: entries.length === 0 ? after : home.at,
           more: false,
         }),
       },
@@ -127,7 +139,7 @@ vi.mock("@/lib/home-link/phone-copy", async (): Promise<unknown> => {
     phoneCopy: (kind: keyof typeof CopyKeys.COPIES): unknown => ({
       key: COPIES[kind].key,
       storage: (): Storage => localStorage,
-      inFront: (): boolean => true,
+      inFront: (): boolean => home.isInFront,
       pairing: (): Pairing => ({ kind: "paired", id: "p1" }),
       watchPairing: (): (() => void) => () => undefined,
     }),
@@ -140,9 +152,11 @@ vi.mock("@/components/reflection/device-reflection-voice", () => ({
 let unwatch = (): void => undefined
 beforeEach(() => {
   localStorage.clear()
+  home.at += 1
   home.status = 200
   home.written = []
   home.isHeld = false
+  home.isInFront = true
   listed.ids = ["s1"]
   const { stoppedAt: _now, ...stop } = stopRecord(0, {
     sessionId: "s1",
@@ -260,6 +274,48 @@ describe("the study-context export (SEX1, #4465)", () => {
     })
   })
 
+  it("says home gave none of it where the app went to the background as it was made, though it was read before", async () => {
+    home.notes.paths = { sessionId: "s1", ...COUNTS }
+    expect(await exported()).toMatchObject({ isShort: false, fromHome: GAVE })
+    home.written = [written("newer", "s1")]
+    home.isInFront = false
+    const said = await exported()
+    expect(said).toMatchObject({
+      isShort: true,
+      fromHome: { reflections: false, stopsAndAnswers: false, counts: false },
+      // As last read.
+      stops: [{ sessionId: "s1", reason: "call" }],
+    })
+    expect(JSON.stringify(said)).not.toContain('"text":"newer"')
+  })
+
+  it("has each once that is both here and at home", async () => {
+    const mine = stopRecord(0, { sessionId: "s1", outcome: "done" })
+    seedStop(mine)
+    reflections.keep(written("both", "s1"))
+    reflections.answer("s1", "difficulty", "too-easy", null)
+    storeEffect({ kind: "count", sessionId: "s1", path: "opens" })
+    const [answers] = reflections
+      .answerSets()
+      .given.map(({ body, ...set }) => ({
+        ...set,
+        answers: body.kind === "answers" ? body.answers : {},
+      }))
+    home.notes = {
+      stop: { ...mine },
+      answers: { ...answers },
+      paths: { sessionId: "s1", ...COUNTS },
+    }
+    home.written = [written("both", "s1")]
+    const said = await exported()
+    const times = (part: string): number =>
+      JSON.stringify(said).split(part).length - 1
+    expect(times(`"stoppedAt":"${mine.stoppedAt}"`)).toBe(1)
+    expect(times('"text":"both"')).toBe(1)
+    expect(times('"kind":"answers"')).toBe(1)
+    expect(said).toMatchObject({ sessions: [{ paths: { opens: 1 } }] })
+  })
+
   it("has nothing of home's on a session this phone doesn't list, but its own (C3016)", async () => {
     home.notes.paths = { sessionId: "s1", ...COUNTS }
     home.written = [written("w", "s1")]
@@ -355,6 +411,16 @@ describe("the study-context export (SEX1, #4465)", () => {
     reflections.answer("ours", "difficulty", "too-easy", null)
     expect(reflections.answer("ours", "difficulty", null, null)).toBe("kept")
     expect(JSON.stringify(await exported())).not.toContain('"kind":"answers"')
+  })
+
+  it("has one set of a session it lists by both its ids", async () => {
+    listed.ids = ["ours", "s1"]
+    const receipt = { ours: [{ remoteId: "s1", complete: true }] }
+    localStorage.setItem(RECEIPT_KEY, JSON.stringify(receipt))
+    reflections.answer("ours", "difficulty", "too-easy", null)
+    const said = JSON.stringify(await exported())
+    expect(said.match(/"kind":"answers"/g)).toHaveLength(1)
+    expect(said).toContain('"difficulty":"too-easy"')
   })
 
   it("has the count this phone counted last, of a session it counted under two ids", async () => {

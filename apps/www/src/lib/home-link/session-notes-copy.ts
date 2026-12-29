@@ -290,10 +290,7 @@ export const wireStopsHome = (): void => {
 }
 
 /** Reads the stops and answers now; whether home gave all it has. */
-export const readNotesNow = async (): Promise<boolean> => {
-  await copy.refresh()
-  return copy.ended()?.kind === "read"
-}
+export const readNotesNow = (): Promise<boolean> => copy.readNow()
 
 /**
  * Each session's counts as home holds them, asked for as the export is made

@@ -22,9 +22,10 @@
  *   of a session the export lists that this phone or its paired home holds is
  *   in it once, under that session, or the export and the screen say home
  *   didn't give all it has (`fromHome`).
- * - Family: what it is × where it is (this phone, home alone, both, leaving
- *   as the export is made) × which phone noted it × the id it names its
- *   session by × home answering, failing, away or held away, or none paired.
+ * - Family: what it is × where it is (this phone, home alone, both, leaving as
+ *   the export is made) × which phone noted it × the id it names its session by
+ *   × home answering, failing, away or held away, or none paired × the app in
+ *   front or gone to the background as the export is made.
  * - Tolerance: of what home holds, the stops, answers and reflections written
  *   first, past what this phone's copies have room for (`COPIES`) or home gives
  *   (its newest 1,000 reflections), aren't in it, nor is a note under an id
