@@ -6,17 +6,19 @@
  * go by the voice lane (`./voice`). The lane has no wing mark: Settings'
  * readout says where the picks are kept.
  */
-import { useSyncExternalStore } from "react"
+import { useEffect, useSyncExternalStore } from "react"
 import type { HomeExchanged } from "@some-ui/core-utils"
 import { inSteps } from "@some-ui/core-utils"
 
 import { phoneQuickfireStore } from "@/lib/quickfire"
 import { exchangeSets, sendPicks } from "@/lib/quickfire/home"
 import { pickId } from "@/lib/quickfire/store"
+import { QUICKFIRE_WORDS } from "@/lib/quickfire/words"
 
 import { usePairing } from "./index"
 import { untakenTold } from "./keyed-send"
 import type { Lane, LaneCounts } from "./lanes"
+import { nudgeLane, useLaneRun } from "./lanes"
 import type { Pairing } from "./model"
 import { quickfireAtHome } from "./quickfire-copy"
 
@@ -91,4 +93,18 @@ export const quickfireLane: Lane = {
       pulled: true,
     }
   },
+}
+
+/**
+ * Why no set is open on this phone, for a screen that would show one; null
+ * while one is (`isEmpty` false). A screen that opens with none, or whose
+ * last one closes, asks home, since the lane has no moment of its own then.
+ */
+export function useNoCards(isEmpty: boolean): string | null {
+  const pairing = usePairing().kind
+  const { last } = useLaneRun(quickfireLane)
+  useEffect(() => {
+    if (isEmpty) nudgeLane(quickfireLane)
+  }, [isEmpty])
+  return isEmpty ? QUICKFIRE_WORDS.none(pairing, last) : null
 }

@@ -25,7 +25,7 @@ import { Check, SquareTerminal, Zap } from "lucide-react"
 
 import { useMinuteClock } from "@/lib/clock"
 import { headStart } from "@/lib/head-start"
-import { usePairing } from "@/lib/home-link"
+import { useNoCards } from "@/lib/home-link/quickfire"
 import { isOfferedActivityId } from "@/lib/playable"
 import { HOME_OFFERS, studyCardOffers } from "@/lib/practice-home"
 import { matchQueryOutcome } from "@/lib/query-outcome"
@@ -360,12 +360,12 @@ const RustRoundsCard = ({ visit }: { visit: Visit }): JSX.Element => {
  * builds drop it.
  */
 const QuickfireCard = ({ visit }: { visit: Visit }): JSX.Element => {
-  const pairing = usePairing()
   const store = phoneQuickfireStore()
   const hasCards = useSyncExternalStore(
     store.subscribe,
     () => openSets(store.sets(), Date.now()).length > 0
   )
+  const noCards = useNoCards(!hasCards)
   // Empty, it offers nothing to do, so it isn't counted as offered, tapped or not.
   useShelf(visit, "quickfire", hasCards ? QUICKFIRE : NOTHING)
   return (
@@ -382,9 +382,7 @@ const QuickfireCard = ({ visit }: { visit: Visit }): JSX.Element => {
         <CardLinkBody className="gap-0">
           <span className="font-bold">{QUICKFIRE_WORDS.title}</span>
           <span className="text-muted-foreground text-sm">
-            {hasCards
-              ? QUICKFIRE_WORDS.line
-              : QUICKFIRE_WORDS.none(pairing.kind)}
+            {noCards ?? QUICKFIRE_WORDS.line}
           </span>
         </CardLinkBody>
       </Link>

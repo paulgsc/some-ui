@@ -6,9 +6,10 @@
   "paths": [
     "some-ui:apps/www/src/routes/_dashboard/_apk/practice/index.tsx",
     "some-ui:apps/www/src/lib/quickfire/words.ts",
-    "some-ui:apps/www/src/components/quickfire/index.tsx"
+    "some-ui:apps/www/src/components/quickfire/index.tsx",
+    "some-ui:apps/www/src/lib/home-link/quickfire.ts"
   ],
-  "chose": "Quickfire's card is on Practice Home always. While the phone holds no set open now, it and the page it opens say this week's cards aren't on this phone and that they come from home, and say so when the phone isn't paired with home. They never say cards will come, since a paired phone may be away from home, or signed out by it. An empty card isn't counted as offered. The rest of C3030 stands.",
+  "chose": "Quickfire's card is on Practice Home always. While the phone holds no set open now, it and the page it opens say this week's cards aren't on this phone, and why: the phone isn't paired with home, home no longer knows it, or how its last ask of home ended and when. Opening either with no cards asks home, since nothing else asks between the app's own moments. They never say cards will come. An empty card isn't counted as offered. The rest of C3030 stands.",
   "options": [
     "show the card always and say why it is empty (chosen)",
     "keep it hidden until a set is here, as C3030 chose; rejected: the owner installed the build, saw nothing, and couldn't tell a missing feature from an empty week",
