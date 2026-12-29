@@ -453,6 +453,24 @@ describe("two phones on one home", () => {
     expect(pickedOf(picks, REACT.id, "q1")).toBe("B")
   })
 
+  it("read every set, though the other changed one card between hundreds of reads", async () => {
+    const home = homeWith(REACT, TYPESCRIPT)
+    const phone = phoneOn(home)
+    await phone.run()
+    for (let n = 0; n < 600; n += 1) {
+      const at = new Date(NOW + n * 1000).toISOString()
+      const choice = n % 2 === 0 ? "A" : "B"
+      home.picks.push({ set: REACT.id, card: "q1", choice, at })
+      await phone.read()
+    }
+    const before = new Date(NOW - 900_000).toISOString()
+    home.picks.push({ set: SET, card: "q1", choice: "C", at: before })
+    await phone.read()
+    expect(phone.picked()).toBe("C")
+    const { picks } = phone.quickfire.getSnapshot()
+    expect(pickedOf(picks, REACT.id, "q1")).toBe("B")
+  })
+
   it("read every set, though this phone changed one card hundreds of times", async () => {
     const home = homeWith(REACT, TYPESCRIPT)
     const phone = phoneOn(home)

@@ -1,21 +1,20 @@
 /**
  * Home's copy of the picks made in Quickfire (QF2, #4471; `./kinds`'
- * `quickfirePicks`, over `./home-copy`): the newest picks home holds on each
- * card of the weeks open now, this phone's and another's, so a card picked on one
+ * `quickfirePicks`, over `./home-copy`): the pick that stands on each card
+ * of the weeks open now, this phone's and another's, so a card picked on one
  * phone is picked on the other. Read a set at a time
  * (`GET /quickfire-sets/:id/record`) as Quickfire opens and as
  * the app comes back to the front, and kept, so the picks stand away from
  * home. One this phone sent joins it as it leaves (`./quickfire`).
  */
 import type { QuickfirePick } from "@some-ui/interview-week"
-import { QuickfirePickSchema } from "@some-ui/interview-week"
+import { QuickfirePickSchema, reasonRef } from "@some-ui/interview-week"
 import { z } from "zod"
 
 import { phoneQuickfireStore } from "@/lib/quickfire"
-import { PICKS_A_CARD, readRecord } from "@/lib/quickfire/home"
+import { readRecord } from "@/lib/quickfire/home"
 import type { PicksAtHome } from "@/lib/quickfire/runtime"
 import { openSets } from "@/lib/quickfire/runtime"
-import { pickId } from "@/lib/quickfire/store"
 
 import { COPIES } from "./copy-keys"
 import { askHeard } from "./heard"
@@ -34,7 +33,14 @@ const ANSWER = z.unknown().transform((body, ctx): ReadonlyArray<Held> => {
   return picks.map(heldPick)
 })
 
-const heldPick = (pick: QuickfirePick): Held => ({ ...pick, id: pickId(pick) })
+/** One record a card: a later pick on it takes the place of the one before. */
+const heldPick = (pick: QuickfirePick): Held => ({
+  ...pick,
+  id: reasonRef(pick.set, pick.card),
+})
+
+const madeAt = ({ at }: Held): number =>
+  typeof at === "string" ? Date.parse(at) || 0 : 0
 
 const KeptSchema = QuickfirePickSchema.extend({ id: z.string() }).transform(
   ({ id: _id, ...pick }): QuickfirePick => pick
@@ -67,7 +73,8 @@ export function quickfireCopy({
     // One sent is let go of here only once it is in the copy.
     own: () => new Set(),
     takes: () => true,
-    order: ({ at }) => (typeof at === "string" ? Date.parse(at) || 0 : 0),
+    grows: (held, got) => madeAt(got) > madeAt(held),
+    order: madeAt,
     maxBytes: COPIES.quickfirePicks.bytes,
   })
   let last: {
@@ -90,14 +97,7 @@ export function quickfireCopy({
     held,
     subscribe: copy.subscribe,
     watch: () => whileOpen(copy.refresh),
-    adopt: (pick): void => {
-      copy.adopt([heldPick(pick)])
-      const older = held()
-        .filter(({ set, card }) => set === pick.set && card === pick.card)
-        .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-        .slice(0, -PICKS_A_CARD)
-      if (older.length > 0) copy.sweep(new Set(older.map(pickId)))
-    },
+    adopt: (pick) => copy.adopt([heldPick(pick)]),
     refresh: copy.refresh,
   }
 }

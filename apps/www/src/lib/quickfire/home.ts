@@ -10,8 +10,8 @@
  * - **The picks** (`sendPicks`): one `PUT` each, in the order made, known by
  *   its card and its instant, so a second send is the same pick. One leaves
  *   this phone on home's answer that it holds it (LOA1).
- * - **A set's record** (`readRecord`): the newest picks home holds on each of
- *   its cards, this phone's and another's.
+ * - **A set's record** (`readRecord`): the pick that stands on each of its
+ *   cards, whichever phone made it.
  *
  * Nothing here says whether a pick was right: home doesn't know.
  */
@@ -58,15 +58,9 @@ const RecordSchema = z.object({
 })
 
 /**
- * How many of a card's picks the phone's copy of home's keeps, the newest: the
- * screen shows the last, and a few before it cost little.
- * Bounded, as home's record is read and as this phone's own join it, so a card
- * picked over and over never leaves the copy without room for another set,
- * which would end the read there (`lib/home-link/home-copy`).
+ * The pick that stands on each card of a set's record, the last made; null
+ * for an answer this build can't read.
  */
-export const PICKS_A_CARD = 4
-
-/** The newest picks a set's record holds, card by card; null for an answer this build can't read. */
 export function readRecord(
   answer: unknown
 ): ReadonlyArray<QuickfirePick> | null {
@@ -75,7 +69,7 @@ export function readRecord(
   const { set, cards } = read.data
   return cards.flatMap(({ card, picks }) =>
     // Home gives a card's picks in the order they were made.
-    picks.slice(-PICKS_A_CARD).flatMap(({ choice, at }) => {
+    picks.slice(-1).flatMap(({ choice, at }) => {
       const pick = QuickfirePickSchema.safeParse({ set, card, choice, at })
       return pick.success ? [pick.data] : []
     })

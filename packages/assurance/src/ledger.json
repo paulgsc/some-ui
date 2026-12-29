@@ -6078,8 +6078,8 @@
     {
       "store": "phone:quickfire-home-picks",
       "class": "cache",
-      "growth": "bounded: the newest four picks home holds on each card of the Quickfire sets open now, this phone's and another's (#4471; lib/home-link/quickfire-copy over lib/home-link/home-copy, localStorage some-ui:quickfire.home-picks), read from GET /quickfire-sets/:id/record; at most 64 KiB of JSON (`COPIES.quickfirePicks`), over 400 picks.",
-      "horizon": "past 64 KiB the oldest go from the copy; gone whole when anything else the phone keeps has no other room, and read again at the next open; home keeps every one",
+      "growth": "bounded: the pick that stands at home on each card of the Quickfire sets open now, whichever phone made it (#4471; lib/home-link/quickfire-copy over lib/home-link/home-copy, localStorage some-ui:quickfire.home-picks), read from GET /quickfire-sets/:id/record; one a card, a later one in place of the one before; at most 32 KiB of JSON (`COPIES.quickfirePicks`), over 200 cards.",
+      "horizon": "past 32 KiB the oldest go from the copy; gone whole when anything else the phone keeps has no other room, and read again at the next open; home keeps every one",
       "family": "what-is-kept"
     },
     {

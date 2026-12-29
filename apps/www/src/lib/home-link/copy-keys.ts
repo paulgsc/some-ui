@@ -86,9 +86,8 @@ export const COPIES = {
   },
   quickfirePicks: {
     key: "some-ui:quickfire.home-picks",
-    // Over four hundred picks: the newest four of each card open in a week
-    // (`PICKS_A_CARD`), 60 cards at most, with room to spare.
-    bytes: 64 * 1024,
+    // Over two hundred cards, one pick each: a week is at most 60.
+    bytes: 32 * 1024,
     holds: "newest",
   },
 } as const satisfies Readonly<Record<string, PhoneCopy>>
