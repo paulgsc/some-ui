@@ -139,6 +139,7 @@ const AssetBlock = ({
     queryKey: ["feeds", feed, "asset", asset, episode.key, listed?.state],
     queryFn: ({ signal }) =>
       episodeAsset(feed, episode.key, asset, () => !signal.aborted),
+    networkMode: "online",
     refetchOnMount: "always",
     // The block holds still while the file is read again (HS1).
     placeholderData: keepPreviousData,
@@ -209,6 +210,7 @@ export const EpisodeFiles = ({
   useQuery({
     queryKey: ["feeds", feed, "under-way", episode.key],
     queryFn: () => readListAgain(feed),
+    networkMode: "online",
     initialData: null,
     staleTime: "static",
     refetchInterval: againWhileUnderWay(

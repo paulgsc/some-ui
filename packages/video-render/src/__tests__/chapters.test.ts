@@ -10,9 +10,11 @@ import {
   chapterLines,
   chaptersFound,
   chaptersOf,
+  descriptionText,
   FEWEST_CHAPTERS,
   OPENING,
 } from "@video-render/chapters"
+import { CutListSchema, DESCRIPTION_MOST_BYTES } from "@video-render/cut-list"
 import { NOV_6_WEEK, PINNED_LIMIT_MS, readPinned } from "@video-render/pinned"
 import { heldMs } from "@video-render/stills"
 import type { ShotTime } from "@video-render/timing"
@@ -257,5 +259,28 @@ describe("a week split into parts (#3032)", () => {
         FEWEST_CHAPTERS
       )
     }
+  })
+})
+
+describe("an upload's description", () => {
+  it("is its chapters, then what its cut list adds", () => {
+    const lines = "0:00 Opening\n0:20 Rust\n"
+    expect(descriptionText(lines)).toBe(lines)
+    expect(descriptionText(lines, "Also asked.")).toBe(
+      `${lines}\nAlso asked.\n`
+    )
+    expect(descriptionText("", "Also asked.")).toBe("Also asked.\n")
+    expect(descriptionText("")).toBe("")
+  })
+})
+
+describe("a cut list's own description", () => {
+  it("keeps to what YouTube takes", () => {
+    const { description } = CutListSchema.shape
+    expect(description.safeParse("Rust: Vec‹T›").success).toBe(true)
+    expect(description.safeParse("Rust: Vec<T>").success).toBe(false)
+    const long = "é".repeat(DESCRIPTION_MOST_BYTES / 2)
+    expect(description.safeParse(long).success).toBe(true)
+    expect(description.safeParse(`${long}.`).success).toBe(false)
   })
 })

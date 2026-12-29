@@ -157,6 +157,8 @@ const SAID_IN_LINK = [
   "reflections-copy",
   // The one-tap answers, with what is noted around a session (C2928).
   "session-notes",
+  // Those of every phone, read back (NRB1).
+  "session-notes-copy",
   "takes-read",
   "voice",
   "voice-audio",
@@ -172,6 +174,8 @@ const SAID_IN_LINK = [
 const SAID_KEPT_IN = [
   // Reads LeetType's sessions among the logs, whose answers are played, not said.
   "lib/home-link/leetype-copy",
+  // Has the copies read again for the export, and hands on counts alone.
+  "lib/home-link/notes-for-export",
   // Follows the stores, and reads which of the shelf is on this phone.
   "lib/home-link/practice-reads",
   // Which records home refused, by kind and key.
@@ -196,7 +200,8 @@ const SAID_READERS = [
   "components/device-home-glyph.tsx",
   "components/refused-notice.tsx",
   "components/settings/device-kept-on-home.tsx",
-  // The study-context export: home's audio of a recording that left the phone.
+  // The study-context export: home's audio of a recording that left the phone,
+  // and its notes of the sessions (C3016).
   "lib/agent-export/index.ts",
   "lib/clock/day-hearing-home.ts",
   "lib/clock/home-records.ts",
@@ -1230,7 +1235,8 @@ describe("LA24: a reflection goes past home only in the ways listed", () => {
       sendCalls(LOGS, read(LOGS)).filter(([method]) => method !== '"GET"')
     ).toEqual([])
     // The answers' own reader is called in the link by one module (a value
-    // passed on another way is LA24's to review), whose one path is
+    // passed on another way is LA24's to review; `LOGS` alone reads them back,
+    // NRB1), whose one path is
     // `/session-notes` (paulgsc/server docs/identity.md, invariant 43).
     const NOTES = "lib/home-link/session-notes.ts"
     const link = sourceFiles().filter(
@@ -1243,8 +1249,10 @@ describe("LA24: a reflection goes past home only in the ways listed", () => {
           f !== "lib/home-link/kinds.ts" &&
           /["`]\/session-notes\b/.test(read(f))
       )
-    ).toEqual([NOTES])
+    ).toEqual([LOGS, NOTES])
     expect(read(NOTES).match(/["`]\/[a-z][^"`$]*/g)).toEqual([
+      // What stands there, read before a set is sent (NRB1).
+      "`/session-notes/answers?after=",
       "`/session-notes/",
     ])
   })

@@ -6,7 +6,14 @@ import { chromium } from "@playwright/test"
 import type { Browser, Route } from "@playwright/test"
 import { fail } from "@some-ui/video-render/node"
 
-export { fail, here, runCommand } from "@some-ui/video-render/node"
+export {
+  commandProgress,
+  fail,
+  here,
+  QUIET_OPTION,
+  runCommand,
+  sayingWhere,
+} from "@some-ui/video-render/node"
 
 /** `text` read as JSON, or refused, naming the file it came from. */
 export function jsonOr(text: string, path: string): unknown {

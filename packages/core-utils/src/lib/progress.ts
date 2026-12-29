@@ -56,9 +56,12 @@ export type ProgressEvent =
 export type ProgressAt = {
   readonly label: string
   readonly step: ProgressStep | null
-  /** Since the work began, and since its step began. */
+  /** What the step is on inside itself: a scene of the run under way. */
+  readonly part?: ProgressStep | null
+  /** Since the work began, since its step began, and since that part did. */
   readonly elapsedMs: number
   readonly stepMs: number
+  readonly partMs?: number
 }
 
 function stepName(step: ProgressStep | null): string {
@@ -73,7 +76,8 @@ function stepName(step: ProgressStep | null): string {
 /** One status line, in the person's terms. */
 export function progressLine(at: ProgressAt, event: ProgressEvent): string {
   const head = `[${at.label}]`
-  const name = stepName(at.step)
+  const part = at.part ?? null
+  const name = [at.step, part].map(stepName).filter(Boolean).join(", ")
   const elapsed = `${clockTime(at.elapsedMs)} so far`
   const expected = at.step?.expectedMs
   const left =
@@ -91,9 +95,9 @@ export function progressLine(at: ProgressAt, event: ProgressEvent): string {
     case "working": {
       return parts(
         name === "" ? "" : `${name}:`,
-        at.step === null
+        name === ""
           ? `still working, ${elapsed}`
-          : `still working, ${clockTime(at.stepMs)} on this step, ${elapsed}`,
+          : `still working, ${clockTime(part === null ? at.stepMs : (at.partMs ?? 0))} on this step, ${elapsed}`,
         left && `· ${left}`
       )
     }
@@ -117,10 +121,25 @@ export type ProgressClock = {
 
 export type Progress = {
   readonly step: (step: ProgressStep) => void
+  /**
+   * What the step under way is on now, said beside it, so work called from
+   * inside a step names its own (a render's scenes, in run 2 of 2) and the
+   * step keeps its count and its time left. The next step clears it.
+   */
+  readonly part: (part: ProgressStep) => void
   readonly waiting: (why: string) => void
   readonly finish: () => void
   /** Stops the clock with no line: the work ended some other way. */
   readonly stop: () => void
+}
+
+/** Says nothing: for work asked to be quiet, or that isn't a command's own. */
+export const SILENT_PROGRESS: Progress = {
+  step: () => undefined,
+  part: () => undefined,
+  waiting: () => undefined,
+  finish: () => undefined,
+  stop: () => undefined,
 }
 
 /**
@@ -197,13 +216,22 @@ export function startProgress(
   const startedAt = clock.now()
   let step: ProgressStep | null = null
   let stepAt = startedAt
+  let part: ProgressStep | null = null
+  let partAt = startedAt
   let cancel: () => void = () => undefined
   let done = false
   const say = (event: ProgressEvent): void => {
     const now = clock.now()
     write(
       progressLine(
-        { label, step, elapsedMs: now - startedAt, stepMs: now - stepAt },
+        {
+          label,
+          step,
+          part,
+          elapsedMs: now - startedAt,
+          stepMs: now - stepAt,
+          partMs: now - partAt,
+        },
         event
       )
     )
@@ -216,6 +244,12 @@ export function startProgress(
     step: (next): void => {
       step = next
       stepAt = clock.now()
+      part = null
+      say({ kind: "step" })
+    },
+    part: (next): void => {
+      part = next
+      partAt = clock.now()
       say({ kind: "step" })
     },
     waiting: (why): void => {

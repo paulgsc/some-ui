@@ -436,6 +436,9 @@ export const ShotSchema = z.object({
 
 const author = z.enum(["owner", "claude"])
 
+/** The most bytes a cut list's own description takes, of the 5,000 YouTube allows an upload's. */
+export const DESCRIPTION_MOST_BYTES = 4_000
+
 export const CutListSchema = z.object({
   schema: z.literal(CUT_LIST_SCHEMA),
   title: z.string().min(1),
@@ -462,6 +465,21 @@ export const CutListSchema = z.object({
         .max(3),
       date: z.iso.date(),
     })
+    .optional(),
+  /**
+   * What the upload's description says after its chapters: what the video
+   * names and has no room to show (QF4, #4473). Within YouTube's limit with
+   * the chapters beside it, and without the `<` and `>` it refuses.
+   */
+  description: z
+    .string()
+    .trim()
+    .min(1)
+    .regex(/^[^<>]*$/, "YouTube refuses < and > in a description")
+    .refine(
+      (text) => new TextEncoder().encode(text).length <= DESCRIPTION_MOST_BYTES,
+      `it is more than ${DESCRIPTION_MOST_BYTES} bytes, and the chapters need room too`
+    )
     .optional(),
   revisions: z
     .array(

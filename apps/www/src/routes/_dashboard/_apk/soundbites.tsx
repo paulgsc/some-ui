@@ -74,17 +74,33 @@ function situationFrom(
   }
 }
 
+/** Said once a copy went without what home didn't give of the sessions' notes (SEX1). */
+const LACKS_NOTES =
+  "Home didn't give all it keeps of these sessions, so some reflections, stops and quick answers may not be in this copy. If home was out of reach, share again once it's back."
+
 /**
  * Everything the phone knows about studying, out through the share sheet.
  * Held while a take is in flight, so the export cannot miss it.
  */
 const ShareWithAgent = ({ taking }: { taking: boolean }): JSX.Element => {
   const [missing, setMissing] = useState(NONE_MISSING)
-  const without = missingSaid(missing)
+  const [lacksNotes, setLacksNotes] = useState(false)
+  const without = [missingSaid(missing), lacksNotes ? LACKS_NOTES : null]
+    .filter((line) => line !== null)
+    .join(" ")
   const share = useShareIntent((_: undefined, wait) => {
     // What the last copy went without is not said of this one.
     setMissing(NONE_MISSING)
-    return shareAgentExport(phoneSoundbiteStore(), undefined, wait, setMissing)
+    setLacksNotes(false)
+    return shareAgentExport(
+      phoneSoundbiteStore(),
+      undefined,
+      wait,
+      (gone, isLacking) => {
+        setMissing(gone)
+        setLacksNotes(isLacking)
+      }
+    )
   })
   const { ask, sheet } = useConfirmSheet()
   useIntentEffect(share, (result) => {
@@ -112,6 +128,7 @@ const ShareWithAgent = ({ taking }: { taking: boolean }): JSX.Element => {
         state={share.state}
         onPress={() => {
           setMissing(NONE_MISSING)
+          setLacksNotes(false)
           share.start(undefined)
         }}
         disabled={taking}
@@ -122,7 +139,7 @@ const ShareWithAgent = ({ taking }: { taking: boolean }): JSX.Element => {
         wait={{ letGo: share.letGo, said: share.waitingSaid("Preparing...") }}
       />
       {share.said}
-      {without !== null && (
+      {without !== "" && (
         <Notice tone="warning" dismissible>
           {without}
         </Notice>
