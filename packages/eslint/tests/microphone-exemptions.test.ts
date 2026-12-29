@@ -5,9 +5,12 @@
  * the code can switch each off. Every such line is counted here by file, so
  * a new one is a change to this list too, and one that goes lowers it.
  *
- * It counts each time a file names one of the rules, whatever the comment or
- * config around it, outside the kit that owns the microphone and the
- * package that defines the rules.
+ * Three shapes count, in all this repo's code but the kit that owns the
+ * microphone and the package that defines the rules: one of the rules named,
+ * whatever the comment or config around it; `patternEmbedder(`, which lets a
+ * workspace's runtime run the take's half (MIC7b); and a lint disable that
+ * names no rule, which switches off every one. Repo guards runs this on every
+ * pull request, since most extensions' own start no Node job.
  */
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
@@ -17,8 +20,14 @@ import { expect, it } from "vitest"
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url))
 
-const RULE =
-  /one-owner\/no-(?:local-microphone|hand-written-microphone|local-take-words)\b/g
+const LET_OFF = [
+  /one-owner\/no-(?:local-microphone|hand-written-microphone|local-take-words)\b/g,
+  /\bpatternEmbedder\(/g,
+  /(?:ox|es)lint-disable(?:-next-line|-line)?[ \t]*(?:\*\/|--|$)/gm,
+]
+
+const timesIn = (text: string): number =>
+  LET_OFF.reduce((sum, shape) => sum + (text.match(shape)?.length ?? 0), 0)
 
 /**
  * Studio's Record runs a take of its own, from before the kit had one to
@@ -42,9 +51,17 @@ const SHELF_ONLY: Readonly<Record<string, number>> = {
   "apps/www/src/lib/scene-voice/runtime.test.ts": 1,
 }
 
-it("lets off no file but these, and none more often than it says", () => {
+/** Let off as designed: neither runs a take beside the kit's. */
+const OTHERWISE: Readonly<Record<string, number>> = {
+  // Generated, with every rule off, as its generator writes it.
+  "apps/www/src/routeTree.gen.ts": 1,
+  // Its runtime embeds the kit's own pattern (MIC7b).
+  "packages/ui/game-week/oxlint.config.ts": 1,
+}
+
+it("lets off these files, each as often as it says, and no other", () => {
   const found = Object.fromEntries(
-    worktreeFiles(ROOT, ["apps", "packages", "extensions"])
+    worktreeFiles(ROOT)
       .filter(
         (file) =>
           /\.(?:[cm]?[jt]sx?|jsonc?)$/.test(file) &&
@@ -52,12 +69,22 @@ it("lets off no file but these, and none more often than it says", () => {
       )
       .map(
         (file) =>
-          [
-            file,
-            readFileSync(join(ROOT, file), "utf8").match(RULE)?.length ?? 0,
-          ] as const
+          [file, timesIn(readFileSync(join(ROOT, file), "utf8"))] as const
       )
       .filter(([, times]) => times > 0)
   )
-  expect(found).toEqual({ ...STUDIO, ...SHELF_ONLY })
+  expect(found).toEqual({ ...STUDIO, ...SHELF_ONLY, ...OTHERWISE })
+})
+
+it("counts each shape that lets a file off, and no other disable", () => {
+  for (const text of [
+    "// oxlint-disable-next-line one-owner/no-local-microphone -- why",
+    '"one-owner/no-local-take-words": "off"',
+    'patternEmbedder(["src/lib/runtime.ts"])',
+    "/* eslint-disable */",
+    "// oxlint-disable-next-line -- why",
+    "x() // oxlint-disable-line\ny()",
+  ])
+    expect(timesIn(text), text).toBe(1)
+  expect(timesIn("// oxlint-disable-next-line no-console -- why")).toBe(0)
 })

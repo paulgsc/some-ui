@@ -137,12 +137,6 @@ export const OUTSIDE_READERS: ReadonlyArray<OutsideReader> = [
   ]),
   // Whose words say where a recording is (C2980).
   when("packages/eslint/tests/place-words.test.ts", [`${WWW}/`, "packages/"]),
-  // Every line that lets a file off the microphone's one owner (MIC7).
-  when("packages/eslint/tests/microphone-exemptions.test.ts", [
-    "apps/",
-    "packages/",
-    "extensions/",
-  ]),
 
   elsewhere(
     "packages/eslint/tests/extension-sign-inputs.test.ts",
@@ -153,6 +147,11 @@ export const OUTSIDE_READERS: ReadonlyArray<OutsideReader> = [
     "packages/eslint/tests/detect-changes.test.ts",
     [".github/workflows/_detect-changes.yml", "pnpm-workspace.yaml"],
     "Repo guards runs it on every pull request (CD1)."
+  ),
+  elsewhere(
+    "packages/eslint/tests/microphone-exemptions.test.ts",
+    ["apps/", "packages/", "extensions/", "scripts/"],
+    "Repo guards runs it on every pull request (MIC7)."
   ),
   elsewhere(
     "packages/eslint/tests/workflow-guards.test.ts",

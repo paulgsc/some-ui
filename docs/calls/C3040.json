@@ -8,7 +8,7 @@
     "packages/ui/soundbites/src/lib/studio/words.ts",
     "packages/eslint/tests/microphone-exemptions.test.ts"
   ],
-  "chose": "Studio's Record keeps the take it runs itself, and its six exemptions from the microphone's one owner stay, counted by file in a test's list with the three tests that put only the kit's shelf in memory. A new exemption anywhere is a change to that list, and one that goes lowers it. With that, the guard (MIC7, #2377) is done; Record moves onto the kit's take if its screens are rewritten, not before.",
+  "chose": "Studio's Record keeps the take it runs itself, and its six exemptions from the microphone's one owner stay, counted by file in a test's list with the three tests that put only the kit's shelf in memory. A new exemption anywhere, a lint disable that names no rule included, is a change to that list, and one that goes lowers it. With that, the guard (MIC7, #2377) is done; Record moves onto the kit's take if its screens are rewritten, not before.",
   "options": [
     "count the exemptions in a list that a new one has to change",
     "rewrite Studio's machine onto the take kit (#2442)",

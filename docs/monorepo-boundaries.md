@@ -310,7 +310,8 @@ in a test, and a copy of how a take ended. Each exemption is an
 a new one is a change to its list: Studio's Record, whose own take is older
 than the kit's (C3040), and three tests that put only the shelf in memory.
 Code written to get past them (`Reflect.get`, an alias of a namespace or of
-`vi`) is out of their scope. A runtime whose own machine embeds `stepTakePattern` (Game Week's) runs the pattern's effects
+`vi`) is out of their scope. A runtime whose own machine embeds
+`stepTakePattern` (Game Week's) runs the pattern's effects
 through `takeRecording` and `takePlayback`; the first is machinery elsewhere,
 so its workspace names that runtime with `patternEmbedder` (MIC7b, #2446).
 
