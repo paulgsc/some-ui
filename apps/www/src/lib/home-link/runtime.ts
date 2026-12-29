@@ -17,7 +17,9 @@
  *   SIGNIN1). Creating the runtime and `load` read only the phone's own
  *   record.
  * - **No retry.** A failed request is said once and left; the next tap, or
- *   the drain's next ask (LA15), is the next try.
+ *   the drain's next ask (LA15), is the next try. One exception: a write of
+ *   Ideas home calls late, having written nothing, goes again, twice at most
+ *   (WRO1, `./write-order`).
  * - **Home's busy is kept** (AD3): the first `429` a sync or send hears,
  *   or home's overload (`503 service_overloaded` with a `Retry-After`,
  *   `overloaded`, HERD2), leaves nothing more to send until home's
@@ -649,29 +651,32 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
       const pairing = await readPairing()
       if (pairing === null) throw new PairingGoneError()
       const send: HomeCall = (method, path, body, range) => {
-        if (stopped(side)) return Promise.reject(new SyncStoppedError())
         if (!path.startsWith("/")) {
           return Promise.reject(new Error(`not a path: ${path}`))
         }
-        // When the request went; a busy answer sends nothing and says
-        // nothing of the key.
-        let sent: number | null = null
-        return ask(
-          side,
-          pairing.base,
-          {
-            method,
-            url: `${pairing.base}${path}`,
-            token: pairing.token,
-            ...(body === undefined ? {} : { body }),
-            ...(range === undefined ? {} : { range }),
-          },
-          tapped,
-          (at) => {
-            sent = at
-          }
-        ).then((answer) => {
-          if (sent !== null) heardKey(pairing.id, answer, sent)
+        const go = async (writeOrder: number | null): Promise<HomeAnswer> => {
+          // Before its turn on the pace, which a stopped run is let go from once.
+          if (stopped(side)) throw new SyncStoppedError()
+          // When the request went; a busy answer sends nothing and says
+          // nothing of the key.
+          const went: { at: number | null } = { at: null }
+          const answer = await ask(
+            side,
+            pairing.base,
+            {
+              method,
+              url: `${pairing.base}${path}`,
+              token: pairing.token,
+              ...(body === undefined ? {} : { body }),
+              ...(range === undefined ? {} : { range }),
+              ...(writeOrder === null ? {} : { writeOrder }),
+            },
+            tapped,
+            (at) => {
+              went.at = at
+            }
+          )
+          if (went.at !== null) heardKey(pairing.id, answer, went.at)
           // Home answers a route it doesn't have in plain words ("not
           // found"); a record it doesn't hold comes as its JSON error.
           if (
@@ -681,7 +686,10 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
             for (const listener of missingListeners) listener()
           }
           return answer
-        })
+        }
+        // Its place is the one it was asked at, not its turn on the pace: a
+        // write that goes ahead of it holds the newer record (WRO1).
+        return ports.writeOrder?.inOrder(method, path, go) ?? go(null)
       }
       return run(send)
     }
