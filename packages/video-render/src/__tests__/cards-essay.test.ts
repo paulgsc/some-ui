@@ -13,6 +13,7 @@ import {
   joinedTake,
   laidTake,
   parseCardsEssay,
+  QUICKFIRE_KEY,
   PUBLISH_SINCE,
   voicedCardsCutList,
 } from "@video-render/cards-essay"
@@ -367,6 +368,28 @@ describe("a spoken essay (EXPLAIN6)", () => {
     )
     // About 10.2 minutes: past C373's ten, inside twelve (C1426).
     expect(refusal(lasting(32))).toBe("")
+
+    // A week of Quickfire's cards runs to twenty (C3048), under the routine's
+    // key and under home's, which holds when home received it.
+    const day = cut.stamp?.date ?? ""
+    const under = (key: string, n: number): string => {
+      const parsed = parseCardsEssay(key, lasting(n))
+      return parsed.ok ? "" : parsed.problems.join("\n")
+    }
+    for (const key of [
+      `quickfire-2026-w46-${day}`,
+      `quickfire-2026-w46-20261114160000123-${day}`,
+    ]) {
+      expect(under(key, 40)).toBe("")
+      expect(under(key, 80)).toContain("a spoken essay runs at most 20")
+      expect(QUICKFIRE_KEY.exec(key)?.[1]).toBe("2026-w46")
+    }
+    // Only that shape: another subject, or digits that are no such instant.
+    for (const key of [
+      `quickfire-basics-${day}`,
+      `quickfire-2026-w46-2026-${day}`,
+    ])
+      expect(under(key, 40)).toContain("a spoken essay runs at most 12")
   })
 
   it("is said in silence in version 1: a spoken line there is refused", async () => {
