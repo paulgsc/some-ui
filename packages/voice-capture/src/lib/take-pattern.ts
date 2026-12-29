@@ -72,6 +72,7 @@ import type { HomeWord, Keeps, RecordPlace } from "@some-ui/core-utils"
 import { assertNever, placeOf } from "@some-ui/core-utils"
 import type { TakeScreen } from "@some-ui/intent-kit"
 
+import { heldOrLost } from "./held-takes"
 import { onPageVisibility } from "./page"
 import type { Player, WatchPage } from "./player"
 import { audioPlayer } from "./player"
@@ -86,13 +87,7 @@ import type {
   TakeKitState,
   TakeKitView,
 } from "./take-kit"
-import {
-  holdRefused,
-  initialTakeKit,
-  stepTakeKit,
-  takeKitView,
-  TICK_MS,
-} from "./take-kit"
+import { initialTakeKit, stepTakeKit, takeKitView, TICK_MS } from "./take-kit"
 import { reportTakeEnded } from "./take-outcomes"
 
 /**
@@ -865,8 +860,7 @@ export function takePattern(
           // Once: a second answer is for nobody.
           if (answered) return
           answered = true
-          holdRefused(ports.screen, result)
-          dispatch({ type: "kept", result })
+          dispatch({ type: "kept", result: heldOrLost(ports.screen, result) })
         })
         return
       }

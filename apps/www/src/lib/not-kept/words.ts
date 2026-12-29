@@ -126,8 +126,11 @@ export const HELD_WORDS = {
   /** How long the app holds them: closing the notice lets them go too. */
   until: (held: number): string =>
     `The app holds ${held === 1 ? "it" : `the last ${String(held)}`} until you close this or the app, so you can try again.`,
-  dropped: "An older one had to go, so you'd have to say that one again.",
-  kept: "What you said is kept. You'll find it in its place the next time the app opens.",
+  dropped: (n: number): string =>
+    n === 1
+      ? "An older one had to go, so you'd have to say that one again."
+      : `${String(n)} older ones had to go, so you'd have to say those again.`,
+  kept: "What you said is kept. It shows once you close the app and open it again.",
 } as const
 
 /** What is said of the takes held for `screen`; how to make room is beside it. */
@@ -148,6 +151,6 @@ export const heldWords = (
     ...(dropped === 0
       ? []
       : held + kept > 0
-        ? [HELD_WORDS.dropped]
+        ? [HELD_WORDS.dropped(dropped)]
         : [NOT_KEPT_WORDS[`take:${screen}`]]),
   ].join(" ")

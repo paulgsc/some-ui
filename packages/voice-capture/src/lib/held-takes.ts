@@ -23,6 +23,43 @@ import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
 import type { KeepResult } from "./take-kit"
 
+/**
+ * Whether a take each screen's storage refused is held. Only where the next
+ * start puts one written late where it belongs, whatever was done since: an
+ * item is one thing for good (a question of a week, a session, a day), and
+ * nothing but another take answers it. `false` is a take still lost as it
+ * is refused (#4224):
+ *
+ * - `jobs.notes`, `topik.scene-voice`: the scout form and the next scene's
+ *   ask are one name for each in turn, so a late one would join the next;
+ * - `studio.new-idea`, `studio.idea-answers`: typed words can answer
+ *   instead, and a late take would stand in front of them;
+ * - `rust-rounds.note`, `leetype.spoken-answer`, `topik.shop`,
+ *   `topik.grammar-lens`, `studio.video-notes`: what was being answered
+ *   takes its take as it is kept, and may have gone on without one;
+ * - `soundbites`, `game-week`: stores of their own, which offer no write to
+ *   make again.
+ */
+const HOLDS: Readonly<Record<TakeScreen, boolean>> = {
+  "clock.today": true,
+  "game-week": false,
+  "interview-week": true,
+  "jobs.notes": false,
+  "leetype.spoken-answer": false,
+  "reflection.voice": true,
+  "rust-rounds.note": false,
+  "rust-rounds.week": true,
+  soundbites: false,
+  "studio.idea-answers": false,
+  "studio.idea-say-again": true,
+  "studio.new-idea": false,
+  "studio.take-library": true,
+  "studio.video-notes": false,
+  "topik.grammar-lens": false,
+  "topik.scene-voice": false,
+  "topik.shop": false,
+}
+
 /** The most takes held at once, over every screen. */
 export const HELD_TAKES_MAX = 3
 
@@ -55,6 +92,9 @@ let holdings: ReadonlyArray<{
   readonly again: Again
 }> = []
 
+/** Those let go as their notice was closed. */
+const closed = new WeakSet()
+
 const NONE: HeldTakes = {
   held: 0,
   trying: false,
@@ -79,6 +119,18 @@ export const heldTakes = {
   subscribe: listeners.add,
 }
 
+/**
+ * What a screen's runtime hears of how its take was kept: a refusal whose
+ * write can be made again is held where the screen holds takes, and is
+ * otherwise a refusal like any other, with nothing to make again.
+ */
+export function heldOrLost(screen: TakeScreen, result: KeepResult): KeepResult {
+  if (result.outcome === "kept" || result.again === undefined) return result
+  if (!HOLDS[screen]) return { outcome: result.outcome }
+  holdTake(screen, result.outcome, result.again)
+  return result
+}
+
 /** Holds a take `screen`'s storage refused, `again` being that write. */
 export function holdTake(screen: TakeScreen, why: Why, again: Again): void {
   reportFailure({
@@ -96,11 +148,14 @@ export function holdTake(screen: TakeScreen, why: Why, again: Again): void {
       dropped: (shown.get(oldest.screen)?.dropped ?? 0) + 1,
     })
   }
-  change(screen, { why })
+  // None was held: whatever a try came to was of others.
+  const isFirst = (shown.get(screen)?.held ?? 0) === 0
+  change(screen, isFirst ? { why, refusedAgain: false } : { why })
 }
 
 /** The person closed what is said of `screen`'s: those still held go. */
 export function letHeldGo(screen: TakeScreen): void {
+  for (const each of holdings) if (each.screen === screen) closed.add(each)
   holdings = holdings.filter((each) => each.screen !== screen)
   const next = new Map(shown)
   if (next.delete(screen)) {
@@ -122,7 +177,8 @@ export async function tryHeldAgain(screen: TakeScreen): Promise<void> {
     if (!holdings.includes(holding)) continue
     // Ignored: `again` says how it went, and one that throws was refused.
     const went = await holding.again().catch((): Why => "failed")
-    if (!shown.has(screen)) return
+    // Closed meanwhile: what is said now is of takes refused since.
+    if (closed.has(holding)) continue
     if (went === "kept") {
       const wasHeld = holdings.includes(holding)
       holdings = holdings.filter((each) => each !== holding)

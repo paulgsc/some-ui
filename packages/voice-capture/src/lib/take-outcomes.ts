@@ -23,7 +23,7 @@
  *   the shell's notice says it once, by what the take was, with the way to
  *   make room when there was none, and the take pattern's parts don't say it
  *   again. Otherwise its screen, still on it, does. One whose write storage
- *   refused is held in memory instead, and the app's notice says so wherever
+ *   refused is held in memory instead, on the screens that hold them (`HOLDS`), and the app's notice says so wherever
  *   the person is, its own screen included, with Try again (`./held-takes`). Every screen that records
  *   tells the kit as it goes, or moves on to another item. A card that waited
  *   on the take still shows that it has none, and what to do about it. Studio,
@@ -54,8 +54,9 @@
  *   after it, which its notice says. One a try kept shows at the next start.
  *   What was not closed is said again at the next start, unless storage
  *   refused that note too. The app closed while a take records or is being
- *   kept says nothing (C3043). A list at its cap, Game Week, Studio's own
- *   takes and the soundbites hold none. `gameBite`'s notice stays until it is closed, though a later try
+ *   kept says nothing (C3043). A list at its cap holds none, nor
+ *   does a screen `HOLDS` leaves out, or Studio's own takes: those are lost
+ *   as they are refused. `gameBite`'s notice stays until it is closed, though a later try
  *   may have kept the bite.
  */
 import type { TakeScreen } from "@some-ui/intent-kit"

@@ -24,7 +24,7 @@ import { assertNever } from "@some-ui/core-utils"
 import type { TakeScreen } from "@some-ui/intent-kit"
 import type { MicOwner } from "./owner"
 
-import { holdTake } from "./held-takes"
+import { heldOrLost } from "./held-takes"
 import type { RecordingFailure, StartRecording, Take } from "./recorder"
 import { RECORDING_FAILURE_COPY } from "./recorder"
 import type { TakeDeadlines, TakeLimits, TakeSignal } from "./take"
@@ -103,17 +103,12 @@ export type KeepResult =
       readonly outcome: Extract<VoiceNoteOutcome, "full" | "failed">
       /**
        * The write storage refused, to be made again as it was (`shelveTake`):
-       * the take is held (`./held-takes`). Absent, there is nothing to try
-       * again (a list at its cap), and the take is lost.
+       * the take is held, where its screen holds takes (`./held-takes`).
+       * Absent, there is nothing to try again (a list at its cap), and the
+       * take is lost.
        */
       readonly again?: (() => Promise<KeepResult["outcome"]>) | undefined
     }
-
-/** Holds a take whose write was refused, where it can be made again. */
-export function holdRefused(screen: TakeScreen, result: KeepResult): void {
-  if (result.outcome !== "kept" && result.again !== undefined)
-    holdTake(screen, result.outcome, result.again)
-}
 
 export type TakeKitEvent =
   | {
@@ -428,8 +423,7 @@ export function takeKit(ports: TakeKitPorts, limits: TakeLimits): TakeKit {
         ports.keep(effect.take, effect.answers, (result) => {
           if (answered) return
           answered = true
-          holdRefused(ports.screen, result)
-          dispatch({ type: "kept", result })
+          dispatch({ type: "kept", result: heldOrLost(ports.screen, result) })
         })
       } else {
         runner.run(effect)

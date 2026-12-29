@@ -306,7 +306,7 @@ describe("the shell's notice", () => {
   it("offers Try again for the takes held, with the way to make room, and says once they are kept, beside one lost (#4224)", async () => {
     const { NotKeptNotice } = await import("@/components/not-kept-notice")
     const { reportNotKept } = await import("@some-ui/intent-kit")
-    const { holdRefused } = await import("@some-ui/voice-capture")
+    const { heldOrLost } = await import("@some-ui/voice-capture")
     const { ROOM_PAGE_WORDS, RoomPagesProvider } =
       await import("@some-ui/shared")
     const { TAKES_UNREAD_KEY } = await import("@/lib/not-kept")
@@ -317,8 +317,8 @@ describe("the shell's notice", () => {
       </RoomPagesProvider>
     )
     const ends: Array<"failed" | "kept"> = ["failed", "kept", "kept"]
-    const refuse = (): void =>
-      holdRefused("jobs.notes", {
+    const refuse = (): unknown =>
+      heldOrLost("reflection.voice", {
         outcome: "full",
         again: () => Promise.resolve(ends.shift() ?? "failed"),
       })
@@ -335,9 +335,9 @@ describe("the shell's notice", () => {
     expect(said()[0]).not.toContain("say it again")
     act(refuse)
     expect(said()[0]).toContain(HELD_WORDS.until(2))
-    expect(localStorage.getItem(TAKES_UNREAD_KEY)).toContain("jobs.notes")
-    await press(ROOM_PAGE_WORDS.sendHome.label)
-    expect(open).toHaveBeenCalledExactlyOnceWith("sendHome")
+    expect(localStorage.getItem(TAKES_UNREAD_KEY)).toContain("reflection.voice")
+    await press(ROOM_PAGE_WORDS.reflections.label)
+    expect(open).toHaveBeenCalledExactlyOnceWith("reflections")
     await press(HELD_WORDS.tryAgain)
     await waitFor(() => expect(said()[0]).toContain(HELD_WORDS.still))
     expect(said()[0]).toContain(HELD_WORDS.until(1))
@@ -346,9 +346,9 @@ describe("the shell's notice", () => {
     // Kept: a later start has nothing to say of them.
     expect(localStorage.getItem(TAKES_UNREAD_KEY)).toBeNull()
     // One lost in recording is its own, never hidden behind those kept.
-    act(() => reportNotKept("take:jobs.notes", "failed"))
+    act(() => reportNotKept("take:reflection.voice", "failed"))
     expect(new Set(said())).toEqual(
-      new Set([NOT_KEPT_WORDS["take:jobs.notes"], HELD_WORDS.kept])
+      new Set([NOT_KEPT_WORDS["take:reflection.voice"], HELD_WORDS.kept])
     )
     act(() => {
       for (const button of screen.getAllByRole("button", { name: "Dismiss" }))
@@ -366,17 +366,17 @@ describe("the shell's notice", () => {
     }
     await start()
     const { reportNotKept } = await import("@some-ui/intent-kit")
-    const { holdRefused } = await import("@some-ui/voice-capture")
+    const { heldOrLost } = await import("@some-ui/voice-capture")
     act(() => {
       reportNotKept("choice")
-      holdRefused("jobs.notes", {
+      heldOrLost("reflection.voice", {
         outcome: "failed",
         again: () => Promise.resolve("failed"),
       })
     })
     await start()
     expect(screen.getByRole("status").textContent).toBe(
-      NOT_KEPT_WORDS["take:jobs.notes"]
+      NOT_KEPT_WORDS["take:reflection.voice"]
     )
     act(() => screen.getByRole("button", { name: "Dismiss" }).click())
     await start()

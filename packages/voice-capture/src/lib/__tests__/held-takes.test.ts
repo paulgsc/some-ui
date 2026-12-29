@@ -13,6 +13,7 @@ import {
   HELD_TAKES_MAX,
   heldTakes,
   holdTake,
+  heldOrLost,
   letHeldGo,
   tryHeldAgain,
 } from "@voice-capture/lib/held-takes"
@@ -28,7 +29,7 @@ import { ONE_TAKE, takePattern } from "@voice-capture/lib/take-pattern"
 import { openShelf, shelveTake } from "@voice-capture/lib/take-shelf"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const SCREEN: TakeScreen = "jobs.notes"
+const SCREEN: TakeScreen = "interview-week"
 const held = (screen: TakeScreen = SCREEN): HeldTakes | undefined =>
   heldTakes.getSnapshot().get(screen)
 
@@ -111,6 +112,44 @@ describe("what is held", () => {
     land()
     await trying
     expect(held()).toMatchObject({ held: 0, dropped: 0, kept: 1 })
+  })
+
+  it("says a try was refused of the takes held then, never of one refused since", async () => {
+    hold(SCREEN, "failed", "kept")
+    await tryHeldAgain(SCREEN)
+    expect(held()?.refusedAgain).toBe(true)
+    await tryHeldAgain(SCREEN)
+    hold(SCREEN)
+    expect(held()).toMatchObject({ held: 1, kept: 1, refusedAgain: false })
+    letHeldGo(SCREEN)
+
+    let refuse = (): void => undefined
+    holdTake(
+      SCREEN,
+      "failed",
+      () => new Promise((done) => (refuse = (): void => done("failed")))
+    )
+    const trying = tryHeldAgain(SCREEN)
+    letHeldGo(SCREEN)
+    hold(SCREEN)
+    refuse()
+    await trying
+    expect(held()).toMatchObject({
+      held: 1,
+      why: "full",
+      refusedAgain: false,
+      trying: false,
+    })
+  })
+
+  it("is nothing on a screen a late take could be put wrong on", () => {
+    const again = (): Promise<"kept"> => Promise.resolve("kept")
+    expect(heldOrLost("jobs.notes", { outcome: "full", again })).toEqual({
+      outcome: "full",
+    })
+    expect(held("jobs.notes")).toBeUndefined()
+    expect(heldOrLost(SCREEN, { outcome: "full" })).toEqual({ outcome: "full" })
+    expect(held()).toBeUndefined()
   })
 
   it("says nothing of one closed as it is written", async () => {
