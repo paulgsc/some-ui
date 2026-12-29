@@ -55,6 +55,7 @@
  * The schema holds the shape and its counts. `readWeek` adds what relates one
  * field to another: dates, ids, and each family's variants and source.
  */
+import { issueLines } from "@interview-week/lib/issues"
 import { assertNever, pacificDayEnd, weekAround } from "@some-ui/core-utils"
 import { EventIdSchema, REHEARSED_KINDS } from "@some-ui/job-desk"
 import { z } from "zod"
@@ -225,7 +226,7 @@ export const TextSchema = z
 
 const WhenSchema = z.iso.datetime({ offset: true })
 
-const IdSchema = z
+export const IdSchema = z
   .string()
   .max(SLUG_MAX, `an id is at most ${SLUG_MAX} characters`)
   .regex(
@@ -236,7 +237,7 @@ const IdSchema = z
 const RepoSchema = z.enum(["some-ui", "server"])
 
 /** The recorded call (`docs/calls/<ID>.json`, ST37) a decision question draws on. */
-const CallSourceSchema = z.strictObject({
+export const CallSourceSchema = z.strictObject({
   kind: z.literal("call"),
   id: z.string().regex(/^C\d+$/, "a call's id, like C266"),
 })
@@ -624,12 +625,7 @@ function relations(week: InterviewWeek): Array<string> {
 export function readWeek(body: unknown): WeekReading {
   const parsed = InterviewWeekSchema.safeParse(body)
   if (!parsed.success) {
-    return {
-      ok: false,
-      problems: parsed.error.issues.map(
-        (issue) => `${issue.path.join(".") || "the week"}: ${issue.message}`
-      ),
-    }
+    return { ok: false, problems: issueLines(parsed.error, "the week") }
   }
   const problems = relations(parsed.data)
   return problems.length === 0

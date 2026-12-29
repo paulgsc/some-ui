@@ -27,7 +27,52 @@ const SPEC = {
   maxBytes: 10_000,
 }
 
-const ids = (c: Copy<number>): ReadonlyArray<string> => c.held.map((r) => r.id)
+const ids = (c: Copy<unknown>): ReadonlyArray<string> => c.held.map((r) => r.id)
+
+describe("a kind that keeps only its newest whole", () => {
+  const short = {
+    ...SPEC,
+    keyOf: (r: Held): string => r.id,
+    onPage: (page: string, key: string): boolean => key.startsWith(page),
+    same: (): boolean => true,
+    shorter: {
+      whole: 2,
+      line: ({ pad: _pad, ...line }: Held): Held => line,
+    },
+  }
+  const wholeIn = (c: Copy<unknown>): ReadonlyArray<string> =>
+    c.held.filter((r) => Object.hasOwn(r, "pad")).map((r) => r.id)
+
+  it("keeps a line of each older one, whichever order they come in, and nothing moves at the same answer", () => {
+    const answer = [rec("b", 2), rec("a", 1), rec("d", 4), rec("c", 3)]
+    const once = withAnswer(EMPTY_COPY, "", answer, {}, short)
+    expect(ids(once)).toEqual(["b", "a", "d", "c"])
+    expect(wholeIn(once)).toEqual(["d", "c"])
+    expect(withAnswer(once, "", answer, {}, short)).toBe(once)
+    // A newer one makes the oldest whole one a line; one gone gives it back.
+    const newer = withAnswer(once, "", [...answer, rec("e", 5)], {}, short)
+    expect(wholeIn(newer)).toEqual(["d", "e"])
+    expect(wholeIn(withAnswer(newer, "", answer, {}, short))).toEqual([
+      "d",
+      "c",
+    ])
+  })
+
+  it("says it lacks some only while home gives more than its bytes hold", () => {
+    const answer = Array.from({ length: 9 }, (_, i) =>
+      rec(`a${String(i)}`, i, "x".repeat(50))
+    )
+    const small = { ...short, maxBytes: 200 }
+    const full = withAnswer(EMPTY_COPY, "a", answer, {}, small)
+    expect(full.held.length).toBeLessThan(answer.length)
+    expect(full.past).toBe(true)
+    expect(
+      withAnswer(full, "a", answer.slice(0, 2), {}, small).past
+    ).toBeUndefined()
+    // Another page's answer doesn't unsay it.
+    expect(withAnswer(full, "b", [], {}, small).past).toBe(true)
+  })
+})
 
 describe("withPage", () => {
   it("keeps only what this phone lacks and another phone's copy takes, once each", () => {
