@@ -42,7 +42,9 @@
  *   no recording, and tried again while no store lists it),
  *   `__tests__/home.test.ts`'s refusals (each carries its kind and note),
  *   `lib/home-link/__tests__/words.test.ts` and
- *   `components/settings/__tests__/device-kept-on-home.test.tsx`.
+ *   `components/settings/__tests__/device-kept-on-home.test.tsx`; and, of a
+ *   store not read yet, `lib/home-link/__tests__/voice-home-changed.test.tsx`
+ *   ("HP1").
  * - _Tolerance:_ a note longer than home keeps is listed with no Try
  *   again, since it would be refused again; one refused by an earlier build
  *   is said only as "a voice note"; a refusal stays listed after its note
@@ -51,7 +53,8 @@
  *   send. One in a store that hasn't said all it has (Studio or the
  *   soundbites before their stores are handed in, a Rust week point or
  *   opening line while home hasn't said it serves this build) waits to go
- *   until it has.
+ *   until it has, however long that is, and its row says it goes with the next
+ *   send meanwhile.
  *
  * **VO3 (promise): a phone too full for a copy still sends home (#3975).**
  * - _Claim:_ a note the copy pass could not copy for want of room, or as
@@ -104,7 +107,8 @@
  *   than the one last heard as it refused, once for each change heard; a
  *   refusal for any other reason is not. As with Try again, it stays refused
  *   until its store offers it, and its copy here is kept throughout. The
- *   app says once, for each note a home didn't take, that it didn't.
+ *   app says once, for each note home didn't take, that it didn't: once
+ *   put away, not again though another home refuses it (HP1).
  * - _Family:_ the refusal's kind (each of `REFUSAL_KINDS`, none) × the
  *   version that refused it (the one heard now, another, none noted) ×
  *   home's answer to the new try (held, refused again, none) × a store that
@@ -116,7 +120,7 @@
  *   with, asked as the app starts, comes back or is pulled, and again once
  *   home is back when that ask found no answer (HR1): a home changed
  *   without a new epoch is not noticed, and Try again is then the way. One
- *   whose store isn't read at that moment is tried at a later hearing. A
+ *   whose store hasn't said all it has at that moment goes once it has (VO2). A
  *   home that still can't read a note costs one send of it per change; so
  *   does one refused before any version was heard, or by a home that changed
  *   since it was last heard. One refused by a home put back to an older
@@ -172,7 +176,8 @@
  *   ("HP1"). A refusal under another pairing: `__tests__/model.test.ts`
  *   ("HP1": each kind, over each change of pairing) and
  *   `lib/home-link/__tests__/voice-held-bites.test.ts` (through the lane, with
- *   what the game week then says).
+ *   what the game week then says) and `voice-home-changed.test.tsx` there (a
+ *   store that lists the note only once home says what it serves).
  * - _Tolerance:_ a record written before HP1 noted no pairing: what it says
  *   home holds is taken as the word of the first pairing this phone is seen
  *   under after it, or, when it is first seen unpaired, kept as no
@@ -610,8 +615,6 @@ function offeredAnew(state: VoiceHomeState): VoiceHomeState {
       .map((each) =>
         goes(each) ? { ...each, retrying: true, to: pairing } : each
       ),
-    // What was put away was the other home's: this one's is news.
-    told: state.told.filter((id) => !going.has(id)),
   }
 }
 
