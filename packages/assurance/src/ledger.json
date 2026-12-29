@@ -6065,8 +6065,8 @@
     {
       "store": "phone:quickfire-takes",
       "class": "record",
-      "growth": "bounded: QUICKFIRE_TAKES_MAX = 60 spoken reasons, each <= 60 s: 60 x 60 x 4,000 = 14,400,000 B of audio home doesn't hold; past 60, a new one makes room with the oldest row home holds, and is refused while home holds none (`some-ui:quickfire.takes`, `some-ui.quickfire-takes`).",
-      "horizon": "a take's audio leaves once home holds it, its row staying and playing from home (LG1, some-ui#4276), and its row only to make room at 60 (HF5 #2180); a take whose audio never landed is swept",
+      "growth": "bounded: QUICKFIRE_TAKES_MAX = 60 spoken reasons, each <= 60 s: 60 x 60 x 4,000 = 14,400,000 B of audio; none goes home yet (#4472), so past 60 a new one is refused (`some-ui:quickfire.takes`, `some-ui.quickfire-takes`).",
+      "horizon": "none until home takes them (#4472), and no set reaches a phone before then, so none is said; a take whose audio never landed is swept",
       "family": "what-is-kept"
     },
     {

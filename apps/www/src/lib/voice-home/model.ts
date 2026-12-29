@@ -238,7 +238,6 @@ export const VOICE_OFS = [
   "rust-round",
   "interview",
   "hunch",
-  "quickfire",
   "day",
 ] as const
 

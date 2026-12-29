@@ -267,7 +267,8 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     concern: "phone",
     words: PHONE_LIMITS.quickfireTakes,
     unit: "count",
-    opens: recordings("quickfire"),
+    // Takes has no tile for them until they go home (#4472).
+    opens: page("/settings/home"),
     sources: [`${WWW}/quickfire/budget.ts#QUICKFIRE_TAKES_MAX`],
     read: async (): Promise<LimitCount> => {
       const [{ quickfireDesk }, { QUICKFIRE_TAKES_MAX }] = await Promise.all([

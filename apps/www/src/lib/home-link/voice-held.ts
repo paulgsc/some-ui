@@ -17,7 +17,6 @@ import { leetypeNotesAtHome, leetypeTakesDesk } from "@/lib/leetype-takes"
 import { lensTakesDesk } from "@/lib/lens-takes"
 import { libraryTakesDesk } from "@/lib/library-takes"
 import type { Refused } from "@/lib/my-data/model"
-import { quickfireDesk } from "@/lib/quickfire"
 import {
   reflectionAudioFrom,
   reflectionNotesKept,
@@ -236,7 +235,6 @@ export function tellWhereKept(): void {
 const DESKS: ReadonlyArray<Pick<PatternDesk, "keptWhere" | "audioFrom">> = [
   lensTakesDesk,
   hunchTakesDesk,
-  quickfireDesk,
   dayTakesDesk,
   leetypeTakesDesk,
   rustRoundsDesk,

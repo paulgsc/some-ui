@@ -42,7 +42,6 @@ export const KIND_OF = {
   "rust-round": "round",
   interview: "interview",
   hunch: "hunch",
-  quickfire: "quickfire",
   day: "day",
 } as const satisfies Record<OtherOf, string>
 
@@ -140,7 +139,7 @@ export type AboutPort = (
 const WEEK = /^\d{4}-w\d{1,2}$/
 
 function weekTopic(
-  of: "interview" | "quickfire" | "rust-round",
+  of: "interview" | "rust-round",
   id: string | undefined,
   words: AboutPortWords
 ): TakeTopic | null {
@@ -322,16 +321,6 @@ export const ABOUT_PORTS: Readonly<Record<OtherOf, AboutPort>> = {
   },
   // A hunch spoken in KPLAY's shop: its words are what home heard.
   hunch: () => ({ kind: "hunch", topic: null, parts: [] }),
-  // Why a Quickfire pick was made: its ref is `<week>-<topic>:<card>`.
-  quickfire: ({ ref }, _names, words) => {
-    const [week, on] =
-      /^(\d{4}-w\d{2})-([a-z]+):q\d+$/.exec(ref)?.slice(1) ?? []
-    return {
-      kind: "quickfire",
-      topic: weekTopic("quickfire", week, words),
-      parts: present([on === undefined ? spoken(ref) : spoken(on)]),
-    }
-  },
   // A day said for Clock (CLK9): its ref is the day it is about.
   day: ({ ref }) => ({
     kind: "day",

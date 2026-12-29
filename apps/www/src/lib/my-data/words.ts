@@ -34,7 +34,6 @@ export const KIND_NAMES: Readonly<Record<Of, string>> = {
   "rust-round": "Rust Rounds notes",
   interview: "Interview takes",
   hunch: "Things you said to the shop",
-  quickfire: "Quickfire reasons",
   day: "Your days, said for Clock",
 }
 
@@ -420,7 +419,6 @@ export const DELETABLE_NAMES: Readonly<
   "rust-round": { one: "Rust Rounds note", many: "Rust Rounds notes" },
   interview: { one: "interview take", many: "interview takes" },
   hunch: { one: "thing said to the shop", many: "things said to the shop" },
-  quickfire: { one: "Quickfire reason", many: "Quickfire reasons" },
   day: { one: "day said for Clock", many: "days said for Clock" },
 }
 
@@ -475,10 +473,6 @@ const STAYS_HERE: Readonly<
   hunch: {
     one: "Its words, if home hadn't yet looked them up, kept on this phone",
     many: "Their words, where home hadn't yet looked them up, kept on this phone",
-  },
-  quickfire: {
-    one: "What you picked on its card",
-    many: "What you picked on each one's card",
   },
   day: {
     one: "What you kept of it in Clock, which stays as you kept it",

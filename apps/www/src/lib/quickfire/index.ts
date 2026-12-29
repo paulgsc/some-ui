@@ -25,10 +25,8 @@ const desk = patternDesk({
   shape: { takes: ONE_TAKE.takes, play: ONE_TAKE.play, letGo: "none" },
 })
 
-export type { Take as QuickfireTake } from "@/lib/takes-desk"
-
 export const sweepQuickfireTakes = desk.sweep
-/** The desk, for the copy home (`lib/home-link/voice-copy`). */
+/** The desk, counted in the limits; its copy home comes with home's half (#4472). */
 export const quickfireDesk = desk
 
 export type QuickfireTakes = ReturnType<typeof patternPort>

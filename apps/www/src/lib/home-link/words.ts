@@ -271,7 +271,6 @@ export const REFUSED = {
     "rust-round": "A Rust Rounds answer",
     interview: "An interview answer",
     hunch: "A hunch",
-    quickfire: "A Quickfire reason",
     day: "Your day, said for Clock",
   },
   /** A refusal an earlier build kept, without the note it was. */

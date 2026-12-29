@@ -56,7 +56,6 @@ const KINDS: Readonly<Record<RunningKind, true>> = {
   "voiceNotes:rust-round": true,
   "voiceNotes:interview": true,
   "voiceNotes:hunch": true,
-  "voiceNotes:quickfire": true,
   "voiceNotes:day": true,
 }
 

@@ -35,7 +35,6 @@ import { phoneJobs } from "@/lib/jobs"
 import { leetypeTakesDesk } from "@/lib/leetype-takes"
 import { lensTakesDesk } from "@/lib/lens-takes"
 import { libraryTakesDesk } from "@/lib/library-takes"
-import { quickfireDesk } from "@/lib/quickfire"
 import { rustWeekDesk } from "@/lib/rust-rounds"
 import { reflections } from "@/lib/session-reflection"
 import { phoneVoiceHome } from "@/lib/voice-home"
@@ -184,8 +183,6 @@ export const voiceLane: LaneOf<"voice"> = {
     useSyncExternalStore(lens.subscribe, lens.getSnapshot)
     const hunches = hunchTakesDesk.phone().takes
     useSyncExternalStore(hunches.subscribe, hunches.getSnapshot)
-    const quickfire = quickfireDesk.phone().takes
-    useSyncExternalStore(quickfire.subscribe, quickfire.getSnapshot)
     const days = dayTakesDesk.phone().takes
     useSyncExternalStore(days.subscribe, days.getSnapshot)
     const leetype = leetypeTakesDesk.phone().takes

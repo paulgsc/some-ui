@@ -76,7 +76,6 @@ const KIND_WORDS: Readonly<Record<RunningKind, Noun>> = {
   "voiceNotes:rust-round": ["Rust recording", "Rust recordings"],
   "voiceNotes:interview": ["interview recording", "interview recordings"],
   "voiceNotes:hunch": ["spoken hunch", "spoken hunches"],
-  "voiceNotes:quickfire": ["Quickfire reason", "Quickfire reasons"],
   "voiceNotes:day": ["spoken day", "spoken days"],
 }
 

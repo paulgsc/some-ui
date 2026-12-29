@@ -204,11 +204,6 @@ export const LIBRARY_WORDS = {
       many: "Things you said to the shop",
       line: "What you said you wanted to say, to find it in Korean.",
     },
-    quickfire: {
-      one: "On a Quickfire card",
-      many: "Quickfire",
-      line: "Why you picked what you picked.",
-    },
     day: {
       one: "Your day, said",
       many: "Your days, said",
