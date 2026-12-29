@@ -108,7 +108,7 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "apps/www/src/lib/voice-home/model.ts#ASIDE_ANSWERED_MAX":
     "Which set-aside notes home has answered: forgetting one costs one more ask of home, never a mark.",
   "apps/www/src/lib/voice-home/model.ts#ASIDE_OWED_MAX":
-    "Marks owed home that a note was set aside, once the note has left the phone: what it drops is SM3's (#2122), not a record the person keeps.",
+    "Marks owed home that a note was set aside, once the note has left the phone: past it the oldest goes unsaid, on purpose, as no ordinary use was found to reach it (#2122); not a record the person keeps.",
   "packages/ui/soundbites/src/lib/policy.ts#SOUNDBITE_TAKE_MAX_BYTES": ONE_ITEM,
   "apps/www/src/lib/leetype-takes/index.ts#MAX_MS": ONE_ITEM,
   "apps/www/src/lib/idea-takes/index.ts#MAX_MS": ONE_ITEM,

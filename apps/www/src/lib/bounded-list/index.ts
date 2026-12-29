@@ -11,7 +11,9 @@
  * A `put` at the limit makes room by dropping the oldest, so it answers
  * `at-limit` (`Put`) from the write that fills the list on. The aim is that
  * each caller says so before the first one goes, or says why it never
- * reaches the limit (paulgsc/some-ui#2122, SM3); shared marks don't yet. `limit` is at least 1.
+ * reaches the limit. Shared marks say it on Settings alone; whether they go
+ * on dropping is the owner's to say (paulgsc/some-ui#4499). `limit` is at
+ * least 1.
  *
  * With `order`, the list is kept in it instead, and past `limit` its last
  * goes, which may be the one just put. With `unread`, a row this build can't
