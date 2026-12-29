@@ -115,6 +115,11 @@ export const WORDS = {
       about:
         "A chart card of up to forty points on two named axes, the one it is about in colour and a few named beside them.",
     },
+    quiz: {
+      name: "Quiz",
+      about:
+        "A question with lettered choices, and its code beside them. Asking, the choices come in one at a time; answered, the right one is marked, and each says why.",
+    },
     host: {
       name: "Host",
       about:
@@ -236,6 +241,11 @@ export const WORDS = {
       about:
         "Two numbers big in the card's ink over their labels; the other one muted when one is the card's point.",
     },
+    "quiz-v1": {
+      name: "Lettered choices",
+      about:
+        "A dark panel per choice beside a window of code; the answer edged in green and marked in words, the others stepped back.",
+    },
     "scatter-v1": {
       name: "Dots",
       about:
@@ -311,6 +321,7 @@ export const WORDS = {
     | "bars-v2"
     | "pair-v1"
     | "scatter-v1"
+    | "quiz-v1"
     | "cast-v1"
     | "sideline-v1"
     | "lower-third-v1",

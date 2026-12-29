@@ -141,11 +141,11 @@ Every request needs `Authorization: Bearer <token>`. Every answer is JSON, or th
 | anything else                                            | `404`; a method the path does not take is `405` with `Allow`. A missing or wrong token is `401`, a token that may not do this is `403`, and storage failing is `503`.                                                                                                                                                                                   |
 
 The folders are `brief`, `decisions`, `scout`, `scene`, `drama`, `run`, `opened`, `leetype`,
-`leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `picked`, `snips`, `deploy`, `deployed` and `outcome`. `brief` also holds the
+`leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `picked`, `snips`, `deploy`, `deployed`, `outcome` and `quickfire-key`. `brief` also holds the
 build-journal session's lists of the takes Drive holds (`drive-takes-…`) and the Monday
 routine's weeks of Rust Rounds (`rust-week-…`) and the essays that answer them
 (`rust-essay-…`), the interview week's routine's weeks (`interview-week-…`) and essays
-(`interview-essay-…`), and the mail pass's next-step briefs (`job-brief-…`), which home
+(`interview-essay-…`), the Quickfire routine's sets (`quickfire-set-…`), cards essays home renders (`cards-essay-…`), and the mail pass's next-step briefs (`job-brief-…`), which home
 finds in the listing it makes of
 `brief` every pass anyway, so they cost no listing of their own (MI6). Home's record of each
 final week goes back the same way, as the Rust Rounds routine's index in `index` (below), a
@@ -213,11 +213,11 @@ mailbox"; `docs/calls/C1701.json`).
 
 ### Who may do what
 
-| Secret          | Role      | May                                                                                                                                                                                                                                                                     |
-| --------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ROUTINE_TOKEN` | `routine` | read every folder; put `brief`, `scene`, `drama`, `run`, `leetype`, `picked`, `deploy` and `outcome`; list what is archived and ask for it back, in every folder but `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips`, `deploy`, `deployed` and `outcome` |
-| `HOME_TOKEN`    | `home`    | read `brief`, `scene`, `drama`, `run`, `leetype`, `picked`, `outcome` and `deploy`; put `decisions`, `scout`, `opened`, `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `deployed`; listen on the bell                  |
-| `ARCHIVE_TOKEN` | `archive` | read every folder; archive a file, put an archived one back and list the open asks, in every folder but `index`, `snips`, `deploy` and `deployed`                                                                                                                       |
+| Secret          | Role      | May                                                                                                                                                                                                                                                                                      |
+| --------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ROUTINE_TOKEN` | `routine` | read every folder; put `brief`, `scene`, `drama`, `run`, `leetype`, `picked`, `deploy`, `outcome` and `quickfire-key`; list what is archived and ask for it back, in every folder but `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips`, `deploy`, `deployed` and `outcome` |
+| `HOME_TOKEN`    | `home`    | read `brief`, `scene`, `drama`, `run`, `leetype`, `picked`, `outcome` and `deploy`; put `decisions`, `scout`, `opened`, `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `deployed`; listen on the bell                                   |
+| `ARCHIVE_TOKEN` | `archive` | read every folder, a key in `quickfire-key` only once its week is over; archive a file, put an archived one back and list the open asks, in every folder but `index`, `snips`, `deploy` and `deployed`                                                                                   |
 
 A fourth role, `pages` (`PAGES_TOKEN`), read the site's pictures from 2026-11-22 (C1071) until
 the owner moved that story (paulgsc/some-ui#3401, comment of 2026-11-23); it is removed with
@@ -235,6 +235,15 @@ prompt it puts too (`drama_prompt` in `paulgsc/server`), and every note on an ep
 (`episode_note`), and every move of a take (`studio_take_move`), so none of those is asked
 back either: a `pickup` is a ready-for-pickup move home keeps. Nor is an `outcome`: one archived
 is one home holds, which is all the routine needs to know of it (#3789).
+
+`quickfire-key` holds the answers to the week's Quickfire cards, which the phone never tells
+(the owner, 2026-12-28, [paulgsc/some-ui#4469](https://github.com/paulgsc/some-ui/issues/4469):
+"It doesn't tell you whether it was right or not"). Only the routine reads or puts one
+while its week runs. The `home` token never may, and the `archive` token only from the Monday
+after (08:00 UTC), when the essay may tell the answers anyway; home then keeps it as
+it keeps every file (`C3031`), and serves it on no route, once
+[paulgsc/some-ui#4472](https://github.com/paulgsc/some-ui/issues/4472) lands. Until then no
+key is archived.
 
 Home holds two tokens. `archive` is apart from `home` so the token home uses every pass cannot
 drop a byte. A secret that is unset or empty authenticates no one, and one value set for two
@@ -331,13 +340,23 @@ role, and it is the owner's call, so it is not built.
   named `read`. `brief` also takes `interview-essay-YYYY-wNN.json` (MB2, IW6
   paulgsc/some-ui#2937), the script of the essay that answers a week of mock interview, named
   as the Rust essay's is, with `-rN` for a correction.
+  `brief` also takes `quickfire-set-YYYY-wNN-<topic>.json` (MB2, paulgsc/some-ui#4469), a
+  week's Quickfire cards on one topic (`rust`, `typescript`, `react`, `nextjs` or `decisions`),
+  named for its `id`, and `cards-essay-<key>.json`, a cards essay's cut
+  list (`some-ui.cut-list/2`) as home renders one, named for its key: a slug and its
+  stamp's day, which must be the body's `stamp.date`, at most 128 characters in all, with at least one of
+  `shots`. The one that tells a week's Quickfire answers will come this way, once
+  [paulgsc/some-ui#4473](https://github.com/paulgsc/some-ui/issues/4473) lands, because it plays
+  my own takes, which the public repository's `cards/` can't name.
+  `quickfire-key` takes `quickfire-key-YYYY-wNN-<topic>.json`, a set's answers, named for its
+  `set`.
   Anything else, an audio file's name included, is `422`.
 - **Content type** `application/json` (parameters such as `charset` are ignored), and the body
   must be UTF-8 JSON with no byte-order mark.
 - **Schema**: the top-level `schema` must be `some-ui.job-digest/1`, `some-ui.job-decisions/1`,
   `some-ui.job-scouts/1`, `some-ui.routine-scene/1`, `some-ui.routine-drama/1`, `some-ui.routine-run/1`,
-  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1` or `some-ui.job-outcome/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-week/3` for a real step's mock session, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.job-brief/3` (or the earlier `/2`) for a next step's brief, `some-ui.job-application/1`, `some-ui.job-waiting/1` and `some-ui.job-step/1` for the rest of the family of jobs events read from mail in `outcome`, `some-ui.rust-ask/1` for a Rust Rounds ask and `some-ui.rust-paste/1` for the paste it is
-  about in `prompt`, and `some-ui.rust-answer/1` for the routine's answer to an ask in `brief`). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, an application read from a confirmation, a reply that waits, a list of Drive's takes, a week's `id`, which must be the name's (below), an interview week's question and card ids, and a next step's brief's `outcomeId` (the name's), outcome and top-level keys; the readers validate the full shape.
+  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1`, `some-ui.job-outcome/1` or `some-ui.quickfire-key/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-week/3` for a real step's mock session, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.quickfire-set/1` for a week's Quickfire cards, `some-ui.cut-list/2` for a cards essay, `some-ui.job-brief/3` (or the earlier `/2`) for a next step's brief, `some-ui.job-application/1`, `some-ui.job-waiting/1` and `some-ui.job-step/1` for the rest of the family of jobs events read from mail in `outcome`, `some-ui.rust-ask/1` for a Rust Rounds ask and `some-ui.rust-paste/1` for the paste it is
+  about in `prompt`, and `some-ui.rust-answer/1` for the routine's answer to an ask in `brief`). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, an application read from a confirmation, a reply that waits, a list of Drive's takes, a Quickfire set and its key, a cards essay's stamp and `shots`, a week's `id`, which must be the name's (below), an interview week's question and card ids, and a next step's brief's `outcomeId` (the name's), outcome and top-level keys; the readers validate the full shape.
 - **A scene** is `{"schema":"some-ui.routine-scene/1","answers":"<reflection>","title":"<the
   scene folder's name>","decks":[<read-aloud deck>,<lens deck>]}`, each deck exactly as the
   phone's word set check takes it. **A drama** is `{"schema":"some-ui.routine-drama/1",
@@ -368,7 +387,7 @@ role, and it is the owner's call, so it is not built.
   "text","language","model","heardAt","words","verdict"}`: the note's phone id (the id in its exported file name,
   `<base>_voice-<at>-<id>`, in a Jobs voice entry, and in a drama prompt's `notes` line), what
   it belongs to (`of` is `reflection` with `ref` its session, `jobs` with the pick or scout, `scene` with the drama prompt's
-  stamp, `studio` with a Studio take's `<project>:<shot>:<take>`, or an idea answer's `idea:<idea>:<question>`, or `rust-round` with a Rust Rounds card's `<round>:<card>`, or `<round>:<card>:<note>` on a refine card, naming the earlier note, or `interview` with an interview week's `<week>:<question>`, or `<week>:read:<card>` for a teleprompter read), when it was recorded, what home heard, the language heard (Whisper's code, `en` or
+  stamp, `studio` with a Studio take's `<project>:<shot>:<take>`, or an idea answer's `idea:<idea>:<question>`, or `rust-round` with a Rust Rounds card's `<round>:<card>`, or `<round>:<card>:<note>` on a refine card, naming the earlier note, or `interview` with an interview week's `<week>:<question>`, or `<week>:read:<card>` for a teleprompter read, or `quickfire` with a Quickfire card's `<set>:<card>`), when it was recorded, what home heard, the language heard (Whisper's code, `en` or
   `ko`), the model that heard it, and when; and `words`, each word heard as
   `{"text","startMs","endMs","p","language"}`: its time in milliseconds from the note's start,
   how sure the model was of it, 0 to 1, and the language it was heard in (Whisper's code).
@@ -401,7 +420,7 @@ role, and it is the owner's call, so it is not built.
   copy. Home puts a new one only when something it counts arrives or a moment the index
   carries passes (for the Jobs index, an open pick lapsing): a new day alone moves nothing
   else, so a day with neither puts none. Its `routine` names the routine, as the file's
-  name does: `jobs`, `reflections`, `call`, `rust` or `interview`, or `phones` for the phones' note,
+  name does: `jobs`, `reflections`, `call`, `rust`, `interview` or `quickfire`, or `phones` for the phones' note,
   which no routine reads. The Worker holds every index to its routine's keys and
   no other, a name that carries the body's `routine`, and no audio or Drive link, by the same
   tests as a transcript, each refusal with its reason (`an index carries no audio` or
@@ -511,6 +530,15 @@ role, and it is the owner's call, so it is not built.
   Worker holds it as it holds the Rust Rounds index, with `questions`, `cards`, `unanswered`
   and `unread` lists in place of `tickets` and `pastes`. It carries no text the owner typed, so
   the whole body is scanned for encoded bytes.
+  Quickfire's index is
+  `{"schema":"some-ui.routine-index/1","routine":"quickfire","asOf","sets":[<record>…]}`
+  (paulgsc/some-ui#4472): `sets`, those past their week among the newest home holds, each
+  exactly as `GET /quickfire-sets/:id/record` gives it, with each card's picks and the note ids
+  of what was said on it. The routine joins it with the set's key (`quickfire-key`) to write the
+  week's essay. The Worker holds it to an `asOf` that is an instant or `null`, and a `sets` list
+  whose every set has a `set` id no other in the list has, `closed` true, no key but `set`,
+  `opens`, `due`, `closed` and `cards`, and `cards` that each have `picks` and `takes` lists. Home's
+  record carries no answer; the Worker holds a set's own keys here, not its cards'.
   The phones' note is
   `{"schema":"some-ui.routine-index/1","routine":"phones","home","phones":[{"phone","build"}],"recordings":{"<kind>":{"held","waiting","refused"}}}`
   (paulgsc/some-ui#4345): `home`, the commit home runs; `phones`, each phone paired with home, by
@@ -524,6 +552,18 @@ role, and it is the owner's call, so it is not built.
   phone's may be `null`), the phones to at most 32, each kind to those home keeps (a new kind
   needs a deploy here first), and each count to a whole number from 0. And since it keeps the
   bytes as sent, it takes them only as `JSON.stringify` writes that body, with no key given twice.
+- **A Quickfire set** is `{"schema":"some-ui.quickfire-set/1","id","topic","by","opens","due","cards"}`,
+  each card its `kind`, `id`, `question`, `choices` and, where it has them, `code`, `subject` and
+  `level` (`packages/ui/interview-week/src/lib/quickfire`). It must never say which choice is
+  right, so the Worker refuses any other key at any depth, a value that isn't text, a kind,
+  subject, level, language or topic it doesn't know, an `opens` or
+  `due` that is no instant, a `by` that is no routine's name (`claude-routine`), cards not numbered `q1` on, choices not
+  lettered `A` on, no cards, and bytes other than `JSON.stringify` writes for the body (with no
+  indent, or two spaces and a last newline), so no key is given twice. The words of a question, a
+  choice or the code can't be checked for a hint. **A key** is
+  `{"schema":"some-ui.quickfire-key/1","set","answers"}`, those three keys only, with at least one
+  answer; the routine holds the rest. Either is refused for audio or a Drive link, by the
+  transcript's tests.
 - **A written reflection** is `{"schema":"some-ui.reflection/1","reflection","session","at","text"}`:
   the phone's id for it (which the name carries), the session it is about (the phone's id for
   it, as a reflection transcript's `ref` names it), when it was written, and the typed line.
@@ -913,11 +953,12 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   may do, `listen` is `true` for `home` and only `home` (the bell, MBP1,
   [#2142](https://github.com/paulgsc/some-ui/issues/2142): "the bell is `home`'s only"), and
   it holds exactly three roles: `routine` (get every folder, put `brief`, `scene`,
-  `drama`, `run`, `leetype`, `picked`, `deploy` and `outcome`, ask every folder but `index`, `reflection`, `prompt`,
+  `drama`, `run`, `leetype`, `picked`, `deploy`, `outcome` and `quickfire-key`, ask every folder but `index`, `reflection`, `prompt`,
   `feedback`, `pickup`, `snips`, `deploy`, `deployed` and `outcome`), `home`
   (get `brief`, `scene`, `drama`, `run`, `leetype`, `picked`, `outcome` and `deploy`, put `decisions`, `scout`, `opened`,
-  `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `deployed`) and `archive` (get every folder,
-  move every folder but `index`, `snips`, `deploy` and `deployed`). The owner's decisions: the roles and their first folders, 2026-10-23, and `scene` and `drama` the same day; `run` and
+  `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `deployed`) and `archive` (get every folder, a key in
+  `quickfire-key` only once its week is over (`isKeyOpen`), move every folder but `index`, `snips`,
+  `deploy` and `deployed`). The owner's decisions: the roles and their first folders, 2026-10-23, and `scene` and `drama` the same day; `run` and
   `opened` 2026-10-24; `leetype` and `leetype-log` 2026-10-24 too; `transcript` 2026-10-25;
   `index` 2026-10-31, paulgsc/server#509, and kept out of `ask` and `move` the same day, since
   it is a view and not a record; `reflection` 2026-10-26, paulgsc/some-ui#2174 decision D2, and
@@ -935,7 +976,10 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   pictures from mock telemetry); `deploy` and `deployed` 2026-12-05, #3677, `C1701` (above, "The
   deploy relay"), kept out of `ask`, `move` and `HOME_READS`); `outcome` 2026-12-08, JOBMAIL
   #3789, the owner's story that the jobs run reads their email and records each reply as the
-  job's status, kept out of `ask` because an outcome archived is one home holds, `C1894`).
+  job's status, kept out of `ask` because an outcome archived is one home holds, `C1894`; `quickfire-key`
+  2026-12-29, #4469, the owner's words of 2026-12-28 that the phone "doesn't tell you whether it
+  was right or not", in `RECORDS` and never in `HOME_READS`, so the `home` token reads no
+  answer and `archive` none while its week runs, `C3031`).
   The routine's `brief` also takes its one-time backfill: a Jobs decisions or
   scouts file under its Drive name, only as the phone names one (`sharedDay`: a real calendar
   day, a decisions share number from 2 to 99, a scouts stamp at a real time) and only for a
@@ -961,7 +1005,11 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   interview sessions specifically for that company"), and a next step's
   brief (`job-brief-…`, `jobBriefRefusal`; JOBMAIL-STEP, the owner's words of 2026-12-09 on
   [paulgsc/some-ui#3789](https://github.com/paulgsc/some-ui/issues/3789): "the routine that finds
-  that job already has done that preparation and has already set up those cards"). `prompt`
+  that job already has done that preparation and has already set up those cards"), and a week's
+  Quickfire cards (`quickfire-set-…`, `quickfireSetRefusal`) and the essay that tells their
+  answers (`cards-essay-…`, `cardsEssayRefusal`), both on the owner's words of 2026-12-28 on
+  [paulgsc/some-ui#4469](https://github.com/paulgsc/some-ui/issues/4469): "routine generates the
+  questions" and "at the end of the week, it's folded into its own video essay". `prompt`
   also takes a Rust Rounds ask (`rust-…prompt.json`, `rustAskRefusal` in `ask-shapes.ts`; the
   owner's words on [paulgsc/some-ui#4058](https://github.com/paulgsc/some-ui/issues/4058): "I
   need to be able to immediately trigger that routine from Rust Rounds so there isn't much
@@ -1039,6 +1087,13 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `some-ui.job-brief/3`'s and `/2`'s, a schema beyond those two, an `outcomeId` the name does not carry or looser than job-desk's
   `EventIdSchema`, an `outcome` beyond `reply`, `screen`, `interview` and `offer`, or an empty
   or missing `cards`), or takes a `job-prep` name again,
+  loosens the `quickfire-set` name or `quickfireSetRefusal` (`quickfire-shapes.ts`: a word beyond its closed sets, an `opens`, `due` or `by` looser than an instant or a routine's name, a card's or choice's id
+  out of order, a key beyond the set's, a card's, its code's or a choice's own, anything but text in one that isn't a list
+  or the code, bytes other than `JSON.stringify`'s, or an id the name does not carry), loosens the `cards-essay` name or `cardsEssayRefusal` (a stamp of another day than the
+  name's, or no shots), loosens the `quickfire-key` name or
+  `quickfireKeyRefusal`, adds `quickfire-key` to `HOME_READS` or any list of the
+  `home` role, or removes `serve`'s `isKeyOpen` check, lets it pass another role or opens a key
+  before its week is over,
   or removes `kindOf`'s reading of `also`; or removes or bypasses the `kindOf` check or the
   `kind.refuses` call in `bodyOf` (`body.ts`), the `kindOf` check in `read` (`items.ts`) or in
   `restore` and `ask` (`archiving.ts`), or takes `write`'s putter from anything but
@@ -1047,7 +1102,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   decision to do so.
 - _Scope:_ `apps/mailbox/src`: `roles.ts` (`ROLES`, `HOME_READS`, `ASKED`), `authenticate.ts`,
   `core.ts` (`serve`, `listen`, `handle`), `routes.ts` (`METHODS`), `ring.ts` (`ring`),
-  `folders.ts` (`FOLDERS`, `kindOf`, `sharedDay`), `shapes.ts`, `deploy-shapes.ts` and `outcome-shapes.ts` (each kind's refusal),
+  `folders.ts` (`FOLDERS`, `kindOf`, `sharedDay`), `shapes.ts`, `deploy-shapes.ts`, `outcome-shapes.ts` and `quickfire-shapes.ts` (each kind's refusal),
   `index-shapes.ts`, `shape-checks.ts`, `body.ts` (`bodyOf`), `items.ts` (`read`, `write`)
   and `archiving.ts` (`archive`, `restore`, `ask`); and `wrangler.jsonc`.
 - _Why not enforced:_ `__tests__/core.test.ts` pins today's matrix (every role against every
@@ -1247,6 +1302,16 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   home can keep each phone's version and share the counts"):_ `ROLES` is unchanged; `index` takes
   one more routine, `phones`, whose every key is a version or a count (`phonesShape`); and
   `core.test.ts`' "the phones' note" pins one taken and each refusal.
+  _Checked at the Quickfire amendment (2026-12-29, `C3028` and `C3031`, which moves it, paulgsc/some-ui#4469; the owner's
+  words of 2026-12-28, quoted in the claim):_ `ROLES` has three entries; `quickfire-key` is in the
+  routine's `put` and in `RECORDS`, and in no list of the `home` role, and `serve` refuses the
+  archive role's read of a key until `isKeyOpen`; `brief`'s `also` gains a
+  set and a cards essay's cut list; and `core.test.ts`' "Quickfire (MB2)" pins that the `home` token
+  lists, reads, puts, archives and asks for none, that the `archive` token reads one only from the
+  Monday after its week and then archives it, that home reads a set and an essay, and
+  that a set carrying an answer is refused. `index` takes one more routine, `quickfire`
+  (`quickfireShape`), `transcript` one more `of`, and the phones' note one more kind of recording,
+  each on the same words: the picks and what was said are what the essay is written from.
 
 **MB3: No token reaches the repo or a log.**
 
@@ -1364,6 +1429,14 @@ safe. If `PAGES_TOKEN` was ever put, `wrangler secret delete PAGES_TOKEN` remove
 `MAILBOX_PAGES_TOKEN` can go from GitHub's Actions secrets; nothing reads either now.
 For archiving (`0002_archive.sql`), also put `ARCHIVE_TOKEN` (step 4) and give the
 same value to home as `MAILBOX_ARCHIVE_TOKEN`.
+
+Deploy the Worker with Quickfire's kinds before home's half of them (paulgsc/some-ui#4472), and
+once that half runs, roll it forward, never back: an older Worker answers `404` to
+`quickfire-key`'s listings, which home's pass reads, and its asks and archiving stop there. The same holds once
+the first Quickfire set or cards essay is in `brief` (paulgsc/some-ui#4469): roll forward,
+never back to a Worker from before those kinds: it would still list the file but answer `404` to
+its read, and home's reading of new files would stop there, before the folders after
+`brief`.
 
 The bell's Durable Object (`Bell`) is not a D1 migration: `wrangler deploy` creates its class
 itself, from `wrangler.jsonc`'s `migrations` (`v1`, `new_sqlite_classes`). Until home listens,

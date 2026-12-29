@@ -1,0 +1,505 @@
+{
+  "schema": "some-ui.cut-list/2",
+  "title": "Quickfire, week 2 of 2027",
+  "series": {
+    "id": "cheat-sheet",
+    "version": 8
+  },
+  "look": "plain",
+  "voice": "read",
+  "shots": [
+    {
+      "id": "intro",
+      "picture": {
+        "kind": "card"
+      },
+      "durationMs": 10000,
+      "voiceInMs": 200,
+      "overrides": {},
+      "burnIns": [
+        {
+          "kind": "flow",
+          "params": {
+            "kicker": "QUICKFIRE",
+            "title": "Quickfire, week 2 of 2027",
+            "steps": [
+              {
+                "label": "Pick one",
+                "note": "Each card asks, and says nothing yet."
+              },
+              {
+                "label": "Say why",
+                "note": "The reason, in the owner's own voice."
+              },
+              {
+                "label": "The answer",
+                "note": "What is right, why, and why not the rest."
+              }
+            ]
+          }
+        }
+      ],
+      "idea": {
+        "origin": "agent"
+      },
+      "spoken": {
+        "role": "intro",
+        "said": "This is Quickfire, week 2 of 2027: Rust, TypeScript. Short questions, easy to know and easy to forget. This week, Rust asks who owns a value and for how long, and TypeScript asks when a callback is waited for, and what a type keeps. Each one is asked, then answered, with why. Pause and pick one before the answer comes."
+      }
+    },
+    {
+      "id": "rust-q1",
+      "picture": {
+        "kind": "card"
+      },
+      "durationMs": 10000,
+      "voiceInMs": 200,
+      "overrides": {},
+      "burnIns": [
+        {
+          "kind": "quiz",
+          "params": {
+            "kicker": "RUST · CARD 1 OF 2",
+            "title": "Which print does the compiler refuse?",
+            "code": "fn main() {\n    let a = [1, 2, 3];\n    let b = a;\n    println!(\"{a:?} {b:?}\");\n\n    let v = vec![1, 2, 3];\n    let w = v;\n    println!(\"{v:?} {w:?}\");\n}",
+            "choices": [
+              {
+                "id": "A",
+                "text": "Both"
+              },
+              {
+                "id": "B",
+                "text": "Neither"
+              },
+              {
+                "id": "C",
+                "text": "Only the second, of v and w"
+              },
+              {
+                "id": "D",
+                "text": "Only the first, of a and b"
+              }
+            ]
+          }
+        }
+      ],
+      "idea": {
+        "origin": "agent"
+      },
+      "spoken": {
+        "role": "scene",
+        "chapter": "Chapter 1. Rust.",
+        "narration": "Card 1. An array is given a second name, and so is a vec, and then all four names are printed. Which print does the compiler refuse? A: both. B: neither. C: only the second, of v and w. D: only the first, of a and b."
+      }
+    },
+    {
+      "id": "rust-q1-answer",
+      "picture": {
+        "kind": "card"
+      },
+      "durationMs": 10000,
+      "voiceInMs": 200,
+      "overrides": {},
+      "burnIns": [
+        {
+          "kind": "quiz",
+          "params": {
+            "kicker": "RUST · CARD 1 OF 2",
+            "title": "Which print does the compiler refuse?",
+            "code": "fn main() {\n    let a = [1, 2, 3];\n    let b = a;\n    println!(\"{a:?} {b:?}\");\n\n    let v = vec![1, 2, 3];\n    let w = v;\n    println!(\"{v:?} {w:?}\");\n}",
+            "choices": [
+              {
+                "id": "A",
+                "text": "Both",
+                "note": "The array is copied, so only the Vec is moved"
+              },
+              {
+                "id": "B",
+                "text": "Neither",
+                "note": "Printing v borrows a value that has moved"
+              },
+              {
+                "id": "C",
+                "text": "Only the second, of v and w",
+                "note": "A Vec isn't Copy, so w = v moves it"
+              },
+              {
+                "id": "D",
+                "text": "Only the first, of a and b",
+                "note": "An array of Copy values is Copy too"
+              }
+            ],
+            "right": "C",
+            "proof": "Run with rustc 1.100.1: refused, E0382"
+          }
+        }
+      ],
+      "idea": {
+        "origin": "agent"
+      },
+      "spoken": {
+        "role": "scene",
+        "narration": "The answer is C: only the second, of v and w. A vec owns memory on the heap, so it isn't Copy. Giving it a new name moves it, and the old name can't be used again. Why not A, both? The array is copied, not moved, so both of its names are still good. Why not B, neither? The vec did move, and printing its old name borrows a value that is gone. Why not D, only the first, of a and b? An array of whole numbers is Copy, because what it holds is Copy. So b is a copy, and a can still be used. How that's known: The Rust compiler refused that one line, as a borrow of a moved value, and no other."
+      }
+    },
+    {
+      "id": "rust-q2",
+      "picture": {
+        "kind": "card"
+      },
+      "durationMs": 10000,
+      "voiceInMs": 200,
+      "overrides": {},
+      "burnIns": [
+        {
+          "kind": "quiz",
+          "params": {
+            "kicker": "RUST · CARD 2 OF 2",
+            "title": "Bell prints \"ring\" when it is dropped. What does this print, in order?",
+            "code": "fn main() {\n    let _ = Bell;\n    println!(\"end\");\n}",
+            "choices": [
+              {
+                "id": "A",
+                "text": "Nothing: it doesn't compile"
+              },
+              {
+                "id": "B",
+                "text": "ring, then end"
+              },
+              {
+                "id": "C",
+                "text": "Only end"
+              },
+              {
+                "id": "D",
+                "text": "end, then ring"
+              }
+            ]
+          }
+        }
+      ],
+      "idea": {
+        "origin": "agent"
+      },
+      "spoken": {
+        "role": "scene",
+        "narration": "Card 2. A bell prints ring when it is dropped. It is bound to a bare underscore, and the next line prints end. What comes out, in order? A: nothing, since it doesn't compile. B: ring, then end. C: only end. D: end, then ring."
+      }
+    },
+    {
+      "id": "rust-q2-answer",
+      "picture": {
+        "kind": "card"
+      },
+      "durationMs": 10000,
+      "voiceInMs": 200,
+      "overrides": {},
+      "burnIns": [
+        {
+          "kind": "quiz",
+          "params": {
+            "kicker": "RUST · CARD 2 OF 2",
+            "title": "Bell prints \"ring\" when it is dropped. What does this print, in order?",
+            "code": "fn main() {\n    let _ = Bell;\n    println!(\"end\");\n}",
+            "choices": [
+              {
+                "id": "A",
+                "text": "Nothing: it doesn't compile",
+                "note": "let _ = value is allowed"
+              },
+              {
+                "id": "B",
+                "text": "ring, then end",
+                "note": "_ binds nothing, so the Bell drops at once"
+              },
+              {
+                "id": "C",
+                "text": "Only end",
+                "note": "The Bell is still made, and still dropped"
+              },
+              {
+                "id": "D",
+                "text": "end, then ring",
+                "note": "A name like _bell lives to the block's end"
+              }
+            ],
+            "right": "B",
+            "proof": "Run with rustc 1.100.1: ring, end"
+          }
+        }
+      ],
+      "idea": {
+        "origin": "agent"
+      },
+      "spoken": {
+        "role": "scene",
+        "narration": "The answer is B: ring, then end. A bare underscore binds nothing. The new bell is a temporary, dropped at the end of its own statement, before the next line runs. Why not A, nothing, since it doesn't compile? Binding to an underscore is allowed. It is the usual way to say a value isn't wanted. Why not C, only end? The bell is still made, and still dropped. Why not D, end, then ring? That is what a name does, even one that starts with an underscore: it lives to the end of the block. How that's known: The program was run, and it printed ring, then end."
+      }
+    },
+    {
+      "id": "typescript-q1",
+      "picture": {
+        "kind": "card"
+      },
+      "durationMs": 10000,
+      "voiceInMs": 200,
+      "overrides": {},
+      "burnIns": [
+        {
+          "kind": "quiz",
+          "params": {
+            "kicker": "TYPESCRIPT · CARD 1 OF 2",
+            "title": "wait(ms) resolves after ms milliseconds. Does forEach respect the await? What does this print?",
+            "code": "const list = [300, 100, 200]\nlist.forEach(async (ms) => {\n  await wait(ms)\n  console.log(ms)\n})\nconsole.log(\"done\")",
+            "choices": [
+              {
+                "id": "A",
+                "text": "done, 300, 100, 200"
+              },
+              {
+                "id": "B",
+                "text": "100, 200, 300, done"
+              },
+              {
+                "id": "C",
+                "text": "done, 100, 200, 300"
+              },
+              {
+                "id": "D",
+                "text": "300, 100, 200, done"
+              }
+            ]
+          }
+        }
+      ],
+      "idea": {
+        "origin": "agent"
+      },
+      "spoken": {
+        "role": "scene",
+        "chapter": "Chapter 2. TypeScript.",
+        "narration": "Card 1. Does for each respect an await inside its callback, and what does this print? A: done, three hundred, one hundred, two hundred. B: one hundred, two hundred, three hundred, done. C: done, one hundred, two hundred, three hundred. D: three hundred, one hundred, two hundred, done."
+      }
+    },
+    {
+      "id": "typescript-q1-why",
+      "picture": {
+        "kind": "card"
+      },
+      "durationMs": 10000,
+      "voiceInMs": 200,
+      "overrides": {},
+      "burnIns": [],
+      "idea": {
+        "origin": "agent"
+      },
+      "spoken": {
+        "role": "spoken",
+        "category": "questions",
+        "exchanges": [
+          {
+            "ask": {
+              "voice": "kokoro",
+              "said": "You picked D. Why?"
+            },
+            "answer": {
+              "voice": "owner",
+              "take": "t1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "typescript-q1-answer",
+      "picture": {
+        "kind": "card"
+      },
+      "durationMs": 10000,
+      "voiceInMs": 200,
+      "overrides": {},
+      "burnIns": [
+        {
+          "kind": "quiz",
+          "params": {
+            "kicker": "TYPESCRIPT · CARD 1 OF 2",
+            "title": "wait(ms) resolves after ms milliseconds. Does forEach respect the await? What does this print?",
+            "code": "const list = [300, 100, 200]\nlist.forEach(async (ms) => {\n  await wait(ms)\n  console.log(ms)\n})\nconsole.log(\"done\")",
+            "choices": [
+              {
+                "id": "A",
+                "text": "done, 300, 100, 200",
+                "note": "The waits run together, not in the list's order"
+              },
+              {
+                "id": "B",
+                "text": "100, 200, 300, done",
+                "note": "That needs await Promise.all over a map"
+              },
+              {
+                "id": "C",
+                "text": "done, 100, 200, 300",
+                "note": "forEach drops each promise, so nothing waits"
+              },
+              {
+                "id": "D",
+                "text": "300, 100, 200, done",
+                "note": "A for...of loop with an await does this"
+              }
+            ],
+            "right": "C",
+            "picked": "D",
+            "proof": "Run with node 22.24.0: done, 100, 200, 300"
+          }
+        }
+      ],
+      "idea": {
+        "origin": "agent"
+      },
+      "spoken": {
+        "role": "scene",
+        "narration": "The answer is C: done, one hundred, two hundred, three hundred. For each calls the callback three times and drops the promise each call returns. So all three waits start at once, done prints straight away, and the shortest wait ends first. You expected each turn to wait for the one before. The await does pause, but only inside its own callback; for each never looks at the promise that comes back. Why not D, three hundred, one hundred, two hundred, done? That is what a for of loop does with an await in its body: it finishes each turn before the next one starts. Why not A, done, three hundred, one hundred, two hundred? The waits run together, not one after another, so the order of the list doesn't decide which ends first. Why not B, one hundred, two hundred, three hundred, done? For done to come last, something has to wait for the three promises. That is await promise dot all, over a map. For each returns undefined, so there is nothing to await. How that's known: Node twenty-two ran it, and printed done, then one hundred, two hundred and three hundred."
+      }
+    },
+    {
+      "id": "typescript-q2",
+      "picture": {
+        "kind": "card"
+      },
+      "durationMs": 10000,
+      "voiceInMs": 200,
+      "overrides": {},
+      "burnIns": [
+        {
+          "kind": "quiz",
+          "params": {
+            "kicker": "TYPESCRIPT · CARD 2 OF 2",
+            "title": "Which of the last two lines does the compiler refuse?",
+            "code": "type Sizes =\n  Record<\"xl\", number | string>\n\nconst a: Sizes = { xl: \"XL\" }\nconst b = { xl: \"XL\" } satisfies Sizes\n\na.xl.toLowerCase()\nb.xl.toLowerCase()",
+            "choices": [
+              {
+                "id": "A",
+                "text": "Only a.xl.toLowerCase()"
+              },
+              {
+                "id": "B",
+                "text": "Only b.xl.toLowerCase()"
+              },
+              {
+                "id": "C",
+                "text": "Both"
+              },
+              {
+                "id": "D",
+                "text": "Neither"
+              }
+            ]
+          }
+        }
+      ],
+      "idea": {
+        "origin": "agent"
+      },
+      "spoken": {
+        "role": "scene",
+        "narration": "Card 2. One value is annotated with a type, and the other satisfies it. Which of the last two lines does the compiler refuse? A: only the one on a. B: only the one on b. C: both. D: neither."
+      }
+    },
+    {
+      "id": "typescript-q2-answer",
+      "picture": {
+        "kind": "card"
+      },
+      "durationMs": 10000,
+      "voiceInMs": 200,
+      "overrides": {},
+      "burnIns": [
+        {
+          "kind": "quiz",
+          "params": {
+            "kicker": "TYPESCRIPT · CARD 2 OF 2",
+            "title": "Which of the last two lines does the compiler refuse?",
+            "code": "type Sizes =\n  Record<\"xl\", number | string>\n\nconst a: Sizes = { xl: \"XL\" }\nconst b = { xl: \"XL\" } satisfies Sizes\n\na.xl.toLowerCase()\nb.xl.toLowerCase()",
+            "choices": [
+              {
+                "id": "A",
+                "text": "Only a.xl.toLowerCase()",
+                "note": "The annotation widened it to number | string"
+              },
+              {
+                "id": "B",
+                "text": "Only b.xl.toLowerCase()",
+                "note": "satisfies keeps the object's own type"
+              },
+              {
+                "id": "C",
+                "text": "Both",
+                "note": "Only the annotated one was widened"
+              },
+              {
+                "id": "D",
+                "text": "Neither",
+                "note": "The annotation is its type from then on"
+              }
+            ],
+            "right": "A",
+            "proof": "Run with tsc 7.0.2: refused, TS2339"
+          }
+        }
+      ],
+      "idea": {
+        "origin": "agent"
+      },
+      "spoken": {
+        "role": "scene",
+        "narration": "The answer is A: only the one on a. The annotation makes every entry a number or a string, and a number has no to lower case. Why not B, only the one on b? Satisfies checks the object against the type and then keeps the object's own type, where x l is a string. Why not C, both? Only the annotated one was widened. Why not D, neither? TypeScript doesn't remember that the entry on a was a string. The annotation is its type from then on. How that's known: The TypeScript compiler refused that one line, and no other."
+      }
+    },
+    {
+      "id": "close",
+      "picture": {
+        "kind": "card"
+      },
+      "durationMs": 10000,
+      "voiceInMs": 200,
+      "overrides": {},
+      "burnIns": [
+        {
+          "kind": "flow",
+          "params": {
+            "kicker": "QUICKFIRE",
+            "title": "Coming back to it",
+            "steps": [
+              {
+                "label": "One language",
+                "note": "Each is a chapter of its own."
+              },
+              {
+                "label": "Pause and pick",
+                "note": "Before the answer is marked."
+              },
+              {
+                "label": "Say why",
+                "note": "Aloud, then hear if it holds."
+              }
+            ]
+          }
+        }
+      ],
+      "idea": {
+        "origin": "agent"
+      },
+      "spoken": {
+        "role": "close",
+        "said": "Come back to the for each card first. When you want each turn to finish before the next, write a for of loop; when you want them together and then to go on, await promise dot all. To go through one language again, start from its chapter. Pause on each card, pick one, and say why aloud before the answer is marked."
+      }
+    }
+  ],
+  "burnIns": [],
+  "stamp": {
+    "sources": ["paulgsc/some-ui@86ed76f"],
+    "date": "2027-01-18"
+  },
+  "revisions": [],
+  "notes": []
+}

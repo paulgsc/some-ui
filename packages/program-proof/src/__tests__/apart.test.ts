@@ -3,8 +3,8 @@ import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { apart } from "@program-proof/apart"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { apart } from "./apart"
 
 /**
  * PA1 (paulgsc/some-ui#4116). Run as root, as the routine is: `pnpm test:apart`,

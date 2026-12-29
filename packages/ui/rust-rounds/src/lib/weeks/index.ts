@@ -29,8 +29,6 @@
  * `lib/home-link/rust-rounds.ts`, LA15), after the rounds'; no screen waits
  * on it.
  */
-import type { RustcRun } from "@rust-rounds/lib/formats"
-import { RustcRunSchema } from "@rust-rounds/lib/formats"
 import type { Week } from "@rust-rounds/lib/formats/week"
 import {
   upgradeWeek,
@@ -53,6 +51,8 @@ import {
   unexpectedAnswer,
   writeKept,
 } from "@some-ui/core-utils"
+import type { RustcRun } from "@some-ui/program-proof"
+import { RustcRunSchema } from "@some-ui/program-proof"
 import { z } from "zod"
 
 /** The weeks home holds for this phone's person. */

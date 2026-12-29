@@ -295,6 +295,11 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       why: "job-desk's main entry: the Jobs wing's Drive files, which only the Android app's Jobs wing reads and writes (src/lib/jobs). The web builds take only its id rule (the résumé builder) and its sample entry (/job-run)",
     },
     {
+      modules: ["packages/program-proof/src/proof.ts"],
+      profiles: [MOBILE_PROFILE],
+      why: "whether a run did what a program's writer said (#4475): only a card of Rust Rounds asks, in the Android app; the web builds draw a week's kept runs through the package's schemas alone",
+    },
+    {
       modules: ["apps/www/src/lib/practice-entry/**"],
       profiles: [MOBILE_PROFILE],
       why: "each way into a practice and how it was reached (RD3b, #3948): only the Android app has the practices Clock plans and sends their evidence home, so main.tsx installs it behind VITE_DEVICE_BACKEND and no other build takes it",
