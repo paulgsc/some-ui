@@ -140,7 +140,8 @@ Since you, months later, are the listener:
 - Keep a chapter line to one short sentence. Keep the whole essay under
   about eight minutes (a scene's narration is usually 80 to 150 words);
   a subject that needs more may run to twelve (C1426). Past twelve
-  `cards-check` refuses it: split the subject into two essays.
+  `cards-check` refuses it: split the subject into two essays. (A week of
+  Quickfire's cards has a length of its own, C3048.)
 
 ## Steps
 

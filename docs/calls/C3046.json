@@ -5,14 +5,14 @@
   "paths": [
     "some-ui:packages/ui/interview-week/src/lib/quickfire/essay.ts"
   ],
-  "chose": "One essay a set, so one a language and week, never one for the whole week. A spoken cards essay runs at most twelve minutes by its words (C1426), before the owner's takes are added, and by that measure one full set of twelve cards fills it. It also lets the owner study or rewatch one language. The words each card may take are twelve minutes shared out over the set's cards, told to the model before it writes and refused after when they run over, so a set is never split into parts.",
+  "chose": "One essay a week, for every language's set together, not one a set. The owner said the cards become \"its own video essay\" at the week's end, and each upload is work by their own hand. Each language is a chapter, so one can be rewatched alone. It is written once every set of the week has closed, since it tells the answers.",
   "options": [
-    "one essay a set (chosen)",
-    "one essay a week for every language, as the issue first said; rejected: two full sets don't fit the length the owner gave, and a language could not be rewatched alone",
-    "split a long set into parts; rejected: a card in quick fire is short, so the words give way first"
+    "one essay a week, a chapter a language (chosen)",
+    "one essay a set; rejected: up to four uploads a week, each by hand, that the owner didn't ask for",
+    "one essay a week with a chapter a card; rejected: a language could not be found or rewatched as one"
   ],
-  "gray": "The owner said the cards become \"its own video essay\" at the week's end, before there were sets by language.",
-  "undo": "Record a call that moves this one, and give `essayOwed` the week's sets together.",
+  "gray": "The owner spoke of the week's cards before there were sets by language.",
+  "undo": "Record a call that moves this one, and give `essayOwed` one set at a time.",
   "refs": [
     "#4469",
     "#4473"

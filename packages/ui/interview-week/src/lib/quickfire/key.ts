@@ -44,6 +44,7 @@ import {
   IdSchema,
   TextSchema,
 } from "@interview-week/lib/week"
+import { QUIZ_MOST } from "@some-ui/burn-ins/contract"
 import {
   fnv1a,
   FULL_COMMIT,
@@ -91,15 +92,15 @@ const PROOFS: Record<
 /**
  * How a card reads at a glance, in seconds (the owner's "quick fire"). Policy
  * (C771), held where cards are written, so moving it refuses no set a phone
- * already has. The width is the phone's 40 columns, which
+ * already has. The numbers are what the essay's card draws (`QUIZ_MOST`). The width is the phone's 40 columns, which
  * Rust Rounds' programs fit too (`LINE_WIDTH_CAP` in its `lib/lint`; its
  * `lib/sample-week`).
  */
 const SHORT = {
-  question: 140,
-  choice: 80,
-  codeLines: 12,
-  codeColumns: 40,
+  question: QUIZ_MOST.title,
+  choice: QUIZ_MOST.choice,
+  codeLines: QUIZ_MOST.codeLines,
+  codeColumns: QUIZ_MOST.codeColumns,
 } as const
 
 /**

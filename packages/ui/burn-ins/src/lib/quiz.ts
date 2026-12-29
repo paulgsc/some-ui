@@ -137,7 +137,7 @@ export const QUIZ_MARKS = {
 } as const
 
 /** In the frame's pixels; both frames' shorter side is 1080 (`./geometry`). */
-const TITLE_SIZES = [54, 48, 44, 40, 36, 32, 28] as const
+const TITLE_SIZES = [54, 48, 44, 40, 36, 32, 28, 24, 20, 16] as const
 const TITLE_DY = 64
 const CODE_SIZES = [34, 30, 27, 24, 21, 18] as const
 const CODE_LEADING = 1.3

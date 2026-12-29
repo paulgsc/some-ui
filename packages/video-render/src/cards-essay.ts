@@ -108,6 +108,21 @@ export const CARDS_VOICE_ROLES: Readonly<Record<CardsSpeaker, VoiceRole>> = {
  */
 export const CARDS_MOST_MS = 720_000
 
+/**
+ * The longest a week of Quickfire's cards runs, the owner's takes included
+ * (C3048, which moves C1426 for this kind alone): a week is one essay of
+ * several languages, each a chapter that can be rewatched on its own, so it
+ * holds what would be several essays.
+ */
+export const QUICKFIRE_MOST_MS = 1_200_000
+
+/** A week of Quickfire's essay's key: `quickfire-<week>-<YYYY-MM-DD>`. */
+export const QUICKFIRE_KEY = /^quickfire-(\d{4}-w\d{2})-\d{4}-\d{2}-\d{2}$/
+
+/** The longest the essay `key` runs. */
+const mostMsOf = (key: string): number =>
+  QUICKFIRE_KEY.test(key) ? QUICKFIRE_MOST_MS : CARDS_MOST_MS
+
 /** A slug, then the stamp's day: `<slug>-<YYYY-MM-DD>`. */
 export const CARDS_KEY = /^[a-z0-9]+(-[a-z0-9]+)*-(\d{4}-\d{2}-\d{2})$/
 
@@ -211,7 +226,7 @@ export function parseCardsEssay(key: string, raw: unknown): Parsed<CutList> {
           `${s.id}: its picture is a ${s.picture.kind}, not a card or a screen of the app`
       ),
     ...(isSpokenEssay(cut.value)
-      ? spokenProblems(cut.value)
+      ? spokenProblems(cut.value, mostMsOf(key))
       : shots
           .filter((s) => s.spoken !== undefined)
           .map(
@@ -233,11 +248,11 @@ const opensIntroduced = (cut: CutList): boolean => opens(cut.shots[0]?.spoken)
  * Every reason a spoken essay can't be said: a scene that says nothing, no
  * intro first (after the owner's spoken introduction, where the essay opens
  * on one: C814), an intro, an introduction or a close out of place, no scene that teaches,
- * and words that run past `CARDS_MOST_MS`.
+ * and words that run past `mostMs`, its kind's (`mostMsOf`).
  * Whether each line is one the speaker can say is the cut list's own
  * (`SayableSchema`).
  */
-function spokenProblems(cut: CutList): Array<string> {
+function spokenProblems(cut: CutList, mostMs: number): Array<string> {
   const { shots } = cut
   const last = shots.length - 1
   const problems: Array<string> = []
@@ -303,9 +318,9 @@ function spokenProblems(cut: CutList): Array<string> {
         `${scene.id}: the spoken card ${scene.spoken.card} plays a scene by this id, and another scene has it`
       )
   const ms = estimatedCardsMs(cut)
-  if (ms > CARDS_MOST_MS)
+  if (ms > mostMs)
     problems.push(
-      `it runs about ${Math.ceil(ms / 60_000)} minutes by its words, and a spoken essay runs at most ${CARDS_MOST_MS / 60_000}: split it into two essays`
+      `it runs about ${Math.ceil(ms / 60_000)} minutes by its words, and a spoken essay runs at most ${mostMs / 60_000}: split it into two essays`
     )
   return problems
 }

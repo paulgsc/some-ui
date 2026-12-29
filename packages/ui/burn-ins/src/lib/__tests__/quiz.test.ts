@@ -54,11 +54,16 @@ const ASKING = {
   ],
 }
 
-/** `n` characters of the widest letter: one word, or words of eight. */
-const wide = (n: number, spaced: boolean): string =>
+/** `n` characters of `letter`, in words of `word`. */
+const wide = (n: number, letter: string, word: number): string =>
   Array.from({ length: n }, (_, i) =>
-    spaced && i % 9 === 8 && i < n - 1 ? " " : "W"
+    i % (word + 1) === word && i < n - 1 ? " " : letter
   ).join("")
+
+/** The widest letters: one the font has, and one it lacks, counted at its widest. */
+const LETTERS_WIDE = ["W", "漢"]
+/** Words short, long enough to waste most of a row, and unbroken. */
+const WORDS = [1, 8, 24, 29, 45, 200]
 
 describe("a quiz card", () => {
   it("asks with the choices coming in one at a time, and never says which is right", () => {
@@ -113,55 +118,81 @@ describe("a quiz card", () => {
   })
 
   it("QZ1: is never refused for fitting within its bounds, and stays in its regions", () => {
+    const code = Array(QUIZ_MOST.codeLines)
+      .fill("x".repeat(QUIZ_MOST.codeColumns))
+      .join("\n")
+    const styles = LETTERS_WIDE.flatMap((letter) =>
+      WORDS.map(
+        (word) =>
+          (n: number): string =>
+            wide(n, letter, word)
+      )
+    )
     let drawn = 0
     for (const frame of FRAMES)
       for (const layout of layoutsOf(frame).filter(
         (l) => l === "cards" || l === "cast-cards"
       ))
-        for (const spaced of [false, true])
+        for (const text of styles)
           for (let n = 2; n <= QUIZ_MOST.choices; n++)
             for (const coded of [false, true])
-              for (const state of ["asking", "bare", "full"] as const) {
-                const params = {
-                  kicker: "RUST · CARD 12 OF 12",
-                  title: wide(QUIZ_MOST.title, spaced),
-                  stamp: STAMP,
-                  ...(coded
-                    ? {
-                        code: Array.from({ length: QUIZ_MOST.codeLines }, () =>
-                          "x".repeat(QUIZ_MOST.codeColumns)
-                        ).join("\n"),
-                      }
-                    : {}),
-                  choices: LETTERS.slice(0, n).map((id) => ({
-                    id,
-                    text: wide(QUIZ_MOST.choice, spaced),
-                    ...(state === "full"
-                      ? { note: wide(QUIZ_MOST.note, spaced) }
+              for (const state of [
+                "asking",
+                "bare",
+                "wrong",
+                "both",
+              ] as const) {
+                const full = state === "wrong" || state === "both"
+                const p = quiz(
+                  {
+                    kicker: "TYPESCRIPT · CARD 12 OF 12",
+                    title: text(QUIZ_MOST.title),
+                    stamp: STAMP,
+                    ...(coded ? { code } : {}),
+                    choices: LETTERS.slice(0, n).map((id) => ({
+                      id,
+                      text: text(QUIZ_MOST.choice),
+                      ...(full ? { note: text(QUIZ_MOST.note) } : {}),
+                    })),
+                    ...(state === "asking" ? {} : { right: "B" }),
+                    ...(full
+                      ? {
+                          picked: state === "both" ? "B" : "A",
+                          proof: text(QUIZ_MOST.proof),
+                        }
                       : {}),
-                  })),
-                  ...(state === "asking" ? {} : { right: "B" }),
-                  ...(state === "full"
-                    ? { picked: "B", proof: wide(QUIZ_MOST.proof, spaced) }
-                    : {}),
-                }
-                const p = quiz(params, frame, layout)
-                expect(
-                  p,
-                  JSON.stringify([frame, spaced, n, coded, state])
-                ).toMatchObject({ ok: true })
-                if (!p.ok) continue
+                  },
+                  frame,
+                  layout
+                )
+                if (!p.ok)
+                  throw new Error(
+                    `${text(9)} ${n} ${String(coded)} ${state}: ${p.problems.join("; ")}`
+                  )
                 drawn += 1
                 const g = geometryOf(frame)
+                const f = shown(p.value, 60_000)
                 const boxes = boxesOf(frameAt(p.value, 60_000))
-                for (const box of boxes)
-                  expect(
+                const apart = boxes.every((a, i) =>
+                  boxes.slice(i + 1).every((b) => !overlaps(a, b))
+                )
+                const within = boxes.every(
+                  (box) =>
                     inside(box, g.regions.header) || inside(box, g.regions.body)
-                  ).toBe(true)
-                for (const [i, a] of boxes.entries())
-                  for (const b of boxes.slice(i + 1))
-                    expect(overlaps(a, b)).toBe(false)
+                )
+                // And in each choice, its letter, text, mark and note.
+                const clear = f.choices.every((c) => {
+                  const parts = [...c.blocks, ...c.said.blocks].map(
+                    (x) => x.box
+                  )
+                  return parts.every(
+                    (a, i) =>
+                      inside(a, c.panel.box) &&
+                      parts.slice(i + 1).every((b) => !overlaps(a, b))
+                  )
+                })
+                expect([apart, within, clear]).toEqual([true, true, true])
               }
-    expect(drawn).toBeGreaterThan(100)
+    expect(drawn).toBeGreaterThan(1000)
   })
 })

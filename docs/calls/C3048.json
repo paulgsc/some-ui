@@ -1,0 +1,23 @@
+{
+  "id": "C3048",
+  "made": "2026-12-29",
+  "by": "claude",
+  "moves": "C1426",
+  "paths": [
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/essay.ts",
+    "some-ui:packages/video-render/src/cards-essay.ts"
+  ],
+  "chose": "A week of Quickfire's essay runs at most twenty minutes, the owner's takes included, where every other spoken cards essay keeps C1426's twelve by its words. The teaching has fourteen of them, which is twelve cards in all, over every language, at about a minute each; the takes have at least six, about half a minute a card. The routine sizes the week to twelve cards. When the takes run past their share, the longest is left out, whole, then the next, until the week fits. The teaching never gives way, no take is ever cut short, and the essay says on that card that the recording was left out and that home still has it.",
+  "options": [
+    "twenty minutes, twelve cards, the longest take left out first (chosen)",
+    "keep twelve minutes; rejected: twelve cards' teaching alone fills it, with no room for the owner's voice",
+    "no limit, as long as the takes run; rejected: twelve takes of three minutes would make an hour of a week that is meant to be quick",
+    "trim each take to its share; rejected: nothing of the owner's is cut or edited"
+  ],
+  "gray": "The owner gave no length. Twelve minutes was their bound for another essay, and how much of a long answer to play is theirs to notice.",
+  "undo": "Record a call that moves this one, and change QUICKFIRE_MOST_MS in cards-essay.ts, and WEEK_CARDS_MOST and TEACHING_MOST_MS in essay.ts.",
+  "refs": [
+    "#4469",
+    "#4473"
+  ]
+}
