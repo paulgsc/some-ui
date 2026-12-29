@@ -97,7 +97,14 @@ const setTurns = createTurns(Infinity)
  * What home's answer came to for the week's sets, for a screen that has none:
  * it had none, this phone holds what it had, or why this phone doesn't.
  */
-export type SetsLook = "none" | "held" | "unreadable" | "noRoom" | "failed"
+export type SetsLook =
+  | "none"
+  | "held"
+  /** It has some, and they didn't get here. */
+  | "notGot"
+  | "unreadable"
+  | "noRoom"
+  | "failed"
 
 /**
  * One exchange through `send`: this week's sets that this phone lacks come to
@@ -118,7 +125,8 @@ export async function exchangeSets(
     return { kind: "synced" }
   }
   if (list.status !== 200) {
-    looked("failed")
+    // Busy says nothing of the sets, and the link says it with home unasked.
+    if (list.status !== 429) looked("failed")
     return unexpectedAnswer("Quickfire's sets", list.status)
   }
   const listed = readAs(ListSchema, list.body)
@@ -133,6 +141,8 @@ export async function exchangeSets(
     .filter((id) => id.startsWith(week))
   const isUnread = (id: string): boolean => unread.has(`${pairing}/${id}`)
   const lacking = open.filter((id) => !held.has(id) && !isUnread(id))
+  // Before they are asked for: a run can end with no answer to one.
+  if (lacking.length > 0) looked("notGot")
   const full: Array<string> = []
   const ended = await eachInTurn(
     setTurns,
@@ -156,8 +166,8 @@ export async function exchangeSets(
   )
   if (open.length === 0) looked("none")
   else if (full.length > 0) looked("noRoom")
-  else if (ended.kind !== "synced") looked("failed")
-  else looked(open.some((id) => isUnread(id)) ? "unreadable" : "held")
+  else if (ended.kind === "synced")
+    looked(open.some((id) => isUnread(id)) ? "unreadable" : "held")
   return full.length > 0 && ended.kind === "synced"
     ? { kind: "failed", why: "fault" }
     : ended

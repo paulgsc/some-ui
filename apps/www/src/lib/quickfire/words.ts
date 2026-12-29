@@ -56,6 +56,7 @@ function whyNone(
       const answered = {
         none: `Home had none when it last answered: ${at}.`,
         failed: `Home couldn't give them when it last answered: ${at}.`,
+        notGot: "Home has them, and this phone couldn't get them yet.",
         unreadable: "Home has some that this version of the app can't read.",
         noRoom: "Home has them, and this phone had no room to keep them.",
       } satisfies Record<typeof none.look, string>

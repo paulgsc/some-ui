@@ -63,6 +63,8 @@ const NONE = json({ sets: [] })
 const YET = "This week's cards aren't on this phone yet. "
 
 type Screen = {
+  /** Draws it again, as its minute clock would. */
+  readonly redraw: () => void
   readonly says: () => string | null
   readonly close: () => void
 }
@@ -125,11 +127,15 @@ async function opened(): Promise<World> {
       }
     },
     open: async (): Promise<Screen> => {
-      const { result, unmount } = renderHook(() =>
+      const { result, unmount, rerender } = renderHook(() =>
         useNoCards(store.sets().length === 0)
       )
       await settle()
-      return { says: (): string | null => result.current, close: unmount }
+      return {
+        redraw: rerender,
+        says: (): string | null => result.current,
+        close: unmount,
+      }
     },
   }
   let record: string | null = JSON.stringify({
@@ -257,6 +263,41 @@ it("says home wasn't reached until it has answered once this week, and then its 
   expect(next.says()).toBe(`${YET}It couldn't reach home when it last asked.`)
 })
 
+it("keeps home's last answer while home is busy, and gives up 'none' once it lists some", async () => {
+  const world = await opened()
+  const none = (await world.open()).says()
+  cleanup()
+  theClock().pass(5 * 60_000)
+  vi.setSystemTime(theClock().now())
+  world.answer = (): HomeAnswer => json({}, 429)
+  for (let n = 0; n < 2; n += 1) {
+    expect((await world.open()).says()).toBe(none)
+    cleanup()
+  }
+  // Home free again: it lists a set, and gives no answer to the ask for it.
+  world.away()
+  const { answer: silent } = world
+  world.answer = (asked): HomeAnswer =>
+    asked === LIST ? setAsked(asked) : silent(asked)
+  await pass(3_600_000)
+  expect((await world.open()).says()).toBe(
+    `${YET}Home has them, and this phone couldn't get them yet.`
+  )
+})
+
+it("asks for the new week as it turns on an open screen", async () => {
+  const world = await opened()
+  const { redraw } = await world.open()
+  const before = world.asked.length
+  redraw()
+  await settle()
+  expect(world.asked).toHaveLength(before)
+  vi.setSystemTime(NOW + 7 * 86_400_000)
+  redraw()
+  await settle()
+  expect(world.asked).toHaveLength(before + 1)
+})
+
 it("gives the day of an answer that isn't today's", async () => {
   const world = await opened()
   world.away()
@@ -267,20 +308,25 @@ it("gives the day of an answer that isn't today's", async () => {
 
 it("says home signed the phone out only until it is paired anew, and asks then", async () => {
   const world = await opened()
+  // What this home answers is not the next one's.
+  expect((await world.open()).says()).toContain("Home had none")
+  cleanup()
   world.answer = (): HomeAnswer => json({}, 401)
   const { says } = await world.open()
   expect(says()).toBe(
     `${YET}Home no longer knows this phone. Pair it again in Settings.`
   )
+  world.away()
+  const { answer: silent } = world
   world.answer = (asked): HomeAnswer =>
-    asked === LIST ? NONE : json({ token: "t2", expiresAt: 1 })
+    asked === LIST ? silent(asked) : json({ token: "t2", expiresAt: 1 })
   const before = world.asked.filter((asked) => asked === LIST).length
   await act(() =>
     theLink().pair({ base: BASE, host: "home.example" }, "123456", "phone")
   )
   await settle()
   expect(theLink().getSnapshot().link).toMatchObject({ kind: "paired" })
-  expect(says()).toContain("Home had none when it last answered")
+  expect(says()).toBe(`${YET}It couldn't reach home when it last asked.`)
   expect(world.asked.filter((asked) => asked === LIST).length).toBeGreaterThan(
     before
   )

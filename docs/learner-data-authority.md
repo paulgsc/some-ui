@@ -943,7 +943,7 @@ it with its own ask, not a lane's run.
   without carrying the claim to its new place.
 - _Scope:_ `apps/www/src/lib/home-link/kept-watch.ts`, `lanes.ts`, `lane-order.ts`,
   `kept-runtime.ts`, `kept-model.ts`, `pull.ts`, `runtime.ts`, `model.ts`,
-  `routine.ts`, `leetype-log.ts` and each lane's `revision` beside them;
+  `routine.ts`, `leetype-log.ts`, `quickfire.ts` and each lane's `revision` beside them;
   `apps/www/src/components/device-home-glyph.tsx`,
   `apps/www/src/components/settings/device-kept-on-home.tsx`,
   `apps/www/src/components/aph/device-aph-lane.tsx`,
@@ -958,7 +958,8 @@ it with its own ask, not a lane's run.
   app is a reading of intent: a test sees a listener, not why it is there.
   Narrowed for #4278 to when a run goes, by reading each caller again:
   `watchKept` only in `useLaneHome`'s effect; `askKept` in `watchKept` and
-  `askLane`; `askLane` only in a Send now's `onClick` and
+  `askLane`; `nudgeKept` in `watchKept` and `nudgeLane`, and that only in
+  `useNoCards`' effect; `askLane` only in a Send now's `onClick` and
   `retryVoiceNote`; `drain` only in
   `lanes.ts`. What each lane sends, which it also listed, is `kinds.ts`' and
   the lanes' own tests', so it no longer has to be kept in step here (#4204,
@@ -970,7 +971,9 @@ it with its own ask, not a lane's run.
   the rounds the phone lacks first, at most `READS_PER_EXCHANGE` in all, until
   home has; one whose answer the phone can't read is marked (`unread`) and
   never read again; and what the phone knows home holds is of the home it
-  learned it from (RR4b, #2347).
+  learned it from (RR4b, #2347). Quickfire: a run under way as the week turns
+  asked for the old week's sets, and answers the screen's ask for the new one,
+  so a screen left open with no cards then waits for the next moment.
 
 ### LA16 (retired): written reflections are kept on home, append-only, and the phone lets one go only once home holds it
 
