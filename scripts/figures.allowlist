@@ -36,7 +36,7 @@
 3 apps/www/src/components/jobs/interview/week.tsx
 1 apps/www/src/components/jobs/record.tsx
 1 apps/www/src/components/jobs/scout.tsx
-9 apps/www/src/components/jobs/today.tsx
+8 apps/www/src/components/jobs/today.tsx
 2 apps/www/src/components/reflection/reflect-panel.tsx
 1 apps/www/src/components/reflection/session-reflections-row.tsx
 2 apps/www/src/components/settings/device-my-data-calls.tsx

@@ -19,8 +19,8 @@ import type { Application } from "./course"
 import {
   applicationsOf,
   noticeBoard,
+  openAskIds,
   standingAnswers,
-  standingOutcomes,
 } from "./course"
 import type { JobEvent, JobsState } from "./model"
 
@@ -102,35 +102,34 @@ const goingThrough = (
 ): a is Answered & { answer: "scheduled" | "go" } =>
   a.answer === "scheduled" || a.answer === "go"
 
+/** Whether the reply `outcomeId` has a deck to open. */
+export function hasBrief(state: JobsState, outcomeId: string): boolean {
+  return standingBriefs(state.briefs).has(outcomeId)
+}
+
 /**
- * Which deck a card on Jobs leads to, by its reply's id, among `outcomes`
- * (every reply of an application, or a lone reply): the one that waits on
- * me (`owed`) when its deck has come, else the newest I'm going through
- * with, so the portal stays a tap away until I say it's done. Null when
- * neither has a deck.
+ * The decks of the steps among `outcomes` (every reply of an application)
+ * I'm going through with, by their replies' ids, the newest first, so each
+ * portal stays a tap away until I say it's done: what I scheduled, or, while
+ * I said nothing, what my mail showed booked (JOBMAIL-ACT). One that still
+ * waits on me isn't here.
  */
-export function briefLink(
+export function goingBriefs(
   state: JobsState,
-  outcomes: ReadonlyArray<string>,
-  owed: string | null
-): string | null {
-  const briefs = standingBriefs(state.briefs)
-  if (owed !== null && briefs.has(owed)) return owed
+  outcomes: ReadonlyArray<string>
+): ReadonlyArray<string> {
   const answers = standingAnswers(state.log)
   const settled = settledSteps(state)
-  // Going through: what I scheduled, or, while I said nothing, what my
-  // mail showed booked (JOBMAIL-ACT), the newest first.
-  const going = outcomes
+  return outcomes
     .flatMap((id): ReadonlyArray<{ outcomeId: string; at: string }> => {
-      if (!briefs.has(id)) return []
+      if (!hasBrief(state, id)) return []
       const a = answers.get(id)
       if (a !== undefined) return goingThrough(a) ? [a] : []
       const s = settled.get(id)
       return s?.settled === "scheduled" ? [s] : []
     })
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-    .at(0)
-  return going?.outcomeId ?? null
+    .map((g) => g.outcomeId)
 }
 
 /** A step I'm going through with, for Today's "Coming up". */
@@ -174,46 +173,35 @@ function fingerprintOf(state: JobsState, outcomeId: string): string | null {
 /**
  * Every step I scheduled (or said go to, before that was retired), or my
  * mail showed booked while I said nothing (JOBMAIL-ACT), and haven't said is
- * done, soonest day first and those with no day after, while
- * no other outcome of its application reached the record after the answer
- * (a later reply moves it on, or ends it); those in `held` stay whatever
- * came since, so a list on screen holds still (HS1). By place in the log,
- * not by date: an outcome read from mail is dated when it was sent, which
- * can be before the answer it follows.
+ * done, soonest day first and those with no day after, while nothing since
+ * the reply ended it (`openAskIds`): a later ask of its application leaves
+ * it (C3078). Those in `held` stay whatever came since, so a list on screen
+ * holds still (HS1).
  */
 export function booked(
   state: JobsState,
   held: ReadonlySet<string> = new Set()
 ): ReadonlyArray<Booked> {
-  const standing = standingOutcomes(state.log)
-  const place = new Map(state.log.map((e, i) => [e.id, i]))
+  const open = openAskIds(state.log)
   const briefs = standingBriefs(state.briefs)
   const applications = applicationsOf(state)
   const answers = standingAnswers(state.log)
   const going = [
     ...[...answers.values()].filter(goingThrough).map((a) => ({
       outcomeId: a.outcomeId,
-      id: a.id,
       on: a.answer === "scheduled" ? (a.on ?? null) : null,
     })),
     ...[...settledSteps(state).values()].flatMap((e) =>
       e.settled === "scheduled" && !answers.has(e.outcomeId)
-        ? [{ outcomeId: e.outcomeId, id: e.id, on: e.on ?? null }]
+        ? [{ outcomeId: e.outcomeId, on: e.on ?? null }]
         : []
     ),
   ]
   return going
     .flatMap((a): ReadonlyArray<Booked> => {
-      const fingerprint = fingerprintOf(state, a.outcomeId)
-      const answeredAt = place.get(a.id) ?? 0
-      const since = standing.some(
-        (o) =>
-          fingerprint !== null &&
-          o.fingerprint === fingerprint &&
-          o.id !== a.outcomeId &&
-          (place.get(o.id) ?? 0) > answeredAt
-      )
-      if (since && !held.has(a.outcomeId)) return []
+      const ended =
+        fingerprintOf(state, a.outcomeId) !== null && !open.has(a.outcomeId)
+      if (ended && !held.has(a.outcomeId)) return []
       const brief = briefs.get(a.outcomeId) ?? null
       const names =
         brief === null

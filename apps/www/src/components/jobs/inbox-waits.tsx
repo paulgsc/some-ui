@@ -22,7 +22,7 @@ import {
 } from "@/lib/jobs/words"
 
 import { BoardNotice } from "./board-notice"
-import { BriefLinks } from "./brief-links"
+import { BriefLink } from "./brief-links"
 import { useJobs } from "./parts"
 
 export const InboxWait = ({
@@ -44,7 +44,7 @@ export const InboxWait = ({
       </span>
       <BoardNotice board={noticeBoard(state.log, reply.id)} />
       <span className="text-muted-foreground text-xs">{inboxWaitsWhy}</span>
-      <BriefLinks outcomes={[reply.id]} owed={reply.id} />
+      <BriefLink outcomeId={reply.id} />
       <Button
         type="button"
         size="sm"

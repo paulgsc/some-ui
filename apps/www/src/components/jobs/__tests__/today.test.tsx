@@ -530,6 +530,79 @@ describe("Today, while an application waits on me (JOBMAIL-FIRST)", () => {
     expect(screen.queryByText("1 job now waits on you.")).toBeNull()
   })
 
+  it("shows every ask of one job, answers one alone, and says a new one over the list (C3078)", async () => {
+    await showToday("2026-10-22T14:00:00Z", "2026-10-22")
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { digest } = await import("@/lib/jobs/__tests__/fixture")
+    const [pick] = digest("2026-10-22").picks
+    const ref: PickRef = {
+      day: "2026-10-22",
+      pickId: pick.id,
+      fingerprint: pick.fingerprint,
+    }
+    act(() => {
+      phoneJobs().record({ type: "taken", ...ref })
+      phoneJobs().record({
+        type: "debrief",
+        ...ref,
+        minutes: null,
+        friction: null,
+        chips: [],
+        what: "",
+        voice: [],
+        result: "submitted",
+      })
+      phoneJobs().addOutcome(pick.fingerprint, "screen")
+      phoneJobs().addOutcome(pick.fingerprint, "interview")
+    })
+    // Two asks of one job are one job.
+    expect(screen.getByText("1 job now waits on you.")).toBeTruthy()
+    expect(screen.getByText("Show it")).toBeTruthy()
+    await reopenToday()
+    const SCREEN = "Oct 22: A next step waits on you."
+    const INTERVIEW = "Oct 22: An interview waits on you."
+    const OFFER = "Oct 22: An offer waits on your answer."
+    expect(screen.getByText(SCREEN)).toBeTruthy()
+    expect(screen.getByText(INTERVIEW)).toBeTruthy()
+    // One that comes while the list is open never grows its card.
+    act(() => {
+      phoneJobs().addOutcome(pick.fingerprint, "offer")
+    })
+    expect(screen.queryByText(OFFER)).toBeNull()
+    expect(screen.getByText("1 job now waits on you.")).toBeTruthy()
+    act(() => {
+      fireEvent.click(screen.getByText("Show it"))
+    })
+    expect(screen.getByText(OFFER)).toBeTruthy()
+    // The second ask's own button answers it, and only it.
+    act(() => {
+      fireEvent.click(
+        screen.getAllByRole("button", { name: "I’ve done my part" })[1]
+      )
+    })
+    expect(
+      screen.getByText(
+        `${INTERVIEW} It leaves Waits on you. It stays in the record.`
+      )
+    ).toBeTruthy()
+    const confirms = screen.getAllByRole("button", {
+      name: "I’ve done my part",
+    })
+    act(() => {
+      fireEvent.click(confirms[confirms.length - 1])
+    })
+    expect(screen.queryByText(INTERVIEW)).toBeNull()
+    expect(screen.getByText(SCREEN)).toBeTruthy()
+    expect(screen.getByText(OFFER)).toBeTruthy()
+    const log = phoneJobs().getSnapshot().state.log
+    expect(log.at(-1)).toMatchObject({
+      type: "answered",
+      outcomeId: log.find(
+        (e) => e.type === "outcome" && e.event === "interview"
+      )?.id,
+    })
+  })
+
   it("badges a reply that waits from a board's message notice with the board (C2235)", async () => {
     vi.setSystemTime(new Date("2026-10-22T14:00:00Z"))
     mockJobs()

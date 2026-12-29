@@ -2,7 +2,8 @@
  * Does a next step's deck (JOBMAIL-STEP) fit the phone, now that it grows to
  * the foot of the screen so all of it swipes (C2050): its first card and its
  * last, where I answer, each at each of the phone's sizes, held sideways
- * included. Each screen's first words are its back link. Upright, the deck
+ * included; and Today beside it, while one job asks for several things
+ * (C3078). Each deck's first words are its back link. Upright, the deck
  * reaches the foot of the body, Prev and Next at its bottom.
  *
  *   pnpm --filter www build:fit-phone
@@ -13,7 +14,11 @@ import { expect, test } from "@playwright/test"
 import { fitsEachPhone, PHONE_VIEWPORTS, servePhonePage } from "./harness"
 import type { BriefId } from "./phone-page/brief"
 
-const FIXTURES: ReadonlyArray<BriefId> = ["brief-first", "brief-last"]
+const FIXTURES: ReadonlyArray<BriefId> = [
+  "brief-first",
+  "brief-last",
+  "jobs-asks",
+]
 
 fitsEachPhone("A next step's deck fits the phone", FIXTURES, "a")
 

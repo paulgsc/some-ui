@@ -8,7 +8,7 @@ import {
   noticeBoard,
   standingAnswers,
   waitingReplies,
-  waitsOnYou,
+  owedOf,
 } from "@/lib/jobs/course"
 import { kitOf } from "@/lib/jobs/digests"
 import type {
@@ -580,6 +580,8 @@ describe("progressOf", () => {
 })
 
 describe("courseOf", () => {
+  const asks = (course: Course): ReadonlyArray<Outcome> =>
+    owedOf(course).map((o) => o.event)
   const dayOf = (at: Date): string => at.toISOString().slice(0, 10)
   const debriefed = (result: "submitted" | "gave-up" | "closed"): JobsState =>
     record(record(opened, { type: "taken", ...ref() }), {
@@ -691,7 +693,7 @@ describe("courseOf", () => {
       since: DAY,
       reached: null,
       next: ["viewed", "reply", "screen", "interview", "offer", "rejected"],
-      owed: null,
+      owed: [],
     })
     expect(course(sent, "2026-11-17")).toMatchObject({
       next: expect.arrayContaining(["no-reply-30d"]),
@@ -714,7 +716,13 @@ describe("courseOf", () => {
       since: DAY,
       reached: "screen",
       next: ["interview", "offer", "rejected"],
-      owed: { id: applicationsOf(screened)[0].outcomes[1].id, event: "screen" },
+      owed: [
+        {
+          id: applicationsOf(screened)[0].outcomes[1].id,
+          event: "screen",
+          on: "2026-10-20",
+        },
+      ],
     })
   })
 
@@ -742,7 +750,7 @@ describe("courseOf", () => {
   it("waits on me until I say I did my part, and again once they answer", () => {
     const screened = heard(debriefed("submitted"), "screen")
     const [screen] = applicationsOf(screened)[0].outcomes
-    expect(waitsOnYou(course(screened))).toBe("screen")
+    expect(asks(course(screened))).toEqual(["screen"])
     expect(
       record(screened, { type: "answered", outcomeId: "nope", answer: "done" })
     ).toBe(screened)
@@ -751,41 +759,78 @@ describe("courseOf", () => {
       outcomeId: screen.id,
       answer: "done",
     })
-    expect(course(done)).toMatchObject({ reached: "screen", owed: null })
-    expect(waitsOnYou(course(done))).toBeNull()
-    // The interview they write back with waits on me again.
+    expect(course(done)).toMatchObject({ reached: "screen", owed: [] })
+    // What they write back with waits on me again, a reply after a screen too.
     const asked = heard(done, "interview", "2026-10-31")
-    expect(waitsOnYou(course(asked))).toBe("interview")
-    // A reply after a screen I answered waits on me again, as a reply.
+    expect(asks(course(asked))).toEqual(["interview"])
     const wrote = heard(done, "reply", "2026-10-30")
-    expect(waitsOnYou(course(wrote))).toBe("reply")
+    expect(asks(course(wrote))).toEqual(["reply"])
     expect(course(wrote)).toMatchObject({ reached: "screen" })
-    // An offer waits on my answer until I give it.
-    const offered = heard(asked, "offer", "2026-11-02")
-    const offer = applicationsOf(offered)[0].outcomes.at(-1)
-    expect(waitsOnYou(course(offered))).toBe("offer")
-    expect(
-      waitsOnYou(
-        course(
-          record(offered, {
-            type: "answered",
-            outcomeId: offer?.id ?? "",
-            answer: "done",
-          })
-        )
-      )
-    ).toBeNull()
-    // A rejection after a screen ends it: nothing waits on me.
-    expect(
-      waitsOnYou(course(heard(screened, "rejected", "2026-10-30")))
-    ).toBeNull()
     // A viewing or a rejection never waits on me, so neither can be answered.
     const viewed = heard(debriefed("submitted"), "viewed")
     const [view] = applicationsOf(viewed)[0].outcomes
-    expect(course(viewed)).toMatchObject({ owed: null })
+    expect(course(viewed)).toMatchObject({ owed: [] })
     expect(
       record(viewed, { type: "answered", outcomeId: view.id, answer: "done" })
     ).toBe(viewed)
+  })
+
+  it("keeps every ask open until it is answered, settled, taken back or ended (C3078)", () => {
+    const answer = (state: JobsState, outcomeId: string): JobsState =>
+      record(state, { type: "answered", outcomeId, answer: "done" })
+    const both = heard(
+      heard(debriefed("submitted"), "screen", "2026-10-20"),
+      "interview",
+      "2026-10-21"
+    )
+    const [screen, interview] = applicationsOf(both)[0].outcomes
+    expect(course(both)).toMatchObject({
+      reached: "interview",
+      owed: [
+        { id: screen.id, event: "screen", on: "2026-10-20" },
+        { id: interview.id, event: "interview", on: "2026-10-21" },
+      ],
+    })
+    // Answering either leaves the other.
+    expect(asks(course(answer(both, screen.id)))).toEqual(["interview"])
+    expect(asks(course(answer(both, interview.id)))).toEqual(["screen"])
+    // So does taking one back, or my mail settling it.
+    expect(
+      asks(
+        course(
+          record(both, { type: "outcome-withdrawn", outcomeId: interview.id })
+        )
+      )
+    ).toEqual(["screen"])
+    const settled = step(both, {
+      type: "home-record",
+      whole: false,
+      events: [
+        {
+          id: `step-${screen.id}`,
+          at: "2026-10-25T08:00:00Z",
+          type: "step-settled",
+          outcomeId: screen.id,
+          due: "2026-10-24",
+          settled: "lapsed",
+          source: "mail",
+        },
+      ],
+    })
+    expect(asks(course(settled))).toEqual(["interview"])
+    // An offer ends the application, not what they still ask.
+    const offered = heard(both, "offer", "2026-10-22")
+    expect(course(offered)).toMatchObject({ kind: "ended", by: "offer" })
+    expect(asks(course(offered))).toEqual(["screen", "interview", "offer"])
+    // A rejection, or no reply in thirty days, ends every ask before it, and
+    // none that comes after.
+    for (const end of ["rejected", "no-reply-30d"] as const) {
+      const ended = heard(both, end, "2026-10-23")
+      expect(asks(course(ended))).toEqual([])
+      expect(asks(course(heard(ended, "reply", "2026-10-24")))).toEqual([
+        "reply",
+      ])
+    }
   })
 
   it("keeps an answer's own words within what home takes", () => {
@@ -814,7 +859,7 @@ describe("courseOf", () => {
       on: "2026-10-30",
       reached: "screen",
       next: ["interview", "offer"],
-      owed: null,
+      owed: [],
     })
     expect(course(heard(rejected, "interview", "2026-10-31"))).toMatchObject({
       kind: "waiting",
@@ -1171,7 +1216,7 @@ describe("what home read from mail beyond a reply (C1940, C1942)", () => {
       since: "2026-10-19",
       reached: null,
       next: ["viewed", "reply", "screen", "interview", "offer", "rejected"],
-      owed: null,
+      owed: [],
     })
   })
 

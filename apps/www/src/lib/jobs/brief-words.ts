@@ -61,6 +61,8 @@ const STEP: Readonly<Record<NextStepKind, StepWords>> = {
 export const BRIEF_WORDS = {
   /** On a job or reply, the way into its deck. */
   read: "Read the brief",
+  /** The same, for a step I'm going through with, beside others of its job. */
+  readOf: (kind: NextStepKind): string => `${STEP[kind].name}: read the brief`,
   /** The deck's name, for a screen reader. */
   cards: "cards",
   back: "Back to Jobs",

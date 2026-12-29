@@ -1,7 +1,6 @@
 /**
- * On a job or reply, the way into its next step's deck (JOBMAIL-STEP), with
- * Today's list of the steps I scheduled and haven't done. Nothing when no
- * deck has come.
+ * The way into a next step's deck (JOBMAIL-STEP), and Today's list of the
+ * steps I scheduled and haven't done.
  */
 import type { JSX } from "react"
 import { useState } from "react"
@@ -11,33 +10,31 @@ import { Link } from "@tanstack/react-router"
 import { hasAudience } from "@/lib/build-profile"
 import { phoneJobs } from "@/lib/jobs"
 import { BRIEF_WORDS as W } from "@/lib/jobs/brief-words"
-import { booked, briefLink } from "@/lib/jobs/briefs"
+import { booked, hasBrief, stepKindOf } from "@/lib/jobs/briefs"
 
 import { useJobs } from "./parts"
 
 const LINK =
   "text-primary self-start text-sm font-semibold underline underline-offset-2"
 
-export const BriefLinks = ({
-  outcomes,
-  owed,
+/**
+ * The way into the deck of the reply `outcomeId`, naming its kind of step
+ * when `named`; nothing until it has come.
+ */
+export const BriefLink = ({
+  outcomeId,
+  named = false,
 }: {
-  /** Every outcome of the application, or the reply alone, by id. */
-  outcomes: ReadonlyArray<string>
-  /** The one that waits on me now, if any. */
-  owed: string | null
+  outcomeId: string
+  named?: boolean
 }): JSX.Element | null => {
   const { state } = useJobs()
-  const brief = briefLink(state, outcomes, owed)
+  const kind = named ? stepKindOf(state, outcomeId) : null
   // The deck is the phone's alone (the `apk` audience).
-  if (!hasAudience("apk") || brief === null) return null
+  if (!hasAudience("apk") || !hasBrief(state, outcomeId)) return null
   return (
-    <Link
-      to="/jobs/brief/$outcomeId"
-      params={{ outcomeId: brief }}
-      className={LINK}
-    >
-      {W.read}
+    <Link to="/jobs/brief/$outcomeId" params={{ outcomeId }} className={LINK}>
+      {kind === null ? W.read : W.readOf(kind)}
     </Link>
   )
 }
@@ -79,15 +76,7 @@ export const ComingUp = (): JSX.Element | null => {
               {W.booked(b.kind, b.on)}
             </span>
             <div className="flex flex-wrap items-center gap-3">
-              {b.brief && (
-                <Link
-                  to="/jobs/brief/$outcomeId"
-                  params={{ outcomeId: b.outcomeId }}
-                  className={LINK}
-                >
-                  {W.read}
-                </Link>
-              )}
+              <BriefLink outcomeId={b.outcomeId} />
               <Button
                 type="button"
                 size="sm"
