@@ -22,6 +22,8 @@ import { copyRunning } from "@/lib/home-link/voice-copy"
 import { voiceRefusal } from "@/lib/home-link/voice-held"
 import { sendVoice } from "@/lib/home-link/voice-run"
 import { watchVoiceNotes } from "@/lib/home-link/voice-watch"
+import { rustWeekDesk } from "@/lib/rust-rounds"
+import type { VoiceRefusal } from "@/lib/voice-home/model"
 import type { VoiceHome } from "@/lib/voice-home/runtime"
 import { createVoiceHome } from "@/lib/voice-home/runtime"
 import { RefusedNotice } from "@/components/refused-notice"
@@ -34,7 +36,17 @@ const app = vi.hoisted(
     epoch: number
     /** Whether the voice lane is sending, as its run says. */
     run: { running: boolean }
-  } => ({ home: null, bites: [], epoch: 43, run: { running: false } })
+    pairing: string
+    /** Who listens to the link, to hear the pairing move. */
+    readonly heard: Set<() => void>
+  } => ({
+    home: null,
+    bites: [],
+    epoch: 43,
+    run: { running: false },
+    pairing: "p1",
+    heard: new Set(),
+  })
 )
 vi.mock("@/lib/voice-home", () => ({
   phoneVoiceHome: (): VoiceHome | null => app.home,
@@ -67,10 +79,13 @@ vi.mock("@/lib/home-link/compat-read", () => ({
 vi.mock("@/lib/home-link", async (actual) => ({
   ...(await actual<object>()),
   homeLink: (): unknown => ({
-    subscribe: () => (): void => undefined,
+    subscribe: (listener: () => void): (() => void) => {
+      app.heard.add(listener)
+      return (): void => void app.heard.delete(listener)
+    },
     getSnapshot: () => ({ link: { kind: "paired" } }),
   }),
-  pairing: (): unknown => ({ kind: "paired", id: "p1" }),
+  pairing: (): unknown => ({ kind: "paired", id: app.pairing }),
 }))
 vi.mock("@/lib/home-link/lanes", async (actual) => ({
   ...(await actual<object>()),
@@ -144,13 +159,15 @@ const front = async (): Promise<void> => {
   await copyRunning()
 }
 const run = (send: HomeCall): Promise<unknown> =>
-  sendVoice(send, { pairing: "p1" })
+  sendVoice(send, { pairing: app.pairing })
 
 afterEach(() => {
   stop()
   stop = (): void => undefined
   cleanup()
   app.epoch = 43
+  app.pairing = "p1"
+  vi.restoreAllMocks()
 })
 
 it("sends again, once home is another version, what the last one refused, across a restart", async () => {
@@ -331,3 +348,54 @@ it("says home didn't take it, once, though it is refused again later", async () 
   expect(app.home?.getSnapshot().refused).toHaveLength(1)
   expect(screen.queryByRole("status")).toBeNull()
 })
+
+it.each(["2026-w46:QM-311:1", "2026-w46:QM-311"])(
+  "HP1: a Rust week's take (%s) one home refused goes to the next, though it waits until that one says what it serves (#2955)",
+  async (line) => {
+    const take = {
+      id: "w1",
+      line,
+      takenAt: 0,
+      mimeType: "audio/webm",
+      durationMs: 1,
+    }
+    const kept = vi.spyOn(rustWeekDesk, "kept").mockReturnValue([take])
+    vi.spyOn(rustWeekDesk, "audio").mockResolvedValue(new Blob(["said"]))
+    const pairAnew = async (id: string): Promise<void> => {
+      app.pairing = id
+      servesRun().forget()
+      for (const listener of [...app.heard]) listener()
+      await copyRunning()
+    }
+    const refused = (): VoiceRefusal | undefined =>
+      app.home?.getSnapshot().refused.find(({ id }) => id === "w1")
+    app.bites = []
+    open(memoryStorage())
+    await front()
+    const refusing: HomeCall = () =>
+      Promise.resolve({ status: 409, body: "{}" })
+    await run(refusing)
+    expect(refused()).toMatchObject({ to: "p1" })
+
+    await pairAnew("p2")
+    await front()
+    await run(refusing)
+    expect(refused()).toMatchObject({ to: "p2" })
+    expect(refused()?.retrying).toBeUndefined()
+
+    await pairAnew("p3")
+    await front()
+    await run(homeTaking(FIXED).send)
+    expect(app.home?.getSnapshot()).toMatchObject({ held: ["w1"], refused: [] })
+
+    // Refused, then deleted here: set back at the run once the next home has answered.
+    app.home?.heardSound("w1", "p3", false)
+    await front()
+    await run(refusing)
+    kept.mockReturnValue([])
+    await pairAnew("p4")
+    await front()
+    await run(homeTaking(FIXED).send)
+    expect(refused()?.retrying).toBeUndefined()
+  }
+)

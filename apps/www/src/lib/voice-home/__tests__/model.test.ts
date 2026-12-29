@@ -569,6 +569,26 @@ describe("what home holds, by the pairing that said so (HP1, #2437)", () => {
     }
   )
 
+  it("a note this home held before another refused it is home's again, and a new home's refusal is told though the last one's was put away (#2955)", () => {
+    const refusedByB = step(
+      copied(step(first, { kind: "paired", pairing: ANOTHER }), NOTE),
+      {
+        kind: "refused",
+        id: "n1",
+        why: "x",
+        because: "other-recording",
+        pairing: ANOTHER,
+      },
+      { kind: "told", ids: ["n1", "n9"] }
+    )
+    const back = step(refusedByB, { kind: "paired", pairing: PAIRING })
+    expect(back.held).toEqual(["n1"])
+    expect(back.refused.map(({ id }) => id)).toEqual(["n3"])
+    const third = step(refusedByB, { kind: "paired", pairing: "pairing-3" })
+    expect(third.told).toEqual(["n9"])
+    expect(third.refused.map(({ id }) => id)).toEqual(["n3", "n1"])
+  })
+
   it("a refusal heard late, from the home paired with before, leaves the note to go to this one; this phone's own stands (#2955)", () => {
     const moved = step(copied(PAIRED, NOTE), {
       kind: "paired",

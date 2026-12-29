@@ -20,7 +20,7 @@ import type { StraightNote } from "@/lib/voice-home/runtime"
 import { pairing } from "./index"
 import { homeHas } from "./still-on-home"
 import type { Candidate } from "./voice-candidates"
-import { candidates, readStores } from "./voice-candidates"
+import { candidates, readStores, saysAll } from "./voice-candidates"
 import { oweMarks, settleMarks } from "./voice-marks-owed"
 import { reported } from "./voice-report"
 
@@ -56,19 +56,19 @@ export function goneUnasked(): Array<VoiceOut> {
 
 /**
  * Sets back to refused each note tried again that no store lists now (VO2):
- * deleted where it was recorded, or in a store not read yet (Studio or the
- * soundbites before their stores are handed in, a Rust week's take that waits
- * while home hasn't said it serves this build, `waitsOnHome`). Its Try again
- * is offered again, which is all this undoes, so a store that lists a note
- * only once read costs a tap, never a refusal. Only once every store this
- * pass could read was read; a game bite's waits for its own store, read as
- * the app opens.
+ * deleted where it was recorded. Its Try again is offered again, which is all
+ * this undoes. Only once every store this pass could read was read, and its
+ * own said all it has (`saysAll`): Studio's and the soundbites' once handed
+ * in, a Rust week's once home says it serves this build (`waitsOnHome`), a
+ * game bite's once read, as the app opens. Until then it goes on waiting to
+ * go, so a note offered to a home paired anew is asked of it (HP1).
  */
 function settleRetries(listed: ReadonlyArray<Candidate>): void {
   const home = phoneVoiceHome()
   const ids = new Set(listed.map(({ note }) => note.id))
   for (const { id, note, retrying } of home.getSnapshot().refused) {
     if (retrying !== true || ids.has(id)) continue
+    if (note !== undefined && !saysAll(note.of)) continue
     if (note?.of !== "game" || phoneGameBites().isRead()) home.unretry(id)
   }
 }

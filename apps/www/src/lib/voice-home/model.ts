@@ -47,10 +47,11 @@
  *   again, since it would be refused again; one refused by an earlier build
  *   is said only as "a voice note"; a refusal stays listed after its note
  *   is deleted where it was recorded (a way to clear it is the owner's);
- *   Try again on a note in a store not read yet (Studio or the soundbites
- *   before they are handed in as the app starts, a Rust week point or opening line
- *   while home hasn't said it serves this build) is set back at the next
- *   send, to be tried once it is.
+ *   Try again on a note no longer in its store is set back at the next
+ *   send. One in a store that hasn't said all it has (Studio or the
+ *   soundbites before their stores are handed in, a Rust week point or
+ *   opening line while home hasn't said it serves this build) waits to go
+ *   until it has.
  *
  * **VO3 (promise): a phone too full for a copy still sends home (#3975).**
  * - _Claim:_ a note the copy pass could not copy for want of room, or as
@@ -103,7 +104,7 @@
  *   than the one last heard as it refused, once for each change heard; a
  *   refusal for any other reason is not. As with Try again, it stays refused
  *   until its store offers it, and its copy here is kept throughout. The
- *   app says once, for each note home didn't take, that it didn't.
+ *   app says once, for each note a home didn't take, that it didn't.
  * - _Family:_ the refusal's kind (each of `REFUSAL_KINDS`, none) × the
  *   version that refused it (the one heard now, another, none noted) ×
  *   home's answer to the new try (held, refused again, none) × a store that
@@ -182,8 +183,8 @@
  *   new one's. Until the voice lane hands the record the
  *   home link's pairing (`follow`: at the app shell's mount, or a run), it
  *   reads under the pairing it last followed, as stored. A refusal offered to
- *   a new home whose store lists the note no more, or isn't read yet, is set
- *   back, and reads as refused until Try again (VO2). A build
+ *   a new home whose store lists the note no more is set back, and reads as
+ *   refused (VO2). A build
  *   before HP1, installed over this one, reads no `others` and its first
  *   write drops them.
  *
@@ -599,12 +600,18 @@ function offeredAnew(state: VoiceHomeState): VoiceHomeState {
   if (pairing === null) return state
   const goes = (each: VoiceRefusal): boolean =>
     each.to !== pairing && homesWord(each)
-  if (!state.refused.some(goes)) return state
+  const going = new Set(state.refused.filter(goes).map(({ id }) => id))
+  if (going.size === 0) return state
   return {
     ...state,
-    refused: state.refused.map((each) =>
-      goes(each) ? { ...each, retrying: true, to: pairing } : each
-    ),
+    // One this home held before another refused it is home's already.
+    refused: state.refused
+      .filter(({ id }) => !going.has(id) || !state.held.includes(id))
+      .map((each) =>
+        goes(each) ? { ...each, retrying: true, to: pairing } : each
+      ),
+    // What was put away was the other home's: this one's is news.
+    told: state.told.filter((id) => !going.has(id)),
   }
 }
 
