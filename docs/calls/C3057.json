@@ -7,7 +7,7 @@
     "some-ui:packages/ui/burn-ins/src/lib/authorship-link.ts",
     "some-ui:apps/www/src/routes/authorship.tsx"
   ],
-  "chose": "The authorship mark's end card prints no web address: it keeps who did what, scene by scene. Claude asked whether the address of a video's record page should go too, under the no-funnels rule (C3056). The owner: \"Yeah, take the address off the end card too\". The page stays, since videos already published print its link.",
+  "chose": "The authorship mark's end card prints no web address: it keeps who did what, scene by scene. Claude asked whether the address of a video's record page should go too, under the no-funnels rule (C3056). The owner: \"Yeah, take the address off the end card too\". Claude's reading: the page stays, since videos already published print its link.",
   "options": [
     "take the address off and keep the rest of the card (chosen)",
     "keep the address, as the attribution"

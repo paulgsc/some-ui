@@ -184,7 +184,12 @@ describe("the authorship mark in the 16:9 video", () => {
   })
 
   it("holds a record of twelve scenes on its shorter end card, and refuses thirteen", () => {
-    expect(inVideo(EVERY.slice(0, 12)).ok).toBe(true)
+    const twelve = inVideo(EVERY.slice(0, 12))
+    if (!twelve.ok || twelve.value.kind !== "authorship")
+      throw new Error(twelve.ok ? "not the mark" : twelve.problems.join("; "))
+    const { blocks } = twelve.value.drawing.end
+    const rows = blocks.flatMap((b) => b.rows)
+    expect(rows.filter((row) => /[./]\w|\?r=/.test(row))).toEqual([])
     const thirteen = inVideo(EVERY.slice(0, 13))
     expect(thirteen.ok ? [] : thirteen.problems).toEqual([
       "the authorship burn-in (cells-v1): the end card's record doesn't fit",
