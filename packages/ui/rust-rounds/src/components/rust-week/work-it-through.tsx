@@ -1,12 +1,11 @@
 import type { JSX } from "react"
 import { useSyncExternalStore } from "react"
-import { CopyFallback } from "@rust-rounds/components/copy-fallback"
 import type { Ticket } from "@rust-rounds/lib/formats/week"
 import type { HandOffRuntime } from "@rust-rounds/lib/week-play/hand-off"
 import { handOffsOf, lastReturn } from "@rust-rounds/lib/week-play/hand-off"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
 import { CAME_BACK_WITH } from "@some-ui/core-utils"
-import { Button } from "@some-ui/shared"
+import { Button, CopyFallback } from "@some-ui/shared"
 
 const PARTNER = WEEK_WORDS.flow.partner
 
