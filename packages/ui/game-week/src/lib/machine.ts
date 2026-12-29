@@ -476,8 +476,9 @@ function keptOf(
   { homeSince }: StoredBite,
   { kept, here }: BiteKept
 ): Pick<PatternTake, "kept" | "away" | "soundless"> {
+  // The stamp is the first home's that took it: this one's word is first.
   const said =
-    kept.place === "home" && homeSince !== undefined
+    kept.place === "home" && kept.since === null && homeSince !== undefined
       ? { ...kept, since: new Date(homeSince).toISOString() }
       : kept
   if (here === null) return { kept: { place: "unknown" } }

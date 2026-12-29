@@ -317,6 +317,10 @@ describe("GameWeek", () => {
     // Home, asked for it on another screen, answered it has no sound for it.
     say({ kept: { place: "phone", soundless: true }, here: false })
     expect(row).toHaveTextContent(PLACE_WORDS.gone)
+    // Paired with another home, which took it since: since when that one says.
+    const later = new Date(NOW + 48 * 60 * 60_000).toISOString()
+    say({ kept: { place: "home", since: later }, here: false })
+    expect(row).toHaveTextContent(`On home since ${TAKE_WORDS.day(later)}`)
     // Paired with another home, which was never sent it (HP1).
     say({ kept: ON_PHONE, here: false })
     expect(row).toHaveTextContent(PLACE_WORDS.sent)

@@ -297,7 +297,7 @@ it("says nothing while one goes again, nor of one whose recording is gone", () =
     unmount()
     return line
   }
-  const fields = { id: "b1", why: "x", because: "fields" }
+  const fields = { id: "b1", why: "x", because: "fields", to: "p1" }
   const gone = { id: "b2", why: "its recording is gone from this phone" }
   expect(said([fields])).toContain("1 recording")
   // One stuck going again silences itself alone.

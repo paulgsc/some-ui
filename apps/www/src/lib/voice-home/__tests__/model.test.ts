@@ -90,6 +90,7 @@ describe("the record of voice notes on their way home", () => {
     expect(keptIn(held)("n1")).toEqual({ place: "home", since: HEARD })
     const refused = stepVoiceHome(roomless, {
       kind: "refused",
+      pairing: PAIRING,
       id: "n1",
       why: "x",
       because: "fields",
@@ -101,6 +102,7 @@ describe("the record of voice notes on their way home", () => {
       why: "x",
       because: "fields",
       note: NOTE,
+      to: PAIRING,
     })
     expect(keptIn(refused)("n1")).toEqual({ place: "refused" })
     // A word from another pairing's home leaves it to go to this one (HP1).
@@ -148,13 +150,14 @@ describe("the record of voice notes on their way home", () => {
     expect(held).toMatchObject({ held: ["n1"], refused: [], roomless: [] })
     const again = stepVoiceHome(retried, {
       kind: "refused",
+      pairing: PAIRING,
       id: "n1",
       why: "y",
       because: "fields",
       note: NOTE,
     })
     expect(again.refused).toEqual([
-      { id: "n1", why: "y", because: "fields", note: NOTE },
+      { id: "n1", why: "y", because: "fields", note: NOTE, to: PAIRING },
     ])
     expect(keptIn(again)("n1")).toEqual({ place: "refused" })
     expect(settled(again, "n1")).toBe(true)
@@ -202,6 +205,7 @@ describe("the record of voice notes on their way home", () => {
 
     const refused = stepVoiceHome(held, {
       kind: "refused",
+      pairing: PAIRING,
       id: "n2",
       why: "home holds another recording under its name",
       because: "other-recording",
@@ -218,6 +222,7 @@ describe("the record of voice notes on their way home", () => {
           why: "home holds another recording under its name",
           because: "other-recording",
           note: OTHER,
+          to: PAIRING,
         },
       ],
       roomless: [],
@@ -230,6 +235,7 @@ describe("the record of voice notes on their way home", () => {
     expect(
       stepVoiceHome(INITIAL_VOICE_HOME, {
         kind: "refused",
+        pairing: PAIRING,
         id: "n9",
         why: "x",
         because: "fields",
@@ -383,6 +389,7 @@ describe("the set-aside marks owed to home (MIC2)", () => {
     const owed = step(held, { kind: "aside", id: "n2", at: LET_GO })
     const refused = step(owed, {
       kind: "refused",
+      pairing: PAIRING,
       id: "n2",
       why: "x",
       because: "fields",
@@ -497,7 +504,7 @@ describe("what home holds, by the pairing that said so (HP1, #2437)", () => {
   const first = step(
     copied(copied(copied(PAIRED, NOTE), OTHER), { ...NOTE, id: "n3" }),
     heldBy(PAIRING, "n1"),
-    { kind: "refused", id: "n3", why: "x", because: "fields" }
+    { kind: "refused", pairing: PAIRING, id: "n3", why: "x", because: "fields" }
   )
 
   it("reads nothing as held under another pairing or none, keeping the first home's word, and reads it again once that pairing is back", () => {
@@ -508,19 +515,78 @@ describe("what home holds, by the pairing that said so (HP1, #2437)", () => {
         held: [],
         heldAt: {},
         others: { [PAIRING]: { held: ["n1"], heldAt: { n1: HEARD } } },
-        // Waiting and refused stay as they were (refusals: #2955).
         waiting: [OTHER],
-        refused: [{ id: "n3", why: "x" }],
+        // Offered to the other home; while paired with none, as it was.
+        refused: [
+          pairing === null
+            ? { id: "n3", why: "x", to: PAIRING }
+            : { id: "n3", why: "x", to: ANOTHER, retrying: true },
+        ],
       })
       expect(keptIn(moved)("n1")).toEqual({ place: "phone" })
       expect(settled(moved, "n1")).toBe(false)
       const back = step(moved, { kind: "paired", pairing: PAIRING })
-      expect(back).toEqual(first)
+      expect(back).toEqual(
+        pairing === null
+          ? first
+          : {
+              ...first,
+              refused: [{ ...first.refused[0], retrying: true }],
+            }
+      )
     }
     expect(step(first, { kind: "paired", pairing: PAIRING })).toBe(first)
     expect(step(INITIAL_VOICE_HOME, { kind: "paired", pairing: null })).toBe(
       INITIAL_VOICE_HOME
     )
+  })
+
+  it.each([
+    ["other-recording", true],
+    ["fields", true],
+    [undefined, true],
+    ["gone", false],
+    ["too-long", false],
+  ] as const)(
+    "offers a note refused as %s to another home, once: %s (#2955)",
+    (because, goes) => {
+      const refusal = {
+        id: "n1",
+        why: "x",
+        ...(because === undefined ? {} : { because, to: PAIRING }),
+      }
+      const was: VoiceHomeState = { ...PAIRED, refused: [refusal] }
+      const none = step(was, { kind: "paired", pairing: null })
+      expect(none.refused).toBe(was.refused)
+      for (const from of [was, none]) {
+        const moved = step(from, { kind: "paired", pairing: ANOTHER })
+        expect(settled(moved, "n1")).toBe(!goes)
+        // Heard again, or set back with no store to offer it: not once more.
+        const back = step(moved, { kind: "unretried", id: "n1" })
+        expect(settled(back, "n1")).toBe(true)
+        expect(step(back, { kind: "paired", pairing: ANOTHER })).toBe(back)
+      }
+    }
+  )
+
+  it("a refusal heard late, from the home paired with before, leaves the note to go to this one; this phone's own stands (#2955)", () => {
+    const moved = step(copied(PAIRED, NOTE), {
+      kind: "paired",
+      pairing: ANOTHER,
+    })
+    const late = (
+      because: "fields" | "other-recording" | "gone"
+    ): VoiceHomeState =>
+      step(moved, {
+        kind: "refused",
+        id: "n1",
+        why: "x",
+        because,
+        pairing: PAIRING,
+      })
+    expect(late("fields")).toBe(moved)
+    expect(late("other-recording")).toBe(moved)
+    expect(late("gone").refused).toHaveLength(1)
   })
 
   it("copies a note again for another home, which holds it on its own word, and keeps both homes' word", () => {
@@ -701,16 +767,19 @@ describe("VO4: a refusal, once home is another version", () => {
 describe("a refusal tried again (GWB23)", () => {
   /** `NOTE` copied, then refused `because`. */
   const refusedAs = (because: RefusalKind): VoiceHomeState =>
-    stepVoiceHome(
-      stepVoiceHome(INITIAL_VOICE_HOME, { kind: "copied", note: NOTE }),
-      { kind: "refused", id: NOTE.id, why: "x", because }
-    )
+    stepVoiceHome(stepVoiceHome(PAIRED, { kind: "copied", note: NOTE }), {
+      kind: "refused",
+      pairing: PAIRING,
+      id: NOTE.id,
+      why: "x",
+      because,
+    })
 
   it("keeps the note as it waited, and marks it to go again only once, and never one longer than home keeps", () => {
     for (const because of REFUSAL_KINDS) {
       const refused = refusedAs(because)
       expect(refused.refused).toEqual([
-        { id: NOTE.id, why: "x", because, note: NOTE },
+        { id: NOTE.id, why: "x", because, note: NOTE, to: PAIRING },
       ])
       expect(settled(refused, NOTE.id)).toBe(true)
       expect(retryable(refused.refused[0] ?? { id: "", why: "" })).toBe(
@@ -829,6 +898,7 @@ describe("HLS1: a note home has no sound for is not held", () => {
   it("stays refused when home refused it sent again, whatever sound home gives", () => {
     const refused = step(copied(lost, NOTE), {
       kind: "refused",
+      pairing: PAIRING,
       id: "n1",
       why: "x",
       because: "other-recording",
