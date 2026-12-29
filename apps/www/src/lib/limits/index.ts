@@ -458,6 +458,22 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     read: shelfCount,
   },
   {
+    id: "shelfKoreanSize",
+    concern: "phone",
+    words: PHONE_LIMITS.shelfKoreanSize,
+    unit: "bytes",
+    opens: none("shelfKoreanSize"),
+    sources: [
+      `${WWW}/device-backend/handlers/shelf/index.ts#SHELF_BODY_MAX_BYTES`,
+    ],
+    // Nothing here counts toward it: each thing kept is held to it alone.
+    read: async (): Promise<LimitCount> => {
+      const { SHELF_BODY_MAX_BYTES } =
+        await import("@/lib/device-backend/handlers/shelf")
+      return { kept: null, limit: SHELF_BODY_MAX_BYTES }
+    },
+  },
+  {
     id: "jobDigests",
     concern: "phone",
     words: PHONE_LIMITS.jobDigests,

@@ -100,6 +100,8 @@ export const NO_PAGE = {
     "No page shows it: the next drama prompt reads it, until it is forgotten.",
   shelfKorean:
     "No page lists it: keeping one more in a Korean lesson opens what you kept there, with Remove on each.",
+  shelfKoreanSize:
+    "Nothing makes room for a larger one. What's already kept stays.",
 } as const
 
 /** This phone: what it keeps itself (Settings → This phone). */
@@ -264,12 +266,21 @@ export const PHONE_LIMITS = {
     key: { kind: "none", why: NO_PAGE.shelfKorean },
     then: "Another isn't kept until you remove one. Keeping the same one again replaces it.",
   },
+  shelfKoreanSize: {
+    what: "The largest Korean thing kept to replay",
+    standing: using,
+    // Nothing adds up to it: each is held to it alone.
+    nothing: (limit) => `Up to ${limit} each`,
+    atLimit: "refused",
+    key: { kind: "none", why: NO_PAGE.shelfKoreanSize },
+    then: "A larger one isn't kept, here or on home.",
+  },
   jobDigests: {
     what: "Job digests",
     standing: (count, limit) =>
       `${count} kept. Past ${limit}, the oldest ones go`,
     atLimit: "oldest-goes",
-    then: "The oldest digest no pick still needs leaves this phone. Home keeps every one.",
+    then: "The oldest digest no pick still needs leaves this phone. Home keeps every one, and gives a phone new to it the newest 7.",
   },
   jobRuns: {
     what: "The morning runs' records",
