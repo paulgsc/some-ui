@@ -16,8 +16,9 @@
  *
  * - over the first scene (a bare card), the intro, teaching that grammar;
  * - over every scene between, the mark, small in the gutter;
- * - over the last scene (a bare card), the end card: each scene's record,
- *   and the link to a page that draws it (`./authorship-link`).
+ * - over the last scene (a bare card), the end card: each scene's record. It
+ *   prints no address (C3057); a video made before that ends on a link, which
+ *   `./authorship-link` still reads.
  *
  * A cell is a `claim` (what the data says about a scene) or a `key` (a
  * swatch in a legend). No claim lights the owner that the scene's data does
@@ -26,7 +27,6 @@
 
 import { z } from "zod"
 
-import { recordLink } from "./authorship-link"
 import { inside, type Box, type Geometry } from "./geometry"
 import {
   blocksOf,
@@ -302,13 +302,12 @@ const ROW = 54
 const COLUMN = 430
 /** A scene's entry: its number, then its four cells. */
 const ENTRY = 64 + ACTORS.length * 36 + (ACTORS.length - 1) * 10
-const LINK_PX = 26
 
 /**
  * The end card: a legend, the grammar, then each scene's cells, numbered,
- * in as many rows as fit above the link and as many columns as fit across
- * (12 rows of 2 in the short, which holds `MOST_SCENES`; fewer in the
- * shorter 16:9 card, which refuses a record it can't hold).
+ * in as many rows as fit the card and as many columns as fit across. The
+ * short holds `MOST_SCENES`; the shorter 16:9 card holds fewer, and refuses
+ * a record it can't hold.
  */
 function endFrame(
   between: ReadonlyArray<AuthoredScene>,
@@ -343,11 +342,8 @@ function endFrame(
       1
     ),
   ])
-  // The link on a row of its own, under what it is: it has no space to break at.
-  const linkY = space.innerBottom - LINK_PX * 1.25
-  const labelY = linkY - LINK_PX * 1.25
   const top = inner.y + 130
-  const rows = Math.floor((labelY - top) / ROW)
+  const rows = Math.floor((space.innerBottom - top) / ROW)
   const columns = Math.floor((inner.width - ENTRY) / COLUMN) + 1
   if (between.length > Math.max(0, rows) * columns) {
     return { ok: false, problems: ["the end card's record doesn't fit"] }
@@ -366,26 +362,6 @@ function endFrame(
     ])
     cells.push(...claims(s, { x: x + 64, y }, 36, 10, true))
   })
-  const row = (y: number): { x: number; y: number; width: number } => ({
-    x: inner.x,
-    y,
-    width: inner.width,
-  })
-  named.push(
-    [
-      "end card's link label",
-      setText(words.linkLabel, barlow(600, LINK_PX, INK.muted), row(labelY), 1),
-    ],
-    [
-      "end card's link",
-      setText(
-        recordLink(between),
-        barlow(600, LINK_PX, INK.text),
-        row(linkY),
-        1
-      ),
-    ]
-  )
   return onCard("end", space, named, cells)
 }
 

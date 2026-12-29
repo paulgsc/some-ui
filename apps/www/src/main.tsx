@@ -23,6 +23,7 @@ import { sweepLensTakes } from "@/lib/lens-takes"
 import { sweepLibraryTakes } from "@/lib/library-takes"
 import { PAGE_SCROLL } from "@/lib/page-scroll"
 import { installPracticeEntry, markWingIcon } from "@/lib/practice-entry"
+import { sweepQuickfireTakes } from "@/lib/quickfire"
 import { reflectionsLeaving } from "@/lib/reflection-voice"
 import { sweepRustRoundsNotes } from "@/lib/rust-rounds"
 import { followReadings } from "@/lib/rust-rounds/readings"
@@ -55,7 +56,7 @@ import.meta.glob(
 bootDeviceBackend()
 
 // Voice reflections, scene notes, grammar-lens takes, the shop's spoken
-// hunches, days said for Clock, LeetType takes, Rust
+// hunches, Quickfire's reasons, days said for Clock, LeetType takes, Rust
 // Rounds' notes, the interview week's takes, Studio's idea takes and takes
 // with no scene, the notes on a video file, and their audio, each without
 // the other.
@@ -63,6 +64,7 @@ if (import.meta.env.VITE_DEVICE_BACKEND === "true") {
   void reflectionsLeaving.sweep()
   sweepLensTakes()
   sweepHunchTakes()
+  sweepQuickfireTakes()
   sweepDayTakes()
   sweepLeetypeTakes()
   sweepRustRoundsNotes()

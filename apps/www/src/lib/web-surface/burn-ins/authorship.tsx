@@ -5,7 +5,7 @@ import { AuthorshipRecord } from "@some-ui/burn-ins"
 import "@fontsource/barlow-condensed/latin-600.css"
 import "@fontsource/barlow-condensed/latin-800.css"
 
-/** The page an authorship mark's end card names, for the record in `code`. */
+/** The page an older video's end card names, for the record in `code`. */
 export const AuthorshipRecordPage = ({
   code,
 }: {

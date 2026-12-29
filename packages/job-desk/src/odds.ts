@@ -20,7 +20,7 @@ const FactsSchema = z.strictObject({
   /** The `LOCATIONS` entry it matched, or null for a scout with no place. */
   location: text
     .refine((value) => LOCATIONS.some((l) => place(l) === place(value)), {
-      message: `must be null or one of ${LOCATIONS.join("; ")}`,
+      error: `must be null or one of ${LOCATIONS.join("; ")}`,
     })
     .nullable(),
   /** A computer-science degree is required, with no "or equivalent". */

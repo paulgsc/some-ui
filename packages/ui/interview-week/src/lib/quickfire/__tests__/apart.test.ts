@@ -49,7 +49,8 @@ it("keeps the key and the sample cards out of what the package exports", () => {
 
   const reached = reachedFrom(join(SRC, "index.ts"))
   expect(reached).toContain(join(SRC, "lib/quickfire/set.ts"))
-  expect([...reached].filter((path) => /quickfire/.test(path))).toEqual([
+  expect([...reached].filter((path) => /quickfire/.test(path)).sort()).toEqual([
+    join(SRC, "lib/quickfire/copy.ts"),
     join(SRC, "lib/quickfire/set.ts"),
   ])
   // The walk does see the key from a module that imports it.

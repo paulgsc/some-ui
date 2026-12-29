@@ -94,12 +94,15 @@ export const NO_PAGE = {
   lensRecord:
     "No page lists these yet: each answer shows in its grammar lens session.",
   readings: "No page lists these: each opens from its ticket in Rust Rounds.",
+  quickfireSets: "No page lists the past ones: Quickfire opens this week's.",
   practiceDays:
     "No page lists these yet: your reading-aloud totals count every day.",
   lastDrama:
     "No page shows it: the next drama prompt reads it, until it is forgotten.",
   shelfKorean:
     "No page lists it: keeping one more in a Korean lesson opens what you kept there, with Remove on each.",
+  shelfKoreanSize:
+    "Nothing makes room for a larger one. What's already kept stays.",
 } as const
 
 /** This phone: what it keeps itself (Settings → This phone). */
@@ -155,6 +158,13 @@ export const PHONE_LIMITS = {
   },
   hunchTakes: {
     what: "Things you said to the shop",
+    standing: waiting,
+    atLimit: "refused",
+    key: SEND_HOME,
+    then: UNTIL_HOME,
+  },
+  quickfireTakes: {
+    what: "Quickfire reasons",
     standing: waiting,
     atLimit: "refused",
     key: SEND_HOME,
@@ -243,6 +253,12 @@ export const PHONE_LIMITS = {
     atLimit: "oldest-goes",
     then: "The oldest week's readings leave this phone, which opens only the week open now. They are still published.",
   },
+  quickfireSets: {
+    what: "Quickfire's cards, set by set",
+    standing: (count, limit) => `${count} of ${limit} sets kept`,
+    atLimit: "oldest-goes",
+    then: "The oldest set leaves this phone, which opens only this week's. Home still has it. Your picks stay: at home, or here until they get there.",
+  },
   practiceDays: {
     what: "Reading-aloud days, day by day",
     standing: (count, limit) => `${count} of ${limit} days kept`,
@@ -264,12 +280,21 @@ export const PHONE_LIMITS = {
     key: { kind: "none", why: NO_PAGE.shelfKorean },
     then: "Another isn't kept until you remove one. Keeping the same one again replaces it.",
   },
+  shelfKoreanSize: {
+    what: "The largest Korean thing kept to replay",
+    standing: using,
+    // Nothing adds up to it: each is held to it alone.
+    nothing: (limit) => `Up to ${limit} each`,
+    atLimit: "refused",
+    key: { kind: "none", why: NO_PAGE.shelfKoreanSize },
+    then: "A larger one isn't kept, here or on home.",
+  },
   jobDigests: {
     what: "Job digests",
     standing: (count, limit) =>
       `${count} kept. Past ${limit}, the oldest ones go`,
     atLimit: "oldest-goes",
-    then: "The oldest digest no pick still needs leaves this phone. Home keeps every one.",
+    then: "The oldest digest no pick still needs leaves this phone. Home keeps every one, and gives a phone new to it the newest 7.",
   },
   jobRuns: {
     what: "The morning runs' records",

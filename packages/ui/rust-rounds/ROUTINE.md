@@ -10,7 +10,7 @@ shows).
 Code does everything a model needn't decide. Code reads the mailbox, decides
 which weeks are owed an essay and whether each can be written yet, restates
 every fact, chooses next week's topics, runs each program and academy
-starter with a real rustc,
+starter with its language's own compiler (rustc, or tsc and then node),
 checks both files with the app's own parsers and puts them. You write the
 values its bundle asks for: the essay's words and readings, and next week's
 scenario and tickets. You decide nothing about either file's shape (LEVERS,
@@ -26,6 +26,8 @@ heard in each take.
 2. Run `rustc --version`. If rustc is missing, install a current stable one
    (`curl --proto '=https' -sSf https://sh.rustup.rs | sh -s -- -y`). Home
    records with `--edition 2024 -C opt-level=0`, and so does `finish`.
+   TypeScript needs nothing installed: `pnpm install` brings the pinned tsc,
+   and node is what runs these commands.
    `finish` and `fold` run every program where this environment is out of
    its reach (#4116), which needs root, and `reflections` makes sure it could
    when a reply is owed. If any of them says `nothing was run`, stop: put
@@ -39,7 +41,8 @@ heard in each take.
    Next week's tickets read real code from both repositories (RR32, #4054):
    this checkout for some-ui, that clone for the server. If the clone fails,
    go on without it and say so in the summary: `prepare` is then given
-   some-ui alone, and no ticket reads the server.
+   some-ui alone, no ticket reads the server, and no program is TypeScript,
+   since only the server's code says whether home takes one.
 
 Run every command below from `packages/ui/rust-rounds`, with a scratch folder
 outside the checkout as `<run>`.
@@ -116,6 +119,9 @@ outside the checkout as `<run>`.
      week that does (`REAL_CODE_FROM`, 2026-w53). `next` is `null` when the
      mailbox already holds next week.
 
+     `next.typescript` says whether the week holds TypeScript (below), and
+     `next.noTypeScript` why not when it doesn't.
+
    - `due`: the concepts the decay record says are due a recheck next week,
      and why: `decayed`, `faded` (may have faded), `not-answered` (last left
      silent) or `not-yet-known`. It is
@@ -125,7 +131,7 @@ outside the checkout as `<run>`.
    says. The one exception is the weeks those three lists send
    you to (`next`, above).
 4. **Finish:** `pnpm monday finish --from <run>`. It runs every program and
-   every academy starter of next week with rustc (into `<run>/runs.json`), builds both files and checks them, measuring each
+   every academy starter of next week with its compiler (into `<run>/runs.json`), builds both files and checks them, measuring each
    essay's question, best fit, comparison and deep dive scenes, and next
    week's question scenes, against the video's frame (EF1) and naming any
    that runs past it and what to shorten. It answers
@@ -145,7 +151,9 @@ outside the checkout as `<run>`.
    have given up on one it heard late, and Sunday's are due only after this
    run. Then go on to step 7.
 7. **Summarize:** list each file put with its answer, each week `waiting`
-   and why, each week `gone`, each focus folded and its ticket, any focus left for a later
+   and why, each week `gone`, each focus folded and its ticket, `NO TYPESCRIPT` and its reason, first of
+   all, when `prepare` said so, `ITS ESSAY CAN'T BE DRAWN YET` and its reason
+   after it, when it said that (write the week as asked all the same), any focus left for a later
    Monday (`notFolded`, offered again while home's index holds its week) or
    that home heard nothing in (`unheardFocus`), any
    pasted error the bundle couldn't seed (`notSeeded`), each reflection
@@ -174,8 +182,8 @@ week's chapters in `paulgsc/testing` (RR40, #4156), which is public.
   again. If it still fails, say so in the summary with the reason. Either
   way the week is in, and each of its readings says it isn't on the phone
   yet, offers to try again and links its source.
-- `finish` lists a reading it left out because its source couldn't be
-  reached. The week goes without it; name it in the summary.
+- `finish` lists a reading it left out because its page couldn't be
+  reached or read. The week goes without it; name it in the summary.
 
 ## What you write
 
@@ -266,8 +274,8 @@ with one ticket for each of the week's, by its id:
     no constraint the week didn't state, and none as both. `because` says
     why in a few words ("one allocation per label, in the loop"); the
     hidden best takes one too. An option (or
-    the hidden best) whose program rustc refuses takes
-    `"refused":{"code","why"}`, rustc's code and why, with `meets` and
+    the hidden best) whose program its compiler refuses takes
+    `"refused":{"code","why"}`, the compiler's code and why, with `meets` and
     `breaks` empty (`[]`).
   - A hidden best must be better than each listed option on a stated
     constraint: it builds where the option doesn't, meets one the option
@@ -301,7 +309,8 @@ reading, `beside` or dive, and never let it lower a level or a mark.
 **SOLO** (Biggs & Collis, 1982), as applied to explaining code by Lister et
 al. (ITiCSE 2006), is the only judgement. Judge each answer against what the
 week's references say: the Rust Reference, the Rustonomicon, the Async Book
-and the Ownership Inventory, as the bundle names them. Never judge it by
+and the Ownership Inventory, or for TypeScript its Handbook and the
+ECMAScript specification, as the bundle names them. Never judge it by
 whether it uses the right words.
 
 1. **Prestructural:** misses the point, or restates the question.
@@ -338,8 +347,9 @@ if it says otherwise.
 
 Code also adds the week's `opening`: the standing set of questions and the
 owner's answers (`src/lib/opening`, C737), copied as it stands for that
-week: its second version from 2026-w53, which speaks of the owner's own
-code, and its first before (C2544). Never write an `opening` in the
+week: its third version from 2027-w01, which speaks of Rust and TypeScript
+(C3070), its second in 2026-w53, of the owner's own code in Rust, and its
+first before (C2544). Never write an `opening` in the
 values: `finish` refuses one, and refuses a week whose opening isn't the
 set for it. It changes only when the owner asks.
 
@@ -351,7 +361,7 @@ deliberation screens). Both were in place before this section reached
 - `sla`: each row `{"id","what","target"}`, its `id` `S1`, `S2`, … in order.
 
 `tickets` holds 2 to 4 tickets. Each is
-`{"id","title","spec","figures","forks","program","expect","concepts","academy","seed","focus","code","readings"}`:
+`{"id","language","title","spec","figures","forks","program","expect","concepts","academy","seed","focus","code","readings"}`:
 
 - **Never trivia.** Each ticket's program does one of three things: it
   compiles but misses the SLA, it doesn't compile, or it fails only in some
@@ -359,6 +369,18 @@ deliberation screens). Both were in place before this section reached
   each of its forks.
 - `id`: a key like `RR-101`, unique in the week: capitals, a hyphen,
   digits.
+- `language`: what its `program` is written in, `rust` or `typescript`; leave
+  it out for Rust. When the bundle's `next.typescript` is `true` (from
+  2027-w01, `TYPESCRIPT_FROM`, #4475, once home takes it and this machine can
+  prove it) **the week has at
+  least one TypeScript ticket on some-ui's own TypeScript**: its `code` names
+  a `.ts` or `.tsx` file there. `finish` refuses such a week without one, and
+  any TypeScript, a starter's too, while it is `false`. Each of the bundle's `topics` names
+  its language, and a ticket in that language answers it. In such a week a
+  pasted error is answered in the language it came from; in any other, all is
+  Rust. Code adds a sentence to a TypeScript
+  ticket's spec saying what it is, and keeps in the week what its program did
+  (`ran`), which you never write.
 - `figures`: facts the scenario states as given, such as a latency or a
   rate, each `{"id","text"}`. Nothing measures them. Count their ids across
   the week, `F1`, `F2`, …, so each names one figure.
@@ -381,7 +403,7 @@ deliberation screens). Both were in place before this section reached
     always at `A` would give it away.
   - `decision`: what the agent would do, in a line. `why`: its case, argued
     honestly, as an engineer holding that model would argue it.
-  - `model`: `{"id","name"}`, the model of Rust the option rests on. One id,
+  - `model`: `{"id","name"}`, the model of the language the option rests on. One id,
     one name, across the week. A wrong option is wrong only by the model it
     rests on, missing context or a blind spot; never a trap, a decoy or a
     bad-faith agent.
@@ -391,14 +413,20 @@ deliberation screens). Both were in place before this section reached
     can be held to what the week said.
   - Never say which option is best: that is written after the deadline, in
     the essay's `forks`.
-- `program`: a whole binary with `fn main`. It uses only `std`, reads no
-  input, touches no files or network, and finishes at once. Its lines end in
+- `program`: in Rust, a whole binary with `fn main` that uses only `std`. In
+  TypeScript, a whole `main.ts` that imports nothing, prints with
+  `console.log`, and is held to the rules some-ui compiles under (`strict`,
+  `noUncheckedIndexedAccess`), with no `enum`, `namespace`, parameter
+  property, decorator or `using`, and no `@ts-` comment that hides an error. Either way it reads no input, touches no
+  files or network, and finishes at once. Its lines end in
   `\n`, use spaces, not tabs, and are at most 40 columns wide, and it has at
   most 25 lines. The phone shows it unwrapped.
-- `expect`: what rustc does with it, which `finish` checks:
+- `expect`: what its compiler does with it, which `finish` checks:
   `{"outcome":"compile-error","code":"E0507"}` (with `code` null for an
   error with no code), `{"outcome":"prints","stdout":"…"}`, or
-  `{"outcome":"panics"}`.
+  `{"outcome":"panics"}`. In TypeScript, `code` is the first error's, like
+  `TS2339`, and an error nothing catches as it runs is
+  `{"outcome":"throws"}`, in place of `panics`.
 - `concepts`: every concept it touches, `{"id","name"}`. Name each of the
   bundle's `topics` in some ticket by the topic's own `id` and `name`, so
   the chart counts it under the same row every week. Reuse an earlier
@@ -414,12 +442,13 @@ deliberation screens). Both were in place before this section reached
     option is right.
   - `keywords`: the words it works on (`Copy`, `RefCell`, `E0277`), at least
     one.
-  - `starter`: a whole `main.rs`, as `program` but read at the desk, so not
-    held to 40 columns or 25 lines. It uses only `std`, reads no input and
-    finishes at once.
+  - `language`: what `starter` is written in, as a ticket's; its ticket's
+    own unless there is a reason.
+  - `starter`: a whole `main.rs` or `main.ts`, as `program` but read at the
+    desk, so not held to 40 columns or 25 lines.
   - `tries`: what to try with it, in order. `clarity`: questions to have
     clarity on.
-  - `expect`: what rustc does with `starter`, as `program`'s, which `finish`
+  - `expect`: what its compiler does with `starter`, as `program`'s, which `finish`
     checks. It is never shown on the phone.
 
   From 2027-w02 (`ACADEMY_ON_CODE_FROM`), in a week that reads real code,
@@ -493,8 +522,9 @@ deliberation screens). Both were in place before this section reached
   - **Real code is read, never compiled.** Its forks ask the owner to
     predict what it does, find the bug in it, weigh a choice it made, or
     trace one request across both repositories. The ticket's `program` is
-    still a std-only drill of the same pattern, held to every rule above,
-    so rustc checks the drill and nothing checks the real code.
+    still a small drill of the same pattern, held to every rule above,
+    so a compiler checks the drill and nothing checks the real code. In a
+    week that holds TypeScript, real TypeScript takes a TypeScript drill.
   - **Take it from what the owner is working on**, never a file picked at
     random: a recent defect (`git log -E --grep '^Change-Kind: defect$' -n 20`
     in either clone, or an issue labelled `kind:defect`), or a recent change
@@ -518,7 +548,8 @@ deliberation screens). Both were in place before this section reached
     or `{"kind":"academy","item":1}`, each by its place from 1.
   - `source`: `rust-reference`, `rustonomicon`, `async-book`, `std`,
     `error-codes`, `rust-book`, `cargo-book`, `performance-book` or
-    `ownership-paper` (`src/lib/formats/reading.ts`). Each one's licence lets
+    `ownership-paper`, and for TypeScript `typescript-handbook` or
+    `node-learn` (`src/lib/formats/reading.ts`). Each one's licence lets
     a passage be quoted with attribution, which code writes.
   - `what`: its title, the idea in a few words. `part`: which part of the
     source, exactly ("Capture modes, the list of four"). `why`: why it matters
@@ -565,7 +596,9 @@ two together at most three. Next come the concepts the decay record marks due a
 recheck (RR19, #2695, the bundle's `due`): decayed first, then those that may
 have faded, then those met and not yet known, each past its recheck on the
 Leitner system. Last come the
-areas of the references that no week touched longest ago. Write to the
+areas of the references that no week touched longest ago. In a week that holds TypeScript, one
+topic is TypeScript's: the only one when three tickets are already
+taken, and otherwise beside a Rust one or one that is due. Write to the
 topics the bundle gives, and never choose others in their place.
 
 ## When it runs
@@ -697,8 +730,10 @@ you can't see which ones the owner has started, so you change none.
    `references` too.
 4. `pnpm monday fold --from <run> --repo paulgsc/server=<run>/server`
    (leave `--repo` out when the clone failed). It runs your ticket's
-   programs with rustc and checks the revision as `finish` checks a week.
-   Fix every problem it lists and run it again. When the week's file is
+   programs with their compilers and checks the revision as `finish` checks a week.
+   Fix every problem it lists and run it again. A TypeScript ticket is refused
+   with why, before anything is run, where home or this machine can't take one:
+   write it in Rust. When the week's file is
    over home's size, shorten your ticket: the week's own tickets stay. Four
    problems are not yours to fix:
    - the week isn't open: the ask waits, as in step 2;
@@ -760,7 +795,7 @@ goes into the summary, an issue, a commit or `paulgsc/testing`.
      the idea said back, say plainly what they have right, then the one
      thing that most needs putting right, if anything does. Where they are
      right, say so and stop.
-   - **Rest on the passage.** Be sure of each claim about Rust from the
+   - **Rest on the passage.** Be sure of each claim about the language from the
      passage or the source's own page, and say which. When `chapter` is
      null, open the reading's `url` and read it there. When the source
      doesn't settle it, say that.

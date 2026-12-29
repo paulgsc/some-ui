@@ -215,18 +215,20 @@ describe("what this phone keeps on home", () => {
     // Practice's six kinds, aph, the Jobs record, its files and its
     // interview weeks, voice notes, Studio's ideas, notes on episodes and videos, Rust Rounds' six
     // (weeks sent, pastes, rounds, the card log, what you asked the
-    // routine for, the work you timed), how the app was used
-    // and Clock's record.
+    // routine for, the work you timed), how the app was used,
+    // Clock's record and Quickfire's picks.
     expect(
       screen.getAllByText(/^Kept on home$|^None on home yet$/)
-    ).toHaveLength(22)
+    ).toHaveLength(23)
     expect(home.sent).toEqual([])
   })
 
   it("says everything is only on this phone while it isn't paired", async () => {
     home.record = null
     await mount()
+    // Quickfire's picks may be on home still, so its row doesn't say "only".
     expect(screen.getAllByText(/^Only on this phone$/)).toHaveLength(22)
+    expect(screen.getAllByText("New ones stay here")).toHaveLength(1)
     expect(sendable()).toEqual([])
     expect(home.sent).toEqual([])
   })

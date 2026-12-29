@@ -16,7 +16,9 @@
  */
 import type { LibraryPhone } from "@some-ui/soundbites"
 
+import { isSpokenLine } from "@/lib/episode-feedback/model"
 import { patternDesk, patternPort } from "@/lib/takes-desk"
+import type { DeskShape } from "@/lib/takes-desk/pattern"
 
 export type { Take as LibraryTake } from "@/lib/takes-desk"
 
@@ -36,16 +38,20 @@ export const LIBRARY_TAKES_MAX = 40
 /** What every take here answers: no scene, no idea, the library itself. */
 const LIBRARY_LINE = "library"
 
+export const LIBRARY_SHAPE: DeskShape = {
+  takes: { per: "many", max: LIBRARY_TAKES_MAX, full: "make-room" },
+  play: "each",
+  // An episode note names its take as it is kept, and never after.
+  mayComeLate: (line) => !isSpokenLine(line),
+}
+
 const desk = patternDesk({
   key: "some-ui:library-takes",
   screen: "studio.take-library",
   from: "studio",
   dbName: "some-ui.library-takes",
   limits: { max: LIBRARY_TAKES_MAX, maxMs: MAX_MS },
-  shape: {
-    takes: { per: "many", max: LIBRARY_TAKES_MAX, full: "make-room" },
-    play: "each",
-  },
+  shape: LIBRARY_SHAPE,
 })
 
 /** Finishes letting go of audio cut short (SWP1), and lets go of a take without any. */

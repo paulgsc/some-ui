@@ -73,4 +73,31 @@ describe("RoutineStatus", () => {
     )
     expect(shown).toEqual(["missed", "waiting"])
   })
+
+  it("says it lists the newest of its runs once it leaves some out, and only then (#2123)", () => {
+    const runs = (n: number): HeldRuns => ({
+      ...HELD,
+      runs: Array.from({ length: n }, (_, i) =>
+        HELD.runs.map((run) => ({ ...run, name: `run-${String(i)}` }))
+      ).flat(),
+    })
+    const listed = (held: HeldRuns): [string | null, number] => {
+      cleanup()
+      render(
+        <RoutineStatus
+          view={routineView(held, new Set(), new Date(RAN), "2026-10-24")}
+          held={held}
+          today="2026-10-24"
+        />
+      )
+      fireEvent.click(screen.getByRole("button"))
+      const history = screen.getByRole("region", { name: /runs$/ })
+      return [
+        history.getAttribute("aria-label"),
+        within(history).getAllByRole("listitem").length,
+      ]
+    }
+    expect(listed(runs(14))).toEqual(["Its runs", 14])
+    expect(listed(runs(15))).toEqual(["Its newest 14 runs", 14])
+  })
 })

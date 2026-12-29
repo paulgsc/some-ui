@@ -72,11 +72,11 @@ import type {
 } from "oxc-parser"
 import { describe, expect, it, vi } from "vitest"
 
-// EG1: a scan fails only on a violation, not on a busy CI host. Each scan
-// reads and parses every source file in www; vitest's 5 s default left no
-// room on a busy host, where the native-HTTP scan took 5.1 s. 30 s covers host load
-// on today's tree. Tolerance: a tree whose scan nears 30 s, which then wants
-// the files parsed once for every check, not a larger number here.
+// EG1: a scan fails only on a violation, not on a busy CI host. The scans read
+// every source file in www, and the first to want a file parses it for all of
+// them (`parse`, below); vitest's 5 s default left no room on a busy host. 30 s
+// covers host load on today's tree. Tolerance: a tree whose scan nears 30 s,
+// which then wants less work a scan, not a larger number here.
 vi.setConfig({ testTimeout: 30_000 })
 
 /** apps/www/src/lib/serving-privacy/__tests__ -> apps/www/src. */
@@ -153,6 +153,8 @@ const SAID_IN_LINK = [
   // The written reflections of every phone, among other logs (HS5).
   "logs-read",
   "practice",
+  // Hands on the words home heard in a Quickfire reason.
+  "quickfire-copy",
   "reflections",
   "reflections-copy",
   // The one-tap answers, with what is noted around a session (C2928).
@@ -178,6 +180,8 @@ const SAID_KEPT_IN = [
   "lib/home-link/notes-for-export",
   // Follows the stores, and reads which of the shelf is on this phone.
   "lib/home-link/practice-reads",
+  // Sends the picks, letters alone, and takes them into the copy.
+  "lib/home-link/quickfire",
   // Which records home refused, by kind and key.
   "lib/home-link/refused-records",
   // Read Rust Rounds' sittings among the logs, and what was played.
@@ -214,6 +218,7 @@ const SAID_READERS = [
   "lib/take-library/index.ts",
   "lib/take-reconcile/index.ts",
   "routes/_dashboard/_apk/game-week.tsx",
+  "routes/_dashboard/_apk/quickfire.tsx",
   "routes/_dashboard/_apk/rust-rounds.tsx",
 ]
 
@@ -585,7 +590,14 @@ function sourceFiles(dir = SRC): Array<string> {
   return out
 }
 
-const parse = parseSource
+const parsed = new Map<string, ReturnType<typeof parseSource>>()
+/** Each source parsed once, whichever checks read it. */
+const parse = (path: string, text: string): ReturnType<typeof parseSource> => {
+  const key = `${path}\0${text}`
+  const tree = parsed.get(key) ?? parseSource(path, text)
+  parsed.set(key, tree)
+  return tree
+}
 
 function walk(node: Node, visit: (n: Node) => void): void {
   visit(node)

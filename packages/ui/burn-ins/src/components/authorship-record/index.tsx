@@ -48,7 +48,7 @@ const KEY = prepare(
 )
 
 /**
- * The page an authorship mark's end card names (STUDIO ST16): what the mark
+ * The page an older video's end card names (STUDIO ST16): what the mark
  * means, drawn by the mark's own intro, and the record of the video whose
  * end card linked here, read from `code` alone. Nothing is kept or fetched.
  */

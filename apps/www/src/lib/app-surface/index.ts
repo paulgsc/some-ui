@@ -7,7 +7,7 @@ import { FOYER } from "@/lib/wings"
 /**
  * What the Android app (apps/mobile) carries, by wing (lib/wings): the foyer,
  * where a wing is chosen; Practice (its Home and settings, sessions - the
- * list, the composer and the player - the soundbites and Rust Rounds); Self (aph);
+ * list, the composer and the player - the soundbites, Rust Rounds and Quickfire); Self (aph);
  * Studio (the Build Journal and game-day bites); Jobs (the day's picks); Cast
  * (the two characters' looks); Clock (the day, planned and as it went); and
  * the front desk (settings: this phone, the theme). Everything else www routes to (the landing, the web's Home, the
@@ -22,7 +22,7 @@ const MOBILE_SURFACE: ReadonlyArray<keyof FileRoutesByTo> = [
   "/sessions",
   // The pages only the Android app's build carries (the "apk" audience): the
   // foyer, Practice's Home and settings, the soundbites (the phone's
-  // microphone), Rust Rounds, aph, the Build Journal, game-day bites, Jobs,
+  // microphone), Rust Rounds, Quickfire, aph, the Build Journal, game-day bites, Jobs,
   // Cast and Clock. Asked rather than assumed, like any gated link.
   ...(hasAudience("apk")
     ? ([
@@ -30,6 +30,7 @@ const MOBILE_SURFACE: ReadonlyArray<keyof FileRoutesByTo> = [
         "/practice",
         "/soundbites",
         "/rust-rounds",
+        "/quickfire",
         "/aph",
         "/journal",
         "/game-week",

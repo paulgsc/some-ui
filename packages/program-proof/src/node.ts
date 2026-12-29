@@ -5,4 +5,4 @@
  */
 export type { Apart } from "./apart"
 export { apart, NothingRun } from "./apart"
-export { prove, provesHere } from "./prove"
+export { prove, proveReact, provesHere } from "./prove"

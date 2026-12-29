@@ -8,9 +8,11 @@
  * one whose words start as named to the one whose words end as named, and
  * only from the section its link opens on. A page's own marks (a rule's
  * label, a footnote's number, a snippet's hidden lines) are not its words,
- * and a picture is said to be there. The page is only read.
+ * nor is what a browser never draws; and a picture is said to be there. The
+ * page is only read.
  */
 import type { PassageBlock } from "@rust-rounds/lib/formats/chapter"
+import { UNDRAWN } from "@some-ui/core-utils"
 
 /** Where a passage starts and ends, by the page's own words there. */
 export type Span = { readonly from: string; readonly to: string }
@@ -26,10 +28,9 @@ type Block = {
   readonly drawn: ReadonlyArray<PassageBlock>
 }
 
-/** What mdBook, rustdoc and arXiv draw around a page's words. */
+/** What mdBook, rustdoc, arXiv, the TypeScript Handbook and Learn Node.js draw around a page's words. */
 const ASIDES = [
-  "script",
-  "style",
+  ...UNDRAWN,
   "button",
   "nav",
   ".boring",
@@ -49,6 +50,14 @@ const ASIDES = [
   ".grammar-hidden",
   // arXiv's "Abstract:".
   ".descriptor",
+  // The TypeScript Handbook's name for a snippet's language, its "Try" link,
+  // an error's bare number, and the copy of an error kept behind the one shown.
+  "pre .language-id",
+  "pre .playground-link",
+  "pre .error .code",
+  "pre .error-behind",
+  // What Learn Node.js puts under a snippet: its language and a copy button.
+  "[class$='_footer']",
 ].join(",")
 
 /** The elements that are one block whole, whatever they hold. */
@@ -79,11 +88,15 @@ const childrenOf = (node: Node): Array<Node> =>
     isElement(child) ? !child.matches(ASIDES) : child.nodeType === TEXT
   )
 
+/** A line of the TypeScript Handbook's code, or a type or an error it shows under one: a box of its own, with no newline in it. */
+const LINE = "pre div.line, pre .meta-line, pre .error"
+
 /** The text a reader sees in `node`, as it is spaced there. */
-const textOf = (node: Node): string =>
-  node.nodeType === TEXT
-    ? (node.nodeValue ?? "")
-    : childrenOf(node).map(textOf).join("")
+function textOf(node: Node): string {
+  if (node.nodeType === TEXT) return node.nodeValue ?? ""
+  const text = childrenOf(node).map(textOf).join("")
+  return isElement(node) && node.matches(LINE) ? `${text.trimEnd()}\n` : text
+}
 
 /** What is raised or lowered, in brackets when it is more than one term: `2^(n − 1)`. */
 const grouped = (inner: string): string =>
@@ -123,7 +136,9 @@ function drawnOf(el: Element, depth: number): Array<PassageBlock> {
     return code === "" ? [] : [{ kind: "code", code, depth }]
   }
   if (el.tagName === "TR") {
-    const cells = [...el.children].map((cell) => lineOf([cell]))
+    const cells = childrenOf(el)
+      .filter(isElement)
+      .map((cell) => lineOf([cell]))
     // A blank cell keeps its place, so none after it reads as its column's.
     const text = cells.map((cell) => (cell === "" ? "(blank)" : cell))
     return cells.every((cell) => cell === "")

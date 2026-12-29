@@ -133,7 +133,9 @@ export const ROUTINE_WORDS = {
   open: (view: RoutineView): string =>
     [`The routine: ${view.line}`, ...view.voice.map((v) => v.line)].join(" "),
   what: "Each morning the routine answers what you shared: a word set for each study reflection, a drama for each drama prompt. With nothing new to answer, it adds nothing.",
-  history: "Its runs",
+  /** Over the runs listed: the newest `shown` of the ones heard of. */
+  history: (shown: number, heardOf: number): string =>
+    heardOf > shown ? `Its newest ${String(shown)} runs` : "Its runs",
   legend: "What the mark says",
   done: "Done",
   /** Each shape, as the legend says it. */

@@ -7,6 +7,7 @@ import {
 } from "@rust-rounds/components/rust-week/thoughts"
 import { Ticked } from "@rust-rounds/components/rust-week/ticked"
 import type { Chapter, PassageBlock } from "@rust-rounds/lib/formats/chapter"
+import { READING_SOURCES } from "@rust-rounds/lib/formats/reading"
 import type { Ticket } from "@rust-rounds/lib/formats/week"
 import type { WeekReadings } from "@rust-rounds/lib/readings"
 import { chapterIn } from "@rust-rounds/lib/readings"
@@ -17,6 +18,7 @@ import {
   reflectionTakeWords,
   WEEK_WORDS,
 } from "@rust-rounds/lib/week-play/words"
+import type { Language } from "@some-ui/program-proof"
 import { Button, CodeCard, TakeButton, TakeNotices } from "@some-ui/shared"
 import type { BundleTakes, TakePatternSnapshot } from "@some-ui/voice-capture"
 import { ChevronLeft } from "lucide-react"
@@ -26,12 +28,23 @@ const READING = WEEK_WORDS.flow.readings
 /** How far in each step of depth is, in rem. */
 const STEP_REM = 1.25
 
-const Block = ({ block }: { block: PassageBlock }): JSX.Element => {
+const Block = ({
+  block,
+  language,
+}: {
+  block: PassageBlock
+  language: Language
+}): JSX.Element => {
   const style = { marginInlineStart: `${block.depth * STEP_REM}rem` }
   if (block.kind === "code")
     return (
       <div style={style} className="min-w-0">
-        <CodeCard code={block.code} label={READING.code} appearance="code" />
+        <CodeCard
+          code={block.code}
+          language={language}
+          label={READING.code}
+          appearance="code"
+        />
       </div>
     )
   return (
@@ -46,7 +59,14 @@ const Block = ({ block }: { block: PassageBlock }): JSX.Element => {
   )
 }
 
-const ChapterBody = ({ chapter }: { chapter: Chapter }): JSX.Element => (
+const ChapterBody = ({
+  chapter,
+  language,
+}: {
+  chapter: Chapter
+  /** What its source's code is written in. */
+  language: Language
+}): JSX.Element => (
   <>
     <section
       aria-label={READING.passage}
@@ -55,7 +75,7 @@ const ChapterBody = ({ chapter }: { chapter: Chapter }): JSX.Element => (
       {chapter.passage.map((block, at) => (
         // A passage never changes under its page, so its place names a block.
         // oxlint-disable-next-line react/no-array-index-key
-        <Block key={at} block={block} />
+        <Block key={at} block={block} language={language} />
       ))}
     </section>
     <p className="text-muted-foreground text-xs [overflow-wrap:anywhere]">
@@ -168,7 +188,10 @@ export const ReadingPage = ({
         )}
       </header>
       {chapter !== null ? (
-        <ChapterBody chapter={chapter} />
+        <ChapterBody
+          chapter={chapter}
+          language={READING_SOURCES[reading.source].language}
+        />
       ) : asked === "asking" ? (
         <p>{READING.asking}</p>
       ) : (

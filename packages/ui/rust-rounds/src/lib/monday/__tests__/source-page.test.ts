@@ -2,7 +2,7 @@
  * A passage copied from a source's page (RR39, C2751). The family: where the
  * link opens (a heading, a rule's label, an encoded anchor, no anchor, one
  * that isn't there), what the page holds between the two ends (paragraphs,
- * lists, snippets, notes, powers, the page's own marks), and ends that name
+ * lists, snippets, notes, powers, the page's own marks, what is never drawn), and ends that name
  * nothing, or more than one place.
  */
 import type { PassageBlock } from "@rust-rounds/lib/formats/chapter"
@@ -50,6 +50,29 @@ const text = (words: string, depth = 0): PassageBlock => ({
 })
 const why = (copied: Copied): string => (copied.ok ? "" : copied.why)
 
+describe("a passage of the TypeScript Handbook", () => {
+  it("keeps its code's lines and an error's words, without the page's marks", () => {
+    const doc = document.implementation.createHTMLDocument()
+    doc.body.innerHTML = `<main><h2 id="never">never</h2><p>It narrows to <code>never</code>:</p>
+<pre class="shiki twoslash"><div class="language-id">ts</div><div class="code-container"><code><div class="line"><span>switch</span> (s) {</div><div class="line">&nbsp;</div><div class="line">  const x: <data-lsp lsp="type never">never</data-lsp> = s;</div><div class="meta-line"><span class="popover-prefix">      </span><span class="popover">const x: never</span></div><span class="error"><span>Type 'A' is not assignable to type 'never'.</span><span class="code">2322</span></span><span class="error-behind">Type 'A' is not assignable to type 'never'.</span><div class="line">}</div></code><a class="playground-link" href="x">Try</a></div></pre></main>`
+    const copied = copyPassage(doc, "https://x/#never", {
+      from: "It narrows",
+      to: "= s; const x: never Type 'A' is not assignable to type 'never'. }",
+    })
+    expect(copied).toEqual({
+      ok: true,
+      passage: [
+        { kind: "text", text: "It narrows to `never`:", depth: 0 },
+        {
+          kind: "code",
+          code: "switch (s) {\n\n  const x: never = s;\n      const x: never\nType 'A' is not assignable to type 'never'.\n}",
+          depth: 0,
+        },
+      ],
+    })
+  })
+})
+
 describe("a passage copied from its source", () => {
   it("is everything between its ends, in order, without the page's own marks", () => {
     const whole = {
@@ -73,6 +96,25 @@ describe("a passage copied from its source", () => {
     const span = { from: "The modes, `Vec<T>` included, aren't", to: "A note." }
     expect(copy("#modes", span)).toEqual(whole)
     expect(copy("#r-one", span)).toEqual(whole)
+  })
+
+  it("holds no word a browser never draws, and every one it does", () => {
+    const doc = document.implementation.createHTMLDocument()
+    doc.body.innerHTML = `<main><p>Refs <svg><title>unseen</title><desc>unseen</desc><metadata>unseen</metadata></svg><math><semantics><mi>x</mi><annotation>unseen</annotation><annotation-xml>unseen</annotation-xml></semantics></math> <audio>unseen</audio><canvas>unseen</canvas><datalist>unseen</datalist><iframe>unseen</iframe><meter>unseen</meter><noembed>unseen</noembed><noframes>unseen</noframes><noscript>unseen</noscript><progress>unseen</progress><ruby>hold<rp>unseen</rp></ruby><script>unseen</script><style>unseen</style><template>unseen</template><title>unseen</title><video>unseen</video> <object>values</object>.</p></main>`
+    expect(copyPassage(doc, "https://x/", { from: "Refs", to: "." })).toEqual({
+      ok: true,
+      passage: [text("Refs x hold values.")],
+    })
+  })
+
+  it("holds none of a table's row either", () => {
+    const doc = document.implementation.createHTMLDocument()
+    doc.body.innerHTML =
+      "<main><table><tr><td>One</td><script>unseen</script><template>unseen</template><td>two</td></tr></table></main>"
+    expect(copyPassage(doc, "https://x/", { from: "One", to: "two" })).toEqual({
+      ok: true,
+      passage: [text("One · two")],
+    })
   })
 
   it("takes a block whole, wherever in it its ends are", () => {

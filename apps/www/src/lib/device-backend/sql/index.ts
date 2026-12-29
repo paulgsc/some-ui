@@ -23,6 +23,10 @@ export class DeviceStorageError extends Error {
   }
 }
 
+/** What the app calls that failure, as its own backend answers it (`lib/intent/errors.ts`). */
+export const storageCode = ({ error }: DeviceStorageError): string =>
+  error.retryable ? "device_storage_failed" : "device_storage_unavailable"
+
 export type SqlRow = Readonly<Record<string, SqlValue | undefined>>
 
 export type SqlDriver = {

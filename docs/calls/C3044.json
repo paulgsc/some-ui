@@ -1,0 +1,23 @@
+{
+  "id": "C3044",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/limits/index.ts",
+    "apps/www/src/lib/limits/words.ts",
+    "apps/www/src/lib/device-backend/handlers/shelf/index.ts"
+  ],
+  "chose": "Of the ceilings #2123 asks to see on Settings, Home, the 256 KiB one is a row on Settings, Phone, beside the 20 Korean things kept to replay, which stays there too: the largest Korean thing kept to replay, read from the bound the phone's own Keep uses. The batch of 100 has no row.",
+  "options": [
+    "a row on Settings, Phone for the one ceiling the phone's Keep refuses at",
+    "one row on Settings, Home for the largest record home takes",
+    "a row on Settings, Home for each kind's own bound",
+    "a row for the batch of 100 too"
+  ],
+  "gray": "The issue names Settings, Home. Home's bound differs by kind, from 4 KiB to 1 MiB, so one number there would be untrue of most kinds, and a row for each would list sizes a person can't act on. The phone's Keep refuses the Korean thing itself, before home is asked, so that limit is the phone's. The phone sends no batch of its records, so nobody can meet the batch of 100.",
+  "undo": "Move the row to HOME_LIMITS with the concern home, and add a row for each kind's bound from the server's ceilings.",
+  "refs": [
+    "#2123",
+    "#2107"
+  ]
+}

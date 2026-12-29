@@ -352,7 +352,6 @@ source.zip
 pnpm install --frozen-lockfile
 pnpm -F @some-extension/<name> build:firefox
 ```
-````
 
 The compiled extension will be in `extensions/<name>/dist/`.
 The submitted `.xpi` was built from commit `<git-sha>` on <date>.
@@ -362,22 +361,18 @@ The submitted `.xpi` was built from commit `<git-sha>` on <date>.
 The `dist/manifest.json` version must match the submitted add-on version.
 All JS files in `dist/` are produced by Vite from TypeScript sources in `src/`.
 No remote code is fetched at runtime.
-
 ````
 
 ### How to generate the archive in CI
 
 Add a `package:source` script to each extension's `package.json`:
 
-```sh
-# from workspace root
-git archive HEAD \
-  --prefix=source/ \
-  --add-file=pnpm-lock.yaml \
-  -o artifacts/source-<version>.zip \
-  extensions/<name> extensions/common packages
-````
+```json
+"package:source": "bash ../scripts/package-source.sh"
+```
 
+[`package-source.sh`](../scripts/package-source.sh) says what the archive holds, and
+`check-source-archive.sh` beside it builds the extension from that archive by its README's steps.
 This produces a deterministic archive from the git tree (no node_modules, no dist).
 
 ---
