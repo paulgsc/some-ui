@@ -330,6 +330,27 @@ describe("two phones on one home", () => {
     expect(saidFor()).toBe("B")
   })
 
+  it("match it still when home's record is read before the pick leaves this phone", async () => {
+    const home = homeWith(TYPESCRIPT)
+    const phone = phoneOn(home)
+    await phone.run()
+    const ahead = new Date(NOW + 60_000).toISOString()
+    home.picks.push({ set: SET, card: "q1", choice: "A", at: ahead })
+    await phone.read()
+    phone.quickfire.pick(SET, "q1", "B")
+    // Home took it, and its answer was lost.
+    home.picks.push(
+      ...phone.store.picks().map(({ made: _made, ...pick }) => pick)
+    )
+    await phone.read()
+    await phone.run()
+    expect(phone.store.picks()).toEqual([])
+    const said = new Date(NOW + 1000).toISOString()
+    expect(pickedAt(phone.quickfire.getSnapshot().picks, SET, "q1", said)).toBe(
+      "B"
+    )
+  })
+
   it("show the other's picks on a set that comes while Quickfire is open", async () => {
     const home = homeWith(TYPESCRIPT)
     const [one, two] = [phoneOn(home), phoneOn(home)]

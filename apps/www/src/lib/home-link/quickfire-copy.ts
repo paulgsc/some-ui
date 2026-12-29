@@ -66,6 +66,8 @@ export function quickfireCopy({
     // One sent is let go of here only once it is in the copy.
     own: () => new Set(),
     takes: () => true,
+    // Read back before it left this phone, it lacks this phone's time of it.
+    grows: (held, got) => held.made === undefined && got.made !== undefined,
     order: ({ at }) => (typeof at === "string" ? Date.parse(at) || 0 : 0),
     maxBytes: COPIES.quickfirePicks.bytes,
   })
