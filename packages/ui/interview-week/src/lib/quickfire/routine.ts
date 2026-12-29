@@ -223,7 +223,7 @@ function setSlot(
 /** The week a set's id starts with. */
 const WEEK_OF = /^\d{4}-w\d{2}(?=-)/
 
-/** Weeks past their due whose essay is looked for: home lists a closed set about this long. */
+/** How long past its due a week's essay is still looked for: takes home hears late have come by then. */
 const ESSAY_WEEKS_MS = 28 * 86_400_000
 
 /** The most essays one run writes, oldest first. */

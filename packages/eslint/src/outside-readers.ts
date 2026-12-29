@@ -78,6 +78,10 @@ export const OUTSIDE_READERS: ReadonlyArray<OutsideReader> = [
     "packages/job-desk/src/",
     "packages/ui/interview-week/src/lib/quickfire/set.ts",
   ]),
+  when(
+    "packages/ui/interview-week/src/lib/quickfire/__tests__/routine.test.ts",
+    ["apps/mailbox/src/shape-checks.ts"]
+  ),
   when("packages/job-desk/src/__tests__/home-index.test.ts", [
     "apps/mailbox/src/folders.ts",
   ]),

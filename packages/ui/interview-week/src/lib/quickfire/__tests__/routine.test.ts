@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { CARRIED_RULES } from "@interview-week/lib/quickfire/carried"
 import { finishQuickfire } from "@interview-week/lib/quickfire/finish"
 import type { Proving } from "@interview-week/lib/quickfire/finish"
 import { offer } from "@interview-week/lib/quickfire/key"
@@ -343,7 +345,7 @@ const PROVING: Proving = {
               node: "22.24.0",
               stdout: "",
               stderr:
-                'main.js:1\nlocalStorage.setItem("Rendered more hooks")\n^\n\nReferenceError: localStorage is not defined\n    at main.js:1:1\n\nNode.js v22.24.0',
+                'main.js:1\n\tlocalStorage.setItem("Rendered more hooks")\n\t^\n\nReferenceError: localStorage is not defined\n    at main.js:1:1\n\nNode.js v22.24.0',
             }
           : {
               outcome: "prints",
@@ -494,6 +496,48 @@ describe("QP1: a card whose key isn't proved is never offered", () => {
       (await finished(five(docs("Changing a `ref` doesn’t re-render.")))).ok
     ).toBe(true)
     expect(pageSays(PAGE, "Changing a ref does re-render.")).toBe(false)
+  })
+})
+
+describe("a file the mailbox would refuse", () => {
+  const carried: Array<[string, string]> = [
+    ["a data: address", "data:image/png;base64,iVBOR"],
+    ["a Drive link", "See drive.google.com/x"],
+    ["no space", "x".repeat(300)],
+  ]
+  it.each(carried)("is refused before its key goes in: %s", async (_, text) => {
+    const made = await finished(
+      five({
+        choices: [
+          { text: "yes", right: true, why: text },
+          { text: "no", right: false, why: "It does." },
+        ],
+      })
+    )
+    expect(made.ok ? "" : made.problems.join("\n")).toContain(
+      "the mailbox would refuse it"
+    )
+  })
+
+  it("is refused when only its set has it, which its key doesn't", async () => {
+    const made = await finished(
+      five({ question: "Is data:image/png;base64,iVBOR a picture?" })
+    )
+    expect(made.ok ? "" : made.problems.join("\n")).toMatch(
+      /^quickfire-set-2027-w02-rust\.json: the mailbox would refuse it/
+    )
+  })
+
+  it("is known by the mailbox's own rules", () => {
+    const mailbox = readFileSync(
+      new URL(
+        "../../../../../../../apps/mailbox/src/shape-checks.ts",
+        import.meta.url
+      ),
+      "utf8"
+    ).replace(/=\s+\//g, "= /")
+    for (const [name, rule] of Object.entries(CARRIED_RULES))
+      expect(mailbox).toContain(`const ${name} = ${String(rule)}`)
   })
 })
 

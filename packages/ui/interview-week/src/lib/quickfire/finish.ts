@@ -13,6 +13,7 @@
  */
 import { issueLines } from "@interview-week/lib/issues"
 import { EMPLOYERS, employersIn } from "@interview-week/lib/monday/employers"
+import { carriedRefusal } from "@interview-week/lib/quickfire/carried"
 import { quickfireEssay } from "@interview-week/lib/quickfire/essay"
 import type { QuickfireEssay } from "@interview-week/lib/quickfire/essay"
 import {
@@ -129,7 +130,7 @@ const didOf = (run: ProgramRun): string =>
  */
 const endedSaying = (run: ProgramRun): string =>
   run.outcome === "throws"
-    ? (/\n *\^+ *\n\n?(?:[\w$ [\]]*: )?([\s\S]*?)(?=\n {4}at |\n\nNode\.js|$)/.exec(
+    ? (/\n[ \t]*\^+[ \t]*\n\n?(?:[\w$ [\]]*: )?([\s\S]*?)(?=\n {4}at |\n\nNode\.js|$)/.exec(
         run.stderr
       )?.[1] ?? "")
     : run.outcome === "panics"
@@ -278,18 +279,26 @@ async function setMade(
   }
   if (problems.length > 0) return { files: [], problems }
   const offered = offer({ topic: slot.topic, cards: written }, now, BY)
-  return offered.ok
-    ? {
-        files: [
-          { name: keyFileName(slot.id), body: offered.key },
-          { name: setFileName(slot.id), body: offered.set },
-        ],
-        problems: [],
-      }
-    : {
-        files: [],
-        problems: offered.problems.map((problem) => `${slot.id}: ${problem}`),
-      }
+  if (!offered.ok)
+    return {
+      files: [],
+      problems: offered.problems.map((problem) => `${slot.id}: ${problem}`),
+    }
+  const files = [
+    { name: keyFileName(slot.id), body: offered.key },
+    { name: setFileName(slot.id), body: offered.set },
+  ]
+  return {
+    files,
+    problems: files.flatMap(({ name, body }) => {
+      const why = carriedRefusal(body)
+      return why === null
+        ? []
+        : [
+            `${name}: the mailbox would refuse it, since ${why}; write that card another way`,
+          ]
+    }),
+  }
 }
 
 const inOrder = (ids: ReadonlyArray<string>): string => ids.join(", ") || "none"
