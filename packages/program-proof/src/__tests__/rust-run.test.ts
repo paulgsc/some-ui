@@ -1,5 +1,5 @@
-import { recorded, toolchainOf } from "@rust-rounds/lib/monday/rustc"
-import type { Ran } from "@rust-rounds/lib/monday/rustc"
+import { recorded, toolchainOf } from "@program-proof/rust-run"
+import type { Ran } from "@program-proof/rust-run"
 import { describe, expect, it } from "vitest"
 
 const ran = (

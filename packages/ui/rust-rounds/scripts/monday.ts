@@ -11,7 +11,6 @@ import { existsSync } from "node:fs"
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { parseArgs } from "node:util"
-import type { RustcRun } from "@rust-rounds/lib/formats"
 import { ReadingsFileSchema } from "@rust-rounds/lib/formats/chapter"
 import { CodeRepoSchema } from "@rust-rounds/lib/formats/code-ref"
 import { ACADEMY_ON_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
@@ -28,18 +27,20 @@ import { indexWeeks, WeekRecordSchema } from "@rust-rounds/lib/monday/record"
 import type { TakesUp } from "@rust-rounds/lib/monday/reply"
 import { answersOf, DaySchema } from "@rust-rounds/lib/monday/reply"
 import {
-  recorded,
-  RUN_SECONDS,
-  RUSTC_FLAGS,
-  toolchainOf,
-} from "@rust-rounds/lib/monday/rustc"
-import {
   FoldValuesSchema,
   REPLY_SCHEMA,
   ValuesSchema,
 } from "@rust-rounds/lib/monday/values"
 import type { ReadFile } from "@some-ui/core-utils"
 import { CODE_REPO_NAMES, CODE_REPOS } from "@some-ui/core-utils"
+import type { RustcRun } from "@some-ui/program-proof"
+import type { Apart } from "@some-ui/program-proof/node"
+import {
+  apart,
+  NothingRun,
+  prove,
+  provesHere,
+} from "@some-ui/program-proof/node"
 import { clonesOf, gitOut, readAt } from "@some-ui/video-render/clones"
 import {
   fail,
@@ -57,8 +58,6 @@ import {
   transcriptName,
 } from "@some-ui/video-render/node"
 import { z } from "zod"
-import type { Apart } from "./apart"
-import { apart } from "./apart"
 
 import { publish, sourcePages } from "./readings"
 import { readDay } from "./replies"
@@ -249,64 +248,11 @@ async function prepareIn(
 async function runPrograms(
   tickets: Parameters<typeof programsOf>[0]
 ): Promise<Record<string, RustcRun>> {
-  if (tickets.length === 0) return {}
-  const version = await apart(({ run }) =>
-    run(["rustc", "--version"], COMPILE_SECONDS)
-  )
-  if (version.status !== 0)
-    fail([
-      "rustc didn't run: install a current stable rustc",
-      version.stderr.trim(),
-    ])
-  const toolchain = toolchainOf(version.stdout)
   const runs: Record<string, RustcRun> = {}
-  for (const { key, program } of programsOf(tickets)) {
-    runs[key] = await apart(async ({ work, run }) => {
-      await writeFile(join(work, "main.rs"), program)
-      const compile = run(
-        ["rustc", "main.rs", ...RUSTC_FLAGS, "-o", "main"],
-        COMPILE_SECONDS
-      )
-      // Never a compile error: an `expect` of one would take it for its own.
-      if (compile.stopped !== null)
-        return {
-          outcome: "stopped",
-          toolchain,
-          compileStderr: compile.stderr,
-          why: "time",
-          stdout: "",
-          stderr: "",
-        }
-      const ran = compile.status === 0 ? run(["./main"], RUN_SECONDS) : null
-      return recorded({
-        toolchain,
-        compile,
-        run: ran && { ...ran, timedOut: ran.stopped === "time" },
-      })
-    })
-  }
+  for (const { key, program } of programsOf(tickets))
+    runs[key] = await prove("rust", program)
   return runs
 }
-
-/** Ends the command unless the least program compiles and runs here, apart. */
-async function rustcRuns(): Promise<void> {
-  await apart(async ({ work, run }) => {
-    await writeFile(join(work, "main.rs"), "fn main() {}\n")
-    const compile = run(
-      ["rustc", "main.rs", ...RUSTC_FLAGS, "-o", "main"],
-      COMPILE_SECONDS
-    )
-    const ran = compile.status === 0 ? run(["./main"], RUN_SECONDS) : compile
-    if (ran.status !== 0)
-      fail([
-        "nothing was run: rustc can't compile and run a program here",
-        ran.stderr.trim(),
-      ])
-  })
-}
-
-/** How long a program may take to compile. */
-const COMPILE_SECONDS = 60
 
 /** How long a what-if's command may run: a test run of one package, with its install. */
 const WHAT_IF_SECONDS = 15 * 60
@@ -566,7 +512,7 @@ async function reflectionsTo(
   const day = await readDay(mailboxFromEnv(), {
     now,
     takes,
-    rustcRuns,
+    rustcRuns: () => provesHere("rust"),
   })
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, REFLECTIONS), jsonText(day))
@@ -652,7 +598,17 @@ function instantOf(given: string | undefined): Date {
   return now
 }
 
-await runCommand(async () => {
+/** Runs `command`; a program that couldn't be proved here is a refusal, not a crash. */
+async function refusing(command: () => Promise<void>): Promise<void> {
+  try {
+    await command()
+  } catch (e) {
+    if (e instanceof NothingRun) fail([e.message])
+    throw e
+  }
+}
+
+const main = async (): Promise<void> => {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
     options: {
@@ -709,4 +665,6 @@ await runCommand(async () => {
       throw new Refused(USAGE.join("\n"))
     }
   }
-})
+}
+
+await runCommand(() => refusing(main))

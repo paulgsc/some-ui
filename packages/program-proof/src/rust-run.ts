@@ -1,20 +1,17 @@
 /**
- * A run of a ticket's program with a real rustc, read the way home records
- * one (`RustcRun`, paulgsc/server `crates/rust_runner`), so the routine checks
- * each `expect` before it puts a week. Home records every program again, in
- * its sandbox, and that recording is what the owner sees; this check keeps a
- * wrong guess from reaching home.
+ * A run of a program with a real rustc, read the way home records one
+ * (`RustcRun`, paulgsc/server `crates/rust_runner`), so a routine checks each
+ * `expect` before it puts a week. Home records a week's Rust programs again,
+ * in its sandbox, and that recording is what the owner sees; this check keeps
+ * a wrong guess from reaching home.
  *
  * Home's profile: `rustc --edition 2024 -C opt-level=0` (`recording.rs`).
- * The process itself is the CLI's (`scripts/monday.ts`); this reads its result.
+ * The process itself is `./prove`'s; this reads its result.
  */
-import type { RustcRun } from "@rust-rounds/lib/formats"
+import type { RustcRun } from "./rust"
 
 /** The flags home records with, after the source file. */
 export const RUSTC_FLAGS = ["--edition", "2024", "-C", "opt-level=0"] as const
-
-/** A run's limit, as home's sandbox stops a program that waits or loops. */
-export const RUN_SECONDS = 5
 
 /** The exit status a Rust panic leaves (`std::process::exit` aside). */
 const PANIC_STATUS = 101

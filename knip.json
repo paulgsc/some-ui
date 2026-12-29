@@ -53,6 +53,9 @@
         "src/landing/page.css"
       ]
     },
+    "packages/program-proof": {
+      "ignoreBinaries": ["unshare"]
+    },
     "packages/eslint": {
       "entry": ["src/index.ts", "src/syntax.ts", "src/plugins/*.ts"]
     },
@@ -128,8 +131,7 @@
       "ignoreDependencies": ["@some-ui/contract-harness"]
     },
     "packages/ui/rust-rounds": {
-      "entry": ["src/index.ts", "src/entry.ts"],
-      "ignoreBinaries": ["unshare"]
+      "entry": ["src/index.ts", "src/entry.ts"]
     },
     "packages/ui/soundbites": {
       "entry": ["src/index.ts", "src/contract.ts", "src/fixtures.ts"]

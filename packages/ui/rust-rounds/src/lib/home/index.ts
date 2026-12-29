@@ -29,12 +29,8 @@
  *   written back at once, so an exchange stopped part way keeps what came,
  *   and a round pasted meanwhile is not written over.
  */
-import type { Round, RustcRun } from "@rust-rounds/lib/formats"
-import {
-  resolvePrograms,
-  RoundSchema,
-  RustcRunSchema,
-} from "@rust-rounds/lib/formats"
+import type { Round } from "@rust-rounds/lib/formats"
+import { resolvePrograms, RoundSchema } from "@rust-rounds/lib/formats"
 import type { Held, HomeRefusal } from "@rust-rounds/lib/play/held"
 import { noRunWillCome, playable, runOf } from "@rust-rounds/lib/play/held"
 import { cardKey } from "@rust-rounds/lib/play/played"
@@ -53,6 +49,8 @@ import {
   unexpectedOf,
   WENT,
 } from "@some-ui/core-utils"
+import type { RustcRun } from "@some-ui/program-proof"
+import { RustcRunSchema } from "@some-ui/program-proof"
 import { z } from "zod"
 
 /** The rounds home holds for this phone's person. */

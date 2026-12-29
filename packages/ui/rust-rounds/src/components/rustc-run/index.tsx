@@ -9,7 +9,6 @@
  * `lib/rustc-view` decides what is shown.
  */
 import type { JSX, ReactNode } from "react"
-import type { Diagnostic, RustcRun } from "@rust-rounds/lib/formats"
 import { runHeading, WORDS } from "@rust-rounds/lib/play/words"
 import type {
   ChildView,
@@ -26,6 +25,7 @@ import {
   toneOfLevel,
 } from "@rust-rounds/lib/rustc-view"
 import { cn } from "@some-ui/core-utils"
+import type { Diagnostic, RustcRun } from "@some-ui/program-proof"
 import { CodeCard, codeSurface } from "@some-ui/shared"
 import type { Appearance } from "@some-ui/styles/theme"
 
