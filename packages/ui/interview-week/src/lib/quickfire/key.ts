@@ -155,7 +155,7 @@ export const writtenFields = {
       lines.length <= SHORT.codeLines &&
       lines.every((line) => line.length <= SHORT.codeColumns)
     )
-  }, `a card's code is at most ${SHORT.codeLines} lines of ${SHORT.codeColumns} plain characters`).optional(),
+  }, `a card's code is at most ${SHORT.codeLines} lines of ${SHORT.codeColumns} plain characters, ASCII only (no accented letter, curly quote or arrow)`).optional(),
   /** Each choice with whether it is right and why it is right or wrong; exactly one is. */
   choices: z
     .array(

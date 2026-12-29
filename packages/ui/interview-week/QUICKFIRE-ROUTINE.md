@@ -126,7 +126,7 @@ One for each of the set's `cards` in the bundle, in order:
   the fact itself (`await-in-foreach`), none of the set's `met`, which holds
   the public sample cards' facts too. The phone never gets it.
 - **`question`:** at most 140 characters. Leave `code` out when the words are
-  enough; otherwise at most 12 lines of 40 characters, with no newline after
+  enough; otherwise at most 12 lines of 40 characters, ASCII only, with no newline after
   the last. `language` is `rust` or
   `typescript`, which React's and Next.js's code is too.
 - **`choices`:** 2 to 6, four as a rule, each at most 80 characters, exactly
@@ -202,7 +202,7 @@ words ("use ref", "one hundred"):
 - `opening`: what the week is about, in a sentence or two, giving no answer.
 - `ask` and each `said`: the question and its choices, said, giving nothing away.
 - `why`: why that choice is right or wrong, taught, from the key's `whys`.
-  `note` is the same in a few words, shown under it.
+  `note` is the same in at most 70 characters, shown under it.
 - `proof`: what settled it, said.
 - `reply`: only for a card whose `reason` is a `take`. Read its `transcript`
   and answer the reasoning itself: what of it holds, and where it slips.
