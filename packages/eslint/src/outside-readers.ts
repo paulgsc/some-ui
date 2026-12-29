@@ -137,6 +137,12 @@ export const OUTSIDE_READERS: ReadonlyArray<OutsideReader> = [
   ]),
   // Whose words say where a recording is (C2980).
   when("packages/eslint/tests/place-words.test.ts", [`${WWW}/`, "packages/"]),
+  // Every line that lets a file off the microphone's one owner (MIC7).
+  when("packages/eslint/tests/microphone-exemptions.test.ts", [
+    "apps/",
+    "packages/",
+    "extensions/",
+  ]),
 
   elsewhere(
     "packages/eslint/tests/extension-sign-inputs.test.ts",
