@@ -24,7 +24,7 @@ import { assertNever } from "@some-ui/core-utils"
 import type { TakeScreen } from "@some-ui/intent-kit"
 import type { MicOwner } from "./owner"
 
-import { heldSaidAgain, holdTake } from "./held-takes"
+import { holdTake } from "./held-takes"
 import type { RecordingFailure, StartRecording, Take } from "./recorder"
 import { RECORDING_FAILURE_COPY } from "./recorder"
 import type { TakeDeadlines, TakeLimits, TakeSignal } from "./take"
@@ -99,7 +99,21 @@ export type TakeKitState = {
 /** What `keep` answers: the take's id once kept, or why it was not. */
 export type KeepResult =
   | { readonly outcome: "kept"; readonly id: string }
-  | { readonly outcome: Extract<VoiceNoteOutcome, "full" | "failed"> }
+  | {
+      readonly outcome: Extract<VoiceNoteOutcome, "full" | "failed">
+      /**
+       * The write storage refused, to be made again as it was (`shelveTake`):
+       * the take is held (`./held-takes`). Absent, there is nothing to try
+       * again (a list at its cap), and the take is lost.
+       */
+      readonly again?: (() => Promise<KeepResult["outcome"]>) | undefined
+    }
+
+/** Holds a take whose write was refused, where it can be made again. */
+export function holdRefused(screen: TakeScreen, result: KeepResult): void {
+  if (result.outcome !== "kept" && result.again !== undefined)
+    holdTake(screen, result.outcome, result.again)
+}
 
 export type TakeKitEvent =
   | {
@@ -119,14 +133,7 @@ export type TakeKitEvent =
   /** The screen went: a take under way is kept. */
   | { readonly type: "left" }
   | TakeSignal
-  | {
-      readonly type: "kept"
-      readonly result: KeepResult
-      /** The runtime holds it, refused (`./held-takes`). */
-      readonly held?: true | undefined
-    }
-  /** The held take answering `answers` was tried again, and is kept as `id`. */
-  | { readonly type: "keptLate"; readonly answers: string; readonly id: string }
+  | { readonly type: "kept"; readonly result: KeepResult }
 
 export type TakeKitEffect =
   | Exclude<VoiceNoteEffect, { type: "save" }>
@@ -160,20 +167,6 @@ export function stepTakeKit(
   limits: TakeLimits
 ): Next {
   const busy = underway(state.note)
-  if (event.type === "keptLate") {
-    // Never over a take under way: its screen lists the late one all the same.
-    if (busy) return { state, effects: [] }
-    const ended: TakeEnded = {
-      seq: (state.ended?.seq ?? 0) + 1,
-      answers: event.answers,
-      ending: "kept",
-      id: event.id,
-      reason: null,
-      unheard: false,
-      left: false,
-    }
-    return { state: { ...state, ended }, effects: [] }
-  }
   let { answers, keptId, peak, startedAt, readyMs, durationMs, left } = state
   let noteEvent: VoiceNoteEvent
   switch (event.type) {
@@ -250,7 +243,9 @@ export function stepTakeKit(
           reason: next.state.kind === "blocked" ? next.state.reason : null,
           unheard: ending === "kept" && peak !== null && peak < HEARD_FLOOR,
           left,
-          ...(event.type === "kept" && event.held === true
+          ...(event.type === "kept" &&
+          event.result.outcome !== "kept" &&
+          event.result.again !== undefined
             ? { held: true as const }
             : {}),
         }
@@ -406,45 +401,6 @@ export type TakeKitPorts = {
 export const TICK_MS = 200
 
 /**
- * Hands a take to its store through `keep`, once, and holds it when the
- * store refuses it (`./held-takes`), telling the step either way.
- * `replaces`: a kept take takes the place of the item's one before, so one
- * held for the same item was said again.
- */
-export function keepOrHold(
-  screen: TakeScreen,
-  answers: string,
-  keep: (done: (result: KeepResult) => void) => void,
-  {
-    replaces,
-    dispatch,
-  }: {
-    readonly replaces: boolean
-    readonly dispatch: (
-      event: Extract<TakeKitEvent, { type: "kept" | "keptLate" }>
-    ) => void
-  }
-): void {
-  let answered = false
-  keep((result) => {
-    // Once: a second answer is for nobody.
-    if (answered) return
-    answered = true
-    if (result.outcome === "kept") {
-      if (replaces) heldSaidAgain(screen, answers)
-      dispatch({ type: "kept", result })
-      return
-    }
-    holdTake(screen, result.outcome, {
-      answers,
-      keep,
-      onKept: (id) => dispatch({ type: "keptLate", answers, id }),
-    })
-    dispatch({ type: "kept", result, held: true })
-  })
-}
-
-/**
  * Runs `stepTakeKit` over the ports: it holds the microphone through
  * `takeRunner`, hands a finished take to `keep`, and decides nothing.
  */
@@ -461,21 +417,20 @@ export function takeKit(ports: TakeKitPorts, limits: TakeLimits): TakeKit {
   const dispatch = (event: TakeKitEvent): void => {
     const next = stepTakeKit(state, event, limits)
     if (next.state !== state) {
-      // One kept late ended as it was refused, and was reported then.
-      if (event.type !== "keptLate")
-        reportTakeEnded(ports.screen, state, next.state)
+      reportTakeEnded(ports.screen, state, next.state)
       state = next.state
       snapshot = snapshotOf()
       for (const listener of listeners) listener()
     }
     for (const effect of next.effects) {
       if (effect.type === "keep") {
-        keepOrHold(
-          ports.screen,
-          effect.answers,
-          (done) => ports.keep(effect.take, effect.answers, done),
-          { replaces: true, dispatch }
-        )
+        let answered = false
+        ports.keep(effect.take, effect.answers, (result) => {
+          if (answered) return
+          answered = true
+          holdRefused(ports.screen, result)
+          dispatch({ type: "kept", result })
+        })
       } else {
         runner.run(effect)
       }

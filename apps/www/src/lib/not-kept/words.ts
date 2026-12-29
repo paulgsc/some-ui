@@ -5,7 +5,7 @@
  */
 import type { NotKept, TakeScreen } from "@some-ui/intent-kit"
 import type { RoomPage } from "@some-ui/shared"
-import type { HeldTake } from "@some-ui/voice-capture"
+import type { HeldTakes } from "@some-ui/voice-capture"
 
 export const NOT_KEPT_WORDS: Readonly<Record<NotKept, string>> = {
   stopLeft:
@@ -118,21 +118,36 @@ export const roomFor = (thing: NotKept): RoomPage => {
 /** How each take's words end once it is lost for good. */
 const SAY_AGAIN = ", so you'd have to say it again"
 
-/** What is said of a take this device refused and still holds (#4224). */
+/** What is said of takes this device refused and holds (#4224). */
 export const HELD_WORDS = {
   tryAgain: "Try again",
   trying: "Trying…",
-  kept: "What you said is kept now.",
-  still: "It still couldn't be kept.",
-  untilClosed:
-    "The app holds it until it closes, so you can try again before then.",
+  still: "It still can't be kept.",
+  /** How long the app holds them: closing the notice lets them go too. */
+  until: (held: number): string =>
+    `The app holds ${held === 1 ? "it" : `the last ${String(held)}`} until you close this or the app, so you can try again.`,
+  dropped: "An older one had to go, so you'd have to say that one again.",
+  kept: "What you said is kept. You'll find it in its place the next time the app opens.",
 } as const
 
-/** What is said of `thing`'s take while it is held; how to make room is beside it. */
-export const heldWords = (thing: NotKept, { why, tries }: HeldTake): string =>
+/** What is said of the takes held for `screen`; how to make room is beside it. */
+export const heldWords = (
+  screen: TakeScreen,
+  { held, why, refusedAgain, kept, dropped }: HeldTakes
+): string =>
   [
-    NOT_KEPT_WORDS[thing].replace(SAY_AGAIN, ""),
-    ...(tries > 0 ? [HELD_WORDS.still] : []),
-    ...(why === "full" ? [NOT_KEPT_NO_ROOM] : []),
-    HELD_WORDS.untilClosed,
+    ...(held > 0
+      ? [
+          NOT_KEPT_WORDS[`take:${screen}`].replace(SAY_AGAIN, ""),
+          ...(refusedAgain ? [HELD_WORDS.still] : []),
+          ...(why === "full" ? [NOT_KEPT_NO_ROOM] : []),
+          HELD_WORDS.until(held),
+        ]
+      : []),
+    ...(held === 0 && kept > 0 ? [HELD_WORDS.kept] : []),
+    ...(dropped === 0
+      ? []
+      : held + kept > 0
+        ? [HELD_WORDS.dropped]
+        : [NOT_KEPT_WORDS[`take:${screen}`]]),
   ].join(" ")

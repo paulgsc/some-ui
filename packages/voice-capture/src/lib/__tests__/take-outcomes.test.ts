@@ -1,7 +1,6 @@
 /**
- * VC6: a take lost once its screen had gone, or refused by its storage, is
- * told, once, by the thing its screen names; every other ending is the
- * screen's own to say.
+ * VC6: a take lost once its screen had gone is told, once, by the thing its
+ * screen names; every other ending is the screen's own to say.
  */
 import type { NotKept, NotKeptWhy } from "@some-ui/intent-kit"
 import { onNotKept } from "@some-ui/intent-kit"
@@ -170,7 +169,7 @@ describe.each(["kit", "pattern"] as const)(
     })
 
     it.each(CASES)(
-      "is the screen's own to say while it shows, but one its store refused: %s",
+      "is the screen's own to say while it shows: %s",
       async (_, ending, how) => {
         const on = screen(how)
         on.tap()
@@ -178,12 +177,7 @@ describe.each(["kit", "pattern"] as const)(
         on.tap()
         await vi.advanceTimersByTimeAsync(1_000)
         expect(on.ended()).toMatchObject({ ending, left: false })
-        const refused = how.keep?.outcome
-        expect(told).toEqual(
-          refused === "full" || refused === "failed"
-            ? [["take:jobs.notes", refused]]
-            : []
-        )
+        expect(told).toEqual([])
       }
     )
   }

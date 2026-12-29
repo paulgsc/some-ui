@@ -74,7 +74,7 @@ describe("ReflectionTakeList", () => {
     await record(3_000)
     expect(screen.queryByRole("status")).toBeNull()
     expect(heldTakes.getSnapshot().get("reflection.voice")).toMatchObject({
-      at: "held",
+      held: 1,
       why: "full",
     })
   })

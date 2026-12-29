@@ -136,7 +136,12 @@ export type Listened =
       readonly why: "late" | "noWords" | "away" | "unpaired" | "unreadable"
     }
   /** The take couldn't be kept: no room for it, or keeping it failed. */
-  | { readonly kind: "notKept"; readonly why: "full" | "failed" }
+  | {
+      readonly kind: "notKept"
+      readonly why: "full" | "failed"
+      /** It is held, and the app's notice says so (VC6). */
+      readonly held?: true | undefined
+    }
   /** The microphone refused the take. */
   | { readonly kind: "refused"; readonly reason: RecordingFailure }
 
@@ -318,7 +323,11 @@ function listened(state: TurnState, seq: number, result: Listened): TurnStep {
     case "notKept": {
       return at(
         { kind: "idle" },
-        result.why === "full" ? "takeFull" : "takeNotKept"
+        result.held === true
+          ? null
+          : result.why === "full"
+            ? "takeFull"
+            : "takeNotKept"
       )
     }
     case "refused": {

@@ -82,14 +82,13 @@ import type {
   KeepResult,
   TakeEnded,
   TakeKitEffect,
-  TakeKitEvent,
   TakeKitPorts,
   TakeKitState,
   TakeKitView,
 } from "./take-kit"
 import {
+  holdRefused,
   initialTakeKit,
-  keepOrHold,
   stepTakeKit,
   takeKitView,
   TICK_MS,
@@ -428,7 +427,7 @@ export type TakePatternEvent =
     }
   | { readonly type: "played"; readonly play: number }
   | TakeSignal
-  | Extract<TakeKitEvent, { type: "kept" | "keptLate" }>
+  | { readonly type: "kept"; readonly result: KeepResult }
 
 export type TakePatternEffect =
   | Exclude<TakeKitEffect, { type: "keep" }>
@@ -609,8 +608,7 @@ export function stepTakePattern(
     case "ticked":
     case "taken":
     case "takeFailed":
-    case "kept":
-    case "keptLate": {
+    case "kept": {
       return withKit(state, event, options)
     }
     default: {
@@ -843,9 +841,7 @@ export function takePattern(
   const dispatch = (event: TakePatternEvent): void => {
     const next = stepTakePattern(state, event, options)
     if (next.state !== state) {
-      // One kept late ended as it was refused, and was reported then.
-      if (event.type !== "keptLate")
-        reportTakeEnded(ports.screen, state.kit, next.state.kit)
+      reportTakeEnded(ports.screen, state.kit, next.state.kit)
       state = next.state
       snapshot = takePatternSnapshot(state, options)
       for (const listener of listeners) listener()
@@ -864,13 +860,14 @@ export function takePattern(
   const run = (effect: TakePatternEffect): void => {
     switch (effect.type) {
       case "keep": {
-        const { take, answers, supersedes } = effect
-        keepOrHold(
-          ports.screen,
-          answers,
-          (done) => ports.keep(take, answers, supersedes, done),
-          { replaces: options.takes.per === "one", dispatch }
-        )
+        let answered = false
+        ports.keep(effect.take, effect.answers, effect.supersedes, (result) => {
+          // Once: a second answer is for nobody.
+          if (answered) return
+          answered = true
+          holdRefused(ports.screen, result)
+          dispatch({ type: "kept", result })
+        })
         return
       }
       case "setAside": {

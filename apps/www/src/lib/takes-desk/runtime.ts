@@ -40,6 +40,7 @@ import {
   noRoomWhile,
   shelveTake,
   TAKE_ENDING_WORDS,
+  lostUnseen,
   takeEndingSaid,
   takeKit,
 } from "@some-ui/voice-capture"
@@ -160,6 +161,8 @@ type TakeEnded = {
   readonly id: string | null
   /** Kept, and the microphone never heard talking in it (MIC8, D4). */
   readonly unheard: boolean
+  /** Held to be tried again, so the app's notice says it (VC6). */
+  readonly held?: true
 }
 
 export type DeskSnapshot = KitTakeSnapshot & {
@@ -356,9 +359,12 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
       take: viewOf(take),
       // Why the microphone refuses is said whatever was hushed.
       said:
-        // One lost once the screen had gone is the shell's to say (VC6): only
-        // `reset` leaves a take, and it hushes this.
-        atRest && ended !== null && (blocked !== null || !quiet)
+        // One lost once the screen had gone, or held to be tried again, is
+        // the shell's to say (VC6).
+        atRest &&
+        ended !== null &&
+        !lostUnseen(ended) &&
+        (blocked !== null || !quiet)
           ? takeEndingSaid(TAKE_ENDING_WORDS, ended)
           : null,
       last,
@@ -373,6 +379,7 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
               end: ended.ending,
               id: ended.id,
               unheard: ended.unheard,
+              ...(ended.held === true ? { held: true as const } : {}),
             },
       blocked,
     }

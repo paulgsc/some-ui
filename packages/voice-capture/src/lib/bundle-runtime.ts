@@ -24,7 +24,7 @@ import type {
   BundleState,
   HomeReach,
 } from "./bundle"
-import { lostUnseen, tellLost } from "./take-outcomes"
+import { tellLost } from "./take-outcomes"
 import type { PatternTake, TakePattern } from "./take-pattern"
 
 /** The phone's desk of a bundle's takes, as a bundle uses it. */
@@ -279,7 +279,7 @@ export function bundleRuntime<K extends BundleKind>(
       sendUnheld()
       // It ended by itself, and only then was the close seen: the card that
       // would say it was lost is gone (VC6).
-      if (!wasClosed && !lostUnseen(now.ended) && closed(state.draft, state.at))
+      if (!wasClosed && !now.ended.left && closed(state.draft, state.at))
         tellLost(pattern.screen, now.ended)
     }
     const playing = now.playback.kind === "quiet" ? null : now.playback.id

@@ -5,21 +5,23 @@
  * screen is open until the person closes it. One line a thing: the same one
  * refused again is said again.
  *
- * A take is said until it is read: the ones not closed are noted on this
- * device, and the next start says them again, as lost, since what held one
- * went with the app (#4224). Where storage refuses that note too, only the
- * notice on screen says it.
+ * A take is said until its notice is closed: the ones lost, and the ones
+ * held to be tried again (`heldTakes`), are noted on this device, and the
+ * next start says them, as lost, since what held one went with the app
+ * (#4224). Where storage refuses that note too, only the notice on screen
+ * says it.
  */
 import {
   createListeners,
   isRecord,
   jsonOf,
   localStorageOrNull,
+  removeRecord,
   writeText,
 } from "@some-ui/core-utils"
 import type { NotKept, NotKeptWhy } from "@some-ui/intent-kit"
 import { onNotKept } from "@some-ui/intent-kit"
-import { heldTakes, letHeldGo } from "@some-ui/voice-capture"
+import { heldTakes } from "@some-ui/voice-capture"
 
 import { takeScreenOf } from "./words"
 
@@ -29,18 +31,6 @@ export const TAKES_UNREAD_KEY = "some-ui.takes-not-kept.v1"
 const listeners = createListeners()
 /** One thing said, and why it wasn't kept. */
 type Said = { readonly thing: NotKept; readonly why: NotKeptWhy }
-
-/** Notes the takes said now, for the next start; none leaves no key. */
-function note(takes: ReadonlyArray<Said>): void {
-  try {
-    const storage = localStorageOrNull()
-    if (takes.length > 0)
-      writeText(storage, TAKES_UNREAD_KEY, JSON.stringify(takes))
-    else storage?.removeItem(TAKES_UNREAD_KEY)
-  } catch {
-    // Ignored: the notice on screen says it; only a later start doesn't.
-  }
-}
 
 /** The takes a start before this one said, and nobody closed. */
 function unread(): ReadonlyArray<Said> {
@@ -63,15 +53,29 @@ function unread(): ReadonlyArray<Said> {
 
 let said: ReadonlyArray<Said> = unread()
 
+/** Notes the takes said now, for the next start; none leaves no key. */
+function note(): void {
+  const takes = new Map<NotKept, NotKeptWhy>()
+  for (const { thing, why } of said)
+    if (takeScreenOf(thing) !== null) takes.set(thing, why)
+  for (const [screen, { held, dropped, why }] of heldTakes.getSnapshot())
+    if (held + dropped > 0) takes.set(`take:${screen}`, why)
+  const storage = localStorageOrNull()
+  if (storage === null) return
+  // Ignored: the notice on screen says it; only a later start doesn't.
+  if (takes.size === 0) removeRecord(storage, TAKES_UNREAD_KEY)
+  else
+    writeText(
+      storage,
+      TAKES_UNREAD_KEY,
+      JSON.stringify([...takes].map(([thing, why]) => ({ thing, why })))
+    )
+}
+heldTakes.subscribe(note)
+
 const say = (next: ReadonlyArray<Said>): void => {
   said = next
-  const held = heldTakes.getSnapshot()
-  note(
-    next.filter(({ thing }) => {
-      const screen = takeScreenOf(thing)
-      return screen !== null && held.get(screen)?.at !== "kept"
-    })
-  )
+  note()
   listeners.notify()
 }
 
@@ -83,20 +87,6 @@ onNotKept((thing, why) => {
     say(said.map((each) => (each === at ? { thing, why } : each)))
 })
 
-let heldBefore = heldTakes.getSnapshot()
-heldTakes.subscribe(() => {
-  const before = heldBefore
-  const now = heldTakes.getSnapshot()
-  heldBefore = now
-  // Closed, or said again: nothing is left to say of it.
-  say(
-    said.filter(({ thing }) => {
-      const screen = takeScreenOf(thing)
-      return screen === null || !before.has(screen) || now.has(screen)
-    })
-  )
-})
-
 /** What is said now, the first told first; the same array until it changes. */
 export const notKeptSaid = {
   getSnapshot: (): ReadonlyArray<Said> => said,
@@ -104,8 +94,5 @@ export const notKeptSaid = {
 }
 
 /** The person closed it. */
-export const closeNotKept = (thing: NotKept): void => {
-  const screen = takeScreenOf(thing)
-  if (screen !== null) letHeldGo(screen)
+export const closeNotKept = (thing: NotKept): void =>
   say(said.filter((each) => each.thing !== thing))
-}

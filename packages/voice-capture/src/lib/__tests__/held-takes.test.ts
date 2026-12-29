@@ -1,108 +1,54 @@
 /**
- * A take the phone's storage refused is held, and tried again (#4224): what
- * is held after each order of refusing, trying, saying again and closing,
- * through both runtimes, and that its screen hears of one kept late.
+ * A take whose write the phone's storage refused is held, and written again
+ * (#4224): what is held, kept and lost after each order of refusing, trying
+ * and closing, over one screen and several, through both runtimes and the
+ * shelf the phone's stores keep takes on.
  */
-import type { TakeScreen } from "@some-ui/intent-kit"
-import type { HeldTake } from "@voice-capture/lib/held-takes"
+import type { NotKept, TakeScreen } from "@some-ui/intent-kit"
+import { onNotKept } from "@some-ui/intent-kit"
+import type { TakeShelf } from "@voice-capture/lib/blob-shelf"
+import { ShelfFullError } from "@voice-capture/lib/blob-shelf"
+import type { HeldTakes } from "@voice-capture/lib/held-takes"
 import {
   HELD_TAKES_MAX,
   heldTakes,
+  holdTake,
   letHeldGo,
   tryHeldAgain,
 } from "@voice-capture/lib/held-takes"
 import { microphoneOwner } from "@voice-capture/lib/owner"
-import type { Take } from "@voice-capture/lib/recorder"
+import { memoryShelf } from "@voice-capture/lib/pattern-testing"
 import {
   simulatedMicrophone,
   SPEAKING,
 } from "@voice-capture/lib/simulated-microphone"
-import type { KeepResult } from "@voice-capture/lib/take-kit"
+import type { TakeEnded, TakeKitPorts } from "@voice-capture/lib/take-kit"
 import { takeKit } from "@voice-capture/lib/take-kit"
-import type { TakePatternOptions } from "@voice-capture/lib/take-pattern"
 import { ONE_TAKE, takePattern } from "@voice-capture/lib/take-pattern"
+import { openShelf, shelveTake } from "@voice-capture/lib/take-shelf"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const SCREEN = "jobs.notes"
-const FULL: KeepResult = { outcome: "full" }
-const FAILED: KeepResult = { outcome: "failed" }
-const kept = (id: string): KeepResult => ({ outcome: "kept", id })
-
-const held = (screen: TakeScreen = SCREEN): HeldTake | undefined =>
+const SCREEN: TakeScreen = "jobs.notes"
+const held = (screen: TakeScreen = SCREEN): HeldTakes | undefined =>
   heldTakes.getSnapshot().get(screen)
 
-/** A screen recording takes its store answers one by one, from `answers`. */
-function screenOf(
-  run: "kit" | "pattern",
-  answers: Array<KeepResult>,
-  screen: TakeScreen = SCREEN,
-  options: TakePatternOptions = ONE_TAKE
-): {
-  say: (item: string) => Promise<void>
-  ended: () => unknown
-  given: Array<{ take: Take; item: string; supersedes?: string | null }>
-} {
-  const given: Array<{
-    take: Take
-    item: string
-    supersedes?: string | null
-  }> = []
-  const ports = {
-    screen,
-    startRecording: simulatedMicrophone({
-      now: Date.now,
-      fallback: { ...SPEAKING },
-    }).startRecording,
-    now: Date.now,
-    owner: microphoneOwner(),
-  }
-  const answer = (done: (result: KeepResult) => void): void => {
-    const next = answers.shift()
-    if (next !== undefined) setTimeout(() => done(next), 10)
-  }
-  const on =
-    run === "kit"
-      ? takeKit(
-          {
-            ...ports,
-            keep: (take, item, done) => {
-              given.push({ take, item })
-              answer(done)
-            },
-          },
-          ONE_TAKE.limits
-        )
-      : takePattern(
-          {
-            ...ports,
-            keep: (take, item, supersedes, done) => {
-              given.push({ take, item, supersedes })
-              answer(done)
-            },
-            setAside: (_, done) => done(true),
-            audio: () => Promise.resolve(null),
-          },
-          options
-        )
-  return {
-    given,
-    ended: () => on.getSnapshot().ended,
-    say: async (item): Promise<void> => {
-      on.tap(item)
-      await vi.advanceTimersByTimeAsync(2_000)
-      on.tap(item)
-      await vi.advanceTimersByTimeAsync(1_000)
-    },
-  }
-}
-
-const again = async (screen: TakeScreen = SCREEN): Promise<void> => {
-  tryHeldAgain(screen)
-  await vi.advanceTimersByTimeAsync(100)
+/** Holds a take that each try ends as the next of `ends`, or never answers. */
+function hold(
+  screen: TakeScreen,
+  ...ends: Array<"kept" | "full" | "failed">
+): { tries: () => number } {
+  let tries = 0
+  holdTake(screen, "full", () => {
+    const end = ends[tries]
+    tries += 1
+    return end === undefined
+      ? new Promise(() => undefined)
+      : Promise.resolve(end)
+  })
+  return { tries: () => tries }
 }
 
 beforeEach(() => {
-  vi.useFakeTimers()
   vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
 })
 afterEach(() => {
@@ -111,94 +57,187 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe.each(["kit", "pattern"] as const)("a take run by the %s", (run) => {
-  it("is held when refused, and the same take is kept by a later try, which its screen hears of", async () => {
-    const on = screenOf(run, [FULL, FAILED, kept("k1")])
-    await on.say("item")
-    expect(on.ended()).toMatchObject({ ending: "full", held: true, seq: 1 })
-    expect(held()).toEqual({ at: "held", why: "full", tries: 0 })
-    await again()
-    expect(held()).toEqual({ at: "held", why: "failed", tries: 1 })
-    tryHeldAgain(SCREEN)
-    expect(held()?.at).toBe("trying")
+describe("what is held", () => {
+  it("is every take a screen was refused, each tried, and said kept once none is left", async () => {
+    hold(SCREEN, "kept")
+    const second = hold(SCREEN, "failed", "kept")
+    expect(held()).toMatchObject({ held: 2, why: "full", trying: false })
+    const trying = tryHeldAgain(SCREEN)
+    expect(held()?.trying).toBe(true)
     // Pressed again as it tries: once is all.
-    await again()
-    expect(held()?.at).toBe("kept")
-    expect(on.given).toHaveLength(3)
-    expect(new Set(on.given.map(({ take }) => take)).size).toBe(1)
-    expect(on.ended()).toMatchObject({
-      ending: "kept",
-      id: "k1",
-      answers: "item",
-      seq: 2,
+    await tryHeldAgain(SCREEN)
+    await trying
+    expect(second.tries()).toBe(1)
+    expect(held()).toMatchObject({
+      held: 1,
+      kept: 1,
+      why: "failed",
+      refusedAgain: true,
+      trying: false,
     })
-    // Kept, it holds no audio to try with.
-    await again()
-    expect(on.given).toHaveLength(3)
+    await tryHeldAgain(SCREEN)
+    expect(held()).toMatchObject({ held: 0, kept: 2, dropped: 0 })
   })
 
-  it("lets go of one said again, and of none for another item", async () => {
-    const on = screenOf(run, [FULL, kept("k1"), kept("k2")])
-    await on.say("a")
-    await on.say("b")
-    expect(held()?.at).toBe("held")
-    await on.say("a")
-    expect(held()).toBeUndefined()
-    await again()
-    expect(on.given).toHaveLength(3)
+  it("is the last three over every screen, and says what went for them", () => {
+    hold(SCREEN)
+    hold(SCREEN)
+    hold("soundbites")
+    expect(HELD_TAKES_MAX).toBe(3)
+    hold("topik.shop")
+    expect(held()).toMatchObject({ held: 1, dropped: 1 })
+    hold("topik.shop")
+    expect(held()).toMatchObject({ held: 0, dropped: 2 })
+    expect(held("soundbites")).toMatchObject({ held: 1, dropped: 0 })
+    expect(held("topik.shop")).toMatchObject({ held: 2, dropped: 0 })
   })
 
-  it("lets go of one the person closed, even as it is tried", async () => {
-    const on = screenOf(run, [FULL, kept("k1")])
-    await on.say("item")
-    tryHeldAgain(SCREEN)
+  it("goes once closed, and one written as it is dropped isn't lost", async () => {
+    const closed = hold(SCREEN, "kept")
     letHeldGo(SCREEN)
-    await vi.advanceTimersByTimeAsync(100)
     expect(held()).toBeUndefined()
-    expect(on.ended()).toMatchObject({ ending: "kept", id: "k1" })
+    await tryHeldAgain(SCREEN)
+    expect(closed.tries()).toBe(0)
+
+    let land = (): void => undefined
+    holdTake(
+      SCREEN,
+      "full",
+      () => new Promise((done) => (land = (): void => done("kept")))
+    )
+    const trying = tryHeldAgain(SCREEN)
+    for (let n = 0; n < HELD_TAKES_MAX; n += 1) hold("soundbites")
+    expect(held()).toMatchObject({ held: 0, dropped: 1 })
+    land()
+    await trying
+    expect(held()).toMatchObject({ held: 0, dropped: 0, kept: 1 })
+  })
+
+  it("says nothing of one closed as it is written", async () => {
+    let land = (): void => undefined
+    holdTake(
+      SCREEN,
+      "full",
+      () => new Promise((done) => (land = (): void => done("kept")))
+    )
+    const trying = tryHeldAgain(SCREEN)
+    letHeldGo(SCREEN)
+    land()
+    await trying
+    expect(held()).toBeUndefined()
   })
 })
 
-it("is still held where an item keeps many takes and says another", async () => {
-  const on = screenOf("pattern", [FULL, kept("k1"), kept("k2")], SCREEN, {
-    ...ONE_TAKE,
-    takes: { per: "many", max: 6, full: "refuse" },
-  })
-  await on.say("item")
-  await on.say("item")
-  expect(held()?.at).toBe("held")
-  await again()
-  expect(held()?.at).toBe("kept")
-})
+describe.each(["kit", "pattern"] as const)(
+  "a take the %s's store was refused",
+  (run) => {
+    /** A screen on a shelf that is full until `room`. */
+    const screen = (): {
+      say: (left?: boolean) => Promise<TakeEnded | null>
+      shelf: TakeShelf
+      room: () => void
+      listed: Array<string>
+    } => {
+      const shelf = memoryShelf()
+      let isFull = true
+      const audio: TakeShelf = {
+        ...shelf,
+        put: (id, blob, entry) =>
+          isFull
+            ? Promise.reject(new ShelfFullError())
+            : shelf.put(id, blob, entry),
+      }
+      const listed: Array<string> = []
+      let made = 0
+      const ports: TakeKitPorts = {
+        screen: SCREEN,
+        startRecording: simulatedMicrophone({
+          now: Date.now,
+          fallback: SPEAKING,
+        }).startRecording,
+        now: Date.now,
+        owner: microphoneOwner(),
+        keep: (take, answers, done) => {
+          made += 1
+          const id = `t${made}`
+          shelveTake(
+            { audio, saving: () => undefined },
+            id,
+            take,
+            { id, answers, at: Date.now() },
+            () => listed.push(id),
+            done
+          )
+        },
+      }
+      const { keep, ...rest } = ports
+      const on =
+        run === "kit"
+          ? takeKit(ports, ONE_TAKE.limits)
+          : takePattern(
+              {
+                ...rest,
+                keep: (take, answers, _, done) => keep(take, answers, done),
+                setAside: (_, done) => done(true),
+                audio: () => Promise.resolve(null),
+              },
+              ONE_TAKE
+            )
+      return {
+        shelf,
+        listed,
+        room: () => (isFull = false),
+        say: async (left = false): Promise<TakeEnded | null> => {
+          on.tap("item")
+          await vi.advanceTimersByTimeAsync(2_000)
+          if (left) on.leave()
+          else on.tap("item")
+          await vi.advanceTimersByTimeAsync(1_000)
+          return on.getSnapshot().ended
+        },
+      }
+    }
 
-it("hears of one kept late only once the take under way has ended its own way", async () => {
-  const on = screenOf("kit", [FULL, kept("late"), kept("next")])
-  await on.say("a")
-  const saying = on.say("b")
-  await vi.advanceTimersByTimeAsync(500)
-  await again()
-  expect(held()?.at).toBe("kept")
-  expect(on.ended()).toMatchObject({ ending: "full" })
-  await saying
-  expect(on.ended()).toMatchObject({ ending: "kept", id: "next", seq: 2 })
-})
-
-it("holds the last three screens' alone, the last refused on each", async () => {
-  const screens: ReadonlyArray<TakeScreen> = [
-    "jobs.notes",
-    "soundbites",
-    "topik.shop",
-    "clock.today",
-  ]
-  for (const screen of screens)
-    await screenOf("kit", [FULL], screen).say("item")
-  expect(screens.map((screen) => held(screen)?.at)).toEqual([
-    "dropped",
-    ...Array.from({ length: HELD_TAKES_MAX }, () => "held"),
-  ])
-  await again("jobs.notes")
-  expect(held("jobs.notes")?.at).toBe("dropped")
-  await screenOf("kit", [FAILED], "topik.shop").say("other")
-  expect(held("topik.shop")).toMatchObject({ at: "held", why: "failed" })
-  expect(held("soundbites")?.at).toBe("held")
-})
+    it.each([false, true])(
+      "is held, never told as lost, and written later as it was said, for the next start to find (its screen gone: %s)",
+      async (left) => {
+        vi.useFakeTimers()
+        vi.setSystemTime(new Date("2026-12-29T09:00:00Z"))
+        const told: Array<NotKept> = []
+        const stop = onNotKept((thing) => told.push(thing))
+        const on = screen()
+        expect(await on.say(left)).toMatchObject({
+          ending: "full",
+          held: true,
+          left,
+        })
+        expect(told).toEqual([])
+        expect(held()).toMatchObject({ held: 1, why: "full" })
+        on.room()
+        // Another is said and kept first, and hours pass.
+        await on.say()
+        vi.setSystemTime(new Date("2026-12-29T20:00:00Z"))
+        await tryHeldAgain(SCREEN)
+        expect(held()).toMatchObject({ held: 0, kept: 1 })
+        // Nothing is told to a screen that has gone on.
+        expect(on.listed).toEqual(["t2"])
+        const found: Array<unknown> = []
+        await openShelf({
+          audio: on.shelf,
+          named: () => ["t2"],
+          fresh: () => false,
+          hold: (entry) => found.push(entry),
+        })
+        expect(found).toHaveLength(1)
+        expect(found[0]).toMatchObject({ id: "t1", answers: "item" })
+        expect(found[0]).toHaveProperty(
+          "at",
+          expect.toSatisfy(
+            (at) => Number(at) < Date.parse("2026-12-29T10:00:00Z")
+          )
+        )
+        stop()
+      }
+    )
+  }
+)

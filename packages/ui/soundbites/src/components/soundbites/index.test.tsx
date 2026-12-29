@@ -2,7 +2,7 @@ import type { JSX } from "react"
 import { StrictMode } from "react"
 import { PLACE_WORDS } from "@some-ui/core-utils"
 import type { HomeHolds, MicOwner } from "@some-ui/voice-capture"
-import { heldTakes, microphoneOwner, TAKE_WORDS } from "@some-ui/voice-capture"
+import { microphoneOwner, TAKE_WORDS } from "@some-ui/voice-capture"
 import type {
   SimulatedMicrophone,
   SimulatedPlayer,
@@ -577,11 +577,7 @@ describe("Soundbites", () => {
     )
 
     await record()
-    // The app's own notice says it, and holds it to be tried again (#4224).
-    await waitFor(() =>
-      expect(heldTakes.getSnapshot().get("soundbites")?.at).toBe("held")
-    )
-    expect(screen.queryByText(W.ended.failed)).toBeNull()
+    expect(await screen.findByText(W.ended.failed)).toBeInTheDocument()
     expect(kept.size).toBe(0)
 
     await record()

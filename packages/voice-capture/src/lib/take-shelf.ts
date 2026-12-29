@@ -13,7 +13,7 @@
  *   list aside. Only letting it go removes it. Where a take stays
  *   shown once its audio has gone home, the mark that says so keeps its entry
  *   until the list is known to be saved so (AUL1, www's `lib/audio-leaves`).
- * - _Family:_ why the list lacks it (storage full, a list that can't be
+ * - _Family:_ why the list lacks it (storage full, written only by a later try, a list that can't be
  *   read, one moved aside for a row this build can't read or couldn't then
  *   (#4416), the app closed between the two writes, or killed before the device
  *   saved the list), what is done to it since (said again, set aside, sent,
@@ -34,7 +34,7 @@
  *   packages/ui/rust-rounds' `week-play/__tests__/found-again.test.ts` and
  *   packages/ui/soundbites' `idea/__tests__/redo.test.ts`.
  * - _Tolerance:_ audio the shelf itself refused was never stored: it is held
- *   in memory and tried again when the person asks (`./held-takes`). An
+ *   in memory, and written again when the person asks (`./held-takes`). An
  *   entry is cleared at the first start that finds its take listed; a page
  *   loaded again without the app closing counts as one, so a kill in the
  *   seconds after it can still lose the list's last change, as one can at any
@@ -88,7 +88,9 @@ import type { KeepResult } from "./take-kit"
 
 /**
  * Keeps a take: its audio on `audio` with its `entry` beside it, then `list`
- * shows it. `done` hears how it ended: kept, or the shelf refused the audio.
+ * shows it. `done` hears how it ended: kept, or the shelf refused the audio,
+ * with that same write to make again: one that lands later is found by the
+ * next start, as any its list lacks.
  * `saving` marks the id as this run's before it is written.
  */
 export function shelveTake(
@@ -102,16 +104,23 @@ export function shelveTake(
   list: () => void,
   done: (result: KeepResult) => void
 ): void {
-  ports.saving(id)
-  ports.audio.put(id, take.blob, entry).then(
-    () => {
-      list()
-      done({ outcome: "kept", id })
-    },
-    (error: unknown) => {
-      done({ outcome: error instanceof ShelfFullError ? "full" : "failed" })
+  const write = async (): Promise<KeepResult["outcome"]> => {
+    ports.saving(id)
+    try {
+      await ports.audio.put(id, take.blob, entry)
+      return "kept"
+    } catch (error) {
+      return error instanceof ShelfFullError ? "full" : "failed"
     }
-  )
+  }
+  void write().then((outcome) => {
+    if (outcome !== "kept") {
+      done({ outcome, again: write })
+      return
+    }
+    list()
+    done({ outcome, id })
+  })
 }
 
 /**
