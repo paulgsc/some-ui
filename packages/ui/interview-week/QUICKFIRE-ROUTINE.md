@@ -27,7 +27,8 @@ cards and the essay's words.
    stop: say so in the summary and put nothing.
 3. `finish` runs your programs apart from this environment, which takes root,
    a current stable `rustc` and node 22.18 or later. Where it says `nothing was
-   run`, no card is to blame: install what it names, or stop and say so.
+   run`, no card is to blame: install what it names, or leave
+   the subjects it is for to the next run and go on with the others.
 
 4. `finish` reads the pages you quote, so this environment has to reach
    `doc.rust-lang.org`, `www.typescriptlang.org`, `developer.mozilla.org`,
@@ -61,7 +62,9 @@ it, and never write an answer in the summary, an issue or a pull request.
    another fact (one asked `again` keeps its concept and asks it another way).
    A set or an essay still not ready after three tries more, or whose docs
    site doesn't answer, is left for the next run, which owes it again: take
-   its entry out of `values.json`, go on with the rest, and say so in the summary.
+   its entry out of `values.json`, go on with the rest, and say so in the
+   summary. `finish` then lists it as `not written` and ends with an error, which
+   is expected: what is under `ready` can be put.
 5. **Reread every card,** as someone who half remembers the fact, since
    `finish` can't tell any of this: the choice marked `right` is the one the
    run or the page shows; every other choice is really wrong; the program runs

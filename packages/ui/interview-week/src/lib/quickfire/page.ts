@@ -40,9 +40,24 @@ const QUOTE_LEAST = 16
 
 /** What sits inside a line of text; every other element is a block of its own. */
 const INLINE =
-  /^(?:a|abbr|b|bdi|bdo|cite|code|data|dfn|em|font|i|kbd|mark|q|s|samp|small|span|strong|sub|sup|time|u|var|wbr)$/i
+  /^(?:a|abbr|b|del|ins|bdi|bdo|cite|code|data|dfn|em|font|i|kbd|mark|q|s|samp|small|span|strong|sub|sup|time|u|var|wbr)$/i
 
 const SENTENCES = new Intl.Segmenter("en", { granularity: "sentence" })
+
+/** An abbreviation's point, which ends no sentence though a capital follows it. */
+const ABBREVIATED = /\b(?:e\.g|i\.e|etc|vs|cf)\.$/i
+
+/** The sentences of one block's text. */
+function sentencesOf(text: string): Array<string> {
+  const out: Array<string> = []
+  for (const { segment } of SENTENCES.segment(text)) {
+    const before = out.at(-1)
+    if (before !== undefined && ABBREVIATED.test(before))
+      out[out.length - 1] = `${before} ${segment.trim()}`
+    else out.push(segment.trim())
+  }
+  return out
+}
 
 /** Each block of a page (a paragraph, a list's item, a heading), as its sentences. */
 const blocksOf = (html: string): Array<Array<string>> =>
@@ -53,15 +68,11 @@ const blocksOf = (html: string): Array<Array<string>> =>
       INLINE.test(name) ? "" : "\u0000"
     )
     .split("\u0000")
-    .map((block) =>
-      [...SENTENCES.segment(decoded(block).replace(/\s+/g, " ").trim())].map(
-        ({ segment }) => segment.trim()
-      )
-    )
+    .map((block) => sentencesOf(decoded(block).replace(/\s+/g, " ").trim()))
     .filter((sentences) => sentences.length > 0)
 
-/** A sentence's letters without the mark it ends in, which a quote may leave off. */
-const body = (text: string): string => letters(text).replace(/[.!?:]+$/, "")
+/** A sentence's letters without the mark it ends in, which a quote may leave off; a question stays one. */
+const body = (text: string): string => letters(text).replace(/[.!:]+$/, "")
 
 /**
  * Why `quote` isn't what the page `html` says, or null when it is: one whole

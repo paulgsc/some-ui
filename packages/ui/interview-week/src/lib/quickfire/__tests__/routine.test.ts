@@ -345,18 +345,10 @@ const PROVING: Proving = {
               outcome: "compile-error",
               toolchain: "1.100.1",
               code: null,
-              stderr: "error: this file contains an unclosed delimiter",
+              // As `prove` gives it: the printed words, and no `diagnostics`.
+              stderr:
+                "warning: unused\n\nerror: this file contains an unclosed delimiter\n --> main.rs:1:9\n",
               span: null,
-              diagnostics: [
-                {
-                  level: "error",
-                  code: null,
-                  message: "this file contains an unclosed delimiter",
-                  spans: [],
-                  children: [],
-                  rendered: null,
-                },
-              ],
             }
           : program === "throw"
             ? {
@@ -537,6 +529,18 @@ describe("QP1: a card whose key isn't proved is never offered", () => {
     expect(made.ok ? "" : made.problems.join("\n")).toContain(problem)
   })
 
+  it("takes a refusal with no code that says its own message", async () => {
+    const proof = [
+      {
+        kind: "run",
+        program: "unclosed",
+        expect: { outcome: "compile-error", code: null },
+        says: "contains an unclosed delimiter",
+      },
+    ]
+    expect((await finished(five({ proof }))).problems).toEqual([])
+  })
+
   it("takes a throw that says its own message", async () => {
     const proof = [
       {
@@ -584,6 +588,13 @@ describe("what a page says", () => {
     expect(why).toContain("part of a sentence")
     expect(why).toContain("It is not true that refs cause a re-render.")
     expect(page("<p>Refs cause a re-render, never.</p>", REFS)).not.toBeNull()
+    expect(
+      page("<p>Don't assume that, e.g. Refs cause a re-render.</p>", REFS)
+    ).toContain("part of a sentence")
+    expect(page("<p>Refs cause a re-render?</p>", REFS)).not.toBeNull()
+    expect(
+      page("<p>Never think <del>that</del> Refs cause a re-render.</p>", REFS)
+    ).not.toBeNull()
   })
 
   it("doesn't run from one element into the next", () => {

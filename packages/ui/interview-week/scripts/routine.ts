@@ -57,8 +57,7 @@ export async function writeOut(
 ): Promise<void> {
   if (!finished.ok)
     fail(["not ready:", ...finished.problems.map((p) => `- ${p}`)])
-  await rm(join(dir, "out"), { recursive: true, force: true })
-  await mkdir(join(dir, "out"))
+  await mkdir(join(dir, "out"), { recursive: true })
   for (const file of finished.files)
     await writeFile(join(dir, "out", file.name), jsonText(file.body))
   console.log(
@@ -121,7 +120,10 @@ export function routineCommand(
         return steps.prepare(from(), now)
       }
       case "finish": {
-        return steps.finish(from())
+        const dir = from()
+        // First, so a finish that stops anywhere leaves nothing for put to send.
+        await rm(join(dir, "out"), { recursive: true, force: true })
+        return steps.finish(dir)
       }
       case "put": {
         return putOut(from())

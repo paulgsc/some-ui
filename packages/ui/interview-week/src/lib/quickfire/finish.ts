@@ -137,7 +137,7 @@ const firstError = (
 ): string =>
   "language" in run
     ? (run.diagnostics[0]?.message ?? "")
-    : (run.diagnostics?.find(({ level }) => level === "error")?.message ?? "")
+    : (/^error(?:\[E\d+\])?: (.*)$/m.exec(run.stderr)?.[1] ?? "")
 
 /**
  * The message of the error that ended a run, or that refused it, without its class's name, the
