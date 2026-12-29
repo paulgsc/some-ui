@@ -126,11 +126,38 @@ function aliasesOf(
 ): ReadonlyMap<string, ReadonlySet<string>> {
   const by = new Map<string, Set<string>>()
   for (const { sessionId, homeSessionIds = [] } of named) {
-    const ids = [sessionId, ...homeSessionIds]
+    const ids = idsOf({ sessionId, homeSessionIds })
     const all = new Set(ids.flatMap((id) => [id, ...(by.get(id) ?? [])]))
     for (const id of all) by.set(id, all)
   }
   return by
+}
+
+/** Every id the session of `set`, this phone's, goes by. */
+export const idsOf = ({
+  sessionId,
+  homeSessionIds = [],
+}: SessionNamed): ReadonlyArray<string> => [sessionId, ...homeSessionIds]
+
+/**
+ * `kept`, each set of answers under its session's other ids too, beside the
+ * one it is kept by, so it shows whichever the session is opened by; `kept`
+ * itself where none has another.
+ */
+export function underEachId(
+  kept: ReadonlyArray<Reflection>
+): ReadonlyArray<Reflection> {
+  const taken = new Set(
+    kept.flatMap((r) => (r.body.kind === "answers" ? [r.sessionId] : []))
+  )
+  const more = kept.flatMap((r) =>
+    r.body.kind === "answers"
+      ? [...new Set(idsOf(r))]
+          .filter((id) => !taken.has(id))
+          .map((sessionId) => ({ ...r, sessionId }))
+      : []
+  )
+  return more.length === 0 ? kept : [...kept, ...more]
 }
 
 /** Which set, and which giving of it: a set keeps its id as it is changed. */
@@ -152,7 +179,6 @@ export function withHomes(
   waits: ReadonlySet<string>,
   letGo: ReadonlySet<string>
 ): ReadonlyArray<Reflection> {
-  // By the id it is kept under: a session's other ids show it from home's.
   const under = (
     r: Pick<Reflection, "id" | "createdAt" | "sessionId">
   ): string => `${givingOf(r)} ${r.sessionId}`

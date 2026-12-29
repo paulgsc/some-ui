@@ -584,6 +584,58 @@ describe("a session's answers", () => {
     expect(shown("ours")).toEqual(both)
   })
 
+  it("changed here and not sent yet, are one set by either id: tapped, taken back or let go through each", async () => {
+    for (const [n, through] of ["ours", "theirs"].entries()) {
+      const [ours, theirs] = [`ours-${String(n)}`, `theirs-${String(n)}`]
+      const by = through === "ours" ? ours : theirs
+      const rows = (): number =>
+        reflections.answerSets().given.filter((set) => set.sessionId === ours)
+          .length
+      const both = (answers: Answers | undefined, at: string): void => {
+        expect(shown(ours), `${through}, ${at}`).toEqual(answers)
+        expect(shown(theirs), `${through}, ${at}`).toEqual(answers)
+      }
+      // As each run names a set given since (`nameSessionNotes`).
+      const name = (): void =>
+        reflections.nameAnswers((id) =>
+          id === ours ? { homeSessionIds: [theirs] } : {}
+        )
+      answer("worthwhile", "yes", 1, ours)
+      name()
+      both({ worthwhile: "yes" }, "never sent")
+      await run()
+      answer("difficulty", "right", 2, ours)
+      answer("enthusiasm", "keen", 3, by)
+      const all = {
+        worthwhile: "yes",
+        difficulty: "right",
+        enthusiasm: "keen",
+      } as const
+      both(all, "tapped")
+      expect(rows()).toBe(1)
+      answer("difficulty", null, 4, by)
+      both({ worthwhile: "yes", enthusiasm: "keen" }, "taken back")
+
+      const [set] = reflections
+        .getSnapshot()
+        .read.filter((r) => r.sessionId === by)
+      expect(reflections.letGo([set.id])).toBe(true)
+      both(undefined, "let go")
+      expect(await run()).toEqual([`answers/${ours}`])
+      both(undefined, "let go and sent")
+      await copy.refresh()
+      both(undefined, "let go and read")
+      answer("worthwhile", "no", 5, ours)
+      name()
+      both({ worthwhile: "no" }, "answered again")
+      answer("worthwhile", null, 6, by)
+      both(undefined, "all taken back")
+      await run()
+      await copy.refresh()
+      both(undefined, "all taken back and read")
+    }
+  })
+
   it("show a change home dated no later than the one before", async () => {
     sendAnswers("s1", 1, { worthwhile: "yes" })
     await copy.refresh()

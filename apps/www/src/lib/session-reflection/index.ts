@@ -33,7 +33,14 @@ import type { SessionMatch } from "@/lib/session-match"
 import { withMatch } from "@/lib/session-match"
 
 import type { AnswersOwed, ReflectionsAtHome } from "./at-home"
-import { besideKept, givingOf, setsAtHome, withHomes } from "./at-home"
+import {
+  besideKept,
+  givingOf,
+  idsOf,
+  setsAtHome,
+  underEachId,
+  withHomes,
+} from "./at-home"
 import type { Answers, AnswerSet, Reflection } from "./policy"
 import {
   admit,
@@ -476,15 +483,28 @@ function ownSets(kept: ReadonlyArray<Reflection>): {
 function asAtHome(kept: ReadonlyArray<Reflection>): ReadonlyArray<Reflection> {
   const own = ownSets(kept)
   const home = homeSetsNow(own)
-  if (atHome === null || home.size === 0) return kept
+  const shown = underEachId(kept)
+  if (atHome === null || home.size === 0) return shown
   const isHeld = atHome.heldAnswers()
   const waiting = [...own.given, ...own.owed].filter((set) => !isHeld(set))
   return withHomes(
-    kept,
+    shown,
     home,
-    new Set(waiting.map(({ sessionId }) => sessionId)),
+    new Set(waiting.flatMap(idsOf)),
     new Set(answersLetGo.read().map(givingOf))
   )
+}
+
+/**
+ * The id this phone keeps `session`'s answers by, or their being taken back,
+ * where the session goes by more than one; else `session`.
+ */
+function keptUnder(kept: ReadonlyArray<Reflection>, session: string): string {
+  const { given, owed: back } = ownSets(kept)
+  const own = [...given, ...back]
+  return own.some(({ sessionId }) => sessionId === session)
+    ? session
+    : (own.find((set) => idsOf(set).includes(session))?.sessionId ?? session)
 }
 
 function changed(): void {
@@ -620,7 +640,7 @@ export const reflections = {
    * what a second look moved over would be written over.
    */
   answer(
-    sessionId: string,
+    session: string,
     key: keyof Answers,
     answer: string | null,
     atMs: number | null,
@@ -628,6 +648,7 @@ export const reflections = {
   ): KeepResult {
     settle()
     const kept = list.read()
+    const sessionId = keptUnder(kept, session)
     const was = setsOf(kept, sessionId).at(0)
     const last = setsOf(asAtHome(kept), sessionId).at(0)
     const id = was?.id ?? last?.id ?? crypto.randomUUID()
@@ -871,8 +892,10 @@ export const reflections = {
       // Home's copy of one would show here once home has it. Last, since a
       // full phone does without for its own: home's then shows again (NRB1).
       const remember = ({ id, createdAt }: Reflection): boolean =>
-        answersLetGo.put({ id, createdAt }, (other) => other.id === id) !==
-        "unwritable"
+        answersLetGo.put(
+          { id, createdAt },
+          (other) => givingOf(other) === givingOf({ id, createdAt })
+        ) !== "unwritable"
       if (reflections.homeKeepsAnswers()) for (const set of own) remember(set)
       for (const set of theirs) if (!remember(set)) refused.push(set.id)
     })
