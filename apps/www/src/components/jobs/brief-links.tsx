@@ -3,7 +3,7 @@
  * steps I scheduled and haven't done.
  */
 import type { JSX } from "react"
-import { useState } from "react"
+import { useId, useState } from "react"
 import { Button, Notice } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 
@@ -54,13 +54,20 @@ export const BriefLink = ({
 }
 
 /** On a booked step, that its job asked something since, and the way to it. */
-const Newer = ({ ask }: { ask: string | null }): JSX.Element | null =>
+const Newer = ({
+  ask,
+  describedBy,
+}: {
+  ask: string | null
+  describedBy: string
+}): JSX.Element | null =>
   ask === null ? null : (
     <p className="flex flex-wrap items-center gap-x-2 text-sm">
       {W.newer}
       <Link
         to="/jobs/brief/$outcomeId"
         params={{ outcomeId: ask }}
+        aria-describedby={describedBy}
         className={LINK}
       >
         {W.seeNewer}
@@ -77,6 +84,7 @@ const Newer = ({ ask }: { ask: string | null }): JSX.Element | null =>
  */
 export const ComingUp = (): JSX.Element | null => {
   const { state } = useJobs()
+  const ids = useId()
   // Read once, as Today opens: the rows this visit shows.
   const [shown] = useState<ReadonlyMap<string, string | null>>(
     () => new Map(booked(state).map((b) => [b.outcomeId, b.newer]))
@@ -100,19 +108,30 @@ export const ComingUp = (): JSX.Element | null => {
             key={b.outcomeId}
             className="bg-card flex flex-col gap-2 rounded-xl border p-3"
           >
-            <span className="text-sm font-semibold">
+            <span
+              id={`${ids}-${b.outcomeId}`}
+              className="text-sm font-semibold"
+            >
               {W.title(b.company, b.role)}
             </span>
             <span className="text-muted-foreground text-xs">
               {W.booked(b.kind, b.on)}
             </span>
-            <Newer ask={shown.get(b.outcomeId) ?? null} />
+            <Newer
+              ask={shown.get(b.outcomeId) ?? null}
+              describedBy={`${ids}-${b.outcomeId}`}
+            />
             <div className="flex flex-wrap items-center gap-3">
-              <BriefLink outcomeId={b.outcomeId} />
+              <BriefLink
+                outcomeId={b.outcomeId}
+                bare={W.changeMind}
+                describedBy={`${ids}-${b.outcomeId}`}
+              />
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
+                aria-describedby={`${ids}-${b.outcomeId}`}
                 onClick={() =>
                   setNotKept(
                     !phoneJobs().answerOutcome(b.outcomeId, { answer: "done" })

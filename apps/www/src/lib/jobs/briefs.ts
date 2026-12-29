@@ -24,6 +24,7 @@ import {
   standingAnswers,
 } from "./course"
 import type { JobEvent, JobsState } from "./model"
+import { byRecorded } from "./standing"
 
 type Answered = JobEvent & { type: "answered" }
 type Settled = JobEvent & { type: "step-settled" }
@@ -67,12 +68,19 @@ export type BriefView = {
   readonly answer: Answered | null
   readonly step: StepState
   readonly board: Board | null
-  /** The company and role of a reply in the record, when no deck says; else null. */
+  /** The company and role of a reply, as the record has them; null for one it lacks. */
   readonly names: Names | null
   /** Whether it was read from my mail, so letting it pass trashes its email. */
   readonly mailed: boolean
-  /** What it asks and the day it came, when it's an ask in the record. */
+  /** What it asks and the day it came; null once it was taken back or its job ended (`openAskIds`). */
   readonly ask: Omit<Owed, "id"> | null
+}
+
+/** Whether the event `id` was read from my mail, not recorded by me. */
+export function isFromMail(state: JobsState, id: string): boolean {
+  return state.log.some(
+    (e) => e.id === id && "source" in e && e.source === "mail"
+  )
 }
 
 type Names = { readonly company: string; readonly role: string | null }
@@ -81,16 +89,18 @@ type Names = { readonly company: string; readonly role: string | null }
 export function briefView(state: JobsState, outcomeId: string): BriefView {
   const answer = standingAnswers(state.log).get(outcomeId)
   const event = state.log.find((e) => e.id === outcomeId)
+  const open =
+    event?.type === "mail-waiting" ||
+    (event?.type === "outcome" && openAskIds(state.log).has(outcomeId))
   return {
     brief: standingBriefs(state.briefs).get(outcomeId) ?? null,
     answer: answer ?? null,
     step: stateOf(answer, settledSteps(state).get(outcomeId)),
     board: noticeBoard(state.log, outcomeId),
     names: namesOf(state, applicationsOf(state), outcomeId),
-    mailed: event !== undefined && "source" in event && event.source === "mail",
+    mailed: isFromMail(state, outcomeId),
     ask:
-      (event?.type === "outcome" || event?.type === "mail-waiting") &&
-      isYours(event.event)
+      open && isYours(event.event)
         ? { event: event.event, on: event.on }
         : null,
   }
@@ -155,8 +165,10 @@ export type Booked = {
   /** The day I set, when I set one. */
   readonly on: string | null
   /**
-   * The newest ask of the same application that reached the record after it
-   * was booked, or null: it may move this one, and nothing here can tell.
+   * The newest ask of the same application that was sent, or reached this
+   * phone, after it was booked, or null: it may move this one, and nothing
+   * here can tell. One sent before the booking and heard of after is known
+   * only to the phone that heard it so: another reads home's own order.
    */
   readonly newer: string | null
 }
@@ -203,18 +215,20 @@ export function booked(
     outcomeId: string,
     fingerprint: string | null
   ): string | null => {
-    const sent = state.log[place.get(outcomeId) ?? -1]?.at ?? ""
+    const placed = place.get(bookedBy) ?? 0
+    const at = (i: number | undefined): number =>
+      Date.parse(state.log[i ?? -1]?.at ?? "")
     return (
-      state.log
-        .slice((place.get(bookedBy) ?? 0) + 1)
-        .filter(
-          (e) =>
+      byRecorded(
+        state.log.filter(
+          (e, i) =>
             e.type === "outcome" &&
             e.fingerprint === fingerprint &&
             open.has(e.id) &&
-            Date.parse(e.at) > Date.parse(sent)
+            at(i) > at(place.get(outcomeId)) &&
+            (at(i) > at(placed) || i > placed)
         )
-        .at(-1)?.id ?? null
+      ).at(-1)?.id ?? null
     )
   }
   const briefs = standingBriefs(state.briefs)

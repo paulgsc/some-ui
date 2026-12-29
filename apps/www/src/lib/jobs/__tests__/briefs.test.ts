@@ -11,7 +11,7 @@ const AT = "2026-12-09T10:00:00.000Z"
 
 const outcome = (
   id: string,
-  event: "screen" | "interview" | "rejected",
+  event: "screen" | "interview" | "rejected" | "viewed",
   fingerprint = FP
 ): JobEvent => ({
   id,
@@ -92,6 +92,40 @@ describe("a reply's deck", () => {
       ],
     }
     expect(goingBriefs(done, ["s1", "i1"])).toEqual([])
+  })
+})
+
+describe("an ask, where I answer it with no deck", () => {
+  const asks = (id: string, ...log: ReadonlyArray<JobEvent>): unknown =>
+    briefView({ ...EMPTY, log: [...log] }, id).ask
+
+  it("is what it asks while it's open, and nothing once taken back or its job ended", () => {
+    const ask = outcome("i1", "interview")
+    const said = { event: "interview", on: "2026-12-09" }
+    expect(asks("i1", ask)).toEqual(said)
+    const at = "2026-12-10T09:00:00.000Z"
+    expect(asks("i1", ask, { ...outcome("r1", "rejected"), at })).toBeNull()
+    expect(
+      asks("i1", ask, {
+        id: "w1",
+        at,
+        type: "outcome-withdrawn",
+        outcomeId: "i1",
+      })
+    ).toBeNull()
+    expect(asks("v1", outcome("v1", "viewed"))).toBeNull()
+    expect(
+      asks("mail-w1", {
+        id: "mail-w1",
+        at,
+        type: "mail-waiting",
+        company: "Globex",
+        event: "interview",
+        on: "2026-12-09",
+        note: "",
+        source: "mail",
+      })
+    ).toEqual(said)
   })
 })
 
@@ -202,8 +236,10 @@ describe("coming up", () => {
     const second = { ...outcome("i2", "interview"), at: later }
     expect(newer(interview)).toEqual([["s1", "i1"]])
     expect(newer(interview, second)).toEqual([["s1", "i2"]])
-    // Not one taken back, another job's, one sent before the step's own ask,
-    // or one I knew of when I booked it.
+    // The last sent, whichever this phone heard of last.
+    const early = { ...interview, id: "i0", at: "2026-12-09T12:00:00.000Z" }
+    expect(newer(interview, early)).toEqual([["s1", "i1"]])
+    // Not one taken back, another job's, or one sent before the step's own ask.
     const back: JobEvent = {
       id: "w1",
       at: later,
@@ -216,9 +252,37 @@ describe("coming up", () => {
     expect(newer({ ...interview, at: "2026-12-08T09:00:00.000Z" })).toEqual([
       ["s1", null],
     ])
-    expect(
-      booked({ ...base, log: [interview, ...base.log] }).map((b) => b.newer)
-    ).toEqual([null])
+    // One sent since, in whatever order home gave them; and one I had seen
+    // when I booked it is no news.
+    const [asked, mine] = base.log
+    const seen = { ...interview, at: "2026-12-09T10:30:00.000Z" }
+    for (const [event, says] of [
+      [interview, "i1"],
+      [seen, null],
+    ] as const) {
+      const log = [asked, event, mine].flatMap((e) => e ?? [])
+      expect(booked({ ...base, log }).map((x) => x.newer)).toEqual([says])
+    }
+  })
+
+  it("names a newer ask on a step my mail showed booked too", () => {
+    const byMail: JobEvent = {
+      id: "step-s1",
+      at: "2026-12-10T10:00:00.000Z",
+      type: "step-settled",
+      outcomeId: "s1",
+      due: "2026-12-12",
+      settled: "scheduled",
+      evidence: "invite",
+      source: "mail",
+    }
+    const at = "2026-12-10T11:00:00.000Z"
+    const log = [
+      outcome("s1", "screen"),
+      byMail,
+      { ...outcome("i1", "interview"), at },
+    ]
+    expect(booked({ ...base, log }).map((b) => b.newer)).toEqual(["i1"])
   })
 
   it("lets it go once the application ended since the reply, whatever ended before", () => {

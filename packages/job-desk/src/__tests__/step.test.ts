@@ -330,7 +330,7 @@ describe("what the mail pass does about my steps", () => {
     expect(after.booked.map((b) => b.outcomeId)).toEqual(["mail-1", "mail-3"])
   })
 
-  it("ends no step by another application's rejection", () => {
+  it("ends no step by another application's rejection, nor by one before it", () => {
     const other = {
       id: "p-1",
       fingerprint: "globex|analyst|remote",
@@ -341,7 +341,14 @@ describe("what the mail pass does about my steps", () => {
     const work = stepWork(
       input({
         mail: [outcome("mail-1")],
-        recorded: [decisions({ outcomes: [other] })],
+        recorded: [
+          decisions({
+            outcomes: [
+              other,
+              { ...other, id: "p-2", fingerprint: FP, on: "2026-11-30" },
+            ],
+          }),
+        ],
         briefs: [held(deck("mail-1", "2026-12-05"))],
       })
     )
@@ -381,6 +388,13 @@ describe("what the mail pass does about my steps", () => {
     expect(
       booked([outcome("mail-1")], [{ ...since, event: "viewed" }])
     ).toEqual(["mail-1"])
+    // Nor one of its own day, which may be the same message, or another job's.
+    for (const other of [
+      { ...since, on: "2026-12-01" },
+      { ...since, fingerprint: "globex|analyst|remote" },
+    ]) {
+      expect(booked([outcome("mail-1")], [other])).toEqual(["mail-1"])
+    }
     const waits = (id: string, company: string, on: string): MailEvent => ({
       schema: "some-ui.job-waiting/1",
       id,
@@ -734,7 +748,8 @@ describe("which steps are owed a mock session (#3844)", () => {
       id: "p-1",
       fingerprint: FP,
       event: "rejected" as const,
-      on: "2026-12-04",
+      // The second ask's own day: the pass can't order them, so it writes none.
+      on: "2026-12-03",
       note: "",
     }
     expect(

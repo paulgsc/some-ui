@@ -380,7 +380,7 @@ summary or any PR, but for a ready reply's address, subject and body
    fetched and step 3 kept, fetch the live decks into `<scratch>/brief/`
    as step 9 says, and run `steps` as step 9 does. Keep its `booked`: each
    step of mine that nothing ended and I didn't turn down, until a
-   while after its day. Its `trash` and `due` are step 9's: do nothing
+   while after its day (one I did leaves once its job asks again). Its `trash` and `due` are step 9's: do nothing
    with them here. Never add to it or skip one. For each, also search the inbox for
    mail since its `sent` day by its company's distinctive word (the
    fingerprint's first part, or its `company`), as above, and add the

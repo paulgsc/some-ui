@@ -28,6 +28,7 @@ import { hasAudience } from "@/lib/build-profile"
 import { useMinuteClock } from "@/lib/clock"
 import { usePlace } from "@/lib/engagement-places"
 import { phoneJobs } from "@/lib/jobs"
+import { isFromMail } from "@/lib/jobs/briefs"
 import {
   applicationsOf,
   courseOf,
@@ -617,6 +618,13 @@ const Today = (): JSX.Element => {
   // those are listed; one that waits since is said over the screen, never
   // put into the list under me, nor into a job's card there (HS1, C1961).
   const [known, setKnown] = useState<ReadonlySet<string>>(() => new Set(owed))
+  // One I record myself, on a card already here, is shown at once.
+  const mine = rows
+    .map((r) => owedOf(r.course).map((o) => o.id))
+    .filter((ids) => ids.some((id) => known.has(id)))
+    .flat()
+    .filter((id) => !known.has(id) && !isFromMail(state, id))
+  if (mine.length > 0) setKnown(new Set([...known, ...mine]))
   const unknown = new Set(owed.filter((id) => !known.has(id)))
   const shownRows = rowsOf({
     ...state,

@@ -530,6 +530,39 @@ describe("Today, while an application waits on me (JOBMAIL-FIRST)", () => {
     expect(screen.queryByText("1 job now waits on you.")).toBeNull()
   })
 
+  it("shows an outcome I record on a card here at once, so I never record it twice", async () => {
+    await showToday("2026-10-22T14:00:00Z", "2026-10-22")
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { digest } = await import("@/lib/jobs/__tests__/fixture")
+    const [pick] = digest("2026-10-22").picks
+    const ref: PickRef = {
+      day: "2026-10-22",
+      pickId: pick.id,
+      fingerprint: pick.fingerprint,
+    }
+    act(() => {
+      phoneJobs().record({ type: "taken", ...ref })
+      phoneJobs().record({
+        type: "debrief",
+        ...ref,
+        minutes: null,
+        friction: null,
+        chips: [],
+        what: "",
+        voice: [],
+        result: "submitted",
+      })
+      phoneJobs().addOutcome(pick.fingerprint, "screen")
+    })
+    await reopenToday()
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Interview" }))
+    })
+    expect(screen.getByText("Oct 22: An interview waits on you.")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Interview" })).toBeNull()
+    expect(screen.queryByText(/now waits on you/)).toBeNull()
+  })
+
   it("shows every ask of one job, answers one alone, and says a new one over the list (C3078)", async () => {
     await showToday("2026-10-22T14:00:00Z", "2026-10-22")
     const { phoneJobs } = await import("@/lib/jobs")
@@ -569,7 +602,21 @@ describe("Today, while an application waits on me (JOBMAIL-FIRST)", () => {
     const before = card()
     // One that comes while the list is open never changes its card.
     act(() => {
-      phoneJobs().addOutcome(pick.fingerprint, "offer")
+      phoneJobs().keeping.merged(
+        [
+          {
+            id: "mail-o1",
+            at: "2026-10-22T14:00:01Z",
+            type: "outcome",
+            fingerprint: pick.fingerprint,
+            event: "offer",
+            on: "2026-10-22",
+            note: "",
+            source: "mail",
+          },
+        ],
+        false
+      )
     })
     expect(card()).toBe(before)
     expect(screen.getByText("1 job now waits on you.")).toBeTruthy()
@@ -661,6 +708,15 @@ describe("Today, while an application waits on me (JOBMAIL-FIRST)", () => {
       on: "2026-10-24",
     })
     await reopenToday()
+    // Booked with no brief, its answer can still be changed.
+    expect(
+      screen
+        .getByRole("link", {
+          name: "Change your answer",
+          description: "Data Analyst at Acme",
+        })
+        .getAttribute("href")
+    ).toBe("#mail-a1")
     const NEWER = /^A newer message came after you booked this\./
     expect(screen.queryByText(NEWER)).toBeNull()
     // One that comes while the list is open never moves it.

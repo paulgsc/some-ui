@@ -90,7 +90,8 @@ export function endedIn(
 
 /**
  * Whether the application of a step asked something later, by mail or as I
- * recorded it on the phone (by its day, one the same day counting as later).
+ * recorded it on the phone. One recorded for the same day may be the same
+ * message, so it doesn't count.
  */
 const askedSince =
   (
@@ -110,7 +111,7 @@ const askedSince =
           (o) =>
             o.fingerprint === w.fingerprint &&
             WAITING_OUTCOMES.some((ask) => ask === o.event) &&
-            o.on >= w.on &&
+            o.on > w.on &&
             !withdrawn.has(o.id)
         )
       ))

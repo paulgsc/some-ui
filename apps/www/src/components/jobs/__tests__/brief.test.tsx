@@ -410,6 +410,7 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
       expect(
         screen.getByText(`You let this one pass: the role.${email}`)
       ).toBeTruthy()
+      expect(screen.queryByText(/the next step is yours/)).toBeNull()
       expect(phoneJobs().getSnapshot().state.log.at(-1)).toMatchObject({
         type: "answered",
         outcomeId: "r1",
