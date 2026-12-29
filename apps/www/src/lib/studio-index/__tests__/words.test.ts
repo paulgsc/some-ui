@@ -70,6 +70,13 @@ describe("Studio's index", () => {
     expect(promo.limit(2, 24)).toBe("Up to 2 lines of 24 characters")
   })
 
+  it("says a cards essay's video goes and its cards stay, and that one made for the owner is never public (#4472)", () => {
+    const kept = FEED_KEPT["cards-essay"]
+    expect(kept.home.letGo).toMatch(/^An essay's video goes for good/)
+    expect(kept.home.letGo).toMatch(/Home keeps every essay's cards\.$/)
+    expect(kept.testing.what).toMatch(/for you alone.* is never there/)
+  })
+
   it("lists the kinds A to Z, so none comes first", () => {
     const names = STUDIO_KINDS.map((kind) => KIND_WORDS[kind].name)
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "en")))

@@ -102,6 +102,10 @@ export const ACCOUNT_ERASES = {
       text: "Which cards essays' videos went from home for good because a recording one of their spoken cards played was deleted or let go, and which recording it was.",
     },
     {
+      label: "Cards essays made for you",
+      text: "Each essay made from your own cards and answers, the video home made of it, the YouTube links you saved for it, and the note of each one that went from home: when, why and how big.",
+    },
+    {
       label: "How each recording ended",
       text: "For each recording your phone sent home a note of: which screen it was on, whether it was kept, stopped or failed, how long the microphone took to open, how long it ran and how loud it got. Never the sound or what you said. And the notes of how the app was used: what it offered you, what you took or passed over, and each practice or screen you opened or left, with when and how you got there.",
     },
@@ -134,6 +138,10 @@ export const ACCOUNT_ERASES = {
     },
     { label: "In Drive", text: "Your Drive copies." },
     {
+      label: "On YouTube",
+      text: "Any video you uploaded there stays until you take it down.",
+    },
+    {
       label: "In the mailbox",
       text: "Files still in the mailbox stay until you remove them there, because deleting here doesn't reach it. For each file it has let go, the mailbox keeps a note of its name, size and dates, never what was in it.",
     },
@@ -142,8 +150,8 @@ export const ACCOUNT_ERASES = {
       text: "Home's copy of each Rust Rounds program, what rustc printed for it, and when the first round holding it reached home. They are kept by their code alone, linked to no one once your rounds are gone.",
     },
     {
-      label: "Cards essays",
-      text: "Each cards essay's cards, and the YouTube link saved for it. A video home already made from one stays as it is, your takes' voices included.",
+      label: "Public cards essays",
+      text: "The cards essays whose cards anyone can read: each one's cards, and the YouTube link saved for it. A video home already made from one stays as it is, your voice included where it plays a recording of yours.",
     },
     {
       label: "Logs and backups",

@@ -4876,8 +4876,8 @@
           "id": "CE2",
           "kind": "RE9",
           "property": "work",
-          "claim": "What home keeps for cards essays grows by one row per essay home takes and one folder per essay it renders or tries; no essay's video or folder is let go until its YouTube link is confirmed, but one whose spoken cards play a take later deleted is withdrawn, its video and folder removed, with two receipts; its row never is.",
-          "requirement": "server:cards_essay gains one append-only row per essay home takes (its key, the cut list as served, at most 1 MiB, with its SHA-256, and when), and the render worker's renders folder one folder per essay (cards.mp4, cut-list.json, shot-times.json); a failed essay keeps only its finished steps until it renders. Only a withdrawal for a deleted take deletes a video or folder today (server#1055); otherwise (C338) an essay's video and folder are kept until it can be let go after a confirmed YouTube link, as other episodes are, which comes with some-ui#2999 (the owner, on some-ui#2996); its row and the routine's repository keep every essay regardless (CARDS-ROUTINE: never deleted); server:cards_essay_video_deletion gains at most two append-only receipt rows per essay withdrawn for a deleted take, and they leave with the account.",
+          "claim": "What home keeps for cards essays grows by one row per essay home takes and one folder per essay it renders or tries; no essay's video or folder is let go until its YouTube link is confirmed, but one whose spoken cards play a take later deleted is withdrawn, its video and folder removed, with two receipts; its row never is. An essay of the owner's own, from their mailbox, has no such row: its file is kept until their account is deleted, a take it plays being deleted or let go removes its video and folder with one receipt, and file, video, folder, link and receipt all go with the account.",
+          "requirement": "server:cards_essay gains one append-only row per essay home takes (its key, the cut list as served, at most 1 MiB, with its SHA-256, and when), and the render worker's renders folder one folder per essay (cards.mp4, cut-list.json, shot-times.json); a failed essay keeps only its finished steps until it renders. Only a withdrawal for a deleted take deletes a video or folder today (server#1055); otherwise (C338) an essay's video and folder are kept until it can be let go after a confirmed YouTube link, as other episodes are, which comes with some-ui#2999 (the owner, on some-ui#2996); its row and the routine's repository keep every essay regardless (CARDS-ROUTINE: never deleted); server:cards_essay_video_deletion gains at most two append-only receipt rows per essay withdrawn for a deleted take, and they leave with the account. An essay of the owner's own (some-ui#4472, server#1814) comes from their mailbox, never from paulgsc/testing, and gains no cards_essay row: its file is their mailbox_item, which a trigger keeps while the account exists; server:cards_essay_own_link gains one append-only row per YouTube video recorded for it, and server:cards_essay_own_deletion at most one append-only receipt, when a take it plays is deleted or let go (its video and folder go) or a later essay of theirs of its slug replaces it before its video is made. Deleting the account removes the file and both tables' rows, and its video and folder go at the first tidy after, which runs each minute but waits for a pass under way; what a render under way still writes goes at the first tidy after it.",
           "verdict": "unproven",
           "conclusion": "Structural on home's table: the row's bound (MAX_BODY) and its append-only triggers come with server#854; how large an essay's video is, and so the growth per essay, is unknown until essays render on home.",
           "tracked": "some-ui#2979",
@@ -4897,6 +4897,12 @@
               "change": "An essay whose spoken cards play a take later deleted from My data, or whose recording is let go, is withdrawn: its video and folder are removed before any YouTube link is confirmed, with two receipts in a new store, server:cards_essay_video_deletion.",
               "why": "docs/identity.md's essay-render exception, rule (c), held for cards essays only until the render started (server#1054); a video made kept the owner's voice. The owner accepted the gap be closed (\"add it\", 2026-11-20, relayed in run some-ui#3311); server#1055 closes it as the Rust Rounds essay's withdrawal does.",
               "decision": "https://github.com/paulgsc/server/issues/1055"
+            },
+            {
+              "on": "2026-12-29",
+              "change": "An essay of the owner's own, made from their answers and sent through their mailbox, is a second case: no cards_essay row and no copy in paulgsc/testing, its file kept until the account is deleted, one receipt when it is withdrawn or replaced, and all of it gone with the account. What is kept of a public essay is unchanged.",
+              "why": "The essay can say what the owner picked and said in a week of Quickfire. They were asked whether this is the right rule for their private Quickfire essays: the script stays on home until they delete their account, its video goes if they delete or let go of a recording it plays and isn't made again, everything about these essays goes with the account, they are kept only on home, public essays stay as they are, and one essay can't be deleted by itself. The recommendation was to keep it so. They answered, to this and one other question together: \"yes, go with your reccs\". The question didn't say that a later essay of the same slug replaces one with no video yet: that is the rule cards essays already have (server#1285, C1642), and the replaced one's file stays on home.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/4469#issuecomment-8174857944"
             }
           ]
         }
@@ -6962,7 +6968,19 @@
     {
       "store": "server:cards_essay_video_deletion",
       "class": "record",
-      "growth": "Per step of a cards essay's video going (the video, then the rest), one receipt row (the essay's key, step, cause take-deleted or let-go, the subject and the deleted take's voice-note id for take-deleted, the YouTube id when there was one, bytes, when): at most two per essay; append-only. A take-deleted row names the subject's note and leaves with the account; a let-go row (some-ui#2999, nothing writes one yet) names no one and is kept for good.",
+      "growth": "Per step of a cards essay's video going (the video, then the rest), one receipt row (the essay's key, step, cause take-deleted, superseded or let-go, the subject and the deleted take's voice-note id for take-deleted, the YouTube id when there was one, bytes, when): at most two per essay; append-only. A take-deleted row names the subject's note and leaves with the account; a superseded row (server#1285) or a let-go row (some-ui#2999, nothing writes one yet) names no one and is kept for good.",
+      "family": "cards-essay-rendered"
+    },
+    {
+      "store": "server:cards_essay_own_link",
+      "class": "record",
+      "growth": "One tiny row per YouTube video the owner records for a cards essay of their own, one from their mailbox (subject, the essay's key, the video's id, when), the newest standing: about one per essay; append-only, triggers abort UPDATE, DELETE only once the account is gone; subject-scoped, it leaves with the account (#4472, server#1814).",
+      "family": "cards-essay-rendered"
+    },
+    {
+      "store": "server:cards_essay_own_deletion",
+      "class": "record",
+      "growth": "One receipt row when a cards essay of the owner's own goes (subject, the essay's key, cause take-deleted or superseded, for take-deleted the deleted take's voice-note id and the YouTube id when there was one, bytes, when): at most one per essay; append-only, triggers abort UPDATE, DELETE only once the account is gone; subject-scoped, it leaves with the account (#4472, server#1814).",
       "family": "cards-essay-rendered"
     },
     {
