@@ -148,24 +148,27 @@ describe("a quiz card", () => {
     )
   })
 
-  it("QZ1: is never refused for fitting within its bounds, and stays in its regions", () => {
-    const code = Array(QUIZ_MOST.codeLines)
-      .fill("x".repeat(QUIZ_MOST.codeColumns))
-      .join("\n")
-    const styles = LETTERS_WIDE.flatMap((letter) =>
-      WORDS.map(
-        (word) =>
-          (n: number): string =>
-            wide(n, letter, word)
+  // A test for each count of choices: together they take a CI runner about a
+  // minute, which is all the time one test has.
+  it.each(Array.from({ length: QUIZ_MOST.choices - 1 }, (_, i) => i + 2))(
+    "QZ1: is never refused for fitting within its bounds, and stays in its regions: %i choices",
+    (n) => {
+      const code = Array(QUIZ_MOST.codeLines)
+        .fill("x".repeat(QUIZ_MOST.codeColumns))
+        .join("\n")
+      const styles = LETTERS_WIDE.flatMap((letter) =>
+        WORDS.map(
+          (word) =>
+            (n: number): string =>
+              wide(n, letter, word)
+        )
       )
-    )
-    let drawn = 0
-    for (const frame of FRAMES)
-      for (const layout of layoutsOf(frame).filter(
-        (l) => l === "cards" || l === "cast-cards"
-      ))
-        for (const text of styles)
-          for (let n = 2; n <= QUIZ_MOST.choices; n++)
+      let drawn = 0
+      for (const frame of FRAMES)
+        for (const layout of layoutsOf(frame).filter(
+          (l) => l === "cards" || l === "cast-cards"
+        ))
+          for (const text of styles)
             for (const coded of [false, true])
               for (const state of [
                 "asking",
@@ -224,6 +227,7 @@ describe("a quiz card", () => {
                 })
                 expect([apart, within, clear]).toEqual([true, true, true])
               }
-    expect(drawn).toBeGreaterThan(1000)
-  })
+      expect(drawn).toBeGreaterThan(200)
+    }
+  )
 })
