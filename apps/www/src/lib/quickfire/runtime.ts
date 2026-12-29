@@ -133,6 +133,17 @@ const isForPick = (
   return last !== undefined && madeAt(last) <= Date.parse(at)
 }
 
+/** The pick that stands on the card `ref` names (`reasonRef`), by its name; null for none. */
+const standingOn = (
+  picks: ReadonlyArray<KeptPick>,
+  ref: string
+): string | null => {
+  const last = picks
+    .filter(({ set, card }) => reasonRef(set, card) === ref)
+    .at(-1)
+  return last === undefined ? null : pickId(last)
+}
+
 /** Every pick known, this phone's and home's, each once, in the order made. */
 function allPicks(
   own: ReadonlyArray<KeptPick>,
@@ -178,12 +189,21 @@ export function createQuickfire({
     seq: snapshot.copy.seq + 1,
     what: null,
   })
+  /** What is held now; a copy of a card whose pick has changed since names the pick before, so it goes. */
+  const look = (): Pick<QuickfireSnapshot, "sets" | "picks" | "copy"> => {
+    const next = held()
+    const { what } = snapshot.copy
+    const isSame =
+      what === null ||
+      standingOn(next.picks, what) === standingOn(snapshot.picks, what)
+    return { ...next, copy: isSame ? snapshot.copy : noCopy() }
+  }
   const settle = (signal: CopySignal): void => {
     const copy = settleCopy(snapshot.copy, signal)
     if (copy !== snapshot.copy) set({ copy })
   }
   const refresh = (): void => {
-    const next = held()
+    const next = look()
     const shown = new Set(snapshot.sets.map(({ id }) => id))
     // With no set left to pick in, there is nothing to pick again.
     set({ ...next, notKept: snapshot.notKept && next.sets.length > 0 })
@@ -199,7 +219,7 @@ export function createQuickfire({
       )
       if (offered !== true) {
         // Its week may have ended since the page last looked.
-        set({ ...held(), notKept: false })
+        set({ ...look(), notKept: false })
         return
       }
       if (pickedOf(snapshot.picks, id, card) === choice) {
@@ -223,14 +243,7 @@ export function createQuickfire({
         at: new Date(at).toISOString(),
         ...(at === made ? {} : { made: new Date(made).toISOString() }),
       })
-      set({
-        picks: held().picks,
-        notKept: !kept,
-        // What was copied names the pick before.
-        ...(kept && snapshot.copy.what === reasonRef(id, card)
-          ? { copy: noCopy() }
-          : {}),
-      })
+      set({ ...look(), notKept: !kept })
     },
     copy: (id, card, reason): void => {
       const asked = cardOf(id, card)

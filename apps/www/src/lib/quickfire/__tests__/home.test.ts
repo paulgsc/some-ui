@@ -399,6 +399,27 @@ describe("two phones on one home", () => {
     stop()
   })
 
+  it("let go of a copy once the other's pick stands on its card, and of no other card's", async () => {
+    const home = homeWith(TYPESCRIPT)
+    const phone = phoneOn(home)
+    await phone.run()
+    const pickThere = (card: string, choice: string, ms: number): void => {
+      const at = new Date(NOW + ms).toISOString()
+      home.picks.push({ set: SET, card, choice, at })
+    }
+    phone.quickfire.pick(SET, "q1", "A")
+    await phone.run()
+    phone.quickfire.copy(SET, "q1")
+    const copied = (): string | null => phone.quickfire.getSnapshot().copy.what
+    pickThere("q2", "B", 1000)
+    await phone.read()
+    expect(copied()).toBe(`${SET}:q1`)
+    pickThere("q1", "C", 1000)
+    await phone.read()
+    expect(phone.picked()).toBe("C")
+    expect(copied()).toBeNull()
+  })
+
   it("show none of the last home's picks once paired with another", async () => {
     const home = homeWith(TYPESCRIPT)
     const phone = phoneOn(home)
