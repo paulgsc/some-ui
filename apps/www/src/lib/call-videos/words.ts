@@ -233,7 +233,7 @@ export const FEED_WORDS = {
     older:
       "Home doesn't list the cards essays here yet. Update home, then try again. Studio › Renders plays them meanwhile.",
     none: "Home hasn't made a cards essay yet.",
-    gone: "This essay isn't among home's cards essays. Home stops listing an essay once a recording it plays is deleted or let go.",
+    gone: "This essay isn't among home's cards essays. Home stops listing an essay once a recording it plays is deleted or let go, or a newer essay on the same subject replaces it before its video is made.",
     week: cardsEssay,
     label: (key: string): string => cardsEssay(key) ?? "This essay",
     waiting: "Home is still making this essay's video.",
