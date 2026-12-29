@@ -23,19 +23,20 @@
  *   it is by then, or, of Ideas and still the last asked for of its path, goes
  *   again under a new number.
  * - Family: every kind home keeps by versions the phone writes over (`ORDER`)
- *   × the method × who sends it (a run that keeps the record, a tap that
- *   keeps none) × what came of the earlier write (answered, unanswered, its
- *   answer lost, on its way still) × whether both write one path × the app
- *   between the two (open, started again, its number not kept or damaged) ×
- *   home's epoch (one that takes a number, one before).
+ *   × the method × who sends it (a run that keeps the record, a tap that keeps
+ *   none) × what came of the earlier write (answered, unanswered, its answer
+ *   lost, on its way still) × whether both write one path × the run stopped or
+ *   not between tries × the app between the two (open, started again, its number
+ *   not kept or damaged) × home's epoch (one that takes a number, one before).
  * - Proof: `__tests__/write-order.test.ts`; home's half is paulgsc/server's.
  * - Tolerance: home keeps the highest in memory, so a write still on its way
  *   as home restarts is taken as new until this phone writes that kind again.
- *   Until home has once said it takes a number, none is sent. Where a full
- *   phone couldn't keep its number, the first write of a kind after the app
- *   starts can be called late once, and waits for the next run. An idea's tap
- *   called late each of `TRIES` times, others going ahead of it at every one,
- *   isn't written, and the screen says home didn't take it. The kinds `ORDER` gives a reason for carry no
+ *   Until home has once said it takes a number, none is sent. Where a full phone
+ *   couldn't keep its number, the first write of a kind after the app starts can
+ *   be called late once, and waits for the next run, while Practice's row says
+ *   home didn't take some of it. An idea's tap called late each of `TRIES`
+ *   times, others going ahead of it at every one, isn't written, and the screen
+ *   says home didn't take it. The kinds `ORDER` gives a reason for carry no
  *   number (#4503 for those home doesn't number yet).
  */
 import type { HomeAnswer, KeyedStorage } from "@some-ui/core-utils"
