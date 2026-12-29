@@ -12,7 +12,7 @@
 # Everything that decides a video's bytes is pinned, so the same episode gives
 # the same video:
 # - Node and Chromium: Playwright's image for the version this repo pins
-#   (@playwright/test 1.65.1), by digest. Its Chromium headless shell, under
+#   (@playwright/test 1.66.1), by digest. Its Chromium headless shell, under
 #   PLAYWRIGHT_BROWSERS_PATH (/ms-playwright), draws the compositions.
 # - ffmpeg: Ubuntu noble's own build, at a version and from a dated snapshot
 #   of the archive (below), so a rebuild installs the same packages.
@@ -26,9 +26,10 @@
 # What paulgsc/server's call-render.yml relies on: the recorders run from
 # /opt/some-ui/apps/www with /opt/some-ui/node_modules/.bin/tsx; the motion
 # from /opt/some-ui/packages/video-motion with its own node_modules/.bin/tsx;
-# the stage at /opt/stage; nothing in /usr/local/bin (render-calls.sh is
-# mounted there); nothing fetched at run time.
-FROM mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+# the stage at /opt/stage; render-calls.sh mounted as one file in
+# /usr/local/bin, never over the folder, which holds Node; nothing fetched at
+# run time.
+FROM mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
 
 # ffmpeg from snapshot.ubuntu.com, which serves the archive as it stood at
 # UBUNTU_SNAPSHOT: the version and every package it pulls in are what they
