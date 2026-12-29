@@ -1,0 +1,23 @@
+{
+  "id": "C3029",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/key.ts",
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/sample.json"
+  ],
+  "chose": "What proves a Quickfire knowledge card: a run of its subject's own tools (rustc; tsc or node; React; next build) on a program that holds the code shown, or the official documentation's page and version, or both. A fifth subject doesn't compile until it says what proves it. The key's own schema for a run's outcome stands only until QF5 (#4474), which replaces it with @some-ui/program-proof's (#4475) before any real key exists, adding there what that package lacks: react, next, and `accepted` for a program that compiles and isn't run. Its names are already that package's where the meaning is the same.",
+  "options": [
+    "a run only; rejected: some facts, such as when a fetch is cached, are settled by the documentation's own words",
+    "wait for @some-ui/program-proof; rejected: home's and the essay's stories need the set's schema now",
+    "a run or the official docs, the outcome's schema replaced in QF5 (chosen)"
+  ],
+  "gray": "The epic asks that an answer be proved, not remembered, and leaves which proof counts, and the overlap with Rust Rounds' proof, open.",
+  "undo": "Record a call that moves this one, and change PROOFS in key.ts.",
+  "refs": [
+    "#4469",
+    "#4470",
+    "#4474",
+    "#4475"
+  ]
+}

@@ -39,7 +39,7 @@ export const COPIES = {
   },
   studySessions: {
     key: "some-ui:study-sessions-home-copy",
-    // A hundred finished sessions or more.
+    // Twenty whole and about eight hundred lines (C2940).
     bytes: 512 * 1024,
     holds: "newest",
   },

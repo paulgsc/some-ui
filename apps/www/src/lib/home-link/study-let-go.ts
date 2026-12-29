@@ -6,6 +6,10 @@
  * and it is unchanged since it was read (`letGoUnchanged`). Anything short of
  * that keeps it on the phone and says why (`./words`' `LET_GO.ended`).
  *
+ * One that left this phone once home held it (#4363) is on home already: it
+ * is remembered as let go here, and home is asked nothing, so what is said is
+ * that home had it when it last answered.
+ *
  * On a phone that is not paired there is no home to keep a copy, so the
  * session is deleted as it always was, after a confirm that says it can't be
  * brought back. Which of the two the confirm promised (`promiseOf`) is
@@ -36,9 +40,12 @@ import {
   FileHostResponseError,
 } from "@/lib/file-host-config/client"
 import { ForeignCallError } from "@/lib/intent/foreign"
+import { noteLetGo } from "@/lib/study-sessions/let-go"
+import { leftSession } from "@/lib/study-sessions/own"
 import { sessionsRepository } from "@/lib/tenant/queries"
 import { emptyHeldReport } from "@/lib/tenant/sessions-copy"
 import { SessionNotFoundError } from "@/lib/tenant/sessions-repository"
+import { NotKeptError } from "@/lib/tenant/storage"
 import type { SessionRecord } from "@/lib/tenant/types"
 
 import { letGoNow } from "@/lib/intent/unless-let-go"
@@ -63,6 +70,10 @@ export type Pairing = "paired" | "unpaired" | "unreadable" | "unsure"
 export type LetGoEnd =
   /** Gone from this phone; home holds it as it was. */
   | { readonly kind: "kept-home" }
+  /** Off this phone's list; home alone had it, when it last answered. */
+  | { readonly kind: "off-list" }
+  /** Still on this phone's list: the phone couldn't remember that it was let go. */
+  | { readonly kind: "still-listed" }
   /** Gone from this phone, which is not paired: no copy anywhere. */
   | { readonly kind: "deleted" }
   /** It was no longer on this phone. */
@@ -97,6 +108,10 @@ export type LetGoEnd =
 export type LetGoPorts = {
   /** The phone's own copy of a session, read afresh. */
   session: (id: string) => Promise<SessionRecord | null>
+  /** One that left this phone and shows from home; null where `id` is none. */
+  left: (id: string) => Promise<SessionRecord | null>
+  /** Remembers one of those as let go here; false where the phone won't. */
+  hide: (session: SessionRecord) => boolean
   /** The pairing, once the link has read the phone's own record. */
   pairing: () => Promise<Pairing>
   /** One run of the paired link: `homeLink().send`. */
@@ -138,12 +153,18 @@ export function promiseOf(state: HomeLinkState): LetGoPromise {
 
 /** The ends where the session left this phone. */
 export function leftPhone(end: LetGoEnd): boolean {
-  return end.kind === "kept-home" || end.kind === "deleted"
+  return (
+    end.kind === "kept-home" ||
+    end.kind === "off-list" ||
+    end.kind === "deleted"
+  )
 }
 
 function phonePorts(): LetGoPorts {
   return {
     session: (id) => sessionsRepository.get(id),
+    left: leftSession,
+    hide: (session) => noteLetGo(localStorageOrNull(), [session]),
     pairing: async (): Promise<Pairing> => {
       const link = homeLink()
       await link.load()
@@ -229,6 +250,14 @@ export async function letSessionGo(
           : "This phone couldn't let a session go.",
       },
     })
+  } else if (end.kind === "still-listed") {
+    ports.report({
+      port: PORT,
+      error: {
+        ...toIntentError(new NotKeptError()),
+        summary: "This phone couldn't remember that a session was let go.",
+      },
+    })
   } else if (end.kind === "refused") {
     ports.report({
       port: PORT,
@@ -299,10 +328,19 @@ async function keptHome(
   if (unpaired !== null) return unpaired
   if (letGoNow(signal)) return { kind: "stopped" }
   let session: SessionRecord | null
+  let left: SessionRecord | null = null
   try {
     session = await ports.session(id)
+    if (session === null) left = await ports.left(id)
   } catch (error) {
     return { kind: "not-let-go", held: false, error }
+  }
+  if (left !== null) {
+    // This phone holds no row of it: it only leaves the screens.
+    if (letGoNow(signal)) return { kind: "stopped" }
+    return ports.hide(left)
+      ? said(refresh, { kind: "off-list" })
+      : { kind: "still-listed" }
   }
   if (session === null) return said(refresh, { kind: "missing" })
   const asked = session
@@ -334,13 +372,13 @@ async function keptHome(
   if (!read.held) return { kind: "not-held" }
   // Let go once home holds it: the phone's copy stays too.
   if (letGoNow(signal)) return { kind: "stopped" }
-  let left: number
+  let gone: number
   try {
-    left = await ports.letGo([asked])
+    gone = await ports.letGo([asked])
   } catch (error) {
     return { kind: "not-let-go", held: true, error }
   }
-  if (left === 0) return { kind: "changed" }
+  if (gone === 0) return { kind: "changed" }
   return said(refresh, { kind: "kept-home" })
 }
 
