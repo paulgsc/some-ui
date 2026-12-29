@@ -26,6 +26,12 @@ const LET_OFF = [
   /(?:ox|es)lint-disable(?:-next-line|-line)?(?:[ \t]*(?:\*\/|--|$)|[ \t]+-)/gm,
 ]
 
+/** The files each `patternEmbedder` call in `text` names, as it is written. */
+const embeddersIn = (text: string): Array<string> =>
+  [...text.matchAll(/\bpatternEmbedder\(([^)]*)\)/g)].map(([, files]) =>
+    (files ?? "").replaceAll(/\s+/g, " ").trim()
+  )
+
 const timesIn = (text: string): number =>
   LET_OFF.reduce((sum, shape) => sum + (text.match(shape)?.length ?? 0), 0)
 
@@ -74,6 +80,14 @@ it("lets off these files, each as often as it says, and no other", () => {
       .filter(([, times]) => times > 0)
   )
   expect(found).toEqual({ ...STUDIO, ...SHELF_ONLY, ...OTHERWISE })
+})
+
+it("lets Game Week's runtime alone embed the pattern, and no more of its files", () => {
+  const config = readFileSync(
+    join(ROOT, "packages/ui/game-week/oxlint.config.ts"),
+    "utf8"
+  )
+  expect(embeddersIn(config)).toEqual(['["src/lib/runtime.ts"]'])
 })
 
 it("counts each shape that lets a file off, and no other disable", () => {
