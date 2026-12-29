@@ -107,6 +107,16 @@ describe("what the phone gets", () => {
     }
   )
 
+  it("refuses the same card twice, and a day no week has", () => {
+    const { set } = offered(sample()[0])
+    const [card] = set.cards
+    expect(readSet({ ...set, cards: [card, { ...card, id: "q2" }] })).toEqual({
+      ok: false,
+      problems: ["two of its cards ask the same"],
+    })
+    expect(readSet({ ...set, opens: "1800-01-01T00:00:00Z" }).ok).toBe(false)
+  })
+
   it("refuses a choice that says whether it is right", () => {
     const { set } = offered(sample()[0])
     const [card, ...rest] = set.cards

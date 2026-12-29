@@ -106,13 +106,19 @@ const SetSchema = z.strictObject({
   /** Which routine wrote it. */
   by: TextSchema,
   /** Monday 00:00 and Sunday 23:59, the owner's time. */
-  opens: z.iso.datetime({ offset: true }),
+  opens: z.iso
+    .datetime({ offset: true })
+    .regex(/^20/, "a set opens in this century"),
   due: z.iso.datetime({ offset: true }),
   cards: z.array(CardSchema).min(CARDS.min).max(CARDS.max),
 })
 export type QuickfireSet = z.infer<typeof SetSchema>
 
-/** One pick, as home keeps it: appended, never written over, so the last one stands. */
+/**
+ * One pick on a `knowledge` card, as home keeps it: appended, never written
+ * over, so the last one stands. A decision's pick may also be the owner's own
+ * (`DecisionPick`, C693), so a drill's record is IW13's to define (#3181).
+ */
 export const QuickfirePickSchema = z.strictObject({
   set: z.string(),
   card: CardIdSchema,
@@ -136,6 +142,11 @@ export type SetReading =
   | { ok: true; set: QuickfireSet }
   | { ok: false; problems: Array<string> }
 
+/** Whether two of `texts` read the same on a screen, which folds spaces. */
+const saysTwice = (texts: ReadonlyArray<string>): boolean =>
+  new Set(texts.map((text) => text.trim().replace(/\s+/g, " "))).size <
+  texts.length
+
 function relations(set: QuickfireSet): Array<string> {
   const problems: Array<string> = []
   const around = weekAround(new Date(set.opens))
@@ -152,6 +163,11 @@ function relations(set: QuickfireSet): Array<string> {
   if (set.cards.some(({ id }, i) => id !== cardIdAt(i))) {
     problems.push("its cards are numbered from q1, in order")
   }
+  if (
+    saysTwice(set.cards.map((card) => card.question + (card.code?.text ?? "")))
+  ) {
+    problems.push("two of its cards ask the same")
+  }
   for (const card of set.cards) {
     if (topicOf(card) !== set.topic) {
       problems.push(`card "${card.id}": it isn't about ${set.topic}`)
@@ -159,10 +175,7 @@ function relations(set: QuickfireSet): Array<string> {
     if (card.choices.some(({ id }, i) => id !== "ABCDEF"[i])) {
       problems.push(`card "${card.id}": its choices are lettered from A`)
     }
-    if (
-      new Set(card.choices.map(({ text }) => text.trim())).size <
-      card.choices.length
-    ) {
+    if (saysTwice(card.choices.map(({ text }) => text))) {
       problems.push(`card "${card.id}": two of its choices say the same`)
     }
   }
