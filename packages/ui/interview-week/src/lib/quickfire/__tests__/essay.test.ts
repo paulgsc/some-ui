@@ -503,6 +503,12 @@ describe("the model's words", () => {
     "One was left unanswered.",
     "Of the twelve, one went unanswered.",
     "Only two are unanswered.",
+    "You left one unanswered.",
+    "Come back to the one you left unanswered.",
+    "One of them went unanswered.",
+    "One is still unanswered.",
+    "One remains unanswered.",
+    "Two have gone unanswered.",
     "You skipped one.",
     "The second card had no pick.",
     "Two cards were left blank.",
@@ -800,7 +806,7 @@ describe("the essay's length", () => {
       }))
     )
 
-  /** The same, each reason said again before the pick was changed, where home couldn't make it out: the most code says of one. */
+  /** The same, each reason said again before the pick was changed, where home couldn't make it out: the most code says of one it plays. */
   const saidAgain = (owed: EssayOwed): EssayOwed => ({
     ...owed,
     sets: owed.sets.map((one) => ({

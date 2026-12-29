@@ -60,7 +60,8 @@ model writes only what is said (`sample-words.json`), and `quickfireEssay` check
 and gives the file to put. It teaches at most `TAUGHT_MOST` cards: one of each
 language, then the ones picked wrong, then the rest (C3048); the others are named in the video's description
 and listed as `untaught`. A newer take home couldn't make out is said beside the
-one it plays, and listed as `unheard`, for the routine to report. When the owner's takes run long, the longest is left out
+one it plays. Each card's newest take that couldn't be made out, with none heard after it,
+is listed as `unheard` for the routine to report, an untaught card's too. When the owner's takes run long, the longest is left out
 whole, and the essay says so (C3048). The sample's essay is
 `@some-ui/video-render`'s showcase `sample/videos/quickfire`.
 

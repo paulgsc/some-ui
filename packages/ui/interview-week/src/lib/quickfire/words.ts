@@ -6,9 +6,11 @@
  * What no check here can tell: that the opening, a question or a choice gives
  * no answer away, and that nothing keeps a score or remarks on a card left
  * alone. `SCORES`, `REMARKS` and `TELLS` know the plain ways of saying so,
- * and are kept to phrases that teach nothing, so none refuses teaching: a
- * card's reasons, its proof and the reply to the owner are read by none of
- * them. Whoever writes or reviews the words reads for the rest.
+ * and are kept to phrases that teach nothing. None refuses a card's teaching:
+ * its reasons, its proof and the reply to the owner are read by none of them.
+ * An opening or close can be, as "Of two promises, one is left unanswered."
+ * is, and is written another way. Whoever writes or reviews the words reads
+ * for the rest.
  */
 import { EMPLOYERS, employersIn } from "@interview-week/lib/monday/employers"
 import type { EssayOwed, SetOwed } from "@interview-week/lib/quickfire/owed"
@@ -76,9 +78,9 @@ const REMARKS = new RegExp(
   [
     `\\b(?:cards?|questions?)\\b[^.?!]{0,20}\\bunanswered\\b`,
     // "One was left unanswered." is a card; "One promise is left unanswered." isn't.
-    `\\b${NUMBER} (?:was|were|is|are|went|stayed)(?: left)? unanswered\\b`,
+    `\\b${NUMBER}(?: of (?:them|yours|these|those))? (?:was|were|is|are|went|stayed|remains?|(?:has|have) gone)(?: left| still)? unanswered\\b`,
     `\\byou skipped\\b`,
-    `\\byou left [^.?!]{0,40}\\b(?:blank|empty|alone|open)\\b`,
+    `\\byou left [^.?!]{0,40}\\b(?:blank|empty|alone|open|unanswered)\\b`,
     `\\b(?:cards?|questions?) (?:was|were) left\\b`,
     `\\b(?:cards?|questions?) (?:was|were)(?:n['’]t| not) (?:picked|answered)\\b`,
     `\\b(?:cards?|questions?) (?:had|has|got) no (?:pick|answer|reason)\\b`,
