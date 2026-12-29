@@ -347,6 +347,18 @@ describe("the study-context export (SEX1, #4465)", () => {
     expect(said).toContain('"difficulty":"too-easy"')
   })
 
+  it("has no answers of a session whose were taken back here, where only the copy receipt knows home's id for it", async () => {
+    listed.ids = ["ours"]
+    const receipt = { ours: [{ remoteId: "s1", complete: true }] }
+    localStorage.setItem(RECEIPT_KEY, JSON.stringify(receipt))
+    await exported()
+    reflections.answer("ours", "difficulty", "too-easy", null)
+    expect(reflections.answer("ours", "difficulty", null, null)).toBe("kept")
+    expect(await exported()).toMatchObject({
+      sessions: [{ id: "ours", reflections: [] }],
+    })
+  })
+
   it("has the count this phone counted last, of a session it counted under two ids", async () => {
     listed.ids = ["ours"]
     const receipt = { ours: [{ remoteId: "s1", complete: true }] }
