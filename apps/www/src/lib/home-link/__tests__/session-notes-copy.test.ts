@@ -675,6 +675,29 @@ describe("a session's answers", () => {
           }
   })
 
+  it("taken back by either id, are gone by both, though the other phone answered under one unread", async () => {
+    for (const through of ["ours", "theirs"]) {
+      const [ours, theirs] = [`${through}-ours`, `${through}-theirs`]
+      answer("worthwhile", "yes", 0, ours)
+      reflections.nameAnswers((id) =>
+        id === ours ? { homeSessionIds: [theirs] } : {}
+      )
+      // Past the newest, its session gone, it leaves once home has it.
+      for (let n = 1; n <= REFLECTION_LIMIT; n += 1)
+        answer("worthwhile", "yes", n, `${through}-${String(n)}`)
+      await run()
+      expect(going(ours)).toEqual([])
+      sendAnswers(theirs, 2, { worthwhile: "no" }, { id: `b-${through}` })
+      await copy.refresh()
+      expect(shown(ours), through).toEqual({ worthwhile: "no" })
+      answer("worthwhile", null, 3, through === "ours" ? ours : theirs)
+      await run()
+      await copy.refresh()
+      expect(shown(ours), through).toBeUndefined()
+      expect(shown(theirs), through).toBeUndefined()
+    }
+  })
+
   it("show a change home dated no later than the one before", async () => {
     sendAnswers("s1", 1, { worthwhile: "yes" })
     await copy.refresh()
