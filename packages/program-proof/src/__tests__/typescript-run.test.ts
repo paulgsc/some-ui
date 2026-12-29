@@ -40,6 +40,7 @@ describe("typeScriptRun", () => {
       [{ stdout: "x".repeat(PRINTED_MOST + 1) }, "output"],
       [{ status: 134, stderr: "JavaScript heap out of memory" }, "memory"],
       [{ status: 13 }, "exit"],
+      [{ status: 3, stderr: `Error: x${NODE}` }, "exit"],
       // An exit of its own, and syntax node never got to run.
       [{ status: 1, stderr: "said by the program" }, "exit"],
       [
@@ -78,6 +79,16 @@ describe("typeScriptRun", () => {
       expect(ran(null, { status: null, stopped: why })).toMatchObject({
         outcome: "stopped",
         why,
+      })
+    const PLACED = "main.ts:1:1 - error TS2554: Expected 1.\n"
+    for (const compile of [
+      // Killed as it printed, and an error about no place in the program.
+      { status: 137, stdout: PLACED },
+      { status: 1, stdout: "error TS2318: Cannot find global type 'Array'.\n" },
+    ])
+      expect(ran(null, compile)).toMatchObject({
+        outcome: "stopped",
+        why: "exit",
       })
     expect(
       ran(null, { status: 2, stderr: "fatal error: out of memory" })
