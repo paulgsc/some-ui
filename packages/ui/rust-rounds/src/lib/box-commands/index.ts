@@ -199,6 +199,9 @@ function atDesk(
   ].join("\n")
 }
 
+/** Refuses a node that can't run TypeScript by erasing its types, in words. */
+const NODE_ERASES = `node -e 'if (!process.features.typescript) { console.error("This needs node 22.18 or later (on 23, 23.6 or later); this box has " + process.version); process.exit(1) }'`
+
 /** The commands `target` offers, in the order the bubble lists them. */
 export function boxCommands(target: BoxTarget): ReadonlyArray<BoxCommand> {
   switch (target.kind) {
@@ -221,10 +224,11 @@ export function boxCommands(target: BoxTarget): ReadonlyArray<BoxCommand> {
           },
           {
             for: "runTypeScriptStarter",
-            // As the routine proved it: a module, under the same rules.
+            // As the routine proved it: a module, under the same rules. An
+            // older node would call the file unknown, not itself too old.
             command: atDesk(
               target,
-              `{ [ -e package.json ] || echo '{ "type": "module" }' > package.json; } && npx --yes -p typescript@${TSC_MAJOR} tsc main.ts ${TSC_FLAGS.join(" ")} && node main.ts`
+              `${NODE_ERASES} && { [ -e package.json ] || echo '{ "type": "module" }' > package.json; } && npx --yes -p typescript@${TSC_MAJOR} tsc main.ts ${TSC_FLAGS.join(" ")} && node main.ts`
             ),
           },
         ]

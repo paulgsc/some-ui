@@ -301,7 +301,7 @@ export function chooseTopics({
   seeds,
   due,
 }: {
-  /** Whether the week the topics are for holds TypeScript (`holdsTypeScript`). */
+  /** Whether the week the topics are for holds TypeScript (`weekMayHold`). */
   readonly typescript: boolean
   /** Every week the mailbox holds, ended or not. */
   readonly weeks: ReadonlyArray<Week>

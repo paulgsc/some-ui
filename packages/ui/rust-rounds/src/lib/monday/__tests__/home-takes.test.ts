@@ -10,10 +10,13 @@ import {
   TYPESCRIPT_FROM,
 } from "@rust-rounds/lib/formats/week-id"
 import {
-  holdsTypeScript,
+  essayWaits,
   homeCommit,
   homeTakes,
+  noTypeScript,
   PHONES_INDEX,
+  renderCommit,
+  weekMayHold,
 } from "@rust-rounds/lib/monday/home-takes"
 import type { ReadFile } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
@@ -43,20 +46,55 @@ describe("whether next week holds TypeScript", () => {
     const now = reading(
       'match language {\n\t"typescript" => Some(Self::TypeScript),'
     )
-    expect(homeTakes(HOME, now)).toEqual({ takes: true })
+    expect(homeTakes(HOME, now)).toEqual({ may: true })
     for (const [commit, read] of [
       [HOME, reading('"rust-week/2"')],
       ["b".repeat(40), now],
       [null, now],
       [HOME, (): ReturnType<ReadFile> => ({ kind: "no-clone" })],
     ] as const)
-      expect(homeTakes(commit, read).takes).toBe(false)
+      expect(homeTakes(commit, read).may).toBe(false)
   })
 
-  it("waits for its first week too", () => {
-    expect(holdsTypeScript(REAL_CODE_FROM, true)).toBe(false)
-    expect(holdsTypeScript(TYPESCRIPT_FROM, true)).toBe(true)
-    expect(holdsTypeScript(READINGS_FROM, true)).toBe(true)
-    expect(holdsTypeScript(TYPESCRIPT_FROM, false)).toBe(false)
+  it("waits for its first week too, and is loud from it", () => {
+    const open = { may: true } as const
+    const shut = { may: false, why: "home is old" } as const
+    expect(weekMayHold(REAL_CODE_FROM, open).may).toBe(false)
+    expect(weekMayHold(TYPESCRIPT_FROM, open)).toEqual(open)
+    expect(weekMayHold(READINGS_FROM, open)).toEqual(open)
+    expect(weekMayHold(TYPESCRIPT_FROM, shut)).toEqual(shut)
+    expect(noTypeScript(TYPESCRIPT_FROM, shut)).toEqual([
+      `NO TYPESCRIPT IN ${TYPESCRIPT_FROM}: home is old`,
+    ])
+    expect(noTypeScript(TYPESCRIPT_FROM, open)).toEqual([])
+    expect(noTypeScript(REAL_CODE_FROM, shut)).toEqual([])
+    expect(noTypeScript(null, shut)).toEqual([])
+  })
+})
+
+describe("whether home can draw its essay (C3039)", () => {
+  const release = (image: string): string =>
+    JSON.stringify({ services: { render: { image }, www: { image: "x" } } })
+  const only =
+    (text: string): ReadFile =>
+    () => ({ kind: "file", text })
+
+  it("reads the commit home's render image is built from", () => {
+    const image = `pgathondu/render:${HOME}@sha256:${"0".repeat(64)}`
+    expect(renderCommit("main", only(release(image)))).toBe(HOME)
+    for (const text of [release("pgathondu/render:latest"), "{}", "no"])
+      expect(renderCommit("main", only(text))).toBeNull()
+    expect(renderCommit("main", () => ({ kind: "no-clone" }))).toBeNull()
+  })
+
+  it("says so unless that build reads a TypeScript week", () => {
+    expect(
+      essayWaits(HOME, only('export const TYPESCRIPT_FROM = "2027-w01"'))
+    ).toBeNull()
+    expect(essayWaits(HOME, only("export const READINGS_FROM"))).toMatch(
+      /from before TypeScript$/
+    )
+    expect(essayWaits(null, only(""))).not.toBeNull()
+    expect(essayWaits(HOME, () => ({ kind: "no-commit" }))).not.toBeNull()
   })
 })
