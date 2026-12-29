@@ -117,6 +117,37 @@ describe("a quiz card", () => {
     )
   })
 
+  it("marks nothing until the answer is, then says what settled it", () => {
+    const p = ready(SAMPLES.quiz)
+    const edges = (t: number): number =>
+      new Set(shown(p, t).choices.map((c) => c.panel.edge)).size
+    const inks = (t: number): number =>
+      new Set(
+        shown(p, t).choices.flatMap((c) => c.blocks.map((b) => b.style.colour))
+      ).size
+    expect([edges(0), inks(0)]).toEqual([1, 1])
+    expect([edges(60_000), inks(60_000)]).toEqual([2, 2])
+    expect(shown(p, 60_000).proof?.opacity).toBe(1)
+  })
+
+  it("gives a short program no more room than its choices can spare", () => {
+    const p = ready({
+      ...ASKING,
+      code: Array(8).fill("x".repeat(QUIZ_MOST.codeColumns)).join("\n"),
+      choices: LETTERS.slice(0, 4).map((id) => ({
+        id,
+        text: "a choice of some length ".repeat(4).trim().slice(0, 80),
+        note: "why it is so, in a few words of its own",
+      })),
+      right: "A",
+    })
+    const f = shown(p, 60_000)
+    const choice = f.choices[0]?.blocks[1]?.style.sizePx ?? 0
+    expect(Math.min(choice, f.code?.type.sizePx ?? 0)).toBeGreaterThanOrEqual(
+      25
+    )
+  })
+
   it("QZ1: is never refused for fitting within its bounds, and stays in its regions", () => {
     const code = Array(QUIZ_MOST.codeLines)
       .fill("x".repeat(QUIZ_MOST.codeColumns))

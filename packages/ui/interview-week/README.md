@@ -50,14 +50,14 @@ A card's level says how commonly its fact is met: `everyday`, `sometimes` or
 `seldom` (C3026). `sample.json` holds eight proved cards, two a subject, keys
 and all; it is public, so the routine must not offer them.
 
-`essay.ts` (#4473, C3045) turns a closed week into its essay, a cards essay
+`essay.ts`, with `owed.ts` and `words.ts` (#4473, C3045), turns a closed week into its essay, a cards essay
 (`@some-ui/video-render`'s `cards-essay.ts`) with a chapter for each language
 (C3046). For each card: the question, the owner's own reason, then the answer, why,
 and why not each other choice (C3047). `essayOwed` gives the routine what a week is
 owed, or why it has to wait: a set is still open, or a take isn't heard yet. The
 model writes only what is said (`sample-words.json`), and `quickfireEssay` checks it
-and gives the file to put. It teaches at most `TAUGHT_MOST` cards over every
-language, the ones picked wrong first; the others are named in the video's description
+and gives the file to put. It teaches at most `TAUGHT_MOST` cards: one of each
+language, then the ones picked wrong, then the rest (C3048); the others are named in the video's description
 and listed as `untaught`. When the owner's takes run long, the longest is left out
 whole, and the essay says so (C3048). The sample's essay is
 `@some-ui/video-render`'s showcase `sample/videos/quickfire`.

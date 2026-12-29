@@ -14,6 +14,7 @@ import {
   FEWEST_CHAPTERS,
   OPENING,
 } from "@video-render/chapters"
+import { CutListSchema, DESCRIPTION_MOST_BYTES } from "@video-render/cut-list"
 import { NOV_6_WEEK, PINNED_LIMIT_MS, readPinned } from "@video-render/pinned"
 import { heldMs } from "@video-render/stills"
 import type { ShotTime } from "@video-render/timing"
@@ -270,5 +271,16 @@ describe("an upload's description", () => {
     )
     expect(descriptionText("", "Also asked.")).toBe("Also asked.\n")
     expect(descriptionText("")).toBe("")
+  })
+})
+
+describe("a cut list's own description", () => {
+  it("keeps to what YouTube takes", () => {
+    const { description } = CutListSchema.shape
+    expect(description.safeParse("Rust: Vec‹T›").success).toBe(true)
+    expect(description.safeParse("Rust: Vec<T>").success).toBe(false)
+    const long = "é".repeat(DESCRIPTION_MOST_BYTES / 2)
+    expect(description.safeParse(long).success).toBe(true)
+    expect(description.safeParse(`${long}.`).success).toBe(false)
   })
 })

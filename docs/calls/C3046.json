@@ -3,7 +3,8 @@
   "made": "2026-12-29",
   "by": "claude",
   "paths": [
-    "some-ui:packages/ui/interview-week/src/lib/quickfire/essay.ts"
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/essay.ts",
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/owed.ts"
   ],
   "chose": "One essay a week, for every language's set together, not one a set. The owner said the cards become \"its own video essay\" at the week's end, and each upload is work by their own hand. Each language is a chapter, so one can be rewatched alone. It is written once every set of the week has closed, since it tells the answers.",
   "options": [

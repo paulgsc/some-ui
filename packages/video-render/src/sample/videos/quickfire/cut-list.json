@@ -491,7 +491,7 @@
       },
       "spoken": {
         "role": "close",
-        "said": "Come back to the for each card first. When you want each turn to finish before the next, write a for of loop; when you want them together and then to go on, await promise dot all."
+        "said": "Come back to the for each card first. When you want each turn to finish before the next, write a for of loop; when you want them together and then to go on, await promise dot all. To go through one language again, start from its chapter. Pause on each card, pick one, and say why aloud before the answer is marked."
       }
     }
   ],
