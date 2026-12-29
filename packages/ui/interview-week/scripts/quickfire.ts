@@ -26,6 +26,7 @@ import { pacificDay } from "@some-ui/core-utils"
 import { prove, proveReact } from "@some-ui/program-proof/node"
 import type { Listed, Mailbox } from "@some-ui/video-render/node"
 import {
+  fail,
   get,
   jsonFilesIn,
   jsonText,
@@ -134,6 +135,10 @@ async function prepareIn(dir: string, now: Date): Promise<void> {
         ({ week, why, takes }) =>
           `waiting: ${week}, ${why}${takes.length === 0 ? "" : `; takes with no words: ${takes.join(", ")}`}`
       ),
+      ...bundle.unheard.map(
+        (id) =>
+          `home hasn't sent what was picked in ${id}: what was missed there comes back in a later week`
+      ),
       ...bundle.unread.map(({ name, why }) => `unread: ${name}, ${why}`),
     ].join("\n")
   )
@@ -151,7 +156,8 @@ const page: Proving["page"] = async (url) => {
       const response = await fetch(url, {
         signal: AbortSignal.timeout(ANSWER_MS),
       })
-      if (response.ok) return { ok: true, html: await response.text() }
+      if (response.ok)
+        return { ok: true, html: await response.text(), at: response.url }
       why = `it answered ${response.status}`
     } catch (error) {
       const cause = error instanceof Error ? (error.cause ?? error) : error
@@ -183,11 +189,16 @@ async function finishIn(dir: string): Promise<void> {
       await readFile(join(top, RESUME_DATA), "utf8")
     ),
   })
-  await writeOut(dir, finished)
-  if (finished.ok && finished.leftOut.length > 0)
+  await writeOut(dir, { ok: true, files: finished.files })
+  if (finished.leftOut.length > 0)
     console.log(
       `takes left out of the essay to keep its length: ${finished.leftOut.join(", ")}`
     )
+  if (finished.problems.length > 0)
+    fail([
+      "not ready, so left out of what put sends:",
+      ...finished.problems.map((problem) => `- ${problem}`),
+    ])
 }
 
 await routineCommand("quickfire", {

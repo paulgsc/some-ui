@@ -2,7 +2,7 @@
  * What a routine puts in the mailbox, in order and whole (IW4, #2935; #4474).
  *
  * A Quickfire set's key goes in a folder of its own, which home can't read
- * (C3028), and before its set, by its name; a set whose key didn't go stays
+ * (C3028), and right before its set (`inPutOrder`); a set whose key didn't go stays
  * back, since its answers would be nowhere. A key with no set is worse: a key
  * never changes, so that subject would have no cards all week. So a put that got
  * no answer, or the mailbox's own failure, is tried again: the same bytes
@@ -39,7 +39,19 @@ async function putOnce(
   return { ok: false, said }
 }
 
-/** Puts `files`, sorted by name as `finish` left them; a line for each, and whether any didn't go. */
+/** `files` with each key right before its own set, so a run that dies between two puts leaves one key alone at most. */
+function inPutOrder<F extends { readonly name: string }>(
+  files: ReadonlyArray<F>
+): Array<F> {
+  const keys = files.filter(({ name }) => KEY_FILE.test(name))
+  const pairs = keys.flatMap((key) => {
+    const set = setFileName(KEY_FILE.exec(key.name)?.[1] ?? "")
+    return [key, ...files.filter(({ name }) => name === set)]
+  })
+  return [...pairs, ...files.filter((file) => !pairs.includes(file))]
+}
+
+/** Puts `files`; a line for each, and whether any didn't go. */
 export async function putFiles(
   files: ReadonlyArray<{ readonly name: string; readonly body: unknown }>,
   put: (folder: string, name: string, body: unknown) => Promise<Answer>,
@@ -51,7 +63,7 @@ export async function putFiles(
   const lines: Array<string> = []
   const keyless = new Set<string>()
   let failed = false
-  for (const { name, body } of files) {
+  for (const { name, body } of inPutOrder(files)) {
     if (keyless.has(name)) {
       lines.push(`${name}: not put, as its key wasn't`)
       continue

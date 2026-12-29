@@ -114,6 +114,11 @@ export type Bundle = {
     readonly why: string
     readonly takes: ReadonlyArray<string>
   }>
+  /**
+   * Sets whose week is over and which home hasn't listed closed yet: what was
+   * missed in them can't come back until a week written after it does.
+   */
+  readonly unheard: ReadonlyArray<string>
   /** Files that can't be read, and keys whose set was never put. */
   readonly unread: ReadonlyArray<{
     readonly name: string
@@ -341,6 +346,12 @@ export function prepareQuickfire(input: {
       (topic) => setSlot(topic, held, input.published, week)
     ),
     ...essaysOf(held, records, brief, transcripts, now),
+    unheard: held.flatMap(({ set, record }) => {
+      const past = now.getTime() - Date.parse(set.due)
+      return past > 0 && past < ESSAY_WEEKS_MS && record?.closed !== true
+        ? [set.id]
+        : []
+    }),
     unread,
   }
 }

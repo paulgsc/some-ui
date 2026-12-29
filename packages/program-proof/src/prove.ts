@@ -156,7 +156,7 @@ const ManifestSchema = z.object({
  * has one, since they take one another: node's `FormData` refuses a form,
  * which React only logs, so its action would seem never to run. JavaScript's
  * own names, node's timers and its console stay node's, and the page throws
- * JavaScript's own errors. There is no network: node's `fetch` sends a page's
+ * JavaScript's own errors. A page's `fetch` answers nothing: node's `fetch` sends a page's
  * form as "[object Object]", so a program stands in for the answer it is about.
  */
 const PAGE = `import { Window } from "happy-dom"
@@ -177,7 +177,7 @@ for (const name of names) {
   Object.defineProperty(globalThis, name, { value: bound, writable: true, configurable: true })
 }
 window.fetch = () => {
-  throw new Error("a proved program has no network: give it a fetch of its own")
+  throw new Error("fetch answers nothing in a proof: give the program one of its own")
 }
 // One fetch by either name, so one a program stands in is the one it calls.
 Object.defineProperty(globalThis, "fetch", {

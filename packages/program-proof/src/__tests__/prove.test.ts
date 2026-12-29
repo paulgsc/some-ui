@@ -226,7 +226,7 @@ export {}
     expect(run).toMatchObject({
       outcome: "prints",
       stdout:
-        "zz\nhi\ntrue /b\n1 ok\ntrue true\ntrue\nError: a proved program has no network: give it a fetch of its own\nmine\nsent\n",
+        "zz\nhi\ntrue /b\n1 ok\ntrue true\ntrue\nError: fetch answers nothing in a proof: give the program one of its own\nmine\nsent\n",
     })
   }, 60_000)
 

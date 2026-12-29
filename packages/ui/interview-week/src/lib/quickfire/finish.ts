@@ -15,14 +15,13 @@ import { issueLines } from "@interview-week/lib/issues"
 import { EMPLOYERS, employersIn } from "@interview-week/lib/monday/employers"
 import { carriedRefusal } from "@interview-week/lib/quickfire/carried"
 import { quickfireEssay } from "@interview-week/lib/quickfire/essay"
-import type { QuickfireEssay } from "@interview-week/lib/quickfire/essay"
 import {
   DocsSchema,
   offer,
   PROOFS,
   writtenFields,
 } from "@interview-week/lib/quickfire/key"
-import { pageSays } from "@interview-week/lib/quickfire/page"
+import { quoteProblem } from "@interview-week/lib/quickfire/page"
 import type {
   Bundle,
   CardSlot,
@@ -46,6 +45,14 @@ const BY = "claude-routine"
 /** Less than this is in many errors' messages. */
 const SAYS_LEAST = 8
 
+/** Whether what is expected would hold of any mistake: a throw, a panic, or a refusal with no code (a brace left out has none). */
+const needsSays = (
+  expect: z.infer<typeof RustExpectSchema | typeof TypeScriptExpectSchema>
+): boolean =>
+  expect.outcome === "throws" ||
+  expect.outcome === "panics" ||
+  (expect.outcome === "compile-error" && expect.code === null)
+
 const CardValuesSchema = z.strictObject({
   ...writtenFields,
   /** A new fact's; one asked again keeps its own. */
@@ -59,17 +66,15 @@ const CardValuesSchema = z.strictObject({
             program: TextSchema,
             /** What it does, which the run has to show. */
             expect: z.union([RustExpectSchema, TypeScriptExpectSchema]),
-            /** For one that throws or panics, some of its error's message, since any mistake throws. */
+            /** Some of the error's message, where nothing else tells it from any other mistake (`needsSays`). */
             says: TextSchema.min(
               SAYS_LEAST,
               `says is at least ${SAYS_LEAST} characters of the error's message, without its class's name`
             ).optional(),
           })
           .refine(
-            ({ expect, says }) =>
-              ["throws", "panics"].includes(expect.outcome) ===
-              (says !== undefined),
-            "says is what a program that throws or panics says as it ends: write it there, and only there"
+            ({ expect, says }) => needsSays(expect) === (says !== undefined),
+            "says is some of the error's message, for a program that throws or panics, or that rustc refuses with no code: write it there, and only there"
           ),
         DocsSchema,
       ])
@@ -100,10 +105,13 @@ export type Proving = {
     program: string
   ) => Promise<{ readonly run: ProgramRun; readonly react?: string }>
   /** The page at `url` as it answers now, or why there is none. */
-  readonly page: (
-    url: string
-  ) => Promise<
-    | { readonly ok: true; readonly html: string }
+  readonly page: (url: string) => Promise<
+    | {
+        readonly ok: true
+        readonly html: string
+        /** Where it was in the end, since a site may send the reader on. */
+        readonly at: string
+      }
     | { readonly ok: false; readonly why: string }
   >
 }
@@ -123,8 +131,16 @@ const didOf = (run: ProgramRun): string =>
       ? `it printed ${JSON.stringify(run.stdout.slice(0, 600))}`
       : `it ${run.outcome === "stopped" ? `was stopped (${run.why})` : run.outcome}: ${run.stderr.slice(0, 600)}`
 
+/** The first error a compiler gave, in its own words. */
+const firstError = (
+  run: Extract<ProgramRun, { outcome: "compile-error" }>
+): string =>
+  "language" in run
+    ? (run.diagnostics[0]?.message ?? "")
+    : (run.diagnostics?.find(({ level }) => level === "error")?.message ?? "")
+
 /**
- * The message of the error that ended a run, without its class's name, the
+ * The message of the error that ended a run, or that refused it, without its class's name, the
  * line of source node prints above it or the stack below; nothing for a run
  * no error ended.
  */
@@ -133,10 +149,13 @@ const endedSaying = (run: ProgramRun): string =>
     ? (/\n[ \t]*\^+[ \t]*\n\n?(?:[\w$ [\]]*: )?([\s\S]*?)(?=\n {4}at |\n\nNode\.js|$)/.exec(
         run.stderr
       )?.[1] ?? "")
-    : run.outcome === "panics"
-      ? (/panicked at [^\n]*\n([\s\S]*?)(?=\nnote: |$)/.exec(run.stderr)?.[1] ??
-        "")
-      : ""
+    : run.outcome === "compile-error"
+      ? firstError(run)
+      : run.outcome === "panics"
+        ? (/panicked at [^\n]*\n([\s\S]*?)(?=\nnote: |$)/.exec(
+            run.stderr
+          )?.[1] ?? "")
+        : ""
 
 type Proved = { readonly proof: unknown } | { readonly problem: string }
 
@@ -151,14 +170,25 @@ async function proved(
       return { problem: `${proof.url} isn't ${subject}'s own docs` }
     const page = await proving.page(proof.url)
     if (!page.ok) return { problem: `${proof.url} can't be read: ${page.why}` }
-    return pageSays(page.html, proof.says)
-      ? { proof }
-      : { problem: `${proof.url} doesn't say "${proof.says}"` }
+    if (!PROOFS[subject].docs.includes(new URL(page.at).host))
+      return {
+        problem: `${proof.url} led to ${page.at}, which isn't ${subject}'s own docs`,
+      }
+    const why = quoteProblem(page.html, proof.says)
+    return why === null ? { proof } : { problem: `${proof.url}: ${why}` }
   }
   const { runs } = PROOFS[subject]
   if (runs === null)
     return { problem: `${subject} is proved by its docs, not by a run` }
-  const { run, react } = await proving.run(runs, proof.program)
+  let ran: Awaited<ReturnType<Proving["run"]>>
+  try {
+    ran = await proving.run(runs, proof.program)
+  } catch (error) {
+    // Its tool is missing here: said of each card it was for, so the
+    // subjects proved another way are still made.
+    return { problem: error instanceof Error ? error.message : String(error) }
+  }
+  const { run, react } = ran
   const isSaid =
     proof.says === undefined || endedSaying(run).includes(proof.says)
   return run.outcome !== "stopped" && expectMatches(proof.expect, run) && isSaid
@@ -288,22 +318,34 @@ async function setMade(
     { name: keyFileName(slot.id), body: offered.key },
     { name: setFileName(slot.id), body: offered.set },
   ]
-  return {
-    files,
-    problems: files.flatMap(({ name, body }) => {
-      const why = carriedRefusal(body)
-      return why === null
-        ? []
-        : [
-            `${name}: the mailbox would refuse it, since ${why}; write that card another way`,
-          ]
-    }),
-  }
+  const refused = files.flatMap(({ name, body }) => {
+    const why = carriedRefusal(body)
+    return why === null
+      ? []
+      : [
+          `${name}: the mailbox would refuse it, since ${why}; write that card another way`,
+        ]
+  })
+  return { files: refused.length === 0 ? files : [], problems: refused }
 }
 
-const inOrder = (ids: ReadonlyArray<string>): string => ids.join(", ") || "none"
+/** An essay's words, by the week they say they are of. */
+const weekSaid = (words: unknown): unknown =>
+  typeof words === "object" && words !== null && "week" in words
+    ? words.week
+    : undefined
 
-/** The files the model's `values` make for what `bundle` is owed, or every problem. */
+export type FinishedQuickfire = Made & {
+  /** The takes each essay leaves out to keep its length, for the summary. */
+  readonly leftOut: ReadonlyArray<string>
+}
+
+/**
+ * The files the model's `values` make for what `bundle` is owed, and every
+ * problem. Each set and each essay stands alone: one that fails, or isn't
+ * written, is left out with its problems and is owed again on the next run, so
+ * a docs site that is down costs its own subject and no other (C3032).
+ */
 export async function finishQuickfire(input: {
   readonly bundle: Bundle
   readonly values: unknown
@@ -315,30 +357,23 @@ export async function finishQuickfire(input: {
   readonly date: string
   /** The owner's own employers (`resumeEmployers`), added to the closed list. */
   readonly resumeEmployers: ReadonlyArray<string>
-}): Promise<
-  | {
-      readonly ok: true
-      readonly files: ReadonlyArray<{ name: string; body: unknown }>
-      /** The takes each essay leaves out to keep its length, for the summary. */
-      readonly leftOut: ReadonlyArray<string>
-    }
-  | { readonly ok: false; readonly problems: ReadonlyArray<string> }
-> {
+}): Promise<FinishedQuickfire> {
   const { bundle, commit, date, resumeEmployers } = input
   const parsed = ValuesSchema.safeParse(input.values)
   if (!parsed.success)
-    return { ok: false, problems: issueLines(parsed.error, "the values") }
+    return {
+      files: [],
+      problems: issueLines(parsed.error, "the values"),
+      leftOut: [],
+    }
   const values = parsed.data
-  const problems: Array<string> = []
   const files: Array<{ name: string; body: unknown }> = []
   const leftOut: Array<string> = []
-
-  const wanted = inOrder(bundle.sets.map(({ id }) => id))
-  if (inOrder(values.sets.map(({ id }) => id)) !== wanted)
-    problems.push(`sets: write each set owed once, in order: ${wanted}`)
-  if (values.essays.length !== bundle.essays.length)
-    problems.push(`essays: ${bundle.essays.length} owed, in the bundle's order`)
-  if (problems.length > 0) return { ok: false, problems }
+  const problems = values.sets.flatMap(({ id }) =>
+    bundle.sets.some((slot) => slot.id === id)
+      ? []
+      : [`${id}: no set of that id is owed`]
+  )
 
   const context = {
     proving: input.proving,
@@ -356,30 +391,30 @@ export async function finishQuickfire(input: {
       ),
     ]),
   }
-  for (const [i, slot] of bundle.sets.entries()) {
-    const made = await setMade(
-      slot,
-      values.sets[i]?.cards ?? [],
-      new Date(bundle.now),
-      context
-    )
+  for (const slot of bundle.sets) {
+    const [own, again] = values.sets.filter(({ id }) => id === slot.id)
+    if (own === undefined || again !== undefined) {
+      problems.push(
+        `${slot.id}: ${own === undefined ? "not written" : "written twice"}`
+      )
+      continue
+    }
+    const made = await setMade(slot, own.cards, new Date(bundle.now), context)
     files.push(...made.files)
     problems.push(...made.problems)
   }
-  for (const [i, owed] of bundle.essays.entries()) {
-    const essay: QuickfireEssay = quickfireEssay({
-      owed,
-      words: values.essays[i],
-      commit,
-      date,
-      resumeEmployers,
-    })
+  for (const owed of bundle.essays) {
+    const words = values.essays.find((each) => weekSaid(each) === owed.week)
+    if (words === undefined) {
+      problems.push(`${owed.week}'s essay: not written`)
+      continue
+    }
+    const essay = quickfireEssay({ owed, words, commit, date, resumeEmployers })
     if (essay.ok) {
       files.push({ name: essay.name, body: essay.body })
       leftOut.push(...essay.leftOut)
-    } else problems.push(...essay.problems.map((p) => `${owed.week}: ${p}`))
+    } else
+      problems.push(...essay.problems.map((p) => `${owed.week}'s essay: ${p}`))
   }
-  return problems.length === 0
-    ? { ok: true, files, leftOut }
-    : { ok: false, problems }
+  return { files, problems, leftOut }
 }

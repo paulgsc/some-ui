@@ -3,7 +3,7 @@ import { CARRIED_RULES } from "@interview-week/lib/quickfire/carried"
 import { finishQuickfire } from "@interview-week/lib/quickfire/finish"
 import type { Proving } from "@interview-week/lib/quickfire/finish"
 import { offer } from "@interview-week/lib/quickfire/key"
-import { pageSays } from "@interview-week/lib/quickfire/page"
+import { quoteProblem } from "@interview-week/lib/quickfire/page"
 import {
   CARDS_A_SET,
   keyFileName,
@@ -238,7 +238,10 @@ describe("what a week is owed", () => {
       ...mailbox([{ made, picks: ["right"] }]),
     })
     expect(owed.essays.map((essay) => essay.week)).toEqual(["2027-w01"])
+    expect(owed.unheard).toEqual([])
     const waiting = prepareQuickfire({ now: week(2), ...mailbox([{ made }]) })
+    // What was missed there waits, and the run says so.
+    expect(waiting.unheard).toEqual(["2027-w01-rust"])
     expect(waiting.essays).toEqual([])
     expect(waiting.waiting.map((w) => w.week)).toEqual(["2027-w01"])
     const held = mailbox([{ made, picks: ["right"] }])
@@ -337,28 +340,50 @@ const PROVING: Proving = {
   run: (_subject, program) =>
     Promise.resolve({
       run:
-        program === "throw"
+        program === "unclosed"
           ? {
-              language: "typescript",
-              outcome: "throws",
-              toolchain: "7.0.2",
-              node: "22.24.0",
-              stdout: "",
-              stderr:
-                'main.js:1\n\tlocalStorage.setItem("Rendered more hooks")\n\t^\n\nReferenceError: localStorage is not defined\n    at main.js:1:1\n\nNode.js v22.24.0',
-            }
-          : {
-              outcome: "prints",
+              outcome: "compile-error",
               toolchain: "1.100.1",
-              compileStderr: "",
-              stdout: `${/"(\d+)"/.exec(program)?.[1] ?? ""}\n`,
-            },
+              code: null,
+              stderr: "error: this file contains an unclosed delimiter",
+              span: null,
+              diagnostics: [
+                {
+                  level: "error",
+                  code: null,
+                  message: "this file contains an unclosed delimiter",
+                  spans: [],
+                  children: [],
+                  rendered: null,
+                },
+              ],
+            }
+          : program === "throw"
+            ? {
+                language: "typescript",
+                outcome: "throws",
+                toolchain: "7.0.2",
+                node: "22.24.0",
+                stdout: "",
+                stderr:
+                  'main.js:1\n\tlocalStorage.setItem("Rendered more hooks")\n\t^\n\nReferenceError: localStorage is not defined\n    at main.js:1:1\n\nNode.js v22.24.0',
+              }
+            : {
+                outcome: "prints",
+                toolchain: "1.100.1",
+                compileStderr: "",
+                stdout: `${/"(\d+)"/.exec(program)?.[1] ?? ""}\n`,
+              },
     }),
   page: (url) =>
     Promise.resolve(
       url.endsWith("/gone")
         ? { ok: false, why: "it answered 404" }
-        : { ok: true, html: PAGE }
+        : {
+            ok: true,
+            html: PAGE,
+            at: url.endsWith("/moved") ? "https://example.com/" : url,
+          }
     ),
 }
 
@@ -368,23 +393,28 @@ function rustOwed(puts: ReadonlyArray<Put> = []): Bundle {
   return { ...bundle, sets: [rustIn(bundle)], essays: [] }
 }
 
-const finished = (
+type Finished = Awaited<ReturnType<typeof finishQuickfire>>
+
+async function finished(
   cards: ReadonlyArray<unknown>,
-  bundle = rustOwed()
-): ReturnType<typeof finishQuickfire> =>
-  finishQuickfire({
+  bundle = rustOwed(),
+  over: { sets?: ReadonlyArray<object>; proving?: Proving } = {}
+): Promise<Finished & { ok: boolean }> {
+  const made = await finishQuickfire({
     bundle,
     values: {
       schema: "some-ui.quickfire-values/1",
-      sets: [{ id: "2027-w02-rust", cards }],
+      sets: [{ id: "2027-w02-rust", cards }, ...(over.sets ?? [])],
       essays: [],
     },
-    proving: PROVING,
+    proving: over.proving ?? PROVING,
     published: PUBLISHED,
     commit: "a".repeat(40),
     date: "2027-01-12",
     resumeEmployers: ["Quillmoss"],
   })
+  return { ...made, ok: made.problems.length === 0 }
+}
 
 const five = (first: object = {}): Array<unknown> =>
   [1, 2, 3, 4, 5].map((n) => card(n, n === 1 ? first : {}))
@@ -442,7 +472,7 @@ describe("QP1: a card whose key isn't proved is never offered", () => {
       {
         proof: [{ kind: "run", program: "x", expect: { outcome: "panics" } }],
       },
-      "says is what a program that throws",
+      "says is some of the error's message",
     ],
     [
       "a throw for another reason",
@@ -458,7 +488,39 @@ describe("QP1: a card whose key isn't proved is never offered", () => {
       },
       "localStorage is not defined",
     ],
-    ["a quote of no letters", docs("` ` ` ` ` ` ` ` ` ` `"), "doesn't say"],
+    ["a quote of no letters", docs("` ` ` ` ` ` ` ` ` ` `"), "too short"],
+    [
+      "a page that led off the docs",
+      docs("It says so on this page.", "https://doc.rust-lang.org/moved"),
+      "led to https://example.com/",
+    ],
+    [
+      "a refusal with no code that doesn't say which",
+      {
+        proof: [
+          {
+            kind: "run",
+            program: "x",
+            expect: { outcome: "compile-error", code: null },
+          },
+        ],
+      },
+      "says is some of the error's message",
+    ],
+    [
+      "a refusal with no code for another reason",
+      {
+        proof: [
+          {
+            kind: "run",
+            program: "unclosed",
+            expect: { outcome: "compile-error", code: null },
+            says: "cannot find macro",
+          },
+        ],
+      },
+      "unclosed delimiter",
+    ],
     ["no proof", { proof: [] }, "no proof"],
     [
       "a run it only states",
@@ -495,7 +557,114 @@ describe("QP1: a card whose key isn't proved is never offered", () => {
     expect(
       (await finished(five(docs("Changing a `ref` doesn’t re-render.")))).ok
     ).toBe(true)
-    expect(pageSays(PAGE, "Changing a ref does re-render.")).toBe(false)
+    expect(quoteProblem(PAGE, "Changing a ref does re-render.")).toContain(
+      "doesn't say"
+    )
+  })
+})
+
+describe("what a page says", () => {
+  const page = (inner: string, quote: string): string | null =>
+    quoteProblem(`<main>${inner}</main>`, quote)
+  const REFS = "Refs cause a re-render."
+
+  it("is a whole sentence, or several of one paragraph, marked up or not", () => {
+    const two =
+      "<p>First, a word. Refs <em>cause</em> a <a href=x>re-render</a>. Then more.</p>"
+    expect(page(two, REFS)).toBeNull()
+    expect(page(two, "Refs cause a re-render")).toBeNull()
+    expect(page(two, "Refs cause a re-render. Then more.")).toBeNull()
+  })
+
+  it("is never part of one, which may say the opposite", () => {
+    const why = page(
+      "<p>It is not true that refs cause a re-render.</p>",
+      "refs cause a re-render."
+    )
+    expect(why).toContain("part of a sentence")
+    expect(why).toContain("It is not true that refs cause a re-render.")
+    expect(page("<p>Refs cause a re-render, never.</p>", REFS)).not.toBeNull()
+  })
+
+  it("doesn't run from one element into the next", () => {
+    expect(page("<p>Refs cause</p><p>a re-render.</p>", REFS)).not.toBeNull()
+    expect(
+      page("<li>Refs cause</li><li>a re-render.</li>", REFS)
+    ).not.toBeNull()
+  })
+})
+
+describe("one failure", () => {
+  const two = (): Bundle => {
+    const bundle = prepareQuickfire({ now: week(2), ...mailbox([]) })
+    return {
+      ...bundle,
+      sets: bundle.sets.filter(({ topic }) =>
+        ["rust", "nextjs"].includes(topic)
+      ),
+    }
+  }
+  const next = {
+    id: "2027-w02-nextjs",
+    cards: [1, 2, 3, 4, 5].map((n) =>
+      card(
+        n,
+        docs("Changing a ref doesn't re-render.", "https://nextjs.org/docs")
+      )
+    ),
+  }
+  const RUST = [
+    "quickfire-key-2027-w02-rust.json",
+    "quickfire-set-2027-w02-rust.json",
+  ]
+  const names = ({ files }: Finished): Array<string> =>
+    files.map(({ name }) => name)
+
+  it("costs no other subject: a site that is down, a tool that is missing, a set not written", async () => {
+    const both = await finished(five(), two(), { sets: [next] })
+    expect([both.problems, names(both)]).toEqual([
+      [],
+      [
+        ...RUST,
+        "quickfire-key-2027-w02-nextjs.json",
+        "quickfire-set-2027-w02-nextjs.json",
+      ],
+    ])
+    const down = await finished(five(), two(), {
+      sets: [next],
+      proving: {
+        ...PROVING,
+        page: () => Promise.resolve({ ok: false, why: "it answered 503" }),
+      },
+    })
+    expect(names(down)).toEqual(RUST)
+    expect(down.problems.join("\n")).toContain("2027-w02-nextjs, card 1")
+    const missing = await finished(five(), two(), {
+      sets: [next],
+      proving: {
+        ...PROVING,
+        run: () => Promise.reject(new Error("nothing was run: no rustc")),
+      },
+    })
+    expect(names(missing)).toHaveLength(2)
+    expect(missing.problems.join("\n")).toContain("nothing was run: no rustc")
+    const unwritten = await finished(five(), two())
+    expect(names(unwritten)).toEqual(RUST)
+    expect(unwritten.problems).toEqual(["2027-w02-nextjs: not written"])
+  })
+
+  it("of an essay holds back no set", async () => {
+    const bundle = prepareQuickfire({
+      now: week(2),
+      ...mailbox([{ made: put(week(1), ["moves"]), picks: ["wrong"] }]),
+    })
+    expect(bundle.essays).toHaveLength(1)
+    const made = await finished(five({ concept: undefined }), {
+      ...bundle,
+      sets: [rustIn(bundle)],
+    })
+    expect(names(made)).toEqual(RUST)
+    expect(made.problems).toEqual(["2027-w01's essay: not written"])
   })
 })
 

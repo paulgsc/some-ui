@@ -50,3 +50,30 @@ it("says what never answered, and goes on to the next file", async () => {
   expect(made.failed).toBe(true)
   expect(made.lines).toContain("no answer: socket hang up")
 })
+
+it("puts each key right before its own set, so a run that dies costs one subject at most", async () => {
+  const topics = ["nextjs", "react", "rust", "typescript"]
+  const named = (kind: string): Array<string> =>
+    topics.map((topic) => `quickfire-${kind}-2027-w02-${topic}.json`)
+  const essay = "cards-essay-quickfire-2027-w01-2027-01-11.json"
+  const went: Array<string> = []
+  // As `finish` leaves them, by name: every key before any set.
+  await putFiles(
+    [essay, ...named("key"), ...named("set")].map((name) => ({
+      name,
+      body: {},
+    })),
+    (_folder, name) => {
+      went.push(name)
+      return Promise.resolve({ status: 201, text: "" })
+    },
+    () => Promise.resolve()
+  )
+  expect(went).toEqual([
+    ...topics.flatMap((topic) => [
+      `quickfire-key-2027-w02-${topic}.json`,
+      `quickfire-set-2027-w02-${topic}.json`,
+    ]),
+    essay,
+  ])
+})
