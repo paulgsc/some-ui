@@ -10,7 +10,7 @@
 import { z } from "zod"
 
 import { phoneQuickfireStore } from "@/lib/quickfire"
-import { readRecord } from "@/lib/quickfire/home"
+import { PICKS_A_CARD, readRecord } from "@/lib/quickfire/home"
 import type { PicksAtHome } from "@/lib/quickfire/runtime"
 import { openSets } from "@/lib/quickfire/runtime"
 import type { KeptPick } from "@/lib/quickfire/store"
@@ -75,22 +75,30 @@ export function quickfireCopy({
     readonly of: ReadonlyArray<Held>
     readonly picks: ReadonlyArray<KeptPick>
   } | null = null
+  const held = (): ReadonlyArray<KeptPick> => {
+    const of = copy.held()
+    if (last?.of !== of)
+      last = {
+        of,
+        picks: of.flatMap((each) => {
+          const read = KeptSchema.safeParse(each)
+          return read.success ? [read.data] : []
+        }),
+      }
+    return last.picks
+  }
   return {
-    held: (): ReadonlyArray<KeptPick> => {
-      const of = copy.held()
-      if (last?.of !== of)
-        last = {
-          of,
-          picks: of.flatMap((each) => {
-            const read = KeptSchema.safeParse(each)
-            return read.success ? [read.data] : []
-          }),
-        }
-      return last.picks
-    },
+    held,
     subscribe: copy.subscribe,
     watch: () => whileOpen(copy.refresh),
-    adopt: (pick) => copy.adopt([heldPick(pick)]),
+    adopt: (pick): void => {
+      copy.adopt([heldPick(pick)])
+      const older = held()
+        .filter(({ set, card }) => set === pick.set && card === pick.card)
+        .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+        .slice(0, -PICKS_A_CARD)
+      if (older.length > 0) copy.sweep(new Set(older.map(pickId)))
+    },
     refresh: copy.refresh,
   }
 }
