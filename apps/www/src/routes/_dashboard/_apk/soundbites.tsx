@@ -76,7 +76,7 @@ function situationFrom(
 
 /** Said once a copy went without what home didn't give of the sessions' notes (SEX1). */
 const LACKS_NOTES =
-  "Home couldn't be read just now, so some reflections, stops and quick answers it keeps may not be in this copy. Share again once home is in reach."
+  "Home didn't give all it keeps of these sessions, so some reflections, stops and quick answers may not be in this copy. If home was out of reach, share again once it's back."
 
 /**
  * Everything the phone knows about studying, out through the share sheet.

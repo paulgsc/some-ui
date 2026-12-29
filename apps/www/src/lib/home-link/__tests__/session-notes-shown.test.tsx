@@ -12,6 +12,8 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { shareAgentExport } from "@/lib/agent-export"
+import type * as HomeLinkIndex from "@/lib/home-link"
+import type { HomeLink } from "@/lib/home-link"
 import type * as CopyKeys from "@/lib/home-link/copy-keys"
 import type * as LogsRead from "@/lib/home-link/logs-read"
 import type { Pairing } from "@/lib/home-link/model"
@@ -20,6 +22,7 @@ import type { Asked } from "@/lib/home-link/while-busy"
 import type { Reflection } from "@/lib/session-reflection"
 import { REFLECTION_LIMIT, reflections } from "@/lib/session-reflection"
 import { cutShortStop, stopsFromHome, storeEffect } from "@/lib/session-stop"
+import { RECEIPT_KEY } from "@/lib/tenant/copy-receipt"
 import { ReflectPanel } from "@/components/reflection/reflect-panel"
 
 const home = vi.hoisted(
@@ -29,19 +32,23 @@ const home = vi.hoisted(
     written: Array<unknown>
     /** Runs once, as its counts are asked for: the last ask of an export. */
     asking: (() => void) | null
-  } => ({ notes: {}, status: 200, written: [], asking: null })
+    /** The link holds its own asks after home didn't answer (AW1). */
+    isHeld: boolean
+  } => ({ notes: {}, status: 200, written: [], asking: null, isHeld: false })
 )
 const shared = vi.hoisted((): { context: string } => ({ context: "{}" }))
 /** The sessions this phone lists. */
 const listed = vi.hoisted((): { ids: Array<string> } => ({ ids: [] }))
 
 vi.mock("@/lib/share-files", () => ({
-  atSheet: (): undefined => undefined,
+  atSheet: (_wait: unknown, onSheet: () => void): object => ({ onSheet }),
   shareFiles: (
     _name: string,
     _title: string,
-    files: ReadonlyArray<{ data: string }>
+    files: ReadonlyArray<{ data: string }>,
+    wait: { onSheet: () => void }
   ): Promise<object> => {
+    wait.onSheet()
     shared.context = files[0]?.data ?? "{}"
     return Promise.resolve({ status: "succeeded", value: "shared" })
   },
@@ -55,21 +62,35 @@ vi.mock("@/lib/study-sessions/own", async (actual) => ({
     }),
 }))
 
-vi.mock("@/lib/home-link", async (actual) => ({
-  ...(await actual<object>()),
-  pairing: (): Pairing => ({ kind: "paired", id: "p1" }),
-}))
+vi.mock("@/lib/home-link", async (actual) => {
+  const real = await actual<typeof HomeLinkIndex>()
+  return {
+    ...real,
+    pairing: (): Pairing => ({ kind: "paired", id: "p1" }),
+    homeLink: (): HomeLink => ({
+      ...real.homeLink(),
+      lookAgain: (): void => {
+        home.isHeld = false
+      },
+    }),
+  }
+})
 vi.mock("@/lib/home-link/logs-read", async (actual) => ({
   ...(await actual<typeof LogsRead>()),
   askReflections: (): Promise<Asked> =>
-    Promise.resolve({
-      kind: "answered",
-      answer: {
-        status: home.status,
-        body: JSON.stringify({ reflections: home.written }),
-      },
-    }),
+    Promise.resolve(
+      home.isHeld
+        ? { kind: "unreachable" }
+        : {
+            kind: "answered",
+            answer: {
+              status: home.status,
+              body: JSON.stringify({ reflections: home.written }),
+            },
+          }
+    ),
   askSessionNotes: (kind: string, after: number): Promise<Asked> => {
+    if (home.isHeld) return Promise.resolve({ kind: "unreachable" })
     if (kind === "paths") {
       home.asking?.()
       home.asking = null
@@ -120,6 +141,7 @@ beforeEach(() => {
   localStorage.clear()
   home.status = 200
   home.written = []
+  home.isHeld = false
   listed.ids = ["s1"]
   const { stoppedAt: _now, ...stop } = stopRecord(0, {
     sessionId: "s1",
@@ -188,19 +210,28 @@ describe("the study-context export (SEX1, #4465)", () => {
     atMs: null,
     body: { kind: "text", text: id },
   })
-  /** What it says, and whether the screen is told that it lacks some. */
+  /** What the file says; `isShort`, that the screen is told it lacks some of home's notes. */
   const exported = async (): Promise<unknown> => {
-    await shareAgentExport({
-      list: (): Promise<[]> => Promise.resolve([]),
-      audio: (): Promise<null> => Promise.resolve(null),
-    })
-    return JSON.parse(shared.context)
+    let isShort: boolean | null = null
+    await shareAgentExport(
+      {
+        list: (): Promise<[]> => Promise.resolve([]),
+        audio: (): Promise<null> => Promise.resolve(null),
+      },
+      undefined,
+      undefined,
+      (_, lacksNotes) => {
+        isShort = lacksNotes
+      }
+    )
+    return { ...JSON.parse(shared.context), isShort }
   }
 
   it("has what home holds of a session, though none of it is on this phone, and says where home didn't give it", async () => {
     home.notes.paths = { sessionId: "s1", ...COUNTS }
     home.written = [written("w", "s1")]
     expect(await exported()).toMatchObject({
+      isShort: false,
       fromHome: GAVE,
       sessions: [
         {
@@ -221,6 +252,7 @@ describe("the study-context export (SEX1, #4465)", () => {
     // Home doesn't give them just now: what was read is there.
     home.status = 500
     expect(await exported()).toMatchObject({
+      isShort: true,
       fromHome: { reflections: false, stopsAndAnswers: false, counts: false },
       sessions: [{ paths: null }],
       stops: [{ sessionId: "s1" }],
@@ -274,6 +306,44 @@ describe("the study-context export (SEX1, #4465)", () => {
         expect.objectContaining({ sessionId: "ours", reason: "call" }),
       ])
     )
+  })
+
+  it("has one set of answers a session, this phone's just given, where only the copy receipt knows home's id for it", async () => {
+    listed.ids = ["ours"]
+    const receipt = { ours: [{ remoteId: "s1", complete: true }] }
+    localStorage.setItem(RECEIPT_KEY, JSON.stringify(receipt))
+    home.written = [written("w", "s1")]
+    // Home's, shown by its own id there, before any is given here.
+    expect(await exported()).toMatchObject({
+      sessions: [{ reflections: [{ kind: "answers" }, { text: "w" }] }],
+    })
+    reflections.answer("ours", "difficulty", "too-easy", null)
+    const said = await exported()
+    expect(said).toMatchObject({
+      sessions: [
+        {
+          id: "ours",
+          reflections: expect.arrayContaining([
+            expect.objectContaining({ answers: { difficulty: "too-easy" } }),
+          ]),
+        },
+      ],
+    })
+    expect(JSON.stringify(said)).not.toContain('"difficulty":"right"')
+  })
+
+  it("asks home though the link holds its own asks after a silence, since the person asked", async () => {
+    home.isHeld = true
+    expect(await exported()).toMatchObject({
+      isShort: false,
+      fromHome: GAVE,
+      stops: [{ sessionId: "s1" }],
+    })
+  })
+
+  it("goes without a row of home's it can't read the session of, and still goes", async () => {
+    home.notes.paths = { sessionId: "s1", ...COUNTS, homeSessionIds: null }
+    expect(await exported()).toMatchObject({ sessions: [{ paths: null }] })
   })
 
   it("has a written one that leaves this phone as the export is made, but not one let go then", async () => {

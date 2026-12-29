@@ -56,6 +56,7 @@ import type { Missing } from "@some-ui/voice-capture"
 import { gathered } from "@some-ui/voice-capture"
 
 import { readNotesForExport } from "@/lib/home-link/notes-for-export"
+import { nameSessionNotes } from "@/lib/home-link/session-notes"
 import { askAudio, homeHasNoSound } from "@/lib/home-link/voice-audio"
 import { foreignValue } from "@/lib/intent/foreign"
 import type { LeetypeTake, LeetypeTakeNote } from "@/lib/leetype-takes"
@@ -459,6 +460,26 @@ function oncePerSet(
   return read.filter(({ id }) => !ids.has(id) && ids.add(id).has(id))
 }
 
+/**
+ * `read` under the ids its sessions are listed by (`of`), with one set of
+ * answers a session: the one that shows under that very id, before one home
+ * keeps under another that no set names yet.
+ */
+function asListedOnce(
+  { asListed }: OfSession,
+  read: ReadonlyArray<Reflection>
+): ReadonlyArray<Reflection> {
+  const isSet = ({ body }: Reflection): boolean => body.kind === "answers"
+  const answered = new Set(read.filter(isSet).map(({ sessionId }) => sessionId))
+  return read.flatMap((each) => {
+    const listed = asListed(each)
+    if (listed === each || !isSet(each)) return [listed]
+    if (answered.has(listed.sessionId)) return []
+    answered.add(listed.sessionId)
+    return [listed]
+  })
+}
+
 /** What this phone knows of home's ids for its sessions, by its own notes and its copy receipt. */
 function namesHere(sessions: ReadonlyArray<SessionRecord>): Array<Note> {
   const storage = localStorageOrNull()
@@ -482,9 +503,10 @@ function namesHere(sessions: ReadonlyArray<SessionRecord>): Array<Note> {
  * nor home's copy of what the list lacks.
  */
 function reflectionsOf(
-  { listedAs, asListed }: OfSession,
+  of: OfSession,
   before: ReadonlyArray<Reflection>
 ): ReadonlyArray<Reflection> {
+  const { listedAs } = of
   const { kept, read, letGo } = reflections.getSnapshot()
   const ids = new Set(read.map(({ id }) => id))
   const left = before.filter(
@@ -495,7 +517,7 @@ function reflectionsOf(
   const shown = [...read, ...left].filter(
     (each) => listedAs(each) !== null || own.delete(each) || left.includes(each)
   )
-  return oncePerSet([...shown, ...own].map(asListed))
+  return oncePerSet(asListedOnce(of, [...shown, ...own]))
 }
 
 /** Every stop of a listed session (`of`), home's beside this phone's own, and its own of any other, newest first. */
@@ -514,8 +536,8 @@ function countsOf(
 ): ReadonlyArray<PathCounts> {
   const theirs = pathCountsIn(atHome).filter((each) => listedAs(each) !== null)
   const by = new Map(
-    // Home gives them oldest first; the last set stands.
-    [...theirs, ...allPathCounts()]
+    // Home gives them oldest first and this phone newest; the last here stands.
+    [...theirs, ...allPathCounts().reverse()]
       .map(asListed)
       .map((each) => [each.sessionId, each])
   )
@@ -544,6 +566,8 @@ export async function shareAgentExport(
   const before = reflections.getSnapshot().kept
   const notes = await readNotesForExport()
   const { sessions, lacking } = await ownStudySessions()
+  // First, so a set given just now is one with home's of its session (NRB1).
+  nameSessionNotes(localStorageOrNull(), sessions)
   const of = ofSession(
     sessions.map(({ id }) => id),
     namesHere(sessions)
