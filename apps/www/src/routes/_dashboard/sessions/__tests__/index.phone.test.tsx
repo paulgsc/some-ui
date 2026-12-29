@@ -341,6 +341,8 @@ describe("sessions list on the phone", () => {
     const nothing = (): void => undefined
     const watch = vi.fn(() => nothing)
     reflections.fromHome({
+      answers: () => [],
+      heldAnswers: () => (): boolean => false,
       held: () => [
         typed("theirs", "session-1", "2026-12-20"),
         typed("older", "session-elsewhere", "2026-12-18"),
@@ -387,6 +389,8 @@ describe("sessions list on the phone", () => {
     expect(screen.queryByText('"Typed as newer"')).toBeNull()
     expect(screen.getByText('"Typed as older"')).toBeTruthy()
     reflections.fromHome({
+      answers: () => [],
+      heldAnswers: () => (): boolean => false,
       held: () => [],
       subscribe: () => nothing,
       watch: () => nothing,

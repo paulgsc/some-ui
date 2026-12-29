@@ -48,8 +48,8 @@
  *   either noted them first (C3020). A written reflection let go under a build
  *   from before a phone remembered those comes back, and can be let go again
  *   (C2877). A build that couldn't read a session's quick answers can't take
- *   them back: one taken back there, or the whole set let go, comes back as it
- *   was given before. An app killed between the two writes of a phone too full
+ *   them back: one taken back there comes back as it was given before, and so
+ *   does the whole set let go, unless the one let go was that very one. An app killed between the two writes of a phone too full
  *   for the note beside the list leaves a row to its copy, as if by an earlier
  *   build. The rows of other stores that move a value aside are #4460's.
  */
