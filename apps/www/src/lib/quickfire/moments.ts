@@ -8,7 +8,7 @@
  * just past home's last pick on its card. One made while this phone's clock
  * ran fast is brought back to that once the clock is right, its card's order
  * kept; left as it was, it would be refused, and hold back every later pick.
- * One less than a minute past it is left: home takes it, and a pick moved on
+ * A card with none over a minute past it is left: home takes it, and a pick moved on
  * past another phone's (`momentsAfter`) isn't brought back onto it.
  */
 import type { QuickfirePick } from "@some-ui/interview-week"
@@ -29,7 +29,7 @@ const on = (
 const latest = (home: ReadonlyArray<QuickfirePick>, now: number): number =>
   Math.max(now, ...home.map((pick) => at(pick) + 1))
 
-/** The new moment of each of `unsent` that is a minute or more later than it need be, by its name. */
+/** The new moments of `unsent` on each card where one is over a minute later than it need be, by name. */
 export function lateMoments(
   unsent: ReadonlyArray<QuickfirePick>,
   home: ReadonlyArray<QuickfirePick>,
@@ -40,8 +40,11 @@ export function lateMoments(
   for (const ref of refs) {
     const first = latest(on(home, ref), now)
     const own = [...on(unsent, ref)].sort((a, b) => at(a) - at(b))
+    // One that is late brings back every one on its card past its place, or
+    // it would land before one left where it was.
+    if (!own.some((pick, i) => at(pick) > first + i + LATE_MS)) continue
     for (const [i, pick] of own.entries())
-      if (at(pick) > first + i + LATE_MS)
+      if (at(pick) > first + i)
         moved.set(pickId(pick), new Date(first + i).toISOString())
   }
   return moved

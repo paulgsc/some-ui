@@ -425,6 +425,38 @@ describe("a pick", () => {
     }
   )
 
+  it("keeps its place when only the one after it was made too far ahead", async () => {
+    const home = homeWith(TYPESCRIPT)
+    const phone = phoneOn(home)
+    await phone.run()
+    phone.clock(NOW + 59_000)
+    phone.quickfire.pick(SET, "q1", "A")
+    phone.clock(NOW + 62_000)
+    phone.quickfire.pick(SET, "q1", "B")
+    phone.clock(NOW)
+    await phone.run()
+    expect(phone.picked()).toBe("B")
+    expect(home.picks.map(({ choice }) => choice)).toEqual(["A", "B"])
+  })
+
+  it("keeps the reason being said for it when it is moved past another phone's", async () => {
+    const home = homeWith(TYPESCRIPT)
+    const phone = phoneOn(home)
+    await phone.run()
+    phone.quickfire.pick(SET, "q1", "A")
+    const at = new Date(NOW).toISOString()
+    home.picks.push({ set: SET, card: "q1", choice: "B", at })
+    const take = await sayOn(phone, async () => {
+      await phone.run()
+      await phone.run()
+    })
+    expect(phone.store.picks()).toEqual([])
+    await phone.read()
+    expect(phone.picked()).toBe("A")
+    phone.quickfire.copy(SET, "q1", take)
+    expect(phone.copied.at(-1)).toContain(WORDS)
+  })
+
   it("stays when the pairing ended under the run (LOA1)", async () => {
     const home = homeWith(TYPESCRIPT)
     const phone = phoneOn(home, () => false)

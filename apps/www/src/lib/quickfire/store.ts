@@ -97,6 +97,17 @@ export type QuickfireStore = {
 export function quickfireStore(storage: KeyedStorage | null): QuickfireStore {
   const listeners = createListeners()
   let made = 0
+  // The names picks went by before they were given new moments, by name and
+  // letter: a reason under way was started for one, and is tied by it after.
+  const renamed = new Map<string, string>()
+  const nameNow = ({ pick, choice }: Omit<SaidFor, "take">): string => {
+    let name = pick
+    for (;;) {
+      const next = renamed.get(`${name} ${choice}`)
+      if (next === undefined) return name
+      name = next
+    }
+  }
   const sets = (): ReadonlyArray<QuickfireSet> =>
     openKept(storage, SETS_KEY, readSets, []).value
   const picks = (): ReadonlyArray<QuickfirePick> =>
@@ -133,19 +144,22 @@ export function quickfireStore(storage: KeyedStorage | null): QuickfireStore {
     },
     moveTo: (moments): void => {
       if (moments.size === 0) return
-      const names = new Map<string, string>()
+      const names: Array<Record<"from" | "to" | "choice", string>> = []
       const moved = picks().map((pick) => {
         const at = moments.get(pickId(pick))
         if (at === undefined) return pick
         const next = { ...pick, at }
-        names.set(pickId(pick), pickId(next))
+        const { choice } = pick
+        names.push({ from: pickId(pick), to: pickId(next), choice })
         return next
       })
       if (!writeKept(storage, PICKS_KEY, moved, readPicks)) return
-      const notes = said().map((each) => ({
-        ...each,
-        pick: names.get(each.pick) ?? each.pick,
-      }))
+      for (const { from, to, choice } of names) {
+        // What it goes by now leads nowhere else, so no name leads to itself.
+        renamed.delete(`${to} ${choice}`)
+        renamed.set(`${from} ${choice}`, to)
+      }
+      const notes = said().map((each) => ({ ...each, pick: nameNow(each) }))
       writeKept(storage, SAID_KEY, notes, readSaid)
       made += 1
       told(true)
@@ -158,7 +172,9 @@ export function quickfireStore(storage: KeyedStorage | null): QuickfireStore {
     },
     said,
     tie: (each): void => {
-      const kept = [...said(), each].slice(-QUICKFIRE_TAKES_MAX)
+      const kept = [...said(), { ...each, pick: nameNow(each) }].slice(
+        -QUICKFIRE_TAKES_MAX
+      )
       told(writeKept(storage, SAID_KEY, kept, readSaid))
     },
     subscribe: listeners.add,
