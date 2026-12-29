@@ -55,6 +55,7 @@ vi.mock(
   }
 )
 
+vi.stubEnv("VITE_DEVICE_BACKEND", "true")
 const { Route } = await import("@/routes/_dashboard/_apk/practice/index")
 const PracticeHome = routeComponent(Route)
 

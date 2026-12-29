@@ -45,6 +45,8 @@ export type Quickfire = {
   readonly copy: (set: string, card: string) => void
   /** Lets go of the last copy: read, or its card left. One under way lands as stale. */
   readonly closeCopy: () => void
+  /** Closes the word that a pick wasn't kept; the next one lost says it again. */
+  readonly closeNotKept: () => void
   /** Reads again what this phone holds and which weeks run: a set that came, a week that ended. */
   readonly refresh: () => void
 }
@@ -116,7 +118,7 @@ export function createQuickfire({
       )
       if (offered !== true) {
         // Its week may have ended since the page last looked.
-        set(held())
+        set({ ...held(), notKept: false })
         return
       }
       if (pickedOf(snapshot.picks, id, card) === choice) {
@@ -148,6 +150,11 @@ export function createQuickfire({
       )
     },
     closeCopy: () => set({ copy: noCopy() }),
-    refresh: () => set(held()),
+    closeNotKept: () => set({ notKept: false }),
+    refresh: (): void => {
+      const next = held()
+      // With no set left to pick in, there is nothing to pick again.
+      set({ ...next, notKept: snapshot.notKept && next.sets.length > 0 })
+    },
   }
 }

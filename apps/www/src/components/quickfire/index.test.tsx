@@ -23,7 +23,7 @@ import { testDesk } from "@/lib/takes-desk/__tests__/desk"
 import { QuickfireScreen } from "."
 
 beforeEach(() => {
-  vi.useFakeTimers()
+  vi.useFakeTimers({ now: NOW })
 })
 afterEach(() => {
   cleanup()
@@ -37,20 +37,27 @@ const flush = async (ms = 0): Promise<void> => {
   })
 }
 
-function open(limits = { max: 60, maxMs: 60_000 }): TestDesk {
+/** The way out the phone's own Back takes, past the screen's buttons. */
+let systemBack: () => void = () => undefined
+
+function open(
+  limits = { max: 60, maxMs: 60_000 },
+  { write, keeps = true }: { write?: () => Promise<void>; keeps?: boolean } = {}
+): TestDesk {
   const mic = simulatedMicrophone({ now: Date.now })
   const desk = testDesk(mic, microphoneOwner(), limits)
   const store = quickfireStore(inMemoryStorage())
   store.hold(TYPESCRIPT)
   store.hold(REACT)
   const quickfire = createQuickfire({
-    store,
-    write: () => Promise.resolve(),
-    now: () => NOW,
+    store: keeps ? store : { ...store, pick: (): boolean => false },
+    write: write ?? ((): Promise<void> => Promise.resolve()),
+    now: Date.now,
   })
   const takes = patternPort({ phone: () => desk.phone })
   const Phone = (): JSX.Element => {
     const [set, setSet] = useState<string | null>(null)
+    systemBack = (): void => setSet(null)
     return (
       <QuickfireScreen
         quickfire={quickfire}
@@ -68,20 +75,29 @@ function open(limits = { max: 60, maxMs: 60_000 }): TestDesk {
 const choice = (name: RegExp): HTMLElement =>
   screen.getByRole("button", { name })
 
-it("asks why only once something is picked, and looks the same whichever it is", () => {
+/** The whole page, with the picked choice drawn as every other is. */
+function pageButForThePick(): string {
+  const page = document.body.cloneNode(true)
+  if (!(page instanceof HTMLElement)) throw new Error("no page")
+  const others = page.querySelector('[role="group"] [aria-pressed="false"]')
+  for (const button of page.querySelectorAll('[role="group"] button')) {
+    button.setAttribute("aria-pressed", "false")
+    button.className = others?.className ?? ""
+  }
+  return page.innerHTML
+}
+
+it("asks why only once something is picked, and the whole page is the same whichever it is", () => {
   open()
   expect(screen.queryByText(WORDS.sayWhy)).toBeNull()
-  const looks = [/^A ?300/, /^B ?done/, /^C ?100/, /^D ?done/].map((name) => {
+  const pages = [/^A ?300/, /^B ?done/, /^C ?100/, /^D ?done/].map((name) => {
     fireEvent.click(choice(name))
     expect(choice(name).getAttribute("aria-pressed")).toBe("true")
     expect(screen.getByText(WORDS.told)).toBeTruthy()
-    const picked = choice(name).className
-    const others = screen
-      .getAllByRole("button", { pressed: false })
-      .map((button) => button.className)
-    return { picked, others }
+    return { page: pageButForThePick(), picked: choice(name).className }
   })
-  expect(new Set(looks.map((each) => JSON.stringify(each))).size).toBe(1)
+  expect(new Set(pages.map(({ page }) => page)).size).toBe(1)
+  expect(new Set(pages.map(({ picked }) => picked)).size).toBe(1)
 })
 
 it("keeps a spoken reason under its card, and turns no card meanwhile", async () => {
@@ -125,4 +141,51 @@ it("says a copy landed once, and not again on coming back to its card", async ()
   fireEvent.click(screen.getByRole("button", { name: /previous/i }))
   expect(screen.getByText(/forEach respect/)).toBeTruthy()
   expect(screen.queryByText(WORDS.copied)).toBeNull()
+})
+
+it("says nothing of an old copy on coming back by the phone's own Back", async () => {
+  open()
+  fireEvent.click(choice(/^A ?300/))
+  fireEvent.click(screen.getByRole("button", { name: /next/i }))
+  fireEvent.click(choice(/^A ?satisfies/))
+  fireEvent.click(screen.getByRole("button", { name: /previous/i }))
+  fireEvent.click(screen.getByRole("button", { name: WORDS.copy }))
+  await flush()
+  expect(screen.getByText(WORDS.copied)).toBeTruthy()
+  act(() => systemBack())
+  fireEvent.click(screen.getByRole("button", { name: /^TypeScript/ }))
+  expect(screen.getByText(/forEach respect/)).toBeTruthy()
+  expect(screen.queryByText(WORDS.copied)).toBeNull()
+})
+
+it("says each time this phone can't keep a pick", () => {
+  open(undefined, { keeps: false })
+  fireEvent.click(choice(/^A ?300/))
+  expect(screen.getByText(WORDS.notKept)).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: /dismiss|close/i }))
+  expect(screen.queryByText(WORDS.notKept)).toBeNull()
+  fireEvent.click(choice(/^A ?300/))
+  expect(screen.getByText(WORDS.notKept)).toBeTruthy()
+})
+
+it("leaves a copy the phone refused on the card, to select", async () => {
+  open(undefined, { write: () => Promise.reject(new Error("no")) })
+  fireEvent.click(choice(/^A ?300/))
+  fireEvent.click(screen.getByRole("button", { name: WORDS.copy }))
+  await flush()
+  expect(screen.getByText(WORDS.copyFailed)).toBeTruthy()
+  expect(screen.getByText(/I picked A: 300/)).toBeTruthy()
+})
+
+it("closes a set as its week ends, and keeps the reason being said", async () => {
+  vi.setSystemTime(Date.parse("2027-01-18T07:58:10Z"))
+  const desk = open()
+  fireEvent.click(choice(/^A ?300/))
+  fireEvent.click(takeButton())
+  await flush(2_000)
+  // Past 23:59 on Sunday, the owner's time, by the page's minute clock.
+  await flush(115_000)
+  expect(screen.queryByText(/forEach respect/)).toBeNull()
+  expect(screen.getByText(WORDS.none)).toBeTruthy()
+  expect(desk.listed().map(({ line }) => line)).toEqual([`${TYPESCRIPT.id}:q1`])
 })

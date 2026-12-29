@@ -26,8 +26,6 @@ const desk = patternDesk({
 })
 
 export const sweepQuickfireTakes = desk.sweep
-/** The desk, counted in the limits; its copy home comes with home's half (#4472). */
-export const quickfireDesk = desk
 
 export type QuickfireTakes = ReturnType<typeof patternPort>
 

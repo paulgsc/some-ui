@@ -263,22 +263,6 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     },
   },
   {
-    id: "quickfireTakes",
-    concern: "phone",
-    words: PHONE_LIMITS.quickfireTakes,
-    unit: "count",
-    // Takes has no tile for them until they go home (#4472).
-    opens: page("/settings/home"),
-    sources: [`${WWW}/quickfire/budget.ts#QUICKFIRE_TAKES_MAX`],
-    read: async (): Promise<LimitCount> => {
-      const [{ quickfireDesk }, { QUICKFIRE_TAKES_MAX }] = await Promise.all([
-        import("@/lib/quickfire"),
-        import("@/lib/quickfire/budget"),
-      ])
-      return deskCount(quickfireDesk, QUICKFIRE_TAKES_MAX)
-    },
-  },
-  {
     id: "dayTakes",
     concern: "phone",
     words: PHONE_LIMITS.dayTakes,

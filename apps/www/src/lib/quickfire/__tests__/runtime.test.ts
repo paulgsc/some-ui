@@ -72,6 +72,25 @@ describe("Quickfire's week", () => {
     expect(quickfire.getSnapshot().sets).toEqual([])
   })
 
+  it("no longer asks to pick again once no set is left to pick in", () => {
+    let now = NOW
+    const quickfire = createQuickfire({
+      store: {
+        ...quickfireStore(null),
+        sets: () => [TYPESCRIPT],
+        pick: () => false,
+      },
+      write: () => Promise.resolve(),
+      now: () => now,
+    })
+    quickfire.pick(SET, "q1", "A")
+    quickfire.refresh()
+    expect(quickfire.getSnapshot().notKept).toBe(true)
+    now = Date.parse("2027-01-18T08:00:00Z")
+    quickfire.refresh()
+    expect(quickfire.getSnapshot().notKept).toBe(false)
+  })
+
   it("shows a set that came while the page is open, once it looks again", () => {
     const { store, quickfire } = onAPhone()
     const later = { ...REACT, id: "2027-w02-rust", topic: "rust" as const }

@@ -110,6 +110,8 @@ const Card = ({
 } & Pick<QuickfireProps, "quickfire" | "takes">): JSX.Element => {
   const line = reasonRef(set, card.id)
   const picked = pickedOf(snapshot.picks, set, card.id)
+  // The card left, by any way out: what was said of its copy goes with it.
+  useEffect(() => quickfire.closeCopy, [quickfire, line])
   return (
     <article className="flex flex-col gap-4">
       <header className="flex flex-col gap-1">
@@ -187,20 +189,14 @@ const Deck = ({
         variant="ghost"
         className="self-start"
         disabled={held}
-        onClick={() => {
-          quickfire.closeCopy()
-          onOpen(null)
-        }}
+        onClick={() => onOpen(null)}
       >
         {WORDS.back}
       </Button>
       <PagedDeck
         page={page}
         pageCount={set.cards.length}
-        onPage={(to) => {
-          quickfire.closeCopy()
-          setPage(to)
-        }}
+        onPage={setPage}
         label={WORDS.cards}
         held={held}
       >
@@ -237,7 +233,10 @@ export const QuickfireScreen = ({
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4">
       {snapshot.notKept && (
-        <RefusalNotice refusal={toPage(WORDS.notKept, "phoneStorage")} />
+        <RefusalNotice
+          refusal={toPage(WORDS.notKept, "phoneStorage")}
+          onDismiss={quickfire.closeNotKept}
+        />
       )}
       {set === undefined ? (
         <>

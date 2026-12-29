@@ -370,6 +370,15 @@ const QuickfireCard = ({ visit }: { visit: Visit }): JSX.Element => {
 }
 
 /**
+ * Quickfire's card, while this phone holds a set open now: read once as Home
+ * opens, as Rust Rounds' line is. The phone's alone, so other builds drop it.
+ */
+const QuickfireWayIn = ({ visit }: { visit: Visit }): JSX.Element | null => {
+  const [here] = useState(() => phoneQuickfire().getSnapshot().sets.length > 0)
+  return here ? <QuickfireCard visit={visit} /> : null
+}
+
+/**
  * Two low hills along the bottom of the screen, a shade off the ground, so a
  * tall phone's Home ends in a landscape and not in an empty field. Fixed to
  * the viewport, and below the cards in the column's own stacking context
@@ -413,11 +422,6 @@ const PracticeHome = (): JSX.Element => {
   // visit ends when Home closes or the app goes to the back. In
   // development's StrictMode the double mount ends one visit at once.
   const [visit] = useState(() => pageVisit(document))
-  // Whether this phone holds a set open now: read once as Home opens, as Rust
-  // Rounds' line is.
-  const [quickfire] = useState(
-    () => phoneQuickfire().getSnapshot().sets.length > 0
-  )
   useEffect(() => watchVisit(visit, document), [visit])
 
   return (
@@ -439,7 +443,9 @@ const PracticeHome = (): JSX.Element => {
 
       <StudyCard now={now} visit={visit} />
       <RustRoundsCard visit={visit} />
-      {quickfire && <QuickfireCard visit={visit} />}
+      {import.meta.env.VITE_DEVICE_BACKEND === "true" && (
+        <QuickfireWayIn visit={visit} />
+      )}
     </div>
   )
 }
