@@ -3,23 +3,10 @@
  * (`TypeScriptRun`). The processes themselves are `./prove`'s.
  */
 import { LANGUAGE_FACTS } from "./language"
+import type { Ended } from "./printed"
+import { isCut, kept } from "./printed"
 import { plainText, tscDiagnostics } from "./tsc-printout"
 import type { TypeScriptRun } from "./typescript"
-
-/**
- * The most bytes a run keeps of what was printed: as many as home keeps of a
- * Rust program's (paulgsc/server `crates/rust_runner`), so a run stays a
- * small part of the file that carries it.
- */
-export const PRINTED_MOST = 4 * 1024
-
-/** What one process printed and how it ended: `status` is null when it was stopped. */
-type Ended = {
-  readonly status: number | null
-  readonly stopped: "time" | "output" | null
-  readonly stdout: string
-  readonly stderr: string
-}
 
 export type TypeScriptRan = {
   readonly source: string
@@ -29,17 +16,6 @@ export type TypeScriptRan = {
   readonly compile: Ended
   /** node's, when tsc took the program. */
   readonly run: Ended | null
-}
-
-const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text)
-
-/** `text`'s first `PRINTED_MOST` bytes, never part of a character. */
-function kept(text: string): string {
-  const bytes = bytesOf(text)
-  if (bytes.length <= PRINTED_MOST) return text
-  const decoder = new TextDecoder("utf-8", { ignoreBOM: true })
-  // Streaming, it holds back a character cut short rather than marking it.
-  return decoder.decode(bytes.slice(0, PRINTED_MOST), { stream: true })
 }
 
 /** tsc's words with the box's folder gone from the names of its own files. */
@@ -54,15 +30,16 @@ const ownWords = (stderr: string): string =>
   stderr
     .replaceAll(/(?:file:\/\/)?\/tmp\/work\//g, "")
     .split("\n")
-    .filter((line) => !/^\s+at .*\bnode:internal\//.test(line))
+    .filter((line) => !/^\s+at (?:async )?(?:.*\()?node:/.test(line))
     .join("\n")
 
 /** The last line node prints when an error nothing caught ended it, and only then. */
 const UNCAUGHT = /\nNode\.js v\S+\s*$/
 
-/** Whether node refused the program's syntax, so none of it ran: no frame is the program's. */
+/** Whether node refused the program's syntax, so none of it ran: a SyntaxError from compiling the module, or from erasing its types. */
 const refusedSyntax = (stderr: string): boolean =>
-  /^SyntaxError\b/m.test(stderr) && !/^\s+at .*\bmain\.ts\b/m.test(stderr)
+  /^SyntaxError.*\n\s+at compileSourceTextModule /m.test(stderr) ||
+  /\bERR_(?:INVALID|UNSUPPORTED)_TYPESCRIPT_SYNTAX\b/.test(stderr)
 
 export function typeScriptRun(ran: TypeScriptRan): TypeScriptRun {
   const { compile, run } = ran
@@ -105,9 +82,9 @@ export function typeScriptRun(ran: TypeScriptRan): TypeScriptRun {
   }
   const said = { stdout: run.stdout, stderr: ownWords(run.stderr) }
   if (run.stopped !== null) return stopped(run.stopped, said)
-  if (bytesOf(run.stdout).length > PRINTED_MOST) return stopped("output", said)
+  if (isCut(run.stdout)) return stopped("output", said)
   if (run.status === 0) return { ...by, outcome: "prints", stdout: run.stdout }
-  if (UNCAUGHT.test(run.stderr) && !refusedSyntax(said.stderr))
+  if (UNCAUGHT.test(run.stderr) && !refusedSyntax(run.stderr))
     return {
       ...by,
       outcome: "throws",

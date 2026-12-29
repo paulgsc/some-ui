@@ -55,22 +55,8 @@ const proveRust = (source: string): Promise<Runs["rust"]> =>
       [compiler, file, ...RUSTC_FLAGS, "-o", "main"],
       COMPILE_SECONDS
     )
-    // Never a compile error: an `expect` of one would take it for its own.
-    if (compile.stopped !== null)
-      return {
-        outcome: "stopped",
-        toolchain,
-        compileStderr: compile.stderr,
-        why: "time",
-        stdout: "",
-        stderr: "",
-      }
     const ran = compile.status === 0 ? run(["./main"], RUN_SECONDS) : null
-    return recorded({
-      toolchain,
-      compile,
-      run: ran && { ...ran, timedOut: ran.stopped === "time" },
-    })
+    return recorded({ toolchain, compile, run: ran })
   })
 
 /** node with none of the routine's own options for it, which aren't the program's. */
@@ -112,11 +98,19 @@ const proveTypeScript = (source: string): Promise<Runs["typescript"]> =>
       [tsc, "--version"],
       "tsc doesn't run here"
     ).replace(/^Version /, "")
-    const node = versionOf(
+    const [node = "", erases] = versionOf(
       run,
-      [...NODE, "--version"],
+      [
+        ...NODE,
+        "-p",
+        "`${process.versions.node} ${process.features.typescript}`",
+      ],
       "node isn't here, or is only under the home a program can't see"
-    ).replace(/^v/, "")
+    ).split(" ")
+    if (erases !== "strip" && erases !== "transform")
+      throw new NothingRun([
+        `nothing was run: node ${node} can't run TypeScript by erasing its types; use 22.18 or later`,
+      ])
     await writeFile(join(work, file), source)
     // A module, as this repository's own packages are.
     await writeFile(join(work, "package.json"), '{ "type": "module" }\n')

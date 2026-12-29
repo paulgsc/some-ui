@@ -1,50 +1,62 @@
+import { PRINTED_MOST } from "@program-proof/printed"
 import { recorded, toolchainOf } from "@program-proof/rust-run"
 import type { Ran } from "@program-proof/rust-run"
 import { describe, expect, it } from "vitest"
 
+const ENDED = { status: 0, stopped: null, stdout: "", stderr: "" } as const
 const ran = (
-  run: Ran["run"],
-  compile: Ran["compile"] = { status: 0, stderr: "" }
-): Ran => ({
-  toolchain: "1.97.0",
-  compile,
-  run,
-})
-const exited = (status: number | null, timedOut = false): Ran["run"] => ({
-  status,
-  timedOut,
-  stdout: "out\n",
-  stderr: "err",
-})
+  run: Partial<NonNullable<Ran["run"]>> | null,
+  compile: Partial<Ran["compile"]> = {}
+): ReturnType<typeof recorded> =>
+  recorded({
+    toolchain: "1.97.0",
+    compile: { ...ENDED, ...compile },
+    run: run && { ...ENDED, ...run },
+  })
 
 describe("recorded", () => {
   it("reads a compile error's first code, or none", () => {
     const stderr =
       "warning: unused\nerror[E0507]: cannot move out of index\nerror[E0382]: later\n"
-    expect(recorded(ran(null, { status: 1, stderr }))).toMatchObject({
+    expect(ran(null, { status: 1, stderr })).toMatchObject({
       outcome: "compile-error",
       code: "E0507",
       span: null,
     })
-    expect(
-      recorded(ran(null, { status: 1, stderr: "error: aborting\n" }))
-    ).toMatchObject({ code: null })
+    expect(ran(null, { status: 1, stderr: "error: aborting\n" })).toMatchObject(
+      { outcome: "compile-error", code: null }
+    )
+  })
+
+  it("never blames the program for a rustc or a linker that fell over", () => {
+    for (const [compile, why] of [
+      [{ status: null, stopped: "time" }, "time"],
+      [{ status: null, stopped: "output" }, "output"],
+      [{ status: 137 }, "exit"],
+      [{ status: 101, stderr: "error: the compiler panicked" }, "exit"],
+      [
+        {
+          status: 1,
+          stderr: "error: linking with `cc` failed: exit status: 1",
+        },
+        "exit",
+      ],
+    ] as const)
+      expect(ran(null, compile)).toMatchObject({ outcome: "stopped", why })
   })
 
   it("reads a run's end as home does", () => {
-    expect(recorded(ran(exited(0)))).toMatchObject({
+    expect(ran({ stdout: "out\n" })).toMatchObject({
       outcome: "prints",
       stdout: "out\n",
     })
-    expect(recorded(ran(exited(101)))).toMatchObject({ outcome: "panics" })
-    expect(recorded(ran(exited(null, true)))).toMatchObject({
-      outcome: "stopped",
-      why: "time",
-    })
-    expect(recorded(ran(exited(3)))).toMatchObject({
-      outcome: "stopped",
-      why: "exit",
-    })
+    expect(ran({ status: 101 })).toMatchObject({ outcome: "panics" })
+    for (const [run, why] of [
+      [{ status: null, stopped: "time" }, "time"],
+      [{ stdout: "x".repeat(PRINTED_MOST + 1) }, "output"],
+      [{ status: 3 }, "exit"],
+    ] as const)
+      expect(ran(run)).toMatchObject({ outcome: "stopped", why })
   })
 
   it("names the toolchain by its version", () => {

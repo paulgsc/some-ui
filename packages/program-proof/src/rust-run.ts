@@ -8,6 +8,8 @@
  * Home's profile: `rustc --edition 2024 -C opt-level=0` (`recording.rs`).
  * The process itself is `./prove`'s; this reads its result.
  */
+import type { Ended } from "./printed"
+import { isCut, kept } from "./printed"
 import type { RustcRun } from "./rust"
 
 /** The flags home records with, after the source file. */
@@ -19,13 +21,8 @@ const PANIC_STATUS = 101
 /** What happened when the program was compiled, and then run if it compiled. */
 export type Ran = {
   readonly toolchain: string
-  readonly compile: { readonly status: number | null; readonly stderr: string }
-  readonly run: {
-    readonly status: number | null
-    readonly timedOut: boolean
-    readonly stdout: string
-    readonly stderr: string
-  } | null
+  readonly compile: Ended
+  readonly run: Ended | null
 }
 
 /** The first error's code in rustc's human output: `error[E0502]: …`, or null for `error: …`. */
@@ -34,49 +31,49 @@ function firstErrorCode(stderr: string): string | null {
   return match?.[1] ?? null
 }
 
-/** The run as home would record it. */
-export function recorded(ran: Ran): RustcRun {
-  const { toolchain, compile, run } = ran
-  if (compile.status !== 0 || run === null) {
-    return {
-      outcome: "compile-error",
-      toolchain,
-      code: firstErrorCode(compile.stderr),
-      stderr: compile.stderr,
-      span: null,
-    }
-  }
-  const compileStderr = compile.stderr
-  if (run.timedOut) {
-    return {
-      outcome: "stopped",
-      toolchain,
-      compileStderr,
-      why: "time",
-      stdout: run.stdout,
-      stderr: run.stderr,
-    }
-  }
-  if (run.status === 0) {
-    return { outcome: "prints", toolchain, compileStderr, stdout: run.stdout }
-  }
-  if (run.status === PANIC_STATUS) {
+/**
+ * Whether rustc refused the program: it exits 1 for its errors, and another
+ * way when it crashed or was killed. A link that failed exits 1 too, with
+ * the program compiled, and may be the machine's doing.
+ */
+const refused = ({ status, stderr }: Ended): boolean =>
+  status === 1 && !/^error: linking with /m.test(stderr)
+
+/** The run as home would record it, but never the program's error when rustc or its linker fell over. */
+export function recorded({ toolchain, compile, run }: Ran): RustcRun {
+  const compileStderr = kept(compile.stderr)
+  const stopped = (why: "time" | "output" | "exit"): RustcRun => ({
+    outcome: "stopped",
+    toolchain,
+    compileStderr,
+    why,
+    stdout: kept(run?.stdout ?? ""),
+    stderr: kept(run?.stderr ?? ""),
+  })
+  if (compile.status !== 0 || run === null)
+    return refused(compile)
+      ? {
+          outcome: "compile-error",
+          toolchain,
+          code: firstErrorCode(compile.stderr),
+          stderr: compileStderr,
+          span: null,
+        }
+      : stopped(compile.stopped ?? "exit")
+  if (run.stopped !== null) return stopped(run.stopped)
+  if (isCut(run.stdout)) return stopped("output")
+  const { stdout } = run
+  if (run.status === 0)
+    return { outcome: "prints", toolchain, compileStderr, stdout }
+  if (run.status === PANIC_STATUS)
     return {
       outcome: "panics",
       toolchain,
       compileStderr,
-      stdout: run.stdout,
-      stderr: run.stderr,
+      stdout,
+      stderr: kept(run.stderr),
     }
-  }
-  return {
-    outcome: "stopped",
-    toolchain,
-    compileStderr,
-    why: "exit",
-    stdout: run.stdout,
-    stderr: run.stderr,
-  }
+  return stopped("exit")
 }
 
 /** The version in `rustc --version`'s line: `1.97.0`. */

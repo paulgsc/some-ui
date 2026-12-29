@@ -1,4 +1,6 @@
 import { spawnSync } from "node:child_process"
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 import { NothingRun } from "@program-proof/apart"
 import { prove, provesHere } from "@program-proof/prove"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -12,7 +14,18 @@ const rustc = root && spawnSync("rustc", ["--version"]).status === 0
 
 afterEach(() => {
   vi.unstubAllEnvs()
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true })
 })
+
+/** Puts `script` first on the path as `tool`, where the box can see it: not in `/tmp`. */
+function standIn(tool: string, script: string): void {
+  const dir = mkdtempSync("/var/tmp/proof-tools-")
+  chmodSync(dir, 0o755)
+  writeFileSync(join(dir, tool), `#!/bin/sh\n${script}\n`, { mode: 0o755 })
+  made.push(dir)
+  vi.stubEnv("PATH", `${dir}:${process.env["PATH"] ?? ""}`)
+}
+const made: Array<string> = []
 
 describe.runIf(root)("a TypeScript program proved", () => {
   it("is refused by the pinned tsc, before it is run", async () => {
@@ -84,11 +97,16 @@ console.log(held.process?.env?.["NODE_OPTIONS"] ?? "not there")
     expect(run).toMatchObject({ stdout: "not there\nnot there\n" })
   }, 60_000)
 
-  it("is never blamed for a missing tool", async () => {
-    vi.stubEnv("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
-    const node = spawnSync("bash", ["-c", "command -v node"]).status === 0
-    if (node) return
-    await expect(prove("typescript", "export {}\n")).rejects.toThrow(NothingRun)
+  it("is never blamed for a node that is missing, or can't run it", async () => {
+    for (const [script, why] of [
+      ["exit 127", "node isn't here"],
+      ["echo '20.20.2 undefined'", "node 20.20.2 can't run TypeScript"],
+    ] as const) {
+      standIn("node", script)
+      const proving = prove("typescript", "export {}\n")
+      await expect(proving).rejects.toThrow(NothingRun)
+      await expect(proving).rejects.toThrow(why)
+    }
   }, 60_000)
 })
 
@@ -101,5 +119,10 @@ describe.runIf(rustc)("a Rust program proved", () => {
     expect(
       await prove("rust", "fn main() { let n: u8 = -1; }\n")
     ).toMatchObject({ outcome: "compile-error", code: "E0600" })
+    standIn("cc", "echo 'No space left on device' >&2; exit 1")
+    expect(await prove("rust", "fn main() {}\n")).toMatchObject({
+      outcome: "stopped",
+      compileStderr: expect.stringContaining("No space left on device"),
+    })
   }, 120_000)
 })

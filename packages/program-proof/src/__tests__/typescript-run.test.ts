@@ -1,10 +1,11 @@
+import { PRINTED_MOST } from "@program-proof/printed"
 import { expectMatches } from "@program-proof/proof"
 import {
   TypeScriptExpectSchema,
   TypeScriptRunSchema,
 } from "@program-proof/typescript"
 import type { TypeScriptRan } from "@program-proof/typescript-run"
-import { PRINTED_MOST, typeScriptRun } from "@program-proof/typescript-run"
+import { typeScriptRun } from "@program-proof/typescript-run"
 import { describe, expect, it } from "vitest"
 
 const ENDED = { status: 0, stopped: null, stdout: "", stderr: "" } as const
@@ -56,6 +57,12 @@ describe("typeScriptRun", () => {
         stderr: `SyntaxError: Unexpected end of JSON input\n    at JSON.parse (<anonymous>)\n    at file:///tmp/work/main.ts:1:6${NODE}`,
       }).outcome
     ).toBe("throws")
+    expect(
+      ran({
+        status: 1,
+        stderr: `SyntaxError: Expected property name\n    at Timeout.parse [as _onTimeout] (<anonymous>)\n    at listOnTimeout (node:internal/timers:587:11)${NODE}`,
+      }).outcome
+    ).toBe("throws")
   })
 
   it("never blames the program for a tsc that fell over", () => {
@@ -90,7 +97,7 @@ describe("typeScriptRun", () => {
       ran({
         status: 1,
         stderr:
-          "file:///tmp/work/main.ts:2\nError: boom\n    at f (file:///tmp/work/main.ts:2:32)\n    at ModuleJob.run (node:internal/modules/esm/module_job:271:25)\n    at async node:internal/main/run_main_module:36:49\n\nNode.js v22.24.0\n",
+          "file:///tmp/work/main.ts:2\nError: boom\n    at f (file:///tmp/work/main.ts:2:32)\n    at ModuleJob.run (node:internal/modules/esm/module_job:271:25)\n    at TracingChannel.traceSync (node:diagnostics_channel:557:14)\n    at async node:internal/main/run_main_module:36:49\n\nNode.js v22.24.0\n",
       })
     ).toMatchObject({
       stderr:
