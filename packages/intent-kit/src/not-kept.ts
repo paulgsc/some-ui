@@ -71,6 +71,7 @@ const TOLD = {
   "take:studio.video-notes": "each",
   "take:topik.grammar-lens": "each",
   "take:topik.scene-voice": "each",
+  "take:quickfire": "each",
   "take:topik.shop": "each",
 } as const satisfies Readonly<Record<string, "each" | "once">>
 

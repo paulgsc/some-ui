@@ -3,7 +3,10 @@
  * made (C2841, C3004): home keeps them and the other phone shows them, and
  * they stay gone from this phone's screens. It is a record of its own, since
  * a session no longer here isn't always one let go: an older one also leaves
- * on its own once home holds it (#4363), and that one still shows.
+ * on its own once home holds it (#4363), and that one still shows. It is a
+ * copy: the phone's database notes each as its row goes
+ * (`device-backend/sessions-left`), which a kill can't undo (SLG1), and
+ * remembers fewer of the oldest made.
  *
  * Before this record a session this phone had sent and no longer held was
  * one let go. `fillLetGo` writes those down once, from what is known then;
@@ -74,6 +77,12 @@ function keep(
   return isKept
 }
 
+/** When each of `left`, which left on their own, that was let go by hand since was made. */
+export const letGoSince = (
+  left: ReadonlyArray<Made & { readonly letGo: boolean }>
+): ReadonlySet<string> =>
+  new Set(left.flatMap((one) => (one.letGo ? [instant(one.createdAt)] : [])))
+
 const newestMadeFirst = (made: ReadonlyArray<string>): Array<string> =>
   [...made].sort((a, b) => Number(b) - Number(a))
 
@@ -110,6 +119,22 @@ export function forgetLetGo(
   )
 }
 
+/** The last removal asked for, settled once it has ended either way. */
+let removing: Promise<unknown> = Promise.resolve()
+
+/**
+ * Runs `remove` once every removal of sessions asked for before it has ended:
+ * by hand (`home-link/let-go`, `./own`) or on their own (`./leave`). Each
+ * notes or forgets what was let go by which rows it finds, so two at once
+ * could each take the other's for its own.
+ */
+export function oneRemoval<T>(remove: () => Promise<T>): Promise<T> {
+  const run = removing.then(remove)
+  // Ignored: `run` itself tells its caller; this only says it has ended.
+  removing = run.catch(() => undefined)
+  return run
+}
+
 /** When each session `sent` remembers home holding was made, where it says. */
 export const sentMade = (sent: Sent): ReadonlySet<string> =>
   new Set(
@@ -121,23 +146,23 @@ export const sentMade = (sent: Sent): ReadonlySet<string> =>
 
 /**
  * Writes down, once, those let go before this record: what `sent` says a home
- * holds, whichever the phone was paired with, and `own` lacks; `sent` is read
- * before `own`, so one sent since isn't taken for one. True once the record
- * is whole.
+ * holds, whichever the phone was paired with, and `known` lacks, this phone's
+ * rows and those that left on their own; `sent` is read before `known`, so one
+ * sent since isn't taken for one. True once the record is whole.
  */
 export function fillLetGo(
   storage: KeyedStorage | null,
-  own: ReadonlyArray<Made>,
+  known: ReadonlyArray<Made>,
   sent: Sent | null
 ): boolean {
   const { whole, made } = sessionsLetGo(storage)
   if (whole) return true
-  const known = new Set([
+  const counted = new Set([
     ...made,
-    ...own.map(({ createdAt }) => instant(createdAt)),
+    ...known.map(({ createdAt }) => instant(createdAt)),
   ])
   const before = newestMadeFirst(
-    [...(sent === null ? [] : sentMade(sent))].filter((at) => !known.has(at))
+    [...(sent === null ? [] : sentMade(sent))].filter((at) => !counted.has(at))
   )
   // Beside `made`, whose latest may be of a let go that fails yet.
   return keep(storage, true, [

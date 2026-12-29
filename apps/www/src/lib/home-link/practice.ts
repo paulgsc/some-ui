@@ -38,6 +38,8 @@ import { useSessions } from "@/lib/tenant"
 import { sessionsKey } from "@/lib/tenant/queries"
 import type { SessionRecord } from "@/lib/tenant/types"
 
+import type { LeftSession } from "@/lib/device-backend/sessions-left"
+import { sessionsLeftKey } from "@/lib/study-sessions/keys"
 import { drainHome } from "./drain"
 import {
   koreanGoing,
@@ -74,6 +76,7 @@ import {
   shelfAnswers,
 } from "./sent"
 import { onHomeVersion } from "./serves-now"
+import type { NamedSession } from "./session-notes"
 import {
   isNoteHeld,
   letGoHeldSessionNotes,
@@ -86,6 +89,7 @@ import {
 } from "./session-notes"
 import { wireStopsHome } from "./session-notes-copy"
 import { onShelfRemoval, removalsWaiting, sendRemovals } from "./shelf-removals"
+import { phoneRemovals } from "./shelf-removals-kept"
 import type { StudioReport } from "./studio-log"
 import { studioToSend } from "./studio-log"
 import { onHidden } from "./visibility"
@@ -100,8 +104,12 @@ function cachedSessions(): ReadonlyArray<SessionRecord> {
 export const sessionsRead = (): ReadonlyArray<SessionRecord> | null =>
   queryClient.getQueryData<Array<SessionRecord>>(sessionsKey) ?? null
 
-/** The sessions last named from: the same list names nothing more. */
-let namedFrom: ReadonlyArray<SessionRecord> | null = null
+/** Those that left this phone, as last read; a page of one reads them as it opens. */
+const leftRead = (): ReadonlyArray<NamedSession> | undefined =>
+  queryClient.getQueryData<ReadonlyArray<LeftSession>>(sessionsLeftKey)
+
+/** The lists last named from: the same ones name nothing more. */
+let namedFrom: ReadonlyArray<ReadonlyArray<NamedSession> | undefined> = []
 
 /**
  * Names the sessions of what is noted around them, paired or not, as the app
@@ -109,9 +117,11 @@ let namedFrom: ReadonlyArray<SessionRecord> | null = null
  */
 const nameFromSessions = (): void => {
   const sessions = sessionsRead()
-  if (sessions === null || sessions === namedFrom) return
-  namedFrom = sessions
-  nameSessionNotes(localStorageOrNull(), sessions)
+  const left = leftRead()
+  if (sessions === null) return
+  if (sessions === namedFrom[0] && left === namedFrom[1]) return
+  namedFrom = [sessions, left]
+  nameSessionNotes(localStorageOrNull(), [...(left ?? []), ...sessions])
 }
 
 let settled: {
@@ -162,7 +172,7 @@ export const practiceLane: LaneOf<"practice"> = {
     return drainHome(send, {
       read: readPhone,
       sendRemovals: (call, report) =>
-        sendRemovals(call, report, storage, pairing),
+        sendRemovals(call, report, storage, phoneRemovals, pairing),
       logGoing: () => logGoing(pairing, storage),
       studioGoing: () => studioGoing(pairing, storage),
       reflectionsGoing: () => reflectionsGoing(pairing, storage),
@@ -225,7 +235,7 @@ export const practiceLane: LaneOf<"practice"> = {
     const unsubscribeReflections = reflections.subscribe(() => {
       // Answers given since the last look are named before their session can
       // go. A name stored tells this again, which then has none to add.
-      namedFrom = null
+      namedFrom = []
       nameFromSessions()
       listener()
     })

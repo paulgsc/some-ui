@@ -70,7 +70,7 @@ export const askReflections = (): Promise<Asked> =>
  * (`routes::session_notes`) written after `after`; never rejects.
  */
 export const askSessionNotes = (
-  kind: "stop" | "answers",
+  kind: "stop" | "answers" | "paths",
   after: number
 ): Promise<Asked> =>
   asked(() =>

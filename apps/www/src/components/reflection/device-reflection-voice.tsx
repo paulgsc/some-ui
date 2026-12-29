@@ -12,7 +12,6 @@ import { takeItemView } from "@some-ui/voice-capture"
 
 import type { ReflectionTakes } from "@/lib/reflection-voice"
 import { phoneVoiceNote } from "@/lib/reflection-voice"
-import { REFLECTION_TAKE_WORDS } from "@/lib/reflection-voice/words"
 
 type VoiceProps = {
   sessionId: string
@@ -34,7 +33,6 @@ export const ReflectionTakeList = ({
   return (
     <TakeItem
       view={view}
-      words={REFLECTION_TAKE_WORDS}
       fullPage="reflections"
       label="Spoken reflections"
       onTap={() => voice.tap(atMs, view.supersedes)}

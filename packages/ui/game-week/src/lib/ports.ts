@@ -13,9 +13,10 @@ import type { ModeId } from "./modes"
 import { DEFAULT_MODE, isModeId } from "./modes"
 
 /**
- * A bite as the store keeps it: kept on this phone, and since when home holds
- * it (ms since the epoch) once it does. The record stays when its sound has
- * left for home (#2080).
+ * A bite as the store keeps it: kept on this phone, and since when a home
+ * holds it (ms since the epoch) once one does: the first that took it, which
+ * need not be the one paired with now (HP1). The record stays when its sound
+ * has left for home (#2080).
  */
 export type StoredBite = KeptBite & {
   readonly homeSince?: number
@@ -117,8 +118,8 @@ export type OutboxView = {
   /** Home said it can't take these; each stays on this phone. */
   readonly refused: number
   /**
-   * Kept on home, so this phone lets their sound go: how many, and when home
-   * first held one (ms since the epoch); null for none.
+   * Kept on the home this phone is paired with, so it lets their sound go:
+   * how many, and when it first heard so of one (ms since the epoch); null for none.
    */
   readonly onHome: { readonly count: number; readonly since: number } | null
   /**

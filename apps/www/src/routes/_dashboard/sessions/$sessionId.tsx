@@ -45,19 +45,27 @@ const SessionNotFound = (): JSX.Element => (
 /** An older session home didn't give, or one that may be: never said to be gone. */
 const OnHome = ({
   name,
+  isOnHome,
   again,
 }: {
   name: string | null
-  again: () => void
+  isOnHome: boolean
+  again: (() => void) | null
 }): JSX.Element => (
   <Card className="max-w-3xl">
     <CardHeader>
-      <CardTitle>{OLDER.title(name)}</CardTitle>
+      <CardTitle>{OLDER.title(isOnHome)}</CardTitle>
     </CardHeader>
     <CardContent className="space-y-4">
-      <p className="text-muted-foreground text-sm">{OLDER.why(name)}</p>
+      <p className="text-muted-foreground text-sm">
+        {again === null
+          ? OLDER.unpaired
+          : name === null && isOnHome
+            ? OLDER.left
+            : OLDER.why(name)}
+      </p>
       <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={again}>{OLDER.again}</Button>
+        {again !== null && <Button onClick={again}>{OLDER.again}</Button>}
         <Button asChild variant="outline">
           <Link to="/sessions">{OLDER.back}</Link>
         </Button>
@@ -120,7 +128,7 @@ export const SessionPlayer = ({
       if (own === null && elsewhere?.kind === "asking")
         return <PlayerSkeleton />
       if (own === null && elsewhere?.kind === "not-given")
-        return <OnHome name={elsewhere.name} again={elsewhere.again} />
+        return <OnHome {...elsewhere} />
       const session =
         own ?? (elsewhere?.kind === "whole" ? elsewhere.session : null)
       if (!session) {

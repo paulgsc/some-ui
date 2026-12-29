@@ -27,11 +27,12 @@ import {
   ACADEMY_MIN,
   CODE_MOST,
   ConstraintIdSchema,
+  RustTicketSchema,
   SlaRowSchema,
   StarterSchema,
-  TicketV2Schema,
   TOUR_STOPS_MOST,
   TourSchema,
+  TypeScriptTicketSchema,
   WEEK_ID,
   WhatIfSchema,
 } from "@rust-rounds/lib/formats/week"
@@ -45,7 +46,7 @@ const TradeSchema = {
   breaks: z.array(ConstraintIdSchema),
   /** Why, in a few words: the fork scene's last column. */
   because: TextSchema.optional(),
-  /** Its program doesn't build: rustc's code, and why. */
+  /** Its program doesn't build: its compiler's code, and why. */
   refused: z.strictObject({ code: TextSchema, why: TextSchema }).optional(),
 }
 
@@ -170,7 +171,7 @@ export type AcademyItemValues = z.infer<typeof AcademyItemValuesSchema>
 
 // A ticket names the focus it is for (C2565, C2567); `finish` holds Monday's
 // to the foci the bundle lists, and `fold` names its own.
-const WeekTicketValuesSchema = TicketV2Schema.extend({
+const ticketValues = {
   academy: z
     .array(AcademyItemValuesSchema)
     .min(
@@ -195,7 +196,18 @@ const WeekTicketValuesSchema = TicketV2Schema.extend({
     .max(CODE_MOST)
     .optional(),
   readings: z.array(ReadingValuesSchema).min(1).max(READINGS_MOST).optional(),
-})
+}
+
+// What a TypeScript program did (`ran`) is code's: `finish` runs it.
+const TypeScriptTicketValuesSchema = TypeScriptTicketSchema.omit({
+  ran: true,
+}).extend(ticketValues)
+const RustTicketValuesSchema = RustTicketSchema.extend(ticketValues)
+
+const WeekTicketValuesSchema = z.discriminatedUnion("language", [
+  RustTicketValuesSchema,
+  TypeScriptTicketValuesSchema,
+])
 export type WeekTicketValues = z.infer<typeof WeekTicketValuesSchema>
 
 const WeekValuesSchema = z.strictObject({
@@ -219,6 +231,9 @@ export const ValuesSchema = z.strictObject({
   week: WeekValuesSchema.nullable(),
 })
 export type Values = z.infer<typeof ValuesSchema>
+
+/** What a ticket folded in never names: it is seeded by no paste, and `fold` names its focus. */
+const NOT_A_FOLDS = { seed: true, focus: true } as const
 
 const FOLD_SCHEMA = "some-ui.rust-fold-values/1"
 
@@ -244,7 +259,12 @@ export const FoldValuesSchema = z.strictObject({
   focus: z.string().min(1),
   sla: z.array(SlaRowSchema),
   tickets: z
-    .array(WeekTicketValuesSchema.omit({ seed: true, focus: true }))
+    .array(
+      z.discriminatedUnion("language", [
+        RustTicketValuesSchema.omit(NOT_A_FOLDS),
+        TypeScriptTicketValuesSchema.omit(NOT_A_FOLDS),
+      ])
+    )
     .min(1),
 })
 export type FoldValues = z.infer<typeof FoldValuesSchema>

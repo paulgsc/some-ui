@@ -70,7 +70,7 @@ const note = (id: string, minute = 0, feed: Feed = "call"): Note => ({
 type Phone = {
   own: Array<Note>
   send: () => Promise<void>
-  read: () => Promise<void>
+  read: () => Promise<boolean>
   sees: () => ReadonlyArray<string>
   ended: () => ReadEnd<Feed> | null
   /** How many it says home gave on an episode that it can't show. */
@@ -114,7 +114,7 @@ function phone(
     link,
     paired,
     meanwhile,
-    read: copy.refresh,
+    read: copy.readNow,
     ended: copy.ended,
     unshown: (on) => unshownOn(copy.ended(), copy.docs().held, own, on),
     front,
@@ -212,7 +212,8 @@ describe("EN1: a note left on one phone shows on the other", () => {
     const [a, b] = [phone("a"), phone("b")]
     a.own.push(note("ay", 1), note("essay", 2, "rust-essay"))
     await a.send()
-    await b.read()
+    // Not all of it given.
+    expect(await b.read()).toBe(false)
     expect(b.sees()).toEqual(["ay"])
     expect(b.ended()?.passed).toEqual([
       { page: "cards-essay", kind: "older" },

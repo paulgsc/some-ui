@@ -13,7 +13,13 @@ import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { BLOOM_STEPS } from "@rust-rounds/lib/formats"
 import type { CodeExcerpt } from "@rust-rounds/lib/formats/week"
-import { entryLine, runHeading, WORDS } from "@rust-rounds/lib/play/words"
+import { TYPESCRIPT_RUNS } from "@rust-rounds/lib/monday/sample/typescript"
+import {
+  entryLine,
+  runHeading,
+  toolsOf,
+  WORDS,
+} from "@rust-rounds/lib/play/words"
 import { QUILLMOSS_WEEK } from "@rust-rounds/lib/sample-week"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
 import { INDEXING_01_RUNS } from "@rust-rounds/lib/worked-example"
@@ -77,6 +83,12 @@ function everyWord(value: unknown): Array<string> {
   return []
 }
 
+const PRINTED = {
+  language: "typescript",
+  toolchain: "7.0.2",
+  node: "22.24.0",
+} as const
+
 const SHOWN = [
   ...everyWord(WORDS),
   // The week's (RR13), the Practice Home card's included.
@@ -92,6 +104,18 @@ const SHOWN = [
       stderr: "",
     })
   ),
+  // Each end of a TypeScript program (RR41).
+  ...[
+    ...Object.values(TYPESCRIPT_RUNS),
+    { ...PRINTED, outcome: "throws", stdout: "", stderr: "" } as const,
+    {
+      ...PRINTED,
+      outcome: "stopped",
+      why: "exit",
+      stdout: "",
+      stderr: "",
+    } as const,
+  ].flatMap((run) => [runHeading(run), toolsOf(run)]),
   entryLine(null),
   entryLine({ concept: "indexing", number: 3 }),
 ]

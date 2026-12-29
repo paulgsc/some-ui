@@ -2,13 +2,13 @@ import { execFileSync, spawnSync } from "node:child_process"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { expectMatches, RustcRunSchema } from "@rust-rounds/lib/formats"
 import { isWhole } from "@rust-rounds/lib/rustc-view"
 import {
   TALLOWBROOK_HELD,
   TALLOWBROOK_WEEK_FILE,
   TB_101_RUN,
 } from "@rust-rounds/lib/sample-week/tallowbrook"
+import { expectMatches, RustcRunSchema } from "@some-ui/program-proof"
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 

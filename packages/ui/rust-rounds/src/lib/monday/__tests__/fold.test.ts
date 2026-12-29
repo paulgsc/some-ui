@@ -1,5 +1,3 @@
-import type { RustcRun } from "@rust-rounds/lib/formats"
-import { RustcRunSchema } from "@rust-rounds/lib/formats"
 import { answerName } from "@rust-rounds/lib/monday/answer"
 import type { MailboxFile } from "@rust-rounds/lib/monday/bundle"
 import { briefWeeks, prepare } from "@rust-rounds/lib/monday/bundle"
@@ -14,12 +12,15 @@ import {
   SAMPLE_VALUES,
 } from "@rust-rounds/lib/monday/sample"
 import sampleRuns from "@rust-rounds/lib/monday/sample/runs.json"
+import { typeScriptTicket } from "@rust-rounds/lib/monday/sample/typescript"
 import { ValuesSchema } from "@rust-rounds/lib/monday/values"
 import {
   readWeek,
   revisionProblems,
   WEEK_V2_MAX_BYTES,
 } from "@rust-rounds/lib/week-check"
+import type { RustcRun } from "@some-ui/program-proof"
+import { RustcRunSchema } from "@some-ui/program-proof"
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 
@@ -92,6 +93,7 @@ const folded = (
     values: valuesWith([ticketAs("TB-104", "F9")]),
     runs: runsAs("TB-104"),
     heads: {},
+    typescript: { may: false, why: "home is from before it" },
     read: () => ({ kind: "no-clone" }),
     ...overrides,
   })
@@ -214,6 +216,15 @@ describe("monday fold (C2565)", () => {
         ),
       ],
     })
+  })
+
+  it("says why a TypeScript ticket can't join the week (RR41)", () => {
+    const done = folded({
+      values: valuesWith([typeScriptTicket("README.md")]),
+    })
+    expect(done.ok ? [] : done.problems).toContain(
+      "week: TB-104: this week can't hold TypeScript (home is from before it); write it in Rust"
+    )
   })
 
   it("answers alone a focus the week already holds, whose run ended before its answer", () => {

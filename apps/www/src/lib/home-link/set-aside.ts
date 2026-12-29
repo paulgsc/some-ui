@@ -43,7 +43,6 @@ import {
   WENT,
 } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
-import { SERVER_CONTRACT_EPOCH } from "@some-ui/server-routes"
 
 import type {
   AsideMark,
@@ -51,22 +50,16 @@ import type {
   VoiceHomeState,
 } from "@/lib/voice-home/model"
 
-import { servesNow } from "./serves-now"
+import { homeTakes } from "./home-takes"
 
 /**
  * The contract epoch from which home takes a note with its mark
- * (paulgsc/server#1769). An older home drops the mark and says nothing, so
- * the phone asks first: this build asks home for its own epoch
- * (`./serves-model`), and is served only by a home at least as new.
+ * (paulgsc/server#1769). An older home drops the mark and says nothing.
  */
 const ASIDE_EPOCH = 53
 
-// Widened from the snapshot's literal, which moves with each sync.
-const SNAPSHOT_EPOCH: number = SERVER_CONTRACT_EPOCH
-
 /** Whether home takes a note and its set-aside mark together, as it last said. */
-export const takesAside = (): boolean =>
-  SNAPSHOT_EPOCH >= ASIDE_EPOCH && servesNow() === "fits"
+export const takesAside = (): boolean => homeTakes(ASIDE_EPOCH)
 
 /**
  * Of `ids`, about to go home, those a run can send now: all but the ones let

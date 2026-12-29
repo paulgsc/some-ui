@@ -1,0 +1,24 @@
+{
+  "id": "C3031",
+  "made": "2026-12-29",
+  "by": "claude",
+  "moves": "C3028",
+  "paths": [
+    "some-ui:apps/mailbox/src/roles.ts",
+    "some-ui:apps/mailbox/src/core.ts",
+    "some-ui:apps/mailbox/src/quickfire-shapes.ts"
+  ],
+  "chose": "A Quickfire key is archived by home like any other file, once its week is over. The phone must not learn an answer before the week closes; home keeping the key afterwards harms nobody, and keeps the promise that home keeps every file. So the mailbox's `home` token, the one home uses every pass, may never list, read, put, archive or ask for a key. The `archive` token may read one only from the Monday after its week, at 08:00 UTC, which the mailbox checks against the set id's own week, and may archive it 30 days after it was put, as any file. Home serves a key on no route (home's half, #4472, holds that with a test). The rest of C3028 stands: the set and the essay go in `brief`, the key in `quickfire-key`, put before its set.",
+  "options": [
+    "neither of home's tokens may ever read a key, as C3028 had it; rejected: keys would stay in the mailbox for good, against the ledger's promise that home keeps every file",
+    "home's archive takes a key at any time, trusting that it asks only about 90 days on; rejected: a leaked archive token, or a changed setting, could fetch this week's answers",
+    "home's archive takes a key once its week is over, checked by the mailbox (chosen)"
+  ],
+  "gray": "C3028 kept keys from home altogether, which narrowed a promise in the assurance ledger that only the owner may weaken.",
+  "undo": "Record a call that moves this one; take `quickfire-key` out of RECORDS in roles.ts and drop isKeyOpen.",
+  "refs": [
+    "#4469",
+    "#4482",
+    "#4472"
+  ]
+}

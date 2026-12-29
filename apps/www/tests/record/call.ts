@@ -50,7 +50,7 @@
 import { parseArgs } from "node:util"
 
 import { CALL_OPTIONS, recordCall } from "./call-recording"
-import { runCommand } from "./command"
+import { runCommand, sayingWhere } from "./command"
 
 const { values } = parseArgs({
   options: {
@@ -62,4 +62,6 @@ const { values } = parseArgs({
   },
 })
 
-await runCommand(() => recordCall(values))
+await runCommand(() =>
+  sayingWhere("record:call", values, () => recordCall(values))
+)

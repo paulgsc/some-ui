@@ -122,6 +122,10 @@ vi.mock("@/lib/home-link/credential", () => ({
   },
 }))
 // The phone's ports for a run, carrying only the notes (`./going`'s `notesGoing`).
+// None was removed from the shelf by hand.
+vi.mock("@/lib/home-link/shelf-removals-kept", () => ({
+  phoneRemovals: { recall: (): Promise<void> => Promise.resolve() },
+}))
 vi.mock("@/lib/home-link/going", () => ({
   shelfOnPhone: (): Promise<unknown> => Promise.resolve(fakes.shelf),
   readPhone: (): Promise<unknown> =>

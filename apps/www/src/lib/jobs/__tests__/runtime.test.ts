@@ -6,14 +6,26 @@ import { describe, expect, it, vi } from "vitest"
 
 import { UNREAD_RECORDS } from "@/test-support/unread-record"
 import { isFile } from "@/lib/jobs/files"
+import { FORM_USE_KEY } from "@/lib/jobs/form-use"
 import { exchangeJobs } from "@/lib/jobs/home"
-import type { PickRef, VoiceNote } from "@/lib/jobs/model"
-import { DIGESTS_KEPT, EMPTY } from "@/lib/jobs/model"
+import type { JobEvent, PickRef, VoiceNote } from "@/lib/jobs/model"
+import { DIGESTS_KEPT, EMPTY, UNTOUCHED_MAX } from "@/lib/jobs/model"
 import { NO_NOTICE } from "@/lib/jobs/notice"
 import type { NoticeAsked, NoticePort } from "@/lib/jobs/runtime"
 import { createJobsRuntime } from "@/lib/jobs/runtime"
-import { openStored, STORAGE_KEY, writeStored } from "@/lib/jobs/stored"
-import { draftVoice, formTakes, SCOUT_OWNER } from "@/lib/jobs/voice-forms"
+import { homeOutbox } from "@/lib/jobs/sent"
+import {
+  EventSchema,
+  openStored,
+  STORAGE_KEY,
+  writeStored,
+} from "@/lib/jobs/stored"
+import {
+  draftVoice,
+  formTakes,
+  pickOwner,
+  SCOUT_OWNER,
+} from "@/lib/jobs/voice-forms"
 
 import { digest, ports, run } from "./fixture"
 
@@ -365,6 +377,330 @@ describe("createJobsRuntime", () => {
         expect(on.file()).toBeNull()
       }
     )
+  })
+
+  describe("a day's untouched picks, with two phones on one home (JFO1, #4395)", () => {
+    type On = {
+      set: (at: string) => void
+      sync: () => void
+      file: () => ReadonlyArray<string> | null
+      fetched: (digests: ReadonlyArray<Digest>) => void
+      archive: (day: string, pick: number) => void
+      names: () => ReadonlyArray<string>
+    }
+    /** Phones whose exchanges share one home's record. */
+    const home = (
+      takes = true
+    ): { phone: (name: string) => On; held: Array<JobEvent> } => {
+      const held: Array<JobEvent> = []
+      const phone = (name: string): On => {
+        let now = new Date("2026-10-19T15:00:00Z")
+        let n = 0
+        let first = true
+        const runtime = createJobsRuntime(
+          ports({
+            now: () => now,
+            dayOf: (when) => when.toISOString().slice(0, 10),
+            newId: () => `${name}${(n += 1)}`,
+          })
+        )
+        const push = (): void => {
+          const going = homeOutbox(runtime.keeping.state())
+          held.push(...going)
+          runtime.keeping.answered(
+            going.map(({ id }) => id),
+            []
+          )
+        }
+        const names: Array<string> = []
+        return {
+          set: (at): void => {
+            now = new Date(at)
+          },
+          sync: (): void => {
+            push()
+            runtime.keeping.merged([...held], first)
+            first = false
+          },
+          file: (): ReadonlyArray<string> | null => {
+            const made = runtime.keeping.outgoing("decisions")
+            if (!isFile(made)) return null
+            // As home answers a name another phone's file has.
+            if (held.some((e) => e.type === "shared" && e.file === made.name)) {
+              runtime.keeping.fileTaken(made.name)
+              return null
+            }
+            expect(runtime.keeping.filed("decisions", made, takes)).toBe(true)
+            names.push(made.name)
+            push()
+            return made.untouched
+          },
+          fetched: (digests): void => runtime.keeping.fetched(digests),
+          archive: (day, pick): void => {
+            const found = runtime
+              .getSnapshot()
+              .state.digests.find((d) => d.day === day)?.picks[pick]
+            if (found === undefined) throw new Error("no such pick")
+            runtime.record({
+              type: "archived",
+              day,
+              pickId: found.id,
+              fingerprint: found.fingerprint,
+            })
+          },
+          names: () => names,
+        }
+      }
+      return { phone, held }
+    }
+    const reading = (day: string, read: ReadonlyArray<string>): Digest => ({
+      ...digest(day),
+      read: [...read],
+    })
+
+    it("are said by one of them where the other's file, made after they came, said others", () => {
+      const { phone } = home()
+      const [a, b] = [phone("a"), phone("b")]
+      for (const on of [a, b]) {
+        on.sync()
+        on.fetched([digest("2026-10-18")])
+      }
+      a.set("2026-10-19T16:00:00Z")
+      a.archive("2026-10-18", 0)
+      a.archive("2026-10-18", 1)
+      a.sync()
+      const said = [a.file()]
+      a.fetched([digest("2026-10-19")])
+      b.set("2026-10-20T15:00:00Z")
+      b.sync()
+      b.archive("2026-10-18", 1)
+      b.sync()
+      said.push(b.file())
+      b.fetched([digest("2026-10-19")])
+      a.set("2026-10-20T15:05:00Z")
+      a.sync()
+      said.push(a.file())
+      for (const at of ["16", "17", "18"]) {
+        for (const on of [b, a]) {
+          on.set(`2026-10-20T${at}:00:00Z`)
+          on.sync()
+          said.push(on.file())
+        }
+      }
+      expect(
+        said.flatMap((days) => days ?? []).filter((day) => day === "2026-10-19")
+      ).toEqual(["2026-10-19"])
+    })
+
+    it("a run missed are said again by one phone, whose file the other then finds", () => {
+      const { phone } = home()
+      const [a, b] = [phone("a"), phone("b")]
+      for (const on of [a, b]) {
+        on.sync()
+        on.fetched([digest("2026-10-18")])
+      }
+      // Each files before it reads the other's: both say it.
+      expect(a.file()).toEqual(["2026-10-18"])
+      const taken = b.file()
+      expect(taken ?? b.file()).toEqual(["2026-10-18"])
+      for (const on of [a, b]) {
+        on.set("2026-10-20T17:00:00Z")
+        on.sync()
+        on.fetched([reading("2026-10-20", [])])
+      }
+      expect(a.file()).toEqual(["2026-10-18"])
+      b.sync()
+      expect(b.file()).toBeNull()
+      a.sync()
+      expect(a.file()).toBeNull()
+    })
+
+    it("a run missed are said again by the phone that said them, not the other", () => {
+      const { phone } = home()
+      const [a, b] = [phone("a"), phone("b")]
+      for (const on of [a, b]) {
+        on.sync()
+        on.fetched([digest("2026-10-18")])
+      }
+      expect(a.file()).toEqual(["2026-10-18"])
+      for (const on of [b, a]) {
+        on.set("2026-10-20T17:00:00Z")
+        on.sync()
+        on.fetched([reading("2026-10-20", [])])
+      }
+      expect(b.file()).toBeNull()
+      expect(a.file()).toEqual(["2026-10-18"])
+    })
+
+    it("aren't said again for a file a run missed where the other phone's may still be read", () => {
+      const { phone } = home()
+      const [a, b] = [phone("a"), phone("b")]
+      for (const on of [a, b]) {
+        on.sync()
+        on.fetched([digest("2026-10-18")])
+      }
+      expect(a.file()).toEqual(["2026-10-18"])
+      b.set("2026-10-20T16:30:00Z")
+      expect(b.file()).toEqual(["2026-10-18"])
+      a.set("2026-10-20T17:00:00Z")
+      a.sync()
+      a.fetched([reading("2026-10-20", [])])
+      expect(a.file()).toBeNull()
+      a.set("2026-10-21T17:00:00Z")
+      a.fetched([reading("2026-10-21", b.names())])
+      expect(a.file()).not.toContain("2026-10-18")
+    })
+
+    it("a run missed are said again though home was read between the other phone's share and its arrival", () => {
+      const { phone, held } = home()
+      const [a, b] = [phone("a"), phone("b")]
+      for (const on of [a, b]) {
+        on.sync()
+        on.fetched([digest("2026-10-18")])
+      }
+      expect(a.file()).toEqual(["2026-10-18"])
+      // Its arrival isn't sent yet: b can't tell it went.
+      const arrived = held.pop()
+      expect(arrived?.type).toBe("arrived")
+      b.sync()
+      expect(b.file() ?? b.file()).toEqual(["2026-10-18"])
+      if (arrived !== undefined) held.push(arrived)
+      b.set("2026-10-20T17:00:00Z")
+      b.sync()
+      b.fetched([reading("2026-10-20", [])])
+      expect(b.file()).toEqual(["2026-10-18"])
+    })
+
+    it("go with the share only where home takes them, none among them, and only a decisions file's", () => {
+      const shares = (takes: boolean): ReadonlyArray<JobEvent> => {
+        const { phone, held } = home(takes)
+        const on = phone("a")
+        on.sync()
+        on.fetched([digest("2026-10-18"), digest("2026-10-17")])
+        on.file()
+        on.archive("2026-10-18", 0)
+        on.file()
+        return held.filter(({ type }) => type === "shared")
+      }
+      expect(shares(true)).toMatchObject([
+        { untouched: ["2026-10-17", "2026-10-18"] },
+        { untouched: [] },
+      ])
+      for (const share of shares(false))
+        expect(share).not.toHaveProperty("untouched")
+      const runtime = createJobsRuntime(ports())
+      runtime.addScout(
+        {
+          url: "https://example.com/1",
+          title: "A job",
+          why: "",
+          postingText: null,
+          track: "adjacent",
+          family: "qa",
+        },
+        []
+      )
+      const file = runtime.keeping.outgoing("scouts")
+      if (!isFile(file)) throw new Error("expected a file")
+      runtime.keeping.filed("scouts", file, true)
+      expect(
+        runtime.keeping.state().log.find(({ type }) => type === "shared")
+      ).not.toHaveProperty("untouched")
+    })
+
+    it("are left out of a share of more days than home keeps", () => {
+      const share = (days: number): JobEvent | undefined => {
+        const runtime = createJobsRuntime(ports({ dayOf: () => "2026-10-19" }))
+        runtime.keeping.fetched([digest("2026-10-18")])
+        const file = runtime.keeping.outgoing("decisions")
+        if (!isFile(file)) throw new Error("expected a file")
+        const untouched = Array.from({ length: days }, (_, i) =>
+          new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10)
+        )
+        runtime.keeping.filed("decisions", { ...file, untouched }, true)
+        return runtime.keeping.state().log.find(({ type }) => type === "shared")
+      }
+      expect(share(UNTOUCHED_MAX)).toHaveProperty("untouched")
+      expect(share(UNTOUCHED_MAX + 1)).not.toHaveProperty("untouched")
+    })
+
+    it.each([
+      ["takes them", true],
+      ["doesn't", false],
+    ])(
+      "go with the share as home, waited for before the file goes, %s",
+      async (_, takes) => {
+        const order: Array<string> = []
+        const runtime = createJobsRuntime(
+          ports({
+            dayOf: () => "2026-10-19",
+            homeTakesUntouched: async (): Promise<boolean> => {
+              order.push("waits")
+              await settle()
+              // Decided while the file waits: it says so.
+              const { picks } = runtime.getSnapshot().state.digests[0]
+              runtime.record({
+                type: "archived",
+                day: "2026-10-18",
+                pickId: picks[0].id,
+                fingerprint: picks[0].fingerprint,
+              })
+              order.push("said")
+              return takes
+            },
+          })
+        )
+        runtime.keeping.fetched([digest("2026-10-18")])
+        let filed = ""
+        const send: HomeCall = (method, path, sent) => {
+          if (method === "PUT") order.push(path.split("-")[0])
+          if (path.startsWith("/jobs/files/")) filed = String(sent)
+          const body =
+            path === "/jobs" ? { events: [] } : { digests: [], runs: [] }
+          return Promise.resolve({ status: 200, body: JSON.stringify(body) })
+        }
+        await exchangeJobs(runtime.keeping, send).catch(() => undefined)
+        expect(order.slice(0, 3)).toEqual([
+          "waits",
+          "said",
+          "/jobs/files/decisions",
+        ])
+        expect(
+          DecisionsSchema.parse(JSON.parse(filed)).picks.map((p) => p.decision)
+        ).toContain("archived")
+        const share = runtime.keeping
+          .state()
+          .log.find(({ type }) => type === "shared")
+        expect(share).toBeDefined()
+        expect(Object.hasOwn(share ?? {}, "untouched")).toBe(takes)
+      }
+    )
+
+    it("are kept with a share read back from home, so a restored phone knows what it said", () => {
+      const share = {
+        id: "s1",
+        at: "2026-10-19T15:00:00.000Z",
+        type: "shared",
+        kind: "decisions",
+        day: "2026-10-19",
+        file: "decisions-2026-10-19.json",
+        through: 0,
+        voice: [],
+        untouched: ["2026-10-17"],
+      }
+      expect(EventSchema.parse(share)).toEqual(share)
+      const { phone, held } = home()
+      held.push(EventSchema.parse(share), {
+        id: "s2",
+        at: "2026-10-19T15:00:00.000Z",
+        type: "arrived",
+        shareId: "s1",
+      })
+      const on = phone("a")
+      on.sync()
+      on.fetched([digest("2026-10-17"), digest("2026-10-18")])
+      expect(on.file()).toEqual(["2026-10-18"])
+    })
   })
 
   it("refuses every change when the storage can't be read", () => {
@@ -793,6 +1129,314 @@ describe("createJobsRuntime", () => {
       ])
     }
   )
+
+  describe("a form given up on (#2443)", () => {
+    const OWNER = pickOwner("2026-10-18", "acme-swe", "debrief")
+    const REFS = ["2026-10-18:acme-swe"]
+    /** A phone with a note said on the 18th, now the 21st, and home's record. */
+    const phone = async (
+      record: ReadonlyArray<object>
+    ): Promise<{
+      p: ReturnType<typeof ports>
+      open: () => Promise<ReturnType<typeof createJobsRuntime>>
+      exchange: (on: ReturnType<typeof createJobsRuntime>) => Promise<unknown>
+      /** Lets `days` go by. */
+      wait: (days: number) => void
+      /** Puts the app away, as it is before Android ends it. */
+      putAway: () => void
+    }> => {
+      let now = new Date("2026-10-18T17:00:00Z")
+      const wait = (days: number): void => {
+        now = new Date(now.getTime() + days * 24 * 60 * 60 * 1000)
+      }
+      const away = new Set<() => void>()
+      const p = ports({
+        now: () => now,
+        onVisibility: (listener) => {
+          away.add(listener)
+          return (): void => void away.delete(listener)
+        },
+      })
+      const putAway = (): void => {
+        for (const listener of away) listener()
+        away.clear()
+      }
+      await p.audio.put("a", new Blob(["a"]), {
+        item: { ...note("a", OWNER), at: now.toISOString() },
+        supersedes: null,
+      })
+      const open = async (): Promise<ReturnType<typeof createJobsRuntime>> => {
+        const runtime = createJobsRuntime(p)
+        runtime.sweep()
+        await settle()
+        return runtime
+      }
+      await open()
+      wait(3)
+      const send: HomeCall = (method, path) =>
+        Promise.resolve(
+          method === "GET" && path === "/jobs"
+            ? { status: 200, body: JSON.stringify({ events: record }) }
+            : { status: 503, body: "" }
+        )
+      return {
+        p,
+        open,
+        exchange: (on) => exchangeJobs(on.keeping, send),
+        wait,
+        putAway,
+      }
+    }
+    const filed = (runtime: ReturnType<typeof createJobsRuntime>): unknown =>
+      runtime.getSnapshot().state.voice.map((each) => each.filed?.ref)
+    const filedAt = (
+      runtime: ReturnType<typeof createJobsRuntime>
+    ): Array<string | undefined> =>
+      runtime.getSnapshot().state.voice.map((each) => each.filed?.at)
+    const SAID = "2026-10-18T17:00:00.000Z"
+    const TYPED = {
+      form: "debrief",
+      minutes: null,
+      friction: null,
+      chips: [],
+      what: "I",
+    } as const
+    const taken = {
+      id: "t1",
+      at: "2026-10-18T18:00:00.000Z",
+      type: "taken",
+      day: "2026-10-18",
+      pickId: "acme-swe",
+      fingerprint: "a|b|c",
+    }
+
+    it("keeps the notes of a form open or used in the last days, and files those of any other once, in every order of using it or another, waiting, closing the app and an exchange", async () => {
+      const STEPS = [
+        "type",
+        "type in another",
+        "open or leave",
+        "reload",
+        "2 days",
+        "exchange",
+      ]
+      const LONG = 4
+      for (let n = 0; n < STEPS.length ** LONG; n += 1) {
+        const order = Array.from(
+          { length: LONG },
+          (_, at) => STEPS[Math.floor(n / STEPS.length ** at) % STEPS.length]
+        )
+        const { open, exchange, wait, putAway } = await phone([])
+        let runtime = await open()
+        let leave: (() => void) | null = null
+        let since = Number.POSITIVE_INFINITY
+        let isFiled = false
+        // Each ends with an exchange, whatever came before it.
+        for (const step of [...order, "exchange"]) {
+          switch (step) {
+            case "type": {
+              runtime.draft(OWNER, TYPED)
+              since = 0
+              break
+            }
+            case "type in another": {
+              runtime.draft(pickOwner("2026-10-18", "other", "fit"), {
+                form: "fit",
+                note: "I",
+              })
+              break
+            }
+            case "open or leave": {
+              if (leave === null) leave = runtime.formOpen(OWNER)
+              else {
+                leave()
+                leave = null
+              }
+              since = 0
+              break
+            }
+            case "reload": {
+              // Killed: the form isn't left, it is gone.
+              putAway()
+              runtime = await open()
+              leave = null
+              break
+            }
+            case "2 days": {
+              wait(2)
+              // On the screen it is in use all the while.
+              if (leave === null) since += 2
+              break
+            }
+            case "exchange": {
+              await exchange(runtime)
+              isFiled ||= leave === null && since >= 3
+              const said = order.join(", ")
+              expect(filed(runtime), said).toEqual(isFiled ? REFS : [undefined])
+              expect(filedAt(runtime), said).toEqual([
+                isFiled ? SAID : undefined,
+              ])
+              break
+            }
+            default: {
+              throw new Error(`no such step: ${String(step)}`)
+            }
+          }
+        }
+      }
+    })
+
+    it("has its notes filed again, just as they were, when it was killed before that was saved, whether or not its record has them", async () => {
+      for (const isLacking of [false, true]) {
+        const { p, open, exchange, wait } = await phone([])
+        const runtime = await open()
+        const saved = p.storage.getItem(STORAGE_KEY) ?? ""
+        await exchange(runtime)
+        expect(filedAt(runtime)).toEqual([SAID])
+        await settle()
+        if (isLacking) {
+          p.storage.removeItem(STORAGE_KEY)
+          const [item] = runtime.getSnapshot().state.voice
+          await p.audio.put("a", new Blob(["a"]), { item, supersedes: null })
+        } else p.storage.setItem(STORAGE_KEY, saved)
+        wait(1)
+        const next = await open()
+        await exchange(next)
+        expect(filed(next)).toEqual(REFS)
+        expect(filedAt(next)).toEqual([SAID])
+      }
+    })
+
+    it("isn't one whose pick home's record says was taken, on a phone whose own was reset or lacks it", async () => {
+      const { p, open, exchange } = await phone([taken])
+      p.storage.setItem(STORAGE_KEY, "{torn")
+      const runtime = await open()
+      expect(filed(runtime)).toEqual([undefined])
+      await exchange(runtime)
+      expect(runtime.getSnapshot().state.log).toHaveLength(1)
+      expect(filed(runtime)).toEqual([undefined])
+      expect(formTakes(runtime.getSnapshot().state, OWNER)).toHaveLength(1)
+    })
+
+    it("isn't known while home holds an event this build can't read", async () => {
+      const { open, exchange } = await phone([
+        { ...taken, type: "from-a-later-build" },
+      ])
+      const later = await open()
+      await exchange(later)
+      expect(filed(later)).toEqual([undefined])
+    })
+
+    it("isn't one typed in by a build that didn't say when, or whose time the phone couldn't keep, once the app opens again", async () => {
+      const { p, open, exchange, wait } = await phone([])
+      const before = await open()
+      before.draft(OWNER, TYPED)
+      p.storage.removeItem(FORM_USE_KEY)
+      wait(9)
+      const runtime = await open()
+      await exchange(runtime)
+      expect(filed(runtime)).toEqual([undefined])
+      wait(3)
+      await exchange(runtime)
+      expect(filed(runtime)).toEqual(REFS)
+    })
+
+    it("goes home though its draft was never cleared and another form is used every day, the app closing each night", async () => {
+      const { open, exchange, wait, putAway } = await phone([])
+      let runtime = await open()
+      runtime.draft(OWNER, TYPED)
+      const went: Array<unknown> = []
+      for (let day = 1; day <= 5; day += 1) {
+        wait(1)
+        putAway()
+        runtime = await open()
+        // Away from home as the other form is used, the app closed since.
+        runtime.draft(pickOwner("2026-10-18", "other", "fit"), {
+          form: "fit",
+          note: String(day),
+        })
+        putAway()
+        runtime = await open()
+        await exchange(runtime)
+        went.push(...filedAt(runtime))
+      }
+      expect(went).toEqual([undefined, undefined, SAID, SAID, SAID])
+    })
+
+    it("is dated by its last day in any open copy, whichever writes last", async () => {
+      const { open, exchange, wait } = await phone([])
+      const [one, other] = [await open(), await open()]
+      one.draft(OWNER, TYPED)
+      wait(2)
+      other.formOpen(OWNER)()
+      one.draft(pickOwner("2026-10-18", "other", "fit"), {
+        form: "fit",
+        note: "I",
+      })
+      wait(1)
+      await exchange(one)
+      expect(filed(one)).toEqual([undefined])
+      const next = await open()
+      await exchange(next)
+      expect(filed(next)).toEqual([undefined])
+    })
+
+    it("keeps one filed, when its record was lost before it was saved, out of a form recorded before the next exchange", async () => {
+      const { p, open } = await phone([])
+      p.storage.removeItem(STORAGE_KEY)
+      await p.audio.put("a", new Blob(["a"]), {
+        item: {
+          ...note("a", OWNER),
+          at: SAID,
+          filed: { ref: REFS[0], at: SAID },
+        },
+        supersedes: null,
+      })
+      const runtime = await open()
+      expect(filed(runtime)).toEqual(REFS)
+      expect(formTakes(runtime.getSnapshot().state, OWNER)).toEqual([])
+    })
+
+    it("isn't one on the screen as its notes were last played or let go, though Android ended the app with no word", async () => {
+      for (const act of ["play", "let go"]) {
+        const { open, exchange, wait } = await phone([])
+        const runtime = await open()
+        runtime.formOpen(OWNER)
+        wait(4)
+        if (act === "play") runtime.voice.play("a")
+        else runtime.voice.letGo("a", "phone")
+        await settle()
+        const next = await open()
+        await exchange(next)
+        expect(filed(next), act).toEqual([undefined])
+      }
+    })
+
+    it("isn't one another open copy of the app was used in", async () => {
+      const { open, exchange } = await phone([])
+      const [one, other] = [await open(), await open()]
+      one.draft(OWNER, TYPED)
+      await exchange(other)
+      expect(filed(other)).toEqual([undefined])
+    })
+
+    it("isn't one a take is under way in, nor known before the shelf is read", async () => {
+      const { p, open, exchange } = await phone([])
+      const recording = await open()
+      recording.voice.tap(OWNER)
+      await exchange(recording)
+      expect(filed(recording)).toEqual([undefined])
+      recording.voice.leave()
+
+      await settle()
+      const early = createJobsRuntime(p)
+      await exchange(early)
+      expect(filed(early)).toEqual([undefined])
+      early.sweep()
+      await settle()
+      await exchange(early)
+      expect(filed(early)).toEqual(REFS)
+    })
+  })
 
   it("KS1: a note its record has no room for keeps nothing else from being stored", async () => {
     const { p, say, room } = filling()

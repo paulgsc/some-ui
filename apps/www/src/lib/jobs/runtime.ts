@@ -7,7 +7,7 @@
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { assertNever } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
-import { parseDigest } from "@some-ui/job-desk"
+import { pacificDay, parseDigest } from "@some-ui/job-desk"
 import {
   SOUNDBITE_MAX_MS,
   SOUNDBITE_MIN_MS,
@@ -38,6 +38,7 @@ import type { FormDraft, FormDrafts } from "./drafts"
 import { draftRecordedBy, readDrafts, withDraft, writeDrafts } from "./drafts"
 import type { Outgoing } from "./files"
 import { decisionsFile, scoutsFile } from "./files"
+import { formUse } from "./form-use"
 import type { JobsRecordPort } from "./home"
 import { deliveryView } from "./journey"
 import type {
@@ -51,7 +52,7 @@ import type {
   ShareKind,
   VoiceNote,
 } from "./model"
-import { EMPTY, step } from "./model"
+import { EMPTY, step, UNTOUCHED_MAX } from "./model"
 import type { NoticeKind } from "./notice"
 import { NOTICE_KINDS } from "./notice"
 import { readOn } from "./standing"
@@ -125,8 +126,12 @@ export type JobsPorts = {
   /** The local calendar day of `at`, `YYYY-MM-DD`. */
   dayOf: (at: Date) => string
   newId: () => string
+  /** Whether home keeps the days a decisions file said, with its share, once it says (#4395). */
+  homeTakesUntouched?: () => Promise<boolean>
   /** The push service, where this build has one. */
   notice?: NoticePort
+  /** Hears the page shown and hidden, at once and on each change. */
+  onVisibility?: ((listener: () => void) => () => void) | undefined
   /** The kit's `audioPlayer` unless a test gives its own. */
   player?: Player | undefined
   /** The phone's one microphone unless a test gives its own. */
@@ -151,6 +156,11 @@ export type JobsRuntime = {
   read: (pick: PickRef) => boolean
   /** Keeps what `owner`'s form holds, or clears it with null. */
   draft: (owner: string, draft: FormDraft | null) => void
+  /**
+   * `owner`'s form is on the screen, its notes to play and let go, until the
+   * function this gives is called: none of them leaves it meanwhile (#2443).
+   */
+  formOpen: (owner: string) => () => void
   /** Adds a scout, with an id of its own and the voice notes it names. */
   addScout: (scout: ScoutDraft, voice: ReadonlyArray<string>) => boolean
   /** Records what happened to an application, dated today. */
@@ -240,6 +250,9 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
   let problem: string | null = null
   const keptDrafts = readDrafts(ports.storage)
   let drafts = keptDrafts.drafts
+  const forms = formUse(ports.storage, ports.now, () => Object.keys(drafts))
+  /** The start has read the shelf, so the notes only it had are listed. */
+  let hasStarted = false
   let picks = 0
   const listeners = new Set<() => void>()
   let notice: NoticeView = {
@@ -296,6 +309,12 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
     },
     JOB_VOICE_OPTIONS
   )
+  // A form left on the screen is in use for as long as the app is: as its
+  // notes play or go, and as the app is shown or put away, the last this
+  // hears before Android may end it.
+  voice.subscribe(forms.seen)
+  // Lifetime: the page's own, as this runtime is made once per page load.
+  ports.onVisibility?.(forms.seen)
 
   const snapshotNow = (): JobsSnapshot => ({
     state,
@@ -457,6 +476,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
     const next = withDraft(drafts, owner, draft)
     if (next === drafts) return
     drafts = next
+    forms.used(owner)
     const kept =
       !readOnly && keptDrafts.writable && writeDrafts(ports.storage, drafts)
     if (draft !== null) {
@@ -548,8 +568,11 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
             // Filed by an event the record was killed before it was saved
             // with, it isn't: its form is recorded again. One from a record
             // moved aside was, though that event isn't in this one's log.
+            // One of a form given up on names no event, and is dated as it
+            // was said: home may hold it so already, so it stays filed.
             const isFiled =
               entry.aside === true ||
+              (filed !== undefined && filed.at === item.at) ||
               state.log.some(({ at }) => at === filed?.at)
             found.set(item.id, isFiled ? entry : { ...entry, item })
           },
@@ -572,6 +595,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
           over.set(item.id, supersedes)
           showSaid({ type: "voice-as-noted", note: item })
         }
+        hasStarted = true
         return true
       })
       .catch((error: unknown) => {
@@ -594,6 +618,24 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         commit({ type: "home-answered", held, refused })
       },
       merged: (events, whole) => commit({ type: "home-record", events, whole }),
+      // Files the notes of forms given up on (#2443), now the log has all home
+      // holds: a record reset, or a pick another phone took, reads as lapsed
+      // before that. Bookkeeping nobody asked for: quiet.
+      // Nor before the shelf is read: it may have a later note of the form's.
+      recordWhole(): void {
+        if (!hasStarted) return
+        const { answers } = voice.getSnapshot()
+        const inUse = new Set(forms.inUse())
+        if (answers !== null) inUse.add(answers)
+        commit(
+          {
+            type: "forms-given-up",
+            today: pacificDay(ports.now()),
+            inUse,
+          },
+          true
+        )
+      },
       fetched(digests, runs): void {
         const action: JobsAction = {
           type: "fetched",
@@ -613,10 +655,12 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         )
       },
       outgoing: (kind) => fileFor(kind, ports.now()),
+      takesUntouched: () =>
+        ports.homeTakesUntouched?.() ?? Promise.resolve(false),
       // Home holds it, so it is shared and has arrived, in one change: a
       // record of one without the other would file it again. Both at one
       // instant (`./journey`).
-      filed(kind, file): boolean {
+      filed(kind, file, saysDays = false): boolean {
         const shared = stamp()
         return commit({
           type: "record-all",
@@ -629,6 +673,11 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
                 file: file.name,
                 through: file.through,
                 voice: [],
+                ...(kind === "decisions" &&
+                file.untouched.length <= UNTOUCHED_MAX &&
+                saysDays
+                  ? { untouched: file.untouched }
+                  : {}),
               },
               stamp: shared,
               since: file.since,
@@ -718,6 +767,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       )
     },
     draft: setDraft,
+    formOpen: forms.open,
     addScout: (scout, voice) =>
       commit({
         type: "record",
