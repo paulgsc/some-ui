@@ -59,9 +59,12 @@ const pairedOn = (t: number): string =>
 const CANT_PAIR =
   "This copy of the app can't keep a pairing, so it can't pair with home. To pair, install the app's latest build."
 
-/** What an unpaired phone has of Korean's shelf that its list doesn't show (C2939). */
+/**
+ * What an unpaired phone's lists don't show: Korean lessons home has (C2939),
+ * and study sessions that left for it (#4363).
+ */
 const LESSONS_WAIT =
-  "Any Korean lesson missing from your shelf shows again once this phone is paired, unless you removed it."
+  "Any Korean lesson missing from your shelf shows again once this phone is paired, unless you removed it. So does any older study session, once it is paired with the same home."
 
 /** Why the phone is not paired, said once (Settings › Home and the sheet). */
 export const UNPAIRED_NOTES: Readonly<Record<UnpairedNote, string>> = {
@@ -111,7 +114,7 @@ export const SIGN_OUT = {
   button: "Sign out of home",
   ask: (host: string): string => `Sign out of home at ${host}?`,
   keeps: [
-    "This phone keeps what you made on it. Korean lessons home already has leave this phone's list, and come back once it pairs with this home again.",
+    "This phone keeps what you made on it. Korean lessons home already has, and older study sessions, leave this phone's lists, and come back once it pairs with this home again.",
     "Home keeps everything already sent to it.",
     "From now on, what you do stays on this phone until it pairs again.",
   ],

@@ -5,6 +5,7 @@
  * notes of a session reach the screens that show them. The link alone is
  * stood in for: a phone paired and in front, and home's answer.
  */
+import { queryClient } from "@/providers/tanstack-query"
 import { withQueryClient } from "@/test-support/query-client"
 import { sessionRecord } from "@/test-support/session-record"
 import { seedStop, stopRecord } from "@/test-support/session-stop"
@@ -23,7 +24,10 @@ import type { Asked } from "@/lib/home-link/while-busy"
 import type { Reflection } from "@/lib/session-reflection"
 import { REFLECTION_LIMIT, reflections } from "@/lib/session-reflection"
 import { cutShortStop, stopsFromHome, storeEffect } from "@/lib/session-stop"
+import { fromHomeAs } from "@/lib/study-sessions/at-home"
+import { sessionsLeftKey } from "@/lib/study-sessions/keys"
 import { RECEIPT_KEY } from "@/lib/tenant/copy-receipt"
+import { sessionsKey } from "@/lib/tenant/queries"
 import { ReflectPanel } from "@/components/reflection/reflect-panel"
 
 const home = vi.hoisted(
@@ -51,7 +55,11 @@ const home = vi.hoisted(
 )
 const shared = vi.hoisted((): { context: string } => ({ context: "{}" }))
 /** The sessions this phone lists. */
-const listed = vi.hoisted((): { ids: Array<string> } => ({ ids: [] }))
+const listed = vi.hoisted((): { ids: Array<string>; left: boolean } => ({
+  ids: [],
+  // Each of them has left the phone for home, which has it as `s1`.
+  left: false,
+}))
 
 vi.mock("@/lib/share-files", () => ({
   atSheet: (_wait: unknown, onSheet: () => void): object => ({ onSheet }),
@@ -70,7 +78,11 @@ vi.mock("@/lib/study-sessions/own", async (actual) => ({
   ...(await actual<object>()),
   ownStudySessions: (): Promise<object> =>
     Promise.resolve({
-      sessions: listed.ids.map((id) => sessionRecord({ id })),
+      sessions: listed.ids.map((id) =>
+        listed.left
+          ? fromHomeAs(sessionRecord({ id }), { homeId: "s1", isLine: true })
+          : sessionRecord({ id })
+      ),
       lacking: 0,
     }),
 }))
@@ -158,6 +170,7 @@ beforeEach(() => {
   home.isHeld = false
   home.isInFront = true
   listed.ids = ["s1"]
+  listed.left = false
   const { stoppedAt: _now, ...stop } = stopRecord(0, {
     sessionId: "s1",
     outcome: "done",
@@ -213,6 +226,19 @@ it("the other phone's answers show pressed on the panel, are added to, and leave
   })
   expect(chip("Right")).toBe("false")
   expect(chip("Keen")).toBe("false")
+})
+
+it("answers given on a session that left this phone go home by home's id for it too, so the other phone shows them (SOL1)", () => {
+  queryClient.setQueryData(sessionsKey, [])
+  const createdAt = "2026-12-01T09:00:00.000Z"
+  queryClient.setQueryData(sessionsLeftKey, [
+    { id: "ours", homeId: "s1", createdAt },
+  ])
+  reflections.answer("ours", "enthusiasm", "keen", null)
+  expect(reflections.getSnapshot().kept).toMatchObject([
+    { sessionId: "ours", sessionCreatedAt: createdAt, homeSessionIds: ["s1"] },
+  ])
+  queryClient.removeQueries({ queryKey: sessionsKey })
 })
 
 describe("the study-context export (SEX1, #4465)", () => {
@@ -411,6 +437,26 @@ describe("the study-context export (SEX1, #4465)", () => {
     reflections.answer("ours", "difficulty", "too-easy", null)
     expect(reflections.answer("ours", "difficulty", null, null)).toBe("kept")
     expect(JSON.stringify(await exported())).not.toContain('"kind":"answers"')
+  })
+
+  it("puts what the other phone noted under a session that left this phone, whose receipt went with it (SOL1)", async () => {
+    listed.ids = ["ours"]
+    listed.left = true
+    home.notes.paths = { sessionId: "s1", ...COUNTS }
+    home.written = [written("w", "s1")]
+    expect(await exported()).toMatchObject({
+      sessions: [
+        {
+          id: "ours",
+          reflections: [{ kind: "answers" }, { text: "w" }],
+          paths: COUNTS,
+        },
+      ],
+      stops: [{ sessionId: "ours", reason: "call" }],
+      reflectionsWithoutSession: [],
+      pathsWithoutSession: [],
+      isShort: false,
+    })
   })
 
   it("has one set of a session it lists by both its ids", async () => {
