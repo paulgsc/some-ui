@@ -72,8 +72,12 @@ export const queryClient = createQueryClient()
 // (`enterAccount`), so no in-flight mutation writes back after this clear.
 onAccountChange(() => queryClient.clear())
 
-// Never undone: the cache is the app's one, for as long as the page lives.
-followWrites(queryClient.getQueryCache(), screenRefreshers)
+// Behind the device build's flag, inline so the web builds fold it away
+// (check:bundle-paths): only the phone writes to home beside its own reads.
+if (import.meta.env.VITE_DEVICE_BACKEND === "true") {
+  // Never undone: the cache is the app's one, for as long as the page lives.
+  followWrites(queryClient.getQueryCache(), screenRefreshers)
+}
 
 export const QueryProvider = ({
   children,
