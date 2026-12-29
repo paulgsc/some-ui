@@ -82,8 +82,10 @@ export type QuickfireStore = {
   readonly letGo: (id: string) => void
   /** Which pick each reason on this phone was said for. */
   readonly said: () => ReadonlyArray<SaidFor>
-  /** Notes it for one reason, beside the newest of the others: as many as the desk keeps reasons. */
-  readonly tie: (said: SaidFor) => void
+  /** A reason is started for `pick`, or for none; the last one begun is remembered. */
+  readonly begin: (pick: Omit<SaidFor, "take"> | null) => void
+  /** Notes `take` as the reason begun, beside the newest of the others: as many as the desk keeps reasons. */
+  readonly tie: (take: string) => void
   /** Called after each change here. */
   readonly subscribe: (listener: () => void) => () => void
   /** Moves with each pick made or moved: what the lane sends. */
@@ -93,17 +95,8 @@ export type QuickfireStore = {
 export function quickfireStore(storage: KeyedStorage | null): QuickfireStore {
   const listeners = createListeners()
   let made = 0
-  // The names picks went by before they were given new moments, by name and
-  // letter: a reason under way was started for one, and is tied by it after.
-  const renamed = new Map<string, string>()
-  const nameNow = ({ pick, choice }: Omit<SaidFor, "take">): string => {
-    let name = pick
-    for (;;) {
-      const next = renamed.get(`${name} ${choice}`)
-      if (next === undefined) return name
-      name = next
-    }
-  }
+  // The pick the reason under way is for, moved with it as the notes are.
+  let begun: Omit<SaidFor, "take"> | null = null
   const sets = (): ReadonlyArray<QuickfireSet> =>
     openKept(storage, SETS_KEY, readSets, []).value
   const picks = (): ReadonlyArray<QuickfirePick> =>
@@ -140,23 +133,24 @@ export function quickfireStore(storage: KeyedStorage | null): QuickfireStore {
     },
     moveTo: (moments): void => {
       if (moments.size === 0) return
-      const names: Array<Record<"from" | "to" | "choice", string>> = []
+      // By name and letter: home may have another pick by the same name.
+      const names = new Map<string, string>()
       const moved = picks().map((pick) => {
         const at = moments.get(pickId(pick))
         if (at === undefined) return pick
         const next = { ...pick, at }
-        const { choice } = pick
-        names.push({ from: pickId(pick), to: pickId(next), choice })
+        names.set(`${pickId(pick)} ${pick.choice}`, pickId(next))
         return next
       })
       if (!writeKept(storage, PICKS_KEY, moved, readPicks)) return
-      for (const { from, to, choice } of names) {
-        // What it goes by now leads nowhere else, so no name leads to itself.
-        renamed.delete(`${to} ${choice}`)
-        renamed.set(`${from} ${choice}`, to)
-      }
-      const notes = said().map((each) => ({ ...each, pick: nameNow(each) }))
-      writeKept(storage, SAID_KEY, notes, readSaid)
+      const follow = <Note extends Omit<SaidFor, "take">>(
+        note: Note
+      ): Note => ({
+        ...note,
+        pick: names.get(`${note.pick} ${note.choice}`) ?? note.pick,
+      })
+      if (begun !== null) begun = follow(begun)
+      writeKept(storage, SAID_KEY, said().map(follow), readSaid)
       made += 1
       told(true)
     },
@@ -167,10 +161,13 @@ export function quickfireStore(storage: KeyedStorage | null): QuickfireStore {
         told(writeKept(storage, PICKS_KEY, left, readPicks))
     },
     said,
-    tie: (each): void => {
-      const kept = [...said(), { ...each, pick: nameNow(each) }].slice(
-        -QUICKFIRE_TAKES_MAX
-      )
+    begin: (pick): void => {
+      begun = pick
+    },
+    tie: (take): void => {
+      if (begun === null) return
+      const kept = [...said(), { take, ...begun }].slice(-QUICKFIRE_TAKES_MAX)
+      begun = null
       told(writeKept(storage, SAID_KEY, kept, readSaid))
     },
     subscribe: listeners.add,

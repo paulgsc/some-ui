@@ -17,6 +17,7 @@ import { askHeard } from "@/lib/home-link/heard"
 import type { Pairing } from "@/lib/home-link/model"
 import { hearReason, quickfireCopy } from "@/lib/home-link/quickfire-copy"
 import { exchangeSets, pickPath, sendPicks } from "@/lib/quickfire/home"
+import { broughtBack } from "@/lib/quickfire/moments"
 import type { WithReasons } from "@/lib/quickfire/reasons"
 import { withReasons } from "@/lib/quickfire/reasons"
 import type { Quickfire } from "@/lib/quickfire/runtime"
@@ -406,6 +407,17 @@ describe("a pick", () => {
     }
   )
 
+  it("brought back stays after the one before it, which hasn't gone yet", () => {
+    const of = (choice: string, seconds: number): QuickfirePick => {
+      const at = new Date(NOW + seconds * 1000).toISOString()
+      return { set: SET, card: "q1", choice, at }
+    }
+    const [a, b] = [of("A", 100), of("B", 400)]
+    expect([...broughtBack([a, b], [], b, NOW)]).toEqual([
+      [pickId(b), new Date(NOW + 100_001).toISOString()],
+    ])
+  })
+
   it("that home has though its answer was lost is sent as it was, and a newer one stands", async () => {
     const home = homeWith(TYPESCRIPT)
     const phone = phoneOn(home)
@@ -484,6 +496,28 @@ describe("a pick", () => {
     expect(phone.picked()).toBe("A")
     phone.quickfire.copy(SET, "q1", take)
     expect(phone.copied.at(-1)).toContain(WORDS)
+  })
+
+  it("keeps its reason when picks a millisecond apart are moved twice as it is said", async () => {
+    const home = homeWith(TYPESCRIPT)
+    const phone = phoneOn(home)
+    await phone.run()
+    for (const choice of ["A", "B", "A"])
+      phone.quickfire.pick(SET, "q1", choice)
+    const theirs = (ms: number): void => {
+      const at = new Date(NOW + ms).toISOString()
+      home.picks.push({ set: SET, card: "q1", choice: "D", at })
+    }
+    const take = await sayOn(phone, async () => {
+      theirs(0)
+      await phone.run()
+      theirs(1)
+      await phone.run()
+    })
+    const last = phone.store.picks().at(-1)
+    expect(last?.at).toBe(new Date(NOW + 4).toISOString())
+    const note = phone.store.said().find((each) => each.take === take)
+    expect(last && pickId(last)).toBe(note?.pick)
   })
 
   it("stays when the pairing ended under the run (LOA1)", async () => {

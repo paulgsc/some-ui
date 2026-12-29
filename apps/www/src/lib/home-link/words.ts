@@ -670,7 +670,6 @@ export type LaneView = {
   notes: Array<string>
 }
 
-/** How many of `row` are on home, as far as `facts` can say. */
 /** What a row says when `held` is a part of what home has (`isPart`). */
 function partOnHome(
   { pairing }: LaneFacts,
@@ -682,6 +681,7 @@ function partOnHome(
     : { value: "New ones stay here", on: "phone" }
 }
 
+/** How many of `row` are on home, as far as `facts` can say. */
 function onHome(row: Row, facts: LaneFacts): Pick<LaneRow, "value" | "on"> {
   // Before any count: which of them home holds is kept under the pairing.
   if (facts.pairing === "reading") return { value: "Checking", on: "unread" }

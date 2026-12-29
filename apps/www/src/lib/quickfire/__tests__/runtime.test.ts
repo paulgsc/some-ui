@@ -165,7 +165,8 @@ describe("Quickfire's copy", () => {
     const words = "It checks and keeps."
     const said = pickOn(quickfire.getSnapshot().picks, `${SET}:q2`)
     if (said === null) throw new Error("nothing is picked")
-    store.tie({ take: "t1", ...said })
+    store.begin(said)
+    store.tie("t1")
     quickfire.refresh()
     // Not heard yet: the copy goes without it.
     quickfire.copy(SET, "q2", "t1")

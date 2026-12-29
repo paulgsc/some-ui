@@ -42,28 +42,28 @@ export type WithReasons<Port extends Desk> = Port & {
 
 export function withReasons<Port extends Desk>(
   port: Port,
-  store: Pick<QuickfireStore, "tie">,
+  store: Pick<QuickfireStore, "begin" | "tie">,
   now: () => number
 ): WithReasons<Port> {
   const listed = new Set(port.getSnapshot().takes.map(({ id }) => id))
-  let started: { line: string; pick: PickOnCard | null; at: number } | null =
-    null
+  let started: { line: string; at: number } | null = null
   port.subscribe(() => {
     for (const { id, answers, recordedAt } of port.getSnapshot().takes) {
       if (listed.has(id)) continue
       listed.add(id)
       if (started?.line !== answers) continue
       if (Date.parse(recordedAt) < started.at) continue
-      const { pick } = started
       started = null
-      if (pick !== null) store.tie({ take: id, ...pick })
+      store.tie(id)
     }
   })
   return {
     ...port,
     say: (line, supersedes, pick): void => {
-      if (port.pattern.getSnapshot().answers === null)
-        started = { line, pick, at: now() }
+      if (port.pattern.getSnapshot().answers === null) {
+        started = { line, at: now() }
+        store.begin(pick)
+      }
       port.pattern.tap(line, supersedes)
     },
   }
