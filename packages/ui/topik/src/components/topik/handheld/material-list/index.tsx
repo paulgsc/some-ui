@@ -125,6 +125,8 @@ type MaterialListProps = {
    * the routine", at the top. Absent where the host reaches no home.
    */
   fromRoutine?: ReadonlyArray<LessonItem>
+  /** How many home named, those this phone couldn't read among them. */
+  routineNamed?: number
   /** What came of the last one opened. */
   routineNote?: StorageNote | null
   /** A scene opens on the set `setId`; a drama plays. */
@@ -681,6 +683,7 @@ export const MaterialList = ({
   setFileHint,
   setNote,
   fromRoutine = [],
+  routineNamed = fromRoutine.length,
   routineNote = null,
   onOpenRoutine,
   routineStatus,
@@ -761,7 +764,7 @@ export const MaterialList = ({
       {onOpenRoutine && routineShown.length > 0 && (
         <FromRoutine
           items={routineShown}
-          isCut={fromRoutine.length >= HOME_NAMES_NEWEST}
+          isCut={routineNamed >= HOME_NAMES_NEWEST}
           note={routineNote}
           onOpen={onOpenRoutine}
           visit={visit}
