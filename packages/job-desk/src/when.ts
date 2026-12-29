@@ -37,7 +37,7 @@ export const WhenReadSchema = z.union([DayAlone.strip(), Timed.strip()])
 
 export type When = z.infer<typeof WhenSchema>
 
-/** Whether `zone` is one this machine's calendar knows, in the case it knows it by. */
+/** Whether `zone` is one this machine's calendar knows, in the case it knows it by, where it calls it by the same name. */
 function isZone(zone: string): boolean {
   try {
     const { timeZone } = new Intl.DateTimeFormat("en", {
@@ -74,8 +74,8 @@ function clockIn(zone: string, instant: number): number {
 /**
  * The day in America/Los_Angeles, where I am, that `when` starts on: worked
  * out only when it has both a time and a zone, else the day it names. A time
- * its clock reads twice, or skips, as clocks change is the earlier of the two
- * instants it could be.
+ * its clock reads twice, or skips, as clocks change falls on the day of the
+ * earlier of the two instants it could be.
  */
 export function ownDay({ day, time, zone }: When): string {
   if (time === null || zone === null || !isZone(zone)) return day

@@ -86,6 +86,9 @@ describe("some-ui.job-booking/1, what mail says of an appointment (#4550)", () =
       expect(standingBooking(these)).toEqual(stands)
       expect(standingBooking([...these].reverse())).toEqual(stands)
     }
+    // A fraction still counts, as an instant.
+    const finer = at("b-18f0a", "2026-12-30T10:00:00.5Z")
+    expect(standingBooking([finer, at("b-18f0b", late)])).toEqual(finer)
     expect(standingBooking([])).toBeNull()
   })
 

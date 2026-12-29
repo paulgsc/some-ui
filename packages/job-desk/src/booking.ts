@@ -34,8 +34,8 @@ const AppointmentSchema = z.strictObject({
 /**
  * The same as the phone reads it from home's record: a key a newer home adds
  * is passed over. A fact this build can't read makes the whole event one it
- * can't, which home's record says it lacks until a build that reads it does:
- * half of one kept would stay half for good, since the log takes an id once.
+ * passes over too, read again at every exchange until a build can: half of
+ * one kept would stay half for good, since the log takes an id once.
  */
 export const AppointmentReadSchema = z.object({
   ...AppointmentSchema.shape,

@@ -148,6 +148,12 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
       ["12/2026", "by 10/12/2026"],
       ["by 2026-12", "by 2026-12-30"],
       ["pay 3", "pay 3–5 days"],
+      ["5 days", "pay 3–5 days"],
+      ["pay 3", "pay 3—5 days"],
+      ["pay 3", "pay 3−5 days"],
+      ["500 a day", "pay 1’500 a day"],
+      ["You can", "You canʼt use AI."],
+      ["t use AI", "You can`t use AI."],
       ["You can", "You can‘t use AI."],
       ["t use AI", "You can´t use AI."],
       ["cafe", "cafe\u0301"],
@@ -317,12 +323,20 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
     for (const zone of [
       "UTC",
       "Asia/Kolkata",
+      "Etc/GMT+8",
       "America/Port-au-Prince",
       "America/Argentina/Buenos_Aires",
     ]) {
       expect([zone, findings(zoned(zone))]).toEqual([zone, []])
     }
-    for (const zone of ["BST", "CST", "IST", "Pacific", "europe/london"]) {
+    for (const zone of [
+      "BST",
+      "CST",
+      "IST",
+      "Pacific",
+      "europe/london",
+      "America/los_Angeles",
+    ]) {
       expect([zone, read(zoned(zone)).ok]).toEqual([zone, false])
     }
     expect(findings(zoned("America/New_york"))).toEqual([
@@ -331,6 +345,7 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
   })
 
   it("takes a link only in the form every reader takes alike", () => {
+    expect(read(worksheetWith({ page: "https://a.example/~me" })).ok).toBe(true)
     for (const link of [
       "https:///a.example/x",
       "HTTPS://a.example/x",
@@ -408,6 +423,7 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
       })
     expect(findings(reply(`\t${"a".repeat(255)}`))).toHaveLength(1)
     expect(findings(reply("x\ndata:text/csv,x"))).toEqual([])
+    expect(findings(reply(`${"a".repeat(255)}\\n/uc`))).toHaveLength(1)
     expect(
       findings(worksheetWith({ ai: "allowed", excerpt: null }))
     ).toHaveLength(1)

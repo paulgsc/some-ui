@@ -39,8 +39,8 @@ function isInside(text: string, at: number): boolean {
     (/[\p{L}\p{N}\p{M}]$/u.test(before) &&
       /^(?:['’‘ʼ´`]?[\p{L}\p{N}]|\p{M})/u.test(after)) ||
     (/[\p{L}\p{N}]['’‘ʼ´`]$/u.test(before) && /^\p{L}/u.test(after)) ||
-    (/\d[.,:/–-]$/.test(before) && /^\d/.test(after)) ||
-    (/\d$/.test(before) && /^[.,:/–-]\d/.test(after))
+    (/\d[.,:/’\p{Pd}−]$/u.test(before) && /^\d/.test(after)) ||
+    (/\d$/.test(before) && /^[.,:/’\p{Pd}−]\d/u.test(after))
   )
 }
 
@@ -79,7 +79,7 @@ const LONG_RUN = /[A-Za-z0-9+/=_-]{256,}/
 export function mailboxFindings(file: unknown, at = ""): ReadonlyArray<string> {
   if (typeof file === "string") {
     const sent = JSON.stringify(file)
-    const flat = sent.replace(/\\[nr]/g, "")
+    const flat = sent.replace(/\\[nr]/g, "").replaceAll("\\/", "/")
     return LINK_OR_DATA.test(sent) || LONG_RUN.test(flat)
       ? [
           `The mailbox refuses a Drive link or so long a code, at ${at}: leave it out.`,
