@@ -361,8 +361,8 @@ export const stopsFromHome = {
 }
 const NONE_HELD: ReadonlyArray<unknown> = []
 
-/** The last stop another phone sent home of the session home or that phone names `sessionId`. */
-const latestAtHome = (sessionId: string): Stop | null =>
+/** The stops another phone sent home of the session home or that phone names `sessionId`, the last first. */
+const allAtHome = (sessionId: string): ReadonlyArray<Stop> =>
   stopsFromHome
     .held()
     .filter(isStop)
@@ -371,11 +371,7 @@ const latestAtHome = (sessionId: string): Stop | null =>
         stop.sessionId === sessionId ||
         stop.homeSessionIds?.includes(sessionId) === true
     )
-    .reduce<Stop | null>(
-      (last, stop) =>
-        last === null || stop.stoppedAt > last.stoppedAt ? stop : last,
-      null
-    )
+    .sort((a, b) => b.stoppedAt.localeCompare(a.stoppedAt))
 
 /** Whether this device kept `stop`: its own dialog says when it didn't. */
 export const isStopKept = (stop: Stop): boolean => store.read().some(same(stop))
@@ -426,27 +422,33 @@ export function msSinceStop(stop: Stop, now: Date): number {
 /**
  * Ended at its stop, not at its end: what the wrap and Home call cut short.
  * Measured against the plan at the stop, which includes any "+5 min". This
- * phone's own, or another's where that phone stopped it later (NRB1).
+ * phone's own last, where the session ended there, or the other phone's that
+ * it did end at (NRB1), whatever either stopped it at since.
  */
 export function cutShortStop(
   session: Pick<SessionRecord, "id" | "finalElapsedMs">
 ): Stop | null {
   const own = latestStop(session.id)
-  const theirs = latestAtHome(session.id)
-  // The same stop, sent home and read back, is this phone's own.
-  const stop =
-    own !== null && (theirs === null || theirs.stoppedAt <= own.stoppedAt)
-      ? own
-      : theirs
-  if (stop?.outcome !== "done" && stop?.outcome !== "lapsed") return null
-  if (finishedNaturally(stop.elapsedMs, stop.plannedMs)) return null
-  // `closedPatch` ends the session where it stopped. Ended elsewhere, it
-  // finished another time: set back and played again, or this was a replay's.
+  const theirs = allAtHome(session.id)
   const { finalElapsedMs } = session
-  return finalElapsedMs === undefined ||
-    Math.abs(finalElapsedMs - stop.elapsedMs) < 1_000
-    ? stop
-    : null
+  const isEnd = (stop: Stop): boolean =>
+    (stop.outcome === "done" || stop.outcome === "lapsed") &&
+    !finishedNaturally(stop.elapsedMs, stop.plannedMs) &&
+    // `closedPatch` ends the session where it stopped. Ended elsewhere, it
+    // finished another time: set back and played again, or this was a replay's.
+    (finalElapsedMs === undefined ||
+      Math.abs(finalElapsedMs - stop.elapsedMs) < 1_000)
+  // Nothing says where it ended: only the last stop of all can say it did.
+  // The same one, sent home and read back, is this phone's own.
+  if (finalElapsedMs === undefined) {
+    const last = theirs.at(0)
+    const isTheirs =
+      last !== undefined && (own === null || last.stoppedAt > own.stoppedAt)
+    const end = isTheirs ? last : own
+    return end !== null && isEnd(end) ? end : null
+  }
+  // This phone's own first, whatever the other's clock says of theirs.
+  return own !== null && isEnd(own) ? own : (theirs.find(isEnd) ?? null)
 }
 
 /**

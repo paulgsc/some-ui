@@ -10,8 +10,9 @@
 import { sessionRecord } from "@/test-support/session-record"
 import { seedStop, stopRecord } from "@/test-support/session-stop"
 import { inMemoryStorage } from "@some-ui/core-utils"
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { fillStorage } from "@/lib/held-list/__tests__/storage-quota"
 import type { HomeCopy } from "@/lib/home-link/home-copy"
 import type { Pairing } from "@/lib/home-link/model"
 import { readSent, rememberSent } from "@/lib/home-link/sent"
@@ -188,6 +189,21 @@ describe("a stop on the other phone", () => {
     await copy.refresh()
     expect(cut("s1")?.reason).toBe("call")
     expect(cut("s2")?.reason).toBe("move")
+  })
+
+  it("never hides this phone's own the session ended at, though it was played again there and stopped later", async () => {
+    seedStop(stopped("s1", 0, { reason: "move" }))
+    for (const outcome of ["resumed", "done"] as const) {
+      const over = { outcome, elapsedMs: 300_000, reason: "call" } as const
+      sendStop(stopped("s1", 9, over))
+      await copy.refresh()
+      expect(cut("s1")?.reason, outcome).toBe("move")
+    }
+    // Nor theirs, stopped again there since.
+    sendStop(stopped("s2", 0, { reason: "focus" }))
+    sendStop(stopped("s2", 9, { outcome: "resumed", elapsedMs: 300_000 }))
+    await copy.refresh()
+    expect(cut("s2")?.reason).toBe("focus")
   })
 
   it("shows still once this phone's own of it has left for home (SS3)", async () => {
@@ -695,6 +711,41 @@ describe("a session's answers", () => {
       await copy.refresh()
       expect(shown(ours), through).toBeUndefined()
       expect(shown(theirs), through).toBeUndefined()
+    }
+  })
+
+  it("taken back on a full phone, are noted for home or stay, however much room there is", async () => {
+    for (let spare = 0; spare <= 400; spare += 20) {
+      localStorage.clear()
+      home = homeOf()
+      storage = inMemoryStorage()
+      start()
+      // This phone's own names nothing; the other's names the session.
+      answer("worthwhile", "yes", 1)
+      sendAnswers(
+        "s1",
+        0,
+        { worthwhile: "no" },
+        {
+          id: "theirs",
+          sessionCreatedAt: minute(0),
+          homeSessionIds: ["a-long-id-home-has-for-this-session"],
+        }
+      )
+      await copy.refresh()
+      fillStorage(spare)
+      const said = reflections.answer(
+        "s1",
+        "worthwhile",
+        null,
+        null,
+        new Date(minute(2))
+      )
+      vi.restoreAllMocks()
+      const { given, owed } = reflections.answerSets()
+      const at = `${String(spare)}: ${said}`
+      expect(given.length + owed.length, at).toBe(1)
+      expect(owed.length, at).toBe(said === "kept" ? 1 : 0)
     }
   })
 

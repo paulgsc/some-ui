@@ -53,7 +53,9 @@
  *   the copy has let go of the note that names a session's two ids, its answers
  *   show by each id apart; and of two sets an earlier build left under the two,
  *   the older shows again once the later is let go. A stop's reason is picked on
- *   the phone that was stopped (C3014). Past the copy's bytes
+ *   the phone that was stopped (C3014). The stop shown is one the session ended
+ *   at: this phone's own before another's, and where the session doesn't say
+ *   where it ended, the last of all by the phones' clocks. Past the copy's bytes
  *   (`COPIES.sessionNotes`) the notes written first aren't shown. Answers let go
  *   here by a build before this one show again, and so do those let go on a
  *   phone too full to remember it. A home put back that has the last note read
