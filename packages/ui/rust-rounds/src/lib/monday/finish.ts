@@ -242,7 +242,7 @@ export type Finished =
       readonly files: ReadonlyArray<BriefFile>
       /** The week's readings to publish (RR40), or null when it points at none. */
       readonly readings: ReadingsFile | null
-      /** The readings the week goes without, their sources out of reach. */
+      /** The readings the week goes without, their pages out of reach or past reading. */
       readonly leftOut: ReadonlyArray<string>
     }
   | { readonly ok: false; readonly problems: ReadonlyArray<string> }

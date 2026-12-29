@@ -52,7 +52,7 @@ week's essay does. The routine writes a card whole, and `offer` (`key.ts`) split
   (`@some-ui/video-render/decay`) of what was picked, and the rest new
   (C3033). QP1: `finish` runs each program itself (`@some-ui/program-proof`)
   and finds each quote on its page, and refuses a card whose proof doesn't
-  hold (C3034). Its essay half writes the closed week's essay (`essay.ts`).
+  hold (C3034). QP2: a proof that can't be made costs its own set and no other. Its essay half writes the closed week's essay (`essay.ts`).
 
 A card's level says how commonly its fact is met: `everyday`, `sometimes` or
 `seldom` (C3026). `sample.json` holds eight proved cards, two a subject, keys
