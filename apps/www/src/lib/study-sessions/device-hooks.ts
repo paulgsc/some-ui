@@ -9,6 +9,7 @@ import type { HomeRead } from "@some-ui/core-utils"
 import { localStorageOrNull } from "@some-ui/core-utils"
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
 
+import type { LeftSession } from "@/lib/device-backend/sessions-left"
 import { usePairing } from "@/lib/home-link"
 import { whileWatched } from "@/lib/home-link/moved"
 import type { SessionRecord } from "@/lib/tenant"
@@ -25,7 +26,12 @@ import {
 } from "./home"
 import { leftKey, ownKey, sessionsLeftKey } from "./keys"
 import { sessionsLeft } from "./left"
-import { instant, sessionsLetGo, sessionsLetGoMoved } from "./let-go"
+import {
+  instant,
+  letGoSince,
+  sessionsLetGo,
+  sessionsLetGoMoved,
+} from "./let-go"
 import { bodyOf, readStudySession } from "./older"
 
 const NONE: ReadonlyArray<SessionRecord> = []
@@ -123,7 +129,7 @@ export function useSessionAtHome(id: string): SessionAtHome | null {
   // and one that left opens under the id this phone gave it.
   const known = useWithHome(own ?? NONE)
   const { sessions, missing, past } = known
-  const { isLoading } = useQuery(leftQuery)
+  const { data: left, isLoading } = useQuery(leftQuery)
   const session = sessions.find((each) => each.id === id)
   const listed = session === undefined ? null : atHomeAs(session)
   // One that left and the list hasn't now is asked for by itself.
@@ -168,7 +174,7 @@ export function useSessionAtHome(id: string): SessionAtHome | null {
         if (data?.kind === "older" && !isFetching) return null
       }
       if (data?.kind === "read") {
-        if (away === undefined && !mayShow(data.value)) return null
+        if (away === undefined && !mayShow(data.value, left ?? [])) return null
         if (away === undefined || ownKey(data.value) === leftKey(away))
           return {
             kind: "whole",
@@ -214,6 +220,7 @@ export function useSessionAtHome(id: string): SessionAtHome | null {
     homeId,
     known,
     away,
+    left,
     mayBePast,
     isReading,
     isLoading,
@@ -241,12 +248,16 @@ const lastHomeId = (id: string): string => {
  * (C2840), not let go here, and made before every one the list has room for,
  * since one made after them is missing for being deleted there.
  */
-const mayShow = (session: SessionRecord): boolean =>
+const mayShow = (
+  session: SessionRecord,
+  left: ReadonlyArray<LeftSession>
+): boolean =>
   session.status === "completed" &&
   homeSessionsCopy().held.every(
     (each) =>
       Number(instant(session.createdAt)) <= Number(instant(each.createdAt))
   ) &&
+  !letGoSince(left).has(instant(session.createdAt)) &&
   !sessionsLetGo(localStorageOrNull()).made.includes(instant(session.createdAt))
 
 /** Asks home for its sessions as the screen opens, as the app comes back to the front, and when home tells of another phone's write of one. */

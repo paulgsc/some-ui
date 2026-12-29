@@ -6,7 +6,11 @@ import { beforeEach, describe, expect, it } from "vitest"
 
 import { atHomeAs } from "@/lib/study-sessions/at-home"
 import { KEPT_HERE } from "@/lib/study-sessions/leave"
-import { noteLetGo, oneRemoval } from "@/lib/study-sessions/let-go"
+import {
+  noteLetGo,
+  oneRemoval,
+  SESSIONS_LET_GO_KEY,
+} from "@/lib/study-sessions/let-go"
 import { RECEIPT_KEY } from "@/lib/tenant/copy-receipt"
 
 import type { Home } from "./leaving-phone"
@@ -275,6 +279,17 @@ describe("SOL1: older sessions leave once home holds them", () => {
 })
 
 describe("what is remembered of those that left", () => {
+  it("gives one let go no room in the copy of home's, though only the database says so", async () => {
+    await phone.read()
+    const kept = phone.view().sessions.length
+    expect(phone.letGo("s0")).toBe(true)
+    phone.storage.removeItem(SESSIONS_LET_GO_KEY)
+    await phone.read()
+    expect(phone.held()).not.toContain("s0")
+    expect(phone.held()).toContain("s1")
+    expect(phone.view().sessions).toHaveLength(kept - 1)
+  })
+
   it("waits for a let go by hand under way, and forgets none of its note", async () => {
     const [mine] = phone.own
     let end: () => void = () => undefined

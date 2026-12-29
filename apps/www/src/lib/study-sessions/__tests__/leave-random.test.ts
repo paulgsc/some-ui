@@ -334,10 +334,13 @@ class World {
 
 const RUNS = Number(process.env.LEAVE_RUNS ?? 60)
 const SEED = Number(process.env.LEAVE_SEED ?? 1)
+/** One where home comes to hold two copies of a session that differ, which few orders reach. */
+const TWO_COPIES = 450
 
 it("SOL1: loses no session and hides none, in random orders over two phones and two homes", async () => {
   let left = 0
-  for (let seed = SEED; seed < SEED + RUNS; seed += 1) {
+  const seeds = Array.from({ length: RUNS }, (_, i) => SEED + i)
+  for (const seed of SEED === 1 ? [...seeds, TWO_COPIES] : seeds) {
     const next = unitIntervalsBySeed(seed)
     const homes = [await openHome(), await openHome()] as const
     for (const { ties } of homes) ties.isFirstLast = next() < 0.5

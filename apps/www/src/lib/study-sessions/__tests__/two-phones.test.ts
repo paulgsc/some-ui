@@ -144,6 +144,7 @@ function phone(
   const sent = (): ReturnType<typeof readSent> => readSent(storage, pairingId())
   let gate: { asked: () => void; open: Promise<void> } | null = null
   const copy = sessionsCopy({
+    left: () => Promise.resolve([]),
     key: `${name}:copy`,
     storage: () => storage,
     own: () => Promise.resolve([...own]),

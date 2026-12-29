@@ -125,6 +125,7 @@ import { sessionsLeft } from "./left"
 import type { SessionsLetGo } from "./let-go"
 import {
   fillLetGo,
+  letGoSince,
   instant,
   NONE_LET_GO,
   sentMade,
@@ -205,27 +206,32 @@ export const sessionsCopy = (
   > & {
     /** This phone's own sessions, as they are now. */
     readonly own: () => Promise<ReadonlyArray<SessionRecord>>
+    /** Those that left it, as they are now. */
+    readonly left: () => Promise<ReadonlyArray<LeftSession>>
   }
 ): HomeDocs => {
   // Read once for each time it moves: an answer asks it of every session.
   let gone: { at: number; made: ReadonlySet<string> } | null = null
+  let marked: ReadonlySet<string> = new Set()
   const wasLetGo = (record: Held): boolean => {
     const at = sessionsLetGoMoved.getSnapshot()
     if (gone?.at !== at)
       gone = { at, made: new Set(sessionsLetGo(ports.storage()).made) }
-    return gone.made.has(instant(record.createdAt))
+    const made = instant(record.createdAt)
+    return gone.made.has(made) || marked.has(made)
   }
   // When each of its own was made, as an answer comes. One here still, though
   // noted as let go (the app closed before its row went), is no let go: another
   // phone's finish of it shows. Null where they can't be read: none is left out.
   let here: ReadonlySet<string> | null = null
-  const { own, heard, ...rest } = ports
+  const { own, left, heard, ...rest } = ports
   return homeDocs<"all">({
     ...rest,
     heard: async (answer, under, before): Promise<void> => {
       await heard?.(answer, under, before)
       try {
         here = new Set((await own()).map((s) => instant(s.createdAt)))
+        marked = letGoSince(await left())
       } catch {
         // Ignored: the screen's own read of the same store says it failed.
         here = null
@@ -311,10 +317,7 @@ export function studySessions(
     )
   )
   const ownMade = new Set(own.map((session) => instant(session.createdAt)))
-  const gone = new Set([
-    ...letGo.made,
-    ...departed.flatMap((one) => (one.letGo ? [instant(one.createdAt)] : [])),
-  ])
+  const gone = new Set([...letGo.made, ...letGoSince(departed)])
   const known = sent === "unread" ? null : sent
   const guessed =
     letGo.whole || known === null ? new Set<string>() : sentMade(known)
@@ -397,6 +400,7 @@ async function rememberLetGo(): Promise<void> {
 const copy = sessionsCopy({
   ...phoneCopy("studySessions"),
   own: () => sessionsRepository.list(),
+  left: sessionsLeft.every,
   ask: askStudySessions,
   heard: async (answer, under): Promise<void> => {
     await offerAgain(answer, under, {

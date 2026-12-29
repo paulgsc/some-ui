@@ -465,7 +465,7 @@ export const HOME_KINDS = {
           "apps/www/src/lib/study-sessions/__tests__/leave-random.test.ts",
         ],
         beside:
-          "Its own newest twenty finished, whole, though home holds them (C2940): `KEPT_HERE` in `lib/study-sessions/leave`.",
+          "Its own newest twenty finished, whole, though home holds them (C2940): `KEPT_HERE` in `lib/study-sessions/leave`, whose SOL1 says which others wait: today's, one home has had for less than a day, one in use, one home has two differing copies of.",
       },
       cache: "studySessions",
     },

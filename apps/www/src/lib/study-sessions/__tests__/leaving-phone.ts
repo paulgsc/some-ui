@@ -214,6 +214,7 @@ export class TestPhone {
   start(): HomeDocs {
     this.writes = Infinity
     this.copy = sessionsCopy({
+      left: () => Promise.resolve([...this.left]),
       key: "copy",
       storage: () => this.storage,
       own: () => Promise.resolve([...this.own]),
@@ -325,6 +326,11 @@ export class TestPhone {
         left: this.left,
       }
     )
+  }
+
+  /** The names its copy of home's holds. */
+  held(): ReadonlyArray<unknown> {
+    return this.copy.docs().held.map(({ name }) => name)
   }
 
   sees(): ReadonlyArray<string> {

@@ -395,6 +395,28 @@ describe("one the list has no room for (C2940)", () => {
     const page = await opened()
     await waitFor(() => expect(asked).toBe(1))
     await waitFor(() => expect(page.current).toBeNull())
+    cleanup()
+    queryClient = createTestQueryClient()
+    vi.resetModules()
+    // Marked so in the phone's database alone, the page's note of it lost.
+    localStorage.clear()
+    link.left = [
+      {
+        id: mine.id,
+        homeId: mine.id,
+        createdAt: mine.createdAt,
+        completedAt: mine.completedAt,
+        updatedAt: mine.updatedAt,
+        pairing: "p1",
+        scope: null,
+        listed: true,
+        letGo: true,
+      },
+    ]
+    says(200, mine)
+    const marked = await opened()
+    await waitFor(() => expect(asked).toBe(1))
+    await waitFor(() => expect(marked.current).toBeNull())
   })
 
   it("stays open as others arrive and its line falls out", async () => {

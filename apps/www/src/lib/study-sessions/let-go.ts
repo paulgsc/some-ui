@@ -74,6 +74,12 @@ function keep(
   return isKept
 }
 
+/** When each of `left`, which left on their own, that was let go by hand since was made. */
+export const letGoSince = (
+  left: ReadonlyArray<Made & { readonly letGo: boolean }>
+): ReadonlySet<string> =>
+  new Set(left.flatMap((one) => (one.letGo ? [instant(one.createdAt)] : [])))
+
 const newestMadeFirst = (made: ReadonlyArray<string>): Array<string> =>
   [...made].sort((a, b) => Number(b) - Number(a))
 

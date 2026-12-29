@@ -111,7 +111,8 @@ function lackingOf(
  * Lets go by hand of `session`, which left this phone: marked with the note
  * that it left, in the phone's database, so an app killed right after still
  * knows; and remembered beside the others let go, where there is room, for
- * another phone's finish of it. False, and as it was, where the phone won't.
+ * once that note is forgotten (`LEFT_KEPT`). False, and as it was, where the
+ * phone won't.
  */
 export const hideLeft = (session: SessionRecord): Promise<boolean> =>
   oneRemoval(async () => {
