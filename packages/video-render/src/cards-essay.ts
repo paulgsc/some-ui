@@ -118,8 +118,13 @@ export const CARDS_MOST_MS = 720_000
  */
 export const QUICKFIRE_MOST_MS = 1_200_000
 
-/** A week of Quickfire's essay's key: `quickfire-<week>-<YYYY-MM-DD>`. */
-export const QUICKFIRE_KEY = /^quickfire-(\d{4}-w\d{2})-\d{4}-\d{2}-\d{2}$/
+/**
+ * A week of Quickfire's essay's key: `quickfire-<week>-<YYYY-MM-DD>`, as the
+ * routine names it, or home's, which holds when home received it, 17 digits
+ * to the millisecond, before the day. Its first group is the week.
+ */
+export const QUICKFIRE_KEY =
+  /^quickfire-(\d{4}-w\d{2})(?:-\d{17})?-\d{4}-\d{2}-\d{2}$/
 
 /** The longest the essay `key` runs. */
 const mostMsOf = (key: string): number =>
