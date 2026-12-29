@@ -197,6 +197,26 @@ describe("coming up", () => {
     expect(first).toMatchObject({ appointment: { mode: "video" } })
     expect(days(first)).toEqual([["2026-12-15"], "s1", "scheduled"])
     expect(days(moved, first)).toEqual([["2026-12-16"], "s1", "scheduled"])
+    // One a newer home worded in ways this build can't read still moves it.
+    const odd = EventSchema.parse({
+      ...moved,
+      id: "booking-s1-b9",
+      at: "2026-12-11T12:00:00Z",
+      appointment: {
+        at: {
+          day: "2026-12-17",
+          time: null,
+          until: null,
+          zone: null,
+          said: "a key a newer home adds",
+        },
+        mode: "hologram",
+        join: "tel:1",
+        place: null,
+      },
+    })
+    expect(odd).toMatchObject({ appointment: { mode: null, join: null } })
+    expect(days(first, odd)).toEqual([["2026-12-17"], "s1", "scheduled"])
     expect(days(first, moved, off)).toEqual([[], null, "cancelled"])
   })
 

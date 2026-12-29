@@ -1,21 +1,10 @@
 import { z } from "zod"
 
 import { messageOf } from "./ask-id"
-import {
-  mailboxFindings,
-  MEETING_MODES,
-  PlaceSchema,
-  whenFindings,
-  WhenSchema,
-} from "./request"
-import {
-  EventIdSchema,
-  HttpsUrlSchema,
-  MAX_URL,
-  parseWith,
-  SentSchema,
-  type Parsed,
-} from "./shared"
+import { mailboxFindings, MailLinkSchema } from "./from-mail"
+import { MEETING_MODES, PlaceSchema } from "./request"
+import { EventIdSchema, parseWith, SentSchema, type Parsed } from "./shared"
+import { whenFindings, WhenReadSchema, WhenSchema } from "./when"
 
 /**
  * `some-ui.job-booking/1` (#4550): what one message says of an appointment an
@@ -26,19 +15,32 @@ import {
  * was sent stands (`standingBooking`). Home takes each as a `step-booking`
  * event, `at` the message's own instant.
  *
- * It is an event of its own, not a new `some-ui.job-step`: a phone from
- * before it passes over a kind it doesn't know, but fails to read a kind it
- * knows with a settlement it doesn't.
+ * It is an event of its own, not a new `some-ui.job-step`: that is one a
+ * step, the first standing, so a phone from before this would keep showing
+ * the first time after a move. It passes over a kind it doesn't know. So a
+ * new value of `says` is a new kind of event too.
  */
 export const BOOKING_SCHEMA = "some-ui.job-booking/1"
 
 /** What a confirmation says of the appointment, each null when it doesn't. */
-export const AppointmentSchema = z.strictObject({
+const AppointmentSchema = z.strictObject({
   at: WhenSchema.nullable(),
   mode: z.enum(MEETING_MODES).nullable(),
   /** The link that joins it. */
-  join: HttpsUrlSchema.max(MAX_URL).nullable(),
+  join: MailLinkSchema.nullable(),
   place: PlaceSchema.nullable(),
+})
+
+/**
+ * The same as the phone reads it from home's record: a key a newer home adds
+ * is passed over, and a fact this build can't read is not known, so a move
+ * is never missed for one word of it.
+ */
+export const AppointmentReadSchema = z.object({
+  at: WhenReadSchema.nullable().catch(null),
+  mode: AppointmentSchema.shape.mode.catch(null),
+  join: AppointmentSchema.shape.join.catch(null),
+  place: AppointmentSchema.shape.place.catch(null),
 })
 
 export type Appointment = z.infer<typeof AppointmentSchema>
@@ -94,13 +96,10 @@ export function bookingFindings(
   if (name !== bookingFileName(file.id)) {
     findings.push(`The file must be named ${bookingFileName(file.id)}.`)
   }
-  if (file.says === "booked") {
-    const { at, join, place } = file.appointment
-    findings.push(
-      ...(at === null ? [] : whenFindings(at)),
-      ...mailboxFindings({ join, place })
-    )
+  if (file.says === "booked" && file.appointment.at !== null) {
+    findings.push(...whenFindings(file.appointment.at))
   }
+  findings.push(...mailboxFindings(file))
   return findings
 }
 

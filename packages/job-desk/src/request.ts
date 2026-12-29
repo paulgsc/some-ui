@@ -1,7 +1,9 @@
 import { z } from "zod"
 
 import { AppliedPartSchema, BOARDS, lineOf } from "./application"
-import { EventIdSchema, HttpsUrlSchema, MAX_URL } from "./shared"
+import { MailLinkSchema } from "./from-mail"
+import { EventIdSchema } from "./shared"
+import { whenFindings, WhenSchema } from "./when"
 
 /**
  * The two cards `some-ui.job-brief/4` adds to `/3`'s (`./brief`, #4550):
@@ -62,36 +64,6 @@ export const ReplyBodySchema = z
   // oxlint-disable-next-line no-control-regex -- tabs and line breaks (LF or CRLF) only, as a mail body holds them
   .regex(/^[^\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]+$/u)
 
-/** 24-hour `HH:MM`, on the zone's own clock. */
-const TimeSchema = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/)
-
-/**
- * A day the email names, with its time and zone when it gives them, and when
- * a window ends (`until`: "between 1 and 4 PM"). Each is as the email says
- * it, never moved to another zone. A zone is an IANA name
- * (`America/Los_Angeles` for "Pacific"), and only beside a time.
- */
-export const WhenSchema = z.union([
-  z.strictObject({
-    day: z.iso.date(),
-    time: z.null(),
-    until: z.null(),
-    zone: z.null(),
-  }),
-  z.strictObject({
-    day: z.iso.date(),
-    time: TimeSchema,
-    until: TimeSchema.nullable(),
-    zone: z
-      .string()
-      .max(64)
-      .regex(/^[A-Za-z][A-Za-z0-9_+/-]*$/)
-      .nullable(),
-  }),
-])
-
-export type When = z.infer<typeof WhenSchema>
-
 /**
  * When what they ask for happens, apart from the day they want an answer by:
  * `set` on one time, or `offered` as times to pick from. Neither is a
@@ -142,7 +114,7 @@ export const RequestSchema = z.strictObject({
   /** The attachments' names; the files stay in Gmail. */
   attachments: z.array(lineOf(MAX_ATTACHMENT_NAME)).max(MAX_ATTACHMENTS),
   /** The employer's page where it is done, or a board's own messages page. */
-  page: HttpsUrlSchema.max(MAX_URL).nullable(),
+  page: MailLinkSchema.nullable(),
   /** Who a reply goes to, and one ready to send when a reply is how it is done. */
   reply: z
     .strictObject({
@@ -153,9 +125,9 @@ export const RequestSchema = z.strictObject({
     })
     .nullable(),
   /** The link that opens this message in Gmail, straight to it or as a search that finds it. */
-  message: HttpsUrlSchema.max(MAX_URL)
-    .regex(/^https:\/\/mail\.google\.com\/mail\//)
-    .nullable(),
+  message: MailLinkSchema.refine((url) =>
+    url.startsWith("https://mail.google.com/mail/")
+  ).nullable(),
   /** The earlier ask this one takes the place of (an interview moved), by its reply's id. */
   replaces: EventIdSchema.nullable(),
 })
@@ -177,92 +149,7 @@ export const AppliedSchema = z.strictObject({
   saved: z.array(lineOf(MAX_SAVED_TEXT)).max(MAX_SAVED),
 })
 
-/** A message's text with each line break, and the space around it, read as one space. */
-const unbroken = (text: string): string =>
-  text
-    .split(/[\r\n]+/)
-    .map((line) => line.trim())
-    .filter((line) => line !== "")
-    .join(" ")
-
-const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u
-
-/**
- * What is wrong with an excerpt against the text of the message it was taken
- * from: it must be in it word for word, whole words at both ends, but for
- * line breaks (`unbroken`). That it doesn't leave out what changes its sense
- * ("do not") is the pass's to see.
- */
-export function excerptFindings(
-  excerpt: string | null,
-  text: string
-): ReadonlyArray<string> {
-  if (excerpt === null) return []
-  const said = unbroken(text)
-  const cuts = (a: string | undefined, b: string | undefined): boolean =>
-    [a, b].every((c) => c !== undefined && LETTER_OR_DIGIT.test(c))
-  for (
-    let at = said.indexOf(excerpt);
-    at !== -1;
-    at = said.indexOf(excerpt, at + 1)
-  ) {
-    const end = at + excerpt.length
-    if (!cuts(said[at - 1], excerpt[0]) && !cuts(excerpt.at(-1), said[end]))
-      return []
-  }
-  return ["The excerpt isn't in the message: copy its own words, unbroken."]
-}
-
-/** What the mailbox refuses anywhere in a file (its `carriesRefusal`): a Drive link, or bytes in text. */
-const REFUSED =
-  /drive\.google\.com|docs\.google\.com\/(?:uc|open|file)|\bdata:[\w.+-]+\/[\w.+-]+[;,]|[A-Za-z0-9+/=_-]{256,}/i
-
-/**
- * What is wrong with the email's own words or links for the mailbox, which
- * would refuse the whole file for one of them (MB2).
- */
-export function mailboxFindings(
-  fields: Readonly<Record<string, string | null>>
-): ReadonlyArray<string> {
-  return Object.entries(fields).flatMap(([name, value]) =>
-    value !== null && REFUSED.test(value)
-      ? [
-          `The mailbox takes no file whose ${name} has a Drive link or so long a code: leave it out, since the message's link leads there.`,
-        ]
-      : []
-  )
-}
-
-/**
- * What is wrong with a time read from mail, beyond its schema: a zone no
- * calendar knows, or a window that ends before it starts.
- */
-export function whenFindings({
-  time,
-  until,
-  zone,
-}: When): ReadonlyArray<string> {
-  return [
-    ...(zone === null || isZone(zone)
-      ? []
-      : [`${zone} is no time zone: write its IANA name, or null.`]),
-    ...(time !== null && until !== null && until <= time
-      ? ["A window must end after it starts."]
-      : []),
-  ]
-}
-
 export type Applied = z.infer<typeof AppliedSchema>
-
-/** Whether `zone` is one this machine's calendar knows. */
-function isZone(zone: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: zone })
-    return true
-  } catch {
-    return false
-  }
-}
 
 export type Request = z.infer<typeof RequestSchema>
 
@@ -281,13 +168,6 @@ export function requestFindings(
         : happens.times),
   ]
   const findings = whens.flatMap(whenFindings)
-  findings.push(
-    ...mailboxFindings({
-      excerpt,
-      page: request.page,
-      attachments: request.attachments.join("\n"),
-    })
-  )
   if (replaces === outcomeId) findings.push("An ask can't replace itself.")
   const facts = [
     replyBy,

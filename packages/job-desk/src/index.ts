@@ -51,7 +51,7 @@ export type { Owed, OwedInput } from "./brief-owed"
 export { MAX_OWED_PER_RUN, owed } from "./brief-owed"
 export type { Appointment, JobBooking } from "./booking"
 export {
-  AppointmentSchema,
+  AppointmentReadSchema,
   BOOKING_SCHEMA,
   bookingId,
   JobBookingSchema,
@@ -107,10 +107,12 @@ export type { FingerprintInput } from "./fingerprint"
 export { fingerprint, role } from "./fingerprint"
 export type { DriveListing, IndexStanding } from "./home-index"
 export { indexStands } from "./home-index"
-export type { Applied, Happens, NextStepKind, Request, When } from "./request"
+export type { Applied, Happens, NextStepKind, Request } from "./request"
+export type { When } from "./when"
+export { ownDay } from "./when"
+export { excerptFindings } from "./from-mail"
 export {
   AI_RULES,
-  excerptFindings,
   MAX_EXCERPT,
   MAX_REPLY_BODY,
   MAX_REPLY_SUBJECT,

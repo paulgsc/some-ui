@@ -10,6 +10,7 @@ import { stepOf } from "./brief"
 import type { MailEvent } from "./mail"
 import type { NextStepAnswer, NextStepReason } from "./next-step"
 import { EventIdSchema, parseWith, type Parsed } from "./shared"
+import { ownDay } from "./when"
 
 /**
  * A next step's course (JOBMAIL-ACT, #3789): jobs' member of the owed task
@@ -139,14 +140,14 @@ function ownerOf(answer: Answer): OwnerAnswer<NextStepReason | null> {
   }
 }
 
-/** A settlement in the node's terms: a booking's day is its appointment's. */
+/** A settlement in the node's terms: a booking's day is my own day it falls on (`ownDay`). */
 function signalOf(settled: Settlement): TaskSignal {
   if (settled.schema === STEP_SCHEMA) return settled
   if (settled.says === "cancelled") return { settled: "cancelled" }
   const { at } = settled.appointment
   return at === null
     ? { settled: "scheduled" }
-    : { settled: "scheduled", on: at.day }
+    : { settled: "scheduled", on: ownDay(at) }
 }
 
 /**
@@ -203,7 +204,9 @@ export function settledIn(
 /**
  * What mail says of the appointment of a step I scheduled that my answer
  * doesn't: it is off, or set for another day (or for a day, where I gave
- * none). Mine still stands (`stepState`); this is what is said beside it.
+ * none). Mine still stands (`stepState`); this is what is said beside it. It
+ * goes by the day alone: another time the same day is in the booking to show,
+ * and it is said whichever came first, my answer or the message.
  */
 export function bookingBeside(
   answer: StepAnswer | null,
@@ -217,7 +220,7 @@ export function bookingBeside(
     return null
   if (settled.says === "cancelled") return settled
   const { at } = settled.appointment
-  return at === null || at.day === (answer.on ?? null) ? null : settled
+  return at === null || ownDay(at) === (answer.on ?? null) ? null : settled
 }
 
 /** The calendar day of `instant` in America/Los_Angeles. */

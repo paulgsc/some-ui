@@ -3,6 +3,7 @@ import { mentionsWord } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import { AppliedPartSchema, lineOf } from "./application"
+import { mailboxFindings } from "./from-mail"
 import { FORBIDDEN_TERMS } from "./policy"
 import type { Applied, Happens, NextStepKind, Request } from "./request"
 import {
@@ -24,6 +25,7 @@ import {
 } from "./shared"
 import type { WaitingOutcome } from "./waiting"
 import { WAITING_OUTCOMES } from "./waiting"
+import { ownDay } from "./when"
 
 /**
  * `some-ui.job-brief/4` (#4550), `/3` (JOBMAIL-ACT, #3789) and `/2`
@@ -309,11 +311,8 @@ export function appliedOf(brief: JobBrief): Applied | null {
 /** The last day anything they ask for can happen. */
 const lastDay = (happens: Happens): string | null =>
   happens.is === "set"
-    ? happens.at.day
-    : (happens.times
-        .map((t) => t.day)
-        .sort()
-        .at(-1) ?? null)
+    ? ownDay(happens.at)
+    : (happens.times.map(ownDay).sort().at(-1) ?? null)
 
 /** How a /4 request is done: their page when it has one, else the reply ready to send. */
 function actOf({ page, reply }: Request): StepAct | null {
@@ -326,14 +325,19 @@ function actOf({ page, reply }: Request): StepAct | null {
 /**
  * The step a deck asks: a /2 page reads as a link, and no page as no act. A
  * /4 request's one day is the day to answer by, else the day it is set for or
- * the last one offered, which the versions before it never told apart: the
- * email's own day, whatever its zone.
+ * the last one offered, which the versions before it never told apart,
+ * as my own day (`ownDay`).
  */
 export function stepOf(brief: JobBrief): Step {
   if (brief.schema === BRIEF_SCHEMA_4) {
     const request = brief.cards[0]
     const { kind, replyBy, happens, minutes } = request
-    const by = replyBy?.day ?? (happens === null ? null : lastDay(happens))
+    const by =
+      replyBy === null
+        ? happens === null
+          ? null
+          : lastDay(happens)
+        : ownDay(replyBy)
     return { kind, by, minutes, act: actOf(request) }
   }
   if (brief.schema === BRIEF_SCHEMA) {
@@ -430,6 +434,7 @@ const words = (text: string): number =>
  * - The step's kind is one its outcome may be (`KINDS_OF`).
  * - Every point is at most `MAX_POINT_WORDS` words, and every source it
  *   cites is one the file lists; every source listed is cited.
+ * - Nothing in it is what the mailbox refuses a file for (`mailboxFindings`).
  * - A /4 request's facts hold together (`requestFindings`).
  * - `fit-for` claims no `FORBIDDEN_TERMS` word, as a digest's fit doesn't
  *   (`fit-against` may name one, as something I lack).
@@ -445,6 +450,7 @@ export function briefFindings(
     )
   }
   const [step] = file.cards
+  findings.push(...mailboxFindings(file))
   const request = requestOf(file)
   if (request !== null) {
     findings.push(...requestFindings(request, file.outcomeId))

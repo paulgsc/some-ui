@@ -94,6 +94,13 @@ describe("some-ui.job-booking/1, what mail says of an appointment (#4550)", () =
 
   it("stands over a lapse, never over a step mail showed done, each step on its own", () => {
     expect(stands(settled("lapsed"), CONFIRMED)).toEqual(on("2026-12-30"))
+    const scheduled: JobStep = {
+      ...settled("lapsed"),
+      settled: "scheduled",
+      on: "2026-12-29",
+      evidence: "invite",
+    }
+    expect(stands(scheduled, CONFIRMED)).toEqual(on("2026-12-30"))
     expect(stands(settled("done"), CONFIRMED)).toEqual({
       state: "done",
       by: "signal",
@@ -129,6 +136,30 @@ describe("some-ui.job-booking/1, what mail says of an appointment (#4550)", () =
     expect(bookingBeside(mine("2026-12-30"), MOVED)).toBe(MOVED)
     expect(bookingBeside(mine(), MOVED)).toBe(MOVED)
     expect(bookingBeside(mine("2026-12-30"), OFF)).toBe(OFF)
+    const went: NextStepAnswer = {
+      id: "a3",
+      outcomeId: ASK,
+      at: "2026-12-29T23:00:00Z",
+      answer: "go",
+    }
+    expect(bookingBeside(went, MOVED)).toBe(MOVED)
+    // By my own day, whatever zone the message names.
+    const far = read({
+      ...CONFIRMED,
+      appointment: {
+        at: {
+          day: "2026-12-31",
+          time: "07:00",
+          until: null,
+          zone: "Asia/Seoul",
+        },
+        mode: null,
+        join: null,
+        place: null,
+      },
+    })
+    expect(stands(far)).toEqual(on("2026-12-30"))
+    expect(bookingBeside(mine("2026-12-30"), far)).toBeNull()
     const undated = read({
       ...CONFIRMED,
       appointment: { at: null, mode: "video", join: null, place: null },
@@ -156,6 +187,12 @@ describe("some-ui.job-booking/1, what mail says of an appointment (#4550)", () =
     for (const part of [
       { appointment: missing },
       { appointment: { ...appointment, join: "http://meet.example" } },
+      {
+        appointment: {
+          ...appointment,
+          join: `https://a.example/${"a/".repeat(1024)}`,
+        },
+      },
       { says: "cancelled" },
       { appointment: undefined },
       { note: "x" },
@@ -188,6 +225,18 @@ describe("some-ui.job-booking/1, what mail says of an appointment (#4550)", () =
     })
     expect(mailFindings(zoned, mailFileName(zoned))).toEqual([
       expect.stringContaining("Pacific is no time zone"),
+    ])
+    const placed = read({
+      ...CONFIRMED,
+      appointment: {
+        at: null,
+        mode: null,
+        join: null,
+        place: "docs.google.com/file/x",
+      },
+    })
+    expect(mailFindings(placed, mailFileName(placed))).toEqual([
+      expect.stringContaining("at appointment.place"),
     ])
   })
 })

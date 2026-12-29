@@ -16,7 +16,7 @@ import {
   BOARDS,
   DEBRIEF_RESULTS,
   DebriefMinutesSchema,
-  AppointmentSchema,
+  AppointmentReadSchema,
   DigestSchema,
   FRICTION,
   FrictionSchema,
@@ -182,8 +182,7 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
     z.object({
       ...Booking,
       says: z.literal("booked"),
-      // A key a newer home adds is passed over, never the whole event refused.
-      appointment: AppointmentSchema.strip(),
+      appointment: AppointmentReadSchema,
     }),
     z.object({ ...Booking, says: z.literal("cancelled") }),
   ]),

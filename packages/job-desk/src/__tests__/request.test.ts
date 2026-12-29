@@ -9,10 +9,11 @@ import {
   requestOf,
   stepOf,
 } from "@job-desk/brief"
+import { excerptFindings } from "@job-desk/from-mail"
 import { mailFileName, mailFindings } from "@job-desk/mail"
 import type { Request } from "@job-desk/request"
-import { excerptFindings } from "@job-desk/request"
 import { sampleBrief, sampleRequests } from "@job-desk/sample"
+import { ownDay } from "@job-desk/when"
 import { describe, expect, it } from "vitest"
 
 import inbox from "./fixtures/inbox.json"
@@ -136,6 +137,19 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
     expect(finds("by Jan 3", "Send it by Jan 31.")).toBe(1)
     expect(finds("end it", "Send it.")).toBe(1)
     expect(finds("by Jan 3", "Not by Jan 31, by Jan 3")).toBe(0)
+    for (const [cut, text] of [
+      ["You can", "You can't use AI."],
+      ["You can", "You can’t use AI."],
+      ["t use AI", "You can't use AI."],
+      ["pays $1", "pays $1,500"],
+      ["500 a week", "pays $1,500 a week"],
+      ["at 3", "at 3:30"],
+      ["cafe", "cafe\u0301"],
+    ] as const) {
+      expect([cut, finds(cut, text)]).toEqual([cut, 1])
+    }
+    expect(finds("at 3", "Call at 3, or at 4.")).toBe(0)
+    expect(finds("the team", "the 'the team' page")).toBe(0)
     expect(finds("by Jan 3", "Send it by  Jan 3.")).toBe(1)
     // Reworded, joined from two places, or with a break left in it.
     expect(finds("by January 3", "Send it by Jan 3.")).toBe(1)
@@ -220,12 +234,49 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
     ],
     ["a page over http", { page: "http://assess.example" }],
     ["a rule on AI it doesn't know", { ai: "unknown" }],
+    ["a page with a space before it", { page: " https://a.example/x" }],
+    ["a page broken over a line", { page: "https://a.example/x\ny" }],
+    ["a page with one slash", { page: "https:/a.example" }],
+    ["work past a hundred hours", { minutes: 6001 }],
     ["an address that is none", { reply: { to: "a b", ready: null } }],
     ["a replaced ask that is no id", { replaces: "a b" }],
     ["/3's one day", { by: "2027-01-02" }],
   ])("refuses %s", (_, part) => {
     expect(read(worksheetWith(part)).ok).toBe(false)
     expect(read(worksheetWith({})).ok).toBe(true)
+  })
+
+  it("falls due on my own day, whatever zone the email names", () => {
+    const by = (zone: string | null, time: string | null): string | null => {
+      const parsed = read(
+        worksheetWith({
+          replyBy: { day: "2027-01-06", time, until: null, zone },
+        })
+      )
+      if (!parsed.ok) throw new Error(parsed.problem)
+      return stepOf(parsed.value).by
+    }
+    expect(by("Asia/Seoul", "09:00")).toBe("2027-01-05")
+    expect(by("Asia/Seoul", "17:00")).toBe("2027-01-06")
+    expect(by("America/New_York", "02:59")).toBe("2027-01-05")
+    expect(by("America/New_York", "03:00")).toBe("2027-01-06")
+    expect(by("Pacific/Honolulu", "23:00")).toBe("2027-01-07")
+    expect(by(PACIFIC, "23:59")).toBe("2027-01-06")
+    // With no zone or time to go by, or none known, the day it names.
+    expect([by(null, "09:00"), by(null, null), by("Nowhere", "09:00")]).toEqual(
+      ["2027-01-06", "2027-01-06", "2027-01-06"]
+    )
+  })
+
+  it("keeps my day across a change of clocks", () => {
+    const own = (day: string, time: string, zone: string): string =>
+      ownDay({ day, time, until: null, zone })
+    // Los Angeles springs forward on 2027-03-14, London on 2027-03-28.
+    expect(own("2027-03-14", "03:30", PACIFIC)).toBe("2027-03-14")
+    expect(own("2027-03-14", "23:30", PACIFIC)).toBe("2027-03-14")
+    expect(own("2027-03-28", "08:30", "Europe/London")).toBe("2027-03-28")
+    expect(own("2027-03-28", "07:30", "Europe/London")).toBe("2027-03-27")
+    expect(own("2027-11-07", "00:30", PACIFIC)).toBe("2027-11-07")
   })
 
   it("takes each fact at its bounds", () => {
@@ -237,6 +288,7 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
       },
       { minutes: 6000, mode: "phone", place: "a".repeat(200) },
       { attempts: 100, ai: "allowed" },
+      { replyBy: { ...at, until: "24:00" } },
       { attachments: Array.from({ length: 10 }, () => "a".repeat(200)) },
       {
         message:
@@ -251,10 +303,26 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
     const at = { day: "2027-01-02", time: "13:00", until: "13:00", zone: null }
     for (const [part, why] of [
       [{ replyBy: at }, "A window must end"],
-      [{ page: "https://drive.google.com/file/d/x" }, "whose page"],
-      [{ page: `https://a.example/${"a".repeat(256)}` }, "whose page"],
-      [{ excerpt: "See https://docs.google.com/open?id=x" }, "whose excerpt"],
-      [{ attachments: ["data:text/csv,x"] }, "whose attachments"],
+      [{ page: "https://drive.google.com/file/d/x" }, "at cards.0.page"],
+      [{ page: `https://a.example?${"a".repeat(256)}` }, "at cards.0.page"],
+      [
+        { excerpt: "See https://docs.google.com/uc?id=x" },
+        "at cards.0.excerpt",
+      ],
+      [{ attachments: ["data:text/csv,x"] }, "at cards.0.attachments.0"],
+      [{ place: "DRIVE.google.com/x" }, "at cards.0.place"],
+      [
+        {
+          reply: {
+            to: "a@b.example",
+            ready: {
+              subject: "Re: x",
+              body: `${"a".repeat(200)}\n${"a".repeat(56)}`,
+            },
+          },
+        },
+        "at cards.0.reply.ready.body",
+      ],
     ] as const) {
       expect(findings(worksheetWith(part))).toEqual([
         expect.stringContaining(why),

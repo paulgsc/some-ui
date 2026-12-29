@@ -156,7 +156,8 @@ export function dayAhead<Reason>(
  * - owed before its day, or scheduled by me: only scheduled, a booking's
  *   confirmation. It never rules a task done or lapsed early, and never
  *   moves one I answered: mine stands (`taskState`);
- * - settled by the signal already, or done, declined or lapsed: nothing.
+ * - settled by the signal already, or done, declined, lapsed or cancelled:
+ *   nothing.
  */
 export function signalMay(
   state: TaskState<unknown>,
