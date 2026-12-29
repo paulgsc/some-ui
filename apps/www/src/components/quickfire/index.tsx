@@ -9,6 +9,7 @@ import type { JSX } from "react"
 import {
   useEffect,
   useEffectEvent,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react"
@@ -252,8 +253,11 @@ export const QuickfireScreen = ({
   // Its week ended, or this phone never held it: the list, address and all.
   const isGone = open !== null && set === undefined
   const leave = useEffectEvent((): void => onOpen(null))
+  // Left once a set, though a development build runs each mount's effects twice.
+  const left = useRef(false)
   useEffect(() => {
-    if (isGone) leave()
+    if (isGone && !left.current) leave()
+    left.current = isGone
   }, [isGone])
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4">

@@ -5,6 +5,7 @@
  * the list leaves Quickfire, even when the page was left and returned to
  * with a set open.
  */
+import { StrictMode } from "react"
 import type { AnyRoute } from "@tanstack/react-router"
 import {
   createMemoryHistory,
@@ -68,7 +69,11 @@ function shown(entries: Array<string>): {
 } {
   const history = createMemoryHistory({ initialEntries: entries })
   const router = createRouter({ routeTree: tree, history })
-  render(<RouterProvider router={router} />)
+  render(
+    <StrictMode>
+      <RouterProvider router={router} />
+    </StrictMode>
+  )
   return {
     go: (to) => act(() => router.navigate({ to })),
     back: () => act(() => history.back()),
@@ -117,4 +122,15 @@ it("leaves one list behind when an open set's week ends, or it was never here", 
   await waitFor(() => expect(lost.at()).toBe("/quickfire"))
   lost.back()
   await screen.findByText("Elsewhere")
+  cleanup()
+
+  // Come back to, once over, after leaving the page with it open.
+  const ended = shown([
+    "/elsewhere",
+    "/quickfire",
+    "/quickfire?set=2027-w01-rust&fromList=true",
+  ])
+  await waitFor(() => expect(ended.at()).toBe("/quickfire"))
+  await act(() => new Promise((done) => setTimeout(done, 50)))
+  expect(ended.at()).toBe("/quickfire")
 })

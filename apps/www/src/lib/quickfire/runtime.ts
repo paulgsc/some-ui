@@ -92,7 +92,7 @@ export const pickedAt = (
   )
 
 /** A reason said for a card, once its words are heard. */
-export type SaidReason = {
+type SaidReason = {
   readonly words: string
   /** When it was recorded, as an ISO time. */
   readonly at: string
