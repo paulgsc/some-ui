@@ -2,7 +2,7 @@
  * The order this phone's writes to home were sent in (#4431, C3015), so one
  * that reaches home late never takes a newer one's place.
  *
- * A write of a kind home keeps by versions, where the last to arrive stands,
+ * A write of a kind where the last to arrive stands on home
  * carries a number (`X-Write-Order`), each above the last this phone sent.
  * Home takes one only above the highest it has had from this phone for that
  * kind, and answers any other `412`, `late_write`, with that highest
@@ -22,7 +22,7 @@
  *   arrive in; and a write home calls late leaves its record to be sent as
  *   it is by then, or, of Ideas and still the last asked for of its path, goes
  *   again under a new number.
- * - Family: every kind home keeps by versions the phone writes over (`ORDER`)
+ * - Family: every kind where the last write to arrive stands on home (`ORDER`)
  *   × the method × who sends it (a run that keeps the record, a tap that keeps
  *   none) × what came of the earlier write (answered, unanswered, its answer
  *   lost, on its way still) × whether both write one path × the run stopped or
