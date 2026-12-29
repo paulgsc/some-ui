@@ -886,6 +886,24 @@ describe("createJobsRuntime", () => {
       await exchange(runtime)
       expect(filed(runtime)).toEqual([undefined])
     })
+
+    it("isn't one a take is under way in, nor known before the shelf is read", async () => {
+      const { p, open, exchange } = await phone([])
+      const recording = await open()
+      recording.voice.tap(OWNER)
+      await exchange(recording)
+      expect(filed(recording)).toEqual([undefined])
+      recording.voice.leave()
+
+      await settle()
+      const early = createJobsRuntime(p)
+      await exchange(early)
+      expect(filed(early)).toEqual([undefined])
+      early.sweep()
+      await settle()
+      await exchange(early)
+      expect(filed(early)).toEqual(REFS)
+    })
   })
 
   it("KS1: a note its record has no room for keeps nothing else from being stored", async () => {

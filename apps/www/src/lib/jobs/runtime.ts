@@ -240,8 +240,10 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
   let problem: string | null = null
   const keptDrafts = readDrafts(ports.storage)
   let drafts = keptDrafts.drafts
-  /** The forms typed in since the app opened, by owner. */
+  /** The forms typed or spoken in since the app opened, by owner. */
   const inUse = new Set<string>()
+  /** The start has read the shelf, so the notes only it had are listed. */
+  let hasStarted = false
   let picks = 0
   const listeners = new Set<() => void>()
   let notice: NoticeView = {
@@ -298,6 +300,11 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
     },
     JOB_VOICE_OPTIONS
   )
+
+  voice.subscribe(() => {
+    const { answers } = voice.getSnapshot()
+    if (answers !== null) inUse.add(answers)
+  })
 
   const snapshotNow = (): JobsSnapshot => ({
     state,
@@ -577,6 +584,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
           over.set(item.id, supersedes)
           showSaid({ type: "voice-as-noted", note: item })
         }
+        hasStarted = true
         return true
       })
       .catch((error: unknown) => {
@@ -602,7 +610,9 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       // Files the notes of forms given up on (#2443), now the log has all home
       // holds: a record reset, or a pick another phone took, reads as lapsed
       // before that. Bookkeeping nobody asked for: quiet.
+      // Nor before the shelf is read: it may have a later note of the form's.
       recordWhole(): void {
+        if (!hasStarted) return
         const now = ports.now()
         commit(
           {

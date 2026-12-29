@@ -472,8 +472,8 @@ export type JobsAction =
   /**
    * On Pacific day `today`, files the notes of forms given up on
    * (`abandonedVoice`), so they go home and leave the phone (#2443). Only of
-   * a log that has all home holds; `inUse`: the forms used since the app
-   * opened, by owner.
+   * a log that has all home holds; `inUse`: the forms typed or spoken in
+   * since the app opened, by owner.
    */
   | {
       type: "forms-given-up"
