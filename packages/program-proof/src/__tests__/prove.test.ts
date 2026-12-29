@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process"
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { createRequire } from "node:module"
 import { join } from "node:path"
 import { NothingRun } from "@program-proof/apart"
 import { prove, provesHere } from "@program-proof/prove"
@@ -35,7 +36,8 @@ describe.runIf(root)("a TypeScript program proved", () => {
     )
     expect(run).toMatchObject({
       outcome: "compile-error",
-      toolchain: "7.0.2",
+      toolchain: createRequire(import.meta.url)("typescript/package.json")
+        .version,
       code: "TS2322",
       diagnostics: [
         {

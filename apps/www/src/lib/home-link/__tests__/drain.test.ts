@@ -204,7 +204,7 @@ describe("the drain", () => {
     await drainHome(send, ports)
     markOffered(ports.storage, PAIRING, [session("s1", "t1")])
     // The study list reads when it was made off the entry's second word.
-    expect(readSent(ports.storage, PAIRING).sessions["s1"]?.split(" ")[1]).toBe(
+    expect(readSent(ports.storage, PAIRING).sessions["s1"].split(" ")[1]).toBe(
       session("s1", "t1").createdAt
     )
     await drainHome(send, ports)
