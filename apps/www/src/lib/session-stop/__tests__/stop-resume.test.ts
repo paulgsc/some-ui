@@ -31,9 +31,11 @@
  *   - the surface: the phone (`apk`) and the desktop web, where a hidden tab
  *     is not a stop: the session plays on, and that time counts, unless the
  *     drawer is open;
+ *   - with or without a network as it closes (#4486);
  *   and every run of three stops, each way to stop and resume, on both
  *   surfaces, playing at each stop, with no "+5 min", played to its end.
- * - Proof: this file. It enumerates the Family and drives the real runtime
+ * - Proof: this file, but for the network, under which the close is stored:
+ *   `providers/__tests__/offline.test.tsx` (OFW1). It enumerates the Family and drives the real runtime
  *   and the drawer's hold over the real orchestrator store, through
  *   `holdable(orchestratorPlayback)` as `useSessionStop` builds it, and the
  *   real engine, each reopening reconfiguring it from zero as `LivePlayer`

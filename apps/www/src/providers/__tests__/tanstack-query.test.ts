@@ -63,19 +63,20 @@ describe("queryClient default retry policy", () => {
 /**
  * Every file with a read: one the phone answers itself, or one that says for
  * itself whether it waits for a network ("online") or fails and says so
- * ("always"). A new file is in neither until someone says which.
+ * ("always"). One of the phone's own has how many it makes, so a read added to
+ * it, as to a new file, is in neither until someone says which.
  */
-const OWN = [
-  "apps/www/src/components/composer/scene-editor/use-scene-library.ts",
-  "apps/www/src/components/settings/device-voice-field.tsx",
-  "apps/www/src/lib/tenant/queries.ts",
+const OWN: Readonly<Record<string, number>> = {
+  "apps/www/src/components/composer/scene-editor/use-scene-library.ts": 1,
+  "apps/www/src/components/settings/device-voice-field.tsx": 1,
+  "apps/www/src/lib/tenant/queries.ts": 5,
   // Only `skipToken`, for no game.
-  "apps/www/src/routes/_dashboard/_apk/journal/takes/$kind.tsx",
-  "packages/ui/topik/src/lib/topik/adapter/server/query-bridge.ts",
-  "packages/ui/topik/src/lib/topik/adapter/server/topik-metadata-queries/index.ts",
-  "packages/ui/topik/src/lib/topik/adapter/server/topik-queries/index.ts",
-  "packages/ui/topik/src/lib/topik/adapter/server/tree-feed-queries/index.ts",
-]
+  "apps/www/src/routes/_dashboard/_apk/journal/takes/$kind.tsx": 1,
+  "packages/ui/topik/src/lib/topik/adapter/server/query-bridge.ts": 2,
+  "packages/ui/topik/src/lib/topik/adapter/server/topik-metadata-queries/index.ts": 3,
+  "packages/ui/topik/src/lib/topik/adapter/server/topik-queries/index.ts": 2,
+  "packages/ui/topik/src/lib/topik/adapter/server/tree-feed-queries/index.ts": 2,
+}
 
 const REPO = fileURLToPath(new URL("../../../../../", import.meta.url))
 const sources = (dir: string): ReadonlyArray<string> =>
@@ -95,18 +96,22 @@ it("OFW1: each file with a read is the phone's own, or says whether it waits for
   const reads = ["apps/www/src", ...packages]
     .flatMap(sources)
     .flatMap((file) => {
-      const source = readFileSync(`${REPO}${file}`, "utf8")
+      const source = readFileSync(`${REPO}${file}`, "utf8").replace(
+        /^\s*(\*|\/\/).*$/gm,
+        ""
+      )
       const count = source.match(/\bqueryFn(:|,|\()/g)?.length ?? 0
       const said =
         source.match(/\bnetworkMode: "(online|always)"/g)?.length ?? 0
       return count === 0 ? [] : [{ file, count, said }]
     })
   expect(
-    reads
-      .filter(({ said }) => said === 0)
-      .map(({ file }) => file)
-      .sort()
-  ).toEqual([...OWN].sort())
+    Object.fromEntries(
+      reads
+        .filter(({ said }) => said === 0)
+        .map(({ file, count }) => [file, count])
+    )
+  ).toEqual(OWN)
   expect(reads.filter(({ count, said }) => said > 0 && said !== count)).toEqual(
     []
   )

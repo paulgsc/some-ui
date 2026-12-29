@@ -9,6 +9,7 @@ import type { JSX, ReactNode } from "react"
 import { openNodeSqlite } from "@/test-support/node-sqlite-driver"
 import { resetViewport, setViewport } from "@/test-support/viewport"
 import type { SceneConfig } from "@some-ui/types"
+import { onlineManager } from "@tanstack/react-query"
 import {
   act,
   cleanup,
@@ -104,13 +105,14 @@ beforeEach(async () => {
   vi.stubEnv("VITE_DEVICE_BACKEND", "true")
   localStorage.clear()
   setViewport(false)
+  // Told directly: it hears the page's events only while a client is mounted.
+  onlineManager.setOnline(true)
   db = openNodeSqlite()
   session = await (await open(db)).create(PLAN)
 })
 afterEach(() => {
   cleanup()
   resetViewport()
-  window.dispatchEvent(new Event("online"))
   vi.unstubAllEnvs()
 })
 
@@ -137,9 +139,8 @@ async function app(): Promise<{
   }
 }
 
-/** As the WebView tells the page the network is gone. */
-const goOffline = async (): Promise<void> => {
-  const { onlineManager } = await import("@tanstack/react-query")
+/** As the WebView tells the page, with the app open, that the network is gone. */
+const goOffline = (): void => {
   window.dispatchEvent(new Event("offline"))
   expect(onlineManager.isOnline()).toBe(false)
 }
@@ -167,7 +168,7 @@ describe("OFW1: offline, the phone keeps and reads its own", () => {
     const { rerender } = render(screen(null))
     rerender(screen(<LivePlayer session={started} />))
     await settle()
-    await goOffline()
+    goOffline()
     await act(async () => {
       const o = useOrchestratorStore.getState()
       await o.start()
@@ -284,22 +285,28 @@ describe("OFW1: offline, the phone keeps and reads its own", () => {
     ).toEqual(Object.keys(WRITES).sort())
   })
 
-  it.each(Object.keys(WRITES))("makes %s at once", async (name) => {
-    const { tenant, wrapper } = await app()
-    const { use, stored } = WRITES[name]
-    const { result } = renderHook(() => use(tenant), { wrapper })
-    await goOffline()
-    act(() => result.current.start())
-    await settle()
-    expect(result.current.isPaused).toBe(false)
-    expect(await stored()).toBe(true)
+  describe.each([
+    ["lost while the app is open", false],
+    ["there all along", true],
+  ])("no network, %s", (_, isFromTheStart) => {
+    it.each(Object.keys(WRITES))("makes %s at once", async (name) => {
+      const { tenant, wrapper } = await app()
+      const { use, stored } = WRITES[name]
+      if (isFromTheStart) onlineManager.setOnline(false)
+      const { result } = renderHook(() => use(tenant), { wrapper })
+      if (!isFromTheStart) goOffline()
+      act(() => result.current.start())
+      await settle()
+      expect(result.current.isPaused).toBe(false)
+      expect(await stored()).toBe(true)
+    })
   })
 
   it("copies a session to study again at once", async () => {
     const { wrapper } = await app()
     const { useStudyAgain } = await import("@/lib/study-sessions")
     const { result } = renderHook(useStudyAgain, { wrapper })
-    await goOffline()
+    goOffline()
     act(() => result.current.mutate(session))
     await settle()
     expect(await phone.store?.list()).toHaveLength(2)
@@ -307,7 +314,7 @@ describe("OFW1: offline, the phone keeps and reads its own", () => {
 
   it("reads its sessions, one of them, its profile and its settings", async () => {
     const { tenant, wrapper } = await app()
-    await goOffline()
+    onlineManager.setOnline(false)
     const { result } = renderHook(
       () => [
         tenant.useSessions(),
@@ -332,7 +339,7 @@ describe("OFW1: offline, the phone keeps and reads its own", () => {
     const { useQuery } = await import("@tanstack/react-query")
     const { rendersQuery } = await import("@/lib/renders")
     let asked = 0
-    await goOffline()
+    onlineManager.setOnline(false)
     const { result } = renderHook(
       () =>
         useQuery({
