@@ -97,8 +97,8 @@ export const pickedOf = (
   picks.filter((pick) => pick.set === set && pick.card === card).at(-1)
     ?.choice ?? null
 
-/** When a pick was made by this phone's own clock, which times a reason too. */
-const madeAt = ({ made, at }: KeptPick): number => Date.parse(made ?? at)
+/** When this phone first had a pick, by its own clock, which times a reason too. */
+const knownAt = ({ known, at }: KeptPick): number => Date.parse(known ?? at)
 
 /** The letter that stood on a card at `at`, an ISO time: what a reason said then was said for. */
 export const pickedAt = (
@@ -108,7 +108,7 @@ export const pickedAt = (
   at: string
 ): string | null =>
   pickedOf(
-    picks.filter((pick) => madeAt(pick) <= Date.parse(at)),
+    picks.filter((pick) => knownAt(pick) <= Date.parse(at)),
     set,
     card
   )
@@ -120,7 +120,7 @@ type Reason = {
   readonly at: string
 }
 
-/** Whether a reason said at `at` was said after the pick that stands was made, so it speaks for it. */
+/** Whether a reason said at `at` was said once this phone had the pick that stands, so it speaks for it. */
 const isForPick = (
   picks: ReadonlyArray<KeptPick>,
   set: string,
@@ -130,7 +130,7 @@ const isForPick = (
   const last = picks
     .filter((pick) => pick.set === set && pick.card === card)
     .at(-1)
-  return last !== undefined && madeAt(last) <= Date.parse(at)
+  return last !== undefined && knownAt(last) <= Date.parse(at)
 }
 
 /** The pick that stands on the card `ref` names (`reasonRef`), by its name; null for none. */
@@ -231,9 +231,9 @@ export function createQuickfire({
       const last = held()
         .picks.filter((each) => each.set === id && each.card === card)
         .at(-1)
-      const made = now()
+      const known = now()
       const at = Math.max(
-        made,
+        known,
         last === undefined ? 0 : Date.parse(last.at) + 1
       )
       const kept = store.pick({
@@ -241,7 +241,7 @@ export function createQuickfire({
         card,
         choice,
         at: new Date(at).toISOString(),
-        ...(at === made ? {} : { made: new Date(made).toISOString() }),
+        known: new Date(known).toISOString(),
       })
       set({ ...look(), notKept: !kept })
     },

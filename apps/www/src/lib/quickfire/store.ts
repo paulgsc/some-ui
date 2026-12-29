@@ -27,13 +27,13 @@ const SETS_KEY = "some-ui:quickfire.sets"
 const PICKS_KEY = "some-ui:quickfire.picks"
 
 /**
- * A pick as this phone keeps it. `made` is this phone's own clock as it was
- * made, where `at` had to go past another phone's pick, whose clock runs
- * ahead: a reason, timed by the same clock, is matched by it. Home isn't told
- * it.
+ * A pick as this phone keeps it. `known` is when this phone first had it, by
+ * its own clock: as it was made here, or as another phone's was read from
+ * home. A reason, timed by the same clock, was said for the last pick known
+ * then, whatever came since. Home isn't told it.
  */
 export const KeptPickSchema = QuickfirePickSchema.extend({
-  made: z.iso.datetime({ offset: true }).optional(),
+  known: z.iso.datetime({ offset: true }).optional(),
 })
 export type KeptPick = z.infer<typeof KeptPickSchema>
 

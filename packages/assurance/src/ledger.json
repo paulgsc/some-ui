@@ -6072,7 +6072,7 @@
     {
       "store": "phone:quickfire-picks",
       "class": "record",
-      "growth": "Per pick on a Quickfire card (#4471): its set, card, letter and moment, about 100 B; a changed pick is added beside the one before. Only what home hasn't answered that it holds: each leaves on that answer (lib/quickfire/home, LOA1), into phone:quickfire-home-picks; one home refuses, or with no home, stays (`some-ui:quickfire.picks`).",
+      "growth": "Per pick on a Quickfire card (#4471): its set, card, letter and moment, and when this phone first had it, about 140 B; a changed pick is added beside the one before. Only what home hasn't answered that it holds: each leaves on that answer (lib/quickfire/home, LOA1), into phone:quickfire-home-picks; one home refuses, or with no home, stays (`some-ui:quickfire.picks`).",
       "family": "what-is-kept"
     },
     {

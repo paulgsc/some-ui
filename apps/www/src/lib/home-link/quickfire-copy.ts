@@ -24,14 +24,20 @@ import { askQuickfireRecord } from "./logs-read"
 import { phoneCopy } from "./phone-copy"
 import { whileOpen } from "./visibility"
 
-const ANSWER = z.unknown().transform((body, ctx): ReadonlyArray<Held> => {
-  const picks = readRecord(body)
-  if (picks === null) {
-    ctx.addIssue({ code: "custom", message: "Not a set's record." })
-    return z.NEVER
-  }
-  return picks.map(heldPick)
-})
+/** A set's record, each pick known here from `now`. */
+const answerAt = (now: () => number): z.ZodType<ReadonlyArray<Held>> =>
+  z.unknown().transform((body, ctx): ReadonlyArray<Held> => {
+    const picks = readRecord(body)
+    if (picks === null) {
+      ctx.addIssue({ code: "custom", message: "Not a set's record." })
+      return z.NEVER
+    }
+    const known = new Date(now()).toISOString()
+    return picks.map((pick) => heldPick({ ...pick, known }))
+  })
+
+const knownOf = ({ known }: Held): string =>
+  typeof known === "string" ? known : ""
 
 const heldPick = (pick: KeptPick): Held => ({ ...pick, id: pickId(pick) })
 
@@ -47,6 +53,7 @@ export type QuickfireCopy = PicksAtHome & {
 /** The copy over `ports`: what the app uses, and what a test hands in. */
 export function quickfireCopy({
   sets,
+  now,
   ...ports
 }: Pick<
   CopySpec<string, null>,
@@ -54,20 +61,22 @@ export function quickfireCopy({
 > & {
   /** The sets whose picks are shown now, by id. */
   readonly sets: () => ReadonlyArray<string>
+  /** Milliseconds since the epoch. */
+  readonly now: () => number
 }): QuickfireCopy {
   const copy = homeCopy<string, null>({
     ...ports,
     pages: sets,
     // One set's record says nothing of another's.
     apart: true,
-    answer: ANSWER,
+    answer: answerAt(now),
     through: () => null,
     readThrough: () => null,
     // One sent is let go of here only once it is in the copy.
     own: () => new Set(),
     takes: () => true,
-    // Read back before it left this phone, it lacks this phone's time of it.
-    grows: (held, got) => held.made === undefined && got.made !== undefined,
+    // One made here and read back before it left was known from its making.
+    grows: (held, got) => Date.parse(knownOf(got)) < Date.parse(knownOf(held)),
     order: ({ at }) => (typeof at === "string" ? Date.parse(at) || 0 : 0),
     maxBytes: COPIES.quickfirePicks.bytes,
   })
@@ -107,6 +116,7 @@ export function quickfireCopy({
 export const quickfireAtHome = quickfireCopy({
   ...phoneCopy("quickfirePicks"),
   ask: askQuickfireRecord,
+  now: () => Date.now(),
   sets: () =>
     openSets(phoneQuickfireStore().sets(), Date.now()).map(({ id }) => id),
 })

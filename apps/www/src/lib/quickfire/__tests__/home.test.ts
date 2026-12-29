@@ -101,13 +101,19 @@ type Phone = {
   run: () => Promise<unknown>
   read: () => Promise<void>
   picked: () => string | null
+  /** What went on the clipboard. */
+  copied: Array<string>
 }
+
+/** What home hears in any reason. */
+const WORDS = "It resolves in order."
 
 function phoneOn(home: Home, stands = (): boolean => true): Phone {
   const storage = inMemoryStorage()
   const store = quickfireStore(storage)
   const refused = new Set<string>()
   const watching = new Set<() => void>()
+  const copied: Array<string> = []
   let pairing: Pairing = P1
   let now = NOW
   const copy = quickfireCopy({
@@ -119,6 +125,7 @@ function phoneOn(home: Home, stands = (): boolean => true): Phone {
       watching.add(listener)
       return (): void => void watching.delete(listener)
     },
+    now: () => now,
     sets: () => store.sets().map(({ id }) => id),
     ask: async (id) => ({
       kind: "answered",
@@ -128,14 +135,18 @@ function phoneOn(home: Home, stands = (): boolean => true): Phone {
   const quickfire = createQuickfire({
     store,
     home: copy,
-    hear: () => Promise.resolve(null),
-    write: () => Promise.resolve(),
+    hear: () => Promise.resolve(WORDS),
+    write: (text) => {
+      copied.push(text)
+      return Promise.resolve()
+    },
     now: () => now,
   })
   return {
     store,
     quickfire,
     refused,
+    copied,
     pair: (next): void => {
       pairing = next
       for (const listener of watching) listener()
@@ -330,6 +341,33 @@ describe("two phones on one home", () => {
     expect(saidFor()).toBe("B")
   })
 
+  it("match a reason to the pick shown as it was said, not one made before it and heard of after", async () => {
+    const home = homeWith(TYPESCRIPT)
+    const phone = phoneOn(home)
+    await phone.run()
+    const HOUR = 3_600_000
+    phone.quickfire.pick(SET, "q1", "A")
+    await phone.run()
+    const at = new Date(NOW + 2 * HOUR).toISOString()
+    // The other phone's pick, between the two, comes after the reason was said.
+    const theirs = new Date(NOW + HOUR).toISOString()
+    home.picks.push({ set: SET, card: "q1", choice: "B", at: theirs })
+    phone.clock(NOW + 3 * HOUR)
+    await phone.read()
+    expect(phone.picked()).toBe("B")
+    const { picks } = phone.quickfire.getSnapshot()
+    expect(pickedAt(picks, SET, "q1", at)).toBe("A")
+    phone.quickfire.hear("t1")
+    await Promise.resolve()
+    phone.quickfire.copy(SET, "q1", { take: "t1", at })
+    expect(phone.copied.at(-1)).toContain("I picked B")
+    expect(phone.copied.at(-1)).not.toContain(WORDS)
+    // Said again, it speaks for B.
+    const again = new Date(NOW + 4 * HOUR).toISOString()
+    phone.quickfire.copy(SET, "q1", { take: "t1", at: again })
+    expect(phone.copied.at(-1)).toContain(WORDS)
+  })
+
   it("match it still when home's record is read before the pick leaves this phone", async () => {
     const home = homeWith(TYPESCRIPT)
     const phone = phoneOn(home)
@@ -340,7 +378,7 @@ describe("two phones on one home", () => {
     phone.quickfire.pick(SET, "q1", "B")
     // Home took it, and its answer was lost.
     home.picks.push(
-      ...phone.store.picks().map(({ made: _made, ...pick }) => pick)
+      ...phone.store.picks().map(({ known: _known, ...pick }) => pick)
     )
     await phone.read()
     await phone.run()
