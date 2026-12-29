@@ -1,71 +1,287 @@
 /**
  * @vitest-environment jsdom
  *
- * A screen with no Quickfire cards (C3075, #4471): it asks home as it opens
- * and as its last set closes, and says how the last ask ended.
+ * A screen with no Quickfire cards (C3075, #4471; LA15): it asks home as it
+ * opens, once, and says why there are none, as home's last answer came to.
+ * Over the real link, the lanes' wiring and the phone's own store, on a clock
+ * moved by hand.
  */
-import { renderHook } from "@testing-library/react"
-import { beforeEach, expect, it, vi } from "vitest"
+import type { FakeClock } from "@/test-support/fake-clock"
+import { fakeClock } from "@/test-support/fake-clock"
+import type { HomeAnswer } from "@some-ui/core-utils"
+import { act, cleanup, renderHook } from "@testing-library/react"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-import { heard, withPairing } from "@/test-support/pairing"
-import type { KeptRun } from "@/lib/home-link/kept-model"
-import type * as Lanes from "@/lib/home-link/lanes"
-import { nudgeLane } from "@/lib/home-link/lanes"
-import { quickfireLane, useNoCards } from "@/lib/home-link/quickfire"
+import type * as HomeLinkModule from "@/lib/home-link"
+import type { HomeLink } from "@/lib/home-link/contract"
+import type { HomeLinkState, Pairing } from "@/lib/home-link/model"
+import { NOW, TYPESCRIPT } from "@/lib/quickfire/__tests__/fixture"
+import type { QuickfireStore } from "@/lib/quickfire/store"
 
-let last: KeptRun | null = null
-vi.mock("@/lib/home-link", async (original) =>
-  withPairing(await original<Parameters<typeof withPairing>[0]>())
+const BASE = "https://home.example/api/v1"
+const made = vi.hoisted(
+  (): { link: HomeLink | null; clock: FakeClock | null } => ({
+    link: null,
+    clock: null,
+  })
 )
-vi.mock("@/lib/home-link/lanes", async (original): Promise<object> => ({
-  ...(await original<typeof Lanes>()),
-  nudgeLane: vi.fn(),
-  useLaneRun: (): object => ({ last }),
-}))
+function theLink(): HomeLink {
+  if (made.link === null) throw new Error("no link made yet")
+  return made.link
+}
+function theClock(): FakeClock {
+  if (made.clock === null) throw new Error("no clock made yet")
+  return made.clock
+}
+
+vi.mock("@/lib/home-link/index", async (original): Promise<object> => {
+  const { useSyncExternalStore } = await import("react")
+  const { pairingIn } = await import("@/lib/home-link/model")
+  const useHomeLink = (): HomeLinkState =>
+    useSyncExternalStore(theLink().subscribe, theLink().getSnapshot)
+  return {
+    ...(await original<typeof HomeLinkModule>()),
+    homeLink: theLink,
+    useHomeLink,
+    usePairing: (): Pairing => pairingIn(useHomeLink()),
+    pairing: (state?: HomeLinkState): Pairing =>
+      pairingIn(state ?? theLink().getSnapshot()),
+    LINK_CLOCK: {
+      now: (): number => theClock().now(),
+      after: (ms: number, run: () => void): (() => void) =>
+        theClock().after(ms, run),
+    },
+  }
+})
+
+const json = (body: unknown, status = 200): HomeAnswer => ({
+  status,
+  body: JSON.stringify(body),
+})
+const LIST = "GET /quickfire-sets"
+const NONE = json({ sets: [] })
+const YET = "This week's cards aren't on this phone yet. "
+
+type Screen = {
+  readonly says: () => string | null
+  readonly close: () => void
+}
+
+type World = {
+  /** What home was asked, in order. */
+  readonly asked: Array<string>
+  /** How home answers a request; throws where it gives none. */
+  answer: (asked: string) => HomeAnswer
+  readonly store: QuickfireStore
+  /** Home gives no answer from here on. */
+  readonly away: () => void
+  /** Opens a screen with no set open, once home's answers settle: what it says, and its closing. */
+  readonly open: () => Promise<Screen>
+}
+
+/** Lets everything owed at this moment run, the link's pace too. */
+async function settle(): Promise<void> {
+  for (let n = 0; n < 30; n += 1)
+    await act(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0)
+      })
+    })
+}
+
+/** Moves every clock on by `ms`. */
+async function pass(ms: number): Promise<void> {
+  const to = theClock().now() + ms
+  vi.setSystemTime(to)
+  act(() => {
+    theClock().pass(ms)
+    document.dispatchEvent(new Event("visibilitychange"))
+  })
+  await settle()
+}
+
+const stops: Array<() => void> = []
+
+/** The app opened on a paired phone, its lane watched as the app shell does. */
+async function opened(): Promise<World> {
+  vi.resetModules()
+  const { createHomeLink } = await import("@/lib/home-link/runtime")
+  const { watchLane } = await import("@/lib/home-link/lanes")
+  const { quickfireLane, useNoCards } =
+    await import("@/lib/home-link/quickfire")
+  const { phoneQuickfireStore } = await import("@/lib/quickfire")
+  // Imported after the reset: the lane tells it by its class.
+  const { noAnswer } = await import("@/test-support/no-answer")
+  const clock = fakeClock(NOW)
+  made.clock = clock
+  const store = phoneQuickfireStore()
+  const world: World = {
+    asked: [],
+    answer: () => NONE,
+    store,
+    away: (): void => {
+      world.answer = (): never => {
+        throw noAnswer()
+      }
+    },
+    open: async (): Promise<Screen> => {
+      const { result, unmount } = renderHook(() =>
+        useNoCards(store.sets().length === 0)
+      )
+      await settle()
+      return { says: (): string | null => result.current, close: unmount }
+    },
+  }
+  let record: string | null = JSON.stringify({
+    base: BASE,
+    token: "t",
+    id: "p",
+  })
+  made.link = createHomeLink({
+    credential: {
+      read: () => Promise.resolve({ record, lost: false }),
+      write: (kept): Promise<void> => {
+        record = kept
+        return Promise.resolve()
+      },
+      clear: (): Promise<void> => {
+        record = null
+        return Promise.resolve()
+      },
+    },
+    request: async (call): Promise<HomeAnswer> => {
+      const asked = `${call.method} ${call.url.replace(BASE, "")}`
+      world.asked.push(asked)
+      await Promise.resolve()
+      return world.answer(asked)
+    },
+    onHidden: () => () => undefined,
+    now: clock.now,
+    after: clock.after,
+  })
+  await theLink().load()
+  stops.push(watchLane(quickfireLane))
+  await settle()
+  return world
+}
 
 beforeEach(() => {
-  last = null
-  heard.pairing = { kind: "paired", id: "p" }
-  vi.mocked(nudgeLane).mockClear()
+  localStorage.clear()
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW })
+})
+afterEach(() => {
+  cleanup()
+  for (const stop of stops.splice(0)) stop()
+  vi.useRealTimers()
 })
 
-/** 2:36 PM Pacific. */
-const AT = Date.parse("2026-12-29T22:36:00Z")
+const setAsked = (asked: string): HomeAnswer =>
+  asked === LIST
+    ? json({ sets: [{ id: TYPESCRIPT.id }] })
+    : json({ id: TYPESCRIPT.id, set: TYPESCRIPT })
 
-it("asks home as it opens with none, and once its last set closes, and not between", () => {
-  const { rerender, result } = renderHook(
-    ({ isEmpty }) => useNoCards(isEmpty),
-    { initialProps: { isEmpty: true } }
-  )
-  expect(vi.mocked(nudgeLane).mock.calls).toEqual([[quickfireLane]])
-  rerender({ isEmpty: false })
-  expect(result.current).toBeNull()
-  expect(nudgeLane).toHaveBeenCalledTimes(1)
-  rerender({ isEmpty: true })
-  expect(nudgeLane).toHaveBeenCalledTimes(2)
+it("brings the cards written since the app opened, as a screen opens", async () => {
+  const world = await opened()
+  expect(world.asked).toEqual([LIST])
+  world.answer = setAsked
+  await world.open()
+  expect(world.store.sets()).toEqual([TYPESCRIPT])
 })
 
-it.each([
-  [null, "They come from home."],
-  [{ kind: "stopped" }, "They come from home."],
-  [{ kind: "busy" }, "They come from home."],
-  [{ kind: "synced", at: AT }, "None came from home at 2:36 PM."],
-  [{ kind: "unreachable", at: AT }, "It couldn't reach home at 2:36 PM."],
-  [
-    { kind: "forgotten" },
-    "Home no longer knows this phone. Pair it again in Settings.",
-  ],
-  [
-    { kind: "failed", why: "fault" },
-    "It couldn't get them from home just now.",
-  ],
-] satisfies ReadonlyArray<[KeptRun | null, string]>)(
-  "after an ask that ended %o, says %s",
-  (run, why) => {
-    last = run
-    const { result } = renderHook(() => useNoCards(true))
-    expect(result.current).toBe(
-      `This week's cards aren't on this phone yet. ${why}`
-    )
+it("asks once as it opens, and not again as minutes pass", async () => {
+  const world = await opened()
+  const { says } = await world.open()
+  expect(world.asked).toEqual([LIST, LIST])
+  // The app coming to the front asks by itself, so only the clock moves here.
+  for (let n = 0; n < 5; n += 1) {
+    vi.setSystemTime(NOW + n * 60_000)
+    act(() => {
+      theClock().pass(60_000)
+    })
+    await settle()
   }
-)
+  expect(world.asked).toHaveLength(2)
+  expect(says()).toMatch(
+    new RegExp(`^${YET}Home had none when it last answered: [\\d:]+.[AP]M\\.$`)
+  )
+})
+
+it("says why, as home's last answer came to", async () => {
+  const world = await opened()
+  const why = async (answer: World["answer"]): Promise<string | undefined> => {
+    world.answer = answer
+    const { says, close } = await world.open()
+    const said = says()?.replace(YET, "").replace(/: .*/, "")
+    close()
+    return said
+  }
+  expect(await why(() => json({}, 500))).toBe(
+    "Home couldn't give them when it last answered"
+  )
+  // A pick home fails at is not the cards'.
+  world.store.pick({
+    set: "2027-w01-rust",
+    card: "q1",
+    choice: "A",
+    at: new Date(NOW - 1000).toISOString(),
+  })
+  expect(await why((a) => (a === LIST ? NONE : json({}, 500)))).toBe(
+    "Home had none when it last answered"
+  )
+  const full = vi.spyOn(Storage.prototype, "setItem")
+  full.mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError")
+  })
+  expect(await why(setAsked)).toBe(
+    "Home has them, and this phone had no room to keep them."
+  )
+  full.mockRestore()
+  const garbled: World["answer"] = (a) =>
+    a === LIST ? setAsked(a) : json({ id: TYPESCRIPT.id, set: { nope: 1 } })
+  // Not asked for again until the app starts again, and still said.
+  for (let n = 0; n < 2; n += 1)
+    expect(await why(garbled)).toBe(
+      "Home has some that this version of the app can't read."
+    )
+})
+
+it("says home wasn't reached until it has answered once this week, and then its last answer", async () => {
+  const world = await opened()
+  world.away()
+  const first = await world.open()
+  expect(first.says()).toContain("Home had none when it last answered")
+  first.close()
+  // The next week, away from home: last week's answer says nothing of it.
+  await pass(7 * 86_400_000)
+  const next = await world.open()
+  expect(next.says()).toBe(`${YET}It couldn't reach home when it last asked.`)
+})
+
+it("gives the day of an answer that isn't today's", async () => {
+  const world = await opened()
+  world.away()
+  await pass(26 * 3_600_000)
+  const { says } = await world.open()
+  expect(says()).toMatch(/last answered: [A-Z][a-z]{2} \d+, [\d:]+.[AP]M\.$/)
+})
+
+it("says home signed the phone out only until it is paired anew, and asks then", async () => {
+  const world = await opened()
+  world.answer = (): HomeAnswer => json({}, 401)
+  const { says } = await world.open()
+  expect(says()).toBe(
+    `${YET}Home no longer knows this phone. Pair it again in Settings.`
+  )
+  world.answer = (asked): HomeAnswer =>
+    asked === LIST ? NONE : json({ token: "t2", expiresAt: 1 })
+  const before = world.asked.filter((asked) => asked === LIST).length
+  await act(() =>
+    theLink().pair({ base: BASE, host: "home.example" }, "123456", "phone")
+  )
+  await settle()
+  expect(theLink().getSnapshot().link).toMatchObject({ kind: "paired" })
+  expect(says()).toContain("Home had none when it last answered")
+  expect(world.asked.filter((asked) => asked === LIST).length).toBeGreaterThan(
+    before
+  )
+})

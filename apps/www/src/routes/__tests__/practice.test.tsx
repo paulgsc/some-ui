@@ -362,7 +362,7 @@ describe("Quickfire's card (#4471)", () => {
     vi.useFakeTimers({ now: QUICKFIRE_NOW, toFake: ["Date"] })
     renderWith({ data: [], isError: false })
     expect(card()?.textContent).toContain(
-      QUICKFIRE_WORDS.none("unpaired", null)
+      QUICKFIRE_WORDS.none({ kind: "unpaired" }, new Date())
     )
     act(() => {
       phoneQuickfireStore().hold(TYPESCRIPT)
@@ -373,7 +373,7 @@ describe("Quickfire's card (#4471)", () => {
     vi.setSystemTime(QUICKFIRE_NOW + 7 * 86_400_000)
     renderWith({ data: [], isError: false })
     expect(card()?.textContent).toContain(
-      QUICKFIRE_WORDS.none("unpaired", null)
+      QUICKFIRE_WORDS.none({ kind: "unpaired" }, new Date())
     )
   })
 })

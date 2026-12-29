@@ -256,6 +256,8 @@ it("closes a set as its week ends, and keeps the reason being said", async () =>
   heard.pairing = { kind: "paired", id: "p" }
   await flush(115_000)
   expect(screen.queryByText(/forEach respect/)).toBeNull()
-  expect(screen.getByText(WORDS.none("paired", null))).toBeTruthy()
+  expect(
+    screen.getByText(WORDS.none({ kind: "unasked" }, new Date()))
+  ).toBeTruthy()
   expect(desk.listed().map(({ line }) => line)).toEqual([`${TYPESCRIPT.id}:q1`])
 })

@@ -112,7 +112,9 @@ it("leaves one list behind when an open set's week ends, or it was never here", 
   act(() => {
     document.dispatchEvent(new Event("visibilitychange"))
   })
-  await screen.findByText(QUICKFIRE_WORDS.none("unpaired", null))
+  await screen.findByText(
+    QUICKFIRE_WORDS.none({ kind: "unpaired" }, new Date())
+  )
   await waitFor(() => expect(phone.at()).toBe("/quickfire"))
   phone.back()
   await screen.findByText("Elsewhere")
