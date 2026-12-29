@@ -226,7 +226,9 @@ describe("what this phone keeps on home", () => {
   it("says everything is only on this phone while it isn't paired", async () => {
     home.record = null
     await mount()
-    expect(screen.getAllByText(/^Only on this phone$/)).toHaveLength(23)
+    // Quickfire's picks may be on home still, so its row doesn't say "only".
+    expect(screen.getAllByText(/^Only on this phone$/)).toHaveLength(22)
+    expect(screen.getAllByText("New ones stay here")).toHaveLength(1)
     expect(sendable()).toEqual([])
     expect(home.sent).toEqual([])
   })

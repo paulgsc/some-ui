@@ -32,6 +32,11 @@ type Row = {
   readonly label: string
   /** What is in it, where its label can't say. */
   readonly what?: string
+  /**
+   * What is counted as held is only a part of what home has, so the row says
+   * no number, and never that none is there.
+   */
+  readonly isPart?: true
 }
 
 /** One lane's own words; `SHEET` holds the ones every lane shares. */
@@ -240,6 +245,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
       {
         kind: "quickfirePicks",
         label: "Your picks",
+        isPart: true,
       },
     ],
     waits: waits("pick"),
@@ -665,10 +671,22 @@ export type LaneView = {
 }
 
 /** How many of `row` are on home, as far as `facts` can say. */
+/** What a row says when `held` is a part of what home has (`isPart`). */
+function partOnHome(
+  { pairing }: LaneFacts,
+  held: number
+): Pick<LaneRow, "value" | "on"> {
+  if (pairing !== "unpaired") return { value: "Kept on home", on: "home" }
+  return held > 0
+    ? { value: "Some on home", on: "home" }
+    : { value: "New ones stay here", on: "phone" }
+}
+
 function onHome(row: Row, facts: LaneFacts): Pick<LaneRow, "value" | "on"> {
   // Before any count: which of them home holds is kept under the pairing.
   if (facts.pairing === "reading") return { value: "Checking", on: "unread" }
   const held = facts.held[row.kind]
+  if (row.isPart) return partOnHome(facts, held ?? 0)
   if (held !== undefined && held > 0)
     return { value: `${String(held)} on home`, on: "home" }
   if (facts.pairing === "unpaired")
@@ -731,7 +749,12 @@ export function laneView(words: LaneWords, facts: LaneFacts): LaneView {
     const some = Object.values(facts.held).some((n) => n > 0)
     return some
       ? show("partly", null, "Partly on home", words.partly)
-      : show("phone", null, "Phone only", words.phoneOnly)
+      : show(
+          "phone",
+          null,
+          words.rows.some(({ isPart }) => isPart) ? "Not paired" : "Phone only",
+          words.phoneOnly
+        )
   }
 
   const later =

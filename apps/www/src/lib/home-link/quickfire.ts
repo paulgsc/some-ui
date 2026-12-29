@@ -82,13 +82,9 @@ export const quickfireLane: Lane = {
       quickfireAtHome.kept
     )
     // Read again whenever a run ends, which is when home's answers land.
-    const pairing = usePairing()
-    const { refused, waiting } = quickfireCounts(pairing)
+    const { refused, waiting } = quickfireCounts(usePairing())
     return {
-      // The copy is only the open weeks' picks, so while home has the rest too
-      // it is no count of them; with no home now, it says some are there.
-      held:
-        pairing.kind === "unpaired" && held > 0 ? { quickfirePicks: held } : {},
+      held: { quickfirePicks: held },
       refused: { quickfirePicks: refused },
       waiting,
       hidden: 0,

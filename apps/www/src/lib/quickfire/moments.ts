@@ -1,79 +1,74 @@
 /**
- * The moments of the picks home doesn't hold yet (QF2, #4471). A card's last
- * pick stands by its moment, here, at home and on every phone, so each has to
- * come after the one before, though clocks differ; and home refuses one more
- * than five minutes ahead of its own clock.
+ * The moments of the picks home wouldn't take as they were (QF2, #4471). A
+ * card's last pick stands by its moment, here, at home and on every phone, so
+ * a new one has to keep the card's order.
  *
- * So an unsent pick is never later than it need be: this phone's clock now, or
- * just past home's last pick on its card. One made while this phone's clock
- * ran fast is brought back to that once the clock is right, its card's order
- * kept; left as it was, it would be refused, and hold back every later pick.
- * A card with none over a minute past it is left: home takes it, and a pick moved on
- * past another phone's (`momentsAfter`) isn't brought back onto it.
+ * A pick is moved only on home's answer that it doesn't hold it, and never on
+ * a guess: one whose answer was lost may be there already, and moved it would
+ * be a second pick, before or after ones it wasn't.
  */
 import type { QuickfirePick } from "@some-ui/interview-week"
 import { reasonRef } from "@some-ui/interview-week"
 
 import { pickId } from "./store"
 
-const LATE_MS = 60_000
-
 const at = (pick: QuickfirePick): number => Date.parse(pick.at)
-const on = (
+
+/** The picks on `pick`'s card, in the order made. */
+const onItsCard = (
   picks: ReadonlyArray<QuickfirePick>,
-  ref: string
-): ReadonlyArray<QuickfirePick> =>
-  picks.filter(({ set, card }) => reasonRef(set, card) === ref)
+  pick: QuickfirePick
+): ReadonlyArray<QuickfirePick> => {
+  const ref = reasonRef(pick.set, pick.card)
+  return picks
+    .filter(({ set, card }) => reasonRef(set, card) === ref)
+    .sort((a, b) => at(a) - at(b))
+}
 
-/** The latest a card's first unsent pick need be: now, or just past `home`'s last. */
-const latest = (home: ReadonlyArray<QuickfirePick>, now: number): number =>
-  Math.max(now, ...home.map((pick) => at(pick) + 1))
-
-/** The new moments of `unsent` on each card where one is over a minute later than it need be, by name. */
-export function lateMoments(
+/**
+ * The new moments once home refused `ahead` (`422`), as it does a pick more
+ * than five minutes past its clock: made while this phone's ran fast. It and
+ * every later one on its card, which home can't hold either, come back to
+ * `now`, or just past the pick before them, here or at `home`. None while this
+ * phone's clock is still as fast: they wait, and are offered again.
+ */
+export function broughtBack(
   unsent: ReadonlyArray<QuickfirePick>,
   home: ReadonlyArray<QuickfirePick>,
+  ahead: QuickfirePick,
   now: number
 ): ReadonlyMap<string, string> {
   const moved = new Map<string, string>()
-  const refs = new Set(unsent.map(({ set, card }) => reasonRef(set, card)))
-  for (const ref of refs) {
-    const first = latest(on(home, ref), now)
-    const own = [...on(unsent, ref)].sort((a, b) => at(a) - at(b))
-    // One that is late brings back every one on its card past its place, or
-    // it would land before one left where it was.
-    if (!own.some((pick, i) => at(pick) > first + i + LATE_MS)) continue
-    for (const [i, pick] of own.entries())
-      if (at(pick) > first + i)
-        moved.set(pickId(pick), new Date(first + i).toISOString())
+  const own = onItsCard(unsent, ahead)
+  const before = [
+    ...onItsCard(home, ahead),
+    ...own.filter((pick) => at(pick) < at(ahead)),
+  ]
+  let next = Math.max(now, ...before.map((pick) => at(pick) + 1))
+  for (const pick of own.filter((each) => at(each) >= at(ahead))) {
+    const to = Math.min(at(pick), next)
+    if (to < at(pick)) moved.set(pickId(pick), new Date(to).toISOString())
+    next = Math.max(next, to + 1)
   }
   return moved
 }
 
 /**
- * The new moments once home has another pick at the very instant of `taken`:
- * it goes a millisecond on, and each later one on its card past the one before.
+ * The new moments once home has another pick at the very instant of `taken`
+ * (`409`): it goes a millisecond on, and each later one on its card past the
+ * one before.
  */
-export function momentsAfter(
+export function movedOn(
   unsent: ReadonlyArray<QuickfirePick>,
   taken: QuickfirePick
 ): ReadonlyMap<string, string> {
   const moved = new Map<string, string>()
   let last = at(taken)
-  const later = on(unsent, reasonRef(taken.set, taken.card))
-    .filter((pick) => at(pick) >= at(taken))
-    .sort((a, b) => at(a) - at(b))
-  for (const pick of later) {
+  for (const pick of onItsCard(unsent, taken)) {
+    if (at(pick) < at(taken)) continue
     if (at(pick) > last) break
     last += 1
     moved.set(pickId(pick), new Date(last).toISOString())
   }
   return moved
 }
-
-/** The moment of a pick made now on the card `ref`: after every pick on it. */
-export const nextMoment = (
-  picks: ReadonlyArray<QuickfirePick>,
-  ref: string,
-  now: number
-): string => new Date(latest(on(picks, ref), now)).toISOString()

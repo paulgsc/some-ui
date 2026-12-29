@@ -18,7 +18,6 @@ import {
 import type { QuickfirePick, QuickfireSet } from "@some-ui/interview-week"
 import { copyForChat, reasonRef } from "@some-ui/interview-week"
 
-import { lateMoments, nextMoment } from "./moments"
 import type { PickOnCard } from "./reasons"
 import type { QuickfireStore, SaidFor } from "./store"
 import { pickId } from "./store"
@@ -202,14 +201,20 @@ export function createQuickfire({
         if (snapshot.notKept) set({ notKept: false })
         return
       }
-      store.moveTo(lateMoments(store.picks(), home.held(), now()))
+      // After every pick known on the card, so this one stands though another
+      // phone's clock runs ahead of this one's.
+      const last = held()
+        .picks.filter((each) => each.set === id && each.card === card)
+        .at(-1)
+      const at = Math.max(
+        now(),
+        last === undefined ? 0 : Date.parse(last.at) + 1
+      )
       const kept = store.pick({
         set: id,
         card,
         choice,
-        // After every pick known on the card, so this one stands though
-        // another phone's clock runs ahead of this one's.
-        at: nextMoment(held().picks, reasonRef(id, card), now()),
+        at: new Date(at).toISOString(),
       })
       set({ ...look(), notKept: !kept })
     },

@@ -83,7 +83,9 @@ function homeWith(...sets: ReadonlyArray<unknown>): Home {
       if (method === "GET") {
         const cards = ["q1", "q2"].map((each) => ({
           card: each,
-          picks: home.picks.filter((p) => p.set === id && p.card === each),
+          picks: home.picks
+            .filter((p) => p.set === id && p.card === each)
+            .sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
         }))
         return Promise.resolve(json(200, { set: id, cards }))
       }
@@ -361,35 +363,76 @@ describe("a pick", () => {
     }
   )
 
-  it.each(["before the next pick", "between runs"] as const)(
-    "made while the clock ran an hour fast goes once it is right, %s, its order kept",
-    async (when) => {
+  /** Picks a letter on q1 as the clock says NOW and `seconds` more. */
+  const pickAt = (phone: Phone, seconds: number, choice: string): void => {
+    phone.clock(NOW + seconds * 1000)
+    phone.quickfire.pick(SET, "q1", choice)
+  }
+  const letters = (home: Home): ReadonlyArray<string> =>
+    [...home.picks]
+      .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+      .map(({ choice }) => choice)
+
+  // The first two are made with the clock so many seconds fast, and the third
+  // with it right: past what home takes, within it, or one of each.
+  it.each([
+    [3600, 3630],
+    [120, 150],
+    [290, 310],
+    [0, 3600],
+  ])(
+    "made while the clock ran %s and %s seconds fast goes, its order and its reason kept",
+    async (first, second) => {
       const home = homeWith(TYPESCRIPT)
       const phone = phoneOn(home)
       await phone.run()
-      phone.clock(NOW + 3_600_000)
-      phone.quickfire.pick(SET, "q1", "A")
-      phone.quickfire.pick(SET, "q1", "B")
-      await sayOn(phone)
+      pickAt(phone, first, "A")
+      pickAt(phone, second, "B")
+      const take = await sayOn(phone)
       await phone.run()
-      expect(phone.refused.size).toBe(2)
-      expect(phone.store.picks()).toHaveLength(2)
-      phone.clock(NOW + 1000)
-      if (when === "between runs") await phone.run()
-      const [note] = phone.store.said()
-      phone.quickfire.pick(SET, "q1", "C")
-      expect(phone.picked()).toBe("C")
+      const most = Math.max(first, second)
+      // Waiting, not lost, while the clock is as fast as it was.
+      if (most > 300) expect(phone.store.picks()).not.toEqual([])
+      pickAt(phone, 1, "C")
+      await phone.run()
       await phone.run()
       expect(phone.store.picks()).toEqual([])
-      expect(home.picks.map(({ choice }) => choice)).toEqual(["A", "B", "C"])
-      const [, b, c] = home.picks
-      expect(pickId(b)).toBe(phone.store.said()[0].pick)
-      expect(note.choice).toBe("B")
-      expect(Date.parse(c.at)).toBeLessThan(NOW + 2000)
+      expect(letters(home)).toEqual(["A", "B", "C"])
       await phone.read()
       expect(phone.picked()).toBe("C")
+      const b = home.picks.find(({ choice }) => choice === "B")
+      const note = phone.store.said().find((each) => each.take === take)
+      expect(b && pickId(b)).toBe(note?.pick)
     }
   )
+
+  it("that home has though its answer was lost is sent as it was, and a newer one stands", async () => {
+    const home = homeWith(TYPESCRIPT)
+    const phone = phoneOn(home)
+    await phone.run()
+    pickAt(phone, 180, "B")
+    home.picks.push(...phone.store.picks())
+    pickAt(phone, 0, "C")
+    await phone.run()
+    await phone.read()
+    expect(letters(home)).toEqual(["B", "C"])
+    expect(phone.picked()).toBe("C")
+  })
+
+  it("made after another phone's stays after it, though this phone is paired again first", async () => {
+    const home = homeWith(TYPESCRIPT)
+    const phone = phoneOn(home)
+    await phone.run()
+    const at = new Date(NOW + 180_000).toISOString()
+    home.picks.push({ set: SET, card: "q1", choice: "A", at })
+    await phone.read()
+    phone.quickfire.pick(SET, "q1", "B")
+    phone.pair({ kind: "paired", id: "p2" })
+    await phone.run()
+    await phone.read()
+    expect(letters(home)).toEqual(["A", "B"])
+    expect(phone.picked()).toBe("B")
+  })
 
   it.each([
     "by their own clocks",
@@ -424,20 +467,6 @@ describe("a pick", () => {
       expect(made.slice(-3)).toEqual(["A", "B", "C"])
     }
   )
-
-  it("keeps its place when only the one after it was made too far ahead", async () => {
-    const home = homeWith(TYPESCRIPT)
-    const phone = phoneOn(home)
-    await phone.run()
-    phone.clock(NOW + 59_000)
-    phone.quickfire.pick(SET, "q1", "A")
-    phone.clock(NOW + 62_000)
-    phone.quickfire.pick(SET, "q1", "B")
-    phone.clock(NOW)
-    await phone.run()
-    expect(phone.picked()).toBe("B")
-    expect(home.picks.map(({ choice }) => choice)).toEqual(["A", "B"])
-  })
 
   it("keeps the reason being said for it when it is moved past another phone's", async () => {
     const home = homeWith(TYPESCRIPT)

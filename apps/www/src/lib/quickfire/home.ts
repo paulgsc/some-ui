@@ -31,9 +31,9 @@ import type { QuickfirePick, QuickfireSet } from "@some-ui/interview-week"
 import { QuickfirePickSchema, readSet } from "@some-ui/interview-week"
 import { z } from "zod"
 
-import { lateMoments, momentsAfter } from "./moments"
+import { broughtBack, movedOn } from "./moments"
 import type { QuickfireStore } from "./store"
-import { pickId, samePick } from "./store"
+import { pickId } from "./store"
 
 const SETS_PATH = "/quickfire-sets"
 
@@ -162,14 +162,18 @@ export function sendPicks(
   { store, home, now, stands, holds, untaken }: PickPorts,
   send: HomeCall
 ): Promise<HomeExchanged> {
-  store.moveTo(lateMoments(store.picks(), home(), now()))
   return eachInTurn(
     pickTurns,
     store.picks(),
     pickId,
     async (pick): Promise<ItemEnd> => {
       // Given a new moment since this run began: it goes on the next.
-      if (!store.picks().some((each) => samePick(each, pick))) return PASSED
+      const isHere = store
+        .picks()
+        .some(
+          (each) => pickId(each) === pickId(pick) && each.choice === pick.choice
+        )
+      if (!isHere) return PASSED
       const answer = await send(
         "PUT",
         pickPath(pick),
@@ -178,7 +182,7 @@ export function sendPicks(
       if (answer.status === 200 || answer.status === 201) {
         if (stands()) {
           holds(pick)
-          store.letGo(pick)
+          store.letGo(pickId(pick))
         }
         return WENT
       }
@@ -187,11 +191,17 @@ export function sendPicks(
       // millisecond, and home had it first: this one was made too, so it
       // goes just after, on the next run.
       if (answer.status === 409) {
-        store.moveTo(momentsAfter(store.picks(), pick))
+        store.moveTo(movedOn(store.picks(), pick))
         return PASSED
       }
-      // On a 422 home's clock may be behind this phone's; on a 404 it doesn't
-      // hold the set, or keeps none yet. Either way it waits.
+      if (answer.status === 422) {
+        const moments = broughtBack(store.picks(), home(), pick, now())
+        if (moments.size > 0) {
+          store.moveTo(moments)
+          return PASSED
+        }
+      }
+      // On a 404 home doesn't hold its set, or keeps none yet: it waits.
       if (answer.status === 404 || answer.status === 422) {
         untaken(pick, answer.status)
         return PASSED

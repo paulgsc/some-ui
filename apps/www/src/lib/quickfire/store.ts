@@ -65,10 +65,6 @@ export const pickId = ({
 }: Pick<QuickfirePick, "set" | "card" | "at">): string =>
   `${reasonRef(set, card)}@${at}`
 
-/** Whether two are one pick: a moment let go of by one may be another's since (`moveTo`). */
-export const samePick = (one: QuickfirePick, other: QuickfirePick): boolean =>
-  pickId(one) === pickId(other) && one.choice === other.choice
-
 export type QuickfireStore = {
   readonly sets: () => ReadonlyArray<QuickfireSet>
   /** Keeps `set` beside the others, the oldest leaving past the cap, unless its id is held; false when not kept. */
@@ -82,8 +78,8 @@ export type QuickfireStore = {
    * notes with them (`./moments`).
    */
   readonly moveTo: (moments: ReadonlyMap<string, string>) => void
-  /** Lets go of `pick`, which home holds. */
-  readonly letGo: (pick: QuickfirePick) => void
+  /** Lets go of the pick named `id` (`pickId`), which home holds. */
+  readonly letGo: (id: string) => void
   /** Which pick each reason on this phone was said for. */
   readonly said: () => ReadonlyArray<SaidFor>
   /** Notes it for one reason, beside the newest of the others: as many as the desk keeps reasons. */
@@ -164,9 +160,9 @@ export function quickfireStore(storage: KeyedStorage | null): QuickfireStore {
       made += 1
       told(true)
     },
-    letGo: (pick): void => {
+    letGo: (id): void => {
       const held = picks()
-      const left = held.filter((each) => !samePick(each, pick))
+      const left = held.filter((pick) => pickId(pick) !== id)
       if (left.length < held.length)
         told(writeKept(storage, PICKS_KEY, left, readPicks))
     },
