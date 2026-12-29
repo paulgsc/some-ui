@@ -347,8 +347,9 @@ if it says otherwise.
 
 Code also adds the week's `opening`: the standing set of questions and the
 owner's answers (`src/lib/opening`, C737), copied as it stands for that
-week: its second version from 2026-w53, which speaks of the owner's own
-code, and its first before (C2544). Never write an `opening` in the
+week: its third version from 2027-w01, which speaks of Rust and TypeScript
+(C3070), its second in 2026-w53, of the owner's own code in Rust, and its
+first before (C2544). Never write an `opening` in the
 values: `finish` refuses one, and refuses a week whose opening isn't the
 set for it. It changes only when the owner asks.
 
