@@ -32,12 +32,17 @@ function firstErrorCode(stderr: string): string | null {
 }
 
 /**
- * Whether rustc refused the program: it exits 1 for its errors, and another
- * way when it crashed or was killed. A link that failed exits 1 too, with
- * the program compiled, and may be the machine's doing.
+ * Whether rustc refused the program: one of its errors has a code or a place
+ * in the program. It exits 1 with neither when the machine failed it (no
+ * linker, a link that broke, a full disk), and another way when it crashed
+ * or was killed.
  */
 const refused = ({ status, stderr }: Ended): boolean =>
-  status === 1 && !/^error: linking with /m.test(stderr)
+  status === 1 &&
+  // A blank line ends each diagnostic.
+  stderr
+    .split("\n\n")
+    .some((said) => /^error(?:\[E\d{4}\]|:[^]*\n *--> )/m.test(said))
 
 /** The run as home would record it, but never the program's error when rustc or its linker fell over. */
 export function recorded({ toolchain, compile, run }: Ran): RustcRun {

@@ -36,9 +36,9 @@ const ownWords = (stderr: string): string =>
 /** The last line node prints when an error nothing caught ended it, and only then. */
 const UNCAUGHT = /\nNode\.js v\S+\s*$/
 
-/** Whether node refused the program's syntax, so none of it ran: a SyntaxError from compiling the module, or from erasing its types. */
+/** Whether node refused the program's syntax, so none of it ran: a SyntaxError from loading the module, or from erasing its types. */
 const refusedSyntax = (stderr: string): boolean =>
-  /^SyntaxError.*\n\s+at compileSourceTextModule /m.test(stderr) ||
+  /^SyntaxError.*\n\s+at .*\(node:internal\/modules\//m.test(stderr) ||
   /\bERR_(?:INVALID|UNSUPPORTED)_TYPESCRIPT_SYNTAX\b/.test(stderr)
 
 export function typeScriptRun(ran: TypeScriptRan): TypeScriptRun {

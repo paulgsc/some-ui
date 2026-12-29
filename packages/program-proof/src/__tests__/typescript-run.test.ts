@@ -48,6 +48,13 @@ describe("typeScriptRun", () => {
         },
         "exit",
       ],
+      [
+        {
+          status: 1,
+          stderr: `main.ts:2\nSyntaxError: The requested module 'node:fs' does not provide an export named 'nope'\n    at #asyncInstantiate (node:internal/modules/esm/module_job:326:21)${NODE}`,
+        },
+        "exit",
+      ],
     ] as const)
       expect(ran(run)).toMatchObject({ outcome: "stopped", why })
     // A SyntaxError the program threw as it ran is its own.

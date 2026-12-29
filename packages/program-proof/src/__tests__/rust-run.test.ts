@@ -23,9 +23,12 @@ describe("recorded", () => {
       code: "E0507",
       span: null,
     })
-    expect(ran(null, { status: 1, stderr: "error: aborting\n" })).toMatchObject(
-      { outcome: "compile-error", code: null }
-    )
+    expect(
+      ran(null, {
+        status: 1,
+        stderr: "error: expected `;`, found `}`\n --> main.rs:2:14\n",
+      })
+    ).toMatchObject({ outcome: "compile-error", code: null })
   })
 
   it("never blames the program for a rustc or a linker that fell over", () => {
@@ -33,6 +36,14 @@ describe("recorded", () => {
       [{ status: null, stopped: "time" }, "time"],
       [{ status: null, stopped: "output" }, "output"],
       [{ status: 137 }, "exit"],
+      [
+        {
+          status: 1,
+          stderr:
+            "warning: unused variable: `x`\n --> main.rs:1:17\n\nerror: linker `cc` not found\n  |\n  = note: No such file or directory\n\nerror: aborting due to 1 previous error; 1 warning emitted\n",
+        },
+        "exit",
+      ],
       [{ status: 101, stderr: "error: the compiler panicked" }, "exit"],
       [
         {
