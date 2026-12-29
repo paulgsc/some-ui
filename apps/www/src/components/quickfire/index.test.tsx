@@ -113,6 +113,21 @@ it("keeps a spoken reason under its card, and turns no card meanwhile", async ()
   expect(desk.listed().map(({ line }) => line)).toEqual([`${TYPESCRIPT.id}:q1`])
 })
 
+it("says which pick a reason was said for, though the pick changes", async () => {
+  open()
+  fireEvent.click(choice(/^A ?300/))
+  expect(screen.queryByText(WORDS.saidFor("A"))).toBeNull()
+  await flush(1_000)
+  fireEvent.click(takeButton())
+  await flush(3_000)
+  fireEvent.click(takeButton())
+  await flush(1_000)
+  expect(screen.getByText(WORDS.saidFor("A"))).toBeTruthy()
+  fireEvent.click(choice(/^B ?done/))
+  expect(choice(/^B ?done/).getAttribute("aria-pressed")).toBe("true")
+  expect(screen.getByText(WORDS.saidFor("A"))).toBeTruthy()
+})
+
 it("opens a set part-way through on its first card not picked", () => {
   open()
   fireEvent.click(choice(/^A ?300/))

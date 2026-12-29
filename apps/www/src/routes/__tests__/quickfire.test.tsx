@@ -13,11 +13,19 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { NOW, TYPESCRIPT } from "@/lib/quickfire/__tests__/fixture"
 import { quickfireStore } from "@/lib/quickfire/store"
+import { QUICKFIRE_WORDS } from "@/lib/quickfire/words"
 
 vi.stubEnv("VITE_DEVICE_BACKEND", "true")
 vi.stubGlobal("scrollTo", vi.fn())
@@ -89,4 +97,24 @@ it("puts the list in a set's place when the set was opened by its address", asyn
   phone.back()
   await screen.findByText("Elsewhere")
   expect(phone.at()).toBe("/elsewhere")
+})
+
+it("leaves one list behind when an open set's week ends, or it was never here", async () => {
+  const phone = shown(["/elsewhere", "/quickfire"])
+  fireEvent.click(await screen.findByRole("button", { name: LIST }))
+  await screen.findByRole("button", { name: ALL_CARDS })
+  vi.setSystemTime(Date.parse("2027-01-18T08:01:00Z"))
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"))
+  })
+  await screen.findByText(QUICKFIRE_WORDS.none)
+  await waitFor(() => expect(phone.at()).toBe("/quickfire"))
+  phone.back()
+  await screen.findByText("Elsewhere")
+  cleanup()
+
+  const lost = shown(["/elsewhere", "/quickfire?set=2027-w01-rust"])
+  await waitFor(() => expect(lost.at()).toBe("/quickfire"))
+  lost.back()
+  await screen.findByText("Elsewhere")
 })

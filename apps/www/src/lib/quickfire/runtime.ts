@@ -42,7 +42,12 @@ export type Quickfire = {
   readonly getSnapshot: () => QuickfireSnapshot
   readonly subscribe: (listener: () => void) => () => void
   readonly pick: (set: string, card: string, choice: string) => void
-  readonly copy: (set: string, card: string) => void
+  /**
+   * Copies the card as picked, with `reason` only when it was said for the
+   * pick that stands. The screen has no words to give until home's hearing
+   * reaches the phone (#4471).
+   */
+  readonly copy: (set: string, card: string, reason?: SaidReason) => void
   /** Lets go of the last copy: read, or its card left. One under way lands as stale. */
   readonly closeCopy: () => void
   /** Closes the word that a pick wasn't kept; the next one lost says it again. */
@@ -72,6 +77,39 @@ export const pickedOf = (
 ): string | null =>
   picks.filter((pick) => pick.set === set && pick.card === card).at(-1)
     ?.choice ?? null
+
+/** The letter that stood on a card at `at`, an ISO time: what a reason said then was said for. */
+export const pickedAt = (
+  picks: ReadonlyArray<QuickfirePick>,
+  set: string,
+  card: string,
+  at: string
+): string | null =>
+  pickedOf(
+    picks.filter((pick) => Date.parse(pick.at) <= Date.parse(at)),
+    set,
+    card
+  )
+
+/** A reason said for a card, once its words are heard. */
+export type SaidReason = {
+  readonly words: string
+  /** When it was recorded, as an ISO time. */
+  readonly at: string
+}
+
+/** Whether a reason said at `at` was said after the pick that stands was made, so it speaks for it. */
+const isForPick = (
+  picks: ReadonlyArray<QuickfirePick>,
+  set: string,
+  card: string,
+  at: string
+): boolean => {
+  const last = picks
+    .filter((pick) => pick.set === set && pick.card === card)
+    .at(-1)
+  return last !== undefined && Date.parse(last.at) <= Date.parse(at)
+}
 
 export function createQuickfire({
   store,
@@ -136,7 +174,7 @@ export function createQuickfire({
           : {}),
       })
     },
-    copy: (id, card): void => {
+    copy: (id, card, reason): void => {
       const asked = cardOf(id, card)
       if (asked === undefined) return
       const copy = startCopy(snapshot.copy, reasonRef(id, card))
@@ -145,7 +183,15 @@ export function createQuickfire({
       runCopy(
         write,
         copy.seq,
-        copyForChat({ card: asked, picked, said: null }),
+        copyForChat({
+          card: asked,
+          picked,
+          said:
+            reason !== undefined &&
+            isForPick(snapshot.picks, id, card, reason.at)
+              ? reason.words
+              : null,
+        }),
         settle
       )
     },

@@ -6,7 +6,12 @@
  * runtime's snapshot and forwards taps (`@/lib/quickfire`).
  */
 import type { JSX } from "react"
-import { useEffect, useState, useSyncExternalStore } from "react"
+import {
+  useEffect,
+  useEffectEvent,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import type { QuickfireCard, QuickfireSet } from "@some-ui/interview-week"
 import { reasonRef } from "@some-ui/interview-week"
 import {
@@ -28,7 +33,7 @@ import { takeItemView } from "@some-ui/voice-capture"
 import { useMinuteClock } from "@/lib/clock"
 import type { QuickfireTakes } from "@/lib/quickfire"
 import type { Quickfire, QuickfireSnapshot } from "@/lib/quickfire/runtime"
-import { pickedOf } from "@/lib/quickfire/runtime"
+import { pickedAt, pickedOf } from "@/lib/quickfire/runtime"
 import { QUICKFIRE_WORDS as WORDS } from "@/lib/quickfire/words"
 
 export type QuickfireProps = {
@@ -43,9 +48,12 @@ export type QuickfireProps = {
 const Reason = ({
   line,
   takes,
+  pickAt,
 }: {
   line: string
   takes: QuickfireTakes
+  /** The letter picked at an ISO time; null for none. */
+  pickAt: (at: string) => string | null
 }): JSX.Element => {
   const { pattern } = takes
   const taken = useTakePattern(pattern)
@@ -53,6 +61,8 @@ const Reason = ({
   // The card left, or the page: a take under way stops and is kept.
   useEffect(() => (): void => pattern.leave(), [pattern, line])
   const view = takeItemView(taken, kept.takes, line, pattern.options)
+  const said = view.current.at(0)
+  const saidFor = said === undefined ? null : pickAt(said.take.recordedAt)
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold">{WORDS.sayWhy}</h3>
@@ -65,6 +75,11 @@ const Reason = ({
         onPlay={pattern.play}
         onRedo={(id) => pattern.tap(line, id)}
       />
+      {saidFor !== null && (
+        <p className="text-muted-foreground text-sm">
+          {WORDS.saidFor(saidFor)}
+        </p>
+      )}
     </section>
   )
 }
@@ -146,7 +161,11 @@ const Card = ({
       {picked !== null && (
         <>
           <p className="text-muted-foreground text-sm">{WORDS.told}</p>
-          <Reason line={line} takes={takes} />
+          <Reason
+            line={line}
+            takes={takes}
+            pickAt={(at) => pickedAt(snapshot.picks, set, card.id, at)}
+          />
           <CopyForChat
             line={line}
             copy={snapshot.copy}
@@ -230,6 +249,12 @@ export const QuickfireScreen = ({
   const minute = useMinuteClock().getTime()
   useEffect(() => quickfire.refresh(), [quickfire, minute])
   const set = snapshot.sets.find(({ id }) => id === open)
+  // Its week ended, or this phone never held it: the list, address and all.
+  const isGone = open !== null && set === undefined
+  const leave = useEffectEvent((): void => onOpen(null))
+  useEffect(() => {
+    if (isGone) leave()
+  }, [isGone])
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4">
       {snapshot.notKept && (
