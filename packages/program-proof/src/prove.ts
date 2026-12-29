@@ -150,10 +150,22 @@ const ManifestSchema = z.object({
 })
 
 /**
+ * The names a page has which stay node's own: its clock, its console and
+ * what works on any value. Every node from 22.18 has them, so none is missed.
+ */
+const NODES = [
+  ...["atob", "btoa", "console", "crypto", "performance"],
+  ...["clearImmediate", "clearInterval", "clearTimeout"],
+  ...["global", "globalThis", "process", "queueMicrotask"],
+  ...["setImmediate", "setInterval", "setTimeout", "structuredClone"],
+]
+
+/**
  * Gives a React program the page it renders in before its first line: every
  * name a browser's window has, since tsc takes them all and one missing would
- * throw where a browser doesn't. A web class is the page's own even where node
- * has one, since they take one another: node's `FormData` refuses a form,
+ * throw where a browser doesn't. A name node has too is the page's, but
+ * for those in `NODES`: a node to come may have more (from 25, a
+ * `localStorage` that holds nothing), and the web's classes take one another: node's `FormData` refuses a form,
  * which React only logs, so its action would seem never to run. JavaScript's
  * own names, node's timers and its console stay node's, and the page throws
  * JavaScript's own errors. A page's `fetch` answers nothing: node's `fetch` sends a page's
@@ -162,18 +174,20 @@ const ManifestSchema = z.object({
 const PAGE = `import { Window } from "happy-dom"
 import { runInNewContext } from "node:vm"
 const window = new Window()
-const language = new Set(runInNewContext("Object.getOwnPropertyNames(globalThis)"))
+const kept = new Set([
+  ...runInNewContext("Object.getOwnPropertyNames(globalThis)"),
+  ...${JSON.stringify(NODES)},
+])
 for (const name of ["Error", "RangeError", "SyntaxError", "TypeError"]) window[name] = globalThis[name]
 const names = new Set()
 for (let from = window; from !== null && from !== Object.prototype; from = Object.getPrototypeOf(from))
   for (const name of Object.getOwnPropertyNames(from)) names.add(name)
 for (const name of names) {
-  const isClass = /^[A-Z]/.test(name)
-  if (language.has(name) || (name in globalThis && !isClass)) continue
+  if (kept.has(name)) continue
   const value = window[name]
   if (value === undefined) continue
   // A method keeps its window; a class is itself.
-  const bound = typeof value === "function" && !isClass ? value.bind(window) : value
+  const bound = typeof value === "function" && !/^[A-Z]/.test(name) ? value.bind(window) : value
   Object.defineProperty(globalThis, name, { value: bound, writable: true, configurable: true })
 }
 window.fetch = () => {
