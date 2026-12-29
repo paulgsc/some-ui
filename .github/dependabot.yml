@@ -61,9 +61,11 @@ updates:
       # mcr.microsoft.com/playwright:v<version>-noble digest in
       # infra/render/Dockerfile, whose Chromium headless shell home renders
       # with, and nixpkgs' playwright-driver (flake.lock, read by
-      # nix/playwright), whose Chromium CI's e2e runs. Then `motion prove`
-      # on home, since video-motion proves its frames byte-identical against
-      # that image (#3047 is what moving one pin alone looks like).
+      # nix/playwright), whose Chromium CI's e2e runs. The image's
+      # own publish then runs `motion prove` in it, and pushes nothing that
+      # fails (C3058). nixpkgs may lag: the e2e suites on the bump's PR say
+      # whether its Chromium still does (#3047 is what moving one npm pin alone
+      # looks like).
       playwright:
         patterns:
           - "@playwright/*"

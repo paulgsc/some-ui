@@ -26,8 +26,9 @@
 # What paulgsc/server's call-render.yml relies on: the recorders run from
 # /opt/some-ui/apps/www with /opt/some-ui/node_modules/.bin/tsx; the motion
 # from /opt/some-ui/packages/video-motion with its own node_modules/.bin/tsx;
-# the stage at /opt/stage; nothing in /usr/local/bin (render-calls.sh is
-# mounted there); nothing fetched at run time.
+# the stage at /opt/stage; render-calls.sh mounted as one file in
+# /usr/local/bin, never over the folder, which holds Node; nothing fetched at
+# run time.
 FROM mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
 
 # ffmpeg from snapshot.ubuntu.com, which serves the archive as it stood at

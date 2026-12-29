@@ -1,0 +1,23 @@
+{
+  "id": "C3058",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:.github/dependabot.yml",
+    "some-ui:infra/render/Dockerfile",
+    "some-ui:.github/workflows/render-docker-release.yml"
+  ],
+  "chose": "A Playwright bump no longer waits for `motion prove` run by hand on home. The render image's publish workflow already runs that proof, `prove sample`, inside the image it built, with home's limits on memory, processors and network, and pushes nothing that fails; that is enough to merge on. It shows that the image draws the same bytes twice on CI's machine. It does not show that on home's processor, nor that the frames look as they did.",
+  "options": [
+    "the publish workflow's proof is enough (chosen)",
+    "the proof is also run on home before the bump is called done, as .github/dependabot.yml said"
+  ],
+  "gray": "Bytes match per machine, so CI's proof says nothing certain about home's processor, and the owner had been asked to run home's proof for 1.65.1 (#3431). No session reaches home to run it, so keeping the step means each bump waits on the owner. The coordinator of run #4193 decided it: a failing image is never published, and home's release can be rolled back.",
+  "undo": "Record a call that moves this one, and put the home step back in .github/dependabot.yml's Playwright comment.",
+  "refs": [
+    "#4193",
+    "#4509",
+    "#3431",
+    "#3198"
+  ]
+}
