@@ -45,8 +45,8 @@ export type Preset = ReadonlyArray<Block | IgnoreBlock>
 /**
  * What a workspace's `oxlint.config.ts` exports. Named here because a
  * workspace that emits that file's declaration can't name `oxlint`'s own type,
- * which only the kit installs (TS2883). The intersection keeps this name: a
- * bare alias is written out as `oxlint`'s.
+ * since it doesn't install `oxlint` (TS2883). The intersection keeps this name:
+ * a bare alias is written out as `oxlint`'s.
  */
 export type LintConfig = OxlintConfig & Record<never, never>
 
