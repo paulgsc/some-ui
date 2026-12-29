@@ -157,7 +157,7 @@ describe("a session of this phone's own that left it", () => {
     expect(sessions.map((s) => s.name)).toEqual(["other", "mine"])
     expect(sessions[1]?.updatedAt).toBe(mine.updatedAt)
     expect(sessions[0]?.updatedAt).toBe(other.completedAt)
-    expect([...fromHome].sort()).toEqual([mine.id, other.id])
+    expect([...fromHome.keys()].sort()).toEqual([mine.id, other.id])
     expect([...left]).toEqual([mine.id])
   })
 
