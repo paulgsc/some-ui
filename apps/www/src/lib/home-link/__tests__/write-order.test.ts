@@ -299,7 +299,7 @@ describe("a write home calls late", () => {
       },
     ],
   ])(
-    "goes again at once above what home has, by a run or a tap, %s",
+    "leaves its record for the next run, or goes again at once where a tap keeps none, %s",
     async (_, lose) => {
       for (let n = 0; n < 3; n += 1) await start()
       const item = { id: "s1", now: "first" }
@@ -309,14 +309,19 @@ describe("a write home calls late", () => {
       await start()
       item.now = "second"
       await run(item, held)
-      expect(held).toEqual(new Set(["first", "second"]))
-      expect(home.stands.get("/session-notes/stop/s1")).toBe('{"now":"second"}')
+      // Late, by the number the phone lost: not held, and sent once.
+      expect(held).toEqual(new Set(["first"]))
+      expect(home.stands.get("/session-notes/stop/s1")).toBe('{"now":"first"}')
+      item.now = "third"
+      await run(item, held)
+      expect(held).toEqual(new Set(["first", "third"]))
+      expect(home.stands.get("/session-notes/stop/s1")).toBe('{"now":"third"}')
       // And the number it was put right to is kept: the next start's go once.
       await start()
       const before = home.sent.length
-      expect(await write("PUT", "/session-notes/stop/s1", "third")).toBe(200)
+      expect(await write("PUT", "/session-notes/stop/s1", "fourth")).toBe(200)
       expect(home.sent).toHaveLength(before + 1)
-      // A tap that keeps nothing to send later is the first there.
+      await write("PUT", "/ideas/x", "idea")
       lose()
       await start()
       expect(await write("PUT", "/ideas/x/furnishing", "a")).toBe(200)
@@ -329,7 +334,7 @@ describe("a write home calls late", () => {
       const tap = send("PUT", "/idea-lists/topics/x")
       expect((await send("PUT", "/ideas/i1", "idea")).status).toBe(200)
       home.next.is = "on its way"
-      const last = send("PUT", "/ideas/i2", "idea")
+      const last = send("PUT", "/ideas/i1/furnishing", "marks")
       await vi.waitFor(() => {
         expect(home.sent).toHaveLength(3)
       })
@@ -337,12 +342,90 @@ describe("a write home calls late", () => {
       expect((await tap).status).toBe(200)
       home.arrive()
       expect((await last).status).toBe(200)
+      // And an idea's own, its mark having gone ahead.
+      home.next.is = "on its way"
+      const drain = send("PUT", "/ideas/i1", "changed")
+      expect((await send("PUT", "/ideas/i1/set-aside")).status).toBe(200)
+      home.arrive()
+      expect((await drain).status).toBe(200)
     })
     // No two went under one number.
     const under = home.sent.map(({ writeOrder }) => writeOrder)
     expect(new Set(under).size).toBe(under.length)
     expect(home.stands.has("/idea-lists/topics/x")).toBe(true)
-    expect(home.stands.get("/ideas/i1")).toBe("idea")
+    expect(home.stands.get("/ideas/i1")).toBe("changed")
+  })
+
+  it("goes over none asked for since, though one between them has ended", async () => {
+    const path = "/ideas/i1"
+    await link.send(async (send) => {
+      const onWay: Array<Promise<HomeAnswer>> = []
+      for (const body of ["a", "b"]) {
+        home.next.is = "on its way"
+        onWay.push(send("PUT", path, body))
+        await vi.waitFor(() => {
+          expect(home.sent).toHaveLength(onWay.length)
+        })
+      }
+      home.arrive()
+      await onWay[0]
+      expect((await send("PUT", path, "c")).status).toBe(200)
+      home.arrive()
+      expect((await onWay[1]).status).toBe(412)
+    })
+    expect(home.stands.get(path)).toBe("c")
+  })
+
+  it("waits, whichever kind but Ideas it is of: a run looks at home again before it sends", async () => {
+    for (const { under, method, path } of ROUTES) {
+      const order = createWriteOrder(inMemoryStorage(), () => NOW)
+      let sent = 0
+      await order.inOrder(method, path, (writeOrder) => {
+        sent += 1
+        return Promise.resolve({
+          status: 412,
+          body: JSON.stringify({
+            error: { code: "late_write" },
+            highest: writeOrder,
+          }),
+        })
+      })
+      expect(sent, path).toBe(under.startsWith("idea") ? 3 : 1)
+    }
+  })
+
+  it("isn't sent again once the run is stopped, which ends without waiting its turn", async () => {
+    home.next.is = "on its way"
+    let isSpent = false
+    const drained = link.drain(async (send) => {
+      const late = send("PUT", "/ideas/i1", "idea")
+      await vi.waitFor(() => {
+        expect(home.sent).toHaveLength(1)
+      })
+      const call = lastSent()
+      home.take({ ...call, writeOrder: (call.writeOrder ?? 0) + 1 })
+      // The rest of the pace's burst, and more: whatever is asked now waits.
+      for (let n = 0; n < 200; n += 1)
+        void send("GET", "/ideas").catch(() => undefined)
+      isSpent = true
+      await late
+    })
+    await vi.waitFor(() => {
+      expect(isSpent).toBe(true)
+    })
+    const tap = link.send(() => Promise.resolve("tapped"))
+    const ended: Array<string> = []
+    void drained.then(({ kind }) => ended.push(kind))
+    home.arrive()
+    // No timer of the pace runs here: a run waiting its turn wouldn't end.
+    for (let n = 0; n < 5; n += 1)
+      await new Promise((done) => {
+        setTimeout(done, 0)
+      })
+    expect(ended).toHaveLength(1)
+    expect(ended).not.toContain("done")
+    expect(await tap).toEqual({ kind: "done", value: "tapped" })
+    expect(home.sent.filter(({ method }) => method === "PUT")).toHaveLength(1)
   })
 
   it("waits, not sent again, where a newer one of its own path was asked for since", async () => {
@@ -496,5 +579,7 @@ describe("the app's own link", () => {
       "undefined",
       "number",
     ])
+    // Where each launch begins is kept with the app's own.
+    expect(storage.getItem("home-link:write-order")).not.toBeNull()
   })
 })

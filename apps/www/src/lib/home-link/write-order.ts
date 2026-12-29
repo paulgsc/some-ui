@@ -8,17 +8,20 @@
  * kind, and answers any other `412`, `late_write`, with that highest
  * (paulgsc/server). Two phones' numbers are never compared.
  *
- * One called late while its sender still waits is sent again at once, above
- * that highest, unless this phone has asked for a newer write of the same
- * path since: writes of two records can cross on their way, and the late one
- * is still the last this phone said of its own.
+ * One of Ideas' called late while its sender still waits is sent again at
+ * once, above that highest, unless this phone has asked for a newer write of
+ * the same path since: a tap there goes beside the drain, so writes of two
+ * records can cross on their way, and it keeps nothing to send later. Any
+ * other kind's leaves its record for the next run, which first reads home
+ * again where it does: sent again without that, a shelf removal or a session's
+ * answers could take the place of what the other phone has kept since.
  *
  * WRO1 (promise, Change-Kind: defect, #4431):
  * - Claim: of the writes this phone asks for of one path of a numbered kind,
  *   an earlier one never stands on home over a later one, whichever order they
- *   arrive in; and a write home calls late, still the last asked for of its
- *   path, goes again under a new number, while any other leaves its record to
- *   be sent as it is by then.
+ *   arrive in; and a write home calls late leaves its record to be sent as
+ *   it is by then, or, of Ideas and still the last asked for of its path, goes
+ *   again under a new number.
  * - Family: every kind home keeps by versions the phone writes over (`ORDER`)
  *   × the method × who sends it (a run that keeps the record, a tap that
  *   keeps none) × what came of the earlier write (answered, unanswered, its
@@ -28,10 +31,11 @@
  * - Proof: `__tests__/write-order.test.ts`; home's half is paulgsc/server's.
  * - Tolerance: home keeps the highest in memory, so a write still on its way
  *   as home restarts is taken as new until this phone writes that kind again.
- *   Until home has once said it takes a number, none is sent. One called late
- *   each of `TRIES` times, others going ahead of it at every one, ends as its
- *   last answer: a record waits for the next run, and a tap that keeps none
- *   says home didn't take it. The kinds `ORDER` gives a reason for carry no
+ *   Until home has once said it takes a number, none is sent. Where a full
+ *   phone couldn't keep its number, the first write of a kind after the app
+ *   starts can be called late once, and waits for the next run. An idea's tap
+ *   called late each of `TRIES` times, others going ahead of it at every one,
+ *   isn't written, and the screen says home didn't take it. The kinds `ORDER` gives a reason for carry no
  *   number (#4503 for those home doesn't number yet).
  */
 import type { HomeAnswer, KeyedStorage } from "@some-ui/core-utils"
@@ -47,18 +51,27 @@ type DocKind = {
 }[keyof Kinds]
 
 /** The first part of a numbered kind's paths (home orders `ideas` and `idea-lists` as one); or why it carries no number. */
-type Ordered = { readonly under: string } | { readonly not: string }
+type Ordered =
+  | {
+      readonly under: string
+      /** What a write called late does, its sender still waiting. */
+      readonly late: "goes again" | "waits"
+    }
+  | { readonly not: string }
+
+/** The most times one write goes. */
+const TRIES = 3
 
 const NOT_YET =
   "Home doesn't number it yet (#4503), so a late write of it can still stand over a newer one."
 
 export const ORDER = {
-  aph: { under: "aph" },
-  ideas: { under: "ideas" },
-  ideaLists: { under: "idea-lists" },
-  korean: { under: "korean" },
-  sessionNotes: { under: "session-notes" },
-  shelf: { under: "shelf" },
+  aph: { under: "aph", late: "waits" },
+  ideas: { under: "ideas", late: "goes again" },
+  ideaLists: { under: "idea-lists", late: "goes again" },
+  korean: { under: "korean", late: "waits" },
+  sessionNotes: { under: "session-notes", late: "waits" },
+  shelf: { under: "shelf", late: "waits" },
   feedVideos: { not: NOT_YET },
   voiceNotes: { not: NOT_YET },
   studioVideos: { not: "Each revision has its own path." },
@@ -68,8 +81,13 @@ export const ORDER = {
   routineOpened: { not: NOT_YET },
 } as const satisfies Readonly<Record<DocKind, Ordered>>
 
-const UNDER: ReadonlySet<string> = new Set(
-  Object.values(ORDER).flatMap((kind) => ("under" in kind ? [kind.under] : []))
+/** How many times a write under each numbered kind's paths may go. */
+const TRIES_UNDER: ReadonlyMap<string, number> = new Map(
+  Object.values(ORDER).flatMap((kind) =>
+    "under" in kind
+      ? [[kind.under, kind.late === "goes again" ? TRIES : 1] as const]
+      : []
+  )
 )
 
 /** The contract epoch from which home takes a number. */
@@ -81,8 +99,6 @@ const PER_LAUNCH = 2 ** 20
 const MOST_LAUNCHES = 2 ** 32
 /** The most a kept one may: far past any phone's, and below home's, so that no start runs into that. */
 const MOST_KEPT = MOST_LAUNCHES / 2
-/** The most times one write goes. */
-const TRIES = 3
 
 const KEY = "home-link:write-order"
 
@@ -121,7 +137,7 @@ export type WriteOrder = {
    * Home's answer to `method` to `path`, sent by `go` under the number it is
    * given, its place among this phone's from when this is called: above every
    * one before it, or null for one that carries none. Called late, it goes
-   * again, as above.
+   * again or waits, as above.
    */
   readonly inOrder: (
     method: string,
@@ -150,9 +166,11 @@ export function createWriteOrder(
       keep({ ...kept, isTaken: true })
     return kept.isTaken
   }
-  const isNumbered = (method: string, path: string): boolean => {
+  /** How many times `method` to `path` may go; null for one that carries no number. */
+  const triesOf = (method: string, path: string): number | null => {
     const [, under = ""] = path.split(/[/?]/)
-    return method !== "GET" && UNDER.has(under) && isTaken()
+    const tries = method === "GET" ? undefined : TRIES_UNDER.get(under)
+    return tries !== undefined && isTaken() ? tries : null
   }
   /** Whether home called it late, the next going above home's highest. */
   const isLate = ({ status, body }: HomeAnswer): boolean => {
@@ -171,7 +189,8 @@ export function createWriteOrder(
   const asked = new Map<string, { newest: symbol; waiting: number }>()
   return {
     inOrder: async (method, path, go): Promise<HomeAnswer> => {
-      if (!isNumbered(method, path)) return go(null)
+      const most = triesOf(method, path)
+      if (most === null) return go(null)
       const mine = Symbol(path)
       const ours = asked.get(path) ?? { newest: mine, waiting: 0 }
       ours.newest = mine
@@ -185,7 +204,7 @@ export function createWriteOrder(
           : answer
       }
       try {
-        return await send(TRIES)
+        return await send(most)
       } finally {
         ours.waiting -= 1
         if (ours.waiting === 0) asked.delete(path)
