@@ -18,9 +18,15 @@ const page: Pages = (url) => {
   if (url === `${PAGE}?down`) return { kind: "away", why: "it answered 503" }
   const doc = document.implementation.createHTMLDocument()
   if (url === `${PAGE}?deep`) {
-    // Stands in for some 4,000 nested blocks, which take seconds to build.
+    // Stands in for some 6,000 nested blocks, which take seconds to build.
     doc.querySelector = (): never => {
       throw new RangeError("Maximum call stack size exceeded")
+    }
+    return { kind: "page", doc }
+  }
+  if (url === `${PAGE}?ours`) {
+    doc.querySelector = (): never => {
+      throw new TypeError("a fault of ours")
     }
     return { kind: "page", doc }
   }
@@ -129,6 +135,12 @@ describe("a ticket's readings", () => {
       expect(problems).toEqual([])
     }
   )
+
+  it("are never left out for a fault of ours", () => {
+    expect(() => read(ticket({ ...reading, url: `${PAGE}?ours` }))).toThrow(
+      "a fault of ours"
+    )
+  })
 
   it("start with READINGS_FROM: none before it, at least one from it", () => {
     expect(read(ticket(reading), "2027-w01")).toEqual({

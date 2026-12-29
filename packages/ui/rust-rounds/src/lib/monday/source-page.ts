@@ -136,7 +136,9 @@ function drawnOf(el: Element, depth: number): Array<PassageBlock> {
     return code === "" ? [] : [{ kind: "code", code, depth }]
   }
   if (el.tagName === "TR") {
-    const cells = [...el.children].map((cell) => lineOf([cell]))
+    const cells = childrenOf(el)
+      .filter(isElement)
+      .map((cell) => lineOf([cell]))
     // A blank cell keeps its place, so none after it reads as its column's.
     const text = cells.map((cell) => (cell === "" ? "(blank)" : cell))
     return cells.every((cell) => cell === "")

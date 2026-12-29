@@ -107,6 +107,16 @@ describe("a passage copied from its source", () => {
     })
   })
 
+  it("holds none of a table's row either", () => {
+    const doc = document.implementation.createHTMLDocument()
+    doc.body.innerHTML =
+      "<main><table><tr><td>One</td><script>unseen</script><template>unseen</template><td>two</td></tr></table></main>"
+    expect(copyPassage(doc, "https://x/", { from: "One", to: "two" })).toEqual({
+      ok: true,
+      passage: [text("One · two")],
+    })
+  })
+
   it("takes a block whole, wherever in it its ends are", () => {
     expect(why(copy("#modes", { from: "By value", to: "A note." }))).toMatch(
       /inside the one that starts "Move\. By value <always>\."/

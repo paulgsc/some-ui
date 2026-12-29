@@ -13,7 +13,8 @@
  * Family: each subject; each kind of proof (a run, a page); and where on a
  * page the words sit: in its text, or where a browser never draws them (a
  * comment, an attribute, an element of core-utils' `UNDRAWN`).
- * Tolerance: words a page hides by its styling, or until they are asked for.
+ * Tolerance: words a page hides by its styling, until they are asked for, or
+ * by where they sit in a drawing or a formula.
  * Proof: "QP1" and "what a page says" in `__tests__/routine.test.ts`.
  *
  * QP2: a proof that can't be made costs its own set and no other.
