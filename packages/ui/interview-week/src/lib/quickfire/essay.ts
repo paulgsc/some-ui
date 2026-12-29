@@ -25,8 +25,9 @@
  * again, and one whose reason was said marked so, since it isn't played.
  *
  * The answer is told here and nowhere else, so only a week home lists as
- * `closed` makes an essay. A card with no pick, or no reason said, is taught
- * the same, and nothing says it was left (C2553); no essay keeps a score.
+ * `closed` makes an essay, and only one with a pick or a reason in it (C3072).
+ * A card with no pick, or no reason said, is taught the same, and nothing
+ * says it was left (C2553); no essay keeps a score.
  *
  * Code writes the cut list: the order, the cards, who picked what, the
  * proof's line and every joining word. The model writes only what is said of

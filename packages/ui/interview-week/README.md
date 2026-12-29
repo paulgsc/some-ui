@@ -62,7 +62,8 @@ and all; it is public, so the routine must not offer them.
 (`@some-ui/video-render`'s `cards-essay.ts`) with a chapter for each language
 (C3046). For each card: the question, the owner's own reason, then the answer, why,
 and why not each other choice (C3047). `essayOwed` gives the routine what a week is
-owed, or why it has to wait: a set is still open, or a take isn't heard yet. The
+owed, or why it has to wait: a set is still open, or a take isn't heard yet. A week in
+which nothing was picked or said is owed none (C3072). The
 model writes only what is said (`sample-words.json`), and `quickfireEssay` checks it
 and gives the file to put. It teaches at most `TAUGHT_MOST` cards: one of each
 language, then the ones picked wrong, the ones with a reason to play, the ones with no pick,

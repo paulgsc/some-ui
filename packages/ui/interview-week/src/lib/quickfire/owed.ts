@@ -1,5 +1,5 @@
 /**
- * What a closed Quickfire week is owed an essay on (QF4,
+ * What a closed Quickfire week is owed an essay on, if it is owed one (QF4,
  * paulgsc/some-ui#4473), before the model writes a word: every card of the
  * week with its answer, the owner's pick and what home heard of their reason,
  * the twelve the essay teaches and the ones it only names, or why it has to
@@ -250,7 +250,9 @@ type Waits = {
   readonly why: string
   readonly takes: ReadonlyArray<string>
 }
-export type Owed = { readonly ok: true; readonly essay: EssayOwed } | Waits
+export type Owed =
+  /** The essay; null when the week owes none, since nothing was picked or said in it. */
+  { readonly ok: true; readonly essay: EssayOwed | null } | Waits
 
 const waits = (why: string, takes: ReadonlyArray<string> = []): Waits => ({
   ok: false,
@@ -338,7 +340,10 @@ const untaughtOf = (
 /**
  * The essay `week` is owed, from every set offered in it (its key and home's
  * record of it) and the mailbox's transcripts; or why it has to wait: the
- * week is still open, or home hasn't heard every take of it.
+ * week is still open, or home hasn't heard every take of it. A closed week in
+ * which nothing was picked and nothing said owes none (C3072), a take home
+ * heard as silence included; a pick or a reason that reaches home later still
+ * makes it owed.
  */
 export function essayOwed(input: {
   readonly week: string
@@ -366,6 +371,10 @@ export function essayOwed(input: {
   )
   if (unread.length > 0)
     return waits("home hasn't sent the words of every take", unread)
+  const isLeft = ({ pick, reason }: CardOwed): boolean =>
+    pick === null && reason.kind === "none"
+  if (sets.every(({ cards }) => cards.every(isLeft)))
+    return { ok: true, essay: null }
   const taught = taughtOf(sets)
   return {
     ok: true,

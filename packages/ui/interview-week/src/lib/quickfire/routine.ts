@@ -2,7 +2,7 @@
  * What the Quickfire routine is owed (QF5, paulgsc/some-ui#4474), chosen by
  * code from the mailbox alone, so two runs over the same mailbox choose the
  * same: this week's sets, one a subject, and the essay of each week that
- * closed (`./essay`).
+ * closed with something picked or said in it (`./essay`).
  *
  * **What a set asks** (C3033). First, at most `AGAIN_MOST` facts to ask
  * again, from the decay record Rust Rounds has
@@ -237,7 +237,8 @@ const ESSAYS_MOST = 1
 /**
  * The essays owed. A week waits while it was offered a set (by its file, or
  * home's record) that isn't in `held`: the essay is made of the sets it is
- * given, so it would leave that language out and say nothing of it.
+ * given, so it would leave that language out and say nothing of it. One in
+ * which nothing was picked or said owes none, and isn't listed (C3072).
  */
 function essaysOf(
   held: ReadonlyArray<SetHeld>,
@@ -281,7 +282,7 @@ function essaysOf(
       continue
     }
     const owed = essayOwed({ week, sets, transcripts })
-    if (owed.ok) essays.push(owed.essay)
+    if (owed.ok) essays.push(...(owed.essay === null ? [] : [owed.essay]))
     else waiting.push({ week, why: owed.why, takes: owed.takes })
   }
   return { essays: essays.slice(0, ESSAYS_MOST), waiting }

@@ -259,6 +259,44 @@ describe("what a week is owed", () => {
     expect([written.essays, written.waiting]).toEqual([[], []])
   })
 
+  it("owes a week nobody touched no essay, asks its facts again, and owes it once a pick comes late (C3072)", async () => {
+    const made = put(week(1), ["left", "alone"])
+    const other = put(week(1), ["hook"], "react")
+    const untouched = prepareQuickfire({
+      now: week(2),
+      ...mailbox([
+        { made, picks: [null, null] },
+        { made: other, picks: [null] },
+      ]),
+    })
+    expect([
+      untouched.essays,
+      untouched.waiting,
+      untouched.unheard,
+      untouched.unread,
+    ]).toEqual([[], [], [], []])
+    expect(againIn(untouched)).toEqual([
+      "alone: not-answered",
+      "left: not-answered",
+    ])
+    const finish = await finished(five({ concept: undefined }), {
+      ...untouched,
+      sets: [],
+    })
+    // Its one problem is the set this test writes unasked: no essay is missed.
+    expect(finish.problems).toEqual([
+      "2027-w02-rust: no set of that id is owed",
+    ])
+    const late = prepareQuickfire({
+      now: week(2),
+      ...mailbox([
+        { made, picks: [null, "right"] },
+        { made: other, picks: [null] },
+      ]),
+    })
+    expect(late.essays.map((essay) => essay.week)).toEqual(["2027-w01"])
+  })
+
   it("owes a full week of four sets its essay", () => {
     const topics = ["rust", "typescript", "react", "nextjs"]
     const puts = topics.map((topic) => ({
