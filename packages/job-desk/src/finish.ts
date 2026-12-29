@@ -37,7 +37,7 @@ export function finishWork(
         }
         case "some-ui.job-waiting/1":
         case "some-ui.job-step/1":
-        case "some-ui.job-step/2": {
+        case "some-ui.job-booking/1": {
           return []
         }
         default: {

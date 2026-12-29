@@ -8,5 +8,10 @@
   "M12": "We've attached a design exercise. Please send the completed response by January 5, 2027 at 5 PM\nPacific. This one asks for a two-page design proposal, not a coding implementation: outline the data\nmodel, explain tradeoffs, and give a test strategy. Estimate 60–90 minutes. The submission is by email\nto this recruiter.",
   "M13": "You have a new message. Sign in to your Indeed messages to read it.",
   "two clauses, one asks": "Thank you for completing the interview. Please submit your updated portfolio URL by Jan 3.",
-  "two asks": "Please complete the short quiz linked below by Jan 6. Please also send us two times next week for a one-hour interview at our Davis office."
+  "two asks": "Please complete the short quiz linked below by Jan 6. Please also send us two times next week for a one-hour interview at our Davis office.",
+  "M05 confirmed": "Your interview for Backend Engineer is confirmed for Wednesday Dec 30 at 2:00 PM Pacific, by video. Join at https://meet.northline-systems.example/intro",
+  "M05 moved": "Your interview is now Thursday Dec 31 at 2:00 PM Pacific. The same video link works: https://meet.northline-systems.example/intro",
+  "M10 confirmed": "Your screening call is confirmed for Dec 31 at 10:30 AM Pacific.",
+  "M10 cancelled": "Your screening call on Dec 31 at 10:30 AM Pacific is cancelled. We'll be in touch if we need anything more.",
+  "two asks confirmed": "See you on January 5 at 10:00 AM at our Davis office."
 }

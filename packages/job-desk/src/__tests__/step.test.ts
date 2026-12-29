@@ -11,15 +11,12 @@ import {
   dueDay,
   laDay,
   parseJobStep,
-  settledIn,
   STEP_DUE_DAYS,
   stepFileName,
   stepState,
 } from "@job-desk/step"
 import { MAX_DUE_PER_RUN, stepWork } from "@job-desk/step-work"
 import { describe, expect, it } from "vitest"
-
-import bookings from "@job-desk/sample.bookings.json"
 
 const FP = "acme|data analyst|remote"
 
@@ -137,59 +134,6 @@ describe("some-ui.job-step/1", () => {
       ...value,
     })
     expect(parseJobStep(raw).ok).toBe(false)
-  })
-})
-
-describe("some-ui.job-step/2, a booking (#4550)", () => {
-  const BOOKED = bookings[0]!
-  const read = (part: Record<string, unknown>): boolean =>
-    parseMailEvent(JSON.stringify({ ...BOOKED, ...part })).ok
-
-  it("has samples ready to put, and stands scheduled on its own day", () => {
-    const days = bookings.map((b) => {
-      const parsed = parseJobStep(JSON.stringify(b))
-      if (!parsed.ok) throw new Error(parsed.problem)
-      const step = parsed.value
-      expect(mailFindings(step, stepFileName(step.outcomeId))).toEqual([])
-      return stepState(null, step)
-    })
-    expect(days).toEqual(
-      ["2026-12-30", "2027-01-05", null].map((on) => ({
-        state: "scheduled",
-        on,
-        by: "signal",
-      }))
-    )
-  })
-
-  it("is a booking alone, every fact there or null", () => {
-    expect(read({})).toBe(true)
-    const { join: _join, ...missing } = BOOKED.booking
-    for (const part of [
-      { booking: missing },
-      { booking: { ...BOOKED.booking, join: "http://meet.example" } },
-      { on: "2026-12-30" },
-      { settled: "done", evidence: "completed" },
-    ]) {
-      expect(read(part)).toBe(false)
-    }
-  })
-
-  it("finds a zone no calendar knows", () => {
-    const at = { day: "2026-12-30", time: "14:00", zone: "Pacific" }
-    const parsed = parseJobStep(
-      JSON.stringify({ ...BOOKED, booking: { ...BOOKED.booking, at } })
-    )
-    if (!parsed.ok) throw new Error(parsed.problem)
-    expect(
-      mailFindings(parsed.value, stepFileName(parsed.value.outcomeId))
-    ).toEqual([expect.stringContaining("Pacific is no time zone")])
-  })
-
-  it("settles its step as a /1 does: the pass looks for it no more", () => {
-    expect([...settledIn(bookings).keys()]).toEqual(
-      bookings.map((b) => b.outcomeId)
-    )
   })
 })
 

@@ -57,12 +57,17 @@ export function standingOutcomes(
 /**
  * The replies whose step no longer waits on me: those I answered
  * (`standingAnswers`), and those my mail settled while I said nothing
- * (`step-settled`, JOBMAIL-ACT: booked, done or lapsed).
+ * (`step-settled`, JOBMAIL-ACT: booked, done or lapsed; `step-booking`,
+ * #4550: booked, or called off).
  */
 function stepsTaken(log: ReadonlyArray<JobEvent>): ReadonlySet<string> {
   return new Set([
     ...standingAnswers(log).keys(),
-    ...log.flatMap((e) => (e.type === "step-settled" ? [e.outcomeId] : [])),
+    ...log.flatMap((e) =>
+      e.type === "step-settled" || e.type === "step-booking"
+        ? [e.outcomeId]
+        : []
+    ),
   ])
 }
 

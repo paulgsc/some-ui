@@ -157,30 +157,47 @@ describe("coming up", () => {
     expect(booked(mine).map((b) => b.on)).toEqual(["2026-12-12"])
   })
 
-  it("keeps what mail says of a booking, and comes up on its day (#4550)", () => {
-    const settled = {
-      id: "step-s1",
-      at: "2026-12-13T10:00:00.000Z",
-      type: "step-settled",
-      outcomeId: "s1",
-      due: "2026-12-12",
-      settled: "scheduled",
-      on: "2026-12-15",
-      evidence: "invite",
-      source: "mail",
-      booking: {
-        at: { day: "2026-12-15", time: "14:00", zone: "America/Los_Angeles" },
-        mode: "video",
-        join: "https://meet.acme.example/intro",
-        place: null,
-      },
+  it("comes up on the day the newest message sets, and leaves when they call it off (#4550)", () => {
+    const booking = (id: string, at: string, day: string | null): JobEvent =>
+      EventSchema.parse({
+        id: `booking-s1-${id}`,
+        at,
+        type: "step-booking",
+        outcomeId: "s1",
+        source: "mail",
+        ...(day === null
+          ? { says: "cancelled" }
+          : {
+              says: "booked",
+              appointment: {
+                at: {
+                  day,
+                  time: "14:00",
+                  until: null,
+                  zone: "America/Los_Angeles",
+                },
+                mode: "video",
+                join: "https://meet.acme.example/intro",
+                place: null,
+                parking: "a key a newer home adds",
+              },
+            }),
+      })
+    const first = booking("b1", "2026-12-10T10:00:00Z", "2026-12-15")
+    const moved = booking("b2", "2026-12-11T10:00:00Z", "2026-12-16")
+    const off = booking("b3", "2026-12-12T10:00:00Z", null)
+    const days = (...log: ReadonlyArray<JobEvent>): unknown => {
+      const state = { ...base, log: [outcome("s1", "screen"), ...log] }
+      return [
+        booked(state).map((b) => b.on),
+        briefLink(state, ["s1"], null),
+        briefView(state, "s1").step.state,
+      ]
     }
-    const event = EventSchema.parse(settled)
-    expect(event).toEqual(settled)
-    const state = { ...base, log: [outcome("s1", "screen"), event] }
-    expect(booked(state).map((b) => [b.outcomeId, b.on])).toEqual([
-      ["s1", "2026-12-15"],
-    ])
+    expect(first).toMatchObject({ appointment: { mode: "video" } })
+    expect(days(first)).toEqual([["2026-12-15"], "s1", "scheduled"])
+    expect(days(moved, first)).toEqual([["2026-12-16"], "s1", "scheduled"])
+    expect(days(first, moved, off)).toEqual([[], null, "cancelled"])
   })
 
   it("reads a retired go as going through with no day, after the days set", () => {

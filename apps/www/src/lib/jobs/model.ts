@@ -28,7 +28,7 @@ import type {
   FRICTION,
   JobBrief,
   JobsRun,
-  Booking,
+  JobBooking,
   JobStep,
   NextStepReason,
   OUTCOMES,
@@ -242,6 +242,12 @@ export type JobEvent = { id: string; at: string } & (
    * it (`stepState`). Only home records it.
    */
   | ({ type: "step-settled"; source: "mail" } & SettledFields)
+  /**
+   * What a message says of an appointment an ask led to
+   * (`some-ui.job-booking/1`, #4550), `at` when it was sent. Only home
+   * records it.
+   */
+  | ({ type: "step-booking"; source: "mail" } & BookingFields)
   /** An outcome taken back, by its event's id; it stays in the log. */
   | { type: "outcome-withdrawn"; outcomeId: string }
   /**
@@ -432,15 +438,17 @@ export const EMPTY: JobsState = {
 type Stamp = { id: string; at: string }
 
 /** An event as a screen asks for it: the runtime stamps `id` and `at`. */
-/**
- * A `some-ui.job-step/1`'s fields as home records them: each member's,
- * without the file's schema and id. A `/2` is recorded as the same scheduled
- * event, its day as `on`, with its `booking` beside it (#4550).
- */
+/** A `some-ui.job-step/1`'s fields as home records them: each member's, without the file's schema and id. */
 type SettledFields = JobStep extends infer S
-  ? S extends { schema: "some-ui.job-step/1" }
-    ? Omit<S, "schema" | "id"> &
-        (S extends { settled: "scheduled" } ? { booking?: Booking } : unknown)
+  ? S extends JobStep
+    ? Omit<S, "schema" | "id">
+    : never
+  : never
+
+/** A `some-ui.job-booking/1`'s fields as home records them, its `sent` the event's `at`. */
+type BookingFields = JobBooking extends infer B
+  ? B extends JobBooking
+    ? Omit<B, "schema" | "id" | "sent">
     : never
   : never
 
@@ -604,6 +612,7 @@ function formOf(event: JobEvent): { owner: string; ref: string } | null {
     case "applied":
     case "mail-waiting":
     case "step-settled":
+    case "step-booking":
     case "outcome-withdrawn":
     case "answered":
     case "disagree":
@@ -704,7 +713,8 @@ function withinLimits(event: Draft): boolean {
     // Only home records these, from mail: the phone never drafts one.
     case "applied":
     case "mail-waiting":
-    case "step-settled": {
+    case "step-settled":
+    case "step-booking": {
       return false
     }
     default: {

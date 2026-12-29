@@ -9,11 +9,11 @@
 import type {
   Board,
   JobBrief,
-  JobStep,
   NextStepKind,
+  Settlement,
   StepState,
 } from "@some-ui/job-desk"
-import { standingBriefs, stepOf, stepState } from "@some-ui/job-desk"
+import { settledIn, standingBriefs, stepOf, stepState } from "@some-ui/job-desk"
 
 import type { Application } from "./course"
 import {
@@ -25,39 +25,30 @@ import {
 import type { JobEvent, JobsState } from "./model"
 
 type Answered = JobEvent & { type: "answered" }
-type Settled = JobEvent & { type: "step-settled" }
 
-/**
- * What the mail pass settled of each step I left owed past its day, by the
- * reply's id (JOBMAIL-ACT): home records one per step, and the first stands.
- */
-function settledSteps(state: JobsState): ReadonlyMap<string, Settled> {
-  const settled = new Map<string, Settled>()
-  for (const e of state.log) {
-    if (e.type === "step-settled" && !settled.has(e.outcomeId))
-      settled.set(e.outcomeId, e)
-  }
-  return settled
-}
+/** What stands of each step mail speaks of, by the reply's id (`settledIn`). */
+const settledSteps = (state: JobsState): ReadonlyMap<string, Settlement> =>
+  settledIn(state.log.flatMap((e) => settlementOf(e) ?? []))
 
-/** A settled event as job-desk's file, for `stepState`. */
-const asStep = (e: Settled): JobStep => {
-  const { type: _type, source: _source, at: _at, ...rest } = e
-  if (rest.settled !== "scheduled")
+/** An event home recorded of a step from mail, as job-desk's file; null for any other. */
+function settlementOf(e: JobEvent): Settlement | null {
+  if (e.type === "step-settled") {
+    const { type: _type, source: _source, at: _at, ...rest } = e
     return { ...rest, schema: "some-ui.job-step/1" }
-  const { booking: _booking, ...step } = rest
-  return { ...step, schema: "some-ui.job-step/1" }
+  }
+  if (e.type === "step-booking") {
+    const { type: _type, source: _source, at: sent, ...rest } = e
+    return { ...rest, sent, schema: "some-ui.job-booking/1" }
+  }
+  return null
 }
 
 /** Where the step of the reply `outcomeId` stands: my answer over what mail showed. */
 function stateOf(
   answer: Answered | undefined,
-  settled: Settled | undefined
+  settled: Settlement | undefined
 ): StepState {
-  return stepState(
-    answer ?? null,
-    settled === undefined ? null : asStep(settled)
-  )
+  return stepState(answer ?? null, settled ?? null)
 }
 
 /**
@@ -129,7 +120,11 @@ export function briefLink(
       const a = answers.get(id)
       if (a !== undefined) return goingThrough(a) ? [a] : []
       const s = settled.get(id)
-      return s?.settled === "scheduled" ? [s] : []
+      return s !== undefined && stepState(null, s).state === "scheduled"
+        ? state.log.flatMap((e) =>
+            e.id === s.id ? [{ outcomeId: id, at: e.at }] : []
+          )
+        : []
     })
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
     .at(0)
@@ -199,11 +194,12 @@ export function booked(
       id: a.id,
       on: a.answer === "scheduled" ? (a.on ?? null) : null,
     })),
-    ...[...settledSteps(state).values()].flatMap((e) =>
-      e.settled === "scheduled" && !answers.has(e.outcomeId)
-        ? [{ outcomeId: e.outcomeId, id: e.id, on: e.on ?? null }]
+    ...[...settledSteps(state).values()].flatMap((e) => {
+      const step = stepState(null, e)
+      return step.state === "scheduled" && !answers.has(e.outcomeId)
+        ? [{ outcomeId: e.outcomeId, id: e.id, on: step.on }]
         : []
-    ),
+    }),
   ]
   return going
     .flatMap((a): ReadonlyArray<Booked> => {

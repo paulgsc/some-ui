@@ -4,7 +4,7 @@ import { z } from "zod"
 
 import { AppliedPartSchema, lineOf } from "./application"
 import { FORBIDDEN_TERMS } from "./policy"
-import type { NextStepKind, Request } from "./request"
+import type { Applied, Happens, NextStepKind, Request } from "./request"
 import {
   AppliedSchema,
   MAX_STEP_MINUTES,
@@ -218,8 +218,6 @@ const SuggestionSchema = z.strictObject({
   points: pointsOf,
 })
 
-export type Applied = z.infer<typeof AppliedSchema>
-
 /** /4's nine cards: the request, the application as saved, then /3's own. */
 const BriefCardsSchema4 = z.tuple([
   RequestSchema,
@@ -269,7 +267,7 @@ const briefBase = {
   role: AppliedPartSchema.nullable(),
 }
 
-/** Each version a deck may be, told apart by `schema`; the phone and home read both. */
+/** Each version a deck may be, told apart by `schema`; each stays readable. */
 export const JobBriefSchema = z.discriminatedUnion("schema", [
   z.strictObject({
     schema: z.literal(BRIEF_SCHEMA_4),
@@ -308,6 +306,15 @@ export function appliedOf(brief: JobBrief): Applied | null {
   return brief.schema === BRIEF_SCHEMA_4 ? brief.cards[1] : null
 }
 
+/** The last day anything they ask for can happen. */
+const lastDay = (happens: Happens): string | null =>
+  happens.is === "set"
+    ? happens.at.day
+    : (happens.times
+        .map((t) => t.day)
+        .sort()
+        .at(-1) ?? null)
+
 /** How a /4 request is done: their page when it has one, else the reply ready to send. */
 function actOf({ page, reply }: Request): StepAct | null {
   if (page !== null) return { via: "link", url: page }
@@ -318,15 +325,16 @@ function actOf({ page, reply }: Request): StepAct | null {
 
 /**
  * The step a deck asks: a /2 page reads as a link, and no page as no act. A
- * /4 request's one day is the day to answer by, else the day it is set for,
- * which the versions before it never told apart.
+ * /4 request's one day is the day to answer by, else the day it is set for or
+ * the last one offered, which the versions before it never told apart: the
+ * email's own day, whatever its zone.
  */
 export function stepOf(brief: JobBrief): Step {
   if (brief.schema === BRIEF_SCHEMA_4) {
     const request = brief.cards[0]
     const { kind, replyBy, happens, minutes } = request
-    const set = happens?.is === "set" ? happens.at.day : null
-    return { kind, by: replyBy?.day ?? set, minutes, act: actOf(request) }
+    const by = replyBy?.day ?? (happens === null ? null : lastDay(happens))
+    return { kind, by, minutes, act: actOf(request) }
   }
   if (brief.schema === BRIEF_SCHEMA) {
     const { kind, by, minutes, act } = brief.cards[0]

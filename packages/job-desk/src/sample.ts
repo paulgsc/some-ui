@@ -40,7 +40,7 @@ export type SampleRequest = {
  * `sample.requests.json` keeps what differs, so home's tests read one file.
  */
 export function sampleRequests(): ReadonlyArray<SampleRequest> {
-  const { sources, written, cards } = sampleBrief()
+  const { sources, cards } = sampleBrief()
   const [, ...research] = cards
   return requests.map(
     ({ message, event, company, role, request, applied }) => ({
@@ -51,7 +51,7 @@ export function sampleRequests(): ReadonlyArray<SampleRequest> {
         outcomeId: event.id,
         fingerprint: event.fingerprint ?? null,
         outcome: event.outcome,
-        written,
+        written: event.sent,
         sources,
         company,
         role,

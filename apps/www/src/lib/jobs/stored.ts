@@ -16,10 +16,10 @@ import {
   BOARDS,
   DEBRIEF_RESULTS,
   DebriefMinutesSchema,
+  AppointmentSchema,
   DigestSchema,
   FRICTION,
   FrictionSchema,
-  BookingSchema,
   JobBriefSchema,
   JobsRunSchema,
   MAX_POSTING_TEXT,
@@ -52,6 +52,13 @@ const Settled = {
   due: z.string(),
   source: z.literal("mail"),
 }
+/** What mail says of a step's appointment (#4550), as home records it. */
+const Booking = {
+  ...Stamp,
+  type: z.literal("step-booking"),
+  outcomeId: z.string(),
+  source: z.literal("mail"),
+}
 const PickRef = { day: z.string(), pickId: z.string(), fingerprint: z.string() }
 const Ids = z.array(z.string())
 const Answered = {
@@ -79,6 +86,7 @@ const KNOWN_TYPES: Readonly<Record<JobEvent["type"], true>> = {
   "resume-ready": true,
   scout: true,
   shared: true,
+  "step-booking": true,
   "step-settled": true,
   taken: true,
 }
@@ -162,7 +170,6 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
       settled: z.literal("scheduled"),
       on: z.string().optional(),
       evidence: z.enum(["booking", "invite"]),
-      booking: BookingSchema.optional(),
     }),
     z.object({
       ...Settled,
@@ -170,6 +177,15 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
       evidence: z.literal("completed"),
     }),
     z.object({ ...Settled, settled: z.literal("lapsed") }),
+  ]),
+  z.discriminatedUnion("says", [
+    z.object({
+      ...Booking,
+      says: z.literal("booked"),
+      // A key a newer home adds is passed over, never the whole event refused.
+      appointment: AppointmentSchema.strip(),
+    }),
+    z.object({ ...Booking, says: z.literal("cancelled") }),
   ]),
   z.object({
     ...Stamp,

@@ -5759,8 +5759,10 @@ describe("a step settled from mail rides outcome (MB2, JOBMAIL-ACT)", () => {
     ])
   })
 
-  it("takes each of job-desk's sample bookings as a /2, and nothing less or more than one (#4550)", async () => {
-    const samples: ReadonlyArray<{ id: string; booking: object }> = JSON.parse(
+  it("takes each of job-desk's sample bookings, and nothing less or more than one (#4550)", async () => {
+    const samples: ReadonlyArray<{
+      event: { id: string; appointment?: object }
+    }> = JSON.parse(
       readFileSync(
         fileURLToPath(
           new URL(
@@ -5772,30 +5774,38 @@ describe("a step settled from mail rides outcome (MB2, JOBMAIL-ACT)", () => {
       )
     )
     const d = deps()
-    for (const step of samples) {
-      const body = JSON.stringify(step)
-      const response = await put(d, "outcome", `${step.id}.json`, { body })
-      expect([step.id, response.status]).toEqual([step.id, 201])
+    for (const { event } of samples) {
+      const body = JSON.stringify(event)
+      const response = await put(d, "outcome", `${event.id}.json`, { body })
+      expect([event.id, response.status]).toEqual([event.id, 201])
     }
-    const [step] = samples
-    const { join: _join, ...missing } = { join: null, ...step?.booking }
+    const booked = samples[0]?.event
+    if (booked === undefined) throw new Error("a sample")
+    const { appointment } = booked
+    const { join: _join, ...missing } = { join: null, ...appointment }
     for (const [part, why] of [
-      [{ booking: missing }, "a step/2 is one scheduled"],
-      [{ booking: { ...step?.booking, note: "x" } }, "a step/2 is one"],
-      [{ booking: null }, "a step/2 is one scheduled"],
-      [{ settled: "done", evidence: "completed" }, "a step/2 is one"],
-      [{ on: "2026-12-30" }, "on is not part of"],
-      [{ schema: STEP.schema }, "booking is not part of"],
+      [{ appointment: missing }, "a booking says cancelled, or booked"],
+      [{ appointment: { ...appointment, note: "x" } }, "a booking says"],
+      [{ appointment: undefined }, "a booking says cancelled, or booked"],
+      [{ says: "cancelled" }, "a booking says cancelled, or booked"],
+      [{ says: "moved" }, "a booking says cancelled, or booked"],
+      [{ outcomeId: "a b" }, "outcomeId must be"],
+      [{ outcomeId: "mail-other" }, "id must be booking-"],
+      [{ sent: "2026-12-30" }, "sent must be when"],
+      [{ note: "x" }, "note is not part of"],
     ] as const) {
       const response = await asRoutine(
-        { ...step, ...part },
-        `${step?.id ?? ""}.json`
+        { ...booked, ...part },
+        `${booked.id}.json`
       )
       expect([response.status, await response.text()]).toEqual([
         422,
         expect.stringContaining(why),
       ])
     }
+    expect(await json(await asRoutine(booked, "booking-other.json"))).toEqual({
+      error: "the name must carry the booking's id",
+    })
   })
 
   it("holds it to its own name", async () => {

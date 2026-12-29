@@ -14,8 +14,10 @@ import { EventIdSchema, HttpsUrlSchema, MAX_URL } from "./shared"
 
 /** Policy (C3081): the longest excerpt of the email a request keeps. */
 export const MAX_EXCERPT = 300
-/** The longest a next step may say it takes, in minutes: a working day. */
+/** The longest a /2 or /3 step may say it takes, in minutes: a working day. */
 export const MAX_STEP_MINUTES = 480
+/** The longest a request may say it takes: a hundred hours. */
+const MAX_WORK_MINUTES = 6_000
 const MAX_ATTACHMENTS = 10
 const MAX_ATTACHMENT_NAME = 200
 const MAX_OFFERED = 12
@@ -60,16 +62,26 @@ export const ReplyBodySchema = z
   // oxlint-disable-next-line no-control-regex -- tabs and line breaks (LF or CRLF) only, as a mail body holds them
   .regex(/^[^\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]+$/u)
 
+/** 24-hour `HH:MM`, on the zone's own clock. */
+const TimeSchema = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/)
+
 /**
- * A day the email names, with its time and zone when it gives them. A zone is
- * an IANA name (`America/Los_Angeles` for "Pacific"), and only beside a time.
+ * A day the email names, with its time and zone when it gives them, and when
+ * a window ends (`until`: "between 1 and 4 PM"). Each is as the email says
+ * it, never moved to another zone. A zone is an IANA name
+ * (`America/Los_Angeles` for "Pacific"), and only beside a time.
  */
 export const WhenSchema = z.union([
-  z.strictObject({ day: z.iso.date(), time: z.null(), zone: z.null() }),
   z.strictObject({
     day: z.iso.date(),
-    /** 24-hour `HH:MM`, on the zone's own clock. */
-    time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+    time: z.null(),
+    until: z.null(),
+    zone: z.null(),
+  }),
+  z.strictObject({
+    day: z.iso.date(),
+    time: TimeSchema,
+    until: TimeSchema.nullable(),
     zone: z
       .string()
       .max(64)
@@ -83,7 +95,7 @@ export type When = z.infer<typeof WhenSchema>
 /**
  * When what they ask for happens, apart from the day they want an answer by:
  * `set` on one time, or `offered` as times to pick from. Neither is a
- * booking: only their confirmation is (`some-ui.job-step/1`).
+ * booking: only their confirmation is (`some-ui.job-booking/1`).
  */
 const HappensSchema = z.discriminatedUnion("is", [
   z.strictObject({ is: z.literal("set"), at: WhenSchema }),
@@ -119,7 +131,8 @@ export const RequestSchema = z.strictObject({
   excerpt: lineOf(MAX_EXCERPT).nullable(),
   replyBy: WhenSchema.nullable(),
   happens: HappensSchema.nullable(),
-  minutes: z.int().min(1).max(MAX_STEP_MINUTES).nullable(),
+  /** How long they say it takes; of a range, its longer end. */
+  minutes: z.int().min(1).max(MAX_WORK_MINUTES).nullable(),
   mode: z.enum(MEETING_MODES).nullable(),
   /** Where they meet in person, as the email says it. */
   place: PlaceSchema.nullable(),
@@ -166,30 +179,80 @@ export const AppliedSchema = z.strictObject({
 
 /** A message's text with each line break, and the space around it, read as one space. */
 const unbroken = (text: string): string =>
-  text.replace(/\s*[\r\n]\s*/g, " ").trim()
+  text
+    .split(/[\r\n]+/)
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+    .join(" ")
+
+const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u
 
 /**
  * What is wrong with an excerpt against the text of the message it was taken
- * from: it must be in it word for word, but for line breaks (`unbroken`).
+ * from: it must be in it word for word, whole words at both ends, but for
+ * line breaks (`unbroken`). That it doesn't leave out what changes its sense
+ * ("do not") is the pass's to see.
  */
 export function excerptFindings(
   excerpt: string | null,
   text: string
 ): ReadonlyArray<string> {
-  return excerpt === null || unbroken(text).includes(excerpt)
-    ? []
-    : ["The excerpt isn't in the message: copy its own words, unbroken."]
+  if (excerpt === null) return []
+  const said = unbroken(text)
+  const cuts = (a: string | undefined, b: string | undefined): boolean =>
+    [a, b].every((c) => c !== undefined && LETTER_OR_DIGIT.test(c))
+  for (
+    let at = said.indexOf(excerpt);
+    at !== -1;
+    at = said.indexOf(excerpt, at + 1)
+  ) {
+    const end = at + excerpt.length
+    if (!cuts(said[at - 1], excerpt[0]) && !cuts(excerpt.at(-1), said[end]))
+      return []
+  }
+  return ["The excerpt isn't in the message: copy its own words, unbroken."]
+}
+
+/** What the mailbox refuses anywhere in a file (its `carriesRefusal`): a Drive link, or bytes in text. */
+const REFUSED =
+  /drive\.google\.com|docs\.google\.com\/(?:uc|open|file)|\bdata:[\w.+-]+\/[\w.+-]+[;,]|[A-Za-z0-9+/=_-]{256,}/i
+
+/**
+ * What is wrong with the email's own words or links for the mailbox, which
+ * would refuse the whole file for one of them (MB2).
+ */
+export function mailboxFindings(
+  fields: Readonly<Record<string, string | null>>
+): ReadonlyArray<string> {
+  return Object.entries(fields).flatMap(([name, value]) =>
+    value !== null && REFUSED.test(value)
+      ? [
+          `The mailbox takes no file whose ${name} has a Drive link or so long a code: leave it out, since the message's link leads there.`,
+        ]
+      : []
+  )
 }
 
 /**
  * What is wrong with a time read from mail, beyond its schema: a zone no
- * calendar knows.
+ * calendar knows, or a window that ends before it starts.
  */
-export function whenFindings({ zone }: When): ReadonlyArray<string> {
-  return zone === null || isZone(zone)
-    ? []
-    : [`${zone} is no time zone: write its IANA name, or null.`]
+export function whenFindings({
+  time,
+  until,
+  zone,
+}: When): ReadonlyArray<string> {
+  return [
+    ...(zone === null || isZone(zone)
+      ? []
+      : [`${zone} is no time zone: write its IANA name, or null.`]),
+    ...(time !== null && until !== null && until <= time
+      ? ["A window must end after it starts."]
+      : []),
+  ]
 }
+
+export type Applied = z.infer<typeof AppliedSchema>
 
 /** Whether `zone` is one this machine's calendar knows. */
 function isZone(zone: string): boolean {
@@ -218,6 +281,13 @@ export function requestFindings(
         : happens.times),
   ]
   const findings = whens.flatMap(whenFindings)
+  findings.push(
+    ...mailboxFindings({
+      excerpt,
+      page: request.page,
+      attachments: request.attachments.join("\n"),
+    })
+  )
   if (replaces === outcomeId) findings.push("An ask can't replace itself.")
   const facts = [
     replyBy,

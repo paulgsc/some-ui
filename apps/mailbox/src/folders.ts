@@ -26,6 +26,8 @@ import {
   applicationRefusal,
   APPLIED_NAME,
   OUTCOME_NAME,
+  BOOKING_NAME,
+  bookingRefusal,
   outcomeRefusal,
   STEP_NAME,
   stepRefusal,
@@ -431,12 +433,18 @@ const FOLDERS: {
         refuses: waitingRefusal,
       },
       {
-        // JOBMAIL-ACT: a step the owner left owed past its day, settled from
-        // their mail; /2 is a booking with its time, link or place (#4550).
+        // JOBMAIL-ACT: a step the owner left owed past its day, settled from their mail.
         folder: "outcome",
         name: STEP_NAME,
-        schema: ["some-ui.job-step/2", "some-ui.job-step/1"],
+        schema: "some-ui.job-step/1",
         refuses: stepRefusal,
+      },
+      {
+        // What a message says of an appointment an ask led to (#4550).
+        folder: "outcome",
+        name: BOOKING_NAME,
+        schema: "some-ui.job-booking/1",
+        refuses: bookingRefusal,
       },
     ],
   },

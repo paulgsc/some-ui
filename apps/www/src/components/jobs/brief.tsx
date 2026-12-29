@@ -122,6 +122,9 @@ function saidOf(step: StepState, wentThrough: boolean): string | null {
     case "lapsed": {
       return W.said.lapsed
     }
+    case "cancelled": {
+      return W.said.cancelled
+    }
     default: {
       return assertNever(step)
     }

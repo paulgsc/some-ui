@@ -11,8 +11,10 @@
  *   owner but answers no application the pass can name (`also`);
  * - `some-ui.job-step/1`, `step-<outcomeId>.json`: what the owner's mail
  *   showed of a step they left owed past its day (JOBMAIL-ACT; `also`), one
- *   per step rather than per message; `some-ui.job-step/2`, the same name,
- *   is one booked, with its time, joining link or place (#4550).
+ *   per step rather than per message;
+ * - `some-ui.job-booking/1`, `booking-<outcomeId>-<message id>.json`: what a
+ *   message says of an appointment an ask led to, booked or called off
+ *   (#4550; `also`).
  *
  * The shapes are `MailEventSchema`'s members in `@some-ui/job-desk`
  * (`packages/job-desk/src/mail.ts`), which this Worker does not import
@@ -289,8 +291,6 @@ export function waitingRefusal(
 /** `step-<outcomeId>.json`: the id the body carries is `step-<outcomeId>`. */
 export const STEP_NAME = /^step-[A-Za-z0-9_-]{1,64}\.json$/
 
-const STEP_2 = "some-ui.job-step/2"
-
 const STEP_KEYS: ReadonlySet<string> = new Set([
   "schema",
   "id",
@@ -300,15 +300,6 @@ const STEP_KEYS: ReadonlySet<string> = new Set([
   "on",
   "evidence",
 ])
-
-/** `/2`'s keys: the booking in place of `/1`'s day. */
-const STEP_KEYS_2: ReadonlySet<string> = new Set([
-  ...[...STEP_KEYS].filter((key) => key !== "on"),
-  "booking",
-])
-
-/** `BookingSchema` in job-desk's `step.ts`: each key there, null when not known. */
-const BOOKING_KEYS = ["at", "mode", "join", "place"] as const
 
 /** `JobStepSchema` in job-desk's `step.ts`: what each settlement may carry as evidence. */
 const STEP_EVIDENCE: Readonly<Record<string, ReadonlySet<unknown>>> = {
@@ -321,8 +312,7 @@ const STEP_EVIDENCE: Readonly<Record<string, ReadonlySet<unknown>>> = {
  * README, "What a put must satisfy": a step settled from mail is its id
  * (`step-` and the reply's), the reply it settles, the day it fell due, how
  * it settled (scheduled, done or lapsed), what showed it (none for a lapse),
- * and a day only on a scheduled one, or for a `/2` its booking, and nothing
- * else: of any email's words, only the place it names.
+ * and a day only on a scheduled one, and nothing else: no words of any email.
  */
 export function stepRefusal(
   body: Readonly<Record<string, unknown>>,
@@ -332,7 +322,7 @@ export function stepRefusal(
   const shape = shapeRefusal(
     body,
     text,
-    body.schema === STEP_2 ? STEP_KEYS_2 : STEP_KEYS,
+    STEP_KEYS,
     "a step carries no audio",
     "a step names no Drive file",
     "step settled from mail"
@@ -366,16 +356,74 @@ export function stepRefusal(
   ) {
     return "on must be the day a scheduled step is booked for, and only on one"
   }
-  if (body.schema === STEP_2) {
-    const { booking } = body
-    if (
-      settled !== "scheduled" ||
-      !isRecord(booking) ||
-      Object.keys(booking).length !== BOOKING_KEYS.length ||
-      !BOOKING_KEYS.every((key) => Object.hasOwn(booking, key))
-    ) {
-      return "a step/2 is one scheduled, its booking's at, mode, join and place each there"
-    }
+  return null
+}
+
+/** `booking-<outcomeId>-<message id>.json`, the id the body carries. */
+export const BOOKING_NAME = /^booking-[A-Za-z0-9_-]{1,56}\.json$/
+
+const BOOKING_KEYS: ReadonlySet<string> = new Set([
+  "schema",
+  "id",
+  "outcomeId",
+  "sent",
+  "says",
+  "appointment",
+])
+
+/** `AppointmentSchema`'s keys in job-desk's `booking.ts`, each there, null when not known. */
+const APPOINTMENT_KEYS = ["at", "mode", "join", "place"] as const
+
+/**
+ * README, "What a put must satisfy": a booking read from mail is its id
+ * (`booking-`, the ask's and the message's), the ask, when the message was
+ * sent, whether it says booked or cancelled, and only on one booked the
+ * appointment. Of the email it holds the place's words and
+ * the joining link alone.
+ */
+export function bookingRefusal(
+  body: Readonly<Record<string, unknown>>,
+  text: string,
+  name: string
+): string | null {
+  const shape = shapeRefusal(
+    body,
+    text,
+    BOOKING_KEYS,
+    "a booking carries no audio",
+    "a booking names no Drive file",
+    "booking read from mail"
+  )
+  if (shape !== null) return shape
+  if (typeof body.outcomeId !== "string" || !EVENT_ID.test(body.outcomeId)) {
+    return "outcomeId must be the event id of the ask"
+  }
+  if (
+    typeof body.id !== "string" ||
+    !EVENT_ID.test(body.id) ||
+    !body.id.startsWith(`booking-${body.outcomeId}-`)
+  ) {
+    return "id must be booking-, the ask's id and the message's"
+  }
+  if (name !== `${body.id}.json`) {
+    return "the name must carry the booking's id"
+  }
+  if (
+    typeof body.sent !== "string" ||
+    !SENT.test(body.sent) ||
+    !isCalendarDay(body.sent.slice(0, 10))
+  ) {
+    return "sent must be when the message was sent, in UTC"
+  }
+  const { says, appointment } = body
+  if (says === "cancelled" && appointment === undefined) return null
+  if (
+    says !== "booked" ||
+    !isRecord(appointment) ||
+    Object.keys(appointment).length !== APPOINTMENT_KEYS.length ||
+    !APPOINTMENT_KEYS.every((key) => Object.hasOwn(appointment, key))
+  ) {
+    return "a booking says cancelled, or booked with its appointment's at, mode, join and place"
   }
   return null
 }

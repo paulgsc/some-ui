@@ -15,7 +15,8 @@ import { addDays } from "./date-utils"
  *
  * - the act, one of a closed set: open a page (`link`), or open my mail app
  *   with a reply addressed and written, for me to send (`reply`);
- * - the states, owed → scheduled(on?) → done | declined(reason) | lapsed,
+ * - the states, owed → scheduled(on?) → done | declined(reason) | lapsed |
+ *   cancelled (by the other side),
  *   each scheduled or done marked by me (`owner`) or by the outside signal
  *   (`signal`);
  * - the rule that my answer always stands over the signal, in whatever
@@ -57,6 +58,8 @@ export type TaskState<Reason> =
   | { readonly state: "done"; readonly by: TaskBy }
   | { readonly state: "declined"; readonly reason: Reason }
   | { readonly state: "lapsed" }
+  /** It was booked, and the other side called it off: nothing is left to do. */
+  | { readonly state: "cancelled" }
 
 /** What I answered, in the node's terms; each domain maps its own answers to it. */
 export type OwnerAnswer<Reason> =
@@ -64,11 +67,12 @@ export type OwnerAnswer<Reason> =
   | { readonly answer: "done" }
   | { readonly answer: "declined"; readonly reason: Reason }
 
-/** What the outside signal showed of a task left owed past its day. */
+/** What the outside signal showed of a task. */
 export type TaskSignal =
   | { readonly settled: "scheduled"; readonly on?: string }
   | { readonly settled: "done" }
   | { readonly settled: "lapsed" }
+  | { readonly settled: "cancelled" }
 
 /**
  * Where a task stands, from my answer and the signal's settlement, either
@@ -105,6 +109,9 @@ export function taskState<Reason>(
     case "lapsed": {
       return { state: "lapsed" }
     }
+    case "cancelled": {
+      return { state: "cancelled" }
+    }
     default: {
       return assertNever(signal)
     }
@@ -114,7 +121,7 @@ export function taskState<Reason>(
 /**
  * The day a task still ahead of me is for (#3844): the day it is scheduled
  * on, else `named`, the day it arrived naming; null when neither says one,
- * and once it is done, declined or lapsed, when nothing is ahead to prepare
+ * and once it is done, declined, lapsed or cancelled, when nothing is ahead to prepare
  * for.
  */
 export function dayAhead<Reason>(
@@ -130,7 +137,8 @@ export function dayAhead<Reason>(
     }
     case "done":
     case "declined":
-    case "lapsed": {
+    case "lapsed":
+    case "cancelled": {
       return null
     }
     default: {
@@ -165,7 +173,8 @@ export function signalMay(
     }
     case "done":
     case "declined":
-    case "lapsed": {
+    case "lapsed":
+    case "cancelled": {
       return []
     }
     default: {

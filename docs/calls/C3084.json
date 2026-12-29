@@ -5,7 +5,7 @@
   "paths": [
     "some-ui:packages/job-desk/src/ask-id.ts"
   ],
-  "chose": "One email can make several asks. The first keeps the id a message's one event has today, `mail-<message id>`, and each after it adds `-a2`, `-a3` and on, up to nine. Its answer, settlement and brief stay keyed by that id. Whatever trashes a message reads the message id back with `messageOf`. A clause that asks nothing is not an ask: when it shows an earlier step was done or booked, it is that step's settlement (`some-ui.job-step/1`), under that step's own id.",
+  "chose": "One email can make several asks. The first keeps the id a message's one event has today, `mail-<message id>`, and each after it adds `-a2`, `-a3` and on, up to nine. Its answer, settlement and brief stay keyed by that id. Whatever trashes a message reads the message id back with `messageOf`. A clause that asks nothing is not an ask: when it shows an earlier step was done, it is that step's settlement, and when it books or cancels one, that step's booking (C3086).",
   "options": [
     "keep the first id and add a suffix for the rest (chosen)",
     "one event holding a list of asks, which every reader keyed by event id would have to change for",

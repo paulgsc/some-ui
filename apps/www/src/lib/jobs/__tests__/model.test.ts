@@ -1271,6 +1271,15 @@ describe("what home read from mail beyond a reply (C1940, C1942)", () => {
       source: "mail" as const,
     }
     expect(waitingReplies(fromHome(EMPTY, [WAITING, settled]).log)).toEqual([])
+    const off = {
+      id: "booking-mail-w1-b1",
+      at: "2026-12-13T10:00:00.000Z",
+      type: "step-booking" as const,
+      outcomeId: "mail-w1",
+      says: "cancelled" as const,
+      source: "mail" as const,
+    }
+    expect(waitingReplies(fromHome(EMPTY, [WAITING, off]).log)).toEqual([])
   })
 
   it("keeps a reply that waits until I say I did my part, and takes a later answer", () => {

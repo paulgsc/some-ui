@@ -141,6 +141,7 @@ export const BRIEF_WORDS = {
         ? "Your mail shows it’s booked."
         : `Your mail shows it’s booked for ${formatDay(on)}.`,
     mailDone: "Your mail shows it’s done.",
+    cancelled: "Your mail shows they called it off.",
     lapsed: "Its day passed, and nothing in your mail shows it was done.",
   },
   /** Answering again is kept too, and the newest answer stands. */
