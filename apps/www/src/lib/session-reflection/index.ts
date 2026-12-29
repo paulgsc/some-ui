@@ -671,7 +671,10 @@ export const reflections = {
     })
     const has = next.some((r) => r.id === id)
     const set = was ?? last
-    if (set !== undefined && !has) return takeBack(set, createdAt)
+    // Named as the session is, not as the set that showed: that may be
+    // another phone's, which names none.
+    if (set !== undefined && !has)
+      return takeBack(withMatch(set, match), createdAt)
     const result = put(next, id)
     // None given, none taken back: home may still have the last to hear of.
     if (has && result === "kept") forgetOwed(new Set([sessionId]))
