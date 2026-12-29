@@ -42,15 +42,20 @@
  *   no recording, and tried again while no store lists it),
  *   `__tests__/home.test.ts`'s refusals (each carries its kind and note),
  *   `lib/home-link/__tests__/words.test.ts` and
- *   `components/settings/__tests__/device-kept-on-home.test.tsx`.
+ *   `components/settings/__tests__/device-kept-on-home.test.tsx`; and, of a
+ *   store not read yet, `lib/home-link/__tests__/voice-home-changed.test.tsx`
+ *   ("HP1").
  * - _Tolerance:_ a note longer than home keeps is listed with no Try
  *   again, since it would be refused again; one refused by an earlier build
  *   is said only as "a voice note"; a refusal stays listed after its note
  *   is deleted where it was recorded (a way to clear it is the owner's);
- *   Try again on a note in a store not read yet (Studio or the soundbites
- *   before they are handed in as the app starts, a Rust week point or opening line
- *   while home hasn't said it serves this build) is set back at the next
- *   send, to be tried once it is.
+ *   Try again on a note no longer in its store is set back at the next
+ *   send. One in a store that hasn't said all it has (Studio or the
+ *   soundbites before their stores are handed in, a Rust week point or
+ *   opening line while home hasn't said it serves this build), or one an
+ *   earlier build kept without saying what it was, which waits for every
+ *   store, waits to go until it has, however long that is, and its row says
+ *   it goes with the next send meanwhile.
  *
  * **VO3 (promise): a phone too full for a copy still sends home (#3975).**
  * - _Claim:_ a note the copy pass could not copy for want of room, or as
@@ -103,7 +108,8 @@
  *   than the one last heard as it refused, once for each change heard; a
  *   refusal for any other reason is not. As with Try again, it stays refused
  *   until its store offers it, and its copy here is kept throughout. The
- *   app says once, for each note home didn't take, that it didn't.
+ *   app says once, for each note home didn't take, that it didn't: once
+ *   put away, not again though another home refuses it (HP1).
  * - _Family:_ the refusal's kind (each of `REFUSAL_KINDS`, none) × the
  *   version that refused it (the one heard now, another, none noted) ×
  *   home's answer to the new try (held, refused again, none) × a store that
@@ -115,7 +121,7 @@
  *   with, asked as the app starts, comes back or is pulled, and again once
  *   home is back when that ask found no answer (HR1): a home changed
  *   without a new epoch is not noticed, and Try again is then the way. One
- *   whose store isn't read at that moment is tried at a later hearing. A
+ *   whose store hasn't said all it has at that moment goes once it has (VO2). A
  *   home that still can't read a note costs one send of it per change; so
  *   does one refused before any version was heard, or by a home that changed
  *   since it was last heard. One refused by a home put back to an older
@@ -130,8 +136,8 @@
  * takes it only for a note it holds (`marksDue`), and is asked again while it
  * doesn't, for one whose audio has left this phone and can't be sent anew.
  *
- * **HP1: home's word that it holds a note counts only under the pairing
- * that said it.**
+ * **HP1: home's word that it holds a note, or won't take it, counts only
+ * under the pairing that said it.**
  *
  * - _Claim:_ in this record, a note reads as held (`held`, `heldAt`,
  *   `settled`, `keptIn`, `marksDue` but for a note whose audio has left
@@ -143,7 +149,12 @@
  *   is made at each pairing, so it comes back only when the phone could not
  *   read its pairing for a while; Unpair and pair again, even with the same
  *   home, is a new pairing, which reads nothing held and is sent again what
- *   is still on the phone.
+ *   is still on the phone. A note a home refused by its own word
+ *   (`other-recording`, `fields`, or an earlier build's with no kind) goes
+ *   again, once, to each other home the phone is paired with, as Try again
+ *   does; one this phone can't send (its recording gone, or longer than home
+ *   keeps) stays as it is. And the game week says a bite is on home, and since
+ *   when, by this record, not by the stamp of the first home that took it.
  * - _Family:_ every sequence of pairing changes (paired with one home, then
  *   unpaired, paired with another home or with a reset one, or the first
  *   pairing's id back) × where each note was when it changed (waiting,
@@ -163,7 +174,11 @@
  *   bites, let its audio go only while this pairing's home holds it, and offer
  *   it to that home until then (#4300): soundbites' `studio/__tests__/studio.test.ts`
  *   and `project/__tests__/home.test.ts`, and `lib/game-bites/__tests__/store.test.ts`
- *   ("HP1").
+ *   ("HP1"). A refusal under another pairing: `__tests__/model.test.ts`
+ *   ("HP1": each kind, over each change of pairing) and
+ *   `lib/home-link/__tests__/voice-held-bites.test.ts` (through the lane, with
+ *   what the game week then says) and `voice-home-changed.test.tsx` there (a
+ *   store that lists the note only once home says what it serves).
  * - _Tolerance:_ a record written before HP1 noted no pairing: what it says
  *   home holds is taken as the word of the first pairing this phone is seen
  *   under after it, or, when it is first seen unpaired, kept as no
@@ -173,9 +188,9 @@
  *   with another home before that build reads the old home's word as the
  *   new one's. Until the voice lane hands the record the
  *   home link's pairing (`follow`: at the app shell's mount, or a run), it
- *   reads under the pairing it last followed, as stored. Home's refusals
- *   (`refused`) and a game bite's own "on home" stamp are not this
- *   record's held word and stay across a change of pairing (#2955). A build
+ *   reads under the pairing it last followed, as stored. A refusal offered to
+ *   a new home whose store lists the note no more is set back, and reads as
+ *   refused (VO2). A build
  *   before HP1, installed over this one, reads no `others` and its first
  *   write drops them.
  *
@@ -305,6 +320,12 @@ export type VoiceRefusal = {
    * (VO4); none when it had heard none, or an earlier build kept it.
    */
   readonly by?: string
+  /**
+   * The pairing whose home it was last put to (HP1): one that refused it, or
+   * the one it was offered to anew as the phone was paired with it. None on
+   * one an earlier build kept, which is offered to the next pairing heard.
+   */
+  readonly to?: string
 }
 
 /**
@@ -434,6 +455,8 @@ export type NoteAnswered =
       readonly id: string
       readonly why: string
       readonly because: RefusalKind
+      /** The pairing it was sent under (HP1). */
+      readonly pairing: string
       /** The note as it was sent: one sent straight from its store has no copy waiting to name it (VO3). */
       readonly note?: VoiceOut
     }
@@ -475,6 +498,8 @@ export type VoiceHomeEvent =
       readonly id: string
       readonly why: string
       readonly because: RefusalKind
+      /** The pairing it was sent under (HP1). */
+      readonly pairing: string
       readonly note?: VoiceOut
     }
   /**
@@ -564,6 +589,31 @@ export const isGone = (refusal: VoiceRefusal): boolean =>
 const homeCouldLearn = (refusal: VoiceRefusal): boolean =>
   refusal.because === "fields" ||
   (refusal.because === undefined && !isGone(refusal))
+
+/**
+ * Whether a refusal is home's word, not this phone's own fact (HP1): another
+ * home may take the note. One an earlier build kept with no kind may be.
+ */
+const homesWord = (refusal: VoiceRefusal): boolean =>
+  refusal.because === "other-recording" || homeCouldLearn(refusal)
+
+/**
+ * `state` with each note another home refused going again, to the one paired
+ * with now (HP1): once for each pairing, as `retried` does.
+ */
+function offeredAnew(state: VoiceHomeState): VoiceHomeState {
+  const { pairing } = state
+  if (pairing === null) return state
+  const goes = (each: VoiceRefusal): boolean =>
+    each.to !== pairing && homesWord(each)
+  if (!state.refused.some(goes)) return state
+  return {
+    ...state,
+    refused: state.refused.map((each) =>
+      goes(each) ? { ...each, retrying: true, to: pairing } : each
+    ),
+  }
+}
 
 /**
  * The notes going home straight from their own store (VO3): no room for a
@@ -754,7 +804,7 @@ export function stepVoiceHome(
         : state
     }
     case "paired": {
-      return repaired(state, event.pairing)
+      return offeredAnew(repaired(state, event.pairing))
     }
     case "no-sound": {
       if (event.pairing !== state.pairing || !state.held.includes(event.id))
@@ -788,7 +838,10 @@ export function stepVoiceHome(
       if (copied === undefined && !straight) return state
       // A word heard after the pairing changed is another home's: the copy
       // waits, and goes to this one (HP1).
-      if (event.kind === "held" && event.pairing !== state.pairing) {
+      if (
+        event.pairing !== state.pairing &&
+        (event.kind === "held" || homesWord(event))
+      ) {
         return state
       }
       const waiting = state.waiting.filter((note) => note.id !== event.id)
@@ -833,6 +886,7 @@ export function stepVoiceHome(
                 why: event.why,
                 because: event.because,
                 note: copied ?? event.note,
+                to: event.pairing,
                 ...(state.home === null ? {} : { by: state.home }),
               },
             ],
@@ -1109,7 +1163,8 @@ function isRefusal(value: unknown): value is KeptRefusal {
     isString(value.why) &&
     (value.because === undefined || isString(value.because)) &&
     (value.retrying === undefined || value.retrying === true) &&
-    (value.by === undefined || isString(value.by))
+    (value.by === undefined || isString(value.by)) &&
+    (value.to === undefined || isString(value.to))
   )
 }
 

@@ -22,6 +22,7 @@ import {
   rememberedIn,
   SESSIONS_ANSWER,
   studySessions,
+  studySessionsUnder,
 } from "./home"
 import type { SessionsLetGo } from "./let-go"
 import { instant, sentMade } from "./let-go"
@@ -75,6 +76,17 @@ export async function ownStudySessions(): Promise<OwnSessions> {
     sessions: whole(given),
     lacking: isTheirs ? 0 : lackingOf(own, given, memory, remembered.letGo),
   }
+}
+
+/** The session `id` that left this phone, as home's copy here has it; null where none did. */
+export async function leftSession(id: string): Promise<SessionRecord | null> {
+  const own = await sessionsRepository.list()
+  const { sessions, left } = studySessionsUnder(
+    own,
+    homeSessionsCopy(),
+    pairing()
+  )
+  return left.has(id) ? (sessions.find((s) => s.id === id) ?? null) : null
 }
 
 /** How many sessions home was sent, in neither `own` nor `left`, weren't let go. */

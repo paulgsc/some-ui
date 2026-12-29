@@ -255,15 +255,15 @@ export function withAnswers(
   kept: ReadonlyArray<Reflection>,
   sessionId: string,
   answers: Answers,
-  made: { id: string; createdAt: string; atMs: number | null }
+  made: SessionMatch & { id: string; createdAt: string; atMs: number | null }
 ): Array<Reflection> {
   const existing = answersOf(kept, sessionId)
-  const given = clean(answers)
+  const given = cleanAnswers(answers)
   if (Object.keys(given).length === 0) {
     return kept.filter((r) => r.id !== existing?.id)
   }
   const { sessionCreatedAt, homeSessionIds } =
-    kept.find((r) => r.id === existing?.id) ?? {}
+    kept.find((r) => r.id === existing?.id) ?? made
   return admit(kept, {
     ...(sessionCreatedAt === undefined ? {} : { sessionCreatedAt }),
     ...(homeSessionIds === undefined ? {} : { homeSessionIds }),
@@ -337,7 +337,7 @@ export function inOrder<R extends Reflection>(
 }
 
 /** Only answers a question offers survive. */
-function clean(value: unknown): Answers {
+export function cleanAnswers(value: unknown): Answers {
   if (typeof value !== "object" || value === null) return {}
   const answers: Answers = {}
   for (const question of QUESTIONS) {
@@ -354,7 +354,7 @@ function bodyOf(value: unknown): ReflectionBody | null {
   const field = (key: string): unknown => Reflect.get(value, key)
   const kind = field("kind")
   if (kind === "answers") {
-    const answers = clean(field("answers"))
+    const answers = cleanAnswers(field("answers"))
     return Object.keys(answers).length > 0 ? { kind, answers } : null
   }
   if (kind === "text") {
@@ -433,7 +433,7 @@ export function fromLegacy(
   return rows.flatMap((row) => {
     if (typeof row !== "object" || row === null) return []
     const sessionId: unknown = Reflect.get(row, "id")
-    const answers = clean(Reflect.get(row, "answers"))
+    const answers = cleanAnswers(Reflect.get(row, "answers"))
     if (typeof sessionId !== "string" || Object.keys(answers).length === 0)
       return []
     return [

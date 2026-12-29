@@ -170,6 +170,7 @@ const DEVICE_MODULES = [
   "apps/www/src/lib/study-sessions/device-hooks.ts",
   "apps/www/src/lib/study-sessions/home.ts",
   "apps/www/src/lib/study-sessions/let-go.ts",
+  "apps/www/src/lib/study-sessions/older.ts",
   "apps/www/src/lib/study-sessions/own.ts",
   "apps/www/src/lib/shelf-home/**",
   "apps/www/src/lib/study-nudge/native.ts",

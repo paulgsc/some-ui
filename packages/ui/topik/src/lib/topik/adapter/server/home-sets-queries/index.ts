@@ -16,6 +16,8 @@ export function useHomeSets(
     // Keyed on which home, so no answer outlives its pairing.
     queryKey: ["home-sets", feed?.key ?? null],
     queryFn: () => (feed ? feed.list() : []),
+    // Read from home: it waits for a network.
+    networkMode: "online",
     enabled: feed !== undefined,
     // Asked as the lesson opens and the app comes back to the front, as the
     // routine's files are (LA12): never on an interval, a reconnect or a

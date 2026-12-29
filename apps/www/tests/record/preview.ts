@@ -23,7 +23,7 @@ import { parseArgs } from "node:util"
 import { isTemplateId, type TemplateId } from "@some-ui/video-render"
 
 import { CALL_OPTIONS, recordCall, type CallValues } from "./call-recording"
-import { fail, runCommand } from "./command"
+import { fail, runCommand, sayingWhere } from "./command"
 import { recordEssay } from "./essay-recording"
 import { recordReport } from "./report-recording"
 
@@ -52,5 +52,5 @@ await runCommand(async () => {
         ? "--template names the template to preview"
         : `--template names a template Studio lists, not ${template}`,
     ])
-  await PREVIEWS[template](values)
+  await sayingWhere("record:preview", values, () => PREVIEWS[template](values))
 })

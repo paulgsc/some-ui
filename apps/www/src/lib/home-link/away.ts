@@ -17,7 +17,7 @@
  *   own (a lane's drain, a screen's read on its own, home's word on itself,
  *   Game day's socket, the one for what another phone wrote) but one try each hold, and beside it the ask of
  *   home's word on itself while that went unanswered (HR1), `holdMs` doubling from 30 s to
- *   10 minutes; a network change, a pull or Send now lets the next try go at
+ *   10 minutes; a network change, a pull, Send now or a study-context export lets the next try go at
  *   once (a network change starts the stretch's tries over; a pull or Send
  *   now keeps them, so the next silence holds as long as they say, HERD1),
  *   what the person asks for (a sync, a send, a screen's read) still
@@ -67,7 +67,7 @@ export type AwayEvent =
   | { readonly type: "lapsed" }
   /**
    * The network changed (`fresh`: a new network, so the stretch's tries
-   * start over), or the person pulled or tapped Send now: the hold ends,
+   * start over), or the person pulled, or tapped Send now or an export: the hold ends,
    * and the next silence holds as long as the tries say (HERD1).
    */
   | { readonly type: "lookAgain"; readonly fresh: boolean }

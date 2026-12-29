@@ -176,7 +176,7 @@ export function candidates(served?: boolean): Array<Candidate> {
  * one whose page hasn't handed it in or that couldn't be listed, nor a Rust
  * Rounds take held back until home says it serves this build (`waitsOnHome`).
  */
-function saysAll(of: VoiceOut["of"]): boolean {
+export function saysAll(of: VoiceOut["of"]): boolean {
   if (of === "studio" || of === "soundbite") return listedNow(of)
   return of !== "rust-round" || servesNow() === "fits"
 }

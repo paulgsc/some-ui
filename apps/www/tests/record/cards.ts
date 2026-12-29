@@ -13,7 +13,8 @@
  * ends its key. It is refused before anything is drawn or said when it isn't
  * one. It writes `<out>/<key>/cards.mp4`, with `cut-list.json` (what was
  * drawn), `essay.json` (the essay as written) and `shot-times.json` beside
- * it, and `description.txt`, the upload's chapters, when it has enough.
+ * it, and `description.txt`, the upload's chapters when it has enough, then
+ * what the cut list's own `description` adds, if it has one.
  *
  * A spoken essay (cheat-sheet v2, C370, C371) is said as the weekly call
  * is (`./call`): `--voices kokoro --speaker <url>` has home's Kokoro say
@@ -114,7 +115,14 @@ import {
 } from "@some-ui/video-render/node"
 
 import { CALL_OPTIONS, FRAME } from "./call-recording"
-import { fail, here, jsonOr, launchChromium, runCommand } from "./command"
+import {
+  fail,
+  here,
+  jsonOr,
+  launchChromium,
+  runCommand,
+  sayingWhere,
+} from "./command"
 import { cardsEssayFacts } from "./thumbnail-facts"
 import {
   placeBed,
@@ -668,4 +676,4 @@ async function main(): Promise<void> {
   }
 }
 
-await runCommand(main)
+await runCommand(() => sayingWhere("record:cards", values, main))
