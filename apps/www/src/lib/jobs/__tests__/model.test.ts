@@ -684,6 +684,8 @@ describe("courseOf", () => {
   it("leaves out outcomes dated before it was sent: they answered an earlier attempt", () => {
     const earlier = heard(debriefed("submitted"), "rejected", "2026-10-17")
     expect(course(earlier)).toMatchObject({ kind: "waiting", reached: null })
+    const asked = heard(debriefed("submitted"), "screen", "2026-10-17")
+    expect(asks(course(asked))).toEqual([])
   })
 
   it("waits on what lies ahead, and says no reply only after thirty days of none", () => {

@@ -330,6 +330,74 @@ describe("what the mail pass does about my steps", () => {
     expect(after.booked.map((b) => b.outcomeId)).toEqual(["mail-1", "mail-3"])
   })
 
+  it("ends no step by another application's rejection", () => {
+    const other = {
+      id: "p-1",
+      fingerprint: "globex|analyst|remote",
+      event: "rejected" as const,
+      on: "2026-12-04",
+      note: "",
+    }
+    const work = stepWork(
+      input({
+        mail: [outcome("mail-1")],
+        recorded: [decisions({ outcomes: [other] })],
+        briefs: [held(deck("mail-1", "2026-12-05"))],
+      })
+    )
+    expect(work.due.map((d) => d.outcomeId)).toEqual(["mail-1"])
+  })
+
+  it("reads an ask recorded on the phone as a later one, and never two unmatched replies as one application's", () => {
+    const booked = (
+      mail: ReadonlyArray<MailEvent>,
+      outcomes: Decisions["outcomes"] = [],
+      withdrawals: Decisions["withdrawals"] = []
+    ): ReadonlyArray<string> =>
+      stepWork(
+        input({
+          mail,
+          recorded: [
+            decisions({
+              outcomes,
+              withdrawals,
+              nextSteps: [answer("mail-1", { answer: "done" })],
+            }),
+          ],
+          briefs: [held(deck("mail-1", "2026-12-20"))],
+        })
+      ).booked.map((b) => b.outcomeId)
+    const since = {
+      id: "p-1",
+      fingerprint: FP,
+      event: "interview" as const,
+      on: "2026-12-04",
+      note: "",
+    }
+    expect(booked([outcome("mail-1")], [since])).toEqual([])
+    expect(
+      booked([outcome("mail-1")], [since], [{ id: "w-1", outcome: "p-1" }])
+    ).toEqual(["mail-1"])
+    expect(
+      booked([outcome("mail-1")], [{ ...since, event: "viewed" }])
+    ).toEqual(["mail-1"])
+    const waits = (id: string, company: string, on: string): MailEvent => ({
+      schema: "some-ui.job-waiting/1",
+      id,
+      company,
+      outcome: "screen",
+      on,
+      sent: `${on}T18:00:00Z`,
+      note: "A screen or an assessment by email that waits on you",
+    })
+    expect(
+      booked([
+        waits("mail-1", "Acme", "2026-12-01"),
+        waits("mail-2", "Globex", "2026-12-03"),
+      ])
+    ).toEqual(["mail-1"])
+  })
+
   it("leaves a done step out of what a confirmation could be for once its application asked again", () => {
     const work = stepWork(
       input({

@@ -603,9 +603,11 @@ export const JobsToday = (): JSX.Element => {
 const Today = (): JSX.Element => {
   const { state } = useJourneyContext()
   const day = dayOf(useMinuteClock())
-  const rows = waitingOnYou(
-    applicationsOf(state).map((a) => rowOf(a, courseOf(state, a, day, dayOf)))
-  )
+  const rowsOf = (of: JobsState): ReadonlyArray<Row> =>
+    waitingOnYou(
+      applicationsOf(of).map((a) => rowOf(a, courseOf(of, a, day, dayOf)))
+    )
+  const rows = rowsOf(state)
   const replies = waitingReplies(state.log)
   const owed = [
     ...rows.flatMap((r) => owedOf(r.course).map((o) => o.id)),
@@ -615,7 +617,11 @@ const Today = (): JSX.Element => {
   // those are listed; one that waits since is said over the screen, never
   // put into the list under me, nor into a job's card there (HS1, C1961).
   const [known, setKnown] = useState<ReadonlySet<string>>(() => new Set(owed))
-  const shownRows = waitingOnYou(rows.map((r) => askedOf(r, known)))
+  const unknown = new Set(owed.filter((id) => !known.has(id)))
+  const shownRows = rowsOf({
+    ...state,
+    log: state.log.filter((e) => !unknown.has(e.id)),
+  })
   const shownReplies = replies.filter((w) => known.has(w.id))
   const shown = shownRows.length + shownReplies.length
   const freshReplies = replies.filter((w) => !known.has(w.id)).length
@@ -679,17 +685,6 @@ const Today = (): JSX.Element => {
       {(!first || onward) && <TodayPicks />}
     </div>
   )
-}
-
-/** A row with only those of its asks that `ids` holds. */
-function askedOf(row: Row, ids: ReadonlySet<string>): Row {
-  const { course } = row
-  return course.kind === "waiting" || course.kind === "ended"
-    ? {
-        ...row,
-        course: { ...course, owed: course.owed.filter((o) => ids.has(o.id)) },
-      }
-    : row
 }
 
 /** Today's picks: the morning's card, the one to go on with, and the rest. */

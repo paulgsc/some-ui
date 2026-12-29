@@ -19,25 +19,36 @@ const LINK =
 
 /**
  * The way into the deck of the reply `outcomeId`, naming its kind of step
- * when `named`. Until it has come, `bare` leads to where I answer it, and
+ * and the day `asked` when given. Until it has come, `bare` leads to where I answer it, and
  * without `bare` there is nothing.
  */
 export const BriefLink = ({
   outcomeId,
-  named = false,
+  asked,
   bare,
+  describedBy,
 }: {
   outcomeId: string
-  named?: boolean
+  asked?: string
   bare?: string
+  describedBy?: string
 }): JSX.Element | null => {
   const { state } = useJobs()
   const kind = stepKindOf(state, outcomeId)
   // The deck is the phone's alone (the `apk` audience).
   if (!hasAudience("apk") || (kind === null && bare === undefined)) return null
   return (
-    <Link to="/jobs/brief/$outcomeId" params={{ outcomeId }} className={LINK}>
-      {kind === null ? bare : named ? W.readOf(kind) : W.read}
+    <Link
+      to="/jobs/brief/$outcomeId"
+      params={{ outcomeId }}
+      aria-describedby={describedBy}
+      className={LINK}
+    >
+      {kind === null
+        ? bare
+        : asked === undefined
+          ? W.read
+          : W.readOf(kind, asked)}
     </Link>
   )
 }

@@ -12,7 +12,7 @@
  * enough carries its count and the chart has a table view.
  */
 import type { JSX } from "react"
-import { useState } from "react"
+import { useId, useState } from "react"
 import { cn } from "@some-ui/core-utils"
 import { Badge, Button, Input, useConfirmSheet } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
@@ -342,13 +342,25 @@ const OpenAsk = ({
   company: string
 }): JSX.Element => {
   const { state } = useJobs()
+  const saysId = useId()
   const says = askSays(event, on, stepKindOf(state, id))
   return (
     <li className="flex flex-col gap-2 border-t pt-2">
-      <p className="text-sm">{says}</p>
+      <p id={saysId} className="text-sm">
+        {says}
+      </p>
       <BoardNotice board={noticeBoard(state.log, id)} />
-      <BriefLink outcomeId={id} bare={BRIEF_WORDS.answer} />
-      <DidMyPart outcomeId={id} company={company} says={says} />
+      <BriefLink
+        outcomeId={id}
+        bare={BRIEF_WORDS.answer}
+        describedBy={saysId}
+      />
+      <DidMyPart
+        outcomeId={id}
+        company={company}
+        says={says}
+        describedBy={saysId}
+      />
     </li>
   )
 }
@@ -464,7 +476,11 @@ export const ApplicationCard = ({
       )}
       {says && <p className="text-muted-foreground text-xs">{says}</p>}
       {going.map((id) => (
-        <BriefLink key={id} outcomeId={id} named />
+        <BriefLink
+          key={id}
+          outcomeId={id}
+          asked={a.outcomes.find((o) => o.id === id)?.on}
+        />
       ))}
       {owed.length > 0 && (
         <ul className="flex flex-col gap-2">

@@ -12,11 +12,14 @@ export const DidMyPart = ({
   outcomeId,
   company,
   says,
+  describedBy,
 }: {
   outcomeId: string
   company: string
   /** What the ask is, said again as it asks. */
   says: string
+  /** The id of the line that says it, so two of these are told apart. */
+  describedBy: string
 }): JSX.Element => {
   const { ask, sheet } = useConfirmSheet()
   return (
@@ -24,6 +27,7 @@ export const DidMyPart = ({
       <Button
         type="button"
         size="sm"
+        aria-describedby={describedBy}
         className="self-start"
         onClick={() =>
           ask({

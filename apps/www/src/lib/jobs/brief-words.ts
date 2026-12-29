@@ -63,8 +63,9 @@ export const BRIEF_WORDS = {
   read: "Read the brief",
   /** On an ask no brief has come for, the way to say what I did or let it pass. */
   answer: "Answer it",
-  /** The same as `read`, for a step I'm going through with, beside others of its job. */
-  readOf: (kind: NextStepKind): string => `${STEP[kind].name}: read the brief`,
+  /** The same as `read`, for a step I'm going through with, beside others of its job, by the day they asked. */
+  readOf: (kind: NextStepKind, on: string): string =>
+    `${STEP[kind].name}, asked ${formatDay(on)}: read the brief`,
   /** The deck's name, for a screen reader. */
   cards: "cards",
   back: "Back to Jobs",

@@ -7,6 +7,7 @@ import { waitingOf } from "./brief-owed"
 import { standingAnswers } from "./next-step"
 import type { JobStep } from "./step"
 import { dueDay, stepState } from "./step"
+import { WAITING_OUTCOMES } from "./waiting"
 
 /**
  * What the mail pass does about the steps I answered or left (MAIL.md steps
@@ -87,15 +88,32 @@ export function endedIn(
     )
 }
 
+/**
+ * Whether the application of a step asked something later, by mail or as I
+ * recorded it on the phone (by its day, one the same day counting as later).
+ */
 const askedSince =
-  (steps: ReadonlyArray<Owed>) =>
+  (
+    input: Pick<OwedInput, "recorded">,
+    steps: ReadonlyArray<Owed>,
+    withdrawn: ReadonlySet<string>
+  ) =>
   (w: Owed): boolean =>
     w.fingerprint !== null &&
-    steps.some(
+    (steps.some(
       (o) =>
         o.fingerprint === w.fingerprint &&
         Date.parse(o.sent) > Date.parse(w.sent)
-    )
+    ) ||
+      input.recorded.some((d) =>
+        d.outcomes.some(
+          (o) =>
+            o.fingerprint === w.fingerprint &&
+            WAITING_OUTCOMES.some((ask) => ask === o.event) &&
+            o.on >= w.on &&
+            !withdrawn.has(o.id)
+        )
+      ))
 
 /** Oldest day first, then by outcome id, as each run of the pass takes them. */
 export const byDay =
@@ -158,7 +176,7 @@ export function stepWork(input: StepWorkInput): {
   const decks = standingBriefs(input.briefs)
   const steps = waitingOf(input)
   const ended = endedIn(input, withdrawn)
-  const askedLater = askedSince(steps)
+  const askedLater = askedSince(input, steps, withdrawn)
   // What the signal may still say of each step with a deck that nothing
   // ended: a verdict past its day (`due`), a booking any day (`booked`).
   const open = steps.flatMap((w) => {

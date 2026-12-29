@@ -564,11 +564,14 @@ describe("Today, while an application waits on me (JOBMAIL-FIRST)", () => {
     const OFFER = "Oct 22: An offer waits on your answer."
     expect(screen.getByText(SCREEN)).toBeTruthy()
     expect(screen.getByText(INTERVIEW)).toBeTruthy()
-    // One that comes while the list is open never grows its card.
+    const card = (): string | null | undefined =>
+      screen.getByText(SCREEN).closest("ul")?.parentElement?.textContent
+    const before = card()
+    // One that comes while the list is open never changes its card.
     act(() => {
       phoneJobs().addOutcome(pick.fingerprint, "offer")
     })
-    expect(screen.queryByText(OFFER)).toBeNull()
+    expect(card()).toBe(before)
     expect(screen.getByText("1 job now waits on you.")).toBeTruthy()
     act(() => {
       fireEvent.click(screen.getByText("Show it"))
@@ -605,11 +608,15 @@ describe("Today, while an application waits on me (JOBMAIL-FIRST)", () => {
       Link: ({
         children,
         params,
+        "aria-describedby": describedBy,
       }: {
         children: React.ReactNode
         params?: { outcomeId?: string }
+        "aria-describedby"?: string
       }): React.JSX.Element => (
-        <a href={`#${params?.outcomeId ?? ""}`}>{children}</a>
+        <a href={`#${params?.outcomeId ?? ""}`} aria-describedby={describedBy}>
+          {children}
+        </a>
       ),
     }))
     mockJobs()
@@ -668,6 +675,44 @@ describe("Today, while an application waits on me (JOBMAIL-FIRST)", () => {
         screen.getByRole("link", { name }).getAttribute("href")
       )
     ).toEqual(["#mail-a2", "#mail-a2"])
+    // Once their briefs come, each is a tap away and says which it is.
+    const { sampleBrief } = await import("@some-ui/job-desk/sample")
+    act(() => {
+      phoneJobs().keeping.briefsFetched(
+        ["mail-a1", "mail-a2"].map((outcomeId) => ({
+          name: `job-brief-${outcomeId}.json`,
+          file: { ...sampleBrief(), outcomeId },
+        })),
+        "job-brief-mail-a2.json",
+        []
+      )
+    })
+    expect(
+      screen
+        .getByRole("link", {
+          name: "An assessment, asked Oct 20: read the brief",
+        })
+        .getAttribute("href")
+    ).toBe("#mail-a1")
+    expect(
+      screen
+        .getAllByRole("link", {
+          name: "Read the brief",
+        })
+        .map((link) => link.getAttribute("href"))
+    ).toEqual(["#mail-a2", "#mail-a1"])
+    expect(
+      screen.getByRole("link", {
+        name: "Read the brief",
+        description: "Oct 21: An assessment waits on you.",
+      })
+    ).toBeTruthy()
+    expect(
+      screen.getByRole("button", {
+        name: "I’ve done my part",
+        description: "Oct 21: An assessment waits on you.",
+      })
+    ).toBeTruthy()
   })
 
   it("badges a reply that waits from a board's message notice with the board (C2235)", async () => {

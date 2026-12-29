@@ -7,6 +7,7 @@
  * inbox, unread by anyone.
  */
 import type { JSX } from "react"
+import { useId } from "react"
 
 import { BRIEF_WORDS } from "@/lib/jobs/brief-words"
 import { stepKindOf } from "@/lib/jobs/briefs"
@@ -25,6 +26,7 @@ export const InboxWait = ({
   reply: JobEvent & { type: "mail-waiting" }
 }): JSX.Element => {
   const { state } = useJobs()
+  const saysId = useId()
   const says = inboxWaitSays(
     reply.company,
     reply.event,
@@ -33,14 +35,21 @@ export const InboxWait = ({
   )
   return (
     <li className="border-primary/50 bg-card flex flex-col gap-2 rounded-xl border p-3">
-      <span className="text-sm font-semibold">{says}</span>
+      <span id={saysId} className="text-sm font-semibold">
+        {says}
+      </span>
       <BoardNotice board={noticeBoard(state.log, reply.id)} />
       <span className="text-muted-foreground text-xs">{inboxWaitsWhy}</span>
-      <BriefLink outcomeId={reply.id} bare={BRIEF_WORDS.answer} />
+      <BriefLink
+        outcomeId={reply.id}
+        bare={BRIEF_WORDS.answer}
+        describedBy={saysId}
+      />
       <DidMyPart
         outcomeId={reply.id}
         company={reply.company}
         says={`${says}.`}
+        describedBy={saysId}
       />
     </li>
   )
