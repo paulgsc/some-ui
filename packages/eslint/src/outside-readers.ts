@@ -189,6 +189,7 @@ export const OUTSIDE_READERS: ReadonlyArray<OutsideReader> = [
     `${WWW}/lib/home-link/__tests__/kinds.test.ts`,
     `${WWW}/lib/limits/__tests__/coverage.test.ts`,
     `${WWW}/lib/serving-privacy/__tests__/nginx-privacy.test.ts`,
+    `${WWW}/providers/__tests__/tanstack-query.test.ts`,
     "apps/www/tests/local-mode/",
     "packages/eslint/tests/helpers/",
     "packages/eslint/tests/oxlint-typed.lint.test.ts",

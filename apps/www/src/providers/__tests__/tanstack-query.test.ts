@@ -1,8 +1,11 @@
 /**
  * A `file_host` timeout gets no further attempts (retrying multiplies the
- * `client.ts` deadline); every other `file_host` failure still gets 3.
+ * `client.ts` deadline); every other `file_host` failure still gets 3. And
+ * which reads need a network (OFW1; `./offline.test.tsx` runs it offline).
  */
 
+import { readdirSync, readFileSync } from "node:fs"
+import { fileURLToPath } from "node:url"
 import { queryClient } from "@/providers/tanstack-query"
 import { describe, expect, it } from "vitest"
 
@@ -55,4 +58,56 @@ describe("queryClient default retry policy", () => {
     expect(retry(2, somethingElse)).toBe(true)
     expect(retry(3, somethingElse)).toBe(false)
   })
+})
+
+/**
+ * Every file with a read: one the phone answers itself, or one that says for
+ * itself whether it waits for a network ("online") or fails and says so
+ * ("always"). A new file is in neither until someone says which.
+ */
+const OWN = [
+  "apps/www/src/components/composer/scene-editor/use-scene-library.ts",
+  "apps/www/src/components/settings/device-voice-field.tsx",
+  "apps/www/src/lib/tenant/queries.ts",
+  // Only `skipToken`, for no game.
+  "apps/www/src/routes/_dashboard/_apk/journal/takes/$kind.tsx",
+  "packages/ui/topik/src/lib/topik/adapter/server/query-bridge.ts",
+  "packages/ui/topik/src/lib/topik/adapter/server/topik-metadata-queries/index.ts",
+  "packages/ui/topik/src/lib/topik/adapter/server/topik-queries/index.ts",
+  "packages/ui/topik/src/lib/topik/adapter/server/tree-feed-queries/index.ts",
+]
+
+const REPO = fileURLToPath(new URL("../../../../../", import.meta.url))
+const sources = (dir: string): ReadonlyArray<string> =>
+  readdirSync(`${REPO}${dir}`, { recursive: true, encoding: "utf8" })
+    .filter(
+      (file) =>
+        /\.tsx?$/.test(file) &&
+        !/(^|\/)(__tests__|test-support|node_modules|dist)\//.test(file) &&
+        !file.includes(".test.")
+    )
+    .map((file) => `${dir}/${file}`)
+
+it("OFW1: each file with a read is the phone's own, or says whether it waits for a network", () => {
+  const packages = readdirSync(`${REPO}packages/ui`).map(
+    (name) => `packages/ui/${name}`
+  )
+  const reads = ["apps/www/src", ...packages]
+    .flatMap(sources)
+    .flatMap((file) => {
+      const source = readFileSync(`${REPO}${file}`, "utf8")
+      const count = source.match(/\bqueryFn(:|,|\()/g)?.length ?? 0
+      const said =
+        source.match(/\bnetworkMode: "(online|always)"/g)?.length ?? 0
+      return count === 0 ? [] : [{ file, count, said }]
+    })
+  expect(
+    reads
+      .filter(({ said }) => said === 0)
+      .map(({ file }) => file)
+      .sort()
+  ).toEqual([...OWN].sort())
+  expect(reads.filter(({ count, said }) => said > 0 && said !== count)).toEqual(
+    []
+  )
 })

@@ -4,10 +4,35 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { onAccountChange } from "@/lib/auth"
 import { isFileHostTimeout } from "@/lib/file-host-config/client"
 
+/**
+ * Whether what this client reads and writes is on the device: the Android app.
+ *
+ * OFW1 (promise, #4486): offline, the phone still keeps and reads its own.
+ * - Claim: in the Android app every write made through this client, and every
+ *   read that doesn't say it needs a network, runs at once whether or not the
+ *   phone has one. TanStack holds a call until the network is back unless told
+ *   otherwise (`networkMode`), in memory alone: a session finished offline was
+ *   lost if the app closed first.
+ * - Family: which write (every mutation of `lib/tenant` and
+ *   `lib/study-sessions`), and which read × the network lost while the app is
+ *   open, or there all along × the app closed before it is back.
+ * - Proof: `__tests__/offline.test.tsx`: each write over the phone's own
+ *   store, and a session finished in the player with the app closed after;
+ *   `__tests__/tanstack-query.test.ts`: each file with a read named as the
+ *   phone's own, or saying its `networkMode` itself.
+ * - Tolerance: a read of home or of the web waits for the network, as it did,
+ *   and is made then: offline it can only fail. The web builds are left as
+ *   they were, since theirs are requests to a server, which would fail where
+ *   they now wait.
+ */
+const ON_DEVICE = import.meta.env.VITE_DEVICE_BACKEND === "true"
+const networkMode = ON_DEVICE ? "always" : "online"
+
 const createQueryClient = (): QueryClient =>
   new QueryClient({
     defaultOptions: {
       queries: {
+        networkMode,
         staleTime: 15 * 60 * 1000,
         gcTime: 30 * 60 * 1000,
         // A timeout gets no further attempts (retrying multiplies the
@@ -18,6 +43,7 @@ const createQueryClient = (): QueryClient =>
         refetchOnWindowFocus: false,
       },
       mutations: {
+        networkMode,
         retry: false,
       },
     },

@@ -27,7 +27,8 @@ import { finishedNaturally } from "@/lib/wind-down"
  *
  * SS1: a stopped session's clock stays put, and so does one behind the open
  * reflection drawer; each resume goes on from where it was left, and the
- * session closes with the time it played (`__tests__/stop-resume.test.ts`).
+ * session closes with the time it played (`__tests__/stop-resume.test.ts`),
+ * whether or not the phone has a network (OFW1, `providers/tanstack-query`).
  *
  * SS3 (promise, Change-Kind: defect, #4281):
  * - Claim: a stop, once kept, what each session counted and its one-tap
