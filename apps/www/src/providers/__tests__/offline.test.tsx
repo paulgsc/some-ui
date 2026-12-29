@@ -302,6 +302,45 @@ describe("OFW1: offline, the phone keeps and reads its own", () => {
     })
   })
 
+  it("makes several asked at once each once, in the order asked, and none again as the network comes back", async () => {
+    const { tenant, wrapper } = await app()
+    const { result } = renderHook(
+      () => ({
+        create: tenant.useCreateSession(),
+        update: tenant.useUpdateSession(),
+        remove: tenant.useDeleteSession(),
+      }),
+      { wrapper }
+    )
+    goOffline()
+    act(() => {
+      result.current.create.mutate({ ...PLAN, name: "Made offline" })
+      result.current.update.mutate({
+        id: session.id,
+        patch: { name: "Renamed" },
+      })
+      result.current.remove.mutate(session.id)
+    })
+    await settle()
+    // The change found its session, which went only after.
+    const { create, update, remove } = result.current
+    expect([create.status, update.status, remove.status]).toEqual([
+      "success",
+      "success",
+      "success",
+    ])
+    expect(update.data?.name).toBe("Renamed")
+    const names = async (): Promise<unknown> =>
+      (await phone.store?.list())?.map(({ name }) => name)
+    expect(await names()).toEqual(["Made offline"])
+    act(() => {
+      window.dispatchEvent(new Event("online"))
+    })
+    expect(onlineManager.isOnline()).toBe(true)
+    await settle()
+    expect(await names()).toEqual(["Made offline"])
+  })
+
   it("copies a session to study again at once", async () => {
     const { wrapper } = await app()
     const { useStudyAgain } = await import("@/lib/study-sessions")

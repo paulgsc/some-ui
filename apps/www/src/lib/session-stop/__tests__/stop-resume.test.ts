@@ -31,16 +31,17 @@
  *   - the surface: the phone (`apk`) and the desktop web, where a hidden tab
  *     is not a stop: the session plays on, and that time counts, unless the
  *     drawer is open;
- *   - with or without a network as it closes (#4486);
+ *   - on the phone, with or without a network as it closes (#4486);
  *   and every run of three stops, each way to stop and resume, on both
  *   surfaces, playing at each stop, with no "+5 min", played to its end.
- * - Proof: this file, but for the network, under which the close is stored:
- *   `providers/__tests__/offline.test.tsx` (OFW1). It enumerates the Family and drives the real runtime
- *   and the drawer's hold over the real orchestrator store, through
- *   `holdable(orchestratorPlayback)` as `useSessionStop` builds it, and the
- *   real engine, each reopening reconfiguring it from zero as `LivePlayer`
+ * - Proof: this file enumerates the Family, all but the network, and drives
+ *   the real runtime and the drawer's hold over the real orchestrator store,
+ *   through `holdable(orchestratorPlayback)` as `useSessionStop` builds it, and
+ *   the real engine, each reopening reconfiguring it from zero as `LivePlayer`
  *   does. What the person played is counted here, apart from the engine, and
- *   every resume and every close is checked against it.
+ *   every resume and every close is checked against it. That the close is
+ *   stored without a network, `providers/__tests__/offline.test.tsx` holds
+ *   (OFW1), over one ending: the write is the same however a session ends.
  * - Not covered: the activity inside a scene starts its own content again
  *   once its player reopens (topik's open drill, leetype's term), and only
  *   an activity that follows the host's pause waits behind the drawer
@@ -54,7 +55,8 @@
  *   app hidden and the player closing only pause it, and a glance plays on.
  *   "keeps no stop" below holds it over each way to stop, on both surfaces;
  *   `live-player.test.tsx` holds which session is taken over, and when.
- * - Tolerance: a replay's stop kept before this held (C2823), open or ended,
+ * - Tolerance: on the desktop web the close waits for a network, in the page
+ *   alone (OFW1). A replay's stop kept before this held (C2823), open or ended,
  *   is newer than the session's finish, so it reads as that session's own: set
  *   back to paused or scheduled, the session offers it to pick up while it can
  *   be, and is closed by it once.

@@ -15,7 +15,9 @@ import { isFileHostTimeout } from "@/lib/file-host-config/client"
  *   lost if the app closed first.
  * - Family: which write (every mutation of `lib/tenant` and
  *   `lib/study-sessions`), and which read × the network lost while the app is
- *   open, or there all along × the app closed before it is back.
+ *   open, or gone all along × the app closed before it is back × several
+ *   writes asked at once, each made once, in the order asked, and none again
+ *   as the network comes back.
  * - Proof: `__tests__/offline.test.tsx`: each write over the phone's own
  *   store, and a session finished in the player with the app closed after;
  *   `__tests__/tanstack-query.test.ts`: each file with a read named as the
