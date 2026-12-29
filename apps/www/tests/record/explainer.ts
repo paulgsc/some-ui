@@ -30,8 +30,6 @@
  *   script names (`podcast/backgrounds` on Drive), and `--brand` is home's brand folder, for the music bed.
  * - A line already said with the same words, voice and reference is kept, so after a
  *   reword only that line is said again.
- * - A line VoxCPM2 says is tried with each of the cast's seeds in order until
- *   it is heard as written, and the closest take is laid (`takeLaid`).
  *
  * Needs `uv`, `python3.12`, `ffmpeg`, `ffprobe`, and `DRIVE_SA_KEY_B64` when
  * a line is in the owner's voice.
@@ -52,14 +50,12 @@ import {
   ExplainerCastSchema,
   foldChapters,
   OWNER_ENGINES,
-  partings,
   pointedWord,
   spanWords,
   stageScript,
-  takeLaid,
+  wordsOff,
   unsaidPoint,
 } from "@some-ui/video-render"
-import type { z } from "zod"
 
 import { fail, here, runCommand } from "./command"
 import {
@@ -81,7 +77,7 @@ type ExplainerVoice = "stock" | "owner"
 /**
  * The owner's cast (2026-12-22, version D): Chatterbox's stock voice guides,
  * and a copy of the owner's voice asks the owner's questions and says
- * their lines. Which engine makes that copy, and from what, is the cast file's.
+ * their lines.
  */
 const EXPLAINER_CAST = {
   tb: "stock",
@@ -90,7 +86,7 @@ const EXPLAINER_CAST = {
 
 /**
  * How an explainer is voiced and heard. Policy, moved with the story
- * (C771). Which take the owner's voice is copied from, and which span of it,
+ * (C771). Which engine and which take the owner's voice is copied from, and which span of it,
  * is the cast file in Drive, read at run time; the repo names only where it
  * is (C2634).
  */
@@ -120,6 +116,7 @@ const { values } = parseArgs({
 const VOICER = fileURLToPath(
   new URL("../../../../packages/video-render/essay-voice/", import.meta.url)
 )
+const VOICER_PY = join(VOICER, "essay_voice.py")
 const RECORDER = fileURLToPath(
   new URL("conversation-script.ts", import.meta.url)
 )
@@ -202,17 +199,11 @@ type Line = {
   readonly said: string
 }
 
-/** The words the voicer heard in a line's take, in `dir`. */
-const heardIn = async (
-  dir: string,
-  line: Line
-): Promise<z.infer<typeof HeardSchema>["words"]> =>
-  (await readAs(HeardSchema, join(dir, `${line.id}.heard.json`))).words
-
 /**
  * Says each line with the cast's seeds in order, stopping for a line at its
- * first take heard as written, and keeps in `out` the take each is laid
- * from. `say` leaves a seed's takes in the folder it returns.
+ * first take heard as written, and keeps in `out` the closest take of each,
+ * the earliest where two tie. `say` leaves a seed's takes in the folder it
+ * returns.
  */
 async function sayTried(
   lines: ReadonlyArray<Line>,
@@ -220,28 +211,31 @@ async function sayTried(
   out: string,
   say: (lines: ReadonlyArray<Line>, seed: number) => Promise<string>
 ): Promise<void> {
-  const tried = new Map<string, Array<{ dir: string; parts: number }>>()
+  const closest = new Map<string, { dir: string; off: number }>()
   let left = lines
   for (const seed of seeds) {
     if (left.length === 0) break
     const dir = await say(left, seed)
     const again: Array<Line> = []
     for (const line of left) {
-      const parts = partings(line.said, await heardIn(dir, line))
-      tried.set(line.id, [...(tried.get(line.id) ?? []), { dir, parts }])
-      if (parts > 0) again.push(line)
+      const { words } = await readAs(
+        HeardSchema,
+        join(dir, `${line.id}.heard.json`)
+      )
+      const off = wordsOff(line.said, words)
+      if (off < (closest.get(line.id)?.off ?? Infinity))
+        closest.set(line.id, { dir, off })
+      if (off > 0) again.push(line)
     }
     left = again
   }
-  await mkdir(out, { recursive: true })
-  for (const line of lines) {
-    const takes = tried.get(line.id) ?? []
-    const laid = takeLaid(takes.map((take) => take.parts))
-    const take = laid === null ? undefined : takes[laid]
-    if (take === undefined) fail([`${line.id}: no take was made of it`])
-    // The hearing last: one that is there vouches for the audio beside it.
-    for (const file of [`${line.id}.wav`, `${line.id}.heard.json`])
-      await copyFile(join(take.dir, file), join(out, file))
+  for (const [line, { dir }] of closest) {
+    const heard = `${line}.heard.json`
+    // Off first and back last, so a run stopped between the two leaves no
+    // hearing that vouches for other audio.
+    await rm(join(out, heard), { force: true })
+    await copyFile(join(dir, `${line}.wav`), join(out, `${line}.wav`))
+    await copyFile(join(dir, heard), join(out, heard))
   }
 }
 
@@ -263,7 +257,6 @@ async function sayLines(
     readonly out: string
   }
 ): Promise<void> {
-  const voicer = join(VOICER, "essay_voice.py")
   const say = async (
     engine: keyof typeof OWNER_ENGINES,
     of: ReadonlyArray<Line>,
@@ -272,14 +265,15 @@ async function sayLines(
       readonly out: string
       readonly seed: number
       readonly reference: string | null
-      readonly settings?: Readonly<Record<string, string | number>>
+      /** The cast file, for an engine whose case of it holds more than the clip. */
+      readonly cast?: string
     }
   ): Promise<void> => {
     const file = join(root, `lines.${engine}.json`)
     await writeFile(file, `${JSON.stringify(of, null, 1)}\n`)
     run(how.python, [
       "-I",
-      voicer,
+      VOICER_PY,
       "lines",
       "--engine",
       engine,
@@ -288,9 +282,7 @@ async function sayLines(
       "--out",
       how.out,
       ...(how.reference === null ? [] : ["--reference", how.reference]),
-      ...(how.settings === undefined
-        ? []
-        : ["--settings", JSON.stringify(how.settings)]),
+      ...(how.cast === undefined ? [] : ["--cast", how.cast]),
       "--seed",
       String(how.seed),
       "--whisper",
@@ -303,7 +295,7 @@ async function sayLines(
   const castFile = join(root, "reference", "cast.json")
   run(python, [
     "-I",
-    voicer,
+    VOICER_PY,
     "cast",
     "--path",
     EXPLAINER_VOICING.cast,
@@ -315,14 +307,12 @@ async function sayLines(
   const reference = join(root, "reference", "owner.wav")
   run(python, [
     "-I",
-    voicer,
+    VOICER_PY,
     "reference",
-    "--drive-id",
-    owner.reference.driveId,
-    "--start-seconds",
-    String(owner.reference.startSeconds),
-    "--seconds",
-    String(owner.reference.seconds),
+    // By file: a command that fails is printed with all it was given, and
+    // the clip and its words are the owner's.
+    "--cast",
+    castFile,
     ...(quietEndLeastMs === null
       ? []
       : ["--quiet-end-least-ms", String(quietEndLeastMs)]),
@@ -343,11 +333,6 @@ async function sayLines(
         { python, out, seed, reference: null }
       )
       const voxcpm2 = pythonOf(`${venv}-voxcpm2`, PINS.voxcpm2)
-      const settings = {
-        words: owner.reference.words,
-        guidance: owner.guidance,
-        steps: owner.steps,
-      }
       return sayTried(
         lines.filter((line) => line.voice === "owner"),
         owner.seeds,
@@ -359,7 +344,7 @@ async function sayLines(
             out: dir,
             seed: tried,
             reference,
-            settings,
+            cast: castFile,
           })
           return dir
         }
@@ -465,7 +450,6 @@ async function main(): Promise<void> {
     values.venv ?? join(homedir(), ".cache", "some-ui", "essay-voice")
   )
   const python = pythonOf(venv, PINS.chatterbox)
-  const voicer = join(VOICER, "essay_voice.py")
   // Before a line is voiced, so a take that can't be heard is known first. The recorder reads each take's hearing from the folder beside the takes.
   const takes = join(root, "takes")
   const hearings = join(root, "work")
@@ -475,7 +459,7 @@ async function main(): Promise<void> {
   if (parsed.takes.length > 0)
     run(python, [
       "-I",
-      voicer,
+      VOICER_PY,
       "hear",
       "--takes",
       takes,

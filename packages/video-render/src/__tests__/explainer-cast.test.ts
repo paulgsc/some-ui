@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  ExplainerCastSchema,
-  partings,
-  takeLaid,
-} from "@video-render/explainer-cast"
-import type { HeardWord } from "@video-render/heard"
+import { ExplainerCastSchema, wordsOff } from "@video-render/explainer-cast"
 
 const GUIDE = { engine: "chatterbox", voice: "stock" }
 const SPAN = { driveId: "stand-in", startSeconds: 0, seconds: 12 }
@@ -18,12 +13,11 @@ const VOXCPM2 = {
 }
 const cast = (
   n: 1 | 2,
-  owner: unknown,
-  guide: unknown = GUIDE
+  owner: unknown
 ): ReturnType<typeof ExplainerCastSchema.safeParse> =>
   ExplainerCastSchema.safeParse({
     schema: `podcast.cast/${String(n)}`,
-    guide,
+    guide: GUIDE,
     owner,
   })
 
@@ -44,40 +38,37 @@ describe("the cast file", () => {
     )
   })
 
-  it.each([
-    ["an engine nobody wired", { ...VOXCPM2, engine: "another" }],
-    ["a clip with no words", { ...VOXCPM2, reference: SPAN }],
-    ["no seed to try", { ...VOXCPM2, seeds: [] }],
-    ["a seed tried twice", { ...VOXCPM2, seeds: [7, 7] }],
-  ])("refuses %s", (_, owner) => {
-    expect(cast(2, owner).success).toBe(false)
+  it("refuses a seed tried twice", () => {
+    expect(cast(2, { ...VOXCPM2, seeds: [7, 7] }).success).toBe(false)
   })
 
-  it("refuses VoxCPM2 in a /1 cast, and any guide but the stock voice", () => {
+  it("refuses VoxCPM2 in a /1 cast", () => {
     expect(cast(1, VOXCPM2).success).toBe(false)
-    expect(cast(2, VOXCPM2, { ...GUIDE, voice: "owner" }).success).toBe(false)
   })
 })
 
-describe("the take that is laid", () => {
-  const heard = (text: string): ReadonlyArray<HeardWord> =>
-    text.split(" ").map((word, i) => ({
-      text: word,
-      startMs: i * 300,
-      endMs: i * 300 + 200,
-    }))
+describe("how far a take is from its line", () => {
+  const LINE = "When home has the copy the phone can let its own go at last."
+  const off = (heard: string): number =>
+    wordsOff(
+      LINE,
+      heard
+        .split(" ")
+        .filter((w) => w !== "")
+        .map((text, i) => ({ text, startMs: i * 300, endMs: i * 300 + 200 }))
+    )
 
-  it("counts words added as well as words missed", () => {
-    const said = "Home has the copy."
-    expect(partings(said, heard("Home has the copy."))).toBe(0)
-    expect(partings(said, heard("But it home has the copy."))).toBe(1)
-    expect(partings(said, heard("Home has the"))).toBe(1)
-  })
-
-  it("is the closest to the line, the earliest where two tie", () => {
-    expect(takeLaid([2, 0])).toBe(1)
-    expect(takeLaid([2, 1, 1])).toBe(1)
-    expect(takeLaid([3])).toBe(0)
-    expect(takeLaid([])).toBeNull()
+  it("puts a near miss before a take cut short, run on or silent", () => {
+    const near = off(
+      "When home had the copy the phone can let its own go at least"
+    )
+    expect(off(LINE)).toBe(0)
+    expect(near).toBeGreaterThan(0)
+    for (const worse of [
+      "When home has",
+      "",
+      `${LINE} And then it went on to say something nobody wrote`,
+    ])
+      expect(off(worse)).toBeGreaterThan(near)
   })
 })

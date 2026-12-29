@@ -384,8 +384,7 @@ model is the original Chatterbox, the one version D was made with (C2632).
 
 The owner's voice has two engines, each a case of the cast that holds all it needs:
 
-- **`voxcpm2`,** the owner's pick on 2026-12-29 after hearing blind sets of both: "it's good
-  enough. So you can green light this" (C3073). VoxCPM2, untrained, carries on from the clip, so
+- **`voxcpm2`,** the owner's pick on 2026-12-29 after hearing blind sets of both (C3073). VoxCPM2, untrained, carries on from the clip, so
   a `podcast.cast/2` gives it the clip's exact words, the seeds to try, and its two settings
   (`guidance`, `steps`). The clip's manner comes through in the copy, so choose one where the
   owner talks as an essay should sound. End it just after a word: a clip cut into
@@ -393,7 +392,7 @@ The owner's voice has two engines, each a case of the cast that holds all it nee
 - **`chatterbox`,** version D's copy. A `podcast.cast/1` still says its lines this way.
 
 A line VoxCPM2 says is tried with each seed in turn until it is heard as written, and the
-take heard closest is laid. The guide's lines are never tried again.
+take heard closest is laid. The guide's lines are never tried again (C3074).
 
 ### The look
 

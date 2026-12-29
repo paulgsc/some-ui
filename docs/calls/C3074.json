@@ -1,0 +1,26 @@
+{
+  "id": "C3074",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-render/src/explainer-cast.ts",
+    "some-ui:apps/www/tests/record/explainer.ts",
+    "some-ui:packages/video-render/essay-voice/essay_voice.py",
+    "some-ui:docs/conversation-essays.md"
+  ],
+  "moves": "C2634",
+  "chose": "How C3073 is wired. The cast file stays the one place that names the owner's voice, and gains a `podcast.cast/2`, whose owner is one of a closed set of engines, each a case holding all it needs: Chatterbox the clip alone, VoxCPM2 also the clip's words, the seeds to try and its two settings. A `/1` file reads as it did. The entry point checks the cast (`ExplainerCastSchema`) where the voicer used to, and hands it over by file, so a failed command never prints the clip's words or its Drive id. A line VoxCPM2 says is tried with each seed in order until it is heard as written, and the take with the fewest words missed and added is laid, the earliest where two tie; a guide's line is said once, as before. A clip that doesn't end in at least 40 ms of quiet is refused. Each engine has its own pinned environment, made when a cast names it. The rest of C2634 stands.",
+  "options": [
+    "a flag on `record:explainer` that names the engine; rejected: which voice is the owner's is the cast's to say, and the engine's needs would be loose strings",
+    "the seeds and settings as policy in explainer.ts; rejected: they were chosen with this clip, and another clip may want others",
+    "one environment for both engines; rejected: voxcpm 2.0.3 doesn't import on PyTorch 2.16, where #4526 takes the other",
+    "a wrong line left for the session to reword, as a guide's is; rejected for VoxCPM2: another seed usually says it right, and the words needn't change",
+    "a cast of cases, seeds tried in order, two environments (chosen)"
+  ],
+  "gray": "The owner chose the voice, not how a cast names it, what happens to a line said wrong, or which clip is refused; no check settles these.",
+  "undo": "Record a call that moves this one. Putting a `/1` cast back in Drive returns to Chatterbox's copy with no change here.",
+  "refs": [
+    "#4119",
+    "#4526"
+  ]
+}

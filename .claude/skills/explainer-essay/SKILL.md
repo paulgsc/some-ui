@@ -66,7 +66,7 @@ place.
 
    The first run makes the Python environment and downloads the models (several minutes); a
    line takes 4 to 6 times its length to say, or 7 to 13 times in the owner's voice when the cast
-   names VoxCPM2, and more for each seed it tries again. Needs `DRIVE_SA_KEY_B64` for the owner's voice,
+   names VoxCPM2, and more for each seed it tries again, which loads the model again. Needs `DRIVE_SA_KEY_B64` for the owner's voice,
    whose take the cast file in Drive names (`podcast/reference/cast.json`).
 
 6. **Check every line's hearing.** For each `differs` line it prints, decide by the section's

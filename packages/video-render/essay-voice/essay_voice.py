@@ -2,8 +2,8 @@
 
 The Python half of `pnpm --filter www record:explainer`
 (`apps/www/tests/record/explainer.ts`), which owns the cast, the policy and
-the order of the steps and passes every value here; this file decides none of
-them. Four commands:
+the order of the steps and passes every value here; this file decides only which
+commit of a model is loaded. Four commands:
 
 - `cast`: read the cast from Drive (`podcast/reference/cast.json`) with the
   service account in `DRIVE_SA_KEY_B64` (read only) and write it as it is. The
@@ -13,9 +13,7 @@ them. Four commands:
   mono wav: the clip the owner's voice is copied from.
 - `lines`: for each line of a lines file (`[{id, voice, said}]`), say it with
   the engine named (`SAYERS`), then hear it with faster-whisper, writing
-  `<id>.wav` and `<id>.heard.json` beside each other. Chatterbox says `stock`,
-  its own voice, and `owner`, its copy made from the reference; VoxCPM2 says
-  only `owner`. A line already said with the same words, voice, reference,
+  `<id>.wav` and `<id>.heard.json` beside each other. A line already said with the same words, voice, reference,
   seed, settings and hearing model is kept, so a reworded line is the only one said again.
 - `hear`: hear each of the owner's takes the script plays (`<name>.m4a`) with
   faster-whisper, writing `<name>.heard.json`; one unchanged since it was heard is kept.
@@ -35,8 +33,8 @@ from importlib.resources import files
 from pathlib import Path
 from types import ModuleType
 
-# The model each line is said with, at the commit of its page that was heard and
-# chosen, so a later upload there can't change the voice.
+# VoxCPM2 at the commit of its page that was heard and chosen, so a later
+# upload there can't change the voice.
 VOXCPM2 = {
     "model": "openbmb/VoxCPM2",
     "revision": "7936080b41163874f38610f46f438e2c0757f9fd",
@@ -99,7 +97,6 @@ def drive_headers() -> dict:
 
 
 def cast(args: argparse.Namespace) -> None:
-    """The cast file in Drive, as it is."""
     headers = drive_headers()
     body = drive_get(headers, drive_find(headers, args.path), {"alt": "media"}).content
     out = Path(args.out)
@@ -109,7 +106,7 @@ def cast(args: argparse.Namespace) -> None:
 
 def quiet_end_ms(clip: Path) -> int:
     """How much quiet the clip ends in: the time at its end more than 30 dB
-    under its loud parts, read 20 ms at a time. None means a word is cut there."""
+    under its loud parts, read back from the end 20 ms at a time."""
     import numpy as np
     import soundfile
 
@@ -117,30 +114,33 @@ def quiet_end_ms(clip: Path) -> int:
     step = rate // 50
     level = np.array([
         np.sqrt(np.mean(samples[i:i + step] ** 2))
-        for i in range(0, len(samples) - step + 1, step)
+        for i in range(len(samples) - step, -1, -step)
     ])
+    if not len(level):
+        sys.exit("the clip is empty: the cast's span starts past the end of its take")
     said = np.flatnonzero(level > np.percentile(level, 95) * 10 ** (-30 / 20))
-    return 20 * (len(level) - (int(said[-1]) + 1 if len(said) else 0))
+    return 20 * (int(said[0]) if len(said) else len(level))
 
 
 def reference(args: argparse.Namespace) -> None:
     """The clip the owner's voice is copied from, as the cast in Drive names
     it. Drive's md5 of the take is read on every run, so a take replaced in
     Drive, or a cast that names another, is fetched again."""
+    ref = json.loads(Path(args.cast).read_text())["owner"]["reference"]
     headers = drive_headers()
-    md5 = drive_get(headers, args.drive_id, {"fields": "md5Checksum"}).json().get("md5Checksum")
+    md5 = drive_get(headers, ref["driveId"], {"fields": "md5Checksum"}).json().get("md5Checksum")
     if not md5:
         sys.exit("Drive gives no md5 for the owner's take, so it can't be checked")
     out = Path(args.out)
-    asked = {"md5": md5, "startSeconds": args.start_seconds,
-             "seconds": args.seconds, "rate": args.rate}
+    asked = {"md5": md5, "startSeconds": ref["startSeconds"],
+             "seconds": ref["seconds"], "rate": args.rate}
     made = out.with_suffix(".json")
     if out.exists() and made.exists() and json.loads(made.read_text()) == asked:
         print(f"reference kept: {out.name}, its take unchanged in Drive")
         return
     out.unlink(missing_ok=True)
     made.unlink(missing_ok=True)
-    body = drive_get(headers, args.drive_id, {"alt": "media"}).content
+    body = drive_get(headers, ref["driveId"], {"alt": "media"}).content
     if hashlib.md5(body).hexdigest() != md5:
         sys.exit("the take's md5 differs from Drive's; nothing kept")
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -149,8 +149,8 @@ def reference(args: argparse.Namespace) -> None:
     take.write_bytes(body)
     try:
         subprocess.run(
-            ["ffmpeg", "-v", "error", "-y", "-ss", str(args.start_seconds),
-             "-i", str(take), "-t", str(args.seconds), "-ac", "1",
+            ["ffmpeg", "-v", "error", "-y", "-ss", str(ref["startSeconds"]),
+             "-i", str(take), "-t", str(ref["seconds"]), "-ac", "1",
              "-ar", str(args.rate), str(clip)],
             check=True,
         )
@@ -158,7 +158,7 @@ def reference(args: argparse.Namespace) -> None:
             quiet = quiet_end_ms(clip)
             if quiet < args.quiet_end_least_ms:
                 sys.exit(f"the clip ends in {quiet} ms of quiet, and at least {args.quiet_end_least_ms} is needed: "
-                         "its last word is cut, so move the end of the cast's span off it")
+                         "a word is cut there, or the room is loud. Move the end of the cast's span")
         # Kept under its name only once whole, so a clip cut short is never
         # taken for the reference.
         clip.rename(out)
@@ -166,7 +166,7 @@ def reference(args: argparse.Namespace) -> None:
     finally:
         take.unlink(missing_ok=True)
         clip.unlink(missing_ok=True)
-    print(f"reference kept: {out.name}, {args.seconds} s of the owner's take")
+    print(f"reference kept: {out.name}, {ref['seconds']} s of the owner's take")
 
 
 def heard_words(model, wav: Path) -> list[dict]:
@@ -254,7 +254,11 @@ SAYERS = {
 
 def lines(args: argparse.Namespace) -> None:
     load, voices = SAYERS[args.engine]
-    settings = json.loads(args.settings)
+    settings = {}
+    if args.engine == "voxcpm2":
+        owner = json.loads(Path(args.cast).read_text())["owner"]
+        settings = {"words": owner["reference"]["words"],
+                    "guidance": owner["guidance"], "steps": owner["steps"]}
     todo = json.loads(Path(args.lines).read_text())
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -274,7 +278,7 @@ def lines(args: argparse.Namespace) -> None:
             "seed": args.seed,
             "whisper": args.whisper,
             # Chatterbox takes no settings, and its lines keep the key they had.
-            **({"engine": args.engine, **VOXCPM2, **settings} if args.engine == "voxcpm2" else {}),
+            **({"engine": args.engine, **VOXCPM2, **settings} if settings else {}),
         }
 
     def kept(line: dict) -> bool:
@@ -342,15 +346,13 @@ def main() -> None:
     named.add_argument("--path", required=True)
     named.add_argument("--out", required=True)
     ref = sub.add_parser("reference")
-    ref.add_argument("--drive-id", required=True)
-    ref.add_argument("--start-seconds", type=float, required=True)
-    ref.add_argument("--seconds", type=float, required=True)
+    ref.add_argument("--cast", required=True)
     ref.add_argument("--quiet-end-least-ms", type=int)
     ref.add_argument("--rate", type=int, required=True)
     ref.add_argument("--out", required=True)
     said = sub.add_parser("lines")
     said.add_argument("--engine", choices=list(SAYERS), required=True)
-    said.add_argument("--settings", default="{}")
+    said.add_argument("--cast")
     said.add_argument("--lines", required=True)
     said.add_argument("--out", required=True)
     said.add_argument("--reference")

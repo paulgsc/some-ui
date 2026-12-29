@@ -1,6 +1,6 @@
 /**
  * Who says an explainer essay's lines (C2631, C2634): the cast file kept in
- * Drive, read at run time, and which of a line's takes is laid.
+ * Drive, read at run time, and how far a take of a line is from its words.
  *
  * - **The engine is a closed set.** Each one is a case of the owner's voice
  *   that holds everything it needs and nothing another does, so an engine
@@ -29,14 +29,13 @@ const ChatterboxOwnerSchema = z.object({
   reference: ReferenceSchema,
 })
 
-/** VoxCPM2 carries on from the clip, so it is given the clip's words as well. */
 const Voxcpm2OwnerSchema = z.object({
   engine: z.literal("voxcpm2"),
   reference: ReferenceSchema.extend({
     /** What the clip says, word for word: a wrong word here is said again. */
     words: z.string().trim().min(1),
   }),
-  /** The seeds a line is tried with, in order, until one is heard as written. */
+  /** Tried in order. */
   seeds: z
     .array(z.number().int().nonnegative())
     .min(1)
@@ -75,9 +74,7 @@ type OwnerEngine = z.infer<typeof ExplainerCastSchema>["owner"]["engine"]
 /** What each engine asks of any clip it copies. */
 export const OWNER_ENGINES = {
   chatterbox: { rate: 24_000, quietEndLeastMs: null },
-  // VoxCPM2 carries on from the clip's last sound: a clip cut a few
-  // hundredths into a word its words leave out has that word said again
-  // before the lines. So the clip has to end in quiet, however short.
+  // It carries on from the clip's last sound, so a word cut there is said again.
   voxcpm2: { rate: 48_000, quietEndLeastMs: 40 },
 } as const satisfies Readonly<
   Record<
@@ -86,18 +83,19 @@ export const OWNER_ENGINES = {
   >
 >
 
-/** How many places a take, as it was heard, parts from the line as written. */
-export const partings = (
-  said: string,
-  heard: ReadonlyArray<HeardWord>
-): number => aligned(said, heard).differs.length
+const countWords = (text: string): number =>
+  text.split(/\s+/u).filter((w) => w !== "").length
 
 /**
- * Which of a line's takes is laid, given each one's partings in the order it
- * was tried: the one with the fewest, the earliest where two tie. `null` with
- * no takes.
+ * How far a take, as it was heard, is from the line as written: the words
+ * missed and the words added, together. Words and not stretches, since a take
+ * that stops early is one long stretch.
  */
-export function takeLaid(tried: ReadonlyArray<number>): number | null {
-  if (tried.length === 0) return null
-  return tried.indexOf(Math.min(...tried))
-}
+export const wordsOff = (
+  said: string,
+  heard: ReadonlyArray<HeardWord>
+): number =>
+  aligned(said, heard).differs.reduce(
+    (n, d) => n + countWords(d.said) + countWords(d.heard),
+    0
+  )
