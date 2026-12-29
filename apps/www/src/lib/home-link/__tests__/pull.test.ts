@@ -16,23 +16,30 @@ import type { HomePullPorts } from "@/lib/home-link/pull"
 import { homeRefresher } from "@/lib/home-link/pull"
 import { CHECK_MS } from "@/lib/pull-refresh/policy"
 
-const link = vi.hoisted(() => ({
-  /** Whether a run holds the link, which turns any other away (`keep`). */
-  held: false,
-  /** The link's clock, epoch ms. */
-  now: 0,
-  /** The pairing the phone holds. */
-  pairing: "p",
-}))
+const link = vi.hoisted(
+  (): { held: boolean; now: number; pairedAt: number | null } => ({
+    /** Whether a run holds the link, which turns any other away (`keep`). */
+    held: false,
+    /** The link's clock, epoch ms. */
+    now: 0,
+    /** When the phone was paired. */
+    pairedAt: null,
+  })
+)
 vi.mock("@/lib/home-link/index", () => ({
-  pairing: (): Pairing => ({ kind: "paired", id: link.pairing }),
+  pairing: (): Pairing => ({ kind: "paired", id: "p" }),
+  homeLink: (): object => ({
+    getSnapshot: (): object => ({
+      link: { kind: "paired", since: link.pairedAt },
+    }),
+  }),
   LINK_CLOCK: { now: (): number => link.now },
 }))
 
 afterEach(() => {
   link.held = false
   link.now = 0
-  link.pairing = "p"
+  link.pairedAt = null
 })
 
 type Lane = Kept & { runs: number }
@@ -193,21 +200,16 @@ describe("a pull's ask of home", () => {
     expect(asked).toBe(2)
   })
 
-  it("asks a lane just in step again once the phone is paired anew, and not after (HERD5)", async () => {
+  it("is answered by a lane's run just before it, the app's first pull too, but never by one from before the phone was paired anew (HERD5)", async () => {
     link.now = 7
     const one = lane(synced)
-    const refresher = homeRefresher({
-      watched: () => new Set([one]),
-      doc: { visibilityState: "visible" },
-      free: () => Promise.resolve(),
-      lookAgain: () => undefined,
-    })
-    await refresher.checkAgain()
-    await refresher.checkAgain()
+    one.want()
+    await vi.waitFor(() => expect(one.getSnapshot().last?.kind).toBe("synced"))
+    await pullOver([one])
     expect(one.runs).toBe(1)
-    link.pairing = "another"
-    await refresher.checkAgain()
-    await refresher.checkAgain()
+    link.now = 9
+    link.pairedAt = 8
+    await pullOver([one])
     expect(one.runs).toBe(2)
   })
 })

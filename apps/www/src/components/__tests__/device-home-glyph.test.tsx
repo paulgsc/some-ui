@@ -655,7 +655,9 @@ describe("a pull (PULL3)", () => {
     await waitFor(() => expect(new Set(sentSince(0)).size).toBe(3))
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     const before = home.sent.length
-    // Past what the lanes' own runs answer (HERD5).
+    // The lanes have just run, so those runs answer the first pull (HERD5).
+    expect(await pull()).toEqual([])
+    expect(sentSince(before)).toEqual([])
     const later = Date.now() + FRESH_MS
     const now = vi.spyOn(Date, "now").mockImplementation(() => later)
     expect(await pull()).toEqual([])

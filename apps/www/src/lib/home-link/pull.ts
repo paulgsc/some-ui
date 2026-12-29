@@ -15,7 +15,7 @@
  *
  * A lane in step moments ago isn't asked again (HERD5): what this phone
  * changes in its record runs the lane by itself (`./kept-watch`), so its
- * last run still answers, unless the phone was paired anew since the last pull.
+ * last run still answers, unless the phone was paired anew after it.
  *
  * Each run ends in its lane's runtime (`./kept-runtime`), so the marks that
  * read it (the header's, Settings') show how the pull went, lane by lane;
@@ -24,14 +24,13 @@
 import { CHECK_MS, justRead } from "@/lib/pull-refresh/policy"
 import type { Refresher } from "@/lib/pull-refresh/refreshers"
 
-import { homeLink, LINK_CLOCK, pairing } from "./index"
+import { homeLink, LINK_CLOCK } from "./index"
 import type { KeptRun } from "./kept-model"
 import { resynced } from "./kept-model"
 import type { Kept } from "./kept-runtime"
 import type { Front } from "./kept-watch"
 import { mayAsk, pullKept } from "./kept-watch"
-import type { Pairing } from "./model"
-import { drainFree, samePairing } from "./model"
+import { drainFree } from "./model"
 import { PULL_HOME } from "./words"
 
 export type HomePullPorts = {
@@ -44,6 +43,14 @@ export type HomePullPorts = {
   readonly lookAgain?: () => void
   /** Epoch ms, for how long the pull under way has been out (HERD2). */
   readonly now?: () => number
+  /** When the phone was paired, epoch ms; null where it isn't known. */
+  readonly pairedAt?: () => number | null
+}
+
+/** When the link's pairing was made: a lane's run before it was another home's. */
+function pairedSince(): number | null {
+  const { link } = homeLink().getSnapshot()
+  return link.kind === "paired" ? link.since : null
 }
 
 /** Resolves once the home link would start a drain run. */
@@ -63,9 +70,6 @@ function linkFree(): Promise<void> {
   })
 }
 
-/** When a pull went out, and whether the one before it asked the same home. */
-type Asked = { readonly since: number; readonly isSameHome: boolean }
-
 /** Home as a pull reads it again: every lane `watched` names, one at a time. */
 export function homeRefresher({
   watched,
@@ -73,6 +77,7 @@ export function homeRefresher({
   free = linkFree,
   lookAgain = (): void => homeLink().lookAgain(),
   now = LINK_CLOCK.now,
+  pairedAt = pairedSince,
 }: HomePullPorts): Refresher {
   /**
    * The run that already answers a pull sent at `since`: the lane's last, if
@@ -80,31 +85,29 @@ export function homeRefresher({
    * (HERD4). The watch reads a lane the pull hasn't reached yet as the
    * drain frees, and that run joins the pull as one under way would (HERD1).
    */
-  const answered = (
-    lane: Kept,
-    { since, isSameHome }: Asked
-  ): KeptRun | null => {
+  const answered = (lane: Kept, since: number): KeptRun | null => {
     const { running, last } = lane.getSnapshot()
     return !running &&
       last?.kind === "synced" &&
-      (last.at > since || (isSameHome && justRead(last.at, now())))
+      (last.at > since ||
+        (last.at > (pairedAt() ?? -Infinity) && justRead(last.at, now())))
       ? last
       : null
   }
   const pullLane = async (
     lane: Kept,
-    asked: Asked
+    since: number
   ): Promise<KeptRun | null> => {
     // A pull that could ask nothing (hidden, unpaired) is answered by nothing.
     if (!mayAsk(doc)) return null
-    const already = answered(lane, asked)
+    const already = answered(lane, since)
     if (already !== null) return already
     const end = await pullKept(lane, doc)
     if (end?.kind !== "busy") return end
     await free()
     // Its screens may have gone while it waited (aph's).
     if (!watched().has(lane)) return null
-    return answered(lane, asked) ?? pullKept(lane, doc)
+    return answered(lane, since) ?? pullKept(lane, doc)
   }
   /**
    * Each lane's end in the pull still out, and when it went out; null once
@@ -116,23 +119,15 @@ export function homeRefresher({
     readonly ends: ReadonlyArray<Promise<KeptRun | null>>
     readonly at: number
   } | null = null
-  /** The pairing the last pull asked under: a lane's run before a new one was another home's. */
-  let under: Pairing | null = null
   const pull = (): ReadonlyArray<Promise<KeptRun | null>> => {
     if (out !== null && now() - out.at < CHECK_MS) return out.ends
     lookAgain()
     const since = now()
-    const at = pairing()
-    const asked = {
-      since,
-      isSameHome: under !== null && samePairing(at, under),
-    }
-    under = at
     const ends: Array<Promise<KeptRun | null>> = []
     let turn: Promise<void> = Promise.resolve()
     for (const lane of Array.from(watched())) {
       const end = turn.then(() =>
-        watched().has(lane) ? pullLane(lane, asked) : null
+        watched().has(lane) ? pullLane(lane, since) : null
       )
       ends.push(end)
       turn = end.then(

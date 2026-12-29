@@ -6,7 +6,10 @@
  */
 import type { Refreshers } from "./refreshers"
 
-/** A query, as far as its reads go: `dataUpdateCount` moves as each lands. */
+/**
+ * A query, as far as its reads go: `dataUpdateCount` moves as each lands, or
+ * as each part of a streamed one does (a clip's frames, which never change).
+ */
 type Reading = {
   readonly state: {
     readonly dataUpdateCount: number
