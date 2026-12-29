@@ -13,7 +13,10 @@ import { join } from "node:path"
 import { parseArgs } from "node:util"
 import { ReadingsFileSchema } from "@rust-rounds/lib/formats/chapter"
 import { CodeRepoSchema } from "@rust-rounds/lib/formats/code-ref"
-import { ACADEMY_ON_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
+import {
+  ACADEMY_ON_CODE_FROM,
+  TYPESCRIPT_FROM,
+} from "@rust-rounds/lib/formats/week-id"
 import type { CodeHeads, Prepared } from "@rust-rounds/lib/monday/bundle"
 import { prepare } from "@rust-rounds/lib/monday/bundle"
 import type { Finished, WhatIfRun } from "@rust-rounds/lib/monday/finish"
@@ -21,6 +24,12 @@ import { finish, programsOf, whatIfsOf } from "@rust-rounds/lib/monday/finish"
 import { fold, foldsAtOnce } from "@rust-rounds/lib/monday/fold"
 import type { AskedWhatIf } from "@rust-rounds/lib/monday/held-runs"
 import { heldRuns } from "@rust-rounds/lib/monday/held-runs"
+import type { HomeTakes } from "@rust-rounds/lib/monday/home-takes"
+import {
+  homeCommit,
+  homeTakes,
+  PHONES_INDEX,
+} from "@rust-rounds/lib/monday/home-takes"
 import { notesNamed } from "@rust-rounds/lib/monday/mailbox"
 import { heldBack, inPutOrder } from "@rust-rounds/lib/monday/put-order"
 import { indexWeeks, WeekRecordSchema } from "@rust-rounds/lib/monday/record"
@@ -33,7 +42,7 @@ import {
 } from "@rust-rounds/lib/monday/values"
 import type { ReadFile } from "@some-ui/core-utils"
 import { CODE_REPO_NAMES, CODE_REPOS } from "@some-ui/core-utils"
-import type { RustcRun } from "@some-ui/program-proof"
+import type { ProgramRun } from "@some-ui/program-proof"
 import type { Apart } from "@some-ui/program-proof/node"
 import {
   apart,
@@ -85,7 +94,18 @@ async function pull(dir: string): Promise<void> {
   await mkdir(join(dir, "brief"), { recursive: true })
   await mkdir(join(dir, "records"), { recursive: true })
   await mkdir(join(dir, "transcript"), { recursive: true })
-  const index = newestNamed(await list(mailbox, "index"), RUST_INDEX)
+  const indexes = await list(mailbox, "index")
+  const index = newestNamed(indexes, RUST_INDEX)
+  const phones = newestNamed(indexes, PHONES_INDEX)
+  await writeFile(
+    join(dir, HOME),
+    jsonText({
+      commit:
+        phones === null
+          ? null
+          : homeCommit(await get(mailbox, "index", phones)),
+    })
+  )
   const weeks =
     index === null ? [] : indexWeeks(await get(mailbox, "index", index))
   for (const { week, record } of weeks) {
@@ -185,6 +205,65 @@ function clonesGiven(given: ReadonlyArray<string>): CodeFile {
   return code
 }
 
+/**
+ * What home runs, as `pull` found it said, and whether next week can hold
+ * TypeScript, as `prepare` found: that home takes it, and it's proved here.
+ */
+const HOME = "home.json"
+const HomeFileSchema = z.object({
+  commit: z.string().nullable(),
+  typescript: z.boolean().default(false),
+})
+
+/** `<run>/home.json`, or a home nothing says anything of. */
+async function homeIn(dir: string): Promise<z.infer<typeof HomeFileSchema>> {
+  if (!existsSync(join(dir, HOME))) return { commit: null, typescript: false }
+  return HomeFileSchema.parse(await readJson(join(dir, HOME)))
+}
+
+/** Whether the home `pull` found takes a TypeScript program, by the server's clone. */
+async function homeTakesIn(dir: string, code: CodeFile): Promise<HomeTakes> {
+  const { commit } = await homeIn(dir)
+  const clone = code.server?.clone
+  // A shallow clone may not hold the release home runs. One it holds isn't
+  // fetched: that would cut the clone's history short there.
+  if (
+    commit !== null &&
+    clone !== undefined &&
+    gitOut(clone, ["cat-file", "-e", `${commit}^{commit}`]) === undefined
+  )
+    spawnSync("git", [
+      "-C",
+      clone,
+      "fetch",
+      "-q",
+      "--depth=1",
+      "origin",
+      commit,
+    ])
+  return homeTakes(commit, readerOf(code))
+}
+
+/**
+ * `home`, unless TypeScript can't be proved on this machine: `finish` would
+ * ask for a ticket nothing here can prove, and the week would never go out.
+ * The reason leaves out `nothing was run`, which tells the routine to stop.
+ */
+async function unlessUnproved(home: HomeTakes): Promise<HomeTakes> {
+  if (!home.takes) return home
+  try {
+    await provesHere("typescript")
+    return home
+  } catch (e) {
+    if (e instanceof NothingRun)
+      return {
+        takes: false,
+        why: `TypeScript can't be proved here: ${e.message.replace(/^nothing was run: /, "").replaceAll(/\s*\n\s*/g, "; ")}`,
+      }
+    throw e
+  }
+}
+
 /** What `prepare` makes of the run's folder at `now`. */
 async function preparedIn(dir: string, now: Date): Promise<Prepared> {
   return prepare({
@@ -193,6 +272,7 @@ async function preparedIn(dir: string, now: Date): Promise<Prepared> {
     records: (await jsonFilesIn(join(dir, "records"))).map((file) => file.body),
     transcripts: await jsonFilesIn(join(dir, "transcript")),
     code: headsOf(await codeIn(dir)),
+    homeTakesTypeScript: (await homeIn(dir)).typescript,
   })
 }
 
@@ -203,10 +283,19 @@ async function prepareIn(
 ): Promise<void> {
   const code = clonesGiven(repos)
   await writeFile(join(dir, "code.json"), jsonText(code))
+  const home = await unlessUnproved(await homeTakesIn(dir, code))
+  const { commit } = await homeIn(dir)
+  await writeFile(join(dir, HOME), jsonText({ commit, typescript: home.takes }))
   const { bundle } = await preparedIn(dir, now)
   await writeFile(join(dir, "bundle.json"), jsonText(bundle))
   console.log(
     [
+      // First, and loud: from its first week, one without it is a fallback.
+      ...(bundle.next !== null &&
+      bundle.next.id >= TYPESCRIPT_FROM &&
+      !home.takes
+        ? [`NO TYPESCRIPT IN ${bundle.next.id}: ${home.why}`]
+        : []),
       `essays to write: ${bundle.essays.map((e) => e.week).join(", ") || "none"}`,
       ...bundle.waiting.map(
         (w) =>
@@ -232,6 +321,7 @@ async function prepareIn(
               .map(([repo, commit]) => `${repo} at ${commit}`)
               .join(", ") || "no clone given"
       }`,
+      `TypeScript: ${bundle.next?.typescript === true ? "a ticket at least" : "none this week"}`,
       ...bundle.unread.map((u) => `unread: ${u.name}, ${u.why}`),
       ...bundle.newer.map(
         (n) =>
@@ -247,10 +337,10 @@ async function prepareIn(
  */
 async function runPrograms(
   tickets: Parameters<typeof programsOf>[0]
-): Promise<Record<string, RustcRun>> {
-  const runs: Record<string, RustcRun> = {}
-  for (const { key, program } of programsOf(tickets))
-    runs[key] = await prove("rust", program)
+): Promise<Record<string, ProgramRun>> {
+  const runs: Record<string, ProgramRun> = {}
+  for (const { key, language, program } of programsOf(tickets))
+    runs[key] = await prove(language, program)
   return runs
 }
 
@@ -467,6 +557,7 @@ async function foldIn(
     runs,
     tried,
     heads: headsOf(code),
+    homeTakesTypeScript: (await homeTakesIn(dir, code)).takes,
     read: readerOf(code),
     page: await sourcePages(tickets, parsed.success ? parsed.data.week : null),
   })

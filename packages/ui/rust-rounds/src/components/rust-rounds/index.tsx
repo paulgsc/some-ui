@@ -15,7 +15,7 @@
 import type { JSX, ReactNode } from "react"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { CopyFallback } from "@rust-rounds/components/copy-fallback"
-import { RunView } from "@rust-rounds/components/rustc-run"
+import { RunView } from "@rust-rounds/components/program-run"
 import type { Card, Round } from "@rust-rounds/lib/formats"
 import { programLines, resolvePrograms } from "@rust-rounds/lib/formats"
 import {

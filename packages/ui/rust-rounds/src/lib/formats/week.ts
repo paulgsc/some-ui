@@ -68,6 +68,12 @@
  * `readings`, each a few minutes of a primary source for the ticket, a fork
  * or an academy step (`./reading`).
  *
+ * **A program has a language** (RR41, #4475, C3036): a ticket's and a
+ * starter's `language`, a closed union (`@some-ui/program-proof`), left out
+ * for Rust, as every week before it does. Home records a Rust program with
+ * its own rustc; a TypeScript ticket carries what tsc and node did with its
+ * program (`ran`), as a what-if carries its run, since home runs neither.
+ *
  * Three shapes, one door:
  *
  * - `WeekV1Schema` and `WeekV2Schema` are the two files.
@@ -86,7 +92,12 @@ import {
   TextSchema,
   WhenSchema,
 } from "@rust-rounds/lib/formats"
-import { RustExpectSchema } from "@some-ui/program-proof"
+import type { Language } from "@some-ui/program-proof"
+import {
+  RustExpectSchema,
+  TypeScriptExpectSchema,
+  TypeScriptRunSchema,
+} from "@some-ui/program-proof"
 import { CONVERSATION_MOST } from "@some-ui/video-render/opening"
 import { z } from "zod"
 
@@ -126,6 +137,8 @@ export const ReferenceSchema = z.enum([
   "rustonomicon",
   "async-book",
   "ownership-inventory",
+  "typescript-handbook",
+  "ecmascript",
 ])
 export type Reference = z.infer<typeof ReferenceSchema>
 
@@ -136,6 +149,8 @@ export const REFERENCES: Record<Reference, string> = {
   "async-book": "Asynchronous Programming in Rust (the Async Book)",
   "ownership-inventory":
     "The Ownership Inventory (Crichton, Gray & Krishnamurthi, OOPSLA 2023)",
+  "typescript-handbook": "The TypeScript Handbook",
+  ecmascript: "The ECMAScript Language Specification (ECMA-262)",
 }
 
 const RubricSchema = z.enum(["solo"])
@@ -234,7 +249,7 @@ const OptionSchema = z.strictObject({
   decision: TextSchema,
   /** Its case, honestly argued. */
   why: TextSchema,
-  /** The model of Rust it rests on. */
+  /** The model of the language it rests on. */
   model: z.strictObject({ id: SlugSchema, name: TextSchema }),
   /** The stated constraints it trades on, by id. */
   cites: z
@@ -303,21 +318,33 @@ const academyItemFields = {
     .min(1, "an exercise asks at least one question to have clarity on"),
 }
 
-/**
- * A starter (RR25): a std-only `main.rs` worked at the desk. Weeks before
- * RR38 write it with no `kind`, and still do; `kind` is there for a reader
- * to name it.
- */
-export const StarterSchema = z.strictObject({
+/** What a program is written in, each language a member of its own; Rust when left out. */
+const inRust = { language: z.literal("rust").optional() }
+const inTypeScript = { language: z.literal("typescript") }
+
+const starterFields = {
   kind: z.literal("starter").optional(),
   ...academyItemFields,
-  /** A whole `main.rs`, read at the desk, so not held to the phone's columns. */
+  /** A whole `main.rs` or `main.ts`, read at the desk, so not held to the phone's columns. */
   starter: ProgramSchema,
   /** What to try with it, in order. */
   tries: z.array(TextSchema).min(1, "an exercise has at least one step to try"),
-  /** What home's rustc must make of the starter; never shown on the phone (C672). */
-  expect: RustExpectSchema,
-})
+}
+
+/**
+ * A starter (RR25): a whole program worked at the desk, using only its
+ * language's own library. Weeks before RR38 write it with no `kind`, and
+ * still do; `kind` is there for a reader to name it. Its `expect` is what
+ * its compiler must make of it, never shown on the phone (C672).
+ */
+export const StarterSchema = z.discriminatedUnion("language", [
+  z.strictObject({ ...starterFields, ...inRust, expect: RustExpectSchema }),
+  z.strictObject({
+    ...starterFields,
+    ...inTypeScript,
+    expect: TypeScriptExpectSchema,
+  }),
+])
 export type Starter = z.infer<typeof StarterSchema>
 
 /** The most stops a tour makes. */
@@ -441,8 +468,8 @@ const codeCount = `a ticket points at 1 to ${CODE_MOST} pieces of real code, or 
 const forkCount = `a ticket has ${FORKS_MIN} to ${FORKS_MAX} forks`
 const academyCount = `a ticket's academy has ${ACADEMY_MIN} to ${ACADEMY_MAX} exercises`
 
-/** A `/2` ticket. */
-export const TicketV2Schema = z.strictObject({
+/** What a `/2` ticket holds whatever its program is written in. */
+const ticketFields = {
   id: KeySchema,
   title: TextSchema,
   spec: TextSchema,
@@ -453,7 +480,6 @@ export const TicketV2Schema = z.strictObject({
     .min(FORKS_MIN, forkCount)
     .max(FORKS_MAX, forkCount),
   program: ProgramSchema,
-  expect: RustExpectSchema,
   concepts: conceptsOf,
   academy: z
     .array(AcademyItemSchema)
@@ -473,17 +499,50 @@ export const TicketV2Schema = z.strictObject({
    * is never folded twice. Left out of every other ticket.
    */
   focus: z.string().min(1).optional(),
+}
+
+/** A ticket whose program is Rust, which home records. */
+export const RustTicketSchema = z.strictObject({
+  ...ticketFields,
+  ...inRust,
+  expect: RustExpectSchema,
 })
 
-/** A ticket as the phone holds it: `/2`'s shape, which a `/1` ticket fits too. */
-const TicketSchema = TicketV2Schema.extend({
+/** A ticket whose program is TypeScript (RR41), which carries its own run. */
+export const TypeScriptTicketSchema = z.strictObject({
+  ...ticketFields,
+  ...inTypeScript,
+  expect: TypeScriptExpectSchema,
+  /** What tsc, and node after it, did with `program` when the routine proved it. */
+  ran: TypeScriptRunSchema,
+})
+
+/** A `/2` ticket, by its program's language: the next one is a member here. */
+const TicketV2Schema = z.discriminatedUnion("language", [
+  RustTicketSchema,
+  TypeScriptTicketSchema,
+])
+
+/** What a ticket holds on the phone: `/2`'s shape, which a `/1` ticket fits too. */
+const heldFields = {
   forks: z
     .array(HeldForkSchema)
     .min(FORKS_MIN, forkCount)
     .max(FORKS_MAX, forkCount),
   academy: z.array(AcademyItemSchema).max(ACADEMY_MAX, academyCount),
-})
+}
+const TicketSchema = z.discriminatedUnion("language", [
+  RustTicketSchema.extend(heldFields),
+  TypeScriptTicketSchema.extend(heldFields),
+])
 export type Ticket = z.infer<typeof TicketSchema>
+
+/** What a ticket's or a starter's program is written in. */
+export const languageOf = ({
+  language,
+}: {
+  readonly language?: Language | undefined
+}): Language => language ?? "rust"
 
 const ticketCount = `a week has ${TICKETS_MIN} to ${TICKETS_MAX} tickets`
 

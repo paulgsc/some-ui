@@ -50,6 +50,29 @@ const text = (words: string, depth = 0): PassageBlock => ({
 })
 const why = (copied: Copied): string => (copied.ok ? "" : copied.why)
 
+describe("a passage of the TypeScript Handbook", () => {
+  it("keeps its code's lines and an error's words, without the page's marks", () => {
+    const doc = document.implementation.createHTMLDocument()
+    doc.body.innerHTML = `<main><h2 id="never">never</h2><p>It narrows to <code>never</code>:</p>
+<pre class="shiki twoslash"><div class="language-id">ts</div><div class="code-container"><code><div class="line"><span>switch</span> (s) {</div><div class="line">&nbsp;</div><div class="line">  const x: <data-lsp lsp="type never">never</data-lsp> = s;</div><div class="meta-line"><span class="popover-prefix">      </span><span class="popover">const x: never</span></div><span class="error"><span>Type 'A' is not assignable to type 'never'.</span><span class="code">2322</span></span><span class="error-behind">Type 'A' is not assignable to type 'never'.</span><div class="line">}</div></code><a class="playground-link" href="x">Try</a></div></pre></main>`
+    const copied = copyPassage(doc, "https://x/#never", {
+      from: "It narrows",
+      to: "= s; const x: never Type 'A' is not assignable to type 'never'. }",
+    })
+    expect(copied).toEqual({
+      ok: true,
+      passage: [
+        { kind: "text", text: "It narrows to `never`:", depth: 0 },
+        {
+          kind: "code",
+          code: "switch (s) {\n\n  const x: never = s;\n      const x: never\nType 'A' is not assignable to type 'never'.\n}",
+          depth: 0,
+        },
+      ],
+    })
+  })
+})
+
 describe("a passage copied from its source", () => {
   it("is everything between its ends, in order, without the page's own marks", () => {
     const whole = {
