@@ -8,8 +8,8 @@
  * each week (its tickets and the concepts each names) and each essay (the
  * SOLO level of each answer, or its silence). The record is derived from
  * them on every run, so it holds exactly what the essays judged and can't
- * drift from them. It reads plain checks (`Judged`), so another track (the
- * Korean one, say) can feed it its own.
+ * drift from them. It reads plain checks (`Judged`), so another track feeds
+ * it its own: Quickfire's picks do (#4474).
  *
  * **The states** of a concept in a week (`CellOf`):
  *
@@ -22,8 +22,8 @@
  * - **not answered**: every ticket naming it was left silent;
  * - **not met yet**, or not checked that week.
  *
- * **When it comes back** is the Leitner system (C268; video-render's
- * `LEITNER`, which the chart cites): five
+ * **When it comes back** is the Leitner system (C268; `LEITNER`,
+ * which the chart cites): five
  * boxes, rechecked after 1, 2, 4, 8 and 16 weeks. An answer at relational or
  * above that didn't decay moves the concept up a box; anything else, a
  * silence included, sends it back to box 1.
@@ -32,10 +32,11 @@
  * stated rule over the record (C269; `roleAt`), across at least three weeks
  * of answers, never one.
  */
-import { weekNumber } from "@rust-rounds/lib/formats/week-id"
-import { isoWeekMonday } from "@some-ui/core-utils"
-import { LEITNER, SOLO_KNOWN, SOLO_LEVELS } from "@some-ui/video-render"
-import type { Essay, EssayCell } from "@some-ui/video-render"
+import { isoWeekMonday, weekNumber } from "@some-ui/core-utils"
+
+import type { Essay, EssayCell } from "./essay"
+import { LEITNER, SOLO_LEVELS } from "./essay"
+import { SOLO_KNOWN } from "./essay-scenes"
 
 /** A concept, by the stable id a week's tickets name it by. */
 export type Concept = { readonly id: string; readonly name: string }

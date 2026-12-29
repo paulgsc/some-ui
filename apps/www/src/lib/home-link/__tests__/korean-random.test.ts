@@ -572,15 +572,18 @@ it.each<{
   await play(was, clocks, steps)
 })
 
-it("KPT1 whichever request of the run that reads a clear fails, and whatever is read meanwhile", async () => {
-  const meanwhile: ReadonlyArray<Step | null> = [
-    null,
-    { ...B, does: "show", after: 0 },
-    { ...B, does: "show", on: "s:2", after: 0 },
-    { ...B, does: "hide" },
-  ]
-  for (let fails = 0; fails < 7; fails += 1)
-    for (const how of ["ok", "500", "away", "lost"] as const)
+// A test for each answer: all of them in one took CI over half the minute a test
+// has (VP1).
+it.each(["ok", "500", "away", "lost"] as const)(
+  "KPT1 whichever request of the run that reads a clear fails, and whatever is read meanwhile: %s",
+  async (how) => {
+    const meanwhile: ReadonlyArray<Step | null> = [
+      null,
+      { ...B, does: "show", after: 0 },
+      { ...B, does: "show", on: "s:2", after: 0 },
+      { ...B, does: "hide" },
+    ]
+    for (let fails = 0; fails < 7; fails += 1)
       for (let at = 0; at < 7; at += 1)
         for (const step of meanwhile)
           await play(
@@ -604,7 +607,8 @@ it("KPT1 whichever request of the run that reads a clear fails, and whatever is 
               },
             ]
           )
-})
+  }
+)
 
 /** The clocks, up to four minutes off, and the steps of `seed`. */
 function drawn(seed: number): {

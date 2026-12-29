@@ -1,5 +1,4 @@
 import ROUTINE from "@rust-rounds-root/ROUTINE.md?raw"
-import { recordOf } from "@rust-rounds/lib/decay"
 import type { ForkOption, Week } from "@rust-rounds/lib/formats/week"
 import { WeekV2Schema } from "@rust-rounds/lib/formats/week"
 import type { MailboxFile, Prepared } from "@rust-rounds/lib/monday/bundle"
@@ -46,6 +45,7 @@ import { isRecord } from "@some-ui/core-utils"
 import type { RustcRun } from "@some-ui/program-proof"
 import { RustcRunSchema } from "@some-ui/program-proof"
 import { ESSAY_FOLD_VERSION, parseEssay } from "@some-ui/video-render"
+import { recordOf } from "@some-ui/video-render/decay"
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 
@@ -509,86 +509,95 @@ describe("prepare", () => {
     ]).toEqual(["2026-w46", "2026-w47", "2026-w48"])
   })
 
-  it("EO1: writes the oldest weeks that can be, wherever those that can't stand and whichever are written", () => {
-    const states = [
-      "ready",
-      "written",
-      "no record",
-      "refused",
-      "unheard",
-    ] as const
-    const weeks = [
-      ["2026-w46", "2026-11-09", "2026-11-15"],
-      ["2026-w47", "2026-11-16", "2026-11-22"],
-      ["2026-w48", "2026-11-23", "2026-11-29"],
-      ["2026-w49", "2026-11-30", "2026-12-06"],
-      ["2026-w50", "2026-12-07", "2026-12-13"],
-    ] as const
-    const every = weeks.reduce<ReadonlyArray<ReadonlyArray<string>>>(
-      (all) => all.flatMap((one) => states.map((state) => [...one, state])),
-      [[]]
-    )
-    for (const run of every) {
-      const { bundle } = samplePrepared({
-        now: new Date("2026-12-14T12:00:00Z"),
-        brief: weeks.flatMap(([id, opens, due], i) => [
-          {
-            name: `rust-week-${id}.json`,
-            body: {
-              ...QUILLMOSS_WEEK_FILE,
-              id,
-              opens: `${opens}T00:00:00-08:00`,
-              due: `${due}T23:59:00-08:00`,
+  const WEEK_STATES = [
+    "ready",
+    "written",
+    "no record",
+    "refused",
+    "unheard",
+  ] as const
+
+  // A test for each state of the first week: every run in one took CI over half
+  // the minute a test has (VP1).
+  it.each(WEEK_STATES)(
+    "EO1: writes the oldest weeks that can be, wherever those that can't stand and whichever are written: the first is %s",
+    (first) => {
+      const weeks = [
+        ["2026-w46", "2026-11-09", "2026-11-15"],
+        ["2026-w47", "2026-11-16", "2026-11-22"],
+        ["2026-w48", "2026-11-23", "2026-11-29"],
+        ["2026-w49", "2026-11-30", "2026-12-06"],
+        ["2026-w50", "2026-12-07", "2026-12-13"],
+      ] as const
+      const every = weeks
+        .slice(1)
+        .reduce<ReadonlyArray<ReadonlyArray<string>>>(
+          (all) =>
+            all.flatMap((one) => WEEK_STATES.map((state) => [...one, state])),
+          [[first]]
+        )
+      for (const run of every) {
+        const { bundle } = samplePrepared({
+          now: new Date("2026-12-14T12:00:00Z"),
+          brief: weeks.flatMap(([id, opens, due], i) => [
+            {
+              name: `rust-week-${id}.json`,
+              body: {
+                ...QUILLMOSS_WEEK_FILE,
+                id,
+                opens: `${opens}T00:00:00-08:00`,
+                due: `${due}T23:59:00-08:00`,
+              },
             },
-          },
-          ...(run[i] === "written"
-            ? [{ name: `rust-essay-${id}.json`, body: null }]
-            : []),
-        ]),
-        records: weeks.flatMap(([week, opens, due], i) =>
-          run[i] === "no record"
-            ? []
-            : [
-                {
-                  ...record(),
-                  // A record as a newer home might give it.
-                  ...(run[i] === "refused" ? { closed: "yes" } : {}),
-                  week,
-                  opens: `${opens}T00:00:00-08:00`,
-                  due: `${due}T23:59:00-08:00`,
-                  tickets: record().tickets.map((ticket) =>
-                    run[i] === "unheard" && ticket.take !== null
-                      ? { ...ticket, take: "note-unheard" }
-                      : ticket
-                  ),
-                },
-              ]
-        ),
-      })
-      const named = (...of: ReadonlyArray<string>): ReadonlyArray<string> =>
-        weeks.flatMap(([id], i) => (of.includes(run[i] ?? "") ? [id] : []))
-      const at = run.join(", ")
-      expect(
-        bundle.essays.map((e) => e.week),
-        at
-      ).toEqual(named("ready").slice(0, ESSAYS_MOST))
-      for (const { week, why } of bundle.waiting)
-        expect(why.startsWith("home's record of it:"), at).toBe(
-          named("refused").includes(week)
+            ...(run[i] === "written"
+              ? [{ name: `rust-essay-${id}.json`, body: null }]
+              : []),
+          ]),
+          records: weeks.flatMap(([week, opens, due], i) =>
+            run[i] === "no record"
+              ? []
+              : [
+                  {
+                    ...record(),
+                    // A record as a newer home might give it.
+                    ...(run[i] === "refused" ? { closed: "yes" } : {}),
+                    week,
+                    opens: `${opens}T00:00:00-08:00`,
+                    due: `${due}T23:59:00-08:00`,
+                    tickets: record().tickets.map((ticket) =>
+                      run[i] === "unheard" && ticket.take !== null
+                        ? { ...ticket, take: "note-unheard" }
+                        : ticket
+                    ),
+                  },
+                ]
+          ),
+        })
+        const named = (...of: ReadonlyArray<string>): ReadonlyArray<string> =>
+          weeks.flatMap(([id], i) => (of.includes(run[i] ?? "") ? [id] : []))
+        const at = run.join(", ")
+        expect(
+          bundle.essays.map((e) => e.week),
+          at
+        ).toEqual(named("ready").slice(0, ESSAYS_MOST))
+        for (const { week, why } of bundle.waiting)
+          expect(why.startsWith("home's record of it:"), at).toBe(
+            named("refused").includes(week)
+          )
+        // Only the first of the five has four after it.
+        const gone = run[0] === "no record" ? ["2026-w46"] : []
+        expect(bundle.gone, at).toEqual(gone)
+        expect(
+          bundle.waiting.map((w) => w.week),
+          at
+        ).toEqual(
+          named("no record", "refused", "unheard").filter(
+            (id) => !gone.includes(id)
+          )
         )
-      // Only the first of the five has four after it.
-      const gone = run[0] === "no record" ? ["2026-w46"] : []
-      expect(bundle.gone, at).toEqual(gone)
-      expect(
-        bundle.waiting.map((w) => w.week),
-        at
-      ).toEqual(
-        named("no record", "refused", "unheard").filter(
-          (id) => !gone.includes(id)
-        )
-      )
+      }
     }
-  })
+  )
 
   it("says why a record that is there can't be used, never that it isn't", () => {
     const { bundle } = samplePrepared({
