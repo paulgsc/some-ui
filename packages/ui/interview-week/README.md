@@ -44,7 +44,7 @@ week's essay does. The routine writes a card whole, and `offer` (`key.ts`) split
   reads: the right choice, why each is right or wrong, the concept and the
   proof. A proof is a run of the subject's own tools or its official docs'
   page and version (`PROOFS`); a decision's is its recorded call at a commit. The package exports nothing of it
-  (`__tests__/apart.test.ts`, C3025).
+  (`__tests__/apart.test.ts`, C3027).
 
 A card's level says how commonly its fact is met: `everyday`, `sometimes` or
 `seldom` (C3026). `sample.json` holds eight proved cards, two a subject, keys

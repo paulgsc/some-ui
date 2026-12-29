@@ -1,5 +1,5 @@
 /**
- * QF1 (C3025): nothing this package exports reaches a key, so no build of the
+ * QF1 (C3027): nothing this package exports reaches a key, so no build of the
  * app holds one. It walks the imports from the package's door, as `exports` in
  * `package.json` gives no other.
  */

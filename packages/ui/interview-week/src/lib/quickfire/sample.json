@@ -45,9 +45,9 @@
             "command": "rustc --edition 2024 -C opt-level=0",
             "program": "fn main() {\n    let a = [1, 2, 3];\n    let b = a;\n    println!(\"{a:?} {b:?}\");\n\n    let v = vec![1, 2, 3];\n    let w = v;\n    println!(\"{v:?} {w:?}\");\n}\n",
             "result": {
-              "outcome": "refused",
+              "outcome": "compile-error",
               "code": "E0382",
-              "says": "borrow of moved value: `v`"
+              "says": "copy.rs:8:16, the only error: borrow of moved value: `v`"
             }
           }
         ]
@@ -198,9 +198,9 @@
             "command": "tsc --noEmit --strict --ignoreConfig sat.ts",
             "program": "type Sizes =\n  Record<string, number | string>\n\nconst a: Sizes = { xl: \"XL\" }\nconst b = { xl: \"XL\" } satisfies Sizes\n\na.xl.toLowerCase()\nb.xl.toLowerCase()\n",
             "result": {
-              "outcome": "refused",
+              "outcome": "compile-error",
               "code": "TS2339",
-              "says": "Property 'toLowerCase' does not exist on type 'string | number'."
+              "says": "sat.ts(7,6), a.xl, the only error: Property 'toLowerCase' does not exist on type 'string | number'."
             }
           }
         ]
@@ -361,12 +361,12 @@
             "kind": "run",
             "tool": "next",
             "version": "16.5.3",
-            "command": "next build --webpack, with this as app/page.tsx",
+            "command": "next build, with this as app/page.tsx",
             "program": "import { useState } from \"react\"\n\nexport default function Page() {\n  const [on, setOn] = useState(false)\n  return (\n    <button onClick={() => setOn(!on)}>\n      {on ? \"On\" : \"Off\"}\n    </button>\n  )\n}\n",
             "result": {
-              "outcome": "refused",
+              "outcome": "compile-error",
               "code": null,
-              "says": "This API is only available in Client Components. To fix, mark the file (or its parent) with the `\"use client\"` directive."
+              "says": "app/page.tsx:1:10: You're importing a module that depends on `useState` into a React Server Component module. This API is only available in Client Components. To fix, mark the file (or its parent) with the `\"use client\"` directive."
             }
           }
         ]
