@@ -40,15 +40,27 @@ export type OwnSessions = {
 }
 
 /**
+ * This phone's rows and which left it, read in turn with what removes any: a
+ * read part-way through a leaving that is then undone would have a row in
+ * neither.
+ */
+const ownAndLeft = (): Promise<{
+  readonly own: ReadonlyArray<SessionRecord>
+  readonly departed: ReadonlyArray<LeftSession>
+}> =>
+  oneRemoval(async () => ({
+    own: await sessionsRepository.list(),
+    departed: await sessionsLeft.every(),
+  }))
+
+/**
  * This phone's own rows, hidden ones among them, and beside them those that
  * left it, as home's copy here has them. Where that lacks one, home is asked
  * once for them all.
  */
 export async function ownStudySessions(): Promise<OwnSessions> {
   const under = pairing()
-  // The rows first: one leaving between the two reads is in both.
-  const own = await sessionsRepository.list()
-  const departed = await sessionsLeft.every()
+  const { own, departed } = await ownAndLeft()
   const found = beside(own, homeSessionsCopy(), departed)
   if (lackingOf(own, departed, found) === 0) return whole(own, found, 0)
   const read = await readHome(askStudySessions, SESSIONS_ANSWER)
@@ -121,7 +133,7 @@ export const hideLeft = (session: SessionRecord): Promise<boolean> =>
 
 /** The session `id` that left this phone, as home's copy here has it; null where none did. */
 export async function leftSession(id: string): Promise<SessionRecord | null> {
-  const own = await sessionsRepository.list()
-  const left = beside(own, homeSessionsCopy(), await sessionsLeft.every())
+  const { own, departed } = await ownAndLeft()
+  const left = beside(own, homeSessionsCopy(), departed)
   return left.find((session) => session.id === id) ?? null
 }

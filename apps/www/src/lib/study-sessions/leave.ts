@@ -15,7 +15,7 @@
  *   left in the very write that removes it, while that pairing still
  *   stands; and never one home was sent, or sent a change of, within the
  *   last `SETTLED_MS`, nor one unfinished, finished or started today, among
- *   the newest `KEPT_HERE`, whose page the app still holds, or whose last
+ *   the newest `KEPT_HERE` as that list came, whose page the app still holds, or whose last
  *   save failed. It then shows, and is exported, as while it was here, or
  *   is said to be missing; and what is noted of it, before it left or
  *   since, is named by home's id for it too.
@@ -38,8 +38,9 @@
  *   backup older than it has lost it, and the phone can't send it again:
  *   home's own second copy, made hourly, has had a day to take it. The day
  *   is by home's clock against this phone's. One deleted on home, or
- *   changed there, in the moments between its list and the row's going is
- *   gone here, as one deleted a moment later is. Another phone set up from the
+ *   changed there, in the `FRESH_MS` between its list and the row's going is
+ *   gone here, as one deleted a moment later is. What changes on the phone
+ *   as the write is being committed is not asked again. Another phone set up from the
  *   same backup that writes its own finish, or its own change, of it over
  *   this one's on home (SCF1) after that day is not put right, as SCF2 does
  *   while the row is here. The newest `KEPT_HERE` are still here whole. One

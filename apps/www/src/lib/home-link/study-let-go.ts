@@ -40,6 +40,7 @@ import {
   FileHostResponseError,
 } from "@/lib/file-host-config/client"
 import { ForeignCallError } from "@/lib/intent/foreign"
+import { oneRemoval } from "@/lib/study-sessions/let-go"
 import { hideLeft, leftSession } from "@/lib/study-sessions/own"
 import { sessionsRepository } from "@/lib/tenant/queries"
 import { emptyHeldReport } from "@/lib/tenant/sessions-copy"
@@ -161,7 +162,8 @@ export function leftPhone(end: LetGoEnd): boolean {
 
 function phonePorts(): LetGoPorts {
   return {
-    session: (id) => sessionsRepository.get(id),
+    // In turn: one read as it leaves on its own could be put back yet.
+    session: (id) => oneRemoval(() => sessionsRepository.get(id)),
     left: leftSession,
     hide: hideLeft,
     pairing: async (): Promise<Pairing> => {

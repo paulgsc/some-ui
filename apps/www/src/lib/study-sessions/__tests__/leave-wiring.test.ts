@@ -370,3 +370,33 @@ it("keeps one while its write waits behind another, once the phone is paired ane
   await refreshHomeSessions()
   expect(await names()).toHaveLength(KEPT_HERE)
 })
+
+it("exports all, and tells the lists, where a leaving read part-way through is undone", async () => {
+  const db = phone.backend?.context.db
+  if (db === undefined) throw new Error("no store")
+  queryClient.setQueryData(sessionsKey, kept)
+  const { ownStudySessions } = await import("@/lib/study-sessions/own")
+  const real = db.run.bind(db)
+  const exports: Array<ReturnType<typeof ownStudySessions>> = []
+  const run = vi.spyOn(db, "run").mockImplementation(async (sql, params) => {
+    const done = await real(sql, params)
+    if (exports.length === 0 && sql.startsWith("DELETE FROM sessions")) {
+      // Its row is gone, and not yet for good, as the export is made.
+      exports.push(ownStudySessions())
+      await new Promise((later) => {
+        setTimeout(later, 20)
+      })
+      phone.under = "p2"
+    }
+    return done
+  })
+  await refreshHomeSessions()
+  run.mockRestore()
+  phone.under = "p1"
+  expect(await names()).toHaveLength(KEPT_HERE + 1)
+  expect(queryClient.getQueryState(sessionsKey)?.isInvalidated).toBe(true)
+  const made = await Promise.all(exports)
+  expect(
+    made.map(({ sessions, lacking }) => ({ of: sessions.length, lacking }))
+  ).toEqual([{ of: KEPT_HERE + 1, lacking: 0 }])
+})

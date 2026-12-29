@@ -37,9 +37,15 @@ export const sessionsLeft = {
       pairing: under,
       scope: scopeOfPairing(localStorageOrNull(), under),
     }
-    const left = await leaveUnchanged(await db(), leaving, home, may)
-    if (left.length > 0) changed()
-    return left
+    try {
+      const left = await leaveUnchanged(await db(), leaving, home, may)
+      if (left.length > 0) changed()
+      return left
+    } catch (error) {
+      // Undone: a list read part-way through lacks what was put back.
+      changed()
+      throw error
+    }
   },
   /** Hears what home lists `under` a pairing. Never throws: the next read tells it again. */
   heard: async (
