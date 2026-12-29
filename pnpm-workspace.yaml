@@ -142,7 +142,7 @@ catalog:
   # The Rust parser the repo's own source readers use, syntax only: the counted
   # checks in packages/eslint, the build's source graph in
   # packages/some-vite-config, and www's import walks. knip brings its own.
-  oxc-parser: 0.162.0
+  oxc-parser: 0.164.0
   # A tsconfig read as `tsc` resolves it (`extends`, `${configDir}`), now that
   # `typescript` has no API to read one with: @some-ui/vite-config's
   # declarations plugin and www's path-alias walks.
@@ -150,7 +150,7 @@ catalog:
   # The Go compiler: every `tsc` here, typecheck and declaration emit. 7.0 has
   # no stable compiler API, so no code here imports `typescript` (the readers
   # above parse with oxc).
-  typescript: 7.0.2
+  typescript: 7.1.2
 packageExtensions:
   # The one ESLint plugin the kit runs, as an Oxlint JS plugin (C2190), names
   # `eslint` as a peer; its code never imports it. Optional, so pnpm does

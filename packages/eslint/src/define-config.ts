@@ -42,6 +42,14 @@ export type IgnoreBlock = { readonly ignorePatterns: ReadonlyArray<string> }
 
 export type Preset = ReadonlyArray<Block | IgnoreBlock>
 
+/**
+ * What a workspace's `oxlint.config.ts` exports. Named here because a
+ * workspace that emits that file's declaration can't name `oxlint`'s own type,
+ * which only the kit installs (TS2883). The intersection keeps this name: a
+ * bare alias is written out as `oxlint`'s.
+ */
+export type LintConfig = OxlintConfig & Record<never, never>
+
 /** The kit's root: `dist/esm/define-config.js` built, `src/` under vitest. */
 const KIT_ROOT = path.resolve(
   fileURLToPath(import.meta.url),
@@ -114,7 +122,7 @@ const isOff = (rule: DummyRule): boolean => severityOf(rule) === 0
 const hasOptions = (rule: DummyRule): boolean =>
   Array.isArray(rule) && rule.length > 1
 
-export function defineConfig(...presets: Array<Preset>): OxlintConfig {
+export function defineConfig(...presets: Array<Preset>): LintConfig {
   const blocks = presets.flat()
   const ignorePatterns = [...BASE_IGNORES]
   const overrides: Array<OxlintOverride> = []
