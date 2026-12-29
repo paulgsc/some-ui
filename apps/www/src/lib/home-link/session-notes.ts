@@ -44,6 +44,7 @@ import {
   allPathCounts,
   allStops,
   lapseStops,
+  latestOf,
   letGoNotes,
   nameNotes,
   olderNotes,
@@ -119,7 +120,7 @@ export function sessionNotesOf(
   // they grow.
   const isEnded = (sessionId: string): boolean => {
     if (!unfinished.has(sessionId)) return true
-    const last = stops.find((stop) => stop.sessionId === sessionId)
+    const last = latestOf(stops, sessionId)
     return last?.outcome === "done" || last?.outcome === "lapsed"
   }
   return [

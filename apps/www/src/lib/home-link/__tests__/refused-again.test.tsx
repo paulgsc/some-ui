@@ -275,7 +275,7 @@ async function launch(): Promise<Launch> {
     timeLog: () => [],
     notesForHome: () => [],
     letGoHeldTakes: () => Promise.resolve(0),
-    letGoDeletedTakes: () => Promise.resolve(0),
+    letGoDeletedTakes: () => Promise.resolve(true),
     letGo: () => null,
     keeps: () => undefined,
     atHome: (): void => undefined,
@@ -310,6 +310,7 @@ async function launch(): Promise<Launch> {
       logGoing: () => Promise.resolve([]),
       studioGoing: () => Promise.resolve(NO_STUDIO),
       reflectionsGoing: () => [],
+      stands: () => true,
       letGoHeld: () => undefined,
       promptsGoing: () => [],
       letGoHeldPrompts: () => undefined,
@@ -445,7 +446,10 @@ async function launch(): Promise<Launch> {
       jobs: (send: HomeCall): Promise<HomeExchanged> =>
         jobsHome.exchangeJobs(record.phoneJobs().keeping, send),
       appEvents: (send: HomeCall): Promise<HomeExchanged> =>
-        events.appEventsLane.exchange(send, { pairing: PAIRING }),
+        events.appEventsLane.exchange(send, {
+          pairing: PAIRING,
+          stands: () => true,
+        }),
       ideas: (send: HomeCall): Promise<HomeExchanged> =>
         ideas.sendIdeas(ideas.phoneIdeas(storage, PAIRING), send),
       episodeNotes: (send: HomeCall): Promise<HomeExchanged> =>

@@ -12,6 +12,7 @@ import type { HomeCall, SceneAskBody } from "@some-ui/core-utils"
 
 import type { AskedPrompt, PendingAsk } from "@/lib/scene-ask"
 
+import type { Answers } from "./leave-on-answer"
 import type { LogReport, WholeLane } from "./leetype-log"
 import { heldBy, sendWhole } from "./leetype-log"
 import type { Sent } from "./sent"
@@ -40,12 +41,20 @@ export function promptsToSend(
   return kept.filter(isPending).filter((prompt) => !held(prompt))
 }
 
-/** The asks in `kept` home holds as they are, not yet marked held. */
+/**
+ * What a run carries of `kept`: every ask not yet marked held. One home once
+ * said it holds and that is still here leaves only on this run's answer (LOA1).
+ */
+export const promptsPending = (
+  kept: ReadonlyArray<AskedPrompt>
+): Array<PendingAsk> => kept.filter(isPending)
+
+/** The asks in `kept` that `answers` says home holds as they are, not yet marked held. */
 export function heldPrompts(
   kept: ReadonlyArray<AskedPrompt>,
-  sent: Sent
+  answers: Answers
 ): Array<PendingAsk> {
-  return kept.filter(isPending).filter(heldBy(PROMPTS, sent.prompts))
+  return promptsPending(kept).filter(heldBy(PROMPTS, answers))
 }
 
 /** `sendWhole` over the asks (`./drain`'s prompts part). */

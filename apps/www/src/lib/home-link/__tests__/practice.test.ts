@@ -32,11 +32,13 @@ import { fillStorage } from "@/lib/held-list/__tests__/storage-quota"
 import { homeLink, pairing } from "@/lib/home-link/index"
 import { INITIAL_KEPT } from "@/lib/home-link/kept-model"
 import type { Kept } from "@/lib/home-link/kept-runtime"
+import { laneExchange } from "@/lib/home-link/kept-runtime"
 import { watchKept } from "@/lib/home-link/kept-watch"
 import { koreanDigest, koreanKey } from "@/lib/home-link/korean-record"
 import { laneTotals } from "@/lib/home-link/lanes"
 import type { LensEntry } from "@/lib/home-link/lens-record"
 import { lensDigest, lensKey } from "@/lib/home-link/lens-record"
+import type { Pairing } from "@/lib/home-link/model"
 import { notesAtHome } from "@/lib/home-link/notes"
 import { practiceLane, settledNotes } from "@/lib/home-link/practice"
 import { heardHomeVersion } from "@/lib/home-link/refused-again"
@@ -84,6 +86,8 @@ const fakes = vi.hoisted(
     /** How often LeetType's log was opened. */
     logOpened: number
     logHeard: Set<(event: SessionEvent) => void>
+    /** How often the written reflections were let go of, on a run's answers. */
+    letGo: number
   } => ({
     bites: [],
     bitesHeard: new Set(),
@@ -98,6 +102,7 @@ const fakes = vi.hoisted(
     finished: [],
     logOpened: 0,
     logHeard: new Set(),
+    letGo: 0,
   })
 )
 
@@ -129,7 +134,9 @@ vi.mock("@/lib/home-link/going", () => ({
       letGo: () => Promise.resolve(),
     }),
   reflectionsGoing: (): Array<never> => [],
-  letGoHeldReflections: (): void => undefined,
+  letGoHeldReflections: (): void => {
+    fakes.letGo += 1
+  },
   promptsGoing: (): Array<never> => [],
   letGoHeldPrompts: (): void => undefined,
   notesGoing: async (pairing: string): Promise<unknown> => {
@@ -482,6 +489,19 @@ describe("Practice's lane, for HF5's records", () => {
     counts.unmount()
   })
 
+  it("lets go on a run's answers only under the pairing it went by (LOA1)", async () => {
+    const send: HomeCall = () =>
+      Promise.resolve({ status: 200, body: '{"entries":[]}' })
+    let now: Pairing = { kind: "paired", id: PAIRING }
+    fakes.letGo = 0
+    await laneExchange(practiceLane, () => now)(send)
+    expect(fakes.letGo).toBe(1)
+    const run = laneExchange(practiceLane, () => now)(send)
+    now = { kind: "unpaired" }
+    await run
+    expect(fakes.letGo).toBe(1)
+  })
+
   it("reads home's Korean paces on its first run in front, once, and again after the app was away (KPT1)", async () => {
     const stop = practiceLane.subscribe(() => undefined)
     const goes = (to: DocumentVisibilityState): void => {
@@ -494,7 +514,7 @@ describe("Practice's lane, for HF5's records", () => {
       return Promise.resolve({ status: 200, body: '{"entries":[]}' })
     }
     const run = (): Promise<unknown> =>
-      practiceLane.exchange(send, { pairing: PAIRING })
+      practiceLane.exchange(send, { pairing: PAIRING, stands: () => true })
     goes("hidden")
     goes("visible")
     await run()
@@ -552,7 +572,7 @@ describe("Practice's lane, for HF5's records", () => {
     }
     await act(async () => {
       await expect(
-        practiceLane.exchange(send, { pairing: PAIRING })
+        practiceLane.exchange(send, { pairing: PAIRING, stands: () => true })
       ).resolves.toEqual({ kind: "synced" })
     })
     expect(puts).toContain("/study-notes/soundbite/b1")
@@ -717,7 +737,7 @@ describe("Practice's lane, for HF5's records", () => {
         timeLog: () => timeLog,
         notesForHome: () => [],
         letGoHeldTakes: () => Promise.resolve(0),
-        letGoDeletedTakes: () => Promise.resolve(0),
+        letGoDeletedTakes: () => Promise.resolve(true),
         letGo: () => "home",
         keeps: () => undefined,
         atHome: (): void => undefined,
@@ -780,7 +800,9 @@ describe("Practice's lane, for what is noted around a session (#4281)", () => {
           : { status: 200, body: "{}" }
       )
     }
-    await act(() => practiceLane.exchange(refusing, { pairing: PAIRING }))
+    await act(() =>
+      practiceLane.exchange(refusing, { pairing: PAIRING, stands: () => true })
+    )
     expect(sent).toContain("PUT stop")
     counts.rerender()
     expect(counts.result.current.waiting).toBe(before)
@@ -802,7 +824,9 @@ describe("Practice's lane, for what is noted around a session (#4281)", () => {
           ? `{"entry":{"body":${String(body)}}}`
           : "{}",
       })
-    await act(() => practiceLane.exchange(taking, { pairing: PAIRING }))
+    await act(() =>
+      practiceLane.exchange(taking, { pairing: PAIRING, stands: () => true })
+    )
     counts.rerender()
     expect(counts.result.current.waiting).toBe(before)
     expect(counts.result.current.refused).toHaveProperty("sessionNotes", 0)
