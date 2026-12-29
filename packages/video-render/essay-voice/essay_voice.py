@@ -50,7 +50,9 @@ def drive_get(headers: dict, file_id: str, params: dict):
         params={**params, "supportsAllDrives": True},
         timeout=300,
     )
-    r.raise_for_status()
+    # Only the status: `raise_for_status` prints the address, which holds the file's id.
+    if not r.ok:
+        sys.exit(f"Drive answered {r.status_code} for a file the cast needs")
     return r
 
 

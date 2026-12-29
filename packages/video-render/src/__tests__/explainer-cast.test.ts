@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { ExplainerCastSchema, wordsOff } from "@video-render/explainer-cast"
+import { ExplainerCastSchema, lettersOff } from "@video-render/explainer-cast"
 
 const GUIDE = { engine: "chatterbox", voice: "stock" }
 const SPAN = { driveId: "stand-in", startSeconds: 0, seconds: 12 }
@@ -48,27 +48,33 @@ describe("the cast file", () => {
 })
 
 describe("how far a take is from its line", () => {
-  const LINE = "When home has the copy the phone can let its own go at last."
-  const off = (heard: string): number =>
-    wordsOff(
-      LINE,
+  const off = (said: string, heard: string): number =>
+    lettersOff(
+      said,
       heard
         .split(" ")
         .filter((w) => w !== "")
         .map((text, i) => ({ text, startMs: i * 300, endMs: i * 300 + 200 }))
     )
+  const LINE = "When home has the copy the phone can let its own go at last."
 
-  it("puts a near miss before a take cut short, run on or silent", () => {
-    const near = off(
-      "When home had the copy the phone can let its own go at least"
-    )
-    expect(off(LINE)).toBe(0)
-    expect(near).toBeGreaterThan(0)
+  it("is nothing for a take heard as written", () => {
+    expect(off(LINE, LINE)).toBe(0)
+  })
+
+  it.each([
+    [LINE, "When home had the copy the phone can let its own go at last"],
+    ["Open the Leetype screen.", "Open the lead type screen"],
+    ["Which phone?", "Which bone"],
+  ])("puts a near miss of %j before a worse take", (said, near) => {
+    const words = said.split(" ")
     for (const worse of [
-      "When home has",
+      words.slice(0, -1).join(" "),
+      words[0] ?? "",
       "",
-      `${LINE} And then it went on to say something nobody wrote`,
+      `${said} And then it went on`,
     ])
-      expect(off(worse)).toBeGreaterThan(near)
+      expect(off(said, worse)).toBeGreaterThan(off(said, near))
+    expect(off(said, near)).toBeGreaterThan(0)
   })
 })

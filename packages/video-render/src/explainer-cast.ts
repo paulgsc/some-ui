@@ -12,6 +12,7 @@
  * - **`podcast.cast/1` still reads,** as a cast whose owner is Chatterbox's.
  */
 
+import { lcsAlignment } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import { aligned } from "./aligned"
@@ -83,19 +84,22 @@ export const OWNER_ENGINES = {
   >
 >
 
-const countWords = (text: string): number =>
-  text.split(/\s+/u).filter((w) => w !== "").length
+/** A stretch's letters and digits, as they sound together: no case, stops or spaces. */
+const lettersOf = (text: string): ReadonlyArray<string> =>
+  text.toLowerCase().match(/[\p{L}\p{N}]/gu) ?? []
 
 /**
- * How far a take, as it was heard, is from the line as written: the words
- * missed and the words added, together. Words and not stretches, since a take
- * that stops early is one long stretch.
+ * How far a take, as it was heard, is from the line as written: the letters
+ * missed and the letters added, wherever the two part. Letters, since a name
+ * misheard ("lead type" for "Leetype") keeps most of its own and a word that
+ * was never said keeps none, where a count of words has the two alike.
  */
-export const wordsOff = (
+export const lettersOff = (
   said: string,
   heard: ReadonlyArray<HeardWord>
 ): number =>
-  aligned(said, heard).differs.reduce(
-    (n, d) => n + countWords(d.said) + countWords(d.heard),
-    0
-  )
+  aligned(said, heard)
+    .differs.flatMap((d) =>
+      lcsAlignment(lettersOf(d.said), lettersOf(d.heard), (a, b) => a === b)
+    )
+    .filter((step) => step.kind !== "both").length

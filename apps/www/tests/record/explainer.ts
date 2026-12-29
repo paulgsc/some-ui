@@ -49,11 +49,11 @@ import {
   CONVERSATION_POLICY,
   ExplainerCastSchema,
   foldChapters,
+  lettersOff,
   OWNER_ENGINES,
   pointedWord,
   spanWords,
   stageScript,
-  wordsOff,
   unsaidPoint,
 } from "@some-ui/video-render"
 
@@ -222,7 +222,7 @@ async function sayTried(
         HeardSchema,
         join(dir, `${line.id}.heard.json`)
       )
-      const off = wordsOff(line.said, words)
+      const off = lettersOff(line.said, words)
       if (off < (closest.get(line.id)?.off ?? Infinity))
         closest.set(line.id, { dir, off })
       if (off > 0) again.push(line)
