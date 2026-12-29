@@ -27,7 +27,17 @@ export const CREDENTIAL_DEADLINE_MS = 5_000
  * retryable.
  */
 export type CredentialPort = {
-  read: () => Promise<{ record: string | null; lost: boolean }>
+  read: () => Promise<{
+    record: string | null
+    lost: boolean
+    /**
+     * How long home still asked the phone's native sender to leave it alone
+     * (AD3, `NativeSends.java`); absent or 0 when it didn't.
+     */
+    busyForMs?: number
+  }>
+  /** Home asked this page to leave it alone for `forMs`, which native code keeps too (AD3). */
+  busy?: (forMs: number) => Promise<void>
   write: (record: string) => Promise<void>
   clear: () => Promise<void>
 }

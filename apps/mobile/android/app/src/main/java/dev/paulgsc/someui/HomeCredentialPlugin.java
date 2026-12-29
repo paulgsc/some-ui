@@ -61,6 +61,7 @@ public class HomeCredentialPlugin extends Plugin {
         SharedPreferences prefs = prefs();
         String stored = prefs.getString(RECORD, null);
         JSObject result = new JSObject();
+        result.put("busyForMs", ClockOutbox.sends(getContext()).busyLeft());
         if (stored == null) {
             result.put("record", null);
             result.put("lost", false);
@@ -121,6 +122,21 @@ public class HomeCredentialPlugin extends Plugin {
             call.reject("the pairing could not be forgotten");
             return;
         }
+        call.resolve();
+    }
+
+    /**
+     * Home asked the page to leave it alone for `forMs`: nothing native goes
+     * meanwhile (NativeSends). What native code heard comes with `read`.
+     */
+    @PluginMethod
+    public void busy(PluginCall call) {
+        Double forMs = call.getDouble("forMs");
+        if (forMs == null) {
+            call.reject("forMs is required");
+            return;
+        }
+        ClockOutbox.sends(getContext()).busy(forMs.longValue());
         call.resolve();
     }
 

@@ -3,7 +3,6 @@ package dev.paulgsc.someui;
 import android.app.job.JobParameters;
 import android.app.job.JobService;
 import android.content.Context;
-import android.os.SystemClock;
 
 /**
  * Reads the phone's use every few hours with the app closed, and sends home
@@ -19,11 +18,10 @@ public class UsageJobService extends JobService {
     @Override
     public boolean onStartJob(JobParameters params) {
         Context app = getApplicationContext();
-        long endsAt = SystemClock.uptimeMillis() + BUDGET_MS;
         new Thread(() -> {
             try {
                 DeviceSignalsPlugin.lookEach(app);
-                ClockOutbox.sendHeld(app, !DeviceSignalsPlugin.inFront(), endsAt);
+                ClockOutbox.sendHeld(app, BUDGET_MS);
             } catch (RuntimeException failed) {
                 // Ignored: what is held stays for the next run or the page's next look.
             } finally {

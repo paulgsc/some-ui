@@ -143,8 +143,9 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
    */
   const load = (): Promise<void> => {
     loading ??= ports.credential.read().then(
-      ({ record, lost }) => {
+      ({ record, lost, busyForMs }) => {
         const found = record === null ? null : parsePairing(record)
+        if (found !== null) busyElsewhere(found.base, busyForMs)
         if (found !== null) {
           ports.noteScope?.(found.id, scopeOf(found.base, found.account))
         }
@@ -202,8 +203,10 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
   const refused = (why: Refusal): Run<never> => ({ kind: "refused", why })
 
   const readPairing = async (): Promise<PairingRecord | null> => {
-    const { record } = await ports.credential.read()
-    return record === null ? null : parsePairing(record)
+    const { record, busyForMs } = await ports.credential.read()
+    const found = record === null ? null : parsePairing(record)
+    if (found !== null) busyElsewhere(found.base, busyForMs)
+    return found
   }
 
   const stopped = (side: Side): boolean =>
@@ -262,11 +265,21 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     const learning =
       answer.status === 429 && !((state.busyHomes[base] ?? 0) > ports.now())
     pace.spend(learning ? retryAfterMs(answer.retryAfter) : null)
-    dispatch({
-      type: "homeBusy",
-      until: ports.now() + homeBusyFor(answer.retryAfter),
-      base,
-    })
+    const forMs = homeBusyFor(answer.retryAfter)
+    dispatch({ type: "homeBusy", until: ports.now() + forMs, base })
+    armCooling()
+    // Ignored: its port reported it, and this page keeps the wait itself.
+    ports.credential.busy?.(forMs).catch(() => undefined)
+  }
+  /**
+   * Home asked the phone's native sender to leave it alone, for `forMs` more
+   * (AD3): its bucket is empty for this page too. Read with the pairing, so
+   * before any run that sends.
+   */
+  const busyElsewhere = (base: string, forMs = 0): void => {
+    if (forMs <= 0 || homeBusyNow(base)) return
+    pace.spend(null)
+    dispatch({ type: "homeBusy", until: ports.now() + forMs, base })
     armCooling()
   }
 
