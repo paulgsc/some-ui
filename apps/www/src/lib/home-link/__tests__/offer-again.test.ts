@@ -118,6 +118,7 @@ function phone(
   const copy = sessionsCopy({
     key: "copy",
     storage: () => storage,
+    own: () => Promise.resolve([...own]),
     ask: async (): Promise<Asked> => {
       asks += 1
       const answer = await send("GET", "/sessions")
