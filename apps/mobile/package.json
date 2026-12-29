@@ -27,7 +27,7 @@
     "@capacitor/share": "^8.0.3"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.5.2",
+    "@capacitor/cli": "^9.2.1",
     "@some-ui/tsconfig": "workspace:*",
     "typescript": "catalog:"
   }
