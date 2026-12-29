@@ -231,6 +231,22 @@ describe("a write that reaches home late", () => {
         expect(home.stands.get(path)).toBe("newer")
       })
 
+  it("can, till the next, where home heard neither and the number was lost between them (Tolerance)", async () => {
+    const path = "/shelf/topik/a"
+    await start()
+    home.next.is = "late"
+    await write("PUT", path, "older")
+    const late = lastSent()
+    storage = inMemoryStorage()
+    await start()
+    expect(await write("PUT", path, "newer")).toBe(200)
+    expect(home.take(late).status).toBe(200)
+    // The next is called late once, which puts the number right.
+    expect(await write("PUT", path, "newest")).toBe(412)
+    expect(await write("PUT", path, "newest")).toBe(200)
+    expect(home.stands.get(path)).toBe("newest")
+  })
+
   it("doesn't, changed and then changed back", async () => {
     const path = "/session-notes/stop/s1"
     await write("PUT", path, "a")

@@ -14,6 +14,7 @@
     "Never send a refused write again as it was, and leave its record for the next run: a tap that keeps no record would be lost, told that home refused it",
     "Each write names the version it follows (`over=`), as a week's send does (WJ1): it needs a version check in each kind's store and a version remembered for each record on the phone, and it misses a change made, unheard and changed back, where the late one still names the version that stands",
     "Each write carries the phone's time: a clock can be set back",
+    "Start each launch's numbers from the clock: a write on its way as the app starts again, its number lost, would never stand over a newer one, but the number would tell home when the app was opened, which home's docs/identity.md says it doesn't",
     "Keep the highest on home's disk: one more write for each write, for a gap of a few seconds at each restart"
   ],
   "gray": "The issue suggested `over=` and the coordinator of the run chose the number. It decides what home refuses, and which kinds the rule covers first: aph, ideas and their lists, Korean's record, session notes and the shelf. The owner would notice it only as an older version no longer coming back.",
