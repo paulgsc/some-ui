@@ -1,5 +1,3 @@
-import type { RustcRun } from "@rust-rounds/lib/formats"
-import { RustcRunSchema } from "@rust-rounds/lib/formats"
 import { answerName } from "@rust-rounds/lib/monday/answer"
 import type { MailboxFile } from "@rust-rounds/lib/monday/bundle"
 import { briefWeeks, prepare } from "@rust-rounds/lib/monday/bundle"
@@ -20,6 +18,8 @@ import {
   revisionProblems,
   WEEK_V2_MAX_BYTES,
 } from "@rust-rounds/lib/week-check"
+import type { RustcRun } from "@some-ui/program-proof"
+import { RustcRunSchema } from "@some-ui/program-proof"
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 

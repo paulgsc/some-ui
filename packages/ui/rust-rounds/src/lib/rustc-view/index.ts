@@ -13,7 +13,7 @@ import type {
   Diagnostic,
   DiagnosticChild,
   DiagnosticSpan,
-} from "@rust-rounds/lib/formats"
+} from "@some-ui/program-proof"
 import type { CodeSpan } from "@some-ui/shared"
 
 /** The program's own file, as rustc names it. */

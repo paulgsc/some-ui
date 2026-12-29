@@ -7,7 +7,6 @@
  * screen answers.
  */
 import { RustWeek, TicketScreen } from "@rust-rounds/components/rust-week"
-import type { RustcRun } from "@rust-rounds/lib/formats"
 import { readingsFile } from "@rust-rounds/lib/formats/chapter"
 import type { CodeExcerpt, Week } from "@rust-rounds/lib/formats/week"
 import { openingOfWeek } from "@rust-rounds/lib/opening"
@@ -36,6 +35,7 @@ import { createWorkTracker } from "@rust-rounds/lib/work-tracker/runtime"
 import { TRACKER_WORDS } from "@rust-rounds/lib/work-tracker/words"
 import type { KeyedStorage, RustAskBody } from "@some-ui/core-utils"
 import { inMemoryStorage } from "@some-ui/core-utils"
+import type { RustcRun } from "@some-ui/program-proof"
 import { parseRegionRef } from "@some-ui/video-render"
 import type { Playback } from "@some-ui/voice-capture"
 import { ONE_TAKE, TAKE_WORDS } from "@some-ui/voice-capture"

@@ -81,12 +81,12 @@
  * by.
  */
 import {
-  ExpectSchema,
   ProgramSchema,
   SlugSchema,
   TextSchema,
   WhenSchema,
 } from "@rust-rounds/lib/formats"
+import { RustExpectSchema } from "@some-ui/program-proof"
 import { CONVERSATION_MOST } from "@some-ui/video-render/opening"
 import { z } from "zod"
 
@@ -201,7 +201,7 @@ const TicketV1Schema = z.strictObject({
     .max(SPEAK_TO_MAX, speakToCount),
   program: ProgramSchema,
   /** The tutor's guess at what rustc does with `program`. */
-  expect: ExpectSchema,
+  expect: RustExpectSchema,
   concepts: conceptsOf,
 })
 
@@ -316,7 +316,7 @@ export const StarterSchema = z.strictObject({
   /** What to try with it, in order. */
   tries: z.array(TextSchema).min(1, "an exercise has at least one step to try"),
   /** What home's rustc must make of the starter; never shown on the phone (C672). */
-  expect: ExpectSchema,
+  expect: RustExpectSchema,
 })
 export type Starter = z.infer<typeof StarterSchema>
 
@@ -453,7 +453,7 @@ export const TicketV2Schema = z.strictObject({
     .min(FORKS_MIN, forkCount)
     .max(FORKS_MAX, forkCount),
   program: ProgramSchema,
-  expect: ExpectSchema,
+  expect: RustExpectSchema,
   concepts: conceptsOf,
   academy: z
     .array(AcademyItemSchema)

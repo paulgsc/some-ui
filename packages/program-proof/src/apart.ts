@@ -20,8 +20,15 @@ import { existsSync } from "node:fs"
 import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
-import { CERTIFICATES, programEnv } from "@rust-rounds/lib/monday/program-env"
-import { fail } from "@some-ui/video-render/node"
+
+import { CERTIFICATES, programEnv } from "./program-env"
+
+/** Nothing was run, and no program is to blame: why, for a person to put right. */
+export class NothingRun extends Error {
+  constructor(lines: ReadonlyArray<string>) {
+    super(lines.filter((line) => line !== "").join("\n"))
+  }
+}
 
 /**
  * The first process of the program's own tree, still root: it covers the
@@ -149,7 +156,7 @@ function runIn(
   // `unshare` itself missing leaves an error and no output at all.
   const missing = ran.error !== undefined && stopped === null
   if (missing || ran.output[3] !== "ready\n")
-    fail([
+    throw new NothingRun([
       "nothing was run: a program can't be kept from the routine's own environment here",
       "that takes root, and unshare and setpriv (util-linux); what stopped it:",
       missing ? String(ran.error) : ran.stderr.trim(),

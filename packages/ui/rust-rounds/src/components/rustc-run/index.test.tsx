@@ -5,7 +5,6 @@
  * shows the printout alone, whole.
  */
 import { RunView } from "@rust-rounds/components/rustc-run"
-import type { Diagnostic, DiagnosticSpan } from "@rust-rounds/lib/formats"
 import { WORDS } from "@rust-rounds/lib/play/words"
 import {
   E0382,
@@ -14,6 +13,7 @@ import {
   E0507_PROGRAM,
 } from "@rust-rounds/lib/rustc-view/fixture"
 import { INDEXING_01_RUNS } from "@rust-rounds/lib/worked-example"
+import type { Diagnostic, DiagnosticSpan } from "@some-ui/program-proof"
 import { render, screen, within } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 

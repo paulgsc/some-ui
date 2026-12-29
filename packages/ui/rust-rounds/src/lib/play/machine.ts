@@ -61,12 +61,13 @@ import type {
   Round,
   RoundLog,
 } from "@rust-rounds/lib/formats"
-import { expectMatches, SLUG } from "@rust-rounds/lib/formats"
+import { SLUG } from "@rust-rounds/lib/formats"
 import { intakeReply } from "@rust-rounds/lib/intake"
 import type { LeftOut } from "@rust-rounds/lib/tutor-copy"
 import { copyForTutor } from "@rust-rounds/lib/tutor-copy"
 import type { CopySignal, CopyState as HandCopy } from "@some-ui/core-utils"
 import { assertNever, settleCopy, startCopy } from "@some-ui/core-utils"
+import { expectMatches } from "@some-ui/program-proof"
 import type {
   TakeEnded,
   TakeEnding,
