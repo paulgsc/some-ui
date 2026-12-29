@@ -882,7 +882,9 @@ it with its own ask, not a lane's run.
   is over only once every request it started has settled; and one that ends
   part way keeps what home took and never sends it again. A failed request is
   not retried by the link: the next moment is the next try (`native-http` asks
-  another network once when a request never reached home, NA2). A Jobs screen's pull reads the
+  another network once when a request never reached home, NA2; and the link
+  sends a write of Ideas home called late, having written nothing, again under
+  a new number, twice at most, WRO1). A Jobs screen's pull reads the
   morning's picks as the person's own read, never waiting on a lane's run
   (`askJobsPicks`, JP1). Korean's looks at home's lists are read by topik's own
   query, on the lesson mounting and the app coming back to the front, never on
