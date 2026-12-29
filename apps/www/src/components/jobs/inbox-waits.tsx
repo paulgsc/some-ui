@@ -8,6 +8,7 @@
  */
 import type { JSX } from "react"
 
+import { BRIEF_WORDS } from "@/lib/jobs/brief-words"
 import { stepKindOf } from "@/lib/jobs/briefs"
 import { noticeBoard } from "@/lib/jobs/course"
 import type { JobEvent } from "@/lib/jobs/model"
@@ -35,7 +36,7 @@ export const InboxWait = ({
       <span className="text-sm font-semibold">{says}</span>
       <BoardNotice board={noticeBoard(state.log, reply.id)} />
       <span className="text-muted-foreground text-xs">{inboxWaitsWhy}</span>
-      <BriefLink outcomeId={reply.id} />
+      <BriefLink outcomeId={reply.id} bare={BRIEF_WORDS.answer} />
       <DidMyPart
         outcomeId={reply.id}
         company={reply.company}

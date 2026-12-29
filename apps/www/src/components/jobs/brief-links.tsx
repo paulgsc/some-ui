@@ -19,25 +19,43 @@ const LINK =
 
 /**
  * The way into the deck of the reply `outcomeId`, naming its kind of step
- * when `named`; nothing until it has come.
+ * when `named`. Until it has come, `bare` leads to where I answer it, and
+ * without `bare` there is nothing.
  */
 export const BriefLink = ({
   outcomeId,
   named = false,
+  bare,
 }: {
   outcomeId: string
   named?: boolean
+  bare?: string
 }): JSX.Element | null => {
   const { state } = useJobs()
   const kind = stepKindOf(state, outcomeId)
   // The deck is the phone's alone (the `apk` audience).
-  if (!hasAudience("apk") || kind === null) return null
+  if (!hasAudience("apk") || (kind === null && bare === undefined)) return null
   return (
     <Link to="/jobs/brief/$outcomeId" params={{ outcomeId }} className={LINK}>
-      {named ? W.readOf(kind) : W.read}
+      {kind === null ? bare : named ? W.readOf(kind) : W.read}
     </Link>
   )
 }
+
+/** On a booked step, that its job asked something since, and the way to it. */
+const Newer = ({ ask }: { ask: string | null }): JSX.Element | null =>
+  ask === null ? null : (
+    <p className="flex flex-wrap items-center gap-x-2 text-sm">
+      {W.newer}
+      <Link
+        to="/jobs/brief/$outcomeId"
+        params={{ outcomeId: ask }}
+        className={LINK}
+      >
+        {W.seeNewer}
+      </Link>
+    </p>
+  )
 
 /**
  * Today's "Coming up": each step I scheduled and haven't said is done,
@@ -49,11 +67,13 @@ export const BriefLink = ({
 export const ComingUp = (): JSX.Element | null => {
   const { state } = useJobs()
   // Read once, as Today opens: the rows this visit shows.
-  const [shown] = useState<ReadonlySet<string>>(
-    () => new Set(booked(state).map((b) => b.outcomeId))
+  const [shown] = useState<ReadonlyMap<string, string | null>>(
+    () => new Map(booked(state).map((b) => [b.outcomeId, b.newer]))
   )
   const [notKept, setNotKept] = useState(false)
-  const rows = booked(state, shown).filter((b) => shown.has(b.outcomeId))
+  const rows = booked(state, new Set(shown.keys())).filter((b) =>
+    shown.has(b.outcomeId)
+  )
   if (!hasAudience("apk") || rows.length === 0) return null
   return (
     <section className="flex flex-col gap-2">
@@ -75,6 +95,7 @@ export const ComingUp = (): JSX.Element | null => {
             <span className="text-muted-foreground text-xs">
               {W.booked(b.kind, b.on)}
             </span>
+            <Newer ask={shown.get(b.outcomeId) ?? null} />
             <div className="flex flex-wrap items-center gap-3">
               <BriefLink outcomeId={b.outcomeId} />
               <Button

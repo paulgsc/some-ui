@@ -1,7 +1,6 @@
 import { z } from "zod"
 
 import { AppliedPartSchema } from "./application"
-import type { OUTCOMES } from "./decisions"
 import { MAX_OUTCOME_NOTE, noteFindings } from "./outcome"
 import {
   EventIdSchema,
@@ -34,15 +33,6 @@ export const WAITING_OUTCOMES = [
 ] as const
 
 export type WaitingOutcome = (typeof WAITING_OUTCOMES)[number]
-
-/**
- * Whether an outcome ends every ask of its application that came before it:
- * a rejection, or no reply in thirty days. No ask ends another (C3078): each
- * stays open until it is answered, settled from mail or taken back.
- */
-export function endsAsks(outcome: (typeof OUTCOMES)[number]): boolean {
-  return outcome === "rejected" || outcome === "no-reply-30d"
-}
 
 export const JobWaitingSchema = z.strictObject({
   schema: z.literal("some-ui.job-waiting/1"),

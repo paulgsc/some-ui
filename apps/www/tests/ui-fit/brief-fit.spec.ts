@@ -18,6 +18,7 @@ const FIXTURES: ReadonlyArray<BriefId> = [
   "brief-first",
   "brief-last",
   "jobs-asks",
+  "ask-bare",
 ]
 
 fitsEachPhone("A next step's deck fits the phone", FIXTURES, "a")

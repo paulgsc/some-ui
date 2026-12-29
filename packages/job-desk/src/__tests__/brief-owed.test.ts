@@ -170,21 +170,6 @@ describe("which replies the mail pass owes a deck", () => {
       [],
     ],
     [
-      "said to have had no reply since, on the phone",
-      decisions({
-        outcomes: [
-          {
-            id: "p-2",
-            fingerprint: FP,
-            event: "no-reply-30d",
-            on: "2026-12-08",
-            note: "",
-          },
-        ],
-      }),
-      [],
-    ],
-    [
       "scheduled",
       decisions({
         nextSteps: [

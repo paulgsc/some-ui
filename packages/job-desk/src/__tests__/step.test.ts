@@ -381,7 +381,7 @@ describe("what the mail pass does about my steps", () => {
     ["viewed", ["mail-1"]],
     ["interview", ["mail-1"]],
     ["offer", ["mail-1"]],
-    ["no-reply-30d", []],
+    ["no-reply-30d", ["mail-1"]],
     ["rejected", []],
   ] as const)(
     "reads a %s recorded on the phone since as ending the step or not",
@@ -665,7 +665,7 @@ describe("which steps are owed a mock session (#3844)", () => {
     const ended = {
       id: "p-1",
       fingerprint: FP,
-      event: "no-reply-30d" as const,
+      event: "rejected" as const,
       on: "2026-12-04",
       note: "",
     }

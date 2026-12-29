@@ -822,15 +822,15 @@ describe("courseOf", () => {
     const offered = heard(both, "offer", "2026-10-22")
     expect(course(offered)).toMatchObject({ kind: "ended", by: "offer" })
     expect(asks(course(offered))).toEqual(["screen", "interview", "offer"])
-    // A rejection, or no reply in thirty days, ends every ask before it, and
-    // none that comes after.
-    for (const end of ["rejected", "no-reply-30d"] as const) {
-      const ended = heard(both, end, "2026-10-23")
-      expect(asks(course(ended))).toEqual([])
-      expect(asks(course(heard(ended, "reply", "2026-10-24")))).toEqual([
-        "reply",
-      ])
-    }
+    // Nor does a silence said on the phone: they did write.
+    expect(asks(course(heard(both, "no-reply-30d", "2026-10-23")))).toEqual([
+      "screen",
+      "interview",
+    ])
+    // A rejection ends every ask before it, and none that comes after.
+    const ended = heard(both, "rejected", "2026-10-23")
+    expect(asks(course(ended))).toEqual([])
+    expect(asks(course(heard(ended, "reply", "2026-10-24")))).toEqual(["reply"])
   })
 
   it("keeps an answer's own words within what home takes", () => {

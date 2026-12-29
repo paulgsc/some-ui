@@ -596,6 +596,80 @@ describe("Today, while an application waits on me (JOBMAIL-FIRST)", () => {
     expect(screen.getByText(OFFER)).toBeTruthy()
   })
 
+  it("on the phone, says on a booked step that its job wrote since, and leads each ask with no brief to its answer (C3078)", async () => {
+    vi.setSystemTime(new Date("2026-10-22T14:00:00Z"))
+    vi.doMock("@/lib/build-profile", () => ({
+      hasAudience: (): boolean => true,
+    }))
+    vi.doMock("@tanstack/react-router", () => ({
+      Link: ({
+        children,
+        params,
+      }: {
+        children: React.ReactNode
+        params?: { outcomeId?: string }
+      }): React.JSX.Element => (
+        <a href={`#${params?.outcomeId ?? ""}`}>{children}</a>
+      ),
+    }))
+    mockJobs()
+    const { phoneJobs } = await import("@/lib/jobs")
+    const asked = (id: string, at: string): boolean =>
+      phoneJobs().keeping.merged(
+        [
+          {
+            id,
+            at,
+            type: "outcome",
+            fingerprint: "acme|data analyst|remote",
+            event: "interview",
+            on: at.slice(0, 10),
+            note: "",
+            source: "mail",
+          },
+        ],
+        false
+      )
+    phoneJobs().keeping.merged(
+      [
+        {
+          id: "mail-a0",
+          at: "2026-10-19T18:00:00Z",
+          type: "applied",
+          fingerprint: "acme|data analyst|remote",
+          company: "Acme",
+          title: "Data Analyst",
+          location: "Remote",
+          board: "indeed",
+          on: "2026-10-19",
+          note: "",
+          source: "mail",
+        },
+      ],
+      false
+    )
+    asked("mail-a1", "2026-10-20T18:00:00Z")
+    phoneJobs().answerOutcome("mail-a1", {
+      answer: "scheduled",
+      on: "2026-10-24",
+    })
+    await reopenToday()
+    const NEWER = /^A newer message came after you booked this\./
+    expect(screen.queryByText(NEWER)).toBeNull()
+    // One that comes while the list is open never moves it.
+    act(() => {
+      asked("mail-a2", "2026-10-21T18:00:00Z")
+    })
+    expect(screen.queryByText(NEWER)).toBeNull()
+    await reopenToday()
+    expect(screen.getByText(NEWER)).toBeTruthy()
+    expect(
+      ["See it", "Answer it"].map((name) =>
+        screen.getByRole("link", { name }).getAttribute("href")
+      )
+    ).toEqual(["#mail-a2", "#mail-a2"])
+  })
+
   it("badges a reply that waits from a board's message notice with the board (C2235)", async () => {
     vi.setSystemTime(new Date("2026-10-22T14:00:00Z"))
     mockJobs()

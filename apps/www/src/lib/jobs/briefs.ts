@@ -15,9 +15,10 @@ import type {
 } from "@some-ui/job-desk"
 import { standingBriefs, stepOf, stepState } from "@some-ui/job-desk"
 
-import type { Application } from "./course"
+import type { Application, Owed } from "./course"
 import {
   applicationsOf,
+  isYours,
   noticeBoard,
   openAskIds,
   standingAnswers,
@@ -66,16 +67,32 @@ export type BriefView = {
   readonly answer: Answered | null
   readonly step: StepState
   readonly board: Board | null
+  /** The company and role of a reply in the record, when no deck says; else null. */
+  readonly names: Names | null
+  /** Whether it was read from my mail, so letting it pass trashes its email. */
+  readonly mailed: boolean
+  /** What it asks and the day it came, when it's an ask in the record. */
+  readonly ask: Omit<Owed, "id"> | null
 }
+
+type Names = { readonly company: string; readonly role: string | null }
 
 /** The deck, answer and step for the reply recorded as `outcomeId`. */
 export function briefView(state: JobsState, outcomeId: string): BriefView {
   const answer = standingAnswers(state.log).get(outcomeId)
+  const event = state.log.find((e) => e.id === outcomeId)
   return {
     brief: standingBriefs(state.briefs).get(outcomeId) ?? null,
     answer: answer ?? null,
     step: stateOf(answer, settledSteps(state).get(outcomeId)),
     board: noticeBoard(state.log, outcomeId),
+    names: namesOf(state, applicationsOf(state), outcomeId),
+    mailed: event !== undefined && "source" in event && event.source === "mail",
+    ask:
+      (event?.type === "outcome" || event?.type === "mail-waiting") &&
+      isYours(event.event)
+        ? { event: event.event, on: event.on }
+        : null,
   }
 }
 
@@ -137,6 +154,11 @@ export type Booked = {
   readonly kind: NextStepKind | null
   /** The day I set, when I set one. */
   readonly on: string | null
+  /**
+   * The newest ask of the same application that reached the record after it
+   * was booked, or null: it may move this one, and nothing here can tell.
+   */
+  readonly newer: string | null
 }
 
 /** The company and role a reply is about, from the record, when no deck says. */
@@ -144,7 +166,7 @@ function namesOf(
   state: JobsState,
   applications: ReadonlyArray<Application>,
   outcomeId: string
-): { company: string; role: string | null } | null {
+): Names | null {
   const event = state.log.find((e) => e.id === outcomeId)
   if (event?.type === "mail-waiting")
     return { company: event.company, role: null }
@@ -175,24 +197,45 @@ export function booked(
   held: ReadonlySet<string> = new Set()
 ): ReadonlyArray<Booked> {
   const open = openAskIds(state.log)
+  const place = new Map(state.log.map((e, i) => [e.id, i]))
+  const newerAsk = (
+    bookedBy: string,
+    outcomeId: string,
+    fingerprint: string | null
+  ): string | null => {
+    const sent = state.log[place.get(outcomeId) ?? -1]?.at ?? ""
+    return (
+      state.log
+        .slice((place.get(bookedBy) ?? 0) + 1)
+        .filter(
+          (e) =>
+            e.type === "outcome" &&
+            e.fingerprint === fingerprint &&
+            open.has(e.id) &&
+            Date.parse(e.at) > Date.parse(sent)
+        )
+        .at(-1)?.id ?? null
+    )
+  }
   const briefs = standingBriefs(state.briefs)
   const applications = applicationsOf(state)
   const answers = standingAnswers(state.log)
   const going = [
     ...[...answers.values()].filter(goingThrough).map((a) => ({
       outcomeId: a.outcomeId,
+      id: a.id,
       on: a.answer === "scheduled" ? (a.on ?? null) : null,
     })),
     ...[...settledSteps(state).values()].flatMap((e) =>
       e.settled === "scheduled" && !answers.has(e.outcomeId)
-        ? [{ outcomeId: e.outcomeId, on: e.on ?? null }]
+        ? [{ outcomeId: e.outcomeId, id: e.id, on: e.on ?? null }]
         : []
     ),
   ]
   return going
     .flatMap((a): ReadonlyArray<Booked> => {
-      const ended =
-        fingerprintOf(state, a.outcomeId) !== null && !open.has(a.outcomeId)
+      const fingerprint = fingerprintOf(state, a.outcomeId)
+      const ended = fingerprint !== null && !open.has(a.outcomeId)
       if (ended && !held.has(a.outcomeId)) return []
       const brief = briefs.get(a.outcomeId) ?? null
       const names =
@@ -206,6 +249,7 @@ export function booked(
           ...names,
           kind: brief === null ? null : stepOf(brief).kind,
           on: a.on,
+          newer: newerAsk(a.id, a.outcomeId, fingerprint),
         },
       ]
     })

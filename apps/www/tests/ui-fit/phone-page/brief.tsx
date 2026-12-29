@@ -59,26 +59,25 @@ function seedAsks(): void {
         board: "indeed",
         on: "2026-12-01",
       },
-      ...(["screen", "interview", "interview"] as const).map(
-        (event, i) =>
-          ({
-            ...mail,
-            id: `mail-a${String(i + 1)}`,
-            at: `2026-12-0${String(i + 7)}T18:00:00Z`,
-            type: "outcome",
-            event,
-            on: `2026-12-0${String(i + 7)}`,
-          }) as const
-      ),
     ],
     false
   )
-  const decks = ["mail-a1", "mail-a3"].map((id) => ({
-    name: `job-brief-${id}.json`,
-    file: { ...sampleBrief(), outcomeId: id, fingerprint: FP },
-  }))
-  jobs.keeping.briefsFetched(decks, "job-brief-mail-a3.json", [])
-  jobs.answerOutcome("mail-a3", { answer: "scheduled", on: "2026-12-18" })
+  const ask = (
+    id: string,
+    event: "screen" | "interview",
+    on: string
+  ): boolean =>
+    jobs.keeping.merged(
+      [{ ...mail, id, at: `${on}T18:00:00Z`, type: "outcome", event, on }],
+      false
+    )
+  ask("mail-a1", "screen", "2026-12-07")
+  ask("mail-a2", "interview", "2026-12-08")
+  jobs.answerOutcome("mail-a2", { answer: "scheduled", on: "2026-12-18" })
+  ask("mail-a3", "interview", "2026-12-09")
+  const name = "job-brief-mail-a1.json"
+  const file = { ...sampleBrief(), outcomeId: "mail-a1", fingerprint: FP }
+  jobs.keeping.briefsFetched([{ name, file }], name, [])
 }
 
 const Asks = (): JSX.Element => {
@@ -91,6 +90,12 @@ const Asks = (): JSX.Element => {
 }
 
 const noop = (): void => undefined
+
+/** An ask no brief has come for, where I answer it. */
+const AskBare = (): JSX.Element => {
+  seedAsks()
+  return <BriefScreen outcomeId="mail-a3" card={0} onCard={noop} />
+}
 
 /** The deck at `card`, in a column at least the body's height, as a route that fills gets. */
 const brief = (card: number): (() => JSX.Element) => {
@@ -108,6 +113,7 @@ export const BRIEF_FIXTURES = {
   "brief-first": routed(brief(0), "/jobs/brief/x"),
   "brief-last": routed(brief(5), "/jobs/brief/x"),
   "jobs-asks": routed(Asks, "/jobs"),
+  "ask-bare": routed(AskBare, "/jobs/brief/x"),
 }
 
 export type BriefId = keyof typeof BRIEF_FIXTURES

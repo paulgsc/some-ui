@@ -7,7 +7,6 @@ import { waitingOf } from "./brief-owed"
 import { standingAnswers } from "./next-step"
 import type { JobStep } from "./step"
 import { dueDay, stepState } from "./step"
-import { endsAsks } from "./waiting"
 
 /**
  * What the mail pass does about the steps I answered or left (MAIL.md steps
@@ -66,7 +65,7 @@ export type StepWorkInput = OwedInput & {
 }
 
 /**
- * Whether an outcome recorded on the phone ended a step (`endsAsks`), as the
+ * Whether a rejection recorded on the phone ended a step, as the
  * phone's course reads it (`openAsks`). Such a step is never settled, nor rehearsed. A
  * rejection read from mail is `waitingOf`'s. A phone outcome carries a day
  * and no time, so one the same day counts as later: the pass leaves alone
@@ -81,7 +80,7 @@ export function endedIn(
       d.outcomes.some(
         (o) =>
           o.fingerprint === w.fingerprint &&
-          endsAsks(o.event) &&
+          o.event === "rejected" &&
           o.on >= w.on &&
           !withdrawn.has(o.id)
       )

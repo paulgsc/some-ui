@@ -112,6 +112,7 @@ describe("coming up", () => {
         role: "Data Analyst",
         kind: "assessment",
         on: "2026-12-12",
+        newer: null,
       },
     ])
   })
@@ -190,9 +191,34 @@ describe("coming up", () => {
     ])
   })
 
-  it("keeps it when the application asks something else (C3078)", () => {
-    const asked = { ...base, log: [...base.log, outcome("i1", "interview")] }
-    expect(booked(asked).map((b) => b.outcomeId)).toEqual(["s1"])
+  it("keeps it when the application asks something else, and names that ask (C3078)", () => {
+    const later = "2026-12-10T09:00:00.000Z"
+    const newer = (...since: ReadonlyArray<JobEvent>): unknown =>
+      booked({ ...base, log: [...base.log, ...since] }).map((b) => [
+        b.outcomeId,
+        b.newer,
+      ])
+    const interview = { ...outcome("i1", "interview"), at: later }
+    const second = { ...outcome("i2", "interview"), at: later }
+    expect(newer(interview)).toEqual([["s1", "i1"]])
+    expect(newer(interview, second)).toEqual([["s1", "i2"]])
+    // Not one taken back, another job's, one sent before the step's own ask,
+    // or one I knew of when I booked it.
+    const back: JobEvent = {
+      id: "w1",
+      at: later,
+      type: "outcome-withdrawn",
+      outcomeId: "i1",
+    }
+    expect(newer(interview, back)).toEqual([["s1", null]])
+    const other = outcome("i3", "interview", "globex|analyst|remote")
+    expect(newer({ ...other, at: later })).toEqual([["s1", null]])
+    expect(newer({ ...interview, at: "2026-12-08T09:00:00.000Z" })).toEqual([
+      ["s1", null],
+    ])
+    expect(
+      booked({ ...base, log: [interview, ...base.log] }).map((b) => b.newer)
+    ).toEqual([null])
   })
 
   it("lets it go once the application ended since the reply, whatever ended before", () => {
@@ -249,6 +275,7 @@ describe("coming up", () => {
         role: null,
         kind: null,
         on: null,
+        newer: null,
       },
     ])
     const done = answered(

@@ -130,7 +130,6 @@ export {
 } from "./outcome"
 export type { JobWaiting, WaitingOutcome } from "./waiting"
 export {
-  endsAsks,
   JobWaitingSchema,
   parseJobWaiting,
   WAITING_OUTCOMES,

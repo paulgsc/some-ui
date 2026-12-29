@@ -7,7 +7,7 @@
  */
 import { addDays } from "@some-ui/core-utils"
 import type { Board, Pick } from "@some-ui/job-desk"
-import { endsAsks, noticeBoardOf } from "@some-ui/job-desk"
+import { noticeBoardOf } from "@some-ui/job-desk"
 
 import { digestOf } from "./digests"
 import type { DebriefResult, JobEvent, JobsState, Outcome } from "./model"
@@ -290,17 +290,18 @@ export function isYours(o: Outcome): o is Yours {
 
 /**
  * Of an application's outcomes, oldest first, those whose next step is mine
- * and that nothing since ended (`endsAsks`), whether or not I answered.
+ * and that no rejection since ended, whether or not I answered. No ask ends
+ * another, nor does an offer or a silence said on the phone (C3078).
  */
 function openAsks(outcomes: Application["outcomes"]): ReadonlyArray<Owed> {
   return outcomes.flatMap(({ id, event, on }, i) =>
-    isYours(event) && !outcomes.slice(i).some((o) => endsAsks(o.event))
+    isYours(event) && !outcomes.slice(i).some((o) => o.event === "rejected")
       ? [{ id, event, on }]
       : []
   )
 }
 
-/** The ids of every ask of any application in `log` that nothing since ended (`openAsks`). */
+/** The ids of every ask of any application in `log` that no rejection since ended (`openAsks`). */
 export function openAskIds(log: ReadonlyArray<JobEvent>): ReadonlySet<string> {
   const standing = standingOutcomes(log)
   return new Set(

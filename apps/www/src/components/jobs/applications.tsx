@@ -20,6 +20,7 @@ import { X } from "lucide-react"
 
 import { hasAudience } from "@/lib/build-profile"
 import { phoneJobs } from "@/lib/jobs"
+import { BRIEF_WORDS } from "@/lib/jobs/brief-words"
 import { goingBriefs, stepKindOf } from "@/lib/jobs/briefs"
 import type { Owed } from "@/lib/jobs/course"
 import { noticeBoard, owedOf } from "@/lib/jobs/course"
@@ -346,7 +347,7 @@ const OpenAsk = ({
     <li className="flex flex-col gap-2 border-t pt-2">
       <p className="text-sm">{says}</p>
       <BoardNotice board={noticeBoard(state.log, id)} />
-      <BriefLink outcomeId={id} />
+      <BriefLink outcomeId={id} bare={BRIEF_WORDS.answer} />
       <DidMyPart outcomeId={id} company={company} says={says} />
     </li>
   )
