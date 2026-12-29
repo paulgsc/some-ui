@@ -714,7 +714,22 @@ function rowOf(row: Row, facts: LaneFacts): LaneRow {
   }
 }
 
-/** How a lane is kept, in `words`, from `facts`. */
+/**
+ * How a lane is kept, in `words`, from `facts`.
+ *
+ * **UTD1 (promise): a record is said to be up to date only once home has
+ * answered for it.**
+ * - _Claim:_ `laneView` gives the mark `current`, and the words "Up to date",
+ *   only where the lane's last run ended `synced`, with nothing waiting and
+ *   nothing refused.
+ * - _Family:_ every way a run ends (`KeptRun`), or none yet × what waits ×
+ *   what home refused × which lane.
+ * - _Proof:_ `__tests__/words.test.ts` runs every such state of every lane;
+ *   the last switch is exhaustive over `KeptRun`, so a new ending doesn't
+ *   compile without its words.
+ * - _Tolerance:_ it is up to date as of that run: what another phone sent
+ *   home since isn't known here.
+ */
 export function laneView(words: LaneWords, facts: LaneFacts): LaneView {
   const rows = words.rows.map((row) => rowOf(row, facts))
   const notes = [
@@ -905,7 +920,32 @@ export function laneView(words: LaneWords, facts: LaneFacts): LaneView {
   if (last === null) {
     return show("kept", null, "Kept on home", "Kept on home.")
   }
-  return show("kept", "current", "On home", "Kept on home. Up to date.")
+  // What is left once every trouble has been said: up to date only after home
+  // answered (UTD1), so a new way for a run to end needs its own words here.
+  switch (last.kind) {
+    case "synced": {
+      return show("kept", "current", "On home", "Kept on home. Up to date.")
+    }
+    case "busy": {
+      return show(
+        "kept",
+        "its-turn",
+        "Waiting its turn",
+        "Waiting its turn. This phone and home go through one record at a time."
+      )
+    }
+    case "stopped": {
+      return show(
+        "kept",
+        "its-turn",
+        "Not finished",
+        "Stopped before home had answered. It goes on while the app is open."
+      )
+    }
+    default: {
+      return assertNever(last)
+    }
+  }
 }
 
 /**

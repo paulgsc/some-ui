@@ -518,6 +518,7 @@ describe("the routine's files in Korean", () => {
       kept(last({ kind: "synced", at: 1 })),
       kept(INITIAL_KEPT, 2),
       kept({ ...INITIAL_KEPT, running: true }),
+      kept(last({ kind: "busy" })),
       kept(last({ kind: "forgotten" })),
       kept(last({ kind: "unreachable", at: 1 })),
       kept(last({ kind: "unpaired" })),
@@ -543,6 +544,58 @@ describe("the routine's files in Korean", () => {
     expect(new Set(views.flatMap((v) => v.how ?? []))).toEqual(
       new Set(HOW_ORDER)
     )
+  })
+
+  it("says up to date only once home has answered, whatever the lane and however its last run ended (UTD1)", () => {
+    const ends = {
+      synced: [{ kind: "synced", at: 1 }],
+      forgotten: [{ kind: "forgotten" }],
+      failed: [
+        "busy",
+        "full",
+        "name-taken",
+        "refused",
+        "fault",
+        "an entry",
+      ].map((why) => ({ kind: "failed", why })),
+      unreachable: [{ kind: "unreachable", at: 1 }],
+      stopped: [{ kind: "stopped" }],
+      busy: [{ kind: "busy" }],
+      unpaired: [{ kind: "unpaired" }],
+    } satisfies {
+      [K in KeptRun["kind"]]: ReadonlyArray<Extract<KeptRun, { kind: K }>>
+    }
+    for (const lane of Object.values(WORDS))
+      for (const run of [null, ...Object.values(ends).flat()])
+        for (const waiting of [0, 2])
+          for (const refused of [0, 1]) {
+            const view = laneView(
+              lane,
+              facts({
+                pairing: "paired",
+                waiting,
+                refused: { [lane.rows[0].kind]: refused },
+                run: { ...INITIAL_KEPT, last: run },
+              })
+            )
+            const isKnown =
+              run?.kind === "synced" && waiting === 0 && refused === 0
+            expect(view.how === "current").toBe(isKnown)
+            expect(view.line.includes("Up to date")).toBe(isKnown)
+          }
+  })
+
+  it("says a lane turned away for another's run waits its turn, and one cut off isn't finished", () => {
+    const line = (kind: "busy" | "stopped"): string =>
+      laneView(
+        WORDS.jobs,
+        facts({
+          pairing: "paired",
+          run: { ...INITIAL_KEPT, last: { kind } },
+        })
+      ).line
+    expect(line("busy")).toMatch(/^Waiting its turn\./)
+    expect(line("stopped")).toMatch(/^Stopped before home had answered\./)
   })
 
   it("says a record on a phone that isn't paired now, never up to date", () => {
