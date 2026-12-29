@@ -4,7 +4,7 @@ A scheduled cloud session runs this every day (QF5, #4474; the epic is
 #4469). When a new week has opened it writes that week's Quickfire cards, a set for each of
 Rust, TypeScript, React and Next.js. When a week has closed and home
 has heard everything said in it, it writes the week's essay, which tells the
-answers. On any other day it owes nothing, and the run is short.
+answers, if anything was picked or said. On any other day it owes nothing, and the run is short.
 
 A card is a factoid: one small fact of a language or a framework that one
 knows and forgets, asked in a line or two with a few choices, and answered in seconds.
@@ -174,7 +174,8 @@ Every card has 1 to 3, and at least one that settles which choice is right:
 
 ### An essay's words
 
-An essay is owed once a week has closed and home has heard its takes. It
+An essay is owed once a week has closed and home has heard its takes, unless
+nothing was picked or said in any of its sets (C3072). It
 teaches at most twelve cards, those picked wrong first; code names the rest
 (`untaught`), so write nothing for them. For each of the bundle's `essays`,
 write the words of the cards in its `sets` for a listener, symbols as
