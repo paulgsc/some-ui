@@ -71,6 +71,7 @@ import { SettingsBar } from "./settings-bar"
 import { SHOP_FIXTURES } from "./shop"
 import { SIGN_IN_FIXTURES } from "./sign-in-header"
 import { hearsOnStop, SOUNDBITES_FIXTURES } from "./soundbites"
+import { STATUS_BOARD_FIXTURES } from "./status-board"
 import { FIT_CUTS, FIT_PRIMER_TEXT } from "./studio-seed"
 import { STUDY_LIST_FIXTURES } from "./study-list"
 import { TAKES_FIXTURES } from "./takes"
@@ -424,6 +425,8 @@ export const PHONE_FIXTURES = {
   ...PULL_FIXTURES,
   /** Settings' bar of pages, for `../settings-bar-fit.spec.ts`. */
   "settings-bar": SettingsBar,
+  /** "How it's running" (`./status-board`, `../status-board-fit.spec.ts`). */
+  ...STATUS_BOARD_FIXTURES,
   /** The wing bar over pages that scroll (`./wing-bar`, `../wing-bar-fit.spec.ts`). */
   ...WING_BAR_FIXTURES,
   /** The header's sign-in mark, each look (`./sign-in-header`, `../sign-in-fit.spec.ts`). */

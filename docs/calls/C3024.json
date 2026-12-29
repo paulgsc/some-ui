@@ -1,0 +1,15 @@
+{
+  "id": "C3024",
+  "made": "2026-12-28",
+  "by": "claude",
+  "paths": ["some-ui:packages/ui/topik/ROUTINE.md"],
+  "chose": "When the only scene that seems to answer a reflection was made before the reflection was said, the routine answers the reflection again under its own base, and doesn't count it as answered.",
+  "options": [
+    "Answer it again under its own base (chosen)",
+    "Count it as answered, since a scene carries its file's name",
+    "Leave it on home's list and ask the owner"
+  ],
+  "gray": "Older phone builds could give two sessions' files one name, so one session's lesson can look like another's answer. The run of 2026-12-28 left four October reflections in between and asked the owner. The owner would notice up to four more lessons, one or more perhaps on something already answered; counting them as answered could leave their words unread for good.",
+  "undo": "In step 3 of ROUTINE.md drop the sentence that starts \"But when every file\", with what step 12 and RB2 say of it, and record a call that moves this one.",
+  "refs": ["#4415", "#4443"]
+}

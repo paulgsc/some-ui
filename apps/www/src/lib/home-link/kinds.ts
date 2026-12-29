@@ -455,9 +455,9 @@ export const HOME_KINDS = {
       own: {
         by: "all",
         waits:
-          "A session this phone sent and no longer holds is left out of its own list; and the reflections on one copied home before C2875 name it by this phone's id, which home doesn't have.",
+          "The list, the export and a session's reflections already read one no longer here from home (C3004); letting go of an older one home answered it holds is #4363's next step.",
         loses:
-          "The session from its own list, and its reflections' place beside it.",
+          "Away from home, an older session's own page, and those past the copy's bytes.",
       },
       cache: "studySessions",
     },
@@ -606,6 +606,7 @@ export const HOME_KINDS = {
       own: {
         by: "unsent",
         proof: [
+          "apps/www/src/lib/home-link/__tests__/asked-again.test.ts",
           "apps/www/src/lib/home-link/__tests__/drain.test.ts",
           "apps/www/src/lib/session-reflection/__tests__/store.test.ts",
         ],
@@ -699,6 +700,7 @@ export const HOME_KINDS = {
           "packages/ui/soundbites/src/lib/__tests__/policy.test.ts",
           "apps/www/src/lib/leetype-takes/index.test.ts",
           "apps/www/src/lib/home-link/__tests__/drain.test.ts",
+          "apps/www/src/lib/home-link/__tests__/asked-again.test.ts",
         ],
       },
       cache: {

@@ -36,7 +36,7 @@ import { keptUnlessDeleted } from "./deleted-here"
 import { homeLacksSound } from "./home-sound"
 import { pairing } from "./index"
 import type { Pairing } from "./model"
-import { notesAtHome } from "./notes"
+import { notesAtHome, notesSaidAtHome } from "./notes"
 import { whenPairingKnown } from "./pairing-known"
 import { askAudio, homeHasNoSound } from "./voice-audio"
 import { refusedWhy } from "./words"
@@ -194,7 +194,10 @@ const GOING_UNDER: Readonly<Record<Pairing["kind"], TakeKept>> = {
  * that run is what moves what home holds of their records.
  */
 export function holdNotes(): void {
-  leetypeNotesAtHome(() => notesAtHome("leetype"))
+  leetypeNotesAtHome(
+    () => notesAtHome("leetype"),
+    () => notesSaidAtHome("leetype")
+  )
   soundbiteKeeping()?.atHome((): ((id: string) => HomeHolds) => {
     const records = notesAtHome("soundbite")
     return (id) => {

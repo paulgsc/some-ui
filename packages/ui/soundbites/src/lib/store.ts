@@ -8,6 +8,7 @@
  * Not the device backend's SQLite: audio is the one thing that database
  * would hold as large opaque values for no query to read.
  */
+import { isRecord } from "@some-ui/core-utils"
 import {
   bytesOf,
   connection,
@@ -228,8 +229,10 @@ export function indexedDbSoundbiteStore(): SoundbiteStore {
       const audios = tx.objectStore(AUDIO)
       for (const id of ids) {
         const row: unknown = await result(meta.get(id))
-        if (!isSoundbite(row)) continue
-        if (row.deletedAt === undefined) meta.put({ ...row, deletedAt: at })
+        // One this build can't read goes too, and says so to one that can
+        // (#4422).
+        if (isRecord(row) && row.deletedAt === undefined)
+          meta.put({ ...row, deletedAt: at })
         audios.delete(id)
       }
       await done(tx)

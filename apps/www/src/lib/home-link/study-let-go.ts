@@ -45,7 +45,7 @@ import { letGoNow } from "@/lib/intent/unless-let-go"
 import { noticingBusy } from "./answers"
 import type { HomeLink, HomeLinkState } from "./index"
 import { homeLink, pairing } from "./index"
-import { letGoUnchanged } from "./let-go"
+import { deleteHere, letGoUnchanged } from "./let-go"
 import { rememberHeld } from "./sent"
 import { causedBy, copyHome, HomeForgotPhoneError, readHeld } from "./sessions"
 import { blockedOf, unanswered } from "./settle"
@@ -157,7 +157,7 @@ function phonePorts(): LetGoPorts {
       homeLink().stop()
     },
     letGo: letGoUnchanged,
-    remove: (id) => sessionsRepository.remove(id),
+    remove: deleteHere,
     report: reportFailure,
   }
 }

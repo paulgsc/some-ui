@@ -19,7 +19,9 @@
  *   will send, so it is deleted for good (`overtaken`), as a new idea's is
  *   before its Send. One a start brought back (KS1), which nobody replaced,
  *   waits behind the newer instead: offered once that is deleted, gone home
- *   set aside once it is sent (`passedOver`, C2929). Only a draft: a
+ *   set aside once it is sent (`passedOver`, C2929), or once home says its
+ *   idea was set aside (`strandedRedos`, C3019), on this phone or another.
+ *   Only a draft: a
  *   take a kept idea names (`namedTakes`) is the idea's record, even while it
  *   still waits after a send again cut short, and is never offered, overtaken
  *   or deleted as a draft.

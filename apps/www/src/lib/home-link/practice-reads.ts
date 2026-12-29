@@ -1,14 +1,14 @@
 /**
  * What Practice's lane (`./practice`, LA15) last read of the records in its
  * drain whose stores it cannot read at once: the soundbites' records (their
- * IndexedDB answers only asynchronously, and only once their page has handed
- * their store in, `lib/soundbite-keeping`), the grammar-lens record (topik's,
+ * IndexedDB answers only asynchronously, once their store is handed in as
+ * the app starts, `lib/soundbite-keeping`), the grammar-lens record (topik's,
  * loaded only once the phone is paired), each write read aloud keeps (counted, from the same load),
  * LeetType's finished sessions (`@some-ui/leetype`'s log,
  * loaded the same way, read again on each event that can finish a session)
  * and Studio's record (each write to its projects heard, and its answers to
- * how a sitting went read, only asynchronously, once Studio's route has
- * handed them in), and the kept shelf items (the phone's database, read as
+ * how a sitting went read, only asynchronously, once they are
+ * handed in, as the app starts too), and the kept shelf items (the phone's database, read as
  * one is kept or removed, or moves to or from the cache of home's, once the
  * phone is paired). Each change
  * to any of them is read here first, so the lane's revision and waiting count
@@ -148,8 +148,8 @@ function logUnread(error: unknown): void {
 
 /**
  * Reads each store on every change to it, until the returned stop: the
- * soundbites once their page hands their store in, Studio's answers once its
- * route hands its projects in, and the lens record and LeetType's session
+ * soundbites once their store is handed in, Studio's answers once its
+ * projects are, and the lens record and LeetType's session
  * log once the phone is paired. The log is read again only on an event that
  * can finish a session (a start or an end) or one in a session already
  * finished, so a step of a session under way costs nothing here.

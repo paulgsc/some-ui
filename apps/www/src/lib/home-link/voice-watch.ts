@@ -28,6 +28,7 @@ import { onHomeVersion, onServes } from "./serves-now"
 import { copySoon } from "./voice-copy"
 import { tellWhereKept } from "./voice-held"
 import { letGoDeletedHere, letGoHeld } from "./voice-let-go"
+import { letGoMarks } from "./voice-marks-owed"
 import { linkPairing } from "./voice-run"
 
 /**
@@ -90,12 +91,7 @@ export function watchVoiceNotes(): () => void {
   // First, so nothing below can leave Let go owing nothing for the launch:
   // it owes each note's mark in the record before its standing is written
   // (LA13).
-  const unwire = wireVoiceMarks({
-    owe: (id, at, from) => phoneVoiceHome().owe(id, at, from),
-    unowe: (id): void => {
-      phoneVoiceHome().unowe(id)
-    },
-  })
+  const unwire = wireVoiceMarks(letGoMarks)
   tellWhereKept()
   changed()
   letGoHeld()

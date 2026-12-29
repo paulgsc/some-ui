@@ -45,6 +45,7 @@ import { z } from "zod"
 
 import type { LeetypeTakeNote } from "@/lib/leetype-takes"
 
+import { askedUnder } from "./ask-ahead"
 import { pairing } from "./index"
 import type { EachSent, LogReport } from "./leetype-log"
 import { sendEach } from "./leetype-log"
@@ -64,6 +65,10 @@ export type StudyNote = {
 
 /** `sent.notes`' key for a note. */
 const noteKey = (kind: NoteKind, id: string): string => `${kind}:${id}`
+
+/** The same, of a note. */
+export const studyNoteKey = ({ kind, id }: StudyNote): string =>
+  noteKey(kind, id)
 
 /** Each soundbite's record and each answer's note, as home is told them. */
 export function notesOf(
@@ -172,7 +177,7 @@ async function notedOnHome(
  * bytes or, for a soundbite's home refused, holds all that was noted (SNH1),
  * by one read of home's records.
  */
-const noteSent = (): EachSent<StudyNote> => {
+export const noteSent = (): EachSent<StudyNote> => {
   let read: ReturnType<typeof notedOnHome> | null = null
   return {
     path: (note): string =>
@@ -198,14 +203,15 @@ const noteSent = (): EachSent<StudyNote> => {
   }
 }
 
-/** Sends `going` (`sendEach`); `held` hears each key `sent.notes` should remember. */
+/** Sends `going` (`sendEach`), several sends of one run by one `as`; `held` hears each key `sent.notes` should remember. */
 export async function sendNotes(
   going: ReadonlyArray<StudyNote>,
   send: HomeCall,
   report: LogReport,
-  held: (key: string, digest: string) => void
+  held: (key: string, digest: string) => void,
+  as: EachSent<StudyNote> = noteSent()
 ): Promise<void> {
-  await sendEach(going, noteSent(), send, report, held)
+  await sendEach(going, as, send, report, held)
 }
 
 /**
@@ -215,4 +221,17 @@ export async function sendNotes(
 export function notesAtHome(kind: NoteKind): (id: string) => HomeHolds {
   const sent = sentUnder(localStorageOrNull(), pairing())
   return (id) => homeHolds(sent, (memory) => noteKey(kind, id) in memory.notes)
+}
+
+/**
+ * Whether the paired home has said it holds each note of `kind` since the app
+ * started (AHD1), and nothing it said since takes that back. Asked as
+ * `notesAtHome` is.
+ */
+export function notesSaidAtHome(kind: NoteKind): (id: string) => boolean {
+  const paired = pairing()
+  if (paired.kind !== "paired") return () => false
+  const asked = askedUnder(paired.id)
+  const holds = notesAtHome(kind)
+  return (id) => asked.has(noteKey(kind, id)) && holds(id) === "held"
 }

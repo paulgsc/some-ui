@@ -151,6 +151,7 @@ export async function askThenLetGo(
               roundLog: { [asked.id]: said },
             })
           }),
+        stands: () => ports() !== null,
         letGo: (answers) => {
           Object.assign(answered, answers)
         },

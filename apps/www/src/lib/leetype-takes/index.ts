@@ -78,14 +78,33 @@ const isNote = (value: unknown): value is LeetypeTakeNote => {
   )
 }
 
+// Not known until the voice lane says (`leetypeNotesAtHome`, PO1).
+let notesAtHome: () => (id: string) => HomeHolds = () => () => "unread"
+// Which home has said it holds since the app started.
+let notesSaidAtHome: () => (id: string) => boolean = () => () => false
+
+/**
+ * A note leaves only once home holds it, for a new one's room, so one this
+ * build couldn't read comes back whatever home holds (UR1, #4421). Where the
+ * list is full, it takes the place of the oldest home has said it holds since
+ * the app started, and waits for one: nothing new is kept by its coming, so
+ * what home said before, and may have lost since, isn't enough (AHD1).
+ */
 const notes = boundedList(
   "some-ui:leetype-take-notes",
   LEETYPE_TAKES_MAX,
-  isNote
+  isNote,
+  undefined,
+  {
+    at: ({ notedAt: at }) => at,
+    fromCopy: () => true,
+    mayLeave: (): ((note: LeetypeTakeNote) => boolean) => {
+      const said = notesSaidAtHome()
+      return ({ id }) => said(id)
+    },
+  }
 )
 
-// Not known until the voice lane says (`leetypeNotesAtHome`, PO1).
-let notesAtHome: () => (id: string) => HomeHolds = () => () => "unread"
 /** Those reading the port or the notes, told when the notes or their room change. */
 const notesListeners = new Set<() => void>()
 /** Moves with each change to the notes or their room. */
@@ -142,11 +161,14 @@ export const leetypeNotesMoved = {
  * How to read what home holds of the notes, read back: those may make room
  * at forty. `next` is asked once per look at the notes. A screen reading the
  * port hears it, so one that showed the notes full can take an answer again.
+ * `said` tells which it has said so of since the app started.
  */
 export function leetypeNotesAtHome(
-  next: () => (id: string) => HomeHolds
+  next: () => (id: string) => HomeHolds,
+  said: () => (id: string) => boolean = () => () => false
 ): void {
   notesAtHome = next
+  notesSaidAtHome = said
   notesMoved()
 }
 
@@ -211,13 +233,12 @@ export function spokenTakesOn(desk: PatternDesk): {
       note: (note): boolean => {
         // Refused when full, never evicting one home does not hold.
         if (noRoomForNotes() !== null) return false
+        // In one write: a note that waits to come back would take the place
+        // between two (UR1).
         const room = roomFor()
-        if (room !== null && !notes.remove(({ id }) => id === room.id)) {
-          return false
-        }
         const kept = notes.put(
           { ...note, id: crypto.randomUUID(), notedAt: Date.now() },
-          () => false
+          ({ id }) => id === room?.id
         )
         notesMoved()
         return kept !== "unwritable"

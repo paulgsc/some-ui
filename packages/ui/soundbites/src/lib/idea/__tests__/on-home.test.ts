@@ -157,6 +157,7 @@ describe("home's words for a said answer, kept on the phone (ST26 c)", () => {
     const ideas = keptIdeaStore(() => storage)
     ideas.keep(() => [phone])
     const home: IdeasHome = {
+      idea: () => Promise.resolve({ kind: "older" }),
       ideas: () =>
         Promise.resolve({
           kind: "read",
@@ -189,6 +190,7 @@ describe("a pull on Ideas on home (HERD2)", () => {
     const storage = inMemoryStorage()
     const listsAnswers: Array<"read" | "away"> = ["read", "away", "read"]
     const home: IdeasHome = {
+      idea: () => Promise.resolve({ kind: "older" }),
       ideas: () =>
         Promise.resolve({ kind: "read", value: { ideas: [], more: false } }),
       lists: () =>
@@ -234,6 +236,7 @@ describe("a pull on Ideas on home waits on the lists (HERD2)", () => {
     let land: () => void = () => undefined
     let first = true
     const home: IdeasHome = {
+      idea: () => Promise.resolve({ kind: "older" }),
       ideas: () =>
         Promise.resolve({ kind: "read", value: { ideas: [], more: false } }),
       lists: () => {
@@ -285,6 +288,7 @@ describe("a pull on Ideas on home says a failed read over unpaired (HERD2)", () 
     const storage = inMemoryStorage()
     let pulls = 0
     const home: IdeasHome = {
+      idea: () => Promise.resolve({ kind: "older" }),
       ideas: () => Promise.resolve({ kind: "unpaired" }),
       lists: () => {
         pulls += 1
@@ -322,6 +326,7 @@ describe("the lists as home last said them, for New idea (ST26 c)", () => {
     const storage = inMemoryStorage()
     const after = { topics: ["Studio"], keywords: ["phone"] }
     const home: IdeasHome = {
+      idea: () => Promise.resolve({ kind: "older" }),
       ideas: () =>
         Promise.resolve({ kind: "read", value: { ideas: [], more: false } }),
       lists: () =>
@@ -359,6 +364,7 @@ describe("the lists as home last said them, for New idea (ST26 c)", () => {
     const after = { topics: ["Studio"], keywords: ["phone"] }
     let land: (lists: HomeLists) => void = () => undefined
     const home: IdeasHome = {
+      idea: () => Promise.resolve({ kind: "older" }),
       ideas: () =>
         Promise.resolve({ kind: "read", value: { ideas: [], more: false } }),
       lists: () =>

@@ -23,6 +23,7 @@ import {
   isReflection,
   reflections,
   REFLECTIONS_KEY,
+  unreadReflections,
 } from "@/lib/session-reflection"
 import type { SoundShelf } from "@/lib/sound-let-go"
 import { letGoNoted } from "@/lib/sound-let-go"
@@ -139,6 +140,7 @@ export function reflectionVoice(
       marks: (id) => audio.marks(id),
     },
     changed: () => changed(),
+    unread: unreadReflections,
   })
   reflections.over((tell) => {
     changed = tell

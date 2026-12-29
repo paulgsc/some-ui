@@ -18,10 +18,10 @@
  * are taken in, joined with the phone's before they go (`joinKorean`, KPT1),
  * where a clear of the tally on the other phone takes this one's rows from
  * before it (C2844). Nothing else on the phone is let go but written
- * reflections (`letGoHeld`, LA23), what is noted around a session, asked of
- * home again as it goes (`letGoHeldSessionNotes`, SS3), Studio's answers home
- * gave back (`sendStudio`, SFL1), the asks home holds, with the scene notes
- * they named (`letGoHeldPrompts`, LA23), the hunches and removals it answered,
+ * reflections (`letGoHeld`, LA23), the asks for the next scene, with the scene
+ * notes they named (`letGoHeldPrompts`, LA23), and what is noted around a
+ * session (`letGoHeldSessionNotes`, SS3), each asked of home again as it goes
+ * (LOA1), Studio's answers home gave back (`sendStudio`, SFL1), the hunches and removals it answered,
  * and the sound of a note it holds (`holdNotes`, LG1): a session leaves on home's word only
  * by a tap, the clear in Settings (`./clear`) or the study list's "Let it go"
  * (`./study-let-go`), once home has read it back.
@@ -62,6 +62,7 @@ import type { CopyResult } from "@/lib/tenant/sessions-copy"
 import { SessionNotFoundError } from "@/lib/tenant/sessions-repository"
 import type { SessionRecord } from "@/lib/tenant/types"
 
+import { askedUnder } from "./ask-ahead"
 import { sendHunches } from "./hunches"
 import { sendKorean } from "./korean-record"
 import type { Answers } from "./leave-on-answer"
@@ -69,9 +70,9 @@ import { leaveOnAnswer } from "./leave-on-answer"
 import type { LogReport, TakenEvents } from "./leetype-log"
 import { emptyLogReport, sendLog } from "./leetype-log"
 import type { LensEntry } from "./lens-record"
-import { sendLens } from "./lens-record"
+import { lensKey, sendLens } from "./lens-record"
 import type { StudyNote } from "./notes"
-import { sendNotes } from "./notes"
+import { noteSent, sendNotes, studyNoteKey } from "./notes"
 import { sendPrompts } from "./prompts"
 import type { Written } from "./reflections"
 import { sendReflections } from "./reflections"
@@ -110,20 +111,21 @@ export type DrainPorts = {
   logGoing: () => Promise<ReadonlyArray<HomeSession>>
   /** What of Studio's record home lacks under `pairing` (`./going`). */
   studioGoing: () => Promise<StudioGoing>
-  /** The written reflections home lacks under `pairing` (`./going`). */
+  /** The written reflections home lacks under `pairing`, or is asked of again (`./going`). */
   reflectionsGoing: () => ReadonlyArray<Written>
   /**
-   * Lets go of the written reflections past the offline set that `sent`
-   * says home holds (`./going`'s `letGoHeldReflections`).
+   * Lets go of the written reflections past the offline set that home
+   * answered, in this run, it holds (`./going`'s `letGoHeldReflections`).
    */
-  letGoHeld: (sent: Sent) => void
-  /** The asks for the next scene home lacks under `pairing` (`./going`). */
+  letGoHeld: (answers: Answers) => void
+  /** The asks for the next scene still to leave this phone (`./going`). */
   promptsGoing: () => ReadonlyArray<PendingAsk>
   /**
-   * Lets go of the asks `sent` says home holds, and marks the scene notes
-   * they named as carried by them (`./going`'s `letGoHeldPrompts`).
+   * Lets go of the asks home answered, in this run, it holds, and marks the
+   * scene notes they named as carried by them (`./going`'s
+   * `letGoHeldPrompts`).
    */
-  letGoHeldPrompts: (sent: Sent) => void
+  letGoHeldPrompts: (answers: Answers) => void
   /**
    * What is noted around the sessions, `local` this phone's, that home lacks
    * under `pairing` or is asked of again, and which is on the phone
@@ -157,9 +159,16 @@ export type DrainPorts = {
   /** The rest of Korean's record home lacks as it is, and what is on the phone (`./going`). */
   koreanGoing: () => Promise<KeyedGoing<KoreanEntry>>
   /** Joins home's paces and tally rows with the phone's first (`./korean-record`); absent where this run needn't. */
-  joinKorean?: (send: HomeCall, report: LogReport, sent: Sent) => Promise<Sent>
+  joinKorean?: (
+    send: HomeCall,
+    report: LogReport,
+    sent: Sent,
+    stands: () => boolean
+  ) => Promise<Sent>
   /** The pairing this run goes under (the link's id for it). */
   pairing: string
+  /** Whether the phone is still under it: nothing leaves on its answers once it isn't. */
+  stands: () => boolean
   storage: KeyedStorage | null
   /** The sessions copy (`./sessions`'s `copyHome`); a seam for tests. */
   copy?: (
@@ -370,6 +379,103 @@ export async function drainHome(
     if (log.refused + log.other + log.differs > 0) short ??= "refused"
     return endedPart(log)
   }
+  /**
+   * `part` for what leaves this phone on home's word: none of `going` counts
+   * as home's from before it is sent, and `letGo` hears what home answered of
+   * each in this run, however it ended (LOA1).
+   */
+  const partOnAnswer = <T>({
+    going,
+    keyOf,
+    sender,
+    field,
+    onPhone,
+    letGo,
+  }: {
+    readonly going: ReadonlyArray<T>
+    /** The key `sent` knows one by, as `sender` tells it. */
+    readonly keyOf: (item: T) => string
+    readonly sender: LogSender<ReadonlyArray<T>>
+    readonly field: "reflections" | "prompts" | "sessionNotes"
+    readonly onPhone?: (key: string) => boolean
+    readonly letGo: (answers: Answers) => void
+  }): Promise<HomeExchanged | null> => {
+    const again = new Set(going.map(keyOf))
+    return leaveOnAnswer({
+      forget: () => {
+        if (!Object.keys(sent[field]).some((key) => again.has(key))) return
+        sent = rememberSent(
+          ports.storage,
+          sent,
+          {},
+          { [field]: (key: string) => !again.has(key) }
+        )
+      },
+      send: (heard) =>
+        part(
+          going,
+          (items, call, log, answered, taken) =>
+            sender(
+              items,
+              call,
+              log,
+              (key, said) => {
+                heard(key, said)
+                answered(key, said)
+              },
+              taken
+            ),
+          field,
+          onPhone === undefined ? {} : { [field]: onPhone }
+        ),
+      stands: ports.stands,
+      letGo,
+    })
+  }
+  /**
+   * `part` for a list whose records leave as room is made, between runs:
+   * what home lacks, then what may leave next asked of it again (AHD1). One
+   * home answers it doesn't hold as sent no longer counts as its, from then:
+   * one may leave before the next is answered. One it gave no answer for
+   * stays as it was, for the next run to ask.
+   */
+  const partAskingAhead = async <T>(
+    { going, ahead = [], onPhone }: KeyedGoing<T>,
+    keyOf: (item: T) => string,
+    sender: LogSender<ReadonlyArray<T>>,
+    field: "notes" | "lens"
+  ): Promise<HomeExchanged | null> => {
+    const asked = askedUnder(ports.pairing)
+    let last = { isLacking: false }
+    const telling: LogSender<ReadonlyArray<T>> = async (
+      items,
+      call,
+      log,
+      held,
+      taken
+    ) => {
+      const tell = (key: string, digest: string): void => {
+        asked.add(key)
+        held(key, digest)
+      }
+      await sender(items, call, log, tell, taken)
+      last = { isLacking: log.refused + log.differs > 0 }
+    }
+    const ended = await part(going, telling, field, { [field]: onPhone })
+    if (ended !== null) return ended
+    for (const item of ahead) {
+      const oneEnded = await part([item], telling, field)
+      if (oneEnded !== null) return oneEnded
+      if (last.isLacking)
+        sent = rememberSent(
+          ports.storage,
+          sent,
+          {},
+          { [field]: (key: string) => key !== keyOf(item) }
+        )
+    }
+    return null
+  }
   const logEnded = await part(await ports.logGoing(), sendLog, "leetype")
   if (logEnded !== null) return logEnded
   const studioEnded = await part(
@@ -378,57 +484,43 @@ export async function drainHome(
     "studio"
   )
   if (studioEnded !== null) return studioEnded
-  try {
-    const reflectionsEnded = await part(
-      ports.reflectionsGoing(),
-      sendReflections,
-      "reflections"
-    )
-    if (reflectionsEnded !== null) return reflectionsEnded
-    const promptsEnded = await part(
-      ports.promptsGoing(),
-      sendPrompts,
-      "prompts"
-    )
-    if (promptsEnded !== null) return promptsEnded
-  } finally {
-    // What home holds, as this run has heard it, however the run ended:
-    // done, stopped, or thrown partway.
-    ports.letGoHeld(sent)
-    ports.letGoHeldPrompts(sent)
-  }
+  const reflectionsEnded = await partOnAnswer({
+    going: ports.reflectionsGoing(),
+    keyOf: ({ id }) => id,
+    sender: sendReflections,
+    field: "reflections",
+    letGo: ports.letGoHeld,
+  })
+  if (reflectionsEnded !== null) return reflectionsEnded
+  const promptsEnded = await partOnAnswer({
+    going: ports.promptsGoing(),
+    keyOf: ({ stamp }) => stamp,
+    sender: sendPrompts,
+    field: "prompts",
+    letGo: ports.letGoHeldPrompts,
+  })
+  if (promptsEnded !== null) return promptsEnded
   const around = ports.sessionNotesGoing(local)
-  const again = new Set(around.going.map(sessionNoteKey))
-  const aroundEnded = await leaveOnAnswer({
-    forget: () => {
-      if (!Object.keys(sent.sessionNotes).some((key) => again.has(key))) return
-      sent = rememberSent(
-        ports.storage,
-        sent,
-        {},
-        { sessionNotes: (key) => !again.has(key) }
-      )
-    },
-    send: (heard) =>
-      part(
-        around.going,
-        (going, call, log, answered) =>
-          sendSessionNotes(going, call, log, (key, said) => {
-            heard(key, said)
-            answered(key, said)
-          }),
-        "sessionNotes",
-        { sessionNotes: around.onPhone }
-      ),
+  const aroundEnded = await partOnAnswer({
+    going: around.going,
+    keyOf: sessionNoteKey,
+    sender: sendSessionNotes,
+    field: "sessionNotes",
+    onPhone: around.onPhone,
     letGo: (answers) => ports.letGoHeldSessionNotes(answers, local),
   })
   if (aroundEnded !== null) return aroundEnded
   const notes = await ports.notesGoing()
   let notesEnded: HomeExchanged | null
   try {
-    notesEnded = await part(notes.going, sendNotes, "notes", {
-      notes: notes.onPhone,
-    })
+    // One, so home's records are read once at most (SNH1).
+    const as = noteSent()
+    notesEnded = await partAskingAhead(
+      notes,
+      studyNoteKey,
+      (items, call, log, held) => sendNotes(items, call, log, held, as),
+      "notes"
+    )
   } finally {
     // What home holds of the notes, as this run has heard it, however the
     // part ended (OS1).
@@ -436,13 +528,11 @@ export async function drainHome(
   }
   if (notesEnded !== null) return notesEnded
   const lens = await ports.lensGoing()
-  const lensEnded = await part(lens.going, sendLens, "lens", {
-    lens: lens.onPhone,
-  })
+  const lensEnded = await partAskingAhead(lens, lensKey, sendLens, "lens")
   if (lensEnded !== null) return lensEnded
   if (ports.joinKorean !== undefined) {
     const joined = emptyLogReport()
-    sent = await ports.joinKorean(send, joined, sent)
+    sent = await ports.joinKorean(send, joined, sent, ports.stands)
     if (joined.refused > 0) short ??= "refused"
     const joinEnded = endedPart(joined)
     if (joinEnded !== null) return joinEnded
@@ -453,7 +543,7 @@ export async function drainHome(
   })
   if (koreanEnded !== null) return koreanEnded
   const hunches = await sendHunches(ports.hunchesGoing(), send)
-  ports.hunchesAnswered(hunches.answered, hunches.refused)
+  if (ports.stands()) ports.hunchesAnswered(hunches.answered, hunches.refused)
   if (hunches.ended !== null) return hunches.ended
   if (hunches.refused.size > 0) short ??= "refused"
 
