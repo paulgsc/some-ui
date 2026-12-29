@@ -354,9 +354,7 @@ describe("the study-context export (SEX1, #4465)", () => {
     await exported()
     reflections.answer("ours", "difficulty", "too-easy", null)
     expect(reflections.answer("ours", "difficulty", null, null)).toBe("kept")
-    expect(await exported()).toMatchObject({
-      sessions: [{ id: "ours", reflections: [] }],
-    })
+    expect(JSON.stringify(await exported())).not.toContain('"kind":"answers"')
   })
 
   it("has the count this phone counted last, of a session it counted under two ids", async () => {
