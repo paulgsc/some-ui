@@ -1,0 +1,25 @@
+{
+  "id": "C3025",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/set.ts",
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/key.ts",
+    "some-ui:packages/ui/interview-week/src/index.ts"
+  ],
+  "chose": "The reach for Quickfire (#4469): cards with choices, a spoken reason, and the answer told at the week's end. Verdict: rung 3, build, and only the gap: one card schema, in @some-ui/interview-week, beside the questions drawn from recorded calls. Decision drills (#3181) were designed there and are the same family, so the schema has two cases, `knowledge` and `decision`, and there is no new workspace. What is ours, in one sentence: the owner's picks and voice stay on home, the phone never tells a knowledge card's answer, and each answer is proved and then taught in the week's essay in the owner's own voice. Rust Rounds' copy for a chatbot, its shuffle and its decay record, the voice kit, the pager and the essay pipeline are extended by the later stories. A decision drill, as the owner agreed on #3181, tells main's choice once the reason is said; how that choice reaches the phone, and the record of a drill's pick, which C693 lets be the owner's own, are left to #3181.",
+  "options": [
+    "a flashcard tool with add-ons (Anki with a multiple-choice and a recording add-on) or a self-hosted study app (Scholarsome); not taken: by their own descriptions the choices add-on marks the pick right or wrong when the card is turned, which the owner ruled out, and none of them mentions choices with a recorded reason or a week's essay. They were read about in search results, not tried",
+    "a new workspace for Quickfire; rejected: a second home for a family that has one",
+    "Rust Rounds' formats; rejected: Rust Rounds is one language's weekly exercise, and choices were taken out of it (TALK5, #2550)",
+    "one card schema in the interview week's package, with two cases (chosen)"
+  ],
+  "gray": "The owner asked for the cards and named no tool or place. Whether a study tool would do, and which package owns the family, were open.",
+  "undo": "Record a call that moves this one, and move src/lib/quickfire where the family should live. Sets already on home keep reading with set.ts.",
+  "refs": [
+    "#4469",
+    "#4470",
+    "#3181",
+    "#2550"
+  ]
+}

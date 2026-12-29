@@ -1,2 +1,22 @@
 export * from "@interview-week/lib/faults"
+export type {
+  Level,
+  QuickfireCard,
+  QuickfirePick,
+  QuickfireSet,
+  SetReading,
+  Subject,
+  Topic,
+} from "@interview-week/lib/quickfire/set"
+export {
+  LEVELS,
+  QUICKFIRE_SET_SCHEMA,
+  QuickfirePickSchema,
+  readSet,
+  reasonRef,
+  setIdOf,
+  SUBJECT_NAMES,
+  SUBJECTS,
+  TOPICS,
+} from "@interview-week/lib/quickfire/set"
 export * from "@interview-week/lib/week"
