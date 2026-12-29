@@ -94,6 +94,7 @@ import { phoneJobs } from "@/lib/jobs"
 import { leetypeTakesDesk } from "@/lib/leetype-takes"
 import { lensTakesDesk } from "@/lib/lens-takes"
 import { libraryTakesDesk } from "@/lib/library-takes"
+import { quickfireDesk } from "@/lib/quickfire"
 import { reflectionsLeaving } from "@/lib/reflection-voice"
 import { rustRoundsDesk, rustWeekDesk } from "@/lib/rust-rounds"
 import { letGoDeletedScene, phoneSceneVoice } from "@/lib/scene-voice"
@@ -127,6 +128,7 @@ const LEAVING = {
   interview: [interviewDesk],
   lens: [lensTakesDesk],
   hunch: [hunchTakesDesk],
+  quickfire: [quickfireDesk],
   day: [dayTakesDesk],
   leetype: [leetypeTakesDesk],
   reflection: [reflectionsLeaving],
@@ -169,6 +171,7 @@ const LETS_GO: Readonly<Record<VoiceOf, LetsGo>> = {
   interview: eachLetsGo("interview"),
   lens: eachLetsGo("lens"),
   hunch: eachLetsGo("hunch"),
+  quickfire: eachLetsGo("quickfire"),
   day: eachLetsGo("day"),
   leetype: eachLetsGo("leetype"),
   reflection: eachLetsGo("reflection"),
@@ -208,6 +211,7 @@ const DELETED_LETS_GO: Readonly<Record<VoiceOf, LetsGoDeleted>> = {
   interview: eachDeleted("interview"),
   lens: eachDeleted("lens"),
   hunch: eachDeleted("hunch"),
+  quickfire: eachDeleted("quickfire"),
   day: eachDeleted("day"),
   leetype: eachDeleted("leetype"),
   reflection: eachDeleted("reflection"),

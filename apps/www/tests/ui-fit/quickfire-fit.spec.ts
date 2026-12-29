@@ -33,6 +33,8 @@ test.describe("Quickfire fits the phone", () => {
       await expect(choice).toBeVisible()
       await expectFitsPhone(page, "a card, nothing picked")
 
+      // In view first: a click scrolls to what is below the fold, sideways.
+      await choice.scrollIntoViewIfNeeded()
       const before = await choice.boundingBox()
       await choice.click()
       await expect(page.getByText("Say why")).toBeVisible()

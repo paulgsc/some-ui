@@ -13,6 +13,7 @@ import { phoneJobs } from "@/lib/jobs"
 import { leetypeTakesDesk } from "@/lib/leetype-takes"
 import { lensTakesDesk } from "@/lib/lens-takes"
 import { libraryTakesDesk } from "@/lib/library-takes"
+import { quickfireDesk } from "@/lib/quickfire"
 import { rustRoundsDesk, rustWeekDesk } from "@/lib/rust-rounds"
 import { phoneSceneVoice } from "@/lib/scene-voice"
 import { reflections } from "@/lib/session-reflection"
@@ -54,6 +55,7 @@ export function watchVoiceNotes(): () => void {
         phoneGameBites().subscribe(copySoon),
         lensTakesDesk.phone().takes.subscribe(copySoon),
         hunchTakesDesk.phone().takes.subscribe(copySoon),
+        quickfireDesk.phone().takes.subscribe(copySoon),
         dayTakesDesk.phone().takes.subscribe(copySoon),
         leetypeTakesDesk.phone().takes.subscribe(copySoon),
         rustRoundsDesk.phone().takes.subscribe(copySoon),

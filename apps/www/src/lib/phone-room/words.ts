@@ -20,6 +20,7 @@ export const LEAVES: Readonly<Record<Of, string>> = {
   lens: ONCE_HOME_HAS,
   leetype: ONCE_HOME_HAS,
   hunch: ONCE_HOME_HAS,
+  quickfire: ONCE_HOME_HAS,
   day: ONCE_HOME_HAS,
   reflection: ONCE_HOME_HAS,
   interview: `${ONCE_HOME_HAS} When a week closes, home lets the sound go of a question's takes between its first and its latest. What it heard in them stays.`,

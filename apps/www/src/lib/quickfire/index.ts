@@ -21,7 +21,11 @@ const desk = patternDesk({
   limits: { max: QUICKFIRE_TAKES_MAX, maxMs: QUICKFIRE_TAKE_MAX_MS },
 })
 
+export type { Take as QuickfireTake } from "@/lib/takes-desk"
+
 export const sweepQuickfireTakes = desk.sweep
+/** The desk, for the copy home (`lib/home-link/voice-copy`). */
+export const quickfireDesk = desk
 
 export type QuickfireTakes = ReturnType<typeof patternPort>
 

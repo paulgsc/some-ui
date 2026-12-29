@@ -1,0 +1,23 @@
+{
+  "id": "C3030",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/quickfire",
+    "some-ui:apps/www/src/lib/quickfire",
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/copy.ts"
+  ],
+  "chose": "How a Quickfire card goes on the phone. Picking a choice only marks it picked; the line under it says the week's video tells the answer, and the pick can be changed while the week is open, each pick kept. Saying why is offered once something is picked, never required, up to a minute, one current take a card, with no Let go, since it is the owner's own words. Copy for a chatbot carries the question, its code, its choices and the pick, and asks the chatbot whether the pick is right, since that is the feedback the owner wants at once; it says the owner hasn't been told the answer. A set opens on its first card not picked yet, any part counts, and nothing on the screen counts what is left. The card on Practice Home shows only while the phone holds a set open now.",
+  "options": [
+    "lock a pick once made; rejected: a slip couldn't be put right, and the last pick stands anyway",
+    "ask why before the pick is kept; rejected: the owner said two steps, choose, then speak",
+    "a chat told to hold the answer back, as Rust Rounds' copy is; rejected: the owner asked for immediate feedback from the chatbot",
+    "change a pick freely, speak if wanted, and let the chatbot answer (chosen)"
+  ],
+  "gray": "The owner gave the two steps and the copy, and said the phone doesn't tell the answer. Whether a pick can change, whether speaking is required and how long it runs, and what the copy asks of a chatbot were open.",
+  "undo": "Change components/quickfire and lib/quickfire/budget.ts; the copy's words are in the interview week's quickfire/copy.ts. Picks and takes already kept stay.",
+  "refs": [
+    "#4469",
+    "#4471"
+  ]
+}

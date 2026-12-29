@@ -160,6 +160,13 @@ export const PHONE_LIMITS = {
     key: SEND_HOME,
     then: UNTIL_HOME,
   },
+  quickfireTakes: {
+    what: "Quickfire reasons",
+    standing: waiting,
+    atLimit: "refused",
+    key: SEND_HOME,
+    then: UNTIL_HOME,
+  },
   dayTakes: {
     what: "Days you said for Clock",
     standing: waiting,

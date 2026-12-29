@@ -47,7 +47,7 @@ export type Quickfire = {
 }
 
 /** The sets whose week holds `at`. */
-export const openSets = (
+const openSets = (
   sets: ReadonlyArray<QuickfireSet>,
   at: number
 ): ReadonlyArray<QuickfireSet> =>
