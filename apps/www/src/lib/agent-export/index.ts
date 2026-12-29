@@ -59,7 +59,8 @@ import type { Missing } from "@some-ui/voice-capture"
 import { gathered } from "@some-ui/voice-capture"
 
 import { readNotesForExport } from "@/lib/home-link/notes-for-export"
-import { nameSessionNotes } from "@/lib/home-link/session-notes"
+import type { NamedSession } from "@/lib/home-link/session-notes"
+import { homeIdsHere, nameSessionNotes } from "@/lib/home-link/session-notes"
 import { askAudio, homeHasNoSound } from "@/lib/home-link/voice-audio"
 import { foreignValue } from "@/lib/intent/foreign"
 import type { LeetypeTake, LeetypeTakeNote } from "@/lib/leetype-takes"
@@ -84,9 +85,9 @@ import {
 } from "@/lib/session-stop"
 import type { SharedFile, ShareWait } from "@/lib/share-files"
 import { atSheet, shareFiles } from "@/lib/share-files"
+import { atHomeAs } from "@/lib/study-sessions/at-home"
 import { ownStudySessions } from "@/lib/study-sessions/own"
 import type { SessionRecord } from "@/lib/tenant"
-import { homeIdsOf, readReceipt } from "@/lib/tenant/copy-receipt"
 
 import type { Note, OfSession } from "./of-session"
 import { ofSession } from "./of-session"
@@ -154,7 +155,7 @@ const ABOUT = [
 
 /** Said only where some are left out. */
 const SESSIONS_LACKING =
-  "`sessionsLacking` is how many finished sessions had left the phone for the learner's home server and are not in `sessions`, since that server didn't give them just then; one deleted there may be counted. What the phone still keeps about them is in `reflectionsWithoutSession`, `pathsWithoutSession` and `stops`."
+  "`sessionsLacking` is how many finished sessions had left the phone for the learner's home server and are not in `sessions`, since that server didn't give them just then, or the phone is no longer paired with it; one deleted there since may be counted. What the phone still keeps about them is in `reflectionsWithoutSession`, `pathsWithoutSession` and `stops`."
 
 function soundbiteFile(bite: Soundbite): string {
   return `soundbite-${bite.id}.${extensionOf(bite.mimeType)}`
@@ -483,14 +484,16 @@ function asListedOnce(
   })
 }
 
-/** What this phone knows of home's ids for its sessions, by its own notes and its copy receipt. */
-function namesHere(sessions: ReadonlyArray<SessionRecord>): Array<Note> {
-  const storage = localStorageOrNull()
-  const receipt = storage === null ? {} : readReceipt(storage)
+/**
+ * What this phone knows of home's ids for its sessions: by its own notes, its
+ * copy receipt, and, of one that left it for home, the id it left under.
+ */
+function namesHere(sessions: ReadonlyArray<NamedSession>): Array<Note> {
+  const homeIds = homeIdsHere(localStorageOrNull(), sessions)
   return [
     ...sessions.map(({ id }) => ({
       sessionId: id,
-      homeSessionIds: homeIdsOf(receipt, id),
+      homeSessionIds: homeIds(id),
     })),
     ...allStops(),
     ...allPathCounts(),
@@ -570,10 +573,15 @@ export async function shareAgentExport(
   const notes = await readNotesForExport()
   const { sessions, lacking } = await ownStudySessions()
   // First, so a set given just now is one with home's of its session (NRB1).
-  nameSessionNotes(localStorageOrNull(), sessions)
+  const named = sessions.map((session): NamedSession => ({
+    id: session.id,
+    createdAt: session.createdAt,
+    homeId: atHomeAs(session)?.homeId,
+  }))
+  nameSessionNotes(localStorageOrNull(), named)
   const of = ofSession(
     sessions.map(({ id }) => id),
-    namesHere(sessions)
+    namesHere(named)
   )
   const counts = countsOf(of, notes?.counts ?? [])
   // The record before the takes: a take kept in between is then exported

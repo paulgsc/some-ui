@@ -10,13 +10,17 @@ import { atHomeAs } from "./at-home"
 export async function studyAgain(
   session: SessionRecord,
   /** An older one read whole from home (`./older`). */
-  whole: (line: SessionRecord, homeId: string) => Promise<SessionRecord>
+  whole: (line: SessionRecord, homeId: string) => Promise<SessionRecord>,
+  /** Whether one of this phone's own left it for home since it was shown (`./leave`). */
+  hasLeft: (id: string) => Promise<boolean>
 ): Promise<SessionRecord> {
   // By what it was handed, not by what the list has now: that can have let it
   // go for room since, with its page still open.
   const home = atHomeAs(session)
-  if (home === null) return sessionsRepository.duplicate(session.id)
-  const from = home.isLine ? await whole(session, home.homeId) : session
+  if (home === null && !(await hasLeft(session.id)))
+    return sessionsRepository.duplicate(session.id)
+  const from =
+    home?.isLine === true ? await whole(session, home.homeId) : session
   return sessionsRepository.create({
     name: `${from.name} (copy)`,
     activities: from.activities,

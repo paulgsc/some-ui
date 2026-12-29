@@ -3,20 +3,18 @@ export type {
   CardEvent,
   CardRef,
   Edge,
-  Expect,
   Hunk,
   ReadCard,
   RefineCard,
   Round,
   RoundLog,
-  RustcRun,
   Session,
   TutorNotes,
   VariantCard,
 } from "./lib/formats"
+export type { RustcRun } from "@some-ui/program-proof"
 export {
   BLOOM_STEPS,
-  expectMatches,
   LOG_SCHEMA,
   NOTES_SCHEMA,
   programLines,
@@ -24,9 +22,9 @@ export {
   ROUND_SCHEMA,
   RoundLogSchema,
   RoundSchema,
-  RustcRunSchema,
   TutorNotesSchema,
 } from "./lib/formats"
+export { expectMatches, RustcRunSchema } from "@some-ui/program-proof"
 export type { Concept, Reference, Ticket, Week } from "./lib/formats/week"
 export {
   REFERENCES,

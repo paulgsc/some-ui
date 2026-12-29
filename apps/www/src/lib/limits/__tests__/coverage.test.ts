@@ -71,6 +71,8 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
     "How many sets of quick answers let go here the phone remembers by id, so home's copy doesn't bring them back (NRB1): never the record, which home keeps.",
   "apps/www/src/lib/study-sessions/let-go.ts#SESSIONS_LET_GO_KEPT":
     "How many finished study sessions let go here the phone remembers, by when each was made, so home's copy doesn't bring them back (C3004): never the record, which home keeps.",
+  "apps/www/src/lib/device-backend/sessions-left/index.ts#LEFT_KEPT":
+    "How many study sessions that left the phone for home it remembers by their ids (SOL1), never the record, which home keeps: past it one shows as another phone's.",
   [`${COPY_KEYS}#COPIES.roundPlayed`]:
     "Home's answer over every sitting of Rust Rounds' cards (HS8, #4277), never the record: past it the cards' menu says what this phone can't tell (WORDS.newNotKnown).",
   "apps/www/src/lib/clock/record.ts#WORD_MAX":

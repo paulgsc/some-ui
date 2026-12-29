@@ -29,7 +29,8 @@
  * answered; both frames, and both layouts a full card is drawn in.
  *
  * Proof: `__tests__/quiz.test.ts` draws every combination at the bounds with
- * the widest letter there is, with and without spaces.
+ * the widest letter there is, with and without spaces: a test for each count
+ * of choices, so each has VP1's minute on a slow CI runner.
  *
  * Tolerance: the stamp's own refusal (`drawStamp`), which the cut list's
  * sources decide, not the card.
