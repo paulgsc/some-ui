@@ -37,9 +37,9 @@ const flush = async (ms = 0): Promise<void> => {
   })
 }
 
-function open(): TestDesk {
+function open(limits = { max: 60, maxMs: 60_000 }): TestDesk {
   const mic = simulatedMicrophone({ now: Date.now })
-  const desk = testDesk(mic, microphoneOwner(), { max: 60, maxMs: 60_000 })
+  const desk = testDesk(mic, microphoneOwner(), limits)
   const store = quickfireStore(inMemoryStorage())
   store.hold(TYPESCRIPT)
   store.hold(REACT)
@@ -103,4 +103,26 @@ it("opens a set part-way through on its first card not picked", () => {
   fireEvent.click(screen.getByRole("button", { name: WORDS.back }))
   fireEvent.click(screen.getByRole("button", { name: /^TypeScript/ }))
   expect(screen.getByText(/checks an object/)).toBeTruthy()
+})
+
+it("says in words that it keeps no more reasons until home has some", async () => {
+  open({ max: 1, maxMs: 60_000 })
+  fireEvent.click(choice(/^A ?300/))
+  fireEvent.click(takeButton())
+  await flush(3_000)
+  fireEvent.click(takeButton())
+  await flush()
+  expect(screen.getByText(WORDS.noRoom.untilHome)).toBeTruthy()
+})
+
+it("says a copy landed once, and not again on coming back to its card", async () => {
+  open()
+  fireEvent.click(choice(/^A ?300/))
+  fireEvent.click(screen.getByRole("button", { name: WORDS.copy }))
+  await flush()
+  expect(screen.getByText(WORDS.copied)).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: /next/i }))
+  fireEvent.click(screen.getByRole("button", { name: /previous/i }))
+  expect(screen.getByText(/forEach respect/)).toBeTruthy()
+  expect(screen.queryByText(WORDS.copied)).toBeNull()
 })

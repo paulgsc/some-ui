@@ -4,6 +4,8 @@
  * card's ref (`reasonRef`, `<set>:<card>`). A reason has no Let go: it is the
  * owner's words, kept as said. Phone-only (`build.paths.ts`).
  */
+import { ONE_TAKE } from "@some-ui/voice-capture"
+
 import { copyText } from "@/lib/clipboard"
 import { patternDesk, patternPort } from "@/lib/takes-desk"
 import { browserLocalStorage } from "@/lib/tenant/storage"
@@ -19,6 +21,8 @@ const desk = patternDesk({
   from: null,
   dbName: "some-ui.quickfire-takes",
   limits: { max: QUICKFIRE_TAKES_MAX, maxMs: QUICKFIRE_TAKE_MAX_MS },
+  // No Let go: the take is the owner's words, and home keeps it as said.
+  shape: { takes: ONE_TAKE.takes, play: ONE_TAKE.play, letGo: "none" },
 })
 
 export type { Take as QuickfireTake } from "@/lib/takes-desk"

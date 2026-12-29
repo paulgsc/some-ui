@@ -5,7 +5,8 @@
  *
  * **The phone never says whether a pick was right.** Nothing here could: a set
  * holds no answer, and a pick is kept as made, said back only as the letter
- * picked. Picking another choice adds a pick, and the last one stands.
+ * picked. Picking another choice adds a pick, and the last one stands. A pick
+ * is taken only while its set's week runs, by the clock as it is made.
  */
 import type { CopySignal, CopyState } from "@some-ui/core-utils"
 import {
@@ -42,17 +43,23 @@ export type Quickfire = {
   readonly subscribe: (listener: () => void) => () => void
   readonly pick: (set: string, card: string, choice: string) => void
   readonly copy: (set: string, card: string) => void
-  /** Reads again what this phone holds, as when a set came from home. */
+  /** Lets go of the last copy: read, or its card left. One under way lands as stale. */
+  readonly closeCopy: () => void
+  /** Reads again what this phone holds and which weeks run: a set that came, a week that ended. */
   readonly refresh: () => void
 }
 
-/** The sets whose week holds `at`. */
+/**
+ * The sets whose week holds `at`. A drill on recorded decisions isn't offered
+ * here: how it is picked and told is IW13's (#3181).
+ */
 const openSets = (
   sets: ReadonlyArray<QuickfireSet>,
   at: number
 ): ReadonlyArray<QuickfireSet> =>
   sets.filter(
-    ({ opens, due }) => Date.parse(opens) <= at && at <= Date.parse(due)
+    ({ topic, opens, due }) =>
+      topic !== "decisions" && Date.parse(opens) <= at && at <= Date.parse(due)
   )
 
 /** The letter picked on a card: the last one made; null for none. */
@@ -87,9 +94,15 @@ export function createQuickfire({
     id: string,
     card: string
   ): QuickfireSet["cards"][number] | undefined =>
-    snapshot.sets
+    openSets(store.sets(), now())
       .find((each) => each.id === id)
       ?.cards.find((each) => each.id === card)
+  /** `copy` let go, numbered on, so an answer still to come is stale. */
+  const noCopy = (): QuickfireSnapshot["copy"] => ({
+    kind: "idle",
+    seq: snapshot.copy.seq + 1,
+    what: null,
+  })
   const settle = (signal: CopySignal): void => {
     const copy = settleCopy(snapshot.copy, signal)
     if (copy !== snapshot.copy) set({ copy })
@@ -101,11 +114,25 @@ export function createQuickfire({
       const offered = cardOf(id, card)?.choices.some(
         (each) => each.id === choice
       )
-      if (offered !== true) return
-      if (pickedOf(snapshot.picks, id, card) === choice) return
+      if (offered !== true) {
+        // Its week may have ended since the page last looked.
+        set(held())
+        return
+      }
+      if (pickedOf(snapshot.picks, id, card) === choice) {
+        if (snapshot.notKept) set({ notKept: false })
+        return
+      }
       const at = new Date(now()).toISOString()
       const kept = store.pick({ set: id, card, choice, at })
-      set({ picks: store.picks(), notKept: !kept })
+      set({
+        picks: store.picks(),
+        notKept: !kept,
+        // What was copied names the pick before.
+        ...(kept && snapshot.copy.what === reasonRef(id, card)
+          ? { copy: noCopy() }
+          : {}),
+      })
     },
     copy: (id, card): void => {
       const asked = cardOf(id, card)
@@ -120,6 +147,7 @@ export function createQuickfire({
         settle
       )
     },
+    closeCopy: () => set({ copy: noCopy() }),
     refresh: () => set(held()),
   }
 }

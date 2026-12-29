@@ -18,11 +18,14 @@ import {
   DecisionPick,
   Notice,
   PagedDeck,
+  RefusalNotice,
   TakeItem,
+  toPage,
   useTakePattern,
 } from "@some-ui/shared"
 import { takeItemView } from "@some-ui/voice-capture"
 
+import { useMinuteClock } from "@/lib/clock"
 import type { QuickfireTakes } from "@/lib/quickfire"
 import type { Quickfire, QuickfireSnapshot } from "@/lib/quickfire/runtime"
 import { pickedOf } from "@/lib/quickfire/runtime"
@@ -56,8 +59,8 @@ const Reason = ({
       <TakeItem
         view={view}
         label={WORDS.sayWhy}
-        fullPage="phoneStorage"
-        full={kept.noRoom ?? undefined}
+        fullPage="sendHome"
+        full={kept.noRoom === null ? undefined : WORDS.noRoom[kept.noRoom]}
         onTap={() => pattern.tap(line, view.supersedes)}
         onPlay={pattern.play}
         onRedo={(id) => pattern.tap(line, id)}
@@ -70,17 +73,19 @@ const CopyForChat = ({
   line,
   copy,
   onCopy,
+  onClose,
 }: {
   line: string
   copy: QuickfireSnapshot["copy"]
   onCopy: () => void
+  onClose: () => void
 }): JSX.Element => (
   <div className="flex flex-col gap-2">
     <Button variant="outline" onClick={onCopy}>
       {WORDS.copy}
     </Button>
     {copy.what === line && copy.kind === "copied" && (
-      <Notice key={copy.seq} dismissible>
+      <Notice key={copy.seq} onDismiss={onClose}>
         {WORDS.copied}
       </Notice>
     )}
@@ -144,6 +149,7 @@ const Card = ({
             line={line}
             copy={snapshot.copy}
             onCopy={() => quickfire.copy(set, card.id)}
+            onClose={quickfire.closeCopy}
           />
         </>
       )}
@@ -181,14 +187,20 @@ const Deck = ({
         variant="ghost"
         className="self-start"
         disabled={held}
-        onClick={() => onOpen(null)}
+        onClick={() => {
+          quickfire.closeCopy()
+          onOpen(null)
+        }}
       >
         {WORDS.back}
       </Button>
       <PagedDeck
         page={page}
         pageCount={set.cards.length}
-        onPage={setPage}
+        onPage={(to) => {
+          quickfire.closeCopy()
+          setPage(to)
+        }}
         label={WORDS.cards}
         held={held}
       >
@@ -218,10 +230,15 @@ export const QuickfireScreen = ({
     quickfire.subscribe,
     quickfire.getSnapshot
   )
+  // A week ends, or a set comes, while the page stays open.
+  const minute = useMinuteClock().getTime()
+  useEffect(() => quickfire.refresh(), [quickfire, minute])
   const set = snapshot.sets.find(({ id }) => id === open)
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4">
-      {snapshot.notKept && <Notice tone="danger">{WORDS.notKept}</Notice>}
+      {snapshot.notKept && (
+        <RefusalNotice refusal={toPage(WORDS.notKept, "phoneStorage")} />
+      )}
       {set === undefined ? (
         <>
           <header className="flex flex-col gap-1">

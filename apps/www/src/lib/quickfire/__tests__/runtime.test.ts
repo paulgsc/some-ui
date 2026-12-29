@@ -55,6 +55,36 @@ describe("Quickfire's picks", () => {
   })
 })
 
+describe("Quickfire's week", () => {
+  it("takes no pick once it ends, though the page stayed open", () => {
+    let now = Date.parse("2027-01-18T07:58:00Z")
+    const store = quickfireStore(inMemoryStorage())
+    store.hold(TYPESCRIPT)
+    const quickfire = createQuickfire({
+      store,
+      write: () => Promise.resolve(),
+      now: () => now,
+    })
+    quickfire.pick(SET, "q1", "A")
+    now = Date.parse("2027-01-18T08:00:00Z")
+    quickfire.pick(SET, "q1", "B")
+    expect(store.picks().map(({ choice }) => choice)).toEqual(["A"])
+    expect(quickfire.getSnapshot().sets).toEqual([])
+  })
+
+  it("shows a set that came while the page is open, once it looks again", () => {
+    const { store, quickfire } = onAPhone()
+    const later = { ...REACT, id: "2027-w02-rust", topic: "rust" as const }
+    const cards = REACT.cards.map((card) => ({
+      ...card,
+      subject: "rust" as const,
+    }))
+    expect(store.hold({ ...later, cards })).toBe(true)
+    quickfire.refresh()
+    expect(quickfire.getSnapshot().sets.map(({ id }) => id)).toContain(later.id)
+  })
+})
+
 describe("Quickfire's sets", () => {
   it("offers only those open now", () => {
     expect(onAPhone().quickfire.getSnapshot().sets).toEqual([TYPESCRIPT, REACT])
@@ -88,6 +118,22 @@ describe("Quickfire's copy", () => {
     expect(quickfire.getSnapshot().copy).toMatchObject({
       kind: "copied",
       what: `${SET}:q2`,
+    })
+  })
+
+  it("lets go of a copy once its card's pick changes", async () => {
+    const { quickfire } = onAPhone({
+      write: () => Promise.reject(new Error("no")),
+    })
+    quickfire.pick(SET, "q2", "A")
+    quickfire.copy(SET, "q2")
+    // Under way or refused, it names the pick before.
+    quickfire.pick(SET, "q2", "B")
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(quickfire.getSnapshot().copy).toMatchObject({
+      kind: "idle",
+      what: null,
     })
   })
 

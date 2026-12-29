@@ -5,6 +5,7 @@
 import { pacificWeekday } from "@some-ui/core-utils"
 import type { Level, QuickfireSet, Topic } from "@some-ui/interview-week"
 import { SUBJECT_NAMES } from "@some-ui/interview-week"
+import type { NoRoom } from "@some-ui/voice-capture"
 
 const LEVELS: Record<Level, string> = {
   everyday: "Comes up most days",
@@ -33,5 +34,12 @@ export const QUICKFIRE_WORDS = {
   copied: "Copied. Paste it into any chatbot to hear what it thinks.",
   copyFailed: "This phone wouldn't copy it. Select it here instead",
   notKept:
-    "This phone couldn't keep your pick. Free some space and pick again.",
+    "This phone couldn't keep your pick. Make some room, then pick again.",
+  /** While this phone keeps no new reason. */
+  noRoom: {
+    untilHome:
+      "This phone holds as many reasons as it can until home has them. Get them home, then say this one.",
+    checking:
+      "This phone is checking which of your reasons home has. Try again in a moment.",
+  } satisfies Readonly<Record<NoRoom, string>>,
 } as const
