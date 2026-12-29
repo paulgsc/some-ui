@@ -21,15 +21,18 @@ const link = vi.hoisted(() => ({
   held: false,
   /** The link's clock, epoch ms. */
   now: 0,
+  /** The pairing the phone holds. */
+  pairing: "p",
 }))
 vi.mock("@/lib/home-link/index", () => ({
-  pairing: (): Pairing => ({ kind: "paired", id: "p" }),
+  pairing: (): Pairing => ({ kind: "paired", id: link.pairing }),
   LINK_CLOCK: { now: (): number => link.now },
 }))
 
 afterEach(() => {
   link.held = false
   link.now = 0
+  link.pairing = "p"
 })
 
 type Lane = Kept & { runs: number }
@@ -188,5 +191,23 @@ describe("a pull's ask of home", () => {
     link.now = CHECK_MS
     void refresher.checkAgain()
     expect(asked).toBe(2)
+  })
+
+  it("asks a lane just in step again once the phone is paired anew, and not after (HERD5)", async () => {
+    link.now = 7
+    const one = lane(synced)
+    const refresher = homeRefresher({
+      watched: () => new Set([one]),
+      doc: { visibilityState: "visible" },
+      free: () => Promise.resolve(),
+      lookAgain: () => undefined,
+    })
+    await refresher.checkAgain()
+    await refresher.checkAgain()
+    expect(one.runs).toBe(1)
+    link.pairing = "another"
+    await refresher.checkAgain()
+    await refresher.checkAgain()
+    expect(one.runs).toBe(2)
   })
 })

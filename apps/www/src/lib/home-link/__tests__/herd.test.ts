@@ -66,7 +66,8 @@
  * - _Tolerance:_ what home, or another phone, changed by itself in those
  *   `FRESH_MS` shows on the first pull after them (C3103); a refresher that
  *   doesn't say `stands` is asked by every pull; a wall clock that stands
- *   still keeps a read fresh for as long as it does; a lane's run already
+ *   still keeps a read fresh for as long as it does, and one set back for as much
+ *   longer; a lane's run already
  *   reading when a tap wrote to home answers for those `FRESH_MS`; the app
  *   or the network coming back still runs every lane (#4572).
  */
@@ -98,6 +99,7 @@ import type { CheckEnd } from "@/lib/pull-refresh/model"
 import { CHECK_MS, FRESH_MS } from "@/lib/pull-refresh/policy"
 import { readsOnScreen } from "@/lib/pull-refresh/reads"
 import { createRefreshers } from "@/lib/pull-refresh/refreshers"
+import { followWrites } from "@/lib/pull-refresh/written"
 
 const BASE = "https://home.example/api/v1"
 
@@ -305,6 +307,9 @@ function sixLanes(): Array<Watched> {
   ]
 }
 
+/** What one run of each of `sixLanes` reads. */
+const READS = 9 + 2 + 2 + 2 + 2 + 1
+
 /**
  * Lets every answer and continuation due now run: a macrotask turn runs only
  * once every microtask queued before it has (nothing here waits on a real
@@ -490,9 +495,6 @@ describe("a pull and everything beside it, against home's limiter (HERD1)", () =
 })
 
 describe("a moment that lands while a lane's run is under way joins it (HERD1)", () => {
-  /** Reads per lane, all six. */
-  const READS = 9 + 2 + 2 + 2 + 2 + 1
-
   for (const [move, act] of [
     [
       "the app coming back",
@@ -654,6 +656,7 @@ describe("pulls one after another, on a screen with reads of its own (HERD5)", (
     })
     let stands = false
     stops.push(
+      followWrites(client.getQueryCache(), refreshers),
       observer.subscribe(() => undefined),
       refreshers.register(
         homeRefresher({
@@ -709,18 +712,15 @@ describe("pulls one after another, on a screen with reads of its own (HERD5)", (
       },
       write: async (): Promise<void> => {
         void keep("POST", "/tap")
-        await quietFor(clock)
+        await pass(clock, 5_000)
       },
       asked: (path) =>
         sent.filter((each) => each.path === path).map(({ at }) => at),
     }
   }
 
-  /** Long enough for one tap's write on a slow phone. */
-  const quietFor = (clock: FakeClock): Promise<void> => pass(clock, 5_000)
-
   /** Every path one read of the screen asks home, once. */
-  const READ_ONCE = 9 + 2 + 2 + 2 + 2 + 1 + 2
+  const READ_ONCE = READS + 2
 
   for (const [phone, latencyMs] of [
     ["a fast phone", 0],
@@ -766,12 +766,6 @@ describe("pulls one after another, on a screen with reads of its own (HERD5)", (
     }
   }
 
-  it("ten pulls in a row on a fast phone cost one read", async () => {
-    const { home, pull } = await screenAtHome(0)
-    for (let n = 0; n < 10; n += 1) await pull()
-    expect(home.sent).toHaveLength(READ_ONCE)
-  })
-
   it("an edit on the phone runs its lane alone, and the next pull waits on that run", async () => {
     const { home, lanes, pull, asked } = await screenAtHome(0)
     await pull()
@@ -795,8 +789,9 @@ describe("pulls one after another, on a screen with reads of its own (HERD5)", (
     expect(asked(LANE)).toHaveLength(1)
   })
 
-  it("asks again what couldn't be read, says so each time, and leaves what was", async () => {
-    for (const path of [QUERY, SCREEN, LANE]) {
+  it.each([QUERY, SCREEN, LANE])(
+    "asks %s again when it couldn't be read, says so each time, and leaves what was read",
+    async (path) => {
       const { home, pull, asked } = await screenAtHome(0)
       home.failing.add(path)
       expect(await pull()).toMatchObject({ kind: "unread" })
@@ -809,10 +804,8 @@ describe("pulls one after another, on a screen with reads of its own (HERD5)", (
       for (const other of [QUERY, SCREEN, LANE, "/app-events/0"]) {
         if (other !== path) expect(asked(other)).toHaveLength(1)
       }
-      for (const stop of stops.splice(0)) stop()
-      vi.restoreAllMocks()
     }
-  })
+  )
 
   it("pulls let go of while their reads are out join them", async () => {
     const { home, pull, pullLetGo } = await screenAtHome(SLOW_MS)

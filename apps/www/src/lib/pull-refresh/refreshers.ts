@@ -8,6 +8,8 @@
  * waits through `callForeign` (F1).
  */
 
+import { createListeners } from "@some-ui/core-utils"
+
 import { CHECK_MS, justRead } from "./policy"
 
 /** One thing a screen shows that a pull reads again. */
@@ -55,8 +57,8 @@ export type Refreshers = {
   readonly checkAll: () => Promise<ReadonlyArray<string>>
   /** The phone wrote to home: nothing read before now answers a pull (HERD5). */
   readonly changed: () => void
-  /** Whether what was read at `at` still answers a pull: just read, and nothing `changed` since. */
-  readonly stillGood: (at: number) => boolean
+  /** Calls `listener` at each `changed`, until the returned stop. */
+  readonly onChanged: (listener: () => void) => () => void
   /** Runs every registered refresher's `before`, at once: a pull's first step. */
   readonly prepare: () => void
 }
@@ -66,8 +68,13 @@ type Entry = {
   /** The registrations that hold it; it is dropped once none does. */
   holds: number
   /** Its check still out, which a new ask waits on, and when it went out. */
-  out: { readonly answer: Promise<string | null>; readonly at: number } | null
-  /** When its last check read it; null once one couldn't, or `changed` came during it. */
+  out: {
+    readonly answer: Promise<string | null>
+    readonly at: number
+    /** `changed` came while it was out, so it may have read what was before. */
+    overlapped: boolean
+  } | null
+  /** When its last check read it; null once one couldn't, or `changed` came during or after it. */
   readAt: number | null
 }
 
@@ -77,9 +84,7 @@ export function createRefreshers(
   const entries = new Map<Refresher, Entry>()
   /** Wakes a check waiting on an entry that was just dropped. */
   const dropped = new Set<() => void>()
-  let changedAt = -Infinity
-  const stillGood = (at: number): boolean =>
-    at > changedAt && justRead(at, now())
+  const changes = createListeners()
   const live = (entry: Entry): boolean => entries.get(entry.refresher) === entry
 
   const register = (refresher: Refresher): (() => void) => {
@@ -128,15 +133,20 @@ export function createRefreshers(
       return entry.out.answer
     }
     const { readAt, refresher } = entry
-    if (readAt !== null && stillGood(readAt) && refresher.stands?.() === true) {
+    if (
+      readAt !== null &&
+      justRead(readAt, now()) &&
+      refresher.stands?.() === true
+    ) {
       return Promise.resolve(null)
     }
     const out = {
       at: now(),
+      overlapped: false,
       answer: answerOf(entry).then((unread) => {
         if (entry.out === out) {
           entry.out = null
-          entry.readAt = unread === null && changedAt < out.at ? now() : null
+          entry.readAt = unread === null && !out.overlapped ? now() : null
         }
         return unread
       }),
@@ -155,10 +165,20 @@ export function createRefreshers(
   }
 
   const changed = (): void => {
-    changedAt = now()
+    for (const entry of entries.values()) {
+      entry.readAt = null
+      if (entry.out !== null) entry.out.overlapped = true
+    }
+    changes.notify()
   }
 
-  return { register, checkAll, changed, stillGood, prepare }
+  return {
+    register,
+    checkAll,
+    changed,
+    onChanged: changes.add,
+    prepare,
+  }
 }
 
 /**

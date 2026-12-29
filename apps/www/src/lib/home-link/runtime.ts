@@ -639,7 +639,6 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     return null
   }
 
-  /** `write` to `path`, told to `onWrite` now and as it ends (HERD5). */
   const written = (
     path: string,
     write: Promise<HomeAnswer>

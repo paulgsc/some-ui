@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
 import { onAccountChange } from "@/lib/auth"
 import { isFileHostTimeout } from "@/lib/file-host-config/client"
+import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
+import { followWrites } from "@/lib/pull-refresh/written"
 
 /**
  * Whether what this client reads and writes is on the device: the Android app.
@@ -69,6 +71,9 @@ export const queryClient = createQueryClient()
 // so a session ending clears the cache. Signing in is a full page load
 // (`enterAccount`), so no in-flight mutation writes back after this clear.
 onAccountChange(() => queryClient.clear())
+
+// Never undone: the cache is the app's one, for as long as the page lives.
+followWrites(queryClient.getQueryCache(), screenRefreshers)
 
 export const QueryProvider = ({
   children,

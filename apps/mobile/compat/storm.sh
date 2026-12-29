@@ -205,6 +205,24 @@ pull_end() {
   echo none
 }
 
+# Waits until home has heard nothing for freshSeconds, at most 3 min: a run
+# still going would end just before the phase's pull and answer it.
+quiet_home() {
+  local fresh quiet
+  fresh=$(budget_of .freshSeconds)
+  for _ in $(seq 1 180); do
+    curl -sf "$control/all" > "$out/all-now.json" || true
+    quiet=$(node -e '
+const { requests } = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))
+const last = requests.reduce((at, r) => Math.max(at, r.at), 0)
+console.log(Math.floor((Date.now() - last) / 1000))
+' "$out/all-now.json" 2> /dev/null || echo 0)
+    [ "$quiet" -lt "$fresh" ] || return 0
+    sleep 1
+  done
+  return 1
+}
+
 # One phase: reset home's per-phase count, run its gestures, let it settle,
 # record what home heard and how the pulls ended. $1 name, then the command
 # that drives it. The budget is checked once, over the whole run, after the
@@ -214,7 +232,7 @@ phase() {
   shift
   # What was read just before is not read again by a pull (HERD5, FRESH_MS in
   # lib/pull-refresh/policy.ts), so each phase starts once nothing was.
-  sleep "$(budget_of .freshSeconds)"
+  quiet_home || fail "$name: home was still being asked 3 min on, so what a pull reads again can't be told"
   curl -sf -X POST "$control/reset" > /dev/null
   local before
   before=$(native_count "$PULL_CHECKED")
@@ -326,7 +344,7 @@ offline() {
   local cut
   cut=$(one_pull)
   local back pull_at
-  # As in background: the network coming back runs the lanes.
+  # As in background.
   pull_at=$(date +%s%3N)
   adb shell svc wifi enable || true
   adb shell svc data enable || true

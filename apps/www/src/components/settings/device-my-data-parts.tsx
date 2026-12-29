@@ -15,6 +15,7 @@ import type { MyDataState, Page } from "@/lib/my-data"
 import { phoneMyData } from "@/lib/my-data"
 import type { RecordingsView, widerView } from "@/lib/my-data/collection"
 import { viewName } from "@/lib/my-data/collection"
+import { readWhole } from "@/lib/my-data/model"
 import { MY_DATA } from "@/lib/my-data/words"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 import { RecordingsRoute } from "./device-recordings-link"
@@ -69,7 +70,7 @@ export function useMyData(page: Page, note?: string): MyDataState {
       checkAgain: data.checkAgain,
       stands: () => {
         const { home, list } = data.getSnapshot()
-        return home.kind === "read" && list === "idle"
+        return readWhole(home) && list === "idle"
       },
     })
     return (): void => {

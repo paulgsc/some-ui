@@ -297,4 +297,18 @@ describe("the refresh port", () => {
       expect(check).toHaveBeenCalledTimes(when === "before" ? 1 : 2)
     }
   })
+
+  it("asks once more after a write, however the clock was set back around it (HERD5)", async () => {
+    for (const when of ["before the write", "after the write"] as const) {
+      const { refreshers, clock, check } = counted()
+      await refreshers.checkAll()
+      if (when === "before the write") clock.now -= 5
+      refreshers.changed()
+      if (when === "after the write") clock.now -= 600
+      clock.now += 6
+      await refreshers.checkAll()
+      await refreshers.checkAll()
+      expect(check, when).toHaveBeenCalledTimes(2)
+    }
+  })
 })

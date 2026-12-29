@@ -8,11 +8,12 @@
 import { isRecord } from "@some-ui/core-utils"
 
 import type { CheckEnd } from "./model"
-import { CHECK_MS } from "./policy"
+import { CHECK_MS, justRead } from "./policy"
 import type { Refreshers } from "./refreshers"
 import { screenRefreshers } from "./refreshers"
 import type { PullPorts } from "./runtime"
 import { PULL_WORDS } from "./words"
+import { writtenSince } from "./written"
 
 /**
  * The query cache's calls a pull makes: read again every query a mounted
@@ -39,6 +40,7 @@ type PulledQuery = {
   readonly options: { readonly networkMode?: string | undefined }
   readonly state: {
     readonly data: unknown
+    readonly dataUpdateCount: number
     readonly dataUpdatedAt: number
     readonly fetchStatus: string
     readonly isInvalidated: boolean
@@ -66,16 +68,18 @@ const gaveNoAnswer = (data: unknown): boolean =>
  * Only one read over the network: the phone's own records (`always`) cost
  * home nothing, and may change with nothing told here.
  */
-const justAnswered = (
-  { options, state }: PulledQuery,
-  stillGood: Refreshers["stillGood"]
-): boolean =>
-  options.networkMode === "online" &&
-  state.status === "success" &&
-  state.fetchStatus !== "paused" &&
-  !state.isInvalidated &&
-  !gaveNoAnswer(state.data) &&
-  stillGood(state.dataUpdatedAt)
+const justAnswered = (query: PulledQuery): boolean => {
+  const { options, state } = query
+  return (
+    options.networkMode === "online" &&
+    !writtenSince(query) &&
+    state.status === "success" &&
+    state.fetchStatus !== "paused" &&
+    !state.isInvalidated &&
+    !gaveNoAnswer(state.data) &&
+    justRead(state.dataUpdatedAt, Date.now())
+  )
+}
 
 /** Whether the phone has a connection, as the cache sees it (`onlineManager`). */
 export type PullNetwork = { readonly isOnline: () => boolean }
@@ -129,7 +133,7 @@ export function readsOnScreen(
       queryClient.refetchQueries(
         {
           type: "active",
-          predicate: (query) => !justAnswered(query, refreshers.stillGood),
+          predicate: (query) => !justAnswered(query),
         },
         { cancelRefetch }
       ),

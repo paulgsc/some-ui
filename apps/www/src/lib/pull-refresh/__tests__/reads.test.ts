@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import type { PullRouter } from "@/lib/pull-refresh/reads"
 import { readsOnScreen } from "@/lib/pull-refresh/reads"
 import { createRefreshers } from "@/lib/pull-refresh/refreshers"
+import { followWrites } from "@/lib/pull-refresh/written"
 
 type Navigated = { pathChanged: boolean }
 
@@ -248,6 +249,7 @@ describe("a pull's reads", () => {
         expect(client.getQueryState([name])?.fetchStatus).toBe("idle")
       )
       const refreshers = createRefreshers()
+      stops.push(followWrites(client.getQueryCache(), refreshers))
       after?.(refreshers)
       const { router } = fakeRouter()
       const { readAgain } = readsOnScreen(
@@ -260,5 +262,36 @@ describe("a pull's reads", () => {
       expect(read, name).toHaveBeenCalledTimes(reads)
       stop()
     }
+  })
+
+  it("asks again a query whose read was out as the phone wrote to home, though it landed after, and not a third time (HERD5)", async () => {
+    const refreshers = createRefreshers()
+    stops.push(followWrites(client.getQueryCache(), refreshers))
+    let land: (value: string) => void = () => undefined
+    const read = vi
+      .fn(() => Promise.resolve("after the write"))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            land = resolve
+          })
+      )
+    const observer = new QueryObserver(client, {
+      queryKey: ["overlapped"],
+      queryFn: read,
+      networkMode: "online",
+    })
+    stops.push(observer.subscribe(() => undefined))
+    refreshers.changed()
+    land("before the write")
+    await vi.waitFor(() =>
+      expect(client.getQueryData(["overlapped"])).toBe("before the write")
+    )
+    const { router } = fakeRouter()
+    const pull = readsOnScreen(client, router, onlineManager, refreshers)
+    await pull.readAgain()
+    expect(client.getQueryData(["overlapped"])).toBe("after the write")
+    await pull.readAgain()
+    expect(read).toHaveBeenCalledTimes(2)
   })
 })
