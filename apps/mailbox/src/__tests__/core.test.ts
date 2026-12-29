@@ -5792,6 +5792,7 @@ describe("a step settled from mail rides outcome (MB2, JOBMAIL-ACT)", () => {
       [{ outcomeId: "a b" }, "outcomeId must be"],
       [{ outcomeId: "mail-other" }, "id must be booking-"],
       [{ sent: "2026-12-30" }, "sent must be when"],
+      [{ sent: "2026-12-30T16:05:00.5Z" }, "sent must be when"],
       [{ note: "x" }, "note is not part of"],
     ] as const) {
       const response = await asRoutine(

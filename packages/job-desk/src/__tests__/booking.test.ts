@@ -1,5 +1,5 @@
 import type { JobBooking } from "@job-desk/booking"
-import { bookingId, parseJobBooking } from "@job-desk/booking"
+import { bookingId, parseJobBooking, standingBooking } from "@job-desk/booking"
 import {
   mailFileName,
   mailFindings,
@@ -62,9 +62,26 @@ describe("some-ui.job-booking/1, what mail says of an appointment (#4550)", () =
     expect(stands(CONFIRMED)).toEqual(on("2026-12-30"))
     expect(stands(CONFIRMED, MOVED)).toEqual(on("2026-12-31"))
     expect(stands(MOVED, CONFIRMED)).toEqual(on("2026-12-31"))
-    // To the second or finer: by the instant, never as text.
-    const later = { ...CONFIRMED, sent: "2026-12-30T16:05:00.5Z" }
-    expect(stands(later, MOVED)).toEqual(on("2026-12-30"))
+  })
+
+  it("settles a tie by the greater id, and puts a time it can't read under every other", () => {
+    const at = (id: string, sent: string): { id: string; sent: string } => ({
+      id,
+      sent,
+    })
+    const [early, late] = ["2026-12-30T09:00:00Z", "2026-12-30T10:00:00Z"]
+    const [a, b] = [at("b-18f0a", early), at("b-18f0b", early)]
+    const [x, y] = [at("b-18f0y", "soon"), at("b-18f0z", "")]
+    for (const [these, stands] of [
+      [[a, b], b],
+      [[at("b-18f0a", late), b], at("b-18f0a", late)],
+      [[x, a], a],
+      [[x, y], y],
+    ] as const) {
+      expect(standingBooking(these)).toEqual(stands)
+      expect(standingBooking([...these].reverse())).toEqual(stands)
+    }
+    expect(standingBooking([])).toBeNull()
   })
 
   it("takes a cancelled appointment off, until a later message sets it again", () => {
@@ -142,6 +159,8 @@ describe("some-ui.job-booking/1, what mail says of an appointment (#4550)", () =
       { says: "cancelled" },
       { appointment: undefined },
       { note: "x" },
+      // Whole seconds, so home and the phone compare the same instant.
+      { sent: "2026-12-30T16:05:00.5Z" },
     ]) {
       expect(parseMailEvent(JSON.stringify({ ...CONFIRMED, ...part })).ok).toBe(
         false

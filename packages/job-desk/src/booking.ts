@@ -49,8 +49,11 @@ const base = {
   id: EventIdSchema,
   /** The ask whose appointment it is. */
   outcomeId: EventIdSchema,
-  /** When the message was sent, UTC. */
-  sent: SentSchema,
+  /**
+   * When the message reached Gmail: its `internalDate`, cut to the second, in
+   * UTC. Never its `Date:` header, which a sender can set to anything.
+   */
+  sent: SentSchema.regex(/:\d{2}Z$/),
 }
 
 export const JobBookingSchema = z.discriminatedUnion("says", [
@@ -101,13 +104,30 @@ export function bookingFindings(
   return findings
 }
 
-/** The one of a step's bookings that stands: the newest by when it was sent, then by id. */
+/**
+ * The one of a step's bookings that stands, by the rule home and the phone
+ * share word for word:
+ *
+ * 1. The booking with the latest `sent` stands, compared as instants.
+ * 2. Of two with the same `sent`, the one with the greater `id` stands,
+ *    compared byte by byte.
+ * 3. One whose `sent` can't be read as an instant stands under every one
+ *    whose can; of two such, the one with the greater `id` stands.
+ */
 export function standingBooking<
   T extends { readonly id: string; readonly sent: string },
 >(bookings: ReadonlyArray<T>): T | null {
-  return bookings.reduce<T | null>((held, b) => {
-    if (held === null) return b
-    const later = Date.parse(b.sent) - Date.parse(held.sent)
-    return later > 0 || (later === 0 && b.id > held.id) ? b : held
-  }, null)
+  const at = ({ sent }: T): number => {
+    const instant = Date.parse(sent)
+    return Number.isNaN(instant) ? -Infinity : instant
+  }
+  return bookings.reduce<T | null>(
+    (held, b) =>
+      held === null ||
+      at(b) > at(held) ||
+      (at(b) === at(held) && b.id > held.id)
+        ? b
+        : held,
+    null
+  )
 }

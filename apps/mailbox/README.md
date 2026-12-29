@@ -746,7 +746,7 @@ role, and it is the owner's call, so it is not built.
 - **A booking read from mail** is `{"schema":"some-ui.job-booking/1","id","outcomeId","sent","says","appointment"?}`
   (`JobBookingSchema` in `@some-ui/job-desk`, mirrored in `src/outcome-shapes.ts`,
   paulgsc/some-ui#4550): `booking-`, the ask's id and the message's, which the name carries; the
-  ask's id; when the message was sent; and `booked` with its `appointment` (`at`, `mode`, `join`
+  ask's id; when Gmail received the message (its `internalDate`, to the second); and `booked` with its `appointment` (`at`, `mode`, `join`
   and `place`, each there and null when not known) or `cancelled` without one. One message, one
   file: the newest by `sent` stands. Of the email it holds the place's words and the joining link alone.
 - **A list of the takes Drive holds** is

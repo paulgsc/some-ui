@@ -9,7 +9,7 @@
     "some-ui:apps/mailbox/src/outcome-shapes.ts",
     "some-ui:apps/www/src/lib/jobs/briefs.ts"
   ],
-  "chose": "What mail says of an appointment is a file of its own per message, `some-ui.job-booking/1`: booked, with its time and zone, how we meet, the joining link and the place, or cancelled. The newest by when it was sent stands and every earlier one is kept, so a moved interview shows its new time, and one called off leaves Coming up and waits on nothing. A step mail showed done stays done. What I said on the phone still stands over it, and where the mail has another day or calls it off, that is there to say beside my answer (`bookingBeside`).",
+  "chose": "What mail says of an appointment is a file of its own per message, `some-ui.job-booking/1`: booked, with its time and zone, how we meet, the joining link and the place, or cancelled. The newest by when Gmail received it stands (of two in one second, the greater id) and every earlier one is kept, so a moved interview shows its new time, and one called off leaves Coming up and waits on nothing. A step mail showed done stays done. What I said on the phone still stands over it, and where the mail has another day or calls it off, that is there to say beside my answer (`bookingBeside`).",
   "options": [
     "one file per message, the newest standing (chosen)",
     "a numbered settlement of the step, which needs the pass to know the last number before it writes",

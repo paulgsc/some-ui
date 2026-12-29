@@ -411,9 +411,10 @@ export function bookingRefusal(
   if (
     typeof body.sent !== "string" ||
     !SENT.test(body.sent) ||
+    body.sent.includes(".") ||
     !isCalendarDay(body.sent.slice(0, 10))
   ) {
-    return "sent must be when the message was sent, in UTC"
+    return "sent must be when Gmail received the message, in UTC to the second"
   }
   const { says, appointment } = body
   if (says === "cancelled" && appointment === undefined) return null
