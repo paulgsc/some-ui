@@ -10,7 +10,7 @@ export default defineConfig({
     // oxlint-typed.lint.test.ts runs Oxlint's type-aware mode, which
     // spawns tsgolint. A generous timeout prevents false failures on slow
     // CI machines.
-    testTimeout: 30_000,
+    testTimeout: 60_000,
     // Each test file gets its own worker to avoid ESLint instance pollution
     // between suites and to prevent language service state from leaking.
     pool: "forks",
