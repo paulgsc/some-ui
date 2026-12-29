@@ -78,6 +78,14 @@ vi.mock("@/lib/home-link/sessions-read", () => ({
     return Promise.resolve({ kind: "unreachable" })
   },
 }))
+// None has left the phone (`lib/study-sessions/leave`).
+vi.mock("@/lib/study-sessions/left", () => ({
+  sessionsLeft: {
+    every: (): Promise<[]> => Promise.resolve([]),
+    has: (): Promise<boolean> => Promise.resolve(false),
+    heard: (): Promise<void> => Promise.resolve(),
+  },
+}))
 // The player's own screens, which this isn't about.
 const none = (): null => null
 vi.mock("@/components/player/completion-summary", () => ({
