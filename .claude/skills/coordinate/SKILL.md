@@ -98,14 +98,14 @@ every Residual Ledger `first_step` in those three parts, in that order (#2814, N
 
 ### Three rules for every job (2026-12-29, C3055)
 
-Claude proposed these after a trial: a small program written entirely by AI, scored by an
-outside service, with the owner only deciding and guiding by talking
+Claude proposed these after a trial: a small program whose code AI wrote, scored by an outside
+service, with the owner only deciding and guiding by talking
 (paulgsc/patient-risk-scoring). The owner: "Yeah, add those three rules to the coordinator's
 guide". Put them in every brief, and hold your own work to them.
 
 1. **Write the shortest version that could work first,** and say what evidence justifies more.
-   In the trial, a 28-line script gave the same answers as about 2,000 lines, and nobody had
-   checked that until the end. Evidence is as `CLAUDE.md` has it ("Build only what is ours, and
+   In the trial, a 28-line script gave the same answers as about 2,000 lines on the real data,
+   which had none of the hard cases, and nobody had checked that until the end. Evidence is as `CLAUDE.md` has it ("Build only what is ours, and
    only on evidence").
 2. **Try the real thing early,** wherever reading it is free and the owner has allowed it. In the
    trial, hundreds of made-up failures missed how the real service asks callers to wait; the first
