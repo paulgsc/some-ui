@@ -136,6 +136,7 @@ function keeping(
         at: OPENED_AT,
       })
     },
+    recordWhole: (): void => undefined,
     briefsFetched: (
       files: ReadonlyArray<HeldBrief>,
       after: string | null,
