@@ -311,6 +311,23 @@ it("clears nothing on what a home the phone signed out of answers, whichever ans
   }
 })
 
+it("clears nothing while home answers a row it takes with another one", async () => {
+  const storage = cleared()
+  onPut = (key): number | null => (key === "tally/~cut~s~3a~1" ? 200 : null)
+  const failed = vi.spyOn(console, "error").mockImplementation(() => undefined)
+  await expect(run(storage)).resolves.toMatchObject({ kind: "failed" })
+  expect(JSON.stringify(failed.mock.calls)).toContain(
+    "the clear made on the other phone waits"
+  )
+  failed.mockRestore()
+  expect(rowsOf(storage)).toEqual({ "s:1": ROW, "s:2": ROW })
+  expect(koreanJoinDue("p")).toBe(true)
+  onPut = null
+  await run(storage)
+  expect(rowsOf(storage)).toEqual({ "s:2": SINCE })
+  expect(entries.get("tally/~cut~s~3a~1")).toEqual(cutOf("s:1"))
+})
+
 it("clears all the same where home refuses a row for good, and reports it", async () => {
   const storage = cleared()
   onPut = (key): number | null => (key === "tally/~cut~s~3a~1" ? 422 : null)

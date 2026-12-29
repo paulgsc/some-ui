@@ -81,6 +81,10 @@ export const REASONS = [
 
 export type Reason = (typeof REASONS)[number][0]
 
+/** A reason in the words it is picked by. */
+export const reasonSaid = (reason: Reason): string =>
+  REASONS.find(([id]) => id === reason)?.[1] ?? ""
+
 const OUTCOMES = ["open", "resumed", "done", "lapsed"] as const
 
 export type Stop = SessionMatch & {
@@ -106,22 +110,24 @@ export type Stop = SessionMatch & {
 export const PICK_UP_MS = 30 * 60_000
 /** Back within this after leaving: a glance, not a stop. */
 export const GLANCE_MS = 60_000
+const isStop = (value: unknown): value is Stop => {
+  if (typeof value !== "object" || value === null) return false
+  const field = (key: keyof Stop): unknown => Reflect.get(value, key)
+  const reason = field("reason")
+  return (
+    typeof field("sessionId") === "string" &&
+    typeof field("stoppedAt") === "string" &&
+    typeof field("elapsedMs") === "number" &&
+    OUTCOMES.some((o) => o === field("outcome")) &&
+    (reason === null || REASONS.some(([id]) => id === reason))
+  )
+}
+
 const store = boundedList(
   "some-ui:session-stops",
   // Neither list drops anything by itself (SS3): `letGoNotes` alone does.
   Number.POSITIVE_INFINITY,
-  (value): value is Stop => {
-    if (typeof value !== "object" || value === null) return false
-    const field = (key: keyof Stop): unknown => Reflect.get(value, key)
-    const reason = field("reason")
-    return (
-      typeof field("sessionId") === "string" &&
-      typeof field("stoppedAt") === "string" &&
-      typeof field("elapsedMs") === "number" &&
-      OUTCOMES.some((o) => o === field("outcome")) &&
-      (reason === null || REASONS.some(([id]) => id === reason))
-    )
-  },
+  isStop,
   undefined,
   {
     // Two of a session's that say no time aren't one stop.
@@ -304,6 +310,72 @@ export function allStops(): Array<Stop> {
   return store.read()
 }
 
+/** The stops home keeps from every phone, as the home link hands them in. */
+type StopsAtHome = {
+  /** Home's, as last read: the same array until one moves. */
+  readonly held: () => ReadonlyArray<unknown>
+  readonly subscribe: (listener: () => void) => () => void
+  /** Asks home while a screen that shows a stop is open, until the returned stop. */
+  readonly watch: () => () => void
+}
+
+let atHome: StopsAtHome | null = null
+const handed = createListeners()
+
+/**
+ * Those of the other phones (NRB1, `lib/home-link/session-notes-copy`), for a
+ * screen that shows a stop (`./use-stops-from-home`): what sends, exports,
+ * picks up or closes a session reads this phone's own alone.
+ */
+export const stopsFromHome = {
+  /** The home link hands them in; the Android app alone. */
+  hand(port: StopsAtHome): void {
+    atHome = port
+    handed.notify()
+  },
+  held: (): ReadonlyArray<unknown> => atHome?.held() ?? NONE_HELD,
+  subscribe(listener: () => void): () => void {
+    let stop = atHome?.subscribe(listener)
+    const unlisten = handed.add(() => {
+      stop?.()
+      stop = atHome?.subscribe(listener)
+      listener()
+    })
+    return (): void => {
+      unlisten()
+      stop?.()
+    }
+  },
+  /** Asks home until the returned stop; from when they are handed in, if later. */
+  watch(): () => void {
+    let stop = atHome?.watch()
+    const unlisten = handed.add(() => {
+      stop?.()
+      stop = atHome?.watch()
+    })
+    return (): void => {
+      unlisten()
+      stop?.()
+    }
+  },
+}
+const NONE_HELD: ReadonlyArray<unknown> = []
+
+const lastFirst = (a: Stop, b: Stop): number =>
+  b.stoppedAt.localeCompare(a.stoppedAt)
+
+/** The stops another phone sent home of the session home or that phone names `sessionId`, the last first. */
+const allAtHome = (sessionId: string): ReadonlyArray<Stop> =>
+  stopsFromHome
+    .held()
+    .filter(isStop)
+    .filter(
+      (stop) =>
+        stop.sessionId === sessionId ||
+        stop.homeSessionIds?.includes(sessionId) === true
+    )
+    .sort(lastFirst)
+
 /** Whether this device kept `stop`: its own dialog says when it didn't. */
 export const isStopKept = (stop: Stop): boolean => store.read().some(same(stop))
 
@@ -352,21 +424,33 @@ export function msSinceStop(stop: Stop, now: Date): number {
 
 /**
  * Ended at its stop, not at its end: what the wrap and Home call cut short.
- * Measured against the plan at the stop, which includes any "+5 min".
+ * Measured against the plan at the stop, which includes any "+5 min". This
+ * phone's own that the session ended at, or else the other phone's (NRB1),
+ * whatever either stopped it at since.
  */
 export function cutShortStop(
   session: Pick<SessionRecord, "id" | "finalElapsedMs">
 ): Stop | null {
-  const stop = latestStop(session.id)
-  if (stop?.outcome !== "done" && stop?.outcome !== "lapsed") return null
-  if (finishedNaturally(stop.elapsedMs, stop.plannedMs)) return null
-  // `closedPatch` ends the session where it stopped. Ended elsewhere, it
-  // finished another time: set back and played again, or this was a replay's.
+  const own = store
+    .read()
+    .filter(({ sessionId }) => sessionId === session.id)
+    .sort(lastFirst)
+  const theirs = allAtHome(session.id)
   const { finalElapsedMs } = session
-  return finalElapsedMs === undefined ||
-    Math.abs(finalElapsedMs - stop.elapsedMs) < 1_000
-    ? stop
-    : null
+  const isEnd = (stop: Stop): boolean =>
+    (stop.outcome === "done" || stop.outcome === "lapsed") &&
+    !finishedNaturally(stop.elapsedMs, stop.plannedMs) &&
+    // `closedPatch` ends the session where it stopped. Ended elsewhere, it
+    // finished another time: set back and played again, or this was a replay's.
+    (finalElapsedMs === undefined ||
+      Math.abs(finalElapsedMs - stop.elapsedMs) < 1_000)
+  // This phone's own first, whatever the other's clock says of theirs.
+  if (finalElapsedMs !== undefined)
+    return own.find(isEnd) ?? theirs.find(isEnd) ?? null
+  // Nothing says where it ended: only the last stop of all can say it did.
+  // The same one, sent home and read back, is this phone's own.
+  const last = [...own, ...theirs].sort(lastFirst).at(0)
+  return last !== undefined && isEnd(last) ? last : null
 }
 
 /**

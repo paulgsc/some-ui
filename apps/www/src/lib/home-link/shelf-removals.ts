@@ -82,12 +82,28 @@ export const removalsWaiting = (storage: Store, pairing: string): number =>
   removalsUnder(storage, pairing).filter((r) => r.hashes.length > 0).length
 
 /**
+ * How many pairings' removals are kept, the last written to: this one's, and
+ * those of the few before it a run or a tap could still be ending under. An
+ * older one's can never be sent, waiting or not.
+ */
+export const PAIRINGS_KEPT = 3
+
+/**
  * Keeps `next` as the removal of its key; whether the phone kept that.
- * Another pairing's, which no run would send, go with it.
+ * Another pairing's stay as they are (`PAIRINGS_KEPT`): a run or a tap from
+ * before the phone paired anew can end after it, and must not take the new
+ * one's with it.
  */
 function put(storage: Store, next: Removal): boolean {
-  const rest = removalsUnder(storage, next.pairing).filter(
-    (r) => r.key !== next.key
+  const others = all(storage)
+  const pairings = new Set([
+    next.pairing,
+    ...others.map(({ pairing }) => pairing).reverse(),
+  ])
+  const stay = new Set([...pairings].slice(0, PAIRINGS_KEPT))
+  const rest = others.filter(
+    ({ pairing, key }) =>
+      stay.has(pairing) && (pairing !== next.pairing || key !== next.key)
   )
   const isEmpty = next.hashes.length === 0 && next.seen.length === 0
   const kept = writeKept(

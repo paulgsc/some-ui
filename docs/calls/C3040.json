@@ -1,0 +1,24 @@
+{
+  "id": "C3040",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "packages/ui/soundbites/src/lib/studio/machine.ts",
+    "packages/ui/soundbites/src/lib/studio/runtime.ts",
+    "packages/ui/soundbites/src/lib/studio/words.ts",
+    "packages/eslint/tests/microphone-exemptions.test.ts"
+  ],
+  "chose": "Studio's Record keeps the take it runs itself, and its six exemptions from the microphone's one owner stay, counted by file in a test's list with the three tests that put only the kit's shelf in memory. A new exemption anywhere, a lint disable that names no rule included, is a change to that list, and one that goes lowers it. With that, the guard (MIC7, #2377) is done; Record moves onto the kit's take if its screens are rewritten, not before.",
+  "options": [
+    "count the exemptions in a list that a new one has to change",
+    "rewrite Studio's machine onto the take kit (#2442)",
+    "leave the guard open until Studio's Record is rewritten or gone"
+  ],
+  "gray": "#2377 is done with no exemption left or with a list of them that only shrinks. #2442, the rewrite that would remove Studio's, was closed as not planned on 2026-11-08, since the Record screen was expected to go; the screen is still there and in use.",
+  "undo": "Reopen #2442, move the machine onto the take kit, and drop Studio's entries from the list.",
+  "refs": [
+    "#2377",
+    "#2442",
+    "#2449"
+  ]
+}

@@ -412,6 +412,11 @@ than the phone. Beside them, `phone-room` is What fills this phone with every
 kind kept in every place, and `kept-on-home` is the cards Settings › Home and
 the sharing mark's sheet give each record sent home.
 
+`status-board-fit.spec.ts` sweeps "How it's running" the same way, on the
+phone page's `status-board` fixture: the app's own board on an unpaired phone,
+each row that opens a page a card link (C647), a render home gave up on, and a
+failure whose line has no space to break at.
+
 ### 2i. `apps/www/tests/ui-fit/stays-put.spec.ts` (Playwright, a screen holds still while it is used)
 
 The other specs ask whether a screen fits at rest. This one asks whether it

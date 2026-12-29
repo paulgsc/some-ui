@@ -92,18 +92,32 @@ const fresh = (pairing: string | null): Joining => ({
 
 let joining = fresh(null)
 
-/** The kinds home's could not be read of since the app came to the front, each said once. */
-let unreadSaid = new Set<string>()
+/** What was said of home's record since the app came to the front, each once. */
+let said = new Set<string>()
 
 const sayUnread = (kind: string, answer: string): void => {
-  if (unreadSaid.has(kind)) return
-  unreadSaid.add(kind)
+  if (said.has(kind)) return
+  said.add(kind)
   reportFailure({
     port: "korean: home's record read back",
     error: {
       ...toIntentError(new Error(`${kind}: ${answer}`)),
       summary:
         "Home's record of what was read aloud couldn't be read, so what the other phone read isn't here yet.",
+    },
+  })
+}
+
+/** Home answered the row under `key`, which a clear is to take, with another one. */
+const sayAnother = (key: string): void => {
+  if (said.has(key)) return
+  said.add(key)
+  reportFailure({
+    port: "korean: a row a clear takes",
+    error: {
+      ...toIntentError(new Error(`${key}: home answered with another row`)),
+      summary:
+        "Home answered with another row than the one this phone sent, so the clear made on the other phone waits here, and so does what this phone counted since.",
     },
   })
 }
@@ -115,7 +129,7 @@ export const koreanJoinDue = (pairing: string): boolean =>
 /** The app went to the background: the other phone may be read on meanwhile. */
 export const koreanJoinAgain = (): void => {
   joining = fresh(null)
-  unreadSaid = new Set()
+  said = new Set()
 }
 
 /**
@@ -147,9 +161,10 @@ export async function koreanEntries(
  * Keeps on home each of this phone's tally rows that a clear among `bodies`,
  * made on the other phone, is about to take and home doesn't list (KPT1):
  * what a clear takes is always on home first. Whether the clear may be
- * applied: not while home hasn't answered for one (`report` says when that
- * ends the run), so it waits for the next run. One home refuses for good
- * holds nothing back: it is reported, and goes with the clear.
+ * applied: not while home hasn't answered that it holds one (`report` says
+ * when that ends the run), so it waits for the next run, and one home answers
+ * with another row says so. One home refuses for good holds nothing back: it
+ * is reported, and goes with the clear.
  */
 async function keepCut(
   bodies: ReadonlyArray<unknown>,
@@ -169,9 +184,13 @@ async function keepCut(
     for (const entry of going) {
       const one = emptyLogReport()
       await sendEach([entry], KOREAN_SENT, send, one, () => undefined)
-      if (one.forgotten || one.unreachable || one.other > 0) {
+      if (one.forgotten || one.unreachable || one.other + one.differs > 0) {
         report.forgotten = one.forgotten
         report.unreachable = one.unreachable
+        if (one.differs > 0) {
+          report.refused += 1
+          sayAnother(koreanKey(entry))
+        }
         return false
       }
       if (one.held === 0)

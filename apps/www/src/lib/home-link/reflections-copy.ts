@@ -51,6 +51,7 @@ import { homeCopy, isHeld } from "./home-copy"
 import { askReflections } from "./logs-read"
 import { phoneCopy } from "./phone-copy"
 import { mayHoldAnswers } from "./session-notes"
+import { answersAtHome } from "./session-notes-copy"
 import { whileOpen } from "./visibility"
 
 /** `GET /routine/reflections`, each as home gave it. */
@@ -90,12 +91,27 @@ const copy = reflectionsCopy({
   takes: (record) => !reflections.wasLetGo(record.id),
 })
 
-/** Hands the copy to the reflections' screens. */
+/** Hands the copy to the reflections' screens, with the one-tap answers beside it (`./session-notes-copy`). */
 export const wireReflectionsHome = (): void =>
   reflections.fromHome({
     held: copy.held,
-    subscribe: copy.subscribe,
-    watch: () => whileOpen(copy.refresh),
+    answers: answersAtHome.answers,
+    heldAnswers: answersAtHome.heldAnswers,
+    subscribe: (listener) => {
+      const stops = [
+        copy.subscribe(listener),
+        answersAtHome.subscribe(listener),
+      ]
+      return (): void => {
+        for (const stop of stops) stop()
+      }
+    },
+    watch: () => {
+      const stops = [whileOpen(copy.refresh), answersAtHome.watch()]
+      return (): void => {
+        for (const stop of stops) stop()
+      }
+    },
     sweep: copy.sweep,
     mayHoldAnswers,
   })

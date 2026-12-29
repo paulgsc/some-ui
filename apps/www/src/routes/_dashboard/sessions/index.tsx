@@ -25,6 +25,7 @@ import { failureOf, IntentButton, IntentFailure } from "@/lib/intent/render"
 import { matchQueryOutcome } from "@/lib/query-outcome"
 import { activityTags, badgeVariantFor, IN_PROGRESS } from "@/lib/study-list"
 import { STATUS_LABEL } from "@/lib/study-list/words"
+import type { StudySessions } from "@/lib/study-sessions"
 import { useStudySessions } from "@/lib/study-sessions"
 import type { SessionRecord, SessionStatus } from "@/lib/tenant"
 import {
@@ -311,10 +312,7 @@ const BulkActionBar = ({
   )
 }
 
-type ListProps = {
-  sessions: ReadonlyArray<SessionRecord>
-  /** The ids of those another phone finished (`lib/study-sessions`). */
-  fromHome: ReadonlySet<string>
+type ListProps = StudySessions & {
   refreshError?: { error: IntentError; retry: () => void }
 }
 
@@ -326,19 +324,9 @@ const validateSessionsSearch = (
 ): SessionsSearch => (search.show === "written" ? { show: "written" } : {})
 
 /** The phone's list under the filter a link names: a list of its own for each. */
-const PhoneSessions = ({
-  sessions,
-  fromHome,
-}: Pick<ListProps, "sessions" | "fromHome">): JSX.Element => {
+const PhoneSessions = (shown: StudySessions): JSX.Element => {
   const { show } = Route.useSearch()
-  return (
-    <PhoneStudyList
-      key={show ?? "all"}
-      sessions={sessions}
-      fromHome={fromHome}
-      initialFilter={show}
-    />
-  )
+  return <PhoneStudyList key={show ?? "all"} {...shown} initialFilter={show} />
 }
 
 /**
@@ -346,21 +334,21 @@ const PhoneSessions = ({
  * collection); the desktop's, with its multi-select and bulk status, is
  * below (CLAUDE.md, "The phone and the desktop web are separate surfaces").
  */
-const SessionsList = (props: ListProps): JSX.Element =>
+const SessionsList = ({ refreshError, ...shown }: ListProps): JSX.Element =>
   MOBILE_APP ? (
     <div className="space-y-4">
       {/* A cached list stays on screen through a failed refresh
             (query-outcome's header); this banner says so. */}
-      {props.refreshError && (
+      {refreshError && (
         <IntentFailure
-          error={props.refreshError.error}
-          onRetry={props.refreshError.retry}
+          error={refreshError.error}
+          onRetry={refreshError.retry}
         />
       )}
-      <PhoneSessions sessions={props.sessions} fromHome={props.fromHome} />
+      <PhoneSessions {...shown} />
     </div>
   ) : (
-    <DesktopSessionsList {...props} />
+    <DesktopSessionsList {...shown} refreshError={refreshError} />
   )
 
 const DesktopSessionsList = ({
