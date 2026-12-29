@@ -146,6 +146,23 @@ describe("the bundle machine, over a spec of its own", () => {
     }
   )
 
+  it.each(["full", "failed"] as const)(
+    "says nothing on the card of a take held to be tried again (%s), which the app's notice says (VC6)",
+    (ending) => {
+      const before = run([{ type: "entered", at: AT }, opened()]).state
+      const { state } = run(
+        [
+          { type: "ended", ended: ended({ ending: "failed", id: null }) },
+          { type: "ended", ended: ended({ ending, id: null, held: true }) },
+        ],
+        before
+      )
+      expect(MACHINE.cardView(state, "QM-1", false)).toEqual(
+        MACHINE.cardView(before, "QM-1", false)
+      )
+    }
+  )
+
   it("offers no typing when the spec offers none", () => {
     const failed = run([
       { type: "entered", at: AT },

@@ -2,7 +2,7 @@
  * A week of Rust Rounds on the phone (RR13, paulgsc/some-ui#2688): the brief
  * (its story, what it has to meet, the tickets and where each
  * stands), each ticket's card (its spec, its speak-to points, the program
- * and rustc's recorded result, and one take), swiped between, then every
+ * and what its program did, and one take), swiped between, then every
  * take looked over and sent home together; once sent, each ticket with its
  * take and the words home heard in it. Until the deadline the week stays
  * open after a send, to answer, say again and send again (RR22); after it,
@@ -20,8 +20,8 @@ import { useEffect, useId, useState, useSyncExternalStore } from "react"
 import { CommandsBubble } from "@rust-rounds/components/commands-bubble"
 import { FlowPages } from "@rust-rounds/components/rust-week/flow"
 import { FocusScreen } from "@rust-rounds/components/rust-week/focus"
+import { TicketProgram } from "@rust-rounds/components/rust-week/program"
 import { WeekThoughts } from "@rust-rounds/components/rust-week/thoughts"
-import { RunView } from "@rust-rounds/components/rustc-run"
 import {
   TrackedWeek,
   Tracker,
@@ -62,6 +62,7 @@ import { ticketLine } from "@rust-rounds/lib/week-play/take-of"
 import type { TicketStanding } from "@rust-rounds/lib/week-play/words"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
+import { runOf } from "@rust-rounds/lib/weeks"
 import { assertNever } from "@some-ui/core-utils"
 import {
   BundleCards,
@@ -70,7 +71,6 @@ import {
   Button,
   CardLink,
   CardLinkBody,
-  CodeCard,
   ConfirmSheet,
   Notice,
   Reading,
@@ -183,8 +183,8 @@ function standing(
 
 /** What the ticket's program did, as the brief says it in a word. */
 const shape = (held: HeldWeek, ticket: Ticket): string | null => {
-  const run = held.runs[ticket.id]
-  if (run === undefined) return null
+  const run = runOf(held, ticket)
+  if (run === null) return null
   return run.outcome === "compile-error" ? WORDS.doesntCompile : WORDS.compiles
 }
 
@@ -395,7 +395,7 @@ const TicketHead = ({
   )
 }
 
-/** What a ticket asks, and what rustc did with its program. */
+/** What a ticket asks, and what its program did. */
 const TicketBody = ({
   held,
   ticket,
@@ -407,69 +407,47 @@ const TicketBody = ({
   n: number
   /** Offers the work tracker: never once the week has closed. */
   tracked?: boolean
-}): JSX.Element => {
-  const run = held.runs[ticket.id] ?? null
-  const span =
-    run?.outcome === "compile-error" && run.span !== null
-      ? [run.span]
-      : undefined
-  return (
-    <>
-      <p className="text-muted-foreground text-xs font-semibold">
-        {WORDS.ticketOf(ticket.id, n, held.week.tickets.length)}
-      </p>
-      {tracked && <Tracker week={held.week} ticket={ticket} />}
-      <h2
-        data-region={`${ticket.id}:question`}
-        className="text-2xl font-extrabold text-balance"
-      >
-        {ticket.title}
-      </h2>
-      <p data-region={`${ticket.id}:question`}>{ticket.spec}</p>
+}): JSX.Element => (
+  <>
+    <p className="text-muted-foreground text-xs font-semibold">
+      {WORDS.ticketOf(ticket.id, n, held.week.tickets.length)}
+    </p>
+    {tracked && <Tracker week={held.week} ticket={ticket} />}
+    <h2
+      data-region={`${ticket.id}:question`}
+      className="text-2xl font-extrabold text-balance"
+    >
+      {ticket.title}
+    </h2>
+    <p data-region={`${ticket.id}:question`}>{ticket.spec}</p>
+    <section className="flex flex-col gap-1">
+      <h3 className="text-sm font-semibold">{WORDS.speakTo}</h3>
+      <ol className="list-decimal space-y-1 pl-5 text-sm">
+        {ticket.forks.map(({ question }, at) => (
+          <li
+            key={question}
+            data-region={`${ticket.id}:point:${String(at + 1)}`}
+          >
+            {question}
+          </li>
+        ))}
+      </ol>
+    </section>
+    <TicketProgram held={held} ticket={ticket} region={ticket.id} />
+    {ticket.figures.length > 0 && (
       <section className="flex flex-col gap-1">
-        <h3 className="text-sm font-semibold">{WORDS.speakTo}</h3>
-        <ol className="list-decimal space-y-1 pl-5 text-sm">
-          {ticket.forks.map(({ question }, at) => (
-            <li
-              key={question}
-              data-region={`${ticket.id}:point:${String(at + 1)}`}
-            >
-              {question}
-            </li>
+        <h3 className="text-muted-foreground text-xs font-semibold">
+          {WORDS.figures}
+        </h3>
+        <ul className="list-disc space-y-1 pl-5 text-sm">
+          {ticket.figures.map((figure) => (
+            <li key={figure.id}>{figure.text}</li>
           ))}
-        </ol>
+        </ul>
       </section>
-      <div data-region={`${ticket.id}:program`} className="min-w-0">
-        <CodeCard
-          code={ticket.program}
-          label={ticket.id}
-          spans={span}
-          appearance="code"
-        />
-      </div>
-      <RunView
-        run={run}
-        program={ticket.program}
-        appearance="code"
-        none={held.ended.includes(ticket.id) ? WORDS.noRun : WORDS.noRunYet}
-        silent={WORDS.rustcSilent}
-        region={ticket.id}
-      />
-      {ticket.figures.length > 0 && (
-        <section className="flex flex-col gap-1">
-          <h3 className="text-muted-foreground text-xs font-semibold">
-            {WORDS.figures}
-          </h3>
-          <ul className="list-disc space-y-1 pl-5 text-sm">
-            {ticket.figures.map((figure) => (
-              <li key={figure.id}>{figure.text}</li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
-  )
-}
+    )}
+  </>
+)
 
 export type TicketScreenProps = {
   held: HeldWeek
@@ -478,7 +456,7 @@ export type TicketScreenProps = {
 
 /**
  * One ticket's card as the phone draws it, with nothing to tap: what it
- * asks and what rustc did, each part named (`data-region`) for an essay's
+ * asks and what its program did, each part named (`data-region`) for an essay's
  * capture (RR31, #3288).
  */
 export const TicketScreen = ({

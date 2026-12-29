@@ -4,7 +4,8 @@
  * screen, and its printout folded beneath; one from a home older than RR23
  * shows the printout alone, whole.
  */
-import { RunView } from "@rust-rounds/components/rustc-run"
+import { RunView } from "@rust-rounds/components/program-run"
+import { TYPESCRIPT_RUNS } from "@rust-rounds/lib/monday/sample/typescript"
 import { WORDS } from "@rust-rounds/lib/play/words"
 import {
   E0382,
@@ -45,7 +46,9 @@ describe("RunView, a compile error", () => {
     "puts on screen every message and labelled span of rustc's JSON for %s, in order",
     (_, run, program) => {
       render(<RunView run={run} program={program} none="" />)
-      const said = screen.getByRole("figure", { name: WORDS.rustcSaid })
+      const said = screen.getByRole("figure", {
+        name: WORDS.compilerSaid("rustc"),
+      })
       const text = said.textContent
       let from = 0
       for (const words of everythingSaid(run.diagnostics ?? [])) {
@@ -86,9 +89,9 @@ describe("RunView, a compile error", () => {
     )
     const details = container.querySelector("details")
     expect(details?.open).toBe(false)
-    expect(within(details!).getByText(WORDS.rustcPrinted).tagName).toBe(
-      "SUMMARY"
-    )
+    expect(
+      within(details!).getByText(WORDS.compilerPrinted("rustc")).tagName
+    ).toBe("SUMMARY")
     expect(details?.querySelector("pre")?.textContent).toBe(E0507.stderr)
   })
 
@@ -107,7 +110,9 @@ describe("RunView, a compile error", () => {
     const { container } = render(
       <RunView run={{ ...E0507, diagnostics: [] }} none="" />
     )
-    expect(screen.queryByRole("figure", { name: WORDS.rustcSaid })).toBeNull()
+    expect(
+      screen.queryByRole("figure", { name: WORDS.compilerSaid("rustc") })
+    ).toBeNull()
     expect(container.querySelector("pre")?.textContent).toBe(E0507.stderr)
   })
 
@@ -116,9 +121,50 @@ describe("RunView, a compile error", () => {
     const { container } = render(
       <RunView run={older} program={E0507_PROGRAM} none="" />
     )
-    expect(screen.queryByRole("figure", { name: WORDS.rustcSaid })).toBeNull()
+    expect(
+      screen.queryByRole("figure", { name: WORDS.compilerSaid("rustc") })
+    ).toBeNull()
     expect(container.querySelector("details")).toBeNull()
-    expect(screen.getByText(WORDS.rustcPrinted)).toBeVisible()
+    expect(screen.getByText(WORDS.compilerPrinted("rustc"))).toBeVisible()
     expect(container.querySelector("pre")?.textContent).toBe(older.stderr)
+  })
+})
+
+describe("RunView, a TypeScript program (RR41)", () => {
+  const refused = TYPESCRIPT_RUNS["TB-104/academy/1"] ?? null
+  if (refused?.outcome !== "compile-error" || !("language" in refused))
+    throw new Error("the sample's starter is refused by tsc")
+
+  it("lays an error out in tsc's words, and never names rustc", () => {
+    const [error] = refused.diagnostics
+    if (error === undefined) throw new Error("tsc gave no error")
+    const place = { message: "Declared here.", at: error.at! }
+    render(
+      <RunView
+        run={{ ...refused, diagnostics: [{ ...error, related: [place] }] }}
+        none=""
+      />
+    )
+    const said = screen.getByRole("figure", {
+      name: WORDS.compilerSaid("tsc"),
+    }).textContent
+    expect(said).toContain(`error TS2339: ${error.message}`)
+    expect(said).toContain("--> main.ts:5:41")
+    expect(said).toContain("Declared here.")
+    expect(screen.getByText("tsc 7.0.2")).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain("rustc")
+    const printed = screen.getByText(WORDS.compilerPrinted("tsc"))
+    expect(printed.closest("details")).not.toHaveAttribute("open")
+    expect(printed.closest("details")?.querySelector("pre")?.textContent).toBe(
+      refused.stderr
+    )
+  })
+
+  it("says what node did with one tsc took", () => {
+    const ran = TYPESCRIPT_RUNS["TB-104"] ?? null
+    render(<RunView run={ran} none="" silent="tsc had nothing to say." />)
+    expect(screen.getByText("tsc 7.0.2 · node 22.24.0")).toBeInTheDocument()
+    expect(screen.getByText("tsc had nothing to say.")).toBeInTheDocument()
+    expect(document.querySelector("pre")?.textContent).toBe("2\n1\n")
   })
 })

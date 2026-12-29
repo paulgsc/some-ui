@@ -22,6 +22,14 @@ import type { Opening } from "@rust-rounds/lib/formats/week"
 import { REAL_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
 
 /**
+ * The first week that opens on the third version (C3070), as the owner was
+ * told when they would record it. A date of its own: its words are the
+ * series', so they stay true of a week that turns out Rust alone, or if
+ * `TYPESCRIPT_FROM` moves later.
+ */
+const BOTH_LANGUAGES_FROM = "2027-w01"
+
+/**
  * The first version (#3269), of a week set in an invented company: the
  * weeks before `REAL_CODE_FROM` carry it, and their takes answer it.
  */
@@ -89,11 +97,11 @@ const OPENING_V1: Opening = {
 }
 
 /**
- * The standing set as it stands now: the second version (C2544, the owner
- * 2026-12-20, "yes to all"), of a week set in the owner's own code, carried
- * from `REAL_CODE_FROM`.
+ * The second version (C2544, the owner 2026-12-20, "yes to all"), of a week
+ * set in the owner's own code, in Rust alone: the weeks from
+ * `REAL_CODE_FROM` until `BOTH_LANGUAGES_FROM` carry it.
  */
-export const STANDING_OPENING: Opening = {
+const OPENING_V2: Opening = {
   version: 2,
   exchanges: [
     {
@@ -156,8 +164,77 @@ export const STANDING_OPENING: Opening = {
 }
 
 /**
- * The opening week `id` carries: the standing set from `REAL_CODE_FROM`,
- * the first version before it, so each week's words are true of it.
+ * The standing set as it stands now: the third version (C3070, the owner
+ * 2026-12-28, "yes, go with your reccs"), of a series in Rust and
+ * TypeScript, carried from `BOTH_LANGUAGES_FROM`.
  */
-export const openingOfWeek = (id: string): Opening =>
-  structuredClone(id >= REAL_CODE_FROM ? STANDING_OPENING : OPENING_V1)
+export const STANDING_OPENING: Opening = {
+  version: 3,
+  exchanges: [
+    {
+      ask: "What is Rust Rounds, in plain words?",
+      script: [
+        "paulgsc here.",
+        "Rust Rounds is a few small programs I work through every week, in Rust or TypeScript.",
+        "Each week starts from my own code, in the app and the server I build:",
+        "a promise it has to keep, like answering within a time limit,",
+        "and a few tickets that ask me to read it or change it.",
+        "I read each ticket on my phone, work a small version of it at my desk,",
+        "and then I say out loud what I would choose, and why.",
+        "Some tickets split: two reasonable ways to go,",
+        "and I pick one and say what it costs.",
+        "On Monday, Claude writes an essay from what I said",
+        "and sets it beside the references,",
+        "and this video is that essay.",
+        "The code is mine and it's real, and so is everything I say about it.",
+      ].join("\n"),
+    },
+    {
+      ask: "Why do it every week?",
+      script: [
+        "Because the decisions I make at work rarely come",
+        "with every trade-off spelled out.",
+        "I want practice at that part:",
+        "looking at a piece of code, seeing what it costs,",
+        "picking a direction, and saying why in plain words.",
+        "Doing it once teaches very little.",
+        "Doing it every week, on whatever I built that week,",
+        "turns it into a habit.",
+        "It also leaves a record.",
+        "Every week's takes are kept,",
+        "so months from now I can hear how I explained ownership",
+        "or error handling the first time,",
+        "and how I explain it then.",
+        "There is no last round.",
+        "Next week there will be new code, and I'll be back.",
+      ].join("\n"),
+    },
+    {
+      ask: "What should someone watching take from this?",
+      script: [
+        "Watch how a decision gets made, out loud, with the code on the screen.",
+        "You'll hear me reason through it,",
+        "sometimes slowly, sometimes wrong at first.",
+        "The essay sets what I said next to what the references say,",
+        "and shows which points my answer reached and which it didn't.",
+        "If you write code, you might take away an idea,",
+        "or a question to try for yourself.",
+        "If you don't, you can still follow the thinking:",
+        "what the program promises, what could break that promise,",
+        "and what I would change.",
+        "All of it is public:",
+        "the code, the essays, and this conversation,",
+        "which I record again whenever I want to say it better.",
+      ].join("\n"),
+    },
+  ],
+}
+
+/**
+ * The opening week `id` carries: the newest version whose first week has
+ * come, so each week's words are true of it.
+ */
+export function openingOfWeek(id: string): Opening {
+  if (id >= BOTH_LANGUAGES_FROM) return structuredClone(STANDING_OPENING)
+  return structuredClone(id >= REAL_CODE_FROM ? OPENING_V2 : OPENING_V1)
+}

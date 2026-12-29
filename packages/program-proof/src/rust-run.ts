@@ -66,7 +66,8 @@ export function recorded({ toolchain, compile, run }: Ran): RustcRun {
         }
       : stopped(compile.stopped ?? "exit")
   if (run.stopped !== null) return stopped(run.stopped)
-  if (isCut(run.stdout)) return stopped("output")
+  // Either stream past what is kept, as home says it.
+  if (isCut(run.stdout) || isCut(run.stderr)) return stopped("output")
   const { stdout } = run
   if (run.status === 0)
     return { outcome: "prints", toolchain, compileStderr, stdout }
@@ -76,7 +77,7 @@ export function recorded({ toolchain, compile, run }: Ran): RustcRun {
       toolchain,
       compileStderr,
       stdout,
-      stderr: kept(run.stderr),
+      stderr: run.stderr,
     }
   return stopped("exit")
 }

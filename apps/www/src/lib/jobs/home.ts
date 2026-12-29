@@ -68,6 +68,9 @@
  *    them to the mailbox for the morning run. A file names its voice notes
  *    by id and carries no audio; each note goes home by the voice lane
  *    (LA13), and the run reads what home heard in it (paulgsc/server#596).
+ *    A decisions file waits, a few seconds at most, for home's word on
+ *    whether it keeps the days the file says with its share
+ *    (`home-link/home-takes`, #4395).
  *    A `200` records the file shared and arrived; a `422` is a refusal,
  *    kept by what the file says, which isn't filed again until it says more
  *    or home changes (RFA1); a `409` is a name home holds another file
@@ -155,6 +158,8 @@ export type JobsRecordPort = {
    * false if the record couldn't keep them.
    */
   merged: (events: ReadonlyArray<JobEvent>, whole: boolean) => boolean
+  /** The log has all home holds, as of this exchange's read. */
+  recordWhole: () => void
   /**
    * Digests home holds, for the record to take in, and its runs' records
    * (none from a home that doesn't keep them).
@@ -174,8 +179,13 @@ export type JobsRecordPort = {
   ) => void
   /** The file of `kind` to file now, as the runtime builds it. */
   outgoing: (kind: ShareKind) => Outgoing
-  /** Home holds `file`: recorded shared and arrived. False if not kept. */
-  filed: (kind: ShareKind, file: OutgoingFile) => boolean
+  /** Whether home keeps the days a file said, with its share, once it says (#4395). */
+  takesUntouched: () => Promise<boolean>
+  /**
+   * Home holds `file`: recorded shared and arrived, its share saying its days
+   * where home takes them (`saysDays`). False if not kept.
+   */
+  filed: (kind: ShareKind, file: OutgoingFile, saysDays?: boolean) => boolean
   /** Home refused this file. */
   fileRefused: (file: OutgoingFile) => void
   /** Home holds another file under this name: another phone's (TP1). */
@@ -347,11 +357,14 @@ async function readRecord(
   const lacking = events.some((e) => !inLog.has(e.id))
   // A whole read is merged even when nothing is lacking, so the record
   // notes it read home's copy (`recordRead`) and lays the next after the log.
-  if (!lacking && !whole) return null
-  const kept = keeping.merged(events, whole)
-  if (lacking && !kept) {
-    return { kind: "failed", why: "this phone couldn't keep home's record" }
+  if (lacking || whole) {
+    const kept = keeping.merged(events, whole)
+    if (lacking && !kept) {
+      return { kind: "failed", why: "this phone couldn't keep home's record" }
+    }
   }
+  // Not while home holds one this build can't read: it may say more.
+  if (passed.length === 0) keeping.recordWhole()
   return null
 }
 
@@ -552,9 +565,19 @@ const fileOutgoing = (
     SHARE_KINDS,
     (kind) => kind,
     async (kind): Promise<ItemEnd> => {
-      const file = keeping.outgoing(kind)
-      if (!isFile(file)) return PASSED
-      if (isRefusedFile(keeping.state(), file)) return PASSED
+      const toFile = (): OutgoingFile | null => {
+        const made = keeping.outgoing(kind)
+        return isFile(made) && !isRefusedFile(keeping.state(), made)
+          ? made
+          : null
+      }
+      if (toFile() === null) return PASSED
+      // Known before the file goes: what its share says is settled for good
+      // as home takes it, and this may wait a moment for home's word. Made
+      // after, so it says what was decided meanwhile.
+      const saysDays = kind === "decisions" && (await keeping.takesUntouched())
+      const file = toFile()
+      if (file === null) return PASSED
       const answer = await send(
         "PUT",
         `/jobs/files/${encodeURIComponent(file.name)}`,
@@ -580,7 +603,7 @@ const fileOutgoing = (
         return PASSED
       }
       if (answer.status !== 200) return unexpectedOf("a file", answer.status)
-      keeping.filed(kind, file)
+      keeping.filed(kind, file, saysDays)
       return WENT
     }
   )

@@ -1,0 +1,21 @@
+{
+  "id": "C3049",
+  "made": "2026-12-29",
+  "by": "claude",
+  "moves": "C3048",
+  "paths": [
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/owed.ts"
+  ],
+  "chose": "When a week of Quickfire has more cards than the twelve its essay teaches, the order that picks them is: one of each language, then the cards picked wrong, then those with a reason said that home could hear, then those with no pick, then those picked right with no reason to play, ties in the order they were asked. C3048 put every card after the right ones with a reason in one group, in set order, so a big week could teach cards picked right and only name cards with no pick, whose facts a later week may ask again, as a trial run of the routine did before it landed (#4520). A reason said on a card with no pick counts as a reason too, since hearing the owner's own reasons is the point of the essay. Nothing says a card was left alone (C2553). The rest of C3048 stands: twenty minutes, twelve cards, the others named, and which takes are left out.",
+  "options": [
+    "wrong, a reason to play, no pick, then right (chosen)",
+    "wrong, no pick, then every right card; rejected: in a big week a reason the owner recorded could go unplayed so that a card with no pick is taught",
+    "keep C3048's order; rejected: it teaches a card the owner knew and only names one whose fact may be asked again"
+  ],
+  "gray": "The owner asked for an essay of the week's cards that teaches, in their own voice, and didn't say which come first when they don't all fit.",
+  "undo": "Record a call that moves this one, and change rankOf in owed.ts, its tests in __tests__/essay.test.ts, and the order as essay.ts's header and the package's README say it.",
+  "refs": [
+    "#4469",
+    "#4473"
+  ]
+}
