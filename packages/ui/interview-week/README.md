@@ -41,7 +41,8 @@ week's essay does. The routine writes a card whole, and `offer` (`key.ts`) split
   Its cards are numbered and its choices shuffled, and the schema refuses
   anything of the key. A spoken reason's ref is `<set>:<card>`.
 - **The key** (`key.ts`, `some-ui.quickfire-key/1`), which only the routine
-  reads while its week runs, and home archives after (C3031): the right choice, why each is right or wrong, the concept and the
+  reads while its week runs, and home archives
+  after, once #4472 lands (C3031): the right choice, why each is right or wrong, the concept and the
   proof. A proof is a run of the subject's own tools or its official docs'
   page and version (`PROOFS`); a decision's is its recorded call at a commit. The package exports nothing of it
   (`__tests__/apart.test.ts`, C3027).

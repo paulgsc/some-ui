@@ -343,8 +343,8 @@ role, and it is the owner's call, so it is not built.
   `brief` also takes `quickfire-set-YYYY-wNN-<topic>.json` (MB2, paulgsc/some-ui#4469), a
   week's Quickfire cards on one topic (`rust`, `typescript`, `react`, `nextjs` or `decisions`),
   named for its `id`, and `cards-essay-<key>.json`, a cards essay's cut
-  list (`some-ui.cut-list/2`) as home renders one, named for its key: a slug and its stamp's day,
-  at most 128 characters in all, which must be the body's `stamp.date`, with at least one of
+  list (`some-ui.cut-list/2`) as home renders one, named for its key: a slug and its
+  stamp's day, which must be the body's `stamp.date`, at most 128 characters in all, with at least one of
   `shots`. The one that tells a week's Quickfire answers will come this way, once
   [paulgsc/some-ui#4473](https://github.com/paulgsc/some-ui/issues/4473) lands, because it plays
   my own takes, which the public repository's `cards/` can't name.
@@ -537,9 +537,8 @@ role, and it is the owner's call, so it is not built.
   of what was said on it. The routine joins it with the set's key (`quickfire-key`) to write the
   week's essay. The Worker holds it to an `asOf` that is an instant or `null`, and a `sets` list
   whose every set has a `set` id no other in the list has, `closed` true, no key but `set`,
-  `opens`, `due`, `closed` and `cards`, and `cards` that each have `picks` and `takes` lists. It
-  carries no answer: the Worker takes no other key on a set, and the routine joins it with the
-  set's key itself.
+  `opens`, `due`, `closed` and `cards`, and `cards` that each have `picks` and `takes` lists. Home's
+  record carries no answer; the Worker holds a set's own keys here, not its cards'.
   The phones' note is
   `{"schema":"some-ui.routine-index/1","routine":"phones","home","phones":[{"phone","build"}],"recordings":{"<kind>":{"held","waiting","refused"}}}`
   (paulgsc/some-ui#4345): `home`, the commit home runs; `phones`, each phone paired with home, by
@@ -1433,10 +1432,11 @@ same value to home as `MAILBOX_ARCHIVE_TOKEN`.
 
 Deploy the Worker with Quickfire's kinds before home's half of them (paulgsc/some-ui#4472), and
 once that half runs, roll it forward, never back: an older Worker answers `404` to
-`quickfire-key`'s listings, which home's pass reads, and the pass stops there. The same holds once
+`quickfire-key`'s listings, which home's pass reads, and its asks and archiving stop there. The same holds once
 the first Quickfire set or cards essay is in `brief` (paulgsc/some-ui#4469): roll forward,
 never back to a Worker from before those kinds: it would still list the file but answer `404` to
-its read, and home's pass would stop there, before the folders after `brief`.
+its read, and home's reading of new files would stop there, before the folders after
+`brief`.
 
 The bell's Durable Object (`Bell`) is not a D1 migration: `wrangler deploy` creates its class
 itself, from `wrangler.jsonc`'s `migrations` (`v1`, `new_sqlite_classes`). Until home listens,

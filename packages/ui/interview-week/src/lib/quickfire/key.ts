@@ -4,7 +4,8 @@
  * card whole; `offer` splits it in two files: the set the phone gets
  * (`./set`), its cards numbered and its choices shuffled, and this key,
  * which only the routine reads while the week runs, and tells in the week's
- * essay after it closes; home archives it only then (C3031). Nothing the package exports may import this
+ * essay after it closes; home archives it only then, once #4472
+ * lands (C3031). Nothing the package exports may import this
  * module or the sample cards (`__tests__/apart.test.ts`), so no build of the
  * app holds a key.
  *
