@@ -7,15 +7,14 @@
  * the app comes back to the front, and kept, so the picks stand away from
  * home. One this phone sent joins it as it leaves (`./quickfire`).
  */
-import type { QuickfirePick } from "@some-ui/interview-week"
-import { QuickfirePickSchema } from "@some-ui/interview-week"
 import { z } from "zod"
 
 import { phoneQuickfireStore } from "@/lib/quickfire"
 import { readRecord } from "@/lib/quickfire/home"
 import type { PicksAtHome } from "@/lib/quickfire/runtime"
 import { openSets } from "@/lib/quickfire/runtime"
-import { pickId } from "@/lib/quickfire/store"
+import type { KeptPick } from "@/lib/quickfire/store"
+import { KeptPickSchema, pickId } from "@/lib/quickfire/store"
 
 import { COPIES } from "./copy-keys"
 import { askHeard } from "./heard"
@@ -34,16 +33,15 @@ const ANSWER = z.unknown().transform((body, ctx): ReadonlyArray<Held> => {
   return picks.map(heldPick)
 })
 
-const heldPick = (pick: QuickfirePick): Held => ({ ...pick, id: pickId(pick) })
+const heldPick = (pick: KeptPick): Held => ({ ...pick, id: pickId(pick) })
 
-const KeptSchema = QuickfirePickSchema.extend({ id: z.string() }).transform(
-  ({ id: _id, ...pick }): QuickfirePick => pick
+const KeptSchema = KeptPickSchema.extend({ id: z.string() }).transform(
+  ({ id: _id, ...pick }): KeptPick => pick
 )
 
 export type QuickfireCopy = PicksAtHome & {
   /** Takes in a pick home answered that it holds, as it leaves this phone. */
-  readonly adopt: (pick: QuickfirePick) => void
-  readonly refresh: () => Promise<void>
+  readonly adopt: (pick: KeptPick) => void
 }
 
 /** The copy over `ports`: what the app uses, and what a test hands in. */
@@ -73,10 +71,10 @@ export function quickfireCopy({
   })
   let last: {
     readonly of: ReadonlyArray<Held>
-    readonly picks: ReadonlyArray<QuickfirePick>
+    readonly picks: ReadonlyArray<KeptPick>
   } | null = null
   return {
-    held: (): ReadonlyArray<QuickfirePick> => {
+    held: (): ReadonlyArray<KeptPick> => {
       const of = copy.held()
       if (last?.of !== of)
         last = {
@@ -106,5 +104,8 @@ export const quickfireAtHome = quickfireCopy({
 /** What home heard in a reason; null while it has no words to give. Never rejects. */
 export async function hearReason(take: string): Promise<string | null> {
   const answer = await askHeard(take)
-  return answer.kind === "heard" ? answer.text : null
+  // A reason home heard as silence has no words either.
+  return answer.kind === "heard" && answer.text.trim() !== ""
+    ? answer.text
+    : null
 }

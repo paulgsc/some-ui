@@ -1,4 +1,6 @@
 /**
+ * @vitest-environment jsdom
+ *
  * Quickfire with a home (QF2, #4471): this week's sets come to a phone, and
  * its picks leave it once home holds them and only then. The family: how home
  * answers each ask (as asked, unchanged, refused, a set it lacks, busy, no
@@ -8,18 +10,21 @@
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
 import { inMemoryStorage } from "@some-ui/core-utils"
 import type { QuickfirePick } from "@some-ui/interview-week"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { z } from "zod"
 
+import { askHeard } from "@/lib/home-link/heard"
 import type { Pairing } from "@/lib/home-link/model"
-import { quickfireCopy } from "@/lib/home-link/quickfire-copy"
+import { hearReason, quickfireCopy } from "@/lib/home-link/quickfire-copy"
 import { exchangeSets, pickPath, sendPicks } from "@/lib/quickfire/home"
 import type { Quickfire } from "@/lib/quickfire/runtime"
-import { createQuickfire, pickedOf } from "@/lib/quickfire/runtime"
+import { createQuickfire, pickedAt, pickedOf } from "@/lib/quickfire/runtime"
 import type { QuickfireStore } from "@/lib/quickfire/store"
 import { pickId, quickfireStore } from "@/lib/quickfire/store"
 
 import { NOW, REACT, TYPESCRIPT } from "./fixture"
+
+vi.mock("@/lib/home-link/heard", () => ({ askHeard: vi.fn() }))
 
 const SET = TYPESCRIPT.id
 const P1: Pairing = { kind: "paired", id: "p1" }
@@ -139,7 +144,7 @@ function phoneOn(home: Home, stands = (): boolean => true): Phone {
       now = at
     },
     run: async (): Promise<unknown> => {
-      await exchangeSets(store, home.send, now)
+      await exchangeSets(store, home.send, now, "p1")
       quickfire.refresh()
       const ended = await sendPicks(
         {
@@ -147,7 +152,9 @@ function phoneOn(home: Home, stands = (): boolean => true): Phone {
           stands,
           refused,
           holds: copy.adopt,
-          refuse: (pick) => refused.add(pickId(pick)),
+          untaken: (pick, status) => {
+            if (status !== 404) refused.add(pickId(pick))
+          },
         },
         home.send
       )
@@ -266,6 +273,19 @@ describe("a pick", () => {
   })
 })
 
+describe("a reason's words", () => {
+  it.each([
+    ["It checks.", "It checks."],
+    ["", null],
+    [" \n", null],
+  ])("are what home heard, %j, and none for silence", async (text, words) => {
+    vi.mocked(askHeard).mockResolvedValueOnce({ kind: "heard", text })
+    expect(await hearReason("t1")).toBe(words)
+    vi.mocked(askHeard).mockResolvedValueOnce({ kind: "notYet" })
+    expect(await hearReason("t1")).toBeNull()
+  })
+})
+
 describe("two phones on one home", () => {
   it.each(["behind", "level", "ahead"] as const)(
     "show the pick made last, though the second's clock runs %s",
@@ -287,6 +307,41 @@ describe("two phones on one home", () => {
       expect(home.picks.map(({ choice }) => choice)).toEqual(["A", "C"])
     }
   )
+
+  it("match a reason to the pick it was said for, though the other's clock runs ahead", async () => {
+    const home = homeWith(TYPESCRIPT)
+    const [ahead, here] = [phoneOn(home), phoneOn(home)]
+    ahead.clock(NOW + 60_000)
+    await ahead.run()
+    await here.run()
+    ahead.quickfire.pick(SET, "q1", "A")
+    await ahead.run()
+    await here.read()
+    here.clock(NOW + 5000)
+    here.quickfire.pick(SET, "q1", "B")
+    const said = new Date(NOW + 15_000).toISOString()
+    const saidFor = (): string | null =>
+      pickedAt(here.quickfire.getSnapshot().picks, SET, "q1", said)
+    expect(saidFor()).toBe("B")
+    // Once it has left for home, and home's record was read, too.
+    await here.run()
+    await here.read()
+    expect(here.store.picks()).toEqual([])
+    expect(saidFor()).toBe("B")
+  })
+
+  it("show the other's picks on a set that comes while Quickfire is open", async () => {
+    const home = homeWith(TYPESCRIPT)
+    const [one, two] = [phoneOn(home), phoneOn(home)]
+    await one.run()
+    one.quickfire.pick(SET, "q1", "A")
+    await one.run()
+    const stop = two.quickfire.watch()
+    expect(two.quickfire.getSnapshot().sets).toEqual([])
+    await two.run()
+    await vi.waitFor(() => expect(two.picked()).toBe("A"))
+    stop()
+  })
 
   it("show none of the last home's picks once paired with another", async () => {
     const home = homeWith(TYPESCRIPT)

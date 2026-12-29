@@ -15,18 +15,20 @@ import {
   settleCopy,
   startCopy,
 } from "@some-ui/core-utils"
-import type { QuickfirePick, QuickfireSet } from "@some-ui/interview-week"
+import type { QuickfireSet } from "@some-ui/interview-week"
 import { copyForChat, reasonRef } from "@some-ui/interview-week"
 
-import type { QuickfireStore } from "./store"
+import type { KeptPick, QuickfireStore } from "./store"
 import { pickId } from "./store"
 
 /** What home says was picked, by any phone, as this one last heard it. */
 export type PicksAtHome = {
-  readonly held: () => ReadonlyArray<QuickfirePick>
+  readonly held: () => ReadonlyArray<KeptPick>
   readonly subscribe: (listener: () => void) => () => void
   /** Asks home now and as the app comes back to the front, until the returned stop. */
   readonly watch: () => () => void
+  /** Asks home now, for the sets open now; never rejects. */
+  readonly refresh: () => Promise<void>
 }
 
 export type QuickfirePorts = {
@@ -43,7 +45,7 @@ export type QuickfirePorts = {
 export type QuickfireSnapshot = {
   /** The sets open now, in the order they came. */
   readonly sets: ReadonlyArray<QuickfireSet>
-  readonly picks: ReadonlyArray<QuickfirePick>
+  readonly picks: ReadonlyArray<KeptPick>
   /** The copy last asked for; `what` is its card's ref (`reasonRef`), or null before any. */
   readonly copy: CopyState<string | null>
   /** The last pick couldn't be kept on this phone. */
@@ -88,22 +90,25 @@ export const openSets = (
 
 /** The letter picked on a card: the last one made; null for none. */
 export const pickedOf = (
-  picks: ReadonlyArray<QuickfirePick>,
+  picks: ReadonlyArray<KeptPick>,
   set: string,
   card: string
 ): string | null =>
   picks.filter((pick) => pick.set === set && pick.card === card).at(-1)
     ?.choice ?? null
 
+/** When a pick was made by this phone's own clock, which times a reason too. */
+const madeAt = ({ made, at }: KeptPick): number => Date.parse(made ?? at)
+
 /** The letter that stood on a card at `at`, an ISO time: what a reason said then was said for. */
 export const pickedAt = (
-  picks: ReadonlyArray<QuickfirePick>,
+  picks: ReadonlyArray<KeptPick>,
   set: string,
   card: string,
   at: string
 ): string | null =>
   pickedOf(
-    picks.filter((pick) => Date.parse(pick.at) <= Date.parse(at)),
+    picks.filter((pick) => madeAt(pick) <= Date.parse(at)),
     set,
     card
   )
@@ -117,7 +122,7 @@ type Reason = {
 
 /** Whether a reason said at `at` was said after the pick that stands was made, so it speaks for it. */
 const isForPick = (
-  picks: ReadonlyArray<QuickfirePick>,
+  picks: ReadonlyArray<KeptPick>,
   set: string,
   card: string,
   at: string
@@ -125,14 +130,14 @@ const isForPick = (
   const last = picks
     .filter((pick) => pick.set === set && pick.card === card)
     .at(-1)
-  return last !== undefined && Date.parse(last.at) <= Date.parse(at)
+  return last !== undefined && madeAt(last) <= Date.parse(at)
 }
 
 /** Every pick known, this phone's and home's, each once, in the order made. */
 function allPicks(
-  own: ReadonlyArray<QuickfirePick>,
-  home: ReadonlyArray<QuickfirePick>
-): ReadonlyArray<QuickfirePick> {
+  own: ReadonlyArray<KeptPick>,
+  home: ReadonlyArray<KeptPick>
+): ReadonlyArray<KeptPick> {
   const picks = new Map([...home, ...own].map((pick) => [pickId(pick), pick]))
   return [...picks.values()].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
 }
@@ -177,6 +182,14 @@ export function createQuickfire({
     const copy = settleCopy(snapshot.copy, signal)
     if (copy !== snapshot.copy) set({ copy })
   }
+  const refresh = (): void => {
+    const next = held()
+    const shown = new Set(snapshot.sets.map(({ id }) => id))
+    // With no set left to pick in, there is nothing to pick again.
+    set({ ...next, notKept: snapshot.notKept && next.sets.length > 0 })
+    // One that came since may have been picked on another phone.
+    if (next.sets.some(({ id }) => !shown.has(id))) void home.refresh()
+  }
   return {
     getSnapshot: () => snapshot,
     subscribe: listeners.add,
@@ -198,10 +211,18 @@ export function createQuickfire({
       const last = held()
         .picks.filter((each) => each.set === id && each.card === card)
         .at(-1)
-      const at = new Date(
-        Math.max(now(), last === undefined ? 0 : Date.parse(last.at) + 1)
-      ).toISOString()
-      const kept = store.pick({ set: id, card, choice, at })
+      const made = now()
+      const at = Math.max(
+        made,
+        last === undefined ? 0 : Date.parse(last.at) + 1
+      )
+      const kept = store.pick({
+        set: id,
+        card,
+        choice,
+        at: new Date(at).toISOString(),
+        ...(at === made ? {} : { made: new Date(made).toISOString() }),
+      })
       set({
         picks: held().picks,
         notKept: !kept,
@@ -234,16 +255,11 @@ export function createQuickfire({
     },
     closeCopy: () => set({ copy: noCopy() }),
     closeNotKept: () => set({ notKept: false }),
-    refresh: (): void => {
-      const next = held()
-      // With no set left to pick in, there is nothing to pick again.
-      set({ ...next, notKept: snapshot.notKept && next.sets.length > 0 })
-    },
+    refresh,
     watch: (): (() => void) => {
-      const moved = (): void => set(held())
       const stops = [
-        store.subscribe(moved),
-        home.subscribe(moved),
+        store.subscribe(refresh),
+        home.subscribe(refresh),
         home.watch(),
       ]
       return (): void => {

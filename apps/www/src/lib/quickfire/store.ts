@@ -21,17 +21,28 @@ import {
   readSet,
   reasonRef,
 } from "@some-ui/interview-week"
+import { z } from "zod"
 
 const SETS_KEY = "some-ui:quickfire.sets"
 const PICKS_KEY = "some-ui:quickfire.picks"
+
+/**
+ * A pick as this phone keeps it. `made` is this phone's own clock as it was
+ * made, where `at` had to go past another phone's pick, whose clock runs
+ * ahead: a reason, timed by the same clock, is matched by it. Home isn't told
+ * it.
+ */
+export const KeptPickSchema = QuickfirePickSchema.extend({
+  made: z.iso.datetime({ offset: true }).optional(),
+})
+export type KeptPick = z.infer<typeof KeptPickSchema>
 
 const readSets = onJson(
   salvageList((value): value is QuickfireSet => readSet(value).ok)
 )
 const readPicks = onJson(
   salvageList(
-    (value): value is QuickfirePick =>
-      QuickfirePickSchema.safeParse(value).success
+    (value): value is KeptPick => KeptPickSchema.safeParse(value).success
   )
 )
 
@@ -48,9 +59,9 @@ export type QuickfireStore = {
   /** Keeps `set` beside the others, the oldest leaving past the cap, unless its id is held; false when not kept. */
   readonly hold: (set: QuickfireSet) => boolean
   /** The picks home hasn't answered that it holds. */
-  readonly picks: () => ReadonlyArray<QuickfirePick>
+  readonly picks: () => ReadonlyArray<KeptPick>
   /** Adds `pick` after the others; false when not kept. */
-  readonly pick: (pick: QuickfirePick) => boolean
+  readonly pick: (pick: KeptPick) => boolean
   /** Lets go of the pick named `id` (`pickId`), which home holds. */
   readonly letGo: (id: string) => void
   /** Called after each change here. */
@@ -64,7 +75,7 @@ export function quickfireStore(storage: KeyedStorage | null): QuickfireStore {
   let made = 0
   const sets = (): ReadonlyArray<QuickfireSet> =>
     openKept(storage, SETS_KEY, readSets, []).value
-  const picks = (): ReadonlyArray<QuickfirePick> =>
+  const picks = (): ReadonlyArray<KeptPick> =>
     openKept(storage, PICKS_KEY, readPicks, []).value
   const told = (kept: boolean): boolean => {
     if (kept) listeners.notify()

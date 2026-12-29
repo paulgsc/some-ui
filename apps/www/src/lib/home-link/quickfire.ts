@@ -53,7 +53,8 @@ export const quickfireLane: Lane = {
     const store = phoneQuickfireStore()
     // Neither needs the other: a pick is on a set home gave before.
     return inSteps([
-      (): Promise<HomeExchanged> => exchangeSets(store, send, Date.now()),
+      (): Promise<HomeExchanged> =>
+        exchangeSets(store, send, Date.now(), pairing),
       (): Promise<HomeExchanged> =>
         sendPicks(
           {
@@ -61,8 +62,8 @@ export const quickfireLane: Lane = {
             stands,
             refused,
             holds: quickfireAtHome.adopt,
-            refuse: (pick, status) => {
-              refused.add(pickId(pick))
+            untaken: (pick, status) => {
+              if (status !== 404) refused.add(pickId(pick))
               untaken(pickId(pick), status)
             },
           },

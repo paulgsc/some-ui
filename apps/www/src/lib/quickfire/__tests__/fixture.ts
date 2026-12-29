@@ -74,6 +74,7 @@ export const NO_HOME: Pick<QuickfirePorts, "home" | "hear"> = {
     held: () => [],
     subscribe: () => () => undefined,
     watch: () => () => undefined,
+    refresh: () => Promise.resolve(),
   },
   hear: () => Promise.resolve(null),
 }

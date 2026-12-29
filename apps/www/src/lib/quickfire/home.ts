@@ -31,7 +31,7 @@ import type { QuickfirePick, QuickfireSet } from "@some-ui/interview-week"
 import { QuickfirePickSchema, readSet } from "@some-ui/interview-week"
 import { z } from "zod"
 
-import type { QuickfireStore } from "./store"
+import type { KeptPick, QuickfireStore } from "./store"
 import { pickId } from "./store"
 
 const SETS_PATH = "/quickfire-sets"
@@ -79,7 +79,7 @@ function setOf(id: string, body: string): QuickfireSet | null {
   return reading?.ok === true && reading.set.id === id ? reading.set : null
 }
 
-/** Sets this build couldn't read: not asked for again until the app starts again. */
+/** Sets this build couldn't read, by the home that gave them: not asked for again until the app starts again. */
 const unread = new Set<string>()
 
 const setTurns = createTurns(Infinity)
@@ -88,7 +88,8 @@ const setTurns = createTurns(Infinity)
 export async function exchangeSets(
   store: Pick<QuickfireStore, "sets" | "hold">,
   send: HomeCall,
-  now: number
+  now: number,
+  pairing: string
 ): Promise<HomeExchanged> {
   const list = await send("GET", SETS_PATH)
   if (list.status === 401) return { kind: "forgotten" }
@@ -105,7 +106,10 @@ export async function exchangeSets(
   const held = new Set(store.sets().map(({ id }) => id))
   const lacking = listed.sets
     .map(({ id }) => id)
-    .filter((id) => id.startsWith(week) && !held.has(id) && !unread.has(id))
+    .filter(
+      (id) =>
+        id.startsWith(week) && !held.has(id) && !unread.has(`${pairing}/${id}`)
+    )
   const full: Array<string> = []
   const ended = await eachInTurn(
     setTurns,
@@ -120,7 +124,7 @@ export async function exchangeSets(
       }
       const set = setOf(id, answer.body)
       if (set === null) {
-        unread.add(id)
+        unread.add(`${pairing}/${id}`)
         return PASSED
       }
       if (!store.hold(set)) full.push(id)
@@ -141,13 +145,14 @@ export type PickPorts = {
   /** The picks this home won't take as they are, by `pickId`: kept, not sent again. */
   readonly refused: ReadonlySet<string>
   /** Told of a pick home holds, before it leaves this phone. */
-  readonly holds: (pick: QuickfirePick) => void
-  readonly refuse: (pick: QuickfirePick, status: number) => void
+  readonly holds: (pick: KeptPick) => void
+  /** Told of a pick home refuses (`409`, `422`), or can't take for want of its set (`404`). */
+  readonly untaken: (pick: KeptPick, status: number) => void
 }
 
 /** Sends each pick home hasn't answered for, and lets go of those it holds. */
 export function sendPicks(
-  { store, stands, refused, holds, refuse }: PickPorts,
+  { store, stands, refused, holds, untaken }: PickPorts,
   send: HomeCall
 ): Promise<HomeExchanged> {
   return eachInTurn(
@@ -168,10 +173,9 @@ export function sendPicks(
         return WENT
       }
       if (answer.status === 401) return FORGOTTEN_HERE
-      // Home doesn't hold its set, or keeps none yet: it waits.
-      if (answer.status === 404) return PASSED
-      if (answer.status === 409 || answer.status === 422) {
-        refuse(pick, answer.status)
+      // On a 404 home doesn't hold its set, or keeps none yet: it waits.
+      if ([404, 409, 422].includes(answer.status)) {
+        untaken(pick, answer.status)
         return PASSED
       }
       return unexpectedOf("a Quickfire pick", answer.status)
