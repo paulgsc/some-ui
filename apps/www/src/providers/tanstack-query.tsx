@@ -15,9 +15,10 @@ import { isFileHostTimeout } from "@/lib/file-host-config/client"
  *   lost if the app closed first. Writes are made once each, in the order
  *   asked, and none again as the network comes back.
  * - Family: which write (every mutation of `lib/tenant`, and a copy to study
- *   again of a session the phone has whole), and which read × the network lost while the app is
- *   open, or gone all along × the app closed before it is back × one write or
- *   several at once × the network coming back.
+ *   again of a session the phone has whole, its own or home's), and which read
+ *   × the network lost while the app is open, or gone all along × the app
+ *   closed before it is back × one write or several at once × the network
+ *   coming back.
  * - Proof: `__tests__/offline.test.tsx`: each write over the phone's own
  *   store, several at once and the network back after, and a session finished
  *   in the player with the app closed after;
@@ -25,11 +26,14 @@ import { isFileHostTimeout } from "@/lib/file-host-config/client"
  *   phone's own, or saying its `networkMode` itself, and each file with a
  *   write counted.
  * - Tolerance: a copy of an older session needs home, which alone has it whole
- *   (C2940): offline it fails at once, says so and makes nothing, then or once
- *   the network is back. A read of home or of the web waits for the network, as it did,
- *   and is made then: offline it can only fail. The web builds are left as
- *   they were, since theirs are requests to a server, which would fail where
- *   they now wait.
+ *   (C2940): offline it fails, says so and makes nothing, nor once the network
+ *   is back. Where this phone's own link is busy it is tried for up to ten
+ *   seconds first (`lib/home-link/while-busy`), and made once if home answers
+ *   in them. A read of home or of the web waits for the network, as it did,
+ *   and is made then: offline it can only fail. An older session's page alone
+ *   asks at once, says home didn't give it, and asks again as the network
+ *   returns. The web builds are left as they were, since their writes are
+ *   requests to a server, which would fail where they now wait.
  */
 const ON_DEVICE = import.meta.env.VITE_DEVICE_BACKEND === "true"
 const networkMode = ON_DEVICE ? "always" : "online"

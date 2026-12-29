@@ -61,7 +61,7 @@ describe("queryClient default retry policy", () => {
 })
 
 /**
- * Every file with a read: one the phone answers itself, or one that says for
+ * Every file of the app's and its UI packages' with a read: one the phone answers itself, or one that says for
  * itself whether it waits for a network ("online") or fails and says so
  * ("always"). One of the phone's own has how many it makes, so a read added to
  * it, as to a new file, is in neither until someone says which.
@@ -79,10 +79,11 @@ const OWN: Readonly<Record<string, number>> = {
 }
 
 /**
- * Every file with a write, and how many: each goes to the phone's own store,
- * but for the copy of an older session, which home alone has whole
- * (`lib/study-sessions/older`): offline it fails and says so. One that needs a
- * network is written so, and named in OFW1's Tolerance.
+ * Every file of the app's and its UI packages' with a write, and how many. Each
+ * goes to the phone's own store, but for the copy of an older session, which
+ * home alone has whole (`lib/study-sessions/older`): offline it fails and says
+ * so. Another that needs a network is named in OFW1's Tolerance as it is
+ * counted here.
  */
 const WRITES: Readonly<Record<string, number>> = {
   "apps/www/src/lib/study-sessions/index.ts": 1,

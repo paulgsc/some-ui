@@ -377,6 +377,24 @@ describe("OFW1: offline, the phone keeps and reads its own", () => {
     goOffline()
     act(() => result.current.mutate(session))
     await settle()
+    expect(phone.asked).toEqual(["duplicate"])
+    expect(await phone.store?.list()).toHaveLength(2)
+  })
+
+  it("copies one home has, which the phone keeps whole, at once", async () => {
+    const { wrapper } = await app()
+    const { useStudyAgain } = await import("@/lib/study-sessions")
+    const { fromHomeAs } = await import("@/lib/study-sessions/at-home")
+    const { result } = renderHook(useStudyAgain, { wrapper })
+    goOffline()
+    act(() =>
+      result.current.mutate(
+        fromHomeAs({ ...session }, { homeId: "home-1", isLine: false })
+      )
+    )
+    await settle()
+    expect(phone.asked).toEqual(["create"])
+    expect(home.asked).toBe(0)
     expect(await phone.store?.list()).toHaveLength(2)
   })
 
