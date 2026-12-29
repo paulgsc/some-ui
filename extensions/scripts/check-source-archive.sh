@@ -36,7 +36,7 @@ for extension in "$@"; do
       echo "\$ $step"
       eval "$step"
     done
-    if ! compgen -G "$extension/dist/manifest*.json" >/dev/null; then
+    if ! ls "$extension"/dist/manifest*.json >/dev/null 2>&1; then
       echo "::error::$extension: its README's steps built no dist/ from its source archive (AMS1)."
       exit 1
     fi
