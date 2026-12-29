@@ -138,6 +138,10 @@ const page = document.createElement("div")
 await act(async () => createRoot(page).render(<App />))
 `
 
+/** What a run said on stderr, for a failure to show: one that throws says why. */
+const said = (run: object): string | undefined =>
+  "stderr" in run ? String(run.stderr) : undefined
+
 describe.runIf(root)("a React program proved", () => {
   it("runs with React in a page of its own", async () => {
     const { run, react } = await proveReact(
@@ -154,7 +158,7 @@ describe.runIf(root)("a React program proved", () => {
 `
     )
     expect(react).toMatch(/^19\./)
-    expect(run).toMatchObject({
+    expect(run, said(run)).toMatchObject({
       outcome: "prints",
       stdout: "effect 1 false\neffect 2 true\n<button>true</button>\n",
     })
@@ -171,9 +175,25 @@ console.log(localStorage.getItem("a"), input instanceof HTMLInputElement, window
 export {}
 `
     )
-    expect(run).toMatchObject({
+    expect(run, said(run)).toMatchObject({
       outcome: "prints",
       stdout: "x\n1 true true\n",
+    })
+  }, 60_000)
+
+  it("has them under a node with a web storage of its own", async () => {
+    // As node 25 and later have, with no file to keep it in.
+    standIn("node", `exec ${process.execPath} --experimental-webstorage "$@"`)
+    const { run } = await proveReact(
+      `sessionStorage.setItem("a", "1")
+localStorage.setItem("b", "2")
+console.log(sessionStorage.getItem("a"), localStorage.getItem("b"), navigator === window.navigator)
+export {}
+`
+    )
+    expect(run, said(run)).toMatchObject({
+      outcome: "prints",
+      stdout: "1 2 true\n",
     })
   }, 60_000)
 
@@ -195,7 +215,7 @@ stop.abort()
 page.dispatchEvent(new Event("x"))
 `
     )
-    expect(run).toMatchObject({
+    expect(run, said(run)).toMatchObject({
       outcome: "prints",
       stdout: "got hi\naborted\n",
     })
@@ -223,7 +243,7 @@ console.log(await (await fetch("/x")).text())
 export {}
 `
     )
-    expect(run).toMatchObject({
+    expect(run, said(run)).toMatchObject({
       outcome: "prints",
       stdout:
         "zz\nhi\ntrue /b\n1 ok\ntrue true\ntrue\nError: fetch answers nothing in a proof: give the program one of its own\nmine\nsent\n",
@@ -236,7 +256,7 @@ export {}
   return <button disabled="yes">x</button>
 }`)
     )
-    expect(run).toMatchObject({
+    expect(run, said(run)).toMatchObject({
       outcome: "compile-error",
       code: "TS2322",
       diagnostics: [{ at: { file: "main.tsx", span: { lineStart: 5 } } }],
@@ -250,6 +270,6 @@ export {}
   return <p />
 }`)
     )
-    expect(run.outcome).toBe("throws")
+    expect(run, said(run)).toMatchObject({ outcome: "throws" })
   }, 60_000)
 })
