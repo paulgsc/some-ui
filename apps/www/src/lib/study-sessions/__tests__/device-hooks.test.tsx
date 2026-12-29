@@ -429,6 +429,11 @@ describe("an older session, kept as a line (C2940)", () => {
     await waitFor(() => expect(nameOf(page.current)).toBe("s0"))
     expect(page.current).toMatchObject({ session: { scenes: SCENES } })
     expect(paths).toEqual(["/sessions/home-s0"])
+    // Whole now, so Play again copies it as it is.
+    const { atHomeAs } = await import("@/lib/study-sessions/at-home")
+    expect(
+      page.current?.kind === "whole" && atHomeAs(page.current.session)
+    ).toEqual({ homeId: "home-s0", isLine: false })
     // The newest twenty are here whole: nothing is asked for one.
     const newest = await opened("home-s1")
     await waitFor(() => expect(nameOf(newest.current)).toBe("s1"))

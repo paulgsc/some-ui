@@ -75,7 +75,9 @@ export function useStudySessions(): QueryOutcome<StudySessions> {
  * The session `id` as home last gave it, another phone's or one that left
  * this one, for a page
  * whose own store holds none; null in a build with no home. The page asks
- * home as the list does, so one deleted there while it is open leaves it.
+ * home as the list does, so one deleted there while it is open leaves it, but for
+ * one made before every one the list has room for: that can't be told from one
+ * it has no room for, and stays.
  */
 export function useHomeStudySession(id: string): SessionAtHome | null {
   useRead()
