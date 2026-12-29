@@ -142,10 +142,19 @@ export type SetReading =
   | { ok: true; set: QuickfireSet }
   | { ok: false; problems: Array<string> }
 
-/** Whether two of `texts` read the same on a screen, which folds spaces. */
-const saysTwice = (texts: ReadonlyArray<string>): boolean =>
-  new Set(texts.map((text) => text.trim().replace(/\s+/g, " "))).size <
-  texts.length
+/** A question's or choice's text as a screen shows it, which folds its spaces; code keeps its own. */
+const folded = (text: string): string => text.trim().replace(/\s+/g, " ")
+
+const hasRepeat = (texts: ReadonlyArray<string>): boolean =>
+  new Set(texts).size < texts.length
+
+/** What `card` asks: its question, its code as written and its choices in any order. */
+const askOf = (card: QuickfireCard): string =>
+  JSON.stringify([
+    folded(card.question),
+    card.code?.text ?? null,
+    card.choices.map(({ text }) => folded(text)).sort(),
+  ])
 
 function relations(set: QuickfireSet): Array<string> {
   const problems: Array<string> = []
@@ -163,9 +172,7 @@ function relations(set: QuickfireSet): Array<string> {
   if (set.cards.some(({ id }, i) => id !== cardIdAt(i))) {
     problems.push("its cards are numbered from q1, in order")
   }
-  if (
-    saysTwice(set.cards.map((card) => card.question + (card.code?.text ?? "")))
-  ) {
+  if (hasRepeat(set.cards.map(askOf))) {
     problems.push("two of its cards ask the same")
   }
   for (const card of set.cards) {
@@ -175,7 +182,7 @@ function relations(set: QuickfireSet): Array<string> {
     if (card.choices.some(({ id }, i) => id !== "ABCDEF"[i])) {
       problems.push(`card "${card.id}": its choices are lettered from A`)
     }
-    if (saysTwice(card.choices.map(({ text }) => text))) {
+    if (hasRepeat(card.choices.map(({ text }) => folded(text)))) {
       problems.push(`card "${card.id}": two of its choices say the same`)
     }
   }

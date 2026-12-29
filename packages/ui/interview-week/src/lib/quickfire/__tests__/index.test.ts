@@ -114,6 +114,16 @@ describe("what the phone gets", () => {
       ok: false,
       problems: ["two of its cards ask the same"],
     })
+    // The same words over other choices is another card.
+    const other = {
+      ...card,
+      id: "q2",
+      choices: card!.choices.map((each) => ({
+        ...each,
+        text: `${each.text}?`,
+      })),
+    }
+    expect(readSet({ ...set, cards: [card, other] }).ok).toBe(true)
     expect(readSet({ ...set, opens: "1800-01-01T00:00:00Z" }).ok).toBe(false)
   })
 
@@ -207,7 +217,7 @@ describe("a card that can't be offered", () => {
     [
       "the same choice twice",
       (card): void => {
-        card.choices[1]!["text"] = `${String(card.choices[2]!["text"])} `
+        card.choices[2]!["text"] = " Only the first,  of a and b"
       },
       "say the same",
     ],
