@@ -1,17 +1,17 @@
 # The explainer voicer's Python packages (#4119): every one it imports,
-# directly or not, pinned at the version that voiced and heard an essay on
-# CPU in a cloud container on 2026-12-29. It is installed with `--no-deps`
-# after requirements-torch.txt, so this list is the whole install. The
-# packages in it declare others that the voicer never imports, and those are
-# left out on purpose: Gradio and its web server (Chatterbox's demo page),
-# orjson, pandas, onnxruntime, the Japanese and Chinese text packages, and
-# s3tokenizer's pre-commit. transformers and diffusers are newer than
-# chatterbox-tts asks for, past their security fixes.
+# directly or not, or that torch installs, pinned at the version that voiced
+# and heard a short script on CPU in a cloud container on 2026-12-29. It is
+# installed with `--no-deps` after requirements-torch.txt, so this list is the
+# whole install. The packages in it declare others that the voicer never
+# imports, and those are left out on purpose: Gradio and its web server
+# (Chatterbox's demo page), orjson, pandas, onnxruntime, the Japanese and
+# Chinese text packages, and s3tokenizer's pre-commit. transformers and
+# diffusers are newer than chatterbox-tts asks for, past their security fixes.
 # `record:explainer` (apps/www/tests/record/explainer.ts) installs both files
 # into its venv when it is missing. To move a version, make a fresh venv,
 # install the new pin, and voice a short script in both voices with the old
-# set and the new: the same seed gives the same bytes, so `cmp` settles it,
-# and only audio that differs has to be heard.
+# set and the new, on one machine: the same seed gives the same bytes there,
+# so `cmp` settles it, and only audio that differs has to be heard.
 anyio==4.16.0
 audioread==3.1.0
 av==19.1.0
