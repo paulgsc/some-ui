@@ -148,8 +148,8 @@ outside the checkout as `<run>`.
    have given up on one it heard late, and Sunday's are due only after this
    run. Then go on to step 7.
 7. **Summarize:** list each file put with its answer, each week `waiting`
-   and why, each week `gone`, each focus folded and its ticket, whether the week holds
-   TypeScript, and why not when `prepare` said so, any focus left for a later
+   and why, each week `gone`, each focus folded and its ticket, `NO TYPESCRIPT` and its reason, first of
+   all, when `prepare` said so, any focus left for a later
    Monday (`notFolded`, offered again while home's index holds its week) or
    that home heard nothing in (`unheardFocus`), any
    pasted error the bundle couldn't seed (`notSeeded`), each reflection
@@ -370,8 +370,9 @@ deliberation screens). Both were in place before this section reached
   least one TypeScript ticket on some-ui's own TypeScript**: its `code` names
   a `.ts` or `.tsx` file there. `finish` refuses such a week without one, and
   any TypeScript, a starter's too, while it is `false`. Each of the bundle's `topics` names
-  its language, and a ticket in that language answers it. A pasted error is
-  answered in the language it came from. Code adds a sentence to a TypeScript
+  its language, and a ticket in that language answers it. In such a week a
+  pasted error is answered in the language it came from; in any other, all is
+  Rust. Code adds a sentence to a TypeScript
   ticket's spec saying what it is, and keeps in the week what its program did
   (`ran`), which you never write.
 - `figures`: facts the scenario states as given, such as a latency or a
@@ -410,7 +411,7 @@ deliberation screens). Both were in place before this section reached
   TypeScript, a whole `main.ts` that imports nothing, prints with
   `console.log`, and is held to the rules some-ui compiles under (`strict`,
   `noUncheckedIndexedAccess`), with no `enum`, `namespace`, parameter
-  property, decorator or `using`. Either way it reads no input, touches no
+  property, decorator or `using`, and no `@ts-` comment that hides an error. Either way it reads no input, touches no
   files or network, and finishes at once. Its lines end in
   `\n`, use spaces, not tabs, and are at most 40 columns wide, and it has at
   most 25 lines. The phone shows it unwrapped.
@@ -516,8 +517,8 @@ deliberation screens). Both were in place before this section reached
     predict what it does, find the bug in it, weigh a choice it made, or
     trace one request across both repositories. The ticket's `program` is
     still a small drill of the same pattern, held to every rule above,
-    so a compiler checks the drill and nothing checks the real code. Real
-    TypeScript takes a TypeScript drill.
+    so a compiler checks the drill and nothing checks the real code. In a
+    week that holds TypeScript, real TypeScript takes a TypeScript drill.
   - **Take it from what the owner is working on**, never a file picked at
     random: a recent defect (`git log -E --grep '^Change-Kind: defect$' -n 20`
     in either clone, or an issue labelled `kind:defect`), or a recent change

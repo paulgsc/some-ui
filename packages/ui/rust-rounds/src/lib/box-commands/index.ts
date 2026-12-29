@@ -12,8 +12,8 @@
  * - **code:** real code a ticket reads (a `CodeRef`): open it in Vim at its
  *   first line, or go to it, in a checkout of that commit (`pinned`).
  * - **starter:** an academy exercise's `main.rs` or `main.ts`: open it in
- *   Vim, or run it as it was proved (rustc as home does; the same tsc and
- *   rules as the routine, then node), in a desk folder of its own.
+ *   Vim, or run it as it was proved (rustc as home does; the routine's
+ *   major version of tsc and its rules, then node), in a desk folder of its own.
  * - **whatIf** (RR38): code that never lands. Make the local branch
  *   `academy/<week>/<name>` at its base with its patch applied, in a checkout of
  *   its own, and go there, or run its command there. Never pushed: the
@@ -224,7 +224,7 @@ export function boxCommands(target: BoxTarget): ReadonlyArray<BoxCommand> {
             // As the routine proved it: a module, under the same rules.
             command: atDesk(
               target,
-              `echo '{ "type": "module" }' > package.json && npx --yes -p typescript@${TSC_MAJOR} tsc main.ts ${TSC_FLAGS.join(" ")} && node main.ts`
+              `{ [ -e package.json ] || echo '{ "type": "module" }' > package.json; } && npx --yes -p typescript@${TSC_MAJOR} tsc main.ts ${TSC_FLAGS.join(" ")} && node main.ts`
             ),
           },
         ]

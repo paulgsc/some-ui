@@ -46,7 +46,6 @@ import { readingsFile } from "@rust-rounds/lib/formats/chapter"
 import {
   languageOf,
   MONDAY_TICKETS_MOST,
-  ReferenceSchema,
   WEEK_SCHEMA,
   WeekV2Schema,
   WHAT_IF_TAIL_BYTES,
@@ -73,7 +72,7 @@ import type {
 import { judgedOf, judgedWeek } from "@rust-rounds/lib/monday/bundle"
 import type { Pages, Reader } from "@rust-rounds/lib/monday/reader"
 import { NO_PAGES, readingsOf } from "@rust-rounds/lib/monday/reader"
-import { AREAS } from "@rust-rounds/lib/monday/topics"
+import { AREAS, referencesOf } from "@rust-rounds/lib/monday/topics"
 import type {
   AcademyItemValues,
   EssayTicketValues,
@@ -805,11 +804,8 @@ const listed = (heads: CodeHeads): string =>
  */
 export const TYPESCRIPT_LINE = `Its program is ${LANGUAGE_FACTS.typescript.name}.`
 
-/** What a language's tickets are judged by when no area of theirs names a reference. */
-const REFERENCE_OF: Readonly<Record<Language, Reference>> = {
-  rust: "rust-reference",
-  typescript: "typescript-handbook",
-}
+/** What a program tells tsc to keep an error to itself with. */
+const TSC_HUSHED = /@ts-(?:nocheck|ignore|expect-error)\b/
 
 /** Stands for the run of a TypeScript program that wasn't proved, in a week that isn't put. */
 const NOT_PROVED: TypeScriptRun = {
@@ -888,8 +884,14 @@ export function checkBuilt(
   const once = tickets.filter(
     ({ id }) => tickets.filter((ticket) => ticket.id === id).length === 1
   )
-  for (const { key, ...said } of programsOf(once))
+  for (const { key, program, ...said } of programsOf(once)) {
     checkRun(said, runs[key], problems)
+    const hush = TSC_HUSHED.exec(program)
+    if (said.language === "typescript" && hush !== null)
+      problems.push(
+        `week: ${said.what} says ${hush[0]}, which keeps tsc from saying what it makes of it; leave it out`
+      )
+  }
   for (const ticket of tickets) {
     const points = ticket.forks.map((fork) => fork.question)
     for (const unfit of [
@@ -1006,12 +1008,7 @@ function buildWeek(
       const area = AREAS.find((a) => a.id === concept.id)
       if (area !== undefined) named.add(area.reference)
     }
-  // Each language a ticket is written in is judged by a source of its own,
-  // though no area says which.
-  for (const language of new Set(given.tickets.map(languageOf)))
-    if (!AREAS.some((a) => a.language === language && named.has(a.reference)))
-      named.add(REFERENCE_OF[language])
-  const references = ReferenceSchema.options.filter((r) => named.has(r))
+  const references = referencesOf(named, given.tickets)
   // At least one ticket reads each repository the routine has a clone of
   // (RR32): the owner's own code, from both sides, every week.
   if (next.code !== null)

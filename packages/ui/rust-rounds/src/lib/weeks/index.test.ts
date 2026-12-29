@@ -221,7 +221,7 @@ describe("the weeks from home (RR13)", () => {
       week: { ...QUILLMOSS_WEEK_FILE, tickets: [] },
     }
     await exchangeWeeks(store, home([broken]).send)
-    expect(store.held()).toEqual({ weeks: [], unread: [`2026-w46@${SHA}`] })
+    expect(store.held()).toEqual({ weeks: [], unread: [`2026-w46@${SHA}/2`] })
     const again = home([broken])
     await exchangeWeeks(store, again.send)
     expect(again.calls).toEqual(["GET /rust-weeks"])
@@ -352,6 +352,19 @@ describe("a week with a TypeScript ticket (RR41)", () => {
     const again = home([served])
     await exchangeWeeks(store, again.send)
     expect(again.calls).toEqual(["GET /rust-weeks"])
+  })
+})
+
+describe("a week an older build couldn't read", () => {
+  it("is asked for once more by a build that reads more, and kept", async () => {
+    const storage = inMemoryStorage()
+    storage.setItem(
+      WEEKS_KEY,
+      JSON.stringify({ weeks: [], unread: [`2026-w46@${SHA}`] })
+    )
+    const store = keptWeeks(storage)
+    await exchangeWeeks(store, home([week46()]).send)
+    expect(heldWeek(store.held(), "2026-w46")).not.toBeNull()
   })
 })
 

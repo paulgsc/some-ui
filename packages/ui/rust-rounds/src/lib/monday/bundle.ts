@@ -24,7 +24,7 @@ import {
   readFinalRecord,
 } from "@rust-rounds/lib/monday/record"
 import type { Heard, WeekRecord } from "@rust-rounds/lib/monday/record"
-import { chooseTopics } from "@rust-rounds/lib/monday/topics"
+import { chooseTopics, referencesOf } from "@rust-rounds/lib/monday/topics"
 import type {
   Focus,
   Seed,
@@ -740,7 +740,9 @@ export function prepare({
       ...(week.company === undefined ? {} : { company: week.company }),
       story: week.story,
       sla: week.sla,
-      references: fullNames(week.references),
+      // A TypeScript focus folded into a week of Rust adds no reference to
+      // it, since a revision changes nothing else (C2565).
+      references: fullNames(referencesOf(week.references, week.tickets)),
       ...(opening.exchanges.length > 0
         ? { opening: { exchanges: opening.exchanges } }
         : {}),

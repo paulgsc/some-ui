@@ -23,7 +23,7 @@
  *   of, then those with a ticket still waiting on its run. One read and still
  *   to read (home can't give it, or its run hasn't come) gives way to one not
  *   read yet (TRN1, core-utils' `turns`). A week the phone can't read is not
- *   read again.
+ *   read again, until a build that reads more of the format asks once more.
  * - **Each answer is kept as it lands**, read fresh and written back at once.
  *
  * The exchange runs in the phone's Rust Rounds lane (apps/www
@@ -78,7 +78,7 @@ export type HeldWeek = {
 export type WeeksHeld = {
   /** In the order they came: each exchange adds the weeks it reads newest first. */
   readonly weeks: ReadonlyArray<HeldWeek>
-  /** Weeks home served that this phone can't read, as `<id>@<sha256>`. */
+  /** Weeks home served that this phone can't read, as `unreadMark` writes one. */
   readonly unread: ReadonlyArray<string>
 }
 
@@ -87,6 +87,27 @@ export const runOf = (held: HeldWeek, ticket: Ticket): ProgramRun | null =>
   ticket.language === "typescript" ? ticket.ran : (held.runs[ticket.id] ?? null)
 
 const NO_WEEKS: WeeksHeld = { weeks: [], unread: [] }
+
+/**
+ * What this build reads of a week, raised with each change to the format
+ * that an older build refuses (2: a program's `language`, #4475). A week
+ * marked unread under another number is asked for again, so a phone updated
+ * after such a week came still gets it.
+ */
+const READS = 2
+
+/** How a week this build can't read is remembered, so it isn't read every time. */
+const unreadMark = (id: string, sha256: string): string =>
+  `${id}@${sha256}/${String(READS)}`
+
+/** `held` with the week marked, and the marks of builds before this one gone. */
+const notRead = (held: WeeksHeld, id: string, sha256: string): WeeksHeld => ({
+  ...held,
+  unread: [
+    ...held.unread.filter((mark) => mark.endsWith(`/${String(READS)}`)),
+    unreadMark(id, sha256),
+  ],
+})
 
 const HeldWeekSchema = z.object({
   // A week kept in its `/1` shape reads by `upgradeWeek`.
@@ -168,7 +189,7 @@ function weeksToRead(
   const revised: Array<string> = []
   const unrun: Array<string> = []
   for (const { id, sha256 } of listed) {
-    if (held.unread.includes(`${id}@${sha256}`)) continue
+    if (held.unread.includes(unreadMark(id, sha256))) continue
     const mine = heldWeek(held, id)
     if (mine === null) lacking.push(id)
     else if (mine.sha256 !== sha256) revised.push(id)
@@ -193,7 +214,7 @@ function recorded(
 function takeFromHome(held: WeeksHeld, from: WeekFromHome): WeeksHeld {
   const reading = readWeek(from.week)
   if (!reading.ok || reading.week.id !== from.id) {
-    return { ...held, unread: [...held.unread, `${from.id}@${from.sha256}`] }
+    return notRead(held, from.id, from.sha256)
   }
   const mine = heldWeek(held, from.id)
   const same = mine?.sha256 === from.sha256 ? mine : null
@@ -202,7 +223,7 @@ function takeFromHome(held: WeeksHeld, from: WeekFromHome): WeeksHeld {
     same === null &&
     revisionProblems(mine.week, reading.week).length > 0
   )
-    return { ...held, unread: [...held.unread, `${from.id}@${from.sha256}`] }
+    return notRead(held, from.id, from.sha256)
   const base: HeldWeek =
     same ??
     (mine === null
@@ -282,9 +303,7 @@ export async function exchangeWeeks(
     const now = store.held()
     const sha256 = listed.weeks.find((each) => each.id === id)?.sha256 ?? ""
     const next =
-      from === null
-        ? { ...now, unread: [...now.unread, `${id}@${sha256}`] }
-        : takeFromHome(now, from)
+      from === null ? notRead(now, id, sha256) : takeFromHome(now, from)
     if (next !== now && !store.hold(next)) return NOT_KEPT
   }
   return failed === null

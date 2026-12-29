@@ -2,7 +2,12 @@ import type { DueConcept } from "@rust-rounds/lib/decay"
 import type { Week } from "@rust-rounds/lib/formats/week"
 import { WeekSchema } from "@rust-rounds/lib/formats/week"
 import { TYPESCRIPT_RUNS } from "@rust-rounds/lib/monday/sample/typescript"
-import { AREAS, chooseTopics, SEEDS_MOST } from "@rust-rounds/lib/monday/topics"
+import {
+  AREAS,
+  chooseTopics,
+  referencesOf,
+  SEEDS_MOST,
+} from "@rust-rounds/lib/monday/topics"
 import type { Seed } from "@rust-rounds/lib/monday/topics"
 import { QUILLMOSS_WEEK } from "@rust-rounds/lib/sample-week"
 import { describe, expect, it } from "vitest"
@@ -110,6 +115,22 @@ describe("chooseTopics", () => {
     why: "decayed",
     last: "2026-w50",
   })
+  /** A week whose first ticket, on `concept`, is written in TypeScript. */
+  const weekInTypeScript = (concept: string): Week => {
+    const [first, ...rest] = touching("2026-w50", concept).tickets
+    if (first === undefined) throw new Error("the sample has a ticket")
+    const written = {
+      ...first,
+      language: "typescript",
+      expect: { outcome: "throws" },
+      ran: TYPESCRIPT_RUNS["TB-104"],
+    }
+    return WeekSchema.parse({
+      ...QUILLMOSS_WEEK,
+      id: "2026-w50",
+      tickets: [written, ...rest],
+    })
+  }
   const RUST = ["borrows-into-a-reused-buffer", "rust", "area"]
   const TYPESCRIPT = ["ts-discriminated-unions", "typescript", "area"]
 
@@ -140,6 +161,33 @@ describe("chooseTopics", () => {
     ])
   })
 
+  it("takes no TypeScript topic, however long due, in a week that holds none", () => {
+    expect(from({ typescript: false, due: [due("ts-promise-order")] })).toEqual(
+      [RUST, ["moves-out-of-collections", "rust", "area"]]
+    )
+    // One no area names is known by the ticket that touched it.
+    expect(
+      from({
+        typescript: false,
+        weeks: [weekInTypeScript("mine")],
+        due: [due("mine"), due("drop-order")],
+      }).map(([id]) => id)
+    ).toEqual(["drop-order", "moves-out-of-collections"])
+  })
+
+  it("judges each language a week holds by a reference of its own", () => {
+    const both = [{}, { language: "typescript" as const }]
+    expect(referencesOf(["rustonomicon"], both)).toEqual([
+      "rustonomicon",
+      "typescript-handbook",
+    ])
+    expect(referencesOf(["ecmascript"], both)).toEqual([
+      "rust-reference",
+      "ecmascript",
+    ])
+    expect(referencesOf([], [{}])).toEqual(["rust-reference"])
+  })
+
   it("keeps the one place three seeds leave for TypeScript", () => {
     const seeds = ["2026-11-10", "2026-11-11", "2026-11-12"].map((day) =>
       seed(`${day}T09:00:00Z`)
@@ -148,19 +196,7 @@ describe("chooseTopics", () => {
   })
 
   it("reads a concept outside the areas by the ticket that last touched it", () => {
-    const [first, ...rest] = touching("2026-w50", "mine").tickets
-    if (first === undefined) throw new Error("the sample has a ticket")
-    const written = {
-      ...first,
-      language: "typescript",
-      expect: { outcome: "throws" },
-      ran: TYPESCRIPT_RUNS["TB-104"],
-    }
-    const week = WeekSchema.parse({
-      ...QUILLMOSS_WEEK,
-      id: "2026-w50",
-      tickets: [written, ...rest],
-    })
+    const week = weekInTypeScript("mine")
     expect(from({ weeks: [week], due: [due("mine")] })[0]).toEqual([
       "mine",
       "typescript",

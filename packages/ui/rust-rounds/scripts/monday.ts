@@ -13,7 +13,10 @@ import { join } from "node:path"
 import { parseArgs } from "node:util"
 import { ReadingsFileSchema } from "@rust-rounds/lib/formats/chapter"
 import { CodeRepoSchema } from "@rust-rounds/lib/formats/code-ref"
-import { ACADEMY_ON_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
+import {
+  ACADEMY_ON_CODE_FROM,
+  TYPESCRIPT_FROM,
+} from "@rust-rounds/lib/formats/week-id"
 import type { CodeHeads, Prepared } from "@rust-rounds/lib/monday/bundle"
 import { prepare } from "@rust-rounds/lib/monday/bundle"
 import type { Finished, WhatIfRun } from "@rust-rounds/lib/monday/finish"
@@ -264,6 +267,12 @@ async function prepareIn(
   await writeFile(join(dir, "bundle.json"), jsonText(bundle))
   console.log(
     [
+      // First, and loud: from its first week, one without it is a fallback.
+      ...(bundle.next !== null &&
+      bundle.next.id >= TYPESCRIPT_FROM &&
+      !home.takes
+        ? [`NO TYPESCRIPT IN ${bundle.next.id}: ${home.why}`]
+        : []),
       `essays to write: ${bundle.essays.map((e) => e.week).join(", ") || "none"}`,
       ...bundle.waiting.map(
         (w) =>
@@ -289,13 +298,7 @@ async function prepareIn(
               .map(([repo, commit]) => `${repo} at ${commit}`)
               .join(", ") || "no clone given"
       }`,
-      `TypeScript: ${
-        bundle.next?.typescript
-          ? "a ticket at least"
-          : home.takes
-            ? "none this week"
-            : `none this week; ${home.why}`
-      }`,
+      `TypeScript: ${bundle.next?.typescript === true ? "a ticket at least" : "none this week"}`,
       ...bundle.unread.map((u) => `unread: ${u.name}, ${u.why}`),
       ...bundle.newer.map(
         (n) =>

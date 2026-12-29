@@ -209,6 +209,18 @@ describe("finish, a TypeScript ticket (RR41)", () => {
     ])
   })
 
+  it("never keeps tsc from speaking", () => {
+    for (const hush of ["@ts-nocheck", "@ts-ignore", "@ts-expect-error"]) {
+      const ticket = {
+        ...typeScriptTicket(SIGNALS),
+        program: `// ${hush}\nconsole.log(1)\n`,
+      }
+      expect(problems(finished(TYPESCRIPT_FROM, [ticket]))).toEqual([
+        `week: TB-104's program says ${hush}, which keeps tsc from saying what it makes of it; leave it out`,
+      ])
+    }
+  })
+
   it("answers its own topic: one in the other language doesn't", () => {
     const { bundle, history } = sampled(REAL_CODE_FROM)
     const next = bundle.next

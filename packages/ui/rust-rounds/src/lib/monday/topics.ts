@@ -26,7 +26,7 @@
  */
 import type { DueConcept } from "@rust-rounds/lib/decay"
 import type { Reference, Week } from "@rust-rounds/lib/formats/week"
-import { languageOf } from "@rust-rounds/lib/formats/week"
+import { languageOf, ReferenceSchema } from "@rust-rounds/lib/formats/week"
 import type { Language } from "@some-ui/program-proof"
 
 /** An area of a reference a ticket can press on: a concept, by its stable id. */
@@ -189,6 +189,29 @@ export const AREAS: ReadonlyArray<Area> = [
   })),
 ]
 
+/** What a language's tickets are judged by when no area of theirs names a reference. */
+const REFERENCE_OF: Readonly<Record<Language, Reference>> = {
+  rust: "rust-reference",
+  typescript: "typescript-handbook",
+}
+
+/**
+ * The references of a week that names `named`, in the table's order: each
+ * language its tickets are written in is judged by one of its own.
+ */
+export function referencesOf(
+  named: Iterable<Reference>,
+  tickets: ReadonlyArray<{ readonly language?: Language | undefined }>
+): Array<Reference> {
+  const references = new Set(named)
+  for (const language of new Set(tickets.map(languageOf)))
+    if (
+      !AREAS.some((a) => a.language === language && references.has(a.reference))
+    )
+      references.add(REFERENCE_OF[language])
+  return ReferenceSchema.options.filter((r) => references.has(r))
+}
+
 /**
  * The most tickets one week gives to what the owner asked for and pasted,
  * together: Monday's week has at most 4 tickets, one left for a topic.
@@ -327,11 +350,13 @@ export function chooseTopics({
   while (topics.length < room) {
     const held = topics.length
     const owed = typescript && !topics.some(isTypeScript)
-    // The last place is TypeScript's while the week has none, and once it has
-    // one the other is Rust's, so each language comes back in its turn.
+    // The last place is TypeScript's while the week has none. Any other is
+    // Rust's, but for a due TypeScript one that comes first in such a week.
     if (owed && topics.length === room - 1) takeFirst(isTypeScript)
-    else if (typescript && !owed) takeFirst((topic) => !isTypeScript(topic))
-    else takeFirst((topic) => topic.why === "due" || !isTypeScript(topic))
+    else
+      takeFirst(
+        (topic) => !isTypeScript(topic) || (owed && topic.why === "due")
+      )
     if (topics.length === held) break
   }
   return {
