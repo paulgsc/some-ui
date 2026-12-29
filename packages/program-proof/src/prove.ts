@@ -79,12 +79,12 @@ const TSC_HOME = ".tsc"
  * beside it, for this machine.
  */
 function tscFolder(): string {
-  // From `typescript` itself, the one package pnpm links the binary's to.
-  const typescript = createRequire(import.meta.url).resolve(
-    "typescript/package.json"
-  )
   const name = `@typescript/typescript-${process.platform}-${process.arch}`
   try {
+    // From `typescript` itself, the one package pnpm links the binary's to.
+    const typescript = createRequire(import.meta.url).resolve(
+      "typescript/package.json"
+    )
     return join(
       dirname(createRequire(typescript).resolve(`${name}/package.json`)),
       "lib"

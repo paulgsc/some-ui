@@ -458,6 +458,16 @@ describe("a TypeScript starter's commands (RR41)", () => {
       "npx --yes -p typescript@7 tsc main.ts --ignoreConfig --noEmit --strict "
     )
     expect(run).toMatch(/ && node main\.ts$/)
+    // The check in it, on this node and on one that doesn't erase types.
+    const check = run.match(/node -e '([^']+)'/)?.[1] ?? ""
+    const checked = (before: string): ReturnType<typeof spawnSync> =>
+      spawnSync(process.execPath, ["-e", before + check], { encoding: "utf8" })
+    expect(checked("").status).toBe(0)
+    const old = checked(
+      "Object.defineProperty(process, 'features', { value: {} });"
+    )
+    expect(old.status).toBe(1)
+    expect(old.stderr).toContain("This needs node 22.18 or later")
   })
 })
 
