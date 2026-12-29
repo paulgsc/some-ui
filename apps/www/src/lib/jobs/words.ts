@@ -305,7 +305,7 @@ export const sayItAloud = "Or say it, up to a minute"
 export const voiceGoesHome = "Each goes home with what you add it to."
 
 /** Under a pick's: one not added leaves the form too (`abandonedVoice`). */
-export const pickVoiceGoesHome = `${voiceGoesHome} One you don't add goes home on its own, and leaves this form, once the pick is closed and you haven't used the form for ${String(LAPSE_DAYS)} days.`
+export const pickVoiceGoesHome = `${voiceGoesHome} One you don't add goes home on its own, and leaves this form, once the pick has lapsed or closed and you haven't used the form for ${String(LAPSE_DAYS)} days.`
 
 export const endedAs = (result: DebriefResult): string =>
   `Ended: ${endingLabels[result]}. Add replies and interviews under Record as they come.`

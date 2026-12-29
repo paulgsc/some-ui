@@ -1066,6 +1066,21 @@ describe("createJobsRuntime", () => {
       expect(formTakes(runtime.getSnapshot().state, OWNER)).toEqual([])
     })
 
+    it("isn't one on the screen as its notes were last played or let go, though Android ended the app with no word", async () => {
+      for (const act of ["play", "let go"]) {
+        const { open, exchange, wait } = await phone([])
+        const runtime = await open()
+        runtime.formOpen(OWNER)
+        wait(4)
+        if (act === "play") runtime.voice.play("a")
+        else runtime.voice.letGo("a", "phone")
+        await settle()
+        const next = await open()
+        await exchange(next)
+        expect(filed(next), act).toEqual([undefined])
+      }
+    })
+
     it("isn't one another open copy of the app was used in", async () => {
       const { open, exchange } = await phone([])
       const [one, other] = [await open(), await open()]

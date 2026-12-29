@@ -14,8 +14,9 @@
  *
  * Every open copy of the app reads and adds to the one list, the later day
  * standing. A day that can't be kept takes the list with it, so no older one
- * stands for it; then a form opened with nothing typed counts as unused once
- * the app closes.
+ * stands for it. Then a form opened with nothing typed counts as unused once
+ * the app closes, and one with something typed as used at each start, so its
+ * notes wait until there is room.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import {
@@ -61,24 +62,29 @@ export function formUse(
   let isKept = true
   const opened: Array<string> = []
 
-  const later = (one: Days, other: Days): Days => {
-    const days = new Map(one)
-    for (const [owner, day] of other) {
-      const known = days.get(owner)
-      if (known === undefined || known < day) days.set(owner, day)
+  /**
+   * Each form's last day by `today`, over this run and every copy. A later one
+   * was noted by a clock then ahead, and says nothing.
+   */
+  const daysBy = (today: string): Days => {
+    const days = new Map<string, string>()
+    const kept = openKept(storage, FORM_USE_KEY, readDays, {}).value
+    for (const [owner, day] of [...Object.entries(kept), ...mine]) {
+      if (day <= today && day > (days.get(owner) ?? "")) days.set(owner, day)
     }
     return days
   }
-  const stored = (): Days =>
-    new Map(Object.entries(openKept(storage, FORM_USE_KEY, readDays, {}).value))
 
   const noteDay = (owners: ReadonlyArray<string>): void => {
     if (owners.length === 0) return
     const today = pacificDay(now())
     if (isKept && owners.every((owner) => mine.get(owner) === today)) return
-    mine = later(mine, new Map(owners.map((owner) => [owner, today])))
+    mine = new Map([
+      ...mine,
+      ...owners.map((owner): [string, string] => [owner, today]),
+    ])
     const typed = new Set(drafts())
-    const next = [...later(stored(), mine)].filter(
+    const next = [...daysBy(today)].filter(
       ([owner, day]) => typed.has(owner) || !hasLapsed(day, today)
     )
     isKept = writeKept(
@@ -95,7 +101,7 @@ export function formUse(
     }
   }
 
-  const known = stored()
+  const known = daysBy(pacificDay(now()))
   noteDay(drafts().filter((owner) => !known.has(owner)))
 
   return {
@@ -115,7 +121,7 @@ export function formUse(
     inUse: (): ReadonlySet<string> => {
       noteDay(opened)
       const today = pacificDay(now())
-      const days = [...later(stored(), mine)]
+      const days = [...daysBy(today)]
       return new Set([
         ...opened,
         ...days

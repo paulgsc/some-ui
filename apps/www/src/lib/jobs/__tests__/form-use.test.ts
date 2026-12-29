@@ -73,3 +73,18 @@ it("counts a form on the screen as used each day the app is, and keeps an abando
   next.used("b")
   expect(used(formUse(storage, now, () => ["typed"]))).toEqual(["a", "b"])
 })
+
+it("ignores a day noted by a clock that was ahead, here or on the phone, and notes the day it is", () => {
+  const storage = inMemoryStorage()
+  const now = vi.fn(day(400))
+  const forms = formUse(storage, now, () => ["typed"])
+  forms.used("a")
+  now.mockImplementation(day(1))
+  expect(used(forms)).toEqual([])
+  forms.used("b")
+  // Its draft is there, so it counts as typed when the app next opens.
+  const next = formUse(storage, now, () => ["typed"])
+  expect(used(next).sort()).toEqual(["b", "typed"])
+  now.mockImplementation(day(4))
+  expect(used(next)).toEqual([])
+})
