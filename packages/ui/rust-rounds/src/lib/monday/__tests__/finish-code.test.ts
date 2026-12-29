@@ -6,8 +6,6 @@
  * week, the clones given (none, one, both), and what each reference finds
  * there (its lines, a file too short, no clone of its repository).
  */
-import type { RustcRun } from "@rust-rounds/lib/formats"
-import { RustcRunSchema } from "@rust-rounds/lib/formats"
 import { WeekV2Schema } from "@rust-rounds/lib/formats/week"
 import { REAL_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
 import type { CodeHeads, Prepared } from "@rust-rounds/lib/monday/bundle"
@@ -23,6 +21,8 @@ import {
 import sampleRuns from "@rust-rounds/lib/monday/sample/runs.json"
 import { ValuesSchema } from "@rust-rounds/lib/monday/values"
 import type { ReadFile } from "@some-ui/core-utils"
+import type { RustcRun } from "@some-ui/program-proof"
+import { RustcRunSchema } from "@some-ui/program-proof"
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 

@@ -4,7 +4,6 @@
  * labelled span, in rustc's order, and a suggestion applied to the
  * program's own lines; the printout is kept whole in a terminal's colours.
  */
-import type { Diagnostic, DiagnosticSpan } from "@rust-rounds/lib/formats"
 import {
   applySuggestions,
   diagnosticView,
@@ -26,6 +25,7 @@ import {
   E0507_PROGRAM,
 } from "@rust-rounds/lib/rustc-view/fixture"
 import { INDEXING_01_RUNS } from "@rust-rounds/lib/worked-example"
+import type { Diagnostic, DiagnosticSpan } from "@some-ui/program-proof"
 import { describe, expect, it } from "vitest"
 
 const E0277 = INDEXING_01_RUNS["a"]

@@ -223,20 +223,45 @@ export const sessionNotesRefused = (
   notes.filter((note) => isRefused(note, sent.sessionNotes))
 
 /**
+ * A session a note here can be of: one on this phone, or, with home's id for
+ * it, one that left (`lib/study-sessions/left`), which the receipt no longer has.
+ */
+export type NamedSession = Pick<SessionRecord, "id" | "createdAt"> & {
+  readonly homeId?: string
+}
+
+/** Home's ids for the session `id`: from the copy receipt, and `sessions`. */
+export function homeIdsHere(
+  storage: KeyedStorage | null,
+  sessions: ReadonlyArray<NamedSession>
+): (id: string) => ReadonlyArray<string> {
+  const receipt = storage === null ? {} : readReceipt(storage)
+  const left = new Map(sessions.map(({ id, homeId }) => [id, homeId]))
+  return (id) => {
+    const homeId = left.get(id)
+    return [
+      ...homeIdsOf(receipt, id),
+      // Its own id says nothing more.
+      ...(homeId === undefined || homeId === id ? [] : [homeId]),
+    ]
+  }
+}
+
+/**
  * Names the session of each note here by what this phone knows of it: when it
- * was made, from `sessions`, and home's ids for it, from the copy receipt.
+ * was made, from `sessions`, and home's ids for it (`homeIdsHere`).
  */
 export function nameSessionNotes(
   storage: KeyedStorage | null,
-  sessions: ReadonlyArray<SessionRecord>
+  sessions: ReadonlyArray<NamedSession>
 ): void {
   const made = new Map(sessions.map((s) => [s.id, s.createdAt]))
-  const receipt = storage === null ? {} : readReceipt(storage)
+  const homeIds = homeIdsHere(storage, sessions)
   const matchOf = (sessionId: string): SessionMatch => {
     const sessionCreatedAt = made.get(sessionId)
     return {
       ...(sessionCreatedAt === undefined ? {} : { sessionCreatedAt }),
-      homeSessionIds: homeIdsOf(receipt, sessionId),
+      homeSessionIds: homeIds(sessionId),
     }
   }
   nameNotes(matchOf)

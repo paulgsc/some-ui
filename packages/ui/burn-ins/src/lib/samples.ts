@@ -292,6 +292,35 @@ export const SAMPLES: Readonly<
       { x: 0.12, y: 0.22, label: "Delta Herons" },
     ],
   },
+  quiz: {
+    kicker: "QUIZ · A SAMPLE",
+    title: "Does forEach wait for each await? What does this print?",
+    stamp: SAMPLE_STAMP,
+    code: [
+      "const list = [300, 100, 200]",
+      "list.forEach(async (ms) => {",
+      "  await wait(ms)",
+      "  console.log(ms)",
+      "})",
+      'console.log("done")',
+    ].join("\n"),
+    choices: [
+      {
+        id: "A",
+        text: "300, 100, 200, done",
+        note: "A for...of loop does this",
+      },
+      {
+        id: "B",
+        text: "done, 100, 200, 300",
+        note: "forEach drops each promise, so all three wait at once",
+      },
+      { id: "C", text: "100, 200, 300, done", note: "That needs Promise.all" },
+    ],
+    right: "B",
+    picked: "A",
+    proof: "Run with node 22.24.0: done, 100, 200, 300",
+  },
   rule: {
     kicker: "RULE · A SAMPLE",
     title: "How stale is this card?",

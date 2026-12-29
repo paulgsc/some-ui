@@ -2,8 +2,6 @@
  * `finish` puts no week whose opening isn't the standing set as it stands
  * (C737): a copy that drifts from the set is refused, never written.
  */
-import type { RustcRun } from "@rust-rounds/lib/formats"
-import { RustcRunSchema } from "@rust-rounds/lib/formats"
 import type { Opening } from "@rust-rounds/lib/formats/week"
 import { prepare } from "@rust-rounds/lib/monday/bundle"
 import { finish } from "@rust-rounds/lib/monday/finish"
@@ -16,6 +14,8 @@ import {
 } from "@rust-rounds/lib/monday/sample"
 import sampleRuns from "@rust-rounds/lib/monday/sample/runs.json"
 import { openingOfWeek } from "@rust-rounds/lib/opening"
+import type { RustcRun } from "@some-ui/program-proof"
+import { RustcRunSchema } from "@some-ui/program-proof"
 import { describe, expect, it, vi } from "vitest"
 import { z } from "zod"
 

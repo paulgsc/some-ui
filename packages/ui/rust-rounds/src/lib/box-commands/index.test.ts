@@ -421,6 +421,7 @@ describe("boxCommands", () => {
       week: "2026-w53",
       ticket: "QM-311",
       n: 2,
+      language: "rust",
       starter,
     })
     const desk = join(cache, "rr", "desk", "2026-w53-QM-311-2")
@@ -433,6 +434,40 @@ describe("boxCommands", () => {
       `rustc --edition 2024 -C opt-level=0 main.rs in ${desk}`
     )
     expect(readFileSync(join(desk, "main.rs"), "utf8")).toBe("// mine\n")
+  })
+})
+
+describe("a TypeScript starter's commands (RR41)", () => {
+  it("writes main.ts once, and checks and runs it as the routine did", () => {
+    const cache = mkdtempSync(join(tmpdir(), "rr-"))
+    const commands = boxCommands({
+      kind: "starter",
+      week: "2027-w02",
+      ticket: "TB-104",
+      n: 1,
+      language: "typescript",
+      starter: "console.log(1)\n",
+    })
+    const desk = join(cache, "rr", "desk", "2027-w02-TB-104-1")
+    expect(paste(commandFor(commands, "openTypeScriptStarter"), cache)).toBe(
+      `vim main.ts in ${desk}\n`
+    )
+    expect(readFileSync(join(desk, "main.ts"), "utf8")).toBe("console.log(1)\n")
+    const run = commandFor(commands, "runTypeScriptStarter")
+    expect(run).toContain(
+      "npx --yes -p typescript@7 tsc main.ts --ignoreConfig --noEmit --strict "
+    )
+    expect(run).toMatch(/ && node main\.ts$/)
+    // The check in it, on this node and on one that doesn't erase types.
+    const check = run.match(/node -e '([^']+)'/)?.[1] ?? ""
+    const checked = (before: string): ReturnType<typeof spawnSync> =>
+      spawnSync(process.execPath, ["-e", before + check], { encoding: "utf8" })
+    expect(checked("").status).toBe(0)
+    const old = checked(
+      "Object.defineProperty(process, 'features', { value: {} });"
+    )
+    expect(old.status).toBe(1)
+    expect(old.stderr).toContain("This needs node 22.18 or later")
   })
 })
 

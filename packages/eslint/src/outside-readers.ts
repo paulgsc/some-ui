@@ -74,7 +74,11 @@ export const OUTSIDE_READERS: ReadonlyArray<OutsideReader> = [
     "apps/mobile/android/app/src/main/res/drawable/",
   ]),
   // What two sides of one exchange agree on.
-  when("apps/mailbox/src/__tests__/core.test.ts", ["packages/job-desk/src/"]),
+  when("apps/mailbox/src/__tests__/core.test.ts", [
+    "packages/job-desk/src/",
+    "packages/ui/interview-week/src/lib/quickfire/set.ts",
+    "packages/video-render/src/sample/videos/quickfire/cut-list.json",
+  ]),
   when("packages/job-desk/src/__tests__/home-index.test.ts", [
     "apps/mailbox/src/folders.ts",
   ]),

@@ -55,6 +55,7 @@ const RECORDS: ReadonlyArray<Folder> = [
   "pickup",
   "picked",
   "outcome",
+  "quickfire-key",
 ]
 
 /**
@@ -93,6 +94,9 @@ export const ASKED: ReadonlyArray<Folder> = RECORDS.filter(
  * deployed (paulgsc/some-ui#2875), and `outcome`, which home's half of
  * JOBMAIL adds the same way (#3789).
  * A file added to one rings the bell (`RINGS`).
+ * Never `quickfire-key`: it holds the answers of the week's Quickfire cards,
+ * which the phone is not told (paulgsc/some-ui#4469). The archive role takes
+ * one like any record, once its week is over (`core.ts`, `serve`; C3031).
  */
 export const HOME_READS: ReadonlyArray<Folder> = [
   "brief",
@@ -119,6 +123,7 @@ export const ROLES: { readonly [R in Role]: Grant & { readonly role: R } } = {
       "picked",
       "deploy",
       "outcome",
+      "quickfire-key",
     ],
     ask: ASKED,
     move: [],
