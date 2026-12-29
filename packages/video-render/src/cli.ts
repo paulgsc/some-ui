@@ -93,6 +93,9 @@
  * `feedback` folder (a list of its bodies), its `pickup` folder (a list of
  * its bodies) and the names in its `picked` folder (a list of names).
  *
+ * A render and `call-facts` say where they are on stderr as they go
+ * (`command-progress.ts`, #2793); `--quiet` leaves that out.
+ *
  * `pnpm --filter` runs this from the package; INIT_CWD is where it was typed.
  */
 
@@ -124,6 +127,7 @@ import {
 } from "./cli-files"
 import { convert } from "./cli-timeline"
 import { clipFolderProblems, parseClipIndex } from "./clip"
+import { QUIET_OPTION, sayingWhere } from "./command-progress"
 import { CUES, cueWav } from "./cues"
 import { compareHearings } from "./hearings"
 import { MUSIC_BED, musicBedWav } from "./music-bed"
@@ -169,19 +173,21 @@ type Command = (typeof COMMANDS)[number]
 const isCommand = (word: string | undefined): word is Command =>
   COMMANDS.some((command) => command === word)
 
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    ...QUIET_OPTION,
+    series: { type: "string" },
+    out: { type: "string", default: "outputs/video.mp4" },
+    "without-burn-ins": { type: "boolean", default: false },
+    from: { type: "string" },
+    to: { type: "string" },
+    repo: { type: "string", multiple: true, default: [] },
+    at: { type: "string", multiple: true, default: [] },
+  },
+})
+
 async function main(): Promise<void> {
-  const { values, positionals } = parseArgs({
-    allowPositionals: true,
-    options: {
-      series: { type: "string" },
-      out: { type: "string", default: "outputs/video.mp4" },
-      "without-burn-ins": { type: "boolean", default: false },
-      from: { type: "string" },
-      to: { type: "string" },
-      repo: { type: "string", multiple: true, default: [] },
-      at: { type: "string", multiple: true, default: [] },
-    },
-  })
   const [first, second, third, fourth, fifth, sixth] = positionals
   const command = isCommand(first) ? first : null
   switch (command) {
@@ -488,4 +494,15 @@ async function main(): Promise<void> {
   }
 }
 
-await runCommand(main)
+/**
+ * The subcommands that run long enough to say where they are, as a render
+ * does. The rest are done in a few seconds, the music bed's included.
+ */
+const LONG: ReadonlyArray<Command> = ["call-facts"]
+
+const [asked] = positionals
+await runCommand(() =>
+  isCommand(asked) && !LONG.includes(asked)
+    ? main()
+    : sayingWhere(isCommand(asked) ? `render ${asked}` : "render", values, main)
+)

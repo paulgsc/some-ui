@@ -10,6 +10,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { z } from "zod"
 
+import { commandProgress } from "./command-progress"
 import { TimedWordSchema } from "./cut-list"
 import { levelLine } from "./owner-takes"
 import { BITEXACT, QUIET } from "./plan"
@@ -230,7 +231,11 @@ export async function sayLines({
     speaker === null ? null : await speakerOf(root, speaker, policy, ports)
   const takes: Array<StillTake | null> = []
   if (announce) process.stdout.write(`scenes ${String(lines.length)}\n`)
-  for (const line of lines) {
+  for (const [i, line] of lines.entries()) {
+    commandProgress().part({
+      name: "line",
+      of: { index: i + 1, total: lines.length },
+    })
     takes.push(
       say === null
         ? null

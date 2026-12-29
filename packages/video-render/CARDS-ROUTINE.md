@@ -63,7 +63,10 @@ Typing lengthens a card, about three quarters of a second plus 45
 milliseconds a character, so a scene's words must run past its last line's
 time and typing, or the scene ends before it is shown. Pin it for an essay
 that types commands on screen; home draws it once its render image is
-rebuilt. Version 3 plays spoken cards, version 4 also moves each voice on at
+rebuilt. Version 8 is version 7 with the quiz card (`quiz`), a question with
+lettered choices that Quickfire's essays ask and then answer (C3047); those
+are written by `@some-ui/interview-week`'s `lib/quickfire/essay.ts`, not by
+this routine. Version 3 plays spoken cards, version 4 also moves each voice on at
 each chapter, so the narrator of one card is not the narrator of the next
 (C840), and version 5 adds a chart card, `bars`. Versions 2 and 3 keep one
 narrator for every card, and version 1 essays are silent, from before this
@@ -137,7 +140,8 @@ Since you, months later, are the listener:
 - Keep a chapter line to one short sentence. Keep the whole essay under
   about eight minutes (a scene's narration is usually 80 to 150 words);
   a subject that needs more may run to twelve (C1426). Past twelve
-  `cards-check` refuses it: split the subject into two essays.
+  `cards-check` refuses it: split the subject into two essays. (A week of
+  Quickfire's cards has a length of its own, C3048.)
 
 ## Steps
 

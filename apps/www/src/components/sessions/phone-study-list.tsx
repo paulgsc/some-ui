@@ -266,9 +266,10 @@ export const PhoneStudyList = ({
   sessions,
   fromHome,
   left,
+  missing,
   past,
   initialFilter,
-}: Omit<StudySessions, "lines"> & {
+}: StudySessions & {
   /** The filter a link opens it under (My data's Written reflections). */
   initialFilter?: "written"
 }): JSX.Element => {
@@ -337,6 +338,9 @@ export const PhoneStudyList = ({
       />
       {/* Under the list, so what home's answer brings moves no session (HS1). */}
       {past && <p className="text-muted-foreground text-sm">{OLDER.past}</p>}
+      {missing.size > 0 && !past && (
+        <p className="text-muted-foreground text-sm">{OLDER.missing}</p>
+      )}
       <ReflectionsElsewhere sessions={sessions} />
       {sessions
         .filter((session) => acted.has(session.id))

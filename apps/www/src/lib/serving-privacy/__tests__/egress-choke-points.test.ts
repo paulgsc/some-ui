@@ -174,6 +174,8 @@ const SAID_IN_LINK = [
 const SAID_KEPT_IN = [
   // Reads LeetType's sessions among the logs, whose answers are played, not said.
   "lib/home-link/leetype-copy",
+  // Has the copies read again for the export, and hands on counts alone.
+  "lib/home-link/notes-for-export",
   // Follows the stores, and reads which of the shelf is on this phone.
   "lib/home-link/practice-reads",
   // Which records home refused, by kind and key.
@@ -198,7 +200,8 @@ const SAID_READERS = [
   "components/device-home-glyph.tsx",
   "components/refused-notice.tsx",
   "components/settings/device-kept-on-home.tsx",
-  // The study-context export: home's audio of a recording that left the phone.
+  // The study-context export: home's audio of a recording that left the phone,
+  // and its notes of the sessions (C3016).
   "lib/agent-export/index.ts",
   "lib/clock/day-hearing-home.ts",
   "lib/clock/home-records.ts",

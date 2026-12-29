@@ -14,6 +14,7 @@ import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import { ShelfFullError } from "@some-ui/voice-capture"
 import { memoryShelf } from "@some-ui/voice-capture/testing"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import type { MockInstance } from "vitest"
 import { afterEach, expect, it, vi } from "vitest"
 
 import { servesRun } from "@/lib/home-link/serves-now"
@@ -22,6 +23,8 @@ import { copyRunning } from "@/lib/home-link/voice-copy"
 import { voiceRefusal } from "@/lib/home-link/voice-held"
 import { sendVoice } from "@/lib/home-link/voice-run"
 import { watchVoiceNotes } from "@/lib/home-link/voice-watch"
+import { rustWeekDesk } from "@/lib/rust-rounds"
+import type { VoiceRefusal } from "@/lib/voice-home/model"
 import type { VoiceHome } from "@/lib/voice-home/runtime"
 import { createVoiceHome } from "@/lib/voice-home/runtime"
 import { RefusedNotice } from "@/components/refused-notice"
@@ -34,7 +37,17 @@ const app = vi.hoisted(
     epoch: number
     /** Whether the voice lane is sending, as its run says. */
     run: { running: boolean }
-  } => ({ home: null, bites: [], epoch: 43, run: { running: false } })
+    pairing: string
+    /** Who listens to the link, to hear the pairing move. */
+    readonly heard: Set<() => void>
+  } => ({
+    home: null,
+    bites: [],
+    epoch: 43,
+    run: { running: false },
+    pairing: "p1",
+    heard: new Set(),
+  })
 )
 vi.mock("@/lib/voice-home", () => ({
   phoneVoiceHome: (): VoiceHome | null => app.home,
@@ -67,10 +80,13 @@ vi.mock("@/lib/home-link/compat-read", () => ({
 vi.mock("@/lib/home-link", async (actual) => ({
   ...(await actual<object>()),
   homeLink: (): unknown => ({
-    subscribe: () => (): void => undefined,
+    subscribe: (listener: () => void): (() => void) => {
+      app.heard.add(listener)
+      return (): void => void app.heard.delete(listener)
+    },
     getSnapshot: () => ({ link: { kind: "paired" } }),
   }),
-  pairing: (): unknown => ({ kind: "paired", id: "p1" }),
+  pairing: (): unknown => ({ kind: "paired", id: app.pairing }),
 }))
 vi.mock("@/lib/home-link/lanes", async (actual) => ({
   ...(await actual<object>()),
@@ -144,13 +160,15 @@ const front = async (): Promise<void> => {
   await copyRunning()
 }
 const run = (send: HomeCall): Promise<unknown> =>
-  sendVoice(send, { pairing: "p1" })
+  sendVoice(send, { pairing: app.pairing })
 
 afterEach(() => {
   stop()
   stop = (): void => undefined
   cleanup()
   app.epoch = 43
+  app.pairing = "p1"
+  vi.restoreAllMocks()
 })
 
 it("sends again, once home is another version, what the last one refused, across a restart", async () => {
@@ -297,7 +315,7 @@ it("says nothing while one goes again, nor of one whose recording is gone", () =
     unmount()
     return line
   }
-  const fields = { id: "b1", why: "x", because: "fields" }
+  const fields = { id: "b1", why: "x", because: "fields", to: "p1" }
   const gone = { id: "b2", why: "its recording is gone from this phone" }
   expect(said([fields])).toContain("1 recording")
   // One stuck going again silences itself alone.
@@ -331,3 +349,82 @@ it("says home didn't take it, once, though it is refused again later", async () 
   expect(app.home?.getSnapshot().refused).toHaveLength(1)
   expect(screen.queryByRole("status")).toBeNull()
 })
+
+/** The Rust week holding one take, `w1`, on `line`. */
+function weekHolds(line: string): MockInstance<(typeof rustWeekDesk)["kept"]> {
+  vi.spyOn(rustWeekDesk, "audio").mockResolvedValue(new Blob(["said"]))
+  return vi
+    .spyOn(rustWeekDesk, "kept")
+    .mockReturnValue([
+      { id: "w1", line, takenAt: 0, mimeType: "audio/webm", durationMs: 1 },
+    ])
+}
+
+it("HP1: one an earlier build kept refused, saying neither whose it is nor which home, waits for its store and is asked of this home (#2955)", async () => {
+  weekHolds("2026-w46:QM-311:1")
+  app.bites = []
+  servesRun().forget()
+  const storage = memoryStorage()
+  storage.setItem(
+    "some-ui:voice-home",
+    JSON.stringify({
+      waiting: [],
+      held: [],
+      refused: [{ id: "w1", why: "x" }],
+      roomless: [],
+      pairing: "p1",
+    })
+  )
+  open(storage)
+  // Its store holds it back until home says what it serves.
+  await copyRunning()
+  expect(app.home?.getSnapshot().refused).toMatchObject([
+    { id: "w1", retrying: true },
+  ])
+  await front()
+  await run(homeTaking(FIXED).send)
+  expect(app.home?.getSnapshot()).toMatchObject({ held: ["w1"], refused: [] })
+})
+
+it.each(["2026-w46:QM-311:1", "2026-w46:QM-311"])(
+  "HP1: a Rust week's take (%s) one home refused goes to the next, though it waits until that one says what it serves (#2955)",
+  async (line) => {
+    const kept = weekHolds(line)
+    const pairAnew = async (id: string): Promise<void> => {
+      app.pairing = id
+      servesRun().forget()
+      for (const listener of [...app.heard]) listener()
+      await copyRunning()
+    }
+    const refused = (): VoiceRefusal | undefined =>
+      app.home?.getSnapshot().refused.find(({ id }) => id === "w1")
+    app.bites = []
+    open(memoryStorage())
+    await front()
+    const refusing: HomeCall = () =>
+      Promise.resolve({ status: 409, body: "{}" })
+    await run(refusing)
+    expect(refused()).toMatchObject({ to: "p1" })
+
+    await pairAnew("p2")
+    await front()
+    await run(refusing)
+    expect(refused()).toMatchObject({ to: "p2" })
+    expect(refused()?.retrying).toBeUndefined()
+
+    await pairAnew("p3")
+    await front()
+    await run(homeTaking(FIXED).send)
+    expect(app.home?.getSnapshot()).toMatchObject({ held: ["w1"], refused: [] })
+
+    // Refused, then deleted here: set back at the run once the next home has answered.
+    app.home?.heardSound("w1", "p3", false)
+    await front()
+    await run(refusing)
+    kept.mockReturnValue([])
+    await pairAnew("p4")
+    await front()
+    await run(homeTaking(FIXED).send)
+    expect(refused()?.retrying).toBeUndefined()
+  }
+)

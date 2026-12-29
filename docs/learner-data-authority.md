@@ -1378,7 +1378,9 @@ says it holds, and LA13 how a voice note gets home.
   `readSent` in `lib/home-link/sent.ts`), that it holds that very
   item: for example, a session read back
   equal to the phone's (`confirmHeld`, `sameRecord`) and unchanged since
-  (`letGoUnchanged`); a written reflection or an ask home answered with exactly
+  (`letGoUnchanged`), or, an older one leaving on its own, listed so by home in
+  the very read it leaves on, as it was before that was asked for (SOL1,
+  `lib/study-sessions/leave.ts`); a written reflection or an ask home answered with exactly
   as sent (`heldWritten` for `trimOffline`, `heldPrompts` for
   `sceneAsks.held`), a scene note only once home also holds the ask that named
   it or it is out of the draft; a written reflection, an ask, a session's stops, counts and one-tap answers, and a sitting of
@@ -1433,7 +1435,9 @@ says it holds, and LA13 how a voice note gets home.
   let go of a record changed since it was sent; one that has the shelf's
   settling take an item from the phone's own without home's list naming those
   very bytes, or without home having answered for that keep before the list was
-  asked for; one that lets a hunch go that home hasn't
+  asked for; one that has a study session leave on its own without home's list
+  naming it as `sameRecord` compares it, before the phone's copy of home's is
+  stored with it, or while it is unfinished, today's or open; one that lets a hunch go that home hasn't
   answered, or that it refused; or one that drops a note's record of home's copy before every
   store has let go; one that lets `readSent` return a record kept under a
   pairing to another home or account, or where home named no account; one that
@@ -1454,7 +1458,7 @@ says it holds, and LA13 how a voice note gets home.
   `drain.test.ts`, `reflections.test.ts`, `prompts.test.ts`,
   `leave-on-answer.test.ts`, `asked-again.test.ts`, `sittings-let-go.test.ts`, `studio-log.test.ts`,
   `went-at-close.test.ts`, `voice-send.test.ts`; `lib/session-reflection/__tests__/policy.test.ts`;
-  `lib/scene-ask/index.test.ts`; `lib/scene-voice/runtime.test.ts`;
+  `lib/study-sessions/__tests__/leave.test.ts`; `lib/scene-ask/index.test.ts`; `lib/scene-voice/runtime.test.ts`;
   `components/settings/__tests__/device-storage.test.tsx`), and who starts a
   session's let-go or the clear by `egress-choke-points`. That no new
   store removes an item on its own is an open set no test or lint can see.
@@ -1481,7 +1485,8 @@ says it holds, and LA13 how a voice note gets home.
   /session-notes/answers/:key` alone, a route home hands nothing on from
   (`paulgsc/server`'s `docs/identity.md`, invariant 43), and past home only in
   the export the owner shares, which stays as it was (Claude's reading of that
-  answer). Two lists
+  answer) but that it carries what home holds of the sessions
+  it lists too, from either phone (C3016). Two lists
   in `apps/www/oxlint.config.ts` hold where a reflection can travel: only the
   modules in `REFLECTION_IMPORTERS` may import one, and the modules that hold
   or show them may import from `@/` only `REFLECTION_MAY_IMPORT`, and nothing

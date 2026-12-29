@@ -8,11 +8,35 @@
  * reflections and path counts, stops, soundbites and the read-aloud practice
  * record) and every recording beside it. The
  * reflections that went out read as shared once the person says they arrived
- * (`handOff`). Written reflections reach the routine from home through the
+ * (`handOff`). On a paired phone, what home holds of these sessions' notes is
+ * read first and goes beside this phone's own (`home-link/notes-for-export`,
+ * C3016): what left the phone since, and what the other phone noted of them.
+ * Written reflections reach the routine from home through the
  * Jobs mailbox (LA24).
  *
  * The `agent` case of the hand-off family (`HandOff`, `@some-ui/core-utils`,
  * RR35), whose return is "it arrived" (`handOff`), not which model read it.
+ *
+ * SEX1 (promise, Change-Kind: defect, #4465):
+ * - Claim: each stop, written reflection, session's quick answers and count
+ *   of a session the export lists that this phone or its paired home holds is
+ *   in it once, under that session, or the export and the screen say home
+ *   didn't give all it has (`fromHome`).
+ * - Family: what it is × where it is (this phone, home alone, both, leaving as
+ *   the export is made) × which phone noted it × the id it names its session by
+ *   × home answering, failing, away or held away, or none paired × the app in
+ *   front or gone to the background as the export is made.
+ * - Tolerance: of what home holds, the stops, answers and reflections written
+ *   first, past what this phone's copies have room for (`COPIES`) or home gives
+ *   (its newest 1,000 reflections), aren't in it, nor is a note under an id
+ *   neither it nor this phone names the session by; the file says so. A
+ *   session's quick answers are the set NRB1 shows, but that on a phone too full
+ *   to note home's id for the session, those taken back here can be in it as the
+ *   other phone gave them. Of a session's counts it has this phone's, the last
+ *   counted where it has them under two ids, else the last to reach home. What
+ *   its person let go on this phone isn't in it.
+ * - Proof: `index.test.ts`, and `lib/home-link/__tests__/session-notes-shown.test.tsx`
+ *   through the app's own wiring.
  *
  * Phone-only: rendered only in the device build, so no other profile ships it
  * (`build.paths.ts`).
@@ -34,6 +58,9 @@ import type {
 import type { Missing } from "@some-ui/voice-capture"
 import { gathered } from "@some-ui/voice-capture"
 
+import { readNotesForExport } from "@/lib/home-link/notes-for-export"
+import type { NamedSession } from "@/lib/home-link/session-notes"
+import { homeIdsHere, nameSessionNotes } from "@/lib/home-link/session-notes"
 import { askAudio, homeHasNoSound } from "@/lib/home-link/voice-audio"
 import { foreignValue } from "@/lib/intent/foreign"
 import type { LeetypeTake, LeetypeTakeNote } from "@/lib/leetype-takes"
@@ -48,16 +75,22 @@ import {
   QUESTIONS,
   reflections,
 } from "@/lib/session-reflection"
+import type { PathCounts, Stop } from "@/lib/session-stop"
 import {
   allPathCounts,
   allStops,
-  pathCounts,
+  pathCountsIn,
   REASONS,
+  stopsAtHome,
 } from "@/lib/session-stop"
 import type { SharedFile, ShareWait } from "@/lib/share-files"
 import { atSheet, shareFiles } from "@/lib/share-files"
+import { atHomeAs } from "@/lib/study-sessions/at-home"
 import { ownStudySessions } from "@/lib/study-sessions/own"
 import type { SessionRecord } from "@/lib/tenant"
+
+import type { Note, OfSession } from "./of-session"
+import { ofSession } from "./of-session"
 
 type Gathered = ReturnType<typeof gathered>
 
@@ -92,10 +125,13 @@ const LEETYPE_ROUND_LEDGER =
   "`leetypeRoundLedger` is what an earlier build kept about Def. 1.7 rounds (the round ledger, retired with those rounds in some-ui #1941), exactly as stored and still on the phone so that it is not lost; null when the phone holds none or could not read it."
 
 const STOPS =
-  "`stops` are the times a session was stopped before its end, each with when (`stoppedAt`), how far in (`elapsedMs` of `plannedMs`, in `scene`), `via` a tap on \"Got to go\" or leaving (`left`: the app went to the background, or Android's back button or a link in the app closed the session's screen), the optional `reason` (`legend` reads it) and where it was given (`reasonFrom`), and `outcome` (open, resumed, done or lapsed, as of `settledAt`). Not every departure is a stop: one the learner was back from within a minute (a glance), and a tap taken back before leaving (\"Oops, keep going\"), are deleted, and `paths` counts them instead. A phone once kept only its newest 20 stops, so an old session can show none; and on a phone paired with the learner's home server each goes there to be kept, and the stops of sessions no longer on the phone then leave it past the newest 50. `sessionCreatedAt` is when its session was made and `homeSessionIds` that server's ids for it, when known."
+  "`stops` are the times a session was stopped before its end, each with when (`stoppedAt`), how far in (`elapsedMs` of `plannedMs`, in `scene`), `via` a tap on \"Got to go\" or leaving (`left`: the app went to the background, or Android's back button or a link in the app closed the session's screen), the optional `reason` (`legend` reads it) and where it was given (`reasonFrom`), and `outcome` (open, resumed, done or lapsed, as of `settledAt`). Not every departure is a stop: one the learner was back from within a minute (a glance), and a tap taken back before leaving (\"Oops, keep going\"), are deleted, and `paths` counts them instead. A phone once kept only its newest 20 stops, so an old session can show none; and on a phone paired with the learner's home server each goes there to be kept, and the stops of sessions no longer on the phone then leave it past the newest 50; those of the sessions listed here are the phone's and that server's together (`fromHome`). `sessionCreatedAt` is when its session was made and `homeSessionIds` that server's ids for it, when known."
 
 const PATHS =
-  '`paths` counts, for one session, what the stops cannot show: `opens`, how many times the session\'s screen opened while it was unfinished, the first time included, or, of a scheduled one with no stop to pick up or close, its first Play (more than one means it was left and reopened); `glances`, departures the learner was back from within a minute; `takenBack`, "Got to go" taps taken back before leaving ("Oops, keep going"); and `pickUps`, stops picked up again (each also reads `resumed`). They are counted from the first app version that counted them; null means none were counted for that session, or, for an old one, that it was dropped when a phone kept only the 20 sessions counted most recently. Those of a session no longer on the phone can have left it once the learner\'s home server had them. A departure the app could not see (the app crashing while on screen) leaves no stop and no glance, only one more `opens` once the session is reopened, and it then starts from the beginning.'
+  '`paths` counts, for one session, what the stops cannot show: `opens`, how many times the session\'s screen opened while it was unfinished, the first time included, or, of a scheduled one with no stop to pick up or close, its first Play (more than one means it was left and reopened); `glances`, departures the learner was back from within a minute; `takenBack`, "Got to go" taps taken back before leaving ("Oops, keep going"); and `pickUps`, stops picked up again (each also reads `resumed`). They are counted from the first app version that counted them; null means none were counted for that session, or, for an old one, that it was dropped when a phone kept only the 20 sessions counted most recently. Those of a session no longer on the phone can have left it once the learner\'s home server had them, and are then read from there (`fromHome`); of a session counted on two phones, those are one phone\'s. A departure the app could not see (the app crashing while on screen) leaves no stop and no glance, only one more `opens` once the session is reopened, and it then starts from the beginning.'
+
+const FROM_HOME =
+  "`fromHome` says which of these the learner's home server, which keeps what each of their phones noted, gave whole for this export: `reflections`, the written ones; `stopsAndAnswers`; and `counts`, the `paths`. Where true, what had left this phone, or another phone noted of a session listed here, is here too, but for the oldest past what that server gives at once and this phone has room to read back, and a note that server keeps under an id this phone doesn't know for the session. Where false, some may be missing. The whole field is null when there is no such server."
 
 const ABOUT = [
   "Exported from the some-ui study app on the learner's phone, for an agent helping them.",
@@ -106,7 +142,8 @@ const ABOUT = [
   "A recording with no file isn't in this export: neither this phone nor the learner's home server gave its audio just then. With `onHome: true` it had left the phone for that server, which keeps it unless it was deleted (`deletedAt`) or that server has lost its audio.",
   STOPS,
   PATHS,
-  "A deleted session's counts, still on the phone, are in `pathsWithoutSession`.",
+  "The counts of a session this phone doesn't list are in `pathsWithoutSession`.",
+  FROM_HOME,
   READ_ALOUD_PRACTICE,
   READ_ALOUD_FEEDBACK,
   GRAMMAR_LENS,
@@ -118,7 +155,7 @@ const ABOUT = [
 
 /** Said only where some are left out. */
 const SESSIONS_LACKING =
-  "`sessionsLacking` is how many finished sessions had left the phone for the learner's home server and are not in `sessions`, since that server didn't give them just then; one deleted there may be counted. What the phone still keeps about them is in `reflectionsWithoutSession`, `pathsWithoutSession` and `stops`."
+  "`sessionsLacking` is how many finished sessions had left the phone for the learner's home server and are not in `sessions`, since that server didn't give them just then, or the phone is no longer paired with it; one deleted there since may be counted. What the phone still keeps about them is in `reflectionsWithoutSession`, `pathsWithoutSession` and `stops`."
 
 function soundbiteFile(bite: Soundbite): string {
   return `soundbite-${bite.id}.${extensionOf(bite.mimeType)}`
@@ -383,7 +420,7 @@ export type AgentExportResult = ShareResult & {
  */
 export function handOff(ids: ReadonlyArray<string>, at = new Date()): void {
   const sent = new Set(ids)
-  const kept = reflections.getSnapshot().kept.filter(inView)
+  const kept = oncePerSet(reflections.getSnapshot().read).filter(inView)
   const heldBack = new Set(
     kept
       .filter(
@@ -419,13 +456,107 @@ async function withHome<T extends { id: string; deletedAt?: number }>(
   return out
 }
 
+/** Each set of answers in `read` once: a session known by two ids shows its set under both. */
+function oncePerSet(
+  read: ReadonlyArray<Reflection>
+): ReadonlyArray<Reflection> {
+  const ids = new Set<string>()
+  return read.filter(({ id }) => !ids.has(id) && ids.add(id).has(id))
+}
+
+/**
+ * `read` under the ids its sessions are listed by (`of`), with one set of
+ * answers a session: the one that shows under that very id, before one home
+ * keeps under another that no set names yet.
+ */
+function asListedOnce(
+  { asListed }: OfSession,
+  read: ReadonlyArray<Reflection>
+): ReadonlyArray<Reflection> {
+  const isSet = ({ body }: Reflection): boolean => body.kind === "answers"
+  const answered = new Set(read.filter(isSet).map(({ sessionId }) => sessionId))
+  return read.flatMap((each) => {
+    const listed = asListed(each)
+    if (listed === each || !isSet(each)) return [listed]
+    if (answered.has(listed.sessionId)) return []
+    answered.add(listed.sessionId)
+    return [listed]
+  })
+}
+
+/**
+ * What this phone knows of home's ids for its sessions: by its own notes, its
+ * copy receipt, and, of one that left it for home, the id it left under.
+ */
+function namesHere(sessions: ReadonlyArray<NamedSession>): Array<Note> {
+  const homeIds = homeIdsHere(localStorageOrNull(), sessions)
+  return [
+    ...sessions.map(({ id }) => ({
+      sessionId: id,
+      homeSessionIds: homeIds(id),
+    })),
+    ...allStops(),
+    ...allPathCounts(),
+    ...reflections.getSnapshot().kept,
+  ]
+}
+
+/**
+ * The reflections there are to read of the listed sessions (`of`), home's
+ * beside this phone's own, each under the id its session is listed by, and
+ * this phone's own on any other. `before` are its own before home was asked:
+ * a written one that has left since, home holding it, is in neither the list
+ * nor home's copy of what the list lacks.
+ */
+function reflectionsOf(
+  of: OfSession,
+  before: ReadonlyArray<Reflection>
+): ReadonlyArray<Reflection> {
+  const { listedAs } = of
+  const { kept, read, letGo } = reflections.getSnapshot()
+  const ids = new Set(read.map(({ id }) => id))
+  const left = before.filter(
+    ({ id, body }) => body.kind === "text" && !ids.has(id) && !letGo.has(id)
+  )
+  // On another, this phone's own even where home's stands in its place.
+  const own = new Set(kept.filter((each) => listedAs(each) === null))
+  const shown = [...read, ...left].filter(
+    (each) => listedAs(each) !== null || own.delete(each) || left.includes(each)
+  )
+  return oncePerSet(asListedOnce(of, [...shown, ...own]))
+}
+
+/** Every stop of a listed session (`of`), home's beside this phone's own, and its own of any other, newest first. */
+const stopsOf = ({ listedAs, asListed }: OfSession): ReadonlyArray<Stop> =>
+  [...allStops(), ...stopsAtHome().filter((stop) => listedAs(stop) !== null)]
+    .map(asListed)
+    .sort((a, b) => b.stoppedAt.localeCompare(a.stoppedAt))
+
+/**
+ * One count a listed session (`of`), this phone's own before the last of
+ * `atHome`, home's; and this phone's own of any other.
+ */
+function countsOf(
+  { listedAs, asListed }: OfSession,
+  atHome: ReadonlyArray<unknown>
+): ReadonlyArray<PathCounts> {
+  const theirs = pathCountsIn(atHome).filter((each) => listedAs(each) !== null)
+  const by = new Map(
+    // Home gives them oldest first and this phone newest; the last here stands.
+    [...theirs, ...allPathCounts().reverse()]
+      .map(asListed)
+      .map((each) => [each.sessionId, each])
+  )
+  return [...by.values()]
+}
+
 /** Opens the share sheet with everything, reflections nested per session. */
 export async function shareAgentExport(
   soundbites: SoundbiteReader,
   now: () => Date = () => new Date(),
   wait?: ShareWait,
   /** Told what it goes without as its sheet opens, however that then ends (SHL1). */
-  opening?: (missing: Missing) => void
+  opening?: (missing: Missing, lacksNotes: boolean) => void
 ): Promise<AgentExportResult> {
   const audio = new Map<string, Blob>()
   const home = gathered(askAudio, homeHasNoSound)
@@ -438,7 +569,21 @@ export async function shareAgentExport(
     const blob = await home.audio(bite.id, soundbites.audio(bite.id))
     if (blob) audio.set(bite.id, blob)
   }
+  const before = reflections.getSnapshot().kept
+  const notes = await readNotesForExport()
   const { sessions, lacking } = await ownStudySessions()
+  // First, so a set given just now is one with home's of its session (NRB1).
+  const named = sessions.map((session): NamedSession => ({
+    id: session.id,
+    createdAt: session.createdAt,
+    homeId: atHomeAs(session)?.homeId,
+  }))
+  nameSessionNotes(localStorageOrNull(), named)
+  const of = ofSession(
+    sessions.map(({ id }) => id),
+    namesHere(named)
+  )
+  const counts = countsOf(of, notes?.counts ?? [])
   // The record before the takes: a take kept in between is then exported
   // without its count, and its entry, rewritten, differs from the one sent
   // and stays for the next export; the other way round, the entry would go
@@ -458,7 +603,7 @@ export async function shareAgentExport(
   )
   const exportedAt = now().toISOString()
   const { bySession, files, sent } = await writeOut(
-    reflections.getSnapshot().kept,
+    reflectionsOf(of, before),
     sessions,
     exportedAt,
     home
@@ -473,7 +618,7 @@ export async function shareAgentExport(
       sessions: sessions.map((session) => ({
         ...summary(session),
         reflections: bySession.get(session.id)?.entries ?? [],
-        paths: pathCounts(session.id),
+        paths: counts.find((each) => each.sessionId === session.id) ?? null,
       })),
       ...(lacking === 0 ? {} : { sessionsLacking: lacking }),
       // Reflections on a session this phone holds none of: deleted or let
@@ -483,10 +628,11 @@ export async function shareAgentExport(
         .flatMap(([sessionId, { entries }]) =>
           entries.map((entry) => ({ sessionId, ...entry }))
         ),
-      pathsWithoutSession: allPathCounts().filter(
-        (counts) => !sessions.some((s) => s.id === counts.sessionId)
+      pathsWithoutSession: counts.filter(
+        (each) => !sessions.some((s) => s.id === each.sessionId)
       ),
-      stops: allStops(),
+      stops: stopsOf(of),
+      fromHome: notes === null ? null : notes.gave,
       readAloudPractice: await readAloudPractice(),
       readAloudFeedback: await readAloudFeedback(),
       grammarLens: lens,
@@ -535,7 +681,12 @@ export async function shareAgentExport(
         ),
         ...files,
       ],
-      atSheet(wait, () => opening?.(home.missing()))
+      atSheet(wait, () =>
+        opening?.(
+          home.missing(),
+          notes !== null && Object.values(notes.gave).includes(false)
+        )
+      )
     ),
   })
   // Only those that went with their audio (SHL1).

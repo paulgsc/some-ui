@@ -17,13 +17,14 @@ import { dueAt, recordOf, weeksBetween } from "@rust-rounds/lib/decay"
 import { REFERENCES } from "@rust-rounds/lib/formats/week"
 import type { Reference, Ticket, Week } from "@rust-rounds/lib/formats/week"
 import { REAL_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
+import { holdsTypeScript } from "@rust-rounds/lib/monday/home-takes"
 import {
   heardByNote,
   noWordsFor,
   readFinalRecord,
 } from "@rust-rounds/lib/monday/record"
 import type { Heard, WeekRecord } from "@rust-rounds/lib/monday/record"
-import { chooseTopics } from "@rust-rounds/lib/monday/topics"
+import { chooseTopics, referencesOf } from "@rust-rounds/lib/monday/topics"
 import type {
   Focus,
   Seed,
@@ -201,6 +202,8 @@ type NextFrame = {
    * `REAL_CODE_FROM`, when no ticket may.
    */
   readonly code: CodeHeads | null
+  /** Whether it holds TypeScript (RR41), and so must: a ticket at least. */
+  readonly typescript: boolean
 }
 
 export type Bundle = {
@@ -651,6 +654,7 @@ export function prepare({
   records,
   transcripts,
   code = {},
+  homeTakesTypeScript = false,
 }: {
   readonly now: Date
   /** The mailbox's `brief` folder's weeks and essays. */
@@ -661,6 +665,8 @@ export function prepare({
   readonly transcripts: ReadonlyArray<MailboxFile>
   /** Each repository's commit, from the clones given (RR32); none given, none read. */
   readonly code?: CodeHeads
+  /** Whether home takes a TypeScript program (`./home-takes`); not said, it doesn't. */
+  readonly homeTakesTypeScript?: boolean
 }): Prepared {
   const { weeks, essays, essayNames, unread, newer } = readBrief(brief)
   const heard = heardByNote(transcripts)
@@ -734,7 +740,9 @@ export function prepare({
       ...(week.company === undefined ? {} : { company: week.company }),
       story: week.story,
       sla: week.sla,
-      references: fullNames(week.references),
+      // A TypeScript focus folded into a week of Rust adds no reference to
+      // it, since a revision changes nothing else (C2565).
+      references: fullNames(referencesOf(week.references, week.tickets)),
       ...(opening.exchanges.length > 0
         ? { opening: { exchanges: opening.exchanges } }
         : {}),
@@ -779,7 +787,9 @@ export function prepare({
   const due = dueAt(recordOf(judgedOf(history)), nextId, pending)
   let next: NextFrame | null = null
   if (!weeks.some((week) => week.id === nextId)) {
+    const typescript = holdsTypeScript(nextId, homeTakesTypeScript)
     const choice: TopicChoice = chooseTopics({
+      typescript,
       weeks,
       focus: foci,
       seeds,
@@ -790,6 +800,7 @@ export function prepare({
       opens: around.opens,
       due: around.due,
       ...choice,
+      typescript,
       unheardFocus,
       pastesSaid: pastesSaidIn(weeks, finals, heard, essayNames),
       inTheWay: inTheWayIn(weeks, finals, heard),

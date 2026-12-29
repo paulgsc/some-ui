@@ -503,7 +503,10 @@ export function emptyHeldReport(): HeldReport {
  * Everything a copy carries: its content, when it was made, and what
  * `restoration` restores.
  */
-function sameRecord(device: SessionRecord, account: SessionRecord): boolean {
+export function sameRecord(
+  device: SessionRecord,
+  account: SessionRecord
+): boolean {
   return (
     sameContent(device, account) &&
     sameStamp(device.createdAt, account.createdAt) &&

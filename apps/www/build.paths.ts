@@ -172,6 +172,10 @@ const DEVICE_MODULES = [
   "apps/www/src/lib/study-sessions/device-hooks.ts",
   "apps/www/src/lib/study-sessions/home.ts",
   "apps/www/src/lib/study-sessions/let-go.ts",
+  "apps/www/src/lib/study-sessions/keys.ts",
+  "apps/www/src/lib/study-sessions/leave.ts",
+  "apps/www/src/lib/study-sessions/leave-ports.ts",
+  "apps/www/src/lib/study-sessions/left.ts",
   "apps/www/src/lib/study-sessions/older.ts",
   "apps/www/src/lib/study-sessions/own.ts",
   "apps/www/src/lib/shelf-home/**",
@@ -291,6 +295,11 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       modules: ["packages/job-desk/dist/@some-ui/job-desk.es.js"],
       profiles: [MOBILE_PROFILE],
       why: "job-desk's main entry: the Jobs wing's Drive files, which only the Android app's Jobs wing reads and writes (src/lib/jobs). The web builds take only its id rule (the résumé builder) and its sample entry (/job-run)",
+    },
+    {
+      modules: ["packages/program-proof/src/proof.ts"],
+      profiles: [MOBILE_PROFILE],
+      why: "whether a run did what a program's writer said (#4475): only a card of Rust Rounds asks, in the Android app; the web builds draw a week's kept runs through the package's schemas alone",
     },
     {
       modules: ["apps/www/src/lib/practice-entry/**"],

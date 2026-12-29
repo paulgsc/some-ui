@@ -29,7 +29,9 @@ import json
 import os
 import subprocess
 import sys
+from importlib.resources import files
 from pathlib import Path
+from types import ModuleType
 
 VOICES = ("stock", "owner")
 
@@ -196,6 +198,12 @@ def lines(args: argparse.Namespace) -> None:
         return
     if any(line["voice"] == "owner" for line in fresh) and not args.reference:
         sys.exit("a line in the owner's voice needs --reference")
+
+    # resemble-perth, Chatterbox's watermark, finds its weights through
+    # pkg_resources, which setuptools dropped in 82.
+    finder = ModuleType("pkg_resources")
+    finder.resource_filename = lambda package, name: str(files(package) / name)
+    sys.modules["pkg_resources"] = finder
 
     import soundfile
     import torch

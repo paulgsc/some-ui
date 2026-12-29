@@ -47,7 +47,6 @@ import {
   DeskPasteSchema,
   RoundLogSchema,
   RoundSchema,
-  RustcRunSchema,
   TutorNotesSchema,
 } from "@rust-rounds/lib/formats"
 import type { KeyedStorage } from "@some-ui/core-utils"
@@ -58,6 +57,7 @@ import {
   readJson,
   writeKept,
 } from "@some-ui/core-utils"
+import { RustcRunSchema } from "@some-ui/program-proof"
 import { z } from "zod"
 
 import type { Held } from "./held"

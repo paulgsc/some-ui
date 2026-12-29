@@ -18,15 +18,16 @@ import { studyAgain } from "./again"
 import type { SessionAtHome } from "./device-hooks"
 import { useHomeRead, useSessionAtHome, useWithHome } from "./device-hooks"
 import type { StudySessions } from "./home"
+import { sessionsLeft } from "./left"
 import { wholeStudySession } from "./older"
 
 export type { StudySessions } from "./home"
 
 const NONE: ReadonlyArray<SessionRecord> = []
 const ALONE: Omit<StudySessions, "sessions"> = {
-  fromHome: new Map(),
-  lines: new Set(),
+  fromHome: new Set(),
   left: new Set(),
+  missing: new Map(),
   past: false,
 }
 
@@ -44,6 +45,10 @@ const wholeOf: typeof wholeStudySession =
   import.meta.env.VITE_DEVICE_BACKEND === "true"
     ? wholeStudySession
     : (session): Promise<SessionRecord> => Promise.resolve(session)
+const hasLeft: typeof sessionsLeft.has =
+  import.meta.env.VITE_DEVICE_BACKEND === "true"
+    ? sessionsLeft.has
+    : (): Promise<boolean> => Promise.resolve(false)
 const useRead: () => void =
   import.meta.env.VITE_DEVICE_BACKEND === "true"
     ? useHomeRead
@@ -95,7 +100,8 @@ export function useStudyAgain(): UseMutationResult<
 > {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (session: SessionRecord) => studyAgain(session, wholeOf),
+    mutationFn: (session: SessionRecord) =>
+      studyAgain(session, wholeOf, hasLeft),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: sessionsKey })
     },
