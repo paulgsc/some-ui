@@ -59,6 +59,8 @@ type Phone = {
   listed: () => void
   /** Told as rows are about to go. */
   leaving: () => void
+  /** Those that left this phone and show from home. */
+  left: Array<SessionRecord>
   send: HomeCall | null
   receipt: KeyedStorage | null
 }
@@ -67,11 +69,13 @@ const phone = vi.hoisted((): Phone => ({
   sessions: [],
   leaving: () => undefined,
   listed: () => undefined,
+  left: [],
   send: null,
   receipt: null,
 }))
 
 vi.mock("@/lib/home-link/index", () => ({
+  pairing: (): { kind: "unpaired" } => ({ kind: "unpaired" }),
   homeLink: (): {
     send: <T>(
       run: (send: HomeCall) => Promise<T>
@@ -600,8 +604,11 @@ describe("the study list's Let it go", () => {
   let refreshed: number
   let reported: Array<string>
   let remembered: Array<string>
+  let hidden: Array<string>
 
   beforeEach(() => {
+    hidden = []
+    phone.left = []
     remembered = []
     removed = []
     refreshed = 0
@@ -625,6 +632,12 @@ describe("the study list's Let it go", () => {
       {
         session: (asked) =>
           Promise.resolve(phone.sessions.find((s) => s.id === asked) ?? null),
+        left: (asked) =>
+          Promise.resolve(phone.left.find((s) => s.id === asked) ?? null),
+        hide: (session) => {
+          hidden.push(session.id)
+          return true
+        },
         pairing: () => Promise.resolve(pairing),
         run: async (r) => {
           if (phone.send === null) throw new Error("no send")
@@ -664,6 +677,22 @@ describe("the study list's Let it go", () => {
       expect.objectContaining({ name: "Session a", status: "paused" }),
     ])
     expect(sent.some((call) => call.startsWith("DELETE "))).toBe(false)
+  })
+
+  it("hides one that left this phone already, asking home nothing (#4363)", async () => {
+    phone.left = [onPhone("a", "completed")]
+    await expect(letGo("a")).resolves.toEqual({ kind: "off-list" })
+    expect(hidden).toEqual(["a"])
+    expect(refreshed).toBe(1)
+    expect(sent).toEqual([])
+    await expect(
+      letGo("a", "paired", "home", { hide: () => false })
+    ).resolves.toEqual({ kind: "still-listed" })
+    expect(reported).toEqual([
+      "home-link: This phone couldn't remember that a session was let go.",
+    ])
+    // One neither here nor left is as it was: no longer on this phone.
+    await expect(letGo("b")).resolves.toEqual({ kind: "missing" })
   })
 
   it("let go before it starts: nothing is run, and it stays (C2456)", async () => {
