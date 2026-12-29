@@ -8,7 +8,7 @@
  * 4), the LeetType session files picked from storage, which no server serves
  * (`content-store`); `device_shelf_copy` (10), Korean's shelf as home holds it
  * (`shelf-cache`); `device_session_left` (11), which study sessions left the
- * phone once home held them (`sessions-left`); and
+ * phone, once home held them or let go by hand (`sessions-left`); and
  * `device_home_answer` (6), the `ETag` the sync from home last read at each
  * address (`home-sync`). Migration 7 drops the phone's copy of home's
  * Leetype rounds (`leetype_round` and the tables beside it, from 1 and 2),

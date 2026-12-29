@@ -20,16 +20,19 @@
  *   as it goes (unchanged, saved since, left on its own meanwhile, not
  *   finished) × room in the page's storage.
  * - Tolerance: the database remembers the newest made 5,000 that left, by
- *   hand or on their own (`sessions-left`): one made before them, let go and
- *   killed before the page's storage was saved, shows again, as another
- *   phone's. One let go unfinished isn't remembered (TWP1).
- * - Proof: `__tests__/let-go-killed.test.ts`, and in random orders
+ *   hand or on their own (`sessions-left`): one made before them is known by
+ *   the page's copy alone, so it shows again, as another phone's, where the
+ *   page had no room for that or was killed before saving it. One let go unfinished isn't remembered (TWP1).
+ * - Proof: `__tests__/let-go-killed.test.ts`, over the phone's own database;
+ *   what the screens make of such a note, in random orders,
  *   `study-sessions/__tests__/leave-random.test.ts`.
  */
 import { localStorageOrNull } from "@some-ui/core-utils"
 
 import { deviceBackend } from "@/lib/device-backend/boot"
 import { removeUnchanged } from "@/lib/device-backend/handlers/sessions"
+import { DeviceStorageError, storageCode } from "@/lib/device-backend/sql"
+import { FileHostResponseError } from "@/lib/file-host-config/client"
 import { clearDurableFailure } from "@/lib/intent/durable-failure"
 import { noteLetGo, oneRemoval } from "@/lib/study-sessions/let-go"
 import { forgetCopies } from "@/lib/tenant/copy-receipt"
@@ -43,44 +46,53 @@ export type SessionAsOf = Readonly<
 
 /**
  * Lets go of the phone's copy of each of `held`, which home has read back,
- * only if it is unchanged since home read it, and of what the phone kept
- * about each one that left: its autosave failure and its copy receipt
- * (SL1, #2268). Returns how many are gone from it: one that left on its own
+ * only if it is unchanged since home read it. Returns how many are gone from it: one that left on its own
  * meanwhile (`lib/study-sessions/leave`) is, and stays let go.
  */
 export async function letGoUnchanged(
   held: ReadonlyArray<SessionAsOf>
 ): Promise<number> {
   if (held.length === 0) return 0
-  const { left, gone } = await oneRemoval(() => remove(held))
-  for (const id of left) clearDurableFailure(id)
-  forgetCopies(left)
-  return gone
+  return oneRemoval(() => remove(held))
 }
 
 /**
  * Deletes `id` from a phone that isn't paired. A home it was paired with
  * before may hold it, so it is remembered as let go here too, and stays gone
- * once the phone is paired with that home again.
+ * once the phone is paired with that home again. So is one that has left on
+ * its own by then.
  */
 export async function deleteHere(id: string): Promise<void> {
-  await oneRemoval(async () => {
-    const session = await sessionsRepository.get(id)
-    // As it is now: nothing was read back to match it with.
-    if (session !== null) await remove([session], () => null)
-  })
+  try {
+    await oneRemoval(async () => {
+      const session = await sessionsRepository.get(id)
+      // As it is now: nothing was read back to match it with.
+      if (session !== null) await remove([session], () => null)
+      else
+        await removeUnchanged((await deviceBackend()).context.db, [
+          { id, updatedAt: null },
+        ])
+    })
+  } catch (error) {
+    // Its own delete is said as the backend's other writes are.
+    if (error instanceof DeviceStorageError)
+      throw new FileHostResponseError(503, "/sessions", storageCode(error))
+    throw error
+  }
 }
 
 /**
  * Removes `sessions`, each only as `asOf` says it was, in its caller's turn
- * (`oneRemoval`), then copies which finished ones are gone to the page's
- * storage, those another removal had taken among them. The database has
- * noted them, so a page too full to take the copy keeps none here.
+ * (`oneRemoval`), and what the phone kept about each that left: its autosave
+ * failure and its copy receipt (SL1, #2268). Then copies which finished ones
+ * are gone to the page's storage, those another removal had taken among them:
+ * the database has noted them, so a page too full to take the copy keeps none
+ * here. Returns how many are gone.
  */
 async function remove(
   sessions: ReadonlyArray<SessionAsOf>,
   asOf: (session: SessionAsOf) => string | null = ({ updatedAt }) => updatedAt
-): Promise<{ left: ReadonlyArray<string>; gone: number }> {
+): Promise<number> {
   const { context } = await deviceBackend()
   const left = await removeUnchanged(
     context.db,
@@ -92,7 +104,9 @@ async function remove(
     localStorageOrNull(),
     gone.filter(({ status }) => status === "completed")
   )
-  return { left, gone: gone.length }
+  for (const id of left) clearDurableFailure(id)
+  forgetCopies(left)
+  return gone.length
 }
 
 /** Those of `sessions` with no row here; `left` alone where that can't be read. */

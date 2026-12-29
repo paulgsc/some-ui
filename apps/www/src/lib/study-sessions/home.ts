@@ -289,7 +289,7 @@ export type StudySessions = {
 /** What this phone remembers of the sessions no longer on it. */
 export type Remembered = {
   readonly letGo: SessionsLetGo
-  /** Those that left on their own (`device-backend/sessions-left`). */
+  /** Those that left, on their own or let go by hand (`device-backend/sessions-left`). */
   readonly left: ReadonlyArray<LeftSession>
 }
 

@@ -15,11 +15,18 @@ import { createDeviceFetch } from "@/lib/device-backend/interceptor"
 import type { Leaving } from "@/lib/device-backend/sessions-left"
 import { everyLeft, leaveUnchanged } from "@/lib/device-backend/sessions-left"
 import type { SqlDriver } from "@/lib/device-backend/sql"
+import { DeviceStorageError } from "@/lib/device-backend/sql"
 import { deleteHere, letGoUnchanged } from "@/lib/home-link/let-go"
 import { homeTransport } from "@/lib/home-link/sessions"
+import {
+  readDurableFailure,
+  writeDurableFailure,
+} from "@/lib/intent/durable-failure"
+import { mapFileHostError } from "@/lib/intent/errors"
 import { studySessionsUnder } from "@/lib/study-sessions/home"
 import { fillLetGo, sessionsLetGo } from "@/lib/study-sessions/let-go"
 import type { SessionRecord } from "@/lib/tenant"
+import { readReceipt, RECEIPT_KEY } from "@/lib/tenant/copy-receipt"
 import { createHttpSessionsRepository } from "@/lib/tenant/http-sessions-repository"
 import type { SessionsStore } from "@/lib/tenant/sessions-repository"
 
@@ -218,9 +225,24 @@ describe.each(WAYS)("SLG1: let go %s", (_way, letGo) => {
     await leaveUnchanged(db, [leaving(one)], home, () => true)
     expect((await shows([one])).fromHome).toEqual(["one"])
     const kill = saved()
-    await letGoUnchanged([one])
+    await letGo([one])
     kill()
     expect(await shows([one])).toEqual({ rows: [], fromHome: [], missing: 0 })
+  })
+
+  it("clears its failed save and its copy's receipt with it (SL1)", async () => {
+    const one = await make("one")
+    writeDurableFailure(one.id, {
+      kind: "unknown",
+      summary: "not saved",
+    })
+    localStorage.setItem(
+      RECEIPT_KEY,
+      JSON.stringify({ [one.id]: [{ remoteId: "at-home", complete: true }] })
+    )
+    await letGo([one])
+    expect(readDurableFailure(one.id)).toBeNull()
+    expect(readReceipt(localStorage)).toEqual({})
   })
 
   it("notes none that isn't finished", async () => {
@@ -241,6 +263,22 @@ it("SLG1: keeps one saved since home read it, and one it couldn't delete, noting
   expect(await store.list()).toHaveLength(2)
   expect(await everyLeft(db)).toEqual([])
   expect(sessionsLetGo(localStorage).made).toEqual([])
+})
+
+it("says the phone's storage failed where a delete of its own doesn't finish", async () => {
+  const one = await make("one")
+  vi.spyOn(db, "run").mockRejectedValue(
+    new DeviceStorageError({
+      kind: "unreachable",
+      retryable: true,
+      summary: "timed out",
+      cause: null,
+    })
+  )
+  const failed: unknown = await deleteHere(one.id).catch(
+    (error: unknown) => error
+  )
+  expect(mapFileHostError(failed).summary).toContain("This phone's storage")
 })
 
 it("SLG1: deletes one from a phone that isn't paired as it is by then", async () => {
