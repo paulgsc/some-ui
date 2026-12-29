@@ -17,8 +17,9 @@
  * them until home serves recorded runs of its own. `./fixture` holds one
  * session playing it, for tests.
  */
-import type { Round, RustcRun, TutorNotes } from "@rust-rounds/lib/formats"
+import type { Round, TutorNotes } from "@rust-rounds/lib/formats"
 import { NOTES_SCHEMA, ROUND_SCHEMA } from "@rust-rounds/lib/formats"
+import type { RustcRun } from "@some-ui/program-proof"
 
 const PROGRAM = [
   "fn main() {",

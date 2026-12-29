@@ -16,13 +16,7 @@
  *   lacks is appended, and a card's run is filled in once and never
  *   replaced. Every write is merged (`mergeHeld`).
  */
-import type {
-  Card,
-  CardRef,
-  Round,
-  RustcRun,
-  TutorNotes,
-} from "@rust-rounds/lib/formats"
+import type { Card, CardRef, Round, TutorNotes } from "@rust-rounds/lib/formats"
 import type { Finding } from "@rust-rounds/lib/lint"
 import { lintRound } from "@rust-rounds/lib/lint"
 import {
@@ -31,6 +25,7 @@ import {
   INDEXING_01_RUNS,
 } from "@rust-rounds/lib/worked-example"
 import { canonicalJson } from "@some-ui/core-utils"
+import type { RustcRun } from "@some-ui/program-proof"
 
 import type { Missing, Played } from "./played"
 import { cardKey } from "./played"

@@ -1011,6 +1011,28 @@ importers:
         specifier: ^4.10.2
         version: 4.10.2
 
+  packages/program-proof:
+    dependencies:
+      '@some-ui/core-utils':
+        specifier: workspace:*
+        version: link:../core-utils
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.6
+    devDependencies:
+      '@some-ui/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@some-ui/vite-config':
+        specifier: workspace:*
+        version: link:../some-vite-config
+      tsx:
+        specifier: ^4.22.4
+        version: 4.22.4
+
   packages/react-hooks:
     dependencies:
       react:
@@ -1562,6 +1584,9 @@ importers:
       '@some-ui/engagement':
         specifier: workspace:*
         version: link:../../engagement
+      '@some-ui/program-proof':
+        specifier: workspace:*
+        version: link:../../program-proof
       '@some-ui/shared':
         specifier: workspace:*
         version: link:../shared

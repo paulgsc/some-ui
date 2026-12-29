@@ -1,7 +1,6 @@
 import CARD_TUTOR from "@rust-rounds-root/CARD-TUTOR.md?raw"
-import type { Card, Round, RustcRun } from "@rust-rounds/lib/formats"
+import type { Card, Round } from "@rust-rounds/lib/formats"
 import {
-  expectMatches,
   programLines,
   resolvePrograms,
   RoundLogSchema,
@@ -11,6 +10,8 @@ import {
 import { INDEXING_01, INDEXING_01_NOTES } from "@rust-rounds/lib/worked-example"
 import { WORKED_LOG } from "@rust-rounds/lib/worked-example/fixture"
 import { isRecord } from "@some-ui/core-utils"
+import type { RustcRun } from "@some-ui/program-proof"
+import { expectMatches } from "@some-ui/program-proof"
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 

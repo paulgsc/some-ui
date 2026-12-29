@@ -1,8 +1,8 @@
 /**
- * The environment every program the routine runs is given (RR38, #4060,
+ * The environment every program a routine runs is given (RR38, #4060,
  * C2612; #4116, C2761): only what a build needs, by exact name, and no
  * credential. What keeps the routine's own environment out of its reach is
- * the runner's (`scripts/apart.ts`), which also sets its home and `/tmp`.
+ * the runner's (`./apart`), which also sets its home and `/tmp`.
  *
  * An allowlist of exact names, not a denylist of patterns: a credential
  * under a name nobody foresaw (`FOO_KEY_B64`) is left out because it isn't
