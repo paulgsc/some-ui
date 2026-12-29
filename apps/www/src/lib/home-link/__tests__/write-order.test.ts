@@ -7,13 +7,14 @@
 import { fakeClock } from "@/test-support/fake-clock"
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
 import { inMemoryStorage } from "@some-ui/core-utils"
-import { beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { HomeRequest } from "@/lib/device-backend/native-http"
 import type { HomeLink } from "@/lib/home-link/contract"
 import { HOME_KINDS } from "@/lib/home-link/kinds"
 import { emptyLogReport, sendEach } from "@/lib/home-link/leetype-log"
 import { createHomeLink } from "@/lib/home-link/runtime"
+import type { WriteOrder } from "@/lib/home-link/write-order"
 import {
   createWriteOrder,
   ORDER,
@@ -30,18 +31,23 @@ function homeOf(): {
   stands: Map<string, unknown>
   /** Every request sent, in order. */
   sent: Array<HomeRequest>
-  /** What becomes of the next request: answered; never heard, though it may arrive later; or taken, its answer lost. */
-  next: { is: "answered" | "late" | "answer lost" }
+  /** What becomes of the next request: answered; never heard, though it may arrive later; taken, its answer lost; or on its way until `arrive`. */
+  next: { is: "answered" | "late" | "answer lost" | "on its way" }
+  /** The first of those on their way arrives, and is answered. */
+  arrive: () => void
   request: (call: HomeRequest) => Promise<HomeAnswer>
 } {
   const highest = new Map<string, number>()
   const stands = new Map<string, unknown>()
   const sent: Array<HomeRequest> = []
   const next: ReturnType<typeof homeOf>["next"] = { is: "answered" }
+  const onWay: Array<() => void> = []
   const take = ({ method, url, body, writeOrder }: HomeRequest): HomeAnswer => {
     const path = url.slice(BASE.length)
     if (method === "GET") return { status: 200, body: "{}" }
-    const kind = path.split("/")[1] ?? ""
+    const under = path.split("/")[1] ?? ""
+    // One route module on home, and so one order.
+    const kind = under === "idea-lists" ? "ideas" : under
     const had = highest.get(kind) ?? -1
     if (writeOrder !== undefined) {
       if (writeOrder <= had)
@@ -63,11 +69,18 @@ function homeOf(): {
     stands,
     sent,
     next,
+    arrive: (): void => onWay.shift()?.(),
     request: (call): Promise<HomeAnswer> => {
       sent.push(call)
       const was = next.is
       next.is = "answered"
       if (was === "answered") return Promise.resolve(take(call))
+      if (was === "on its way")
+        return new Promise((resolve) => {
+          onWay.push(() => {
+            resolve(take(call))
+          })
+        })
       if (was === "answer lost") take(call)
       return Promise.reject(new Error("no answer"))
     },
@@ -107,6 +120,12 @@ beforeEach(async () => {
   await start()
 })
 
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.doUnmock("@/lib/device-backend/native-http")
+  vi.doUnmock("@/lib/home-link/credential")
+})
+
 /** Sends one write by the link's `send`; its status, or null unanswered. */
 async function write(
   method: "PUT" | "DELETE",
@@ -141,6 +160,21 @@ const ROUTES = NUMBERED.flatMap(({ id, under }) =>
     })
 )
 
+/** The number a write goes under, home answering `answer` to each try. */
+async function numberOf(
+  order: WriteOrder,
+  method = "PUT",
+  path = "/ideas/x",
+  answer: HomeAnswer = { status: 200, body: "{}" }
+): Promise<number | null> {
+  const under: Array<number | null> = []
+  await order.inOrder(method, path, (writeOrder) => {
+    under.push(writeOrder)
+    return Promise.resolve(answer)
+  })
+  return under[0] ?? null
+}
+
 describe("which writes carry a number", () => {
   it("is every write of a numbered kind, under home's one name for it, and none of another kind's", async () => {
     expect(ROUTES.length).toBeGreaterThan(NUMBERED.length)
@@ -156,7 +190,7 @@ describe("which writes carry a number", () => {
     const order = createWriteOrder(inMemoryStorage(), () => NOW)
     for (const route of others) {
       const [method = "", path = ""] = route.split(" ")
-      expect(order.next(method, path), route).toBeNull()
+      expect(await numberOf(order, method, path), route).toBeNull()
     }
   })
 
@@ -265,30 +299,130 @@ describe("a write home calls late", () => {
       },
     ],
   ])(
-    "stays to be sent, and goes as it is by the next run, %s",
+    "goes again at once above what home has, by a run or a tap, %s",
     async (_, lose) => {
       for (let n = 0; n < 3; n += 1) await start()
       const item = { id: "s1", now: "first" }
       const held = new Set<string>()
       await run(item, held)
-      expect(held).toEqual(new Set(["first"]))
       lose()
       await start()
       item.now = "second"
       await run(item, held)
-      // Late, by the number the phone lost: not held, and not on home.
-      expect(held).toEqual(new Set(["first"]))
-      item.now = "third"
-      await run(item, held)
-      expect(held).toEqual(new Set(["first", "third"]))
-      expect(home.stands.get("/session-notes/stop/s1")).toBe('{"now":"third"}')
-      // And the number it was put right to is kept.
+      expect(held).toEqual(new Set(["first", "second"]))
+      expect(home.stands.get("/session-notes/stop/s1")).toBe('{"now":"second"}')
+      // And the number it was put right to is kept: the next start's go once.
       await start()
-      item.now = "fourth"
-      await run(item, held)
-      expect(held).toContain("fourth")
+      const before = home.sent.length
+      expect(await write("PUT", "/session-notes/stop/s1", "third")).toBe(200)
+      expect(home.sent).toHaveLength(before + 1)
+      // A tap that keeps nothing to send later is the first there.
+      lose()
+      await start()
+      expect(await write("PUT", "/ideas/x/furnishing", "a")).toBe(200)
     }
   )
+
+  it("goes again where another record's went ahead of it on the way, a tap's or a run's", async () => {
+    await link.send(async (send) => {
+      home.next.is = "on its way"
+      const tap = send("PUT", "/idea-lists/topics/x")
+      expect((await send("PUT", "/ideas/i1", "idea")).status).toBe(200)
+      home.next.is = "on its way"
+      const last = send("PUT", "/ideas/i2", "idea")
+      await vi.waitFor(() => {
+        expect(home.sent).toHaveLength(3)
+      })
+      home.arrive()
+      expect((await tap).status).toBe(200)
+      home.arrive()
+      expect((await last).status).toBe(200)
+    })
+    // No two went under one number.
+    const under = home.sent.map(({ writeOrder }) => writeOrder)
+    expect(new Set(under).size).toBe(under.length)
+    expect(home.stands.has("/idea-lists/topics/x")).toBe(true)
+    expect(home.stands.get("/ideas/i1")).toBe("idea")
+  })
+
+  it("waits, not sent again, where a newer one of its own path was asked for since", async () => {
+    const path = "/ideas/i1"
+    await link.send(async (send) => {
+      home.next.is = "on its way"
+      const older = send("PUT", path, "older")
+      expect((await send("PUT", path, "newer")).status).toBe(200)
+      home.arrive()
+      expect((await older).status).toBe(412)
+    })
+    expect(home.sent).toHaveLength(2)
+    expect(home.stands.get(path)).toBe("newer")
+    // That one has ended: the next is judged by those since alone.
+    storage = inMemoryStorage()
+    await start()
+    expect(await write("PUT", path, "newest")).toBe(200)
+  })
+
+  it("ends as home's answer after three, though each is called late", async () => {
+    const order = createWriteOrder(inMemoryStorage(), () => NOW)
+    const under: Array<number> = []
+    const answer = await order.inOrder("PUT", "/ideas/x", (writeOrder) => {
+      under.push(writeOrder ?? 0)
+      return Promise.resolve({
+        status: 412,
+        body: JSON.stringify({
+          error: { code: "late_write" },
+          highest: (writeOrder ?? 0) + 10,
+        }),
+      })
+    })
+    expect(answer.status).toBe(412)
+    const [first = 0] = under
+    expect(under).toEqual([first, first + 11, first + 22])
+  })
+
+  it("leaves its record waiting where home calls each of them late, held by nothing", async () => {
+    const item = { id: "s1", now: "first" }
+    const held = new Set<string>()
+    const { request } = home
+    home.request = (call): Promise<HomeAnswer> => {
+      home.sent.push(call)
+      return Promise.resolve({
+        status: 412,
+        body: JSON.stringify({
+          error: { code: "late_write" },
+          highest: (call.writeOrder ?? 0) + 10,
+        }),
+      })
+    }
+    await run(item, held)
+    expect(held).toEqual(new Set())
+    home.request = request
+    item.now = "second"
+    await run(item, held)
+    expect(held).toEqual(new Set(["second"]))
+  })
+
+  it("is above every one of each launch before, and of a launch damaged to the most there can be", async () => {
+    let above = 0
+    for (let launch = 0; launch < 4; launch += 1) {
+      await start()
+      for (let n = 0; n < 5; n += 1) await write("PUT", "/ideas/x", "a")
+      const under = home.sent.map(({ writeOrder }) => writeOrder ?? 0)
+      expect(Math.min(...under.slice(-5))).toBeGreaterThan(above)
+      above = Math.max(...under)
+      expect(home.sent).toHaveLength((launch + 1) * 5)
+    }
+    for (const launch of [2 ** 31 - 1, 2 ** 32 - 1]) {
+      storage.setItem(
+        "home-link:write-order",
+        JSON.stringify({ launch, isTaken: true })
+      )
+      for (let n = 0; n < 3; n += 1) {
+        await start()
+        expect(await write("PUT", "/ideas/x", "a")).toBe(200)
+      }
+    }
+  })
 
   it("is not held by its number having been taken, its answer lost", async () => {
     home.next.is = "answer lost"
@@ -303,11 +437,12 @@ describe("a write home calls late", () => {
     expect(lastSent().writeOrder).toBeGreaterThan(writeOrder ?? 0)
   })
 
-  it("moves the number by no answer but home's own, nor past any it could have sent", () => {
+  it("moves the number, and goes again, by no answer but home's own, nor past any it could have sent", async () => {
     const order = createWriteOrder(inMemoryStorage(), () => NOW)
-    const first = order.next("PUT", "/ideas/x") ?? 0
+    const first = (await numberOf(order)) ?? 0
     const late = (highest: unknown, code = "late_write"): string =>
       JSON.stringify({ error: { code }, highest })
+    let sent = 0
     for (const [status, body] of [
       [412, late(first + 50, "precondition_failed")],
       [412, late("7")],
@@ -315,11 +450,51 @@ describe("a write home calls late", () => {
       [412, late(2 ** 52.5)],
       [412, "not found"],
       [409, late(first + 50)],
-      [412, late(first)],
-    ] as const)
-      order.heard({ status, body })
-    expect(order.next("PUT", "/ideas/x")).toBe(first + 1)
-    order.heard({ status: 412, body: late(first + 50) })
-    expect(order.next("PUT", "/ideas/x")).toBe(first + 51)
+    ] as const) {
+      sent += 1
+      expect(await numberOf(order, "PUT", "/ideas/x", { status, body })).toBe(
+        first + sent
+      )
+    }
+    expect(await numberOf(order)).toBe(first + sent + 1)
+  })
+})
+
+describe("the app's own link", () => {
+  it("numbers its writes once home says it takes them", async () => {
+    storage = inMemoryStorage()
+    const sent: Array<HomeRequest> = []
+    vi.stubGlobal(
+      "window",
+      Object.assign(new EventTarget(), { localStorage: storage })
+    )
+    vi.stubGlobal("document", new EventTarget())
+    vi.doMock("@/lib/device-backend/native-http", () => ({
+      homeRequest: (call: HomeRequest): Promise<HomeAnswer> => {
+        sent.push(call)
+        return Promise.resolve({ status: 200, body: "{}" })
+      },
+    }))
+    vi.doMock("@/lib/home-link/credential", () => ({
+      nativeCredential: {
+        read: (): Promise<object> =>
+          Promise.resolve({
+            record: JSON.stringify({ base: BASE, token: "t", id: "p" }),
+            lost: false,
+          }),
+      },
+    }))
+    vi.resetModules()
+    const { homeLink } = await import("@/lib/home-link")
+    const { homeIs } = await import("@/lib/home-link/home-version")
+    const put = (): Promise<unknown> =>
+      homeLink().send((send) => send("PUT", "/ideas/x", "{}"))
+    await put()
+    homeIs(NOW)
+    await put()
+    expect(sent.map(({ writeOrder }) => typeof writeOrder)).toEqual([
+      "undefined",
+      "number",
+    ])
   })
 })
