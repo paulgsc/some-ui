@@ -134,6 +134,10 @@ export const ACCOUNT_ERASES = {
     },
     { label: "In Drive", text: "Your Drive copies." },
     {
+      label: "On YouTube",
+      text: "Any video you uploaded there stays until you take it down.",
+    },
+    {
       label: "In the mailbox",
       text: "Files still in the mailbox stay until you remove them there, because deleting here doesn't reach it. For each file it has let go, the mailbox keeps a note of its name, size and dates, never what was in it.",
     },
@@ -143,7 +147,7 @@ export const ACCOUNT_ERASES = {
     },
     {
       label: "Public cards essays",
-      text: "The cards essays written for anyone, not from your own answers: each one's cards, and the YouTube link saved for it. A video home already made from one stays as it is, your takes' voices included.",
+      text: "The cards essays whose cards anyone can read: each one's cards, and the YouTube link saved for it. A video home already made from one stays as it is, your voice included where it plays a recording of yours.",
     },
     {
       label: "Logs and backups",

@@ -58,6 +58,7 @@ describe("what deleting the account says", () => {
     expect(stays.map(({ label }) => label)).toEqual([
       "On your phones",
       "In Drive",
+      "On YouTube",
       "In the mailbox",
       "Rust Rounds' programs",
       "Public cards essays",
@@ -80,8 +81,9 @@ describe("what deleting the account says", () => {
     expect(own).toMatch(/YouTube links you saved/)
     expect(own).toMatch(/when, why and how big/)
     expect(textOf(stays, "Public cards essays")).toMatch(
-      /not from your own answers/
+      /whose cards anyone can read/
     )
+    expect(textOf(stays, "On YouTube")).toMatch(/until you take it down/)
   })
 
   it("says the mailbox's files go, archived ones too, and what stays in the mailbox", () => {

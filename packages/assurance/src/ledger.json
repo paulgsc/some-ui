@@ -6908,7 +6908,7 @@
     {
       "store": "server:cards_essay_video_deletion",
       "class": "record",
-      "growth": "Per step of a cards essay's video going (the video, then the rest), one receipt row (the essay's key, step, cause take-deleted or let-go, the subject and the deleted take's voice-note id for take-deleted, the YouTube id when there was one, bytes, when): at most two per essay; append-only. A take-deleted row names the subject's note and leaves with the account; a let-go row (some-ui#2999, nothing writes one yet) names no one and is kept for good.",
+      "growth": "Per step of a cards essay's video going (the video, then the rest), one receipt row (the essay's key, step, cause take-deleted, superseded or let-go, the subject and the deleted take's voice-note id for take-deleted, the YouTube id when there was one, bytes, when): at most two per essay; append-only. A take-deleted row names the subject's note and leaves with the account; a superseded row (server#1285) or a let-go row (some-ui#2999, nothing writes one yet) names no one and is kept for good.",
       "family": "cards-essay-rendered"
     },
     {

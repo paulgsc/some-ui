@@ -212,14 +212,14 @@ export const FEED_KEPT = {
     home: {
       what: "Every essay as home first read it, each essay's video and what it was made from, and its YouTube link once you save it.",
       letGo:
-        "Nothing lets an essay go yet. Home keeps each one, its video included.",
+        "An essay goes for good, its video included, when a take it plays is deleted or let go. One with no video yet goes when a newer essay on the same subject comes. Home keeps the rest.",
     },
     phone: {
       what: "A copy of each essay you watched.",
       letGo: "A watched copy is the phone's to clear.",
     },
     testing: {
-      what: "Every essay's cards, in the public paulgsc/testing.",
+      what: "Every public essay's cards, in the public paulgsc/testing. One made from your own answers is never there.",
       letGo:
         "Never. The same subject checked on a later day is a new essay, so an old one is never rewritten.",
     },
