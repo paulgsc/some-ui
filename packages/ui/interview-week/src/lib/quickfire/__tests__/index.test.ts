@@ -172,12 +172,18 @@ describe("a card that can't be offered", () => {
       "isn't of the code it shows",
     ],
     [
-      "a tool that can't show it",
+      "a run that was stopped",
       (card): void => {
-        card.proof[0]!["tool"] = "tsc"
-        card.proof[0]!["result"] = { outcome: "prints", stdout: "1" }
+        card.proof[0]!["run"] = {
+          outcome: "stopped",
+          toolchain: "1.100.1",
+          compileStderr: "",
+          why: "time",
+          stdout: "",
+          stderr: "",
+        }
       },
-      "tsc can't show",
+      "shows nothing",
     ],
     [
       "another language's code",
@@ -187,11 +193,11 @@ describe("a card that can't be offered", () => {
       "rust's code is rust",
     ],
     [
-      "another subject's tool",
+      "another subject's run",
       (card): void => {
-        card.proof[0]!["tool"] = "tsc"
+        card.proof[0]!["react"] = "19.2.8"
       },
-      "tsc doesn't prove rust",
+      "a react run doesn't prove rust",
     ],
     [
       "someone else's page",
@@ -201,7 +207,7 @@ describe("a card that can't be offered", () => {
             kind: "docs",
             url: "https://example.com/rust",
             version: "1",
-            says: "So.",
+            says: "It says so on this page.",
           },
         ]
       },

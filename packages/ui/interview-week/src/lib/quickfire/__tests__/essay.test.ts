@@ -655,13 +655,10 @@ const plain = (owed: EssayOwed): QuickfireWords => ({
 
 describe("what an essay shows and names", () => {
   it("says what settled each card, whatever its proof", () => {
-    const run = (tool: string, result: object): object => ({
+    const rust = (run: object): object => ({
       kind: "run",
-      tool,
-      version: "1.0",
-      command: "run",
       program: "x",
-      result,
+      run: { toolchain: "1.0", compileStderr: "", stdout: "", ...run },
     })
     const proofOf = (topic: string, proof: unknown): string => {
       const [first] = topicOf(topic)!.cards
@@ -671,26 +668,37 @@ describe("what an essay shows and names", () => {
       const cut = made(owed, plain(owed))
       return shotText(cut, `${topic}-q1-answer`)
     }
-    expect(proofOf("rust", [run("rustc", { outcome: "accepted" })])).toContain(
+    expect(proofOf("rust", [rust({ outcome: "prints" })])).toContain(
       '"proof":"Run with rustc 1.0: accepted"'
     )
     expect(
-      proofOf("rust", [run("rustc", { outcome: "panics", says: "at 1" })])
+      proofOf("rust", [rust({ outcome: "panics", stderr: "at 1" })])
     ).toContain('"proof":"Run with rustc 1.0: it panics"')
     const lengthy = proofOf("rust", [
-      { ...run("rustc", { outcome: "accepted" }), version: "1".repeat(100) },
+      rust({ outcome: "prints", toolchain: "1".repeat(100) }),
     ])
-    expect(lengthy).toContain('"proof":"Run with rustc"')
+    expect(lengthy).toContain('"proof":"Run with its own tools"')
     const docs = {
       kind: "docs",
       url: "https://react.dev/reference",
       version: "19.2",
-      says: "It is so.",
+      says: "It is so on this page.",
     }
-    expect(
-      proofOf("react", [run("react", { outcome: "throws", says: "no" }), docs])
-    ).toContain(
-      '"proof":"Run with react 1.0: it throws · From react.dev, version 19.2"'
+    const react = {
+      kind: "run",
+      program: "x",
+      react: "19.2",
+      run: {
+        language: "typescript",
+        outcome: "throws",
+        toolchain: "7.0",
+        node: "22.1",
+        stdout: "",
+        stderr: "no",
+      },
+    }
+    expect(proofOf("react", [react, docs])).toContain(
+      '"proof":"Run with React 19.2: it throws · From react.dev, version 19.2"'
     )
   })
 
