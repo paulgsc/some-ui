@@ -10,6 +10,18 @@
  * run and the page are what these ports answer. What no check here can tell is
  * whether that proof settles the choice marked right: the routine rereads
  * each card for that.
+ * Family: each subject; each kind of proof (a run, a page); and where on a
+ * page the words sit: in its text, or where a browser never draws them (a
+ * comment, an attribute, an element of core-utils' `UNDRAWN`).
+ * Tolerance: words a page hides by its styling, until they are asked for, or
+ * by where they sit in a drawing or a formula.
+ * Proof: "QP1" and "what a page says" in `__tests__/routine.test.ts`.
+ *
+ * QP2: a proof that can't be made costs its own set and no other.
+ * Family: each subject, and how each kind of its proof fails: a run that is
+ * stopped or throws; a page that is refused, throws, ends at no address, or
+ * is nested past reading.
+ * Proof: `provedAlone`, and "QP2" in `__tests__/routine.test.ts`.
  */
 import { issueLines } from "@interview-week/lib/issues"
 import { EMPLOYERS, employersIn } from "@interview-week/lib/monday/employers"
@@ -112,7 +124,12 @@ export type Proving = {
         /** Where it was in the end, since a site may send the reader on. */
         readonly at: string
       }
-    | { readonly ok: false; readonly why: string }
+    | {
+        readonly ok: false
+        readonly why: string
+        /** The site answered that it has no such page. */
+        readonly isGone?: true
+      }
   >
 }
 
@@ -169,7 +186,13 @@ async function proved(
     if (!PROOFS[subject].docs.includes(new URL(proof.url).host))
       return { problem: `${proof.url} isn't ${subject}'s own docs` }
     const page = await proving.page(proof.url)
-    if (!page.ok) return { problem: `${proof.url} can't be read: ${page.why}` }
+    if (!page.ok)
+      return {
+        problem:
+          page.isGone === true
+            ? `${proof.url} doesn't exist: ${page.why}; correct the address`
+            : `${proof.url} can't be read now: ${page.why}. That says nothing of the card, so leave it as it is`,
+      }
     if (!PROOFS[subject].docs.includes(new URL(page.at).host))
       return {
         problem: `${proof.url} led to ${page.at}, which isn't ${subject}'s own docs`,
@@ -180,15 +203,7 @@ async function proved(
   const { runs } = PROOFS[subject]
   if (runs === null)
     return { problem: `${subject} is proved by its docs, not by a run` }
-  let ran: Awaited<ReturnType<Proving["run"]>>
-  try {
-    ran = await proving.run(runs, proof.program)
-  } catch (error) {
-    // Its tool is missing here: said of each card it was for, so the
-    // subjects proved another way are still made.
-    return { problem: error instanceof Error ? error.message : String(error) }
-  }
-  const { run, react } = ran
+  const { run, react } = await proving.run(runs, proof.program)
   const isSaid =
     proof.says === undefined || endedSaying(run).includes(proof.says)
   return run.outcome !== "stopped" && expectMatches(proof.expect, run) && isSaid
@@ -203,6 +218,23 @@ async function proved(
     : {
         problem: `its program doesn't do what it says (${JSON.stringify({ ...proof.expect, says: proof.says })}): ${didOf(run)}`,
       }
+}
+
+/**
+ * `proved`, whatever it throws said of its own card (QP2): a tool that is
+ * missing here, or a page nested deeper than the stack holds.
+ */
+async function provedAlone(...of: Parameters<typeof proved>): Promise<Proved> {
+  try {
+    return await proved(...of)
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error)
+    const [, proof] = of
+    return {
+      problem:
+        proof.kind === "docs" ? `${proof.url} can't be read: ${why}` : why,
+    }
+  }
 }
 
 /** What a card's words get wrong for the slot it fills. */
@@ -290,7 +322,7 @@ async function setMade(
     )
     if (card.concept !== undefined) met.add(card.concept.id)
     for (const proof of card.proof) {
-      const made = await proved(slot.topic, proof, context.proving)
+      const made = await provedAlone(slot.topic, proof, context.proving)
       if ("problem" in made) problems.push(`${at}: ${made.problem}`)
       else proofs.push(made.proof)
     }

@@ -7,7 +7,6 @@ import {
 } from "@burn-ins/lib/authorship"
 import {
   recordCode,
-  recordLink,
   recordParams,
   scenesOf,
 } from "@burn-ins/lib/authorship-link"
@@ -142,7 +141,7 @@ describe("the authorship mark", () => {
   })
 })
 
-describe("the end card's link", () => {
+describe("an older video's link", () => {
   it("reads back every idea path over every set of hands", () => {
     expect(scenesOf(recordCode(EVERY))).toEqual(EVERY)
   })
@@ -153,10 +152,10 @@ describe("the end card's link", () => {
     expect(scenesOf("")).toEqual([])
   })
 
-  it("is printed on every end card, under what it is", () => {
+  it("is on no end card any more: the card prints no address (C3057)", () => {
     for (const batch of batches()) {
       const rows = drawn(batch).end.blocks.flatMap((b) => b.rows)
-      expect(rows).toContain(recordLink(batch))
+      expect(rows.filter((row) => /[./]\w|\?r=/.test(row))).toEqual([])
     }
   })
 })
@@ -184,10 +183,15 @@ describe("the authorship mark in the 16:9 video", () => {
     expect([actorRows.size, grammarRows.size]).toEqual([2, 1])
   })
 
-  it("holds a record of eight scenes on its shorter end card, and refuses nine", () => {
-    expect(inVideo(EVERY.slice(0, 8)).ok).toBe(true)
-    const nine = inVideo(EVERY.slice(0, 9))
-    expect(nine.ok ? [] : nine.problems).toEqual([
+  it("holds a record of twelve scenes on its shorter end card, and refuses thirteen", () => {
+    const twelve = inVideo(EVERY.slice(0, 12))
+    if (!twelve.ok || twelve.value.kind !== "authorship")
+      throw new Error(twelve.ok ? "not the mark" : twelve.problems.join("; "))
+    const { blocks } = twelve.value.drawing.end
+    const rows = blocks.flatMap((b) => b.rows)
+    expect(rows.filter((row) => /[./]\w|\?r=/.test(row))).toEqual([])
+    const thirteen = inVideo(EVERY.slice(0, 13))
+    expect(thirteen.ok ? [] : thirteen.problems).toEqual([
       "the authorship burn-in (cells-v1): the end card's record doesn't fit",
     ])
   })

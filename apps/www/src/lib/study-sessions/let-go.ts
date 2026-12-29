@@ -3,7 +3,10 @@
  * made (C2841, C3004): home keeps them and the other phone shows them, and
  * they stay gone from this phone's screens. It is a record of its own, since
  * a session no longer here isn't always one let go: an older one also leaves
- * on its own once home holds it (#4363), and that one still shows.
+ * on its own once home holds it (#4363), and that one still shows. It is a
+ * copy: the phone's database notes each as its row goes
+ * (`device-backend/sessions-left`), which a kill can't undo (SLG1), and
+ * remembers fewer of the oldest made.
  *
  * Before this record a session this phone had sent and no longer held was
  * one let go. `fillLetGo` writes those down once, from what is known then;
@@ -123,7 +126,7 @@ let removing: Promise<unknown> = Promise.resolve()
  * Runs `remove` once every removal of sessions asked for before it has ended:
  * by hand (`home-link/let-go`, `./own`) or on their own (`./leave`). Each
  * notes or forgets what was let go by which rows it finds, so two at once
- * could forget one the other is taking.
+ * could each take the other's for its own.
  */
 export function oneRemoval<T>(remove: () => Promise<T>): Promise<T> {
   const run = removing.then(remove)

@@ -152,11 +152,16 @@ export function keepable(
   }
 }
 
+const SPOKEN = "episode-note:"
+
 /**
  * What the takes of an open note answer on the library desk: one line per
  * note, so another note's takes, and the library's own, are never its.
  */
-export const spokenLine = (id: string): string => `episode-note:${id}`
+export const spokenLine = (id: string): string => `${SPOKEN}${id}`
+
+/** Whether a take's line is an episode note's (`spokenLine`). */
+export const isSpokenLine = (line: string): boolean => line.startsWith(SPOKEN)
 
 /**
  * The take a note names: the newest said for it and still its own. One said

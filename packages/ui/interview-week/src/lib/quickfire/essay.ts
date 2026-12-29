@@ -17,16 +17,17 @@
  * the week fits its length, one of a card picked wrong last: the teaching
  * never gives way, no take is ever cut, and the card says it was left out.
  *
- * **When a week has more cards than an essay teaches** (C3048), a fixed
- * order picks them: one of each language, then those picked wrong, then those
- * picked right with a reason said, then the rest. The essay says how many are
- * left, its description names each with its answer, and `untaught` lists
- * them, a wrong one marked to be asked again, and one whose reason was said
- * marked so, since it isn't played.
+ * **When a week has more cards than an essay teaches** (C3048), a fixed order
+ * picks them (C3049): one of each language, then those picked wrong, then
+ * those with a reason to play, then those with no pick, then those picked
+ * right. The essay says how many are left, its description names each with
+ * its answer, and `untaught` lists them, a wrong one marked to be asked
+ * again, and one whose reason was said marked so, since it isn't played.
  *
  * The answer is told here and nowhere else, so only a week home lists as
- * `closed` makes an essay. A card with no pick, or no reason said, is taught
- * the same, and nothing says it was left (C2553); no essay keeps a score.
+ * `closed` makes an essay, and only one with a pick or a reason in it (C3072).
+ * A card with no pick, or no reason said, is taught the same, and nothing
+ * says it was left (C2553); no essay keeps a score.
  *
  * Code writes the cut list: the order, the cards, who picked what, the
  * proof's line and every joining word. The model writes only what is said of

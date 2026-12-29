@@ -118,6 +118,7 @@ import {
   Shapes,
   ShoppingBasket,
   Trophy,
+  Zap,
 } from "lucide-react"
 
 const WORDS = LIBRARY_WORDS
@@ -194,6 +195,7 @@ const MARKS: Readonly<Record<TakeKind, LucideIcon>> = {
   round: Cog,
   interview: MessagesSquare,
   hunch: ShoppingBasket,
+  quickfire: Zap,
   day: CalendarClock,
   reflection: NotebookPen,
   jobs: BriefcaseBusiness,

@@ -158,6 +158,21 @@ describe("homeRequest", () => {
     )
   })
 
+  it("sends a write's place among the phone's own as X-Write-Order (WRO1)", async () => {
+    plugin.request.mockResolvedValue({ status: 200, data: {}, headers: {} })
+    await homeRequest({
+      method: "PUT",
+      url: "http://192.168.1.10:3000/api/v1/ideas/a",
+      body: "{}",
+      writeOrder: 7,
+    })
+    expect(plugin.request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        headers: { "Content-Type": "application/json", "X-Write-Order": "7" },
+      })
+    )
+  })
+
   it("reads the tag and home's Retry-After (AD3) in any case, and carries none it wasn't given", async () => {
     plugin.request.mockResolvedValue({
       status: 200,

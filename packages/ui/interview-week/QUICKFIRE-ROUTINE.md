@@ -4,7 +4,7 @@ A scheduled cloud session runs this every day (QF5, #4474; the epic is
 #4469). When a new week has opened it writes that week's Quickfire cards, a set for each of
 Rust, TypeScript, React and Next.js. When a week has closed and home
 has heard everything said in it, it writes the week's essay, which tells the
-answers. On any other day it owes nothing, and the run is short.
+answers, if anything was picked or said. On any other day it owes nothing, and the run is short.
 
 A card is a factoid: one small fact of a language or a framework that one
 knows and forgets, asked in a line or two with a few choices, and answered in seconds.
@@ -61,7 +61,7 @@ it, and never write an answer in the summary, an issue or a pull request.
    **Know when to stop:** a card still refused after three tries gives way to
    another fact (one asked `again` keeps its concept and asks it another way).
    A set or an essay still not ready after three tries more, or whose docs
-   site doesn't answer, is left for the next run, which owes it again: take
+   site doesn't answer (`can't be read now`, which says nothing of the card: don't rewrite it), is left for the next run, which owes it again: take
    its entry out of `values.json`, go on with the rest, and say so in the
    summary. `finish` then lists it as `not written` and ends with an error, which
    is expected: what is under `ready` can be put.
@@ -167,11 +167,15 @@ Every card has 1 to 3, and at least one that settles which choice is right:
   `developer.mozilla.org`, `react.dev`, `nextjs.org`). `says` is the page's
   own sentence that settles it, whole and word for word (or several in a row
   of one paragraph); `version` is the one the page
-  documents, or for a page with none (MDN) the day it was last modified. Read the page with `curl -sL` before you quote it.
+  documents, or for a page with none (MDN) the day it was last modified. Read the page
+  with `curl -sL` before you quote it. For `react.dev` and `nextjs.org` add `.md`
+  to the page's address (before any `#`), the copy those sites keep for tools, and quote its words without the markdown's marks or any
+  `<Tag>`, and never from an example, which the page may keep behind a tab; `url` stays the page's own, with no `.md`.
 
 ### An essay's words
 
-An essay is owed once a week has closed and home has heard its takes. It
+An essay is owed once a week has closed and home has heard its takes, unless
+nothing was picked or said in any of its sets (C3072). It
 teaches at most twelve cards, those picked wrong first; code names the rest
 (`untaught`), so write nothing for them. For each of the bundle's `essays`,
 write the words of the cards in its `sets` for a listener, symbols as
@@ -206,6 +210,8 @@ words ("use ref", "one hundred"):
 - `proof`: what settled it, said.
 - `reply`: only for a card whose `reason` is a `take`. Read its `transcript`
   and answer the reasoning itself: what of it holds, and where it slips.
+  When its `reason.beforePick` is true, the pick was made or changed after it
+  was said: answer the reasoning, and never call it the reason for `pick`.
 - `close`: what to come back to.
 - Keep each card's words to about the essay's `wordsPerCard`, a `said`
   counted twice.

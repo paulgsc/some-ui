@@ -106,6 +106,7 @@ const owedOf = (
 const ready = (...args: Parameters<typeof owedOf>): EssayOwed => {
   const owed = owedOf(...args)
   if (!owed.ok) throw new Error(owed.why)
+  if (owed.essay === null) throw new Error("nothing was picked or said")
   return owed.essay
 }
 
@@ -141,8 +142,12 @@ const WRONG = { pick: D, takes: [{ take: "t1", recordedAt: AT }] }
 const SAID = heard("t1", "I think it waits for each one, in order.")
 /** The sample's week: a wrong pick with its reason on TypeScript's first card, and nothing else. */
 const WEEK = [held(TYPESCRIPT, [WRONG]), held(RUST)]
-/** The same with nothing said. */
-const SILENT = [held(TYPESCRIPT), held(RUST)]
+/** One pick, on a set's first card, and nothing said: the least a week owes an essay for. */
+const PICKED: ReadonlyArray<Partial<RecordCard>> = [
+  { pick: { choice: "A", at: AT } },
+]
+/** The same with nothing said, and TypeScript's cards left alone. */
+const SILENT = [held(TYPESCRIPT), held(RUST, PICKED)]
 const FIRST = "typescript-q1"
 
 /** The words with no reply, for a week with no reason said. */
@@ -389,6 +394,32 @@ describe("what an essay waits for", () => {
     const owed = owedOf(...args)
     return owed.ok ? "" : owed.why
   }
+
+  it("is owed none when nothing was picked or said in it, and one pick or reason is enough (C3072)", () => {
+    const none = { ok: true, essay: null }
+    expect(owedOf([held(TYPESCRIPT), held(RUST)])).toEqual(none)
+    expect(owedOf([held(RUST, PICKED), held(TYPESCRIPT)])).toMatchObject({
+      essay: { week: "2027-w02" },
+    })
+    const said = [held(RUST, [{}, { takes: WRONG.takes }]), held(TYPESCRIPT)]
+    expect(owedOf(said, [SAID])).toMatchObject({ essay: { unheard: [] } })
+    // Said, and home couldn't make it out: they were there all the same.
+    expect(owedOf(said, [heard("t1", "mm", "garbled")])).toMatchObject({
+      essay: { unheard: ["t1"] },
+    })
+    expect(why(said)).toContain("the words of every take")
+    // A tap on the microphone and nothing said.
+    expect(owedOf(said, [heard("t1", "", "nothing_said")])).toEqual(none)
+  })
+
+  it("isn't settled while a set of it is open or not listed, though nothing was picked yet", () => {
+    expect(
+      why([held(TYPESCRIPT, [], { closed: false }), held(RUST)])
+    ).toContain("still open")
+    expect(why([held(TYPESCRIPT), { ...held(RUST), record: null }])).toContain(
+      "doesn't list it"
+    )
+  })
 
   it("never writes one while any set is open, since it tells the answers", () => {
     expect(
@@ -664,7 +695,7 @@ describe("what an essay shows and names", () => {
       const [first] = topicOf(topic)!.cards
       const { code: _code, ...card } = first!
       const offer = offered({ topic, cards: [{ ...card, proof }] })
-      const owed = ready([held(offer)])
+      const owed = ready([held(offer, PICKED)])
       const cut = made(owed, plain(owed))
       return shotText(cut, `${topic}-q1-answer`)
     }
@@ -718,7 +749,7 @@ describe("what an essay shows and names", () => {
         },
       ],
     })
-    const owed = ready([held(offer)])
+    const owed = ready([held(offer, PICKED)])
     expect(shotText(made(owed, plain(owed)), "decisions-q1-answer")).toContain(
       "From the recorded call C988"
     )
@@ -736,7 +767,7 @@ describe("what an essay shows and names", () => {
   })
 
   it("ends on a chapter long enough to show, however short its close", () => {
-    const cut = made(ready([held(RUST)]), {
+    const cut = made(ready([held(RUST, PICKED)]), {
       ...QUIET,
       sets: QUIET.sets.slice(0, 1),
       close: "Go on.",
@@ -845,7 +876,7 @@ describe("the essay's length", () => {
     (cards, choices) => {
       const reasons = spoken(set(cards, choices), 20_000)
       for (const owed of [
-        ready([held(set(cards, choices))]),
+        ready([held(set(cards, choices), PICKED)]),
         reasons,
         saidAgain(reasons),
       ])
@@ -854,7 +885,7 @@ describe("the essay's length", () => {
   )
 
   it("refuses teaching that runs past its share", () => {
-    const owed = ready([held(set(TAUGHT_MOST))])
+    const owed = ready([held(set(TAUGHT_MOST), PICKED)])
     expect(problemsOf(owed, wordy(owed, owed.wordsPerCard + 40))).toContain(
       "the teaching at most 14"
     )
@@ -1008,32 +1039,111 @@ describe("a week with more cards than an essay teaches", () => {
       owed.sets.map(({ topic, cards }) => [topic, cards.map((c) => c.card.id)])
     )
 
-  it("teaches one of each language, the wrong, then the right that were spoken for, then the rest in order", () => {
-    const [rust, ts, react] = [
-      twelve("rust"),
-      twelve("typescript"),
-      twelve("react"),
-    ]
-    const owed = ready(
-      [
-        picks(react, {}),
-        picks(ts, { 2: "right", 11: "said", 5: "wrong" }),
-        picks(
-          rust,
-          Object.fromEntries([3, 4, 5, 6, 7, 8, 9].map((i) => [i, "wrong"]))
-        ),
-      ],
-      [said(ts, 11)]
+  /** How a card was left, for `week`. */
+  type Left =
+    | "wrong"
+    | "right"
+    | "no pick"
+    | "right, said"
+    | "no pick, said"
+    | "right, unheard"
+    | "no pick, unheard"
+
+  /** A set picked right throughout but where `but` says, and home's words for its takes. */
+  const week = (
+    topic: string,
+    but: Record<number, Left>
+  ): { readonly held: SetHeld; readonly heard: Array<Transcript> } => {
+    const offer = twelve(topic)
+    const spoken = (i: number): boolean => /said|unheard/.test(but[i] ?? "")
+    return {
+      held: held(
+        offer,
+        offer.set.cards.map((_, i) => ({
+          pick: but[i]?.startsWith("no pick")
+            ? null
+            : {
+                choice: but[i] === "wrong" ? wrong(offer, i) : right(offer, i),
+                at: AT,
+              },
+          takes: spoken(i) ? [{ take: `${topic}-${i}`, recordedAt: AT }] : [],
+        }))
+      ),
+      heard: offer.set.cards.flatMap((_, i) =>
+        spoken(i)
+          ? [
+              but[i]?.endsWith("unheard")
+                ? heard(`${topic}-${i}`, "mm", "garbled")
+                : heard(`${topic}-${i}`, "Because."),
+            ]
+          : []
+      ),
+    }
+  }
+  const owedFor = (
+    ...sets: ReadonlyArray<ReturnType<typeof week>>
+  ): EssayOwed =>
+    ready(
+      sets.map((one) => one.held),
+      sets.flatMap((one) => one.heard)
+    )
+
+  it("teaches one of each language, then the others by how each was left (C3049)", () => {
+    const owed = owedFor(
+      week("react", { 1: "wrong", 4: "wrong", 8: "wrong" }),
+      week("typescript", {
+        3: "no pick, said",
+        7: "no pick",
+        9: "no pick",
+        11: "right, said",
+      }),
+      week("rust", { 6: "no pick" })
     )
     expect(taught(owed)).toEqual({
-      // Seven wrong, and the first two of the rest.
-      rust: ["q1", "q2", "q4", "q5", "q6", "q7", "q8", "q9", "q10"],
-      typescript: ["q6", "q12"],
-      react: ["q1"],
+      // Its one with no pick, then the first four places left.
+      rust: ["q1", "q2", "q3", "q4", "q7"],
+      typescript: ["q4", "q8", "q10", "q12"],
+      react: ["q2", "q5", "q9"],
     })
     expect(owed.untaught).toHaveLength(24)
-    expect(owed.untaught.some(({ again }) => again)).toBe(false)
   })
+
+  it.each<[Left, Left]>([
+    ["wrong", "right, said"],
+    ["wrong", "no pick, said"],
+    ["right, said", "no pick"],
+    ["no pick, said", "no pick"],
+    ["right, said", "no pick, unheard"],
+    ["no pick", "right"],
+    ["no pick", "right, unheard"],
+  ])("teaches a card left %s before one left %s (C3049)", (sooner, later) => {
+    // Rust, all wrong, leaves TypeScript one place; the later card is first in it.
+    const rust = Object.fromEntries(
+      twelve("rust").set.cards.map((_, i) => [i, "wrong" as const])
+    )
+    const owed = owedFor(
+      week("rust", rust),
+      week("typescript", { 0: later, 5: sooner })
+    )
+    expect(taught(owed).typescript).toEqual(["q6"])
+  })
+
+  it.each<[Left, Left]>([
+    ["right, said", "no pick, said"],
+    ["no pick, said", "right, said"],
+  ])(
+    "ranks a card left %s with one left %s, in order (C3049)",
+    (one, other) => {
+      const rust = Object.fromEntries(
+        twelve("rust").set.cards.map((_, i) => [i, "wrong" as const])
+      )
+      const owed = owedFor(
+        week("rust", rust),
+        week("typescript", { 3: one, 5: other })
+      )
+      expect(taught(owed).typescript).toEqual(["q4"])
+    }
+  )
 
   it("lists each card left over with its answer, a wrong one to be asked again", () => {
     const [rust, ts] = [twelve("rust"), twelve("typescript")]
@@ -1068,7 +1178,7 @@ describe("a week with more cards than an essay teaches", () => {
 
   it("says how many aren't taught, and names each in the description", () => {
     const owed = ready([
-      held(twelve("rust")),
+      held(twelve("rust"), PICKED),
       held(twelve("typescript", "Is Array<T>  one")),
     ])
     const cut = made(owed, plain(owed))
@@ -1107,7 +1217,10 @@ describe("a week with more cards than an essay teaches", () => {
   })
 
   it("says home keeps them when the description can name none", () => {
-    const owed = ready([held(twelve("rust")), held(twelve("typescript"))])
+    const owed = ready([
+      held(twelve("rust"), PICKED),
+      held(twelve("typescript")),
+    ])
     const endless = "endless ".repeat(600)
     for (const untaught of [owed.untaught, owed.untaught.slice(0, 1)]) {
       const cut = made(
@@ -1131,7 +1244,7 @@ describe("a week with more cards than an essay teaches", () => {
     const long = `${"long ".repeat(26)}ones`
     const owed = ready(
       ["rust", "typescript", "react", "nextjs"].map((topic) =>
-        held(twelve(topic, long))
+        held(twelve(topic, long), PICKED)
       )
     )
     const cut = made(owed, plain(owed))
