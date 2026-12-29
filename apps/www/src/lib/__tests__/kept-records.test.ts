@@ -110,6 +110,23 @@ const stores: ReadonlyArray<KeptStore> = [
     },
   },
   {
+    name: "which pick each Quickfire reason was said for",
+    key: "some-ui:quickfire.said",
+    older: '{"v":0,"said":[]}',
+    partly: JSON.stringify([
+      { take: "t1", pick: "p1", choice: "A" },
+      { take: "newer" },
+    ]),
+    open: (storage): KeptHandle => {
+      const store = quickfireStore(storage)
+      return {
+        write: (): unknown =>
+          store.tie({ take: "t2", pick: "p2", choice: "B" }),
+        read: (): unknown => store.said(),
+      }
+    },
+  },
+  {
     name: "Quickfire's sets",
     key: "some-ui:quickfire.sets",
     older: '{"v":0,"sets":[]}',

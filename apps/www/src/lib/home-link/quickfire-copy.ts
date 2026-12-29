@@ -7,14 +7,15 @@
  * the app comes back to the front, and kept, so the picks stand away from
  * home. One this phone sent joins it as it leaves (`./quickfire`).
  */
+import type { QuickfirePick } from "@some-ui/interview-week"
+import { QuickfirePickSchema } from "@some-ui/interview-week"
 import { z } from "zod"
 
 import { phoneQuickfireStore } from "@/lib/quickfire"
 import { PICKS_A_CARD, readRecord } from "@/lib/quickfire/home"
 import type { PicksAtHome } from "@/lib/quickfire/runtime"
 import { openSets } from "@/lib/quickfire/runtime"
-import type { KeptPick } from "@/lib/quickfire/store"
-import { KeptPickSchema, pickId } from "@/lib/quickfire/store"
+import { pickId } from "@/lib/quickfire/store"
 
 import { COPIES } from "./copy-keys"
 import { askHeard } from "./heard"
@@ -24,36 +25,29 @@ import { askQuickfireRecord } from "./logs-read"
 import { phoneCopy } from "./phone-copy"
 import { whileOpen } from "./visibility"
 
-/** A set's record, each pick known here from `now`. */
-const answerAt = (now: () => number): z.ZodType<ReadonlyArray<Held>> =>
-  z.unknown().transform((body, ctx): ReadonlyArray<Held> => {
-    const picks = readRecord(body)
-    if (picks === null) {
-      ctx.addIssue({ code: "custom", message: "Not a set's record." })
-      return z.NEVER
-    }
-    const known = new Date(now()).toISOString()
-    return picks.map((pick) => heldPick({ ...pick, known }))
-  })
+const ANSWER = z.unknown().transform((body, ctx): ReadonlyArray<Held> => {
+  const picks = readRecord(body)
+  if (picks === null) {
+    ctx.addIssue({ code: "custom", message: "Not a set's record." })
+    return z.NEVER
+  }
+  return picks.map(heldPick)
+})
 
-const knownOf = ({ known }: Held): string =>
-  typeof known === "string" ? known : ""
+const heldPick = (pick: QuickfirePick): Held => ({ ...pick, id: pickId(pick) })
 
-const heldPick = (pick: KeptPick): Held => ({ ...pick, id: pickId(pick) })
-
-const KeptSchema = KeptPickSchema.extend({ id: z.string() }).transform(
-  ({ id: _id, ...pick }): KeptPick => pick
+const KeptSchema = QuickfirePickSchema.extend({ id: z.string() }).transform(
+  ({ id: _id, ...pick }): QuickfirePick => pick
 )
 
 export type QuickfireCopy = PicksAtHome & {
   /** Takes in a pick home answered that it holds, as it leaves this phone. */
-  readonly adopt: (pick: KeptPick) => void
+  readonly adopt: (pick: QuickfirePick) => void
 }
 
 /** The copy over `ports`: what the app uses, and what a test hands in. */
 export function quickfireCopy({
   sets,
-  now,
   ...ports
 }: Pick<
   CopySpec<string, null>,
@@ -61,30 +55,26 @@ export function quickfireCopy({
 > & {
   /** The sets whose picks are shown now, by id. */
   readonly sets: () => ReadonlyArray<string>
-  /** Milliseconds since the epoch. */
-  readonly now: () => number
 }): QuickfireCopy {
   const copy = homeCopy<string, null>({
     ...ports,
     pages: sets,
     // One set's record says nothing of another's.
     apart: true,
-    answer: answerAt(now),
+    answer: ANSWER,
     through: () => null,
     readThrough: () => null,
     // One sent is let go of here only once it is in the copy.
     own: () => new Set(),
     takes: () => true,
-    // One made here and read back before it left was known from its making.
-    grows: (held, got) => Date.parse(knownOf(got)) < Date.parse(knownOf(held)),
     order: ({ at }) => (typeof at === "string" ? Date.parse(at) || 0 : 0),
     maxBytes: COPIES.quickfirePicks.bytes,
   })
   let last: {
     readonly of: ReadonlyArray<Held>
-    readonly picks: ReadonlyArray<KeptPick>
+    readonly picks: ReadonlyArray<QuickfirePick>
   } | null = null
-  const held = (): ReadonlyArray<KeptPick> => {
+  const held = (): ReadonlyArray<QuickfirePick> => {
     const of = copy.held()
     if (last?.of !== of)
       last = {
@@ -116,7 +106,6 @@ export function quickfireCopy({
 export const quickfireAtHome = quickfireCopy({
   ...phoneCopy("quickfirePicks"),
   ask: askQuickfireRecord,
-  now: () => Date.now(),
   sets: () =>
     openSets(phoneQuickfireStore().sets(), Date.now()).map(({ id }) => id),
 })

@@ -2,7 +2,7 @@ import { inMemoryStorage } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 
 import type { Quickfire } from "@/lib/quickfire/runtime"
-import { createQuickfire, pickedAt, pickedOf } from "@/lib/quickfire/runtime"
+import { createQuickfire, pickedOf, pickOn } from "@/lib/quickfire/runtime"
 import type { QuickfireStore } from "@/lib/quickfire/store"
 import { quickfireStore } from "@/lib/quickfire/store"
 import { NO_HOME, NOW, REACT, TYPESCRIPT } from "./fixture"
@@ -162,21 +162,23 @@ describe("Quickfire's copy", () => {
       now: () => now,
     })
     quickfire.pick(SET, "q2", "A")
-    const at = new Date(NOW + 1000).toISOString()
     const words = "It checks and keeps."
-    const reason = { take: "t1", at }
+    const said = pickOn(quickfire.getSnapshot().picks, `${SET}:q2`)
+    if (said === null) throw new Error("nothing is picked")
+    store.tie({ take: "t1", ...said })
+    quickfire.refresh()
     // Not heard yet: the copy goes without it.
-    quickfire.copy(SET, "q2", reason)
+    quickfire.copy(SET, "q2", "t1")
     quickfire.hear("t1")
     await Promise.resolve()
     await Promise.resolve()
-    quickfire.copy(SET, "q2", reason)
+    quickfire.copy(SET, "q2", "t1")
     now = NOW + 2000
     quickfire.pick(SET, "q2", "B")
-    quickfire.copy(SET, "q2", reason)
+    quickfire.copy(SET, "q2", "t1")
     // Picked again after it was said, it is a new pick.
     quickfire.pick(SET, "q2", "A")
-    quickfire.copy(SET, "q2", reason)
+    quickfire.copy(SET, "q2", "t1")
     await Promise.resolve()
     expect(copied.map((text) => text.includes(words))).toEqual([
       false,
@@ -184,8 +186,6 @@ describe("Quickfire's copy", () => {
       false,
       false,
     ])
-    const { picks } = quickfire.getSnapshot()
-    expect(pickedAt(picks, SET, "q2", at)).toBe("A")
   })
 
   it("lets go of a copy once its card's pick changes", async () => {

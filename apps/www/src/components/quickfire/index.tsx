@@ -34,7 +34,7 @@ import { takeItemView } from "@some-ui/voice-capture"
 import { useMinuteClock } from "@/lib/clock"
 import type { QuickfireTakes } from "@/lib/quickfire"
 import type { Quickfire, QuickfireSnapshot } from "@/lib/quickfire/runtime"
-import { pickedAt, pickedOf } from "@/lib/quickfire/runtime"
+import { pickedOf, pickOn, saidForOf } from "@/lib/quickfire/runtime"
 import { QUICKFIRE_WORDS as WORDS } from "@/lib/quickfire/words"
 
 export type QuickfireProps = {
@@ -67,20 +67,21 @@ const Reason = ({
   line,
   takes,
   view,
-  pickAt,
+  onSay,
+  saidFor,
 }: {
   line: string
   takes: QuickfireTakes
   view: TakeItemView
-  /** The letter picked at an ISO time; null for none. */
-  pickAt: (at: string) => string | null
+  /** Starts a reason, in place of the take named, or stops the one under way. */
+  onSay: (supersedes: string | null) => void
+  /** The letter the reason shown was said for; null when nothing tells. */
+  saidFor: string | null
 }): JSX.Element => {
   const { pattern } = takes
   const kept = useSyncExternalStore(takes.subscribe, takes.getSnapshot)
   // The card left, or the page: a take under way stops and is kept.
   useEffect(() => (): void => pattern.leave(), [pattern, line])
-  const said = view.current.at(0)
-  const saidFor = said === undefined ? null : pickAt(said.take.recordedAt)
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold">{WORDS.sayWhy}</h3>
@@ -89,9 +90,9 @@ const Reason = ({
         label={WORDS.sayWhy}
         fullPage="sendHome"
         full={kept.noRoom === null ? undefined : WORDS.noRoom[kept.noRoom]}
-        onTap={() => pattern.tap(line, view.supersedes)}
+        onTap={() => onSay(view.supersedes)}
         onPlay={pattern.play}
-        onRedo={(id) => pattern.tap(line, id)}
+        onRedo={onSay}
       />
       {saidFor !== null && (
         <p className="text-muted-foreground text-sm">
@@ -186,20 +187,19 @@ const Card = ({
             line={line}
             takes={takes}
             view={view}
-            pickAt={(at) => pickedAt(snapshot.picks, set, card.id, at)}
+            onSay={(supersedes) =>
+              takes.say(line, supersedes, pickOn(snapshot.picks, line))
+            }
+            saidFor={
+              said === undefined
+                ? null
+                : (saidForOf(snapshot, said.id)?.choice ?? null)
+            }
           />
           <CopyForChat
             line={line}
             copy={snapshot.copy}
-            onCopy={() =>
-              quickfire.copy(
-                set,
-                card.id,
-                said === undefined
-                  ? undefined
-                  : { take: said.id, at: said.recordedAt }
-              )
-            }
+            onCopy={() => quickfire.copy(set, card.id, said?.id)}
             onClose={quickfire.closeCopy}
           />
         </>

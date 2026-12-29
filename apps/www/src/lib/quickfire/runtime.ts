@@ -15,15 +15,16 @@ import {
   settleCopy,
   startCopy,
 } from "@some-ui/core-utils"
-import type { QuickfireSet } from "@some-ui/interview-week"
+import type { QuickfirePick, QuickfireSet } from "@some-ui/interview-week"
 import { copyForChat, reasonRef } from "@some-ui/interview-week"
 
-import type { KeptPick, QuickfireStore } from "./store"
+import type { PickOnCard } from "./reasons"
+import type { QuickfireStore, SaidFor } from "./store"
 import { pickId } from "./store"
 
 /** What home says was picked, by any phone, as this one last heard it. */
 export type PicksAtHome = {
-  readonly held: () => ReadonlyArray<KeptPick>
+  readonly held: () => ReadonlyArray<QuickfirePick>
   readonly subscribe: (listener: () => void) => () => void
   /** Asks home now and as the app comes back to the front, until the returned stop. */
   readonly watch: () => () => void
@@ -45,11 +46,13 @@ export type QuickfirePorts = {
 export type QuickfireSnapshot = {
   /** The sets open now, in the order they came. */
   readonly sets: ReadonlyArray<QuickfireSet>
-  readonly picks: ReadonlyArray<KeptPick>
+  readonly picks: ReadonlyArray<QuickfirePick>
   /** The copy last asked for; `what` is its card's ref (`reasonRef`), or null before any. */
   readonly copy: CopyState<string | null>
   /** The last pick couldn't be kept on this phone. */
   readonly notKept: boolean
+  /** Which pick each reason was said for. */
+  readonly said: ReadonlyArray<SaidFor>
   /** What home heard in the reasons asked about, by take. */
   readonly heard: ReadonlyMap<string, string>
 }
@@ -59,10 +62,10 @@ export type Quickfire = {
   readonly subscribe: (listener: () => void) => () => void
   readonly pick: (set: string, card: string, choice: string) => void
   /**
-   * Copies the card as picked, with `reason` only when it was said for the
-   * pick that stands and home has heard it.
+   * Copies the card as picked, with the reason `take` only when it was said
+   * for the pick that stands and home has heard it.
    */
-  readonly copy: (set: string, card: string, reason?: Reason) => void
+  readonly copy: (set: string, card: string, take?: string) => void
   /** Lets go of the last copy: read, or its card left. One under way lands as stale. */
   readonly closeCopy: () => void
   /** Closes the word that a pick wasn't kept; the next one lost says it again. */
@@ -88,67 +91,35 @@ export const openSets = (
       topic !== "decisions" && Date.parse(opens) <= at && at <= Date.parse(due)
   )
 
-/** The letter picked on a card: the last one made; null for none. */
-export const pickedOf = (
-  picks: ReadonlyArray<KeptPick>,
-  set: string,
-  card: string
-): string | null =>
-  picks.filter((pick) => pick.set === set && pick.card === card).at(-1)
-    ?.choice ?? null
-
-/** When this phone first had a pick, by its own clock, which times a reason too. */
-const knownAt = ({ known, at }: KeptPick): number => Date.parse(known ?? at)
-
-/** The letter that stood on a card at `at`, an ISO time: what a reason said then was said for. */
-export const pickedAt = (
-  picks: ReadonlyArray<KeptPick>,
-  set: string,
-  card: string,
-  at: string
-): string | null =>
-  pickedOf(
-    picks.filter((pick) => knownAt(pick) <= Date.parse(at)),
-    set,
-    card
-  )
-
-/** A reason said for a card. */
-type Reason = {
-  readonly take: string
-  /** When it was recorded, as an ISO time. */
-  readonly at: string
-}
-
-/** Whether a reason said at `at` was said once this phone had the pick that stands, so it speaks for it. */
-const isForPick = (
-  picks: ReadonlyArray<KeptPick>,
-  set: string,
-  card: string,
-  at: string
-): boolean => {
-  const last = picks
-    .filter((pick) => pick.set === set && pick.card === card)
-    .at(-1)
-  return last !== undefined && knownAt(last) <= Date.parse(at)
-}
-
-/** The pick that stands on the card `ref` names (`reasonRef`), by its name; null for none. */
-const standingOn = (
-  picks: ReadonlyArray<KeptPick>,
+/** The pick that stands on the card `ref` names (`reasonRef`), the last one made; null for none. */
+export const pickOn = (
+  picks: ReadonlyArray<QuickfirePick>,
   ref: string
-): string | null => {
+): PickOnCard | null => {
   const last = picks
     .filter(({ set, card }) => reasonRef(set, card) === ref)
     .at(-1)
-  return last === undefined ? null : pickId(last)
+  return last === undefined ? null : { pick: pickId(last), choice: last.choice }
 }
+
+/** The letter picked on a card: the last one made; null for none. */
+export const pickedOf = (
+  picks: ReadonlyArray<QuickfirePick>,
+  set: string,
+  card: string
+): string | null => pickOn(picks, reasonRef(set, card))?.choice ?? null
+
+/** What a reason was said for, by its take; null when nothing tells. */
+export const saidForOf = (
+  { said }: Pick<QuickfireSnapshot, "said">,
+  take: string
+): SaidFor | null => said.find((each) => each.take === take) ?? null
 
 /** Every pick known, this phone's and home's, each once, in the order made. */
 function allPicks(
-  own: ReadonlyArray<KeptPick>,
-  home: ReadonlyArray<KeptPick>
-): ReadonlyArray<KeptPick> {
+  own: ReadonlyArray<QuickfirePick>,
+  home: ReadonlyArray<QuickfirePick>
+): ReadonlyArray<QuickfirePick> {
   const picks = new Map([...home, ...own].map((pick) => [pickId(pick), pick]))
   return [...picks.values()].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
 }
@@ -161,9 +132,10 @@ export function createQuickfire({
   now,
 }: QuickfirePorts): Quickfire {
   const listeners = createListeners()
-  const held = (): Pick<QuickfireSnapshot, "sets" | "picks"> => ({
+  const held = (): Pick<QuickfireSnapshot, "sets" | "picks" | "said"> => ({
     sets: openSets(store.sets(), now()),
     picks: allPicks(store.picks(), home.held()),
+    said: store.said(),
   })
   const asking = new Set<string>()
   let snapshot: QuickfireSnapshot = {
@@ -190,12 +162,15 @@ export function createQuickfire({
     what: null,
   })
   /** What is held now; a copy of a card whose pick has changed since names the pick before, so it goes. */
-  const look = (): Pick<QuickfireSnapshot, "sets" | "picks" | "copy"> => {
+  const look = (): Pick<
+    QuickfireSnapshot,
+    "sets" | "picks" | "said" | "copy"
+  > => {
     const next = held()
     const { what } = snapshot.copy
     const isSame =
       what === null ||
-      standingOn(next.picks, what) === standingOn(snapshot.picks, what)
+      pickOn(next.picks, what)?.pick === pickOn(snapshot.picks, what)?.pick
     return { ...next, copy: isSame ? snapshot.copy : noCopy() }
   }
   const settle = (signal: CopySignal): void => {
@@ -231,9 +206,8 @@ export function createQuickfire({
       const last = held()
         .picks.filter((each) => each.set === id && each.card === card)
         .at(-1)
-      const known = now()
       const at = Math.max(
-        known,
+        now(),
         last === undefined ? 0 : Date.parse(last.at) + 1
       )
       const kept = store.pick({
@@ -241,27 +215,26 @@ export function createQuickfire({
         card,
         choice,
         at: new Date(at).toISOString(),
-        known: new Date(known).toISOString(),
       })
       set({ ...look(), notKept: !kept })
     },
-    copy: (id, card, reason): void => {
+    copy: (id, card, take): void => {
       const asked = cardOf(id, card)
       if (asked === undefined) return
       const copy = startCopy(snapshot.copy, reasonRef(id, card))
       set({ copy })
-      const picked = pickedOf(snapshot.picks, id, card)
+      const standing = pickOn(snapshot.picks, reasonRef(id, card))
+      const isForIt =
+        take !== undefined &&
+        standing !== null &&
+        saidForOf(snapshot, take)?.pick === standing.pick
       runCopy(
         write,
         copy.seq,
         copyForChat({
           card: asked,
-          picked,
-          said:
-            reason !== undefined &&
-            isForPick(snapshot.picks, id, card, reason.at)
-              ? (snapshot.heard.get(reason.take) ?? null)
-              : null,
+          picked: standing?.choice ?? null,
+          said: isForIt ? (snapshot.heard.get(take) ?? null) : null,
         }),
         settle
       )

@@ -18,6 +18,7 @@ import {
   REACT,
   TYPESCRIPT,
 } from "@/lib/quickfire/__tests__/fixture"
+import { withReasons } from "@/lib/quickfire/reasons"
 import { createQuickfire } from "@/lib/quickfire/runtime"
 import { quickfireStore } from "@/lib/quickfire/store"
 import { QUICKFIRE_WORDS as WORDS } from "@/lib/quickfire/words"
@@ -60,7 +61,7 @@ function open(
     write: write ?? ((): Promise<void> => Promise.resolve()),
     now: Date.now,
   })
-  const takes = patternPort({ phone: () => desk.phone })
+  const takes = withReasons(patternPort({ phone: () => desk.phone }), store)
   const Phone = (): JSX.Element => {
     const [set, setSet] = useState<string | null>(null)
     systemBack = (): void => setSet(null)

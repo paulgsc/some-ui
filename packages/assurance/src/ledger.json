@@ -6072,14 +6072,21 @@
     {
       "store": "phone:quickfire-picks",
       "class": "record",
-      "growth": "Per pick on a Quickfire card (#4471): its set, card, letter and moment, and when this phone first had it, about 140 B; a changed pick is added beside the one before. Only what home hasn't answered that it holds: each leaves on that answer (lib/quickfire/home, LOA1), into phone:quickfire-home-picks; one home refuses, or with no home, stays (`some-ui:quickfire.picks`).",
+      "growth": "Per pick on a Quickfire card (#4471): its set, card, letter and moment, about 100 B; a changed pick is added beside the one before. Only what home hasn't answered that it holds: each leaves on that answer (lib/quickfire/home, LOA1), into phone:quickfire-home-picks; one home refuses, or with no home, stays (`some-ui:quickfire.picks`).",
       "family": "what-is-kept"
     },
     {
       "store": "phone:quickfire-home-picks",
       "class": "cache",
-      "growth": "bounded: the newest four picks home holds on each card of the Quickfire sets open now, this phone's and another's (#4471; lib/home-link/quickfire-copy over lib/home-link/home-copy, localStorage some-ui:quickfire.home-picks), read from GET /quickfire-sets/:id/record; at most 64 KiB of JSON (`COPIES.quickfirePicks`), over 300 picks.",
+      "growth": "bounded: the newest four picks home holds on each card of the Quickfire sets open now, this phone's and another's (#4471; lib/home-link/quickfire-copy over lib/home-link/home-copy, localStorage some-ui:quickfire.home-picks), read from GET /quickfire-sets/:id/record; at most 64 KiB of JSON (`COPIES.quickfirePicks`), over 400 picks.",
       "horizon": "past 64 KiB the oldest go from the copy; gone whole when anything else the phone keeps has no other room, and read again at the next open; home keeps every one",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:quickfire-said",
+      "class": "record",
+      "growth": "bounded: the newest 60 (`QUICKFIRE_TAKES_MAX`, as many as the desk keeps reasons), one per spoken Quickfire reason (#4471): its take, and the pick it was said for by name and letter, about 120 B (`some-ui:quickfire.said`).",
+      "horizon": "past 60 the oldest goes; the reason itself is on home, and only the line saying which pick it was said for goes with the note",
       "family": "what-is-kept"
     },
     {

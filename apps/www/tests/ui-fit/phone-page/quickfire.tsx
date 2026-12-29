@@ -14,6 +14,7 @@ import {
   REACT,
   TYPESCRIPT,
 } from "@/lib/quickfire/__tests__/fixture"
+import { withReasons } from "@/lib/quickfire/reasons"
 import { createQuickfire } from "@/lib/quickfire/runtime"
 import { quickfireStore } from "@/lib/quickfire/store"
 import { patternPort } from "@/lib/takes-desk"
@@ -38,7 +39,7 @@ const Quickfire = (): JSX.Element => {
         write: () => Promise.reject(new Error("refused")),
         now: () => NOW,
       }),
-      takes: patternPort({ phone: () => desk.phone }),
+      takes: withReasons(patternPort({ phone: () => desk.phone }), store),
     }
   })
   const [open, setOpen] = useState<string | null>(null)

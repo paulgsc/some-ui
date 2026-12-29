@@ -11,6 +11,8 @@ import { patternDesk, patternPort } from "@/lib/takes-desk"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import { QUICKFIRE_TAKE_MAX_MS, QUICKFIRE_TAKES_MAX } from "./budget"
+import type { WithReasons } from "./reasons"
+import { withReasons } from "./reasons"
 import type { Quickfire, QuickfirePorts } from "./runtime"
 import { createQuickfire } from "./runtime"
 import type { QuickfireStore } from "./store"
@@ -31,21 +33,22 @@ export const sweepQuickfireTakes = quickfireDesk.sweep
 /** A reason as the desk keeps it. */
 export type { Take as QuickfireTake } from "@/lib/takes-desk"
 
-export type QuickfireTakes = ReturnType<typeof patternPort>
-
-let takes: QuickfireTakes | null = null
-
-export function phoneQuickfireTakes(): QuickfireTakes {
-  takes ??= patternPort(quickfireDesk)
-  return takes
-}
-
 let store: QuickfireStore | null = null
 
 /** This phone's one store: the screen writes to it and the lane sends from it. */
 export function phoneQuickfireStore(): QuickfireStore {
   store ??= quickfireStore(browserLocalStorage)
   return store
+}
+
+export type QuickfireTakes = WithReasons<ReturnType<typeof patternPort>>
+
+let takes: QuickfireTakes | null = null
+
+/** The phone's spoken reasons, each tied to its pick as it is kept. */
+export function phoneQuickfireTakes(): QuickfireTakes {
+  takes ??= withReasons(patternPort(quickfireDesk), phoneQuickfireStore())
+  return takes
 }
 
 /** Quickfire on this phone, with what `home` holds (`lib/home-link/quickfire-copy`). */

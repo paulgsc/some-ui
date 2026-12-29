@@ -31,7 +31,7 @@ import type { QuickfirePick, QuickfireSet } from "@some-ui/interview-week"
 import { QuickfirePickSchema, readSet } from "@some-ui/interview-week"
 import { z } from "zod"
 
-import type { KeptPick, QuickfireStore } from "./store"
+import type { QuickfireStore } from "./store"
 import { pickId } from "./store"
 
 const SETS_PATH = "/quickfire-sets"
@@ -59,7 +59,7 @@ const RecordSchema = z.object({
 
 /**
  * How many of a card's picks the phone's copy of home's keeps, the newest: the
- * screen shows the last, and a reason said for one before it names that one.
+ * screen shows the last, and a few before it cost little.
  * Bounded, as home's record is read and as this phone's own join it, so a card
  * picked over and over never leaves the copy without room for another set,
  * which would end the read there (`lib/home-link/home-copy`).
@@ -155,9 +155,9 @@ export type PickPorts = {
   /** The picks this home won't take as they are, by `pickId`: kept, not sent again. */
   readonly refused: ReadonlySet<string>
   /** Told of a pick home holds, before it leaves this phone. */
-  readonly holds: (pick: KeptPick) => void
+  readonly holds: (pick: QuickfirePick) => void
   /** Told of a pick home refuses (`409`, `422`), or can't take for want of its set (`404`). */
-  readonly untaken: (pick: KeptPick, status: number) => void
+  readonly untaken: (pick: QuickfirePick, status: number) => void
 }
 
 /** Sends each pick home hasn't answered for, and lets go of those it holds. */
