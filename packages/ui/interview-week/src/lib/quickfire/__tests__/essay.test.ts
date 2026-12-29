@@ -199,6 +199,27 @@ describe("a closed week's essay", () => {
     ).toContain("isn't <slug>-<YYYY-MM-DD>")
   })
 
+  it("names every week's essay within the 110 characters the mailbox and home take", () => {
+    const owed = ready(WEEK, [SAID])
+    for (const week of ["2027-w01", "2027-w53", "2099-w53"])
+      for (const date of ["2027-01-01", "2099-12-31"]) {
+        const essay = quickfireEssay({
+          owed: { ...owed, week },
+          words: { ...WORDS, week },
+          commit: "86ed76f",
+          date,
+          resumeEmployers: [],
+        })
+        const name = essay.ok ? essay.name : essay.problems.join("\n")
+        // A name read back as a week's is `QUICKFIRE_KEY`'s, whose every part
+        // has one width, so no week or day makes a longer one.
+        expect(essayWeekOf(name)).toBe(week)
+        const key = name.slice("cards-essay-".length, -".json".length)
+        expect(key).toHaveLength("quickfire-2027-w02-2027-01-18".length)
+        expect(key.length).toBeLessThanOrEqual(110)
+      }
+  })
+
   it("names the week each essay's file is of", () => {
     expect(essayWeekOf("cards-essay-quickfire-2027-w02-2027-01-18.json")).toBe(
       "2027-w02"

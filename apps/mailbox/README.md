@@ -344,9 +344,9 @@ role, and it is the owner's call, so it is not built.
   week's Quickfire cards on one topic (`rust`, `typescript`, `react`, `nextjs` or `decisions`),
   named for its `id`, and `cards-essay-<key>.json`, a cards essay's cut
   list (`some-ui.cut-list/2`) as home renders one, named for its key: a slug and its
-  stamp's day, which must be the body's `stamp.date`, at most 128 characters in all, with at least one of
-  `shots`. The one that tells a week's Quickfire answers will come this way, once
-  [paulgsc/some-ui#4473](https://github.com/paulgsc/some-ui/issues/4473) lands, because it plays
+  stamp's day, which must be the body's `stamp.date`, at most 110 characters in all (home adds 18, and renders none over 128), with at least one of
+  `shots`. The one that tells a week's Quickfire answers comes this way
+  ([paulgsc/some-ui#4473](https://github.com/paulgsc/some-ui/issues/4473)), because it plays
   my own takes, which the public repository's `cards/` can't name.
   `quickfire-key` takes `quickfire-key-YYYY-wNN-<topic>.json`, a set's answers, named for its
   `set`.
