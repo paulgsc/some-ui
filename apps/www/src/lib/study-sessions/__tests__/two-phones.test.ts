@@ -145,6 +145,7 @@ function phone(
   const copy = sessionsCopy({
     key: `${name}:copy`,
     storage: () => storage,
+    own: () => Promise.resolve([...own]),
     ask: async (): Promise<Asked> => {
       if (away.now) return { kind: "unreachable" }
       const answer = await send("GET", "/sessions")
@@ -284,7 +285,7 @@ describe("HS3: a session one phone finished shows on the other", () => {
     await b.read()
     expect(a.view().sessions.map((s) => s.name)).toEqual(["bee", "ay"])
     expect(b.view().sessions.map((s) => s.name)).toEqual(["bee", "ay"])
-    expect([...b.view().fromHome]).toEqual([(await onHome("ay"))?.id])
+    expect([...b.view().fromHome.keys()]).toEqual([(await onHome("ay"))?.id])
     expect(b.storage.getItem("b:copy")).not.toContain('"bee"')
     // It last moved when it finished, not when home took the copy.
     expect(b.view().sessions[1]?.updatedAt).toContain("2026-12-23T09:11")
@@ -462,8 +463,8 @@ describe("HS3: a session one phone finished shows on the other", () => {
     expect(a.sees()).toEqual(["bee"])
     expect(b.sees()).toEqual(["bee", "lunch"])
     // The app starting: the copy is there, and what it let go isn't known.
-    const { held, over } = { held: [{ ...made("lunch") }], over: {} }
-    expect(studySessions([], { held, over }, "unread").sessions).toEqual([])
+    const copy = { held: [{ ...made("lunch") }], over: {} }
+    expect(studySessions([], copy, "unread").sessions).toEqual([])
   })
 
   it("keeps one let go gone under another pairing, and the next time under the first", async () => {
@@ -480,6 +481,18 @@ describe("HS3: a session one phone finished shows on the other", () => {
       await a.read()
       expect(a.sees(), id).toEqual(["bee"])
     }
+  })
+
+  it("gives no room to one let go here: another is kept whole in its place", async () => {
+    const [a, b] = [phone("a"), phone("b")]
+    for (let i = 0; i < 21; i += 1) a.own.push(made(`s${String(i)}`, i))
+    await a.send()
+    await b.read()
+    expect(b.view().lines.size).toBe(1)
+    noteLetGo(b.storage, [made("s20", 20)])
+    await b.read()
+    expect(b.view().sessions).toHaveLength(20)
+    expect(b.view().lines.size).toBe(0)
   })
 
   it("remembers no unfinished session as let go", () => {
@@ -545,6 +558,14 @@ describe("HS3: a session one phone finished shows on the other", () => {
       .view()
       .sessions.map((s) => String(s.completedAt).slice(14, 16))
       .sort()
+
+  it("shows the other's finish of one noted as let go whose row is here still", async () => {
+    // The app closed between the note and the row's going.
+    const { a } = await finishedTwice()
+    noteLetGo(a.storage, a.own)
+    await a.read()
+    expect(finishes(a)).toHaveLength(2)
+  })
 
   it("shows both finishes of a session two phones each finished, each once, on both", async () => {
     const { a, b } = await finishedTwice()

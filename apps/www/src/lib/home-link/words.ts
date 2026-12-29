@@ -500,6 +500,9 @@ export const LET_GO = {
     promise === "home"
       ? `"${name}" leaves this phone, and ${host} keeps it. If ${host} can't, it stays here.`
       : `"${name}" leaves this phone, and can't be brought back.`,
+  /** The confirm's line for one home alone has, which this phone only lists. */
+  offList: (name: string, host: string): string =>
+    `"${name}" leaves this phone's list. Nothing is deleted on ${host}, which had it when it last answered.`,
   /** The phone-full offer of the oldest finished session. */
   room: {
     /** The save that didn't fit, said first. */
@@ -530,6 +533,12 @@ export const LET_GO = {
     switch (end.kind) {
       case "kept-home": {
         return `Gone from this phone. ${host} keeps it.`
+      }
+      case "off-list": {
+        return `Off this phone's list. Nothing was deleted on ${host}, which had it when it last answered.`
+      }
+      case "still-listed": {
+        return "This phone is full, so it's still here, on this phone's list. Make room, then try again."
       }
       case "deleted": {
         return "Gone from this phone."
