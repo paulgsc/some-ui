@@ -2,6 +2,7 @@
 # Creates a reproducible source archive for AMO source code submission.
 # Usage: run from any extension workspace directory, or pass the extension path as $1.
 # Produces: <extension>/artifacts/source-<version>.zip
+# check-source-archive.sh holds that what it produces builds (AMS1).
 set -euo pipefail
 
 EXTENSION_DIR="${1:-$(pwd)}"
@@ -18,17 +19,20 @@ mkdir -p "$EXTENSION_DIR/artifacts"
 #
 # Include the workspace context needed by `pnpm install --frozen-lockfile`:
 #   - The target extension directory
-#   - extensions/common: shared extension utilities
+#   - extensions/common, extensions/transport: what extensions bundle of each other
 #   - packages/eslint + packages/tsconfig + packages/some-styles: workspace devDeps extensions use
 #   - Root config + lockfile: pnpm-workspace.yaml pins monorepo layout; pnpm-lock.yaml
-#     pins exact dep versions; tsconfig.json is referenced by extension tsconfig extends chains
+#     pins exact dep versions; patches/ holds every patch the workspace file names, and
+#     the install refuses without them all; tsconfig.json is referenced by extension tsconfig extends chains
 git -C "$REPO_ROOT" archive --format=zip HEAD \
   "$EXT_RELPATH/" \
   extensions/common/ \
   extensions/docs/ \
+  extensions/transport/ \
   packages/eslint/ \
   packages/tsconfig/ \
   packages/some-styles/ \
+  patches/ \
   pnpm-workspace.yaml \
   pnpm-lock.yaml \
   tsconfig.json \

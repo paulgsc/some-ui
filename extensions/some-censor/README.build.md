@@ -10,10 +10,12 @@ from this source archive on a clean machine using only public package registries
 ├── extensions/
 │   ├── common/          # shared extension utilities
 │   ├── docs/            # AMO reviewer gateway and compliance notes
+│   ├── transport/       # messaging layer other extensions share; unused here
 │   └── some-censor/          # this extension (source + README.build.md)
 ├── packages/
 │   ├── eslint/          # shared Oxlint config kit (workspace devDep)
 │   └── tsconfig/        # shared TypeScript config (workspace devDep)
+├── patches/             # the workspace's dependency patches (none applies here)
 ├── package.json         # root workspace manifest
 ├── pnpm-workspace.yaml  # monorepo workspace layout
 ├── pnpm-lock.yaml       # pinned dependency versions
