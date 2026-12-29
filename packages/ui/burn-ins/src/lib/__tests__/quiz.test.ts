@@ -12,6 +12,7 @@ import {
 import { QUIZ_MARKS } from "@burn-ins/lib/quiz"
 import { QUIZ_MOST } from "@burn-ins/lib/quiz-bounds"
 import { SAMPLES } from "@burn-ins/lib/samples"
+import { barlow, piecesOf, widthOf } from "@burn-ins/lib/text"
 import { describe, expect, it } from "vitest"
 
 const STAMP = { sources: ["paulgsc/some-ui@5f3dd29"], date: "2026-12-29" }
@@ -148,8 +149,43 @@ describe("a quiz card", () => {
     )
   })
 
-  // A test for each count of choices: together they take a CI runner about a
-  // minute, which is all the time one test has.
+  it("cuts a word into the longest pieces that fit", () => {
+    const word = "Wi漢lß".repeat(9)
+    for (const style of [
+      barlow(600, 20, "#fff"),
+      { ...barlow(800, 31, "#fff"), uppercase: true },
+    ])
+      for (const width of [
+        1,
+        40,
+        97,
+        300,
+        9_000,
+        // Exactly as wide as its first letters, which then fit.
+        widthOf(word.slice(0, 4), style),
+      ]) {
+        const pieces = piecesOf(word, style, width)
+        expect(pieces.join("")).toBe(word)
+        pieces.forEach((piece, i) => {
+          if (piece.length > 1)
+            expect(widthOf(piece, style)).toBeLessThanOrEqual(width)
+          const next = pieces[i + 1]?.[0]
+          if (next !== undefined)
+            expect(widthOf(piece + next, style)).toBeGreaterThan(width)
+        })
+      }
+  })
+
+  it("measures each letter of a word once, however long it is", () => {
+    // Measured again at every letter, a word this long takes past the test's
+    // minute, and still ends, so it fails and never hangs the run.
+    const word = "x".repeat(100_000)
+    const pieces = piecesOf(word, barlow(600, 20, "#fff"), Infinity)
+    expect(pieces.map((piece) => piece.length)).toEqual([word.length])
+  })
+
+  // A test for each count of choices, so each has a test's whole minute on a
+  // slow CI runner.
   it.each(Array.from({ length: QUIZ_MOST.choices - 1 }, (_, i) => i + 2))(
     "QZ1: is never refused for fitting within its bounds, and stays in its regions: %i choices",
     (n) => {

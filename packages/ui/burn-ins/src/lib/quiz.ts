@@ -57,6 +57,7 @@ import type { Parsed } from "./parsed"
 import { QUIZ_MOST } from "./quiz-bounds"
 import {
   barlow,
+  piecesOf,
   setText,
   widthOf,
   type At,
@@ -210,18 +211,7 @@ export type QuizFrame = {
 const broken = (text: string, style: TextStyle, width: number): string =>
   text
     .split(/\s+/)
-    .flatMap((word) => {
-      const pieces: Array<string> = []
-      let piece = ""
-      for (const letter of word) {
-        if (piece !== "" && widthOf(piece + letter, style) > width) {
-          pieces.push(piece)
-          piece = ""
-        }
-        piece += letter
-      }
-      return [...pieces, piece]
-    })
+    .flatMap((word) => piecesOf(word, style, width))
     .join(" ")
 
 /** `text` in as many rows as it takes. */
@@ -302,23 +292,19 @@ function choicesAt(
     const right = c.id === p.right
     const picked = c.id === p.picked
     if (answered && !right) others += 1
-    const row = (colour: string): ReadonlyArray<TextBlock> | null => {
-      const letter = set(
-        c.id,
-        { ...ink(colour), weight: 800 },
-        {
-          x,
-          y: y + pad,
-          width: letterWidth,
-        }
-      )
-      const text = set(c.text, ink(colour), textAt(y + pad))
-      return letter === null || text === null ? null : [letter, text]
-    }
-    const asked = row(INK.text)
-    const after = row(right || !answered ? INK.text : INK.muted)
-    const text = asked?.[1]
-    if (asked === null || after === null || text === undefined) return null
+    const letter = set(
+      c.id,
+      { ...ink(INK.text), weight: 800 },
+      { x, y: y + pad, width: letterWidth }
+    )
+    const text = set(c.text, ink(INK.text), textAt(y + pad))
+    if (letter === null || text === null) return null
+    const asked = [letter, text]
+    // Set once: another colour breaks no row elsewhere.
+    const after =
+      right || !answered
+        ? asked
+        : asked.map((b) => ({ ...b, style: { ...b.style, colour: INK.muted } }))
     const under = text.box.y + text.box.height
     const note =
       c.note === ""

@@ -79,6 +79,39 @@ export function widthOf(
   return ems * style.sizePx * KERNING_MARGIN
 }
 
+/**
+ * `word` cut into the longest pieces that fit `widthPx`, one letter at least,
+ * as `widthOf` measures them. Each letter is measured once, however long the
+ * word.
+ */
+export function piecesOf(
+  word: string,
+  style: Pick<TextStyle, "weight" | "sizePx" | "uppercase">,
+  widthPx: number
+): Array<string> {
+  const table = ADVANCES[style.weight]
+  const pieces: Array<string> = []
+  let piece = ""
+  let ems = 0
+  for (const letter of word) {
+    let wider = ems
+    let alone = 0
+    for (const c of style.uppercase ? letter.toUpperCase() : letter) {
+      const advance = table.get(c) ?? WIDEST
+      wider += advance
+      alone += advance
+    }
+    if (piece !== "" && wider * style.sizePx * KERNING_MARGIN > widthPx) {
+      pieces.push(piece)
+      piece = ""
+      wider = alone
+    }
+    piece += letter
+    ems = wider
+  }
+  return [...pieces, piece]
+}
+
 /** `text`'s words, filled greedily into rows `widthPx` wide. */
 const wrap = (text: string, style: TextStyle, widthPx: number): Array<string> =>
   greedy(
