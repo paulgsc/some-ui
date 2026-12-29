@@ -1,5 +1,6 @@
 import { StrictMode } from "react"
 import { TAKE_ENDING_WORDS } from "@some-ui/voice-capture"
+import { SPEAKING } from "@some-ui/voice-capture/testing"
 import {
   act,
   cleanup,
@@ -108,9 +109,10 @@ describe("the shop", () => {
   })
 
   it.each([
-    ["while it shows says so", false],
-    ["once it had gone leaves that to the app's notice (VC6)", true],
-  ])("a hunch lost %s", async (_, isLeft) => {
+    ["in recording, while it shows, says so", "recorder", false],
+    ["refused while it shows leaves that to the app's notice", "store", false],
+    ["once it had gone leaves that to the app's notice (VC6)", "store", true],
+  ])("a hunch lost %s", async (_, by, isLeft) => {
     vi.useFakeTimers()
     vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
     const takes = lensTakes()
@@ -121,7 +123,8 @@ describe("the shop", () => {
       takes,
     }
     render(<ShopScreen port={port} onBack={() => undefined} />)
-    takes.keeping("failed")
+    if (by === "store") takes.keeping("failed")
+    else takes.mic.script({ ...SPEAKING, finish: { kind: "fail", ms: 0 } })
     await act(async () => {
       takes.pattern.tap("a hunch")
       await vi.advanceTimersByTimeAsync(3_000)
@@ -131,7 +134,7 @@ describe("the shop", () => {
     })
     expect(takes.pattern.getSnapshot().ended?.ending).toBe("failed")
     expect(screen.queryAllByText(TAKE_ENDING_WORDS.failed)).toHaveLength(
-      isLeft ? 0 : 1
+      by === "store" ? 0 : 1
     )
     vi.useRealTimers()
   })

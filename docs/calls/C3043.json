@@ -1,0 +1,25 @@
+{
+  "id": "C3043",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "packages/voice-capture/src/lib/held-takes.ts",
+    "packages/voice-capture/src/lib/take-kit.ts",
+    "packages/voice-capture/src/lib/take-outcomes.ts",
+    "apps/www/src/lib/not-kept/index.ts",
+    "apps/www/src/components/not-kept-notice.tsx"
+  ],
+  "chose": "A take the phone's storage refused is held in memory and said by the app's own notice wherever the person is, on its own screen too, with Try again. At most three are held, one a screen, the oldest going first: a take runs three minutes at most, about 720 KB, so about 2 MB. Where an item has one take, one said again for it lets the held one go. The next start says what the notice said, as lost. The start of a take is not noted, so the app ended by Android while one records or is being kept still says nothing.",
+  "options": [
+    "the app's notice says every refused take, with Try again",
+    "the app's notice says those whose screen had gone, and each screen offers its own Try again",
+    "note each take's start, so the next opening can say one never ended"
+  ],
+  "gray": "#4224 asks for the hold and leaves open how many, for how long, and whether to note a take's start. A page that is hidden already finishes and keeps its take, so an app killed mid-take is mostly one killed in the moment of keeping, when a note of its start would say a take was lost that is on the phone.",
+  "undo": "Drop keepOrHold for the plain keep, and held-takes.ts; the screens say their own refusals again through lostUnseen.",
+  "refs": [
+    "#4224",
+    "#4215",
+    "#4239"
+  ]
+}

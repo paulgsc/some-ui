@@ -20,9 +20,12 @@
  *   person where they are. If the kit had been told its screen left it
  *   (`leave`: the screen went, or moved on to another item; or the page
  *   hidden while the microphone opened or recorded; `TakeEnded`'s `left`),
- *   the shell's notice says it once, by what the take was, with the way to
- *   make room when there was none, and the take pattern's parts don't say it
- *   again. Otherwise its screen, still on it, does. Every screen that records
+ *   or its storage refused it, the shell's notice says it once, by what the
+ *   take was, with the way to make room when there was none, and the take
+ *   pattern's parts don't say it again. Otherwise (the recording failed) its
+ *   screen, still on it, does. One its storage refused is held in memory, and
+ *   the notice offers Try again, which runs the same `keep` (`./held-takes`);
+ *   kept then, its screen hears of it as of any take kept. Every screen that records
  *   tells the kit as it goes, or moves on to another item. A card that waited
  *   on the take still shows that it has none, and what to do about it. Studio,
  *   which runs its own takes, says it on its next Start. A bite Game Week's
@@ -39,15 +42,20 @@
  *   shell, which is told each time, on every generated trace); Game Week's
  *   `runtime.test.ts`, Studio's `studio.test.ts` and Rust Rounds'
  *   `runtime.test.ts` (each way on from a note); www's `not-kept.test.tsx`
- *   (the notice, and its way to make room), and its interview week's and
+ *   (the notice, its way to make room, its Try again, and a start after one
+ *   nobody read), `__tests__/held-takes.test.ts` (each order of refusing,
+ *   trying, saying again and closing), and its interview week's and
  *   Studio's Spoken's `runtime.test.ts` (a page gone while its runtime stays,
  *   and the week closing). That every screen that records has words, and a
  *   page that makes room, is the type `TakeScreen`. That each calls `leave`
  *   was read screen by screen; nothing fails for a new one that doesn't.
  * - _Tolerance:_ a take too short to keep, or let go before the microphone
- *   listened, is said only by its own screen, on return. The app closed
- *   before the take ended, or before the notice was read, says nothing
- *   (#4224). `gameBite`'s notice stays until it is closed, though a later try
+ *   listened, is said only by its own screen, on return. One held is lost if
+ *   the app closes first, or once three others were refused after it
+ *   (`HELD_TAKES_MAX`); the next start says what the notice said, unless the
+ *   phone's storage refused that note too. The app closed while a take
+ *   records or is being kept says nothing (C3043). Game Week and Studio run
+ *   their own takes, and hold none here. `gameBite`'s notice stays until it is closed, though a later try
  *   may have kept the bite.
  */
 import type { TakeScreen } from "@some-ui/intent-kit"
@@ -77,11 +85,12 @@ export function setTakeOutcomes(next: TakeOutcomes | null): void {
 }
 
 /**
- * Whether `ended` is a take lost once its screen had gone (VC6): the shell
- * says it, so the screen doesn't.
+ * Whether `ended` is the shell's to say, so its screen doesn't (VC6): a take
+ * lost once its screen had gone, or one held to be tried again, wherever the
+ * person is, since the shell's notice is what offers it.
  */
 export const lostUnseen = (ended: TakeEnded): boolean =>
-  ended.left && isLost(ended)
+  (ended.left || ended.held === true) && isLost(ended)
 
 const isLost = ({ ending }: TakeEnded): boolean =>
   ending === "full" || ending === "failed"
@@ -93,8 +102,8 @@ export function tellLost(screen: TakeScreen, ended: TakeEnded): void {
 }
 
 /**
- * Tells the person of the take `after` ended, when it was lost once its
- * screen had gone (VC6). A screen whose own machine embeds the pattern's
+ * Tells the person of the take `after` ended, when it is the shell's to say
+ * (`lostUnseen`, VC6). A screen whose own machine embeds the pattern's
  * step calls it for itself; the kit's runtimes do through `reportTakeEnded`.
  */
 export function tellLostTake(
@@ -103,7 +112,7 @@ export function tellLostTake(
   after: TakeKitState
 ): void {
   const { ended } = after
-  if (ended === null || ended === before.ended || !ended.left) return
+  if (ended === null || ended === before.ended || !lostUnseen(ended)) return
   tellLost(screen, ended)
 }
 

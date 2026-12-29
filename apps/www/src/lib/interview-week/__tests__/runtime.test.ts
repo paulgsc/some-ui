@@ -887,16 +887,22 @@ describe("a question's ladder on the phone (IW8)", () => {
   })
 
   it.each([
-    ["lost", "failed", ["take:interview-week"]],
-    ["kept", "kept", []],
+    ["refused", "failed", "store", ["take:interview-week"]],
+    ["lost", "failed", "recorder", ["take:interview-week"]],
+    ["kept", "kept", null, []],
   ] as const)(
     "VC6: a take %s as it ends by itself, its week closed meanwhile, is told when it was lost",
-    async (_, how, expected) => {
+    async (_, how, by, expected) => {
       const told = notKeptTakes()
       const on = phone(inMemoryStorage())
       on.run.focus("why-now")
       vi.setSystemTime(new Date("2026-11-23T07:58:00Z"))
-      on.simulated.keeping(how)
+      if (by === "store") on.simulated.keeping(how)
+      if (by === "recorder")
+        on.simulated.mic.script({
+          ...SPEAKING,
+          finish: { kind: "fail", ms: 0 },
+        })
       on.run.dispatchOn("own")({ type: "tap", item: "why-now" })
       await pass(200_000)
       expect(on.run.bundle.getSnapshot().busy).toBe(false)

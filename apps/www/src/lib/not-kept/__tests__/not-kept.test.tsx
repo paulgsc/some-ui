@@ -9,7 +9,12 @@ import { act, cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
-import { NOT_KEPT_NO_ROOM, NOT_KEPT_WORDS } from "@/lib/not-kept/words"
+import {
+  HELD_WORDS,
+  heldWords,
+  NOT_KEPT_NO_ROOM,
+  NOT_KEPT_WORDS,
+} from "@/lib/not-kept/words"
 
 beforeEach(() => {
   // What is told once is told once a page: each test is a fresh one.
@@ -291,8 +296,115 @@ describe("the shell's notice", () => {
     expect(screen.queryByRole("button", key)).toBeNull()
   })
 
+  it("offers Try again for a take still held, with the way to make room, says once it is kept, and is gone once it is closed or said again (#4224)", async () => {
+    const { NotKeptNotice } = await import("@/components/not-kept-notice")
+    const { takeKit } = await import("@some-ui/voice-capture")
+    const { simulatedMicrophone, SPEAKING } =
+      await import("@some-ui/voice-capture/testing")
+    const { ROOM_PAGE_WORDS, RoomPagesProvider } =
+      await import("@some-ui/shared")
+    const { TAKES_UNREAD_KEY } = await import("@/lib/not-kept")
+    vi.useFakeTimers()
+    try {
+      const open = vi.fn()
+      render(
+        <RoomPagesProvider open={open}>
+          <NotKeptNotice />
+        </RoomPagesProvider>
+      )
+      const outcomes: Array<"full" | "failed" | "kept"> = []
+      const kit = takeKit(
+        {
+          screen: "jobs.notes",
+          startRecording: simulatedMicrophone({
+            now: Date.now,
+            fallback: SPEAKING,
+          }).startRecording,
+          now: Date.now,
+          keep: (_, __, done) => {
+            const outcome = outcomes.shift() ?? "failed"
+            done(outcome === "kept" ? { outcome, id: "k1" } : { outcome })
+          },
+        },
+        { minMs: 500, maxMs: 60_000 }
+      )
+      const say = async (outcome: (typeof outcomes)[number]): Promise<void> => {
+        outcomes.push(outcome)
+        for (let tap = 0; tap < 2; tap += 1) {
+          act(() => kit.tap("item"))
+          await act(() => vi.advanceTimersByTimeAsync(2_000))
+        }
+      }
+      const text = (): string | null => screen.getByRole("status").textContent
+      const press = (name: string): void =>
+        act(() => screen.getByRole("button", { name }).click())
+
+      await say("full")
+      expect(text()).toContain(NOT_KEPT_NO_ROOM)
+      expect(text()).toContain(HELD_WORDS.untilClosed)
+      expect(text()).not.toContain("say it again")
+      expect(localStorage.getItem(TAKES_UNREAD_KEY)).toContain("jobs.notes")
+      press(ROOM_PAGE_WORDS.sendHome.label)
+      expect(open).toHaveBeenCalledExactlyOnceWith("sendHome")
+      outcomes.push("failed", "kept")
+      press(HELD_WORDS.tryAgain)
+      expect(text()).toContain(HELD_WORDS.still)
+      press(HELD_WORDS.tryAgain)
+      expect(text()).toBe(HELD_WORDS.kept)
+      // Kept: a later start has nothing to say of it.
+      expect(localStorage.getItem(TAKES_UNREAD_KEY)).toBeNull()
+      press("Dismiss")
+      expect(screen.queryByRole("status")).toBeNull()
+
+      await say("failed")
+      expect(text()).toContain(HELD_WORDS.untilClosed)
+      await say("kept")
+      expect(screen.queryByRole("status")).toBeNull()
+      expect(localStorage.getItem(TAKES_UNREAD_KEY)).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("says a take nobody read of again at the next start, as lost, until it is closed (#4224)", async () => {
+    const start = async (): Promise<void> => {
+      cleanup()
+      vi.resetModules()
+      const { NotKeptNotice } = await import("@/components/not-kept-notice")
+      render(<NotKeptNotice />)
+    }
+    await start()
+    const { reportNotKept } = await import("@some-ui/intent-kit")
+    act(() => {
+      reportNotKept("take:jobs.notes", "failed")
+      reportNotKept("choice")
+    })
+    await start()
+    expect(screen.getByRole("status").textContent).toBe(
+      NOT_KEPT_WORDS["take:jobs.notes"]
+    )
+    act(() => screen.getByRole("button", { name: "Dismiss" }).click())
+    await start()
+    expect(screen.queryByRole("status")).toBeNull()
+    // A note this build can't read says nothing, and stops nothing.
+    localStorage.setItem("some-ui.takes-not-kept.v1", "{torn")
+    await start()
+    expect(screen.queryByRole("status")).toBeNull()
+  })
+
   it("has words for each, in the person's terms", () => {
-    for (const said of [...Object.values(NOT_KEPT_WORDS), NOT_KEPT_NO_ROOM])
+    const held = (["full", "failed"] as const).map((why) =>
+      heldWords("take:jobs.notes", { at: "held", why, tries: 1 })
+    )
+    for (const [thing, words] of Object.entries(NOT_KEPT_WORDS))
+      if (thing.startsWith("take:"))
+        expect(words).toMatch(/, so you'd have to say it again\.$/)
+    for (const said of [
+      ...Object.values(NOT_KEPT_WORDS),
+      NOT_KEPT_NO_ROOM,
+      ...Object.values(HELD_WORDS),
+      ...held,
+    ])
       expect(said.match(MACHINERY)).toBeNull()
   })
 })

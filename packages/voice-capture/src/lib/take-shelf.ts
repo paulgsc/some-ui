@@ -33,7 +33,8 @@
  *   `rust-rounds/__tests__/found-again.test.ts`,
  *   packages/ui/rust-rounds' `week-play/__tests__/found-again.test.ts` and
  *   packages/ui/soundbites' `idea/__tests__/redo.test.ts`.
- * - _Tolerance:_ audio the shelf itself refused was never stored (#4224). An
+ * - _Tolerance:_ audio the shelf itself refused was never stored: it is held
+ *   in memory and tried again when the person asks (`./held-takes`). An
  *   entry is cleared at the first start that finds its take listed; a page
  *   loaded again without the app closing counts as one, so a kill in the
  *   seconds after it can still lose the list's last change, as one can at any
