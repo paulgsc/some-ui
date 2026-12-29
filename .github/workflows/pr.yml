@@ -809,6 +809,10 @@ jobs:
       # workflow alone selects no package.
       - name: Check the change-detection filters
         run: nix develop .#ci --command pnpm --filter @some-ui/eslint-kit exec vitest run tests/detect-changes.test.ts
+      # MIC7 (docs/monorepo-boundaries.md): who is let off the microphone's
+      # one owner. Here because most extensions' own changes start no Node job.
+      - name: Check the microphone's exemptions
+        run: nix develop .#ci --command pnpm --filter @some-ui/eslint-kit exec vitest run tests/microphone-exemptions.test.ts
 
   # ── CI Gate ────────────────────────────────────────────────────────────
   # A job whose `needs` fails is skipped, not failed, so the gate judges each
