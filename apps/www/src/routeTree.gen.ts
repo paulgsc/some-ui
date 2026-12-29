@@ -39,6 +39,7 @@ import { Route as DashboardApkRustRoundsRouteImport } from './routes/_dashboard/
 import { Route as DashboardApkSoundbitesRouteImport } from './routes/_dashboard/_apk/soundbites'
 import { Route as DashboardLanAsksRouteImport } from './routes/_dashboard/_lan/asks'
 import { Route as DashboardLanCookingRouteImport } from './routes/_dashboard/_lan/cooking'
+import { Route as DashboardLanDashboardsRouteImport } from './routes/_dashboard/_lan/dashboards'
 import { Route as DashboardLanHomeSwitchesRouteImport } from './routes/_dashboard/_lan/home-switches'
 import { Route as DashboardLanLessonsRouteImport } from './routes/_dashboard/_lan/lessons'
 import { Route as DashboardLanResumeBuildRouteImport } from './routes/_dashboard/_lan/resume-build'
@@ -264,6 +265,11 @@ const DashboardLanAsksRoute = DashboardLanAsksRouteImport.update({
 const DashboardLanCookingRoute = DashboardLanCookingRouteImport.update({
   id: '/cooking',
   path: '/cooking',
+  getParentRoute: () => DashboardLanRoute,
+} as any)
+const DashboardLanDashboardsRoute = DashboardLanDashboardsRouteImport.update({
+  id: '/dashboards',
+  path: '/dashboards',
   getParentRoute: () => DashboardLanRoute,
 } as any)
 const DashboardLanHomeSwitchesRoute =
@@ -745,6 +751,7 @@ export interface FileRoutesByFullPath {
   '/soundbites': typeof DashboardApkSoundbitesRoute
   '/asks': typeof DashboardLanAsksRouteWithChildren
   '/cooking': typeof DashboardLanCookingRoute
+  '/dashboards': typeof DashboardLanDashboardsRoute
   '/home-switches': typeof DashboardLanHomeSwitchesRoute
   '/lessons': typeof DashboardLanLessonsRoute
   '/resume-build': typeof DashboardLanResumeBuildRoute
@@ -848,6 +855,7 @@ export interface FileRoutesByTo {
   '/rust-rounds': typeof DashboardApkRustRoundsRoute
   '/soundbites': typeof DashboardApkSoundbitesRoute
   '/cooking': typeof DashboardLanCookingRoute
+  '/dashboards': typeof DashboardLanDashboardsRoute
   '/home-switches': typeof DashboardLanHomeSwitchesRoute
   '/lessons': typeof DashboardLanLessonsRoute
   '/resume-build': typeof DashboardLanResumeBuildRoute
@@ -958,6 +966,7 @@ export interface FileRoutesById {
   '/_dashboard/_apk/soundbites': typeof DashboardApkSoundbitesRoute
   '/_dashboard/_lan/asks': typeof DashboardLanAsksRouteWithChildren
   '/_dashboard/_lan/cooking': typeof DashboardLanCookingRoute
+  '/_dashboard/_lan/dashboards': typeof DashboardLanDashboardsRoute
   '/_dashboard/_lan/home-switches': typeof DashboardLanHomeSwitchesRoute
   '/_dashboard/_lan/lessons': typeof DashboardLanLessonsRoute
   '/_dashboard/_lan/resume-build': typeof DashboardLanResumeBuildRoute
@@ -1067,6 +1076,7 @@ export interface FileRouteTypes {
     | '/soundbites'
     | '/asks'
     | '/cooking'
+    | '/dashboards'
     | '/home-switches'
     | '/lessons'
     | '/resume-build'
@@ -1170,6 +1180,7 @@ export interface FileRouteTypes {
     | '/rust-rounds'
     | '/soundbites'
     | '/cooking'
+    | '/dashboards'
     | '/home-switches'
     | '/lessons'
     | '/resume-build'
@@ -1279,6 +1290,7 @@ export interface FileRouteTypes {
     | '/_dashboard/_apk/soundbites'
     | '/_dashboard/_lan/asks'
     | '/_dashboard/_lan/cooking'
+    | '/_dashboard/_lan/dashboards'
     | '/_dashboard/_lan/home-switches'
     | '/_dashboard/_lan/lessons'
     | '/_dashboard/_lan/resume-build'
@@ -1585,6 +1597,13 @@ declare module '@tanstack/react-router' {
       path: '/cooking'
       fullPath: '/cooking'
       preLoaderRoute: typeof DashboardLanCookingRouteImport
+      parentRoute: typeof DashboardLanRoute
+    }
+    '/_dashboard/_lan/dashboards': {
+      id: '/_dashboard/_lan/dashboards'
+      path: '/dashboards'
+      fullPath: '/dashboards'
+      preLoaderRoute: typeof DashboardLanDashboardsRouteImport
       parentRoute: typeof DashboardLanRoute
     }
     '/_dashboard/_lan/home-switches': {
@@ -2366,6 +2385,7 @@ const DashboardLanAsksRouteWithChildren =
 interface DashboardLanRouteChildren {
   DashboardLanAsksRoute: typeof DashboardLanAsksRouteWithChildren
   DashboardLanCookingRoute: typeof DashboardLanCookingRoute
+  DashboardLanDashboardsRoute: typeof DashboardLanDashboardsRoute
   DashboardLanHomeSwitchesRoute: typeof DashboardLanHomeSwitchesRoute
   DashboardLanLessonsRoute: typeof DashboardLanLessonsRoute
   DashboardLanResumeBuildRoute: typeof DashboardLanResumeBuildRoute
@@ -2374,6 +2394,7 @@ interface DashboardLanRouteChildren {
 const DashboardLanRouteChildren: DashboardLanRouteChildren = {
   DashboardLanAsksRoute: DashboardLanAsksRouteWithChildren,
   DashboardLanCookingRoute: DashboardLanCookingRoute,
+  DashboardLanDashboardsRoute: DashboardLanDashboardsRoute,
   DashboardLanHomeSwitchesRoute: DashboardLanHomeSwitchesRoute,
   DashboardLanLessonsRoute: DashboardLanLessonsRoute,
   DashboardLanResumeBuildRoute: DashboardLanResumeBuildRoute,

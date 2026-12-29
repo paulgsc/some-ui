@@ -4,6 +4,7 @@ import {
   BookOpenText,
   Compass,
   FileText,
+  Gauge,
   ListChecks,
   Puzzle,
   ShieldCheck,
@@ -38,6 +39,7 @@ export type Destination = {
     | "/home-switches"
     | "/asks"
     | "/cooking"
+    | "/dashboards"
   readonly title: string
   readonly blurb: string
   readonly icon: LucideIcon
@@ -118,6 +120,16 @@ const DESTINATIONS: ReadonlyArray<Destination> = [
     blurb:
       "What Claude is working on, as trains on their way to what I want, each stop saying who it waits on.",
     icon: TrainFront,
+    audience: "lan",
+    purpose: "administration",
+    launcher: "running",
+  },
+  {
+    to: "/dashboards",
+    title: "Dashboards",
+    blurb:
+      "The Grafana dashboards that watch home, a card for each, starting with whether anything is wrong.",
+    icon: Gauge,
     audience: "lan",
     purpose: "administration",
     launcher: "running",

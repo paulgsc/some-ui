@@ -2124,7 +2124,9 @@
         "server:apps/servers/file_host/src/metrics/observability.rs",
         "server:infra/grafana/provisioning/alerting/file-host-errors.yml",
         "server:infra/prometheus/prometheus.yml",
-        "server:infra/prometheus/rules/slack-red.yml"
+        "server:infra/prometheus/rules/slack-red.yml",
+        "some-ui:apps/www/src/lib/home-dashboards",
+        "some-ui:apps/www/src/routes/_dashboard/_lan/dashboards.tsx"
       ],
       "modules": [],
       "objectives": [
@@ -2225,6 +2227,46 @@
           "watch": {
             "by": "alert",
             "ref": "server:infra/prometheus/rules/slack-red.yml"
+          },
+          "amendments": []
+        },
+        {
+          "id": "ER3",
+          "kind": "OA6",
+          "property": "outcome",
+          "claim": "No card on my Dashboards page outlives its dashboard in the server's code.",
+          "requirement": "Each dashboard the page has a card for is declared, by its fixed id, in the server's dashboard sources; a server change that renames or removes one fails until its card is gone from the page.",
+          "verdict": "holds",
+          "conclusion": "Read from both repositories' code, not from home: the page's cards and this promise's proofs name the same dashboards, and the server's Assurance ledger job fails a pull request that leaves one of them without its source or its id. The job looks for the id as text, so an old id left in a comment passes. It doesn't see home running an older page beside newer dashboards (or the other way round) until both are updated, a dashboard home failed to build or load, a change to the address home gives Grafana, or a new dashboard that has no card.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "The cards' ids and this promise's server proofs are compared in a test, so neither list can change alone.",
+              "ref": "some-ui:apps/www/src/lib/home-dashboards/index.test.ts"
+            },
+            {
+              "class": "structural",
+              "says": "The server's job reads this ledger on every pull request there and fails a proof whose file is gone or no longer holds its name.",
+              "ref": "server:scripts/check_assurance_ledger.py"
+            }
+          ],
+          "proof": [
+            "some-ui:apps/www/src/lib/home-dashboards/index.test.ts#ER3",
+            "server:infra/grafana/dashboards/pipelines.jsonnet#uid: 'pipelines'",
+            "server:infra/grafana/dashboards/dashboard.jsonnet#uid: 'file-host-dashboard'",
+            "server:infra/grafana/dashboards/processor.jsonnet#uid: 'who-dunnit-forensic'",
+            "server:infra/grafana/dashboards/storage.jsonnet#uid: 'storage'",
+            "server:infra/grafana/dashboards/upgrades.jsonnet#uid: 'upgrades'",
+            "server:infra/grafana/dashboards/call.jsonnet#uid: 'call'",
+            "server:infra/grafana/dashboards/mailbox.jsonnet#uid: 'mailbox'",
+            "server:infra/grafana/dashboards/transcribe.jsonnet#uid: 'transcribe'",
+            "server:infra/grafana/dashboards/game-feed.jsonnet#uid: 'game-feed'",
+            "server:infra/grafana/dashboards/outbound.jsonnet#uid: 'outbound'",
+            "server:infra/grafana/dashboards/sys-dashboard.jsonnet#uid: 'node-system-dashboard'",
+            "server:infra/grafana/dashboards/cache-dashboard.jsonnet#uid: 'cache-monitoring-dashboard'"
+          ],
+          "watch": {
+            "by": "none"
           },
           "amendments": []
         }
