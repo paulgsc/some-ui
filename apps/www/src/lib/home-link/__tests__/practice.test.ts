@@ -859,16 +859,16 @@ describe("Practice's lane, for what is noted around a session (#4281)", () => {
 
   it("ends, and still gives the answers, on a phone too full to name their session", () => {
     act(() => {
-      giveAnswers("read", { worthwhile: "yes" }, null)
+      giveAnswers("unnamed", { worthwhile: "yes" }, null)
       queryClient.setQueryData(sessionsKey, [
-        sessionRecord({ id: "read", createdAt: LOGGED.at }),
+        sessionRecord({ id: "unnamed", createdAt: LOGGED.at }),
       ])
     })
     fillStorage()
     // As the app starts, and as another is given.
     const { stop } = watched()
     act(() => {
-      expect(giveAnswers("read", { worthwhile: "no" }, null)).toBe("kept")
+      expect(giveAnswers("unnamed", { worthwhile: "no" }, null)).toBe("kept")
     })
     expect(reflections.answerSets().given).toMatchObject([
       { body: { answers: { worthwhile: "no" } } },

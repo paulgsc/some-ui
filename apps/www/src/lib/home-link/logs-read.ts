@@ -5,12 +5,13 @@
  * LeetType's sessions and the sittings of Rust Rounds' cards. Two it gives
  * whole, to a paired phone alone (HS5; `routes::routine`,
  * `routes::study_notes`): the written reflections and what the phone noted
- * beside each soundbite. And one answer over a whole log: what was played in
+ * beside each soundbite. One it gives from where the last read left off: what
+ * was noted around the study sessions. And one answer over a whole log: what was played in
  * all of the cards' sittings (HS8, #4277). One `GET` per ask, through the
  * link's `keep` (LA8), sending nothing of the phone's but the session home
  * listed. What is asked, and when, is `./leetype-copy`'s,
- * `./round-log-copy`'s, `./round-played-copy`'s, `./reflections-copy`'s and
- * `./soundbite-notes`'s.
+ * `./round-log-copy`'s, `./round-played-copy`'s, `./reflections-copy`'s,
+ * `./session-notes-copy`'s and `./soundbite-notes`'s.
  */
 import { homeLink } from "./index"
 import type { Asked } from "./while-busy"
@@ -62,6 +63,21 @@ export const askRoundSitting = (id: string): Promise<Asked> =>
 export const askReflections = (): Promise<Asked> =>
   asked(() =>
     homeLink().keep((send) => send("GET", "/routine/reflections"), ON_ITS_OWN)
+  )
+
+/**
+ * Asks home once for the notes of `kind` around the study sessions
+ * (`routes::session_notes`) written after `after`; never rejects.
+ */
+export const askSessionNotes = (
+  kind: "stop" | "answers",
+  after: number
+): Promise<Asked> =>
+  asked(() =>
+    homeLink().keep(
+      (send) => send("GET", `/session-notes/${kind}?after=${String(after)}`),
+      ON_ITS_OWN
+    )
   )
 
 /** Asks home once for what the phones noted beside each soundbite; never rejects. */

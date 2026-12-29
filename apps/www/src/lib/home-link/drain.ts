@@ -390,6 +390,7 @@ export async function drainHome(
     sender,
     field,
     onPhone,
+    isHad,
     letGo,
   }: {
     readonly going: ReadonlyArray<T>
@@ -398,9 +399,13 @@ export async function drainHome(
     readonly sender: LogSender<ReadonlyArray<T>>
     readonly field: "reflections" | "prompts" | "sessionNotes"
     readonly onPhone?: (key: string) => boolean
+    /** Whether `sender` asks home for what stands of one, before it sends it: that home had it is remembered however the asking ends (NRB1). */
+    readonly isHad?: (item: T) => boolean
     readonly letGo: (answers: Answers) => void
   }): Promise<HomeExchanged | null> => {
-    const again = new Set(going.map(keyOf))
+    const again = new Set(
+      going.filter((item) => isHad?.(item) !== true).map(keyOf)
+    )
     return leaveOnAnswer({
       forget: () => {
         if (!Object.keys(sent[field]).some((key) => again.has(key))) return
@@ -507,6 +512,7 @@ export async function drainHome(
     sender: sendSessionNotes,
     field: "sessionNotes",
     onPhone: around.onPhone,
+    isHad: (note) => note.isHad === true,
     letGo: (answers) => ports.letGoHeldSessionNotes(answers, local),
   })
   if (aroundEnded !== null) return aroundEnded

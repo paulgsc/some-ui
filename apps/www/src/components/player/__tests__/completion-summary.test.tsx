@@ -15,7 +15,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { reflections } from "@/lib/session-reflection"
-import { latestStop } from "@/lib/session-stop"
+import { latestStop, stopsFromHome } from "@/lib/session-stop"
 
 // These suites are about the account's store failing: start from an account.
 beforeEach(() => {
@@ -171,5 +171,37 @@ describe("CompletionSummary: the wrap", () => {
       reason: "break",
       reasonFrom: "close",
     })
+  })
+
+  it("banks one stopped on the other phone, saying what came up there without asking here (NRB1, C3014)", () => {
+    const stop = stopRecord(0, {
+      sessionId: "session-9",
+      outcome: "done",
+      reason: "call",
+    })
+    let held: ReadonlyArray<unknown> = [stop]
+    stopsFromHome.hand({
+      held: () => held,
+      subscribe: () => (): void => undefined,
+      watch: () => (): void => undefined,
+    })
+    render(
+      withQueryClient(
+        <CompletionSummary
+          session={sessionRecord({
+            id: "session-9",
+            status: "completed",
+            totalDurationMs: 1_200_000,
+            finalElapsedMs: 738_000,
+          })}
+        />
+      )
+    )
+    expect(screen.getByText(/banked/)).toBeTruthy()
+    expect(screen.getByText("Call or message")).toBeTruthy()
+    expect(
+      screen.queryByRole("button", { name: /call or message/i })
+    ).toBeNull()
+    held = []
   })
 })
