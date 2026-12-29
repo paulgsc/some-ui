@@ -52,7 +52,9 @@ import {
   targetOf,
 } from "@/lib/study-list"
 import { STATUS_LABEL, STUDY_LIST } from "@/lib/study-list/words"
+import type { StudySessions } from "@/lib/study-sessions"
 import { useStudyAgain } from "@/lib/study-sessions"
+import { OLDER } from "@/lib/study-sessions/words"
 import type { SessionRecord } from "@/lib/tenant"
 import { useDeleteSession } from "@/lib/tenant"
 import { ReflectionsElsewhere } from "@/components/reflection/elsewhere"
@@ -168,7 +170,7 @@ function usePlainLetGo(session: SessionRecord): LetGoControl {
 }
 
 /** The Android app keeps a home copy first; picked inline, so no other build ships it. */
-const useLetGo: (session: SessionRecord) => LetGoControl =
+const useLetGo: (session: SessionRecord, isAtHome: boolean) => LetGoControl =
   import.meta.env.VITE_DEVICE_BACKEND === "true" ? useHomeLetGo : usePlainLetGo
 
 /**
@@ -179,17 +181,20 @@ const useLetGo: (session: SessionRecord) => LetGoControl =
  */
 const SessionActs = ({
   session,
-  fromHome,
+  isAtHome,
+  mayLetGo,
   open,
   onClose,
 }: {
   session: SessionRecord
-  /** Another phone's, on this one only as home's: there is nothing here to let go. */
-  fromHome: boolean
+  /** Whether home alone has it, and this phone only lists it. */
+  isAtHome: boolean
+  /** False for another phone's, on this one only as home's: there is nothing here to let go. */
+  mayLetGo: boolean
   open: boolean
   onClose: () => void
 }): JSX.Element => {
-  const letGo = useLetGo(session)
+  const letGo = useLetGo(session, isAtHome)
   // While a copy is under way, Duplicate is gray and the wait is said, with
   // its way out: Stop waiting drops the wait and its late result, and
   // Duplicate offers itself again. The copy still shows in the list if it
@@ -236,7 +241,7 @@ const SessionActs = ({
               <Copy className="size-5" aria-hidden />
               {WORDS.duplicate}
             </Button>
-            {!fromHome && (
+            {mayLetGo && (
               <Button
                 variant="ghost"
                 className="text-destructive hover:text-destructive h-12 justify-start gap-3 text-base"
@@ -260,11 +265,10 @@ const SessionActs = ({
 export const PhoneStudyList = ({
   sessions,
   fromHome,
+  left,
+  past,
   initialFilter,
-}: {
-  sessions: ReadonlyArray<SessionRecord>
-  /** The ids of those another phone finished (`lib/study-sessions`). */
-  fromHome: ReadonlySet<string>
+}: Omit<StudySessions, "lines"> & {
   /** The filter a link opens it under (My data's Written reflections). */
   initialFilter?: "written"
 }): JSX.Element => {
@@ -331,7 +335,8 @@ export const PhoneStudyList = ({
         empty={WORDS.empty}
         Link={StudyLink}
       />
-      {/* Under the list, so one home's answer brings moves no session (HS1). */}
+      {/* Under the list, so what home's answer brings moves no session (HS1). */}
+      {past && <p className="text-muted-foreground text-sm">{OLDER.past}</p>}
       <ReflectionsElsewhere sessions={sessions} />
       {sessions
         .filter((session) => acted.has(session.id))
@@ -339,7 +344,8 @@ export const PhoneStudyList = ({
           <SessionActs
             key={session.id}
             session={session}
-            fromHome={fromHome.has(session.id)}
+            isAtHome={fromHome.has(session.id)}
+            mayLetGo={!fromHome.has(session.id) || left.has(session.id)}
             open={menu === session.id}
             onClose={() => setMenu(null)}
           />

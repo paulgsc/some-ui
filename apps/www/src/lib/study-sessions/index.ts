@@ -13,16 +13,25 @@ import type { QueryOutcome } from "@/lib/query-outcome"
 import { queryOutcome } from "@/lib/query-outcome"
 import type { SessionRecord } from "@/lib/tenant"
 import { sessionsKey, useSessions } from "@/lib/tenant"
-import { sessionsRepository } from "@/lib/tenant/queries"
 
+import { studyAgain } from "./again"
+import type { SessionAtHome } from "./device-hooks"
 import { useHomeRead, useSessionAtHome, useWithHome } from "./device-hooks"
 import type { StudySessions } from "./home"
+import { wholeStudySession } from "./older"
+
+export type { StudySessions } from "./home"
 
 const NONE: ReadonlyArray<SessionRecord> = []
-const NOT_HOME: ReadonlySet<string> = new Set()
+const ALONE: Omit<StudySessions, "sessions"> = {
+  fromHome: new Map(),
+  lines: new Set(),
+  left: new Set(),
+  past: false,
+}
 
 const useOwnAlone = (own: ReadonlyArray<SessionRecord>): StudySessions =>
-  useMemo(() => ({ sessions: own, fromHome: NOT_HOME, left: NOT_HOME }), [own])
+  useMemo(() => ({ ...ALONE, sessions: own }), [own])
 
 /** Picked inline, so no other build ships the Android app's. */
 const useBeside: typeof useWithHome =
@@ -31,6 +40,10 @@ const useAtHome: typeof useSessionAtHome =
   import.meta.env.VITE_DEVICE_BACKEND === "true"
     ? useSessionAtHome
     : (): null => null
+const wholeOf: typeof wholeStudySession =
+  import.meta.env.VITE_DEVICE_BACKEND === "true"
+    ? wholeStudySession
+    : (session): Promise<SessionRecord> => Promise.resolve(session)
 const useRead: () => void =
   import.meta.env.VITE_DEVICE_BACKEND === "true"
     ? useHomeRead
@@ -62,16 +75,18 @@ export function useStudySessions(): QueryOutcome<StudySessions> {
  * The session `id` as home last gave it, another phone's or one that left
  * this one, for a page
  * whose own store holds none; null in a build with no home. The page asks
- * home as the list does, so one deleted there while it is open leaves it.
+ * home as the list does, so one deleted there while it is open leaves it, but for
+ * one made before every one the list has room for: that can't be told from one
+ * it has no room for, and stays.
  */
-export function useHomeStudySession(id: string): SessionRecord | null {
+export function useHomeStudySession(id: string): SessionAtHome | null {
   useRead()
   return useAtHome(id)
 }
 
 /**
  * A copy of `session` to study again, on this phone: of one it holds as the
- * store duplicates it, of another phone's made from its plan.
+ * store duplicates it, of one only home has made from its plan (`./again`).
  */
 export function useStudyAgain(): UseMutationResult<
   SessionRecord,
@@ -79,18 +94,8 @@ export function useStudyAgain(): UseMutationResult<
   SessionRecord
 > {
   const queryClient = useQueryClient()
-  const { fromHome } = useStudySessionsKnown()
   return useMutation({
-    mutationFn: (session: SessionRecord) =>
-      fromHome.has(session.id)
-        ? sessionsRepository.create({
-            name: `${session.name} (copy)`,
-            activities: session.activities,
-            scenes: session.scenes,
-            layoutMode: session.layoutMode,
-            ...(session.layout === undefined ? {} : { layout: session.layout }),
-          })
-        : sessionsRepository.duplicate(session.id),
+    mutationFn: (session: SessionRecord) => studyAgain(session, wholeOf),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: sessionsKey })
     },
