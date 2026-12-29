@@ -15,6 +15,7 @@ import type { SessionRecord } from "@/lib/tenant"
 import { useSessions } from "@/lib/tenant"
 import { homeIdsOf, readReceipt } from "@/lib/tenant/copy-receipt"
 
+import { fromHomeAs } from "./at-home"
 import type { StudySessions } from "./home"
 import {
   homeSessionsCopy,
@@ -102,18 +103,18 @@ export type SessionAtHome =
  */
 export function useSessionAtHome(id: string): SessionAtHome | null {
   const queryClient = useQueryClient()
-  const { data: own } = useSessions()
+  const { data: own, isPending: isReadingOwn } = useSessions()
   const now = usePairing()
   // As the list has it, so one let go here opens nothing at its old address,
   // and one that left opens under the id this phone gave it.
   const known = useWithHome(own ?? NONE)
   const { sessions, fromHome, lines, past } = known
   const session = sessions.find((each) => each.id === id)
-  const isUnlisted =
+  const mayBePast =
     session === undefined &&
     past &&
-    own !== undefined &&
-    !own.some((each) => each.id === id)
+    own?.some((each) => each.id === id) !== true
+  const isUnlisted = mayBePast && !isReadingOwn
   const homeId = fromHome.get(id) ?? (isUnlisted ? lastHomeId(id) : "")
   const isShort = lines.has(id)
   const under = now.kind === "paired" ? now.id : ""
@@ -132,13 +133,20 @@ export function useSessionAtHome(id: string): SessionAtHome | null {
   const { data, refetch, isFetching } = read
   return useMemo((): SessionAtHome | null => {
     if (session === undefined) {
-      if (!isUnlisted) return null
+      if (!mayBePast) return null
       // Whose home to ask isn't known yet as the app starts.
       if (under === "")
         return now.kind === "reading" ? { kind: "asking" } : null
+      if (!isUnlisted) return { kind: "asking" }
       if (data?.kind === "read")
         return mayShow(data.value)
-          ? { kind: "whole", session: { ...data.value, id } }
+          ? {
+              kind: "whole",
+              session: fromHomeAs(
+                { ...data.value, id },
+                { homeId, isLine: false }
+              ),
+            }
           : null
       if (data?.kind === "older" && !isFetching) return null
       if (data === undefined || isFetching) return { kind: "asking" }
@@ -150,7 +158,13 @@ export function useSessionAtHome(id: string): SessionAtHome | null {
     }
     if (!isShort) return { kind: "whole", session }
     if (data?.kind === "read")
-      return { kind: "whole", session: { ...session, ...bodyOf(data.value) } }
+      return {
+        kind: "whole",
+        session: fromHomeAs(
+          { ...session, ...bodyOf(data.value) },
+          { homeId, isLine: false }
+        ),
+      }
     // Deleted there since the list was read.
     if (data?.kind === "older" && !isFetching) return null
     if (data === undefined || isFetching) return { kind: "asking" }
@@ -162,7 +176,9 @@ export function useSessionAtHome(id: string): SessionAtHome | null {
     // oxlint-disable-next-line react/exhaustive-deps -- `known` moves as what was let go does, which `mayShow` reads itself
   }, [
     id,
+    homeId,
     known,
+    mayBePast,
     now.kind,
     session,
     isShort,
@@ -182,9 +198,17 @@ const lastHomeId = (id: string): string => {
     : (homeIdsOf(readReceipt(storage), id).at(-1) ?? id)
 }
 
-/** Whether one home gave for an address the list hasn't is shown: finished (C2840), and not let go here. */
+/**
+ * Whether one home gave for an address the list hasn't is shown: finished
+ * (C2840), not let go here, and made before every one the list has room for,
+ * since one made after them is missing for being deleted there.
+ */
 const mayShow = (session: SessionRecord): boolean =>
   session.status === "completed" &&
+  homeSessionsCopy().held.every(
+    (each) =>
+      Number(instant(session.createdAt)) <= Number(instant(each.createdAt))
+  ) &&
   !sessionsLetGo(localStorageOrNull()).made.includes(instant(session.createdAt))
 
 /** Asks home for its sessions as the screen opens, as the app comes back to the front, and when home tells of another phone's write of one. */

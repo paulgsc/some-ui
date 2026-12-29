@@ -10,7 +10,7 @@ export const OLDER = {
       : "This session is on home",
   why: (name: string | null): string =>
     name === null
-      ? "This phone doesn't list this session. It may be one of your older ones, kept on home, and home couldn't be asked just now."
+      ? "This phone doesn't list this session. It may be one of your older ones, kept on home, and couldn't be read there just now."
       : `This phone keeps your newest sessions. “${name}” is an older one, so it opens from home, and couldn't be read there just now.`,
   again: "Try again",
   back: "Back to sessions",

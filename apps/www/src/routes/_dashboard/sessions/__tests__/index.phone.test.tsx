@@ -45,6 +45,7 @@ import {
 
 import type * as BuildProfileModule from "@/lib/build-profile"
 import type { HomeLink, HomeLinkState, Pairing } from "@/lib/home-link"
+import { LET_GO } from "@/lib/home-link/words"
 import { reflections } from "@/lib/session-reflection"
 import { OLDER } from "@/lib/study-sessions/words"
 import type * as TenantModule from "@/lib/tenant"
@@ -313,7 +314,9 @@ describe("sessions list on the phone", () => {
     )
     expect(screen.getByText(OLDER.past)).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "More for Mine" }))
-    expect(screen.getByRole("button", { name: "Let it go" })).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Let it go" }))
+    // Home isn't asked, so nothing more is said of it.
+    expect(screen.getByText(LET_GO.offList("Mine", "home"))).toBeTruthy()
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
     fireEvent.click(screen.getByRole("button", { name: "More for Theirs" }))
     expect(screen.getByRole("button", { name: "Duplicate" })).toBeTruthy()

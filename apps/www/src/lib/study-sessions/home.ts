@@ -125,6 +125,7 @@ import { homeIdsOf, readReceipt } from "@/lib/tenant/copy-receipt"
 import { sessionsRepository } from "@/lib/tenant/queries"
 import { isSessionRecord } from "@/lib/tenant/sessions-repository"
 
+import { fromHomeAs } from "./at-home"
 import type { SessionsLetGo } from "./let-go"
 import {
   fillLetGo,
@@ -134,7 +135,6 @@ import {
   sessionsLetGo,
   sessionsLetGoMoved,
 } from "./let-go"
-import { asLine } from "./line"
 
 /** The session and its finish; one not finished has none. */
 const finishKey = (createdAt: unknown, completedAt: unknown): string =>
@@ -364,7 +364,9 @@ export function studySessions(
   const beside: Array<SessionRecord> = []
   const show = (session: SessionRecord, record: Held): void => {
     ids.add(session.id)
-    beside.push(isShort(record) ? asLine(session) : session)
+    beside.push(
+      fromHomeAs(session, { homeId: record.id, isLine: isShort(record) })
+    )
     fromHome.set(session.id, record.id)
     if (isShort(record)) lines.add(session.id)
   }

@@ -92,9 +92,8 @@ export function useStudyAgain(): UseMutationResult<
   SessionRecord
 > {
   const queryClient = useQueryClient()
-  const known = useStudySessionsKnown()
   return useMutation({
-    mutationFn: (session: SessionRecord) => studyAgain(session, known, wholeOf),
+    mutationFn: (session: SessionRecord) => studyAgain(session, wholeOf),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: sessionsKey })
     },

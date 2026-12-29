@@ -25,6 +25,7 @@ type Link = {
   sessions: ReadonlyArray<SessionRecord>
   options: Array<unknown>
   own: ReadonlyArray<SessionRecord> | undefined
+  isReadingOwn: boolean
   /** Home's answer to a read of one session, by its path. */
   one: (path: string) => Promise<unknown>
 }
@@ -34,6 +35,7 @@ const link = vi.hoisted((): Link => ({
   sessions: [],
   options: [],
   own: undefined,
+  isReadingOwn: false,
   one: () => Promise.reject(new Error("not asked for one")),
 }))
 
@@ -84,7 +86,10 @@ vi.mock("@/lib/tenant/queries", () => ({
 
 vi.mock("@/lib/tenant", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useSessions: (): unknown => ({ data: link.own }),
+  useSessions: (): unknown => ({
+    data: link.own,
+    isPending: link.isReadingOwn,
+  }),
 }))
 
 const finished = (name: string, createdAt: string): SessionRecord =>
@@ -104,6 +109,7 @@ beforeEach(() => {
   link.state = { kind: "reading" }
   link.options = []
   link.own = undefined
+  link.isReadingOwn = false
 })
 afterEach(() => {
   cleanup()
@@ -277,6 +283,36 @@ describe("one the list has no room for (C2940)", () => {
     says(200, mine)
     const page = await opened([mine])
     await waitFor(() => expect(nameOf(page.current)).toBe("mine"))
+    // Played to its end, it is copied from its plan: the list hasn't it.
+    const { atHomeAs } = await import("@/lib/study-sessions/at-home")
+    expect(
+      page.current?.kind === "whole" && atHomeAs(page.current.session)
+    ).toEqual({ homeId: mine.id, isLine: false })
+  })
+
+  it("isn't said to be none while this phone's own are read, and is asked for where they can't be", async () => {
+    link.isReadingOwn = true
+    says(200, mine)
+    const page = await opened([mine])
+    link.own = undefined
+    await waitFor(() => expect(page.current?.kind).toBe("asking"))
+    expect(asked).toBe(0)
+    link.isReadingOwn = false
+    act(() => {
+      // Drawn again, as the list's own read ending does.
+      link.state = { kind: "paired", id: "p1" }
+      for (const listener of [...link.listeners]) listener()
+    })
+    await waitFor(() => expect(nameOf(page.current)).toBe("mine"))
+  })
+
+  it("leaves its page where it was deleted on home, though the list has no room for others", async () => {
+    // Made after those the list keeps: it isn't missing for want of room.
+    const late = { ...mine, createdAt: "2026-12-25T09:00:00.000Z" }
+    says(200, late)
+    const page = await opened()
+    await waitFor(() => expect(asked).toBe(1))
+    await waitFor(() => expect(page.current).toBeNull())
   })
 
   it("says only that it may be on home where home can't be asked, and opens on a try", async () => {

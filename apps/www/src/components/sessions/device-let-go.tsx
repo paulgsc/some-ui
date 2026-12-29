@@ -121,7 +121,8 @@ export function useHomeLetGo(
   const lines = matchIntent(letGo.state, {
     idle: (): JSX.Element | null => null,
     working: (): JSX.Element | null =>
-      promise === "home" ? (
+      // One home alone has isn't sent there: nothing to wait on.
+      promise === "home" && !isAtHome ? (
         <WaitingNotice
           waiting={waiting(LET_GO.working(host), letGo.letGo)}
           letGoLabel={LET_GO.keepHere}
