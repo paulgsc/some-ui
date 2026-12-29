@@ -101,6 +101,8 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
     "Which recordings deleted for good this phone still has a copy of to let go (DHG1): each goes with its copy, and 5,000 is far past what a phone holds. Never a record the person keeps.",
   "apps/www/src/lib/home-link/refused-records.ts#TOLD_CAP":
     "Which refusals of home's the app has said once: forgetting one means being told again, never a record the person keeps.",
+  "apps/www/src/lib/home-link/shelf-removals.ts#PAIRINGS_KEPT":
+    "Of how many pairings the phone keeps which shelf items were removed by hand: an older one's no run would send, and home still has the item (SHF1).",
   "apps/www/src/lib/session-stop/index.ts#NOTES_KEPT":
     "How many stops and counts stay here once home holds them: past it one leaves only for home's copy, and one home lacks stays (SS3).",
   "apps/www/src/lib/voice-home/model.ts#ASIDE_ANSWERED_MAX":
