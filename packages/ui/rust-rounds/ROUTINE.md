@@ -119,6 +119,9 @@ outside the checkout as `<run>`.
      week that does (`REAL_CODE_FROM`, 2026-w53). `next` is `null` when the
      mailbox already holds next week.
 
+     `next.typescript` says whether the week holds TypeScript (below), and
+     `next.noTypeScript` why not when it doesn't.
+
    - `due`: the concepts the decay record says are due a recheck next week,
      and why: `decayed`, `faded` (may have faded), `not-answered` (last left
      silent) or `not-yet-known`. It is
@@ -149,7 +152,8 @@ outside the checkout as `<run>`.
    run. Then go on to step 7.
 7. **Summarize:** list each file put with its answer, each week `waiting`
    and why, each week `gone`, each focus folded and its ticket, `NO TYPESCRIPT` and its reason, first of
-   all, when `prepare` said so, any focus left for a later
+   all, when `prepare` said so, `ITS ESSAY CAN'T BE DRAWN YET` and its reason
+   after it, when it said that (write the week as asked all the same), any focus left for a later
    Monday (`notFolded`, offered again while home's index holds its week) or
    that home heard nothing in (`unheardFocus`), any
    pasted error the bundle couldn't seed (`notSeeded`), each reflection
@@ -726,7 +730,9 @@ you can't see which ones the owner has started, so you change none.
 4. `pnpm monday fold --from <run> --repo paulgsc/server=<run>/server`
    (leave `--repo` out when the clone failed). It runs your ticket's
    programs with their compilers and checks the revision as `finish` checks a week.
-   Fix every problem it lists and run it again. When the week's file is
+   Fix every problem it lists and run it again. A TypeScript ticket is refused
+   with why, before anything is run, where home or this machine can't take one:
+   write it in Rust. When the week's file is
    over home's size, shorten your ticket: the week's own tickets stay. Four
    problems are not yours to fix:
    - the week isn't open: the ask waits, as in step 2;

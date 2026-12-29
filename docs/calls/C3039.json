@@ -1,0 +1,24 @@
+{
+  "id": "C3039",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/home-takes.ts",
+    "some-ui:packages/ui/rust-rounds/scripts/home/index.ts",
+    "some-ui:packages/ui/rust-rounds/scripts/monday.ts",
+    "server:deploy/home/release.json",
+    "server:infra/render/render-calls.sh"
+  ],
+  "chose": "When the week `prepare` asks for holds TypeScript, it also reads which some-ui commit home's render image is built from (the server's release, at the clone's own commit) and says when that build can't draw a TypeScript ticket's card, so its essay would be refused. It only says so: the week is still written in TypeScript. The essay is a week behind its week, and home's render worker tries a refused essay again once its image changes, so a late image makes the essay late and loses nothing, while holding the week back would lose a week of TypeScript for good.",
+  "options": [
+    "say it, and write the week in TypeScript (chosen)",
+    "write the week in Rust until home's render image is new enough, as for a home that would give TypeScript to rustc",
+    "leave it to whoever releases home's image to remember"
+  ],
+  "gray": "C3036 names home and the phone, not the image that draws the essay. The owner would see either a week of Rust alone or an essay that comes late.",
+  "undo": "Record a call that moves this one, and have `mayHoldHere` answer no when `essayWaitsHere` says why.",
+  "refs": [
+    "#4475",
+    "#2231"
+  ]
+}
