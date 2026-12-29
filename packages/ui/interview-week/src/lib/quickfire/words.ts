@@ -74,7 +74,7 @@ const SCORES = new RegExp(
 /** Words that remark on a card left alone, in what is said of the week (C2553): the plain ones. */
 const REMARKS = new RegExp(
   [
-    `\\b(?:cards?|questions?|one)\\b[^.?!]{0,20}\\bunanswered\\b`,
+    `\\b(?:cards?|questions?)\\b[^.?!]{0,20}\\bunanswered\\b`,
     `\\byou skipped\\b`,
     `\\byou left [^.?!]{0,40}\\b(?:blank|empty|alone|open)\\b`,
     `\\b(?:cards?|questions?) (?:was|were) left\\b`,
