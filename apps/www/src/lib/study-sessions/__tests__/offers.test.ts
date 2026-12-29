@@ -36,7 +36,15 @@ vi.mock("@/lib/home-link/sessions-read", () => ({
       answer: { status: 200, body: JSON.stringify(phone.home) },
     }),
 }))
+// None has left this phone on its own.
+vi.mock("@/lib/study-sessions/left", () => ({
+  sessionsLeft: {
+    every: (): Promise<Array<never>> => Promise.resolve([]),
+    heard: (): Promise<void> => Promise.resolve(),
+  },
+}))
 vi.mock("@/lib/tenant/queries", () => ({
+  sessionsKey: ["tenant", "sessions"],
   sessionsRepository: {
     list: (): Promise<Array<SessionRecord>> => Promise.resolve(phone.own),
   },

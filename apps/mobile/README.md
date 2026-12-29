@@ -192,6 +192,9 @@ holds the APK to it).
   home holds** reads back the finished ones (completed, not today's:
   `mayLeavePhone`), and the study list's **Let it go** and the phone-full
   offer's **Remove it** copy the one session home and read it back first.
+  A finished one past the newest twenty leaves on its own once home's list has
+  it as the phone does, and has for a day, and still shows in the list, from home (#4363, SOL1 in
+  `apps/www/src/lib/study-sessions/leave.ts`).
   Nothing else lets a session go, so unfinished sessions and today's stay
   unless the person lets one go, since the study card and the nudge read
   them.
@@ -787,8 +790,9 @@ the last send went, with **Send now** for what waits.
 - **aph**, the **Jobs record** and **voice notes** go by their own
   exchanges, below.
 
-**Clear finished sessions home holds...**, in Settings → Home, is the one
-way a finished session leaves the phone for home's sake: a confirm names how
+**Clear finished sessions home holds...**, in Settings → Home, lets the
+finished sessions still kept on this phone go at once, out of its list too (one
+that left on its own stays listed, from home): a confirm names how
 many and the host, then each finished session (not today's) is read back
 from home (`confirmHeld`), and only those home holds exactly as the phone
 does leave; the rest stay, and the line says so. It sends nothing.
