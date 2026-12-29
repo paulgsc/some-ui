@@ -7,12 +7,6 @@ import { dirname, join, resolve } from "node:path"
 import { pipeline } from "node:stream/promises"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
-import type { Progress } from "@some-ui/core-utils"
-import {
-  SILENT_PROGRESS,
-  startProgress,
-  systemClock,
-} from "@some-ui/core-utils"
 import { PIPELINES } from "@some-ui/engagement"
 import type { SessionThemeId } from "@some-ui/styles/theme/registry"
 import { DEFAULT_POLICY, frictionOf } from "@some-ui/video-render"
@@ -23,13 +17,16 @@ import type {
   TimedWord,
 } from "@some-ui/video-render"
 import {
+  commandProgress,
   here,
   layAudio,
   nodePorts,
+  QUIET_OPTION,
   readJson,
   Refused,
   renderFolder,
   runCommand,
+  sayingWhere,
   sayLines,
 } from "@some-ui/video-render/node"
 import { z } from "zod"
@@ -155,7 +152,7 @@ const { positionals, values } = parseArgs({
     speaker: { type: "string" },
     origin: { type: "string" },
     version: { type: "string" },
-    quiet: { type: "boolean", default: false },
+    ...QUIET_OPTION,
   },
 })
 
@@ -178,13 +175,6 @@ const say = (line: string): void => {
   process.stdout.write(`${line}\n`)
 }
 
-/**
- * Where a long command is, as it goes (#2793): to stderr, so what it makes
- * and what it prints on stdout stay the same. Begun by `main` for the
- * commands that render, finished however they end; silent for the rest.
- */
-let progress: Progress = SILENT_PROGRESS
-
 /** `sameBytes` with this command's ports. */
 const sameBytes = (
   what: string,
@@ -199,7 +189,7 @@ const sameBytes = (
     {
       sha256: (file) => nodePorts(dir).sha256(file),
       say,
-      progress,
+      progress: commandProgress(),
       now: () => performance.now(),
     },
     make,
@@ -468,7 +458,7 @@ async function promo(folder: string): Promise<void> {
   if (!read.success) throw new Refused(`the release: ${read.error.message}`)
   const release = themed(read.data)
   const out = given("out")
-  progress.step({ name: `walking ${release.app}` })
+  commandProgress().step({ name: `walking ${release.app}` })
   const walked = await walkInto(
     release.app,
     await readJson(join(from, "sample.json")),
@@ -630,7 +620,7 @@ async function walkthrough(file: string): Promise<void> {
     values.speaker === undefined ? values.takes : join(out, "takes")
   let takes = new Map<string, StillTake>()
   if (values.speaker !== undefined) {
-    progress.step({ name: `saying ${String(lines.length)} lines` })
+    commandProgress().step({ name: `saying ${String(lines.length)} lines` })
     const said = await sayLines({
       root: join(out, "takes"),
       ports: nodePorts(join(out, "takes")),
@@ -650,7 +640,7 @@ async function walkthrough(file: string): Promise<void> {
   const voiced = voicedWalkthrough(words, walked.data, friction, takes)
   let cut = voiced.cut
   if (saidInto !== undefined) {
-    progress.step({ name: "laying the takes" })
+    commandProgress().step({ name: "laying the takes" })
     cut = boundedByLaid(
       voiced.cut,
       await layTakes(out, here(saidInto), voiced.laid)
@@ -696,17 +686,8 @@ const LONG = new Set(["prove", "promo", "walkthrough", "video"])
 
 async function main(): Promise<void> {
   const [command] = positionals
-  if (command === undefined || !LONG.has(command) || values.quiet)
-    return dispatch()
-  progress = startProgress(`motion ${command}`, systemClock, (line) => {
-    process.stderr.write(`${line}\n`)
-  })
-  try {
-    await dispatch()
-    progress.finish()
-  } finally {
-    progress.stop()
-  }
+  if (command === undefined || !LONG.has(command)) return dispatch()
+  await sayingWhere(`motion ${command}`, values, dispatch)
 }
 
 async function dispatch(): Promise<void> {

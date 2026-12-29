@@ -475,7 +475,7 @@ export async function renderFolder(
   if (!placed.ok) return placed
   const own: Ports = {
     ...nodePorts(root),
-    step: progress.step,
+    part: progress.part,
     ...(recordBurnIn ? { recordBurnIn } : {}),
     ...(checkBurnIns ? { checkBurnIns } : {}),
     ...(compositions ? { compositions } : {}),

@@ -168,8 +168,8 @@ export type Ports = {
   readonly checkBurnIns?: (
     requests: ReadonlyArray<BurnInRequest>
   ) => Promise<ReadonlyArray<string>>
-  /** Says which step the render is on (#2793), when someone is listening. */
-  readonly step?: (step: ProgressStep) => void
+  /** Says what the render is on (#2793), a part of its caller's step. */
+  readonly part?: (part: ProgressStep) => void
   /** Draws a composition scene's picture (HYPER2), when one can. */
   readonly compositions?: Compositions
 }
@@ -337,7 +337,7 @@ export async function render(
   const layers: Array<Layer> = []
   if (record) {
     for (const [i, r] of layered.entries()) {
-      ports.step?.({
+      ports.part?.({
         name: "drawing what lies over the scenes,",
         of: { index: i + 1, total: layered.length },
       })
@@ -351,7 +351,7 @@ export async function render(
   const segments: Array<string> = []
   for (const [i, scene] of scenes.entries()) {
     const id = scene.shot.shot.id
-    ports.step?.({
+    ports.part?.({
       name: "scene",
       of: { index: i + 1, total: scenes.length },
     })
@@ -384,7 +384,7 @@ export async function render(
     segments.push(out)
   }
 
-  ports.step?.({ name: "the sound" })
+  ports.part?.({ name: "the sound" })
   const voiceFile = `${work}/voice.wav`
   const takes = placeTakes(scenes, fps)
   const voiceCall = planVoice(takes, toMs(totalFrames, fps), voiceFile)
@@ -446,7 +446,7 @@ export async function render(
     const parts: Array<string> = []
     const partScenes: Array<Scene> = []
     for (const [k, part] of sceneParts.entries()) {
-      ports.step?.({
+      ports.part?.({
         name: "joining the scenes, part",
         of: { index: k + 1, total: sceneParts.length },
       })
@@ -463,7 +463,7 @@ export async function render(
     joined = { scenes: partScenes, segments: parts }
   }
 
-  ports.step?.({ name: "putting the video together" })
+  ports.part?.({ name: "putting the video together" })
   const assembled = await ports.ffmpeg(
     planAssembly(
       {

@@ -383,6 +383,7 @@ export async function renderCut(
   // The scenes are recorded; home's board now says they are being put
   // together (#2899). Read by paulgsc/server's render worker.
   console.log("assembling")
+  commandProgress().step({ name: "assembling the video" })
   const { preview } = options
   const cut = preview ? previewOf(whole) : { ok: true as const, value: whole }
   if (!cut.ok) fail(["The preview can't be cut:", ...cut.problems])
@@ -396,12 +397,13 @@ export async function renderCut(
   })
   // An episode's thumbnail, made with its video, once the video is (C1026);
   // a preview has none.
-  if (!preview)
-    await writeThumbnail(
-      options.browser,
-      root,
-      thumbnailInput(options.thumbnail, whole)
-    )
+  if (preview) return
+  commandProgress().step({ name: "the thumbnail" })
+  await writeThumbnail(
+    options.browser,
+    root,
+    thumbnailInput(options.thumbnail, whole)
+  )
 }
 
 /**

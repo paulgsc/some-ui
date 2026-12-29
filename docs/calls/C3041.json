@@ -7,7 +7,7 @@
     "packages/video-render/src/command-progress.ts",
     "packages/video-motion/src/cli.ts"
   ],
-  "chose": "A long command estimates the time left only from a run it made itself (the second run of prove), and no run's time is kept between commands. The commands that finish in a second or two (render sounds, music-bed, pending and the checks) say nothing of where they are. The wait line stays without a caller here: nothing in some-ui's commands waits on a lock or the lane, which home's render worker does.",
+  "chose": "A long command estimates the time left only from a run it made itself (the second run of prove), and no run's time is kept between commands. The commands that finish in a few seconds (render sounds, music-bed, pending and the checks) say nothing of where they are. The wait line stays without a caller here: nothing in some-ui's commands waits on a lock or the lane, which home's render worker does.",
   "options": [
     "estimate only within one command",
     "keep each step's time in the video's folder, for the next command's estimate"

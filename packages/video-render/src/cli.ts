@@ -496,7 +496,7 @@ async function main(): Promise<void> {
 
 /**
  * The subcommands that run long enough to say where they are, as a render
- * does. The rest are done in a second or two, the music bed's included.
+ * does. The rest are done in a few seconds, the music bed's included.
  */
 const LONG: ReadonlyArray<Command> = ["call-facts"]
 

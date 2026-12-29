@@ -26,7 +26,7 @@ pnpm --filter @some-ui/video-motion motion video <video folder> [--series <folde
   1080x1920 at 30 fps, the frame alone, for videos whose scenes are compositions.
   `sample/video` is a composition scene, then a card.
 - While `prove`, `video`, `promo` and `walkthrough` work, they say where they are on stderr
-  (#2793): each step as it begins (`video.mp4 run 2 of 2`, `walking suspender-ledger`), the
+  (#2793): each step as it begins (`video.mp4 run 2 of 2, scene 1 of 3`, `walking suspender-ledger`), the
   time so far, a rough time left once an earlier run gives one (said as an estimate), and a
   line at least every 15 s from the moment it starts. Nothing of it reaches stdout or a
   file, so what a command makes stays the same bytes. The lines come from `startProgress`

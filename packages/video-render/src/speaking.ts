@@ -232,8 +232,8 @@ export async function sayLines({
   const takes: Array<StillTake | null> = []
   if (announce) process.stdout.write(`scenes ${String(lines.length)}\n`)
   for (const [i, line] of lines.entries()) {
-    commandProgress().step({
-      name: "saying line",
+    commandProgress().part({
+      name: "line",
       of: { index: i + 1, total: lines.length },
     })
     takes.push(
