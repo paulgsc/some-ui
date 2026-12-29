@@ -15,6 +15,7 @@ import { onlineManager } from "@tanstack/react-query"
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import type { LeftSession } from "@/lib/device-backend/sessions-left"
 import type { Pairing } from "@/lib/home-link"
 import type { SessionAtHome } from "@/lib/study-sessions/device-hooks"
 import type { SessionRecord } from "@/lib/tenant"
@@ -25,6 +26,7 @@ type Link = {
   sessions: ReadonlyArray<SessionRecord>
   options: Array<unknown>
   own: ReadonlyArray<SessionRecord> | undefined
+  left: ReadonlyArray<LeftSession>
   isReadingOwn: boolean
   /** Home's answer to a read of one session, by its path. */
   one: (path: string) => Promise<unknown>
@@ -35,6 +37,7 @@ const link = vi.hoisted((): Link => ({
   sessions: [],
   options: [],
   own: undefined,
+  left: [],
   isReadingOwn: false,
   one: () => Promise.reject(new Error("not asked for one")),
 }))
@@ -77,7 +80,22 @@ vi.mock("@/lib/home-link/index", async () => {
     }),
   }
 })
+// None has left this phone on its own.
+vi.mock("@/lib/study-sessions/left", () => ({
+  sessionsLeft: {
+    every: (): Promise<ReadonlyArray<LeftSession>> =>
+      Promise.resolve(link.left),
+    heard: (): Promise<void> => Promise.resolve(),
+    letGo: (id: string): Promise<boolean> => {
+      link.left = link.left.map((one) =>
+        one.id === id ? { ...one, letGo: true } : one
+      )
+      return Promise.resolve(true)
+    },
+  },
+}))
 vi.mock("@/lib/tenant/queries", () => ({
+  sessionsKey: ["tenant", "sessions"],
   sessionsRepository: {
     list: (): Promise<Array<never>> => Promise.resolve([]),
     get: (): Promise<null> => Promise.resolve(null),
@@ -109,6 +127,7 @@ beforeEach(() => {
   link.state = { kind: "reading" }
   link.options = []
   link.own = undefined
+  link.left = []
   link.isReadingOwn = false
 })
 afterEach(() => {
@@ -190,10 +209,13 @@ it("keeps a session let go here gone when the pairing is read after the list, an
   rememberHeld(localStorage, { kind: "paired", id: "p1" }, [gone])
   const { useHomeRead, useWithHome } =
     await import("@/lib/study-sessions/device-hooks")
-  const { result } = renderHook(() => {
-    useHomeRead()
-    return useWithHome(OWN).sessions.map((s) => s.name)
-  })
+  const { result } = renderHook(
+    () => {
+      useHomeRead()
+      return useWithHome(OWN).sessions.map((s) => s.name)
+    },
+    { wrapper }
+  )
   expect(result.current).toEqual([])
   await act(async () => {
     link.state = { kind: "paired", id: "p1" }
@@ -211,21 +233,32 @@ it("lets one that left go from the list as the app does it: found, noted, and go
   const mine = finished("mine", "2026-12-23T09:00:00.000Z")
   const other = finished("other", "2026-12-23T10:00:00.000Z")
   link.sessions = [mine, other]
-  const { rememberSent, readSent, sessionsHeld } =
-    await import("@/lib/home-link/sent")
   const { fillLetGo, sessionsLetGo } =
     await import("@/lib/study-sessions/let-go")
-  // Nothing was let go before; this phone sent one, and holds no row of it.
+  // Nothing was let go before; one of this phone's own left it for home.
   fillLetGo(localStorage, [], null)
-  rememberSent(localStorage, readSent(localStorage, "p1"), {
-    sessions: sessionsHeld([mine]),
-  })
+  link.left = [
+    {
+      id: mine.id,
+      homeId: mine.id,
+      createdAt: mine.createdAt,
+      completedAt: mine.completedAt ?? null,
+      updatedAt: mine.updatedAt,
+      pairing: "p1",
+      scope: null,
+      listed: true,
+      letGo: false,
+    },
+  ]
   const { useHomeRead, useWithHome } =
     await import("@/lib/study-sessions/device-hooks")
-  const { result } = renderHook(() => {
-    useHomeRead()
-    return useWithHome(OWN)
-  })
+  const { result } = renderHook(
+    () => {
+      useHomeRead()
+      return useWithHome(OWN)
+    },
+    { wrapper }
+  )
   const names = (): ReadonlyArray<string> =>
     result.current.sessions.map((s) => s.name)
   await waitFor(() => expect(names()).toEqual(["other", "mine"]))
@@ -333,7 +366,7 @@ describe("one the list has no room for (C2940)", () => {
     )
     says(200, mine)
     act(() => {
-      if (page.current?.kind === "not-given") page.current.again()
+      if (page.current?.kind === "not-given") page.current.again?.()
     })
     await waitFor(() => expect(nameOf(page.current)).toBe("mine"))
   })
@@ -362,6 +395,28 @@ describe("one the list has no room for (C2940)", () => {
     const page = await opened()
     await waitFor(() => expect(asked).toBe(1))
     await waitFor(() => expect(page.current).toBeNull())
+    cleanup()
+    queryClient = createTestQueryClient()
+    vi.resetModules()
+    // Marked so in the phone's database alone, the page's note of it lost.
+    localStorage.clear()
+    link.left = [
+      {
+        id: mine.id,
+        homeId: mine.id,
+        createdAt: mine.createdAt,
+        completedAt: mine.completedAt,
+        updatedAt: mine.updatedAt,
+        pairing: "p1",
+        scope: null,
+        listed: true,
+        letGo: true,
+      },
+    ]
+    says(200, mine)
+    const marked = await opened()
+    await waitFor(() => expect(asked).toBe(1))
+    await waitFor(() => expect(marked.current).toBeNull())
   })
 
   it("stays open as others arrive and its line falls out", async () => {
@@ -393,6 +448,84 @@ describe("one the list has no room for (C2940)", () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
     expect(nameOf(page.current)).toBe("mine")
+  })
+})
+
+describe("one that left, which the phone's copy hasn't", () => {
+  const mine = {
+    ...finished("mine", "2026-12-23T09:00:00.000Z"),
+    completedAt: "2026-12-23T09:10:00.000Z",
+  }
+  const opened = async (): Promise<{
+    readonly current: SessionAtHome | null
+  }> => {
+    vi.stubEnv("VITE_DEVICE_BACKEND", "true")
+    link.state = { kind: "paired", id: "p2" }
+    link.sessions = []
+    link.left = [
+      {
+        id: "session-mine",
+        homeId: mine.id,
+        createdAt: mine.createdAt,
+        completedAt: mine.completedAt,
+        updatedAt: "2026-12-23T09:11:00.000Z",
+        pairing: "p2",
+        scope: null,
+        listed: true,
+        letGo: false,
+      },
+    ]
+    const { useHomeStudySession } = await import("@/lib/study-sessions")
+    return renderHook(() => useHomeStudySession("session-mine"), { wrapper })
+      .result
+  }
+  const gives = (status: number, session?: SessionRecord): void => {
+    link.one = (): Promise<unknown> =>
+      Promise.resolve({ status, body: JSON.stringify(session) })
+  }
+
+  it("never says it isn't found: it is asked for by itself, said to be on home, and opens once given", async () => {
+    gives(500)
+    const page = await opened()
+    expect(page.current?.kind).toBe("asking")
+    await waitFor(() =>
+      expect(page.current).toMatchObject({ kind: "not-given", name: null })
+    )
+    gives(200, mine)
+    act(() => {
+      if (page.current?.kind === "not-given") page.current.again?.()
+    })
+    await waitFor(() => expect(nameOf(page.current)).toBe("mine"))
+    expect(page.current).toMatchObject({
+      session: { id: "session-mine", updatedAt: "2026-12-23T09:11:00.000Z" },
+    })
+  })
+
+  it("isn't said not to be found while the phone's pairing is read, and has nothing to try once unpaired", async () => {
+    const page = await opened()
+    await waitFor(() => expect(page.current?.kind).not.toBe("asking"))
+    const under = async (state: Pairing): Promise<void> => {
+      await act(async () => {
+        link.state = state
+        for (const listener of [...link.listeners]) listener()
+        await Promise.resolve()
+      })
+    }
+    await under({ kind: "reading" })
+    expect(page.current).toEqual({ kind: "asking" })
+    await under({ kind: "unpaired" })
+    expect(page.current).toEqual({
+      kind: "not-given",
+      name: null,
+      isOnHome: true,
+      again: null,
+    })
+  })
+
+  it("opens no other finish home has under that id", async () => {
+    gives(200, { ...mine, completedAt: "2026-12-23T10:00:00.000Z" })
+    const page = await opened()
+    await waitFor(() => expect(page.current?.kind).toBe("not-given"))
   })
 })
 
@@ -448,7 +581,7 @@ describe("an older session, kept as a line (C2940)", () => {
     await waitFor(() => expect(page.current?.kind).toBe("not-given"))
     link.one = (): Promise<unknown> => answer(all[0])
     act(() => {
-      if (page.current?.kind === "not-given") page.current.again()
+      if (page.current?.kind === "not-given") page.current.again?.()
     })
     await waitFor(() => expect(nameOf(page.current)).toBe("s0"))
   })

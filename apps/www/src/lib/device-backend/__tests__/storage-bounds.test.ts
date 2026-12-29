@@ -305,7 +305,7 @@ describe("the phone's copy of home's rounds, dropped", () => {
     backend = await openDeviceBackend(db, () => NOW, budget)
 
     const version = await one(db, "PRAGMA user_version")
-    expect(version === null ? null : num(version, "user_version")).toBe(10)
+    expect(version === null ? null : num(version, "user_version")).toBe(11)
     const left = await db.all(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND (name LIKE 'leetype_round%' OR name = 'device_round_from_home')"
     )
@@ -329,7 +329,7 @@ describe("the phone's presence leases, dropped", () => {
     backend = await openDeviceBackend(db, () => NOW, budget)
 
     const version = await one(db, "PRAGMA user_version")
-    expect(version === null ? null : num(version, "user_version")).toBe(10)
+    expect(version === null ? null : num(version, "user_version")).toBe(11)
     const left = await db.all(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'presence_leases'"
     )
@@ -351,7 +351,7 @@ describe("the notice of rounds an earlier start removed, dropped", () => {
     backend = await openDeviceBackend(db, () => NOW, budget)
 
     const version = await one(db, "PRAGMA user_version")
-    expect(version === null ? null : num(version, "user_version")).toBe(10)
+    expect(version === null ? null : num(version, "user_version")).toBe(11)
     const left = await db.all(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'device_storage_notice'"
     )
