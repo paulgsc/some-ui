@@ -22,7 +22,6 @@ const decision = {
   cards: [
     {
       kind: "decision",
-      id: "jobs-pull",
       question: "A pull on a Jobs screen: what should it wait on?",
       choices: [
         { text: "Read the picks itself", right: true, why: "It ends sooner." },
@@ -108,6 +107,20 @@ describe("what the phone gets", () => {
     }
   )
 
+  it("refuses a choice that says whether it is right", () => {
+    const { set } = offered(sample()[0])
+    const [card, ...rest] = set.cards
+    const choices = card!.choices.map((each) => ({ ...each, right: false }))
+    expect(readSet({ ...set, cards: [{ ...card, choices }, ...rest] }).ok).toBe(
+      false
+    )
+  })
+
+  it("numbers the cards, so no name can hint", () => {
+    const { set } = offered(sample()[0])
+    expect(set.cards.map(({ id }) => id)).toEqual(["q1", "q2"])
+  })
+
   it("orders the choices the same however they were written", () => {
     const [set] = sample()
     const flipped = {
@@ -137,6 +150,21 @@ describe("a card that can't be offered", () => {
         card.proof[0]!["program"] = "fn main() {}"
       },
       "isn't of the code it shows",
+    ],
+    [
+      "a tool that can't show it",
+      (card): void => {
+        card.proof[0]!["tool"] = "tsc"
+        card.proof[0]!["result"] = { outcome: "prints", stdout: "1" }
+      },
+      "tsc can't show",
+    ],
+    [
+      "another language's code",
+      (card): void => {
+        card["code"] = { language: "typescript", text: "fn main() {" }
+      },
+      "rust's code is rust",
     ],
     [
       "another subject's tool",
@@ -169,7 +197,7 @@ describe("a card that can't be offered", () => {
     [
       "the same choice twice",
       (card): void => {
-        card.choices[1]!["text"] = card.choices[2]!["text"]
+        card.choices[1]!["text"] = `${String(card.choices[2]!["text"])} `
       },
       "say the same",
     ],

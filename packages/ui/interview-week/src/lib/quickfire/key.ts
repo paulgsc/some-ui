@@ -2,8 +2,9 @@
  * Quickfire's key, `some-ui.quickfire-key/1` (QF1, paulgsc/some-ui#4470;
  * C3025), and the cards as the routine writes them. The routine writes each
  * card whole; `offer` splits it in two files: the set the phone gets
- * (`./set`) and this key, which only the routine reads, and tells in the
- * week's essay after it closes. Nothing the package exports may import this
+ * (`./set`), its cards numbered and its choices shuffled, and this key,
+ * which only the routine reads, and tells in the week's essay after it
+ * closes. Nothing the package exports may import this
  * module or the sample cards (`__tests__/apart.test.ts`), so no build of the
  * app holds a key.
  *
@@ -14,25 +15,35 @@
  * commit.
  *
  * What no check here can tell: that the run or the page settles the choice
- * marked right. Whoever writes or reviews a card reads that.
+ * marked right, that the program runs the card's code rather than quotes it,
+ * and that no word of the question or a choice gives the answer away. Whoever
+ * writes or reviews a card reads for those.
  */
+import { issueLines } from "@interview-week/lib/issues"
 import {
   ChoiceIdSchema,
   CARDS,
+  cardIdAt,
   CardIdSchema,
   CHOICES,
   CodeSchema,
-  issueLines,
   LEVELS,
   QUICKFIRE_SET_SCHEMA,
   readSet,
-  repeated,
   setIdOf,
   SUBJECTS,
   TOPICS,
 } from "@interview-week/lib/quickfire/set"
-import type { QuickfireSet, Subject } from "@interview-week/lib/quickfire/set"
-import { TextSchema } from "@interview-week/lib/week"
+import type {
+  QuickfireCard,
+  QuickfireSet,
+  Subject,
+} from "@interview-week/lib/quickfire/set"
+import {
+  CallSourceSchema,
+  IdSchema,
+  TextSchema,
+} from "@interview-week/lib/week"
 import {
   fnv1a,
   FULL_COMMIT,
@@ -47,18 +58,34 @@ const QUICKFIRE_KEY_SCHEMA = "some-ui.quickfire-key/1"
 const TOOLS = ["rustc", "tsc", "node", "react", "next"] as const
 type Tool = (typeof TOOLS)[number]
 
-/** Each subject's own proofs: the tools that settle it and its official documentation's hosts. */
+type Outcome = "refused" | "accepted" | "prints" | "panics"
+
+/** What each tool can show: `tsc` and `next build` run nothing. */
+const SHOWS: Record<Tool, ReadonlyArray<Outcome>> = {
+  rustc: ["refused", "accepted", "prints", "panics"],
+  tsc: ["refused", "accepted"],
+  node: ["prints", "panics"],
+  react: ["prints", "panics"],
+  next: ["refused", "accepted"],
+}
+
+/** Each subject's own proofs: its code's language, the tools that settle it and its official documentation's hosts. */
 const PROOFS: Record<
   Subject,
-  { readonly tools: ReadonlyArray<Tool>; readonly docs: ReadonlyArray<string> }
+  {
+    readonly language: z.infer<typeof CodeSchema>["language"]
+    readonly tools: ReadonlyArray<Tool>
+    readonly docs: ReadonlyArray<string>
+  }
 > = {
-  rust: { tools: ["rustc"], docs: ["doc.rust-lang.org"] },
+  rust: { language: "rust", tools: ["rustc"], docs: ["doc.rust-lang.org"] },
   typescript: {
+    language: "typescript",
     tools: ["tsc", "node"],
     docs: ["www.typescriptlang.org", "developer.mozilla.org"],
   },
-  react: { tools: ["react"], docs: ["react.dev"] },
-  nextjs: { tools: ["next"], docs: ["nextjs.org"] },
+  react: { language: "typescript", tools: ["react"], docs: ["react.dev"] },
+  nextjs: { language: "typescript", tools: ["next"], docs: ["nextjs.org"] },
 }
 
 /**
@@ -112,15 +139,14 @@ const KnowledgeProofSchema = z
 
 const DecisionProofSchema = z.strictObject({
   kind: z.literal("call"),
-  call: z.string().regex(/^C\d+$/, "a call's id, like C266"),
+  call: CallSourceSchema.shape.id,
   commit: z.string().regex(FULL_COMMIT, "a commit's 40 hex digits"),
 })
 
 /** What the card tests, stable across weeks: the decay record's row (QF5). */
-const ConceptSchema = z.strictObject({ id: CardIdSchema, name: TextSchema })
+const ConceptSchema = z.strictObject({ id: IdSchema, name: TextSchema })
 
 const writtenFields = {
-  id: CardIdSchema,
   question: TextSchema.max(SHORT.question),
   code: CodeSchema.refine(({ text }) => {
     const lines = text.split("\n")
@@ -198,50 +224,61 @@ const KeySchema = z.strictObject({
 type QuickfireKey = z.infer<typeof KeySchema>
 type Answer = QuickfireKey["answers"][number]
 
-/** What a card's proof gets wrong for its subject. */
-function proofProblems(card: WrittenCard): Array<string> {
-  if (card.kind === "decision") return []
-  const { tools, docs } = PROOFS[card.subject]
-  return card.proof.flatMap((proof) => {
+type KnowledgeProof = z.infer<typeof KnowledgeProofSchema>
+
+/** What a knowledge card's code and proof get wrong for its subject. */
+function proofProblems(
+  { id, subject, code }: Extract<QuickfireCard, { kind: "knowledge" }>,
+  proofs: KnowledgeProof
+): Array<string> {
+  const { language, tools, docs } = PROOFS[subject]
+  const problems: Array<string> = []
+  if (code !== undefined && code.language !== language) {
+    problems.push(`card "${id}": ${subject}'s code is ${language}`)
+  }
+  for (const proof of proofs) {
     if (proof.kind === "docs") {
-      return docs.includes(new URL(proof.url).host)
-        ? []
-        : [`card "${card.id}": ${proof.url} isn't ${card.subject}'s own docs`]
+      if (!docs.includes(new URL(proof.url).host)) {
+        problems.push(`card "${id}": ${proof.url} isn't ${subject}'s own docs`)
+      }
+      continue
     }
-    const problems: Array<string> = []
-    if (!tools.includes(proof.tool)) {
-      problems.push(
-        `card "${card.id}": ${proof.tool} doesn't prove ${card.subject}`
-      )
+    const { tool, program, result } = proof
+    if (!tools.includes(tool)) {
+      problems.push(`card "${id}": ${tool} doesn't prove ${subject}`)
     }
-    if (card.code !== undefined && !proof.program.includes(card.code.text)) {
-      problems.push(`card "${card.id}": its run isn't of the code it shows`)
+    if (!SHOWS[tool].includes(result.outcome)) {
+      problems.push(`card "${id}": ${tool} can't show "${result.outcome}"`)
     }
-    return problems
-  })
+    if (code !== undefined && !program.includes(code.text)) {
+      problems.push(`card "${id}": its run isn't of the code it shows`)
+    }
+  }
+  return problems
 }
 
 /** A card split: what is offered, and its answer. */
 function split(
   setId: string,
+  id: string,
   written: WrittenCard
 ): { card: QuickfireSet["cards"][number]; answer: Answer } {
   // By text first, so the order written, where the right one may habitually
   // sit, can't reach the shuffle.
   const order = shuffledBySeed(
     [...written.choices].sort((a, b) => (a.text < b.text ? -1 : 1)),
-    fnv1a(`${setId}:${written.id}`)
+    fnv1a(`${setId}:${id}`)
   ).map((choice, i) => ({ ...choice, id: "ABCDEF".charAt(i) }))
   const shown = {
-    id: written.id,
+    id,
     question: written.question,
     ...(written.code === undefined ? {} : { code: written.code }),
-    choices: order.map(({ id, text }) => ({ id, text })),
+    choices: order.map(({ id: letter, text }) => ({ id: letter, text })),
   }
   const told = {
-    card: written.id,
+    card: id,
     right: order.find(({ right }) => right)?.id ?? "",
-    whys: order.map(({ id, why }) => ({ id, why })),
+    whys: order.map(({ id: letter, why }) => ({ id: letter, why })),
     concept: written.concept,
   }
   return written.kind === "knowledge"
@@ -267,11 +304,12 @@ type Offered =
 /** The two files of a set as written, for the week that holds `now`; or every problem with it. */
 export function offer(body: unknown, now: Date, by: string): Offered {
   const parsed = WrittenSetSchema.safeParse(body)
-  if (!parsed.success) return { ok: false, problems: issueLines(parsed.error) }
+  if (!parsed.success)
+    return { ok: false, problems: issueLines(parsed.error, "the set") }
   const { topic, cards } = parsed.data
   const { id: week, opens, due } = weekAround(now)
   const id = setIdOf(week, topic)
-  const halves = cards.map((card) => split(id, card))
+  const halves = cards.map((card, i) => split(id, cardIdAt(i), card))
   const read = readSet({
     schema: QUICKFIRE_SET_SCHEMA,
     id,
@@ -281,48 +319,42 @@ export function offer(body: unknown, now: Date, by: string): Offered {
     due,
     cards: halves.map(({ card }) => card),
   })
-  const problems = [
-    ...cards.flatMap(proofProblems),
-    ...(read.ok ? [] : read.problems),
-  ]
-  if (!read.ok || problems.length > 0) return { ok: false, problems }
-  return {
-    ok: true,
-    set: read.set,
-    key: {
+  if (!read.ok) return read
+  const key = readKey(
+    {
       schema: QUICKFIRE_KEY_SCHEMA,
       set: id,
       answers: halves.map(({ answer }) => answer),
     },
-  }
+    read.set
+  )
+  return key.ok ? { ok: true, set: read.set, key: key.key } : key
 }
 
 type KeyReading =
   | { ok: true; key: QuickfireKey }
   | { ok: false; problems: Array<string> }
 
-/** The key of `set`: it answers each of its cards once, and says why of every choice. */
+/** The key of `set`: it answers each of its cards in order, says why of every choice, and is proved. */
 export function readKey(body: unknown, set: QuickfireSet): KeyReading {
   const parsed = KeySchema.safeParse(body)
-  if (!parsed.success) return { ok: false, problems: issueLines(parsed.error) }
+  if (!parsed.success)
+    return { ok: false, problems: issueLines(parsed.error, "the key") }
   const key = parsed.data
   const problems: Array<string> = []
   if (key.set !== set.id) problems.push(`it answers ${key.set}, not ${set.id}`)
-  for (const id of repeated(key.answers.map(({ card }) => card))) {
-    problems.push(`card "${id}": it is answered twice`)
+  if (key.answers.length !== set.cards.length) {
+    problems.push("it answers each card once")
   }
-  for (const { card } of key.answers) {
-    if (!set.cards.some(({ id }) => id === card)) {
-      problems.push(`card "${card}": the set has no such card`)
-    }
-  }
-  for (const card of set.cards) {
-    const answer = key.answers.find((each) => each.card === card.id)
-    if (answer === undefined) {
-      problems.push(`card "${card.id}": it has no answer`)
+  for (const [i, card] of set.cards.entries()) {
+    const answer = key.answers[i]
+    if (answer?.card !== card.id) {
+      problems.push(`card "${card.id}": its answer isn't in its place`)
       continue
     }
-    if (answer.kind !== card.kind) {
+    if (answer.kind === "knowledge" && card.kind === "knowledge") {
+      problems.push(...proofProblems(card, answer.proof))
+    } else if (answer.kind !== card.kind) {
       problems.push(`card "${card.id}": its answer is a ${answer.kind}'s`)
     }
     const letters = card.choices.map(({ id }) => id).join("")
