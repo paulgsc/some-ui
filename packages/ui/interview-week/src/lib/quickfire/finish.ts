@@ -185,13 +185,7 @@ async function proved(
       return {
         problem: `${proof.url} led to ${page.at}, which isn't ${subject}'s own docs`,
       }
-    let why: string | null
-    try {
-      why = quoteProblem(page.html, proof.says)
-    } catch (error) {
-      // Nested past what the stack holds: this card's page, and no other's.
-      why = `it can't be read: ${error instanceof Error ? error.message : String(error)}`
-    }
+    const why = quoteProblem(page.html, proof.says)
     return why === null ? { proof } : { problem: `${proof.url}: ${why}` }
   }
   const { runs } = PROOFS[subject]

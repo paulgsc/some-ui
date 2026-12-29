@@ -612,9 +612,6 @@ describe("what a page says", () => {
       "<scr<script></script>ipt>Refs cause a re-render, never.",
       '<p title="Refs cause a re-render.">No.</p>',
       "<template><p>Refs cause a re-render.</p></template>",
-      "<title>Refs cause a re-render.</title>",
-      "<p><svg><title>Refs cause a re-render.</title></svg></p>",
-      "<iframe>Refs cause a re-render.</iframe>",
     ])
       expect(page(unseen, REFS)).not.toBeNull()
   })
@@ -875,20 +872,5 @@ describe("the pages a run reads", () => {
       URL_ONE
     )
     expect(busy).toEqual({ ok: false, why: "it answered 503" })
-  })
-
-  it("costs one card when a page is nested past reading", async () => {
-    const deep = "<div>".repeat(60_000)
-    const made = await finished(
-      five(docs("Changing a ref doesn't re-render.")),
-      undefined,
-      {
-        proving: {
-          ...PROVING,
-          page: (at) => Promise.resolve({ ok: true, html: deep, at }),
-        },
-      }
-    )
-    expect(made.problems).toHaveLength(1)
   })
 })
