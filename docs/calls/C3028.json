@@ -4,9 +4,10 @@
   "by": "claude",
   "paths": [
     "some-ui:packages/ui/interview-week/src/lib/quickfire/key.ts",
-    "some-ui:apps/mailbox/src/roles.ts"
+    "some-ui:apps/mailbox/src/roles.ts",
+    "some-ui:apps/mailbox/src/folders.ts"
   ],
-  "chose": "Where a Quickfire set and its key go. The set goes in the mailbox's `brief` folder as `quickfire-set-<id>.json`, which home reads and serves to the phone. The key goes in a new folder, `quickfire-key`, as `quickfire-key-<id>.json`, which the routine alone may read and put. Home holds two tokens, `home` and `archive`, and neither may read that folder, so home can't serve a key to a phone. Nothing archives it, so old keys stay in the mailbox, a few kilobytes a set. The routine puts the key before its set, and after the set's Sunday it puts the essay's script, which tells the answers, in `brief`. The mailbox's half is its own change, before home's (#4472) and the routine's (#4474).",
+  "chose": "Planned when made; the mailbox's half is its own change, before home's (#4472) and the routine's (#4474). Where a Quickfire set and its key go. The set goes in the mailbox's `brief` folder as `quickfire-set-<id>.json`, which home reads and serves to the phone. The key goes in a new folder, `quickfire-key`, as `quickfire-key-<id>.json`, which the routine alone may read and put. Home holds two tokens, `home` and `archive`, and neither may read that folder, so home can't serve a key to a phone. That means leaving it out of `ALL` in the mailbox's roles, which the archive role reads. Nothing archives it, so old keys stay in the mailbox, a few kilobytes a set. The routine puts the key before its set, and after the set's Sunday it puts the essay's script, which tells the answers, in `brief`.",
   "options": [
     "the key kept on home, on a route the phone isn't given; rejected: home need never hold it, since the routine writes the essay",
     "the key in `brief` beside its set; rejected: home reads all of that folder",

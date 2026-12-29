@@ -162,7 +162,7 @@
         "question": "Which of the last two lines does the compiler refuse?",
         "code": {
           "language": "typescript",
-          "text": "type Sizes =\n  Record<string, number | string>\n\nconst a: Sizes = { xl: \"XL\" }\nconst b = { xl: \"XL\" } satisfies Sizes\n\na.xl.toLowerCase()\nb.xl.toLowerCase()"
+          "text": "type Sizes =\n  Record<\"xl\", number | string>\n\nconst a: Sizes = { xl: \"XL\" }\nconst b = { xl: \"XL\" } satisfies Sizes\n\na.xl.toLowerCase()\nb.xl.toLowerCase()"
         },
         "choices": [
           {
@@ -196,7 +196,7 @@
             "tool": "tsc",
             "version": "7.0.2",
             "command": "tsc --noEmit --strict --ignoreConfig sat.ts",
-            "program": "type Sizes =\n  Record<string, number | string>\n\nconst a: Sizes = { xl: \"XL\" }\nconst b = { xl: \"XL\" } satisfies Sizes\n\na.xl.toLowerCase()\nb.xl.toLowerCase()\n",
+            "program": "type Sizes =\n  Record<\"xl\", number | string>\n\nconst a: Sizes = { xl: \"XL\" }\nconst b = { xl: \"XL\" } satisfies Sizes\n\na.xl.toLowerCase()\nb.xl.toLowerCase()\n",
             "result": {
               "outcome": "compile-error",
               "code": "TS2339",
