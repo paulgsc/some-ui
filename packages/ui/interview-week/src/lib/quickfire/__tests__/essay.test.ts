@@ -347,6 +347,36 @@ describe("a closed week's essay", () => {
     expect(ready(WEEK, [heard("t1", "mm", "garbled")]).unheard).toEqual(["t1"])
   })
 
+  it("goes by when each reason was said, whatever its time zone, and names the newest it couldn't make out", () => {
+    // Read as text, 17:30Z would be the newest and 10:00-08:00 before it.
+    const takes = [
+      { take: "t3", recordedAt: "2027-01-14T10:00:00-08:00" },
+      { take: "t1", recordedAt: "2027-01-14T09:00:00-08:00" },
+      { take: "t2", recordedAt: "2027-01-14T17:30:00Z" },
+    ]
+    const heardOf = (...garbled: ReadonlyArray<string>): EssayOwed =>
+      ready(
+        [held(TYPESCRIPT, [{ pick: D, picks: [D], takes }]), held(RUST)],
+        takes.map(({ take }) =>
+          garbled.includes(take)
+            ? heard(take, "mm", "garbled")
+            : heard(take, "It waits.")
+        )
+      )
+    const both = heardOf("t2", "t3")
+    expect(both.unheard).toEqual(["t3"])
+    expect(both.sets[1]?.cards[0]?.reason).toMatchObject({
+      take: "t1",
+      later: { take: "t3" },
+    })
+    // One before the take it plays was said over, so it is no news.
+    expect(heardOf("t2").unheard).toEqual([])
+    expect(heardOf("t2").sets[1]?.cards[0]?.reason).toMatchObject({
+      take: "t3",
+      later: null,
+    })
+  })
+
   it("clears up the wrong pick before the other choices", () => {
     const told = shotText(made(ready(WEEK, [SAID]), WORDS), `${FIRST}-answer`)
     expect(told.indexOf("Why not D")).toBeGreaterThan(-1)
@@ -410,7 +440,7 @@ describe("what an essay waits for", () => {
     expect(why([held(RUST, [], { cards: [] })])).toContain("no q1")
     const unlisted = why([{ ...held(RUST), record: null }])
     expect(unlisted).toContain("2027-w02-rust: home's index doesn't list it")
-    expect(unlisted).toContain("still open")
+    expect(unlisted).toContain("may still be open")
     expect(unlisted).toContain("can't read")
     expect(why([{ ...held(RUST), key: TYPESCRIPT.key }])).toContain("its key")
     const other = essayOwed({
@@ -470,6 +500,9 @@ describe("the model's words", () => {
     "You didn't answer two.",
     "You left the second card empty.",
     "One question went unanswered.",
+    "One was left unanswered.",
+    "Of the twelve, one went unanswered.",
+    "Only two are unanswered.",
     "You skipped one.",
     "The second card had no pick.",
     "Two cards were left blank.",
@@ -767,6 +800,26 @@ describe("the essay's length", () => {
       }))
     )
 
+  /** The same, each reason said again before the pick was changed, where home couldn't make it out: the most code says of one. */
+  const saidAgain = (owed: EssayOwed): EssayOwed => ({
+    ...owed,
+    sets: owed.sets.map((one) => ({
+      ...one,
+      cards: one.cards.map((c) =>
+        c.reason.kind === "take"
+          ? {
+              ...c,
+              reason: {
+                ...c.reason,
+                beforePick: true,
+                later: { take: `${c.reason.take}-again`, beforePick: true },
+              },
+            }
+          : c
+      ),
+    })),
+  })
+
   it.each(
     [1, 2, 4, 8, TAUGHT_MOST].flatMap((cards) =>
       [2, 4, 6].map((choices) => [cards, choices] as const)
@@ -774,9 +827,11 @@ describe("the essay's length", () => {
   )(
     "holds words written to the budget: %i cards of %i choices",
     (cards, choices) => {
+      const reasons = spoken(set(cards, choices), 20_000)
       for (const owed of [
         ready([held(set(cards, choices))]),
-        spoken(set(cards, choices), 20_000),
+        reasons,
+        saidAgain(reasons),
       ])
         expect(problemsOf(owed, wordy(owed, owed.wordsPerCard))).toBe("")
     }
@@ -856,6 +911,17 @@ describe("the essay's length", () => {
     expect(rights).toBeGreaterThan(0)
     expect(essay.leftOut.map(wrongOf)).toEqual(
       essay.leftOut.map((_, i) => i >= rights)
+    )
+  })
+
+  it("says a reason was said again though the one before it is left out", () => {
+    const owed = saidAgain(spoken(set(TAUGHT_MOST), 60_000))
+    const essay = essayOf(owed, wordy(owed, owed.wordsPerCard))
+    if (!essay.ok) throw new Error(essay.problems.join("\n"))
+    const out = essay.leftOut[0]?.slice("take-".length)
+    expect(out).toBeDefined()
+    expect(shotText(essay.body, `typescript-${out}-answer`)).toContain(
+      "You said why again, and that recording couldn't be made out."
     )
   })
 
@@ -1015,6 +1081,13 @@ describe("a week with more cards than an essay teaches", () => {
     expect(
       owed.untaught.flatMap((c) => (c.spoken ? [`${c.topic} ${c.card}`] : []))
     ).toEqual(["typescript q2", "typescript q3"])
+    // A take home couldn't make out is listed though its card isn't taught.
+    const garbled = ready(
+      [picks(rust, wrongs), picks(ts, { 0: "wrong", 1: "said" })],
+      [heard("typescript-1", "mm", "garbled")]
+    )
+    expect(garbled.untaught.map(({ card }) => card)).toContain("q2")
+    expect(garbled.unheard).toEqual(["typescript-1"])
   })
 
   it("says home keeps them when the description can name none", () => {

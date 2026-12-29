@@ -140,7 +140,7 @@ export type EssayOwed = {
   readonly sets: ReadonlyArray<SetOwed>
   /** The week's other cards, in order. */
   readonly untaught: ReadonlyArray<Untaught>
-  /** Each card's newest take home couldn't make out, for the routine to say. */
+  /** Each card's newest take home couldn't make out, when none after it was heard, for the routine to say: the untaught cards' too. */
   readonly unheard: ReadonlyArray<string>
   /**
    * How many words each card's fields may take together, on average over the
@@ -266,7 +266,7 @@ function setOwed(
 ): SetOwed | string {
   if (set.id !== setIdOf(week, set.topic)) return `${set.id} isn't ${week}'s`
   if (record === null)
-    return `${set.id}: home's index doesn't list it, so its week is still open, or lists it in a shape this can't read`
+    return `${set.id}: home's index doesn't list it, so its week may still be open, or lists it in a shape this can't read`
   if (record.set !== set.id || key.set !== set.id)
     return `${set.id}: its record is ${record.set}'s and its key ${key.set}'s`
   if (!record.closed)

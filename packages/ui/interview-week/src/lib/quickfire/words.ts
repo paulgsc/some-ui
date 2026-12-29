@@ -75,6 +75,8 @@ const SCORES = new RegExp(
 const REMARKS = new RegExp(
   [
     `\\b(?:cards?|questions?)\\b[^.?!]{0,20}\\bunanswered\\b`,
+    // "One was left unanswered." is a card; "One promise is left unanswered." isn't.
+    `\\b${NUMBER} (?:was|were|is|are|went|stayed)(?: left)? unanswered\\b`,
     `\\byou skipped\\b`,
     `\\byou left [^.?!]{0,40}\\b(?:blank|empty|alone|open)\\b`,
     `\\b(?:cards?|questions?) (?:was|were) left\\b`,
