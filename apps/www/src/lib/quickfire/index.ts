@@ -11,11 +11,12 @@ import { patternDesk, patternPort } from "@/lib/takes-desk"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import { QUICKFIRE_TAKE_MAX_MS, QUICKFIRE_TAKES_MAX } from "./budget"
-import type { Quickfire } from "./runtime"
+import type { Quickfire, QuickfirePorts } from "./runtime"
 import { createQuickfire } from "./runtime"
+import type { QuickfireStore } from "./store"
 import { quickfireStore } from "./store"
 
-const desk = patternDesk({
+export const quickfireDesk = patternDesk({
   key: "some-ui:quickfire.takes",
   screen: "quickfire",
   from: null,
@@ -25,20 +26,35 @@ const desk = patternDesk({
   shape: { takes: ONE_TAKE.takes, play: ONE_TAKE.play, letGo: "none" },
 })
 
-export const sweepQuickfireTakes = desk.sweep
+export const sweepQuickfireTakes = quickfireDesk.sweep
+
+/** A reason as the desk keeps it. */
+export type { Take as QuickfireTake } from "@/lib/takes-desk"
 
 export type QuickfireTakes = ReturnType<typeof patternPort>
 
 let takes: QuickfireTakes | null = null
 
 export function phoneQuickfireTakes(): QuickfireTakes {
-  takes ??= patternPort(desk)
+  takes ??= patternPort(quickfireDesk)
   return takes
 }
 
-export const phoneQuickfire = (): Quickfire =>
+let store: QuickfireStore | null = null
+
+/** This phone's one store: the screen writes to it and the lane sends from it. */
+export function phoneQuickfireStore(): QuickfireStore {
+  store ??= quickfireStore(browserLocalStorage)
+  return store
+}
+
+/** Quickfire on this phone, with what `home` holds (`lib/home-link/quickfire-copy`). */
+export const phoneQuickfire = (
+  home: Pick<QuickfirePorts, "home" | "hear">
+): Quickfire =>
   createQuickfire({
-    store: quickfireStore(browserLocalStorage),
+    ...home,
+    store: phoneQuickfireStore(),
     write: copyText,
     now: () => Date.now(),
   })

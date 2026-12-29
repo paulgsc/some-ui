@@ -233,6 +233,24 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     clash: null,
     unread: null,
   },
+  quickfire: {
+    markLabel: "Where your Quickfire picks are kept",
+    title: "Quickfire and home",
+    rows: [
+      {
+        kind: "quickfirePicks",
+        label: "Your picks",
+      },
+    ],
+    waits: waits("pick"),
+    phoneOnly: `Your Quickfire picks are only on this phone. ${PAIR}`,
+    partly:
+      "Some of your Quickfire picks are on home. New ones stay on this phone until it is paired again.",
+    footnote:
+      "Each pick you make goes to home, which keeps every one, a changed one beside the one before. It leaves this phone once home has it. What you say about a pick goes with your voice notes.",
+    clash: null,
+    unread: null,
+  },
 }
 
 /** The words every lane's sheet shares. */
@@ -271,6 +289,7 @@ export const REFUSED = {
     "rust-round": "A Rust Rounds answer",
     interview: "An interview answer",
     hunch: "A hunch",
+    quickfire: "A Quickfire reason",
     day: "Your day, said for Clock",
   },
   /** A refusal an earlier build kept, without the note it was. */
@@ -414,6 +433,7 @@ export const KEPT_ON_HOME = {
     "rust-rounds": "Rust Rounds",
     "app-events": "How the app was used",
     clock: "Clock",
+    quickfire: "Quickfire",
   } satisfies Record<LaneId, string>,
   neverTitle: "What doesn't go to home",
   never: [
@@ -435,6 +455,7 @@ export const KEPT_ON_HOME = {
     "rust-rounds": "Rust Rounds",
     "app-events": "Settings",
     clock: "Clock",
+    quickfire: "Practice",
   } satisfies Record<LaneId, string>,
 } as const
 

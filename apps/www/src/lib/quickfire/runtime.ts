@@ -19,9 +19,21 @@ import type { QuickfirePick, QuickfireSet } from "@some-ui/interview-week"
 import { copyForChat, reasonRef } from "@some-ui/interview-week"
 
 import type { QuickfireStore } from "./store"
+import { pickId } from "./store"
+
+/** What home says was picked, by any phone, as this one last heard it. */
+export type PicksAtHome = {
+  readonly held: () => ReadonlyArray<QuickfirePick>
+  readonly subscribe: (listener: () => void) => () => void
+  /** Asks home now and as the app comes back to the front, until the returned stop. */
+  readonly watch: () => () => void
+}
 
 export type QuickfirePorts = {
   readonly store: QuickfireStore
+  readonly home: PicksAtHome
+  /** Home's words for a take, by its id; null while it has none to give. Never rejects. */
+  readonly hear: (take: string) => Promise<string | null>
   /** Puts text on the clipboard; rejects when it is refused. */
   readonly write: (text: string) => Promise<void>
   /** Milliseconds since the epoch. */
@@ -36,6 +48,8 @@ export type QuickfireSnapshot = {
   readonly copy: CopyState<string | null>
   /** The last pick couldn't be kept on this phone. */
   readonly notKept: boolean
+  /** What home heard in the reasons asked about, by take. */
+  readonly heard: ReadonlyMap<string, string>
 }
 
 export type Quickfire = {
@@ -44,23 +58,26 @@ export type Quickfire = {
   readonly pick: (set: string, card: string, choice: string) => void
   /**
    * Copies the card as picked, with `reason` only when it was said for the
-   * pick that stands. The screen has no words to give until home's hearing
-   * reaches the phone (#4471).
+   * pick that stands and home has heard it.
    */
-  readonly copy: (set: string, card: string, reason?: SaidReason) => void
+  readonly copy: (set: string, card: string, reason?: Reason) => void
   /** Lets go of the last copy: read, or its card left. One under way lands as stale. */
   readonly closeCopy: () => void
   /** Closes the word that a pick wasn't kept; the next one lost says it again. */
   readonly closeNotKept: () => void
   /** Reads again what this phone holds and which weeks run: a set that came, a week that ended. */
   readonly refresh: () => void
+  /** Follows what this phone and home hold, until the returned stop. */
+  readonly watch: () => () => void
+  /** Asks home what it heard in `take`, unless it is known or being asked. */
+  readonly hear: (take: string) => void
 }
 
 /**
  * The sets whose week holds `at`. A drill on recorded decisions isn't offered
  * here: how it is picked and told is IW13's (#3181).
  */
-const openSets = (
+export const openSets = (
   sets: ReadonlyArray<QuickfireSet>,
   at: number
 ): ReadonlyArray<QuickfireSet> =>
@@ -91,9 +108,9 @@ export const pickedAt = (
     card
   )
 
-/** A reason said for a card, once its words are heard. */
-type SaidReason = {
-  readonly words: string
+/** A reason said for a card. */
+type Reason = {
+  readonly take: string
   /** When it was recorded, as an ISO time. */
   readonly at: string
 }
@@ -111,20 +128,33 @@ const isForPick = (
   return last !== undefined && Date.parse(last.at) <= Date.parse(at)
 }
 
+/** Every pick known, this phone's and home's, each once, in the order made. */
+function allPicks(
+  own: ReadonlyArray<QuickfirePick>,
+  home: ReadonlyArray<QuickfirePick>
+): ReadonlyArray<QuickfirePick> {
+  const picks = new Map([...home, ...own].map((pick) => [pickId(pick), pick]))
+  return [...picks.values()].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+}
+
 export function createQuickfire({
   store,
+  home,
+  hear,
   write,
   now,
 }: QuickfirePorts): Quickfire {
   const listeners = createListeners()
   const held = (): Pick<QuickfireSnapshot, "sets" | "picks"> => ({
     sets: openSets(store.sets(), now()),
-    picks: store.picks(),
+    picks: allPicks(store.picks(), home.held()),
   })
+  const asking = new Set<string>()
   let snapshot: QuickfireSnapshot = {
     ...held(),
     copy: { kind: "idle", seq: 0, what: null },
     notKept: false,
+    heard: new Map(),
   }
   const set = (next: Partial<QuickfireSnapshot>): void => {
     snapshot = { ...snapshot, ...next }
@@ -163,10 +193,17 @@ export function createQuickfire({
         if (snapshot.notKept) set({ notKept: false })
         return
       }
-      const at = new Date(now()).toISOString()
+      // After every pick known on the card, so this one stands though another
+      // phone's clock runs ahead of this one's.
+      const last = held()
+        .picks.filter((each) => each.set === id && each.card === card)
+        .at(-1)
+      const at = new Date(
+        Math.max(now(), last === undefined ? 0 : Date.parse(last.at) + 1)
+      ).toISOString()
       const kept = store.pick({ set: id, card, choice, at })
       set({
-        picks: store.picks(),
+        picks: held().picks,
         notKept: !kept,
         // What was copied names the pick before.
         ...(kept && snapshot.copy.what === reasonRef(id, card)
@@ -189,7 +226,7 @@ export function createQuickfire({
           said:
             reason !== undefined &&
             isForPick(snapshot.picks, id, card, reason.at)
-              ? reason.words
+              ? (snapshot.heard.get(reason.take) ?? null)
               : null,
         }),
         settle
@@ -201,6 +238,26 @@ export function createQuickfire({
       const next = held()
       // With no set left to pick in, there is nothing to pick again.
       set({ ...next, notKept: snapshot.notKept && next.sets.length > 0 })
+    },
+    watch: (): (() => void) => {
+      const moved = (): void => set(held())
+      const stops = [
+        store.subscribe(moved),
+        home.subscribe(moved),
+        home.watch(),
+      ]
+      return (): void => {
+        for (const stop of stops) stop()
+      }
+    },
+    hear: (take): void => {
+      if (snapshot.heard.has(take) || asking.has(take)) return
+      asking.add(take)
+      void hear(take).then((words) => {
+        asking.delete(take)
+        if (words !== null)
+          set({ heard: new Map([...snapshot.heard, [take, words]]) })
+      })
     },
   }
 }

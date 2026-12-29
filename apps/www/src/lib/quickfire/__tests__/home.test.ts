@@ -1,0 +1,303 @@
+/**
+ * Quickfire with a home (QF2, #4471): this week's sets come to a phone, and
+ * its picks leave it once home holds them and only then. The family: how home
+ * answers each ask (as asked, unchanged, refused, a set it lacks, busy, no
+ * longer knowing the phone, nothing), a pairing that ended under the run, and
+ * two phones that pick on the same card in either order.
+ */
+import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
+import { inMemoryStorage } from "@some-ui/core-utils"
+import type { QuickfirePick } from "@some-ui/interview-week"
+import { describe, expect, it } from "vitest"
+import { z } from "zod"
+
+import type { Pairing } from "@/lib/home-link/model"
+import { quickfireCopy } from "@/lib/home-link/quickfire-copy"
+import { exchangeSets, pickPath, sendPicks } from "@/lib/quickfire/home"
+import type { Quickfire } from "@/lib/quickfire/runtime"
+import { createQuickfire, pickedOf } from "@/lib/quickfire/runtime"
+import type { QuickfireStore } from "@/lib/quickfire/store"
+import { pickId, quickfireStore } from "@/lib/quickfire/store"
+
+import { NOW, REACT, TYPESCRIPT } from "./fixture"
+
+const SET = TYPESCRIPT.id
+const P1: Pairing = { kind: "paired", id: "p1" }
+
+const ChoiceSchema = z.strictObject({ choice: z.string() })
+
+type Home = {
+  sets: Array<unknown>
+  picks: Array<QuickfirePick>
+  /** What it answers a pick in place of keeping it: a status, or nothing at all. */
+  odd: number | "away" | null
+  asked: Array<string>
+  send: HomeCall
+}
+
+function homeWith(...sets: ReadonlyArray<unknown>): Home {
+  const json = (status: number, body: unknown = {}): HomeAnswer => ({
+    status,
+    body: JSON.stringify(body),
+  })
+  const idOf = (set: unknown): string =>
+    typeof set === "object" && set !== null && "id" in set ? String(set.id) : ""
+  const home: Home = {
+    sets: [...sets],
+    picks: [],
+    odd: null,
+    asked: [],
+    send: (method, path, body): Promise<HomeAnswer> => {
+      home.asked.push(`${method} ${path}`)
+      const parts = path.split("/").map(decodeURIComponent)
+      const id = parts.at(2)
+      const what = parts.at(3)
+      const card = parts.at(4)
+      const at = parts.at(5)
+      if (id === undefined) {
+        return Promise.resolve(
+          json(200, { sets: home.sets.map((set) => ({ id: idOf(set) })) })
+        )
+      }
+      const set = home.sets.find((each) => idOf(each) === id)
+      if (method === "GET" && what === undefined) {
+        return Promise.resolve(set ? json(200, { id, set }) : json(404))
+      }
+      if (method === "GET") {
+        const cards = ["q1", "q2"].map((each) => ({
+          card: each,
+          picks: home.picks.filter((p) => p.set === id && p.card === each),
+        }))
+        return Promise.resolve(json(200, { set: id, cards }))
+      }
+      if (home.odd === "away") return Promise.reject(new Error("no answer"))
+      if (home.odd !== null) return Promise.resolve(json(home.odd))
+      if (!set || !card || !at) return Promise.resolve(json(404))
+      const { choice } = ChoiceSchema.parse(
+        JSON.parse(typeof body === "string" ? body : "")
+      )
+      const same = home.picks.find(
+        (p) => p.set === id && p.card === card && p.at === at
+      )
+      if (same) return Promise.resolve(json(same.choice === choice ? 200 : 409))
+      home.picks.push({ set: id, card, choice, at })
+      return Promise.resolve(json(201))
+    },
+  }
+  return home
+}
+
+type Phone = {
+  store: QuickfireStore
+  quickfire: Quickfire
+  refused: Set<string>
+  pair: (pairing: Pairing) => void
+  clock: (at: number) => void
+  run: () => Promise<unknown>
+  read: () => Promise<void>
+  picked: () => string | null
+}
+
+function phoneOn(home: Home, stands = (): boolean => true): Phone {
+  const storage = inMemoryStorage()
+  const store = quickfireStore(storage)
+  const refused = new Set<string>()
+  const watching = new Set<() => void>()
+  let pairing: Pairing = P1
+  let now = NOW
+  const copy = quickfireCopy({
+    key: "copy",
+    storage: () => storage,
+    inFront: () => true,
+    pairing: () => pairing,
+    watchPairing: (listener) => {
+      watching.add(listener)
+      return (): void => void watching.delete(listener)
+    },
+    sets: () => store.sets().map(({ id }) => id),
+    ask: async (id) => ({
+      kind: "answered",
+      answer: await home.send("GET", `/quickfire-sets/${id}/record`),
+    }),
+  })
+  const quickfire = createQuickfire({
+    store,
+    home: copy,
+    hear: () => Promise.resolve(null),
+    write: () => Promise.resolve(),
+    now: () => now,
+  })
+  return {
+    store,
+    quickfire,
+    refused,
+    pair: (next): void => {
+      pairing = next
+      for (const listener of watching) listener()
+    },
+    clock: (at): void => {
+      now = at
+    },
+    run: async (): Promise<unknown> => {
+      await exchangeSets(store, home.send, now)
+      quickfire.refresh()
+      const ended = await sendPicks(
+        {
+          store,
+          stands,
+          refused,
+          holds: copy.adopt,
+          refuse: (pick) => refused.add(pickId(pick)),
+        },
+        home.send
+      )
+      quickfire.refresh()
+      return ended
+    },
+    read: async (): Promise<void> => {
+      await copy.refresh()
+      quickfire.refresh()
+    },
+    picked: () => pickedOf(quickfire.getSnapshot().picks, SET, "q1"),
+  }
+}
+
+describe("this week's sets", () => {
+  it("come from home once each, and no other week's", async () => {
+    const past = { ...REACT, id: "2027-w01-react" }
+    const home = homeWith(TYPESCRIPT, REACT, past)
+    const phone = phoneOn(home)
+    await phone.run()
+    await phone.run()
+    expect(phone.store.sets()).toEqual([TYPESCRIPT, REACT])
+    expect(home.asked.filter((ask) => ask.endsWith(SET))).toHaveLength(1)
+    expect(home.asked.some((ask) => ask.includes(past.id))).toBe(false)
+  })
+
+  it("are refused when one says which choice is right, and asked for no more", async () => {
+    const home = homeWith({ ...REACT, id: "2027-w02-rust", right: "A" })
+    const phone = phoneOn(home)
+    await phone.run()
+    await phone.run()
+    expect(phone.store.sets()).toEqual([])
+    expect(home.asked.filter((ask) => ask.endsWith("rust"))).toHaveLength(1)
+  })
+
+  it("are the newest ten, the oldest leaving first", () => {
+    const store = quickfireStore(inMemoryStorage())
+    for (const [week, monday] of ["04", "11", "18", "25"].entries()) {
+      for (const topic of ["react", "rust", "typescript"] as const) {
+        const due = new Date(Date.UTC(2027, 0, Number(monday) + 6))
+        const set = {
+          ...REACT,
+          id: `2027-w0${week + 1}-${topic}`,
+          topic,
+          opens: `2027-01-${monday}T00:00:00-08:00`,
+          due: `${due.toISOString().slice(0, 10)}T23:59:00-08:00`,
+          cards: REACT.cards.map((card) => ({ ...card, subject: topic })),
+        }
+        expect(store.hold(set)).toBe(true)
+      }
+    }
+    const ids = store.sets().map(({ id }) => id)
+    expect(ids).toHaveLength(10)
+    expect(ids[0]).toBe("2027-w01-typescript")
+  })
+})
+
+describe("a pick", () => {
+  it("leaves this phone once home holds it, and still shows", async () => {
+    const home = homeWith(TYPESCRIPT)
+    const phone = phoneOn(home)
+    await phone.run()
+    phone.quickfire.pick(SET, "q1", "B")
+    expect(phone.store.picks()).toHaveLength(1)
+    await phone.run()
+    expect(phone.store.picks()).toEqual([])
+    expect(home.picks).toMatchObject([{ card: "q1", choice: "B" }])
+    expect(phone.picked()).toBe("B")
+  })
+
+  it("leaves when home had it already", async () => {
+    const home = homeWith(TYPESCRIPT)
+    const phone = phoneOn(home)
+    await phone.run()
+    phone.quickfire.pick(SET, "q1", "B")
+    home.picks.push(...phone.store.picks())
+    await phone.run()
+    expect(phone.store.picks()).toEqual([])
+    expect(home.picks).toHaveLength(1)
+  })
+
+  it.each([404, 409, 422, 500, 503, 401, "away"] as const)(
+    "stays on this phone when home answers %s",
+    async (odd) => {
+      const home = homeWith(TYPESCRIPT)
+      const phone = phoneOn(home)
+      await phone.run()
+      phone.quickfire.pick(SET, "q1", "B")
+      home.odd = odd
+      await phone.run().catch(() => undefined)
+      expect(phone.store.picks()).toHaveLength(1)
+      expect(phone.picked()).toBe("B")
+      const isRefused = odd === 409 || odd === 422
+      expect(phone.refused.size).toBe(isRefused ? 1 : 0)
+      // Offered again, but for one home said it won't take.
+      home.odd = null
+      await phone.run()
+      expect(phone.store.picks()).toHaveLength(isRefused ? 1 : 0)
+    }
+  )
+
+  it("stays when the pairing ended under the run (LOA1)", async () => {
+    const home = homeWith(TYPESCRIPT)
+    const phone = phoneOn(home, () => false)
+    await phone.run()
+    phone.quickfire.pick(SET, "q1", "B")
+    await phone.run()
+    expect(phone.store.picks()).toHaveLength(1)
+  })
+
+  it("is named by its card and instant, each one part of the address", () => {
+    const at = "2027-01-13T10:00:00.000-08:00"
+    expect(pickPath({ set: SET, card: "q1", choice: "B", at })).toBe(
+      "/quickfire-sets/2027-w02-typescript/picks/q1/2027-01-13T10%3A00%3A00.000-08%3A00"
+    )
+  })
+})
+
+describe("two phones on one home", () => {
+  it.each(["behind", "level", "ahead"] as const)(
+    "show the pick made last, though the second's clock runs %s",
+    async (clock) => {
+      const home = homeWith(TYPESCRIPT)
+      const [one, two] = [phoneOn(home), phoneOn(home)]
+      two.clock(NOW + { behind: -60_000, level: 0, ahead: 60_000 }[clock])
+      await one.run()
+      await two.run()
+      one.quickfire.pick(SET, "q1", "A")
+      await one.run()
+      await two.read()
+      expect(two.picked()).toBe("A")
+      two.quickfire.pick(SET, "q1", "C")
+      expect(two.picked()).toBe("C")
+      await two.run()
+      await one.read()
+      expect(one.picked()).toBe("C")
+      expect(home.picks.map(({ choice }) => choice)).toEqual(["A", "C"])
+    }
+  )
+
+  it("show none of the last home's picks once paired with another", async () => {
+    const home = homeWith(TYPESCRIPT)
+    const phone = phoneOn(home)
+    await phone.run()
+    await phone.read()
+    phone.quickfire.pick(SET, "q1", "A")
+    await phone.run()
+    expect(phone.picked()).toBe("A")
+    phone.pair({ kind: "paired", id: "p2" })
+    phone.quickfire.refresh()
+    expect(phone.picked()).toBeNull()
+  })
+})

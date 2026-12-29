@@ -45,6 +45,7 @@ const OF_WORDS = {
   soundbite: "A soundbite take",
   jobs: "A Jobs take",
   hunch: "A take for the shop",
+  quickfire: "A take on a Quickfire card",
   day: "A take of your day, for Clock",
 } as const satisfies Record<Exclude<TakeOf, "studio">, string>
 

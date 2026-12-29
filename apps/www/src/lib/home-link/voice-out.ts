@@ -73,6 +73,7 @@ import type { JobEvent, JobsState } from "@/lib/jobs/model"
 import type { LeetypeTake } from "@/lib/leetype-takes"
 import type { LensTake } from "@/lib/lens-takes"
 import type { LibraryTake } from "@/lib/library-takes"
+import type { QuickfireTake } from "@/lib/quickfire"
 import type { RustRoundTake } from "@/lib/rust-rounds"
 import type { KeptSceneNote } from "@/lib/scene-voice"
 import type { Reflection } from "@/lib/session-reflection/policy"
@@ -221,6 +222,10 @@ const deskNote =
 
 /** A hunch spoken in the shop, as home is told it: its ref is the hunch's name. */
 export const hunchNote: (take: HunchTake) => VoiceOut = deskNote("hunch")
+
+/** Why a Quickfire pick was made, as home is told it: its ref is the card's. */
+export const quickfireNote: (take: QuickfireTake) => VoiceOut =
+  deskNote("quickfire")
 
 /** A day said for Clock, as home is told it: its ref is the ISO date it is about. */
 export const dayNote: (take: DayTake) => VoiceOut = deskNote("day")

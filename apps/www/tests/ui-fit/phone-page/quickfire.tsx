@@ -8,7 +8,12 @@ import { inMemoryStorage } from "@some-ui/core-utils"
 import { microphoneOwner } from "@some-ui/voice-capture"
 import { simulatedMicrophone } from "@some-ui/voice-capture/testing"
 
-import { NOW, REACT, TYPESCRIPT } from "@/lib/quickfire/__tests__/fixture"
+import {
+  NO_HOME,
+  NOW,
+  REACT,
+  TYPESCRIPT,
+} from "@/lib/quickfire/__tests__/fixture"
 import { createQuickfire } from "@/lib/quickfire/runtime"
 import { quickfireStore } from "@/lib/quickfire/store"
 import { patternPort } from "@/lib/takes-desk"
@@ -28,6 +33,7 @@ const Quickfire = (): JSX.Element => {
     return {
       // A clipboard that refuses, so the copy's text is on the screen.
       quickfire: createQuickfire({
+        ...NO_HOME,
         store,
         write: () => Promise.reject(new Error("refused")),
         now: () => NOW,

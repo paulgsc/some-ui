@@ -1,15 +1,27 @@
 /**
  * What Quickfire keeps on this phone (QF2, paulgsc/some-ui#4471): the sets
- * home gave it, each the copy first read under its id, and every pick made,
- * which only grows. Both are read entry by entry, so one this build can't read
- * hides no other (KR1). The sets are home's content, a cache to be capped once
- * something fetches them (#4472). Neither holds a right answer: a set has none
- * (`@some-ui/interview-week`'s `readSet` refuses one that does).
+ * home gave it, a cache of the newest (`quickfireSets`, C2415), and the picks
+ * home hasn't answered that it holds, which leave once it has
+ * (`lib/home-link/quickfire`). Both are read entry by entry, so one this
+ * build can't read hides no other (KR1). Neither holds a right answer: a set
+ * has none (`@some-ui/interview-week`'s `readSet` refuses one that does).
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
-import { onJson, openKept, salvageList, writeKept } from "@some-ui/core-utils"
+import {
+  contentRoomFor,
+  createListeners,
+  onJson,
+  openKept,
+  salvageList,
+  writeKept,
+} from "@some-ui/core-utils"
 import type { QuickfirePick, QuickfireSet } from "@some-ui/interview-week"
-import { QuickfirePickSchema, readSet } from "@some-ui/interview-week"
+import {
+  QuickfirePickSchema,
+  readSet,
+  reasonRef,
+} from "@some-ui/interview-week"
+
 const SETS_KEY = "some-ui:quickfire.sets"
 const PICKS_KEY = "some-ui:quickfire.picks"
 
@@ -23,32 +35,72 @@ const readPicks = onJson(
   )
 )
 
+/** A pick's name: its card and when it was made, one pick to an instant (home's rule). */
+export const pickId = ({
+  set,
+  card,
+  at,
+}: Pick<QuickfirePick, "set" | "card" | "at">): string =>
+  `${reasonRef(set, card)}@${at}`
+
 export type QuickfireStore = {
   readonly sets: () => ReadonlyArray<QuickfireSet>
-  /** Keeps `set` beside the others, unless its id is held; false when not kept. */
+  /** Keeps `set` beside the others, the oldest leaving past the cap, unless its id is held; false when not kept. */
   readonly hold: (set: QuickfireSet) => boolean
+  /** The picks home hasn't answered that it holds. */
   readonly picks: () => ReadonlyArray<QuickfirePick>
   /** Adds `pick` after the others; false when not kept. */
   readonly pick: (pick: QuickfirePick) => boolean
+  /** Lets go of the pick named `id` (`pickId`), which home holds. */
+  readonly letGo: (id: string) => void
+  /** Called after each change here. */
+  readonly subscribe: (listener: () => void) => () => void
+  /** Moves with each pick made: what the lane sends. */
+  readonly revision: () => number
 }
 
 export function quickfireStore(storage: KeyedStorage | null): QuickfireStore {
+  const listeners = createListeners()
+  let made = 0
   const sets = (): ReadonlyArray<QuickfireSet> =>
     openKept(storage, SETS_KEY, readSets, []).value
   const picks = (): ReadonlyArray<QuickfirePick> =>
     openKept(storage, PICKS_KEY, readPicks, []).value
+  const told = (kept: boolean): boolean => {
+    if (kept) listeners.notify()
+    return kept
+  }
   return {
     sets,
     hold: (set): boolean => {
       const held = sets()
-      return (
-        held.some(({ id }) => id === set.id) ||
-        (readSet(set).ok &&
-          writeKept(storage, SETS_KEY, [...held, set], readSets))
+      if (held.some(({ id }) => id === set.id)) return true
+      if (!readSet(set).ok) return false
+      const leaving = new Set(
+        contentRoomFor(
+          "quickfireSets",
+          held,
+          1,
+          () => true,
+          ({ opens }) => Date.parse(opens)
+        )
       )
+      const kept = held.filter((each) => !leaving.has(each))
+      return told(writeKept(storage, SETS_KEY, [...kept, set], readSets))
     },
     picks,
-    pick: (pick) =>
-      writeKept(storage, PICKS_KEY, [...picks(), pick], readPicks),
+    pick: (pick): boolean => {
+      const kept = writeKept(storage, PICKS_KEY, [...picks(), pick], readPicks)
+      if (kept) made += 1
+      return told(kept)
+    },
+    letGo: (id): void => {
+      const held = picks()
+      const left = held.filter((pick) => pickId(pick) !== id)
+      if (left.length < held.length)
+        told(writeKept(storage, PICKS_KEY, left, readPicks))
+    },
+    subscribe: listeners.add,
+    revision: () => made,
   }
 }

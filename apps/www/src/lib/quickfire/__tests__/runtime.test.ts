@@ -5,7 +5,7 @@ import type { Quickfire } from "@/lib/quickfire/runtime"
 import { createQuickfire, pickedAt, pickedOf } from "@/lib/quickfire/runtime"
 import type { QuickfireStore } from "@/lib/quickfire/store"
 import { quickfireStore } from "@/lib/quickfire/store"
-import { NOW, REACT, TYPESCRIPT } from "./fixture"
+import { NO_HOME, NOW, REACT, TYPESCRIPT } from "./fixture"
 
 const SET = TYPESCRIPT.id
 
@@ -19,7 +19,10 @@ function onAPhone({
   const store = quickfireStore(inMemoryStorage())
   store.hold(TYPESCRIPT)
   store.hold(REACT)
-  return { store, quickfire: createQuickfire({ store, write, now: () => now }) }
+  return {
+    store,
+    quickfire: createQuickfire({ ...NO_HOME, store, write, now: () => now }),
+  }
 }
 
 describe("Quickfire's picks", () => {
@@ -45,6 +48,7 @@ describe("Quickfire's picks", () => {
   it("says so when this phone can't keep one", () => {
     const store = quickfireStore(null)
     const quickfire = createQuickfire({
+      ...NO_HOME,
       store: { ...store, sets: () => [TYPESCRIPT], pick: () => false },
       write: () => Promise.resolve(),
       now: () => NOW,
@@ -61,6 +65,7 @@ describe("Quickfire's week", () => {
     const store = quickfireStore(inMemoryStorage())
     store.hold(TYPESCRIPT)
     const quickfire = createQuickfire({
+      ...NO_HOME,
       store,
       write: () => Promise.resolve(),
       now: () => now,
@@ -75,6 +80,7 @@ describe("Quickfire's week", () => {
   it("no longer asks to pick again once no set is left to pick in", () => {
     let now = NOW
     const quickfire = createQuickfire({
+      ...NO_HOME,
       store: {
         ...quickfireStore(null),
         sets: () => [TYPESCRIPT],
@@ -146,6 +152,8 @@ describe("Quickfire's copy", () => {
     const store = quickfireStore(inMemoryStorage())
     store.hold(TYPESCRIPT)
     const quickfire = createQuickfire({
+      ...NO_HOME,
+      hear: () => Promise.resolve("It checks and keeps."),
       store,
       write: (text) => {
         copied.push(text)
@@ -155,7 +163,13 @@ describe("Quickfire's copy", () => {
     })
     quickfire.pick(SET, "q2", "A")
     const at = new Date(NOW + 1000).toISOString()
-    const reason = { words: "It checks and keeps.", at }
+    const words = "It checks and keeps."
+    const reason = { take: "t1", at }
+    // Not heard yet: the copy goes without it.
+    quickfire.copy(SET, "q2", reason)
+    quickfire.hear("t1")
+    await Promise.resolve()
+    await Promise.resolve()
     quickfire.copy(SET, "q2", reason)
     now = NOW + 2000
     quickfire.pick(SET, "q2", "B")
@@ -164,7 +178,8 @@ describe("Quickfire's copy", () => {
     quickfire.pick(SET, "q2", "A")
     quickfire.copy(SET, "q2", reason)
     await Promise.resolve()
-    expect(copied.map((text) => text.includes(reason.words))).toEqual([
+    expect(copied.map((text) => text.includes(words))).toEqual([
+      false,
       true,
       false,
       false,

@@ -6072,21 +6072,28 @@
     {
       "store": "phone:quickfire-picks",
       "class": "record",
-      "growth": "Per pick on a Quickfire card (#4471): its set, card, letter and moment, about 100 B; append-only, a changed pick added beside the one before; no cap, and none sent home yet (#4472) (`some-ui:quickfire.picks`).",
+      "growth": "Per pick on a Quickfire card (#4471): its set, card, letter and moment, about 100 B; a changed pick is added beside the one before. Only what home hasn't answered that it holds: each leaves on that answer (lib/quickfire/home, LOA1), into phone:quickfire-home-picks; one home refuses, or with no home, stays (`some-ui:quickfire.picks`).",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:quickfire-home-picks",
+      "class": "cache",
+      "growth": "bounded: the picks home holds on the Quickfire sets open now, this phone's and another's (#4471; lib/home-link/quickfire-copy over lib/home-link/home-copy, localStorage some-ui:quickfire.home-picks), read from GET /quickfire-sets/:id/record; at most 32 KiB of JSON (`COPIES.quickfirePicks`), about 200 picks.",
+      "horizon": "past 32 KiB the oldest go from the copy; gone whole when anything else the phone keeps has no other room, and read again at the next open; home keeps every one",
       "family": "what-is-kept"
     },
     {
       "store": "phone:quickfire-sets",
       "class": "cache",
-      "growth": "Per set of Quickfire cards home gave this phone (#4471): at most 12 cards, a few KB; nothing fetches one yet, so none is held (`some-ui:quickfire.sets`).",
-      "horizon": "none yet: its cap comes with what fetches it (#4472), before any set reaches a phone",
+      "growth": "bounded: the sets of Quickfire cards home gave this phone (#4471), the newest 10 (`CONTENT_CACHES.quickfireSets`) of at most 12 cards, a few KB each (`some-ui:quickfire.sets`).",
+      "horizon": "past 10 the oldest set leaves; home holds every one",
       "family": "what-is-kept"
     },
     {
       "store": "phone:quickfire-takes",
       "class": "record",
-      "growth": "bounded: QUICKFIRE_TAKES_MAX = 60 spoken reasons, each <= 60 s: 60 x 60 x 4,000 = 14,400,000 B of audio; none goes home yet (#4472), so past 60 a new one is refused (`some-ui:quickfire.takes`, `some-ui.quickfire-takes`).",
-      "horizon": "none until home takes them (#4472), and no set reaches a phone before then, so none is said; a take whose audio never landed is swept",
+      "growth": "bounded: QUICKFIRE_TAKES_MAX = 60 spoken reasons, each <= 60 s: 60 x 60 x 4,000 = 14,400,000 B of audio; each goes home by the voice lane, and past 60 that home hasn't taken a new one is refused (`some-ui:quickfire.takes`, `some-ui.quickfire-takes`).",
+      "horizon": "a take's audio leaves once home holds it (LG1); one whose audio never landed is swept",
       "family": "what-is-kept"
     },
     {

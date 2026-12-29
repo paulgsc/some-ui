@@ -45,23 +45,40 @@ export type QuickfireProps = {
   readonly onOpen: (set: string | null) => void
 }
 
+type TakeItemView = ReturnType<typeof takeItemView>
+
+/** What a card's reason looks like now, and the take that stands on it. */
+function useReason(takes: QuickfireTakes, line: string): TakeItemView {
+  const taken = useTakePattern(takes.pattern)
+  const kept = useSyncExternalStore(takes.subscribe, takes.getSnapshot)
+  return takeItemView(taken, kept.takes, line, takes.pattern.options)
+}
+
+/** Asks home what it heard in `take`, again each minute while it has yet to. */
+function useHearing(quickfire: Quickfire, take: string | undefined): void {
+  const minute = useMinuteClock().getTime()
+  useEffect(() => {
+    if (take !== undefined) quickfire.hear(take)
+  }, [quickfire, take, minute])
+}
+
 /** The spoken reason of the card on screen, on the take pattern. */
 const Reason = ({
   line,
   takes,
+  view,
   pickAt,
 }: {
   line: string
   takes: QuickfireTakes
+  view: TakeItemView
   /** The letter picked at an ISO time; null for none. */
   pickAt: (at: string) => string | null
 }): JSX.Element => {
   const { pattern } = takes
-  const taken = useTakePattern(pattern)
   const kept = useSyncExternalStore(takes.subscribe, takes.getSnapshot)
   // The card left, or the page: a take under way stops and is kept.
   useEffect(() => (): void => pattern.leave(), [pattern, line])
-  const view = takeItemView(taken, kept.takes, line, pattern.options)
   const said = view.current.at(0)
   const saidFor = said === undefined ? null : pickAt(said.take.recordedAt)
   return (
@@ -126,6 +143,9 @@ const Card = ({
 } & Pick<QuickfireProps, "quickfire" | "takes">): JSX.Element => {
   const line = reasonRef(set, card.id)
   const picked = pickedOf(snapshot.picks, set, card.id)
+  const view = useReason(takes, line)
+  const said = view.current.at(0)?.take
+  useHearing(quickfire, said?.id)
   // The card left, by any way out: what was said of its copy goes with it.
   useEffect(() => quickfire.closeCopy, [quickfire, line])
   return (
@@ -165,12 +185,21 @@ const Card = ({
           <Reason
             line={line}
             takes={takes}
+            view={view}
             pickAt={(at) => pickedAt(snapshot.picks, set, card.id, at)}
           />
           <CopyForChat
             line={line}
             copy={snapshot.copy}
-            onCopy={() => quickfire.copy(set, card.id)}
+            onCopy={() =>
+              quickfire.copy(
+                set,
+                card.id,
+                said === undefined
+                  ? undefined
+                  : { take: said.id, at: said.recordedAt }
+              )
+            }
             onClose={quickfire.closeCopy}
           />
         </>
@@ -249,6 +278,7 @@ export const QuickfireScreen = ({
   // A week ends, or a set comes, while the page stays open.
   const minute = useMinuteClock().getTime()
   useEffect(() => quickfire.refresh(), [quickfire, minute])
+  useEffect(() => quickfire.watch(), [quickfire])
   const set = snapshot.sets.find(({ id }) => id === open)
   // Its week ended, or this phone never held it: the list, address and all.
   const isGone = open !== null && set === undefined
