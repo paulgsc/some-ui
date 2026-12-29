@@ -1,0 +1,37 @@
+{
+  "name": "@some-ui/care-coordination",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Isolated synthetic-data Case C care coordination take-home",
+  "scripts": {
+    "dev": "node --import tsx src/server/local.ts",
+    "build": "vite build && node --import tsx scripts/build-worker.ts",
+    "lint": "pnpm lint:js && pnpm typecheck",
+    "lint:js": "oxlint --type-aware",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "knip": "knip --directory .",
+    "clean": "rm -rf dist .turbo node_modules",
+    "clean:build": "rm -rf dist",
+    "test:browser": "node --import tsx tests/browser-smoke.ts"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@some-ui/eslint-kit": "workspace:*",
+    "@some-ui/tsconfig": "workspace:*",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.0.4",
+    "@types/react-dom": "^19.0.2",
+    "@vitejs/plugin-react": "^6.3.1",
+    "esbuild": "0.28.2",
+    "tsx": "^4.19.2",
+    "typescript": "catalog:",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}
