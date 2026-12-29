@@ -12,6 +12,7 @@ import { readStudioClips } from "./read"
 export const studioClipsQuery = queryOptions({
   queryKey: ["studio", "clips"],
   queryFn: readStudioClips,
+  networkMode: "online",
   staleTime: 60_000,
   retry: false,
 })

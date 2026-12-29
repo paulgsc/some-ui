@@ -38,6 +38,7 @@ export function rendersAgainIn(state: {
 export const rendersQuery = queryOptions({
   queryKey: ["home", "renders"],
   queryFn: readRenders,
+  networkMode: "online",
   staleTime: 15_000,
   retry: false,
   refetchInterval: (query): number | false => rendersAgainIn(query.state),

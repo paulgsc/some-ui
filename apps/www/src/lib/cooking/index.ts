@@ -13,6 +13,7 @@ import { readCooking } from "./read"
 export const cookingQuery = queryOptions({
   queryKey: ["cooking"],
   queryFn: readCooking,
+  networkMode: "online",
   staleTime: 60_000,
   retry: false,
   refetchOnWindowFocus: false,
