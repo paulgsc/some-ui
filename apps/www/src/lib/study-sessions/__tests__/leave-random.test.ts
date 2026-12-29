@@ -1,5 +1,5 @@
 /**
- * SOL1 at random: two phones, the second set up from the first's backup, and
+ * SOL1 and SLG1 at random: two phones, the second set up from the first's backup, and
  * two homes, over orders of finish, change, send, read, let go, delete on
  * home, pairing anew or with the other home, a full phone, a home away, a
  * write of the other phone's while home answers, and an app closed at a
@@ -243,11 +243,8 @@ class World {
         const made = this.made.get(shown.name)
         if (made?.by !== phone) return
         if (!(await phone.home.list()).some(isIt(made.session))) return
-        const isRow = phone.own.some(({ id }) => id === shown.id)
+        // Not saved: a kill right after doesn't undo it (SLG1).
         if (!phone.letGo(shown.name)) return
-        // Saved: killed before, it would show again, as a tap undone. One that
-        // had left is marked in the database, which a kill doesn't undo.
-        if (isRow) phone.save()
         this.gone.get(phone)?.add(made.session.createdAt)
         return
       }

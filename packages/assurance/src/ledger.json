@@ -5842,6 +5842,13 @@
       "family": "what-is-kept"
     },
     {
+      "store": "phone:device_shelf_removed",
+      "class": "record",
+      "growth": "one row of about 150 bytes for each item the owner removed from Korean's shelf by hand that home hasn't answered for yet (lib/device-backend/shelf-removed, SHF1, some-ui#4522): its name, its bytes' hash and the pairing, written with the delete of the item, which phone:shelf-removed is put right from as the app starts; those of the last three pairings written to (`PAIRINGS_KEPT`), and one row saying an older build's were taken over.",
+      "horizon": "a row leaves once home has removed the item, or no longer holds what was removed, or it is kept again; one made under an earlier pairing goes once three others have been written to since",
+      "family": "what-is-kept"
+    },
+    {
       "store": "phone:round-played-home-copy",
       "class": "cache",
       "growth": "bounded: what home says was played of Rust Rounds' cards over every sitting it holds (HOME-STATE HS8, some-ui#4277; lib/home-link/round-played-copy over lib/home-link/home-copy, localStorage some-ui:rust-rounds.home-played): when each card was last played and the names of the notes and pastes the log has, never a sitting (GET /rust-round-log/played); at most 1 MiB of JSON (`COPIES.roundPlayed`), about 2,400 sittings with ten notes each; past it the names go first, which the native log hears, and then the cards played longest ago, which the menu says too.",
@@ -6041,7 +6048,7 @@
     {
       "store": "phone:device_session_left",
       "class": "record",
-      "growth": "bounded: LEFT_KEPT = 5,000 rows of about 200 bytes, one for each study session that left the phone on its own once home held it (some-ui#4363, SOL1): its id here and at home, when it was made and last moved, the home that has it, and whether it was let go by hand since; counts toward the 25 MiB pool. Past them the one made longest ago is forgotten, and shows as another phone's.",
+      "growth": "bounded: LEFT_KEPT = 5,000 rows of about 200 bytes, one for each finished study session that left the phone, on its own once home held it (some-ui#4363, SOL1) or let go by hand (some-ui#4506, SLG1): its id here and at home, when it was made and last moved, the home that has it, and whether it was let go by hand; counts toward the 25 MiB pool. Past them the one made longest ago is forgotten, and shows as another phone's.",
       "family": "what-is-kept"
     },
     {
@@ -6072,21 +6079,35 @@
     {
       "store": "phone:quickfire-picks",
       "class": "record",
-      "growth": "Per pick on a Quickfire card (#4471): its set, card, letter and moment, about 100 B; append-only, a changed pick added beside the one before; no cap, and none sent home yet (#4472) (`some-ui:quickfire.picks`).",
+      "growth": "Per pick on a Quickfire card (#4471): its set, card, letter and moment, about 100 B; a changed pick is added beside the one before. Only what home hasn't answered that it holds: each leaves on that answer (lib/quickfire/home, LOA1), into phone:quickfire-home-picks; one home refuses, or with no home, stays and is offered again, its moment brought back if this phone's clock ran ahead as it was made (lib/quickfire/moments) (`some-ui:quickfire.picks`).",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:quickfire-home-picks",
+      "class": "cache",
+      "growth": "bounded: the pick that stands at home on each card of the Quickfire sets open now, whichever phone made it (#4471; lib/home-link/quickfire-copy over lib/home-link/home-copy, localStorage some-ui:quickfire.home-picks), read from GET /quickfire-sets/:id/record; one a card, a later one in place of the one before; at most 32 KiB of JSON (`COPIES.quickfirePicks`), over 200 cards.",
+      "horizon": "past 32 KiB the oldest go from the copy; gone whole when anything else the phone keeps has no other room, and read again at the next open; home keeps every one",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:quickfire-said",
+      "class": "record",
+      "growth": "bounded: the newest 60 (`QUICKFIRE_TAKES_MAX`, as many as the desk keeps reasons), one per spoken Quickfire reason (#4471): its take, and the pick it was said for by name and letter, about 120 B (`some-ui:quickfire.said`).",
+      "horizon": "past 60 the oldest goes; the reason itself is on home, and only the line saying which pick it was said for goes with the note",
       "family": "what-is-kept"
     },
     {
       "store": "phone:quickfire-sets",
       "class": "cache",
-      "growth": "Per set of Quickfire cards home gave this phone (#4471): at most 12 cards, a few KB; nothing fetches one yet, so none is held (`some-ui:quickfire.sets`).",
-      "horizon": "none yet: its cap comes with what fetches it (#4472), before any set reaches a phone",
+      "growth": "bounded: the sets of Quickfire cards home gave this phone (#4471), the newest 10 (`CONTENT_CACHES.quickfireSets`) of at most 12 cards, a few KB each (`some-ui:quickfire.sets`).",
+      "horizon": "past 10 the oldest set leaves; home holds every one",
       "family": "what-is-kept"
     },
     {
       "store": "phone:quickfire-takes",
       "class": "record",
-      "growth": "bounded: QUICKFIRE_TAKES_MAX = 60 spoken reasons, each <= 60 s: 60 x 60 x 4,000 = 14,400,000 B of audio; none goes home yet (#4472), so past 60 a new one is refused (`some-ui:quickfire.takes`, `some-ui.quickfire-takes`).",
-      "horizon": "none until home takes them (#4472), and no set reaches a phone before then, so none is said; a take whose audio never landed is swept",
+      "growth": "bounded: QUICKFIRE_TAKES_MAX = 60 spoken reasons, each <= 60 s: 60 x 60 x 4,000 = 14,400,000 B of audio; each goes home by the voice lane, and past 60 that home hasn't taken a new one is refused (`some-ui:quickfire.takes`, `some-ui.quickfire-takes`).",
+      "horizon": "a take's audio leaves once home holds it (LG1); one whose audio never landed is swept",
       "family": "what-is-kept"
     },
     {

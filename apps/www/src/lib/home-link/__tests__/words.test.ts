@@ -179,6 +179,31 @@ describe("each lane's sharing words", () => {
     })
   })
 
+  it("never says a part of what home has is all of it, or that none is there", () => {
+    const say = (
+      pairing: LaneFacts["pairing"],
+      quickfirePicks: number
+    ): ReadonlyArray<string | undefined> => {
+      const view = laneView(
+        WORDS.quickfire,
+        facts({ pairing, held: { quickfirePicks } })
+      )
+      return [view.where, view.word, view.rows[0]?.value]
+    }
+    expect(say("unpaired", 7)).toEqual([
+      "partly",
+      "Partly on home",
+      "Some on home",
+    ])
+    expect(say("unpaired", 0)).toEqual([
+      "phone",
+      "Not paired",
+      "New ones stay here",
+    ])
+    expect(say("paired", 7)[2]).toBe("Kept on home")
+    expect(say("paired", 0)[2]).toBe("Kept on home")
+  })
+
   it("is all clear only with nothing waiting and nothing refused (WOR1)", () => {
     const synced = { ...INITIAL_KEPT, last: { kind: "synced", at: 1 } } as const
     for (const lane of Object.values(WORDS)) {

@@ -5,6 +5,7 @@
  * where each take is kept read from a voice lane's record (`lib/voice-home`)
  * as the phone's is: what Rust Rounds' and LeetType's tests run on.
  */
+import type { TakeScreen } from "@some-ui/intent-kit"
 import type { MicOwner, TakeKept } from "@some-ui/voice-capture"
 import type { SimulatedMicrophone } from "@some-ui/voice-capture/testing"
 import { memoryShelf, simulatedPlayer } from "@some-ui/voice-capture/testing"
@@ -61,10 +62,12 @@ export function testDesk(
   limits: TakeLimits,
   marks?: MarkOwing,
   shape?: DeskShape,
-  tickMs?: number
+  tickMs?: number,
+  /** The screen its takes are said on, its shelf refusing every one. */
+  refusing?: TakeScreen
 ): TestDesk {
   desks += 1
-  const shelf = memoryShelf()
+  const shelf = memoryShelf({ full: refusing !== undefined })
   const takes = deskList(`test-desk-${String(desks)}`, limits.max, {
     audio: () => letGoNoted(() => null, "test-desk", shelf),
     isFresh: () => false,
@@ -90,7 +93,7 @@ export function testDesk(
   let next = 0
   const phone = createPatternTakes(
     {
-      screen: "soundbites",
+      screen: refusing ?? "soundbites",
       startRecording: mic.startRecording,
       owner,
       audio: shelf,

@@ -1,6 +1,8 @@
 /** A week's sets as home would give them, for the tests and the fit page. No answer is in one. */
 import type { QuickfireSet } from "@some-ui/interview-week"
 
+import type { QuickfirePorts } from "@/lib/quickfire/runtime"
+
 export const NOW = Date.parse("2027-01-13T18:00:00Z")
 
 const WEEK = {
@@ -64,4 +66,15 @@ export const REACT: QuickfireSet = {
       ],
     },
   ],
+}
+
+/** A phone with no home: nothing held there, and nothing heard. */
+export const NO_HOME: Pick<QuickfirePorts, "home" | "hear"> = {
+  home: {
+    held: () => [],
+    subscribe: () => () => undefined,
+    watch: () => () => undefined,
+    refresh: () => Promise.resolve(),
+  },
+  hear: () => Promise.resolve(null),
 }

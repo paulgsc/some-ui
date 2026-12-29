@@ -13,8 +13,8 @@
  *   list aside. Only letting it go removes it. Where a take stays
  *   shown once its audio has gone home, the mark that says so keeps its entry
  *   until the list is known to be saved so (AUL1, www's `lib/audio-leaves`).
- * - _Family:_ why the list lacks it (storage full, a list that can't be
- *   read, one moved aside for a row this build can't read or couldn't then
+ * - _Family:_ why the list lacks it (storage full, written only by a
+ *   later try, a list that can't be read, one moved aside for a row this build can't read or couldn't then
  *   (#4416), the app closed between the two writes, or killed before the device
  *   saved the list), what is done to it since (said again, set aside, sent,
  *   let go, held by home) and whether the list was saved with that, when it
@@ -22,7 +22,8 @@
  *   store (a takes desk of either kind, the scene
  *   notes, Jobs, the spoken reflections, whose list holds written ones too;
  *   Game Week's bites, whose own store does the same over this shelf).
- * - _Proof:_ `__tests__/take-shelf.test.ts` (what a start finds and clears);
+ * - _Proof:_ `__tests__/take-shelf.test.ts` (what a start finds and clears)
+ *   and `__tests__/held-takes.test.ts` (one written only by a later try);
  *   www's `held-list/__tests__` (each reason, over each change, and a start
  *   between; `walk.test.ts`, random orders of them with kills between, one
  *   begun while another is under way), and each store's own test: `takes-desk/__tests__/unlisted.test.ts`,
@@ -33,7 +34,9 @@
  *   `rust-rounds/__tests__/found-again.test.ts`,
  *   packages/ui/rust-rounds' `week-play/__tests__/found-again.test.ts` and
  *   packages/ui/soundbites' `idea/__tests__/redo.test.ts`.
- * - _Tolerance:_ audio the shelf itself refused was never stored (#4224). An
+ * - _Tolerance:_ audio the shelf itself refused was never stored: on
+ *   the screens that hold them (`HOLDS`, `./held-takes`) it is held in memory
+ *   and written again when the person asks, and elsewhere it is lost. An
  *   entry is cleared at the first start that finds its take listed; a page
  *   loaded again without the app closing counts as one, so a kill in the
  *   seconds after it can still lose the list's last change, as one can at any
@@ -87,7 +90,9 @@ import type { KeepResult } from "./take-kit"
 
 /**
  * Keeps a take: its audio on `audio` with its `entry` beside it, then `list`
- * shows it. `done` hears how it ended: kept, or the shelf refused the audio.
+ * shows it. `done` hears how it ended: kept, or the shelf refused the audio,
+ * with that same write to make again: one that lands later is found by the
+ * next start, as any its list lacks.
  * `saving` marks the id as this run's before it is written.
  */
 export function shelveTake(
@@ -101,16 +106,23 @@ export function shelveTake(
   list: () => void,
   done: (result: KeepResult) => void
 ): void {
-  ports.saving(id)
-  ports.audio.put(id, take.blob, entry).then(
-    () => {
-      list()
-      done({ outcome: "kept", id })
-    },
-    (error: unknown) => {
-      done({ outcome: error instanceof ShelfFullError ? "full" : "failed" })
+  const write = async (): Promise<KeepResult["outcome"]> => {
+    ports.saving(id)
+    try {
+      await ports.audio.put(id, take.blob, entry)
+      return "kept"
+    } catch (error) {
+      return error instanceof ShelfFullError ? "full" : "failed"
     }
-  )
+  }
+  void write().then((outcome) => {
+    if (outcome !== "kept") {
+      done({ outcome, again: write })
+      return
+    }
+    list()
+    done({ outcome, id })
+  })
 }
 
 /**

@@ -3,6 +3,7 @@ import { useState } from "react"
 import { createFileRoute, useRouter } from "@tanstack/react-router"
 
 import { usePlace } from "@/lib/engagement-places"
+import { hearReason, quickfireAtHome } from "@/lib/home-link/quickfire-copy"
 import { phoneQuickfire, phoneQuickfireTakes } from "@/lib/quickfire"
 import { QuickfireScreen } from "@/components/quickfire"
 
@@ -24,7 +25,9 @@ type QuickfireSearch = {
  * the one `set` names, so Back goes from a set to the list.
  */
 const PhoneQuickfire = (): JSX.Element => {
-  const [quickfire] = useState(phoneQuickfire)
+  const [quickfire] = useState(() =>
+    phoneQuickfire({ home: quickfireAtHome, hear: hearReason })
+  )
   const { set, fromList } = Route.useSearch()
   const navigate = Route.useNavigate()
   const { history } = useRouter()

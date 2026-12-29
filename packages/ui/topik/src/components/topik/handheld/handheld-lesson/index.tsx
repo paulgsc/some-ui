@@ -1035,6 +1035,9 @@ export const HandheldLesson = ({
         setNote={setNote}
         onOrder={openMenu}
         fromRoutine={routineItems}
+        // What home named may hold one this phone can't read; none is known
+        // to it before home answers with its runs.
+        routineNamed={Math.max(routineItems.length, heldRuns?.listed.size ?? 0)}
         routineNote={routineNote}
         onOpenRoutine={openRoutine}
         visit={visit}

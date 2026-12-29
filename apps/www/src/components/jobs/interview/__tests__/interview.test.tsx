@@ -13,8 +13,13 @@
  */
 import { inMemoryStorage } from "@some-ui/core-utils"
 import { DEFAULT_PACE_WPM, PACE_STEP_WPM } from "@some-ui/shared"
-import { TAKE_WORDS } from "@some-ui/voice-capture"
-import { takeButton } from "@some-ui/voice-capture/testing"
+import {
+  heldTakes,
+  letHeldGo,
+  microphoneOwner,
+  TAKE_WORDS,
+} from "@some-ui/voice-capture"
+import { simulatedMicrophone, takeButton } from "@some-ui/voice-capture/testing"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -32,7 +37,9 @@ import type { InterviewWeekPorts } from "@/lib/interview-week/runtime"
 import type { InterviewSent } from "@/lib/interview-week/spec"
 import { readItem } from "@/lib/interview-week/spec"
 import { interviewSent } from "@/lib/interview-week/store"
+import { INTERVIEW_TAKE } from "@/lib/interview-week/take"
 import { INTERVIEW_WORDS as WORDS } from "@/lib/interview-week/words"
+import { testDesk } from "@/lib/takes-desk/__tests__/desk"
 import { RoutedInterview } from "@/components/jobs/interview/__tests__/routed"
 import type { PastWeeksProps } from "@/components/jobs/interview/past"
 import { labelOf } from "@/components/jobs/interview/run"
@@ -156,6 +163,35 @@ describe("the interview week's pages on the phone (IW8)", () => {
     expect(screen.getAllByText(WORDS.review.notSaid)).toHaveLength(
       WEEK_2.questions.length + WEEK_2.cards.length - 2
     )
+  })
+
+  it("leaves a take the phone had no room for to the app's notice, which holds it, and offers the card as before (#4224)", async () => {
+    const { ports } = fakePorts()
+    const desk = testDesk(
+      simulatedMicrophone({ now: Date.now }),
+      microphoneOwner(),
+      { max: 40, maxMs: 180_000 },
+      undefined,
+      INTERVIEW_TAKE,
+      undefined,
+      "interview-week"
+    )
+    vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+    render(
+      <RoutedInterview
+        ports={() => ({ ...ports, takes: desk.phone })}
+        path="/jobs/interview/q/why-now/say?rung=cues"
+      />
+    )
+    await settle()
+    await say()
+    expect(heldTakes.getSnapshot().get("interview-week")).toMatchObject({
+      held: 1,
+      why: "full",
+    })
+    expect(document.body.textContent).not.toContain("Nothing was kept")
+    screen.getByRole("button", { name: TAKE_WORDS.buttonLabel.ready })
+    letHeldGo("interview-week")
   })
 
   it("climbs today's question, then reads a card, and each take goes home with nothing sent by hand (IW20)", async () => {

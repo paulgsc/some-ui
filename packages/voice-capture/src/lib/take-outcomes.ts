@@ -22,7 +22,9 @@
  *   hidden while the microphone opened or recorded; `TakeEnded`'s `left`),
  *   the shell's notice says it once, by what the take was, with the way to
  *   make room when there was none, and the take pattern's parts don't say it
- *   again. Otherwise its screen, still on it, does. Every screen that records
+ *   again. Otherwise its screen, still on it, does. One whose write storage
+ *   refused is held in memory instead, on the screens that hold them (`HOLDS`), and the app's notice says so wherever
+ *   the person is, its own screen included, with Try again (`./held-takes`). Every screen that records
  *   tells the kit as it goes, or moves on to another item. A card that waited
  *   on the take still shows that it has none, and what to do about it. Studio,
  *   which runs its own takes, says it on its next Start. A bite Game Week's
@@ -39,15 +41,24 @@
  *   shell, which is told each time, on every generated trace); Game Week's
  *   `runtime.test.ts`, Studio's `studio.test.ts` and Rust Rounds'
  *   `runtime.test.ts` (each way on from a note); www's `not-kept.test.tsx`
- *   (the notice, and its way to make room), and its interview week's and
+ *   (the notice, its way to make room, its Try again, and a start after one
+ *   nobody read), `__tests__/held-takes.test.ts` (each order of refusing,
+ *   trying and closing, over one screen and several), and its interview week's and
  *   Studio's Spoken's `runtime.test.ts` (a page gone while its runtime stays,
  *   and the week closing). That every screen that records has words, and a
  *   page that makes room, is the type `TakeScreen`. That each calls `leave`
  *   was read screen by screen; nothing fails for a new one that doesn't.
  * - _Tolerance:_ a take too short to keep, or let go before the microphone
- *   listened, is said only by its own screen, on return. The app closed
- *   before the take ended, or before the notice was read, says nothing
- *   (#4224). `gameBite`'s notice stays until it is closed, though a later try
+ *   listened, is said only by its own screen, on return. One held is lost if
+ *   the app closes, the notice is closed, or `HELD_TAKES_MAX` were refused
+ *   after it, which its notice says. One a try kept is found at the
+ *   next start, and shown, or goes home set aside where `./held-takes` says
+ *   (C3019).
+ *   What was not closed is said again at the next start, unless storage
+ *   refused that note too. The app closed while a take records or is being
+ *   kept says nothing (C3043). A list at its cap holds none, nor
+ *   does a screen `HOLDS` or a line `mayComeLate` leaves out, or Studio's own
+ *   takes: those are lost as they are refused. `gameBite`'s notice stays until it is closed, though a later try
  *   may have kept the bite.
  */
 import type { TakeScreen } from "@some-ui/intent-kit"
@@ -77,18 +88,20 @@ export function setTakeOutcomes(next: TakeOutcomes | null): void {
 }
 
 /**
- * Whether `ended` is a take lost once its screen had gone (VC6): the shell
- * says it, so the screen doesn't.
+ * Whether `ended` is the shell's to say, so its screen doesn't (VC6): a take
+ * lost once its screen had gone, or one held to be tried again, wherever the
+ * person is, since the app's notice is what offers it.
  */
 export const lostUnseen = (ended: TakeEnded): boolean =>
-  ended.left && isLost(ended)
+  ended.held === true || (ended.left && isLost(ended))
 
 const isLost = ({ ending }: TakeEnded): boolean =>
   ending === "full" || ending === "failed"
 
 /** Tells the person of `ended`, if it was lost, where no screen will (VC6). */
 export function tellLost(screen: TakeScreen, ended: TakeEnded): void {
-  if (isLost(ended))
+  // One held isn't lost: its own notice says it (`./held-takes`).
+  if (isLost(ended) && ended.held !== true)
     reportNotKept(`take:${screen}`, ended.ending === "full" ? "full" : "failed")
 }
 
