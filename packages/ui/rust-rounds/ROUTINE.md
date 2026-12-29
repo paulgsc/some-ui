@@ -366,7 +366,8 @@ deliberation screens). Both were in place before this section reached
   digits.
 - `language`: what its `program` is written in, `rust` or `typescript`; leave
   it out for Rust. When the bundle's `next.typescript` is `true` (from
-  2027-w01, `TYPESCRIPT_FROM`, #4475, once home takes it) **the week has at
+  2027-w01, `TYPESCRIPT_FROM`, #4475, once home takes it and this machine can
+  prove it) **the week has at
   least one TypeScript ticket on some-ui's own TypeScript**: its `code` names
   a `.ts` or `.tsx` file there. `finish` refuses such a week without one, and
   any TypeScript, a starter's too, while it is `false`. Each of the bundle's `topics` names

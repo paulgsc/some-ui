@@ -205,7 +205,10 @@ function clonesGiven(given: ReadonlyArray<string>): CodeFile {
   return code
 }
 
-/** What home runs, as `pull` found it said, and `prepare` what that home takes. */
+/**
+ * What home runs, as `pull` found it said, and whether next week can hold
+ * TypeScript, as `prepare` found: that home takes it, and it's proved here.
+ */
 const HOME = "home.json"
 const HomeFileSchema = z.object({
   commit: z.string().nullable(),
@@ -241,6 +244,26 @@ async function homeTakesIn(dir: string, code: CodeFile): Promise<HomeTakes> {
   return homeTakes(commit, readerOf(code))
 }
 
+/**
+ * `home`, unless TypeScript can't be proved on this machine: `finish` would
+ * ask for a ticket nothing here can prove, and the week would never go out.
+ * The reason leaves out `nothing was run`, which tells the routine to stop.
+ */
+async function unlessUnproved(home: HomeTakes): Promise<HomeTakes> {
+  if (!home.takes) return home
+  try {
+    await provesHere("typescript")
+    return home
+  } catch (e) {
+    if (e instanceof NothingRun)
+      return {
+        takes: false,
+        why: `TypeScript can't be proved here: ${e.message.replace(/^nothing was run: /, "").replaceAll(/\s*\n\s*/g, "; ")}`,
+      }
+    throw e
+  }
+}
+
 /** What `prepare` makes of the run's folder at `now`. */
 async function preparedIn(dir: string, now: Date): Promise<Prepared> {
   return prepare({
@@ -260,7 +283,7 @@ async function prepareIn(
 ): Promise<void> {
   const code = clonesGiven(repos)
   await writeFile(join(dir, "code.json"), jsonText(code))
-  const home = await homeTakesIn(dir, code)
+  const home = await unlessUnproved(await homeTakesIn(dir, code))
   const { commit } = await homeIn(dir)
   await writeFile(join(dir, HOME), jsonText({ commit, typescript: home.takes }))
   const { bundle } = await preparedIn(dir, now)
