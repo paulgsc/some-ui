@@ -1,0 +1,29 @@
+{
+  "id": "C3025",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/set.ts",
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/key.ts",
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/sample.json",
+    "some-ui:packages/ui/interview-week/src/index.ts",
+    "some-ui:apps/mailbox"
+  ],
+  "chose": "The reach for Quickfire (#4469): cards with choices, a spoken reason, and the answer told at the week's end. Verdict: rung 2, inward. What is ours, in one sentence: the owner's picks and voice stay on home, the phone never tells the answer, and each answer is proved and then taught in the week's essay in the owner's own voice. (1) The schema lives in @some-ui/interview-week, beside the questions drawn from recorded calls, because decision drills (#3181) were designed there and are the same family: one card schema, two cases, `knowledge` and `decision`. No new workspace. Rust Rounds' copy for a chatbot, its shuffle and its decay record, the voice kit, the pager and the essay pipeline are extended by the later stories. (2) A card is written whole and split by code into two files. The set (`some-ui.quickfire-set/1`) holds the question, the code, the choices, the subject and the level, and refuses any field of the key. The key (`some-ui.quickfire-key/1`) holds the right choice, why each is right or wrong, the concept and the proof. The choices' order is shuffled from the set's and card's ids, so it says nothing. (3) Where each goes. The set goes in the mailbox's `brief` folder as `quickfire-set-<id>.json`; home reads it there and serves it to the phone. The key goes in a new folder, `quickfire-key`, as `quickfire-key-<id>.json`, which only the routine's token may read or put. Home's token can't read it, so home can't serve it to a phone. The routine puts the key before its set. After the set's Sunday the routine puts the essay's script, which tells the answers, in `brief`. (4) The package's one door exports the set's module and never the key's or the sample cards, and a test walks its imports to hold that, so no build of the app holds a key. (5) A knowledge card's proof is a run of its subject's own tools (rustc; tsc or node; React; next build) on a program that holds the code shown, or the official docs' page and version. A fifth subject doesn't compile until it says what proves it.",
+  "options": [
+    "a flashcard tool with add-ons (Anki with a multiple-choice and a recording add-on) or a self-hosted study app (Scholarsome); not taken: by their own descriptions the choices add-on marks the pick right or wrong when the card is turned, which the owner ruled out, and none of them mentions choices with a recorded reason or a week's essay. They were read about in search results, not tried",
+    "a new workspace for Quickfire; rejected: a second home for a family that has one",
+    "Rust Rounds' formats; rejected: Rust Rounds is one language's weekly exercise, and choices were taken out of it (TALK5, #2550)",
+    "one file with the key in it, which the phone doesn't show; rejected: a screen, a copy or a later change could show it by accident",
+    "the key kept on home, on a route the phone isn't given; rejected: home need never hold it, since the routine writes the essay",
+    "one card schema in the interview week's package, split into a set and a key that home never reads (chosen)"
+  ],
+  "gray": "The owner asked for the cards and that the phone never says whether a pick was right. Where the family lives, where the answer is kept meanwhile and what counts as proof were left open.",
+  "undo": "Record a call that moves this one. Move src/lib/quickfire where the family should live; to let the phone hold keys, export key.ts and drop the apart test. Sets already on home keep reading with set.ts.",
+  "refs": [
+    "#4469",
+    "#4470",
+    "#3181",
+    "#2550"
+  ]
+}
