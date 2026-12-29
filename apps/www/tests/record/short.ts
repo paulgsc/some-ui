@@ -20,17 +20,26 @@ import { parseArgs } from "node:util"
 import { serve } from "@tests/ui-fit/harness"
 
 import { openRecorder, renderWithBurnIns } from "./burn-ins"
-import { fail, here, launchChromium, runCommand } from "./command"
+import {
+  fail,
+  here,
+  launchChromium,
+  QUIET_OPTION,
+  runCommand,
+  sayingWhere,
+} from "./command"
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    ...QUIET_OPTION,
+    series: { type: "string" },
+    out: { type: "string", default: "outputs/video.mp4" },
+    dist: { type: "string", default: "dist" },
+  },
+})
 
 async function main(): Promise<void> {
-  const { values, positionals } = parseArgs({
-    allowPositionals: true,
-    options: {
-      series: { type: "string" },
-      out: { type: "string", default: "outputs/video.mp4" },
-      dist: { type: "string", default: "dist" },
-    },
-  })
   const [folder] = positionals
   if (!folder || !values.series)
     fail(["usage: record:short <folder> --series <series folder>"])
@@ -54,4 +63,4 @@ async function main(): Promise<void> {
   }
 }
 
-await runCommand(main)
+await runCommand(() => sayingWhere("record:short", values, main))
