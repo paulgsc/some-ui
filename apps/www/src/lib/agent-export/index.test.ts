@@ -300,6 +300,8 @@ describe("shareAgentExport", () => {
           paths: { opens: 1 },
         },
       ],
+      // Paired with none.
+      fromHome: null,
       reflectionsWithoutSession: [{ sessionId: "gone-session", id: "t2" }],
       pathsWithoutSession: [{ sessionId: "gone-session", glances: 1 }],
       stops: [{ sessionId: "session-1", reason: "focus" }],
