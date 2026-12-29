@@ -6,14 +6,14 @@
  * lives, not the page's, since a reason under way as the page is left is kept
  * after. One whose note was lost (the app closed between) is said for none.
  *
- * A take can be listed late: one the phone refused is kept when it is tried
- * again (VC6), maybe after another was started on its card. So each start has
- * its moment, and a take is the last one started on its card before it ended:
- * one phone, one microphone and one clock, so no other start lies between.
+ * Only the last start is remembered, and a take is its own when it is on that
+ * card and ended no earlier. Any other is said for none: one the phone refused
+ * and kept on a later try (VC6), which the desk lists at the next start of the
+ * app, or one ended under a clock set back. Unmatched, never put under a pick
+ * it wasn't said for.
  */
 import type { PatternTake, TakePattern } from "@some-ui/voice-capture"
 
-import { QUICKFIRE_TAKES_MAX } from "./budget"
 import type { QuickfireStore, SaidFor } from "./store"
 
 type Desk = {
@@ -46,30 +46,24 @@ export function withReasons<Port extends Desk>(
   now: () => number
 ): WithReasons<Port> {
   const listed = new Set(port.getSnapshot().takes.map(({ id }) => id))
-  let starts: ReadonlyArray<{
-    readonly line: string
-    readonly pick: PickOnCard | null
-    readonly at: number
-  }> = []
+  let started: { line: string; pick: PickOnCard | null; at: number } | null =
+    null
   port.subscribe(() => {
     for (const { id, answers, recordedAt } of port.getSnapshot().takes) {
       if (listed.has(id)) continue
       listed.add(id)
-      const pick = starts
-        .filter(
-          ({ line, at }) => line === answers && at <= Date.parse(recordedAt)
-        )
-        .at(-1)?.pick
-      if (pick !== undefined && pick !== null) store.tie({ take: id, ...pick })
+      if (started?.line !== answers) continue
+      if (Date.parse(recordedAt) < started.at) continue
+      const { pick } = started
+      started = null
+      if (pick !== null) store.tie({ take: id, ...pick })
     }
   })
   return {
     ...port,
     say: (line, supersedes, pick): void => {
       if (port.pattern.getSnapshot().answers === null)
-        starts = [...starts, { line, pick, at: now() }].slice(
-          -QUICKFIRE_TAKES_MAX
-        )
+        started = { line, pick, at: now() }
       port.pattern.tap(line, supersedes)
     },
   }

@@ -458,7 +458,7 @@ describe("two phones on one home", () => {
   })
 
   it.each(["while the next is said", "after the next"] as const)(
-    "keep a reason the phone refused to its own pick, when it is kept %s",
+    "say a reason the phone refused for none, and the next for its own pick, when it is listed %s",
     async (when) => {
       const phone = phoneOn(homeWith(TYPESCRIPT))
       await phone.run()
@@ -483,10 +483,23 @@ describe("two phones on one home", () => {
       tap()
       if (when === "after the next") desk.tryAgain()
       quickfire.refresh()
-      expect(saidFor(phone, "t0")).toBe("A")
+      expect(saidFor(phone, "t0")).toBeUndefined()
       expect(saidFor(phone, "t1")).toBe("B")
     }
   )
+
+  it("say a reason for none when the clock was set back as it was said", async () => {
+    const phone = phoneOn(homeWith(TYPESCRIPT))
+    await phone.run()
+    phone.quickfire.pick(SET, "q1", "A")
+    await sayOn(phone)
+    phone.quickfire.pick(SET, "q1", "B")
+    const take = await sayOn(phone, () => {
+      phone.clock(NOW - HOUR)
+      return Promise.resolve()
+    })
+    expect(saidFor(phone, take)).toBeUndefined()
+  })
 
   it("say a reason for none when nothing was noted of it", async () => {
     const phone = phoneOn(homeWith(TYPESCRIPT))
