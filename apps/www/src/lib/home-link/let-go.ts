@@ -3,26 +3,38 @@
  * as the phone holds it (LA23, LG1). Its two callers are the
  * clear of finished sessions home holds (`./clear`) and the study list's
  * "Let it go" of one session (`./study-let-go`). Each is by hand, so a
- * finished one is remembered as let go here (`lib/study-sessions/let-go`)
- * and stays gone from this phone's screens. An older one that leaves on its
- * own is `lib/study-sessions/leave`'s.
+ * finished one is remembered as let go here and stays gone from this phone's
+ * screens. An older one that leaves on its own is
+ * `lib/study-sessions/leave`'s.
+ *
+ * SLG1 (promise, #4506):
+ * - Claim: a finished study session let go by hand on this phone stays off its
+ *   screens and out of its export wherever the app is closed: the phone's
+ *   database notes it as let go in the very transaction that deletes its row
+ *   (`removeUnchanged`), so it is on the phone as it was, or known to be let
+ *   go. What the page's storage remembers (`lib/study-sessions/let-go`) is a
+ *   copy, for once that note is forgotten.
+ * - Family: when the app is killed (before the transaction, in it, after it),
+ *   with the page's storage as last saved × what lets it go (home's word on
+ *   one or many, the plain delete of a phone that isn't paired) × the session
+ *   as it goes (unchanged, saved since, left on its own meanwhile, not
+ *   finished) × room in the page's storage.
+ * - Tolerance: the database remembers the newest made 5,000 that left, by
+ *   hand or on their own (`sessions-left`): one made before them, let go and
+ *   killed before the page's storage was saved, shows again, as another
+ *   phone's. One let go unfinished isn't remembered (TWP1).
+ * - Proof: `__tests__/let-go-killed.test.ts`, and in random orders
+ *   `study-sessions/__tests__/leave-random.test.ts`.
  */
 import { localStorageOrNull } from "@some-ui/core-utils"
-import type { IntentError } from "@some-ui/intent-kit"
-import { reportFailure } from "@some-ui/intent-kit"
 
 import { deviceBackend } from "@/lib/device-backend/boot"
 import { removeUnchanged } from "@/lib/device-backend/handlers/sessions"
 import { clearDurableFailure } from "@/lib/intent/durable-failure"
-import { ForeignCallError } from "@/lib/intent/foreign"
-import { forgetLetGo, noteLetGo, oneRemoval } from "@/lib/study-sessions/let-go"
+import { noteLetGo, oneRemoval } from "@/lib/study-sessions/let-go"
 import { forgetCopies } from "@/lib/tenant/copy-receipt"
 import { sessionsRepository } from "@/lib/tenant/queries"
 import type { SessionRecord } from "@/lib/tenant/types"
-
-/** Why a session stayed where the phone has no room to remember it was let go. */
-export const NO_ROOM =
-  "This phone is full, so the session stays. Make room, then try again."
 
 /** A session as home read it back: what `letGoUnchanged` checks. */
 export type SessionAsOf = Readonly<
@@ -40,18 +52,10 @@ export async function letGoUnchanged(
   held: ReadonlyArray<SessionAsOf>
 ): Promise<number> {
   if (held.length === 0) return 0
-  const { context } = await deviceBackend()
-  const left = await removeNoted(held, () => removeUnchanged(context.db, held))
+  const { left, gone } = await oneRemoval(() => remove(held))
   for (const id of left) clearDurableFailure(id)
   forgetCopies(left)
-  if (left.length === held.length) return left.length
-  try {
-    const here = new Set((await sessionsRepository.list()).map(({ id }) => id))
-    return held.filter(({ id }) => !here.has(id)).length
-  } catch {
-    // Ignored: those that went here are the ones known to be gone.
-    return left.length
-  }
+  return gone
 }
 
 /**
@@ -62,67 +66,45 @@ export async function letGoUnchanged(
 export async function deleteHere(id: string): Promise<void> {
   await oneRemoval(async () => {
     const session = await sessionsRepository.get(id)
-    return noteAndRemove(session === null ? [] : [session], async () => {
-      await sessionsRepository.remove(id)
-      return [id]
-    })
+    // As it is now: nothing was read back to match it with.
+    if (session !== null) await remove([session], () => null)
   })
 }
 
 /**
- * Runs `remove`, which answers the ids that went, with each finished one of
- * `sessions` remembered as let go first: an app closed as they go still knows
- * them for that, and while a row is here it shows all the same. One whose
- * row stayed is forgotten again; one `remove` didn't answer because another
- * removal had already taken it is not. Where the phone can't remember them,
- * nothing is removed: they would show again from home.
- *
- * In turn (`oneRemoval`), so what one finds still here isn't leaving under
- * another.
+ * Removes `sessions`, each only as `asOf` says it was, in its caller's turn
+ * (`oneRemoval`), then copies which finished ones are gone to the page's
+ * storage, those another removal had taken among them. The database has
+ * noted them, so a page too full to take the copy keeps none here.
  */
-const removeNoted = (
+async function remove(
   sessions: ReadonlyArray<SessionAsOf>,
-  remove: () => Promise<Array<string>>
-): Promise<Array<string>> => oneRemoval(() => noteAndRemove(sessions, remove))
-
-async function noteAndRemove(
-  sessions: ReadonlyArray<SessionAsOf>,
-  remove: () => Promise<Array<string>>
-): Promise<Array<string>> {
-  const storage = localStorageOrNull()
-  const finished = sessions.filter(({ status }) => status === "completed")
-  if (!noteLetGo(storage, finished)) {
-    const error: IntentError = {
-      kind: "rejected",
-      retryable: true,
-      summary: NO_ROOM,
-      cause: null,
-    }
-    // Said here, since a `ForeignCallError` is taken for one said already.
-    reportFailure({ port: "study sessions (let go)", error })
-    throw new ForeignCallError(error)
-  }
-  let left: Array<string> = []
-  try {
-    left = await remove()
-    return left
-  } finally {
-    const others = finished.filter(({ id }) => !left.includes(id))
-    if (others.length > 0) forgetLetGo(storage, await stillHere(others))
-  }
+  asOf: (session: SessionAsOf) => string | null = ({ updatedAt }) => updatedAt
+): Promise<{ left: ReadonlyArray<string>; gone: number }> {
+  const { context } = await deviceBackend()
+  const left = await removeUnchanged(
+    context.db,
+    sessions.map((session) => ({ id: session.id, updatedAt: asOf(session) }))
+  )
+  const gone =
+    left.length === sessions.length ? sessions : await notHere(sessions, left)
+  noteLetGo(
+    localStorageOrNull(),
+    gone.filter(({ status }) => status === "completed")
+  )
+  return { left, gone: gone.length }
 }
 
-/**
- * Those of `sessions` whose row is on the phone. None where it can't be
- * read: a row here shows whatever is remembered of it.
- */
-async function stillHere(
-  sessions: ReadonlyArray<SessionAsOf>
+/** Those of `sessions` with no row here; `left` alone where that can't be read. */
+async function notHere(
+  sessions: ReadonlyArray<SessionAsOf>,
+  left: ReadonlyArray<string>
 ): Promise<ReadonlyArray<SessionAsOf>> {
   try {
     const here = new Set((await sessionsRepository.list()).map(({ id }) => id))
-    return sessions.filter(({ id }) => here.has(id))
+    return sessions.filter(({ id }) => !here.has(id))
   } catch {
-    return []
+    // Ignored: those that went here are the ones known to be gone.
+    return sessions.filter(({ id }) => left.includes(id))
   }
 }

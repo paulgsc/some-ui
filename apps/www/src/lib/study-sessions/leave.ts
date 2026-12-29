@@ -54,8 +54,8 @@
  *   there, which shows as another's, nothing is said: the phone can't tell
  *   which (C2841). One deleted on home while the phone is paired anew goes on
  *   being said to be missing where the home names no account or has another
- *   address since. One whose "Let it go" was asked for and cut short, and
- *   which then left on its own with the app closed before that was forgotten,
+ *   address since. One whose "Let it go" was asked for and cut short in a
+ *   build before #4506, and which then left on its own with the app closed before that was forgotten,
  *   stays off the screens and the export, as was asked. The phone remembers
  *   the newest 5,000 that left: one made before them shows as another phone's.
  */
@@ -249,8 +249,8 @@ export function createLeaver(ports: LeavePorts, kept = KEPT_HERE): Leaver {
     const gone = going.flatMap(({ session }) =>
       left.has(session.id) ? [session] : []
     )
-    // Here until now, so none was let go: a note of one is of a let go the
-    // app was closed on before the row went.
+    // Here until now, so none was let go: a note of one is of a let go an
+    // older build was closed on before the row went.
     forgetLetGo(ports.storage(), gone)
     ports.forget(gone)
   }

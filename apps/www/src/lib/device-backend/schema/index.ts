@@ -206,8 +206,9 @@ const MIGRATIONS: ReadonlyArray<string> = [
       PRIMARY KEY (pairing, key)
   );
   `,
-  // 11 - device only: which study sessions left the phone on their own once
-  // home held them (`sessions-left`, #4363), written with the delete of each.
+  // 11 - device only: which study sessions left the phone, on their own once
+  // home held them or let go by hand (`sessions-left`, #4363, #4506), written
+  // with the delete of each.
   `
   CREATE TABLE IF NOT EXISTS device_session_left (
       id         TEXT PRIMARY KEY,

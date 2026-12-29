@@ -79,8 +79,8 @@
  *   "Remove it" of a session deleted on home sends it home again first, as
  *   it says, and the other phone then shows it: this phone's row may be the
  *   last copy of one home lost, so a tap doesn't let it go unsent (C2841).
- *   Where the phone's storage won't take that a session was let go, it stays
- *   on the phone, which says so. A reflection made here on another
+ *   Where the phone's database won't take that a session was let go, it stays
+ *   on the phone, which says so (SLG1, `home-link/let-go`). A reflection made here on another
  *   phone's session is kept under home's id for it, which the phone that
  *   made the session doesn't know where that isn't its own (C2875). Past its
  *   bytes (`COPIES.studySessions`), the
