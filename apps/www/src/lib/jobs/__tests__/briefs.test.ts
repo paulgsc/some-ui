@@ -260,7 +260,7 @@ describe("coming up", () => {
       [interview, "i1"],
       [seen, null],
     ] as const) {
-      const log = [asked, event, mine].flatMap((e) => e ?? [])
+      const log = [asked, event, mine]
       expect(booked({ ...base, log }).map((x) => x.newer)).toEqual([says])
     }
   })
