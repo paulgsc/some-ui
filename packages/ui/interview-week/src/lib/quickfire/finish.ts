@@ -169,12 +169,21 @@ async function proved(
     if (!PROOFS[subject].docs.includes(new URL(proof.url).host))
       return { problem: `${proof.url} isn't ${subject}'s own docs` }
     const page = await proving.page(proof.url)
-    if (!page.ok) return { problem: `${proof.url} can't be read: ${page.why}` }
+    if (!page.ok)
+      return {
+        problem: `${proof.url} can't be read now: ${page.why}. That says nothing of the card, so leave it as it is`,
+      }
     if (!PROOFS[subject].docs.includes(new URL(page.at).host))
       return {
         problem: `${proof.url} led to ${page.at}, which isn't ${subject}'s own docs`,
       }
-    const why = quoteProblem(page.html, proof.says)
+    let why: string | null
+    try {
+      why = quoteProblem(page.html, proof.says)
+    } catch (error) {
+      // Nested past what the stack holds: this card's page, and no other's.
+      why = `it can't be read: ${error instanceof Error ? error.message : String(error)}`
+    }
     return why === null ? { proof } : { problem: `${proof.url}: ${why}` }
   }
   const { runs } = PROOFS[subject]

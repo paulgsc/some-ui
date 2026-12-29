@@ -38,7 +38,16 @@ function sentencesOf(text: string): Array<string> {
 }
 
 /** What a page holds and a reader never sees. */
-const UNSEEN = new Set(["script", "style", "template", "noscript"])
+const UNSEEN = new Set([
+  "head",
+  "iframe",
+  "noscript",
+  "script",
+  "style",
+  "svg",
+  "template",
+  "title",
+])
 
 type Node = DefaultTreeAdapterTypes.Node
 

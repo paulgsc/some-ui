@@ -4,6 +4,7 @@ import { finishQuickfire } from "@interview-week/lib/quickfire/finish"
 import type { Proving } from "@interview-week/lib/quickfire/finish"
 import { offer } from "@interview-week/lib/quickfire/key"
 import { quoteProblem } from "@interview-week/lib/quickfire/page"
+import { pageReader } from "@interview-week/lib/quickfire/pages"
 import {
   CARDS_A_SET,
   keyFileName,
@@ -611,6 +612,9 @@ describe("what a page says", () => {
       "<scr<script></script>ipt>Refs cause a re-render, never.",
       '<p title="Refs cause a re-render.">No.</p>',
       "<template><p>Refs cause a re-render.</p></template>",
+      "<title>Refs cause a re-render.</title>",
+      "<p><svg><title>Refs cause a re-render.</title></svg></p>",
+      "<iframe>Refs cause a re-render.</iframe>",
     ])
       expect(page(unseen, REFS)).not.toBeNull()
   })
@@ -795,5 +799,79 @@ describe("a card that doesn't fill its slot", () => {
 
   it("refuses a set short of its cards", async () => {
     expect((await finished([card(1)])).ok).toBe(false)
+  })
+})
+
+describe("the pages a run reads", () => {
+  const URL_ONE = "https://react.dev/reference/react/useRef"
+  /** Answers each ask with the next of `answers`, the last one again; and the asks made. */
+  const site = (
+    ...answers: ReadonlyArray<() => Response>
+  ): { asked: Array<string>; page: Proving["page"] } => {
+    const asked: Array<string> = []
+    const page = pageReader(
+      (url) => {
+        asked.push(url)
+        const answer = answers[Math.min(asked.length, answers.length) - 1]
+        return answer === undefined
+          ? Promise.reject(new Error("no answer"))
+          : Promise.resolve(answer())
+      },
+      () => Promise.resolve()
+    )
+    return { asked, page }
+  }
+  const good = (): Response => new Response(PAGE)
+  const check = (status: number) => (): Response =>
+    new Response("<title>Security Checkpoint</title>", {
+      status,
+      headers: { "x-vercel-mitigated": "challenge" },
+    })
+
+  it("asks for each once, whichever heading a quote links", async () => {
+    const { asked, page } = site(good)
+    const [first, second] = await Promise.all([
+      page(`${URL_ONE}#caveats`),
+      page(`${URL_ONE}#usage`),
+    ])
+    expect(first).toMatchObject({ ok: true, html: PAGE })
+    expect(second).toBe(first)
+    expect(asked).toEqual([URL_ONE])
+  })
+
+  it("never takes a check for bots as the page, whatever its status", async () => {
+    for (const status of [403, 200])
+      expect(await site(check(status)).page(URL_ONE)).toEqual({
+        ok: false,
+        why: "the site answered with a check for bots",
+      })
+    expect((await site(check(403), good).page(URL_ONE)).ok).toBe(true)
+  })
+
+  it("says such a page can't be read, never that the quote is wrong", async () => {
+    const { page } = site(check(403))
+    const made = await finished(
+      five(docs("Changing a ref doesn't re-render.")),
+      undefined,
+      { proving: { ...PROVING, page } }
+    )
+    const said = made.problems.join("\n")
+    expect(said).toContain("can't be read now")
+    expect(said).not.toContain("doesn't say")
+  })
+
+  it("costs one card when a page is nested past reading", async () => {
+    const deep = "<div>".repeat(60_000)
+    const made = await finished(
+      five(docs("Changing a ref doesn't re-render.")),
+      undefined,
+      {
+        proving: {
+          ...PROVING,
+          page: (at) => Promise.resolve({ ok: true, html: deep, at }),
+        },
+      }
+    )
+    expect(made.problems).toHaveLength(1)
   })
 })
