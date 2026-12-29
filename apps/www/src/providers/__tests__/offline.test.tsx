@@ -30,9 +30,12 @@ import type { SessionsStore } from "@/lib/tenant/sessions-repository"
 import { DEFAULT_SETTINGS } from "@/lib/tenant/settings-repository"
 
 const BASE = "https://phone.example/api/v1"
-const phone = vi.hoisted((): { store: SessionsStore | null } => ({
-  store: null,
-}))
+type Phone = {
+  store: SessionsStore | null
+  /** Each write the store was asked for, in order. */
+  asked: Array<string>
+}
+const phone = vi.hoisted((): Phone => ({ store: null, asked: [] }))
 
 vi.mock("@/lib/tenant/sessions-backend", () => ({
   // The phone's own, read as each call is made: the app opens it anew.
@@ -44,9 +47,18 @@ vi.mock("@/lib/tenant/sessions-backend", () => ({
     return {
       list: () => store().list(),
       get: (id) => store().get(id),
-      create: (input) => store().create(input),
-      update: (id, patch) => store().update(id, patch),
-      remove: (id) => store().remove(id),
+      create: (input): Promise<SessionRecord> => {
+        phone.asked.push("create")
+        return store().create(input)
+      },
+      update: (id, patch): Promise<SessionRecord> => {
+        phone.asked.push("update")
+        return store().update(id, patch)
+      },
+      remove: (id): Promise<void> => {
+        phone.asked.push("remove")
+        return store().remove(id)
+      },
       removeMany: (ids) => store().removeMany(ids),
       updateStatusMany: (ids, status) => store().updateStatusMany(ids, status),
       duplicate: (id) => store().duplicate(id),
@@ -109,6 +121,7 @@ beforeEach(async () => {
   onlineManager.setOnline(true)
   db = openNodeSqlite()
   session = await (await open(db)).create(PLAN)
+  phone.asked = []
 })
 afterEach(() => {
   cleanup()
@@ -333,12 +346,14 @@ describe("OFW1: offline, the phone keeps and reads its own", () => {
     const names = async (): Promise<unknown> =>
       (await phone.store?.list())?.map(({ name }) => name)
     expect(await names()).toEqual(["Made offline"])
+    const once = ["create", "update", "remove"]
+    expect(phone.asked).toEqual(once)
     act(() => {
       window.dispatchEvent(new Event("online"))
     })
     expect(onlineManager.isOnline()).toBe(true)
     await settle()
-    expect(await names()).toEqual(["Made offline"])
+    expect(phone.asked).toEqual(once)
   })
 
   it("copies a session to study again at once", async () => {

@@ -12,14 +12,15 @@ import { isFileHostTimeout } from "@/lib/file-host-config/client"
  *   read that doesn't say it needs a network, runs at once whether or not the
  *   phone has one. TanStack holds a call until the network is back unless told
  *   otherwise (`networkMode`), in memory alone: a session finished offline was
- *   lost if the app closed first.
+ *   lost if the app closed first. Writes are made once each, in the order
+ *   asked, and none again as the network comes back.
  * - Family: which write (every mutation of `lib/tenant` and
  *   `lib/study-sessions`), and which read × the network lost while the app is
- *   open, or gone all along × the app closed before it is back × several
- *   writes asked at once, each made once, in the order asked, and none again
- *   as the network comes back.
+ *   open, or gone all along × the app closed before it is back × one write or
+ *   several at once × the network coming back.
  * - Proof: `__tests__/offline.test.tsx`: each write over the phone's own
- *   store, and a session finished in the player with the app closed after;
+ *   store, several at once and the network back after, and a session finished
+ *   in the player with the app closed after;
  *   `__tests__/tanstack-query.test.ts`: each file with a read named as the
  *   phone's own, or saying its `networkMode` itself.
  * - Tolerance: a read of home or of the web waits for the network, as it did,
