@@ -13,7 +13,7 @@
  * - MB2: which of these refusals take the owner's decision to loosen is the
  *   list in its "Falsified by" (README.md, "Gray-area invariants").
  */
-import { isRecord, shapeRefusal, WEEK_ID } from "./shape-checks"
+import { isInstant, isRecord, shapeRefusal, WEEK_ID } from "./shape-checks"
 
 const SET_KEYS: ReadonlySet<string> = new Set([
   "schema",
@@ -47,6 +47,8 @@ const TOPICS: ReadonlySet<string> = new Set([
 ])
 
 const LETTERS = "ABCDEF"
+/** A routine's name: `claude-routine`. */
+const BY = /^[a-z]+-routine$/
 
 const NO_AUDIO = "a Quickfire file carries no audio"
 const NO_DRIVE = "a Quickfire file carries no Drive link"
@@ -109,7 +111,11 @@ function cardRefusal(card: unknown, index: number): string | null {
   for (const [at, choice] of card.choices.entries()) {
     const why = textsRefusal(choice, CHOICE_KEYS, "choice")
     if (why !== null) return why
-    if (!isRecord(choice) || choice.id !== LETTERS[at]) {
+    if (
+      !isRecord(choice) ||
+      at >= LETTERS.length ||
+      choice.id !== LETTERS[at]
+    ) {
       return "choices are lettered A to F, in order"
     }
   }
@@ -147,6 +153,12 @@ export function quickfireSetRefusal(
   if (texts !== null) return texts
   if (!body.id.endsWith(`-${String(body.topic)}`)) {
     return "topic must be the id's"
+  }
+  if (!isInstant(body.opens) || !isInstant(body.due)) {
+    return "opens and due must be instants"
+  }
+  if (typeof body.by !== "string" || !BY.test(body.by)) {
+    return "by must be the routine's name, like claude-routine"
   }
   if (!Array.isArray(body.cards) || body.cards.length === 0) {
     return "cards must be a list of at least one"

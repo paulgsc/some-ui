@@ -550,7 +550,8 @@ role, and it is the owner's call, so it is not built.
   each card its `kind`, `id`, `question`, `choices` and, where it has them, `code`, `subject` and
   `level` (`packages/ui/interview-week/src/lib/quickfire`). It must never say which choice is
   right, so the Worker refuses any other key at any depth, a value that isn't text, a kind,
-  subject, level, language or topic it doesn't know, cards not numbered `q1` on, choices not
+  subject, level, language or topic it doesn't know, an `opens` or
+  `due` that is no instant, a `by` that is no routine's name (`claude-routine`), cards not numbered `q1` on, choices not
   lettered `A` on, no cards, and bytes other than `JSON.stringify` writes for the body (with no
   indent, or two spaces and a last newline), so no key is given twice. The words of a question, a
   choice or the code can't be checked for a hint. **A key** is
@@ -1079,7 +1080,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `some-ui.job-brief/3`'s and `/2`'s, a schema beyond those two, an `outcomeId` the name does not carry or looser than job-desk's
   `EventIdSchema`, an `outcome` beyond `reply`, `screen`, `interview` and `offer`, or an empty
   or missing `cards`), or takes a `job-prep` name again,
-  loosens the `quickfire-set` name or `quickfireSetRefusal` (`quickfire-shapes.ts`: a word beyond its closed sets, a card's or choice's id
+  loosens the `quickfire-set` name or `quickfireSetRefusal` (`quickfire-shapes.ts`: a word beyond its closed sets, an `opens`, `due` or `by` looser than an instant or a routine's name, a card's or choice's id
   out of order, a key beyond the set's, a card's, its code's or a choice's own, anything but text in one that isn't a list
   or the code, bytes other than `JSON.stringify`'s, or an id the name does not carry), loosens the `quickfire-key` name or
   `quickfireKeyRefusal`, or adds `quickfire-key` to `ALL`, `RECORDS`, `ASKED`, `HOME_READS` or

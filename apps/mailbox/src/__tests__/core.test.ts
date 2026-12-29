@@ -788,6 +788,42 @@ describe("Quickfire (MB2, #4469)", () => {
       "a card's kind, subject and level must be words a set knows",
     ],
     [
+      "an answer for a level",
+      { ...SET, cards: [{ ...CARD, level: "B" }] },
+      "a card's kind, subject and level must be words a set knows",
+    ],
+    [
+      "an answer for a subject",
+      { ...SET, cards: [{ ...CARD, subject: "B" }] },
+      "a card's kind, subject and level must be words a set knows",
+    ],
+    [
+      "an answer after the sixth choice, with no letter",
+      {
+        ...SET,
+        cards: [
+          {
+            ...CARD,
+            choices: [
+              ...[..."ABCDEF"].map((id) => ({ id, text: id })),
+              { text: "The right one is B" },
+            ],
+          },
+        ],
+      },
+      "choices are lettered A to F, in order",
+    ],
+    [
+      "an answer for its day",
+      { ...SET, opens: "q1 is B" },
+      "opens and due must be instants",
+    ],
+    [
+      "an answer for its writer",
+      { ...SET, by: "q1 is B" },
+      "by must be the routine's name, like claude-routine",
+    ],
+    [
       "an answer in a card's id",
       { ...SET, cards: [{ ...CARD, id: "b-is-right" }] },
       "cards are numbered q1 on, in order",
