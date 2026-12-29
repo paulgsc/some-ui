@@ -374,7 +374,18 @@ it("keeps one while its write waits behind another, once the phone is paired ane
 it("exports all, and tells the lists, where a leaving read part-way through is undone", async () => {
   const db = phone.backend?.context.db
   if (db === undefined) throw new Error("no store")
-  queryClient.setQueryData(sessionsKey, kept)
+  // The list, loading for the first time, slowly.
+  const list = new QueryObserver(queryClient, {
+    queryKey: sessionsKey,
+    queryFn: async (): Promise<Array<SessionRecord>> => {
+      const rows = (await phone.store?.list()) ?? []
+      await new Promise((later) => {
+        setTimeout(later, 60)
+      })
+      return rows
+    },
+  })
+  let stop = (): void => undefined
   const { ownStudySessions } = await import("@/lib/study-sessions/own")
   const real = db.run.bind(db)
   const exports: Array<ReturnType<typeof ownStudySessions>> = []
@@ -383,6 +394,7 @@ it("exports all, and tells the lists, where a leaving read part-way through is u
     if (exports.length === 0 && sql.startsWith("DELETE FROM sessions")) {
       // Its row is gone, and not yet for good, as the export is made.
       exports.push(ownStudySessions())
+      stop = list.subscribe(() => undefined)
       await new Promise((later) => {
         setTimeout(later, 20)
       })
@@ -394,7 +406,10 @@ it("exports all, and tells the lists, where a leaving read part-way through is u
   run.mockRestore()
   phone.under = "p1"
   expect(await names()).toHaveLength(KEPT_HERE + 1)
-  expect(queryClient.getQueryState(sessionsKey)?.isInvalidated).toBe(true)
+  await vi.waitFor(() => {
+    expect(list.getCurrentResult().data).toHaveLength(KEPT_HERE + 1)
+  })
+  stop()
   const made = await Promise.all(exports)
   expect(
     made.map(({ sessions, lacking }) => ({ of: sessions.length, lacking }))

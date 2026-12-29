@@ -36,25 +36,25 @@
  *   `home-link/__tests__/session-notes-shown.test.tsx`.
  * - Tolerance: only a line of it is kept (C2940), so a home put back from a
  *   backup older than it has lost it, and the phone can't send it again:
- *   home's own second copy, made hourly, has had a day to take it. The day
- *   is by home's clock against this phone's. One deleted on home, or
- *   changed there, in the `FRESH_MS` between its list and the row's going is
- *   gone here, as one deleted a moment later is. What changes on the phone
- *   as the write is being committed is not asked again. Another phone set up from the
- *   same backup that writes its own finish, or its own change, of it over
- *   this one's on home (SCF1) after that day is not put right, as SCF2 does
- *   while the row is here. The newest `KEPT_HERE` are still here whole. One
- *   opened in the instant it leaves is read from home. Signed out, paired
- *   with another home, or with a copy that lost them or had no room, the
- *   older ones don't show, and the list and the export say so. Of one a
- *   home no longer lists, deleted or lost there, or set back to unfinished,
- *   or finished again there, which shows as another's, nothing is said: the
- *   phone can't tell which (C2841). One deleted on home while the phone is
- *   paired anew goes on being said to be missing where the home names no
- *   account or has another address since. One whose "Let it go" was asked
- *   for and cut short, and which then left on its own with the app closed
- *   before that was forgotten, stays off the screens and the export, as was
- *   asked. The phone remembers the newest 5,000 that left: one made before
+ *   home's own second copy, made hourly, has had a day to take it. The day is
+ *   by home's clock against this phone's. One deleted on home, or changed
+ *   there, in the `FRESH_MS` between its list and the row's going is gone
+ *   here, as one deleted a moment later is. What changes on the phone as the
+ *   write is being committed is not asked again. Another phone set up from the
+ *   same backup that writes its own finish, or its own change, of it over this
+ *   one's on home (SCF1) after that day is not put right, as SCF2 does while
+ *   the row is here. The newest `KEPT_HERE` as that list came are still here
+ *   whole, but for any let go by hand. One opened in the instant it leaves is
+ *   read from home. Signed out, paired with another home, or with a copy that
+ *   lost them or had no room, the older ones don't show, and the list and the
+ *   export say so. Of one a home no longer lists, deleted or lost there, or
+ *   set back to unfinished, or finished again there, which shows as another's,
+ *   nothing is said: the phone can't tell which (C2841). One deleted on home
+ *   while the phone is paired anew goes on being said to be missing where the
+ *   home names no account or has another address since. One whose "Let it go"
+ *   was asked for and cut short, and which then left on its own with the app
+ *   closed before that was forgotten, stays off the screens and the export, as
+ *   was asked. The phone remembers the newest 5,000 that left: one made before
  *   them shows as another phone's.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"

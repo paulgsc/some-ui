@@ -42,7 +42,9 @@ export const sessionsLeft = {
       if (left.length > 0) changed()
       return left
     } catch (error) {
-      // Undone: a list read part-way through lacks what was put back.
+      // Undone: a list read part-way through lacks what was put back, and its
+      // first read, still on its way, isn't asked again unless stopped.
+      await queryClient.cancelQueries({ queryKey: sessionsKey })
       changed()
       throw error
     }

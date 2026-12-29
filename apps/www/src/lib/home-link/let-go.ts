@@ -60,10 +60,12 @@ export async function letGoUnchanged(
  * once the phone is paired with that home again.
  */
 export async function deleteHere(id: string): Promise<void> {
-  const session = await sessionsRepository.get(id)
-  await removeNoted(session === null ? [] : [session], async () => {
-    await sessionsRepository.remove(id)
-    return [id]
+  await oneRemoval(async () => {
+    const session = await sessionsRepository.get(id)
+    return noteAndRemove(session === null ? [] : [session], async () => {
+      await sessionsRepository.remove(id)
+      return [id]
+    })
   })
 }
 
