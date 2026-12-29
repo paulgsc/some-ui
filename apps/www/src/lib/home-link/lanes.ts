@@ -300,6 +300,7 @@ function useLaneRun(lane: Lane): KeptState {
  * the last run did not get everything to home (no answer, home busy, its
  * shelf full, something not taken), which is worth trying again even when
  * nothing counted waits: what did not go is not always what a lane counts.
+ * A run turned away or cut off is asked again without it.
  */
 function offersSendNow(
   run: KeptState,

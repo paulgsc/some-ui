@@ -2,7 +2,8 @@
  * The sharing mark's two axes (#2148), as words and orders: where a record
  * is kept, and how its last exchange with home went (or that home doesn't
  * work with this version of the app, #2843), each a mark of its own
- * (`components/sharing-marks`), which no two states of a lane share
+ * (`components/sharing-marks`). Two states share one only where they are the
+ * same news: turned away or cut off, and refused for its name or anything else
  * (`lib/home-link/__tests__/words.test.ts`, the glyph's own test).
  *
  * It sits outside `lib/home-link`, which is the phone's alone
@@ -67,7 +68,7 @@ export const MARK_WORDS = {
     "not-yet": "Home can't work with this version of the app yet",
     "too-old": "This app is older than home: install the newest version",
     waiting: "Some waits on this phone, and goes next time",
-    "its-turn": "Waiting its turn: home hasn't been asked about it yet",
+    "its-turn": "Not finished with home yet: it goes on while the app is open",
     sending: "Going to home now",
     "no-answer": "Home didn't answer",
     blocked: "This phone couldn't reach home",

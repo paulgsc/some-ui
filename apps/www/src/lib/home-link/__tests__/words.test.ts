@@ -10,7 +10,7 @@ import type { ClearEnd } from "@/lib/home-link/clear"
 import type { KeptRun, KeptState } from "@/lib/home-link/kept-model"
 import { INITIAL_KEPT } from "@/lib/home-link/kept-model"
 import type { LetGoEnd } from "@/lib/home-link/study-let-go"
-import type { LaneFacts } from "@/lib/home-link/words"
+import type { LaneFacts, LaneView } from "@/lib/home-link/words"
 import * as words from "@/lib/home-link/words"
 import { CLEAR, laneView, lastLook, LET_GO, WORDS } from "@/lib/home-link/words"
 import { HOW_ORDER, MARK_WORDS, WHERE_ORDER } from "@/lib/sharing-marks"
@@ -202,27 +202,6 @@ describe("each lane's sharing words", () => {
     ])
     expect(say("paired", 7)[2]).toBe("Kept on home")
     expect(say("paired", 0)[2]).toBe("Kept on home")
-  })
-
-  it("is all clear only with nothing waiting and nothing refused (WOR1)", () => {
-    const synced = { ...INITIAL_KEPT, last: { kind: "synced", at: 1 } } as const
-    for (const lane of Object.values(WORDS)) {
-      const [{ kind }] = lane.rows
-      for (const waiting of [0, 1]) {
-        for (const refused of [0, 1]) {
-          const view = laneView(
-            lane,
-            facts({
-              pairing: "paired",
-              run: synced,
-              waiting,
-              refused: { [kind]: refused },
-            })
-          )
-          expect(view.how === "current").toBe(waiting + refused === 0)
-        }
-      }
-    }
   })
 
   it("says how much is on home, and what home didn't take, when nothing waits", () => {
@@ -509,7 +488,8 @@ describe("the routine's files in Korean", () => {
     const last = (run: KeptRun): KeptState => ({ ...INITIAL_KEPT, last: run })
     const kept = (run: KeptState, waiting = 0): LaneFacts =>
       facts({ pairing: "paired", waiting, run })
-    // One of each branch `laneView` can take.
+    // One of each mark `laneView` can give: a run cut off shares the mark of
+    // one turned away, and a name already taken that of a refusal.
     const states: ReadonlyArray<LaneFacts> = [
       facts({ pairing: "reading" }),
       facts(),
@@ -546,7 +526,7 @@ describe("the routine's files in Korean", () => {
     )
   })
 
-  it("says up to date only once home has answered, whatever the lane and however its last run ended (UTD1)", () => {
+  it("says up to date only once home has answered, whatever the lane and however its last run ended (UTD1, WOR1)", () => {
     const ends = {
       synced: [{ kind: "synced", at: 1 }],
       forgotten: [{ kind: "forgotten" }],
@@ -585,17 +565,23 @@ describe("the routine's files in Korean", () => {
           }
   })
 
-  it("says a lane turned away for another's run waits its turn, and one cut off isn't finished", () => {
-    const line = (kind: "busy" | "stopped"): string =>
+  it("says a lane turned away for another's run waits its turn, and one cut off isn't finished, under one mark", () => {
+    const view = (kind: "busy" | "stopped"): LaneView =>
       laneView(
         WORDS.jobs,
         facts({
           pairing: "paired",
           run: { ...INITIAL_KEPT, last: { kind } },
         })
-      ).line
-    expect(line("busy")).toMatch(/^Waiting its turn\./)
-    expect(line("stopped")).toMatch(/^Stopped before home had answered\./)
+      )
+    expect(view("busy")).toMatchObject({
+      how: "its-turn",
+      line: "Waiting its turn. This phone and home go through one record at a time.",
+    })
+    expect(view("stopped")).toMatchObject({
+      how: "its-turn",
+      line: "Stopped part way. It goes on while the app is open.",
+    })
   })
 
   it("says a record on a phone that isn't paired now, never up to date", () => {

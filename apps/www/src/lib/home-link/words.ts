@@ -939,7 +939,7 @@ export function laneView(words: LaneWords, facts: LaneFacts): LaneView {
         "kept",
         "its-turn",
         "Not finished",
-        "Stopped before home had answered. It goes on while the app is open."
+        "Stopped part way. It goes on while the app is open."
       )
     }
     default: {
