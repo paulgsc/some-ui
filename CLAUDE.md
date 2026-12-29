@@ -36,8 +36,9 @@ What follows from them:
   it as funneling, and I don't like funnels. … Like if you want to find my repo, you can find it.
   It's public." So no video shows, says or describes an address of a repository. A credit may
   say that the code is public, and leaves it there. `UploadCopySchema` refuses such an address in
-  an upload's title or description, and the stages' closing line has none (`frame-words.ts`);
-  what a script says or a picture shows is review's.
+  the title and description a show fills, and the stages' closing line has none
+  (`frame-words.ts`); a description written by hand, what a script says and what a picture shows
+  are review's. The authorship end card's address waits on the owner.
 - **No editorial work for the owner** (owner, 2026-11-21, C1028). The owner doesn't edit
   videos or design thumbnails. Every thumbnail comes from one deterministic, generic template
   that code fills from the episode's own facts, and a change of style (a pencil look, glass,

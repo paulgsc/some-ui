@@ -28,7 +28,8 @@ const NO_ANGLES = /^[^<>]*$/
  * An address of the owner's code on GitHub. No upload carries one (C3056):
  * the code is public, and a video doesn't send anyone to it.
  */
-const CODE_ADDRESS = /github\.com\/paulgsc|paulgsc\.github\.io/i
+const CODE_ADDRESS =
+  /github(?:usercontent)?\.com[/:]paulgsc\b|paulgsc\.github\.io/i
 const NO_CODE_LINK = "an upload never links the code (C3056)"
 
 /**
