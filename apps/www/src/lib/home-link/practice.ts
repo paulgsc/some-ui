@@ -89,6 +89,7 @@ import {
 } from "./session-notes"
 import { wireStopsHome } from "./session-notes-copy"
 import { onShelfRemoval, removalsWaiting, sendRemovals } from "./shelf-removals"
+import { phoneRemovals } from "./shelf-removals-kept"
 import type { StudioReport } from "./studio-log"
 import { studioToSend } from "./studio-log"
 import { onHidden } from "./visibility"
@@ -171,7 +172,7 @@ export const practiceLane: LaneOf<"practice"> = {
     return drainHome(send, {
       read: readPhone,
       sendRemovals: (call, report) =>
-        sendRemovals(call, report, storage, pairing),
+        sendRemovals(call, report, storage, phoneRemovals, pairing),
       logGoing: () => logGoing(pairing, storage),
       studioGoing: () => studioGoing(pairing, storage),
       reflectionsGoing: () => reflectionsGoing(pairing, storage),

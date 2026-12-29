@@ -110,6 +110,10 @@ vi.mock("@/lib/home-link/credential", () => ({
     clear: (): Promise<void> => Promise.resolve(),
   },
 }))
+// None was removed from the shelf by hand.
+vi.mock("@/lib/home-link/shelf-removals-kept", () => ({
+  phoneRemovals: { recall: (): Promise<void> => Promise.resolve() },
+}))
 vi.mock("@/lib/home-link/going", () => ({
   shelfOnPhone: (): Promise<unknown> => Promise.resolve({}),
   readPhone: (): Promise<unknown> =>
