@@ -482,7 +482,7 @@ const DoIt = ({
         >
           {BRIEF_WORDS.doIt[act.via]}
         </Out>
-        {next(BRIEF_WORDS.through[act.via])}
+        {next(BRIEF_WORDS.through(act))}
       </div>
     )
   }

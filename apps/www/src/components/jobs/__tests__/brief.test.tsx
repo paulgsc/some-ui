@@ -18,6 +18,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { CompatAsked } from "@/lib/home-link/compat-read"
+import type { Answer, JobEvent, Outcome } from "@/lib/jobs/model"
 
 /** The epoch this build's copy of home is at, and what the paired one says of the build. */
 const home = vi.hoisted((): { epoch: number; deploy: string | null } => ({
@@ -571,6 +572,18 @@ describe("an exact request's slides (JC4)", () => {
     expect(screen.getByText("They’d like a first call with you.")).toBeTruthy()
   })
 
+  it("says under the way to do it what is left to me there (JT7, #4641)", async () => {
+    for (const [message, says] of [
+      ["05", /^It opens their page/],
+      ["09", /with a reply started .* Fill in each \[bracket\], send it/],
+      ["12", /with the reply written .* attach the file, send it/],
+    ] as const) {
+      await showAsk(message, 3)
+      expect(screen.getByText(says)).toBeTruthy()
+      cleanup()
+    }
+  })
+
   it("says each ask by its own facts, never another's", async () => {
     await showAsk("04", 0)
     expect(screen.getByText("Up to 3")).toBeTruthy()
@@ -676,6 +689,162 @@ describe("an exact request's slides (JC4)", () => {
     cleanup()
     render(<BriefScreen outcomeId={id} card={0} onCard={vi.fn()} />)
     expect(screen.getByText("An assessment")).toBeTruthy()
+  })
+
+  it("reads the same, and lets me answer again, whatever became of a job whose request I answered (JT6, #4642, C1896)", async () => {
+    mockJobs()
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { BriefScreen } = await import("@/components/jobs/brief")
+    const jobs = phoneJobs()
+    const { sampleBrief } = await import("@some-ui/job-desk/sample")
+    const answers: ReadonlyArray<Answer> = [
+      { answer: "no-go", reason: "timing" },
+      { answer: "done" },
+      { answer: "scheduled" },
+      { answer: "scheduled", on: "2026-12-20" },
+    ]
+    const cases = answers.flatMap((said) =>
+      (["interview", "screen", "reply", "offer"] as const).flatMap((event) =>
+        [true, false].flatMap((withDeck) =>
+          [true, false].map((listed) => ({ said, event, withDeck, listed }))
+        )
+      )
+    )
+    const told = cases.flatMap(({ said, event, withDeck, listed }, n) => {
+      const fingerprint = `company ${String(n)}|role|remote`
+      const mailed = (id: string, day: string, of: Outcome): JobEvent => ({
+        id: `mail-${id}${String(n)}`,
+        at: `${day}T18:00:00Z`,
+        type: "outcome",
+        fingerprint,
+        event: of,
+        on: day,
+        note: "",
+        source: "mail",
+      })
+      const [ask, sibling] = [
+        mailed("a", "2026-12-07", event),
+        mailed("b", "2026-12-08", "interview"),
+      ]
+      jobs.keeping.merged(
+        [
+          ...(listed
+            ? [
+                {
+                  id: `mail-applied-${String(n)}`,
+                  at: "2026-12-01T18:00:00Z",
+                  type: "applied",
+                  fingerprint,
+                  company: `Company ${String(n)}`,
+                  title: "Role",
+                  location: "Remote",
+                  board: "indeed",
+                  on: "2026-12-01",
+                  note: "",
+                  source: "mail",
+                } as const,
+              ]
+            : []),
+          ask,
+          sibling,
+        ],
+        false,
+        0
+      )
+      if (withDeck) {
+        const name = `job-brief-${ask.id}.json`
+        const file = { ...sampleBrief(), outcomeId: ask.id, fingerprint }
+        jobs.keeping.briefsFetched([{ name, file }], name, [])
+      }
+      jobs.answerOutcome(ask.id, said)
+      /** The four slides, "Not interested" opened on the last. */
+      const read = (): ReadonlyArray<string> =>
+        [0, 1, 2, LAST].map((card) => {
+          cleanup()
+          render(
+            <BriefScreen outcomeId={ask.id} card={card} onCard={vi.fn()} />
+          )
+          if (card === LAST) {
+            const no = screen.getByRole("button", { name: /Not interested$/ })
+            if (no.getAttribute("aria-expanded") === "false")
+              fireEvent.click(no)
+          }
+          // Ids differ from one drawing to the next.
+          return document.body.innerHTML.replaceAll(/_r_[0-9a-z]+_/g, "id")
+        })
+      const before = read()
+      jobs.keeping.merged([mailed("r", "2026-12-09", "rejected")], false, 0)
+      const after = read()
+      return before.flatMap((slide, at) =>
+        slide === after[at] ? [] : [{ said, event, withDeck, listed, at }]
+      )
+    })
+    expect(cases).toHaveLength(64)
+    expect(told).toEqual([])
+    // The last one's page, where I can answer it again.
+    fireEvent.click(screen.getByRole("button", { name: /I’ve done it$/ }))
+    expect(jobs.getSnapshot().state.log.at(-1)).toMatchObject({
+      type: "answered",
+      outcomeId: "mail-a63",
+      answer: "done",
+    })
+  })
+
+  it("lets go of its word that it was kept after a while, each time anew, and never of one that wasn't (#4645)", async () => {
+    vi.useFakeTimers()
+    await showAsk("05", 3)
+    const kept = (): boolean =>
+      screen.queryByText("Kept. It’s in your record.") !== null
+    const wait = (ms: number): void =>
+      act(() => {
+        vi.advanceTimersByTime(ms)
+      })
+    const done = (): void => {
+      fireEvent.click(screen.getByRole("button", { name: /I’ve done it$/ }))
+    }
+    done()
+    wait(4_000)
+    done()
+    wait(4_000)
+    expect(kept()).toBe(true)
+    wait(1_000)
+    expect(kept()).toBe(false)
+    const { phoneJobs } = await import("@/lib/jobs")
+    vi.spyOn(phoneJobs(), "answerOutcome").mockReturnValue(false)
+    done()
+    wait(60_000)
+    expect(
+      screen.getByText("That wasn’t kept on this phone. Try again.")
+    ).toBeTruthy()
+  })
+
+  it("lets go of its word that one is put aside too", async () => {
+    vi.useFakeTimers()
+    await showAsk("09", 3)
+    const says = "Saved for later. It’s on Today, under your work."
+    fireEvent.click(screen.getByRole("button", { name: "Later" }))
+    expect(screen.getByText(says)).toBeTruthy()
+    act(() => {
+      vi.advanceTimersByTime(5_000)
+    })
+    expect(screen.queryByText(says)).toBeNull()
+  })
+
+  it("keeps saying that it closed only some of a job's requests", async () => {
+    vi.useFakeTimers()
+    await showAsk("04", 3)
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { answerOutcome } = phoneJobs()
+    vi.spyOn(phoneJobs(), "answerOutcome").mockImplementation(
+      (id, said) => id === "mail-18f0000000000004" && answerOutcome(id, said)
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Not interested" }))
+    fireEvent.click(screen.getByRole("button", { name: /^The whole job/ }))
+    fireEvent.click(screen.getByRole("button", { name: "The pay" }))
+    act(() => {
+      vi.advanceTimersByTime(60_000)
+    })
+    expect(screen.getByText(/^This request is closed\. Not every/)).toBeTruthy()
   })
 
   it("keeps what I began while I'm away, and says what I opened, never that I did it", async () => {

@@ -371,6 +371,7 @@ async function main(): Promise<void> {
     podcast,
     "--stage",
     "podcast",
+    "--guide",
     "--review",
     reviewFile,
   ])

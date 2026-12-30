@@ -1,0 +1,22 @@
+{
+  "id": "C3124",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-render/src/essay-review.ts",
+    "some-ui:packages/video-render/src/essay-panel.ts",
+    "some-ui:docs/conversation-essays.md"
+  ],
+  "chose": "A review's plan says who the essay is for. Strangers are asked about it only when it is for them; an essay only the owner will hear skips the viewers. A 15-second stretch that leaves most viewers with nothing, or that nobody would stop for, is a finding to answer, not a refusal.",
+  "options": [
+    "every essay faces strangers; rejected: they turned away from two guides the owner had approved",
+    "refuse on a stretch as on the opening; rejected: no whole script has a verdict to set that bar, and it flags stretches of guides the owner liked",
+    "the plan says who it is for, and a stretch is a finding (chosen)"
+  ],
+  "gray": "The owner wants any part of a video to leave something. They haven't said whether their private guides must hold a stranger, and the trial showed the two aren't the same test.",
+  "undo": "Record a call that moves this one; drop `audience` from the plan, or make `stretchProblems` refuse.",
+  "refs": [
+    "#4611",
+    "#2980"
+  ]
+}

@@ -4,13 +4,15 @@
  * each card is, and what I can say I did. One table, so no machinery reaches
  * the screen (CLAUDE.md, "State in the person's terms").
  */
-import { counted, formatDay } from "@some-ui/core-utils"
+import { assertNever, counted, formatDay } from "@some-ui/core-utils"
 import type {
   BriefCardKind,
   NextStepKind,
   NextStepReason,
   StepAct,
 } from "@some-ui/job-desk"
+
+import type { AnsweredAsk } from "./briefs"
 
 /**
  * A kind of step: its name and what they ask,
@@ -66,6 +68,41 @@ const ANEW: Readonly<
   },
 }
 
+/** What an ask is before a deck says: a screen may be a call or a test. */
+const ASKED: Readonly<Record<AnsweredAsk["event"], string>> = {
+  reply: "A reply",
+  screen: "A screen or a test",
+  interview: "An interview",
+  offer: "An offer",
+}
+
+/** My answer, in a row: what follows from it, its own page says. */
+function answerSays(answer: AnsweredAsk["answer"]): string {
+  switch (answer.answer) {
+    case "done": {
+      return BRIEF_WORDS.said.done
+    }
+    case "go": {
+      return BRIEF_WORDS.said.go
+    }
+    case "scheduled": {
+      return BRIEF_WORDS.said.scheduled(answer.on)
+    }
+    case "no-go": {
+      return `Closed by you: ${REASON_LOWER[answer.reason]}.`
+    }
+    default: {
+      return assertNever(answer)
+    }
+  }
+}
+
+/**
+ * A blank left in a reply for me ("[choose one]", MAIL.md step 8): words in
+ * brackets. A code ("[REQ-12]") or a link's text is none.
+ */
+const BLANK = /\[[^\]\n]+ [^\]\n]+\](?!\()/
+
 export const BRIEF_WORDS = {
   /** A company no email or posting gave a name for. */
   noName: "A company not named",
@@ -109,12 +146,14 @@ export const BRIEF_WORDS = {
     link: "Do it on their page",
     reply: "Open your reply",
   } satisfies Record<StepAct["via"], string>,
-  /** Under "Do it", what happens and what's left to me. */
-  through: {
-    link: "It opens their page. Then say here what you did.",
-    reply:
-      "It opens your mail app with the reply written and addressed. Check it, send it, then say here what you did.",
-  } satisfies Record<StepAct["via"], string>,
+  /** Under "Do it", what happens and what's left to me, in a reply its blanks and its file. */
+  through: (act: StepAct): string => {
+    if (act.via === "link")
+      return "It opens their page. Then say here what you did."
+    const hasBlank = BLANK.test(act.body)
+    const file = /\battach/i.test(act.body) ? "attach the file, " : ""
+    return `It opens your mail app with ${hasBlank ? "a reply started" : "the reply written"} and addressed. ${hasBlank ? "Fill in each [bracket]" : "Check it"}, ${file}send it, then say here what you did.`
+  },
   /** The deck's own suggestion, on its last card. */
   suggests: {
     go: "It suggests going through.",
@@ -184,6 +223,20 @@ export const BRIEF_WORDS = {
     cancelled: "Your mail shows they called it off.",
     lapsed: "Its day passed, and nothing in your mail shows it was done.",
   },
+  /** Over the requests I answered, in Record (#4642). */
+  answered: "Requests you answered",
+  /** One of them: what it asked and when, then what I said of it. */
+  answeredSays: ({
+    kind,
+    event,
+    on,
+    answer,
+  }: Pick<AnsweredAsk, "kind" | "event" | "on" | "answer">): string =>
+    `${kind === null ? ASKED[event] : STEP[kind].name}, asked ${formatDay(on)}. ${answerSays(answer)}`,
+  /** The way back to it. */
+  openAnswered: "Open it",
+  /** The older ones, which the list leaves out until asked. */
+  moreAnswered: "Show older ones",
   /** Answering again is kept too, and the newest answer stands. */
   changeMind: "Change your answer",
   /** Beside it, once I let one from my mail pass. */
