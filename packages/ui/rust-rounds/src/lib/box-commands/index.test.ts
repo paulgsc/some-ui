@@ -4,7 +4,9 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -24,7 +26,6 @@ const clean = (): NodeJS.ProcessEnv =>
     Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))
   )
 
-/** Where the owner's work is kept, beside the `cache` a test pastes under. */
 const dataOf = (cache: string): string => join(cache, "data")
 
 /**
@@ -493,12 +494,37 @@ describe("a desk folder an older command left in the cache (C3132)", () => {
     ])
   })
 
-  it("is used where it is while a Vim has it open", () => {
+  it("is used where it is while it holds a Vim's swap file, or is a link", () => {
+    const swap = left()
+    writeFileSync(join(swap.before, ".main.rs.swp"), "")
+    const link = left()
+    renameSync(link.before, `${link.before}-kept`)
+    symlinkSync(`${NAME}-kept`, link.before)
+    for (const { cache, before, desk } of [swap, link]) {
+      expect(paste(open, cache)).toBe(`vim main.rs in ${before}\n`)
+      expect(main(before)).toBe("// old\n")
+      expect(existsSync(desk)).toBe(false)
+    }
+  })
+
+  it("is left alone when both places are one folder", () => {
     const { cache, before, desk } = left()
-    writeFileSync(join(before, ".main.rs.swp"), "")
-    expect(paste(open, cache)).toBe(`vim main.rs in ${before}\n`)
+    mkdirSync(join(dataOf(cache), "rr"), { recursive: true })
+    symlinkSync(join(cache, "rr", "desk"), join(dataOf(cache), "rr", "desk"))
+    expect(paste(open, cache)).toBe(`vim main.rs in ${desk}\n`)
+    expect(main(before)).toBe("// old\n")
+    expect(existsSync(`${desk}-from-cache`)).toBe(false)
+  })
+
+  it("opens nothing when it can't be moved whole", () => {
+    const { cache, before, desk } = left()
+    const cut = 'mv() { mkdir -p "$2"; echo cut > "$2/main.rs"; return 1; }'
+    const { status, stdout } = pasted(`${cut}\n${open}`, cache)
+    expect([status, stdout]).toEqual([1, ""])
     expect(main(before)).toBe("// old\n")
     expect(existsSync(desk)).toBe(false)
+    expect(paste(open, cache)).toBe(`vim main.rs in ${desk}\n`)
+    expect(main(desk)).toBe("// old\n")
   })
 })
 
