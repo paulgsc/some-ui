@@ -1,8 +1,9 @@
 /**
  * The interview week's exchange with home (IW5; home's half is
  * paulgsc/server#847, `handlers/interview_weeks.rs`), pure over a `HomeCall`
- * and what this phone keeps (`./store`). apps/www's interview lane
- * (`lib/home-link/interview.ts`) runs it.
+ * and what this phone keeps (`./store`). The weeks are read beside the lanes
+ * (`lib/home-link/jobs-reads`); the Jobs lane takes the sends
+ * (`lib/home-link/interview.ts`).
  *
  * - **The weeks** (`exchangeInterviewWeeks`): `GET /interview-weeks`, then
  *   each week this phone lacks, newest first, at most

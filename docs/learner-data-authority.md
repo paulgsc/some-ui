@@ -897,9 +897,11 @@ it with its own ask, not a lane's run.
   not retried by the link: the next moment is the next try (`native-http` asks
   another network once when a request never reached home, NA2; and the link
   sends a write of Ideas home called late, having written nothing, again under
-  a new number, twice at most, WRO1). A Jobs screen's pull reads the
-  morning's picks as the person's own read, never waiting on a lane's run
-  (`askJobsPicks`, JP1). Korean's looks at home's lists are read by topik's own
+  a new number, twice at most, WRO1). What the Jobs screens show
+  of home's is read beside the lanes, never by a lane's run
+  (`lib/home-link/jobs-reads`, JP1, HERD9): as the app or the network comes
+  back, a Jobs screen opens, the phone is paired or home can be asked again,
+  unless read moments ago, and by a pull on a Jobs screen. Korean's looks at home's lists are read by topik's own
   query, on the lesson mounting and the app coming back to the front, never on
   an interval, a reconnect or a retry.
 - _Falsified by:_ a hunk to `lib/home-link/kept-watch.ts` that reaches
@@ -943,7 +945,9 @@ it with its own ask, not a lane's run.
   retries a request; one that makes a lane's `revision` stand still when what
   it would send changes on this phone; one to `leetype-log.ts`'s `sendLogs`
   that sends an event `taken` says home took; one that has the Jobs refresher
-  (`lib/jobs/pull.ts`) wait on a lane's run; one that has topik's
+  (`lib/jobs/pull.ts`) wait on a lane's run, or has `beside.ts` or
+  `jobs-reads.ts` read home at a moment this claim doesn't name, a timer's
+  among them; one that has topik's
   `routine-files-queries` or `home-sets-queries` ask on an interval, a
   reconnect or a retry, or `routine.ts` start a look while one under the same
   pairing is on its way or keep an answer whose pairing is not the phone's when
@@ -951,7 +955,7 @@ it with its own ask, not a lane's run.
   without carrying the claim to its new place.
 - _Scope:_ `apps/www/src/lib/home-link/kept-watch.ts`, `lanes.ts`, `lane-order.ts`,
   `kept-runtime.ts`, `kept-model.ts`, `pull.ts`, `runtime.ts`, `model.ts`,
-  `routine.ts`, `leetype-log.ts`, `quickfire.ts` and each lane's `revision` beside them;
+  `routine.ts`, `leetype-log.ts`, `quickfire.ts`, `beside.ts`, `jobs-reads.ts` and each lane's `revision` beside them;
   `apps/www/src/components/device-home-glyph.tsx`,
   `apps/www/src/components/settings/device-kept-on-home.tsx`,
   `apps/www/src/components/aph/device-aph-lane.tsx`,

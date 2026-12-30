@@ -57,7 +57,7 @@ async function asked(send: HomeCall, path: string): Promise<HomeExchanged> {
 const LANES = [
   {
     lane: exchangeJobsLane,
-    asks: ["/jobs", "/interview-weeks", "/interview-weeks/2026-w47/record"],
+    asks: ["/jobs", "/interview-weeks/2026-w47/record"],
   },
   {
     lane: exchangeRustRoundsLane,

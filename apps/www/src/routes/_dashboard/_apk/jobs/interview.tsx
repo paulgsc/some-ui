@@ -28,7 +28,7 @@ import { InSession, sessionOf } from "@/components/jobs/interview/to"
  * the voice lane's last run (`ideaHome`). Whether home holds a send is read
  * from what the link last heard (`homeHoldsInterviewSend`), and a closed
  * week asks home's own record what was sent (`askWeekRecord`, RR30), once
- * each opening. The Jobs lane brings the weeks and takes the sends
+ * each opening. The weeks are read beside the lanes (HERD9), and the Jobs lane takes the sends
  * (`lib/home-link/interview`).
  */
 /** Which of the week's pages is up, for ENGAGE (WALK5, C861), while a week is. */
