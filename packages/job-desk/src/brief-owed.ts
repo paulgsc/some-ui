@@ -122,11 +122,12 @@ export function waitingOf(input: OwedInput): ReadonlyArray<Owed> {
         })
         break
       }
-      // An application asks nothing of me until a reply to it does, and a
-      // step's settlement asks nothing new.
+      // An application asks nothing of me until a reply to it does, and
+      // neither a step's settlement nor news that it goes on asks anything.
       case "some-ui.job-application/1":
       case "some-ui.job-step/1":
-      case "some-ui.job-booking/1": {
+      case "some-ui.job-booking/1":
+      case "some-ui.job-going-on/1": {
         break
       }
       default: {

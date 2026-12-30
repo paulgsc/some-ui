@@ -1,0 +1,21 @@
+{
+  "id": "C3113",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/mail.ts",
+    "some-ui:packages/job-desk/MAIL-EVERY.md",
+    "some-ui:packages/job-desk/scripts/check.mjs"
+  ],
+  "chose": "A later reading of a message that finds a request the kept files don't account for puts it under the message's next id free (C3084), never under an id any kind of file already holds. The checker refuses a used id, and tells a file the mailbox holds from a draft beside it. A booking or a step has one id, so there the first stands.",
+  "options": [
+    "the next id free, and the checker refuses a used one (chosen)",
+    "put it under the used id; rejected: home records the first event under an id only, so the request would be lost without a word",
+    "leave the message unsure; rejected: a request I have to answer would wait on me finding it in the inbox"
+  ],
+  "gray": "Two readings of one email can differ, and which of them I see decides whether I hear of a request.",
+  "undo": "Drop the paragraph from MAIL-EVERY.md and the finding from the checker; ids already kept stay readable.",
+  "refs": [
+    "#4607"
+  ]
+}

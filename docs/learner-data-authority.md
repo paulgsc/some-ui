@@ -99,7 +99,7 @@ and only while that file's switch reads `on`.
   again and found it asks nothing else (JM2). A job email stays
   only when the owner must read it to act (C2433).
   Never one that another file kept of it still holds: an ask not let pass, a
-  booking, or an outcome taken back (TM1, `packages/job-desk/src/trash.ts`).
+  booking, news that an application goes on, or an outcome taken back (TM1, `packages/job-desk/src/trash.ts`).
   Single messages, never a thread, and to Gmail's trash, which keeps them 30
   days. Nothing else is trashed, and it never replies, sends or labels.
 - **What leaves the mail:** one file per message it is sure of, in the

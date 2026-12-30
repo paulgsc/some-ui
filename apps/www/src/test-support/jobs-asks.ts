@@ -47,7 +47,8 @@ function eventOf(event: MailEvent): ReadonlyArray<JobEvent> {
     }
     case "some-ui.job-application/1":
     case "some-ui.job-step/1":
-    case "some-ui.job-booking/1": {
+    case "some-ui.job-booking/1":
+    case "some-ui.job-going-on/1": {
       throw new Error(`no ask: ${event.id}`)
     }
     default: {

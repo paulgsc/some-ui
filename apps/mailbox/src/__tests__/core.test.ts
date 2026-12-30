@@ -5599,10 +5599,13 @@ describe("the rest of the family of jobs events read from mail (C1940)", () => {
     )
   const APPLIED = sample("sample.application.json")
   const WAITING = sample("sample.waiting.json")
+  const GOING_ON = sample("sample.going-on.json")
   const APPLIED_BODY: Record<string, unknown> = JSON.parse(APPLIED)
   const WAITING_BODY: Record<string, unknown> = JSON.parse(WAITING)
   const APPLIED_AS = `applied-${String(APPLIED_BODY.id)}.json`
   const WAITING_AS = `waiting-${String(WAITING_BODY.id)}.json`
+  const GOING_ON_BODY: Record<string, unknown> = JSON.parse(GOING_ON)
+  const GOING_ON_AS = `going-on-${String(GOING_ON_BODY.id)}.json`
   const asRoutine = (d: Deps, name: string, body: string): Promise<Response> =>
     put(d, "outcome", name, { body })
 
@@ -5611,8 +5614,9 @@ describe("the rest of the family of jobs events read from mail (C1940)", () => {
     const d = deps(memoryStore(), [], rings)
     expect((await asRoutine(d, APPLIED_AS, APPLIED)).status).toBe(201)
     expect((await asRoutine(d, WAITING_AS, WAITING)).status).toBe(201)
+    expect((await asRoutine(d, GOING_ON_AS, GOING_ON)).status).toBe(201)
     expect((await asRoutine(d, APPLIED_AS, APPLIED)).status).toBe(200)
-    expect(rings).toEqual(["outcome", "outcome"])
+    expect(rings).toEqual(["outcome", "outcome", "outcome"])
     const read = await send(d, "GET", `/v1/outcome/items/${APPLIED_AS}`, {
       token: HOME,
     })
@@ -5702,6 +5706,22 @@ describe("the rest of the family of jobs events read from mail (C1940)", () => {
     [{ ...WAITING_BODY, note: "a".repeat(201) }, "note must be at most"],
   ])("refuses the reply that waits %j", async (body, why) => {
     const response = await asRoutine(deps(), WAITING_AS, JSON.stringify(body))
+    expect([response.status, await response.text()]).toEqual([
+      422,
+      expect.stringContaining(why),
+    ])
+  })
+
+  it.each([
+    [{ ...GOING_ON_BODY, note: "" }, "note is not part of"],
+    [{ ...GOING_ON_BODY, outcome: "reply" }, "outcome is not part of"],
+    [{ ...GOING_ON_BODY, company: "Acme" }, "company is not part of"],
+    [{ ...GOING_ON_BODY, fingerprint: "acme" }, "fingerprint must name"],
+    [{ ...GOING_ON_BODY, id: "mail-other" }, "the name must carry"],
+    [{ ...GOING_ON_BODY, on: "2026-02-30" }, "on must be the day"],
+    [{ ...GOING_ON_BODY, sent: "2026-12-07" }, "sent must be when"],
+  ])("refuses the news that an application goes on %j", async (body, why) => {
+    const response = await asRoutine(deps(), GOING_ON_AS, JSON.stringify(body))
     expect([response.status, await response.text()]).toEqual([
       422,
       expect.stringContaining(why),

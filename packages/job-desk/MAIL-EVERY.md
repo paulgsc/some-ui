@@ -136,7 +136,8 @@ the one before was kept (`201` or `200`):
    `some-ui.job-waiting/1` with none, its outcome what it asks (`screen`,
    `interview`, `reply` or `offer`, as `MAIL.md`'s step 5 tells them). The
    first is `mail-<message id>`, the next `mail-<message id>-a2`, then `-a3`,
-   to `-a9` (C3084), in the order the message asks them.
+   to `-a9` (C3084), in the order the message asks them, past any id that is
+   used already (below).
 2. **Each appointment:** `some-ui.job-booking/1`, `booking-<outcomeId>-<message
    id>` (`src/sample.bookings.json`; C3086), for the step in `steps`'
    `appointments`, or the request kept earlier in this run, that it is about,
@@ -158,8 +159,23 @@ the one before was kept (`201` or `200`):
    One of an application the record holds, or that it goes on with nothing
    asked, needs no file.
 
-`409` means an earlier check kept that id with other words: the first stands,
-and counts as kept. More than nine requests, an appointment that could be for
+**A later reading never goes under an id already used** (C3113). Before you
+name a message's files, look in `<scratch>/outcome/` for what earlier checks
+kept of it, of any kind (`…-mail-<message id>.json`, `-a2` to `-a9` too). Each
+of those accounts for one thing the message says: put nothing for that one
+again. Two requests alike, two tests of one job say, need two files, so when
+one is kept the second is still to put. Whatever isn't accounted for takes the
+message's next id free, whatever kind of file holds the ones before: home
+records the first file under an id and tells me of no second, so a request put
+under a used one would be lost. `check` refuses a used `mail-` id. When it
+names a file you wrote and never put, delete that one, and check again.
+
+A `409` for an id that starts `mail-` means an earlier check kept it with
+other words. When what it kept says the same thing, the first stands, and
+counts as kept; else this one takes the next id free. A booking or a step has
+no next id: on its `409` the first stands, and counts as kept.
+
+More than nine requests, an appointment that could be for
 two steps, or a file that can't be made to pass: keep what can be kept, put no
 news, and settle the message as `unsure`. A put that fails is `failed`: go on
 to the next message, and the next check reads this one again.
