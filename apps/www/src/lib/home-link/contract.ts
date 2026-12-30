@@ -27,7 +27,19 @@ export const CREDENTIAL_DEADLINE_MS = 5_000
  * retryable.
  */
 export type CredentialPort = {
-  read: () => Promise<{ record: string | null; lost: boolean }>
+  read: () => Promise<{
+    record: string | null
+    lost: boolean
+    /**
+     * How long the paired home still asked the phone's native sender to leave it alone
+     * (AD3, `NativeSends.java`); absent or 0 when it didn't.
+     */
+    busyForMs?: number
+    /** As `busyForMs`, with what a page before this one told: for a page as it opens. */
+    keptBusyForMs?: number
+  }>
+  /** The home at `base` asked this page to leave it alone for `forMs`, which native code keeps too (AD3). */
+  busy?: (base: string, forMs: number) => Promise<void>
   write: (record: string) => Promise<void>
   clear: () => Promise<void>
 }

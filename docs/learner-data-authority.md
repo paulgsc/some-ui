@@ -837,8 +837,9 @@ was silent, so the run ended as if all had gone.
 
 Everything the page keeps for home goes through one wiring
 (`lib/home-link/lanes.ts`). Clock's sensed records alone have a second way:
-Java sends each as the phone senses it, the app open or closed (`ClockOutbox`,
-C2254), and this invariant doesn't reach it. A lane declares its exchange, how its record moves
+with no page in front, Java sends each it still holds (`ClockOutbox`, C2254),
+one at a time at the pace's rate with no burst (`NativeSends`, HERD7), and
+this invariant doesn't reach it. A lane declares its exchange, how its record moves
 and its sheet's counts; every lane shares the runtime (`kept-runtime.ts`), the
 watch (`kept-watch.ts`) and the app shell's mounting of it
 (`components/device-home-glyph.tsx`'s `HomeLanes`, on every screen of the
