@@ -1,9 +1,9 @@
 /**
  * @vitest-environment jsdom
  *
- * A next step's deck on the phone (JOBMAIL-STEP): its cards one a page, the
- * page the route's, the step from its kind's template with the way out to
- * their page, and on the last card what I did, said with one tap, kept as an
+ * An ask's four slides on the phone (JOBMAIL-STEP, JC4), one a page, the
+ * page the route's: what they ask, the job as I applied, the company, and on
+ * the last the way out to their page and what I did, said with one tap, kept as an
  * `answered` event with its day or why, and my words if any.
  */
 import type { JobBrief } from "@some-ui/job-desk"
@@ -11,10 +11,14 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const FP = "acme|data analyst|remote"
-/** The last card's page: the suggestion, where I say what I did. */
-const LAST = 7
+/** The last slide, where I say what I did. */
+const LAST = 3
 
 function mockJobs(): void {
+  // The phone's build, the only one with this screen.
+  vi.doMock("@/lib/build-profile", () => ({
+    hasAudience: (): boolean => true,
+  }))
   vi.doMock("@/lib/jobs", async () => {
     const { createJobsRuntime } = await import("@/lib/jobs/runtime")
     const { ports } = await import("@/lib/jobs/__tests__/fixture")
@@ -32,6 +36,7 @@ function mockJobs(): void {
 
 afterEach(() => {
   cleanup()
+  vi.doUnmock("@/lib/build-profile")
   vi.doUnmock("@/lib/jobs")
   vi.doUnmock("@tanstack/react-router")
   vi.resetModules()
@@ -75,7 +80,7 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
     expect(
       screen.getByRole("heading", { name: "What they’re asking" })
     ).toBeTruthy()
-    fireEvent.click(screen.getByRole("button", { name: "Next page of cards" }))
+    fireEvent.click(screen.getByRole("button", { name: "Next page of slides" }))
     expect(onCard).toHaveBeenCalledWith(1)
   })
 
@@ -105,6 +110,14 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
       screen.getByText("They’d like you to take a test or a take-home.")
     ).toBeTruthy()
     expect(screen.getByText(/^Their date: .* · About 60 minutes$/)).toBeTruthy()
+    // One recorded by hand has no email to point to.
+    expect(
+      screen.getByText(
+        "You recorded this yourself, so what they wrote isn’t here."
+      )
+    ).toBeTruthy()
+    cleanup()
+    await showBrief(LAST)
     expect(
       screen
         .getByRole("link", { name: "Do it on their page" })
@@ -220,7 +233,7 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
   })
 
   it("opens a ready reply in my mail app, addressed and written (JOBMAIL-ACT)", async () => {
-    await showBrief(0, vi.fn(), (b) => {
+    await showBrief(LAST, vi.fn(), (b) => {
       if (b.schema !== "some-ui.job-brief/3") throw new Error("a /3 sample")
       const [step, ...rest] = b.cards
       return {
@@ -246,13 +259,28 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
     )
   })
 
-  it("shows the company's highlights and lowlights as cards of their own", async () => {
-    await showBrief(3)
-    expect(screen.getByRole("heading", { name: "Highlights" })).toBeTruthy()
+  it("shows the company, its highlights and lowlights and how I fit both ways as looked up since, sources one tap down", async () => {
+    await showBrief(2)
+    for (const name of [
+      "The job",
+      "The company",
+      "Highlights",
+      "Lowlights",
+      "Why you fit",
+      "Why you might not",
+    ]) {
+      expect(screen.getByRole("heading", { name })).toBeTruthy()
+    }
+    expect(screen.getByText("Looked up Dec 9.")).toBeTruthy()
+    const from = screen.getByText("Where this comes from").closest("details")
+    expect(from?.open).toBe(false)
+    expect(from?.querySelector("a")?.getAttribute("href")).toBe(
+      "https://acme.example/careers/data-analyst"
+    )
   })
 
   it("still shows a /2 deck, its page as Do it", async () => {
-    await showBrief(0, vi.fn(), (b) => {
+    await showBrief(LAST, vi.fn(), (b) => {
       if (b.schema !== "some-ui.job-brief/3") throw new Error("a /3 sample")
       const [step, job, company, , , fitFor, fitAgainst, suggestion] = b.cards
       return {
@@ -355,11 +383,11 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
     expect(screen.queryByText(/A message on/)).toBeNull()
   })
 
-  it("says there is no brief when none has come", async () => {
+  it("says nothing waits at an address no ask has", async () => {
     mockJobs()
     const { BriefScreen } = await import("@/components/jobs/brief")
     render(<BriefScreen outcomeId="mail-x" card={0} onCard={vi.fn()} />)
-    expect(screen.getByText("No brief for this one.")).toBeTruthy()
+    expect(screen.getByText("Nothing here waits on you.")).toBeTruthy()
     // Nothing in the record to answer.
     expect(screen.queryByRole("button", { name: "I’ve done it" })).toBeNull()
   })
@@ -404,11 +432,26 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
         0
       )
       const { BriefScreen } = await import("@/components/jobs/brief")
-      render(<BriefScreen outcomeId="r1" card={0} onCard={vi.fn()} />)
+      const slide = (card: number): React.JSX.Element => (
+        <BriefScreen outcomeId="r1" card={card} onCard={vi.fn()} />
+      )
+      const { rerender } = render(slide(0))
       expect(screen.getByText("Data Analyst at Acme")).toBeTruthy()
       expect(
         screen.getByText("Dec 8: They wrote back, and the next step is yours.")
       ).toBeTruthy()
+      if (source === "mail") {
+        expect(
+          screen.getByText(
+            "Their exact words aren’t kept here. They’re in the email."
+          )
+        ).toBeTruthy()
+      }
+      // With no deck, what the record itself holds of the application.
+      rerender(slide(1))
+      expect(screen.getByText("Indeed")).toBeTruthy()
+      expect(screen.getByText("Not kept then: the pay.")).toBeTruthy()
+      rerender(slide(LAST))
       fireEvent.click(screen.getByRole("button", { name: "Not this one" }))
       act(() => {
         fireEvent.click(screen.getByRole("button", { name: "The role" }))
@@ -424,4 +467,142 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
       })
     }
   )
+})
+
+describe("an exact request's slides (JC4)", () => {
+  async function showAsk(message: string, card: number): Promise<void> {
+    mockJobs()
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { seedRequests } = await import("@/test-support/jobs-asks")
+    seedRequests(phoneJobs())
+    const { BriefScreen } = await import("@/components/jobs/brief")
+    render(
+      <BriefScreen
+        outcomeId={`mail-18f00000000000${message}`}
+        card={card}
+        onCard={vi.fn()}
+      />
+    )
+  }
+  const link = (name: string): string | null | undefined =>
+    screen.queryByRole("link", { name })?.getAttribute("href")
+
+  it("says each ask by its own facts, never another's", async () => {
+    await showAsk("04", 0)
+    expect(screen.getByText("Up to 3")).toBeTruthy()
+    expect(screen.getByText("Allowed, if you say you used it")).toBeTruthy()
+    expect(screen.getByText("log-reading-worksheet.pdf")).toBeTruthy()
+    expect(screen.getByText(/^Please complete the log-reading/)).toBeTruthy()
+    expect(link("Open the email")).toBe(
+      "https://mail.google.com/mail/#all/18f0000000000004"
+    )
+    // The same job's other ask, named here and a tap away.
+    expect(screen.getByText("They also asked")).toBeTruthy()
+    expect(screen.getByText("Choose a time")).toBeTruthy()
+    cleanup()
+    await showAsk("12", 0)
+    expect(screen.queryByText("log-reading-worksheet.pdf")).toBeNull()
+    expect(screen.queryByText("Up to 3")).toBeNull()
+    expect(screen.queryByText("They also asked")).toBeNull()
+  })
+
+  it("leads to their page, a ready reply, or the address and the email, whichever they gave", async () => {
+    await showAsk("05", 3)
+    expect(link("Do it on their page")).toBe(
+      "https://northline-systems.example/schedule"
+    )
+    cleanup()
+    await showAsk("09", 3)
+    expect(
+      screen
+        .getByRole("link", { name: "Open your reply" })
+        .getAttribute("target")
+    ).toBeNull()
+    expect(link("Open your reply")).toMatch(
+      /^mailto:recruiting@pine-network\.example\?subject=/
+    )
+    cleanup()
+    await showAsk("08", 3)
+    expect(link("Write to hiring@ridge-computing.example")).toBe(
+      "mailto:hiring@ridge-computing.example"
+    )
+    expect(link("Open the email")).toMatch(/18f0000000000008$/)
+    expect(
+      screen.getByText(
+        "If there’s a link, it’s in the email. Then say here what you did."
+      )
+    ).toBeTruthy()
+  })
+
+  it("answers only the ask on screen, and moves nothing else on it", async () => {
+    await showAsk("04", 0)
+    const { phoneJobs } = await import("@/lib/jobs")
+    act(() => {
+      phoneJobs().answerOutcome("mail-18f0000000000010", { answer: "done" })
+    })
+    expect(screen.getByText("Choose a time")).toBeTruthy()
+    expect(screen.queryByText("You said it’s done.")).toBeNull()
+    act(() => {
+      phoneJobs().answerOutcome("mail-18f0000000000004", { answer: "done" })
+    })
+    expect(screen.getByText("You said it’s done.")).toBeTruthy()
+  })
+
+  it("says nothing of an application for a reply that matched none", async () => {
+    await showAsk("13", 1)
+    expect(
+      screen.getByText("No application of yours is matched to this one.")
+    ).toBeTruthy()
+    cleanup()
+    await showAsk("13", 2)
+    expect(screen.getByText("Looked up Dec 29.")).toBeTruthy()
+  })
+
+  it("holds still when a brief or a rejection comes while I look, and keeps what I'm writing", async () => {
+    mockJobs()
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { sampleBrief } = await import("@some-ui/job-desk/sample")
+    phoneJobs().addOutcome(FP, "interview")
+    const id = phoneJobs().getSnapshot().state.log.at(-1)?.id ?? ""
+    const { BriefScreen } = await import("@/components/jobs/brief")
+    // Past the last slide is the last.
+    const { container } = render(
+      <BriefScreen outcomeId={id} card={7} onCard={vi.fn()} />
+    )
+    // Its job isn't in the record's list: named as it is known, and still mine to answer.
+    expect(screen.getByText("data analyst at acme")).toBeTruthy()
+    fireEvent.change(screen.getByLabelText("In your own words (optional)"), {
+      target: { value: "Too far" },
+    })
+    const before = container.textContent
+    const name = `job-brief-${id}.json`
+    act(() => {
+      phoneJobs().keeping.briefsFetched(
+        [{ name, file: { ...sampleBrief(), outcomeId: id } }],
+        name,
+        []
+      )
+      phoneJobs().addOutcome(FP, "rejected")
+    })
+    expect(container.textContent).toBe(before)
+    expect(
+      screen.getByLabelText("In your own words (optional)")
+    ).toHaveProperty("value", "Too far")
+    // Opened again, a job that ended has nothing to answer.
+    cleanup()
+    render(<BriefScreen outcomeId={id} card={0} onCard={vi.fn()} />)
+    expect(screen.getByText("An assessment")).toBeTruthy()
+  })
+
+  it("picks a slide by its name", async () => {
+    const onCard = vi.fn()
+    await showBrief(0, onCard)
+    expect(
+      screen
+        .getByRole("button", { name: "Their ask" })
+        .getAttribute("aria-current")
+    ).toBe("step")
+    fireEvent.click(screen.getByRole("button", { name: "Your answer" }))
+    expect(onCard).toHaveBeenCalledWith(3)
+  })
 })

@@ -421,6 +421,27 @@
               "decision": "https://github.com/paulgsc/some-ui/issues/4415#issuecomment-8048292663"
             }
           ]
+        },
+        {
+          "id": "MI10",
+          "kind": "OA6",
+          "property": "outcome",
+          "claim": "The owner's job mail is checked, and home says when it hasn't been for two days.",
+          "requirement": "Once home has expected the mail check for two days, it tells the owner when, for two days, none has finished, a message has gone unread, or every check has left something it could not trash, while home's server runs, and again on Mondays while it lasts. A check that was partial, stopped, switched off or never ended doesn't count as finished; nor does a record home couldn't read.",
+          "verdict": "unproven",
+          "conclusion": "Nothing on home knows of a mail check yet: today's leaves only a summary in its own session, so if it stopped, nobody would be told.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "MAIL.md says its summary is the pass's only record, and home's routine_watch expects no mail check.",
+              "ref": "some-ui:packages/job-desk/MAIL.md"
+            }
+          ],
+          "tracked": "some-ui#4554",
+          "watch": {
+            "by": "none"
+          },
+          "amendments": []
         }
       ]
     },

@@ -121,6 +121,25 @@ const concerns = (level: Level): (() => JSX.Element) => {
 /** The sample's last card, where I answer: past every page there is. */
 const LAST = Number.MAX_SAFE_INTEGER
 
+/** One ask of the fictional inbox at slide `card` (JC4). */
+const slide = (message: string, card: number): (() => JSX.Element) => {
+  const At = (): JSX.Element => {
+    seedInbox()
+    return (
+      <div
+        style={{ display: "flex", flexDirection: "column", minHeight: "100%" }}
+      >
+        <BriefScreen
+          outcomeId={`mail-18f00000000000${message}`}
+          card={card}
+          onCard={noop}
+        />
+      </div>
+    )
+  }
+  return At
+}
+
 /** An ask no brief has come for, where I answer it. */
 const AskBare = (): JSX.Element => {
   seedAsks()
@@ -149,6 +168,12 @@ export const BRIEF_FIXTURES = {
     "/jobs"
   ),
   "jobs-choose": routed(concerns({ at: "asks", step: "choose-time" }), "/jobs"),
+  "ask-exact": routed(slide("04", 0), "/jobs/brief/x"),
+  "ask-times": routed(slide("05", 0), "/jobs/brief/x"),
+  "ask-applied": routed(slide("05", 1), "/jobs/brief/x"),
+  "ask-company": routed(slide("05", 2), "/jobs/brief/x"),
+  "ask-action": routed(slide("09", 3), "/jobs/brief/x"),
+  "ask-notice": routed(slide("13", 0), "/jobs/brief/x"),
   "ask-bare": routed(AskBare, "/jobs/brief/x"),
 }
 

@@ -14,7 +14,7 @@
  *   pairing still being read or made again, a tap, home busy, home not
  *   reached); where the
  *   other's run was (not started, waiting its turn on the pace, a request
- *   out, its last one); how many lanes wait beside it (one, three); how long
+ *   out, its last one, just ended: LF1, `../kept-watch`); how many lanes wait beside it (one, three); how long
  *   the other's backlog is; whether recordings come once or again while the
  *   others catch up; how the first lane's run ends (synced, refused by home,
  *   home silent or busy, once or each time);
@@ -23,7 +23,8 @@
  *   a door answering for it).
  * - _Proof:_ this file, over the real link, `./lanes`' wiring, watches and
  *   pace, on a fake clock; `drain-paced.test.ts` for a real Practice drain
- *   going on where it was stopped. "In any order" mixes the
+ *   going on where it was stopped. `herd.test.ts`, "LF1", for a lane asked
+ *   just as the other's run has ended. "In any order" mixes the
  *   dimensions at random, by seed.
  * - _Tolerance:_ the voice lane's own ideas, marks and videos go in its run,
  *   after its recordings. A lane that reads home before it sends reads again

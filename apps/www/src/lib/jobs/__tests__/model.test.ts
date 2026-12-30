@@ -8,7 +8,6 @@ import {
   noticeBoard,
   standingAnswers,
   waitingReplies,
-  owedOf,
 } from "@/lib/jobs/course"
 import { kitOf } from "@/lib/jobs/digests"
 import type {
@@ -581,7 +580,7 @@ describe("progressOf", () => {
 
 describe("courseOf", () => {
   const asks = (course: Course): ReadonlyArray<Outcome> =>
-    owedOf(course).map((o) => o.event)
+    course.owed.map((o) => o.event)
   const dayOf = (at: Date): string => at.toISOString().slice(0, 10)
   const debriefed = (result: "submitted" | "gave-up" | "closed"): JobsState =>
     record(record(opened, { type: "taken", ...ref() }), {
@@ -613,10 +612,11 @@ describe("courseOf", () => {
 
   it("offers nothing before the debrief, nor for one never sent", () => {
     const taken = record(opened, { type: "taken", ...ref() })
-    expect(course(taken)).toEqual({ kind: "applying" })
+    expect(course(taken)).toEqual({ kind: "applying", owed: [] })
     expect(course(debriefed("gave-up"))).toEqual({
       kind: "unsent",
       result: "gave-up",
+      owed: [],
     })
   })
 
@@ -683,11 +683,16 @@ describe("courseOf", () => {
     })
   })
 
-  it("leaves out outcomes dated before it was sent: they answered an earlier attempt", () => {
+  it("stands by what came since it was sent, and still shows an ask from before (JT3)", () => {
     const earlier = heard(debriefed("submitted"), "rejected", "2026-10-17")
     expect(course(earlier)).toMatchObject({ kind: "waiting", reached: null })
     const asked = heard(debriefed("submitted"), "screen", "2026-10-17")
-    expect(asks(course(asked))).toEqual([])
+    expect(course(asked)).toMatchObject({ kind: "waiting", reached: null })
+    expect(asks(course(asked))).toEqual(["screen"])
+    // Nor is it said to have gone unanswered while that waits.
+    expect(course(asked, "2026-12-30")).toMatchObject({
+      next: expect.not.arrayContaining(["no-reply-30d"]),
+    })
   })
 
   it("waits on what lies ahead, and says no reply only after thirty days of none", () => {

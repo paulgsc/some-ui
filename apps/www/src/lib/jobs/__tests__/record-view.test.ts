@@ -62,8 +62,10 @@ const ended = (
 
 describe("standOf", () => {
   it("names each course in one word", () => {
-    expect(standOf({ kind: "applying" })).toBe("applying")
-    expect(standOf({ kind: "unsent", result: "closed" })).toBe("unsent")
+    expect(standOf({ kind: "applying", owed: [] })).toBe("applying")
+    expect(standOf({ kind: "unsent", result: "closed", owed: [] })).toBe(
+      "unsent"
+    )
     expect(standOf(waiting("2026-10-01"))).toBe("waiting")
     // Viewed is not a reply.
     expect(standOf(waiting("2026-10-01", "viewed"))).toBe("waiting")
@@ -79,7 +81,11 @@ describe("sortRows", () => {
     row("2026-10-05", "beta", ended("2026-10-06", "rejected")),
     row("2026-10-01", "Acme", waiting("2026-10-02")),
     row("2026-10-08", "acme", waiting("2026-10-09", "screen")),
-    row("2026-10-09", "Cobalt", { kind: "unsent", result: "gave-up" }),
+    row("2026-10-09", "Cobalt", {
+      kind: "unsent",
+      result: "gave-up",
+      owed: [],
+    }),
   ]
   const order = (sort: Parameters<typeof sortRows>[1]): ReadonlyArray<string> =>
     sortRows(rows, sort).map((r) => r.application.key)

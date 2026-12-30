@@ -187,7 +187,7 @@ export const Trail = ({
   return (
     <nav aria-label="Where you are">
       <ol className="flex flex-wrap items-center gap-x-1.5 text-sm">
-        {above.map(({ name, search }) => (
+        {above.map(({ name, search }, i) => (
           <li key={name} className="flex items-center gap-1.5">
             <Link
               to="/jobs"
@@ -196,10 +196,12 @@ export const Trail = ({
             >
               {name}
             </Link>
-            <ChevronRight
-              aria-hidden
-              className="text-muted-foreground size-3.5"
-            />
+            {(here !== undefined || i < above.length - 1) && (
+              <ChevronRight
+                aria-hidden
+                className="text-muted-foreground size-3.5"
+              />
+            )}
           </li>
         ))}
         {here !== undefined && (

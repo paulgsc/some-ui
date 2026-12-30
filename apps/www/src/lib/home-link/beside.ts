@@ -10,12 +10,14 @@
  * - _Claim:_ a read made here goes ahead of what every lane has waiting, one
  *   request at a time among all the reads made here, each within the phone's
  *   pace; one read of a kind is out at once, however often it is asked for;
- *   and one asked for by itself (`watch`) again within `FRESH_MS` of being
- *   read whole asks nothing (#4572).
+ *   one asked for by itself (`watch`) again within `FRESH_MS` of being read
+ *   whole asks nothing (#4572); and one that ended unanswered for a wait of
+ *   the link's goes again by itself once that wait is over.
  * - _Family:_ how much every lane has waiting × which screens read, and how
  *   often they open, come back and are pulled × how home answers a request
  *   (well, slowly, busy, a fault, nothing) × what the link does meanwhile
  *   (paired anew, unpaired, held away, the app left, its record unreadable)
+ *   × when a wait of the link's ends, from the read's first try to after its last
  *   × what else the person's side asks for meanwhile.
  * - _Proof:_ `__tests__/beside.test.ts`, over the real link, pace and lanes
  *   against home's limiter; `__tests__/rust-reads.test.ts` for a read of the
@@ -24,13 +26,14 @@
  *   (`./rust-reads`) show so far; the others are read in their lanes (#4580).
  *   A lane still reads back the work time it sent (`./rust-spans`). A read that failed is tried again as home can be
  *   asked again, and at the next moment; one home answered with a fault, or
- *   whose pairing this phone couldn't read, at the next moment only. A pull
+ *   whose pairing this phone couldn't read, at the next moment, or once more
+ *   where the link also made it wait. A pull
  *   whose read takes longer than a pull may (`CHECK_MS`: a new phone's many
  *   briefs) says it couldn't check, though the read goes on and shows. A read
  *   that failed by itself shows on no mark; the native log hears of it.
  */
 import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
-import { inSteps } from "@some-ui/core-utils"
+import { createListeners, inSteps } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
 import { justRead } from "@/lib/pull-refresh/policy"
@@ -143,6 +146,8 @@ export function createBeside(parts: () => BesideParts): Beside {
   let read: { readonly of: string | null; readonly at: number } | null = null
   /** The last one got no answer at all, so it waits for home to be asked again. */
   let isOwed = false
+  /** What each `watch` does once one is owed: its wait may be over already. */
+  const owed = createListeners()
 
   const ask = (): Promise<BesideEnd> => {
     // The pairing not read yet: it is, and then home.
@@ -155,13 +160,19 @@ export function createBeside(parts: () => BesideParts): Beside {
     const of = pairedAs()
     if (out !== null && out.of === of) return out.end
     isOwed = false
+    let wasHeld = isHeld()
+    const heard = homeLink().subscribe(() => {
+      wasHeld ||= isHeld()
+    })
     const end = readAll(parts()).then(
       (ended) => {
-        settle(mine, ended)
+        heard()
+        settle(mine, ended, wasHeld)
         return ended
       },
       (error: unknown) => {
-        settle(mine, null)
+        heard()
+        settle(mine, null, wasHeld)
         throw error
       }
     )
@@ -169,16 +180,23 @@ export function createBeside(parts: () => BesideParts): Beside {
     out = mine
     return end
   }
-  const settle = (mine: typeof out, ended: BesideEnd | null): void => {
+  const settle = (
+    mine: typeof out,
+    ended: BesideEnd | null,
+    wasHeld: boolean
+  ): void => {
     // Another pairing's came after it.
     if (out !== mine) return
     out = null
     read =
       ended?.kind === "synced" ? { of: pairedAs(), at: LINK_CLOCK.now() } : null
     // Only what a wait of the link's explains: its end is what to ask again
-    // at. Any other cause (a record the phone can't read) would come again.
+    // at, or came already, too late in this read for it to go on. Any other
+    // cause (a record the phone can't read) would come again.
     isOwed =
-      (ended?.kind === "busy" || ended?.kind === "unreachable") && isHeld()
+      (ended?.kind === "busy" || ended?.kind === "unreachable") &&
+      (wasHeld || isHeld())
+    if (isOwed) owed.notify()
     if (ended?.kind === "failed")
       reportFailure({
         port: "home link: a screen's read of home",
@@ -227,10 +245,12 @@ export function createBeside(parts: () => BesideParts): Beside {
           LINK_CLOCK.after(0, lookIfOwed)
         }
       })
+      const stopOwed = owed.add(lookIfOwed)
       const stopOpen = whileOpen(look)
       window.addEventListener("online", look)
       return (): void => {
         heard()
+        stopOwed()
         stopOpen()
         window.removeEventListener("online", look)
       }

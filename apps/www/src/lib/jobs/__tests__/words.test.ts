@@ -9,7 +9,6 @@ import { describe, expect, it } from "vitest"
 
 import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
 import type { Course } from "@/lib/jobs/course"
-import { owedOf } from "@/lib/jobs/course"
 import type { NoticeState } from "@/lib/jobs/notice"
 import { NO_NOTICE, NOTICE_KINDS } from "@/lib/jobs/notice"
 import { PIVOTS } from "@/lib/jobs/record-view"
@@ -29,9 +28,9 @@ const on = (filed: string | null, unoffered = false): NoticeState => ({
 const IDLE = { asking: null, why: null }
 
 const COURSES: ReadonlyArray<Course> = [
-  { kind: "applying" },
-  { kind: "unsent", result: "gave-up" },
-  { kind: "unsent", result: "closed" },
+  { kind: "applying", owed: [] },
+  { kind: "unsent", result: "gave-up", owed: [] },
+  { kind: "unsent", result: "closed", owed: [] },
   { kind: "waiting", since: DAY, reached: null, next: [], owed: [] },
   {
     kind: "waiting",
@@ -226,7 +225,7 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
   courseBadge: COURSES.map(words.courseBadge),
   courseSays: COURSES.flatMap((c) => words.courseSays(c) ?? []),
   askSays: [null, ...NEXT_STEP_KINDS].flatMap((k) =>
-    COURSES.flatMap(owedOf).map((o) => words.askSays(o.event, o.on, k))
+    COURSES.flatMap((c) => c.owed).map((o) => words.askSays(o.event, o.on, k))
   ),
   heardSince: [true, false].map(words.heardSince),
   standLabels: Object.values(words.standLabels),
@@ -270,7 +269,7 @@ describe("Jobs' words", () => {
     expect(
       COURSES.map((c) => [
         words.courseSays(c),
-        ...owedOf(c).map((o) => words.askSays(o.event, o.on)),
+        ...c.owed.map((o) => words.askSays(o.event, o.on)),
       ])
     ).toEqual([
       [null],

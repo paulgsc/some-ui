@@ -78,6 +78,8 @@ export type Ask = {
   /** Its event's id. */
   readonly id: string
   readonly step: NextStep
+  /** Its application's fingerprint, or null when it matched none. */
+  readonly job: string | null
   readonly company: string
   /** The job, or null when it matched none. */
   readonly role: string | null
@@ -172,19 +174,19 @@ export function asksOf(state: JobsState): ReadonlyArray<Ask> {
   const briefs = standingBriefs(state.briefs)
   const applications = applicationsOf(state)
   const asks = waitingAsks(state.log).map(({ id, event, on, fingerprint }) => {
-    const matched = fingerprint !== null
     const brief = briefs.get(id)
     const names = namesOf(state, applications, id)
     const request = brief === undefined ? null : requestOf(brief)
     const step = brief === undefined ? null : stepOf(brief)
     return {
       id,
+      job: fingerprint,
       company: names?.company ?? "",
       role: names?.role ?? null,
       on,
       day: dayOfAsk(request, step?.by),
       step: nextStepOf({
-        matched,
+        matched: fingerprint !== null,
         event,
         kind: step?.kind ?? null,
         request,
