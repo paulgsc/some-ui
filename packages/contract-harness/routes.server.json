@@ -2,7 +2,7 @@
   "schema_version": 1,
   "api_base_path": "/api/v1",
   "server_version": "0.0.0",
-  "contract_epoch": 60,
+  "contract_epoch": 61,
   "oldest_supported": 1,
   "routes": [
     {
@@ -93,6 +93,34 @@
       "method": "DELETE",
       "path": "/auth/account",
       "full_path": "/api/v1/auth/account",
+      "versioned": true,
+      "module": "auth"
+    },
+    {
+      "method": "DELETE",
+      "path": "/auth/desk",
+      "full_path": "/api/v1/auth/desk",
+      "versioned": true,
+      "module": "auth"
+    },
+    {
+      "method": "GET",
+      "path": "/auth/desk",
+      "full_path": "/api/v1/auth/desk",
+      "versioned": true,
+      "module": "auth"
+    },
+    {
+      "method": "POST",
+      "path": "/auth/desk/finish",
+      "full_path": "/api/v1/auth/desk/finish",
+      "versioned": true,
+      "module": "auth"
+    },
+    {
+      "method": "POST",
+      "path": "/auth/desk/start",
+      "full_path": "/api/v1/auth/desk/start",
       "versioned": true,
       "module": "auth"
     },
@@ -844,6 +872,27 @@
       "full_path": "/api/v1/routine/reflections/:id",
       "versioned": true,
       "module": "routine"
+    },
+    {
+      "method": "POST",
+      "path": "/rust-desk/stretches",
+      "full_path": "/api/v1/rust-desk/stretches",
+      "versioned": true,
+      "module": "rust_desk"
+    },
+    {
+      "method": "GET",
+      "path": "/rust-desk/weeks",
+      "full_path": "/api/v1/rust-desk/weeks",
+      "versioned": true,
+      "module": "rust_desk"
+    },
+    {
+      "method": "GET",
+      "path": "/rust-desk/weeks/:id",
+      "full_path": "/api/v1/rust-desk/weeks/:id",
+      "versioned": true,
+      "module": "rust_desk"
     },
     {
       "method": "GET",
