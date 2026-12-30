@@ -220,6 +220,19 @@ const holding =
     return { status: 200, body: { change: "added", event } }
   }
 
+/**
+ * As the app opens and as it comes back a while after: the lane's exchange,
+ * then home's whole record read beside it (`JOBS_BRINGS`, #4572).
+ */
+const lookAtHome = (
+  k: JobsRecordPort,
+  send: HomeCall
+): Promise<HomeExchanged> =>
+  inSteps([
+    (): Promise<HomeExchanged> => exchangeJobs(k, send),
+    (): Promise<HomeExchanged> => JOBS_BRINGS[2](k, send),
+  ])
+
 describe("exchangeJobs", () => {
   it("passes over an event of a kind this phone doesn't know, never the whole record (JOBMAIL-ACT)", async () => {
     const k = keeping(withLog)
@@ -238,11 +251,9 @@ describe("exchangeJobs", () => {
       type: "newer",
       source: "mail",
     }
-    expect(await exchangeJobs(k, home(holding([newer, settled])).send)).toEqual(
-      {
-        kind: "synced",
-      }
-    )
+    expect(await lookAtHome(k, home(holding([newer, settled])).send)).toEqual({
+      kind: "synced",
+    })
     const ids = k.state().log.map((e) => e.id)
     expect(ids).toContain("step-mail-1")
     expect(ids).not.toContain("x-1")
@@ -253,10 +264,10 @@ describe("exchangeJobs", () => {
     const stop = addFailureSink((failure) => failures.push(failure))
     const k = keeping(withLog)
     const odd = { id: "odd-1", at: "2026-12-13T10:00:00Z", type: "odd" }
-    await exchangeJobs(k, home(holding([odd])).send)
-    await exchangeJobs(k, home(holding([odd])).send)
+    await lookAtHome(k, home(holding([odd])).send)
+    await lookAtHome(k, home(holding([odd])).send)
     const odder = { ...odd, id: "odd-2" }
-    await exchangeJobs(k, home(holding([odd, odder])).send)
+    await lookAtHome(k, home(holding([odd, odder])).send)
     stop()
     expect(
       failures
@@ -279,15 +290,34 @@ describe("exchangeJobs", () => {
       source: "mail",
     }
     const h = home(holding([broken]))
-    expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
+    expect(await lookAtHome(k, h.send)).toEqual({ kind: "synced" })
     expect(k.state().log.map((e) => e.id)).not.toContain("step-mail-2")
     expect(h.calls.map((c) => c.path)).toContain("/jobs")
+  })
+
+  it("asks home nothing with nothing to send, once it has read home's record; that record comes beside it (#4572)", async () => {
+    const k = keeping({
+      ...withLog,
+      home: { ...withLog.home, held: ["e1", "e2", "e3"] },
+    })
+    const h = home(holding())
+    expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
+    expect(h.calls).toEqual([])
+    await JOBS_BRINGS[2](k, h.send)
+    expect(h.calls.map((c) => c.path)).toEqual(["/jobs"])
+    // Before that first read, the exchange's own reads it (JR1).
+    const reset = home(holding(withLog.log))
+    const bare = keeping(EMPTY)
+    await JOBS_BRINGS[2](bare, reset.send)
+    expect(reset.calls).toEqual([])
+    await exchangeJobs(bare, reset.send)
+    expect(reset.calls.map((c) => c.path)).toEqual(["/jobs"])
   })
 
   it("sends each event home doesn't hold, once, and reads back home's whole record for a phone with a log (TP1)", async () => {
     const k = keeping(withLog)
     const h = home(holding())
-    expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
+    expect(await lookAtHome(k, h.send)).toEqual({ kind: "synced" })
     expect(h.calls.map((c) => `${c.method} ${c.path}`)).toEqual([
       "PUT /jobs/events/e1",
       "PUT /jobs/events/e2",
@@ -299,7 +329,7 @@ describe("exchangeJobs", () => {
     expect(homeOutbox(k.current)).toEqual([])
 
     const again = home(holding())
-    expect(await exchangeJobs(k, again.send)).toEqual({ kind: "synced" })
+    expect(await lookAtHome(k, again.send)).toEqual({ kind: "synced" })
     expect(again.calls.map((c) => c.method)).toEqual(["GET"])
     expect(k.current.log).toEqual(withLog.log)
   })
@@ -472,14 +502,14 @@ describe("exchangeJobs", () => {
   it("gives an empty phone its record back, and never lays home's over a log", async () => {
     const restoredHere = keeping(EMPTY)
     const h = home(holding(withLog.log))
-    expect(await exchangeJobs(restoredHere, h.send)).toEqual({
+    expect(await lookAtHome(restoredHere, h.send)).toEqual({
       kind: "synced",
     })
     expect(restoredHere.current.log).toEqual(withLog.log)
     expect(restoredHere.current.home.held).toEqual(["e1", "e2", "e3"])
 
     const full = { ...keeping(EMPTY), merged: (): boolean => false }
-    expect(await exchangeJobs(full, home(holding(withLog.log)).send)).toEqual({
+    expect(await lookAtHome(full, home(holding(withLog.log)).send)).toEqual({
       kind: "failed",
       why: "this phone couldn't keep home's record",
     })
@@ -495,7 +525,7 @@ describe("exchangeJobs", () => {
       event: { type: "taken", ...ref() },
       stamp: { id: "mine", at: "2026-10-19T10:00:00.000Z" },
     })
-    await exchangeJobs(own, home(holding(withLog.log)).send)
+    await lookAtHome(own, home(holding(withLog.log)).send)
     expect(own.current.log.map((e) => e.id)).toEqual(["mine", "e1", "e2", "e3"])
   })
 
@@ -641,7 +671,7 @@ describe("exchangeJobs", () => {
         whole = true
       }
       const h = home(leaving(events, unread))
-      await exchangeJobs(k, h.send)
+      await lookAtHome(k, h.send)
       return {
         files: h.calls.some((c) => c.path.startsWith("/jobs/files")),
         lacks: k.current.home.recordLacks,
@@ -764,7 +794,7 @@ describe("exchangeJobs", () => {
         refused: [],
       })
       const again = home(unsure)
-      await exchangeJobs(k, again.send)
+      await lookAtHome(k, again.send)
       expect(again.calls.filter((c) => c.method === "PUT")).toEqual([])
 
       // A refusal kept from an exchange whose read failed goes the same way,
@@ -780,7 +810,7 @@ describe("exchangeJobs", () => {
           ],
         },
       })
-      await exchangeJobs(kept, home(leaving([e1, e3], ["e2"])).send)
+      await lookAtHome(kept, home(leaving([e1, e3], ["e2"])).send)
       expect(kept.current.home).toMatchObject({
         held: ["e1", "e2"],
         refused: [{ id: "e3" }],
@@ -861,7 +891,7 @@ describe("exchangeJobs", () => {
       stamp: { id: "mine", at: "2026-10-19T10:00:00.000Z" },
     })
     const h = home(holding(withLog.log))
-    await exchangeJobs(reset, h.send)
+    await lookAtHome(reset, h.send)
     // Home's copy came back, before the event recorded since.
     expect(reset.current.log.map((e) => e.id)).toEqual([
       "e1",
@@ -875,7 +905,7 @@ describe("exchangeJobs", () => {
     // The next exchange reads the whole record again (TP1), and takes in
     // nothing twice.
     const again = home(holding(withLog.log))
-    await exchangeJobs(reset, again.send)
+    await lookAtHome(reset, again.send)
     expect(again.calls.map((c) => c.path)).toContain("/jobs")
     expect(reset.current.log.map((e) => e.id)).toEqual([
       "e1",
@@ -911,7 +941,7 @@ describe("exchangeJobs", () => {
     }
     const k = keeping(withLog)
     const h = home(holding([...withLog.log, applied, waiting]))
-    expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
+    expect(await lookAtHome(k, h.send)).toEqual({ kind: "synced" })
     expect(k.current.log.slice(-2)).toEqual([applied, waiting])
     expect(homeOutbox(k.current)).toEqual([])
     expect(heldSent(k.current)).toBe(3)
@@ -930,7 +960,7 @@ describe("exchangeJobs", () => {
     }
     const k = keeping(withLog)
     const h = home(holding([...withLog.log, mail]))
-    expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
+    expect(await lookAtHome(k, h.send)).toEqual({ kind: "synced" })
     expect(h.calls.map((c) => `${c.method} ${c.path}`)).toContain("GET /jobs")
     expect(k.current.log.map((e) => e.id)).toEqual(["e1", "e2", "e3", mail.id])
     expect(k.current.log.at(-1)).toEqual(mail)
@@ -941,7 +971,7 @@ describe("exchangeJobs", () => {
 
     // Read again with nothing new.
     const again = home(holding([...withLog.log, mail]))
-    expect(await exchangeJobs(k, again.send)).toEqual({ kind: "synced" })
+    expect(await lookAtHome(k, again.send)).toEqual({ kind: "synced" })
     expect(again.calls.filter((c) => c.method === "PUT")).toEqual([])
     expect(k.current.log).toHaveLength(4)
   })
@@ -1035,11 +1065,11 @@ describe("TP1: two phones on one home (#4048)", () => {
       record(b, "b-own", AD)
       for (const s of order) {
         if (s === "a-records") record(a, "a-applied")
-        if (s === "a-exchanges") await exchangeJobs(a, send)
-        if (s === "b-exchanges") await exchangeJobs(b, send)
+        if (s === "a-exchanges") await lookAtHome(a, send)
+        if (s === "b-exchanges") await lookAtHome(b, send)
       }
-      await exchangeJobs(a, send)
-      await exchangeJobs(b, send)
+      await lookAtHome(a, send)
+      await lookAtHome(b, send)
       const ids = b.current.log.map((e) => e.id)
       expect(ids, order.join(" ")).toContain("a-applied")
       expect(ids[0], order.join(" ")).toBe("b-own")
@@ -1077,8 +1107,8 @@ describe("TP1: two phones on one home (#4048)", () => {
         },
       ],
     })
-    await exchangeJobs(a, send)
-    await exchangeJobs(b, send)
+    await lookAtHome(a, send)
+    await lookAtHome(b, send)
     expect(b.current.log.map((e) => e.id)).toEqual([
       "b1",
       "b2",
@@ -1115,9 +1145,9 @@ describe("TP1: two phones on one home (#4048)", () => {
       },
       stamp: { id: "b-passed", at: "2026-10-19T11:00:00.000Z" },
     })
-    await exchangeJobs(a, send)
-    await exchangeJobs(b, send)
-    await exchangeJobs(a, send)
+    await lookAtHome(a, send)
+    await lookAtHome(b, send)
+    await lookAtHome(a, send)
     expect(decisionOf(a.current, D.day, SW.id)).toBe("passed")
     expect(decisionOf(b.current, D.day, SW.id)).toBe("passed")
     // Each phone's decisions file names the same event as the one that
@@ -1145,11 +1175,11 @@ describe("TP1: two phones on one home (#4048)", () => {
     const b = keeping(read)
     record(a, "a1")
     record(b, "b1", AD)
-    await exchangeJobs(a, send)
-    await exchangeJobs(b, send)
+    await lookAtHome(a, send)
+    await lookAtHome(b, send)
     const reset = keeping(opened)
     record(reset, "r1")
-    await exchangeJobs(reset, send)
+    await lookAtHome(reset, send)
     expect(reset.current.log.map((e) => e.id)).toEqual(["a1", "b1", "r1"])
   })
 })
@@ -1176,7 +1206,7 @@ describe("bringJobs, the digests home holds", () => {
     const bare = { ...withLog, digests: [], current: null }
     const h = home(holding())
     await bringJobs(keeping(bare), h.send)
-    expect(h.calls.map((c) => `${c.method} ${c.path}`).at(-2)).toBe(
+    expect(h.calls.map((c) => `${c.method} ${c.path}`).at(-3)).toBe(
       "GET /jobs/digests"
     )
 
@@ -1543,7 +1573,7 @@ describe("exchangeJobs, the notice home is owed", () => {
     const h = home(answering(200))
     expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
     const paths = h.calls.map((c) => `${c.method} ${c.path}`)
-    expect(paths.slice(3)).toEqual(["GET /jobs", "PUT /jobs/notice"])
+    expect(paths.slice(3)).toEqual(["PUT /jobs/notice"])
     expect(notices(h.calls)).toEqual(['PUT {"token":"t1"}'])
     expect(k.current.home.notice.kinds.run.filed).toBe("t1")
 
@@ -1855,6 +1885,39 @@ describe("exchangeJobs, filing decisions and scouts with home", () => {
     expect(decisionsToday(k.current, "decisions")).toBeNull()
   })
 
+  it("hears what the other phone filed before it names and makes its own file (#4572)", async () => {
+    const [e1] = withLog.log
+    const theirs: ReadonlyArray<JobEvent> = [
+      {
+        id: "their-share",
+        at: e1.at,
+        type: "shared",
+        kind: "decisions",
+        day: "2026-10-20",
+        file: "decisions-2026-10-20.json",
+        through: 1,
+        voice: [],
+      },
+    ]
+    const heard: Array<boolean> = []
+    const k = keeping(withLog, (state, kind) => {
+      if (kind === "decisions")
+        heard.push(state.log.some(({ id }) => id === "their-share"))
+      return decisionsToday(state, kind)
+    })
+    const answers = filing()
+    const h = home((call) =>
+      call.path === "/jobs"
+        ? { status: 200, body: { events: [...withLog.log, ...theirs] } }
+        : answers(call)
+    )
+    await exchangeJobs(k, h.send)
+    const file = h.calls.findIndex((c) => c.path.startsWith("/jobs/files/"))
+    expect(file).toBeGreaterThan(h.calls.findIndex((c) => c.path === "/jobs"))
+    // Made after it, whatever was asked before.
+    expect(heard.at(-1)).toBe(true)
+  })
+
   it.each([
     ["PUT /jobs/events/e1", true],
     ["GET /jobs", false],
@@ -1862,7 +1925,11 @@ describe("exchangeJobs, filing decisions and scouts with home", () => {
   ])(
     "STEP1: home failing at %s holds back no other step, but no file goes before home's whole record is read (JR1)",
     async (fails, files) => {
-      const k = keeping(withLog, decisionsToday)
+      const k = keeping(
+        // Not read since it began, so its exchange reads it.
+        { ...withLog, home: { ...withLog.home, recordRead: false } },
+        decisionsToday
+      )
       const answers = filing()
       const h = home((call) =>
         `${call.method} ${call.path}` === fails

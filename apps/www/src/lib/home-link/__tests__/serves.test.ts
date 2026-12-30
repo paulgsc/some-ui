@@ -224,6 +224,26 @@ describe("when the phone asks", () => {
     stop()
   })
 
+  it("asks nothing for a route home lacks moments after it said it serves this build, and asks at the next return (#4572)", async () => {
+    const read = vi.fn(() => Promise.resolve(answer({ supported: true })))
+    const serves = createServes({ read, now: () => 1 })
+    const w = world(PAIRED)
+    const stop = watchServes(serves, w.ports)
+    await settle()
+    w.front(true)
+    await settle()
+    expect(read).toHaveBeenCalledTimes(1)
+    w.missing()
+    w.missing()
+    await settle()
+    expect(read).toHaveBeenCalledTimes(1)
+    w.front(true)
+    w.front(true)
+    await settle()
+    expect(read).toHaveBeenCalledTimes(2)
+    stop()
+  })
+
   it("asks nothing unpaired, asks once paired, and forgets on an unpairing", async () => {
     const read = vi.fn(() => Promise.resolve(answer({ supported: true })))
     const serves = createServes({ read, now: () => 0 })

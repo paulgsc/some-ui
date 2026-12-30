@@ -546,7 +546,7 @@ export type JobsAction =
       refused: ReadonlyArray<HomeRefusal>
     }
   /**
-   * Events home holds, read back (`./home`, every exchange): each one the
+   * Events home holds, read back (`./home`, beside its exchange or in one): each one the
    * log lacks, by id, is taken in and counts as held, so it is never sent
    * back: what another phone recorded (TP1, #4048), and an outcome the mail
    * pass read from mail (#3789). A share among them was another phone's,

@@ -21,8 +21,10 @@
  * - Claim: a Clock record another phone sent home reaches this phone's
  *   screens the next time a Clock screen opens or the app comes back to
  *   the front with home answering, and a Jobs event another phone sent home
- *   reaches this phone's record in the next exchange with home
- *   (`lib/jobs/home`), which runs at the same moments; neither phone's own
+ *   reaches this phone's record the next time the app comes back to the front
+ *   or a Jobs screen opens or is pulled, home's record being read beside the
+ *   Jobs lane (`lib/home-link/jobs-reads`; moments after a whole read, up to
+ *   30 s late); neither phone's own
  *   records are let go or rewritten for it, and what only means something
  *   on the phone that made it (a stretch it sensed; a Jobs share, counted
  *   by place in its own log) never counts as this phone's.

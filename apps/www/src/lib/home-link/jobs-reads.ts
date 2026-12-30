@@ -1,7 +1,9 @@
 /**
  * What the Jobs screens show of home's, read beside the queue (`./beside`,
  * HERD9): the morning's picks with home's record of its runs (JP1), then the
- * briefs and the interview weeks. The lane (`./jobs`) only sends.
+ * briefs, the interview weeks and home's whole record (TP1). The lane (`./jobs`) sends,
+ * and reads that record only until it has read all of it once, before it files,
+ * or once home refused an event.
  */
 import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
 
@@ -12,18 +14,19 @@ import { JOBS_BRINGS } from "@/lib/jobs/home"
 
 import { createBeside } from "./beside"
 
-const [picks, briefs] = JOBS_BRINGS
+const [picks, briefs, record] = JOBS_BRINGS
 
 /** This morning's picks and home's record of its runs. */
 export const jobsPicks = createBeside(() => [
   (send: HomeCall): Promise<HomeExchanged> => picks(phoneJobs().keeping, send),
 ])
 
-/** The rest: the briefs, and the interview weeks this phone lacks. */
+/** The rest: the briefs, the interview weeks this phone lacks, and what another phone recorded. */
 export const jobsRest = createBeside(() => [
   (send: HomeCall): Promise<HomeExchanged> => briefs(phoneJobs().keeping, send),
   (send: HomeCall): Promise<HomeExchanged> =>
     exchangeInterviewWeeks(phoneInterviews(), send),
+  (send: HomeCall): Promise<HomeExchanged> => record(phoneJobs().keeping, send),
 ])
 
 /** Reads both while something shows them, or the app is in front (`./beside`'s `watch`). */

@@ -11,7 +11,7 @@ import type { HomeCall } from "@some-ui/core-utils"
 import { reportFailure } from "@some-ui/intent-kit"
 import type { StudioKeeping, VideoForHome } from "@some-ui/soundbites"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Pairing } from "@/lib/home-link/model"
 import { READING, UNPAIRED } from "@/lib/home-link/model"
@@ -24,6 +24,7 @@ import {
   videosMoved,
   videosCounts,
 } from "@/lib/home-link/videos"
+import { FRESH_MS } from "@/lib/pull-refresh/policy"
 import { keepStudio } from "@/lib/studio-keeping"
 
 /** A pairing by its id (#3152's union). */
@@ -123,6 +124,14 @@ const missing = (notes: ReadonlyArray<string>): Answer => ({
   body: { error: { code: "conflict", details: { notes } } },
 })
 
+// Each test, and each run in one, comes a while after the last but where it says not.
+let now = Date.now()
+const later = (): void => {
+  now += FRESH_MS
+  vi.spyOn(Date, "now").mockReturnValue(now)
+}
+beforeEach(later)
+
 describe("Studio's videos made on home (ST33)", () => {
   it("puts each video home doesn't hold, its DNA as the body, then reads where each stands", async () => {
     const storage = memoryStorage()
@@ -152,9 +161,20 @@ describe("Studio's videos made on home (ST33)", () => {
     })
     expect(videosListed(pairedAs("p2"))).toEqual({})
 
+    // Moments after, nothing is asked (#4572), but under another pairing.
     const again: Array<[string, string, unknown]> = []
     await sendVideos(phoneVideos(storage, "p1"), home({}, again))
+    expect(again).toEqual([])
+    later()
+    await sendVideos(phoneVideos(storage, "p1"), home({}, again))
     expect(again).toEqual([["GET", "/studio/videos", undefined]])
+    // One more kept since is not in the list read before it.
+    kept = [...kept, video("w5")]
+    again.length = 0
+    await sendVideos(phoneVideos(storage, "p1"), home({}, again))
+    expect(again.map(([method]) => method)).toEqual(["PUT", "GET"])
+    kept = [video("w3"), video("w/4", 2)]
+    await phoneVideos(storage, "p1").going()
     // Under another pairing, every one goes; unpaired, every one waits.
     expect(videosCounts(storage, pairedAs("p2")).waiting).toBe(2)
     expect(videosCounts(storage, UNPAIRED).waiting).toBe(2)
@@ -199,6 +219,7 @@ describe("Studio's videos made on home (ST33)", () => {
       refused: 1,
       since: [],
     })
+    later()
     const again: Array<[string, string, unknown]> = []
     await sendVideos(phoneVideos(storage, "p1"), home({}, again))
     expect(again.map(([method]) => method)).toEqual(["GET"])

@@ -73,7 +73,8 @@ export function createServes(ports: ServesPorts): ServesRun {
     async ask(why): Promise<CompatAsked["kind"] | null> {
       const before = state
       dispatch({ type: "ask", why, at: ports.now() })
-      if (state === before) return null
+      // The model may note something of the moment and still say not now.
+      if (before.asking || !state.asking) return null
       const asked = generation
       const answered = await ports.read()
       if (asked !== generation) return null
