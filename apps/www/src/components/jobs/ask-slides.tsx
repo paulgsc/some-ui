@@ -131,15 +131,19 @@ const OUT =
 const Out = ({
   href,
   mail = false,
+  onOpen,
   children,
 }: {
   href: string
   mail?: boolean
+  /** Told as it is opened, where that is worth keeping. */
+  onOpen?: () => void
   children: ReactNode
 }): JSX.Element => (
   <a
     href={href}
     className={OUT}
+    onClick={onOpen}
     {...(mail ? {} : { target: "_blank", rel: "noopener noreferrer" })}
   >
     {children}
@@ -372,7 +376,21 @@ export const CompanySlide = ({
 }
 
 /** The way to do it: their page, my reply, or whatever leads to them. */
-const DoIt = ({ view: { brief, board } }: { view: BriefView }): JSX.Element => {
+const DoIt = ({
+  view: { brief, board },
+  openedOn,
+  onOpen,
+}: {
+  view: BriefView
+  openedOn: string | null
+  onOpen: () => void
+}): JSX.Element => {
+  // Said in place of what opening does, so the answer below holds its place.
+  const next = (says: string): JSX.Element => (
+    <p className="text-muted-foreground text-sm">
+      {openedOn === null ? says : W.opened(openedOn)}
+    </p>
+  )
   const act = brief === null ? null : stepOf(brief).act
   if (act !== null) {
     return (
@@ -380,12 +398,11 @@ const DoIt = ({ view: { brief, board } }: { view: BriefView }): JSX.Element => {
         <Out
           href={act.via === "link" ? act.url : mailtoOf(act)}
           mail={act.via === "reply"}
+          onOpen={onOpen}
         >
           {BRIEF_WORDS.doIt[act.via]}
         </Out>
-        <p className="text-muted-foreground text-sm">
-          {BRIEF_WORDS.through[act.via]}
-        </p>
+        {next(BRIEF_WORDS.through[act.via])}
       </div>
     )
   }
@@ -395,18 +412,22 @@ const DoIt = ({ view: { brief, board } }: { view: BriefView }): JSX.Element => {
   return (
     <div className="flex flex-col">
       {to !== undefined && (
-        <Out href={mailtoAddress(to)} mail>
+        <Out href={mailtoAddress(to)} mail onOpen={onOpen}>
           {W.writeTo(to)}
         </Out>
       )}
-      {message !== null && <Out href={message}>{W.openEmail}</Out>}
-      <p className="text-muted-foreground text-sm">
-        {message !== null
+      {message !== null && (
+        <Out href={message} onOpen={onOpen}>
+          {W.openEmail}
+        </Out>
+      )}
+      {next(
+        message !== null
           ? W.inEmail
           : board === null
             ? W.thenSay
-            : W.onBoard(board)}
-      </p>
+            : W.onBoard(board)
+      )}
     </div>
   )
 }
@@ -414,9 +435,14 @@ const DoIt = ({ view: { brief, board } }: { view: BriefView }): JSX.Element => {
 /** What the deck suggests, the way to do it, and my answer last, which moves nothing above it. */
 export const ActionSlide = ({
   view,
+  openedOn,
+  onOpen,
   children,
 }: {
   view: BriefView
+  /** The day I last opened what it is done with, if I did. */
+  openedOn: string | null
+  onOpen: () => void
   /** Where I say what I did. */
   children: ReactNode
 }): JSX.Element => {
@@ -443,7 +469,7 @@ export const ActionSlide = ({
           <Sources points={suggestion.points} sources={brief.sources} />
         </section>
       )}
-      <DoIt view={view} />
+      <DoIt view={view} openedOn={openedOn} onOpen={onOpen} />
       {children}
     </SlideCard>
   )

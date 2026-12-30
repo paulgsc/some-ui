@@ -13,6 +13,7 @@ import { seedRequests } from "@/test-support/jobs-asks"
 import { UNPAIRED } from "@/lib/home-link/model"
 import { phoneJobs } from "@/lib/jobs"
 import type { Level } from "@/lib/jobs/concerns"
+import { askOwner } from "@/lib/jobs/drafts"
 import { BriefScreen } from "@/components/jobs/brief"
 import { KeptOnHome } from "@/components/jobs/parts"
 import { JobsToday } from "@/components/jobs/today"
@@ -121,6 +122,27 @@ const concerns = (level: Level): (() => JSX.Element) => {
 /** The sample's last card, where I answer: past every page there is. */
 const LAST = Number.MAX_SAFE_INTEGER
 
+/** The same inbox once I began one ask, put one aside and booked one (JC4). */
+const Work = (): JSX.Element => {
+  seedInbox()
+  const jobs = phoneJobs()
+  jobs.draft(askOwner("mail-18f0000000000004"), {
+    form: "ask",
+    open: null,
+    day: "",
+    note: "",
+    wholeJob: false,
+    openedOn: "2026-12-29",
+  })
+  jobs.answerOutcome("mail-18f0000000000008", { answer: "later" })
+  jobs.answerOutcome("mail-18f0000000000005", { answer: "scheduled" })
+  return (
+    <KeptOnHome value={UNPAIRED}>
+      <JobsToday level={{ at: "concerns" }} onToday={noop} />
+    </KeptOnHome>
+  )
+}
+
 /** One ask of the fictional inbox at slide `card` (JC4). */
 const slide = (message: string, card: number): (() => JSX.Element) => {
   const At = (): JSX.Element => {
@@ -138,6 +160,22 @@ const slide = (message: string, card: number): (() => JSX.Element) => {
     )
   }
   return At
+}
+
+const PassSlide = slide("04", 3)
+
+/** Letting one pass, of a job that asked two things. */
+const Pass = (): JSX.Element => {
+  seedInbox()
+  phoneJobs().draft(askOwner("mail-18f0000000000004"), {
+    form: "ask",
+    open: "no-go",
+    day: "",
+    note: "",
+    wholeJob: true,
+    openedOn: "2026-12-29",
+  })
+  return <PassSlide />
 }
 
 /** An ask no brief has come for, where I answer it. */
@@ -168,6 +206,8 @@ export const BRIEF_FIXTURES = {
     "/jobs"
   ),
   "jobs-choose": routed(concerns({ at: "asks", step: "choose-time" }), "/jobs"),
+  "jobs-work": routed(Work, "/jobs"),
+  "ask-pass": routed(Pass, "/jobs/brief/x"),
   "ask-exact": routed(slide("04", 0), "/jobs/brief/x"),
   "ask-times": routed(slide("05", 0), "/jobs/brief/x"),
   "ask-applied": routed(slide("05", 1), "/jobs/brief/x"),

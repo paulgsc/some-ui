@@ -164,18 +164,21 @@ it("says a look-up came after I applied only when it did", () => {
 })
 
 it("names no machinery", () => {
-  const { lookedUp, writeTo, onBoard, ...fixed } = ASK_WORDS
+  const { tab, title } = ASK_WORDS
   const said = [
-    lookedUp("2026-12-29", "2026-12-01"),
-    writeTo("a@b.example"),
-    onBoard("indeed"),
+    ASK_WORDS.lookedUp("2026-12-29", "2026-12-01"),
+    ASK_WORDS.writeTo("a@b.example"),
+    ASK_WORDS.onBoard("indeed"),
+    ASK_WORDS.opened("2026-12-29"),
+    ...Object.values(tab),
+    ...Object.values(title),
+    ...Object.values(ASK_WORDS).flatMap((w) =>
+      typeof w === "string" ? [w] : []
+    ),
     ...requests.flatMap(([, r]) => {
       const { facts, unsaid } = factsOf(r)
       return [...facts.map((f) => f.name), unsaid ?? ""]
     }),
-    ...Object.values(fixed).flatMap((w) =>
-      typeof w === "string" ? [w] : Object.values(w)
-    ),
   ]
   expect(said.filter((text) => MACHINERY.test(text))).toEqual([])
 })

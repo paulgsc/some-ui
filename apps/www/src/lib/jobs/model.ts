@@ -50,7 +50,13 @@ import {
   ScoutPostedOnSchema,
 } from "@some-ui/job-desk"
 
-import { isYours, standingOutcomes } from "./course"
+import {
+  isYours,
+  openAskIds,
+  standingOutcomes,
+  stepsTaken,
+  waitingReplies,
+} from "./course"
 import type { NoticeAction, NoticeState } from "./notice"
 import { NO_NOTICE, stepNotice } from "./notice"
 import { DECIDED, decisionOf, isPickStep, openOf, progressOf } from "./standing"
@@ -133,12 +139,19 @@ export type VoiceNote = {
  * records one now, and reads each one kept as going through with no day.
  * The decisions file shares each one in the same shape
  * (`NextStepAnswerSchema`).
+ *
+ * `later` says I saw it and put it aside (JC4): it still waits on me, so it
+ * is no answer to the step, and no file shares it. The rule, the same on home:
+ * a `later` counts only while the ask has no other answer. Any other answer
+ * stands over it, whatever order they were given or arrive in. Of several
+ * `later`s, the newest by `at`, then `id`, stands.
  */
 export type Answer =
   | { answer: "scheduled"; on?: string }
   | { answer: "done" }
   | { answer: "go"; readiness?: Readiness }
   | { answer: "no-go"; reason: NextStepReason }
+  | { answer: "later" }
 
 /**
  * A scout as the form makes it; the runtime gives it its `id`. `location`
@@ -680,6 +693,7 @@ function withinLimits(event: Draft): boolean {
       return (
         [...(event.note ?? "")].length <= MAX_ANSWER_NOTE &&
         event.answer !== "go" &&
+        (event.answer !== "later" || event.note === undefined) &&
         (event.answer !== "scheduled" ||
           event.on === undefined ||
           isAnswerDay(event.on))
@@ -746,6 +760,15 @@ function fits(state: JobsState, event: Draft): boolean {
     return standingOutcomes(state.log).some((o) => o.id === event.outcomeId)
   // Answered again, the newest answer stands (`standingAnswers`). A reply
   // that waits is never taken back, so each one may be answered.
+  // `later` is only for one that waits on me still.
+  if (event.type === "answered" && event.answer === "later") {
+    const { outcomeId } = event
+    return (
+      (openAskIds(state.log).has(outcomeId) ||
+        waitingReplies(state.log).some((w) => w.id === outcomeId)) &&
+      !stepsTaken(state.log).has(outcomeId)
+    )
+  }
   if (event.type === "answered")
     return state.log.some(
       (e) =>
