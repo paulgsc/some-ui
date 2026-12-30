@@ -63,7 +63,9 @@ export function phoneInterviews(): InterviewsStore {
 type Reach = Pick<
   InterviewWeekPorts,
   "home" | "homeHolds" | "onHomeHolds" | "homeSent"
->
+> &
+  // Never left out: a page that says so and tells no one leaves it counted (WL1).
+  Required<Pick<InterviewWeekPorts, "onLate">>
 
 const portsOf = (week: HeldInterview, reach: Reach): InterviewWeekPorts => ({
   ...reach,
@@ -143,6 +145,7 @@ export function sendWaitingInterviews(): void {
         home: NO_HOME,
         homeHolds: () => "unread",
         onHomeHolds: () => (): void => undefined,
+        onLate: () => undefined,
       })
     ).catchUp()
   }

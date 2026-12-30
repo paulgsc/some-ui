@@ -82,6 +82,7 @@ import { videosCounts, videosKnown } from "./videos"
 import { notCopied, sendable } from "./voice"
 import { candidates, listedNow } from "./voice-candidates"
 import { copyPasses } from "./voice-copy"
+import { isLate, weeksLate } from "./week-late"
 
 /** The pairing the counts are under. */
 type Paired = Extract<Pairing, { kind: "paired" }>
@@ -193,13 +194,25 @@ const COUNTS: Readonly<
   rustWeekSends: (at) =>
     weeksSent(at.storage).list() === null
       ? UNREAD
-      : counted(rustKept("rustWeeks", at), ({ wire }) => textIn(wire, "at")),
-  interviewWeekSends: ({ storage, sent }) => ({
+      : {
+          ...counted(
+            keptGoing(at.storage, Date.now(), true).filter(
+              (item) =>
+                item.kind === "rustWeeks" &&
+                !heldNow(at.sent, item) &&
+                !isLate(at.sent, "rustWeeks", item.wire)
+            ),
+            ({ wire }) => textIn(wire, "at")
+          ),
+          refused: weeksLate("rustWeeks", at.storage, at.pairing).length,
+        },
+  interviewWeekSends: ({ storage, sent, pairing }) => ({
     waiting: interviewCounts(
       interviewGoing(storage, Date.now()),
       sent,
       interviewsToGo()
     ).waiting,
+    refused: weeksLate("interviewWeeks", storage, pairing).length,
   }),
   practiceSessions: async ({ phone, sent }) => {
     const going = sessionsToSend((await phone()).local, sent)

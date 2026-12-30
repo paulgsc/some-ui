@@ -5,6 +5,7 @@ import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router"
 import { usePlace } from "@/lib/engagement-places"
 import { homeHoldsInterviewSend } from "@/lib/home-link/interview"
 import { onHomeHeard } from "@/lib/home-link/rust-kept"
+import { saidLate } from "@/lib/home-link/week-late"
 import { askWeekRecord } from "@/lib/home-link/week-record"
 import { ideaHome } from "@/lib/idea-hearing"
 import { phoneInterviewPorts, phoneOtherSessions } from "@/lib/interview-week"
@@ -51,6 +52,7 @@ const PhoneInterview = ({
         homeHolds: homeHoldsInterviewSend,
         onHomeHolds: onHomeHeard,
         homeSent: (week) => askWeekRecord("interview-weeks", week),
+        onLate: (sent) => saidLate("interviewWeeks", sent),
       },
       initialSession
     )

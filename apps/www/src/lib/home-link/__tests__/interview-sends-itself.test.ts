@@ -157,6 +157,7 @@ describe("a take kept with no page showing (IW20)", () => {
       home: NO_HOME,
       homeHolds: () => "unread",
       onHomeHolds: () => (): void => undefined,
+      onLate: () => undefined,
     })
     if (ports === null) throw new Error("no week")
     const week = createInterviewWeek(ports)

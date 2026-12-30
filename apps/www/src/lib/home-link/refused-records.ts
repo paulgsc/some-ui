@@ -8,7 +8,6 @@ import { assertNever, localStorageOrNull } from "@some-ui/core-utils"
 
 import { ideasMoved } from "@/lib/idea-keeping"
 import { phoneJobs } from "@/lib/jobs"
-import { movesSignal } from "@/lib/moves"
 import { hunchOutbox } from "@/lib/shop-home/outbox"
 
 import { appEventsLane, appEventsRefused } from "./app-events"
@@ -26,6 +25,7 @@ import { heldUnder, readSent, rememberSent } from "./sent"
 import { sessionNoteKey, sessionNotesRefused } from "./session-notes"
 import { videoAnswers, videosMoved } from "./videos"
 import { voiceLane } from "./voice"
+import { toldMoved, toldMoves, weeksLate } from "./week-late"
 
 export type RefusedKind =
   | "shelf"
@@ -37,6 +37,8 @@ export type RefusedKind =
   | "sessionNotes"
   | "hunches"
   | "appEvents"
+  | "rustWeeks"
+  | "interviewWeeks"
 
 const KINDS: ReadonlyArray<RefusedKind> = [
   "shelf",
@@ -48,6 +50,8 @@ const KINDS: ReadonlyArray<RefusedKind> = [
   "sessionNotes",
   "hunches",
   "appEvents",
+  "rustWeeks",
+  "interviewWeeks",
 ]
 
 /**
@@ -123,6 +127,10 @@ function refusedOf(kind: RefusedKind): ReadonlyArray<string> {
     case "appEvents": {
       return eventsRefused(under)
     }
+    case "rustWeeks":
+    case "interviewWeeks": {
+      return weeksLate(kind, storage, under)
+    }
     default: {
       return assertNever(kind)
     }
@@ -147,7 +155,6 @@ const toldKey = (kind: RefusedKind, id: string, sent: Sent): string =>
  */
 const LANES = [practiceLane, voiceLane, rustRoundsLane, jobsLane]
 
-const told = movesSignal()
 /** What was told this page load, by pairing, for a phone too full to keep it. */
 const toldHere = new Set<string>()
 
@@ -213,7 +220,7 @@ export function toldRefused(): void {
     { refusedTold: Object.fromEntries(keys.map((key) => [key, ""])) },
     { refusedTold: (key) => marks.has(key) }
   )
-  told.moved()
+  toldMoved()
 }
 
 export function onUntold(listener: () => void): () => void {
@@ -225,7 +232,7 @@ export function onUntold(listener: () => void): () => void {
     ideasMoved.subscribe(listener),
     episodeNotesMoved.subscribe(listener),
     videosMoved.subscribe(listener),
-    told.moves.subscribe(listener),
+    toldMoves.subscribe(listener),
   ]
   return () => {
     for (const stop of stops) stop()

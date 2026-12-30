@@ -314,6 +314,7 @@ describe("a week on the phone (RR13)", () => {
     open.unmount()
 
     const after = Date.parse(QUILLMOSS_WEEK.due) + 60_000
+    const onLate = vi.fn()
     const closedWith = (
       homeSent: SaysSent | undefined
     ): ReturnType<typeof render> =>
@@ -326,6 +327,7 @@ describe("a week on the phone (RR13)", () => {
               () => after,
               () => "notHeld"
             ),
+            onLate,
             ...(homeSent === undefined
               ? {}
               : { homeRecord: recordSaying(homeSent) }),
@@ -340,6 +342,9 @@ describe("a week on the phone (RR13)", () => {
       screen.getByText(/didn't reach home before the deadline/)
     ).toBeInTheDocument()
     expect(screen.getAllByText(WORDS.sent.notAnswered)).toHaveLength(3)
+    // Heard once it is on the page (WL1, some-ui#4654), and only then.
+    expect(onLate.mock.calls).toEqual([[weeksSent(storage).list()?.at(-1)]])
+    onLate.mockClear()
     closed.unmount()
 
     // RR30, the S21's w46: the link's memory lost the send and home's
@@ -375,6 +380,7 @@ describe("a week on the phone (RR13)", () => {
     await settle()
     expect(screen.queryByText(/didn't reach home/)).toBeNull()
     expect(screen.getByText(WORDS.sent.title(1, 3))).toBeInTheDocument()
+    expect(onLate).not.toHaveBeenCalled()
     closed.unmount()
 
     // A span started before the deadline, still running after it; and
