@@ -24,13 +24,14 @@
  *   cleared. One that isn't as it was made stays, and so do desk folders and
  *   what-if branches, which are the owner's work.
  *
- * Where things go on the box: everything under `${XDG_CACHE_HOME:-~/.cache}/rr`
+ * Where things go on the box: code under `${XDG_CACHE_HOME:-~/.cache}/rr`
  * (the owner's 2026-12-20 answer, as the coordinator read it: `rr` keeps its
- * own clones). A repository is cloned once, blobs fetched as read; each
- * commit gets a checkout of its own, made once and reused after, which a
- * moving `main` never changes. A desk folder's program is written only
- * when there is none, so a command pasted again never overwrites what the
- * owner did there.
+ * own clones), and desk folders, which the week's page opens too, under
+ * `${XDG_DATA_HOME:-~/.local/share}/rr/desk` (C3132). A repository is cloned
+ * once, blobs fetched as read; each commit gets a checkout of its own, made
+ * once and reused after, which a moving `main` never changes. A desk folder's
+ * program is written only when there is none, so a command pasted again never
+ * overwrites what the owner did there.
  *
  * The shell's variables are named `rr_*`, so a paste doesn't clobber the
  * owner's own. Every value from the week is quoted (`shellQuoted`) or held
@@ -100,6 +101,32 @@ export type BoxCommand = {
 
 /** Where `rr` keeps its things on the box, as the shell expands it. */
 const CACHE = "${XDG_CACHE_HOME:-$HOME/.cache}/rr"
+
+/** Where an exercise's desk folder is kept: the owner's work, so never a cache. */
+const DESK = "${XDG_DATA_HOME:-$HOME/.local/share}/rr/desk"
+
+/**
+ * Sets `rr_d` to the desk folder `folder`, bringing over one that an older
+ * command left in the cache (`rr_o`): renamed, which an open editor follows,
+ * or across disks copied, put in place in one step and only then removed
+ * there, so the work is always whole in one of the two. Its
+ * status is the move's, so nothing opens a fresh program when that fails. It is never put in or over a folder already there: it goes beside, as
+ * `-from-cache`, and stays where it is when that is taken too. One that is a
+ * link, or holds a Vim's swap file (its unsaved text is found by its place),
+ * isn't moved: it is used there, unless the new one exists. The week's page
+ * keeps the same rules (paulgsc/dotfiles, `desk_folder`).
+ */
+const deskFolder = (folder: string): string =>
+  [
+    `rr_d="${DESK}/${folder}"; rr_o="${CACHE}/desk/${folder}"; `,
+    `if [ -d "$rr_o" ] && [ ! "$rr_o" -ef "$rr_d" ]; then `,
+    `if [ -L "$rr_o" ] || [ -n "$(find "$rr_o" -maxdepth 1 -name ".*.sw?")" ]; `,
+    `then [ -d "$rr_d" ] || rr_d="$rr_o"; `,
+    `else rr_t="$rr_d"; { [ ! -e "$rr_t" ] && [ ! -L "$rr_t" ]; } || rr_t="$rr_d-from-cache"; `,
+    `[ -e "$rr_t" ] || [ -L "$rr_t" ] || { mkdir -p "\${rr_t%/*}" && mv -T --no-copy "$rr_o" "$rr_t" 2>/dev/null; } || { rr_p="$(mktemp -d "\${rr_t%/*}/.moving.XXXXXX")" && { `,
+    `cp -a "$rr_o" "$rr_p/desk" && mv -T "$rr_p/desk" "$rr_t" && rm -rf "$rr_o"; rr_s=$?; `,
+    `rm -rf "$rr_p"; [ "$rr_s" = 0 ]; }; }; fi; fi && `,
+  ].join("")
 
 /** `text` as one word to a POSIX shell, nothing in it expanded. */
 export const shellQuoted = (text: string): string =>
@@ -192,7 +219,7 @@ function atDesk(
   const text = target.starter.replace(/\n+$/, "")
   const end = endWord(text, "RR_MAIN")
   return [
-    `rr_d="${CACHE}/desk/${folder}"; mkdir -p "$rr_d" && cd "$rr_d" && { [ -e ${file} ] || cat > ${file} <<'${end}'`,
+    `${deskFolder(folder)}mkdir -p "$rr_d" && cd "$rr_d" && { [ -e ${file} ] || cat > ${file} <<'${end}'`,
     text,
     end,
     `} && ${then}`,
