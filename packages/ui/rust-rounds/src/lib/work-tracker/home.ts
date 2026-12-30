@@ -102,6 +102,12 @@ export function spanSaid(
   return "again"
 }
 
+/** What home says of each event and week, filled in as it says it. */
+export type SpansHeard = {
+  readonly said: Record<string, SpanSaid>
+  readonly weeks: Record<string, ReadonlyArray<HomeSpan>>
+}
+
 export type SpansExchanged = {
   readonly exchanged: HomeExchanged
   /** What home said of each event sent, by `eventKey`. */
@@ -127,10 +133,9 @@ export async function exchangeWorkSpans(
   events: ReadonlyArray<SpanEvent>,
   atHome: (key: string) => EventAtHome,
   weeks: ReadonlyArray<string>,
-  /** What home says of each event, as it says it. */
-  into: Record<string, SpanSaid> = {}
+  into: SpansHeard = { said: {}, weeks: {} }
 ): Promise<SpansExchanged> {
-  const said = into
+  const { said } = into
   const heard = (key: string): EventAtHome => {
     const answer = said[key]
     if (answer === "held" || answer === "refused") return answer
@@ -182,7 +187,7 @@ export async function exchangeWorkSpans(
     }
   }
 
-  const read: Record<string, ReadonlyArray<HomeSpan>> = {}
+  const read = into.weeks
   let open: OpenSpan | null | undefined
   let failed: HomeExchanged | null = null
   for (const week of new Set([...weeks, ...answeredHere.values()])) {
