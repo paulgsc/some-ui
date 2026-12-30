@@ -8,6 +8,10 @@ import {
   applicationsOf,
   missingFolderProblem,
   parseDecisions,
+  parseListing,
+  parseMailEvent,
+  parseSeen,
+  settledOnly,
 } from "@some-ui/job-desk"
 
 /** `dir` as typed: `pnpm --filter` runs a script from the package, and INIT_CWD is where it was typed. */
@@ -57,4 +61,58 @@ export function applicationsIn(at) {
   })
   if (!read.ok) throw new Error(read.problem)
   return read.value
+}
+
+/** What `at`/`listing.json` holds, or null when it isn't there. */
+export function listingIn(at) {
+  const path = join(at, "listing.json")
+  if (!existsSync(path)) return null
+  const listing = parseListing(readFileSync(path, "utf8"))
+  if (!listing.ok) throw new Error(listing.problem)
+  return listing.value
+}
+
+/** The lists of settled messages in `at`/`run/`; the folder must be there. */
+export function seenIn(at) {
+  const folder = join(at, "run")
+  if (!existsSync(folder)) {
+    throw new Error(
+      `${folder} is missing: create it empty only when the mailbox's run folder holds nothing of the mail check`
+    )
+  }
+  return readdirSync(folder)
+    .filter(
+      (name) => name.startsWith("run-mailseen-") && name.endsWith(".json")
+    )
+    .sort()
+    .map((name) => {
+      const list = parseSeen(readFileSync(join(folder, name), "utf8"))
+      if (!list.ok) throw new Error(`run/${name}: ${list.problem}`)
+      return list.value
+    })
+}
+
+/**
+ * Of `ids`, the messages to trash, those a check settled for good
+ * (`settledOnly`, TM2), when every message is accounted for since `start`.
+ * With no `start` it is all of them, as MAIL.md's own steps ask: never in a
+ * folder that holds a check's lists, where leaving it out would trash an
+ * email kept in part.
+ */
+export function mayTrash(at, start, ids) {
+  if (start === undefined) {
+    if (existsSync(join(at, "run")) && seenIn(at).length > 0)
+      throw new Error(
+        "run/ holds lists of settled messages: give the start day too (MAIL-EVERY.md step 8)"
+      )
+    return ids
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) {
+    throw new Error(`${start} is not a start day (YYYY-MM-DD)`)
+  }
+  return settledOnly(ids, {
+    mail: requiredIn(at, "outcome", parseMailEvent).map((f) => f.file),
+    start,
+    lists: seenIn(at),
+  })
 }

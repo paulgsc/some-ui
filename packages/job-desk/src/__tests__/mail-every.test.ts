@@ -44,7 +44,7 @@ describe("MAIL-EVERY.md", () => {
     const commands = [
       ...text.matchAll(/--filter @some-ui\/job-desk ([a-z]+)/g),
     ].map(([, name]) => name ?? "")
-    expect(commands).toEqual(["unread", "check"])
+    expect(commands).toEqual(["unread", "check", "finish", "steps"])
     for (const name of commands) expect(manifest).toContain(`"${name}": "node `)
     const files = [...text.matchAll(/`((?:src|scripts)\/[\w./-]+)`/g)].map(
       ([, name]) => name ?? ""

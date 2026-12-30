@@ -11,12 +11,20 @@ file is written, checked and put (step 6), how the deck's research is done
 (step 8), and its promises. This file replaces steps 3 to 7 and 9, and the
 summary. Where the two differ, this one stands.
 
+Beside what `MAIL.md` says may leave the mail, this adds when a step of mine
+is, how and where we meet and the link that joins it (step 5), the ids of the
+messages read (step 6), and the exact words that ask one request, with its
+attachments' names (step 7).
+
 **Start day: none.**
 
-The PR that turns the switch on writes the day here, as `YYYY-MM-DD`: that
-day's. Mail from before it is seen before we started and not reviewed again:
-the checks until then read the job mail in it. Unless the line holds a day,
-the switch counts as off.
+The PR that turns the switch on writes the day here, as `YYYY-MM-DD`: the day,
+in America/Los_Angeles, that the last check that read mail the old way
+finished, and never a later one, or the mail that came after it would be read
+by neither. What both read is known by its files and kept once. Mail from
+before it is seen before we started and not reviewed again: the checks until
+then read the job mail in it. Unless the line holds a day, the switch counts
+as off.
 
 **What it can't see.** The Gmail connector never returns Spam, and may hold
 back mail it finds suspicious without saying so. So this covers the inbox as
@@ -40,11 +48,13 @@ mailbox that isn't usable is the one stop that leaves neither.
 ## 2. What is unread
 
 1. Do `MAIL.md`'s step 2: what I applied to, and the `outcome` folder. Fetch
-   its items into `<scratch>/outcome/`, and set up the live decks and `steps`
-   as `MAIL.md`'s step 4 does for confirmations of my steps.
+   its items into `<scratch>/outcome/`, and set up the live decks as
+   `MAIL.md`'s step 4 does for confirmations of my steps.
 2. List the mailbox's `run` folder, live. Fetch into `<scratch>/run/`, each
    under its own name, every `run-mail-…` item of the last 30 days, and every
-   `run-mailseen-…` one. Then run this, `<start>` being the start day:
+   `run-mailseen-…` one. Run `steps` as that step does, but with the start
+   day as its last argument (step 8), and keep its `appointments`. Then run
+   this, `<start>` being the start day:
 
    ```sh
    pnpm --filter @some-ui/job-desk unread <scratch> <start>
@@ -99,10 +109,12 @@ down for yourself each separate thing it says:
 
 **One that can't be opened** is tried once more, then it is `failed`, and the
 next check tries again. When an earlier run's list has it `failed` already,
-and its sender and subject speak of hiring and name a company, don't leave it
-there: keep it as a request that waits (`waiting`, its outcome `reply`), settled
-as `asks`, so the phone sends me to read it in my inbox myself. It gets no
-deck while it can't be read.
+don't leave it there. If its sender and subject name a company and themselves
+ask something of me (a time to pick, a test, a form, an offer), keep it as a
+request that waits (`waiting`, its outcome `reply`), settled as `asks`, so the
+phone sends me to read it in my inbox myself; it gets no deck while it can't
+be read. Any other is `unsure`: an update or a decision may be a rejection,
+which I am never sent to read (C1896). Either is `"by":"opened"`.
 
 One that says none of these about a job of mine is `unrelated`, and so is a
 recruiter's first approach about a job I never applied to. A day with no year
@@ -124,13 +136,20 @@ matched no application.
 - News that matched none is `unsure`. It is never put before me, nor counted
   apart (C1896), and its message is left.
 - News of an application received that matched none is a new application, as
-  `MAIL.md`'s step 3 says of a confirmation.
+  `MAIL.md`'s step 3 says of a confirmation. It is one when it asks something
+  too: the request is kept first, as one that waits, and then the application,
+  under the next id. One that `MAIL.md`'s step 3 leaves, since it can't tell
+  which application it confirms, is `unsure`.
+- A board's message notice that `MAIL.md`'s step 5 leaves (a reminder within
+  7 days of a kept one, or one more than 14 days old) is `unsure`.
 
 ## 5. Keep what it says
 
 One message may give several files. Put them in this order, each written,
 checked and put as `MAIL.md`'s step 6 says, and go on to the next only once
-the one before was kept (`201` or `200`):
+the one before was kept (`201` or `200`). Of that step take only how a file is
+written, checked and put: nothing is trashed before step 8 here, and what it
+says of the summary is not for this one.
 
 1. **Each request:** `some-ui.job-outcome/1` with its application, or
    `some-ui.job-waiting/1` with none, its outcome what it asks (`screen`,
@@ -202,7 +221,9 @@ what is settled, and go on to step 8.
 ## 7. The exact request
 
 Set `<scratch>` up as `MAIL.md`'s step 8 says, today's files with it, and run
-`owed`. For each entry in `now`, write its deck as that step says, but as
+`owed`. When a message has several requests, the decks kept of it already say
+which are written: write the one none of them says, in the order the message
+asks them. For each entry in `now`, write its deck as that step says, but as
 `some-ui.job-brief/4` (`src/request.ts`, with `src/sample.requests.json`): nine
 cards, the first two in place of `/3`'s first.
 
@@ -213,8 +234,10 @@ cards, the first two in place of `/3`'s first.
 - `excerpt`: the email's own words that ask this request, at most 300
   characters, whole words, unchanged but for its line breaks. Take the
   sentence that asks and the one that gives the day; never cut one so it says
-  something else (a "not", an "unless"). `null` for a board's notice, whose
-  other facts are then `null` too.
+  something else (a "not", an "unless"). Never words that turn me down for any
+  job, or that give news of another: take only the part that asks, or another
+  sentence that does (C1896). One that asks the same for two jobs may stay. `null` when there is none,
+  and for a board's notice; the other facts are then `null` too.
 - `replyBy`: the last day, and time, to answer or hand in. `happens`: when
   what they ask for happens, `set` for one time or `offered` for times to
   choose from; `null` when they leave the times to me. They are two facts: never
@@ -228,7 +251,9 @@ cards, the first two in place of `/3`'s first.
   a link; a board's own messages page for its notice.
 - `reply`: who an answer goes to, taken from the opened message and never
   from a search preview; `ready` as `MAIL.md`'s step 8 says of a reply's
-  subject and body, or `null` where a page is how it is done.
+  subject and body, or `null` where a page is how it is done, and where the
+  email's subject or the answer would speak of a job this email turns me down
+  for (C1896).
 - `message`: `https://mail.google.com/mail/#all/<message id>`; `null` for a
   board's notice, whose email is trashed, and when the
   same email turns me down for another job and `page` or `reply` is there to
@@ -250,7 +275,8 @@ pnpm --filter @some-ui/job-desk check <scratch>/job-brief-<outcomeId>.json <scra
 ```
 
 Never write the line of `MAIL.md`'s step 8 that an email asks for something
-else (JM2): each request has its own deck here.
+else (JM2) for a message in a `run-mailseen-` list: each request has its own
+deck here. For one in none, kept before, it still stands.
 
 The excerpt is the one line of an email that may leave it, and only in this
 card. A deck with none (a board's notice) is checked without the text.
@@ -260,13 +286,27 @@ Delete `<scratch>/text/` when the last deck is put.
 
 ## 8. Trash, and the steps left past their day
 
-**Trash** goes by the message, and by code. Copy today's kept files into
-`<scratch>/outcome/` and into `<scratch>/finish/outcome/`, beside what
-`MAIL.md`'s steps 7 and 9 set up there, and run both `finish` and `steps`.
-What may be trashed is what they print (`finish`'s ids and `steps`' `trash`),
-and step 1's promotions, chosen as `MAIL.md`'s step 1 says. One it spares was
-never to be trashed, and counts nowhere. Never add one.
-Nothing is trashed for a message settled today as `unsure` or `failed`.
+**Trash** goes by the message, and by code. Put the last of today's lists
+first (step 6), and copy it into `<scratch>/run/` and today's kept files into
+`<scratch>/outcome/`. Set the rest of `<scratch>` up as `MAIL.md`'s step 9
+says, and run both, `<start>` being the start day:
+
+```sh
+pnpm --filter @some-ui/job-desk finish <scratch> <start>
+pnpm --filter @some-ui/job-desk steps <scratch> <today> <start>
+```
+
+What may be trashed is what they print (`finish`'s ids and `steps`' `trash`)
+and two kinds more: step 1's promotions, chosen as `MAIL.md`'s step 1 says, and
+a confirmation read whole in this run that says nothing but that an
+application the record holds was sent (C2231, C2434). Of these two, trash only
+one whose entry is `nothing-to-do` or `unrelated`, and never one still unread,
+`unsure` or `failed`; of mail from before the start day, which has none, step 1
+alone decides. A promotion that step spares was never to be trashed, and
+counts nowhere. Never add another. When unsure of any, leave it: a known
+confirmation whose trash fails just stays in the inbox. Both commands leave
+out by code every message no check has settled for good, whatever the listing
+missed (TM2, `src/trash.ts`).
 
 An id in `steps`' `trash` whose message is in no `run-mailseen-` list was read
 before each request was kept on its own: treat it as `MAIL.md`'s step 9 does

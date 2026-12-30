@@ -50,7 +50,7 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   a reply ready in my mail app), then the job, the company, its highlights
   and lowlights, why I fit, why I might not, and a suggestion
   (`some-ui.job-brief/3`, `/2` before it, `src/brief.ts`, with
-  `src/sample.brief.json`). `/4` (#4550, read now and not yet written) says exactly
+  `src/sample.brief.json`). `/4` (#4550, written as `MAIL-EVERY.md` says) says exactly
   what the email asks and what was saved when I applied (`src/request.ts`, with
   `src/sample.requests.json`). Code decides which replies are owed one
   (`pnpm --filter @some-ui/job-desk owed <run>`, `src/brief-owed.ts`) from my
@@ -67,7 +67,7 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   both (`pnpm --filter @some-ui/job-desk steps <run> <today>`,
   `src/step-work.ts`). What a message says of an appointment, booked or called off,
   is a file of its own, the newest standing (`some-ui.job-booking/1`,
-  `src/booking.ts`, with `src/sample.bookings.json`; not yet written). Its `**Step act: …**` line switches the deadlines and
+  `src/booking.ts`, with `src/sample.bookings.json`; written as `MAIL-EVERY.md` says). Its `**Step act: …**` line switches the deadlines and
   the deck's /3 together.
 - `src/sample.digest.json` (`sampleDigest()`) is a complete digest on made-up
   postings: the template a run copies, and what the web builds' `/job-run`
@@ -87,7 +87,7 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   from the inbox as the connector listed it and the lists of message ids each
   check leaves in the mailbox's `run` folder. What a check did is a record
   beside them (`src/mail-run.ts`): counts alone, with no count of rejections
-  (C1896). Nothing writes either yet. The connector never returns Spam, so
+  (C1896). `MAIL-EVERY.md` has the pass write both. The connector never returns Spam, so
   neither covers it.
 - `pnpm --filter @some-ui/job-desk odds --day <today> <facts.json>` works out
   each posting's odds and `oddsWhy` by the rubric `ODDS` in `src/policy.ts`

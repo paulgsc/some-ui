@@ -1,0 +1,228 @@
+/**
+ * TM2 (`src/trash.ts`): once every message is accounted for from a start day,
+ * nothing no check has settled for good is trashed, by the rule and by the
+ * commands that print what goes.
+ */
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { finishWork } from "@job-desk/finish"
+import type { MailEvent } from "@job-desk/mail"
+import { OUTCOME_NOTES } from "@job-desk/outcome"
+import { parseSeen, type Seen, seenFileName } from "@job-desk/seen"
+import { settledOnly } from "@job-desk/trash"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { z } from "zod"
+
+const START = "2027-01-04"
+const CLASSES = [
+  "asks",
+  "nothing-to-do",
+  "unrelated",
+  "unsure",
+  "failed",
+] as const
+type Class = (typeof CLASSES)[number]
+
+const list = (at: string, entries: Readonly<Record<string, Class>>): Seen => {
+  const parsed = parseSeen(
+    JSON.stringify({
+      schema: "some-ui.routine-run/1",
+      routine: "mailseen",
+      startedAt: at,
+      at,
+      entries: Object.entries(entries).map(([id, is]) => ({
+        id,
+        is,
+        by: "opened",
+      })),
+    })
+  )
+  if (!parsed.ok) throw new Error(parsed.problem)
+  return parsed.value
+}
+const [FIRST, SECOND, THIRD] = [
+  "2027-01-04T15:30:00Z",
+  "2027-01-04T21:30:00Z",
+  "2027-01-05T03:30:00Z",
+] as const
+
+/** A rejection of one job, which lets its message go when it is all there is. */
+const rejected = (message: string, sent: string): MailEvent => ({
+  schema: "some-ui.job-outcome/1",
+  id: `mail-${message}`,
+  fingerprint: "acme|data analyst|remote",
+  outcome: "rejected",
+  on: sent.slice(0, 10),
+  sent,
+  note: OUTCOME_NOTES.rejected,
+})
+/** Noon in Los Angeles that day. */
+const noon = (day: string): string => `${day}T20:00:00Z`
+const goes = (
+  mail: ReadonlyArray<MailEvent>,
+  lists: ReadonlyArray<Seen>
+): ReadonlyArray<string> =>
+  settledOnly(finishWork({ mail, recorded: [] }), { mail, start: START, lists })
+
+describe("TM2: what no check has settled is never trashed", () => {
+  it("goes by its newest entry, whatever came before, in any order", () => {
+    const mail = [rejected("a1", noon(START))]
+    for (const was of CLASSES)
+      for (const is of CLASSES) {
+        const lists = [list(FIRST, { a1: was }), list(SECOND, { a1: is })]
+        const goesNow = is === "unsure" || is === "failed" ? [] : ["mail-a1"]
+        expect([was, is, goes(mail, lists)]).toEqual([was, is, goesNow])
+        expect(goes(mail, [...lists].reverse())).toEqual(goesNow)
+      }
+  })
+
+  it("holds one in no list sent on the start day or after, by Los Angeles", () => {
+    const from = (sent: string): ReadonlyArray<string> =>
+      goes([rejected("a1", sent)], [list(FIRST, { b2: "unrelated" })])
+    expect(from("2027-01-04T07:59:59Z")).toEqual(["mail-a1"])
+    expect(from("2027-01-04T08:00:00Z")).toEqual([])
+    expect(from(noon("2027-02-01"))).toEqual([])
+  })
+
+  // One email turns me down for one job and says more of another: the first
+  // is kept, and then something goes wrong before the second is.
+  it.each([
+    ["the mailbox refused the second", "failed"],
+    ["the second couldn't be made to pass", "unsure"],
+    ["the run was cut off before it put a list", null],
+  ] as const)("never trashes an email kept in part: %s", (_why, is) => {
+    const mail = [rejected("a1", noon(START))]
+    const lists = is === null ? [] : [list(FIRST, { a1: is })]
+    expect(goes(mail, lists)).toEqual([])
+    // The next run stops before it reads it again.
+    lists.push(list(SECOND, { b2: "unrelated" }))
+    expect(goes(mail, lists)).toEqual([])
+    // One reads it whole and keeps the rest: news that it goes on holds it
+    // (TM1), and with nothing more to keep, it goes.
+    lists.push(list(THIRD, { a1: "nothing-to-do" }))
+    const more: MailEvent = {
+      schema: "some-ui.job-going-on/1",
+      id: "mail-a1-a2",
+      fingerprint: "acme|clerk|remote",
+      on: START,
+      sent: noon(START),
+    }
+    expect(goes([...mail, more], lists)).toEqual([])
+    expect(goes(mail, lists)).toEqual(["mail-a1"])
+  })
+})
+
+/** The package's own command, run in `at` as a pass runs it; what it prints. */
+const run = async (
+  command: string,
+  ...args: ReadonlyArray<string>
+): Promise<unknown> => {
+  const said: Array<string> = []
+  const out = vi.spyOn(process.stdout, "write").mockImplementation((text) => {
+    said.push(String(text))
+    return true
+  })
+  const { argv } = process
+  process.argv = ["node", command, ...args]
+  vi.resetModules()
+  try {
+    await import(
+      new URL(`../../scripts/${command}.mjs`, import.meta.url).pathname
+    )
+  } finally {
+    process.argv = argv
+    out.mockRestore()
+  }
+  return JSON.parse(said.join(""))
+}
+const TrashSchema = z.object({ trash: z.array(z.string()) })
+const FileSchema = z.record(z.string(), z.unknown())
+
+// In the index, `mail-1` is a request I let pass; `mail-2` is a rejection.
+describe.each([
+  ["finish", [], "mail-2", (out: unknown): unknown => out],
+  [
+    "steps",
+    ["2027-01-06"],
+    "mail-1",
+    (out: unknown): unknown => TrashSchema.parse(out).trash,
+  ],
+] as const)("what `%s` prints for the trash (TM2)", (command, args, id, of) => {
+  let at: string
+  const put = (name: string, raw: string): void =>
+    writeFileSync(join(at, name), raw)
+  const settle = (seen: Seen): void =>
+    put(`run/${seenFileName(seen.at)}`, JSON.stringify(seen))
+  const printed = async (...more: ReadonlyArray<string>): Promise<unknown> =>
+    of(await run(command, at, ...args, ...more))
+
+  beforeEach(() => {
+    at = mkdtempSync(join(tmpdir(), "job-desk-trash-"))
+    const source = (name: string): string =>
+      readFileSync(new URL(name, import.meta.url), "utf8")
+    const kept = (sample: string, as: string): string =>
+      JSON.stringify({
+        ...FileSchema.parse(JSON.parse(source(`../sample.${sample}.json`))),
+        id: as,
+        on: START,
+        sent: noon(START),
+      })
+    for (const folder of ["run", "outcome", "decisions", "brief"])
+      mkdirSync(join(at, folder))
+    put("index.json", source("fixtures/applications/home-index.json"))
+    put(
+      "decisions.json",
+      JSON.stringify(
+        [1, 2, 3].map((day) => `decisions-2026-12-0${String(day)}.json`)
+      )
+    )
+    put("brief.json", "[]")
+    put("outcome/waiting-mail-1.json", kept("waiting", "mail-1"))
+    put("outcome/outcome-mail-2.json", kept("outcome", "mail-2"))
+  })
+  afterEach(() => {
+    rmSync(at, { recursive: true })
+  })
+
+  it("holds what no list has, needs no listing, and reads every list", async () => {
+    // As the older pass asks.
+    expect(await printed()).toEqual([id])
+    expect(await printed(START)).toEqual([])
+    settle(list(FIRST, { "1": "asks", "2": "nothing-to-do" }))
+    expect(await printed(START)).toEqual([id])
+    settle(list(SECOND, { "1": "failed", "2": "failed" }))
+    expect(await printed(START)).toEqual([])
+    settle(list(THIRD, { b2: "unrelated" }))
+    expect(await printed(START)).toEqual([])
+  })
+
+  it("stops, printing nothing, rather than guess", async () => {
+    settle(list(FIRST, { "1": "asks", "2": "nothing-to-do" }))
+    await expect(printed()).rejects.toThrow("give the start day too")
+    await expect(printed("today")).rejects.toThrow("is not a start day")
+    await expect(printed(START, "more")).rejects.toThrow("usage:")
+    put("run/run-mailseen-20270105T000000Z.json", "{")
+    await expect(printed(START)).rejects.toThrow("run/run-mailseen-")
+    rmSync(join(at, "run"), { recursive: true })
+    await expect(printed(START)).rejects.toThrow("run is missing")
+  })
+})
+
+it("`unread` stops on a listing it can't read, rather than call it missing", async () => {
+  const at = mkdtempSync(join(tmpdir(), "job-desk-unread-"))
+  try {
+    mkdirSync(join(at, "run"))
+    expect(await run("unread", at, START)).toEqual({ from: START })
+    writeFileSync(join(at, "listing.json"), "{")
+    await expect(run("unread", at, START)).rejects.toThrow()
+  } finally {
+    rmSync(at, { recursive: true })
+  }
+})
