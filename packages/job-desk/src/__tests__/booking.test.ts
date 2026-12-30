@@ -12,6 +12,7 @@ import type { JobStep, StepState } from "@job-desk/step"
 import { bookingBeside, settledIn, stepState } from "@job-desk/step"
 import { describe, expect, it } from "vitest"
 
+import appointments from "./fixtures/appointments.json"
 import inbox from "./fixtures/inbox.json"
 
 const read = (value: unknown): JobBooking => {
@@ -212,6 +213,13 @@ describe("some-ui.job-booking/1, what mail says of an appointment (#4550)", () =
         false
       )
     }
+  })
+
+  it("takes and refuses the same appointments as the mailbox, which reads this list too (#4555, gate 6)", () => {
+    const takes = (appointment: unknown): boolean =>
+      parseJobBooking(JSON.stringify({ ...CONFIRMED, appointment })).ok
+    expect(appointments.takes.filter((a) => !takes(a))).toEqual([])
+    expect(appointments.refuses.filter(takes)).toEqual([])
   })
 
   it("is named for its ask and its message, in a zone calendars know", () => {

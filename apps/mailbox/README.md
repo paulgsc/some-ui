@@ -747,7 +747,9 @@ role, and it is the owner's call, so it is not built.
   (`JobBookingSchema` in `@some-ui/job-desk`, mirrored in `src/outcome-shapes.ts`,
   paulgsc/some-ui#4550): `booking-`, the ask's id and the message's, which the name carries; the
   ask's id; when Gmail received the message (its `internalDate`, to the second); and `booked` with its `appointment` (`at`, `mode`, `join`
-  and `place`, each there and null when not known) or `cancelled` without one. One message, one
+  and `place`, each there, and null when not known or else as job-desk's `AppointmentSchema` takes it:
+  a day with its time, a window's end and its IANA zone; `video`, `phone` or `in-person`; an `https` link;
+  one line of at most 200 characters) or `cancelled` without one. One message, one
   file: the newest by `sent` stands. Of the email it holds the place's words and the joining link alone.
 - **A list of the takes Drive holds** is
   `{"schema":"some-ui.drive-takes/1","at","takes":[{"sha256"}]}`: when the build-journal
@@ -1079,7 +1081,8 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   anything but a scheduled step), loosens the `booking` name or `bookingRefusal` (a key beyond
   `schema`, `id`, `outcomeId`, `sent`, `says` and `appointment`, an id that does not start with
   `booking-` and the `outcomeId`, a name that does not carry it, a `sent` that is no instant in UTC to the
-  whole second, a `says` beyond `booked` and `cancelled`, or an `appointment` beyond `at`, `mode`, `join` and `place`, or on a cancelled one), loosens
+  whole second, a `says` beyond `booked` and `cancelled`, or an `appointment` beyond `at`, `mode`, `join` and `place`, on a cancelled one, or with a value looser
+  than job-desk's), loosens
   `stampRefusal` (an id, a name that does not carry it, an `on` or a `sent` looser than
   job-desk's, for either), or adds `deploy` or
   `deployed` to `RECORDS`, `ASKED`, `HOME_READS` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`, loosens the `interview-week-step` name or `stepSessionRefusal` (an id other than `step-` and 1 to 64 letters, digits, `-` or `_`, a name that does not carry it, or a schema beyond `some-ui.interview-week/3`),
