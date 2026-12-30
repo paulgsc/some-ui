@@ -440,17 +440,30 @@ export const CompanySlide = ({
 /** The way to do it: their page, my reply, or whatever leads to them. */
 const DoIt = ({
   view: { brief, board },
-  openedOn,
+  opened,
   onOpen,
 }: {
   view: BriefView
-  openedOn: string | null
+  opened: string | null
   onOpen: () => void
 }): JSX.Element => {
-  // Said in place of what opening does, so the answer below holds its place.
+  // Opening it changes this line where it stands, in the room of the longer
+  // one it replaces: drawn by CSS, so neither read aloud nor found as text.
   const next = (says: string): JSX.Element => (
-    <p className="text-muted-foreground text-sm">
-      {openedOn === null ? says : W.opened(openedOn)}
+    <p className="text-muted-foreground grid text-sm">
+      <span
+        aria-hidden="true"
+        data-fits={says}
+        className="invisible col-start-1 row-start-1 after:content-[attr(data-fits)]"
+      />
+      <span
+        className={cn(
+          "col-start-1 row-start-1",
+          opened !== null && "text-foreground"
+        )}
+      >
+        {opened ?? says}
+      </span>
     </p>
   )
   const act = brief === null ? null : stepOf(brief).act
@@ -497,13 +510,13 @@ const DoIt = ({
 /** What the deck suggests, the way to do it, and my answer last, which moves nothing above it. */
 export const ActionSlide = ({
   view,
-  openedOn,
+  opened,
   onOpen,
   children,
 }: {
   view: BriefView
-  /** The day I last opened what it is done with, if I did. */
-  openedOn: string | null
+  /** That I opened their page or my reply, once I did and until I answer. */
+  opened: string | null
   onOpen: () => void
   /** Where I say what I did. */
   children: ReactNode
@@ -531,7 +544,7 @@ export const ActionSlide = ({
           <Sources points={suggestion.points} sources={brief.sources} />
         </section>
       )}
-      <DoIt view={view} openedOn={openedOn} onOpen={onOpen} />
+      <DoIt view={view} opened={opened} onOpen={onOpen} />
       {children}
     </SlideCard>
   )
