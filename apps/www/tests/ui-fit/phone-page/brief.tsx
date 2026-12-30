@@ -91,6 +91,9 @@ const Asks = (): JSX.Element => {
 
 const noop = (): void => undefined
 
+/** The sample's last card, where I answer: past every page there is. */
+const LAST = Number.MAX_SAFE_INTEGER
+
 /** An ask no brief has come for, where I answer it. */
 const AskBare = (): JSX.Element => {
   seedAsks()
@@ -111,7 +114,7 @@ const brief = (card: number): (() => JSX.Element) => {
 
 export const BRIEF_FIXTURES = {
   "brief-first": routed(brief(0), "/jobs/brief/x"),
-  "brief-last": routed(brief(5), "/jobs/brief/x"),
+  "brief-last": routed(brief(LAST), "/jobs/brief/x"),
   "jobs-asks": routed(Asks, "/jobs"),
   "ask-bare": routed(AskBare, "/jobs/brief/x"),
 }
