@@ -21,6 +21,22 @@ const PHASES: ReadonlyArray<Phase> = [
   { kind: "failed", pull: 1, at: AT, offline: false, unread: [] },
   { kind: "failed", pull: 1, at: AT, offline: false, unread: ["this page"] },
   { kind: "failed", pull: 1, at: AT, offline: true, unread: [] },
+  {
+    kind: "failed",
+    pull: 1,
+    at: AT,
+    offline: false,
+    unread: [],
+    still: ["home"],
+  },
+  {
+    kind: "failed",
+    pull: 1,
+    at: AT,
+    offline: false,
+    unread: ["home"],
+    last: { what: "home", at: AT },
+  },
 ]
 
 describe("the drag-down's words", () => {
@@ -53,6 +69,59 @@ describe("the drag-down's words", () => {
     expect(
       PULL_WORDS.failed(["this page", "today’s digest", "a", "b", "c"])
     ).toBe("Couldn’t check this page, today’s digest, and 3 more just now")
+  })
+
+  it("say when what couldn't be read last was, where a screen knows", () => {
+    const at = AT - 60_000
+    const failed = (unread: ReadonlyArray<string>): string | null =>
+      pullWords(
+        {
+          kind: "failed",
+          pull: 1,
+          at: AT,
+          offline: false,
+          unread,
+          last: { what: "this morning’s picks", at },
+        },
+        undefined,
+        () => "9:40"
+      )
+    expect(failed(["this morning’s picks"])).toBe(
+      "Couldn’t check this morning’s picks just now. Last read: 9:40"
+    )
+    expect(failed(["home", "this morning’s picks"])).toBe(
+      "Couldn’t check just now. Last read of this morning’s picks: 9:40"
+    )
+  })
+
+  it("give a time of another day its date", () => {
+    expect(
+      pullWords({
+        kind: "failed",
+        pull: 1,
+        at: AT,
+        offline: false,
+        unread: ["home"],
+        last: { what: "home", at: AT - 3 * 24 * 60 * 60_000 },
+      })
+    ).toMatch(/^Couldn’t check home just now\. Last read: Oct 30, .+$/)
+  })
+
+  it("say what is still being read past a pull's time, never that it failed", () => {
+    const still = (what: ReadonlyArray<string>): string | null =>
+      pullWords({
+        kind: "failed",
+        pull: 1,
+        at: AT,
+        offline: false,
+        unread: [],
+        still: what,
+      })
+    expect(still(["home"])).toBe("Still checking home")
+    expect(still(["home", "the rest of Jobs", "x"])).toBe(
+      "Still checking home and 2 more"
+    )
+    expect(still([])).toBe("Still checking")
   })
 
   it("say since when the page is up to date", () => {

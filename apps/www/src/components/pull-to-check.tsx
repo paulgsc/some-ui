@@ -51,6 +51,8 @@ const PhaseIcon = ({ phase }: { phase: Phase }): JSX.Element | null => {
       return <Check aria-hidden className={icon} />
     }
     case "failed": {
+      if (phase.still !== undefined)
+        return <RefreshCw aria-hidden className={icon} />
       return (
         <CircleAlert aria-hidden className={cn(icon, "text-destructive")} />
       )

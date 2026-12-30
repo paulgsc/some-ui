@@ -10,7 +10,7 @@ import type { Beside } from "./beside"
 export function pullsBeside(
   reads: ReadonlyArray<readonly [what: string, read: Beside]>
 ): () => void {
-  const stops = reads.map(([what, { ask, stands }]) =>
+  const stops = reads.map(([what, { ask, stands, lastRead }]) =>
     screenRefreshers.register({
       what,
       checkAgain: async (): Promise<void> => {
@@ -20,6 +20,7 @@ export function pullsBeside(
         throw new Error(`${what} couldn't be read from home`)
       },
       stands,
+      lastRead,
     })
   )
   return () => {
