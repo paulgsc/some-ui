@@ -36,8 +36,14 @@ place.
 
    ```sh
    pnpm --filter www review:essay --plan <dir>/plan.json --script <dir>/script.json \
-     --out <dir>/review.json --listener <a small model> --marker <a larger one>
+     --out <dir>/review.json --listener <a small model> --marker <a larger one> \
+     --openings <dir>/openings.json
    ```
+
+   The plan says who it is for (`audience`: `strangers`, or `owner` for one only the owner will
+   hear). For strangers, first fetch the openings the owner has judged from Drive
+   (`podcast/reference/openings.json`). If it prints `stops it:`, change the opening and review it again:
+   no answer passes it.
 
    For a guide, or a script that plays the owner's own recordings, run step 5's command first, without
    `--review` (a guide's with `--video`, and `--backgrounds` if it names any). It refuses a guide that

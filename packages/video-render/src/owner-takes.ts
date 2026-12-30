@@ -431,6 +431,29 @@ export function keptStretches(
   return kept.filter((s) => s.toMs > s.fromMs)
 }
 
+/**
+ * What a listener notices of a line before its words, and a reader of its
+ * script can't: how fast it goes, over its voiced part, and its longest
+ * silence inside.
+ */
+export function paceOf(
+  frames: ReadonlyArray<TakeFrame>,
+  words: number
+): { readonly wordsAMinute: number; readonly longestSilenceMs: number } {
+  const { kept, voiced } = screenEdges(frames)
+  const f = TAKE_POLICY.frameMs
+  const silences = runsOf(voiced.map((v) => !v)).filter(
+    (run) => run.from * f > kept.fromMs && run.to * f < kept.toMs
+  )
+  return {
+    wordsAMinute: Math.round((words * 60_000) / (kept.toMs - kept.fromMs)),
+    longestSilenceMs: Math.max(
+      0,
+      ...silences.map((run) => (run.to - run.from) * f)
+    ),
+  }
+}
+
 /** Each join between kept stretches: where the cut audio meets. */
 export const joinsOf = (kept: ReadonlyArray<Stretch>): ReadonlyArray<Stretch> =>
   kept.slice(1).map((s, i) => ({ fromMs: kept[i]?.toMs ?? 0, toMs: s.fromMs }))

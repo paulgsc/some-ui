@@ -10,6 +10,8 @@
  *   less that of a listener who heard nothing. Its rent is that gain over the
  *   whole's. A share that earns about as much as the whole says the rest
  *   added nothing the questions can see.
+ * - **The panel** (`./essay-panel`) is whether strangers would keep watching.
+ *   An opening that fails it is changed and reviewed again.
  * - **Findings** are what most of the markers say, or what the scores show,
  *   never one reader's view. Each waits on an answer: cut, changed, or kept
  *   and why.
@@ -19,7 +21,14 @@
  */
 import { z } from "zod"
 
-export const ESSAY_REVIEW_SCHEMA = "some-ui.essay-review/1"
+import {
+  ESSAY_PANEL_POLICY,
+  EssayPanelSchema,
+  openingOf,
+  openingProblem,
+} from "./essay-panel"
+
+export const ESSAY_REVIEW_SCHEMA = "some-ui.essay-review/2"
 
 /** What a review asks for and accepts. Policy, moved with the story (C771). */
 export const ESSAY_REVIEW_POLICY = {
@@ -51,10 +60,14 @@ const QuestionSchema = z
   })
   .refine((q) => q.need <= q.facts.length, "it needs more facts than it has")
 
+const AUDIENCES = ["strangers", "owner"] as const
+
 /** What the review is run from, written from the goal before the script. */
 export const EssayReviewPlanSchema = z.strictObject({
   /** The essay's goal, in one line. */
   goal: text,
+  /** Who it is for: strangers are asked whether they'd keep watching, and the owner isn't one. */
+  audience: z.enum(AUDIENCES),
   /** What a listener needs to know to follow the questions, and no answer. */
   setting: text,
   /** What it sets out to do, each on its own. */
@@ -112,6 +125,7 @@ export const FINDING_KINDS = [
   "untaught",
   "stands-in",
   "teaches-little",
+  "stretch",
 ] as const
 export type FindingKind = (typeof FINDING_KINDS)[number]
 
@@ -132,29 +146,39 @@ export type Finding = z.infer<typeof FindingSchema>
 
 const share = z.number().min(0).max(1)
 
-export const EssayReviewSchema = z.strictObject({
-  schema: z.literal(ESSAY_REVIEW_SCHEMA),
-  goal: text,
-  at: z.iso.datetime(),
-  /** The models that listened and marked. */
-  models: z.strictObject({ listener: text, marker: text }),
-  /** The lines it read, so a later wording can be told from this one. */
-  lines: z.array(ReviewedSpeechSchema).min(1),
-  scores: z.strictObject({
-    nothing: share,
-    whole: share,
-    start: share,
-    middle: share,
-    end: share,
-  }),
-  /** Null where the whole teaches too little for a rent to mean anything. */
-  rent: z.strictObject({
-    start: z.number().nullable(),
-    middle: z.number().nullable(),
-    end: z.number().nullable(),
-  }),
-  findings: z.array(FindingSchema),
-})
+export const EssayReviewSchema = z
+  .strictObject({
+    schema: z.literal(ESSAY_REVIEW_SCHEMA, {
+      error: "made before viewers read the opening: review the script again",
+    }),
+    goal: text,
+    at: z.iso.datetime(),
+    audience: z.enum(AUDIENCES),
+    /** The models that listened, marked and viewed. */
+    models: z.strictObject({ listener: text, marker: text, viewer: text }),
+    /** The lines it read, so a later wording can be told from this one. */
+    lines: z.array(ReviewedSpeechSchema).min(1),
+    scores: z.strictObject({
+      nothing: share,
+      whole: share,
+      start: share,
+      middle: share,
+      end: share,
+    }),
+    /** Null where the whole teaches too little for a rent to mean anything. */
+    rent: z.strictObject({
+      start: z.number().nullable(),
+      middle: z.number().nullable(),
+      end: z.number().nullable(),
+    }),
+    /** Whether strangers would keep watching: null for an essay only the owner is for. */
+    panel: EssayPanelSchema.nullable(),
+    findings: z.array(FindingSchema),
+  })
+  .refine(
+    (r) => (r.audience === "owner") === (r.panel === null),
+    "strangers read an essay for strangers, and no other"
+  )
 export type EssayReview = z.infer<typeof EssayReviewSchema>
 
 const wordsOf = (said: string): Array<string> =>
@@ -422,6 +446,34 @@ const holding = (
       : []
   )
 
+/**
+ * Each word `span` still plays of what was reviewed, by its place there: what
+ * it says was heard, not kept, and a span cut short plays its share.
+ */
+function playedWords(review: EssayReview, span: Span): Array<string> {
+  const held = holding(review, span).at(0)
+  if (held === undefined) return []
+  const place = (ms: number): number =>
+    Math.round((held.words * (ms - held.fromMs)) / (held.toMs - held.fromMs))
+  const from = place(span.fromMs)
+  const name = wordsOf(held.take).join("")
+  return Array.from(
+    { length: place(span.toMs) - from },
+    (_, i) => `${name}w${String(from + i)}`
+  )
+}
+
+/** The words viewers read as `lines`' opening. */
+const openingWordsOf = (
+  review: EssayReview,
+  lines: ReadonlyArray<ScriptSpeech>
+): string =>
+  openingOf(
+    lines
+      .flatMap((l) => ("said" in l ? [l.said] : playedWords(review, l)))
+      .join(" ")
+  )
+
 const overlap = (a: Span, b: Span): boolean =>
   a.take === b.take && a.fromMs < b.toMs && b.fromMs < a.toMs
 
@@ -431,24 +483,39 @@ export function reviewProblems(
   now: ReadonlyArray<ScriptSpeech>
 ): Array<string> {
   const most = ESSAY_REVIEW_POLICY.newWordsMost
-  // A span cut short counts for the share of its words it still plays.
   const spans = now.flatMap((l) => ("take" in l ? [l] : []))
-  const recorded = spans.reduce((sum, l) => {
-    const held = holding(review, l).at(0)
-    return held === undefined
-      ? sum
-      : sum + (held.words * (l.toMs - l.fromMs)) / (held.toMs - held.fromMs)
-  }, 0)
+  const recorded = spans.reduce(
+    (sum, l) => sum + playedWords(review, l).length,
+    0
+  )
   const total = saidOf(now).flatMap(wordsOf).length + recorded
   const fresh =
     total === 0 ? 0 : newWords(saidOf(review.lines), saidOf(now)) / total
+  const firstWords = (words: string): string =>
+    wordsOf(words).slice(0, ESSAY_PANEL_POLICY.firstWords).join(" ")
   const percent = (of: number): string => `${(of * 100).toFixed(1)}%`
+  const stopped = review.panel === null ? null : openingProblem(review.panel)
+  const opening = openingWordsOf(review, now)
+  const read = openingWordsOf(review, review.lines)
+  const openingFresh =
+    newWords([read], [opening]) / Math.max(1, wordsOf(opening).length)
   return [
     ...(fresh > most
       ? [
           `${percent(fresh)} of the script's words are new since its review, past ${percent(most)}: review it again`,
         ]
       : []),
+    ...(review.panel !== null && firstWords(opening) !== firstWords(read)
+      ? [
+          `its first ${String(ESSAY_PANEL_POLICY.firstWords)} words aren't the ones viewers read: review it again`,
+        ]
+      : []),
+    ...(review.panel !== null && openingFresh > most
+      ? [
+          `${percent(openingFresh)} of the opening's words are new since viewers read it, past ${percent(most)}: review it again`,
+        ]
+      : []),
+    ...(stopped === null ? [] : [stopped]),
     // Within a span reviewed, and played over no more often than it was.
     ...spans.flatMap((l) =>
       holding(review, l).length > 0 &&
