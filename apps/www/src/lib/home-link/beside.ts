@@ -11,7 +11,7 @@
  *   request at a time among all the reads made here, each within the phone's
  *   pace; one read of a kind is out at once, however often it is asked for;
  *   one asked for by itself (`watch`) again within `FRESH_MS` of being read
- *   whole asks nothing (#4572); and one that ended unanswered for a wait of
+ *   whole asks nothing until then, and once then (#4572); and one that ended unanswered for a wait of
  *   the link's goes again by itself once that wait is over.
  * - _Family:_ how much every lane has waiting × which screens read, and how
  *   often they open, come back and are pulled × how home answers a request
@@ -34,13 +34,15 @@
  *   where the link also made it wait. A pull
  *   whose read takes longer than a pull may (`CHECK_MS`: a new phone's many
  *   briefs) says it is still checking, and the read goes on and shows. A read
- *   that failed by itself shows on no mark; the native log hears of it.
+ *   that failed by itself shows on no mark; the native log hears of it. What
+ *   moved behind a read already out as the app came back shows at the next
+ *   moment.
  */
 import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
 import { createListeners, inSteps } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
-import { justRead } from "@/lib/pull-refresh/policy"
+import { FRESH_MS, justRead } from "@/lib/pull-refresh/policy"
 
 import { homeLink, LINK_CLOCK, pairing } from "./index"
 import { awayHeld, homeBusy } from "./model"
@@ -64,9 +66,10 @@ export type Beside = {
   /** When it was last read whole under this pairing since the app opened, a read that failed since or not (epoch ms); else null. */
   readonly lastRead: () => number | null
   /**
-   * Reads home now unless just read, and again as the app or the network
-   * comes back, the phone is paired, or home can be asked again after a read
-   * that couldn't, until the returned stop.
+   * Reads home now, and again as the app or the network comes back, the phone
+   * is paired, or home can be asked again after a read that couldn't, until
+   * the returned stop; moments after a whole read, once as that one stops
+   * answering.
    */
   readonly watch: () => () => void
 }
@@ -227,10 +230,24 @@ export function createBeside(parts: () => BesideParts): Beside {
   }
   const stands = (): boolean => read !== null && read.of === pairedAs()
 
+  /** How many watch it, and the look waiting for the last read to stop answering. */
+  let watches = 0
+  let later: (() => void) | null = null
   const look = (): void => {
     // Not read yet: paired, it is asked for then.
     if (pairedAs() === null) return
-    if (stands() && read !== null && justRead(read.at, LINK_CLOCK.now())) return
+    const now = LINK_CLOCK.now()
+    if (stands() && read !== null && justRead(read.at, now)) {
+      // What moved since that read is read as it stops answering, once however
+      // many looked meanwhile, so a screen left open doesn't go on without it.
+      later ??= LINK_CLOCK.after(FRESH_MS - (now - read.at), () => {
+        later = null
+        look()
+      })
+      return
+    }
+    later?.()
+    later = null
     // What home said of it is kept above; what is thrown is this phone's fault.
     ask().catch((error: unknown) => {
       reportFailure({
@@ -245,6 +262,7 @@ export function createBeside(parts: () => BesideParts): Beside {
     stands,
     lastRead: () => (whole?.of === pairedAs() ? whole.at : null),
     watch: () => {
+      watches += 1
       const link = homeLink()
       let was = pairedAs()
       let isDue = false
@@ -276,6 +294,10 @@ export function createBeside(parts: () => BesideParts): Beside {
         stopOwed()
         stopOpen()
         window.removeEventListener("online", look)
+        watches -= 1
+        if (watches > 0) return
+        later?.()
+        later = null
       }
     },
   }

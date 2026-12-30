@@ -903,10 +903,13 @@ it with its own ask, not a lane's run.
   another network once when a request never reached home, NA2; and the link
   sends a write of Ideas home called late, having written nothing, again under
   a new number, twice at most, WRO1). What the Jobs and the Rust Rounds screens show
-  of home's is read beside the lanes, never by a lane's run
+  of home's, the Jobs record among it, is read beside the lanes, never by a
+  lane's run but for a Jobs record that hasn't read all of home's since it began
+  (JR1), that owes home a file, or whose event home just refused
   (`lib/home-link/jobs-reads`, JP1, and `rust-reads`, HERD9): as the app or the
   network comes back, one of those screens opens, the phone is paired or home
-  can be asked again, unless read moments ago, and by a pull on one of those
+  can be asked again (moments after a whole read, once as that read stops
+  answering), and by a pull on one of those
   screens or, for Rust Rounds' weeks, on Practice's Home; the cards' rounds
   only while Rust Rounds is open. The other phone's reading aloud is read so too
   (`practice-beside`), as the app or the network comes back, the phone is paired

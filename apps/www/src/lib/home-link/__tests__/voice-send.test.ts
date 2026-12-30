@@ -53,6 +53,7 @@ import { ideaBundleDesk, ideaRedoDesk, ideaTakesDesk } from "@/lib/idea-takes"
 import type { JobEvent, JobsState } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
 import { libraryTakesDesk } from "@/lib/library-takes"
+import { FRESH_MS } from "@/lib/pull-refresh/policy"
 import { keepSoundbites } from "@/lib/soundbite-keeping"
 import { keepStudio } from "@/lib/studio-keeping"
 import type { StationMove } from "@/lib/take-conveyor/model"
@@ -1330,6 +1331,39 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
         expect(fakes.onDrive).toEqual(asked ? [["t1"]] : [])
       }
     )
+
+    it("asks which takes Drive has once for runs moments apart, and again after a while, of other takes, or where home couldn't say (#4572)", async () => {
+      setUp(5, {})
+      fakes.letGo = "drive"
+      let now = Date.now()
+      const clock = vi.spyOn(Date, "now").mockImplementation(() => now)
+      let status = 404
+      const asked: Array<string> = []
+      const answering: HomeCall = (method, path, init) => {
+        if (!path.startsWith("/voice-notes/on-drive"))
+          return send(method, path, init)
+        asked.push(path)
+        return Promise.resolve({
+          status,
+          body: JSON.stringify({ onDrive: [] }),
+        })
+      }
+      const run = async (ids: ReadonlyArray<string>): Promise<number> => {
+        asked.length = 0
+        fakes.waitingIds = ids
+        await sendVoice(answering, AT_PAIRING)
+        return asked.length
+      }
+      expect(await run(["d1"])).toBe(1)
+      status = 200
+      expect(await run(["d1"])).toBe(1)
+      expect(await run(["d1"])).toBe(0)
+      expect(await run(["d1", "d2"])).toBe(1)
+      now += FRESH_MS
+      expect(await run(["d1", "d2"])).toBe(1)
+      clock.mockRestore()
+      fakes.letGo = null
+    })
 
     it("LG1: a home that can't say which takes Drive has lets none go, and the run still ends as its notes did", async () => {
       setUp(5, {})

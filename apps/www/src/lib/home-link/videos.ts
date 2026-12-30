@@ -53,6 +53,7 @@ import type {
 import { z } from "zod"
 
 import { movesSignal } from "@/lib/moves"
+import { justRead } from "@/lib/pull-refresh/policy"
 import { onStudioKept, studioKeeping } from "@/lib/studio-keeping"
 
 import type { KeyedSend } from "./keyed-send"
@@ -166,6 +167,8 @@ const untaken = untakenTold("Studio videos (send to home)", {
 export type VideosPort = {
   readonly going: () => Promise<ReadonlyArray<VideoForHome>>
   readonly answered: (video: VideoForHome, answer: VideoAnswer) => void
+  /** Whether home's list, as last read, still answers: moments ago, and of these same videos (#4572). */
+  readonly isListed: () => boolean
   /** Home's list, as just read. */
   readonly listed: (videos: Readonly<Record<string, HomeVideo>>) => void
 }
@@ -175,20 +178,24 @@ const turns = createTurns(Infinity)
 
 /**
  * Sends each video `port` names, oldest first but those home failed at, then reads home's list while
- * any is kept, and says how the run ended.
+ * any is kept, but not moments after it was read with nothing sent or kept
+ * since, and says how the run ended.
  */
 export async function sendVideos(
   port: VideosPort,
   send: HomeCall
 ): Promise<HomeExchanged> {
-  const home = { keepsNone: false }
+  const home = { keepsNone: false, hasMoved: false }
   const how: KeyedSend<VideoForHome> = {
     what: "a Studio video",
     turns,
     path: videoPath,
     body: (video) => video.body,
     kept,
-    answered: port.answered,
+    answered: (video, answer) => {
+      home.hasMoved = true
+      port.answered(video, answer)
+    },
     untaken: (video, status): void => {
       if (status === 404) home.keepsNone = true
       untaken(video.key, status)
@@ -199,7 +206,9 @@ export async function sendVideos(
     (): Promise<HomeExchanged> => sendKeyed(going, how, send),
     async (): Promise<HomeExchanged> =>
       // A home that keeps no videos yet has no list either.
-      home.keepsNone || known.videos.length === 0
+      home.keepsNone ||
+      known.videos.length === 0 ||
+      (!home.hasMoved && port.isListed())
         ? { kind: "synced" }
         : readList(port, send),
   ])
@@ -231,6 +240,9 @@ const known: {
   listed: {
     readonly pairing: string
     readonly videos: Readonly<Record<string, HomeVideo>>
+    /** Which videos it was read for, and when (epoch ms). */
+    readonly of: ReadonlyArray<VideoForHome>
+    readonly at: number
   } | null
 } = { videos: [], listed: null }
 
@@ -348,8 +360,13 @@ export function phoneVideos(
       })
       videoMoves.moved()
     },
+    isListed: () =>
+      known.listed !== null &&
+      known.listed.pairing === pairing &&
+      known.listed.of === known.videos &&
+      justRead(known.listed.at, Date.now()),
     listed: (videos): void => {
-      known.listed = { pairing, videos }
+      known.listed = { pairing, videos, of: known.videos, at: Date.now() }
       videoMoves.moved()
     },
   }

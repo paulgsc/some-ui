@@ -84,10 +84,12 @@
  *   other phone read aloud meanwhile shows once `FRESH_MS` have passed; a home
  *   updated in them is heard at the next return after; a late read home
  *   doesn't answer waits for the next return; Korean's two lists are asked
- *   for on each return while Korean is open; and on each return
- *   the Jobs lane reads home's whole Jobs record, and the recordings' lane the list of
- *   Studio's videos on home and, while takes wait for Drive's word, which it
- *   has (the rest of #4572).
+ *   for on each return while Korean is open; and what the recordings' lane
+ *   reads of home as it runs, Studio's videos there and which takes Drive
+ *   has, is read again on a return once `FRESH_MS` have passed, and may be up
+ *   to twice that old at a pull, since a run that found it fresh counts as in
+ *   step; and a Jobs record that has yet to read all home holds asks on each
+ *   return.
  */
 import type { FakeClock } from "@/test-support/fake-clock"
 import { fakeClock } from "@/test-support/fake-clock"

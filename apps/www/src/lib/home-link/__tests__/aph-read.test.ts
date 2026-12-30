@@ -200,7 +200,8 @@ describe("AR1: aph reads home beside the drain", () => {
     home.clock.pass(FRESH_MS)
     const { screenRefreshers } = await import("@/lib/pull-refresh/refreshers")
     expect(await screenRefreshers.checkAll()).toEqual([])
-    expect(read).toEqual([200, 200])
+    // Once by itself as its last read stopped answering, and at the pull.
+    expect(read).toEqual([200, 200, 200])
   })
 
   it("leaves nothing behind once its screens close, however often the store told of a change (HERD9)", async () => {
