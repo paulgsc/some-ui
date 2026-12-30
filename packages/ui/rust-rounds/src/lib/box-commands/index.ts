@@ -27,11 +27,11 @@
  * Where things go on the box: code under `${XDG_CACHE_HOME:-~/.cache}/rr`
  * (the owner's 2026-12-20 answer, as the coordinator read it: `rr` keeps its
  * own clones), and desk folders, which the week's page opens too, under
- * `${XDG_DATA_HOME:-~/.local/share}/rr/desk` (C3132). A repository is cloned once, blobs fetched as read; each
- * commit gets a checkout of its own, made once and reused after, which a
- * moving `main` never changes. A desk folder's program is written only
- * when there is none, so a command pasted again never overwrites what the
- * owner did there.
+ * `${XDG_DATA_HOME:-~/.local/share}/rr/desk` (C3132). A repository is cloned
+ * once, blobs fetched as read; each commit gets a checkout of its own, made
+ * once and reused after, which a moving `main` never changes. A desk folder's
+ * program is written only when there is none, so a command pasted again never
+ * overwrites what the owner did there.
  *
  * The shell's variables are named `rr_*`, so a paste doesn't clobber the
  * owner's own. Every value from the week is quoted (`shellQuoted`) or held
@@ -107,9 +107,9 @@ const DESK = "${XDG_DATA_HOME:-$HOME/.local/share}/rr/desk"
 
 /**
  * Sets `rr_d` to the desk folder `folder`, bringing over one that an older
- * command left in the cache (`rr_o`), whole or not at all: its status is the
- * move's, so nothing opens a fresh program over work that couldn't be
- * moved. It is never put in or over a folder already there: it goes beside, as
+ * command left in the cache (`rr_o`): copied, put in place in one step, and
+ * only then removed there, so the work is always whole in one of the two. Its
+ * status is the move's, so nothing opens a fresh program when that fails. It is never put in or over a folder already there: it goes beside, as
  * `-from-cache`, and stays where it is when that is taken too. One that is a
  * link, or holds a Vim's swap file (its unsaved text is found by its place),
  * isn't moved: it is used there, unless the new one exists. The week's page
@@ -121,9 +121,10 @@ const deskFolder = (folder: string): string =>
     `if [ -d "$rr_o" ] && [ ! "$rr_o" -ef "$rr_d" ]; then `,
     `if [ -L "$rr_o" ] || [ -n "$(find "$rr_o" -maxdepth 1 -name ".*.sw?")" ]; `,
     `then [ -d "$rr_d" ] || rr_d="$rr_o"; `,
-    `else rr_t="$rr_d"; [ ! -e "$rr_t" ] || rr_t="$rr_d-from-cache"; `,
-    `[ -e "$rr_t" ] || { mkdir -p "\${rr_t%/*}" && rr_p="$(mktemp -d "\${rr_t%/*}/.moving.XXXXXX")" && `,
-    `mv "$rr_o" "$rr_p/desk" && mv -T "$rr_p/desk" "$rr_t" && rmdir "$rr_p"; }; fi; fi && `,
+    `else rr_t="$rr_d"; { [ ! -e "$rr_t" ] && [ ! -L "$rr_t" ]; } || rr_t="$rr_d-from-cache"; `,
+    `[ -e "$rr_t" ] || [ -L "$rr_t" ] || { mkdir -p "\${rr_t%/*}" && rr_p="$(mktemp -d "\${rr_t%/*}/.moving.XXXXXX")" && { `,
+    `cp -a "$rr_o" "$rr_p/desk" && mv -T "$rr_p/desk" "$rr_t" && rm -rf "$rr_o"; rr_s=$?; `,
+    `rm -rf "$rr_p"; [ "$rr_s" = 0 ]; }; }; fi; fi && `,
   ].join("")
 
 /** `text` as one word to a POSIX shell, nothing in it expanded. */

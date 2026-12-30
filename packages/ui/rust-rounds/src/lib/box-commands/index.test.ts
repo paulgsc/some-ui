@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -516,15 +517,29 @@ describe("a desk folder an older command left in the cache (C3132)", () => {
     expect(existsSync(`${desk}-from-cache`)).toBe(false)
   })
 
-  it("opens nothing when it can't be moved whole", () => {
+  it.each([
+    [
+      "copied whole",
+      'cp() { mkdir -p "$3"; echo cut > "$3/main.rs"; return 1; }',
+    ],
+    ["put in place", "mv() { return 1; }"],
+  ])("opens nothing when it can't be %s, and loses nothing", (_, broken) => {
     const { cache, before, desk } = left()
-    const cut = 'mv() { mkdir -p "$2"; echo cut > "$2/main.rs"; return 1; }'
-    const { status, stdout } = pasted(`${cut}\n${open}`, cache)
+    const { status, stdout } = pasted(`${broken}\n${open}`, cache)
     expect([status, stdout]).toEqual([1, ""])
     expect(main(before)).toBe("// old\n")
-    expect(existsSync(desk)).toBe(false)
+    expect(readdirSync(join(dataOf(cache), "rr", "desk"))).toEqual([])
     expect(paste(open, cache)).toBe(`vim main.rs in ${desk}\n`)
     expect(main(desk)).toBe("// old\n")
+  })
+
+  it("never goes where a broken link is", () => {
+    const { cache, before, desk } = left()
+    mkdirSync(join(desk, ".."), { recursive: true })
+    symlinkSync("nowhere", desk)
+    expect(pasted(open, cache).status).not.toBe(0)
+    expect(main(`${desk}-from-cache`)).toBe("// old\n")
+    expect(existsSync(before)).toBe(false)
   })
 })
 
