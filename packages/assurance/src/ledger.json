@@ -171,7 +171,7 @@
             },
             {
               "class": "derived",
-              "says": "While home holds the mailbox's bell, a put rings home and a pass keeps the file within seconds; while it does not, the backstop passes every 15 minutes (mailbox::UNHELD, C64), so a file waits at most 15 minutes plus a pass. Nothing yet measures the wait.",
+              "says": "While home holds the mailbox's bell, a put rings home and a pass keeps the file within seconds, but for what the mail check read (`outcome`), which waits for a pass it shares, 15 minutes from the first of it. While home does not hold the bell, the backstop passes every 15 minutes (mailbox::UNHELD, C64). So a file waits at most 15 minutes plus a pass. Nothing yet measures the wait.",
               "ref": "server:apps/servers/file_host/src/mailbox.rs"
             }
           ],
