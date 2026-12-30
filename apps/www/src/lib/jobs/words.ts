@@ -21,8 +21,8 @@ import type {
 import { LAPSE_DAYS } from "@some-ui/job-desk"
 
 import { BRIEF_WORDS } from "./brief-words"
-import type { Application, Course } from "./course"
-import { waitsOnYou } from "./course"
+import type { Application, Course, Owed } from "./course"
+import { owedOf } from "./course"
 import type {
   DebriefResult,
   FrictionChip,
@@ -411,8 +411,7 @@ export const didMyPart = "I’ve done my part"
 export const didMyPartAsk = (company: string): string =>
   `Done your part for ${company}?`
 
-export const didMyPartWhy =
-  "It leaves Waits on you until they write again. It stays in the record."
+export const didMyPartWhy = "It leaves Waits on you. It stays in the record."
 
 /** Today's first section while any application waits on me (JOBMAIL-FIRST). */
 export const waitsOnYouHeading = "Waits on you"
@@ -464,10 +463,8 @@ export function courseBadge(course: Course): string {
   }
 }
 
-/** What an application waits on its owner for, said on its card. */
-const waitsOnYouSays: Readonly<
-  Record<NonNullable<ReturnType<typeof waitsOnYou>>, string>
-> = {
+/** What an ask waits on its owner for, before a deck says its kind. */
+const waitsOnYouSays: Readonly<Record<Owed["event"], string>> = {
   reply: "They wrote back, and the next step is yours.",
   screen: "A next step waits on you.",
   interview: "An interview waits on you.",
@@ -475,24 +472,32 @@ const waitsOnYouSays: Readonly<
 }
 
 /**
- * The line on an application's card: what it still waits on, if anything,
- * by its step's one kind when a deck says it (`kind`).
+ * One ask of an application that waits on me, by its step's one kind when a
+ * deck says it (`kind`), and the day it came, which tells two apart.
  */
-export function courseSays(
-  course: Course,
+export function askSays(
+  event: Owed["event"],
+  on: string,
   kind: NextStepKind | null = null
-): string | null {
-  const yours = waitsOnYou(course)
+): string {
+  const waits =
+    kind === null
+      ? waitsOnYouSays[event]
+      : `${BRIEF_WORDS.step[kind].name} waits on you.`
+  return `${formatDay(on)}: ${waits}`
+}
+
+/**
+ * The line on an application's card: when it was sent, and what it waits on
+ * when none of its asks waits on me (those say so themselves, `askSays`).
+ */
+export function courseSays(course: Course): string | null {
   if (
-    yours !== null &&
     course.kind !== "applying" &&
-    course.kind !== "unsent"
+    course.kind !== "unsent" &&
+    owedOf(course).length > 0
   ) {
-    const waits =
-      kind === null
-        ? waitsOnYouSays[yours]
-        : `${BRIEF_WORDS.step[kind].name} waits on you.`
-    return `Sent ${formatDay(course.since)}. ${waits}`
+    return `Sent ${formatDay(course.since)}.`
   }
   switch (course.kind) {
     case "applying": {

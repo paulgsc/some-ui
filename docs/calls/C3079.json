@@ -1,0 +1,14 @@
+{
+  "id": "C3079",
+  "made": "2026-12-29",
+  "by": "owner",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL.md"
+  ],
+  "chose": "The owner (2026-12-29), answering \"defaults\" to #4548's five questions; the words are Claude's, the choice is the owner's. A: rejections stay uncounted (C1896). Grafana has one combined class, \"recorded, nothing to do\", for confirmations, rejections and views, and trash is one total.",
+  "undo": "A call by the owner that moves this one.",
+  "refs": [
+    "#4548",
+    "#4554"
+  ]
+}

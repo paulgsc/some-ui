@@ -28,6 +28,7 @@ import type {
   FRICTION,
   JobBrief,
   JobsRun,
+  JobBooking,
   JobStep,
   NextStepReason,
   OUTCOMES,
@@ -241,12 +242,18 @@ export type JobEvent = { id: string; at: string } & (
    * it (`stepState`). Only home records it.
    */
   | ({ type: "step-settled"; source: "mail" } & SettledFields)
+  /**
+   * What a message says of an appointment an ask led to
+   * (`some-ui.job-booking/1`, #4550), `at` when it was sent. Only home
+   * records it.
+   */
+  | ({ type: "step-booking"; source: "mail" } & BookingFields)
   /** An outcome taken back, by its event's id; it stays in the log. */
   | { type: "outcome-withdrawn"; outcomeId: string }
   /**
    * I did my part on the outcome recorded as `outcomeId` (a reply answered,
-   * a screen taken, an interview set): it no longer waits on me, until a
-   * later outcome does (#3789, JOBMAIL-FIRST). It stays in the log.
+   * a screen taken, an interview set): it no longer waits on me, and
+   * the application's other asks still do (C3078). It stays in the log.
    */
   | ({ type: "answered"; outcomeId: string; note?: string } & Answer)
   | { type: "disagree"; day: string; fingerprint: string; note: string }
@@ -445,6 +452,13 @@ type SettledFields = JobStep extends infer S
     : never
   : never
 
+/** A `some-ui.job-booking/1`'s fields as home records them, its `sent` the event's `at`. */
+type BookingFields = JobBooking extends infer B
+  ? B extends JobBooking
+    ? Omit<B, "schema" | "id" | "sent">
+    : never
+  : never
+
 export type Draft<T = JobEvent> = T extends unknown
   ? Omit<T, "id" | "at">
   : never
@@ -610,6 +624,7 @@ function formOf(event: JobEvent): { owner: string; ref: string } | null {
     case "applied":
     case "mail-waiting":
     case "step-settled":
+    case "step-booking":
     case "outcome-withdrawn":
     case "answered":
     case "disagree":
@@ -710,7 +725,8 @@ function withinLimits(event: Draft): boolean {
     // Only home records these, from mail: the phone never drafts one.
     case "applied":
     case "mail-waiting":
-    case "step-settled": {
+    case "step-settled":
+    case "step-booking": {
       return false
     }
     default: {

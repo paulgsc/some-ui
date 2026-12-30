@@ -116,6 +116,9 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
     const id = await showBrief(LAST)
     expect(screen.getByText("It suggests going through.")).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Not this one" }))
+    expect(
+      screen.getByText(/never your words here or why you let one pass/)
+    ).toBeTruthy()
     fireEvent.change(screen.getByLabelText("In your own words (optional)"), {
       target: { value: "Timed tests freeze me" },
     })
@@ -137,7 +140,7 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
     expect(screen.getByText("Kept. It’s in your record.")).toBeTruthy()
     expect(
       screen.getByText(
-        "You let this one pass: you don’t expect to do well in the test. Its email goes to the trash on the next mail pass."
+        "You let this one pass: you don’t expect to do well in the test."
       )
     ).toBeTruthy()
   })
@@ -357,5 +360,67 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
     const { BriefScreen } = await import("@/components/jobs/brief")
     render(<BriefScreen outcomeId="mail-x" card={0} onCard={vi.fn()} />)
     expect(screen.getByText("No brief for this one.")).toBeTruthy()
+    // Nothing in the record to answer.
+    expect(screen.queryByRole("button", { name: "I’ve done it" })).toBeNull()
   })
+
+  it.each([
+    ["my mail", "mail", " Its email goes to the trash on the next mail pass."],
+    ["the phone", undefined, ""],
+  ] as const)(
+    "lets an ask from %s with no brief pass, and says what becomes of its email",
+    async (_, source, email) => {
+      mockJobs()
+      const { phoneJobs } = await import("@/lib/jobs")
+      const on = "2026-12-08"
+      const at = "2026-12-08T18:00:00Z"
+      phoneJobs().keeping.merged(
+        [
+          {
+            id: "mail-a0",
+            at,
+            type: "applied",
+            fingerprint: FP,
+            company: "Acme",
+            title: "Data Analyst",
+            location: "Remote",
+            board: "indeed",
+            on,
+            note: "",
+            source: "mail",
+          },
+          {
+            id: "r1",
+            at,
+            type: "outcome",
+            fingerprint: FP,
+            event: "reply",
+            on,
+            note: "",
+            ...(source === undefined ? {} : { source }),
+          },
+        ],
+        false
+      )
+      const { BriefScreen } = await import("@/components/jobs/brief")
+      render(<BriefScreen outcomeId="r1" card={0} onCard={vi.fn()} />)
+      expect(screen.getByText("Data Analyst at Acme")).toBeTruthy()
+      expect(
+        screen.getByText("Dec 8: They wrote back, and the next step is yours.")
+      ).toBeTruthy()
+      fireEvent.click(screen.getByRole("button", { name: "Not this one" }))
+      act(() => {
+        fireEvent.click(screen.getByRole("button", { name: "The role" }))
+      })
+      expect(
+        screen.getByText(`You let this one pass: the role.${email}`)
+      ).toBeTruthy()
+      expect(screen.queryByText(/the next step is yours/)).toBeNull()
+      expect(phoneJobs().getSnapshot().state.log.at(-1)).toMatchObject({
+        type: "answered",
+        outcomeId: "r1",
+        answer: "no-go",
+      })
+    }
+  )
 })
