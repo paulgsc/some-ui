@@ -231,13 +231,15 @@ export function decisionsFile(
   const withdrawals = fresh.flatMap((e) =>
     e.type === "outcome-withdrawn" ? [{ id: e.id, outcome: e.outcomeId }] : []
   )
-  // Every answer to a next step, as given: the mail pass reads them so it
-  // writes no deck for one I already answered (JOBMAIL-STEP), and the newest
-  // stands.
+  // Every answer to a next step: the mail pass reads them so it writes no deck
+  // for one I already answered (JOBMAIL-STEP), and the newest stands. Never my
+  // words, my reason or how ready I felt: no run reads them, and the file
+  // leaves home (C3087).
   const nextSteps = fresh.flatMap((e) => {
     if (e.type !== "answered") return []
-    const { type: _type, note, ...answer } = e
-    return [{ ...answer, ...(note?.trim() ? { note } : {}) }]
+    const { id, at, outcomeId, answer } = e
+    const on = e.answer === "scheduled" ? e.on : undefined
+    return [{ id, at, outcomeId, answer, ...(on === undefined ? {} : { on }) }]
   })
   if (
     picks.length +
@@ -343,6 +345,13 @@ export function isFile(outgoing: Outgoing): outgoing is OutgoingFile {
   return outgoing !== null && !("problem" in outgoing)
 }
 
+/**
+ * Whether an exchange files nothing yet: the record never had all of home's
+ * (JR1). Its events go home all the same.
+ */
+export const holdsFilesBack = ({ home }: JobsState): boolean =>
+  !home.recordRead && home.recordLacks > 0
+
 /** Whether home, as it is now, refused a file of this kind that says the same. */
 export const isRefusedFile = (
   { home }: JobsState,
@@ -353,7 +362,8 @@ export const isRefusedFile = (
  * Of the files of the record for the morning run: how many were filed with
  * home, by this phone or another, and of `files`, those an exchange would
  * file now, how many wait and how many home refused. One waits only once
- * home has the steps it is made of, which are counted till then.
+ * home has the steps it is made of, which are counted till then, and none
+ * while files are held back (`holdsFilesBack`), since no send would take it.
  */
 export function filesCounts(
   state: JobsState,
@@ -366,7 +376,10 @@ export function filesCounts(
   const refused = files.filter((file) => isRefusedFile(state, file)).length
   return {
     held: filedShares(state),
-    waiting: homeOutbox(state).length > 0 ? 0 : files.length - refused,
+    waiting:
+      homeOutbox(state).length > 0 || holdsFilesBack(state)
+        ? 0
+        : files.length - refused,
     refused,
   }
 }

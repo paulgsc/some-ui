@@ -21,6 +21,8 @@ const jobsRefresher: Refresher = {
       throw new Error("this morning's picks couldn't be read from home")
     }
   },
+  // Only a pull reads them this way: its own end is all there is to ask.
+  stands: () => true,
 }
 
 /** Adds the Jobs check to every pull while its screen shows; returns the drop. */

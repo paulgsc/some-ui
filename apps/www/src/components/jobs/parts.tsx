@@ -25,6 +25,7 @@ import {
   openFromDrive,
   pickVoiceGoesHome,
   voiceGoesHome,
+  recordLacking,
 } from "@/lib/jobs/words"
 import type { Journey, Noun } from "@/lib/journey"
 import { lookIn } from "@/lib/share-files"
@@ -213,10 +214,19 @@ export const FileProblem = ({
   )
 }
 
-/** What the record refused to keep, said once. */
+/** What the record refused to keep, said once; else that it lacks some of home's (JR1). */
 export const Problem = (): JSX.Element | null => {
-  const { problem } = useJobs()
-  return problem === null ? null : (
+  const { problem, state } = useJobs()
+  const { recordLacks, recordRead } = state.home
+  if (problem === null) {
+    const says = recordLacking(recordLacks, recordRead)
+    return says === null ? null : (
+      <Notice key={says} tone="warning" dismissible>
+        {says}
+      </Notice>
+    )
+  }
+  return (
     <Notice tone="danger" onDismiss={() => phoneJobs().dismissProblem()}>
       {problem}
     </Notice>

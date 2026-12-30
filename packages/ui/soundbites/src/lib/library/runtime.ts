@@ -22,7 +22,7 @@ import type {
 import { readWhileShown } from "@some-ui/voice-capture"
 import type { HearAgainAnswer } from "@soundbites/lib/hear-again/model"
 import type { Refresh } from "@soundbites/lib/refresh"
-import { checkAgainOf } from "@soundbites/lib/refresh"
+import { refresherOf } from "@soundbites/lib/refresh"
 import type { SoundbiteNoted } from "@soundbites/lib/types"
 
 import type { TakeAbout } from "./compartments"
@@ -365,14 +365,13 @@ export function createTakeLibrary(
       const stops = [
         ...watchPhone(),
         ...watchOnPhone(),
-        ports.refresh?.({
-          what: LIBRARY_WORDS.pullWhat,
-          checkAgain: checkAgainOf({
+        ports.refresh?.(
+          refresherOf(LIBRARY_WORDS.pullWhat, {
             getSnapshot: () => state,
             subscribe,
             readAgain: () => send({ type: "readAgain" }),
-          }),
-        }) ?? ((): void => undefined),
+          })
+        ) ?? ((): void => undefined),
       ]
       send({ type: "entered" })
       return (): void => {

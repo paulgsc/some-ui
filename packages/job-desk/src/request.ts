@@ -1,0 +1,187 @@
+import { z } from "zod"
+
+import { AppliedPartSchema, BOARDS, lineOf } from "./application"
+import { MailLinkSchema } from "./from-mail"
+import { EventIdSchema } from "./shared"
+import { whenFindings, WhenSchema } from "./when"
+
+/**
+ * The two cards `some-ui.job-brief/4` adds to `/3`'s (`./brief`, #4550):
+ * what one email asks, as it says it, and what was saved when I applied.
+ *
+ * Every fact is the email's or the record's own. One it doesn't give is
+ * `null`, which the phone says as not known: never a guess, and never what
+ * another request of the same kind said.
+ */
+
+/** Policy (C3081): the longest excerpt of the email a request keeps. */
+export const MAX_EXCERPT = 300
+/** The longest a /2 or /3 step may say it takes, in minutes: a working day. */
+export const MAX_STEP_MINUTES = 480
+/** The longest a request may say it takes: a hundred hours. */
+const MAX_WORK_MINUTES = 6_000
+const MAX_ATTACHMENTS = 10
+const MAX_ATTACHMENT_NAME = 200
+const MAX_OFFERED = 12
+const MAX_ATTEMPTS = 100
+const MAX_FACT = 200
+const MAX_SAVED = 3
+const MAX_SAVED_TEXT = 240
+
+/**
+ * What a reply asks me to do next. Each has a template of words on the
+ * phone (what they ask, and what going through means), so the deck says it
+ * the same way every time.
+ *
+ * - `phone-screen`: book or take a first call.
+ * - `assessment`: an online test or a take-home to complete.
+ * - `interview`: book an interview, past a first call.
+ * - `form`: send something: a form, answers, documents or my availability.
+ * - `offer`: answer an offer.
+ * - `reply`: write back to a person, about none of the above.
+ */
+export const NEXT_STEP_KINDS = [
+  "phone-screen",
+  "assessment",
+  "interview",
+  "form",
+  "offer",
+  "reply",
+] as const
+
+export type NextStepKind = (typeof NEXT_STEP_KINDS)[number]
+
+/** The longest subject a ready reply carries. */
+export const MAX_REPLY_SUBJECT = 200
+/** The longest body a ready reply carries, so its mail link opens on any phone. */
+export const MAX_REPLY_BODY = 1_500
+
+export const ReplySubjectSchema = lineOf(MAX_REPLY_SUBJECT)
+export const ReplyBodySchema = z
+  .string()
+  .min(1)
+  .max(MAX_REPLY_BODY)
+  // oxlint-disable-next-line no-control-regex -- tabs and line breaks (LF or CRLF) only, as a mail body holds them
+  .regex(/^[^\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]+$/u)
+
+/**
+ * When what they ask for happens, apart from the day they want an answer by:
+ * `set` on one time, or `offered` as times to pick from. Neither is a
+ * booking: only their confirmation is (`some-ui.job-booking/1`).
+ */
+const HappensSchema = z.discriminatedUnion("is", [
+  z.strictObject({ is: z.literal("set"), at: WhenSchema }),
+  z.strictObject({
+    is: z.literal("offered"),
+    times: z.array(WhenSchema).min(1).max(MAX_OFFERED),
+  }),
+])
+
+export type Happens = z.infer<typeof HappensSchema>
+
+/** How they meet me. */
+export const MEETING_MODES = ["video", "phone", "in-person"] as const
+
+/**
+ * What the email says of AI help on the work it asks for: allowed, allowed
+ * when I say I used it, or not allowed.
+ */
+export const AI_RULES = ["allowed", "disclose", "not-allowed"] as const
+
+/** Where to go, as the email says it. */
+export const PlaceSchema = lineOf(MAX_FACT)
+
+/** Card 1 of /4: the exact request. */
+export const RequestSchema = z.strictObject({
+  card: z.literal("step"),
+  kind: z.enum(NEXT_STEP_KINDS),
+  /**
+   * The email's own words that ask it, unbroken and unchanged but for line
+   * breaks read as spaces; null when the message carries none of the
+   * employer's words (a board's notice).
+   */
+  excerpt: lineOf(MAX_EXCERPT).nullable(),
+  replyBy: WhenSchema.nullable(),
+  happens: HappensSchema.nullable(),
+  /** How long they say it takes; of a range, its longer end. */
+  minutes: z.int().min(1).max(MAX_WORK_MINUTES).nullable(),
+  mode: z.enum(MEETING_MODES).nullable(),
+  /** Where they meet in person, as the email says it. */
+  place: PlaceSchema.nullable(),
+  /** How many times it may be submitted. */
+  attempts: z.int().min(1).max(MAX_ATTEMPTS).nullable(),
+  ai: z.enum(AI_RULES).nullable(),
+  /** The attachments' names; the files stay in Gmail. */
+  attachments: z.array(lineOf(MAX_ATTACHMENT_NAME)).max(MAX_ATTACHMENTS),
+  /** The employer's page where it is done, or a board's own messages page. */
+  page: MailLinkSchema.nullable(),
+  /** Who a reply goes to, and one ready to send when a reply is how it is done. */
+  reply: z
+    .strictObject({
+      to: z.email().max(254),
+      ready: z
+        .strictObject({ subject: ReplySubjectSchema, body: ReplyBodySchema })
+        .nullable(),
+    })
+    .nullable(),
+  /** The link that opens this message in Gmail, straight to it or as a search that finds it. */
+  message: MailLinkSchema.refine((url) =>
+    url.startsWith("https://mail.google.com/mail/")
+  ).nullable(),
+  /** The earlier ask this one takes the place of (an interview moved), by its reply's id. */
+  replaces: EventIdSchema.nullable(),
+})
+
+/**
+ * Card 2 of /4: the application as it was saved when I sent it, from the
+ * pick or the confirmation in the record. Nothing looked up later is here:
+ * that is the deck's other cards, as of its `written`.
+ */
+export const AppliedSchema = z.strictObject({
+  card: z.literal("applied"),
+  /** The day it was sent. */
+  on: z.iso.date().nullable(),
+  board: z.enum(BOARDS).nullable(),
+  location: AppliedPartSchema.nullable(),
+  /** The pay as the posting said it. */
+  pay: lineOf(MAX_FACT).nullable(),
+  /** What the posting asked for, as saved. */
+  saved: z.array(lineOf(MAX_SAVED_TEXT)).max(MAX_SAVED),
+})
+
+export type Applied = z.infer<typeof AppliedSchema>
+
+export type Request = z.infer<typeof RequestSchema>
+
+/** What is wrong with the request of the ask `outcomeId`, beyond its schema. */
+export function requestFindings(
+  request: Request,
+  outcomeId: string
+): ReadonlyArray<string> {
+  const { excerpt, replyBy, happens, replaces } = request
+  const whens = [
+    ...(replyBy === null ? [] : [replyBy]),
+    ...(happens === null
+      ? []
+      : happens.is === "set"
+        ? [happens.at]
+        : happens.times),
+  ]
+  const findings = whens.flatMap(whenFindings)
+  if (replaces === outcomeId) findings.push("An ask can't replace itself.")
+  const facts = [
+    replyBy,
+    happens,
+    request.minutes,
+    request.mode,
+    request.place,
+    request.attempts,
+    request.ai,
+  ]
+  if (excerpt === null && facts.some((fact) => fact !== null)) {
+    findings.push(
+      "With none of the employer's words to quote, what they ask is not known: leave its facts null."
+    )
+  }
+  return findings
+}

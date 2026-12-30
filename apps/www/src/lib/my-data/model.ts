@@ -158,6 +158,10 @@ export function readKept(
     : { kind: "read", kept, record: readRecord(record) }
 }
 
+/** Whether home was read, its count of the record too where that was asked. */
+export const readWhole = (home: HomeReading): boolean =>
+  home.kind === "read" && home.record?.kind !== "unreachable"
+
 /** One recording on this phone, as the page needs it. */
 export type PhoneNote = {
   readonly id: string

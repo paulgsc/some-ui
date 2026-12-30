@@ -22,6 +22,7 @@ type Options = {
   record?: string | null
   lost?: boolean
   answer?: (call: HomeRequest) => HomeAnswer | Promise<HomeAnswer>
+  onWrite?: (path: string) => void
   write?: CredentialPort["write"]
   clear?: CredentialPort["clear"]
   read?: CredentialPort["read"]
@@ -78,6 +79,7 @@ function setup(options: Options = {}): Home {
     },
     now: clock.now,
     after: clock.after,
+    ...(options.onWrite === undefined ? {} : { onWrite: options.onWrite }),
   })
   return {
     link,
@@ -620,6 +622,34 @@ describe("the home link", () => {
     expect(home.sent).toHaveLength(1)
     home.pass(1)
     expect(home.link.getSnapshot().homeBusyUntil).toBeNull()
+  })
+
+  it("tells each write to home, the person's and a lane's, as it is asked and as it ends however it ends, and no read (HERD5)", async () => {
+    const told: Array<string> = []
+    const home = setup({
+      record: JSON.stringify({ base: HOME.base, token: "t" }),
+      onWrite: (path) => told.push(path),
+      answer: ({ url }) => {
+        told.push("sent")
+        return url.endsWith("/lost")
+          ? Promise.reject(new Error("no answer"))
+          : { status: 200, body: "{}" }
+      },
+    })
+    await home.link.load()
+    for (const run of [home.link.keep, home.link.send, home.link.drain]) {
+      await run((send) => send("GET", "/read"))
+      expect(told.splice(0)).toEqual(["sent"])
+      await run((send) => send("PUT", "/kept"))
+      expect(told.splice(0)).toEqual(["/kept", "sent", "/kept"])
+      await run((send) =>
+        send("POST", "/lost").then(
+          () => undefined,
+          () => undefined
+        )
+      )
+      expect(told.splice(0)).toEqual(["/lost", "sent", "/lost"])
+    }
   })
 
   it("learns home's rate once a busy stretch: requests already out that come back busy too teach nothing more (HERD1)", async () => {

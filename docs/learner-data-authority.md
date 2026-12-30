@@ -95,7 +95,8 @@ and only while that file's switch reads `on`.
   from a board with its own note (Indeed and LinkedIn today), and
   a reply that only says an application was viewed (C2435): a notice's
   words are on the board, and a viewed asks nothing. And a reply the owner
-  said "not this one" to on the phone (C2044). A job email stays
+  said "not this one" to on the phone (C2044), once the pass has read it
+  again and found it asks nothing else (JM2). A job email stays
   only when the owner must read it to act (C2433).
   Single messages, never a thread, and to Gmail's trash, which keeps them 30
   days. Nothing else is trashed, and it never replies, sends or labels.
@@ -130,10 +131,12 @@ only a company's name and a role's title, both public. Its deck goes through
 the Jobs mailbox to home, which keeps it, and carries the step's facts and one
 link: the employer's page where the step is done, from the message, or, for
 a job board's notice that a company wrote there, the board's own messages
-page at its plain address (C2232). What the
+page at its plain address (C2232); and, where the email asks for something
+else too, Gmail's own front page (JM2). What the
 owner did about the step (scheduled and on what day, done, or not and why)
 stays in the Jobs record on home, and reaches the routine only in the
-decisions file and, without the why, in home's Jobs index (C2933).
+decisions file and in home's Jobs index (C2933), without the why or the
+owner's words (C3087: files shared before it hold both).
 
 JOBMAIL-ACT (#3789; the owner, 2026-12-10: "I don't want to be at the email
 until like I need to be") adds no third party. From the deck's /3 on (MAIL.md's
@@ -144,7 +147,7 @@ opens it in the owner's own mail app, and nothing sends without them. The
 pass's settlement of a step left past its day (`some-ui.job-step/1`, C2045)
 carries only how it settled and what showed it, from closed sets. And the pass
 now trashes the message of a reply the owner said "not this one" to (C2044),
-reading only its labels.
+once it has read that one message again and found it asks nothing else (JM2).
 
 ## The two questions
 
@@ -860,9 +863,12 @@ it with its own ask, not a lane's run.
   (`watchLane`), for as long as `HomeLanes` is mounted, on the watch starting, a move of the
   lane's revision (its record changed on this phone), the app coming back to
   the foreground, the network coming back, the phone being paired, the link
-  freeing up after another run turned the lane's away, another lane starting or
-  home answering it while this one still waits on such a moment
-  (`lane-order.ts`: a lane with recordings home doesn't hold goes first, RGF1),
+  freeing up after another run turned the lane's away, another lane starting
+  while this one still waits on such a moment
+  (`lane-order.ts`: a lane with recordings home doesn't hold goes first, RGF1;
+  one that carries more pressing things starts in the other's place, CBU1; one as
+  pressing that went longer ago does too, HERD8; and
+  one waiting starts in place of one home was silent or busy at),
   home's busy ending
   after home turned it away (AD3), or the link's hold away from home ending
   after a run found no answer (AW1, `lib/home-link/away.ts`); from `askLane`,
@@ -874,7 +880,9 @@ it with its own ask, not a lane's run.
   from home and home's busy as they are; or, for a pull (a drag down from the top
   of a page, PULL3), from `pullKept`, which only `homeRefresher`
   (`lib/home-link/pull.ts`) calls, for each lane `useLaneHome` watches, one at a
-  time, and once more for a lane whose run the link turned away. A pull lets
+  time, and once more for a lane whose run the link turned away, but not for
+  a lane that got in step within `FRESH_MS` of it, which that run answers
+  (HERD5; a change on this phone runs its lane by itself). A pull lets
   the hold away from home go but keeps the stretch's tries, so pulls one after
   another do not start its backoff over; and a moment that changed nothing on
   this phone joins the run under way (`nudge`) rather than asking another after
@@ -885,7 +893,8 @@ it with its own ask, not a lane's run.
   turn on the pace every request to home takes (`lib/home-link/pace.ts`). The
   link refuses a request once the phone stops or goes to the background; a run
   is over only once every request it started has settled; and one that ends
-  part way keeps what home took and never sends it again. A failed request is
+  part way keeps what home took and never sends it again (KAA1,
+  `lib/home-link/__tests__/cut-lanes.test.ts`). A failed request is
   not retried by the link: the next moment is the next try (`native-http` asks
   another network once when a request never reached home, NA2; and the link
   sends a write of Ideas home called late, having written nothing, again under
@@ -914,8 +923,7 @@ it with its own ask, not a lane's run.
   anything but busy once home answered one of its requests `429` (unless it was
   forgotten or stopped); one to `lane-order.ts` that asks a lane other than
   through its `mayAsk` (paired, in front), or other than as another starts
-  (one waiting, `isWaiting`, and, to go first, holding a recording) or as home answers another (one that goes first,
-  its turn come and a recording held, `goesNow`); one to `lanes.ts` that calls `watchKept` from anywhere
+  (one waiting, `isWaiting`, that goes in its place, `askBefore`); one to `lanes.ts` that calls `watchKept` from anywhere
   but `watchLane`, `watchLane` from anywhere but `useLaneHome`'s effect, or keeps that effect from returning its cleanup,
   calls `askKept` from anywhere but `askLane` or `nudgeKept` from anywhere but `nudgeLane`, runs a lane other than through
   the link's `drain`, makes `paired` anything but the link holding a pairing,

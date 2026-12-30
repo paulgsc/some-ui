@@ -2,10 +2,14 @@
  * @vitest-environment jsdom
  */
 
+import type { KeyedStorage } from "@some-ui/core-utils"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { PickRef } from "@/lib/jobs/model"
+
+/** Where the record on show is kept. */
+let kept: KeyedStorage
 
 afterEach(() => {
   cleanup()
@@ -22,12 +26,12 @@ async function showRecord(
     // Promise RC1. Claim: this file passes on any wall-clock date. Family:
     // the wall clock. Proof: `now` and `dayOf` are the same pinned day, so
     // the real clock never enters.
-    const runtime = createJobsRuntime(
-      ports({
-        now: () => new Date("2026-10-30T16:00:00Z"),
-        dayOf: () => "2026-10-30",
-      })
-    )
+    const given = ports({
+      now: () => new Date("2026-10-30T16:00:00Z"),
+      dayOf: () => "2026-10-30",
+    })
+    kept = given.storage
+    const runtime = createJobsRuntime(given)
     return { phoneJobs: (): typeof runtime => runtime }
   })
   const { phoneJobs } = await import("@/lib/jobs")
@@ -88,7 +92,8 @@ describe("Record's application cards", () => {
             source: "mail",
           },
         ],
-        false
+        false,
+        0
       )
     })
     expect(screen.getAllByText("Indeed")).toHaveLength(2)
@@ -102,6 +107,41 @@ describe("Record's application cards", () => {
     })
     // Answered, the reply no longer waits, and its chip still says the board.
     expect(screen.getAllByText("Indeed")).toHaveLength(1)
+  })
+
+  it("says the record is incomplete while the phone lacks some of home's (JR1)", async () => {
+    await showRecord([])
+    const { phoneJobs } = await import("@/lib/jobs")
+    const LACKS = /what you see here is incomplete/
+    const WAITS = /doesn’t reach the morning run until it can be read/
+    act(() => {
+      phoneJobs().keeping.merged([], true, 2)
+    })
+    expect(screen.getByText(LACKS)).toBeTruthy()
+    expect(screen.getByText(WAITS)).toBeTruthy()
+    // What this phone couldn't keep is said before it.
+    const write = vi.spyOn(kept, "setItem").mockImplementation(() => {
+      throw new Error("full")
+    })
+    act(() => {
+      phoneJobs().addOutcome("a|b|c", "screen")
+    })
+    write.mockRestore()
+    const { problem } = phoneJobs().getSnapshot()
+    expect(problem).not.toBeNull()
+    expect(screen.getByText(problem ?? "")).toBeTruthy()
+    expect(screen.queryByText(LACKS)).toBeNull()
+    act(() => phoneJobs().dismissProblem())
+    // Once it has read it all, a later read that lacks some holds nothing back.
+    act(() => {
+      phoneJobs().keeping.merged([], true, 0)
+    })
+    expect(screen.queryByText(LACKS)).toBeNull()
+    act(() => {
+      phoneJobs().keeping.merged([], false, 1)
+    })
+    expect(screen.getByText(LACKS)).toBeTruthy()
+    expect(screen.queryByText(WAITS)).toBeNull()
   })
 
   it("while waiting, offers only the outcomes still ahead", async () => {

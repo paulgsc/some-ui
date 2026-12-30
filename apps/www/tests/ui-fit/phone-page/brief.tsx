@@ -3,13 +3,17 @@
  * `../brief-fit.spec.ts`: its first card and its last, where I answer, in a
  * column at least the body's height, as its route that fills gets
  * (`lib/route-bounds`), on the app's own record over this page's
- * `localStorage`, seeded with the sample brief.
+ * `localStorage`, seeded with the sample brief. Beside it, Today while one
+ * job asks for three things: two that wait and one I scheduled (C3078).
  */
 import type { JSX } from "react"
 import { sampleBrief } from "@some-ui/job-desk/sample"
 
+import { UNPAIRED } from "@/lib/home-link/model"
 import { phoneJobs } from "@/lib/jobs"
 import { BriefScreen } from "@/components/jobs/brief"
+import { KeptOnHome } from "@/components/jobs/parts"
+import { JobsToday } from "@/components/jobs/today"
 
 import { routed } from "./my-data"
 
@@ -34,7 +38,69 @@ function seed(): string {
   return id
 }
 
+/** One application read from mail, and three asks of it, seeded once per page. */
+let asked = false
+
+function seedAsks(): void {
+  if (asked) return
+  asked = true
+  const jobs = phoneJobs()
+  const mail = { source: "mail", note: "", fingerprint: FP } as const
+  jobs.keeping.merged(
+    [
+      {
+        ...mail,
+        id: "mail-a0",
+        at: "2026-12-01T18:00:00Z",
+        type: "applied",
+        company: "Acme",
+        title: "Data Analyst",
+        location: "Remote",
+        board: "indeed",
+        on: "2026-12-01",
+      },
+    ],
+    false,
+    0
+  )
+  const ask = (
+    id: string,
+    event: "screen" | "interview",
+    on: string
+  ): boolean =>
+    jobs.keeping.merged(
+      [{ ...mail, id, at: `${on}T18:00:00Z`, type: "outcome", event, on }],
+      false,
+      0
+    )
+  ask("mail-a1", "screen", "2026-12-07")
+  ask("mail-a2", "interview", "2026-12-08")
+  jobs.answerOutcome("mail-a2", { answer: "scheduled", on: "2026-12-18" })
+  ask("mail-a3", "interview", "2026-12-09")
+  const name = "job-brief-mail-a1.json"
+  const file = { ...sampleBrief(), outcomeId: "mail-a1", fingerprint: FP }
+  jobs.keeping.briefsFetched([{ name, file }], name, [])
+}
+
+const Asks = (): JSX.Element => {
+  seedAsks()
+  return (
+    <KeptOnHome value={UNPAIRED}>
+      <JobsToday />
+    </KeptOnHome>
+  )
+}
+
 const noop = (): void => undefined
+
+/** The sample's last card, where I answer: past every page there is. */
+const LAST = Number.MAX_SAFE_INTEGER
+
+/** An ask no brief has come for, where I answer it. */
+const AskBare = (): JSX.Element => {
+  seedAsks()
+  return <BriefScreen outcomeId="mail-a3" card={0} onCard={noop} />
+}
 
 /** The deck at `card`, in a column at least the body's height, as a route that fills gets. */
 const brief = (card: number): (() => JSX.Element) => {
@@ -50,7 +116,9 @@ const brief = (card: number): (() => JSX.Element) => {
 
 export const BRIEF_FIXTURES = {
   "brief-first": routed(brief(0), "/jobs/brief/x"),
-  "brief-last": routed(brief(5), "/jobs/brief/x"),
+  "brief-last": routed(brief(LAST), "/jobs/brief/x"),
+  "jobs-asks": routed(Asks, "/jobs"),
+  "ask-bare": routed(AskBare, "/jobs/brief/x"),
 }
 
 export type BriefId = keyof typeof BRIEF_FIXTURES

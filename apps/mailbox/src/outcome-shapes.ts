@@ -11,7 +11,10 @@
  *   owner but answers no application the pass can name (`also`);
  * - `some-ui.job-step/1`, `step-<outcomeId>.json`: what the owner's mail
  *   showed of a step they left owed past its day (JOBMAIL-ACT; `also`), one
- *   per step rather than per message.
+ *   per step rather than per message;
+ * - `some-ui.job-booking/1`, `booking-<outcomeId>-<message id>.json`: what a
+ *   message says of an appointment an ask led to, booked or called off
+ *   (#4550; `also`).
  *
  * The shapes are `MailEventSchema`'s members in `@some-ui/job-desk`
  * (`packages/job-desk/src/mail.ts`), which this Worker does not import
@@ -32,6 +35,7 @@ import {
   isCalendarDay,
   isFingerprint,
   isLine,
+  isRecord,
   shapeRefusal,
 } from "./shape-checks"
 
@@ -353,4 +357,129 @@ export function stepRefusal(
     return "on must be the day a scheduled step is booked for, and only on one"
   }
   return null
+}
+
+/** `booking-<outcomeId>-<message id>.json`, the id the body carries. */
+export const BOOKING_NAME = /^booking-[A-Za-z0-9_-]{1,56}\.json$/
+
+const BOOKING_KEYS: ReadonlySet<string> = new Set([
+  "schema",
+  "id",
+  "outcomeId",
+  "sent",
+  "says",
+  "appointment",
+])
+
+/** `WhenSchema`'s times and zones in job-desk's `when.ts`; a window may end at `24:00`. */
+const CLOCK_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/
+const ZONE = /^(?:UTC|[A-Z][A-Za-z_]*(?:\/[A-Z][A-Za-z0-9_+-]*){1,2})$/
+const ZONE_MAX = 64
+/** `MailLinkSchema` in job-desk's `from-mail.ts`: visible ASCII, no backslash. */
+const MAIL_LINK = /^https:\/\/(?!\/)[!-[\]-~]+$/
+const MAIL_LINK_MAX = 2_048
+/** `PlaceSchema` in job-desk's `request.ts`. */
+const PLACE_MAX = 200
+const MEETING_MODES: ReadonlySet<unknown> = new Set([
+  "video",
+  "phone",
+  "in-person",
+])
+
+const isClockTime = (value: unknown): value is string =>
+  typeof value === "string" && CLOCK_TIME.test(value)
+
+/** A day as an email names it, with its time, a window's end and its zone beside a time alone. */
+function isWhen(value: unknown): boolean {
+  if (!isRecord(value) || Object.keys(value).length !== 4) return false
+  const { day, time, until, zone } = value
+  if (!isCalendarDay(day)) return false
+  if (time === null) return until === null && zone === null
+  return (
+    isClockTime(time) &&
+    (until === null || until === "24:00" || isClockTime(until)) &&
+    (zone === null ||
+      (typeof zone === "string" && zone.length <= ZONE_MAX && ZONE.test(zone)))
+  )
+}
+
+function isMailLink(value: unknown): boolean {
+  return (
+    typeof value === "string" &&
+    value.length <= MAIL_LINK_MAX &&
+    MAIL_LINK.test(value) &&
+    URL.canParse(value)
+  )
+}
+
+/**
+ * `AppointmentSchema`'s parts in job-desk's `booking.ts`, each there, and
+ * what each takes when it isn't null: one job-desk can't read would stop
+ * every later run that fetches it (#4555, gate 6).
+ */
+const APPOINTMENT: Readonly<Record<string, (value: unknown) => boolean>> = {
+  at: isWhen,
+  mode: (value) => MEETING_MODES.has(value),
+  join: isMailLink,
+  place: (value) => isLine(value, PLACE_MAX),
+}
+
+/**
+ * README, "What a put must satisfy": a booking read from mail is its id
+ * (`booking-`, the ask's and the message's), the ask, when Gmail received the
+ * message, whether it says booked or cancelled, and only on one booked the
+ * appointment. Of the email it holds the place's words and
+ * the joining link alone.
+ */
+export function bookingRefusal(
+  body: Readonly<Record<string, unknown>>,
+  text: string,
+  name: string
+): string | null {
+  const shape = shapeRefusal(
+    body,
+    text,
+    BOOKING_KEYS,
+    "a booking carries no audio",
+    "a booking names no Drive file",
+    "booking read from mail"
+  )
+  if (shape !== null) return shape
+  if (typeof body.outcomeId !== "string" || !EVENT_ID.test(body.outcomeId)) {
+    return "outcomeId must be the event id of the ask"
+  }
+  if (
+    typeof body.id !== "string" ||
+    !EVENT_ID.test(body.id) ||
+    !body.id.startsWith(`booking-${body.outcomeId}-`)
+  ) {
+    return "id must be booking-, the ask's id and the message's"
+  }
+  if (name !== `${body.id}.json`) {
+    return "the name must carry the booking's id"
+  }
+  if (
+    typeof body.sent !== "string" ||
+    !SENT.test(body.sent) ||
+    body.sent.includes(".") ||
+    !isCalendarDay(body.sent.slice(0, 10))
+  ) {
+    return "sent must be when Gmail received the message, in UTC to the second"
+  }
+  const { says, appointment } = body
+  if (says === "cancelled" && appointment === undefined) return null
+  if (
+    says !== "booked" ||
+    !isRecord(appointment) ||
+    Object.keys(appointment).length !== Object.keys(APPOINTMENT).length ||
+    !Object.keys(APPOINTMENT).every((key) => Object.hasOwn(appointment, key))
+  ) {
+    return "a booking says cancelled, or booked with its appointment's at, mode, join and place"
+  }
+  const wrong = Object.entries(APPOINTMENT).find(
+    ([key, takes]) => appointment[key] !== null && !takes(appointment[key])
+  )
+  return wrong === undefined
+    ? null
+    : `the appointment's ${wrong[0]} must be null or as job-desk's AppointmentSchema has it`
 }

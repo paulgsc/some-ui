@@ -79,6 +79,11 @@ export type HomeLinkPorts = {
   writeOrder?: WriteOrder
   /** Told each time home answers, at `now()` (C2133, `./answered`). */
   onAnswer?: (at: number) => void
+  /**
+   * Told the path of a write to home, the person's or a lane's, as it is
+   * asked for and as it ends: what was read before it may have changed (HERD5).
+   */
+  onWrite?: (path: string) => void
 }
 
 export type HomeLink = {

@@ -1,14 +1,19 @@
 /**
- * What a pull reads again: every query a mounted screen is showing, every
+ * What a pull reads again, but for what home answered moments ago (HERD5):
+ * every query a mounted screen is showing, every
  * matched route's loader (each only a `headStart`, so a
  * failing one leaves the page as it is), and what each shown screen
  * registered past the query cache (`./refreshers`, PULL1).
  */
+import { isRecord } from "@some-ui/core-utils"
+
 import type { CheckEnd } from "./model"
+import { CHECK_MS, justRead } from "./policy"
 import type { Refreshers } from "./refreshers"
 import { screenRefreshers } from "./refreshers"
 import type { PullPorts } from "./runtime"
 import { PULL_WORDS } from "./words"
+import { writtenSince } from "./written"
 
 /**
  * The query cache's calls a pull makes: read again every query a mounted
@@ -16,14 +21,64 @@ import { PULL_WORDS } from "./words"
  * connection. The app's `QueryClient` is one.
  */
 export type PullCache = {
-  readonly refetchQueries: (filters: {
-    readonly type: "active"
-  }) => Promise<void>
+  readonly refetchQueries: (
+    filters: {
+      readonly type: "active"
+      readonly predicate: (query: PulledQuery) => boolean
+    },
+    options: { readonly cancelRefetch: boolean }
+  ) => Promise<void>
   readonly getQueryCache: () => {
-    readonly findAll: (filters: { readonly type: "active" }) => ReadonlyArray<{
-      readonly state: { readonly fetchStatus: string; readonly status: string }
-    }>
+    readonly findAll: (filters: {
+      readonly type: "active"
+    }) => ReadonlyArray<PulledQuery>
   }
+}
+
+/** A query as a pull looks at it. */
+type PulledQuery = {
+  readonly options: { readonly networkMode?: string | undefined }
+  readonly state: {
+    readonly data: unknown
+    readonly dataUpdateCount: number
+    readonly dataUpdatedAt: number
+    readonly fetchStatus: string
+    readonly isInvalidated: boolean
+    readonly status: string
+  }
+}
+
+/** The kinds a read that brought no answer resolves to, where it doesn't throw. */
+const NO_ANSWER: ReadonlySet<unknown> = new Set([
+  "away",
+  "busy",
+  "unreachable",
+  "unread",
+  "unreadable",
+])
+
+/** Whether `data` says, in whole or in one of its parts, that home gave no answer. */
+const gaveNoAnswer = (data: unknown): boolean =>
+  Array.isArray(data)
+    ? data.some(gaveNoAnswer)
+    : isRecord(data) && NO_ANSWER.has(data.kind)
+
+/**
+ * Whether `query` was answered moments ago (HERD5), so a pull leaves it.
+ * Only one read over the network: the phone's own records (`always`) cost
+ * home nothing, and may change with nothing told here.
+ */
+const justAnswered = (query: PulledQuery): boolean => {
+  const { options, state } = query
+  return (
+    options.networkMode === "online" &&
+    !writtenSince(query) &&
+    state.status === "success" &&
+    state.fetchStatus !== "paused" &&
+    !state.isInvalidated &&
+    !gaveNoAnswer(state.data) &&
+    justRead(state.dataUpdatedAt, Date.now())
+  )
 }
 
 /** Whether the phone has a connection, as the cache sees it (`onlineManager`). */
@@ -66,15 +121,28 @@ export function readsOnScreen(
   // once that read is cancelled.
   const failed = (): boolean =>
     active().some((query) => query.state.status === "error")
+  /** When a pull last asked the page's queries. */
+  let askedAt = -Infinity
   /** The page's queries and loaders: offline, or what could not be read. */
-  const page = (): Promise<ReadonlyArray<string> | "offline"> =>
-    Promise.all([
-      queryClient.refetchQueries({ type: "active" }),
+  const page = (): Promise<ReadonlyArray<string> | "offline"> => {
+    // A read an earlier pull asked, let go of (WT1) but still out, is joined
+    // for as long as a pull may take (HERD2), never sent beside itself.
+    const cancelRefetch = Date.now() - askedAt >= CHECK_MS
+    if (cancelRefetch) askedAt = Date.now()
+    return Promise.all([
+      queryClient.refetchQueries(
+        {
+          type: "active",
+          predicate: (query) => !justAnswered(query),
+        },
+        { cancelRefetch }
+      ),
       router.invalidate(),
     ]).then(
       () => (paused() ? "offline" : failed() ? [PULL_WORDS.page] : []),
       () => (paused() ? "offline" : [PULL_WORDS.page])
     )
+  }
   return {
     readAgain: async (): Promise<CheckEnd> => {
       // No connection: nothing is asked, neither the page nor its screens.

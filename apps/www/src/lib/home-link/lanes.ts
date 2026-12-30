@@ -27,9 +27,9 @@ import type { Kept, KeptPorts } from "./kept-runtime"
 import { createKept, laneExchange } from "./kept-runtime"
 import type { KeptRecord } from "./kept-watch"
 import { askKept, nudgeKept, watchKept } from "./kept-watch"
-import { createLaneOrder } from "./lane-order"
+import { createLaneOrder, pressing } from "./lane-order"
 import type { HomeLinkState, Pairing } from "./model"
-import { drainStopping, homeBusy, linkOpen } from "./model"
+import { awayHeld, drainStopping, homeBusy, linkOpen } from "./model"
 import { homeRefresher } from "./pull"
 import { servesRefresher, watchServes } from "./serves"
 import type { Serves } from "./serves-model"
@@ -175,16 +175,24 @@ export type Under = {
   readonly stands: () => boolean
 }
 
+/**
+ * How urgent a lane's run is (HERD8, `./lane-order`), the most first:
+ *
+ * - `losable`: a recording home doesn't hold, which only this phone has. Its
+ *   run goes before every other, one under way included (RGF1).
+ * - `brings`: a short read a screen is empty without (CBU1).
+ * - `awaited`: a record of the owner's.
+ * - `later`: notes of how the app was used, which may go at any time.
+ */
+export type Urgency = "losable" | "brings" | "awaited" | "later"
+
 /** What a record declares to be drained to home. */
 export type LaneOf<Id extends LaneId> = {
   readonly id: Id
   /** One exchange through `send`, under `pairing`. Throws what `send` throws. */
   readonly exchange: (send: HomeCall, at: Under) => Promise<HomeExchanged>
-  /**
-   * Whether it holds recordings home doesn't (RGF1): then its run goes before
-   * every other lane's, one under way included, which goes on after it.
-   */
-  readonly goesFirst?: () => boolean
+  /** How urgent what its run would carry now is, which decides who waits for whom. */
+  readonly urgency: () => Urgency
   /** Moves when this phone changes what the lane would send. */
   readonly revision: () => number
   readonly subscribe: (listener: () => void) => () => void
@@ -204,7 +212,15 @@ type Wired = {
 const wired = new Map<LaneId, Wired>()
 
 /** The runtimes of the lanes `useLaneHome` watches now: what a pull asks. */
-const watched = new Set<Kept>()
+const watched = new Map<Kept, Lane>()
+
+/** Those, the most pressing first, so a pull reads what a screen waits for first (CBU1). */
+const watchedInTurn = (): ReadonlySet<Kept> =>
+  new Set(
+    Array.from(watched)
+      .sort(([, a], [, b]) => pressing(b) - pressing(a))
+      .map(([kept]) => kept)
+  )
 
 /** Whether home is still to be left alone, on the link's clock (AD3). */
 export function busyNow(): boolean {
@@ -225,7 +241,13 @@ const order = createLaneOrder({
   go: (run) => homeLink().drain(run),
   goFirst: (run) => homeLink().drain(run, { first: true }),
   open: () => linkOpen(homeLink().getSnapshot(), LINK_CLOCK.now()),
+  sends: () =>
+    !busyNow() && !awayHeld(homeLink().getSnapshot(), LINK_CLOCK.now()),
   mayAsk: () => pairing().kind === "paired" && inFront(),
+  pairing: () => {
+    const now = pairing()
+    return now.kind === "paired" ? now.id : null
+  },
 })
 
 /** One runtime per lane per page load, over the first `lane` handed in. */
@@ -249,7 +271,7 @@ export function watchLane(lane: Lane): () => void {
   const { record, sending } = wire(lane)
   const leave = order.watch(lane, sending)
   const unwatch = watchKept(record, sending)
-  watched.add(sending)
+  watched.set(sending, lane)
   return () => {
     watched.delete(sending)
     unwatch()
@@ -267,7 +289,7 @@ let homePull: Refresher | null = null
 
 /** The one pull of home, made on first use (`document` is read then). */
 function homePullOf(): Refresher {
-  homePull ??= homeRefresher({ watched: () => watched, doc: document })
+  homePull ??= homeRefresher({ watched: watchedInTurn, doc: document })
   return homePull
 }
 
