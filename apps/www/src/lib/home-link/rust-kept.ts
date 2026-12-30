@@ -54,7 +54,9 @@ import type { Sent } from "./sent"
 import { homeHolds, readSent, rememberSent, sentUnder } from "./sent"
 import { servesNow } from "./serves-now"
 import { answerOrEnd } from "./shelf"
-import { sendWeeks } from "./week-sends"
+import { isLate, lateWord, notRead, toSettle } from "./week-late"
+import type { WeekSends } from "./week-sends"
+import { sendWeeks, settleWeeks } from "./week-sends"
 
 /** Whether `sent` says home holds `item` as it is now. */
 export const heldNow = (sent: Sent, item: KeptItem): boolean =>
@@ -75,6 +77,9 @@ export function keptCounts(
   const none = { rustWeeks: 0, rustPastes: 0, roundLog: 0, prompts: 0 }
   const counts = { held: { ...none }, waiting: { ...none } }
   for (const item of going) {
+    // Its week has closed: it is counted with what home didn't take.
+    if (item.kind === "rustWeeks" && isLate(sent, item.kind, item.wire))
+      continue
     const isHeld = sent !== null && heldNow(sent, item)
     counts[isHeld ? "held" : "waiting"][item.kind] += 1
   }
@@ -178,6 +183,44 @@ export const askSitting = (
     }
   )
 
+/** What this kind of week says of its sends, `weeks` gathering what the run hears of them. */
+function weekSends(
+  storage: KeyedStorage | null,
+  pairing: string,
+  sent: Sent,
+  weeks: Record<string, string>,
+  serves: boolean
+): WeekSends<WeekSent, HomeDraft> {
+  const holds = (week: WeekSent): boolean =>
+    weeks[weekSendKey(week)] === fingerprintOf(week) ||
+    sent.rustWeeks[weekSendKey(week)] === fingerprintOf(week)
+  return {
+    path: (week) => `/rust-weeks/${encodeURIComponent(week)}`,
+    draft: homeDraft,
+    join: (draft, theirs, mine, held) =>
+      joinHomeDraft(storage, draft, theirs, mine, held),
+    read: readSentWeek,
+    moments: ({ answers, opening, handOffs }) => [
+      ...[...answers, ...(opening ?? [])].map((take) => take.recordedAt),
+      ...(handOffs ?? []).flatMap(({ at, cameBack }) => [
+        at,
+        ...(cameBack === undefined ? [] : [cameBack.at]),
+      ]),
+    ],
+    held: holds,
+    hear: (week): void => {
+      weeks[weekSendKey(week)] = fingerprintOf(week)
+    },
+    add: (stands, mine) => addStanding(weeksSent(storage), stands, mine),
+    told: ({ opening: _opening, ...rest }) => rest,
+    late: (week): void => {
+      weeks[weekSendKey(week)] = lateWord(week)
+    },
+    unread: (week) => notRead(pairing, "rustWeeks", week),
+    takesOver: serves,
+  }
+}
+
 /**
  * Sends each item of `going` home does not hold as it is now (the module's
  * rules): the weeks first, each joined with home's draft of it
@@ -199,35 +242,14 @@ export async function sendRustKept(
   const byKey = new Map(waiting.map((item) => [keyOf(item), item]))
   const held: Partial<Record<KeptItem["kind"], Record<string, string>>> = {}
   const weeks: Record<string, string> = {}
-  const holds = (week: WeekSent): boolean =>
-    weeks[weekSendKey(week)] === fingerprintOf(week) ||
-    sent.rustWeeks[weekSendKey(week)] === fingerprintOf(week)
+  const open = going.flatMap((item) =>
+    item.kind === "rustWeeks" && !isLate(sent, "rustWeeks", item.wire)
+      ? [item.wire]
+      : []
+  )
+  const as = weekSends(storage, pairing, sent, weeks, serves)
   try {
-    await sendWeeks<WeekSent, HomeDraft>(
-      going.flatMap((item) => (item.kind === "rustWeeks" ? [item.wire] : [])),
-      {
-        path: (week) => `/rust-weeks/${encodeURIComponent(week)}`,
-        draft: homeDraft,
-        join: (draft, theirs, mine, held) =>
-          joinHomeDraft(storage, draft, theirs, mine, held),
-        read: readSentWeek,
-        moments: ({ answers, opening, handOffs }) => [
-          ...[...answers, ...(opening ?? [])].map((take) => take.recordedAt),
-          ...(handOffs ?? []).flatMap(({ at, cameBack }) => [
-            at,
-            ...(cameBack === undefined ? [] : [cameBack.at]),
-          ]),
-        ],
-        held: holds,
-        hear: (week) => {
-          weeks[weekSendKey(week)] = fingerprintOf(week)
-        },
-        add: (stands, mine) => addStanding(weeksSent(storage), stands, mine),
-        takesOver: serves,
-      },
-      send,
-      report
-    )
+    await sendWeeks(open, as, send, report)
     if (report.forgotten || report.unreachable) return sentOutcome(report)
     await sendEach(
       waiting,
@@ -241,6 +263,41 @@ export async function sendRustKept(
     )
   } finally {
     rememberSent(storage, sent, { ...held, rustWeeks: weeks })
+  }
+  return sentOutcome(report)
+}
+
+/**
+ * Asks home of the weeks that closed with a send it isn't known to have
+ * (`./week-late`): the lane's last step, so nothing it sends waits for them.
+ */
+export async function settleRustWeeks(
+  send: HomeCall,
+  storage: KeyedStorage | null,
+  pairing: string,
+  at = Date.now()
+): Promise<HomeExchanged> {
+  const sent = readSent(storage, pairing)
+  const report = emptyLogReport()
+  const weeks: Record<string, string> = {}
+  try {
+    await settleWeeks(
+      toSettle(
+        "rustWeeks",
+        weeksSent(storage).list() ?? [],
+        // One that waits for a home that serves this build is open all the same.
+        keptGoing(storage, at, true).flatMap((item) =>
+          item.kind === "rustWeeks" ? [item.wire] : []
+        ),
+        sent,
+        (week) => holdsWeekSend(sent, week)
+      ),
+      weekSends(storage, pairing, sent, weeks, true),
+      send,
+      report
+    )
+  } finally {
+    rememberSent(storage, sent, { rustWeeks: weeks })
   }
   return sentOutcome(report)
 }

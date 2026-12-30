@@ -144,7 +144,16 @@ const GroupRow = ({
 )
 
 /** One job's ask, to choose among a step's: whose it is, and its day. */
-const AskRow = ({ ask, today }: { ask: Ask; today: string }): JSX.Element => (
+const AskRow = ({
+  ask,
+  today,
+  hasStep,
+}: {
+  ask: Ask
+  today: string
+  /** Whether it says its next step: what I began or put aside is of every kind, and one I booked has none left. */
+  hasStep: boolean
+}): JSX.Element => (
   <CardLink asChild>
     <To page={`ask:${ask.id}`}>
       <span
@@ -158,6 +167,7 @@ const AskRow = ({ ask, today }: { ask: Ask; today: string }): JSX.Element => (
         <span className="text-muted-foreground text-xs break-words">
           {ask.role ?? W.noJob}
         </span>
+        {hasStep && <span className="text-xs">{W.step[ask.step]}</span>}
         <span
           className={cn(
             "flex items-center gap-1 text-xs",
@@ -391,7 +401,11 @@ export const Concerns = ({
     >
       {own.map((ask) => (
         <li key={ask.id}>
-          <AskRow ask={ask} today={today} />
+          <AskRow
+            ask={ask}
+            today={today}
+            hasStep={isWork && level.work !== "awaiting"}
+          />
         </li>
       ))}
     </LevelPage>

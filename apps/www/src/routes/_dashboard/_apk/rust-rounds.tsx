@@ -20,6 +20,7 @@ import {
   spansOpenAtHome,
 } from "@/lib/home-link/rust-spans"
 import { askAudio } from "@/lib/home-link/voice-audio"
+import { saidLate } from "@/lib/home-link/week-late"
 import {
   askRustWeekRecord,
   askRustWeekReplies,
@@ -90,6 +91,7 @@ const PhoneRustRounds = ({
         atHome: spanEventAtHome,
       }),
       homeRecord: askRustWeekRecord,
+      onLate: (sent) => saidLate("rustWeeks", sent),
       homeAudio: askAudio,
       askReadings,
       askReplies: askRustWeekReplies,

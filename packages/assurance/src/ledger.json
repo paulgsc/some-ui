@@ -427,9 +427,9 @@
           "kind": "OA6",
           "property": "outcome",
           "claim": "The owner's job mail is checked, and home says when it hasn't been for two days.",
-          "requirement": "Once home has expected the mail check for two days, it tells the owner when, for two days, none has finished, a message has gone unread, or every check has left something it could not trash, while home's server runs, and again on Mondays while it lasts. A check that was partial, stopped, switched off or never ended doesn't count as finished; nor does a record home couldn't read.",
+          "requirement": "Once home has expected the mail check for two days, it tells the owner when, for two days, none has finished, a message has gone unread, or every check has left something it could not trash, while home's server runs. It tells as the trouble reaches two days, unless it told of one in the past week, then each Monday while it lasts. So a new problem within a week of the last telling waits for the Monday or for that week to be up, whichever is first, and isn't told if it is mended by then. A check that was partial, stopped, switched off or never ended doesn't count as finished; nor does a record home couldn't read.",
           "verdict": "unproven",
-          "conclusion": "Home can now tell you, on Slack, but not every time this promises. Once the new check of every message is on, and home has expected it for two days, it tells you when no check has done all it should for two days, when a message no check has got to is over two days old, or when every try at the trash for two days left something. It tells you as it starts, unless it told you in the past week, then each Monday while it lasts. So a new problem within a week of the last one waits for the Monday, and isn't told if it is mended by then: that keeps all of home's alerts few enough. Home knows only the day a message came, so that one can take up to three days. After a week or more off, home waits its two days again, and a home never up two hours together tells you nothing. A starred message left out of the trash is your choice, so it isn't told.",
+          "conclusion": "Home can now tell you, on Slack, but it hasn't had a real check to judge yet. Once the new check of every message is on, and home has expected it for two days, it tells you when no check has done all it should for two days, when a message no check has got to is over two days old, or when every try at the trash for two days left something. It tells you as it starts, unless it told you in the past week, then each Monday while it lasts. So a new problem within a week of the last telling waits for the Monday or for that week to be up, whichever is first, and isn't told if it is mended by then: you said that is enough, and it keeps all of home's alerts few. Home knows only the day a message came, so an unread one can take up to three days to tell, a day more than this promises. After a week or more off, home waits its two days again, and a home never up two hours together tells you nothing. A starred message left out of the trash is your choice, so it isn't told.",
           "evidence": [
             {
               "class": "measured",
@@ -457,7 +457,14 @@
             "by": "alert",
             "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-12-30",
+              "change": "Home tells of unchecked job mail as the trouble reaches two days unless it told of one in the past week, then each Monday while it lasts, where it promised to tell of each. A new problem within a week of the last telling waits for the Monday or for that week to be up, whichever is first, and isn't told if it is mended by then.",
+              "why": "All of home's alerts have to stay few, so this one speaks about once a week at most outside its Mondays. Asked in some-ui#4633, which states this exception, whether it is enough to hear of unchecked job mail as it starts, then on Mondays, with yes recommended, the owner answered \"go with your reccs\", one answer to three questions put together.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/4633#issuecomment-8233281109"
+            }
+          ]
         }
       ]
     },
@@ -5647,6 +5654,11 @@
               "class": "structural",
               "says": "What each phone last said home refused is counted once for each phone and kind, by whether the phone is in use; a phone signed out or expired counts for nothing.",
               "ref": "server:crates/db/auth/src/repository.rs#what_home_refused_is_counted_for_each_phone_and_kind"
+            },
+            {
+              "class": "structural",
+              "says": "A Rust or interview week's send that didn't reach home by its deadline, which the requirement leaves out, is in the phone's count all the same since some-ui#4655, until the person was told of it there (WL1).",
+              "ref": "some-ui:apps/www/src/lib/home-link/__tests__/week-late.test.tsx"
             },
             {
               "class": "unknown",

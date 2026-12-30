@@ -88,6 +88,8 @@ export type InterviewWeekPorts = {
    * reads only what the link remembers.
    */
   readonly homeSent?: (week: string) => Promise<HomeSent>
+  /** The closed week's page has said, from that record, that `sent` didn't reach home. */
+  readonly onLate?: (sent: InterviewSent) => void
   /**
    * Told the item whose page is on screen, null for none: a take kept there
    * waits until the page is left, so it can still be deleted (IW20).
@@ -117,6 +119,8 @@ export type InterviewWeekRun = {
   readonly ladder: Readable<Ladder>
   /** What home holds of the week and what this phone last sent. */
   readonly atHome: Readable<InterviewAtHome>
+  /** The closed week's page has said that `sent` didn't reach home. */
+  readonly lateSaid: (sent: InterviewSent) => void
   readonly cue: Readable<Cue>
   /** The band a script is read aloud through, for the take under way. */
   readonly prompter: Readable<Prompter>
@@ -388,6 +392,7 @@ export function createInterviewWeek(
       pace.set(next)
       paces.write(next)
     },
+    lateSaid: (sent): void => ports.onLate?.(sent),
     catchUp(): void {
       bundle.catchUp()
       climb()
