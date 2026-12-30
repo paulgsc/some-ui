@@ -90,7 +90,7 @@
  *   whole reads as empty, and a Rust Rounds take whose line names no card is
  *   not looked for, so either can be said gone with its audio here. A home
  *   that lists one and neither takes nor refuses its set-aside mark leaves it waiting,
- *   and the voice lane keeps its place ahead of the others (`goesFirst`) for
+ *   and the voice lane keeps its place ahead of the others (`urgency`) for
  *   as long. One set aside after home listed it loses its mark if its row
  *   leaves the phone before the next run, and so does one said to be gone.
  */

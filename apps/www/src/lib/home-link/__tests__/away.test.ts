@@ -239,6 +239,7 @@ function watchedLane(id: LaneId, watch = true): Watched {
   const listeners = new Set<() => void>()
   const lane: Lane = {
     id,
+    urgency: () => "awaited",
     exchange: async (send): Promise<HomeExchanged> => {
       const answer = await send("GET", `/${id}`)
       return answer.status === 200
@@ -535,6 +536,7 @@ describe("away from home over the real link (AW1)", () => {
       const listeners = new Set<() => void>()
       const lane: Lane = {
         id: "practice",
+        urgency: () => "awaited",
         exchange: async (send): Promise<HomeExchanged> => {
           try {
             await send("GET", "/practice")
