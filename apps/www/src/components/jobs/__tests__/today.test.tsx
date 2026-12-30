@@ -1037,6 +1037,25 @@ describe("a request's own screen", () => {
     expect(links()[0]).toEqual(["Today", {}])
   })
 
+  it("of one a later email took the place of, says so and leads there", async () => {
+    const id = "mail-18f0000000000001"
+    await open(id)
+    cleanup()
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { REPLACED } = await import("@/test-support/jobs-asks")
+    phoneJobs().keeping.merged([REPLACED], false, 0)
+    const { BriefScreen } = await import("@/components/jobs/brief")
+    render(<BriefScreen outcomeId={id} card={0} onCard={vi.fn()} />)
+    expect(
+      screen.getByText("A later email took the place of this one.")
+    ).toBeTruthy()
+    expect(links()).toContainEqual([
+      "See it",
+      { outcomeId: "mail-18f0000000000009" },
+    ])
+    expect(screen.queryByRole("button", { name: "Later" })).toBeNull()
+  })
+
   it("says which job board to read it on, and that it matched no job", async () => {
     await open("mail-18f0000000000013")
     expect(

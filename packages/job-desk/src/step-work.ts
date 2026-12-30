@@ -1,14 +1,21 @@
 import { addDays, signalMay } from "@some-ui/core-utils"
 
 import { BOOKING_SCHEMA } from "./booking"
-import type { JobBrief } from "./brief"
+import type { AskSent, JobBrief } from "./brief"
 import { replacedIn, standingBriefs, stepOf } from "./brief"
 import type { Owed, OwedInput } from "./brief-owed"
 import { waitingOf } from "./brief-owed"
 import type { MailEvent } from "./mail"
 import { standingAnswers } from "./next-step"
 import type { NextStepKind } from "./request"
-import { dueDay, laDay, settledIn, STEP_SCHEMA, stepState } from "./step"
+import {
+  dueDay,
+  laDay,
+  movedOn,
+  settledIn,
+  STEP_SCHEMA,
+  stepState,
+} from "./step"
 import { trashable } from "./trash"
 import { WAITING_OUTCOMES } from "./waiting"
 
@@ -45,7 +52,7 @@ import { WAITING_OUTCOMES } from "./waiting"
  *   done settles it: a call or an interview from the day it is set for, else
  *   due; anything else, or one with neither day, any day.
  *
- * A step a later ask took the place of (`replacedIn`) is in none of the last
+ * A step a later ask took the place of (`movedOn`) is in none of the last
  * three: that ask is where it stands now.
  */
 
@@ -162,16 +169,17 @@ export const capped = <T>(
   later: Math.max(0, all.length - most),
 })
 
-/** When each reply that may ask something was sent, by its id. */
-export const sentIn = (
+/** Each reply that may ask something, as it was sent, by its id. */
+export const asksIn = (
   mail: ReadonlyArray<MailEvent>
-): ReadonlyMap<string, string> =>
+): ReadonlyMap<string, AskSent> =>
   new Map(
-    mail.flatMap((e) =>
-      e.schema === "some-ui.job-outcome/1" ||
-      e.schema === "some-ui.job-waiting/1"
-        ? [[e.id, e.sent]]
-        : []
+    mail.flatMap((e): ReadonlyArray<[string, AskSent]> =>
+      e.schema === "some-ui.job-outcome/1"
+        ? [[e.id, { sent: e.sent, fingerprint: e.fingerprint }]]
+        : e.schema === "some-ui.job-waiting/1"
+          ? [[e.id, { sent: e.sent, fingerprint: null }]]
+          : []
     )
   )
 
@@ -196,7 +204,13 @@ export function stepWork(input: StepWorkInput): {
   const steps = waitingOf(input)
   const ended = endedIn(input, withdrawn)
   const askedLater = askedSince(input, steps, withdrawn)
-  const replaced = replacedIn(decks, sentIn(input.mail), withdrawn)
+  const asks = asksIn(input.mail)
+  const replaced = movedOn(
+    replacedIn(decks, asks, withdrawn),
+    asks,
+    answers,
+    input.mail
+  )
   // One settlement a step (`stepFileName`): with one kept, none is written.
   const settlements = new Set(
     input.mail.flatMap((e) => (e.schema === STEP_SCHEMA ? [e.outcomeId] : []))

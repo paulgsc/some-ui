@@ -41,6 +41,7 @@ export {
   standingBriefs,
   stepOf,
 } from "./brief"
+export type { AskSent } from "./brief"
 export type {
   Applications,
   ApplicationsInput,
@@ -62,9 +63,9 @@ export {
 export type { JobStep, Settlement, StepState } from "./step"
 export {
   dueDay,
-  bookingBeside,
   JobStepSchema,
   laDay,
+  movedOn,
   parseJobStep,
   STEP_DUE_DAYS,
   STEP_SCHEMA,

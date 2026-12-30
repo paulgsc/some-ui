@@ -19,6 +19,7 @@ import type {
 } from "@some-ui/job-desk"
 import {
   appliedOf,
+  movedOn,
   ownDay,
   pacificDay,
   settledIn,
@@ -34,6 +35,8 @@ import {
   isYours,
   noticeBoard,
   openAskIds,
+  asksSent,
+  replacedAsks,
   standingAnswers,
 } from "./course"
 import type { JobEvent, JobsState } from "./model"
@@ -87,6 +90,8 @@ export type BriefView = {
   readonly beside: Beside | null
   /** The appointment my mail has booked, while I'm going through with it. */
   readonly appointment: Appointment | null
+  /** The later ask that took its place, or null while it stands. */
+  readonly replacedBy: string | null
   /** What it asks and the day it came; null once it was taken back or its job ended (`openAskIds`). */
   readonly ask: Omit<Owed, "id"> | null
 }
@@ -182,6 +187,7 @@ export function briefView(state: JobsState, outcomeId: string): BriefView {
     mailed: isFromMail(state, outcomeId),
     job: fingerprintOf(state, outcomeId),
     applied: appliedAt(state, outcomeId),
+    replacedBy: replacedAsks(state).get(outcomeId) ?? null,
     ask:
       open && isYours(event.event)
         ? { event: event.event, on: event.on }
@@ -212,6 +218,18 @@ export const goingThrough = (
   a.answer === "scheduled" || a.answer === "go"
 
 /**
+ * The asks a later one took the place of and that are over (`movedOn`): what I
+ * or my mail booked of one after the later came still stands.
+ */
+export const overAsks = (state: JobsState): ReadonlySet<string> =>
+  movedOn(
+    replacedAsks(state),
+    asksSent(state.log),
+    standingAnswers(state.log),
+    state.log.flatMap((e) => settlementOf(e) ?? [])
+  )
+
+/**
  * The decks of the steps among `outcomes` (every reply of an application)
  * I'm going through with, by their replies' ids, the newest first, so each
  * portal stays a tap away until I say it's done: what I scheduled, or, while
@@ -225,6 +243,7 @@ export function goingBriefs(
   const briefs = standingBriefs(state.briefs)
   const answers = standingAnswers(state.log)
   const settled = settledSteps(state)
+  const over = overAsks(state)
   return outcomes
     .flatMap((id): ReadonlyArray<{ outcomeId: string; at: string }> => {
       if (!briefs.has(id)) return []
@@ -237,6 +256,7 @@ export function goingBriefs(
           )
         : []
     })
+    .filter((g) => !over.has(g.outcomeId))
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
     .map((g) => g.outcomeId)
 }
@@ -407,6 +427,7 @@ export function booked(state: JobsState, today: string): ReadonlyArray<Booked> {
   const applications = applicationsOf(state)
   const answers = standingAnswers(state.log)
   const settled = settledSteps(state)
+  const over = overAsks(state)
   const mailedDay = (e: Settlement | undefined): string | null => {
     const step = stepState(null, e ?? null)
     return step.state === "scheduled" ? step.on : null
@@ -442,7 +463,8 @@ export function booked(state: JobsState, today: string): ReadonlyArray<Booked> {
     .flatMap((a): ReadonlyArray<Booked> => {
       const fingerprint = fingerprintOf(state, a.outcomeId)
       const ended = fingerprint !== null && !open.has(a.outcomeId)
-      if (ended) return []
+      // One moved to a time to choose again is that ask now.
+      if (ended || over.has(a.outcomeId)) return []
       const brief = briefs.get(a.outcomeId) ?? null
       const names = namesOf(state, applications, a.outcomeId)
       const mail = settled.get(a.outcomeId)

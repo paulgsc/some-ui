@@ -9,7 +9,7 @@ import {
 import type { NextStepAnswer } from "@job-desk/next-step"
 import samples from "@job-desk/sample.bookings.json"
 import type { JobStep, StepState } from "@job-desk/step"
-import { bookingBeside, settledIn, stepState } from "@job-desk/step"
+import { settledIn, stepState } from "@job-desk/step"
 import { describe, expect, it } from "vitest"
 
 import appointments from "./fixtures/appointments.json"
@@ -128,30 +128,19 @@ describe("some-ui.job-booking/1, what mail says of an appointment (#4550)", () =
     expect(stands(settled("lapsed"), booked)).toEqual({ state: "lapsed" })
   })
 
-  it("leaves my answer standing, and says beside it what mail has otherwise", () => {
-    const mine = (day?: string): NextStepAnswer => ({
+  it("leaves my answer standing, and goes by my own day", () => {
+    const mine = (day: string): NextStepAnswer => ({
       id: "a1",
       outcomeId: ASK,
       at: "2026-12-29T23:00:00Z",
       answer: "scheduled",
-      ...(day === undefined ? {} : { on: day }),
+      on: day,
     })
     expect(stepState(mine("2026-12-30"), MOVED)).toEqual({
       state: "scheduled",
       on: "2026-12-30",
       by: "owner",
     })
-    expect(bookingBeside(mine("2026-12-30"), CONFIRMED)).toBeNull()
-    expect(bookingBeside(mine("2026-12-30"), MOVED)).toBe(MOVED)
-    expect(bookingBeside(mine(), MOVED)).toBe(MOVED)
-    expect(bookingBeside(mine("2026-12-30"), OFF)).toBe(OFF)
-    const went: NextStepAnswer = {
-      id: "a3",
-      outcomeId: ASK,
-      at: "2026-12-29T23:00:00Z",
-      answer: "go",
-    }
-    expect(bookingBeside(went, MOVED)).toBe(MOVED)
     // By my own day, whatever zone the message names.
     const far = read({
       ...CONFIRMED,
@@ -168,25 +157,11 @@ describe("some-ui.job-booking/1, what mail says of an appointment (#4550)", () =
       },
     })
     expect(stands(far)).toEqual(on("2026-12-30"))
-    expect(bookingBeside(mine("2026-12-30"), far)).toBeNull()
     const undated = read({
       ...CONFIRMED,
       appointment: { at: null, mode: "video", join: null, place: null },
     })
     expect(stands(undated)).toEqual(on(null))
-    expect(bookingBeside(mine("2026-12-30"), undated)).toBeNull()
-    // Nothing beside an answer that isn't a booking, or beside no answer.
-    const done: NextStepAnswer = {
-      id: "a2",
-      outcomeId: ASK,
-      at: "2026-12-29T23:00:00Z",
-      answer: "done",
-    }
-    expect([bookingBeside(done, MOVED), bookingBeside(null, MOVED)]).toEqual([
-      null,
-      null,
-    ])
-    expect(bookingBeside(mine("2026-12-30"), settled("lapsed"))).toBeNull()
   })
 
   it("is refused without each fact there or null, or with an appointment called off", () => {
