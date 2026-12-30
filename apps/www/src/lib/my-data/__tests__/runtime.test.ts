@@ -143,8 +143,13 @@ describe("My data's runtime", () => {
     await expect(again).rejects.toThrow()
     expect(data.getSnapshot().home).toEqual({ kind: "unreachable" })
 
+    // One of its two reads: the count of the record didn't come.
+    const half = data.checkAgain()
+    home[2]?.answer.resolve({ ...read, record: { kind: "unreachable" } })
+    await expect(half).rejects.toThrow()
+
     const unpaired = data.checkAgain()
-    home[2]?.answer.resolve({ kind: "unpaired" })
+    home[3]?.answer.resolve({ kind: "unpaired" })
     await expect(unpaired).resolves.toBeUndefined()
   })
 

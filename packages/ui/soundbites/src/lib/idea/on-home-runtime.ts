@@ -9,7 +9,7 @@ import type { HomeRead } from "@some-ui/core-utils"
 import { assertNever } from "@some-ui/core-utils"
 import type { BundleTakes } from "@some-ui/voice-capture"
 import type { ReadKind, Refresh } from "@soundbites/lib/refresh"
-import { checkAgainOf } from "@soundbites/lib/refresh"
+import { refresherOf } from "@soundbites/lib/refresh"
 import { STUDIO_WORDS } from "@soundbites/lib/studio/words"
 
 import type { Idea } from "./model"
@@ -364,14 +364,13 @@ export function createIdeasOnHome(ports: OnHomePorts): OnHomeRuntime {
       if (kept !== null) readPhone(kept)
       const unlisten = desk?.subscribe(listed)
       listed()
-      const unpull = ports.refresh?.({
-        what: STUDIO_WORDS.onHome.pullWhat,
-        checkAgain: checkAgainOf({
+      const unpull = ports.refresh?.(
+        refresherOf(STUDIO_WORDS.onHome.pullWhat, {
           getSnapshot: () => ({ seq: state.seq, read: bothRead(state) }),
           subscribe,
           readAgain: () => send({ type: "readAgain" }),
-        }),
-      })
+        })
+      )
       send({ type: "entered", lists })
       return (): void => {
         attached = false
