@@ -26,7 +26,7 @@ export const rustWeeks = createBeside(() => [
 ])
 
 /** The rounds this phone lacks, and the runs its cards wait for. */
-export const rustCards = createBeside(() => [
+const rustCards = createBeside(() => [
   (send: HomeCall): Promise<HomeExchanged> => readRounds(phoneRounds(), send),
 ])
 
