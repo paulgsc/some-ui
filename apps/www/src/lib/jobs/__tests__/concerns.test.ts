@@ -829,7 +829,7 @@ describe("asksOf", () => {
       []
     )
     const older = asksIn(jobs).find((a) => a.id === id)
-    expect(older?.day?.is).toBe("theirs")
+    expect(older?.day).toMatchObject({ is: "theirs", minutes: null })
     jobs.keeping.merged(
       [
         {
@@ -921,6 +921,42 @@ describe("the day an ask names", () => {
     ).toEqual({ is: "offered", day: "2026-12-30", minutes: 17 * 60 })
   })
 
+  it("is the one it is set for, with its time, once I say I booked it and no day", () => {
+    const jobs = inbox()
+    rewrite(jobs, TIMES, { happens: { is: "set", at } })
+    jobs.answerOutcome(TIMES, { answer: "scheduled" })
+    expect(asksIn(jobs).find((a) => a.id === TIMES)).toMatchObject({
+      at: "awaiting",
+      day: { is: "set", day: "2026-12-30", minutes: 17 * 60 },
+    })
+  })
+
+  it("is over when the last of the times they offer is, and a window at its end", () => {
+    const zone = "America/Los_Angeles"
+    const [early, late] = [
+      { day: "2026-12-30", time: "09:00", until: null, zone },
+      { day: "2026-12-30", time: "13:00", until: "16:00", zone },
+    ]
+    for (const times of [
+      [early, late],
+      [late, early],
+    ])
+      expect(
+        dayWith({ replyBy: null, happens: { is: "offered", times } })
+      ).toEqual({ is: "offered", day: "2026-12-30", minutes: 16 * 60 })
+    expect(dayWith({ replyBy: late })?.minutes).toBe(16 * 60)
+    // Said on the day it closes, not the next.
+    expect(dayWith({ replyBy: { ...late, until: "24:00" } })).toEqual({
+      is: "answer-by",
+      day: "2026-12-30",
+      minutes: 24 * 60 - 1,
+    })
+    // One it is set for, by its start.
+    expect(
+      dayWith({ replyBy: null, happens: { is: "set", at: late } })?.minutes
+    ).toBe(13 * 60)
+  })
+
   it("JT4: comes in the order it needs me, over every two asks of a day, a time, a zone and the order they came", () => {
     // Each as the email gives it, in the order it needs me; those on one line are equal.
     const ORDER: ReadonlyArray<ReadonlyArray<When | null>> = [
@@ -964,6 +1000,9 @@ describe("the day an ask names", () => {
     expect(when("answer-by", TODAY)).toBe("Answer by today")
     expect(when("answer-by", "2026-12-30", 12 * 60)).toBe(
       "Answer by tomorrow, 12:00 PM"
+    )
+    expect(when("answer-by", "2026-12-31", 0)).toBe(
+      "Answer by Dec 31, 12:00 AM"
     )
     expect(when("offered", "2027-01-04", 13 * 60)).toBe(
       "Times until Jan 4, 1:00 PM"

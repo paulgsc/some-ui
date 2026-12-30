@@ -1,4 +1,4 @@
-import type { JobBrief } from "@some-ui/job-desk"
+import type { JobBrief, When } from "@some-ui/job-desk"
 import { sampleBrief } from "@some-ui/job-desk/sample"
 import { describe, expect, it } from "vitest"
 
@@ -570,12 +570,24 @@ describe("what my mail says of a booked step (#4555, gates 7 and 8)", () => {
 
   it("JT4: lists what is booked by when it is, over two of one day or another, a time or none, and whose day it is", () => {
     /** A call my mail booked, or one I set for `mine` that it moved or confirmed. */
-    type Call = { on: string; time: string | null; mine: string | null }
-    const calls: ReadonlyArray<Call> = ["2026-12-16", "2026-12-17"].flatMap(
-      (on) =>
-        ["09:00", "14:00", null].flatMap((time) =>
-          [null, on, "2026-12-15"].map((said) => ({ on, time, mine: said }))
-        )
+    type Call = { at: When; when: string; mine: string | null }
+    const here = "America/Los_Angeles"
+    // Each as the email gives it, and when that is for me.
+    const whens = [
+      [{ time: "09:00", zone: here }, "09:00"],
+      [{ time: "14:00", zone: here }, "14:00"],
+      [{ time: "14:00", zone: "America/New_York" }, "11:00"],
+      [{ time: "09:00", zone: null }, "end"],
+      [{ time: null, zone: null }, "end"],
+    ] as const
+    const calls = ["2026-12-16", "2026-12-17"].flatMap((day) =>
+      whens.flatMap(([given, mine]) =>
+        [null, day, "2026-12-15"].map((said): Call => ({
+          at: { day, until: null, ...given },
+          when: `${day} ${mine}`,
+          mine: said,
+        }))
+      )
     )
     const log = (id: string, call: Call): ReadonlyArray<JobEvent> => [
       outcome(id, "interview", `${id}|role|remote`),
@@ -590,26 +602,20 @@ describe("what my mail says of a booked step (#4555, gates 7 and 8)", () => {
         source: "mail",
         says: "booked",
         appointment: {
-          at: {
-            day: call.on,
-            time: call.time,
-            until: null,
-            zone: call.time === null ? null : "America/Los_Angeles",
-          },
+          at: call.at,
           mode: "video",
           join: null,
           place: null,
         },
       }),
     ]
-    const when = ({ on, time }: Call): string => `${on} ${time ?? "end"}`
     const pairs = calls.flatMap((a) => calls.map((b) => [a, b] as const))
     const wrong = pairs.filter(([a, b]) => {
       const state = { ...EMPTY, log: [...log("s1", a), ...log("s2", b)] }
       const ids = booked(state, TODAY).map((r) => r.outcomeId)
-      return ids.join() !== (when(a) <= when(b) ? "s1,s2" : "s2,s1")
+      return ids.join() !== (a.when <= b.when ? "s1,s2" : "s2,s1")
     })
-    expect(pairs).toHaveLength(18 ** 2)
+    expect(pairs).toHaveLength(30 ** 2)
     expect(wrong).toEqual([])
   })
 

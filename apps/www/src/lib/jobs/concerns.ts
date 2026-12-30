@@ -14,7 +14,9 @@
  * - Family: any two of either over their day (none, the same, another), their time
  *   that day (none, or one), its zone, and the order they came in.
  * - Tolerance: a time in a zone the email doesn't give, or none knows, is not
- *   ordered or said: its day stands for it, as that day's end.
+ *   ordered or said: its day stands for it, as that day's end. Of the hour a
+ *   clock reads twice in autumn, either may come first. A row goes by the day
+ *   for what is past, so one due earlier today still reads as due today.
  * - Proof: `__tests__/concerns.test.ts` and `briefs.test.ts`, "JT4".
  *
  * Read off the record each time, never kept: a view of it, with the exact
@@ -25,6 +27,7 @@ import { addDays, assertNever } from "@some-ui/core-utils"
 import type { Board, NextStepKind, OwnTime, Request } from "@some-ui/job-desk"
 import {
   byOwnTime,
+  ownEnd,
   ownTime,
   requestOf,
   standingBriefs,
@@ -198,11 +201,11 @@ function dayOfAsk(
   if (by === null || by === undefined) return null
   if (request === null) return { is: "theirs", day: by, minutes: null }
   if (request.replyBy !== null)
-    return { is: "answer-by", ...ownTime(request.replyBy) }
+    return { is: "answer-by", ...ownEnd(request.replyBy) }
   const { happens } = request
   if (happens === null) return { is: "theirs", day: by, minutes: null }
   if (happens.is === "set") return { is: "set", ...ownTime(happens.at) }
-  const last = happens.times.map(ownTime).sort(byOwnTime).at(-1)
+  const last = happens.times.map(ownEnd).sort(byOwnTime).at(-1)
   return { is: "offered", ...(last ?? { day: by, minutes: null }) }
 }
 

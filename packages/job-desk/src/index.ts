@@ -113,7 +113,7 @@ export { indexStands } from "./home-index"
 export type { Applied, Happens, NextStepKind, Request } from "./request"
 export type { When } from "./when"
 export type { OwnTime } from "./when"
-export { byOwnTime, ownDay, ownTime } from "./when"
+export { byOwnTime, ownDay, ownEnd, ownTime } from "./when"
 export {
   AI_RULES,
   MAX_EXCERPT,

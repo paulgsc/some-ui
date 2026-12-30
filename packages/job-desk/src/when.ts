@@ -96,6 +96,17 @@ export function ownTime({ day, time, zone }: When): OwnTime {
   return { day: pacificDay(at), minutes: pacificMinutes(at) }
 }
 
+/** When `when` is over on my own clock: a window by its end, else as `ownTime`. */
+export const ownEnd = (when: When): OwnTime =>
+  when.time === null || when.until === null
+    ? ownTime(when)
+    : // Midnight at its end is said on the day it closes.
+      ownTime({
+        ...when,
+        time: when.until === "24:00" ? "23:59" : when.until,
+        until: null,
+      })
+
 const DAY_MINUTES = 24 * 60
 
 /** The sooner first: by day, then by time, a day with no time being its end. */
