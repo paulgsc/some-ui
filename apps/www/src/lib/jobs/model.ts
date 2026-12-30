@@ -266,6 +266,18 @@ export type JobEvent = { id: string; at: string } & (
    * records it.
    */
   | ({ type: "step-booking"; source: "mail" } & BookingFields)
+  /**
+   * News home read from mail that an application goes on, asking nothing
+   * (`some-ui.job-going-on/1`, #4607, C3099), `at` when it was sent. No
+   * outcome: nothing waits on it or counts it. Only home records it.
+   */
+  | {
+      type: "going-on"
+      fingerprint: string
+      /** The day it was sent, in America/Los_Angeles. */
+      on: string
+      source: "mail"
+    }
   /** An outcome taken back, by its event's id; it stays in the log. */
   | { type: "outcome-withdrawn"; outcomeId: string }
   /**
@@ -647,6 +659,7 @@ function formOf(event: JobEvent): { owner: string; ref: string } | null {
     case "applied":
     case "mail-waiting":
     case "step-settled":
+    case "going-on":
     case "step-booking":
     case "outcome-withdrawn":
     case "disagree":
@@ -753,6 +766,7 @@ function withinLimits(event: Draft): boolean {
     case "applied":
     case "mail-waiting":
     case "step-settled":
+    case "going-on":
     case "step-booking": {
       return false
     }

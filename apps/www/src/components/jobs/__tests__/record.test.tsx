@@ -217,6 +217,119 @@ describe("Record's application cards", () => {
     }
   })
 
+  it("says the newest day they said it goes on, where nothing that comes after moves it (#4607, C1896)", async () => {
+    await showRecord([])
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { digest } = await import("@/lib/jobs/__tests__/fixture")
+    const { waitingAsks } = await import("@/lib/jobs/course")
+    const [pick] = digest("2026-10-27").picks
+    const news = (on: string, fingerprint = pick.fingerprint): JobEvent => ({
+      id: `mail-${on}`,
+      at: `${on}T17:00:00Z`,
+      type: "going-on",
+      fingerprint,
+      on,
+      source: "mail",
+    })
+    const outcome = (event: "rejected" | "reply", on: string): JobEvent => ({
+      id: `mail-${event}`,
+      at: `${on}T17:00:00Z`,
+      type: "outcome",
+      fingerprint: pick.fingerprint,
+      event,
+      on,
+      note: "",
+      source: "mail",
+    })
+    const hear = (...events: ReadonlyArray<JobEvent>): void =>
+      act(() => {
+        phoneJobs().keeping.merged(events, false, 0)
+      })
+    const page = (): string => document.body.textContent
+    const before = page()
+    // The newer one reaches the phone first, and one is another job's.
+    hear(news("2026-10-29"), news("2026-10-28"), news("2026-10-30", "a|b|c"))
+    const says = "They said they’re going ahead, Oct 29"
+    // It adds its line and changes nothing else: no badge, count or button.
+    expect(page().replace(says, "")).toBe(before)
+    expect(waitingAsks(phoneJobs().getSnapshot().state)).toEqual([])
+    // Rejected, then heard from again: the list shows the card, and names no rejection.
+    hear(outcome("reply", "2026-10-30"))
+    const heard = page()
+    hear(outcome("rejected", "2026-10-29"))
+    expect(page()).toBe(heard)
+    expect(heard).toContain(says)
+  })
+
+  it("says it of one known only from its email, over what I recorded, ended or not (#4607)", async () => {
+    await showRecord([])
+    const { phoneJobs } = await import("@/lib/jobs")
+    const mailed = { fingerprint: "a|b|c", source: "mail" } as const
+    act(() => {
+      phoneJobs().keeping.merged(
+        [
+          {
+            ...mailed,
+            id: "mail-1",
+            at: "2026-10-20T17:00:00Z",
+            type: "applied",
+            company: "Stonebridge Services",
+            title: "Night Clerk",
+            location: "Remote",
+            board: "indeed",
+            on: "2026-10-20",
+            note: "",
+          },
+          // Sent in the evening here, the next day in UTC.
+          {
+            ...mailed,
+            id: "mail-2",
+            at: "2026-10-23T03:00:00Z",
+            type: "going-on",
+            on: "2026-10-22",
+          },
+        ],
+        false,
+        0
+      )
+    })
+    const card = (): string =>
+      screen.getByText("Night Clerk").closest("li")?.textContent ?? ""
+    const says = "They said they’re going ahead, Oct 22"
+    expect(card()).toContain(says)
+    act(() => {
+      phoneJobs().addOutcome("a|b|c", "no-reply-30d")
+    })
+    expect(card()).toMatch(new RegExp(`${says}.*No reply.*Nothing more to`))
+  })
+
+  it("never says one they go ahead with was never sent (#4607)", async () => {
+    await showRecord([], "gave-up")
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { digest } = await import("@/lib/jobs/__tests__/fixture")
+    const never = "Never sent, so nothing to wait for."
+    expect(document.body.textContent).toContain(never)
+    const [{ fingerprint }] = digest("2026-10-27").picks
+    act(() => {
+      phoneJobs().keeping.merged(
+        [
+          {
+            id: "mail-1",
+            at: "2026-10-29T17:00:00Z",
+            type: "going-on",
+            fingerprint,
+            on: "2026-10-29",
+            source: "mail",
+          },
+        ],
+        false,
+        0
+      )
+    })
+    expect(document.body.textContent).toContain("going ahead, Oct 29")
+    expect(document.body.textContent).not.toContain(never)
+  })
+
   it("says the record is incomplete while the phone lacks some of home's (JR1)", async () => {
     await showRecord([])
     const { phoneJobs } = await import("@/lib/jobs")
