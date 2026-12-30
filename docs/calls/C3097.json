@@ -1,0 +1,20 @@
+{
+  "id": "C3097",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/mailbox.rs",
+    "server:apps/servers/file_host/src/mailbox/bell.rs"
+  ],
+  "chose": "Replies the mail check read share one pass at home, 15 minutes after the first of them or sooner if anything else runs one. My data still counts every Jobs record home keeps, the replies among them.",
+  "options": [
+    "One shared pass, 15 minutes from the first reply (chosen)",
+    "A pass for each reply as it lands, with each figure that goes up with a pass hidden; rejected: home's requests, their bytes and any repeated failure all go up with a pass, so one was always missed",
+    "Leave the replies out of My data's Jobs total; rejected: the owner opens that page to ask what is kept, and one mixed total says nothing of what any record is"
+  ],
+  "gray": "A reply that waits on the owner can reach the phone up to 15 minutes later than before, inside MI4's 20, and mail is checked three times a day.",
+  "undo": "Have bell::Cause::of_ring answer Ring for every folder.",
+  "refs": [
+    "#4553"
+  ]
+}
