@@ -1,34 +1,23 @@
 /**
- * A next step's deck, on the phone (JOBMAIL-STEP, JOBMAIL-ACT, #3789): one
- * card a page, turned by the one pager (`PagedDeck`, GES5). First what
- * they're asking, from the template for its kind, with the day, how long,
- * and "Do it": their page, or my mail app with the reply already written
- * (the owner, 2026-12-10: "I don't want to be in the email"). Then the job,
- * the company, its highlights and lowlights, why I fit, why I might not, and
- * the deck's suggestion. On the last card I say what I did: scheduled (on a day
- * when there is one), done, or not this one and why (the owner, 2026-12-09:
- * "all the APK does is record that I did that"). Each is one tap, and may
- * carry a line of my own.
+ * An ask's own screen, on the phone (JOBMAIL-STEP, JOBMAIL-ACT, #3789; JC4,
+ * #4552): four slides, turned by the one pager (`PagedDeck`, GES5) or picked
+ * by name (`./ask-slides`), under the levels of Today it sits in. On the last
+ * I say what I did: scheduled (on a day when there is one), done, or not this
+ * one and why (the owner, 2026-12-09: "all the APK does is record that I did
+ * that"). Each is one tap, and may carry a line of my own.
  *
- * The page on screen is the route's (`card`), so the deck holds no copy of
- * it. What the deck shows comes from the record (`briefView`); what I answer
- * is an `answered` event, kept like every other.
+ * The slide on screen is the route's (`card`), so nothing here holds a copy
+ * of it. What it shows comes from the record (`briefView`); what I answer is
+ * an `answered` event, kept like every other.
  */
-import type { JSX, ReactNode } from "react"
+import type { JSX } from "react"
 import { useState } from "react"
-import { assertNever, mailtoOf } from "@some-ui/core-utils"
-import type {
-  Board,
-  ContentCard,
-  JobBrief,
-  Step,
-  StepState,
-} from "@some-ui/job-desk"
+import { assertNever } from "@some-ui/core-utils"
+import type { StepState } from "@some-ui/job-desk"
 import {
-  contentCards,
   MAX_ANSWER_NOTE,
   NEXT_STEP_REASONS,
-  stepOf,
+  pacificDay,
 } from "@some-ui/job-desk"
 import {
   Button,
@@ -39,76 +28,56 @@ import {
   Textarea,
 } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
-import { ChevronLeft, ExternalLink, Mail } from "lucide-react"
+import { ChevronLeft } from "lucide-react"
 
 import { hasAudience } from "@/lib/build-profile"
+import { useMinuteClock } from "@/lib/clock"
 import { phoneJobs } from "@/lib/jobs"
+import { ASK_WORDS, SLIDES } from "@/lib/jobs/ask-words"
 import { BRIEF_WORDS as W } from "@/lib/jobs/brief-words"
+import type { BriefView } from "@/lib/jobs/briefs"
 import { briefView } from "@/lib/jobs/briefs"
+import type { Ask, NextStep } from "@/lib/jobs/concerns"
 import { asksOf, concernOf } from "@/lib/jobs/concerns"
 import type { Answer } from "@/lib/jobs/model"
-import { askSays, inboxWaitsWhy } from "@/lib/jobs/words"
+import { inboxWaitsWhy } from "@/lib/jobs/words"
 
-import { BoardNotice } from "./board-notice"
+import {
+  ActionSlide,
+  AppliedSlide,
+  AskSlide,
+  CompanySlide,
+  SlideTabs,
+} from "./ask-slides"
 import { Trail } from "./concerns"
 import { useJobs } from "./parts"
 
-type Point = ContentCard["points"][number]
-
-/** One point, and where it came from, in small type under it. */
-const PointLine = ({
-  point,
-  sources,
-}: {
-  point: Point
-  sources: JobBrief["sources"]
-}): JSX.Element => {
-  const from = point.cites.map((cite) =>
-    "source" in cite
-      ? (sources.find((s) => s.id === cite.source)?.title ?? cite.source)
-      : W.yourWork
-  )
-  return (
-    <li className="flex flex-col gap-0.5">
-      <span className="text-base leading-snug">{point.text}</span>
-      <span className="text-muted-foreground text-xs">
-        {W.from} {[...new Set(from)].join(", ")}
-      </span>
-    </li>
-  )
-}
-
-const Card = ({
-  title,
-  children,
-}: {
-  title: string
-  children: ReactNode
-}): JSX.Element => (
-  <article className="bg-card flex min-h-64 grow flex-col gap-3 rounded-2xl border p-4">
-    <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-    {children}
-  </article>
-)
-
 /**
- * The levels of Today this ask is under, each a way back to it, as it stood
- * when I opened it: answering it moves nothing here (HS1).
+ * An ask as it stood when I opened it: its next step among Today's, what else
+ * its job waits on me for, and its deck. Held while its screen is open, so no
+ * news, a deck come late or a rejection, moves it under me (HS1); only where
+ * the step stands, my answer first, is read as it is now.
  */
-const WayBack = ({
-  initialOutcomeId,
-}: {
-  initialOutcomeId: string
-}): JSX.Element | null => {
+function useOpenedAt(initialOutcomeId: string): {
+  readonly step: NextStep | undefined
+  readonly others: ReadonlyArray<Ask>
+  readonly view: BriefView
+} {
   const { state } = useJobs()
-  const [step] = useState(
-    () => asksOf(state).find((a) => a.id === initialOutcomeId)?.step
-  )
-  return step === undefined || !hasAudience("apk") ? (
-    <BackLink />
-  ) : (
-    <Trail concern={concernOf(step)} step={step} />
-  )
+  const [opened] = useState(() => {
+    const view = briefView(state, initialOutcomeId)
+    const asks = asksOf(state)
+    return {
+      step: asks.find((a) => a.id === initialOutcomeId)?.step,
+      others: asks.filter(
+        (a) =>
+          view.job !== null && a.job === view.job && a.id !== initialOutcomeId
+      ),
+      view,
+    }
+  })
+  const { step, answer } = briefView(state, initialOutcomeId)
+  return { ...opened, view: { ...opened.view, step, answer } }
 }
 
 /** Back to the wing: the phone's alone, as the deck is (`apk`). */
@@ -156,66 +125,6 @@ function saidOf(
       return assertNever(step)
     }
   }
-}
-
-const DO_IT =
-  "text-primary flex items-center gap-1 self-start text-sm font-semibold underline underline-offset-2"
-
-/** "Do it": their page in the browser, or my mail app with the reply written. */
-const DoIt = ({ act }: { act: Step["act"] }): JSX.Element => {
-  if (act === null) {
-    return <p className="text-muted-foreground text-sm">{W.noAct}</p>
-  }
-  return (
-    <>
-      <p className="text-sm">{W.through[act.via]}</p>
-      {act.via === "link" ? (
-        <a
-          href={act.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={DO_IT}
-        >
-          {W.doIt.link}
-          <ExternalLink aria-hidden className="size-4" />
-        </a>
-      ) : (
-        <a href={mailtoOf(act)} className={DO_IT}>
-          {W.doIt.reply}
-          <Mail aria-hidden className="size-4" />
-        </a>
-      )}
-    </>
-  )
-}
-
-/** Card 1: the step, from its kind's template, and "Do it". */
-const StepFacts = ({
-  step,
-  said,
-  board,
-}: {
-  step: Step
-  said: string | null
-  board: Board | null
-}): JSX.Element => {
-  const words = W.step[step.kind]
-  const facts = [
-    ...(step.by === null ? [] : [W.by(step.by)]),
-    ...(step.minutes === null ? [] : [W.minutes(step.minutes)]),
-  ]
-  return (
-    <>
-      <p className="text-base font-semibold">{words.name}</p>
-      <BoardNotice board={board} />
-      <p className="text-base leading-snug">{words.asks}</p>
-      {facts.length > 0 && (
-        <p className="text-muted-foreground text-sm">{facts.join(" · ")}</p>
-      )}
-      <DoIt act={step.act} />
-      {said !== null && <p className="text-sm font-medium">{said}</p>}
-    </>
-  )
 }
 
 type Kept = "kept" | "not-kept" | null
@@ -347,54 +256,9 @@ const Decide = ({
   )
 }
 
-const DeckCards = ({
-  brief,
-  outcomeId,
-  board,
-  said,
-  saying,
-  onSaying,
-  onKept,
-}: {
-  brief: JobBrief
-  outcomeId: string
-  board: Board | null
-  said: string | null
-  saying: Saying
-  onSaying: (saying: Saying) => void
-  onKept: (kept: Kept) => void
-}): ReadonlyArray<JSX.Element> => {
-  return [
-    <Card key="step" title={W.card.step}>
-      <StepFacts step={stepOf(brief)} said={said} board={board} />
-    </Card>,
-    ...contentCards(brief).map((card) => (
-      <Card key={card.card} title={W.card[card.card]}>
-        {card.card === "suggestion" && (
-          <p className="text-sm font-semibold">{W.suggests[card.call]}</p>
-        )}
-        <ul className="flex flex-col gap-3">
-          {card.points.map((point) => (
-            <PointLine key={point.text} point={point} sources={brief.sources} />
-          ))}
-        </ul>
-        {card.card === "suggestion" && (
-          <Decide
-            outcomeId={outcomeId}
-            said={said}
-            saying={saying}
-            onSaying={onSaying}
-            onKept={onKept}
-          />
-        )}
-      </Card>
-    )),
-  ]
-}
-
 /**
- * The deck for the reply recorded as `outcomeId`, at page `card` (the
- * route's).
+ * The ask recorded as `outcomeId`, at slide `card` (the route's). One screen
+ * an ask: the route gives each its own.
  */
 export const BriefScreen = ({
   outcomeId,
@@ -405,45 +269,28 @@ export const BriefScreen = ({
   card: number
   onCard: (card: number) => void
 }): JSX.Element => {
-  const { state } = useJobs()
-  const view = briefView(state, outcomeId)
+  const today = pacificDay(useMinuteClock())
+  const { step, others, view } = useOpenedAt(outcomeId)
   const [kept, setKept] = useState<Kept>(null)
-  // What I'm saying on the last card, kept while I turn pages.
+  // What I'm saying on the last slide, kept while I turn them.
   const [saying, setSaying] = useState<Saying>({
     open: null,
     day: "",
     note: "",
   })
   const said = saidOf(view.step, view.answer?.answer === "go", view.mailed)
-  const pages =
-    view.brief === null
-      ? []
-      : DeckCards({
-          brief: view.brief,
-          outcomeId,
-          board: view.board,
-          said,
-          saying,
-          onSaying: setSaying,
-          onKept: setKept,
-        })
-  const page = Math.min(Math.max(card, 0), Math.max(pages.length - 1, 0))
   const names = view.names
-  const heading = names === null ? null : W.title(names.company, names.role)
-  const title =
-    heading === null ? null : (
-      <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-bold tracking-tight">{heading}</h1>
-        {view.unmatched && (
-          <p className="text-muted-foreground text-sm">{inboxWaitsWhy}</p>
-        )}
-      </div>
-    )
+  const page = Math.min(Math.max(card, 0), SLIDES.length - 1)
+  const slide = SLIDES[page]
   // The deck grows to the foot of the screen (the route fills, C2050), so a
-  // swipe anywhere on it turns the card; what is taller scrolls as a page.
+  // swipe anywhere on it turns the slide; what is taller scrolls as a page.
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 pb-6">
-      <WayBack key={outcomeId} initialOutcomeId={outcomeId} />
+      {step === undefined || !hasAudience("apk") ? (
+        <BackLink />
+      ) : (
+        <Trail concern={concernOf(step)} step={step} />
+      )}
       {kept !== null && (
         <Notice
           tone={kept === "kept" ? "neutral" : "warning"}
@@ -452,34 +299,51 @@ export const BriefScreen = ({
           {kept === "kept" ? W.kept : W.notKept}
         </Notice>
       )}
-      {pages.length === 0 ? (
-        <>
-          {title}
-          {view.ask !== null && said === null && (
-            <p className="text-sm">{askSays(view.ask.event, view.ask.on)}</p>
-          )}
-          <p className="text-muted-foreground text-sm">{W.noBrief}</p>
-          <BoardNotice board={view.board} />
-          {view.ask !== null && (
-            <Decide
-              outcomeId={outcomeId}
-              said={said}
-              saying={saying}
-              onSaying={setSaying}
-              onKept={setKept}
-            />
-          )}
-        </>
+      {names === null ? (
+        <p className="text-muted-foreground text-sm">{W.noAsk}</p>
       ) : (
         <PagedDeck
           page={page}
-          pageCount={pages.length}
+          pageCount={SLIDES.length}
           onPage={onCard}
-          label={W.cards}
-          lead={title}
+          label={ASK_WORDS.slides}
+          lead={
+            <>
+              <div className="flex flex-col gap-1">
+                <h1 className="text-xl font-bold tracking-tight">
+                  {W.title(names.company, names.role)}
+                </h1>
+                {view.unmatched && (
+                  <p className="text-muted-foreground text-sm">
+                    {inboxWaitsWhy}
+                  </p>
+                )}
+              </div>
+              <SlideTabs at={page} onPick={onCard} />
+            </>
+          }
           className="flex flex-1 flex-col"
         >
-          {pages[page]}
+          {slide === "ask" && (
+            <AskSlide view={view} said={said} others={others} today={today} />
+          )}
+          {slide === "applied" && <AppliedSlide applied={view.applied} />}
+          {slide === "company" && (
+            <CompanySlide brief={view.brief} applied={view.applied} />
+          )}
+          {slide === "action" && (
+            <ActionSlide view={view}>
+              {(view.brief !== null || view.ask !== null) && (
+                <Decide
+                  outcomeId={outcomeId}
+                  said={said}
+                  saying={saying}
+                  onSaying={setSaying}
+                  onKept={setKept}
+                />
+              )}
+            </ActionSlide>
+          )}
         </PagedDeck>
       )}
     </div>

@@ -91,8 +91,6 @@ export const BRIEF_WORDS = {
     reply:
       "It opens your mail app with the reply written and addressed. Check it, send it, then say here what you did.",
   } satisfies Record<StepAct["via"], string>,
-  noAct:
-    "Nothing to open from here: answer them by email, then say here what you did.",
   /** The deck's own suggestion, on its last card. */
   suggests: {
     go: "It suggests going through.",
@@ -151,7 +149,8 @@ export const BRIEF_WORDS = {
   /** Said over the screen once an answer is kept. */
   kept: "Kept. It’s in your record.",
   notKept: "That wasn’t kept on this phone. Try again.",
-  noBrief: "No brief for this one.",
+  /** On an address no ask of mine has. */
+  noAsk: "Nothing here waits on you.",
   /** Today's list of steps I scheduled and haven't done. */
   comingUp: "Coming up",
   /** A step on Coming up: its kind when a brief says, and its day. */

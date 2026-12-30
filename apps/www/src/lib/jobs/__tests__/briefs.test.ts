@@ -7,6 +7,8 @@ import type { JobEvent, JobsState } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
 import { EventSchema } from "@/lib/jobs/stored"
 
+import { digest } from "./fixture"
+
 const FP = "acme|data analyst|remote"
 const AT = "2026-12-09T10:00:00.000Z"
 
@@ -510,5 +512,91 @@ describe("one kind of step", () => {
     }
     expect(stepKindOf(state, "s1")).toBe("assessment")
     expect(stepKindOf(state, "s2")).toBeNull()
+  })
+})
+
+describe("the application an ask answers", () => {
+  const D1 = digest("2026-12-02")
+  const D2 = digest("2026-12-21")
+  const { fingerprint } = D1.picks[0]
+  const again = {
+    ...D2.picks[0],
+    fingerprint,
+    wants: "Something else by then",
+  }
+  const from = (
+    day: string,
+    pickId: string,
+    result: "submitted" | "gave-up" | null
+  ): ReadonlyArray<JobEvent> => {
+    const ref = { day, pickId, fingerprint, at: `${day}T20:00:00Z` }
+    return [
+      { ...ref, id: `t-${day}`, type: "taken" },
+      ...(result === null
+        ? []
+        : [
+            {
+              ...ref,
+              id: `d-${day}`,
+              type: "debrief" as const,
+              minutes: null,
+              friction: null,
+              chips: [],
+              what: "",
+              voice: [],
+              result,
+            },
+          ]),
+    ]
+  }
+  const appliedOnce = (...log: ReadonlyArray<JobEvent>): unknown =>
+    briefView(
+      {
+        ...EMPTY,
+        digests: [{ ...D2, picks: [again, ...D2.picks.slice(1)] }, D1],
+        log: [...log, outcome("s1", "screen", fingerprint)],
+      },
+      "s1"
+    ).applied
+  const mailed: JobEvent = {
+    id: "mail-a",
+    at: "2026-12-03T10:00:00Z",
+    type: "applied",
+    fingerprint,
+    company: "Acme",
+    title: "Data Analyst",
+    location: "Remote",
+    board: "indeed",
+    on: "2026-12-03",
+    note: "",
+    source: "mail",
+  }
+  const { location, compensation } = D1.picks[0].posting
+  const first = { location, pay: compensation, saved: [D1.picks[0].wants] }
+
+  it("is the one sent by the day they asked, not one sent since", () => {
+    expect(
+      appliedOnce(
+        ...from("2026-12-02", D1.picks[0].id, "submitted"),
+        ...from("2026-12-21", again.id, "submitted")
+      )
+    ).toEqual({ ...first, on: "2026-12-02", board: null })
+  })
+
+  it("is none for a pick never sent, and takes its day and board from the board's email", () => {
+    expect(
+      appliedOnce(...from("2026-12-02", D1.picks[0].id, "gave-up"))
+    ).toBeNull()
+    expect(appliedOnce(...from("2026-12-02", D1.picks[0].id, null))).toBeNull()
+    expect(
+      appliedOnce(...from("2026-12-02", D1.picks[0].id, null), mailed)
+    ).toEqual({ ...first, on: "2026-12-03", board: "indeed" })
+    expect(appliedOnce(mailed)).toEqual({
+      on: "2026-12-03",
+      board: "indeed",
+      location: "Remote",
+      pay: null,
+      saved: [],
+    })
   })
 })
