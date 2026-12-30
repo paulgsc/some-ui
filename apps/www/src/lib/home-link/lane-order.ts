@@ -9,8 +9,8 @@
  * Home going silent at a lane, or busy at it, must not hold the others back,
  * whatever it carries: each time it went ahead and missed so, the others go
  * first until home has answered them once, then twice, four times and so on
- * (`MOST_OWED` at most), and then it is asked again at once. Home answering it
- * ends that. Until then, each time it would start, the one that waits and went
+ * (`MOST_OWED` at most), and then it goes ahead again. Home answering it ends
+ * that. Until then, each time it would start, the one that waits and went
  * longest ago starts in its place, whichever hears the link first, so lanes
  * home never answers don't keep the turn between them.
  *
@@ -42,13 +42,14 @@
  * - _Claim:_ a lane turned away for another lane's run waits on at most one
  *   of that run's requests where it is more urgent (`urgency`: what a screen
  *   is empty without before the owner's records, and those before notes of how
- *   the app was used, but for a turn of those once they are due, HERD8), or two where home was busy or silent at everything and has
- *   just answered again; the run then steps aside before its next request, and goes on once
- *   the link frees, sending nothing home answered again.
+ *   the app was used, but for a turn of those once they are due, HERD8), or two
+ *   where home was busy or silent at everything and has just answered again;
+ *   the run then steps aside before its next request, and goes on once the
+ *   link frees, sending nothing home answered again.
  * - _Family:_ what each lane carries × which was asked first × how long the
  *   backlog is × where its run was × whether home takes it, refuses it, or was
- *   silent or busy, to all or at that lane alone, before or after it came to
- *   wait × how many lanes wait × by
+ *   silent or busy, to all, at that lane alone or at several, before or after
+ *   it came to wait × how many lanes wait × by
  *   a moment or a pull.
  * - _Proof:_ `__tests__/recordings-first.test.ts`, "CBU1", over the real link,
  *   500 real app events among them, and beside a lane with recordings (RGF1),
@@ -220,36 +221,41 @@ export function createLaneOrder(ports: {
     if (ports.mayAsk()) kept?.want()
   }
 
+  /** Whether `each` goes ahead of `place`, for carrying more pressing things. */
+  const outranks = (each: Place, place: Place): boolean =>
+    isAhead(each) && rankOf(each) > rankOf(place)
+
   /**
    * As `place`'s run is about to start, asks one that goes in its place, if
-   * any waits: where home missed `place` as it went ahead, one that went
-   * longer ago, so none home never answers takes every turn; else one with
-   * more pressing things, or as pressing and turned away since its last turn,
-   * which one is due first of (HERD8). That one does the same as it starts, so
-   * the one that went longest ago, or carries the most pressing, is the one
-   * that goes.
+   * any waits: one that outranks it; else one as pressing that is next
+   * (HERD8), or, where home missed `place` as it went ahead, one that went
+   * longer ago, so none home never answers takes every turn. That one does the
+   * same as it starts. The first comes first for all, since a run steps aside
+   * for it (`isOutranked`): one asked past it would step aside unsent, and the
+   * two would trade the link for ever.
    */
   const askBefore = (place: Place): void => {
     if (!ports.open()) return
-    const before = othersOf(place, isWaiting).find((each) =>
-      isAhead(place)
-        ? isAhead(each) &&
-          (rankOf(each) > rankOf(place) || isNextOf(each, place))
-        : each.went < place.went
-    )
+    const waiting = othersOf(place, isWaiting)
+    const before =
+      waiting.find((each) => outranks(each, place)) ??
+      waiting.find((each) =>
+        isAhead(place)
+          ? isAhead(each) && isNextOf(each, place)
+          : each.went < place.went
+      )
     if (before !== undefined) ask(before)
   }
 
-  /** Whether `each`, turned away and as pressing as `place`, goes before it: one due, else the one that went longer ago. */
+  /** Whether `each`, as pressing as `place`, goes before it: one due, else the one that went longer ago. */
   const isNextOf = (each: Place, place: Place): boolean => {
     if (rankOf(each) !== rankOf(place)) return false
-    if (!isTurnedAway(each.kept?.getSnapshot().last ?? null)) return false
     return isDue(each) === isDue(place) ? each.went < place.went : isDue(each)
   }
 
   /** A turn of `place`'s went by for those that wait, which are these. */
   const letBy = (place: Place): ReadonlyArray<Place> => {
-    const waiting = othersOf(place, isTurnedAway)
+    const waiting = othersOf(place, isWaiting)
     for (const each of waiting) each.letBy += 1
     return waiting
   }
@@ -270,17 +276,13 @@ export function createLaneOrder(ports: {
 
   /** Whether one turned away waits with more pressing things than `place`'s. */
   const isOutranked = (place: Place): boolean =>
-    othersOf(place, isTurnedAway).some(
-      (each) => isAhead(each) && rankOf(each) > rankOf(place)
-    )
+    othersOf(place, isTurnedAway).some((each) => outranks(each, place))
 
-  /** Home answered `place`: one that has waited for enough others is asked again. */
+  /** Home answered `place`: each behind the others has waited for one more. */
   const answeredAnother = (place: Place): void => {
-    for (const each of places.values()) {
-      if (each === place || isAhead(each)) continue
-      each.standing = stepStanding(each.standing, "answeredAnother")
-      if (isAhead(each)) ask(each)
-    }
+    for (const each of places.values())
+      if (each !== place)
+        each.standing = stepStanding(each.standing, "answeredAnother")
   }
 
   /**

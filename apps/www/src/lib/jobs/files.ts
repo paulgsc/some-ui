@@ -231,13 +231,15 @@ export function decisionsFile(
   const withdrawals = fresh.flatMap((e) =>
     e.type === "outcome-withdrawn" ? [{ id: e.id, outcome: e.outcomeId }] : []
   )
-  // Every answer to a next step, as given: the mail pass reads them so it
-  // writes no deck for one I already answered (JOBMAIL-STEP), and the newest
-  // stands.
+  // Every answer to a next step: the mail pass reads them so it writes no deck
+  // for one I already answered (JOBMAIL-STEP), and the newest stands. Never my
+  // words, my reason or how ready I felt: no run reads them, and the file
+  // leaves home (C3087).
   const nextSteps = fresh.flatMap((e) => {
     if (e.type !== "answered") return []
-    const { type: _type, note, ...answer } = e
-    return [{ ...answer, ...(note?.trim() ? { note } : {}) }]
+    const { id, at, outcomeId, answer } = e
+    const on = e.answer === "scheduled" ? e.on : undefined
+    return [{ id, at, outcomeId, answer, ...(on === undefined ? {} : { on }) }]
   })
   if (
     picks.length +
