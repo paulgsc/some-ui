@@ -6,7 +6,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Build;
-import android.os.SystemClock;
 import android.util.Log;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -32,8 +31,8 @@ import org.json.JSONException;
  * - turnAlarm({ on }): turns it on or off (AlarmSignal.turn); on reads it
  *   at once.
  * - look: reads every signal that is on now (the alarm: AlarmSignal.look;
- *   phone use, while usage access is on: UsageSignal.look), resolves with
- *   what is held, and sends that home (ClockOutbox.sendHeld).
+ *   phone use, while usage access is on: UsageSignal.look), and resolves with
+ *   what is held, for the page to keep and send.
  * - held / drained({ ids }): the records the phone made, for the page to
  *   keep, and letting go of those it kept.
  * - "changed": fired while the app runs and the alarm is on, when the next
@@ -48,12 +47,9 @@ public class DeviceSignalsPlugin extends Plugin {
     /** The tag `adb logcat -s SomeUI` reads, as www's reportFailure writes. */
     private static final String LOG_TAG = "SomeUI";
 
-    /** A look's send waits at most this long for home. */
-    private static final long SEND_BUDGET_MS = 12_000L;
-
     private BroadcastReceiver alarmChanged;
 
-    /** Whether the app's page is in front: DeviceSignalsReceiver's send then is not one with the app closed. */
+    /** Whether the app's page is in front: nothing native is sent then (ClockOutbox.sendHeld). */
     private static volatile boolean inFront = false;
 
     static boolean inFront() {
@@ -121,13 +117,13 @@ public class DeviceSignalsPlugin extends Plugin {
         }
         Context context = getContext().getApplicationContext();
         AlarmSignal.turn(context, on);
-        if (on) lookThenSend(call);
+        if (on) lookThenHold(call);
         else call.resolve(held(context));
     }
 
     @PluginMethod
     public void look(PluginCall call) {
-        lookThenSend(call);
+        lookThenHold(call);
     }
 
     @PluginMethod
@@ -153,17 +149,12 @@ public class DeviceSignalsPlugin extends Plugin {
         call.resolve();
     }
 
-    /** Reads every signal, resolves with what is held, then sends it home off the call. */
-    private void lookThenSend(PluginCall call) {
+    /** Reads every signal off the call and resolves with what is held, which the page keeps and sends. */
+    private void lookThenHold(PluginCall call) {
         Context context = getContext().getApplicationContext();
         new Thread(() -> {
             lookEach(context);
             call.resolve(held(context));
-            try {
-                ClockOutbox.sendHeld(context, false, SystemClock.uptimeMillis() + SEND_BUDGET_MS);
-            } catch (RuntimeException failed) {
-                // Ignored: what is held is the page's to keep and send, as without a pairing.
-            }
         }, "signals-look").start();
     }
 

@@ -23,7 +23,7 @@ import { settleRun } from "./settle"
 const TRIES = 10
 const WAIT_MS = 1_000
 
-const wait = (ms: number): Promise<void> =>
+const pause = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms))
 
 /** What a read of home says when it has no answer to read. */
@@ -102,7 +102,8 @@ export async function answered<T, A>(
  */
 export async function askWhileBusy<A extends { readonly kind: "answered" }>(
   ask: () => Promise<A | NotAnswered>,
-  wanted: () => boolean = () => true
+  wanted: () => boolean = () => true,
+  wait: (ms: number) => Promise<void> = pause
 ): Promise<A | NotAnswered> {
   for (let tried = 0; tried < TRIES && wanted(); tried += 1) {
     const asked = await ask()

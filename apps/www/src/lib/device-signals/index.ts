@@ -2,7 +2,7 @@
  * What the phone itself says about the owner's day, read on the phone with
  * no network (Clock epic #3703, C2254): today, the next alarm its clock will
  * ring, while the owner has turned it on for this phone. The phone makes
- * each record itself, holds it for the page and sends it home, also with the
+ * each record itself, holds it for the page and sends it home with the
  * app closed; the page keeps what it holds (`lib/clock/signals-phone`). The
  * app's `DeviceSignals` plugin answers; every call goes through
  * `callForeign` (F1). A build without the plugin answers `unavailable`.
@@ -77,7 +77,7 @@ export const turnAlarm = (
 ): Promise<ForeignOutcome<ReadonlyArray<unknown>>> =>
   ask(async (m) => (await m.turnAlarm(on)).records)
 
-/** Reads every signal now (each only while on) and resolves what the phone holds; it then sends that home itself. */
+/** Reads every signal now (each only while on) and resolves what the phone holds, for the page to keep and send. */
 export const lookSignals = (): Promise<
   ForeignOutcome<ReadonlyArray<unknown>>
 > => ask(async (m) => (await m.look()).records)

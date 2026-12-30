@@ -884,13 +884,13 @@ describe("the home link", () => {
       base: "https://other.example/api/v1",
       host: "other.example",
     }
-    let late: (answer: HomeAnswer) => void = () => undefined
+    const late: Array<(answer: HomeAnswer) => void> = []
     const home = setup({
       record: JSON.stringify({ base: HOME.base, token: "t", id: "p1" }),
       answer: (call) => {
         if (call.url === `${HOME.base}/auth/session`) {
           return new Promise<HomeAnswer>((resolve) => {
-            late = resolve
+            late.push(resolve)
           })
         }
         return {
@@ -901,9 +901,11 @@ describe("the home link", () => {
     })
     await home.link.load()
     const checked = home.link.check()
+    // Gone before the Unpair: one still waiting its turn then never goes.
+    await vi.waitFor(() => expect(late).toHaveLength(1))
     await drive(home, home.link.unpair())
     await drive(home, home.link.pair(OTHER, "K7QF2M9X"))
-    late({ status: 429, body: "", retryAfter: "600" })
+    late[0]?.({ status: 429, body: "", retryAfter: "600" })
     await checked
     expect(home.link.getSnapshot()).toMatchObject({
       link: { kind: "paired", base: OTHER.base },

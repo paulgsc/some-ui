@@ -114,6 +114,7 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
   newerHeld: [words.newerHeld(DAY)],
   openFromDrive: [words.openFromDrive],
   PULL_CHECKS: [words.PULL_CHECKS],
+  PULL_CHECKS_REST: [words.PULL_CHECKS_REST],
   FILE_NAMES: Object.values(words.FILE_NAMES),
   doneToday: [1, 4].map(words.doneToday),
   pickedForYou: [words.pickedForYou],
