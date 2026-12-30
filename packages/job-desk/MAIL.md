@@ -356,7 +356,8 @@ summary or any PR, but for a ready reply's address, subject and body
    board confirmed is in the record. `409`, anything else or no answer:
    trash nothing. A trash that fails is neither retried nor counted here:
    step 7 finishes it on a later day. A confirmation step 3 wrote as a
-   reply that waits is never trashed.
+   reply that waits is never trashed here: only step 9 may, once I let it
+   pass.
 
 4. **Find replies.** For each application on step 2's list, search the
    inbox for mail since its day that names its company, by the same
@@ -613,7 +614,7 @@ summary or any PR, but for a ready reply's address, subject and body
    `BOARD_NOTICE_NOTES` doesn't list (written with the usual note, which
    step 7 can't tell from a person's reply), stays in the inbox: I must read it
    to act on it (C2433), and the message is there when I go to answer it. A reply that
-   waits is never trashed.
+   waits is never trashed here: only step 9 may, once I let it pass.
 
 7. **Finish.** A rejection, a viewed or a board's message notice whose outcome is
    kept, or a confirmation whose application is kept, but whose message an
@@ -774,12 +775,15 @@ summary or any PR, but for a ready reply's address, subject and body
       lowlights"), then `fit-for`, `fit-against`, and `suggestion`: `go` or `no-go` on going
       through, with the reasons that decide it, a suggestion, not a ruling.
       Each card past the first is one to three points of at most 25 words,
-      plain and first-person where it speaks of me. When the message asks
-      for more than the deck's step (as step 9 reads one I let pass), the
+      plain and first-person where it speaks of me. When the message
+      surely asks for more than the deck's step, as step 9 tells it, the
       suggestion's first point is, word for word,
       `{"text":"Their email asks for something else too. Read it in Gmail: saying no here answers only this.","cites":[{"source":"s<n>"}]}`,
       with `{"id":"s<n>","url":"https://mail.google.com/","title":"their email"}`
-      the last of `sources` (JM2). `outcome` is the
+      the last of `sources` (so at most 11 others): the one point that cites
+      no page you read. Never write it on a doubt, nor for news of another
+      job, which asks nothing: it would send me to a rejection (C1896)
+      (JM2). `outcome` is the
       entry's; `written` is now, UTC.
    5. **Check** it, and fix every finding until it prints `[]`; one that
       can't be made to pass isn't put:
@@ -818,17 +822,25 @@ summary or any PR, but for a ready reply's address, subject and body
    makes the pass sure of it, so this is the one reply that asks something
    it trashes. Ask Gmail for that one message's labels by the id its name
    carries: if it is in Trash, gone, out of the inbox or starred, there is
-   nothing to do. Otherwise read that one message, never its thread's
-   others, and trash it only when all it asks of me is the one thing its
-   file was kept for, and its deck's step when `<scratch>/brief/` holds it.
-   One email keeps one file, so what else it asks was never put before me,
-   and my no wasn't to that (JM2, #4598). It asks for more when it wants
-   another step of me for the same job, or anything about another job; a
-   greeting, a signature, or several ways or times to do the one thing are
-   not more. When it asks for more, or there is any doubt, leave it in the
-   inbox, exactly as it was: the next day looks again, which is meant. A
-   board's message notice asks one thing, so it is trashed by its labels
-   alone. Nothing is put, and nothing here is counted. A changed mind after the
+   nothing to do. A board's message notice (its note a line of
+   `BOARD_NOTICE_NOTES`) asks one thing, so in the inbox it is trashed by
+   its labels alone. When its deck in `<scratch>/brief/` carries step 8's
+   line that the email asks for something else, leave it in the inbox
+   without reading it: that is settled, and no later reading undoes it.
+   Otherwise read that one message, never its thread's others, and trash it
+   only when all it asks of me is the one thing its file was kept for (its
+   deck's step, when it has a deck). One email keeps one file, so what else
+   it asks was never put before me, and my no wasn't to that (JM2, #4598).
+
+   It asks for **more** when its own words ask another step or a question
+   of me for the same job, or anything of me about another job. Several ways
+   or times to do the one thing, a greeting, a signature, a survey or an
+   unsubscribe link in the footer, and an earlier message quoted below are
+   not more, unless its own words point me to them. News of another job (a
+   rejection, say) asks nothing of me, but it was never recorded: leave that
+   email too, and say nothing of it anywhere (C1896). When it asks for
+   more, or there is any doubt, leave it in the inbox, exactly as it was:
+   the next day looks again. Nothing is put, and nothing here is counted. A changed mind after the
    trash is undone from Gmail's Trash, which keeps a message 30 days; the
    pass never takes anything out of Trash.
 
@@ -1032,11 +1044,13 @@ record, not the pass's.
 
 - _Claim:_ MAIL.md's step 9 trashes a reply I let pass only once it has read
   that one message then and found it asks nothing of me beyond what its file
-  was kept for, any doubt leaving it in the inbox, except a board's message
-  notice; and step 8 has a deck whose message asks for more say so in the
-  suggestion's first point.
+  was kept for and tells nothing of another job, any doubt, or a deck that
+  says it asks for more, leaving it in the inbox, except a board's message
+  notice; and step 8 has a deck whose message surely asks for more say so in
+  the suggestion's first point, and never for news of another job.
 - _Family:_ what else the message asks (another step for the same job,
-  another job's request, a question among the instructions, nothing) × the
+  another job's request, a question among the instructions, news of another
+  job, an old request quoted, a footer's survey, nothing) × the
   file it was kept as (an outcome matched to an application, or a reply that
   waits) × whether it has a deck, and one from before this said so.
 - _Proof:_ the four parts of this declaration: a session reads and does it, so
@@ -1048,8 +1062,10 @@ record, not the pass's.
 - _Falsified by_ a hunk of this file that has step 9 trash a reply I let pass
   without reading it, but for a board's notice, or on a doubt; that has it
   read less than the whole of that one message; that drops, rewords or
-  moves the line step 8 writes, or the condition it is written on; or that
-  removes, renames or moves this file.
+  moves the line step 8 writes, or the condition it is written on; that
+  removes, renames or moves this file; or that narrows what counts as asking
+  for more, widens what doesn't, or widens which messages are trashed by
+  their labels alone.
 - _Scope:_ `packages/job-desk/MAIL.md`, steps 8 and 9.
 - _Why not enforced:_ what an email asks is known only to the session reading
   it, and one email keeps one file, which has no place for a second request;
