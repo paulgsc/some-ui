@@ -310,7 +310,9 @@ export function phoneRustWeekPorts(
     | "homeAudio"
     | "askReadings"
     | "askReplies"
-  >
+  > &
+    // Never left out: a page that says so and tells no one leaves it counted (WL1).
+    Required<Pick<RustWeekPorts, "onLate">>
 ): RustWeekPorts | null {
   const { weeks: held } = phoneWeeks().held()
   const week = currentWeek(held, Date.now())

@@ -427,9 +427,9 @@
           "kind": "OA6",
           "property": "outcome",
           "claim": "The owner's job mail is checked, and home says when it hasn't been for two days.",
-          "requirement": "Once home has expected the mail check for two days, it tells the owner when, for two days, none has finished, a message has gone unread, or every check has left something it could not trash, while home's server runs, and again on Mondays while it lasts. A check that was partial, stopped, switched off or never ended doesn't count as finished; nor does a record home couldn't read.",
+          "requirement": "Once home has expected the mail check for two days, it tells the owner when, for two days, none has finished, a message has gone unread, or every check has left something it could not trash, while home's server runs. It tells as the trouble reaches two days, unless it told of one in the past week, then each Monday while it lasts. So a new problem within a week of the last telling waits for the Monday or for that week to be up, whichever is first, and isn't told if it is mended by then. A check that was partial, stopped, switched off or never ended doesn't count as finished; nor does a record home couldn't read.",
           "verdict": "unproven",
-          "conclusion": "Home can now tell you, on Slack, but not every time this promises. Once the new check of every message is on, and home has expected it for two days, it tells you when no check has done all it should for two days, when a message no check has got to is over two days old, or when every try at the trash for two days left something. It tells you as it starts, unless it told you in the past week, then each Monday while it lasts. So a new problem within a week of the last one waits for the Monday, and isn't told if it is mended by then: that keeps all of home's alerts few enough. Home knows only the day a message came, so that one can take up to three days. After a week or more off, home waits its two days again, and a home never up two hours together tells you nothing. A starred message left out of the trash is your choice, so it isn't told.",
+          "conclusion": "Home can now tell you, on Slack, but it hasn't had a real check to judge yet. Once the new check of every message is on, and home has expected it for two days, it tells you when no check has done all it should for two days, when a message no check has got to is over two days old, or when every try at the trash for two days left something. It tells you as it starts, unless it told you in the past week, then each Monday while it lasts. So a new problem within a week of the last telling waits for the Monday or for that week to be up, whichever is first, and isn't told if it is mended by then: you said that is enough, and it keeps all of home's alerts few. Home knows only the day a message came, so an unread one can take up to three days to tell, a day more than this promises. After a week or more off, home waits its two days again, and a home never up two hours together tells you nothing. A starred message left out of the trash is your choice, so it isn't told.",
           "evidence": [
             {
               "class": "measured",
@@ -457,7 +457,14 @@
             "by": "alert",
             "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-12-30",
+              "change": "Home tells of unchecked job mail as the trouble reaches two days unless it told of one in the past week, then each Monday while it lasts, where it promised to tell of each. A new problem within a week of the last telling waits for the Monday or for that week to be up, whichever is first, and isn't told if it is mended by then.",
+              "why": "All of home's alerts have to stay few, so this one speaks about once a week at most outside its Mondays. Asked in some-ui#4633, which states this exception, whether it is enough to hear of unchecked job mail as it starts, then on Mondays, with yes recommended, the owner answered \"go with your reccs\", one answer to three questions put together.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/4633#issuecomment-8233281109"
+            }
+          ]
         }
       ]
     },
@@ -3203,8 +3210,8 @@
           "claim": "A second copy of home's database is on the computer's other disk, no more than about an hour behind, tried by a real restore each day, and I'm told on Slack when it stops. An older copy that holds a recording, a written record or a study session the database has lost is kept until I remove it.",
           "requirement": "Each hour home runs, everything the backup (BK2) holds is on a disk that isn't the database's, never opening the database. Each day's snapshot is restored whole and checked by SQLite before it counts. A day's copy goes after 71 hours, as the backup's own do (C2862), never one of the last two daily snapshots proven by a restore, and only if the newest proven copy holds every row it does of the account's records that are only ever added to (recordings, reflections, notes, conversations, answers) and every study session, or the receipt that one was deleted; otherwise, or when it can't be restored in three tries to see that, it is set aside until the owner removes it. A row counts as held if it is there: what it says isn't compared, so a study session may be an older version of itself. A copy from before home left receipts for deleted sessions (server#1717) may list none of its sessions, or not all, so one lost from it can go unnoticed. When a release changes what the copy lists, each copy still kept is listed anew as it last was, so a row lost from it before then, even earlier the same day, can go unnoticed unless an older copy kept still has it. What else is rewritten in place, such as drafts and the shelf, and what is under no account, such as the game feed, isn't compared. So a database replaced by an empty, older or smaller one takes none of what is compared with it, except where the copy can't see it. Then it can be lost from every copy once the older ones go: an older database file put in by hand with the newer one's -wal file left beside it loses what came after the current copy was last checked, up to about a day while snapshots are daily; a storage folder put back as it was within about half a minute of the last hourly copy, or minutes while Litestream was writing the whole database, loses what came in that half minute, or those minutes; a row deleted by hand that came after the current copy was last checked can be lost; so can one that came and was gone again, with no receipt, between two hourly copies, or while the copy had stopped. A revision or a conversation's event whose number was given out again after it was lost isn't missed; nor is a study session deleted, made anew under its id and then lost, nor what a deleted recording left behind, such as its note. Putting an older backup back by home's README avoids the first two, since it sets the copies aside first. Slack hears within 3 hours and 10 minutes of the last good hour, or 2 hours and 10 minutes of home starting, whichever is later, Prometheus's and Grafana's checks included; within 3 hours and 10 minutes when nothing says there is a copy; when none was restored for 50 hours; and of each copy set aside, by name. An hour can count as good over a file damaged inside with its size unchanged, in the backup when it was copied or in the current copy since. That can go unseen until the copy is next restored, which is once a newer one is proven: up to about a day later while snapshots are daily, and for as long as none is. Until then nothing from that file on can be restored from it, nor anything of that day if the file is the snapshot, and it is lost if the data disk dies, or the database is replaced or loses it, meanwhile. In a day's copy already closed and listed, or set aside, only restoring it shows damage to a file, a changed size too, and what only that copy held is lost with it. An hour that fails leaves the last restored copy as it was.",
           "bound": { "value": 11400, "unit": "seconds", "tighter": "lower" },
-          "verdict": "broken",
-          "conclusion": "Built, tested and on home (server#1709, server#1716, server#1733, server#1727). Every row of the account's records that are only ever added to is compared (recordings, reflections, notes, conversations, answers), and so is every study session: one that is gone counts as lost unless home has the receipt that it was deleted. Two limits came with the change that added sessions. A session lost from a copy made before it can go unnoticed; and since it changed what the copy lists, each copy still kept, but for those set aside, is listed anew, so a row lost from one before then can go unnoticed too, unless an older copy still has it. What made this broken, that a lost study session held no copy back, is built. Home's copy was last read before that change got there, so nothing recorded here shows it working on home yet; it stays broken until that is read, and I have been asked whether to call it kept. Damage inside a file, its size unchanged, can go unseen for about a day, or for as long as no newer copy is proven, and a few ways of losing a row aren't seen: the requirement lists them. Drafts and the shelf, which are rewritten in place, aren't compared, nor what is under no account, such as the game feed; and a row is only seen to be there, not what it says. As read on 2026-12-25, home had two days' copies proven by a restore and none set aside. It is no cover for theft or fire, which take both disks, nor for a deletion, which reaches the newest copy within about an hour, while the older days' copies go after 71 hours, except after an account's deletion: those from before it are set aside, its rows with them, until I remove them; renders and other files kept outside the database are not in it. A recording a phone has let go may be on the data disk alone for about an hour.",
+          "verdict": "holds",
+          "conclusion": "Built, tested and on home (server#1709, server#1716, server#1733, server#1727). Every row of the account's records that are only ever added to is compared (recordings, reflections, notes, conversations, answers), and so is every study session: one that is gone counts as lost unless home has the receipt that it was deleted. Two limits came with the change that added sessions. A session lost from a copy made before it can go unnoticed; and since it changed what the copy lists, each copy still kept, but for those set aside, is listed anew, so a row lost from one before then can go unnoticed too, unless an older copy still has it. What had kept this promise broken, that a lost study session held no copy back, is built, and on home since 2026-12-25. As read there on 2026-12-29, three days' copies were proven by a restore, all taken since that change, and none was set aside; nothing it compares in the 28th's copy was lost by the 29th's. That is one reading of a few hours' log. As of then no lost row had had to be caught on home, only in tests, and nothing has been read since. Asked on 2026-12-30 whether to call this promise kept with its limits written beside it, I said yes (C2719). Damage inside a file, its size unchanged, can go unseen for about a day, or for as long as no newer copy is proven, and a few ways of losing a row aren't seen: the requirement lists them. Drafts and the shelf, which are rewritten in place, aren't compared, nor what is under no account, such as the game feed; and a row is only seen to be there, not what it says. It is no cover for theft or fire, which take both disks, nor for a deletion, which reaches the newest copy within about an hour, while the older days' copies go after 71 hours, except after an account's deletion: those from before it are set aside, its rows with them, until I remove them; renders and other files kept outside the database are not in it. A recording a phone has let go may be on the data disk alone for about an hour.",
           "evidence": [
             {
               "class": "structural",
@@ -3233,6 +3240,11 @@
             },
             {
               "class": "structural",
+              "says": "The job sees the storage folder read-only and copies only Litestream's finished files, so it never opens the database. The hourly pace, the 71 hours and the last two are constants in copy.sh. Its tests set their own time and number of copies to keep, and run one hour at a time, so the pace itself is only read from the code.",
+              "ref": "server:infra/compose/database-copy.yml"
+            },
+            {
+              "class": "structural",
               "says": "DatabaseCopyStale fires at 3 hours, held 5 minutes, or when no copy was restored for 50 hours, and is quiet for the first 2 hours after home starts; DatabaseCopyMissing after 3 hours with no number at all; DatabaseCopyAside for each copy set aside. promtool tests each.",
               "ref": "server:infra/prometheus/rules/home.yml"
             },
@@ -3243,12 +3255,17 @@
             },
             {
               "class": "measured",
-              "says": "Read from home on 2026-12-25 at 02:57 UTC, before server#1727 got there: the copy ran the version of server#1733, two days' folders were proven, and none was set aside.",
-              "ref": "server#1664"
+              "says": "Read from home on 2026-12-28 at 01:52 UTC: the folders of 26, 27 and 28 December were proven, each with the list that takes in study sessions (server#1727), and none was set aside. The 26th's was held against the 27th's and lacked nothing. The log read went back to 02:49 UTC on the 27th.",
+              "ref": "some-ui#4193"
+            },
+            {
+              "class": "measured",
+              "says": "Read from home on 2026-12-29 at 03:05 UTC, on release 421, which carries server#1727: the folders of 27, 28 and 29 December were proven, the last restored whole and checked at 01:28 UTC that day, and none was set aside. The 28th's was restored once more after it closed and held against the 29th's: nothing it compares was lost. The last hourly copy was at 02:45. The log read went back to 22:09 UTC the evening before.",
+              "ref": "server#1752"
             },
             {
               "class": "unknown",
-              "says": "No pass on home since server#1727, and no restore from a copy by hand, is recorded here.",
+              "says": "The first passes on home after server#1727, any since 2026-12-29, and a restore from a copy by hand are not recorded here.",
               "ref": "server#1664"
             }
           ],
@@ -3260,9 +3277,25 @@
             "server:infra/prometheus/rules/home-copy.test.yml#no copy at all is told after 3 hours, and only as that (BK3)",
             "server:infra/prometheus/rules/home-copy.test.yml#a copy that keeps up while none was proven for two days is told (BK3)",
             "server:infra/prometheus/rules/home-copy.test.yml#each copy set aside is told by name until it is let go (BK3)",
-            "server:apps/servers/file_host/src/lifecycle.rs#the_second_copy_compares_every_append_only_table_of_the_accounts"
+            "server:infra/prometheus/rules/home-copy.test.yml#no boot time to read hides nothing (BK3)",
+            "server:apps/servers/file_host/src/lifecycle.rs#the_second_copy_compares_every_append_only_table_of_the_accounts",
+            "server:infra/database-copy/copy.test/days.sh#The first hour: the whole database, proven at once.",
+            "server:infra/database-copy/copy.test/days.sh#A new day: a folder of its own. The older one stays its 71 hours, and goes",
+            "server:infra/database-copy/copy.test/days.sh#The last two proven stay, however old they are",
+            "server:infra/database-copy/copy.test/faults.sh#What was written in the hours after it was proven is in the copy too.",
+            "server:infra/database-copy/copy.test/faults.sh#On the database's own drive it is no second copy.",
+            "server:infra/database-copy/copy.test/damaged.sh#The backup is damaged: told, and what came before stays what is restored.",
+            "server:infra/database-copy/copy.test/divides.sh#What does not plainly go on divides the day (call C2943).",
+            "server:infra/database-copy/copy.test/looked-at.sh#Audio that went with no receipt, its note left: the copy that has it stays.",
+            "server:infra/database-copy/copy.test/looked-at.sh#An older one that no longer restores says nothing of what it held, so it",
+            "server:infra/database-copy/copy.test/replaced.sh#The same, but all that it lacks is a line of text.",
+            "server:infra/database-copy/copy.test/began-again.sh#Home began again with an empty database, and Litestream went on from where it",
+            "server:infra/database-copy/copy.test/lists.sh#A session gone with no receipt was lost, not deleted.",
+            "server:infra/database-copy/copy.test/lists.sh#Another version proved it, which home was put back to: its lists have other",
+            "server:apps/servers/file_host/src/lifecycle.rs#a_session_has_one_production_delete_which_leaves_its_receipt",
+            "server:crates/db/session/src/repository.rs#every_delete_leaves_a_receipt_and_only_for_what_went",
+            "server:crates/db/session/src/repository.rs#a_session_whose_receipt_cannot_be_written_stays"
           ],
-          "tracked": "server#1664",
           "watch": {
             "by": "alert",
             "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
@@ -5621,6 +5654,11 @@
               "class": "structural",
               "says": "What each phone last said home refused is counted once for each phone and kind, by whether the phone is in use; a phone signed out or expired counts for nothing.",
               "ref": "server:crates/db/auth/src/repository.rs#what_home_refused_is_counted_for_each_phone_and_kind"
+            },
+            {
+              "class": "structural",
+              "says": "A Rust or interview week's send that didn't reach home by its deadline, which the requirement leaves out, is in the phone's count all the same since some-ui#4655, until the person was told of it there (WL1).",
+              "ref": "some-ui:apps/www/src/lib/home-link/__tests__/week-late.test.tsx"
             },
             {
               "class": "unknown",
