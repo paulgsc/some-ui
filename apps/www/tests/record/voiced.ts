@@ -38,6 +38,7 @@ import {
 import type {
   CastLayout,
   ChapterMark,
+  CutGenre,
   CutList,
   Overflowing,
   Ports,
@@ -374,7 +375,7 @@ export async function renderCut(
     /** The episode's file, when it isn't a preview. */
     readonly episode: string
     /** The episode's facts, which its thumbnail's genre and title come from. */
-    readonly thumbnail: ThumbnailFacts
+    readonly thumbnail: ThumbnailFacts<CutGenre>
     readonly marks: () => ReadonlyArray<ChapterMark>
     readonly policy: RenderPolicy
     readonly browser: Browser

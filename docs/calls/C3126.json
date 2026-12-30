@@ -1,0 +1,24 @@
+{
+  "id": "C3126",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/some-styles/src/brand/genres.ts",
+    "some-ui:packages/video-render/src/thumbnail.ts",
+    "some-ui:apps/www/tests/record/thumbnail-facts.ts"
+  ],
+  "chose": "A short essay filmed on the real thing is a genre of its own, `something-cool`, labelled \"Something cool\", in pewter, drawn as a page whose link points at a line of code. Its title and who speaks are read from one file, `film.json`. Where both voices are AI and no character is in the video, the strip says \"AI voices\", \"one is a copy of mine\", and draws no character.",
+  "options": [
+    "the cards essay's label, paint and drawing; rejected: its fan of checked cards says a quiz, and this is a film of a page beside code",
+    "\"Synthetic voice, voiced by a tin bird\" on its strip; rejected: no bird is in the video, and it leaves out that one voice copies the owner's",
+    "Mochi on the strip, as for the owner's own voice; rejected: the owner recorded nothing in it",
+    "a genre of its own and a strip that says what the voices are (chosen)"
+  ],
+  "gray": "C1026 is the owner's: every episode's band has the tin birds and SYNTHETIC VOICE, and only the owner moves it. It was made when every synthetic voice was the tin bird's. This film has two AI voices and no bird, so that band would be untrue on it. This entry moves C1026 for such a film alone; every other thumbnail keeps its band. The label, the colour and the drawing are choices the owner would see too. The title is the essay's own, as a cards essay's is (C1035).",
+  "undo": "Remove the `something-cool` genre and the `ai-and-copy` voices, which the compiler then follows to each place that names them.",
+  "refs": [
+    "#4614",
+    "#3030"
+  ],
+  "moves": "C1026"
+}

@@ -6,13 +6,14 @@
  * touches YouTube.
  *
  * Its varying fields are the episode's title and who speaks in it
- * (`ThumbnailVoices`, read from the cut list by `voicesOf`); the genre picks
+ * (`ThumbnailVoices`, read from the cut list by `voicesOf`, or, for an essay
+ * filmed with no cut list, given with its title); the genre picks
  * the paint and the shape (`@some-ui/styles/brand/genres`), one family for
  * every feed. The upper area is the genre's shape behind the title; the
  * footer is a band in the genre's hue across the full width, a hard edge
  * the eye finds, which says plainly who speaks: a tin bird for the
  * synthetic voice (home's Kokoro), the mochi where the owner's own voice is
- * in it.
+ * in it, and no character in a film that has none (`ai-and-copy`).
  *
  * The title is fitted, never drawn badly (`chooseTitleSize`): the largest
  * size at which it stays inside its box, and refused when it fits only at a
@@ -66,14 +67,28 @@ export const TITLE_FIT = {
 
 /**
  * Who speaks in an episode, as its thumbnail says it: home's synthetic
- * voice, the owner's own, both, or neither.
+ * voice, the owner's own, both, neither, or two AI voices, one a copy of the
+ * owner's, in a video with no character (C3126).
  */
-export type ThumbnailVoices = "synthetic" | "owner" | "both" | "silent"
+export const THUMBNAIL_VOICES = [
+  "synthetic",
+  "owner",
+  "both",
+  "silent",
+  "ai-and-copy",
+] as const
+export type ThumbnailVoices = (typeof THUMBNAIL_VOICES)[number]
+
+/** Who may speak in a filmed essay: it has no character, so none is drawn. */
+export const FILM_VOICES = [
+  "silent",
+  "ai-and-copy",
+] as const satisfies ReadonlyArray<ThumbnailVoices>
 
 /**
  * The facts of an episode its title is made from, per genre: the same facts
  * its cut list, description and chapters already read, never a title typed
- * for it. A genre with no entry here fails the build (`FactsByGenre[G]`).
+ * for its thumbnail alone. A genre with no entry here fails the build (`FactsByGenre[G]`).
  */
 type FactsByGenre = {
   /** The call's week, by its first and last day, and which part of how many. */
@@ -99,7 +114,18 @@ type FactsByGenre = {
     readonly week: string
     readonly firstTicket: string | null
   }
+  /**
+   * An essay filmed on the real thing: its own title, and who speaks, since
+   * it has no cut list to read that from.
+   */
+  readonly "something-cool": {
+    readonly title: string
+    readonly voices: (typeof FILM_VOICES)[number]
+  }
 }
+
+/** The genres whose video is rendered from a cut list. */
+export type CutGenre = Exclude<Genre, "something-cool">
 
 /** One episode's facts, its genre named. */
 export type ThumbnailFacts<G extends Genre = Genre> = {
@@ -153,6 +179,7 @@ const TITLES: {
   report: ({ week }) => `The week of ${dayName(isoWeekMonday(week))}`,
   "rust-essay": ({ week, firstTicket }) =>
     `Week ${String(weekNumber(week))}${firstTicket === null ? "" : `: ${firstTicket}`}`,
+  "something-cool": ({ title }) => title,
 }
 
 /** `facts`' title, by its genre's rule. */
@@ -176,12 +203,21 @@ export type ThumbnailInput = {
  * takes, so a title given another way would pass the same fit.
  */
 export const thumbnailInput = (
-  facts: ThumbnailFacts,
+  facts: ThumbnailFacts<CutGenre>,
   cut: CutList
 ): ThumbnailInput => ({
   genre: facts.genre,
   title: thumbnailTitle(facts),
   voices: voicesOf(cut),
+})
+
+/** What a filmed essay's thumbnail is drawn from: all of it in its facts. */
+export const filmedThumbnailInput = (
+  facts: ThumbnailFacts<"something-cool">
+): ThumbnailInput => ({
+  genre: facts.genre,
+  title: thumbnailTitle(facts),
+  voices: facts.voices,
 })
 
 /**
@@ -293,6 +329,7 @@ const GENRE_NAMES: Readonly<Record<Genre, string>> = {
   "playoff-delta": "Playoff Delta",
   report: "Engagement report",
   "rust-essay": "Rust Rounds",
+  "something-cool": "Something cool",
 }
 
 /** What the band says for each case: its main line, and the line under it. */
@@ -303,6 +340,7 @@ const BAND_WORDS: Readonly<
   both: { main: "Synthetic voice", under: "voiced by a tin bird" },
   owner: { main: "My own voice", under: "no synthetic voice" },
   silent: { main: "No voice", under: "words on screen" },
+  "ai-and-copy": { main: "AI voices", under: "one is a copy of mine" },
 }
 
 /** The tin bird: the synthetic voice wherever the brand draws one. */

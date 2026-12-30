@@ -14,7 +14,9 @@
  *   cards essay the folder's name, its key;
  * - `report`: `report.json`;
  * - `playoff-delta`: the folder's name, the episode's key on home
- *   (`<season>-<TEAM>-<NN>`).
+ *   (`<season>-<TEAM>-<NN>`);
+ * - `something-cool`: `film.json`, its title and who speaks (`FilmSchema`).
+ *   It is filmed in a session, not on home, so its folder is the session's.
  *
  * A folder is read under the name home's worker gives it once the episode is
  * in place (paulgsc/server `infra/render/render-calls.sh`), which is its key,
@@ -38,7 +40,9 @@ import type {
   InterviewEssay,
   Parsed,
 } from "@some-ui/video-render"
+import { FILM_VOICES } from "@some-ui/video-render/thumbnail"
 import type { ThumbnailFacts } from "@some-ui/video-render/thumbnail"
+import { z } from "zod"
 
 /** The call's week, and which part of how many. */
 export const callFacts = (
@@ -115,6 +119,12 @@ export function playoffDeltaKeyOf(
   const [, season = "", week = ""] = named
   return { season, week: Number(week) }
 }
+
+/** What a filmed essay's folder says of it: the one place its title is kept. */
+const FilmSchema = z.strictObject({
+  title: z.string().trim().min(1),
+  voices: z.enum(FILM_VOICES),
+})
 
 /** `root`'s `name` as JSON, or why it can't be read. */
 export async function keptJson(
@@ -202,4 +212,16 @@ export const FACTS_FROM_FOLDER: {
         : { ok: true, value: playoffDeltaFacts(named.season, named.week) }
     )
   },
+  "something-cool": async (root) =>
+    thenOf(await keptJson(root, "film.json"), (raw) => {
+      const film = FilmSchema.safeParse(raw)
+      return film.success
+        ? { ok: true, value: { genre: "something-cool", ...film.data } }
+        : {
+            ok: false,
+            problems: [
+              `film.json in ${root} isn't a film's: ${z.prettifyError(film.error)}`,
+            ],
+          }
+    }),
 }

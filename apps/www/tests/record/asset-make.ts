@@ -30,7 +30,10 @@ import { parseCutList } from "@some-ui/video-render"
 import type { Parsed } from "@some-ui/video-render"
 import { ASSET_FILE } from "@some-ui/video-render/assets"
 import type { AloneAsset } from "@some-ui/video-render/assets"
-import { thumbnailInput } from "@some-ui/video-render/thumbnail"
+import {
+  filmedThumbnailInput,
+  thumbnailInput,
+} from "@some-ui/video-render/thumbnail"
 
 import { drawThumbnail } from "./thumbnail"
 import { FACTS_FROM_FOLDER, keptJson } from "./thumbnail-facts"
@@ -86,6 +89,8 @@ const DRAW: {
   thumbnail: async (browser, feed, root) => {
     const facts = await FACTS_FROM_FOLDER[feed](root)
     if (!facts.ok) return facts
+    if (facts.value.genre === "something-cool")
+      return drawThumbnail(browser, filmedThumbnailInput(facts.value))
     const raw = await keptJson(root, "cut-list.json")
     if (!raw.ok) return raw
     const cut = parseCutList(raw.value)

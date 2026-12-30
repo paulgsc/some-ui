@@ -139,6 +139,7 @@ export const GENRE_COVERS = {
   "playoff-delta": "tackling-dummy",
   report: null,
   "rust-essay": null,
+  "something-cool": null,
 } as const satisfies Readonly<Record<Genre, Cover | null>>
 
 /** The cover a beat in `genre` hides behind, if it has one. */

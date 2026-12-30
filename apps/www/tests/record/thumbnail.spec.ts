@@ -10,19 +10,10 @@
 import { createHash } from "node:crypto"
 import { expect, test } from "@playwright/test"
 import { GENRES } from "@some-ui/styles/brand/genres"
-import type {
-  ThumbnailInput,
-  ThumbnailVoices,
-} from "@some-ui/video-render/thumbnail"
+import { THUMBNAIL_VOICES } from "@some-ui/video-render/thumbnail"
+import type { ThumbnailInput } from "@some-ui/video-render/thumbnail"
 
 import { drawThumbnail } from "./thumbnail"
-
-const VOICES: ReadonlyArray<ThumbnailVoices> = [
-  "synthetic",
-  "both",
-  "owner",
-  "silent",
-]
 
 const sha = (bytes: Buffer): string =>
   createHash("sha256").update(bytes).digest("hex")
@@ -37,7 +28,7 @@ const INPUTS: ReadonlyArray<ThumbnailInput> = GENRES.flatMap((genre, i) => [
   {
     genre,
     title: "NixOS: how this machine upgrades itself",
-    voices: VOICES[i % VOICES.length] ?? "synthetic",
+    voices: THUMBNAIL_VOICES[i % THUMBNAIL_VOICES.length] ?? "synthetic",
   },
   {
     genre,

@@ -11,6 +11,7 @@ import { cutList, shot } from "@video-render/testing"
 import {
   BAND_PX,
   chooseTitleSize,
+  filmedThumbnailInput,
   LEAST_READABLE_PX,
   THUMBNAIL,
   thumbnailInput,
@@ -74,6 +75,10 @@ describe("thumbnailTitle", () => {
       "Week 46: Parse the batch without a copy per field",
     ],
     [{ genre: "rust-essay", week: "2026-w46", firstTicket: null }, "Week 46"],
+    [
+      { genre: "something-cool", title: "A page", voices: "ai-and-copy" },
+      "A page",
+    ],
   ])("makes %j's title", (facts, title) => {
     expect(thumbnailTitle(facts)).toBe(title)
   })
@@ -219,11 +224,24 @@ describe("thumbnailPage", () => {
     ["both", true, true],
     ["owner", false, true],
     ["silent", false, false],
+    ["ai-and-copy", false, false],
   ])("for %s, draws the bird %s and the mochi %s", (voices, bird, mochi) => {
     const page = thumbnailPage({ ...input, voices }, FONTS)
     expect(page.includes("tin-owlet-")).toBe(bird)
     expect(page.includes("mochi-")).toBe(mochi)
     expect(page).toContain(`data-voices="${voices}"`)
+  })
+
+  it("says both voices are AI and one a copy, for a film that says so", () => {
+    const film = filmedThumbnailInput({
+      genre: "something-cool",
+      title: "A page",
+      voices: "ai-and-copy",
+    })
+    const page = thumbnailPage(film, FONTS)
+    expect(page).toContain("AI voices")
+    expect(page).toContain("one is a copy of mine")
+    expect(page).not.toContain("tin bird")
   })
 
   it("escapes the title", () => {

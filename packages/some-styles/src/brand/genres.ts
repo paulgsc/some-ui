@@ -1,6 +1,8 @@
 /**
- * The genres: each feed home makes videos of, its paint and its shape
- * (EPISODES1's prototype, #3030), as data in the cast's form (`./cast`), so
+ * The genres: each kind of video made here, its paint and its shape
+ * (EPISODES1's prototype, #3030), as data in the cast's form (`./cast`). Each
+ * is one of home's feeds but `something-cool`, a short essay filmed on the
+ * real thing and made in a session (C3126), which home has no feed of. So
  * Studio's genre row (`apps/www/src/components/studio/genre-thumbs.tsx`)
  * draws it with React and an episode's thumbnail (`@some-ui/video-render`'s
  * `thumbnail`, C1026) draws the same tree as text: one drawing wherever it
@@ -23,6 +25,7 @@ export const GENRES = [
   "playoff-delta",
   "report",
   "rust-essay",
+  "something-cool",
 ] as const
 
 export type Genre = (typeof GENRES)[number]
@@ -30,7 +33,7 @@ export type Genre = (typeof GENRES)[number]
 /** A genre's hue, and the ground it sits on. */
 type Paint = { readonly hue: string; readonly ground: string }
 
-/** Each genre's hue on its ground: honey, sand, lavender, lime, coral and rose. */
+/** Each genre's hue on its ground: honey, sand, lavender, lime, coral, rose and pewter. */
 export const GENRE_PAINT = {
   call: { hue: "#e8a93c", ground: "#2e2416" },
   "cards-essay": { hue: "#e3d2ab", ground: "#29241a" },
@@ -38,6 +41,7 @@ export const GENRE_PAINT = {
   "playoff-delta": { hue: "#c9d46a", ground: "#252914" },
   report: { hue: "#ef8a6b", ground: "#2e1a14" },
   "rust-essay": { hue: "#e58fb6", ground: "#2d1724" },
+  "something-cool": { hue: "#b9c3cc", ground: "#1b2025" },
 } as const satisfies Record<Genre, Paint>
 
 /** The box every genre's shape is drawn in. */
@@ -226,6 +230,43 @@ const rust = ({ hue, dim, ground }: Colours): Array<CastNode> => [
   ),
 ]
 
+/** The code's lines: how far in each starts, and how long it is. */
+const CODE_LINES = [
+  { y: 50, inset: 0, w: 46 },
+  { y: 64, inset: 10, w: 58 },
+  { y: 105, inset: 20, w: 40 },
+  { y: 119, inset: 10, w: 30 },
+  { y: 133, inset: 0, w: 22 },
+] as const
+
+/** A page beside the code: its link points at the one line it opens. */
+const cool = ({ hue, dim, ground }: Colours): Array<CastNode> => [
+  ...[
+    { x: 40, width: 96 },
+    { x: 184, width: 106 },
+  ].map(({ x, width }) =>
+    rect(x, 34, width, 116, 8, ground, { stroke: hue, "stroke-width": 3 })
+  ),
+  rect(53, 50, 44, 7, 3.5, hue),
+  rect(53, 66, 68, 5, 2.5, dim),
+  // The link, underlined.
+  rect(53, 83, 46, 7, 3.5, hue),
+  rect(53, 94, 46, 2, 1, hue),
+  rect(53, 108, 68, 5, 2.5, dim),
+  rect(53, 121, 58, 5, 2.5, dim),
+  el("path", {
+    d: "M108 87h64M163 78l9 9-9 9",
+    ...round,
+    stroke: hue,
+    "stroke-width": 4,
+  }),
+  ...CODE_LINES.map(({ y, inset, w }) => rect(196 + inset, y, w, 5, 2.5, dim)),
+  // The line it opens, the cursor at its start.
+  rect(191, 78, 92, 18, 3, hue),
+  rect(196, 81, 6, 12, 1, ground),
+  rect(208, 84.5, 60, 5, 2.5, ground),
+]
+
 type Colours = {
   readonly hue: string
   readonly dim: string
@@ -239,6 +280,7 @@ const SHAPES: Readonly<Record<Genre, (c: Colours) => Array<CastNode>>> = {
   "playoff-delta": delta,
   report,
   "rust-essay": rust,
+  "something-cool": cool,
 }
 
 /**

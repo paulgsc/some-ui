@@ -12,7 +12,9 @@
  * read only, where its recorder left `cut-list.json` and its facts' file
  * (`./thumbnail-facts`); `--out` is the folder home's worker hands it, the
  * only place it writes (`./asset-make`), and home puts the file beside the
- * video. A thumbnail is drawn as its recorder draws it (C1026), the same
+ * video. A film made in a session (`--feed something-cool`, a genre home has
+ * no feed of) is run by the session on its own folder, which holds
+ * `film.json` and no cut list. A thumbnail is drawn as its recorder draws it (C1026), the same
  * bytes for the same folder. Exit 0 means `<out>/thumbnail.png` was written;
  * exit 1, with why on stderr, means none was. A refusal the same folder
  * will always give (a facts or cut-list file missing or unreadable, a title

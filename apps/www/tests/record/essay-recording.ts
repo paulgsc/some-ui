@@ -31,6 +31,7 @@ import {
 } from "@some-ui/video-render"
 import type {
   ChapterMark,
+  CutGenre,
   CutList,
   Essay,
   EssayScene,
@@ -93,7 +94,7 @@ type Said = {
 type EssayKind<E extends { readonly week: { readonly id: string } }> = {
   readonly name: string
   /** The facts its thumbnail's genre and title come from (C1026). */
-  readonly thumbnail: (essay: E) => ThumbnailFacts
+  readonly thumbnail: (essay: E) => ThumbnailFacts<CutGenre>
   /** The stage's read of an essay of this kind, by its week (`call/feed.ts`). */
   readonly read: RegExp
   /** The stage's `kind`, when it isn't the default. */

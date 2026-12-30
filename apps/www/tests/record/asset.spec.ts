@@ -99,6 +99,26 @@ test("makes the same bytes from the same folder", async () => {
   )
 })
 
+test("makes a filmed essay's thumbnail from its film.json alone, and refuses one it can't read", async () => {
+  const film = await workDir("film")
+  const out = await workDir("film-out")
+  const made = async (raw: unknown): Promise<string> => {
+    await writeFile(join(film, "film.json"), JSON.stringify(raw))
+    return (await makeAsset(browser, "thumbnail", "something-cool", film, out))
+      .kind
+  }
+  expect(await made({ title: "A page" })).toBe("refused")
+  expect(await made({ title: " ", voices: "ai-and-copy" })).toBe("refused")
+  // A voice drawn as a character the film doesn't have.
+  expect(await made({ title: "A page", voices: "synthetic" })).toBe("refused")
+  const facts = { title: "A page", voices: "ai-and-copy" }
+  expect(await made(facts)).toBe("made")
+  expect(await FACTS_FROM_FOLDER["something-cool"](film)).toEqual({
+    ok: true,
+    value: { genre: "something-cool", ...facts },
+  })
+})
+
 test("never overwrites a thumbnail already in the work folder", async () => {
   const out = await workDir("kept")
   await writeFile(madePath(out, "thumbnail"), "the owner's")
