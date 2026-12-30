@@ -37,6 +37,7 @@ import { fakeClock } from "@/test-support/fake-clock"
 import type { HomeAnswer, HomeExchanged } from "@some-ui/core-utils"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import type * as HomeSyncModule from "@/lib/device-backend/home-sync"
 import type { HomeRequest } from "@/lib/device-backend/native-http"
 import type { HomeLink } from "@/lib/home-link/contract"
 import type { KeptState } from "@/lib/home-link/kept-model"
@@ -78,6 +79,8 @@ let lanes: Pick<
   typeof LanesModule,
   "askLane" | "laneRun" | "watchLane" | "useHomePull"
 >
+/** What that launch's link throws for a run stopped. */
+let stopped: Pick<typeof HomeSyncModule, "SyncStoppedError">
 /** Puts the app in front, or behind another. */
 let isFront = true
 function show(front: boolean): void {
@@ -144,6 +147,7 @@ const settle = (): Promise<void> =>
 async function openedApp(): Promise<Home> {
   vi.resetModules()
   lanes = await import("@/lib/home-link/lanes")
+  stopped = await import("@/lib/device-backend/home-sync")
   const { createHomeLink } = await import("@/lib/home-link/runtime")
   const { onHidden } = await import("@/lib/home-link/visibility")
   const { noAnswer } = await import("@/test-support/no-answer")
@@ -225,8 +229,11 @@ function backlog(
   count: number,
   isRecordings: boolean | "its first" = false,
   carries?: Lane["carries"],
-  reads = false
+  reads = false,
+  /** How its run ends before it asks home anything, if it does. */
+  atOnce: "synced" | "refused" | "fault" | "stopped" | null = null
 ): Backlog {
+  const { SyncStoppedError } = stopped
   let made_ = 0
   let runs = 0
   const waiting: Array<string> = []
@@ -243,6 +250,10 @@ function backlog(
     exchange: async (send): Promise<HomeExchanged> => {
       runs += 1
       if (hasSpun()) await new Promise<never>(() => undefined)
+      if (atOnce === "synced") return { kind: "synced" }
+      if (atOnce === "refused") return { kind: "failed", why: "refused" }
+      if (atOnce === "fault") throw new Error("a fault on this phone")
+      if (atOnce === "stopped") throw new SyncStoppedError()
       if (reads) await send("GET", `/${id}/look`)
       for (const item of [...waiting]) {
         const answer = await send("PUT", `/${item}`)
@@ -873,6 +884,43 @@ describe("CBU1: what a screen waits for doesn't wait on a backlog", () => {
       expect(new Set(home.sent).size).toBe(46)
       expect(home.sent).toHaveLength(46)
     })
+
+  for (const ends of ["synced", "refused", "fault", "stopped"] as const)
+    for (const sent of [0, 1, 20])
+      it(`goes on where the one it stepped aside for ends ${ends}, asking nothing, ${String(sent)} sent`, async () => {
+        const home = await pairedHome()
+        const usage = backlog("app-events", 40, false, "usage")
+        await until(() => home.sent.length >= sent)
+        const content = backlog("quickfire", 1, false, "content", false, ends)
+        content.tap()
+        await until(() => usage.left() === 0)
+        expect(home.sent).toHaveLength(40)
+        // Asked a few times at most, never turn about with the other.
+        expect(content.runs()).toBeLessThan(5)
+        expect(usage.runs()).toBeLessThan(5)
+      })
+
+  it("sends nothing and settles when the phone is unpaired as a lane steps aside, and goes on once paired again", async () => {
+    const home = await pairedHome()
+    const usage = backlog("app-events", 40, false, "usage")
+    const content = backlog("quickfire", 0, false, "content")
+    await until(() => home.sent.length >= 5)
+    content.add(2)
+    const gone = theLink().unpair()
+    await pass(60_000)
+    await gone
+    const from = home.sent.length
+    await pass(600_000)
+    expect(home.sent).toHaveLength(from)
+    expect([usage, content].some((lane) => lane.run().running)).toBe(false)
+    const paired = theLink().pair(
+      { base: BASE, host: "home.example" },
+      "K7QF2M9X"
+    )
+    await pass(10_000)
+    await paired
+    await until(() => usage.left() + content.left() === 0)
+  })
 
   it("finishes every lane on a phone opened a minute at a time", async () => {
     const home = await pairedHome()

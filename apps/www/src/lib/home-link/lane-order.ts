@@ -25,7 +25,8 @@
  *   backlog is × where its run was, one that went ahead for a recording
  *   (RGF1) past its last included × whether home takes it, refuses it, or was
  *   silent or busy, to all, at that lane alone or at several, before or after
- *   it came to wait × how many lanes wait × by a moment or a pull.
+ *   it came to wait × how the one it steps aside for ends × how many lanes wait
+ *   × by a moment or a pull.
  * - _Proof:_ `__tests__/recordings-first.test.ts`, "CBU1", over the real link,
  *   500 real app events among them, and beside a lane with recordings (RGF1),
  *   which goes ahead of all three; `components/__tests__/device-home-glyph.test.tsx`
