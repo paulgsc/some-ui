@@ -712,8 +712,8 @@ describe("a pull (PULL3)", () => {
     expect(await pull()).toEqual([PULL_HOME.what])
     // One run each, and each step of it asked once, however the one before it
     // failed (STEP1): Quickfire's cards (CBU1); Practice's sessions, then home's paces and
-    // tally of read aloud (KPT1); the Jobs record, its runs and its
-    // briefs, then the interview weeks; Rust Rounds' rounds, then its weeks.
+    // tally of read aloud (KPT1); the Jobs record (what
+    // its screens bring is read beside it, HERD9); Rust Rounds' rounds, then its weeks.
     const asked = home.sent
       .slice(before)
       .map(({ url }) => new URL(url).pathname.replace("/api/v1", ""))
@@ -724,9 +724,6 @@ describe("a pull (PULL3)", () => {
       "/korean/pace",
       "/korean/tally",
       "/jobs",
-      "/jobs/runs",
-      "/jobs/briefs",
-      "/interview-weeks",
       "/rust-rounds",
       "/rust-weeks",
     ])
