@@ -13,15 +13,13 @@ import type {
 } from "@some-ui/job-desk"
 
 /**
- * A kind of step: its name, what they ask, and how a card that waits says
- * it, one kind and never two (the owner, 2026-12-10: "we can't have
+ * A kind of step: its name and what they ask,
+ * one kind and never two (the owner, 2026-12-10: "we can't have
  * Schrodinger's cat here").
  */
 type StepWords = {
   readonly name: string
   readonly asks: string
-  /** After the company's name, on a reply that waits: "Acme asked for a phone screen". */
-  readonly asked: string
 }
 
 /** The template for each kind of next step: the deck's first card. */
@@ -29,36 +27,32 @@ const STEP: Readonly<Record<NextStepKind, StepWords>> = {
   "phone-screen": {
     name: "A phone screen",
     asks: "They’d like a first call with you.",
-    asked: "asked for a phone screen",
   },
   assessment: {
     name: "An assessment",
     asks: "They’d like you to take a test or a take-home.",
-    asked: "asked you to take an assessment",
   },
   interview: {
     name: "An interview",
     asks: "They’d like to set up an interview.",
-    asked: "asked for an interview",
   },
   form: {
     name: "Something to send",
     asks: "They’re asking for a form, answers, documents or your availability.",
-    asked: "asked you to send something",
   },
   offer: {
     name: "An offer",
     asks: "They’ve offered you the job.",
-    asked: "made you an offer",
   },
   reply: {
     name: "A reply",
     asks: "Someone wrote back and is waiting on your answer.",
-    asked: "wrote back and waits on your answer",
   },
 }
 
 export const BRIEF_WORDS = {
+  /** A company no email or posting gave a name for. */
+  noName: "A company not named",
   /** On a job or reply, the way into its deck. */
   read: "Read the brief",
   /** On an ask no brief has come for, the way to say what I did or let it pass. */

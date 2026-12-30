@@ -1,0 +1,23 @@
+{
+  "id": "C3088",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/jobs/concerns.ts",
+    "some-ui:apps/www/src/components/jobs/concerns.tsx",
+    "some-ui:apps/www/src/components/jobs/today.tsx"
+  ],
+  "chose": "Jobs › Today sorts what waits on the owner into the approved design's five concerns, each ask in exactly one next step and each next step in one concern. Every ask that waits is listed, wherever its job stands: one of a pick passed, not said to be sent, or no longer on this phone too, under the name its email or posting gave. A phone that hasn't read all of home's record says a request may be missing, and calls nothing empty. An ask whose job isn't known, or a screen no deck has explained yet, is Needs clarification. Where a step's name could claim more than is known (an older brief gives a day and not whether it is set), it says less: \"Agree on a time\". An ask about a known job that a job board won't show the words of stays with recruiter requests, as something to read there. Each row counts requests, not jobs, so two asks of one job are two. A clock marks a day the employer gave, and the filled one counts those due by tomorrow or already past. An unanswered ask past its day stays until the mail pass settles it, since the phone alone can't tell it was missed. Tapping a row skips any level with one choice, and the ask's own screen still names the levels passed by. Answering is on the ask's screen, no longer on Today.",
+  "options": [
+    "By concern, then next step, then job, from the exact facts where the deck has them (chosen)",
+    "The list of waiting jobs, each card with all its asks, as before",
+    "By concern from the mail's outcome alone: a screen would then be called an interview or a test by guess"
+  ],
+  "gray": "The owner approved the design with sample data. How real asks with missing facts sort, what counts as due soon, and what happens to one past its day decide what Today says needs them.",
+  "undo": "Record a call that moves this one; the grouping is a view, so nothing kept changes.",
+  "refs": [
+    "#4548",
+    "#4552",
+    "#3789"
+  ]
+}

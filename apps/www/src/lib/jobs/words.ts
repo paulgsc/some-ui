@@ -10,14 +10,8 @@ import {
   counted,
   formatDay,
   formatMonth,
-  listed,
 } from "@some-ui/core-utils"
-import type {
-  Board,
-  NextStepKind,
-  Track,
-  WaitingOutcome,
-} from "@some-ui/job-desk"
+import type { Board, NextStepKind, Track } from "@some-ui/job-desk"
 import { LAPSE_DAYS } from "@some-ui/job-desk"
 
 import { BRIEF_WORDS } from "./brief-words"
@@ -368,29 +362,9 @@ export const boardNoticeBadge = (board: Board): string => boardLabels[board]
 export const boardNoticeSays = (board: Board): string =>
   `A message on ${boardLabels[board]}. Open it there: what it says isn’t known here.`
 
-/** Why a reply that waits names only a company: it matched no job here. */
+/** On a reply that matched no job here: why it names only a company. */
 export const inboxWaitsWhy =
   "It named no job I could match. The email is still in your inbox."
-
-/**
- * One reply that waits: "Acme asked for an interview, Dec 7". Its step's one
- * kind when a deck says it; before then, what the reply was read as, which
- * names no kind it can't tell (JOBMAIL-ACT).
- */
-export const inboxWaitSays = (
-  company: string,
-  event: WaitingOutcome,
-  on: string,
-  kind: NextStepKind | null
-): string =>
-  `${company} ${kind === null ? inboxWaitAsks[event] : BRIEF_WORDS.step[kind].asked}, ${formatDay(on)}`
-
-const inboxWaitAsks: Readonly<Record<WaitingOutcome, string>> = {
-  reply: "wrote back",
-  screen: "asked for a next step",
-  interview: "asked for an interview",
-  offer: "made an offer",
-}
 
 /**
  * That this phone lacks some of the record home holds (`home.recordLacks`),
@@ -411,30 +385,8 @@ export const didMyPart = "I’ve done my part"
 export const didMyPartAsk = (company: string): string =>
   `Done your part for ${company}?`
 
-export const didMyPartWhy = "It leaves Waits on you. It stays in the record."
-
-/** Today's first section while any application waits on me (JOBMAIL-FIRST). */
-export const waitsOnYouHeading = "Waits on you"
-
-/** "1 job", "2 replies", "1 job and 1 reply": what waits, named truly. */
-function waitingOnes(jobs: number, replies: number): string {
-  return listed([
-    ...(jobs > 0 ? [counted(jobs, "job")] : []),
-    ...(replies > 0 ? [counted(replies, "reply", "replies")] : []),
-  ])
-}
-
-const waits = (n: number): string => (n === 1 ? "waits" : "wait")
-
-export const waitsOnYouFirst = (jobs: number, replies: number): string =>
-  `${waitingOnes(jobs, replies)} ${waits(jobs + replies)} on you. Answer ${jobs + replies === 1 ? "it" : "them"} before picking new jobs.`
-
-/** Said over Today when something waits on me that wasn't when it opened (C1961). */
-export const waitsOnYouNow = (jobs: number, replies: number): string =>
-  `${waitingOnes(jobs, replies)} now ${waits(jobs + replies)} on you.`
-
-export const showWaiting = (n: number): string =>
-  n === 1 ? "Show it" : "Show them"
+export const didMyPartWhy =
+  "It leaves what waits on you. It stays in the record."
 
 /** Opens, or closes, today's picks behind what waits on me. */
 export const onToNewPicks = (open: boolean): string =>

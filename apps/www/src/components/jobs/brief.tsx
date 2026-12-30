@@ -45,10 +45,12 @@ import { hasAudience } from "@/lib/build-profile"
 import { phoneJobs } from "@/lib/jobs"
 import { BRIEF_WORDS as W } from "@/lib/jobs/brief-words"
 import { briefView } from "@/lib/jobs/briefs"
+import { asksOf, concernOf } from "@/lib/jobs/concerns"
 import type { Answer } from "@/lib/jobs/model"
-import { askSays } from "@/lib/jobs/words"
+import { askSays, inboxWaitsWhy } from "@/lib/jobs/words"
 
 import { BoardNotice } from "./board-notice"
+import { Trail } from "./concerns"
 import { useJobs } from "./parts"
 
 type Point = ContentCard["points"][number]
@@ -88,6 +90,26 @@ const Card = ({
     {children}
   </article>
 )
+
+/**
+ * The levels of Today this ask is under, each a way back to it, as it stood
+ * when I opened it: answering it moves nothing here (HS1).
+ */
+const WayBack = ({
+  initialOutcomeId,
+}: {
+  initialOutcomeId: string
+}): JSX.Element | null => {
+  const { state } = useJobs()
+  const [step] = useState(
+    () => asksOf(state).find((a) => a.id === initialOutcomeId)?.step
+  )
+  return step === undefined || !hasAudience("apk") ? (
+    <BackLink />
+  ) : (
+    <Trail concern={concernOf(step)} step={step} />
+  )
+}
 
 /** Back to the wing: the phone's alone, as the deck is (`apk`). */
 const BackLink = (): JSX.Element | null =>
@@ -406,17 +428,22 @@ export const BriefScreen = ({
           onKept: setKept,
         })
   const page = Math.min(Math.max(card, 0), Math.max(pages.length - 1, 0))
-  const names = view.brief ?? view.names
+  const names = view.names
   const heading = names === null ? null : W.title(names.company, names.role)
   const title =
     heading === null ? null : (
-      <h1 className="text-xl font-bold tracking-tight">{heading}</h1>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-xl font-bold tracking-tight">{heading}</h1>
+        {view.unmatched && (
+          <p className="text-muted-foreground text-sm">{inboxWaitsWhy}</p>
+        )}
+      </div>
     )
   // The deck grows to the foot of the screen (the route fills, C2050), so a
   // swipe anywhere on it turns the card; what is taller scrolls as a page.
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 pb-6">
-      <BackLink />
+      <WayBack key={outcomeId} initialOutcomeId={outcomeId} />
       {kept !== null && (
         <Notice
           tone={kept === "kept" ? "neutral" : "warning"}
