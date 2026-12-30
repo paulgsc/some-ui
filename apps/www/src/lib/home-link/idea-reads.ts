@@ -10,7 +10,7 @@
  * `lib/idea-home`'s, its one caller.
  */
 import type { HomeAnswer } from "@some-ui/core-utils"
-import { assertNever } from "@some-ui/core-utils"
+import { assertNever, encodeText } from "@some-ui/core-utils"
 
 import { homeLink } from "./index"
 import { asked } from "./while-busy"
@@ -52,7 +52,7 @@ function ideasPath(ask: IdeasAsk): string {
       return `/ideas/${encodeURIComponent(ask.id)}/set-aside`
     }
     case "entry": {
-      return `/idea-lists/${ask.list}/${encodeURIComponent(ask.name)}`
+      return `/idea-lists/${ask.list}/${encodeText(ask.name)}`
     }
     default: {
       return assertNever(ask)
