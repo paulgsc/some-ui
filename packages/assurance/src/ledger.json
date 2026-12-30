@@ -5604,6 +5604,91 @@
           "amendments": []
         }
       ]
+    },
+    {
+      "id": "mail-check",
+      "name": "The mail check accounts for the inbox",
+      "why": "A routine at Anthropic reads the owner's inbox for the jobs they applied to and puts what it finds in the mailbox, so they need not watch Gmail. What it misses, or trashes in error, they would not see.",
+      "paths": [
+        "some-ui:packages/job-desk/MAIL.md",
+        "some-ui:packages/job-desk/src"
+      ],
+      "modules": [],
+      "objectives": [
+        {
+          "id": "MC1",
+          "kind": "OA2",
+          "property": "outcome",
+          "claim": "Every new message in the inbox, as Gmail's connector lists it, is settled or known to be still unread.",
+          "requirement": "From a start day on, each message the connector lists in the inbox gets a class or stands as unread in the check's own record, and no check passes over one an earlier check left. Spam, and mail the connector holds back without saying so, are outside it: nothing the check can ask returns them.",
+          "verdict": "broken",
+          "conclusion": "Today's check searches for words and company names, so a message that uses none of them is never looked at and nothing says so. What an email held back by the connector was, or how many there are, can't be known at all.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "MAIL.md's steps 1, 3 and 4 each search the inbox by fixed words, a category or a company's name, and no step lists what the searches left out.",
+              "ref": "some-ui:packages/job-desk/MAIL.md"
+            },
+            {
+              "class": "unknown",
+              "says": "The connector's own description says spam and suspicious mail is filtered out of every search, usually with no count; how much that is has not been measured.",
+              "ref": "some-ui#4553"
+            }
+          ],
+          "tracked": "some-ui#4553",
+          "watch": {
+            "by": "none"
+          },
+          "amendments": []
+        },
+        {
+          "id": "MC2",
+          "kind": "OA3",
+          "property": "outcome",
+          "claim": "An email is trashed only once everything it holds for me is kept.",
+          "requirement": "A message goes to Trash only after home's mailbox took what was read from it, and never while it still asks something I was not shown; a single message each time, never its thread, and never a starred one.",
+          "verdict": "unproven",
+          "conclusion": "The rules say so, and code picks the kept files whose messages may go; but what an email asks is read by a session, and nothing yet reads a message's label back to show where it is.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "JM2 has the check read an email again before my no to its one request trashes it, and leave it on any doubt; finishWork lists only messages whose outcome or application is kept.",
+              "ref": "some-ui:packages/job-desk/MAIL.md"
+            },
+            {
+              "class": "unknown",
+              "says": "No check has been compared with the inbox afterwards.",
+              "ref": "some-ui#4555"
+            }
+          ],
+          "tracked": "some-ui#4555",
+          "watch": {
+            "by": "none"
+          },
+          "amendments": []
+        },
+        {
+          "id": "MC3",
+          "kind": "OA6",
+          "property": "outcome",
+          "claim": "A mail check that never ran, died or did part of its work reads apart from a quiet one.",
+          "requirement": "Each check leaves a record as it starts and another as it ends, with what it found, reached and left unread, in counts alone; home shows the newest, and a missing or partial one never looks healthy. No number says how many messages were rejections (C1896).",
+          "verdict": "broken",
+          "conclusion": "Today's check leaves nothing but a summary in its own session, so one that never ran looks like a day with no mail.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "MAIL.md says its summary is the pass's only record. Home can read one and tell of it (MI10), but the text that has the check write one is switched off.",
+              "ref": "some-ui:packages/job-desk/MAIL.md"
+            }
+          ],
+          "tracked": "some-ui#4554",
+          "watch": {
+            "by": "none"
+          },
+          "amendments": []
+        }
+      ]
     }
   ],
   "synchronous": [
@@ -9182,6 +9267,47 @@
           "says": "A panic is counted once at the next start, once the process answers its port (failures_total, step panicked), so HomeFailures tells Slack, and that count's log line names which process and where in the source, not the panic's message, which only the container's own log has; a restart that was no panic says nothing. It misses a crash that is no panic: one out of memory is HomeOomKill's, and a segfault or an abort in a C library, whisper's say, stays unsaid. A process that ends again before Prometheus reads the count loses it.",
           "status": "live",
           "ref": "server:apps/servers/file_host/src/crash_note.rs"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "mail-check",
+      "name": "The mail check",
+      "why": "A scheduled routine at Anthropic reads the inbox through Gmail's connector, puts what it finds in the mailbox, writes a brief for each request, and trashes what is kept and asks nothing more.",
+      "serves": ["mail-check"],
+      "witnesses": ["MC1", "MC2", "MC3"],
+      "segments": [
+        {
+          "id": "gmail",
+          "name": "Gmail and its connector, which decides what a search returns. Someone else's.",
+          "owner": "foreign",
+          "on": "outside",
+          "paths": []
+        },
+        {
+          "id": "routine",
+          "name": "The session at Anthropic that follows our instructions, and runs our code for what is owed a brief and what may be trashed. Someone else's.",
+          "owner": "foreign",
+          "on": "outside",
+          "paths": [
+            "some-ui:packages/job-desk/MAIL.md",
+            "some-ui:packages/job-desk/src"
+          ]
+        },
+        {
+          "id": "worker",
+          "name": "The files it puts in the mailbox. Ours, on Cloudflare.",
+          "owner": "ours",
+          "on": "mailbox",
+          "paths": ["some-ui:apps/mailbox"]
+        }
+      ],
+      "signals": [
+        {
+          "says": "Each check records its start and its end, and Grafana shows how the last ones went and what the last one left, as yes or no, never how many.",
+          "status": "planned",
+          "tracked": "some-ui#4554"
         }
       ],
       "checks": []
