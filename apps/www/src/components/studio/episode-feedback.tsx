@@ -199,7 +199,7 @@ export const EpisodeNote = ({
   return (
     <div className="flex flex-col gap-2">
       {kept > 0 && (
-        <Notice key={kept} onDismiss={() => setKept(0)}>
+        <Notice key={kept} passing onDismiss={() => setKept(0)}>
           {WORDS.keptHere}
         </Notice>
       )}
