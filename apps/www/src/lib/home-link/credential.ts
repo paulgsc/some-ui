@@ -18,6 +18,7 @@ type HomeCredentialPlugin = {
     record: string | null
     lost: boolean
     busyForMs?: number
+    keptBusyForMs?: number
   }>
   busy: (options: { base: string; forMs: number }) => Promise<void>
   write: (options: { record: string }) => Promise<void>

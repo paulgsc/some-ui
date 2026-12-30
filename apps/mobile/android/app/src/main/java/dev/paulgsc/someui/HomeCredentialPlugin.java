@@ -73,7 +73,11 @@ public class HomeCredentialPlugin extends Plugin {
             String record = decrypt(stored);
             result.put("record", record);
             String base = baseOf(record);
-            if (base != null) result.put("busyForMs", ClockOutbox.sends(getContext(), base).heardLeft());
+            if (base != null) {
+                NativeSends sends = ClockOutbox.sends(getContext(), base);
+                result.put("busyForMs", sends.heardLeft());
+                result.put("keptBusyForMs", sends.busyLeft());
+            }
             result.put("lost", false);
         } catch (Lost lost) {
             prefs.edit().remove(RECORD).commit();
@@ -132,7 +136,8 @@ public class HomeCredentialPlugin extends Plugin {
     /**
      * The home at `base` asked the page to leave it alone for `forMs`:
      * nothing native goes to it meanwhile (NativeSends). What native code
-     * heard of the paired home comes with `read`.
+     * heard of the paired home comes with `read`, and, for a page just
+     * opened, what the page before it told.
      */
     @PluginMethod
     public void busy(PluginCall call) {

@@ -15,13 +15,13 @@ const BASE = "https://home.example/api/v1"
 
 function phone(answer: HomeAnswer): {
   link: HomeLink
-  native: { busyForMs: number }
+  native: { busyForMs: number; keptBusyForMs: number }
   told: ReturnType<typeof vi.fn<NonNullable<CredentialPort["busy"]>>>
   sent: Array<number>
   clock: ReturnType<typeof fakeClock>
 } {
   const clock = fakeClock()
-  const native = { busyForMs: 0 }
+  const native = { busyForMs: 0, keptBusyForMs: 0 }
   const told = vi.fn(() => Promise.resolve())
   const sent: Array<number> = []
   const link = createHomeLink({
@@ -34,7 +34,7 @@ function phone(answer: HomeAnswer): {
             id: "p",
           }),
           lost: false,
-          busyForMs: native.busyForMs,
+          ...native,
         }),
       busy: told,
       write: () => Promise.resolve(),
@@ -55,13 +55,20 @@ const read = (link: HomeLink): Promise<unknown> =>
   link.keep(async (send) => (await send("GET", "/aph")).status)
 
 describe("home's busy, heard by the phone's native sender or this page (HERD7)", () => {
-  it.each(["as the app opens", "while its page was hidden"] as const)(
+  it.each([
+    "or an earlier page as the app opens",
+    "while its page was hidden",
+  ] as const)(
     "holds this page for the wait native code heard %s, then goes at the pace with no burst",
     async (when) => {
       const { link, native, sent, clock } = phone({ status: 200, body: "{}" })
-      if (when === "as the app opens") native.busyForMs = 7_000
-      await link.load()
-      native.busyForMs = 7_000
+      if (when === "while its page was hidden") {
+        await link.load()
+        native.busyForMs = 7_000
+      } else {
+        native.keptBusyForMs = 7_000
+        await link.load()
+      }
       expect(await read(link)).toEqual({ kind: "done", value: 429 })
       expect(sent).toEqual([])
       native.busyForMs = 0
@@ -88,21 +95,20 @@ describe("home's busy, heard by the phone's native sender or this page (HERD7)",
   })
 
   it("holds a Sync from the same home too, and none from another", async () => {
-    const { link, native, sent } = phone({ status: 200, body: "{}" })
+    const { link, native, sent, clock } = phone({ status: 200, body: "{}" })
     await link.load()
     native.busyForMs = 7_000
     const sync = (base: string): Promise<unknown> =>
       link.sync(base, async (get) => (await get(`${base}/list`)).status)
     expect(await sync(BASE)).toEqual({ kind: "done", value: 429 })
     expect(sent).toEqual([])
-    const other = sync("http://192.0.2.1:3000/api/v1")
-    await vi.waitFor(() =>
-      expect(link.getSnapshot().activity.kind).toBe("syncing")
-    )
-    expect(link.getSnapshot().busyHomes).not.toHaveProperty(
-      "http://192.0.2.1:3000/api/v1"
-    )
-    link.stop()
-    await other
+    const elsewhere = "http://192.0.2.1:3000/api/v1"
+    const other = sync(elsewhere)
+    await vi.waitFor(() => {
+      clock.pass(500)
+      expect(sent).toHaveLength(1)
+    })
+    expect(await other).toEqual({ kind: "done", value: 200 })
+    expect(clock.now()).toBeLessThan(7_000)
   })
 })

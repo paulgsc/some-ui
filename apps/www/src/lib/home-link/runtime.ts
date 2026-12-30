@@ -143,9 +143,9 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
    */
   const load = (): Promise<void> => {
     loading ??= ports.credential.read().then(
-      ({ record, lost, busyForMs }) => {
+      ({ record, lost, keptBusyForMs }) => {
         const found = record === null ? null : parsePairing(record)
-        if (found !== null) busyElsewhere(found.base, busyForMs)
+        if (found !== null) busyElsewhere(found.base, keptBusyForMs)
         if (found !== null) {
           ports.noteScope?.(found.id, scopeOf(found.base, found.account))
         }

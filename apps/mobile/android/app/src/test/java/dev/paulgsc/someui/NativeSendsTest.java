@@ -28,7 +28,8 @@ import org.junit.Test;
  * - Proof: here; `home-link/__tests__/busy-elsewhere.test.ts` for the page
  *   keeping what native code heard, and telling what it heard.
  * - Tolerance: one request already out as the page comes to the front, whose
- *   wait, should home ask for one, the page learns at its next run. A phone
+ *   wait, should home ask for one, the page learns at its next run. A Sync
+ *   goes, whatever native code heard, when the pairing can't be read. A phone
  *   restarted within home's wait starts afresh.
  */
 public class NativeSendsTest {
