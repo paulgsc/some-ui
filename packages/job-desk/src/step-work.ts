@@ -7,6 +7,7 @@ import { waitingOf } from "./brief-owed"
 import { standingAnswers } from "./next-step"
 import type { NextStepKind } from "./request"
 import { dueDay, settledIn, stepState } from "./step"
+import { trashable } from "./trash"
 import { WAITING_OUTCOMES } from "./waiting"
 
 /**
@@ -14,8 +15,9 @@ import { WAITING_OUTCOMES } from "./waiting"
  * 4 and 9, JOBMAIL-ACT), decided by code so the model only reads
  * mail (as `owed` decides the decks).
  *
- * - `trash`: each reply I let pass on the phone (`no-go` standing), by its
- *   `mail-<message id>`. The owner, 2026-12-10: "I don't feel comfortable,
+ * - `trash`: the `mail-<message id>` of each message whose asks I all let
+ *   pass on the phone (`no-go` standing), while nothing else kept of it holds
+ *   it (`./trash`). The owner, 2026-12-10: "I don't feel comfortable,
  *   so actually you can go ahead and trash the email." My answer is what
  *   makes the pass sure, so it trashes nothing else; a reply I took back
  *   (`withdrawals`) is left alone.
@@ -151,23 +153,7 @@ export function stepWork(input: StepWorkInput): {
 } {
   const withdrawn = withdrawnIn(input)
   const answers = standingAnswers(input.recorded.flatMap((d) => d.nextSteps))
-  const asked = new Set(
-    input.mail.flatMap((e) =>
-      e.schema === "some-ui.job-outcome/1" ||
-      e.schema === "some-ui.job-waiting/1"
-        ? [e.id]
-        : []
-    )
-  )
-  const trash = [...answers.values()]
-    .filter(
-      (a) =>
-        a.answer === "no-go" &&
-        asked.has(a.outcomeId) &&
-        !withdrawn.has(a.outcomeId)
-    )
-    .map((a) => a.outcomeId)
-    .sort()
+  const trash = trashable(input, withdrawn)["let-pass"]
   const settled = settledIn(input.mail)
   const decks = standingBriefs(input.briefs)
   const steps = waitingOf(input)

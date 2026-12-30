@@ -179,7 +179,7 @@ export async function readRustSpans(
   const { exchanged, weeks, open } = said
   if (exchanged.kind !== "synced") return exchanged
   keepHomeWeeks(browserLocalStorage, under.id, weeks)
-  if (spansWaiting(browserLocalStorage, under).length === 0) heardOpen = open
+  if (eventsWaiting(browserLocalStorage, under).length === 0) heardOpen = open
   for (const listener of listeners) listener()
   return exchanged
 }
@@ -255,22 +255,20 @@ export async function sendRustSpans(
 }
 
 /**
- * The spans kept here with a start or a close that goes at the next run, by
- * id: one home hasn't answered, or one another version of it refused (RFA1).
+ * The starts and closes kept here that go at the next run: one home hasn't answered, or one another version of it refused (RFA1).
  */
-const spansWaiting = (
+const eventsWaiting = (
   storage: KeyedStorage | null,
   pairing: Pairing
-): ReadonlyArray<string> => {
+): ReadonlyArray<SpanEvent> => {
   const events = workSpans(storage).list() ?? []
   const memory = heldUnder(storage, pairing)
   const atHome = spanAtHome(memory)
   const again = spansAgain(memory, events)
-  const waiting = events.filter((event) => {
+  return events.filter((event) => {
     const key = eventKey(event)
     return again(key) || atHome(key) === "waiting"
   })
-  return [...new Set(waiting.map((event) => event.id))]
 }
 
 /** The spans kept here that home didn't take, by id. */
@@ -293,9 +291,12 @@ export function spansCounts(
   readonly held: number
   readonly waiting: number
   readonly refused: number
+  /** When each start or close that waits was made. */
+  readonly since: ReadonlyArray<string>
 } {
   const all = new Set((workSpans(storage).list() ?? []).map(({ id }) => id))
-  const waiting = new Set(spansWaiting(storage, pairing))
+  const events = eventsWaiting(storage, pairing)
+  const waiting = new Set(events.map(({ id }) => id))
   // One another version of home refused goes again: it waits.
   const refused = spansRefused(storage, pairing).filter(
     (id) => !waiting.has(id)
@@ -304,5 +305,6 @@ export function spansCounts(
     held: all.size - waiting.size - refused,
     waiting: waiting.size,
     refused,
+    since: events.map(({ at }) => at),
   }
 }

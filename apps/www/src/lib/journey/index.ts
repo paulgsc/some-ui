@@ -260,6 +260,7 @@ export function whenSaid(at: string, now: Date): string {
   const day = then.toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
+    ...(then.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
   })
   return `${day}, ${time}`
 }
