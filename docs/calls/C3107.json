@@ -1,0 +1,24 @@
+{
+  "id": "C3107",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/app-events-send.ts",
+    "some-ui:apps/www/src/lib/home-link/sent.ts"
+  ],
+  "chose": "Of the notes of how the app was used that home refused, once home is another version, one of those made alike (the same kind, with the same sorts of values) is offered first. Home taking it lets the rest go after it. Home refusing it, they wait for the version after, when another of them goes first.",
+  "options": [
+    "one of those made alike, another each version",
+    "one about each practice, and one about the takes",
+    "one of all of them",
+    "every one of them, as before",
+    "none until the owner asks"
+  ],
+  "gray": "Home refuses a note for how it is made, not for what it is about: a kind or field it doesn't know, or a time that isn't whole. One of all is the fewest requests, but one kind home doesn't know yet would hold back all the others. The cost of one each is a few requests; only where home takes the first and refuses many of the rest does each of those go again. A note home would take can still wait a version or more where the one that goes first is refused for itself alone.",
+  "undo": "Make `madeAs` in app-events-send.ts give one word for all of them to offer a single one, or send `going` whole to offer every one.",
+  "refs": [
+    "#3100",
+    "#4583",
+    "#4252"
+  ]
+}

@@ -27,12 +27,16 @@
  *   app was used (`./app-events`) home refused, still on this phone, is offered again
  *   without being asked once this phone hears home run another version than
  *   the one last heard as it was refused, once for each version; until then
- *   not at all while unchanged. It is kept here throughout, and the app says
+ *   not at all while unchanged. Of the notes of how the app was used, one of
+ *   those made alike is offered (HERD12, C3107): the rest of them go once home
+ *   takes it, and wait for the next version once it refuses it, when another
+ *   of them is offered first. It is kept here throughout, and the app says
  *   once, for each, that home didn't take it (`./refused-records`). A Jobs
  *   file's own card says it instead (`lib/jobs/journey`), as aph's mark does
  *   of its entries (`./aph`), and the notes of how
  *   the app was used are said together, once under each version (C2976).
- * - _Family:_ the kind (each of those) × the version that refused it (the one
+ * - _Family:_ the kind (each of those) × how many of the app events were
+ *   refused, made alike or not, and new ones beside them × the version that refused it (the one
  *   heard now, another, none noted) × home's answer to the new try (held,
  *   refused again, none) × the app closed in between or not × another lane's
  *   run writing this record as the version is heard × a shelf item's name
@@ -58,7 +62,8 @@
  *   sends over what another kept (`./shelf`'s `withoutReplacing`). A
  *   decisions file goes again as it says more, which a day's picks left
  *   untouched make it do. An entry of aph's goes while aph is open. On a phone
- *   too full to write an app event's refusal down, the event goes once each
+ *   too full to write an app event's refusal down, the newest of those made
+ *   alike goes first at each version, and the event goes once each
  *   launch to the version that refused it, and to another at the lane's next
  *   run, not at once; and its notice, put away, is back once the app starts
  *   again, or once a first version is heard where none had been. The newest
@@ -128,7 +133,7 @@ export type Sent = {
   readonly events: Readonly<Record<string, string>>
   /** Clock's records home holds, by id (`./clock`). */
   readonly clock: Readonly<Record<string, string>>
-  /** `refused` for each app event home didn't take, by id (`./app-events`), while it is on the phone. */
+  /** `refused` for each app event home didn't take, by id (`./app-events`), while it is on the phone, or `again`, refused by another version of home than the one heard now (RFA1); ` first` after either where it went ahead of those made alike. */
   readonly appEvents: Readonly<Record<string, string>>
   /** Each note around a session (`./session-notes`), by `<kind>/<key>`: its fingerprint as home holds it, or `refused` and that. */
   readonly sessionNotes: Readonly<Record<string, string>>
@@ -417,6 +422,15 @@ function underHome(sent: Sent, version: string | null): Sent {
     record: Readonly<Record<string, string>>
   ): Record<string, string> =>
     keptOnly(record, (key) => !isRefusal(record[key] ?? ""))
+  const orAgain = (
+    record: Readonly<Record<string, string>>
+  ): Record<string, string> =>
+    Object.fromEntries(
+      Object.entries(record).map(([key, word]) => [
+        key,
+        isRefusal(word) ? word.replace("refused", "again") : word,
+      ])
+    )
   return {
     ...sent,
     home: version,
@@ -424,15 +438,11 @@ function underHome(sent: Sent, version: string | null): Sent {
     ideas: answered(sent.ideas),
     episodeNotes: answered(sent.episodeNotes),
     videos: answered(sent.videos),
-    appEvents: answered(sent.appEvents),
     sessionNotes: answered(sent.sessionNotes),
+    // One of those made alike goes before the rest, another each version (`./app-events-send`).
+    appEvents: orAgain(sent.appEvents),
     // Still refused to the tracker, which would read it as open (`./rust-spans`).
-    rustSpans: Object.fromEntries(
-      Object.entries(sent.rustSpans).map(([key, word]) => [
-        key,
-        isRefusal(word) ? "again" : word,
-      ])
-    ),
+    rustSpans: orAgain(sent.rustSpans),
   }
 }
 
