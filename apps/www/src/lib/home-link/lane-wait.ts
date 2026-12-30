@@ -37,7 +37,7 @@ import type { LaneId, LaneKinds, Urgency } from "./lanes"
 import type { Pairing } from "./model"
 import { MS_PER_REQUEST, paceBy, storedPace } from "./pace"
 import type { Counted, CountedApart } from "./running-counts"
-import { countedApart } from "./running-counts"
+import { countedApart, earliest } from "./running-counts"
 import { waitLine } from "./words"
 
 type Counts = ReadonlyMap<CountedApart, Counted>
@@ -154,15 +154,6 @@ function requestsUntilGone(lane: LaneId, counts: Counts): number {
     )
   }
   return all + Math.min(records, turns * TURNS_LET_BY * TURN_WRITES)
-}
-
-/** The earliest of `instants`; null of none, or where one can't be read as a time. */
-function earliest(instants: ReadonlyArray<string>): string | null {
-  const times = instants.map((at) => Date.parse(at))
-  if (times.length === 0 || times.some(Number.isNaN)) return null
-  return new Date(
-    times.reduce((first, time) => Math.min(first, time))
-  ).toISOString()
 }
 
 /** What a mark says of a lane's wait; null each where it isn't known. */
