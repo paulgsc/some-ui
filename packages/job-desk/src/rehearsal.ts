@@ -1,12 +1,12 @@
 import { dayAhead } from "@some-ui/core-utils"
 
-import type { JobBrief, NextStepKind } from "./brief"
+import type { JobBrief } from "./brief"
 import { standingBriefs, stepOf } from "./brief"
 import type { Owed } from "./brief-owed"
 import { waitingOf } from "./brief-owed"
 import { standingAnswers } from "./next-step"
-import type { JobStep } from "./step"
-import { stepState } from "./step"
+import type { NextStepKind } from "./request"
+import { settledIn, stepState } from "./step"
 import type { StepWorkInput } from "./step-work"
 import { byDay, capped, endedIn, withdrawnIn } from "./step-work"
 
@@ -56,12 +56,7 @@ export function rehearsalsOwed(
 } {
   const withdrawn = withdrawnIn(input)
   const answers = standingAnswers(input.recorded.flatMap((d) => d.nextSteps))
-  // The first settlement of a step stands, as home keeps it (`stepWork`).
-  const settled = new Map<string, JobStep>()
-  for (const e of input.mail) {
-    if (e.schema === "some-ui.job-step/1" && !settled.has(e.outcomeId))
-      settled.set(e.outcomeId, e)
-  }
+  const settled = settledIn(input.mail)
   const decks = standingBriefs(input.briefs)
   const steps = waitingOf(input)
   const ended = endedIn(input, withdrawn)

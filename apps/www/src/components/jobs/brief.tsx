@@ -17,7 +17,13 @@
 import type { JSX, ReactNode } from "react"
 import { useState } from "react"
 import { assertNever, mailtoOf } from "@some-ui/core-utils"
-import type { Board, JobBrief, Step, StepState } from "@some-ui/job-desk"
+import type {
+  Board,
+  ContentCard,
+  JobBrief,
+  Step,
+  StepState,
+} from "@some-ui/job-desk"
 import {
   contentCards,
   MAX_ANSWER_NOTE,
@@ -45,7 +51,7 @@ import { askSays } from "@/lib/jobs/words"
 import { BoardNotice } from "./board-notice"
 import { useJobs } from "./parts"
 
-type Point = JobBrief["cards"][1]["points"][number]
+type Point = ContentCard["points"][number]
 
 /** One point, and where it came from, in small type under it. */
 const PointLine = ({
@@ -120,6 +126,9 @@ function saidOf(
     }
     case "lapsed": {
       return W.said.lapsed
+    }
+    case "cancelled": {
+      return W.said.cancelled
     }
     default: {
       return assertNever(step)
@@ -311,6 +320,7 @@ const Decide = ({
           onChange={(e) => onSaying({ ...saying, note: e.target.value })}
         />
       </div>
+      <p className="text-muted-foreground text-xs">{W.ownWordsStay}</p>
     </div>
   )
 }

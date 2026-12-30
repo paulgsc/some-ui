@@ -129,6 +129,9 @@ export const BRIEF_WORDS = {
   } satisfies Record<NextStepReason, string>,
   /** An optional line of my own, sent with the tap. */
   ownWords: "In your own words (optional)",
+  /** Under it: true of what I say from this version on (C3087). */
+  ownWordsStay:
+    "Kept in your record. The morning run learns what you answered, never your words here or why you let one pass.",
   /** What I said, kept: shown on the first and last cards once I answered. */
   said: {
     scheduled: (on: string | undefined): string =>
@@ -146,6 +149,7 @@ export const BRIEF_WORDS = {
         ? "Your mail shows it’s booked."
         : `Your mail shows it’s booked for ${formatDay(on)}.`,
     mailDone: "Your mail shows it’s done.",
+    cancelled: "Your mail shows they called it off.",
     lapsed: "Its day passed, and nothing in your mail shows it was done.",
   },
   /** Answering again is kept too, and the newest answer stands. */
