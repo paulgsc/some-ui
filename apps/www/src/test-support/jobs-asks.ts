@@ -87,3 +87,52 @@ export function seedRequests({ keeping }: ReturnType<typeof phoneJobs>): void {
   }))
   keeping.briefsFetched(decks, decks.at(-1)?.name ?? "", [])
 }
+
+/**
+ * The same inbox with its calls and interviews booked every way (#4555,
+ * gates 7 and 8), as on 2026-12-30: one mail booked, one I set and they
+ * moved, one they called off, and one whose day went by.
+ */
+export function seedAppointments(jobs: ReturnType<typeof phoneJobs>): void {
+  seedRequests(jobs)
+  const mail = (n: string): string => `mail-18f00000000000${n}`
+  const said = (
+    outcomeId: string,
+    appointment: { day: string; time: string; join: string | null } | null
+  ): JobEvent => {
+    const base = {
+      id: `booking-${outcomeId}-18f0000000000099`,
+      at: "2026-12-30T01:00:00Z",
+      type: "step-booking",
+      outcomeId,
+      source: "mail",
+    } as const
+    if (appointment === null) return { ...base, says: "cancelled" }
+    const { day, time, join } = appointment
+    return {
+      ...base,
+      says: "booked",
+      appointment: {
+        at: { day, time, until: null, zone: "America/Los_Angeles" },
+        mode: "video",
+        join,
+        place: null,
+      },
+    }
+  }
+  jobs.answerOutcome(mail("05"), { answer: "scheduled", on: "2026-12-29" })
+  jobs.answerOutcome(mail("10"), { answer: "scheduled", on: "2027-01-04" })
+  jobs.keeping.merged(
+    [
+      said(mail("09"), {
+        day: "2026-12-31",
+        time: "10:00",
+        join: "https://meet.pine-network.example/room",
+      }),
+      said(mail("10"), { day: "2027-01-05", time: "13:00", join: null }),
+      said(mail("15-a2"), null),
+    ],
+    false,
+    0
+  )
+}

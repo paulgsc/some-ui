@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest"
 import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
 import {
   appliedFacts,
+  appointmentLines,
   ASK_WORDS,
   factsOf,
   whenSaid,
@@ -52,6 +53,23 @@ describe("whenSaid", () => {
     expect(at("09:00", "Asia/Seoul")).toBe(
       "Wed, Dec 30, 9:00 AM Seoul time (Dec 29 for you)"
     )
+  })
+})
+
+describe("appointmentLines", () => {
+  it("says when, how and where, each only as it was given", () => {
+    const at = { day: "2026-12-30", time: null, until: null, zone: null }
+    expect(
+      appointmentLines({
+        at,
+        mode: "in-person",
+        join: null,
+        place: "12 Main St, Floor 3",
+      })
+    ).toEqual(["Wed, Dec 30", "In person", "12 Main St, Floor 3"])
+    expect(
+      appointmentLines({ at: null, mode: null, join: null, place: null })
+    ).toEqual([])
   })
 })
 

@@ -21,6 +21,7 @@ const FIXTURES: ReadonlyArray<BriefId> = [
   "jobs-concerns",
   "jobs-steps",
   "jobs-choose",
+  "jobs-appointments",
   "jobs-work",
   "ask-pass",
   "ask-exact",

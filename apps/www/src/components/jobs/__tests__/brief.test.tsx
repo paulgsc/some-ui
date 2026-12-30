@@ -832,6 +832,37 @@ describe("an exact request's slides (JC4)", () => {
     expect(screen.queryByText(/already in the trash/)).toBeNull()
   })
 
+  it("says beside my own answer that they called it off, on its first and last slides", async () => {
+    const id = "mail-18f0000000000005"
+    for (const card of [0, 3]) {
+      vi.resetModules()
+      await showAsk("05", card)
+      const { phoneJobs } = await import("@/lib/jobs")
+      act(() => {
+        phoneJobs().answerOutcome(id, { answer: "scheduled", on: "2026-12-30" })
+        phoneJobs().keeping.merged(
+          [
+            {
+              id: `booking-${id}-18f0000000000099`,
+              at: "2026-12-30T01:00:00Z",
+              type: "step-booking",
+              outcomeId: id,
+              source: "mail",
+              says: "cancelled",
+            },
+          ],
+          false,
+          0
+        )
+      })
+      expect(screen.getByText("You scheduled it for Dec 30.")).toBeTruthy()
+      expect(
+        screen.getByText("Your mail says they called it off.")
+      ).toBeTruthy()
+      cleanup()
+    }
+  })
+
   it("picks a slide by its name", async () => {
     const onCard = vi.fn()
     await showBrief(0, onCard)

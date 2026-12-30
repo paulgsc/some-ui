@@ -31,19 +31,23 @@ const newOf = (
 }
 
 /**
- * `listing` now that `asks` wait and I am at `level`: one that waits no more
- * leaves it, so it is news if it waits again, and a level left with none
+ * `listing` now that `asks` wait and I am at `level`: one of `mine` (answered
+ * or begun) leaves it, so it is news if it waits again; one that ended
+ * without me stays where it stood until I come back; and a level left with none
  * takes what is new for it, where no row moves, and with it any I had let
  * go, since a list is up again. The same value when neither.
  */
 export function followed(
   listing: Listing,
   asks: ReadonlyArray<Ask>,
-  level: Level
+  level: Level,
+  mine: ReadonlySet<string>
 ): Listing {
   const { putOff } = listing
   const waits = new Set(asks.map((a) => a.id))
-  const listed = listing.listed.filter((a) => waits.has(a.id))
+  const listed = listing.listed.filter(
+    (a) => waits.has(a.id) || !mine.has(a.id)
+  )
   const isLeft = level.at !== "concerns" && asksAt(listed, level).length === 0
   const news = newOf({ listed, putOff }, asks)
   if (isLeft && asksAt(news, level).length > 0) {
