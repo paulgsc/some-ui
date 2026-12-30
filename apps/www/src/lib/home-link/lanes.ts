@@ -175,23 +175,24 @@ export type Under = {
   readonly stands: () => boolean
 }
 
+/**
+ * How urgent a lane's run is (HERD8, `./lane-order`), the most first:
+ *
+ * - `losable`: a recording home doesn't hold, which only this phone has. Its
+ *   run goes before every other, one under way included (RGF1).
+ * - `brings`: a short read a screen is empty without (CBU1).
+ * - `awaited`: a record of the owner's.
+ * - `later`: notes of how the app was used, which may go at any time.
+ */
+export type Urgency = "losable" | "brings" | "awaited" | "later"
+
 /** What a record declares to be drained to home. */
 export type LaneOf<Id extends LaneId> = {
   readonly id: Id
   /** One exchange through `send`, under `pairing`. Throws what `send` throws. */
   readonly exchange: (send: HomeCall, at: Under) => Promise<HomeExchanged>
-  /**
-   * Whether it holds recordings home doesn't (RGF1): then its run goes before
-   * every other lane's, one under way included, which goes on after it.
-   */
-  readonly goesFirst?: () => boolean
-  /**
-   * What its run is for, where that decides who waits for whom (CBU1,
-   * `./lane-order`): `content`, a short read a screen is empty without; or
-   * `usage`, notes of how the app was used, which may go at any time.
-   * Unsaid, a record of the owner's, between the two.
-   */
-  readonly carries?: "content" | "usage"
+  /** How urgent what its run would carry now is, which decides who waits for whom. */
+  readonly urgency: () => Urgency
   /** Moves when this phone changes what the lane would send. */
   readonly revision: () => number
   readonly subscribe: (listener: () => void) => () => void
@@ -243,6 +244,10 @@ const order = createLaneOrder({
   sends: () =>
     !busyNow() && !awayHeld(homeLink().getSnapshot(), LINK_CLOCK.now()),
   mayAsk: () => pairing().kind === "paired" && inFront(),
+  pairing: () => {
+    const now = pairing()
+    return now.kind === "paired" ? now.id : null
+  },
 })
 
 /** One runtime per lane per page load, over the first `lane` handed in. */

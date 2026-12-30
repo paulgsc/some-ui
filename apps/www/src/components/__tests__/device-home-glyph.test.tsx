@@ -657,6 +657,7 @@ describe("a pull (PULL3)", () => {
     const lanes = (["practice", "jobs", "rust-rounds"] as const).map(
       (id): Lane => ({
         id,
+        urgency: () => "awaited",
         exchange: (send) => send("PUT", `/${id}/1`).then(() => SYNCED),
         revision: () => 0,
         subscribe: () => () => undefined,

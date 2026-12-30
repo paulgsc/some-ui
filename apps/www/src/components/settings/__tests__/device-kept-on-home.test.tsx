@@ -142,6 +142,7 @@ vi.mock("@/lib/tenant", () => ({
 vi.mock("@/lib/home-link/voice", () => {
   const voiceLane = {
     id: "voice",
+    urgency: (): string => "awaited",
     exchange: (): Promise<unknown> => {
       home.runs += 1
       // Home's silence as this test's module registry (renewed by
