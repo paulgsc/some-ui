@@ -223,12 +223,13 @@ type Backlog = {
 
 /**
  * A lane with items to send, one `PUT` each, watched as the app shell does;
- * one that `reads` asks home for something first, as Quickfire's does.
+ * one that `reads` asks home for something first, as Quickfire's does. Its
+ * items are recordings, or only its first is and ideas and marks follow it.
  */
 function backlog(
   id: LaneId,
   count: number,
-  isRecordings = false,
+  isRecordings: boolean | "its first" = false,
   urgency: Urgency = "awaited",
   reads = false
 ): Backlog {
@@ -257,7 +258,11 @@ function backlog(
       }
       return { kind: "synced" }
     },
-    urgency: () => (isRecordings && waiting.length > 0 ? "losable" : urgency),
+    urgency: () =>
+      isRecordings !== false &&
+      (isRecordings === true ? waiting.length > 0 : waiting.includes(`${id}/0`))
+        ? "losable"
+        : urgency,
     revision: () => made_,
     subscribe: (listener) => {
       listeners.add(listener)
@@ -856,6 +861,24 @@ describe("CBU1: what a screen waits for doesn't wait on a backlog", () => {
     expect(home.sent).toHaveLength(52)
   })
 
+  for (const at of [0, 1, 2, 20])
+    it(`goes next when a recording's run has sent ${String(at)}, but never before the recording`, async () => {
+      const home = await pairedHome()
+      const record = backlog("practice", 0)
+      const content = backlog("quickfire", 0, false, "brings")
+      const voice = backlog("voice", 40, "its first")
+      await until(() => home.sent.length >= at)
+      const from = home.sent.length
+      content.add(3)
+      record.add(3)
+      await until(() => content.left() === 0)
+      expect(home.sent[0]).toBe("voice/0")
+      expect(before(home.sent.slice(from), "quickfire/")).toBeLessThan(2)
+      await until(() => voice.left() + record.left() === 0)
+      expect(new Set(home.sent).size).toBe(46)
+      expect(home.sent).toHaveLength(46)
+    })
+
   it("finishes every lane on a phone opened a minute at a time", async () => {
     const home = await pairedHome()
     const all = [
@@ -1157,6 +1180,17 @@ describe("HERD8: no lane keeps the line from another as pressing", () => {
     await until(() => cards.left() === 0)
     expect(before(home.sent.slice(from), "quickfire/")).toBeLessThan(2)
     await until(() => records.left() === 0)
+  })
+
+  it("cuts a recording's run like any other once its last recording has gone", async () => {
+    const home = await pairedHome()
+    const voice = backlog("voice", 40, "its first")
+    const other = backlog("practice", 15)
+    await until(() => other.left() === 0)
+    expect(home.sent.indexOf("voice/0")).toBeLessThan(2)
+    expect(longestRow(home.sent, "voice")).toBeLessThanOrEqual(TURN_WRITES + 1)
+    await until(() => voice.left() === 0)
+    expect(home.sent).toHaveLength(55)
   })
 
   it("never cuts a run with recordings home lacks", async () => {

@@ -11,6 +11,7 @@ import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
 import { inSteps, localStorageOrNull, onceSynced } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
+import { SyncStoppedError } from "@/lib/device-backend/home-sync"
 import { studioKeeping } from "@/lib/studio-keeping"
 import { takeConveyor } from "@/lib/take-conveyor"
 import type { StationsPort } from "@/lib/take-conveyor/runtime"
@@ -53,6 +54,8 @@ export const linkPairing: PairingPort = {
 
 /** Home's word on Drive could not be read or acted on, to the native log. */
 function unheard(error: unknown): void {
+  // Stopped, or stepped aside for another lane: the rest of the run ends so.
+  if (error instanceof SyncStoppedError) return
   // Home's silence, or a name or certificate that stopped the request, is
   // the link's to tell, once a stretch (AW1, NA1).
   if (unanswered(error) || blockedOf(error) !== null) return
