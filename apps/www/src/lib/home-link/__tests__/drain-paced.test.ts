@@ -249,6 +249,7 @@ function practiceLane(
   }
   const lane: Lane = {
     id,
+    urgency: () => "awaited",
     exchange: (send) => drainHome(send, ports),
     revision: () => 0,
     subscribe: () => (): void => undefined,

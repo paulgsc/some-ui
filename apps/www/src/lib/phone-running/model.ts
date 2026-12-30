@@ -43,6 +43,9 @@ export type RunningKind =
 
 export type KindCounts = Readonly<Partial<Record<RunningKind, number>>>
 
+/** A UTC day, `YYYY-MM-DD`, by kind: never a time. */
+export type KindDays = Readonly<Partial<Record<RunningKind, string>>>
+
 /** A permission the person can turn off; the others come with the install. */
 export type RunningPermission = PhoneAsk | PhoneSpecial
 
@@ -71,6 +74,13 @@ export type PhoneRunning = {
   readonly builtAt: string | null
   /** Of each kind, how many wait to go home. */
   readonly waiting: KindCounts
+  /**
+   * Of each kind left here once this phone had tried to send, the UTC day the
+   * oldest began to wait (`leftOf`); empty where nothing it can count waits. Absent where
+   * that isn't known, or home is too old to take it: what home last heard
+   * stands (#4582).
+   */
+  readonly oldest?: KindDays
   /** Of each kind, how many home didn't take that are still here. */
   readonly refused: KindCounts
   /** Kinds this phone can't count just now, so none counted isn't none waiting. */
@@ -132,6 +142,7 @@ export function reportOf(parts: RunningParts): PhoneRunning {
     build,
     builtAt: build === null ? null : builtAt,
     waiting: byName(parts.waiting),
+    ...(parts.oldest === undefined ? {} : { oldest: parts.oldest }),
     refused: byName(parts.refused),
     uncounted: [...new Set(parts.uncounted)].sort(),
     room: {
@@ -143,15 +154,109 @@ export function reportOf(parts: RunningParts): PhoneRunning {
   }
 }
 
-/** The report the home of `pairing` last kept, as its bytes. */
-export type Told = { readonly pairing: string; readonly kept: string }
+/** The UTC day of `at`, epoch ms or an instant. */
+export const dayOf = (at: number | string): string =>
+  new Date(at).toISOString().slice(0, 10)
 
-/** Whether `body` isn't what the home of `pairing` last kept. */
-export const isNews = (
+/** How a report is made: whether the phone has `tried` to send since the app came to the front, what it last found left (`before`), and the UTC day. */
+export type Trying = {
+  readonly tried: boolean
+  readonly before: KindDays
+  readonly today: string
+}
+
+/**
+ * Of each kind left on the phone once it has tried to send, the day the oldest
+ * began to wait there: the first day the phone found that kind left, or the
+ * day the oldest that waits was made (`made`, where every one says) if that is
+ * later. So one made long ago and sent only now is not said to have waited
+ * since then, and a day found before doesn't stand for a newer record of a
+ * kind whose records say when they were made. Of the others it does until the
+ * phone next tells home that none waits.
+ *
+ * Null where that isn't known: something waits and the phone hasn't `tried`
+ * yet, or nothing it can count waits but it last found some of a kind it can't
+ * count now. Such a kind is never said left: what it was found at is only
+ * remembered (`toldNow`).
+ */
+export function leftOf(
+  {
+    waiting,
+    uncounted,
+    made,
+  }: {
+    readonly waiting: KindCounts
+    readonly uncounted: ReadonlyArray<RunningKind>
+    readonly made: KindDays
+  },
+  { tried, before, today }: Trying
+): KindDays | null {
+  const kinds = Object.keys(waiting)
+    .filter((name) => isKindOf(waiting, name))
+    .filter((kind) => (waiting[kind] ?? 0) > 0)
+    .sort()
+  if (kinds.length === 0)
+    return uncounted.some((kind) => before[kind] !== undefined) ? null : {}
+  if (!tried) return null
+  const left: Partial<Record<RunningKind, string>> = {}
+  for (const kind of kinds) {
+    const found = before[kind] ?? today
+    const since = uncounted.includes(kind) ? found : (made[kind] ?? found)
+    const day = since > found ? since : found
+    left[kind] = day < today ? day : today
+  }
+  return left
+}
+
+const isKindOf = (counts: KindCounts, name: string): name is RunningKind =>
+  name in counts
+
+/** What the home of `pairing` last kept. */
+export type Told = {
+  readonly pairing: string
+  /** The report but for `oldest`, as its bytes. */
+  readonly kept: string
+  /** What was found left, as last told or remembered of a kind it couldn't count then, and the UTC day of that telling; null before one. */
+  readonly left: { readonly days: KindDays; readonly on: string } | null
+}
+
+/** `report` as it is remembered once home has kept it on `today`, over what it `told` before. */
+export function toldNow(
+  { oldest, ...rest }: PhoneRunning,
   told: Told | null,
-  body: string,
-  pairing: string
-): boolean => told?.pairing !== pairing || told.kept !== body
+  pairing: string,
+  today: string
+): Told {
+  const before = told?.pairing === pairing ? told.left : null
+  const kept = JSON.stringify(rest)
+  if (oldest === undefined) return { pairing, kept, left: before }
+  const days: Partial<Record<RunningKind, string>> = { ...oldest }
+  for (const kind of rest.uncounted) {
+    const day = oldest[kind] ?? before?.days[kind]
+    if (day !== undefined) days[kind] = day
+  }
+  return { pairing, kept, left: { days, on: today } }
+}
+
+/**
+ * Whether `report` isn't what the home of `pairing` last kept, or says what is
+ * left and none did `today`: home judges a phone stuck by the last day it said
+ * so, however little has changed.
+ */
+export function isNews(
+  told: Told | null,
+  report: PhoneRunning,
+  pairing: string,
+  today: string
+): boolean {
+  if (told?.pairing !== pairing) return true
+  const next = toldNow(report, told, pairing, today)
+  return (
+    told.kept !== next.kept ||
+    told.left?.on !== next.left?.on ||
+    JSON.stringify(told.left?.days) !== JSON.stringify(next.left?.days)
+  )
+}
 
 /** How a send ended: home's status, or why home gave none. */
 export type Ended =

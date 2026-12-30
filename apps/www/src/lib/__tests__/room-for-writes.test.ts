@@ -69,6 +69,7 @@ const tellHome = (): Promise<void> =>
     pairing: () => "p1",
     version: () => null,
     storage: () => localStorage,
+    now: () => 0,
   }).tell()
 
 const WRITES: ReadonlyArray<[string, () => unknown]> = [

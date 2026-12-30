@@ -23,7 +23,6 @@ import type { CopySpec, Held } from "./home-copy"
 import { homeCopy } from "./home-copy"
 import { askQuickfireRecord } from "./logs-read"
 import { phoneCopy } from "./phone-copy"
-import { whileOpen } from "./visibility"
 
 const ANSWER = z.unknown().transform((body, ctx): ReadonlyArray<Held> => {
   const picks = readRecord(body)
@@ -109,7 +108,7 @@ export function quickfireCopy({
   return {
     held,
     subscribe: copy.subscribe,
-    watch: () => whileOpen(copy.refresh),
+    watch: copy.watch,
     kept: () => openKept(ports.storage(), ports.key, readHeldCount, 0).value,
     adopt: (pick) => copy.adopt([heldPick(pick)]),
     refresh: copy.refresh,

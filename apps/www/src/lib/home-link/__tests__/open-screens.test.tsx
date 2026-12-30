@@ -12,16 +12,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type * as BuildProfile from "@/lib/build-profile"
 import type * as HomeRecords from "@/lib/clock/home-records"
+import { createShown } from "@/lib/home-link/freshness"
 import type * as HomeLink from "@/lib/home-link/index"
 import type { Pairing } from "@/lib/home-link/model"
 import { EVERY_MS } from "@/lib/home-link/moved"
+import { FRESH_MS } from "@/lib/pull-refresh/policy"
 import { useHomeRead } from "@/lib/study-sessions/device-hooks"
 import type * as StudyHome from "@/lib/study-sessions/home"
 import { useClockKnown } from "@/components/clock/use-known"
 
 import messages from "./moved-messages.snapshot.json"
 
-const reads = vi.hoisted(() => ({ clock: vi.fn(), sessions: vi.fn() }))
+const reads = vi.hoisted(() => ({
+  clock: vi.fn(),
+  sessions: vi.fn(),
+  /** How much longer the last read answers. */
+  freshFor: 0,
+}))
 
 vi.mock("@/lib/build-profile", async (importOriginal) => ({
   ...(await importOriginal<typeof BuildProfile>()),
@@ -37,18 +44,44 @@ vi.mock("@/lib/home-link/index", async (importOriginal) => ({
 }))
 vi.mock("@/lib/clock/home-records", async (importOriginal) => ({
   ...(await importOriginal<typeof HomeRecords>()),
-  refreshHomeRecords: (): Promise<void> => {
-    reads.clock()
-    return Promise.resolve()
+  homeRecordsCopy: {
+    refresh: (): Promise<void> => {
+      reads.clock()
+      return Promise.resolve()
+    },
+    watch: (onLook: () => void): (() => void) =>
+      watchOf(() => {
+        onLook()
+        reads.clock()
+      }),
+    freshFor: (): number => reads.freshFor,
   },
 }))
 vi.mock("@/lib/study-sessions/home", async (importOriginal) => ({
   ...(await importOriginal<typeof StudyHome>()),
-  refreshHomeSessions: (): Promise<void> => {
-    reads.sessions()
-    return Promise.resolve()
+  homeSessionsReads: {
+    refresh: (): Promise<void> => {
+      reads.sessions()
+      return Promise.resolve()
+    },
+    watch: (onLook: () => void): (() => void) =>
+      watchOf(() => {
+        onLook()
+        reads.sessions()
+      }),
+    freshFor: (): number => reads.freshFor,
   },
 }))
+
+/** A copy's own watch, over the freshness the test says. */
+const watchOf = (look: () => void): (() => void) =>
+  createShown(
+    () => {
+      look()
+      return Promise.resolve()
+    },
+    () => reads.freshFor
+  )()
 
 class PageSocket {
   static readonly OPEN = 1
@@ -71,6 +104,7 @@ class PageSocket {
 
 beforeEach(() => {
   PageSocket.made = []
+  reads.freshFor = 0
   vi.stubGlobal("WebSocket", PageSocket)
   vi.useFakeTimers()
 })
@@ -129,7 +163,18 @@ describe("a screen open on the phone reads its kind when the other phone writes 
     expect(read).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(1)
     expect(read).toHaveBeenCalledTimes(2)
+    // Back again moments after a whole read: only once that stops answering.
+    reads.freshFor = FRESH_MS
+    show("hidden")
+    show("visible")
+    await vi.advanceTimersByTimeAsync(0)
+    PageSocket.made.at(-1)?.onopen?.()
+    await vi.advanceTimersByTimeAsync(FRESH_MS - 1)
+    expect(read).toHaveBeenCalledTimes(2)
+    reads.freshFor = 0
+    await vi.advanceTimersByTimeAsync(1)
+    expect(read).toHaveBeenCalledTimes(3)
     unmount()
-    expect(again?.close).toHaveBeenCalled()
+    expect(PageSocket.made.at(-1)?.close).toHaveBeenCalled()
   })
 })

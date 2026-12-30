@@ -314,6 +314,35 @@ export async function sendLog(
   )
 }
 
+/** Where one event of the log at `path` goes. */
+const eventPath = (path: string, { id }: { readonly id: string }): string =>
+  `${path}/${encodeURIComponent(id)}`
+
+/**
+ * How many requests `sendLogs` takes for `logs`: one for each event that isn't
+ * in `took` (`Sent.events`) as it is now, and one to read each log back.
+ */
+export const logRequests = (
+  logs: ReadonlyArray<EventLog>,
+  pathOf: (name: string) => string,
+  took: Readonly<Record<string, string>>
+): number =>
+  logs.reduce(
+    (sum, { name, events }) =>
+      sum +
+      1 +
+      events.filter(
+        (event) => took[eventPath(pathOf(name), event)] !== fingerprintOf(event)
+      ).length,
+    0
+  )
+
+/** The requests `sendLog` takes for `sessions` (`logRequests`). */
+export const leetypeRequests = (
+  sessions: ReadonlyArray<HomeSession>,
+  took: Readonly<Record<string, string>>
+): number => logRequests(sessions.map(leetypeLog), eventsPath, took)
+
 /**
  * Sends each log through `send` to `pathOf` its name, one PUT per event
  * `taken` says home has not taken, then reads it back, into `report`;
@@ -328,8 +357,8 @@ export async function sendLogs(
   taken: TakenEvents
 ): Promise<void> {
   for (const session of logs) {
-    const paths = session.events.map(
-      (event) => `${pathOf(session.name)}/${encodeURIComponent(event.id)}`
+    const paths = session.events.map((event) =>
+      eventPath(pathOf(session.name), event)
     )
     let went: "all" | "refused" | "other" = "all"
     for (const [i, event] of session.events.entries()) {

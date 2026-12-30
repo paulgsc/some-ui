@@ -35,7 +35,7 @@
  *
  * Asked of home each time a study screen opens or the app comes back to the
  * front, and while one is open as home tells of another phone's write
- * (`refreshHomeSessions`), and kept on the phone, so a screen opened
+ * (`homeSessionsReads`), and kept on the phone, so a screen opened
  * away from home shows what home last gave. The send and the clear
  * read the phone's own store, never this; the export reads both (`./own`).
  *
@@ -50,7 +50,9 @@
  *   it and each phone's read, a read under way while the others happen ×
  *   home answering or away × the pairing (one home, still being read as the
  *   app starts, unpaired, another home).
- * - Tolerance: a screen opened while the phone is held away from home (AW1)
+ * - Tolerance: moments after a whole read, a screen shown again reads as
+ *   that one stops answering, up to 30 s late with home answering (`home-link/freshness`, #4572).
+ *   A screen opened while the phone is held away from home (AW1)
  *   asks nothing, and reads at the next open or return to the front. A
  *   session this phone let go before home kept when a session was made
  *   (paulgsc/server#630), or by a build before `./let-go` under a pairing
@@ -427,8 +429,11 @@ const copy = sessionsCopy({
 
 export const homeSessionsCopy = copy.docs
 export const subscribeHomeSessions = copy.subscribe
-/** Asks home for its study sessions, once at a time, as above. */
-export const refreshHomeSessions = copy.refresh
+/** How a screen asks home for its study sessions, once at a time, as above. */
+export const homeSessionsReads: Pick<
+  typeof copy,
+  "refresh" | "watch" | "freshFor"
+> = copy
 
 /**
  * `studySessions` over what this phone knows home holds `under` its pairing,

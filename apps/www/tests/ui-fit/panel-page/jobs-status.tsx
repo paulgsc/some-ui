@@ -75,7 +75,8 @@ export const JobsStatusFixture = (): JSX.Element => (
           now={NOW}
         />
         <p style={{ margin: 0, padding: "12px 14px", fontSize: 12 }}>
-          The morning run reads these and your voice notes.
+          The morning run reads these and your voice notes, but never why you
+          let an employer’s request pass.
         </p>
       </section>
     ))}

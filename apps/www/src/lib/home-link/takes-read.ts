@@ -14,6 +14,7 @@
  * is `lib/take-library`'s, its one caller.
  */
 import type { HomeAnswer } from "@some-ui/core-utils"
+import { encodeText } from "@some-ui/core-utils"
 import type { LibraryQuery } from "@some-ui/soundbites"
 
 import { homeLink } from "./index"
@@ -34,7 +35,7 @@ export function takesPath(
   query?: LibraryQuery
 ): string {
   const pair = (key: string, value: string): string =>
-    `${key}=${encodeURIComponent(value)}`
+    `${key}=${encodeText(value)}`
   const pairs = [
     ...(query === undefined || query.kinds === null || query.kinds.length === 0
       ? [pair("kind", "all")]

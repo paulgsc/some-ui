@@ -154,9 +154,9 @@ function open(storage: MemoryStorage, shelf = memoryShelf()): void {
   })
   stop = watchVoiceNotes()
 }
-/** The app asks which version home runs, as it does at start or on return. */
+/** The app asks which version home runs, as it does at start, or on a return a while after the last. */
 const front = async (): Promise<void> => {
-  await servesRun().ask("front")
+  await servesRun().ask("start")
   await copyRunning()
 }
 const run = (send: HomeCall): Promise<unknown> =>

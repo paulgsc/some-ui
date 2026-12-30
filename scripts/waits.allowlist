@@ -43,7 +43,6 @@
 1 apps/www/src/components/device-home-glyph.tsx
 1 apps/www/src/components/episode-files.tsx
 1 apps/www/src/components/jobs/applications.tsx
-1 apps/www/src/components/jobs/brief.tsx
 1 apps/www/src/components/jobs/interview/week.tsx
 5 apps/www/src/components/jobs/pick.tsx
 1 apps/www/src/components/jobs/today.tsx
@@ -167,3 +166,6 @@
 # Input: Quickfire (#4471): a card's choices and the way back to the sets wait
 # while the owner's spoken reason records, until they stop it; never a call.
 2 apps/www/src/components/quickfire/index.tsx
+
+# Input: a day typed, or the voice note under way kept or left, before an answer
+2 apps/www/src/components/jobs/brief.tsx

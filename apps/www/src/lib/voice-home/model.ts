@@ -255,6 +255,7 @@ export const VOICE_OFS = [
   "hunch",
   "quickfire",
   "day",
+  "jobs-answer",
 ] as const
 
 /** A voice note's kind, as home is told it. */

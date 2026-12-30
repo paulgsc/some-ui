@@ -14,10 +14,10 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { HomeRequest } from "@/lib/device-backend/native-http"
 import type { AphKeeping } from "@/lib/home-link/aph"
-import { readAphOnOpen } from "@/lib/home-link/aph"
 import type { HomeLink } from "@/lib/home-link/contract"
 import type { HomeLinkState, Pairing } from "@/lib/home-link/model"
 import { createHomeLink } from "@/lib/home-link/runtime"
+import { FRESH_MS } from "@/lib/pull-refresh/policy"
 
 const BASE = "https://home.example/api/v1"
 
@@ -47,15 +47,25 @@ vi.mock("@/lib/home-link/index", async () => {
   }
 })
 
+const stops: Array<() => void> = []
 afterEach(() => {
+  for (const stop of stops.splice(0)) stop()
   made.link = null
 })
 
+/** aph's screens opened, over a page load of its own. */
+async function open(over: AphKeeping): Promise<void> {
+  const { watchAphScreens } = await import("@/lib/home-link/aph")
+  stops.push(watchAphScreens(over))
+}
+
 /** A paired link whose drain requests wait until released; `/aph` answers at once. */
 async function pairedHome(): Promise<{
+  clock: FakeClock
   sent: Array<string>
   release: () => void
 }> {
+  vi.resetModules()
   const clock = fakeClock()
   made.clock = clock
   const sent: Array<string> = []
@@ -83,6 +93,7 @@ async function pairedHome(): Promise<{
   })
   await made.link.load()
   return {
+    clock,
     sent,
     release: (): void => {
       for (const go of held.splice(0)) go()
@@ -91,17 +102,20 @@ async function pairedHome(): Promise<{
 }
 
 /** aph's store as the read sees it: kept on home or not, nothing else used. */
-function storeOf(kept: boolean): AphStore {
-  const where: AphWhere = kept
-    ? {
-        kind: "home",
-        pulled: false,
-        unsent: 0,
-        refused: [],
-        hidden: 0,
-        edits: 0,
-      }
-    : { kind: "device" }
+function storeOf(isKept: boolean): AphStore {
+  let kept = isKept
+  const onMove = new Set<() => void>()
+  const where = (): AphWhere =>
+    kept
+      ? {
+          kind: "home",
+          pulled: false,
+          unsent: 0,
+          refused: [],
+          hidden: 0,
+          edits: 0,
+        }
+      : { kind: "device" }
   return {
     get: () => ({
       settings: {
@@ -115,9 +129,18 @@ function storeOf(kept: boolean): AphStore {
       },
       entries: [],
     }),
-    subscribe: () => (): void => undefined,
-    where: () => where,
-    keepOnHome: () => kept,
+    subscribe: (listener) => {
+      onMove.add(listener)
+      return (): void => {
+        onMove.delete(listener)
+      }
+    },
+    where,
+    keepOnHome: (): boolean => {
+      kept = true
+      for (const listener of [...onMove]) listener()
+      return true
+    },
     outbox: () => null,
     sent: () => undefined,
     pulled: () => true,
@@ -156,7 +179,7 @@ describe("AR1: aph reads home beside the drain", () => {
     expect(theLink().getSnapshot().drain.kind).not.toBe("idle")
 
     const read: Array<number> = []
-    readAphOnOpen(aph(read))
+    await open(aph(read))
     await vi.waitFor(() => expect(read).toEqual([200]))
     // The drain's run is still out.
     expect(theLink().getSnapshot().drain.kind).not.toBe("idle")
@@ -164,12 +187,60 @@ describe("AR1: aph reads home beside the drain", () => {
     await draining
   })
 
+  it("opened again and again, reads about once, and again at a pull after a while (#4572)", async () => {
+    const home = await pairedHome()
+    const read: Array<number> = []
+    const keeping = aph(read)
+    for (let n = 0; n < 4; n += 1) {
+      await open(keeping)
+      for (const stop of stops.splice(0)) stop()
+      await vi.waitFor(() => expect(read).toEqual([200]))
+    }
+    await open(keeping)
+    home.clock.pass(FRESH_MS)
+    const { screenRefreshers } = await import("@/lib/pull-refresh/refreshers")
+    expect(await screenRefreshers.checkAll()).toEqual([])
+    // Once by itself as its last read stopped answering, and at the pull.
+    expect(read).toEqual([200, 200, 200])
+  })
+
+  it("leaves nothing behind once its screens close, however often the store told of a change (HERD9)", async () => {
+    const home = await pairedHome()
+    const read: Array<number> = []
+    const keeping = aph(read)
+    await open(keeping)
+    await vi.waitFor(() => expect(read).toEqual([200]))
+    for (let n = 0; n < 3; n += 1) keeping.store.keepOnHome()
+    for (const stop of stops.splice(0)) stop()
+    home.clock.pass(FRESH_MS)
+    window.dispatchEvent(new Event("online"))
+    const { screenRefreshers } = await import("@/lib/pull-refresh/refreshers")
+    expect(await screenRefreshers.checkAll()).toEqual([])
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(read).toEqual([200])
+  })
+
+  it("starts nothing when aph moves to home after its screens closed (HERD9)", async () => {
+    await pairedHome()
+    const read: Array<number> = []
+    const keeping = aph(read, false)
+    await open(keeping)
+    for (const stop of stops.splice(0)) stop()
+    keeping.store.keepOnHome()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(read).toEqual([])
+  })
+
   it("reads nothing before aph is kept on home", async () => {
     const home = await pairedHome()
     const read: Array<number> = []
-    readAphOnOpen(aph(read, false))
+    const keeping = aph(read, false)
+    await open(keeping)
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(home.sent).toEqual([])
     expect(read).toEqual([])
+    // Kept there by the lane's first run: read at once, not half a minute on.
+    keeping.store.keepOnHome()
+    await vi.waitFor(() => expect(read).toEqual([200]))
   })
 })

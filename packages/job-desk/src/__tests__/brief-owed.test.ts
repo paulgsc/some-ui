@@ -1,6 +1,6 @@
 import { MAX_OWED_PER_RUN, owed as owedAll } from "@job-desk/brief-owed"
 import type { Decisions } from "@job-desk/decisions"
-import type { MailEvent } from "@job-desk/mail"
+import { parseMailEvent, type MailEvent } from "@job-desk/mail"
 import type { NextStepAnswer } from "@job-desk/next-step"
 import { describe, expect, it } from "vitest"
 
@@ -58,6 +58,56 @@ const answer = (
 })
 
 describe("which replies the mail pass owes a deck", () => {
+  it("owes a booked one first, soonest first, and none for a step my mail showed over", () => {
+    const parsed = (value: Record<string, unknown>): MailEvent => {
+      const event = parseMailEvent(JSON.stringify(value))
+      if (!event.ok) throw new Error(event.problem)
+      return event.value
+    }
+    const booking = (outcomeId: string, day: string | null): MailEvent =>
+      parsed({
+        schema: "some-ui.job-booking/1",
+        id: `booking-${outcomeId}-18f0000000000099`,
+        outcomeId,
+        sent: "2026-12-09T18:00:00Z",
+        ...(day === null
+          ? { says: "cancelled" }
+          : {
+              says: "booked",
+              appointment: {
+                at: { day, time: null, until: null, zone: null },
+                mode: null,
+                join: null,
+                place: null,
+              },
+            }),
+      })
+    const step = (outcomeId: string, value: object): MailEvent =>
+      parsed({
+        schema: "some-ui.job-step/1",
+        id: `step-${outcomeId}`,
+        outcomeId,
+        due: "2026-12-09",
+        ...value,
+      })
+    const ids = ["1", "2", "3", "4", "5", "6", "7"].map((n) => `mail-${n}`)
+    const asked = ids.map((id) => outcome(id, "interview", "2026-12-08"))
+    expect(
+      owed({
+        mail: [
+          ...asked,
+          booking("mail-7", "2026-12-20"),
+          booking("mail-6", "2026-12-12"),
+          booking("mail-2", null),
+          step("mail-3", { settled: "done", evidence: "completed" }),
+          step("mail-4", { settled: "lapsed" }),
+        ],
+        recorded: [],
+        held: [],
+      }).map((o) => o.outcomeId)
+    ).toEqual(["mail-6", "mail-7", "mail-1", "mail-5"])
+  })
+
   it("owes one per reply that asks a next step, oldest first", () => {
     expect(
       owed({

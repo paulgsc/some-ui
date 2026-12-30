@@ -126,6 +126,17 @@ const PhoneRunningSchema = z.object({
   leftOut: z.number().int().positive().optional(),
   /** The UTC day the report last changed. */
   changedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** Of each kind left once it last tried to send, the UTC day the oldest began to wait, and the UTC day it said so; neither before it has (some-ui#4582). */
+  oldest: z
+    .record(
+      z.string().regex(/^[A-Za-z:-]{1,40}$/),
+      z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+    )
+    .optional(),
+  openedOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
 })
 
 /** One paired phone as its owner sees it (server `PhoneView`). */

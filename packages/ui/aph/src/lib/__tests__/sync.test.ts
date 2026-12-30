@@ -126,6 +126,37 @@ function keptOnHome(): AphStore {
 }
 
 describe("an exchange with home", () => {
+  it("goes on from where it was stopped after each write, sending none twice (KAA1)", async () => {
+    const store = keptOnHome()
+    let left = 1
+    const home = fakeHome({
+      fail: () => (left === 0 ? new Stopped() : null),
+    })
+    const answered: Array<string> = []
+    const send: HomeCall = async (method, path, body) => {
+      const answer = await home.send(method, path, body)
+      answered.push(`${method} ${path}`)
+      if (method !== "GET") left -= 1
+      return answer
+    }
+    let ended: unknown = null
+    for (let runs = 0; runs < 10 && ended === null; runs += 1) {
+      left = 1
+      ended = await exchangeWithHome(store, send).catch((error: unknown) => {
+        if (error instanceof Stopped) return null
+        throw error
+      })
+    }
+    expect(ended).toEqual({ kind: "synced" })
+    expect(answered).toEqual([
+      "PUT /aph/settings",
+      "PUT /aph/entries/a",
+      "PUT /aph/entries/b",
+      "PUT /aph/entries/c",
+      "GET /aph",
+    ])
+  })
+
   it("sends the outbox, reads home back, and lets go of what home holds", async () => {
     const store = keptOnHome()
     const home = fakeHome()
@@ -354,12 +385,13 @@ describe("an exchange with home", () => {
 /**
  * **AR1: aph's screens show home's record while the drain waits.**
  *
- * - _Claim:_ aph's read as its screens open (`readFromHome`, through
- *   www's `readAphOnOpen` and the link's `keep`, beside the drain) sends
- *   nothing, lays what this phone holds unsent over home's record, and
- *   drops a record it read before a send's receipt or another read reached
- *   the store; so home's history shows before the lane's own exchange has
- *   run, and never over a newer record.
+ * - _Claim:_ aph's read while its screens are open (`readFromHome`, through
+ *   www's `watchAphScreens`, beside the queue: HERD9) sends nothing, lays
+ *   what this phone holds unsent over home's record, and never lays a record
+ *   a send's receipt or another read overtook over what shows: it is asked
+ *   for once more, by the read and by the lane's own exchange. So home's
+ *   history shows before the lane's exchange has run, and never over a newer
+ *   record.
  * - _Family:_ the outbox (empty, entries waiting, settings waiting) ×
  *   home's record (many entries, none) × aph kept on home or not yet × the
  *   link's drain idle or held by another lane's run × the read's answer
@@ -370,11 +402,14 @@ describe("an exchange with home", () => {
  *   `lib/home-link/__tests__/aph-read.test.ts` for the read going beside a
  *   drain run that is held; `components/__tests__/device-home-glyph.test.tsx`
  *   for aph's screens asking it once as they mount.
- * - _Tolerance:_ one read each opening, asked again only while the link is
- *   busy with the person's own run; one home answers busy, or that finds no
- *   answer, leaves the outbox alone shown until the lane's run or the next
- *   opening; so does a read dropped because aph's own exchange ended part
- *   way after its receipt (a stop, no answer), until that lane's next run.
+ * - _Tolerance:_ when it reads, and again, is HERD9's to say; until home has
+ *   answered, the outbox alone is shown. A record is not asked for again
+ *   within `FRESH_MS` though aph's screens closed between, so what another
+ *   phone sent in those shows at the next pull. A read overtaken twice, the
+ *   lane's included, shows nothing new until that lane's next run, a pull,
+ *   or a read once `FRESH_MS` have passed. The time a pull gives as the last
+ *   read is this read's; the lane's own may be later. Before aph is kept on
+ *   home, which its lane's first run does in its turn, nothing of home's shows.
  */
 describe("aph's read of home as its screens open (AR1)", () => {
   it("shows home's history with what waits laid over it, sending nothing", async () => {
@@ -421,9 +456,10 @@ describe("aph's read of home as its screens open (AR1)", () => {
     const held: { release: (() => void) | null } = { release: null }
     const late: HomeCall = async (method, path, body) => {
       const answer = await home.send(method, path, body)
-      await new Promise<void>((resolve) => {
-        held.release = resolve
-      })
+      if (held.release === null)
+        await new Promise<void>((resolve) => {
+          held.release = resolve
+        })
       return answer
     }
     const landed = readFromHome(store, late)
@@ -453,6 +489,95 @@ describe("aph's read of home as its screens open (AR1)", () => {
     expect(store.get().settings.tolerance).toBe(200)
     expect(store.outbox()?.settings ?? null).toBeNull()
   })
+
+  it("asks once more where a send's receipt overtook it, so home's history shows though that send ended part way", async () => {
+    const home = fakeHome()
+    home.held.set("z", entry("z", "2026-09-16"))
+    const store = keptOnHome()
+    let isFirst = true
+    const overtaken: HomeCall = async (method, path, body) => {
+      const answer = await home.send(method, path, body)
+      if (isFirst) {
+        isFirst = false
+        await exchangeWithHome(store, (how, to, what) =>
+          to === "/aph" || to.endsWith("/b")
+            ? Promise.reject(new Stopped())
+            : home.send(how, to, what)
+        ).catch(() => undefined)
+      }
+      return answer
+    }
+    expect(await readFromHome(store, overtaken)).toEqual({ kind: "synced" })
+    expect(store.get().entries.map(({ id }) => id)).toContain("z")
+    expect(store.where()).toMatchObject({ pulled: true })
+  })
+
+  it.each([
+    ["once", ["y"]],
+    ["twice", ["y", "z"]],
+  ])(
+    "the lane's own read, overtaken %s by another, never takes away what that one brought",
+    async (_, theirs) => {
+      const home = fakeHome()
+      const store = keptOnHome()
+      const coming = [...theirs]
+      await exchangeWithHome(store, async (method, path, body) => {
+        const answer = await home.send(method, path, body)
+        const id = path === "/aph" ? coming.shift() : undefined
+        if (id !== undefined) {
+          // Another phone's, read by a pull while this answer is on its way.
+          home.held.set(id, entry(id, id === "y" ? "2026-09-16" : "2026-09-17"))
+          await readFromHome(store, home.send)
+        }
+        return answer
+      })
+      expect(store.get().entries.map(({ id }) => id)).toEqual(
+        expect.arrayContaining(["a", "b", "c", ...theirs])
+      )
+      expect(store.where()).toMatchObject({ unsent: 0 })
+    }
+  )
+
+  const lane: typeof readFromHome = (store, send) =>
+    exchangeWithHome(store, send, () => true)
+
+  it.each([
+    ["the newer first, both beside the queue", 1, readFromHome, readFromHome],
+    ["the older first, both beside the queue", 0, readFromHome, readFromHome],
+    ["the newer first, the lane's own", 1, readFromHome, lane],
+    ["the older first, the newer the lane's", 0, readFromHome, lane],
+    ["the newer first, the older the lane's", 1, lane, readFromHome],
+    ["the older first, the lane's own", 0, lane, readFromHome],
+  ] as const)(
+    "two answers landing together never leave the older one shown: %s",
+    async (_, first, askOlder, askNewer) => {
+      // Each head start, in promise steps, one may have on the other.
+      for (let steps = 0; steps < 12; steps += 1) {
+        const home = fakeHome()
+        const store = keptOnHome()
+        await exchangeWithHome(store, home.send)
+        const landing: Array<() => void> = []
+        const held: HomeCall = async (method, path, body) => {
+          const answer = await home.send(method, path, body)
+          await new Promise<void>((resolve) => landing.push(resolve))
+          return answer
+        }
+        const older = askOlder(store, held)
+        await vi.waitFor(() => expect(landing).toHaveLength(1))
+        home.held.set("z", entry("z", "2026-09-16"))
+        const newer = askNewer(store, held)
+        await vi.waitFor(() => expect(landing).toHaveLength(2))
+        landing[first]?.()
+        for (let n = 0; n < steps; n += 1) await Promise.resolve()
+        landing[1 - first]?.()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        // One asked for once more is let through as well.
+        landing[2]?.()
+        await Promise.all([older, newer])
+        expect(store.get().entries.map(({ id }) => id)).toContain("z")
+      }
+    }
+  )
 
   it("with nothing waiting, shows home's record and takes home's settings", async () => {
     const home = fakeHome()

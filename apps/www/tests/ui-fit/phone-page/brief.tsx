@@ -9,9 +9,18 @@
 import type { JSX } from "react"
 import { sampleBrief } from "@some-ui/job-desk/sample"
 
+import {
+  REPLACED,
+  REPLACED_BOOKING,
+  seedAppointments,
+  seedRequests,
+} from "@/test-support/jobs-asks"
 import { UNPAIRED } from "@/lib/home-link/model"
 import { phoneJobs } from "@/lib/jobs"
+import type { Level } from "@/lib/jobs/concerns"
+import { askOwner } from "@/lib/jobs/voice-forms"
 import { BriefScreen } from "@/components/jobs/brief"
+import { ComingUp } from "@/components/jobs/brief-links"
 import { KeptOnHome } from "@/components/jobs/parts"
 import { JobsToday } from "@/components/jobs/today"
 
@@ -38,6 +47,8 @@ function seed(): string {
   return id
 }
 
+const noop = (): void => undefined
+
 /** One application read from mail, and three asks of it, seeded once per page. */
 let asked = false
 
@@ -60,7 +71,8 @@ function seedAsks(): void {
         on: "2026-12-01",
       },
     ],
-    false
+    false,
+    0
   )
   const ask = (
     id: string,
@@ -69,7 +81,8 @@ function seedAsks(): void {
   ): boolean =>
     jobs.keeping.merged(
       [{ ...mail, id, at: `${on}T18:00:00Z`, type: "outcome", event, on }],
-      false
+      false,
+      0
     )
   ask("mail-a1", "screen", "2026-12-07")
   ask("mail-a2", "interview", "2026-12-08")
@@ -80,16 +93,137 @@ function seedAsks(): void {
   jobs.keeping.briefsFetched([{ name, file }], name, [])
 }
 
+let inbox = false
+
+function seedInbox(): void {
+  if (inbox) return
+  inbox = true
+  seedRequests(phoneJobs())
+  // As a phone that has read home's record; `jobs-asks` is one that hasn't.
+  phoneJobs().keeping.merged([], true, 0)
+}
+
 const Asks = (): JSX.Element => {
   seedAsks()
   return (
     <KeptOnHome value={UNPAIRED}>
-      <JobsToday />
+      <JobsToday level={{ at: "concerns" }} onToday={noop} />
     </KeptOnHome>
   )
 }
 
-const noop = (): void => undefined
+/** Today over the fictional inbox, a job in every concern, at `level` (JC4). */
+const concerns = (level: Level): (() => JSX.Element) => {
+  const At = (): JSX.Element => {
+    seedInbox()
+    return (
+      <KeptOnHome value={UNPAIRED}>
+        <JobsToday level={level} onToday={noop} />
+      </KeptOnHome>
+    )
+  }
+  return At
+}
+
+/** The sample's last card, where I answer: past every page there is. */
+const LAST = Number.MAX_SAFE_INTEGER
+
+/** The same inbox once I began one ask, put one aside and booked one (JC4). */
+const Work = (): JSX.Element => {
+  seedInbox()
+  const jobs = phoneJobs()
+  jobs.draft(askOwner("mail-18f0000000000004"), {
+    form: "ask",
+    open: null,
+    day: "",
+    note: "",
+    wholeJob: false,
+    openedOn: "2026-12-29",
+  })
+  jobs.answerOutcome("mail-18f0000000000008", { answer: "later" })
+  jobs.answerOutcome("mail-18f0000000000005", { answer: "scheduled" })
+  return (
+    <KeptOnHome value={UNPAIRED}>
+      <JobsToday level={{ at: "concerns" }} onToday={noop} />
+    </KeptOnHome>
+  )
+}
+
+let booked = false
+const seedBooked = (): void => {
+  if (booked) return
+  booked = true
+  seedAppointments(phoneJobs())
+}
+
+/** What is booked, moved, called off and gone by, over Interview's practice (JC4). */
+const Appointments = (): JSX.Element => {
+  seedBooked()
+  return (
+    <div className="flex flex-col gap-6">
+      <ComingUp only="appointments" />
+    </div>
+  )
+}
+
+/** One ask of the fictional inbox at slide `card` (JC4). */
+const slide = (message: string, card: number): (() => JSX.Element) => {
+  const At = (): JSX.Element => {
+    seedInbox()
+    return (
+      <div
+        style={{ display: "flex", flexDirection: "column", minHeight: "100%" }}
+      >
+        <BriefScreen
+          outcomeId={`mail-18f00000000000${message}`}
+          card={card}
+          onCard={noop}
+        />
+      </div>
+    )
+  }
+  return At
+}
+
+/** A call my mail says is booked, where I say what I did about it. */
+const Booked = (): JSX.Element => {
+  seedBooked()
+  return <BookedSlide />
+}
+
+const BookedSlide = slide("09", 3)
+
+let moved = false
+const seedMoved = (): void => {
+  seedInbox()
+  if (moved) return
+  moved = true
+  phoneJobs().keeping.merged([REPLACED, REPLACED_BOOKING], false, 0)
+}
+
+/** An interview they moved, whose first time my mail had booked (#4640). */
+const Moved = (): JSX.Element => {
+  seedMoved()
+  return <MovedSlide />
+}
+
+const MovedSlide = slide("09", 0)
+
+const PassSlide = slide("04", 3)
+
+/** Letting one pass, of a job that asked two things. */
+const Pass = (): JSX.Element => {
+  seedInbox()
+  phoneJobs().draft(askOwner("mail-18f0000000000004"), {
+    form: "ask",
+    open: "no-go",
+    day: "",
+    note: "",
+    wholeJob: true,
+    openedOn: "2026-12-29",
+  })
+  return <PassSlide />
+}
 
 /** An ask no brief has come for, where I answer it. */
 const AskBare = (): JSX.Element => {
@@ -111,8 +245,25 @@ const brief = (card: number): (() => JSX.Element) => {
 
 export const BRIEF_FIXTURES = {
   "brief-first": routed(brief(0), "/jobs/brief/x"),
-  "brief-last": routed(brief(5), "/jobs/brief/x"),
+  "brief-last": routed(brief(LAST), "/jobs/brief/x"),
   "jobs-asks": routed(Asks, "/jobs"),
+  "jobs-concerns": routed(concerns({ at: "concerns" }), "/jobs"),
+  "jobs-steps": routed(
+    concerns({ at: "steps", concern: "interview" }),
+    "/jobs"
+  ),
+  "jobs-choose": routed(concerns({ at: "asks", step: "choose-time" }), "/jobs"),
+  "jobs-appointments": routed(Appointments, "/jobs"),
+  "jobs-work": routed(Work, "/jobs"),
+  "ask-pass": routed(Pass, "/jobs/brief/x"),
+  "ask-exact": routed(slide("04", 0), "/jobs/brief/x"),
+  "ask-times": routed(slide("05", 0), "/jobs/brief/x"),
+  "ask-applied": routed(slide("05", 1), "/jobs/brief/x"),
+  "ask-company": routed(slide("05", 2), "/jobs/brief/x"),
+  "ask-action": routed(slide("09", 3), "/jobs/brief/x"),
+  "ask-booked": routed(Booked, "/jobs/brief/x"),
+  "ask-moved": routed(Moved, "/jobs/brief/x"),
+  "ask-notice": routed(slide("13", 0), "/jobs/brief/x"),
   "ask-bare": routed(AskBare, "/jobs/brief/x"),
 }
 

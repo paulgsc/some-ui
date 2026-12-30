@@ -13,20 +13,22 @@
  * lane is handed to the app shell while aph's screens are mounted
  * (`useHandLane`), so aph drains while it is open.
  *
- * AR1: as aph's screens open they also read home's record once
- * (`readAphOnOpen`), through the link's `keep`, which goes beside the
- * drain's run: what home holds shows however long the lanes' sends take
- * (a reinstalled phone re-sending everything, #3197).
+ * AR1: while aph's screens are open they also read home's record
+ * (`watchAphScreens`), beside the queue (`./beside`, HERD9): what home holds
+ * shows however long the lanes' sends take, from when aph is kept on home,
+ * which its lane's first run does in its turn (a reinstalled phone, #3197).
  */
 import { useSyncExternalStore } from "react"
 import type { AphStore, AphWhere } from "@some-ui/aph"
 import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
 
+import { APH_PULL } from "./aph-words"
+import type { Beside } from "./beside"
+import { createBeside } from "./beside"
+import { pullsBeside } from "./beside-pull"
 import { homeVersion } from "./home-version"
-import { homeLink } from "./index"
 import type { Lane, LaneCounts } from "./lanes"
 import { onHomeVersion } from "./serves-now"
-import { answered, askWhileBusy } from "./while-busy"
 
 /** aph's store, its exchange with home over it, and its read of home's record. */
 export type AphKeeping = {
@@ -39,22 +41,35 @@ export type AphKeeping = {
   read: (store: AphStore, send: HomeCall) => Promise<HomeExchanged>
 }
 
+let reads: Beside | null = null
+
+/** The read of home's aph record, over the first `aph` handed in, as the lane's is. */
+function aphRead({ store, read }: AphKeeping): Beside {
+  reads ??= createBeside(() => [
+    (send: HomeCall): Promise<HomeExchanged> => read(store, send),
+  ])
+  return reads
+}
+
 /**
- * Reads home's aph record into the store once (AR1), as aph's screens
- * open; never rejects. Paired and kept on home only: otherwise the store
- * has nothing home holds to show. A screen's read on its own (`onItsOwn`):
- * held while away (AW1), asked again while the link is busy with the
- * person's own run (`askWhileBusy`). How it went is the lane's mark's to
- * say at its next run; a read that found nothing leaves the store as it was.
+ * Reads home's aph record into the store while aph's screens show it, and at
+ * every pull (AR1, HERD9), from when aph is kept on home: until then this
+ * phone's own record is what shows, and there is nothing to lay it over. Returns the stop. One that found nothing leaves
+ * the store, and the lane's mark, as they were.
  */
-export function readAphOnOpen({ store, read }: AphKeeping): void {
-  if (store.where().kind !== "home") return
-  void askWhileBusy(() =>
-    answered(
-      () => homeLink().keep((send) => read(store, send), { onItsOwn: true }),
-      (ended) => ({ kind: "answered" as const, ended })
-    )
-  )
+export function watchAphScreens(aph: AphKeeping): () => void {
+  const read = aphRead(aph)
+  let stops: ReadonlyArray<() => void> = []
+  const start = (): void => {
+    if (stops.length > 0 || aph.store.where().kind !== "home") return
+    stops = [read.watch(), pullsBeside([[APH_PULL, read]])]
+  }
+  const moved = aph.store.subscribe(start)
+  start()
+  return () => {
+    moved()
+    for (const stop of stops) stop()
+  }
 }
 
 function editsOf(where: AphWhere): number {
@@ -97,6 +112,7 @@ export function aphLane(aph: AphKeeping): Lane {
 function declared({ store, ...aph }: AphKeeping): Lane {
   return {
     id: "aph",
+    urgency: () => "awaited",
     exchange: (send, { stands }) =>
       store.where().kind === "home" || store.keepOnHome()
         ? aph.exchange(store, send, stands)
@@ -105,6 +121,7 @@ function declared({ store, ...aph }: AphKeeping): Lane {
             why: "this phone couldn't move aph's record",
           }),
     revision: () => editsOf(store.where()),
+    whole: () => editsOf(store.where()),
     subscribe: (listener) => {
       const stop = store.subscribe(listener)
       // What another version of home refused goes again (RFA1).

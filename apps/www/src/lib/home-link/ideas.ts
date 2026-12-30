@@ -161,12 +161,19 @@ export function ideasWaiting(
   readonly waiting: number
   readonly held: number
   readonly refused: number
+  /** When each that waits was sent on this phone. */
+  readonly since: ReadonlyArray<string>
 } {
   const ideas = ideaKeeping()?.forHome() ?? []
   const sent = heldUnder(storage, pairing)
-  if (sent === null) return { waiting: ideas.length, held: 0, refused: 0 }
+  const going = sent === null ? ideas : ideasToSend(ideas, sent)
+  const waits = {
+    waiting: going.length,
+    since: going.map(({ sentAt }) => sentAt),
+  }
+  if (sent === null) return { ...waits, held: 0, refused: 0 }
   return {
-    waiting: ideasToSend(ideas, sent).length,
+    ...waits,
     held: answeredIds(ideas, sent, "held").length,
     refused: answeredIds(ideas, sent, "refused").length,
   }

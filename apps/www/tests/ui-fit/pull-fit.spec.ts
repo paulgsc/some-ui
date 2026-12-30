@@ -6,7 +6,7 @@
  * app's profile) at the phone's sizes (`PHONE_VIEWPORTS`, 780x390 among
  * them), in each phase it shows something (`./phone-page/pull.tsx`). Each
  * must leave the page as it was (the measure the panel sweep uses), keep its
- * words on one line (two for a failure that names what), and sit inside the
+ * words on one line (two for one that names what), and sit inside the
  * phone across. Armed, the pill rests whole inside the page body, below the
  * header; pulling, it is still coming down from under the header, and the
  * body clips what has not come down yet. Once let go (checking, done,
@@ -41,8 +41,16 @@ const PHASES = {
   "pull-done": "notice",
   "pull-failed": "notice",
   "pull-failed-named": "notice",
+  "pull-failed-last": "notice",
+  "pull-still": "notice",
   "pull-offline": "notice",
 } as const satisfies Record<PullId, "coming" | "rest" | "notice">
+
+const TWO_LINES: ReadonlySet<string> = new Set([
+  "pull-failed-named",
+  "pull-failed-last",
+  "pull-still",
+])
 
 test.describe("the drag-down indicator fits the phone", () => {
   PAGE.skipUnbuilt()
@@ -94,10 +102,10 @@ test.describe("the drag-down indicator fits the phone", () => {
           }
         })
 
-        // One line, but a failure that names what it could not read may
-        // take two on a narrow phone.
+        // One line, but one that names what it could not read, or what it is
+        // still reading, may take two on a narrow phone.
         expect(fit.lines, "the words wrap").toBeLessThanOrEqual(
-          fixture === "pull-failed-named" ? 2 : 1
+          TWO_LINES.has(fixture) ? 2 : 1
         )
         expect(fit.left).toBeGreaterThanOrEqual(0)
         expect(fit.right).toBeLessThanOrEqual(fit.width)

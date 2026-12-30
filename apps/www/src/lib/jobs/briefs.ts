@@ -6,57 +6,70 @@
  * is found by the reply's own id. Of several versions, the highest `-rN`
  * stands (`standingBriefs`), whatever order home served them in.
  */
+import { addDays, dayOf } from "@some-ui/core-utils"
 import type {
+  Applied,
+  Appointment,
   Board,
   JobBrief,
-  JobStep,
   NextStepKind,
+  OwnTime,
+  Request,
+  Settlement,
   StepState,
+  When,
 } from "@some-ui/job-desk"
-import { standingBriefs, stepOf, stepState } from "@some-ui/job-desk"
+import {
+  appliedOf,
+  byOwnTime,
+  movedOn,
+  ownDay,
+  ownTime,
+  pacificDay,
+  requestOf,
+  settledIn,
+  standingBriefs,
+  stepOf,
+  stepState,
+} from "@some-ui/job-desk"
 
-import type { Application, Owed } from "./course"
+import { BRIEF_WORDS } from "./brief-words"
+import type { Answered, Application, Owed } from "./course"
 import {
   applicationsOf,
   isYours,
   noticeBoard,
   openAskIds,
+  asksSent,
+  replacedAsks,
   standingAnswers,
 } from "./course"
-import type { JobEvent, JobsState } from "./model"
-import { byRecorded } from "./standing"
+import type { JobEvent, JobsState, Outcome } from "./model"
+import { byRecorded, debriefOf } from "./standing"
 
-type Answered = JobEvent & { type: "answered" }
-type Settled = JobEvent & { type: "step-settled" }
+/** What stands of each step mail speaks of, by the reply's id (`settledIn`). */
+const settledSteps = (state: JobsState): ReadonlyMap<string, Settlement> =>
+  settledIn(state.log.flatMap((e) => settlementOf(e) ?? []))
 
-/**
- * What the mail pass settled of each step I left owed past its day, by the
- * reply's id (JOBMAIL-ACT): home records one per step, and the first stands.
- */
-function settledSteps(state: JobsState): ReadonlyMap<string, Settled> {
-  const settled = new Map<string, Settled>()
-  for (const e of state.log) {
-    if (e.type === "step-settled" && !settled.has(e.outcomeId))
-      settled.set(e.outcomeId, e)
+/** An event home recorded of a step from mail, as job-desk's file; null for any other. */
+function settlementOf(e: JobEvent): Settlement | null {
+  if (e.type === "step-settled") {
+    const { type: _type, source: _source, at: _at, ...rest } = e
+    return { ...rest, schema: "some-ui.job-step/1" }
   }
-  return settled
-}
-
-/** A settled event as job-desk's file, for `stepState`. */
-const asStep = (e: Settled): JobStep => {
-  const { type: _type, source: _source, at: _at, ...rest } = e
-  return { ...rest, schema: "some-ui.job-step/1" }
+  if (e.type === "step-booking") {
+    const { type: _type, source: _source, at: sent, ...rest } = e
+    return { ...rest, sent, schema: "some-ui.job-booking/1" }
+  }
+  return null
 }
 
 /** Where the step of the reply `outcomeId` stands: my answer over what mail showed. */
 function stateOf(
   answer: Answered | undefined,
-  settled: Settled | undefined
+  settled: Settlement | undefined
 ): StepState {
-  return stepState(
-    answer ?? null,
-    settled === undefined ? null : asStep(settled)
-  )
+  return stepState(answer ?? null, settled ?? null)
 }
 
 /**
@@ -70,24 +83,211 @@ export type BriefView = {
   readonly board: Board | null
   /** The company and role of a reply, as the record has them; null for one it lacks. */
   readonly names: Names | null
+  /** Whether it is a reply that matched no job here (C1942). */
+  readonly unmatched: boolean
   /** Whether it was read from my mail, so letting it pass trashes its email. */
   readonly mailed: boolean
+  /** Its application's fingerprint, or null when it matched none. */
+  readonly job: string | null
+  /** The application as it was when I sent it, or null when it matched none. */
+  readonly applied: Omit<Applied, "card"> | null
+  /** What my mail says of its appointment that my answer doesn't, or null. */
+  readonly beside: Beside | null
+  /** The appointment my mail has booked, while I'm going through with it. */
+  readonly appointment: Appointment | null
+  /**
+   * That it takes the place of an earlier ask of theirs, as its email says
+   * (else null): the time that one was set for and isn't now, when the record
+   * has it, and `how`: they moved it, wrote again of the same kind of step,
+   * or ask another kind.
+   */
+  readonly insteadOf: {
+    readonly how: "moved" | "again" | "other"
+    readonly at: When | null
+  } | null
+  /** The later ask that took its place, or null while it stands. */
+  readonly replacedBy: string | null
   /** What it asks and the day it came; null once it was taken back or its job ended (`openAskIds`). */
   readonly ask: Omit<Owed, "id"> | null
 }
 
 /** Whether the event `id` was read from my mail, not recorded by me. */
-export function isFromMail(state: JobsState, id: string): boolean {
+function isFromMail(state: JobsState, id: string): boolean {
   return state.log.some(
     (e) => e.id === id && "source" in e && e.source === "mail"
   )
 }
 
+/** Whether a deck's saved application holds anything at all. */
+const holdsAny = ({ on, board, location, pay, saved }: Applied): boolean =>
+  saved.length > 0 || [on, board, location, pay].some((part) => part !== null)
+
+/**
+ * What was kept of the application the reply `outcomeId` answers: what its
+ * deck saved, else what the record itself has, never what was looked up
+ * since. Of a posting applied to more than once, the last sent by the day of
+ * the reply; null when none was.
+ */
+function appliedAt(state: JobsState, outcomeId: string): BriefView["applied"] {
+  const brief = standingBriefs(state.briefs).get(outcomeId)
+  const saved = brief === undefined ? null : appliedOf(brief)
+  if (saved !== null && holdsAny(saved)) return saved
+  const event = state.log.find((e) => e.id === outcomeId)
+  if (event?.type !== "outcome") return null
+  const { fingerprint, on: asked } = event
+  const mailed = byRecorded(state.log)
+    .flatMap((e) =>
+      e.type === "applied" && e.fingerprint === fingerprint && e.on <= asked
+        ? [e]
+        : []
+    )
+    .at(-1)
+  const sent = applicationsOf(state)
+    .flatMap((a) => {
+      if (a.via !== "pick" || a.fingerprint !== fingerprint) return []
+      const debrief = debriefOf(state, a.day, a.pick.id)
+      const on =
+        debrief?.result === "submitted"
+          ? dayOf(new Date(debrief.at))
+          : mailed !== undefined && mailed.on >= a.day
+            ? mailed.on
+            : null
+      return on === null || on > asked ? [] : [{ on, pick: a.pick, day: a.day }]
+    })
+    .sort((a, b) => a.on.localeCompare(b.on))
+    .at(-1)
+  if (sent === undefined) {
+    return mailed === undefined
+      ? null
+      : {
+          on: mailed.on,
+          board: mailed.board,
+          location: mailed.location,
+          pay: null,
+          saved: [],
+        }
+  }
+  const { location, compensation } = sent.pick.posting
+  return {
+    on: sent.on,
+    board: mailed !== undefined && mailed.on >= sent.day ? mailed.board : null,
+    location,
+    pay: compensation,
+    saved: [sent.pick.wants],
+  }
+}
+
 type Names = { readonly company: string; readonly role: string | null }
+
+/**
+ * What the ask `outcomeId` takes the place of, by its email's own word
+ * (`replaces`), or null.
+ *
+ * JT5 (promise, Change-Kind: defect, #4640):
+ * - Claim: an ask that takes an earlier one's place says so at its head, with
+ *   the time that one had where the record has it, and never says a time is
+ *   off that still stands.
+ * - Family: what the record has of the earlier ask: nothing, no time, one my
+ *   mail booked, a day I said, one its deck set, times it only offered, done;
+ *   its kind; one of another job; one booked before the later came, or since;
+ *   one that itself took another's place; two asks that both take its place;
+ *   and a new time that is the old one.
+ * - Proof: `__tests__/concerns.test.ts`, "JT5".
+ */
+function insteadOf(
+  state: JobsState,
+  outcomeId: string
+): BriefView["insteadOf"] {
+  const briefs = standingBriefs(state.briefs)
+  const requestFor = (id: string): Request | null => {
+    const brief = briefs.get(id)
+    return brief === undefined ? null : requestOf(brief)
+  }
+  const request = requestFor(outcomeId)
+  const named = request?.replaces ?? null
+  if (request === null || named === null) return null
+  const event = state.log
+    .flatMap((e) =>
+      e.id === named && (e.type === "outcome" || e.type === "mail-waiting")
+        ? [e.event]
+        : []
+    )
+    .at(0)
+  // One this record never had is still what the email says.
+  if (event === undefined) return { how: "again", at: null }
+  // One booked since stands, and so does one of another job: the deck named
+  // the wrong one.
+  const over = overAsks(state)
+  const [job, other] = [
+    fingerprintOf(state, outcomeId),
+    fingerprintOf(state, named),
+  ]
+  if (!over.has(named) || (job !== null && other !== null && job !== other))
+    return null
+  const kind = stepKindOf(state, named) ?? KIND_OF_EVENT[event]
+  const settled = settledSteps(state)
+  const answers = standingAnswers(state.log)
+  /** When the ask `id` was set for: as my mail has it, else by my own word, a day alone. */
+  const timeOf = (id: string): When | null => {
+    const answer = answers.get(id)
+    if (answer?.answer === "done") return null
+    const mailed = appointmentOf(settled.get(id))?.at ?? null
+    if (mailed !== null) return mailed
+    if (answer?.answer === "scheduled" && answer.on !== undefined)
+      return { day: answer.on, time: null, until: null, zone: null }
+    const happens = requestFor(id)?.happens ?? null
+    return happens?.is === "set" ? happens.at : null
+  }
+  // The last time they had set, however often they moved it.
+  let at: When | null = null
+  const seen = new Set<string>()
+  for (
+    let id: string | null = named;
+    id !== null && at === null && over.has(id) && !seen.has(id);
+    id = requestFor(id)?.replaces ?? null
+  ) {
+    seen.add(id)
+    at = timeOf(id)
+  }
+  const { happens } = request
+  const booked = appointmentOf(settled.get(outcomeId))?.at ?? null
+  const now = [
+    ...(happens === null
+      ? []
+      : happens.is === "set"
+        ? [happens.at]
+        : happens.times),
+    ...(booked === null ? [] : [booked]),
+  ]
+  if (at !== null && now.some(isAt(at))) at = null
+  const isSame = kind === request.kind
+  return { how: !isSame ? "other" : at === null ? "again" : "moved", at }
+}
+
+/** The kind of step an ask's event tells before a deck does. */
+const KIND_OF_EVENT: Readonly<Partial<Record<Outcome, NextStepKind>>> = {
+  screen: "phone-screen",
+  interview: "interview",
+  offer: "offer",
+  reply: "reply",
+}
+
+/** Whether a time is, or may be, `at`: a day alone may be any time of it. */
+const isAt = (at: When): ((other: When) => boolean) => {
+  const one = ownTime(at)
+  return (other) => {
+    const { day, minutes } = ownTime(other)
+    return (
+      day === one.day &&
+      (minutes === null || one.minutes === null || minutes === one.minutes)
+    )
+  }
+}
 
 /** The deck, answer and step for the reply recorded as `outcomeId`. */
 export function briefView(state: JobsState, outcomeId: string): BriefView {
   const answer = standingAnswers(state.log).get(outcomeId)
+  const settled = settledSteps(state).get(outcomeId)
   const event = state.log.find((e) => e.id === outcomeId)
   const open =
     event?.type === "mail-waiting" ||
@@ -95,10 +295,20 @@ export function briefView(state: JobsState, outcomeId: string): BriefView {
   return {
     brief: standingBriefs(state.briefs).get(outcomeId) ?? null,
     answer: answer ?? null,
-    step: stateOf(answer, settledSteps(state).get(outcomeId)),
+    step: stateOf(answer, settled),
+    beside: besideOf(answer, settled),
+    appointment:
+      answer === undefined || goingThrough(answer)
+        ? appointmentOf(settled)
+        : null,
     board: noticeBoard(state.log, outcomeId),
     names: namesOf(state, applicationsOf(state), outcomeId),
+    unmatched: event?.type === "mail-waiting",
     mailed: isFromMail(state, outcomeId),
+    job: fingerprintOf(state, outcomeId),
+    applied: appliedAt(state, outcomeId),
+    insteadOf: insteadOf(state, outcomeId),
+    replacedBy: replacedAsks(state).get(outcomeId) ?? null,
     ask:
       open && isYours(event.event)
         ? { event: event.event, on: event.on }
@@ -123,10 +333,22 @@ export function stepKindOf(
  * Whether an answer means I'm going through with the step and haven't said
  * it's done: scheduled, or a retired go, read as going through with no day.
  */
-const goingThrough = (
+export const goingThrough = (
   a: Answered
 ): a is Answered & { answer: "scheduled" | "go" } =>
   a.answer === "scheduled" || a.answer === "go"
+
+/**
+ * The asks a later one took the place of and that are over (`movedOn`): what I
+ * or my mail booked of one after the later came still stands.
+ */
+export const overAsks = (state: JobsState): ReadonlySet<string> =>
+  movedOn(
+    replacedAsks(state),
+    asksSent(state.log),
+    standingAnswers(state.log),
+    state.log.flatMap((e) => settlementOf(e) ?? [])
+  )
 
 /**
  * The decks of the steps among `outcomes` (every reply of an application)
@@ -142,14 +364,20 @@ export function goingBriefs(
   const briefs = standingBriefs(state.briefs)
   const answers = standingAnswers(state.log)
   const settled = settledSteps(state)
+  const over = overAsks(state)
   return outcomes
     .flatMap((id): ReadonlyArray<{ outcomeId: string; at: string }> => {
       if (!briefs.has(id)) return []
       const a = answers.get(id)
       if (a !== undefined) return goingThrough(a) ? [a] : []
       const s = settled.get(id)
-      return s?.settled === "scheduled" ? [s] : []
+      return s !== undefined && stepState(null, s).state === "scheduled"
+        ? state.log.flatMap((e) =>
+            e.id === s.id ? [{ outcomeId: id, at: e.at }] : []
+          )
+        : []
     })
+    .filter((g) => !over.has(g.outcomeId))
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
     .map((g) => g.outcomeId)
 }
@@ -157,13 +385,22 @@ export function goingBriefs(
 /** A step I'm going through with, for Today's "Coming up". */
 export type Booked = {
   readonly outcomeId: string
-  /** The company, and the role when known, from the deck or the record. */
-  readonly company: string
+  /** The company, and the role when known, from the deck or the record; null for a job no longer listed. */
+  readonly company: string | null
   readonly role: string | null
   /** What kind of step, when a deck says. */
   readonly kind: NextStepKind | null
-  /** The day I set, when I set one. */
+  /** The day I set, or with none of mine the one my mail has. */
   readonly on: string | null
+  /**
+   * Where it stands today: ahead (with no day too), its day passed with
+   * nothing said of how it went, or called off, which is said for a week.
+   */
+  readonly standing: "ahead" | "passed" | "called-off"
+  /** What my mail has of the appointment, whether or not it agrees with me. */
+  readonly appointment: Appointment | null
+  /** What my mail says otherwise than my answer, which stands (`besideOf`). */
+  readonly beside: Beside | null
   /**
    * The newest ask of the same application that was sent, or reached this
    * phone, after it was booked, or null: it may move this one, and nothing
@@ -173,8 +410,77 @@ export type Booked = {
   readonly newer: string | null
 }
 
-/** The company and role a reply is about, from the record, when no deck says. */
-function namesOf(
+/** What my mail has that my answer doesn't: it is off, done, or for another day. */
+export type Beside =
+  | { readonly says: "called-off" | "done" }
+  | { readonly says: "moved"; readonly to: When }
+
+/**
+ * The appointment my mail has booked, whichever of its files says so: a
+ * settlement has its day alone. Null when mail has none, or it is off.
+ */
+function appointmentOf(e: Settlement | undefined): Appointment | null {
+  if (e === undefined) return null
+  if (e.schema === "some-ui.job-booking/1")
+    return e.says === "booked" ? e.appointment : null
+  const at =
+    e.settled === "scheduled" && e.on !== undefined
+      ? { day: e.on, time: null, until: null, zone: null }
+      : null
+  return at === null ? null : { at, mode: null, join: null, place: null }
+}
+
+/**
+ * Of a step I said I scheduled, what mail says otherwise, or null: it goes by
+ * the day, whichever came first, and a day where I gave none is no other.
+ */
+function besideOf(
+  answer: Answered | undefined,
+  settled: Settlement | undefined
+): Beside | null {
+  if (answer === undefined || !goingThrough(answer)) return null
+  const { state } = stepState(null, settled ?? null)
+  if (state === "cancelled") return { says: "called-off" }
+  if (state === "done") return { says: "done" }
+  const to = appointmentOf(settled)?.at ?? null
+  const mine = answer.answer === "scheduled" ? answer.on : undefined
+  return to === null || mine === undefined || ownDay(to) === mine
+    ? null
+    : { says: "moved", to }
+}
+
+/** When a row comes in a list (JT4): as my mail has it, else on the day I said, and last with none. */
+const timeOfRow = ({ on, appointment }: Booked): OwnTime =>
+  appointment?.at
+    ? ownTime(appointment.at)
+    : { day: on ?? "9999", minutes: null }
+
+/** Policy (JC4): how long a called-off step is said, in days. */
+const CALLED_OFF_DAYS = 7
+
+/**
+ * The company and role the reply `outcomeId` is about, the same wherever it
+ * shows: its deck's, and what that lacks from the record (`recordNames`).
+ */
+export function namesOf(
+  state: JobsState,
+  applications: ReadonlyArray<Application>,
+  outcomeId: string
+): Names | null {
+  const brief = standingBriefs(state.briefs).get(outcomeId)
+  const names = recordNames(state, applications, outcomeId)
+  return brief === undefined
+    ? names
+    : { company: brief.company, role: brief.role ?? names?.role ?? null }
+}
+
+/**
+ * The company and role a reply is about, from the record alone: its
+ * application's, else its pick's, listed or not, else as its fingerprint has
+ * them (`company|title|location`, `-` for one with no letters), so a job no
+ * longer here has a name.
+ */
+function recordNames(
   state: JobsState,
   applications: ReadonlyArray<Application>,
   outcomeId: string
@@ -186,9 +492,20 @@ function namesOf(
   const application = applications.find(
     (a) => a.fingerprint === event.fingerprint
   )
-  return application === undefined
-    ? null
-    : { company: application.company, role: application.title }
+  if (application !== undefined)
+    return { company: application.company, role: application.title }
+  const posting = state.digests
+    .flatMap((d) => d.picks)
+    .find((p) => p.fingerprint === event.fingerprint)?.posting
+  if (posting !== undefined)
+    return { company: posting.company, role: posting.title }
+  const [company = "", role = ""] = event.fingerprint
+    .split("|")
+    .map((part) => (part === "-" ? "" : part))
+  return {
+    company: company === "" ? BRIEF_WORDS.noName : company,
+    role: role === "" ? null : role,
+  }
 }
 
 /** The application a reply answers, by fingerprint; null for a reply no application was matched to. */
@@ -201,13 +518,11 @@ function fingerprintOf(state: JobsState, outcomeId: string): string | null {
  * Every step I scheduled (or said go to, before that was retired), or my
  * mail showed booked while I said nothing (JOBMAIL-ACT), and haven't said is
  * done, soonest day first and those with no day after, while nothing since
- * the reply ended it (`openAskIds`). Those in `held` stay whatever came since, so a list on screen
- * holds still (HS1).
+ * the reply ended it (`openAskIds`). One my mail says is off, and that I
+ * said nothing of, is said for a week (`CALLED_OFF_DAYS`), so none goes
+ * without a word.
  */
-export function booked(
-  state: JobsState,
-  held: ReadonlySet<string> = new Set()
-): ReadonlyArray<Booked> {
+export function booked(state: JobsState, today: string): ReadonlyArray<Booked> {
   const open = openAskIds(state.log)
   const place = new Map(state.log.map((e, i) => [e.id, i]))
   const newerAsk = (
@@ -234,50 +549,96 @@ export function booked(
   const briefs = standingBriefs(state.briefs)
   const applications = applicationsOf(state)
   const answers = standingAnswers(state.log)
+  const settled = settledSteps(state)
+  const over = overAsks(state)
+  const mailedDay = (e: Settlement | undefined): string | null => {
+    const step = stepState(null, e ?? null)
+    return step.state === "scheduled" ? step.on : null
+  }
   const going = [
     ...[...answers.values()].filter(goingThrough).map((a) => ({
       outcomeId: a.outcomeId,
       id: a.id,
-      on: a.answer === "scheduled" ? (a.on ?? null) : null,
+      // With no day of mine, the one my mail has since.
+      on:
+        (a.answer === "scheduled" ? a.on : undefined) ??
+        mailedDay(settled.get(a.outcomeId)),
     })),
-    ...[...settledSteps(state).values()].flatMap((e) =>
-      e.settled === "scheduled" && !answers.has(e.outcomeId)
-        ? [{ outcomeId: e.outcomeId, id: e.id, on: e.on ?? null }]
+    ...[...settled.values()].flatMap((e) => {
+      const step = stepState(null, e)
+      if (answers.has(e.outcomeId)) return []
+      const isOff =
+        e.schema === "some-ui.job-booking/1" &&
+        step.state === "cancelled" &&
+        pacificDay(new Date(e.sent)) >= addDays(today, -CALLED_OFF_DAYS)
+      return step.state === "scheduled" || isOff
+        ? [
+            {
+              outcomeId: e.outcomeId,
+              id: e.id,
+              on: step.state === "scheduled" ? step.on : null,
+            },
+          ]
         : []
-    ),
+    }),
   ]
   return going
     .flatMap((a): ReadonlyArray<Booked> => {
       const fingerprint = fingerprintOf(state, a.outcomeId)
       const ended = fingerprint !== null && !open.has(a.outcomeId)
-      if (ended && !held.has(a.outcomeId)) return []
+      // One moved to a time to choose again is that ask now.
+      if (ended || over.has(a.outcomeId)) return []
       const brief = briefs.get(a.outcomeId) ?? null
-      const names =
-        brief === null
-          ? namesOf(state, applications, a.outcomeId)
-          : { company: brief.company, role: brief.role }
-      if (names === null) return []
+      const names = namesOf(state, applications, a.outcomeId)
+      const mail = settled.get(a.outcomeId)
+      const beside = besideOf(answers.get(a.outcomeId), mail)
+      // Mine and the one mail has: only past both is its day gone by.
+      const days = [
+        ...(a.on === null ? [] : [a.on]),
+        ...(beside?.says === "moved" ? [ownDay(beside.to)] : []),
+      ]
+      const isOff =
+        stepState(answers.get(a.outcomeId) ?? null, mail ?? null).state ===
+        "cancelled"
       return [
         {
           outcomeId: a.outcomeId,
-          ...names,
+          company: names?.company ?? null,
+          role: names?.role ?? null,
+          standing: isOff
+            ? "called-off"
+            : days.length > 0 && days.every((day) => day < today)
+              ? "passed"
+              : "ahead",
+          appointment: appointmentOf(mail),
+          beside,
           kind: brief === null ? null : stepOf(brief).kind,
           on: a.on,
           newer: newerAsk(a.id, a.outcomeId, fingerprint),
         },
       ]
     })
-    .sort((a, b) =>
-      a.on === b.on
-        ? a.outcomeId < b.outcomeId
-          ? -1
-          : 1
-        : a.on === null
-          ? 1
-          : b.on === null
-            ? -1
-            : a.on < b.on
-              ? -1
-              : 1
+    .sort(
+      (a, b) =>
+        byOwnTime(timeOfRow(a), timeOfRow(b)) ||
+        a.outcomeId.localeCompare(b.outcomeId)
     )
+}
+
+/** Whether a booked step is a call or an interview: by its deck, else by what was asked or how they meet. */
+export function isMeeting(
+  state: JobsState,
+  { outcomeId, kind, appointment }: Booked
+): boolean {
+  if (kind !== null) return kind === "phone-screen" || kind === "interview"
+  return (
+    (appointment !== null &&
+      (appointment.mode !== null || appointment.join !== null)) ||
+    state.log.some(
+      (e) =>
+        e.id === outcomeId &&
+        (e.type === "outcome" || e.type === "mail-waiting") &&
+        e.event === "interview"
+    )
+  )
 }

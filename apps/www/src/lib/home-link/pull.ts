@@ -13,11 +13,15 @@
  * pull stops reaching home there. Away from home (AW1, `./away`), a pull
  * lets the link's hold go first: the person asked to check again.
  *
+ * A lane in step moments ago isn't asked again (HERD5): what this phone
+ * changes in its record runs the lane by itself (`./kept-watch`), so its
+ * last run still answers, unless the phone was paired anew after it.
+ *
  * Each run ends in its lane's runtime (`./kept-runtime`), so the marks that
  * read it (the header's, Settings') show how the pull went, lane by lane;
  * the pull itself says only whether all of them got in step.
  */
-import { CHECK_MS } from "@/lib/pull-refresh/model"
+import { CHECK_MS } from "@/lib/pull-refresh/policy"
 import type { Refresher } from "@/lib/pull-refresh/refreshers"
 
 import { homeLink, LINK_CLOCK } from "./index"
@@ -25,7 +29,7 @@ import type { KeptRun } from "./kept-model"
 import { resynced } from "./kept-model"
 import type { Kept } from "./kept-runtime"
 import type { Front } from "./kept-watch"
-import { mayAsk, pullKept } from "./kept-watch"
+import { inStepNow, mayAsk, pairedSince, pullKept } from "./kept-watch"
 import { drainFree } from "./model"
 import { PULL_HOME } from "./words"
 
@@ -39,6 +43,8 @@ export type HomePullPorts = {
   readonly lookAgain?: () => void
   /** Epoch ms, for how long the pull under way has been out (HERD2). */
   readonly now?: () => number
+  /** When the phone was paired, epoch ms; null where it isn't known. */
+  readonly pairedAt?: () => number | null
 }
 
 /** Resolves once the home link would start a drain run. */
@@ -58,6 +64,8 @@ function linkFree(): Promise<void> {
   })
 }
 
+const isShort = (end: KeptRun | null): boolean => end !== null && !resynced(end)
+
 /** Home as a pull reads it again: every lane `watched` names, one at a time. */
 export function homeRefresher({
   watched,
@@ -65,16 +73,19 @@ export function homeRefresher({
   free = linkFree,
   lookAgain = (): void => homeLink().lookAgain(),
   now = LINK_CLOCK.now,
+  pairedAt = pairedSince,
 }: HomePullPorts): Refresher {
   /**
-   * The run that already answers a pull sent at `since`: the lane's last,
-   * if it got in step with home after the pull went out and none runs now
+   * The run that already answers a pull sent at `since`: the lane's last, if
+   * it got in step since then or moments before (HERD5), and none runs now
    * (HERD4). The watch reads a lane the pull hasn't reached yet as the
    * drain frees, and that run joins the pull as one under way would (HERD1).
    */
   const answered = (lane: Kept, since: number): KeptRun | null => {
     const { running, last } = lane.getSnapshot()
-    return !running && last?.kind === "synced" && last.at > since ? last : null
+    if (running || last?.kind !== "synced") return null
+    if (last.at > since) return last
+    return inStepNow(lane, now(), pairedAt())
   }
   const pullLane = async (
     lane: Kept,
@@ -100,6 +111,8 @@ export function homeRefresher({
   let out: {
     readonly ends: ReadonlyArray<Promise<KeptRun | null>>
     readonly at: number
+    /** One of them didn't get in step, whatever the rest come to. */
+    isShort: boolean
   } | null = null
   const pull = (): ReadonlyArray<Promise<KeptRun | null>> => {
     if (out !== null && now() - out.at < CHECK_MS) return out.ends
@@ -117,8 +130,17 @@ export function homeRefresher({
         () => undefined
       )
     }
-    const sent = { ends, at: since }
+    const sent = { ends, at: since, isShort: false }
     out = sent
+    for (const each of ends)
+      each.then(
+        (end) => {
+          sent.isShort ||= isShort(end)
+        },
+        () => {
+          sent.isShort = true
+        }
+      )
     void turn.then(() => {
       if (out === sent) out = null
     })
@@ -127,9 +149,10 @@ export function homeRefresher({
   return {
     what: PULL_HOME.what,
     before: lookAgain,
+    fellShort: () => out?.isShort === true,
     checkAgain: async (): Promise<void> => {
       const ends = await Promise.all(pull())
-      if (ends.some((end) => end !== null && !resynced(end))) {
+      if (ends.some(isShort)) {
         throw new Error("a lane did not get in step with home")
       }
     },

@@ -463,7 +463,9 @@ phone. Each runs:
    returns join the kept lanes' run that coming back, or the network's
    return, started, which may send its queued writes first (HERD1): each
    fails when that run has not read every route again within one pace per
-   request home heard since the pull (`compat/lane-done.mjs`). The pull's
+   request home heard since the return (`compat/lane-done.mjs`); a pull just
+   after it is answered by that run (HERD5), so each phase first waits until
+   nothing was just read. The pull's
    own line is not judged there (#3140).
 
 The run's summary is the stamp: a table of API level against launch, storm

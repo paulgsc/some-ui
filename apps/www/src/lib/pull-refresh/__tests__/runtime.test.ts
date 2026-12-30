@@ -13,12 +13,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
   ARM_PX,
-  CHECK_MS,
   DONE_MS,
   FAILED_MS,
   RESISTANCE,
 } from "@/lib/pull-refresh/model"
 import type { CheckEnd } from "@/lib/pull-refresh/model"
+import { CHECK_MS } from "@/lib/pull-refresh/policy"
 import type { PullPorts, PullRuntime } from "@/lib/pull-refresh/runtime"
 import { atTop, createPullRuntime } from "@/lib/pull-refresh/runtime"
 
@@ -169,6 +169,25 @@ describe("a pull from the top of the page", () => {
     })
     // The deadline noted the first; its late answer notes nothing.
     expect(notes).toEqual(["pull checked: unread"])
+  })
+
+  it("says at its deadline how far the check got, where the reads can tell", () => {
+    const page = document.createElement("div")
+    document.body.append(page)
+    const told = createPullRuntime({
+      readAgain: () => new Promise(() => undefined),
+      soFar: () => ({ kind: "still", what: ["home"] }),
+      onLeave: () => (): void => undefined,
+      now: () => AT,
+    })
+    const stop = told.attach(page)
+    fireEvent.touchStart(page, touch(50))
+    fireEvent.touchMove(page, touch(50 + FAR))
+    fireEvent.touchEnd(page, { touches: [] })
+    vi.advanceTimersByTime(CHECK_MS)
+    expect(told.getState().phase).toMatchObject({ unread: [], still: ["home"] })
+    stop()
+    page.remove()
   })
 
   it("tells its subscribers only when something changed", () => {

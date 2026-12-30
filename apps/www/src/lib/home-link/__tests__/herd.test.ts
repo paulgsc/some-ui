@@ -42,11 +42,64 @@
  *   passed, at most `BURST`, which home's `429` then paces; requests outside this phone's
  *   app (its Chrome on home's pages) share home's bucket and are not paced
  *   here.
+ *
+ * **HERD5: pulls one after another cost home about one read** (#4569).
+ *
+ * - _Claim:_ on the phone, a pull reads nothing again that home answered in
+ *   the `FRESH_MS` before it, and nor do the app and the network coming back
+ *   (#4572): no lane that got in step and whose record hasn't changed here
+ *   since (but on a return, one that can't say all it holds: recordings, Jobs,
+ *   Rust Rounds), no query read over
+ *   the network, no screen's refresher that says its read `stands`, and on
+ *   a return nothing an open screen read of its own (`./home-copy`'s `watch`,
+ *   Clock's season and sittings), nor whether home works with this build
+ *   (`serves-model.ts`) or knows this phone (`standing.ts`, RN1); so
+ *   pulls in a row read each once every `FRESH_MS` at most. It still reads
+ *   what was never read, what couldn't be read, a lane whose record changed
+ *   on this phone, for a return an open screen's own copy, once, as its last
+ *   read stops answering (another phone may have moved it since), and every
+ *   screen read from before this phone last wrote
+ *   to home or changed homes; and a pull answered so ends as one that read.
+ * - _Family:_ runs of pulls, and of the app and the network coming back, each
+ *   after the last ended, by the time between
+ *   them (at once, 1 s, 5 s, past `FRESH_MS`); each answer at once or 3 s
+ *   after its request; what a screen reads by (the lanes, a query, a
+ *   refresher); what came between two pulls (nothing, an edit, a write to
+ *   home before, during or after a read, one read failing, a pull let go of
+ *   with its reads still out, the clock set back).
+ * - _Proof:_ the "(HERD5)" cases here, over the real link, lanes, pace,
+ *   query cache and refreshers; in `pull-refresh/__tests__/refreshers.test.ts`
+ *   and `reads.test.ts` for each rule by itself; in `runtime.test.ts` for
+ *   the link telling each write; and `@some-ui/soundbites`'
+ *   `lib/__tests__/refresh.test.ts` for a read that no longer stands. Of a
+ *   return: `home-copy.test.ts`, `moved.test.ts`, `serves.test.ts`,
+ *   `standing.test.ts`, and Clock's `season-home.test.ts` and
+ *   `sittings-home.test.ts`.
+ * - _Tolerance:_ what home, or another phone, changed by itself in those
+ *   `FRESH_MS` shows on the first pull after them (C3103); a refresher that
+ *   doesn't say `stands` is asked by every pull; a wall clock that stands
+ *   still keeps a read fresh for as long as it does, and one set back for as much
+ *   longer; a lane's run already
+ *   reading when a tap wrote to home answers for those `FRESH_MS`; what the
+ *   other phone read aloud meanwhile shows once `FRESH_MS` have passed; a home
+ *   updated in them is heard at the next return after; a late read home
+ *   doesn't answer waits for the next return; Korean's two lists are asked
+ *   for on each return while Korean is open; and what the recordings' lane
+ *   reads of home as it runs, Studio's videos there and which takes Drive
+ *   has, is read again on a return once `FRESH_MS` have passed, and may be up
+ *   to twice that old at a pull, since a run that found it fresh counts as in
+ *   step; and a Jobs record that has yet to read all home holds asks on each
+ *   return.
  */
 import type { FakeClock } from "@/test-support/fake-clock"
 import { fakeClock } from "@/test-support/fake-clock"
 import type { HomeAnswer, HomeExchanged } from "@some-ui/core-utils"
 import { assertNever } from "@some-ui/core-utils"
+import {
+  onlineManager,
+  QueryClient,
+  QueryObserver,
+} from "@tanstack/react-query"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import type { HomeRequest } from "@/lib/device-backend/native-http"
@@ -62,6 +115,11 @@ import { BURST, MS_PER_REQUEST } from "@/lib/home-link/pace"
 import { homeRefresher } from "@/lib/home-link/pull"
 import { createHomeLink } from "@/lib/home-link/runtime"
 import { onHidden } from "@/lib/home-link/visibility"
+import type { CheckEnd } from "@/lib/pull-refresh/model"
+import { CHECK_MS, FRESH_MS } from "@/lib/pull-refresh/policy"
+import { readsOnScreen } from "@/lib/pull-refresh/reads"
+import { createRefreshers } from "@/lib/pull-refresh/refreshers"
+import { followWrites } from "@/lib/pull-refresh/written"
 
 const BASE = "https://home.example/api/v1"
 
@@ -107,6 +165,7 @@ afterEach(() => {
   held.link = null
   held.clock = null
   front = "visible"
+  vi.restoreAllMocks()
 })
 
 /** Home's limiter: `size` at once, one back each `refillMs`. */
@@ -118,16 +177,28 @@ const AT_10: Limiter = { size: 10, refillMs: 6_000 }
 /** One the pace fits exactly: no burst or refill of the phone's outruns it. */
 const AT_PACE: Limiter = { size: BURST, refillMs: MS_PER_REQUEST }
 
-type Sent = { readonly at: number; readonly status: number; retryAfter: number }
+type Sent = {
+  readonly at: number
+  readonly status: number
+  readonly path: string
+  retryAfter: number
+}
 
 type Home = {
   readonly sent: Array<Sent>
   readonly clock: FakeClock
+  /** The paths home fails at (a `500`) while they are here. */
+  readonly failing: Set<string>
 }
 
 /** A paired link to home behind `limiter`, answering each request `latencyMs` after it went. */
-async function pairedHome(limiter: Limiter, latencyMs: number): Promise<Home> {
+async function pairedHome(
+  limiter: Limiter,
+  latencyMs: number,
+  onWrite?: (path: string) => void
+): Promise<Home> {
   const sent: Array<Sent> = []
+  const failing = new Set<string>()
   const clock = fakeClock()
   held.clock = clock
   let tokens = limiter.size
@@ -142,7 +213,8 @@ async function pairedHome(limiter: Limiter, latencyMs: number): Promise<Home> {
       write: () => Promise.resolve(),
       clear: () => Promise.resolve(),
     },
-    request: (_call: HomeRequest): Promise<HomeAnswer> => {
+    request: (call: HomeRequest): Promise<HomeAnswer> => {
+      const path = call.url.slice(BASE.length)
       const now = clock.now()
       tokens = Math.min(
         limiter.size,
@@ -152,7 +224,7 @@ async function pairedHome(limiter: Limiter, latencyMs: number): Promise<Home> {
       let answer: HomeAnswer
       if (tokens >= 1) {
         tokens -= 1
-        answer = { status: 200, body: "{}" }
+        answer = { status: failing.has(path) ? 500 : 200, body: "{}" }
       } else {
         const wait = Math.max(
           1,
@@ -163,6 +235,7 @@ async function pairedHome(limiter: Limiter, latencyMs: number): Promise<Home> {
       sent.push({
         at: now,
         status: answer.status,
+        path,
         retryAfter: answer.status === 429 ? Number(answer.retryAfter) : 0,
       })
       if (latencyMs === 0) return Promise.resolve(answer)
@@ -173,9 +246,10 @@ async function pairedHome(limiter: Limiter, latencyMs: number): Promise<Home> {
     onHidden: (listener) => onHidden(listener),
     now: clock.now,
     after: clock.after,
+    ...(onWrite === undefined ? {} : { onWrite }),
   })
   await held.link.load()
-  return { sent, clock }
+  return { sent, clock, failing }
 }
 
 type Watched = {
@@ -184,18 +258,19 @@ type Watched = {
   /** How many runs this lane has made. */
   readonly runs: () => number
   /** Changes what the lane would send, as an edit on the phone does. */
-  readonly edit: () => void
+  readonly edit: (by?: number) => void
   /** Its watch unmounted and mounted again, as aph's screens are. */
   readonly remount: () => void
 }
 
 /** A lane whose run reads home `reads` times, its watch started. */
-function watchedLane(id: LaneId, reads: number): Watched {
+function watchedLane(id: LaneId, reads: number, saysAll = true): Watched {
   let revision = 0
   let runs = 0
   const listeners = new Set<() => void>()
   const lane: Lane = {
     id,
+    urgency: () => "awaited",
     exchange: async (send): Promise<HomeExchanged> => {
       runs += 1
       for (let n = 0; n < reads; n += 1) {
@@ -205,6 +280,7 @@ function watchedLane(id: LaneId, reads: number): Watched {
       return { kind: "synced" }
     },
     revision: () => revision,
+    ...(saysAll ? { whole: () => revision } : {}),
     subscribe: (listener) => {
       listeners.add(listener)
       return (): void => {
@@ -230,8 +306,8 @@ function watchedLane(id: LaneId, reads: number): Watched {
     id,
     kept,
     runs: () => runs,
-    edit: (): void => {
-      revision += 1
+    edit: (by = 1): void => {
+      revision += by
       for (const listener of listeners) listener()
     },
     remount: (): void => {
@@ -252,6 +328,9 @@ function sixLanes(): Array<Watched> {
     watchedLane("app-events", 1),
   ]
 }
+
+/** What one run of each of `sixLanes` reads. */
+const READS = 9 + 2 + 2 + 2 + 2 + 1
 
 /**
  * Lets every answer and continuation due now run: a macrotask turn runs only
@@ -438,9 +517,6 @@ describe("a pull and everything beside it, against home's limiter (HERD1)", () =
 })
 
 describe("a moment that lands while a lane's run is under way joins it (HERD1)", () => {
-  /** Reads per lane, all six. */
-  const READS = 9 + 2 + 2 + 2 + 2 + 1
-
   for (const [move, act] of [
     [
       "the app coming back",
@@ -531,10 +607,11 @@ describe("a moment that lands while a lane's run is under way joins it (HERD1)",
     expectSettled(lanes)
   })
 
-  it("a pull with nothing running asks each lane once, one after another", async () => {
+  it("a pull with nothing running, nor just run, asks each lane once, one after another", async () => {
     const home = await pairedHome(AT_60, 0)
     const lanes = sixLanes()
     await quiet(home.clock)
+    await pass(home.clock, FRESH_MS)
     const pull = homeRefresher({
       watched: () => new Set(lanes.map(({ kept }) => kept)),
       doc: document,
@@ -543,5 +620,372 @@ describe("a moment that lands while a lane's run is under way joins it (HERD1)",
     await quiet(home.clock)
     await expect(checked).resolves.toBeUndefined()
     expect(lanes.map((lane) => lane.runs())).toEqual([2, 2, 2, 2, 2, 2])
+  })
+})
+
+describe("LF1: a lane turned away is asked again, however soon the link frees", () => {
+  for (const first of ["sooner", "later"] as const)
+    for (const others of [1, 2] as const)
+      it(`asked at any point as another's run ends, watched ${first}, ${String(others)} at once`, async () => {
+        // Each of the steps in which a run's end reaches the link and lanes.
+        for (let steps = 0; steps <= 40; steps += 1) {
+          const { clock } = await pairedHome(AT_60, 1_000)
+          const more = (): ReadonlyArray<Watched> =>
+            (["practice", "clock"] as const)
+              .slice(0, others)
+              .map((id) => watchedLane(id, 1))
+          const early = first === "sooner" ? more() : null
+          const running = watchedLane("jobs", 1)
+          const changed = early ?? more()
+          await quiet(clock)
+          running.edit()
+          await flush()
+          clock.next()
+          for (let n = 0; n < steps; n += 1) await Promise.resolve()
+          for (const lane of changed) lane.edit()
+          await quiet(clock)
+          for (const lane of changed) {
+            expect(lane.runs(), `${String(steps)} steps on`).toBe(2)
+            expect(lane.kept.getSnapshot().last?.kind).toBe("synced")
+          }
+          expectSettled([running, ...changed])
+          for (const stop of stops.splice(0)) stop()
+        }
+      })
+})
+
+describe("the app and the network coming back, again and again (HERD5, #4572)", () => {
+  const BACK = {
+    front: (): void => {
+      front = "hidden"
+      document.dispatchEvent(new Event("visibilitychange"))
+      front = "visible"
+      document.dispatchEvent(new Event("visibilitychange"))
+    },
+    online: (): void => {
+      window.dispatchEvent(new Event("online"))
+    },
+  } as const
+
+  for (const latencyMs of [0, SLOW_MS])
+    for (const moves of [
+      ["front", "front", "front"],
+      ["online", "front", "online"],
+    ] as const)
+      it(`${moves.join(", ")}, each after the last ended, home answering in ${String(latencyMs)} ms: each lane is read once, and again after FRESH_MS`, async () => {
+        const home = await pairedHome(AT_60, latencyMs)
+        const lanes = sixLanes()
+        await quiet(home.clock)
+        for (const move of moves) {
+          BACK[move]()
+          await quiet(home.clock)
+        }
+        // On a slow phone the first lane's run may be past FRESH_MS already.
+        expect(home.sent.length).toBeLessThan(READS * 2)
+        if (latencyMs === 0)
+          expect(lanes.map((lane) => lane.runs())).toEqual([1, 1, 1, 1, 1, 1])
+        const before = lanes.map((lane) => lane.runs())
+        await pass(home.clock, 2 * FRESH_MS)
+        BACK.front()
+        await quiet(home.clock)
+        expect(lanes.map((lane, i) => lane.runs() - (before[i] ?? 0))).toEqual([
+          1, 1, 1, 1, 1, 1,
+        ])
+      })
+
+  it("runs the lane whose record changed while the app was away, and no other", async () => {
+    const home = await pairedHome(AT_60, 0)
+    const lanes = sixLanes()
+    await quiet(home.clock)
+    front = "hidden"
+    document.dispatchEvent(new Event("visibilitychange"))
+    lanes[2]?.edit()
+    await quiet(home.clock)
+    front = "visible"
+    document.dispatchEvent(new Event("visibilitychange"))
+    await quiet(home.clock)
+    expect(lanes.map((lane) => lane.runs())).toEqual([1, 1, 2, 1, 1, 1])
+  })
+
+  it("runs the lane whose record changed and changed back while the app was away", async () => {
+    const home = await pairedHome(AT_60, 0)
+    const lanes = sixLanes()
+    await quiet(home.clock)
+    front = "hidden"
+    document.dispatchEvent(new Event("visibilitychange"))
+    lanes[2]?.edit()
+    lanes[2]?.edit(-1)
+    await quiet(home.clock)
+    front = "visible"
+    document.dispatchEvent(new Event("visibilitychange"))
+    await quiet(home.clock)
+    expect(lanes.map((lane) => lane.runs())).toEqual([1, 1, 2, 1, 1, 1])
+  })
+
+  it("runs a lane whose record can't say all it holds, each time", async () => {
+    const home = await pairedHome(AT_60, 0)
+    const lanes = [watchedLane("voice", 1, false), watchedLane("jobs", 1)]
+    await quiet(home.clock)
+    BACK.front()
+    await quiet(home.clock)
+    BACK.online()
+    await quiet(home.clock)
+    expect(lanes.map((lane) => lane.runs())).toEqual([3, 1])
+  })
+
+  it("the lanes of recordings, Jobs and Rust Rounds are such ones", async () => {
+    const { voiceLane } = await import("@/lib/home-link/voice")
+    const { jobsLane } = await import("@/lib/home-link/jobs")
+    const { rustRoundsLane } = await import("@/lib/home-link/rust-rounds")
+    for (const lane of [voiceLane, jobsLane, rustRoundsLane])
+      expect(lane.whole).toBeUndefined()
+  })
+
+  it("runs a lane turned away for another's run, changed while the app was away (LF1)", async () => {
+    const home = await pairedHome(AT_60, SLOW_MS)
+    const [first, second] = [watchedLane("jobs", 1), watchedLane("clock", 1)]
+    await quiet(home.clock)
+    first.edit()
+    second.edit()
+    await flush()
+    expect(second.kept.getSnapshot().last?.kind).toBe("busy")
+    front = "hidden"
+    document.dispatchEvent(new Event("visibilitychange"))
+    second.edit()
+    await quiet(home.clock)
+    const before = second.runs()
+    front = "visible"
+    document.dispatchEvent(new Event("visibilitychange"))
+    await quiet(home.clock)
+    expect(second.runs()).toBe(before + 1)
+    expect(second.kept.getSnapshot().last?.kind).toBe("synced")
+  })
+
+  it("runs a lane that didn't get in step, however soon the app is back", async () => {
+    const home = await pairedHome(AT_60, 0)
+    home.failing.add("/jobs/0")
+    const lanes = sixLanes()
+    await quiet(home.clock)
+    home.failing.clear()
+    BACK.front()
+    await quiet(home.clock)
+    expect(lanes.map((lane) => lane.runs())).toEqual([1, 1, 2, 1, 1, 1])
+    expect(lanes[2]?.kept.getSnapshot().last?.kind).toBe("synced")
+  })
+})
+
+describe("pulls one after another, on a screen with reads of its own (HERD5)", () => {
+  const QUERY = "/renders"
+  const SCREEN = "/feeds/call/episodes"
+  const LANE = "/practice/0"
+
+  type Pulled = {
+    readonly home: Home
+    readonly lanes: ReadonlyArray<Watched>
+    /** One pull, as the page makes it: how it ended, at its deadline if nothing did. */
+    readonly pull: () => Promise<CheckEnd | "late">
+    /** A pull whose check is let go of `afterMs` on ("Not now"). */
+    readonly pullLetGo: (afterMs: number) => Promise<void>
+    /** A tap's write to home. */
+    readonly write: () => Promise<void>
+    /** The times home was asked `path`. */
+    readonly asked: (path: string) => ReadonlyArray<number>
+  }
+
+  /** A screen in front, its lanes, its query and its own reader all read once. */
+  async function screenAtHome(latencyMs: number): Promise<Pulled> {
+    const refreshers = createRefreshers(() => held.clock?.now() ?? 0)
+    const home = await pairedHome(AT_60, latencyMs, refreshers.changed)
+    const { clock, sent } = home
+    vi.spyOn(Date, "now").mockImplementation(clock.now)
+    onlineManager.setOnline(true)
+    const lanes = sixLanes()
+
+    /** One request as a screen's read or a tap makes it: asked again while the link is busy. */
+    const keep = async (
+      method: "GET" | "POST",
+      path: string
+    ): Promise<HomeAnswer> => {
+      for (;;) {
+        const run = await theLink().keep((send) => send(method, path))
+        if (run.kind === "done") return run.value
+        await new Promise<void>((resolve) => clock.after(1_000, resolve))
+      }
+    }
+    const read = async (path: string): Promise<string> => {
+      const { status, body } = await keep("GET", path)
+      if (status !== 200) throw new Error("home couldn't say")
+      return body
+    }
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+    })
+    const observer = new QueryObserver(client, {
+      queryKey: ["renders"],
+      queryFn: (): Promise<string> => read(QUERY),
+      networkMode: "online",
+      staleTime: Infinity,
+    })
+    let stands = false
+    stops.push(
+      followWrites(client.getQueryCache(), refreshers),
+      observer.subscribe(() => undefined),
+      refreshers.register(
+        homeRefresher({
+          watched: () => new Set(lanes.map(({ kept }) => kept)),
+          doc: document,
+        })
+      ),
+      refreshers.register({
+        what: "the videos",
+        checkAgain: async (): Promise<void> => {
+          stands = false
+          await read(SCREEN)
+          stands = true
+        },
+        stands: () => stands,
+      })
+    )
+    const { readAgain } = readsOnScreen(
+      client,
+      {
+        invalidate: () => Promise.resolve(),
+        subscribe: () => (): void => undefined,
+      },
+      onlineManager,
+      refreshers
+    )
+    await quiet(clock)
+    // As if the screen had been open a while: nothing on it was just read.
+    await pass(clock, FRESH_MS)
+    sent.splice(0)
+
+    const pullFor = async (ms: number): Promise<CheckEnd | "late"> => {
+      const ended: { how: CheckEnd | null } = { how: null }
+      void readAgain().then((how) => {
+        ended.how = how
+      })
+      const until = clock.now() + ms
+      await flush()
+      while (ended.how === null && clock.now() < until) {
+        await pass(
+          clock,
+          Math.min(until, clock.nextAt() ?? until) - clock.now()
+        )
+      }
+      return ended.how ?? "late"
+    }
+    return {
+      home,
+      lanes,
+      pull: () => pullFor(CHECK_MS),
+      pullLetGo: async (afterMs): Promise<void> => {
+        await pullFor(afterMs)
+      },
+      write: async (): Promise<void> => {
+        void keep("POST", "/tap")
+        await pass(clock, 5_000)
+      },
+      asked: (path) =>
+        sent.filter((each) => each.path === path).map(({ at }) => at),
+    }
+  }
+
+  /** Every path one read of the screen asks home, once. */
+  const READ_ONCE = READS + 2
+
+  for (const [phone, latencyMs] of [
+    ["a fast phone", 0],
+    ["a slow phone", SLOW_MS],
+  ] as const) {
+    for (const gapMs of [0, 1_000, 5_000, FRESH_MS + 1_000]) {
+      it(`ten pulls ${String(gapMs)} ms apart on ${phone}: nothing is asked twice in ${String(FRESH_MS)} ms, and home is never busy`, async () => {
+        const { home, lanes, pull } = await screenAtHome(latencyMs)
+        const ends: Array<CheckEnd | "late"> = []
+        const started = home.clock.now()
+        for (let n = 0; n < 10; n += 1) {
+          ends.push(await pull())
+          await pass(home.clock, gapMs)
+        }
+        const tookMs = home.clock.now() - started
+        await quiet(home.clock)
+        const times = new Map<string, Array<number>>()
+        for (const { path, at, status } of home.sent) {
+          expect(status).toBe(200)
+          times.set(path, [...(times.get(path) ?? []), at])
+        }
+        expect(times.size).toBe(READ_ONCE)
+        for (const at of times.values()) {
+          at.slice(1).forEach((each, i) => {
+            expect(each - (at[i] ?? 0)).toBeGreaterThanOrEqual(FRESH_MS)
+          })
+        }
+        expect(home.sent.length).toBeLessThanOrEqual(
+          READ_ONCE * (1 + Math.floor(tookMs / FRESH_MS))
+        )
+        if (gapMs > FRESH_MS) {
+          // Pulls that aren't in a row each read home.
+          expect(times.get(QUERY)).toHaveLength(10)
+        }
+        // Past one read's worth, what's old again waits on the pace.
+        if (latencyMs === 0 && tookMs < FRESH_MS) {
+          expect(new Set(ends.map((end) => JSON.stringify(end)))).toEqual(
+            new Set(['{"kind":"read"}'])
+          )
+        }
+        expectSettled(lanes)
+      })
+    }
+  }
+
+  it("an edit on the phone runs its lane alone, and the next pull waits on that run", async () => {
+    const { home, lanes, pull, asked } = await screenAtHome(0)
+    await pull()
+    const runs = lanes.map((lane) => lane.runs())
+    lanes[1]?.edit()
+    await pull()
+    await quiet(home.clock)
+    expect(lanes.map((lane, i) => lane.runs() - (runs[i] ?? 0))).toEqual([
+      0, 1, 0, 0, 0, 0,
+    ])
+    expect(asked(QUERY)).toHaveLength(1)
+  })
+
+  it("a tap's write to home has the next pull read the screen again, once", async () => {
+    const { pull, write, asked } = await screenAtHome(0)
+    await pull()
+    await write()
+    await pull()
+    await pull()
+    expect([asked(QUERY), asked(SCREEN)].map((at) => at.length)).toEqual([2, 2])
+    expect(asked(LANE)).toHaveLength(1)
+  })
+
+  it.each([QUERY, SCREEN, LANE])(
+    "asks %s again when it couldn't be read, says so each time, and leaves what was read",
+    async (path) => {
+      const { home, pull, asked } = await screenAtHome(0)
+      home.failing.add(path)
+      expect(await pull()).toMatchObject({ kind: "unread" })
+      expect(await pull()).toMatchObject({ kind: "unread" })
+      expect(asked(path)).toHaveLength(2)
+      home.failing.clear()
+      expect(await pull()).toEqual({ kind: "read" })
+      expect(await pull()).toEqual({ kind: "read" })
+      expect(asked(path)).toHaveLength(3)
+      for (const other of [QUERY, SCREEN, LANE, "/app-events/0"]) {
+        if (other !== path) expect(asked(other)).toHaveLength(1)
+      }
+    }
+  )
+
+  it("pulls let go of while their reads are out join them", async () => {
+    const { home, pull, pullLetGo } = await screenAtHome(SLOW_MS)
+    await pullLetGo(1_000)
+    await pullLetGo(1_000)
+    await pull()
+    await quiet(home.clock)
+    expect(home.sent).toHaveLength(READ_ONCE)
   })
 })

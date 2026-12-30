@@ -100,9 +100,9 @@ export {
 export { WEEK_WORDS } from "./lib/week-play/words"
 export { WEEK_SENT_KEY, WEEK_TAKES_KEY } from "./lib/play/keys"
 export type { RoundsCounts, RoundsHomePort } from "./lib/home"
-export { exchangeRounds, roundsCounts, roundsTaken } from "./lib/home"
+export { readRounds, roundsCounts, roundsTaken, sendRounds } from "./lib/home"
 export type { HeldWeek, WeeksHeld, WeeksStore } from "./lib/weeks"
-export { exchangeRustRounds, heldFromHome, keptWeeks } from "./lib/weeks"
+export { exchangeWeeks, heldFromHome, keptWeeks } from "./lib/weeks"
 export type { KeptItem } from "./lib/kept-home"
 export { keptGoing, sittingItem } from "./lib/kept-home"
 export { homeRef } from "./lib/play/home-ref"
@@ -110,7 +110,11 @@ export type { NotesPort, RustRoundsPorts } from "./lib/play/runtime"
 export type { RoundsStore } from "./lib/play/store"
 export { keptRounds } from "./lib/play/store"
 export type { OpenSpan, SpanWhere } from "./lib/work-tracker"
-export type { HomeSpan, SpansExchanged } from "./lib/work-tracker/home"
+export type {
+  HomeSpan,
+  SpansExchanged,
+  SpansHeard,
+} from "./lib/work-tracker/home"
 export { exchangeWorkSpans, HomeSpanSchema } from "./lib/work-tracker/home"
 export type { EventAtHome, SpanEvent } from "./lib/work-tracker/record"
 export { eventKey, workSpans } from "./lib/work-tracker/record"

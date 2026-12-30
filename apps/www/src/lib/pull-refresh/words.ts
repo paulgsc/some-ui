@@ -5,9 +5,11 @@
  */
 import { assertNever } from "@some-ui/core-utils"
 
-import type { Phase } from "./model"
+import { whenSaid } from "@/lib/journey"
 
-/** A moment as the time of day: the indicator only speaks of today. */
+import type { LastRead, Phase } from "./model"
+
+/** A moment as the time of day: when a check ended is always today. */
 const timeOfDay = (at: number): string =>
   new Date(at).toLocaleTimeString(undefined, {
     hour: "numeric",
@@ -21,14 +23,14 @@ const AND = new Intl.ListFormat("en", { type: "conjunction" })
 const NAMED = 2
 
 /**
- * `unread` as a list the pill can hold: two names, then how many more (three
+ * `names` as a list the pill can hold: two at most, then how many more (three
  * long names don't fit a narrow phone's two lines).
  */
-const listed = (unread: ReadonlyArray<string>): string =>
+const listed = (names: ReadonlyArray<string>, most = NAMED): string =>
   AND.format(
-    unread.length > NAMED
-      ? [...unread.slice(0, NAMED), `${unread.length - NAMED} more`]
-      : unread
+    names.length > most
+      ? [...names.slice(0, most), `${names.length - most} more`]
+      : names
   )
 
 export const PULL_WORDS = {
@@ -43,13 +45,29 @@ export const PULL_WORDS = {
     unread.length === 0
       ? "Couldn’t check everything just now"
       : `Couldn’t check ${listed(unread)} just now`,
+  /** The same where a screen knows when one of them was last read: that one is named with it. */
+  failedSince: (
+    unread: ReadonlyArray<string>,
+    what: string,
+    when: string
+  ): string =>
+    unread.length === 1
+      ? `Couldn’t check ${what} just now. Last read: ${when}`
+      : `Couldn’t check just now. Last read of ${what}: ${when}`,
+  /** `still` is being read past a pull's time, with nothing failed. */
+  still: (still: ReadonlyArray<string>): string =>
+    still.length === 0
+      ? "Still checking"
+      : `Still checking ${listed(still, 1)}`,
   offline: "No connection: showing what was here",
 } as const
 
 /** What the indicator says in `phase`, or null when it shows nothing. */
 export function pullWords(
   phase: Phase,
-  when: (at: number) => string = timeOfDay
+  when: (at: number) => string = timeOfDay,
+  lastWhen: (last: LastRead, now: number) => string = ({ at }, now) =>
+    whenSaid(new Date(at).toISOString(), new Date(now))
 ): string | null {
   switch (phase.kind) {
     case "idle":
@@ -69,9 +87,12 @@ export function pullWords(
       return PULL_WORDS.done(when(phase.at))
     }
     case "failed": {
-      return phase.offline
-        ? PULL_WORDS.offline
-        : PULL_WORDS.failed(phase.unread)
+      const { offline, unread, last, still, at } = phase
+      if (offline) return PULL_WORDS.offline
+      if (still !== undefined) return PULL_WORDS.still(still)
+      return last === undefined
+        ? PULL_WORDS.failed(unread)
+        : PULL_WORDS.failedSince(unread, last.what, lastWhen(last, at))
     }
     default: {
       return assertNever(phase)

@@ -24,22 +24,32 @@ export function clockCounts(
   readonly held: number
   readonly refused: number
   readonly waiting: number
+  /** When each that waits was said. */
+  readonly since: ReadonlyArray<string>
 } {
   const sent = heldUnder(browserLocalStorage, pairing)
   const isHeld = sent === null ? (): boolean => false : heldNow(sent)
   const refusedIds =
     pairing.kind === "paired" ? refusedUnder(pairing.id) : new Set<string>()
   const held = all.filter(isHeld).length
-  const refused = all.filter((r) => !isHeld(r) && refusedIds.has(r.id)).length
-  return { held, refused, waiting: all.length - held - refused }
+  const rest = all.filter((r) => !isHeld(r))
+  const waits = rest.filter(({ id }) => !refusedIds.has(id))
+  return {
+    held,
+    refused: rest.length - waits.length,
+    waiting: waits.length,
+    since: waits.map(({ recordedAt }) => recordedAt),
+  }
 }
 
 export const clockLane: Lane = {
   id: "clock",
+  urgency: () => "awaited",
   exchange: (send, { pairing }) =>
     sendClockRecords(send, clockRecords(), browserLocalStorage, pairing),
   // Append-only: the count moves exactly when a record is added.
   revision: () => clockRecords().length,
+  whole: () => clockRecords().length,
   subscribe: subscribeClockRecords,
   useCounts: (): LaneCounts => {
     const all = useSyncExternalStore(subscribeClockRecords, clockRecords)
