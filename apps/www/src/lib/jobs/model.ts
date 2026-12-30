@@ -50,13 +50,7 @@ import {
   ScoutPostedOnSchema,
 } from "@some-ui/job-desk"
 
-import {
-  isYours,
-  openAskIds,
-  standingOutcomes,
-  stepsTaken,
-  waitingReplies,
-} from "./course"
+import { isYours, standingOutcomes, waitingAsks } from "./course"
 import type { NoticeAction, NoticeState } from "./notice"
 import { NO_NOTICE, stepNotice } from "./notice"
 import { DECIDED, decisionOf, isPickStep, openOf, progressOf } from "./standing"
@@ -666,15 +660,6 @@ function formOf(event: JobEvent): { owner: string; ref: string } | null {
   }
 }
 
-/** The asks that wait on me still, whether or not I put them aside. */
-function waitingAsks(state: JobsState): ReadonlySet<string> {
-  const taken = stepsTaken(state.log)
-  return new Set([
-    ...[...openAskIds(state.log)].filter((id) => !taken.has(id)),
-    ...waitingReplies(state.log).map(({ id }) => id),
-  ])
-}
-
 /**
  * `state`'s notes once `event` records its form: the form's notes out of the
  * draft (recorded again or set aside) are filed with the event, so the next
@@ -790,7 +775,7 @@ function fits(state: JobsState, event: Draft): boolean {
   // that waits is never taken back, so each one may be answered.
   // `later` is only for one that waits on me still.
   if (event.type === "answered" && event.answer === "later") {
-    return waitingAsks(state).has(event.outcomeId)
+    return waitingAsks(state).some(({ id }) => id === event.outcomeId)
   }
   if (event.type === "answered")
     return state.log.some(
@@ -966,7 +951,7 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         state,
         action.today,
         action.inUse,
-        waitingAsks(state)
+        new Set(waitingAsks(state).map(({ id }) => id))
       )
       if (given.size === 0) return state
       return {

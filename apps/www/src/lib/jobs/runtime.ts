@@ -63,7 +63,7 @@ import {
   voiceAside,
   writeStored,
 } from "./stored"
-import { askOf, askOwner, draftVoice } from "./voice-forms"
+import { askOf, askOwner, draftVoice, MAX_ANSWER_VOICE } from "./voice-forms"
 
 /** Reading a picked file: nothing in hand, reading, or not a digest (and why). */
 type Importing =
@@ -544,12 +544,18 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
     void askForToken(ports.notice, null)
   }
 
-  /** Why I let `outcomeId` pass, said aloud: the notes its form holds; none for any other answer. */
+  /**
+   * Why I let `outcomeId` pass, said aloud: the last notes its form holds, as
+   * many as home takes, those before them going home beside them; none for any
+   * other answer.
+   */
   function saidWhy(
     outcomeId: string,
     { answer }: Answer
   ): { voice?: ReadonlyArray<string> } {
-    const said = draftVoice(state, askOwner(outcomeId)).map(({ id }) => id)
+    const said = draftVoice(state, askOwner(outcomeId))
+      .map(({ id }) => id)
+      .slice(-MAX_ANSWER_VOICE)
     return answer === "no-go" && said.length > 0 ? { voice: said } : {}
   }
 

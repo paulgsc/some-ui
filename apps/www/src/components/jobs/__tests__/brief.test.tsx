@@ -644,10 +644,12 @@ describe("an exact request's slides (JC4)", () => {
     await showAsk("04", 3)
     const { takeButton } = await import("@some-ui/voice-capture/testing")
     expect(screen.queryByText(/^Or say why/)).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "I’ve scheduled it" }))
+    expect(screen.queryByText(/^Or say why/)).toBeNull()
     fireEvent.click(screen.getByRole("button", { name: "Not interested" }))
     expect(
       screen.getByText(
-        "Or say why, up to a minute, then pick a reason. What you say goes home and stays there. No run reads it, and nothing sends it on."
+        "Or say why, up to a minute, then pick a reason. What you say goes home once you answer, and stays there. No run reads it, and nothing sends it on."
       )
     ).toBeTruthy()
     const pay = (): HTMLElement =>

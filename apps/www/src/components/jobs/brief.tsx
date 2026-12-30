@@ -201,7 +201,8 @@ const Decide = ({
   const { open, day, note, wholeJob } = draft
   const { log } = useJobs().state
   const owner = askOwner(outcomeId)
-  // A note under way is kept or left before any answer.
+  // A note under way is kept before a reason names it. Any other answer leaves
+  // it to be kept, and to go home without one.
   const busy = useVoiceBusy(owner)
   const saying = (change: Partial<AskDraft>): void =>
     keepDraft(outcomeId, { ...draft, ...change })

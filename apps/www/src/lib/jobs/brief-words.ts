@@ -139,7 +139,7 @@ export const BRIEF_WORDS = {
   sayWhy: "Or say why, up to a minute, then pick a reason",
   /** Under what I say of a no (C3095). It can't be deleted yet, so it says no such thing. */
   sayWhyStays:
-    "What you say goes home and stays there. No run reads it, and nothing sends it on.",
+    "What you say goes home once you answer, and stays there. No run reads it, and nothing sends it on.",
   /** What I said, kept: shown on the first and last cards once I answered. */
   said: {
     scheduled: (on: string | undefined): string =>
@@ -189,8 +189,9 @@ export const BRIEF_WORDS = {
   /** A step on Coming up: its kind when a brief says, and its day. */
   booked: (kind: NextStepKind | null, on: string | null): string =>
     `${kind === null ? "A next step" : STEP[kind].name}${on === null ? ", no set day" : ` on ${formatDay(on)}`}`,
-  /** On a booked step, when its job asked something since: it may have moved. */
+  /** On an earlier request's own screen, over the way to the later one. */
   replaced: "A later email took the place of this one.",
+  /** On a booked step, when its job asked something since: it may have moved. */
   newer: "A newer message came after you booked this.",
   seeNewer: "See it",
   /** Takes a step off Coming up (kept as done). */
