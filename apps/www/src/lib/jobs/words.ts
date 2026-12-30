@@ -446,7 +446,7 @@ export function askSays(
  */
 export function courseSays(
   course: Course,
-  /** Whether anything was heard of it. */
+  /** Whether its card names anything heard of it. */
   hasHeard = false
 ): string | null {
   if (course.owed.length > 0) {

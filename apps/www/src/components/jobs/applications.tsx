@@ -392,7 +392,8 @@ const ApplicationCard = ({
     outlook
   )
   const recorded = outcomesIn(a.outcomes, outlook)
-  const says = courseSays(course, a.outcomes.length > 0)
+  // By what the card names: the line going would tell of one it doesn't (JT8).
+  const says = courseSays(course, recorded.length > 0)
   const going = goingBriefs(
     state,
     a.outcomes.map((o) => o.id)
