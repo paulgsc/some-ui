@@ -217,12 +217,13 @@ type Backlog = {
 
 /**
  * A lane with items to send, one `PUT` each, watched as the app shell does;
- * one that `reads` asks home for something first, as Quickfire's does.
+ * one that `reads` asks home for something first, as Quickfire's does. Its
+ * items are recordings, or only its first is and ideas and marks follow it.
  */
 function backlog(
   id: LaneId,
   count: number,
-  isRecordings = false,
+  isRecordings: boolean | "its first" = false,
   carries?: Lane["carries"],
   reads = false
 ): Backlog {
@@ -251,7 +252,14 @@ function backlog(
       }
       return { kind: "synced" }
     },
-    ...(isRecordings ? { goesFirst: (): boolean => waiting.length > 0 } : {}),
+    ...(isRecordings === false
+      ? {}
+      : {
+          goesFirst: (): boolean =>
+            isRecordings === true
+              ? waiting.length > 0
+              : waiting.includes(`${id}/0`),
+        }),
     ...(carries === undefined ? {} : { carries }),
     revision: () => made_,
     subscribe: (listener) => {
@@ -847,6 +855,24 @@ describe("CBU1: what a screen waits for doesn't wait on a backlog", () => {
     await until(() => usage.left() === 0)
     expect(home.sent).toHaveLength(52)
   })
+
+  for (const at of [0, 1, 2, 20])
+    it(`goes next when a recording's run has sent ${String(at)}, but never before the recording`, async () => {
+      const home = await pairedHome()
+      const record = backlog("practice", 0)
+      const content = backlog("quickfire", 0, false, "content")
+      const voice = backlog("voice", 40, "its first")
+      await until(() => home.sent.length >= at)
+      const from = home.sent.length
+      content.add(3)
+      record.add(3)
+      await until(() => content.left() === 0)
+      expect(home.sent[0]).toBe("voice/0")
+      expect(before(home.sent.slice(from), "quickfire/")).toBeLessThan(2)
+      await until(() => voice.left() + record.left() === 0)
+      expect(new Set(home.sent).size).toBe(46)
+      expect(home.sent).toHaveLength(46)
+    })
 
   it("finishes every lane on a phone opened a minute at a time", async () => {
     const home = await pairedHome()

@@ -20,12 +20,12 @@
  *   content before the owner's records, and those before notes of how the app
  *   was used), or two where home was busy or silent at everything and has
  *   just answered again; the run then steps aside before its next request, and
- *   goes on once the link frees, sending nothing home answered again.
+ *   goes on once the link frees, from what home hasn't taken.
  * - _Family:_ what each lane carries × which was asked first × how long the
- *   backlog is × where its run was × whether home takes it, refuses it, or was
+ *   backlog is × where its run was, one that went ahead for a recording
+ *   (RGF1) past its last included × whether home takes it, refuses it, or was
  *   silent or busy, to all, at that lane alone or at several, before or after
- *   it came to wait × how many lanes wait × by
- *   a moment or a pull.
+ *   it came to wait × how many lanes wait × by a moment or a pull.
  * - _Proof:_ `__tests__/recordings-first.test.ts`, "CBU1", over the real link,
  *   500 real app events among them, and beside a lane with recordings (RGF1),
  *   which goes ahead of all three; `components/__tests__/device-home-glyph.test.tsx`
@@ -33,7 +33,9 @@
  * - _Tolerance:_ a lane that both brings and sends (Jobs, Rust Rounds,
  *   Practice) counts by its sends, so what it brings may wait on another such
  *   lane's backlog (#4570). A lane home kept being silent or busy at, alone,
- *   waits on up to 16 answers to the others, and they wait on its tries.
+ *   waits on up to 16 answers to the others, and they wait on its tries. A run
+ *   that goes on reads again what it plans by, and offers again what home
+ *   refused, once each time it stepped aside.
  */
 import type { HomeCall } from "@some-ui/core-utils"
 import { assertNever } from "@some-ui/core-utils"
@@ -202,25 +204,24 @@ export function createLaneOrder(ports: {
   /**
    * `go` for `place` (CBU1): where one comes to wait with more pressing
    * things while it runs, it steps aside before its next request, ending as a
-   * run a tap stopped does, so it is asked again as the link frees.
+   * run a tap stopped does, so it is asked again as the link frees. So does
+   * one that started ahead of all else, once its last recording has gone.
    */
-  const inItsTurn =
-    (place: Place): KeptPorts["keep"] =>
+  const steppingAside =
+    (place: Place, go: KeptPorts["keep"]): KeptPorts["keep"] =>
     async <T>(run: Run<T>) => {
       const turn = { isGivenUp: false }
-      const outcome = await ports
-        .go((send) =>
-          run(async (...call) => {
-            // Where none would go, the one ahead can't start: this one hears so.
-            turn.isGivenUp ||= ports.sends() && isOutranked(place)
-            if (turn.isGivenUp) throw new SyncStoppedError()
-            return send(...call)
-          })
-        )
-        .catch((error: unknown) => {
-          if (turn.isGivenUp) return { kind: "stopped" } as const
-          throw error
+      const outcome = await go((send) =>
+        run(async (...call) => {
+          // Where none would go, the one ahead can't start: this one hears so.
+          turn.isGivenUp ||= ports.sends() && isOutranked(place)
+          if (turn.isGivenUp) throw new SyncStoppedError()
+          return send(...call)
         })
+      ).catch((error: unknown) => {
+        if (turn.isGivenUp) return { kind: "stopped" } as const
+        throw error
+      })
       return turn.isGivenUp ? { kind: "refused", why: "preempted" } : outcome
     }
 
@@ -260,9 +261,8 @@ export function createLaneOrder(ports: {
       const place = placeOf(lane)
       return <T>(run: Run<T>) => {
         askBefore(place)
-        return (goesFirstNow(place) ? ports.goFirst : inItsTurn(place))(
-          heard(place, run)
-        )
+        const go = goesFirstNow(place) ? ports.goFirst : ports.go
+        return steppingAside(place, go)(heard(place, run))
       }
     },
     watch(lane, kept) {
