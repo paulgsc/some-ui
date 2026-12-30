@@ -6,12 +6,14 @@
  */
 import { useState } from "react"
 import type { JSX } from "react"
+import { heard } from "@/test-support/pairing"
 import { inMemoryStorage } from "@some-ui/core-utils"
 import { heldTakes, letHeldGo, microphoneOwner } from "@some-ui/voice-capture"
 import { simulatedMicrophone, takeButton } from "@some-ui/voice-capture/testing"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
+import type * as HomeLink from "@/lib/home-link"
 import { QUICKFIRE_SHAPE } from "@/lib/quickfire"
 import {
   NO_HOME,
@@ -29,7 +31,13 @@ import { testDesk } from "@/lib/takes-desk/__tests__/desk"
 
 import { QuickfireScreen } from "."
 
+vi.mock("@/lib/home-link", async (original): Promise<typeof HomeLink> => {
+  const { withPairing } = await import("@/test-support/pairing")
+  return withPairing(await original<typeof HomeLink>())
+})
+
 beforeEach(() => {
+  heard.pairing = null
   vi.useFakeTimers({ now: NOW })
 })
 afterEach(() => {
@@ -245,8 +253,11 @@ it("closes a set as its week ends, and keeps the reason being said", async () =>
   fireEvent.click(takeButton())
   await flush(2_000)
   // Past 23:59 on Sunday, the owner's time, by the page's minute clock.
+  heard.pairing = { kind: "paired", id: "p" }
   await flush(115_000)
   expect(screen.queryByText(/forEach respect/)).toBeNull()
-  expect(screen.getByText(WORDS.none)).toBeTruthy()
+  expect(
+    screen.getByText(WORDS.none({ kind: "unasked" }, new Date()))
+  ).toBeTruthy()
   expect(desk.listed().map(({ line }) => line)).toEqual([`${TYPESCRIPT.id}:q1`])
 })

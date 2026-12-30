@@ -252,8 +252,8 @@ export type JobEvent = { id: string; at: string } & (
   | { type: "outcome-withdrawn"; outcomeId: string }
   /**
    * I did my part on the outcome recorded as `outcomeId` (a reply answered,
-   * a screen taken, an interview set): it no longer waits on me, until a
-   * later outcome does (#3789, JOBMAIL-FIRST). It stays in the log.
+   * a screen taken, an interview set): it no longer waits on me, and
+   * the application's other asks still do (C3078). It stays in the log.
    */
   | ({ type: "answered"; outcomeId: string; note?: string } & Answer)
   | { type: "disagree"; day: string; fingerprint: string; note: string }

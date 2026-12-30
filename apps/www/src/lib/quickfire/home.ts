@@ -93,32 +93,56 @@ const unread = new Set<string>()
 
 const setTurns = createTurns(Infinity)
 
-/** One exchange through `send`: this week's sets that this phone lacks come to it. */
+/**
+ * What home's answer came to for the week's sets, for a screen that has none:
+ * it had none, this phone holds what it had, or why this phone doesn't.
+ */
+export type SetsLook =
+  | "none"
+  | "held"
+  /** It has some, and they didn't get here. */
+  | "notGot"
+  | "unreadable"
+  | "noRoom"
+  | "failed"
+
+/**
+ * One exchange through `send`: this week's sets that this phone lacks come to
+ * it. `looked` is told what home's answer came to, once it answered.
+ */
 export async function exchangeSets(
   store: Pick<QuickfireStore, "sets" | "hold">,
   send: HomeCall,
   now: number,
-  pairing: string
+  pairing: string,
+  looked: (look: SetsLook) => void
 ): Promise<HomeExchanged> {
   const list = await send("GET", SETS_PATH)
   if (list.status === 401) return { kind: "forgotten" }
   // A home from before Quickfire: nothing to read yet.
-  if (list.status === 404) return { kind: "synced" }
+  if (list.status === 404) {
+    looked("none")
+    return { kind: "synced" }
+  }
   if (list.status !== 200) {
+    // Busy says nothing of the sets, and the link says it with home unasked.
+    if (list.status !== 429) looked("failed")
     return unexpectedAnswer("Quickfire's sets", list.status)
   }
   const listed = readAs(ListSchema, list.body)
   if (listed === null) {
+    looked("failed")
     return { kind: "failed", why: "Quickfire's sets: unreadable" }
   }
   const week = `${weekAround(new Date(now)).id}-`
   const held = new Set(store.sets().map(({ id }) => id))
-  const lacking = listed.sets
+  const open = listed.sets
     .map(({ id }) => id)
-    .filter(
-      (id) =>
-        id.startsWith(week) && !held.has(id) && !unread.has(`${pairing}/${id}`)
-    )
+    .filter((id) => id.startsWith(week))
+  const isUnread = (id: string): boolean => unread.has(`${pairing}/${id}`)
+  const lacking = open.filter((id) => !held.has(id) && !isUnread(id))
+  // Before they are asked for: a run can end with no answer to one.
+  if (lacking.length > 0) looked("notGot")
   const full: Array<string> = []
   const ended = await eachInTurn(
     setTurns,
@@ -140,6 +164,10 @@ export async function exchangeSets(
       return WENT
     }
   )
+  if (open.length === 0) looked("none")
+  else if (full.length > 0) looked("noRoom")
+  else if (ended.kind === "synced")
+    looked(open.some((id) => isUnread(id)) ? "unreadable" : "held")
   return full.length > 0 && ended.kind === "synced"
     ? { kind: "failed", why: "fault" }
     : ended

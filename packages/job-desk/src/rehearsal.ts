@@ -8,7 +8,7 @@ import { standingAnswers } from "./next-step"
 import type { NextStepKind } from "./request"
 import { settledIn, stepState } from "./step"
 import type { StepWorkInput } from "./step-work"
-import { byDay, capped, replacedIn, withdrawnIn } from "./step-work"
+import { byDay, capped, endedIn, withdrawnIn } from "./step-work"
 
 /**
  * Which real steps are owed a mock session ahead of their day (#3844), decided
@@ -59,9 +59,9 @@ export function rehearsalsOwed(
   const settled = settledIn(input.mail)
   const decks = standingBriefs(input.briefs)
   const steps = waitingOf(input)
-  const replaced = replacedIn(input, steps, withdrawn)
+  const ended = endedIn(input, withdrawn)
   const all = steps
-    .filter((w) => !input.rehearsed.has(w.outcomeId) && !replaced(w))
+    .filter((w) => !input.rehearsed.has(w.outcomeId) && !ended(w))
     .flatMap((w): ReadonlyArray<Rehearsal> => {
       const deck = decks.get(w.outcomeId)
       if (deck === undefined) return []
