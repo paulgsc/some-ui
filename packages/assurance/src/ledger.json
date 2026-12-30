@@ -429,17 +429,33 @@
           "claim": "The owner's job mail is checked, and home says when it hasn't been for two days.",
           "requirement": "Once home has expected the mail check for two days, it tells the owner when, for two days, none has finished, a message has gone unread, or every check has left something it could not trash, while home's server runs, and again on Mondays while it lasts. A check that was partial, stopped, switched off or never ended doesn't count as finished; nor does a record home couldn't read.",
           "verdict": "unproven",
-          "conclusion": "Nothing on home knows of a mail check yet: today's leaves only a summary in its own session, so if it stopped, nobody would be told.",
+          "conclusion": "Home can now tell you, on Slack, but not every time this promises. Once the new check of every message is on, and home has expected it for two days, it tells you when no check has done all it should for two days, when a message no check has got to is over two days old, or when every try at the trash for two days left something. It tells you as it starts, unless it told you in the past week, then each Monday while it lasts. So a new problem within a week of the last one waits for the Monday, and isn't told if it is mended by then: that keeps all of home's alerts few enough. Home knows only the day a message came, so that one can take up to three days. After a week or more off, home waits its two days again, and a home never up two hours together tells you nothing. A starred message left out of the trash is your choice, so it isn't told.",
           "evidence": [
             {
+              "class": "measured",
+              "says": "Home works out from the last checks' own records when one last did all of it, since when a message has gone unread and whether the trash has failed for two days. A start with no end counts as died after two hours, a partial, stopped or switched-off check never counts as finished, and a record that doesn't add up counts for nothing.",
+              "ref": "server:apps/servers/file_host/src/mail_watch.rs"
+            },
+            {
+              "class": "measured",
+              "says": "Those answers are said again after each mailbox pass and between passes, as gauges that hold a date and time, or yes, no or not known, never a number of messages.",
+              "ref": "server:apps/servers/file_host/src/mailbox.rs"
+            },
+            {
               "class": "structural",
-              "says": "MAIL.md says its summary is the pass's only record, and home's routine_watch expects no mail check.",
-              "ref": "some-ui:packages/job-desk/MAIL.md"
+              "says": "MailUnchecked fires for about an hour when any of the three holds and it wasn't told in the week before, and for an hour each Monday while it lasts; never before checks have been expected for two days. promtool tests it (home-mail.test.yml) in CI.",
+              "ref": "server:infra/prometheus/rules/home.yml"
+            },
+            {
+              "class": "unknown",
+              "says": "No mail check has put a record on home yet, so the alert has been seen only in tests. With the mailbox itself out of reach, no record reaches home, and the alert can't say that is why.",
+              "ref": "some-ui#4554"
             }
           ],
           "tracked": "some-ui#4554",
           "watch": {
-            "by": "none"
+            "by": "alert",
+            "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
           },
           "amendments": []
         }
