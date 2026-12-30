@@ -19,6 +19,7 @@ import { UNPAIRED } from "@/lib/home-link/model"
 import { phoneJobs } from "@/lib/jobs"
 import type { Level } from "@/lib/jobs/concerns"
 import { askOwner } from "@/lib/jobs/voice-forms"
+import { AnsweredAsks } from "@/components/jobs/answered-asks"
 import { BriefScreen } from "@/components/jobs/brief"
 import { ComingUp } from "@/components/jobs/brief-links"
 import { KeptOnHome } from "@/components/jobs/parts"
@@ -123,6 +124,26 @@ const concerns = (level: Level): (() => JSX.Element) => {
     )
   }
   return At
+}
+
+let answered = false
+const seedAnswered = (): void => {
+  seedInbox()
+  if (answered) return
+  answered = true
+  const jobs = phoneJobs()
+  for (const n of ["04", "13"])
+    jobs.answerOutcome(`mail-18f00000000000${n}`, {
+      answer: "no-go",
+      reason: "timing",
+    })
+  jobs.answerOutcome("mail-18f0000000000006", { answer: "done" })
+}
+
+/** Record's way back to what I answered (#4642). */
+const Answered = (): JSX.Element => {
+  seedAnswered()
+  return <AnsweredAsks />
 }
 
 /** The sample's last card, where I answer: past every page there is. */
@@ -254,6 +275,7 @@ export const BRIEF_FIXTURES = {
   ),
   "jobs-choose": routed(concerns({ at: "asks", step: "choose-time" }), "/jobs"),
   "jobs-appointments": routed(Appointments, "/jobs"),
+  "jobs-answered": routed(Answered, "/jobs/record"),
   "jobs-work": routed(Work, "/jobs"),
   "ask-pass": routed(Pass, "/jobs/brief/x"),
   "ask-exact": routed(slide("04", 0), "/jobs/brief/x"),

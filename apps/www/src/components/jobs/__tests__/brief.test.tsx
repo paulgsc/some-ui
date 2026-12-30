@@ -678,6 +678,61 @@ describe("an exact request's slides (JC4)", () => {
     expect(screen.getByText("An assessment")).toBeTruthy()
   })
 
+  it("lets me answer again one I let go, the same whatever became of its job (#4642, C1896)", async () => {
+    mockJobs()
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { BriefScreen } = await import("@/components/jobs/brief")
+    // One no deck came for, of a job this phone doesn't list.
+    const mailed = {
+      type: "outcome",
+      fingerprint: FP,
+      note: "",
+      source: "mail",
+    } as const
+    phoneJobs().keeping.merged(
+      [
+        {
+          ...mailed,
+          id: "mail-1",
+          at: "2026-12-08T18:00:00Z",
+          event: "interview",
+          on: "2026-12-08",
+        },
+      ],
+      false,
+      0
+    )
+    phoneJobs().answerOutcome("mail-1", { answer: "no-go", reason: "timing" })
+    const page = (card: number): string => {
+      cleanup()
+      render(<BriefScreen outcomeId="mail-1" card={card} onCard={vi.fn()} />)
+      // Ids differ from one drawing to the next.
+      return document.body.textContent
+    }
+    const before = [0, 1, 2, 3].map(page)
+    expect(before[3]).toContain("Closed by you: the timing.")
+    phoneJobs().keeping.merged(
+      [
+        {
+          ...mailed,
+          id: "mail-2",
+          at: "2026-12-09T18:00:00Z",
+          event: "rejected",
+          on: "2026-12-09",
+        },
+      ],
+      false,
+      0
+    )
+    expect([0, 1, 2, 3].map(page)).toEqual(before)
+    fireEvent.click(screen.getByRole("button", { name: /I’ve done it$/ }))
+    expect(phoneJobs().getSnapshot().state.log.at(-1)).toMatchObject({
+      type: "answered",
+      outcomeId: "mail-1",
+      answer: "done",
+    })
+  })
+
   it("keeps what I began while I'm away, and says what I opened, never that I did it", async () => {
     await showAsk("05", 3)
     const way = screen.getByRole("link", { name: "Do it on their page" })

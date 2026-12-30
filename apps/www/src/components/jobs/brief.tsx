@@ -493,7 +493,9 @@ export const BriefScreen = ({
                 if (isOwed) keepDraft(outcomeId, { ...draft, openedOn: today })
               }}
             >
-              {view.brief === null && view.ask === null ? (
+              {view.brief === null &&
+              view.ask === null &&
+              view.answer === null ? (
                 <MailSays beside={view.beside} appointment={view.appointment} />
               ) : (
                 <Decide

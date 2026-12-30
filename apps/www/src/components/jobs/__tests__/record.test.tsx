@@ -6,7 +6,7 @@ import type { KeyedStorage } from "@some-ui/core-utils"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import type { PickRef } from "@/lib/jobs/model"
+import type { Answer, JobEvent, PickRef } from "@/lib/jobs/model"
 
 /** Where the record on show is kept. */
 let kept: KeyedStorage
@@ -109,6 +109,112 @@ describe("Record's application cards", () => {
     })
     // Answered, the reply no longer waits, and its chip still says the board.
     expect(screen.getAllByText("Indeed")).toHaveLength(1)
+  })
+
+  it("leads back to each request I answered, the same whatever became of its job (#4642, C1896)", async () => {
+    vi.doMock("@/lib/build-profile", () => ({
+      hasAudience: (): boolean => true,
+    }))
+    vi.doMock("@tanstack/react-router", () => ({
+      Link: ({
+        children,
+        params,
+        "aria-describedby": describedBy,
+      }: {
+        children: React.ReactNode
+        params?: { outcomeId?: string }
+        "aria-describedby"?: string
+      }): React.JSX.Element => (
+        <a href={`#${params?.outcomeId ?? ""}`} aria-describedby={describedBy}>
+          {children}
+        </a>
+      ),
+    }))
+    try {
+      await showRecord([])
+      const { phoneJobs } = await import("@/lib/jobs")
+      const { digest } = await import("@/lib/jobs/__tests__/fixture")
+      const [pick] = digest("2026-10-27").picks
+      const hear = (...events: ReadonlyArray<JobEvent>): void =>
+        act(() => {
+          phoneJobs().keeping.merged(events, false, 0)
+        })
+      const mailed = { note: "", source: "mail", on: "2026-10-29" } as const
+      const interview = (n: number): JobEvent => ({
+        ...mailed,
+        id: `mail-${String(n)}`,
+        at: `2026-10-29T1${String(n)}:00:00Z`,
+        type: "outcome",
+        fingerprint: pick.fingerprint,
+        event: "interview",
+      })
+      const list = (): HTMLElement | null =>
+        screen.queryByRole("region", { name: "Requests you answered" })
+      const back = (): ReadonlyArray<string | null> =>
+        screen
+          .queryAllByRole("link", { name: "Open it" })
+          .map((link) => link.getAttribute("href"))
+      hear(...[1, 2, 3, 4, 5].map(interview), {
+        ...mailed,
+        id: "mail-6",
+        at: "2026-10-29T18:00:00Z",
+        type: "mail-waiting",
+        company: "Stonebridge Services",
+        event: "reply",
+      })
+      expect(list()).toBeNull()
+      const answer = (n: number, a: Answer): void =>
+        act(() => {
+          phoneJobs().answerOutcome(`mail-${String(n)}`, a)
+        })
+      const no = { answer: "no-go", reason: "timing" } as const
+      for (const n of [1, 2, 3, 4]) answer(n, no)
+      answer(5, { answer: "done" })
+      answer(6, no)
+      // What I answer while Record is open moves no card under it (HS1).
+      expect(list()).toBeNull()
+      const { JobsRecord } = await import("@/components/jobs/record")
+      const open = (): void => {
+        cleanup()
+        render(<JobsRecord />)
+      }
+      open()
+      expect(back()).toHaveLength(5)
+      expect(list()?.textContent).toContain(
+        "Stonebridge ServicesA reply, asked Oct 29. Closed by you: the timing."
+      )
+      expect(list()?.textContent).toContain(
+        "An interview, asked Oct 29. You said it’s done."
+      )
+      fireEvent.click(screen.getByRole("button", { name: "Show older ones" }))
+      expect(back()).toHaveLength(6)
+      expect(
+        screen.queryByRole("button", { name: "Show older ones" })
+      ).toBeNull()
+      // Its job turned down leaves the cards, and nothing here.
+      open()
+      const before = list()?.textContent
+      hear({
+        ...mailed,
+        id: "mail-7",
+        at: "2026-10-30T10:00:00Z",
+        on: "2026-10-30",
+        type: "outcome",
+        fingerprint: pick.fingerprint,
+        event: "rejected",
+      })
+      open()
+      expect(screen.queryByText(pick.posting.title)).toBeNull()
+      expect(list()?.textContent).toBe(before)
+      const [link] = screen.getAllByRole("link", { name: "Open it" })
+      expect(
+        document.getElementById(link.getAttribute("aria-describedby") ?? "")
+          ?.textContent
+      ).toContain("asked Oct 29")
+    } finally {
+      vi.doUnmock("@/lib/build-profile")
+      vi.doUnmock("@tanstack/react-router")
+    }
   })
 
   it("says the record is incomplete while the phone lacks some of home's (JR1)", async () => {
