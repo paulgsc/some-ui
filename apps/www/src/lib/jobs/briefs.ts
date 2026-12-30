@@ -517,7 +517,7 @@ function fingerprintOf(state: JobsState, outcomeId: string): string | null {
 /** A request I answered, for Record's way back to it (#4642). */
 export type AnsweredAsk = {
   readonly outcomeId: string
-  readonly company: string | null
+  readonly company: string
   readonly role: string | null
   /** What it asked: its one kind of step when a deck says, else by its event. */
   readonly kind: NextStepKind | null
@@ -561,7 +561,7 @@ export function answeredAsks(
       const names = namesOf(state, applications, a.outcomeId)
       return {
         ...a,
-        company: names?.company ?? null,
+        company: names?.company ?? BRIEF_WORDS.noName,
         role: names?.role ?? null,
         kind: stepKindOf(state, a.outcomeId),
       }

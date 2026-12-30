@@ -3,12 +3,11 @@
  * goes by my answers alone, whatever the cards over it show or leave out.
  */
 import type { JSX } from "react"
-import { useId, useState } from "react"
+import { useId, useMemo, useState } from "react"
 import { Button } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 
 import { hasAudience } from "@/lib/build-profile"
-import { ASK_WORDS } from "@/lib/jobs/ask-words"
 import { BRIEF_WORDS as W } from "@/lib/jobs/brief-words"
 import type { AnsweredAsk } from "@/lib/jobs/briefs"
 import { answeredAsks } from "@/lib/jobs/briefs"
@@ -25,9 +24,7 @@ const Row = ({ ask }: { ask: AnsweredAsk }): JSX.Element => {
     <li className="flex flex-col text-sm">
       <p id={id}>
         <span className="block font-semibold">
-          {ask.company === null
-            ? ASK_WORDS.unlisted
-            : W.title(ask.company, ask.role)}
+          {W.title(ask.company, ask.role)}
         </span>
         {W.answeredSays(ask)}
       </p>
@@ -50,7 +47,10 @@ export const AnsweredAsks = (): JSX.Element | null => {
   // move that card (HS1).
   const [state] = useState(now)
   const [isAll, setIsAll] = useState(false)
-  const { asks, hasMore } = answeredAsks(state, isAll ? Infinity : NEWEST)
+  const { asks, hasMore } = useMemo(
+    () => answeredAsks(state, isAll ? Infinity : NEWEST),
+    [state, isAll]
+  )
   // A request's page is the phone's alone.
   if (!hasAudience("apk") || asks.length === 0) return null
   return (

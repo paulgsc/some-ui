@@ -18,6 +18,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { CompatAsked } from "@/lib/home-link/compat-read"
+import type { Answer, JobEvent, Outcome } from "@/lib/jobs/model"
 
 /** The epoch this build's copy of home is at, and what the paired one says of the build. */
 const home = vi.hoisted((): { epoch: number; deploy: string | null } => ({
@@ -678,57 +679,101 @@ describe("an exact request's slides (JC4)", () => {
     expect(screen.getByText("An assessment")).toBeTruthy()
   })
 
-  it("lets me answer again one I let go, the same whatever became of its job (#4642, C1896)", async () => {
+  it("reads the same, and lets me answer again, whatever became of a job whose request I answered (JT6, #4642, C1896)", async () => {
     mockJobs()
     const { phoneJobs } = await import("@/lib/jobs")
     const { BriefScreen } = await import("@/components/jobs/brief")
-    // One no deck came for, of a job this phone doesn't list.
-    const mailed = {
-      type: "outcome",
-      fingerprint: FP,
-      note: "",
-      source: "mail",
-    } as const
-    phoneJobs().keeping.merged(
-      [
-        {
-          ...mailed,
-          id: "mail-1",
-          at: "2026-12-08T18:00:00Z",
-          event: "interview",
-          on: "2026-12-08",
-        },
-      ],
-      false,
-      0
+    const jobs = phoneJobs()
+    const { sampleBrief } = await import("@some-ui/job-desk/sample")
+    const answers: ReadonlyArray<Answer> = [
+      { answer: "no-go", reason: "timing" },
+      { answer: "done" },
+      { answer: "scheduled" },
+      { answer: "scheduled", on: "2026-12-20" },
+    ]
+    const cases = answers.flatMap((said) =>
+      (["interview", "screen", "reply", "offer"] as const).flatMap((event) =>
+        [true, false].flatMap((withDeck) =>
+          [true, false].map((listed) => ({ said, event, withDeck, listed }))
+        )
+      )
     )
-    phoneJobs().answerOutcome("mail-1", { answer: "no-go", reason: "timing" })
-    const page = (card: number): string => {
-      cleanup()
-      render(<BriefScreen outcomeId="mail-1" card={card} onCard={vi.fn()} />)
-      // Ids differ from one drawing to the next.
-      return document.body.textContent
-    }
-    const before = [0, 1, 2, 3].map(page)
-    expect(before[3]).toContain("Closed by you: the timing.")
-    phoneJobs().keeping.merged(
-      [
-        {
-          ...mailed,
-          id: "mail-2",
-          at: "2026-12-09T18:00:00Z",
-          event: "rejected",
-          on: "2026-12-09",
-        },
-      ],
-      false,
-      0
-    )
-    expect([0, 1, 2, 3].map(page)).toEqual(before)
+    const told = cases.flatMap(({ said, event, withDeck, listed }, n) => {
+      const fingerprint = `company ${String(n)}|role|remote`
+      const mailed = (id: string, day: string, of: Outcome): JobEvent => ({
+        id: `mail-${id}${String(n)}`,
+        at: `${day}T18:00:00Z`,
+        type: "outcome",
+        fingerprint,
+        event: of,
+        on: day,
+        note: "",
+        source: "mail",
+      })
+      const [ask, sibling] = [
+        mailed("a", "2026-12-07", event),
+        mailed("b", "2026-12-08", "interview"),
+      ]
+      jobs.keeping.merged(
+        [
+          ...(listed
+            ? [
+                {
+                  id: `mail-applied-${String(n)}`,
+                  at: "2026-12-01T18:00:00Z",
+                  type: "applied",
+                  fingerprint,
+                  company: `Company ${String(n)}`,
+                  title: "Role",
+                  location: "Remote",
+                  board: "indeed",
+                  on: "2026-12-01",
+                  note: "",
+                  source: "mail",
+                } as const,
+              ]
+            : []),
+          ask,
+          sibling,
+        ],
+        false,
+        0
+      )
+      if (withDeck) {
+        const name = `job-brief-${ask.id}.json`
+        const file = { ...sampleBrief(), outcomeId: ask.id, fingerprint }
+        jobs.keeping.briefsFetched([{ name, file }], name, [])
+      }
+      jobs.answerOutcome(ask.id, said)
+      /** The four slides, "Not interested" opened on the last. */
+      const read = (): ReadonlyArray<string> =>
+        [0, 1, 2, LAST].map((card) => {
+          cleanup()
+          render(
+            <BriefScreen outcomeId={ask.id} card={card} onCard={vi.fn()} />
+          )
+          if (card === LAST) {
+            const no = screen.getByRole("button", { name: /Not interested$/ })
+            if (no.getAttribute("aria-expanded") === "false")
+              fireEvent.click(no)
+          }
+          // Ids differ from one drawing to the next.
+          return document.body.innerHTML.replaceAll(/_r_[0-9a-z]+_/g, "id")
+        })
+      const before = read()
+      jobs.keeping.merged([mailed("r", "2026-12-09", "rejected")], false, 0)
+      const after = read()
+      return before.flatMap((slide, at) =>
+        slide === after[at] ? [] : [{ said, event, withDeck, listed, at }]
+      )
+    })
+    expect(cases).toHaveLength(64)
+    expect(told).toEqual([])
+    // The last one's page, where I can answer it again.
     fireEvent.click(screen.getByRole("button", { name: /I’ve done it$/ }))
-    expect(phoneJobs().getSnapshot().state.log.at(-1)).toMatchObject({
+    expect(jobs.getSnapshot().state.log.at(-1)).toMatchObject({
       type: "answered",
-      outcomeId: "mail-1",
+      outcomeId: "mail-a63",
       answer: "done",
     })
   })

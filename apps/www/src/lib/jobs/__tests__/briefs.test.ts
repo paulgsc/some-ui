@@ -2,6 +2,7 @@ import type { JobBrief, When } from "@some-ui/job-desk"
 import { sampleBrief } from "@some-ui/job-desk/sample"
 import { describe, expect, it } from "vitest"
 
+import { BRIEF_WORDS } from "@/lib/jobs/brief-words"
 import type { AnsweredAsk, Booked } from "@/lib/jobs/briefs"
 import {
   answeredAsks,
@@ -11,7 +12,7 @@ import {
   isMeeting,
   stepKindOf,
 } from "@/lib/jobs/briefs"
-import type { JobEvent, JobsState } from "@/lib/jobs/model"
+import type { Answer, JobEvent, JobsState } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
 import { EventSchema } from "@/lib/jobs/stored"
 
@@ -656,6 +657,40 @@ describe("JT6: the way back to a request I answered (#4642)", () => {
     }
     expect(some(1)).toEqual([["s2"], true])
     expect(some(2)).toEqual([["s2", "s1"], false])
+  })
+
+  it("goes by when I answered, not by the order the phone heard it", () => {
+    const ids = all(
+      outcome("s2", "interview"),
+      no("a2", "s2", T2),
+      no("a1", "s1", T1)
+    ).map((r) => r.outcomeId)
+    expect(ids).toEqual(["s2", "s1"])
+  })
+
+  it("says each answer as I gave it, and a screen no deck told apart as either", () => {
+    const says = (event: "screen" | "interview", a: Answer): string => {
+      const [row] = answeredAsks(
+        {
+          ...EMPTY,
+          log: [
+            outcome("s1", event),
+            { id: "a1", at: T1, type: "answered", outcomeId: "s1", ...a },
+          ],
+        },
+        1
+      ).asks
+      return BRIEF_WORDS.answeredSays(row)
+    }
+    expect(says("screen", { answer: "scheduled", on: "2026-12-20" })).toBe(
+      "A screen or a test, asked Dec 9. You scheduled it for Dec 20."
+    )
+    expect(says("interview", { answer: "scheduled" })).toBe(
+      "An interview, asked Dec 9. You scheduled it."
+    )
+    expect(says("interview", { answer: "go" })).toBe(
+      "An interview, asked Dec 9. You said you’d go through."
+    )
   })
 
   it("holds one that matched no job, by its company", () => {
