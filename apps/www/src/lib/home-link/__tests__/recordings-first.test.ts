@@ -1293,6 +1293,36 @@ describe("HERD8: no lane keeps the line from another as pressing", () => {
     expect(await run()).toBe(TURN_WRITES)
   })
 
+  it("leaves no line idle beside a lane that gave up on home by itself, the link hearing of no silence", async () => {
+    const home = await pairedHome()
+    const { noAnswer } = await import("@/test-support/no-answer")
+    let hasGivenUp = false
+    const gaveUp: Lane = {
+      id: "practice",
+      urgency: () => "awaited",
+      // As a session's copy does past its own deadline (`requestJSON`).
+      exchange: async (send): Promise<HomeExchanged> => {
+        await send("PUT", "/practice/first")
+        if (hasGivenUp) return { kind: "synced" }
+        hasGivenUp = true
+        throw noAnswer()
+      },
+      revision: () => 0,
+      subscribe: () => (): void => undefined,
+      useCounts: () => {
+        throw new Error("not shown here")
+      },
+    }
+    stops.push(lanes.watchLane(gaveUp))
+    const jobs = backlog("jobs", 35)
+    await until(() => hasGivenUp)
+    await pass(120_000)
+    expect(jobs.left()).toBe(0)
+    expect(home.sent.filter((each) => each.startsWith("jobs/"))).toHaveLength(
+      35
+    )
+  })
+
   it("never cuts a run home takes nothing of, which ends at its own end", async () => {
     const home = await pairedHome()
     home.toAll = "no"
