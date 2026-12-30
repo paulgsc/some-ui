@@ -3233,7 +3233,7 @@
             },
             {
               "class": "structural",
-              "says": "The job sees the storage folder read-only and copies only Litestream's finished files, so it never opens the database. The hourly pace, the 71 hours and the last two are constants in copy.sh; its tests set their own, to show what each does.",
+              "says": "The job sees the storage folder read-only and copies only Litestream's finished files, so it never opens the database. The hourly pace, the 71 hours and the last two are constants in copy.sh. Its tests set their own time and number of copies to keep, and run one hour at a time, so the pace itself is only read from the code.",
               "ref": "server:infra/compose/database-copy.yml"
             },
             {
