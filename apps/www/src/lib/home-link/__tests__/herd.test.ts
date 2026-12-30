@@ -545,3 +545,34 @@ describe("a moment that lands while a lane's run is under way joins it (HERD1)",
     expect(lanes.map((lane) => lane.runs())).toEqual([2, 2, 2, 2, 2, 2])
   })
 })
+
+describe("LF1: a lane turned away is asked again, however soon the link frees", () => {
+  for (const first of ["sooner", "later"] as const)
+    for (const others of [1, 2] as const)
+      it(`asked at any point as another's run ends, watched ${first}, ${String(others)} at once`, async () => {
+        // Each of the steps in which a run's end reaches the link and lanes.
+        for (let steps = 0; steps <= 40; steps += 1) {
+          const { clock } = await pairedHome(AT_60, 1_000)
+          const more = (): ReadonlyArray<Watched> =>
+            (["practice", "clock"] as const)
+              .slice(0, others)
+              .map((id) => watchedLane(id, 1))
+          const early = first === "sooner" ? more() : null
+          const running = watchedLane("jobs", 1)
+          const changed = early ?? more()
+          await quiet(clock)
+          running.edit()
+          await flush()
+          clock.next()
+          for (let n = 0; n < steps; n += 1) await Promise.resolve()
+          for (const lane of changed) lane.edit()
+          await quiet(clock)
+          for (const lane of changed) {
+            expect(lane.runs(), `${String(steps)} steps on`).toBe(2)
+            expect(lane.kept.getSnapshot().last?.kind).toBe("synced")
+          }
+          expectSettled([running, ...changed])
+          for (const stop of stops.splice(0)) stop()
+        }
+      })
+})

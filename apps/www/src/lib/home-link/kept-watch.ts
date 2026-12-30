@@ -6,6 +6,17 @@
  *
  * The one wiring (`./lanes`) hands in each lane's record and its runtime
  * (`./kept-runtime`); this module names no record.
+ *
+ * **LF1 (promise): a lane the link turned away is asked again once it is free.**
+ * - _Claim:_ a lane `watchKept` watches whose run was turned away for
+ *   another's is asked for one again once no run goes over the link, while the
+ *   phone is paired and the app in front.
+ * - _Family:_ how soon after it was turned away the other's run ends, before
+ *   its own end reached this watch or after × which was watched first × how
+ *   many were turned away at once.
+ * - _Proof:_ `__tests__/herd.test.ts`, "LF1", over the real link: a change on
+ *   this phone at each step in which a run's end reaches the link and lanes.
+ * - _Tolerance:_ behind another app nothing is asked: coming back asks.
  */
 import { homeLink, LINK_CLOCK, pairing } from "./index"
 import type { KeptRun } from "./kept-model"
@@ -102,6 +113,16 @@ export function watchKept(
     if (started) releasesAtStart = link.getSnapshot().awayReleases
     if (run.running) return
     owed = turnedAwayBy(run.last)
+    // Turned away for a run that has ended meanwhile: the link's notice of it
+    // came before this one, so `onLink` won't ask (LF1).
+    if (owed === "link" && drainFree(link.getSnapshot())) {
+      queueMicrotask(() => {
+        if (stopped || owed !== "link" || home.getSnapshot().running) return
+        if (!drainFree(link.getSnapshot())) return
+        owed = null
+        askKept(home, doc)
+      })
+    }
     // Found no answer while a release came: asked once, after this run's
     // end has settled (asking inside it would start a second loop).
     if (
