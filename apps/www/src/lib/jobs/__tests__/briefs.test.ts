@@ -2,7 +2,7 @@ import type { JobBrief } from "@some-ui/job-desk"
 import { sampleBrief } from "@some-ui/job-desk/sample"
 import { describe, expect, it } from "vitest"
 
-import { booked, briefLink, briefView, stepKindOf } from "@/lib/jobs/briefs"
+import { booked, briefView, goingBriefs, stepKindOf } from "@/lib/jobs/briefs"
 import type { JobEvent, JobsState } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
 
@@ -11,7 +11,7 @@ const AT = "2026-12-09T10:00:00.000Z"
 
 const outcome = (
   id: string,
-  event: "screen" | "interview",
+  event: "screen" | "interview" | "rejected" | "viewed",
   fingerprint = FP
 ): JobEvent => ({
   id,
@@ -55,10 +55,8 @@ describe("a reply's deck", () => {
     expect(briefView(state, "other").brief).toBeNull()
   })
 
-  it("leads to the deck that waits, then to the one I'm going through with, never one done", () => {
-    expect(briefLink(state, ["s1", "i1"], "s1")).toBe("s1")
-    // The interview waits but has no deck; nothing I'm going through with.
-    expect(briefLink(state, ["s1", "i1"], "i1")).toBeNull()
+  it("is among those I'm going through with until it's done", () => {
+    expect(goingBriefs(state, ["s1", "i1"])).toEqual([])
     const scheduled: JobsState = {
       ...state,
       log: [
@@ -66,7 +64,25 @@ describe("a reply's deck", () => {
         answered("a1", "s1", { answer: "scheduled", on: "2026-12-12" }),
       ],
     }
-    expect(briefLink(scheduled, ["s1", "i1"], null)).toBe("s1")
+    expect(goingBriefs(scheduled, ["s1", "i1"])).toEqual(["s1"])
+    // A second one I scheduled since comes first, and hides neither.
+    const two: JobsState = {
+      ...scheduled,
+      log: [
+        ...scheduled.log,
+        answered(
+          "a3",
+          "i1",
+          { answer: "scheduled" },
+          "2026-12-10T09:00:00.000Z"
+        ),
+      ],
+      briefs: [
+        ...scheduled.briefs,
+        held("job-brief-i1.json", { ...brief, outcomeId: "i1" }),
+      ],
+    }
+    expect(goingBriefs(two, ["s1", "i1"])).toEqual(["i1", "s1"])
     expect(briefView(scheduled, "s1").answer?.answer).toBe("scheduled")
     const done: JobsState = {
       ...scheduled,
@@ -75,7 +91,41 @@ describe("a reply's deck", () => {
         answered("a2", "s1", { answer: "done" }, "2026-12-13T09:00:00.000Z"),
       ],
     }
-    expect(briefLink(done, ["s1", "i1"], null)).toBeNull()
+    expect(goingBriefs(done, ["s1", "i1"])).toEqual([])
+  })
+})
+
+describe("an ask, where I answer it with no deck", () => {
+  const asks = (id: string, ...log: ReadonlyArray<JobEvent>): unknown =>
+    briefView({ ...EMPTY, log: [...log] }, id).ask
+
+  it("is what it asks while it's open, and nothing once taken back or its job ended", () => {
+    const ask = outcome("i1", "interview")
+    const said = { event: "interview", on: "2026-12-09" }
+    expect(asks("i1", ask)).toEqual(said)
+    const at = "2026-12-10T09:00:00.000Z"
+    expect(asks("i1", ask, { ...outcome("r1", "rejected"), at })).toBeNull()
+    expect(
+      asks("i1", ask, {
+        id: "w1",
+        at,
+        type: "outcome-withdrawn",
+        outcomeId: "i1",
+      })
+    ).toBeNull()
+    expect(asks("v1", outcome("v1", "viewed"))).toBeNull()
+    expect(
+      asks("mail-w1", {
+        id: "mail-w1",
+        at,
+        type: "mail-waiting",
+        company: "Globex",
+        event: "interview",
+        on: "2026-12-09",
+        note: "",
+        source: "mail",
+      })
+    ).toEqual(said)
   })
 })
 
@@ -96,7 +146,7 @@ describe("coming up", () => {
         role: "Data Analyst",
         kind: "assessment",
         on: "2026-12-12",
-        brief: true,
+        newer: null,
       },
     ])
   })
@@ -115,7 +165,7 @@ describe("coming up", () => {
     }
     const quiet: JobsState = { ...base, log: [outcome("s1", "screen"), byMail] }
     // Its deck stays a tap away from the application, as one I scheduled does.
-    expect(briefLink(quiet, ["s1"], null)).toBe("s1")
+    expect(goingBriefs(quiet, ["s1"])).toEqual(["s1"])
     // Not once it lapsed or was done by mail, nor when I answered no or done over it.
     for (const settled of [
       {
@@ -132,7 +182,7 @@ describe("coming up", () => {
       },
     ]) {
       const s: JobsState = { ...base, log: [outcome("s1", "screen"), settled] }
-      expect(briefLink(s, ["s1"], null)).toBeNull()
+      expect(goingBriefs(s, ["s1"])).toEqual([])
     }
     const doneOver: JobsState = {
       ...base,
@@ -142,7 +192,7 @@ describe("coming up", () => {
         answered("a2", "s1", { answer: "done" }),
       ],
     }
-    expect(briefLink(doneOver, ["s1"], null)).toBeNull()
+    expect(goingBriefs(doneOver, ["s1"])).toEqual([])
     expect(booked(quiet).map((b) => [b.outcomeId, b.on])).toEqual([
       ["s1", "2026-12-15"],
     ])
@@ -160,7 +210,6 @@ describe("coming up", () => {
     const state: JobsState = {
       ...base,
       log: [
-        // Another application, so the screen after it doesn't move it on.
         outcome("s0", "screen", "globex|analyst|remote"),
         answered("a0", "s0", { answer: "go" }),
         ...base.log,
@@ -170,30 +219,98 @@ describe("coming up", () => {
         held("job-brief-s0.json", { ...brief, outcomeId: "s0" }),
       ],
     }
-    expect(booked(state).map((b) => [b.outcomeId, b.on, b.brief])).toEqual([
-      ["s1", "2026-12-12", true],
-      ["s0", null, true],
+    expect(booked(state).map((b) => [b.outcomeId, b.on])).toEqual([
+      ["s1", "2026-12-12"],
+      ["s0", null],
     ])
   })
 
-  it("lets it go once something of the application reaches the record since, whatever its date", () => {
-    // Read from mail after I answered, though sent before.
-    const later: JobEvent = {
-      ...outcome("i1", "interview"),
-      at: "2026-12-09T09:00:00.000Z",
+  it("keeps it when the application asks something else, and names that ask (C3078)", () => {
+    const later = "2026-12-10T09:00:00.000Z"
+    const newer = (...since: ReadonlyArray<JobEvent>): unknown =>
+      booked({ ...base, log: [...base.log, ...since] }).map((b) => [
+        b.outcomeId,
+        b.newer,
+      ])
+    const interview = { ...outcome("i1", "interview"), at: later }
+    const second = { ...outcome("i2", "interview"), at: later }
+    expect(newer(interview)).toEqual([["s1", "i1"]])
+    expect(newer(interview, second)).toEqual([["s1", "i2"]])
+    // The last sent, whichever this phone heard of last.
+    const early = { ...interview, id: "i0", at: "2026-12-09T12:00:00.000Z" }
+    expect(newer(interview, early)).toEqual([["s1", "i1"]])
+    // Not one taken back, another job's, or one sent before the step's own ask.
+    const back: JobEvent = {
+      id: "w1",
+      at: later,
+      type: "outcome-withdrawn",
+      outcomeId: "i1",
     }
-    const moved = { ...base, log: [...base.log, later] }
-    expect(booked(moved)).toEqual([])
+    expect(newer(interview, back)).toEqual([["s1", null]])
+    const other = outcome("i3", "interview", "globex|analyst|remote")
+    expect(newer({ ...other, at: later })).toEqual([["s1", null]])
+    expect(newer({ ...interview, at: "2026-12-08T09:00:00.000Z" })).toEqual([
+      ["s1", null],
+    ])
+    // One sent since, in whatever order home gave them; and one I had seen
+    // when I booked it is no news.
+    const [asked, mine] = base.log
+    const seen = { ...interview, at: "2026-12-09T10:30:00.000Z" }
+    for (const [event, says] of [
+      [interview, "i1"],
+      [seen, null],
+    ] as const) {
+      const log = [asked, event, mine]
+      expect(booked({ ...base, log }).map((x) => x.newer)).toEqual([says])
+    }
+  })
+
+  it("names a newer ask on a step my mail showed booked too", () => {
+    const byMail: JobEvent = {
+      id: "step-s1",
+      at: "2026-12-10T10:00:00.000Z",
+      type: "step-settled",
+      outcomeId: "s1",
+      due: "2026-12-12",
+      settled: "scheduled",
+      evidence: "invite",
+      source: "mail",
+    }
+    const at = "2026-12-10T11:00:00.000Z"
+    const log = [
+      outcome("s1", "screen"),
+      byMail,
+      { ...outcome("i1", "interview"), at },
+    ]
+    expect(booked({ ...base, log }).map((b) => b.newer)).toEqual(["i1"])
+  })
+
+  it("lets it go once the application ended since the reply, whatever ended before", () => {
+    // Read from mail after I scheduled it, though sent before I did.
+    const at = "2026-12-09T10:30:00.000Z"
+    const ended = {
+      ...base,
+      log: [...base.log, { ...outcome("r1", "rejected"), at }],
+    }
+    expect(booked(ended)).toEqual([])
     // Held while the list is on screen.
-    expect(booked(moved, new Set(["s1"]))).toHaveLength(1)
+    expect(booked(ended, new Set(["s1"]))).toHaveLength(1)
     // Taken back, it never happened.
     const back: JobEvent = {
       id: "w1",
       at: "2026-12-10T09:00:00.000Z",
       type: "outcome-withdrawn",
-      outcomeId: "i1",
+      outcomeId: "r1",
     }
-    expect(booked({ ...moved, log: [...moved.log, back] })).toHaveLength(1)
+    expect(booked({ ...ended, log: [...ended.log, back] })).toHaveLength(1)
+    // An end from before the reply, heard late, or another job's, isn't its.
+    const before = "2026-12-09T09:00:00.000Z"
+    for (const other of [
+      { ...outcome("r2", "rejected"), at: before },
+      { ...outcome("r3", "rejected", "globex|analyst|remote"), at },
+    ]) {
+      expect(booked({ ...base, log: [...base.log, other] })).toHaveLength(1)
+    }
   })
 
   it("lists a reply no application was matched to, by its company, until I say it's done", () => {
@@ -222,7 +339,7 @@ describe("coming up", () => {
         role: null,
         kind: null,
         on: null,
-        brief: false,
+        newer: null,
       },
     ])
     const done = answered(
@@ -329,6 +446,5 @@ describe("one kind of step", () => {
     }
     expect(stepKindOf(state, "s1")).toBe("assessment")
     expect(stepKindOf(state, "s2")).toBeNull()
-    expect(stepKindOf(state, null)).toBeNull()
   })
 })

@@ -38,7 +38,7 @@ function row(day: string, company: string, course: Course): Row {
 const waiting = (
   since: string,
   reached: Outcome | null = null,
-  owed: Owed | null = null
+  owed: ReadonlyArray<Owed> = []
 ): Course => ({
   kind: "waiting",
   since,
@@ -50,7 +50,7 @@ const waiting = (
 const ended = (
   since: string,
   by: "offer" | "rejected" | "no-reply-30d",
-  owed: Owed | null = null
+  owed: ReadonlyArray<Owed> = []
 ): Course => ({
   kind: "ended",
   since,
@@ -78,11 +78,10 @@ describe("standOf", () => {
 describe("waitingOnYou", () => {
   it("keeps the rows whose next step is mine, longest waiting first", () => {
     const owedAt = (since: string, reached: "reply" | "interview"): Course =>
-      waiting(since, reached, { id: `o-${since}`, event: reached })
-    const offer = ended("2026-10-03", "offer", {
-      id: "o-offer",
-      event: "offer",
-    })
+      waiting(since, reached, [{ id: `o-${since}`, event: reached, on: since }])
+    const offer = ended("2026-10-03", "offer", [
+      { id: "o-offer", event: "offer", on: "2026-10-03" },
+    ])
     const rows = [
       row("2026-10-05", "Late", owedAt("2026-10-05", "interview")),
       row("2026-10-01", "Viewed", waiting("2026-10-01", "viewed")),
