@@ -36,7 +36,8 @@
  *   lane's backlog (#4570). A lane home kept being silent or busy at, alone,
  *   waits on up to 16 answers to the others, and they wait on its tries. A run
  *   that goes on reads again what it plans by, and offers again what home
- *   refused, once each time it stepped aside.
+ *   refused, once each time it stepped aside. A recording made while a run is
+ *   past its last keeps that run from stepping aside until its end (#4610).
  */
 import type { HomeCall } from "@some-ui/core-utils"
 import { assertNever } from "@some-ui/core-utils"
