@@ -41,7 +41,27 @@ export type DebriefDraft = {
   what: string
 }
 
-export type FormDraft = PassDraft | FitDraft | DebriefDraft
+/**
+ * What I began on an ask and haven't said (JC4): its last slide as I left it,
+ * and the day I opened their page or my reply. Having one is what makes an
+ * ask in progress, on this phone alone.
+ */
+export type AskDraft = {
+  form: "ask"
+  open: "scheduled" | "no-go" | null
+  /** The day being set, `""` while none is. */
+  day: string
+  note: string
+  /** Whether "not interested" is meant for every open ask of its job. */
+  wholeJob: boolean
+  /** The day I last opened what it is done with; opening is never doing. */
+  openedOn: string | null
+}
+
+export type FormDraft = PassDraft | FitDraft | DebriefDraft | AskDraft
+
+/** The owner the ask `outcomeId`'s draft is kept under. */
+export const askOwner = (outcomeId: string): string => `ask/${outcomeId}`
 
 export type FormDrafts = Readonly<Record<string, FormDraft>>
 
@@ -58,6 +78,14 @@ const FormDraftSchema = z.discriminatedUnion("form", [
     friction: z.number().nullable(),
     chips: z.array(z.enum(FRICTION)),
     what: z.string(),
+  }),
+  z.object({
+    form: z.literal("ask"),
+    open: z.enum(["scheduled", "no-go"]).nullable(),
+    day: z.string(),
+    note: z.string(),
+    wholeJob: z.boolean(),
+    openedOn: z.string().nullable(),
   }),
 ])
 
@@ -106,6 +134,9 @@ export function draftRecordedBy(event: Draft): string | null {
     case "debrief": {
       return pickOwner(event.day, event.pickId, "debrief")
     }
+    case "answered": {
+      return event.answer === "later" ? null : askOwner(event.outcomeId)
+    }
     case "archived":
     case "resume-ready":
     case "apply-opened":
@@ -114,8 +145,8 @@ export function draftRecordedBy(event: Draft): string | null {
     case "applied":
     case "mail-waiting":
     case "step-settled":
+    case "step-booking":
     case "outcome-withdrawn":
-    case "answered":
     case "disagree":
     case "scout":
     case "shared":

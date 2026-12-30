@@ -102,7 +102,8 @@ pnpm turbo run build --filter=@some-ui/job-desk
 ```
 
 **What it may do, and nothing else.** Search and read messages in my inbox,
-and, in step 7 and step 9, ask for one message's labels by its id;
+and, in step 7 and step 9, ask for one message's labels by its id, and in
+step 9 read one I let pass;
 trash a message as steps 1, 3, 6, 7 and 9 say; and, for step 8 only, search the
 web and read public pages over HTTPS, and read this repo's résumé evidence
 (`ROUTINE.md` §1). It never replies, sends, forwards,
@@ -130,7 +131,7 @@ subject with `Re: `, and a body the pass writes, C2042). A step's
 settlement (steps 4 and 9) carries only what my mail showed, from closed sets. Never a
 subject, a sender, a person's name or a quoted line, in a file, the
 summary or any PR, but for a ready reply's address, subject and body
-(which may name what they offered, such as the times) in the deck alone; and never a link but that one page's, in the deck alone. What the pass reads of a message stays in this session.
+(which may name what they offered, such as the times) in the deck alone; and never a link but that one page's, and Gmail's own front page (step 8's JM2 line), in the deck alone. What the pass reads of a message stays in this session.
 
 1. **Promotions.** Work out steps 2 and 3 first: if step 2 stopped the
    pass, there is nothing more to do. Then search for
@@ -272,7 +273,9 @@ summary or any PR, but for a ready reply's address, subject and body
      an application, a booking, scheduling or calendar confirmation (steps
      4 and 9 read those), a message about a reply, or anything about a job I
      didn't apply to;
-   - it asks nothing of me (one that does is below);
+   - it asks nothing of me (one that does is below), and says nothing of
+     a booking: one that does either is never kept as an application, since
+     step 7 would then trash what I need;
    - it names the company, and one role there or none, and the message
      itself, not only its thread, is in the inbox. One naming two roles,
      or a role with no company, is left. One naming the company and no
@@ -355,7 +358,8 @@ summary or any PR, but for a ready reply's address, subject and body
    board confirmed is in the record. `409`, anything else or no answer:
    trash nothing. A trash that fails is neither retried nor counted here:
    step 7 finishes it on a later day. A confirmation step 3 wrote as a
-   reply that waits is never trashed.
+   reply that waits is never trashed here: only step 9 may, once I let it
+   pass.
 
 4. **Find replies.** For each application on step 2's list, search the
    inbox for mail since its day that names its company, by the same
@@ -379,9 +383,9 @@ summary or any PR, but for a ready reply's address, subject and body
    `<scratch>` up as step 8's "What is owed" says, from what step 2
    fetched and step 3 kept, fetch the live decks into `<scratch>/brief/`
    as step 9 says, and run `steps` as step 9 does. Keep its `booked`: each
-   step of mine that nothing replaced and I didn't turn down, until a
-   while after its day. Its `trash` and `due` are step 9's: do nothing
-   with them here. Never add to it or skip one. For each, also search the inbox for
+   step of mine that nothing ended and I didn't turn down, until a
+   while after its day (one I did leaves once its job asks again). Its `trash` and `due` are step 9's, and nothing
+   uses `appointments` yet: do nothing with them here. Never add to it or skip one. For each, also search the inbox for
    mail since its `sent` day by its company's distinctive word (the
    fingerprint's first part, or its `company`), as above, and add the
    results to those gathered.
@@ -394,6 +398,9 @@ summary or any PR, but for a ready reply's address, subject and body
    (a booking or scheduling confirmation, a calendar invitation for it, a
    reminder of it); it asks nothing new of me (another round, another
    step, a time to pick again); and it could be for no other booked step.
+   One company can have several (C3078): what the message says it confirms
+   (a call, a test, an interview), the day it names, or its being in the
+   thread of one step's own message tells which, when that fits just one.
    It is then no reply, matched or waiting, and gets no deck. When the
    step's `settle` is true, settle it as step 9 writes, checks and puts a
    settlement, `settled` `scheduled`, `evidence` `booking` for a
@@ -609,7 +616,10 @@ summary or any PR, but for a ready reply's address, subject and body
    `BOARD_NOTICE_NOTES` doesn't list (written with the usual note, which
    step 7 can't tell from a person's reply), stays in the inbox: I must read it
    to act on it (C2433), and the message is there when I go to answer it. A reply that
-   waits is never trashed.
+   waits is never trashed here: only step 9 may, once I let it pass. One
+   email may reject one job and ask about another: it is one that fits more
+   than one reading (step 5), so its rejection is never kept, as step 7
+   would then trash what still asks.
 
 7. **Finish.** A rejection, a viewed or a board's message notice whose outcome is
    kept, or a confirmation whose application is kept, but whose message an
@@ -634,7 +644,9 @@ summary or any PR, but for a ready reply's address, subject and body
    or `reply` with a board's note (a notice, C2435; those recorded before
    this trash go this way, as viewed ones do), that I didn't take back
    (whatever its age), and each `applied-…` item (a confirmation step 3
-   recorded, C2231; an application can't be taken back on the phone).
+   recorded, C2231; an application can't be taken back on the phone), each
+   message once, and none that also holds an ask, a booking or an outcome I
+   took back (TM1, `src/trash.ts`).
    Never add to it or skip one. For each, ask Gmail for that one
    message's labels by the Gmail id after `mail-`, never its text. If it is
    still in the inbox and not starred, trash it; if it is in Trash or
@@ -770,7 +782,15 @@ summary or any PR, but for a ready reply's address, subject and body
       lowlights"), then `fit-for`, `fit-against`, and `suggestion`: `go` or `no-go` on going
       through, with the reasons that decide it, a suggestion, not a ruling.
       Each card past the first is one to three points of at most 25 words,
-      plain and first-person where it speaks of me. `outcome` is the
+      plain and first-person where it speaks of me. When the message
+      surely asks for more than the deck's step, as step 9 tells it, the
+      suggestion's first point is, word for word,
+      `{"text":"Their email asks for something else too. Read it in Gmail: saying no here answers only this.","cites":[{"source":"s<n>"}]}`,
+      with `{"id":"s<n>","url":"https://mail.google.com/","title":"their email"}`
+      the last of `sources` (so at most 11 others): the one point that cites
+      no page you read. Never write it on a doubt, nor for news of another
+      job, which asks nothing: it would send me to a rejection (C1896)
+      (JM2). `outcome` is the
       entry's; `written` is now, UTC.
    5. **Check** it, and fix every finding until it prints `[]`; one that
       can't be made to pass isn't put:
@@ -803,14 +823,32 @@ summary or any PR, but for a ready reply's address, subject and body
    It prints `trash`, `due` and `later`. Never add to any list or skip
    one.
 
-   **A reply I let pass.** Each id in `trash` is a reply I said "not this
-   one" to on the phone (the owner, 2026-12-10: "I don't feel comfortable,
+   **A reply I let pass.** Each id in `trash` is a message whose every ask I
+   let pass on the phone, and that holds nothing else to
+   keep it for (TM1, `src/trash.ts`) (the owner, 2026-12-10: "I don't feel comfortable,
    so actually you can go ahead and trash the email"). My answer is what
    makes the pass sure of it, so this is the one reply that asks something
-   it trashes. Ask Gmail for that one message's labels by the id its name
-   carries, never its text: if it is in the inbox and not starred, trash
-   it; if it is in Trash, gone or starred, there is nothing to do. Nothing
-   is read or put, and nothing here is counted. A changed mind after the
+   it trashes. Ask Gmail for that one message's labels by the Gmail id after
+   `mail-`: if it is in Trash, gone, out of the inbox or starred, there is
+   nothing to do. A board's message notice (its note a line of
+   `BOARD_NOTICE_NOTES`) asks one thing, so in the inbox it is trashed by
+   its labels alone. When its deck in `<scratch>/brief/` carries step 8's
+   line that the email asks for something else, leave it in the inbox
+   without reading it: that is settled, and no later reading undoes it.
+   Otherwise read that one message, never its thread's others, and trash it
+   only when all it asks of me is the one thing its file was kept for (its
+   deck's step, when it has a deck). One email keeps one file, so what else
+   it asks was never put before me, and my no wasn't to that (JM2, #4598).
+
+   It asks for **more** when its own words ask another step or a question
+   of me for the same job, or anything of me about another job. Several ways
+   or times to do the one thing, a greeting, a signature, a survey or an
+   unsubscribe link in the footer, and an earlier message quoted below are
+   not more, unless its own words point me to them. News of another job (a
+   rejection, say) asks nothing of me, but it was never recorded: leave that
+   email too, and say nothing of it anywhere (C1896). When it asks for
+   more, or there is any doubt, leave it in the inbox, exactly as it was:
+   the next day looks again. Nothing is put, and nothing here is counted. A changed mind after the
    trash is undone from Gmail's Trash, which keeps a message 30 days; the
    pass never takes anything out of Trash.
 
@@ -832,7 +870,8 @@ summary or any PR, but for a ready reply's address, subject and body
       decides it; nothing of a message is written.
    2. Settle it: a booking or invite is `scheduled`, with `on` the day it
       is booked for, in America/Los_Angeles, when the message names one; a
-      completion is `done`; nothing found is `lapsed`. When what you read
+      completion is `done`; nothing found is `lapsed`. Which of a company's
+      steps it shows is told as step 4 tells a confirmation's. When what you read
       fits none of these, or more than one step of the company could be
       its side effect, write nothing: the step stays due and a later day
       looks again. A message wrongly read could tell me a step lapsed that
@@ -898,7 +937,7 @@ record, not the pass's.
   board has a line in `BOARD_NOTICE_NOTES`, only once the mailbox keeps
   that outcome (`201` or `200`) and while I haven't taken that
   outcome back, in a decisions file of any age, trashes that one message, never its thread and never while it
-  is starred, in step 6 or, on a later run, in step 7, whose list
+  is starred or another file kept of it holds it (TM1, `src/trash.ts`), in step 6 or, on a later run, in step 7, whose list
   `finishWork` (`src/finish.ts`) decides; and in steps 6 and 7 trashes no
   other `reply`, nor a notice from a board the table doesn't list (step 9
   trashes a reply I let pass, C2044, under its own rule).
@@ -943,7 +982,7 @@ record, not the pass's.
   `BOARD_NOTICE_NOTES` (a notice kept with the old words would no longer
   read as one), changes `noticeBoardOf` so a kept notice's note reads as
   no board's or another note reads as a board's, or adds a line equal to a
-  value of `OUTCOME_NOTES`; of `src/finish.ts` that has `finishWork` return
+  value of `OUTCOME_NOTES`; of `src/finish.ts` or `src/trash.ts` that has `finishWork` return
   a `reply` without a board's note, a waiting file or one a withdrawal
   names, or leave out a kept notice, or that moves or renames it, or that removes, renames,
   moves or rewords `missingFolderProblem` so a missing folder's message no
@@ -970,7 +1009,7 @@ record, not the pass's.
   removes `reply` from `OUTCOMES`.
 - _Scope:_ `packages/job-desk/MAIL.md`, and `reply` as an outcome and its
   notes (`noteFindings`, `BOARD_NOTICE_NOTES`, `noticeBoardOf`) in `src/outcome.ts`,
-  `src/waiting.ts` and `src/decisions.ts`; `finishWork` and
+  `src/waiting.ts` and `src/decisions.ts`; `trashable` in `src/trash.ts`; `finishWork` and
   `missingFolderProblem` in `src/finish.ts`, their export in `src/index.ts`, `scripts/finish.mjs`,
   `scripts/applications.mjs` and its script in `package.json`,
   `applicationsOf` in `src/applications.ts`,
@@ -1008,3 +1047,34 @@ record, not the pass's.
   missed when home can't read that part of the file: home names such a file
   only while it is younger, so that one bad entry doesn't stop the pass for
   good (C2933), and Gmail keeps what is trashed 30 days.
+
+**JM2: My no to one request never trashes an email that asks for more.**
+
+- _Claim:_ MAIL.md's step 9 trashes a reply I let pass only once it has read
+  that one message then and found it asks nothing of me beyond what its file
+  was kept for and tells nothing of another job, any doubt, or a deck that
+  says it asks for more, leaving it in the inbox, except a board's message
+  notice; and step 8 has a deck whose message surely asks for more say so in
+  the suggestion's first point, and never for news of another job.
+- _Family:_ what else the message asks (another step for the same job,
+  another job's request, a question among the instructions, news of another
+  job, an old request quoted, a footer's survey, nothing) × the
+  file it was kept as (an outcome matched to an application, or a reply that
+  waits) × whether it has a deck, and one from before this said so.
+- _Proof:_ the four parts of this declaration: a session reads and does it, so
+  no test can hold it.
+- _Tolerance:_ a second request the session misses on that read is trashed
+  with the email, which Gmail keeps 30 days. One let pass and trashed before
+  this rule isn't looked at again. The phone still says the email of any I
+  let pass goes to the trash.
+- _Falsified by_ a hunk of this file that has step 9 trash a reply I let pass
+  without reading it, but for a board's notice, or on a doubt; that has it
+  read less than the whole of that one message; that drops, rewords or
+  moves the line step 8 writes, or the condition it is written on; that
+  removes, renames or moves this file; or that narrows what counts as asking
+  for more, widens what doesn't, or widens which messages are trashed by
+  their labels alone.
+- _Scope:_ `packages/job-desk/MAIL.md`, steps 8 and 9.
+- _Why not enforced:_ what an email asks is known only to the session reading
+  it, and one email keeps one file, which has no place for a second request;
+  no lint, type or test sees either.

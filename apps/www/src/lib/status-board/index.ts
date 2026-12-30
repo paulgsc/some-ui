@@ -98,6 +98,7 @@ const LANE_NEEDS: Readonly<Record<How, Need>> = {
   "not-yet": "watch",
   "too-old": "you",
   waiting: "moving",
+  "its-turn": "moving",
   sending: "moving",
   "no-answer": "watch",
   // A name or certificate the phone can't get past (NA1): the person's to

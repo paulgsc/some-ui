@@ -55,7 +55,12 @@ import {
 } from "./going"
 import { homeVersion } from "./home-version"
 import { pairing, useHomeLink } from "./index"
-import { joinKorean, koreanJoinAgain, koreanJoinDue } from "./korean-record"
+import {
+  joinKorean,
+  koreanJoinAgain,
+  koreanJoinDue,
+  koreanLeft,
+} from "./korean-record"
 import type { LaneKindCounts, LaneOf } from "./lanes"
 import { lensToSend } from "./lens-record"
 import type { HomeLinkState } from "./model"
@@ -165,8 +170,36 @@ onKept(() => {
   shelfKeeps += 1
 })
 
+/** Moves with each write this lane hears of. */
+const revision = (): number =>
+  fnv1a(
+    [
+      shelfKeeps,
+      shelfAgain.getSnapshot(),
+      refusedAgain.getSnapshot(),
+      practiceRead.getSnapshot().studioWrites,
+      ...cachedSessions().map((s) => `${s.id}@${s.updatedAt}`),
+      ...reflections.getSnapshot().kept.map((r) => `${r.id}@${r.createdAt}`),
+      ...settledNotes(sessionsRead()).map(
+        (note) => `${sessionNoteKey(note)}@${note.as}`
+      ),
+      ...sceneAsks
+        .kept()
+        .map((p) => `${p.stamp}@${p.held === true ? "held" : "kept"}`),
+      ...hunchOutbox.going().map((h) => `hunch:${h.hunch}`),
+      // What was noted never changes on the phone (`./notes`), so its id says it.
+      ...practiceRead.getSnapshot().bites.map((b) => `bite:${b.id}`),
+      ...leetypeNotes().map((n) => `note:${n.id}`),
+      practiceRead.getSnapshot().lensAsIs,
+      practiceRead.getSnapshot().koreanWrites,
+      koreanLeft.getSnapshot(),
+      practiceRead.getSnapshot().leetypeAsIs,
+    ].join("|")
+  )
+
 export const practiceLane: LaneOf<"practice"> = {
   id: "practice",
+  urgency: () => "awaited",
   exchange: (send, { pairing, stands }) => {
     const storage = localStorageOrNull()
     return drainHome(send, {
@@ -202,30 +235,12 @@ export const practiceLane: LaneOf<"practice"> = {
       storage,
     })
   },
-  revision: () =>
-    fnv1a(
-      [
-        shelfKeeps,
-        shelfAgain.getSnapshot(),
-        refusedAgain.getSnapshot(),
-        practiceRead.getSnapshot().studioWrites,
-        ...cachedSessions().map((s) => `${s.id}@${s.updatedAt}`),
-        ...reflections.getSnapshot().kept.map((r) => `${r.id}@${r.createdAt}`),
-        ...settledNotes(sessionsRead()).map(
-          (note) => `${sessionNoteKey(note)}@${note.as}`
-        ),
-        ...sceneAsks
-          .kept()
-          .map((p) => `${p.stamp}@${p.held === true ? "held" : "kept"}`),
-        ...hunchOutbox.going().map((h) => `hunch:${h.hunch}`),
-        // What was noted never changes on the phone (`./notes`), so its id says it.
-        ...practiceRead.getSnapshot().bites.map((b) => `bite:${b.id}`),
-        ...leetypeNotes().map((n) => `note:${n.id}`),
-        practiceRead.getSnapshot().lensAsIs,
-        practiceRead.getSnapshot().koreanWrites,
-        practiceRead.getSnapshot().leetypeAsIs,
-      ].join("|")
-    ),
+  revision,
+  // Studio's time log tells of no write (#2425), so it is read here.
+  whole: () => {
+    const log = studioKeeping()?.timeLog() ?? []
+    return `${String(revision())}|${String(log.length)}|${log.at(-1)?.id ?? ""}`
+  },
   subscribe(listener): () => void {
     const unsubscribeShelf = onKept(listener)
     const unsubscribeRemovals = onShelfRemoval(listener)
@@ -249,6 +264,7 @@ export const practiceLane: LaneOf<"practice"> = {
     })
     const unsubscribeNotes = leetypeNotesMoved.subscribe(listener)
     const unsubscribeRead = practiceRead.subscribe(listener)
+    const unsubscribeLeft = koreanLeft.subscribe(listener)
     const stopReads = watchPracticeStores()
     const stopHidden = onHidden(koreanJoinAgain)
     wireReflectionsHome()
@@ -272,6 +288,7 @@ export const practiceLane: LaneOf<"practice"> = {
       unsubscribeVersion()
       unsubscribeNotes()
       unsubscribeRead()
+      unsubscribeLeft()
       stopReads()
       stopHidden()
       unsubscribeCache()

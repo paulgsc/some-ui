@@ -1,0 +1,22 @@
+{
+  "id": "C3089",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/jobs/ask-slides.tsx",
+    "some-ui:apps/www/src/lib/jobs/ask-words.ts",
+    "some-ui:apps/www/src/components/jobs/brief.tsx"
+  ],
+  "chose": "Every ask opens as the approved design's four slides, whatever deck it has or with none: what they ask, the job as it was when the owner applied, the company and the fit both ways, and the way to do it with the owner's answer and the suggestion. A fact the email doesn't give, and that matters for that kind of step, is named as not said. The second slide holds only what was saved then; everything looked up later is on the third, dated, with its sources one tap down. An older deck's cards are spread over the same slides. The way out is their page, a ready reply, or else the address to write to and the email itself. The deck itself, its cards and their order (C1983, C2043), stays as it is: this is how the phone draws it.",
+  "options": [
+    "Four slides for every ask, with what isn't known said (chosen)",
+    "The deck's own cards, one a page, up to nine for the exact request",
+    "Four slides for an exact request only, and the older cards for the rest"
+  ],
+  "gray": "The design showed asks with every fact in hand. Real ones miss some, and older decks have none of the exact ones, so what an empty slide says is a choice the owner would see.",
+  "undo": "Draw each of the deck's cards as a page again in brief.tsx; the decks don't change.",
+  "refs": [
+    "#4548",
+    "#4552"
+  ]
+}

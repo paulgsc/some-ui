@@ -21,6 +21,7 @@ export type Stop = "phone" | "home" | "mailbox" | "drive" | "run"
 
 export const JOURNEY_IDS = [
   "on-phone",
+  "held-back",
   "with-home",
   "in-mailbox",
   "read",
@@ -121,6 +122,13 @@ const SHAPES: Readonly<
     sign: "none",
     marks: [R, A, A, A],
     legs: ["under-way", "ahead", "ahead"],
+  },
+  "held-back": {
+    theme: "waiting",
+    at: "phone",
+    sign: "unknown",
+    marks: [R, A, A, A],
+    legs: ["ahead", "ahead", "ahead"],
   },
   "with-home": {
     theme: "moving",
@@ -252,6 +260,7 @@ export function whenSaid(at: string, now: Date): string {
   const day = then.toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
+    ...(then.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
   })
   return `${day}, ${time}`
 }
@@ -271,6 +280,12 @@ export function journeySaid(j: Journey, noun: Noun, now: Date): Said {
       return {
         title: "On this phone",
         line: `Not sent yet. On the home Wi‑Fi, home takes ${it} without a tap.`,
+      }
+    }
+    case "held-back": {
+      return {
+        title: "Kept on this phone for now",
+        line: `Not sent yet. Part of your record on home can’t be read here, so ${they} ${many ? "wait" : "waits"}. Once it can be, home takes ${it} without a tap.`,
       }
     }
     case "with-home": {

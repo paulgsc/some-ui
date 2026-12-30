@@ -66,7 +66,7 @@ type HomeStateStory = "HS3" | "HS5"
 type HomeRead =
   /** Kept on the phone beside its own, only what it lacks (`./home-copy`), and read where `at` names. */
   | { readonly by: "copy"; readonly route: HomeRoute; readonly at: string }
-  /** Read in the lane's own exchange, and merged into the phone's record or kept as a copy beside it (`keeps.cache`). */
+  /** Read in the lane's own exchange, or beside it as its screen opens (`./beside`), and merged into the phone's record or kept as a copy beside it (`keeps.cache`). */
   | { readonly by: "exchange"; readonly route: HomeRoute; readonly at: string }
   /** Read each time the screen that shows it opens, which shows home's. */
   | { readonly by: "screen"; readonly route: HomeRoute; readonly at: string }
@@ -515,7 +515,7 @@ export const HOME_KINDS = {
       story: "HS3",
       route: "GET /korean/:kind",
       // Its word sets are the lesson's own look (KH4), and its paces and tally
-      // join the phone's in the lane's exchange (`./korean-record`, KPT1).
+      // join the phone's beside the lane's exchange or in it (`./korean-record`, KPT1).
       gap: "Lens entries answered on another phone, and the practice record, the unfinished set and the last answers, which each phone sends under one name (#4218).",
     },
     stays: null,

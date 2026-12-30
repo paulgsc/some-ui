@@ -97,6 +97,7 @@ describe("Studio's ideas on home (ST26 b)", () => {
       waiting: 0,
       held: 2,
       refused: 0,
+      since: [],
     })
 
     const again: Array<[string, string, unknown]> = []
@@ -180,6 +181,7 @@ describe("Studio's ideas on home (ST26 b)", () => {
       waiting: 0,
       held: 0,
       refused: 2,
+      since: [],
     })
     const again: Array<[string, string, unknown]> = []
     handed = [bundle("i1", "Fixed"), bundle("i2")]

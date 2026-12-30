@@ -2,10 +2,14 @@
  * Every word Quickfire puts on the phone (QF2), in one pure table. It never
  * says whether a pick was right, only that the week's video tells it.
  */
-import { pacificClock, pacificWeekday } from "@some-ui/core-utils"
+import { assertNever, pacificClock, pacificWeekday } from "@some-ui/core-utils"
 import type { Level, QuickfireSet, Topic } from "@some-ui/interview-week"
 import { SUBJECT_NAMES } from "@some-ui/interview-week"
 import type { NoRoom } from "@some-ui/voice-capture"
+
+import { whenSaid } from "@/lib/journey"
+
+import type { SetsLook } from "./home"
 
 const LEVELS: Record<Level, string> = {
   everyday: "Comes up most days",
@@ -16,10 +20,65 @@ const LEVELS: Record<Level, string> = {
 const topic = (of: Topic): string =>
   of === "decisions" ? "Decisions" : SUBJECT_NAMES[of]
 
+/** Why a phone has no set open now, as far as it knows. */
+export type NoCards =
+  | { readonly kind: "unpaired" }
+  /** Home signed it out: it must be paired again. */
+  | { readonly kind: "forgotten" }
+  /** What home's last answer this week came to, and when. */
+  | {
+      readonly kind: "answered"
+      readonly look: Exclude<SetsLook, "held">
+      readonly at: number
+    }
+  /** Home hasn't answered this week, and the last ask found no answer. */
+  | { readonly kind: "unreached" }
+  /** Nothing is known yet. */
+  | { readonly kind: "unasked" }
+
+/** Why, in a sentence, at `now`. */
+function whyNone(
+  none: Exclude<NoCards, { kind: "unpaired" }>,
+  now: Date
+): string {
+  switch (none.kind) {
+    case "forgotten": {
+      return "Home no longer knows this phone. Pair it again in Settings."
+    }
+    case "unreached": {
+      return "It couldn't reach home when it last asked."
+    }
+    case "unasked": {
+      return "They come from home."
+    }
+    case "answered": {
+      const at = whenSaid(new Date(none.at).toISOString(), now)
+      const answered = {
+        none: `Home had none when it last answered: ${at}.`,
+        failed: `Home couldn't give them when it last answered: ${at}.`,
+        notGot: "Home has them, and this phone couldn't get them yet.",
+        unreadable: "Home has some that this version of the app can't read.",
+        noRoom: "Home has them, and this phone had no room to keep them.",
+      } satisfies Record<typeof none.look, string>
+      return answered[none.look]
+    }
+    default: {
+      return assertNever(none)
+    }
+  }
+}
+
 export const QUICKFIRE_WORDS = {
   title: "Quickfire",
   line: "Short questions: pick an answer, then say why.",
-  none: "This week's cards aren't on this phone yet.",
+  /**
+   * With no set open now: why, at `now`. Never that they will come: a paired
+   * phone may be away, or signed out by home.
+   */
+  none: (why: NoCards, now: Date): string =>
+    why.kind === "unpaired"
+      ? "This week's cards aren't on this phone. They come from home, and this phone isn't paired with it."
+      : `This week's cards aren't on this phone yet. ${whyNone(why, now)}`,
   topic,
   level: (of: Level): string => LEVELS[of],
   openUntil: ({ due }: Pick<QuickfireSet, "due">): string =>

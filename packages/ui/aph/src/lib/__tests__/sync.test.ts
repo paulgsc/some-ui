@@ -126,6 +126,37 @@ function keptOnHome(): AphStore {
 }
 
 describe("an exchange with home", () => {
+  it("goes on from where it was stopped after each write, sending none twice (KAA1)", async () => {
+    const store = keptOnHome()
+    let left = 1
+    const home = fakeHome({
+      fail: () => (left === 0 ? new Stopped() : null),
+    })
+    const answered: Array<string> = []
+    const send: HomeCall = async (method, path, body) => {
+      const answer = await home.send(method, path, body)
+      answered.push(`${method} ${path}`)
+      if (method !== "GET") left -= 1
+      return answer
+    }
+    let ended: unknown = null
+    for (let runs = 0; runs < 10 && ended === null; runs += 1) {
+      left = 1
+      ended = await exchangeWithHome(store, send).catch((error: unknown) => {
+        if (error instanceof Stopped) return null
+        throw error
+      })
+    }
+    expect(ended).toEqual({ kind: "synced" })
+    expect(answered).toEqual([
+      "PUT /aph/settings",
+      "PUT /aph/entries/a",
+      "PUT /aph/entries/b",
+      "PUT /aph/entries/c",
+      "GET /aph",
+    ])
+  })
+
   it("sends the outbox, reads home back, and lets go of what home holds", async () => {
     const store = keptOnHome()
     const home = fakeHome()

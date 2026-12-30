@@ -16,6 +16,7 @@ import {
   BOARDS,
   DEBRIEF_RESULTS,
   DebriefMinutesSchema,
+  AppointmentReadSchema,
   DigestSchema,
   FRICTION,
   FrictionSchema,
@@ -51,6 +52,13 @@ const Settled = {
   due: z.string(),
   source: z.literal("mail"),
 }
+/** What mail says of a step's appointment (#4550), as home records it. */
+const Booking = {
+  ...Stamp,
+  type: z.literal("step-booking"),
+  outcomeId: z.string(),
+  source: z.literal("mail"),
+}
 const PickRef = { day: z.string(), pickId: z.string(), fingerprint: z.string() }
 const Ids = z.array(z.string())
 const Answered = {
@@ -78,6 +86,7 @@ const KNOWN_TYPES: Readonly<Record<JobEvent["type"], true>> = {
   "resume-ready": true,
   scout: true,
   shared: true,
+  "step-booking": true,
   "step-settled": true,
   taken: true,
 }
@@ -169,6 +178,14 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
     }),
     z.object({ ...Settled, settled: z.literal("lapsed") }),
   ]),
+  z.discriminatedUnion("says", [
+    z.object({
+      ...Booking,
+      says: z.literal("booked"),
+      appointment: AppointmentReadSchema,
+    }),
+    z.object({ ...Booking, says: z.literal("cancelled") }),
+  ]),
   z.object({
     ...Stamp,
     type: z.literal("outcome-withdrawn"),
@@ -191,6 +208,7 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
       answer: z.literal("no-go"),
       reason: z.enum(NEXT_STEP_REASONS),
     }),
+    z.object({ ...Answered, answer: z.literal("later") }),
   ]),
   z.object({
     ...Stamp,
@@ -347,6 +365,7 @@ const StoredSchema = z.object({
       // A record kept before #3830 may be one that was reset and never read
       // home's whole copy: it reads it once.
       recordRead: z.boolean().default(false),
+      recordLacks: z.number().default(0),
       unvouched: Ids.default([]),
       // A record kept before TP1 took nothing in from another phone.
       received: Ids.default([]),
@@ -364,6 +383,7 @@ const StoredSchema = z.object({
       briefsUnread: [],
       briefsUnreadBy: null,
       recordRead: false,
+      recordLacks: 0,
       unvouched: [],
       received: [],
       takenFiles: [],

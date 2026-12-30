@@ -211,6 +211,7 @@ async function pairedHome(down: Down, upAt: number): Promise<Home> {
 function watchedLane(id: LaneId): Kept {
   const lane: Lane = {
     id,
+    urgency: () => "awaited",
     exchange: async (send): Promise<HomeExchanged> => {
       const answer = await send("GET", `/${id}`)
       return answer.status === 200

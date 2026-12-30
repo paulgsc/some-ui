@@ -8,7 +8,9 @@
  * waits through `callForeign` (F1).
  */
 
-import { CHECK_MS } from "./model"
+import { createListeners } from "@some-ui/core-utils"
+
+import { CHECK_MS, justRead } from "./policy"
 
 /** One thing a screen shows that a pull reads again. */
 export type Refresher = {
@@ -19,6 +21,13 @@ export type Refresher = {
   readonly what: string
   /** Reads it again: resolves once it came back, rejects if it could not. */
   readonly checkAgain: () => Promise<void>
+  /**
+   * Whether what the screen shows is still home's answer, read whole: a read
+   * of its own that failed since says no. A pull just after a check that
+   * read it is then answered by that check (HERD5). Leave it out for what
+   * the phone itself keeps, or what knows its own age: every pull asks.
+   */
+  readonly stands?: () => boolean
   /**
    * What a pull does first, before the page or any screen reads again: the
    * home link lets its hold away go, so no read of the pull finds it
@@ -43,8 +52,13 @@ export type Refreshers = {
    * twice at once, while one registered since is asked now. A check out
    * longer than a pull may take (`CHECK_MS`) no longer holds the pulls after
    * it (HERD2): the next is asked afresh, and the late answer is dropped.
+   * One read moments ago that still `stands` isn't asked (HERD5).
    */
   readonly checkAll: () => Promise<ReadonlyArray<string>>
+  /** The phone wrote to home: nothing read before now answers a pull (HERD5). */
+  readonly changed: () => void
+  /** Calls `listener` at each `changed`, until the returned stop. */
+  readonly onChanged: (listener: () => void) => () => void
   /** Runs every registered refresher's `before`, at once: a pull's first step. */
   readonly prepare: () => void
 }
@@ -54,7 +68,14 @@ type Entry = {
   /** The registrations that hold it; it is dropped once none does. */
   holds: number
   /** Its check still out, which a new ask waits on, and when it went out. */
-  out: { readonly answer: Promise<string | null>; readonly at: number } | null
+  out: {
+    readonly answer: Promise<string | null>
+    readonly at: number
+    /** `changed` came while it was out, so it may have read what was before. */
+    overlapped: boolean
+  } | null
+  /** When its last check read it; null once one couldn't, or `changed` came during or after it. */
+  readAt: number | null
 }
 
 export function createRefreshers(
@@ -63,10 +84,16 @@ export function createRefreshers(
   const entries = new Map<Refresher, Entry>()
   /** Wakes a check waiting on an entry that was just dropped. */
   const dropped = new Set<() => void>()
+  const changes = createListeners()
   const live = (entry: Entry): boolean => entries.get(entry.refresher) === entry
 
   const register = (refresher: Refresher): (() => void) => {
-    const entry = entries.get(refresher) ?? { refresher, holds: 0, out: null }
+    const entry = entries.get(refresher) ?? {
+      refresher,
+      holds: 0,
+      out: null,
+      readAt: null,
+    }
     entry.holds += 1
     entries.set(refresher, entry)
     let held = true
@@ -100,15 +127,27 @@ export function createRefreshers(
         .then(settle(null), settle(entry.refresher.what))
     })
 
-  /** `entry`'s check still out, unless out past a pull's time; or a new one. */
+  /** `entry`'s check still out, unless out past a pull's time; the one just read; or a new one. */
   const askOf = (entry: Entry): Promise<string | null> => {
     if (entry.out !== null && now() - entry.out.at < CHECK_MS) {
       return entry.out.answer
     }
+    const { readAt, refresher } = entry
+    if (
+      readAt !== null &&
+      justRead(readAt, now()) &&
+      refresher.stands?.() === true
+    ) {
+      return Promise.resolve(null)
+    }
     const out = {
       at: now(),
+      overlapped: false,
       answer: answerOf(entry).then((unread) => {
-        if (entry.out === out) entry.out = null
+        if (entry.out === out) {
+          entry.out = null
+          entry.readAt = unread === null && !out.overlapped ? now() : null
+        }
         return unread
       }),
     }
@@ -125,7 +164,21 @@ export function createRefreshers(
     for (const { refresher } of entries.values()) refresher.before?.()
   }
 
-  return { register, checkAll, prepare }
+  const changed = (): void => {
+    for (const entry of entries.values()) {
+      entry.readAt = null
+      if (entry.out !== null) entry.out.overlapped = true
+    }
+    changes.notify()
+  }
+
+  return {
+    register,
+    checkAll,
+    changed,
+    onChanged: changes.add,
+    prepare,
+  }
 }
 
 /**

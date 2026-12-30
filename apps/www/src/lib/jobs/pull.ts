@@ -1,28 +1,25 @@
 /**
  * What a pull on a Jobs screen reads again (PULL2, #2459): the morning
- * run's picks and home's record of its runs.
+ * run's picks and home's record of its runs, then the rest home has for Jobs.
  *
- * JP1: it reads them through `askJobsPicks` alone, as Studio's screens read
- * theirs, never by waiting on a lane's run, which queues behind the drain.
+ * JP1: it reads them beside the queue alone (`lib/home-link/jobs-reads`),
+ * never by waiting on a lane's run, which queues behind the drain.
  */
-import { askJobsPicks } from "@/lib/home-link/jobs"
-import type { Refresher } from "@/lib/pull-refresh/refreshers"
-import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
+import { pullsBeside } from "@/lib/home-link/beside-pull"
+import { jobsPicks, jobsRest, watchJobsReads } from "@/lib/home-link/jobs-reads"
 
-import { PULL_CHECKS } from "./words"
+import { PULL_CHECKS, PULL_CHECKS_REST } from "./words"
 
-const jobsRefresher: Refresher = {
-  what: PULL_CHECKS,
-  checkAgain: async () => {
-    const read = await askJobsPicks()
-    // Not paired: there is nothing on home to check.
-    if (read.kind === "unpaired") return
-    if (read.kind !== "answered" || read.value !== null) {
-      throw new Error("this morning's picks couldn't be read from home")
-    }
-  },
+/** Reads what a Jobs screen shows while it does, and at every pull; returns the stop. */
+export function watchJobsScreen(): () => void {
+  const stops = [
+    watchJobsReads(),
+    pullsBeside([
+      [PULL_CHECKS, jobsPicks],
+      [PULL_CHECKS_REST, jobsRest],
+    ]),
+  ]
+  return () => {
+    for (const stop of stops) stop()
+  }
 }
-
-/** Adds the Jobs check to every pull while its screen shows; returns the drop. */
-export const registerJobsPull = (): (() => void) =>
-  screenRefreshers.register(jobsRefresher)

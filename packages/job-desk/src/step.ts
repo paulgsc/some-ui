@@ -1,12 +1,16 @@
-import type { OwnerAnswer, TaskState } from "@some-ui/core-utils"
+import type { OwnerAnswer, TaskSignal, TaskState } from "@some-ui/core-utils"
 import { assertNever, taskDueDay, taskState } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import type { StepAnswer } from "./applications"
+import type { JobBooking } from "./booking"
+import { BOOKING_SCHEMA, standingBooking } from "./booking"
 import type { JobBrief } from "./brief"
-import { stepOf } from "./brief"
+import { BRIEF_SCHEMA_4, stepOf } from "./brief"
+import type { MailEvent } from "./mail"
 import type { NextStepAnswer, NextStepReason } from "./next-step"
 import { EventIdSchema, parseWith, type Parsed } from "./shared"
+import { ownDay } from "./when"
 
 /**
  * A next step's course (JOBMAIL-ACT, #3789): jobs' member of the owed task
@@ -37,7 +41,8 @@ export const STEP_SCHEMA = "some-ui.job-step/1"
 
 /**
  * Policy (C771): how many days after its deck a step that names no day
- * falls due, so a step with no deadline still settles.
+ * falls due, for a deck before /4. The exact request's never does (C3092):
+ * no deadline they gave has passed.
  */
 export const STEP_DUE_DAYS = 14
 
@@ -136,24 +141,87 @@ function ownerOf(answer: Answer): OwnerAnswer<NextStepReason | null> {
   }
 }
 
+/** A settlement in the node's terms: a booking's day is my own day it falls on (`ownDay`). */
+function signalOf(settled: Settlement): TaskSignal {
+  if (settled.schema === STEP_SCHEMA) return settled
+  if (settled.says === "cancelled") return { settled: "cancelled" }
+  const { at } = settled.appointment
+  return at === null
+    ? { settled: "scheduled" }
+    : { settled: "scheduled", on: ownDay(at) }
+}
+
 /**
  * Where a step stands, from my standing answer and the pass's settlement,
  * either absent: `taskState`, with mine over my mail's.
  */
 export function stepState(
   answer: NextStepAnswer | null,
-  settled: JobStep | null
+  settled: Settlement | null
 ): StepState
 /** From `applicationsOf`, which carries no reason for a no-go (`./applications`). */
 export function stepState(
   answer: StepAnswer | null,
-  settled: JobStep | null
+  settled: Settlement | null
 ): TaskState<NextStepReason | null>
 export function stepState(
   answer: Answer | null,
-  settled: JobStep | null
+  settled: Settlement | null
 ): TaskState<NextStepReason | null> {
-  return taskState(answer === null ? null : ownerOf(answer), settled)
+  return taskState(
+    answer === null ? null : ownerOf(answer),
+    settled === null ? null : signalOf(settled)
+  )
+}
+
+/** What mail says of a step: how it settled it, or what stands of its appointment. */
+export type Settlement = JobStep | JobBooking
+
+/**
+ * What stands of each step mail speaks of, by its reply's id: its newest
+ * booking (`standingBooking`), but for a step mail showed done, which no
+ * booking undoes; with neither, its first settlement, as home keeps it.
+ */
+export function settledIn(
+  mail: ReadonlyArray<MailEvent>
+): ReadonlyMap<string, Settlement> {
+  const standing = new Map<string, Settlement>()
+  const bookings = new Map<string, Array<JobBooking>>()
+  for (const e of mail) {
+    if (e.schema === STEP_SCHEMA && !standing.has(e.outcomeId))
+      standing.set(e.outcomeId, e)
+    if (e.schema === BOOKING_SCHEMA)
+      bookings.set(e.outcomeId, [...(bookings.get(e.outcomeId) ?? []), e])
+  }
+  for (const [outcomeId, of] of bookings) {
+    const step = standing.get(outcomeId)
+    const newest = standingBooking(of)
+    const done = step !== undefined && signalOf(step).settled === "done"
+    if (newest !== null && !done) standing.set(outcomeId, newest)
+  }
+  return standing
+}
+
+/**
+ * What mail says of the appointment of a step I scheduled that my answer
+ * doesn't: it is off, or set for another day (or for a day, where I gave
+ * none). Mine still stands (`stepState`); this is what is said beside it. It
+ * goes by the day alone: another time the same day is in the booking to show,
+ * and it is said whichever came first, my answer or the message.
+ */
+export function bookingBeside(
+  answer: StepAnswer | null,
+  settled: Settlement | null
+): JobBooking | null {
+  if (
+    answer === null ||
+    ownerOf(answer).answer !== "scheduled" ||
+    settled?.schema !== BOOKING_SCHEMA
+  )
+    return null
+  if (settled.says === "cancelled") return settled
+  const { at } = settled.appointment
+  return at === null || ownDay(at) === (answer.on ?? null) ? null : settled
 }
 
 /** The calendar day of `instant` in America/Los_Angeles. */
@@ -167,13 +235,12 @@ export function laDay(instant: Date): string {
 }
 
 /**
- * The day a deck's step falls due: the day they named, else
- * `STEP_DUE_DAYS` after the deck was written.
+ * The day a deck's step falls due: the last day they named that something can
+ * still come of it (`until`), else `STEP_DUE_DAYS` after a deck before /4 was
+ * written, and never for the exact request (C3092).
  */
-export function dueDay(brief: JobBrief): string {
-  return taskDueDay(
-    stepOf(brief).by,
-    laDay(new Date(brief.written)),
-    STEP_DUE_DAYS
-  )
+export function dueDay(brief: JobBrief): string | null {
+  const { until } = stepOf(brief)
+  if (until === null && brief.schema === BRIEF_SCHEMA_4) return null
+  return taskDueDay(until, laDay(new Date(brief.written)), STEP_DUE_DAYS)
 }

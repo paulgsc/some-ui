@@ -15,7 +15,7 @@ import { exchangeInterviewWeeks } from "@/lib/interview-week/home"
 import { isClosed } from "@/lib/interview-week/spec"
 import { heldWeeks } from "@/lib/interview-week/store"
 import type { JobsRecordPort } from "@/lib/jobs/home"
-import { exchangeJobs } from "@/lib/jobs/home"
+import { exchangeJobs, JOBS_BRINGS } from "@/lib/jobs/home"
 import type { JobEvent } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
 import { FROZEN_AT } from "@/lib/snips"
@@ -56,6 +56,7 @@ describe("the Jobs walk's story sample (WALK2)", () => {
       noticed: () => undefined,
     }
     expect(await exchangeJobs(keeping, home)).toEqual({ kind: "synced" })
+    expect(await JOBS_BRINGS[0](keeping, home)).toEqual({ kind: "synced" })
     expect(restored.flat().map((e) => e.type)).toEqual([
       "taken",
       "resume-ready",
@@ -73,7 +74,7 @@ describe("the Jobs walk's story sample (WALK2)", () => {
 
   it("gives the paste kits job-desk's sample holds, whose details SD1 keeps made up", async () => {
     const fetched: Array<ReadonlyArray<Digest>> = []
-    await exchangeJobs(
+    await JOBS_BRINGS[0](
       {
         state: () => EMPTY,
         answered: () => undefined,

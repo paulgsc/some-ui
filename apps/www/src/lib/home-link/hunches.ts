@@ -21,11 +21,10 @@ import type { PendingHunch } from "@/lib/shop-home/outbox"
 
 import { lookupBody } from "./phrase-lookup"
 
-/** How the part ended, and what home said of each hunch it answered. */
+/** How the part ended. */
 export type HunchesSent = {
-  readonly answered: ReadonlySet<string>
-  /** Home refused these (`422`): set aside, and the run ends short. */
-  readonly refused: ReadonlySet<string>
+  /** Home refused one (`422`): set aside, and the run ends short. */
+  readonly isRefused: boolean
   /** The run's end when home no longer knows this phone (`401`). */
   readonly ended: HomeExchanged | null
 }
@@ -35,7 +34,9 @@ const turns = createTurns(Infinity)
 
 export async function sendHunches(
   going: ReadonlyArray<PendingHunch>,
-  send: HomeCall
+  send: HomeCall,
+  /** Told once what home said of each, however the sending ended (KAA1). */
+  hear: (answered: ReadonlySet<string>, refused: ReadonlySet<string>) => void
 ): Promise<HunchesSent> {
   const answered = new Set<string>()
   const refused = new Set<string>()
@@ -62,12 +63,13 @@ export async function sendHunches(
       }
       return unexpectedOf("a hunch", answer.status)
     }
-  )
+  ).finally(() => {
+    hear(answered, refused)
+  })
   // One home couldn't look up now goes on a later run (ITEM1), which this
   // run doesn't call a failure.
   return {
-    answered,
-    refused,
+    isRefused: refused.size > 0,
     ended: ended.kind === "forgotten" ? ended : null,
   }
 }

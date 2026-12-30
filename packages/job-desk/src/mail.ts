@@ -6,6 +6,8 @@ import {
   applicationFindings,
   JobApplicationSchema,
 } from "./application"
+import { askIdFindings } from "./ask-id"
+import { bookingFileName, bookingFindings, JobBookingSchema } from "./booking"
 import { JobOutcomeSchema, outcomeFileName, outcomeFindings } from "./outcome"
 import { parseWith, type Parsed } from "./shared"
 import { JobStepSchema, stepFileName, stepFindings } from "./step"
@@ -27,6 +29,9 @@ import { JobWaitingSchema, waitingFileName, waitingFindings } from "./waiting"
  * - `some-ui.job-step/1` (`./step`): what my mail showed of a step I left
  *   owed past its day (JOBMAIL-ACT); home's `step-settled` event. Its id is
  *   `step-<the reply's id>`: one per step, not per message.
+ * - `some-ui.job-booking/1` (`./booking`): what a message says of an
+ *   appointment an ask led to: booked, or cancelled; home's `step-booking`
+ *   event.
  *
  * A new kind of mail event is a new member here, never a pipeline of its
  * own: the Worker (`apps/mailbox/src/outcome-shapes.ts`) and home
@@ -37,6 +42,7 @@ export const MailEventSchema = z.discriminatedUnion("schema", [
   JobApplicationSchema,
   JobWaitingSchema,
   JobStepSchema,
+  JobBookingSchema,
 ])
 
 export type MailEvent = z.infer<typeof MailEventSchema>
@@ -68,6 +74,9 @@ export function mailFileName(event: MailEvent): string {
     case "some-ui.job-step/1": {
       return stepFileName(event.outcomeId)
     }
+    case "some-ui.job-booking/1": {
+      return bookingFileName(event.id)
+    }
     default: {
       return assertNever(event)
     }
@@ -81,16 +90,19 @@ export function mailFindings(
 ): ReadonlyArray<string> {
   switch (event.schema) {
     case "some-ui.job-outcome/1": {
-      return outcomeFindings(event, name)
+      return [...askIdFindings(event.id), ...outcomeFindings(event, name)]
     }
     case "some-ui.job-application/1": {
-      return applicationFindings(event, name)
+      return [...askIdFindings(event.id), ...applicationFindings(event, name)]
     }
     case "some-ui.job-waiting/1": {
-      return waitingFindings(event, name)
+      return [...askIdFindings(event.id), ...waitingFindings(event, name)]
     }
     case "some-ui.job-step/1": {
       return stepFindings(event, name)
+    }
+    case "some-ui.job-booking/1": {
+      return bookingFindings(event, name)
     }
     default: {
       return assertNever(event)

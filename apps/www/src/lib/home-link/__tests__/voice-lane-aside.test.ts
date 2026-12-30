@@ -79,12 +79,12 @@ describe("the voice lane, for a note let go before home had it (LA13)", () => {
       const stop = voiceLane.subscribe(heard)
       // Its mark is owed, as before; the note itself isn't counted.
       expect(voiceLane.revision()).toBe(was + 1)
-      expect(voiceLane.goesFirst?.()).toBe(false)
+      expect(voiceLane.urgency()).toBe("awaited")
       fakes.serves = "fits"
       for (const listener of fakes.told) listener()
       expect(heard).toHaveBeenCalled()
       expect(voiceLane.revision()).toBe(was + 2)
-      expect(voiceLane.goesFirst?.()).toBe(true)
+      expect(voiceLane.urgency()).toBe("losable")
       stop()
       kept.mockRestore()
     }
@@ -117,7 +117,7 @@ describe("the voice lane, for a note let go before home had it (LA13)", () => {
       .mockReturnValue({ ...state, waiting: [note("b1")], held: ["b2"] })
     await readStores()
     const before = voiceLane.revision()
-    expect(voiceLane.goesFirst?.()).toBe(false)
+    expect(voiceLane.urgency()).toBe("awaited")
 
     bites = bites.map((each) => ({
       ...each,
@@ -132,7 +132,7 @@ describe("the voice lane, for a note let go before home had it (LA13)", () => {
     expect(heard).toContain(before + 3)
     // The note, its mark, and the other's mark.
     expect(voiceLane.revision()).toBe(before + 3)
-    expect(voiceLane.goesFirst?.()).toBe(true)
+    expect(voiceLane.urgency()).toBe("losable")
 
     // Their rows gone, each read of the store says the same all through, so
     // no run's own pass asks for another.

@@ -5,8 +5,10 @@
  * event names it, kept to wait for home, at most `APP_EVENTS_WAITING`, and
  * let go only by id once home holds it.
  */
+import { allContracts } from "@some-ui/contract-harness"
 import type { TakeEnded, TakeOutcome } from "@some-ui/voice-capture"
 import { afterEach, describe, expect, it } from "vitest"
+import { z } from "zod"
 
 import type { AppEvent } from "@/lib/app-events"
 import {
@@ -19,6 +21,7 @@ import {
   TAKE_WENT,
   takeEventOf,
 } from "@/lib/app-events"
+import { NOT_KEPT_WORDS } from "@/lib/not-kept/words"
 
 const ended = (over: Partial<TakeEnded> = {}): TakeEnded => ({
   seq: 1,
@@ -107,6 +110,100 @@ describe("a take's outcome as an event", () => {
       durationMs: null,
       peak: null,
     })
+  })
+})
+
+/**
+ * An outcome as home reads one (paulgsc/server `app_event_repo` `model.rs`,
+ * `Outcome`): every field its own, times whole milliseconds up to a day.
+ */
+const HomeOutcomeSchema = z.strictObject({
+  family: z.literal("outcome"),
+  id: z.string().regex(/^[\w-]{1,64}$/),
+  at: z.iso.datetime(),
+  build: z
+    .string()
+    .regex(/^[\w-]{1,64}$/)
+    .nullable(),
+  process: z.string().regex(/^[a-z\d.-]{1,64}$/),
+  screen: z.string().regex(/^[a-z\d.-]{1,64}$/),
+  ending: z.string().regex(/^[a-z\d.-]{1,64}$/),
+  went: z.enum(["worked", "failed", "stopped"]),
+  readyMs: z.number().int().min(0).max(86_400_000).nullable(),
+  durationMs: z.number().int().min(0).max(86_400_000).nullable(),
+  peak: z.number().min(0).max(1).nullable(),
+})
+
+describe("home takes every event a take leaves (TE5)", () => {
+  // As `performance.now()` gives them, and as a clock that jumped would.
+  const times: ReadonlyArray<[number | null, number | null]> = [
+    [null, null],
+    [0, 0],
+    [4_200, 4_200],
+    [4_212.600000023842, 4_213],
+    [0.4, 0],
+    [86_400_000, 86_400_000],
+    [86_400_000.4, 86_400_000],
+    [86_400_001, null],
+    [-3.2, null],
+    [Number.NaN, null],
+    [Number.POSITIVE_INFINITY, null],
+  ]
+  const endings: ReadonlyArray<TakeEnded> = [
+    ...(["kept", "short", "early", "full", "failed"] as const).map((ending) =>
+      ended({ ending })
+    ),
+    ended({ unheard: true }),
+    ...(
+      ["denied", "unsupported", "busy", "elsewhere", "full", "failed"] as const
+    ).map((reason) => ended({ ending: "blocked", reason })),
+  ]
+
+  it("whatever the recorder's clock gave for its times, and however it ended", () => {
+    for (const end of endings)
+      for (const [ready, readyMs] of times)
+        for (const [duration, durationMs] of times) {
+          const made = takeEventOf(
+            outcome({ ended: end, readyMs: ready, durationMs: duration }),
+            "e1",
+            "42a72b958",
+            0
+          )
+          expect(made).toMatchObject({ readyMs, durationMs })
+          // As it goes: a time JSON can't hold would go as none.
+          const sent: unknown = JSON.parse(JSON.stringify(made))
+          expect(HomeOutcomeSchema.parse(sent)).toEqual(made)
+        }
+  })
+
+  it("whatever screen it was on", () => {
+    // Every screen that records has words for a take it couldn't keep.
+    const screens = Object.keys(NOT_KEPT_WORDS).flatMap((thing) =>
+      thing.startsWith("take:") ? [thing.slice("take:".length)] : []
+    )
+    expect(screens.length).toBeGreaterThan(10)
+    const made = takeEventOf(outcome(), "e1", null, 0)
+    for (const screen of screens)
+      expect(HomeOutcomeSchema.safeParse({ ...made, screen }).success).toBe(
+        true
+      )
+  })
+
+  it("is the event the contract asks home about", () => {
+    const contract = allContracts.find(
+      ({ id }) => id === "app_events.take_named_otherwise"
+    )
+    expect(contract?.request?.body).toEqual(
+      takeEventOf(
+        outcome({
+          startedAt: Date.UTC(2024, 0, 1, 9),
+          durationMs: 4_212.600000023842,
+        }),
+        "contract-harness-b",
+        "contract-harness",
+        0
+      )
+    )
   })
 })
 

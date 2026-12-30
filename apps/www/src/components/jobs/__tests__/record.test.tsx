@@ -2,10 +2,14 @@
  * @vitest-environment jsdom
  */
 
+import type { KeyedStorage } from "@some-ui/core-utils"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { PickRef } from "@/lib/jobs/model"
+
+/** Where the record on show is kept. */
+let kept: KeyedStorage
 
 afterEach(() => {
   cleanup()
@@ -14,7 +18,8 @@ afterEach(() => {
 
 /** Record, holding one pick taken and sent, with `outcomes` heard since. */
 async function showRecord(
-  outcomes: ReadonlyArray<"screen" | "rejected">
+  outcomes: ReadonlyArray<"screen" | "rejected">,
+  result: "submitted" | "gave-up" | null = "submitted"
 ): Promise<void> {
   vi.doMock("@/lib/jobs", async () => {
     const { createJobsRuntime } = await import("@/lib/jobs/runtime")
@@ -22,12 +27,12 @@ async function showRecord(
     // Promise RC1. Claim: this file passes on any wall-clock date. Family:
     // the wall clock. Proof: `now` and `dayOf` are the same pinned day, so
     // the real clock never enters.
-    const runtime = createJobsRuntime(
-      ports({
-        now: () => new Date("2026-10-30T16:00:00Z"),
-        dayOf: () => "2026-10-30",
-      })
-    )
+    const given = ports({
+      now: () => new Date("2026-10-30T16:00:00Z"),
+      dayOf: () => "2026-10-30",
+    })
+    kept = given.storage
+    const runtime = createJobsRuntime(given)
     return { phoneJobs: (): typeof runtime => runtime }
   })
   const { phoneJobs } = await import("@/lib/jobs")
@@ -42,16 +47,17 @@ async function showRecord(
     fingerprint: pick.fingerprint,
   }
   jobs.record({ type: "taken", ...ref })
-  jobs.record({
-    type: "debrief",
-    ...ref,
-    minutes: 20,
-    friction: 2,
-    chips: [],
-    what: "",
-    voice: [],
-    result: "submitted",
-  })
+  if (result !== null)
+    jobs.record({
+      type: "debrief",
+      ...ref,
+      minutes: 20,
+      friction: 2,
+      chips: [],
+      what: "",
+      voice: [],
+      result,
+    })
   for (const event of outcomes) jobs.addOutcome(pick.fingerprint, event)
   const { JobsRecord } = await import("@/components/jobs/record")
   render(<JobsRecord />)
@@ -88,7 +94,8 @@ describe("Record's application cards", () => {
             source: "mail",
           },
         ],
-        false
+        false,
+        0
       )
     })
     expect(screen.getAllByText("Indeed")).toHaveLength(2)
@@ -103,6 +110,63 @@ describe("Record's application cards", () => {
     // Answered, the reply no longer waits, and its chip still says the board.
     expect(screen.getAllByText("Indeed")).toHaveLength(1)
   })
+
+  it("says the record is incomplete while the phone lacks some of home's (JR1)", async () => {
+    await showRecord([])
+    const { phoneJobs } = await import("@/lib/jobs")
+    const LACKS = /what you see here is incomplete/
+    const WAITS = /doesn’t reach the morning run until it can be read/
+    act(() => {
+      phoneJobs().keeping.merged([], true, 2)
+    })
+    expect(screen.getByText(LACKS)).toBeTruthy()
+    expect(screen.getByText(WAITS)).toBeTruthy()
+    // What this phone couldn't keep is said before it.
+    const write = vi.spyOn(kept, "setItem").mockImplementation(() => {
+      throw new Error("full")
+    })
+    act(() => {
+      phoneJobs().addOutcome("a|b|c", "screen")
+    })
+    write.mockRestore()
+    const { problem } = phoneJobs().getSnapshot()
+    expect(problem).not.toBeNull()
+    expect(screen.getByText(problem ?? "")).toBeTruthy()
+    expect(screen.queryByText(LACKS)).toBeNull()
+    act(() => phoneJobs().dismissProblem())
+    // Once it has read it all, a later read that lacks some holds nothing back.
+    act(() => {
+      phoneJobs().keeping.merged([], true, 0)
+    })
+    expect(screen.queryByText(LACKS)).toBeNull()
+    act(() => {
+      phoneJobs().keeping.merged([], false, 1)
+    })
+    expect(screen.getByText(LACKS)).toBeTruthy()
+    expect(screen.queryByText(WAITS)).toBeNull()
+  })
+
+  it.each([null, "gave-up"] as const)(
+    "shows what they ask of a job I haven't said I sent (%s), and never calls it closed over it (JT3)",
+    async (result) => {
+      await showRecord(["screen"], result)
+      expect(screen.getByText(/A next step waits on you\./)).toBeTruthy()
+      const card = (): string =>
+        screen.getByText(/Software Engineer/).closest("li")?.className ?? ""
+      const said = (): ReadonlyArray<unknown> => [
+        screen.queryByText(/Never sent|to hear|Sent /),
+        // Set back only once nothing of it waits.
+        card().includes("border-dashed"),
+      ]
+      expect(said()).toEqual([null, false])
+      const { phoneJobs } = await import("@/lib/jobs")
+      act(() => {
+        const id = phoneJobs().getSnapshot().state.log.at(-1)?.id ?? ""
+        phoneJobs().answerOutcome(id, { answer: "done" })
+      })
+      expect(said()).toEqual([null, result !== null])
+    }
+  )
 
   it("while waiting, offers only the outcomes still ahead", async () => {
     await showRecord(["screen"])

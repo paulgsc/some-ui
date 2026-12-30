@@ -8,6 +8,7 @@ import type { Player, WatchPage } from "@some-ui/voice-capture"
 import { readWhileShown } from "@some-ui/voice-capture"
 
 import type { EveryNote, HomeReading, Of, PhoneRead } from "./model"
+import { readWhole } from "./model"
 import type { MyDataEvent, MyDataState, Page } from "./state"
 import { INITIAL_MY_DATA, stepMyData } from "./state"
 
@@ -126,6 +127,7 @@ export function createMyData(ports: MyDataPorts): MyData {
     const [home] = await Promise.all([ports.askHome(page, named), readPhone()])
     dispatch({ type: "homeAnswered", seq, home, again })
     if (home.kind === "unreachable" || home.kind === "busy") return false
+    if (home.kind === "read" && !readWhole(home)) return false
     if (state.seq !== seq || state.list !== "reading") return true
     const of = page.at === "overview" ? null : page.of
     const every = await ports.askEvery(of, () => state.seq === seq)

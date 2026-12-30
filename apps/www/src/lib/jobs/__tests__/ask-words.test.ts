@@ -1,0 +1,202 @@
+/**
+ * What an ask's slides say (JC4): a fact its email gives in the person's
+ * terms, and by name each that matters and isn't there.
+ */
+import { requestOf } from "@some-ui/job-desk"
+import { sampleRequests } from "@some-ui/job-desk/sample"
+import { describe, expect, it } from "vitest"
+
+import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
+import {
+  appliedFacts,
+  appointmentLines,
+  ASK_WORDS,
+  factsOf,
+  whenSaid,
+} from "@/lib/jobs/ask-words"
+
+const requests = sampleRequests().flatMap(({ message, brief }) => {
+  const request = requestOf(brief)
+  return request === null ? [] : [[message, request] as const]
+})
+const of = (message: string): (typeof requests)[number][1] => {
+  const found = requests.find(([m]) => m === message)
+  if (found === undefined) throw new Error(message)
+  return found[1]
+}
+
+describe("whenSaid", () => {
+  const at = (
+    time: string | null,
+    zone: string | null,
+    until: string | null = null
+  ): string =>
+    whenSaid(
+      time === null
+        ? { day: "2026-12-30", time: null, until: null, zone: null }
+        : { day: "2026-12-30", time, until, zone }
+    )
+
+  it("says a day as the email does, and mine where that is another", () => {
+    expect(at(null, null)).toBe("Wed, Dec 30")
+    expect(at("17:00", null)).toBe("Wed, Dec 30, 5:00 PM (time zone not given)")
+    expect(at("00:05", "America/Los_Angeles")).toBe(
+      "Wed, Dec 30, 12:05 AM Pacific"
+    )
+    expect(at("13:00", "America/New_York", "16:30")).toBe(
+      "Wed, Dec 30, 1:00 PM to 4:30 PM New York time"
+    )
+    expect(at("22:00", "UTC", "24:00")).toBe(
+      "Wed, Dec 30, 10:00 PM to midnight UTC"
+    )
+    expect(at("09:00", "Etc/GMT+5")).toBe("Wed, Dec 30, 9:00 AM UTC−5")
+    expect(at("09:00", "Asia/Seoul")).toBe(
+      "Wed, Dec 30, 9:00 AM Seoul time (Dec 29 for you)"
+    )
+  })
+})
+
+describe("appointmentLines", () => {
+  it("says when, how and where, each only as it was given", () => {
+    const at = { day: "2026-12-30", time: null, until: null, zone: null }
+    expect(
+      appointmentLines({
+        at,
+        mode: "in-person",
+        join: null,
+        place: "12 Main St, Floor 3",
+      })
+    ).toEqual(["Wed, Dec 30", "In person", "12 Main St, Floor 3"])
+    expect(
+      appointmentLines({ at: null, mode: null, join: null, place: null })
+    ).toEqual([])
+  })
+})
+
+describe("factsOf", () => {
+  it("gives each fact of a request, and names what matters and isn't there", () => {
+    expect(factsOf(of("M05"))).toEqual({
+      facts: [
+        { name: "Answer by", says: ["Wed, Dec 30, 5:00 PM Pacific"] },
+        {
+          name: "Times they offer",
+          says: [
+            "Wed, Dec 30, 10:30 AM Pacific",
+            "Wed, Dec 30, 2:00 PM Pacific",
+            "Thu, Dec 31, 9:00 AM Pacific",
+          ],
+        },
+        { name: "How long", says: ["30 minutes"] },
+        { name: "Where", says: ["Video call"] },
+      ],
+      unsaid: null,
+    })
+    const bare = {
+      ...of("M05"),
+      replyBy: null,
+      happens: null,
+      minutes: null,
+      mode: null,
+    }
+    expect(factsOf(bare)).toEqual({
+      facts: [],
+      unsaid:
+        "The email doesn’t say a day to answer by, any time, how long it takes or how you’d meet.",
+    })
+    expect(
+      factsOf({ ...of("M05"), mode: "in-person", place: null }).unsaid
+    ).toBe("The email doesn’t say where.")
+    expect(factsOf({ ...bare, kind: "offer" }).unsaid).toBe(
+      "The email doesn’t say a day to answer by."
+    )
+    const test = {
+      ...bare,
+      kind: "assessment",
+      minutes: 150,
+      attempts: 1,
+      ai: "not-allowed",
+      place: "12 Main St",
+      happens: {
+        is: "set",
+        at: { day: "2026-12-30", time: null, until: null, zone: null },
+      },
+    } as const
+    expect(factsOf(test).facts.map((f) => [f.name, ...f.says])).toEqual([
+      ["Set for", "Wed, Dec 30"],
+      ["How long", "2 hours 30 minutes"],
+      ["Where", "12 Main St"],
+      ["Attempts", "Only one"],
+      ["Help from AI", "Not allowed"],
+    ])
+    expect(
+      factsOf({ ...test, minutes: null, attempts: null, ai: null }).unsaid
+    ).toBe(
+      "The email doesn’t say a day to answer by, how long it takes, how many attempts or whether AI help is allowed."
+    )
+  })
+})
+
+describe("appliedFacts", () => {
+  it("says what was kept when I applied, and what wasn't", () => {
+    expect(
+      appliedFacts({
+        on: "2026-12-06",
+        board: "indeed",
+        location: "Sacramento",
+        pay: "$125–155k",
+        saved: [],
+      })
+    ).toEqual({
+      facts: [
+        { name: "Applied", says: ["Sun, Dec 6"] },
+        { name: "Through", says: ["Indeed"] },
+        { name: "Location", says: ["Sacramento"] },
+        { name: "Pay it named", says: ["$125–155k"] },
+      ],
+      unsaid: null,
+    })
+    expect(
+      appliedFacts({
+        on: null,
+        board: null,
+        location: null,
+        pay: null,
+        saved: [],
+      })
+    ).toEqual({
+      facts: [],
+      unsaid:
+        "Not kept then: the day, where you applied, the location and the pay.",
+    })
+  })
+})
+
+it("says a look-up came after I applied only when it did", () => {
+  const said = (applied: string | null): string =>
+    ASK_WORDS.lookedUp("2026-12-29", applied)
+  expect(said("2026-12-28")).toBe("Looked up Dec 29, after you applied.")
+  expect(["2026-12-29", null].map(said)).toEqual([
+    "Looked up Dec 29.",
+    "Looked up Dec 29.",
+  ])
+})
+
+it("names no machinery", () => {
+  const { tab, title } = ASK_WORDS
+  const said = [
+    ASK_WORDS.lookedUp("2026-12-29", "2026-12-01"),
+    ASK_WORDS.writeTo("a@b.example"),
+    ASK_WORDS.onBoard("indeed"),
+    ASK_WORDS.opened("2026-12-29"),
+    ...Object.values(tab),
+    ...Object.values(title),
+    ...Object.values(ASK_WORDS).flatMap((w) =>
+      typeof w === "string" ? [w] : []
+    ),
+    ...requests.flatMap(([, r]) => {
+      const { facts, unsaid } = factsOf(r)
+      return [...facts.map((f) => f.name), unsaid ?? ""]
+    }),
+  ]
+  expect(said.filter((text) => MACHINERY.test(text))).toEqual([])
+})

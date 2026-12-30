@@ -3,7 +3,7 @@ import { useEffect } from "react"
 import { cn } from "@some-ui/core-utils"
 import { createFileRoute, Outlet } from "@tanstack/react-router"
 
-import { registerJobsPull } from "@/lib/jobs/pull"
+import { watchJobsScreen } from "@/lib/jobs/pull"
 import { useDeclaredFit } from "@/lib/route-bounds"
 import { useHomePairing } from "@/components/device-home-glyph"
 import { KeptOnHome } from "@/components/jobs/parts"
@@ -26,7 +26,7 @@ const VIEWS = [
  * again by a pull (PULL2): the phone's alone.
  */
 const KeptOutlet = (): JSX.Element => {
-  useEffect(registerJobsPull, [])
+  useEffect(watchJobsScreen, [])
   return (
     <KeptOnHome value={useHomePairing()}>
       <Outlet />

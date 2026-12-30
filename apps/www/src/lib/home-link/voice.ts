@@ -107,19 +107,22 @@ export const notCopied = (gone: ReadonlySet<string>): Array<Candidate> => {
 export const voiceLane: LaneOf<"voice"> = {
   id: "voice",
   exchange: sendVoice,
-  // Only for a recording: its ideas, marks and videos can wait their turn. One
+  // No `whole`: a take moved along the conveyor isn't in `revision`, which
+  // also counts, so one note gone and another come read alike; and a recording
+  // is lost for good with the phone.
+  // Losable only for a recording: its ideas, marks and videos can wait their turn. One
   // not copied yet moves `revision` once it is, or goes straight; one home
   // said was deleted for good is no recording it lacks.
-  goesFirst: () => {
+  urgency: () => {
     const home = phoneVoiceHome()
     const state = home.getSnapshot()
-    return (
+    const holdsRecording =
       canGo(
         state.waiting.map(({ id }) => id),
         state.aside
       ).some((id) => !home.deletedHeldBack.has(id)) ||
       canGo(goingStraight(state), state.aside).length > 0
-    )
+    return holdsRecording ? "losable" : "awaited"
   },
   // A mark owed for a note set aside (MIC2), a Studio idea sent whole
   // (ST26), a note on an episode (SFEED6) and a video kept for home to make

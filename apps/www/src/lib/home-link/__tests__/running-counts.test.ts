@@ -302,6 +302,42 @@ describe("what waits on this phone, by kind", () => {
     expect([then.waiting.shelf, then.refused.shelf]).toEqual([1, 0])
   })
 
+  it("says when each that waits was made, only where all of its kind say so (HERD10)", async () => {
+    const { hunchOutbox } = await import("@/lib/shop-home/outbox")
+    const { phoneGameBites } = await import("@/lib/game-bites")
+    const { countedApart } = await import("@/lib/home-link/running-counts")
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime("2026-12-29T01:00:00.000Z")
+    hunchOutbox.keep("later", "shop/2")
+    vi.setSystemTime("2026-12-28T01:00:00.000Z")
+    hunchOutbox.keep("first", "shop/1")
+    await phoneGameBites().keep(biteOf("e"), new Blob(["e"]))
+    const all = await countedApart(PAIRED)
+    expect(all.get("hunches")?.since).toEqual([
+      "2026-12-29T01:00:00.000Z",
+      "2026-12-28T01:00:00.000Z",
+    ])
+    const bites = all.get("voiceNotes:game")
+    expect(bites?.since).toHaveLength(bites?.waiting ?? 0)
+    expect(new Set(bites?.since)).toEqual(new Set([biteOf("e").at]))
+    // Made on home, then given what it holds.
+    expect(all.get("practiceSessions")).toMatchObject({
+      waiting: 1,
+      requests: 2,
+    })
+    // One removed here says no day, so the shelf's oldest isn't known.
+    expect(all.get("shelf")).toHaveProperty("since")
+    localStorage.setItem(
+      "some-ui.home.shelf-removed.v1",
+      JSON.stringify([
+        { pairing: "p", key: "topik/gone", hashes: ["a"], seen: [] },
+      ])
+    )
+    const removed = (await countedApart(PAIRED)).get("shelf")
+    expect(removed?.waiting).toBe(2)
+    expect(removed).not.toHaveProperty("since")
+  })
+
   it("counts a hunch typed in the shop until home answers it, and one home refused", async () => {
     const { hunchOutbox } = await import("@/lib/shop-home/outbox")
     const { runningCounts } = await import("@/lib/home-link/running-counts")

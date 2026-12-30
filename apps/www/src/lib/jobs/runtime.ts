@@ -491,6 +491,14 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
     at: ports.now().toISOString(),
   })
 
+  /** Records `event`, and lets go of the draft it settles. */
+  const record = (event: Draft): boolean => {
+    if (!commit({ type: "record", event, stamp: stamp() })) return false
+    const owner = draftRecordedBy(event)
+    if (owner !== null) setDraft(owner, null)
+    return true
+  }
+
   const read = async (file: Blob, pick: number): Promise<void> => {
     let text: string
     try {
@@ -617,7 +625,8 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       answered(held, refused): void {
         commit({ type: "home-answered", held, refused })
       },
-      merged: (events, whole) => commit({ type: "home-record", events, whole }),
+      merged: (events, whole, lacks) =>
+        commit({ type: "home-record", events, whole, lacks }),
       // Files the notes of forms given up on (#2443), now the log has all home
       // holds: a record reset, or a pick another phone took, reads as lapsed
       // before that. Bookkeeping nobody asked for: quiet.
@@ -752,12 +761,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       publish()
       void read(file, picks)
     },
-    record(event): boolean {
-      if (!commit({ type: "record", event, stamp: stamp() })) return false
-      const owner = draftRecordedBy(event)
-      if (owner !== null) setDraft(owner, null)
-      return true
-    },
+    record,
     read(pick): boolean {
       const today = ports.dayOf(ports.now())
       if (readOn(state, pick.day, pick.pickId, today, ports.dayOf)) return false
@@ -797,15 +801,11 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         stamp: stamp(),
       }),
     answerOutcome: (outcomeId, answer = { answer: "done" }, note) =>
-      commit({
-        type: "record",
-        event: {
-          type: "answered",
-          outcomeId,
-          ...answer,
-          ...(note?.trim() ? { note: note.trim() } : {}),
-        },
-        stamp: stamp(),
+      record({
+        type: "answered",
+        outcomeId,
+        ...answer,
+        ...(note?.trim() ? { note: note.trim() } : {}),
       }),
     voice,
     letGo,

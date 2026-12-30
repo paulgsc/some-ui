@@ -20,7 +20,8 @@
  *   phone's record or home's read of the week names, by home's close where it
  *   was read, else by this phone's own unless home refused it. The week of a
  *   span another device started, answered here, is read back in the run in
- *   which home takes the answer, if home answers that read (`./home`).
+ *   which home takes the answer, or, where that read wasn't answered, in a
+ *   later one: the answer goes again until it is (`./home`).
  * - _Family:_ where it was started (here, another device) × where it was
  *   answered (here, another device, both, not yet) × what home was last read
  *   to hold of it (nothing, the start, the close) × what home refused (nothing,
@@ -28,12 +29,12 @@
  *   week (this one, another).
  * - _Proof:_ `__tests__/week-time.test.ts`, over every one of them, an answer
  *   on another device being home's close once read and "not yet" until then;
- *   `__tests__/home.test.ts` for the week read back.
+ *   `__tests__/home.test.ts` for the week read back, and www's
+ *   `lib/home-link/__tests__/rust-spans.test.ts` for a read not answered.
  * - _Tolerance:_ a span another device started isn't counted until home is
  *   read for its week, nor once the phone no longer has that read. A week no
- *   longer open is read for that only in the run in which home takes this
- *   phone's answer: not if that read fails, nor when another device's
- *   answer stands instead.
+ *   longer open is read for that only as home takes this phone's answer: not
+ *   when another device's answer stands instead.
  */
 import type { WorkStep } from "@rust-rounds/lib/work-tracker"
 import type { HomeSpan } from "@rust-rounds/lib/work-tracker/home"

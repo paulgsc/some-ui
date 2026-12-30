@@ -1,0 +1,23 @@
+{
+  "id": "C3091",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/jobs/briefs.ts",
+    "some-ui:apps/www/src/components/jobs/brief-links.tsx",
+    "some-ui:apps/www/src/routes/_dashboard/_apk/jobs/interview/index.tsx"
+  ],
+  "chose": "What is booked is listed on Today, and its calls and interviews again above Interview's practice, apart from it. The owner's own answer stands, and when their mail says it moved or was called off, the row and the request's screen say so beside it. One the employer called off, where the owner said nothing, stays listed as called off for a week from that message, then goes. One whose day has passed is under a heading of its own until the owner says it's done, since nothing here knows whether it happened. A booked step shows though its job is no longer listed.",
+  "options": [
+    "Say a called-off one for a week, with nothing to tap (chosen)",
+    "Keep it until the owner taps that they saw it: that would need a new answer on home, or record it as done, which is untrue",
+    "Let it leave at once, as before"
+  ],
+  "gray": "How long a cancellation should be said, and what a passed appointment is called, is nowhere in the design, and the owner would see either.",
+  "undo": "Change CALLED_OFF_DAYS, or drop the passed list back into Coming up; nothing kept changes.",
+  "refs": [
+    "#4548",
+    "#4552",
+    "#4555"
+  ]
+}
