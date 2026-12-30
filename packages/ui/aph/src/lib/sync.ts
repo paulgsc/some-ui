@@ -103,27 +103,51 @@ async function sendOut(
   return { kind: "synced" }
 }
 
+/**
+ * Home's record laid over the store, unless a send's receipt or another read
+ * reached the store while it was out, so it may be older than what shows: then
+ * it is asked for once more, since a request may wait its turn and which came
+ * first isn't known, and dropped where that is overtaken too. That is judged
+ * and the record applied in one step, with nothing awaited between, since two
+ * answers can land together. `onRecord` runs just before, and false from it
+ * leaves the store as it is.
+ */
+async function layLatest(
+  store: AphStore,
+  send: HomeCall,
+  onRecord: () => boolean = () => true
+): Promise<HomeExchanged> {
+  const ask = async (isLast: boolean): Promise<HomeExchanged> => {
+    const before = store.exchanges()
+    const record = await readHome(send)
+    if ("kind" in record) return record
+    const isOvertaken = store.exchanges() !== before
+    if (isOvertaken && !isLast) return ask(true)
+    if (!onRecord() || isOvertaken) return { kind: "synced" }
+    return store.pulled(record)
+      ? { kind: "synced" }
+      : { kind: "failed", why: "home's record breaks one of aph's rules" }
+  }
+  return ask(false)
+}
+
 /** Step 3. */
-async function readBack(
+const readBack = (
   store: AphStore,
   send: HomeCall,
   learned: Learned,
   stands: () => boolean
-): Promise<HomeExchanged> {
-  const record = await readHome(send)
-  if ("kind" in record) return record
-  // `exchangeWithHome` drops what was learned, too.
-  if (!stands()) return { kind: "synced" }
-  // First, so what home just took is no longer laid over its record.
-  store.sent(learned)
-  learned.held = []
-  learned.refused = []
-  learned.settings = null
-  if (!store.pulled(record)) {
-    return { kind: "failed", why: "home's record breaks one of aph's rules" }
-  }
-  return { kind: "synced" }
-}
+): Promise<HomeExchanged> =>
+  layLatest(store, send, () => {
+    // `exchangeWithHome` drops what was learned, too.
+    if (!stands()) return false
+    // First, so what home just took is no longer laid over its record.
+    store.sent(learned)
+    learned.held = []
+    learned.refused = []
+    learned.settings = null
+    return true
+  })
 
 async function exchange(
   store: AphStore,
@@ -165,23 +189,16 @@ export async function exchangeWithHome(
 
 /**
  * Home's whole record read into the store, nothing sent (AR1): what aph's
- * screens ask as they open, beside the lane's exchange, so home's history
+ * screens ask while they are open, beside the queue, so home's history
  * shows while the drain waits. Before aph is kept on home, there is nothing
- * to read. A record that comes back after a send's receipt or another read
- * reached the store is older than what it shows, and is dropped. Throws
- * what `send` throws.
+ * to read. A record that a send's receipt or another read overtook may be
+ * older than what shows, so it is asked for once more, and dropped where that
+ * is overtaken too. Throws what `send` throws.
  */
 export async function readFromHome(
   store: AphStore,
   send: HomeCall
 ): Promise<HomeExchanged> {
   if (store.where().kind !== "home") return { kind: "synced" }
-  const before = store.exchanges()
-  const record = await readHome(send)
-  if ("kind" in record) return record
-  if (store.exchanges() !== before) return { kind: "synced" }
-  if (!store.pulled(record)) {
-    return { kind: "failed", why: "home's record breaks one of aph's rules" }
-  }
-  return { kind: "synced" }
+  return layLatest(store, send)
 }
