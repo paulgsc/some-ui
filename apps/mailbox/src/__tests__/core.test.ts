@@ -5398,8 +5398,8 @@ describe("what home puts (MB7)", () => {
   )
 
   it("takes none of a reason I said when I let an ask pass, whatever home heard (C3095)", async () => {
-    for (const { body } of [transcript, silence]) {
-      await refuses(transcript, { ...body, of: "jobs-answer" }, "of must be")
+    for (const item of [transcript, silence]) {
+      await refuses(item, { ...item.body, of: "jobs-answer" }, "of must be")
     }
   })
 })
