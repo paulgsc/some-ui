@@ -42,8 +42,8 @@ import { WAITING_OUTCOMES } from "./waiting"
  *   call off or show done, so a lapsed one too, and for as long as an ask
  *   that names no day stays open. Each message's own booking is written, however
  *   many came before it (C3086); `done` says whether one that shows the step
- *   done settles it: once the day it is set for, else due, has gone, or any
- *   day when it has neither.
+ *   done settles it: a call or an interview from the day it is set for, else
+ *   due; anything else, or one with neither day, any day.
  *
  * A step a later ask took the place of (`replacedIn`) is in none of the last
  * three: that ask is where it stands now.
@@ -216,20 +216,23 @@ export function stepWork(input: StepWorkInput): {
       settled.has(w.outcomeId),
       due !== null && due < input.today
     )
+    const { kind } = stepOf(deck)
     const step = {
       outcomeId: w.outcomeId,
       fingerprint: w.fingerprint,
       company: w.company,
-      kind: stepOf(deck).kind,
+      kind,
       sent: w.sent,
     }
     const last = due !== null && day !== null && day > due ? day : due
     const over =
       state.state === "declined" || (state.state === "done" && askedLater(w))
+    // A test or a form is done when I hand it in, whatever its day.
+    const isMeeting = kind === "phone-screen" || kind === "interview"
     const mayBeDone = signalMay(
       state,
       settlements.has(w.outcomeId),
-      day === null || day < input.today
+      !isMeeting || day === null || day <= input.today
     ).includes("done")
     // The last day anything was said of it, or is to come.
     const heard = [

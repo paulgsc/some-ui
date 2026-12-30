@@ -770,10 +770,11 @@ describe("the exact request's steps (#4555, gates 2 to 4)", () => {
     readonly replyBy?: string
     readonly set?: string
     readonly replaces?: string
+    readonly kind?: "assessment"
   }
   const asked = (
     outcomeId: string,
-    { replyBy, set, replaces }: Asks = {}
+    { replyBy, set, replaces, kind }: Asks = {}
   ): { name: string; file: JobBrief } => {
     const sample = sampleRequests().find((s) => s.message === "M06")
     if (sample === undefined) throw new Error("M06")
@@ -784,7 +785,7 @@ describe("the exact request's steps (#4555, gates 2 to 4)", () => {
       cards: [
         {
           ...request,
-          kind: "interview",
+          kind: kind ?? "interview",
           replyBy: replyBy === undefined ? null : day(replyBy),
           happens: set === undefined ? null : { is: "set", at: day(set) },
           replaces: replaces ?? null,
@@ -930,8 +931,17 @@ describe("the exact request's steps (#4555, gates 2 to 4)", () => {
     // Booked for the 9th, by the 10th a message may show it done.
     expect(listed(base, deckOf1)).toEqual([["mail-1", "2026-12-09", true]])
     expect(work(base, deckOf1).booked[0]?.settle).toBe(false)
+    // From that very day, but not before it.
     expect(listed(base, deckOf1, { today: "2026-12-09" })).toEqual([
+      ["mail-1", "2026-12-09", true],
+    ])
+    expect(listed(base, deckOf1, { today: "2026-12-08" })).toEqual([
       ["mail-1", "2026-12-09", false],
+    ])
+    // A test I hand in early is done then.
+    const test = asked("mail-1", { replyBy: "2026-12-20", kind: "assessment" })
+    expect(listed([outcome("mail-1")], [test])).toEqual([
+      ["mail-1", "2026-12-20", true],
     ])
     // Moved, then called off: still listened for.
     const moved = [...base, booking("mail-1", 3, "2026-12-15")]
