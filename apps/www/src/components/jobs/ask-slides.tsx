@@ -9,7 +9,7 @@
  */
 import type { JSX, ReactNode } from "react"
 import { useId } from "react"
-import { cn, mailtoAddress, mailtoOf } from "@some-ui/core-utils"
+import { assertNever, cn, mailtoAddress, mailtoOf } from "@some-ui/core-utils"
 import type { JobBrief } from "@some-ui/job-desk"
 import { contentCards, pacificDay, requestOf, stepOf } from "@some-ui/job-desk"
 import { CardLink } from "@some-ui/shared"
@@ -20,12 +20,14 @@ import { hasAudience } from "@/lib/build-profile"
 import type { Fact, Slide } from "@/lib/jobs/ask-words"
 import {
   appliedFacts,
+  appointmentLines,
   ASK_WORDS as W,
   factsOf,
   SLIDES,
+  whenSaid,
 } from "@/lib/jobs/ask-words"
 import { BRIEF_WORDS } from "@/lib/jobs/brief-words"
-import type { BriefView } from "@/lib/jobs/briefs"
+import type { Beside, BriefView } from "@/lib/jobs/briefs"
 import { CONCERN_WORDS } from "@/lib/jobs/concern-words"
 import type { Ask } from "@/lib/jobs/concerns"
 import { askSays } from "@/lib/jobs/words"
@@ -132,10 +134,12 @@ const Out = ({
   href,
   mail = false,
   onOpen,
+  describedBy,
   children,
 }: {
   href: string
   mail?: boolean
+  describedBy?: string
   /** Told as it is opened, where that is worth keeping. */
   onOpen?: () => void
   children: ReactNode
@@ -144,6 +148,7 @@ const Out = ({
     href={href}
     className={OUT}
     onClick={onOpen}
+    aria-describedby={describedBy}
     {...(mail ? {} : { target: "_blank", rel: "noopener noreferrer" })}
   >
     {children}
@@ -154,6 +159,62 @@ const Out = ({
     )}
   </a>
 )
+
+function besideSays(beside: Beside): string {
+  switch (beside.says) {
+    case "called-off": {
+      return BRIEF_WORDS.besideOff
+    }
+    case "done": {
+      return BRIEF_WORDS.besideDone
+    }
+    case "moved": {
+      return BRIEF_WORDS.besideMoved(whenSaid(beside.to))
+    }
+    default: {
+      return assertNever(beside)
+    }
+  }
+}
+
+/**
+ * What my mail says of an appointment: what it has otherwise than my answer,
+ * then how we meet, where, and the way to join it.
+ */
+export const MailSays = ({
+  beside,
+  appointment,
+  describedBy,
+}: Pick<BriefView, "beside" | "appointment"> & {
+  /** The id of whose it is, so two links to join are told apart. */
+  describedBy?: string
+}): JSX.Element | null => {
+  // The time it has otherwise is said already.
+  const lines =
+    appointment === null
+      ? []
+      : appointmentLines(
+          beside?.says === "moved" ? { ...appointment, at: null } : appointment
+        )
+  if (beside === null && appointment === null) return null
+  return (
+    <div className="flex flex-col [overflow-wrap:anywhere]">
+      {beside !== null && (
+        <p className="text-sm font-medium">{besideSays(beside)}</p>
+      )}
+      {lines.map((line) => (
+        <p key={line} className="text-sm">
+          {line}
+        </p>
+      ))}
+      {appointment !== null && appointment.join !== null && (
+        <Out href={appointment.join} describedBy={describedBy}>
+          {BRIEF_WORDS.joinCall}
+        </Out>
+      )}
+    </div>
+  )
+}
 
 /** What they ask, as their email says it. */
 export const AskSlide = ({
@@ -199,6 +260,7 @@ export const AskSlide = ({
         <BoardNotice board={board} />
       </div>
       {said !== null && <p className="text-sm font-medium">{said}</p>}
+      <MailSays beside={view.beside} appointment={view.appointment} />
       {request === null ? (
         <>
           {older.length > 0 && (

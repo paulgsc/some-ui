@@ -419,7 +419,8 @@ describe("asksOf", () => {
     )
     expect(asksIn(jobs).some((a) => a.id === PINE)).toBe(false)
     expect(
-      booked(jobs.getSnapshot().state).find((b) => b.outcomeId === PINE)?.on
+      booked(jobs.getSnapshot().state, TODAY).find((b) => b.outcomeId === PINE)
+        ?.on
     ).toBe("2026-12-31")
     // Answered, it leaves, and its draft with it.
     jobs.answerOutcome(TIMES, { answer: "done" })
@@ -793,7 +794,7 @@ describe("JT2: what Today has shown", () => {
     const quiet = letGo(opened([]), [time])
     expect(tidings(quiet, [time])).toEqual({ fresh: 0, putOff: 1 })
     const decide = { at: "asks", step: "decide" } as const
-    const { listed } = followed(quiet, [time, offer], decide)
+    const { listed } = followed(quiet, [time, offer], decide, new Set())
     expect(listed).toEqual([time, offer])
   })
 
@@ -804,6 +805,7 @@ describe("JT2: what Today has shown", () => {
       let asks = seed % 2 === 0 ? [] : all.filter(() => roll(3) === 0)
       let level = levels[0]
       let listing = opened(asks)
+      const mine = new Set<string>()
       for (let n = 0; n < 25; n += 1) {
         const was = listing.listed
         const act = roll(5)
@@ -814,24 +816,30 @@ describe("JT2: what Today has shown", () => {
           level = levels[0]
         } else {
           const one = all[roll(all.length)]
-          asks = asks.includes(one)
-            ? asks.filter((a) => a !== one)
-            : [...asks, one]
+          if (asks.includes(one)) {
+            asks = asks.filter((a) => a !== one)
+            // I answered it, or my mail settled it.
+            if (roll(2) === 0) mine.add(one.id)
+          } else {
+            asks = [...asks, one]
+            mine.delete(one.id)
+          }
         }
-        listing = followed(listing, asks, level)
-        expect(followed(listing, asks, level)).toBe(listing)
+        listing = followed(listing, asks, level, mine)
+        expect(followed(listing, asks, level, mine)).toBe(listing)
         const { fresh, putOff } = tidings(listing, asks)
         const ids = listing.listed.map((a) => a.id)
         expect(new Set(ids).size).toBe(ids.length)
-        expect(listing.listed.every((a) => asks.includes(a))).toBe(true)
-        expect(ids.length + fresh + putOff).toBe(asks.length)
+        expect(ids.some((id) => mine.has(id))).toBe(false)
+        const waiting = listing.listed.filter((a) => asks.includes(a)).length
+        expect(waiting + fresh + putOff).toBe(asks.length)
         // Nothing is only at the foot while a list is up, where no foot shows.
         if (ids.length > 0) expect(putOff).toBe(0)
         // A list that stands gains a row only where it had none, or by my tap.
         if (act !== 2) {
-          const stay = was.filter((a) => asks.includes(a))
+          const stay = was.filter((a) => !mine.has(a.id))
           expect(listing.listed.slice(0, stay.length)).toEqual(stay)
-          const kept = asksAt(was, level).filter((a) => asks.includes(a))
+          const kept = asksAt(was, level).filter((a) => !mine.has(a.id))
           if (kept.length > 0 && act !== 1)
             expect(asksAt(listing.listed, level)).toEqual(kept)
         }
