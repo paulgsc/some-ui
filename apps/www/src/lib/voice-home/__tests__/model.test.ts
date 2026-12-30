@@ -258,6 +258,7 @@ describe("the record of voice notes on their way home", () => {
       "hunch",
       "quickfire",
       "day",
+      "jobs-answer",
     ])
   })
 

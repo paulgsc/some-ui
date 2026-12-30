@@ -18,9 +18,10 @@ import type { Pairing } from "@/lib/home-link/model"
 import { RESUME_BUILDER } from "@/lib/home-web"
 import type { JobsSnapshot } from "@/lib/jobs"
 import { phoneJobs } from "@/lib/jobs"
+import { BRIEF_WORDS } from "@/lib/jobs/brief-words"
 import type { JourneyContext } from "@/lib/jobs/journey"
 import type { ShareKind } from "@/lib/jobs/model"
-import { formTakes, SCOUT_OWNER } from "@/lib/jobs/voice-forms"
+import { SCOUT_OWNER, askOf, formTakes } from "@/lib/jobs/voice-forms"
 import {
   openFromDrive,
   pickVoiceGoesHome,
@@ -53,6 +54,14 @@ export function builderHref(
     pick: id,
   }).toString()}`
 }
+
+/** Where `owner`'s notes go, said under them. */
+const goesWhere = (owner: string): string =>
+  askOf(owner) !== null
+    ? BRIEF_WORDS.sayWhyStays
+    : owner === SCOUT_OWNER
+      ? voiceGoesHome
+      : pickVoiceGoesHome
 
 /**
  * `owner`'s voice notes on the take pattern's parts: tap to talk, tap to
@@ -105,7 +114,7 @@ export const VoiceNotes = ({
         label="Voice notes"
       />
       <p className="text-muted-foreground text-xs">
-        {hint}. {owner === SCOUT_OWNER ? voiceGoesHome : pickVoiceGoesHome}
+        {hint}. {goesWhere(owner)}
       </p>
     </div>
   )

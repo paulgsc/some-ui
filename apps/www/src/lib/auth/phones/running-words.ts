@@ -70,6 +70,7 @@ const KIND_WORDS: Readonly<Record<RunningKind, Noun>> = {
   rustPastes: ["paste from your Rust code", "pastes from your Rust code"],
   "voiceNotes:reflection": ["spoken reflection", "spoken reflections"],
   "voiceNotes:jobs": ["Jobs recording", "Jobs recordings"],
+  "voiceNotes:jobs-answer": ["reason said for a no", "reasons said for a no"],
   "voiceNotes:scene": ["scene recording", "scene recordings"],
   "voiceNotes:game": ["game bite", "game bites"],
   "voiceNotes:studio": ["Studio recording", "Studio recordings"],

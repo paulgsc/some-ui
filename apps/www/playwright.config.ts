@@ -32,12 +32,20 @@ export default defineConfig({
       name: "chromium",
       use: {
         ...devices["Desktop Chrome"],
-        launchOptions: process.env["PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"]
-          ? {
-              executablePath:
-                process.env["PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"],
-            }
-          : {},
+        launchOptions: {
+          // A microphone that hums, allowed without a prompt, for a walk
+          // that records through the app's own recorder.
+          args: [
+            "--use-fake-device-for-media-stream",
+            "--use-fake-ui-for-media-stream",
+          ],
+          ...(process.env["PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"]
+            ? {
+                executablePath:
+                  process.env["PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"],
+              }
+            : {}),
+        },
       },
     },
   ],

@@ -43,6 +43,7 @@ const OF_WORDS = {
   lens: "A grammar lens take",
   scene: "A drama scene take",
   soundbite: "A soundbite take",
+  "jobs-answer": "Why you said no to an employer",
   jobs: "A Jobs take",
   hunch: "A take for the shop",
   quickfire: "A take on a Quickfire card",

@@ -7,7 +7,8 @@
  * answer with what home doesn't list yet beside it (`./home`'s `everyNote`).
  *
  * Asked of home, a feed at a time, as a screen that shows notes opens, as
- * the app comes back to the front and on a drag down. A note is a log's
+ * the app comes back to the front (moments after a whole read, as that read
+ * stops answering, #4572) and on a drag down. A note is a log's
  * record, never changed or deleted on home, so nothing of this phone's is
  * ever hidden by home's answer.
  *
@@ -47,7 +48,6 @@ import type {
 } from "@/lib/home-link/home-copy"
 import { homeDocs, isHeld } from "@/lib/home-link/home-copy"
 import { phoneCopy } from "@/lib/home-link/phone-copy"
-import { whileOpen } from "@/lib/home-link/visibility"
 import type { Refresher } from "@/lib/pull-refresh/refreshers"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 
@@ -156,10 +156,7 @@ const notesRefresher: Refresher = {
 
 /** Asks home for its notes while a screen shows them, until the returned stop. */
 export function watchNotes(): () => void {
-  const stops = [
-    whileOpen(homeNotes.refresh),
-    screenRefreshers.register(notesRefresher),
-  ]
+  const stops = [homeNotes.watch(), screenRefreshers.register(notesRefresher)]
   return (): void => {
     for (const stop of stops) stop()
   }

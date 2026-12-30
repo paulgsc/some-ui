@@ -49,7 +49,7 @@ async function linkOn(
 }
 
 /** Asks `n` checks of home at once, each a request on the pace. */
-function asks(link: HomeLink, n: number): Promise<Array<void>> {
+function asks(link: HomeLink, n: number): Promise<Array<boolean>> {
   return Promise.all(Array.from({ length: n }, () => link.check()))
 }
 

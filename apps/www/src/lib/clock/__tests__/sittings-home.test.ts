@@ -6,7 +6,9 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 import type * as SittingsHome from "@/lib/clock/sittings-home"
 import type { LeftsAsk } from "@/lib/home-link/app-event-lefts"
+import type { Pairing } from "@/lib/home-link/model"
 import type { Asked } from "@/lib/home-link/while-busy"
+import { FRESH_MS } from "@/lib/pull-refresh/policy"
 
 type Home = (ask: LeftsAsk) => Asked
 
@@ -27,6 +29,9 @@ vi.mock("@/lib/home-link/app-event-lefts", () => ({
   },
 }))
 
+vi.mock("@/lib/home-link/index", () => ({
+  pairing: (): Pairing => ({ kind: "paired", id: "p" }),
+}))
 vi.mock("@some-ui/intent-kit", async (importOriginal) => {
   const real = await importOriginal<typeof IntentKit>()
   return {
@@ -82,6 +87,12 @@ const holding =
 const load = (): Promise<typeof SittingsHome> =>
   import("@/lib/clock/sittings-home")
 
+/** The app comes back to the front, and what that asks is answered. */
+const comeBack = async (): Promise<void> => {
+  document.dispatchEvent(new Event("visibilitychange"))
+  await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
 beforeEach(() => {
   vi.resetModules()
   home.answer = away
@@ -128,6 +139,61 @@ describe("CLS3: Clock counts the sittings home recorded, and keeps them when hom
     expect(sittings.recordedPractice()).toBe(before)
     expect(told).toBe(0)
     expect(reported.summaries.length > 0).toBe(said)
+  })
+
+  it("asks nothing as the app comes back moments after home answered all of it, but all of it again as that ages, and at once where home didn't answer (#4572)", async () => {
+    const sittings = await load()
+    const stop = sittings.watchRecorded()
+    onTestFinished(stop)
+    await comeBack()
+    const once = home.asks.length / 2
+    expect(once).toBeGreaterThan(0)
+    home.answer = holding([])
+    await comeBack()
+    expect(home.asks).toHaveLength(once * 3)
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    for (let n = 0; n < 3; n += 1)
+      document.dispatchEvent(new Event("visibilitychange"))
+    await vi.advanceTimersByTimeAsync(FRESH_MS / 2)
+    expect(home.asks).toHaveLength(once * 3)
+    // What this phone sent since that answer counts without another return.
+    home.answer = holding([left(new Date().toISOString())])
+    await vi.advanceTimersByTimeAsync(FRESH_MS / 2)
+    expect(home.asks).toHaveLength(once * 4)
+    expect(sittings.recordedPractice()).toHaveLength(1)
+  })
+
+  it("asks again as the app comes back where home gave only half of a window (#4572)", async () => {
+    const lefts = [
+      left("2026-11-20T10:30:00.000Z"),
+      left("2026-12-01T10:30:00.000Z"),
+      left("2026-12-07T10:30:00.000Z"),
+    ]
+    const all = holding(lefts, 2 * 86_400_000)
+    // The first half asked for alone gets no answer, once.
+    let widest = 0
+    let isCut = false
+    home.answer = (ask): Asked => {
+      const wide = Date.parse(ask.to) - Date.parse(ask.from)
+      const isHalf = wide <= widest * 0.6
+      widest = Math.max(widest, wide)
+      if (!isHalf || isCut) return all(ask)
+      isCut = true
+      return { kind: "unreachable" }
+    }
+    const sittings = await load()
+    onTestFinished(sittings.watchRecorded())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(isCut).toBe(true)
+    const asked = home.asks.length
+    await comeBack()
+    expect(home.asks.length).toBeGreaterThan(asked)
+    const again = home.asks.length
+    await comeBack()
+    expect(home.asks).toHaveLength(again)
   })
 
   it("starts with no recorded practice when home has never answered", async () => {

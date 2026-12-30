@@ -34,12 +34,12 @@ import {
   savedForLater,
   standingAnswers,
 } from "@/lib/jobs/course"
-import { askOwner } from "@/lib/jobs/drafts"
 import { decisionsFile } from "@/lib/jobs/files"
 import type { JobEvent } from "@/lib/jobs/model"
 import { createJobsRuntime } from "@/lib/jobs/runtime"
 import { EventSchema } from "@/lib/jobs/stored"
 import { followed, letGo, opened, tidings } from "@/lib/jobs/today-list"
+import { askOwner } from "@/lib/jobs/voice-forms"
 
 import { digest, ports } from "./fixture"
 

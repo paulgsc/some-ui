@@ -14,7 +14,7 @@ import {
   sessionsHeld,
 } from "@/lib/home-link/sent"
 import { copyHome } from "@/lib/home-link/sessions"
-import { refreshHomeSessions } from "@/lib/study-sessions/home"
+import { homeSessionsReads } from "@/lib/study-sessions/home"
 import type { SessionRecord } from "@/lib/tenant"
 import { RECEIPT_KEY } from "@/lib/tenant/copy-receipt"
 
@@ -68,7 +68,7 @@ it("marks the session whose finish home lists otherwise, and its copy asks home 
   rememberSent(localStorage, readSent(localStorage, "p1"), {
     sessions: sessionsHeld([mine]),
   })
-  await refreshHomeSessions()
+  await homeSessionsReads.refresh()
   expect([...offeredIn([mine], readSent(localStorage, "p1"))]).toEqual([
     mine.id,
   ])

@@ -13,6 +13,7 @@ const ONCE_HOME_HAS =
 export const LEAVES: Readonly<Record<Of, string>> = {
   game: ONCE_HOME_HAS,
   jobs: ONCE_HOME_HAS,
+  "jobs-answer": ONCE_HOME_HAS,
   scene: ONCE_HOME_HAS,
   "rust-round": ONCE_HOME_HAS,
   studio: `${ONCE_HOME_HAS} If you chose in Studio to keep a video's takes until Drive has them, those stay until then.`,

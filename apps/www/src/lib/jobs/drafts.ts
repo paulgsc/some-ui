@@ -18,7 +18,7 @@ import { FRICTION, PASS_REASONS } from "@some-ui/job-desk"
 import { z } from "zod"
 
 import type { Draft, FrictionChip, PassReason } from "./model"
-import { pickOwner } from "./voice-forms"
+import { askOwner, pickOwner } from "./voice-forms"
 
 const DRAFTS_KEY = "some-ui:jobs:drafts"
 /** Followed by 1, 2 …: an unreadable value, kept as it was found. */
@@ -59,9 +59,6 @@ export type AskDraft = {
 }
 
 export type FormDraft = PassDraft | FitDraft | DebriefDraft | AskDraft
-
-/** The owner the ask `outcomeId`'s draft is kept under. */
-export const askOwner = (outcomeId: string): string => `ask/${outcomeId}`
 
 export type FormDrafts = Readonly<Record<string, FormDraft>>
 
