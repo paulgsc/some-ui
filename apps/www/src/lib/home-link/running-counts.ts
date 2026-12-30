@@ -33,7 +33,12 @@ import { filesCounts } from "@/lib/jobs/files"
 import { homeOutbox } from "@/lib/jobs/sent"
 import { leetypeNotes } from "@/lib/leetype-takes"
 import { orNull } from "@/lib/phone-running/bounded"
-import type { KindCounts, RunningKind } from "@/lib/phone-running/model"
+import type {
+  KindCounts,
+  KindDays,
+  RunningKind,
+} from "@/lib/phone-running/model"
+import { dayOf } from "@/lib/phone-running/model"
 import { phoneRounds } from "@/lib/rust-rounds"
 import { hunchOutbox } from "@/lib/shop-home/outbox"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
@@ -311,6 +316,15 @@ function voiceCounts(): ReadonlyMap<VoiceOf, Counted> {
   return counts
 }
 
+/** The earliest of `instants`; null of none, or where one can't be read as a time. */
+export function earliest(instants: ReadonlyArray<string>): string | null {
+  const times = instants.map((at) => Date.parse(at))
+  if (times.length === 0 || times.some(Number.isNaN)) return null
+  return new Date(
+    times.reduce((first, time) => Math.min(first, time))
+  ).toISOString()
+}
+
 const isCounted = (kind: string): kind is StoredKind => kind in COUNTS
 
 /**
@@ -362,7 +376,11 @@ export async function runningCounts(pairing: Paired): Promise<{
   readonly waiting: KindCounts
   readonly refused: KindCounts
   readonly uncounted: ReadonlyArray<RunningKind>
+  /** Of each kind that waits, the UTC day the oldest was made, where every record that waits says when. */
+  readonly made: KindDays
 }> {
+  const made: Partial<Record<RunningKind, string>> = {}
+  const undated = new Set<RunningKind>()
   const waiting: Partial<Record<RunningKind, number>> = {}
   const refused: Partial<Record<RunningKind, number>> = {}
   const uncounted = new Set<RunningKind>()
@@ -371,6 +389,15 @@ export async function runningCounts(pairing: Paired): Promise<{
     waiting[kind] = (waiting[kind] ?? 0) + count.waiting
     refused[kind] = (refused[kind] ?? 0) + (count.refused ?? 0)
     if (count.partly === true) uncounted.add(kind)
+    if (count.waiting === 0) continue
+    const at = earliest(count.since ?? [])
+    if (at === null) undated.add(kind)
+    else {
+      const day = dayOf(at)
+      const was = made[kind]
+      made[kind] = was === undefined || day < was ? day : was
+    }
   }
-  return { waiting, refused, uncounted: [...uncounted] }
+  for (const kind of undated) delete made[kind]
+  return { waiting, refused, uncounted: [...uncounted], made }
 }

@@ -43,6 +43,7 @@ describe("what is said of a phone", () => {
           off: ["microphone", "notifications", "nearby", "usage", "newer"],
           failures: { unreachable: 9, unknown: count },
           leftOut: count,
+          oldest: each(KINDS, "2026-12-20"),
         }
         for (const line of [
           ...RUNNING.lines(seen),
@@ -70,6 +71,24 @@ describe("what is said of a phone", () => {
       "Home didn't take 2 Studio recordings. Still on the phone.",
       "This is what it last told home, which last changed Dec 24.",
     ])
+  })
+
+  it("says since when the oldest waits, of the kinds that still do (#4582)", () => {
+    const oldest = {
+      shelf: "2026-12-01",
+      aph: "2026-12-20",
+      "voiceNotes:game": "2026-12-18",
+    }
+    const first = (waiting: Record<string, number>): string | undefined =>
+      RUNNING.lines({ ...SEEN, waiting, oldest })[0]
+    expect(first({ aph: 1, "voiceNotes:game": 78 })).toMatch(
+      /^Waiting to come home: 78 game bites and .*\. The oldest since Dec 18\.$/
+    )
+    // One that began to wait since the phone last tried has no day yet.
+    expect(first({ practiceSessions: 1 })).toBe(
+      "Waiting to come home: 1 finished session."
+    )
+    expect(first({})).toBe("Nothing waits to come home.")
   })
 
   it("never says nothing waits where the phone couldn't count", () => {
@@ -131,6 +150,11 @@ describe("home's list with reports", () => {
 
   it("reads a report, and lists a phone all the same without one it can read", () => {
     expect(of({ ...SEEN, leftOut: 2 })).toEqual({ ...SEEN, leftOut: 2 })
+    const oldest = { aph: "2026-12-20" }
+    expect(of({ ...SEEN, oldest, openedOn: "2026-12-24" })).toEqual({
+      ...SEEN,
+      oldest,
+    })
     expect(phonesFrom({ phones: [phone] })[0]?.running).toBeNull()
     expect(of({ build: 4 })).toBeNull()
   })

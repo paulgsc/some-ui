@@ -28,6 +28,8 @@ export type RunningSeen = {
   readonly leftOut?: number | undefined
   /** The UTC day the report last changed. */
   readonly changedOn: string
+  /** Of each kind left there once it last tried to send, the UTC day the oldest began to wait. */
+  readonly oldest?: Readonly<Record<string, string>> | undefined
 }
 
 const AND = new Intl.ListFormat("en", { type: "conjunction" })
@@ -181,9 +183,15 @@ export const RUNNING = {
     const off = (seen.off ?? []).flatMap((name) =>
       isPermission(name) ? [ROW_WORDS[name].name] : []
     )
+    // Only of what still waits: a day stands until the phone next tries.
+    const since = Object.entries(seen.oldest ?? {})
+      .filter(([kind]) => (seen.waiting[kind] ?? 0) > 0)
+      .map(([, day]) => day)
+      .sort()
+      .at(0)
     return [
       waiting.total > 0
-        ? `Waiting to come home: ${waiting.list}.`
+        ? `Waiting to come home: ${waiting.list}.${since === undefined ? "" : ` The oldest since ${formatDay(since)}.`}`
         : uncounted.length === 0
           ? "Nothing waits to come home."
           : "Nothing it could count waits to come home.",

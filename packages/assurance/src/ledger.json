@@ -171,7 +171,7 @@
             },
             {
               "class": "derived",
-              "says": "While home holds the mailbox's bell, a put rings home and a pass keeps the file within seconds; while it does not, the backstop passes every 15 minutes (mailbox::UNHELD, C64), so a file waits at most 15 minutes plus a pass. Nothing yet measures the wait.",
+              "says": "While home holds the mailbox's bell, a put rings home and a pass keeps the file within seconds, but for what the mail check read (`outcome`), which waits for a pass it shares, 15 minutes from the first of it. While home does not hold the bell, the backstop passes every 15 minutes (mailbox::UNHELD, C64). So a file waits at most 15 minutes plus a pass. Nothing yet measures the wait.",
               "ref": "server:apps/servers/file_host/src/mailbox.rs"
             }
           ],
@@ -5560,6 +5560,50 @@
           "amendments": []
         }
       ]
+    },
+    {
+      "id": "phone-stuck",
+      "name": "What a phone can't send, told",
+      "why": "78 game bites waited on one phone for ten days before anyone noticed (some-ui#4345): the phone's own marks only tell whoever looks at them.",
+      "paths": [
+        "some-ui:apps/www/src/lib/phone-running",
+        "server:apps/servers/file_host/src/metrics/phone.rs"
+      ],
+      "modules": [],
+      "objectives": [
+        {
+          "id": "PS1",
+          "kind": "OA6",
+          "property": "outcome",
+          "claim": "When something has stayed on a phone for two days or more though you use the app there, home tells you, and usually tells you when it is over; a phone never becomes stuck by lying unused.",
+          "requirement": "For each phone home keeps the last UTC day the phone said what was left on it and, for each kind left then, the day the oldest began to wait there: the day the phone first found that kind left after trying to send, or the day the oldest was made if later. Days and kinds only, the latest only. An alert fires for an hour once more phones hold a kind whose day is three UTC days or more before that phone's last than did the day before, and on Mondays while one does, only for a phone that said so in the last week; a second one says when none does. Outside it: what home refused, which the phone's own marks and Settings, Account say; aph and the Journal's ideas on a day their screens weren't opened, since the phone can't count them till then, so it may be said to be over while they wait; a phone whose app can't reach home at all; one never open for two minutes nor quiet for ten seconds; a day found before, which can stand for a newer record of a kind that doesn't say when it was made, where the app closed before it could say the older one had gone; and a phone too full to remember the day it found something, which finds it anew each launch.",
+          "verdict": "unproven",
+          "conclusion": "The rules ring, stay quiet for an unused phone and say when it is over in promtool's tests; no real phone has shown it yet.",
+          "evidence": [
+            {
+              "class": "measured",
+              "says": "promtool runs PhoneStuck and PhoneCaughtUp over a stuck phone, an unused one, one that catches up and a home that restarts.",
+              "ref": "server:infra/prometheus/rules/home-phone.test.yml"
+            },
+            {
+              "class": "structural",
+              "says": "The phone says a kind is left only once its lanes have run with home answering and the app in front, and been quiet ten seconds or had two minutes; the tests run a phone away from home, one put away mid-run, a send home never answers, a run that never ends, and turns that never leave it quiet.",
+              "ref": "some-ui:apps/www/src/lib/home-link/__tests__/running.test.tsx"
+            },
+            {
+              "class": "unknown",
+              "says": "Whether a phone in real use, with something stuck, reaches the owner's Slack and then the word that it is over.",
+              "ref": "some-ui#4582"
+            }
+          ],
+          "tracked": "some-ui#4582",
+          "watch": {
+            "by": "alert",
+            "ref": "server:infra/prometheus/rules/home.yml"
+          },
+          "amendments": []
+        }
+      ]
     }
   ],
   "synchronous": [
@@ -5764,7 +5808,7 @@
     {
       "store": "phone:phone-running",
       "class": "telemetry",
-      "growth": "bounded: one value, written over: how this phone was running as home last kept it, and for which pairing (`some-ui:phone-running`, lib/phone-running). Lost, home is told again.",
+      "growth": "bounded: one value, written over: how this phone was running as home last kept it, for which pairing, and what was left by day the last time it tried to send (`some-ui:phone-running`, lib/phone-running). Lost, home is told again.",
       "family": "what-is-kept"
     },
     {
@@ -6712,7 +6756,7 @@
     {
       "store": "server:phone_running",
       "class": "telemetry",
-      "growth": "bounded: one row per paired phone, at most MAX_PHONES_PER_SUBJECT = 16 per account (some-ui#4345): how the phone is running, as it last told home by PUT /phone/running. A few hundred bytes (the app's build and when it was made, names and numbers), at most BODY_CEILING = 32 KiB, written over by the phone's next report, and the UTC day it last changed; never a word, id or title of a record.",
+      "growth": "bounded: one row per paired phone, at most MAX_PHONES_PER_SUBJECT = 16 per account (some-ui#4345): how the phone is running, as it last told home by PUT /phone/running. A few hundred bytes (the app's build and when it was made, names and numbers), at most BODY_CEILING = 32 KiB, written over by the phone's next report, the UTC day it last changed, the last day it said what was left there and, per kind left there, the day its oldest began to wait (some-ui#4582), the latest only; never a word, id or title of a record.",
       "horizon": "leaves with its pairing, however that ends, and with the account",
       "family": "what-is-kept"
     },
@@ -9056,8 +9100,8 @@
       "id": "phone-running",
       "name": "A phone tells home how it is running",
       "why": "Home can't miss what it never heard of: 78 game bites waited on one phone for ten days (some-ui#4345). Each paired phone tells home its version of the app, what waits and was refused, and what it can't do, so the owner sees both phones in one list.",
-      "serves": [],
-      "witnesses": [],
+      "serves": ["phone-stuck"],
+      "witnesses": ["PS1"],
       "segments": [
         {
           "id": "report",
@@ -9071,7 +9115,7 @@
         },
         {
           "id": "tell",
-          "name": "It goes as the app opens, is paired or comes to the front, and once the drain has been quiet ten seconds, only where it changed, beside the drain and never as the try that looks for home. One home didn't answer goes once home answers something else or is done being busy, and one it failed at, at the next of those moments; one home refused, at the next launch or version of home. Ours.",
+          "name": "It goes as the app opens, is paired or comes to the front, and once the drain has been quiet ten seconds, only where it changed or once a day with what is left there, beside the drain and never as the try that looks for home. One home didn't answer goes once home answers something else or is done being busy, and one it failed at, at the next of those moments; one home refused, at the next launch or version of home. Ours.",
           "owner": "ours",
           "on": "phone",
           "paths": ["some-ui:apps/www/src/lib/home-link/running.ts"]
@@ -9109,6 +9153,11 @@
           "says": "Each phone's row says what it last told home and the day that last changed, or that it has told nothing. It misses a phone whose reports stopped: an unchanged report and one that never came look the same but for when the phone was last used.",
           "status": "live",
           "ref": "some-ui:apps/www/src/components/settings/account-phones.tsx"
+        },
+        {
+          "says": "Home tells the owner in Slack when a kind has waited two days or more on a phone in use, and when that is over. It misses a phone nobody opens, and one whose app doesn't yet say what was left.",
+          "status": "planned",
+          "tracked": "some-ui#4582"
         }
       ],
       "checks": []

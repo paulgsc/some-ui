@@ -305,7 +305,8 @@ describe("what waits on this phone, by kind", () => {
   it("says when each that waits was made, only where all of its kind say so (HERD10)", async () => {
     const { hunchOutbox } = await import("@/lib/shop-home/outbox")
     const { phoneGameBites } = await import("@/lib/game-bites")
-    const { countedApart } = await import("@/lib/home-link/running-counts")
+    const { countedApart, runningCounts } =
+      await import("@/lib/home-link/running-counts")
     vi.useFakeTimers({ toFake: ["Date"] })
     vi.setSystemTime("2026-12-29T01:00:00.000Z")
     hunchOutbox.keep("later", "shop/2")
@@ -325,6 +326,11 @@ describe("what waits on this phone, by kind", () => {
       waiting: 1,
       requests: 2,
     })
+    // Home is told of the oldest's day alone (#4582).
+    const { made } = await runningCounts(PAIRED)
+    expect(made.hunches).toBe("2026-12-28")
+    expect(made["voiceNotes:game"]).toBe(biteOf("e").at.slice(0, 10))
+    expect(made).not.toHaveProperty("clock")
     // One removed here says no day, so the shelf's oldest isn't known.
     expect(all.get("shelf")).toHaveProperty("since")
     localStorage.setItem(
