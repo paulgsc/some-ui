@@ -701,6 +701,9 @@ describe("Today, while something waits on me (JOBMAIL-FIRST, JC4)", () => {
   })
 
   it("opens on the picks when all I have is my own work, in one place each and never news", async () => {
+    vi.doMock("@/lib/build-profile", () => ({
+      hasAudience: (): boolean => true,
+    }))
     await showToday("2026-10-22T14:00:00Z", "2026-10-22")
     const { phoneJobs } = await import("@/lib/jobs")
     const fingerprint = await sent(1)
@@ -726,6 +729,81 @@ describe("Today, while something waits on me (JOBMAIL-FIRST, JC4)", () => {
       { outcomeId: id },
     ])
     expect(screen.queryByText("Coming up")).toBeNull()
+  })
+
+  it("lists what is booked, moved, called off or gone by, each said as it is (#4555, gates 7 and 8)", async () => {
+    vi.doMock("@/lib/build-profile", () => ({
+      hasAudience: (): boolean => true,
+    }))
+    vi.setSystemTime(new Date("2026-12-30T17:00:00Z"))
+    mockJobs()
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { seedAppointments } = await import("@/test-support/jobs-asks")
+    seedAppointments(phoneJobs())
+    const { ComingUp } = await import("@/components/jobs/brief-links")
+    const { container } = render(<ComingUp only="appointments" />)
+    const rows = [...container.querySelectorAll("section")].map((s) => [
+      s.querySelector("h2")?.textContent,
+      ...[...s.querySelectorAll("li")].map((li) => li.textContent),
+    ])
+    expect(rows).toEqual([
+      [
+        "Your appointments",
+        "Infrastructure Engineer at Pine NetworkAn interview on Dec 31Thu, Dec 31, 10:00 AM PacificVideo callJoin the callRead the briefIt’s done",
+        "Software Engineer, Dispatch Tools at Tallgrass FreightA phone screen on Jan 4Your mail has it for Tue, Jan 5, 1:00 PM Pacific.Video callRead the briefIt’s done",
+        "Platform Engineer at Juniper ServicesThey called it off.Read the brief",
+      ],
+      [
+        "Their day has passed",
+        "Backend Engineer at Northline SystemsA phone screen on Dec 29Read the briefIt’s done",
+      ],
+    ])
+    // The rows hold still while I look, whatever my mail says next; my own
+    // answer takes one off.
+    const texts = (): ReadonlyArray<string | null> =>
+      [...container.querySelectorAll("li")].map((li) => li.textContent)
+    const before = texts()
+    act(() => {
+      phoneJobs().keeping.merged(
+        [
+          {
+            id: "booking-mail-18f0000000000009-18f0000000000100",
+            at: "2026-12-30T16:00:00Z",
+            type: "step-booking",
+            outcomeId: "mail-18f0000000000009",
+            source: "mail",
+            says: "cancelled",
+          },
+        ],
+        false,
+        0
+      )
+    })
+    expect(texts()).toEqual(before)
+    fireEvent.click(screen.getAllByRole("button", { name: "It’s done" })[0])
+    expect(texts()).toEqual(before.slice(1))
+  })
+
+  it("keeps on Today, not over Interview's practice, work I set a day for that is no meeting", async () => {
+    vi.doMock("@/lib/build-profile", () => ({
+      hasAudience: (): boolean => true,
+    }))
+    vi.setSystemTime(new Date("2026-12-29T17:00:00Z"))
+    mockJobs()
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { seedRequests } = await import("@/test-support/jobs-asks")
+    seedRequests(phoneJobs())
+    // An assessment, done by a day of mine.
+    phoneJobs().answerOutcome("mail-18f0000000000004", {
+      answer: "scheduled",
+      on: "2026-12-30",
+    })
+    const { ComingUp } = await import("@/components/jobs/brief-links")
+    render(<ComingUp only="appointments" />)
+    expect(screen.queryByRole("listitem")).toBeNull()
+    cleanup()
+    render(<ComingUp />)
+    expect(screen.getAllByRole("listitem")).toHaveLength(1)
   })
 
   it("leads from the concerns to a step to a job, each level naming those above it", async () => {
@@ -873,6 +951,37 @@ describe("Today, while something waits on me (JOBMAIL-FIRST, JC4)", () => {
     expect(screen.getByText("Nothing new is left here.")).toBeTruthy()
     act(() => goTo({ at: "concerns" }))
     expect(screen.getByText("1 request waits on you")).toBeTruthy()
+  })
+
+  it("keeps one my mail settled where it stood until I come back, not one I answered", async () => {
+    vi.setSystemTime(new Date("2026-12-29T17:00:00Z"))
+    mockJobs()
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { seedRequests } = await import("@/test-support/jobs-asks")
+    seedRequests(phoneJobs())
+    await reopenToday()
+    act(() => goTo({ at: "asks", step: "choose-time" }))
+    const before = links()
+    act(() => {
+      phoneJobs().keeping.merged(
+        [
+          {
+            id: "booking-mail-18f0000000000005-18f0000000000100",
+            at: "2026-12-29T16:30:00Z",
+            type: "step-booking",
+            outcomeId: "mail-18f0000000000005",
+            source: "mail",
+            says: "cancelled",
+          },
+        ],
+        false,
+        0
+      )
+    })
+    expect(links()).toEqual(before)
+    await reopenToday()
+    act(() => goTo({ at: "asks", step: "choose-time" }))
+    expect(links()).not.toEqual(before)
   })
 })
 

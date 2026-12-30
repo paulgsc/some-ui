@@ -9,12 +9,13 @@
 import type { JSX } from "react"
 import { sampleBrief } from "@some-ui/job-desk/sample"
 
-import { seedRequests } from "@/test-support/jobs-asks"
+import { seedAppointments, seedRequests } from "@/test-support/jobs-asks"
 import { UNPAIRED } from "@/lib/home-link/model"
 import { phoneJobs } from "@/lib/jobs"
 import type { Level } from "@/lib/jobs/concerns"
 import { askOwner } from "@/lib/jobs/drafts"
 import { BriefScreen } from "@/components/jobs/brief"
+import { ComingUp } from "@/components/jobs/brief-links"
 import { KeptOnHome } from "@/components/jobs/parts"
 import { JobsToday } from "@/components/jobs/today"
 
@@ -143,6 +144,23 @@ const Work = (): JSX.Element => {
   )
 }
 
+let booked = false
+const seedBooked = (): void => {
+  if (booked) return
+  booked = true
+  seedAppointments(phoneJobs())
+}
+
+/** What is booked, moved, called off and gone by, over Interview's practice (JC4). */
+const Appointments = (): JSX.Element => {
+  seedBooked()
+  return (
+    <div className="flex flex-col gap-6">
+      <ComingUp only="appointments" />
+    </div>
+  )
+}
+
 /** One ask of the fictional inbox at slide `card` (JC4). */
 const slide = (message: string, card: number): (() => JSX.Element) => {
   const At = (): JSX.Element => {
@@ -206,6 +224,7 @@ export const BRIEF_FIXTURES = {
     "/jobs"
   ),
   "jobs-choose": routed(concerns({ at: "asks", step: "choose-time" }), "/jobs"),
+  "jobs-appointments": routed(Appointments, "/jobs"),
   "jobs-work": routed(Work, "/jobs"),
   "ask-pass": routed(Pass, "/jobs/brief/x"),
   "ask-exact": routed(slide("04", 0), "/jobs/brief/x"),

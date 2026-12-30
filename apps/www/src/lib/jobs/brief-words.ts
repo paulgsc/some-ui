@@ -171,6 +171,17 @@ export const BRIEF_WORDS = {
   noAsk: "Nothing here waits on you.",
   /** Today's list of steps I scheduled and haven't done. */
   comingUp: "Coming up",
+  /** The calls and interviews among them, over Interview's practice. */
+  appointments: "Your appointments",
+  /** Those whose day has gone by, with nothing said of how it went. */
+  passed: "Their day has passed",
+  /** A row my mail says is off, in place of its day. */
+  calledOff: "They called it off.",
+  /** Beside my own answer, which stands: what my mail says otherwise. */
+  besideOff: "Your mail says they called it off.",
+  besideDone: "Your mail shows it’s done.",
+  besideMoved: (to: string): string => `Your mail has it for ${to}.`,
+  joinCall: "Join the call",
   /** A step on Coming up: its kind when a brief says, and its day. */
   booked: (kind: NextStepKind | null, on: string | null): string =>
     `${kind === null ? "A next step" : STEP[kind].name}${on === null ? ", no set day" : ` on ${formatDay(on)}`}`,

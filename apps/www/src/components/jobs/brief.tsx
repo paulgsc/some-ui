@@ -50,6 +50,7 @@ import {
   ActionSlide,
   AppliedSlide,
   AskSlide,
+  MailSays,
   CompanySlide,
   SlideTabs,
 } from "./ask-slides"
@@ -85,8 +86,14 @@ function useOpenedAt(initialOutcomeId: string): {
       view,
     }
   })
-  const { step, answer } = briefView(state, initialOutcomeId)
-  return { ...opened, view: { ...opened.view, step, answer } }
+  const { step, answer, beside, appointment } = briefView(
+    state,
+    initialOutcomeId
+  )
+  return {
+    ...opened,
+    view: { ...opened.view, step, answer, beside, appointment },
+  }
 }
 
 /** Back to the wing: the phone's alone, as the deck is (`apk`). */
@@ -437,6 +444,7 @@ export const BriefScreen = ({
                 if (isOwed) keepDraft(outcomeId, { ...draft, openedOn: today })
               }}
             >
+              <MailSays beside={view.beside} appointment={view.appointment} />
               {(view.brief !== null || view.ask !== null) && (
                 <Decide
                   outcomeId={outcomeId}

@@ -31,6 +31,7 @@ import { phoneJobs } from "@/lib/jobs"
 import { CONCERN_WORDS } from "@/lib/jobs/concern-words"
 import type { Level } from "@/lib/jobs/concerns"
 import { asksAt, asksOf, newOf } from "@/lib/jobs/concerns"
+import { standingAnswers } from "@/lib/jobs/course"
 import { currentDigest, disagreed, kitOf, placesFull } from "@/lib/jobs/digests"
 import type { JobsState } from "@/lib/jobs/model"
 import { morningOf, offersDrive } from "@/lib/jobs/morning"
@@ -618,9 +619,15 @@ const Today = ({
   const work = asks.filter((a) => a.at !== "new")
   // Only what waited when the list was last shown is listed, each where it
   // stood then: one that waits since is said over the screen, and a deck that
-  // comes for one moves it at my next visit, never under me (HS1, C1961).
+  // comes for one moves it at my next visit, never under me (HS1, C1961). One
+  // I answered or began leaves; one my mail settled, or a rejection ended,
+  // stays till then, its own screen saying which.
   const [listing, setListing] = useState(() => opened(news))
-  const now = followed(listing, news, level)
+  const mine = new Set([
+    ...standingAnswers(state.log).keys(),
+    ...work.map((a) => a.id),
+  ])
+  const now = followed(listing, news, level, mine)
   if (now !== listing) setListing(now)
   const { fresh, putOff } = tidings(now, news)
   // Whether this phone has read all home holds. Until it has, a list may lack

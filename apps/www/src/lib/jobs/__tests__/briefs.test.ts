@@ -2,7 +2,14 @@ import type { JobBrief } from "@some-ui/job-desk"
 import { sampleBrief } from "@some-ui/job-desk/sample"
 import { describe, expect, it } from "vitest"
 
-import { booked, briefView, goingBriefs, stepKindOf } from "@/lib/jobs/briefs"
+import type { Booked } from "@/lib/jobs/briefs"
+import {
+  booked,
+  briefView,
+  goingBriefs,
+  isMeeting,
+  stepKindOf,
+} from "@/lib/jobs/briefs"
 import type { JobEvent, JobsState } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
 import { EventSchema } from "@/lib/jobs/stored"
@@ -11,6 +18,7 @@ import { digest } from "./fixture"
 
 const FP = "acme|data analyst|remote"
 const AT = "2026-12-09T10:00:00.000Z"
+const TODAY = "2026-12-09"
 
 const outcome = (
   id: string,
@@ -142,7 +150,7 @@ describe("coming up", () => {
   }
 
   it("lists a step I scheduled, with its kind and day from the deck", () => {
-    expect(booked(base)).toEqual([
+    expect(booked(base, TODAY)).toEqual([
       {
         outcomeId: "s1",
         company: "Acme",
@@ -150,6 +158,9 @@ describe("coming up", () => {
         kind: "assessment",
         on: "2026-12-12",
         newer: null,
+        standing: "ahead",
+        appointment: null,
+        beside: null,
       },
     ])
   })
@@ -196,7 +207,7 @@ describe("coming up", () => {
       ],
     }
     expect(goingBriefs(doneOver, ["s1"])).toEqual([])
-    expect(booked(quiet).map((b) => [b.outcomeId, b.on])).toEqual([
+    expect(booked(quiet, TODAY).map((b) => [b.outcomeId, b.on])).toEqual([
       ["s1", "2026-12-15"],
     ])
     expect(briefView(quiet, "s1").step).toEqual({
@@ -206,10 +217,10 @@ describe("coming up", () => {
     })
     // What I said stands over what mail showed.
     const mine: JobsState = { ...base, log: [...base.log, byMail] }
-    expect(booked(mine).map((b) => b.on)).toEqual(["2026-12-12"])
+    expect(booked(mine, TODAY).map((b) => b.on)).toEqual(["2026-12-12"])
   })
 
-  it("comes up on the day the newest message sets, and leaves when they call it off (#4550)", () => {
+  it("comes up on the day the newest message sets, and with none once they call it off (#4550)", () => {
     const booking = (id: string, at: string, day: string | null): JobEvent =>
       EventSchema.parse({
         id: `booking-s1-${id}`,
@@ -242,7 +253,7 @@ describe("coming up", () => {
     const days = (...log: ReadonlyArray<JobEvent>): unknown => {
       const state = { ...base, log: [outcome("s1", "screen"), ...log] }
       return [
-        booked(state).map((b) => b.on),
+        booked(state, TODAY).map((b) => b.on),
         goingBriefs(state, ["s1"]),
         briefView(state, "s1").step.state,
       ]
@@ -269,7 +280,7 @@ describe("coming up", () => {
         }).success
       ).toBe(false)
     }
-    expect(days(first, moved, off)).toEqual([[], [], "cancelled"])
+    expect(days(first, moved, off)).toEqual([[null], [], "cancelled"])
   })
 
   it("reads a retired go as going through with no day, after the days set", () => {
@@ -285,7 +296,7 @@ describe("coming up", () => {
         held("job-brief-s0.json", { ...brief, outcomeId: "s0" }),
       ],
     }
-    expect(booked(state).map((b) => [b.outcomeId, b.on])).toEqual([
+    expect(booked(state, TODAY).map((b) => [b.outcomeId, b.on])).toEqual([
       ["s1", "2026-12-12"],
       ["s0", null],
     ])
@@ -294,7 +305,7 @@ describe("coming up", () => {
   it("keeps it when the application asks something else, and names that ask (C3078)", () => {
     const later = "2026-12-10T09:00:00.000Z"
     const newer = (...since: ReadonlyArray<JobEvent>): unknown =>
-      booked({ ...base, log: [...base.log, ...since] }).map((b) => [
+      booked({ ...base, log: [...base.log, ...since] }, TODAY).map((b) => [
         b.outcomeId,
         b.newer,
       ])
@@ -327,7 +338,9 @@ describe("coming up", () => {
       [seen, null],
     ] as const) {
       const log = [asked, event, mine]
-      expect(booked({ ...base, log }).map((x) => x.newer)).toEqual([says])
+      expect(booked({ ...base, log }, TODAY).map((x) => x.newer)).toEqual([
+        says,
+      ])
     }
   })
 
@@ -348,7 +361,7 @@ describe("coming up", () => {
       byMail,
       { ...outcome("i1", "interview"), at },
     ]
-    expect(booked({ ...base, log }).map((b) => b.newer)).toEqual(["i1"])
+    expect(booked({ ...base, log }, TODAY).map((b) => b.newer)).toEqual(["i1"])
   })
 
   it("lets it go once the application ended since the reply, whatever ended before", () => {
@@ -358,9 +371,7 @@ describe("coming up", () => {
       ...base,
       log: [...base.log, { ...outcome("r1", "rejected"), at }],
     }
-    expect(booked(ended)).toEqual([])
-    // Held while the list is on screen.
-    expect(booked(ended, new Set(["s1"]))).toHaveLength(1)
+    expect(booked(ended, TODAY)).toEqual([])
     // Taken back, it never happened.
     const back: JobEvent = {
       id: "w1",
@@ -368,14 +379,18 @@ describe("coming up", () => {
       type: "outcome-withdrawn",
       outcomeId: "r1",
     }
-    expect(booked({ ...ended, log: [...ended.log, back] })).toHaveLength(1)
+    expect(booked({ ...ended, log: [...ended.log, back] }, TODAY)).toHaveLength(
+      1
+    )
     // An end from before the reply, heard late, or another job's, isn't its.
     const before = "2026-12-09T09:00:00.000Z"
     for (const other of [
       { ...outcome("r2", "rejected"), at: before },
       { ...outcome("r3", "rejected", "globex|analyst|remote"), at },
     ]) {
-      expect(booked({ ...base, log: [...base.log, other] })).toHaveLength(1)
+      expect(
+        booked({ ...base, log: [...base.log, other] }, TODAY)
+      ).toHaveLength(1)
     }
   })
 
@@ -398,7 +413,7 @@ describe("coming up", () => {
         outcome("i9", "interview"),
       ],
     }
-    expect(booked(state)).toEqual([
+    expect(booked(state, TODAY)).toEqual([
       {
         outcomeId: "mail-w1",
         company: "Globex",
@@ -406,6 +421,9 @@ describe("coming up", () => {
         kind: null,
         on: null,
         newer: null,
+        standing: "ahead",
+        appointment: null,
+        beside: null,
       },
     ])
     const done = answered(
@@ -414,7 +432,7 @@ describe("coming up", () => {
       { answer: "done" },
       "2026-12-12T18:00:00.000Z"
     )
-    expect(booked({ ...state, log: [...state.log, done] })).toEqual([])
+    expect(booked({ ...state, log: [...state.log, done] }, TODAY)).toEqual([])
   })
 
   it("lets it go once I say it's done", () => {
@@ -424,7 +442,7 @@ describe("coming up", () => {
       { answer: "done" },
       "2026-12-12T18:00:00.000Z"
     )
-    expect(booked({ ...base, log: [...base.log, done] })).toEqual([])
+    expect(booked({ ...base, log: [...base.log, done] }, TODAY)).toEqual([])
   })
 })
 
@@ -512,6 +530,197 @@ describe("one kind of step", () => {
     }
     expect(stepKindOf(state, "s1")).toBe("assessment")
     expect(stepKindOf(state, "s2")).toBeNull()
+  })
+})
+
+describe("what my mail says of a booked step (#4555, gates 7 and 8)", () => {
+  const at = { day: "2026-12-16", time: null, until: null, zone: null }
+  const booking = (id: string, sent: string, day: string | null): JobEvent =>
+    EventSchema.parse({
+      id: `booking-s1-${id}`,
+      at: sent,
+      type: "step-booking",
+      outcomeId: "s1",
+      source: "mail",
+      ...(day === null
+        ? { says: "cancelled" }
+        : {
+            says: "booked",
+            appointment: {
+              at: { ...at, day },
+              mode: "video",
+              join: null,
+              place: null,
+            },
+          }),
+    })
+  const [EARLY, LATE] = ["2026-12-09T12:00:00Z", "2026-12-09T13:00:00Z"]
+  const rowOf = (
+    today: string,
+    ...log: ReadonlyArray<JobEvent>
+  ): Booked | undefined =>
+    booked({ ...EMPTY, log: [outcome("s1", "interview"), ...log] }, today).find(
+      (b) => b.outcomeId === "s1"
+    )
+  const mine = (on?: string): JobEvent =>
+    answered("a1", "s1", {
+      answer: "scheduled",
+      ...(on === undefined ? {} : { on }),
+    })
+
+  it("leaves my answer standing, and says beside it that they moved it or called it off", () => {
+    const moved = rowOf(TODAY, mine("2026-12-15"), booking("b1", LATE, at.day))
+    expect(moved).toMatchObject({
+      on: "2026-12-15",
+      standing: "ahead",
+      appointment: { at, mode: "video" },
+      beside: { says: "moved", to: at },
+    })
+    for (const on of ["2026-12-15", undefined]) {
+      expect(
+        rowOf(
+          TODAY,
+          mine(on),
+          booking("b1", EARLY, at.day),
+          booking("b2", LATE, null)
+        )
+      ).toMatchObject({ standing: "ahead", beside: { says: "called-off" } })
+    }
+    // The same day, or a day where I gave none, is no other.
+    for (const on of [at.day, undefined]) {
+      expect(rowOf(TODAY, mine(on), booking("b1", LATE, at.day))).toMatchObject(
+        {
+          on: at.day,
+          beside: null,
+          appointment: { mode: "video" },
+        }
+      )
+    }
+  })
+
+  it("says one they called off for a week, though I said nothing and its job isn't listed", () => {
+    const off = [booking("b1", EARLY, at.day), booking("b2", LATE, null)]
+    expect(rowOf(TODAY, ...off)).toMatchObject({
+      company: "acme",
+      standing: "called-off",
+      on: null,
+      beside: null,
+    })
+    expect(rowOf("2026-12-16", ...off)?.standing).toBe("called-off")
+    expect(rowOf("2026-12-17", ...off)).toBeUndefined()
+    // By the day it was sent in Pacific time, not UTC's.
+    const evening = booking("b2", "2026-12-10T02:00:00Z", null)
+    expect(rowOf("2026-12-17", evening)).toBeUndefined()
+    // Booked only, it shows too, whoever's job it is.
+    expect(rowOf(TODAY, booking("b1", EARLY, at.day))).toMatchObject({
+      company: "acme",
+      standing: "ahead",
+      appointment: { at },
+    })
+  })
+
+  it("reads one whose day went by as passed, never as still ahead", () => {
+    const standing = (today: string): string | undefined =>
+      rowOf(today, mine("2026-12-15"))?.standing
+    expect([standing("2026-12-15"), standing("2026-12-16")]).toEqual([
+      "ahead",
+      "passed",
+    ])
+    expect(rowOf("2027-02-01", mine())?.standing).toBe("ahead")
+    // One mail has moved is past only when both days are.
+    const moved = (today: string): string | undefined =>
+      rowOf(today, mine("2026-12-15"), booking("b1", LATE, "2026-12-18"))
+        ?.standing
+    expect([moved("2026-12-18"), moved("2026-12-19")]).toEqual([
+      "ahead",
+      "passed",
+    ])
+  })
+
+  it("hears a day, or that it's done, from the older kind of settlement too", () => {
+    const step = (rest: Readonly<Record<string, string>>): JobEvent =>
+      EventSchema.parse({
+        id: "step-s1",
+        at: LATE,
+        type: "step-settled",
+        outcomeId: "s1",
+        due: "2026-12-15",
+        source: "mail",
+        ...rest,
+      })
+    expect(
+      rowOf(
+        TODAY,
+        mine("2026-12-15"),
+        step({ settled: "done", evidence: "completed" })
+      )?.beside
+    ).toEqual({ says: "done" })
+    expect(
+      rowOf(
+        TODAY,
+        mine("2026-12-15"),
+        step({ settled: "scheduled", evidence: "invite", on: at.day })
+      )
+    ).toMatchObject({
+      beside: { says: "moved", to: at },
+      appointment: { at, mode: null },
+    })
+  })
+
+  it("tells a call or an interview from other work I set a day for", () => {
+    const state: JobsState = {
+      ...EMPTY,
+      log: [
+        outcome("s1", "interview"),
+        outcome("s2", "screen"),
+        answered("a1", "s1", { answer: "scheduled" }),
+        answered("a2", "s2", { answer: "scheduled" }),
+      ],
+      briefs: [
+        held("job-brief-s2.json", { ...sampleBrief(), outcomeId: "s2" }),
+      ],
+    }
+    expect(
+      booked(state, TODAY).map((b) => [b.outcomeId, isMeeting(state, b)])
+    ).toEqual([
+      ["s1", true],
+      ["s2", false],
+    ])
+  })
+
+  it("tells one with no deck by how they meet, and an unmatched reply by what it asks", () => {
+    const reply: JobEvent = {
+      id: "mail-w1",
+      at: AT,
+      type: "mail-waiting",
+      company: "Globex",
+      event: "interview",
+      on: "2026-12-09",
+      note: "",
+      source: "mail",
+    }
+    const state: JobsState = {
+      ...EMPTY,
+      log: [
+        outcome("s1", "screen"),
+        booking("b1", LATE, at.day),
+        outcome("s2", "screen", "globex|analyst|remote"),
+        answered("a2", "s2", { answer: "scheduled" }),
+        reply,
+        answered("a3", "mail-w1", { answer: "scheduled" }),
+      ],
+    }
+    expect(
+      new Map(
+        booked(state, TODAY).map((b) => [b.outcomeId, isMeeting(state, b)])
+      )
+    ).toEqual(
+      new Map([
+        ["s1", true],
+        ["s2", false],
+        ["mail-w1", true],
+      ])
+    )
   })
 })
 
