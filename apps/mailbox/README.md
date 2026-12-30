@@ -1320,6 +1320,12 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   anywhere; `outcome`'s `also` holds a fourth kind, a booking read from mail, taken only as
   `booking-<id>.json` and held to `some-ui.job-booking/1` and `bookingRefusal` (`C3086`);
   `core.test.ts` puts job-desk's samples of both and pins each refusal.
+  _Checked at the going-on amendment (2026-12-30, paulgsc/some-ui#4607; asked on #4638 "May the mail
+  check keep that an employer said your application goes ahead?", with yes recommended, the owner
+  answered "go with your reccs"):_ `ROLES` is unchanged; `outcome`'s `also` holds a fifth kind, news
+  that an application goes on, taken only as `going-on-<id>.json` and held to `some-ui.job-going-on/1`
+  and `goingOnRefusal` (`C3099`): which application and the day, and no word of the email;
+  `core.test.ts` puts job-desk's sample and pins each refusal.
   _Checked at the applications amendment (2026-12-23, `C2932`: asked "Is it OK to have your
   server keep that 150-day list of jobs you applied to on Cloudflare, so the daily mail check
   keeps working?", the owner answered "Yes, it's okay for both", this and a second question):_

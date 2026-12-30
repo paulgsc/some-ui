@@ -136,6 +136,7 @@ export {
   MAIL_SCHEMAS,
   mailFileName,
   mailFindings,
+  usedIdFindings,
   MailEventSchema,
   parseMailEvent,
 } from "./mail"

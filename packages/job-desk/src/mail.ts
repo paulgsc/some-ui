@@ -6,7 +6,7 @@ import {
   applicationFindings,
   JobApplicationSchema,
 } from "./application"
-import { askIdFindings } from "./ask-id"
+import { askIdFindings, messageOf } from "./ask-id"
 import { bookingFileName, bookingFindings, JobBookingSchema } from "./booking"
 import { goingOnFileName, goingOnFindings, JobGoingOnSchema } from "./going-on"
 import { JobOutcomeSchema, outcomeFileName, outcomeFindings } from "./outcome"
@@ -89,6 +89,50 @@ export function mailFileName(event: MailEvent): string {
     }
   }
 }
+
+/** Files that may hold an id already, each one's text by its name. */
+export type HeldFiles = {
+  /** What the mailbox holds. */
+  kept: ReadonlyMap<string, string>
+  /** What stands beside the file checked: put earlier in this run, or a draft. */
+  beside: ReadonlyMap<string, string>
+}
+
+/**
+ * What is wrong with putting `raw` as `name` where `held` stands already: an id
+ * of the message that another file holds is used. Home records one event an id,
+ * the first, and tells no one of a second under it, so a request read later of
+ * a message kept as news would be lost (C3113). What to do then is the pass's
+ * text to say. A step's or a booking's id is its own rule.
+ */
+export function usedIdFindings(
+  event: MailEvent,
+  name: string,
+  raw: string,
+  { kept, beside }: HeldFiles
+): ReadonlyArray<string> {
+  if (messageOf(event.id) === null) return []
+  return MAIL_FILE_NAMES.map((nameOf) => nameOf(event.id)).flatMap((held) => {
+    const was = kept.get(held)
+    if (was !== undefined)
+      return was.trim() === raw.trim()
+        ? []
+        : [`${event.id} is used already: ${held} is kept.`]
+    return held !== name && beside.has(held)
+      ? [
+          `${event.id} is in ${held} here too: delete that one if it was never put.`,
+        ]
+      : []
+  })
+}
+
+/** Each name a file read from a message's own words may have, by its id. */
+const MAIL_FILE_NAMES = [
+  outcomeFileName,
+  applicationFileName,
+  waitingFileName,
+  goingOnFileName,
+]
 
 /** What is wrong with `event`, about to be put as `name`, beyond its schema. */
 export function mailFindings(
