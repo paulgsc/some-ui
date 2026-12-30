@@ -171,6 +171,25 @@ describe("a pull from the top of the page", () => {
     expect(notes).toEqual(["pull checked: unread"])
   })
 
+  it("says at its deadline how far the check got, where the reads can tell", () => {
+    const page = document.createElement("div")
+    document.body.append(page)
+    const told = createPullRuntime({
+      readAgain: () => new Promise(() => undefined),
+      soFar: () => ({ kind: "still", what: ["home"] }),
+      onLeave: () => (): void => undefined,
+      now: () => AT,
+    })
+    const stop = told.attach(page)
+    fireEvent.touchStart(page, touch(50))
+    fireEvent.touchMove(page, touch(50 + FAR))
+    fireEvent.touchEnd(page, { touches: [] })
+    vi.advanceTimersByTime(CHECK_MS)
+    expect(told.getState().phase).toMatchObject({ unread: [], still: ["home"] })
+    stop()
+    page.remove()
+  })
+
   it("tells its subscribers only when something changed", () => {
     const heard = vi.fn()
     runtime.subscribe(heard)

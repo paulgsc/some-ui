@@ -32,7 +32,7 @@
  *   whose pairing this phone couldn't read, at the next moment, or once more
  *   where the link also made it wait. A pull
  *   whose read takes longer than a pull may (`CHECK_MS`: a new phone's many
- *   briefs) says it couldn't check, though the read goes on and shows. A read
+ *   briefs) says it is still checking, and the read goes on and shows. A read
  *   that failed by itself shows on no mark; the native log hears of it.
  */
 import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
@@ -60,6 +60,8 @@ export type Beside = {
   readonly ask: () => Promise<BesideEnd>
   /** Whether the last read got all of it. */
   readonly stands: () => boolean
+  /** When it was last read whole under this pairing since the app opened, a read that failed since or not (epoch ms); else null. */
+  readonly lastRead: () => number | null
   /**
    * Reads home now unless just read, and again as the app or the network
    * comes back, the phone is paired, or home can be asked again after a read
@@ -143,6 +145,9 @@ async function readAll(
   }
 }
 
+/** A read that got all of it: under which pairing, and when. */
+type Whole = { readonly of: string | null; readonly at: number }
+
 export function createBeside(parts: () => BesideParts): Beside {
   /** The read out, and the pairing it was asked under. */
   let out: {
@@ -150,7 +155,9 @@ export function createBeside(parts: () => BesideParts): Beside {
     readonly end: Promise<BesideEnd>
   } | null = null
   /** The last one that got all of it; null once one didn't. */
-  let read: { readonly of: string | null; readonly at: number } | null = null
+  let read: Whole | null = null
+  /** The last one that did get all of it, one that failed after it or not. */
+  let whole: Whole | null = null
   /** The last one got no answer at all, so it waits for home to be asked again. */
   let isOwed = false
   /** What each `watch` does once one is owed: its wait may be over already. */
@@ -199,9 +206,11 @@ export function createBeside(parts: () => BesideParts): Beside {
     // Another pairing's came after it.
     if (out !== mine) return
     out = null
-    // One that had nothing to ask read nothing: the last still stands as it did.
+    // One that had nothing to ask read nothing: the last still stands as it
+    // did, and gives no new time of a last read.
     if (ended?.kind !== "synced") read = null
     else if (hasAsked) read = { of: pairedAs(), at: LINK_CLOCK.now() }
+    whole = read ?? whole
     // Only what a wait of the link's explains: its end is what to ask again
     // at, or came already, too late in this read for it to go on. Any other
     // cause (a record the phone can't read) would come again.
@@ -233,6 +242,7 @@ export function createBeside(parts: () => BesideParts): Beside {
   return {
     ask,
     stands,
+    lastRead: () => (whole?.of === pairedAs() ? whole.at : null),
     watch: () => {
       const link = homeLink()
       let was = pairedAs()

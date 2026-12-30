@@ -5,10 +5,10 @@
  */
 
 /**
- * How long a check may take before it counts as failed: past most checks'
- * query retries (three, 1 s, 2 s and 4 s apart), but not every retry on a
- * slow connection, whose attempts may take up to 10 s each; such a check
- * says it failed and its page may still update after.
+ * How long a pull waits on its check before it says how far it got: past most
+ * checks' query retries (three, 1 s, 2 s and 4 s apart), but not every retry on
+ * a slow connection, whose attempts may take up to 10 s each. What is still
+ * being read then is said so, and its page may still update after.
  */
 export const CHECK_MS = 20_000
 /**

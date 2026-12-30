@@ -23,6 +23,8 @@ export type PullPorts = {
    * A rejection is a check that said nothing of what it could not read.
    */
   readonly readAgain: () => Promise<CheckEnd>
+  /** How far the check out has got, for its deadline; without it, a check that said nothing. */
+  readonly soFar?: () => CheckEnd
   /** Calls `listener` each time the page moves to another route. */
   readonly onLeave: (listener: () => void) => () => void
   /** Epoch ms, for when a check finished. */
@@ -106,7 +108,10 @@ export function createPullRuntime(ports: PullPorts): PullRuntime {
         return
       }
       case "deadline": {
-        setTimeout(() => settle(pull, unsaid), effect.afterMs)
+        setTimeout(
+          () => settle(pull, ports.soFar?.() ?? unsaid),
+          effect.afterMs
+        )
         return
       }
       case "fade": {
