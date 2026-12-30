@@ -37,21 +37,23 @@ describe("whenSaid", () => {
         : { day: "2026-12-30", time, until, zone }
     )
 
-  it("says a day as the email does, and mine where that is another", () => {
+  it("says a day as the email does, and when that is for me where it is another", () => {
     expect(at(null, null)).toBe("Wed, Dec 30")
     expect(at("17:00", null)).toBe("Wed, Dec 30, 5:00 PM (time zone not given)")
     expect(at("00:05", "America/Los_Angeles")).toBe(
       "Wed, Dec 30, 12:05 AM Pacific"
     )
     expect(at("13:00", "America/New_York", "16:30")).toBe(
-      "Wed, Dec 30, 1:00 PM to 4:30 PM New York time"
+      "Wed, Dec 30, 1:00 PM to 4:30 PM New York time (10:00 AM to 1:30 PM for you)"
     )
     expect(at("22:00", "UTC", "24:00")).toBe(
-      "Wed, Dec 30, 10:00 PM to midnight UTC"
+      "Wed, Dec 30, 10:00 PM to midnight UTC (2:00 PM to 4:00 PM for you)"
     )
-    expect(at("09:00", "Etc/GMT+5")).toBe("Wed, Dec 30, 9:00 AM UTC−5")
+    expect(at("09:00", "Etc/GMT+5")).toBe(
+      "Wed, Dec 30, 9:00 AM UTC−5 (6:00 AM for you)"
+    )
     expect(at("09:00", "Asia/Seoul")).toBe(
-      "Wed, Dec 30, 9:00 AM Seoul time (Dec 29 for you)"
+      "Wed, Dec 30, 9:00 AM Seoul time (Dec 29, 4:00 PM for you)"
     )
   })
 })

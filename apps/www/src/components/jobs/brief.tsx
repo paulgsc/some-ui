@@ -33,6 +33,7 @@ import { ChevronLeft } from "lucide-react"
 
 import { hasAudience } from "@/lib/build-profile"
 import { useMinuteClock } from "@/lib/clock"
+import { useHomeMayTake } from "@/lib/home-link/use-home-may-take"
 import { phoneJobs } from "@/lib/jobs"
 import { ASK_WORDS, SLIDES } from "@/lib/jobs/ask-words"
 import { BRIEF_WORDS as W } from "@/lib/jobs/brief-words"
@@ -42,8 +43,9 @@ import type { Ask } from "@/lib/jobs/concerns"
 import { asksOf } from "@/lib/jobs/concerns"
 import { openAskIds, savedForLater, stepsTaken } from "@/lib/jobs/course"
 import type { AskDraft } from "@/lib/jobs/drafts"
-import { askOwner, draftOf } from "@/lib/jobs/drafts"
+import { draftOf } from "@/lib/jobs/drafts"
 import type { Answer } from "@/lib/jobs/model"
+import { askOwner, draftVoice } from "@/lib/jobs/voice-forms"
 import { inboxWaitsWhy } from "@/lib/jobs/words"
 import { Chips } from "@/components/chips"
 
@@ -56,7 +58,7 @@ import {
   SlideTabs,
 } from "./ask-slides"
 import { levelsOf, Trail } from "./concerns"
-import { Problem, useJobs } from "./parts"
+import { Problem, useJobs, useVoiceBusy, VoiceNotes } from "./parts"
 
 /**
  * An ask as it stood when I opened it: its next step among Today's, what else
@@ -155,6 +157,9 @@ const KEPT = {
   "not-kept": W.notKept,
 } as const
 
+/** The contract epoch from which home takes why I said no, said aloud (C3095, paulgsc/server#1856). */
+const SAID_WHY_EPOCH = 59
+
 const BLANK: AskDraft = {
   form: "ask",
   open: null,
@@ -198,7 +203,15 @@ const Decide = ({
   children: ReactNode
 }): JSX.Element => {
   const { open, day, note, wholeJob } = draft
-  const { log } = useJobs().state
+  const { state } = useJobs()
+  const { log } = state
+  const owner = askOwner(outcomeId)
+  // A note under way is kept before a reason names it. Any other answer leaves
+  // it to be kept, and to go home without one.
+  const busy = useVoiceBusy(owner)
+  const takesVoice = useHomeMayTake(SAID_WHY_EPOCH)
+  // One under way or said already stays, whatever home says since.
+  const hasVoice = busy || draftVoice(state, owner).length > 0
   const saying = (change: Partial<AskDraft>): void =>
     keepDraft(outcomeId, { ...draft, ...change })
   const toggle = (to: NonNullable<AskDraft["open"]>): void =>
@@ -317,6 +330,7 @@ const Decide = ({
                 size="sm"
                 variant="outline"
                 className="h-auto rounded-full py-1.5 text-left whitespace-normal"
+                disabled={busy}
                 onClick={() => answer({ answer: "no-go", reason })}
               >
                 {W.reason[reason]}
@@ -337,6 +351,9 @@ const Decide = ({
         />
       </div>
       <p className="text-muted-foreground text-xs">{W.ownWordsStay}</p>
+      {open === "no-go" && (hasVoice || takesVoice) && (
+        <VoiceNotes owner={owner} hint={W.sayWhy} />
+      )}
     </div>
   )
 }

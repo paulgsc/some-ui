@@ -333,6 +333,7 @@ export const REFUSED = {
   kinds: {
     reflection: "A reflection",
     jobs: "A Jobs note",
+    "jobs-answer": "Why you said no to an employer",
     scene: "An ask for the next scene",
     game: "A game bite",
     studio: "A Studio recording",

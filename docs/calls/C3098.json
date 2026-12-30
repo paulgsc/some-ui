@@ -1,0 +1,18 @@
+{
+  "id": "C3098",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/essay_media/takes.rs"
+  ],
+  "chose": "A reason the owner says for letting an ask pass can be put in an essay's video, as any voice note can, by an essay whose text names the note's id.",
+  "options": [
+    "Leave every kind as it is (chosen)",
+    "Refuse this one kind in essays; rejected: no path gives a routine the id, so only someone who already has it could write it in an essay, and the owner may want to use their own words"
+  ],
+  "gray": "These reasons are the owner's alone and no routine reads them, but nothing in the code stops an essay that names one.",
+  "undo": "Have essay_media's takes refuse a note said for jobs-answer.",
+  "refs": [
+    "#4552"
+  ]
+}
