@@ -170,17 +170,9 @@ export async function sendRustSpans(
       keepHomeWeeks(storage, pairing, done.weeks)
       return done
     } finally {
-      // However the run ended: what home took never goes again (KAA1). But the
-      // week of a span another device started is known by home's answer to its
-      // close alone, so one not read back yet goes again, for that (WKT1).
-      const hasWeek = (key: string): boolean =>
-        isDone ||
-        key.endsWith("/start") ||
-        events.some((e) => e.kind === "start" && key === `${e.id}/close`)
+      // However the run ended: what home took never goes again (KAA1).
       const said = Object.fromEntries(
-        Object.entries(heard).filter(
-          ([key, word]) => word !== "again" && hasWeek(key)
-        )
+        Object.entries(heard).filter(([, word]) => word !== "again")
       )
       if (Object.keys(said).length > 0)
         rememberSent(storage, readSent(storage, pairing), { rustSpans: said })

@@ -398,11 +398,16 @@ describe("KAA1: a run ended after a write goes on from there", () => {
   it.each(each)("%s, %s", async (_, _how, lane, end) => {
     const run = lane()
     const at = home(1, end)
-    let ended = await run(at.send).catch(() => null)
+    const going = (): Promise<HomeExchanged | null> =>
+      run(at.send).catch((error: unknown) => {
+        if (at.isCut()) return null
+        throw error
+      })
+    let ended = await going()
     // Until a run goes through whole; a real one that heard busy says so.
     while (at.isCut() && at.runs.length < 100) {
       at.again()
-      ended = await run(at.send).catch(() => null)
+      ended = await going()
     }
     expect(at.isCut()).toBe(false)
     expect(ended).toEqual({ kind: "synced" })
