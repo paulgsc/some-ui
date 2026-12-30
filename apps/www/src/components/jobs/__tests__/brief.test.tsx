@@ -393,7 +393,11 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
   })
 
   it.each([
-    ["my mail", "mail", " Its email goes to the trash on the next mail pass."],
+    [
+      "my mail",
+      "mail",
+      " Its email goes to the trash on the next mail check, unless something else in it is still needed.",
+    ],
     ["the phone", undefined, ""],
   ] as const)(
     "lets an ask from %s with no brief pass, and says what becomes of its email",

@@ -452,30 +452,55 @@ export function againstMessage(
     : excerptFindings(excerpt, text)
 }
 
+/** An ask as its email came: when, and the job it was matched to, if any. */
+export type AskSent = {
+  readonly sent: string
+  readonly fingerprint: string | null
+}
+
 /**
- * The asks a later one takes the place of (`replaces`, an interview moved),
- * from the standing decks, when each ask was `sent`, and those I took back
- * (`withdrawn`). An ask replaces only one sent before it, and what that one
- * replaced in its turn, whatever came of the later since; one I took back
- * replaces nothing itself.
+ * Each ask a later one takes the place of (`replaces`, an interview moved)
+ * and the last that does, from the standing decks, every ask as it was sent,
+ * and those I took back (`withdrawn`). An ask replaces only one sent before
+ * it, and what that one replaced in its turn, whatever came of the later
+ * since; one I took back replaces nothing itself. Two asks of two jobs never
+ * replace each other: a deck that says so named the wrong one. One matched to
+ * no job is of the job of what it replaced.
  */
 export function replacedIn(
   decks: ReadonlyMap<string, JobBrief>,
-  sent: ReadonlyMap<string, string>,
+  asks: ReadonlyMap<string, AskSent>,
   withdrawn: ReadonlySet<string>
-): ReadonlySet<string> {
-  const at = (id: string): number => Date.parse(sent.get(id) ?? "")
-  const replaced = new Set<string>()
+): ReadonlyMap<string, string> {
+  const at = (id: string): number => Date.parse(asks.get(id)?.sent ?? "")
+  /** What `id` replaces by its own deck, whatever the jobs; one sent before it. */
+  const before = (id: string): string | null => {
+    const deck = decks.get(id)
+    const earlier =
+      deck === undefined ? null : (requestOf(deck)?.replaces ?? null)
+    return earlier !== null && at(id) > at(earlier) ? earlier : null
+  }
+  const jobOf = (id: string): string | null => {
+    // Each is sent before the last, so this ends.
+    for (let on: string | null = id; on !== null; on = before(on)) {
+      const job = asks.get(on)?.fingerprint ?? null
+      if (job !== null) return job
+    }
+    return null
+  }
+  const mayBeOneJob = (a: string, b: string): boolean => {
+    const [one, other] = [jobOf(a), jobOf(b)]
+    return one === null || other === null || one === other
+  }
+  const replaced = new Map<string, string>()
   for (const id of decks.keys()) {
     if (withdrawn.has(id)) continue
     let later = id
     for (;;) {
-      const deck = decks.get(later)
-      const earlier =
-        deck === undefined ? null : (requestOf(deck)?.replaces ?? null)
-      // Each is sent before the last, so this ends.
-      if (earlier === null || !(at(later) > at(earlier))) break
-      replaced.add(earlier)
+      const earlier = before(later)
+      if (earlier === null || !mayBeOneJob(later, earlier)) break
+      const held = replaced.get(earlier)
+      if (held === undefined || at(id) > at(held)) replaced.set(earlier, id)
       later = earlier
     }
   }

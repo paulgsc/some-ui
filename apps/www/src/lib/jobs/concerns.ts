@@ -16,7 +16,7 @@ import { addDays, assertNever } from "@some-ui/core-utils"
 import type { Board, NextStepKind, Request } from "@some-ui/job-desk"
 import { ownDay, requestOf, standingBriefs, stepOf } from "@some-ui/job-desk"
 
-import { namesOf } from "./briefs"
+import { namesOf, overAsks } from "./briefs"
 import type { Owed, WaitingAsk } from "./course"
 import {
   applicationsOf,
@@ -199,6 +199,7 @@ const soonest = (a: Ask, b: Ask): number =>
 function awaitingDay(state: JobsState): ReadonlyArray<WaitingAsk> {
   const open = openAskIds(state.log)
   const answers = standingAnswers(state.log)
+  const over = overAsks(state)
   const settled = new Set(
     state.log.flatMap((e) =>
       e.type === "step-settled" || e.type === "step-booking"
@@ -212,7 +213,8 @@ function awaitingDay(state: JobsState): ReadonlyArray<WaitingAsk> {
     return a?.answer === "scheduled" &&
       a.on === undefined &&
       open.has(e.id) &&
-      !settled.has(e.id)
+      !settled.has(e.id) &&
+      !over.has(e.id)
       ? [
           {
             id: e.id,
@@ -270,7 +272,7 @@ export function asksOf(
     }
   }
   return [
-    ...waitingAsks(state.log).map((w) => ask(w, placeOf(w.id))),
+    ...waitingAsks(state).map((w) => ask(w, placeOf(w.id))),
     ...awaitingDay(state)
       .map((w) => ask(w, "awaiting"))
       .filter((a) => concernOf(a.step) === "interview"),
