@@ -68,6 +68,8 @@ import {
   CUT_LAYOUTS,
   CUTS,
   DEFAULT_CONDITIONING,
+  framesOf,
+  paceOf,
   foldChapters,
   heardTurnTakes,
   isCasts,
@@ -227,7 +229,41 @@ function versionOf(turns: ReadonlyArray<Turn>): PodcastVersion {
   }
 }
 
-/** The podcast stage: each line from its take said beforehand, each span conditioned. */
+/**
+ * One turn in the owner's voice, their own or the copy of it, made the one way
+ * the owner asked for all of theirs (C1564, C3125): 1.2 times as fast, its long
+ * pauses cut.
+ */
+async function conditionTurn(
+  ports: ReturnType<typeof nodePorts>,
+  root: string,
+  tid: string,
+  take: Parameters<typeof conditionTake>[1]
+): Promise<{
+  readonly conditioned: ReadonlyArray<TimedWord>
+  readonly durationMs: number
+}> {
+  const work = join("cache", "condition", tid)
+  await mkdir(join(root, work), { recursive: true })
+  const conditioned = await conditionTake(
+    ports,
+    take,
+    DEFAULT_CONDITIONING,
+    work,
+    turnFile(tid),
+    root,
+    rnnoiseModel()
+  )
+  if (!conditioned.ok) fail(conditioned.problems)
+  const facts = await ports.probe(turnFile(tid))
+  if (facts === null) fail([`${tid} can't be read once conditioned`])
+  return {
+    conditioned: conditioned.value.words ?? [],
+    durationMs: facts.durationMs,
+  }
+}
+
+/** The podcast stage: each line from its take said beforehand, each turn in the owner's voice conditioned. */
 async function podcast(
   episode: Episode,
   turns: ReadonlyArray<Turn>,
@@ -252,52 +288,56 @@ async function podcast(
       of: { index: i + 1, total: turns.length },
     })
     if (existsSync(join(root, turnWordsFile(tid)))) continue
-    if (t.who !== "mo") {
-      const heard = await readAs(HeardSchema, join(lines, `${tid}.heard.json`))
-      await levelTurn(ports, root, join(lines, `${tid}.wav`), turnFile(tid))
-      const facts = await ports.probe(turnFile(tid))
-      if (facts === null) fail([`${tid}: its line can't be read`])
-      const a = aligned(t.said, heard.words, facts.durationMs)
-      for (const d of a.differs)
-        console.log(`${tid} differs: said "${d.said}" heard "${d.heard}"`)
-      await writeFile(
-        join(root, turnWordsFile(tid)),
-        `${JSON.stringify(a.words)}\n`
-      )
-    } else {
+    let words: ReadonlyArray<TimedWord>
+    if (t.who === "mo") {
       const heard = heardOf.get(t.take)
       if (heard === undefined)
         fail([`${tid}: ${t.take} isn't one of the episode's takes`])
-      const work = join("cache", "condition", tid)
-      await mkdir(join(root, work), { recursive: true })
       const span = { fromMs: t.fromMs, toMs: t.toMs }
-      const conditioned = await conditionTake(
+      const { conditioned, durationMs } = await conditionTurn(
         ports,
+        root,
+        tid,
         {
           file: join(takes, `${t.take}.m4a`),
           span,
           words: spanWords(heard, span),
-        },
-        DEFAULT_CONDITIONING,
-        work,
-        turnFile(tid),
-        root,
-        rnnoiseModel()
+        }
       )
-      if (!conditioned.ok) fail(conditioned.problems)
-      const facts = await ports.probe(turnFile(tid))
-      if (facts === null) fail([`${tid} can't be read once conditioned`])
-      const words = shownWords(
+      words = shownWords(
         t.shown === undefined ? {} : { shown: t.shown },
-        conditioned.value.words ?? [],
-        facts.durationMs
+        conditioned,
+        durationMs
       )
-      await writeFile(
-        join(root, turnWordsFile(tid)),
-        `${JSON.stringify(words)}\n`
-      )
+    } else {
+      const line = join(lines, `${tid}.wav`)
+      const heard = await readAs(HeardSchema, join(lines, `${tid}.heard.json`))
+      const saidMs = (await ports.probe(line))?.durationMs
+      if (saidMs === undefined) fail([`${tid}: its line can't be read`])
+      const a = aligned(t.said, heard.words, saidMs)
+      for (const d of a.differs)
+        console.log(`${tid} differs: said "${d.said}" heard "${d.heard}"`)
+      if (values.guide && t.who === "sp")
+        ({ conditioned: words } = await conditionTurn(ports, root, tid, {
+          file: line,
+          words: a.words,
+        }))
+      else {
+        await levelTurn(ports, root, line, turnFile(tid))
+        ;({ words } = a)
+      }
     }
-    console.log(`made ${tid}`)
+    await writeFile(
+      join(root, turnWordsFile(tid)),
+      `${JSON.stringify(words)}\n`
+    )
+    const pace = paceOf(
+      framesOf(samplesOf(join(root, turnFile(tid))), 16_000),
+      words.length
+    )
+    console.log(
+      `made ${tid}: ${String(pace.wordsAMinute)} words a minute, longest silence ${(pace.longestSilenceMs / 1000).toFixed(2)} s`
+    )
   }
   const version = versionOf(turns)
   const made = await madeTurns(root, version)

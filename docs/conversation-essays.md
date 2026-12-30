@@ -230,7 +230,7 @@ quotes.
   "mevopites" for "mebibytes"). Reword the line and voice it again until the hearing matches.
   Prefer plain words to units it trips on ("twenty six megabytes").
 - **Every speaker is as loud as the others.** The recorders bring each said line to -16 LUFS on
-  its own, within about 1 dB, the guide's and the copy of the owner's voice alike (`levelTurn`,
+  its own, within about 1 dB, the guide's and the copy of the owner's voice alike (`levelTurn` and `conditionTake`,
   C2747), as the owner's own takes are conditioned to. The owner, on the first guide's video
   (2026-12-22): their voice should be "a little bit louder".
 - **Round real numbers when spoken,** and keep the exact ones in the description.
@@ -517,7 +517,27 @@ isn't clear or isn't kept, and time spent on the essay's own making.
   one: a script with no review, with a finding nobody answered, or with more than 15% of its words
   new since. A line reworded for the voice, moved or cut needs no new review. They trust what the
   file says: whether an answer is true is the maker's to hold.
-- **What it can't do.** The listeners are models: they don't tire or lose the thread, so they are
+- **Would anyone keep watching** (#4611, C3123, C3124). The owner, 2026-12-30, on an essay the
+  review had passed with 0.93: "no human would, like, the moment they hear the first few words, like
+  the first second or two, they wouldn't continue." So when the plan's `audience` is `strangers`,
+  five viewers come first, each a different person scrolling a feed (`essay-panel.ts`):
+  - **The opening** is read unlabelled and shuffled among openings the owner has judged, good and
+    bad. They are `podcast/reference/openings.json` in Drive (`podcast.openings/1`), fetched and
+    passed as `--openings`; no script is committed. A run that doesn't put every one the owner liked above
+    every one they rejected is void: run it again. The bar is halfway between the two, and the
+    keenest viewer's score is left out, since one already sold on the subject hides a weak opening.
+    **No answer passes an opening under the bar,** and one reworded past 15% is read again.
+  - **Any stretch:** five of about 15 seconds, each read alone, since whatever part of an essay someone
+    lands on should leave them with something. One that most take nothing from, or that nobody
+    would stop for, is a finding, answered like the others. It isn't a refusal: no whole script has a verdict to
+    measure that by, and it flags stretches of guides the owner liked.
+  - **`audience: owner`** skips both, for an essay only the owner is meant to hear. In the trial strangers turned away from
+    two such guides the owner approved. Anything meant to be published is for strangers.
+  - **Every new verdict of the owner's on an opening for strangers becomes a judged opening:** add it to the file,
+    in their words. One they liked that strangers don't would void every run, so
+    it is said to the owner, not added.
+- **What it can't do.** Five of one model aren't five people, the judged openings are few, and the
+  viewers read words: they never hear the voice. The listeners are models: they don't tire or lose the thread, so they are
   weak evidence on a run-on, and they hear no voice, sound or picture. They can't say what is
   missing, or that a command isn't one the owner uses. In its trial, on two versions of one essay,
   it found the one run-on the owner had marked and none of the three things they wanted added;
@@ -525,6 +545,11 @@ isn't clear or isn't kept, and time spent on the essay's own making.
   ear decides.
 
 ### Known snags
+
+- **The owner's copied voice** is made the way their recordings are (C3125): 1.2 times as fast, pitch
+  kept, its long pauses cut (`conditionTake`). The recorder prints each line's words a minute and
+  longest silence, which no reader of a script can know. Read them before the owner listens: their
+  1.2 copy runs at about 210 to 250, with no silence much over 0.3 s.
 
 - **Names.** Try the plain word first, and respell it for the voice only when the hearing
   gets it wrong. "Claude" came out right in essay 2; "Clawd" was heard as "quad" and "Clode"

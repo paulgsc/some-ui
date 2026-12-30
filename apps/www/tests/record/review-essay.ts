@@ -6,12 +6,15 @@
  * review", is the method, and `@some-ui/video-render`'s `essay-review` reads
  * what they said.
  *
- *   pnpm --filter www review:essay --plan <plan.json> --script <script.json> --out <review.json> --listener <model> --marker <model> [--heard <dir>]
+ *   pnpm --filter www review:essay --plan <plan.json> --script <script.json> --out <review.json> --listener <model> --marker <model> [--openings <openings.json>] [--heard <dir>]
  *
  * - `--plan` is `EssayReviewPlanSchema`: the goal, what the essay sets out to
  *   do, and the questions with their facts, written before the script.
  * - `--listener` and `--marker` are models `claude --model` takes: a small
  *   one listens, a larger one marks.
+ * - `--openings` is the openings the owner has judged, fetched from Drive
+ *   (`podcast/reference/openings.json`), for a plan whose audience is strangers: viewers read the script's among them
+ *   first (`./review-panel`), and a run they can't judge stops there.
  * - `--heard` holds `<take>.heard.json` for each take of the owner's the
  *   script plays, for a span that shows no words of its own.
  *
@@ -28,18 +31,22 @@ import { setTimeout as pause } from "node:timers/promises"
 import { parseArgs, promisify } from "node:util"
 
 import {
+  ESSAY_PANEL_POLICY,
   ESSAY_REVIEW_POLICY,
   ESSAY_REVIEW_SCHEMA,
   EssayReviewSchema,
   EssayReviewPlanSchema,
   firstMinute,
+  JudgedOpeningsSchema,
   linesOfShare,
+  openingProblem,
   SCRIPT_MARKS,
   readHeard,
   reviewedSpeech,
   SHARES,
   sheetScores,
   spanWords,
+  stretchProblems,
 } from "@some-ui/video-render"
 import type {
   EssayReview,
@@ -52,6 +59,7 @@ import { z } from "zod"
 import { fail, here, runCommand } from "./command"
 import { HeardSchema, readAs, ScriptSchema } from "./conversation-script-schema"
 import { spokenOf } from "./review-gate"
+import { panelOf } from "./review-panel"
 
 const { values } = parseArgs({
   options: {
@@ -60,6 +68,7 @@ const { values } = parseArgs({
     out: { type: "string" },
     listener: { type: "string" },
     marker: { type: "string" },
+    openings: { type: "string" },
     heard: { type: "string" },
   },
 })
@@ -77,13 +86,13 @@ const LISTENER =
 const MARKER =
   "You are a careful, plain-spoken reader. You mark strictly and evenly, and you flag what truly bothers you and no more."
 
-type Asker = (who: "listener" | "marker", prompt: string) => Promise<string>
+type Asker = (
+  who: keyof EssayReview["models"],
+  prompt: string
+) => Promise<string>
 
 /** Asks a fresh model, `RUNS.atOnce` at a time, from the empty folder `cwd`. */
-function asker(
-  models: Readonly<Record<"listener" | "marker", string>>,
-  cwd: string
-): Asker {
+function asker(models: EssayReview["models"], cwd: string): Asker {
   let running = 0
   const waiting: Array<() => void> = []
   const once = promisify(execFile)
@@ -105,7 +114,7 @@ function asker(
           "",
           "--no-session-persistence",
           "--system-prompt",
-          who === "listener" ? LISTENER : MARKER,
+          who === "marker" ? MARKER : LISTENER,
         ],
         { cwd, timeout: RUNS.timeoutMs, maxBuffer: 16 * 1024 * 1024 }
       )
@@ -246,7 +255,7 @@ async function linesOf(script: string): Promise<Array<ReviewedLine>> {
 }
 
 async function main(): Promise<void> {
-  const { plan: planFile, script, out, listener, marker } = values
+  const { plan: planFile, script, out, listener, marker, openings } = values
   if (
     planFile === undefined ||
     script === undefined ||
@@ -255,9 +264,13 @@ async function main(): Promise<void> {
     marker === undefined
   )
     fail([
-      "usage: review:essay --plan <plan.json> --script <script.json> --out <review.json> --listener <model> --marker <model> [--heard <dir>]",
+      "usage: review:essay --plan <plan.json> --script <script.json> --out <review.json> --listener <model> --marker <model> [--openings <openings.json>] [--heard <dir>]",
     ])
   const plan = await readAs(EssayReviewPlanSchema, here(planFile))
+  if (plan.audience === "strangers" && openings === undefined)
+    fail([
+      "it is for strangers, so viewers read its opening among ones the owner has judged: fetch podcast/reference/openings.json from Drive and pass it, --openings",
+    ])
   const lines = await linesOf(script)
   const outOfOrder = lines.filter((l, i) => i > 0 && l.n <= lines[i - 1].n)
   if (outOfOrder.length > 0)
@@ -274,9 +287,19 @@ async function main(): Promise<void> {
     )
   )
     fail([`${out} holds answers already: name another file for this review`])
+  const models = { listener, marker, viewer: ESSAY_PANEL_POLICY.model }
   const empty = await mkdtemp(join(tmpdir(), "essay-review-"))
   try {
-    const ask = asker({ listener, marker }, empty)
+    const ask = asker(models, empty)
+    const panel =
+      plan.audience === "owner" || openings === undefined
+        ? null
+        : await panelOf(
+            (prompt, schema) =>
+              answer(() => ask("viewer", prompt), schema, "a viewer"),
+            lines.map((l) => l.words).join(" "),
+            (await readAs(JudgedOpeningsSchema, here(openings))).openings
+          )
     const each = <T>(make: () => Promise<T>): Promise<Array<T>> =>
       Promise.all(
         Array.from({ length: ESSAY_REVIEW_POLICY.listeners }, () => make())
@@ -327,18 +350,29 @@ async function main(): Promise<void> {
       }),
     ])
     const [whole, start, middle, end] = shares
+    const read = readHeard(plan, lines, {
+      sheets: { nothing, whole, start, middle, end },
+      marks,
+      purposes,
+      kept,
+    })
     const review: EssayReview = {
       schema: ESSAY_REVIEW_SCHEMA,
       goal: plan.goal,
       at: new Date().toISOString(),
-      models: { listener, marker },
+      models,
       lines: reviewedSpeech(lines),
-      ...readHeard(plan, lines, {
-        sheets: { nothing, whole, start, middle, end },
-        marks,
-        purposes,
-        kept,
-      }),
+      panel,
+      ...read,
+      findings: [
+        ...read.findings,
+        ...(panel === null ? [] : stretchProblems(panel)).map((says) => ({
+          kind: "stretch" as const,
+          lines: null,
+          says,
+          answer: null,
+        })),
+      ],
     }
     await writeFile(here(out), `${JSON.stringify(review, null, 1)}\n`)
     const { scores, rent, findings } = review
@@ -353,6 +387,8 @@ async function main(): Promise<void> {
       console.log(
         `${f.kind}${f.lines === null ? "" : ` ${f.lines.join("-")}`}: ${f.says}`
       )
+    const stopped = panel === null ? null : openingProblem(panel)
+    if (stopped !== null) console.log(`stops it: ${stopped}`)
     console.log(
       `wrote ${out}: ${String(findings.length)} findings to answer (cut, changed or kept, and why)`
     )

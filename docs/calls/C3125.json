@@ -1,0 +1,22 @@
+{
+  "id": "C3125",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/tests/record/conversation-script.ts",
+    "some-ui:apps/www/tests/record/explainer.ts",
+    "some-ui:packages/video-render/src/owner-takes.ts"
+  ],
+  "chose": "The copy of the owner's voice in an explainer is conditioned as their recordings are: `conditionTake` with the same policy, so 1.2 times as fast with pitch kept, silences cut to 0.28 s, and the same loudness. The recorder prints each line's words a minute and longest silence.",
+  "options": [
+    "change the speed alone; rejected: pauses of up to a second inside a line stay",
+    "refuse a line by its pace; rejected: no verdict of the owner's sets a number yet",
+    "the owner's one conditioning for both, and the pace printed (chosen)"
+  ],
+  "gray": "C1564 gives 1.2 for the owner's takes, and the owner on 2026-12-30 said a copy of their voice should be sped up by definition. That the copy also gets the pause cut and the denoising is Claude's choice.",
+  "undo": "Record a call that moves this one; lay an explainer's `sp` lines with `levelTurn` again.",
+  "refs": [
+    "#4611",
+    "#2980"
+  ]
+}
