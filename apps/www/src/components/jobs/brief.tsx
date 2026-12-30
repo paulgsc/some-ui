@@ -10,7 +10,7 @@
  * of it. What it shows comes from the record (`briefView`); what I answer is
  * an `answered` event, kept like every other.
  */
-import type { JSX } from "react"
+import type { JSX, ReactNode } from "react"
 import { useState } from "react"
 import { assertNever } from "@some-ui/core-utils"
 import type { StepState } from "@some-ui/job-desk"
@@ -184,6 +184,7 @@ const Decide = ({
   others,
   draft,
   onKept,
+  children,
 }: {
   outcomeId: string
   said: string | null
@@ -193,6 +194,8 @@ const Decide = ({
   others: ReadonlyArray<Ask>
   draft: AskDraft
   onKept: (kept: Kept) => void
+  /** What my mail says of its appointment. */
+  children: ReactNode
 }): JSX.Element => {
   const { open, day, note, wholeJob } = draft
   const { log } = useJobs().state
@@ -220,8 +223,6 @@ const Decide = ({
   }
   // Each keeps its words and its place once I answer: only its name to a
   // screen reader says that it changes what I said.
-  const stands =
-    said ?? (draft.openedOn === null ? null : ASK_WORDS.opened(draft.openedOn))
   const named = (words: string): string =>
     said === null ? words : `${W.changeMind}: ${words}`
   return (
@@ -254,10 +255,12 @@ const Decide = ({
           {W.noGo}
         </Button>
       </div>
-      {stands !== null && <p className="text-sm font-medium">{stands}</p>}
+      {said !== null && <p className="text-sm font-medium">{said}</p>}
       {trashed && (
         <p className="text-muted-foreground text-xs">{W.noUntrash}</p>
       )}
+      {/* Over what a tap opens, so the way into a call stays where it is. */}
+      {children}
       {open === "scheduled" && (
         <div className="flex flex-col gap-2">
           <p className="text-sm font-medium">{W.whenAsk}</p>
@@ -464,11 +467,18 @@ export const BriefScreen = ({
           {slide === "action" && (
             <ActionSlide
               view={view}
+              opened={
+                said === null && draft.openedOn !== null
+                  ? ASK_WORDS.opened(draft.openedOn)
+                  : null
+              }
               onOpen={() => {
                 if (isOwed) keepDraft(outcomeId, { ...draft, openedOn: today })
               }}
             >
-              {(view.brief !== null || view.ask !== null) && (
+              {view.brief === null && view.ask === null ? (
+                <MailSays beside={view.beside} appointment={view.appointment} />
+              ) : (
                 <Decide
                   outcomeId={outcomeId}
                   said={said}
@@ -476,9 +486,13 @@ export const BriefScreen = ({
                   others={others}
                   draft={draft}
                   onKept={setKept}
-                />
+                >
+                  <MailSays
+                    beside={view.beside}
+                    appointment={view.appointment}
+                  />
+                </Decide>
               )}
-              <MailSays beside={view.beside} appointment={view.appointment} />
             </ActionSlide>
           )}
         </PagedDeck>

@@ -250,7 +250,7 @@ export const ASK_WORDS = {
   unlisted: "A job no longer listed here",
   /** After I opened it: opened, never done. */
   opened: (on: string): string =>
-    `You opened it ${formatDay(on)}. Say what you did.`,
+    `You opened it ${formatDay(on)}. Say below what you did.`,
   /** Nothing but the email leads there. */
   inEmail: "If there’s a link, it’s in the email. Then say here what you did.",
 } as const

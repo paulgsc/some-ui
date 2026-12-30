@@ -90,7 +90,23 @@ const answers = (does: string, name: string | RegExp): Tap => ({
   },
 })
 
+const WAY = /^(?:Write to|Open your reply|Do it on their page)/
+
+/** Their page or my reply, opened, without leaving this one: nothing moves. */
+const opens = (does: string, name: string | RegExp): Tap => ({
+  does,
+  act: async (page): Promise<void> => {
+    const way = page.getByRole("link", { name })
+    await way.evaluate((link) => {
+      link.addEventListener("click", (e) => e.preventDefault(), { once: true })
+    })
+    await way.click()
+    await page.getByText(/^You opened it/).waitFor()
+  },
+})
+
 const REQUEST: ReadonlyArray<Tap> = [
+  opens("opens the way to do it", WAY),
   button("Later", "puts it aside"),
   answers("opens the day it is set for", /I’ve scheduled it$/),
   answers("says there is none", "No set day"),
@@ -98,6 +114,26 @@ const REQUEST: ReadonlyArray<Tap> = [
   answers("opens why not", /Not interested$/),
   answers("says why not", "The pay"),
   answers("opens the day again", /I’ve scheduled it$/),
+]
+
+/** The same, the way opened with a form under it that I began. */
+const REQUEST_BEGUN: ReadonlyArray<Tap> = [
+  answers("opens why not", /Not interested$/),
+  opens("opens the way to do it", WAY),
+]
+
+/** A booked call's own link, which a form opened below it never moves. */
+const beside = (does: string, name: RegExp): Tap => ({
+  ...answers(does, name),
+  grows: "the form, below the call",
+  target: (page) => page.getByRole("link", { name: "Join the call" }),
+})
+
+const BOOKED: ReadonlyArray<Tap> = [
+  beside("opens the day", /I’ve scheduled it$/),
+  beside("closes it", /I’ve scheduled it$/),
+  beside("opens why not", /Not interested$/),
+  answers("says it is done", /I’ve done it$/),
 ]
 
 /** Each keep answered as the walk says, before Keep is tapped. */
@@ -209,6 +245,18 @@ walkEachPhone("a tap moves nothing it leaves on www's phone screens (HS1)", [
     panel: "ask-action",
     taps: REQUEST,
     label: "a job's request, answered",
+    freshStorage: true,
+  },
+  {
+    panel: "ask-action",
+    taps: REQUEST_BEGUN,
+    label: "a job's request, opened with a form begun",
+    freshStorage: true,
+  },
+  {
+    panel: "ask-booked",
+    taps: BOOKED,
+    label: "a job's request, its call booked",
     freshStorage: true,
   },
   { panel: "www-keep", taps: KEEP, label: "keep on this account" },
