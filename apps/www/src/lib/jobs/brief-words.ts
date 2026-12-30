@@ -97,6 +97,12 @@ function answerSays(answer: AnsweredAsk["answer"]): string {
   }
 }
 
+/**
+ * A blank left in a reply for me ("[choose one]", MAIL.md step 8): words in
+ * brackets. A code ("[REQ-12]") or a link's text is none.
+ */
+const BLANK = /\[[^\]\n]+ [^\]\n]+\](?!\()/
+
 export const BRIEF_WORDS = {
   /** A company no email or posting gave a name for. */
   noName: "A company not named",
@@ -140,12 +146,14 @@ export const BRIEF_WORDS = {
     link: "Do it on their page",
     reply: "Open your reply",
   } satisfies Record<StepAct["via"], string>,
-  /** Under "Do it", what happens and what's left to me. */
-  through: {
-    link: "It opens their page. Then say here what you did.",
-    reply:
-      "It opens your mail app with the reply written and addressed. Check it, send it, then say here what you did.",
-  } satisfies Record<StepAct["via"], string>,
+  /** Under "Do it", what happens and what's left to me, in a reply its blanks and its file. */
+  through: (act: StepAct): string => {
+    if (act.via === "link")
+      return "It opens their page. Then say here what you did."
+    const hasBlank = BLANK.test(act.body)
+    const file = /\battach/i.test(act.body) ? "attach the file, " : ""
+    return `It opens your mail app with ${hasBlank ? "a reply started" : "the reply written"} and addressed. ${hasBlank ? "Fill in each [bracket]" : "Check it"}, ${file}send it, then say here what you did.`
+  },
   /** The deck's own suggestion, on its last card. */
   suggests: {
     go: "It suggests going through.",
