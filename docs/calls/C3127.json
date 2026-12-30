@@ -1,0 +1,25 @@
+{
+  "id": "C3127",
+  "made": "2026-12-30",
+  "by": "claude",
+  "moves": "C2975",
+  "paths": [
+    "some-ui:apps/www/src/lib/phone-running/model.ts",
+    "some-ui:apps/www/src/lib/home-link/running.ts",
+    "some-ui:apps/www/src/lib/auth/phones/running-words.ts",
+    "server:infra/prometheus/rules/home.yml"
+  ],
+  "chose": "A phone's report also says, of each kind left on it once it has tried to send, the UTC day the oldest began to wait there: the day the phone first found that kind left, or the day the oldest was made if that is later. It goes once a day the app is used though nothing changed, where C2975 had a report go only when it changed; the rest of C2975 stands. Something is stuck once that day is three UTC days before the last day the phone said so, so at least two full days between. You see one Slack message, another on Mondays while it lasts, and one when it is over; Settings, Account says since when the oldest waits.",
+  "options": [
+    "three UTC days, counted from when the phone first failed to send it (this)",
+    "one or two days, which a weekend away from home or one bad evening can reach",
+    "a week, by when the ten days that began this are mostly gone",
+    "counted from when the record was made, which calls an old recording sent only today stuck at once"
+  ],
+  "gray": "The owner said yes to home keeping two dates a phone. They didn't say how long is stuck, from when it is counted, or how often a phone may say it.",
+  "undo": "Change the three days in paulgsc/server's stuck_phones, or drop `oldest` from the report: home then tells of no phone.",
+  "refs": [
+    "#4582",
+    "#4345"
+  ]
+}

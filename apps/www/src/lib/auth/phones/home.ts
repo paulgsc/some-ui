@@ -40,6 +40,7 @@ const Running = z
     failures: Counts,
     leftOut: z.number().optional(),
     changedOn: z.string(),
+    oldest: z.record(z.string(), z.string()).optional(),
   })
   .nullable()
   .default(null)
