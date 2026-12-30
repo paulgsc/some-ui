@@ -3182,8 +3182,13 @@
               "ref": "server:apps/servers/file_host/src/backup_watch.rs"
             },
             {
+              "class": "measured",
+              "says": "Read from home on 2026-12-30 at about 22:45 UTC: the backup had last held the database's newest transaction 27 seconds before, by the query STORAGE's BACKUP AGE draws, and the watcher had been up 52 minutes, healthy. The dashboard itself wasn't opened.",
+              "ref": "server#1664"
+            },
+            {
               "class": "unknown",
-              "says": "No yes from home itself, and no restore from home's own replica, is recorded here; one from a test database's replica gave it back whole on 2026-11-28 (C1621).",
+              "says": "No alert of this on home, and no restore from home's own replica, is recorded here; one from a test database's replica gave it back whole on 2026-11-28 (C1621).",
               "ref": "server#1664"
             }
           ],
