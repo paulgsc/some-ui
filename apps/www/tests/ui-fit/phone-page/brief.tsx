@@ -60,7 +60,8 @@ function seedAsks(): void {
         on: "2026-12-01",
       },
     ],
-    false
+    false,
+    0
   )
   const ask = (
     id: string,
@@ -69,7 +70,8 @@ function seedAsks(): void {
   ): boolean =>
     jobs.keeping.merged(
       [{ ...mail, id, at: `${on}T18:00:00Z`, type: "outcome", event, on }],
-      false
+      false,
+      0
     )
   ask("mail-a1", "screen", "2026-12-07")
   ask("mail-a2", "interview", "2026-12-08")
