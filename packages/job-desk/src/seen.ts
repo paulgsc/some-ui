@@ -177,10 +177,12 @@ export type Coverage = {
   readonly unreadSince: string | null
 }
 
-type Class = (typeof CLASSES)[number]
+export type Class = (typeof CLASSES)[number]
 
 /** What stands of each message in `lists`: its newest entry; of two in one second, a settled one. */
-function verdictsOf(lists: ReadonlyArray<Seen>): ReadonlyMap<string, Class> {
+export function verdictsOf(
+  lists: ReadonlyArray<Seen>
+): ReadonlyMap<string, Class> {
   const newest = new Map<string, { at: number; is: Class }>()
   for (const { at, entries } of lists) {
     for (const { id, is } of entries) {

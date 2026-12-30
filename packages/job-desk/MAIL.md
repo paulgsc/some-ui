@@ -28,14 +28,16 @@ booking my mail confirms, and step 9 each step I left owed past its day,
 as `some-ui.job-step/1` (`src/step.ts`), and code decides which
 (`src/step-work.ts`).
 
-End, whatever happened, with the summary below: it is this pass's only
-record.
+End, whatever happened, with the summary below. While the second switch
+below is off, it is this pass's only record.
 
 **Mail pass: on.**
 
 The line above is the switch. Unless it reads exactly `**Mail pass: on.**`,
 do nothing else and say in the summary only that the mail pass is off: a
-missing line or any other word counts as off. It is turned on only once
+missing line or any other word counts as off. While the second switch is on,
+still leave the two records `MAIL-EVERY.md`'s steps 1 and 9 say, with `off`,
+so home can tell it was off from a check that never ran. It is turned on only once
 home takes the mailbox's `outcome` folder into the record and I have said
 yes (#3789), and off again by a PR that changes this one line. While home
 holds no outcome, one put here would wait unseen, and a rejection trashed
@@ -100,8 +102,8 @@ the mailbox (`JOBS_MAILBOX_URL` and `JOBS_MAILBOX_TOKEN`, checked as
 `ROUTINE.md` §0.1 checks them), and a checkout of this repo; it never needs
 Drive. Of the mailbox it reads what
 the phone and that run leave there, and puts nothing there but its
-files in `outcome`, its asks for archived files (`wanted`), and step 8's
-decks in `brief`. Mail is never a reason to stop the jobs run, and the
+files in `outcome`, its asks for archived files (`wanted`), step 8's
+decks in `brief`, and, only while the second switch is on, its records in `run`. Mail is never a reason to stop the jobs run, and the
 jobs run never waits on mail (C1897). Without the connector, or with a mailbox that
 isn't usable (`ROUTINE.md` §0.1), stop and say so in the summary: a
 rejection is trashed only once the mailbox has taken its outcome, and a
@@ -147,7 +149,7 @@ summary or any PR, but for a ready reply's address, subject and body
 1. **Promotions.** Work out steps 2 and 3 first: if step 2 stopped the
    pass, there is nothing more to do. Then search for
    `-is:starred in:inbox category:promotions`, newest first, at most 500
-   messages a day (the rest wait for the next day), and read each. Trash
+   messages a run (the rest wait for the next run), and read each. Trash
    each one, except one that names, anywhere in its sender, subject or
    text, the company of anything I ever applied to: every fingerprint in the
    `picked` of home's Jobs index (step 2; its company is the first part),
@@ -192,13 +194,13 @@ summary or any PR, but for a ready reply's address, subject and body
    of applications, and a list with one missing could pin a reply on the
    wrong job or trash what I took back. So when it stops instead (no index,
    one that doesn't say what I applied to, a file home couldn't count whole,
-   or a listed one neither has), the pass stops here for the day, trashing
+   or a listed one neither has), the pass stops here for this run, trashing
    nothing and putting nothing, and says why in the summary. A file whose
    `sha256` doesn't match, a listing that fails, of `index`, `decisions` or
    `outcome` (below), or an `outcome` item that can't be fetched, ends it the
    same way, as a mailbox that isn't usable does. An unnamed file that is
    archived already is asked back (`wanted`, as §2 does), and the pass stops
-   for the day. From what it prints:
+   for this run. From what it prints:
 
    - a pick's **standing decision** is its `decision` (`ROUTINE.md` §2, JD1),
      and what its **debrief** said came of applying is its `result`, `null`
@@ -219,7 +221,8 @@ summary or any PR, but for a ready reply's address, subject and body
      folder's `outcome-…` items are outcomes; its `applied-…`,
      `waiting-…` and `step-…` items are the other members of the family
      (`src/mail.ts`): the first two read below, and `step-…` (a step steps 4 or 9
-     settled) read only by `steps`.
+     settled) read only by `steps`. It may hold `booking-…` and `going-on-…`
+     items too, which these steps never write and only code reads.
 
    **Records.** What I applied to is recorded two ways: a pick in
    `picks` (taken once, whatever came after), and an
@@ -275,7 +278,8 @@ summary or any PR, but for a ready reply's address, subject and body
    step 3 keeps only confirmations, reads nothing else further, and counts
    only what it records. A reply it found is still the later steps' to read. Leave alone,
    unread, a message with any file step 2 found in the folder
-   (`outcome-mail-<its id>.json`, `applied-mail-…` or `waiting-mail-…`):
+   (`outcome-mail-<its id>.json`, `applied-mail-…`, `waiting-mail-…` or
+   `going-on-mail-…`, or a `booking-…` that ends with its id):
    one message is one event, whatever its kind, and home refuses a second. Read each other result, and keep it only when all hold:
 
    - it confirms that an application of mine was sent: "your application
@@ -395,8 +399,8 @@ summary or any PR, but for a ready reply's address, subject and body
    fetched and step 3 kept, fetch the live decks into `<scratch>/brief/`
    as step 9 says, and run `steps` as step 9 does. Keep its `booked`: each
    step of mine that nothing ended and I didn't turn down, until a
-   while after its day (one I did leaves once its job asks again). Its `trash` and `due` are step 9's, and nothing
-   uses `appointments` yet: do nothing with them here. Never add to it or skip one. For each, also search the inbox for
+   while after its day (one I did leaves once its job asks again). Its `trash` and `due` are step 9's, and `appointments`
+   is only for `MAIL-EVERY.md`: do nothing with it here. Never add to it or skip one. For each, also search the inbox for
    mail since its `sent` day by its company's distinctive word (the
    fingerprint's first part, or its `company`), as above, and add the
    results to those gathered.
@@ -428,7 +432,8 @@ summary or any PR, but for a ready reply's address, subject and body
 
    Leave alone, unread and uncounted, a message whose outcome is already
    kept: one with any file step 2 found in the `outcome` folder
-   (`outcome-mail-<its id>.json`, `applied-mail-…` or `waiting-mail-…`),
+   (`outcome-mail-<its id>.json`, `applied-mail-…`, `waiting-mail-…` or
+   `going-on-mail-…`, or a `booking-…` that ends with its id),
    or one step 3 kept or tried to put today (a confirmation, which step
    4 has nothing to add to). One message is one event, whatever its kind:
    home refuses a second file for it. Its finish, if any, is step 7's. A message read on an
@@ -639,7 +644,7 @@ summary or any PR, but for a ready reply's address, subject and body
    however old it is. Code decides which (`src/finish.ts`): into a
    folder of step 7's own, `<scratch>/finish/` (empty it first if it
    exists), copy the `outcome` items step 2 fetched, and no file put today
-   (today's failures wait for tomorrow), into `outcome/`, each under its own
+   (today's failures wait for the next run), into `outcome/`, each under its own
    name, and `index.json`, `decisions.json` and `decisions/` as step 2 left
    them. Create `outcome/`, and leave it empty only when step 2 fetched none:
    `finish` stops on a missing folder, so a misnamed one never reads as
@@ -662,7 +667,7 @@ summary or any PR, but for a ready reply's address, subject and body
    message's labels by the Gmail id after `mail-`, never its text. If it is
    still in the inbox and not starred, trash it; if it is in Trash or
    gone, there is nothing to do. Nothing else is read or put, and nothing
-   here is counted: a failure is tried again the next day.
+   here is counted: a failure is tried again the next run.
 
    Taking an outcome back on the phone keeps its message only if the
    pass hadn't trashed it yet: most are trashed the day they are read. The
@@ -859,7 +864,7 @@ summary or any PR, but for a ready reply's address, subject and body
    rejection, say) asks nothing of me, but it was never recorded: leave that
    email too, and say nothing of it anywhere (C1896). When it asks for
    more, or there is any doubt, leave it in the inbox, exactly as it was:
-   the next day looks again. Nothing is put, and nothing here is counted. A changed mind after the
+   the next run looks again. Nothing is put, and nothing here is counted. A changed mind after the
    trash is undone from Gmail's Trash, which keeps a message 30 days; the
    pass never takes anything out of Trash.
 
@@ -1066,7 +1071,10 @@ record, not the pass's.
   was kept for and tells nothing of another job, any doubt, or a deck that
   says it asks for more, leaving it in the inbox, except a board's message
   notice; and step 8 has a deck whose message surely asks for more say so in
-  the suggestion's first point, and never for news of another job.
+  the suggestion's first point, and never for news of another job. While
+  `**Every message: on.**`, this is of a message in no `run-mailseen-` list:
+  one in a list had each of its requests kept on its own (C3084), so code decides its
+  trash (TM1, TM2; `MAIL-EVERY.md`, step 8).
 - _Family:_ what else the message asks (another step for the same job,
   another job's request, a question among the instructions, news of another
   job, an old request quoted, a footer's survey, nothing) × the
@@ -1078,14 +1086,17 @@ record, not the pass's.
   with the email, which Gmail keeps 30 days. One let pass and trashed before
   this rule isn't looked at again. The phone still says the email of any I
   let pass goes to the trash.
-- _Falsified by_ a hunk of this file that has step 9 trash a reply I let pass
+- _Falsified by_ a hunk of this file or of `MAIL-EVERY.md` that has the pass
+  trash a reply I let pass that is in no `run-mailseen-` list
   without reading it, but for a board's notice, or on a doubt; that has it
   read less than the whole of that one message; that drops, rewords or
   moves the line step 8 writes, or the condition it is written on; that
   removes, renames or moves this file; or that narrows what counts as asking
   for more, widens what doesn't, or widens which messages are trashed by
   their labels alone.
-- _Scope:_ `packages/job-desk/MAIL.md`, steps 8 and 9.
+- _Scope:_ `packages/job-desk/MAIL.md`, steps 8 and 9, and what
+  `packages/job-desk/MAIL-EVERY.md` says of them in its steps 7 and 8.
 - _Why not enforced:_ what an email asks is known only to the session reading
-  it, and one email keeps one file, which has no place for a second request;
+  it, and an email in no list keeps one file, which has no place for a second
+  request;
   no lint, type or test sees either.
