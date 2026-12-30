@@ -517,10 +517,11 @@ describe("a desk folder an older command left in the cache (C3132)", () => {
     expect(existsSync(`${desk}-from-cache`)).toBe(false)
   })
 
+  const OTHER_DISK = 'mv() { [ "$2" != --no-copy ] && command mv "$@"; }'
   it.each([
     [
       "copied whole",
-      'cp() { mkdir -p "$3"; echo cut > "$3/main.rs"; return 1; }',
+      `${OTHER_DISK}; cp() { mkdir -p "$3"; echo cut > "$3/main.rs"; return 1; }`,
     ],
     ["put in place", "mv() { return 1; }"],
   ])("opens nothing when it can't be %s, and loses nothing", (_, broken) => {
@@ -531,6 +532,22 @@ describe("a desk folder an older command left in the cache (C3132)", () => {
     expect(readdirSync(join(dataOf(cache), "rr", "desk"))).toEqual([])
     expect(paste(open, cache)).toBe(`vim main.rs in ${desk}\n`)
     expect(main(desk)).toBe("// old\n")
+  })
+
+  it("is moved across disks too, leaving nothing behind", () => {
+    const { cache, before, desk } = left()
+    const { status, stdout } = pasted(`${OTHER_DISK}\n${open}`, cache)
+    expect([status, stdout]).toEqual([0, `vim main.rs in ${desk}\n`])
+    expect(main(desk)).toBe("// old\n")
+    expect(existsSync(before)).toBe(false)
+    expect(readdirSync(join(desk, ".."))).toEqual([NAME])
+  })
+
+  it("takes an open editor's file with it", () => {
+    const { cache, before, desk } = left()
+    const typing = `exec 3>>"${join(before, "main.rs")}"`
+    expect(pasted(`${typing}\n${open}\necho typed >&3`, cache).status).toBe(0)
+    expect(main(desk)).toBe("// old\ntyped\n")
   })
 
   it("never goes where a broken link is", () => {

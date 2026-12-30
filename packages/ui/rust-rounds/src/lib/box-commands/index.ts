@@ -107,8 +107,9 @@ const DESK = "${XDG_DATA_HOME:-$HOME/.local/share}/rr/desk"
 
 /**
  * Sets `rr_d` to the desk folder `folder`, bringing over one that an older
- * command left in the cache (`rr_o`): copied, put in place in one step, and
- * only then removed there, so the work is always whole in one of the two. Its
+ * command left in the cache (`rr_o`): renamed, which an open editor follows,
+ * or across disks copied, put in place in one step and only then removed
+ * there, so the work is always whole in one of the two. Its
  * status is the move's, so nothing opens a fresh program when that fails. It is never put in or over a folder already there: it goes beside, as
  * `-from-cache`, and stays where it is when that is taken too. One that is a
  * link, or holds a Vim's swap file (its unsaved text is found by its place),
@@ -122,7 +123,7 @@ const deskFolder = (folder: string): string =>
     `if [ -L "$rr_o" ] || [ -n "$(find "$rr_o" -maxdepth 1 -name ".*.sw?")" ]; `,
     `then [ -d "$rr_d" ] || rr_d="$rr_o"; `,
     `else rr_t="$rr_d"; { [ ! -e "$rr_t" ] && [ ! -L "$rr_t" ]; } || rr_t="$rr_d-from-cache"; `,
-    `[ -e "$rr_t" ] || [ -L "$rr_t" ] || { mkdir -p "\${rr_t%/*}" && rr_p="$(mktemp -d "\${rr_t%/*}/.moving.XXXXXX")" && { `,
+    `[ -e "$rr_t" ] || [ -L "$rr_t" ] || { mkdir -p "\${rr_t%/*}" && mv -T --no-copy "$rr_o" "$rr_t" 2>/dev/null; } || { rr_p="$(mktemp -d "\${rr_t%/*}/.moving.XXXXXX")" && { `,
     `cp -a "$rr_o" "$rr_p/desk" && mv -T "$rr_p/desk" "$rr_t" && rm -rf "$rr_o"; rr_s=$?; `,
     `rm -rf "$rr_p"; [ "$rr_s" = 0 ]; }; }; fi; fi && `,
   ].join("")
