@@ -15,14 +15,15 @@ export type {
   BriefCardKind,
   ContentCard,
   JobBrief,
-  NextStepKind,
   Step,
   StepAct,
 } from "./brief"
 export {
+  appliedOf,
   BRIEF_CARDS,
   BRIEF_SCHEMA,
   BRIEF_SCHEMA_2,
+  BRIEF_SCHEMA_4,
   BRIEF_PREFIX,
   briefFileName,
   briefFindings,
@@ -32,11 +33,8 @@ export {
   KINDS_OF,
   MAX_POINT_WORDS,
   MAX_POINTS,
-  MAX_REPLY_BODY,
-  MAX_REPLY_SUBJECT,
-  MAX_STEP_MINUTES,
-  NEXT_STEP_KINDS,
   parseJobBrief,
+  requestOf,
   revisionOf,
   standingBriefs,
   stepOf,
@@ -51,9 +49,18 @@ export type {
 export { applicationsOf, unnamedIn } from "./applications"
 export type { Owed, OwedInput } from "./brief-owed"
 export { MAX_OWED_PER_RUN, owed } from "./brief-owed"
-export type { JobStep, StepState } from "./step"
+export type { Appointment, JobBooking } from "./booking"
+export {
+  AppointmentReadSchema,
+  BOOKING_SCHEMA,
+  bookingId,
+  JobBookingSchema,
+  standingBooking,
+} from "./booking"
+export type { JobStep, Settlement, StepState } from "./step"
 export {
   dueDay,
+  bookingBeside,
   JobStepSchema,
   laDay,
   parseJobStep,
@@ -61,6 +68,7 @@ export {
   STEP_SCHEMA,
   stepFileName,
   stepId,
+  settledIn,
   stepState,
 } from "./step"
 export { finishWork, missingFolderProblem } from "./finish"
@@ -99,6 +107,20 @@ export type { FingerprintInput } from "./fingerprint"
 export { fingerprint, role } from "./fingerprint"
 export type { DriveListing, IndexStanding } from "./home-index"
 export { indexStands } from "./home-index"
+export type { Applied, Happens, NextStepKind, Request } from "./request"
+export type { When } from "./when"
+export { ownDay } from "./when"
+export { excerptFindings } from "./from-mail"
+export {
+  AI_RULES,
+  MAX_EXCERPT,
+  MAX_REPLY_BODY,
+  MAX_REPLY_SUBJECT,
+  MAX_STEP_MINUTES,
+  MEETING_MODES,
+  NEXT_STEP_KINDS,
+} from "./request"
+export { messageOf } from "./ask-id"
 export type { MailEvent } from "./mail"
 export {
   MAIL_SCHEMAS,

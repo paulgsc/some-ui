@@ -1,0 +1,19 @@
+{
+  "id": "C3095",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "server:crates/db/voice/src/lib.rs",
+    "server:crates/db/mailbox/src/lib.rs"
+  ],
+  "chose": "A reason the owner speaks when they let an ask pass is a kind of voice note of its own, which no routine reads: its audio and its transcript stay at home, whether the note is kept or set aside.",
+  "options": [
+    "A kind of its own that no routine reads (chosen)",
+    "A Jobs note, as a pick's reason is; rejected: home puts every Jobs note's transcript in the cloud mailbox for the Jobs routine"
+  ],
+  "gray": "The plan calls the reason private, and the note kind that already existed would have sent its words off home without anyone choosing that.",
+  "undo": "Add the kind to the ones mailbox_repo's unfiled_transcripts files, and to those the mailbox's transcript folder takes, if the owner ever wants the routine to read these reasons.",
+  "refs": [
+    "#4552"
+  ]
+}
