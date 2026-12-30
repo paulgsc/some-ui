@@ -14,7 +14,6 @@ import type { ListedPorts } from "./listed-copy"
 import { listedCopy } from "./listed-copy"
 import { askLeetypeSession, askLeetypeSessions } from "./logs-read"
 import { phoneCopy } from "./phone-copy"
-import { whileOpen } from "./visibility"
 
 /** `GET /leetype/sessions`: at most the newest thousand. */
 const LIST = z
@@ -67,7 +66,7 @@ export function leetypeFromHome(): SessionsFromHome {
     held: copy.held,
     watch: (mine): (() => void) => {
       own = mine
-      return whileOpen(copy.refresh)
+      return copy.watch()
     },
   }
 }

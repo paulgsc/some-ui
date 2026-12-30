@@ -41,7 +41,6 @@ import { homeCopy } from "./home-copy"
 import { homeLink, pairing } from "./index"
 import { askRoundPlayed } from "./logs-read"
 import { phoneCopy } from "./phone-copy"
-import { whileOpen } from "./visibility"
 
 /** The answer's one id in the copy, and the room its record takes beside it. */
 const ID = "played"
@@ -76,6 +75,8 @@ export type PlayedCopy = {
   readonly getSnapshot: () => Played
   readonly subscribe: (listener: () => void) => () => void
   readonly refresh: () => Promise<void>
+  /** Reads as a screen shows it and as the app comes back (`./home-copy`). */
+  readonly watch: () => () => void
 }
 
 /** The copy over `ports`: what the app uses, and what a test hands in. */
@@ -139,6 +140,7 @@ export function roundPlayedCopy({
     },
     subscribe: copy.subscribe,
     refresh: copy.refresh,
+    watch: copy.watch,
   }
 }
 
@@ -175,4 +177,4 @@ export const roundsPlayedAtHome = {
 export const refreshRoundsPlayed = copy.refresh
 
 /** Asks home now and as the app comes back to the front, until the returned stop. */
-export const watchRoundsPlayed = (): (() => void) => whileOpen(copy.refresh)
+export const watchRoundsPlayed = (): (() => void) => copy.watch()

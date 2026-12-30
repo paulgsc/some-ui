@@ -4,13 +4,22 @@
 import type { HomeAnswer } from "@some-ui/core-utils"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import type { Pairing } from "@/lib/home-link/model"
 import type { Asked } from "@/lib/home-link/while-busy"
 
-const home: { next: Asked | null } = vi.hoisted(() => ({ next: null }))
+const home: { next: Asked | null; asks: number } = vi.hoisted(() => ({
+  next: null,
+  asks: 0,
+}))
 
 vi.mock("@/lib/home-link/game-schedule", () => ({
-  askGameSchedule: (): Promise<Asked> =>
-    Promise.resolve(home.next ?? { kind: "unreachable" }),
+  askGameSchedule: (): Promise<Asked> => {
+    home.asks += 1
+    return Promise.resolve(home.next ?? { kind: "unreachable" })
+  },
+}))
+vi.mock("@/lib/home-link/index", () => ({
+  pairing: (): Pairing => ({ kind: "paired", id: "p" }),
 }))
 
 const answered = (body: unknown): Asked => {
@@ -43,10 +52,17 @@ const SEASON = {
   ],
 }
 
+/** The app comes back to the front, and what that asks is answered. */
+const comeBack = async (): Promise<void> => {
+  document.dispatchEvent(new Event("visibilitychange"))
+  await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
 beforeEach(() => {
   vi.resetModules()
   localStorage.clear()
   home.next = null
+  home.asks = 0
 })
 
 describe("CLS2: Clock keeps the last season home gave, and keeps it when home doesn't answer", () => {
@@ -58,6 +74,28 @@ describe("CLS2: Clock keeps the last season home gave, and keeps it when home do
     vi.resetModules()
     const reopened = await import("@/lib/clock/season-home")
     expect(reopened.seasonGames().map((g) => g.id)).toEqual(["401"])
+  })
+
+  it("asks nothing as the app comes back moments after home gave it (#4572)", async () => {
+    const season = await import("@/lib/clock/season-home")
+    const stop = season.watchSeason()
+    await comeBack()
+    // Home gave nothing yet, so each return asks.
+    await comeBack()
+    expect(home.asks).toBe(3)
+    home.next = answered(SEASON)
+    await comeBack()
+    await comeBack()
+    await comeBack()
+    expect(home.asks).toBe(4)
+    stop()
+    // A screen opening asks all the same, and again where one opens meanwhile.
+    season.watchSeason()()
+    expect(home.asks).toBe(5)
+    const last = season.watchSeason()
+    await comeBack()
+    expect(home.asks).toBe(6)
+    last()
   })
 
   it.each<[string, Asked]>([
