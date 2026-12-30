@@ -13,12 +13,14 @@ import {
   servesRefresher,
   watchServes,
 } from "@/lib/home-link/serves"
+import type { ServesState } from "@/lib/home-link/serves-model"
 import {
   INITIAL_SERVES,
   MISSING_GAP,
   servesOf,
   step,
 } from "@/lib/home-link/serves-model"
+import { FRESH_MS } from "@/lib/pull-refresh/policy"
 
 vi.mock("@/lib/device-backend/native-http", () => ({
   homeRequest: (): never => {
@@ -92,16 +94,40 @@ describe("the model", () => {
       why: "missing",
       at: MISSING_GAP - 1,
     } as const
-    expect(step(done, tooSoon)).toBe(done)
+    expect(step(done, tooSoon).asking).toBe(false)
     expect(
       step(done, { type: "ask", why: "missing", at: MISSING_GAP }).asking
     ).toBe(true)
-    // The foreground asks whenever it comes, a minute or not.
-    expect(step(done, { type: "ask", why: "front", at: 1 }).asking).toBe(true)
+  })
+
+  it("asks on a return, but not moments after home said it serves this build (#4572)", () => {
+    const front = (state: ServesState, at: number): boolean =>
+      step(state, { type: "ask", why: "front", at }).asking
+    const asked = step(INITIAL_SERVES, { type: "ask", why: "start", at: 0 })
+    const fits = step(asked, { type: "answered", serves: "fits" })
+    expect(front(fits, FRESH_MS - 1)).toBe(false)
+    expect(front(fits, FRESH_MS)).toBe(true)
+    // A pull asks whenever it comes, and so does a clock set back.
+    expect(step(fits, { type: "ask", why: "pull", at: 1 }).asking).toBe(true)
+    expect(front(fits, -1)).toBe(true)
+    for (const serves of ["updating", "not-yet", "too-old", null] as const)
+      expect(front(step(asked, { type: "answered", serves }), 1)).toBe(true)
+    // A route home lacks says it isn't what it was, though too soon to ask.
+    const missing = { type: "ask", why: "missing", at: 1 } as const
+    expect(step(fits, missing).asking).toBe(false)
+    expect(front(step(fits, missing), 2)).toBe(true)
+    // One that went unanswered after it leaves nothing to go by.
+    const again = step(fits, { type: "ask", why: "pull", at: 1 })
+    expect(front(step(again, { type: "unanswered" }), 2)).toBe(true)
   })
 
   it("keeps what home said through no answer, and forgets it unpaired", () => {
-    const known = { serves: "updating", asking: true, askedAt: 0 } as const
+    const known = {
+      serves: "updating",
+      asking: true,
+      askedAt: 0,
+      fitsAt: null,
+    } as const
     expect(step(known, { type: "unanswered" })).toMatchObject({
       serves: "updating",
       asking: false,

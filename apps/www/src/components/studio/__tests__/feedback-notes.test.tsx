@@ -6,7 +6,7 @@
  * none only once home was heard.
  */
 import { act, cleanup, render, screen } from "@testing-library/react"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import {
   createHeldPlayer,
@@ -16,6 +16,7 @@ import {
 import { FEEDS } from "@/lib/feeds"
 import type { Pairing } from "@/lib/home-link"
 import type { Asked } from "@/lib/home-link/while-busy"
+import { FRESH_MS } from "@/lib/pull-refresh/policy"
 
 const link = vi.hoisted(
   (): {
@@ -66,6 +67,13 @@ const answers =
       },
     })
 
+// Each opens a screen a while after the last, so it reads home.
+let now = Date.now()
+const later = (): void => {
+  now += FRESH_MS
+  vi.spyOn(Date, "now").mockReturnValue(now)
+}
+beforeEach(later)
 afterEach(cleanup)
 
 it("says it is looking, then why it can't, and none only once home says so", async () => {
@@ -97,12 +105,14 @@ it("says it is looking, then why it can't, and none only once home says so", asy
   expect(await screen.findByText(NONE)).toBeTruthy()
 })
 
-it("says after an unpair why the other phone's notes are gone, not only that there are none", () => {
+it("says after an unpair why the other phone's notes are gone, not only that there are none", async () => {
   const was = link.now
   link.now = { kind: "unpaired" }
   render(<FeedbackNotes none={NONE} />)
   expect(screen.getByText(NONE)).toBeTruthy()
   expect(screen.getByText(FEEDBACK_WORDS.noneHere.unpaired)).toBeTruthy()
+  // Its read ends as unpaired, before the pairing is back.
+  await new Promise((resolve) => setTimeout(resolve, 0))
   link.now = was
 })
 
@@ -159,6 +169,7 @@ it("says home keeps more than this phone can show, never none", async () => {
   expect(screen.queryByText(NONE)).toBeNull()
   cleanup()
   // Away from home next: why, and still what it can't show.
+  later()
   link.ask = (): Promise<Asked> => Promise.resolve({ kind: "unreachable" })
   render(<FeedbackNotes none={NONE} />)
   expect(await screen.findByText(FEEDBACK_WORDS.home.away)).toBeTruthy()

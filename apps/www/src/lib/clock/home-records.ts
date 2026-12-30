@@ -6,7 +6,7 @@
  * read on the other, so what Clock shows is home's record and not one
  * phone's. Asked of home each time a Clock screen opens, the day turns, the
  * time zone changes or the app comes back to the front, and while one is open
- * as home tells of another phone's write (`refreshHomeRecords`), one read at a time, and kept on the phone, so a
+ * as home tells of another phone's write (`homeRecordsCopy`), one read at a time, and kept on the phone, so a
  * screen opened away from home shows what home last gave.
  *
  * The copy holds only what this phone lacks: never its own records, nor a
@@ -35,7 +35,9 @@
  *   arrival; two sayings of one minute and order, one on each phone) × the pairing (one home; still being read as the app starts;
  *   unpaired; paired again, with another home, a reset one, or after the
  *   account was deleted).
- * - Tolerance: a Clock record about a day more than a week before the
+ * - Tolerance: moments after a whole read, a Clock screen shown again reads
+ *   as that one stops answering, up to 30 s late with home answering (`home-link/freshness`, #4572).
+ *   A Clock record about a day more than a week before the
  *   reader's last read, sent home only after that read, reaches it on a
  *   phone that reads from the start again (a reset one), not on this one;
  *   one about a day more than `AHEAD` days off reaches it as the day nears.
@@ -188,5 +190,8 @@ export function homeRecords(): ReadonlyArray<ClockRecord> {
 
 export const subscribeHomeRecords = home.subscribe
 
-/** Asks home for what it holds since the last read and keeps what this phone lacks (TP1). */
-export const refreshHomeRecords = home.refresh
+/** How a screen asks home for what it holds since the last read, keeping what this phone lacks (TP1). */
+export const homeRecordsCopy: Pick<
+  typeof home,
+  "refresh" | "watch" | "freshFor"
+> = home

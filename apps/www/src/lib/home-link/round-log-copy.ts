@@ -28,7 +28,6 @@ import { askRoundSitting, askRoundSittings } from "./logs-read"
 import { phoneCopy } from "./phone-copy"
 import type { OfferPorts } from "./sittings-offer"
 import { offerLost } from "./sittings-offer"
-import { whileOpen } from "./visibility"
 
 /** `GET /rust-round-log/sessions`: every sitting, by its last revision. */
 const LIST = z
@@ -101,4 +100,4 @@ export const adoptSittings = (sessions: ReadonlyArray<Session>): void =>
   copy.adopt(sessions.map((session) => ({ schema: LOG_SCHEMA, ...session })))
 
 /** Asks home now and as the app comes back to the front, until the returned stop. */
-export const watchRoundLog = (): (() => void) => whileOpen(copy.refresh)
+export const watchRoundLog = (): (() => void) => copy.watch()

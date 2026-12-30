@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { LeftSession } from "@/lib/device-backend/sessions-left"
 import type { Pairing } from "@/lib/home-link"
+import { FRESH_MS } from "@/lib/pull-refresh/policy"
 import type { SessionAtHome } from "@/lib/study-sessions/device-hooks"
 import type { SessionRecord } from "@/lib/tenant"
 
@@ -130,7 +131,16 @@ beforeEach(() => {
   link.left = []
   link.isReadingOwn = false
 })
+/** The app comes back to the front a while after it last read home. */
+const comeBack = (): void => {
+  const now = Date.now() + FRESH_MS
+  vi.spyOn(Date, "now").mockReturnValue(now)
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"))
+  })
+}
 afterEach(() => {
+  vi.restoreAllMocks()
   cleanup()
   vi.unstubAllEnvs()
 })
@@ -145,9 +155,7 @@ it("asks home as a session's own page opens, and lets one deleted there go from 
   })
   await waitFor(() => expect(nameOf(result.current)).toBe("other"))
   link.sessions = []
-  act(() => {
-    document.dispatchEvent(new Event("visibilitychange"))
-  })
+  comeBack()
   await waitFor(() => expect(result.current).toBeNull())
 })
 
@@ -438,9 +446,7 @@ describe("one the list has no room for (C2940)", () => {
         name: "x".repeat(COPIES.studySessions.bytes / 2.5),
       })),
     ]
-    act(() => {
-      document.dispatchEvent(new Event("visibilitychange"))
-    })
+    comeBack()
     const { homeSessionsCopy } = await import("@/lib/study-sessions/home")
     await waitFor(() => expect(homeSessionsCopy().past).toBe(true))
     expect(homeSessionsCopy().held.some((r) => r.id === mine.id)).toBe(false)
@@ -640,9 +646,7 @@ describe("an older session, kept as a line (C2940)", () => {
     const page = await opened("home-s1")
     await waitFor(() => expect(nameOf(page.current)).toBe("s1"))
     link.sessions = [...all, finished("new", "2026-12-23T11:00:00.000Z")]
-    act(() => {
-      document.dispatchEvent(new Event("visibilitychange"))
-    })
+    comeBack()
     const { homeSessionsCopy } = await import("@/lib/study-sessions/home")
     await waitFor(() =>
       expect(
