@@ -176,6 +176,26 @@ describe("the tracker's spans, sent home", () => {
     expect(spansOpenAtHome()).toMatchObject({ id: "a" })
   })
 
+  it("reads the week of another device's span it closed, though the run that closed it stopped first (KAA1)", async () => {
+    const storage = inMemoryStorage()
+    const home = memoryHome()
+    const { kind: _, ...theirs } = start("b", "2026-11-19T09:00:00.000Z")
+    await home.send("POST", "/rust-work-spans/start", JSON.stringify(theirs))
+    workSpans(storage).keep(() => [close("b", "2026-11-19T10:00:00.000Z", 60)])
+    const stopped: HomeCall = (method, path, body) =>
+      method === "GET"
+        ? Promise.reject(new Error("stopped"))
+        : home.send(method, path, body)
+    // This phone is in the week after.
+    await expect(
+      sendRustSpans(stopped, storage, PAIRING, "2026-w48")
+    ).rejects.toThrow("stopped")
+    home.calls.length = 0
+    await sendRustSpans(home.send, storage, PAIRING, "2026-w48")
+    expect(home.calls).toContain(`GET /rust-work-spans?week=${WEEK}`)
+    expect(readSent(storage, PAIRING).rustSpans).toEqual({ "b/close": "held" })
+  })
+
   it("keeps a start before the latest close on the phone, refused for good with its close", async () => {
     const storage = inMemoryStorage()
     const home = memoryHome()
