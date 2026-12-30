@@ -1,0 +1,23 @@
+{
+  "id": "C3092",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/step.ts",
+    "some-ui:packages/job-desk/src/step-work.ts",
+    "some-ui:packages/job-desk/src/brief.ts"
+  ],
+  "moves": "C2045",
+  "chose": "A request that names no day never lapses: it waits until I answer it, it is booked, or its application ends. C2045 let one lapse 14 days after its brief, and still does for briefs written before the exact request. One that names both a day to answer by and a day it is set for lapses only once both have gone.",
+  "options": [
+    "It never lapses without a day of theirs (chosen)",
+    "Fourteen days after its brief, as C2045 has it",
+    "The day to answer by alone, which would call an interview still ahead over"
+  ],
+  "gray": "How long a request with no deadline stays in front of the owner is a preference, and the plan says only that a deadline comes from one they gave.",
+  "undo": "Give `dueDay` its fourteen days back for a /4 brief.",
+  "refs": [
+    "#4548",
+    "#4555"
+  ]
+}

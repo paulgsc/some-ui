@@ -1,14 +1,12 @@
-import { assertNever } from "@some-ui/core-utils"
-
 import type { OwedInput } from "./brief-owed"
-import { noticeBoardOf } from "./outcome"
 import { withdrawnIn } from "./step-work"
+import { trashable } from "./trash"
 
 /**
  * Step 7 of the mail pass (MAIL.md), decided by code so the model only asks
- * Gmail: the `mail-<message id>` of every kept file whose message the pass
- * trashes once it is kept, so a trash that failed, or one written after the
- * file was kept, is finished on a later run.
+ * Gmail: the `mail-<message id>` of every message the pass trashes once what
+ * it says is kept, so a trash that failed, or one written after the file was
+ * kept, is finished on a later run.
  *
  * - an outcome `rejected` or `viewed`;
  * - an outcome `reply` whose note is a board's message notice's line
@@ -16,37 +14,13 @@ import { withdrawnIn } from "./step-work"
  * - an application a confirmation recorded (C2231), which can't be taken
  *   back on the phone.
  *
- * An outcome I took back (`withdrawals`), at any age, is left. A reply that waits and a step's settlement are never here.
+ * An outcome I took back (`withdrawals`), at any age, is left, and so is a
+ * message anything else kept of it holds (`./trash`, TM1): a reply that waits,
+ * another ask, a booking. One whose ask I let pass is step 9's.
  */
-export function finishWork(
+export const finishWork = (
   input: Pick<OwedInput, "mail" | "recorded">
-): ReadonlyArray<string> {
-  const withdrawn = withdrawnIn(input)
-  return input.mail
-    .flatMap((e) => {
-      switch (e.schema) {
-        case "some-ui.job-application/1": {
-          return [e.id]
-        }
-        case "some-ui.job-outcome/1": {
-          const trashed =
-            e.outcome === "rejected" ||
-            e.outcome === "viewed" ||
-            (e.outcome === "reply" && noticeBoardOf(e.note) !== undefined)
-          return trashed && !withdrawn.has(e.id) ? [e.id] : []
-        }
-        case "some-ui.job-waiting/1":
-        case "some-ui.job-step/1":
-        case "some-ui.job-booking/1": {
-          return []
-        }
-        default: {
-          return assertNever(e)
-        }
-      }
-    })
-    .sort()
-}
+): ReadonlyArray<string> => trashable(input, withdrawnIn(input))["asks-nothing"]
 
 /**
  * What `finish` stops with when its `outcome/` isn't there (`requiredIn`,

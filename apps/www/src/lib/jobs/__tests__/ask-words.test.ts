@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest"
 import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
 import {
   appliedFacts,
+  appointmentLines,
   ASK_WORDS,
   factsOf,
   whenSaid,
@@ -52,6 +53,23 @@ describe("whenSaid", () => {
     expect(at("09:00", "Asia/Seoul")).toBe(
       "Wed, Dec 30, 9:00 AM Seoul time (Dec 29 for you)"
     )
+  })
+})
+
+describe("appointmentLines", () => {
+  it("says when, how and where, each only as it was given", () => {
+    const at = { day: "2026-12-30", time: null, until: null, zone: null }
+    expect(
+      appointmentLines({
+        at,
+        mode: "in-person",
+        join: null,
+        place: "12 Main St, Floor 3",
+      })
+    ).toEqual(["Wed, Dec 30", "In person", "12 Main St, Floor 3"])
+    expect(
+      appointmentLines({ at: null, mode: null, join: null, place: null })
+    ).toEqual([])
   })
 })
 
@@ -164,18 +182,21 @@ it("says a look-up came after I applied only when it did", () => {
 })
 
 it("names no machinery", () => {
-  const { lookedUp, writeTo, onBoard, ...fixed } = ASK_WORDS
+  const { tab, title } = ASK_WORDS
   const said = [
-    lookedUp("2026-12-29", "2026-12-01"),
-    writeTo("a@b.example"),
-    onBoard("indeed"),
+    ASK_WORDS.lookedUp("2026-12-29", "2026-12-01"),
+    ASK_WORDS.writeTo("a@b.example"),
+    ASK_WORDS.onBoard("indeed"),
+    ASK_WORDS.opened("2026-12-29"),
+    ...Object.values(tab),
+    ...Object.values(title),
+    ...Object.values(ASK_WORDS).flatMap((w) =>
+      typeof w === "string" ? [w] : []
+    ),
     ...requests.flatMap(([, r]) => {
       const { facts, unsaid } = factsOf(r)
       return [...facts.map((f) => f.name), unsaid ?? ""]
     }),
-    ...Object.values(fixed).flatMap((w) =>
-      typeof w === "string" ? [w] : Object.values(w)
-    ),
   ]
   expect(said.filter((text) => MACHINERY.test(text))).toEqual([])
 })

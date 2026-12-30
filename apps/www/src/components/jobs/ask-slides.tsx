@@ -9,7 +9,7 @@
  */
 import type { JSX, ReactNode } from "react"
 import { useId } from "react"
-import { cn, mailtoAddress, mailtoOf } from "@some-ui/core-utils"
+import { assertNever, cn, mailtoAddress, mailtoOf } from "@some-ui/core-utils"
 import type { JobBrief } from "@some-ui/job-desk"
 import { contentCards, pacificDay, requestOf, stepOf } from "@some-ui/job-desk"
 import { CardLink } from "@some-ui/shared"
@@ -20,12 +20,14 @@ import { hasAudience } from "@/lib/build-profile"
 import type { Fact, Slide } from "@/lib/jobs/ask-words"
 import {
   appliedFacts,
+  appointmentLines,
   ASK_WORDS as W,
   factsOf,
   SLIDES,
+  whenSaid,
 } from "@/lib/jobs/ask-words"
 import { BRIEF_WORDS } from "@/lib/jobs/brief-words"
-import type { BriefView } from "@/lib/jobs/briefs"
+import type { Beside, BriefView } from "@/lib/jobs/briefs"
 import { CONCERN_WORDS } from "@/lib/jobs/concern-words"
 import type { Ask } from "@/lib/jobs/concerns"
 import { askSays } from "@/lib/jobs/words"
@@ -131,15 +133,22 @@ const OUT =
 const Out = ({
   href,
   mail = false,
+  onOpen,
+  describedBy,
   children,
 }: {
   href: string
   mail?: boolean
+  describedBy?: string
+  /** Told as it is opened, where that is worth keeping. */
+  onOpen?: () => void
   children: ReactNode
 }): JSX.Element => (
   <a
     href={href}
     className={OUT}
+    onClick={onOpen}
+    aria-describedby={describedBy}
     {...(mail ? {} : { target: "_blank", rel: "noopener noreferrer" })}
   >
     {children}
@@ -150,6 +159,62 @@ const Out = ({
     )}
   </a>
 )
+
+function besideSays(beside: Beside): string {
+  switch (beside.says) {
+    case "called-off": {
+      return BRIEF_WORDS.besideOff
+    }
+    case "done": {
+      return BRIEF_WORDS.besideDone
+    }
+    case "moved": {
+      return BRIEF_WORDS.besideMoved(whenSaid(beside.to))
+    }
+    default: {
+      return assertNever(beside)
+    }
+  }
+}
+
+/**
+ * What my mail says of an appointment: what it has otherwise than my answer,
+ * then how we meet, where, and the way to join it.
+ */
+export const MailSays = ({
+  beside,
+  appointment,
+  describedBy,
+}: Pick<BriefView, "beside" | "appointment"> & {
+  /** The id of whose it is, so two links to join are told apart. */
+  describedBy?: string
+}): JSX.Element | null => {
+  // The time it has otherwise is said already.
+  const lines =
+    appointment === null
+      ? []
+      : appointmentLines(
+          beside?.says === "moved" ? { ...appointment, at: null } : appointment
+        )
+  if (beside === null && appointment === null) return null
+  return (
+    <div className="flex flex-col [overflow-wrap:anywhere]">
+      {beside !== null && (
+        <p className="text-sm font-medium">{besideSays(beside)}</p>
+      )}
+      {lines.map((line) => (
+        <p key={line} className="text-sm">
+          {line}
+        </p>
+      ))}
+      {appointment !== null && appointment.join !== null && (
+        <Out href={appointment.join} describedBy={describedBy}>
+          {BRIEF_WORDS.joinCall}
+        </Out>
+      )}
+    </div>
+  )
+}
 
 /** What they ask, as their email says it. */
 export const AskSlide = ({
@@ -195,6 +260,7 @@ export const AskSlide = ({
         <BoardNotice board={board} />
       </div>
       {said !== null && <p className="text-sm font-medium">{said}</p>}
+      <MailSays beside={view.beside} appointment={view.appointment} />
       {request === null ? (
         <>
           {older.length > 0 && (
@@ -372,7 +438,21 @@ export const CompanySlide = ({
 }
 
 /** The way to do it: their page, my reply, or whatever leads to them. */
-const DoIt = ({ view: { brief, board } }: { view: BriefView }): JSX.Element => {
+const DoIt = ({
+  view: { brief, board },
+  openedOn,
+  onOpen,
+}: {
+  view: BriefView
+  openedOn: string | null
+  onOpen: () => void
+}): JSX.Element => {
+  // Said in place of what opening does, so the answer below holds its place.
+  const next = (says: string): JSX.Element => (
+    <p className="text-muted-foreground text-sm">
+      {openedOn === null ? says : W.opened(openedOn)}
+    </p>
+  )
   const act = brief === null ? null : stepOf(brief).act
   if (act !== null) {
     return (
@@ -380,12 +460,11 @@ const DoIt = ({ view: { brief, board } }: { view: BriefView }): JSX.Element => {
         <Out
           href={act.via === "link" ? act.url : mailtoOf(act)}
           mail={act.via === "reply"}
+          onOpen={onOpen}
         >
           {BRIEF_WORDS.doIt[act.via]}
         </Out>
-        <p className="text-muted-foreground text-sm">
-          {BRIEF_WORDS.through[act.via]}
-        </p>
+        {next(BRIEF_WORDS.through[act.via])}
       </div>
     )
   }
@@ -395,18 +474,22 @@ const DoIt = ({ view: { brief, board } }: { view: BriefView }): JSX.Element => {
   return (
     <div className="flex flex-col">
       {to !== undefined && (
-        <Out href={mailtoAddress(to)} mail>
+        <Out href={mailtoAddress(to)} mail onOpen={onOpen}>
           {W.writeTo(to)}
         </Out>
       )}
-      {message !== null && <Out href={message}>{W.openEmail}</Out>}
-      <p className="text-muted-foreground text-sm">
-        {message !== null
+      {message !== null && (
+        <Out href={message} onOpen={onOpen}>
+          {W.openEmail}
+        </Out>
+      )}
+      {next(
+        message !== null
           ? W.inEmail
           : board === null
             ? W.thenSay
-            : W.onBoard(board)}
-      </p>
+            : W.onBoard(board)
+      )}
     </div>
   )
 }
@@ -414,9 +497,14 @@ const DoIt = ({ view: { brief, board } }: { view: BriefView }): JSX.Element => {
 /** What the deck suggests, the way to do it, and my answer last, which moves nothing above it. */
 export const ActionSlide = ({
   view,
+  openedOn,
+  onOpen,
   children,
 }: {
   view: BriefView
+  /** The day I last opened what it is done with, if I did. */
+  openedOn: string | null
+  onOpen: () => void
   /** Where I say what I did. */
   children: ReactNode
 }): JSX.Element => {
@@ -443,7 +531,7 @@ export const ActionSlide = ({
           <Sources points={suggestion.points} sources={brief.sources} />
         </section>
       )}
-      <DoIt view={view} />
+      <DoIt view={view} openedOn={openedOn} onOpen={onOpen} />
       {children}
     </SlideCard>
   )

@@ -31,6 +31,7 @@ import { encodeText } from "./string-utils"
  *       │──(signal, any day)──▶ scheduled(on?)
  *       │──(signal, past its day)──▶ done | lapsed
  *     scheduled(owner) ──(signal, any day)──▶ scheduled(owner), its booking seen
+ *     scheduled ──(signal, past its day)──▶ done, or mine with that seen beside it
  *
  * Pure, with no dependency, so any domain's package can hold it.
  */
@@ -154,9 +155,10 @@ export function dayAhead<Reason>(
  * passed (#3843):
  *
  * - owed past its day: whatever the signal shows (scheduled, done, lapsed);
- * - owed before its day, or scheduled by me: only scheduled, a booking's
- *   confirmation. It never rules a task done or lapsed early, and never
- *   moves one I answered: mine stands (`taskState`);
+ * - owed before its day, or scheduled: scheduled, a booking's confirmation;
+ *   a scheduled one past its day also done, never lapsed, since it was
+ *   booked. It never rules a task done or lapsed early, and never moves one
+ *   I answered: mine stands (`taskState`);
  * - settled by the signal already, or done, declined, lapsed or cancelled:
  *   nothing.
  */
@@ -171,7 +173,7 @@ export function signalMay(
       return pastDue ? ["scheduled", "done", "lapsed"] : ["scheduled"]
     }
     case "scheduled": {
-      return ["scheduled"]
+      return pastDue ? ["scheduled", "done"] : ["scheduled"]
     }
     case "done":
     case "declined":

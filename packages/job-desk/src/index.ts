@@ -19,6 +19,7 @@ export type {
   StepAct,
 } from "./brief"
 export {
+  againstMessage,
   appliedOf,
   BRIEF_CARDS,
   BRIEF_SCHEMA,
@@ -34,6 +35,7 @@ export {
   MAX_POINT_WORDS,
   MAX_POINTS,
   parseJobBrief,
+  replacedIn,
   requestOf,
   revisionOf,
   standingBriefs,
@@ -110,7 +112,6 @@ export { indexStands } from "./home-index"
 export type { Applied, Happens, NextStepKind, Request } from "./request"
 export type { When } from "./when"
 export { ownDay } from "./when"
-export { excerptFindings } from "./from-mail"
 export {
   AI_RULES,
   MAX_EXCERPT,

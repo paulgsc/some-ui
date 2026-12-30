@@ -208,6 +208,7 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
       answer: z.literal("no-go"),
       reason: z.enum(NEXT_STEP_REASONS),
     }),
+    z.object({ ...Answered, answer: z.literal("later") }),
   ]),
   z.object({
     ...Stamp,

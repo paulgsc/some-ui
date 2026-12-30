@@ -37,20 +37,25 @@ import { ASK_WORDS, SLIDES } from "@/lib/jobs/ask-words"
 import { BRIEF_WORDS as W } from "@/lib/jobs/brief-words"
 import type { BriefView } from "@/lib/jobs/briefs"
 import { briefView } from "@/lib/jobs/briefs"
-import type { Ask, NextStep } from "@/lib/jobs/concerns"
-import { asksOf, concernOf } from "@/lib/jobs/concerns"
+import type { Ask } from "@/lib/jobs/concerns"
+import { asksOf } from "@/lib/jobs/concerns"
+import { openAskIds, savedForLater, stepsTaken } from "@/lib/jobs/course"
+import type { AskDraft } from "@/lib/jobs/drafts"
+import { askOwner, draftOf } from "@/lib/jobs/drafts"
 import type { Answer } from "@/lib/jobs/model"
 import { inboxWaitsWhy } from "@/lib/jobs/words"
+import { Chips } from "@/components/chips"
 
 import {
   ActionSlide,
   AppliedSlide,
   AskSlide,
+  MailSays,
   CompanySlide,
   SlideTabs,
 } from "./ask-slides"
-import { Trail } from "./concerns"
-import { useJobs } from "./parts"
+import { levelsOf, Trail } from "./concerns"
+import { Problem, useJobs } from "./parts"
 
 /**
  * An ask as it stood when I opened it: its next step among Today's, what else
@@ -59,25 +64,36 @@ import { useJobs } from "./parts"
  * the step stands, my answer first, is read as it is now.
  */
 function useOpenedAt(initialOutcomeId: string): {
-  readonly step: NextStep | undefined
+  /** Where Today had it; none for one that no longer waits. */
+  readonly own: Ask | undefined
   readonly others: ReadonlyArray<Ask>
   readonly view: BriefView
 } {
-  const { state } = useJobs()
+  const { state, drafts } = useJobs()
   const [opened] = useState(() => {
     const view = briefView(state, initialOutcomeId)
-    const asks = asksOf(state)
+    const asks = asksOf(state, drafts)
     return {
-      step: asks.find((a) => a.id === initialOutcomeId)?.step,
+      own: asks.find((a) => a.id === initialOutcomeId),
       others: asks.filter(
         (a) =>
-          view.job !== null && a.job === view.job && a.id !== initialOutcomeId
+          view.job !== null &&
+          a.job === view.job &&
+          a.id !== initialOutcomeId &&
+          // One I booked asks nothing more of me.
+          a.at !== "awaiting"
       ),
       view,
     }
   })
-  const { step, answer } = briefView(state, initialOutcomeId)
-  return { ...opened, view: { ...opened.view, step, answer } }
+  const { step, answer, beside, appointment } = briefView(
+    state,
+    initialOutcomeId
+  )
+  return {
+    ...opened,
+    view: { ...opened.view, step, answer, beside, appointment },
+  }
 }
 
 /** Back to the wing: the phone's alone, as the deck is (`apk`). */
@@ -127,43 +143,88 @@ function saidOf(
   }
 }
 
-type Kept = "kept" | "not-kept" | null
+type Kept = keyof typeof KEPT | null
 
-/** What the last card's answer is being said with: kept above the deck, so a page turn loses nothing. */
-type Saying = {
-  readonly open: "scheduled" | "no-go" | null
-  /** The day being set, `""` while none is. */
-  readonly day: string
-  readonly note: string
+/** What is said over the screen once I answer, or put it aside. */
+const KEPT = {
+  kept: W.kept,
+  later: W.keptForLater,
+  partly: W.keptPartly,
+  ended: W.waitsNoMore,
+  "not-kept": W.notKept,
+} as const
+
+const BLANK: AskDraft = {
+  form: "ask",
+  open: null,
+  day: "",
+  note: "",
+  wholeJob: false,
+  openedOn: null,
 }
+
+/** Keeps `draft` of the ask as I leave it, or lets go of one that says nothing. */
+const keepDraft = (outcomeId: string, draft: AskDraft): void =>
+  phoneJobs().draft(
+    askOwner(outcomeId),
+    draft.open === null &&
+      draft.day === "" &&
+      draft.note === "" &&
+      draft.openedOn === null
+      ? null
+      : draft
+  )
 
 /** The last card's answer: one tap records it, with my words if I wrote some. */
 const Decide = ({
   outcomeId,
   said,
-  saying,
-  onSaying,
+  trashed,
+  others,
+  draft,
   onKept,
 }: {
   outcomeId: string
   said: string | null
-  saying: Saying
-  onSaying: (saying: Saying) => void
+  /** Whether I let it pass, so its email may be in the trash already. */
+  trashed: boolean
+  /** What else its job asked when I opened it. */
+  others: ReadonlyArray<Ask>
+  draft: AskDraft
   onKept: (kept: Kept) => void
 }): JSX.Element => {
-  const { open, day, note } = saying
-  const toggle = (to: NonNullable<Saying["open"]>): void =>
-    onSaying({ ...saying, open: open === to ? null : to })
+  const { open, day, note, wholeJob } = draft
+  const { log } = useJobs().state
+  const saying = (change: Partial<AskDraft>): void =>
+    keepDraft(outcomeId, { ...draft, ...change })
+  const toggle = (to: NonNullable<AskDraft["open"]>): void =>
+    saying({ open: open === to ? null : to })
+  // Only those I saw here and that wait still: never one answered, taken back
+  // or ended since, nor one that came since.
+  const [taken, stillOpen] = [stepsTaken(log), openAskIds(log)]
+  const alsoOpen = others.filter((o) => stillOpen.has(o.id) && !taken.has(o.id))
   const answer = (a: Answer): void => {
-    const kept = phoneJobs().answerOutcome(outcomeId, a, note)
-    onKept(kept ? "kept" : "not-kept")
-    if (kept) onSaying({ open: null, day: "", note: "" })
+    const jobs = phoneJobs()
+    const { drafts } = jobs.getSnapshot()
+    if (!jobs.answerOutcome(outcomeId, a, note)) {
+      onKept("not-kept")
+      return
+    }
+    // Each with what I wrote on it, if I did.
+    const rest = a.answer === "no-go" && wholeJob ? alsoOpen : []
+    const closed = rest.filter(({ id }) =>
+      jobs.answerOutcome(id, a, draftOf(drafts, askOwner(id), "ask")?.note)
+    )
+    onKept(closed.length === rest.length ? "kept" : "partly")
   }
   const label = (words: string): string =>
     said === null ? words : `${W.changeMind}: ${words}`
   return (
     <div className="flex flex-col gap-3">
       {said !== null && <p className="text-sm font-medium">{said}</p>}
+      {trashed && (
+        <p className="text-muted-foreground text-xs">{W.noUntrash}</p>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
@@ -199,7 +260,7 @@ const Decide = ({
                 id={`day-${outcomeId}`}
                 type="date"
                 value={day}
-                onChange={(e) => onSaying({ ...saying, day: e.target.value })}
+                onChange={(e) => saying({ day: e.target.value })}
               />
             </div>
             <Button
@@ -223,6 +284,19 @@ const Decide = ({
       )}
       {open === "no-go" && (
         <div className="flex flex-col gap-2">
+          {/* While I look it stays, whatever another phone answers, so no
+              reason moves under my thumb. */}
+          {others.length > 0 && (
+            <Chips
+              label={W.closeWhich}
+              options={[
+                ["one", W.closeOne],
+                ["job", W.closeJob(alsoOpen.length + (said === null ? 1 : 0))],
+              ]}
+              pressed={(which) => (which === "job") === wholeJob}
+              onToggle={(which) => saying({ wholeJob: which === "job" })}
+            />
+          )}
           <p className="text-sm font-medium">{W.whyAsk}</p>
           <div role="group" className="flex flex-wrap gap-2">
             {NEXT_STEP_REASONS.map((reason) => (
@@ -248,7 +322,7 @@ const Decide = ({
           value={note}
           maxLength={MAX_ANSWER_NOTE}
           rows={2}
-          onChange={(e) => onSaying({ ...saying, note: e.target.value })}
+          onChange={(e) => saying({ note: e.target.value })}
         />
       </div>
       <p className="text-muted-foreground text-xs">{W.ownWordsStay}</p>
@@ -270,14 +344,22 @@ export const BriefScreen = ({
   onCard: (card: number) => void
 }): JSX.Element => {
   const today = pacificDay(useMinuteClock())
-  const { step, others, view } = useOpenedAt(outcomeId)
+  const { own, others, view } = useOpenedAt(outcomeId)
+  const { state, drafts, problem } = useJobs()
+  // What I began on it, kept on this phone until I say (`./drafts`).
+  const draft = draftOf(drafts, askOwner(outcomeId), "ask") ?? BLANK
+  const isOwed = view.step.state === "owed"
+  const isSaved = isOwed && savedForLater(state.log).has(outcomeId)
   const [kept, setKept] = useState<Kept>(null)
-  // What I'm saying on the last slide, kept while I turn them.
-  const [saying, setSaying] = useState<Saying>({
-    open: null,
-    day: "",
-    note: "",
-  })
+  const putAside = (): void => {
+    // The button stays as it was when I opened it, though its job ended since.
+    if (briefView(state, outcomeId).ask === null) {
+      setKept("ended")
+      return
+    }
+    const isKept = phoneJobs().answerOutcome(outcomeId, { answer: "later" })
+    setKept(isKept ? "later" : "not-kept")
+  }
   const said = saidOf(view.step, view.answer?.answer === "go", view.mailed)
   const names = view.names
   const page = Math.min(Math.max(card, 0), SLIDES.length - 1)
@@ -286,17 +368,40 @@ export const BriefScreen = ({
   // swipe anywhere on it turns the slide; what is taller scrolls as a page.
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 pb-6">
-      {step === undefined || !hasAudience("apk") ? (
+      {own === undefined || !hasAudience("apk") ? (
         <BackLink />
       ) : (
-        <Trail concern={concernOf(step)} step={step} />
+        <div className="flex items-start justify-between gap-2">
+          <Trail under={levelsOf(own)} />
+          {isSaved ? (
+            <span className="text-muted-foreground shrink-0 py-2 text-sm">
+              {W.savedForLater}
+            </span>
+          ) : (
+            isOwed && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="shrink-0"
+                onClick={putAside}
+              >
+                {W.later}
+              </Button>
+            )
+          )}
+        </div>
       )}
-      {kept !== null && (
+      <Problem />
+      {/* What the phone couldn't write, the record says itself. */}
+      {kept !== null && (problem === null || kept !== "not-kept") && (
         <Notice
-          tone={kept === "kept" ? "neutral" : "warning"}
+          tone={
+            kept === "not-kept" || kept === "partly" ? "warning" : "neutral"
+          }
           onDismiss={() => setKept(null)}
         >
-          {kept === "kept" ? W.kept : W.notKept}
+          {KEPT[kept]}
         </Notice>
       )}
       {names === null ? (
@@ -332,13 +437,21 @@ export const BriefScreen = ({
             <CompanySlide brief={view.brief} applied={view.applied} />
           )}
           {slide === "action" && (
-            <ActionSlide view={view}>
+            <ActionSlide
+              view={view}
+              openedOn={isOwed ? draft.openedOn : null}
+              onOpen={() => {
+                if (isOwed) keepDraft(outcomeId, { ...draft, openedOn: today })
+              }}
+            >
+              <MailSays beside={view.beside} appointment={view.appointment} />
               {(view.brief !== null || view.ask !== null) && (
                 <Decide
                   outcomeId={outcomeId}
                   said={said}
-                  saying={saying}
-                  onSaying={setSaying}
+                  trashed={view.mailed && view.step.state === "declined"}
+                  others={others}
+                  draft={draft}
                   onKept={setKept}
                 />
               )}

@@ -9,7 +9,13 @@ import {
   listed,
   timeOfDay,
 } from "@some-ui/core-utils"
-import type { Applied, Board, Request, When } from "@some-ui/job-desk"
+import type {
+  Applied,
+  Appointment,
+  Board,
+  Request,
+  When,
+} from "@some-ui/job-desk"
 import { ownDay } from "@some-ui/job-desk"
 
 import { boardLabels } from "./words"
@@ -67,6 +73,17 @@ const MODE: Readonly<Record<NonNullable<Request["mode"]>, string>> = {
   phone: "Phone call",
   "in-person": "In person",
 }
+
+/** When, how and where an appointment is, a line each, as far as is known. */
+export const appointmentLines = ({
+  at,
+  mode,
+  place,
+}: Appointment): ReadonlyArray<string> => [
+  ...(at === null ? [] : [whenSaid(at)]),
+  ...(mode === null ? [] : [MODE[mode]]),
+  ...(place === null ? [] : [place]),
+]
 
 const AI: Readonly<Record<NonNullable<Request["ai"]>, string>> = {
   allowed: "Allowed",
@@ -229,6 +246,11 @@ export const ASK_WORDS = {
   thenSay: "Answer them, then say here what you did.",
   onBoard: (board: Board): string =>
     `Open it on ${boardLabels[board]}, then say here what you did.`,
+  /** A booked step whose request this phone doesn’t have, so nothing names its job. */
+  unlisted: "A job no longer listed here",
+  /** After I opened it: opened, never done. */
+  opened: (on: string): string =>
+    `You opened it ${formatDay(on)}. Say below what you did.`,
   /** Nothing but the email leads there. */
   inEmail: "If there’s a link, it’s in the email. Then say here what you did.",
 } as const

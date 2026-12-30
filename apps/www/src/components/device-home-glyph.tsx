@@ -38,7 +38,9 @@ import { appEventsLane } from "@/lib/home-link/app-events"
 import { clockLane } from "@/lib/home-link/clock"
 import { jobsLane } from "@/lib/home-link/jobs"
 import { watchJobsReads } from "@/lib/home-link/jobs-reads"
-import type { Lane } from "@/lib/home-link/lanes"
+import type { KeptState } from "@/lib/home-link/kept-model"
+import { readWait } from "@/lib/home-link/lane-wait"
+import type { Lane, LaneId } from "@/lib/home-link/lanes"
 import {
   askLane,
   useHandedLane,
@@ -54,7 +56,7 @@ import { watchRunning } from "@/lib/home-link/running"
 import { watchRustWeeks } from "@/lib/home-link/rust-reads"
 import { rustRoundsLane } from "@/lib/home-link/rust-rounds"
 import { useVoiceHome } from "@/lib/home-link/voice"
-import { SHEET, WORDS } from "@/lib/home-link/words"
+import { canGoNow, SHEET, WAIT, WORDS } from "@/lib/home-link/words"
 import type { KeptPage } from "@/lib/my-data/kept-ways"
 import { HOW_TROUBLE } from "@/lib/sharing-marks"
 import type { WingId } from "@/lib/wings"
@@ -77,9 +79,52 @@ const SheetKeptLink: PageLink<KeptPage> = (props) => (
   </SheetClose>
 )
 
+/**
+ * Since when the oldest has waited, and about how long all of it takes
+ * (HERD10), for a sheet that opened with something waiting: always words, the
+ * last ones until the next are read or, after a run, that it is checking, so
+ * nothing above it moves (HS1).
+ */
+const WaitLine = ({
+  lane,
+  pairing,
+  run,
+  line,
+  goes,
+}: {
+  lane: LaneId
+  pairing: string
+  run: KeptState
+  /** What the sheet says of the lane: the wait is read again as it changes. */
+  line: string
+  goes: boolean
+}): JSX.Element => {
+  const { running, last } = run
+  /** What was read, and after which run: none of it stands once another ends. */
+  const [said, setSaid] = useState<{
+    readonly last: KeptState["last"]
+    readonly text: string
+  }>({ last, text: WAIT.reading })
+  useEffect(
+    () =>
+      running
+        ? undefined
+        : readWait(lane, pairing, goes, (text) => setSaid({ last, text })),
+    [lane, pairing, running, last, line, goes]
+  )
+  const text = said.last === last ? said.text : WAIT.reading
+  return (
+    <p className="text-muted-foreground min-h-10 text-sm">
+      {running ? WAIT.sending : text}
+    </p>
+  )
+}
+
 const LaneMark = ({ lane }: { lane: Lane }): JSX.Element => {
-  const { run, pairing, view, sendNow } = useLaneView(lane)
+  const { run, pairing, view, sendNow, waits } = useLaneView(lane)
   const [open, setOpen] = useState(false)
+  /** Whether anything waited as the sheet opened: its line stays till it closes. */
+  const [openedWaiting, setOpenedWaiting] = useState(false)
   const words = WORDS[lane.id]
   // Warned of only as a send ends so. What stays refused after, or in a send
   // that ends well around it (aph's), is on the mark alone (C2977).
@@ -94,7 +139,10 @@ const LaneMark = ({ lane }: { lane: Lane }): JSX.Element => {
       <button
         type="button"
         aria-label={`${words.markLabel}: ${view.line}`}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setOpenedWaiting(waits)
+          setOpen(true)
+        }}
         className={cn(
           "hover:bg-accent relative flex size-10 shrink-0 items-center justify-center rounded-md",
           toneOf(view.where, view.how)
@@ -154,6 +202,15 @@ const LaneMark = ({ lane }: { lane: Lane }): JSX.Element => {
                 {note}
               </p>
             ))}
+            {pairing.kind === "paired" && openedWaiting ? (
+              <WaitLine
+                lane={lane.id}
+                pairing={pairing.id}
+                run={run}
+                line={view.line}
+                goes={canGoNow(view)}
+              />
+            ) : null}
             {/* Kept while paired, off when there is nothing to send or a
                 send is under way: the sheet grows up from the bottom, so a
                 button that went would move everything above it (HS1). */}

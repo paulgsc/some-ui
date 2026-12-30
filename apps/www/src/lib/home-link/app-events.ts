@@ -36,9 +36,16 @@ export function appEventsRefused(pairing: Pairing): ReadonlyArray<string> {
 export function appEventsCounts(pairing: Pairing): {
   readonly refused: number
   readonly waiting: number
+  /** When each that waits happened. */
+  readonly since: ReadonlyArray<string>
 } {
-  const refused = appEventsRefused(pairing).length
-  return { refused, waiting: appEventsWaiting().length - refused }
+  const refused = new Set(appEventsRefused(pairing))
+  const waits = appEventsWaiting().filter(({ id }) => !refused.has(id))
+  return {
+    refused: refused.size,
+    waiting: waits.length,
+    since: waits.map(({ at }) => at),
+  }
 }
 
 export const appEventsLane: Lane = {

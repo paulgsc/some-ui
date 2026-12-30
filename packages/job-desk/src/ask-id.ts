@@ -14,3 +14,9 @@ const ASK_ID = /^mail-([0-9a-f]+)(?:-a[2-9])?$/
 export function messageOf(id: string): string | null {
   return ASK_ID.exec(id)?.[1] ?? null
 }
+
+/** What is wrong with the id of a file read from mail: every reader finds its message by it. */
+export const askIdFindings = (id: string): ReadonlyArray<string> =>
+  messageOf(id) === null
+    ? ["The id must be mail- and the Gmail message's id, then -a2 to -a9."]
+    : []

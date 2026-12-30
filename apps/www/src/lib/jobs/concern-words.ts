@@ -5,7 +5,7 @@
  */
 import { addDays, assertNever, counted, formatDay } from "@some-ui/core-utils"
 
-import type { Ask, AskDay, Concern, NextStep } from "./concerns"
+import type { Ask, AskDay, Concern, NextStep, Work } from "./concerns"
 
 const CONCERN: Readonly<Record<Concern, string>> = {
   interview: "Interviews",
@@ -29,6 +29,12 @@ const STEP: Readonly<Record<NextStep, string>> = {
   decide: "Answer the offer",
   "which-job": "Find which job it’s about",
   "what-asked": "Find what they’re asking",
+}
+
+const WORK: Readonly<Record<Work, string>> = {
+  started: "In progress",
+  later: "Saved for later",
+  awaiting: "Awaiting confirmation",
 }
 
 /** `day` beside `today`: "today", "tomorrow", or its date. */
@@ -67,9 +73,14 @@ export const CONCERN_WORDS = {
   first: "Answer these before picking new jobs.",
   concern: CONCERN,
   step: STEP,
+  work: WORK,
+  /** Over my own work, under what is new. */
+  yourWork: "Your work",
   today: "Today",
   /** How many are open, beside a level's name. */
   open: (n: number): string => `${requests(n)} open`,
+  /** The same of those I said I booked, with no day yet. */
+  answered: (n: number): string => `${requests(n)} you answered`,
   byStep: "By next step",
   byJob: "Choose a job",
   /** The clock to a screen reader: that some carry a date, or how many need me soon. */
@@ -85,7 +96,7 @@ export const CONCERN_WORDS = {
   empty:
     "Nothing here waits on you, as far as this phone has read your record.",
   /** The same, while something new waits elsewhere, said over the screen. */
-  noneLeft: "Nothing is left here.",
+  noneLeft: "Nothing new is left here.",
   /**
    * That this phone may lack requests, wherever it lists them or has none to
    * list: it hasn't read all home holds. Once it has, while I look, that it did.

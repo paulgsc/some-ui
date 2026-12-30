@@ -1,6 +1,7 @@
 import type { JSX } from "react"
 import { createFileRoute } from "@tanstack/react-router"
 
+import { ComingUp } from "@/components/jobs/brief-links"
 import { InterviewPage } from "@/components/jobs/interview/week"
 
 /**
@@ -8,9 +9,14 @@ import { InterviewPage } from "@/components/jobs/interview/week"
  * (vite-env.d.ts, VITE_DEVICE_BACKEND), as the layout's does.
  */
 const Interview = (): JSX.Element | null =>
-  import.meta.env.VITE_DEVICE_BACKEND === "true" ? <InterviewPage /> : null
+  import.meta.env.VITE_DEVICE_BACKEND === "true" ? (
+    <div className="flex flex-col gap-6">
+      <ComingUp only="appointments" />
+      <InterviewPage />
+    </div>
+  ) : null
 
-/** The interview week's own page (IW8): today's question, Scripts and the rest. */
+/** What is booked, then, apart from it, the interview week's own page (IW8): today's question, Scripts and the rest. */
 export const Route = createFileRoute("/_dashboard/_apk/jobs/interview/")({
   component: Interview,
 })

@@ -137,7 +137,7 @@ export type LaneOrder = {
 
 type Urgent = Pick<Lane, "urgency">
 
-const PRESSING: Readonly<Record<Urgency, number>> = {
+export const PRESSING: Readonly<Record<Urgency, number>> = {
   losable: 3,
   brings: 2,
   awaited: 1,
