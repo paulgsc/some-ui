@@ -862,8 +862,8 @@ it with its own ask, not a lane's run.
   freeing up after another run turned the lane's away, another lane starting or
   home answering it while this one still waits on such a moment
   (`lane-order.ts`: a lane with recordings home doesn't hold goes first, RGF1;
-  one that carries more pressing things starts in the other's place, or as it
-  steps aside, CBU1),
+  one that carries more pressing things starts in the other's place, CBU1; and
+  one waiting starts in place of one home was silent or busy at),
   home's busy ending
   after home turned it away (AD3), or the link's hold away from home ending
   after a run found no answer (AW1, `lib/home-link/away.ts`); from `askLane`,
@@ -915,10 +915,9 @@ it with its own ask, not a lane's run.
   anything but busy once home answered one of its requests `429` (unless it was
   forgotten or stopped); one to `lane-order.ts` that asks a lane other than
   through its `mayAsk` (paired, in front), or other than as another starts
-  (one waiting, `isWaiting`, and, to go first, holding a recording; or one
-  turned away that carries more pressing things, `waitingAhead`), as another
-  steps aside for it, or as home answers another (one that goes first,
-  its turn come and a recording held, `goesNow`); one to `lanes.ts` that calls `watchKept` from anywhere
+  (one waiting, `isWaiting`, that goes in its place,
+  `askBefore`), or as home answers another (one home had missed, its turn come
+  and, where it goes first, a recording held, `answeredAnother`); one to `lanes.ts` that calls `watchKept` from anywhere
   but `watchLane`, `watchLane` from anywhere but `useLaneHome`'s effect, or keeps that effect from returning its cleanup,
   calls `askKept` from anywhere but `askLane` or `nudgeKept` from anywhere but `nudgeLane`, runs a lane other than through
   the link's `drain`, makes `paired` anything but the link holding a pairing,

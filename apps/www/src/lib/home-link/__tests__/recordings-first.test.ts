@@ -197,12 +197,16 @@ type Backlog = {
   readonly runs: () => number
 }
 
-/** A lane with items to send, one `PUT` each, watched as the app shell does. */
+/**
+ * A lane with items to send, one `PUT` each, watched as the app shell does;
+ * one that `reads` asks home for something first, as Quickfire's does.
+ */
 function backlog(
   id: LaneId,
   count: number,
   isRecordings = false,
-  carries?: Lane["carries"]
+  carries?: Lane["carries"],
+  reads = false
 ): Backlog {
   let made_ = 0
   let runs = 0
@@ -219,6 +223,7 @@ function backlog(
     id,
     exchange: async (send): Promise<HomeExchanged> => {
       runs += 1
+      if (reads) await send("GET", `/${id}/look`)
       for (const item of [...waiting]) {
         const answer = await send("PUT", `/${item}`)
         if (answer.status !== 200)
@@ -759,19 +764,37 @@ describe("CBU1: what a screen waits for doesn't wait on a backlog", () => {
           expect(long.run().last?.kind).toBe("synced")
         })
 
-  it("holds back no usage though home is only ever busy at content", async () => {
-    const home = await pairedHome()
-    const usage = backlog("app-events", 20, false, "usage")
-    const content = backlog("voice", 0, false, "content")
-    await until(() => home.sent.length >= 3)
-    // Home answers this one's requests alone as a recording's.
-    home.says = "busy"
-    content.add(1)
-    await until(() => usage.left() === 0)
-    expect(content.left()).toBe(1)
-    home.says = "yes"
-    await until(() => content.left() === 0)
-  })
+  // Home answers "voice" alone so; here it is content's, not recordings.
+  for (const says of ["busy", "silent"] as const)
+    for (const reads of [false, true])
+      for (const watched of ["first", "last"] as const)
+        it(`holds back no lane though home is only ever ${says} at content${reads ? " it was asked for after a read" : ""}, watched ${watched}`, async () => {
+          const home = await pairedHome()
+          home.says = says
+          const content = (): Backlog =>
+            backlog("voice", 1, false, "content", reads)
+          const early = watched === "first" ? content() : null
+          const record = backlog("practice", 40)
+          const usage = backlog("app-events", 40, false, "usage")
+          const failing = early ?? content()
+          const all = [record, usage]
+          await pass(1_200_000)
+          expect(all.map((lane) => lane.left())).toEqual([0, 0])
+          expect(failing.left()).toBe(1)
+          home.says = "yes"
+          await until(() => failing.left() === 0)
+        })
+
+  for (const says of ["busy", "silent"] as const)
+    it(`tries a recording home is only ever ${says} at less and less, while usage goes (RGF1)`, async () => {
+      const home = await pairedHome()
+      home.says = says
+      const usage = backlog("app-events", 60, false, "usage")
+      backlog("voice", 1, true)
+      await until(() => usage.left() === 0)
+      // After 1, 2, 4, 8, 16 and 16 more of the others'.
+      expect(ofLane(home.sent, "voice").length).toBeLessThan(10)
+    })
 
   it("steps aside for nothing as pressing as itself, or less", async () => {
     for (const carries of [undefined, "content", "usage"] as const) {
@@ -787,7 +810,7 @@ describe("CBU1: what a screen waits for doesn't wait on a backlog", () => {
     }
   })
 
-  it("lets each that waits go, the most pressing not always first, before it goes on", async () => {
+  it("lets each that waits go, the most pressing first, before it goes on", async () => {
     const home = await pairedHome()
     const usage = backlog("app-events", 40, false, "usage")
     const others = [
@@ -799,7 +822,9 @@ describe("CBU1: what a screen waits for doesn't wait on a backlog", () => {
     const from = home.sent.length
     for (const lane of others) lane.add(4)
     await until(() => others.every((lane) => lane.left() === 0))
-    expect(ofLane(home.sent.slice(from), "app-events").length).toBeLessThan(2)
+    const since = home.sent.slice(from)
+    expect(ofLane(since, "app-events").length).toBeLessThan(2)
+    expect(before(since, "quickfire/")).toBeLessThan(2)
     await until(() => usage.left() === 0)
     expect(home.sent).toHaveLength(52)
   })
@@ -840,6 +865,19 @@ describe("CBU1: what a screen waits for doesn't wait on a backlog", () => {
     expect(before(since, "voice/")).toBeLessThan(2)
     expect(before(since, "quickfire/")).toBeLessThan(6)
     expect(home.sent).toHaveLength(46)
+  })
+
+  it("reads the week's cards within a request though the owner's records wait", async () => {
+    const home = await pairedHome()
+    const { quickfireLane } = await import("@/lib/home-link/quickfire")
+    localStorage.clear()
+    const record = backlog("practice", 40)
+    await until(() => home.sent.length >= 3)
+    const from = home.sent.length
+    stops.push(lanes.watchLane(quickfireLane))
+    await until(() => home.sent.includes("quickfire-sets"))
+    expect(before(home.sent.slice(from), "quickfire-sets")).toBeLessThan(2)
+    await until(() => record.left() === 0)
   })
 
   for (const says of ["yes", "no"] as const)
@@ -885,6 +923,12 @@ describe("CBU1: what a screen waits for doesn't wait on a backlog", () => {
       const { screenRefreshers } = await import("@/lib/pull-refresh/refreshers")
       const shown = renderHook(() => lanes.useHomePull())
       stops.push(shown.unmount)
+      // The owner's records go ahead of them too.
+      const record = backlog("clock", 0)
+      const kept = home.sent.length
+      record.add(1)
+      await until(() => ofLane(home.sent, "clock").length > 0)
+      expect(before(home.sent.slice(kept), "clock/")).toBeLessThan(2)
       await until(() => home.sent.length >= 60)
       const pulled = home.sent.length
       void screenRefreshers.checkAll()
