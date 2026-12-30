@@ -140,12 +140,13 @@ export const BRIEF_WORDS = {
     link: "Do it on their page",
     reply: "Open your reply",
   } satisfies Record<StepAct["via"], string>,
-  /** Under "Do it", what happens and what's left to me. */
-  through: {
-    link: "It opens their page. Then say here what you did.",
-    reply:
-      "It opens your mail app with the reply written and addressed. Check it, send it, then say here what you did.",
-  } satisfies Record<StepAct["via"], string>,
+  /** Under "Do it", what happens and what's left to me: a reply may leave me a choice in [brackets]. */
+  through: (act: StepAct): string =>
+    act.via === "link"
+      ? "It opens their page. Then say here what you did."
+      : /\[[^\]]+\]/.test(`${act.subject} ${act.body}`)
+        ? "It opens your mail app with a reply started and addressed. Fill in each [bracket], send it, then say here what you did."
+        : "It opens your mail app with the reply written and addressed. Check it, send it, then say here what you did.",
   /** The deck's own suggestion, on its last card. */
   suggests: {
     go: "It suggests going through.",

@@ -3,6 +3,7 @@
  * terms, and by name each that matters and isn't there.
  */
 import { requestOf } from "@some-ui/job-desk"
+import type { Request } from "@some-ui/job-desk"
 import { sampleRequests } from "@some-ui/job-desk/sample"
 import { describe, expect, it } from "vitest"
 
@@ -104,7 +105,7 @@ describe("factsOf", () => {
     expect(factsOf(bare)).toEqual({
       facts: [],
       unsaid:
-        "The email doesn’t say a day to answer by, any time, how long it takes or how you’d meet.",
+        "The email doesn’t say a day to answer by, times to choose from, how long it takes or how you’d meet.",
     })
     expect(
       factsOf({ ...of("M05"), mode: "in-person", place: null }).unsaid
@@ -126,7 +127,7 @@ describe("factsOf", () => {
     } as const
     expect(factsOf(test).facts.map((f) => [f.name, ...f.says])).toEqual([
       ["Set for", "Wed, Dec 30"],
-      ["How long", "2 hours 30 minutes"],
+      ["How long", "Up to 2 hours 30 minutes"],
       ["Where", "12 Main St"],
       ["Attempts", "Only one"],
       ["Help from AI", "Not allowed"],
@@ -136,6 +137,68 @@ describe("factsOf", () => {
     ).toBe(
       "The email doesn’t say a day to answer by, how long it takes, how many attempts or whether AI help is allowed."
     )
+  })
+})
+
+describe("JT7: no line says otherwise than the email", () => {
+  it("names a day given with no time as that, over each kind and each way it may be given", () => {
+    const day = { day: "2027-01-03", time: null, until: null, zone: null }
+    const timed = {
+      day: "2027-01-03",
+      time: "17:00",
+      until: null,
+      zone: "America/Los_Angeles",
+    }
+    const HAPPENS: ReadonlyArray<Request["happens"]> = [
+      null,
+      { is: "set", at: day },
+      { is: "set", at: timed },
+      { is: "offered", times: [timed] },
+    ]
+    const KINDS = [
+      "phone-screen",
+      "interview",
+      "assessment",
+      "form",
+      "offer",
+      "reply",
+    ] as const
+    for (const kind of KINDS)
+      for (const replyBy of [null, day, timed])
+        for (const happens of HAPPENS) {
+          const unsaid =
+            factsOf({ ...of("M05"), kind, replyBy, happens }).unsaid ?? ""
+          const meets = kind === "phone-screen" || kind === "interview"
+          expect(unsaid.includes("a day to answer by")).toBe(replyBy === null)
+          expect(unsaid.includes("what time that day")).toBe(replyBy === day)
+          expect(unsaid.includes("times to choose from")).toBe(
+            meets && happens === null
+          )
+          expect(unsaid.includes("what time it starts")).toBe(
+            meets && happens?.is === "set" && happens.at === day
+          )
+        }
+  })
+
+  it("says a test takes at most the longer end of what they said, and a call its length", () => {
+    const long = (kind: "assessment" | "interview"): unknown =>
+      factsOf({ ...of("M12"), kind }).facts.find((f) => f.name === "How long")
+        ?.says
+    expect(long("assessment")).toEqual(["Up to 1 hour 30 minutes"])
+    expect(long("interview")).toEqual(["1 hour 30 minutes"])
+  })
+
+  it("says a reply is written only when nothing in it is left to fill in", () => {
+    const reply = (subject: string, body: string): string =>
+      BRIEF_WORDS.through({ via: "reply", to: "a@b.example", subject, body })
+    expect(reply("Re: a time", "I'd like Thursday.")).toMatch(/reply written/)
+    for (const [subject, body] of [
+      ["Re: a time", "I'd like [choose one]."],
+      ["Re: [the role]", "I'd like Thursday."],
+    ] as const)
+      expect(reply(subject, body)).toBe(
+        "It opens your mail app with a reply started and addressed. Fill in each [bracket], send it, then say here what you did."
+      )
   })
 })
 

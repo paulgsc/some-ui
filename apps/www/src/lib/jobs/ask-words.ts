@@ -131,7 +131,21 @@ const MATTERS: Readonly<
   reply: [],
 }
 
-/** What the email gives, and the names of what matters here that it doesn't. */
+/**
+ * What the email gives, and the names of what matters here that it doesn't.
+ *
+ * JT7 (promise, Change-Kind: defect, #4641):
+ * - Claim: no line of a request's page says otherwise than its email does:
+ *   what it is said to leave out, it leaves out; a length it gives as a range
+ *   isn't said as one length; and a reply is said to be ready only when
+ *   nothing in it is left to fill in (`BRIEF_WORDS.through`).
+ * - Family: each fact, given whole, in part (a day with no time) or not, over
+ *   each kind of step; and a reply with a blank in its subject, its body, or
+ *   neither.
+ * - Tolerance: `minutes` holds a range's longer end alone, so a test's length
+ *   is said as the most it takes, a single length too.
+ * - Proof: `__tests__/ask-words.test.ts`, "JT7".
+ */
 export function factsOf(request: Request): {
   readonly facts: ReadonlyArray<Fact>
   readonly unsaid: string | null
@@ -145,7 +159,16 @@ export function factsOf(request: Request): {
       : happens.is === "set"
         ? [fact("Set for", whenSaid(happens.at))]
         : [fact("Times they offer", ...happens.times.map(whenSaid))]),
-    ...(minutes === null ? [] : [fact("How long", lengthSaid(minutes))]),
+    ...(minutes === null
+      ? []
+      : [
+          fact(
+            "How long",
+            kind === "assessment"
+              ? `Up to ${lengthSaid(minutes)}`
+              : lengthSaid(minutes)
+          ),
+        ]),
     ...(mode === null && place === null
       ? []
       : [
@@ -169,8 +192,20 @@ export function factsOf(request: Request): {
       : [fact("Attached to the email", ...request.attachments)]),
   ]
   const missing = [
-    ...(replyBy === null ? ["a day to answer by"] : []),
-    ...(matters.includes("time") && happens === null ? ["any time"] : []),
+    ...(replyBy === null
+      ? ["a day to answer by"]
+      : replyBy.time === null
+        ? ["what time that day to answer by"]
+        : []),
+    // They may leave the times to me, which isn't saying nothing of them.
+    ...(matters.includes("time") && happens === null
+      ? ["times to choose from"]
+      : []),
+    ...(matters.includes("time") &&
+    happens?.is === "set" &&
+    happens.at.time === null
+      ? ["what time it starts"]
+      : []),
     ...(matters.includes("length") && minutes === null
       ? ["how long it takes"]
       : []),
