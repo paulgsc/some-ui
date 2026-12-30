@@ -15,7 +15,6 @@ import type {
 } from "@/lib/pull-refresh/model"
 import {
   ARM_PX,
-  CHECK_MS,
   DONE_MS,
   FAILED_MS,
   MAX_PX,
@@ -23,6 +22,7 @@ import {
   step,
   travel,
 } from "@/lib/pull-refresh/model"
+import { CHECK_MS } from "@/lib/pull-refresh/policy"
 
 const FROM = { x: 100, y: 50 }
 const AT = 1_762_000_000_000

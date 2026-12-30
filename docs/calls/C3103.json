@@ -1,0 +1,25 @@
+{
+  "id": "C3103",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/pull-refresh/policy.ts",
+    "some-ui:apps/www/src/lib/pull-refresh/refreshers.ts",
+    "some-ui:apps/www/src/lib/pull-refresh/reads.ts",
+    "some-ui:apps/www/src/lib/home-link/pull.ts"
+  ],
+  "chose": "What home answered in the last 30 seconds (FRESH_MS) also answers a pull: it says \"Up to date\" at once and asks home nothing. A pull still reads what was never read, what couldn't be read, a lane whose record changed on this phone, and every screen read from before this phone last wrote to home. What the phone itself keeps is read by every pull, since it costs home nothing.",
+  "options": [
+    "30 seconds for everything a pull reads from home",
+    "a minute, the time the pace needs to give back one whole read",
+    "15 seconds, as Renders' own reads keep an answer",
+    "a debounce on the gesture alone, whatever was read or changed"
+  ],
+  "gray": "The owner asked why every pull is honoured and for something like a debounce (#4569), without saying for how long. A longer time costs home less but hides longer what home finished by itself (a video made, a take heard); a shorter one lets a run of pulls on a slow phone read everything again. The person can notice it: a pull less than 30 seconds after the last can miss what home did in between, while the pill says the time to the minute.",
+  "undo": "Set FRESH_MS in apps/www/src/lib/pull-refresh/policy.ts to another time; 0 reads everything on every pull, as before.",
+  "refs": [
+    "#4569",
+    "#3100",
+    "#4193"
+  ]
+}

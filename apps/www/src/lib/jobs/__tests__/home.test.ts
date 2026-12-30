@@ -755,6 +755,46 @@ describe("exchangeJobs", () => {
       expect(deliveredThrough(k.current, "decisions")).toBe(0)
     })
 
+    it("counts an event of mine home holds and can't read as held, never refused", async () => {
+      const mine: JobsState = {
+        ...withLog,
+        home: { ...withLog.home, held: ["e1"] },
+      }
+      const k = keeping(mine)
+      /** Home holding e2 and e3 unread, and saying it has something under each id. */
+      const unsure = (call: Call): { status: number; body: unknown } =>
+        call.method === "PUT" && call.path.startsWith("/jobs/events/")
+          ? { status: 409, body: {} }
+          : leaving([e1], ["e2", "e3"])(call)
+      await exchangeJobs(k, home(unsure).send)
+      expect(k.current.home).toMatchObject({
+        held: ["e1", "e2", "e3"],
+        refused: [],
+      })
+      const again = home(unsure)
+      await exchangeJobs(k, again.send)
+      expect(again.calls.filter((c) => c.method === "PUT")).toEqual([])
+
+      // A refusal kept from an exchange whose read failed goes the same way,
+      // and one home doesn't list stays.
+      const refusal = { why: "home holds a different event under this id" }
+      const kept = keeping({
+        ...mine,
+        home: {
+          ...mine.home,
+          refused: [
+            { id: "e2", ...refusal },
+            { id: "e3", ...refusal },
+          ],
+        },
+      })
+      await exchangeJobs(kept, home(leaving([e1, e3], ["e2"])).send)
+      expect(kept.current.home).toMatchObject({
+        held: ["e1", "e2"],
+        refused: [{ id: "e3" }],
+      })
+    })
+
     it("counts no file as waiting to go while none would", () => {
       const having = (recordLacks: number): number =>
         filesCounts(

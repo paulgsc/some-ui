@@ -95,6 +95,8 @@ describe("a pull on a Jobs screen", () => {
     const drop = registerJobsPull()
     keep.mockResolvedValueOnce({ kind: "refused", why: "unpaired" })
     expect(await screenRefreshers.checkAll()).toEqual([])
+    // Paired since, as the link tells it (HERD5).
+    screenRefreshers.changed()
     keep.mockResolvedValueOnce({
       kind: "done",
       value: { kind: "failed", why: "busy" },

@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import type { PullRouter } from "@/lib/pull-refresh/reads"
 import { readsOnScreen } from "@/lib/pull-refresh/reads"
 import { createRefreshers } from "@/lib/pull-refresh/refreshers"
+import { followWrites } from "@/lib/pull-refresh/written"
 
 type Navigated = { pathChanged: boolean }
 
@@ -192,5 +193,105 @@ describe("a pull's reads", () => {
     stop()
     navigate({ pathChanged: true })
     expect(left).toHaveBeenCalledTimes(1)
+  })
+
+  it("leaves a query just read over the network, unless it brought no answer, was marked old or the phone wrote to home since (HERD5)", async () => {
+    const answers: Array<{
+      readonly name: string
+      readonly data: unknown
+      readonly networkMode: "online" | "always"
+      readonly after?: (refreshers: ReturnType<typeof createRefreshers>) => void
+      readonly reads: number
+    }> = [
+      { name: "read", data: { kind: "read" }, networkMode: "online", reads: 1 },
+      {
+        name: "a list",
+        data: [{ kind: "frame" }],
+        networkMode: "online",
+        reads: 1,
+      },
+      { name: "the phone's own", data: "a", networkMode: "always", reads: 2 },
+      { name: "away", data: { kind: "away" }, networkMode: "online", reads: 2 },
+      {
+        name: "a part away",
+        data: [{ kind: "frame" }, { kind: "busy" }],
+        networkMode: "online",
+        reads: 2,
+      },
+      {
+        name: "marked old",
+        data: "a",
+        networkMode: "online",
+        after: () =>
+          void client.invalidateQueries({
+            queryKey: ["marked old"],
+            refetchType: "none",
+          }),
+        reads: 2,
+      },
+      {
+        name: "wrote since",
+        data: "a",
+        networkMode: "online",
+        after: (refreshers) => refreshers.changed(),
+        reads: 2,
+      },
+    ]
+    for (const { name, data, networkMode, after, reads } of answers) {
+      const read = vi.fn(() => Promise.resolve(data))
+      const observer = new QueryObserver(client, {
+        queryKey: [name],
+        queryFn: read,
+        networkMode,
+      })
+      const stop = observer.subscribe(() => undefined)
+      await vi.waitFor(() =>
+        expect(client.getQueryState([name])?.fetchStatus).toBe("idle")
+      )
+      const refreshers = createRefreshers()
+      stops.push(followWrites(client.getQueryCache(), refreshers))
+      after?.(refreshers)
+      const { router } = fakeRouter()
+      const { readAgain } = readsOnScreen(
+        client,
+        router,
+        onlineManager,
+        refreshers
+      )
+      expect(await readAgain()).toEqual({ kind: "read" })
+      expect(read, name).toHaveBeenCalledTimes(reads)
+      stop()
+    }
+  })
+
+  it("asks again a query whose read was out as the phone wrote to home, though it landed after, and not a third time (HERD5)", async () => {
+    const refreshers = createRefreshers()
+    stops.push(followWrites(client.getQueryCache(), refreshers))
+    let land: (value: string) => void = () => undefined
+    const read = vi
+      .fn(() => Promise.resolve("after the write"))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            land = resolve
+          })
+      )
+    const observer = new QueryObserver(client, {
+      queryKey: ["overlapped"],
+      queryFn: read,
+      networkMode: "online",
+    })
+    stops.push(observer.subscribe(() => undefined))
+    refreshers.changed()
+    land("before the write")
+    await vi.waitFor(() =>
+      expect(client.getQueryData(["overlapped"])).toBe("before the write")
+    )
+    const { router } = fakeRouter()
+    const pull = readsOnScreen(client, router, onlineManager, refreshers)
+    await pull.readAgain()
+    expect(client.getQueryData(["overlapped"])).toBe("after the write")
+    await pull.readAgain()
+    expect(read).toHaveBeenCalledTimes(2)
   })
 })

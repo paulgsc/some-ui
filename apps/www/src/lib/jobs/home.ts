@@ -339,7 +339,8 @@ const sendEvents = (
  */
 async function readRecord(
   keeping: JobsRecordPort,
-  send: HomeCall
+  send: HomeCall,
+  learned: Learned
 ): Promise<HomeExchanged | null> {
   // Before the log until this record has read it once (#3830), not only
   // while the log is empty: a reset record may hold an event already.
@@ -350,6 +351,10 @@ async function readRecord(
   if (answer.status !== 200 || record === null) {
     return unexpectedAnswer("the record", answer.status)
   }
+  // Home holds these, though it can't read them now: one of this phone's is
+  // sent no more, and its refusal (a `409`, home unable to tell it is the
+  // same) was none.
+  learned.held.push(...record.unread)
   // The merge is by id, so an event the log gained while the read was out
   // is never taken twice, and home's whole copy goes before it.
   // Nothing the log lacks is a read that went well, not one that wasn't kept.
@@ -648,7 +653,7 @@ async function exchange(
     (): Promise<HomeExchanged> => sendEvents(keeping, send, learned),
     // No file goes before home's whole copy is read (JR1).
     onceSynced(
-      step(() => readRecord(keeping, send)),
+      step(() => readRecord(keeping, send, learned)),
       // A record that lacks some of home's files none, since the mail pass
       // would read it as all I said.
       () =>
