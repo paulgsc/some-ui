@@ -6,16 +6,25 @@
  * is found by the reply's own id. Of several versions, the highest `-rN`
  * stands (`standingBriefs`), whatever order home served them in.
  */
+import { dayOf } from "@some-ui/core-utils"
 import type {
+  Applied,
   Board,
   JobBrief,
   NextStepKind,
   Settlement,
   StepState,
 } from "@some-ui/job-desk"
-import { settledIn, standingBriefs, stepOf, stepState } from "@some-ui/job-desk"
+import {
+  appliedOf,
+  settledIn,
+  standingBriefs,
+  stepOf,
+  stepState,
+} from "@some-ui/job-desk"
 
-import type { Application, Owed } from "./course"
+import { BRIEF_WORDS } from "./brief-words"
+import type { Answered, Application, Owed } from "./course"
 import {
   applicationsOf,
   isYours,
@@ -24,9 +33,7 @@ import {
   standingAnswers,
 } from "./course"
 import type { JobEvent, JobsState } from "./model"
-import { byRecorded } from "./standing"
-
-type Answered = JobEvent & { type: "answered" }
+import { byRecorded, debriefOf } from "./standing"
 
 /** What stands of each step mail speaks of, by the reply's id (`settledIn`). */
 const settledSteps = (state: JobsState): ReadonlyMap<string, Settlement> =>
@@ -64,17 +71,82 @@ export type BriefView = {
   readonly board: Board | null
   /** The company and role of a reply, as the record has them; null for one it lacks. */
   readonly names: Names | null
+  /** Whether it is a reply that matched no job here (C1942). */
+  readonly unmatched: boolean
   /** Whether it was read from my mail, so letting it pass trashes its email. */
   readonly mailed: boolean
+  /** Its application's fingerprint, or null when it matched none. */
+  readonly job: string | null
+  /** The application as it was when I sent it, or null when it matched none. */
+  readonly applied: Omit<Applied, "card"> | null
   /** What it asks and the day it came; null once it was taken back or its job ended (`openAskIds`). */
   readonly ask: Omit<Owed, "id"> | null
 }
 
 /** Whether the event `id` was read from my mail, not recorded by me. */
-export function isFromMail(state: JobsState, id: string): boolean {
+function isFromMail(state: JobsState, id: string): boolean {
   return state.log.some(
     (e) => e.id === id && "source" in e && e.source === "mail"
   )
+}
+
+/** Whether a deck's saved application holds anything at all. */
+const holdsAny = ({ on, board, location, pay, saved }: Applied): boolean =>
+  saved.length > 0 || [on, board, location, pay].some((part) => part !== null)
+
+/**
+ * What was kept of the application the reply `outcomeId` answers: what its
+ * deck saved, else what the record itself has, never what was looked up
+ * since. Of a posting applied to more than once, the last sent by the day of
+ * the reply; null when none was.
+ */
+function appliedAt(state: JobsState, outcomeId: string): BriefView["applied"] {
+  const brief = standingBriefs(state.briefs).get(outcomeId)
+  const saved = brief === undefined ? null : appliedOf(brief)
+  if (saved !== null && holdsAny(saved)) return saved
+  const event = state.log.find((e) => e.id === outcomeId)
+  if (event?.type !== "outcome") return null
+  const { fingerprint, on: asked } = event
+  const mailed = byRecorded(state.log)
+    .flatMap((e) =>
+      e.type === "applied" && e.fingerprint === fingerprint && e.on <= asked
+        ? [e]
+        : []
+    )
+    .at(-1)
+  const sent = applicationsOf(state)
+    .flatMap((a) => {
+      if (a.via !== "pick" || a.fingerprint !== fingerprint) return []
+      const debrief = debriefOf(state, a.day, a.pick.id)
+      const on =
+        debrief?.result === "submitted"
+          ? dayOf(new Date(debrief.at))
+          : mailed !== undefined && mailed.on >= a.day
+            ? mailed.on
+            : null
+      return on === null || on > asked ? [] : [{ on, pick: a.pick, day: a.day }]
+    })
+    .sort((a, b) => a.on.localeCompare(b.on))
+    .at(-1)
+  if (sent === undefined) {
+    return mailed === undefined
+      ? null
+      : {
+          on: mailed.on,
+          board: mailed.board,
+          location: mailed.location,
+          pay: null,
+          saved: [],
+        }
+  }
+  const { location, compensation } = sent.pick.posting
+  return {
+    on: sent.on,
+    board: mailed !== undefined && mailed.on >= sent.day ? mailed.board : null,
+    location,
+    pay: compensation,
+    saved: [sent.pick.wants],
+  }
 }
 
 type Names = { readonly company: string; readonly role: string | null }
@@ -92,7 +164,10 @@ export function briefView(state: JobsState, outcomeId: string): BriefView {
     step: stateOf(answer, settledSteps(state).get(outcomeId)),
     board: noticeBoard(state.log, outcomeId),
     names: namesOf(state, applicationsOf(state), outcomeId),
+    unmatched: event?.type === "mail-waiting",
     mailed: isFromMail(state, outcomeId),
+    job: fingerprintOf(state, outcomeId),
+    applied: appliedAt(state, outcomeId),
     ask:
       open && isYours(event.event)
         ? { event: event.event, on: event.on }
@@ -171,8 +246,29 @@ export type Booked = {
   readonly newer: string | null
 }
 
-/** The company and role a reply is about, from the record, when no deck says. */
-function namesOf(
+/**
+ * The company and role the reply `outcomeId` is about, the same wherever it
+ * shows: its deck's, and what that lacks from the record (`recordNames`).
+ */
+export function namesOf(
+  state: JobsState,
+  applications: ReadonlyArray<Application>,
+  outcomeId: string
+): Names | null {
+  const brief = standingBriefs(state.briefs).get(outcomeId)
+  const names = recordNames(state, applications, outcomeId)
+  return brief === undefined
+    ? names
+    : { company: brief.company, role: brief.role ?? names?.role ?? null }
+}
+
+/**
+ * The company and role a reply is about, from the record alone: its
+ * application's, else its pick's, listed or not, else as its fingerprint has
+ * them (`company|title|location`, `-` for one with no letters), so a job no
+ * longer here has a name.
+ */
+function recordNames(
   state: JobsState,
   applications: ReadonlyArray<Application>,
   outcomeId: string
@@ -184,9 +280,20 @@ function namesOf(
   const application = applications.find(
     (a) => a.fingerprint === event.fingerprint
   )
-  return application === undefined
-    ? null
-    : { company: application.company, role: application.title }
+  if (application !== undefined)
+    return { company: application.company, role: application.title }
+  const posting = state.digests
+    .flatMap((d) => d.picks)
+    .find((p) => p.fingerprint === event.fingerprint)?.posting
+  if (posting !== undefined)
+    return { company: posting.company, role: posting.title }
+  const [company = "", role = ""] = event.fingerprint
+    .split("|")
+    .map((part) => (part === "-" ? "" : part))
+  return {
+    company: company === "" ? BRIEF_WORDS.noName : company,
+    role: role === "" ? null : role,
+  }
 }
 
 /** The application a reply answers, by fingerprint; null for a reply no application was matched to. */
@@ -232,13 +339,21 @@ export function booked(
   const briefs = standingBriefs(state.briefs)
   const applications = applicationsOf(state)
   const answers = standingAnswers(state.log)
+  const settled = settledSteps(state)
+  const mailedDay = (e: Settlement | undefined): string | null => {
+    const step = stepState(null, e ?? null)
+    return step.state === "scheduled" ? step.on : null
+  }
   const going = [
     ...[...answers.values()].filter(goingThrough).map((a) => ({
       outcomeId: a.outcomeId,
       id: a.id,
-      on: a.answer === "scheduled" ? (a.on ?? null) : null,
+      // With no day of mine, the one my mail has since.
+      on:
+        (a.answer === "scheduled" ? a.on : undefined) ??
+        mailedDay(settled.get(a.outcomeId)),
     })),
-    ...[...settledSteps(state).values()].flatMap((e) => {
+    ...[...settled.values()].flatMap((e) => {
       const step = stepState(null, e)
       return step.state === "scheduled" && !answers.has(e.outcomeId)
         ? [{ outcomeId: e.outcomeId, id: e.id, on: step.on }]
@@ -251,10 +366,7 @@ export function booked(
       const ended = fingerprint !== null && !open.has(a.outcomeId)
       if (ended && !held.has(a.outcomeId)) return []
       const brief = briefs.get(a.outcomeId) ?? null
-      const names =
-        brief === null
-          ? namesOf(state, applications, a.outcomeId)
-          : { company: brief.company, role: brief.role }
+      const names = namesOf(state, applications, a.outcomeId)
       if (names === null) return []
       return [
         {

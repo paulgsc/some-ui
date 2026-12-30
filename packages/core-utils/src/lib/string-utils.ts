@@ -71,3 +71,22 @@ export function fingerprintOf(value: unknown): string {
   const json = canonicalJson(value)
   return `${String(json.length)}:${String(fnv1a(json))}`
 }
+
+/**
+ * `text` for a link, whatever text it is: `encodeURIComponent` throws on half
+ * a character, which a text cut to a length by its units may end or begin
+ * with, and the screen that draws the link goes with it. Such a half is read
+ * as U+FFFD, the mark for a character that can't be read.
+ *
+ * ML1 (promise, Change-Kind: defect, #4555 gate 9):
+ * - Claim: a link made with this carries any words: a ready reply's
+ *   (`mailtoOf`), an address's alone (`mailtoAddress`), a search of my takes,
+ *   an idea's topic or keyword.
+ * - Family: where half a character stands (the end, the start, between
+ *   whole ones, both halves the wrong way round) × which half × which part of
+ *   the link holds it (the address, the subject, the body) × the way in (a
+ *   ready reply, an address alone, a takes search, an idea entry).
+ * - Proof: `__tests__/string-utils.test.ts` and `__tests__/owed-task.test.ts`.
+ */
+export const encodeText = (text: string): string =>
+  encodeURIComponent(text.replace(/\p{Surrogate}/gu, "\uFFFD"))

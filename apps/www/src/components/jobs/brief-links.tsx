@@ -82,16 +82,28 @@ const Newer = ({
  * rows shown as Today opened hold still while it is open (HS1, as Waits on
  * you's do, C1961); one leaves when I say it's done.
  */
-export const ComingUp = (): JSX.Element | null => {
+export const ComingUp = ({
+  elsewhere,
+}: {
+  /** Those Today lists as awaiting a day, so not here too. */
+  elsewhere: ReadonlySet<string>
+}): JSX.Element | null => {
   const { state } = useJobs()
   const ids = useId()
   // Read once, as Today opens: the rows this visit shows.
   const [shown] = useState<ReadonlyMap<string, string | null>>(
     () => new Map(booked(state).map((b) => [b.outcomeId, b.newer]))
   )
+  // One that awaited a day while I looked comes here once it has one, and is
+  // held for nothing else.
+  const [awaited, setAwaited] = useState<ReadonlySet<string>>(new Set())
+  if ([...elsewhere].some((id) => !awaited.has(id)))
+    setAwaited(new Set([...awaited, ...elsewhere]))
   const [notKept, setNotKept] = useState(false)
-  const rows = booked(state, new Set(shown.keys())).filter((b) =>
-    shown.has(b.outcomeId)
+  const held = new Set([...shown.keys()].filter((id) => !awaited.has(id)))
+  const rows = booked(state, held).filter(
+    ({ outcomeId: id }) =>
+      (held.has(id) || awaited.has(id)) && !elsewhere.has(id)
   )
   if (!hasAudience("apk") || rows.length === 0) return null
   return (

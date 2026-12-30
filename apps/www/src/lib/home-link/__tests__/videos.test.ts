@@ -197,6 +197,7 @@ describe("Studio's videos made on home (ST33)", () => {
       held: 0,
       waiting: 0,
       refused: 1,
+      since: [],
     })
     const again: Array<[string, string, unknown]> = []
     await sendVideos(phoneVideos(storage, "p1"), home({}, again))
@@ -208,6 +209,7 @@ describe("Studio's videos made on home (ST33)", () => {
       held: 1,
       waiting: 0,
       refused: 0,
+      since: [],
     })
     // A version finished after the one home holds, and refused: that one is missed.
     kept = [...kept, video("w6", 3, '{"video":"w6","rev":3}')]
@@ -219,6 +221,7 @@ describe("Studio's videos made on home (ST33)", () => {
       held: 1,
       waiting: 0,
       refused: 1,
+      since: [],
     })
     // Nor is a refused one missed once a later one is home's.
     kept = [...kept, video("w6", 4, '{"video":"w6","rev":4}')]
@@ -227,6 +230,7 @@ describe("Studio's videos made on home (ST33)", () => {
       held: 2,
       waiting: 0,
       refused: 0,
+      since: [],
     })
     // A take still to come, beside the one deleted: it goes again.
     kept = [video("w7", 1, '{"video":"w7"}', ["t-close"])]

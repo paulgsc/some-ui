@@ -13,7 +13,7 @@
  *
  * Reads only this phone; sends nothing and lets nothing go.
  */
-import { localStorageOrNull } from "@some-ui/core-utils"
+import { isRecord, localStorageOrNull } from "@some-ui/core-utils"
 import type { KeptItem } from "@some-ui/rust-rounds"
 import {
   keptGoing,
@@ -33,11 +33,7 @@ import { filesCounts } from "@/lib/jobs/files"
 import { homeOutbox } from "@/lib/jobs/sent"
 import { leetypeNotes } from "@/lib/leetype-takes"
 import { orNull } from "@/lib/phone-running/bounded"
-import type {
-  CountedKind,
-  KindCounts,
-  RunningKind,
-} from "@/lib/phone-running/model"
+import type { KindCounts, RunningKind } from "@/lib/phone-running/model"
 import { phoneRounds } from "@/lib/rust-rounds"
 import { hunchOutbox } from "@/lib/shop-home/outbox"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
@@ -62,6 +58,7 @@ import {
 import { ideasWaiting } from "./ideas"
 import { interviewCounts } from "./interview"
 import { jobsFiles } from "./jobs"
+import { leetypeRequests } from "./leetype-log"
 import type { Pairing } from "./model"
 import { notesOf, notesToSend } from "./notes"
 import { quickfireCounts } from "./quickfire"
@@ -75,6 +72,7 @@ import {
   sessionNotesToSend,
 } from "./session-notes"
 import { removalsWaiting } from "./shelf-removals"
+import { sittingRequests } from "./studio-log"
 import { videosCounts, videosKnown } from "./videos"
 import { notCopied, sendable } from "./voice"
 import { candidates, listedNow } from "./voice-candidates"
@@ -83,11 +81,18 @@ import { copyPasses } from "./voice-copy"
 /** The pairing the counts are under. */
 type Paired = Extract<Pairing, { kind: "paired" }>
 
-type Counted = {
+export type Counted = {
   readonly waiting: number
   readonly refused?: number
   /** Some of it can't be counted now. */
   readonly partly?: true
+  /**
+   * When each that waits was made or last changed here, as an instant; absent
+   * where its record doesn't say of every one, so the oldest isn't known.
+   */
+  readonly since?: ReadonlyArray<string>
+  /** How many requests all that waits takes, where one each isn't it. */
+  readonly requests?: number
 }
 
 const UNREAD: Counted = { waiting: 0, partly: true }
@@ -101,17 +106,48 @@ type At = {
 }
 
 /** What home is too old for yet waits all the same, so all of it is counted. */
-const rustKept = (kind: KeptItem["kind"], { sent, storage }: At): number =>
+const rustKept = (
+  kind: KeptItem["kind"],
+  { sent, storage }: At
+): ReadonlyArray<KeptItem> =>
   keptGoing(storage, Date.now(), true).filter(
     (item) => item.kind === kind && !heldNow(sent, item)
-  ).length
+  )
 
-/** `count` once Studio has handed its record in; until then, unread. */
-const ofStudio = async (count: () => Promise<number>): Promise<Counted> =>
-  studioKeeping() === null ? UNREAD : { waiting: await count() }
+/** What waits, each made when `when` says; not known of all, of none. */
+function counted<T>(
+  waits: ReadonlyArray<T>,
+  when: (item: T) => string | null | undefined
+): Pick<Counted, "waiting" | "since"> {
+  const since = waits.flatMap((item) => when(item) ?? [])
+  return {
+    waiting: waits.length,
+    ...(since.length === waits.length ? { since } : {}),
+  }
+}
 
-/** Every kind but the recordings, which one store counts (`voiceCounts`). */
-type StoredKind = Exclude<CountedKind, "voiceNotes"> | "hunches"
+/** The field of a record home keeps as this phone wrote it, where it is text. */
+const textIn = (wire: unknown, field: string): string | null => {
+  const value = isRecord(wire) ? wire[field] : null
+  return typeof value === "string" ? value : null
+}
+
+/** What `count` finds once Studio has handed its record in; until then, unread. */
+const ofStudio = async (count: () => Promise<Counted>): Promise<Counted> =>
+  studioKeeping() === null ? UNREAD : count()
+
+/**
+ * What is counted apart: each kind home is told of (`RunningKind`), but what
+ * one asks its routine for by the lane that sends it, Practice's scenes and
+ * Rust Rounds' asks, which home is told of as one.
+ */
+export type CountedApart =
+  | Exclude<RunningKind, "prompts">
+  | "sceneAsks"
+  | "rustAsks"
+
+/** Every one of them but the recordings, which one store counts (`voiceCounts`). */
+type StoredKind = Exclude<CountedApart, `voiceNotes:${VoiceOf}`>
 
 const COUNTS: Readonly<
   Record<StoredKind, (at: At) => Counted | Promise<Counted>>
@@ -120,8 +156,10 @@ const COUNTS: Readonly<
   jobs: () => {
     const { state } = phoneJobs().getSnapshot()
     const files = filesCounts(state, jobsFiles())
+    const outbox = counted(homeOutbox(state), ({ at }) => at)
     return {
-      waiting: homeOutbox(state).length + files.waiting,
+      // A file waits only once nothing of the record does (`filesCounts`).
+      ...(files.waiting > 0 ? { waiting: files.waiting } : outbox),
       refused: state.home.refused.length + files.refused,
     }
   },
@@ -141,12 +179,16 @@ const COUNTS: Readonly<
   appEvents: ({ pairing }) => appEventsCounts(pairing),
   quickfirePicks: ({ pairing }) => quickfireCounts(pairing),
   rustRounds: () => roundsCounts(phoneRounds().held()),
-  workSpans: ({ storage, pairing }) =>
-    workSpans(storage).list() === null ? UNREAD : spansCounts(storage, pairing),
+  workSpans: ({ storage, pairing }) => {
+    if (workSpans(storage).list() === null) return UNREAD
+    const counts = spansCounts(storage, pairing)
+    // A span's start and its close each go by themselves.
+    return { ...counts, requests: counts.since.length }
+  },
   rustWeekSends: (at) =>
     weeksSent(at.storage).list() === null
       ? UNREAD
-      : { waiting: rustKept("rustWeeks", at) },
+      : counted(rustKept("rustWeeks", at), ({ wire }) => textIn(wire, "at")),
   interviewWeekSends: ({ storage, sent }) => ({
     waiting: interviewCounts(
       interviewGoing(storage, Date.now()),
@@ -154,15 +196,24 @@ const COUNTS: Readonly<
       interviewsToGo()
     ).waiting,
   }),
-  practiceSessions: async ({ phone, sent }) => ({
-    waiting: sessionsToSend((await phone()).local, sent).length,
-  }),
+  practiceSessions: async ({ phone, sent }) => {
+    const going = sessionsToSend((await phone()).local, sent)
+    return {
+      // One changed since it finished waits from the change.
+      ...counted(going, ({ updatedAt }) => updatedAt),
+      // Made on home, then given what it holds.
+      requests: going.length * 2,
+    }
+  },
   shelf: async ({ phone, sent, storage, pairing }) => {
     const { kept } = await phone()
     const { changed, turnedAway } = await shelfToSend(kept, sent)
+    const removed = removalsWaiting(storage, pairing.id)
     return {
-      // One removed here waits for home to hear of it, as one kept does.
-      waiting: changed.length + removalsWaiting(storage, pairing.id),
+      ...(removed === 0
+        ? counted(changed, ({ savedAt }) => savedAt)
+        : // One removed here waits for home to hear of it, as one kept does.
+          { waiting: changed.length + removed }),
       refused: turnedAway.length,
     }
   },
@@ -177,24 +228,34 @@ const COUNTS: Readonly<
       ...(parts.some(({ unread }) => unread === true) ? { partly: true } : {}),
     }
   },
-  leetype: async ({ pairing, storage }) => {
+  leetype: async ({ pairing, storage, sent }) => {
     const { createSessionLogStore } = await import("@some-ui/leetype")
-    return createSessionLogStore().readOnly
-      ? UNREAD
-      : { waiting: (await logGoing(pairing.id, storage)).length }
+    if (createSessionLogStore().readOnly) return UNREAD
+    const going = await logGoing(pairing.id, storage)
+    return {
+      ...counted(going, ({ events }) => events.at(-1)?.at),
+      requests: leetypeRequests(going, sent.events),
+    }
   },
-  studioSittings: ({ pairing, storage }) =>
-    ofStudio(
-      async () => (await studioGoing(pairing.id, storage)).sittings.length
-    ),
+  studioSittings: ({ pairing, storage, sent }) =>
+    ofStudio(async () => {
+      const { sittings } = await studioGoing(pairing.id, storage)
+      return {
+        ...counted(sittings, ({ events }) => textIn(events.at(-1), "at")),
+        requests: sittingRequests(sittings, sent.events),
+      }
+    }),
   studioFriction: ({ pairing, storage }) =>
-    ofStudio(
-      async () => (await studioGoing(pairing.id, storage)).reports.length
+    ofStudio(async () =>
+      counted((await studioGoing(pairing.id, storage)).reports, ({ at }) => at)
     ),
-  roundLog: (at) => ({ waiting: rustKept("roundLog", at) }),
-  reflections: ({ sent }) => ({ waiting: reflectionsWaiting(sent) }),
-  prompts: (at) => ({
-    waiting: promptsWaiting(at.sent) + rustKept("prompts", at),
+  roundLog: (at) =>
+    counted(rustKept("roundLog", at), ({ wire }) => textIn(wire, "startedAt")),
+  reflections: ({ sent }) =>
+    counted(reflectionsWaiting(sent), ({ createdAt }) => createdAt),
+  sceneAsks: ({ sent }) => counted(promptsWaiting(sent), ({ at }) => at),
+  rustAsks: (at) => ({
+    waiting: rustKept("prompts", at).length,
     ...(roundAsks(at.storage).readable() ? {} : { partly: true }),
   }),
   sessionNotes: async ({ phone, sent }) => {
@@ -213,11 +274,11 @@ const COUNTS: Readonly<
     }
   },
   hunches: () => ({
-    waiting: hunchOutbox.going().length,
+    ...counted(hunchOutbox.going(), ({ at }) => at),
     refused: hunchOutbox.refused().length,
   }),
   rustPastes: (at) => ({
-    waiting: rustKept("rustPastes", at),
+    ...counted(rustKept("rustPastes", at), ({ id }) => id),
     ...(pasteStores(at.storage).pastes.readable() ? {} : { partly: true }),
   }),
 }
@@ -225,16 +286,20 @@ const COUNTS: Readonly<
 /** Recordings by what each was said for: one waiting, copied for home or not. */
 function voiceCounts(): ReadonlyMap<VoiceOf, Counted> {
   const { waiting, refused } = sendable(phoneVoiceHome().getSnapshot())
-  const counts = new Map<VoiceOf, { waiting: number; refused: number }>()
-  const of = (kind: VoiceOf): { waiting: number; refused: number } => {
-    const found = counts.get(kind) ?? { waiting: 0, refused: 0 }
+  type Of = { waiting: number; refused: number; since: Array<string> }
+  const counts = new Map<VoiceOf, Of>()
+  const of = (kind: VoiceOf): Of => {
+    const found = counts.get(kind) ?? { waiting: 0, refused: 0, since: [] }
     counts.set(kind, found)
     return found
   }
-  for (const note of waiting) of(note.of).waiting += 1
-  for (const { note } of notCopied(copyPasses.getSnapshot().gone)) {
-    of(note.of).waiting += 1
+  const waits = (note: { of: VoiceOf; at: string }): void => {
+    const found = of(note.of)
+    found.waiting += 1
+    found.since.push(note.at)
   }
+  for (const note of waiting) waits(note)
+  for (const { note } of notCopied(copyPasses.getSnapshot().gone)) waits(note)
   // A refusal an earlier build kept names no note: what it was said for is
   // the note's still listed here.
   const listed = new Map(candidates(true).map(({ note }) => [note.id, note.of]))
@@ -249,14 +314,12 @@ function voiceCounts(): ReadonlyMap<VoiceOf, Counted> {
 const isCounted = (kind: string): kind is StoredKind => kind in COUNTS
 
 /**
- * Every kind's count under `pairing`. Never rejects, and waits for no kind
- * past `PART_MS`: one that couldn't be read by then is said uncounted.
+ * Each count under `pairing`, apart. Never rejects, and waits for none past
+ * `PART_MS`: one that couldn't be read by then is said uncounted.
  */
-export async function runningCounts(pairing: Paired): Promise<{
-  readonly waiting: KindCounts
-  readonly refused: KindCounts
-  readonly uncounted: ReadonlyArray<RunningKind>
-}> {
+export async function countedApart(
+  pairing: Paired
+): Promise<ReadonlyMap<CountedApart, Counted>> {
   const storage = localStorageOrNull()
   let phone: ReturnType<typeof readPhone> | null = null
   const at = (): At => ({
@@ -266,16 +329,16 @@ export async function runningCounts(pairing: Paired): Promise<{
     phone: () => (phone ??= readPhone()),
   })
   const kinds = Object.keys(COUNTS).filter(isCounted)
-  const [counted, voice] = await Promise.all([
+  const [stored, voice] = await Promise.all([
     Promise.all(
-      kinds.map(async (kind): Promise<readonly [RunningKind, Counted]> => [
+      kinds.map(async (kind): Promise<readonly [CountedApart, Counted]> => [
         kind,
         (await orNull(() => COUNTS[kind](at()))) ?? UNREAD,
       ])
     ),
     orNull(voiceCounts),
   ])
-  const all = new Map<RunningKind, Counted>(counted)
+  const all = new Map<CountedApart, Counted>(stored)
   for (const of of VOICE_OFS) {
     const found = voice?.get(of) ?? { waiting: 0 }
     // Studio's and the soundbites' stores are listed only once read.
@@ -287,16 +350,27 @@ export async function runningCounts(pairing: Paired): Promise<{
       ...(isWhole ? {} : { partly: true }),
     })
   }
-  const each = [...all]
-  return {
-    waiting: Object.fromEntries(
-      each.map(([kind, { waiting }]) => [kind, waiting])
-    ),
-    refused: Object.fromEntries(
-      each.map(([kind, { refused = 0 }]) => [kind, refused])
-    ),
-    uncounted: each.flatMap(([kind, { partly }]) =>
-      partly === true ? [kind] : []
-    ),
+  return all
+}
+
+/** How home is told of one. */
+const toldAs = (kind: CountedApart): RunningKind =>
+  kind === "sceneAsks" || kind === "rustAsks" ? "prompts" : kind
+
+/** Every kind's count under `pairing`, as home is told it (`countedApart`). */
+export async function runningCounts(pairing: Paired): Promise<{
+  readonly waiting: KindCounts
+  readonly refused: KindCounts
+  readonly uncounted: ReadonlyArray<RunningKind>
+}> {
+  const waiting: Partial<Record<RunningKind, number>> = {}
+  const refused: Partial<Record<RunningKind, number>> = {}
+  const uncounted = new Set<RunningKind>()
+  for (const [apart, count] of await countedApart(pairing)) {
+    const kind = toldAs(apart)
+    waiting[kind] = (waiting[kind] ?? 0) + count.waiting
+    refused[kind] = (refused[kind] ?? 0) + (count.refused ?? 0)
+    if (count.partly === true) uncounted.add(kind)
   }
+  return { waiting, refused, uncounted: [...uncounted] }
 }

@@ -97,6 +97,7 @@ export function aphLane(aph: AphKeeping): Lane {
 function declared({ store, ...aph }: AphKeeping): Lane {
   return {
     id: "aph",
+    urgency: () => "awaited",
     exchange: (send, { stands }) =>
       store.where().kind === "home" || store.keepOnHome()
         ? aph.exchange(store, send, stands)
@@ -105,6 +106,7 @@ function declared({ store, ...aph }: AphKeeping): Lane {
             why: "this phone couldn't move aph's record",
           }),
     revision: () => editsOf(store.where()),
+    whole: () => editsOf(store.where()),
     subscribe: (listener) => {
       const stop = store.subscribe(listener)
       // What another version of home refused goes again (RFA1).

@@ -36,18 +36,27 @@ export function appEventsRefused(pairing: Pairing): ReadonlyArray<string> {
 export function appEventsCounts(pairing: Pairing): {
   readonly refused: number
   readonly waiting: number
+  /** When each that waits happened. */
+  readonly since: ReadonlyArray<string>
 } {
-  const refused = appEventsRefused(pairing).length
-  return { refused, waiting: appEventsWaiting().length - refused }
+  const refused = new Set(appEventsRefused(pairing))
+  const waits = appEventsWaiting().filter(({ id }) => !refused.has(id))
+  return {
+    refused: refused.size,
+    waiting: waits.length,
+    since: waits.map(({ at }) => at),
+  }
 }
 
 export const appEventsLane: Lane = {
   id: "app-events",
+  urgency: () => "later",
   exchange: (send, under) =>
     exchangeAppEvents(send, browserLocalStorage, under),
   // Both only grow: an event kept or let go, or one home refused going again
   // under another version of it (RFA1).
   revision: () => appEventsRevision() + refusedAgain.getSnapshot(),
+  whole: () => appEventsRevision() + refusedAgain.getSnapshot(),
   subscribe: (listener) => {
     const events = subscribeAppEvents(listener)
     const again = refusedAgain.subscribe(listener)

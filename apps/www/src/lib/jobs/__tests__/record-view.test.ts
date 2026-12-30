@@ -11,7 +11,6 @@ import {
   rowOf,
   sortRows,
   standOf,
-  waitingOnYou,
 } from "@/lib/jobs/record-view"
 
 import { digest } from "./fixture"
@@ -63,8 +62,10 @@ const ended = (
 
 describe("standOf", () => {
   it("names each course in one word", () => {
-    expect(standOf({ kind: "applying" })).toBe("applying")
-    expect(standOf({ kind: "unsent", result: "closed" })).toBe("unsent")
+    expect(standOf({ kind: "applying", owed: [] })).toBe("applying")
+    expect(standOf({ kind: "unsent", result: "closed", owed: [] })).toBe(
+      "unsent"
+    )
     expect(standOf(waiting("2026-10-01"))).toBe("waiting")
     // Viewed is not a reply.
     expect(standOf(waiting("2026-10-01", "viewed"))).toBe("waiting")
@@ -75,36 +76,16 @@ describe("standOf", () => {
   })
 })
 
-describe("waitingOnYou", () => {
-  it("keeps the rows whose next step is mine, longest waiting first", () => {
-    const owedAt = (since: string, reached: "reply" | "interview"): Course =>
-      waiting(since, reached, [{ id: `o-${since}`, event: reached, on: since }])
-    const offer = ended("2026-10-03", "offer", [
-      { id: "o-offer", event: "offer", on: "2026-10-03" },
-    ])
-    const rows = [
-      row("2026-10-05", "Late", owedAt("2026-10-05", "interview")),
-      row("2026-10-01", "Viewed", waiting("2026-10-01", "viewed")),
-      // Answered: a reply I said I did my part on waits on me no more.
-      row("2026-10-02", "Answered", waiting("2026-10-02", "reply")),
-      row("2026-10-03", "Offer", offer),
-      row("2026-10-04", "Rejected", ended("2026-10-04", "rejected")),
-      row("2026-10-02", "Early", owedAt("2026-10-02", "reply")),
-    ]
-    expect(waitingOnYou(rows).map((r) => r.application.company)).toEqual([
-      "Early",
-      "Offer",
-      "Late",
-    ])
-  })
-})
-
 describe("sortRows", () => {
   const rows = [
     row("2026-10-05", "beta", ended("2026-10-06", "rejected")),
     row("2026-10-01", "Acme", waiting("2026-10-02")),
     row("2026-10-08", "acme", waiting("2026-10-09", "screen")),
-    row("2026-10-09", "Cobalt", { kind: "unsent", result: "gave-up" }),
+    row("2026-10-09", "Cobalt", {
+      kind: "unsent",
+      result: "gave-up",
+      owed: [],
+    }),
   ]
   const order = (sort: Parameters<typeof sortRows>[1]): ReadonlyArray<string> =>
     sortRows(rows, sort).map((r) => r.application.key)

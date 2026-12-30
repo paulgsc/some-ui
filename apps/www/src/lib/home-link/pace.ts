@@ -1,6 +1,8 @@
 /**
  * The one pace every request this phone sends home takes a turn on (AD3):
- * `BURST` at once, then one per `MS_PER_REQUEST`, whoever sends it. Home
+ * `BURST` at once, then one per `MS_PER_REQUEST`, whoever sends it: the
+ * person's first, then what a screen brings (HERD9), then the drain's, each
+ * waiting for as long as those before it keep coming. Home
  * lets this phone a bucket of `RATE_LIMIT` that refills `RATE_LIMIT` a
  * minute (paulgsc/server `file_host`'s limiter, keyed by the phone's
  * address; 60 by default, two digits on the owner's home). A burst of 20
@@ -66,6 +68,12 @@ export type PaceMemory = {
 export type Pace = {
   /** Resolves true at the request's turn, or false once its side `leave`s. */
   readonly turn: (isUrgent: boolean) => Promise<boolean>
+  /**
+   * Resolves at the turn of what a screen brings (HERD9): after every urgent
+   * one waiting, so a tap never waits on it, and before every other. No side
+   * lets go of it: whoever asked looks again at whether it is still to go.
+   */
+  readonly screenTurn: () => Promise<void>
   /** Lets go of every turn of that side still waiting: each resolves false. */
   readonly leave: (isUrgent: boolean) => void
   /**
@@ -102,6 +110,14 @@ function trusted(kept: PaceKept | null, now: number): PaceKept | null {
 /** `ms` held to what the pace may learn. */
 const paceOf = (ms: number): number =>
   Math.min(SLOWEST_MS, Math.max(MS_PER_REQUEST, ms))
+
+/** The wait between requests by what a page kept at `now`: what home taught while it lasts, else 2 s. */
+export function paceBy(kept: PaceKept | null, now: number): number {
+  const learned = trusted(kept, now)?.learned
+  return learned === undefined || now - learned.at >= LEARNED_MS
+    ? MS_PER_REQUEST
+    : learned.ms
+}
 
 export function createPace(
   clock: Pick<HomeLinkPorts, "now" | "since" | "after">,
@@ -145,6 +161,7 @@ export function createPace(
     memory?.write(learned === null ? dated : { ...dated, learned })
   }
   const urgent: Array<(went: boolean) => void> = []
+  const screens: Array<(went: boolean) => void> = []
   const queued: Array<(went: boolean) => void> = []
   let waking = false
 
@@ -152,13 +169,13 @@ export function createPace(
     const ms = every()
     turns = Math.min(most(ms), turns + recount() / ms)
     while (turns >= 1) {
-      const next = urgent.shift() ?? queued.shift()
+      const next = urgent.shift() ?? screens.shift() ?? queued.shift()
       if (next === undefined) return
       turns -= 1
       keep()
       next(true)
     }
-    if (waking || urgent.length + queued.length === 0) return
+    if (waking || urgent.length + screens.length + queued.length === 0) return
     waking = true
     clock.after(Math.ceil((1 - turns) * ms), () => {
       waking = false
@@ -170,6 +187,11 @@ export function createPace(
     turn: (isUrgent) =>
       new Promise((resolve) => {
         ;(isUrgent ? urgent : queued).push(resolve)
+        serve()
+      }),
+    screenTurn: () =>
+      new Promise((resolve) => {
+        screens.push(() => resolve())
         serve()
       }),
     spend: (waitMs): void => {

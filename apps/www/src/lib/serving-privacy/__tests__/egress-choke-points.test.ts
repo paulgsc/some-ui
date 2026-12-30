@@ -1486,7 +1486,7 @@ describe("LA19 (MD5): only My data deletes a record on home", () => {
       ['ask.listed ? "PUT" : "DELETE"', "path"],
     ])
     expect(read(IDEA_READS)).toContain(
-      "return `/idea-lists/${ask.list}/${encodeURIComponent(ask.name)}`"
+      "return `/idea-lists/${ask.list}/${encodeText(ask.name)}`"
     )
   })
 

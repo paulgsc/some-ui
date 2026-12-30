@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest"
 import { UNREAD_RECORDS } from "@/test-support/unread-record"
 import { isFile } from "@/lib/jobs/files"
 import { FORM_USE_KEY } from "@/lib/jobs/form-use"
-import { exchangeJobs } from "@/lib/jobs/home"
+import { exchangeJobs, JOBS_BRINGS } from "@/lib/jobs/home"
 import type { JobEvent, PickRef, VoiceNote } from "@/lib/jobs/model"
 import { DIGESTS_KEPT, EMPTY, UNTOUCHED_MAX } from "@/lib/jobs/model"
 import { NO_NOTICE } from "@/lib/jobs/notice"
@@ -419,7 +419,7 @@ describe("createJobsRuntime", () => {
           },
           sync: (): void => {
             push()
-            runtime.keeping.merged([...held], first)
+            runtime.keeping.merged([...held], first, 0)
             first = false
           },
           file: (): ReadonlyArray<string> | null => {
@@ -1729,7 +1729,7 @@ describe("createJobsRuntime", () => {
     expect(outcome).toMatchObject({ type: "outcome", on: "2026-10-19" })
   })
 
-  it("leaves a form's draft and a take in hand as they are while a run with home takes picks in (PULL2)", async () => {
+  it("leaves a form's draft and a take in hand as they are while a read of home takes picks in (PULL2)", async () => {
     vi.useFakeTimers()
     try {
       const runtime = createJobsRuntime(
@@ -1751,7 +1751,7 @@ describe("createJobsRuntime", () => {
               : { events: [], runs: [] }
           ),
         })
-      await exchangeJobs(runtime.keeping, send)
+      await JOBS_BRINGS[0](runtime.keeping, send)
 
       expect(runtime.getSnapshot().state.current).toBe(today.day)
       expect(runtime.getSnapshot().drafts).toEqual(drafts)

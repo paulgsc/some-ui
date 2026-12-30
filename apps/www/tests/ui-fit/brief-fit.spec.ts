@@ -18,6 +18,17 @@ const FIXTURES: ReadonlyArray<BriefId> = [
   "brief-first",
   "brief-last",
   "jobs-asks",
+  "jobs-concerns",
+  "jobs-steps",
+  "jobs-choose",
+  "jobs-work",
+  "ask-pass",
+  "ask-exact",
+  "ask-times",
+  "ask-applied",
+  "ask-company",
+  "ask-action",
+  "ask-notice",
   "ask-bare",
 ]
 
@@ -33,14 +44,14 @@ test.describe("A next step's deck reaches the foot of the screen", () => {
       PAGE.expectBuilt()
       await page.setViewportSize({ width: phone.width, height: phone.height })
       await page.goto(PAGE.url("brief-first"), { waitUntil: "load" })
-      const next = page.getByRole("button", { name: "Next page of cards" })
+      const next = page.getByRole("button", { name: "Next page of slides" })
       await expect(next).toBeVisible()
       const gap = await page.evaluate(() => {
         const body = document.querySelector<HTMLElement>(
           "[data-scroll-intent=page]"
         )!
         const button = document.querySelector<HTMLElement>(
-          '[aria-label="Next page of cards"]'
+          '[aria-label="Next page of slides"]'
         )!
         const foot =
           body.getBoundingClientRect().bottom -

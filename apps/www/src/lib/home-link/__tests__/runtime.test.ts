@@ -22,6 +22,7 @@ type Options = {
   record?: string | null
   lost?: boolean
   answer?: (call: HomeRequest) => HomeAnswer | Promise<HomeAnswer>
+  onWrite?: (path: string) => void
   write?: CredentialPort["write"]
   clear?: CredentialPort["clear"]
   read?: CredentialPort["read"]
@@ -78,6 +79,7 @@ function setup(options: Options = {}): Home {
     },
     now: clock.now,
     after: clock.after,
+    ...(options.onWrite === undefined ? {} : { onWrite: options.onWrite }),
   })
   return {
     link,
@@ -622,6 +624,34 @@ describe("the home link", () => {
     expect(home.link.getSnapshot().homeBusyUntil).toBeNull()
   })
 
+  it("tells each write to home, the person's and a lane's, as it is asked and as it ends however it ends, and no read (HERD5)", async () => {
+    const told: Array<string> = []
+    const home = setup({
+      record: JSON.stringify({ base: HOME.base, token: "t" }),
+      onWrite: (path) => told.push(path),
+      answer: ({ url }) => {
+        told.push("sent")
+        return url.endsWith("/lost")
+          ? Promise.reject(new Error("no answer"))
+          : { status: 200, body: "{}" }
+      },
+    })
+    await home.link.load()
+    for (const run of [home.link.keep, home.link.send, home.link.drain]) {
+      await run((send) => send("GET", "/read"))
+      expect(told.splice(0)).toEqual(["sent"])
+      await run((send) => send("PUT", "/kept"))
+      expect(told.splice(0)).toEqual(["/kept", "sent", "/kept"])
+      await run((send) =>
+        send("POST", "/lost").then(
+          () => undefined,
+          () => undefined
+        )
+      )
+      expect(told.splice(0)).toEqual(["/lost", "sent", "/lost"])
+    }
+  })
+
   it("learns home's rate once a busy stretch: requests already out that come back busy too teach nothing more (HERD1)", async () => {
     const clock = fakeClock()
     const out: Array<(answer: HomeAnswer) => void> = []
@@ -854,13 +884,13 @@ describe("the home link", () => {
       base: "https://other.example/api/v1",
       host: "other.example",
     }
-    let late: (answer: HomeAnswer) => void = () => undefined
+    const late: Array<(answer: HomeAnswer) => void> = []
     const home = setup({
       record: JSON.stringify({ base: HOME.base, token: "t", id: "p1" }),
       answer: (call) => {
         if (call.url === `${HOME.base}/auth/session`) {
           return new Promise<HomeAnswer>((resolve) => {
-            late = resolve
+            late.push(resolve)
           })
         }
         return {
@@ -871,9 +901,11 @@ describe("the home link", () => {
     })
     await home.link.load()
     const checked = home.link.check()
+    // Gone before the Unpair: one still waiting its turn then never goes.
+    await vi.waitFor(() => expect(late).toHaveLength(1))
     await drive(home, home.link.unpair())
     await drive(home, home.link.pair(OTHER, "K7QF2M9X"))
-    late({ status: 429, body: "", retryAfter: "600" })
+    late[0]?.({ status: 429, body: "", retryAfter: "600" })
     await checked
     expect(home.link.getSnapshot()).toMatchObject({
       link: { kind: "paired", base: OTHER.base },

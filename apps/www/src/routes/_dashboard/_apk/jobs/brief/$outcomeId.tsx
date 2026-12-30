@@ -15,7 +15,9 @@ const BriefRoute = (): JSX.Element | null => {
   const { card } = Route.useSearch()
   const navigate = Route.useNavigate()
   return import.meta.env.VITE_DEVICE_BACKEND === "true" ? (
+    // A screen of its own for each ask, since one leads to another.
     <BriefScreen
+      key={outcomeId}
       outcomeId={outcomeId}
       card={card ?? 0}
       onCard={(to) =>

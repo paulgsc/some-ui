@@ -23,6 +23,8 @@ import javax.crypto.IllegalBlockSizeException;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * The phone's pairing with the home server (apps/www src/lib/home-link): the
@@ -68,7 +70,14 @@ public class HomeCredentialPlugin extends Plugin {
             return;
         }
         try {
-            result.put("record", decrypt(stored));
+            String record = decrypt(stored);
+            result.put("record", record);
+            String base = baseOf(record);
+            if (base != null) {
+                NativeSends sends = ClockOutbox.sends(getContext(), base);
+                result.put("busyForMs", sends.heardLeft());
+                result.put("keptBusyForMs", sends.busyLeft());
+            }
             result.put("lost", false);
         } catch (Lost lost) {
             prefs.edit().remove(RECORD).commit();
@@ -124,6 +133,24 @@ public class HomeCredentialPlugin extends Plugin {
         call.resolve();
     }
 
+    /**
+     * The home at `base` asked the page to leave it alone for `forMs`:
+     * nothing native goes to it meanwhile (NativeSends). What native code
+     * heard of the paired home comes with `read`, and, for a page just
+     * opened, what the page before it told.
+     */
+    @PluginMethod
+    public void busy(PluginCall call) {
+        Double forMs = call.getDouble("forMs");
+        String base = call.getString("base");
+        if (forMs == null || base == null) {
+            call.reject("base and forMs are required");
+            return;
+        }
+        ClockOutbox.sends(getContext(), base).told(forMs.longValue());
+        call.resolve();
+    }
+
     // commit(), not apply(), throughout (Lint's ApplySharedPref): unpairing
     // and a dropped unreadable record must be gone from disk before the page
     // is told they are (LA22), not some time after.
@@ -143,6 +170,15 @@ public class HomeCredentialPlugin extends Plugin {
         try {
             return decrypt(stored);
         } catch (Exception unreadable) {
+            return null;
+        }
+    }
+
+    /** The home a pairing's record names, or null for a record that names none. */
+    private static String baseOf(String record) {
+        try {
+            return new JSONObject(record).optString("base", null);
+        } catch (JSONException notOne) {
             return null;
         }
     }

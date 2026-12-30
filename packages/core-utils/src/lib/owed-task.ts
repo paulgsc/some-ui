@@ -1,5 +1,6 @@
 import { assertNever } from "./assert-never"
 import { addDays } from "./date-utils"
+import { encodeText } from "./string-utils"
 
 /**
  * An owed task (#3826, JOBMAIL-ACT): the generic node behind every flow
@@ -196,6 +197,10 @@ export function taskDueDay(
   return by ?? addDays(arrived, defaultDays)
 }
 
+/** The `mailto:` link that opens my mail app on a new message to `to`. */
+export const mailtoAddress = (to: string): string =>
+  `mailto:${encodeText(to).replace(/%40/g, "@")}`
+
 /**
  * The `mailto:` link that opens my mail app with a ready reply (RFC 6068):
  * addressed, with its subject and body, line breaks as CRLF. Nothing sends
@@ -203,7 +208,6 @@ export function taskDueDay(
  */
 export function mailtoOf(act: TaskAct & { via: "reply" }): string {
   const encode = (text: string): string =>
-    encodeURIComponent(text.replace(/\r?\n/g, "\r\n"))
-  const to = encodeURIComponent(act.to).replace(/%40/g, "@")
-  return `mailto:${to}?subject=${encode(act.subject)}&body=${encode(act.body)}`
+    encodeText(text.replace(/\r?\n/g, "\r\n"))
+  return `${mailtoAddress(act.to)}?subject=${encode(act.subject)}&body=${encode(act.body)}`
 }

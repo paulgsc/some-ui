@@ -132,9 +132,9 @@ export function reflectionsGoing(
   )
 }
 
-/** How many of them wait: what home doesn't hold as it is now. */
-export const reflectionsWaiting = (sent: Sent): number =>
-  writtenToSend(reflections.getSnapshot().kept, sent).length
+/** Those of them that wait: what home doesn't hold as it is now. */
+export const reflectionsWaiting = (sent: Sent): ReadonlyArray<Written> =>
+  writtenToSend(reflections.getSnapshot().kept, sent)
 
 /**
  * Lets go of the written reflections past the offline set that home said, in
@@ -149,9 +149,9 @@ export function letGoHeldReflections(answers: Answers): void {
 export const promptsGoing = (): Array<PendingAsk> =>
   promptsPending(sceneAsks.kept())
 
-/** How many of them wait: what home doesn't hold as it is now. */
-export const promptsWaiting = (sent: Sent): number =>
-  promptsToSend(sceneAsks.kept(), sent).length
+/** Those of them that wait: what home doesn't hold as it is now. */
+export const promptsWaiting = (sent: Sent): ReadonlyArray<PendingAsk> =>
+  promptsToSend(sceneAsks.kept(), sent)
 
 /**
  * Lets go of the asks home said, in this run (`answers`), it holds as they

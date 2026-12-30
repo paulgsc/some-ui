@@ -19,6 +19,7 @@ import type { Unsendable, VoiceRefusal } from "@/lib/voice-home/model"
 
 import type { ClearEnd } from "./clear"
 import type { KeptState } from "./kept-model"
+import type { LaneWait } from "./lane-wait"
 import type { LaneCounts, LaneId, LaneKind } from "./lanes"
 import type { Pairing } from "./model"
 import type { RefusedKind } from "./refused-records"
@@ -258,6 +259,52 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     unread: null,
   },
 }
+
+/** `minutes` as a person says how long: whole minutes, or hours past ninety. */
+function aboutSaid(minutes: number): string {
+  if (minutes <= 1) return "a minute"
+  if (minutes < 90) return `${String(minutes)} minutes`
+  return counted(Math.round(minutes / 60), "hour")
+}
+
+/**
+ * Since when the oldest of what waits has, and about how long all of it takes
+ * (HERD10, `./lane-wait`), in the mark's sheet: always words, so the line
+ * never leaves a gap. `goes`: it can go now, with home there to take it, so a
+ * time means something.
+ */
+export function waitLine(
+  wait: LaneWait | null,
+  goes: boolean,
+  now: Date
+): string {
+  if (wait === null) return WAIT.none
+  const { since, isAll, minutes } = wait
+  const said = [
+    ...(since === null
+      ? []
+      : [
+          `The oldest ${isAll ? "" : "counted so far "}is from ${whenSaid(since, now)}.`,
+        ]),
+    ...(minutes === null || !goes
+      ? []
+      : [`All of it takes about ${aboutSaid(minutes)} with the app open.`]),
+  ]
+  return said.length === 0 ? WAIT.unknown : said.join(" ")
+}
+
+/** What a mark's sheet says of the wait where it gives no date or time. */
+export const WAIT = {
+  reading: "Checking how long this has waited…",
+  sending: "Sending now. What is left is counted again after.",
+  unknown: "How long this has waited isn't known.",
+  none: "Nothing waits now.",
+} as const
+
+/** How a lane stands where what waits can go: not away, turned back or unpaired. */
+const GOING: ReadonlySet<How> = new Set(["waiting", "its-turn"])
+export const canGoNow = ({ how }: Pick<LaneView, "how">): boolean =>
+  how !== null && GOING.has(how)
 
 /** The words every lane's sheet shares. */
 export const SHEET = {
@@ -714,7 +761,22 @@ function rowOf(row: Row, facts: LaneFacts): LaneRow {
   }
 }
 
-/** How a lane is kept, in `words`, from `facts`. */
+/**
+ * How a lane is kept, in `words`, from `facts`.
+ *
+ * **UTD1 (promise): a record is said to be up to date only once home has
+ * answered for it.**
+ * - _Claim:_ `laneView` gives the mark `current`, and the words "Up to date",
+ *   only where the lane's last run ended `synced`, with nothing waiting and
+ *   nothing refused.
+ * - _Family:_ every way a run ends (`KeptRun`), or none yet × what waits ×
+ *   what home refused × which lane.
+ * - _Proof:_ `__tests__/words.test.ts` runs every such state of every lane;
+ *   the last switch is exhaustive over `KeptRun`, so a new ending doesn't
+ *   compile without its words.
+ * - _Tolerance:_ it is up to date as of that run: what another phone sent
+ *   home since isn't known here.
+ */
 export function laneView(words: LaneWords, facts: LaneFacts): LaneView {
   const rows = words.rows.map((row) => rowOf(row, facts))
   const notes = [
@@ -905,7 +967,32 @@ export function laneView(words: LaneWords, facts: LaneFacts): LaneView {
   if (last === null) {
     return show("kept", null, "Kept on home", "Kept on home.")
   }
-  return show("kept", "current", "On home", "Kept on home. Up to date.")
+  // What is left once every trouble has been said: up to date only after home
+  // answered (UTD1), so a new way for a run to end needs its own words here.
+  switch (last.kind) {
+    case "synced": {
+      return show("kept", "current", "On home", "Kept on home. Up to date.")
+    }
+    case "busy": {
+      return show(
+        "kept",
+        "its-turn",
+        "Waiting its turn",
+        "Waiting its turn. This phone and home go through one record at a time."
+      )
+    }
+    case "stopped": {
+      return show(
+        "kept",
+        "its-turn",
+        "Not finished",
+        "Stopped part way. It goes on while the app is open."
+      )
+    }
+    default: {
+      return assertNever(last)
+    }
+  }
 }
 
 /**

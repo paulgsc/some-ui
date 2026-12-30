@@ -28,20 +28,14 @@ import { hasAudience } from "@/lib/build-profile"
 import { useMinuteClock } from "@/lib/clock"
 import { usePlace } from "@/lib/engagement-places"
 import { phoneJobs } from "@/lib/jobs"
-import { isFromMail } from "@/lib/jobs/briefs"
-import {
-  applicationsOf,
-  courseOf,
-  owedOf,
-  waitingReplies,
-} from "@/lib/jobs/course"
+import { CONCERN_WORDS } from "@/lib/jobs/concern-words"
+import type { Level } from "@/lib/jobs/concerns"
+import { asksAt, asksOf, newOf } from "@/lib/jobs/concerns"
 import { currentDigest, disagreed, kitOf, placesFull } from "@/lib/jobs/digests"
 import type { JobsState } from "@/lib/jobs/model"
 import { morningOf, offersDrive } from "@/lib/jobs/morning"
 import { pickOffer, TODAY_PLACES } from "@/lib/jobs/offers"
 import type { PickAffordance } from "@/lib/jobs/offers"
-import type { Row } from "@/lib/jobs/record-view"
-import { rowOf, waitingOnYou } from "@/lib/jobs/record-view"
 import {
   decisionOf,
   openOf,
@@ -50,6 +44,7 @@ import {
   standingOf,
 } from "@/lib/jobs/standing"
 import { doneOn, nextPick } from "@/lib/jobs/today"
+import { followed, letGo, opened, tidings } from "@/lib/jobs/today-list"
 import {
   answersDrafted,
   breaksRules,
@@ -80,23 +75,18 @@ import {
   saidWouldHavePicked,
   seeAll,
   sendIt,
-  showWaiting,
   stillOpen,
   trackHeading,
-  waitsOnYouFirst,
-  waitsOnYouHeading,
-  waitsOnYouNow,
   whyItFits,
   wouldHavePicked,
 } from "@/lib/jobs/words"
 import { ScreenVisitContext, useScreenVisit } from "@/lib/screen-visit"
 import { postingLine, sectionHeading } from "@/components/job-reading"
 
-import { ApplicationCard } from "./applications"
 import { ComingUp } from "./brief-links"
-import { InboxWait } from "./inbox-waits"
+import { Concerns, YourWork } from "./concerns"
 import { MorningCard } from "./morning-card"
-import { OpenDigest, Problem, useJourneyContext } from "./parts"
+import { OpenDigest, Problem, useJobs, useJourneyContext } from "./parts"
 
 /**
  * A pick's place in Jobs: a link on the phone, plain elsewhere. With `card`,
@@ -575,7 +565,15 @@ const HowPicked = ({
   )
 }
 
-export const JobsToday = (): JSX.Element => {
+export const JobsToday = ({
+  level,
+  onToday,
+}: {
+  /** Where among what waits on me it stands: the route's. */
+  level: Level
+  /** Asks for the concerns themselves, from a level under them. */
+  onToday: () => void
+}): JSX.Element => {
   // Today's visit (ENGAGE): the picks it lists are offered on it, and the one
   // opened is taken (WALK5, C861).
   const [visit] = useState(() => pageVisit(document))
@@ -584,7 +582,7 @@ export const JobsToday = (): JSX.Element => {
   usePlace(TODAY_PLACES, "today")
   return (
     <ScreenVisitContext.Provider value={visit}>
-      <Today />
+      <Today level={level} onToday={onToday} />
     </ScreenVisitContext.Provider>
   )
 }
@@ -592,105 +590,133 @@ export const JobsToday = (): JSX.Element => {
 /**
  * Today, opened on what waits on me while anything does: answering a reply,
  * a screen, an interview or an offer comes before picking new jobs (the
- * owner, #3789: "we want to be on that page first"; C1960). The replies in
- * my inbox that matched no job wait there too. Today's picks sit one step
- * behind, never hidden.
+ * owner, #3789: "we want to be on that page first"; C1960). Each ask sits in
+ * one concern (`./concerns`, JC4), and today's picks one step behind them,
+ * never hidden and in no count.
  *
- * Which it opens on is chosen once, as it opens, and let go for good once
- * nothing waits, so what is heard while I work through the picks never takes
- * the screen from under me (HS1). It says so over the screen instead, with a
- * way to what now waits (C1961).
+ * Which it opens on is chosen as it opens, and once nothing listed waits the
+ * picks are up, so what is heard while I work through them never takes the
+ * screen from under me (HS1). It says so over the screen instead, with a way
+ * to what now waits, and once I let that go, at the foot of the picks
+ * (C1961, `lib/jobs/today-list`).
  */
-const Today = (): JSX.Element => {
+const Today = ({
+  level,
+  onToday,
+}: {
+  level: Level
+  /** Asks for the concerns themselves, from a level under them. */
+  onToday: () => void
+}): JSX.Element => {
   const { state } = useJourneyContext()
-  const day = dayOf(useMinuteClock())
-  const rowsOf = (of: JobsState): ReadonlyArray<Row> =>
-    waitingOnYou(
-      applicationsOf(of).map((a) => rowOf(a, courseOf(of, a, day, dayOf)))
-    )
-  const rows = rowsOf(state)
-  const replies = waitingReplies(state.log)
-  const owed = [
-    ...rows.flatMap((r) => owedOf(r.course).map((o) => o.id)),
-    ...replies.map((w) => w.id),
-  ]
-  // What waited when the list was last shown or I was told of it. Only
-  // those are listed; one that waits since is said over the screen, never
-  // put into the list under me, nor into a job's card there (HS1, C1961).
-  const [known, setKnown] = useState<ReadonlySet<string>>(() => new Set(owed))
-  // One I record myself, on a card already here, is shown at once.
-  const mine = rows
-    .map((r) => owedOf(r.course).map((o) => o.id))
-    .filter((ids) => ids.some((id) => known.has(id)))
-    .flat()
-    .filter((id) => !known.has(id) && !isFromMail(state, id))
-  if (mine.length > 0) setKnown(new Set([...known, ...mine]))
-  const unknown = new Set(owed.filter((id) => !known.has(id)))
-  const shownRows = rowsOf({
-    ...state,
-    log: state.log.filter((e) => !unknown.has(e.id)),
-  })
-  const shownReplies = replies.filter((w) => known.has(w.id))
-  const shown = shownRows.length + shownReplies.length
-  const freshReplies = replies.filter((w) => !known.has(w.id)).length
-  const freshJobs = rows.filter((r) =>
-    owedOf(r.course).some((o) => !known.has(o.id))
-  )
-  const fresh = freshJobs.length + freshReplies
-  // Read once, as Today opens, and let go for good once nothing listed waits.
-  const [opensOnWaiting, setOpensOnWaiting] = useState(shown > 0)
-  if (opensOnWaiting && shown === 0) setOpensOnWaiting(false)
+  // Pacific, as each ask's day is.
+  const today = pacificDay(useMinuteClock())
+  const asks = asksOf(state, useJobs().drafts)
+  // What I began is mine to go back to, shown as it is now; only what is new
+  // to me holds its place.
+  const news = newOf(asks)
+  const work = asks.filter((a) => a.at !== "new")
+  // Only what waited when the list was last shown is listed, each where it
+  // stood then: one that waits since is said over the screen, and a deck that
+  // comes for one moves it at my next visit, never under me (HS1, C1961).
+  const [listing, setListing] = useState(() => opened(news))
+  const now = followed(listing, news, level)
+  if (now !== listing) setListing(now)
+  const { fresh, putOff } = tidings(now, news)
+  // Whether this phone has read all home holds. Until it has, a list may lack
+  // a request, and an empty one can't be said to be empty.
+  const { recordRead, recordLacks } = state.home
+  const hasAll = recordRead && recordLacks === 0
+  const [hasLacked, setHasLacked] = useState(!hasAll)
+  if (!hasAll && !hasLacked) setHasLacked(true)
   const [onward, setOnward] = useState(false)
-  const first = opensOnWaiting && shown > 0
-  const told = (): void => setKnown(new Set([...known, ...owed]))
-  return (
-    <div className="flex flex-col gap-4">
+  const show = (): void => {
+    setListing(opened(news))
+    setOnward(false)
+    onToday()
+  }
+  const notices = (
+    <>
       <Problem />
       {fresh > 0 && (
         <Notice
-          onDismiss={told}
-          action={{
-            label: showWaiting(fresh),
-            onClick: () => {
-              told()
-              setOpensOnWaiting(true)
-              setOnward(false)
-            },
-          }}
+          onDismiss={() => setListing(letGo(now, news))}
+          action={{ label: CONCERN_WORDS.show(fresh), onClick: show }}
         >
-          {waitsOnYouNow(freshJobs.length, freshReplies)}
+          {CONCERN_WORDS.fresh(fresh)}
         </Notice>
       )}
+    </>
+  )
+  // Once said, it stays while I look, whatever is read since.
+  const lacking = hasLacked && (
+    <p className="text-muted-foreground text-xs">
+      {hasAll ? CONCERN_WORDS.nowAll : CONCERN_WORDS.notAll}
+    </p>
+  )
+  // A concern or a step is a screen of its own, which Back leaves for Today.
+  if (level.at !== "concerns") {
+    return (
+      <div className="flex flex-col gap-4">
+        {notices}
+        <Concerns
+          asks={level.at === "work" ? work : now.listed}
+          level={level}
+          today={today}
+          empty={
+            hasAll
+              ? fresh +
+                  putOff +
+                  asksAt(
+                    asks.filter((a) => a.at !== "awaiting"),
+                    level
+                  ).length >
+                0
+                ? CONCERN_WORDS.noneLeft
+                : CONCERN_WORDS.empty
+              : null
+          }
+        />
+        {lacking}
+      </div>
+    )
+  }
+  const first = now.listed.length > 0
+  return (
+    <div className="flex flex-col gap-4">
+      {notices}
       {first && (
-        <section className="flex flex-col gap-3">
-          <h2 className={sectionHeading}>{waitsOnYouHeading}</h2>
-          <p className="text-muted-foreground text-sm">
-            {waitsOnYouFirst(shownRows.length, shownReplies.length)}
-          </p>
-          <ul className="flex flex-col gap-2">
-            {shownRows.map((r) => (
-              <ApplicationCard
-                key={r.application.key}
-                row={r}
-                outlook="ahead"
-              />
-            ))}
-            {shownReplies.map((w) => (
-              <InboxWait key={w.id} reply={w} />
-            ))}
-          </ul>
-          <Button
-            type="button"
-            variant="outline"
-            aria-expanded={onward}
-            onClick={() => setOnward((open) => !open)}
-          >
-            {onToNewPicks(onward)}
-          </Button>
-        </section>
+        <Concerns asks={now.listed} level={level} today={today} empty={null} />
       )}
-      <ComingUp />
+      {lacking}
+      <YourWork asks={work} today={today} />
+      <ComingUp
+        elsewhere={
+          new Set(work.filter((a) => a.at === "awaiting").map((a) => a.id))
+        }
+      />
+      {first && (
+        <Button
+          type="button"
+          variant="ghost"
+          className="text-muted-foreground"
+          aria-expanded={onward}
+          onClick={() => setOnward((open) => !open)}
+        >
+          {onToNewPicks(onward)}
+        </Button>
+      )}
       {(!first || onward) && <TodayPicks />}
+      {putOff > 0 && (
+        <Button
+          type="button"
+          variant="ghost"
+          className="text-muted-foreground"
+          onClick={show}
+        >
+          {CONCERN_WORDS.putOff(putOff)}
+        </Button>
+      )}
     </div>
   )
 }

@@ -5811,6 +5811,41 @@ describe("a step settled from mail rides outcome (MB2, JOBMAIL-ACT)", () => {
         expect.stringContaining(why),
       ])
     }
+    const appointments: {
+      takes: ReadonlyArray<object>
+      refuses: ReadonlyArray<object>
+    } = JSON.parse(
+      readFileSync(
+        fileURLToPath(
+          new URL(
+            "../../../../packages/job-desk/src/__tests__/fixtures/appointments.json",
+            import.meta.url
+          ).href
+        ),
+        "utf8"
+      )
+    )
+    const said = async (appointment: object): Promise<string | null> => {
+      const response = await asRoutine(
+        { ...booked, appointment },
+        `${booked.id}.json`
+      )
+      return response.status === 201 ? null : await response.text()
+    }
+    for (const appointment of appointments.takes) {
+      expect([appointment, await said(appointment)]).toEqual([
+        appointment,
+        null,
+      ])
+    }
+    for (const appointment of appointments.refuses) {
+      expect([appointment, await said(appointment)]).toEqual([
+        appointment,
+        expect.stringMatching(
+          /^{"error":"the appointment's (at|mode|join|place) must be null or/
+        ),
+      ])
+    }
     expect(await json(await asRoutine(booked, "booking-other.json"))).toEqual({
       error: "the name must carry the booking's id",
     })

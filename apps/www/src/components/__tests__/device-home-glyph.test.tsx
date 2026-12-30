@@ -36,6 +36,7 @@ import type { AphKeeping } from "@/lib/home-link/aph"
 import type { JobsState } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
 import { NO_NOTICE } from "@/lib/jobs/notice"
+import { FRESH_MS } from "@/lib/pull-refresh/policy"
 import type { SessionRecord } from "@/lib/tenant/types"
 
 const home = vi.hoisted(
@@ -325,6 +326,44 @@ describe("Practice's sharing mark", () => {
     expect(new Set(forms).size).toBe(forms.length)
   })
 
+  it("says since when the oldest waits as its sheet opens, and a time to go only while it can go (HERD10)", async () => {
+    jobsRecord(2)
+    await mount("jobs", false)
+    fireEvent.click(mark(/Where the Jobs record is kept/))
+    const line = await screen.findByText(/^The oldest is from Oct 18/)
+    expect(line.textContent).toMatch(/All of it takes about a minute/)
+    cleanup()
+    // Home can't be reached: how long it takes isn't known.
+    await mount("jobs")
+    await waitFor(() =>
+      expect(howOf(mark(/Where the Jobs record is kept/))).toBe("no-answer")
+    )
+    fireEvent.click(mark(/Where the Jobs record is kept/))
+    const away = await screen.findByText(/^The oldest is from Oct 18/)
+    expect(away.textContent).not.toMatch(/takes about/)
+    cleanup()
+    // Unpaired, none waits to go.
+    home.credential = null
+    vi.resetModules()
+    await mount("jobs")
+    fireEvent.click(mark(/Where the Jobs record is kept/))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(screen.queryByText(/The oldest is from/)).toBeNull()
+  })
+
+  it("says no time while a send is under way, which knows what it took only as it ends (HERD10)", async () => {
+    home.answer = (call): Promise<{ status: number; body: string }> =>
+      new URL(call.url).pathname.includes("/sessions")
+        ? new Promise(() => undefined)
+        : Promise.resolve({ status: 503, body: "" })
+    await mount()
+    await waitFor(() => expect(howOf(mark())).toBe("sending"))
+    fireEvent.click(mark())
+    const { WAIT } = await import("@/lib/home-link/words")
+    expect(screen.getByText(WAIT.sending)).toBeTruthy()
+    expect(screen.queryByText(/takes about/)).toBeNull()
+  })
+
   it("sends nothing of its own: the shell's drain sends, and the mark says how it went", async () => {
     await mount("practice", false)
     await act(() => Promise.resolve())
@@ -337,8 +376,9 @@ describe("Practice's sharing mark", () => {
     await mount()
     await waitFor(() => expect(home.sent.length).toBeGreaterThan(0))
     await waitFor(() => expect(howOf(mark())).toBe("no-answer"))
-    // Sessions go first, as the drain orders them.
-    expect(sentSince(0)[0]).toBe("/api/v1/sessions")
+    // Quickfire's cards are asked for first (CBU1), and find no answer, which
+    // holds the rest.
+    expect(sentSince(0)[0]).toBe("/api/v1/quickfire-sets")
     // The shell asks once whether home works with this build, at home's own
     // address and without the credential (#2843).
     const asks = home.sent.filter(
@@ -383,7 +423,7 @@ describe("the Jobs record's mark", () => {
     ).toBeTruthy()
   })
 
-  it("sends a round pasted in Rust Rounds home from the shell, and brings home's rounds back (RR4b)", async () => {
+  it("sends a round pasted in Rust Rounds home from the shell, and brings home's rounds back once Rust Rounds opens (RR4b, C3106)", async () => {
     const { INDEXING_01, keptRounds } = await import("@some-ui/rust-rounds")
     const pasted = { ...INDEXING_01, id: "indexing-02" }
     const store = keptRounds(localStorage)
@@ -411,9 +451,14 @@ describe("the Jobs record's mark", () => {
       })
     }
     await mount("jobs")
+    await waitFor(() => expect(store.held().home.sent).toEqual([pasted.id]))
+    expect(store.held().home.fetched).toEqual([])
+    const { watchRustScreen } = await import("@/lib/home-link/rust-reads")
+    const stop = watchRustScreen()
     await waitFor(() =>
       expect(store.held().home.fetched).toEqual([fromHome.id])
     )
+    stop()
   })
 })
 
@@ -524,6 +569,36 @@ async function mountAph(
   await act(() => Promise.resolve())
 }
 
+describe("the order the shell asks its lanes in (CBU1)", () => {
+  it("is Quickfire's cards first, and how the app was used last, whatever waits", async () => {
+    home.answer = (): Promise<{ status: number; body: string }> =>
+      Promise.resolve({ status: 422, body: "{}" })
+    jobsRecord(3)
+    const { recordEngagement } = await import("@/lib/app-events")
+    for (const id of ["u1", "u2"])
+      recordEngagement(
+        {
+          kind: "offered",
+          pipeline: "topik",
+          affordance: "routine-lens",
+          surface: "apk",
+          at: "2026-12-29T22:00:00.000Z",
+        },
+        null,
+        id
+      )
+    await mount()
+    const asked = (): Array<string> =>
+      home.sent
+        .map((call) => new URL(call.url).pathname.replace("/api/v1/", ""))
+        // Home's word on itself goes beside the lanes.
+        .filter((path) => !path.startsWith("/") && !path.startsWith("phones"))
+    await waitFor(() => expect(asked()).toContain("app-events/u2"))
+    expect(asked().at(0)).toBe("quickfire-sets")
+    expect(asked().slice(-2)).toEqual(["app-events/u1", "app-events/u2"])
+  })
+})
+
 describe("aph's mark", () => {
   it("moves aph to home on a paired phone's first run, and sends", async () => {
     home.answer = silentOnly("/aph")
@@ -625,6 +700,7 @@ describe("a pull (PULL3)", () => {
     const lanes = (["practice", "jobs", "rust-rounds"] as const).map(
       (id): Lane => ({
         id,
+        urgency: () => "awaited",
         exchange: (send) => send("PUT", `/${id}/1`).then(() => SYNCED),
         revision: () => 0,
         subscribe: () => () => undefined,
@@ -654,7 +730,13 @@ describe("a pull (PULL3)", () => {
     await waitFor(() => expect(new Set(sentSince(0)).size).toBe(3))
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     const before = home.sent.length
+    // The lanes have just run, so those runs answer the first pull (HERD5).
     expect(await pull()).toEqual([])
+    expect(sentSince(before)).toEqual([])
+    const later = Date.now() + FRESH_MS
+    const now = vi.spyOn(Date, "now").mockImplementation(() => later)
+    expect(await pull()).toEqual([])
+    now.mockRestore()
     expect(sentSince(before).sort()).toEqual(
       ["/api/v1/jobs", "/api/v1/practice", "/api/v1/rust-rounds"].sort()
     )
@@ -666,31 +748,23 @@ describe("a pull (PULL3)", () => {
     await mount()
     await waitFor(() => expect(howOf(mark())).toBe("failed"))
     // The watch's first runs, each step one request home fails, are over.
-    await waitFor(() => expect(new Set(sentSince(0)).size).toBe(7))
+    await waitFor(() => expect(new Set(sentSince(0)).size).toBe(6))
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     const before = home.sent.length
     const { PULL_HOME } = await import("@/lib/home-link/words")
     expect(await pull()).toEqual([PULL_HOME.what])
     // One run each, and each step of it asked once, however the one before it
-    // failed (STEP1): Practice's sessions, then home's paces and
-    // tally of read aloud (KPT1); the Jobs record, its runs and its
-    // briefs, then the interview weeks; Rust Rounds' rounds, then its weeks.
+    // failed (STEP1): Quickfire's cards (CBU1); Practice's sessions, then home's paces and
+    // tally of read aloud (KPT1); the Jobs record (what
+    // its screens bring is read beside it, HERD9, as all that Rust Rounds'
+    // does, whose lane has nothing to send).
     const asked = home.sent
       .slice(before)
       .map(({ url }) => new URL(url).pathname.replace("/api/v1", ""))
       .filter((path) => path !== "/compat" && !path.startsWith("/phone/"))
-    expect(asked[0]).toMatch(/^\/sessions\//)
-    expect(asked.slice(1)).toEqual([
-      "/korean/pace",
-      "/korean/tally",
-      "/jobs",
-      "/jobs/runs",
-      "/jobs/briefs",
-      "/interview-weeks",
-      "/rust-rounds",
-      "/rust-weeks",
-      "/quickfire-sets",
-    ])
+    expect(asked[0]).toBe("/quickfire-sets")
+    expect(asked[1]).toMatch(/^\/sessions\//)
+    expect(asked.slice(2)).toEqual(["/korean/pace", "/korean/tally", "/jobs"])
     expect(howOf(mark())).toBe("failed")
   })
 
