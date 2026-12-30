@@ -151,6 +151,7 @@ const notesRefresher: Refresher = {
     if (!wasHeard(homeNotes.ended()))
       throw new Error("home's notes couldn't be read just now")
   },
+  stands: () => wasHeard(homeNotes.ended()),
 }
 
 /** Asks home for its notes while a screen shows them, until the returned stop. */

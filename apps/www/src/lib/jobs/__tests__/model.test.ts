@@ -637,6 +637,7 @@ describe("courseOf", () => {
     const late = step(interview, {
       type: "home-record",
       whole: false,
+      lacks: 0,
       events: [
         {
           id: "mail-2",
@@ -662,6 +663,7 @@ describe("courseOf", () => {
     const late = step(interview, {
       type: "home-record",
       whole: false,
+      lacks: 0,
       events: [
         {
           id: "mail-1",
@@ -807,6 +809,7 @@ describe("courseOf", () => {
     const settled = step(both, {
       type: "home-record",
       whole: false,
+      lacks: 0,
       events: [
         {
           id: `step-${screen.id}`,
@@ -1197,7 +1200,8 @@ describe("what home read from mail beyond a reply (C1940, C1942)", () => {
   const fromHome = (
     state: JobsState,
     events: ReadonlyArray<JobEvent>
-  ): JobsState => step(state, { type: "home-record", whole: false, events })
+  ): JobsState =>
+    step(state, { type: "home-record", whole: false, lacks: 0, events })
 
   it("lists an application read from a confirmation, sent the day it was, beside the picks", () => {
     const state = fromHome(record(opened, { type: "taken", ...ref() }), [
@@ -1317,6 +1321,15 @@ describe("what home read from mail beyond a reply (C1940, C1942)", () => {
       source: "mail" as const,
     }
     expect(waitingReplies(fromHome(EMPTY, [WAITING, settled]).log)).toEqual([])
+    const off = {
+      id: "booking-mail-w1-b1",
+      at: "2026-12-13T10:00:00.000Z",
+      type: "step-booking" as const,
+      outcomeId: "mail-w1",
+      says: "cancelled" as const,
+      source: "mail" as const,
+    }
+    expect(waitingReplies(fromHome(EMPTY, [WAITING, off]).log)).toEqual([])
   })
 
   it("keeps a reply that waits until I say I did my part, and takes a later answer", () => {

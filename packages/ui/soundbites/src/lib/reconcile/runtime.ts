@@ -16,7 +16,7 @@ import type { Playback, Player, WatchPage } from "@some-ui/voice-capture"
 import { readWhileShown } from "@some-ui/voice-capture"
 import type { HearAgainAnswer } from "@soundbites/lib/hear-again/model"
 import type { Refresh } from "@soundbites/lib/refresh"
-import { checkAgainOf } from "@soundbites/lib/refresh"
+import { refresherOf } from "@soundbites/lib/refresh"
 
 import type {
   ActAnswer,
@@ -264,14 +264,13 @@ export function createReconcile(ports: ReconcilePorts): ReconcileRuntime {
       const unhear = ports.deletes?.((ids) => {
         if (attached) send({ type: "deleted", ids })
       })
-      const unpull = ports.refresh?.({
-        what: RECONCILE_WORDS.pullWhat,
-        checkAgain: checkAgainOf({
+      const unpull = ports.refresh?.(
+        refresherOf(RECONCILE_WORDS.pullWhat, {
           getSnapshot: () => state,
           subscribe,
           readAgain: () => send({ type: "readAgain" }),
-        }),
-      })
+        })
+      )
       send({ type: "entered" })
       return (): void => {
         unpull?.()

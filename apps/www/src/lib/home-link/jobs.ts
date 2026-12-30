@@ -76,6 +76,7 @@ export function jobsFiles(): ReadonlyArray<OutgoingFile> {
 
 export const jobsLane: LaneOf<"jobs"> = {
   id: "jobs",
+  urgency: () => "awaited",
   exchange: (send, { pairing }) => exchangeJobsLane(send, pairing),
   // The log's length doubled, so a notice filing coming owed or settling
   // never lands on the value of another log length; then each interview

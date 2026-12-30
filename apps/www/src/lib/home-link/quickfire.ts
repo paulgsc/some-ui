@@ -61,6 +61,8 @@ export function quickfireCounts(pairing: Pairing): {
 
 export const quickfireLane: Lane = {
   id: "quickfire",
+  // Its picks go after its sets are read, a few at most.
+  urgency: () => "brings",
   exchange: (send, { pairing, stands }) => {
     const refused = refusedBy(pairing)
     const store = phoneQuickfireStore()

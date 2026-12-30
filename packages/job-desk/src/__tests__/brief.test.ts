@@ -5,11 +5,11 @@ import {
   briefFindings,
   isBriefFileFor,
   KINDS_OF,
-  NEXT_STEP_KINDS,
   parseJobBrief,
   standingBriefs,
   stepOf,
 } from "@job-desk/brief"
+import { NEXT_STEP_KINDS } from "@job-desk/request"
 import { WAITING_OUTCOMES } from "@job-desk/waiting"
 import { describe, expect, it } from "vitest"
 

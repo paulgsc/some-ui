@@ -133,6 +133,7 @@ function jobsRef(event: JobEvent): string | null {
     case "applied":
     case "mail-waiting":
     case "step-settled":
+    case "step-booking":
     case "outcome-withdrawn":
     case "answered":
     case "disagree":

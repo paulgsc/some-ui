@@ -13,12 +13,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
   ARM_PX,
-  CHECK_MS,
   DONE_MS,
   FAILED_MS,
   RESISTANCE,
 } from "@/lib/pull-refresh/model"
 import type { CheckEnd } from "@/lib/pull-refresh/model"
+import { CHECK_MS } from "@/lib/pull-refresh/policy"
 import type { PullPorts, PullRuntime } from "@/lib/pull-refresh/runtime"
 import { atTop, createPullRuntime } from "@/lib/pull-refresh/runtime"
 

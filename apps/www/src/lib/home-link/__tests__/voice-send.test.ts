@@ -21,6 +21,7 @@ import { ON_PHONE, placeOfTake, ShelfFullError } from "@some-ui/voice-capture"
 import { renderHook } from "@testing-library/react"
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest"
 
+import { SyncStoppedError } from "@/lib/device-backend/home-sync"
 import { episodeFeedback } from "@/lib/episode-feedback"
 import { deletedHere, forgetDeleted } from "@/lib/home-link/deleted-here"
 import { heardOfSound, lackedNow, pairedAs } from "@/lib/home-link/home-sound"
@@ -420,7 +421,7 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     // Going straight is something to send, as a copy waiting is: the lane
     // asks for a run when it moves.
     expect(voiceLane.revision()).toBe(2)
-    expect(voiceLane.goesFirst?.()).toBe(true)
+    expect(voiceLane.urgency()).toBe("losable")
     // A pass that reached only v2 (an unpairing, a store not read).
     home.goStraight([])
     expect(await home.keeping.audio("v1")).not.toBeNull()
@@ -1280,7 +1281,7 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
       []
     )
     // Home said it was deleted: no recording it lacks (RGF1).
-    expect(voiceLane.goesFirst?.()).toBe(false)
+    expect(voiceLane.urgency()).toBe("awaited")
     // The next launch's runtime holds nothing back.
     fakes.home?.deletedHeldBack.clear()
     await sendVoice(counting, AT_PAIRING)
@@ -1340,6 +1341,22 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
           ? Promise.resolve({ status: 404, body: "{}" })
           : send(method, path, init)
       expect(await sendVoice(old, AT_PAIRING)).toEqual({ kind: "synced" })
+      expect(fakes.onDrive).toEqual([])
+      fakes.letGo = null
+    })
+
+    it("CBU1: a run that steps aside as it asks reports no failure, and lets none go", async () => {
+      setUp(5, {})
+      fakes.letGo = "drive"
+      fakes.waitingIds = ["t1"]
+      fakes.onDrive = []
+      vi.mocked(reportFailure).mockClear()
+      const steppingAside: HomeCall = (method, path, init) =>
+        path.startsWith("/voice-notes/on-drive")
+          ? Promise.reject(new SyncStoppedError())
+          : send(method, path, init)
+      await sendVoice(steppingAside, AT_PAIRING)
+      expect(vi.mocked(reportFailure)).not.toHaveBeenCalled()
       expect(fakes.onDrive).toEqual([])
       fakes.letGo = null
     })

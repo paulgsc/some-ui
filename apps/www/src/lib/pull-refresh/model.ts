@@ -24,6 +24,8 @@
 import { assertNever } from "@some-ui/core-utils"
 import { lockOf } from "@some-ui/shared"
 
+import { CHECK_MS } from "./policy"
+
 /** How far the indicator travels per pixel the finger does: the pull resists. */
 export const RESISTANCE = 0.5
 /** The indicator's travel at which letting go checks again. */
@@ -34,14 +36,6 @@ export const MAX_PX = 96
 export const DONE_MS = 2_000
 /** How long a check that could not finish stays said. */
 export const FAILED_MS = 5_000
-/**
- * How long a check may take before it counts as failed: past most checks'
- * query retries (three, 1 s, 2 s and 4 s apart), but not every retry on a
- * slow connection, whose attempts may take up to 10 s each; such a check
- * says it failed and its page may still update after.
- */
-export const CHECK_MS = 20_000
-
 export type Point = { readonly x: number; readonly y: number }
 
 export type Phase =

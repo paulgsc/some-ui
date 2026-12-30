@@ -862,9 +862,12 @@ it with its own ask, not a lane's run.
   (`watchLane`), for as long as `HomeLanes` is mounted, on the watch starting, a move of the
   lane's revision (its record changed on this phone), the app coming back to
   the foreground, the network coming back, the phone being paired, the link
-  freeing up after another run turned the lane's away, another lane starting or
-  home answering it while this one still waits on such a moment
-  (`lane-order.ts`: a lane with recordings home doesn't hold goes first, RGF1),
+  freeing up after another run turned the lane's away, another lane starting
+  while this one still waits on such a moment
+  (`lane-order.ts`: a lane with recordings home doesn't hold goes first, RGF1;
+  one that carries more pressing things starts in the other's place, CBU1; one as
+  pressing that went longer ago does too, HERD8; and
+  one waiting starts in place of one home was silent or busy at),
   home's busy ending
   after home turned it away (AD3), or the link's hold away from home ending
   after a run found no answer (AW1, `lib/home-link/away.ts`); from `askLane`,
@@ -876,7 +879,9 @@ it with its own ask, not a lane's run.
   from home and home's busy as they are; or, for a pull (a drag down from the top
   of a page, PULL3), from `pullKept`, which only `homeRefresher`
   (`lib/home-link/pull.ts`) calls, for each lane `useLaneHome` watches, one at a
-  time, and once more for a lane whose run the link turned away. A pull lets
+  time, and once more for a lane whose run the link turned away, but not for
+  a lane that got in step within `FRESH_MS` of it, which that run answers
+  (HERD5; a change on this phone runs its lane by itself). A pull lets
   the hold away from home go but keeps the stretch's tries, so pulls one after
   another do not start its backoff over; and a moment that changed nothing on
   this phone joins the run under way (`nudge`) rather than asking another after
@@ -887,7 +892,8 @@ it with its own ask, not a lane's run.
   turn on the pace every request to home takes (`lib/home-link/pace.ts`). The
   link refuses a request once the phone stops or goes to the background; a run
   is over only once every request it started has settled; and one that ends
-  part way keeps what home took and never sends it again. A failed request is
+  part way keeps what home took and never sends it again (KAA1,
+  `lib/home-link/__tests__/cut-lanes.test.ts`). A failed request is
   not retried by the link: the next moment is the next try (`native-http` asks
   another network once when a request never reached home, NA2; and the link
   sends a write of Ideas home called late, having written nothing, again under
@@ -916,8 +922,7 @@ it with its own ask, not a lane's run.
   anything but busy once home answered one of its requests `429` (unless it was
   forgotten or stopped); one to `lane-order.ts` that asks a lane other than
   through its `mayAsk` (paired, in front), or other than as another starts
-  (one waiting, `isWaiting`, and, to go first, holding a recording) or as home answers another (one that goes first,
-  its turn come and a recording held, `goesNow`); one to `lanes.ts` that calls `watchKept` from anywhere
+  (one waiting, `isWaiting`, that goes in its place, `askBefore`); one to `lanes.ts` that calls `watchKept` from anywhere
   but `watchLane`, `watchLane` from anywhere but `useLaneHome`'s effect, or keeps that effect from returning its cleanup,
   calls `askKept` from anywhere but `askLane` or `nudgeKept` from anywhere but `nudgeLane`, runs a lane other than through
   the link's `drain`, makes `paired` anything but the link holding a pairing,

@@ -408,6 +408,7 @@ describe("the link's keep lane", () => {
 function lane(requests: number, ends: HomeExchanged): Lane {
   const declared: Lane = {
     id: "jobs",
+    urgency: () => "awaited",
     exchange: async (send) => {
       for (let i = 0; i < requests; i += 1) await send("PUT", `/jobs/${i}`)
       return ends
