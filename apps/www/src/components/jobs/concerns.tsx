@@ -12,13 +12,16 @@ import { CardLink, FigureCard } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 import type { LucideIcon } from "lucide-react"
 import {
+  Bookmark,
   CalendarDays,
   ChevronRight,
   CircleHelp,
   Clock,
   Code,
   Handshake,
+  Hourglass,
   MessageSquareText,
+  PencilLine,
 } from "lucide-react"
 
 import { hasAudience } from "@/lib/build-profile"
@@ -28,18 +31,21 @@ import type {
   Concern,
   Group,
   Level,
-  NextStep,
   LevelSearch,
   Page,
+  Work,
 } from "@/lib/jobs/concerns"
 import {
   asksAt,
   byConcern,
   byStep,
+  byWork,
   concernOf,
   isNear,
+  newOf,
   opensConcern,
   opensStep,
+  opensWork,
   wayTo,
 } from "@/lib/jobs/concerns"
 import { sectionHeading } from "@/components/job-reading"
@@ -52,17 +58,20 @@ const ICON: Readonly<Record<Concern, LucideIcon>> = {
   clarify: CircleHelp,
 }
 
-const ConcernIcon = ({ concern }: { concern: Concern }): JSX.Element => {
-  const Icon = ICON[concern]
-  return (
-    <span
-      aria-hidden
-      className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg"
-    >
-      <Icon className="size-4.5" />
-    </span>
-  )
+const WORK_ICON: Readonly<Record<Work, LucideIcon>> = {
+  started: PencilLine,
+  later: Bookmark,
+  awaiting: Hourglass,
 }
+
+const GroupIcon = ({ icon: Icon }: { icon: LucideIcon }): JSX.Element => (
+  <span
+    aria-hidden
+    className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg"
+  >
+    <Icon className="size-4.5" />
+  </span>
+)
 
 /** The way to a row's page: a level of Today's, or an ask's own screen. */
 const To: PageLink<Page> = ({ page, children, ...props }) => {
@@ -111,13 +120,13 @@ const Dates = ({
 /** One concern or next step: its name, its dates and how many it holds. */
 const GroupRow = ({
   name,
-  concern,
+  icon,
   asks,
   page,
   today,
 }: {
   name: string
-  concern: Concern
+  icon: LucideIcon
   asks: ReadonlyArray<Ask>
   page: Page
   today: string
@@ -129,7 +138,7 @@ const GroupRow = ({
       opens: { kind: "open", page },
     }}
     Link={To}
-    icon={<ConcernIcon concern={concern} />}
+    icon={<GroupIcon icon={icon} />}
     mark={<Dates asks={asks} today={today} />}
   />
 )
@@ -165,25 +174,32 @@ const AskRow = ({ ask, today }: { ask: Ask; today: string }): JSX.Element => (
   </CardLink>
 )
 
-/** The levels above where I am, each a way back to it. */
-export const Trail = ({
+type Above = { readonly name: string; readonly search: LevelSearch }
+
+/** The levels an ask is under, below Today: its work's, or its concern's and step's. */
+export function levelsOf({
+  at,
   step,
-  concern,
+}: Pick<Ask, "at" | "step">): ReadonlyArray<Above> {
+  if (at !== "new") return [{ name: W.work[at], search: { work: at } }]
+  const concern = concernOf(step)
+  return [
+    { name: W.concern[concern], search: { concern } },
+    { name: W.step[step], search: { step } },
+  ]
+}
+
+/** The levels above where I am, Today first, each a way back to it. */
+export const Trail = ({
+  under,
   here,
 }: {
-  concern: Concern
-  /** The next step above this one, on an ask. */
-  step?: NextStep
+  /** The levels between Today and here. */
+  under: ReadonlyArray<Above>
   /** This level's own name; none on an ask, whose heading says it. */
   here?: string
 }): JSX.Element => {
-  const above: ReadonlyArray<{ name: string; search: LevelSearch }> = [
-    { name: W.today, search: {} },
-    ...(here === W.concern[concern]
-      ? []
-      : [{ name: W.concern[concern], search: { concern } }]),
-    ...(step === undefined ? [] : [{ name: W.step[step], search: { step } }]),
-  ]
+  const above = [{ name: W.today, search: {} }, ...under]
   return (
     <nav aria-label="Where you are">
       <ol className="flex flex-wrap items-center gap-x-1.5 text-sm">
@@ -216,30 +232,35 @@ export const Trail = ({
 
 /** A level under Today: where it is, its name, and its rows. */
 const LevelPage = ({
-  concern,
+  icon,
+  under = [],
   name,
   of,
   count,
   empty,
+  says = W.open,
   children,
 }: {
-  concern: Concern
+  icon: LucideIcon
+  under?: ReadonlyArray<Above>
   name: string
   /** What its rows are, over them. */
   of: string
   count: number
   /** What it says with none to list; null when that isn't known. */
   empty: string | null
+  /** How many it lists. */
+  says?: (count: number) => string
   children: ReactNode
 }): JSX.Element => (
   <section className="flex flex-col gap-3">
-    <Trail concern={concern} here={name} />
+    <Trail under={under} here={name} />
     <div className="flex items-center gap-3">
-      <ConcernIcon concern={concern} />
+      <GroupIcon icon={icon} />
       <div className="min-w-0">
         <h2 className="text-xl font-bold tracking-tight break-words">{name}</h2>
         <p className="text-muted-foreground text-sm">
-          {count === 0 ? empty : W.open(count)}
+          {count === 0 ? empty : says(count)}
         </p>
       </div>
     </div>
@@ -269,7 +290,7 @@ const AllConcerns = ({
         <li key={group.key}>
           <GroupRow
             name={W.concern[group.key]}
-            concern={group.key}
+            icon={ICON[group.key]}
             asks={group.asks}
             page={opensConcern(group)}
             today={today}
@@ -282,6 +303,35 @@ const AllConcerns = ({
     )}
   </section>
 )
+
+/** What I began, put aside or booked with no day yet, each its own row, none in the count of what is new. */
+export const YourWork = ({
+  asks,
+  today,
+}: {
+  asks: ReadonlyArray<Ask>
+  today: string
+}): JSX.Element | null => {
+  const groups = byWork(asks)
+  return groups.length === 0 || !hasAudience("apk") ? null : (
+    <section className="flex flex-col gap-2">
+      <h2 className={sectionHeading}>{W.yourWork}</h2>
+      <ul className="flex flex-col gap-2">
+        {groups.map((group) => (
+          <li key={group.key}>
+            <GroupRow
+              name={W.work[group.key]}
+              icon={WORK_ICON[group.key]}
+              asks={group.asks}
+              page={opensWork(group)}
+              today={today}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
 
 /** What waits on me, at `level`. Its levels are the phone's alone (the `apk` audience). */
 export const Concerns = ({
@@ -297,13 +347,15 @@ export const Concerns = ({
   empty: string | null
 }): JSX.Element | null => {
   if (!hasAudience("apk")) return null
-  if (level.at === "concerns") return <AllConcerns asks={asks} today={today} />
+  if (level.at === "concerns") {
+    return <AllConcerns asks={newOf(asks)} today={today} />
+  }
   if (level.at === "steps") {
     const { concern } = level
     const groups = byStep(asks, concern)
     return (
       <LevelPage
-        concern={concern}
+        icon={ICON[concern]}
         name={W.concern[concern]}
         of={W.byStep}
         count={asksAt(asks, level).length}
@@ -313,7 +365,7 @@ export const Concerns = ({
           <li key={group.key}>
             <GroupRow
               name={W.step[group.key]}
-              concern={concern}
+              icon={ICON[concern]}
               asks={group.asks}
               page={opensStep(group)}
               today={today}
@@ -323,11 +375,16 @@ export const Concerns = ({
       </LevelPage>
     )
   }
+  const isWork = level.at === "work"
   const own = asksAt(asks, level)
   return (
     <LevelPage
-      concern={concernOf(level.step)}
-      name={W.step[level.step]}
+      icon={isWork ? WORK_ICON[level.work] : ICON[concernOf(level.step)]}
+      under={
+        isWork ? [] : levelsOf({ at: "new", step: level.step }).slice(0, 1)
+      }
+      name={isWork ? W.work[level.work] : W.step[level.step]}
+      says={isWork && level.work === "awaiting" ? W.answered : W.open}
       of={W.byJob}
       count={own.length}
       empty={empty}

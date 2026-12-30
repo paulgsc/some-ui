@@ -30,7 +30,7 @@ import { usePlace } from "@/lib/engagement-places"
 import { phoneJobs } from "@/lib/jobs"
 import { CONCERN_WORDS } from "@/lib/jobs/concern-words"
 import type { Level } from "@/lib/jobs/concerns"
-import { asksAt, asksOf } from "@/lib/jobs/concerns"
+import { asksAt, asksOf, newOf } from "@/lib/jobs/concerns"
 import { currentDigest, disagreed, kitOf, placesFull } from "@/lib/jobs/digests"
 import type { JobsState } from "@/lib/jobs/model"
 import { morningOf, offersDrive } from "@/lib/jobs/morning"
@@ -84,9 +84,9 @@ import { ScreenVisitContext, useScreenVisit } from "@/lib/screen-visit"
 import { postingLine, sectionHeading } from "@/components/job-reading"
 
 import { ComingUp } from "./brief-links"
-import { Concerns } from "./concerns"
+import { Concerns, YourWork } from "./concerns"
 import { MorningCard } from "./morning-card"
-import { OpenDigest, Problem, useJourneyContext } from "./parts"
+import { OpenDigest, Problem, useJobs, useJourneyContext } from "./parts"
 
 /**
  * A pick's place in Jobs: a link on the phone, plain elsewhere. With `card`,
@@ -611,14 +611,18 @@ const Today = ({
   const { state } = useJourneyContext()
   // Pacific, as each ask's day is.
   const today = pacificDay(useMinuteClock())
-  const asks = asksOf(state)
+  const asks = asksOf(state, useJobs().drafts)
+  // What I began is mine to go back to, shown as it is now; only what is new
+  // to me holds its place.
+  const news = newOf(asks)
+  const work = asks.filter((a) => a.at !== "new")
   // Only what waited when the list was last shown is listed, each where it
   // stood then: one that waits since is said over the screen, and a deck that
   // comes for one moves it at my next visit, never under me (HS1, C1961).
-  const [listing, setListing] = useState(() => opened(asks))
-  const now = followed(listing, asks, level)
+  const [listing, setListing] = useState(() => opened(news))
+  const now = followed(listing, news, level)
   if (now !== listing) setListing(now)
-  const { fresh, putOff } = tidings(now, asks)
+  const { fresh, putOff } = tidings(now, news)
   // Whether this phone has read all home holds. Until it has, a list may lack
   // a request, and an empty one can't be said to be empty.
   const { recordRead, recordLacks } = state.home
@@ -627,7 +631,7 @@ const Today = ({
   if (!hasAll && !hasLacked) setHasLacked(true)
   const [onward, setOnward] = useState(false)
   const show = (): void => {
-    setListing(opened(asks))
+    setListing(opened(news))
     setOnward(false)
     onToday()
   }
@@ -636,7 +640,7 @@ const Today = ({
       <Problem />
       {fresh > 0 && (
         <Notice
-          onDismiss={() => setListing(letGo(now, asks))}
+          onDismiss={() => setListing(letGo(now, news))}
           action={{ label: CONCERN_WORDS.show(fresh), onClick: show }}
         >
           {CONCERN_WORDS.fresh(fresh)}
@@ -656,12 +660,18 @@ const Today = ({
       <div className="flex flex-col gap-4">
         {notices}
         <Concerns
-          asks={now.listed}
+          asks={level.at === "work" ? work : now.listed}
           level={level}
           today={today}
           empty={
             hasAll
-              ? fresh + putOff + asksAt(asks, level).length > 0
+              ? fresh +
+                  putOff +
+                  asksAt(
+                    asks.filter((a) => a.at !== "awaiting"),
+                    level
+                  ).length >
+                0
                 ? CONCERN_WORDS.noneLeft
                 : CONCERN_WORDS.empty
               : null
@@ -679,7 +689,12 @@ const Today = ({
         <Concerns asks={now.listed} level={level} today={today} empty={null} />
       )}
       {lacking}
-      <ComingUp />
+      <YourWork asks={work} today={today} />
+      <ComingUp
+        elsewhere={
+          new Set(work.filter((a) => a.at === "awaiting").map((a) => a.id))
+        }
+      />
       {first && (
         <Button
           type="button"

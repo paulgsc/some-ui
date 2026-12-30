@@ -4,7 +4,7 @@
  * each card is, and what I can say I did. One table, so no machinery reaches
  * the screen (CLAUDE.md, "State in the person's terms").
  */
-import { formatDay } from "@some-ui/core-utils"
+import { counted, formatDay } from "@some-ui/core-utils"
 import type {
   BriefCardKind,
   NextStepKind,
@@ -102,7 +102,19 @@ export const BRIEF_WORDS = {
   /** What I did, each kept with one tap. */
   scheduled: "I’ve scheduled it",
   done: "I’ve done it",
-  noGo: "Not this one",
+  noGo: "Not interested",
+  /** After Not interested, when its job asks more than one thing: this one unless I say all. */
+  closeWhich: "What to close",
+  closeOne: "This request",
+  /** With how many of its requests are open, where that is more than this one. */
+  closeJob: (n: number): string =>
+    n < 2 ? "The whole job" : `The whole job, ${counted(n, "open request")}`,
+  /** Puts it aside, still waiting on me. */
+  later: "Later",
+  savedForLater: "Saved for later",
+  /** Put aside too late: nothing asks for it since. */
+  waitsNoMore: "This one no longer waits on you.",
+  keptForLater: "Saved for later. It’s on Today, under your work.",
   /** After Scheduled: on what day, which may be left unset. */
   whenAsk: "On what day?",
   day: "Day",
@@ -134,7 +146,7 @@ export const BRIEF_WORDS = {
     go: "You said you’d go through.",
     done: "You said it’s done.",
     "no-go": (reason: NextStepReason, mailed: boolean): string =>
-      `You let this one pass: ${REASON_LOWER[reason]}.${mailed ? " Its email goes to the trash on the next mail pass." : ""}`,
+      `Closed by you: ${REASON_LOWER[reason]}. This app sent no reply.${mailed ? " Its email goes to the trash on the next mail pass." : ""}`,
     /** What my mail showed, when I hadn't said (JOBMAIL-ACT). */
     mailScheduled: (on: string | null): string =>
       on === null
@@ -146,8 +158,14 @@ export const BRIEF_WORDS = {
   },
   /** Answering again is kept too, and the newest answer stands. */
   changeMind: "Change your answer",
+  /** Beside it, once I let one from my mail pass. */
+  noUntrash:
+    "Changing your answer doesn’t bring back an email already in the trash.",
   /** Said over the screen once an answer is kept. */
   kept: "Kept. It’s in your record.",
+  /** This one closed, and not every other of its job. */
+  keptPartly:
+    "This request is closed. Not every other one was: they’re still on Today.",
   notKept: "That wasn’t kept on this phone. Try again.",
   /** On an address no ask of mine has. */
   noAsk: "Nothing here waits on you.",

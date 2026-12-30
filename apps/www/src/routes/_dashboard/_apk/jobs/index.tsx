@@ -5,7 +5,7 @@ import { levelOf, levelSearch } from "@/lib/jobs/concerns"
 import { JobsToday } from "@/components/jobs/today"
 
 /** What the address says, as words: the screen reads which level they name. */
-type AddressSearch = { concern?: string; step?: string }
+type AddressSearch = { concern?: string; step?: string; work?: string }
 
 /**
  * Jobs › Today, and the levels under it (JC4): one concern's next steps
@@ -25,8 +25,9 @@ const TodayRoute = (): JSX.Element | null => {
 export const Route = createFileRoute("/_dashboard/_apk/jobs/")({
   component: TodayRoute,
   // Every build's route tree carries this, so it imports nothing of Jobs'.
-  validateSearch: ({ concern, step }): AddressSearch => ({
+  validateSearch: ({ concern, step, work }): AddressSearch => ({
     ...(typeof concern === "string" ? { concern } : {}),
     ...(typeof step === "string" ? { step } : {}),
+    ...(typeof work === "string" ? { work } : {}),
   }),
 })
