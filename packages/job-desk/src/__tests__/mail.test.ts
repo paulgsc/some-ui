@@ -18,6 +18,7 @@ describe("the family of jobs events read from mail", () => {
       "some-ui.job-waiting/1",
       "some-ui.job-step/1",
       "some-ui.job-booking/1",
+      "some-ui.job-going-on/1",
     ])
   })
 
@@ -25,11 +26,27 @@ describe("the family of jobs events read from mail", () => {
     ["sample.outcome.json", "outcome-mail-18c2f0a9b3d4e5f6.json"],
     ["sample.application.json", "applied-mail-18c2f0a9b3d4e5f7.json"],
     ["sample.waiting.json", "waiting-mail-18c2f0a9b3d4e5f8.json"],
+    ["sample.going-on.json", "going-on-mail-18c2f0a9b3d4e5f9.json"],
   ])("reads %s as its member, under its own name, ready", (file, name) => {
     const parsed = parseMailEvent(sample(file))
     if (!parsed.ok) throw new Error(parsed.problem)
     expect(mailFileName(parsed.value)).toBe(name)
     expect(mailFindings(parsed.value, name)).toEqual([])
+  })
+
+  it.each([
+    "sample.outcome.json",
+    "sample.application.json",
+    "sample.waiting.json",
+    "sample.going-on.json",
+  ])("holds %s under an id that names no message to be wrong", (file) => {
+    const parsed = parseMailEvent(sample(file))
+    if (!parsed.ok) throw new Error(parsed.problem)
+    // Its message would be held or trashed as one of its own (`./trash`).
+    const event = { ...parsed.value, id: "on-mail-1" }
+    expect(mailFindings(event, mailFileName(event))).toEqual([
+      "The id must be mail- and the Gmail message's id, then -a2 to -a9.",
+    ])
   })
 
   it("refuses a schema no member has", () => {

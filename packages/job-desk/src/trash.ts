@@ -17,7 +17,8 @@ import { noticeBoardOf } from "./outcome"
  *   it go. A file lets it go when it is a rejection or a viewed, a board's
  *   notice of a known application, or a confirmation; or an ask I let pass
  *   and nothing else. An ask I haven't answered, or answered any other way,
- *   an outcome I took back, and what a message says of a booking, hold it.
+ *   an outcome I took back, what a message says of a booking, and news that
+ *   an application goes on, hold it.
  * - Family: every mix of up to three files of one message, over what each is
  *   and what I said of it, in any order, and an id that names the message in
  *   no form an ask has.
@@ -47,7 +48,8 @@ function messageIn(e: MailEvent): From | null {
   switch (e.schema) {
     case "some-ui.job-outcome/1":
     case "some-ui.job-waiting/1":
-    case "some-ui.job-application/1": {
+    case "some-ui.job-application/1":
+    case "some-ui.job-going-on/1": {
       const sure = messageOf(e.id)
       if (sure !== null) return { message: sure, isSure: true }
       const near = NEAR_ASK_ID.exec(e.id)?.[1]?.toLowerCase()
@@ -98,6 +100,7 @@ export function trashable(
         return isLetPass ? "let-pass" : null
       }
       case "some-ui.job-booking/1":
+      case "some-ui.job-going-on/1":
       case "some-ui.job-step/1": {
         return null
       }

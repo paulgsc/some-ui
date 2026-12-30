@@ -8,6 +8,7 @@ import {
 } from "./application"
 import { askIdFindings } from "./ask-id"
 import { bookingFileName, bookingFindings, JobBookingSchema } from "./booking"
+import { goingOnFileName, goingOnFindings, JobGoingOnSchema } from "./going-on"
 import { JobOutcomeSchema, outcomeFileName, outcomeFindings } from "./outcome"
 import { parseWith, type Parsed } from "./shared"
 import { JobStepSchema, stepFileName, stepFindings } from "./step"
@@ -32,6 +33,8 @@ import { JobWaitingSchema, waitingFileName, waitingFindings } from "./waiting"
  * - `some-ui.job-booking/1` (`./booking`): what a message says of an
  *   appointment an ask led to: booked, or cancelled; home's `step-booking`
  *   event.
+ * - `some-ui.job-going-on/1` (`./going-on`): news that an application goes
+ *   on, asking nothing; home's `going-on` event.
  *
  * A new kind of mail event is a new member here, never a pipeline of its
  * own: the Worker (`apps/mailbox/src/outcome-shapes.ts`) and home
@@ -43,6 +46,7 @@ export const MailEventSchema = z.discriminatedUnion("schema", [
   JobWaitingSchema,
   JobStepSchema,
   JobBookingSchema,
+  JobGoingOnSchema,
 ])
 
 export type MailEvent = z.infer<typeof MailEventSchema>
@@ -77,6 +81,9 @@ export function mailFileName(event: MailEvent): string {
     case "some-ui.job-booking/1": {
       return bookingFileName(event.id)
     }
+    case "some-ui.job-going-on/1": {
+      return goingOnFileName(event.id)
+    }
     default: {
       return assertNever(event)
     }
@@ -103,6 +110,9 @@ export function mailFindings(
     }
     case "some-ui.job-booking/1": {
       return bookingFindings(event, name)
+    }
+    case "some-ui.job-going-on/1": {
+      return [...askIdFindings(event.id), ...goingOnFindings(event, name)]
     }
     default: {
       return assertNever(event)

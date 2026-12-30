@@ -50,6 +50,13 @@ export type {
   TakenPick,
 } from "./applications"
 export { applicationsOf, unnamedIn } from "./applications"
+export type { JobGoingOn } from "./going-on"
+export {
+  goingOnFileName,
+  goingOnFindings,
+  JobGoingOnSchema,
+  parseJobGoingOn,
+} from "./going-on"
 export type { Owed, OwedInput } from "./brief-owed"
 export { MAX_OWED_PER_RUN, owed } from "./brief-owed"
 export type { Appointment, JobBooking } from "./booking"

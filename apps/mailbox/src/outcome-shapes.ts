@@ -14,7 +14,9 @@
  *   per step rather than per message;
  * - `some-ui.job-booking/1`, `booking-<outcomeId>-<message id>.json`: what a
  *   message says of an appointment an ask led to, booked or called off
- *   (#4550; `also`).
+ *   (#4550; `also`);
+ * - `some-ui.job-going-on/1`, `going-on-<id>.json`: news that an application
+ *   goes on, asking nothing (#4607; `also`).
  *
  * The shapes are `MailEventSchema`'s members in `@some-ui/job-desk`
  * (`packages/job-desk/src/mail.ts`), which this Worker does not import
@@ -286,6 +288,42 @@ export function waitingRefusal(
     return `note must be at most ${String(MAX_NOTE)} characters`
   }
   return null
+}
+
+/** `going-on-<id>.json`, the id the body carries. */
+export const GOING_ON_NAME = /^going-on-[A-Za-z0-9_-]{1,64}\.json$/
+
+const GOING_ON_KEYS: ReadonlySet<string> = new Set([
+  "schema",
+  "id",
+  "fingerprint",
+  "on",
+  "sent",
+])
+
+/**
+ * README, "What a put must satisfy": news that an application goes on is its
+ * id, the application's fingerprint, and the day and instant it was sent, and
+ * nothing else: no words of the email.
+ */
+export function goingOnRefusal(
+  body: Readonly<Record<string, unknown>>,
+  text: string,
+  name: string
+): string | null {
+  const shape = shapeRefusal(
+    body,
+    text,
+    GOING_ON_KEYS,
+    "news carries no audio",
+    "news names no Drive file",
+    "news that an application goes on"
+  )
+  if (shape !== null) return shape
+  if (!isFingerprint(body.fingerprint)) {
+    return "fingerprint must name the application"
+  }
+  return stampRefusal(body, name, "going-on", "news")
 }
 
 /** `step-<outcomeId>.json`: the id the body carries is `step-<outcomeId>`. */

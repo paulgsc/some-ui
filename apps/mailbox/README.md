@@ -312,7 +312,9 @@ role, and it is the owner's call, so it is not built.
   owner's mail showed of a next step left owed past its day, named for the body's `id`, which is
   `step-` and the reply's own id: one per step, not per message; and `booking-<id>.json` (MB2,
   paulgsc/some-ui#4550, C3086), what one message says of an appointment an ask led to, named for
-  the body's `id`: `booking-`, the ask's id and the Gmail message's. `brief` also takes `drive-takes-YYYYMMDDTHHMMSSZ.json`
+  the body's `id`: `booking-`, the ask's id and the Gmail message's; and `going-on-<id>.json` (MB2,
+  paulgsc/some-ui#4607, C3099), news that an application goes on, asking nothing, named for the body's `id`
+  as an outcome is. `brief` also takes `drive-takes-YYYYMMDDTHHMMSSZ.json`
   (MB2, the owner's route a on paulgsc/some-ui#2401), named for when the build-journal session
   listed Drive's takes folder, in UTC to the second, so each list goes under a new name.
   `brief` also takes `rust-week-YYYY-wNN.json` (MB2, RR12 paulgsc/some-ui#2687), a week of Rust
@@ -358,7 +360,7 @@ role, and it is the owner's call, so it is not built.
   must be UTF-8 JSON with no byte-order mark.
 - **Schema**: the top-level `schema` must be `some-ui.job-digest/1`, `some-ui.job-decisions/1`,
   `some-ui.job-scouts/1`, `some-ui.routine-scene/1`, `some-ui.routine-drama/1`, `some-ui.routine-run/1`,
-  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1`, `some-ui.job-outcome/1` or `some-ui.quickfire-key/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-week/3` for a real step's mock session, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.quickfire-set/1` for a week's Quickfire cards, `some-ui.cut-list/2` for a cards essay, `some-ui.job-brief/4` (or the earlier `/3` and `/2`) for a next step's brief, `some-ui.job-application/1`, `some-ui.job-waiting/1`, `some-ui.job-step/1` and `some-ui.job-booking/1` for the rest of the family of jobs events read from mail in `outcome`, `some-ui.rust-ask/1` for a Rust Rounds ask and `some-ui.rust-paste/1` for the paste it is
+  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1`, `some-ui.job-outcome/1` or `some-ui.quickfire-key/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-week/3` for a real step's mock session, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.quickfire-set/1` for a week's Quickfire cards, `some-ui.cut-list/2` for a cards essay, `some-ui.job-brief/4` (or the earlier `/3` and `/2`) for a next step's brief, `some-ui.job-application/1`, `some-ui.job-waiting/1`, `some-ui.job-step/1`, `some-ui.job-booking/1` and `some-ui.job-going-on/1` for the rest of the family of jobs events read from mail in `outcome`, `some-ui.rust-ask/1` for a Rust Rounds ask and `some-ui.rust-paste/1` for the paste it is
   about in `prompt`, and `some-ui.rust-answer/1` for the routine's answer to an ask in `brief`). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, an application read from a confirmation, a reply that waits, a list of Drive's takes, a Quickfire set and its key, a cards essay's stamp and `shots`, a week's `id`, which must be the name's (below), an interview week's question and card ids, and a next step's brief's `outcomeId` (the name's), outcome and top-level keys; the readers validate the full shape.
 - **A scene** is `{"schema":"some-ui.routine-scene/1","answers":"<reflection>","title":"<the
   scene folder's name>","decks":[<read-aloud deck>,<lens deck>]}`, each deck exactly as the
@@ -715,8 +717,8 @@ role, and it is the owner's call, so it is not built.
   characters the run writes itself, which may be empty. No other key is taken, so the email's
   subject, text, sender and any person's name cannot ride along. The same reply read again is
   the same bytes, `200 unchanged`; read otherwise, `409`, and home keeps the first. One
-  message is one event whatever its kind: the Worker keeps `outcome-`, `applied-` and
-  `waiting-` names apart, so a message put under two of them is two files here, and home
+  message is one event whatever its kind: the Worker keeps `outcome-`, `applied-`,
+  `waiting-` and `going-on-` names apart, so a message put under two of them is two files here, and home
   refuses the second (`rewritten`), as it refuses an id it holds as another event; the mail
   pass never puts a message that has a file of any kind (`MAIL.md`). The tests
   put job-desk's own `src/sample.outcome.json`.
@@ -751,6 +753,11 @@ role, and it is the owner's call, so it is not built.
   a day with its time, a window's end and its IANA zone; `video`, `phone` or `in-person`; an `https` link;
   one line of at most 200 characters) or `cancelled` without one. One message, one
   file: the newest by `sent` stands. Of the email it holds the place's words and the joining link alone.
+- **News that an application goes on** is `{"schema":"some-ui.job-going-on/1","id","fingerprint","on","sent"}`
+  (`JobGoingOnSchema` in `@some-ui/job-desk`, mirrored in `src/outcome-shapes.ts`,
+  paulgsc/some-ui#4607): the event's id, which the name carries; the application's fingerprint; and
+  the day and instant it was sent, each as an outcome's. No word of the email. The tests put
+  job-desk's own `src/sample.going-on.json`.
 - **A list of the takes Drive holds** is
   `{"schema":"some-ui.drive-takes/1","at","takes":[{"sha256"}]}`: when the build-journal
   session listed Drive's Build Journal takes folder (an instant, which the name carries to the
@@ -1082,9 +1089,10 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `schema`, `id`, `outcomeId`, `sent`, `says` and `appointment`, an id that does not start with
   `booking-` and the `outcomeId`, a name that does not carry it, a `sent` that is no instant in UTC to the
   whole second, a `says` beyond `booked` and `cancelled`, or an `appointment` beyond `at`, `mode`, `join` and `place`, on a cancelled one, or with a value looser
-  than job-desk's), loosens
+  than job-desk's), loosens the `going-on` name or `goingOnRefusal` (a key beyond `schema`, `id`,
+  `fingerprint`, `on` and `sent`, or a fingerprint held looser than an outcome's), loosens
   `stampRefusal` (an id, a name that does not carry it, an `on` or a `sent` looser than
-  job-desk's, for either), or adds `deploy` or
+  job-desk's, for any that uses it), or adds `deploy` or
   `deployed` to `RECORDS`, `ASKED`, `HOME_READS` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`, loosens the `interview-week-step` name or `stepSessionRefusal` (an id other than `step-` and 1 to 64 letters, digits, `-` or `_`, a name that does not carry it, or a schema beyond `some-ui.interview-week/3`),
   loosens the `rust-…prompt.json` name or `rustAskRefusal` (a key beyond `schema`, `prompt`,
   `ask`, `due` and `ref`, a name that does not carry `prompt`, an `ask` beyond `try`,

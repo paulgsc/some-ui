@@ -1,0 +1,22 @@
+{
+  "id": "C3099",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "packages/job-desk/src/going-on.ts",
+    "apps/mailbox/src/outcome-shapes.ts",
+    "server:crates/db/jobs/src/model.rs"
+  ],
+  "chose": "News that an application goes on, asking nothing, is an event of its own (going-on): the application, the day and the instant, and no word of the email. Home keeps every one; the phone shows the newest on that job's own page as a dated fact, and never takes it down for something it doesn't show. Its email stays in the inbox.",
+  "options": [
+    "An event of its own, shown as a dated fact (chosen)",
+    "Shown only while it is later than the application's last outcome; rejected: the line going away would tell of a rejection (C1896)",
+    "An outcome of a new kind; rejected: an outcome waits on the owner, is counted and can be answered, and an older phone can't read one it doesn't know",
+    "Leave it out of the record; rejected: the owner doesn't watch the inbox, and the page would look quieter than the application is"
+  ],
+  "gray": "No outcome the record holds means this, and a fact that stays can look hopeful after a rejection the page never shows.",
+  "undo": "Stop writing the file and drop the line on the job's page. Events already kept stay in the record, unread.",
+  "refs": [
+    "#4607"
+  ]
+}
