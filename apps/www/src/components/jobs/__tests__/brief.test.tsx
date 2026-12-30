@@ -116,6 +116,9 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
     const id = await showBrief(LAST)
     expect(screen.getByText("It suggests going through.")).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Not this one" }))
+    expect(
+      screen.getByText(/never your words here or why you let one pass/)
+    ).toBeTruthy()
     fireEvent.change(screen.getByLabelText("In your own words (optional)"), {
       target: { value: "Timed tests freeze me" },
     })
