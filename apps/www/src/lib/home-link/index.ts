@@ -18,13 +18,14 @@ import { reportFailure } from "@some-ui/intent-kit"
 
 import { after } from "@/lib/clock"
 import { homeRequest } from "@/lib/device-backend/native-http"
+import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 
 import { noteAnswer } from "./answered"
 import type { HomeLink, HomeLinkPorts } from "./contract"
 import { nativeCredential } from "./credential"
 import { homeVersion } from "./home-version"
 import type { HomeLinkState, Pairing } from "./model"
-import { pairingIn } from "./model"
+import { pairingIn, samePairing } from "./model"
 import { storedPace } from "./pace"
 import { createHomeLink } from "./runtime"
 import { notePairingScope } from "./sent"
@@ -36,6 +37,21 @@ export type { HomeLinkState, Pairing } from "./model"
 export type { HomeLink } from "./contract"
 
 let link: HomeLink | null = null
+
+/** The app's notes about itself, which every lane's run may send: no screen reads them back. */
+const APP_EVENTS = "/app-events"
+
+/** Nothing a screen read of one home answers a pull once the phone is paired with another (HERD5). */
+function followPairing(of: HomeLink): void {
+  let was = pairingIn(of.getSnapshot())
+  // Never undone: the link is the page's one, for as long as it lives.
+  of.subscribe(() => {
+    const now = pairingIn(of.getSnapshot())
+    if (samePairing(now, was)) return
+    was = now
+    screenRefreshers.changed()
+  })
+}
 
 /**
  * The page's clocks: the wall clock the link keeps home's busy on and dates
@@ -64,6 +80,9 @@ export function homeLink(): HomeLink {
         notePairingScope(localStorageOrNull(), id, scope),
       writeOrder: createWriteOrder(localStorageOrNull(), homeVersion),
       onAnswer: noteAnswer,
+      onWrite: (path) => {
+        if (!path.startsWith(APP_EVENTS)) screenRefreshers.changed()
+      },
       onNetwork: (listener) => {
         window.addEventListener("online", listener)
         return (): void => {
@@ -71,6 +90,7 @@ export function homeLink(): HomeLink {
         }
       },
     })
+    followPairing(link)
     void link.load()
   }
   return link

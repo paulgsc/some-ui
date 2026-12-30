@@ -639,6 +639,14 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     return null
   }
 
+  const written = (
+    path: string,
+    write: Promise<HomeAnswer>
+  ): Promise<HomeAnswer> => {
+    ports.onWrite?.(path)
+    return write.finally(() => ports.onWrite?.(path))
+  }
+
   /** A run with a `send` to the paired home, after `pressed` starts it. */
   const credentialed = <T>(
     side: Side,
@@ -689,7 +697,8 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
         }
         // Its place is the one it was asked at, not its turn on the pace: a
         // write that goes ahead of it holds the newer record (WRO1).
-        return ports.writeOrder?.inOrder(method, path, go) ?? go(null)
+        const sent = ports.writeOrder?.inOrder(method, path, go) ?? go(null)
+        return method === "GET" ? sent : written(path, sent)
       }
       return run(send)
     }
