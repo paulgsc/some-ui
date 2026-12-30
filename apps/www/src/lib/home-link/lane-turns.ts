@@ -34,20 +34,29 @@ export type Turn = {
     status: number
   ) => void
   readonly isOver: () => boolean
+  /** Its requests came to a turn's, whatever home took: a turn it was due is spent. */
+  readonly isSpent: () => boolean
   /** A turn starts: a run does, or goes on past its last. */
   readonly next: () => void
   /** The lane's run went through all it had: what it sends next is new. */
   readonly done: () => void
+  /** Its run goes under `pairing`: to another home, all of it is new. */
+  readonly under: (pairing: string | null) => void
 }
 
 export function createTurn(): Turn {
   /** The writes home took since the lane last went through all it had. */
   const took = new Set<string>()
+  let to: string | null = null
   let writes = 0
   let requests = 0
   const next = (): void => {
     writes = 0
     requests = 0
+  }
+  const done = (): void => {
+    took.clear()
+    next()
   }
   return {
     answered: ({ method, path, body }, status): void => {
@@ -60,10 +69,12 @@ export function createTurn(): Turn {
     },
     isOver: (): boolean =>
       writes >= TURN_WRITES || (writes > 0 && requests >= TURN_REQUESTS),
+    isSpent: (): boolean => requests >= TURN_REQUESTS,
     next,
-    done: (): void => {
-      took.clear()
-      next()
+    done,
+    under: (pairing): void => {
+      if (pairing !== to) done()
+      to = pairing
     },
   }
 }

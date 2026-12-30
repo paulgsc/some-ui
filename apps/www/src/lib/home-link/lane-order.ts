@@ -25,11 +25,15 @@
  * - _Family:_ how many lanes wait and how urgent each is × how long each
  *   backlog is × what a run is made of (writes alone, reads first, reads
  *   only, the same writes again each time it goes on, writes home refuses or
- *   fails at) × which was asked first × more coming meanwhile.
+ *   fails at) × which was asked first × more coming meanwhile × the home
+ *   it goes to, the same or another since.
  * - _Proof:_ `__tests__/recordings-first.test.ts`, "HERD8", over the real
  *   link and lanes; `__tests__/cut-lanes.test.ts` (KAA1), each lane's real run
  *   stopped after every write, which is the shortest a turn can be.
- * - _Tolerance:_ a run with recordings home lacks is never cut (RGF1), nor
+ * - _Tolerance:_ a run that starts with recordings home lacks is not cut to
+ *   its end, what goes beside them included (RGF1), but where home was silent
+ *   or busy at that lane last, until it answers. Nor is a run home took
+ *   nothing of, but one that was due a turn, once it had `TURN_REQUESTS`; nor
  *   one that only reads: Jobs' and Rust Rounds' lists, and what they lack of
  *   them, hold the others until they are read (#4580). What a lane sends
  *   again as it goes on, or reads again to plan, is one turn's cost.
@@ -145,11 +149,14 @@ type Place = {
   readonly turn: Turn
   /** The turns of others that went by while it waited (HERD8). */
   letBy: number
+  /** Home answered the run under way: whatever it missed before, it is ahead now. */
+  isHeard: boolean
 }
 
 type Run<T> = (send: HomeCall) => Promise<T>
 
-const isAhead = ({ standing }: Place): boolean => standing.owed === 0
+const isAhead = ({ standing, isHeard }: Place): boolean =>
+  isHeard || standing.owed === 0
 
 /** Whether it holds recordings that go before all else now (RGF1). */
 const goesFirstNow = (place: Place): boolean =>
@@ -175,6 +182,8 @@ export function createLaneOrder(ports: {
   readonly sends: () => boolean
   /** Whether a lane may be asked: paired, and the app in front (LA15). */
   readonly mayAsk: () => boolean
+  /** The pairing a run starting now goes under. */
+  readonly pairing: () => string | null
 }): LaneOrder {
   const places = new Map<Urgent, Place>()
   /** How many runs have sent a request. */
@@ -189,6 +198,7 @@ export function createLaneOrder(ports: {
       kept: null,
       turn: createTurn(),
       letBy: 0,
+      isHeard: false,
     }
     places.set(lane, made)
     return made
@@ -286,6 +296,8 @@ export function createLaneOrder(ports: {
       const outcome = await ports
         .go((send) =>
           run(async (...call) => {
+            // Due one turn, it had it: it goes as what it is from here.
+            if (place.turn.isSpent()) place.letBy = 0
             // Where none would go, the one ahead can't start: this one hears so.
             turn.isGivenUp ||=
               ports.sends() &&
@@ -305,8 +317,12 @@ export function createLaneOrder(ports: {
   const heard =
     <T>(place: Place, run: Run<T>): Run<T> =>
     async (send) => {
-      const said: { last: Heard | null } = { last: null }
+      const said: { last: Heard | null; isStopped: boolean } = {
+        last: null,
+        isStopped: false,
+      }
       // What a run stopped before had done of its turn doesn't count to this one's.
+      place.turn.under(ports.pairing())
       place.turn.next()
       try {
         const value = await run(async (...call) => {
@@ -316,22 +332,26 @@ export function createLaneOrder(ports: {
             place.turn.answered({ method, path, body }, answer.status)
             if (answer.status !== 429) {
               said.last = "answered"
+              place.isHeard = true
               answeredAnother(place)
             } else if (wasSent(answer)) said.last = "missed"
             return answer
           } catch (error) {
             // Stopped, or turned away by the link: home said nothing.
-            if (wasSent(error) && !(error instanceof SyncStoppedError)) {
-              said.last = "missed"
-            }
+            if (error instanceof SyncStoppedError) said.isStopped = true
+            else if (wasSent(error)) said.last = "missed"
             throw error
           }
         })
-        // It went through all it had, whatever home said of it.
-        place.turn.done()
-        if (said.last !== null) letBy(place)
+        // A run can end well though a step of it swallowed the stop.
+        if (!said.isStopped) {
+          // It went through all it had, whatever home said of it.
+          if (said.last !== "missed") place.turn.done()
+          if (said.last !== null) letBy(place)
+        }
         return value
       } finally {
+        place.isHeard = false
         if (said.last !== null) {
           place.letBy = 0
           runs += 1

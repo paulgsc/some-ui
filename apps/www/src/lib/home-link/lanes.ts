@@ -244,6 +244,10 @@ const order = createLaneOrder({
   sends: () =>
     !busyNow() && !awayHeld(homeLink().getSnapshot(), LINK_CLOCK.now()),
   mayAsk: () => pairing().kind === "paired" && inFront(),
+  pairing: () => {
+    const now = pairing()
+    return now.kind === "paired" ? now.id : null
+  },
 })
 
 /** One runtime per lane per page load, over the first `lane` handed in. */

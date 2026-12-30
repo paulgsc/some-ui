@@ -40,6 +40,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { HomeRequest } from "@/lib/device-backend/native-http"
 import type { HomeLink } from "@/lib/home-link/contract"
 import type { KeptState } from "@/lib/home-link/kept-model"
+import type { Kept } from "@/lib/home-link/kept-runtime"
 import {
   TURN_REQUESTS,
   TURN_WRITES,
@@ -111,6 +112,8 @@ type Home = {
   toOthers: "yes" | "silent" | "busy" | "door"
   /** How it answers a screen's own read. */
   toScreen: "yes" | "busy"
+  /** The lane it refuses all of. */
+  refuses: LaneId | null
 }
 
 /** How many of the other lanes' requests went before `id`'s first. */
@@ -145,6 +148,7 @@ async function openedApp(): Promise<Home> {
     toAll: null,
     toOthers: "yes",
     toScreen: "yes",
+    refuses: null,
   }
   let record: string | null = JSON.stringify({
     base: BASE,
@@ -169,8 +173,10 @@ async function openedApp(): Promise<Home> {
       home.sent.push(item)
       const says = item.endsWith("/look")
         ? home.toScreen
-        : (home.toAll ??
-          (item.startsWith("voice/") ? home.says : home.toOthers))
+        : home.refuses !== null && item.startsWith(`${home.refuses}/`)
+          ? "no"
+          : (home.toAll ??
+            (item.startsWith("voice/") ? home.says : home.toOthers))
       return new Promise((resolve, reject) => {
         clock.after(1_000, () => {
           if (says === "silent") reject(noAnswer())
@@ -1196,6 +1202,80 @@ describe("HERD8: no lane keeps the line from another as pressing", () => {
     expect(new Set(others).size).toBe(105)
     // Every run sent something: one of each lane's 35 at least.
     expect(runs).toBeLessThanOrEqual(105)
+  })
+
+  it("usage home refuses has its one turn, and no more, before the owner's records", async () => {
+    const home = await pairedHome()
+    home.refuses = "app-events"
+    const record = backlog("practice", 120)
+    const usage = shaped("app-events", () => puts(items(300)), "later")
+    await until(() => record.left() === 0)
+    expect(longestRow(home.sent, "app-events")).toBeLessThanOrEqual(
+      TURN_REQUESTS + 1
+    )
+    expect(ofLane(home.sent, "app-events").length).toBeGreaterThan(0)
+    await until(() => usage.through())
+  })
+
+  it("lets recordings home has begun to answer go on, though it was silent at them before", async () => {
+    const home = await pairedHome()
+    home.says = "silent"
+    const voice = backlog("voice", 30, true)
+    await until(() => voice.run().last?.kind === "unreachable")
+    const from = home.sent.length
+    home.says = "yes"
+    await until(() => home.sent.length > from)
+    const record = backlog("practice", 20)
+    const cards = backlog("quickfire", 3, false, "brings")
+    await until(() => record.left() === 0 && cards.left() === 0)
+    expect(longestRow(home.sent.slice(from), "voice")).toBe(30)
+  })
+
+  it("counts what another home took as nothing to the one paired since", async () => {
+    const { createLaneOrder } = await import("@/lib/home-link/lane-order")
+    const urgency = (): Urgency => "awaited"
+    const waiting = { urgency }
+    const long = { urgency }
+    let pairing = "one"
+    const order = createLaneOrder({
+      go: async (run) => ({
+        kind: "done",
+        value: await run(() => Promise.resolve({ status: 200, body: "" })),
+      }),
+      goFirst: () => Promise.resolve({ kind: "stopped" }),
+      open: () => true,
+      sends: () => true,
+      mayAsk: () => true,
+      pairing: () => pairing,
+    })
+    const turnedAway: Kept = {
+      getSnapshot: () => ({
+        running: false,
+        again: false,
+        resume: false,
+        last: { kind: "busy", at: 0 },
+      }),
+      subscribe: () => (): void => undefined,
+      want: () => undefined,
+      nudge: () => undefined,
+      pull: () => Promise.resolve({ kind: "stopped" }),
+    }
+    order.watch(waiting, turnedAway)
+    const run = async (): Promise<number> => {
+      let went = 0
+      await order.keep(long)(async (send) => {
+        for (const item of items(200)) {
+          await send("PUT", `/${item}`)
+          went += 1
+        }
+      })
+      return went
+    }
+    expect(await run()).toBe(TURN_WRITES)
+    // Sent again to the same home, only what is new counts.
+    expect(await run()).toBe(2 * TURN_WRITES)
+    pairing = "another"
+    expect(await run()).toBe(TURN_WRITES)
   })
 
   it("never cuts a run home takes nothing of, which ends at its own end", async () => {

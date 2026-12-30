@@ -7,7 +7,7 @@
     "some-ui:apps/www/src/lib/home-link/lane-order.ts",
     "some-ui:apps/www/src/lib/home-link/lanes.ts"
   ],
-  "chose": "Each lane says how urgent what it has to send is: a recording only this phone holds, what a screen is empty without, the owner's other records, or notes of how the app was used. Lanes as urgent as each other take turns on the line to home: a turn ends after 10 writes home took, or 20 requests once it took one. A less urgent lane goes for one turn after 3 turns of others. A run with recordings home lacks, or one home took nothing of, is never cut.",
+  "chose": "Each lane says how urgent what it has to send is: a recording only this phone holds, what a screen is empty without, the owner's other records, or notes of how the app was used. Lanes as urgent as each other take turns on the line to home: a turn ends after 10 writes home took, or 20 requests once it took one. A less urgent lane goes for one turn after 3 turns of others. A run that starts with recordings home lacks is not cut, nor is one home took nothing of, unless it is that one turn.",
   "options": [
     "10 writes or 20 requests, whichever comes first",
     "5 writes, which lets others in sooner",
