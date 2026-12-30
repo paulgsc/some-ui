@@ -16,7 +16,7 @@ import type {
   Request,
   When,
 } from "@some-ui/job-desk"
-import { ownDay } from "@some-ui/job-desk"
+import { ownEnd, ownTime } from "@some-ui/job-desk"
 
 import { boardLabels } from "./words"
 
@@ -46,7 +46,22 @@ function zoneSaid(zone: string): string {
   return `${zone.slice(zone.lastIndexOf("/") + 1).replaceAll("_", " ")} time`
 }
 
-/** A day an email names, whole, as it says it, and my own day where that is another. */
+/** When it is for me, where that isn't as the email says it: "Dec 29, 4:00 PM for you". */
+function mineSaid(when: When): string {
+  const { day, zone, until } = when
+  const mine = ownTime(when)
+  if (mine.minutes === null || zone === "America/Los_Angeles") return ""
+  const end = ownEnd(when).minutes
+  const said = [
+    ...(mine.day === day ? [] : [formatDay(mine.day)]),
+    until === null || end === null
+      ? timeOfDay(mine.minutes)
+      : `${timeOfDay(mine.minutes)} to ${timeOfDay(until === "24:00" ? end + 1 : end)}`,
+  ]
+  return ` (${said.join(", ")} for you)`
+}
+
+/** A day an email names, whole, as it says it, and when it is for me where that differs. */
 export function whenSaid(when: When): string {
   const { day, time, until, zone } = when
   const parts = [formatLongDay(day)]
@@ -55,8 +70,7 @@ export function whenSaid(when: When): string {
       until === null ? clock(time) : `${clock(time)} to ${clock(until)}`
     )
   }
-  const mine = ownDay(when)
-  return `${parts.join(", ")}${time === null ? "" : zone === null ? " (time zone not given)" : ` ${zoneSaid(zone)}`}${mine === day ? "" : ` (${formatDay(mine)} for you)`}`
+  return `${parts.join(", ")}${time === null ? "" : zone === null ? " (time zone not given)" : ` ${zoneSaid(zone)}`}${mineSaid(when)}`
 }
 
 /** "30 minutes", "2 hours", "1 hour 30 minutes". */

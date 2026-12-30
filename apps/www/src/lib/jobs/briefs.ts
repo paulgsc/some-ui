@@ -13,14 +13,17 @@ import type {
   Board,
   JobBrief,
   NextStepKind,
+  OwnTime,
   Settlement,
   StepState,
   When,
 } from "@some-ui/job-desk"
 import {
   appliedOf,
+  byOwnTime,
   movedOn,
   ownDay,
+  ownTime,
   pacificDay,
   settledIn,
   standingBriefs,
@@ -328,9 +331,11 @@ function besideOf(
     : { says: "moved", to }
 }
 
-/** The day a row goes by in a list: mail's where that is another, and last with none. */
-const dayOfRow = ({ on, beside }: Booked): string =>
-  beside?.says === "moved" ? ownDay(beside.to) : (on ?? "9999")
+/** When a row comes in a list (JT4): as my mail has it, else on the day I said, and last with none. */
+const timeOfRow = ({ on, appointment }: Booked): OwnTime =>
+  appointment?.at
+    ? ownTime(appointment.at)
+    : { day: on ?? "9999", minutes: null }
 
 /** Policy (JC4): how long a called-off step is said, in days. */
 const CALLED_OFF_DAYS = 7
@@ -497,7 +502,7 @@ export function booked(state: JobsState, today: string): ReadonlyArray<Booked> {
     })
     .sort(
       (a, b) =>
-        dayOfRow(a).localeCompare(dayOfRow(b)) ||
+        byOwnTime(timeOfRow(a), timeOfRow(b)) ||
         a.outcomeId.localeCompare(b.outcomeId)
     )
 }

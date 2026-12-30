@@ -840,11 +840,11 @@ describe("Today, while something waits on me (JOBMAIL-FIRST, JC4)", () => {
       ["Today", {}],
       ["Interviews", { concern: "interview" }],
       [
-        "NNorthline SystemsBackend EngineerAnswer by tomorrow",
+        "NNorthline SystemsBackend EngineerAnswer by tomorrow, 5:00 PM",
         { outcomeId: "mail-18f0000000000005" },
       ],
       [
-        "TTallgrass FreightSoftware Engineer, Dispatch ToolsAnswer by Dec 31",
+        "TTallgrass FreightSoftware Engineer, Dispatch ToolsAnswer by Dec 31, 5:00 PM",
         { outcomeId: "mail-18f0000000000010" },
       ],
     ])
