@@ -16,7 +16,6 @@
  * - `playoff-delta`: the folder's name, the episode's key on home
  *   (`<season>-<TEAM>-<NN>`);
  * - `something-cool`: `film.json`, its title and who speaks (`FilmSchema`).
- *   It is filmed in a session, not on home, so its folder is the session's.
  *
  * A folder is read under the name home's worker gives it once the episode is
  * in place (paulgsc/server `infra/render/render-calls.sh`), which is its key,

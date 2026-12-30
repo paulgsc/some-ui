@@ -1,12 +1,11 @@
 /**
  * The genres: each kind of video made here, its paint and its shape
- * (EPISODES1's prototype, #3030), as data in the cast's form (`./cast`). Each
- * is one of home's feeds but `something-cool`, a short essay filmed on the
- * real thing and made in a session (C3126), which home has no feed of. So
+ * (EPISODES1's prototype, #3030), as data in the cast's form (`./cast`), so
  * Studio's genre row (`apps/www/src/components/studio/genre-thumbs.tsx`)
  * draws it with React and an episode's thumbnail (`@some-ui/video-render`'s
  * `thumbnail`, C1026) draws the same tree as text: one drawing wherever it
- * is drawn.
+ * is drawn. Each is a feed of home's but `something-cool`, a short essay
+ * filmed in a session (C3126).
  *
  * One hue and one shape per genre, so they stay apart at a row's size and
  * for colour-blind eyes. No genre takes sky or leaf, which a status dot means

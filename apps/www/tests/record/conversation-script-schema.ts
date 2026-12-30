@@ -14,7 +14,7 @@ import { fail, jsonOr } from "./command"
 /** What one episode names of itself. */
 export const EpisodeSchema = z.strictObject({
   title: z.string().min(1).max(TITLE_MOST),
-  /** What it is about, as a feed: a sports episode has a cover for the owner's own takes (C1674). A film has no script. */
+  /** What it is about, as a feed: a sports episode has a cover for the owner's own takes (C1674). A filmed essay isn't made from one. */
   genre: z.enum(GENRES).exclude(["something-cool"]).default("cards-essay"),
   /** The topic, in the owner's words, as the record keeps it. */
   topic: z.string().min(1),

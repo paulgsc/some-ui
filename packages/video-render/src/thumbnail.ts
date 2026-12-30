@@ -13,7 +13,7 @@
  * footer is a band in the genre's hue across the full width, a hard edge
  * the eye finds, which says plainly who speaks: a tin bird for the
  * synthetic voice (home's Kokoro), the mochi where the owner's own voice is
- * in it, and no character in a film that has none (`ai-and-copy`).
+ * in it.
  *
  * The title is fitted, never drawn badly (`chooseTitleSize`): the largest
  * size at which it stays inside its box, and refused when it fits only at a
@@ -114,10 +114,7 @@ type FactsByGenre = {
     readonly week: string
     readonly firstTicket: string | null
   }
-  /**
-   * An essay filmed on the real thing: its own title, and who speaks, since
-   * it has no cut list to read that from.
-   */
+  /** A filmed essay's own title, and who speaks. */
   readonly "something-cool": {
     readonly title: string
     readonly voices: (typeof FILM_VOICES)[number]
@@ -209,15 +206,6 @@ export const thumbnailInput = (
   genre: facts.genre,
   title: thumbnailTitle(facts),
   voices: voicesOf(cut),
-})
-
-/** What a filmed essay's thumbnail is drawn from: all of it in its facts. */
-export const filmedThumbnailInput = (
-  facts: ThumbnailFacts<"something-cool">
-): ThumbnailInput => ({
-  genre: facts.genre,
-  title: thumbnailTitle(facts),
-  voices: facts.voices,
 })
 
 /**
