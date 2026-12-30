@@ -14,11 +14,31 @@
  * longest ago starts in its place, whichever hears the link first, so lanes
  * home never answers don't keep the turn between them.
  *
+ * **HERD8 (promise): no lane keeps the line from another as pressing.**
+ * - _Claim:_ where lanes as urgent (`urgency`) wait, a run home answers gives
+ *   way at the end of its turn (`./lane-turns`: `TURN_WRITES` writes home
+ *   took, or `TURN_REQUESTS` requests once it took one), to the one due or
+ *   that went longest ago; one less urgent is due after `TURNS_LET_BY` turns
+ *   of others and then goes as the owner's records do, for a turn; and a run
+ *   is cut only once home took something new of it, so every lane gets
+ *   through all it has, however its run starts over.
+ * - _Family:_ how many lanes wait and how urgent each is × how long each
+ *   backlog is × what a run is made of (writes alone, reads first, reads
+ *   only, the same writes again each time it goes on, writes home refuses or
+ *   fails at) × which was asked first × more coming meanwhile.
+ * - _Proof:_ `__tests__/recordings-first.test.ts`, "HERD8", over the real
+ *   link and lanes; `__tests__/cut-lanes.test.ts`, each lane's real run cut
+ *   after every write.
+ * - _Tolerance:_ a run with recordings home lacks is never cut (RGF1), nor
+ *   one that only reads: Jobs' and Rust Rounds' lists, and what they lack of
+ *   them, hold the others until they are read (#4580). What a lane sends
+ *   again as it goes on, or reads again to plan, is one turn's cost.
+ *
  * **CBU1 (promise): what a screen waits for never waits on a backlog.**
  * - _Claim:_ a lane turned away for another lane's run waits on at most one
- *   of that run's requests where it carries more pressing things (`carries`:
- *   content before the owner's records, and those before notes of how the app
- *   was used), or two where home was busy or silent at everything and has
+ *   of that run's requests where it is more urgent (`urgency`: what a screen
+ *   is empty without before the owner's records, and those before notes of how
+ *   the app was used, but for a turn of those once they are due, HERD8), or two where home was busy or silent at everything and has
  *   just answered again; the run then steps aside before its next request, and goes on once
  *   the link frees, sending nothing home answered again.
  * - _Family:_ what each lane carries × which was asked first × how long the
@@ -43,7 +63,9 @@ import { SyncStoppedError } from "@/lib/device-backend/home-sync"
 import { wasSent } from "./answers"
 import type { KeptRun } from "./kept-model"
 import type { Kept, KeptPorts } from "./kept-runtime"
-import type { Lane } from "./lanes"
+import { createTurn, TURNS_LET_BY } from "./lane-turns"
+import type { Turn } from "./lane-turns"
+import type { Lane, Urgency } from "./lanes"
 
 /** The most answers to others a lane that missed waits for before it goes ahead again. */
 const MOST_OWED = 16
@@ -96,24 +118,33 @@ const isTurnedAway = (last: KeptRun | null): boolean =>
 
 export type LaneOrder = {
   /** `lane`'s run of the link's drain, in its order. */
-  readonly keep: (lane: Carries) => KeptPorts["keep"]
+  readonly keep: (lane: Urgent) => KeptPorts["keep"]
   /** Has `kept`, `lane`'s, take its place in the order, until the returned stop. */
-  readonly watch: (lane: Carries, kept: Kept) => () => void
+  readonly watch: (lane: Urgent, kept: Kept) => () => void
 }
 
-type Carries = Pick<Lane, "goesFirst" | "carries">
+type Urgent = Pick<Lane, "urgency">
 
-/** How pressing what a lane carries is; a run steps aside for more only. */
-export const pressing = ({ carries }: Carries): number =>
-  carries === "content" ? 2 : carries === "usage" ? 0 : 1
+const PRESSING: Readonly<Record<Urgency, number>> = {
+  losable: 3,
+  brings: 2,
+  awaited: 1,
+  later: 0,
+}
+
+/** How pressing what a lane carries is; a run steps aside at once for more only. */
+export const pressing = ({ urgency }: Urgent): number => PRESSING[urgency()]
 
 /** A lane in the order; watched while `kept` is held. */
 type Place = {
-  readonly lane: Carries
+  readonly lane: Urgent
   standing: Standing
   /** Which of all the runs that reached for home its last was; 0 before its first. */
   went: number
   kept: Kept | null
+  readonly turn: Turn
+  /** The turns of others that went by while it waited (HERD8). */
+  letBy: number
 }
 
 type Run<T> = (send: HomeCall) => Promise<T>
@@ -122,10 +153,17 @@ const isAhead = ({ standing }: Place): boolean => standing.owed === 0
 
 /** Whether it holds recordings that go before all else now (RGF1). */
 const goesFirstNow = (place: Place): boolean =>
-  isAhead(place) && place.lane.goesFirst?.() === true
+  isAhead(place) && place.lane.urgency() === "losable"
 
-const rankOf = (place: Place): number =>
-  goesFirstNow(place) ? 3 : pressing(place.lane)
+/** Whether it let enough turns by to have one, as the owner's records do. */
+const isDue = ({ letBy }: Place): boolean => letBy >= TURNS_LET_BY
+
+/** Its place among those waiting; one that isn't ahead goes as a record does. */
+const rankOf = (place: Place): number => {
+  const rank = pressing(place.lane)
+  if (rank === PRESSING.losable && !isAhead(place)) return PRESSING.awaited
+  return isDue(place) ? Math.max(rank, PRESSING.awaited) : rank
+}
 
 export function createLaneOrder(ports: {
   /** The link's drain, in its turn and ahead of another lane's. */
@@ -138,13 +176,20 @@ export function createLaneOrder(ports: {
   /** Whether a lane may be asked: paired, and the app in front (LA15). */
   readonly mayAsk: () => boolean
 }): LaneOrder {
-  const places = new Map<Carries, Place>()
+  const places = new Map<Urgent, Place>()
   /** How many runs have sent a request. */
   let runs = 0
-  const placeOf = (lane: Carries): Place => {
+  const placeOf = (lane: Urgent): Place => {
     const found = places.get(lane)
     if (found) return found
-    const made: Place = { lane, standing: AHEAD, went: 0, kept: null }
+    const made: Place = {
+      lane,
+      standing: AHEAD,
+      went: 0,
+      kept: null,
+      turn: createTurn(),
+      letBy: 0,
+    }
     places.set(lane, made)
     return made
   }
@@ -169,17 +214,48 @@ export function createLaneOrder(ports: {
    * As `place`'s run is about to start, asks one that goes in its place, if
    * any waits: where home missed `place` as it went ahead, one that went
    * longer ago, so none home never answers takes every turn; else one with
-   * more pressing things. That one does the same as it starts, so the one that
-   * went longest ago, or carries the most pressing, is the one that goes.
+   * more pressing things, or as pressing and turned away since its last turn,
+   * which one is due first of (HERD8). That one does the same as it starts, so
+   * the one that went longest ago, or carries the most pressing, is the one
+   * that goes.
    */
   const askBefore = (place: Place): void => {
     if (!ports.open()) return
     const before = othersOf(place, isWaiting).find((each) =>
       isAhead(place)
-        ? isAhead(each) && rankOf(each) > rankOf(place)
+        ? isAhead(each) &&
+          (rankOf(each) > rankOf(place) || isNextOf(each, place))
         : each.went < place.went
     )
     if (before !== undefined) ask(before)
+  }
+
+  /** Whether `each`, turned away and as pressing as `place`, goes before it: one due, else the one that went longer ago. */
+  const isNextOf = (each: Place, place: Place): boolean => {
+    if (rankOf(each) !== rankOf(place)) return false
+    if (!isTurnedAway(each.kept?.getSnapshot().last ?? null)) return false
+    return isDue(each) === isDue(place) ? each.went < place.went : isDue(each)
+  }
+
+  /** A turn of `place`'s went by for those that wait, which are these. */
+  const letBy = (place: Place): ReadonlyArray<Place> => {
+    const waiting = othersOf(place, isTurnedAway)
+    for (const each of waiting) each.letBy += 1
+    return waiting
+  }
+
+  /**
+   * `place`'s turn is over: each other that waits let it by, and whether one
+   * goes now, as pressing as `place` is or more (HERD8). A recording's run is
+   * never cut: only this phone holds it.
+   */
+  const passesOn = (place: Place): boolean => {
+    place.turn.next()
+    place.letBy = 0
+    if (goesFirstNow(place)) return false
+    return letBy(place).some(
+      (each) => isAhead(each) && rankOf(each) >= rankOf(place)
+    )
   }
 
   /** Whether one turned away waits with more pressing things than `place`'s. */
@@ -193,14 +269,15 @@ export function createLaneOrder(ports: {
     for (const each of places.values()) {
       if (each === place || isAhead(each)) continue
       each.standing = stepStanding(each.standing, "answeredAnother")
-      if (isAhead(each) && each.lane.goesFirst?.() !== false) ask(each)
+      if (isAhead(each)) ask(each)
     }
   }
 
   /**
    * `go` for `place` (CBU1): where one comes to wait with more pressing
    * things while it runs, it steps aside before its next request, ending as a
-   * run a tap stopped does, so it is asked again as the link frees.
+   * run a tap stopped does, so it is asked again as the link frees. So does
+   * one whose turn is over while another as pressing waits (HERD8).
    */
   const inItsTurn =
     (place: Place): KeptPorts["keep"] =>
@@ -210,7 +287,9 @@ export function createLaneOrder(ports: {
         .go((send) =>
           run(async (...call) => {
             // Where none would go, the one ahead can't start: this one hears so.
-            turn.isGivenUp ||= ports.sends() && isOutranked(place)
+            turn.isGivenUp ||=
+              ports.sends() &&
+              (isOutranked(place) || (place.turn.isOver() && passesOn(place)))
             if (turn.isGivenUp) throw new SyncStoppedError()
             return send(...call)
           })
@@ -227,10 +306,14 @@ export function createLaneOrder(ports: {
     <T>(place: Place, run: Run<T>): Run<T> =>
     async (send) => {
       const said: { last: Heard | null } = { last: null }
+      // What a run stopped before had done of its turn doesn't count to this one's.
+      place.turn.next()
       try {
-        return await run(async (...call) => {
+        const value = await run(async (...call) => {
           try {
             const answer = await send(...call)
+            const [method, path, body] = call
+            place.turn.answered({ method, path, body }, answer.status)
             if (answer.status !== 429) {
               said.last = "answered"
               answeredAnother(place)
@@ -244,8 +327,13 @@ export function createLaneOrder(ports: {
             throw error
           }
         })
+        // It went through all it had, whatever home said of it.
+        place.turn.done()
+        if (said.last !== null) letBy(place)
+        return value
       } finally {
         if (said.last !== null) {
+          place.letBy = 0
           runs += 1
           place.went = runs
           place.standing = stepStanding(place.standing, said.last)

@@ -196,6 +196,7 @@ function watchedLane(id: LaneId, reads: number): Watched {
   const listeners = new Set<() => void>()
   const lane: Lane = {
     id,
+    urgency: () => "awaited",
     exchange: async (send): Promise<HomeExchanged> => {
       runs += 1
       for (let n = 0; n < reads; n += 1) {

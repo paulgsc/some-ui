@@ -862,7 +862,8 @@ it with its own ask, not a lane's run.
   freeing up after another run turned the lane's away, another lane starting or
   home answering it while this one still waits on such a moment
   (`lane-order.ts`: a lane with recordings home doesn't hold goes first, RGF1;
-  one that carries more pressing things starts in the other's place, CBU1; and
+  one that carries more pressing things starts in the other's place, CBU1; one as
+  pressing that was turned away since its last turn does too, HERD8; and
   one waiting starts in place of one home was silent or busy at),
   home's busy ending
   after home turned it away (AD3), or the link's hold away from home ending
