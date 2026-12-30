@@ -35,7 +35,7 @@ export function askKept(home: Kept, doc: Document): void {
 }
 
 /** As `askKept`, through `Kept.nudge`: for a moment that changed nothing on this phone. */
-function nudgeKept(home: Kept, doc: Document): void {
+export function nudgeKept(home: Kept, doc: Document): void {
   if (mayAsk(doc)) home.nudge()
 }
 
