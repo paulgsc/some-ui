@@ -15,6 +15,7 @@ import type {
 } from "@some-ui/job-desk"
 import { settledIn, standingBriefs, stepOf, stepState } from "@some-ui/job-desk"
 
+import { BRIEF_WORDS } from "./brief-words"
 import type { Application, Owed } from "./course"
 import {
   applicationsOf,
@@ -64,6 +65,8 @@ export type BriefView = {
   readonly board: Board | null
   /** The company and role of a reply, as the record has them; null for one it lacks. */
   readonly names: Names | null
+  /** Whether it is a reply that matched no job here (C1942). */
+  readonly unmatched: boolean
   /** Whether it was read from my mail, so letting it pass trashes its email. */
   readonly mailed: boolean
   /** What it asks and the day it came; null once it was taken back or its job ended (`openAskIds`). */
@@ -71,7 +74,7 @@ export type BriefView = {
 }
 
 /** Whether the event `id` was read from my mail, not recorded by me. */
-export function isFromMail(state: JobsState, id: string): boolean {
+function isFromMail(state: JobsState, id: string): boolean {
   return state.log.some(
     (e) => e.id === id && "source" in e && e.source === "mail"
   )
@@ -92,6 +95,7 @@ export function briefView(state: JobsState, outcomeId: string): BriefView {
     step: stateOf(answer, settledSteps(state).get(outcomeId)),
     board: noticeBoard(state.log, outcomeId),
     names: namesOf(state, applicationsOf(state), outcomeId),
+    unmatched: event?.type === "mail-waiting",
     mailed: isFromMail(state, outcomeId),
     ask:
       open && isYours(event.event)
@@ -171,8 +175,29 @@ export type Booked = {
   readonly newer: string | null
 }
 
-/** The company and role a reply is about, from the record, when no deck says. */
-function namesOf(
+/**
+ * The company and role the reply `outcomeId` is about, the same wherever it
+ * shows: its deck's, and what that lacks from the record (`recordNames`).
+ */
+export function namesOf(
+  state: JobsState,
+  applications: ReadonlyArray<Application>,
+  outcomeId: string
+): Names | null {
+  const brief = standingBriefs(state.briefs).get(outcomeId)
+  const names = recordNames(state, applications, outcomeId)
+  return brief === undefined
+    ? names
+    : { company: brief.company, role: brief.role ?? names?.role ?? null }
+}
+
+/**
+ * The company and role a reply is about, from the record alone: its
+ * application's, else its pick's, listed or not, else as its fingerprint has
+ * them (`company|title|location`, `-` for one with no letters), so a job no
+ * longer here has a name.
+ */
+function recordNames(
   state: JobsState,
   applications: ReadonlyArray<Application>,
   outcomeId: string
@@ -184,9 +209,20 @@ function namesOf(
   const application = applications.find(
     (a) => a.fingerprint === event.fingerprint
   )
-  return application === undefined
-    ? null
-    : { company: application.company, role: application.title }
+  if (application !== undefined)
+    return { company: application.company, role: application.title }
+  const posting = state.digests
+    .flatMap((d) => d.picks)
+    .find((p) => p.fingerprint === event.fingerprint)?.posting
+  if (posting !== undefined)
+    return { company: posting.company, role: posting.title }
+  const [company = "", role = ""] = event.fingerprint
+    .split("|")
+    .map((part) => (part === "-" ? "" : part))
+  return {
+    company: company === "" ? BRIEF_WORDS.noName : company,
+    role: role === "" ? null : role,
+  }
 }
 
 /** The application a reply answers, by fingerprint; null for a reply no application was matched to. */
@@ -251,10 +287,7 @@ export function booked(
       const ended = fingerprint !== null && !open.has(a.outcomeId)
       if (ended && !held.has(a.outcomeId)) return []
       const brief = briefs.get(a.outcomeId) ?? null
-      const names =
-        brief === null
-          ? namesOf(state, applications, a.outcomeId)
-          : { company: brief.company, role: brief.role }
+      const names = namesOf(state, applications, a.outcomeId)
       if (names === null) return []
       return [
         {

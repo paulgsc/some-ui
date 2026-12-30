@@ -9,8 +9,10 @@
 import type { JSX } from "react"
 import { sampleBrief } from "@some-ui/job-desk/sample"
 
+import { seedRequests } from "@/test-support/jobs-asks"
 import { UNPAIRED } from "@/lib/home-link/model"
 import { phoneJobs } from "@/lib/jobs"
+import type { Level } from "@/lib/jobs/concerns"
 import { BriefScreen } from "@/components/jobs/brief"
 import { KeptOnHome } from "@/components/jobs/parts"
 import { JobsToday } from "@/components/jobs/today"
@@ -37,6 +39,8 @@ function seed(): string {
   seeded = id
   return id
 }
+
+const noop = (): void => undefined
 
 /** One application read from mail, and three asks of it, seeded once per page. */
 let asked = false
@@ -82,16 +86,37 @@ function seedAsks(): void {
   jobs.keeping.briefsFetched([{ name, file }], name, [])
 }
 
+let inbox = false
+
+function seedInbox(): void {
+  if (inbox) return
+  inbox = true
+  seedRequests(phoneJobs())
+  // As a phone that has read home's record; `jobs-asks` is one that hasn't.
+  phoneJobs().keeping.merged([], true, 0)
+}
+
 const Asks = (): JSX.Element => {
   seedAsks()
   return (
     <KeptOnHome value={UNPAIRED}>
-      <JobsToday />
+      <JobsToday level={{ at: "concerns" }} onToday={noop} />
     </KeptOnHome>
   )
 }
 
-const noop = (): void => undefined
+/** Today over the fictional inbox, a job in every concern, at `level` (JC4). */
+const concerns = (level: Level): (() => JSX.Element) => {
+  const At = (): JSX.Element => {
+    seedInbox()
+    return (
+      <KeptOnHome value={UNPAIRED}>
+        <JobsToday level={level} onToday={noop} />
+      </KeptOnHome>
+    )
+  }
+  return At
+}
 
 /** The sample's last card, where I answer: past every page there is. */
 const LAST = Number.MAX_SAFE_INTEGER
@@ -118,6 +143,12 @@ export const BRIEF_FIXTURES = {
   "brief-first": routed(brief(0), "/jobs/brief/x"),
   "brief-last": routed(brief(LAST), "/jobs/brief/x"),
   "jobs-asks": routed(Asks, "/jobs"),
+  "jobs-concerns": routed(concerns({ at: "concerns" }), "/jobs"),
+  "jobs-steps": routed(
+    concerns({ at: "steps", concern: "interview" }),
+    "/jobs"
+  ),
+  "jobs-choose": routed(concerns({ at: "asks", step: "choose-time" }), "/jobs"),
   "ask-bare": routed(AskBare, "/jobs/brief/x"),
 }
 

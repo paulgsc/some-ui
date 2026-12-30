@@ -316,6 +316,39 @@ export function openAskIds(log: ReadonlyArray<JobEvent>): ReadonlySet<string> {
   )
 }
 
+/** An ask that waits on me, and the job it is about: its fingerprint, or null when it matched none. */
+type WaitingAsk = Owed & { readonly fingerprint: string | null }
+
+/**
+ * Every ask in `log` that waits on me: of a job, whether or not an
+ * application here has it (a pick passed or not sent yet, one whose digest
+ * this phone lacks, a reply from before I said I had sent it), and each reply
+ * that matched none (`waitingReplies`). Only what I or my mail said ends one
+ * (`openAskIds`, `stepsTaken`), so none is left out for where its job stands.
+ */
+export function waitingAsks(
+  log: ReadonlyArray<JobEvent>
+): ReadonlyArray<WaitingAsk> {
+  const open = openAskIds(log)
+  const taken = stepsTaken(log)
+  return [
+    ...log.flatMap((e) =>
+      e.type === "outcome" &&
+      isYours(e.event) &&
+      open.has(e.id) &&
+      !taken.has(e.id)
+        ? [{ id: e.id, event: e.event, on: e.on, fingerprint: e.fingerprint }]
+        : []
+    ),
+    ...waitingReplies(log).map(({ id, event, on }) => ({
+      id,
+      event,
+      on,
+      fingerprint: null,
+    })),
+  ]
+}
+
 function isEnding(o: Outcome): o is Ending {
   return ENDINGS.some((e) => e === o)
 }
