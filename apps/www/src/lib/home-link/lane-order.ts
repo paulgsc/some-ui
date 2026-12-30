@@ -15,13 +15,14 @@
  * home never answers don't keep the turn between them.
  *
  * **HERD8 (promise): no lane keeps the line from another as pressing.**
- * - _Claim:_ where lanes as urgent (`urgency`) wait, a run home answers gives
- *   way at the end of its turn (`./lane-turns`: `TURN_WRITES` writes home
- *   took, or `TURN_REQUESTS` requests once it took one), to the one due or
- *   that went longest ago; one less urgent is due after `TURNS_LET_BY` turns
- *   of others and then goes as the owner's records do, for a turn; and a run
- *   is cut only once home took something new of it, so every lane gets
- *   through all it has, however its run starts over.
+ * - _Claim:_ where a lane as urgent (`urgency`) was turned away, a run home
+ *   answers gives way at the end of its turn (`./lane-turns`: `TURN_WRITES`
+ *   writes home took, or `TURN_REQUESTS` requests once it took one), to the one
+ *   due or that went longest ago; one less urgent is due after `TURNS_LET_BY`
+ *   turns of others and then goes as the owner's records do, for a turn; and a
+ *   turn ends only once home took something new in it, so every lane gets
+ *   through all it has, however its run starts over. For a more urgent lane a
+ *   run steps aside at once (CBU1).
  * - _Family:_ how many lanes wait and how urgent each is × how long each
  *   backlog is × what a run is made of (writes alone, reads first, reads
  *   only, the same writes again each time it goes on, writes home refuses or
@@ -51,7 +52,8 @@
  *   backlog is × where its run was, one that went ahead for a recording
  *   (RGF1) past its last included × whether home takes it, refuses it, or was
  *   silent or busy, to all, at that lane alone or at several, before or after
- *   it came to wait × how many lanes wait × by a moment or a pull.
+ *   it came to wait × how the one it steps aside for ends × how many lanes wait
+ *   × by a moment or a pull.
  * - _Proof:_ `__tests__/recordings-first.test.ts`, "CBU1", over the real link,
  *   500 real app events among them, and beside a lane with recordings (RGF1),
  *   which goes ahead of all three; `components/__tests__/device-home-glyph.test.tsx`
@@ -61,7 +63,8 @@
  *   lane's backlog (#4570). A lane home kept being silent or busy at, alone,
  *   waits on up to 16 answers to the others, and they wait on its tries. A run
  *   that goes on reads again what it plans by, and offers again what home
- *   refused, once each time it stepped aside.
+ *   refused, once each time it stepped aside. A recording made while a run is
+ *   past its last keeps that run from stepping aside until its end (#4610).
  */
 import type { HomeCall } from "@some-ui/core-utils"
 import { assertNever } from "@some-ui/core-utils"
