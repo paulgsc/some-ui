@@ -488,6 +488,24 @@ describe("HERD9: what a screen brings waits on no lane's backlog", () => {
     expect(jobs.stands()).toBe(true)
   })
 
+  it.each([200, 900, 1_700, 4_000, 8_000, 8_900, 9_500, 9_900])(
+    "reads by itself after an Unpair that fails %s ms into the read, its last wait included",
+    async (into) => {
+      const home = await pairedHome()
+      home.record.isStuck = true
+      home.signOutMs = into
+      const jobs = screen("jobs", 2)
+      void theLink().unpair()
+      await settle()
+      const weeks = screen("weeks", 2)
+      // Held twice over, as the app shell and an open screen hold one.
+      stops.push(jobs.watch(), jobs.watch(), weeks.watch())
+      await pass(60_000)
+      expect([jobs.stands(), weeks.stands()]).toEqual([true, true])
+      expect([asked(home, "jobs"), asked(home, "weeks")]).toEqual([2, 2])
+    }
+  )
+
   it("a check waiting its turn under a home unpaired from says nothing to the one paired since", async () => {
     const home = await pairedHome()
     // The burst spent, and no lane running, whose stop lets every turn go.
