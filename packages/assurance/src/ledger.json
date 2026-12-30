@@ -710,12 +710,12 @@
           "claim": "Home keeps each note it is sent once, append-only, and answers with it as kept, so a resend stores nothing new.",
           "requirement": "A PUT of a note home lacks stores it and answers with it; the same note again is unchanged; a different note under its id is refused and nothing is replaced. A note holds the process, the screen, the ending and how it went, timings, a peak level and the build, every text field an id from the code: home refuses any other field (the owner's C3).",
           "verdict": "unproven",
-          "conclusion": "Home's side is in its pull request (server: app_event_repo and handlers::app_events) and holds nothing until that merges.",
+          "conclusion": "Home serves the route and keeps the notes it takes. On 2026-12-29 it refused every one it was sent in a minute, 24 of them, since a take's length went as a fraction of a millisecond; the phone makes them whole since (TE5). No sample since shows home taking them.",
           "evidence": [
             {
               "class": "unknown",
-              "says": "Home serves no route for the notes until its pull request merges, so nothing it keeps can be measured yet.",
-              "ref": "some-ui#2381"
+              "says": "Home's own parser takes a take's note as the phone makes it now, and refuses it as it was made before; how many real notes home holds hasn't been read.",
+              "ref": "some-ui#4563"
             }
           ],
           "tracked": "some-ui#2381",
