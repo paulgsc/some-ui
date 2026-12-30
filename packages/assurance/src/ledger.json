@@ -3144,7 +3144,7 @@
           "requirement": "While home's server runs, Litestream's replica is no more than seconds behind the database's newest transaction, except while it writes a whole new copy, with a snapshot a day kept 71 hours, so about 3 days (C1623, moved by C2862); an alert, tested by promtool, fires soon enough that Slack hears within an hour of the replica last being seen to hold that transaction, or, when home was off since, within an hour of home starting, Prometheus's 15 s and Grafana's 1 min checks included, so a Litestream that stopped, hangs or can't write its replica reads as failing, not as quiet.",
           "bound": { "value": 3600, "unit": "seconds", "tighter": "lower" },
           "verdict": "holds",
-          "conclusion": "A process of its own asks Litestream every minute whether the replica holds the database's newest transaction, and checks on disk that its files join up to it. When the two haven't both said yes for 50 minutes, held 5 more, Slack is told: Litestream stopped, hangs, can't write, lost its files or can't keep up, or the watcher itself is gone. After home was off, those minutes count from its start, not from when the backup stopped, so a home that restarts more often than that isn't told. Home runs the watcher since release 402, on 2026-12-24 (server#1688). A whole new copy that takes longer than that is told too: until it ends, what was written since is in no backup. It doesn't see whether a restore works, a file damaged where it lies, or a daily snapshot that wasn't taken, which BK3's alert tells after about 50 hours. Grafana itself is not yet watched. The replica is on the same disk as the database, so losing that disk loses both: the copy on the other disk is BK3's, which restores it daily. A gap that closes within the hour is not said.",
+          "conclusion": "A process of its own asks Litestream every minute whether the replica holds the database's newest transaction, and checks on disk that its files join up to it. When the two haven't both said yes for 50 minutes, held 5 more, Slack is told: Litestream stopped, hangs, can't write, lost its files or can't keep up, or the watcher itself is gone. After home was off, those minutes count from its start, not from when the backup stopped, so a home that restarts more often than that isn't told. Home runs the watcher since release 402, on 2026-12-24 (server#1688). A whole new copy that takes longer than that is told too: until it ends, what was written since is in no backup. It doesn't see whether a restore works, a file damaged where it lies, or a daily snapshot that wasn't taken, which BK3's alert tells after about 50 hours. Grafana itself is not yet watched. The replica is on the same disk as the database, so losing that disk loses both: the copy on the other disk is BK3's, which restores it daily. A gap that closes within the hour is not said. Read on home once, on 2026-12-30, the watcher had confirmed the backup 27 seconds before.",
           "evidence": [
             {
               "class": "structural",
@@ -3182,8 +3182,13 @@
               "ref": "server:apps/servers/file_host/src/backup_watch.rs"
             },
             {
+              "class": "measured",
+              "says": "Read from home on 2026-12-30 at about 22:45 UTC, by the query STORAGE's BACKUP AGE draws: the watcher, which asks every minute, had confirmed 27 seconds before that the backup held the database's newest transaction. That is the age of its last yes, not how far behind the backup was. The watcher had been up 52 minutes, healthy. The dashboard itself wasn't opened.",
+              "ref": "server#1664"
+            },
+            {
               "class": "unknown",
-              "says": "No yes from home itself, and no restore from home's own replica, is recorded here; one from a test database's replica gave it back whole on 2026-11-28 (C1621).",
+              "says": "Whether this alert has ever fired on home isn't known here, and no restore from home's own replica is recorded; one from a test database's replica gave it back whole on 2026-11-28 (C1621).",
               "ref": "server#1664"
             }
           ],
