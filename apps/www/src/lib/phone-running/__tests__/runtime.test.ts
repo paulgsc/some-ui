@@ -1,6 +1,6 @@
 /** One report at a time, and what home kept remembered across launches (#4345). */
 import type { KeyedStorage } from "@some-ui/core-utils"
-import { inMemoryStorage } from "@some-ui/core-utils"
+import { inMemoryStorage, isRecord, jsonOf } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 
 import type { Ended, PhoneRunning } from "@/lib/phone-running/model"
@@ -26,6 +26,7 @@ type Phone = {
   pairing: string | null
   version: string | null
   storage: KeyedStorage | null
+  now: number
   sent: Array<number>
   reads: number
 }
@@ -36,6 +37,7 @@ const phone = (over: Partial<Phone> = {}): Phone => ({
   pairing: "p",
   version: null,
   storage: inMemoryStorage(),
+  now: Date.UTC(2026, 11, 30, 12),
   sent: [],
   reads: 0,
   ...over,
@@ -56,6 +58,7 @@ const launch = (on: Phone, over: Partial<RunningPorts> = {}): Running =>
     pairing: () => on.pairing,
     version: () => on.version,
     storage: () => on.storage,
+    now: () => on.now,
     ...over,
   })
 
@@ -73,6 +76,49 @@ describe("telling home how a phone is running", () => {
     on.games = 2
     await launch(on).tell()
     expect(on.sent).toEqual([1, 2])
+  })
+
+  it("says what is left once it has tried to send, then once a day though nothing changed, and keeps what it last said else (#4582)", async () => {
+    const on = phone()
+    const sent: Array<unknown> = []
+    const over: Partial<RunningPorts> = {
+      read: (_, { tried, before, today }) =>
+        Promise.resolve({
+          ...withGames(on.games),
+          ...(tried
+            ? {
+                oldest: {
+                  "voiceNotes:game": before["voiceNotes:game"] ?? today,
+                },
+              }
+            : {}),
+        }),
+      send: (body) => {
+        const report = jsonOf(body)
+        sent.push(isRecord(report) ? report.oldest : null)
+        return Promise.resolve(on.answer)
+      },
+    }
+    const first = launch(on, over)
+    await first.tell()
+    await first.tell(true)
+    const day = { "voiceNotes:game": "2026-12-30" }
+    expect(sent).toEqual([undefined, day])
+    // Opened again the same day: nothing to say, before a try or after it.
+    const again = launch(on, over)
+    await again.tell()
+    await again.tell(true)
+    expect(sent).toHaveLength(2)
+    on.now += 24 * 60 * 60_000
+    const next = launch(on, over)
+    await next.tell()
+    expect(sent).toHaveLength(2)
+    await next.tell(true)
+    expect(sent).toEqual([undefined, day, day])
+    // One asked for before a try, while one after it is under way, says no less.
+    on.games = 2
+    await Promise.all([next.tell(true), next.tell()])
+    expect(sent.slice(3)).toEqual([day])
   })
 
   it("tells it on a phone whose page storage refuses every write", async () => {

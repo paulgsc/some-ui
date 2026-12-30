@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { HomeRequest } from "@/lib/device-backend/native-http"
 import type { HomeLinkState } from "@/lib/home-link/model"
 import { INITIAL } from "@/lib/home-link/model"
-import { SETTLED_MS, watchRunning } from "@/lib/home-link/running"
+import { SETTLED_MS, TRYING_MS, watchRunning } from "@/lib/home-link/running"
 import type { Running } from "@/lib/phone-running/runtime"
 
 import { biteOf } from "./phone-stores"
@@ -23,11 +23,14 @@ const home = vi.hoisted(
   (): {
     base: string
     sent: Array<{ to: string; body: unknown }>
+    /** The contract epoch home serves. */
+    epoch: number
     /** Run as the report is out. */
     during: () => void
   } => ({
     base: "https://home.example/api/v1",
     sent: [],
+    epoch: 0,
     during: () => undefined,
   })
 )
@@ -64,6 +67,10 @@ vi.mock("@/lib/home-link/credential", () => ({
     clear: (): Promise<void> => Promise.resolve(),
   },
 }))
+vi.mock("@/lib/home-link/home-takes", async (original): Promise<object> => ({
+  ...(await original<object>()),
+  homeTakes: (epoch: number): boolean => epoch <= home.epoch,
+}))
 vi.mock("@/lib/game-bites", async () =>
   (await import("./phone-stores")).gameBitesInMemory()
 )
@@ -82,6 +89,7 @@ const reports = (): Array<unknown> =>
 
 beforeEach(() => {
   home.sent = []
+  home.epoch = 0
   home.during = (): void => undefined
   localStorage.clear()
   vi.resetModules()
@@ -107,6 +115,23 @@ async function openApp(bites: number): Promise<void> {
 }
 
 describe("home told how this phone is running", () => {
+  // First: the recordings the others keep stay for the tests after them.
+  it.each([
+    [57, 0, undefined],
+    [58, 0, {}],
+    // Something waits, and it has only just begun to try.
+    [58, 1, undefined],
+  ])(
+    "says what is left only to a home that takes it, once it knows: epoch %i, %i waiting (#4582)",
+    async (epoch, bites, oldest) => {
+      home.epoch = epoch
+      await openApp(bites)
+      await vi.waitFor(() => expect(reports()).toHaveLength(1), 10_000)
+      const [report] = reports()
+      expect(isRecord(report) ? report.oldest : null).toEqual(oldest)
+    }
+  )
+
   it("arrives while a backlog of recordings holds the drain, and counts it", async () => {
     const beside: Array<string> = []
     const { homeLink } = await import("@/lib/home-link")
@@ -154,15 +179,21 @@ describe("home told how this phone is running", () => {
 /** A link whose state the test moves, and a teller that counts. */
 function stand(): {
   told: () => number
+  /** Whether each telling came after a try to send. */
+  tried: () => ReadonlyArray<boolean>
   owes: (now: ReturnType<Running["owes"]>) => void
   link: (over: Partial<HomeLinkState>) => void
   version: () => void
+  /** Home answers something. */
+  answer: () => void
   stop: () => void
 } {
   const listeners = new Set<() => void>()
   const versions = new Set<() => void>()
+  const answers = new Set<() => void>()
+  let answered: number | null = null
   let owed: ReturnType<Running["owes"]> = null
-  let count = 0
+  const tried: Array<boolean> = []
   let state: HomeLinkState = {
     ...INITIAL,
     link: {
@@ -177,8 +208,8 @@ function stand(): {
   }
   const stop = watchRunning(
     {
-      tell: (): Promise<void> => {
-        count += 1
+      tell: (hasTried = false): Promise<void> => {
+        tried.push(hasTried)
         return Promise.resolve()
       },
       owes: () => owed,
@@ -191,7 +222,12 @@ function stand(): {
           return () => listeners.delete(listener)
         },
       },
-      now: () => 0,
+      now: () => Date.now(),
+      lastAnswer: () => answered,
+      onAnswer: (listener): (() => void) => {
+        answers.add(listener)
+        return () => answers.delete(listener)
+      },
       doc: document,
       onVersion: (listener): (() => void) => {
         versions.add(listener)
@@ -200,7 +236,8 @@ function stand(): {
     }
   )
   return {
-    told: () => count,
+    told: () => tried.length,
+    tried: () => tried,
     owes: (now): void => {
       owed = now
     },
@@ -210,6 +247,10 @@ function stand(): {
     },
     version: (): void => {
       for (const listener of versions) listener()
+    },
+    answer: (): void => {
+      answered = Date.now()
+      for (const listener of answers) listener()
     },
     stop,
   }
@@ -224,12 +265,13 @@ describe("when a phone's report is due", () => {
   })
   afterEach(() => {
     vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it("is told as the app opens, and once a run of lanes has been quiet a while", () => {
     const at = stand()
     expect(at.told()).toBe(1)
-    for (let lane = 0; lane < 5; lane += 1) {
+    for (let lane = 0; lane < 3; lane += 1) {
       at.link({ drain: DRAINING })
       vi.advanceTimersByTime(SETTLED_MS * 2)
       at.link({ drain: IDLE })
@@ -245,11 +287,11 @@ describe("when a phone's report is due", () => {
 
   it("goes again once home's busy ends, only while one is owed", () => {
     const at = stand()
-    at.link({ homeBusyUntil: 5 })
+    at.link({ homeBusyUntil: Number.MAX_SAFE_INTEGER })
     at.link({ homeBusyUntil: null })
     expect(at.told()).toBe(1)
     at.owes("send")
-    at.link({ homeBusyUntil: 5 })
+    at.link({ homeBusyUntil: Number.MAX_SAFE_INTEGER })
     expect(at.told()).toBe(1)
     at.link({ homeBusyUntil: null })
     expect(at.told()).toBe(2)
@@ -269,6 +311,108 @@ describe("when a phone's report is due", () => {
     expect(at.told()).toBe(1)
     at.link({ away: null })
     expect(at.told()).toBe(2)
+    at.stop()
+  })
+
+  /** The app put away or brought to the front. */
+  const turn = (to: DocumentVisibilityState): void => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue(to)
+    document.dispatchEvent(new Event("visibilitychange"))
+  }
+  const AWAY = { since: 0, heldUntil: null, tries: 1 }
+
+  it("has tried to send once a lane has run with home answering and been quiet, since the app came to the front (#4582)", () => {
+    const at = stand()
+    const run = (): void => {
+      at.link({ drain: DRAINING })
+      vi.advanceTimersByTime(1)
+      at.answer()
+      at.link({ drain: IDLE })
+      vi.advanceTimersByTime(SETTLED_MS)
+    }
+    run()
+    expect(at.tried()).toEqual([false, true])
+    vi.advanceTimersByTime(1)
+    turn("hidden")
+    turn("visible")
+    expect(at.tried()).toEqual([false, true, false])
+    // Only quiet once it was put away again.
+    at.link({ drain: DRAINING })
+    at.answer()
+    at.link({ drain: IDLE })
+    turn("hidden")
+    vi.advanceTimersByTime(SETTLED_MS)
+    turn("visible")
+    expect(at.tried().at(-1)).toBe(false)
+    run()
+    expect(at.tried().at(-1)).toBe(true)
+    at.stop()
+  })
+
+  it("has not tried by a run the app was put away in, however long ago (#4582)", () => {
+    const at = stand()
+    at.answer()
+    at.link({ drain: DRAINING })
+    turn("hidden")
+    // The link stops its run once the app is hidden.
+    at.link({ drain: { kind: "draining", stopping: true } })
+    at.answer()
+    at.link({ drain: IDLE })
+    vi.advanceTimersByTime(TRYING_MS * 2)
+    turn("visible")
+    expect(at.tried().at(-1)).toBe(false)
+    at.stop()
+  })
+
+  it("has not tried by a run away from home, once it is back there (#4582)", () => {
+    const at = stand()
+    // Not found away until its first request gets no answer.
+    at.link({ drain: DRAINING })
+    at.link({ away: AWAY })
+    at.link({ drain: IDLE })
+    vi.advanceTimersByTime(SETTLED_MS)
+    at.answer()
+    at.link({ away: null })
+    expect(at.tried()).toEqual([false, false])
+    at.stop()
+  })
+
+  it("has tried where home answers other things and never what it sends (#4582)", () => {
+    const at = stand()
+    at.answer()
+    at.link({ away: null })
+    at.link({ drain: DRAINING })
+    at.link({ away: AWAY })
+    at.link({ drain: IDLE })
+    vi.advanceTimersByTime(SETTLED_MS)
+    expect(at.told()).toBe(1)
+    at.answer()
+    at.link({ away: null })
+    expect(at.tried()).toEqual([false, true])
+    at.stop()
+  })
+
+  it.each([
+    ["one run that never ends", false],
+    ["turns that never leave it quiet", true],
+  ])("has tried after a while of %s (#4582)", (_, isInTurns) => {
+    const at = stand()
+    // Under way before the app was put away, too.
+    at.link({ drain: DRAINING })
+    turn("hidden")
+    turn("visible")
+    at.answer()
+    const tellings = at.told()
+    for (let ms = 0; ms < TRYING_MS; ms += SETTLED_MS / 2) {
+      expect(at.told()).toBe(tellings)
+      if (isInTurns) {
+        at.link({ drain: IDLE })
+        at.link({ drain: DRAINING })
+      }
+      vi.advanceTimersByTime(SETTLED_MS / 2)
+    }
+    expect(at.told()).toBe(tellings + 1)
+    expect(at.tried().at(-1)).toBe(true)
     at.stop()
   })
 
