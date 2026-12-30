@@ -11,7 +11,7 @@
  * LA15 and LA22 (docs/learner-data-authority.md), as this module holds them:
  *
  * - **Nothing is sent but by a method a caller called:** a tap's (`sync`,
- *   `send`, pairing and Unpair), a screen's read (`keep`), the lanes' drain
+ *   `send`, pairing and Unpair), a screen's read (`keep`, or `read` beside them all), the lanes' drain
  *   (`drain`, which only `lib/home-link/lanes` calls, LA15), whether home
  *   serves this build (`look`, #2843) or still knows this phone (`check`,
  *   SIGNIN1). Creating the runtime and `load` read only the phone's own
@@ -43,7 +43,7 @@
  * itself (`./answers`' `fromHomesDoor`, read in `heard`), so the hold's tries ask again until home is back.
  *
  * AW1 (`./away`): a stretch away is told to `report` once; while its hold
- * lasts, a drain, `keep`'s `onItsOwn` and `look` send nothing
+ * lasts, a drain, `keep`'s `onItsOwn`, `read` and `look` send nothing
  * (`HomeAwayError`); sync, send, `keep`, pairing and Unpair still go;
  * `onNetwork` and `lookAgain` end the hold.
  */
@@ -473,6 +473,9 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
   /** Whether the person is pairing, read afresh after a wait. */
   const pairingNow = (): boolean => state.activity.kind === "pairing"
 
+  /** Whether the phone is signing out, read afresh after a wait. */
+  const unpairingNow = (): boolean => state.activity.kind === "unpairing"
+
   /** Stops the drain's run, if one runs, and resolves once it has ended. */
   const drainGone = async (): Promise<void> => {
     if (draining === null) return
@@ -660,6 +663,15 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     return write.finally(() => ports.onWrite?.(path))
   }
 
+  /**
+   * Home answers a route it doesn't have in plain words ("not found"); a
+   * record it doesn't hold comes as its JSON error.
+   */
+  const heardMissing = ({ status, body }: HomeAnswer): void => {
+    if (status !== 404 || body.trimStart().startsWith("{")) return
+    for (const listener of missingListeners) listener()
+  }
+
   /** A run with a `send` to the paired home, after `pressed` starts it. */
   const credentialed = <T>(
     side: Side,
@@ -698,14 +710,7 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
             }
           )
           if (went.at !== null) heardKey(pairing.id, answer, went.at)
-          // Home answers a route it doesn't have in plain words ("not
-          // found"); a record it doesn't hold comes as its JSON error.
-          if (
-            answer.status === 404 &&
-            !answer.body.trimStart().startsWith("{")
-          ) {
-            for (const listener of missingListeners) listener()
-          }
+          heardMissing(answer)
           return answer
         }
         // Its place is the one it was asked at, not its turn on the pace: a
@@ -719,13 +724,16 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
   }
 
   /**
-   * One request with the credential on the drain's turn of the pace, holding
-   * no activity, so it goes beside whatever the person or a lane is doing.
+   * One request with the credential on the drain's turn of the pace, or, for
+   * what a screen brings (`isAhead`), the one ahead of it, holding no activity, so it goes beside whatever the person or a lane is doing.
    */
   const beside = async (
     method: "GET" | "PUT",
     path: string,
-    body?: string
+    body?: string,
+    isAhead = false,
+    /** Whether it is still to go once its turn comes. */
+    wanted: () => boolean = () => true
   ): Promise<Run<HomeAnswer>> => {
     const { link } = state
     if (link.kind !== "paired" || link.standing.kind === "forgotten")
@@ -736,13 +744,21 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     if (pairing?.id !== link.id) return refused("gone")
     if (awayNow()) throw heldError()
     if (homeBusyNow()) return { kind: "done", value: UNSENT_BUSY }
-    if (!(await pace.turn(false))) return { kind: "stopped" }
+    // An Unpair can still fail, so this says busy: asked again, it hears how.
+    if (unpairingNow()) return refused("busy")
+    const went = isAhead
+      ? await pace.screenTurn().then(wanted)
+      : await pace.turn(false)
+    if (!went) return { kind: "stopped" }
     // Home may have asked to be left alone while this waited its turn, or
     // the person may have started pairing again, or unpaired.
     if (awayNow()) throw heldError()
     if (homeBusyNow()) return { kind: "done", value: UNSENT_BUSY }
     if (pairingNow()) return refused("pairing")
-    if (pairingIn(state).kind !== "paired") return refused("unpaired")
+    if (unpairingNow()) return refused("busy")
+    const now = pairingIn(state)
+    if (now.kind !== "paired") return refused("unpaired")
+    if (now.id !== pairing.id) return refused("gone")
     const sent = ports.now()
     const answer = await heard(
       ports.request({
@@ -805,6 +821,21 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     },
 
     tell: (path, body) => beside("PUT", path, body),
+
+    async read(path): Promise<Run<HomeAnswer>> {
+      if ((await known()).kind !== "paired") return refused("unpaired")
+      // As its turn comes: one left and back since still goes.
+      const inFrontNow = (): boolean => {
+        let isHidden = false
+        ports.onHidden(() => {
+          isHidden = true
+        })()
+        return !isHidden
+      }
+      const run = await beside("GET", path, undefined, true, inFrontNow)
+      if (run.kind === "done") heardMissing(run.value)
+      return run
+    },
 
     async unpair(signal): Promise<void> {
       const before = state

@@ -28,7 +28,7 @@ import { hasAudience } from "@/lib/build-profile"
 import { useMinuteClock } from "@/lib/clock"
 import { kindJourney } from "@/lib/jobs/journey"
 import { everyMorning, morningOf } from "@/lib/jobs/morning"
-import { registerJobsPull } from "@/lib/jobs/pull"
+import { watchJobsScreen } from "@/lib/jobs/pull"
 import { everyJourney } from "@/lib/journey"
 import { readFailure } from "@/lib/phone-busy"
 import { rendersQuery, SHAPE_WORDS } from "@/lib/renders"
@@ -307,7 +307,7 @@ export const StatusBoard = (): JSX.Element => {
   const routine = useRoutineStatus(routineFiles?.key ?? "", now)
   // What home is making (SFEED13): the phone's alone, as its page is (A3).
   const renders = useQuery({ ...rendersQuery, enabled: LINKED })
-  useEffect(registerJobsPull, [])
+  useEffect(watchJobsScreen, [])
   const rows = [
     ...lanes.rows,
     morningRow(morningOf(files.state, lanes.pairing, now), now),

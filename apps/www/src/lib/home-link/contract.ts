@@ -176,6 +176,14 @@ export type HomeLink = {
    */
   tell: (path: string, body: string) => Promise<Run<HomeAnswer>>
   /**
+   * One `GET` of `path` at the paired home with the key, at a turn of the
+   * pace ahead of what the lanes send and behind a tap's, and holding no
+   * activity, so it takes no screen's or tap's place. Only `./beside` calls
+   * it, one at a time. Ends as `tell` does, and `stopped` too where the app is
+   * not in front as its turn comes.
+   */
+  read: (path: string) => Promise<Run<HomeAnswer>>
+  /**
    * Calls `listener` each time a request with the credential is answered
    * not found other than as home's JSON error, which is how home answers a
    * route it doesn't have (`./serves`); returns an unsubscribe.

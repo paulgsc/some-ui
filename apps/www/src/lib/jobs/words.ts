@@ -49,6 +49,8 @@ export const newerHeld = (day: string): string =>
  * now" (`./pull`); named after home's own name when the run falls short.
  */
 export const PULL_CHECKS = "this morning’s picks"
+/** The rest of what it checks: the steps written for each job, and the interview week. */
+export const PULL_CHECKS_REST = "the rest of Jobs"
 
 /** The file picker, where Drive is a way in (`lib/jobs/morning`). */
 export const openFromDrive = "Open picks from Drive"

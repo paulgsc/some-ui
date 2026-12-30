@@ -46,6 +46,7 @@ describe("what each mark asks of its person", () => {
       "not-yet": "watch",
       "too-old": "you",
       waiting: "moving",
+      "its-turn": "moving",
       sending: "moving",
       "no-answer": "watch",
       blocked: "you",

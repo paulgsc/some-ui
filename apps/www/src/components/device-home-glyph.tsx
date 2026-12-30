@@ -37,6 +37,7 @@ import { usePairing } from "@/lib/home-link"
 import { appEventsLane } from "@/lib/home-link/app-events"
 import { clockLane } from "@/lib/home-link/clock"
 import { jobsLane } from "@/lib/home-link/jobs"
+import { watchJobsReads } from "@/lib/home-link/jobs-reads"
 import type { Lane } from "@/lib/home-link/lanes"
 import {
   askLane,
@@ -241,6 +242,8 @@ export const HomeLanes = (): JSX.Element => {
   useHomePull()
   useHomeServes()
   useEffect(() => watchRunning(), [])
+  // On the phone before its screen opens, so the picks are there away from home.
+  useEffect(watchJobsReads, [])
   const aph = useHandedLane("aph")
   return (
     <>
