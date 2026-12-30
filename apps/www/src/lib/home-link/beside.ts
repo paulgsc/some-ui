@@ -20,9 +20,11 @@
  *   × when a wait of the link's ends, from the read's first try to after its last
  *   × what else the person's side asks for meanwhile.
  * - _Proof:_ `__tests__/beside.test.ts`, over the real link, pace and lanes
- *   against home's limiter.
- * - _Tolerance:_ only what Jobs shows (`./jobs-reads`) so far; the others are read in
- *   their lanes (#4580). A read that failed is tried again as home can be
+ *   against home's limiter; `__tests__/rust-reads.test.ts` for a read of the
+ *   work time that the lane's send overtakes.
+ * - _Tolerance:_ only what Jobs (`./jobs-reads`) and Rust Rounds
+ *   (`./rust-reads`) show so far; the others are read in their lanes (#4580).
+ *   A lane still reads back the work time it sent (`./rust-spans`). A read that failed is tried again as home can be
  *   asked again, and at the next moment; one home answered with a fault, or
  *   whose pairing this phone couldn't read, at the next moment, or once more
  *   where the link also made it wait. A pull

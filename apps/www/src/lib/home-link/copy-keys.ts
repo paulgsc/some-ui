@@ -6,7 +6,7 @@
  * Each gives way to whatever else the phone keeps when its storage is full
  * (core-utils' `givesWay`): home still holds what a copy did, and it is read
  * again from the start, a session list `A_READ` at a time (`./listed-copy`);
- * of the work tracker's weeks, only those its lane still asks for.
+ * of the work tracker's weeks, only those still asked for.
  * `./lanes`, which the app's shell loads, names them so before any screen
  * that keeps a copy is opened.
  */

@@ -111,9 +111,9 @@ type Watched = {
 
 /**
  * A lane whose run reads `/<id>` once, over the link, its watch started
- * unless `watch` is false.
+ * unless `watch` is false; its run ends `endsMs` after home's answer.
  */
-function watchedLane(id: LaneId, watch = true): Watched {
+function watchedLane(id: LaneId, watch = true, endsMs = 0): Watched {
   let revision = 0
   const listeners = new Set<() => void>()
   const lane: Lane = {
@@ -121,6 +121,8 @@ function watchedLane(id: LaneId, watch = true): Watched {
     urgency: () => "awaited",
     exchange: async (send): Promise<HomeExchanged> => {
       const answer = await send("GET", `/${id}`)
+      if (endsMs > 0)
+        await new Promise<void>((done) => held.clock?.after(endsMs, done))
       return answer.status === 200
         ? { kind: "synced" }
         : { kind: "failed", why: "other" }
@@ -170,6 +172,34 @@ const lastOf = (lanes: ReadonlyArray<Watched>): Array<unknown> =>
 const BUSY = { kind: "failed", why: "busy" }
 
 describe("home busy (AD3)", () => {
+  for (const endsMs of [0, 500, 999, 1_000, 1_001, 3_000])
+    for (const ids of [
+      ["practice"],
+      ["practice", "jobs"],
+      ["jobs", "practice", "voice"],
+    ] as const)
+      it(`asks ${ids.join(", ")} again though a run took ${String(endsMs)} ms to end, home busy for 1000 (LF1)`, async () => {
+        const home = await pairedHome("1")
+        // Only practice's ends late: first, or turned away unsent as it waits.
+        const lanes = ids.map((id) =>
+          watchedLane(id, true, id === "practice" ? endsMs : 0)
+        )
+        const turn = (): Promise<void> =>
+          new Promise((resolve) => setTimeout(resolve, 0))
+        await turn()
+        // Each thing due in its turn, and nothing between.
+        for (let n = 0; n < 50 && held.clock?.next() === true; n += 1)
+          await turn()
+        // The one home turned away, and then each once.
+        expect(home.sent[0]).toBe(`/${ids[0]}`)
+        expect(home.sent.slice(1).sort()).toEqual(
+          ids.map((id) => `/${id}`).sort()
+        )
+        expect(lastOf(lanes)).toEqual(
+          ids.map(() => ({ kind: "synced", at: 0 }))
+        )
+      })
+
   it("after home says busy, the phone sends nothing until home's Retry-After has passed, then asks once", async () => {
     const home = await pairedHome("30")
     const lanes = [

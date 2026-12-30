@@ -26,9 +26,9 @@ import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
 import { inMemoryStorage, inSteps, isRecord } from "@some-ui/core-utils"
 import type { KeptItem, Round, SpanEvent } from "@some-ui/rust-rounds"
 import {
-  exchangeRounds,
   INDEXING_01,
   keptRounds,
+  sendRounds,
   workSpans,
 } from "@some-ui/rust-rounds"
 import { beforeEach, describe, expect, it } from "vitest"
@@ -327,7 +327,7 @@ const LANES: Readonly<Record<Exclude<LaneId, "aph">, () => Run>> = {
     )
     return (send) =>
       inSteps([
-        (): Promise<HomeExchanged> => exchangeRounds(rounds, send),
+        (): Promise<HomeExchanged> => sendRounds(rounds, send),
         (): Promise<HomeExchanged> =>
           sendRustKept(send, pastes, storage, PAIRING),
         (): Promise<HomeExchanged> =>

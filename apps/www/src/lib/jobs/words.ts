@@ -16,7 +16,6 @@ import { LAPSE_DAYS } from "@some-ui/job-desk"
 
 import { BRIEF_WORDS } from "./brief-words"
 import type { Application, Course, Owed } from "./course"
-import { owedOf } from "./course"
 import type {
   DebriefResult,
   FrictionChip,
@@ -445,20 +444,21 @@ export function askSays(
  * The line on an application's card: when it was sent, and what it waits on
  * when none of its asks waits on me (those say so themselves, `askSays`).
  */
-export function courseSays(course: Course): string | null {
-  if (
-    course.kind !== "applying" &&
-    course.kind !== "unsent" &&
-    owedOf(course).length > 0
-  ) {
-    return `Sent ${formatDay(course.since)}.`
+export function courseSays(
+  course: Course,
+  /** Whether anything was heard of it. */
+  hasHeard = false
+): string | null {
+  if (course.owed.length > 0) {
+    return "since" in course ? `Sent ${formatDay(course.since)}.` : null
   }
   switch (course.kind) {
     case "applying": {
       return null
     }
     case "unsent": {
-      return "Never sent, so nothing to wait for."
+      // One they answered was sent, or they wrote first.
+      return hasHeard ? null : "Never sent, so nothing to wait for."
     }
     case "waiting": {
       // A stage past `viewed` that still waits on you is said above.

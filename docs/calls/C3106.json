@@ -1,0 +1,23 @@
+{
+  "id": "C3106",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/rust-reads.ts",
+    "some-ui:apps/www/src/routes/_dashboard/_apk/practice/index.tsx"
+  ],
+  "chose": "What Rust Rounds shows of home's is read beside the queue of what this phone sends, as Jobs' is (C3105). The weeks and the open week's time are read as the app comes to the front from any screen, as Rust Rounds opens, and by a pull on Rust Rounds or on Practice's Home. The rounds of the cards are read only while Rust Rounds is open.",
+  "options": [
+    "the weeks from any screen, the cards' rounds only while Rust Rounds is open",
+    "both from any screen, as the lane read them",
+    "both only while Rust Rounds is open",
+    "leave them in the Rust Rounds lane, after what the lane sends"
+  ],
+  "gray": "A read goes ahead of what waits to be sent, a recording too, so what is read from every screen should be small. The weeks and their time are 3 requests when nothing is new and 6 at most; the rounds are up to 21, and ask again while a card waits for its run. The cost: a round made on another phone reaches this one only once Rust Rounds is opened with home in reach, and a pull on another screen, Settings among them, no longer reads either.",
+  "undo": "Add rustCards.watch() to watchRustWeeks to read the rounds from any screen, or put readRounds, exchangeWeeks and the open week's spans back in exchangeRustRoundsLane.",
+  "refs": [
+    "#3100",
+    "#4580",
+    "#4570"
+  ]
+}
