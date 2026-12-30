@@ -605,7 +605,7 @@ describe("an exact request's slides (JC4)", () => {
     const way = screen.getByRole("link", { name: "Do it on their page" })
     way.addEventListener("click", (e) => e.preventDefault())
     fireEvent.click(way)
-    expect(screen.getByText(/^You opened it .* Say below/)).toBeTruthy()
+    expect(screen.getByText(/^You opened it .* Say what you did/)).toBeTruthy()
     fireEvent.change(screen.getByLabelText("In your own words (optional)"), {
       target: { value: "Asked for Thursday" },
     })

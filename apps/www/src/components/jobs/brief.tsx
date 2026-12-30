@@ -24,6 +24,7 @@ import {
   Input,
   Label,
   Notice,
+  SameWidth,
   PagedDeck,
   Textarea,
 } from "@some-ui/shared"
@@ -217,39 +218,46 @@ const Decide = ({
     )
     onKept(closed.length === rest.length ? "kept" : "partly")
   }
-  const label = (words: string): string =>
+  // Each keeps its words and its place once I answer: only its name to a
+  // screen reader says that it changes what I said.
+  const stands =
+    said ?? (draft.openedOn === null ? null : ASK_WORDS.opened(draft.openedOn))
+  const named = (words: string): string =>
     said === null ? words : `${W.changeMind}: ${words}`
   return (
     <div className="flex flex-col gap-3">
-      {said !== null && <p className="text-sm font-medium">{said}</p>}
-      {trashed && (
-        <p className="text-muted-foreground text-xs">{W.noUntrash}</p>
-      )}
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
+          aria-label={named(W.scheduled)}
           variant={open === "scheduled" ? "default" : "outline"}
           aria-expanded={open === "scheduled"}
           onClick={() => toggle("scheduled")}
         >
-          {label(W.scheduled)}
+          {W.scheduled}
         </Button>
         <Button
           type="button"
+          aria-label={named(W.done)}
           variant="outline"
           onClick={() => answer({ answer: "done" })}
         >
-          {label(W.done)}
+          {W.done}
         </Button>
         <Button
           type="button"
+          aria-label={named(W.noGo)}
           variant={open === "no-go" ? "default" : "outline"}
           aria-expanded={open === "no-go"}
           onClick={() => toggle("no-go")}
         >
-          {label(W.noGo)}
+          {W.noGo}
         </Button>
       </div>
+      {stands !== null && <p className="text-sm font-medium">{stands}</p>}
+      {trashed && (
+        <p className="text-muted-foreground text-xs">{W.noUntrash}</p>
+      )}
       {open === "scheduled" && (
         <div className="flex flex-col gap-2">
           <p className="text-sm font-medium">{W.whenAsk}</p>
@@ -373,23 +381,28 @@ export const BriefScreen = ({
       ) : (
         <div className="flex items-start justify-between gap-2">
           <Trail under={levelsOf(own)} />
-          {isSaved ? (
-            <span className="text-muted-foreground shrink-0 py-2 text-sm">
-              {W.savedForLater}
-            </span>
-          ) : (
-            isOwed && (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="shrink-0"
-                onClick={putAside}
-              >
-                {W.later}
-              </Button>
-            )
-          )}
+          {/* Its room stays whatever it says, so the way back never wraps anew. */}
+          <SameWidth
+            every={[W.later, W.savedForLater]}
+            className="shrink-0 justify-items-end text-sm"
+          >
+            {isSaved ? (
+              <span className="text-muted-foreground block py-2">
+                {W.savedForLater}
+              </span>
+            ) : (
+              isOwed && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={putAside}
+                >
+                  {W.later}
+                </Button>
+              )
+            )}
+          </SameWidth>
         </div>
       )}
       <Problem />
@@ -451,12 +464,10 @@ export const BriefScreen = ({
           {slide === "action" && (
             <ActionSlide
               view={view}
-              openedOn={isOwed ? draft.openedOn : null}
               onOpen={() => {
                 if (isOwed) keepDraft(outcomeId, { ...draft, openedOn: today })
               }}
             >
-              <MailSays beside={view.beside} appointment={view.appointment} />
               {(view.brief !== null || view.ask !== null) && (
                 <Decide
                   outcomeId={outcomeId}
@@ -467,6 +478,7 @@ export const BriefScreen = ({
                   onKept={setKept}
                 />
               )}
+              <MailSays beside={view.beside} appointment={view.appointment} />
             </ActionSlide>
           )}
         </PagedDeck>

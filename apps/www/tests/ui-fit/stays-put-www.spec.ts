@@ -14,7 +14,8 @@
  *   invalid, a full shelf, whose list opens below it) and kept; Settings →
  *   Home's address and pairing form typed into, paired with no answer, and
  *   closed; Jobs → Scout's form typed, a scout added, one refused, and the
- *   refusal closed. What each says is on the notice plane, never in the
+ *   refusal closed; a job's request answered each way on its last slide, and
+ *   answered again. What each says is on the notice plane, never in the
  *   screen. A tap that declares `reflows` is outside it, and says why; one
  *   that `grows` holds what is at and above it.
  * - Proof: this spec, over `../layout-invariants/stays-put.ts`.
@@ -74,6 +75,29 @@ const TAKE_FULL: ReadonlyArray<Tap> = [
   happens("home", "home takes the take, and says since when"),
   happens("fill", "the phone fills up"),
   happens("free", "home takes some, so takes record again"),
+]
+
+/**
+ * One tap on a request's last slide, measured from the three answers
+ * (BRIEF_WORDS' `scheduled`, `done` and `noGo`): what I say goes below them.
+ */
+const answers = (does: string, name: string | RegExp): Tap => ({
+  does,
+  grows: "what I say of it, below the three answers",
+  target: (page) => page.getByRole("button", { name: /Not interested$/ }),
+  act: async (page): Promise<void> => {
+    await page.getByRole("button", { name }).click()
+  },
+})
+
+const REQUEST: ReadonlyArray<Tap> = [
+  button("Later", "puts it aside"),
+  answers("opens the day it is set for", /I’ve scheduled it$/),
+  answers("says there is none", "No set day"),
+  answers("says it is done instead", /I’ve done it$/),
+  answers("opens why not", /Not interested$/),
+  answers("says why not", "The pay"),
+  answers("opens the day again", /I’ve scheduled it$/),
 ]
 
 /** Each keep answered as the walk says, before Keep is tapped. */
@@ -181,6 +205,12 @@ walkEachPhone("a tap moves nothing it leaves on www's phone screens (HS1)", [
     ready: null,
   },
   { panel: "www-take-full", taps: TAKE_FULL, label: "take item, phone full" },
+  {
+    panel: "ask-action",
+    taps: REQUEST,
+    label: "a job's request, answered",
+    freshStorage: true,
+  },
   { panel: "www-keep", taps: KEEP, label: "keep on this account" },
   { panel: "www-keep", taps: KEEP_INVALID, label: "keep, invalid" },
   { panel: "www-keep", taps: KEEP_FULL, label: "keep, shelf full" },
