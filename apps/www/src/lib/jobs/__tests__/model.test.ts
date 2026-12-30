@@ -809,6 +809,7 @@ describe("courseOf", () => {
     const settled = step(both, {
       type: "home-record",
       whole: false,
+      lacks: 0,
       events: [
         {
           id: `step-${screen.id}`,

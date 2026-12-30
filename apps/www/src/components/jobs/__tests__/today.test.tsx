@@ -615,7 +615,8 @@ describe("Today, while an application waits on me (JOBMAIL-FIRST)", () => {
             source: "mail",
           },
         ],
-        false
+        false,
+        0
       )
     })
     expect(card()).toBe(before)
@@ -682,7 +683,8 @@ describe("Today, while an application waits on me (JOBMAIL-FIRST)", () => {
             source: "mail",
           },
         ],
-        false
+        false,
+        0
       )
     phoneJobs().keeping.merged(
       [
@@ -700,7 +702,8 @@ describe("Today, while an application waits on me (JOBMAIL-FIRST)", () => {
           source: "mail",
         },
       ],
-      false
+      false,
+      0
     )
     asked("mail-a1", "2026-10-20T18:00:00Z")
     phoneJobs().answerOutcome("mail-a1", {

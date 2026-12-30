@@ -400,7 +400,8 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
             ...(source === undefined ? {} : { source }),
           },
         ],
-        false
+        false,
+        0
       )
       const { BriefScreen } = await import("@/components/jobs/brief")
       render(<BriefScreen outcomeId="r1" card={0} onCard={vi.fn()} />)
