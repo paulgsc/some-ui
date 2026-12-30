@@ -13,8 +13,8 @@
     "Gmail's labels as the marks (rung 1): the check may not label (the grant in MAIL.md)",
     "Gmail's own history of changes (rung 1): the connector doesn't offer it",
     "A copy of the mailbox at home with an open source tool such as mbsync or notmuch (rung 2): it knows each message exactly, but it would bring all the owner's mail home, which their point C does not allow, and needs a password set up on home",
-    "A mailbox folder of its own: the mailbox's table has to be rebuilt to take one, and home would have to learn to read it",
-    "In the `outcome` folder: home refuses a kind it doesn't know there, and one the list of every message would join is never archived"
+    "A mailbox folder of its own: home would have to learn to read, keep and archive it, which is one more release",
+    "In the `outcome` folder: home refuses a kind it doesn't know there, and never archives that folder, so the lists would pile up"
   ],
   "gray": "It is a new record of the owner's mail, if only of ids, kept in the mailbox and at home, and how much the check may leave behind about mail that has nothing to do with jobs is a choice the owner would care about.",
   "undo": "Stop writing the lists: the check goes back to reading the last week again. Lists kept stay readable.",
