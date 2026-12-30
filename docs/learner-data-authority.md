@@ -95,7 +95,8 @@ and only while that file's switch reads `on`.
   from a board with its own note (Indeed and LinkedIn today), and
   a reply that only says an application was viewed (C2435): a notice's
   words are on the board, and a viewed asks nothing. And a reply the owner
-  said "not this one" to on the phone (C2044). A job email stays
+  said "not this one" to on the phone (C2044), once the pass has read it
+  again and found it asks nothing else (JM2). A job email stays
   only when the owner must read it to act (C2433).
   Single messages, never a thread, and to Gmail's trash, which keeps them 30
   days. Nothing else is trashed, and it never replies, sends or labels.
@@ -130,7 +131,8 @@ only a company's name and a role's title, both public. Its deck goes through
 the Jobs mailbox to home, which keeps it, and carries the step's facts and one
 link: the employer's page where the step is done, from the message, or, for
 a job board's notice that a company wrote there, the board's own messages
-page at its plain address (C2232). What the
+page at its plain address (C2232); and, where the email asks for something
+else too, Gmail's own front page (JM2). What the
 owner did about the step (scheduled and on what day, done, or not and why)
 stays in the Jobs record on home, and reaches the routine only in the
 decisions file and in home's Jobs index (C2933), without the why or the
@@ -145,7 +147,7 @@ opens it in the owner's own mail app, and nothing sends without them. The
 pass's settlement of a step left past its day (`some-ui.job-step/1`, C2045)
 carries only how it settled and what showed it, from closed sets. And the pass
 now trashes the message of a reply the owner said "not this one" to (C2044),
-reading only its labels.
+once it has read that one message again and found it asks nothing else (JM2).
 
 ## The two questions
 
