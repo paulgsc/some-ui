@@ -97,6 +97,7 @@ export function aphLane(aph: AphKeeping): Lane {
 function declared({ store, ...aph }: AphKeeping): Lane {
   return {
     id: "aph",
+    urgency: () => "awaited",
     exchange: (send, { stands }) =>
       store.where().kind === "home" || store.keepOnHome()
         ? aph.exchange(store, send, stands)

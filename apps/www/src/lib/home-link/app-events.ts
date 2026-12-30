@@ -43,7 +43,7 @@ export function appEventsCounts(pairing: Pairing): {
 
 export const appEventsLane: Lane = {
   id: "app-events",
-  carries: "usage",
+  urgency: () => "later",
   exchange: (send, under) =>
     exchangeAppEvents(send, browserLocalStorage, under),
   // Both only grow: an event kept or let go, or one home refused going again

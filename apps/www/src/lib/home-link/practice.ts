@@ -167,6 +167,7 @@ onKept(() => {
 
 export const practiceLane: LaneOf<"practice"> = {
   id: "practice",
+  urgency: () => "awaited",
   exchange: (send, { pairing, stands }) => {
     const storage = localStorageOrNull()
     return drainHome(send, {
