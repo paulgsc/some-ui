@@ -1,0 +1,25 @@
+{
+  "id": "C3093",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL.md",
+    "some-ui:apps/mailbox/src/folders.ts"
+  ],
+  "chose": "Rung 3, and only the gap: each mail check leaves a small list of the messages it settled, in the mailbox's `run` folder beside what the run did. An entry is the provider's message id, one of a few classes (asks something, nothing to do, not about a job, unsure, failed) and whether the sender and subject settled it or it was opened. Nothing of the message is in it, and confirmations, rejections and views are one class (C1896). It is written after the files its messages gave, so what stops halfway stays unread. Code compares the provider's own listing with the lists kept and says what is still unread. Everything else is a part we have: Gmail's search, the routine, the `outcome` folder, the run record, home's copy of the `run` folder and its archive after 30 days. Older mail is told by the start day alone, and needs no list.",
+  "options": [
+    "A list of message ids and classes in the mailbox's `run` folder (chosen): home already keeps a copy of that folder, no table of the mailbox changes, and the check lists it anyway",
+    "No list, each check reading the last week again (rung 1): the shortest, but at three checks a day each message is decided about twenty times, each one another chance to trash the wrong email, and nothing kept says why one was passed by",
+    "Gmail's labels as the marks (rung 1): the check may not label (the grant in MAIL.md)",
+    "Gmail's own history of changes (rung 1): the connector doesn't offer it",
+    "A copy of the mailbox at home with an open source tool such as mbsync or notmuch (rung 2): it knows each message exactly, but it would bring all the owner's mail home, which their point C does not allow, and needs a password set up on home",
+    "A mailbox folder of its own: the mailbox's table has to be rebuilt to take one, and home would have to learn to read it",
+    "In the `outcome` folder: home refuses a kind it doesn't know there, and one the list of every message would join is never archived"
+  ],
+  "gray": "It is a new record of the owner's mail, if only of ids, kept in the mailbox and at home, and how much the check may leave behind about mail that has nothing to do with jobs is a choice the owner would care about.",
+  "undo": "Stop writing the lists: the check goes back to reading the last week again. Lists kept stay readable.",
+  "refs": [
+    "#4548",
+    "#4553"
+  ]
+}
