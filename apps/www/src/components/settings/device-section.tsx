@@ -62,9 +62,17 @@ function typedHost(address: string): string | null {
   }
 }
 
-/** The way to the Cooking page on home's web app, when the phone can know it. */
-const CookingLink = ({ base }: { base: string }): JSX.Element | null => {
-  const page = homeWebPage(base, "/cooking")
+/** The way to a page of home's web app, when the phone can know its address. */
+const HomePageLink = ({
+  base,
+  path,
+  words,
+}: {
+  base: string
+  path: "/cooking" | "/dashboards"
+  words: { link: string; note: string }
+}): JSX.Element | null => {
+  const page = homeWebPage(base, path)
   return page === null ? null : (
     <div className="space-y-0.5">
       <a
@@ -73,9 +81,9 @@ const CookingLink = ({ base }: { base: string }): JSX.Element | null => {
         target="_blank"
         rel="noreferrer"
       >
-        {HOME_WEB.cooking}
+        {words.link}
       </a>
-      <p className="text-muted-foreground text-xs">{HOME_WEB.cookingNote}</p>
+      <p className="text-muted-foreground text-xs">{words.note}</p>
     </div>
   )
 }
@@ -299,7 +307,16 @@ export const DeviceSection = (): JSX.Element => {
               </Notice>
             ) : null}
             <p className="text-muted-foreground text-xs">{HOME_BLOCK.lead}</p>
-            <CookingLink base={paired.base} />
+            <HomePageLink
+              base={paired.base}
+              path="/cooking"
+              words={HOME_WEB.cooking}
+            />
+            <HomePageLink
+              base={paired.base}
+              path="/dashboards"
+              words={HOME_WEB.dashboards}
+            />
             <KeptOnHome />
             <DeviceRoutineReads />
             <ClearHeld

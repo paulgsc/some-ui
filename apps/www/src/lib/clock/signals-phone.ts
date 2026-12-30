@@ -1,7 +1,7 @@
 /**
  * The runtime that keeps the records this phone makes itself (Clock epic
  * #3703, C2254; `./signals`): the phone reads each signal, makes each record
- * and sends it home, also with the app closed (`lib/device-signals`); this
+ * and, with the app closed, sends it home (`lib/device-signals`); this
  * keeps each record the phone holds in Clock's own list, under the same id,
  * and only then lets the phone drop it. The clock lane's send of it then
  * finds home holding it unchanged.

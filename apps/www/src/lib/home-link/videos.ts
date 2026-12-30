@@ -386,10 +386,20 @@ export function videosCounts(
   readonly held: number
   readonly waiting: number
   readonly refused: number
+  /** When each that waits was queued. */
+  readonly since: ReadonlyArray<string>
 } {
   const { videos } = known
   const sent = heldUnder(storage, pairing)
-  if (sent === null) return { held: 0, waiting: videos.length, refused: 0 }
+  const queued = (each: Iterable<VideoForHome>): ReadonlyArray<string> =>
+    Array.from(each, ({ queuedAt }) => queuedAt)
+  if (sent === null)
+    return {
+      held: 0,
+      waiting: videos.length,
+      refused: 0,
+      since: queued(videos),
+    }
   const going = new Set(videosToSend(videos, sent))
   const isHeld = (video: VideoForHome): boolean =>
     answerOf(sent.videos[video.key], video)?.kind === "held"
@@ -398,6 +408,7 @@ export function videosCounts(
   return {
     held: videos.filter(isHeld).length,
     waiting: going.size,
+    since: queued(going),
     refused: videos.filter(
       (video) => !going.has(video) && !isHeld(video) && !isReplaced(video)
     ).length,

@@ -1,17 +1,17 @@
 /**
- * Rust Rounds and the paired home (RR4b, #2347): one exchange sends each
- * round pasted on this phone that home does not hold yet, then reads the
- * rounds home holds and, for each the phone lacks or holds a card of
+ * Rust Rounds and the paired home (RR4b, #2347): `sendRounds` sends each
+ * round pasted on this phone that home does not hold yet; `readRounds` reads
+ * the rounds home holds and, for each the phone lacks or holds a card of
  * without a run, the round with every run home's rust-runner recorded of
  * its programs (paulgsc/server `handlers/rust_rounds.rs`; the shapes are
  * `packages/contract-harness/contracts/rust-rounds.contract.ts`). What comes
  * back is added to what plays (`lib/play/held`'s `mergeHeld`): a round the
  * phone lacks is appended, and a card's run is filled in once.
  *
- * The exchange is the phone's home-link lane's (apps/www
- * `lib/home-link/rust-rounds.ts`, LA15): it never runs from a screen, and no
- * screen waits on it. The session plays from what the phone holds, before,
- * during and after.
+ * The sends are the phone's home-link lane's (apps/www
+ * `lib/home-link/rust-rounds.ts`, LA15); the read goes beside it
+ * (`lib/home-link/rust-reads.ts`, HERD9). No screen waits on either: the
+ * session plays from what the phone holds, before, during and after.
  *
  * - **Only a recorded run plays.** Home keeps a program it refused, or lost
  *   the runner on twice, as a `stopped` run that printed nothing, which
@@ -22,11 +22,11 @@
  *   home's runs is put on its cards.
  * - **Bounded.** One `PUT` per round waiting to go, one list, and at most
  *   `READS_PER_EXCHANGE` rounds read, newest first; the rest are read by a
- *   later exchange. A round the phone can't read is not read again, and a
- *   round home fails to answer for gives way to the rest, in this exchange
+ *   later read. A round the phone can't read is not read again, and a
+ *   round home fails to answer for gives way to the rest, in this read
  *   and the next (TRN1, core-utils' `turns`).
  * - **Each answer is kept as it lands**, read fresh from the store and
- *   written back at once, so an exchange stopped part way keeps what came,
+ *   written back at once, so one stopped part way keeps what came,
  *   and a round pasted meanwhile is not written over.
  */
 import type { Round } from "@rust-rounds/lib/formats"
@@ -41,7 +41,6 @@ import {
   canonicalJson,
   eachInTurn,
   FORGOTTEN_HERE,
-  inSteps,
   PASSED,
   readAs,
   turnsByOwner,
@@ -60,7 +59,7 @@ const ROUNDS_PATH = "/rust-rounds"
 const roundPath = (id: string): string =>
   `${ROUNDS_PATH}/${encodeURIComponent(id)}`
 
-/** How many rounds one exchange reads from home, at most. */
+/** How many rounds one read asks for from home, at most. */
 export const READS_PER_EXCHANGE = 20
 
 /** Whose turn it is to be read: one home can't give keeps none behind it (TRN1). */
@@ -69,7 +68,7 @@ const turnsOf = turnsByOwner(READS_PER_EXCHANGE)
 /** Whose turn it is among the rounds going home (ITEM1). */
 const sendTurnsOf = turnsByOwner(Infinity)
 
-/** What the exchange reads and writes of what plays. */
+/** What each reads and writes of what plays. */
 export type RoundsHomePort = Pick<RoundsStore, "held" | "hold">
 
 const RoundListSchema = z.object({
@@ -97,7 +96,7 @@ export function roundsToSend(held: Held): Array<Round> {
   return held.rounds.filter((round) => !settled.has(round.id))
 }
 
-/** How many rounds were taken on this phone: what the exchange would send moves with it. */
+/** How many rounds were taken on this phone: what `sendRounds` would send moves with it. */
 export const roundsTaken = (held: Held): number =>
   held.rounds.length - held.home.fetched.length
 
@@ -143,7 +142,7 @@ function afterSend(held: Held, id: string, status: number): Held | null {
  * newest first, as home lists them; none the phone holds other cards under,
  * can't read, or still has to send. A card whose program home ended for
  * good is not waiting (`OnHome.ended`), so rounds home will never run can't
- * fill the reads. Which of these one exchange reads is `turnsOf`'s to say.
+ * fill the reads. Which of these one read asks for is `turnsOf`'s to say.
  */
 function roundsToRead(
   held: Held,
@@ -241,50 +240,45 @@ const FORGOTTEN: HomeExchanged = { kind: "forgotten" }
 /** The phone could not keep what it was sent: its own fault, said as such. */
 const NOT_KEPT: HomeExchanged = { kind: "failed", why: "fault" }
 
-/**
- * One exchange through `send`: each round waiting goes home, then what home
- * holds comes back. Throws what `send` throws.
- */
-export async function exchangeRounds(
+/** Applies `change` to what is stored now, and keeps it. */
+function keepIn(
+  port: RoundsHomePort,
+  change: (held: Held) => Held | null
+): boolean | null {
+  const now = port.held()
+  const next = change(now)
+  if (next === null) return null
+  return next === now || port.hold(next)
+}
+
+/** Each round waiting goes home through `send`. Throws what `send` throws. */
+export function sendRounds(
   port: RoundsHomePort,
   send: HomeCall
 ): Promise<HomeExchanged> {
-  /** Applies `change` to what is stored now, and keeps it. */
-  const keep = (change: (held: Held) => Held | null): boolean | null => {
-    const now = port.held()
-    const next = change(now)
-    if (next === null) return null
-    return next === now || port.hold(next)
-  }
-
-  return inSteps([
-    (): Promise<HomeExchanged> =>
-      eachInTurn(
-        sendTurnsOf(port),
-        roundsToSend(port.held()),
-        ({ id }) => id,
-        async (round): Promise<ItemEnd> => {
-          const { status } = await send(
-            "PUT",
-            roundPath(round.id),
-            JSON.stringify(round)
-          )
-          if (status === 401) return FORGOTTEN_HERE
-          const kept = keep((held) => afterSend(held, round.id, status))
-          if (kept === null) return unexpectedOf("a round", status)
-          if (!kept) return { kind: "ends", ended: NOT_KEPT }
-          return status === 200 || status === 201 ? WENT : PASSED
-        }
-      ),
-    (): Promise<HomeExchanged> => readRounds(port, send, keep),
-  ])
+  return eachInTurn(
+    sendTurnsOf(port),
+    roundsToSend(port.held()),
+    ({ id }) => id,
+    async (round): Promise<ItemEnd> => {
+      const { status } = await send(
+        "PUT",
+        roundPath(round.id),
+        JSON.stringify(round)
+      )
+      if (status === 401) return FORGOTTEN_HERE
+      const kept = keepIn(port, (held) => afterSend(held, round.id, status))
+      if (kept === null) return unexpectedOf("a round", status)
+      if (!kept) return { kind: "ends", ended: NOT_KEPT }
+      return status === 200 || status === 201 ? WENT : PASSED
+    }
+  )
 }
 
-/** What home holds that the phone lacks, kept through `keep`. */
-async function readRounds(
+/** What home holds that the phone lacks comes back through `send`. Throws what `send` throws. */
+export async function readRounds(
   port: RoundsHomePort,
-  send: HomeCall,
-  keep: (change: (held: Held) => Held | null) => boolean | null
+  send: HomeCall
 ): Promise<HomeExchanged> {
   const list = await send("GET", ROUNDS_PATH)
   if (list.status === 401) return FORGOTTEN
@@ -296,7 +290,7 @@ async function readRounds(
   let failed: number | null = null
   const turns = turnsOf(port)
   for (const id of turns.next(roundsToRead(port.held(), ids))) {
-    // Before the answer: one that never comes ends this exchange, not the next.
+    // Before the answer: one that never comes ends this read, not the next.
     turns.asked(id)
     const answer = await send("GET", roundPath(id))
     if (answer.status === 401) return FORGOTTEN
@@ -311,7 +305,7 @@ async function readRounds(
       continue
     }
     const from = readAs(RoundWithRunsSchema, answer.body)
-    const kept = keep((held) =>
+    const kept = keepIn(port, (held) =>
       from === null
         ? withHome(held, { unread: [...held.home.unread, id] })
         : takeFromHome(held, from)

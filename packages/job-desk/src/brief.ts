@@ -3,7 +3,18 @@ import { mentionsWord } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import { AppliedPartSchema, lineOf } from "./application"
+import { excerptFindings, mailboxFindings } from "./from-mail"
 import { FORBIDDEN_TERMS } from "./policy"
+import type { Applied, Happens, NextStepKind, Request } from "./request"
+import {
+  AppliedSchema,
+  MAX_STEP_MINUTES,
+  NEXT_STEP_KINDS,
+  ReplyBodySchema,
+  ReplySubjectSchema,
+  requestFindings,
+  RequestSchema,
+} from "./request"
 import {
   EventIdSchema,
   FingerprintSchema,
@@ -14,10 +25,11 @@ import {
 } from "./shared"
 import type { WaitingOutcome } from "./waiting"
 import { WAITING_OUTCOMES } from "./waiting"
+import { ownDay } from "./when"
 
 /**
- * `some-ui.job-brief/3` (JOBMAIL-ACT, #3789), and `/2` before it
- * (JOBMAIL-STEP): the deck the mail pass
+ * `some-ui.job-brief/4` (#4550), `/3` (JOBMAIL-ACT, #3789) and `/2`
+ * (JOBMAIL-STEP) before it: the deck the mail pass
  * (MAIL.md) writes when a reply asks me for a next step, for the phone to
  * show one card a page. The owner, 2026-12-09: by the time a reply comes "I
  * don't remember the company, I don't remember the job I applied to", so
@@ -29,7 +41,9 @@ import { WAITING_OUTCOMES } from "./waiting"
  * 1. `step`: the next step itself, as facts only: its kind, from a closed set
  *    with a template of words for each on the phone (`NEXT_STEP_KINDS`), by
  *    when, how long, and how "Do it" does it (`StepActSchema`: their page,
- *    or a reply ready in my mail app; /2 had only the page, `portal`).
+ *    or a reply ready in my mail app; /2 had only the page, `portal`). /4's
+ *    is the exact request (`./request`), and `applied` follows it: the
+ *    application as saved when I sent it.
  * 2. `job`: the job I applied to, the title and what the description said.
  * 3. `company`: the company.
  * 4. `highlights` and 5. `lowlights`: what speaks for and against the
@@ -40,18 +54,21 @@ import { WAITING_OUTCOMES } from "./waiting"
  * Every card past the first is at most `MAX_POINTS` points of at most
  * `MAX_POINT_WORDS` words (C1972), and every point cites where it came from:
  * a web source by its id, or, for a fit, the résumé evidence it restates
- * (ROUTINE.md §1). Card 1 carries no words: no line of the email leaves it.
+ * (ROUTINE.md §1). Card 1 carries no words of the email but /4's one short
+ * excerpt (C3081).
  *
  * Then I decide, on the phone, as an `answered` event (`./next-step`). The
  * mail pass puts it in the mailbox's `brief` folder as
  * `job-brief-<outcomeId>.json`, `-r<n>` on for a correction, never over an
  * earlier one (`briefFileName`). Home keeps it and the phone reads it from
- * home. The Worker (`apps/mailbox/src/brief-shapes.ts`) and home mirror both
- * versions by hand, never stricter than the phone. `/1` (a six-card company
+ * home. The Worker (`apps/mailbox/src/brief-shapes.ts`) and home mirror every
+ * version by hand, never stricter than the phone. `/1` (a six-card company
  * brief, or a prep plan) is retired whole: its pass never ran, so no file of
- * it exists. A /2 deck stays readable for good (`stepOf`, `contentCards`).
+ * it exists. A /2 or /3 deck stays readable for good (`stepOf`, `contentCards`).
  */
 
+/** The exact request (#4550): read now, written once the routine's switch for it is on. */
+export const BRIEF_SCHEMA_4 = "some-ui.job-brief/4"
 /** The version the mail pass writes once its step switch is on (MAIL.md step 8). */
 export const BRIEF_SCHEMA = "some-ui.job-brief/3"
 /** The version it writes until then, and every deck kept before: read for good. */
@@ -66,8 +83,6 @@ const MAX_POINT = 240
 const MAX_SOURCES = 12
 const MAX_SOURCE_TITLE = 120
 const MAX_EVIDENCE = 120
-/** The longest a next step may say it takes, in minutes: a working day. */
-export const MAX_STEP_MINUTES = 480
 
 /**
  * The deck's cards, in the order the phone shows them (/3). `highlights` and
@@ -86,34 +101,7 @@ export const BRIEF_CARDS = [
   "suggestion",
 ] as const
 
-/** The longest subject a ready reply carries. */
-export const MAX_REPLY_SUBJECT = 200
-/** The longest body a ready reply carries, so its mail link opens on any phone. */
-export const MAX_REPLY_BODY = 1_500
-
-/**
- * What a reply asks me to do next. Each has a template of words on the
- * phone (what they ask, and what going through means), so the deck says it
- * the same way every time.
- *
- * - `phone-screen`: book or take a first call.
- * - `assessment`: an online test or a take-home to complete.
- * - `interview`: book an interview, past a first call.
- * - `form`: send something: a form, answers, documents or my availability.
- * - `offer`: answer an offer.
- * - `reply`: write back to a person, about none of the above.
- */
-export const NEXT_STEP_KINDS = [
-  "phone-screen",
-  "assessment",
-  "interview",
-  "form",
-  "offer",
-  "reply",
-] as const
-
 export type BriefCardKind = (typeof BRIEF_CARDS)[number]
-export type NextStepKind = (typeof NEXT_STEP_KINDS)[number]
 
 /**
  * The kinds each outcome the mail pass reads may be (MAIL.md step 5): a
@@ -170,13 +158,8 @@ const StepActSchema = z.discriminatedUnion("via", [
   z.strictObject({
     via: z.literal("reply"),
     to: z.email().max(254),
-    subject: lineOf(MAX_REPLY_SUBJECT),
-    body: z
-      .string()
-      .min(1)
-      .max(MAX_REPLY_BODY)
-      // oxlint-disable-next-line no-control-regex -- tabs and line breaks (LF or CRLF) only, as a mail body holds them
-      .regex(/^[^\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]+$/u),
+    subject: ReplySubjectSchema,
+    body: ReplyBodySchema,
   }),
 ])
 
@@ -237,6 +220,19 @@ const SuggestionSchema = z.strictObject({
   points: pointsOf,
 })
 
+/** /4's nine cards: the request, the application as saved, then /3's own. */
+const BriefCardsSchema4 = z.tuple([
+  RequestSchema,
+  AppliedSchema,
+  JobSchema,
+  CompanySchema,
+  HighlightsSchema,
+  LowlightsSchema,
+  FitForSchema,
+  FitAgainstSchema,
+  SuggestionSchema,
+])
+
 /** The eight cards, each where `BRIEF_CARDS` puts it, so a ninth or a swap does not parse. */
 const BriefCardsSchema = z.tuple([
   StepSchema,
@@ -273,8 +269,13 @@ const briefBase = {
   role: AppliedPartSchema.nullable(),
 }
 
-/** Each version a deck may be, told apart by `schema`; the phone and home read both. */
+/** Each version a deck may be, told apart by `schema`; each stays readable. */
 export const JobBriefSchema = z.discriminatedUnion("schema", [
+  z.strictObject({
+    schema: z.literal(BRIEF_SCHEMA_4),
+    ...briefBase,
+    cards: BriefCardsSchema4,
+  }),
   z.strictObject({
     schema: z.literal(BRIEF_SCHEMA),
     ...briefBase,
@@ -292,30 +293,90 @@ export type JobBrief = z.infer<typeof JobBriefSchema>
 /** A deck's step, the same whatever its version. */
 export type Step = {
   readonly kind: NextStepKind
+  /** The day they ask it by; before /4 it may be the day it is set for. */
   readonly by: string | null
+  /** The day it happens, or a test is due; null when none is set yet. */
+  readonly on: string | null
+  /** The last day anything can still come of it, or null when they named none. */
+  readonly until: string | null
   readonly minutes: number | null
   readonly act: StepAct | null
 }
 
-/** The step a deck asks: a /2 page reads as a link, and no page as no act. */
+/** The exact request a deck carries; null for one written before /4. */
+export function requestOf(brief: JobBrief): Request | null {
+  return brief.schema === BRIEF_SCHEMA_4 ? brief.cards[0] : null
+}
+
+/** The application as saved when I sent it; null for a deck written before /4. */
+export function appliedOf(brief: JobBrief): Applied | null {
+  return brief.schema === BRIEF_SCHEMA_4 ? brief.cards[1] : null
+}
+
+/** The last day anything they ask for can happen. */
+const lastDay = (happens: Happens): string | null =>
+  happens.is === "set"
+    ? ownDay(happens.at)
+    : (happens.times.map(ownDay).sort().at(-1) ?? null)
+
+/** How a /4 request is done: their page when it has one, else the reply ready to send. */
+function actOf({ page, reply }: Request): StepAct | null {
+  if (page !== null) return { via: "link", url: page }
+  return reply === null || reply.ready === null
+    ? null
+    : { via: "reply", to: reply.to, ...reply.ready }
+}
+
+/**
+ * The step a deck asks: a /2 page reads as a link, and no page as no act. A
+ * /4 request tells the day to answer by from the day it happens, which the
+ * versions before it never did, so theirs is each; all are my own days
+ * (`ownDay`). A day only offered is none it happens on: I haven't picked it.
+ */
 export function stepOf(brief: JobBrief): Step {
+  if (brief.schema === BRIEF_SCHEMA_4) {
+    const request = brief.cards[0]
+    const { kind, replyBy, happens, minutes } = request
+    const last = happens === null ? null : lastDay(happens)
+    const by = replyBy === null ? last : ownDay(replyBy)
+    const set = happens?.is === "set" ? last : null
+    return {
+      kind,
+      by,
+      // An assessment is done by its day; any other step has a day of its own.
+      on: set ?? (kind === "assessment" && replyBy !== null ? by : null),
+      // One set for after the day to answer by may still happen.
+      until: by !== null && set !== null && set > by ? set : by,
+      minutes,
+      act: actOf(request),
+    }
+  }
   if (brief.schema === BRIEF_SCHEMA) {
     const { kind, by, minutes, act } = brief.cards[0]
-    return { kind, by, minutes, act }
+    return { kind, by, on: by, until: by, minutes, act }
   }
   const { kind, by, minutes, portal } = brief.cards[0]
   return {
     kind,
     by,
+    on: by,
+    until: by,
     minutes,
     act: portal === null ? null : { via: "link", url: portal },
   }
 }
 
 /** Every card past the step, in the order the phone shows them. */
-export type ContentCard = Exclude<JobBrief["cards"][number], { card: "step" }>
+export type ContentCard = Exclude<
+  JobBrief["cards"][number],
+  { card: "step" | "applied" }
+>
 
 export function contentCards(brief: JobBrief): ReadonlyArray<ContentCard> {
+  if (brief.schema === BRIEF_SCHEMA_4) {
+    const [, , ...cards] = brief.cards
+    return cards
+  }
   const [, ...cards] = brief.cards
   return cards
 }
@@ -375,6 +436,77 @@ export function standingBriefs(
   return new Map([...best].map(([id, { file }]) => [id, file]))
 }
 
+/**
+ * What is wrong with a brief against the message it was read from, whose own
+ * text is `text`, or null when none was given: a /4 excerpt must be in it
+ * word for word, so one is never put unchecked (#4555, gate 5).
+ */
+export function againstMessage(
+  file: JobBrief,
+  text: string | null
+): ReadonlyArray<string> {
+  const excerpt = requestOf(file)?.excerpt ?? null
+  if (excerpt === null) return []
+  return text === null
+    ? ["Check it against the message: give a file of the message's text too."]
+    : excerptFindings(excerpt, text)
+}
+
+/** An ask as its email came: when, and the job it was matched to, if any. */
+export type AskSent = {
+  readonly sent: string
+  readonly fingerprint: string | null
+}
+
+/**
+ * Each ask a later one takes the place of (`replaces`, an interview moved)
+ * and the last that does, from the standing decks, every ask as it was sent,
+ * and those I took back (`withdrawn`). An ask replaces only one sent before
+ * it, and what that one replaced in its turn, whatever came of the later
+ * since; one I took back replaces nothing itself. Two asks of two jobs never
+ * replace each other: a deck that says so named the wrong one. One matched to
+ * no job is of the job of what it replaced.
+ */
+export function replacedIn(
+  decks: ReadonlyMap<string, JobBrief>,
+  asks: ReadonlyMap<string, AskSent>,
+  withdrawn: ReadonlySet<string>
+): ReadonlyMap<string, string> {
+  const at = (id: string): number => Date.parse(asks.get(id)?.sent ?? "")
+  /** What `id` replaces by its own deck, whatever the jobs; one sent before it. */
+  const before = (id: string): string | null => {
+    const deck = decks.get(id)
+    const earlier =
+      deck === undefined ? null : (requestOf(deck)?.replaces ?? null)
+    return earlier !== null && at(id) > at(earlier) ? earlier : null
+  }
+  const jobOf = (id: string): string | null => {
+    // Each is sent before the last, so this ends.
+    for (let on: string | null = id; on !== null; on = before(on)) {
+      const job = asks.get(on)?.fingerprint ?? null
+      if (job !== null) return job
+    }
+    return null
+  }
+  const mayBeOneJob = (a: string, b: string): boolean => {
+    const [one, other] = [jobOf(a), jobOf(b)]
+    return one === null || other === null || one === other
+  }
+  const replaced = new Map<string, string>()
+  for (const id of decks.keys()) {
+    if (withdrawn.has(id)) continue
+    let later = id
+    for (;;) {
+      const earlier = before(later)
+      if (earlier === null || !mayBeOneJob(later, earlier)) break
+      const held = replaced.get(earlier)
+      if (held === undefined || at(id) > at(held)) replaced.set(earlier, id)
+      later = earlier
+    }
+  }
+  return replaced
+}
+
 const words = (text: string): number =>
   text.split(/\s+/u).filter((w) => w.length > 0).length
 
@@ -386,6 +518,8 @@ const words = (text: string): number =>
  * - The step's kind is one its outcome may be (`KINDS_OF`).
  * - Every point is at most `MAX_POINT_WORDS` words, and every source it
  *   cites is one the file lists; every source listed is cited.
+ * - Nothing in it is what the mailbox refuses a file for (`mailboxFindings`).
+ * - A /4 request's facts hold together (`requestFindings`).
  * - `fit-for` claims no `FORBIDDEN_TERMS` word, as a digest's fit doesn't
  *   (`fit-against` may name one, as something I lack).
  */
@@ -399,7 +533,12 @@ export function briefFindings(
       `The file must be named ${briefFileName(file.outcomeId)}, or -r2 and on for a correction.`
     )
   }
-  const [step, ...cards] = file.cards
+  const [step] = file.cards
+  findings.push(...mailboxFindings(file))
+  const request = requestOf(file)
+  if (request !== null) {
+    findings.push(...requestFindings(request, file.outcomeId))
+  }
   const kinds = KINDS_OF[file.outcome]
   if (!kinds.includes(step.kind)) {
     findings.push(
@@ -411,7 +550,7 @@ export function briefFindings(
     findings.push("Each source's id must be its own.")
   }
   const cited = new Set<string>()
-  for (const card of cards) {
+  for (const card of contentCards(file)) {
     for (const point of card.points) {
       const claimed =
         card.card === "fit-for"

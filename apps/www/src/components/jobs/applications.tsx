@@ -12,7 +12,7 @@
  * enough carries its count and the chart has a table view.
  */
 import type { JSX } from "react"
-import { useState } from "react"
+import { useId, useState } from "react"
 import { cn } from "@some-ui/core-utils"
 import { Badge, Button, Input, useConfirmSheet } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
@@ -20,8 +20,10 @@ import { X } from "lucide-react"
 
 import { hasAudience } from "@/lib/build-profile"
 import { phoneJobs } from "@/lib/jobs"
-import { stepKindOf } from "@/lib/jobs/briefs"
-import { noticeBoard, waitsOnYou } from "@/lib/jobs/course"
+import { BRIEF_WORDS } from "@/lib/jobs/brief-words"
+import { goingBriefs, stepKindOf } from "@/lib/jobs/briefs"
+import type { Owed } from "@/lib/jobs/course"
+import { noticeBoard } from "@/lib/jobs/course"
 import type {
   Outlook,
   Pivot,
@@ -45,10 +47,8 @@ import {
   allStands,
   applicationLine,
   courseBadge,
+  askSays,
   courseSays,
-  didMyPart,
-  didMyPartAsk,
-  didMyPartWhy,
   findApplication,
   heardSince,
   noneMatch,
@@ -75,7 +75,8 @@ import { Chips } from "@/components/chips"
 import { sectionHeading } from "@/components/job-reading"
 
 import { BoardNotice, BoardOf } from "./board-notice"
-import { BriefLinks } from "./brief-links"
+import { BriefLink } from "./brief-links"
+import { DidMyPart } from "./did-my-part"
 import { useJobs } from "./parts"
 
 /** Each stand's colour: light on the card, stepped for a dark one. */
@@ -330,11 +331,46 @@ const PivotTable = ({
 )
 
 /**
- * One application's card: where it stands, what was recorded (each can be
- * taken back), what can still be recorded, and, while its next step is
- * mine, a way to say I did it (`answered`).
+ * One ask of an application that waits on me: what it is and the day it
+ * came, the way into its deck, and a way to say I did it.
  */
-export const ApplicationCard = ({
+const OpenAsk = ({
+  ask: { id, event, on },
+  company,
+}: {
+  ask: Owed
+  company: string
+}): JSX.Element => {
+  const { state } = useJobs()
+  const saysId = useId()
+  const says = askSays(event, on, stepKindOf(state, id))
+  return (
+    <li className="flex flex-col gap-2 border-t pt-2">
+      <p id={saysId} className="text-sm">
+        {says}
+      </p>
+      <BoardNotice board={noticeBoard(state.log, id)} />
+      <BriefLink
+        outcomeId={id}
+        bare={BRIEF_WORDS.answer}
+        describedBy={saysId}
+      />
+      <DidMyPart
+        outcomeId={id}
+        company={company}
+        says={says}
+        describedBy={saysId}
+      />
+    </li>
+  )
+}
+
+/**
+ * One application's card: where it stands, what was recorded (each can be
+ * taken back), what can still be recorded, and every ask of it that waits
+ * on me (`OpenAsk`).
+ */
+const ApplicationCard = ({
   row: { application: a, course },
   outlook,
 }: {
@@ -346,9 +382,9 @@ export const ApplicationCard = ({
   const [reopened, setReopened] = useState(false)
   const { ask, sheet } = useConfirmSheet()
   // An offer ends the application, but its answer is still the owner's.
+  const { owed } = course
   const settled =
-    (course.kind === "ended" && waitsOnYou(course) === null) ||
-    course.kind === "unsent"
+    (course.kind === "ended" || course.kind === "unsent") && owed.length === 0
   const offered = outcomesIn(
     course.kind === "waiting" || (course.kind === "ended" && reopened)
       ? course.next
@@ -356,9 +392,11 @@ export const ApplicationCard = ({
     outlook
   )
   const recorded = outcomesIn(a.outcomes, outlook)
-  const owed =
-    course.kind === "waiting" || course.kind === "ended" ? course.owed : null
-  const says = courseSays(course, stepKindOf(state, owed?.id ?? null))
+  const says = courseSays(course, a.outcomes.length > 0)
+  const going = goingBriefs(
+    state,
+    a.outcomes.map((o) => o.id)
+  )
   return (
     <li
       className={cn(
@@ -391,7 +429,7 @@ export const ApplicationCard = ({
         )}
         <Badge
           variant={
-            course.kind === "waiting" || waitsOnYou(course) !== null
+            course.kind === "waiting" || owed.length > 0
               ? "default"
               : settled
                 ? "outline"
@@ -404,7 +442,6 @@ export const ApplicationCard = ({
       <span className="text-muted-foreground text-xs">
         {applicationLine(a)}
       </span>
-      <BoardNotice board={noticeBoard(state.log, owed?.id ?? null)} />
       {recorded.length > 0 && (
         <div
           role="group"
@@ -438,28 +475,19 @@ export const ApplicationCard = ({
         </div>
       )}
       {says && <p className="text-muted-foreground text-xs">{says}</p>}
-      {hasAudience("apk") && (
-        <BriefLinks
-          outcomes={a.outcomes.map((o) => o.id)}
-          owed={owed?.id ?? null}
+      {going.map((id) => (
+        <BriefLink
+          key={id}
+          outcomeId={id}
+          asked={a.outcomes.find((o) => o.id === id)?.on}
         />
-      )}
-      {owed !== null && (
-        <Button
-          type="button"
-          size="sm"
-          className="self-start"
-          onClick={() =>
-            ask({
-              title: didMyPartAsk(a.company),
-              description: didMyPartWhy,
-              confirm: didMyPart,
-              onConfirm: () => jobs.answerOutcome(owed.id),
-            })
-          }
-        >
-          {didMyPart}
-        </Button>
+      ))}
+      {owed.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {owed.map((ask) => (
+            <OpenAsk key={ask.id} ask={ask} company={a.company} />
+          ))}
+        </ul>
       )}
       {offered.length > 0 && (
         <div

@@ -421,6 +421,27 @@
               "decision": "https://github.com/paulgsc/some-ui/issues/4415#issuecomment-8048292663"
             }
           ]
+        },
+        {
+          "id": "MI10",
+          "kind": "OA6",
+          "property": "outcome",
+          "claim": "The owner's job mail is checked, and home says when it hasn't been for two days.",
+          "requirement": "Once home has expected the mail check for two days, it tells the owner when, for two days, none has finished, a message has gone unread, or every check has left something it could not trash, while home's server runs, and again on Mondays while it lasts. A check that was partial, stopped, switched off or never ended doesn't count as finished; nor does a record home couldn't read.",
+          "verdict": "unproven",
+          "conclusion": "Nothing on home knows of a mail check yet: today's leaves only a summary in its own session, so if it stopped, nobody would be told.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "MAIL.md says its summary is the pass's only record, and home's routine_watch expects no mail check.",
+              "ref": "some-ui:packages/job-desk/MAIL.md"
+            }
+          ],
+          "tracked": "some-ui#4554",
+          "watch": {
+            "by": "none"
+          },
+          "amendments": []
         }
       ]
     },
@@ -710,12 +731,12 @@
           "claim": "Home keeps each note it is sent once, append-only, and answers with it as kept, so a resend stores nothing new.",
           "requirement": "A PUT of a note home lacks stores it and answers with it; the same note again is unchanged; a different note under its id is refused and nothing is replaced. A note holds the process, the screen, the ending and how it went, timings, a peak level and the build, every text field an id from the code: home refuses any other field (the owner's C3).",
           "verdict": "unproven",
-          "conclusion": "Home's side is in its pull request (server: app_event_repo and handlers::app_events) and holds nothing until that merges.",
+          "conclusion": "Home serves the route and keeps the notes it takes. On 2026-12-29 it refused every one it was sent in a minute, 24 of them, since a take's length went as a fraction of a millisecond; the phone makes them whole since (TE5). No sample since shows home taking them.",
           "evidence": [
             {
               "class": "unknown",
-              "says": "Home serves no route for the notes until its pull request merges, so nothing it keeps can be measured yet.",
-              "ref": "some-ui#2381"
+              "says": "Home's own parser takes a take's note as the phone makes it now, and refuses it as it was made before; how many real notes home holds hasn't been read.",
+              "ref": "some-ui#4563"
             }
           ],
           "tracked": "some-ui#2381",
@@ -1074,7 +1095,7 @@
     {
       "id": "rust-rounds-recorded",
       "name": "Rust Rounds' programs get run on home",
-      "why": "A Rust Rounds round sent home is kept there, and so is each week the routine puts in the mailbox (RR12, some-ui#2687); home queues each of their Rust programs (a TypeScript one carries its own run in the week, #4475) and, in the background, hands each to the sandboxed rust-runner and keeps what rustc printed, so a card can show a run made on home. A paired phone sends each round pasted on it home, and brings home's rounds and the runs recorded of them back, through its home-link lane while the app is open (RR4b, some-ui#2347); how that lane's runs went is Settings' readout of what this phone keeps on home.",
+      "why": "A Rust Rounds round sent home is kept there, and so is each week the routine puts in the mailbox (RR12, some-ui#2687); home queues each of their Rust programs (a TypeScript one carries its own run in the week, #4475) and, in the background, hands each to the sandboxed rust-runner and keeps what rustc printed, so a card can show a run made on home. A paired phone sends each round pasted on it home, through its home-link lane while the app is open, and brings home's rounds and the runs recorded of them back beside it while Rust Rounds is open (RR4b, some-ui#2347; HERD9); how that lane's runs went is Settings' readout of what this phone keeps on home.",
       "paths": [
         "server:apps/servers/file_host/src/rust_rounds",
         "server:crates/db/rust_round",
@@ -2124,7 +2145,9 @@
         "server:apps/servers/file_host/src/metrics/observability.rs",
         "server:infra/grafana/provisioning/alerting/file-host-errors.yml",
         "server:infra/prometheus/prometheus.yml",
-        "server:infra/prometheus/rules/slack-red.yml"
+        "server:infra/prometheus/rules/slack-red.yml",
+        "some-ui:apps/www/src/lib/home-dashboards",
+        "some-ui:apps/www/src/routes/_dashboard/_lan/dashboards.tsx"
       ],
       "modules": [],
       "objectives": [
@@ -2225,6 +2248,46 @@
           "watch": {
             "by": "alert",
             "ref": "server:infra/prometheus/rules/slack-red.yml"
+          },
+          "amendments": []
+        },
+        {
+          "id": "ER3",
+          "kind": "OA6",
+          "property": "outcome",
+          "claim": "No card on my Dashboards page outlives its dashboard in the server's code.",
+          "requirement": "Each dashboard the page has a card for is declared, by its fixed id, in the server's dashboard sources; a server change that renames or removes one fails until its card is gone from the page.",
+          "verdict": "holds",
+          "conclusion": "Read from both repositories' code, not from home: the page's cards and this promise's proofs name the same dashboards, and the server's Assurance ledger job fails a pull request that leaves one of them without its source or its id. The job looks for the id as text, so an old id left in a comment passes. It doesn't see home running an older page beside newer dashboards (or the other way round) until both are updated, a dashboard home failed to build or load, a change to the address home gives Grafana, or a new dashboard that has no card.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "The cards' ids and this promise's server proofs are compared in a test, so neither list can change alone.",
+              "ref": "some-ui:apps/www/src/lib/home-dashboards/index.test.ts"
+            },
+            {
+              "class": "structural",
+              "says": "The server's job reads this ledger on every pull request there and fails a proof whose file is gone or no longer holds its name.",
+              "ref": "server:scripts/check_assurance_ledger.py"
+            }
+          ],
+          "proof": [
+            "some-ui:apps/www/src/lib/home-dashboards/index.test.ts#ER3",
+            "server:infra/grafana/dashboards/pipelines.jsonnet#uid: 'pipelines'",
+            "server:infra/grafana/dashboards/dashboard.jsonnet#uid: 'file-host-dashboard'",
+            "server:infra/grafana/dashboards/processor.jsonnet#uid: 'who-dunnit-forensic'",
+            "server:infra/grafana/dashboards/storage.jsonnet#uid: 'storage'",
+            "server:infra/grafana/dashboards/upgrades.jsonnet#uid: 'upgrades'",
+            "server:infra/grafana/dashboards/call.jsonnet#uid: 'call'",
+            "server:infra/grafana/dashboards/mailbox.jsonnet#uid: 'mailbox'",
+            "server:infra/grafana/dashboards/transcribe.jsonnet#uid: 'transcribe'",
+            "server:infra/grafana/dashboards/game-feed.jsonnet#uid: 'game-feed'",
+            "server:infra/grafana/dashboards/outbound.jsonnet#uid: 'outbound'",
+            "server:infra/grafana/dashboards/sys-dashboard.jsonnet#uid: 'node-system-dashboard'",
+            "server:infra/grafana/dashboards/cache-dashboard.jsonnet#uid: 'cache-monitoring-dashboard'"
+          ],
+          "watch": {
+            "by": "none"
           },
           "amendments": []
         }
@@ -2343,9 +2406,9 @@
           "kind": "RE10",
           "property": "work",
           "claim": "After home says it is busy, the phone sends it nothing until home's Retry-After has passed but to pair and to sign out, then asks once; within one page load the phone's requests to home, the drain's and the person's together, never take home's bucket below 11, save one burst after the phone's wall clock jumps forward; a screen's read or Sync waits on the drain at most one turn of the pace, and a tap's send or an Unpair at most until the drain's run it stops has ended, then one turn; and the drain leaves no record it cannot finish.",
-          "requirement": "The first 429 any request of the phone's home link hears, or home's overload (503 service_overloaded with a Retry-After in whole seconds; one without is a cap, not busy), starts a wait of home's Retry-After (held between 1 s and 10 minutes, a minute when it can't be read) that every lane, every moment a watch asks on, a pull and every screen's read, Sync and tap keep, but pairing and Unpair's sign-out, which go even then so Unpair always works: the link answers each request busy itself and sends nothing, each lane says home is busy, and the wait's end asks each lane it turned away once. Every request the phone sends home (each lane's, a screen's read, Sync, a tap's send, pairing and Unpair) waits its turn on one pace, 20 at once and then one each 2 s, kept across page loads, against home's bucket of 60 that refills one a second, so the phone never takes it below 11, within one page load or across them, but for one exception: the pace counts the longer of the time its page's own clock and the wall clock say has passed, so a phone that sleeps refills as home's bucket does, and after the wall clock jumps forward, with the page open or between loads, it may give back up to one burst home's bucket has not refilled, and a 429 then slows it as below; a wall clock frozen or set back never stalls it nor gives it a burst; a 429, or home's overload, leaves the pace no burst and adds home's Retry-After between requests from then on, at most doubling the gap each time, at most a minute apart and for a day, with the burst as much smaller, so against a home whose limit is lower the lanes go at its rate, never as a herd, and finish; the person's turns go ahead of every drain turn waiting. A read or a sync goes beside a drain run; a tap's send or an Unpair stops the run, which keeps what home took, and goes once that run has ended (its request in flight settled, and the work on the phone before its next request done), and a tap's let-go on the phone of what home deleted happens before the drain runs again. None is refused for the pace, so one run goes through all a lane holds. A pull, the app coming back, the network or a watch mounted while a lane's run is under way joins that run, so none of them asks a second run of a lane already running (HERD1). A LeetType session or Studio sitting a run leaves part way resumes at the first event home has not taken.",
+          "requirement": "The first 429 any request of the phone's home link hears, or home's overload (503 service_overloaded with a Retry-After in whole seconds; one without is a cap, not busy), starts a wait of home's Retry-After (held between 1 s and 10 minutes, a minute when it can't be read) that every lane, every moment a watch asks on, a pull and every screen's read, Sync and tap keep, but pairing and Unpair's sign-out, which go even then so Unpair always works: the link answers each request busy itself and sends nothing, each lane says home is busy, and the wait's end asks each lane it turned away once. Every request the phone sends home (each lane's, a screen's read, Sync, a tap's send, pairing and Unpair) waits its turn on one pace, 20 at once and then one each 2 s, kept across page loads, against home's bucket of 60 that refills one a second, so the phone never takes it below 11, within one page load or across them, but for one exception: the pace counts the longer of the time its page's own clock and the wall clock say has passed, so a phone that sleeps refills as home's bucket does, and after the wall clock jumps forward, with the page open or between loads, it may give back up to one burst home's bucket has not refilled, and a 429 then slows it as below; a wall clock frozen or set back never stalls it nor gives it a burst; a 429, or home's overload, leaves the pace no burst and adds home's Retry-After between requests from then on, at most doubling the gap each time, at most a minute apart and for a day, with the burst as much smaller, so against a home whose limit is lower the lanes go at its rate, never as a herd, and finish; the person's turns go ahead of every drain turn waiting. A read or a sync goes beside a drain run; a tap's send or an Unpair stops the run, which keeps what home took, and goes once that run has ended (its request in flight settled, and the work on the phone before its next request done), and a tap's let-go on the phone of what home deleted happens before the drain runs again. None is refused for the pace, so a lane goes through all it holds, in one run, or over several where other lanes wait, each going on from what home confirmed: a run steps aside at its next request for a more urgent lane turned away meanwhile, but for one home was silent or busy at last, which waits for up to 16 answers to the others first; and at the end of its turn (10 writes home took, or 20 requests once it took one) for one as urgent. A less urgent lane that let 3 turns by goes for one turn as the owner's records do. A run isn't stopped so while it holds a recording home lacks, unless home was silent or busy at that lane last and hasn't answered it since (HERD8). A pull, the app coming back, the network or a watch mounted while a lane's run is under way joins that run, so none of them asks a second run of a lane already running (HERD1). A LeetType session or Studio sitting a run leaves part way resumes at the first event home has not taken. The clock records the phone sends by itself go only with no page in front: one at a time, 2 s apart across runs, with no burst; a record home refuses is set aside for the page and the run goes on, any other answer that isn't a 200, or none, ends the run, and home's wait, whichever of the page and native code heard it, holds both.",
           "verdict": "holds",
-          "conclusion": "Once home says busy, the phone stays quiet until home's own time is up and then asks each lane once; a pull stops reaching home at the first busy lane; within a page load the pace never takes home's bucket below 11 whoever sends, save one burst after a forward jump of the wall clock, a phone that slept refills as home's bucket does, and a frozen or set-back wall clock neither stalls it nor hands it a burst; a screen's read and Sync go through within one turn of the pace while a 100-event drain runs, and a tap and Unpair within one turn once the drain's run they stop has ended; and against file_host's limiter one run of the practice drain takes a LeetType session of 100 events home whole, each event once, home never busy, with the reflection after it, and a LeetType session or Studio sitting home turned away part way resumes where it stopped.",
+          "conclusion": "Once home says busy, the phone stays quiet until home's own time is up and then asks each lane once; a pull stops reaching home at the first busy lane; within a page load the pace never takes home's bucket below 11 whoever sends, save one burst after a forward jump of the wall clock, a phone that slept refills as home's bucket does, and a frozen or set-back wall clock neither stalls it nor hands it a burst; a screen's read and Sync go through within one turn of the pace while a 100-event drain runs, and a tap and Unpair within one turn once the drain's run they stop has ended; and against file_host's limiter one run of the practice drain, with no other lane waiting, takes a LeetType session of 100 events home whole, each event once, home never busy, with the reflection after it; lanes that share the line all finish, one stopped for another going on from what home confirmed; and a LeetType session or Studio sitting home turned away part way resumes where it stopped.",
           "evidence": [
             {
               "class": "structural",
@@ -2386,7 +2449,23 @@
             "some-ui:apps/www/src/lib/my-data/__tests__/deleting-runtime.test.ts#lets go inside the delete's run, and reads My data again once the run has ended",
             "some-ui:apps/www/src/lib/home-link/__tests__/link-clock.test.ts#the link's requests pace on the page's own clock, whatever its wall clock does (HERD1, #3491)",
             "some-ui:apps/www/src/lib/home-link/__tests__/link-clock.test.ts#refills by the wall clock while the page's own stood still (a phone asleep), at most the burst",
-            "some-ui:apps/www/src/lib/home-link/__tests__/pace.test.ts#across page loads, a wall clock frozen or set back neither stalls the new page nor gives it a burst; one jumped forward gives at most the burst (HERD1, #3491)"
+            "some-ui:apps/www/src/lib/home-link/__tests__/pace.test.ts#across page loads, a wall clock frozen or set back neither stalls the new page nor gives it a burst; one jumped forward gives at most the burst (HERD1, #3491)",
+            "some-ui:apps/www/src/lib/home-link/__tests__/recordings-first.test.ts#lanes as urgent take turns, each sending all it has, once",
+            "some-ui:apps/www/src/lib/home-link/__tests__/recordings-first.test.ts#ends a turn at 20 requests once home took one, however few of them are writes",
+            "some-ui:apps/www/src/lib/home-link/__tests__/recordings-first.test.ts#lets each that waits go, the most pressing first, before it goes on",
+            "some-ui:apps/www/src/lib/home-link/__tests__/recordings-first.test.ts#never cuts a run with recordings home lacks",
+            "some-ui:apps/www/src/lib/home-link/__tests__/recordings-first.test.ts#notes of how the app was used get a turn among %i long backlogs of the owner's",
+            "some-ui:apps/www/src/lib/home-link/__tests__/recordings-first.test.ts#cuts no run before home took something new in it, though one was just stopped",
+            "some-ui:apps/www/src/lib/home-link/__tests__/recordings-first.test.ts#leaves no line idle beside a lane that gave up on home by itself, the link hearing of no silence",
+            "some-ui:apps/www/src/lib/home-link/__tests__/cut-lanes.test.ts#KAA1: a run ended after a write goes on from there",
+            "some-ui:apps/mobile/android/app/src/test/java/dev/paulgsc/someui/NativeSendsTest.java#neverTakesHomesBucketBelow11WheneverThePageOpens",
+            "some-ui:apps/mobile/android/app/src/test/java/dev/paulgsc/someui/NativeSendsTest.java#sendsOneEachTwoSecondsWithNoBurstAcrossRunsAndStopsAtItsTime",
+            "some-ui:apps/mobile/android/app/src/test/java/dev/paulgsc/someui/NativeSendsTest.java#sendsNothingWithThePageInFrontAndNothingMoreOnceItComes",
+            "some-ui:apps/mobile/android/app/src/test/java/dev/paulgsc/someui/NativeSendsTest.java#goesOnPastARecordHomeRefuses",
+            "some-ui:apps/mobile/android/app/src/test/java/dev/paulgsc/someui/NativeSendsTest.java#endsAtAnAnswerThatIsNotOfTheRecordAndKeepsHomesWaitAcrossRuns",
+            "some-ui:apps/mobile/android/app/src/test/java/dev/paulgsc/someui/NativeSendsTest.java#waitsOutABusyThePageHeardAndNeverShortensOneNorTellsItBack",
+            "some-ui:apps/www/src/lib/home-link/__tests__/busy-elsewhere.test.ts#holds a Sync from the same home too, and none from another",
+            "some-ui:apps/www/src/lib/home-link/__tests__/busy-elsewhere.test.ts#tells native code how long home asked this page to wait"
           ],
           "watch": {
             "by": "none"
@@ -2415,6 +2494,18 @@
               "change": "The floor of 11 has one exception: after the phone's wall clock jumps forward, with the page open or between loads, the pace may give back up to one burst home's bucket has not refilled, since it counts the longer of the page's own clock and the wall clock (#3492), so a phone that slept refills as home's bucket does. A frozen or set-back wall clock no longer stalls the pace (HERD1, #3491).",
               "why": "The promise was already broken across page loads by a clock jumped forward; #3492 kept that and extended it to the page left open, so that a phone that slept gets the turns home refilled meanwhile. Home answers a burst it has no room for with a 429, after which the pace slows to home's rate, so the cost is a few refused requests, once. The owner chose to carve it out rather than build a pace that never trusts the phone's clock.",
               "decision": "https://github.com/paulgsc/some-ui/issues/3494#issuecomment-7122491897"
+            },
+            {
+              "on": "2026-12-30",
+              "change": "One run no longer always goes through all a lane holds. A lane still gets through all it holds, in one run or over several where other lanes wait: a run steps aside at once for a more urgent lane turned away, and at the end of its turn for one as urgent, and goes on from what home confirmed (HERD8).",
+              "why": "One lane's long backlog held every other lane until it was all sent. The owner was asked whether each part of the app may send a turn at a time instead of one finishing completely before the next starts, told that the promise of one run would no longer be true and that everything still gets home, and answered: \"Yes\". The size of a turn and who goes next are Claude's call (C3104).",
+              "decision": "https://github.com/paulgsc/some-ui/issues/4579#issuecomment-8208048157"
+            },
+            {
+              "on": "2026-12-29",
+              "change": "The clock records the phone's native code sends by itself keep the pace's rate, with no burst and only with no page in front, and share home's busy wait with the page (HERD7).",
+              "why": "Native code sent every held record back to back, beside the page's paced requests and without knowing of a wait home had asked for, so AD3 wasn't true of it. The owner asked that a run of pulls never trip home's limit by accident (#4569); how native sends are held is Claude's design, in #4574. The promise only grows: every clause from before still holds as written.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/4569"
             }
           ]
         },
@@ -5829,7 +5920,7 @@
     {
       "store": "phone:work-weeks-home-copy",
       "class": "cache",
-      "growth": "bounded: the weeks of the Rust Rounds work tracker's spans as home last gave them (HOME-STATE HS8, some-ui#4277; lib/home-link/work-weeks-copy, read in the Rust Rounds lane's run by lib/home-link/rust-spans, GET /rust-work-spans, localStorage some-ui:rust-rounds.work-weeks), so a week's time says the same away from home; at most 64 KiB of JSON (`COPIES.workWeeks`), the week home gave longest ago let go past it.",
+      "growth": "bounded: the weeks of the Rust Rounds work tracker's spans as home last gave them (HOME-STATE HS8, some-ui#4277; lib/home-link/work-weeks-copy, read after a send in the Rust Rounds lane's run, and beside it with the weeks, by lib/home-link/rust-spans, GET /rust-work-spans, localStorage some-ui:rust-rounds.work-weeks), so a week's time says the same away from home; at most 64 KiB of JSON (`COPIES.workWeeks`), the week home gave longest ago let go past it.",
       "horizon": "each answer of a week replaces what was kept of it; gone whole when anything else the phone keeps has no other room, and of what goes only the open week and those with a span still to send are read again; what it lets go stays on home",
       "family": "what-is-kept"
     },
@@ -7621,17 +7712,18 @@
     {
       "id": "rust-rounds-runs",
       "name": "Rust Rounds' programs run on home",
-      "why": "Home queues each program of a round or week it keeps and hands it to the sandboxed rust-runner in the background, keeping what rustc printed. A paired phone sends each round pasted on it home once, through the home link's Rust Rounds lane, and reads back the runs home recorded (RR4b, some-ui#2347).",
+      "why": "Home queues each program of a round or week it keeps and hands it to the sandboxed rust-runner in the background, keeping what rustc printed. A paired phone sends each round pasted on it home once, through the home link's Rust Rounds lane, and reads back, beside it, the runs home recorded (RR4b, some-ui#2347).",
       "serves": ["rust-rounds-recorded"],
       "witnesses": ["RC1", "RC2"],
       "segments": [
         {
           "id": "lane",
-          "name": "The home link's Rust Rounds lane sends each round pasted on the phone home once, and reads back what home recorded, then the weeks home holds and their runs (RR13). Ours, on the phone.",
+          "name": "The home link's Rust Rounds lane sends each round pasted on the phone home once; beside it, the weeks home holds and their runs (RR13) are read as the app opens or comes back, and what home recorded of the rounds while Rust Rounds is open (HERD9). Ours, on the phone.",
           "owner": "ours",
           "on": "phone",
           "paths": [
             "some-ui:apps/www/src/lib/home-link/rust-rounds.ts",
+            "some-ui:apps/www/src/lib/home-link/rust-reads.ts",
             "some-ui:packages/ui/rust-rounds/src/lib/home",
             "some-ui:packages/ui/rust-rounds/src/lib/weeks"
           ]

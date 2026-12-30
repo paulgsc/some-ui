@@ -4,7 +4,7 @@
  * each card is, and what I can say I did. One table, so no machinery reaches
  * the screen (CLAUDE.md, "State in the person's terms").
  */
-import { formatDay } from "@some-ui/core-utils"
+import { counted, formatDay } from "@some-ui/core-utils"
 import type {
   BriefCardKind,
   NextStepKind,
@@ -13,15 +13,13 @@ import type {
 } from "@some-ui/job-desk"
 
 /**
- * A kind of step: its name, what they ask, and how a card that waits says
- * it, one kind and never two (the owner, 2026-12-10: "we can't have
+ * A kind of step: its name and what they ask,
+ * one kind and never two (the owner, 2026-12-10: "we can't have
  * Schrodinger's cat here").
  */
 type StepWords = {
   readonly name: string
   readonly asks: string
-  /** After the company's name, on a reply that waits: "Acme asked for a phone screen". */
-  readonly asked: string
 }
 
 /** The template for each kind of next step: the deck's first card. */
@@ -29,38 +27,39 @@ const STEP: Readonly<Record<NextStepKind, StepWords>> = {
   "phone-screen": {
     name: "A phone screen",
     asks: "They’d like a first call with you.",
-    asked: "asked for a phone screen",
   },
   assessment: {
     name: "An assessment",
     asks: "They’d like you to take a test or a take-home.",
-    asked: "asked you to take an assessment",
   },
   interview: {
     name: "An interview",
     asks: "They’d like to set up an interview.",
-    asked: "asked for an interview",
   },
   form: {
     name: "Something to send",
     asks: "They’re asking for a form, answers, documents or your availability.",
-    asked: "asked you to send something",
   },
   offer: {
     name: "An offer",
     asks: "They’ve offered you the job.",
-    asked: "made you an offer",
   },
   reply: {
     name: "A reply",
     asks: "Someone wrote back and is waiting on your answer.",
-    asked: "wrote back and waits on your answer",
   },
 }
 
 export const BRIEF_WORDS = {
+  /** A company no email or posting gave a name for. */
+  noName: "A company not named",
   /** On a job or reply, the way into its deck. */
   read: "Read the brief",
+  /** On an ask no brief has come for, the way to say what I did or let it pass. */
+  answer: "Answer it",
+  /** The same as `read`, for a step I'm going through with, beside others of its job, by the day they asked. */
+  readOf: (kind: NextStepKind, on: string): string =>
+    `${STEP[kind].name}, asked ${formatDay(on)}: read the brief`,
   /** The deck's name, for a screen reader. */
   cards: "cards",
   back: "Back to Jobs",
@@ -92,8 +91,6 @@ export const BRIEF_WORDS = {
     reply:
       "It opens your mail app with the reply written and addressed. Check it, send it, then say here what you did.",
   } satisfies Record<StepAct["via"], string>,
-  noAct:
-    "Nothing to open from here: answer them by email, then say here what you did.",
   /** The deck's own suggestion, on its last card. */
   suggests: {
     go: "It suggests going through.",
@@ -105,7 +102,19 @@ export const BRIEF_WORDS = {
   /** What I did, each kept with one tap. */
   scheduled: "I’ve scheduled it",
   done: "I’ve done it",
-  noGo: "Not this one",
+  noGo: "Not interested",
+  /** After Not interested, when its job asks more than one thing: this one unless I say all. */
+  closeWhich: "What to close",
+  closeOne: "This request",
+  /** With how many of its requests are open, where that is more than this one. */
+  closeJob: (n: number): string =>
+    n < 2 ? "The whole job" : `The whole job, ${counted(n, "open request")}`,
+  /** Puts it aside, still waiting on me. */
+  later: "Later",
+  savedForLater: "Saved for later",
+  /** Put aside too late: nothing asks for it since. */
+  waitsNoMore: "This one no longer waits on you.",
+  keptForLater: "Saved for later. It’s on Today, under your work.",
   /** After Scheduled: on what day, which may be left unset. */
   whenAsk: "On what day?",
   day: "Day",
@@ -124,6 +133,9 @@ export const BRIEF_WORDS = {
   } satisfies Record<NextStepReason, string>,
   /** An optional line of my own, sent with the tap. */
   ownWords: "In your own words (optional)",
+  /** Under it: true of what I say from this version on (C3087). */
+  ownWordsStay:
+    "Kept in your record. The morning run learns what you answered, never your words here or why you let one pass.",
   /** What I said, kept: shown on the first and last cards once I answered. */
   said: {
     scheduled: (on: string | undefined): string =>
@@ -133,27 +145,50 @@ export const BRIEF_WORDS = {
     /** A go kept from before it was retired: going through, no day. */
     go: "You said you’d go through.",
     done: "You said it’s done.",
-    "no-go": (reason: NextStepReason): string =>
-      `You let this one pass: ${REASON_LOWER[reason]}. Its email goes to the trash on the next mail pass.`,
+    "no-go": (reason: NextStepReason, mailed: boolean): string =>
+      `Closed by you: ${REASON_LOWER[reason]}. This app sent no reply.${mailed ? " Its email goes to the trash on the next mail check, unless something else in it is still needed." : ""}`,
     /** What my mail showed, when I hadn't said (JOBMAIL-ACT). */
     mailScheduled: (on: string | null): string =>
       on === null
         ? "Your mail shows it’s booked."
         : `Your mail shows it’s booked for ${formatDay(on)}.`,
     mailDone: "Your mail shows it’s done.",
+    cancelled: "Your mail shows they called it off.",
     lapsed: "Its day passed, and nothing in your mail shows it was done.",
   },
   /** Answering again is kept too, and the newest answer stands. */
   changeMind: "Change your answer",
+  /** Beside it, once I let one from my mail pass. */
+  noUntrash:
+    "Changing your answer doesn’t bring back an email already in the trash.",
   /** Said over the screen once an answer is kept. */
   kept: "Kept. It’s in your record.",
+  /** This one closed, and not every other of its job. */
+  keptPartly:
+    "This request is closed. Not every other one was: they’re still on Today.",
   notKept: "That wasn’t kept on this phone. Try again.",
-  noBrief: "No brief for this one.",
+  /** On an address no ask of mine has. */
+  noAsk: "Nothing here waits on you.",
   /** Today's list of steps I scheduled and haven't done. */
   comingUp: "Coming up",
+  /** The calls and interviews among them, over Interview's practice. */
+  appointments: "Your appointments",
+  /** Those whose day has gone by, with nothing said of how it went. */
+  passed: "Their day has passed",
+  /** A row my mail says is off, in place of its day. */
+  calledOff: "They called it off.",
+  /** Beside my own answer, which stands: what my mail says otherwise. */
+  besideOff: "Your mail says they called it off.",
+  besideDone: "Your mail shows it’s done.",
+  besideMoved: (to: string): string => `Your mail has it for ${to}.`,
+  joinCall: "Join the call",
   /** A step on Coming up: its kind when a brief says, and its day. */
   booked: (kind: NextStepKind | null, on: string | null): string =>
     `${kind === null ? "A next step" : STEP[kind].name}${on === null ? ", no set day" : ` on ${formatDay(on)}`}`,
+  /** On a booked step, when its job asked something since: it may have moved. */
+  replaced: "A later email took the place of this one.",
+  newer: "A newer message came after you booked this.",
+  seeNewer: "See it",
   /** Takes a step off Coming up (kept as done). */
   doneBooked: "It’s done",
 } as const

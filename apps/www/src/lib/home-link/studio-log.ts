@@ -33,7 +33,7 @@ import { z } from "zod"
 import type { studioKeeping } from "@/lib/studio-keeping"
 
 import type { EventLog, LogReport, TakenEvents } from "./leetype-log"
-import { bucketOf, sendLogs } from "./leetype-log"
+import { bucketOf, logRequests, sendLogs } from "./leetype-log"
 import type { Sent } from "./sent"
 import { digestOf } from "./sent"
 import { answerOrEnd } from "./shelf"
@@ -126,6 +126,12 @@ export function studioToSend(
     reports,
   }
 }
+
+/** The requests a send of `sittings` takes, `took` being what home has of them (`logRequests`). */
+export const sittingRequests = (
+  sittings: ReadonlyArray<EventLog>,
+  took: Readonly<Record<string, string>>
+): number => logRequests(sittings, sittingPath, took)
 
 const sittingPath = (sitting: string): string =>
   `/studio/sittings/${encodeURIComponent(sitting)}/events`

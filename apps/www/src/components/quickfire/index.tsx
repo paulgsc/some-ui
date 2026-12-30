@@ -32,6 +32,7 @@ import {
 import { takeItemView } from "@some-ui/voice-capture"
 
 import { useMinuteClock } from "@/lib/clock"
+import { useNoCards } from "@/lib/home-link/quickfire"
 import type { QuickfireTakes } from "@/lib/quickfire"
 import type { Quickfire, QuickfireSnapshot } from "@/lib/quickfire/runtime"
 import { pickedOf, pickOn, saidForOf } from "@/lib/quickfire/runtime"
@@ -279,6 +280,7 @@ export const QuickfireScreen = ({
   const minute = useMinuteClock().getTime()
   useEffect(() => quickfire.refresh(), [quickfire, minute])
   useEffect(() => quickfire.watch(), [quickfire])
+  const noCards = useNoCards(snapshot.sets.length === 0)
   const set = snapshot.sets.find(({ id }) => id === open)
   // Its week ended, or this phone never held it: the list, address and all.
   const isGone = open !== null && set === undefined
@@ -301,9 +303,7 @@ export const QuickfireScreen = ({
         <>
           <header className="flex flex-col gap-1">
             <h1 className="text-2xl font-bold tracking-tight">{WORDS.title}</h1>
-            <p className="text-muted-foreground">
-              {snapshot.sets.length === 0 ? WORDS.none : WORDS.line}
-            </p>
+            <p className="text-muted-foreground">{noCards ?? WORDS.line}</p>
           </header>
           {snapshot.sets.map((each) => (
             <CardLink key={each.id} asChild className="p-4">

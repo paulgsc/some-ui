@@ -1,0 +1,24 @@
+{
+  "id": "C3108",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/lane-wait.ts",
+    "some-ui:apps/www/src/lib/home-link/words.ts",
+    "some-ui:apps/www/src/components/device-home-glyph.tsx"
+  ],
+  "chose": "A wing's mark, once opened, says the day and time the oldest thing waiting was made or last changed, and about how many minutes all of it takes with the app open. The minutes count every request it takes and what goes before it from other wings, at the pace home allows now. Where some of the wing's own can't be counted yet, because its screen hasn't been opened since the app started, it says 'the oldest counted so far' and no minutes. Where a record doesn't say when it was made, no date is said. While home can't be reached, or a send is under way, no minutes: what a send took is known for some records only as it ends.",
+  "options": [
+    "say both in the opened mark",
+    "say them on the mark itself, or as a notice",
+    "say minutes for what is counted even when more may wait",
+    "a number counting down while a send is under way"
+  ],
+  "gray": "Practice holds records whose stores open only with Studio or Soundbites, so until those are opened its mark gives no minutes, which will be often. Minutes for the counted part alone would show more often and could turn out too short. During a long send the mark says only that it is sending and counts again after, where a number that didn't move would have been wrong. Where a record has only the time it was made, the date can be earlier than when a later change to it began to wait.",
+  "undo": "Take WaitLine out of device-home-glyph.tsx; the counts stay as they were.",
+  "refs": [
+    "#3100",
+    "#4581",
+    "#4569"
+  ]
+}

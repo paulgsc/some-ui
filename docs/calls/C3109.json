@@ -1,0 +1,23 @@
+{
+  "id": "C3109",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/pull-refresh/reads.ts",
+    "some-ui:apps/www/src/lib/pull-refresh/words.ts",
+    "some-ui:apps/www/src/lib/home-link/beside.ts"
+  ],
+  "chose": "A pull still waiting after 20 seconds, with nothing having failed, says what it is still checking, where it said it couldn't check everything. One that failed says when what it couldn't read was last read, for what Jobs and Rust Rounds read from home, since the app was opened; with several unread it names the first of those it knows the time of, and not the others.",
+  "options": [
+    "say still checking, and when it was last read",
+    "wait longer than 20 seconds before saying anything",
+    "list each thing with its own time"
+  ],
+  "gray": "Waiting longer would keep the page's next pull from starting. A list with times doesn't fit the message's two lines, so with several unread the others go unnamed, and of several still being read one is named and the rest counted. A read that never ends (a connection lost half way, say) is said as still checking, though it may not come until the next pull.",
+  "undo": "Take soFar out of readsOnScreen's ports and lastRead out of pullsBeside: the old words come back.",
+  "refs": [
+    "#3100",
+    "#4581",
+    "#4570"
+  ]
+}

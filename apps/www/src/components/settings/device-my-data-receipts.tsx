@@ -105,6 +105,7 @@ export const DeviceMyDataReceipts = ({
     return screenRefreshers.register({
       what: RECEIPTS.pullWhat,
       checkAgain: receipts.checkAgain,
+      stands: () => receipts.getSnapshot().reading.kind === "read",
     })
   }, [receipts])
   return (

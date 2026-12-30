@@ -2,9 +2,10 @@
  * The work tracker's spans (RR26, paulgsc/some-ui#3250; paulgsc/server#1008),
  * in the Rust Rounds lane after what it keeps for good (`./rust-kept`): each
  * start and close this phone kept (`@some-ui/rust-rounds`' `workSpans`, the
- * outbox) that home doesn't hold goes as kept, then the weeks the tracker
- * draws are read back (`exchangeWorkSpans`, the one reading of home's
- * answers about spans).
+ * outbox) that home doesn't hold goes as kept, then the open week and the
+ * weeks of what went are read back (`exchangeWorkSpans`, the one reading of
+ * home's answers about spans). With nothing to send, the lane asks nothing:
+ * the open week is read beside it (`readRustSpans`, `./rust-reads`, HERD9).
  *
  * What home said of each event is remembered under the pairing (`./sent`'s
  * `rustSpans`): `held`, or `refused`, which is sent again only once home is
@@ -14,8 +15,8 @@
  * refuses the same way. The phone lets go of nothing here.
  *
  * What home last said of the span open now lives for the page load: the
- * tracker reads it (`spansOpenAtHome`, undefined until a run has heard it
- * with nothing of this phone's waiting). What it said of the weeks is kept
+ * tracker reads it (`spansOpenAtHome`, undefined until a run or a read has
+ * heard it with nothing of this phone's waiting). What it said of the weeks is kept
  * (`./work-weeks-copy`), for the week's time (`homeWeekSpans`).
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
@@ -25,6 +26,7 @@ import type {
   OpenSpan,
   SpanEvent,
   SpansExchanged,
+  SpansHeard,
 } from "@some-ui/rust-rounds"
 import { eventKey, exchangeWorkSpans, workSpans } from "@some-ui/rust-rounds"
 
@@ -41,6 +43,8 @@ import { homeWeekIn, keepHomeWeeks } from "./work-weeks-copy"
 const WEEK_READS = 3
 
 let heardOpen: OpenSpan | null | undefined
+/** A run sent something, and home's word after it was not read whole. */
+let owesRead = false
 const listeners = new Set<() => void>()
 
 /** The span home holds open, once a run heard it with nothing waiting. */
@@ -143,6 +147,44 @@ function weeksToRead(
 }
 
 /**
+ * Reads week `week`'s spans and the span home has open (HERD9), sending
+ * nothing. An answer from before something of this phone's was kept, or
+ * before home took it, says nothing, since the lane reads after what it sends
+ * and this one would undo that: it is asked for once more. While something waits, what is open isn't told,
+ * as in the lane's own run. Throws what `send` throws.
+ */
+export async function readRustSpans(
+  send: HomeCall,
+  week: string | null
+): Promise<HomeExchanged> {
+  const under = pairing()
+  if (week === null || under.kind !== "paired") return { kind: "synced" }
+  const statuses = new Set<number>()
+  const call: HomeCall = async (_method, path) => {
+    const answer = await send("GET", path)
+    statuses.add(answer.status)
+    return answer
+  }
+  const read = async (): Promise<SpansExchanged | null> => {
+    const was = spansRevision()
+    const said = await exchangeWorkSpans(call, [], () => "held", [week])
+    return said.exchanged.kind === "synced" && spansRevision() !== was
+      ? null
+      : said
+  }
+  const said = (await read()) ?? (await read())
+  // Moved twice over: the lane, which is sending it, reads after. Or a home
+  // from before it kept any (RR26), which has none to tell.
+  if (said === null || statuses.has(404)) return { kind: "synced" }
+  const { exchanged, weeks, open } = said
+  if (exchanged.kind !== "synced") return exchanged
+  keepHomeWeeks(browserLocalStorage, under.id, weeks)
+  if (eventsWaiting(browserLocalStorage, under).length === 0) heardOpen = open
+  for (const listener of listeners) listener()
+  return exchanged
+}
+
+/**
  * Sends each event home doesn't hold, then reads back `current` and the
  * weeks of what was waiting, under `pairing`. What home refused and is to be
  * offered again (RFA1) goes with them, in the order kept, since home takes no
@@ -161,15 +203,24 @@ export async function sendRustSpans(
     atHome: (key: string) => EventAtHome,
     weeks: ReadonlyArray<string>
   ): Promise<SpansExchanged> => {
-    const done = await exchangeWorkSpans(send, events, atHome, weeks)
-    const said = Object.fromEntries(
-      Object.entries(done.said).filter(([, word]) => word !== "again")
-    )
-    if (Object.keys(said).length > 0) {
-      rememberSent(storage, readSent(storage, pairing), { rustSpans: said })
+    const heard: SpansHeard = { said: {}, weeks: {} }
+    let isDone = false
+    try {
+      const done = await exchangeWorkSpans(send, events, atHome, weeks, heard)
+      isDone = true
+      return done
+    } finally {
+      // However the run ended: what home took never goes again (KAA1), and a
+      // week it gave is kept before the answer that waited on it is.
+      keepHomeWeeks(storage, pairing, heard.weeks)
+      const said = Object.fromEntries(
+        Object.entries(heard.said).filter(([, word]) => word !== "again")
+      )
+      if (Object.keys(said).length > 0)
+        rememberSent(storage, readSent(storage, pairing), { rustSpans: said })
+      // What home has open moved with them, and wasn't read.
+      if (!isDone && Object.keys(heard.said).length > 0) heardOpen = undefined
     }
-    keepHomeWeeks(storage, pairing, done.weeks)
-    return done
   }
 
   const memory = readSent(storage, pairing)
@@ -179,6 +230,9 @@ export async function sendRustSpans(
     again(key) ? "waiting" : atHome(key)
   const weeks = weeksToRead(events, orAgain, current)
   const offered = events.filter((event) => again(eventKey(event)))
+  const isWaiting = events.some((each) => orAgain(eventKey(each)) === "waiting")
+  if (!isWaiting && !owesRead) return { kind: "synced" }
+  owesRead = true
   let isFree = false
   try {
     if (offered.length > 0) {
@@ -190,6 +244,7 @@ export async function sendRustSpans(
     }
     const done = await run(isFree ? orAgain : atHome, weeks)
     heardOpen = done.open
+    owesRead = done.exchanged.kind !== "synced"
     return done.exchanged
   } finally {
     // Told once, however the run ends, and only with what is open known: told
@@ -200,22 +255,20 @@ export async function sendRustSpans(
 }
 
 /**
- * The spans kept here with a start or a close that goes at the next run, by
- * id: one home hasn't answered, or one another version of it refused (RFA1).
+ * The starts and closes kept here that go at the next run: one home hasn't answered, or one another version of it refused (RFA1).
  */
-const spansWaiting = (
+const eventsWaiting = (
   storage: KeyedStorage | null,
   pairing: Pairing
-): ReadonlyArray<string> => {
+): ReadonlyArray<SpanEvent> => {
   const events = workSpans(storage).list() ?? []
   const memory = heldUnder(storage, pairing)
   const atHome = spanAtHome(memory)
   const again = spansAgain(memory, events)
-  const waiting = events.filter((event) => {
+  return events.filter((event) => {
     const key = eventKey(event)
     return again(key) || atHome(key) === "waiting"
   })
-  return [...new Set(waiting.map((event) => event.id))]
 }
 
 /** The spans kept here that home didn't take, by id. */
@@ -238,9 +291,12 @@ export function spansCounts(
   readonly held: number
   readonly waiting: number
   readonly refused: number
+  /** When each start or close that waits was made. */
+  readonly since: ReadonlyArray<string>
 } {
   const all = new Set((workSpans(storage).list() ?? []).map(({ id }) => id))
-  const waiting = new Set(spansWaiting(storage, pairing))
+  const events = eventsWaiting(storage, pairing)
+  const waiting = new Set(events.map(({ id }) => id))
   // One another version of home refused goes again: it waits.
   const refused = spansRefused(storage, pairing).filter(
     (id) => !waiting.has(id)
@@ -249,5 +305,6 @@ export function spansCounts(
     held: all.size - waiting.size - refused,
     waiting: waiting.size,
     refused,
+    since: events.map(({ at }) => at),
   }
 }

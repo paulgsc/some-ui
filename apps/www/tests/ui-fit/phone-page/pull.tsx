@@ -56,6 +56,24 @@ export const PULL_FIXTURES = {
     offline: false,
     unread: ["today’s digest", "the morning run", "what home holds"],
   }),
+  // The longest a screen's last read runs to: another day's.
+  "pull-failed-last": at({
+    kind: "failed",
+    pull: 1,
+    at: Date.UTC(2026, 11, 30, 12),
+    offline: false,
+    unread: ["home", "this morning’s picks"],
+    last: { what: "this morning’s picks", at: Date.UTC(2026, 11, 28, 12, 59) },
+  }),
+  // The longest name a screen's read goes by, and how many more.
+  "pull-still": at({
+    kind: "failed",
+    pull: 1,
+    at: AT,
+    offline: false,
+    unread: [],
+    still: ["your shows and videos on this phone", "home"],
+  }),
   "pull-offline": at({
     kind: "failed",
     pull: 1,

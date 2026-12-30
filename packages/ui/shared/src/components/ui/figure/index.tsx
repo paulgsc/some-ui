@@ -5,7 +5,7 @@
  * tap; one that opens nothing is a plain card, with why. A tile stacks its
  * number over its label, and a row sets the number beside it.
  */
-import type { JSX } from "react"
+import type { JSX, ReactNode } from "react"
 
 import type { Figure } from "../../../lib/figure"
 import { cn } from "../../../lib/utils"
@@ -21,6 +21,10 @@ export type FigureCardProps<P extends string> = {
   share?: number
   /** A dot before its label, in the colour a chart beside it draws it in. */
   dotClass?: string
+  /** On a row that leads a list of its own: what it is, before its label, its number then said large. */
+  icon?: ReactNode
+  /** What to notice in it, before its number. */
+  mark?: ReactNode
 }
 
 const Said = ({
@@ -28,6 +32,8 @@ const Said = ({
   look,
   share,
   dotClass,
+  icon,
+  mark,
 }: Omit<FigureCardProps<string>, "Link">): JSX.Element => {
   const why = opens.kind === "none" ? opens.why : null
   const lines = [line, why].flatMap((said) =>
@@ -57,11 +63,20 @@ const Said = ({
             aria-hidden
           />
         )}
+        {icon}
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium break-words">{label}</span>
           {lines}
         </span>
-        <span className="text-muted-foreground text-xs tabular-nums">
+        {mark}
+        <span
+          className={cn(
+            "tabular-nums",
+            icon === undefined
+              ? "text-muted-foreground text-xs"
+              : "text-lg font-semibold"
+          )}
+        >
           {value}
         </span>
       </span>
@@ -82,9 +97,18 @@ export const FigureCard = <P extends string>({
   look = "row",
   share,
   dotClass,
+  icon,
+  mark,
 }: FigureCardProps<P>): JSX.Element => {
   const said = (
-    <Said figure={figure} look={look} share={share} dotClass={dotClass} />
+    <Said
+      figure={figure}
+      look={look}
+      share={share}
+      dotClass={dotClass}
+      icon={icon}
+      mark={mark}
+    />
   )
   const room = look === "tile" ? "h-full min-w-0" : "min-h-12 px-4 py-2"
   return figure.opens.kind === "open" && Link !== undefined ? (

@@ -9,7 +9,6 @@ import { describe, expect, it } from "vitest"
 
 import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
 import type { Course } from "@/lib/jobs/course"
-import { waitsOnYou } from "@/lib/jobs/course"
 import type { NoticeState } from "@/lib/jobs/notice"
 import { NO_NOTICE, NOTICE_KINDS } from "@/lib/jobs/notice"
 import { PIVOTS } from "@/lib/jobs/record-view"
@@ -29,32 +28,32 @@ const on = (filed: string | null, unoffered = false): NoticeState => ({
 const IDLE = { asking: null, why: null }
 
 const COURSES: ReadonlyArray<Course> = [
-  { kind: "applying" },
-  { kind: "unsent", result: "gave-up" },
-  { kind: "unsent", result: "closed" },
-  { kind: "waiting", since: DAY, reached: null, next: [], owed: null },
+  { kind: "applying", owed: [] },
+  { kind: "unsent", result: "gave-up", owed: [] },
+  { kind: "unsent", result: "closed", owed: [] },
+  { kind: "waiting", since: DAY, reached: null, next: [], owed: [] },
   {
     kind: "waiting",
     since: DAY,
     reached: "screen",
     next: [],
-    owed: { id: "o-screen", event: "screen" },
+    owed: [{ id: "o-screen", event: "screen", on: DAY }],
   },
   {
     kind: "waiting",
     since: DAY,
     reached: "reply",
     next: [],
-    owed: { id: "o-reply", event: "reply" },
+    owed: [{ id: "o-reply", event: "reply", on: DAY }],
   },
   {
     kind: "waiting",
     since: DAY,
     reached: "interview",
     next: [],
-    owed: { id: "o-interview", event: "interview" },
+    owed: [{ id: "o-interview", event: "interview", on: DAY }],
   },
-  { kind: "waiting", since: DAY, reached: "viewed", next: [], owed: null },
+  { kind: "waiting", since: DAY, reached: "viewed", next: [], owed: [] },
   {
     kind: "ended",
     since: DAY,
@@ -62,7 +61,7 @@ const COURSES: ReadonlyArray<Course> = [
     on: DAY,
     reached: "offer",
     next: [],
-    owed: { id: "o-offer", event: "offer" },
+    owed: [{ id: "o-offer", event: "offer", on: DAY }],
   },
   {
     kind: "ended",
@@ -71,7 +70,7 @@ const COURSES: ReadonlyArray<Course> = [
     on: DAY,
     reached: null,
     next: [],
-    owed: null,
+    owed: [],
   },
 ]
 
@@ -114,6 +113,7 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
   newerHeld: [words.newerHeld(DAY)],
   openFromDrive: [words.openFromDrive],
   PULL_CHECKS: [words.PULL_CHECKS],
+  PULL_CHECKS_REST: [words.PULL_CHECKS_REST],
   FILE_NAMES: Object.values(words.FILE_NAMES),
   doneToday: [1, 4].map(words.doneToday),
   pickedForYou: [words.pickedForYou],
@@ -214,37 +214,19 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
     }),
   ],
   inboxWaitsWhy: [words.inboxWaitsWhy],
-  inboxWaitSays: [
-    ...(["reply", "screen", "interview", "offer"] as const).map((e) =>
-      words.inboxWaitSays("Acme", e, DAY, null)
-    ),
-    ...NEXT_STEP_KINDS.map((k) =>
-      words.inboxWaitSays("Acme", "screen", DAY, k)
-    ),
+  recordLacking: [
+    words.recordLacking(1, true) ?? "",
+    words.recordLacking(1, false) ?? "",
   ],
   didMyPart: [words.didMyPart],
   didMyPartAsk: [words.didMyPartAsk("Acme")],
   didMyPartWhy: [words.didMyPartWhy],
-  waitsOnYouHeading: [words.waitsOnYouHeading],
-  waitsOnYouFirst: [
-    words.waitsOnYouFirst(1, 0),
-    words.waitsOnYouFirst(0, 2),
-    words.waitsOnYouFirst(1, 1),
-  ],
   onToNewPicks: [true, false].map(words.onToNewPicks),
-  waitsOnYouNow: [
-    words.waitsOnYouNow(1, 0),
-    words.waitsOnYouNow(0, 1),
-    words.waitsOnYouNow(2, 1),
-  ],
-  showWaiting: [1, 2].map(words.showWaiting),
   courseBadge: COURSES.map(words.courseBadge),
-  courseSays: [
-    ...COURSES.flatMap((c) => words.courseSays(c) ?? []),
-    ...NEXT_STEP_KINDS.flatMap((k) =>
-      COURSES.flatMap((c) => words.courseSays(c, k) ?? [])
-    ),
-  ],
+  courseSays: COURSES.flatMap((c) => words.courseSays(c) ?? []),
+  askSays: [null, ...NEXT_STEP_KINDS].flatMap((k) =>
+    COURSES.flatMap((c) => c.owed).map((o) => words.askSays(o.event, o.on, k))
+  ),
   heardSince: [true, false].map(words.heardSince),
   standLabels: Object.values(words.standLabels),
   allStands: [words.allStands],
@@ -283,31 +265,29 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
 
 describe("Jobs' words", () => {
   it("say plainly when the next step of an application is mine", () => {
-    expect(COURSES.map((c) => [waitsOnYou(c), words.courseSays(c)])).toEqual([
-      [null, null],
-      [null, "Never sent, so nothing to wait for."],
-      [null, "Never sent, so nothing to wait for."],
-      [null, `Sent ${formatDay(DAY)}. Waiting to hear.`],
-      ["screen", `Sent ${formatDay(DAY)}. A next step waits on you.`],
-      [
-        "reply",
-        `Sent ${formatDay(DAY)}. They wrote back, and the next step is yours.`,
-      ],
-      ["interview", `Sent ${formatDay(DAY)}. An interview waits on you.`],
-      [null, `Sent ${formatDay(DAY)}. Waiting to hear.`],
-      ["offer", `Sent ${formatDay(DAY)}. An offer waits on your answer.`],
-      [null, "Nothing more to wait for."],
+    const day = formatDay(DAY)
+    expect(
+      COURSES.map((c) => [
+        words.courseSays(c),
+        ...c.owed.map((o) => words.askSays(o.event, o.on)),
+      ])
+    ).toEqual([
+      [null],
+      ["Never sent, so nothing to wait for."],
+      ["Never sent, so nothing to wait for."],
+      [`Sent ${day}. Waiting to hear.`],
+      [`Sent ${day}.`, `${day}: A next step waits on you.`],
+      [`Sent ${day}.`, `${day}: They wrote back, and the next step is yours.`],
+      [`Sent ${day}.`, `${day}: An interview waits on you.`],
+      [`Sent ${day}. Waiting to hear.`],
+      [`Sent ${day}.`, `${day}: An offer waits on your answer.`],
+      ["Nothing more to wait for."],
     ])
   })
 
   it("name one kind of step and never two (JOBMAIL-ACT)", () => {
-    const screen = COURSES.find((c) => waitsOnYou(c) === "screen")
-    if (screen === undefined) throw new Error("a course that waits on a screen")
-    expect(words.courseSays(screen, "phone-screen")).toBe(
-      `Sent ${formatDay(DAY)}. A phone screen waits on you.`
-    )
-    expect(words.inboxWaitSays("Acme", "screen", DAY, "assessment")).toBe(
-      `Acme asked you to take an assessment, ${formatDay(DAY)}`
+    expect(words.askSays("screen", DAY, "phone-screen")).toBe(
+      `${formatDay(DAY)}: A phone screen waits on you.`
     )
     const said = Object.values(SAID).flat()
     expect(

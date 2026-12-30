@@ -44,10 +44,12 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   a reply ready in my mail app), then the job, the company, its highlights
   and lowlights, why I fit, why I might not, and a suggestion
   (`some-ui.job-brief/3`, `/2` before it, `src/brief.ts`, with
-  `src/sample.brief.json`). Code decides which replies are owed one
+  `src/sample.brief.json`). `/4` (#4550, read now and not yet written) says exactly
+  what the email asks and what was saved when I applied (`src/request.ts`, with
+  `src/sample.requests.json`). Code decides which replies are owed one
   (`pnpm --filter @some-ui/job-desk owed <run>`, `src/brief-owed.ts`) from my
-  answers (`src/next-step.ts`: scheduled, done, or no-go and why), which the
-  decisions file shares as `nextSteps`; what I applied to and recorded comes
+  answers (`src/next-step.ts`: scheduled, done, or no-go), which the
+  decisions file shares as `nextSteps`, never with my words or my reason (C3087); what I applied to and recorded comes
   from home's Jobs index, which outlives the files (`pnpm --filter
   @some-ui/job-desk applications <run>`, `src/applications.ts`, #4295). Its `**Deck step: …**` line is the
   switch, `off` until home keeps decks and records a scheduled step.
@@ -57,7 +59,9 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   showed. The mail pass's step 9 trashes a reply I let pass, and settles a
   step I left past its day from my mail (`some-ui.job-step/1`); code decides
   both (`pnpm --filter @some-ui/job-desk steps <run> <today>`,
-  `src/step-work.ts`). Its `**Step act: …**` line switches the deadlines and
+  `src/step-work.ts`). What a message says of an appointment, booked or called off,
+  is a file of its own, the newest standing (`some-ui.job-booking/1`,
+  `src/booking.ts`, with `src/sample.bookings.json`; not yet written). Its `**Step act: …**` line switches the deadlines and
   the deck's /3 together.
 - `src/sample.digest.json` (`sampleDigest()`) is a complete digest on made-up
   postings: the template a run copies, and what the web builds' `/job-run`
@@ -72,6 +76,13 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   shape for all four (`src/boards.ts`, `src/read-postings.ts`), or that it
   closed, or why it couldn't be read. What a Hacker News post says of its
   company, title and place stays the run's to read.
+- `pnpm --filter @some-ui/job-desk unread <run> <start>` says which
+  messages of the inbox no mail check has settled yet (`src/seen.ts`, C3093),
+  from the inbox as the connector listed it and the lists of message ids each
+  check leaves in the mailbox's `run` folder. What a check did is a record
+  beside them (`src/mail-run.ts`): counts alone, with no count of rejections
+  (C1896). Nothing writes either yet. The connector never returns Spam, so
+  neither covers it.
 - `pnpm --filter @some-ui/job-desk odds --day <today> <facts.json>` works out
   each posting's odds and `oddsWhy` by the rubric `ODDS` in `src/policy.ts`
   (`src/odds.ts`), from the facts the run read.
@@ -80,7 +91,8 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   `[]` when the file is ready to upload. A run record is also held to its file
   name, to what its outcome means, and to problems said in my terms
   (`runFindings`). It checks each file the mail pass puts, too, held to its
-  name (`mailFindings`).
+  name (`mailFindings`). A /4 deck needs the email's text as a second file,
+  and its excerpt must be in it word for word (`againstMessage`).
 
 The files are append-only by convention: a later one adds to what an earlier
 one said, and the routine never replaces a digest.

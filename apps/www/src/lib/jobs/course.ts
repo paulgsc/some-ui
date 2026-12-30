@@ -6,8 +6,8 @@
  * the replies that wait on me but answer no application (C1942).
  */
 import { addDays } from "@some-ui/core-utils"
-import type { Board, Pick } from "@some-ui/job-desk"
-import { noticeBoardOf } from "@some-ui/job-desk"
+import type { Board, Pick, AskSent } from "@some-ui/job-desk"
+import { noticeBoardOf, replacedIn, standingBriefs } from "@some-ui/job-desk"
 
 import { digestOf } from "./digests"
 import type { DebriefResult, JobEvent, JobsState, Outcome } from "./model"
@@ -57,12 +57,17 @@ export function standingOutcomes(
 /**
  * The replies whose step no longer waits on me: those I answered
  * (`standingAnswers`), and those my mail settled while I said nothing
- * (`step-settled`, JOBMAIL-ACT: booked, done or lapsed).
+ * (`step-settled`, JOBMAIL-ACT: booked, done or lapsed; `step-booking`,
+ * #4550: booked, or called off).
  */
-function stepsTaken(log: ReadonlyArray<JobEvent>): ReadonlySet<string> {
+export function stepsTaken(log: ReadonlyArray<JobEvent>): ReadonlySet<string> {
   return new Set([
     ...standingAnswers(log).keys(),
-    ...log.flatMap((e) => (e.type === "step-settled" ? [e.outcomeId] : [])),
+    ...log.flatMap((e) =>
+      e.type === "step-settled" || e.type === "step-booking"
+        ? [e.outcomeId]
+        : []
+    ),
   ])
 }
 
@@ -91,9 +96,8 @@ export function waitingReplies(
  */
 export function noticeBoard(
   log: ReadonlyArray<JobEvent>,
-  id: string | null
+  id: string
 ): Board | null {
-  if (id === null) return null
   for (const e of log) {
     if (e.id !== id) continue
     if (
@@ -130,8 +134,10 @@ function outcomesFor(
     )
 }
 
-/** An answer I gave to what waited on me. */
-type Answered = JobEvent & { type: "answered" }
+type AnyAnswer = JobEvent & { type: "answered" }
+
+/** An answer I gave to what waited on me; one put aside is none (`savedForLater`). */
+export type Answered = Exclude<AnyAnswer, { answer: "later" }>
 
 /**
  * The answer that stands for each outcome or reply I answered, by its id:
@@ -148,7 +154,8 @@ export function standingAnswers(
   )
   const standing = new Map<string, Answered>()
   for (const e of log) {
-    if (e.type !== "answered" || withdrawn.has(e.outcomeId)) continue
+    if (e.type !== "answered" || e.answer === "later") continue
+    if (withdrawn.has(e.outcomeId)) continue
     const held = standing.get(e.outcomeId)
     if (
       held === undefined ||
@@ -159,6 +166,22 @@ export function standingAnswers(
     }
   }
   return standing
+}
+
+/** What I put aside for later and haven't answered since, by its ask's id. */
+export function savedForLater(
+  log: ReadonlyArray<JobEvent>
+): ReadonlySet<string> {
+  const answered = standingAnswers(log)
+  return new Set(
+    log.flatMap((e) =>
+      e.type === "answered" &&
+      e.answer === "later" &&
+      !answered.has(e.outcomeId)
+        ? [e.outcomeId]
+        : []
+    )
+  )
 }
 
 /**
@@ -228,8 +251,8 @@ const NO_REPLY_DAYS = 30
 
 /**
  * Where an application stands, and what can still be said of it:
- * - `applying`: not debriefed yet, so nothing has come of it;
- * - `unsent`: debriefed as given up or closed, so nothing can come of it;
+ * - `applying`: not debriefed yet;
+ * - `unsent`: debriefed as given up or closed;
  * - `waiting`: sent on `since`, its furthest stage so far (null for none),
  *   and the outcomes still ahead of it;
  * - `ended`: sent on `since`, its newest outcome an ending, on `on`. `next`
@@ -237,20 +260,25 @@ const NO_REPLY_DAYS = 30
  *   rejection after the silence), offered only when asked, since the log
  *   keeps the ending and the newest outcome is the one that stands.
  *
- * `owed`, on `waiting` and `ended`, is the id of the outcome whose next step
- * is mine and that I haven't said I answered (`answered`): an offer that
- * ended it, or the newest reply, screen or interview since it was sent.
- * Null when nothing waits on me (`waitsOnYou`).
+ * `owed` is every ask of its job still open, oldest first (C3078): each
+ * reply, screen, interview or offer that I haven't answered, my mail hasn't
+ * settled, and nothing since ended (`openAsks`), whenever it came: before I
+ * said I had sent it, or while I still haven't (JT3). A posting picked twice
+ * is two applications, and both show them.
  */
 export type Course =
-  | { kind: "applying" }
-  | { kind: "unsent"; result: Exclude<DebriefResult, "submitted"> }
+  | { kind: "applying"; owed: ReadonlyArray<Owed> }
+  | {
+      kind: "unsent"
+      result: Exclude<DebriefResult, "submitted">
+      owed: ReadonlyArray<Owed>
+    }
   | {
       kind: "waiting"
       since: string
       reached: Outcome | null
       next: ReadonlyArray<Outcome>
-      owed: Owed | null
+      owed: ReadonlyArray<Owed>
     }
   | {
       kind: "ended"
@@ -259,7 +287,7 @@ export type Course =
       on: string
       reached: Outcome | null
       next: ReadonlyArray<Outcome>
-      owed: Owed | null
+      owed: ReadonlyArray<Owed>
     }
 
 /**
@@ -269,26 +297,110 @@ export type Course =
  */
 type Yours = Exclude<(typeof STAGES)[number], "viewed">
 
-/** An outcome whose next step is mine, by its event's id. */
-export type Owed = { id: string; event: Yours }
+/** An outcome whose next step is mine, by its event's id, and the day it came. */
+export type Owed = { id: string; event: Yours; on: string }
 
 /** Every stage past `viewed`, so a stage added to `STAGES` waits on you too. */
 const YOURS: ReadonlyArray<Yours> = STAGES.filter(
   (o): o is Yours => o !== "viewed"
 )
 
-/**
- * What an application's standing waits on its owner for, or `null` when
- * nothing does: an outcome I said I answered waits on me no more.
- */
-export function waitsOnYou(course: Course): Yours | null {
-  if (course.kind === "applying" || course.kind === "unsent") return null
-  return course.owed?.event ?? null
-}
-
 /** Whether the next step after outcome `o` is the owner's. */
 export function isYours(o: Outcome): o is Yours {
   return YOURS.some((y) => y === o)
+}
+
+/**
+ * Of an application's outcomes, oldest first, those whose next step is mine
+ * and that no rejection since ended, whether or not I answered. No ask ends
+ * another, nor does an offer or a silence said on the phone (C3078).
+ */
+function openAsks(outcomes: Application["outcomes"]): ReadonlyArray<Owed> {
+  return outcomes.flatMap(({ id, event, on }, i) =>
+    isYours(event) && !outcomes.slice(i).some((o) => o.event === "rejected")
+      ? [{ id, event, on }]
+      : []
+  )
+}
+
+/** The ids of every ask of any application in `log` that no rejection since ended (`openAsks`). */
+export function openAskIds(log: ReadonlyArray<JobEvent>): ReadonlySet<string> {
+  const standing = standingOutcomes(log)
+  return new Set(
+    [...new Set(standing.map((o) => o.fingerprint))].flatMap((fingerprint) =>
+      openAsks(outcomesFor(standing, fingerprint)).map((o) => o.id)
+    )
+  )
+}
+
+/** An ask that waits on me, and the job it is about: its fingerprint, or null when it matched none. */
+export type WaitingAsk = Owed & { readonly fingerprint: string | null }
+
+/**
+ * Every ask of the record that waits on me: of a job, whether or not an
+ * application here has it (a pick passed or not sent yet, one whose digest
+ * this phone lacks, a reply from before I said I had sent it), and each reply
+ * that matched none (`waitingReplies`). Only what I or my mail said ends one
+ * (`openAskIds`, `stepsTaken`), or a later one took its place
+ * (`replacedAsks`), so none is left out for where its job stands.
+ */
+export function waitingAsks(state: JobsState): ReadonlyArray<WaitingAsk> {
+  const { log } = state
+  const replaced = replacedAsks(state)
+  const open = openAskIds(log)
+  const taken = stepsTaken(log)
+  return [
+    ...log.flatMap((e) =>
+      e.type === "outcome" &&
+      isYours(e.event) &&
+      open.has(e.id) &&
+      !taken.has(e.id)
+        ? [{ id: e.id, event: e.event, on: e.on, fingerprint: e.fingerprint }]
+        : []
+    ),
+    ...waitingReplies(log).map(({ id, event, on }) => ({
+      id,
+      event,
+      on,
+      fingerprint: null,
+    })),
+  ].filter((w) => !replaced.has(w.id))
+}
+
+/** Every ask of `log` as it was sent, by its id. */
+export const asksSent = (
+  log: ReadonlyArray<JobEvent>
+): ReadonlyMap<string, AskSent> =>
+  new Map(
+    log.flatMap((e): ReadonlyArray<[string, AskSent]> =>
+      e.type === "outcome"
+        ? [[e.id, { sent: e.at, fingerprint: e.fingerprint }]]
+        : e.type === "mail-waiting"
+          ? [[e.id, { sent: e.at, fingerprint: null }]]
+          : []
+    )
+  )
+
+const replacements = new WeakMap<JobsState, ReadonlyMap<string, string>>()
+
+/**
+ * Each ask a later email took the place of, by its own words (an interview
+ * moved, its time to choose again), and the ask that did (`replacedIn`). It
+ * waits on me no more, and what was booked for it before isn't ahead. Read
+ * once a state, since every application asks.
+ */
+export function replacedAsks(state: JobsState): ReadonlyMap<string, string> {
+  const known = replacements.get(state)
+  if (known !== undefined) return known
+  const asks = asksSent(state.log)
+  const withdrawn = new Set(
+    state.log.flatMap((e) =>
+      e.type === "outcome-withdrawn" ? [e.outcomeId] : []
+    )
+  )
+  const found = replacedIn(standingBriefs(state.briefs), asks, withdrawn)
+  replacements.set(state, found)
+  return found
 }
 
 function isEnding(o: Outcome): o is Ending {
@@ -303,7 +415,10 @@ function sentOn(
   state: JobsState,
   application: Application,
   dayOf: (at: Date) => string
-): string | Extract<Course, { kind: "applying" | "unsent" }> {
+):
+  | string
+  | { kind: "applying" }
+  | Omit<Extract<Course, { kind: "unsent" }>, "owed"> {
   if (application.via === "mail") return application.day
   const { progress } = application
   if (progress.kind !== "done") return { kind: "applying" }
@@ -321,7 +436,14 @@ export function courseOf(
   dayOf: (at: Date) => string
 ): Course {
   const since = sentOn(state, application, dayOf)
-  if (typeof since !== "string") return since
+  // Whatever day each came and wherever the application stands: only what was
+  // said of an ask ends it (JT3, as Today's `waitingAsks`).
+  const answered = stepsTaken(state.log)
+  const replaced = replacedAsks(state)
+  const owed = openAsks(application.outcomes).filter(
+    (o) => !answered.has(o.id) && !replaced.has(o.id)
+  )
+  if (typeof since !== "string") return { ...since, owed }
   // Outcomes follow the posting, so one dated before this sending answered
   // an earlier attempt at it.
   const outcomes = application.outcomes.filter((o) => o.on >= since)
@@ -332,14 +454,6 @@ export function courseOf(
   const reached = furthest < 0 ? null : STAGES[furthest]
   const ahead = STAGES.slice(furthest + 1)
   const newest = outcomes.at(-1)
-  const answered = stepsTaken(state.log)
-  // What waits on me: the ending when it is an offer, or else the newest
-  // outcome whose next step is mine, so a reply after a screen I answered
-  // waits on me again.
-  const owedBy = (o: { id: string; event: Outcome } | undefined): Owed | null =>
-    o !== undefined && isYours(o.event) && !answered.has(o.id)
-      ? { id: o.id, event: o.event }
-      : null
   if (newest && isEnding(newest.event)) {
     const by = newest.event
     return {
@@ -352,12 +466,12 @@ export function courseOf(
         ...ahead.filter((o) => o !== by),
         ...(by === "rejected" ? [] : (["rejected"] as const)),
       ],
-      owed: owedBy(newest),
+      owed,
     }
   }
   const unanswered = furthest <= STAGES.indexOf("viewed")
   const silent =
-    unanswered && today >= addDays(since, NO_REPLY_DAYS)
+    unanswered && owed.length === 0 && today >= addDays(since, NO_REPLY_DAYS)
       ? (["no-reply-30d"] as const)
       : []
   return {
@@ -365,6 +479,6 @@ export function courseOf(
     since,
     reached,
     next: [...ahead, "rejected", ...silent],
-    owed: owedBy(outcomes.filter((o) => isYours(o.event)).at(-1)),
+    owed,
   }
 }

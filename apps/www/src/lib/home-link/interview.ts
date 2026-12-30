@@ -1,8 +1,7 @@
 /**
  * The interview week's half of the Jobs lane (IW5, `./jobs`): after the Jobs
- * record, the weeks home holds come to this phone
- * (`lib/interview-week/home`'s `exchangeInterviewWeeks`), then the latest send
- * of each open week goes home, joined with home's draft of the week
+ * record, the latest send of each open week goes home, joined with home's
+ * draft of the week (the weeks themselves come beside it, `./jobs-reads`)
  * (`./week-sends`, #4049), by `PUT /interview-weeks/:id/sent`. A send
  * counts as home's once home's draft holds all it says, remembered under the
  * pairing (`./sent`), so another home is sent it again. A refusal counts in
@@ -13,10 +12,9 @@ import { fingerprintOf, inSteps } from "@some-ui/core-utils"
 import type { HomeHolds } from "@some-ui/voice-capture"
 import { addStanding, weekSendKey } from "@some-ui/voice-capture"
 
-import { phoneInterviews, sendWaitingInterviews } from "@/lib/interview-week"
+import { sendWaitingInterviews } from "@/lib/interview-week"
 import type { InterviewDraft, InterviewGoing } from "@/lib/interview-week/home"
 import {
-  exchangeInterviewWeeks,
   interviewDraft,
   interviewGoing,
   weekPath,
@@ -110,7 +108,7 @@ export async function sendInterviews(
 /**
  * The Jobs lane's run (`./jobs`), under `pairing`: what an interview week
  * still has waiting is let go (IW20), then the Jobs record, then the interview
- * week's weeks, then its sends. None needs one before it (STEP1, core-utils'
+ * week's sends. None needs one before it (STEP1, core-utils'
  * `steps`): a send waits for no other failure, since home refuses it once its
  * week's deadline has passed.
  */
@@ -121,8 +119,6 @@ export async function exchangeJobsLane(
   sendWaitingInterviews()
   return inSteps([
     (): Promise<HomeExchanged> => exchangeJobs(phoneJobs().keeping, send),
-    (): Promise<HomeExchanged> =>
-      exchangeInterviewWeeks(phoneInterviews(), send),
     (): Promise<HomeExchanged> =>
       sendInterviews(
         send,

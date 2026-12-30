@@ -12,8 +12,9 @@
  * after the page moved on (`left`), when the check is still out but shows
  * nothing and its answer paints nothing. A check that has not answered by
  * `CHECK_MS` (a read paused mid-retry by a lost connection never does)
- * failed, and the next pull may start another while its reads still run;
- * the late answer is dropped. "Not now" (`letGo`, WT1) ends one at once, the
+ * ends there, saying what couldn't be read or, where nothing failed, what is
+ * still being read, which shows once it comes. The next pull may start
+ * another while its reads still run; the late answer is dropped. "Not now" (`letGo`, WT1) ends one at once, the
  * same way. `./runtime` runs the
  * effects over the page's touches and its reads; React only shows the state
  * (`components/pull-to-check`).
@@ -23,6 +24,8 @@
  */
 import { assertNever } from "@some-ui/core-utils"
 import { lockOf } from "@some-ui/shared"
+
+import { CHECK_MS } from "./policy"
 
 /** How far the indicator travels per pixel the finger does: the pull resists. */
 export const RESISTANCE = 0.5
@@ -34,14 +37,6 @@ export const MAX_PX = 96
 export const DONE_MS = 2_000
 /** How long a check that could not finish stays said. */
 export const FAILED_MS = 5_000
-/**
- * How long a check may take before it counts as failed: past most checks'
- * query retries (three, 1 s, 2 s and 4 s apart), but not every retry on a
- * slow connection, whose attempts may take up to 10 s each; such a check
- * says it failed and its page may still update after.
- */
-export const CHECK_MS = 20_000
-
 export type Point = { readonly x: number; readonly y: number }
 
 export type Phase =
@@ -79,7 +74,14 @@ export type Phase =
       readonly at: number
       readonly offline: boolean
       readonly unread: ReadonlyArray<string>
+      /** What of it was last read when, where a screen knows. */
+      readonly last?: LastRead
+      /** What was still being read at the pull's deadline, nothing having failed. */
+      readonly still?: ReadonlyArray<string>
     }
+
+/** One thing a pull couldn't read, and when it last was (epoch ms). */
+export type LastRead = { readonly what: string; readonly at: number }
 
 export type PullState = {
   /** Pulls checked so far: the next one is `pulls + 1`. */
@@ -126,12 +128,18 @@ export type PullEvent =
 export type CheckEnd =
   | { readonly kind: "read" }
   | { readonly kind: "offline" }
-  | { readonly kind: "unread"; readonly what: ReadonlyArray<string> }
+  | {
+      readonly kind: "unread"
+      readonly what: ReadonlyArray<string>
+      readonly last?: LastRead
+    }
+  /** Its deadline came with `what` still being read, and nothing failed. */
+  | { readonly kind: "still"; readonly what: ReadonlyArray<string> }
 
 export type PullEffect =
   /** Read again what the page shows, then answer `settled` for `pull`. */
   | { readonly kind: "check"; readonly pull: number }
-  /** Answer `settled: unread` for `pull` after `afterMs`, if nothing did. */
+  /** Answer `settled` for `pull` after `afterMs`, if nothing did: how far it got. */
   | {
       readonly kind: "deadline"
       readonly pull: number
@@ -243,6 +251,10 @@ export function step(state: PullState, event: PullEvent): Step {
                 at,
                 offline: end.kind === "offline",
                 unread: end.kind === "unread" ? end.what : [],
+                ...(end.kind === "unread" && end.last !== undefined
+                  ? { last: end.last }
+                  : {}),
+                ...(end.kind === "still" ? { still: end.what } : {}),
               },
               FAILED_MS,
             ]

@@ -1,5 +1,6 @@
 import { assertNever } from "./assert-never"
 import { addDays } from "./date-utils"
+import { encodeText } from "./string-utils"
 
 /**
  * An owed task (#3826, JOBMAIL-ACT): the generic node behind every flow
@@ -15,7 +16,8 @@ import { addDays } from "./date-utils"
  *
  * - the act, one of a closed set: open a page (`link`), or open my mail app
  *   with a reply addressed and written, for me to send (`reply`);
- * - the states, owed → scheduled(on?) → done | declined(reason) | lapsed,
+ * - the states, owed → scheduled(on?) → done | declined(reason) | lapsed |
+ *   cancelled (by the other side),
  *   each scheduled or done marked by me (`owner`) or by the outside signal
  *   (`signal`);
  * - the rule that my answer always stands over the signal, in whatever
@@ -29,6 +31,7 @@ import { addDays } from "./date-utils"
  *       │──(signal, any day)──▶ scheduled(on?)
  *       │──(signal, past its day)──▶ done | lapsed
  *     scheduled(owner) ──(signal, any day)──▶ scheduled(owner), its booking seen
+ *     scheduled ──(signal, past its day)──▶ done, or mine with that seen beside it
  *
  * Pure, with no dependency, so any domain's package can hold it.
  */
@@ -57,6 +60,8 @@ export type TaskState<Reason> =
   | { readonly state: "done"; readonly by: TaskBy }
   | { readonly state: "declined"; readonly reason: Reason }
   | { readonly state: "lapsed" }
+  /** It was booked, and the other side called it off: nothing is left to do. */
+  | { readonly state: "cancelled" }
 
 /** What I answered, in the node's terms; each domain maps its own answers to it. */
 export type OwnerAnswer<Reason> =
@@ -64,11 +69,12 @@ export type OwnerAnswer<Reason> =
   | { readonly answer: "done" }
   | { readonly answer: "declined"; readonly reason: Reason }
 
-/** What the outside signal showed of a task left owed past its day. */
+/** What the outside signal showed of a task. */
 export type TaskSignal =
   | { readonly settled: "scheduled"; readonly on?: string }
   | { readonly settled: "done" }
   | { readonly settled: "lapsed" }
+  | { readonly settled: "cancelled" }
 
 /**
  * Where a task stands, from my answer and the signal's settlement, either
@@ -105,6 +111,9 @@ export function taskState<Reason>(
     case "lapsed": {
       return { state: "lapsed" }
     }
+    case "cancelled": {
+      return { state: "cancelled" }
+    }
     default: {
       return assertNever(signal)
     }
@@ -114,7 +123,7 @@ export function taskState<Reason>(
 /**
  * The day a task still ahead of me is for (#3844): the day it is scheduled
  * on, else `named`, the day it arrived naming; null when neither says one,
- * and once it is done, declined or lapsed, when nothing is ahead to prepare
+ * and once it is done, declined, lapsed or cancelled, when nothing is ahead to prepare
  * for.
  */
 export function dayAhead<Reason>(
@@ -130,7 +139,8 @@ export function dayAhead<Reason>(
     }
     case "done":
     case "declined":
-    case "lapsed": {
+    case "lapsed":
+    case "cancelled": {
       return null
     }
     default: {
@@ -145,10 +155,12 @@ export function dayAhead<Reason>(
  * passed (#3843):
  *
  * - owed past its day: whatever the signal shows (scheduled, done, lapsed);
- * - owed before its day, or scheduled by me: only scheduled, a booking's
- *   confirmation. It never rules a task done or lapsed early, and never
- *   moves one I answered: mine stands (`taskState`);
- * - settled by the signal already, or done, declined or lapsed: nothing.
+ * - owed before its day, or scheduled: scheduled, a booking's confirmation;
+ *   a scheduled one past its day also done, never lapsed, since it was
+ *   booked. It never rules a task done or lapsed early, and never moves one
+ *   I answered: mine stands (`taskState`);
+ * - settled by the signal already, or done, declined, lapsed or cancelled:
+ *   nothing.
  */
 export function signalMay(
   state: TaskState<unknown>,
@@ -161,11 +173,12 @@ export function signalMay(
       return pastDue ? ["scheduled", "done", "lapsed"] : ["scheduled"]
     }
     case "scheduled": {
-      return ["scheduled"]
+      return pastDue ? ["scheduled", "done"] : ["scheduled"]
     }
     case "done":
     case "declined":
-    case "lapsed": {
+    case "lapsed":
+    case "cancelled": {
       return []
     }
     default: {
@@ -186,6 +199,10 @@ export function taskDueDay(
   return by ?? addDays(arrived, defaultDays)
 }
 
+/** The `mailto:` link that opens my mail app on a new message to `to`. */
+export const mailtoAddress = (to: string): string =>
+  `mailto:${encodeText(to).replace(/%40/g, "@")}`
+
 /**
  * The `mailto:` link that opens my mail app with a ready reply (RFC 6068):
  * addressed, with its subject and body, line breaks as CRLF. Nothing sends
@@ -193,7 +210,6 @@ export function taskDueDay(
  */
 export function mailtoOf(act: TaskAct & { via: "reply" }): string {
   const encode = (text: string): string =>
-    encodeURIComponent(text.replace(/\r?\n/g, "\r\n"))
-  const to = encodeURIComponent(act.to).replace(/%40/g, "@")
-  return `mailto:${to}?subject=${encode(act.subject)}&body=${encode(act.body)}`
+    encodeText(text.replace(/\r?\n/g, "\r\n"))
+  return `${mailtoAddress(act.to)}?subject=${encode(act.subject)}&body=${encode(act.body)}`
 }
