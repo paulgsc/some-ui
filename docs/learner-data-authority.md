@@ -906,7 +906,7 @@ it with its own ask, not a lane's run.
   query, on the lesson mounting and the app coming back to the front, never on
   an interval, a reconnect or a retry.
 - _Falsified by:_ a hunk to `lib/home-link/kept-watch.ts` that reaches
-  `askKept` or `nudgeKept` from anything but `watchKept`'s record and link subscriptions, its
+  `askKept` or `nudgeKept` from anything but `watchKept`'s record, run and link subscriptions, its
   `visibilitychange` and `online` listeners and its first ask, has `pullKept`
   ask other than through `mayAsk` and the lane's `pull`, adds a timer, changes
   when a listener asks, removes or changes anything the cleanup `watchKept`
