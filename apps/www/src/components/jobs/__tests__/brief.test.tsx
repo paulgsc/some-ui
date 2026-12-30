@@ -17,12 +17,41 @@ import {
 } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-/** The newest contract epoch the paired home takes. */
-const home = vi.hoisted(() => ({ epoch: 59 }))
-vi.mock("@/lib/home-link/home-takes", async (actual) => ({
-  ...(await actual<object>()),
-  homeMayTake: (epoch: number): boolean => home.epoch >= epoch,
+import type { CompatAsked } from "@/lib/home-link/compat-read"
+
+/** The epoch this build's copy of home is at, and what the paired one says of the build. */
+const home = vi.hoisted((): { epoch: number; deploy: string | null } => ({
+  epoch: 59,
+  deploy: null,
 }))
+vi.mock("@some-ui/server-routes", async (actual) => ({
+  ...(await actual<object>()),
+  get SERVER_CONTRACT_EPOCH(): number {
+    return home.epoch
+  },
+}))
+vi.mock("@/lib/home-link/compat-read", () => ({
+  askCompat: (): Promise<CompatAsked> =>
+    Promise.resolve({
+      kind: "answered",
+      answer: {
+        status: 200,
+        body: JSON.stringify(
+          home.deploy === null
+            ? { supported: true }
+            : { supported: false, deploy: home.deploy }
+        ),
+      },
+    }),
+}))
+/** Home says it serves this build (null), or is older, and why. */
+async function homeSays(deploy: string | null): Promise<void> {
+  home.deploy = deploy
+  const { servesRun } = await import("@/lib/home-link/serves-now")
+  await act(async () => {
+    await servesRun().ask("pull")
+  })
+}
 
 const FP = "acme|data analyst|remote"
 /** The last slide, where I say what I did. */
@@ -51,6 +80,7 @@ function mockJobs(): void {
 afterEach(() => {
   cleanup()
   home.epoch = 59
+  home.deploy = null
   vi.doUnmock("@/lib/build-profile")
   vi.useRealTimers()
   vi.doUnmock("@/lib/jobs")
@@ -685,13 +715,11 @@ describe("an exact request's slides (JC4)", () => {
     expect(screen.queryByText(/^Or say why/)).toBeNull()
   })
 
-  it("offers no recorder while home is too old to take it, and a reason still answers (C3095)", async () => {
+  it("offers no recorder in a build whose copy of home is older, and a reason still answers (C3095)", async () => {
     home.epoch = 58
     await showAsk("04", 3)
-    const { takeButton } = await import("@some-ui/voice-capture/testing")
     fireEvent.click(screen.getByRole("button", { name: "Not interested" }))
     expect(screen.queryByText(/^Or say why/)).toBeNull()
-    expect(() => takeButton()).toThrow()
     fireEvent.click(screen.getByRole("button", { name: "The pay" }))
     const { phoneJobs } = await import("@/lib/jobs")
     const said = phoneJobs().getSnapshot().state.log.at(-1)
@@ -699,27 +727,42 @@ describe("an exact request's slides (JC4)", () => {
     expect(said).not.toHaveProperty("voice")
   })
 
-  it("keeps a reason already said on the page, whatever home says after", async () => {
+  it("follows home's word while the form is open, but never takes away what is being said, or was", async () => {
     vi.setSystemTime(new Date("2026-12-29T17:00:00Z"))
     await showAsk("04", 3)
     const { takeButton } = await import("@some-ui/voice-capture/testing")
-    const no = (): HTMLElement =>
-      screen.getByRole("button", { name: "Not interested" })
-    fireEvent.click(no())
-    fireEvent.click(takeButton())
     const { phoneJobs } = await import("@/lib/jobs")
     const jobs = phoneJobs()
+    const offered = (): boolean => screen.queryByText(/^Or say why/) !== null
+    fireEvent.click(screen.getByRole("button", { name: "Not interested" }))
+    // Nothing said yet: offered, and the note would wait here.
+    expect(offered()).toBe(true)
+    await homeSays("wanted")
+    expect(offered()).toBe(false)
+    await homeSays(null)
+    expect(offered()).toBe(true)
+    fireEvent.click(takeButton())
     await waitFor(() =>
       expect(jobs.voice.getSnapshot().take.kind).toBe("recording")
     )
+    await homeSays("wanted")
+    expect(jobs.voice.getSnapshot().take.kind).toBe("recording")
     vi.setSystemTime(Date.now() + 3_000)
     fireEvent.click(takeButton())
     await waitFor(() => expect(jobs.getSnapshot().state.voice).toHaveLength(1))
-    home.epoch = 58
-    fireEvent.click(no())
-    expect(screen.queryByText(/^Or say why/)).toBeNull()
-    fireEvent.click(no())
-    expect(screen.getByText(/^Or say why/)).toBeTruthy()
+    expect(offered()).toBe(true)
+    // Another request's form isn't offered one for it.
+    cleanup()
+    const { BriefScreen } = await import("@/components/jobs/brief")
+    render(
+      <BriefScreen
+        outcomeId="mail-18f0000000000010"
+        card={3}
+        onCard={vi.fn()}
+      />
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Not interested" }))
+    expect(offered()).toBe(false)
   })
 
   it("closes this request alone unless I say the whole job, and then only what I saw open", async () => {

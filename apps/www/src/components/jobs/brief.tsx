@@ -33,7 +33,7 @@ import { ChevronLeft } from "lucide-react"
 
 import { hasAudience } from "@/lib/build-profile"
 import { useMinuteClock } from "@/lib/clock"
-import { homeMayTake } from "@/lib/home-link/home-takes"
+import { useHomeMayTake } from "@/lib/home-link/use-home-may-take"
 import { phoneJobs } from "@/lib/jobs"
 import { ASK_WORDS, SLIDES } from "@/lib/jobs/ask-words"
 import { BRIEF_WORDS as W } from "@/lib/jobs/brief-words"
@@ -209,7 +209,9 @@ const Decide = ({
   // A note under way is kept before a reason names it. Any other answer leaves
   // it to be kept, and to go home without one.
   const busy = useVoiceBusy(owner)
-  const hasSaid = draftVoice(state, owner).length > 0
+  const takesVoice = useHomeMayTake(SAID_WHY_EPOCH)
+  // One under way or said already stays, whatever home says since.
+  const hasVoice = busy || draftVoice(state, owner).length > 0
   const saying = (change: Partial<AskDraft>): void =>
     keepDraft(outcomeId, { ...draft, ...change })
   const toggle = (to: NonNullable<AskDraft["open"]>): void =>
@@ -349,7 +351,7 @@ const Decide = ({
         />
       </div>
       <p className="text-muted-foreground text-xs">{W.ownWordsStay}</p>
-      {open === "no-go" && (hasSaid || homeMayTake(SAID_WHY_EPOCH)) && (
+      {open === "no-go" && (hasVoice || takesVoice) && (
         <VoiceNotes owner={owner} hint={W.sayWhy} />
       )}
     </div>
