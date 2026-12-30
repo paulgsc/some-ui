@@ -561,6 +561,9 @@ describe("a closed interview week reads back on home's word (RR30)", () => {
   const SUN = "2026-11-22T20:00:00.000Z"
   const ELSEWHERE = "2026-11-22T21:00:00.000Z"
 
+  const onLate = vi.fn()
+  afterEach(() => onLate.mockClear())
+
   function openClosed(
     remembers: boolean,
     said: Awaited<ReturnType<NonNullable<InterviewWeekPorts["homeSent"]>>>
@@ -574,6 +577,7 @@ describe("a closed interview week reads back on home's word (RR30)", () => {
       // The link's memory: it held Saturday's send, or forgot both.
       homeHolds: (sent) => (remembers && sent.at === SAT ? "held" : "notHeld"),
       homeSent: () => Promise.resolve(said),
+      onLate,
     })
     render(<RoutedInterview ports={() => ports} />)
   }
@@ -603,6 +607,8 @@ describe("a closed interview week reads back on home's word (RR30)", () => {
       await settle()
       screen.getByText(WORDS.closed.held(1))
       screen.getByText(WORDS.closed.late(SUN))
+      // Heard once it is on the page (WL1, #4654), and only then.
+      expect(onLate.mock.calls).toEqual([[sentAt(SUN)]])
     })
 
     it(`says home had none on home's word, over the memory (memory ${memory})`, async () => {
@@ -627,6 +633,7 @@ describe("a closed interview week reads back on home's word (RR30)", () => {
       expect(text()).not.toContain(WORDS.closed.held(1))
       expect(text()).not.toContain(WORDS.closed.noSend)
       expect(text()).not.toContain(WORDS.closed.late(SUN))
+      expect(onLate).not.toHaveBeenCalled()
     })
   }
 })

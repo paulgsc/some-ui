@@ -1,0 +1,19 @@
+{
+  "id": "C3134",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/formats/week.ts"
+  ],
+  "chose": "The week's page is one fixed Typst template in paulgsc/dotfiles (`pkgs/reading/week.typ`) that reads the week as JSON on the box. The week's words stay data, so nothing in them can act as page markup, and the same file draws the same page. It refuses a format it doesn't know. A click opens one of two things, code at a line or an exercise named by its ticket and number, and each exercise has a window of its own while links to code share one Vim.",
+  "options": [
+    "a Typst template reading the JSON (this)",
+    "a Python program writing the page's source, which must escape every word of the week",
+    "drawn on the phone and pasted to the box, which needs a phone build and can't carry desk time back"
+  ],
+  "gray": "The issue asked for a page drawn by code from the week, and didn't say where it is drawn or by what.",
+  "undo": "Write the page's source from the week with a program, in place of `week.typ`.",
+  "refs": [
+    "#4659"
+  ]
+}

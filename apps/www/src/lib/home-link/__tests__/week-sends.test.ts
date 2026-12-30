@@ -7,15 +7,29 @@ import type {
   HomeExchanged,
   KeyedStorage,
 } from "@some-ui/core-utils"
-import { canonicalJson, inMemoryStorage } from "@some-ui/core-utils"
+import {
+  canonicalJson,
+  fingerprintOf,
+  inMemoryStorage,
+} from "@some-ui/core-utils"
 import type { WeekSent } from "@some-ui/rust-rounds"
-import { keptGoing, weeksSent } from "@some-ui/rust-rounds"
+import {
+  keptGoing,
+  keptWeeks,
+  QUILLMOSS_WEEK,
+  weeksSent,
+} from "@some-ui/rust-rounds"
 import { SERVER_CONTRACT_EPOCH } from "@some-ui/server-routes"
 import { describe, expect, it } from "vitest"
 
 import { sendInterviews } from "@/lib/home-link/interview"
-import { holdsWeekSend, sendRustKept } from "@/lib/home-link/rust-kept"
-import { readSent, SENT_KEY } from "@/lib/home-link/sent"
+import {
+  holdsWeekSend,
+  sendRustKept,
+  settleRustWeeks,
+} from "@/lib/home-link/rust-kept"
+import { readSent, rememberSent, SENT_KEY } from "@/lib/home-link/sent"
+import { weeksLate } from "@/lib/home-link/week-late"
 import { OFFERS_PER_RUN, OVER_EPOCH } from "@/lib/home-link/week-sends"
 import { interviewGoing } from "@/lib/interview-week/home"
 import type { InterviewSent } from "@/lib/interview-week/spec"
@@ -932,5 +946,259 @@ describe("WJ1: a week of Rust Rounds' own fields", () => {
       true,
       true,
     ])
+  })
+})
+
+/** The next week's Monday. */
+const AFTER = Date.parse("2026-11-24T00:00:00.000Z")
+
+/** The phone holds the file of each of `weeks` of Rust Rounds, closed by then. */
+const holds = (on: KeyedStorage, ...weeks: ReadonlyArray<string>): void => {
+  const store = keptWeeks(on)
+  const held = store.hold({
+    ...store.held(),
+    weeks: weeks.map((id) => ({
+      week: { ...QUILLMOSS_WEEK, id },
+      sha256: "a".repeat(64),
+      runs: {},
+      ended: [],
+    })),
+  })
+  expect(held).toBe(true)
+}
+
+describe.each([
+  ["Rust Rounds", RUST, "rustWeeks"],
+  ["the interview", INTERVIEW, "interviewWeeks"],
+] as const)("WL1: a closed week of %s", (_name, kind, of) => {
+  const [one, two] = kind.items
+  /** The lane's run with the week closed, this phone no longer sending it. */
+  const settle = (
+    home: WeekHome,
+    on: KeyedStorage,
+    pairing = "p1"
+  ): Promise<HomeExchanged> => {
+    if (of === "interviewWeeks")
+      return sendInterviews(home.send, [], on, pairing, true)
+    holds(on, "2026-w47")
+    return settleRustWeeks(home.send, on, pairing, AFTER)
+  }
+  const late = (on: KeyedStorage, id = "p1"): number =>
+    weeksLate(of, on, { kind: "paired", id }).length
+  const words = (on: KeyedStorage): ReadonlyArray<string> =>
+    Object.values(readSent(on, "p1")[of]).map((word) => word.split(" ")[0])
+
+  it("is late where home has no send of it, whether refused or never sent, and is asked once", async () => {
+    for (const refused of [true, false]) {
+      const home = homeOf(false)
+      const a = inMemoryStorage()
+      kind.press(a, "a", "10:05", { [one]: "09:00" })
+      if (refused) {
+        home.answer = (method): HomeAnswer | null =>
+          method === "PUT" ? { status: 422, body: "{}" } : null
+        await kind.run(home, a)
+        home.answer = null
+        expect(late(a)).toBe(0)
+      }
+      home.closed = true
+      const before = a.getItem(kind.key)
+      expect(await settle(home, a)).toEqual({ kind: "synced" })
+      expect(late(a)).toBe(1)
+      const asked = home.calls.length
+      await settle(home, a)
+      expect(home.calls).toHaveLength(asked)
+      // The send is as it was, and nothing is offered to home.
+      expect(a.getItem(kind.key)).toBe(before)
+      if (!refused) expect(puts(home)).toBe(0)
+    }
+  })
+
+  it("is late where home's send lacks some of it, and held where it has all", async () => {
+    const home = homeOf(false)
+    const a = inMemoryStorage()
+    const b = inMemoryStorage()
+    kind.press(b, "b", "10:05", { [one]: "09:30", [two]: "09:40" })
+    await kind.run(home, b)
+    home.closed = true
+    // Another phone's newer takes stand over this one's: nothing is missing.
+    kind.press(a, "a", "10:00", { [one]: "09:00" })
+    await settle(home, a)
+    expect([late(a), words(a).includes("late")]).toEqual([0, false])
+    const c = inMemoryStorage()
+    kind.press(c, "c", "10:10", { [one]: "10:00" })
+    await settle(home, c)
+    expect(late(c)).toBe(1)
+  })
+
+  it("is held, never late, where home's send is this very one and this phone forgot", async () => {
+    const home = homeOf(false)
+    const a = inMemoryStorage()
+    kind.press(a, "a", "10:05", { [one]: "09:00" })
+    await kind.run(home, a)
+    a.removeItem(SENT_KEY)
+    home.closed = true
+    await settle(home, a)
+    expect(late(a)).toBe(0)
+    const asked = home.calls.length
+    await settle(home, a)
+    expect(home.calls).toHaveLength(asked)
+  })
+
+  it("is late where another phone's send, made at the same moment, is home's", async () => {
+    const home = homeOf(false)
+    const a = inMemoryStorage()
+    const b = inMemoryStorage()
+    kind.press(b, "b", "10:05", { [one]: "09:00" })
+    await kind.run(home, b)
+    kind.press(a, "a", "10:05", { [two]: "09:00" })
+    home.closed = true
+    await settle(home, a)
+    expect(late(a)).toBe(1)
+  })
+
+  it("is unknown until home's record could be read, or while home has it open", async () => {
+    const home = homeOf(false)
+    const a = inMemoryStorage()
+    kind.press(a, "a", "10:05", { [one]: "09:00" })
+    // Still open by home's clock: neither late nor sent.
+    await settle(home, a)
+    expect([late(a), puts(home)]).toEqual([0, 0])
+    home.closed = true
+    home.answer = (): HomeAnswer => ({ status: 429, body: "{}" })
+    await expect(settle(home, a)).rejects.toThrow("did not answer")
+    expect(late(a)).toBe(0)
+    // One it can't read, or a home without the week, fails no run and isn't
+    // asked again by this launch.
+    for (const [pairing, answer] of [
+      ["p2", { status: 404, body: "{}" }],
+      ["p3", { status: 200, body: "[]" }],
+    ] as const) {
+      home.answer = (): HomeAnswer => answer
+      expect(await settle(home, a, pairing)).toEqual({ kind: "synced" })
+      expect(late(a, pairing)).toBe(0)
+      const asked = home.calls.length
+      await settle(home, a, pairing)
+      expect(home.calls).toHaveLength(asked)
+    }
+    home.answer = null
+    await settle(home, a)
+    expect(late(a)).toBe(1)
+  })
+
+  it("is late too where the phone no longer holds the week, and is offered no more", async () => {
+    const home = homeOf(false)
+    const a = inMemoryStorage()
+    kind.press(a, "a", "10:05", { [one]: "09:00" })
+    home.closed = true
+    // The phone, without the week's file, takes it for open.
+    await kind.run(home, a)
+    expect(late(a)).toBe(1)
+    const asked = home.calls.length
+    await kind.run(home, a)
+    expect(home.calls).toHaveLength(asked)
+  })
+})
+
+describe.each([
+  ["newer than all home's send names, is late", "10:10", 1],
+  ["home's record leaves out, made before, is not looked for", "10:00", 0],
+] as const)("WL1", (what, recorded, lates) => {
+  it(`a take of the opening, ${what}`, async () => {
+    const home = homeOf(false)
+    const a = inMemoryStorage()
+    RUST.press(a, "a", "10:05", { "QM-311": "09:00" })
+    await RUST.run(home, a)
+    home.closed = true
+    weeksSent(a).keep((all) => [
+      ...all,
+      ...all.map((sent) => ({
+        ...sent,
+        at: t("10:20"),
+        opening: [{ n: 1, ...taken("a", recorded), version: 1 }],
+      })),
+    ])
+    holds(a, "2026-w47")
+    await settleRustWeeks(home.send, a, "p1", AFTER)
+    expect(
+      weeksLate("rustWeeks", a, { kind: "paired", id: "p1" })
+    ).toHaveLength(lates)
+  })
+})
+
+it("WL1: a send home has whole, forgotten here, is held whatever it says", async () => {
+  const home = homeOf(false)
+  const a = inMemoryStorage()
+  weeksSent(a).keep(() => [
+    {
+      week: "2026-w47",
+      at: t("10:05"),
+      answers: [
+        { ticket: "QM-311", ...taken("a", "09:00") },
+        { ticket: "QM-313", point: 2, ...taken("a", "09:10") },
+      ],
+      passed: ["QM-312"],
+      verdicts: [
+        {
+          ref: "2026-w47:QM-311:1:verdict",
+          decision: { kind: "option", option: "B" },
+        },
+      ],
+      opening: [{ n: 1, ...taken("a", "09:20"), version: 1 }],
+      handOffs: [{ ticket: "QM-311", purpose: "partner", at: t("09:30") }],
+    },
+  ])
+  await RUST.run(home, a)
+  expect(home.writes).toBe(1)
+  a.removeItem(SENT_KEY)
+  home.closed = true
+  holds(a, "2026-w47")
+  await settleRustWeeks(home.send, a, "p1", AFTER)
+  const memory = readSent(a, "p1")
+  expect(
+    weeksSent(a)
+      .list()
+      ?.map((sent) => holdsWeekSend(memory, sent))
+  ).toEqual([true])
+})
+
+describe("WL1: among other weeks", () => {
+  /** A send of each of `weeks`, one after another. */
+  const said = (on: KeyedStorage, weeks: ReadonlyArray<string>): void => {
+    weeksSent(on).keep(() =>
+      weeks.map((week) => ({
+        week,
+        at: t("10:05"),
+        answers: [{ ticket: "QM-311", ...taken("a", "09:00") }],
+        passed: ["QM-312", "QM-313"],
+      }))
+    )
+  }
+  const p1 = { kind: "paired", id: "p1" } as const
+
+  it("asks of four in a run, the rest in the next, and of the last send of each alone", async () => {
+    const home = homeOf(false)
+    const a = inMemoryStorage()
+    const weeks = [31, 32, 33, 34, 35].map((n) => `2026-w${String(n)}`)
+    holds(a, ...weeks)
+    said(a, [...weeks, "2026-w35"])
+    home.closed = true
+    const run = (): Promise<HomeExchanged> =>
+      settleRustWeeks(home.send, a, "p1", AFTER)
+    await run()
+    expect(weeksLate("rustWeeks", a, p1)).toHaveLength(4)
+    await run()
+    expect(weeksLate("rustWeeks", a, p1)).toHaveLength(5)
+    expect(home.calls).toHaveLength(5)
+  })
+
+  it("asks nothing of one remembered as held by its week alone, as before RR22", async () => {
+    const home = homeOf(false)
+    const a = inMemoryStorage()
+    holds(a, "2026-w40")
+    said(a, ["2026-w40"])
+    const [print = ""] = (weeksSent(a).list() ?? []).map(fingerprintOf)
+    rememberSent(a, readSent(a, "p1"), { rustWeeks: { "2026-w40": print } })
+    await settleRustWeeks(home.send, a, "p1", AFTER)
+    expect(home.calls).toEqual([])
   })
 })

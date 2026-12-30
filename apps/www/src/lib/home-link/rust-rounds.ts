@@ -28,7 +28,11 @@ import { browserLocalStorage } from "@/lib/tenant/storage"
 import { pairing, usePairing } from "./index"
 import type { LaneKindCounts, LaneOf } from "./lanes"
 import { refusedAgain } from "./refused-again"
-import { exchangeRustRoundsLane, keptCounts } from "./rust-kept"
+import {
+  exchangeRustRoundsLane,
+  keptCounts,
+  settleRustWeeks,
+} from "./rust-kept"
 import { spansCounts, spansRevision } from "./rust-spans"
 import { heldUnder } from "./sent"
 import { onServes, servesNow } from "./serves-now"
@@ -38,6 +42,7 @@ import {
   watchSittings,
 } from "./sittings-let-go"
 import { offersMade } from "./sittings-offer"
+import { toldMoves, weeksLate } from "./week-late"
 
 /** The counts as one value, so an unchanged record reads as the same snapshot. */
 function countsKey(): string {
@@ -53,6 +58,8 @@ export const rustRoundsLane: LaneOf<"rust-rounds"> = {
     inSteps([
       (): Promise<HomeExchanged> => exchangeRustRoundsLane(send, under),
       (): Promise<HomeExchanged> => leaveSittings(send, under),
+      (): Promise<HomeExchanged> =>
+        settleRustWeeks(send, browserLocalStorage, under),
     ]),
   revision: () =>
     fnv1a(
@@ -106,13 +113,16 @@ export const rustRoundsLane: LaneOf<"rust-rounds"> = {
       heldUnder(browserLocalStorage, under)
     )
     const spans = spansCounts(browserLocalStorage, under)
+    // Read again once the person is told of one.
+    useSyncExternalStore(toldMoves.subscribe, toldMoves.getSnapshot)
+    const late = weeksLate("rustWeeks", browserLocalStorage, under).length
     return {
       held: {
         rounds: onHome,
         ...kept.held,
         workSpans: spans.held,
       },
-      refused: { rounds: refused, workSpans: spans.refused },
+      refused: { rounds: refused, rustWeeks: late, workSpans: spans.refused },
       waiting: {
         rustRounds: waiting,
         rustWeekSends: kept.waiting.rustWeeks,
