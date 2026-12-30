@@ -411,6 +411,8 @@ export const REFUSED_RECORDS = {
       "note of how the app was used",
       "notes of how the app was used",
     ],
+    rustWeeks: ["Rust week you sent", "Rust weeks you sent"],
+    interviewWeeks: ["interview week you sent", "interview weeks you sent"],
   } satisfies Record<RefusedKind, readonly [one: string, many?: string]>,
   notice: (of: ReadonlyArray<readonly [RefusedKind, number]>): string => {
     const what = of.map(([kind, n]) =>

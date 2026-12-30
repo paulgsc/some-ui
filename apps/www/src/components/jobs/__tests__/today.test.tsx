@@ -643,7 +643,27 @@ describe("Today, while something waits on me (JOBMAIL-FIRST, JC4)", () => {
     await reopenToday()
     act(() => goTo({ at: "work", work: "later" }))
     expect(screen.getByText("1 request open")).toBeTruthy()
-    expect(links().map(([, to]) => to)).toEqual([{}, { outcomeId: offer }])
+    // Of every kind here, so each says its own (#4643).
+    expect(links()).toEqual([
+      ["Today", {}],
+      [
+        "RRidge ComputingSystems Software EngineerAnswer the offerAnswer by Jan 4, 5:00 PM",
+        { outcomeId: offer },
+      ],
+    ])
+    const { askOwner } = await import("@/lib/jobs/voice-forms")
+    act(() => {
+      phoneJobs().draft(askOwner("mail-18f0000000000009"), {
+        form: "ask",
+        open: null,
+        day: "",
+        note: "Thursday",
+        wholeJob: false,
+        openedOn: null,
+      })
+    })
+    act(() => goTo({ at: "work", work: "started" }))
+    expect(links().at(-1)?.[0]).toContain("Choose a new time")
     // One I booked was answered: it owes no day.
     act(() => goTo({ at: "work", work: "awaiting" }))
     expect(screen.getByText("1 request you answered")).toBeTruthy()
