@@ -811,13 +811,15 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
       )
     },
 
-    async check(): Promise<void> {
+    async check(): Promise<boolean> {
       const { link } = state
-      if (link.kind !== "paired" || link.standing.kind === "forgotten") return
+      if (link.kind !== "paired" || link.standing.kind === "forgotten")
+        return false
       // Ignored: a record the phone can't read just now is the read's own to say
       // (`load`), and a silence the away state's (`heard`): either way the
       // check asks again at its next moment.
-      await beside("GET", "/auth/session").catch(() => undefined)
+      const run = await beside("GET", "/auth/session").catch(() => null)
+      return run?.kind === "done" && run.value.status === 200
     },
 
     tell: (path, body) => beside("PUT", path, body),

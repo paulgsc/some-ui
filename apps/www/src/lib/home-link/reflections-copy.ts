@@ -22,7 +22,8 @@
  *   its send, its let go and each read × home answering, away, or a home
  *   from before this read × the pairing (one home, still being read,
  *   unpaired, another home).
- * - Tolerance: home gives its newest 1,000, and the copy keeps
+ * - Tolerance: moments after a whole read, a screen shown again reads as
+ *   that one stops answering, up to 30 s late with home answering (`./freshness`, #4572); home gives its newest 1,000, and the copy keeps
  *   `COPIES.reflections` of them, the oldest going first; home holds
  *   every one. One that leaves this phone's offline set is out of reach from
  *   then until the next read of home. One let go here by a build before this
@@ -52,7 +53,6 @@ import { askReflections } from "./logs-read"
 import { phoneCopy } from "./phone-copy"
 import { mayHoldAnswers } from "./session-notes"
 import { answersAtHome } from "./session-notes-copy"
-import { whileOpen } from "./visibility"
 
 /** `GET /routine/reflections`, each as home gave it. */
 const ANSWER = z
@@ -107,7 +107,7 @@ export const wireReflectionsHome = (): void =>
       }
     },
     watch: () => {
-      const stops = [whileOpen(copy.refresh), answersAtHome.watch()]
+      const stops = [copy.watch(), answersAtHome.watch()]
       return (): void => {
         for (const stop of stops) stop()
       }

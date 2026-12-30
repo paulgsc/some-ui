@@ -50,10 +50,15 @@
  *   (#4572): no lane that got in step and whose record hasn't changed here
  *   since (but on a return, one that can't say all it holds: recordings, Jobs,
  *   Rust Rounds), no query read over
- *   the network, no screen's refresher that says its read `stands`; so
+ *   the network, no screen's refresher that says its read `stands`, and on
+ *   a return nothing an open screen read of its own (`./home-copy`'s `watch`,
+ *   Clock's season and sittings), nor whether home works with this build
+ *   (`serves-model.ts`) or knows this phone (`standing.ts`, RN1); so
  *   pulls in a row read each once every `FRESH_MS` at most. It still reads
  *   what was never read, what couldn't be read, a lane whose record changed
- *   on this phone, and every screen read from before this phone last wrote
+ *   on this phone, for a return an open screen's own copy, once, as its last
+ *   read stops answering (another phone may have moved it since), and every
+ *   screen read from before this phone last wrote
  *   to home or changed homes; and a pull answered so ends as one that read.
  * - _Family:_ runs of pulls, and of the app and the network coming back, each
  *   after the last ended, by the time between
@@ -66,17 +71,23 @@
  *   query cache and refreshers; in `pull-refresh/__tests__/refreshers.test.ts`
  *   and `reads.test.ts` for each rule by itself; in `runtime.test.ts` for
  *   the link telling each write; and `@some-ui/soundbites`'
- *   `lib/__tests__/refresh.test.ts` for a read that no longer stands.
+ *   `lib/__tests__/refresh.test.ts` for a read that no longer stands. Of a
+ *   return: `home-copy.test.ts`, `moved.test.ts`, `serves.test.ts`,
+ *   `standing.test.ts`, and Clock's `season-home.test.ts` and
+ *   `sittings-home.test.ts`.
  * - _Tolerance:_ what home, or another phone, changed by itself in those
  *   `FRESH_MS` shows on the first pull after them (C3103); a refresher that
  *   doesn't say `stands` is asked by every pull; a wall clock that stands
  *   still keeps a read fresh for as long as it does, and one set back for as much
  *   longer; a lane's run already
- *   reading when a tap wrote to home answers for those `FRESH_MS`; what an
- *   open screen reads of its own (`whileOpen`), a request or so each, is read
- *   each time the app comes back, and so is whether home works with this build
- *   (`serves.ts`) and what `standing.ts` asks (RN1); and what the other phone read aloud meanwhile
- *   shows once `FRESH_MS` have passed.
+ *   reading when a tap wrote to home answers for those `FRESH_MS`; what the
+ *   other phone read aloud meanwhile shows once `FRESH_MS` have passed; a home
+ *   updated in them is heard at the next return after; a late read home
+ *   doesn't answer waits for the next return; Korean's two lists are asked
+ *   for on each return while Korean is open; and on each return
+ *   the Jobs lane reads home's whole Jobs record, and the recordings' lane the list of
+ *   Studio's videos on home and, while takes wait for Drive's word, which it
+ *   has (the rest of #4572).
  */
 import type { FakeClock } from "@/test-support/fake-clock"
 import { fakeClock } from "@/test-support/fake-clock"

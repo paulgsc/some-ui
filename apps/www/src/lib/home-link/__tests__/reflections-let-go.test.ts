@@ -11,6 +11,7 @@ import { COPIES } from "@/lib/home-link/copy-keys"
 import type { Pairing } from "@/lib/home-link/model"
 import { wireReflectionsHome } from "@/lib/home-link/reflections-copy"
 import type { Asked } from "@/lib/home-link/while-busy"
+import { FRESH_MS } from "@/lib/pull-refresh/policy"
 import type { Reflection } from "@/lib/session-reflection"
 import { LET_GO_KEPT, reflections } from "@/lib/session-reflection"
 
@@ -63,8 +64,11 @@ const copyText = (): string =>
 const shown = (): Array<string> =>
   reflections.getSnapshot().read.map((r) => r.id)
 
-/** Opens a screen that reads them, until home has answered it. */
+let now = Date.now()
+/** Opens a screen that reads them, a while after the last, until home has answered it. */
 const readHome = async (): Promise<void> => {
+  now += FRESH_MS
+  vi.spyOn(Date, "now").mockReturnValue(now)
   const stop = reflections.watchHome()
   await new Promise((resolve) => setTimeout(resolve, 0))
   await new Promise((resolve) => setTimeout(resolve, 0))

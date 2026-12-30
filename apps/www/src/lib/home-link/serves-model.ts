@@ -9,7 +9,7 @@
  *
  * When it asks (`ask`'s `why`): the app starting with the phone paired
  * (`start`, also a new pairing), the app coming back to the foreground
- * (`front`), the person pulling the screen down (`pull`), and a route this
+ * (`front`, unless home served this build moments ago, #4572), the person pulling the screen down (`pull`), and a route this
  * build calls answered not found other than as home's JSON error, which
  * means home lacks the route (`missing`), at most once a `MISSING_GAP`;
  * and, while home said it is updating or the last ask found no answer, home
@@ -19,6 +19,8 @@
  * Never on a timer of its own.
  */
 import { assertNever, isRecord, jsonOf } from "@some-ui/core-utils"
+
+import { justRead } from "@/lib/pull-refresh/policy"
 
 /**
  * What home said of this build: it serves it (`fits`); it is fetching a
@@ -34,6 +36,8 @@ export type ServesState = {
   readonly asking: boolean
   /** When the last ask went, on the page's clock; null before the first. */
   readonly askedAt: number | null
+  /** When the last ask went, if home answered that it serves this build; else null. */
+  readonly fitsAt: number | null
 }
 
 export type ServesEvent =
@@ -53,6 +57,7 @@ export const INITIAL_SERVES: ServesState = {
   serves: null,
   asking: false,
   askedAt: null,
+  fitsAt: null,
 }
 
 /** The least time between two asks a not-found starts. */
@@ -67,17 +72,32 @@ export function step(state: ServesState, event: ServesEvent): ServesState {
         state.askedAt !== null &&
         event.at - state.askedAt < MISSING_GAP
       ) {
-        return state
+        // Home lacks a route, so its last yes no longer stands.
+        return state.fitsAt === null ? state : { ...state, fitsAt: null }
       }
+      // Coming back again and again asks about once (#4572): a home that
+      // served this build moments ago is asked at the next coming after.
+      const { fitsAt } = state
+      if (
+        event.why === "front" &&
+        fitsAt !== null &&
+        justRead(fitsAt, event.at)
+      )
+        return state
       return { ...state, asking: true, askedAt: event.at }
     }
     case "answered": {
       if (!state.asking) return state
-      return { ...state, asking: false, serves: event.serves }
+      return {
+        ...state,
+        asking: false,
+        serves: event.serves,
+        fitsAt: event.serves === "fits" ? state.askedAt : null,
+      }
     }
     case "unanswered": {
       if (!state.asking) return state
-      return { ...state, asking: false }
+      return { ...state, asking: false, fitsAt: null }
     }
     case "unpaired": {
       return state === INITIAL_SERVES ? state : INITIAL_SERVES

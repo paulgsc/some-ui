@@ -1,7 +1,7 @@
 /**
  * The practice the apps recorded, from home (CLK15): the owner's `left`s of
  * every affordance Clock counts, asked of home each time a Clock screen opens
- * or the day turns (`refreshRecorded`), as `sittingsOf` (`@some-ui/engagement`)
+ * or the day turns (`watchRecorded`), as `sittingsOf` (`@some-ui/engagement`)
  * makes sittings of them and `recordedOf` makes those Clock's sessions.
  *
  * - **Asked** in the windows and groups `sittings-asks` gives, one read at a
@@ -47,7 +47,9 @@ import type { Recorded } from "@/lib/clock/types"
 import { DAY, dayOf } from "@/lib/clock/types"
 import type { LeftsAsk } from "@/lib/home-link/app-event-lefts"
 import { askLefts } from "@/lib/home-link/app-event-lefts"
+import { createFresh, createShown } from "@/lib/home-link/freshness"
 import { readHome } from "@/lib/home-link/home-read"
+import { pairing } from "@/lib/home-link/index"
 
 const PORT = "clock: the sittings home recorded"
 
@@ -56,6 +58,7 @@ let held: ReadonlyArray<SittingLeft> = []
 /** The sessions `held` makes, and the zone they were placed in. */
 let placed: { zone: string; recorded: ReadonlyArray<Recorded> } | null = null
 let asking = 0
+const fresh = createFresh({ pairing })
 
 const said = (summary: string): void => {
   reportFailure({ port: PORT, error: { ...toIntentError(null), summary } })
@@ -87,7 +90,9 @@ export const subscribeRecorded = listeners.add
 async function readWindow(
   window: Window,
   affordances: LeftsAsk["affordances"],
-  stale: () => boolean
+  stale: () => boolean,
+  /** Told that home gave no answer to some of it. */
+  missed: () => void
 ): Promise<ReadonlyArray<Answered>> {
   const read = await readHome(
     () => askLefts(leftsAsk(window, affordances)),
@@ -99,14 +104,17 @@ async function readWindow(
     case "unpaired":
     case "away":
     case "busy": {
+      missed()
       return []
     }
     // A home that serves no such read yet is not a failure: Clock goes on
     // with what the owner said, as the season's read does.
     case "older": {
+      missed()
       return []
     }
     case "unreadable": {
+      missed()
       said("Home's record of the sittings couldn't be read.")
       return []
     }
@@ -121,8 +129,8 @@ async function readWindow(
       }
       const [early, late] = split
       return [
-        ...(await readWindow(early, affordances, stale)),
-        ...(await readWindow(late, affordances, stale)),
+        ...(await readWindow(early, affordances, stale, missed)),
+        ...(await readWindow(late, affordances, stale, missed)),
       ]
     }
     default: {
@@ -136,13 +144,22 @@ export async function refreshRecorded(now: Date = new Date()): Promise<void> {
   const mine = ++asking
   const today = dayOf(minuteOf(now))
   const answers: Array<Answered> = []
+  const under = pairing()
+  let isWhole = true
   for (const window of windowsOf(today, now.getTime()))
     for (const affordances of affordanceGroups(CLOCK_POLICY)) {
-      answers.push(
-        ...(await readWindow(window, affordances, () => mine !== asking))
+      const read = await readWindow(
+        window,
+        affordances,
+        () => mine !== asking,
+        () => {
+          isWhole = false
+        }
       )
       if (mine !== asking) return
+      answers.push(...read)
     }
+  fresh.ended(isWhole, under.kind === "paired" ? under.id : null)
   const sinceMs = instantOf(readFrom(today) * DAY).getTime()
   const next = replaced(held, answers, sinceMs)
   if (canonicalJson(next) === canonicalJson(held)) return
@@ -150,3 +167,8 @@ export async function refreshRecorded(now: Date = new Date()): Promise<void> {
   placed = null
   listeners.notify()
 }
+
+/** The same while a screen shows it, moments after a whole answer as that ages (`home-link/freshness`, #4572); returns the stop. */
+export const watchRecorded = createShown(() => refreshRecorded(), fresh.left, {
+  opensAsking: true,
+})
