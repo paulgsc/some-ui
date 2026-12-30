@@ -30,6 +30,7 @@ import {
   framesOf,
   joinsOf,
   keptStretches,
+  paceOf,
   retimed,
   RNNOISE_MODEL,
   samePath,
@@ -1368,5 +1369,26 @@ describe("conditionTake (HOST12, HISS1)", () => {
       ).toBeGreaterThanOrEqual(2)
     }
     expect(runs[0]?.sum).toBe(runs[1]?.sum)
+  })
+})
+
+describe("what is measured of a line before anyone listens", () => {
+  it("is its words over its voice, and its longest silence inside, not at its edges", () => {
+    const loud = { db: -20, broadband: 0.05 }
+    const still = { db: -90, broadband: 0.05 }
+    const run = <T>(of: T, ms: number): Array<T> =>
+      Array.from({ length: ms / TAKE_POLICY.frameMs }, () => of)
+    const frames = [
+      ...run(still, 2_000),
+      ...run(loud, 1_000),
+      ...run(still, 700),
+      ...run(loud, 1_120),
+      ...run(still, 3_000),
+    ]
+    // The voiced part, with its lead and tail, is 3 s.
+    expect(paceOf(frames, 10)).toEqual({
+      wordsAMinute: 200,
+      longestSilenceMs: 700,
+    })
   })
 })
