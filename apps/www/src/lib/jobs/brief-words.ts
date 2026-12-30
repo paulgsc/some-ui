@@ -146,7 +146,7 @@ export const BRIEF_WORDS = {
     go: "You said you’d go through.",
     done: "You said it’s done.",
     "no-go": (reason: NextStepReason, mailed: boolean): string =>
-      `Closed by you: ${REASON_LOWER[reason]}. This app sent no reply.${mailed ? " Its email goes to the trash on the next mail pass." : ""}`,
+      `Closed by you: ${REASON_LOWER[reason]}. This app sent no reply.${mailed ? " Its email goes to the trash on the next mail check, unless something else in it is still needed." : ""}`,
     /** What my mail showed, when I hadn't said (JOBMAIL-ACT). */
     mailScheduled: (on: string | null): string =>
       on === null
@@ -186,6 +186,7 @@ export const BRIEF_WORDS = {
   booked: (kind: NextStepKind | null, on: string | null): string =>
     `${kind === null ? "A next step" : STEP[kind].name}${on === null ? ", no set day" : ` on ${formatDay(on)}`}`,
   /** On a booked step, when its job asked something since: it may have moved. */
+  replaced: "A later email took the place of this one.",
   newer: "A newer message came after you booked this.",
   seeNewer: "See it",
   /** Takes a step off Coming up (kept as done). */

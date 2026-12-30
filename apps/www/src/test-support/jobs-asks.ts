@@ -88,6 +88,18 @@ export function seedRequests({ keeping }: ReturnType<typeof phoneJobs>): void {
   keeping.briefsFetched(decks, decks.at(-1)?.name ?? "", [])
 }
 
+/** The interview the inbox's "choose a new time" takes the place of (M09), as its email first asked it. */
+export const REPLACED: JobEvent = {
+  id: "mail-18f0000000000001",
+  at: "2026-12-20T18:00:00Z",
+  type: "outcome",
+  fingerprint: "pine network|infrastructure engineer|not stated",
+  event: "interview",
+  on: "2026-12-20",
+  note: "",
+  source: "mail",
+}
+
 /**
  * The same inbox with its calls and interviews booked every way (#4555,
  * gates 7 and 8), as on 2026-12-30: one mail booked, one I set and they

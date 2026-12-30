@@ -423,6 +423,18 @@ export const BriefScreen = ({
                     {inboxWaitsWhy}
                   </p>
                 )}
+                {view.replacedBy !== null && (
+                  <p className="flex flex-wrap items-center gap-x-2 text-sm">
+                    {W.replaced}
+                    <Link
+                      to="/jobs/brief/$outcomeId"
+                      params={{ outcomeId: view.replacedBy }}
+                      className="text-primary font-semibold underline underline-offset-2"
+                    >
+                      {W.seeNewer}
+                    </Link>
+                  </p>
+                )}
               </div>
               <SlideTabs at={page} onPick={onCard} />
             </>

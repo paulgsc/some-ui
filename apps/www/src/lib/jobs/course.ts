@@ -6,8 +6,8 @@
  * the replies that wait on me but answer no application (C1942).
  */
 import { addDays } from "@some-ui/core-utils"
-import type { Board, Pick } from "@some-ui/job-desk"
-import { noticeBoardOf } from "@some-ui/job-desk"
+import type { Board, Pick, AskSent } from "@some-ui/job-desk"
+import { noticeBoardOf, replacedIn, standingBriefs } from "@some-ui/job-desk"
 
 import { digestOf } from "./digests"
 import type { DebriefResult, JobEvent, JobsState, Outcome } from "./model"
@@ -337,15 +337,16 @@ export function openAskIds(log: ReadonlyArray<JobEvent>): ReadonlySet<string> {
 export type WaitingAsk = Owed & { readonly fingerprint: string | null }
 
 /**
- * Every ask in `log` that waits on me: of a job, whether or not an
+ * Every ask of the record that waits on me: of a job, whether or not an
  * application here has it (a pick passed or not sent yet, one whose digest
  * this phone lacks, a reply from before I said I had sent it), and each reply
  * that matched none (`waitingReplies`). Only what I or my mail said ends one
- * (`openAskIds`, `stepsTaken`), so none is left out for where its job stands.
+ * (`openAskIds`, `stepsTaken`), or a later one took its place
+ * (`replacedAsks`), so none is left out for where its job stands.
  */
-export function waitingAsks(
-  log: ReadonlyArray<JobEvent>
-): ReadonlyArray<WaitingAsk> {
+export function waitingAsks(state: JobsState): ReadonlyArray<WaitingAsk> {
+  const { log } = state
+  const replaced = replacedAsks(state)
   const open = openAskIds(log)
   const taken = stepsTaken(log)
   return [
@@ -363,7 +364,43 @@ export function waitingAsks(
       on,
       fingerprint: null,
     })),
-  ]
+  ].filter((w) => !replaced.has(w.id))
+}
+
+/** Every ask of `log` as it was sent, by its id. */
+export const asksSent = (
+  log: ReadonlyArray<JobEvent>
+): ReadonlyMap<string, AskSent> =>
+  new Map(
+    log.flatMap((e): ReadonlyArray<[string, AskSent]> =>
+      e.type === "outcome"
+        ? [[e.id, { sent: e.at, fingerprint: e.fingerprint }]]
+        : e.type === "mail-waiting"
+          ? [[e.id, { sent: e.at, fingerprint: null }]]
+          : []
+    )
+  )
+
+const replacements = new WeakMap<JobsState, ReadonlyMap<string, string>>()
+
+/**
+ * Each ask a later email took the place of, by its own words (an interview
+ * moved, its time to choose again), and the ask that did (`replacedIn`). It
+ * waits on me no more, and what was booked for it before isn't ahead. Read
+ * once a state, since every application asks.
+ */
+export function replacedAsks(state: JobsState): ReadonlyMap<string, string> {
+  const known = replacements.get(state)
+  if (known !== undefined) return known
+  const asks = asksSent(state.log)
+  const withdrawn = new Set(
+    state.log.flatMap((e) =>
+      e.type === "outcome-withdrawn" ? [e.outcomeId] : []
+    )
+  )
+  const found = replacedIn(standingBriefs(state.briefs), asks, withdrawn)
+  replacements.set(state, found)
+  return found
 }
 
 function isEnding(o: Outcome): o is Ending {
@@ -402,7 +439,10 @@ export function courseOf(
   // Whatever day each came and wherever the application stands: only what was
   // said of an ask ends it (JT3, as Today's `waitingAsks`).
   const answered = stepsTaken(state.log)
-  const owed = openAsks(application.outcomes).filter((o) => !answered.has(o.id))
+  const replaced = replacedAsks(state)
+  const owed = openAsks(application.outcomes).filter(
+    (o) => !answered.has(o.id) && !replaced.has(o.id)
+  )
   if (typeof since !== "string") return { ...since, owed }
   // Outcomes follow the posting, so one dated before this sending answered
   // an earlier attempt at it.
