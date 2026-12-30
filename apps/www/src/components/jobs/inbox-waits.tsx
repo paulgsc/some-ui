@@ -7,22 +7,17 @@
  * inbox, unread by anyone.
  */
 import type { JSX } from "react"
-import { Button, useConfirmSheet } from "@some-ui/shared"
+import { useId } from "react"
 
-import { phoneJobs } from "@/lib/jobs"
+import { BRIEF_WORDS } from "@/lib/jobs/brief-words"
 import { stepKindOf } from "@/lib/jobs/briefs"
 import { noticeBoard } from "@/lib/jobs/course"
 import type { JobEvent } from "@/lib/jobs/model"
-import {
-  didMyPart,
-  didMyPartAsk,
-  didMyPartWhy,
-  inboxWaitSays,
-  inboxWaitsWhy,
-} from "@/lib/jobs/words"
+import { inboxWaitSays, inboxWaitsWhy } from "@/lib/jobs/words"
 
 import { BoardNotice } from "./board-notice"
-import { BriefLinks } from "./brief-links"
+import { BriefLink } from "./brief-links"
+import { DidMyPart } from "./did-my-part"
 import { useJobs } from "./parts"
 
 export const InboxWait = ({
@@ -30,37 +25,32 @@ export const InboxWait = ({
 }: {
   reply: JobEvent & { type: "mail-waiting" }
 }): JSX.Element => {
-  const { ask, sheet } = useConfirmSheet()
   const { state } = useJobs()
+  const saysId = useId()
+  const says = inboxWaitSays(
+    reply.company,
+    reply.event,
+    reply.on,
+    stepKindOf(state, reply.id)
+  )
   return (
     <li className="border-primary/50 bg-card flex flex-col gap-2 rounded-xl border p-3">
-      <span className="text-sm font-semibold">
-        {inboxWaitSays(
-          reply.company,
-          reply.event,
-          reply.on,
-          stepKindOf(state, reply.id)
-        )}
+      <span id={saysId} className="text-sm font-semibold">
+        {says}
       </span>
       <BoardNotice board={noticeBoard(state.log, reply.id)} />
       <span className="text-muted-foreground text-xs">{inboxWaitsWhy}</span>
-      <BriefLinks outcomes={[reply.id]} owed={reply.id} />
-      <Button
-        type="button"
-        size="sm"
-        className="self-start"
-        onClick={() =>
-          ask({
-            title: didMyPartAsk(reply.company),
-            description: didMyPartWhy,
-            confirm: didMyPart,
-            onConfirm: () => phoneJobs().answerOutcome(reply.id),
-          })
-        }
-      >
-        {didMyPart}
-      </Button>
-      {sheet}
+      <BriefLink
+        outcomeId={reply.id}
+        bare={BRIEF_WORDS.answer}
+        describedBy={saysId}
+      />
+      <DidMyPart
+        outcomeId={reply.id}
+        company={reply.company}
+        says={`${says}.`}
+        describedBy={saysId}
+      />
     </li>
   )
 }

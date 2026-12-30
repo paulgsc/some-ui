@@ -28,7 +28,13 @@ import { hasAudience } from "@/lib/build-profile"
 import { useMinuteClock } from "@/lib/clock"
 import { usePlace } from "@/lib/engagement-places"
 import { phoneJobs } from "@/lib/jobs"
-import { applicationsOf, courseOf, waitingReplies } from "@/lib/jobs/course"
+import { isFromMail } from "@/lib/jobs/briefs"
+import {
+  applicationsOf,
+  courseOf,
+  owedOf,
+  waitingReplies,
+} from "@/lib/jobs/course"
 import { currentDigest, disagreed, kitOf, placesFull } from "@/lib/jobs/digests"
 import type { JobsState } from "@/lib/jobs/model"
 import { morningOf, offersDrive } from "@/lib/jobs/morning"
@@ -598,26 +604,39 @@ export const JobsToday = (): JSX.Element => {
 const Today = (): JSX.Element => {
   const { state } = useJourneyContext()
   const day = dayOf(useMinuteClock())
-  const rows = waitingOnYou(
-    applicationsOf(state).map((a) => rowOf(a, courseOf(state, a, day, dayOf)))
-  )
+  const rowsOf = (of: JobsState): ReadonlyArray<Row> =>
+    waitingOnYou(
+      applicationsOf(of).map((a) => rowOf(a, courseOf(of, a, day, dayOf)))
+    )
+  const rows = rowsOf(state)
   const replies = waitingReplies(state.log)
   const owed = [
-    ...rows.flatMap((r) => owedId(r) ?? []),
+    ...rows.flatMap((r) => owedOf(r.course).map((o) => o.id)),
     ...replies.map((w) => w.id),
   ]
   // What waited when the list was last shown or I was told of it. Only
   // those are listed; one that waits since is said over the screen, never
-  // put into the list under me (HS1, C1961).
+  // put into the list under me, nor into a job's card there (HS1, C1961).
   const [known, setKnown] = useState<ReadonlySet<string>>(() => new Set(owed))
-  const shownRows = rows.filter((r) => {
-    const id = owedId(r)
-    return id !== null && known.has(id)
+  // One I record myself, on a card already here, is shown at once.
+  const mine = rows
+    .map((r) => owedOf(r.course).map((o) => o.id))
+    .filter((ids) => ids.some((id) => known.has(id)))
+    .flat()
+    .filter((id) => !known.has(id) && !isFromMail(state, id))
+  if (mine.length > 0) setKnown(new Set([...known, ...mine]))
+  const unknown = new Set(owed.filter((id) => !known.has(id)))
+  const shownRows = rowsOf({
+    ...state,
+    log: state.log.filter((e) => !unknown.has(e.id)),
   })
   const shownReplies = replies.filter((w) => known.has(w.id))
   const shown = shownRows.length + shownReplies.length
-  const fresh = owed.filter((id) => !known.has(id))
   const freshReplies = replies.filter((w) => !known.has(w.id)).length
+  const freshJobs = rows.filter((r) =>
+    owedOf(r.course).some((o) => !known.has(o.id))
+  )
+  const fresh = freshJobs.length + freshReplies
   // Read once, as Today opens, and let go for good once nothing listed waits.
   const [opensOnWaiting, setOpensOnWaiting] = useState(shown > 0)
   if (opensOnWaiting && shown === 0) setOpensOnWaiting(false)
@@ -627,11 +646,11 @@ const Today = (): JSX.Element => {
   return (
     <div className="flex flex-col gap-4">
       <Problem />
-      {fresh.length > 0 && (
+      {fresh > 0 && (
         <Notice
           onDismiss={told}
           action={{
-            label: showWaiting(fresh.length),
+            label: showWaiting(fresh),
             onClick: () => {
               told()
               setOpensOnWaiting(true)
@@ -639,7 +658,7 @@ const Today = (): JSX.Element => {
             },
           }}
         >
-          {waitsOnYouNow(fresh.length - freshReplies, freshReplies)}
+          {waitsOnYouNow(freshJobs.length, freshReplies)}
         </Notice>
       )}
       {first && (
@@ -674,14 +693,6 @@ const Today = (): JSX.Element => {
       {(!first || onward) && <TodayPicks />}
     </div>
   )
-}
-
-/** The id of the outcome a row waits on me for, or null. */
-function owedId(row: Row): string | null {
-  const { course } = row
-  return course.kind === "waiting" || course.kind === "ended"
-    ? (course.owed?.id ?? null)
-    : null
 }
 
 /** Today's picks: the morning's card, the one to go on with, and the rest. */

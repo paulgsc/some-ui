@@ -91,9 +91,8 @@ export function waitingReplies(
  */
 export function noticeBoard(
   log: ReadonlyArray<JobEvent>,
-  id: string | null
+  id: string
 ): Board | null {
-  if (id === null) return null
   for (const e of log) {
     if (e.id !== id) continue
     if (
@@ -237,10 +236,10 @@ const NO_REPLY_DAYS = 30
  *   rejection after the silence), offered only when asked, since the log
  *   keeps the ending and the newest outcome is the one that stands.
  *
- * `owed`, on `waiting` and `ended`, is the id of the outcome whose next step
- * is mine and that I haven't said I answered (`answered`): an offer that
- * ended it, or the newest reply, screen or interview since it was sent.
- * Null when nothing waits on me (`waitsOnYou`).
+ * `owed`, on `waiting` and `ended`, is every ask of it still open, oldest
+ * first (C3078): each reply, screen, interview or offer since it was sent
+ * that I haven't answered, my mail hasn't settled, and nothing since ended
+ * (`openAsks`).
  */
 export type Course =
   | { kind: "applying" }
@@ -250,7 +249,7 @@ export type Course =
       since: string
       reached: Outcome | null
       next: ReadonlyArray<Outcome>
-      owed: Owed | null
+      owed: ReadonlyArray<Owed>
     }
   | {
       kind: "ended"
@@ -259,7 +258,7 @@ export type Course =
       on: string
       reached: Outcome | null
       next: ReadonlyArray<Outcome>
-      owed: Owed | null
+      owed: ReadonlyArray<Owed>
     }
 
 /**
@@ -269,26 +268,47 @@ export type Course =
  */
 type Yours = Exclude<(typeof STAGES)[number], "viewed">
 
-/** An outcome whose next step is mine, by its event's id. */
-export type Owed = { id: string; event: Yours }
+/** An outcome whose next step is mine, by its event's id, and the day it came. */
+export type Owed = { id: string; event: Yours; on: string }
 
 /** Every stage past `viewed`, so a stage added to `STAGES` waits on you too. */
 const YOURS: ReadonlyArray<Yours> = STAGES.filter(
   (o): o is Yours => o !== "viewed"
 )
 
-/**
- * What an application's standing waits on its owner for, or `null` when
- * nothing does: an outcome I said I answered waits on me no more.
- */
-export function waitsOnYou(course: Course): Yours | null {
-  if (course.kind === "applying" || course.kind === "unsent") return null
-  return course.owed?.event ?? null
+/** Every ask of an application that waits on me, oldest first; none when nothing does. */
+export function owedOf(course: Course): ReadonlyArray<Owed> {
+  return course.kind === "applying" || course.kind === "unsent"
+    ? []
+    : course.owed
 }
 
 /** Whether the next step after outcome `o` is the owner's. */
 export function isYours(o: Outcome): o is Yours {
   return YOURS.some((y) => y === o)
+}
+
+/**
+ * Of an application's outcomes, oldest first, those whose next step is mine
+ * and that no rejection since ended, whether or not I answered. No ask ends
+ * another, nor does an offer or a silence said on the phone (C3078).
+ */
+function openAsks(outcomes: Application["outcomes"]): ReadonlyArray<Owed> {
+  return outcomes.flatMap(({ id, event, on }, i) =>
+    isYours(event) && !outcomes.slice(i).some((o) => o.event === "rejected")
+      ? [{ id, event, on }]
+      : []
+  )
+}
+
+/** The ids of every ask of any application in `log` that no rejection since ended (`openAsks`). */
+export function openAskIds(log: ReadonlyArray<JobEvent>): ReadonlySet<string> {
+  const standing = standingOutcomes(log)
+  return new Set(
+    [...new Set(standing.map((o) => o.fingerprint))].flatMap((fingerprint) =>
+      openAsks(outcomesFor(standing, fingerprint)).map((o) => o.id)
+    )
+  )
 }
 
 function isEnding(o: Outcome): o is Ending {
@@ -333,13 +353,7 @@ export function courseOf(
   const ahead = STAGES.slice(furthest + 1)
   const newest = outcomes.at(-1)
   const answered = stepsTaken(state.log)
-  // What waits on me: the ending when it is an offer, or else the newest
-  // outcome whose next step is mine, so a reply after a screen I answered
-  // waits on me again.
-  const owedBy = (o: { id: string; event: Outcome } | undefined): Owed | null =>
-    o !== undefined && isYours(o.event) && !answered.has(o.id)
-      ? { id: o.id, event: o.event }
-      : null
+  const owed = openAsks(outcomes).filter((o) => !answered.has(o.id))
   if (newest && isEnding(newest.event)) {
     const by = newest.event
     return {
@@ -352,7 +366,7 @@ export function courseOf(
         ...ahead.filter((o) => o !== by),
         ...(by === "rejected" ? [] : (["rejected"] as const)),
       ],
-      owed: owedBy(newest),
+      owed,
     }
   }
   const unanswered = furthest <= STAGES.indexOf("viewed")
@@ -365,6 +379,6 @@ export function courseOf(
     since,
     reached,
     next: [...ahead, "rejected", ...silent],
-    owed: owedBy(outcomes.filter((o) => isYours(o.event)).at(-1)),
+    owed,
   }
 }
