@@ -92,9 +92,9 @@ const pairedAs = (): string | null => {
 
 /** `parts` read of home, under one pairing: paired anew, the rest isn't asked for. */
 async function readAll(parts: BesideParts): Promise<BesideEnd> {
-  // Not read yet, the first request waits for it as the link does (PO1).
-  let under: string | null = null
-  const stands = (): boolean => under === null || under === pairedAs()
+  const under = pairedAs()
+  if (under === null) return { kind: "unpaired" }
+  const stands = (): boolean => under === pairedAs()
   const send: HomeCall = (method, path) =>
     inLine(async () => {
       if (method !== "GET") throw new Error(`only reads go beside: ${method}`)
@@ -117,7 +117,6 @@ async function readAll(parts: BesideParts): Promise<BesideEnd> {
       if (!stands()) throw new NotReadError({ kind: "unpaired" })
       // Home asked to be left alone: the rest waits until it can be asked.
       if (asked.answer.status === 429) throw new NotReadError({ kind: "busy" })
-      under ??= pairedAs()
       return asked.answer
     })
   try {
@@ -141,7 +140,7 @@ export function createBeside(parts: () => BesideParts): Beside {
 
   const ask = (): Promise<BesideEnd> => {
     const of = pairedAs()
-    if (out !== null && (out.of === of || out.of === null)) return out.end
+    if (out !== null && out.of === of) return out.end
     isOwed = false
     const end = readAll(parts()).then(
       (ended) => {

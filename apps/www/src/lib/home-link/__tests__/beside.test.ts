@@ -71,6 +71,8 @@ type Home = {
   readonly together: () => number
   /** How it answers a screen's request. */
   says: Says
+  /** How long it takes over one. */
+  takesMs: number
   /** Whether the phone can read its record of the pairing, and how often it tried. */
   readonly record: { isLost: boolean; reads: number }
   /** The pairing the phone holds, read as it is asked. */
@@ -105,6 +107,7 @@ async function pairedHome(): Promise<Home> {
     refused: () => refused,
     together: () => together,
     says: "yes",
+    takesMs: 1_000,
     record: { isLost: false, reads: 0 },
     repair: async () => {
       await theLink().unpair()
@@ -167,7 +170,7 @@ async function pairedHome(): Promise<Home> {
       }
       const answer = reply(item)
       return new Promise((resolve, reject) => {
-        clock.after(1_000, () => {
+        clock.after(isScreen ? home.takesMs : 1_000, () => {
           if (isScreen) out -= 1
           if (answer === null) reject(noAnswer())
           else resolve(answer)
@@ -382,4 +385,44 @@ describe("HERD9: what a screen brings waits on no lane's backlog", () => {
     await pass(5_000)
     expect(asked(home, "jobs") + asked(home, "weeks")).toBe(4)
   })
+
+  it("asks nothing once the app is left, though its turn comes then", async () => {
+    const home = await pairedHome()
+    backlog("clock", 200)
+    await pass(60_000)
+    stops.push(screen("jobs", 2).watch())
+    await settle()
+    show(false)
+    await pass(30_000)
+    expect(asked(home, "jobs")).toBe(0)
+    show(true)
+    await pass(15_000)
+    expect(asked(home, "jobs")).toBe(2)
+  })
+
+  it.each([false, true])(
+    "keeps nothing of a home unpaired from before it answered, paired anew then: %s",
+    async (isAnew) => {
+      const home = await pairedHome()
+      home.takesMs = 8_000
+      const kept: Array<string> = []
+      const read = createBeside(() => [
+        async (send: HomeCall): Promise<HomeExchanged> => {
+          await send("GET", "/screen/first")
+          kept.push("first")
+          return { kind: "synced" }
+        },
+      ])
+      const end = read.ask()
+      await pass(100)
+      const gone = theLink().unpair()
+      if (isAnew)
+        void gone.then(() =>
+          theLink().pair({ base: BASE, host: "home.example" }, "code")
+        )
+      await pass(30_000)
+      expect(await end).toEqual({ kind: "unpaired" })
+      expect(kept).toEqual([])
+    }
+  )
 })
