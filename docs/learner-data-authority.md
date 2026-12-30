@@ -894,9 +894,11 @@ it with its own ask, not a lane's run.
   not retried by the link: the next moment is the next try (`native-http` asks
   another network once when a request never reached home, NA2; and the link
   sends a write of Ideas home called late, having written nothing, again under
-  a new number, twice at most, WRO1). A Jobs screen's pull reads the
-  morning's picks as the person's own read, never waiting on a lane's run
-  (`askJobsPicks`, JP1). Korean's looks at home's lists are read by topik's own
+  a new number, twice at most, WRO1). What the Jobs screens show
+  of home's is read beside the lanes, never by a lane's run
+  (`lib/home-link/jobs-reads`, JP1, HERD9): as the app or the network comes
+  back, a Jobs screen opens, the phone is paired or home can be asked again,
+  unless read moments ago, and by a pull on a Jobs screen. Korean's looks at home's lists are read by topik's own
   query, on the lesson mounting and the app coming back to the front, never on
   an interval, a reconnect or a retry.
 - _Falsified by:_ a hunk to `lib/home-link/kept-watch.ts` that reaches

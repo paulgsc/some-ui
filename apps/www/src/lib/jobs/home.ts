@@ -1,7 +1,7 @@
 /**
  * One exchange with home for the Jobs record on a paired phone: every event home
  * does not hold yet sent, then what home holds that the phone lacks read
- * back, then the digests home holds that the phone does not. Over a `send`
+ * back. Over a `send`
  * port the app's home link hands in (`lib/home-link/jobs`), so this module
  * makes no request of its own. The routes are paulgsc/server's
  * `routes/jobs.rs`.
@@ -85,18 +85,22 @@
  *    again next time, and to a `DELETE` that names one, the `DELETE` sent
  *    again as every kind; to one that names none, a token home won't take,
  *    dropped so it is not sent again; a home from before the notice (a
- *    `404`) is asked again next time;
- * 3. home's records of the morning runs (`GET /jobs/runs`), its newest
+ *    `404`) is asked again next time.
+ *
+ * What the screens bring is read beside that (`JOBS_BRINGS`, HERD9), none of
+ * it sent:
+ *
+ * a. home's records of the morning runs (`GET /jobs/runs`), its newest
  *    few: what each run did, and what it couldn't, a stopped run included.
  *    A record the phone can't read is skipped, and a home that doesn't keep
  *    them (a `404`) tells none;
- * 4. home's digests (`GET /jobs/digests`), the days after the newest one the
+ * b. home's digests (`GET /jobs/digests`), the days after the newest one the
  *    phone holds (the newest few, on a phone holding none): the morning
  *    run's picks, which home takes from the mailbox. At most
  *    `DIGESTS_PER_RUN` are taken in (`fetched` decides which are kept), with
- *    step 3's records, so a look at home says both or neither. A digest the
+ *    the runs' records, so a look at home says both or neither. A digest the
  *    phone can't read is skipped and the rest are taken;
- * 5. the next-step briefs home keeps for replies that wait on me
+ * c. the next-step briefs home keeps for replies that wait on me
  *    (`GET /jobs/briefs?after=<name>`, JOBMAIL-STEP), in the order they
  *    arrived, a page of 20 at a time from the last name the phone holds,
  *    and from the first on a `422` (home holds no file by that name). A home
@@ -422,7 +426,7 @@ async function fileNotice(
   return null
 }
 
-/** Step 3: the records, or none from a home that doesn't keep them. */
+/** The runs' records, or none from a home that doesn't keep them. */
 async function readRuns(
   send: HomeCall
 ): Promise<{ runs: ReadonlyArray<JobsRun> | undefined } | HomeExchanged> {
@@ -452,8 +456,8 @@ async function readRuns(
   return { runs }
 }
 
-/** Steps 3 and 4. Null when the exchange goes on to its end. */
-export async function readDigests(
+/** The runs, then the digests. Null when the read goes on to its end. */
+async function readDigests(
   keeping: JobsRecordPort,
   send: HomeCall
 ): Promise<HomeExchanged | null> {
@@ -489,7 +493,7 @@ export async function readDigests(
 }
 
 /**
- * Step 5. Null when the exchange goes on to its end. What it read is kept
+ * The briefs. Null when the read goes on to its end. What it read is kept
  * however it ends, a throw included, so a later page that fails loses
  * nothing before it.
  *
@@ -625,12 +629,22 @@ async function exchange(
       () => fileOutgoing(keeping, send)
     ),
     step(() => fileNotice(keeping, send)),
-    step(() => readDigests(keeping, send)),
-    step(() => readBriefs(keeping, send)),
   ])
 }
 
-/** Steps 1 to 5 through `send`. Throws what `send` throws. */
+/**
+ * What the Jobs screens show of home's, read beside the lane's run
+ * (`lib/home-link/jobs-reads`, HERD9): the runs and the digests, then the
+ * briefs. Sends nothing of the phone's.
+ */
+export const JOBS_BRINGS = [
+  (keeping: JobsRecordPort, send: HomeCall): Promise<HomeExchanged> =>
+    readDigests(keeping, send).then((ended) => ended ?? { kind: "synced" }),
+  (keeping: JobsRecordPort, send: HomeCall): Promise<HomeExchanged> =>
+    readBriefs(keeping, send).then((ended) => ended ?? { kind: "synced" }),
+] as const
+
+/** Steps 1 to 3 through `send`. Throws what `send` throws. */
 export async function exchangeJobs(
   keeping: JobsRecordPort,
   send: HomeCall

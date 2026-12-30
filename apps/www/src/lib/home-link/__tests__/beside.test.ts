@@ -1,0 +1,342 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * HERD9 (`../beside`): what a screen brings waits on no lane's backlog, and
+ * stays within home's limiter, over the real link, pace and lanes on a fake
+ * clock. Home answers a second after each request.
+ */
+import type { FakeClock } from "@/test-support/fake-clock"
+import { fakeClock } from "@/test-support/fake-clock"
+import type { HomeAnswer, HomeCall, HomeExchanged } from "@some-ui/core-utils"
+import { assertNever } from "@some-ui/core-utils"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import type { HomeRequest } from "@/lib/device-backend/native-http"
+import type * as BesideModule from "@/lib/home-link/beside"
+import type { HomeLink } from "@/lib/home-link/contract"
+import type * as LanesModule from "@/lib/home-link/lanes"
+import type { LaneId } from "@/lib/home-link/lanes"
+import type { HomeLinkState, Pairing } from "@/lib/home-link/model"
+import { FRESH_MS } from "@/lib/pull-refresh/policy"
+
+const BASE = "https://home.example/api/v1"
+const made = vi.hoisted(
+  (): { link: HomeLink | null; clock: FakeClock | null } => ({
+    link: null,
+    clock: null,
+  })
+)
+function theLink(): HomeLink {
+  if (made.link === null) throw new Error("no link made yet")
+  return made.link
+}
+vi.mock("@/lib/home-link/index", async () => {
+  const { pairingIn } = await import("@/lib/home-link/model")
+  return {
+    homeLink: theLink,
+    pairing: (state?: HomeLinkState): Pairing =>
+      pairingIn(state ?? theLink().getSnapshot()),
+    LINK_CLOCK: {
+      now: (): number => made.clock?.now() ?? 0,
+      after: (ms: number, run: () => void): (() => void) =>
+        made.clock?.after(ms, run) ?? ((): void => undefined),
+    },
+  }
+})
+
+let isFront = true
+const show = (front: boolean): void => {
+  isFront = front
+  document.dispatchEvent(new Event("visibilitychange"))
+}
+const stops: Array<() => void> = []
+beforeEach(() => {
+  isFront = true
+  vi.spyOn(document, "visibilityState", "get").mockImplementation(() =>
+    isFront ? "visible" : "hidden"
+  )
+})
+afterEach(() => {
+  for (const stop of stops.splice(0)) stop()
+  made.link = null
+  vi.restoreAllMocks()
+})
+
+type Says = "yes" | "silent" | "busy" | "fault"
+type Home = {
+  readonly sent: Array<string>
+  /** How many home turned away as past its limit. */
+  readonly refused: () => number
+  /** The most of `/screen` requests out at once. */
+  readonly together: () => number
+  /** How it answers a screen's request. */
+  says: Says
+  /** The pairing the phone holds, read as it is asked. */
+  readonly repair: () => Promise<void>
+}
+
+let lanes: Pick<typeof LanesModule, "watchLane">
+let createBeside: typeof BesideModule.createBeside
+
+/** Home behind its default limiter: 60 at once, one more each second. */
+async function pairedHome(): Promise<Home> {
+  vi.resetModules()
+  lanes = await import("@/lib/home-link/lanes")
+  ;({ createBeside } = await import("@/lib/home-link/beside"))
+  const { createHomeLink } = await import("@/lib/home-link/runtime")
+  const { onHidden } = await import("@/lib/home-link/visibility")
+  const { noAnswer } = await import("@/test-support/no-answer")
+  const clock = fakeClock()
+  made.clock = clock
+  let tokens = 60
+  let filled = clock.now()
+  let refused = 0
+  let out = 0
+  let together = 0
+  let record: string | null = JSON.stringify({
+    base: BASE,
+    token: "t",
+    id: "p",
+  })
+  const home: Home = {
+    sent: [],
+    refused: () => refused,
+    together: () => together,
+    says: "yes",
+    repair: async () => {
+      await theLink().unpair()
+      await theLink().pair({ base: BASE, host: "home.example" }, "code")
+    },
+  }
+  const reply = (item: string): HomeAnswer | null => {
+    const now = clock.now()
+    tokens = Math.min(60, tokens + (now - filled) / 1_000)
+    filled = now
+    if (tokens < 1) {
+      refused += 1
+      return { status: 429, body: "", retryAfter: "1" }
+    }
+    tokens -= 1
+    const body = JSON.stringify({ token: "t2", expiresAt: 1 })
+    if (!item.startsWith("screen")) return { status: 200, body }
+    switch (home.says) {
+      case "yes": {
+        return { status: 200, body }
+      }
+      case "fault": {
+        return { status: 500, body }
+      }
+      case "busy": {
+        return { status: 429, body, retryAfter: "5" }
+      }
+      case "silent": {
+        return null
+      }
+      default: {
+        return assertNever(home.says)
+      }
+    }
+  }
+  made.link = createHomeLink({
+    credential: {
+      read: () => Promise.resolve({ record, lost: false }),
+      write: (kept): Promise<void> => {
+        record = kept
+        return Promise.resolve()
+      },
+      clear: (): Promise<void> => {
+        record = null
+        return Promise.resolve()
+      },
+    },
+    request: ({ url }: HomeRequest): Promise<HomeAnswer> => {
+      const item = url.replace(`${BASE}/`, "")
+      home.sent.push(item)
+      const isScreen = item.startsWith("screen")
+      if (isScreen) {
+        out += 1
+        together = Math.max(together, out)
+      }
+      const answer = reply(item)
+      return new Promise((resolve, reject) => {
+        clock.after(1_000, () => {
+          if (isScreen) out -= 1
+          if (answer === null) reject(noAnswer())
+          else resolve(answer)
+        })
+      })
+    },
+    onHidden,
+    now: clock.now,
+    after: clock.after,
+  })
+  await theLink().load()
+  return home
+}
+
+const settle = (): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, 0))
+async function pass(ms: number): Promise<void> {
+  const { clock } = made
+  if (clock === null) throw new Error("no clock made yet")
+  const end = clock.now() + ms
+  await settle()
+  while (clock.now() < end) {
+    const owed = clock.nextAt()
+    clock.pass(
+      Math.min(
+        owed === null ? 500 : Math.max(owed - clock.now(), 0),
+        end - clock.now()
+      )
+    )
+    await settle()
+  }
+}
+
+/** A lane with `count` to send. */
+function backlog(id: LaneId, count: number): { readonly left: () => number } {
+  let left = count
+  stops.push(
+    lanes.watchLane({
+      id,
+      urgency: () => "awaited",
+      exchange: async (send) => {
+        while (left > 0) {
+          const answer = await send("PUT", `/${id}/${String(left)}`)
+          if (answer.status !== 200) return { kind: "failed", why: "refused" }
+          left -= 1
+        }
+        return { kind: "synced" }
+      },
+      revision: () => 0,
+      subscribe: () => (): void => undefined,
+      useCounts: () => {
+        throw new Error("not shown here")
+      },
+    })
+  )
+  return { left: () => left }
+}
+
+/** A screen's read of `count` requests. */
+const screen = (name: string, count: number): BesideModule.Beside =>
+  createBeside(() => [
+    async (send: HomeCall): Promise<HomeExchanged> => {
+      for (let n = 0; n < count; n += 1) {
+        const { status } = await send("GET", `/screen/${name}/${String(n)}`)
+        if (status !== 200) return { kind: "failed", why: `${String(status)}` }
+      }
+      return { kind: "synced" }
+    },
+  ])
+
+const RECORDS = ["practice", "clock", "aph", "rust-rounds"] as const
+const asked = (home: Home, name: string): number =>
+  home.sent.filter((each) => each.startsWith(`screen/${name}/`)).length
+
+describe("HERD9: what a screen brings waits on no lane's backlog", () => {
+  it("reads a screen's five requests while four lanes have 200 each to send", async () => {
+    const home = await pairedHome()
+    const queue = RECORDS.map((id) => backlog(id, 200))
+    // Past the first burst, so each waits its turn on the pace.
+    await pass(60_000)
+    const jobs = screen("jobs", 5)
+    const from = home.sent.length
+    stops.push(jobs.watch())
+    await pass(15_000)
+    expect(jobs.stands()).toBe(true)
+    const until = home.sent.lastIndexOf("screen/jobs/4")
+    // One of the queue's at most between two of its own.
+    expect(until - from).toBeLessThanOrEqual(10)
+    expect(queue.every((lane) => lane.left() > 0)).toBe(true)
+  })
+
+  it("every screen opened and pulled over and over beside a full queue never passes home's limit, one request at a time", async () => {
+    const home = await pairedHome()
+    const queue = RECORDS.map((id) => backlog(id, 150))
+    const screens = ["jobs", "weeks", "rounds", "cards", "aph"].map((name) =>
+      screen(name, 6)
+    )
+    for (let round = 0; round < 12; round += 1) {
+      for (const each of screens) {
+        const stop = each.watch()
+        void each.ask()
+        void each.ask()
+        stop()
+      }
+      show(false)
+      show(true)
+      await pass(5_000)
+    }
+    for (const each of screens) stops.push(each.watch())
+    await pass(120_000)
+    expect(home.refused()).toBe(0)
+    expect(home.together()).toBe(1)
+    expect(screens.every((each) => each.stands())).toBe(true)
+    // And what waits still gets home.
+    await pass(1_800_000)
+    expect(queue.map((lane) => lane.left())).toEqual([0, 0, 0, 0])
+  })
+
+  it("coming back again and again reads once every FRESH_MS (#4572)", async () => {
+    const home = await pairedHome()
+    stops.push(screen("jobs", 2).watch())
+    await pass(3_000)
+    for (let n = 0; n < 5; n += 1) {
+      show(false)
+      show(true)
+      window.dispatchEvent(new Event("online"))
+      await pass(2_000)
+    }
+    expect(asked(home, "jobs")).toBe(2)
+    await pass(FRESH_MS)
+    show(false)
+    show(true)
+    await pass(3_000)
+    expect(asked(home, "jobs")).toBe(4)
+  })
+
+  it.each(["silent", "busy"] as const)(
+    "home %s at it: it reads again by itself once home can be asked",
+    async (says) => {
+      const home = await pairedHome()
+      home.says = says
+      const jobs = screen("jobs", 2)
+      stops.push(jobs.watch())
+      await pass(2_000)
+      expect(jobs.stands()).toBe(false)
+      home.says = "yes"
+      await pass(120_000)
+      expect(jobs.stands()).toBe(true)
+    }
+  )
+
+  it("home at fault: it asks no more until its next moment", async () => {
+    const home = await pairedHome()
+    home.says = "fault"
+    const jobs = screen("jobs", 2)
+    stops.push(jobs.watch())
+    await pass(120_000)
+    expect(asked(home, "jobs")).toBe(1)
+    home.says = "yes"
+    show(false)
+    show(true)
+    await pass(5_000)
+    expect(jobs.stands()).toBe(true)
+  })
+
+  it("paired anew part way: the rest isn't asked for, and all of it is read under the new pairing", async () => {
+    const home = await pairedHome()
+    const jobs = screen("jobs", 4)
+    stops.push(jobs.watch())
+    await pass(1_500)
+    expect(asked(home, "jobs")).toBe(2)
+    const paired = home.repair()
+    await pass(10_000)
+    await paired
+    await pass(20_000)
+    expect(jobs.stands()).toBe(true)
+    expect(asked(home, "jobs")).toBeLessThanOrEqual(2 + 4)
+    expect(home.sent.filter((each) => each === "screen/jobs/3")).toHaveLength(1)
+  })
+})

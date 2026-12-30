@@ -1,0 +1,24 @@
+{
+  "id": "C3105",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/beside.ts",
+    "some-ui:apps/www/src/lib/home-link/jobs-reads.ts",
+    "some-ui:apps/www/src/lib/jobs/pull.ts"
+  ],
+  "chose": "What the Jobs screens show of home's (the morning's picks, home's record of its runs, the briefs and the interview weeks) is read beside the queue of what this phone sends, one request at a time, each as the person's own. It is read as the app comes to the front from any screen, not only as Jobs opens, and not again within 30 seconds of being read whole. A pull that can't get the briefs or the interview weeks says it couldn't check the rest of Jobs.",
+  "options": [
+    "read it as the app comes to the front and as Jobs opens",
+    "read it only as a Jobs screen opens or is pulled",
+    "leave it in the Jobs lane, after what the lane sends"
+  ],
+  "gray": "Read only as Jobs opens costs home less, but a phone opened at home on another screen would then have no picks away from home, as it has today. Read ahead of the queue, these few requests (4 when nothing is new, up to 18) go before what waits to be sent.",
+  "undo": "Take watchJobsReads out of HomeLanes to read only as Jobs opens, or put JOBS_BRINGS back at the end of exchangeJobs.",
+  "refs": [
+    "#3100",
+    "#4580",
+    "#4570",
+    "#4572"
+  ]
+}
