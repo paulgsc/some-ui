@@ -160,8 +160,11 @@ function home(takes: boolean): Home {
   }
 }
 
-/** A note around a session is `session-notes.test.ts`'s, and its count `practice.test.ts`'s. */
-type Kind = Exclude<RefusedKind, "sessionNotes">
+/** A note around a session is `session-notes.test.ts`'s, and its count `practice.test.ts`'s; a week's send, `week-late.test.tsx`'s. */
+type Kind = Exclude<
+  RefusedKind,
+  "sessionNotes" | "rustWeeks" | "interviewWeeks"
+>
 
 type Launch = {
   readonly practice: Lane

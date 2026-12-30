@@ -110,6 +110,12 @@ export type WeekSends<S extends Send, D extends Draft<S>> = {
   readonly hear: (sent: S) => void
   /** Keeps `sent`, which stands on home, after `mine`, the last this phone kept. */
   readonly add: (sent: S, mine: S) => void
+  /** What of a send home's record tells: its opening's takes, only the one the week plays. */
+  readonly told: (sent: S) => S
+  /** Home's record of `sent`'s week, closed, lacks some of it (WL1, `./week-late`). */
+  readonly late: (sent: S) => void
+  /** Home's record of `sent`'s week couldn't be read. */
+  readonly unread: (sent: S) => void
   /** Home takes a send that names the draft it was joined over (`OVER_EPOCH`). */
   readonly takesOver: boolean
 }
@@ -149,6 +155,63 @@ const same = (a: unknown, b: unknown): boolean =>
   canonicalJson(a) === canonicalJson(b)
 
 const later = (a: Send, b: Send): boolean => Date.parse(a.at) > Date.parse(b.at)
+
+/**
+ * What stood on home at the deadline, `draft`, has all `latest` says, or never
+ * will. Home's send names no take recorded after it, so one that is newer is
+ * missing there whether or not the record would tell of it.
+ */
+function settleClosed<S extends Send, D extends Draft<S>>(
+  latest: S,
+  draft: D,
+  as: WeekSends<S, D>
+): void {
+  const { sent } = draft
+  const mine = as.told(latest)
+  const hasAll =
+    sent !== null &&
+    as
+      .moments(latest)
+      .every((moment) => Date.parse(moment) <= Date.parse(sent.at)) &&
+    // By what they say: two phones can send at one moment.
+    same(
+      as.join(draft, sent, mine, false),
+      as.join(draft, sent, { ...sent, at: mine.at }, false)
+    )
+  if (hasAll) as.hear(latest)
+  else as.late(latest)
+}
+
+/** How many weeks one run settles, at most: each is a read of home. */
+const SETTLES_PER_RUN = 4
+
+/**
+ * Asks home's record of the week of each of `settling` (`./week-late`'s
+ * `toSettle`) whether it has all that send says, once everything a run sends
+ * has gone: nothing on its way home waits for a week that is over. What can't
+ * be read of one is no failure of the run.
+ */
+export async function settleWeeks<S extends Send, D extends Draft<S>>(
+  settling: ReadonlyArray<S>,
+  as: WeekSends<S, D>,
+  send: HomeCall,
+  report: LogReport
+): Promise<void> {
+  for (const latest of settling.slice(0, SETTLES_PER_RUN)) {
+    if (report.forgotten || report.unreachable) return
+    const read = await answerOrEnd(
+      send,
+      report,
+      "GET",
+      `${as.path(latest.week)}/record`
+    )
+    if (read === null) return
+    const draft = read.status === 200 ? as.draft(latest.week, read.body) : null
+    if (draft === null) as.unread(latest)
+    // Open by home's clock: this phone's is ahead.
+    else if (draft.closed) settleClosed(latest, draft, as)
+  }
+}
 
 /**
  * Takes each of `going`, this phone's latest send of each open week, home
@@ -318,8 +381,11 @@ export async function sendWeeks<S extends Send, D extends Draft<S>>(
       report.differs += 1
       continue
     }
-    // The phone's clock, or a week whose file it lost, had it open.
-    if (draft.closed) continue
+    if (draft.closed) {
+      // Also one the phone's clock, or a week whose file it lost, had open.
+      if (!as.held(latest)) settleClosed(latest, draft, as)
+      continue
+    }
     // Whether home had the send as it was made: never asked of `fitted`.
     const held = as.held(latest)
     if (draft.sent?.at === latest.at && held) {

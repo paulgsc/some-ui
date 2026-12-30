@@ -133,6 +133,8 @@ export type RustWeekPorts = {
    * each time a closed week, or one with an opening, opens; never rejects.
    */
   readonly homeRecord?: (week: string) => Promise<HomeWeekRecord>
+  /** The closed week's page has said, from that record, that `sent` didn't reach home. */
+  readonly onLate?: (sent: WeekSent) => void
   /** Milliseconds since the epoch. */
   readonly now: () => number
   readonly newId: () => string
