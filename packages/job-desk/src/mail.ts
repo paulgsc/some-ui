@@ -6,6 +6,7 @@ import {
   applicationFindings,
   JobApplicationSchema,
 } from "./application"
+import { askIdFindings } from "./ask-id"
 import { bookingFileName, bookingFindings, JobBookingSchema } from "./booking"
 import { JobOutcomeSchema, outcomeFileName, outcomeFindings } from "./outcome"
 import { parseWith, type Parsed } from "./shared"
@@ -89,13 +90,13 @@ export function mailFindings(
 ): ReadonlyArray<string> {
   switch (event.schema) {
     case "some-ui.job-outcome/1": {
-      return outcomeFindings(event, name)
+      return [...askIdFindings(event.id), ...outcomeFindings(event, name)]
     }
     case "some-ui.job-application/1": {
-      return applicationFindings(event, name)
+      return [...askIdFindings(event.id), ...applicationFindings(event, name)]
     }
     case "some-ui.job-waiting/1": {
-      return waitingFindings(event, name)
+      return [...askIdFindings(event.id), ...waitingFindings(event, name)]
     }
     case "some-ui.job-step/1": {
       return stepFindings(event, name)
