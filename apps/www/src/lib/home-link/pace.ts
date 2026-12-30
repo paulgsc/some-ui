@@ -111,6 +111,14 @@ function trusted(kept: PaceKept | null, now: number): PaceKept | null {
 const paceOf = (ms: number): number =>
   Math.min(SLOWEST_MS, Math.max(MS_PER_REQUEST, ms))
 
+/** The wait between requests by what a page kept at `now`: what home taught while it lasts, else 2 s. */
+export function paceBy(kept: PaceKept | null, now: number): number {
+  const learned = trusted(kept, now)?.learned
+  return learned === undefined || now - learned.at >= LEARNED_MS
+    ? MS_PER_REQUEST
+    : learned.ms
+}
+
 export function createPace(
   clock: Pick<HomeLinkPorts, "now" | "since" | "after">,
   memory: PaceMemory | null = null

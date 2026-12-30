@@ -62,7 +62,7 @@ export type WaitingKind = CountedKind | "hunches"
  * (a note set aside, a take moved between stations) is no kind, nor counted. What one asks its
  * routine for goes by two: Practice's scenes, and Rust Rounds' asks.
  */
-type LaneKinds = {
+export type LaneKinds = {
   practice:
     | "practiceSessions"
     | "shelf"
@@ -348,6 +348,8 @@ export type LaneReading = {
   readonly pairing: Pairing
   readonly view: LaneView
   readonly sendNow: boolean
+  /** Whether anything of it waits here (its sheet says since when). */
+  readonly waits: boolean
 }
 
 /** How lane `id` reads from its `counts`, its `run`, the link's `state` and whether home `serves` this version. */
@@ -375,6 +377,7 @@ export function laneReading(
       blocked: state.blocked?.reason ?? null,
     }),
     sendNow: offersSendNow(run, counts, isPaired),
+    waits: counts.waiting > 0,
   }
 }
 

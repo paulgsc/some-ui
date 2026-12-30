@@ -326,6 +326,44 @@ describe("Practice's sharing mark", () => {
     expect(new Set(forms).size).toBe(forms.length)
   })
 
+  it("says since when the oldest waits as its sheet opens, and a time to go only while it can go (HERD10)", async () => {
+    jobsRecord(2)
+    await mount("jobs", false)
+    fireEvent.click(mark(/Where the Jobs record is kept/))
+    const line = await screen.findByText(/^The oldest is from Oct 18/)
+    expect(line.textContent).toMatch(/All of it takes about a minute/)
+    cleanup()
+    // Home can't be reached: how long it takes isn't known.
+    await mount("jobs")
+    await waitFor(() =>
+      expect(howOf(mark(/Where the Jobs record is kept/))).toBe("no-answer")
+    )
+    fireEvent.click(mark(/Where the Jobs record is kept/))
+    const away = await screen.findByText(/^The oldest is from Oct 18/)
+    expect(away.textContent).not.toMatch(/takes about/)
+    cleanup()
+    // Unpaired, none waits to go.
+    home.credential = null
+    vi.resetModules()
+    await mount("jobs")
+    fireEvent.click(mark(/Where the Jobs record is kept/))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(screen.queryByText(/The oldest is from/)).toBeNull()
+  })
+
+  it("says no time while a send is under way, which knows what it took only as it ends (HERD10)", async () => {
+    home.answer = (call): Promise<{ status: number; body: string }> =>
+      new URL(call.url).pathname.includes("/sessions")
+        ? new Promise(() => undefined)
+        : Promise.resolve({ status: 503, body: "" })
+    await mount()
+    await waitFor(() => expect(howOf(mark())).toBe("sending"))
+    fireEvent.click(mark())
+    const { WAIT } = await import("@/lib/home-link/words")
+    expect(screen.getByText(WAIT.sending)).toBeTruthy()
+    expect(screen.queryByText(/takes about/)).toBeNull()
+  })
+
   it("sends nothing of its own: the shell's drain sends, and the mark says how it went", async () => {
     await mount("practice", false)
     await act(() => Promise.resolve())
