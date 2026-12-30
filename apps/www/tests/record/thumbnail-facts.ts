@@ -17,7 +17,7 @@
  *   (`<season>-<TEAM>-<NN>`);
  * - `something-cool`: `film.json`, its title and who speaks (`FilmSchema`).
  *
- * A folder is read under the name home's worker gives it once the episode is
+ * A feed's folder is read under the name home's worker gives it once the episode is
  * in place (paulgsc/server `infra/render/render-calls.sh`), which is its key,
  * not the name the recorder wrote it under.
  */
