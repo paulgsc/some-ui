@@ -41,6 +41,17 @@ yes (#3789), and off again by a PR that changes this one line. While home
 holds no outcome, one put here would wait unseen, and a rejection trashed
 on its strength would be lost to me.
 
+**Every message: off.**
+
+The line above chooses how the pass reads my mail. Unless it reads exactly
+`**Every message: on.**`, do the steps below and never open `MAIL-EVERY.md`.
+When it does, follow `MAIL-EVERY.md`, which says which of the steps below
+still hold: every message in my inbox is accounted for, and everything one
+asks of me is kept on its own (#4548). It is turned on by a PR that changes
+this line and writes the start day there, once the Jobs mailbox and home
+take what it writes and I run a phone build that reads it; until then a file
+could be refused, or a request kept where I can't see it.
+
 Why it exists (the owner, 2026-12-08, close paraphrase): reading job
 rejections in email hurts, and because of them I stopped applying. So the
 pass reads my email for me. It trashes promotions; for a job I applied to, it
