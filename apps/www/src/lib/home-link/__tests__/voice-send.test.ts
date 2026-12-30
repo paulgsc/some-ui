@@ -21,6 +21,7 @@ import { ON_PHONE, placeOfTake, ShelfFullError } from "@some-ui/voice-capture"
 import { renderHook } from "@testing-library/react"
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest"
 
+import { SyncStoppedError } from "@/lib/device-backend/home-sync"
 import { episodeFeedback } from "@/lib/episode-feedback"
 import { deletedHere, forgetDeleted } from "@/lib/home-link/deleted-here"
 import { heardOfSound, lackedNow, pairedAs } from "@/lib/home-link/home-sound"
@@ -1340,6 +1341,22 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
           ? Promise.resolve({ status: 404, body: "{}" })
           : send(method, path, init)
       expect(await sendVoice(old, AT_PAIRING)).toEqual({ kind: "synced" })
+      expect(fakes.onDrive).toEqual([])
+      fakes.letGo = null
+    })
+
+    it("CBU1: a run that steps aside as it asks reports no failure, and lets none go", async () => {
+      setUp(5, {})
+      fakes.letGo = "drive"
+      fakes.waitingIds = ["t1"]
+      fakes.onDrive = []
+      vi.mocked(reportFailure).mockClear()
+      const steppingAside: HomeCall = (method, path, init) =>
+        path.startsWith("/voice-notes/on-drive")
+          ? Promise.reject(new SyncStoppedError())
+          : send(method, path, init)
+      await sendVoice(steppingAside, AT_PAIRING)
+      expect(vi.mocked(reportFailure)).not.toHaveBeenCalled()
       expect(fakes.onDrive).toEqual([])
       fakes.letGo = null
     })
