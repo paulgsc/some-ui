@@ -245,17 +245,30 @@ describe("exchangeJobs", () => {
       settled: "lapsed",
       source: "mail",
     }
+    // One it knows, with a key a newer home adds (#4607).
+    const goingOn = {
+      id: "mail-2",
+      at: "2026-12-13T10:00:00Z",
+      type: "going-on",
+      fingerprint: "a|b|c",
+      on: "2026-12-13",
+      source: "mail",
+      later: true,
+    }
     const newer = {
       id: "x-1",
       at: "2026-12-13T10:00:00Z",
       type: "newer",
       source: "mail",
     }
-    expect(await lookAtHome(k, home(holding([newer, settled])).send)).toEqual({
+    expect(
+      await lookAtHome(k, home(holding([newer, settled, goingOn])).send)
+    ).toEqual({
       kind: "synced",
     })
     const ids = k.state().log.map((e) => e.id)
     expect(ids).toContain("step-mail-1")
+    expect(ids).toContain("mail-2")
     expect(ids).not.toContain("x-1")
   })
 

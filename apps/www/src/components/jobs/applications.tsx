@@ -61,6 +61,7 @@ import {
   pivotLabels,
   pivotSays,
   recordedOutcomes,
+  saidGoingOn,
   showAs,
   sortHeading,
   sortLabels,
@@ -393,7 +394,7 @@ const ApplicationCard = ({
   )
   const recorded = outcomesIn(a.outcomes, outlook)
   // By what the card names: the line going would tell of one it doesn't (JT8).
-  const says = courseSays(course, recorded.length > 0)
+  const says = courseSays(course, recorded.length > 0 || a.goingOn !== null)
   const going = goingBriefs(
     state,
     a.outcomes.map((o) => o.id)
@@ -443,6 +444,10 @@ const ApplicationCard = ({
       <span className="text-muted-foreground text-xs">
         {applicationLine(a)}
       </span>
+      {/* Over all that changes, so it never moves for what isn't shown. */}
+      {a.goingOn !== null && (
+        <p className="text-sm">{saidGoingOn(a.goingOn)}</p>
+      )}
       {recorded.length > 0 && (
         <div
           role="group"

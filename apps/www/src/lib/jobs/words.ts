@@ -320,6 +320,10 @@ export const outcomeLabels: Readonly<Record<Outcome, string>> = {
 export const outcomeOn = (event: Outcome, on: string): string =>
   `${outcomeLabels[event]} ${formatDay(on)}`
 
+/** What a card says of news that its application goes on (#4607). */
+export const saidGoingOn = (on: string): string =>
+  `They said they’re going ahead, ${formatDay(on)}`
+
 /** The outcomes a card lists, each tappable to take back. */
 export const recordedOutcomes = "What I recorded"
 

@@ -30,6 +30,7 @@ function row(day: string, company: string, course: Course): Row {
     pick: { ...PICK, id, posting: { ...PICK.posting, company } },
     progress: { kind: "done", result: "submitted" },
     outcomes: [],
+    goingOn: null,
   }
   return rowOf(application, course)
 }
