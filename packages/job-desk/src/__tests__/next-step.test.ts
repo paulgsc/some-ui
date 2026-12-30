@@ -25,7 +25,11 @@ describe("an answer to a next step", () => {
       { ...BASE, answer: "go", note: "Short notice" },
     ],
     ["a done", { ...BASE, answer: "done" }],
-    ["a no-go and why", { ...BASE, answer: "no-go", reason: "interview" }],
+    ["a no-go", { ...BASE, answer: "no-go" }],
+    [
+      "a no-go and why, from before C3087",
+      { ...BASE, answer: "no-go", reason: "interview", note: "Timed" },
+    ],
   ])("takes %s", (_, value) => {
     expect(NextStepAnswerSchema.safeParse(value).success).toBe(true)
   })
@@ -46,7 +50,6 @@ describe("an answer to a next step", () => {
       { ...BASE, answer: "scheduled", readiness: "ready" },
     ],
     ["a readiness on a no-go", { ...GO, answer: "no-go", reason: "pay" }],
-    ["a no-go with no reason", { ...BASE, answer: "no-go" }],
     ["a reason beyond the set", { ...BASE, answer: "no-go", reason: "mood" }],
     ["a note past 500 characters", { ...GO, note: "a".repeat(501) }],
     ["an empty note, which is left out instead", { ...GO, note: "" }],
