@@ -427,7 +427,7 @@
           "kind": "OA6",
           "property": "outcome",
           "claim": "The owner's job mail is checked, and home says when it hasn't been for two days.",
-          "requirement": "Once home has expected the mail check for two days, it tells the owner when none has finished for two days, or a message has gone unread for two whole days, while home's server runs, and again on Mondays while it lasts. A check that was partial, stopped, switched off or never ended doesn't count as finished; nor does a record home couldn't read.",
+          "requirement": "Once home has expected the mail check for two days, it tells the owner when, for two days, none has finished, a message has gone unread, or every check has left something it could not trash, while home's server runs, and again on Mondays while it lasts. A check that was partial, stopped, switched off or never ended doesn't count as finished; nor does a record home couldn't read.",
           "verdict": "unproven",
           "conclusion": "Nothing on home knows of a mail check yet: today's leaves only a summary in its own session, so if it stopped, nobody would be told.",
           "evidence": [
