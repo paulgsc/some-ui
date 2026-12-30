@@ -57,7 +57,7 @@ function check(raw, name, message) {
 }
 
 const [file, message, ...rest] = process.argv.slice(2)
-if (!file || rest.length > 0)
+if (!file || rest.length > 0 || file === message)
   throw new Error(
     "usage: pnpm --filter @some-ui/job-desk check <file.json> [<message.txt>]"
   )

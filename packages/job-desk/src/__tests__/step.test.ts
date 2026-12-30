@@ -875,10 +875,53 @@ describe("the exact request's steps (#4555, gates 2 to 4)", () => {
         company: null,
         kind: "interview",
         sent: "2026-12-01T18:00:00Z",
-        due: null,
-        done: false,
+        // With no day of its own, one shown done is settled as of today.
+        due: "2027-02-01",
+        done: true,
       },
     ])
+    // Booked with no day too; once I say it's done, a while longer.
+    const said = (value: "scheduled" | "done", today: string): unknown =>
+      listed([outcome("mail-1")], [asked("mail-1")], {
+        today,
+        nextSteps: [answer("mail-1", { answer: value })],
+      })
+    expect(said("scheduled", "2027-02-01")).toEqual([
+      ["mail-1", "2027-02-01", true],
+    ])
+    expect(said("done", "2026-12-16")).toEqual([
+      ["mail-1", "2026-12-16", false],
+    ])
+    expect(said("done", "2026-12-17")).toEqual([])
+  })
+
+  it("goes by the day it is booked for, though it was due later, and by its last word", () => {
+    const due20 = [asked("mail-1", { replyBy: "2026-12-20" })]
+    const early = [outcome("mail-1"), booking("mail-1", 2, "2026-12-08")]
+    expect(listed(early, due20, { today: "2026-12-09" })).toEqual([
+      ["mail-1", "2026-12-08", true],
+    ])
+    // `booked`, as today's check reads it, goes by the later of the two.
+    expect(work(early, due20, { today: "2026-12-30" }).booked).toHaveLength(1)
+    // Due the 5th, booked for the 22nd, called off on the 4th of January.
+    const off = parseMailEvent(
+      JSON.stringify({
+        schema: "some-ui.job-booking/1",
+        id: "booking-mail-1-18f0000000000109",
+        outcomeId: "mail-1",
+        sent: "2027-01-04T18:00:00Z",
+        says: "cancelled",
+      })
+    )
+    if (!off.ok) throw new Error(off.problem)
+    const late = [
+      outcome("mail-1"),
+      booking("mail-1", 2, "2026-12-22"),
+      off.value,
+    ]
+    const due5 = [asked("mail-1", { replyBy: "2026-12-05" })]
+    expect(listed(late, due5, { today: "2027-01-18" })).toHaveLength(1)
+    expect(listed(late, due5, { today: "2027-01-19" })).toEqual([])
   })
 
   it("listens past a first booking: for a move, a new one, a call off, and that it was done", () => {
@@ -954,6 +997,42 @@ describe("the exact request's steps (#4555, gates 2 to 4)", () => {
         work(mail, moved, { withdrawals: [{ id: "w-1", outcome: "mail-2" }] })
       )
     ).toEqual([["mail-1"], ["mail-1"], ["mail-1"]])
+    // A chain goes by its last: what the middle one replaced stays replaced
+    // though I took the middle back, and though a rejection ended the last.
+    const chain = [
+      asked("mail-1", { set: "2026-12-08" }),
+      asked("mail-2", { set: "2026-12-12", replaces: "mail-1" }),
+      asked("mail-3", { set: "2026-12-18", replaces: "mail-2" }),
+    ]
+    const three = [
+      outcome("mail-1", "2026-11-30"),
+      outcome("mail-2", "2026-12-03"),
+      outcome("mail-3", "2026-12-04"),
+    ]
+    const withdrawals = [{ id: "w-1", outcome: "mail-2" }]
+    expect(ids(work(three, chain, { withdrawals }))).toEqual([
+      [],
+      ["mail-3"],
+      ["mail-3"],
+    ])
+    const waiting: MailEvent = {
+      schema: "some-ui.job-waiting/1",
+      id: "mail-1",
+      company: "Acme",
+      outcome: "interview",
+      on: "2026-12-01",
+      sent: "2026-12-01T18:00:00Z",
+      note: "An interview asked for by email",
+    }
+    const ended = [
+      waiting,
+      outcome("mail-2", "2026-12-03"),
+      outcome("mail-9", "2026-12-05", "rejected"),
+    ]
+    expect(ids(work(ended, moved))).toEqual([[], [], []])
+    // Nor of one of its own email, sent as it was.
+    const oneEmail = [outcome("mail-1"), outcome("mail-2")]
+    expect(ids(work(oneEmail, moved))).toEqual(both)
     // An ask can't take the place of one sent after it.
     const backwards = [
       asked("mail-1", { set: "2026-12-08", replaces: "mail-2" }),

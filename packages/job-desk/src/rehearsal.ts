@@ -60,7 +60,7 @@ export function rehearsalsOwed(
   const decks = standingBriefs(input.briefs)
   const steps = waitingOf(input)
   const ended = endedIn(input, withdrawn)
-  const replaced = replacedIn(decks, sentIn(steps))
+  const replaced = replacedIn(decks, sentIn(input.mail), withdrawn)
   const all = steps
     .filter(
       (w) =>

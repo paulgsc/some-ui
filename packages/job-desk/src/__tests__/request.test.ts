@@ -228,6 +228,8 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
     expect(dated(offered, byTue)).toEqual([tue, null, tue])
     expect(dated(null, byTue)).toEqual([tue, null, tue])
     expect(dated(null, byTue, "assessment")).toEqual([tue, tue, tue])
+    expect(dated(offered, null, "assessment")).toEqual([wed, null, wed])
+    expect(dated(set, null, "assessment")).toEqual([wed, wed, wed])
     expect(dated(set, { ...at, day: "2027-01-02" })).toEqual([
       "2027-01-02",
       wed,

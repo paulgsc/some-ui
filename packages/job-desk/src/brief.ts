@@ -344,7 +344,7 @@ export function stepOf(brief: JobBrief): Step {
       kind,
       by,
       // An assessment is done by its day; any other step has a day of its own.
-      on: set ?? (kind === "assessment" ? by : null),
+      on: set ?? (kind === "assessment" && replyBy !== null ? by : null),
       // One set for after the day to answer by may still happen.
       until: by !== null && set !== null && set > by ? set : by,
       minutes,
@@ -454,20 +454,32 @@ export function againstMessage(
 
 /**
  * The asks a later one takes the place of (`replaces`, an interview moved),
- * from the standing decks and when each ask still open was `sent`. An ask
- * replaces only one sent before it, and none once I took it back.
+ * from the standing decks, when each ask was `sent`, and those I took back
+ * (`withdrawn`). An ask replaces only one sent before it, and what that one
+ * replaced in its turn, whatever came of the later since; one I took back
+ * replaces nothing itself.
  */
 export function replacedIn(
   decks: ReadonlyMap<string, JobBrief>,
-  sent: ReadonlyMap<string, string>
+  sent: ReadonlyMap<string, string>,
+  withdrawn: ReadonlySet<string>
 ): ReadonlySet<string> {
   const at = (id: string): number => Date.parse(sent.get(id) ?? "")
-  return new Set(
-    [...decks].flatMap(([id, deck]) => {
-      const earlier = requestOf(deck)?.replaces ?? null
-      return earlier !== null && at(id) > at(earlier) ? [earlier] : []
-    })
-  )
+  const replaced = new Set<string>()
+  for (const id of decks.keys()) {
+    if (withdrawn.has(id)) continue
+    let later = id
+    for (;;) {
+      const deck = decks.get(later)
+      const earlier =
+        deck === undefined ? null : (requestOf(deck)?.replaces ?? null)
+      // Each is sent before the last, so this ends.
+      if (earlier === null || !(at(later) > at(earlier))) break
+      replaced.add(earlier)
+      later = earlier
+    }
+  }
+  return replaced
 }
 
 const words = (text: string): number =>

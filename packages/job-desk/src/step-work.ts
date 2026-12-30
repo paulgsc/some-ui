@@ -1,12 +1,14 @@
 import { addDays, signalMay } from "@some-ui/core-utils"
 
+import { BOOKING_SCHEMA } from "./booking"
 import type { JobBrief } from "./brief"
 import { replacedIn, standingBriefs, stepOf } from "./brief"
 import type { Owed, OwedInput } from "./brief-owed"
 import { waitingOf } from "./brief-owed"
+import type { MailEvent } from "./mail"
 import { standingAnswers } from "./next-step"
 import type { NextStepKind } from "./request"
-import { dueDay, settledIn, STEP_SCHEMA, stepState } from "./step"
+import { dueDay, laDay, settledIn, STEP_SCHEMA, stepState } from "./step"
 import { trashable } from "./trash"
 import { WAITING_OUTCOMES } from "./waiting"
 
@@ -40,7 +42,8 @@ import { WAITING_OUTCOMES } from "./waiting"
  *   call off or show done, so a lapsed one too, and for as long as an ask
  *   that names no day stays open. Each message's own booking is written, however
  *   many came before it (C3086); `done` says whether one that shows the step
- *   done settles it.
+ *   done settles it: once the day it is set for, else due, has gone, or any
+ *   day when it has neither.
  *
  * A step a later ask took the place of (`replacedIn`) is in none of the last
  * three: that ask is where it stands now.
@@ -54,7 +57,10 @@ const BOOKED_DAYS = 14
 
 export type Due = Pick<Owed, "outcomeId" | "fingerprint" | "company"> & {
   readonly kind: NextStepKind
-  /** The day it fell due. */
+  /**
+   * The day it fell due. Of an `Appointed`, the day it is set for, else due,
+   * else today, so a settlement of it always has one.
+   */
   readonly due: string
   /** The reply's sent instant: the pass searches mail after it. */
   readonly sent: string
@@ -67,9 +73,7 @@ export type Booked = Due & {
 }
 
 /** A step a message may say something of the appointment of, oldest first. */
-export type Appointed = Omit<Due, "due"> & {
-  /** The day it was due, or is set for past that; null when it has neither. */
-  readonly due: string | null
+export type Appointed = Due & {
   /** Whether a message showing it done is written as its settlement. */
   readonly done: boolean
 }
@@ -156,11 +160,18 @@ export const capped = <T>(
   later: Math.max(0, all.length - most),
 })
 
-/** When each step's reply was sent, by its id. */
+/** When each reply that may ask something was sent, by its id. */
 export const sentIn = (
-  steps: ReadonlyArray<Owed>
+  mail: ReadonlyArray<MailEvent>
 ): ReadonlyMap<string, string> =>
-  new Map(steps.map((w) => [w.outcomeId, w.sent]))
+  new Map(
+    mail.flatMap((e) =>
+      e.schema === "some-ui.job-outcome/1" ||
+      e.schema === "some-ui.job-waiting/1"
+        ? [[e.id, e.sent]]
+        : []
+    )
+  )
 
 /** The replies taken back on the phone, by their outcome id. */
 export const withdrawnIn = (
@@ -183,21 +194,23 @@ export function stepWork(input: StepWorkInput): {
   const steps = waitingOf(input)
   const ended = endedIn(input, withdrawn)
   const askedLater = askedSince(input, steps, withdrawn)
-  const replaced = replacedIn(decks, sentIn(steps))
+  const replaced = replacedIn(decks, sentIn(input.mail), withdrawn)
   // One settlement a step (`stepFileName`): with one kept, none is written.
   const settlements = new Set(
     input.mail.flatMap((e) => (e.schema === STEP_SCHEMA ? [e.outcomeId] : []))
   )
+  const from = addDays(input.today, -BOOKED_DAYS)
   // What the signal may still say of each step with a deck that nothing
   // ended: a verdict past its day (`due`), a booking any day (`booked`).
   const open = steps.flatMap((w) => {
     const deck = decks.get(w.outcomeId)
     if (deck === undefined || ended(w) || replaced.has(w.outcomeId)) return []
     const due = dueDay(deck)
-    const state = stepState(
-      answers.get(w.outcomeId) ?? null,
-      settled.get(w.outcomeId) ?? null
-    )
+    const answer = answers.get(w.outcomeId)
+    const said = settled.get(w.outcomeId)
+    const state = stepState(answer ?? null, said ?? null)
+    /** The day it is set for, else due. */
+    const day = (state.state === "scheduled" ? state.on : null) ?? due
     const may = signalMay(
       state,
       settled.has(w.outcomeId),
@@ -210,41 +223,55 @@ export function stepWork(input: StepWorkInput): {
       kind: stepOf(deck).kind,
       sent: w.sent,
     }
-    const last =
-      state.state === "scheduled" &&
-      state.on !== null &&
-      (due === null || state.on > due)
-        ? state.on
-        : due
+    const last = due !== null && day !== null && day > due ? day : due
     const over =
       state.state === "declined" || (state.state === "done" && askedLater(w))
     const mayBeDone = signalMay(
       state,
       settlements.has(w.outcomeId),
-      last !== null && last < input.today
+      day === null || day < input.today
     ).includes("done")
-    return [{ step, due, may, last, over, mayBeDone, state: state.state }]
+    // The last day anything was said of it, or is to come.
+    const heard = [
+      ...(due === null ? [] : [due]),
+      ...(day === null ? [] : [day]),
+      ...(said?.schema === BOOKING_SCHEMA ? [laDay(new Date(said.sent))] : []),
+      ...(state.state === "done" && answer !== undefined
+        ? [laDay(new Date(answer.at))]
+        : []),
+    ].sort()
+    const isOpenEnded =
+      day === null && (state.state === "owed" || state.state === "scheduled")
+    return [
+      {
+        step,
+        due,
+        may,
+        last,
+        over,
+        state: state.state,
+        appointed: { ...step, due: day ?? input.today, done: mayBeDone },
+        isLive: isOpenEnded || (heard.at(-1) ?? "") >= from,
+      },
+    ]
   })
   const all = open
     .flatMap(({ step, due, may }): ReadonlyArray<Due> =>
       due !== null && may.includes("lapsed") ? [{ ...step, due }] : []
     )
     .sort(byDay((d) => d.due))
-  const from = addDays(input.today, -BOOKED_DAYS)
-  const live = open.filter(({ over, last }) => !over && (last ?? from) >= from)
-  const booked = live.flatMap(
-    ({ step, due, may, state }): ReadonlyArray<Booked> =>
+  const booked = open.flatMap(
+    ({ step, due, may, last, over, state }): ReadonlyArray<Booked> =>
       // Until the pass writes bookings, one after a step lapsed is news, read
       // as a reply that waits.
-      due === null || state === "lapsed"
+      over || due === null || (last ?? due) < from || state === "lapsed"
         ? []
         : [{ ...step, due, settle: may.includes("scheduled") }]
   )
-  const appointments = live.map(({ step, last, mayBeDone }): Appointed => ({
-    ...step,
-    due: last,
-    done: mayBeDone,
-  }))
+  const appointments = open.flatMap(
+    ({ appointed, over, isLive }): ReadonlyArray<Appointed> =>
+      over || !isLive ? [] : [appointed]
+  )
   const { first, later } = capped(all, MAX_DUE_PER_RUN)
   return { trash, due: first, later, booked, appointments }
 }
