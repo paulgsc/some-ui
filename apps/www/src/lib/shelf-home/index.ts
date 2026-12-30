@@ -115,7 +115,6 @@ import {
   takeBack,
 } from "@/lib/home-link/shelf-removals"
 import { phoneRemovals } from "@/lib/home-link/shelf-removals-kept"
-import { whileOpen } from "@/lib/home-link/visibility"
 import { createShelfClient, ShelfRefusedError } from "@/lib/shelf-client"
 
 import { asIs, isRemoved, ITEM, itemsIn } from "./items"
@@ -376,7 +375,7 @@ export function shelfWithHome(ports: ShelfPorts): ShelfPort {
         copy.subscribe(listener),
         onShelfRemoval(listener),
         settler.subscribe(listener),
-        whileOpen(copy.refresh),
+        copy.watch(),
       ]
       return (): void => {
         for (const stop of stops) stop()

@@ -11,6 +11,8 @@ import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
 import { inSteps, localStorageOrNull, onceSynced } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
+import { SyncStoppedError } from "@/lib/device-backend/home-sync"
+import { justRead } from "@/lib/pull-refresh/policy"
 import { studioKeeping } from "@/lib/studio-keeping"
 import { takeConveyor } from "@/lib/take-conveyor"
 import type { StationsPort } from "@/lib/take-conveyor/runtime"
@@ -53,6 +55,8 @@ export const linkPairing: PairingPort = {
 
 /** Home's word on Drive could not be read or acted on, to the native log. */
 function unheard(error: unknown): void {
+  // Stopped, or stepped aside for another lane: the rest of the run ends so.
+  if (error instanceof SyncStoppedError) return
   // Home's silence, or a name or certificate that stopped the request, is
   // the link's to tell, once a stretch (AW1, NA1).
   if (unanswered(error) || blockedOf(error) !== null) return
@@ -66,25 +70,43 @@ function unheard(error: unknown): void {
   })
 }
 
+/** Home's last word on which takes Drive has: under which pairing, of which takes, and when (epoch ms). */
+let driveSaid: {
+  readonly pairing: string
+  readonly of: string
+  readonly at: number
+} | null = null
+
 /**
  * Under "Keep each until Drive has it too", asks home which of the Studio
  * takes it holds, still on this phone, a Build Journal session found in
  * Drive (`./on-drive`, HF11), and lets those go, as the owner's choice allows (LG1). Under any
- * other choice, or none, it asks nothing: home holding them lets them go already. What it cannot read lets nothing go, and
+ * other choice, or none, or moments after it asked of the same takes, it asks nothing: home holding them lets them go already. What it cannot read lets nothing go, and
  * the run it rides ends as its notes did.
  */
-async function letGoOnHomesWord(send: HomeCall): Promise<void> {
+async function letGoOnHomesWord(
+  send: HomeCall,
+  pairing: string
+): Promise<void> {
   const studio = studioKeeping()
   if (studio?.letGo() !== "drive") return
   try {
     const ids = studio.waitingIds(await studio.store.list())
     if (ids.length === 0) return
+    const of = ids.join()
+    if (
+      driveSaid?.pairing === pairing &&
+      driveSaid.of === of &&
+      justRead(driveSaid.at, Date.now())
+    )
+      return
     const onDrive = await askOnDrive(send, ids)
     if (onDrive === null) {
       unheard(new Error("home did not answer which takes Drive has"))
       return
     }
     await studio.letGoOnDrive(onDrive)
+    driveSaid = { pairing, of, at: Date.now() }
   } catch (error) {
     unheard(error)
   }
@@ -226,7 +248,7 @@ export async function sendVoice(
     await inSteps([
       // Only once every note went: it lets takes go.
       onceSynced(notesGo, async () => {
-        await letGoOnHomesWord(send)
+        await letGoOnHomesWord(send, at.pairing)
         return { kind: "synced" }
       }),
       (): Promise<HomeExchanged> =>

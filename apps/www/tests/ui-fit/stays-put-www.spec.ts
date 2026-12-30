@@ -14,7 +14,8 @@
  *   invalid, a full shelf, whose list opens below it) and kept; Settings →
  *   Home's address and pairing form typed into, paired with no answer, and
  *   closed; Jobs → Scout's form typed, a scout added, one refused, and the
- *   refusal closed. What each says is on the notice plane, never in the
+ *   refusal closed; a job's request answered each way on its last slide, and
+ *   answered again. What each says is on the notice plane, never in the
  *   screen. A tap that declares `reflows` is outside it, and says why; one
  *   that `grows` holds what is at and above it.
  * - Proof: this spec, over `../layout-invariants/stays-put.ts`.
@@ -74,6 +75,76 @@ const TAKE_FULL: ReadonlyArray<Tap> = [
   happens("home", "home takes the take, and says since when"),
   happens("fill", "the phone fills up"),
   happens("free", "home takes some, so takes record again"),
+]
+
+/**
+ * One tap on a request's last slide, measured from the three answers
+ * (BRIEF_WORDS' `scheduled`, `done` and `noGo`): what I say goes below them.
+ */
+const answers = (does: string, name: string | RegExp): Tap => ({
+  does,
+  grows: "what I say of it, below the three answers",
+  target: (page) => page.getByRole("button", { name: /Not interested$/ }),
+  act: async (page): Promise<void> => {
+    await page.getByRole("button", { name }).click()
+  },
+})
+
+const WAY = /^(?:Write to|Open your reply|Do it on their page)/
+
+/** Their page or my reply, opened, without leaving this one: nothing moves. */
+const opens = (does: string, name: string | RegExp): Tap => ({
+  does,
+  act: async (page): Promise<void> => {
+    const way = page.getByRole("link", { name })
+    await way.evaluate((link) => {
+      link.addEventListener("click", (e) => e.preventDefault(), { once: true })
+    })
+    await way.click()
+    await page.getByText(/^You opened it/).waitFor()
+  },
+})
+
+const REQUEST: ReadonlyArray<Tap> = [
+  opens("opens the way to do it", WAY),
+  button("Later", "puts it aside"),
+  answers("opens the day it is set for", /I’ve scheduled it$/),
+  answers("says there is none", "No set day"),
+  answers("says it is done instead", /I’ve done it$/),
+  answers("opens why not", /Not interested$/),
+  answers("says why not", "The pay"),
+  answers("opens the day again", /I’ve scheduled it$/),
+]
+
+/** The same, the way opened with a form under it that I began. */
+const REQUEST_BEGUN: ReadonlyArray<Tap> = [
+  answers("opens why not", /Not interested$/),
+  opens("opens the way to do it", WAY),
+]
+
+/** Why not, said aloud below the reasons (C3095), then one of them. */
+const REQUEST_SAID: ReadonlyArray<Tap> = [
+  answers("opens why not", /Not interested$/),
+  takes("starts saying why", "recording"),
+  {
+    ...takes("stops, and it is kept", "ready"),
+    grows: "the take just made, below the button",
+  },
+  answers("says why not", "The pay"),
+]
+
+/** A booked call's own link, which a form opened below it never moves. */
+const beside = (does: string, name: RegExp): Tap => ({
+  ...answers(does, name),
+  grows: "the form, below the call",
+  target: (page) => page.getByRole("link", { name: "Join the call" }),
+})
+
+const BOOKED: ReadonlyArray<Tap> = [
+  beside("opens the day", /I’ve scheduled it$/),
+  beside("closes it", /I’ve scheduled it$/),
+  beside("opens why not", /Not interested$/),
+  answers("says it is done", /I’ve done it$/),
 ]
 
 /** Each keep answered as the walk says, before Keep is tapped. */
@@ -181,6 +252,30 @@ walkEachPhone("a tap moves nothing it leaves on www's phone screens (HS1)", [
     ready: null,
   },
   { panel: "www-take-full", taps: TAKE_FULL, label: "take item, phone full" },
+  {
+    panel: "ask-action",
+    taps: REQUEST,
+    label: "a job's request, answered",
+    freshStorage: true,
+  },
+  {
+    panel: "ask-action",
+    taps: REQUEST_BEGUN,
+    label: "a job's request, opened with a form begun",
+    freshStorage: true,
+  },
+  {
+    panel: "ask-action",
+    taps: REQUEST_SAID,
+    label: "a job's request, let go aloud",
+    freshStorage: true,
+  },
+  {
+    panel: "ask-booked",
+    taps: BOOKED,
+    label: "a job's request, its call booked",
+    freshStorage: true,
+  },
   { panel: "www-keep", taps: KEEP, label: "keep on this account" },
   { panel: "www-keep", taps: KEEP_INVALID, label: "keep, invalid" },
   { panel: "www-keep", taps: KEEP_FULL, label: "keep, shelf full" },

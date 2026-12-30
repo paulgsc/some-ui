@@ -1,0 +1,19 @@
+{
+  "id": "C3096",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/mail_watch.rs",
+    "server:infra/prometheus/rules/home.yml"
+  ],
+  "chose": "A starred message the mail check keeps from the trash raises no alert and shows nowhere on the dashboard. Trash that was refused, or that the check can't say went, is told once it has failed for two days.",
+  "options": [
+    "Tell of refused and unknown trash alone (chosen)",
+    "Tell of anything meant for the trash that stayed; rejected: a star is the owner's own choice, so there is nothing to fix, and it would be told every week while the star stayed"
+  ],
+  "gray": "The brief asked for held and refused trash to alert alike, before it was clear that held means starred.",
+  "undo": "Have mail_watch's trash_fails count what a check held back too, and give its Left a held member.",
+  "refs": [
+    "#4553"
+  ]
+}

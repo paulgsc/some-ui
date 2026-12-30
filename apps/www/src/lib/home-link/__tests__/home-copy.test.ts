@@ -3,7 +3,15 @@
  * grow-only by id, within its bytes, and one read at a time.
  */
 import { inMemoryStorage } from "@some-ui/core-utils"
-import { describe, expect, it } from "vitest"
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest"
 import { z } from "zod"
 
 import type { Copy, Held, HomeCopy } from "@/lib/home-link/home-copy"
@@ -17,6 +25,7 @@ import {
 } from "@/lib/home-link/home-copy"
 import type { Pairing } from "@/lib/home-link/model"
 import type { Asked } from "@/lib/home-link/while-busy"
+import { FRESH_MS } from "@/lib/pull-refresh/policy"
 
 const rec = (id: string, at = 0, pad = ""): Held => ({ id, at, pad })
 
@@ -307,6 +316,237 @@ describe("homeCopy", () => {
     await done
     expect(home.asked).toEqual([0, 1, 1])
     expect(copy.held().map((r) => r.id)).toEqual(["a", "b"])
+  })
+
+  // A page of its own: a screen watches it to hear the app come back.
+  beforeEach(() => {
+    const page = Object.assign(new EventTarget(), {
+      visibilityState: "visible",
+    })
+    vi.stubGlobal("document", page)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("shown again and again, reads once every FRESH_MS: not after a read that failed, nor another home's, and a pull always (#4572)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+      pairAs({ kind: "paired", id: "p1" })
+    })
+    let isAway = true
+    const asked: Array<number> = []
+    const home = {
+      ...slowHome([]),
+      ask: (page: number): Promise<Asked> => {
+        asked.push(page)
+        return Promise.resolve(
+          isAway
+            ? { kind: "unreachable" }
+            : {
+                kind: "answered",
+                answer: { status: 200, body: '{"records":[]}' },
+              }
+        )
+      },
+    }
+    const copy = copyOver(home)
+    const show = async (): Promise<number> => {
+      asked.length = 0
+      // Several screens of one kind, each opened and closed.
+      for (const stop of [copy.watch(), copy.watch(), copy.watch()]) stop()
+      await new Promise((r) => setTimeout(r, 0))
+      return asked.length
+    }
+    expect(await show()).toBe(1)
+    expect(await show()).toBe(1)
+    isAway = false
+    expect(await show()).toBe(2)
+    vi.setSystemTime(Date.now() + FRESH_MS - 1)
+    expect(await show()).toBe(0)
+    expect(copy.freshFor()).toBe(1)
+    await copy.refresh()
+    expect(asked).toHaveLength(1)
+    // From the pull on.
+    vi.setSystemTime(Date.now() + FRESH_MS - 1)
+    expect(await show()).toBe(0)
+    vi.setSystemTime(Date.now() + 1)
+    expect(await show()).toBe(1)
+    pairAs({ kind: "paired", id: "p2" })
+    expect(await show()).toBe(2)
+    isAway = true
+    await copy.refresh()
+    expect(copy.freshFor()).toBe(0)
+  })
+
+  it("shown moments after a whole read, reads once more as that stops answering, and not once its screen has gone (#4572)", async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const home = slowHome([[rec("a")], [rec("b")]])
+    const copy = copyOver(home)
+    const answer = async (): Promise<void> => {
+      for (let i = 0; i < 3; i += 1) {
+        await vi.advanceTimersByTimeAsync(0)
+        home.release()
+      }
+      await vi.advanceTimersByTimeAsync(0)
+    }
+    const stop = copy.watch()
+    await answer()
+    const asked = home.asked.length
+    for (let n = 0; n < 3; n += 1) {
+      await vi.advanceTimersByTimeAsync(1_000)
+      document.dispatchEvent(new Event("visibilitychange"))
+    }
+    await vi.advanceTimersByTimeAsync(FRESH_MS - 3_001)
+    expect(home.asked).toHaveLength(asked)
+    await vi.advanceTimersByTimeAsync(1)
+    await answer()
+    expect(home.asked).toHaveLength(asked + 1)
+    // Left open, it asks no more by itself.
+    await vi.advanceTimersByTimeAsync(FRESH_MS * 4)
+    expect(home.asked).toHaveLength(asked + 1)
+    copy.watch()()
+    await answer()
+    expect(home.asked).toHaveLength(asked + 2)
+    document.dispatchEvent(new Event("visibilitychange"))
+    stop()
+    await vi.advanceTimersByTimeAsync(FRESH_MS * 2)
+    expect(home.asked).toHaveLength(asked + 2)
+  })
+
+  it("shown while a screen's own read is under way, reads again where that one fails (#4572)", async () => {
+    const answers: Array<(asked: Asked) => void> = []
+    const copy = copyOver({
+      ...slowHome([]),
+      ask: () => new Promise((resolve) => answers.push(resolve)),
+    })
+    const settled = (): Promise<void> => new Promise((r) => setTimeout(r, 0))
+    const stop = copy.watch()
+    await settled()
+    expect(answers).toHaveLength(1)
+    document.dispatchEvent(new Event("visibilitychange"))
+    document.dispatchEvent(new Event("visibilitychange"))
+    answers[0]?.({ kind: "unreachable" })
+    await settled()
+    expect(answers).toHaveLength(2)
+    answers[1]?.({ kind: "unreachable" })
+    await settled()
+    expect(answers).toHaveLength(2)
+    stop()
+  })
+
+  it("shown again while its read is out, reads once more as that stops answering: it may miss what came since (#4572)", async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const home = slowHome([[rec("a")], [rec("b")]])
+    const copy = copyOver(home)
+    for (const own of [true, false]) {
+      const from = home.asked.length
+      const stop = own ? copy.watch() : (): void => undefined
+      const pull = own ? null : copy.refresh()
+      await vi.advanceTimersByTimeAsync(0)
+      const gone = own ? stop : copy.watch()
+      document.dispatchEvent(new Event("visibilitychange"))
+      for (let i = 0; i < 3; i += 1) {
+        home.release()
+        await vi.advanceTimersByTimeAsync(0)
+      }
+      await pull
+      const asked = home.asked.length
+      expect(asked).toBeGreaterThan(from)
+      await vi.advanceTimersByTimeAsync(FRESH_MS)
+      expect(home.asked).toHaveLength(asked + 1)
+      home.release()
+      await vi.advanceTimersByTimeAsync(FRESH_MS * 2)
+      expect(home.asked).toHaveLength(asked + 1)
+      gone()
+    }
+  })
+
+  it("on several screens, reads once more as its last read stops answering, not once for each (#4572)", async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    let asked = 0
+    const copy = copyOver({
+      ...slowHome([]),
+      ask: async (): Promise<Asked> => {
+        asked += 1
+        await new Promise((r) => setTimeout(r, 200))
+        return {
+          kind: "answered",
+          answer: { status: 200, body: '{"records":[]}' },
+        }
+      },
+    })
+    const stops = [copy.watch()]
+    await vi.advanceTimersByTimeAsync(1_000)
+    for (let n = 0; n < 3; n += 1) {
+      stops.push(copy.watch())
+      await vi.advanceTimersByTimeAsync(1_000)
+    }
+    expect(copy.freshFor()).toBeGreaterThan(0)
+    const whole = asked
+    document.dispatchEvent(new Event("visibilitychange"))
+    await vi.advanceTimersByTimeAsync(FRESH_MS * 6)
+    expect(asked).toBe(whole + 1)
+    // The last to go takes the watch with it.
+    document.dispatchEvent(new Event("visibilitychange"))
+    await vi.advanceTimersByTimeAsync(1_000)
+    const again = asked
+    for (const stop of stops) stop()
+    document.dispatchEvent(new Event("visibilitychange"))
+    await vi.advanceTimersByTimeAsync(FRESH_MS * 2)
+    expect(asked).toBe(again)
+  })
+
+  it("on several screens, never keeps asking a home that fails (#4572)", async () => {
+    let asked = 0
+    let hasReturned = false
+    const copy = copyOver({
+      ...slowHome([]),
+      ask: async (): Promise<Asked> => {
+        asked += 1
+        // The first is out until the return, however slow the machine.
+        do await new Promise((r) => setTimeout(r, 2))
+        while (!hasReturned)
+        return { kind: "unreachable" }
+      },
+    })
+    const stops = [copy.watch()]
+    for (let n = 0; n < 2; n += 1) {
+      await new Promise((r) => setTimeout(r, 0))
+      stops.push(copy.watch())
+    }
+    document.dispatchEvent(new Event("visibilitychange"))
+    hasReturned = true
+    await new Promise((r) => setTimeout(r, 60))
+    const soon = asked
+    // The read, one for those that joined it, and one for each that saw the return.
+    expect(soon).toBeLessThanOrEqual(2 + stops.length)
+    await new Promise((r) => setTimeout(r, 60))
+    expect(asked).toBe(soon)
+    for (const stop of stops) stop()
+  })
+
+  it("shown while a read is under way, joins it (#4572)", async () => {
+    const home = slowHome([[rec("a")], [rec("b")]])
+    const copy = copyOver(home)
+    const read = copy.refresh()
+    for (const stop of [copy.watch(), copy.watch()]) stop()
+    for (let i = 0; i < 6; i += 1) {
+      home.release()
+      await new Promise((r) => setTimeout(r, 0))
+    }
+    await read
+    expect(home.asked).toEqual([0, 1])
   })
 
   it("asks nothing with the app in the background, and stops a read before its next ask once the app goes there", async () => {

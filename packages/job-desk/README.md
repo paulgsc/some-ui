@@ -38,6 +38,11 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   but answers no application it can name (`src/waiting.ts`), each one file per
   message, with a sample beside the code (`src/sample.*.json`). Its `**Mail pass: …**` line is the
   switch: it runs only while that reads `on` (#3789).
+- `MAIL-EVERY.md` is what the mail pass follows instead of most of `MAIL.md`
+  once its `**Every message: …**` line reads `on`: every message in the inbox
+  from a start day on is accounted for, and each request in one is kept on its
+  own, with the email's own words. The examples in it are checked against the
+  schemas (`src/__tests__/mail-every.test.ts`).
 - When a reply asks me for a next step, the mail pass also writes its deck
   (`MAIL.md` step 8, JOBMAIL-STEP): the step itself, from a closed list of
   kinds the phone has a template for and how "Do it" does it (their page, or
@@ -76,6 +81,13 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   shape for all four (`src/boards.ts`, `src/read-postings.ts`), or that it
   closed, or why it couldn't be read. What a Hacker News post says of its
   company, title and place stays the run's to read.
+- `pnpm --filter @some-ui/job-desk unread <run> <start>` says which
+  messages of the inbox no mail check has settled yet (`src/seen.ts`, C3093),
+  from the inbox as the connector listed it and the lists of message ids each
+  check leaves in the mailbox's `run` folder. What a check did is a record
+  beside them (`src/mail-run.ts`): counts alone, with no count of rejections
+  (C1896). Nothing writes either yet. The connector never returns Spam, so
+  neither covers it.
 - `pnpm --filter @some-ui/job-desk odds --day <today> <facts.json>` works out
   each posting's odds and `oddsWhy` by the rubric `ODDS` in `src/policy.ts`
   (`src/odds.ts`), from the facts the run read.
@@ -84,7 +96,8 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   `[]` when the file is ready to upload. A run record is also held to its file
   name, to what its outcome means, and to problems said in my terms
   (`runFindings`). It checks each file the mail pass puts, too, held to its
-  name (`mailFindings`).
+  name (`mailFindings`). A /4 deck needs the email's text as a second file,
+  and its excerpt must be in it word for word (`againstMessage`).
 
 The files are append-only by convention: a later one adds to what an earlier
 one said, and the routine never replaces a digest.

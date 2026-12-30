@@ -50,14 +50,17 @@ import {
   ScoutPostedOnSchema,
 } from "@some-ui/job-desk"
 
-import { isYours, standingOutcomes } from "./course"
+import { isYours, standingOutcomes, waitingAsks } from "./course"
 import type { NoticeAction, NoticeState } from "./notice"
 import { NO_NOTICE, stepNotice } from "./notice"
 import { DECIDED, decisionOf, isPickStep, openOf, progressOf } from "./standing"
 import {
   abandonedVoice,
+  askOwner,
   formVoice,
+  MAX_ANSWER_VOICE,
   named,
+  namedBy,
   pickOwner,
   SCOUT_OWNER,
 } from "./voice-forms"
@@ -133,12 +136,27 @@ export type VoiceNote = {
  * records one now, and reads each one kept as going through with no day.
  * The decisions file shares each one in the same shape
  * (`NextStepAnswerSchema`).
+ *
+ * `later` says I saw it and put it aside (JC4): it still waits on me, so it
+ * is no answer to the step, and no file shares it. The rule, the same on home:
+ * a `later` counts only while the ask has no other answer. Any other answer
+ * stands over it, whatever order they were given or arrive in. Of several
+ * `later`s, the newest by `at`, then `id`, stands.
  */
 export type Answer =
   | { answer: "scheduled"; on?: string }
   | { answer: "done" }
   | { answer: "go"; readiness?: Readiness }
-  | { answer: "no-go"; reason: NextStepReason }
+  | {
+      answer: "no-go"
+      reason: NextStepReason
+      /**
+       * Why, said aloud (C3095): the ids of my notes, absent with none, at
+       * most `MAX_ANSWER_VOICE`. Kept on home, for me alone: no file names them.
+       */
+      voice?: ReadonlyArray<string>
+    }
+  | { answer: "later" }
 
 /**
  * A scout as the form makes it; the runtime gives it its `id`. `location`
@@ -349,6 +367,12 @@ type JobsHome = {
    */
   recordRead: boolean
   /**
+   * How many events home held at the last read that it couldn't serve, or
+   * this build couldn't read, and this record doesn't have (JR1): while any
+   * is lacking, what the phone shows is incomplete.
+   */
+  recordLacks: number
+  /**
    * The shares this record made before it read home's whole copy, by id
    * (JR1): home's copy went in front of them, so what each covers by place
    * no longer matches what it carried. None counts as delivering anything
@@ -426,6 +450,7 @@ export const EMPTY: JobsState = {
     briefsUnread: [],
     briefsUnreadBy: null,
     recordRead: false,
+    recordLacks: 0,
     unvouched: [],
     received: [],
     takenFiles: [],
@@ -526,7 +551,7 @@ export type JobsAction =
       refused: ReadonlyArray<HomeRefusal>
     }
   /**
-   * Events home holds, read back (`./home`, every exchange): each one the
+   * Events home holds, read back (`./home`, beside its exchange or in one): each one the
    * log lacks, by id, is taken in and counts as held, so it is never sent
    * back: what another phone recorded (TP1, #4048), and an outcome the mail
    * pass read from mail (#3789). A share among them was another phone's,
@@ -541,6 +566,11 @@ export type JobsAction =
        * from; every later read lays it after.
        */
       whole: boolean
+      /**
+       * How many events home holds that this phone neither read nor has
+       * (JR1): above 0, the read isn't home's whole copy.
+       */
+      lacks: number
     }
   /** Home said which version it runs: what another refused goes again (RFA1). */
   | { type: "home-is"; version: string }
@@ -603,6 +633,11 @@ function formOf(event: JobEvent): { owner: string; ref: string } | null {
     case "scout": {
       return { owner: SCOUT_OWNER, ref: event.scout.id }
     }
+    case "answered": {
+      return event.answer === "later"
+        ? null
+        : { owner: askOwner(event.outcomeId), ref: event.outcomeId }
+    }
     case "taken":
     case "archived":
     case "resume-ready":
@@ -614,7 +649,6 @@ function formOf(event: JobEvent): { owner: string; ref: string } | null {
     case "step-settled":
     case "step-booking":
     case "outcome-withdrawn":
-    case "answered":
     case "disagree":
     case "arrived":
     case "shared": {
@@ -630,7 +664,8 @@ function formOf(event: JobEvent): { owner: string; ref: string } | null {
  * `state`'s notes once `event` records its form: the form's notes out of the
  * draft (recorded again or set aside) are filed with the event, so the next
  * draft of that form starts with none, and each goes home under the event
- * (#2443). The same array when there are none.
+ * (#2443). A no names its notes itself; of any other answer, why I'd say no
+ * was never said, so all its notes are filed. The same array when there are none.
  */
 function filedAside(
   state: JobsState,
@@ -640,7 +675,9 @@ function filedAside(
   if (form === null) return state.voice
   const filed = { ref: form.ref, at: event.at }
   const aside = formVoice(state, form.owner).filter(
-    (note) => note.standing !== undefined
+    (note) =>
+      note.standing !== undefined ||
+      (event.type === "answered" && !namedBy(event).includes(note.id))
   )
   if (aside.length === 0) return state.voice
   return state.voice.map((note) =>
@@ -668,6 +705,8 @@ function withinLimits(event: Draft): boolean {
       return (
         [...(event.note ?? "")].length <= MAX_ANSWER_NOTE &&
         event.answer !== "go" &&
+        namedBy(event).length <= MAX_ANSWER_VOICE &&
+        (event.answer !== "later" || event.note === undefined) &&
         (event.answer !== "scheduled" ||
           event.on === undefined ||
           isAnswerDay(event.on))
@@ -734,6 +773,10 @@ function fits(state: JobsState, event: Draft): boolean {
     return standingOutcomes(state.log).some((o) => o.id === event.outcomeId)
   // Answered again, the newest answer stands (`standingAnswers`). A reply
   // that waits is never taken back, so each one may be answered.
+  // `later` is only for one that waits on me still.
+  if (event.type === "answered" && event.answer === "later") {
+    return waitingAsks(state).some(({ id }) => id === event.outcomeId)
+  }
   if (event.type === "answered")
     return state.log.some(
       (e) =>
@@ -904,7 +947,12 @@ export function step(state: JobsState, action: JobsAction): JobsState {
       return voice === state.voice ? state : { ...state, voice }
     }
     case "forms-given-up": {
-      const given = abandonedVoice(state, action.today, action.inUse)
+      const given = abandonedVoice(
+        state,
+        action.today,
+        action.inUse,
+        new Set(waitingAsks(state).map(({ id }) => id))
+      )
       if (given.size === 0) return state
       return {
         ...state,
@@ -964,16 +1012,16 @@ export function step(state: JobsState, action: JobsAction): JobsState {
     }
     case "home-answered": {
       const inLog = new Set(state.log.map((e) => e.id))
-      const known = new Set([
-        ...state.home.held,
-        ...state.home.refused.map((r) => r.id),
-      ])
+      const known = new Set(state.home.held)
       const fresh = (id: string): boolean => {
         if (!inLog.has(id) || known.has(id)) return false
         known.add(id)
         return true
       }
+      // What home holds, it refused in no way that counts, now or before.
       const held = action.held.filter(fresh)
+      const before = state.home.refused.filter((r) => !known.has(r.id))
+      for (const { id } of before) known.add(id)
       const refused = action.refused.filter((r) => fresh(r.id))
       if (held.length + refused.length === 0) return state
       return {
@@ -981,7 +1029,7 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         home: {
           ...state.home,
           held: [...state.home.held, ...held],
-          refused: [...state.home.refused, ...refused],
+          refused: [...before, ...refused],
         },
       }
     }
@@ -1042,26 +1090,31 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         inLog.add(e.id)
         return true
       })
-      const recordRead = state.home.recordRead || action.whole
+      const recordRead =
+        state.home.recordRead || (action.whole && action.lacks === 0)
+      const recordLacks = action.lacks
       // Shares made before home's copy goes in front of them stop vouching
       // for what they covered (JR1, #3830).
       // So does a share a later read brings (TP1, #4048): it is another
       // phone's, counting events by their place in that phone's log. Home's
       // copy on the first read keeps its shares, which bound what the next
-      // file restates.
+      // file restates, but not when it leaves an event out: places are then
+      // off, and a share would cover what it never carried.
       const unvouched =
         lacking.length === 0
           ? state.home.unvouched
           : [
               ...state.home.unvouched,
-              ...(action.whole ? state.log : lacking).flatMap((e) =>
-                e.type === "shared" ? [e.id] : []
-              ),
+              ...[
+                ...(action.whole ? state.log : []),
+                ...(action.whole && action.lacks === 0 ? [] : lacking),
+              ].flatMap((e) => (e.type === "shared" ? [e.id] : [])),
             ]
       if (lacking.length === 0) {
-        return recordRead === state.home.recordRead
+        return recordRead === state.home.recordRead &&
+          recordLacks === state.home.recordLacks
           ? state
-          : { ...state, home: { ...state.home, recordRead } }
+          : { ...state, home: { ...state.home, recordRead, recordLacks } }
       }
       const held = new Set(state.home.held)
       return {
@@ -1072,6 +1125,7 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         home: {
           ...state.home,
           recordRead,
+          recordLacks,
           unvouched,
           received: [...state.home.received, ...lacking.map((e) => e.id)],
           held: [

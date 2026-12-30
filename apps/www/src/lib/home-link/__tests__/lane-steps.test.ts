@@ -6,7 +6,12 @@
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import { inMemoryStorage } from "@some-ui/core-utils"
 import type { RoundsStore, WeeksStore } from "@some-ui/rust-rounds"
-import { keptRounds, keptWeeks, weeksSent } from "@some-ui/rust-rounds"
+import {
+  INDEXING_01,
+  keptRounds,
+  keptWeeks,
+  weeksSent,
+} from "@some-ui/rust-rounds"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { exchangeJobsLane } from "@/lib/home-link/interview"
@@ -57,13 +62,12 @@ async function asked(send: HomeCall, path: string): Promise<HomeExchanged> {
 const LANES = [
   {
     lane: exchangeJobsLane,
-    asks: ["/jobs", "/interview-weeks", "/interview-weeks/2026-w47/record"],
+    asks: ["/jobs", "/interview-weeks/2026-w47/record"],
   },
   {
     lane: exchangeRustRoundsLane,
     asks: [
-      "/rust-rounds",
-      "/rust-weeks",
+      "/rust-rounds/indexing-02",
       "/rust-weeks/2026-w47/record",
       "/work-spans",
     ],
@@ -73,6 +77,11 @@ const LANES = [
 beforeEach(() => {
   vi.useFakeTimers({ now: Date.parse("2026-11-19T00:00:00.000Z") })
   phone.storage = inMemoryStorage()
+  const rounds = keptRounds(phone.storage)
+  rounds.hold({
+    ...rounds.held(),
+    rounds: [{ ...INDEXING_01, id: "indexing-02" }],
+  })
   const at = "2026-11-18T10:00:00.000Z"
   const week = "2026-w47"
   weeksSent(phone.storage).keep((all) => [

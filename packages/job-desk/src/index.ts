@@ -19,6 +19,7 @@ export type {
   StepAct,
 } from "./brief"
 export {
+  againstMessage,
   appliedOf,
   BRIEF_CARDS,
   BRIEF_SCHEMA,
@@ -34,11 +35,13 @@ export {
   MAX_POINT_WORDS,
   MAX_POINTS,
   parseJobBrief,
+  replacedIn,
   requestOf,
   revisionOf,
   standingBriefs,
   stepOf,
 } from "./brief"
+export type { AskSent } from "./brief"
 export type {
   Applications,
   ApplicationsInput,
@@ -60,9 +63,9 @@ export {
 export type { JobStep, Settlement, StepState } from "./step"
 export {
   dueDay,
-  bookingBeside,
   JobStepSchema,
   laDay,
+  movedOn,
   parseJobStep,
   STEP_DUE_DAYS,
   STEP_SCHEMA,
@@ -109,8 +112,8 @@ export type { DriveListing, IndexStanding } from "./home-index"
 export { indexStands } from "./home-index"
 export type { Applied, Happens, NextStepKind, Request } from "./request"
 export type { When } from "./when"
-export { ownDay } from "./when"
-export { excerptFindings } from "./from-mail"
+export type { OwnTime } from "./when"
+export { byOwnTime, ownDay, ownEnd, ownTime } from "./when"
 export {
   AI_RULES,
   MAX_EXCERPT,
@@ -203,3 +206,14 @@ export {
   MAX_URL,
   TrackedSchema,
 } from "./shared"
+export type { MailRun } from "./mail-run"
+export { mailRunFindings, parseMailRun } from "./mail-run"
+export type { Listing, Seen } from "./seen"
+export {
+  coverage,
+  listFrom,
+  parseListing,
+  parseSeen,
+  reachedBy,
+  seenFindings,
+} from "./seen"

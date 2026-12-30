@@ -1,5 +1,6 @@
 import {
   dayAhead,
+  mailtoAddress,
   mailtoOf,
   signalMay,
   taskDueDay,
@@ -53,7 +54,7 @@ describe("an owed task (#3826)", () => {
     expect(signalMay(owed, false, false)).toEqual(["scheduled"])
     const mine = taskState({ answer: "scheduled", on: "2026-12-17" }, null)
     expect(signalMay(mine, false, false)).toEqual(["scheduled"])
-    expect(signalMay(mine, false, true)).toEqual(["scheduled"])
+    expect(signalMay(mine, false, true)).toEqual(["scheduled", "done"])
     // The signal settles a task once.
     expect(signalMay(mine, true, true)).toEqual([])
     for (const answer of [
@@ -95,6 +96,24 @@ describe("an owed task (#3826)", () => {
       })
     ).toBe(
       "mailto:jo%2Bjobs@acme.example?subject=Re%3A%20Hi%20%26%20welcome&body=Yes.%0D%0AThanks"
+    )
+  })
+
+  it("opens a reply cut in the middle of an emoji, in any part of it (ML1)", () => {
+    const cut = "🙂".slice(0, 1)
+    // And a new message to an address alone.
+    expect(mailtoAddress(`jo${cut}@acme.example`)).toBe(
+      "mailto:jo%EF%BF%BD@acme.example"
+    )
+    expect(
+      mailtoOf({
+        via: "reply",
+        to: `jo${cut}@acme.example`,
+        subject: `Hi ${cut}`,
+        body: `${cut}Thanks 🙂`,
+      })
+    ).toBe(
+      "mailto:jo%EF%BF%BD@acme.example?subject=Hi%20%EF%BF%BD&body=%EF%BF%BDThanks%20%F0%9F%99%82"
     )
   })
 })

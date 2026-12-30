@@ -114,6 +114,7 @@ export type {
 } from "./owed-task"
 export {
   dayAhead,
+  mailtoAddress,
   mailtoOf,
   signalMay,
   taskDueDay,

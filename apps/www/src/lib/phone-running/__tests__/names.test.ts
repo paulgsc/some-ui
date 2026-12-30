@@ -48,6 +48,7 @@ const KINDS: Readonly<Record<RunningKind, true>> = {
   workSpans: true,
   "voiceNotes:reflection": true,
   "voiceNotes:jobs": true,
+  "voiceNotes:jobs-answer": true,
   "voiceNotes:scene": true,
   "voiceNotes:game": true,
   "voiceNotes:studio": true,

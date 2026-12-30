@@ -16,6 +16,7 @@ import { INITIAL, step } from "@/lib/home-link/model"
 import { createHomeLink } from "@/lib/home-link/runtime"
 import { parsePairing } from "@/lib/home-link/settle"
 import { watchStanding } from "@/lib/home-link/standing"
+import { FRESH_MS } from "@/lib/pull-refresh/policy"
 
 const HOME = { base: "https://home.example/api/v1", host: "home.example" }
 const KEPT = JSON.stringify({
@@ -126,6 +127,7 @@ type Home = {
   link: HomeLink
   sent: Array<HomeRequest>
   pass: (ms: number, timersRun?: boolean) => void
+  now: () => number
 }
 
 function setup(
@@ -159,7 +161,12 @@ function setup(
     now: clock.now,
     after: clock.after,
   })
-  return { link, sent, pass: clock.pass }
+  return {
+    link,
+    sent,
+    pass: clock.pass,
+    now: clock.now,
+  }
 }
 
 describe("the link's check (runtime)", () => {
@@ -275,9 +282,9 @@ function fakeLink(initial: HomeLinkState): {
           listeners.delete(listener)
         }
       },
-      check: (): Promise<void> => {
+      check: (): Promise<boolean> => {
         count += 1
-        return Promise.resolve()
+        return Promise.resolve(false)
       },
     },
     set: (next): void => {
@@ -312,7 +319,10 @@ describe("the standing watch", () => {
   it("checks once as a pairing is found, and again on coming to the front", async () => {
     const fake = fakeLink(INITIAL)
     const page = fakeDoc()
-    const stop = watchStanding({ link: fake.link, doc: page.doc })
+    const stop = watchStanding({
+      link: fake.link,
+      doc: page.doc,
+    })
     expect(fake.checks()).toBe(0)
     fake.set(run([READ]))
     expect(fake.checks()).toBe(1)
@@ -343,7 +353,10 @@ describe("the standing watch", () => {
       expect(fake.checks()).toBe(0)
 
       const hidden = fakeLink(run([READ]))
-      watchStanding({ link: hidden.link, doc: fakeDoc(false).doc })
+      watchStanding({
+        link: hidden.link,
+        doc: fakeDoc(false).doc,
+      })
       expect(hidden.checks()).toBe(0)
     } finally {
       vi.useRealTimers()
@@ -354,13 +367,16 @@ describe("the standing watch", () => {
     let finish: () => void = () => undefined
     const fake = fakeLink(run([READ]))
     let count = 0
-    fake.link.check = (): Promise<void> => {
+    fake.link.check = (): Promise<boolean> => {
       count += 1
       return new Promise((resolve) => {
-        finish = resolve
+        finish = (): void => resolve(false)
       })
     }
-    watchStanding({ link: fake.link, doc: fakeDoc().doc })
+    watchStanding({
+      link: fake.link,
+      doc: fakeDoc().doc,
+    })
     expect(count).toBe(1)
     fake.set(
       run([
@@ -381,13 +397,16 @@ describe("the standing watch", () => {
     let finish: () => void = () => undefined
     const fake = fakeLink(run([READ]))
     let count = 0
-    fake.link.check = (): Promise<void> => {
+    fake.link.check = (): Promise<boolean> => {
       count += 1
       return new Promise((resolve) => {
-        finish = resolve
+        finish = (): void => resolve(false)
       })
     }
-    const stop = watchStanding({ link: fake.link, doc: fakeDoc().doc })
+    const stop = watchStanding({
+      link: fake.link,
+      doc: fakeDoc().doc,
+    })
     fake.set(
       run([
         {
@@ -432,15 +451,23 @@ describe("RN1: a paired phone's session is renewed while the app is used", () =>
         call.token === "t"
     )
 
-  it("asks home on every coming to the front, known or not", async () => {
+  it("asks home on every coming to the front, known or not, but once for those within FRESH_MS (#4572)", async () => {
     const home = setup({ record: KEPT })
     const page = fakeDoc()
-    watchStanding({ link: home.link, doc: page.doc })
+    watchStanding({ link: home.link, doc: page.doc, now: home.now })
     await home.link.load()
     await settle()
     expect(renewals(home)).toHaveLength(1)
     expect(standingOf(home.link.getSnapshot())).toEqual({ kind: "known" })
     for (const n of [2, 3, 4]) {
+      home.pass(FRESH_MS - 1)
+      for (let again = 0; again < 3; again += 1) {
+        page.show(false)
+        page.show(true)
+        await settle()
+      }
+      expect(renewals(home)).toHaveLength(n - 1)
+      home.pass(1)
       page.show(false)
       page.show(true)
       await settle()
@@ -458,7 +485,7 @@ describe("RN1: a paired phone's session is renewed while the app is used", () =>
         }),
     })
     const page = fakeDoc()
-    watchStanding({ link: home.link, doc: page.doc })
+    watchStanding({ link: home.link, doc: page.doc, now: home.now })
     await home.link.load()
     await settle()
     expect(renewals(home)).toHaveLength(1)
@@ -472,6 +499,7 @@ describe("RN1: a paired phone's session is renewed while the app is used", () =>
     answer({ status: 200, body: "{}" })
     await settle()
     expect(renewals(home)).toHaveLength(1)
+    home.pass(FRESH_MS)
     page.show(false)
     page.show(true)
     await settle()
@@ -488,7 +516,7 @@ describe("RN1: a paired phone's session is renewed while the app is used", () =>
           : { status: 200, body: "{}" },
     })
     const page = fakeDoc()
-    watchStanding({ link: home.link, doc: page.doc })
+    watchStanding({ link: home.link, doc: page.doc, now: home.now })
     await home.link.load()
     await settle()
     expect(renewals(home)).toHaveLength(1)
@@ -537,7 +565,7 @@ describe("RN1: a paired phone's session is renewed while the app is used", () =>
       },
     })
     const page = fakeDoc()
-    watchStanding({ link: home.link, doc: page.doc })
+    watchStanding({ link: home.link, doc: page.doc, now: home.now })
     await home.link.load()
     await settle()
     expect(renewals(home)).toHaveLength(1)

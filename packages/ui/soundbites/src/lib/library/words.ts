@@ -179,6 +179,11 @@ export const LIBRARY_WORDS = {
       many: "Jobs",
       line: "What you say about a job you picked or passed.",
     },
+    answer: {
+      one: "Why you said no to an employer",
+      many: "Why you said no",
+      line: "Why you said no to something an employer asked. Only you hear it.",
+    },
     drama: {
       one: "For the drama",
       many: "Drama",

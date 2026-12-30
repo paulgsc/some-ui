@@ -167,8 +167,8 @@ const exported = async (): Promise<Record<string, unknown>> => {
 /** What the phone's copy of home's holds. */
 const copyHolds = async (...held: ReadonlyArray<unknown>): Promise<void> => {
   phone.home = [...held]
-  const { refreshHomeSessions } = await import("@/lib/study-sessions/home")
-  await refreshHomeSessions()
+  const { homeSessionsReads } = await import("@/lib/study-sessions/home")
+  await homeSessionsReads.refresh()
   phone.asked = 0
 }
 

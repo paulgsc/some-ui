@@ -5,8 +5,8 @@ import { z } from "zod"
 import type { StepAnswer } from "./applications"
 import type { JobBooking } from "./booking"
 import { BOOKING_SCHEMA, standingBooking } from "./booking"
-import type { JobBrief } from "./brief"
-import { stepOf } from "./brief"
+import type { AskSent, JobBrief } from "./brief"
+import { BRIEF_SCHEMA_4, stepOf } from "./brief"
 import type { MailEvent } from "./mail"
 import type { NextStepAnswer, NextStepReason } from "./next-step"
 import { EventIdSchema, parseWith, type Parsed } from "./shared"
@@ -41,7 +41,8 @@ export const STEP_SCHEMA = "some-ui.job-step/1"
 
 /**
  * Policy (C771): how many days after its deck a step that names no day
- * falls due, so a step with no deadline still settles.
+ * falls due, for a deck before /4. The exact request's never does (C3092):
+ * no deadline they gave has passed.
  */
 export const STEP_DUE_DAYS = 14
 
@@ -202,25 +203,40 @@ export function settledIn(
 }
 
 /**
- * What mail says of the appointment of a step I scheduled that my answer
- * doesn't: it is off, or set for another day (or for a day, where I gave
- * none). Mine still stands (`stepState`); this is what is said beside it. It
- * goes by the day alone: another time the same day is in the booking to show,
- * and it is said whichever came first, my answer or the message.
+ * The asks a later one took the place of (`replaced`) that are over: all but
+ * one that I said I booked, or my mail booked, after the later was sent. That
+ * booking stands, and so does its being called off, so neither goes without a
+ * word. A `job-step/1` file carries no time, so it keeps none: the check that
+ * writes `replaces` writes bookings.
  */
-export function bookingBeside(
-  answer: StepAnswer | null,
-  settled: Settlement | null
-): JobBooking | null {
-  if (
-    answer === null ||
-    ownerOf(answer).answer !== "scheduled" ||
-    settled?.schema !== BOOKING_SCHEMA
+export function movedOn(
+  replaced: ReadonlyMap<string, string>,
+  asks: ReadonlyMap<string, AskSent>,
+  answers: ReadonlyMap<
+    string,
+    { readonly answer: string; readonly at: string }
+  >,
+  mail: ReadonlyArray<MailEvent>
+): ReadonlySet<string> {
+  return new Set(
+    [...replaced].flatMap(([id, by]) => {
+      const since = Date.parse(asks.get(by)?.sent ?? "")
+      const answer = answers.get(id)
+      const said = [
+        ...(answer?.answer === "scheduled" || answer?.answer === "go"
+          ? [answer.at]
+          : []),
+        ...mail.flatMap((e) =>
+          e.schema === BOOKING_SCHEMA &&
+          e.outcomeId === id &&
+          e.says !== "cancelled"
+            ? [e.sent]
+            : []
+        ),
+      ]
+      return said.some((when) => Date.parse(when) > since) ? [] : [id]
+    })
   )
-    return null
-  if (settled.says === "cancelled") return settled
-  const { at } = settled.appointment
-  return at === null || ownDay(at) === (answer.on ?? null) ? null : settled
 }
 
 /** The calendar day of `instant` in America/Los_Angeles. */
@@ -234,13 +250,12 @@ export function laDay(instant: Date): string {
 }
 
 /**
- * The day a deck's step falls due: the day they named, else
- * `STEP_DUE_DAYS` after the deck was written.
+ * The day a deck's step falls due: the last day they named that something can
+ * still come of it (`until`), else `STEP_DUE_DAYS` after a deck before /4 was
+ * written, and never for the exact request (C3092).
  */
-export function dueDay(brief: JobBrief): string {
-  return taskDueDay(
-    stepOf(brief).by,
-    laDay(new Date(brief.written)),
-    STEP_DUE_DAYS
-  )
+export function dueDay(brief: JobBrief): string | null {
+  const { until } = stepOf(brief)
+  if (until === null && brief.schema === BRIEF_SCHEMA_4) return null
+  return taskDueDay(until, laDay(new Date(brief.written)), STEP_DUE_DAYS)
 }

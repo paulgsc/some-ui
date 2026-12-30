@@ -31,5 +31,7 @@ export function leftsPath(ask: LeftsAsk): string {
 
 /** Asks home once for the `left`s `ask` names; never rejects. */
 export function askLefts(ask: LeftsAsk): Promise<Asked> {
-  return asked(() => homeLink().keep((send) => send("GET", leftsPath(ask))))
+  return asked(() =>
+    homeLink().keep((send) => send("GET", leftsPath(ask)), { onItsOwn: true })
+  )
 }

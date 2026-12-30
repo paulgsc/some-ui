@@ -1,5 +1,6 @@
 import { assertNever } from "./assert-never"
 import { addDays } from "./date-utils"
+import { encodeText } from "./string-utils"
 
 /**
  * An owed task (#3826, JOBMAIL-ACT): the generic node behind every flow
@@ -30,6 +31,7 @@ import { addDays } from "./date-utils"
  *       │──(signal, any day)──▶ scheduled(on?)
  *       │──(signal, past its day)──▶ done | lapsed
  *     scheduled(owner) ──(signal, any day)──▶ scheduled(owner), its booking seen
+ *     scheduled ──(signal, past its day)──▶ done, or mine with that seen beside it
  *
  * Pure, with no dependency, so any domain's package can hold it.
  */
@@ -153,9 +155,10 @@ export function dayAhead<Reason>(
  * passed (#3843):
  *
  * - owed past its day: whatever the signal shows (scheduled, done, lapsed);
- * - owed before its day, or scheduled by me: only scheduled, a booking's
- *   confirmation. It never rules a task done or lapsed early, and never
- *   moves one I answered: mine stands (`taskState`);
+ * - owed before its day, or scheduled: scheduled, a booking's confirmation;
+ *   a scheduled one past its day also done, never lapsed, since it was
+ *   booked. It never rules a task done or lapsed early, and never moves one
+ *   I answered: mine stands (`taskState`);
  * - settled by the signal already, or done, declined, lapsed or cancelled:
  *   nothing.
  */
@@ -170,7 +173,7 @@ export function signalMay(
       return pastDue ? ["scheduled", "done", "lapsed"] : ["scheduled"]
     }
     case "scheduled": {
-      return ["scheduled"]
+      return pastDue ? ["scheduled", "done"] : ["scheduled"]
     }
     case "done":
     case "declined":
@@ -196,6 +199,10 @@ export function taskDueDay(
   return by ?? addDays(arrived, defaultDays)
 }
 
+/** The `mailto:` link that opens my mail app on a new message to `to`. */
+export const mailtoAddress = (to: string): string =>
+  `mailto:${encodeText(to).replace(/%40/g, "@")}`
+
 /**
  * The `mailto:` link that opens my mail app with a ready reply (RFC 6068):
  * addressed, with its subject and body, line breaks as CRLF. Nothing sends
@@ -203,7 +210,6 @@ export function taskDueDay(
  */
 export function mailtoOf(act: TaskAct & { via: "reply" }): string {
   const encode = (text: string): string =>
-    encodeURIComponent(text.replace(/\r?\n/g, "\r\n"))
-  const to = encodeURIComponent(act.to).replace(/%40/g, "@")
-  return `mailto:${to}?subject=${encode(act.subject)}&body=${encode(act.body)}`
+    encodeText(text.replace(/\r?\n/g, "\r\n"))
+  return `${mailtoAddress(act.to)}?subject=${encode(act.subject)}&body=${encode(act.body)}`
 }

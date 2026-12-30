@@ -51,16 +51,24 @@ const untaken = untakenTold("Quickfire: a pick for home", {
 export function quickfireCounts(pairing: Pairing): {
   readonly refused: number
   readonly waiting: number
+  /** When each that waits was picked. */
+  readonly since: ReadonlyArray<string>
 } {
   const picks = phoneQuickfireStore().picks()
   const by =
     pairing.kind === "paired" ? refusedBy(pairing.id) : new Set<string>()
-  const refused = picks.filter((pick) => by.has(pickId(pick))).length
-  return { refused, waiting: picks.length - refused }
+  const waits = picks.filter((pick) => !by.has(pickId(pick)))
+  return {
+    refused: picks.length - waits.length,
+    waiting: waits.length,
+    since: waits.map(({ at }) => at),
+  }
 }
 
 export const quickfireLane: Lane = {
   id: "quickfire",
+  // Its picks go after its sets are read, a few at most.
+  urgency: () => "brings",
   exchange: (send, { pairing, stands }) => {
     const refused = refusedBy(pairing)
     const store = phoneQuickfireStore()
@@ -90,6 +98,7 @@ export const quickfireLane: Lane = {
     ])
   },
   revision: () => phoneQuickfireStore().revision(),
+  whole: () => phoneQuickfireStore().revision(),
   subscribe: (listener) => phoneQuickfireStore().subscribe(listener),
   useCounts: (): LaneCounts => {
     const store = phoneQuickfireStore()

@@ -1,0 +1,18 @@
+{
+  "id": "C3100",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/home-dashboards",
+    "apps/www/src/routes/_dashboard/_lan/dashboards.tsx"
+  ],
+  "chose": "All twelve of home's dashboards have a card, under plain names of the page's own rather than Grafana's titles, in three groups: \"Is anything wrong?\" (what's broken, home's server, what's slowing home, space and backups, the nightly upgrade), \"One job at a time\" (the call and essays, the Jobs mailbox, voice notes, the game feed, calls to the outside) and \"Less often\" (the machine in detail, the cache). A card opens its dashboard in the same tab, so the phone's back returns to the cards.",
+  "options": [
+    "every dashboard, grouped, the two rarely needed ones last (taken)",
+    "only the five that answer whether anything is wrong",
+    "every dashboard in one list under Grafana's own titles"
+  ],
+  "gray": "The owner asked for a card per dashboard and left the order, the names and whether every one belongs open.",
+  "undo": "Record a call that moves this one, and edit DASHBOARD_GROUPS; a dashboard taken off the page also leaves ER3's proofs in the assurance ledger.",
+  "refs": ["#4562"]
+}

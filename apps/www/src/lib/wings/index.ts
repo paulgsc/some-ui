@@ -242,6 +242,7 @@ export const ROOMS: ReadonlyArray<Room> = [
   { id: "home-switches", wing: "operate", roots: ["/home-switches"] },
   { id: "asks", wing: "operate", roots: ["/asks"] },
   { id: "cooking", wing: "operate", roots: ["/cooking"] },
+  { id: "dashboards", wing: "operate", roots: ["/dashboards"] },
   {
     id: "resume-build",
     wing: "operate",

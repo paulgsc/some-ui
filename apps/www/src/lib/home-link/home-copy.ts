@@ -33,7 +33,9 @@
  * - **One read at a time, and only in front.** Asked while a read runs,
  *   the copy reads once more after it, however many asked: every screen
  *   that shows the kind can ask as it opens, and a pull, the app coming
- *   back and a screen opening at once are one read. Each ask goes through
+ *   back and a screen opening at once are one read. The app coming back, or a
+ *   screen opening, moments after a whole read has it read once more as that
+ *   read stops answering, however many came (`watch`, #4572). Each ask goes through
  *   the link's pace (`./pace`, HERD1). With the app in the background a
  *   read doesn't start, and one under way stops before its next ask.
  * - **A page at a time, read as every screen read of home is.** `pages`
@@ -71,6 +73,7 @@ import {
 } from "@some-ui/core-utils"
 import type { z } from "zod"
 
+import { createFresh, createShown } from "./freshness"
 import { readHome } from "./home-read"
 import type { Pairing } from "./model"
 import type { Asked } from "./while-busy"
@@ -131,10 +134,10 @@ export type DocCopy = Pick<Copy<unknown>, "held" | "over" | "past">
 type ReadSpec<P, C> = {
   /** The page's storage key. */
   readonly key: string
-  /** What to ask, in order, from where the last read left off: oldest first, but newest first where `apart`. */
+  /** What to ask, in order, from where the last read left off: oldest first, but newest first where `apart`. Null where home didn't say what there is. */
   readonly pages: (
     through: C | null
-  ) => ReadonlyArray<P> | Promise<ReadonlyArray<P>>
+  ) => ReadonlyArray<P> | Promise<ReadonlyArray<P> | null>
   /** Whether each page stands alone, as above; absent, each follows the last. */
   readonly apart?: boolean
   readonly ask: (page: P) => Promise<Asked>
@@ -447,6 +450,14 @@ export type HomeCopy<P = unknown> = {
   /** Reads from where the last read left off, once at a time, as above. */
   readonly refresh: () => Promise<void>
   /**
+   * Reads as a screen shows it and each time the app comes back to the front,
+   * until the returned stop; moments after a whole read, once that read stops
+   * answering (`./freshness`, #4572). `onLook` is told as each goes.
+   */
+  readonly watch: (onLook?: () => void) => () => void
+  /** How much longer the last read answers a screen that shows again, in ms; 0 when home is to be asked, or a read is out. */
+  readonly freshFor: () => number
+  /**
    * `refresh`, and whether home gave every page of a read begun since this was
    * asked: not from the background, where none is begun, though `ended` still
    * says how the last one did.
@@ -590,7 +601,10 @@ function copyOf<P, C>(
     readonly landed?: (under: string) => Promise<void>
   },
   landing: (page: P) => Landing<C> | Promise<Landing<C> | null>
-): Pick<HomeCopy<P>, "subscribe" | "refresh" | "readNow" | "ended"> & {
+): Pick<
+  HomeCopy<P>,
+  "subscribe" | "refresh" | "watch" | "freshFor" | "readNow" | "ended"
+> & {
   readonly shown: () => DocCopy
   /** Keeps `next` of the copy in its place; false, changing nothing, where the storage won't take it. */
   readonly change: (next: (was: Copy<C>) => Copy<C>) => boolean
@@ -679,6 +693,7 @@ function copyOf<P, C>(
     }
     const asking = spec.pages(current().through)
     const pages = asking instanceof Promise ? await asking : asking
+    if (pages === null) return false
     const passed: Array<ReadEnd<P>["passed"][number]> = []
     for (const page of pages) {
       if (!still() || !spec.inFront()) return false
@@ -730,6 +745,7 @@ function copyOf<P, C>(
     noteEnd(under.id, { kind: "read", passed, lacks: lacking() })
     return passed.length === 0
   }
+  const fresh = createFresh(spec)
   let running: Promise<boolean> | null = null
   // How many asked, and how many a read had begun for: asked while a read
   // runs, the copy reads once more after it.
@@ -749,6 +765,8 @@ function copyOf<P, C>(
         while (answered !== asked) {
           answered = asked
           isGiven = await readPages()
+          // The copy is the pairing's it was read under.
+          fresh.ended(isGiven, current().pairing)
         }
         return isGiven
       } finally {
@@ -761,6 +779,27 @@ function copyOf<P, C>(
   const refresh = async (): Promise<void> => {
     await readNow()
   }
+  let looking: Promise<void> | null = null
+  /**
+   * Joins the read under way, if any, since a screen showing again changed
+   * nothing here, and reads after it where it wasn't whole.
+   */
+  const look = (): Promise<void> => {
+    const one = async (): Promise<void> => {
+      try {
+        await running
+      } finally {
+        // One that shows while the read below is out waits for its end too.
+        looking = null
+      }
+      if (fresh.left() === 0) await refresh()
+    }
+    looking ??= one()
+    return looking
+  }
+  /** None while a read is out: what it finds may be older than what moved since. */
+  const freshFor = (): number => (running === null ? fresh.left() : 0)
+  const watch = createShown(look, freshFor, { isOut: () => running !== null })
   const shown = (): DocCopy => {
     const now = spec.pairing()
     if (now.kind === "unpaired") return NONE
@@ -800,5 +839,15 @@ function copyOf<P, C>(
     copy = next
     listeners.notify()
   }
-  return { shown, change, take, subscribe, refresh, readNow, ended }
+  return {
+    shown,
+    change,
+    take,
+    subscribe,
+    refresh,
+    watch,
+    freshFor,
+    readNow,
+    ended,
+  }
 }

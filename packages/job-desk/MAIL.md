@@ -41,6 +41,17 @@ yes (#3789), and off again by a PR that changes this one line. While home
 holds no outcome, one put here would wait unseen, and a rejection trashed
 on its strength would be lost to me.
 
+**Every message: off.**
+
+The line above chooses how the pass reads my mail. Unless it reads exactly
+`**Every message: on.**`, do the steps below and never open `MAIL-EVERY.md`.
+When it does, follow `MAIL-EVERY.md`, which says which of the steps below
+still hold: every message in my inbox is accounted for, and everything one
+asks of me is kept on its own (#4548). It is turned on by a PR that changes
+this line and writes the start day there, once the Jobs mailbox and home
+take what it writes and I run a phone build that reads it; until then a file
+could be refused, or a request kept where I can't see it.
+
 Why it exists (the owner, 2026-12-08, close paraphrase): reading job
 rejections in email hurts, and because of them I stopped applying. So the
 pass reads my email for me. It trashes promotions; for a job I applied to, it
@@ -273,7 +284,9 @@ summary or any PR, but for a ready reply's address, subject and body
      an application, a booking, scheduling or calendar confirmation (steps
      4 and 9 read those), a message about a reply, or anything about a job I
      didn't apply to;
-   - it asks nothing of me (one that does is below);
+   - it asks nothing of me (one that does is below), and says nothing of
+     a booking: one that does either is never kept as an application, since
+     step 7 would then trash what I need;
    - it names the company, and one role there or none, and the message
      itself, not only its thread, is in the inbox. One naming two roles,
      or a role with no company, is left. One naming the company and no
@@ -382,8 +395,8 @@ summary or any PR, but for a ready reply's address, subject and body
    fetched and step 3 kept, fetch the live decks into `<scratch>/brief/`
    as step 9 says, and run `steps` as step 9 does. Keep its `booked`: each
    step of mine that nothing ended and I didn't turn down, until a
-   while after its day (one I did leaves once its job asks again). Its `trash` and `due` are step 9's: do nothing
-   with them here. Never add to it or skip one. For each, also search the inbox for
+   while after its day (one I did leaves once its job asks again). Its `trash` and `due` are step 9's, and nothing
+   uses `appointments` yet: do nothing with them here. Never add to it or skip one. For each, also search the inbox for
    mail since its `sent` day by its company's distinctive word (the
    fingerprint's first part, or its `company`), as above, and add the
    results to those gathered.
@@ -614,7 +627,10 @@ summary or any PR, but for a ready reply's address, subject and body
    `BOARD_NOTICE_NOTES` doesn't list (written with the usual note, which
    step 7 can't tell from a person's reply), stays in the inbox: I must read it
    to act on it (C2433), and the message is there when I go to answer it. A reply that
-   waits is never trashed here: only step 9 may, once I let it pass.
+   waits is never trashed here: only step 9 may, once I let it pass. One
+   email may reject one job and ask about another: it is one that fits more
+   than one reading (step 5), so its rejection is never kept, as step 7
+   would then trash what still asks.
 
 7. **Finish.** A rejection, a viewed or a board's message notice whose outcome is
    kept, or a confirmation whose application is kept, but whose message an
@@ -639,7 +655,9 @@ summary or any PR, but for a ready reply's address, subject and body
    or `reply` with a board's note (a notice, C2435; those recorded before
    this trash go this way, as viewed ones do), that I didn't take back
    (whatever its age), and each `applied-…` item (a confirmation step 3
-   recorded, C2231; an application can't be taken back on the phone).
+   recorded, C2231; an application can't be taken back on the phone), each
+   message once, and none that also holds an ask, a booking or an outcome I
+   took back (TM1, `src/trash.ts`).
    Never add to it or skip one. For each, ask Gmail for that one
    message's labels by the Gmail id after `mail-`, never its text. If it is
    still in the inbox and not starred, trash it; if it is in Trash or
@@ -816,12 +834,13 @@ summary or any PR, but for a ready reply's address, subject and body
    It prints `trash`, `due` and `later`. Never add to any list or skip
    one.
 
-   **A reply I let pass.** Each id in `trash` is a reply I said "not this
-   one" to on the phone (the owner, 2026-12-10: "I don't feel comfortable,
+   **A reply I let pass.** Each id in `trash` is a message whose every ask I
+   let pass on the phone, and that holds nothing else to
+   keep it for (TM1, `src/trash.ts`) (the owner, 2026-12-10: "I don't feel comfortable,
    so actually you can go ahead and trash the email"). My answer is what
    makes the pass sure of it, so this is the one reply that asks something
-   it trashes. Ask Gmail for that one message's labels by the id its name
-   carries: if it is in Trash, gone, out of the inbox or starred, there is
+   it trashes. Ask Gmail for that one message's labels by the Gmail id after
+   `mail-`: if it is in Trash, gone, out of the inbox or starred, there is
    nothing to do. A board's message notice (its note a line of
    `BOARD_NOTICE_NOTES`) asks one thing, so in the inbox it is trashed by
    its labels alone. When its deck in `<scratch>/brief/` carries step 8's
@@ -929,7 +948,7 @@ record, not the pass's.
   board has a line in `BOARD_NOTICE_NOTES`, only once the mailbox keeps
   that outcome (`201` or `200`) and while I haven't taken that
   outcome back, in a decisions file of any age, trashes that one message, never its thread and never while it
-  is starred, in step 6 or, on a later run, in step 7, whose list
+  is starred or another file kept of it holds it (TM1, `src/trash.ts`), in step 6 or, on a later run, in step 7, whose list
   `finishWork` (`src/finish.ts`) decides; and in steps 6 and 7 trashes no
   other `reply`, nor a notice from a board the table doesn't list (step 9
   trashes a reply I let pass, C2044, under its own rule).
@@ -974,7 +993,7 @@ record, not the pass's.
   `BOARD_NOTICE_NOTES` (a notice kept with the old words would no longer
   read as one), changes `noticeBoardOf` so a kept notice's note reads as
   no board's or another note reads as a board's, or adds a line equal to a
-  value of `OUTCOME_NOTES`; of `src/finish.ts` that has `finishWork` return
+  value of `OUTCOME_NOTES`; of `src/finish.ts` or `src/trash.ts` that has `finishWork` return
   a `reply` without a board's note, a waiting file or one a withdrawal
   names, or leave out a kept notice, or that moves or renames it, or that removes, renames,
   moves or rewords `missingFolderProblem` so a missing folder's message no
@@ -1001,7 +1020,7 @@ record, not the pass's.
   removes `reply` from `OUTCOMES`.
 - _Scope:_ `packages/job-desk/MAIL.md`, and `reply` as an outcome and its
   notes (`noteFindings`, `BOARD_NOTICE_NOTES`, `noticeBoardOf`) in `src/outcome.ts`,
-  `src/waiting.ts` and `src/decisions.ts`; `finishWork` and
+  `src/waiting.ts` and `src/decisions.ts`; `trashable` in `src/trash.ts`; `finishWork` and
   `missingFolderProblem` in `src/finish.ts`, their export in `src/index.ts`, `scripts/finish.mjs`,
   `scripts/applications.mjs` and its script in `package.json`,
   `applicationsOf` in `src/applications.ts`,

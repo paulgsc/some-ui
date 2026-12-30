@@ -1,0 +1,23 @@
+{
+  "id": "C3090",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/jobs/concerns.ts",
+    "some-ui:apps/www/src/lib/jobs/drafts.ts",
+    "some-ui:apps/www/src/lib/jobs/model.ts",
+    "some-ui:apps/www/src/components/jobs/brief.tsx"
+  ],
+  "chose": "Work the owner began has a row of its own on Today, apart from what is new, only while it holds something. In progress is an ask they opened the page or reply of, or began to answer, kept with that phone's drafts and nowhere else. Saved for later is an answer, `later`, kept in the record on home, which counts only while the ask has no other answer and which no file for the runs says, so the ask still waits. Awaiting confirmation is a call or an interview they said they booked with no day yet, until their mail shows one. Opening something is said as opened and never counts as done. Not interested closes that request; closing the whole job is a second choice, which closes only the job's requests that were on the screen, and a later message from that employer still shows.",
+  "options": [
+    "`later` as a value of the answer the record already has (chosen)",
+    "`later` as an event of its own, with another to undo it",
+    "`later` kept with one phone's drafts, lost with the phone"
+  ],
+  "gray": "The design named these rows without saying what puts an ask in each, where that is kept, or what closing a whole job does to what comes after.",
+  "undo": "Stop offering Later and drop the rows; a `later` kept already reads as an ask that waits.",
+  "refs": [
+    "#4548",
+    "#4552"
+  ]
+}

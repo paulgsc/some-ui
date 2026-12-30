@@ -31,6 +31,7 @@ export const KIND_NAMES: Readonly<Record<Of, string>> = {
   scene: "Scene notes",
   soundbite: "Soundbites",
   jobs: "Jobs notes",
+  "jobs-answer": "Why you said no to employers",
   "rust-round": "Rust Rounds notes",
   interview: "Interview takes",
   hunch: "Things you said to the shop",
@@ -417,6 +418,10 @@ export const DELETABLE_NAMES: Readonly<
   scene: { one: "scene note", many: "scene notes" },
   soundbite: { one: "soundbite", many: "soundbites" },
   jobs: { one: "Jobs note", many: "Jobs notes" },
+  "jobs-answer": {
+    one: "reason you said no to an employer",
+    many: "reasons you said no to employers",
+  },
   "rust-round": { one: "Rust Rounds note", many: "Rust Rounds notes" },
   interview: { one: "interview take", many: "interview takes" },
   hunch: { one: "thing said to the shop", many: "things said to the shop" },
@@ -463,6 +468,10 @@ const STAYS_HERE: Readonly<
   jobs: {
     one: "The Jobs record it was said for",
     many: "The Jobs record they were said for",
+  },
+  "jobs-answer": {
+    one: "Your answer, in the Jobs record",
+    many: "Your answers, in the Jobs record",
   },
   "rust-round": {
     one: "Its place in Rust Rounds: the card or week ticket it was said on",

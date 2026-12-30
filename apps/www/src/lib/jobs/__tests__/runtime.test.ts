@@ -1,5 +1,5 @@
 import { inMemoryStorage } from "@some-ui/core-utils"
-import type { HomeCall, KeyedStorage } from "@some-ui/core-utils"
+import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import type { Digest } from "@some-ui/job-desk"
 import { DecisionsSchema } from "@some-ui/job-desk"
 import { describe, expect, it, vi } from "vitest"
@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest"
 import { UNREAD_RECORDS } from "@/test-support/unread-record"
 import { isFile } from "@/lib/jobs/files"
 import { FORM_USE_KEY } from "@/lib/jobs/form-use"
-import { exchangeJobs } from "@/lib/jobs/home"
+import { exchangeJobs, JOBS_BRINGS } from "@/lib/jobs/home"
 import type { JobEvent, PickRef, VoiceNote } from "@/lib/jobs/model"
 import { DIGESTS_KEPT, EMPTY, UNTOUCHED_MAX } from "@/lib/jobs/model"
 import { NO_NOTICE } from "@/lib/jobs/notice"
@@ -419,7 +419,7 @@ describe("createJobsRuntime", () => {
           },
           sync: (): void => {
             push()
-            runtime.keeping.merged([...held], first)
+            runtime.keeping.merged([...held], first, 0)
             first = false
           },
           file: (): ReadonlyArray<string> | null => {
@@ -1182,7 +1182,11 @@ describe("createJobsRuntime", () => {
       return {
         p,
         open,
-        exchange: (on) => exchangeJobs(on.keeping, send),
+        // The lane's run, then home's whole record read beside it.
+        exchange: async (on): Promise<HomeExchanged> => {
+          await exchangeJobs(on.keeping, send)
+          return JOBS_BRINGS[2](on.keeping, send)
+        },
         wait,
         putAway,
       }
@@ -1729,7 +1733,7 @@ describe("createJobsRuntime", () => {
     expect(outcome).toMatchObject({ type: "outcome", on: "2026-10-19" })
   })
 
-  it("leaves a form's draft and a take in hand as they are while a run with home takes picks in (PULL2)", async () => {
+  it("leaves a form's draft and a take in hand as they are while a read of home takes picks in (PULL2)", async () => {
     vi.useFakeTimers()
     try {
       const runtime = createJobsRuntime(
@@ -1751,7 +1755,7 @@ describe("createJobsRuntime", () => {
               : { events: [], runs: [] }
           ),
         })
-      await exchangeJobs(runtime.keeping, send)
+      await JOBS_BRINGS[0](runtime.keeping, send)
 
       expect(runtime.getSnapshot().state.current).toBe(today.day)
       expect(runtime.getSnapshot().drafts).toEqual(drafts)

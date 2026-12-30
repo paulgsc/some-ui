@@ -1,7 +1,7 @@
 /**
  * Read aloud's paces and sentence tally as home keeps them, joined with the
- * phone's own (HOME-STATE HS3, #4050). www's drain hands in what home
- * answered; what the phone sends is `readAloudForHome`, and what either
+ * phone's own (HOME-STATE HS3, #4050). www hands in what home
+ * answered, read beside its drain or in it; what the phone sends is `readAloudForHome`, and what either
  * keeps of a word or a sentence once joined is `read-aloud/records` and
  * `read-aloud/tally`'s to say.
  *

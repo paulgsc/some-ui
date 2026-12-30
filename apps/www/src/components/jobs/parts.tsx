@@ -18,13 +18,15 @@ import type { Pairing } from "@/lib/home-link/model"
 import { RESUME_BUILDER } from "@/lib/home-web"
 import type { JobsSnapshot } from "@/lib/jobs"
 import { phoneJobs } from "@/lib/jobs"
+import { BRIEF_WORDS } from "@/lib/jobs/brief-words"
 import type { JourneyContext } from "@/lib/jobs/journey"
 import type { ShareKind } from "@/lib/jobs/model"
-import { formTakes, SCOUT_OWNER } from "@/lib/jobs/voice-forms"
+import { SCOUT_OWNER, askOf, formTakes } from "@/lib/jobs/voice-forms"
 import {
   openFromDrive,
   pickVoiceGoesHome,
   voiceGoesHome,
+  recordLacking,
 } from "@/lib/jobs/words"
 import type { Journey, Noun } from "@/lib/journey"
 import { lookIn } from "@/lib/share-files"
@@ -52,6 +54,14 @@ export function builderHref(
     pick: id,
   }).toString()}`
 }
+
+/** Where `owner`'s notes go, said under them. */
+const goesWhere = (owner: string): string =>
+  askOf(owner) !== null
+    ? BRIEF_WORDS.sayWhyStays
+    : owner === SCOUT_OWNER
+      ? voiceGoesHome
+      : pickVoiceGoesHome
 
 /**
  * `owner`'s voice notes on the take pattern's parts: tap to talk, tap to
@@ -104,7 +114,7 @@ export const VoiceNotes = ({
         label="Voice notes"
       />
       <p className="text-muted-foreground text-xs">
-        {hint}. {owner === SCOUT_OWNER ? voiceGoesHome : pickVoiceGoesHome}
+        {hint}. {goesWhere(owner)}
       </p>
     </div>
   )
@@ -213,10 +223,19 @@ export const FileProblem = ({
   )
 }
 
-/** What the record refused to keep, said once. */
+/** What the record refused to keep, said once; else that it lacks some of home's (JR1). */
 export const Problem = (): JSX.Element | null => {
-  const { problem } = useJobs()
-  return problem === null ? null : (
+  const { problem, state } = useJobs()
+  const { recordLacks, recordRead } = state.home
+  if (problem === null) {
+    const says = recordLacking(recordLacks, recordRead)
+    return says === null ? null : (
+      <Notice key={says} tone="warning" dismissible>
+        {says}
+      </Notice>
+    )
+  }
+  return (
     <Notice tone="danger" onDismiss={() => phoneJobs().dismissProblem()}>
       {problem}
     </Notice>

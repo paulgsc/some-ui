@@ -102,6 +102,12 @@ export function spanSaid(
   return "again"
 }
 
+/** What home says of each event and week, filled in as it says it. */
+export type SpansHeard = {
+  readonly said: Record<string, SpanSaid>
+  readonly weeks: Record<string, ReadonlyArray<HomeSpan>>
+}
+
 export type SpansExchanged = {
   readonly exchanged: HomeExchanged
   /** What home said of each event sent, by `eventKey`. */
@@ -120,15 +126,16 @@ export type SpansExchanged = {
  * then reads each of `weeks`, and the week of each span another device
  * started that home took this phone's answer to (WKT1): only home's answer
  * names it. Throws what `send` throws when home doesn't
- * answer.
+ * answer, or the run is stopped: `into` has what home said by then.
  */
 export async function exchangeWorkSpans(
   send: HomeCall,
   events: ReadonlyArray<SpanEvent>,
   atHome: (key: string) => EventAtHome,
-  weeks: ReadonlyArray<string>
+  weeks: ReadonlyArray<string>,
+  into: SpansHeard = { said: {}, weeks: {} }
 ): Promise<SpansExchanged> {
-  const said: Record<string, SpanSaid> = {}
+  const { said } = into
   const heard = (key: string): EventAtHome => {
     const answer = said[key]
     if (answer === "held" || answer === "refused") return answer
@@ -151,7 +158,12 @@ export async function exchangeWorkSpans(
     events.filter((each) => each.kind === "start").map((each) => each.id)
   )
 
-  const answeredHere = new Set<string>()
+  /**
+   * The close of each span another device started that home took here, and the
+   * week it names: held only once that week is read, since nothing else on
+   * this phone names it and the close would not go again (WKT1).
+   */
+  const answeredHere = new Map<string, string>()
   // One at a time, in the order kept, so a start held in this run lets its
   // close go in the same run.
   for (const event of events) {
@@ -168,14 +180,17 @@ export async function exchangeWorkSpans(
     said[eventKey(event)] = spanSaid(event, answer)
     if (event.kind === "close" && !startsHere.has(event.id)) {
       const written = readAs(WrittenSchema, answer.body)
-      if (written !== null) answeredHere.add(written.span.week)
+      if (written !== null && said[eventKey(event)] === "held") {
+        answeredHere.set(eventKey(event), written.span.week)
+        said[eventKey(event)] = "again"
+      }
     }
   }
 
-  const read: Record<string, ReadonlyArray<HomeSpan>> = {}
+  const read = into.weeks
   let open: OpenSpan | null | undefined
   let failed: HomeExchanged | null = null
-  for (const week of new Set([...weeks, ...answeredHere])) {
+  for (const week of new Set([...weeks, ...answeredHere.values()])) {
     const answer = await send(
       "GET",
       `${SPANS_PATH}?week=${encodeURIComponent(week)}`
@@ -192,6 +207,7 @@ export async function exchangeWorkSpans(
       continue
     }
     read[week] = spans.spans
+    for (const [key, of] of answeredHere) if (of === week) said[key] = "held"
     open = spans.open === null ? null : openOfHome(spans.open)
   }
   // A close on its way too: home still holds its span open.

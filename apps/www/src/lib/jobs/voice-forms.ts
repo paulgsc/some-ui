@@ -14,9 +14,17 @@ import { standingOf } from "./standing"
 /** Voice ids the log names: no longer a draft's to set aside. */
 export function named(log: ReadonlyArray<JobEvent>): Set<string> {
   const ids = new Set<string>()
-  for (const e of log) if ("voice" in e) for (const id of e.voice) ids.add(id)
+  for (const e of log) for (const id of namedBy(e)) ids.add(id)
   return ids
 }
+
+/** The voice notes `e` names; none for an event that names none. */
+export const namedBy = (
+  e: Pick<JobEvent, "type"> | { readonly voice?: ReadonlyArray<string> }
+): ReadonlyArray<string> => ("voice" in e ? (e.voice ?? []) : [])
+
+/** The most notes one no names, as home takes them (C3095). */
+export const MAX_ANSWER_VOICE = 20
 
 /** A pick's event that names voice notes. */
 export function carriesPickVoice(
@@ -73,6 +81,15 @@ export function pickOwner(
   return `${day}/${pickId}/${form}`
 }
 
+const ASK = "ask/"
+
+/** The owner the ask `outcomeId`'s draft and its spoken reason are kept under. */
+export const askOwner = (outcomeId: string): string => `${ASK}${outcomeId}`
+
+/** The ask whose form `owner` is, or null for a pick's or the scout's. */
+export const askOf = (owner: string): string | null =>
+  owner.startsWith(ASK) ? owner.slice(ASK.length) : null
+
 /** The pick whose form `owner` is, or null for the scout's. */
 function pickOf(owner: string): { day: string; pickId: string } | null {
   const at =
@@ -90,6 +107,10 @@ function pickOf(owner: string): { day: string; pickId: string } | null {
  * is it `inUse`, open now or used as lately (`./form-use`). Its notes no event
  * names go, those in the draft and those out of it alike.
  *
+ * An ask's form is given up on the same way once the ask waits on me no more
+ * (`waits`): settled by my mail, ended or taken back. One I answered filed its
+ * notes with the answer.
+ *
  * Two kinds of form are never given up on: the scout's, which stays open for
  * the next scout, whose event files what is out of its draft; and one of a
  * pick taken and never debriefed, which stays open.
@@ -99,27 +120,31 @@ function pickOf(owner: string): { day: string; pickId: string } | null {
 export function abandonedVoice(
   state: JobsState,
   today: string,
-  inUse: ReadonlySet<string>
+  inUse: ReadonlySet<string>,
+  waits: ReadonlySet<string>
 ): ReadonlyMap<string, NonNullable<VoiceNote["filed"]>> {
   const given = new Map<string, NonNullable<VoiceNote["filed"]>>()
   for (const owner of new Set(state.voice.map((note) => note.owner))) {
-    const pick = pickOf(owner)
-    if (pick === null || inUse.has(owner)) continue
+    const [pick, ask] = [pickOf(owner), askOf(owner)]
+    if ((pick === null && ask === null) || inUse.has(owner)) continue
     const notes = formVoice(state, owner)
     const waited = notes.every((note) => {
       const at = new Date(note.at ?? "")
       // One kept before the phone noted when is as old as its digest.
-      const said = Number.isNaN(at.getTime()) ? pick.day : pacificDay(at)
+      const said = Number.isNaN(at.getTime())
+        ? (pick?.day ?? "")
+        : pacificDay(at)
       return hasLapsed(said, today)
     })
-    if (
-      waited &&
-      standingOf(state, pick.day, pick.pickId, today).kind !== "open"
-    )
+    const isClosed =
+      pick === null
+        ? ask !== null && !waits.has(ask)
+        : standingOf(state, pick.day, pick.pickId, today).kind !== "open"
+    if (waited && isClosed)
       for (const { id, at } of notes)
         given.set(id, {
-          ref: `${pick.day}:${pick.pickId}`,
-          at: at ?? new Date(pick.day).toISOString(),
+          ref: pick === null ? (ask ?? "") : `${pick.day}:${pick.pickId}`,
+          at: at ?? new Date(pick?.day ?? today).toISOString(),
         })
   }
   return given

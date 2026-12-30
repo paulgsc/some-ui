@@ -33,7 +33,7 @@
  */
 import { describe, expect, it, vi } from "vitest"
 
-import { CHECK_MS } from "@/lib/pull-refresh/model"
+import { CHECK_MS, FRESH_MS } from "@/lib/pull-refresh/policy"
 import type { Refresher } from "@/lib/pull-refresh/refreshers"
 import { createRefreshers } from "@/lib/pull-refresh/refreshers"
 
@@ -216,6 +216,156 @@ describe("the refresh port", () => {
         await started()
         expect(checks).toHaveLength(3)
       }
+    }
+  })
+
+  /** A set on a clock the test moves, with one refresher that counts its checks. */
+  const counted = (
+    over: Partial<Refresher> = {}
+  ): {
+    refreshers: ReturnType<typeof createRefreshers>
+    clock: { now: number }
+    check: ReturnType<typeof vi.fn<() => Promise<void>>>
+  } => {
+    const clock = { now: 1_000 }
+    const refreshers = createRefreshers(() => clock.now)
+    const check = vi.fn(() => Promise.resolve())
+    refreshers.register({
+      what: "the feed",
+      checkAgain: check,
+      stands: () => true,
+      ...over,
+    })
+    return { refreshers, clock, check }
+  }
+
+  it("doesn't ask again what it read moments ago, until FRESH_MS after (HERD5)", async () => {
+    const { refreshers, clock, check } = counted()
+    await refreshers.checkAll()
+    clock.now += FRESH_MS - 1
+    expect(await refreshers.checkAll()).toEqual([])
+    expect(check).toHaveBeenCalledTimes(1)
+    clock.now += 1
+    await refreshers.checkAll()
+    expect(check).toHaveBeenCalledTimes(2)
+  })
+
+  it("asks one that doesn't say its read stands, or says it no longer does, each time (HERD5)", async () => {
+    let stands = true
+    for (const { refreshers, check } of [
+      counted({ stands: undefined }),
+      counted({ stands: () => stands }),
+    ]) {
+      stands = true
+      await refreshers.checkAll()
+      stands = false
+      await refreshers.checkAll()
+      expect(check).toHaveBeenCalledTimes(2)
+    }
+  })
+
+  it("leaves out what a read of the screen's own has got since its check failed", async () => {
+    let at: number | null = 5
+    const refreshers = createRefreshers(() => 10)
+    refreshers.register({
+      what: "the picks",
+      checkAgain: () => Promise.reject(new Error("busy")),
+      lastRead: () => at,
+    })
+    // What is on the page still stands, and this check of it failed.
+    refreshers.register({
+      what: "the preview",
+      checkAgain: () => Promise.reject(new Error("away")),
+      stands: () => true,
+    })
+    const slow = held("home")
+    refreshers.register(slow)
+    const pull = refreshers.checkAll()
+    await vi.waitFor(() =>
+      expect(refreshers.soFar()).toEqual({
+        unread: ["the picks", "the preview"],
+        still: ["home"],
+      })
+    )
+    at = 10
+    expect(refreshers.soFar().unread).toEqual(["the preview"])
+    // Read before the clock was set back.
+    at = 11
+    expect(refreshers.soFar().unread).toEqual(["the picks", "the preview"])
+    at = 10
+    slow.answer()
+    expect(await pull).toEqual(["the preview"])
+  })
+
+  it("names as unread one that fell short though the rest of it is still out", async () => {
+    const refreshers = createRefreshers()
+    let isShort = false
+    refreshers.register({ ...held("home"), fellShort: () => isShort })
+    void refreshers.checkAll()
+    await started()
+    expect(refreshers.soFar()).toEqual({ unread: [], still: ["home"] })
+    isShort = true
+    expect(refreshers.soFar()).toEqual({ unread: ["home"], still: [] })
+  })
+
+  it("never names one a pull can't fail on, nor a time still to come", async () => {
+    const clock = { now: 10 }
+    const refreshers = createRefreshers(() => clock.now)
+    refreshers.register({ ...held("this version"), unsaid: true })
+    refreshers.register({ ...held("the picks"), lastRead: () => 10 })
+    void refreshers.checkAll()
+    await started()
+    expect(refreshers.soFar().still).toEqual(["the picks"])
+    expect(refreshers.lastRead(["the picks"])?.at).toBe(10)
+    clock.now = 9
+    expect(refreshers.lastRead(["the picks"])).toBeNull()
+  })
+
+  it("asks again after a check that failed, and after the clock was set back past the read (HERD5)", async () => {
+    const { refreshers, clock, check } = counted()
+    check.mockRejectedValueOnce(new Error("away"))
+    expect(await refreshers.checkAll()).toEqual(["the feed"])
+    expect(await refreshers.checkAll()).toEqual([])
+    expect(check).toHaveBeenCalledTimes(2)
+    clock.now -= 1
+    await refreshers.checkAll()
+    expect(check).toHaveBeenCalledTimes(3)
+  })
+
+  it("asks again once the phone wrote to home, before, during or after the check (HERD5)", async () => {
+    for (const when of ["before", "during", "after"] as const) {
+      const { refreshers, clock, check } = counted()
+      check.mockImplementationOnce(() => {
+        if (when === "during") refreshers.changed()
+        clock.now += 10
+        return Promise.resolve()
+      })
+      if (when === "before") {
+        refreshers.changed()
+        clock.now += 1
+      }
+      await refreshers.checkAll()
+      if (when === "after") refreshers.changed()
+      clock.now += 1
+      await refreshers.checkAll()
+      // One read whole since the write still answers.
+      expect(check).toHaveBeenCalledTimes(when === "before" ? 1 : 2)
+      await refreshers.checkAll()
+      expect(check).toHaveBeenCalledTimes(when === "before" ? 1 : 2)
+    }
+  })
+
+  it("asks once more after a write, however the clock was set back around it (HERD5)", async () => {
+    for (const when of ["before the write", "after the write"] as const) {
+      const { refreshers, clock, check } = counted()
+      await refreshers.checkAll()
+      if (when === "before the write") clock.now -= 5
+      refreshers.changed()
+      if (when === "after the write") clock.now -= 600
+      clock.now += 6
+      await refreshers.checkAll()
+      await refreshers.checkAll()
+      expect(check, when).toHaveBeenCalledTimes(2)
     }
   })
 })

@@ -550,10 +550,15 @@ export async function drainHome(
     korean: korean.onPhone,
   })
   if (koreanEnded !== null) return koreanEnded
-  const hunches = await sendHunches(ports.hunchesGoing(), send)
-  if (ports.stands()) ports.hunchesAnswered(hunches.answered, hunches.refused)
+  const hunches = await sendHunches(
+    ports.hunchesGoing(),
+    send,
+    (answered, refused) => {
+      if (ports.stands()) ports.hunchesAnswered(answered, refused)
+    }
+  )
   if (hunches.ended !== null) return hunches.ended
-  if (hunches.refused.size > 0) short ??= "refused"
+  if (hunches.isRefused) short ??= "refused"
 
   if (copied.kind === "failed") return copied
   return short === null ? { kind: "synced" } : failed(short)

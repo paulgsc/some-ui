@@ -205,6 +205,24 @@ pull_end() {
   echo none
 }
 
+# Waits until home has heard nothing for freshSeconds, at most 3 min: a run
+# still going would end just before the phase's pull and answer it.
+quiet_home() {
+  local fresh quiet
+  fresh=$(budget_of .freshSeconds)
+  for _ in $(seq 1 180); do
+    curl -sf "$control/all" > "$out/all-now.json" || true
+    quiet=$(node -e '
+const { requests } = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))
+const last = requests.reduce((at, r) => Math.max(at, r.at), 0)
+console.log(Math.floor((Date.now() - last) / 1000))
+' "$out/all-now.json" 2> /dev/null || echo 0)
+    [ "$quiet" -lt "$fresh" ] || return 0
+    sleep 1
+  done
+  return 1
+}
+
 # One phase: reset home's per-phase count, run its gestures, let it settle,
 # record what home heard and how the pulls ended. $1 name, then the command
 # that drives it. The budget is checked once, over the whole run, after the
@@ -212,6 +230,9 @@ pull_end() {
 phase() {
   local name=$1
   shift
+  # What was read just before is not read again by a pull (HERD5, FRESH_MS in
+  # lib/pull-refresh/policy.ts), so each phase starts once nothing was.
+  quiet_home || fail "$name: home was still being asked 3 min on, so what a pull reads again can't be told"
   curl -sf -X POST "$control/reset" > /dev/null
   local before
   before=$(native_count "$PULL_CHECKED")
@@ -301,12 +322,14 @@ pull_then_back() {
 }
 
 background() {
+  local end pull_at
   adb shell input keyevent 3
   sleep 15
+  # Coming back runs the lanes, and that run answers the pull after it
+  # (HERD5): home's reads count from the coming back.
+  pull_at=$(date +%s%3N)
   adb shell am start -W -n "$pkg/.WingPractice" > /dev/null
   sleep 5
-  local end pull_at
-  pull_at=$(date +%s%3N)
   end=$(one_pull)
   lanes_read "$pull_at" "background: after coming back from the background" > /dev/null || true
   echo "$end"
@@ -320,11 +343,12 @@ offline() {
   sleep 5
   local cut
   cut=$(one_pull)
+  local back pull_at
+  # As in background.
+  pull_at=$(date +%s%3N)
   adb shell svc wifi enable || true
   adb shell svc data enable || true
   sleep 15
-  local back pull_at
-  pull_at=$(date +%s%3N)
   back=$(one_pull)
   if [ "$(adb shell pidof "$pkg" | tr -d '\r')" != "$pid_before" ]; then
     fail_refresh "offline: the app's process changed across the network toggle (it restarted)"

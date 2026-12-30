@@ -14,20 +14,20 @@ import type { Known } from "@/lib/clock/fold"
 import { fold, withHome } from "@/lib/clock/fold"
 import {
   homeRecords,
-  refreshHomeRecords,
+  homeRecordsCopy,
   subscribeHomeRecords,
 } from "@/lib/clock/home-records"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { clockRecords, subscribeClockRecords } from "@/lib/clock/records"
 import {
-  refreshSeason,
+  watchSeason,
   seasonGames,
   subscribeSeason,
 } from "@/lib/clock/season-home"
 import {
   recordedPractice,
-  refreshRecorded,
+  watchRecorded,
   subscribeRecorded,
 } from "@/lib/clock/sittings-home"
 import { minuteOf } from "@/lib/clock/time"
@@ -35,7 +35,6 @@ import { policyOf } from "@/lib/clock/tune"
 import type { Minute } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
 import { whileWatched } from "@/lib/home-link/moved"
-import { onFront } from "@/lib/home-link/visibility"
 
 export function useClockKnown(): {
   readonly now: Minute
@@ -63,17 +62,14 @@ export function useClockKnown(): {
   // A new time zone moves where the days Clock reads begin: read again.
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   useEffect(() => {
-    const refresh = (): void => {
-      void refreshSeason()
-      void refreshRecorded()
-    }
-    refresh()
-    const stop = onFront(refresh)
     // Another phone may have told home something while this one was away, or tells it now.
-    const unwatch = whileWatched("clock", refreshHomeRecords)
+    const stops = [
+      watchSeason(),
+      watchRecorded(),
+      whileWatched("clock", homeRecordsCopy),
+    ]
     return (): void => {
-      stop()
-      unwatch()
+      for (const stop of stops) stop()
     }
   }, [today, zone])
   return { now, known, records: all, policy }

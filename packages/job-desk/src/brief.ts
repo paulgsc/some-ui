@@ -3,7 +3,7 @@ import { mentionsWord } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import { AppliedPartSchema, lineOf } from "./application"
-import { mailboxFindings } from "./from-mail"
+import { excerptFindings, mailboxFindings } from "./from-mail"
 import { FORBIDDEN_TERMS } from "./policy"
 import type { Applied, Happens, NextStepKind, Request } from "./request"
 import {
@@ -293,7 +293,12 @@ export type JobBrief = z.infer<typeof JobBriefSchema>
 /** A deck's step, the same whatever its version. */
 export type Step = {
   readonly kind: NextStepKind
+  /** The day they ask it by; before /4 it may be the day it is set for. */
   readonly by: string | null
+  /** The day it happens, or a test is due; null when none is set yet. */
+  readonly on: string | null
+  /** The last day anything can still come of it, or null when they named none. */
+  readonly until: string | null
   readonly minutes: number | null
   readonly act: StepAct | null
 }
@@ -324,30 +329,38 @@ function actOf({ page, reply }: Request): StepAct | null {
 
 /**
  * The step a deck asks: a /2 page reads as a link, and no page as no act. A
- * /4 request's one day is the day to answer by, else the day it is set for or
- * the last one offered, which the versions before it never told apart,
- * as my own day (`ownDay`).
+ * /4 request tells the day to answer by from the day it happens, which the
+ * versions before it never did, so theirs is each; all are my own days
+ * (`ownDay`). A day only offered is none it happens on: I haven't picked it.
  */
 export function stepOf(brief: JobBrief): Step {
   if (brief.schema === BRIEF_SCHEMA_4) {
     const request = brief.cards[0]
     const { kind, replyBy, happens, minutes } = request
-    const by =
-      replyBy === null
-        ? happens === null
-          ? null
-          : lastDay(happens)
-        : ownDay(replyBy)
-    return { kind, by, minutes, act: actOf(request) }
+    const last = happens === null ? null : lastDay(happens)
+    const by = replyBy === null ? last : ownDay(replyBy)
+    const set = happens?.is === "set" ? last : null
+    return {
+      kind,
+      by,
+      // An assessment is done by its day; any other step has a day of its own.
+      on: set ?? (kind === "assessment" && replyBy !== null ? by : null),
+      // One set for after the day to answer by may still happen.
+      until: by !== null && set !== null && set > by ? set : by,
+      minutes,
+      act: actOf(request),
+    }
   }
   if (brief.schema === BRIEF_SCHEMA) {
     const { kind, by, minutes, act } = brief.cards[0]
-    return { kind, by, minutes, act }
+    return { kind, by, on: by, until: by, minutes, act }
   }
   const { kind, by, minutes, portal } = brief.cards[0]
   return {
     kind,
     by,
+    on: by,
+    until: by,
     minutes,
     act: portal === null ? null : { via: "link", url: portal },
   }
@@ -421,6 +434,77 @@ export function standingBriefs(
     }
   }
   return new Map([...best].map(([id, { file }]) => [id, file]))
+}
+
+/**
+ * What is wrong with a brief against the message it was read from, whose own
+ * text is `text`, or null when none was given: a /4 excerpt must be in it
+ * word for word, so one is never put unchecked (#4555, gate 5).
+ */
+export function againstMessage(
+  file: JobBrief,
+  text: string | null
+): ReadonlyArray<string> {
+  const excerpt = requestOf(file)?.excerpt ?? null
+  if (excerpt === null) return []
+  return text === null
+    ? ["Check it against the message: give a file of the message's text too."]
+    : excerptFindings(excerpt, text)
+}
+
+/** An ask as its email came: when, and the job it was matched to, if any. */
+export type AskSent = {
+  readonly sent: string
+  readonly fingerprint: string | null
+}
+
+/**
+ * Each ask a later one takes the place of (`replaces`, an interview moved)
+ * and the last that does, from the standing decks, every ask as it was sent,
+ * and those I took back (`withdrawn`). An ask replaces only one sent before
+ * it, and what that one replaced in its turn, whatever came of the later
+ * since; one I took back replaces nothing itself. Two asks of two jobs never
+ * replace each other: a deck that says so named the wrong one. One matched to
+ * no job is of the job of what it replaced.
+ */
+export function replacedIn(
+  decks: ReadonlyMap<string, JobBrief>,
+  asks: ReadonlyMap<string, AskSent>,
+  withdrawn: ReadonlySet<string>
+): ReadonlyMap<string, string> {
+  const at = (id: string): number => Date.parse(asks.get(id)?.sent ?? "")
+  /** What `id` replaces by its own deck, whatever the jobs; one sent before it. */
+  const before = (id: string): string | null => {
+    const deck = decks.get(id)
+    const earlier =
+      deck === undefined ? null : (requestOf(deck)?.replaces ?? null)
+    return earlier !== null && at(id) > at(earlier) ? earlier : null
+  }
+  const jobOf = (id: string): string | null => {
+    // Each is sent before the last, so this ends.
+    for (let on: string | null = id; on !== null; on = before(on)) {
+      const job = asks.get(on)?.fingerprint ?? null
+      if (job !== null) return job
+    }
+    return null
+  }
+  const mayBeOneJob = (a: string, b: string): boolean => {
+    const [one, other] = [jobOf(a), jobOf(b)]
+    return one === null || other === null || one === other
+  }
+  const replaced = new Map<string, string>()
+  for (const id of decks.keys()) {
+    if (withdrawn.has(id)) continue
+    let later = id
+    for (;;) {
+      const earlier = before(later)
+      if (earlier === null || !mayBeOneJob(later, earlier)) break
+      const held = replaced.get(earlier)
+      if (held === undefined || at(id) > at(held)) replaced.set(earlier, id)
+      later = earlier
+    }
+  }
+  return replaced
 }
 
 const words = (text: string): number =>
