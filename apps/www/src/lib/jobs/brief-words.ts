@@ -50,6 +50,22 @@ const STEP: Readonly<Record<NextStepKind, StepWords>> = {
   },
 }
 
+/** What they ask of a call or interview they asked for before, in place of `asks` (#4640). */
+const ANEW: Readonly<
+  Partial<
+    Record<NextStepKind, { readonly moved: string; readonly again: string }>
+  >
+> = {
+  "phone-screen": {
+    moved: "They’ve changed the time of your call.",
+    again: "They’ve written again about your call.",
+  },
+  interview: {
+    moved: "They’ve changed the time of your interview.",
+    again: "They’ve written again about your interview.",
+  },
+}
+
 export const BRIEF_WORDS = {
   /** A company no email or posting gave a name for. */
   noName: "A company not named",
@@ -76,6 +92,14 @@ export const BRIEF_WORDS = {
     suggestion: "Go through, or not",
   } satisfies Record<BriefCardKind, string>,
   step: STEP,
+  /** What they ask: anew, where it takes the place of an earlier ask of its kind. */
+  asks: (
+    kind: NextStepKind,
+    instead: { readonly how: "moved" | "again" | "other" } | null
+  ): string =>
+    (instead === null || instead.how === "other"
+      ? undefined
+      : ANEW[kind]?.[instead.how]) ?? STEP[kind].asks,
   /** The step's facts, on its card. */
   /** Their day: when it's due, or when it's set for, which the reply may not tell apart. */
   by: (day: string): string => `Their date: ${formatDay(day)}`,

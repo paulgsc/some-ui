@@ -9,7 +9,12 @@
 import type { JSX } from "react"
 import { sampleBrief } from "@some-ui/job-desk/sample"
 
-import { seedAppointments, seedRequests } from "@/test-support/jobs-asks"
+import {
+  REPLACED,
+  REPLACED_BOOKING,
+  seedAppointments,
+  seedRequests,
+} from "@/test-support/jobs-asks"
 import { UNPAIRED } from "@/lib/home-link/model"
 import { phoneJobs } from "@/lib/jobs"
 import type { Level } from "@/lib/jobs/concerns"
@@ -188,6 +193,22 @@ const Booked = (): JSX.Element => {
 
 const BookedSlide = slide("09", 3)
 
+let moved = false
+const seedMoved = (): void => {
+  seedInbox()
+  if (moved) return
+  moved = true
+  phoneJobs().keeping.merged([REPLACED, REPLACED_BOOKING], false, 0)
+}
+
+/** An interview they moved, whose first time my mail had booked (#4640). */
+const Moved = (): JSX.Element => {
+  seedMoved()
+  return <MovedSlide />
+}
+
+const MovedSlide = slide("09", 0)
+
 const PassSlide = slide("04", 3)
 
 /** Letting one pass, of a job that asked two things. */
@@ -241,6 +262,7 @@ export const BRIEF_FIXTURES = {
   "ask-company": routed(slide("05", 2), "/jobs/brief/x"),
   "ask-action": routed(slide("09", 3), "/jobs/brief/x"),
   "ask-booked": routed(Booked, "/jobs/brief/x"),
+  "ask-moved": routed(Moved, "/jobs/brief/x"),
   "ask-notice": routed(slide("13", 0), "/jobs/brief/x"),
   "ask-bare": routed(AskBare, "/jobs/brief/x"),
 }

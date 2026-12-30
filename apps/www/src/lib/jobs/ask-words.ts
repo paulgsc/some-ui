@@ -262,6 +262,11 @@ export const ASK_WORDS = {
     `Open it on ${boardLabels[board]}, then say here what you did.`,
   /** A booked step whose request this phone doesn’t have, so nothing names its job. */
   unlisted: "A job no longer listed here",
+  /** Of an ask that takes an earlier one's place: the time that had, when known. */
+  insteadOf: (at: When | null): string =>
+    at === null
+      ? "This takes the place of what they asked before."
+      : `This takes the place of the one set for ${whenSaid(at)}. That time is off.`,
   /** After I opened it: opened, never done. */
   opened: (on: string): string =>
     `You opened it ${formatDay(on)}. Say below what you did.`,
