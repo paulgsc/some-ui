@@ -900,11 +900,13 @@ it with its own ask, not a lane's run.
   not retried by the link: the next moment is the next try (`native-http` asks
   another network once when a request never reached home, NA2; and the link
   sends a write of Ideas home called late, having written nothing, again under
-  a new number, twice at most, WRO1). What the Jobs screens show
+  a new number, twice at most, WRO1). What the Jobs and the Rust Rounds screens show
   of home's is read beside the lanes, never by a lane's run
-  (`lib/home-link/jobs-reads`, JP1, HERD9): as the app or the network comes
-  back, a Jobs screen opens, the phone is paired or home can be asked again,
-  unless read moments ago, and by a pull on a Jobs screen. Korean's looks at home's lists are read by topik's own
+  (`lib/home-link/jobs-reads`, JP1, and `rust-reads`, HERD9): as the app or the
+  network comes back, one of those screens opens, the phone is paired or home
+  can be asked again, unless read moments ago, and by a pull on one of those
+  screens or, for Rust Rounds' weeks, on Practice's Home; the cards' rounds
+  only while Rust Rounds is open. Rust Rounds' lane still reads back the work time it sent. Korean's looks at home's lists are read by topik's own
   query, on the lesson mounting and the app coming back to the front, never on
   an interval, a reconnect or a retry.
 - _Falsified by:_ a hunk to `lib/home-link/kept-watch.ts` that reaches
@@ -948,9 +950,9 @@ it with its own ask, not a lane's run.
   `track`), weakens the stop on going to the background (`onHidden`), or
   retries a request; one that makes a lane's `revision` stand still when what
   it would send changes on this phone; one to `leetype-log.ts`'s `sendLogs`
-  that sends an event `taken` says home took; one that has the Jobs refresher
-  (`lib/jobs/pull.ts`) wait on a lane's run, or has `beside.ts` or
-  `jobs-reads.ts` read home at a moment this claim doesn't name, a timer's
+  that sends an event `taken` says home took; one that has the Jobs or the Rust
+  Rounds refreshers (`beside-pull.ts`) wait on a lane's run, or has `beside.ts`,
+  `jobs-reads.ts` or `rust-reads.ts` read home at a moment this claim doesn't name, a timer's
   among them; one that has topik's
   `routine-files-queries` or `home-sets-queries` ask on an interval, a
   reconnect or a retry, or `routine.ts` start a look while one under the same
@@ -959,7 +961,7 @@ it with its own ask, not a lane's run.
   without carrying the claim to its new place.
 - _Scope:_ `apps/www/src/lib/home-link/kept-watch.ts`, `lanes.ts`, `lane-order.ts`,
   `kept-runtime.ts`, `kept-model.ts`, `pull.ts`, `runtime.ts`, `model.ts`,
-  `routine.ts`, `leetype-log.ts`, `quickfire.ts`, `beside.ts`, `jobs-reads.ts` and each lane's `revision` beside them;
+  `routine.ts`, `leetype-log.ts`, `quickfire.ts`, `beside.ts`, `beside-pull.ts`, `jobs-reads.ts`, `rust-reads.ts` and each lane's `revision` beside them;
   `apps/www/src/components/device-home-glyph.tsx`,
   `apps/www/src/components/settings/device-kept-on-home.tsx`,
   `apps/www/src/components/aph/device-aph-lane.tsx`,
@@ -983,8 +985,8 @@ it with its own ask, not a lane's run.
 - _Tolerance:_ Studio's time log tells no one of a write, so a screen
   entered or left in Studio asks for no run, and Practice's waiting count
   shows it from the count's next redraw (#2425). Rust Rounds: a round home
-  holds with a program home has not recorded yet is read again on each run,
-  the rounds the phone lacks first, at most `READS_PER_EXCHANGE` in all, until
+  holds with a program home has not recorded yet is read again at each read of the
+  rounds, those the phone lacks first, at most `READS_PER_EXCHANGE` in all, until
   home has; one whose answer the phone can't read is marked (`unread`) and
   never read again; and what the phone knows home holds is of the home it
   learned it from (RR4b, #2347). Quickfire: a run under way as the week turns

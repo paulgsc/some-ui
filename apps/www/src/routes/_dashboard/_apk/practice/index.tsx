@@ -26,6 +26,7 @@ import { Check, SquareTerminal, Zap } from "lucide-react"
 import { useMinuteClock } from "@/lib/clock"
 import { headStart } from "@/lib/head-start"
 import { useNoCards } from "@/lib/home-link/quickfire"
+import { pullRustWeeks } from "@/lib/home-link/rust-reads"
 import { isOfferedActivityId } from "@/lib/playable"
 import { HOME_OFFERS, studyCardOffers } from "@/lib/practice-home"
 import { matchQueryOutcome } from "@/lib/query-outcome"
@@ -325,6 +326,14 @@ const RustRoundsCard = ({ visit }: { visit: Visit }): JSX.Element => {
   )
   /* oxlint-enable owner-guard/no-mount-snapshot */
   useShelf(visit, "rust-rounds", RUST_ROUNDS)
+  // The phone's alone: other builds read no home, and drop it.
+  useEffect(
+    () =>
+      import.meta.env.VITE_DEVICE_BACKEND === "true"
+        ? pullRustWeeks()
+        : undefined,
+    []
+  )
   return (
     <div className="flex flex-col gap-2">
       <CardLink asChild className="p-4">

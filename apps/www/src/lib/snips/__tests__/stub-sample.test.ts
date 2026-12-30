@@ -12,12 +12,13 @@ import { inMemoryStorage } from "@some-ui/core-utils"
 import type { HeldWeek } from "@some-ui/rust-rounds"
 import {
   currentWeek,
-  exchangeRustRounds,
+  exchangeWeeks,
   exchangeWorkSpans,
   heldFromHome,
   keptRounds,
   keptWeeks,
   QUILLMOSS_WEEK,
+  readRounds,
   TALLOWBROOK_HELD,
 } from "@some-ui/rust-rounds"
 import { describe, expect, it } from "vitest"
@@ -199,9 +200,10 @@ describe("the snips' sample (#3476)", () => {
 
   it("lets a fresh phone take both weeks and read the open one's work spans, 2026-w45's open at FROZEN_AT", async () => {
     const weeks = keptWeeks(inMemoryStorage())
-    expect(
-      await exchangeRustRounds(keptRounds(inMemoryStorage()), weeks, home)
-    ).toEqual({ kind: "synced" })
+    expect(await readRounds(keptRounds(inMemoryStorage()), home)).toEqual({
+      kind: "synced",
+    })
+    expect(await exchangeWeeks(weeks, home)).toEqual({ kind: "synced" })
     const held = weeks.held()
     expect(held.unread).toEqual([])
     expect(held.weeks.map((each) => each.week.id).sort()).toEqual([
@@ -210,7 +212,7 @@ describe("the snips' sample (#3476)", () => {
     ])
     const open = currentWeek(held.weeks, Date.parse(FROZEN_AT))
     expect(open?.week.id).toBe("2026-w45")
-    // The lane goes on to the open week's spans (`sendRustSpans`).
+    // The read goes on to the open week's spans (`readRustSpans`).
     const spans = await exchangeWorkSpans(home, [], () => "held", [
       open?.week.id ?? "",
     ])

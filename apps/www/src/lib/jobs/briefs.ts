@@ -6,14 +6,22 @@
  * is found by the reply's own id. Of several versions, the highest `-rN`
  * stands (`standingBriefs`), whatever order home served them in.
  */
+import { dayOf } from "@some-ui/core-utils"
 import type {
+  Applied,
   Board,
   JobBrief,
   NextStepKind,
   Settlement,
   StepState,
 } from "@some-ui/job-desk"
-import { settledIn, standingBriefs, stepOf, stepState } from "@some-ui/job-desk"
+import {
+  appliedOf,
+  settledIn,
+  standingBriefs,
+  stepOf,
+  stepState,
+} from "@some-ui/job-desk"
 
 import { BRIEF_WORDS } from "./brief-words"
 import type { Application, Owed } from "./course"
@@ -25,7 +33,7 @@ import {
   standingAnswers,
 } from "./course"
 import type { JobEvent, JobsState } from "./model"
-import { byRecorded } from "./standing"
+import { byRecorded, debriefOf } from "./standing"
 
 type Answered = JobEvent & { type: "answered" }
 
@@ -69,6 +77,10 @@ export type BriefView = {
   readonly unmatched: boolean
   /** Whether it was read from my mail, so letting it pass trashes its email. */
   readonly mailed: boolean
+  /** Its application's fingerprint, or null when it matched none. */
+  readonly job: string | null
+  /** The application as it was when I sent it, or null when it matched none. */
+  readonly applied: Omit<Applied, "card"> | null
   /** What it asks and the day it came; null once it was taken back or its job ended (`openAskIds`). */
   readonly ask: Omit<Owed, "id"> | null
 }
@@ -78,6 +90,65 @@ function isFromMail(state: JobsState, id: string): boolean {
   return state.log.some(
     (e) => e.id === id && "source" in e && e.source === "mail"
   )
+}
+
+/** Whether a deck's saved application holds anything at all. */
+const holdsAny = ({ on, board, location, pay, saved }: Applied): boolean =>
+  saved.length > 0 || [on, board, location, pay].some((part) => part !== null)
+
+/**
+ * What was kept of the application the reply `outcomeId` answers: what its
+ * deck saved, else what the record itself has, never what was looked up
+ * since. Of a posting applied to more than once, the last sent by the day of
+ * the reply; null when none was.
+ */
+function appliedAt(state: JobsState, outcomeId: string): BriefView["applied"] {
+  const brief = standingBriefs(state.briefs).get(outcomeId)
+  const saved = brief === undefined ? null : appliedOf(brief)
+  if (saved !== null && holdsAny(saved)) return saved
+  const event = state.log.find((e) => e.id === outcomeId)
+  if (event?.type !== "outcome") return null
+  const { fingerprint, on: asked } = event
+  const mailed = byRecorded(state.log)
+    .flatMap((e) =>
+      e.type === "applied" && e.fingerprint === fingerprint && e.on <= asked
+        ? [e]
+        : []
+    )
+    .at(-1)
+  const sent = applicationsOf(state)
+    .flatMap((a) => {
+      if (a.via !== "pick" || a.fingerprint !== fingerprint) return []
+      const debrief = debriefOf(state, a.day, a.pick.id)
+      const on =
+        debrief?.result === "submitted"
+          ? dayOf(new Date(debrief.at))
+          : mailed !== undefined && mailed.on >= a.day
+            ? mailed.on
+            : null
+      return on === null || on > asked ? [] : [{ on, pick: a.pick, day: a.day }]
+    })
+    .sort((a, b) => a.on.localeCompare(b.on))
+    .at(-1)
+  if (sent === undefined) {
+    return mailed === undefined
+      ? null
+      : {
+          on: mailed.on,
+          board: mailed.board,
+          location: mailed.location,
+          pay: null,
+          saved: [],
+        }
+  }
+  const { location, compensation } = sent.pick.posting
+  return {
+    on: sent.on,
+    board: mailed !== undefined && mailed.on >= sent.day ? mailed.board : null,
+    location,
+    pay: compensation,
+    saved: [sent.pick.wants],
+  }
 }
 
 type Names = { readonly company: string; readonly role: string | null }
@@ -97,6 +168,8 @@ export function briefView(state: JobsState, outcomeId: string): BriefView {
     names: namesOf(state, applicationsOf(state), outcomeId),
     unmatched: event?.type === "mail-waiting",
     mailed: isFromMail(state, outcomeId),
+    job: fingerprintOf(state, outcomeId),
+    applied: appliedAt(state, outcomeId),
     ask:
       open && isYours(event.event)
         ? { event: event.event, on: event.on }
