@@ -120,15 +120,17 @@ export type SpansExchanged = {
  * then reads each of `weeks`, and the week of each span another device
  * started that home took this phone's answer to (WKT1): only home's answer
  * names it. Throws what `send` throws when home doesn't
- * answer.
+ * answer, or the run is stopped: `into` has what home said by then.
  */
 export async function exchangeWorkSpans(
   send: HomeCall,
   events: ReadonlyArray<SpanEvent>,
   atHome: (key: string) => EventAtHome,
-  weeks: ReadonlyArray<string>
+  weeks: ReadonlyArray<string>,
+  /** What home says of each event, as it says it. */
+  into: Record<string, SpanSaid> = {}
 ): Promise<SpansExchanged> {
-  const said: Record<string, SpanSaid> = {}
+  const said = into
   const heard = (key: string): EventAtHome => {
     const answer = said[key]
     if (answer === "held" || answer === "refused") return answer
