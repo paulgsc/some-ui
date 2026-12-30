@@ -38,6 +38,9 @@ describe("an owed task (#3826)", () => {
       by: "signal",
     })
     expect(taskState(null, { settled: "lapsed" })).toEqual({ state: "lapsed" })
+    expect(taskState(null, { settled: "cancelled" })).toEqual({
+      state: "cancelled",
+    })
   })
 
   it("takes a verdict from the signal only past its day, and a booking any day (#3843)", () => {
@@ -74,6 +77,7 @@ describe("an owed task (#3826)", () => {
     expect(dayAhead({ state: "done", by: "owner" }, due)).toBeNull()
     expect(dayAhead({ state: "declined", reason: "pay" }, due)).toBeNull()
     expect(dayAhead({ state: "lapsed" }, due)).toBeNull()
+    expect(dayAhead({ state: "cancelled" }, due)).toBeNull()
   })
 
   it("falls due on its own day, else the policy's days after it arrived", () => {

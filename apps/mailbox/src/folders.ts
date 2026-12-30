@@ -26,6 +26,8 @@ import {
   applicationRefusal,
   APPLIED_NAME,
   OUTCOME_NAME,
+  BOOKING_NAME,
+  bookingRefusal,
   outcomeRefusal,
   STEP_NAME,
   stepRefusal,
@@ -249,8 +251,12 @@ const FOLDERS: {
       {
         folder: "brief",
         name: JOB_BRIEF_NAME,
-        // JOBMAIL-ACT: /3 adds highlights, lowlights and the step's act; /2 stays readable.
-        schema: ["some-ui.job-brief/3", "some-ui.job-brief/2"],
+        // #4550: /4 adds the exact request and the application as saved; /3 and /2 stay.
+        schema: [
+          "some-ui.job-brief/4",
+          "some-ui.job-brief/3",
+          "some-ui.job-brief/2",
+        ],
         refuses: jobBriefRefusal,
       },
     ],
@@ -432,6 +438,13 @@ const FOLDERS: {
         name: STEP_NAME,
         schema: "some-ui.job-step/1",
         refuses: stepRefusal,
+      },
+      {
+        // What a message says of an appointment an ask led to (#4550).
+        folder: "outcome",
+        name: BOOKING_NAME,
+        schema: "some-ui.job-booking/1",
+        refuses: bookingRefusal,
       },
     ],
   },

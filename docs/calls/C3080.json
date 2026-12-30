@@ -1,0 +1,14 @@
+{
+  "id": "C3080",
+  "made": "2026-12-29",
+  "by": "owner",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL.md"
+  ],
+  "chose": "The owner (2026-12-29), answering \"defaults\" to #4548's five questions; the words are Claude's, the choice is the owner's. B: from a start day on, every new message in the inbox is accounted for, and Spam is checked without being touched. A message is opened only when its sender and subject don't settle it. Older mail is marked \"seen before we started, not reviewed\", except job mail from the last 60 days, which is reviewed.",
+  "undo": "A call by the owner that moves this one.",
+  "refs": [
+    "#4548",
+    "#4553"
+  ]
+}
