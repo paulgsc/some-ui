@@ -36,7 +36,8 @@
  *   nothing of, but one that was due a turn, once it had `TURN_REQUESTS`; nor
  *   one that only reads: Jobs' and Rust Rounds' lists, and what they lack of
  *   them, hold the others until they are read (#4580). What a lane sends
- *   again as it goes on, or reads again to plan, is one turn's cost.
+ *   again as it goes on, or reads again to plan, is one turn's cost. aph's
+ *   lane, cut once its screens have closed, goes on when they next open.
  *
  * **CBU1 (promise): what a screen waits for never waits on a backlog.**
  * - _Claim:_ a lane turned away for another lane's run waits on at most one
@@ -262,15 +263,20 @@ export function createLaneOrder(ports: {
 
   /**
    * `place`'s turn is over: each other that waits let it by, and whether one
-   * goes now, as pressing as `place` is or more (HERD8). A recording's run is
-   * never cut: only this phone holds it.
+   * goes now, as pressing as `place` is or more (HERD8): one turned away, which
+   * alone is asked as the link frees (`./kept-watch`). Cut for any other, the
+   * line could stand idle. A recording's run is never cut: only this phone
+   * holds it.
    */
   const passesOn = (place: Place): boolean => {
     place.turn.next()
     place.letBy = 0
     if (goesFirstNow(place)) return false
     return letBy(place).some(
-      (each) => isAhead(each) && rankOf(each) >= rankOf(place)
+      (each) =>
+        isTurnedAway(each.kept?.getSnapshot().last ?? null) &&
+        isAhead(each) &&
+        rankOf(each) >= rankOf(place)
     )
   }
 
