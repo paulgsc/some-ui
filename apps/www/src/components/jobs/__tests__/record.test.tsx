@@ -19,7 +19,7 @@ afterEach(() => {
 /** Record, holding one pick taken and sent, with `outcomes` heard since. */
 async function showRecord(
   outcomes: ReadonlyArray<"screen" | "rejected">,
-  result: "submitted" | "gave-up" | null = "submitted"
+  result: "submitted" | "gave-up" | "closed" | null = "submitted"
 ): Promise<void> {
   vi.doMock("@/lib/jobs", async () => {
     const { createJobsRuntime } = await import("@/lib/jobs/runtime")
@@ -271,6 +271,75 @@ describe("Record's application cards", () => {
         phoneJobs().answerOutcome(id, { answer: "done" })
       })
       expect(said()).toEqual([null, result !== null])
+    }
+  )
+
+  // Promise JT8. Claim: in the list as it opens, the card of an application I
+  // said I never sent reads the same once it is turned down, but for a request
+  // still open, which that ends (C1896, C3078). Family: why it was never sent;
+  // what was recorded of it before, a request with its brief among them; how
+  // that was answered. Proof: every one of them, rendered before and after.
+  const NEVER = "Never sent, so nothing to wait for."
+  const BEFORE = [
+    null,
+    "viewed",
+    "reply",
+    "screen",
+    "interview",
+    "offer",
+    "no-reply-30d",
+  ] as const
+  it.each(
+    (["gave-up", "closed"] as const).flatMap((result) =>
+      BEFORE.flatMap((before) =>
+        (["done", "scheduled"] as const).map(
+          (answer) => [result, before, answer] as const
+        )
+      )
+    )
+  )(
+    "reads the same of one never sent (%s, %s, %s) once it is turned down (JT8)",
+    async (result, before, answer) => {
+      await showRecord([], result)
+      const { phoneJobs } = await import("@/lib/jobs")
+      const { digest } = await import("@/lib/jobs/__tests__/fixture")
+      const { sampleBrief } = await import("@some-ui/job-desk/sample")
+      const [{ fingerprint }] = digest("2026-10-27").picks
+      act(() => {
+        if (before === null) return
+        phoneJobs().addOutcome(fingerprint, before)
+        const id = phoneJobs().getSnapshot().state.log.at(-1)?.id ?? ""
+        const name = `job-brief-${id}.json`
+        const file = { ...sampleBrief(), outcomeId: id, fingerprint }
+        phoneJobs().keeping.briefsFetched([{ name, file }], name, [])
+        phoneJobs().answerOutcome(id, { answer })
+      })
+      const card = (): string | undefined =>
+        screen.getByText(/Software Engineer/).closest("li")?.outerHTML
+      // The links to what I go through with; this build draws none (`BriefLink`).
+      const { goingBriefs } = await import("@/lib/jobs/briefs")
+      const { isYours } = await import("@/lib/jobs/course")
+      const links = (): ReadonlyArray<string> => {
+        const { state } = phoneJobs().getSnapshot()
+        return goingBriefs(
+          state,
+          state.log.map((e) => e.id)
+        )
+      }
+      const [said, led] = [card(), links()]
+      expect(said?.includes(NEVER)).toBe(before === null)
+      expect(led).toHaveLength(
+        before !== null && isYours(before) && answer === "scheduled" ? 1 : 0
+      )
+      act(() => {
+        phoneJobs().addOutcome(fingerprint, "rejected")
+      })
+      expect(card()).toBe(said)
+      expect(links()).toEqual(led)
+      // Asked for, it shows, and nothing says it was never sent.
+      showEvery()
+      expect(card()).toContain("Rejected")
+      expect(card()).not.toContain(NEVER)
     }
   )
 
