@@ -95,7 +95,8 @@ and only while that file's switch reads `on`.
   from a board with its own note (Indeed and LinkedIn today), and
   a reply that only says an application was viewed (C2435): a notice's
   words are on the board, and a viewed asks nothing. And a reply the owner
-  said "not this one" to on the phone (C2044). A job email stays
+  said "not this one" to on the phone (C2044), once the pass has read it
+  again and found it asks nothing else (JM2). A job email stays
   only when the owner must read it to act (C2433).
   Single messages, never a thread, and to Gmail's trash, which keeps them 30
   days. Nothing else is trashed, and it never replies, sends or labels.

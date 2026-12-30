@@ -102,7 +102,8 @@ pnpm turbo run build --filter=@some-ui/job-desk
 ```
 
 **What it may do, and nothing else.** Search and read messages in my inbox,
-and, in step 7 and step 9, ask for one message's labels by its id;
+and, in step 7 and step 9, ask for one message's labels by its id, and in
+step 9 read one I let pass;
 trash a message as steps 1, 3, 6, 7 and 9 say; and, for step 8 only, search the
 web and read public pages over HTTPS, and read this repo's résumé evidence
 (`ROUTINE.md` §1). It never replies, sends, forwards,
@@ -130,7 +131,7 @@ subject with `Re: `, and a body the pass writes, C2042). A step's
 settlement (steps 4 and 9) carries only what my mail showed, from closed sets. Never a
 subject, a sender, a person's name or a quoted line, in a file, the
 summary or any PR, but for a ready reply's address, subject and body
-(which may name what they offered, such as the times) in the deck alone; and never a link but that one page's, in the deck alone. What the pass reads of a message stays in this session.
+(which may name what they offered, such as the times) in the deck alone; and never a link but that one page's, and Gmail's own front page (step 8's JM2 line), in the deck alone. What the pass reads of a message stays in this session.
 
 1. **Promotions.** Work out steps 2 and 3 first: if step 2 stopped the
    pass, there is nothing more to do. Then search for
@@ -773,7 +774,12 @@ summary or any PR, but for a ready reply's address, subject and body
       lowlights"), then `fit-for`, `fit-against`, and `suggestion`: `go` or `no-go` on going
       through, with the reasons that decide it, a suggestion, not a ruling.
       Each card past the first is one to three points of at most 25 words,
-      plain and first-person where it speaks of me. `outcome` is the
+      plain and first-person where it speaks of me. When the message asks
+      for more than the deck's step (as step 9 reads one I let pass), the
+      suggestion's first point is, word for word,
+      `{"text":"Their email asks for something else too. Read it in Gmail: saying no here answers only this.","cites":[{"source":"s<n>"}]}`,
+      with `{"id":"s<n>","url":"https://mail.google.com/","title":"their email"}`
+      the last of `sources` (JM2). `outcome` is the
       entry's; `written` is now, UTC.
    5. **Check** it, and fix every finding until it prints `[]`; one that
       can't be made to pass isn't put:
@@ -811,9 +817,18 @@ summary or any PR, but for a ready reply's address, subject and body
    so actually you can go ahead and trash the email"). My answer is what
    makes the pass sure of it, so this is the one reply that asks something
    it trashes. Ask Gmail for that one message's labels by the id its name
-   carries, never its text: if it is in the inbox and not starred, trash
-   it; if it is in Trash, gone or starred, there is nothing to do. Nothing
-   is read or put, and nothing here is counted. A changed mind after the
+   carries: if it is in Trash, gone, out of the inbox or starred, there is
+   nothing to do. Otherwise read that one message, never its thread's
+   others, and trash it only when all it asks of me is the one thing its
+   file was kept for, and its deck's step when `<scratch>/brief/` holds it.
+   One email keeps one file, so what else it asks was never put before me,
+   and my no wasn't to that (JM2, #4598). It asks for more when it wants
+   another step of me for the same job, or anything about another job; a
+   greeting, a signature, or several ways or times to do the one thing are
+   not more. When it asks for more, or there is any doubt, leave it in the
+   inbox, exactly as it was: the next day looks again, which is meant. A
+   board's message notice asks one thing, so it is trashed by its labels
+   alone. Nothing is put, and nothing here is counted. A changed mind after the
    trash is undone from Gmail's Trash, which keeps a message 30 days; the
    pass never takes anything out of Trash.
 
@@ -1012,3 +1027,30 @@ record, not the pass's.
   missed when home can't read that part of the file: home names such a file
   only while it is younger, so that one bad entry doesn't stop the pass for
   good (C2933), and Gmail keeps what is trashed 30 days.
+
+**JM2: My no to one request never trashes an email that asks for more.**
+
+- _Claim:_ MAIL.md's step 9 trashes a reply I let pass only once it has read
+  that one message then and found it asks nothing of me beyond what its file
+  was kept for, any doubt leaving it in the inbox, except a board's message
+  notice; and step 8 has a deck whose message asks for more say so in the
+  suggestion's first point.
+- _Family:_ what else the message asks (another step for the same job,
+  another job's request, a question among the instructions, nothing) × the
+  file it was kept as (an outcome matched to an application, or a reply that
+  waits) × whether it has a deck, and one from before this said so.
+- _Proof:_ the four parts of this declaration: a session reads and does it, so
+  no test can hold it.
+- _Tolerance:_ a second request the session misses on that read is trashed
+  with the email, which Gmail keeps 30 days. One let pass and trashed before
+  this rule isn't looked at again. The phone still says the email of any I
+  let pass goes to the trash.
+- _Falsified by_ a hunk of this file that has step 9 trash a reply I let pass
+  without reading it, but for a board's notice, or on a doubt; that has it
+  read less than the whole of that one message; that drops, rewords or
+  moves the line step 8 writes, or the condition it is written on; or that
+  removes, renames or moves this file.
+- _Scope:_ `packages/job-desk/MAIL.md`, steps 8 and 9.
+- _Why not enforced:_ what an email asks is known only to the session reading
+  it, and one email keeps one file, which has no place for a second request;
+  no lint, type or test sees either.
