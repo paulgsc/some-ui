@@ -167,7 +167,8 @@ export type HomeLink = {
    * One `GET` of `path` at the paired home with the key, at the person's turn
    * of the pace, so it goes ahead of what the lanes send, and holding no
    * activity, so it takes no screen's or tap's place. Only `./beside` calls
-   * it, one at a time. Ends as `tell` does.
+   * it, one at a time. Ends as `tell` does, and `stopped` too where the app is
+   * not in front as its turn comes.
    */
   read: (path: string) => Promise<Run<HomeAnswer>>
   /**

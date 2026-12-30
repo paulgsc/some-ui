@@ -11,7 +11,7 @@
  * LA15 and LA22 (docs/learner-data-authority.md), as this module holds them:
  *
  * - **Nothing is sent but by a method a caller called:** a tap's (`sync`,
- *   `send`, pairing and Unpair), a screen's read (`keep`), the lanes' drain
+ *   `send`, pairing and Unpair), a screen's read (`keep`, or `read` beside them all), the lanes' drain
  *   (`drain`, which only `lib/home-link/lanes` calls, LA15), whether home
  *   serves this build (`look`, #2843) or still knows this phone (`check`,
  *   SIGNIN1). Creating the runtime and `load` read only the phone's own
@@ -43,7 +43,7 @@
  * itself (`./answers`' `fromHomesDoor`, read in `heard`), so the hold's tries ask again until home is back.
  *
  * AW1 (`./away`): a stretch away is told to `report` once; while its hold
- * lasts, a drain, `keep`'s `onItsOwn` and `look` send nothing
+ * lasts, a drain, `keep`'s `onItsOwn`, `read` and `look` send nothing
  * (`HomeAwayError`); sync, send, `keep`, pairing and Unpair still go;
  * `onNetwork` and `lookAgain` end the hold.
  */
@@ -734,9 +734,10 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     if (awayNow()) throw heldError()
     if (homeBusyNow()) return { kind: "done", value: UNSENT_BUSY }
     if (pairingNow()) return refused("pairing")
+    // An Unpair can still fail, so this says busy: asked again, it hears how.
+    if (state.activity.kind === "unpairing") return refused("busy")
     const now = pairingIn(state)
-    if (now.kind !== "paired" || state.activity.kind === "unpairing")
-      return refused("unpaired")
+    if (now.kind !== "paired") return refused("unpaired")
     if (now.id !== pairing.id) return refused("gone")
     const sent = ports.now()
     const answer = await heard(
@@ -803,17 +804,17 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
 
     async read(path): Promise<Run<HomeAnswer>> {
       if ((await known()).kind !== "paired") return refused("unpaired")
-      let isHidden = false
-      const stop = ports.onHidden(() => {
-        isHidden = true
-      })
-      try {
-        const run = await beside("GET", path, undefined, true, () => !isHidden)
-        if (run.kind === "done") heardMissing(run.value)
-        return run
-      } finally {
-        stop()
+      // As its turn comes: one left and back since still goes.
+      const inFrontNow = (): boolean => {
+        let isHidden = false
+        ports.onHidden(() => {
+          isHidden = true
+        })()
+        return !isHidden
       }
+      const run = await beside("GET", path, undefined, true, inFrontNow)
+      if (run.kind === "done") heardMissing(run.value)
+      return run
     },
 
     async unpair(signal): Promise<void> {

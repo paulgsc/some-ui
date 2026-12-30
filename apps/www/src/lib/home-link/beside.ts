@@ -139,6 +139,13 @@ export function createBeside(parts: () => BesideParts): Beside {
   let isOwed = false
 
   const ask = (): Promise<BesideEnd> => {
+    // The pairing not read yet: it is, and then home.
+    if (pairing().kind === "reading")
+      return homeLink()
+        .load()
+        .then(() =>
+          pairing().kind === "reading" ? { kind: "unreachable" } : ask()
+        )
     const of = pairedAs()
     if (out !== null && out.of === of) return out.end
     isOwed = false

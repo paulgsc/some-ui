@@ -62,7 +62,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-type Says = "yes" | "silent" | "busy" | "fault"
+type Says = "missing" | "yes" | "silent" | "busy" | "fault"
 type Home = {
   readonly sent: Array<string>
   /** How many home turned away as past its limit. */
@@ -83,7 +83,7 @@ let lanes: Pick<typeof LanesModule, "watchLane">
 let createBeside: typeof BesideModule.createBeside
 
 /** Home behind its default limiter: 60 at once, one more each second. */
-async function pairedHome(): Promise<Home> {
+async function pairedHome(isLoaded = true): Promise<Home> {
   vi.resetModules()
   lanes = await import("@/lib/home-link/lanes")
   ;({ createBeside } = await import("@/lib/home-link/beside"))
@@ -128,6 +128,9 @@ async function pairedHome(): Promise<Home> {
     switch (home.says) {
       case "yes": {
         return { status: 200, body }
+      }
+      case "missing": {
+        return { status: 404, body: "not found" }
       }
       case "fault": {
         return { status: 500, body }
@@ -181,7 +184,7 @@ async function pairedHome(): Promise<Home> {
     now: clock.now,
     after: clock.after,
   })
-  await theLink().load()
+  if (isLoaded) await theLink().load()
   return home
 }
 
@@ -425,4 +428,39 @@ describe("HERD9: what a screen brings waits on no lane's backlog", () => {
       expect(kept).toEqual([])
     }
   )
+
+  it("asked for before the pairing is read, it reads once it is", async () => {
+    const home = await pairedHome(false)
+    const jobs = screen("jobs", 2)
+    stops.push(jobs.watch())
+    const end = jobs.ask()
+    await pass(5_000)
+    expect(await end).toEqual({ kind: "synced" })
+    expect(asked(home, "jobs")).toBe(2)
+  })
+
+  it("a request waiting its turn goes neither during an Unpair nor under the home paired since", async () => {
+    const home = await pairedHome()
+    backlog("clock", 200)
+    await pass(60_000)
+    const waiting = theLink().read("/screen/first")
+    await settle()
+    void theLink()
+      .unpair()
+      .then(() => theLink().pair({ base: BASE, host: "home.example" }, "code"))
+    await pass(30_000)
+    expect((await waiting).kind).toBe("refused")
+    expect(home.sent).not.toContain("screen/first")
+  })
+
+  it("tells of a route home doesn't have", async () => {
+    const home = await pairedHome()
+    home.says = "missing"
+    const missing = vi.fn()
+    stops.push(theLink().onMissing(missing))
+    const read = theLink().read("/screen/first")
+    await pass(2_000)
+    await read
+    expect(missing).toHaveBeenCalledTimes(1)
+  })
 })
