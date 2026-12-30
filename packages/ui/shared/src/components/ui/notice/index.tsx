@@ -13,9 +13,25 @@
  * state, so a call site keys it by what it says (`key={line}`) and a new line
  * is said again. `onDismiss` is for a close that changes real state. Its role
  * follows its tone (`danger` is an alert, the rest are status) unless given.
+ *
+ * NP1 (promise, Change-Kind: defect, #4645):
+ * - Claim: a notice that is `passing` goes by itself `PASSING_MS` after it is
+ *   shown, so what it covers (a wing's tabs, at the top of a page) is back in
+ *   reach without finding its close button.
+ * - Family: left alone, closed before then, shown again after, its screen
+ *   drawn again or left while it stands, and its close button focused.
+ * - Tolerance: until then it covers what is under it.
+ * - Proof: `index.test.tsx`, "NP1".
  */
 import type { JSX, ReactNode } from "react"
-import { createContext, useContext, useState } from "react"
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react"
 import { X } from "lucide-react"
 import { createPortal } from "react-dom"
 
@@ -79,6 +95,9 @@ export type NoticeAction = {
   disabled?: boolean
 }
 
+/** Policy: how long a passing notice stands, long enough to read a short line twice. */
+const PASSING_MS = 5_000
+
 export type NoticeProps = {
   children: ReactNode
   /** Defaults to `alert` for a `danger` tone and `status` otherwise. */
@@ -91,6 +110,12 @@ export type NoticeProps = {
   dismissible?: boolean
   /** Shown as a close button: for a close that changes real state. */
   onDismiss?: () => void
+  /**
+   * Goes by itself too, as if closed: only for a word the screen under it
+   * bears out ("Kept"), never one that asks for something or says what failed.
+   * Key it by what it says, so each word stands its whole while.
+   */
+  passing?: boolean
   action?: NoticeAction | undefined
   className?: string
 }
@@ -101,17 +126,31 @@ export const Notice = ({
   tone = "neutral",
   dismissible = false,
   onDismiss,
+  passing = false,
   action,
   className,
 }: NoticeProps): JSX.Element | null => {
   const layer = useContext(PlaneContext)
   const [closed, setClosed] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const goes = useEffectEvent(() => {
+    // Someone on its close button keeps it another while, and their place.
+    if (box.current?.contains(document.activeElement)) return
+    setClosed(true)
+    onDismiss?.()
+  })
+  useEffect(() => {
+    if (!passing || closed) return
+    const timer = setInterval(goes, PASSING_MS)
+    return (): void => clearInterval(timer)
+  }, [passing, closed])
   if (closed) return null
   const plane = layer === undefined ? topPlane() : layer
   if (plane === null) return null
   const closes = dismissible || onDismiss !== undefined
   return createPortal(
     <div
+      ref={box}
       role={role ?? (tone === "danger" ? "alert" : "status")}
       data-notice=""
       data-scroll-intent="long-form"

@@ -470,7 +470,7 @@ const Player = ({
         </Notice>
       )}
       {keptAt !== null && (
-        <Notice key={keptAt} onDismiss={() => setKeptAt(null)}>
+        <Notice key={keptAt} passing onDismiss={() => setKeptAt(null)}>
           {WORDS.keptAt(keptAt)}
         </Notice>
       )}

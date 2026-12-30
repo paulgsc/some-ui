@@ -382,7 +382,13 @@ export const BriefScreen = ({
   const draft = draftOf(drafts, askOwner(outcomeId), "ask") ?? BLANK
   const isOwed = view.step.state === "owed"
   const isSaved = isOwed && savedForLater(state.log).has(outcomeId)
-  const [kept, setKept] = useState<Kept>(null)
+  const [{ kept, keptNth }, setLast] = useState<{
+    kept: Kept
+    keptNth: number
+  }>({ kept: null, keptNth: 0 })
+  // Each time anew, so the same word again stands its whole while.
+  const setKept = (next: Kept): void =>
+    setLast((last) => ({ kept: next, keptNth: last.keptNth + 1 }))
   const putAside = (): void => {
     // The button stays as it was when I opened it, though its job ended since.
     if (briefView(state, outcomeId).ask === null) {
@@ -433,6 +439,8 @@ export const BriefScreen = ({
       {/* What the phone couldn't write, the record says itself. */}
       {kept !== null && (problem === null || kept !== "not-kept") && (
         <Notice
+          key={keptNth}
+          passing={kept === "kept" || kept === "later"}
           tone={
             kept === "not-kept" || kept === "partly" ? "warning" : "neutral"
           }
