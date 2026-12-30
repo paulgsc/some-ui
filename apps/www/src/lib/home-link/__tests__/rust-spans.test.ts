@@ -150,7 +150,7 @@ describe("the tracker's spans, sent home", () => {
     // Nothing goes twice.
     home.calls.length = 0
     await sendRustSpans(home.send, storage, PAIRING, WEEK)
-    expect(home.calls).toEqual([`GET /rust-work-spans?week=${WEEK}`])
+    expect(home.calls).toEqual([])
   })
 
   it("doesn't know what home has open once a run stops after a start home took (KAA1)", async () => {
@@ -291,7 +291,7 @@ describe("the tracker's spans, sent home", () => {
 
     home.calls.length = 0
     await sendRustSpans(home.send, storage, PAIRING, WEEK)
-    expect(home.calls).toEqual([`GET /rust-work-spans?week=${WEEK}`])
+    expect(home.calls).toEqual([])
   })
 
   it("tells who shows the week what home gave of it, though the run then fails", async () => {

@@ -6,13 +6,14 @@
  */
 import type { Round } from "@rust-rounds/lib/formats"
 import { resolvePrograms } from "@rust-rounds/lib/formats"
-import type { RoundFromHome } from "@rust-rounds/lib/home"
+import type { RoundFromHome, RoundsHomePort } from "@rust-rounds/lib/home"
 import {
-  exchangeRounds,
+  readRounds,
   READS_PER_EXCHANGE,
   roundsCounts,
   roundsTaken,
   roundsToSend,
+  sendRounds,
 } from "@rust-rounds/lib/home"
 import {
   noRunWillCome,
@@ -23,10 +24,20 @@ import {
 } from "@rust-rounds/lib/play/held"
 import { keptRounds } from "@rust-rounds/lib/play/store"
 import { INDEXING_01, INDEXING_01_RUNS } from "@rust-rounds/lib/worked-example"
-import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
-import { inMemoryStorage, isRecord } from "@some-ui/core-utils"
+import type { HomeAnswer, HomeCall, HomeExchanged } from "@some-ui/core-utils"
+import { inMemoryStorage, inSteps, isRecord } from "@some-ui/core-utils"
 import type { RustcRun } from "@some-ui/program-proof"
 import { describe, expect, it } from "vitest"
+
+/** What waits here goes home, then what home holds comes back, as the phone's lane and the read beside it do between them. */
+const exchangeRounds = (
+  port: RoundsHomePort,
+  send: HomeCall
+): Promise<HomeExchanged> =>
+  inSteps([
+    (): Promise<HomeExchanged> => sendRounds(port, send),
+    (): Promise<HomeExchanged> => readRounds(port, send),
+  ])
 
 const PASTED: Round = { ...INDEXING_01, id: "indexing-02" }
 

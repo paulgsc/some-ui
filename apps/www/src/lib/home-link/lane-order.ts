@@ -35,8 +35,8 @@
  *   while it holds one (RGF1), but where home was silent or busy at that lane
  *   last, until it answers. Nor is a run home took
  *   nothing of, but one that was due a turn, once it had `TURN_REQUESTS`; nor
- *   one that only reads: Jobs' and Rust Rounds' lists, and what they lack of
- *   them, hold the others until they are read (#4580). What a lane sends
+ *   one that only reads: what a lane still reads itself (Quickfire's sets, the
+ *   other phone's reading aloud) holds the others until it is read (#4580). What a lane sends
  *   again as it goes on, or reads again to plan, is one turn's cost. aph's
  *   lane, cut once its screens have closed, goes on when they next open.
  *
@@ -58,9 +58,8 @@
  *   500 real app events among them, and beside a lane with recordings (RGF1),
  *   which goes ahead of all three; `components/__tests__/device-home-glyph.test.tsx`
  *   for the order the app shell asks its lanes in.
- * - _Tolerance:_ a lane that both brings and sends (Jobs, Rust Rounds,
- *   Practice) counts by its sends, so what it brings may wait on another such
- *   lane's backlog (#4570). A lane home kept being silent or busy at, alone,
+ * - _Tolerance:_ a lane that both brings and sends (Practice) counts by its
+ *   sends, so what it brings may wait on another lane's backlog (#4570). A lane home kept being silent or busy at, alone,
  *   waits on up to 16 answers to the others, and they wait on its tries. A run
  *   that goes on reads again what it plans by, and offers again what home
  *   refused, once each time it stepped aside. A recording made while a run is
