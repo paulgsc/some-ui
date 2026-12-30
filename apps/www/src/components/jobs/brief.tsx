@@ -42,8 +42,9 @@ import type { Ask } from "@/lib/jobs/concerns"
 import { asksOf } from "@/lib/jobs/concerns"
 import { openAskIds, savedForLater, stepsTaken } from "@/lib/jobs/course"
 import type { AskDraft } from "@/lib/jobs/drafts"
-import { askOwner, draftOf } from "@/lib/jobs/drafts"
+import { draftOf } from "@/lib/jobs/drafts"
 import type { Answer } from "@/lib/jobs/model"
+import { askOwner } from "@/lib/jobs/voice-forms"
 import { inboxWaitsWhy } from "@/lib/jobs/words"
 import { Chips } from "@/components/chips"
 
@@ -56,7 +57,7 @@ import {
   SlideTabs,
 } from "./ask-slides"
 import { levelsOf, Trail } from "./concerns"
-import { Problem, useJobs } from "./parts"
+import { Problem, useJobs, useVoiceBusy, VoiceNotes } from "./parts"
 
 /**
  * An ask as it stood when I opened it: its next step among Today's, what else
@@ -199,6 +200,9 @@ const Decide = ({
 }): JSX.Element => {
   const { open, day, note, wholeJob } = draft
   const { log } = useJobs().state
+  const owner = askOwner(outcomeId)
+  // A note under way is kept or left before any answer.
+  const busy = useVoiceBusy(owner)
   const saying = (change: Partial<AskDraft>): void =>
     keepDraft(outcomeId, { ...draft, ...change })
   const toggle = (to: NonNullable<AskDraft["open"]>): void =>
@@ -317,6 +321,7 @@ const Decide = ({
                 size="sm"
                 variant="outline"
                 className="h-auto rounded-full py-1.5 text-left whitespace-normal"
+                disabled={busy}
                 onClick={() => answer({ answer: "no-go", reason })}
               >
                 {W.reason[reason]}
@@ -337,6 +342,7 @@ const Decide = ({
         />
       </div>
       <p className="text-muted-foreground text-xs">{W.ownWordsStay}</p>
+      {open === "no-go" && <VoiceNotes owner={owner} hint={W.sayWhy} />}
     </div>
   )
 }

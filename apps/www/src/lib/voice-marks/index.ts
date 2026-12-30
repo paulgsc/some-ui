@@ -20,6 +20,7 @@
 export type MarkFrom =
   | "reflection"
   | "jobs"
+  | "jobs-answer"
   | "scene"
   | "soundbite"
   | "lens"

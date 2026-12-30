@@ -7,7 +7,14 @@
  * `answered` event with its day or why, and my words if any.
  */
 import type { JobBrief } from "@some-ui/job-desk"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const FP = "acme|data analyst|remote"
@@ -37,6 +44,7 @@ function mockJobs(): void {
 afterEach(() => {
   cleanup()
   vi.doUnmock("@/lib/build-profile")
+  vi.useRealTimers()
   vi.doUnmock("@/lib/jobs")
   vi.doUnmock("@tanstack/react-router")
   vi.resetModules()
@@ -630,6 +638,43 @@ describe("an exact request's slides (JC4)", () => {
     expect(screen.getByText(/^You opened it/)).toBeTruthy()
   })
 
+  it("takes why I say no aloud, before I pick a reason, and keeps it for me alone (C3095)", async () => {
+    // Before the microphone takes its clock, which the wait below moves on.
+    vi.setSystemTime(new Date("2026-12-29T17:00:00Z"))
+    await showAsk("04", 3)
+    const { takeButton } = await import("@some-ui/voice-capture/testing")
+    expect(screen.queryByText(/^Or say why/)).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Not interested" }))
+    expect(
+      screen.getByText(
+        "Or say why, up to a minute, then pick a reason. What you say goes home and stays there. No run reads it, and nothing sends it on."
+      )
+    ).toBeTruthy()
+    const pay = (): HTMLElement =>
+      screen.getByRole("button", { name: "The pay" })
+    fireEvent.click(takeButton())
+    const { phoneJobs } = await import("@/lib/jobs")
+    const jobs = phoneJobs()
+    await waitFor(() =>
+      expect(jobs.voice.getSnapshot().take.kind).toBe("recording")
+    )
+    expect(pay()).toHaveProperty("disabled", true)
+    // Long enough to be a take.
+    vi.setSystemTime(Date.now() + 3_000)
+    fireEvent.click(takeButton())
+    await waitFor(() => expect(jobs.getSnapshot().state.voice).toHaveLength(1))
+    expect(pay()).toHaveProperty("disabled", false)
+    const [note] = jobs.getSnapshot().state.voice
+    fireEvent.click(pay())
+    expect(jobs.getSnapshot().state.log.at(-1)).toMatchObject({
+      type: "answered",
+      answer: "no-go",
+      reason: "pay",
+      voice: [note.id],
+    })
+    expect(screen.queryByText(/^Or say why/)).toBeNull()
+  })
+
   it("closes this request alone unless I say the whole job, and then only what I saw open", async () => {
     const answers = async (): Promise<ReadonlyArray<unknown>> => {
       const { phoneJobs } = await import("@/lib/jobs")
@@ -695,7 +740,7 @@ describe("an exact request's slides (JC4)", () => {
     const WHOLE = "The whole job, 2 open requests"
     await showAsk("04", 3)
     const { phoneJobs } = await import("@/lib/jobs")
-    const { askOwner } = await import("@/lib/jobs/drafts")
+    const { askOwner } = await import("@/lib/jobs/voice-forms")
     act(() => {
       phoneJobs().draft(askOwner(B), {
         form: "ask",

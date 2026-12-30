@@ -136,6 +136,10 @@ export const BRIEF_WORDS = {
   /** Under it: true of what I say from this version on (C3087). */
   ownWordsStay:
     "Kept in your record. The morning run learns what you answered, never your words here or why you let one pass.",
+  sayWhy: "Or say why, up to a minute, then pick a reason",
+  /** Under what I say of a no (C3095). It can't be deleted yet, so it says no such thing. */
+  sayWhyStays:
+    "What you say goes home and stays there. No run reads it, and nothing sends it on.",
   /** What I said, kept: shown on the first and last cards once I answered. */
   said: {
     scheduled: (on: string | undefined): string =>

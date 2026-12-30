@@ -52,6 +52,7 @@ export const TAKE_KINDS = [
   "hunch",
   "quickfire",
   "day",
+  "answer",
   "other",
 ] as const satisfies ReadonlyArray<(typeof STUDIO_KINDS)[number] | PortKind>
 
@@ -285,6 +286,7 @@ export function compartmentCounts(
     hunch: 0,
     quickfire: 0,
     day: 0,
+    answer: 0,
     leetype: 0,
     other: 0,
     all: takes.length,

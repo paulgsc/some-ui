@@ -63,6 +63,7 @@ import {
   voiceAside,
   writeStored,
 } from "./stored"
+import { askOf, askOwner, draftVoice } from "./voice-forms"
 
 /** Reading a picked file: nothing in hand, reading, or not a digest (and why). */
 type Importing =
@@ -298,7 +299,9 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         done(
           setAsideOwing(
             id,
-            "jobs",
+            state.voice.some((n) => n.id === id && askOf(n.owner) !== null)
+              ? "jobs-answer"
+              : "jobs",
             at,
             () => commit({ type: "voice-set-aside", id, at }),
             ports.marks
@@ -539,6 +542,15 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
     NOTICE_KINDS.some((kind) => state.home.notice.kinds[kind].wanted)
   if (ports.notice !== undefined && anyWanted()) {
     void askForToken(ports.notice, null)
+  }
+
+  /** Why I let `outcomeId` pass, said aloud: the notes its form holds; none for any other answer. */
+  function saidWhy(
+    outcomeId: string,
+    { answer }: Answer
+  ): { voice?: ReadonlyArray<string> } {
+    const said = draftVoice(state, askOwner(outcomeId)).map(({ id }) => id)
+    return answer === "no-go" && said.length > 0 ? { voice: said } : {}
   }
 
   function letGo(homeHolds: ReadonlySet<string>): boolean {
@@ -806,6 +818,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         outcomeId,
         ...answer,
         ...(note?.trim() ? { note: note.trim() } : {}),
+        ...saidWhy(outcomeId, answer),
       }),
     voice,
     letGo,

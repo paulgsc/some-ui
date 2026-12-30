@@ -62,8 +62,11 @@ import { NO_NOTICE, stepNotice } from "./notice"
 import { DECIDED, decisionOf, isPickStep, openOf, progressOf } from "./standing"
 import {
   abandonedVoice,
+  askOwner,
   formVoice,
+  MAX_ANSWER_VOICE,
   named,
+  namedBy,
   pickOwner,
   SCOUT_OWNER,
 } from "./voice-forms"
@@ -150,7 +153,15 @@ export type Answer =
   | { answer: "scheduled"; on?: string }
   | { answer: "done" }
   | { answer: "go"; readiness?: Readiness }
-  | { answer: "no-go"; reason: NextStepReason }
+  | {
+      answer: "no-go"
+      reason: NextStepReason
+      /**
+       * Why, said aloud (C3095): the ids of my notes, absent with none, at
+       * most `MAX_ANSWER_VOICE`. Kept on home, for me alone: no file names them.
+       */
+      voice?: ReadonlyArray<string>
+    }
   | { answer: "later" }
 
 /**
@@ -628,6 +639,11 @@ function formOf(event: JobEvent): { owner: string; ref: string } | null {
     case "scout": {
       return { owner: SCOUT_OWNER, ref: event.scout.id }
     }
+    case "answered": {
+      return event.answer === "later"
+        ? null
+        : { owner: askOwner(event.outcomeId), ref: event.outcomeId }
+    }
     case "taken":
     case "archived":
     case "resume-ready":
@@ -639,7 +655,6 @@ function formOf(event: JobEvent): { owner: string; ref: string } | null {
     case "step-settled":
     case "step-booking":
     case "outcome-withdrawn":
-    case "answered":
     case "disagree":
     case "arrived":
     case "shared": {
@@ -651,11 +666,21 @@ function formOf(event: JobEvent): { owner: string; ref: string } | null {
   }
 }
 
+/** The asks that wait on me still, whether or not I put them aside. */
+function waitingAsks(state: JobsState): ReadonlySet<string> {
+  const taken = stepsTaken(state.log)
+  return new Set([
+    ...[...openAskIds(state.log)].filter((id) => !taken.has(id)),
+    ...waitingReplies(state.log).map(({ id }) => id),
+  ])
+}
+
 /**
  * `state`'s notes once `event` records its form: the form's notes out of the
  * draft (recorded again or set aside) are filed with the event, so the next
  * draft of that form starts with none, and each goes home under the event
- * (#2443). The same array when there are none.
+ * (#2443). A no names its notes itself; of any other answer, why I'd say no
+ * was never said, so all its notes are filed. The same array when there are none.
  */
 function filedAside(
   state: JobsState,
@@ -665,7 +690,9 @@ function filedAside(
   if (form === null) return state.voice
   const filed = { ref: form.ref, at: event.at }
   const aside = formVoice(state, form.owner).filter(
-    (note) => note.standing !== undefined
+    (note) =>
+      note.standing !== undefined ||
+      (event.type === "answered" && !namedBy(event).includes(note.id))
   )
   if (aside.length === 0) return state.voice
   return state.voice.map((note) =>
@@ -693,6 +720,7 @@ function withinLimits(event: Draft): boolean {
       return (
         [...(event.note ?? "")].length <= MAX_ANSWER_NOTE &&
         event.answer !== "go" &&
+        namedBy(event).length <= MAX_ANSWER_VOICE &&
         (event.answer !== "later" || event.note === undefined) &&
         (event.answer !== "scheduled" ||
           event.on === undefined ||
@@ -762,12 +790,7 @@ function fits(state: JobsState, event: Draft): boolean {
   // that waits is never taken back, so each one may be answered.
   // `later` is only for one that waits on me still.
   if (event.type === "answered" && event.answer === "later") {
-    const { outcomeId } = event
-    return (
-      (openAskIds(state.log).has(outcomeId) ||
-        waitingReplies(state.log).some((w) => w.id === outcomeId)) &&
-      !stepsTaken(state.log).has(outcomeId)
-    )
+    return waitingAsks(state).has(event.outcomeId)
   }
   if (event.type === "answered")
     return state.log.some(
@@ -939,7 +962,12 @@ export function step(state: JobsState, action: JobsAction): JobsState {
       return voice === state.voice ? state : { ...state, voice }
     }
     case "forms-given-up": {
-      const given = abandonedVoice(state, action.today, action.inUse)
+      const given = abandonedVoice(
+        state,
+        action.today,
+        action.inUse,
+        waitingAsks(state)
+      )
       if (given.size === 0) return state
       return {
         ...state,
