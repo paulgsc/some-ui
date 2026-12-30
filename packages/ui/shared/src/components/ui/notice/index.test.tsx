@@ -3,8 +3,9 @@
  * of the screen it was rendered in; a dismissible one stays closed until it
  * is said anew; its action calls back; its role follows its tone.
  */
-import { fireEvent, render, screen } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import type { JSX } from "react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { Notice, NoticeLayer } from "."
 
@@ -81,5 +82,66 @@ describe("Notice", () => {
       "Typo?",
       "Counting",
     ])
+  })
+})
+
+describe("NP1: a passing notice goes by itself (#4645)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+  const wait = (ms: number): void =>
+    act(() => {
+      vi.advanceTimersByTime(ms)
+    })
+
+  it("after five seconds, as if closed, though its screen is drawn again meanwhile", () => {
+    const [first, last] = [vi.fn(), vi.fn()]
+    const { rerender } = render(
+      <Notice passing onDismiss={first}>
+        Kept
+      </Notice>
+    )
+    wait(3_000)
+    rerender(
+      <Notice passing onDismiss={last}>
+        Kept
+      </Notice>
+    )
+    wait(1_999)
+    screen.getByText("Kept")
+    wait(1)
+    expect(screen.queryByText("Kept")).toBeNull()
+    expect(first).not.toHaveBeenCalled()
+    expect(last).toHaveBeenCalledTimes(1)
+  })
+
+  it("once, whether closed before then or left with its screen, and anew when shown again", () => {
+    const onDismiss = vi.fn()
+    const kept = (key: string): JSX.Element => (
+      <Notice key={key} passing dismissible onDismiss={onDismiss}>
+        Kept
+      </Notice>
+    )
+    const { rerender, unmount } = render(kept("1"))
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }))
+    wait(10_000)
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+    rerender(kept("2"))
+    wait(4_000)
+    rerender(kept("3"))
+    wait(4_000)
+    screen.getByText("Kept")
+    unmount()
+    wait(10_000)
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+  })
+
+  it("and no other does", () => {
+    render(<Notice dismissible>Not kept</Notice>)
+    wait(60_000)
+    screen.getByText("Not kept")
   })
 })

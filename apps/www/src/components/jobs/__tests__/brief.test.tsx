@@ -778,6 +778,34 @@ describe("an exact request's slides (JC4)", () => {
     })
   })
 
+  it("lets go of its word that it was kept after a while, each time anew, and never of one that wasn't (#4645)", async () => {
+    vi.useFakeTimers()
+    await showAsk("05", 3)
+    const kept = (): boolean =>
+      screen.queryByText("Kept. It’s in your record.") !== null
+    const wait = (ms: number): void =>
+      act(() => {
+        vi.advanceTimersByTime(ms)
+      })
+    const done = (): void => {
+      fireEvent.click(screen.getByRole("button", { name: /I’ve done it$/ }))
+    }
+    done()
+    wait(4_000)
+    done()
+    wait(4_000)
+    expect(kept()).toBe(true)
+    wait(1_000)
+    expect(kept()).toBe(false)
+    const { phoneJobs } = await import("@/lib/jobs")
+    vi.spyOn(phoneJobs(), "answerOutcome").mockReturnValue(false)
+    done()
+    wait(60_000)
+    expect(
+      screen.getByText("That wasn’t kept on this phone. Try again.")
+    ).toBeTruthy()
+  })
+
   it("keeps what I began while I'm away, and says what I opened, never that I did it", async () => {
     await showAsk("05", 3)
     const way = screen.getByRole("link", { name: "Do it on their page" })
