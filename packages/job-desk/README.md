@@ -46,8 +46,8 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   (`some-ui.job-brief/3`, `/2` before it, `src/brief.ts`, with
   `src/sample.brief.json`). Code decides which replies are owed one
   (`pnpm --filter @some-ui/job-desk owed <run>`, `src/brief-owed.ts`) from my
-  answers (`src/next-step.ts`: scheduled, done, or no-go and why), which the
-  decisions file shares as `nextSteps`; what I applied to and recorded comes
+  answers (`src/next-step.ts`: scheduled, done, or no-go), which the
+  decisions file shares as `nextSteps`, never with my words or my reason (C3087); what I applied to and recorded comes
   from home's Jobs index, which outlives the files (`pnpm --filter
   @some-ui/job-desk applications <run>`, `src/applications.ts`, #4295). Its `**Deck step: …**` line is the
   switch, `off` until home keeps decks and records a scheduled step.

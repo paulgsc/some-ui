@@ -99,6 +99,7 @@ afterEach(() => {
   isFront = true
   for (const stop of stops.splice(0)) stop()
   made.link = null
+  expect(spin.most).toBeLessThan(SPUN)
 })
 
 type Home = {
@@ -112,8 +113,20 @@ type Home = {
   toOthers: "yes" | "silent" | "busy" | "door"
   /** How it answers a screen's own read. */
   toScreen: "yes" | "busy"
-  /** The lane it refuses all of. */
-  refuses: LaneId | null
+  /** How it answers some lanes, over `says` and `toOthers`. */
+  readonly toLane: Map<string, "no" | "silent" | "busy" | "door">
+}
+
+/** The most runs seen to start at one instant: lanes trading the link would never stop. */
+const spin = { at: -1, runs: 0, most: 0 }
+const SPUN = 100
+/** Counts a run's start; one too many at an instant waits for good, so its test fails and doesn't hang. */
+function hasSpun(): boolean {
+  const now = made.clock?.now() ?? 0
+  spin.runs = spin.at === now ? spin.runs + 1 : 1
+  spin.at = now
+  spin.most = Math.max(spin.most, spin.runs)
+  return spin.runs > SPUN
 }
 
 /** How many of the other lanes' requests went before `id`'s first. */
@@ -148,8 +161,9 @@ async function openedApp(): Promise<Home> {
     toAll: null,
     toOthers: "yes",
     toScreen: "yes",
-    refuses: null,
+    toLane: new Map(),
   }
+  Object.assign(spin, { at: -1, runs: 0, most: 0 })
   let record: string | null = JSON.stringify({
     base: BASE,
     token: "t",
@@ -173,10 +187,9 @@ async function openedApp(): Promise<Home> {
       home.sent.push(item)
       const says = item.endsWith("/look")
         ? home.toScreen
-        : home.refuses !== null && item.startsWith(`${home.refuses}/`)
-          ? "no"
-          : (home.toAll ??
-            (item.startsWith("voice/") ? home.says : home.toOthers))
+        : (home.toAll ??
+          home.toLane.get(item.split("/")[0] ?? "") ??
+          (item.startsWith("voice/") ? home.says : home.toOthers))
       return new Promise((resolve, reject) => {
         clock.after(1_000, () => {
           if (says === "silent") reject(noAnswer())
@@ -234,6 +247,7 @@ function backlog(
     id,
     exchange: async (send): Promise<HomeExchanged> => {
       runs += 1
+      if (hasSpun()) await new Promise<never>(() => undefined)
       if (reads) await send("GET", `/${id}/look`)
       for (const item of [...waiting]) {
         const answer = await send("PUT", `/${item}`)
@@ -1043,6 +1057,7 @@ function shaped(
     id,
     urgency: () => urgency,
     exchange: async (send): Promise<HomeExchanged> => {
+      if (hasSpun()) await new Promise<never>(() => undefined)
       runs += 1
       for (const [method, item] of shape(took)) {
         const { status } = await send(method, `/${id}/${item}`)
@@ -1206,7 +1221,7 @@ describe("HERD8: no lane keeps the line from another as pressing", () => {
 
   it("usage home refuses has its one turn, and no more, before the owner's records", async () => {
     const home = await pairedHome()
-    home.refuses = "app-events"
+    home.toLane.set("app-events", "no")
     const record = backlog("practice", 120)
     const usage = shaped("app-events", () => puts(items(300)), "later")
     await until(() => record.left() === 0)
@@ -1288,4 +1303,58 @@ describe("HERD8: no lane keeps the line from another as pressing", () => {
     expect([refused.runs(), other.runs()]).toEqual([1, 1])
     expect(home.sent).toHaveLength(70)
   })
+})
+
+/** The lanes as the app shell mounts them, and how urgent each is. */
+const SHELL = [
+  ["quickfire", "brings"],
+  ["practice", "awaited"],
+  ["aph", "awaited"],
+  ["jobs", "awaited"],
+  ["voice", "awaited"],
+  ["rust-rounds", "awaited"],
+  ["clock", "awaited"],
+  ["app-events", "later"],
+] as const
+
+describe("CBU1: several lanes home fails at, each its own way", () => {
+  it.each(Array.from({ length: 16 }, (_, n) => n + 1))(
+    "seed %i: the others finish, and then these do",
+    async (seed) => {
+      const next = numbers(seed * 7_919)
+      const upTo = (most: number): number => Math.floor(next() * most)
+      const home = await pairedHome()
+      const order =
+        seed % 3 === 0
+          ? [...SHELL]
+          : SHELL.map((each) => ({ each, at: next() }))
+              .sort((a, b) => a.at - b.at)
+              .map(({ each }) => each)
+      const failing = 2 + upTo(4)
+      const ids = new Set<string>()
+      while (ids.size < failing) ids.add(SHELL[upTo(SHELL.length)]?.[0] ?? "")
+      for (const id of ids)
+        home.toLane.set(
+          id,
+          (["silent", "busy", "door"] as const)[upTo(3)] ?? "busy"
+        )
+      const all = order.map(([id, urgency]) => ({
+        id,
+        lane: backlog(id, 1 + upTo(40), id === "voice", urgency),
+      }))
+      const well = all.filter(({ id }) => !ids.has(id))
+      // More comes to the failing and the well alike, meanwhile.
+      for (let n = 0; n < 60; n += 1) {
+        await pass(1 + upTo(60_000))
+        all[upTo(all.length)]?.lane.add(1 + upTo(4))
+      }
+      // Five of eight failing take most of the turns, so some take hours.
+      for (let h = 0; h < 8 && well.some(({ lane }) => lane.left() > 0); h += 1)
+        await pass(3_600_000)
+      expect(well.map(({ lane }) => lane.left())).toEqual(well.map(() => 0))
+      home.toLane.clear()
+      await pass(3_600_000)
+      expect(all.map(({ lane }) => lane.left())).toEqual(all.map(() => 0))
+    }
+  )
 })
