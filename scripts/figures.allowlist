@@ -36,7 +36,7 @@
 3 apps/www/src/components/jobs/interview/week.tsx
 1 apps/www/src/components/jobs/record.tsx
 1 apps/www/src/components/jobs/scout.tsx
-9 apps/www/src/components/jobs/today.tsx
+6 apps/www/src/components/jobs/today.tsx
 2 apps/www/src/components/reflection/reflect-panel.tsx
 1 apps/www/src/components/reflection/session-reflections-row.tsx
 2 apps/www/src/components/settings/device-my-data-calls.tsx
@@ -89,3 +89,7 @@
 # Plain: the page's own figure, over the cards that add up to it; and the
 # room the app keeps under, which counts nothing.
 3 apps/www/src/components/settings/device-phone-room.tsx
+
+# Plain: how many requests wait on me in all, at the head of the rows that add
+# up to it.
+1 apps/www/src/components/jobs/concerns.tsx

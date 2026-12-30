@@ -4,7 +4,6 @@ import android.app.AlarmManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.os.SystemClock;
 
 /**
  * The next alarm changing with the app closed (Clock epic #3703, C2254):
@@ -27,12 +26,11 @@ public class DeviceSignalsReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         if (!AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED.equals(intent.getAction())) return;
         Context app = context.getApplicationContext();
-        long endsAt = SystemClock.uptimeMillis() + BUDGET_MS;
         PendingResult pending = goAsync();
         new Thread(() -> {
             try {
                 AlarmSignal.look(app);
-                ClockOutbox.sendHeld(app, !DeviceSignalsPlugin.inFront(), endsAt);
+                ClockOutbox.sendHeld(app, BUDGET_MS);
             } catch (RuntimeException failed) {
                 // Ignored: what is held stays for the page's next look, which reports a failure of its own.
             } finally {

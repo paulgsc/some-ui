@@ -18,7 +18,8 @@ afterEach(() => {
 
 /** Record, holding one pick taken and sent, with `outcomes` heard since. */
 async function showRecord(
-  outcomes: ReadonlyArray<"screen" | "rejected">
+  outcomes: ReadonlyArray<"screen" | "rejected">,
+  result: "submitted" | "gave-up" | null = "submitted"
 ): Promise<void> {
   vi.doMock("@/lib/jobs", async () => {
     const { createJobsRuntime } = await import("@/lib/jobs/runtime")
@@ -46,16 +47,17 @@ async function showRecord(
     fingerprint: pick.fingerprint,
   }
   jobs.record({ type: "taken", ...ref })
-  jobs.record({
-    type: "debrief",
-    ...ref,
-    minutes: 20,
-    friction: 2,
-    chips: [],
-    what: "",
-    voice: [],
-    result: "submitted",
-  })
+  if (result !== null)
+    jobs.record({
+      type: "debrief",
+      ...ref,
+      minutes: 20,
+      friction: 2,
+      chips: [],
+      what: "",
+      voice: [],
+      result,
+    })
   for (const event of outcomes) jobs.addOutcome(pick.fingerprint, event)
   const { JobsRecord } = await import("@/components/jobs/record")
   render(<JobsRecord />)
@@ -143,6 +145,28 @@ describe("Record's application cards", () => {
     expect(screen.getByText(LACKS)).toBeTruthy()
     expect(screen.queryByText(WAITS)).toBeNull()
   })
+
+  it.each([null, "gave-up"] as const)(
+    "shows what they ask of a job I haven't said I sent (%s), and never calls it closed over it (JT3)",
+    async (result) => {
+      await showRecord(["screen"], result)
+      expect(screen.getByText(/A next step waits on you\./)).toBeTruthy()
+      const card = (): string =>
+        screen.getByText(/Software Engineer/).closest("li")?.className ?? ""
+      const said = (): ReadonlyArray<unknown> => [
+        screen.queryByText(/Never sent|to hear|Sent /),
+        // Set back only once nothing of it waits.
+        card().includes("border-dashed"),
+      ]
+      expect(said()).toEqual([null, false])
+      const { phoneJobs } = await import("@/lib/jobs")
+      act(() => {
+        const id = phoneJobs().getSnapshot().state.log.at(-1)?.id ?? ""
+        phoneJobs().answerOutcome(id, { answer: "done" })
+      })
+      expect(said()).toEqual([null, result !== null])
+    }
+  )
 
   it("while waiting, offers only the outcomes still ahead", async () => {
     await showRecord(["screen"])

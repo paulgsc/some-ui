@@ -3,11 +3,12 @@ package dev.paulgsc.someui;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.ConnectivityManager;
+import android.os.SystemClock;
+import android.provider.Settings;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -16,8 +17,8 @@ import org.json.JSONObject;
  * Clock records the phone makes itself, from what it reads of the owner's
  * day (www's lib/device-signals; Clock epic #3703, C2254; the alarm,
  * AlarmSignal, and phone use, UsageSignal): held here until
- * the page keeps each in its own list, and sent home straight away, so a
- * reading reaches home with the app closed. The page keeps each under the
+ * the page keeps each in its own list, and, with no page in front, sent home,
+ * so a reading reaches home with the app closed. The page keeps each under the
  * same id, so its own send finds home holding it unchanged.
  *
  * The queue's reads and writes are synchronized on the class; a send copies
@@ -150,79 +151,138 @@ final class ClockOutbox {
         return prefs(context).getLong(SENT_CLOSED_AT + kind, 0L);
     }
 
-    /** The held records home has not taken yet, oldest first. */
+    /** The held records home has neither taken nor refused, oldest first. */
     private static synchronized List<JSONObject> owed(Context context) {
         JSONArray queue = queue(prefs(context));
         List<JSONObject> owed = new ArrayList<>();
         for (int i = 0; i < queue.length(); i++) {
             JSONObject record = recordOf(queue, i);
-            if (record != null && !queue.optJSONObject(i).optBoolean("home")) owed.add(record);
+            JSONObject entry = queue.optJSONObject(i);
+            if (record != null && !entry.optBoolean("home") && !entry.optBoolean("refused")) owed.add(record);
         }
         return owed;
     }
 
-    /** Marks the records with these ids as home's and, sent with no page, when each kind last reached home. */
-    private static synchronized void taken(Context context, Set<String> ids, Set<String> kinds, boolean closed) {
+    /**
+     * Marks this record `as` "home", taken, with when its kind last reached
+     * home with no page; or "refused", which native code offers no more: it
+     * stays held for the page, whose own send says what went wrong.
+     */
+    private static synchronized void answered(Context context, JSONObject sent, String as) {
         SharedPreferences prefs = prefs(context);
         JSONArray queue = queue(prefs);
         for (int i = 0; i < queue.length(); i++) {
             JSONObject record = recordOf(queue, i);
-            if (record == null || !ids.contains(record.optString("id"))) continue;
+            if (record == null || !sent.optString("id").equals(record.optString("id"))) continue;
             try {
-                queue.getJSONObject(i).put("home", true);
+                queue.getJSONObject(i).put(as, true);
             } catch (JSONException never) {
                 // Ignored: it is sent again, and home answers unchanged.
             }
         }
         SharedPreferences.Editor edit = prefs.edit().putString(QUEUE, queue.toString());
-        if (closed) {
-            long now = System.currentTimeMillis();
-            for (String kind : kinds) edit.putLong(SENT_CLOSED_AT + kind, now);
-        }
+        if ("home".equals(as)) edit.putLong(SENT_CLOSED_AT + sent.optString("kind"), System.currentTimeMillis());
         edit.commit();
+    }
+
+    /** One native send at a time, whoever starts it. */
+    private static final AtomicBoolean SENDING = new AtomicBoolean();
+
+    /** The turns of native sends to the home at `base`, and its busy, kept across processes. */
+    static NativeSends sends(Context context, String base) {
+        SharedPreferences prefs = prefs(context);
+        int boot = Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, 0);
+        return new NativeSends(
+            new NativeSends.Memory() {
+                @Override
+                public String get(String key) {
+                    return prefs.getString(key, null);
+                }
+
+                @Override
+                public void put(String key, String value) {
+                    prefs.edit().putString(key, value).commit();
+                }
+            },
+            new NativeSends.Clock() {
+                @Override
+                public long now() {
+                    return SystemClock.elapsedRealtime();
+                }
+
+                @Override
+                public long boot() {
+                    return boot;
+                }
+
+                @Override
+                public void sleep(long ms) throws InterruptedException {
+                    Thread.sleep(ms);
+                }
+            },
+            base
+        );
     }
 
     /**
      * Sends home each held record it has not taken, over the phone's Wi-Fi or
      * Ethernet (HomeRoutes) with the pairing's token
-     * (HomeCredentialPlugin.storedPairing), before `endsAt`
-     * (SystemClock.uptimeMillis). Without a pairing, or one not over https,
-     * nothing is sent, and the page's own send carries them later.
-     * `closed`: sent with no page in front, so Settings can say when.
+     * (HomeCredentialPlugin.storedPairing), for at most `budgetMs`, as
+     * NativeSends says. Without a pairing, or one not over https, nothing is
+     * sent, and the page's own send carries them later.
      */
-    static void sendHeld(Context context, boolean closed, long endsAt) {
+    static void sendHeld(Context context, long budgetMs) {
+        if (!SENDING.compareAndSet(false, true)) return;
+        try {
+            sendOwed(context, budgetMs);
+        } finally {
+            SENDING.set(false);
+        }
+    }
+
+    private static void sendOwed(Context context, long budgetMs) {
+        long endsAt = SystemClock.uptimeMillis() + budgetMs;
+        long turnsEndAt = SystemClock.elapsedRealtime() + budgetMs;
         String pairing = HomeCredentialPlugin.storedPairing(context);
         if (pairing == null) return;
-        String base;
-        String token;
+        JSONObject paired;
         try {
-            JSONObject paired = new JSONObject(pairing);
-            base = paired.getString("base");
-            token = paired.getString("token");
+            paired = new JSONObject(pairing);
         } catch (JSONException unreadable) {
             return;
         }
+        String base = paired.optString("base");
+        String token = paired.optString("token");
+        if (token.isEmpty()) return;
         // The token travels over https only (LA22), as the page sends it.
         if (!base.startsWith("https://")) return;
         ConnectivityManager connectivity = context.getSystemService(ConnectivityManager.class);
         if (connectivity == null) return;
-        Set<String> ids = new HashSet<>();
-        Set<String> kinds = new HashSet<>();
-        for (JSONObject record : owed(context)) {
-            HomeRoutes.Request request = new HomeRoutes.Request();
-            request.method = "PUT";
-            request.url = base.replaceAll("/+$", "") + "/clock/records/" + record.optString("id");
-            request.headers.put("Authorization", "Bearer " + token);
-            request.headers.put("Content-Type", "application/json");
-            request.body = record.toString().getBytes(StandardCharsets.UTF_8);
-            request.timeoutMs = REQUEST_TIMEOUT_MS;
-            HomeRoutes.Routed routed = HomeRoutes.route(connectivity, request, endsAt, null);
-            // 200: added or already held as it is. Anything else waits for
-            // the page's own send, which says what went wrong.
-            if (routed.answer == null || routed.answer.status != 200) break;
-            ids.add(record.optString("id"));
-            kinds.add(record.optString("kind"));
+        String records = base.replaceAll("/+$", "") + "/clock/records/";
+        NativeSends sends = sends(context, base);
+        // Again while it went through them all: one held meanwhile goes too.
+        for (List<JSONObject> owed = owed(context); !owed.isEmpty(); owed = owed(context)) {
+            boolean all = sends.run(
+                owed,
+                DeviceSignalsPlugin::inFront,
+                turnsEndAt,
+                (record) -> HomeRoutes.route(connectivity, putOf(record, records, token), endsAt, null).answer,
+                (record) -> answered(context, record, "home"),
+                (record) -> answered(context, record, "refused")
+            );
+            if (!all) return;
         }
-        if (!ids.isEmpty()) taken(context, ids, kinds, closed);
+    }
+
+    /** Home keeping `record`: it answers 200 for one added, or already held as it is. */
+    private static HomeRoutes.Request putOf(JSONObject record, String records, String token) {
+        HomeRoutes.Request request = new HomeRoutes.Request();
+        request.method = "PUT";
+        request.url = records + record.optString("id");
+        request.headers.put("Authorization", "Bearer " + token);
+        request.headers.put("Content-Type", "application/json");
+        request.body = record.toString().getBytes(StandardCharsets.UTF_8);
+        request.timeoutMs = REQUEST_TIMEOUT_MS;
+        return request;
     }
 }
