@@ -514,6 +514,62 @@ function fingerprintOf(state: JobsState, outcomeId: string): string | null {
   return event?.type === "outcome" ? event.fingerprint : null
 }
 
+/** A request I answered, for Record's way back to it (#4642). */
+export type AnsweredAsk = {
+  readonly outcomeId: string
+  readonly company: string
+  readonly role: string | null
+  /** What it asked: its one kind of step when a deck says, else by its event. */
+  readonly kind: NextStepKind | null
+  readonly event: Owed["event"]
+  /** The day it came. */
+  readonly on: string
+  readonly answer: Answered
+}
+
+/**
+ * JT6 (promise, Change-Kind: story, #4642): each request I answered, once,
+ * the newest answer first, whatever became of it since, the first `most`.
+ * By my own word alone: one left out, put elsewhere or moved because its job
+ * ended would tell of a rejection (C1896).
+ * Family: my answers (none, put aside, scheduled, done, no, one after
+ * another, taken back), whether it matched a job, whether that job is listed,
+ * ended or asked again since. Proof: `__tests__/briefs.test.ts`, "JT6".
+ */
+export function answeredAsks(
+  state: JobsState,
+  most: number
+): { readonly asks: ReadonlyArray<AnsweredAsk>; readonly hasMore: boolean } {
+  const asked = new Map(
+    state.log.flatMap((e) =>
+      e.type === "outcome" || e.type === "mail-waiting"
+        ? [[e.id, e] as const]
+        : []
+    )
+  )
+  const all = byRecorded([...standingAnswers(state.log).values()])
+    .reverse()
+    .flatMap((answer) => {
+      const e = asked.get(answer.outcomeId)
+      return e !== undefined && isYours(e.event)
+        ? [{ answer, outcomeId: e.id, event: e.event, on: e.on }]
+        : []
+    })
+  const applications = applicationsOf(state)
+  return {
+    asks: all.slice(0, most).map((a) => {
+      const names = namesOf(state, applications, a.outcomeId)
+      return {
+        ...a,
+        company: names?.company ?? BRIEF_WORDS.noName,
+        role: names?.role ?? null,
+        kind: stepKindOf(state, a.outcomeId),
+      }
+    }),
+    hasMore: all.length > most,
+  }
+}
+
 /**
  * Every step I scheduled (or said go to, before that was retired), or my
  * mail showed booked while I said nothing (JOBMAIL-ACT), and haven't said is

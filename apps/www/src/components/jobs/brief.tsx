@@ -65,6 +65,10 @@ import { Problem, useJobs, useVoiceBusy, VoiceNotes } from "./parts"
  * its job waits on me for, and its deck. Held while its screen is open, so no
  * news, a deck come late or a rejection, moves it under me (HS1); only where
  * the step stands, my answer first, is read as it is now.
+ *
+ * One I had answered already stands alone, with no place on Today and no
+ * others of its job: either would leave with its job, and tell that it was
+ * turned down (C1896, JT6).
  */
 function useOpenedAt(initialOutcomeId: string): {
   /** Where Today had it; none for one that no longer waits. */
@@ -75,7 +79,7 @@ function useOpenedAt(initialOutcomeId: string): {
   const { state, drafts } = useJobs()
   const [opened] = useState(() => {
     const view = briefView(state, initialOutcomeId)
-    const asks = asksOf(state, drafts)
+    const asks = view.answer === null ? asksOf(state, drafts) : []
     return {
       own: asks.find((a) => a.id === initialOutcomeId),
       others: asks.filter(
@@ -493,7 +497,9 @@ export const BriefScreen = ({
                 if (isOwed) keepDraft(outcomeId, { ...draft, openedOn: today })
               }}
             >
-              {view.brief === null && view.ask === null ? (
+              {view.brief === null &&
+              view.ask === null &&
+              view.answer === null ? (
                 <MailSays beside={view.beside} appointment={view.appointment} />
               ) : (
                 <Decide

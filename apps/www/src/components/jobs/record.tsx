@@ -14,6 +14,7 @@ import { rowOf } from "@/lib/jobs/record-view"
 import { lastDelivered } from "@/lib/jobs/sent"
 import { FILE_NAMES } from "@/lib/jobs/words"
 
+import { AnsweredAsks } from "./answered-asks"
 import { Applications } from "./applications"
 import {
   FileProblem,
@@ -64,6 +65,8 @@ export const JobsRecord = (): JSX.Element => {
         <FileProblem kind="decisions" />
       </JourneyCard>
       <Problem />
+      {/* Over the cards, so nothing they leave out moves it. */}
+      <AnsweredAsks />
       {applications.length > 0 && (
         <Applications
           rows={applications.map((a) =>

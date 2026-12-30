@@ -2,15 +2,17 @@ import type { JobBrief, When } from "@some-ui/job-desk"
 import { sampleBrief } from "@some-ui/job-desk/sample"
 import { describe, expect, it } from "vitest"
 
-import type { Booked } from "@/lib/jobs/briefs"
+import { BRIEF_WORDS } from "@/lib/jobs/brief-words"
+import type { AnsweredAsk, Booked } from "@/lib/jobs/briefs"
 import {
+  answeredAsks,
   booked,
   briefView,
   goingBriefs,
   isMeeting,
   stepKindOf,
 } from "@/lib/jobs/briefs"
-import type { JobEvent, JobsState } from "@/lib/jobs/model"
+import type { Answer, JobEvent, JobsState } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
 import { EventSchema } from "@/lib/jobs/stored"
 
@@ -530,6 +532,185 @@ describe("one kind of step", () => {
     }
     expect(stepKindOf(state, "s1")).toBe("assessment")
     expect(stepKindOf(state, "s2")).toBeNull()
+  })
+})
+
+describe("JT6: the way back to a request I answered (#4642)", () => {
+  const no = (id: string, of: string, at: string): JobEvent => ({
+    id,
+    at,
+    type: "answered",
+    outcomeId: of,
+    answer: "no-go",
+    reason: "timing",
+  })
+  const all = (...log: ReadonlyArray<JobEvent>): ReadonlyArray<AnsweredAsk> =>
+    answeredAsks(
+      { ...EMPTY, log: [outcome("s1", "interview"), ...log] },
+      Infinity
+    ).asks
+  const [T1, T2] = ["2026-12-10T10:00:00Z", "2026-12-11T10:00:00Z"]
+  const later: JobEvent = {
+    id: "l1",
+    at: T2,
+    type: "answered",
+    outcomeId: "s1",
+    answer: "later",
+  }
+
+  it.each<
+    readonly [
+      string,
+      ReadonlyArray<JobEvent>,
+      ReadonlyArray<readonly [string, string]>,
+    ]
+  >([
+    ["I said nothing", [], []],
+    ["I put it aside", [later], []],
+    [
+      "I scheduled it",
+      [answered("a1", "s1", { answer: "scheduled" }, T1)],
+      [["s1", "scheduled"]],
+    ],
+    [
+      "I said I'd go through, before that was retired",
+      [answered("a1", "s1", { answer: "go" }, T1)],
+      [["s1", "go"]],
+    ],
+    [
+      "it asks nothing of me",
+      [outcome("v1", "viewed"), no("a1", "v1", T1)],
+      [],
+    ],
+    [
+      "I did it",
+      [answered("a1", "s1", { answer: "done" }, T1)],
+      [["s1", "done"]],
+    ],
+    ["I let it go", [no("a1", "s1", T1)], [["s1", "no-go"]]],
+    [
+      "I let it go, then scheduled it",
+      [no("a1", "s1", T1), answered("a2", "s1", { answer: "scheduled" }, T2)],
+      [["s1", "scheduled"]],
+    ],
+    [
+      "I scheduled it, then let it go",
+      [answered("a1", "s1", { answer: "scheduled" }, T1), no("a2", "s1", T2)],
+      [["s1", "no-go"]],
+    ],
+    [
+      "I took it back",
+      [
+        no("a1", "s1", T1),
+        { id: "w1", at: T2, type: "outcome-withdrawn", outcomeId: "s1" },
+      ],
+      [],
+    ],
+    // What ended its job says nothing here, neither way.
+    [
+      "a rejection came after",
+      [no("a1", "s1", T1), outcome("r1", "rejected")],
+      [["s1", "no-go"]],
+    ],
+    ["a rejection came, and I said nothing", [outcome("r1", "rejected")], []],
+    [
+      "I let two go, the last first",
+      [outcome("s2", "screen"), no("a1", "s1", T1), no("a2", "s2", T2)],
+      [
+        ["s2", "no-go"],
+        ["s1", "no-go"],
+      ],
+    ],
+  ])("is there or not when %s", (_, log, says) => {
+    expect(all(...log).map((a) => [a.outcomeId, a.answer.answer])).toEqual(says)
+  })
+
+  it("says whose it is and what it asked by its deck, and lists the newest first, as many as asked", () => {
+    const [one] = answeredAsks(
+      {
+        ...EMPTY,
+        log: [outcome("s1", "screen"), no("a1", "s1", T1)],
+        briefs: [
+          held("job-brief-s1.json", {
+            ...sampleBrief(),
+            outcomeId: "s1",
+            fingerprint: FP,
+          }),
+        ],
+      },
+      1
+    ).asks
+    expect(one).toMatchObject({
+      company: "Acme",
+      role: "Data Analyst",
+      kind: "assessment",
+    })
+    const log = [
+      outcome("s1", "interview"),
+      outcome("s2", "interview"),
+      no("a1", "s1", T1),
+      no("a2", "s2", T2),
+    ]
+    const some = (most: number): unknown => {
+      const { asks, hasMore } = answeredAsks({ ...EMPTY, log }, most)
+      return [asks.map((a) => a.outcomeId), hasMore]
+    }
+    expect(some(1)).toEqual([["s2"], true])
+    expect(some(2)).toEqual([["s2", "s1"], false])
+  })
+
+  it("goes by when I answered, not by the order the phone heard it", () => {
+    const ids = all(
+      outcome("s2", "interview"),
+      no("a2", "s2", T2),
+      no("a1", "s1", T1)
+    ).map((r) => r.outcomeId)
+    expect(ids).toEqual(["s2", "s1"])
+  })
+
+  it("says each answer as I gave it, and a screen no deck told apart as either", () => {
+    const says = (event: "screen" | "interview", a: Answer): string => {
+      const [row] = answeredAsks(
+        {
+          ...EMPTY,
+          log: [
+            outcome("s1", event),
+            { id: "a1", at: T1, type: "answered", outcomeId: "s1", ...a },
+          ],
+        },
+        1
+      ).asks
+      return BRIEF_WORDS.answeredSays(row)
+    }
+    expect(says("screen", { answer: "scheduled", on: "2026-12-20" })).toBe(
+      "A screen or a test, asked Dec 9. You scheduled it for Dec 20."
+    )
+    expect(says("interview", { answer: "scheduled" })).toBe(
+      "An interview, asked Dec 9. You scheduled it."
+    )
+    expect(says("interview", { answer: "go" })).toBe(
+      "An interview, asked Dec 9. You said you’d go through."
+    )
+  })
+
+  it("holds one that matched no job, by its company", () => {
+    const [one] = all(
+      {
+        id: "m1",
+        at: AT,
+        type: "mail-waiting",
+        company: "Stonebridge Services",
+        event: "reply",
+        on: "2026-12-09",
+        note: "",
+        source: "mail",
+      },
+      no("a1", "m1", T1)
+    )
+    expect(one).toMatchObject({
+      outcomeId: "m1",
+      company: "Stonebridge Services",
+    })
   })
 })
 
