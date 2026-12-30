@@ -264,6 +264,63 @@ describe("the refresh port", () => {
     }
   })
 
+  it("leaves out what a read of the screen's own has got since its check failed", async () => {
+    let at: number | null = 5
+    const refreshers = createRefreshers(() => 10)
+    refreshers.register({
+      what: "the picks",
+      checkAgain: () => Promise.reject(new Error("busy")),
+      lastRead: () => at,
+    })
+    // What is on the page still stands, and this check of it failed.
+    refreshers.register({
+      what: "the preview",
+      checkAgain: () => Promise.reject(new Error("away")),
+      stands: () => true,
+    })
+    const slow = held("home")
+    refreshers.register(slow)
+    const pull = refreshers.checkAll()
+    await vi.waitFor(() =>
+      expect(refreshers.soFar()).toEqual({
+        unread: ["the picks", "the preview"],
+        still: ["home"],
+      })
+    )
+    at = 10
+    expect(refreshers.soFar().unread).toEqual(["the preview"])
+    // Read before the clock was set back.
+    at = 11
+    expect(refreshers.soFar().unread).toEqual(["the picks", "the preview"])
+    at = 10
+    slow.answer()
+    expect(await pull).toEqual(["the preview"])
+  })
+
+  it("names as unread one that fell short though the rest of it is still out", async () => {
+    const refreshers = createRefreshers()
+    let isShort = false
+    refreshers.register({ ...held("home"), fellShort: () => isShort })
+    void refreshers.checkAll()
+    await started()
+    expect(refreshers.soFar()).toEqual({ unread: [], still: ["home"] })
+    isShort = true
+    expect(refreshers.soFar()).toEqual({ unread: ["home"], still: [] })
+  })
+
+  it("never names one a pull can't fail on, nor a time still to come", async () => {
+    const clock = { now: 10 }
+    const refreshers = createRefreshers(() => clock.now)
+    refreshers.register({ ...held("this version"), unsaid: true })
+    refreshers.register({ ...held("the picks"), lastRead: () => 10 })
+    void refreshers.checkAll()
+    await started()
+    expect(refreshers.soFar().still).toEqual(["the picks"])
+    expect(refreshers.lastRead(["the picks"])?.at).toBe(10)
+    clock.now = 9
+    expect(refreshers.lastRead(["the picks"])).toBeNull()
+  })
+
   it("asks again after a check that failed, and after the clock was set back past the read (HERD5)", async () => {
     const { refreshers, clock, check } = counted()
     check.mockRejectedValueOnce(new Error("away"))

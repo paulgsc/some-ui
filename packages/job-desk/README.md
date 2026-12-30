@@ -76,6 +76,13 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   shape for all four (`src/boards.ts`, `src/read-postings.ts`), or that it
   closed, or why it couldn't be read. What a Hacker News post says of its
   company, title and place stays the run's to read.
+- `pnpm --filter @some-ui/job-desk unread <run> <start>` says which
+  messages of the inbox no mail check has settled yet (`src/seen.ts`, C3093),
+  from the inbox as the connector listed it and the lists of message ids each
+  check leaves in the mailbox's `run` folder. What a check did is a record
+  beside them (`src/mail-run.ts`): counts alone, with no count of rejections
+  (C1896). Nothing writes either yet. The connector never returns Spam, so
+  neither covers it.
 - `pnpm --filter @some-ui/job-desk odds --day <today> <facts.json>` works out
   each posting's odds and `oddsWhy` by the rubric `ODDS` in `src/policy.ts`
   (`src/odds.ts`), from the facts the run read.

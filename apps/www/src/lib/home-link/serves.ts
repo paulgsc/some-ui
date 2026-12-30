@@ -171,6 +171,7 @@ export function servesRefresher(serves: ServesRun): Refresher {
   return {
     what: "whether home works with this version of the app",
     // How it went shows on the marks; a pull never fails on it.
+    unsaid: true,
     checkAgain: () => serves.ask("pull").then(() => undefined),
   }
 }

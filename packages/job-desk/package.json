@@ -64,7 +64,8 @@
     "stands": "node scripts/stands.mjs",
     "steps": "node scripts/steps.mjs",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "unread": "node scripts/unread.mjs"
   },
   "sideEffects": [
     "*.css"

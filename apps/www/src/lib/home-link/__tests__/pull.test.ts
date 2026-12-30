@@ -96,6 +96,35 @@ describe("a pull's ask of home", () => {
     ])
   })
 
+  it("says it fell short while a lane after the first is still out, and ends once it has", async () => {
+    let land: () => void = () => undefined
+    const lanes = [
+      lane(silent),
+      lane(
+        () =>
+          new Promise((resolve) => {
+            land = (): void => resolve({ kind: "synced" })
+          })
+      ),
+    ]
+    const refresher = homeRefresher({
+      watched: () => new Set(lanes),
+      doc: { visibilityState: "visible" },
+      free: () => Promise.resolve(),
+      lookAgain: () => undefined,
+    })
+    expect(refresher.fellShort?.()).toBe(false)
+    const ended = vi.fn()
+    const pulled = refresher.checkAgain().catch(ended)
+    await vi.waitFor(() => expect(lanes.map((l) => l.runs)).toEqual([1, 1]))
+    expect(refresher.fellShort?.()).toBe(true)
+    expect(ended).not.toHaveBeenCalled()
+    land()
+    await pulled
+    expect(ended).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(refresher.fellShort?.()).toBe(false))
+  })
+
   it("falls short when home doesn't answer, and each lane says so", async () => {
     const lanes = [lane(silent), lane(silent)]
     await expect(pullOver(lanes)).rejects.toThrow()
