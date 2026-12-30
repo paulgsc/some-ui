@@ -139,6 +139,21 @@ describe("NP1: a passing notice goes by itself (#4645)", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1)
   })
 
+  it("never from under someone on its close button, till they leave it", () => {
+    render(
+      <Notice passing dismissible>
+        Kept
+      </Notice>
+    )
+    const close = screen.getByRole("button", { name: "Dismiss" })
+    close.focus()
+    wait(7_000)
+    screen.getByText("Kept")
+    close.blur()
+    wait(3_000)
+    expect(screen.queryByText("Kept")).toBeNull()
+  })
+
   it("and no other does", () => {
     render(<Notice dismissible>Not kept</Notice>)
     wait(60_000)

@@ -806,6 +806,35 @@ describe("an exact request's slides (JC4)", () => {
     ).toBeTruthy()
   })
 
+  it("lets go of its word that one is put aside too", async () => {
+    vi.useFakeTimers()
+    await showAsk("09", 3)
+    const says = "Saved for later. It’s on Today, under your work."
+    fireEvent.click(screen.getByRole("button", { name: "Later" }))
+    expect(screen.getByText(says)).toBeTruthy()
+    act(() => {
+      vi.advanceTimersByTime(5_000)
+    })
+    expect(screen.queryByText(says)).toBeNull()
+  })
+
+  it("keeps saying that it closed only some of a job's requests", async () => {
+    vi.useFakeTimers()
+    await showAsk("04", 3)
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { answerOutcome } = phoneJobs()
+    vi.spyOn(phoneJobs(), "answerOutcome").mockImplementation(
+      (id, said) => id === "mail-18f0000000000004" && answerOutcome(id, said)
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Not interested" }))
+    fireEvent.click(screen.getByRole("button", { name: /^The whole job/ }))
+    fireEvent.click(screen.getByRole("button", { name: "The pay" }))
+    act(() => {
+      vi.advanceTimersByTime(60_000)
+    })
+    expect(screen.getByText(/^This request is closed\. Not every/)).toBeTruthy()
+  })
+
   it("keeps what I began while I'm away, and says what I opened, never that I did it", async () => {
     await showAsk("05", 3)
     const way = screen.getByRole("link", { name: "Do it on their page" })
