@@ -5602,6 +5602,38 @@
             "ref": "server:infra/prometheus/rules/home.yml"
           },
           "amendments": []
+        },
+        {
+          "id": "PS2",
+          "kind": "OA6",
+          "property": "outcome",
+          "claim": "When home has refused something for a day or more and it is still on a phone you use, home tells you, tells you again on Mondays while it lasts, and usually tells you when nothing is refused any more.",
+          "requirement": "Home counts, from each paired phone's last report, the kinds of record home refused that are still on it, and keeps nothing new for it. An alert fires for an hour once something was refused a day ago and still is, with no more than six hours of none between, on a phone that said what was left on it in the last week, and for an hour on Mondays while that lasts; a second one says when no phone has said so for a day. Outside it: a second kind refused while one stands, told of on the Monday; a kind that never reports a refusal, which its phone keeps as waiting (PS1); a Rust or interview week's send refused before its deadline, once that has passed; the end, where home was off as it came or it came more than three days after the thing last stood; the end told while it is still there, where the app was only opened briefly in over a day, which the message allows for; one told of again after home was off for some 30 hours, or after the phone said none for long twice in two days; and one whose phone says none for over six hours of every day.",
+          "verdict": "unproven",
+          "conclusion": "The rules ring, hold through the app's openings and say when it is over in promtool's tests; no real phone has shown it yet.",
+          "evidence": [
+            {
+              "class": "measured",
+              "says": "promtool runs PhoneRefused and PhoneNoneRefused over a refusal that lasts, one gone within the day, dips as the app opens, home being off, and a phone unused.",
+              "ref": "server:infra/prometheus/rules/home-phone.test.yml"
+            },
+            {
+              "class": "structural",
+              "says": "What each phone last said home refused is counted once for each phone and kind, by whether the phone is in use; a phone signed out or expired counts for nothing.",
+              "ref": "server:crates/db/auth/src/repository.rs#what_home_refused_is_counted_for_each_phone_and_kind"
+            },
+            {
+              "class": "unknown",
+              "says": "Whether something refused in real use reaches the owner's Slack, and then the word that it is over.",
+              "ref": "some-ui#4582"
+            }
+          ],
+          "tracked": "some-ui#4582",
+          "watch": {
+            "by": "alert",
+            "ref": "server:infra/prometheus/rules/home.yml"
+          },
+          "amendments": []
         }
       ]
     },
@@ -9186,7 +9218,7 @@
       "name": "A phone tells home how it is running",
       "why": "Home can't miss what it never heard of: 78 game bites waited on one phone for ten days (some-ui#4345). Each paired phone tells home its version of the app, what waits and was refused, and what it can't do, so the owner sees both phones in one list.",
       "serves": ["phone-stuck"],
-      "witnesses": ["PS1"],
+      "witnesses": ["PS1", "PS2"],
       "segments": [
         {
           "id": "report",
@@ -9240,7 +9272,7 @@
           "ref": "some-ui:apps/www/src/components/settings/account-phones.tsx"
         },
         {
-          "says": "Home tells the owner in Slack when a kind has waited two days or more on a phone in use, and when that is over. It misses a phone nobody opens, and one whose app doesn't yet say what was left.",
+          "says": "Home tells the owner in Slack when a kind has waited two days or more on a phone in use, or has been refused there for a day, and usually when either is over. It misses a phone nobody opens, and one whose app doesn't yet say what was left.",
           "status": "planned",
           "tracked": "some-ui#4582"
         }

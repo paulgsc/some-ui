@@ -1,0 +1,21 @@
+{
+  "id": "C3129",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "server:infra/prometheus/rules/home.yml",
+    "server:apps/servers/file_host/src/metrics/phone.rs"
+  ],
+  "chose": "You're told in Slack once home has refused something for a day and it is still on a phone you use, again on Mondays while it lasts, and once when no phone has said so for a day. Home counts it from what each phone already reports, and keeps nothing new. A second kind refused meanwhile is told of on the Monday.",
+  "options": [
+    "from the phones' reports, after a day, then on Mondays (this)",
+    "counted as home refuses, which can't say whether the thing was later taken or deleted, so could never say it is over",
+    "told once and never again, which leaves a record you could lose to be forgotten",
+    "told at once, which an app newer than home would set off before home's next version takes it"
+  ],
+  "gray": "The issue asked for an alert when home keeps refusing the same kind of record. It didn't say how long is too long, how often to say so, or how home knows it is over.",
+  "undo": "Remove PhoneRefused and PhoneNoneRefused from paulgsc/server's home.yml: Settings, Account still says what each phone was refused.",
+  "refs": [
+    "#4582"
+  ]
+}
