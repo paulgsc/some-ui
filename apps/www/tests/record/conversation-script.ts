@@ -18,12 +18,13 @@
  *   owner's words are tinted by the words that name a feeling.
  *
  * With `--guide` (#2980), the script is an explainer's: its sparrow line is
- * the copy of the owner's voice, so Mochi says it.
+ * the copy of the owner's voice, so Mochi says it, and the podcast stage makes
+ * it as it makes their recordings.
  *
  * The record it cuts is made from the script: the owner's green light and
  * tint approval stand in for the owner's own, given before it is run.
  *
- *   pnpm --filter www record:conversation-script --episode <episode.json> --script <script.json> --takes <dir> --lines <dir> --out <dir> --review <review.json> --stage podcast
+ *   pnpm --filter www record:conversation-script --episode <episode.json> --script <script.json> --takes <dir> --lines <dir> --out <dir> --review <review.json> --stage podcast [--guide]
  *   pnpm --filter www record:conversation-script --episode <episode.json> --script <script.json> --backgrounds <dir> --out <dir> --stage video [--cut landscape] [--guide] --dist out/stage
  *
  * The podcast stage takes the script's review (`review:essay`), and lays

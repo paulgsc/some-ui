@@ -30,5 +30,9 @@ export async function reviewed(
   const problems = reviewProblems(review, turns.map(spokenOf))
   if (problems.length > 0)
     fail([`${file} doesn't clear this script:`, ...problems])
+  if (review.panel === null)
+    console.log(
+      "reviewed for the owner alone: no stranger has read its opening, so it isn't one to publish"
+    )
   return review
 }

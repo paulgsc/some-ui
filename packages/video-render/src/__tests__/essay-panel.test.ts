@@ -6,14 +6,21 @@ import {
   openingOf,
   openingProblem,
   openingVerdict,
+  inOwnOrder,
   stretchesOf,
   stretchProblems,
   stretchVerdict,
+  ViewedStretchSchema,
 } from "@video-render/essay-panel"
 import type { ViewedOpening } from "@video-render/essay-panel"
 
 const viewed = (...wants: ReadonlyArray<number>): Array<ViewedOpening> =>
-  wants.map((w) => ({ stays: w >= 5, leftAt: w >= 5 ? null : "um", wants: w }))
+  wants.map((w, i) => ({
+    number: i + 1,
+    stays: w >= 5,
+    leftAt: w >= 5 ? null : "um",
+    wants: w,
+  }))
 const judged = (
   liked: boolean,
   ...wants: ReadonlyArray<number>
@@ -28,16 +35,16 @@ const RULER = [
   judged(false, 1, 1, 1, 1, 1),
 ]
 const problemOf = (own: Array<ViewedOpening>): string | null => {
-  const { panel } = openingVerdict(own, RULER)
-  if (panel === null) throw new Error("void")
-  return openingProblem({ opening: panel, stretches: [] })
+  const { bar, ...verdict } = openingVerdict(own, RULER)
+  if (bar === null) throw new Error("void")
+  return openingProblem({ opening: { ...verdict, bar }, stretches: [] })
 }
 
 describe("the opening's bar", () => {
   it("is halfway between the least wanted liked opening and the most wanted rejected one", () => {
-    expect(openingVerdict(viewed(1, 1, 1, 1, 1), RULER).panel?.bar).toBe(4)
+    expect(openingVerdict(viewed(1, 1, 1, 1, 1), RULER).bar).toBe(4)
     expect(problemOf(viewed(4, 4, 4, 4, 4))).toBeNull()
-    expect(problemOf(viewed(4, 4, 4, 3, 4))).toContain("under the 4.0")
+    expect(problemOf(viewed(4, 4, 4, 3, 4))).toContain("under the 4.00")
   })
 
   it("isn't cleared by one viewer already sold on the subject", () => {
@@ -46,7 +53,7 @@ describe("the opening's bar", () => {
 
   it("is void where a rejected opening is wanted as much as a liked one", () => {
     const over = [...RULER, judged(false, 5, 5, 5, 5, 5)]
-    expect(openingVerdict(viewed(9, 9, 9, 9, 9), over).panel).toBeNull()
+    expect(openingVerdict(viewed(9, 9, 9, 9, 9), over).bar).toBeNull()
   })
 })
 
@@ -60,6 +67,31 @@ describe("the openings the owner has judged", () => {
     expect(of(true, true, false, false)).toBe(true)
     expect(of(true, true, true, false)).toBe(false)
     expect(of(true, false, false, false)).toBe(false)
+  })
+})
+
+describe("what a viewer says", () => {
+  it("goes to the opening it is about, whatever order they read or answer in", () => {
+    // The third opening was read first, the first second, the second last.
+    const said = (number: number, wants: number): ViewedOpening => ({
+      number,
+      stays: true,
+      leftAt: null,
+      wants,
+    })
+    const answers = [said(2, 1), said(3, 2), said(1, 3)]
+    expect(inOwnOrder([2, 0, 1], answers).map((v) => v?.wants)).toEqual([
+      1, 2, 3,
+    ])
+    expect(inOwnOrder([1, 0], [said(1, 3)])[0]).toBeUndefined()
+  })
+
+  it("is nothing when it is a word for nothing", () => {
+    const takes = (said: string | null): string | null =>
+      ViewedStretchSchema.parse({ takes: said, stops: false }).takes
+    for (const said of [null, "", "null", "Nothing.", "none", '"N/A"'])
+      expect(takes(said)).toBeNull()
+    expect(takes("nothing opens the file faster")).not.toBeNull()
   })
 })
 
@@ -93,7 +125,7 @@ describe("a stretch", () => {
       stretches: [
         stretchVerdict(
           "some words",
-          Array.from({ length: 5 }, (_, i) => ({
+          Array.from({ length: 10 }, (_, i) => ({
             takes: i < nothing ? null : "a thing",
             stops: i < stopped,
           }))
@@ -102,8 +134,8 @@ describe("a stretch", () => {
     })
 
   it("is a finding when most take nothing from it, or nobody would stop for it", () => {
-    expect(of(2, 1)).toEqual([])
-    expect(of(3, 5)[0]).toContain("3 of 5 take nothing")
+    expect(of(5, 1)).toEqual([])
+    expect(of(6, 5)[0]).toContain("6 of 10 take nothing")
     expect(of(0, 0)[0]).toContain("nobody would stop")
   })
 })

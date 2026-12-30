@@ -1,9 +1,11 @@
+import { shuffledBySeed } from "@some-ui/core-utils"
 /**
  * Runs the viewers of an essay's review (`./review-essay`): fresh models who
  * read its opening among openings the owner has judged, and stretches of it
  * alone. `@some-ui/video-render`'s `essay-panel` reads what they said.
  */
 import {
+  inOwnOrder,
   openingOf,
   openingVerdict,
   stretchesOf,
@@ -31,16 +33,15 @@ const VIEWERS = [
   "a student who puts things off",
   "a retired teacher who hates being talked down to",
   "a designer with a short temper for filler",
+  "a shop worker on a lunch break",
+  "someone who only stops for things they haven't seen before",
+  "a parent with a child asking for the phone",
+  "a sceptic who assumes every video is selling something",
+  "a hobbyist who loves how things are made",
 ] as const satisfies { readonly length: typeof ESSAY_PANEL_POLICY.viewers }
 
 const SCROLLING =
   "You are scrolling a feed of videos on your phone. Nobody asked you to watch any of them, and there is always another one. Be honest, not polite."
-
-const shuffled = <T>(xs: ReadonlyArray<T>): Array<T> =>
-  xs
-    .map((x) => ({ x, at: Math.random() }))
-    .sort((a, b) => a.at - b.at)
-    .map(({ x }) => x)
 
 /** What `who` makes of each opening, in the order given. */
 async function viewOpenings(
@@ -48,7 +49,10 @@ async function viewOpenings(
   who: string,
   openings: ReadonlyArray<string>
 ): Promise<Array<ViewedOpening>> {
-  const order = shuffled(openings.map((_, i) => i))
+  const order = shuffledBySeed(
+    openings.map((_, i) => i),
+    Math.floor(Math.random() * 2 ** 32)
+  )
   const { videos } = await ask(
     [
       `You are ${who}. ${SCROLLING}`,
@@ -57,11 +61,13 @@ async function viewOpenings(
         (at, i) =>
           `<video number="${String(i + 1)}">\n${openingOf(openings[at] ?? "")}\n</video>`
       ),
-      'For each video, in this order: would you still be watching at the end of these words? If you left, quote the exact words you left at. How much do you want the next minute, from 0 (not at all) to 10 (couldn\'t stop)? Reply with only JSON: {"videos": [{"stays": true or false, "leftAt": "the words" or null, "wants": 0 to 10}, ...]}',
+      'For each video, in this order: would you still be watching at the end of these words? If you left, quote the exact words you left at. How much do you want the next minute, from 0 (not at all) to 10 (couldn\'t stop)? Reply with only JSON: {"videos": [{"number": 1, "stays": true or false, "leftAt": "the words" or null, "wants": 0 to 10}, ...]}',
     ].join("\n\n"),
     z.object({ videos: z.array(ViewedOpeningSchema).length(openings.length) })
   )
-  return openings.map((_, at) => videos[order.indexOf(at)])
+  return inOwnOrder(order, videos).map(
+    (v) => v ?? fail(["a viewer left an opening out: run it again"])
+  )
 }
 
 /** What the viewers make of the script that says `words`; stops where the run is void. */
@@ -83,7 +89,8 @@ export async function panelOf(
     console.log(
       `judged ${o.liked ? "liked" : "rejected"}, ${o.name}: ${String(o.stayed)} stayed, wants ${o.wants.toFixed(1)}`
     )
-  if (verdict.panel === null)
+  const { bar } = verdict
+  if (bar === null)
     fail([
       "void: the viewers didn't put every opening the owner liked above every one they rejected, so they can't judge this one. Run it again.",
     ])
@@ -102,5 +109,5 @@ export async function panelOf(
       )
     )
   )
-  return { opening: verdict.panel, stretches }
+  return { opening: { ...verdict, bar }, stretches }
 }

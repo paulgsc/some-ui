@@ -34,7 +34,6 @@ import {
   ESSAY_PANEL_POLICY,
   ESSAY_REVIEW_POLICY,
   ESSAY_REVIEW_SCHEMA,
-  EssayReviewSchema,
   EssayReviewPlanSchema,
   firstMinute,
   JudgedOpeningsSchema,
@@ -254,6 +253,11 @@ async function linesOf(script: string): Promise<Array<ReviewedLine>> {
   return lines
 }
 
+/** The answers in a review of any version. */
+const AnswersSchema = z.object({
+  findings: z.array(z.object({ answer: z.unknown() })),
+})
+
 async function main(): Promise<void> {
   const { plan: planFile, script, out, listener, marker, openings } = values
   if (
@@ -282,7 +286,7 @@ async function main(): Promise<void> {
   // Answers are somebody's work: a second review goes beside them.
   if (
     existsSync(here(out)) &&
-    (await readAs(EssayReviewSchema, here(out))).findings.some(
+    (await readAs(AnswersSchema, here(out))).findings.some(
       (f) => f.answer !== null
     )
   )
@@ -300,6 +304,9 @@ async function main(): Promise<void> {
             lines.map((l) => l.words).join(" "),
             (await readAs(JudgedOpeningsSchema, here(openings))).openings
           )
+    const stopped = panel === null ? null : openingProblem(panel)
+    if (panel !== null && stopped !== null)
+      fail([stopped, ...stretchProblems(panel)])
     const each = <T>(make: () => Promise<T>): Promise<Array<T>> =>
       Promise.all(
         Array.from({ length: ESSAY_REVIEW_POLICY.listeners }, () => make())
@@ -360,6 +367,7 @@ async function main(): Promise<void> {
       schema: ESSAY_REVIEW_SCHEMA,
       goal: plan.goal,
       at: new Date().toISOString(),
+      audience: plan.audience,
       models,
       lines: reviewedSpeech(lines),
       panel,
@@ -387,8 +395,6 @@ async function main(): Promise<void> {
       console.log(
         `${f.kind}${f.lines === null ? "" : ` ${f.lines.join("-")}`}: ${f.says}`
       )
-    const stopped = panel === null ? null : openingProblem(panel)
-    if (stopped !== null) console.log(`stops it: ${stopped}`)
     console.log(
       `wrote ${out}: ${String(findings.length)} findings to answer (cut, changed or kept, and why)`
     )

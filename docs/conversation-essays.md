@@ -520,23 +520,25 @@ isn't clear or isn't kept, and time spent on the essay's own making.
 - **Would anyone keep watching** (#4611, C3123, C3124). The owner, 2026-12-30, on an essay the
   review had passed with 0.93: "no human would, like, the moment they hear the first few words, like
   the first second or two, they wouldn't continue." So when the plan's `audience` is `strangers`,
-  five viewers come first, each a different person scrolling a feed (`essay-panel.ts`):
+  ten viewers come first, each a different person scrolling a feed (`essay-panel.ts`):
   - **The opening** is read unlabelled and shuffled among openings the owner has judged, good and
     bad. They are `podcast/reference/openings.json` in Drive (`podcast.openings/1`), fetched and
     passed as `--openings`; no script is committed. A run that doesn't put every one the owner liked above
     every one they rejected is void: run it again. The bar is halfway between the two, and the
     keenest viewer's score is left out, since one already sold on the subject hides a weak opening.
-    **No answer passes an opening under the bar,** and one reworded past 15% is read again.
+    **No answer passes an opening under the bar:** the review
+    stops there, before the rest is paid for. Change it rather than run the same words again until they pass. Its first
+    25 words, about ten seconds, can't change after without a new review.
   - **Any stretch:** five of about 15 seconds, each read alone, since whatever part of an essay someone
     lands on should leave them with something. One that most take nothing from, or that nobody
-    would stop for, is a finding, answered like the others. It isn't a refusal: no whole script has a verdict to
-    measure that by, and it flags stretches of guides the owner liked.
-  - **`audience: owner`** skips both, for an essay only the owner is meant to hear. In the trial strangers turned away from
+    would stop for, is a finding, answered like the others. It isn't a hard stop yet: no whole script
+    has a verdict to set its bar, and the owner's next ones can.
+  - **`audience: owner`** skips both, for an essay the owner has said is only for them: their words name it, never the maker. In the trial strangers turned away from
     two such guides the owner approved. Anything meant to be published is for strangers.
   - **Every new verdict of the owner's on an opening for strangers becomes a judged opening:** add it to the file,
     in their words. One they liked that strangers don't would void every run, so
     it is said to the owner, not added.
-- **What it can't do.** Five of one model aren't five people, the judged openings are few, and the
+- **What it can't do.** Ten of one model aren't ten people, the judged openings are few, and the
   viewers read words: they never hear the voice. The listeners are models: they don't tire or lose the thread, so they are
   weak evidence on a run-on, and they hear no voice, sound or picture. They can't say what is
   missing, or that a command isn't one the owner uses. In its trial, on two versions of one essay,

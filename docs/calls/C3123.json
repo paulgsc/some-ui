@@ -8,10 +8,11 @@
     "some-ui:packages/video-render/src/essay-review.ts",
     "some-ui:docs/conversation-essays.md"
   ],
-  "chose": "An essay for strangers can't be voiced until its opening clears a bar the owner's own verdicts set. Five model viewers, each a different person scrolling, read its first 100 words unlabelled among openings the owner has judged, kept in Drive. A run that ranks any rejected opening with a liked one is void. The bar is halfway between the least wanted liked opening and the most wanted rejected one, the keenest viewer left out, and no answer passes one under it. The viewers' model is fixed as the one that kept the owner's order in every trial run, where a smaller one had the two kinds overlap.",
+  "chose": "An essay for strangers can't be voiced until its opening clears a bar the owner's own verdicts set. Ten model viewers, each a different person scrolling, read its first 100 words unlabelled among openings the owner has judged, kept in Drive. A run that ranks any rejected opening with a liked one is void. The bar is halfway between the least wanted liked opening and the most wanted rejected one, the keenest viewer left out, and no answer passes one under it. The viewers' model is fixed as the one that kept the owner's order in every trial run, where a smaller one had the two kinds overlap.",
   "options": [
     "a finding the maker may answer 'kept'; rejected: that is how the essay behind this passed its opening",
-    "refuse unless three of five viewers stay; rejected: in one run only two stayed for an opening the owner accepted",
+    "refuse unless most viewers stay; rejected: in one run only one of five stayed for an opening the owner accepted",
+    "five viewers; rejected: one run in ten let through the opening the owner had walked away from, where ten refused it in eight of eight",
     "a fixed score to reach; rejected: scores differ between models and runs, and the judged openings move with them",
     "a bar from the owner's verdicts, read in the same run (chosen)"
   ],

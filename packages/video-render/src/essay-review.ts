@@ -11,7 +11,7 @@
  *   whole's. A share that earns about as much as the whole says the rest
  *   added nothing the questions can see.
  * - **The panel** (`./essay-panel`) is whether strangers would keep watching.
- *   An opening that fails it is changed and reviewed again; no answer passes it.
+ *   An opening that fails it is changed and reviewed again.
  * - **Findings** are what most of the markers say, or what the scores show,
  *   never one reader's view. Each waits on an answer: cut, changed, or kept
  *   and why.
@@ -21,7 +21,12 @@
  */
 import { z } from "zod"
 
-import { EssayPanelSchema, openingOf, openingProblem } from "./essay-panel"
+import {
+  ESSAY_PANEL_POLICY,
+  EssayPanelSchema,
+  openingOf,
+  openingProblem,
+} from "./essay-panel"
 
 export const ESSAY_REVIEW_SCHEMA = "some-ui.essay-review/2"
 
@@ -148,6 +153,7 @@ export const EssayReviewSchema = z.strictObject({
   goal: text,
   at: z.iso.datetime(),
   /** The models that listened and marked. */
+  audience: z.enum(AUDIENCES),
   models: z.strictObject({ listener: text, marker: text, viewer: text }),
   /** The lines it read, so a later wording can be told from this one. */
   lines: z.array(ReviewedSpeechSchema).min(1),
@@ -480,16 +486,23 @@ export function reviewProblems(
   const total = saidOf(now).flatMap(wordsOf).length + recorded
   const fresh =
     total === 0 ? 0 : newWords(saidOf(review.lines), saidOf(now)) / total
+  const firstWords = (words: string): string =>
+    wordsOf(words).slice(0, ESSAY_PANEL_POLICY.firstWords).join(" ")
   const percent = (of: number): string => `${(of * 100).toFixed(1)}%`
   const stopped = review.panel === null ? null : openingProblem(review.panel)
   const opening = openingWordsOf(review, now)
+  const read = openingWordsOf(review, review.lines)
   const openingFresh =
-    newWords([openingWordsOf(review, review.lines)], [opening]) /
-    Math.max(1, wordsOf(opening).length)
+    newWords([read], [opening]) / Math.max(1, wordsOf(opening).length)
   return [
     ...(fresh > most
       ? [
           `${percent(fresh)} of the script's words are new since its review, past ${percent(most)}: review it again`,
+        ]
+      : []),
+    ...(review.panel !== null && firstWords(opening) !== firstWords(read)
+      ? [
+          `its first ${String(ESSAY_PANEL_POLICY.firstWords)} words aren't the ones viewers read: review it again`,
         ]
       : []),
     ...(review.panel !== null && openingFresh > most

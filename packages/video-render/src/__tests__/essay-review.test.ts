@@ -60,6 +60,7 @@ const REVIEW: EssayReview = {
   schema: ESSAY_REVIEW_SCHEMA,
   goal: PLAN.goal,
   at: "2026-12-24T04:00:00.000Z",
+  audience: "strangers",
   models: { listener: "small", marker: "large", viewer: "middle" },
   lines: [
     { said: "Open the first page and read the six squares on it" },
@@ -244,6 +245,18 @@ describe("whether a script can be voiced on its review", () => {
     expect(reviewProblems(over, REVIEW.lines)).toEqual([])
   })
 
+  it("can't once a word of its first seconds changes, though the rest may", () => {
+    const words = Array.from({ length: 120 }, (_, i) => `w${String(i)}`)
+    const said = (at: number): Array<{ said: string }> => [
+      { said: words.map((w, i) => (i === at ? "new" : w)).join(" ") },
+    ]
+    const review = { ...REVIEW, panel: PANEL, lines: said(-1) }
+    expect(reviewProblems(review, said(-1))).toEqual([])
+    expect(reviewProblems(review, said(0))).toHaveLength(1)
+    expect(reviewProblems(review, said(24))).toHaveLength(1)
+    expect(reviewProblems(review, said(25))).toEqual([])
+  })
+
   it("can't once its opening is new, though little of the whole is", () => {
     const body = Array.from({ length: 60 }, (_, i) => ({
       said: `line ${String(i)} says something of its own that nobody else says`,
@@ -255,9 +268,9 @@ describe("whether a script can be voiced on its review", () => {
     }
     const hook = "Hello there and welcome back to one more of my long videos"
     const now = [{ said: hook }, { said: hook.toUpperCase() }, ...review.lines]
-    expect(reviewProblems(review, now)).toEqual([
-      expect.stringContaining("of the opening's words are new"),
-    ])
+    expect(reviewProblems(review, now)).toContainEqual(
+      expect.stringContaining("of the opening's words are new")
+    )
     expect(reviewProblems({ ...review, panel: null }, now)).toEqual([])
     // Nor another of the owner's recordings, moved to the front.
     const takes = [
@@ -266,7 +279,7 @@ describe("whether a script can be voiced on its review", () => {
     ]
     const spoken = { ...REVIEW, panel: PANEL, lines: takes }
     expect(reviewProblems(spoken, takes)).toEqual([])
-    expect(reviewProblems(spoken, [...takes].reverse())).toHaveLength(1)
+    expect(reviewProblems(spoken, [...takes].reverse())).toHaveLength(2)
     const halves = [
       { take: "one", fromMs: 0, toMs: 30_000 },
       { take: "one", fromMs: 30_000, toMs: 60_000 },
@@ -309,6 +322,15 @@ describe("whether a script can be voiced on its review", () => {
 })
 
 describe("a review's file", () => {
+  it("must be made since viewers read openings, and say whether they did", () => {
+    const parses = (over: object): boolean =>
+      EssayReviewSchema.safeParse({ ...REVIEW, ...over }).success
+    expect(parses({ panel: PANEL })).toBe(true)
+    expect(parses({ schema: "some-ui.essay-review/1" })).toBe(false)
+    expect(parses({ audience: undefined })).toBe(false)
+    expect(parses({ panel: undefined })).toBe(false)
+  })
+
   it("reads back, and refuses an answer with no reason", () => {
     expect(EssayReviewSchema.safeParse(REVIEW).success).toBe(true)
     const finding = {

@@ -4,7 +4,7 @@
  * - **The opening** is read, unlabelled and in a shuffled order, among
  *   openings the owner has already judged. The judged ones are the ruler: a
  *   run that doesn't put every one they liked above every one they rejected
- *   measured nothing, and is void. No answer passes an opening under the bar.
+ *   measured nothing, and is void.
  * - **A stretch** is about 15 seconds from anywhere in the script, read alone:
  *   whoever lands on it should take something away. One that fails is a
  *   finding to answer: no whole script has been judged by strangers yet, so
@@ -22,11 +22,14 @@ export const ESSAY_PANEL_POLICY = {
    * one wanted a rejected opening as much as a liked one in some.
    */
   model: "sonnet",
-  viewers: 5,
+  /** Ten, since with five a run in ten let through an opening the owner had walked away from. */
+  viewers: 10,
   /** How many of them make a finding. */
-  most: 3,
+  most: 6,
   /** About half a minute of speech. */
   openingWords: 100,
+  /** About ten seconds, which decide whether anyone stays: kept word for word once read. */
+  firstWords: 25,
   stretches: 5,
   /** About 15 seconds of speech. */
   stretchWords: 45,
@@ -63,8 +66,9 @@ export type JudgedOpening = z.infer<
   typeof JudgedOpeningsSchema
 >["openings"][number]
 
-/** What one viewer made of one opening. */
+/** What one viewer made of one opening, by its number in the order they read it. */
 export const ViewedOpeningSchema = z.object({
+  number: z.number().int(),
   stays: z.boolean(),
   /** The words they left at, where they left. */
   leftAt: z.string().nullable(),
@@ -75,8 +79,15 @@ export type ViewedOpening = z.infer<typeof ViewedOpeningSchema>
 
 /** What one viewer made of one stretch. */
 export const ViewedStretchSchema = z.object({
-  /** What they take away: null for nothing. */
-  takes: z.string().nullable(),
+  /** What they take away: null for nothing, however a viewer writes it. */
+  takes: z
+    .string()
+    .nullable()
+    .transform((said) =>
+      said === null || /^\W*(?:null|none|nothing|n\/a)?\W*$/iu.test(said)
+        ? null
+        : said
+    ),
   stops: z.boolean(),
 })
 export type ViewedStretch = z.infer<typeof ViewedStretchSchema>
@@ -107,6 +118,13 @@ const split = (words: string): Array<string> => words.trim().split(/\s+/u)
 /** What a viewer reads of an opening. */
 export const openingOf = (words: string): string =>
   split(words).slice(0, ESSAY_PANEL_POLICY.openingWords).join(" ")
+
+/** Each opening's view, in the openings' own order, where `order` is the one they were read in. */
+export const inOwnOrder = (
+  order: ReadonlyArray<number>,
+  viewed: ReadonlyArray<ViewedOpening>
+): Array<ViewedOpening | undefined> =>
+  order.map((_, opening) => viewed.find((v) => order[v.number - 1] === opening))
 
 /** Stretches of a script, one from a random place in each equal part of it. */
 export function stretchesOf(
@@ -139,7 +157,7 @@ const tally = (
 /**
  * What the viewers made of the opening beside the judged ones. Its bar is
  * halfway between the least wanted opening the owner liked and the most
- * wanted one they rejected; null where those two are out of order.
+ * wanted one they rejected; null, a void run, where those two are out of order.
  */
 export function openingVerdict(
   own: ReadonlyArray<ViewedOpening>,
@@ -147,10 +165,7 @@ export function openingVerdict(
     readonly opening: JudgedOpening
     readonly viewed: ReadonlyArray<ViewedOpening>
   }>
-): {
-  panel: EssayPanel["opening"] | null
-  judged: EssayPanel["opening"]["judged"]
-} {
+): Omit<EssayPanel["opening"], "bar"> & { readonly bar: number | null } {
   const ruler = judged.map(({ opening: { name, liked }, viewed }) => ({
     name,
     liked,
@@ -161,18 +176,12 @@ export function openingVerdict(
   const least = Math.min(...of(true))
   const most = Math.max(...of(false))
   return {
+    ...tally(own),
+    bar: least <= most ? null : (least + most) / 2,
+    leftAt: own.flatMap((v) =>
+      v.stays || v.leftAt === null ? [] : [v.leftAt]
+    ),
     judged: ruler,
-    panel:
-      least <= most
-        ? null
-        : {
-            ...tally(own),
-            bar: (least + most) / 2,
-            leftAt: own.flatMap((v) =>
-              v.stays || v.leftAt === null ? [] : [v.leftAt]
-            ),
-            judged: ruler,
-          },
   }
 }
 
@@ -191,7 +200,7 @@ export const openingProblem = ({
 }: EssayPanel): string | null =>
   wanted >= bar
     ? null
-    : `strangers want the opening's next minute ${wanted.toFixed(1)} of 10, under the ${bar.toFixed(1)} that openings the owner has judged set; ${String(stayed)} of ${String(ESSAY_PANEL_POLICY.viewers)} stayed${leftAt.length === 0 ? "" : `, and the others left at ${leftAt.map((w) => `"${w}"`).join(", ")}`}. Change it and review it again`
+    : `strangers want the opening's next minute ${wanted.toFixed(2)} of 10, under the ${bar.toFixed(2)} that openings the owner has judged set; ${String(stayed)} of ${String(ESSAY_PANEL_POLICY.viewers)} stayed${leftAt.length === 0 ? "" : `, and the others left at ${leftAt.map((w) => `"${w}"`).join(", ")}`}. Change it and review it again`
 
 /** What is wrong with each stretch that fails a stranger who lands on it. */
 export const stretchProblems = ({ stretches }: EssayPanel): Array<string> =>
