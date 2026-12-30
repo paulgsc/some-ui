@@ -96,9 +96,9 @@ export type HomeLink = {
    * `GET /auth/session` with the key, on the drain's turn of the pace and
    * holding no activity, so it goes beside anything else. Nothing while
    * unpaired, already forgotten, held away (AW1) or while home is busy
-   * (AD3). Only `./standing`'s watch calls it.
+   * (AD3). Whether home said it does. Only `./standing`'s watch calls it.
    */
-  check: () => Promise<void>
+  check: () => Promise<boolean>
   /**
    * Pairs with `address` by `code`, sending `name` too when the owner typed
    * one (SIGNIN2; only where home takes one, `./naming`): unpaired, or over

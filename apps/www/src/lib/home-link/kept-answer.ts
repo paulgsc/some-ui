@@ -17,6 +17,9 @@ import {
   writeKept,
 } from "@some-ui/core-utils"
 
+import type { Shown } from "./freshness"
+import { createFresh, createShown } from "./freshness"
+import { pairing } from "./index"
 import type { Asked } from "./while-busy"
 
 export type KeptAnswer<T> = {
@@ -25,6 +28,12 @@ export type KeptAnswer<T> = {
   readonly subscribe: (listener: () => void) => () => void
   /** Asks home and keeps what it says, as above. */
   readonly refresh: () => Promise<void>
+  /**
+   * Asks as a screen opens, and as the app comes back but moments after home
+   * gave it, then as that answer ages (`./freshness`, #4572), until the
+   * returned stop.
+   */
+  readonly watch: Shown
 }
 
 export function keptAnswer<T>(spec: {
@@ -40,6 +49,7 @@ export function keptAnswer<T>(spec: {
   const listeners = createListeners()
   let kept: T | null = null
   let asking = 0
+  const fresh = createFresh({ pairing })
   const value = (): T => {
     kept ??= openKept(
       localStorageOrNull(),
@@ -51,15 +61,20 @@ export function keptAnswer<T>(spec: {
   }
   const refresh = async (): Promise<void> => {
     const mine = ++asking
+    const under = pairing()
     const asked = await spec.ask()
     if (mine !== asking) return
-    if (asked.kind !== "answered" || asked.answer.status !== 200) return
-    const next = spec.parse(jsonOf(asked.answer.body))
+    const next =
+      asked.kind === "answered" && asked.answer.status === 200
+        ? spec.parse(jsonOf(asked.answer.body))
+        : null
+    fresh.ended(next !== null, under.kind === "paired" ? under.id : null)
     if (next === null) return
     if (canonicalJson(next) === canonicalJson(value())) return
     writeKept(localStorageOrNull(), spec.key, next, spec.read)
     kept = next
     listeners.notify()
   }
-  return { value, subscribe: listeners.add, refresh }
+  const watch = createShown(refresh, fresh.left, { opensAsking: true })
+  return { value, subscribe: listeners.add, refresh, watch }
 }

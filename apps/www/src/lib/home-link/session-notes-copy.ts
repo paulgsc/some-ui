@@ -35,7 +35,8 @@
  *   away, one from before this read,
  *   or put back from an older copy between two reads × the pairing (one home,
  *   another).
- * - Tolerance: of answers given on both phones the last to reach home stands,
+ * - Tolerance: moments after a whole read, a screen shown again reads as
+ *   that one stops answering, up to 30 s late with home answering (`./freshness`, #4572). Of answers given on both phones the last to reach home stands,
  *   which can be the ones given first, on the phone that was away; home keeps
  *   each. A set can still go again over the other phone's where this phone never
  *   heard home take it, forgot that home had (paired anew, or a build between
@@ -269,7 +270,7 @@ export const answersIn = (
   }))
 
 /** Asks home for them while a screen that shows one is open, until the returned stop. */
-const watch = (): (() => void) => whileWatched("sessionNotes", copy.refresh)
+const watch = (): (() => void) => whileWatched("sessionNotes", copy)
 
 /** What `lib/session-reflection` is handed of them: the answers. */
 export const answersAtHome = {

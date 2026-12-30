@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest"
 import { HOME_KINDS, NOT_KINDS } from "@/lib/home-link/kinds"
 import { kindsWrittenBy } from "@/lib/home-link/kinds-written"
 import { EVERY_MS } from "@/lib/home-link/moved"
+import { FRESH_MS } from "@/lib/pull-refresh/policy"
 
 const CLOCK = "PUT /clock/records/:id"
 const PLAYED = "PUT /rust-round-log/sessions/:id"
@@ -61,11 +62,70 @@ describe("the watch for what moved on home", () => {
     await home.advance(60_000)
     read.mockClear()
     phone.hide(false)
-    watching.readNow()
+    // The screen's own.
+    watching.noted()
     await home.advance(EVERY_MS - 1)
-    expect(read).toHaveBeenCalledTimes(1)
+    expect(read).not.toHaveBeenCalled()
     await home.advance(60_000)
+    expect(read).toHaveBeenCalledTimes(1)
+  })
+
+  it("coming back again and again, reads once more only as the last read stops answering, and what moves meanwhile within seconds (#4572)", async () => {
+    const home = movedWorld()
+    let freshFor = FRESH_MS
+    const read = vi.fn(() => (freshFor = FRESH_MS))
+    const phone = home.phone("b")
+    const pass = async (ms: number): Promise<void> => {
+      freshFor = Math.max(0, freshFor - ms)
+      await home.advance(ms)
+    }
+    phone.moved.watch("clock", read, () => freshFor)
+    for (let n = 0; n < 5; n += 1) {
+      phone.hide(true)
+      phone.hide(false)
+      await pass(2_000)
+    }
+    // Its screen reads as that one stops answering; this waits for that.
+    await pass(FRESH_MS - 10_000)
+    expect(read).not.toHaveBeenCalled()
+    await pass(EVERY_MS * 2)
+    expect(read).toHaveBeenCalledTimes(1)
+    phone.hide(true)
+    phone.hide(false)
+    await pass(OPENED)
+    expect(read).toHaveBeenCalledTimes(1)
+    home.wrote("a", CLOCK)
+    await pass(EVERY_MS)
     expect(read).toHaveBeenCalledTimes(2)
+  })
+
+  it("reads once more though a read under way as the socket opened ended whole since: it may have been asked before what moved (#4572)", async () => {
+    const home = movedWorld()
+    let freshFor = 0
+    const read = vi.fn()
+    const watching = home.phone("b").moved.watch("clock", read, () => freshFor)
+    watching.noted()
+    await home.advance(EVERY_MS / 2)
+    freshFor = FRESH_MS
+    await home.advance(EVERY_MS / 2)
+    expect(read).toHaveBeenCalledTimes(1)
+  })
+
+  it("the screen's own read stands for what a socket opening asks, never for a kind known to have moved (#4572)", async () => {
+    for (const isTold of [false, true]) {
+      const home = movedWorld()
+      const read = vi.fn()
+      const watching = home
+        .phone("b")
+        .moved.watch("clock", read, () => FRESH_MS)
+      await home.advance(EVERY_MS)
+      read.mockClear()
+      if (isTold) home.wrote("a", CLOCK)
+      await home.advance(1)
+      watching.noted()
+      await home.advance(FRESH_MS + EVERY_MS)
+      expect(read).toHaveBeenCalledTimes(isTold ? 1 : 0)
+    }
   })
 
   it("makes at most one read each EVERY_MS of a long backlog, and one at its end", async () => {

@@ -122,6 +122,7 @@ describe("the compartments (TAKES3)", () => {
       hunch: 0,
       quickfire: 0,
       day: 0,
+      answer: 0,
       leetype: 0,
       other: 0,
       all: 7,

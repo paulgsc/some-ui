@@ -3,7 +3,7 @@ import { queryClient } from "@/providers/tanstack-query"
  * @vitest-environment jsdom
  *
  * SOL1 in the app's own wiring: its read of home's sessions
- * (`refreshHomeSessions`), over the phone's own database, storage, query cache
+ * (`homeSessionsReads`), over the phone's own database, storage, query cache
  * and receipt, with the link and home alone stood in for.
  */
 import { openNodeSqlite } from "@/test-support/node-sqlite-driver"
@@ -27,7 +27,7 @@ import {
 import { pathCounts, storeEffect } from "@/lib/session-stop"
 import {
   homeSessionsCopy,
-  refreshHomeSessions,
+  homeSessionsReads,
   studySessionsUnder,
 } from "@/lib/study-sessions/home"
 import { KEPT_HERE } from "@/lib/study-sessions/leave"
@@ -153,7 +153,7 @@ afterEach(() => {
 
 it("lets the oldest leave the phone's own store on the study screens' one read, and tells the lists", async () => {
   queryClient.setQueryData(sessionsKey, kept)
-  await refreshHomeSessions()
+  await homeSessionsReads.refresh()
   expect(phone.asked).toBe(1)
   expect(await names()).toHaveLength(KEPT_HERE)
   expect(await names()).not.toContain("s0")
@@ -179,7 +179,7 @@ it("keeps one home doesn't list, or lists otherwise", async () => {
     [{ ...kept[0], scenes: [] }, ...phone.home.slice(1)],
   ]) {
     phone.home = home
-    await refreshHomeSessions()
+    await homeSessionsReads.refresh()
     expect(await names()).toHaveLength(KEPT_HERE + 1)
   }
 })
@@ -190,40 +190,40 @@ it("keeps one whose page is open or was just now, whose save failed, or finished
     queryKey: sessionKey(id),
     queryFn: (): Promise<SessionRecord> => Promise.resolve(kept[0]),
   }).subscribe(() => undefined)
-  await refreshHomeSessions()
+  await homeSessionsReads.refresh()
   expect(await names()).toContain("s0")
   // Closed, a change made there may be saved yet.
   stop()
-  await refreshHomeSessions()
+  await homeSessionsReads.refresh()
   expect(await names()).toContain("s0")
   queryClient.removeQueries({ queryKey: sessionKey(id) })
 
   writeDurableFailure(id, { kind: "unreachable", summary: "not saved" })
-  await refreshHomeSessions()
+  await homeSessionsReads.refresh()
   expect(await names()).toContain("s0")
   clearDurableFailure(id)
 
   vi.useFakeTimers({ toFake: ["Date"], now: Date.parse(kept[0].createdAt) })
-  await refreshHomeSessions()
+  await homeSessionsReads.refresh()
   expect(await names()).toContain("s0")
   vi.useRealTimers()
 
-  await refreshHomeSessions()
+  await homeSessionsReads.refresh()
   expect(await names()).not.toContain("s0")
 })
 
 it("keeps the row where the phone's store fails as it goes, and lets it go at the next read", async () => {
   const { backend } = phone
   phone.backend = null
-  await refreshHomeSessions()
+  await homeSessionsReads.refresh()
   expect(await names()).toHaveLength(KEPT_HERE + 1)
   phone.backend = backend
-  await refreshHomeSessions()
+  await homeSessionsReads.refresh()
   expect(await names()).toHaveLength(KEPT_HERE)
 })
 
 it("exports one that left, asks home once for it where its copy was lost, and lets it go by hand", async () => {
-  await refreshHomeSessions()
+  await homeSessionsReads.refresh()
   const { hideLeft, ownStudySessions, leftSession } =
     await import("@/lib/study-sessions/own")
   const all = await ownStudySessions()
@@ -239,7 +239,7 @@ it("exports one that left, asks home once for it where its copy was lost, and le
   const again = await ownStudySessions()
   expect(again.lacking).toBe(0)
   expect(again.sessions).toHaveLength(KEPT_HERE + 1)
-  await refreshHomeSessions()
+  await homeSessionsReads.refresh()
   const { id } = kept[0]
   expect(await leftSession(id)).toMatchObject({ name: "s0" })
   const left = await leftSession(id)
@@ -255,16 +255,16 @@ it("exports one that left, asks home once for it where its copy was lost, and le
   // Killed right after, the page's storage put back without the note of it.
   noteLost()
   expect(await leftSession(id)).toBeNull()
-  await refreshHomeSessions()
+  await homeSessionsReads.refresh()
   expect((await ownStudySessions()).sessions).toHaveLength(KEPT_HERE)
 })
 
 it("knows its home again by its address and account, and says nothing of one gone from it", async () => {
   notePairingScope(localStorage, "p1", "https://home#me")
-  await refreshHomeSessions()
+  await homeSessionsReads.refresh()
   notePairingScope(localStorage, "p2", "https://home#me")
   Object.assign(phone, { under: "p2", home: phone.home.slice(1) })
-  await refreshHomeSessions()
+  await homeSessionsReads.refresh()
   expect(await sessionsLeft.every()).toMatchObject([
     { pairing: "p2", listed: false },
   ])
@@ -272,7 +272,7 @@ it("knows its home again by its address and account, and says nothing of one gon
 
 it("names what is noted around one that left by when it was made, which its row can't say any more", async () => {
   storeEffect({ kind: "count", sessionId: kept[0].id, path: "opens" })
-  await refreshHomeSessions()
+  await homeSessionsReads.refresh()
   expect(await names()).toHaveLength(KEPT_HERE)
   expect(pathCounts(kept[0].id)).toMatchObject({
     sessionCreatedAt: kept[0].createdAt,
@@ -281,7 +281,7 @@ it("names what is noted around one that left by when it was made, which its row 
 })
 
 it("lets one that left go by hand in its turn, after a removal under way", async () => {
-  await refreshHomeSessions()
+  await homeSessionsReads.refresh()
   const { hideLeft, leftSession } = await import("@/lib/study-sessions/own")
   const left = await leftSession(kept[0].id)
   if (left === null) throw new Error("none left")
@@ -309,7 +309,7 @@ it("lets none go once the phone is paired anew while it waits its turn (LOA1)", 
         end = done
       })
   )
-  const read = refreshHomeSessions()
+  const read = homeSessionsReads.refresh()
   await new Promise((done) => {
     setTimeout(done, 50)
   })
@@ -320,7 +320,7 @@ it("lets none go once the phone is paired anew while it waits its turn (LOA1)", 
 })
 
 it("counts one let go by hand that left on its own meanwhile as gone, and keeps it off the list", async () => {
-  await refreshHomeSessions()
+  await homeSessionsReads.refresh()
   const { letGoUnchanged } = await import("@/lib/home-link/let-go")
   // Home read both back for the person before the one left.
   expect(await letGoUnchanged([kept[0], kept[1]])).toBe(2)
@@ -375,13 +375,13 @@ it("keeps one while its write waits behind another, once the phone is paired ane
         return write()
       })
     )
-    await refreshHomeSessions()
+    await homeSessionsReads.refresh()
     expect(waits, what).toHaveBeenCalled()
     waits.mockRestore()
     for (const back of undo) back()
     expect(await names(), what).toHaveLength(KEPT_HERE + 1)
   }
-  await refreshHomeSessions()
+  await homeSessionsReads.refresh()
   expect(await names()).toHaveLength(KEPT_HERE)
 })
 
@@ -416,7 +416,7 @@ it("exports all, and tells the lists, where a leaving read part-way through is u
     }
     return done
   })
-  await refreshHomeSessions()
+  await homeSessionsReads.refresh()
   run.mockRestore()
   phone.under = "p1"
   expect(await names()).toHaveLength(KEPT_HERE + 1)

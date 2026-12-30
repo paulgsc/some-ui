@@ -1,5 +1,5 @@
 import { inMemoryStorage } from "@some-ui/core-utils"
-import type { HomeCall, KeyedStorage } from "@some-ui/core-utils"
+import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import type { Digest } from "@some-ui/job-desk"
 import { DecisionsSchema } from "@some-ui/job-desk"
 import { describe, expect, it, vi } from "vitest"
@@ -1182,7 +1182,11 @@ describe("createJobsRuntime", () => {
       return {
         p,
         open,
-        exchange: (on) => exchangeJobs(on.keeping, send),
+        // The lane's run, then home's whole record read beside it.
+        exchange: async (on): Promise<HomeExchanged> => {
+          await exchangeJobs(on.keeping, send)
+          return JOBS_BRINGS[2](on.keeping, send)
+        },
         wait,
         putAway,
       }

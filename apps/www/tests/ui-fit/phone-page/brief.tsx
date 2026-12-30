@@ -13,7 +13,7 @@ import { seedAppointments, seedRequests } from "@/test-support/jobs-asks"
 import { UNPAIRED } from "@/lib/home-link/model"
 import { phoneJobs } from "@/lib/jobs"
 import type { Level } from "@/lib/jobs/concerns"
-import { askOwner } from "@/lib/jobs/drafts"
+import { askOwner } from "@/lib/jobs/voice-forms"
 import { BriefScreen } from "@/components/jobs/brief"
 import { ComingUp } from "@/components/jobs/brief-links"
 import { KeptOnHome } from "@/components/jobs/parts"
@@ -180,6 +180,14 @@ const slide = (message: string, card: number): (() => JSX.Element) => {
   return At
 }
 
+/** A call my mail says is booked, where I say what I did about it. */
+const Booked = (): JSX.Element => {
+  seedBooked()
+  return <BookedSlide />
+}
+
+const BookedSlide = slide("09", 3)
+
 const PassSlide = slide("04", 3)
 
 /** Letting one pass, of a job that asked two things. */
@@ -232,6 +240,7 @@ export const BRIEF_FIXTURES = {
   "ask-applied": routed(slide("05", 1), "/jobs/brief/x"),
   "ask-company": routed(slide("05", 2), "/jobs/brief/x"),
   "ask-action": routed(slide("09", 3), "/jobs/brief/x"),
+  "ask-booked": routed(Booked, "/jobs/brief/x"),
   "ask-notice": routed(slide("13", 0), "/jobs/brief/x"),
   "ask-bare": routed(AskBare, "/jobs/brief/x"),
 }

@@ -86,6 +86,7 @@ export const KINDS: {
     "voiceNotes:hunch": "losable",
     "voiceNotes:quickfire": "losable",
     "voiceNotes:day": "losable",
+    "voiceNotes:jobs-answer": "losable",
     ideas: "awaited",
     episodeNotes: "awaited",
     studioVideos: "awaited",

@@ -20,7 +20,7 @@ import { atHomeAs, fromHomeAs } from "./at-home"
 import type { StudySessions } from "./home"
 import {
   homeSessionsCopy,
-  refreshHomeSessions,
+  homeSessionsReads,
   studySessionsUnder,
   subscribeHomeSessions,
 } from "./home"
@@ -262,5 +262,5 @@ const mayShow = (
 
 /** Asks home for its sessions as the screen opens, as the app comes back to the front, and when home tells of another phone's write of one. */
 export function useHomeRead(): void {
-  useEffect(() => whileWatched("practiceSessions", refreshHomeSessions), [])
+  useEffect(() => whileWatched("practiceSessions", homeSessionsReads), [])
 }

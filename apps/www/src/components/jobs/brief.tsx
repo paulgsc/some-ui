@@ -10,7 +10,7 @@
  * of it. What it shows comes from the record (`briefView`); what I answer is
  * an `answered` event, kept like every other.
  */
-import type { JSX } from "react"
+import type { JSX, ReactNode } from "react"
 import { useState } from "react"
 import { assertNever } from "@some-ui/core-utils"
 import type { StepState } from "@some-ui/job-desk"
@@ -24,6 +24,7 @@ import {
   Input,
   Label,
   Notice,
+  SameWidth,
   PagedDeck,
   Textarea,
 } from "@some-ui/shared"
@@ -32,6 +33,7 @@ import { ChevronLeft } from "lucide-react"
 
 import { hasAudience } from "@/lib/build-profile"
 import { useMinuteClock } from "@/lib/clock"
+import { useHomeMayTake } from "@/lib/home-link/use-home-may-take"
 import { phoneJobs } from "@/lib/jobs"
 import { ASK_WORDS, SLIDES } from "@/lib/jobs/ask-words"
 import { BRIEF_WORDS as W } from "@/lib/jobs/brief-words"
@@ -41,8 +43,9 @@ import type { Ask } from "@/lib/jobs/concerns"
 import { asksOf } from "@/lib/jobs/concerns"
 import { openAskIds, savedForLater, stepsTaken } from "@/lib/jobs/course"
 import type { AskDraft } from "@/lib/jobs/drafts"
-import { askOwner, draftOf } from "@/lib/jobs/drafts"
+import { draftOf } from "@/lib/jobs/drafts"
 import type { Answer } from "@/lib/jobs/model"
+import { askOwner, draftVoice } from "@/lib/jobs/voice-forms"
 import { inboxWaitsWhy } from "@/lib/jobs/words"
 import { Chips } from "@/components/chips"
 
@@ -55,7 +58,7 @@ import {
   SlideTabs,
 } from "./ask-slides"
 import { levelsOf, Trail } from "./concerns"
-import { Problem, useJobs } from "./parts"
+import { Problem, useJobs, useVoiceBusy, VoiceNotes } from "./parts"
 
 /**
  * An ask as it stood when I opened it: its next step among Today's, what else
@@ -154,6 +157,9 @@ const KEPT = {
   "not-kept": W.notKept,
 } as const
 
+/** The contract epoch from which home takes why I said no, said aloud (C3095, paulgsc/server#1856). */
+const SAID_WHY_EPOCH = 59
+
 const BLANK: AskDraft = {
   form: "ask",
   open: null,
@@ -183,6 +189,7 @@ const Decide = ({
   others,
   draft,
   onKept,
+  children,
 }: {
   outcomeId: string
   said: string | null
@@ -192,9 +199,19 @@ const Decide = ({
   others: ReadonlyArray<Ask>
   draft: AskDraft
   onKept: (kept: Kept) => void
+  /** What my mail says of its appointment. */
+  children: ReactNode
 }): JSX.Element => {
   const { open, day, note, wholeJob } = draft
-  const { log } = useJobs().state
+  const { state } = useJobs()
+  const { log } = state
+  const owner = askOwner(outcomeId)
+  // A note under way is kept before a reason names it. Any other answer leaves
+  // it to be kept, and to go home without one.
+  const busy = useVoiceBusy(owner)
+  const takesVoice = useHomeMayTake(SAID_WHY_EPOCH)
+  // One under way or said already stays, whatever home says since.
+  const hasVoice = busy || draftVoice(state, owner).length > 0
   const saying = (change: Partial<AskDraft>): void =>
     keepDraft(outcomeId, { ...draft, ...change })
   const toggle = (to: NonNullable<AskDraft["open"]>): void =>
@@ -217,39 +234,46 @@ const Decide = ({
     )
     onKept(closed.length === rest.length ? "kept" : "partly")
   }
-  const label = (words: string): string =>
+  // Each keeps its words and its place once I answer: only its name to a
+  // screen reader says that it changes what I said.
+  const named = (words: string): string =>
     said === null ? words : `${W.changeMind}: ${words}`
   return (
     <div className="flex flex-col gap-3">
-      {said !== null && <p className="text-sm font-medium">{said}</p>}
-      {trashed && (
-        <p className="text-muted-foreground text-xs">{W.noUntrash}</p>
-      )}
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
+          aria-label={named(W.scheduled)}
           variant={open === "scheduled" ? "default" : "outline"}
           aria-expanded={open === "scheduled"}
           onClick={() => toggle("scheduled")}
         >
-          {label(W.scheduled)}
+          {W.scheduled}
         </Button>
         <Button
           type="button"
+          aria-label={named(W.done)}
           variant="outline"
           onClick={() => answer({ answer: "done" })}
         >
-          {label(W.done)}
+          {W.done}
         </Button>
         <Button
           type="button"
+          aria-label={named(W.noGo)}
           variant={open === "no-go" ? "default" : "outline"}
           aria-expanded={open === "no-go"}
           onClick={() => toggle("no-go")}
         >
-          {label(W.noGo)}
+          {W.noGo}
         </Button>
       </div>
+      {said !== null && <p className="text-sm font-medium">{said}</p>}
+      {trashed && (
+        <p className="text-muted-foreground text-xs">{W.noUntrash}</p>
+      )}
+      {/* Over what a tap opens, so the way into a call stays where it is. */}
+      {children}
       {open === "scheduled" && (
         <div className="flex flex-col gap-2">
           <p className="text-sm font-medium">{W.whenAsk}</p>
@@ -306,6 +330,7 @@ const Decide = ({
                 size="sm"
                 variant="outline"
                 className="h-auto rounded-full py-1.5 text-left whitespace-normal"
+                disabled={busy}
                 onClick={() => answer({ answer: "no-go", reason })}
               >
                 {W.reason[reason]}
@@ -326,6 +351,9 @@ const Decide = ({
         />
       </div>
       <p className="text-muted-foreground text-xs">{W.ownWordsStay}</p>
+      {open === "no-go" && (hasVoice || takesVoice) && (
+        <VoiceNotes owner={owner} hint={W.sayWhy} />
+      )}
     </div>
   )
 }
@@ -373,23 +401,28 @@ export const BriefScreen = ({
       ) : (
         <div className="flex items-start justify-between gap-2">
           <Trail under={levelsOf(own)} />
-          {isSaved ? (
-            <span className="text-muted-foreground shrink-0 py-2 text-sm">
-              {W.savedForLater}
-            </span>
-          ) : (
-            isOwed && (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="shrink-0"
-                onClick={putAside}
-              >
-                {W.later}
-              </Button>
-            )
-          )}
+          {/* Its room stays whatever it says, so the way back never wraps anew. */}
+          <SameWidth
+            every={[W.later, W.savedForLater]}
+            className="shrink-0 justify-items-end text-sm"
+          >
+            {isSaved ? (
+              <span className="text-muted-foreground block py-2">
+                {W.savedForLater}
+              </span>
+            ) : (
+              isOwed && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={putAside}
+                >
+                  {W.later}
+                </Button>
+              )
+            )}
+          </SameWidth>
         </div>
       )}
       <Problem />
@@ -451,13 +484,18 @@ export const BriefScreen = ({
           {slide === "action" && (
             <ActionSlide
               view={view}
-              openedOn={isOwed ? draft.openedOn : null}
+              opened={
+                said === null && draft.openedOn !== null
+                  ? ASK_WORDS.opened(draft.openedOn)
+                  : null
+              }
               onOpen={() => {
                 if (isOwed) keepDraft(outcomeId, { ...draft, openedOn: today })
               }}
             >
-              <MailSays beside={view.beside} appointment={view.appointment} />
-              {(view.brief !== null || view.ask !== null) && (
+              {view.brief === null && view.ask === null ? (
+                <MailSays beside={view.beside} appointment={view.appointment} />
+              ) : (
                 <Decide
                   outcomeId={outcomeId}
                   said={said}
@@ -465,7 +503,12 @@ export const BriefScreen = ({
                   others={others}
                   draft={draft}
                   onKept={setKept}
-                />
+                >
+                  <MailSays
+                    beside={view.beside}
+                    appointment={view.appointment}
+                  />
+                </Decide>
               )}
             </ActionSlide>
           )}

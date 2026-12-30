@@ -57,7 +57,8 @@ export const JobsRecord = (): JSX.Element => {
       </p>
       <JourneyCard title={FILE_NAMES.decisions} journey={journey} noun="them">
         <p className="text-muted-foreground px-3.5 py-3 text-xs">
-          The morning run reads these and your voice notes.
+          The morning run reads these and your voice notes, but never why you
+          let an employer’s request pass.
           {last ? ` Last sent ${last.day}.` : ""}
         </p>
         <FileProblem kind="decisions" />

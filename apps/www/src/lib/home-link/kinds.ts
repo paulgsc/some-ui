@@ -166,7 +166,7 @@ export const HOME_KINDS = {
       by: "exchange",
       route: "GET /jobs",
       at: "apps/www/src/lib/jobs/home.ts",
-      // The whole record each exchange until home reads from a cursor (HS6).
+      // The whole record each time until home reads from a cursor (HS6): beside the lane (`jobs-reads`), and in a run that has yet to read it, owes a file or was refused an event.
     },
     stays:
       "A share another phone made vouches for nothing here (`home.unvouched`): it counts events by their place in that phone's log, not this one's.",

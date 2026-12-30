@@ -360,6 +360,34 @@ describe("HERD9: what a screen brings waits on no lane's backlog", () => {
     expect(asked(home, "jobs")).toBe(4)
   })
 
+  it("looked at again moments after a whole read, reads once more as that stops answering, and not once nothing watches (#4572)", async () => {
+    const home = await pairedHome()
+    const jobs = screen("jobs", 1)
+    const first = jobs.watch()
+    await pass(3_000)
+    expect(asked(home, "jobs")).toBe(1)
+    // The app's own watch and a screen's, over one read.
+    const second = jobs.watch()
+    show(false)
+    show(true)
+    window.dispatchEvent(new Event("online"))
+    await pass(10_000)
+    expect(asked(home, "jobs")).toBe(1)
+    await pass(FRESH_MS)
+    expect(asked(home, "jobs")).toBe(2)
+    await pass(FRESH_MS * 3)
+    expect(asked(home, "jobs")).toBe(2)
+    show(false)
+    show(true)
+    await pass(3_000)
+    expect(asked(home, "jobs")).toBe(3)
+    window.dispatchEvent(new Event("online"))
+    first()
+    second()
+    await pass(FRESH_MS * 2)
+    expect(asked(home, "jobs")).toBe(3)
+  })
+
   it.each(["silent", "busy"] as const)(
     "home %s at it: it reads again by itself once home can be asked",
     async (says) => {

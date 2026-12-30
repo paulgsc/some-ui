@@ -9,7 +9,9 @@
  * - a Jobs voice note (`lib/jobs`), once an event names it, or once the
  *   event that records its form files it out of the draft, or its form is
  *   given up on (#2443): `jobs`, the pick (`<day>:<pick>`) or scout, when
- *   that event was made, or it was said;
+ *   that event was made, or it was said; why I let an ask pass, said aloud,
+ *   the same way but as `jobs-answer`, the ask by its id, which no routine
+ *   reads (C3095);
  * - the drama's next scene said aloud (`lib/scene-voice`), once it is kept,
  *   asked for or not, set aside or not (HF2, #2177; MIC5): `scene`,
  *   `next-scene` (an ask names it by its id), when it was kept;
@@ -70,6 +72,7 @@ import type { DayTake } from "@/lib/day-takes"
 import type { HunchTake } from "@/lib/hunch-takes"
 import type { IdeaTake } from "@/lib/idea-takes"
 import type { JobEvent, JobsState } from "@/lib/jobs/model"
+import { askOf, namedBy } from "@/lib/jobs/voice-forms"
 import type { LeetypeTake } from "@/lib/leetype-takes"
 import type { LensTake } from "@/lib/lens-takes"
 import type { LibraryTake } from "@/lib/library-takes"
@@ -124,6 +127,9 @@ function jobsRef(event: JobEvent): string | null {
     case "scout": {
       return event.scout.id
     }
+    case "answered": {
+      return event.outcomeId
+    }
     case "taken":
     case "archived":
     case "resume-ready":
@@ -135,7 +141,6 @@ function jobsRef(event: JobEvent): string | null {
     case "step-settled":
     case "step-booking":
     case "outcome-withdrawn":
-    case "answered":
     case "disagree":
     case "shared":
     case "arrived": {
@@ -160,11 +165,12 @@ export function jobsNotes(state: JobsState): Array<VoiceOut> {
   const notes = new Map<string, VoiceOut>()
   for (const event of state.log) {
     const ref = jobsRef(event)
-    if (ref === null || !("voice" in event)) continue
-    for (const id of event.voice) {
+    if (ref === null) continue
+    const of = event.type === "answered" ? "jobs-answer" : "jobs"
+    for (const id of namedBy(event)) {
       const contentType = types.get(id)
       if (contentType === undefined || notes.has(id)) continue
-      notes.set(id, { id, of: "jobs", ref, at: event.at, contentType })
+      notes.set(id, { id, of, ref, at: event.at, contentType })
     }
   }
   // Notes no event names go home once filed (#2443): a form's out of its
@@ -174,7 +180,7 @@ export function jobsNotes(state: JobsState): Array<VoiceOut> {
     if (note.filed === undefined || notes.has(note.id)) continue
     notes.set(note.id, {
       id: note.id,
-      of: "jobs",
+      of: askOf(note.owner) === null ? "jobs" : "jobs-answer",
       ref: note.filed.ref,
       at: note.filed.at,
       contentType: note.mimeType,

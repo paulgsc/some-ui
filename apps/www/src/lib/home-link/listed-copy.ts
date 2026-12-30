@@ -94,7 +94,7 @@ export function listedCopy(spec: ListedSpec): HomeCopy {
     pages: async (through) => {
       const under = ports.pairing()
       const read = await readHome(askList, list, ports.inFront)
-      if (read.kind !== "read") return []
+      if (read.kind !== "read") return null
       const now = ports.pairing()
       if (
         listed !== undefined &&

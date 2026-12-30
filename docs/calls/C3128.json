@@ -1,0 +1,28 @@
+{
+  "id": "C3128",
+  "made": "2026-12-30",
+  "by": "claude",
+  "moves": "C2530",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/freshness.ts",
+    "some-ui:apps/www/src/lib/home-link/home-copy.ts",
+    "some-ui:apps/www/src/lib/home-link/kept-answer.ts",
+    "some-ui:apps/www/src/lib/home-link/moved.ts",
+    "some-ui:apps/www/src/lib/home-link/serves-model.ts",
+    "some-ui:apps/www/src/lib/home-link/standing.ts",
+    "some-ui:apps/www/src/lib/clock",
+    "some-ui:apps/www/src/lib/study-sessions/home.ts"
+  ],
+  "chose": "Coming back to the app within 30 seconds of a whole read that home answered asks home nothing at once, for what an open screen shows of home's record. It is read once more as the 30 seconds end, however many times you came back, so with home answering, what changed there shows up to 30 seconds late without another return. A read that failed is asked again at the next return, or once at once where you came back meanwhile. Opening a screen again counts as coming back, but Clock's season and recorded practice are asked for at every opening. The checks that home works with this version of the app and that it knows this phone wait for the next return. What is still asked for on every return is named in HERD5's Tolerance (herd.test.ts). A pull reads as it did before, and what you make still goes home at once. This also moves C2851 and C2853, which had LeetType and Rust Rounds read at every opening and return: the other phone's older sessions now come at most 8 each 30 seconds.",
+  "options": [
+    "the 30 seconds a pull's answer lasts (C3103), with one late read (this)",
+    "the 30 seconds with no late read, so a screen left open can miss a change until the next return",
+    "a read at every return, as before"
+  ],
+  "gray": "The owner asked for pulls in a row not to be honoured one by one (#4569). They didn't say whether coming back to the app several times in a row should be treated the same.",
+  "undo": "Have `createFresh`'s `left` answer 0 (freshness.ts) and `fitsAt` stay null (serves-model.ts): every return asks again.",
+  "refs": [
+    "#4572",
+    "#4569"
+  ]
+}
