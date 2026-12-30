@@ -23,7 +23,7 @@ import { phoneJobs } from "@/lib/jobs"
 import { BRIEF_WORDS } from "@/lib/jobs/brief-words"
 import { goingBriefs, stepKindOf } from "@/lib/jobs/briefs"
 import type { Owed } from "@/lib/jobs/course"
-import { noticeBoard, owedOf } from "@/lib/jobs/course"
+import { noticeBoard } from "@/lib/jobs/course"
 import type {
   Outlook,
   Pivot,
@@ -382,9 +382,9 @@ const ApplicationCard = ({
   const [reopened, setReopened] = useState(false)
   const { ask, sheet } = useConfirmSheet()
   // An offer ends the application, but its answer is still the owner's.
-  const owed = owedOf(course)
+  const { owed } = course
   const settled =
-    (course.kind === "ended" && owed.length === 0) || course.kind === "unsent"
+    (course.kind === "ended" || course.kind === "unsent") && owed.length === 0
   const offered = outcomesIn(
     course.kind === "waiting" || (course.kind === "ended" && reopened)
       ? course.next
@@ -392,7 +392,7 @@ const ApplicationCard = ({
     outlook
   )
   const recorded = outcomesIn(a.outcomes, outlook)
-  const says = courseSays(course)
+  const says = courseSays(course, a.outcomes.length > 0)
   const going = goingBriefs(
     state,
     a.outcomes.map((o) => o.id)

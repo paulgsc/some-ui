@@ -25,6 +25,7 @@ import {
   opensStep,
   wayTo,
 } from "@/lib/jobs/concerns"
+import { applicationsOf, courseOf } from "@/lib/jobs/course"
 import type { JobEvent } from "@/lib/jobs/model"
 import { createJobsRuntime } from "@/lib/jobs/runtime"
 import { followed, letGo, opened, tidings } from "@/lib/jobs/today-list"
@@ -32,6 +33,7 @@ import { followed, letGo, opened, tidings } from "@/lib/jobs/today-list"
 import { digest, ports } from "./fixture"
 
 const TODAY = "2026-12-29"
+const dayOf = (at: Date): string => at.toISOString().slice(0, 10)
 
 const inbox = (): ReturnType<typeof createJobsRuntime> => {
   const jobs = createJobsRuntime(
@@ -232,6 +234,13 @@ describe("JT1: every ask that waits on me is on Today once", () => {
       expect(view.ask !== null && view.step.state === "owed").toBe(
         SINCE[since].waits
       )
+      // So does each card its job has in Record (JT3).
+      for (const application of applicationsOf(state))
+        expect(
+          courseOf(state, application, TODAY, dayOf)
+            .owed.map((o) => o.id)
+            .sort()
+        ).toEqual(asks.map((a) => a.id).sort())
       for (const { company, role, step } of asks) {
         // As its posting or its application wrote it; else as the job is known by.
         const isNamed = JOBS[job].digest || job === "sent through a board"

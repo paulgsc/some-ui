@@ -232,8 +232,8 @@ const NO_REPLY_DAYS = 30
 
 /**
  * Where an application stands, and what can still be said of it:
- * - `applying`: not debriefed yet, so nothing has come of it;
- * - `unsent`: debriefed as given up or closed, so nothing can come of it;
+ * - `applying`: not debriefed yet;
+ * - `unsent`: debriefed as given up or closed;
  * - `waiting`: sent on `since`, its furthest stage so far (null for none),
  *   and the outcomes still ahead of it;
  * - `ended`: sent on `since`, its newest outcome an ending, on `on`. `next`
@@ -241,14 +241,19 @@ const NO_REPLY_DAYS = 30
  *   rejection after the silence), offered only when asked, since the log
  *   keeps the ending and the newest outcome is the one that stands.
  *
- * `owed`, on `waiting` and `ended`, is every ask of it still open, oldest
- * first (C3078): each reply, screen, interview or offer since it was sent
- * that I haven't answered, my mail hasn't settled, and nothing since ended
- * (`openAsks`).
+ * `owed` is every ask of its job still open, oldest first (C3078): each
+ * reply, screen, interview or offer that I haven't answered, my mail hasn't
+ * settled, and nothing since ended (`openAsks`), whenever it came: before I
+ * said I had sent it, or while I still haven't (JT3). A posting picked twice
+ * is two applications, and both show them.
  */
 export type Course =
-  | { kind: "applying" }
-  | { kind: "unsent"; result: Exclude<DebriefResult, "submitted"> }
+  | { kind: "applying"; owed: ReadonlyArray<Owed> }
+  | {
+      kind: "unsent"
+      result: Exclude<DebriefResult, "submitted">
+      owed: ReadonlyArray<Owed>
+    }
   | {
       kind: "waiting"
       since: string
@@ -280,13 +285,6 @@ export type Owed = { id: string; event: Yours; on: string }
 const YOURS: ReadonlyArray<Yours> = STAGES.filter(
   (o): o is Yours => o !== "viewed"
 )
-
-/** Every ask of an application that waits on me, oldest first; none when nothing does. */
-export function owedOf(course: Course): ReadonlyArray<Owed> {
-  return course.kind === "applying" || course.kind === "unsent"
-    ? []
-    : course.owed
-}
 
 /** Whether the next step after outcome `o` is the owner's. */
 export function isYours(o: Outcome): o is Yours {
@@ -361,7 +359,10 @@ function sentOn(
   state: JobsState,
   application: Application,
   dayOf: (at: Date) => string
-): string | Extract<Course, { kind: "applying" | "unsent" }> {
+):
+  | string
+  | { kind: "applying" }
+  | Omit<Extract<Course, { kind: "unsent" }>, "owed"> {
   if (application.via === "mail") return application.day
   const { progress } = application
   if (progress.kind !== "done") return { kind: "applying" }
@@ -379,7 +380,11 @@ export function courseOf(
   dayOf: (at: Date) => string
 ): Course {
   const since = sentOn(state, application, dayOf)
-  if (typeof since !== "string") return since
+  // Whatever day each came and wherever the application stands: only what was
+  // said of an ask ends it (JT3, as Today's `waitingAsks`).
+  const answered = stepsTaken(state.log)
+  const owed = openAsks(application.outcomes).filter((o) => !answered.has(o.id))
+  if (typeof since !== "string") return { ...since, owed }
   // Outcomes follow the posting, so one dated before this sending answered
   // an earlier attempt at it.
   const outcomes = application.outcomes.filter((o) => o.on >= since)
@@ -390,8 +395,6 @@ export function courseOf(
   const reached = furthest < 0 ? null : STAGES[furthest]
   const ahead = STAGES.slice(furthest + 1)
   const newest = outcomes.at(-1)
-  const answered = stepsTaken(state.log)
-  const owed = openAsks(outcomes).filter((o) => !answered.has(o.id))
   if (newest && isEnding(newest.event)) {
     const by = newest.event
     return {
@@ -409,7 +412,7 @@ export function courseOf(
   }
   const unanswered = furthest <= STAGES.indexOf("viewed")
   const silent =
-    unanswered && today >= addDays(since, NO_REPLY_DAYS)
+    unanswered && owed.length === 0 && today >= addDays(since, NO_REPLY_DAYS)
       ? (["no-reply-30d"] as const)
       : []
   return {
