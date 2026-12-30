@@ -23,11 +23,12 @@
  *   against home's limiter; `__tests__/rust-reads.test.ts` for a read of the
  *   work time that the lane's send overtakes.
  * - _Tolerance:_ only what Jobs (`./jobs-reads`) and Rust Rounds
- *   (`./rust-reads`) show and the other phone's reading aloud
- *   (`./practice-beside`) so far; aph reads its own way (AR1) and Quickfire in
- *   its lane, the most urgent one (#4580). A lane still reads back the work
- *   time it sent (`./rust-spans`), and applies a clear that takes rows home
- *   may lack (`./korean-record`). A read that failed is tried again as home
+ *   (`./rust-reads`) show, the other phone's reading aloud
+ *   (`./practice-beside`) and aph's record (`./aph`, AR1); Quickfire's sets
+ *   are read in its lane, the most urgent one (#4580). A lane still reads back
+ *   the work time it sent (`./rust-spans`) and aph's record after each run
+ *   (`./aph`), and applies a clear that takes rows home may lack
+ *   (`./korean-record`). A read that failed is tried again as home
  *   can be asked again, and at the next moment; one home answered with a fault, or
  *   whose pairing this phone couldn't read, at the next moment, or once more
  *   where the link also made it wait. A pull

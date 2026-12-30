@@ -637,14 +637,17 @@ describe("aph's mark", () => {
     await waitFor(() => expect(read).toHaveBeenCalledTimes(1))
   })
 
-  it("reads nothing as aph opens before it is kept on home (AR1)", async () => {
+  it("reads home's record once the first run keeps aph there, not before (AR1)", async () => {
     home.answer = silentOnly("/aph")
-    const read = vi.fn<AphKeeping["read"]>(() =>
-      Promise.resolve({ kind: "synced" })
-    )
-    await mountAph(aphStore(true, 2), read)
-    await act(() => Promise.resolve())
-    expect(read).not.toHaveBeenCalled()
+    const store = aphStore(true, 2)
+    const movedAtRead: Array<number> = []
+    const read = vi.fn<AphKeeping["read"]>(() => {
+      movedAtRead.push(store.moved)
+      return Promise.resolve({ kind: "synced" })
+    })
+    await mountAph(store, read)
+    await waitFor(() => expect(read).toHaveBeenCalled())
+    expect(movedAtRead).toEqual([1])
   })
 
   it("marks what home didn't take, with no all clear and no warning (WOR1)", async () => {

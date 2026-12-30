@@ -912,8 +912,10 @@ it with its own ask, not a lane's run.
   (`practice-beside`), as the app or the network comes back, the phone is paired
   or home can be asked again, but for a kind Practice's lane read since the app
   came to the front; what only that lane can do about it moves its `revision`
-  (`koreanLeft`). Rust Rounds' lane still reads back the work time it
-  sent, and Practice's asks home for reading aloud where that read didn't. Korean's looks at home's lists are read by topik's own
+  (`koreanLeft`). aph's record is read so while its screens are open, at a pull
+  too (`aph`, AR1). aph's lane still reads the record after each run, Rust
+  Rounds' the work time it sent, and Practice's asks home for reading aloud
+  where that read didn't. Korean's looks at home's lists are read by topik's own
   query, on the lesson mounting and the app coming back to the front, never on
   an interval, a reconnect or a retry.
 - _Falsified by:_ a hunk to `lib/home-link/kept-watch.ts` that reaches
@@ -957,9 +959,9 @@ it with its own ask, not a lane's run.
   `track`), weakens the stop on going to the background (`onHidden`), or
   retries a request; one that makes a lane's `revision` stand still when what
   it would send changes on this phone; one to `leetype-log.ts`'s `sendLogs`
-  that sends an event `taken` says home took; one that has the Jobs or the Rust
-  Rounds refreshers (`beside-pull.ts`) wait on a lane's run, or has `beside.ts`,
-  `jobs-reads.ts`, `rust-reads.ts` or `practice-beside.ts` read home at a moment this claim doesn't name, a timer's
+  that sends an event `taken` says home took; one that has a refresher of those screens
+  (`beside-pull.ts`) wait on a lane's run, or has `beside.ts`,
+  `jobs-reads.ts`, `rust-reads.ts`, `practice-beside.ts` or `aph.ts` read home at a moment this claim doesn't name, a timer's
   among them; one that has topik's
   `routine-files-queries` or `home-sets-queries` ask on an interval, a
   reconnect or a retry, or `routine.ts` start a look while one under the same
@@ -968,7 +970,7 @@ it with its own ask, not a lane's run.
   without carrying the claim to its new place.
 - _Scope:_ `apps/www/src/lib/home-link/kept-watch.ts`, `lanes.ts`, `lane-order.ts`,
   `kept-runtime.ts`, `kept-model.ts`, `pull.ts`, `runtime.ts`, `model.ts`,
-  `routine.ts`, `leetype-log.ts`, `quickfire.ts`, `beside.ts`, `beside-pull.ts`, `jobs-reads.ts`, `rust-reads.ts`, `practice-beside.ts` and each lane's `revision` beside them;
+  `routine.ts`, `leetype-log.ts`, `quickfire.ts`, `beside.ts`, `beside-pull.ts`, `jobs-reads.ts`, `rust-reads.ts`, `practice-beside.ts`, `aph.ts` and each lane's `revision` beside them;
   `apps/www/src/components/device-home-glyph.tsx`,
   `apps/www/src/components/settings/device-kept-on-home.tsx`,
   `apps/www/src/components/aph/device-aph-lane.tsx`,
