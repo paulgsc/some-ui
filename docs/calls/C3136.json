@@ -1,0 +1,22 @@
+{
+  "id": "C3136",
+  "made": "2026-12-30",
+  "by": "claude",
+  "agreed": "2026-12-30",
+  "paths": [
+    "some-ui:apps/www/src/lib/auth/desk/runtime.ts"
+  ],
+  "chose": "The desk has a session of its own at home: it reads weeks and adds desk time, and nothing else. It is paired by a one-time code from Settings on the web, there is one per account, and it is ended from the same place.",
+  "options": [
+    "a session for the desk alone (this)",
+    "pair the desk as a phone, which would open everything a phone can read",
+    "trust whatever runs on the same machine, which any program there could use",
+    "carry the week and the time by hand"
+  ],
+  "gray": "The issue left open how the box proves itself to home.",
+  "undo": "Unpair the desk, and remove `/auth/desk/*` and `/rust-desk/*` from paulgsc/server.",
+  "refs": [
+    "#4659",
+    "#4660"
+  ]
+}
