@@ -1,0 +1,21 @@
+{
+  "id": "C3133",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/formats/week.ts"
+  ],
+  "chose": "On the week's page at the desk, the last page shows what each academy exercise's program does as given (its error's code, what it prints, or that it panics) and what a what-if's run ended with, out of sight until the owner goes to it. It says it isn't an explanation. A ticket's own `expect` and `ran` never reach the page or the box, and the page refuses to be drawn from a file that holds one. The phone still never shows a starter's result, as C672 chose.",
+  "options": [
+    "on the last page, for exercises only (this)",
+    "never shown, as on the phone",
+    "beside each exercise, which would answer it before it is tried"
+  ],
+  "gray": "The owner asked for a page with guidance and an answer key (2026-12-30). C672 had chosen never to show a starter's result, and the week holds what happens but not why.",
+  "undo": "Take the last page out of `week.typ` in paulgsc/dotfiles, and leave `expect` out of what home gives the desk.",
+  "refs": [
+    "#4659",
+    "#3249"
+  ],
+  "moves": "C672"
+}

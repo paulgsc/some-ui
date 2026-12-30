@@ -1,0 +1,21 @@
+{
+  "id": "C3132",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/box-commands"
+  ],
+  "chose": "An exercise's desk folder on the box is under `${XDG_DATA_HOME:-~/.local/share}/rr/desk`, not the cache, and the phone's commands and the week's page (paulgsc/dotfiles, `pkgs/reading`) open the same one. A folder already in the cache is moved the first time either opens it; if the new one exists too, the old is kept beside it as `-from-cache`; one a Vim has open is used where it is. Clones and checkouts stay in the cache, since they can be made again. This changes where C2611 put desk folders and nothing else of it.",
+  "options": [
+    "the data folder, shared, moving old work over (this)",
+    "keep `~/.cache/rr/desk`, which clearing a cache would delete",
+    "a folder of the page's own, so the phone and the page would hold two copies of one exercise"
+  ],
+  "gray": "C2611 put desk folders beside the clones. The page now opens them with one click, so more of the owner's work will be there, and nobody had said where it should be kept.",
+  "undo": "Set DESK back to the cache in both repositories and move the folders back.",
+  "refs": [
+    "#4659",
+    "#4059"
+  ],
+  "moves": "C2611"
+}

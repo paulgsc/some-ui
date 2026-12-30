@@ -24,6 +24,9 @@ const clean = (): NodeJS.ProcessEnv =>
     Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))
   )
 
+/** Where the owner's work is kept, beside the `cache` a test pastes under. */
+const dataOf = (cache: string): string => join(cache, "data")
+
 /**
  * Runs `command` in bash with Vim and rustc stood in for, under `cache`,
  * with GitHub's address for each of `origins` read as that local
@@ -53,6 +56,7 @@ function pasted(
       env: {
         ...clean(),
         XDG_CACHE_HOME: cache,
+        XDG_DATA_HOME: dataOf(cache),
         HOME: cache,
         GIT_CEILING_DIRECTORIES: cache,
         GIT_CONFIG_NOSYSTEM: "1",
@@ -424,7 +428,7 @@ describe("boxCommands", () => {
       language: "rust",
       starter,
     })
-    const desk = join(cache, "rr", "desk", "2026-w53-QM-311-2")
+    const desk = join(dataOf(cache), "rr", "desk", "2026-w53-QM-311-2")
     expect(paste(commandFor(commands, "openStarter"), cache)).toBe(
       `vim main.rs in ${desk}\n`
     )
@@ -434,6 +438,67 @@ describe("boxCommands", () => {
       `rustc --edition 2024 -C opt-level=0 main.rs in ${desk}`
     )
     expect(readFileSync(join(desk, "main.rs"), "utf8")).toBe("// mine\n")
+  })
+})
+
+describe("a desk folder an older command left in the cache (C3132)", () => {
+  const NAME = "2026-w53-QM-311-2"
+  const open = commandFor(
+    boxCommands({
+      kind: "starter",
+      week: "2026-w53",
+      ticket: "QM-311",
+      n: 2,
+      language: "rust",
+      starter: "fn main() {}\n",
+    }),
+    "openStarter"
+  )
+  const main = (...folder: ReadonlyArray<string>): string =>
+    readFileSync(join(...folder, "main.rs"), "utf8")
+  /** A cache holding the folder, its program saying `old`, and where it goes. */
+  const left = (): { cache: string; before: string; desk: string } => {
+    const cache = mkdtempSync(join(tmpdir(), "rr-"))
+    const before = join(cache, "rr", "desk", NAME)
+    mkdirSync(before, { recursive: true })
+    writeFileSync(join(before, "main.rs"), "// old\n")
+    return { cache, before, desk: join(dataOf(cache), "rr", "desk", NAME) }
+  }
+
+  it("is moved, once, with the work in it", () => {
+    const { cache, before, desk } = left()
+    expect(paste(open, cache)).toBe(`vim main.rs in ${desk}\n`)
+    expect(main(desk)).toBe("// old\n")
+    expect(existsSync(before)).toBe(false)
+    expect(paste(open, cache)).toBe(`vim main.rs in ${desk}\n`)
+    expect(main(desk)).toBe("// old\n")
+  })
+
+  it("is put beside a newer one, and neither is written over", () => {
+    const { cache, before, desk } = left()
+    mkdirSync(desk, { recursive: true })
+    writeFileSync(join(desk, "main.rs"), "// new\n")
+    paste(open, cache)
+    expect([main(desk), main(`${desk}-from-cache`)]).toEqual([
+      "// new\n",
+      "// old\n",
+    ])
+    mkdirSync(before, { recursive: true })
+    writeFileSync(join(before, "main.rs"), "// older\n")
+    paste(open, cache)
+    expect([main(desk), main(`${desk}-from-cache`), main(before)]).toEqual([
+      "// new\n",
+      "// old\n",
+      "// older\n",
+    ])
+  })
+
+  it("is used where it is while a Vim has it open", () => {
+    const { cache, before, desk } = left()
+    writeFileSync(join(before, ".main.rs.swp"), "")
+    expect(paste(open, cache)).toBe(`vim main.rs in ${before}\n`)
+    expect(main(before)).toBe("// old\n")
+    expect(existsSync(desk)).toBe(false)
   })
 })
 
@@ -448,7 +513,7 @@ describe("a TypeScript starter's commands (RR41)", () => {
       language: "typescript",
       starter: "console.log(1)\n",
     })
-    const desk = join(cache, "rr", "desk", "2027-w02-TB-104-1")
+    const desk = join(dataOf(cache), "rr", "desk", "2027-w02-TB-104-1")
     expect(paste(commandFor(commands, "openTypeScriptStarter"), cache)).toBe(
       `vim main.ts in ${desk}\n`
     )

@@ -24,9 +24,11 @@
  *   cleared. One that isn't as it was made stays, and so do desk folders and
  *   what-if branches, which are the owner's work.
  *
- * Where things go on the box: everything under `${XDG_CACHE_HOME:-~/.cache}/rr`
+ * Where things go on the box: code under `${XDG_CACHE_HOME:-~/.cache}/rr`
  * (the owner's 2026-12-20 answer, as the coordinator read it: `rr` keeps its
- * own clones). A repository is cloned once, blobs fetched as read; each
+ * own clones), and desk folders under `${XDG_DATA_HOME:-~/.local/share}/rr/desk`,
+ * since they hold the owner's work and a cache may be cleared (C3132). The
+ * week's page opens the same folders (paulgsc/dotfiles, `pkgs/reading`). A repository is cloned once, blobs fetched as read; each
  * commit gets a checkout of its own, made once and reused after, which a
  * moving `main` never changes. A desk folder's program is written only
  * when there is none, so a command pasted again never overwrites what the
@@ -100,6 +102,26 @@ export type BoxCommand = {
 
 /** Where `rr` keeps its things on the box, as the shell expands it. */
 const CACHE = "${XDG_CACHE_HOME:-$HOME/.cache}/rr"
+
+/** Where an exercise's desk folder is kept: the owner's work, so never a cache. */
+const DESK = "${XDG_DATA_HOME:-$HOME/.local/share}/rr/desk"
+
+/**
+ * Sets `rr_d` to the desk folder `folder`, bringing over one that an older
+ * command left in the cache (`rr_o`). It is never put in or over a folder
+ * already there: it goes beside, as `-from-cache`, and stays where it is
+ * when that is taken too. One a Vim has open, or died in, isn't moved, since
+ * its unsaved text is found by its place: it is used there, unless the new
+ * one exists.
+ */
+const deskFolder = (folder: string): string =>
+  [
+    `rr_d="${DESK}/${folder}"; rr_o="${CACHE}/desk/${folder}"; `,
+    `if [ -d "$rr_o" ]; then if [ -n "$(find "$rr_o" -maxdepth 1 -name ".*.sw?")" ]; `,
+    `then [ -d "$rr_d" ] || rr_d="$rr_o"; `,
+    `else rr_t="$rr_d"; [ ! -e "$rr_t" ] || rr_t="$rr_d-from-cache"; `,
+    `[ -e "$rr_t" ] || { mkdir -p "\${rr_t%/*}" && mv "$rr_o" "$rr_t"; }; fi; fi; `,
+  ].join("")
 
 /** `text` as one word to a POSIX shell, nothing in it expanded. */
 export const shellQuoted = (text: string): string =>
@@ -192,7 +214,7 @@ function atDesk(
   const text = target.starter.replace(/\n+$/, "")
   const end = endWord(text, "RR_MAIN")
   return [
-    `rr_d="${CACHE}/desk/${folder}"; mkdir -p "$rr_d" && cd "$rr_d" && { [ -e ${file} ] || cat > ${file} <<'${end}'`,
+    `${deskFolder(folder)}mkdir -p "$rr_d" && cd "$rr_d" && { [ -e ${file} ] || cat > ${file} <<'${end}'`,
     text,
     end,
     `} && ${then}`,
