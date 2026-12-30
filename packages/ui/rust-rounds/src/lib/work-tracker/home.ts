@@ -2,7 +2,8 @@
  * The tracker's exchange with home (RR26, paulgsc/some-ui#3250;
  * paulgsc/server#1008): each event of this phone's record (`./record`) that
  * home doesn't hold yet goes as `POST /rust-work-spans/start` or `/close`,
- * then each week asked for is read with `GET /rust-work-spans?week=`.
+ * then each week asked for is read with `GET /rust-work-spans?week=`, the
+ * work the owner's desk measured beside it (`./desk`).
  *
  * This is the one place home's answers about spans are read (LAYERS): every
  * answer becomes a `SpanSaid`, and nothing past this module reads a status.
@@ -23,6 +24,8 @@
  *   the span still open.
  */
 import type { OpenSpan } from "@rust-rounds/lib/work-tracker"
+import type { DeskStretch } from "@rust-rounds/lib/work-tracker/desk"
+import { DeskListSchema } from "@rust-rounds/lib/work-tracker/desk"
 import type {
   EventAtHome,
   SpanEvent,
@@ -68,9 +71,20 @@ const WrittenSchema = z.object({
   span: HomeSpanSchema,
 })
 
-const WeekSpansSchema = z.object({
+/** A week's work as home gives it, and as the phone keeps what it gave. */
+export const HomeWorkSchema = z.object({
   week: z.string(),
   spans: z.array(HomeSpanSchema),
+  desk: DeskListSchema,
+})
+
+/** What home holds of a week's work: the phones' spans and the desk's stretches. */
+export type HomeWork = {
+  readonly spans: ReadonlyArray<HomeSpan>
+  readonly desk: ReadonlyArray<DeskStretch>
+}
+
+const WeekSpansSchema = HomeWorkSchema.extend({
   open: HomeSpanSchema.nullable(),
 })
 
@@ -105,15 +119,15 @@ export function spanSaid(
 /** What home says of each event and week, filled in as it says it. */
 export type SpansHeard = {
   readonly said: Record<string, SpanSaid>
-  readonly weeks: Record<string, ReadonlyArray<HomeSpan>>
+  readonly weeks: Record<string, HomeWork>
 }
 
 export type SpansExchanged = {
   readonly exchanged: HomeExchanged
   /** What home said of each event sent, by `eventKey`. */
   readonly said: Readonly<Record<string, SpanSaid>>
-  /** Each week read, its spans as home keeps them. */
-  readonly weeks: Readonly<Record<string, ReadonlyArray<HomeSpan>>>
+  /** Each week read, its work as home keeps it. */
+  readonly weeks: Readonly<Record<string, HomeWork>>
   /**
    * The span home holds open, once nothing this phone kept waits; undefined
    * while something does or home wasn't read.
@@ -151,7 +165,7 @@ export async function exchangeWorkSpans(
   }
   const result = (
     exchanged: HomeExchanged,
-    read: Record<string, ReadonlyArray<HomeSpan>> = {},
+    read: Record<string, HomeWork> = {},
     open: OpenSpan | null | undefined = undefined
   ): SpansExchanged => ({ exchanged, said, weeks: read, open })
   const startsHere = new Set(
@@ -206,7 +220,7 @@ export async function exchangeWorkSpans(
           : unexpectedAnswer("the work spans", answer.status)
       continue
     }
-    read[week] = spans.spans
+    read[week] = { spans: spans.spans, desk: spans.desk }
     for (const [key, of] of answeredHere) if (of === week) said[key] = "held"
     open = spans.open === null ? null : openOfHome(spans.open)
   }

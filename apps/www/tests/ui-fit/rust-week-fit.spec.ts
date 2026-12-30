@@ -138,6 +138,17 @@ test.describe("a week's flow fits, step by step", () => {
       ).toBeVisible()
       await expectFitsPhone(page, "the academy")
 
+      // What the desk measured of one needs no tick (RR43).
+      await page.getByRole("button", { name: /Worked 5 h 42 m/ }).click()
+      await expect(
+        page.getByText(/^Worked 5 h 42 m at your desk/)
+      ).toBeVisible()
+      await expect(
+        page.getByRole("button", { name: "I did this at my desk" })
+      ).toHaveCount(0)
+      await expectFitsPhone(page, "an exercise worked at the desk")
+      await page.getByRole("button", { name: "The academy" }).click()
+
       await page
         .getByRole("button", { name: /A struct of plain fields still moves/ })
         .click()

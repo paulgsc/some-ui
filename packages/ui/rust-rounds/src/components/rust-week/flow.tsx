@@ -42,7 +42,11 @@ import {
 } from "@rust-rounds/components/rust-week/thoughts"
 import { Ticked } from "@rust-rounds/components/rust-week/ticked"
 import { WorkItThrough } from "@rust-rounds/components/rust-week/work-it-through"
-import { Tracker } from "@rust-rounds/components/work-tracker"
+import {
+  DeskWorked,
+  Tracker,
+  useDeskWork,
+} from "@rust-rounds/components/work-tracker"
 import type { CommandsRuntime } from "@rust-rounds/lib/box-commands/runtime"
 import { currentPick } from "@rust-rounds/lib/decisions"
 import type { FlowStep } from "@rust-rounds/lib/flow"
@@ -320,12 +324,21 @@ const AcademyPage = ({
   ticket,
   flow,
   view,
+  week,
 }: {
   ticket: Ticket
   flow: FlowRuntime
   view: FlowState
+  week: string
 }): JSX.Element => {
   const done = ticked(view.ticks, ticket.id)
+  const desk = useDeskWork(week, ticket)
+  const isWorked = done.size > 0 || desk.size > 0
+  const standing = (n: number): ReactNode => {
+    const work = desk.get(n)
+    if (work !== undefined) return <DeskWorked work={work} />
+    return done.has(n) ? FLOW.academy.atDesk : FLOW.academy.notYet
+  }
   return (
     <>
       <p>{FLOW.academy.line}</p>
@@ -353,9 +366,7 @@ const AcademyPage = ({
                   </span>
                   <Keywords words={exercise.keywords} />
                   <span className="text-xs font-semibold">
-                    {done.has(i + 1)
-                      ? FLOW.academy.atDesk
-                      : FLOW.academy.notYet}
+                    {standing(i + 1)}
                   </span>
                 </CardLinkBody>
               </button>
@@ -365,10 +376,10 @@ const AcademyPage = ({
       </ol>
       <Button
         size="lg"
-        variant={done.size > 0 ? "default" : "outline"}
+        variant={isWorked ? "default" : "outline"}
         onClick={() => flow.dispatch({ type: "leave", how: "onward" })}
       >
-        {done.size > 0 ? FLOW.academy.onward : FLOW.academy.skip}
+        {isWorked ? FLOW.academy.onward : FLOW.academy.skip}
       </Button>
     </>
   )
@@ -436,6 +447,7 @@ const ExercisePage = ({
   says: (n: number) => string | null
 }): JSX.Element | null => {
   const exercise = ticket.academy[n - 1]
+  const work = useDeskWork(week, ticket).get(n)
   if (exercise === undefined) return null
   const done = ticked(view.ticks, ticket.id).has(n)
   return (
@@ -522,14 +534,21 @@ const ExercisePage = ({
           ))}
         </ul>
       </section>
-      <Button
-        size="lg"
-        variant={done ? "outline" : "default"}
-        disabled={done}
-        onClick={() => flow.dispatch({ type: "tick", n })}
-      >
-        {done ? FLOW.exercise.ticked : FLOW.exercise.tick}
-      </Button>
+      {/* What the desk measured needs no tick (RR43). */}
+      {work === undefined ? (
+        <Button
+          size="lg"
+          variant={done ? "outline" : "default"}
+          disabled={done}
+          onClick={() => flow.dispatch({ type: "tick", n })}
+        >
+          {done ? FLOW.exercise.ticked : FLOW.exercise.tick}
+        </Button>
+      ) : (
+        <p className="font-semibold">
+          <DeskWorked work={work} />
+        </p>
+      )}
     </>
   )
 }
@@ -709,59 +728,66 @@ const StepRow = ({
   view,
   ticket,
   flow,
+  week,
 }: {
   steps: ReadonlyArray<FlowStep>
   view: FlowState
   ticket: Ticket
   flow: FlowRuntime
-}): JSX.Element => (
-  <nav aria-label={FLOW.stepsOf(ticket.id)} className="flex gap-1.5">
-    {steps.flatMap((step, index) => {
-      if (step.ticket !== ticket.id) return []
-      const standing = stepStanding(view.marks, step)
-      // A step worked through is ticked beside its name ("Read ✓", C711);
-      // the line below says the academy's count, or a step skipped.
-      const line =
-        step.step === "academy" && standing !== "skipped"
-          ? FLOW.atDesk(
-              ticked(view.ticks, ticket.id).size,
-              ticket.academy.length
-            )
-          : standing === "skipped"
-            ? FLOW.standing.skipped
-            : ""
-      return [
-        <button
-          key={step.step}
-          type="button"
-          aria-current={index === view.at ? "step" : undefined}
-          onClick={() => flow.dispatch({ type: "go", index })}
-          className={cn(
-            "flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center overflow-hidden rounded-xl border px-2 py-1 text-left",
-            index === view.at
-              ? "border-brand bg-brand/10"
-              : "border-border bg-card"
-          )}
-        >
-          <span className="text-sm font-semibold">
-            {FLOW.steps[step.step]}
-            {standing === "done" && (
-              <>
-                <span aria-hidden="true"> {FLOW.standing.done}</span>
-                <span className="sr-only">, {FLOW.doneSaid}</span>
-              </>
+  week: string
+}): JSX.Element => {
+  const desk = useDeskWork(week, ticket)
+  const worked = new Set([...ticked(view.ticks, ticket.id), ...desk.keys()])
+  return (
+    <nav aria-label={FLOW.stepsOf(ticket.id)} className="flex gap-1.5">
+      {steps.flatMap((step, index) => {
+        if (step.ticket !== ticket.id) return []
+        const kept = stepStanding(view.marks, step)
+        // An academy passed by here and worked at the desk since is worked.
+        const isWorkedSince =
+          step.step === "academy" && kept === "skipped" && desk.size > 0
+        const standing = isWorkedSince ? "done" : kept
+        // A step worked through is ticked beside its name ("Read ✓", C711);
+        // the line below says the academy's count, or a step skipped.
+        const line =
+          step.step === "academy" && standing !== "skipped"
+            ? FLOW.atDesk(worked.size, ticket.academy.length)
+            : standing === "skipped"
+              ? FLOW.standing.skipped
+              : ""
+        return [
+          <button
+            key={step.step}
+            type="button"
+            aria-current={index === view.at ? "step" : undefined}
+            onClick={() => flow.dispatch({ type: "go", index })}
+            className={cn(
+              "flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center overflow-hidden rounded-xl border px-2 py-1 text-left",
+              index === view.at
+                ? "border-brand bg-brand/10"
+                : "border-border bg-card"
             )}
-          </span>
-          {line !== "" && (
-            <span className="text-muted-foreground w-full truncate text-xs">
-              {line}
+          >
+            <span className="text-sm font-semibold">
+              {FLOW.steps[step.step]}
+              {standing === "done" && (
+                <>
+                  <span aria-hidden="true"> {FLOW.standing.done}</span>
+                  <span className="sr-only">, {FLOW.doneSaid}</span>
+                </>
+              )}
             </span>
-          )}
-        </button>,
-      ]
-    })}
-  </nav>
-)
+            {line !== "" && (
+              <span className="text-muted-foreground w-full truncate text-xs">
+                {line}
+              </span>
+            )}
+          </button>,
+        ]
+      })}
+    </nav>
+  )
+}
 
 export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
   const { state, held, flow } = props
@@ -868,7 +894,13 @@ export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
           <h2 className="text-2xl font-extrabold text-balance">
             {ticket.title}
           </h2>
-          <StepRow steps={steps} view={view} ticket={ticket} flow={flow} />
+          <StepRow
+            steps={steps}
+            view={view}
+            ticket={ticket}
+            flow={flow}
+            week={held.week.id}
+          />
           {/* The tracker counts toward what this step shows (RR26, C679). */}
           <Tracker
             week={held.week}
@@ -898,7 +930,12 @@ export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
         )}
         {step.step === "academy" &&
           (view.exercise === null ? (
-            <AcademyPage ticket={ticket} flow={flow} view={view} />
+            <AcademyPage
+              ticket={ticket}
+              flow={flow}
+              view={view}
+              week={held.week.id}
+            />
           ) : (
             <ExercisePage
               ticket={ticket}

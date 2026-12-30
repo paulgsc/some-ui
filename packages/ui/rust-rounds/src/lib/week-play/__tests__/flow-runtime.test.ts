@@ -23,13 +23,15 @@ const WEEK = read.week
 
 const flowOn = (
   storage: KeyedStorage,
-  said = false
+  said = false,
+  atDesk: ReadonlyArray<number> = []
 ): { flow: ReturnType<typeof createFlow>; ports: FlowPorts } => {
   const ports: FlowPorts = {
     week: WEEK,
     storage,
     now: () => Date.parse("2026-11-19T10:00:00Z"),
     said: () => said,
+    atDesk: () => atDesk,
     onTicket: vi.fn(),
     onReview: vi.fn(),
     onStopHere: vi.fn(() => true),
@@ -84,6 +86,21 @@ describe("the flow runtime", () => {
         .list()
         ?.map(({ mark }) => mark)
     ).toEqual(["done"])
+  })
+
+  it("marks the academy worked by what the desk measured, with nothing ticked (RR43)", () => {
+    for (const [atDesk, mark] of [
+      [[], "skipped"],
+      [[2], "done"],
+    ] as const) {
+      const storage = inMemoryStorage()
+      const { flow } = flowOn(storage, false, atDesk)
+      flow.dispatch({ type: "go", index: 1 })
+      flow.dispatch({ type: "leave", how: "onward" })
+      expect(weekMarks(storage).list()).toMatchObject([
+        { step: "academy", mark },
+      ])
+    }
   })
 
   it("marks the voice said and asks for the look over", () => {

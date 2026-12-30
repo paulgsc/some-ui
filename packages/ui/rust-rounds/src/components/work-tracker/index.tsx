@@ -21,6 +21,8 @@ import {
 import type { Ticket, Week } from "@rust-rounds/lib/formats/week"
 import type { SpanWhere, WorkStep } from "@rust-rounds/lib/work-tracker"
 import { CAP_MS, spanSeconds } from "@rust-rounds/lib/work-tracker"
+import type { DeskWork } from "@rust-rounds/lib/work-tracker/desk"
+import { deskWork } from "@rust-rounds/lib/work-tracker/desk"
 import type {
   WorkPorts,
   WorkTracker,
@@ -299,8 +301,7 @@ export const WeekTimeChart = ({
 }): JSX.Element => {
   const revision = useSyncExternalStore(ports.onChange, ports.revision)
   const time = useMemo(() => {
-    const known = ports.spansOf(week.id)
-    return weekTime(week, known.phone, known.home, known.refused)
+    return weekTime(week, ports.spansOf(week.id))
     // `revision` changes whenever what `spansOf` answers may have.
     // oxlint-disable-next-line react/exhaustive-deps
   }, [ports, week, revision])
@@ -380,6 +381,9 @@ export const WeekTimeChart = ({
           {WORDS.week.refused(time.refused)}
         </p>
       )}
+      {time.stretches === 0 ? null : (
+        <p className="text-muted-foreground text-xs">{WORDS.week.byItself}</p>
+      )}
       <p className="text-muted-foreground text-xs">{WORDS.week.yours}</p>
     </section>
   )
@@ -450,6 +454,41 @@ export const Tracker = ({
     ticket === undefined ? null : whereOf(week, ticket, step, exercise)
   return <WorkTrackerControl tracker={work.tracker} where={where} />
 }
+
+const NO_WORK: ReadonlyMap<number, DeskWork> = new Map()
+const NEVER = (): (() => void) => () => undefined
+
+/** What the desk measured of `ticket`'s exercises, by number from 1 (RR43). */
+export function useDeskWork(
+  week: string,
+  ticket: Ticket
+): ReadonlyMap<number, DeskWork> {
+  const work = useContext(WorkContext)
+  const revision = useSyncExternalStore(
+    work?.onChange ?? NEVER,
+    () => work?.revision() ?? 0
+  )
+  return useMemo(
+    () =>
+      work === null ? NO_WORK : deskWork(work.spansOf(week).desk, week, ticket),
+    // `revision` changes whenever what `spansOf` answers may have.
+    // oxlint-disable-next-line react/exhaustive-deps
+    [work, week, ticket, revision]
+  )
+}
+
+/** One exercise's work at the desk, in words: how long, and "✓" once it ran clean. */
+export const DeskWorked = ({ work }: { work: DeskWork }): JSX.Element => (
+  <>
+    {WORDS.desk.worked(work.seconds)}
+    {work.isThrough && (
+      <>
+        <span aria-hidden="true"> {WORDS.desk.through}</span>
+        <span className="sr-only">, {WORDS.desk.throughSaid}</span>
+      </>
+    )}
+  </>
+)
 
 /** The week's tracked time, where this build has the tracker. */
 export const TrackedWeek = ({ week }: { week: Week }): JSX.Element | null => {

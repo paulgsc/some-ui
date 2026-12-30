@@ -1,8 +1,8 @@
 /**
  * A week's tracked time, as its brief draws it (RR26, C677): a bar per
  * ticket, split by the step each span was started from, and the week's
- * total. Pure over this phone's record (`./record`) and the week's spans as
- * home last said (`./home`).
+ * total. Pure over this phone's record (`./record`) and the week's spans and
+ * desk work as home last said (`./home`, `./desk`).
  *
  * - **Each span once.** A span is known by its id: one home holds and this
  *   phone kept is the same span. Home's close stands where both have one,
@@ -35,10 +35,28 @@
  *   read for its week, nor once the phone no longer has that read. A week no
  *   longer open is read for that only as home takes this phone's answer: not
  *   when another device's answer stands instead.
+ *
+ * **WKT2 (promise): no moment of a week counts twice, the desk's included (#4660).**
+ * - _Claim:_ in `weekTime`, a stretch the desk measured counts its time under
+ *   its ticket's academy, a moment two stretches share once, and an answered
+ *   span counts what the owner said less the time the desk measured while it
+ *   ran, never below nothing. The tickets add up to the week. An exercise's
+ *   own line says its own time, so two worked at once each say all of it.
+ * - _Family:_ how the desk's stretches lie to one another and to each span
+ *   (apart, touching, across an end, inside, around) × how many of each × how
+ *   much of the span the answer counted (none, part, all) × the tickets they
+ *   name × the week they name (this one, another).
+ * - _Proof:_ `__tests__/week-time.test.ts`, over generated weeks, against a
+ *   count of the seconds one by one.
+ * - _Tolerance:_ an answer of part of a span doesn't say which part, so the
+ *   desk's time in it is taken off all the same and the week may read short,
+ *   never long, as does each step's part of a second. The two are laid over each other by each device's own clock.
  */
 import type { WorkStep } from "@rust-rounds/lib/work-tracker"
-import type { HomeSpan } from "@rust-rounds/lib/work-tracker/home"
-import type { SpanEvent, SpanStart } from "@rust-rounds/lib/work-tracker/record"
+import type { Piece } from "@rust-rounds/lib/work-tracker/desk"
+import { overlap, piecesOf } from "@rust-rounds/lib/work-tracker/desk"
+import type { SpanStart } from "@rust-rounds/lib/work-tracker/record"
+import type { WeekSpansKnown } from "@rust-rounds/lib/work-tracker/runtime"
 
 export const WORK_STEPS: ReadonlyArray<WorkStep> = ["read", "academy", "voice"]
 
@@ -53,8 +71,10 @@ export type WeekTime = {
   /** Every ticket of the week, in its order, then any other a span named. */
   readonly tickets: ReadonlyArray<TicketTime>
   readonly seconds: number
-  /** Spans answered and counted. */
+  /** Spans answered and counted, and the desk's stretches. */
   readonly spans: number
+  /** Of those, the stretches the desk measured. */
+  readonly stretches: number
   /** Spans home refused for good, kept on this phone only. */
   readonly refused: number
 }
@@ -63,14 +83,19 @@ type Counted = {
   readonly ticket: string
   readonly step: WorkStep
   readonly seconds: number | null
+  /** From its start to its close. */
+  readonly ran: Piece
 }
+
+const pieceOf = (from: string, until: string): Piece => ({
+  from: Date.parse(from),
+  until: Date.parse(until),
+})
 
 /** Each span of the week once, with what it counts. */
 function weekSpans(
   week: string,
-  phone: ReadonlyArray<SpanEvent>,
-  home: ReadonlyArray<HomeSpan>,
-  refused: (key: string) => boolean
+  { phone, home, refused }: WeekSpansKnown
 ): Map<string, Counted> {
   const spans = new Map<string, Counted>()
   const starts = new Map(
@@ -84,6 +109,7 @@ function weekSpans(
       ticket: start.ticket,
       step: start.step,
       seconds: null,
+      ran: pieceOf(start.at, start.at),
     })
   }
   for (const span of home) {
@@ -92,6 +118,7 @@ function weekSpans(
       ticket: span.ticket,
       step: span.step,
       seconds: span.closed?.countedSeconds ?? null,
+      ran: pieceOf(span.startedAt, span.closed?.at ?? span.startedAt),
     })
   }
   // Last, so one of a span another device started finds it (WKT1).
@@ -101,7 +128,8 @@ function weekSpans(
     const span = spans.get(close.id)
     // The first, as home keeps it, though the tracker keeps one a span.
     if (span !== undefined && span.seconds === null) {
-      spans.set(close.id, { ...span, seconds: close.countedSeconds })
+      const ran = { from: span.ran.from, until: Date.parse(close.at) }
+      spans.set(close.id, { ...span, seconds: close.countedSeconds, ran })
     }
   }
   return spans
@@ -114,36 +142,48 @@ export function weekTime(
     readonly id: string
     readonly tickets: ReadonlyArray<{ readonly id: string }>
   },
-  phone: ReadonlyArray<SpanEvent>,
-  home: ReadonlyArray<HomeSpan>,
-  refused: (key: string) => boolean
+  known: WeekSpansKnown
 ): WeekTime {
+  // Milliseconds until the end: each step's whole seconds are what is shown.
   const byTicket = new Map<string, Record<WorkStep, number>>(
     week.tickets.map(({ id }) => [id, { ...NO_STEPS }])
   )
-  let seconds = 0
   let spans = 0
   let refusedSpans = 0
-  for (const [id, span] of weekSpans(week.id, phone, home, refused)) {
-    if (refused(`${id}/start`)) {
+  const count = (ticket: string, step: WorkStep, ms: number): void => {
+    const steps = byTicket.get(ticket) ?? { ...NO_STEPS }
+    steps[step] += Math.max(0, ms)
+    byTicket.set(ticket, steps)
+    spans += 1
+  }
+  const pieces = piecesOf(known.desk.filter((each) => each.week === week.id))
+  for (const { of, piece } of pieces) {
+    count(of.ticket, "academy", piece.until - piece.from)
+  }
+  const atDesk = pieces.map(({ piece }) => piece)
+  for (const [id, span] of weekSpans(week.id, known)) {
+    if (known.refused(`${id}/start`)) {
       refusedSpans += 1
       continue
     }
     if (span.seconds === null) continue
-    const steps = byTicket.get(span.ticket) ?? { ...NO_STEPS }
-    steps[span.step] += span.seconds
-    byTicket.set(span.ticket, steps)
-    seconds += span.seconds
-    spans += 1
+    const twice = overlap(span.ran, atDesk)
+    count(span.ticket, span.step, span.seconds * 1000 - twice)
   }
+  const tickets = [...byTicket].map(([ticket, ms]) => {
+    const byStep = {
+      read: Math.floor(ms.read / 1000),
+      academy: Math.floor(ms.academy / 1000),
+      voice: Math.floor(ms.voice / 1000),
+    }
+    const seconds = byStep.read + byStep.academy + byStep.voice
+    return { ticket, byStep, seconds }
+  })
   return {
-    tickets: [...byTicket].map(([ticket, byStep]) => ({
-      ticket,
-      byStep,
-      seconds: byStep.read + byStep.academy + byStep.voice,
-    })),
-    seconds,
+    tickets,
+    seconds: tickets.reduce((sum, { seconds }) => sum + seconds, 0),
     spans,
+    stretches: pieces.length,
     refused: refusedSpans,
   }
 }

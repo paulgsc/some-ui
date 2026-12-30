@@ -1,4 +1,4 @@
-import type { HomeSpan } from "@some-ui/rust-rounds"
+import type { HomeSpan, HomeWork } from "@some-ui/rust-rounds"
 /**
  * @vitest-environment jsdom
  *
@@ -42,9 +42,16 @@ const span = (id: string, week: string, countedSeconds = 60): HomeSpan => ({
 
 /** The app opened: everything it holds in memory starts over. */
 type App = {
-  readonly keep: typeof keepHomeWeeks
+  /** Keeps `weeks`' spans, with no work at the desk. */
+  readonly keep: (
+    storage: Parameters<typeof keepHomeWeeks>[0],
+    pairing: string,
+    weeks: Readonly<Record<string, ReadonlyArray<HomeSpan>>>
+  ) => void
+  readonly keepWork: typeof keepHomeWeeks
   readonly weekIn: typeof homeWeekIn
   readonly shown: (week: string) => ReadonlyArray<HomeSpan>
+  readonly work: (week: string) => HomeWork
 }
 async function launch(): Promise<App> {
   vi.resetModules()
@@ -53,9 +60,21 @@ async function launch(): Promise<App> {
     import("@/lib/home-link/rust-spans"),
   ])
   return {
-    keep: copy.keepHomeWeeks,
+    keep: (storage, pairing, weeks) =>
+      copy.keepHomeWeeks(
+        storage,
+        pairing,
+        Object.fromEntries(
+          Object.entries(weeks).map(([week, spans]) => [
+            week,
+            { spans, desk: [] },
+          ])
+        )
+      ),
+    keepWork: copy.keepHomeWeeks,
     weekIn: copy.homeWeekIn,
-    shown: spans.homeWeekSpans,
+    shown: (week) => spans.homeWeekWork(week).spans,
+    work: spans.homeWeekWork,
   }
 }
 
@@ -80,6 +99,44 @@ it("says the same after a restart with no home in reach, each week as home last 
   // What home no longer gives of a week is gone from it.
   again.keep(localStorage, "one", { w51: [] })
   expect((await launch()).shown("w51")).toEqual([])
+})
+
+it("keeps the work the desk measured beside the spans, and none of a week kept before it was told (RR43)", async () => {
+  const stretch = {
+    id: "d",
+    week: "w52",
+    ticket: "TB-101",
+    exercise: 1,
+    at: "2026-12-24T09:00:00.000Z",
+    seconds: 540,
+    done: true,
+  }
+  const app = await launch()
+  app.keepWork(localStorage, "one", { w52: { spans: [], desk: [stretch] } })
+  expect((await launch()).work("w52").desk).toEqual([stretch])
+
+  // A week past the room by itself keeps its spans, and its desk's work only
+  // for the open page.
+  const many = Array.from({ length: 800 }, (_, n) => ({
+    ...stretch,
+    id: String(n),
+  }))
+  app.keepWork(localStorage, "one", {
+    w52: { spans: [span("b", "w52")], desk: many },
+  })
+  expect(app.weekIn(localStorage, ONE, "w52").desk).toHaveLength(800)
+  expect((await launch()).work("w52")).toMatchObject({
+    spans: [{ id: "b" }],
+    desk: [],
+  })
+
+  const { key } = COPIES.workWeeks
+  const weeks = [{ week: "w52", spans: [span("b", "w52")] }]
+  localStorage.setItem(key, JSON.stringify({ pairing: "one", weeks }))
+  expect((await launch()).work("w52")).toMatchObject({
+    spans: [{ id: "b" }],
+    desk: [],
+  })
 })
 
 it("shows nothing of another home's, nor before the pairing is read", async () => {
@@ -113,7 +170,7 @@ it("lets the week home gave longest ago go past its room, and keeps the rest", a
   expect(text.length).toBeLessThanOrEqual(COPIES.workWeeks.bytes)
   const weeks = ["w49", "w50", "w51", "w52"]
   const showing = ({ weekIn }: App): ReadonlyArray<string> =>
-    weeks.filter((week) => weekIn(localStorage, ONE, week).length > 0)
+    weeks.filter((week) => weekIn(localStorage, ONE, week).spans.length > 0)
   // The open page still shows all home gave it.
   expect(showing(app)).toEqual(weeks)
   expect(showing(await launch())).toEqual(["w49", "w51", "w52"])
@@ -130,7 +187,7 @@ it("lets the week home gave longest ago go past its room, and keeps the rest", a
   // A week past the room by itself shows while the page is open.
   const long = Array.from({ length: 300 }, (_, n) => span(String(n), "w53"))
   app.keep(localStorage, "one", { w53: long })
-  expect(app.weekIn(localStorage, ONE, "w53")).toHaveLength(300)
+  expect(app.weekIn(localStorage, ONE, "w53").spans).toHaveLength(300)
 })
 
 it("keeps what home said for the page when the phone has no room for it", async () => {
@@ -139,7 +196,7 @@ it("keeps what home said for the page when the phone has no room for it", async 
   storage.full = true
   app.keep(storage, "one", { w52: [span("b", "w52")] })
   expect(storage.map.size).toBe(0)
-  expect(app.weekIn(storage, ONE, "w52")).toHaveLength(1)
+  expect(app.weekIn(storage, ONE, "w52").spans).toHaveLength(1)
 })
 
 it("keeps the weeks it can read of a record another build wrote, and none of one it can't", async () => {

@@ -172,7 +172,7 @@ export type Leave = "onward" | "toVoice"
 
 /** What the owner did on a ticket, which leaving its step marks. */
 export type Worked = {
-  /** Exercises of the ticket's academy ticked. */
+  /** Exercises of the ticket's academy worked: ticked, or measured at the desk. */
   readonly ticked: number
   /**
    * Whether a take is said at any of the ticket's forks; for an opening's

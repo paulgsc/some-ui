@@ -245,7 +245,7 @@ describe("the exchange", () => {
       [eventKey(close)]: "held",
     })
     expect(done.exchanged).toEqual({ kind: "synced" })
-    expect(done.weeks["2026-w47"]).toEqual([homeSpan(true)])
+    expect(done.weeks["2026-w47"]?.spans).toEqual([homeSpan(true)])
     expect(done.open).toBeNull()
   })
 

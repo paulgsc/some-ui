@@ -71,6 +71,15 @@ export const TRACKER_WORDS = {
     seconds === 0
       ? `Nothing counted on ${ticket}, ${atClock(from)} to ${atClock(to)}.`
       : `Counted ${hoursMinutes(seconds)} at your desk on ${ticket}, ${atClock(from)} to ${atClock(to)}.`,
+  /** What the desk measured of an exercise (RR43); C711's words and its tick. */
+  desk: {
+    worked: (seconds: number): string =>
+      seconds < 60
+        ? "Worked under a minute at your desk"
+        : `Worked ${hoursMinutes(seconds)} at your desk`,
+    through: "✓",
+    throughSaid: "worked through",
+  },
   notStarted:
     "This phone couldn't keep the start, so nothing is running. Free some room and try again.",
   dismiss: "Close",
@@ -91,6 +100,8 @@ export const TRACKER_WORDS = {
     all: "All",
     refused: (n: number): string =>
       `${n === 1 ? "1 stretch overlaps" : `${n} stretches overlap`} one home kept from another device, so ${n === 1 ? "it stays" : "they stay"} on this phone and out of the total.`,
+    byItself:
+      "Work on an exercise at your desk counts by itself. Reading isn't measured there.",
     yours:
       "Only you see this. It's kept on your home, never on the public site.",
   },
