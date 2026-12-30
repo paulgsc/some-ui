@@ -317,10 +317,14 @@ export function createLaneOrder(ports: {
   const heard =
     <T>(place: Place, run: Run<T>): Run<T> =>
     async (send) => {
-      const said: { last: Heard | null; isStopped: boolean } = {
-        last: null,
-        isStopped: false,
-      }
+      const said: {
+        last: Heard | null
+        isStopped: boolean
+        /** Nothing it asked was turned away, so it went through all it had. */
+        isWhole: boolean
+        /** A request given up on can be answered once the run is over. */
+        isOver: boolean
+      } = { last: null, isStopped: false, isWhole: true, isOver: false }
       // What a run stopped before had done of its turn doesn't count to this one's.
       place.turn.under(ports.pairing())
       place.turn.next()
@@ -328,13 +332,17 @@ export function createLaneOrder(ports: {
         const value = await run(async (...call) => {
           try {
             const answer = await send(...call)
+            if (said.isOver) return answer
             const [method, path, body] = call
             place.turn.answered({ method, path, body }, answer.status)
             if (answer.status !== 429) {
               said.last = "answered"
               place.isHeard = true
               answeredAnother(place)
-            } else if (wasSent(answer)) said.last = "missed"
+            } else {
+              said.isWhole = false
+              if (wasSent(answer)) said.last = "missed"
+            }
             return answer
           } catch (error) {
             // Stopped, or turned away by the link: home said nothing.
@@ -345,12 +353,12 @@ export function createLaneOrder(ports: {
         })
         // A run can end well though a step of it swallowed the stop.
         if (!said.isStopped) {
-          // It went through all it had, whatever home said of it.
-          if (said.last !== "missed") place.turn.done()
+          if (said.isWhole && said.last !== "missed") place.turn.done()
           if (said.last !== null) letBy(place)
         }
         return value
       } finally {
+        said.isOver = true
         place.isHeard = false
         if (said.last !== null) {
           place.letBy = 0
