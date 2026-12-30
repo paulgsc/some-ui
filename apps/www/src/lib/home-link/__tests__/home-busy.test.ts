@@ -118,6 +118,7 @@ function watchedLane(id: LaneId, watch = true): Watched {
   const listeners = new Set<() => void>()
   const lane: Lane = {
     id,
+    urgency: () => "awaited",
     exchange: async (send): Promise<HomeExchanged> => {
       const answer = await send("GET", `/${id}`)
       return answer.status === 200

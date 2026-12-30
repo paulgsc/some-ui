@@ -36,6 +36,7 @@ export function clockCounts(
 
 export const clockLane: Lane = {
   id: "clock",
+  urgency: () => "awaited",
   exchange: (send, { pairing }) =>
     sendClockRecords(send, clockRecords(), browserLocalStorage, pairing),
   // Append-only: the count moves exactly when a record is added.

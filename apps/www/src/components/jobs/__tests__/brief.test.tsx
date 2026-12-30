@@ -297,7 +297,8 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
             source: "mail",
           },
         ],
-        false
+        false,
+        0
       )
     })
     expect(
@@ -325,7 +326,8 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
           source: "mail",
         },
       ],
-      false
+      false,
+      0
     )
     const name = "job-brief-mail-n1.json"
     phoneJobs().keeping.briefsFetched(
@@ -398,7 +400,8 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
             ...(source === undefined ? {} : { source }),
           },
         ],
-        false
+        false,
+        0
       )
       const { BriefScreen } = await import("@/components/jobs/brief")
       render(<BriefScreen outcomeId="r1" card={0} onCard={vi.fn()} />)

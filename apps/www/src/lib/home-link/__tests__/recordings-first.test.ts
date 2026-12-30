@@ -5,7 +5,7 @@
  * (#4285).
  *
  * - _Claim:_ in `lib/home-link`, once a lane that holds recordings home
- *   doesn't (`Lane`'s `goesFirst`, the voice lane's) is asked for a run, at
+ *   doesn't (`Lane`'s `urgency`, the voice lane's) is asked for a run, at
  *   most the one request already on its way goes before that run's own,
  *   whatever other lane runs or waits; and once it ends every other lane
  *   finishes, sending nothing home already took again.
@@ -41,8 +41,14 @@ import type * as HomeSyncModule from "@/lib/device-backend/home-sync"
 import type { HomeRequest } from "@/lib/device-backend/native-http"
 import type { HomeLink } from "@/lib/home-link/contract"
 import type { KeptState } from "@/lib/home-link/kept-model"
+import type { Kept } from "@/lib/home-link/kept-runtime"
+import {
+  TURN_REQUESTS,
+  TURN_WRITES,
+  TURNS_LET_BY,
+} from "@/lib/home-link/lane-turns"
 import type * as LanesModule from "@/lib/home-link/lanes"
-import type { Lane, LaneId } from "@/lib/home-link/lanes"
+import type { Lane, LaneId, Urgency } from "@/lib/home-link/lanes"
 import type { HomeLinkState, Pairing } from "@/lib/home-link/model"
 
 const BASE = "https://home.example/api/v1"
@@ -111,7 +117,7 @@ type Home = {
   /** How it answers a screen's own read. */
   toScreen: "yes" | "busy"
   /** How it answers some lanes, over `says` and `toOthers`. */
-  readonly toLane: Map<string, "silent" | "busy" | "door">
+  readonly toLane: Map<string, "no" | "silent" | "busy" | "door">
 }
 
 /** The most runs seen to start at one instant: lanes trading the link would never stop. */
@@ -228,7 +234,7 @@ function backlog(
   id: LaneId,
   count: number,
   isRecordings: boolean | "its first" = false,
-  carries?: Lane["carries"],
+  urgency: Urgency = "awaited",
   reads = false,
   /** How its run ends before it asks home anything, if it does. */
   atOnce: "synced" | "refused" | "fault" | "stopped" | null = null
@@ -263,15 +269,11 @@ function backlog(
       }
       return { kind: "synced" }
     },
-    ...(isRecordings === false
-      ? {}
-      : {
-          goesFirst: (): boolean =>
-            isRecordings === true
-              ? waiting.length > 0
-              : waiting.includes(`${id}/0`),
-        }),
-    ...(carries === undefined ? {} : { carries }),
+    urgency: () =>
+      isRecordings !== false &&
+      (isRecordings === true ? waiting.length > 0 : waiting.includes(`${id}/0`))
+        ? "losable"
+        : urgency,
     revision: () => made_,
     subscribe: (listener) => {
       listeners.add(listener)
@@ -358,7 +360,7 @@ describe("RGF1: a recording home doesn't hold goes before what can wait", () => 
   it("lets no lane in between when several wait on the one it stops", async () => {
     const home = await pairedHome()
     const others = (["practice", "jobs", "clock"] as const).map((id) =>
-      backlog(id, 12)
+      backlog(id, TURN_WRITES)
     )
     const voice = backlog("voice", 0, true)
     await until(() => home.sent.length >= 5)
@@ -371,7 +373,7 @@ describe("RGF1: a recording home doesn't hold goes before what can wait", () => 
     const from = ours.indexOf(true)
     expect(from).toBeLessThan(2)
     expect(ours.slice(from, from + 6)).toEqual(Array(6).fill(true))
-    expect(home.sent).toHaveLength(42)
+    expect(home.sent).toHaveLength(3 * TURN_WRITES + 6)
     // Only the one stopped started twice: none began just to be stopped.
     expect(others.map((lane) => lane.runs())).toEqual([2, 1, 1])
   })
@@ -691,10 +693,13 @@ describe("RGF1: a recording home doesn't hold goes before what can wait", () => 
     const voice = backlog("voice", 0, true)
     await until(() => home.sent.length >= 3)
     voice.add(2)
-    const runs = jobs.runs()
     jobs.add(5)
     await until(() => voice.left() === 0)
-    expect(jobs.runs()).toBe(runs)
+    // The next after it is the one that hasn't been, not the one it stopped.
+    expect(
+      home.sent.findIndex((each) => each.startsWith("jobs/"))
+    ).toBeGreaterThan(home.sent.indexOf("voice/1"))
+    expect(jobs.runs()).toBeLessThan(2)
     await until(() => jobs.left() === 0 && practice.left() === 0)
   })
 
@@ -753,12 +758,12 @@ const ANSWERS = ["yes", "yes", "silent", "busy"] as const
 
 describe("CBU1: what a screen waits for doesn't wait on a backlog", () => {
   for (const [ahead, behind] of [
-    ["content", undefined],
-    ["content", "usage"],
-    [undefined, "usage"],
+    ["brings", "awaited"],
+    ["brings", "later"],
+    ["awaited", "later"],
   ] as const)
     for (const at of WHERE)
-      it(`${ahead ?? "a record"} goes next when ${behind ?? "a record"}'s lane has sent ${String(at)} of 40, which then finishes, each once`, async () => {
+      it(`${ahead} goes next when ${behind}'s lane has sent ${String(at)} of 40, which then finishes, each once`, async () => {
         const home = await pairedHome()
         const long = backlog("practice", 40, false, behind)
         const short = backlog("quickfire", 0, false, ahead)
@@ -778,11 +783,11 @@ describe("CBU1: what a screen waits for doesn't wait on a backlog", () => {
   for (const toAll of ["silent", "busy"] as const)
     for (const made of ["before", "during"] as const)
       for (const [ahead, behind] of [
-        ["content", "usage"],
-        ["content", undefined],
-        [undefined, "usage"],
+        ["brings", "later"],
+        ["brings", "awaited"],
+        ["awaited", "later"],
       ] as const)
-        it(`${ahead ?? "a record"} made ${made} home was ${toAll} goes next once that ends, before ${behind ?? "a record"}'s`, async () => {
+        it(`${ahead} made ${made} home was ${toAll} goes next once that ends, before ${behind}'s`, async () => {
           const home = await pairedHome()
           const long = backlog("practice", 60, false, behind)
           const short = backlog("quickfire", 0, false, ahead)
@@ -810,10 +815,10 @@ describe("CBU1: what a screen waits for doesn't wait on a backlog", () => {
           const home = await pairedHome()
           home.says = says
           const content = (): Backlog =>
-            backlog("voice", 1, false, "content", reads)
+            backlog("voice", 1, false, "brings", reads)
           const early = watched === "first" ? content() : null
           const record = backlog("practice", 40)
-          const usage = backlog("app-events", 40, false, "usage")
+          const usage = backlog("app-events", 40, false, "later")
           const failing = early ?? content()
           const all = [record, usage]
           await pass(1_200_000)
@@ -827,33 +832,33 @@ describe("CBU1: what a screen waits for doesn't wait on a backlog", () => {
     it(`tries a recording home is only ever ${says} at less and less, while usage goes (RGF1)`, async () => {
       const home = await pairedHome()
       home.says = says
-      const usage = backlog("app-events", 60, false, "usage")
+      const usage = backlog("app-events", 60, false, "later")
       backlog("voice", 1, true)
       await until(() => usage.left() === 0)
       // After 1, 2, 4, 8, 16 and 16 more of the others'.
       expect(ofLane(home.sent, "voice").length).toBeLessThan(10)
     })
 
-  it("steps aside for nothing as pressing as itself, or less", async () => {
-    for (const carries of [undefined, "content", "usage"] as const) {
+  it("steps aside for nothing less urgent, nor for one as urgent before its turn is over", async () => {
+    for (const urgency of ["awaited", "brings", "later"] as const) {
       const home = await pairedHome()
-      const first = backlog("practice", 20, false, carries)
-      const second = backlog("clock", 20, false, carries)
-      const usage = backlog("app-events", 20, false, "usage")
+      const first = backlog("practice", TURN_WRITES, false, urgency)
+      const second = backlog("clock", TURN_WRITES, false, urgency)
+      const usage = backlog("app-events", 20, false, "later")
       const all = [first, second, usage]
       await until(() => all.every((lane) => lane.left() === 0))
       expect(all.map((lane) => lane.runs())).toEqual([1, 1, 1])
-      expect(home.sent).toHaveLength(60)
+      expect(home.sent).toHaveLength(2 * TURN_WRITES + 20)
       for (const stop of stops.splice(0)) stop()
     }
   })
 
   it("lets each that waits go, the most pressing first, before it goes on", async () => {
     const home = await pairedHome()
-    const usage = backlog("app-events", 40, false, "usage")
+    const usage = backlog("app-events", 40, false, "later")
     const others = [
       backlog("clock", 0),
-      backlog("quickfire", 0, false, "content"),
+      backlog("quickfire", 0, false, "brings"),
       backlog("jobs", 0),
     ]
     await until(() => home.sent.length >= 3)
@@ -871,7 +876,7 @@ describe("CBU1: what a screen waits for doesn't wait on a backlog", () => {
     it(`goes next when a recording's run has sent ${String(at)}, but never before the recording`, async () => {
       const home = await pairedHome()
       const record = backlog("practice", 0)
-      const content = backlog("quickfire", 0, false, "content")
+      const content = backlog("quickfire", 0, false, "brings")
       const voice = backlog("voice", 40, "its first")
       await until(() => home.sent.length >= at)
       const from = home.sent.length
@@ -889,9 +894,9 @@ describe("CBU1: what a screen waits for doesn't wait on a backlog", () => {
     for (const sent of [0, 1, 20])
       it(`goes on where the one it stepped aside for ends ${ends}, asking nothing, ${String(sent)} sent`, async () => {
         const home = await pairedHome()
-        const usage = backlog("app-events", 40, false, "usage")
+        const usage = backlog("app-events", 40, false, "later")
         await until(() => home.sent.length >= sent)
-        const content = backlog("quickfire", 1, false, "content", false, ends)
+        const content = backlog("quickfire", 1, false, "brings", false, ends)
         content.tap()
         await until(() => usage.left() === 0)
         expect(home.sent).toHaveLength(40)
@@ -902,8 +907,8 @@ describe("CBU1: what a screen waits for doesn't wait on a backlog", () => {
 
   it("sends nothing and settles when the phone is unpaired as a lane steps aside, and goes on once paired again", async () => {
     const home = await pairedHome()
-    const usage = backlog("app-events", 40, false, "usage")
-    const content = backlog("quickfire", 0, false, "content")
+    const usage = backlog("app-events", 40, false, "later")
+    const content = backlog("quickfire", 0, false, "brings")
     await until(() => home.sent.length >= 5)
     content.add(2)
     const gone = theLink().unpair()
@@ -925,10 +930,10 @@ describe("CBU1: what a screen waits for doesn't wait on a backlog", () => {
   it("finishes every lane on a phone opened a minute at a time", async () => {
     const home = await pairedHome()
     const all = [
-      backlog("app-events", 60, false, "usage"),
+      backlog("app-events", 60, false, "later"),
       backlog("clock", 60),
       backlog("practice", 60),
-      backlog("quickfire", 3, false, "content"),
+      backlog("quickfire", 3, false, "brings"),
     ]
     let opened = 0
     for (; all.some((lane) => lane.left() > 0) && opened < 60; opened += 1) {
@@ -946,8 +951,8 @@ describe("CBU1: what a screen waits for doesn't wait on a backlog", () => {
 
   it("keeps recordings ahead of content, both made while usage goes", async () => {
     const home = await pairedHome()
-    const usage = backlog("app-events", 40, false, "usage")
-    const content = backlog("quickfire", 0, false, "content")
+    const usage = backlog("app-events", 40, false, "later")
+    const content = backlog("quickfire", 0, false, "brings")
     const voice = backlog("voice", 0, true)
     await until(() => home.sent.length >= 3)
     const from = home.sent.length
@@ -1049,7 +1054,7 @@ describe("RGF1, in any order", () => {
       for (let n = 0; n <= ids.length; n += 1) {
         if (n === voiceAt) voice = backlog("voice", upTo(3), true)
         const id = ids.at(n)
-        const carries = ([undefined, "content", "usage"] as const)[upTo(3)]
+        const carries = (["awaited", "brings", "later"] as const)[upTo(3)]
         if (id !== undefined) others.push(backlog(id, upTo(20), false, carries))
       }
       if (voice === null) throw new Error("voice is always watched")
@@ -1091,16 +1096,351 @@ describe("RGF1, in any order", () => {
   )
 })
 
-/** The lanes as the app shell mounts them, and what each carries. */
+/** The most of `sent` in a row `id`'s, from the first on. */
+const longestRow = (sent: ReadonlyArray<string>, id: LaneId): number => {
+  let row = 0
+  let most = 0
+  for (const each of sent) {
+    row = each.startsWith(`${id}/`) ? row + 1 : 0
+    most = Math.max(most, row)
+  }
+  return most
+}
+
+/** What one run of a lane asks, given how many runs it has made and what home took. */
+type Shape = (
+  took: ReadonlySet<string>
+) => ReadonlyArray<readonly ["GET" | "PUT", string]>
+
+/**
+ * A lane made of `shape`, which goes on past what home refuses, and is
+ * through once a run of it asked all its shape named.
+ */
+function shaped(
+  id: LaneId,
+  shape: Shape,
+  urgency: Urgency = "awaited"
+): { readonly through: () => boolean; readonly runs: () => number } {
+  const took = new Set<string>()
+  let isThrough = false
+  let runs = 0
+  const lane: Lane = {
+    id,
+    urgency: () => urgency,
+    exchange: async (send): Promise<HomeExchanged> => {
+      if (hasSpun()) await new Promise<never>(() => undefined)
+      runs += 1
+      for (const [method, item] of shape(took)) {
+        const { status } = await send(method, `/${id}/${item}`)
+        if (method === "PUT" && status === 200) took.add(item)
+      }
+      isThrough = true
+      return { kind: "synced" }
+    },
+    revision: () => 0,
+    subscribe: () => (): void => undefined,
+    useCounts: () => {
+      throw new Error("not shown here")
+    },
+  }
+  stops.push(lanes.watchLane(lane))
+  return { through: () => isThrough, runs: () => runs }
+}
+
+const items = (count: number, name = "item"): Array<string> =>
+  Array.from({ length: count }, (_, n) => `${name}-${String(n)}`)
+const gets = (count: number): ReadonlyArray<readonly ["GET", string]> =>
+  items(count, "read").map((item) => ["GET", item])
+const puts = (
+  names: ReadonlyArray<string>
+): ReadonlyArray<readonly ["PUT", string]> => names.map((item) => ["PUT", item])
+
+/**
+ * What a run may be made of. None remembers less than the phone does but
+ * `again`, the worst: it sends everything anew each time it goes on.
+ */
+const SHAPES: Readonly<Record<string, Shape>> = {
+  writes: (took) => puts(items(35).filter((item) => !took.has(item))),
+  "a plan, then writes": (took) => [
+    ...gets(3),
+    ...puts(items(25).filter((item) => !took.has(item))),
+  ],
+  "a plan longer than a turn, then writes": (took) => [
+    ...gets(TURN_REQUESTS + 5),
+    ...puts(items(4).filter((item) => !took.has(item))),
+  ],
+  "reads only": () => gets(TURN_REQUESTS * 2),
+  "a write first, then its whole list again": (took) => [
+    ...puts(["first"].filter((item) => !took.has(item))),
+    ...gets(TURN_REQUESTS + 10),
+  ],
+  again: () => puts(items(35)),
+  "again, its list too": () => [...gets(5), ...puts(items(25))],
+}
+
+describe("HERD8: no lane keeps the line from another as pressing", () => {
+  it("lanes as urgent take turns, each sending all it has, once", async () => {
+    const home = await pairedHome()
+    const all = (["practice", "jobs", "clock"] as const).map((id) =>
+      backlog(id, 40)
+    )
+    await until(() => all.every((lane) => lane.left() === 0))
+    expect(home.sent).toHaveLength(120)
+    expect(new Set(home.sent).size).toBe(120)
+    // Until the first is done, none goes on past its turn.
+    const [first] = (["practice", "jobs", "clock"] as const)
+      .map((id) => home.sent.lastIndexOf(`${id}/39`))
+      .sort((a, b) => a - b)
+    const contested = home.sent.slice(0, first)
+    for (const id of ["practice", "jobs", "clock"] as const) {
+      expect(longestRow(contested, id)).toBeLessThanOrEqual(TURN_WRITES)
+    }
+    for (const lane of all) expect(lane.run().last?.kind).toBe("synced")
+  })
+
+  it.each([1, 2] as const)(
+    "notes of how the app was used get a turn among %i long backlogs of the owner's",
+    async (many) => {
+      const home = await pairedHome()
+      const records = (["practice", "clock"] as const)
+        .slice(0, many)
+        .map((id) => backlog(id, 120))
+      const usage = backlog("app-events", 25, false, "later")
+      await until(() => usage.left() === 0)
+      // It waits for that many turns, and as many again before its next.
+      expect(before(home.sent, "app-events/")).toBeLessThanOrEqual(
+        TURNS_LET_BY * TURN_WRITES + 1
+      )
+      expect(records.some((lane) => lane.left() > 0)).toBe(true)
+      await until(() => records.every((lane) => lane.left() === 0))
+      expect(new Set(home.sent).size).toBe(home.sent.length)
+    }
+  )
+
+  it("what a screen is empty without still goes next though usage is having its turn", async () => {
+    const home = await pairedHome()
+    const records = backlog("practice", 120)
+    backlog("app-events", 25, false, "later")
+    const cards = backlog("quickfire", 0, false, "brings")
+    await until(() => home.sent.at(-1)?.startsWith("app-events/") === true)
+    const from = home.sent.length
+    cards.add(1)
+    await until(() => cards.left() === 0)
+    expect(before(home.sent.slice(from), "quickfire/")).toBeLessThan(2)
+    await until(() => records.left() === 0)
+  })
+
+  it("cuts a recording's run like any other once its last recording has gone", async () => {
+    const home = await pairedHome()
+    const voice = backlog("voice", 40, "its first")
+    const other = backlog("practice", 15)
+    await until(() => other.left() === 0)
+    expect(home.sent.indexOf("voice/0")).toBeLessThan(2)
+    expect(longestRow(home.sent, "voice")).toBeLessThanOrEqual(TURN_WRITES + 1)
+    await until(() => voice.left() === 0)
+    expect(home.sent).toHaveLength(55)
+  })
+
+  it("ends a turn at 20 requests once home took one, however few of them are writes", async () => {
+    const home = await pairedHome()
+    // One write, and then a list longer than two turns.
+    const long = shaped("jobs", (took) => [
+      ...puts(["first"].filter((item) => !took.has(item))),
+      ...gets(TURN_REQUESTS * 2),
+    ])
+    const other = backlog("practice", 5)
+    await until(() => other.left() === 0)
+    expect(home.sent.indexOf("jobs/first")).toBe(0)
+    expect(before(home.sent, "practice/")).toBe(TURN_REQUESTS)
+    await until(() => long.through())
+  })
+
+  it("never cuts a run with recordings home lacks", async () => {
+    const home = await pairedHome()
+    const voice = backlog("voice", 30, true)
+    const other = backlog("practice", 15)
+    await until(() => other.left() === 0)
+    expect(longestRow(home.sent, "voice")).toBe(30)
+    expect(voice.runs()).toBe(1)
+  })
+
+  for (const [name, shape] of Object.entries(SHAPES))
+    it(`a lane whose run is ${name} gets through, and so do those beside it`, async () => {
+      const home = await pairedHome()
+      const one = shaped("jobs", shape)
+      const same = shaped("rust-rounds", shape)
+      const plain = backlog("practice", 45)
+      const usage = backlog("app-events", 15, false, "later")
+      await until(
+        () =>
+          one.through() &&
+          same.through() &&
+          plain.left() === 0 &&
+          usage.left() === 0
+      )
+      // Each cut run left it with less: never more runs than it had writes.
+      expect(one.runs()).toBeLessThanOrEqual(36)
+      expect(ofLane(home.sent, "practice")).toHaveLength(45)
+    })
+
+  it("cuts no run before home took something new in it, though one was just stopped", async () => {
+    const home = await pairedHome()
+    let runs = 0
+    const watched = (id: LaneId): { readonly through: () => boolean } => {
+      return shaped(id, () => {
+        runs += 1
+        return puts(
+          items(35).filter((item) => !home.sent.includes(`${id}/${item}`))
+        )
+      })
+    }
+    const lanesOf = [watched("jobs"), watched("clock"), watched("practice")]
+    const voice = backlog("voice", 0, true)
+    // A recording at every place in a turn, so each is stopped at each.
+    for (let at = 0; at < 40; at += 1) {
+      const from = home.sent.length
+      await until(
+        () =>
+          home.sent.length > from + (at % (TURN_WRITES + 1)) ||
+          lanesOf.every((lane) => lane.through())
+      )
+      voice.add(1)
+      await until(() => voice.left() === 0)
+    }
+    await until(() => lanesOf.every((lane) => lane.through()))
+    const others = home.sent.filter((each) => !each.startsWith("voice/"))
+    expect(others).toHaveLength(105)
+    expect(new Set(others).size).toBe(105)
+    // Every run sent something: one of each lane's 35 at least.
+    expect(runs).toBeLessThanOrEqual(105)
+  })
+
+  it("usage home refuses has its one turn, and no more, before the owner's records", async () => {
+    const home = await pairedHome()
+    home.toLane.set("app-events", "no")
+    const record = backlog("practice", 120)
+    const usage = shaped("app-events", () => puts(items(300)), "later")
+    await until(() => record.left() === 0)
+    expect(longestRow(home.sent, "app-events")).toBeLessThanOrEqual(
+      TURN_REQUESTS + 1
+    )
+    expect(ofLane(home.sent, "app-events").length).toBeGreaterThan(0)
+    await until(() => usage.through())
+  })
+
+  it("lets recordings home has begun to answer go on, though it was silent at them before", async () => {
+    const home = await pairedHome()
+    home.says = "silent"
+    const voice = backlog("voice", 30, true)
+    await until(() => voice.run().last?.kind === "unreachable")
+    const from = home.sent.length
+    home.says = "yes"
+    await until(() => home.sent.length > from)
+    const record = backlog("practice", 20)
+    const cards = backlog("quickfire", 3, false, "brings")
+    await until(() => record.left() === 0 && cards.left() === 0)
+    expect(longestRow(home.sent.slice(from), "voice")).toBe(30)
+  })
+
+  it("counts what another home took as nothing to the one paired since", async () => {
+    const { createLaneOrder } = await import("@/lib/home-link/lane-order")
+    const urgency = (): Urgency => "awaited"
+    const waiting = { urgency }
+    const long = { urgency }
+    let pairing = "one"
+    const order = createLaneOrder({
+      go: async (run) => ({
+        kind: "done",
+        value: await run(() => Promise.resolve({ status: 200, body: "" })),
+      }),
+      goFirst: () => Promise.resolve({ kind: "stopped" }),
+      open: () => true,
+      sends: () => true,
+      mayAsk: () => true,
+      pairing: () => pairing,
+    })
+    const turnedAway: Kept = {
+      getSnapshot: () => ({
+        running: false,
+        again: false,
+        resume: false,
+        last: { kind: "busy", at: 0 },
+      }),
+      subscribe: () => (): void => undefined,
+      want: () => undefined,
+      nudge: () => undefined,
+      pull: () => Promise.resolve({ kind: "stopped" }),
+    }
+    order.watch(waiting, turnedAway)
+    const run = async (): Promise<number> => {
+      let went = 0
+      await order.keep(long)(async (send) => {
+        for (const item of items(200)) {
+          await send("PUT", `/${item}`)
+          went += 1
+        }
+      })
+      return went
+    }
+    expect(await run()).toBe(TURN_WRITES)
+    // Sent again to the same home, only what is new counts.
+    expect(await run()).toBe(2 * TURN_WRITES)
+    pairing = "another"
+    expect(await run()).toBe(TURN_WRITES)
+  })
+
+  it("leaves no line idle beside a lane that gave up on home by itself, the link hearing of no silence", async () => {
+    const home = await pairedHome()
+    const { noAnswer } = await import("@/test-support/no-answer")
+    let hasGivenUp = false
+    const gaveUp: Lane = {
+      id: "practice",
+      urgency: () => "awaited",
+      // As a session's copy does past its own deadline (`requestJSON`).
+      exchange: async (send): Promise<HomeExchanged> => {
+        await send("PUT", "/practice/first")
+        if (hasGivenUp) return { kind: "synced" }
+        hasGivenUp = true
+        throw noAnswer()
+      },
+      revision: () => 0,
+      subscribe: () => (): void => undefined,
+      useCounts: () => {
+        throw new Error("not shown here")
+      },
+    }
+    stops.push(lanes.watchLane(gaveUp))
+    const jobs = backlog("jobs", 35)
+    await until(() => hasGivenUp)
+    await pass(120_000)
+    expect(jobs.left()).toBe(0)
+    expect(home.sent.filter((each) => each.startsWith("jobs/"))).toHaveLength(
+      35
+    )
+  })
+
+  it("never cuts a run home takes nothing of, which ends at its own end", async () => {
+    const home = await pairedHome()
+    home.toAll = "no"
+    const writes: Shape = () => puts(items(35))
+    const refused = shaped("jobs", writes)
+    const other = shaped("practice", writes)
+    await until(() => refused.through() && other.through())
+    expect([refused.runs(), other.runs()]).toEqual([1, 1])
+    expect(home.sent).toHaveLength(70)
+  })
+})
+
+/** The lanes as the app shell mounts them, and how urgent each is. */
 const SHELL = [
-  ["quickfire", "content"],
-  ["practice", undefined],
-  ["aph", undefined],
-  ["jobs", undefined],
-  ["voice", undefined],
-  ["rust-rounds", undefined],
-  ["clock", undefined],
-  ["app-events", "usage"],
+  ["quickfire", "brings"],
+  ["practice", "awaited"],
+  ["aph", "awaited"],
+  ["jobs", "awaited"],
+  ["voice", "awaited"],
+  ["rust-rounds", "awaited"],
+  ["clock", "awaited"],
+  ["app-events", "later"],
 ] as const
 
 describe("CBU1: several lanes home fails at, each its own way", () => {
@@ -1124,9 +1464,9 @@ describe("CBU1: several lanes home fails at, each its own way", () => {
           id,
           (["silent", "busy", "door"] as const)[upTo(3)] ?? "busy"
         )
-      const all = order.map(([id, carries]) => ({
+      const all = order.map(([id, urgency]) => ({
         id,
-        lane: backlog(id, 1 + upTo(40), id === "voice", carries),
+        lane: backlog(id, 1 + upTo(40), id === "voice", urgency),
       }))
       const well = all.filter(({ id }) => !ids.has(id))
       // More comes to the failing and the well alike, meanwhile.

@@ -421,7 +421,7 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     // Going straight is something to send, as a copy waiting is: the lane
     // asks for a run when it moves.
     expect(voiceLane.revision()).toBe(2)
-    expect(voiceLane.goesFirst?.()).toBe(true)
+    expect(voiceLane.urgency()).toBe("losable")
     // A pass that reached only v2 (an unpairing, a store not read).
     home.goStraight([])
     expect(await home.keeping.audio("v1")).not.toBeNull()
@@ -1281,7 +1281,7 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
       []
     )
     // Home said it was deleted: no recording it lacks (RGF1).
-    expect(voiceLane.goesFirst?.()).toBe(false)
+    expect(voiceLane.urgency()).toBe("awaited")
     // The next launch's runtime holds nothing back.
     fakes.home?.deletedHeldBack.clear()
     await sendVoice(counting, AT_PAIRING)

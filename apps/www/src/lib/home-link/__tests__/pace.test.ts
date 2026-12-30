@@ -83,6 +83,25 @@ describe("the pace", () => {
     expect(order).toEqual(["read", "drain 0", "drain 1", "drain 2"])
   })
 
+  it("gives what a screen brings its turn after the person's and before the drain's, whenever each asked, and no side lets go of it (HERD9)", async () => {
+    const clock = fakeClock()
+    const pace = createPace(clock, null)
+    await Promise.all(Array.from({ length: BURST }, () => pace.turn(false)))
+    const order: Array<string> = []
+    const left = pace
+      .turn(false)
+      .then((went) => order.push(`left ${String(went)}`))
+    const screen = pace.screenTurn().then(() => order.push("screen"))
+    pace.leave(false)
+    pace.leave(true)
+    const drain = pace.turn(false).then(() => order.push("drain"))
+    const tap = pace.turn(true).then(() => order.push("tap"))
+    await left
+    clock.pass(3 * MS_PER_REQUEST)
+    await Promise.all([screen, drain, tap])
+    expect(order).toEqual(["left false", "tap", "screen", "drain"])
+  })
+
   it("lets one side's waiting turns go, and keeps the other's", async () => {
     const clock = fakeClock()
     const pace = createPace(clock)

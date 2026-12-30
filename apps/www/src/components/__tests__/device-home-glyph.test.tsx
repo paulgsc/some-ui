@@ -36,6 +36,7 @@ import type { AphKeeping } from "@/lib/home-link/aph"
 import type { JobsState } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
 import { NO_NOTICE } from "@/lib/jobs/notice"
+import { FRESH_MS } from "@/lib/pull-refresh/policy"
 import type { SessionRecord } from "@/lib/tenant/types"
 
 const home = vi.hoisted(
@@ -656,6 +657,7 @@ describe("a pull (PULL3)", () => {
     const lanes = (["practice", "jobs", "rust-rounds"] as const).map(
       (id): Lane => ({
         id,
+        urgency: () => "awaited",
         exchange: (send) => send("PUT", `/${id}/1`).then(() => SYNCED),
         revision: () => 0,
         subscribe: () => () => undefined,
@@ -685,7 +687,13 @@ describe("a pull (PULL3)", () => {
     await waitFor(() => expect(new Set(sentSince(0)).size).toBe(3))
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     const before = home.sent.length
+    // The lanes have just run, so those runs answer the first pull (HERD5).
     expect(await pull()).toEqual([])
+    expect(sentSince(before)).toEqual([])
+    const later = Date.now() + FRESH_MS
+    const now = vi.spyOn(Date, "now").mockImplementation(() => later)
+    expect(await pull()).toEqual([])
+    now.mockRestore()
     expect(sentSince(before).sort()).toEqual(
       ["/api/v1/jobs", "/api/v1/practice", "/api/v1/rust-rounds"].sort()
     )
@@ -704,8 +712,8 @@ describe("a pull (PULL3)", () => {
     expect(await pull()).toEqual([PULL_HOME.what])
     // One run each, and each step of it asked once, however the one before it
     // failed (STEP1): Quickfire's cards (CBU1); Practice's sessions, then home's paces and
-    // tally of read aloud (KPT1); the Jobs record, its runs and its
-    // briefs, then the interview weeks; Rust Rounds' rounds, then its weeks.
+    // tally of read aloud (KPT1); the Jobs record (what
+    // its screens bring is read beside it, HERD9); Rust Rounds' rounds, then its weeks.
     const asked = home.sent
       .slice(before)
       .map(({ url }) => new URL(url).pathname.replace("/api/v1", ""))
@@ -716,9 +724,6 @@ describe("a pull (PULL3)", () => {
       "/korean/pace",
       "/korean/tally",
       "/jobs",
-      "/jobs/runs",
-      "/jobs/briefs",
-      "/interview-weeks",
       "/rust-rounds",
       "/rust-weeks",
     ])

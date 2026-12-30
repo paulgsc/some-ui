@@ -73,5 +73,6 @@ export function previewRefresher(template: TemplateId): Refresher {
       // what this read came to is the answer, not the page.
       if (!(await preview.open())) throw new Error("home didn't answer")
     },
+    stands: () => preview.getSnapshot().home.kind === "read",
   }
 }

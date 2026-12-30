@@ -370,7 +370,7 @@ const OpenAsk = ({
  * taken back), what can still be recorded, and every ask of it that waits
  * on me (`OpenAsk`).
  */
-export const ApplicationCard = ({
+const ApplicationCard = ({
   row: { application: a, course },
   outlook,
 }: {

@@ -837,8 +837,9 @@ was silent, so the run ended as if all had gone.
 
 Everything the page keeps for home goes through one wiring
 (`lib/home-link/lanes.ts`). Clock's sensed records alone have a second way:
-Java sends each as the phone senses it, the app open or closed (`ClockOutbox`,
-C2254), and this invariant doesn't reach it. A lane declares its exchange, how its record moves
+with no page in front, Java sends each it still holds (`ClockOutbox`, C2254),
+one at a time at the pace's rate with no burst (`NativeSends`, HERD7), and
+this invariant doesn't reach it. A lane declares its exchange, how its record moves
 and its sheet's counts; every lane shares the runtime (`kept-runtime.ts`), the
 watch (`kept-watch.ts`) and the app shell's mounting of it
 (`components/device-home-glyph.tsx`'s `HomeLanes`, on every screen of the
@@ -865,7 +866,8 @@ it with its own ask, not a lane's run.
   freeing up after another run turned the lane's away, another lane starting
   while this one still waits on such a moment
   (`lane-order.ts`: a lane with recordings home doesn't hold goes first, RGF1;
-  one that carries more pressing things starts in the other's place, CBU1; and
+  one that carries more pressing things starts in the other's place, CBU1; one as
+  pressing that went longer ago does too, HERD8; and
   one waiting starts in place of one home was silent or busy at),
   home's busy ending
   after home turned it away (AD3), or the link's hold away from home ending
@@ -878,7 +880,9 @@ it with its own ask, not a lane's run.
   from home and home's busy as they are; or, for a pull (a drag down from the top
   of a page, PULL3), from `pullKept`, which only `homeRefresher`
   (`lib/home-link/pull.ts`) calls, for each lane `useLaneHome` watches, one at a
-  time, and once more for a lane whose run the link turned away. A pull lets
+  time, and once more for a lane whose run the link turned away, but not for
+  a lane that got in step within `FRESH_MS` of it, which that run answers
+  (HERD5; a change on this phone runs its lane by itself). A pull lets
   the hold away from home go but keeps the stretch's tries, so pulls one after
   another do not start its backoff over; and a moment that changed nothing on
   this phone joins the run under way (`nudge`) rather than asking another after
@@ -889,13 +893,16 @@ it with its own ask, not a lane's run.
   turn on the pace every request to home takes (`lib/home-link/pace.ts`). The
   link refuses a request once the phone stops or goes to the background; a run
   is over only once every request it started has settled; and one that ends
-  part way keeps what home took and never sends it again. A failed request is
+  part way keeps what home took and never sends it again (KAA1,
+  `lib/home-link/__tests__/cut-lanes.test.ts`). A failed request is
   not retried by the link: the next moment is the next try (`native-http` asks
   another network once when a request never reached home, NA2; and the link
   sends a write of Ideas home called late, having written nothing, again under
-  a new number, twice at most, WRO1). A Jobs screen's pull reads the
-  morning's picks as the person's own read, never waiting on a lane's run
-  (`askJobsPicks`, JP1). Korean's looks at home's lists are read by topik's own
+  a new number, twice at most, WRO1). What the Jobs screens show
+  of home's is read beside the lanes, never by a lane's run
+  (`lib/home-link/jobs-reads`, JP1, HERD9): as the app or the network comes
+  back, a Jobs screen opens, the phone is paired or home can be asked again,
+  unless read moments ago, and by a pull on a Jobs screen. Korean's looks at home's lists are read by topik's own
   query, on the lesson mounting and the app coming back to the front, never on
   an interval, a reconnect or a retry.
 - _Falsified by:_ a hunk to `lib/home-link/kept-watch.ts` that reaches
@@ -939,7 +946,9 @@ it with its own ask, not a lane's run.
   retries a request; one that makes a lane's `revision` stand still when what
   it would send changes on this phone; one to `leetype-log.ts`'s `sendLogs`
   that sends an event `taken` says home took; one that has the Jobs refresher
-  (`lib/jobs/pull.ts`) wait on a lane's run; one that has topik's
+  (`lib/jobs/pull.ts`) wait on a lane's run, or has `beside.ts` or
+  `jobs-reads.ts` read home at a moment this claim doesn't name, a timer's
+  among them; one that has topik's
   `routine-files-queries` or `home-sets-queries` ask on an interval, a
   reconnect or a retry, or `routine.ts` start a look while one under the same
   pairing is on its way or keep an answer whose pairing is not the phone's when
@@ -947,7 +956,7 @@ it with its own ask, not a lane's run.
   without carrying the claim to its new place.
 - _Scope:_ `apps/www/src/lib/home-link/kept-watch.ts`, `lanes.ts`, `lane-order.ts`,
   `kept-runtime.ts`, `kept-model.ts`, `pull.ts`, `runtime.ts`, `model.ts`,
-  `routine.ts`, `leetype-log.ts`, `quickfire.ts` and each lane's `revision` beside them;
+  `routine.ts`, `leetype-log.ts`, `quickfire.ts`, `beside.ts`, `jobs-reads.ts` and each lane's `revision` beside them;
   `apps/www/src/components/device-home-glyph.tsx`,
   `apps/www/src/components/settings/device-kept-on-home.tsx`,
   `apps/www/src/components/aph/device-aph-lane.tsx`,

@@ -48,6 +48,7 @@ function countsKey(): string {
 
 export const rustRoundsLane: LaneOf<"rust-rounds"> = {
   id: "rust-rounds",
+  urgency: () => "awaited",
   exchange: (send, { pairing }) =>
     // What home lacks first, so the backlog that may leave waits for it.
     inSteps([

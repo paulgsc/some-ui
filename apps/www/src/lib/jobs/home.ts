@@ -1,7 +1,7 @@
 /**
  * One exchange with home for the Jobs record on a paired phone: every event home
  * does not hold yet sent, then what home holds that the phone lacks read
- * back, then the digests home holds that the phone does not. Over a `send`
+ * back. Over a `send`
  * port the app's home link hands in (`lib/home-link/jobs`), so this module
  * makes no request of its own. The routes are paulgsc/server's
  * `routes/jobs.rs`.
@@ -16,18 +16,25 @@
  *   share the record made before the read no longer covers by place what it
  *   carried: it vouches for nothing (`home.unvouched`), and the next file
  *   restates what came back and what the record holds since home's own last
- *   share. Restating is never loss: a decisions file may repeat what an
+ *   share, or since the start where that read left something out, since
+ *   that share's places are then off. Restating is never loss: a decisions file may repeat what an
  *   earlier one said, and the same event id is the same answer. Every
  *   later exchange reads the whole copy too, and lays what the log lacks
  *   after it (TP1, #4048): another phone on the same home records there as
  *   well. A share a later read brings is that phone's, counted by place in
  *   its own log, so it vouches for nothing here, and none of what any
  *   read brings counts as sent by this record (`home.received`).
+ *   A read that leaves out an event the record doesn't have, one home
+ *   couldn't read (`unread`, beside the events) or this build can't, is not
+ *   home's whole copy: until the first that is, the record files nothing
+ *   and says it is incomplete (`home.recordLacks`).
  * - Family: the log at that exchange (empty; events recorded since the
  *   record began; a record set aside as unreadable and begun again; a
  *   record kept before JR1) × whether home's copy holds anything it lacks
  *   × who made what it lacks (this record before it began again; another
- *   phone, its shares and their arrivals included).
+ *   phone, its shares and their arrivals included) × what the read left out
+ *   (nothing; an event home couldn't read; one this build can't) × whether
+ *   the record has that one itself.
  * - Tolerance: an exchange whose step 2 fails files nothing either, and
  *   reads the whole copy next time. A share made before the read
  *   carried nothing the journey can place (JB2's "a restored log"): until
@@ -38,17 +45,24 @@
  *   more or less than it carried. What this record holds itself comes
  *   after home's copy, so it is always owed; only events already on home
  *   can be passed over or restated, and one passed over reaches the
- *   mailbox once a phone whose shares don't vouch for it files again. A whole read passes over an
- *   event this build can't read (a kind it doesn't know, or a value a newer
- *   phone recorded), and every later read is whole too (TP1), so a build
- *   that reads it takes it in at its next exchange; a field of a known
- *   kind this build doesn't know is not kept in this log (home keeps it).
+ *   mailbox once a phone whose shares don't vouch for it files again. Every
+ *   read is of the whole record (TP1), so an event passed over is taken in
+ *   at the first exchange that can read it. A record that had read the whole
+ *   copy once files on while a later read leaves one out: it has all it
+ *   recorded itself, and another phone's are that phone's to file. So does
+ *   one an earlier build noted as read whole though it had passed an event
+ *   over: which it was isn't known now, and its files went before too. A
+ *   field of a known kind this build doesn't know is not kept in this log
+ *   (home keeps it).
  * - Proof: `__tests__/home.test.ts`: an empty phone, a reset phone with an
  *   event of its own (home's copy first), a reset phone with a share filed
  *   (the next file owes home's events and its own), the note kept and read
  *   once on a record kept before; and "TP1: two phones on one home", in
  *   every order of the other phone's record and exchange, its share
- *   crossing over, and a reset phone.
+ *   crossing over, and a reset phone; and
+ *   "JR1: a read that leaves something out", over what was left out, by home
+ *   or by this build, whether the record has it, and one partial read after
+ *   another.
  *
  * In order:
  *
@@ -85,18 +99,22 @@
  *    again next time, and to a `DELETE` that names one, the `DELETE` sent
  *    again as every kind; to one that names none, a token home won't take,
  *    dropped so it is not sent again; a home from before the notice (a
- *    `404`) is asked again next time;
- * 3. home's records of the morning runs (`GET /jobs/runs`), its newest
+ *    `404`) is asked again next time.
+ *
+ * What the screens bring is read beside that (`JOBS_BRINGS`, HERD9), none of
+ * it sent:
+ *
+ * a. home's records of the morning runs (`GET /jobs/runs`), its newest
  *    few: what each run did, and what it couldn't, a stopped run included.
  *    A record the phone can't read is skipped, and a home that doesn't keep
  *    them (a `404`) tells none;
- * 4. home's digests (`GET /jobs/digests`), the days after the newest one the
+ * b. home's digests (`GET /jobs/digests`), the days after the newest one the
  *    phone holds (the newest few, on a phone holding none): the morning
  *    run's picks, which home takes from the mailbox. At most
  *    `DIGESTS_PER_RUN` are taken in (`fetched` decides which are kept), with
- *    step 3's records, so a look at home says both or neither. A digest the
+ *    the runs' records, so a look at home says both or neither. A digest the
  *    phone can't read is skipped and the rest are taken;
- * 5. the next-step briefs home keeps for replies that wait on me
+ * c. the next-step briefs home keeps for replies that wait on me
  *    (`GET /jobs/briefs?after=<name>`, JOBMAIL-STEP), in the order they
  *    arrived, a page of 20 at a time from the last name the phone holds,
  *    and from the first on a `422` (home holds no file by that name). A home
@@ -157,7 +175,11 @@ export type JobsRecordPort = {
    * Events home holds, each one the log lacks taken in and counted held;
    * false if the record couldn't keep them.
    */
-  merged: (events: ReadonlyArray<JobEvent>, whole: boolean) => boolean
+  merged: (
+    events: ReadonlyArray<JobEvent>,
+    whole: boolean,
+    lacks: number
+  ) => boolean
   /** The log has all home holds, as of this exchange's read. */
   recordWhole: () => void
   /**
@@ -201,7 +223,11 @@ const EventAnswer = z.object({ event: z.object({ id: z.string() }) })
  * and reported, never the whole record with it. Every read is of the whole
  * record (TP1), so a phone updated later takes them in.
  */
-const HeldSchema = z.object({ events: z.array(z.unknown()) })
+const HeldSchema = z.object({
+  events: z.array(z.unknown()),
+  /** The ids of those home holds and couldn't read; absent from a home that serves all or none. */
+  unread: z.array(z.string()).default([]),
+})
 /** An event's id as home holds it, or empty when it has none. */
 const idOf = (raw: unknown): string =>
   typeof raw === "object" &&
@@ -317,7 +343,8 @@ const sendEvents = (
  */
 async function readRecord(
   keeping: JobsRecordPort,
-  send: HomeCall
+  send: HomeCall,
+  learned: Learned
 ): Promise<HomeExchanged | null> {
   // Before the log until this record has read it once (#3830), not only
   // while the log is empty: a reset record may hold an event already.
@@ -328,6 +355,10 @@ async function readRecord(
   if (answer.status !== 200 || record === null) {
     return unexpectedAnswer("the record", answer.status)
   }
+  // Home holds these, though it can't read them now: one of this phone's is
+  // sent no more, and its refusal (a `409`, home unable to tell it is the
+  // same) was none.
+  learned.held.push(...record.unread)
   // The merge is by id, so an event the log gained while the read was out
   // is never taken twice, and home's whole copy goes before it.
   // Nothing the log lacks is a read that went well, not one that wasn't kept.
@@ -353,18 +384,23 @@ async function readRecord(
     })
   }
   lastUnread = unread
-  const inLog = new Set(keeping.state().log.map((e) => e.id))
+  const { log, home } = keeping.state()
+  const inLog = new Set(log.map((e) => e.id))
   const lacking = events.some((e) => !inLog.has(e.id))
+  const lacks = [...record.unread, ...passed].filter(
+    (id) => !inLog.has(id)
+  ).length
   // A whole read is merged even when nothing is lacking, so the record
   // notes it read home's copy (`recordRead`) and lays the next after the log.
-  if (lacking || whole) {
-    const kept = keeping.merged(events, whole)
+  if (lacking || whole || lacks !== home.recordLacks) {
+    const kept = keeping.merged(events, whole, lacks)
     if (lacking && !kept) {
       return { kind: "failed", why: "this phone couldn't keep home's record" }
     }
   }
-  // Not while home holds one this build can't read: it may say more.
-  if (passed.length === 0) keeping.recordWhole()
+  // Not while this build passed one over, even one the log has: home's copy
+  // of it may say more.
+  if (lacks === 0 && passed.length === 0) keeping.recordWhole()
   return null
 }
 
@@ -422,7 +458,7 @@ async function fileNotice(
   return null
 }
 
-/** Step 3: the records, or none from a home that doesn't keep them. */
+/** The runs' records, or none from a home that doesn't keep them. */
 async function readRuns(
   send: HomeCall
 ): Promise<{ runs: ReadonlyArray<JobsRun> | undefined } | HomeExchanged> {
@@ -452,8 +488,8 @@ async function readRuns(
   return { runs }
 }
 
-/** Steps 3 and 4. Null when the exchange goes on to its end. */
-export async function readDigests(
+/** The runs, then the digests. Null when the read goes on to its end. */
+async function readDigests(
   keeping: JobsRecordPort,
   send: HomeCall
 ): Promise<HomeExchanged | null> {
@@ -489,7 +525,7 @@ export async function readDigests(
 }
 
 /**
- * Step 5. Null when the exchange goes on to its end. What it read is kept
+ * The briefs. Null when the read goes on to its end. What it read is kept
  * however it ends, a throw included, so a later page that fails loses
  * nothing before it.
  *
@@ -621,16 +657,31 @@ async function exchange(
     (): Promise<HomeExchanged> => sendEvents(keeping, send, learned),
     // No file goes before home's whole copy is read (JR1).
     onceSynced(
-      step(() => readRecord(keeping, send)),
-      () => fileOutgoing(keeping, send)
+      step(() => readRecord(keeping, send, learned)),
+      // A record that lacks some of home's files none, since the mail pass
+      // would read it as all I said.
+      () =>
+        keeping.state().home.recordRead
+          ? fileOutgoing(keeping, send)
+          : Promise.resolve({ kind: "synced" })
     ),
     step(() => fileNotice(keeping, send)),
-    step(() => readDigests(keeping, send)),
-    step(() => readBriefs(keeping, send)),
   ])
 }
 
-/** Steps 1 to 5 through `send`. Throws what `send` throws. */
+/**
+ * What the Jobs screens show of home's, read beside the lane's run
+ * (`lib/home-link/jobs-reads`, HERD9): the runs and the digests, then the
+ * briefs. Sends nothing of the phone's.
+ */
+export const JOBS_BRINGS = [
+  (keeping: JobsRecordPort, send: HomeCall): Promise<HomeExchanged> =>
+    readDigests(keeping, send).then((ended) => ended ?? { kind: "synced" }),
+  (keeping: JobsRecordPort, send: HomeCall): Promise<HomeExchanged> =>
+    readBriefs(keeping, send).then((ended) => ended ?? { kind: "synced" }),
+] as const
+
+/** Steps 1 to 3 through `send`. Throws what `send` throws. */
 export async function exchangeJobs(
   keeping: JobsRecordPort,
   send: HomeCall
