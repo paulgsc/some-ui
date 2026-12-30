@@ -23,7 +23,8 @@
  *   a door answering for it).
  * - _Proof:_ this file, over the real link, `./lanes`' wiring, watches and
  *   pace, on a fake clock; `drain-paced.test.ts` for a real Practice drain
- *   going on where it was stopped. "In any order" mixes the
+ *   going on where it was stopped. `herd.test.ts`, "LF1", for a lane asked
+ *   just as the other's run has ended. "In any order" mixes the
  *   dimensions at random, by seed.
  * - _Tolerance:_ the voice lane's own ideas, marks and videos go in its run,
  *   after its recordings. A lane that reads home before it sends reads again
