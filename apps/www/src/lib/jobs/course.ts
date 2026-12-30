@@ -36,6 +36,11 @@ export type Application = {
     /** When it was recorded: for one home read from mail, when the reply was sent. */
     at: string
   }>
+  /**
+   * The day they last wrote that it goes on, asking nothing, or null (#4607).
+   * It stays whatever came since: taken away, it would say what did (C3099).
+   */
+  goingOn: string | null
 } & (
   | { via: "pick"; pick: Pick; progress: Progress }
   | { via: "mail"; board: Board; location: string }
@@ -134,6 +139,15 @@ function outcomesFor(
     )
 }
 
+/** The day of the newest news in `log` that each application goes on, by its fingerprint. */
+const goingOnIn = (log: ReadonlyArray<JobEvent>): ReadonlyMap<string, string> =>
+  new Map(
+    byRecorded(log.filter((e) => e.type === "going-on")).map((e) => [
+      e.fingerprint,
+      e.on,
+    ])
+  )
+
 type AnyAnswer = JobEvent & { type: "answered" }
 
 /** An answer I gave to what waited on me; one put aside is none (`savedForLater`). */
@@ -195,6 +209,7 @@ export function applicationsOf(state: JobsState): ReadonlyArray<Application> {
   const taken = new Set<string>()
   const found: Array<Application> = []
   const standing = standingOutcomes(state.log)
+  const goingOn = goingOnIn(state.log)
   // Newest first by when each was recorded, the same on every phone (TP1).
   for (const e of byRecorded(state.log).reverse()) {
     if (e.type !== "taken") continue
@@ -218,6 +233,7 @@ export function applicationsOf(state: JobsState): ReadonlyArray<Application> {
       pick,
       progress,
       outcomes: outcomesFor(standing, e.fingerprint),
+      goingOn: goingOn.get(e.fingerprint) ?? null,
     })
   }
   for (const e of byRecorded(state.log).reverse()) {
@@ -233,6 +249,7 @@ export function applicationsOf(state: JobsState): ReadonlyArray<Application> {
       board: e.board,
       location: e.location,
       outcomes: outcomesFor(standing, e.fingerprint),
+      goingOn: goingOn.get(e.fingerprint) ?? null,
     })
   }
   return found.sort((a, b) => b.day.localeCompare(a.day))

@@ -142,6 +142,7 @@ export function draftRecordedBy(event: Draft): string | null {
     case "applied":
     case "mail-waiting":
     case "step-settled":
+    case "going-on":
     case "step-booking":
     case "outcome-withdrawn":
     case "disagree":
