@@ -55,6 +55,10 @@ export const UNMEASURED: ReadonlyArray<Unmeasured> = [
     why: "Where the work in flight stands (LEDGER-WEB, #3425): a board read from GitHub, not an offer.",
   },
   {
+    route: "/dashboards",
+    why: "Links to the dashboards that watch home (DASH, #4562): administration, not an offer.",
+  },
+  {
     route: "/burn-ins",
     why: "A preview of what every video carries, on sample data, and the recorder's page.",
   },
