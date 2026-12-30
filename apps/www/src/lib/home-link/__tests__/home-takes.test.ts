@@ -148,3 +148,30 @@ describe("whether home keeps the days a jobs file said, with its share", () => {
     expect(await app.takes()).toBe(false)
   })
 })
+
+describe("whether to offer what is kept here until home takes it", () => {
+  it.each<[string, CompatAsked, boolean]>([
+    ["serves this build", FITS, true],
+    ["is older", OLDER, false],
+    ["says nothing of it", answer({}, 404), true],
+    ["gives no answer", { kind: "unreachable" }, true],
+  ])("is settled once home %s", async (_, said, offered) => {
+    const app = await started()
+    const { homeMayTake } = await import("@/lib/home-link/home-takes")
+    expect(homeMayTake(54)).toBe(true)
+    const asked = app.ask()
+    home.says(said)
+    await asked
+    expect(homeMayTake(54)).toBe(offered)
+  })
+
+  it("is no while this build's own copy of home is older, whatever home says", async () => {
+    const app = await started()
+    const { homeMayTake } = await import("@/lib/home-link/home-takes")
+    expect(homeMayTake(55)).toBe(false)
+    const asked = app.ask()
+    home.says(FITS)
+    await asked
+    expect(homeMayTake(55)).toBe(false)
+  })
+})
