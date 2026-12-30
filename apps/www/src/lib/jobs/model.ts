@@ -976,16 +976,16 @@ export function step(state: JobsState, action: JobsAction): JobsState {
     }
     case "home-answered": {
       const inLog = new Set(state.log.map((e) => e.id))
-      const known = new Set([
-        ...state.home.held,
-        ...state.home.refused.map((r) => r.id),
-      ])
+      const known = new Set(state.home.held)
       const fresh = (id: string): boolean => {
         if (!inLog.has(id) || known.has(id)) return false
         known.add(id)
         return true
       }
+      // What home holds, it refused in no way that counts, now or before.
       const held = action.held.filter(fresh)
+      const before = state.home.refused.filter((r) => !known.has(r.id))
+      for (const { id } of before) known.add(id)
       const refused = action.refused.filter((r) => fresh(r.id))
       if (held.length + refused.length === 0) return state
       return {
@@ -993,7 +993,7 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         home: {
           ...state.home,
           held: [...state.home.held, ...held],
-          refused: [...state.home.refused, ...refused],
+          refused: [...before, ...refused],
         },
       }
     }
