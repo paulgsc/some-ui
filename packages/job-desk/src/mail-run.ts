@@ -1,3 +1,4 @@
+import { pacificDay } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import { parseWith, SentSchema, type Parsed } from "./shared"
@@ -26,7 +27,7 @@ const MailStartSchema = z.strictObject({
   startedAt: RunInstantSchema,
 })
 
-/** Why a run stopped, or did part of its work. */
+/** Why a run stopped before it read anything; `out-of-time` is why one read a part. */
 const WHYS = [
   /** Its switch is off. */
   "off",
@@ -47,20 +48,20 @@ const MailRunSchema = z.strictObject({
   finishedAt: RunInstantSchema,
   outcome: z.enum(["done", "partly", "stopped"]),
   why: z.enum(WHYS).nullable(),
-  /** The messages that were unread as it began; null when it couldn't tell. */
+  /** The messages that were unread as it began; null when it never listed the inbox. */
   found: Count.nullable(),
   /** Those it came to a class for, or tried to. */
   reached: Count,
   classes: z.strictObject({ waits: Count, "nothing-to-do": Count }),
   /** Those it couldn't tell, read or keep. */
   unsettled: Count,
-  /** The day of the oldest message still unread; null with none. */
+  /** The day of the oldest message still unread; null with none, or not known with `found` null. */
   unreadSince: z.iso.date().nullable(),
-  /** The messages it meant to trash, and what became of each. */
+  /** The messages in the inbox it meant to trash, and what became of each. */
   trash: z.strictObject({
     /** All of them: those held and those tried. */
     planned: Count,
-    /** Left on purpose: starred, or out of the inbox already. */
+    /** Left on purpose: starred. */
     held: Count,
     tried: Count,
     /** Read back in Trash afterwards. An answer without an error is no proof. */
@@ -106,24 +107,48 @@ export function mailRunFindings(
   if (reached !== classes.waits + classes["nothing-to-do"] + unsettled) {
     findings.push("What it reached is each class and the unsettled, added up.")
   }
-  if (reached > (found ?? 0)) {
-    findings.push("It can't reach more than it found.")
-  }
   if (trash.planned !== trash.held + trash.tried) {
     findings.push("What was to be trashed is what was held and what was tried.")
   }
   if (trash.tried !== trash.seen + trash.refused + trash.unknown) {
     findings.push("Each one tried was seen in Trash, refused or is unknown.")
   }
+  if (outcome === "stopped") {
+    if (why === null || why === "out-of-time") {
+      findings.push("A run that stopped says what stopped it.")
+    }
+    if (
+      found !== null ||
+      reached > 0 ||
+      trash.planned > 0 ||
+      run.unreadSince !== null
+    ) {
+      findings.push(
+        "A run that stopped listed, read and trashed nothing: found and unreadSince are null."
+      )
+    }
+    return findings
+  }
+  if (found === null || reached > found) {
+    findings.push(
+      "It reached no more than it found, which a run that read says."
+    )
+  }
+  if (why !== null && why !== "out-of-time") {
+    findings.push("A run stopped for that read nothing.")
+  }
+  if (
+    run.unreadSince !== null &&
+    run.unreadSince > pacificDay(new Date(run.startedAt))
+  ) {
+    findings.push("What is unread came before the run began.")
+  }
   const isWhole = why === null && found === reached && run.unreadSince === null
   if (outcome === "done" && !isWhole) {
-    findings.push("A run that left anything unread is partly or stopped.")
+    findings.push("A run that left anything unread is partly.")
   }
-  if (outcome === "partly" && isWhole) {
-    findings.push("A run that read everything is done.")
-  }
-  if (outcome === "stopped" && why === null) {
-    findings.push("A run that stopped says why.")
+  if (outcome === "partly" && run.unreadSince === null) {
+    findings.push("A run that did a part says since when mail is unread.")
   }
   return findings
 }

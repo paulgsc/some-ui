@@ -16,7 +16,8 @@ import { parseWith, type Parsed } from "./shared"
  * and reads the messages it is given.
  *
  * What it can't know: the connector never returns Spam, nor says how many
- * messages it held back as suspicious, so it covers what it lists.
+ * messages it held back as suspicious, so it covers what it lists. A message
+ * I archive before it is read is passed over, though a check failed to read it.
  */
 
 const LIST_ROUTINE = "mailseen"
@@ -25,8 +26,9 @@ const MAX_ENTRIES = 200
 /** The most messages one check reads (C771); the oldest go first, the rest next time. */
 export const MAX_UNREAD_PER_RUN = 150
 /**
- * Policy (C771): how many days before today a check always lists again, so a
- * message that reached the inbox late (moved out of Spam, say) is met.
+ * Policy (C771): how many days before the last check the next lists again, so
+ * a message that reached the inbox late (moved out of Spam, say) is met. One
+ * later than that is not.
  */
 const OVERLAP_DAYS = 14
 
@@ -90,16 +92,9 @@ export function seenFindings(list: Seen, name: string): ReadonlyArray<string> {
   if (new Set(list.entries.map((e) => e.id)).size !== list.entries.length) {
     findings.push("Each message is in a list once.")
   }
-  // Its sender and subject never tell that a message asks something, and one
-  // that failed was not settled by them either.
-  if (
-    list.entries.some(
-      (e) =>
-        e.by === "listing" && e.is !== "unrelated" && e.is !== "nothing-to-do"
-    )
-  ) {
+  if (list.entries.some((e) => e.by === "listing" && e.is !== "unrelated")) {
     findings.push(
-      "A message its sender and subject settled is unrelated or nothing-to-do: open any other."
+      "Only an unrelated message is settled by its sender and subject: open any other."
     )
   }
   return findings
@@ -144,17 +139,12 @@ export function parseListing(raw: string): Parsed<Listing> {
 }
 
 /**
- * The day a check lists the inbox from: since something was still unread
- * after the last that listed it, else since that one began, and never less
- * than `OVERLAP_DAYS` back; never before `start`, the day the coverage began.
- * With none yet, `start`.
+ * The day a check lists the inbox from: `OVERLAP_DAYS` before the last that
+ * listed it began, or since something was still unread after it, whichever is
+ * earlier; never before `start`, the day the coverage began. With none yet,
+ * `start`. One that never listed the inbox (`found` null) says nothing of it.
  */
-export function listFrom(
-  start: string,
-  today: string,
-  runs: ReadonlyArray<MailRun>
-): string {
-  // One that never listed the inbox says nothing of what is unread.
+export function listFrom(start: string, runs: ReadonlyArray<MailRun>): string {
   const last = runs
     .filter((r) => r.found !== null)
     .reduce<MailRun | null>(
@@ -165,11 +155,12 @@ export function listFrom(
       null
     )
   if (last === null) return start
-  const [from] = [
-    last.unreadSince ?? pacificDay(new Date(last.startedAt)),
-    addDays(today, -OVERLAP_DAYS),
-  ].sort()
-  return from === undefined || from < start ? start : from
+  const back = addDays(pacificDay(new Date(last.startedAt)), -OVERLAP_DAYS)
+  const from =
+    last.unreadSince !== null && last.unreadSince < back
+      ? last.unreadSince
+      : back
+  return from < start ? start : from
 }
 
 export type Coverage = {
@@ -230,14 +221,15 @@ export function reachedBy(
 }
 
 /**
- * What is still unread, of the inbox as listed and the lists kept. A message
+ * What is still unread, of the inbox as listed and the lists kept, but for
+ * mail from before `start`, never reviewed. A message
  * whose newest entry says `failed` is unread again; a page or a message that
  * came twice counts once. Read again at the end of a check, with its own
  * lists, it says what the check left.
  */
 export function coverage(
   listing: Listing,
-  from: string,
+  { start, from }: { readonly start: string; readonly from: string },
   lists: ReadonlyArray<Seen>
 ): Coverage {
   const { pages } = listing
@@ -266,9 +258,8 @@ export function coverage(
     p.threads.flatMap((t) => t.messages)
   )) {
     const is = verdicts.get(id)
-    // An older message of a thread that got a new one was settled, or came
-    // before this began.
-    if (inbox && on >= from && (is === undefined || is === "failed"))
+    // One older than `from` shows with a newer one of its thread.
+    if (inbox && on >= start && (is === undefined || is === "failed"))
       days.set(id, on)
   }
   const unread = [...days].sort(

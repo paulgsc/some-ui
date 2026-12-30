@@ -69,7 +69,7 @@ const MAIL = [
   ["a1", "2027-01-04"],
 ] as const
 const left = (listing: Listing, ...lists: ReadonlyArray<Seen>): Coverage =>
-  coverage(listing, START, lists)
+  coverage(listing, { start: START, from: listing.from }, lists)
 
 describe("what of the inbox is still unread (#4553)", () => {
   it("is every message no list has settled, oldest first", () => {
@@ -189,9 +189,45 @@ describe("what of the inbox is still unread (#4553)", () => {
         START,
       ])
     }
+    const late = { ...listing, from: "2027-01-05" }
     expect(
-      left({ ...listing, from: "2027-01-05" }, settled).problems
+      coverage(late, { start: START, from: START }, [settled]).problems
     ).toHaveLength(1)
+    // A message told twice is not two of its thread.
+    const [message] = thread.messages
+    if (message === undefined) throw new Error("no message")
+    const same = {
+      ...one,
+      threads: [{ ...thread, count: 2, messages: [message, message] }],
+    }
+    expect(
+      left({ ...listing, pages: [same, two, three] }).problems
+    ).toHaveLength(1)
+    // Nor is the first page of another search the one after the last.
+    const other = { ...one, asked: "t9", next: null }
+    expect(
+      left({ ...listing, pages: [{ ...one, next: null }, other] }).problems
+    ).toHaveLength(1)
+  })
+
+  it("meets one that reached the inbox late, though its day is before the listing's", () => {
+    const from = "2027-01-06"
+    const thread = {
+      id: "t",
+      count: 2,
+      messages: [
+        { id: "c1", on: "2027-01-05", inbox: true },
+        { id: "c2", on: "2027-01-19", inbox: true },
+      ],
+    }
+    const listing = {
+      from,
+      pages: [{ asked: null, next: null, threads: [thread] }],
+    }
+    expect(coverage(listing, { start: START, from }, []).unread).toEqual([
+      "c1",
+      "c2",
+    ])
   })
 
   it("reads the oldest first when there are too many for one check", () => {
@@ -229,25 +265,27 @@ describe("the day a check lists from", () => {
   const from = (...runs: ReadonlyArray<Partial<MailRun>>): string =>
     listFrom(
       START,
-      "2027-01-25",
       runs.map((r) => ({ ...RUN, ...r }))
     )
-  it("is where the last one left something unread, two weeks back at least, and never before the start", () => {
+  it("is two weeks before the last that listed, or where it left something unread, never before the start", () => {
+    // The last began on Jan 20.
     expect(from()).toBe(START)
-    expect(from({ unreadSince: null })).toBe("2027-01-11")
-    expect(from({ unreadSince: "2027-01-07" })).toBe("2027-01-07")
+    expect(from({ unreadSince: null })).toBe("2027-01-06")
+    expect(from({ unreadSince: "2027-01-19" })).toBe("2027-01-06")
+    expect(from({ unreadSince: "2027-01-05" })).toBe("2027-01-05")
     expect(from({ unreadSince: "2026-12-30" })).toBe(START)
-    // The last by when it began; one that never listed says nothing.
-    const last = { startedAt: "2027-01-24T15:00:00Z", unreadSince: null }
-    const old = { unreadSince: "2027-01-07" }
-    expect([from(old, last), from(last, old)]).toEqual([
-      "2027-01-11",
-      "2027-01-11",
+    // By my own day, not UTC's.
+    const evening = { startedAt: "2027-01-24T03:00:00Z", unreadSince: null }
+    expect(from(evening)).toBe("2027-01-09")
+    // The last by when it began, whichever is read first; one that never
+    // listed the inbox says nothing, one that found none does.
+    const old = { unreadSince: "2027-01-05" }
+    expect([from(old, evening), from(evening, old)]).toEqual([
+      "2027-01-09",
+      "2027-01-09",
     ])
-    expect(from(old, { ...last, found: null })).toBe("2027-01-07")
-    // After a long outage it goes back to when the last began, by my own day.
-    const outage = { startedAt: "2027-01-08T03:00:00Z", unreadSince: null }
-    expect(from(outage)).toBe("2027-01-07")
+    expect(from(old, { ...evening, found: null })).toBe("2027-01-05")
+    expect(from(old, { ...evening, found: 0 })).toBe("2027-01-09")
   })
 })
 
@@ -293,7 +331,10 @@ describe("a list of settled messages (C3093)", () => {
     for (const bad of [
       { ...good, entries: [first, first] },
       { ...good, startedAt: "2027-01-06T15:10:01Z" },
-      { ...good, entries: [{ ...first, by: "listing" as const }] },
+      ...(["asks", "nothing-to-do", "unsure", "failed"] as const).map((is) => ({
+        ...good,
+        entries: [{ ...first, is, by: "listing" as const }],
+      })),
     ]) {
       expect(seenFindings(bad, name)).toHaveLength(1)
     }
@@ -301,7 +342,8 @@ describe("a list of settled messages (C3093)", () => {
       seenFindings(
         {
           ...good,
-          entries: [{ id: "a1", is: "nothing-to-do", by: "listing" }],
+          startedAt: good.at,
+          entries: [{ id: "a1", is: "unrelated", by: "listing" }],
         },
         name
       )
@@ -336,26 +378,33 @@ describe("a mail check's run record (#4554)", () => {
     unreadSince: null,
   } as const
 
+  const NONE = {
+    outcome: "stopped",
+    why: "off",
+    found: null,
+    reached: 0,
+    classes: { waits: 0, "nothing-to-do": 0 },
+    unsettled: 0,
+    unreadSince: null,
+    trash: { planned: 0, held: 0, tried: 0, seen: 0, refused: 0, unknown: 0 },
+  } as const
+
   it("says a whole run, a part of one, one that stopped and one that is off", () => {
     expect(found({})).toEqual([])
     expect(found(DONE)).toEqual([])
-    const none = {
-      reached: 0,
-      classes: { waits: 0, "nothing-to-do": 0 },
-      unsettled: 0,
-      found: null,
-      unreadSince: null,
-      trash: {
-        planned: 0,
-        held: 0,
-        tried: 0,
-        seen: 0,
-        refused: 0,
-        unknown: 0,
-      },
-    }
     for (const why of ["off", "no-mail", "no-index", "waiting-files"] as const)
-      expect(found({ ...none, outcome: "stopped", why })).toEqual([])
+      expect(found({ ...NONE, why })).toEqual([])
+    // One that found nothing to read, in no time, and one that read all but failed at some.
+    expect(
+      found({
+        ...NONE,
+        outcome: "done",
+        why: null,
+        found: 0,
+        finishedAt: RUN.startedAt,
+      })
+    ).toEqual([])
+    expect(found({ found: 4, why: null })).toEqual([])
     const start = {
       schema: RUN.schema,
       routine: "mailstart",
@@ -378,13 +427,21 @@ describe("a mail check's run record (#4554)", () => {
       { finishedAt: "2027-01-20T14:59:59Z" },
       { reached: 5 },
       { found: 3 },
+      { found: null },
       { trash: { ...trash, held: 0 } },
       { trash: { ...trash, seen: 2 } },
+      { unreadSince: null },
+      { unreadSince: "2027-01-21" },
+      { why: "off" as const },
       { ...DONE, unreadSince: "2027-01-19" },
       { ...DONE, found: 5 },
       { ...DONE, why: "out-of-time" as const },
       { ...DONE, outcome: "partly" as const },
-      { outcome: "stopped" as const, why: null },
+      { ...NONE, why: null },
+      { ...NONE, why: "out-of-time" as const },
+      { ...NONE, found: 0 },
+      { ...NONE, unreadSince: "2027-01-19" },
+      { ...NONE, trash: { ...NONE.trash, planned: 1, held: 1 } },
     ]) {
       expect([part, found(part)]).toEqual([part, [expect.any(String)]])
     }
@@ -398,6 +455,7 @@ describe("a mail check's run record (#4554)", () => {
       { note: "all fine" },
       { classes: { ...RUN.classes, rejected: 1 } },
       { why: "Acme never answered" },
+      { why: "tired" },
       { found: -1 },
       { startedAt: "2027-01-20T15:00:00.500Z" },
     ]) {
