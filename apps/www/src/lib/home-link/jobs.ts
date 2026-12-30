@@ -35,6 +35,7 @@ import { exchangeJobsLane, interviewCounts } from "./interview"
 import type { LaneKindCounts, LaneOf } from "./lanes"
 import { heldUnder } from "./sent"
 import { onHomeVersion } from "./serves-now"
+import { toldMoves, weeksLate } from "./week-late"
 
 /** How often what home refused has gone again, this page load (RFA1). */
 let offeredAgain = 0
@@ -127,6 +128,9 @@ export const jobsLane: LaneOf<"jobs"> = {
       interviewsToGo()
     )
     const files = filesCounts(state, jobsFiles())
+    // Read again once the person is told of one.
+    useSyncExternalStore(toldMoves.subscribe, toldMoves.getSnapshot)
+    const late = weeksLate("interviewWeeks", browserLocalStorage, pairing)
     return {
       held: {
         // What this phone sent and home holds: an outcome home read from mail
@@ -135,7 +139,11 @@ export const jobsLane: LaneOf<"jobs"> = {
         interviewWeeks: interview.held,
         jobFiles: files.held,
       },
-      refused: { jobs: state.home.refused.length, jobFiles: files.refused },
+      refused: {
+        jobs: state.home.refused.length,
+        interviewWeeks: late.length,
+        jobFiles: files.refused,
+      },
       waiting: {
         jobs: homeOutbox(state).length + files.waiting,
         interviewWeekSends: interview.waiting,

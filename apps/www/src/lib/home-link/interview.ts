@@ -31,7 +31,9 @@ import { emptyLogReport, sentOutcome } from "./leetype-log"
 import type { Sent } from "./sent"
 import { homeHolds, readSent, rememberSent, sentUnder } from "./sent"
 import { servesNow } from "./serves-now"
-import { sendWeeks } from "./week-sends"
+import { isLate, lateWord, notRead, toSettle } from "./week-late"
+import type { WeekSends } from "./week-sends"
+import { sendWeeks, settleWeeks } from "./week-sends"
 
 /** Whether `memory` says home holds `sent`, one send of a week, as it is. */
 const holdsInterviewSend = (memory: Sent, sent: InterviewSent): boolean =>
@@ -54,13 +56,17 @@ export function interviewCounts(
   toGo: ReadonlyArray<string>
 ): { readonly held: number; readonly waiting: number } {
   const waiting = new Set(toGo)
-  for (const { wire } of going) {
+  const open = going.filter(
+    // Its week has closed: it is counted with what home didn't take.
+    ({ wire }) => !isLate(memory, "interviewWeeks", wire)
+  )
+  for (const { wire } of open) {
     if (memory === null || !holdsInterviewSend(memory, wire)) {
       waiting.add(wire.week)
     }
   }
   return {
-    held: going.filter(({ wire }) => !waiting.has(wire.week)).length,
+    held: open.filter(({ wire }) => !waiting.has(wire.week)).length,
     waiting: waiting.size,
   }
 }
@@ -76,26 +82,45 @@ export async function sendInterviews(
   const memory = readSent(storage, pairing)
   const report = emptyLogReport()
   const heard: Record<string, string> = {}
+  const as: WeekSends<InterviewSent, InterviewDraft> = {
+    path: weekPath,
+    draft: interviewDraft,
+    join: ({ asks }, theirs, mine) => joinInterviews(theirs, mine, asks),
+    read: readInterviewSent,
+    moments: ({ answers, reads }) =>
+      [...answers, ...reads].map((take) => take.recordedAt),
+    held: (sent) =>
+      heard[weekSendKey(sent)] === fingerprintOf(sent) ||
+      holdsInterviewSend(memory, sent),
+    hear: (sent) => {
+      heard[weekSendKey(sent)] = fingerprintOf(sent)
+    },
+    add: (stands, mine) => addStanding(interviewSent(storage), stands, mine),
+    told: (sent) => sent,
+    late: (sent) => {
+      heard[weekSendKey(sent)] = lateWord(sent)
+    },
+    unread: (sent) => notRead(pairing, "interviewWeeks", sent),
+    takesOver: serves,
+  }
   try {
-    await sendWeeks<InterviewSent, InterviewDraft>(
-      going.map(({ wire }) => wire),
-      {
-        path: weekPath,
-        draft: interviewDraft,
-        join: ({ asks }, theirs, mine) => joinInterviews(theirs, mine, asks),
-        read: readInterviewSent,
-        moments: ({ answers, reads }) =>
-          [...answers, ...reads].map((take) => take.recordedAt),
-        held: (sent) =>
-          heard[weekSendKey(sent)] === fingerprintOf(sent) ||
-          holdsInterviewSend(memory, sent),
-        hear: (sent) => {
-          heard[weekSendKey(sent)] = fingerprintOf(sent)
-        },
-        add: (stands, mine) =>
-          addStanding(interviewSent(storage), stands, mine),
-        takesOver: serves,
-      },
+    await sendWeeks(
+      going
+        .map(({ wire }) => wire)
+        .filter((sent) => !isLate(memory, "interviewWeeks", sent)),
+      as,
+      send,
+      report
+    )
+    await settleWeeks(
+      toSettle(
+        "interviewWeeks",
+        interviewSent(storage).list() ?? [],
+        going.map(({ wire }) => wire),
+        memory,
+        (sent) => holdsInterviewSend(memory, sent)
+      ),
+      as,
       send,
       report
     )

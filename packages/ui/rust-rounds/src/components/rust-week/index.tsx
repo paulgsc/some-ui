@@ -66,7 +66,6 @@ import { runOf } from "@rust-rounds/lib/weeks"
 import { assertNever } from "@some-ui/core-utils"
 import {
   BundleCards,
-  bundleConfirm,
   BundleReview,
   Button,
   CardLink,
@@ -74,9 +73,11 @@ import {
   ConfirmSheet,
   Notice,
   Reading,
+  SaidLine,
   TakeItem,
   TakeRow,
   Textarea,
+  bundleConfirm,
   useConfirmSheet,
   useTakePattern,
 } from "@some-ui/shared"
@@ -582,6 +583,7 @@ const ReadBack = (
     heard: WeekHeard
     back: ReactNode
     atHome: WeekAtHome
+    onLate: RustWeekPorts["onLate"]
     replies: RepliesRuntime | null
   }
 ): JSX.Element => {
@@ -614,7 +616,9 @@ const ReadBack = (
           <p>{WORDS.closed.unheard(last.at)}</p>
         ) : null}
         {homeSaid && last !== null && last.at !== holds?.at && (
-          <p className="text-muted-foreground">{WORDS.closed.late(last.at)}</p>
+          <SaidLine of={last} onSaid={props.onLate}>
+            {WORDS.closed.late(last.at)}
+          </SaidLine>
         )}
       </section>
       <WeekThoughts
@@ -834,6 +838,7 @@ const Screen = (
     onRounds?: () => void
     paste: PasteRuntime
     atHome: WeekAtHome
+    onLate: RustWeekPorts["onLate"]
     flow: FlowRuntime | null
     opening: OpeningRuntime | null
     friction: SaidTakesRuntime | null
@@ -930,11 +935,12 @@ const noFlow = (): (() => void) => () => undefined
 
 const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
   /* oxlint-disable owner-guard/no-mount-snapshot -- the runtime, and the week and takes it runs on, are made once per mount, as the idea bundle's are */
-  const [{ week, desk, held, lastWeek }] = useState(() => ({
+  const [{ week, desk, held, lastWeek, onLate }] = useState(() => ({
     week: createRustWeek(ports),
     desk: ports.takes,
     held: ports.week,
     lastWeek: ports.lastWeek ?? null,
+    onLate: ports.onLate,
   }))
   /* oxlint-enable owner-guard/no-mount-snapshot */
   useEffect(() => week.attach(), [week])
@@ -1024,6 +1030,7 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
           held={held}
           heard={heard}
           atHome={atHome}
+          onLate={onLate}
           back={back}
           paste={week.paste}
           flow={week.flow}
