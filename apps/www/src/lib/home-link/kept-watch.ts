@@ -7,15 +7,18 @@
  * The one wiring (`./lanes`) hands in each lane's record and its runtime
  * (`./kept-runtime`); this module names no record.
  *
- * **LF1 (promise): a lane the link turned away is asked again once it is free.**
- * - _Claim:_ a lane `watchKept` watches whose run was turned away for
- *   another's is asked for one again once no run goes over the link, while the
- *   phone is paired and the app in front.
- * - _Family:_ how soon after it was turned away the other's run ends, before
- *   its own end reached this watch or after × which was watched first × how
- *   many were turned away at once.
- * - _Proof:_ `__tests__/herd.test.ts`, "LF1", over the real link: a change on
- *   this phone at each step in which a run's end reaches the link and lanes.
+ * **LF1 (promise): a lane turned away is asked again once it could go.**
+ * - _Claim:_ a lane `watchKept` watches whose run was turned away is asked for
+ *   one again, while the phone is paired and the app in front: turned away for
+ *   another's, once no run goes over the link; turned away by home being busy,
+ *   once its busy and any hold away from home are over too.
+ * - _Family:_ what turned it away, another's run or home being busy × whether
+ *   that was over before the lane's own run ended or after, at each step
+ *   between × which lane was watched first × how many were turned away at once.
+ * - _Proof:_ `__tests__/herd.test.ts`, "LF1", a change on this phone at each
+ *   step in which another's run ends; `__tests__/home-busy.test.ts`, "LF1", a
+ *   run that takes from no time to longer than home's busy to end; both over
+ *   the real link.
  * - _Tolerance:_ behind another app nothing is asked: coming back asks.
  */
 import { homeLink, LINK_CLOCK, pairing } from "./index"
@@ -97,6 +100,13 @@ export function watchKept(
   let lastEnd = home.getSnapshot().last
   let stopped = false
 
+  /** Whether what turned the last run away is over, and no ask has followed. */
+  const mayGoAgain = (): boolean => {
+    const state = link.getSnapshot()
+    if (owed === "link") return drainFree(state)
+    return owed === "home" && linkOpen(state, LINK_CLOCK.now())
+  }
+
   const onRecord = (): void => {
     const now = record.revision()
     if (now === revision) return
@@ -113,12 +123,11 @@ export function watchKept(
     if (started) releasesAtStart = link.getSnapshot().awayReleases
     if (run.running) return
     owed = turnedAwayBy(run.last)
-    // Turned away for a run that has ended meanwhile: the link's notice of it
-    // came before this one, so `onLink` won't ask (LF1).
-    if (owed === "link" && drainFree(link.getSnapshot())) {
+    // What turned it away is over already: the link's notice of that came
+    // before this one, so `onLink` won't ask (LF1).
+    if (mayGoAgain()) {
       queueMicrotask(() => {
-        if (stopped || owed !== "link" || home.getSnapshot().running) return
-        if (!drainFree(link.getSnapshot())) return
+        if (stopped || home.getSnapshot().running || !mayGoAgain()) return
         owed = null
         askKept(home, doc)
       })

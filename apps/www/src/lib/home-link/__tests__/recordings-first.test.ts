@@ -14,7 +14,7 @@
  *   pairing still being read or made again, a tap, home busy, home not
  *   reached); where the
  *   other's run was (not started, waiting its turn on the pace, a request
- *   out, its last one); how many lanes wait beside it (one, three); how long
+ *   out, its last one, just ended: LF1, `../kept-watch`); how many lanes wait beside it (one, three); how long
  *   the other's backlog is; whether recordings come once or again while the
  *   others catch up; how the first lane's run ends (synced, refused by home,
  *   home silent or busy, once or each time);
