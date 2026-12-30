@@ -1,0 +1,479 @@
+{
+  "takes": [
+    {
+      "at": null,
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": "10:30",
+        "until": null,
+        "zone": "America/Los_Angeles"
+      },
+      "mode": "video",
+      "join": "https://meet.example/a?b=c#d",
+      "place": "12 Main St, Floor 3"
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": null,
+        "until": null,
+        "zone": null
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": "10:30",
+        "until": "24:00",
+        "zone": "America/Los_Angeles"
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": "10:30",
+        "until": "11:00",
+        "zone": null
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": "10:30",
+        "until": null,
+        "zone": "UTC"
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": "10:30",
+        "until": null,
+        "zone": "America/Argentina/Buenos_Aires"
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": "10:30",
+        "until": null,
+        "zone": "Etc/GMT+8"
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": "00:00",
+        "until": null,
+        "zone": "America/Los_Angeles"
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2028-02-29",
+        "time": "10:30",
+        "until": null,
+        "zone": "America/Los_Angeles"
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": null,
+      "mode": "phone",
+      "join": null,
+      "place": null
+    },
+    {
+      "at": null,
+      "mode": "in-person",
+      "join": null,
+      "place": null
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": null,
+      "place": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9"
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": "https://a.example/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "place": null
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": "https://user@a.example:8080/x",
+      "place": null
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": null,
+      "place": "a\u2028b"
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": null,
+      "place": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00"
+    }
+  ],
+  "refuses": [
+    {
+      "at": "2026-12-30",
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {},
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": [],
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-02-30",
+        "time": "10:30",
+        "until": null,
+        "zone": "America/Los_Angeles"
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2027-02-29",
+        "time": "10:30",
+        "until": null,
+        "zone": "America/Los_Angeles"
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "tomorrow",
+        "time": "10:30",
+        "until": null,
+        "zone": "America/Los_Angeles"
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": "noon",
+        "until": null,
+        "zone": "America/Los_Angeles"
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": "24:00",
+        "until": null,
+        "zone": "America/Los_Angeles"
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": "9:00",
+        "until": null,
+        "zone": "America/Los_Angeles"
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": null,
+        "until": null,
+        "zone": "America/Los_Angeles"
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": null,
+        "until": "11:00",
+        "zone": null
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": "10:30",
+        "until": "25:00",
+        "zone": "America/Los_Angeles"
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": "10:30",
+        "until": null,
+        "zone": "BST"
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": "10:30",
+        "until": null,
+        "zone": "europe/london"
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": "10:30",
+        "until": null,
+        "zone": "Pacific"
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": "10:30",
+        "until": null,
+        "zone": "A/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": "10:30",
+        "until": null,
+        "zone": "America/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": "10:30",
+        "until": null,
+        "zone": "America/Los_Angeles",
+        "note": "x"
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": {
+        "day": "2026-12-30",
+        "time": "10:30",
+        "until": null
+      },
+      "mode": null,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": null,
+      "mode": "hologram",
+      "join": null,
+      "place": null
+    },
+    {
+      "at": null,
+      "mode": 1,
+      "join": null,
+      "place": null
+    },
+    {
+      "at": null,
+      "mode": "",
+      "join": null,
+      "place": null
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": "http://a.example/x",
+      "place": null
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": "https:///a.example",
+      "place": null
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": "HTTPS://a.example",
+      "place": null
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": "https://a.example/x y",
+      "place": null
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": "https://a.example\\x",
+      "place": null
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": "https://\u00e9.example/x",
+      "place": null
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": "https://",
+      "place": null
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": "https://?x",
+      "place": null
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": "https://a.example:99999/",
+      "place": null
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": "tel:1",
+      "place": null
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": 1,
+      "place": null
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": null,
+      "place": ""
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": null,
+      "place": " a"
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": null,
+      "place": "a "
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": null,
+      "place": "a\nb"
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": null,
+      "place": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": null,
+      "place": 1
+    },
+    {
+      "at": null,
+      "mode": null,
+      "join": null,
+      "place": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00"
+    },
+    {
+      "at": null,
+      "mode": null,
+      "place": null,
+      "join": "https://a.example/a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a."
+    }
+  ]
+}

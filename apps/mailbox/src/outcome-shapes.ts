@@ -371,8 +371,58 @@ const BOOKING_KEYS: ReadonlySet<string> = new Set([
   "appointment",
 ])
 
-/** `AppointmentSchema`'s keys in job-desk's `booking.ts`, each there, null when not known. */
-const APPOINTMENT_KEYS = ["at", "mode", "join", "place"] as const
+/** `WhenSchema`'s times and zones in job-desk's `when.ts`; a window may end at `24:00`. */
+const CLOCK_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/
+const ZONE = /^(?:UTC|[A-Z][A-Za-z_]*(?:\/[A-Z][A-Za-z0-9_+-]*){1,2})$/
+const ZONE_MAX = 64
+/** `MailLinkSchema` in job-desk's `from-mail.ts`: visible ASCII, no backslash. */
+const MAIL_LINK = /^https:\/\/(?!\/)[!-[\]-~]+$/
+const MAIL_LINK_MAX = 2_048
+/** `PlaceSchema` in job-desk's `request.ts`. */
+const PLACE_MAX = 200
+const MEETING_MODES: ReadonlySet<unknown> = new Set([
+  "video",
+  "phone",
+  "in-person",
+])
+
+const isClockTime = (value: unknown): value is string =>
+  typeof value === "string" && CLOCK_TIME.test(value)
+
+/** A day as an email names it, with its time, a window's end and its zone beside a time alone. */
+function isWhen(value: unknown): boolean {
+  if (!isRecord(value) || Object.keys(value).length !== 4) return false
+  const { day, time, until, zone } = value
+  if (!isCalendarDay(day)) return false
+  if (time === null) return until === null && zone === null
+  return (
+    isClockTime(time) &&
+    (until === null || until === "24:00" || isClockTime(until)) &&
+    (zone === null ||
+      (typeof zone === "string" && zone.length <= ZONE_MAX && ZONE.test(zone)))
+  )
+}
+
+function isMailLink(value: unknown): boolean {
+  return (
+    typeof value === "string" &&
+    value.length <= MAIL_LINK_MAX &&
+    MAIL_LINK.test(value) &&
+    URL.canParse(value)
+  )
+}
+
+/**
+ * `AppointmentSchema`'s parts in job-desk's `booking.ts`, each there, and
+ * what each takes when it isn't null: one job-desk can't read would stop
+ * every later run that fetches it (#4555, gate 6).
+ */
+const APPOINTMENT: Readonly<Record<string, (value: unknown) => boolean>> = {
+  at: isWhen,
+  mode: (value) => MEETING_MODES.has(value),
+  join: isMailLink,
+  place: (value) => isLine(value, PLACE_MAX),
+}
 
 /**
  * README, "What a put must satisfy": a booking read from mail is its id
@@ -421,10 +471,15 @@ export function bookingRefusal(
   if (
     says !== "booked" ||
     !isRecord(appointment) ||
-    Object.keys(appointment).length !== APPOINTMENT_KEYS.length ||
-    !APPOINTMENT_KEYS.every((key) => Object.hasOwn(appointment, key))
+    Object.keys(appointment).length !== Object.keys(APPOINTMENT).length ||
+    !Object.keys(APPOINTMENT).every((key) => Object.hasOwn(appointment, key))
   ) {
     return "a booking says cancelled, or booked with its appointment's at, mode, join and place"
   }
-  return null
+  const wrong = Object.entries(APPOINTMENT).find(
+    ([key, takes]) => appointment[key] !== null && !takes(appointment[key])
+  )
+  return wrong === undefined
+    ? null
+    : `the appointment's ${wrong[0]} must be null or as job-desk's AppointmentSchema has it`
 }
