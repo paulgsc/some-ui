@@ -1,0 +1,20 @@
+{
+  "id": "C2719",
+  "made": "2026-12-30",
+  "by": "owner",
+  "paths": [
+    "packages/assurance/src/ledger.json",
+    "server:infra/database-copy/copy.sh",
+    "server:docs/database-copy.md"
+  ],
+  "chose": "Asked: \"Do you want me to mark the second copy of home's database as a promise kept, with those limits written beside it?\" The coordinator said it would say yes. The limits it told them: damage inside a file can go unnoticed for about a day, a few rare kinds of loss aren't caught, and theft or fire takes both disks. The owner, 2026-12-30: \"go with your reccs\". So BK3 holds, its limits kept in its words.",
+  "options": [
+    "Mark it kept, with its limits written beside it (chosen)",
+    "Leave it marked broken"
+  ],
+  "undo": "Move BK3 back to `broken` in the ledger, with an amendment that names the owner's decision and an open issue that says what is missing. The copy itself runs as before.",
+  "refs": [
+    "server#1664",
+    "#4657"
+  ]
+}
