@@ -58,6 +58,10 @@ describe("the read of the takes home keeps (ST32)", () => {
     expect(takesPath("brand intro")).toBe(
       "/voice-notes/takes?kind=all&q=brand%20intro"
     )
+    // A search cut mid-emoji by the box's length is still asked (ML1).
+    expect(takesPath("intro \uD83D")).toBe(
+      "/voice-notes/takes?kind=all&q=intro%20%EF%BF%BD"
+    )
     // `next` goes back as home gave it, an opaque cursor, URL-encoded.
     expect(
       takesPath(null, "2026-11-03T09:00:00.000Z|2026-11-03T09:01:00.000Z|t1")

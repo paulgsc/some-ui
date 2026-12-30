@@ -164,7 +164,7 @@ let weeks: WeeksStore | null = null
 
 /**
  * The weeks this phone holds (RR13), kept in this device's storage, which
- * the lane fills from home (`lib/home-link/rust-rounds`) and the week's
+ * the reads of home fill (`lib/home-link/rust-reads`) and the week's
  * screens read: one per page load.
  */
 export function phoneWeeks(): WeeksStore {

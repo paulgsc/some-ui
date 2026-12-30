@@ -1,5 +1,6 @@
 import {
   canonicalJson,
+  encodeText,
   fingerprintOf,
   listed,
   mentionsWord,
@@ -72,5 +73,21 @@ describe("fingerprintOf", () => {
     expect(fingerprintOf({ b: ["x"], a: 1 })).toBe(of)
     expect(fingerprintOf({ a: 1, b: ["y"] })).not.toBe(of)
     expect(of).toMatch(/^17:\d+$/)
+  })
+})
+
+describe("encodeText (ML1)", () => {
+  const [high, low] = ["\uD83D", "\uDE42"]
+  const HALF = "%EF%BF%BD"
+
+  it.each([
+    ["whole", `a ${high}${low}`, "a%20%F0%9F%99%82"],
+    ["cut at the end", `a${high}`, `a${HALF}`],
+    ["cut at the start", `${low}a`, `${HALF}a`],
+    ["cut in the middle", `a${high}b${low}c`, `a${HALF}b${HALF}c`],
+    ["the wrong way round", `${low}${high}`, `${HALF}${HALF}`],
+    ["half beside a whole one", `${high}${high}${low}`, `${HALF}%F0%9F%99%82`],
+  ])("makes a link of a character %s", (_, text, link) => {
+    expect(encodeText(text)).toBe(link)
   })
 })
