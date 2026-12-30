@@ -818,6 +818,102 @@ describe("an exact request's slides (JC4)", () => {
     ).toBeTruthy()
   })
 
+  it("says once where a request went when I open their page, and not of one in my work already (#4643)", async () => {
+    vi.useFakeTimers()
+    await showAsk("05", 3)
+    const says = "It’s under In progress on Today now, till you answer it."
+    const open = (): void => {
+      const way = screen.getByRole("link", { name: "Do it on their page" })
+      way.addEventListener("click", (e) => e.preventDefault(), { once: true })
+      fireEvent.click(way)
+    }
+    open()
+    expect(screen.getByText(says)).toBeTruthy()
+    act(() => {
+      vi.advanceTimersByTime(5_000)
+    })
+    expect(screen.queryByText(says)).toBeNull()
+    open()
+    expect(screen.queryByText(says)).toBeNull()
+    // It is where it said.
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { asksOf } = await import("@/lib/jobs/concerns")
+    const { state, drafts } = phoneJobs().getSnapshot()
+    const at = asksOf(state, drafts).find((a) => a.id.endsWith("05"))?.at
+    expect(at).toBe("started")
+  })
+
+  it.each<[string, "before" | "after"]>([
+    ["put aside", "before"],
+    ["begun by a word of mine", "before"],
+    ["answered", "before"],
+    ["turned down with its job", "before"],
+    ["taken back", "before"],
+    ["answered on another phone", "after"],
+  ])(
+    "says nothing of In progress for a request %s, %s I open its page (#4643)",
+    async (how, when) => {
+      await showAsk("05", 3)
+      const id = "mail-18f0000000000005"
+      const { phoneJobs } = await import("@/lib/jobs")
+      const at = "2026-12-29T23:30:00Z"
+      const ask = phoneJobs()
+        .getSnapshot()
+        .state.log.find((e) => e.id === id)
+      if (ask?.type !== "outcome") throw new Error("05")
+      const hear = (event: JobEvent): void => {
+        phoneJobs().keeping.merged([event], false, 0)
+      }
+      const happens: Readonly<Record<string, () => void>> = {
+        "put aside": () => {
+          fireEvent.click(screen.getByRole("button", { name: "Later" }))
+        },
+        "begun by a word of mine": () => {
+          fireEvent.change(
+            screen.getByLabelText("In your own words (optional)"),
+            { target: { value: "Thursday" } }
+          )
+        },
+        answered: () => {
+          phoneJobs().answerOutcome(id, { answer: "done" })
+        },
+        "turned down with its job": () => {
+          hear({ ...ask, id: "mail-r", at, event: "rejected" })
+        },
+        "taken back": () => {
+          hear({ id: "w1", at, type: "outcome-withdrawn", outcomeId: id })
+        },
+        "answered on another phone": () => {
+          hear({
+            id: "a1",
+            at,
+            type: "answered",
+            outcomeId: id,
+            answer: "done",
+          })
+        },
+      }
+      const open = (): void => {
+        const way = screen.getByRole("link", { name: "Do it on their page" })
+        way.addEventListener("click", (e) => e.preventDefault())
+        fireEvent.click(way)
+      }
+      const begun = (): boolean =>
+        screen.queryByText(/^It’s under In progress/) !== null
+      if (when === "after") {
+        open()
+        expect(begun()).toBe(true)
+      }
+      act(() => happens[how]())
+      if (when === "before") open()
+      expect(begun()).toBe(false)
+      // One answered is begun no more.
+      const draft = phoneJobs().getSnapshot().drafts
+      if (how === "answered")
+        expect(JSON.stringify(draft)).not.toContain('openedOn":"')
+    }
+  )
+
   it("lets go of its word that one is put aside too", async () => {
     vi.useFakeTimers()
     await showAsk("09", 3)

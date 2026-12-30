@@ -31,6 +31,8 @@ import {
   outcomeRefusal,
   STEP_NAME,
   stepRefusal,
+  GOING_ON_NAME,
+  goingOnRefusal,
   WAITING_NAME,
   waitingRefusal,
 } from "./outcome-shapes"
@@ -445,6 +447,13 @@ const FOLDERS: {
         name: BOOKING_NAME,
         schema: "some-ui.job-booking/1",
         refuses: bookingRefusal,
+      },
+      {
+        // News that an application goes on, asking nothing (#4607, C3099).
+        folder: "outcome",
+        name: GOING_ON_NAME,
+        schema: "some-ui.job-going-on/1",
+        refuses: goingOnRefusal,
       },
     ],
   },

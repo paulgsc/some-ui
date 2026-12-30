@@ -141,6 +141,18 @@ const FILES: Readonly<
       },
     }),
   ],
+  "news that it goes on": [
+    "hold",
+    (id): Kept => ({
+      file: {
+        schema: "some-ui.job-going-on/1",
+        id,
+        fingerprint: "acme|role|remote",
+        ...mailed,
+      },
+      said: answered("no-go")(id),
+    }),
+  ],
 }
 
 const RECORDED: Recorded = { outcomes: [], withdrawals: [], nextSteps: [] }
@@ -189,7 +201,7 @@ describe("what a message is trashed for (TM1; #4555, gate 1)", () => {
         ? []
         : [{ mix, expected, got }]
     })
-    expect(mixes).toHaveLength(19 + 19 ** 2 + 19 ** 3)
+    expect(mixes).toHaveLength(20 + 20 ** 2 + 20 ** 3)
     expect(wrong).toEqual([])
   })
 

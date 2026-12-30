@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // usage: pnpm --filter @some-ui/job-desk check <file.json> [<message.txt>]
 // <message.txt> is the text of the email a /4 brief quotes, which it is checked
-// against (`againstMessage`).
+// against (`againstMessage`). A file read from mail is checked too against the
+// `outcome` folder beside it, what the mail pass fetched as kept, and against
+// its own folder's files (`usedIdFindings`).
 // Exits 0 only when it prints []. Reads this package's own build.
-import { readFileSync } from "node:fs"
-import { basename, resolve } from "node:path"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { basename, dirname, join, resolve } from "node:path"
 import {
   againstMessage,
   briefFindings,
@@ -22,6 +24,7 @@ import {
   parseSeen,
   runFindings,
   seenFindings,
+  usedIdFindings,
 } from "@some-ui/job-desk"
 
 const PARSERS = new Map([
@@ -43,7 +46,17 @@ const MAIL_RUNS = new Map([
   ["mailseen", parseSeen],
 ])
 
-function check(raw, name, message) {
+/** Each JSON file in `folder`, its text by its name. */
+function textsIn(folder) {
+  if (!existsSync(folder)) return new Map()
+  return new Map(
+    readdirSync(folder, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
+      .map(({ name }) => [name, readFileSync(join(folder, name), "utf8")])
+  )
+}
+
+function check(raw, name, message, held) {
   let schema
   let routine
   try {
@@ -66,7 +79,11 @@ function check(raw, name, message) {
   if (parse === parseJobsRun) return runFindings(parsed.value, name)
   if (parse === parseMailRun) return mailRunFindings(parsed.value, name)
   if (parse === parseSeen) return seenFindings(parsed.value, name)
-  if (parse === parseMailEvent) return mailFindings(parsed.value, name)
+  if (parse === parseMailEvent)
+    return [
+      ...mailFindings(parsed.value, name),
+      ...usedIdFindings(parsed.value, name, raw, held()),
+    ]
   if (parse === parseJobBrief)
     return [
       ...briefFindings(parsed.value, name),
@@ -86,7 +103,11 @@ const at = resolve(from, file)
 const result = check(
   readFileSync(at, "utf8"),
   basename(at),
-  message === undefined ? null : readFileSync(resolve(from, message), "utf8")
+  message === undefined ? null : readFileSync(resolve(from, message), "utf8"),
+  () => ({
+    kept: textsIn(join(dirname(at), "outcome")),
+    beside: textsIn(dirname(at)),
+  })
 )
 const ready = Array.isArray(result) && result.length === 0
 process.stdout.write(
