@@ -918,8 +918,8 @@ it with its own ask, not a lane's run.
   forgotten or stopped); one to `lane-order.ts` that asks a lane other than
   through its `mayAsk` (paired, in front), or other than as another starts
   (one waiting, `isWaiting`, that goes in its place,
-  `askBefore`), or as home answers another (one home had missed, its turn come
-  and, where it goes first, a recording held, `answeredAnother`); one to `lanes.ts` that calls `watchKept` from anywhere
+  `askBefore`), or as home answers another (one home had missed, its turn
+  come, `answeredAnother`); one to `lanes.ts` that calls `watchKept` from anywhere
   but `watchLane`, `watchLane` from anywhere but `useLaneHome`'s effect, or keeps that effect from returning its cleanup,
   calls `askKept` from anywhere but `askLane` or `nudgeKept` from anywhere but `nudgeLane`, runs a lane other than through
   the link's `drain`, makes `paired` anything but the link holding a pairing,

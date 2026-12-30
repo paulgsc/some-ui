@@ -27,8 +27,8 @@
  *   only, the same writes again each time it goes on, writes home refuses or
  *   fails at) × which was asked first × more coming meanwhile.
  * - _Proof:_ `__tests__/recordings-first.test.ts`, "HERD8", over the real
- *   link and lanes; `__tests__/cut-lanes.test.ts`, each lane's real run cut
- *   after every write.
+ *   link and lanes; `__tests__/cut-lanes.test.ts` (KAA1), each lane's real run
+ *   stopped after every write, which is the shortest a turn can be.
  * - _Tolerance:_ a run with recordings home lacks is never cut (RGF1), nor
  *   one that only reads: Jobs' and Rust Rounds' lists, and what they lack of
  *   them, hold the others until they are read (#4580). What a lane sends
