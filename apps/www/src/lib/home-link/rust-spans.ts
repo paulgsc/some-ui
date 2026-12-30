@@ -24,6 +24,7 @@ import type {
   HomeSpan,
   OpenSpan,
   SpanEvent,
+  SpanSaid,
   SpansExchanged,
 } from "@some-ui/rust-rounds"
 import { eventKey, exchangeWorkSpans, workSpans } from "@some-ui/rust-rounds"
@@ -161,15 +162,24 @@ export async function sendRustSpans(
     atHome: (key: string) => EventAtHome,
     weeks: ReadonlyArray<string>
   ): Promise<SpansExchanged> => {
-    const done = await exchangeWorkSpans(send, events, atHome, weeks)
-    const said = Object.fromEntries(
-      Object.entries(done.said).filter(([, word]) => word !== "again")
-    )
-    if (Object.keys(said).length > 0) {
-      rememberSent(storage, readSent(storage, pairing), { rustSpans: said })
+    const heard: Record<string, SpanSaid> = {}
+    let isDone = false
+    try {
+      const done = await exchangeWorkSpans(send, events, atHome, weeks, heard)
+      isDone = true
+      keepHomeWeeks(storage, pairing, done.weeks)
+      return done
+    } finally {
+      // However the run ended: what home took never goes again (KAA1).
+      const said = Object.fromEntries(
+        Object.entries(heard).filter(([, word]) => word !== "again")
+      )
+      if (Object.keys(said).length > 0) {
+        rememberSent(storage, readSent(storage, pairing), { rustSpans: said })
+        // What home has open moved with them, and wasn't read.
+        if (!isDone) heardOpen = undefined
+      }
     }
-    keepHomeWeeks(storage, pairing, done.weeks)
-    return done
   }
 
   const memory = readSent(storage, pairing)
