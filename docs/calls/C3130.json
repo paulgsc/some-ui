@@ -1,0 +1,22 @@
+{
+  "id": "C3130",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/week-late.ts",
+    "some-ui:apps/www/src/lib/home-link/week-sends.ts"
+  ],
+  "chose": "A Rust or interview week you sent that home didn't have at its deadline is said once, over whatever screen is up, and counts as something home didn't take until you put that away or the week's own page has told you. What you sent, and its takes, stay on the phone either way. Until the phone could read home's record of the week, it says nothing.",
+  "options": [
+    "counts until you were told (this)",
+    "counts for as long as it is on the phone, which is for good: home takes none after the deadline and the phone deletes none, so the alert would ring every Monday",
+    "said on the week's page alone, as before, so only someone who opens that week hears of it",
+    "home takes a late send and marks it late, which changes the owner's rule that a take not sent by the deadline doesn't count"
+  ],
+  "gray": "A record home didn't take counts until home takes it or it is deleted. Neither can happen to a week's send once the week has closed.",
+  "undo": "Have `weeksLate` answer none (week-late.ts): only the week's page says it then.",
+  "refs": [
+    "#4654",
+    "#4582"
+  ]
+}

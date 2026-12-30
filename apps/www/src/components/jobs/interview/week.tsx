@@ -14,7 +14,14 @@ import type { JSX, ReactNode } from "react"
 import { assertNever, pacificDay } from "@some-ui/core-utils"
 import type { InterviewWeek } from "@some-ui/interview-week"
 import { isOpening, questionOfDay } from "@some-ui/interview-week"
-import { BundleReview, Button, Notice, Reading, TakeRow } from "@some-ui/shared"
+import {
+  BundleReview,
+  Button,
+  Notice,
+  Reading,
+  SaidLine,
+  TakeRow,
+} from "@some-ui/shared"
 import type {
   BundleIntent,
   TakeItemView,
@@ -434,7 +441,9 @@ const ReadBack = ({ held }: { held: Interview }): JSX.Element => {
           <p>{WORDS.closed.unheard(last.at)}</p>
         ) : null}
         {homeSaid && last !== null && last.at !== holds?.at && (
-          <p className="text-muted-foreground">{WORDS.closed.late(last.at)}</p>
+          <SaidLine of={last} onSaid={held.run.lateSaid}>
+            {WORDS.closed.late(last.at)}
+          </SaidLine>
         )}
       </section>
       {/* Home's send isn't here, nor any of this phone's: nothing to list. */}
