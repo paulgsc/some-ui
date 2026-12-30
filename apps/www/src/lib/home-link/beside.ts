@@ -23,9 +23,12 @@
  *   against home's limiter; `__tests__/rust-reads.test.ts` for a read of the
  *   work time that the lane's send overtakes.
  * - _Tolerance:_ only what Jobs (`./jobs-reads`) and Rust Rounds
- *   (`./rust-reads`) show so far; the others are read in their lanes (#4580).
- *   A lane still reads back the work time it sent (`./rust-spans`). A read that failed is tried again as home can be
- *   asked again, and at the next moment; one home answered with a fault, or
+ *   (`./rust-reads`) show and the other phone's reading aloud
+ *   (`./practice-beside`) so far; aph reads its own way (AR1) and Quickfire in
+ *   its lane, the most urgent one (#4580). A lane still reads back the work
+ *   time it sent (`./rust-spans`), and applies a clear that takes rows home
+ *   may lack (`./korean-record`). A read that failed is tried again as home
+ *   can be asked again, and at the next moment; one home answered with a fault, or
  *   whose pairing this phone couldn't read, at the next moment, or once more
  *   where the link also made it wait. A pull
  *   whose read takes longer than a pull may (`CHECK_MS`: a new phone's many
@@ -99,8 +102,11 @@ const pairedAs = (): string | null => {
   return now.kind === "paired" ? now.id : null
 }
 
-/** `parts` read of home, under one pairing: paired anew, the rest isn't asked for. */
-async function readAll(parts: BesideParts): Promise<BesideEnd> {
+/** `parts` read of home, under one pairing: paired anew, the rest isn't asked for. `asks` hears each request. */
+async function readAll(
+  parts: BesideParts,
+  asks: () => void
+): Promise<BesideEnd> {
   const under = pairedAs()
   if (under === null) return { kind: "unpaired" }
   const stands = (): boolean => under === pairedAs()
@@ -110,6 +116,7 @@ async function readAll(parts: BesideParts): Promise<BesideEnd> {
       if (!stands()) throw new NotReadError({ kind: "unpaired" })
       // Left, the rest waits for the app to be back in front.
       if (!inFront()) throw new NotReadError({ kind: "busy" })
+      asks()
       const asked = await askWhileBusy(
         () =>
           answered(
@@ -164,15 +171,18 @@ export function createBeside(parts: () => BesideParts): Beside {
     const heard = homeLink().subscribe(() => {
       wasHeld ||= isHeld()
     })
-    const end = readAll(parts()).then(
+    let hasAsked = false
+    const end = readAll(parts(), () => {
+      hasAsked = true
+    }).then(
       (ended) => {
         heard()
-        settle(mine, ended, wasHeld)
+        settle(mine, ended, wasHeld, hasAsked)
         return ended
       },
       (error: unknown) => {
         heard()
-        settle(mine, null, wasHeld)
+        settle(mine, null, wasHeld, hasAsked)
         throw error
       }
     )
@@ -183,13 +193,15 @@ export function createBeside(parts: () => BesideParts): Beside {
   const settle = (
     mine: typeof out,
     ended: BesideEnd | null,
-    wasHeld: boolean
+    wasHeld: boolean,
+    hasAsked: boolean
   ): void => {
     // Another pairing's came after it.
     if (out !== mine) return
     out = null
-    read =
-      ended?.kind === "synced" ? { of: pairedAs(), at: LINK_CLOCK.now() } : null
+    // One that had nothing to ask read nothing: the last still stands as it did.
+    if (ended?.kind !== "synced") read = null
+    else if (hasAsked) read = { of: pairedAs(), at: LINK_CLOCK.now() }
     // Only what a wait of the link's explains: its end is what to ask again
     // at, or came already, too late in this read for it to go on. Any other
     // cause (a record the phone can't read) would come again.

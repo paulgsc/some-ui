@@ -16,12 +16,17 @@ import { beforeEach, expect, it, vi } from "vitest"
 import { HomeNoAnswerError } from "@/lib/device-backend/native-http/no-answer"
 import { drainHome } from "@/lib/home-link/drain"
 import { koreanGoing } from "@/lib/home-link/going"
+import { LINK_CLOCK } from "@/lib/home-link/index"
 import {
   joinKorean,
   koreanJoinAgain,
   koreanJoinDue,
+  koreanLeft,
+  readPaces,
 } from "@/lib/home-link/korean-record"
 import { readSent, rememberSent } from "@/lib/home-link/sent"
+
+import { FRESH_MS } from "@/lib/pull-refresh/policy"
 
 import { koreanPorts } from "./korean-ports"
 
@@ -404,4 +409,110 @@ it("reports once while in front that home's couldn't be read, though nothing wai
   await run(storage)
   expect(said()).toBe(4)
   failed.mockRestore()
+})
+
+const PAIRED = { kind: "paired", id: "p" } as const
+const beside = (
+  storage: ReturnType<typeof inMemoryStorage>
+): ReturnType<typeof readPaces> => readPaces(send, storage, PAIRED)
+
+it("shows the other phone's paces and rows before the lane has run, which then asks for neither (HERD9)", async () => {
+  entries.set("pace/juda", { wordId: "juda", factor: 1.2, seen: 3 })
+  entries.set("tally/s~3a~1", { sentence: "s:1", ...ROW })
+  const storage = inMemoryStorage()
+  storage.setItem(PACES, JSON.stringify({ hana: { factor: 1, seen: 2 } }))
+  await expect(beside(storage)).resolves.toEqual({ kind: "synced" })
+  expect(rowsOf(storage)).toEqual({ "s:1": ROW })
+  asked = []
+  await expect(run(storage)).resolves.toEqual({ kind: "synced" })
+  expect(asked).toEqual(["PUT /korean/pace/hana"])
+  // Joined while in front: nothing is asked again until it comes back.
+  await beside(storage)
+  expect(asked).toHaveLength(1)
+})
+
+it("leaves a clear that takes rows home lacks to the lane, which keeps them on home first (HERD9)", async () => {
+  const { practiceLane } = await import("@/lib/home-link/practice")
+  const storage = cleared()
+  const was = practiceLane.revision()
+  const hears = vi.fn()
+  const stop = koreanLeft.subscribe(hears)
+  await beside(storage)
+  // Nothing written here says so, and a lane in step moments ago isn't run as
+  // the app comes back (HERD5): this asks it for a run.
+  expect(hears).toHaveBeenCalledTimes(1)
+  expect(practiceLane.revision()).not.toBe(was)
+  stop()
+  expect(rowsOf(storage)).toEqual({ "s:1": ROW, "s:2": ROW })
+  expect(asked.every((ask) => ask.startsWith("GET"))).toBe(true)
+  await run(storage)
+  expect(rowsOf(storage)).toEqual({ "s:2": SINCE })
+  expect(entries.get("tally/~cut~s~3a~1")).toEqual(cutOf("s:1"))
+})
+
+it("asks the lane for a run where home holds less than this phone last heard, not for what it has yet to send (HERD9)", async () => {
+  const storage = inMemoryStorage()
+  storage.setItem(PACES, JSON.stringify({ juda: { factor: 1.2, seen: 3 } }))
+  const was = koreanLeft.getSnapshot()
+  await beside(storage)
+  expect(koreanLeft.getSnapshot()).toBe(was)
+  await run(storage)
+  // The other phone, a little behind, wrote over it.
+  entries.set("pace/juda", { wordId: "juda", factor: 1, seen: 1 })
+  koreanJoinAgain()
+  await beside(storage)
+  expect(koreanLeft.getSnapshot()).toBe(was + 1)
+  await run(storage)
+  expect(entries.get("pace/juda")).toMatchObject({ seen: 3 })
+})
+
+it("lets go of an answer that comes once the app has gone away, or the lane has joined that kind (HERD9)", async () => {
+  entries.set("pace/juda", { wordId: "juda", factor: 1.2, seen: 3 })
+  const storage = inMemoryStorage()
+  // Away and back while the first answer is out: all of it is read anew.
+  onGet = (): void => {
+    onGet = null
+    koreanJoinAgain()
+  }
+  await beside(storage)
+  expect(asked).toEqual([
+    "GET /korean/pace",
+    "GET /korean/pace",
+    "GET /korean/tally",
+  ])
+  expect(storage.getItem(PACES)).not.toBeNull()
+  koreanJoinAgain()
+  // The lane joins the paces while they are on their way here, and home
+  // fails it at the tally, so its next run reads home again.
+  let isLaneIn = false
+  await readPaces(
+    async (method, path) => {
+      const answer = await send(method, path)
+      if (isLaneIn) return { status: 500, body: "" }
+      isLaneIn = true
+      onGet = (): void => {
+        status = asked.at(-1) === "GET /korean/tally" ? 500 : 200
+      }
+      await run(storage)
+      onGet = null
+      status = 200
+      return answer
+    },
+    storage,
+    PAIRED
+  )
+  asked = []
+  await run(storage)
+  expect(asked).toEqual(["GET /korean/pace", "GET /korean/tally"])
+})
+
+it("asks home itself for what was read beside it a while ago (HERD9)", async () => {
+  const storage = inMemoryStorage()
+  await beside(storage)
+  asked = []
+  const now = vi.spyOn(LINK_CLOCK, "now")
+  now.mockReturnValue(LINK_CLOCK.now() + FRESH_MS)
+  await run(storage)
+  now.mockRestore()
+  expect(asked).toEqual(["GET /korean/pace", "GET /korean/tally"])
 })

@@ -515,7 +515,7 @@ export const HOME_KINDS = {
       story: "HS3",
       route: "GET /korean/:kind",
       // Its word sets are the lesson's own look (KH4), and its paces and tally
-      // join the phone's in the lane's exchange (`./korean-record`, KPT1).
+      // join the phone's beside the lane's exchange or in it (`./korean-record`, KPT1).
       gap: "Lens entries answered on another phone, and the practice record, the unfinished set and the last answers, which each phone sends under one name (#4218).",
     },
     stays: null,

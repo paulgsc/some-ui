@@ -55,7 +55,12 @@ import {
 } from "./going"
 import { homeVersion } from "./home-version"
 import { pairing, useHomeLink } from "./index"
-import { joinKorean, koreanJoinAgain, koreanJoinDue } from "./korean-record"
+import {
+  joinKorean,
+  koreanJoinAgain,
+  koreanJoinDue,
+  koreanLeft,
+} from "./korean-record"
 import type { LaneKindCounts, LaneOf } from "./lanes"
 import { lensToSend } from "./lens-record"
 import type { HomeLinkState } from "./model"
@@ -187,6 +192,7 @@ const revision = (): number =>
       ...leetypeNotes().map((n) => `note:${n.id}`),
       practiceRead.getSnapshot().lensAsIs,
       practiceRead.getSnapshot().koreanWrites,
+      koreanLeft.getSnapshot(),
       practiceRead.getSnapshot().leetypeAsIs,
     ].join("|")
   )
@@ -258,6 +264,7 @@ export const practiceLane: LaneOf<"practice"> = {
     })
     const unsubscribeNotes = leetypeNotesMoved.subscribe(listener)
     const unsubscribeRead = practiceRead.subscribe(listener)
+    const unsubscribeLeft = koreanLeft.subscribe(listener)
     const stopReads = watchPracticeStores()
     const stopHidden = onHidden(koreanJoinAgain)
     wireReflectionsHome()
@@ -281,6 +288,7 @@ export const practiceLane: LaneOf<"practice"> = {
       unsubscribeVersion()
       unsubscribeNotes()
       unsubscribeRead()
+      unsubscribeLeft()
       stopReads()
       stopHidden()
       unsubscribeCache()

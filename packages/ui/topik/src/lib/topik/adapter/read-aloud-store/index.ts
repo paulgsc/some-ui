@@ -21,8 +21,8 @@
  * not parse, is copied aside under `<key>:unreadable:` before anything is
  * written over it, and nothing is written over one that could not be. Nothing
  * here sends any of it anywhere: a paired phone's drain does
- * (`readAloudForHome`), and brings home's paces and tally rows back to join
- * the phone's (`../read-aloud-home`, KPT1).
+ * (`readAloudForHome`), and home's paces and tally rows, read beside it or in
+ * it, join the phone's (`../read-aloud-home`, KPT1).
  */
 
 import type { KeyedStorage, Salvaged } from "@some-ui/core-utils"
