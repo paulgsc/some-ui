@@ -113,6 +113,123 @@ describe("a pull's reads", () => {
     ).toEqual({ kind: "unread", what: ["this page", "today’s digest"] })
   })
 
+  it("says at its deadline how far it got: what is still out, or what failed and when it was last read", async () => {
+    const refreshers = createRefreshers()
+    const { router } = fakeRouter()
+    const ports = readsOnScreen(client, router, sayOnline, refreshers)
+    let landPage: (value: string) => void = () => undefined
+    shown(
+      "page",
+      () =>
+        new Promise((resolve) => {
+          landPage = resolve
+        })
+    )
+    landPage("first")
+    await vi.waitFor(() => expect(client.isFetching()).toBe(0))
+    let failPicks: () => void = () => undefined
+    refreshers.register({
+      what: "the news",
+      checkAgain: () => Promise.resolve(),
+    })
+    refreshers.register({
+      what: "home",
+      checkAgain: () => new Promise(() => undefined),
+    })
+    refreshers.register({
+      what: "the picks",
+      checkAgain: () =>
+        new Promise((_, reject) => {
+          failPicks = (): void => reject(new Error("no answer"))
+        }),
+      lastRead: () => 5,
+    })
+    void ports.readAgain()
+    await Promise.resolve()
+    expect(ports.soFar?.()).toEqual({
+      kind: "still",
+      what: ["this page", "the news", "home", "the picks"],
+    })
+    landPage("again")
+    await vi.waitFor(() =>
+      expect(ports.soFar?.()).toEqual({
+        kind: "still",
+        what: ["home", "the picks"],
+      })
+    )
+    failPicks()
+    await vi.waitFor(() =>
+      expect(ports.soFar?.()).toEqual({
+        kind: "unread",
+        what: ["the picks"],
+        last: { what: "the picks", at: 5 },
+      })
+    )
+  })
+
+  it("at its deadline says a query that gave up beside one still out, and no connection", async () => {
+    const refreshers = createRefreshers()
+    let online = true
+    const { router } = fakeRouter()
+    const ports = readsOnScreen(
+      client,
+      router,
+      { isOnline: () => online },
+      refreshers
+    )
+    let isBroken = false
+    let isSlow = false
+    const lands: Array<() => void> = []
+    shown("broken", () =>
+      isBroken ? Promise.reject(new Error("no")) : Promise.resolve("a")
+    )
+    shown("slow", () =>
+      isSlow
+        ? new Promise((resolve) => {
+            lands.push(() => resolve("b"))
+          })
+        : Promise.resolve("b")
+    )
+    await vi.waitFor(() => expect(client.isFetching()).toBe(0))
+    isSlow = true
+    const first = ports.readAgain()
+    await vi.waitFor(() => expect(lands).toHaveLength(1))
+    expect(ports.soFar?.()).toEqual({ kind: "still", what: ["this page"] })
+    lands.splice(0).forEach((land) => land())
+    await first
+    expect(ports.soFar?.()).toEqual({ kind: "read" })
+    isBroken = true
+    void ports.readAgain()
+    await vi.waitFor(() =>
+      expect(ports.soFar?.()).toEqual({ kind: "unread", what: ["this page"] })
+    )
+    online = false
+    expect(ports.soFar?.()).toEqual({ kind: "offline" })
+    lands.splice(0).forEach((land) => land())
+  })
+
+  it("says nothing at its deadline of an earlier pull's page, let go of and ended since", async () => {
+    const ends: Array<{ ok: () => void; fail: () => void }> = []
+    const router: PullRouter = {
+      invalidate: () =>
+        new Promise((resolve, reject) => {
+          ends.push({ ok: resolve, fail: () => reject(new Error("no")) })
+        }),
+      subscribe: () => (): void => undefined,
+    }
+    const ports = readsOnScreen(client, router, sayOnline, none)
+    for (const how of ["ok", "fail"] as const) {
+      ends.splice(0)
+      const first = ports.readAgain()
+      const second = ports.readAgain()
+      ends[0]?.[how]()
+      await first
+      expect(ports.soFar?.()).toEqual({ kind: "still", what: ["this page"] })
+      ends[1]?.ok()
+      await second
+    }
+  })
+
   it("lets each screen's hold go before the page or any screen reads again (HERD2)", async () => {
     const order: Array<string> = []
     shown("on", () => {

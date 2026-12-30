@@ -10,6 +10,7 @@
 
 import { createListeners } from "@some-ui/core-utils"
 
+import type { LastRead } from "./model"
 import { CHECK_MS, justRead } from "./policy"
 
 /** One thing a screen shows that a pull reads again. */
@@ -34,6 +35,12 @@ export type Refresher = {
    * (HERD2).
    */
   readonly before?: () => void
+  /** A pull never fails on it, and never says it is still being read. */
+  readonly unsaid?: true
+  /** Whether part of the check still out couldn't be read already, though the rest goes on. */
+  readonly fellShort?: () => boolean
+  /** When it was last read whole (epoch ms), a read that failed since or not; null where that isn't known. */
+  readonly lastRead?: () => number | null
 }
 
 export type Refreshers = {
@@ -55,6 +62,13 @@ export type Refreshers = {
    * One read moments ago that still `stands` isn't asked (HERD5).
    */
   readonly checkAll: () => Promise<ReadonlyArray<string>>
+  /** What the last pull asked and couldn't read, and what of it is still out. */
+  readonly soFar: () => {
+    readonly unread: ReadonlyArray<string>
+    readonly still: ReadonlyArray<string>
+  }
+  /** Of `what`, the first a screen knows the last read of, and when that was. */
+  readonly lastRead: (what: ReadonlyArray<string>) => LastRead | null
   /** The phone wrote to home: nothing read before now answers a pull (HERD5). */
   readonly changed: () => void
   /** Calls `listener` at each `changed`, until the returned stop. */
@@ -76,6 +90,8 @@ type Entry = {
   } | null
   /** When its last check read it; null once one couldn't, or `changed` came during or after it. */
   readAt: number | null
+  /** When its last check couldn't read it; null once one could. */
+  failedAt: number | null
 }
 
 export function createRefreshers(
@@ -93,6 +109,7 @@ export function createRefreshers(
       holds: 0,
       out: null,
       readAt: null,
+      failedAt: null,
     }
     entry.holds += 1
     entries.set(refresher, entry)
@@ -146,6 +163,7 @@ export function createRefreshers(
       answer: answerOf(entry).then((unread) => {
         if (entry.out === out) {
           entry.out = null
+          entry.failedAt = unread === null ? null : now()
           entry.readAt = unread === null && !out.overlapped ? now() : null
         }
         return unread
@@ -155,10 +173,54 @@ export function createRefreshers(
     return out.answer
   }
 
-  const checkAll = (): Promise<ReadonlyArray<string>> =>
-    Promise.all(Array.from(entries.values(), askOf)).then((answers) =>
-      answers.filter((what): what is string => what !== null)
+  /** Whether `entry`'s failure still holds: a read of its screen's own may have got it since. */
+  const isMissed = ({ refresher, failedAt }: Entry): boolean => {
+    const at = refresher.lastRead?.() ?? null
+    // One later than now was read before the clock was set back.
+    return at === null || failedAt === null || at < failedAt || at > now()
+  }
+
+  const checkAll = async (): Promise<ReadonlyArray<string>> => {
+    const answers = await Promise.all(
+      Array.from(entries.values(), async (entry) => {
+        const what = await askOf(entry)
+        return { entry, what }
+      })
     )
+    return answers.flatMap(({ entry, what }) =>
+      what !== null && isMissed(entry) ? [what] : []
+    )
+  }
+
+  const soFar: Refreshers["soFar"] = () => {
+    const all = Array.from(entries.values())
+    const named = (which: (entry: Entry) => boolean): ReadonlyArray<string> =>
+      all.filter(which).map(({ refresher }) => refresher.what)
+    const isShort = (entry: Entry): boolean =>
+      entry.out === null
+        ? entry.failedAt !== null && isMissed(entry)
+        : entry.refresher.fellShort?.() === true
+    return {
+      unread: named(isShort),
+      still: named(
+        (entry) =>
+          entry.out !== null &&
+          entry.refresher.unsaid !== true &&
+          !isShort(entry)
+      ),
+    }
+  }
+
+  const lastRead: Refreshers["lastRead"] = (what) => {
+    for (const { refresher } of entries.values()) {
+      const at = what.includes(refresher.what)
+        ? (refresher.lastRead?.() ?? null)
+        : null
+      // Never a time still to come: the clock was set back since.
+      if (at !== null && at <= now()) return { what: refresher.what, at }
+    }
+    return null
+  }
 
   const prepare = (): void => {
     for (const { refresher } of entries.values()) refresher.before?.()
@@ -175,6 +237,8 @@ export function createRefreshers(
   return {
     register,
     checkAll,
+    soFar,
+    lastRead,
     changed,
     onChanged: changes.add,
     prepare,

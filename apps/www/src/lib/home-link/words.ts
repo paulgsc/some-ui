@@ -465,10 +465,16 @@ export const HOME_BLOCK = {
   lead: "Home is where your record is kept. What this phone keeps goes there on its own while the app is open, and what Clock senses even while it's closed; aph goes while it is open, and a Studio idea once you send it. Rust Rounds also brings home's rounds and their runs here. Nothing leaves this phone until home has read it back. Dragging a page down from its top sends what waits and checks home again. This phone also tells home its version of the app and how it is running, in names and numbers only: what waits, what home didn't take, what this phone couldn't count or keep, how full it is, which permissions are off and how often something went wrong.",
 } as const
 
-/** The way from Settings to the Cooking page on home's web app (C1163). */
+/** The ways from Settings to pages of home's web app: Cooking (C1163) and Dashboards (#4562). */
 export const HOME_WEB = {
-  cooking: "What Claude is working on",
-  cookingNote: "Opens the Cooking page of home's web app in your browser.",
+  cooking: {
+    link: "What Claude is working on",
+    note: "Opens the Cooking page of home's web app in your browser.",
+  },
+  dashboards: {
+    link: "Home's dashboards",
+    note: "Opens the Dashboards page of home's web app in your browser, on the home network.",
+  },
 } as const
 
 /** What a drag down names when this phone couldn't get in step with home (PULL3). */

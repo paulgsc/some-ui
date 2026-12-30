@@ -121,8 +121,19 @@ export function readsOnScreen(
   // once that read is cancelled.
   const failed = (): boolean =>
     active().some((query) => query.state.status === "error")
+  /** One of them failed and isn't being tried again, while others are out. */
+  const gaveUp = (): boolean =>
+    active().some(
+      ({ state }) => state.status === "error" && state.fetchStatus === "idle"
+    )
   /** When a pull last asked the page's queries. */
   let askedAt = -Infinity
+  /** The last pull's page, and how it ended; null while it is out. */
+  let onPageNow: { end: ReadonlyArray<string> | "offline" | null } = { end: [] }
+  const unreadOf = (what: ReadonlyArray<string>): CheckEnd => {
+    const last = refreshers.lastRead(what)
+    return { kind: "unread", what, ...(last === null ? {} : { last }) }
+  }
   /** The page's queries and loaders: offline, or what could not be read. */
   const page = (): Promise<ReadonlyArray<string> | "offline"> => {
     // A read an earlier pull asked, let go of (WT1) but still out, is joined
@@ -149,13 +160,33 @@ export function readsOnScreen(
       if (!network.isOnline()) return OFFLINE
       // Before anything reads: no read of this pull meets a hold it lets go.
       refreshers.prepare()
+      // Its own object: a pull let go of that ends later says nothing of this one.
+      const mine: typeof onPageNow = { end: null }
+      onPageNow = mine
+      const reading = page()
+      void reading.then((end) => {
+        mine.end = end
+      })
       const [onPage, registered] = await Promise.all([
-        page(),
+        reading,
         refreshers.checkAll(),
       ])
       if (onPage === "offline") return OFFLINE
       const what = [...new Set([...onPage, ...registered])]
-      return what.length === 0 ? { kind: "read" } : { kind: "unread", what }
+      return what.length === 0 ? { kind: "read" } : unreadOf(what)
+    },
+    soFar: (): CheckEnd => {
+      const { end } = onPageNow
+      if (end === "offline" || paused() || !network.isOnline()) return OFFLINE
+      const { unread, still } = refreshers.soFar()
+      const onPage = end ?? (gaveUp() ? [PULL_WORDS.page] : [])
+      const what = [...new Set([...onPage, ...unread])]
+      if (what.length > 0) return unreadOf(what)
+      const out = [...(end === null ? [PULL_WORDS.page] : []), ...still]
+      // Nothing it can say is out: only what a pull never names (`unsaid`).
+      return out.length === 0
+        ? { kind: "read" }
+        : { kind: "still", what: [...new Set(out)] }
     },
     onLeave: (listener) =>
       router.subscribe("onBeforeNavigate", (event) => {

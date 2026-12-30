@@ -64,6 +64,8 @@ function linkFree(): Promise<void> {
   })
 }
 
+const isShort = (end: KeptRun | null): boolean => end !== null && !resynced(end)
+
 /** Home as a pull reads it again: every lane `watched` names, one at a time. */
 export function homeRefresher({
   watched,
@@ -109,6 +111,8 @@ export function homeRefresher({
   let out: {
     readonly ends: ReadonlyArray<Promise<KeptRun | null>>
     readonly at: number
+    /** One of them didn't get in step, whatever the rest come to. */
+    isShort: boolean
   } | null = null
   const pull = (): ReadonlyArray<Promise<KeptRun | null>> => {
     if (out !== null && now() - out.at < CHECK_MS) return out.ends
@@ -126,8 +130,17 @@ export function homeRefresher({
         () => undefined
       )
     }
-    const sent = { ends, at: since }
+    const sent = { ends, at: since, isShort: false }
     out = sent
+    for (const each of ends)
+      each.then(
+        (end) => {
+          sent.isShort ||= isShort(end)
+        },
+        () => {
+          sent.isShort = true
+        }
+      )
     void turn.then(() => {
       if (out === sent) out = null
     })
@@ -136,9 +149,10 @@ export function homeRefresher({
   return {
     what: PULL_HOME.what,
     before: lookAgain,
+    fellShort: () => out?.isShort === true,
     checkAgain: async (): Promise<void> => {
       const ends = await Promise.all(pull())
-      if (ends.some((end) => end !== null && !resynced(end))) {
+      if (ends.some(isShort)) {
         throw new Error("a lane did not get in step with home")
       }
     },

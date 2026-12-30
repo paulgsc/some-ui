@@ -313,15 +313,33 @@ describe("HERD9: what a screen brings waits on no lane's backlog", () => {
     ])
     stops.push(read.watch())
     await pass(3_000)
+    const at = read.lastRead()
+    expect(at).not.toBeNull()
     hasIt = true
     await pass(FRESH_MS)
     window.dispatchEvent(new Event("online"))
     await pass(3_000)
+    expect([read.stands(), read.lastRead()]).toEqual([true, at])
     hasIt = false
     show(false)
     show(true)
     await pass(3_000)
     expect(asked(home, "paces")).toBe(2)
+  })
+
+  it("keeps when it was last read whole through a read that failed, for that pairing alone", async () => {
+    const home = await pairedHome()
+    const jobs = screen("jobs", 2)
+    expect(jobs.lastRead()).toBeNull()
+    await Promise.all([jobs.ask(), pass(3_000)])
+    const at = jobs.lastRead()
+    expect(at).not.toBeNull()
+    home.says = "silent"
+    await Promise.all([jobs.ask(), pass(60_000)])
+    expect([jobs.stands(), jobs.lastRead()]).toEqual([false, at])
+    home.says = "yes"
+    await Promise.all([theLink().unpair(), pass(60_000)])
+    expect(jobs.lastRead()).toBeNull()
   })
 
   it("coming back again and again reads once every FRESH_MS (#4572)", async () => {
