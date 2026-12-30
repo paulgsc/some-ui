@@ -1,4 +1,4 @@
-import { pacificDay } from "@some-ui/core-utils"
+import { pacificDay, pacificMinutes } from "@some-ui/core-utils"
 import { z } from "zod"
 
 /** 24-hour `HH:MM`, on the zone's own clock. */
@@ -71,20 +71,40 @@ function clockIn(zone: string, instant: number): number {
   )
 }
 
+/** When `when` starts on my own clock: its day, and its minutes after midnight. */
+export type OwnTime = {
+  readonly day: string
+  /** Null when it gives no time, or none whose zone is known. */
+  readonly minutes: number | null
+}
+
 /**
- * The day in America/Los_Angeles, where I am, that `when` starts on: worked
- * out only when it has both a time and a zone, else the day it names. A time
- * its clock reads twice, or skips, as clocks change falls on the day of the
- * earlier of the two instants it could be.
+ * When `when` starts in America/Los_Angeles, where I am: worked out only when
+ * it has both a time and a zone, else the day it names. A time its clock
+ * reads twice, or skips, as clocks change is the earlier of the two instants
+ * it could be.
  */
-export function ownDay({ day, time, zone }: When): string {
-  if (time === null || zone === null || !isZone(zone)) return day
+export function ownTime({ day, time, zone }: When): OwnTime {
+  if (time === null || zone === null || !isZone(zone)) {
+    return { day, minutes: null }
+  }
   const wanted = Date.parse(`${day}T${time}:00Z`)
   // Twice, so an offset that changes between the two guesses settles.
   const guess = wanted - (clockIn(zone, wanted) - wanted)
   const instant = guess - (clockIn(zone, guess) - wanted)
-  return pacificDay(new Date(instant))
+  const at = new Date(instant)
+  return { day: pacificDay(at), minutes: pacificMinutes(at) }
 }
+
+const DAY_MINUTES = 24 * 60
+
+/** The sooner first: by day, then by time, a day with no time being its end. */
+export const byOwnTime = (a: OwnTime, b: OwnTime): number =>
+  a.day.localeCompare(b.day) ||
+  (a.minutes ?? DAY_MINUTES) - (b.minutes ?? DAY_MINUTES)
+
+/** The day in America/Los_Angeles that `when` starts on (`ownTime`). */
+export const ownDay = (when: When): string => ownTime(when).day
 
 /**
  * What is wrong with a time read from mail, beyond its schema: a zone no

@@ -8,13 +8,28 @@
  * JT1: every ask the record has that waits on me is here once, wherever its
  * job stands: a pick passed, not sent yet, or gone from this phone.
  *
+ * JT4 (promise, Change-Kind: defect, #4639):
+ * - Claim: asks, and what is booked (`./briefs`' `booked`), are listed by
+ *   when they need me, the soonest first.
+ * - Family: any two of either over their day (none, the same, another), their time
+ *   that day (none, or one), its zone, and the order they came in.
+ * - Tolerance: a time in a zone the email doesn't give, or none knows, is not
+ *   ordered or said: its day stands for it, as that day's end.
+ * - Proof: `__tests__/concerns.test.ts` and `briefs.test.ts`, "JT4".
+ *
  * Read off the record each time, never kept: a view of it, with the exact
  * facts where the ask's deck has them (`some-ui.job-brief/4`) and less where
  * it doesn't. What isn't known is Needs clarification, never a guess.
  */
 import { addDays, assertNever } from "@some-ui/core-utils"
-import type { Board, NextStepKind, Request } from "@some-ui/job-desk"
-import { ownDay, requestOf, standingBriefs, stepOf } from "@some-ui/job-desk"
+import type { Board, NextStepKind, OwnTime, Request } from "@some-ui/job-desk"
+import {
+  byOwnTime,
+  ownTime,
+  requestOf,
+  standingBriefs,
+  stepOf,
+} from "@some-ui/job-desk"
 
 import { namesOf, overAsks } from "./briefs"
 import type { Owed, WaitingAsk } from "./course"
@@ -76,11 +91,13 @@ export const concernOf = (step: NextStep): Concern => CONCERN_OF[step]
 /**
  * The day an ask names, and what it is: the last day to answer, the day it
  * is set for, the last of the times they offer, or, from a deck that never
- * told those apart, just their day.
+ * told those apart, just their day. Each as it falls for me (`ownTime`).
  */
 export type AskDay = {
   readonly is: "answer-by" | "set" | "offered" | "theirs"
   readonly day: string
+  /** Its minutes after midnight, on my clock, or null when it gives none. */
+  readonly minutes: number | null
 }
 
 /** My own work, in the order Today lists it, apart from what is new. */
@@ -179,19 +196,26 @@ function dayOfAsk(
   by: string | null | undefined
 ): AskDay | null {
   if (by === null || by === undefined) return null
-  if (request === null) return { is: "theirs", day: by }
+  if (request === null) return { is: "theirs", day: by, minutes: null }
   if (request.replyBy !== null)
-    return { is: "answer-by", day: ownDay(request.replyBy) }
-  return { is: request.happens?.is ?? "theirs", day: by }
+    return { is: "answer-by", ...ownTime(request.replyBy) }
+  const { happens } = request
+  if (happens === null) return { is: "theirs", day: by, minutes: null }
+  if (happens.is === "set") return { is: "set", ...ownTime(happens.at) }
+  const last = happens.times.map(ownTime).sort(byOwnTime).at(-1)
+  return { is: "offered", ...(last ?? { day: by, minutes: null }) }
 }
 
 /** Whether `day` calls for me now: it is today or tomorrow, or has gone by. */
 export const isNear = ({ day }: AskDay, today: string): boolean =>
   day <= addDays(today, 1)
 
-/** Soonest day first, then those with none; the longest waiting first among equals. */
+/** With no day at all, after every one that has. */
+const UNDATED: OwnTime = { day: "9999", minutes: null }
+
+/** Soonest first, then those with no day; the longest waiting first among equals. */
 const soonest = (a: Ask, b: Ask): number =>
-  (a.day?.day ?? "9999").localeCompare(b.day?.day ?? "9999") ||
+  byOwnTime(a.day ?? UNDATED, b.day ?? UNDATED) ||
   a.on.localeCompare(b.on) ||
   a.id.localeCompare(b.id)
 
@@ -259,7 +283,7 @@ export function asksOf(
         at !== "awaiting"
           ? dayOfAsk(request, step?.by)
           : request?.happens?.is === "set"
-            ? { is: "set", day: ownDay(request.happens.at) }
+            ? { is: "set", ...ownTime(request.happens.at) }
             : null,
       step: nextStepOf({
         matched: fingerprint !== null,

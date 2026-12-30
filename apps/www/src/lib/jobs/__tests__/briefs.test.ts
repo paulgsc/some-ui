@@ -568,6 +568,51 @@ describe("what my mail says of a booked step (#4555, gates 7 and 8)", () => {
       ...(on === undefined ? {} : { on }),
     })
 
+  it("JT4: lists what is booked by when it is, over two of one day or another, a time or none, and whose day it is", () => {
+    /** A call my mail booked, or one I set for `mine` that it moved or confirmed. */
+    type Call = { on: string; time: string | null; mine: string | null }
+    const calls: ReadonlyArray<Call> = ["2026-12-16", "2026-12-17"].flatMap(
+      (on) =>
+        ["09:00", "14:00", null].flatMap((time) =>
+          [null, on, "2026-12-15"].map((said) => ({ on, time, mine: said }))
+        )
+    )
+    const log = (id: string, call: Call): ReadonlyArray<JobEvent> => [
+      outcome(id, "interview", `${id}|role|remote`),
+      ...(call.mine === null
+        ? []
+        : [answered(`a-${id}`, id, { answer: "scheduled", on: call.mine })]),
+      EventSchema.parse({
+        id: `booking-${id}-b`,
+        at: LATE,
+        type: "step-booking",
+        outcomeId: id,
+        source: "mail",
+        says: "booked",
+        appointment: {
+          at: {
+            day: call.on,
+            time: call.time,
+            until: null,
+            zone: call.time === null ? null : "America/Los_Angeles",
+          },
+          mode: "video",
+          join: null,
+          place: null,
+        },
+      }),
+    ]
+    const when = ({ on, time }: Call): string => `${on} ${time ?? "end"}`
+    const pairs = calls.flatMap((a) => calls.map((b) => [a, b] as const))
+    const wrong = pairs.filter(([a, b]) => {
+      const state = { ...EMPTY, log: [...log("s1", a), ...log("s2", b)] }
+      const ids = booked(state, TODAY).map((r) => r.outcomeId)
+      return ids.join() !== (when(a) <= when(b) ? "s1,s2" : "s2,s1")
+    })
+    expect(pairs).toHaveLength(18 ** 2)
+    expect(wrong).toEqual([])
+  })
+
   it("leaves my answer standing, and says beside it that they moved it or called it off", () => {
     const moved = rowOf(TODAY, mine("2026-12-15"), booking("b1", LATE, at.day))
     expect(moved).toMatchObject({

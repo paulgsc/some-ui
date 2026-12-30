@@ -3,7 +3,13 @@
  * person's terms: one name for each concern and each next step, and the day
  * an ask names said as what it is.
  */
-import { addDays, assertNever, counted, formatDay } from "@some-ui/core-utils"
+import {
+  addDays,
+  assertNever,
+  counted,
+  formatDay,
+  timeOfDay,
+} from "@some-ui/core-utils"
 
 import type { Ask, AskDay, Concern, NextStep, Work } from "./concerns"
 
@@ -43,8 +49,8 @@ function dayBeside(day: string, today: string): string {
   return day === addDays(today, 1) ? "tomorrow" : formatDay(day)
 }
 
-function daySaid({ is, day }: AskDay, today: string): string {
-  const said = dayBeside(day, today)
+function daySaid({ is, day, minutes }: AskDay, today: string): string {
+  const said = `${dayBeside(day, today)}${minutes === null ? "" : `, ${timeOfDay(minutes)}`}`
   const past = day < today
   switch (is) {
     case "answer-by": {

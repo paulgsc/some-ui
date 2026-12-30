@@ -3,7 +3,7 @@
  * on me is in exactly one concern and one next step, by what its message says
  * and never by a guess, and answering one touches no other.
  */
-import type { Request } from "@some-ui/job-desk"
+import type { Request, When } from "@some-ui/job-desk"
 import { BOARD_NOTICE_NOTES, JobBriefSchema } from "@some-ui/job-desk"
 import { sampleBrief } from "@some-ui/job-desk/sample"
 import { describe, expect, it } from "vitest"
@@ -566,8 +566,8 @@ describe("asksOf", () => {
 
   it("puts each ask of the inbox in its own next step, the soonest first", () => {
     expect(asksIn(inbox()).map(said)).toEqual([
-      ["Northline Systems", "choose-time", "answer-by 2026-12-30"],
       ["Pine Network", "new-time", "answer-by 2026-12-30"],
+      ["Northline Systems", "choose-time", "answer-by 2026-12-30"],
       ["Tallgrass Freight", "choose-time", "answer-by 2026-12-31"],
       ["Tallgrass Freight", "take-online", "answer-by 2027-01-02"],
       ["Eastbank Tech", "send-something", "answer-by 2027-01-03"],
@@ -854,9 +854,13 @@ describe("asksOf", () => {
 })
 
 describe("the day an ask names", () => {
-  const dayWith = (part: Partial<Request>): Ask["day"] | undefined => {
-    const jobs = inbox()
-    const id = "mail-18f0000000000005"
+  const TIMES = "mail-18f0000000000005"
+  /** Gives `id`'s ask on `jobs` other facts, by a deck written again. */
+  const rewrite = (
+    jobs: ReturnType<typeof inbox>,
+    id: string,
+    part: Partial<Request>
+  ): void => {
     const deck = jobs
       .getSnapshot()
       .state.briefs.find((b) => b.file.outcomeId === id)?.file
@@ -869,7 +873,30 @@ describe("the day an ask names", () => {
       name,
       []
     )
-    return asksIn(jobs).find((a) => a.id === id)?.day
+  }
+  const dayWith = (part: Partial<Request>): Ask["day"] | undefined => {
+    const jobs = inbox()
+    rewrite(jobs, TIMES, part)
+    return asksIn(jobs).find((a) => a.id === TIMES)?.day
+  }
+  const whenOf = (
+    day: string,
+    time: string | null,
+    zone: string | null
+  ): When =>
+    time === null
+      ? { day, time, until: null, zone: null }
+      : { day, time, until: null, zone }
+  /** The order of two asks, `a` having come first, by the day each names to answer by. */
+  const orderOf = (a: When | null, b: When | null): ReadonlyArray<string> => {
+    const jobs = inbox()
+    const names = new Map([
+      ["mail-18f0000000000004", "a"],
+      [TIMES, "b"],
+    ])
+    for (const [id, name] of names)
+      rewrite(jobs, id, { replyBy: name === "a" ? a : b, happens: null })
+    return asksIn(jobs).flatMap(({ id }) => names.get(id) ?? [])
   }
   const at = {
     day: "2026-12-31",
@@ -882,22 +909,65 @@ describe("the day an ask names", () => {
     expect(dayWith({ replyBy: at })).toEqual({
       is: "answer-by",
       day: "2026-12-30",
+      minutes: 17 * 60,
     })
     expect(dayWith({ replyBy: null, happens: { is: "set", at } })).toEqual({
       is: "set",
       day: "2026-12-30",
+      minutes: 17 * 60,
     })
     expect(
       dayWith({ replyBy: null, happens: { is: "offered", times: [at] } })
-    ).toEqual({ is: "offered", day: "2026-12-30" })
+    ).toEqual({ is: "offered", day: "2026-12-30", minutes: 17 * 60 })
+  })
+
+  it("JT4: comes in the order it needs me, over every two asks of a day, a time, a zone and the order they came", () => {
+    // Each as the email gives it, in the order it needs me; those on one line are equal.
+    const ORDER: ReadonlyArray<ReadonlyArray<When | null>> = [
+      [whenOf("2026-12-30", "00:00", "America/Los_Angeles")],
+      // Noon here, by three clocks.
+      [
+        whenOf("2026-12-30", "12:00", "America/Los_Angeles"),
+        whenOf("2026-12-30", "15:00", "America/New_York"),
+        whenOf("2026-12-31", "05:00", "Asia/Seoul"),
+      ],
+      [whenOf("2026-12-30", "17:00", "America/Los_Angeles")],
+      // A day alone, a time whose zone it leaves out, and one none knows.
+      [
+        whenOf("2026-12-30", null, null),
+        whenOf("2026-12-30", "09:00", null),
+        whenOf("2026-12-30", "09:00", "Mars/Base"),
+      ],
+      [whenOf("2026-12-31", "00:00", "America/Los_Angeles")],
+      [null],
+    ]
+    const all = ORDER.flatMap((line, at) => line.map((when) => ({ at, when })))
+    const pairs = all.flatMap((a) => all.map((b) => [a, b] as const))
+    const wrong = pairs.filter(([first, second]) => {
+      const ids = orderOf(first.when, second.when)
+      // Equals keep the order they came in: the first here came first.
+      return (ids[0] === "a") !== first.at <= second.at
+    })
+    expect(pairs).toHaveLength(100)
+    expect(wrong).toEqual([])
   })
 
   it("is said as gone by once it is, and by its date past tomorrow", () => {
     const [ask] = asksIn(inbox())
-    const when = (is: AskDay["is"], day: string): string =>
-      CONCERN_WORDS.when({ ...ask, day: { is, day } }, TODAY)
+    const when = (
+      is: AskDay["is"],
+      day: string,
+      minutes: number | null = null
+    ): string =>
+      CONCERN_WORDS.when({ ...ask, day: { is, day, minutes } }, TODAY)
     expect(when("answer-by", "2026-12-28")).toBe("Answer was due Dec 28")
     expect(when("answer-by", TODAY)).toBe("Answer by today")
+    expect(when("answer-by", "2026-12-30", 12 * 60)).toBe(
+      "Answer by tomorrow, 12:00 PM"
+    )
+    expect(when("offered", "2027-01-04", 13 * 60)).toBe(
+      "Times until Jan 4, 1:00 PM"
+    )
     expect(when("set", "2026-12-28")).toBe("Was set for Dec 28")
     expect(when("set", "2026-12-30")).toBe("Set for tomorrow")
     expect(when("offered", "2026-12-28")).toBe("Times offered to Dec 28")
@@ -1093,7 +1163,8 @@ describe("JT2: what Today has shown", () => {
 
 describe("isNear", () => {
   it("is today, tomorrow and what went by, not the day after", () => {
-    const near = (day: string): boolean => isNear({ is: "set", day }, TODAY)
+    const near = (day: string): boolean =>
+      isNear({ is: "set", day, minutes: null }, TODAY)
     expect(["2026-12-20", TODAY, "2026-12-30", "2026-12-31"].map(near)).toEqual(
       [true, true, true, false]
     )
