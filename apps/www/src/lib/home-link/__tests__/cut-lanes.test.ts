@@ -1,23 +1,26 @@
 /**
  * @vitest-environment jsdom
  *
- * **KAA1 (promise): a run stopped part way keeps what home answered.**
+ * **KAA1 (promise): a run that ends part way keeps what home took.**
  *
- * - _Claim:_ however a lane's run ends, each record home answered it for stays
- *   answered on this phone, so the next goes on with what is left and home is
- *   sent none again (LA15).
- * - _Family:_ every lane (`LaneId`) × the write it was stopped after, each run
- *   of it stopped at its first until nothing is left.
+ * - _Claim:_ where a lane's run is stopped, or home goes silent or busy, each
+ *   record home took in it stays taken on this phone, so the next run goes on
+ *   with what is left and home is sent none of those again (LA15).
+ * - _Family:_ every lane (`LaneId`) × how the run ended (stopped, home silent,
+ *   home busy) × the write it ended after, each run ended after its first
+ *   until nothing is left.
  * - _Proof:_ this file, each lane's real run over what fits a fixture. A lane
  *   missing from `LANES` doesn't compile, but aph's, whose package is the phone
- *   build's alone: `packages/ui/aph`'s `lib/__tests__/sync.test.ts` holds it.
- *   Of the lanes with many kinds: Practice's sessions, shelf, LeetType log and
- *   hunches; the Jobs log; voice's notes on episodes; Rust Rounds' rounds,
- *   pastes and work spans. Their other kinds go by the same senders
- *   (`../leetype-log`, `../keyed-send`, core-utils' `eachInTurn`).
- * - _Tolerance:_ one the phone counts as home's only once read back (a sitting
- *   of Rust Rounds, a LeetType session, a reflection) goes again where the
- *   stop came between the two; home answers it as unchanged.
+ *   build's alone: `packages/ui/aph`'s `lib/__tests__/sync.test.ts` holds it,
+ *   stopped. Of the lanes with many kinds these are played: Practice's
+ *   sessions, shelf, LeetType log and hunches; the Jobs log; voice's notes on
+ *   episodes; Rust Rounds' rounds, pastes and work spans.
+ * - _Tolerance:_ the kinds not played are held by reading alone. One the phone
+ *   counts as home's only once read back (a sitting of Rust Rounds, a LeetType
+ *   session, a reflection) goes again where the end came between the two, and
+ *   so does the close of a span another device started, until its week is
+ *   read; home answers each as unchanged. What home refused may be offered
+ *   again: that is each kind's own.
  */
 import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
 import { inMemoryStorage, inSteps, isRecord } from "@some-ui/core-utils"
@@ -30,6 +33,7 @@ import {
 } from "@some-ui/rust-rounds"
 import { beforeEach, describe, expect, it } from "vitest"
 
+import { noAnswer } from "@/test-support/no-answer"
 import { sessionRecord } from "@/test-support/session-record"
 import { appEventsWaiting, recordEngagement } from "@/lib/app-events"
 import { ONE_OF_EACH } from "@/lib/clock/__tests__/one-of-each"
@@ -82,14 +86,28 @@ const LISTS: Readonly<Record<string, unknown>> = {
   "/rust-rounds": { rounds: [] },
 }
 
-/** Home, which keeps all it is sent and stops a run after `most` writes. */
-function home(most: number): Home & { readonly again: () => void } {
+/** How a run ends after its writes: as a request of it is answered then. */
+const ENDS: Readonly<Record<string, HomeCall>> = {
+  stopped: () => Promise.reject(new SyncStoppedError()),
+  "home silent": () => Promise.reject(noAnswer()),
+  "home busy": () => Promise.resolve({ status: 429, body: "{}" }),
+}
+
+/** Home, which keeps all it is sent, and ends a run by `end` after `most` writes. */
+function home(
+  most: number,
+  end: HomeCall
+): Home & {
+  readonly isCut: () => boolean
+  readonly again: () => void
+} {
   const runs: Array<Array<Went>> = [[]]
   const kept = new Map<string, string>()
   const sessions = new Map<string, Record<string, unknown>>()
   const spans = new Map<string, Record<string, unknown>>()
   const log = leetypeHome()
   let left = most
+  let isCut = false
   const answer = (
     status: number,
     body: unknown
@@ -98,7 +116,10 @@ function home(most: number): Home & { readonly again: () => void } {
     body: JSON.stringify(body),
   })
   const send: HomeCall = async (method, path, body) => {
-    if (left === 0) throw new SyncStoppedError()
+    if (left === 0) {
+      isCut = true
+      return end(method, path, body)
+    }
     const text = typeof body === "string" ? body : ""
     runs.at(-1)?.push({ method, what: `${method} ${path} ${text}` })
     if (method !== "GET") left -= 1
@@ -160,9 +181,11 @@ function home(most: number): Home & { readonly again: () => void } {
   return {
     send,
     runs,
+    isCut: () => isCut,
     again: (): void => {
       runs.push([])
       left = most
+      isCut = false
     },
   }
 }
@@ -368,23 +391,25 @@ beforeEach(() => {
   localStorage.clear()
 })
 
-describe("KAA1: a run stopped after a write goes on from there", () => {
-  it.each(Object.entries(LANES))("%s", async (_, lane) => {
+describe("KAA1: a run ended after a write goes on from there", () => {
+  const each = Object.entries(LANES).flatMap(([name, lane]) =>
+    Object.entries(ENDS).map(([how, end]) => [name, how, lane, end] as const)
+  )
+  it.each(each)("%s, %s", async (_, _how, lane, end) => {
     const run = lane()
-    const at = home(1)
-    let ended: HomeExchanged | "stopped" = "stopped"
-    while (ended === "stopped" && at.runs.length < 100) {
-      ended = await run(at.send).catch((error: unknown) => {
-        if (error instanceof SyncStoppedError) return "stopped" as const
-        throw error
-      })
-      if (ended === "stopped") at.again()
+    const at = home(1, end)
+    let ended = await run(at.send).catch(() => null)
+    // Until a run goes through whole; a real one that heard busy says so.
+    while (at.isCut() && at.runs.length < 100) {
+      at.again()
+      ended = await run(at.send).catch(() => null)
     }
+    expect(at.isCut()).toBe(false)
     expect(ended).toEqual({ kind: "synced" })
     const writes = at.runs.map(writesOf)
     expect(writes.flat().length).toBeGreaterThanOrEqual(MANY)
-    // One each, but for the last run, which may only read.
-    expect(writes.slice(0, -1).every((each) => each.length === 1)).toBe(true)
+    // Something new each, but for the last run, which may only read.
+    expect(writes.slice(0, -1).every((went) => went.length === 1)).toBe(true)
     expect(new Set(writes.flat()).size).toBe(writes.flat().length)
   })
 })
