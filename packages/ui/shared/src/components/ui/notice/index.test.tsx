@@ -180,6 +180,19 @@ describe("NP1: a passing notice goes by itself (#4645)", () => {
     hidden.mockRestore()
   })
 
+  it("says nothing more once closed, as its page goes and comes back", () => {
+    const onDismiss = vi.fn()
+    render(
+      <Notice passing dismissible onDismiss={onDismiss}>
+        Kept
+      </Notice>
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }))
+    fireEvent(document, new Event("visibilitychange"))
+    wait(10_000)
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+  })
+
   it("and no other does", () => {
     render(<Notice dismissible>Not kept</Notice>)
     wait(60_000)

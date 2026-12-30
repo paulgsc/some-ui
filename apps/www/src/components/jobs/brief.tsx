@@ -382,11 +382,9 @@ export const BriefScreen = ({
   // What I began on it, kept on this phone until I say (`./drafts`).
   const draft = draftOf(drafts, askOwner(outcomeId), "ask") ?? BLANK
   const isOwed = view.step.state === "owed"
-  // Among new requests still: beginning it moves it to my work (#4643).
-  const isNew =
-    isOwed &&
-    draftOf(drafts, askOwner(outcomeId), "ask") === null &&
-    !savedForLater(state.log).has(outcomeId)
+  /** Where Today has it, or nowhere once it waits on me no more. */
+  const placeNow = (): Ask["at"] | undefined =>
+    asksOf(state, drafts).find((a) => a.id === outcomeId)?.at
   const isSaved = isOwed && savedForLater(state.log).has(outcomeId)
   const [{ kept, keptNth }, setLast] = useState<{
     kept: Kept
@@ -443,18 +441,20 @@ export const BriefScreen = ({
       )}
       <Problem />
       {/* What the phone couldn't write, the record says itself. */}
-      {kept !== null && (problem === null || kept !== "not-kept") && (
-        <Notice
-          key={keptNth}
-          passing={kept === "kept" || kept === "later" || kept === "begun"}
-          tone={
-            kept === "not-kept" || kept === "partly" ? "warning" : "neutral"
-          }
-          onDismiss={() => setKept(null)}
-        >
-          {KEPT[kept]}
-        </Notice>
-      )}
+      {kept !== null &&
+        (problem === null || kept !== "not-kept") &&
+        (kept !== "begun" || placeNow() === "started") && (
+          <Notice
+            key={keptNth}
+            passing={kept === "kept" || kept === "later" || kept === "begun"}
+            tone={
+              kept === "not-kept" || kept === "partly" ? "warning" : "neutral"
+            }
+            onDismiss={() => setKept(null)}
+          >
+            {KEPT[kept]}
+          </Notice>
+        )}
       {names === null ? (
         <p className="text-muted-foreground text-sm">{W.noAsk}</p>
       ) : (
@@ -509,7 +509,9 @@ export const BriefScreen = ({
               }
               onOpen={() => {
                 if (!isOwed) return
+                const isNew = placeNow() === "new"
                 keepDraft(outcomeId, { ...draft, openedOn: today })
+                // It moves to my work, and isn't gone from Today (#4643).
                 if (isNew) setKept("begun")
               }}
             >

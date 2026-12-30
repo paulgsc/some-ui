@@ -15,8 +15,8 @@
  * follows its tone (`danger` is an alert, the rest are status) unless given.
  *
  * NP1 (promise, Change-Kind: defect, #4645):
- * - Claim: a notice that is `passing` goes by itself `PASSING_MS` after it is
- *   shown, so what it covers (a wing's tabs, at the top of a page) is back in
+ * - Claim: a notice that is `passing` goes by itself once it has stood
+ *   `PASSING_MS` in front of me, so what it covers (a wing's tabs, at the top of a page) is back in
  *   reach without finding its close button.
  * - Family: left alone, the page out of sight meanwhile, closed before then, shown again after, its screen
  *   drawn again or left while it stands, and its close button focused.
