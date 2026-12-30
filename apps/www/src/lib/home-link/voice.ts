@@ -107,6 +107,9 @@ export const notCopied = (gone: ReadonlySet<string>): Array<Candidate> => {
 export const voiceLane: LaneOf<"voice"> = {
   id: "voice",
   exchange: sendVoice,
+  // No `whole`: a take moved along the conveyor isn't in `revision`, which
+  // also counts, so one note gone and another come read alike; and a recording
+  // is lost for good with the phone.
   // Losable only for a recording: its ideas, marks and videos can wait their turn. One
   // not copied yet moves `revision` once it is, or goes straight; one home
   // said was deleted for good is no recording it lacks.
