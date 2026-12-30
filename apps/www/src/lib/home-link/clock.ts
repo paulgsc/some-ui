@@ -49,6 +49,7 @@ export const clockLane: Lane = {
     sendClockRecords(send, clockRecords(), browserLocalStorage, pairing),
   // Append-only: the count moves exactly when a record is added.
   revision: () => clockRecords().length,
+  whole: () => clockRecords().length,
   subscribe: subscribeClockRecords,
   useCounts: (): LaneCounts => {
     const all = useSyncExternalStore(subscribeClockRecords, clockRecords)

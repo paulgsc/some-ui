@@ -1,5 +1,6 @@
 import { assertNever } from "./assert-never"
 import { addDays } from "./date-utils"
+import { encodeText } from "./string-utils"
 
 /**
  * An owed task (#3826, JOBMAIL-ACT): the generic node behind every flow
@@ -198,7 +199,7 @@ export function taskDueDay(
 
 /** The `mailto:` link that opens my mail app on a new message to `to`. */
 export const mailtoAddress = (to: string): string =>
-  `mailto:${encodeURIComponent(to).replace(/%40/g, "@")}`
+  `mailto:${encodeText(to).replace(/%40/g, "@")}`
 
 /**
  * The `mailto:` link that opens my mail app with a ready reply (RFC 6068):
@@ -207,6 +208,6 @@ export const mailtoAddress = (to: string): string =>
  */
 export function mailtoOf(act: TaskAct & { via: "reply" }): string {
   const encode = (text: string): string =>
-    encodeURIComponent(text.replace(/\r?\n/g, "\r\n"))
+    encodeText(text.replace(/\r?\n/g, "\r\n"))
   return `${mailtoAddress(act.to)}?subject=${encode(act.subject)}&body=${encode(act.body)}`
 }

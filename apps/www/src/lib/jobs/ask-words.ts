@@ -229,6 +229,9 @@ export const ASK_WORDS = {
   thenSay: "Answer them, then say here what you did.",
   onBoard: (board: Board): string =>
     `Open it on ${boardLabels[board]}, then say here what you did.`,
+  /** After I opened it: opened, never done. */
+  opened: (on: string): string =>
+    `You opened it ${formatDay(on)}. Say below what you did.`,
   /** Nothing but the email leads there. */
   inEmail: "If there’s a link, it’s in the email. Then say here what you did.",
 } as const

@@ -236,7 +236,8 @@ export function decisionsFile(
   // words, my reason or how ready I felt: no run reads them, and the file
   // leaves home (C3087).
   const nextSteps = fresh.flatMap((e) => {
-    if (e.type !== "answered") return []
+    // One put aside still waits on me, so no run may take it for answered.
+    if (e.type !== "answered" || e.answer === "later") return []
     const { id, at, outcomeId, answer } = e
     const on = e.answer === "scheduled" ? e.on : undefined
     return [{ id, at, outcomeId, answer, ...(on === undefined ? {} : { on }) }]

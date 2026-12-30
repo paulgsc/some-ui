@@ -9,7 +9,7 @@ import { sampleBrief } from "@some-ui/job-desk/sample"
 import { describe, expect, it } from "vitest"
 
 import { ASKS_NOW, seedRequests } from "@/test-support/jobs-asks"
-import { briefView } from "@/lib/jobs/briefs"
+import { booked, briefView } from "@/lib/jobs/briefs"
 import { CONCERN_WORDS } from "@/lib/jobs/concern-words"
 import type { Ask, AskDay, Level } from "@/lib/jobs/concerns"
 import {
@@ -17,17 +17,28 @@ import {
   asksOf,
   byConcern,
   byStep,
+  byWork,
   isNear,
   levelOf,
   levelSearch,
+  newOf,
   nextStepOf,
   opensConcern,
   opensStep,
+  opensWork,
   wayTo,
 } from "@/lib/jobs/concerns"
-import { applicationsOf, courseOf } from "@/lib/jobs/course"
+import {
+  applicationsOf,
+  courseOf,
+  savedForLater,
+  standingAnswers,
+} from "@/lib/jobs/course"
+import { askOwner } from "@/lib/jobs/drafts"
+import { decisionsFile } from "@/lib/jobs/files"
 import type { JobEvent } from "@/lib/jobs/model"
 import { createJobsRuntime } from "@/lib/jobs/runtime"
+import { EventSchema } from "@/lib/jobs/stored"
 import { followed, letGo, opened, tidings } from "@/lib/jobs/today-list"
 
 import { digest, ports } from "./fixture"
@@ -44,7 +55,8 @@ const inbox = (): ReturnType<typeof createJobsRuntime> => {
 }
 const asksIn = (
   jobs: ReturnType<typeof createJobsRuntime>
-): ReadonlyArray<Ask> => asksOf(jobs.getSnapshot().state)
+): ReadonlyArray<Ask> =>
+  asksOf(jobs.getSnapshot().state, jobs.getSnapshot().drafts)
 
 const said = (a: Ask): ReadonlyArray<string | null> => [
   a.company,
@@ -350,6 +362,177 @@ describe("asksOf", () => {
     ])
   })
 
+  it("moves an ask I began, put aside or booked with no day to my work, out of every concern", () => {
+    const jobs = inbox()
+    const TIMES = "mail-18f0000000000005"
+    const OFFER = "mail-18f0000000000008"
+    const PINE = "mail-18f0000000000009"
+    const TEST = "mail-18f0000000000004"
+    const work = (): unknown =>
+      byWork(asksIn(jobs)).map((g) => [g.key, g.asks.map((a) => a.id)])
+    const total = newOf(asksIn(jobs)).length
+    jobs.draft(askOwner(TIMES), {
+      form: "ask",
+      open: null,
+      day: "",
+      note: "",
+      wholeJob: false,
+      openedOn: TODAY,
+    })
+    expect(jobs.answerOutcome(OFFER, { answer: "later" })).toBe(true)
+    jobs.answerOutcome(PINE, { answer: "scheduled" })
+    // A test I set myself to do is no booking to confirm.
+    jobs.answerOutcome(TEST, { answer: "scheduled" })
+    expect(work()).toEqual([
+      ["started", [TIMES]],
+      ["later", [OFFER]],
+      ["awaiting", [PINE]],
+    ])
+    expect(newOf(asksIn(jobs))).toHaveLength(total - 4)
+    expect(byConcern(asksIn(jobs)).map((g) => g.key)).not.toContain("offer")
+    expect(opensWork(byWork(asksIn(jobs))[1])).toBe(`ask:${OFFER}`)
+    // Their word of the day takes it to what is coming up.
+    jobs.keeping.merged(
+      [
+        {
+          id: `booking-${PINE}-18f0000000000099`,
+          at: "2026-12-30T01:00:00Z",
+          type: "step-booking",
+          outcomeId: PINE,
+          source: "mail",
+          says: "booked",
+          appointment: {
+            at: {
+              day: "2026-12-31",
+              time: "10:00",
+              until: null,
+              zone: "America/Los_Angeles",
+            },
+            mode: null,
+            join: null,
+            place: null,
+          },
+        },
+      ],
+      false,
+      0
+    )
+    expect(asksIn(jobs).some((a) => a.id === PINE)).toBe(false)
+    expect(
+      booked(jobs.getSnapshot().state).find((b) => b.outcomeId === PINE)?.on
+    ).toBe("2026-12-31")
+    // Answered, it leaves, and its draft with it.
+    jobs.answerOutcome(TIMES, { answer: "done" })
+    jobs.answerOutcome(OFFER, { answer: "no-go", reason: "pay" })
+    expect(work()).toEqual([])
+    expect(jobs.getSnapshot().drafts).toEqual({})
+  })
+
+  it("awaits no day of a job that ended, and offers later only on what waits", () => {
+    const jobs = inbox()
+    const PINE = "mail-18f0000000000009"
+    jobs.answerOutcome(PINE, { answer: "scheduled" })
+    // One that matched no job may be put aside too.
+    expect(
+      jobs.answerOutcome("mail-18f0000000000013", { answer: "later" })
+    ).toBe(true)
+    const ended = (id: string, fingerprint: string): JobEvent => ({
+      id,
+      at: "2026-12-29T23:30:00Z",
+      type: "outcome",
+      fingerprint,
+      event: "rejected",
+      on: TODAY,
+      note: "",
+      source: "mail",
+    })
+    jobs.keeping.merged(
+      [
+        ended("r1", "pine network|infrastructure engineer|not stated"),
+        ended("r2", "ridge computing|systems software engineer|not stated"),
+      ],
+      false,
+      0
+    )
+    expect(asksIn(jobs).filter((a) => a.at === "awaiting")).toEqual([])
+    expect(
+      jobs.answerOutcome("mail-18f0000000000008", { answer: "later" })
+    ).toBe(false)
+  })
+
+  it("keeps what I began on one I put aside, across a relaunch", () => {
+    const given = ports({ now: () => new Date(ASKS_NOW), dayOf: () => TODAY })
+    const jobs = createJobsRuntime(given)
+    seedRequests(jobs)
+    const id = "mail-18f0000000000008"
+    const draft = {
+      form: "ask",
+      open: "no-go",
+      day: "",
+      note: "Too low",
+      wholeJob: false,
+      openedOn: null,
+    } as const
+    jobs.draft(askOwner(id), draft)
+    jobs.answerOutcome(id, { answer: "later" })
+    expect(asksIn(jobs).find((a) => a.id === id)?.at).toBe("later")
+    const again = createJobsRuntime(given)
+    expect(again.getSnapshot().drafts).toEqual({ [askOwner(id)]: draft })
+    // Whatever I had begun.
+    const more = {
+      ...draft,
+      open: "scheduled",
+      day: "2026-12-31",
+      wholeJob: true,
+      openedOn: "2026-12-29",
+    } as const
+    again.draft(askOwner(id), more)
+    expect(createJobsRuntime(given).getSnapshot().drafts).toEqual({
+      [askOwner(id)]: more,
+    })
+  })
+
+  it('lets no "later" stand over an answer, whichever came first, nor any file say it', () => {
+    const id = "mail-18f0000000000008"
+    const at = (n: number): string => `2026-12-29T23:0${String(n)}:00Z`
+    const later: JobEvent = {
+      id: "l1",
+      at: at(1),
+      type: "answered",
+      outcomeId: id,
+      answer: "later",
+    }
+    const no: JobEvent = {
+      id: "n1",
+      at: at(2),
+      type: "answered",
+      outcomeId: id,
+      answer: "no-go",
+      reason: "pay",
+    }
+    for (const log of [
+      [later, no],
+      [{ ...no, at: at(0) }, later],
+    ]) {
+      const jobs = inbox()
+      jobs.keeping.merged(log, false, 0)
+      const { state } = jobs.getSnapshot()
+      expect(asksIn(jobs).some((a) => a.id === id)).toBe(false)
+      expect(standingAnswers(state.log).get(id)?.answer).toBe("no-go")
+      expect(savedForLater(state.log).size).toBe(0)
+      // Offered on none that has an answer.
+      expect(jobs.answerOutcome(id, { answer: "later" })).toBe(false)
+    }
+    const jobs = inbox()
+    expect(jobs.answerOutcome(id, { answer: "later" }, "words")).toBe(false)
+    jobs.answerOutcome(id, { answer: "later" })
+    const { state } = jobs.getSnapshot()
+    expect(decisionsFile(state, TODAY, ASKS_NOW)).toBeNull()
+    expect(EventSchema.parse(state.log.at(-1))).toMatchObject({
+      answer: "later",
+    })
+  })
+
   it("lists an ask once though its posting was picked twice, the longest waiting first", () => {
     const pick = digest("2026-12-20").picks[0]
     const twin = digest("2026-12-21").picks[0]
@@ -557,10 +740,13 @@ describe("a tap on a row", () => {
 
   it("leads where its page says", () => {
     expect(
-      (["concern:offer", "step:decide", "ask:mail-1-a2"] as const).map(wayTo)
+      (
+        ["concern:offer", "step:decide", "work:later", "ask:mail-1-a2"] as const
+      ).map(wayTo)
     ).toEqual([
       { search: { concern: "offer" } },
       { search: { step: "decide" } },
+      { search: { work: "later" } },
       { ask: "mail-1-a2" },
     ])
   })
@@ -576,7 +762,8 @@ describe("a level", () => {
       at: "asks",
       step: "decide",
     })
-    expect(at({ concern: "offers", step: "toString" })).toEqual({
+    expect(at({ work: "later" })).toEqual({ at: "work", work: "later" })
+    expect(at({ concern: "offers", step: "toString", work: "x" })).toEqual({
       at: "concerns",
     })
   })

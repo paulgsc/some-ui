@@ -98,6 +98,7 @@ export const quickfireLane: Lane = {
     ])
   },
   revision: () => phoneQuickfireStore().revision(),
+  whole: () => phoneQuickfireStore().revision(),
   subscribe: (listener) => phoneQuickfireStore().subscribe(listener),
   useCounts: (): LaneCounts => {
     const store = phoneQuickfireStore()

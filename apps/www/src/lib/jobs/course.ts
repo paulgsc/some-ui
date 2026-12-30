@@ -60,7 +60,7 @@ export function standingOutcomes(
  * (`step-settled`, JOBMAIL-ACT: booked, done or lapsed; `step-booking`,
  * #4550: booked, or called off).
  */
-function stepsTaken(log: ReadonlyArray<JobEvent>): ReadonlySet<string> {
+export function stepsTaken(log: ReadonlyArray<JobEvent>): ReadonlySet<string> {
   return new Set([
     ...standingAnswers(log).keys(),
     ...log.flatMap((e) =>
@@ -134,8 +134,10 @@ function outcomesFor(
     )
 }
 
-/** An answer I gave to what waited on me. */
-type Answered = JobEvent & { type: "answered" }
+type AnyAnswer = JobEvent & { type: "answered" }
+
+/** An answer I gave to what waited on me; one put aside is none (`savedForLater`). */
+export type Answered = Exclude<AnyAnswer, { answer: "later" }>
 
 /**
  * The answer that stands for each outcome or reply I answered, by its id:
@@ -152,7 +154,8 @@ export function standingAnswers(
   )
   const standing = new Map<string, Answered>()
   for (const e of log) {
-    if (e.type !== "answered" || withdrawn.has(e.outcomeId)) continue
+    if (e.type !== "answered" || e.answer === "later") continue
+    if (withdrawn.has(e.outcomeId)) continue
     const held = standing.get(e.outcomeId)
     if (
       held === undefined ||
@@ -163,6 +166,22 @@ export function standingAnswers(
     }
   }
   return standing
+}
+
+/** What I put aside for later and haven't answered since, by its ask's id. */
+export function savedForLater(
+  log: ReadonlyArray<JobEvent>
+): ReadonlySet<string> {
+  const answered = standingAnswers(log)
+  return new Set(
+    log.flatMap((e) =>
+      e.type === "answered" &&
+      e.answer === "later" &&
+      !answered.has(e.outcomeId)
+        ? [e.outcomeId]
+        : []
+    )
+  )
 }
 
 /**
@@ -315,7 +334,7 @@ export function openAskIds(log: ReadonlyArray<JobEvent>): ReadonlySet<string> {
 }
 
 /** An ask that waits on me, and the job it is about: its fingerprint, or null when it matched none. */
-type WaitingAsk = Owed & { readonly fingerprint: string | null }
+export type WaitingAsk = Owed & { readonly fingerprint: string | null }
 
 /**
  * Every ask in `log` that waits on me: of a job, whether or not an

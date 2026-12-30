@@ -56,6 +56,7 @@ export const appEventsLane: Lane = {
   // Both only grow: an event kept or let go, or one home refused going again
   // under another version of it (RFA1).
   revision: () => appEventsRevision() + refusedAgain.getSnapshot(),
+  whole: () => appEventsRevision() + refusedAgain.getSnapshot(),
   subscribe: (listener) => {
     const events = subscribeAppEvents(listener)
     const again = refusedAgain.subscribe(listener)

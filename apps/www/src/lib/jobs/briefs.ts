@@ -24,7 +24,7 @@ import {
 } from "@some-ui/job-desk"
 
 import { BRIEF_WORDS } from "./brief-words"
-import type { Application, Owed } from "./course"
+import type { Answered, Application, Owed } from "./course"
 import {
   applicationsOf,
   isYours,
@@ -34,8 +34,6 @@ import {
 } from "./course"
 import type { JobEvent, JobsState } from "./model"
 import { byRecorded, debriefOf } from "./standing"
-
-type Answered = JobEvent & { type: "answered" }
 
 /** What stands of each step mail speaks of, by the reply's id (`settledIn`). */
 const settledSteps = (state: JobsState): ReadonlyMap<string, Settlement> =>
@@ -341,13 +339,21 @@ export function booked(
   const briefs = standingBriefs(state.briefs)
   const applications = applicationsOf(state)
   const answers = standingAnswers(state.log)
+  const settled = settledSteps(state)
+  const mailedDay = (e: Settlement | undefined): string | null => {
+    const step = stepState(null, e ?? null)
+    return step.state === "scheduled" ? step.on : null
+  }
   const going = [
     ...[...answers.values()].filter(goingThrough).map((a) => ({
       outcomeId: a.outcomeId,
       id: a.id,
-      on: a.answer === "scheduled" ? (a.on ?? null) : null,
+      // With no day of mine, the one my mail has since.
+      on:
+        (a.answer === "scheduled" ? a.on : undefined) ??
+        mailedDay(settled.get(a.outcomeId)),
     })),
-    ...[...settledSteps(state).values()].flatMap((e) => {
+    ...[...settled.values()].flatMap((e) => {
       const step = stepState(null, e)
       return step.state === "scheduled" && !answers.has(e.outcomeId)
         ? [{ outcomeId: e.outcomeId, id: e.id, on: step.on }]

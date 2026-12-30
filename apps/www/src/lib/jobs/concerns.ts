@@ -17,8 +17,18 @@ import type { Board, NextStepKind, Request } from "@some-ui/job-desk"
 import { ownDay, requestOf, standingBriefs, stepOf } from "@some-ui/job-desk"
 
 import { namesOf } from "./briefs"
-import type { Owed } from "./course"
-import { applicationsOf, noticeBoard, waitingAsks } from "./course"
+import type { Owed, WaitingAsk } from "./course"
+import {
+  applicationsOf,
+  isYours,
+  noticeBoard,
+  openAskIds,
+  savedForLater,
+  standingAnswers,
+  waitingAsks,
+} from "./course"
+import type { FormDrafts } from "./drafts"
+import { askOwner, draftOf } from "./drafts"
 import type { JobsState } from "./model"
 
 /** The five, in the order Today lists them. */
@@ -73,10 +83,26 @@ export type AskDay = {
   readonly day: string
 }
 
-/** One ask that waits on me. */
+/** My own work, in the order Today lists it, apart from what is new. */
+const WORKS = ["started", "later", "awaiting"] as const
+
+/**
+ * What of my work an ask is: `started`, one I began and haven't answered, on
+ * this phone; `later`, one I put aside; `awaiting`, a call or interview I
+ * said I booked, its day not known yet by me or my mail.
+ */
+export type Work = (typeof WORKS)[number]
+
+function isWork(value: unknown): value is Work {
+  return WORKS.some((w) => w === value)
+}
+
+/** One ask that waits on me, or on their word (`awaiting`). */
 export type Ask = {
   /** Its event's id. */
   readonly id: string
+  /** Its one place: new, or part of my work. */
+  readonly at: "new" | Work
   readonly step: NextStep
   /** Its application's fingerprint, or null when it matched none. */
   readonly job: string | null
@@ -169,22 +195,70 @@ const soonest = (a: Ask, b: Ask): number =>
   a.on.localeCompare(b.on) ||
   a.id.localeCompare(b.id)
 
-/** Every ask that waits on me, the soonest first. */
-export function asksOf(state: JobsState): ReadonlyArray<Ask> {
+/** What I said I booked with no day, while its job goes on and no mail says one. */
+function awaitingDay(state: JobsState): ReadonlyArray<WaitingAsk> {
+  const open = openAskIds(state.log)
+  const answers = standingAnswers(state.log)
+  const settled = new Set(
+    state.log.flatMap((e) =>
+      e.type === "step-settled" || e.type === "step-booking"
+        ? [e.outcomeId]
+        : []
+    )
+  )
+  return state.log.flatMap((e) => {
+    if (e.type !== "outcome" || !isYours(e.event)) return []
+    const a = answers.get(e.id)
+    return a?.answer === "scheduled" &&
+      a.on === undefined &&
+      open.has(e.id) &&
+      !settled.has(e.id)
+      ? [
+          {
+            id: e.id,
+            event: e.event,
+            on: e.on,
+            fingerprint: e.fingerprint,
+          },
+        ]
+      : []
+  })
+}
+
+/** Every ask that waits on me, or awaits a day, the soonest first. */
+export function asksOf(
+  state: JobsState,
+  drafts: FormDrafts
+): ReadonlyArray<Ask> {
   const briefs = standingBriefs(state.briefs)
+  const later = savedForLater(state.log)
   const applications = applicationsOf(state)
-  const asks = waitingAsks(state.log).map(({ id, event, on, fingerprint }) => {
+  const placeOf = (id: string): Ask["at"] => {
+    if (later.has(id)) return "later"
+    return draftOf(drafts, askOwner(id), "ask") === null ? "new" : "started"
+  }
+  const ask = (
+    { id, event, on, fingerprint }: WaitingAsk,
+    at: Ask["at"]
+  ): Ask => {
     const brief = briefs.get(id)
     const names = namesOf(state, applications, id)
     const request = brief === undefined ? null : requestOf(brief)
     const step = brief === undefined ? null : stepOf(brief)
     return {
       id,
+      at,
       job: fingerprint,
       company: names?.company ?? "",
       role: names?.role ?? null,
       on,
-      day: dayOfAsk(request, step?.by),
+      // One I answered owes them no day: only the one it is set for.
+      day:
+        at !== "awaiting"
+          ? dayOfAsk(request, step?.by)
+          : request?.happens?.is === "set"
+            ? { is: "set", day: ownDay(request.happens.at) }
+            : null,
       step: nextStepOf({
         matched: fingerprint !== null,
         event,
@@ -194,8 +268,13 @@ export function asksOf(state: JobsState): ReadonlyArray<Ask> {
         board: noticeBoard(state.log, id),
       }),
     }
-  })
-  return asks.sort(soonest)
+  }
+  return [
+    ...waitingAsks(state.log).map((w) => ask(w, placeOf(w.id))),
+    ...awaitingDay(state)
+      .map((w) => ask(w, "awaiting"))
+      .filter((a) => concernOf(a.step) === "interview"),
+  ].sort(soonest)
 }
 
 /** Those of `asks` that `level` lists. */
@@ -212,6 +291,9 @@ export const asksAt = (
     }
     case "asks": {
       return asks.filter((a) => a.step === level.step)
+    }
+    case "work": {
+      return asks.filter((a) => a.at === level.work)
     }
     default: {
       return assertNever(level)
@@ -233,11 +315,15 @@ function grouped<K>(
   })
 }
 
+/** Those not begun, put aside or booked: what a concern counts. */
+export const newOf = (asks: ReadonlyArray<Ask>): ReadonlyArray<Ask> =>
+  asks.filter((a) => a.at === "new")
+
 /** The concerns that hold any of `asks`, in Today's order. */
 export const byConcern = (
   asks: ReadonlyArray<Ask>
 ): ReadonlyArray<Group<Concern>> =>
-  grouped(CONCERNS, asks, (a) => concernOf(a.step))
+  grouped(CONCERNS, newOf(asks), (a) => concernOf(a.step))
 
 /** The next steps of `concern` that hold any of `asks`. */
 export const byStep = (
@@ -246,18 +332,30 @@ export const byStep = (
 ): ReadonlyArray<Group<NextStep>> =>
   grouped(
     NEXT_STEPS.filter((s) => concernOf(s) === concern),
-    asks,
+    newOf(asks),
     (a) => a.step
   )
+
+/** My work that holds any of `asks`, in Today's order. */
+export const byWork = (asks: ReadonlyArray<Ask>): ReadonlyArray<Group<Work>> =>
+  WORKS.flatMap((key) => {
+    const own = asks.filter((a) => a.at === key)
+    return own.length === 0 ? [] : [{ key, asks: own }]
+  })
 
 /** Where Today stands: every concern, one concern's next steps, or one step's asks. */
 export type Level =
   | { readonly at: "concerns" }
   | { readonly at: "steps"; readonly concern: Concern }
   | { readonly at: "asks"; readonly step: NextStep }
+  | { readonly at: "work"; readonly work: Work }
 
 /** What a row opens, as the page its card names. */
-export type Page = `concern:${Concern}` | `step:${NextStep}` | `ask:${string}`
+export type Page =
+  | `concern:${Concern}`
+  | `step:${NextStep}`
+  | `work:${Work}`
+  | `ask:${string}`
 
 /** The way to `page`: a level of Today's by its address, or an ask by its id. */
 export function wayTo(
@@ -266,12 +364,13 @@ export function wayTo(
   const at = page.indexOf(":")
   const name = page.slice(at + 1)
   if (page.startsWith("ask:")) return { ask: name }
-  return {
-    search: {
-      ...(isConcern(name) ? { concern: name } : {}),
-      ...(isNextStep(name) ? { step: name } : {}),
-    },
-  }
+  return { search: levelSearch({ concern: name, step: name, work: name }) }
+}
+
+/** What a tap on a row of my work opens: its asks, or its one ask itself. */
+export function opensWork({ key, asks }: Group<Work>): Page {
+  const [only, ...rest] = asks
+  return rest.length === 0 ? `ask:${only.id}` : `work:${key}`
 }
 
 /** What a tap on a next step's row opens: its asks, or its one ask itself. */
@@ -287,9 +386,10 @@ export function opensConcern({ key, asks }: Group<Concern>): Page {
 }
 
 /** A level as the address says it. */
-export type LevelSearch = { concern?: Concern; step?: NextStep }
+export type LevelSearch = { concern?: Concern; step?: NextStep; work?: Work }
 
-export function levelOf({ concern, step }: LevelSearch): Level {
+export function levelOf({ concern, step, work }: LevelSearch): Level {
+  if (work !== undefined) return { at: "work", work }
   if (step !== undefined) return { at: "asks", step }
   return concern === undefined ? { at: "concerns" } : { at: "steps", concern }
 }
@@ -298,7 +398,9 @@ export function levelOf({ concern, step }: LevelSearch): Level {
 export const levelSearch = ({
   concern,
   step,
+  work,
 }: Record<string, unknown>): LevelSearch => ({
   ...(isConcern(concern) ? { concern } : {}),
   ...(isNextStep(step) ? { step } : {}),
+  ...(isWork(work) ? { work } : {}),
 })
