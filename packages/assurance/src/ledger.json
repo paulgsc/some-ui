@@ -5628,6 +5628,11 @@
               "ref": "server:crates/db/auth/src/repository.rs#what_home_refused_is_counted_for_each_phone_and_kind"
             },
             {
+              "class": "structural",
+              "says": "A Rust or interview week's send that didn't reach home by its deadline, which the requirement leaves out, is in the phone's count all the same since some-ui#4655, until the person was told of it there (WL1).",
+              "ref": "some-ui:apps/www/src/lib/home-link/__tests__/week-late.test.tsx"
+            },
+            {
               "class": "unknown",
               "says": "Whether something refused in real use reaches the owner's Slack, and then the word that it is over.",
               "ref": "some-ui#4582"
