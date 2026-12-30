@@ -1241,6 +1241,20 @@ describe("HERD8: no lane keeps the line from another as pressing", () => {
     expect(home.sent).toHaveLength(55)
   })
 
+  it("ends a turn at 20 requests once home took one, however few of them are writes", async () => {
+    const home = await pairedHome()
+    // One write, and then a list longer than two turns.
+    const long = shaped("jobs", (took) => [
+      ...puts(["first"].filter((item) => !took.has(item))),
+      ...gets(TURN_REQUESTS * 2),
+    ])
+    const other = backlog("practice", 5)
+    await until(() => other.left() === 0)
+    expect(home.sent.indexOf("jobs/first")).toBe(0)
+    expect(before(home.sent, "practice/")).toBe(TURN_REQUESTS)
+    await until(() => long.through())
+  })
+
   it("never cuts a run with recordings home lacks", async () => {
     const home = await pairedHome()
     const voice = backlog("voice", 30, true)
