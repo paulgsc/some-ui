@@ -6,6 +6,7 @@ import type { MailEvent } from "@job-desk/mail"
 import { mailFileName, mailFindings, parseMailEvent } from "@job-desk/mail"
 import type { NextStepAnswer } from "@job-desk/next-step"
 import { rehearsalsOwed } from "@job-desk/rehearsal"
+import { sampleRequests } from "@job-desk/sample"
 import type { JobStep } from "@job-desk/step"
 import {
   dueDay,
@@ -755,5 +756,209 @@ describe("which steps are owed a mock session (#3844)", () => {
     expect(
       owed({ ...asked, recorded: [decisions({ outcomes: [ended] })] }).owed
     ).toEqual([])
+  })
+})
+
+describe("the exact request's steps (#4555, gates 2 to 4)", () => {
+  const day = (on: string): unknown => ({
+    day: on,
+    time: null,
+    until: null,
+    zone: null,
+  })
+  type Asks = {
+    readonly replyBy?: string
+    readonly set?: string
+    readonly replaces?: string
+  }
+  const asked = (
+    outcomeId: string,
+    { replyBy, set, replaces }: Asks = {}
+  ): { name: string; file: JobBrief } => {
+    const sample = sampleRequests().find((s) => s.message === "M06")
+    if (sample === undefined) throw new Error("M06")
+    const [request, ...rest] = sample.brief.cards
+    const file = parsedBrief({
+      ...sample.brief,
+      outcomeId,
+      cards: [
+        {
+          ...request,
+          kind: "interview",
+          replyBy: replyBy === undefined ? null : day(replyBy),
+          happens: set === undefined ? null : { is: "set", at: day(set) },
+          replaces: replaces ?? null,
+        },
+        ...rest,
+      ],
+    })
+    return { name: briefFileName(outcomeId), file }
+  }
+  const booking = (
+    outcomeId: string,
+    n: number,
+    on: string | null
+  ): MailEvent => {
+    const parsed = parseMailEvent(
+      JSON.stringify({
+        schema: "some-ui.job-booking/1",
+        id: `booking-${outcomeId}-18f000000000010${String(n)}`,
+        outcomeId,
+        sent: `2026-12-0${String(n)}T18:00:00Z`,
+        ...(on === null
+          ? { says: "cancelled" }
+          : {
+              says: "booked",
+              appointment: { at: day(on), mode: null, join: null, place: null },
+            }),
+      })
+    )
+    if (!parsed.ok) throw new Error(parsed.problem)
+    return parsed.value
+  }
+  const work = (
+    mail: ReadonlyArray<MailEvent>,
+    briefs: ReadonlyArray<{ name: string; file: JobBrief }>,
+    {
+      today = "2026-12-10",
+      nextSteps = [],
+      withdrawals = [],
+    }: {
+      today?: string
+      nextSteps?: Decisions["nextSteps"]
+      withdrawals?: Decisions["withdrawals"]
+    } = {}
+  ): ReturnType<typeof stepWork> & { rehearsed: ReadonlyArray<unknown> } => {
+    const input = {
+      mail,
+      recorded: [decisions({ nextSteps, withdrawals })],
+      since: "2026-07-14",
+      held: [],
+      briefs,
+      today,
+    }
+    return {
+      ...stepWork(input),
+      rehearsed: rehearsalsOwed({ ...input, rehearsed: new Set() }).owed.map(
+        (r) => [r.outcomeId, r.on]
+      ),
+    }
+  }
+  const listed = (
+    ...args: Parameters<typeof work>
+  ): ReadonlyArray<readonly [string, string | null, boolean]> =>
+    work(...args).appointments.map((a) => [a.outcomeId, a.due, a.done])
+
+  it("lapses only once the day it is set for has gone too, and is rehearsed for that day", () => {
+    const both = asked("mail-1", { replyBy: "2026-12-05", set: "2026-12-12" })
+    const mail = [outcome("mail-1")]
+    expect(work(mail, [both]).due).toEqual([])
+    expect(work(mail, [both]).rehearsed).toEqual([["mail-1", "2026-12-12"]])
+    expect(
+      work(mail, [both], { today: "2026-12-13" }).due.map((d) => d.due)
+    ).toEqual(["2026-12-12"])
+    // A day to answer by is no day to rehearse for.
+    const answerBy = asked("mail-1", { replyBy: "2026-12-12" })
+    expect(work(mail, [answerBy]).rehearsed).toEqual([])
+    expect(work(mail, [answerBy], { today: "2026-12-13" }).due).toHaveLength(1)
+  })
+
+  it("never lapses one that names no day, and still listens for its booking", () => {
+    const work14 = work([outcome("mail-1")], [asked("mail-1")], {
+      today: "2027-02-01",
+    })
+    expect([work14.due, work14.later, work14.booked]).toEqual([[], 0, []])
+    expect(work14.appointments).toEqual([
+      {
+        outcomeId: "mail-1",
+        fingerprint: FP,
+        company: null,
+        kind: "interview",
+        sent: "2026-12-01T18:00:00Z",
+        due: null,
+        done: false,
+      },
+    ])
+  })
+
+  it("listens past a first booking: for a move, a new one, a call off, and that it was done", () => {
+    const deckOf1 = [asked("mail-1", { replyBy: "2026-12-05" })]
+    const base = [outcome("mail-1"), booking("mail-1", 2, "2026-12-09")]
+    // Booked for the 9th, by the 10th a message may show it done.
+    expect(listed(base, deckOf1)).toEqual([["mail-1", "2026-12-09", true]])
+    expect(work(base, deckOf1).booked[0]?.settle).toBe(false)
+    expect(listed(base, deckOf1, { today: "2026-12-09" })).toEqual([
+      ["mail-1", "2026-12-09", false],
+    ])
+    // Moved, then called off: still listened for.
+    const moved = [...base, booking("mail-1", 3, "2026-12-15")]
+    expect(listed(moved, deckOf1)).toEqual([["mail-1", "2026-12-15", false]])
+    expect(listed([...moved, booking("mail-1", 4, null)], deckOf1)).toEqual([
+      ["mail-1", "2026-12-05", false],
+    ])
+    // One settlement a step: with one kept, no second is written.
+    const kept = settled("mail-1", { settled: "lapsed" })
+    expect(listed([outcome("mail-1"), kept], deckOf1)).toEqual([
+      ["mail-1", "2026-12-05", false],
+    ])
+    expect(work([outcome("mail-1"), kept], deckOf1).booked).toEqual([])
+    const booked = settled("mail-1", {
+      settled: "scheduled",
+      on: "2026-12-08",
+      evidence: "invite",
+    })
+    expect(listed([outcome("mail-1"), booked], deckOf1)).toEqual([
+      ["mail-1", "2026-12-08", false],
+    ])
+    // Its own day where the request named none.
+    expect(listed(base, [asked("mail-1")])).toEqual([
+      ["mail-1", "2026-12-09", true],
+    ])
+    // One I scheduled may be shown done; one I declined asks nothing more.
+    const mine = (nextSteps: Decisions["nextSteps"]): unknown =>
+      listed([outcome("mail-1")], deckOf1, { nextSteps })
+    expect(
+      mine([answer("mail-1", { answer: "scheduled", on: "2026-12-08" })])
+    ).toEqual([["mail-1", "2026-12-08", true]])
+    expect(
+      mine([answer("mail-1", { answer: "no-go", reason: "company" })])
+    ).toEqual([])
+    // A while after its day, no more.
+    expect(listed(base, deckOf1, { today: "2026-12-23" })).toHaveLength(1)
+    expect(listed(base, deckOf1, { today: "2026-12-24" })).toEqual([])
+  })
+
+  it("lets go of a step a later ask takes the place of, unless I took that back", () => {
+    const mail = [
+      outcome("mail-1", "2026-12-01"),
+      outcome("mail-2", "2026-12-03"),
+    ]
+    const decks = (replaces: Asks): ReadonlyArray<ReturnType<typeof asked>> => [
+      asked("mail-1", { set: "2026-12-08" }),
+      asked("mail-2", { set: "2026-12-12", ...replaces }),
+    ]
+    const ids = (w: ReturnType<typeof work>): unknown => [
+      w.due.map((d) => d.outcomeId),
+      w.booked.map((d) => d.outcomeId),
+      w.appointments.map((d) => d.outcomeId),
+    ]
+    const both = [["mail-1"], ["mail-1", "mail-2"], ["mail-1", "mail-2"]]
+    expect(ids(work(mail, decks({})))).toEqual(both)
+    const moved = decks({ replaces: "mail-1" })
+    expect(ids(work(mail, moved))).toEqual([[], ["mail-2"], ["mail-2"]])
+    expect(work(mail, moved, { today: "2026-12-07" }).rehearsed).toEqual([
+      ["mail-2", "2026-12-12"],
+    ])
+    expect(
+      ids(
+        work(mail, moved, { withdrawals: [{ id: "w-1", outcome: "mail-2" }] })
+      )
+    ).toEqual([["mail-1"], ["mail-1"], ["mail-1"]])
+    // An ask can't take the place of one sent after it.
+    const backwards = [
+      asked("mail-1", { set: "2026-12-08", replaces: "mail-2" }),
+      asked("mail-2", { set: "2026-12-12" }),
+    ]
+    expect(ids(work(mail, backwards))).toEqual(both)
   })
 })

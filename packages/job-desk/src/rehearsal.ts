@@ -1,14 +1,14 @@
 import { dayAhead } from "@some-ui/core-utils"
 
 import type { JobBrief } from "./brief"
-import { standingBriefs, stepOf } from "./brief"
+import { replacedIn, standingBriefs, stepOf } from "./brief"
 import type { Owed } from "./brief-owed"
 import { waitingOf } from "./brief-owed"
 import { standingAnswers } from "./next-step"
 import type { NextStepKind } from "./request"
 import { settledIn, stepState } from "./step"
 import type { StepWorkInput } from "./step-work"
-import { byDay, capped, endedIn, withdrawnIn } from "./step-work"
+import { byDay, capped, endedIn, sentIn, withdrawnIn } from "./step-work"
 
 /**
  * Which real steps are owed a mock session ahead of their day (#3844), decided
@@ -60,21 +60,28 @@ export function rehearsalsOwed(
   const decks = standingBriefs(input.briefs)
   const steps = waitingOf(input)
   const ended = endedIn(input, withdrawn)
+  const replaced = replacedIn(decks, sentIn(steps))
   const all = steps
-    .filter((w) => !input.rehearsed.has(w.outcomeId) && !ended(w))
+    .filter(
+      (w) =>
+        !input.rehearsed.has(w.outcomeId) &&
+        !ended(w) &&
+        !replaced.has(w.outcomeId)
+    )
     .flatMap((w): ReadonlyArray<Rehearsal> => {
       const deck = decks.get(w.outcomeId)
       if (deck === undefined) return []
-      const { kind, by } = stepOf(deck)
+      const { kind, on: named } = stepOf(deck)
       if (!isRehearsed(kind)) return []
       const on = dayAhead(
         stepState(
           answers.get(w.outcomeId) ?? null,
           settled.get(w.outcomeId) ?? null
         ),
-        // The day the step is for, never `dueDay`'s guess for a step that
-        // names none: a session's day is said as the step's own.
-        by
+        // The day the step is for, never the day to answer by, nor
+        // `dueDay`'s guess for a step that names none: a session's day is
+        // said as the step's own.
+        named
       )
       return on === null || on < input.today
         ? []
