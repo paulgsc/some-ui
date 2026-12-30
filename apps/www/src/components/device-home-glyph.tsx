@@ -50,6 +50,7 @@ import {
 import { practiceLane } from "@/lib/home-link/practice"
 import { quickfireLane } from "@/lib/home-link/quickfire"
 import { watchRunning } from "@/lib/home-link/running"
+import { watchRustWeeks } from "@/lib/home-link/rust-reads"
 import { rustRoundsLane } from "@/lib/home-link/rust-rounds"
 import { useVoiceHome } from "@/lib/home-link/voice"
 import { SHEET, WORDS } from "@/lib/home-link/words"
@@ -242,8 +243,9 @@ export const HomeLanes = (): JSX.Element => {
   useHomePull()
   useHomeServes()
   useEffect(() => watchRunning(), [])
-  // On the phone before its screen opens, so the picks are there away from home.
+  // On the phone before its screen opens, so the picks and the week are there away from home.
   useEffect(watchJobsReads, [])
+  useEffect(watchRustWeeks, [])
   const aph = useHandedLane("aph")
   return (
     <>

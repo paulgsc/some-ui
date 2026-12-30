@@ -1074,7 +1074,7 @@
     {
       "id": "rust-rounds-recorded",
       "name": "Rust Rounds' programs get run on home",
-      "why": "A Rust Rounds round sent home is kept there, and so is each week the routine puts in the mailbox (RR12, some-ui#2687); home queues each of their Rust programs (a TypeScript one carries its own run in the week, #4475) and, in the background, hands each to the sandboxed rust-runner and keeps what rustc printed, so a card can show a run made on home. A paired phone sends each round pasted on it home, and brings home's rounds and the runs recorded of them back, through its home-link lane while the app is open (RR4b, some-ui#2347); how that lane's runs went is Settings' readout of what this phone keeps on home.",
+      "why": "A Rust Rounds round sent home is kept there, and so is each week the routine puts in the mailbox (RR12, some-ui#2687); home queues each of their Rust programs (a TypeScript one carries its own run in the week, #4475) and, in the background, hands each to the sandboxed rust-runner and keeps what rustc printed, so a card can show a run made on home. A paired phone sends each round pasted on it home, through its home-link lane while the app is open, and brings home's rounds and the runs recorded of them back beside it while Rust Rounds is open (RR4b, some-ui#2347; HERD9); how that lane's runs went is Settings' readout of what this phone keeps on home.",
       "paths": [
         "server:apps/servers/file_host/src/rust_rounds",
         "server:crates/db/rust_round",
@@ -5857,7 +5857,7 @@
     {
       "store": "phone:work-weeks-home-copy",
       "class": "cache",
-      "growth": "bounded: the weeks of the Rust Rounds work tracker's spans as home last gave them (HOME-STATE HS8, some-ui#4277; lib/home-link/work-weeks-copy, read in the Rust Rounds lane's run by lib/home-link/rust-spans, GET /rust-work-spans, localStorage some-ui:rust-rounds.work-weeks), so a week's time says the same away from home; at most 64 KiB of JSON (`COPIES.workWeeks`), the week home gave longest ago let go past it.",
+      "growth": "bounded: the weeks of the Rust Rounds work tracker's spans as home last gave them (HOME-STATE HS8, some-ui#4277; lib/home-link/work-weeks-copy, read after a send in the Rust Rounds lane's run, and beside it with the weeks, by lib/home-link/rust-spans, GET /rust-work-spans, localStorage some-ui:rust-rounds.work-weeks), so a week's time says the same away from home; at most 64 KiB of JSON (`COPIES.workWeeks`), the week home gave longest ago let go past it.",
       "horizon": "each answer of a week replaces what was kept of it; gone whole when anything else the phone keeps has no other room, and of what goes only the open week and those with a span still to send are read again; what it lets go stays on home",
       "family": "what-is-kept"
     },
@@ -7649,17 +7649,18 @@
     {
       "id": "rust-rounds-runs",
       "name": "Rust Rounds' programs run on home",
-      "why": "Home queues each program of a round or week it keeps and hands it to the sandboxed rust-runner in the background, keeping what rustc printed. A paired phone sends each round pasted on it home once, through the home link's Rust Rounds lane, and reads back the runs home recorded (RR4b, some-ui#2347).",
+      "why": "Home queues each program of a round or week it keeps and hands it to the sandboxed rust-runner in the background, keeping what rustc printed. A paired phone sends each round pasted on it home once, through the home link's Rust Rounds lane, and reads back, beside it, the runs home recorded (RR4b, some-ui#2347).",
       "serves": ["rust-rounds-recorded"],
       "witnesses": ["RC1", "RC2"],
       "segments": [
         {
           "id": "lane",
-          "name": "The home link's Rust Rounds lane sends each round pasted on the phone home once, and reads back what home recorded, then the weeks home holds and their runs (RR13). Ours, on the phone.",
+          "name": "The home link's Rust Rounds lane sends each round pasted on the phone home once; beside it, the weeks home holds and their runs (RR13) are read as the app opens or comes back, and what home recorded of the rounds while Rust Rounds is open (HERD9). Ours, on the phone.",
           "owner": "ours",
           "on": "phone",
           "paths": [
             "some-ui:apps/www/src/lib/home-link/rust-rounds.ts",
+            "some-ui:apps/www/src/lib/home-link/rust-reads.ts",
             "some-ui:packages/ui/rust-rounds/src/lib/home",
             "some-ui:packages/ui/rust-rounds/src/lib/weeks"
           ]

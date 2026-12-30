@@ -3,7 +3,7 @@
  * `./kinds`' `workSpans`, `COPIES.workWeeks`), kept so a week's time says
  * the same away from home and after a restart.
  *
- * - **Read in the lane's exchange** (`./rust-spans`), never by an ask of its
+ * - **Read with the weeks, or after a send** (`./rust-spans`), never by an ask of its
  *   own: each week home gives whole takes the place of what was kept of it.
  * - **Under the pairing it was read under.** Another home's weeks are never
  *   shown, nor any while the phone still reads which home it has.
