@@ -21,6 +21,8 @@
  *   the real link.
  * - _Tolerance:_ behind another app nothing is asked: coming back asks.
  */
+import { justRead } from "@/lib/pull-refresh/policy"
+
 import { homeLink, LINK_CLOCK, pairing } from "./index"
 import type { KeptRun } from "./kept-model"
 import type { Kept } from "./kept-runtime"
@@ -28,9 +30,16 @@ import { drainFree, linkOpen, pairingIn } from "./model"
 
 /** A record as the watch sees it. */
 export type KeptRecord = {
-  /** Moves when this phone changes what the record would send. */
+  /** Moves with each change on this phone that the record hears of. */
   revision: () => number
   subscribe: (listener: () => void) => () => void
+  /**
+   * All the lane would send, as one value: read as its run starts and as the
+   * app or the network comes back, where the same one says that nothing waits
+   * since. A lane without it holds something nothing here tells of, so it runs
+   * on each return, however lately it was in step.
+   */
+  readonly whole?: () => string | number
 }
 
 /** The document as an ask reads it: whether the app is in front. */
@@ -42,6 +51,28 @@ export type Front = Pick<Document, "visibilityState">
  */
 export const mayAsk = (doc: Front): boolean =>
   pairing().kind === "paired" && doc.visibilityState === "visible"
+
+/** When the link's pairing was made: a lane's run before it was another home's. */
+export function pairedSince(): number | null {
+  const { link } = homeLink().getSnapshot()
+  return link.kind === "paired" ? link.since : null
+}
+
+/**
+ * `home`'s last run where it still answers for the lane: none runs now, and
+ * it got in step with this home moments ago (`FRESH_MS`, HERD5).
+ */
+export function inStepNow(
+  home: Pick<Kept, "getSnapshot">,
+  now: number,
+  paired: number | null
+): KeptRun | null {
+  const { running, last } = home.getSnapshot()
+  if (running || last?.kind !== "synced") return null
+  // Paired later than now: the clock was set back since, and tells nothing.
+  const isOtherHomes = paired !== null && paired <= now && last.at <= paired
+  return !isOtherHomes && justRead(last.at, now) ? last : null
+}
 
 /** Asks for a run when the phone is paired and the app is in front. */
 export function askKept(home: Kept, doc: Document): void {
@@ -72,7 +103,8 @@ function turnedAwayBy(run: KeptRun | null): "link" | "home" | null {
 
 /**
  * Asks once now; when the record changes on this phone, the app comes back to
- * the foreground, the network comes back, the phone is paired, or the link
+ * the foreground or the network comes back (but not a lane with `whole`, in
+ * step moments ago), the phone is paired, or the link
  * opens again after turning a run away (it frees up, home's busy ends, or
  * the hold away from home ends: one ask however many moments came while it
  * waited, AD3, AW1); until the returned unsubscribe is called.
@@ -96,6 +128,11 @@ export function watchKept(
   // (AW1): each asks once a lane whose last run found no answer.
   let releases = link.getSnapshot().awayReleases
   let releasesAtStart = releases
+  // The record as the lane's last run began: what it says for the lane now.
+  let sent: string | number | null = null
+  // It changed while nothing could be asked, the app being away; a change
+  // back to what it was counts, since what waits may be another thing.
+  let isUnheard = false
   let running = home.getSnapshot().running
   let lastEnd = home.getSnapshot().last
   let stopped = false
@@ -111,6 +148,7 @@ export function watchKept(
     const now = record.revision()
     if (now === revision) return
     revision = now
+    isUnheard ||= !mayAsk(doc)
     askKept(home, doc)
   }
   const onRun = (): void => {
@@ -120,7 +158,11 @@ export function watchKept(
     const started = run.running && (!running || run.last !== lastEnd)
     running = run.running
     lastEnd = run.last
-    if (started) releasesAtStart = link.getSnapshot().awayReleases
+    if (started) {
+      releasesAtStart = link.getSnapshot().awayReleases
+      sent = record.whole?.() ?? null
+      isUnheard = false
+    }
     if (run.running) return
     owed = turnedAwayBy(run.last)
     // What turned it away is over already: the link's notice of that came
@@ -170,6 +212,16 @@ export function watchKept(
     if (ask) askKept(home, doc)
   }
   const onBack = (): void => {
+    // In step moments ago, with nothing changed here since that run began,
+    // while the app was away too: coming back again and again reads home
+    // about once (HERD5, #4572).
+    if (
+      !isUnheard &&
+      sent !== null &&
+      sent === record.whole?.() &&
+      inStepNow(home, LINK_CLOCK.now(), pairedSince()) !== null
+    )
+      return
     nudgeKept(home, doc)
   }
 

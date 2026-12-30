@@ -193,8 +193,10 @@ export type LaneOf<Id extends LaneId> = {
   readonly exchange: (send: HomeCall, at: Under) => Promise<HomeExchanged>
   /** How urgent what its run would carry now is, which decides who waits for whom. */
   readonly urgency: () => Urgency
-  /** Moves when this phone changes what the lane would send. */
+  /** Moves with each change on this phone that the lane hears of. */
   readonly revision: () => number
+  /** All it would send, where the lane can say it (`./kept-watch`'s `KeptRecord`). */
+  readonly whole?: () => string | number
   readonly subscribe: (listener: () => void) => () => void
   /** A hook: the sheet's counts, read while the lane's mark shows. */
   readonly useCounts: () => Several<LaneKinds[Id]> extends true
@@ -255,7 +257,7 @@ function wire(lane: Lane): Wired {
   const found = wired.get(lane.id)
   if (found) return found
   const made: Wired = {
-    record: { revision: lane.revision, subscribe: lane.subscribe },
+    record: lane,
     sending: createKept({
       ...LINK_PORTS,
       keep: order.keep(lane),

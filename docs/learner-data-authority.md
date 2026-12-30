@@ -862,7 +862,9 @@ it with its own ask, not a lane's run.
   and only at these moments: from `watchKept`, which only `useLaneHome` starts
   (`watchLane`), for as long as `HomeLanes` is mounted, on the watch starting, a move of the
   lane's revision (its record changed on this phone), the app coming back to
-  the foreground, the network coming back, the phone being paired, the link
+  the foreground or the network coming back (neither for a lane in step moments
+  ago whose record hasn't changed since, `inStepNow`, HERD5; a lane that can't
+  say all it holds, `whole`, runs each time), the phone being paired, the link
   freeing up after another run turned the lane's away, another lane starting
   while this one still waits on such a moment
   (`lane-order.ts`: a lane with recordings home doesn't hold goes first, RGF1;
@@ -909,7 +911,8 @@ it with its own ask, not a lane's run.
   `askKept` or `nudgeKept` from anything but `watchKept`'s record, run and link subscriptions, its
   `visibilitychange` and `online` listeners and its first ask, has `pullKept`
   ask other than through `mayAsk` and the lane's `pull`, adds a timer, changes
-  when a listener asks, removes or changes anything the cleanup `watchKept`
+  when a listener asks, has `onBack` leave alone any lane but one with `whole`,
+  in step within `FRESH_MS` and unchanged here since that run began, removes or changes anything the cleanup `watchKept`
   returns undoes, or removes `mayAsk`'s check that the phone is paired or that
   the document is visible; one that calls `pullKept` from anywhere but
   `homeRefresher`, `homeRefresher` from anywhere but `lanes.ts`'s `homePullOf`,

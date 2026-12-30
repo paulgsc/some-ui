@@ -21,7 +21,7 @@
  * read it (the header's, Settings') show how the pull went, lane by lane;
  * the pull itself says only whether all of them got in step.
  */
-import { CHECK_MS, justRead } from "@/lib/pull-refresh/policy"
+import { CHECK_MS } from "@/lib/pull-refresh/policy"
 import type { Refresher } from "@/lib/pull-refresh/refreshers"
 
 import { homeLink, LINK_CLOCK } from "./index"
@@ -29,7 +29,7 @@ import type { KeptRun } from "./kept-model"
 import { resynced } from "./kept-model"
 import type { Kept } from "./kept-runtime"
 import type { Front } from "./kept-watch"
-import { mayAsk, pullKept } from "./kept-watch"
+import { inStepNow, mayAsk, pairedSince, pullKept } from "./kept-watch"
 import { drainFree } from "./model"
 import { PULL_HOME } from "./words"
 
@@ -45,12 +45,6 @@ export type HomePullPorts = {
   readonly now?: () => number
   /** When the phone was paired, epoch ms; null where it isn't known. */
   readonly pairedAt?: () => number | null
-}
-
-/** When the link's pairing was made: a lane's run before it was another home's. */
-function pairedSince(): number | null {
-  const { link } = homeLink().getSnapshot()
-  return link.kind === "paired" ? link.since : null
 }
 
 /** Resolves once the home link would start a drain run. */
@@ -89,10 +83,7 @@ export function homeRefresher({
     const { running, last } = lane.getSnapshot()
     if (running || last?.kind !== "synced") return null
     if (last.at > since) return last
-    const paired = pairedAt()
-    // Paired later than now: the clock was set back since, and tells nothing.
-    const isOtherHomes = paired !== null && paired <= now() && last.at <= paired
-    return !isOtherHomes && justRead(last.at, now()) ? last : null
+    return inStepNow(lane, now(), pairedAt())
   }
   const pullLane = async (
     lane: Kept,
