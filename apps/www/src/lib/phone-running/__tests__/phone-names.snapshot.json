@@ -41,7 +41,8 @@
     "voiceNotes:interview",
     "voiceNotes:hunch",
     "voiceNotes:day",
-    "voiceNotes:quickfire"
+    "voiceNotes:quickfire",
+    "voiceNotes:jobs-answer"
   ],
   "notKept": [
     "choice",

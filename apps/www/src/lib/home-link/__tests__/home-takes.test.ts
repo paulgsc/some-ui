@@ -9,6 +9,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { CompatAsked } from "@/lib/home-link/compat-read"
+import type { Serves } from "@/lib/home-link/serves-model"
 
 const home = vi.hoisted(
   (): {
@@ -146,5 +147,20 @@ describe("whether home keeps the days a jobs file said, with its share", () => {
     const app = await started()
     void app.ask()
     expect(await app.takes()).toBe(false)
+  })
+})
+
+describe("whether to offer what is kept here until home takes it", () => {
+  it.each<[string, Serves | null, boolean]>([
+    ["serves this build", "fits", true],
+    ["is newer than this build", "too-old", true],
+    ["hasn't said", null, true],
+    ["is older and updating", "updating", false],
+    ["is older", "not-yet", false],
+  ])("follows home, which %s", async (_, said, offered) => {
+    const { homeMayTake } = await import("@/lib/home-link/home-takes")
+    expect(homeMayTake(54, said)).toBe(offered)
+    // This build's own copy of home is older than what it would send.
+    expect(homeMayTake(55, said)).toBe(false)
   })
 })

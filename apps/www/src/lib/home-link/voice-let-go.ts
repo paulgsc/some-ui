@@ -182,6 +182,8 @@ const LETS_GO: Readonly<Record<VoiceOf, LetsGo>> = {
     await soundbiteKeeping()?.store.letGoOnHome(both, stands)
   },
   jobs: (homeHolds) => Promise.resolve(phoneJobs().letGo(homeHolds)),
+  // Kept with the Jobs notes, and let go as they are.
+  "jobs-answer": (homeHolds) => Promise.resolve(phoneJobs().letGo(homeHolds)),
   scene: (homeHolds, stands) => phoneSceneVoice().letGo(homeHolds, stands),
   game: (homeHolds, stands) => phoneGameBites().letGo(homeHolds, stands),
 }
@@ -218,6 +220,7 @@ const DELETED_LETS_GO: Readonly<Record<VoiceOf, LetsGoDeleted>> = {
   leetype: eachDeleted("leetype"),
   reflection: eachDeleted("reflection"),
   jobs: (deleted) => phoneJobs().letGoDeleted(deleted),
+  "jobs-answer": (deleted) => phoneJobs().letGoDeleted(deleted),
   // A scene note goes whole, as home's word lets one go.
   scene: (deleted) => letGoDeletedScene(deleted),
   game: (deleted) => phoneGameBites().letGoDeleted(deleted),

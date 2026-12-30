@@ -18,6 +18,7 @@ export const TAKE_OFS = [
   "hunch",
   "quickfire",
   "day",
+  "jobs-answer",
 ] as const
 
 /**

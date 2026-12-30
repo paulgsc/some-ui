@@ -122,6 +122,17 @@ const REQUEST_BEGUN: ReadonlyArray<Tap> = [
   opens("opens the way to do it", WAY),
 ]
 
+/** Why not, said aloud below the reasons (C3095), then one of them. */
+const REQUEST_SAID: ReadonlyArray<Tap> = [
+  answers("opens why not", /Not interested$/),
+  takes("starts saying why", "recording"),
+  {
+    ...takes("stops, and it is kept", "ready"),
+    grows: "the take just made, below the button",
+  },
+  answers("says why not", "The pay"),
+]
+
 /** A booked call's own link, which a form opened below it never moves. */
 const beside = (does: string, name: RegExp): Tap => ({
   ...answers(does, name),
@@ -251,6 +262,12 @@ walkEachPhone("a tap moves nothing it leaves on www's phone screens (HS1)", [
     panel: "ask-action",
     taps: REQUEST_BEGUN,
     label: "a job's request, opened with a form begun",
+    freshStorage: true,
+  },
+  {
+    panel: "ask-action",
+    taps: REQUEST_SAID,
+    label: "a job's request, let go aloud",
     freshStorage: true,
   },
   {

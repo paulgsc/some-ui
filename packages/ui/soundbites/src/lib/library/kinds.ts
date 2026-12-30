@@ -44,6 +44,7 @@ export const KIND_OF = {
   hunch: "hunch",
   quickfire: "quickfire",
   day: "day",
+  "jobs-answer": "answer",
 } as const satisfies Record<OtherOf, string>
 
 /** A compartment named by a port, or `other` for a kind this phone doesn't know. */
@@ -332,6 +333,8 @@ export const ABOUT_PORTS: Readonly<Record<OtherOf, AboutPort>> = {
       parts: present([on === undefined ? spoken(ref) : spoken(on)]),
     }
   },
+  // Why I let an ask pass (C3095): its ref is the ask's id, which says nothing.
+  "jobs-answer": () => ({ kind: "answer", topic: null, parts: [] }),
   // A day said for Clock (CLK9): its ref is the day it is about.
   day: ({ ref }) => ({
     kind: "day",
