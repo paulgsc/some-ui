@@ -572,6 +572,18 @@ describe("an exact request's slides (JC4)", () => {
     expect(screen.getByText("They’d like a first call with you.")).toBeTruthy()
   })
 
+  it("says under the way to do it what is left to me there (JT7, #4641)", async () => {
+    for (const [message, says] of [
+      ["05", /^It opens their page/],
+      ["09", /with a reply started .* Fill in each \[bracket\], send it/],
+      ["12", /with the reply written .* attach the file, send it/],
+    ] as const) {
+      await showAsk(message, 3)
+      expect(screen.getByText(says)).toBeTruthy()
+      cleanup()
+    }
+  })
+
   it("says each ask by its own facts, never another's", async () => {
     await showAsk("04", 0)
     expect(screen.getByText("Up to 3")).toBeTruthy()
