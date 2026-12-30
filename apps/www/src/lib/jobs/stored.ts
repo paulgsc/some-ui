@@ -364,6 +364,7 @@ const StoredSchema = z.object({
       // A record kept before #3830 may be one that was reset and never read
       // home's whole copy: it reads it once.
       recordRead: z.boolean().default(false),
+      recordLacks: z.number().default(0),
       unvouched: Ids.default([]),
       // A record kept before TP1 took nothing in from another phone.
       received: Ids.default([]),
@@ -381,6 +382,7 @@ const StoredSchema = z.object({
       briefsUnread: [],
       briefsUnreadBy: null,
       recordRead: false,
+      recordLacks: 0,
       unvouched: [],
       received: [],
       takenFiles: [],

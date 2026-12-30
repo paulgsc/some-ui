@@ -70,6 +70,14 @@ describe("the journey states", () => {
     )
   })
 
+  it("hold a file back only until the record can be read, and wait meanwhile", () => {
+    const held = journey("held-back")
+    expect(journeySaid(held, "it", NOW).line).toBe(
+      "Not sent yet. Part of your record on home can’t be read here, so it waits. Once it can be, home takes it without a tap."
+    )
+    expect(mostUrgent([journey("with-home"), held])).toBe(held)
+  })
+
   it("say since when, and which run", () => {
     const j = journey("missed-run", {
       since: "2026-10-24T16:14:00Z",

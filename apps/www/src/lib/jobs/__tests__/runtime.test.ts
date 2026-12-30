@@ -419,7 +419,7 @@ describe("createJobsRuntime", () => {
           },
           sync: (): void => {
             push()
-            runtime.keeping.merged([...held], first)
+            runtime.keeping.merged([...held], first, 0)
             first = false
           },
           file: (): ReadonlyArray<string> | null => {

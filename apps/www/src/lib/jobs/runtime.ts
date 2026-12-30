@@ -617,7 +617,8 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       answered(held, refused): void {
         commit({ type: "home-answered", held, refused })
       },
-      merged: (events, whole) => commit({ type: "home-record", events, whole }),
+      merged: (events, whole, lacks) =>
+        commit({ type: "home-record", events, whole, lacks }),
       // Files the notes of forms given up on (#2443), now the log has all home
       // holds: a record reset, or a pick another phone took, reads as lapsed
       // before that. Bookkeeping nobody asked for: quiet.

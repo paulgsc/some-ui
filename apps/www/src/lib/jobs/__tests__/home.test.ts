@@ -157,8 +157,17 @@ function keeping(
     ): void => {
       k.current = step(k.current, { type: "home-answered", held, refused })
     },
-    merged: (events: ReadonlyArray<JobEvent>, whole: boolean): boolean => {
-      const next = step(k.current, { type: "home-record", events, whole })
+    merged: (
+      events: ReadonlyArray<JobEvent>,
+      whole: boolean,
+      lacks: number
+    ): boolean => {
+      const next = step(k.current, {
+        type: "home-record",
+        events,
+        whole,
+        lacks,
+      })
       const changed = next !== k.current
       k.current = next
       return changed
@@ -323,6 +332,7 @@ describe("exchangeJobs", () => {
       briefsUnread: [],
       briefsUnreadBy: null,
       recordRead: true,
+      recordLacks: 0,
       unvouched: [],
       received: [],
       takenFiles: [],
@@ -598,14 +608,195 @@ describe("exchangeJobs", () => {
     ])
   })
 
+  describe("JR1: a read that leaves something out", () => {
+    const file: Outgoing = {
+      kind: "decisions",
+      name: "decisions-2026-10-20.json",
+      says: "x",
+      json: "{}",
+      since: 0,
+      through: 0,
+      untouched: [],
+    }
+    /** Home holding `events`, and `unread`, the ids of those it couldn't read. */
+    const leaving =
+      (events: ReadonlyArray<unknown>, unread?: ReadonlyArray<string>) =>
+      (call: Call): { status: number; body: unknown } =>
+        call.method === "GET" && call.path === "/jobs"
+          ? {
+              status: 200,
+              body: { events, ...(unread === undefined ? {} : { unread }) },
+            }
+          : holding()(call)
+    const run = async (
+      start: JobsState,
+      events: ReadonlyArray<unknown>,
+      unread?: ReadonlyArray<string>
+    ): Promise<unknown> => {
+      let whole = false
+      const k = keeping(start, (_state, kind) =>
+        kind === "decisions" ? file : null
+      )
+      k.recordWhole = (): void => {
+        whole = true
+      }
+      const h = home(leaving(events, unread))
+      await exchangeJobs(k, h.send)
+      return {
+        files: h.calls.some((c) => c.path.startsWith("/jobs/files")),
+        lacks: k.current.home.recordLacks,
+        read: k.current.home.recordRead,
+        whole,
+      }
+    }
+    const [e1, e2, e3] = withLog.log
+    const odd = { id: "odd", at: e1.at, type: "a-newer-kind" }
+    const all = { files: true, lacks: 0, read: true, whole: true }
+    const none = { files: false, read: false, whole: false }
+    /** A reset record that recorded the last two again itself, held by home. */
+    const again: JobsState = {
+      ...withLog,
+      log: [e2, e3],
+      home: { ...withLog.home, recordRead: false, held: ["e2", "e3"] },
+    }
+
+    it.each([
+      ["nothing, from a home that says so", EMPTY, [e1, e2, e3], [], all],
+      ["nothing, from a home before it", EMPTY, [e1, e2, e3], undefined, all],
+      [
+        "what home couldn't read",
+        EMPTY,
+        [e1],
+        ["e2", "e3"],
+        { ...none, lacks: 2 },
+      ],
+      ["what this build can't", EMPTY, [e1, odd], [], { ...none, lacks: 1 }],
+      ["both", EMPTY, [e1, odd], ["e2", "e3"], { ...none, lacks: 3 }],
+      ["only what the record has", again, [e1], ["e2", "e3"], all],
+      [
+        "what this build can't, though the record has it",
+        withLog,
+        [e1, e2, { ...odd, id: "e3" }],
+        [],
+        { ...all, whole: false },
+      ],
+      [
+        "one it lacks beside those it has",
+        again,
+        [e1],
+        ["e2", "e3", "x"],
+        { ...none, lacks: 1 },
+      ],
+      [
+        // As from an older copy home was put back from: e2 and e3 are gone.
+        "one it lacks, where home has lost some it has",
+        again,
+        [e1],
+        ["x"],
+        { ...none, lacks: 1 },
+      ],
+      [
+        "some, once it had read it all",
+        withLog,
+        [e1, e2, e3, odd],
+        ["x"],
+        { files: true, lacks: 2, read: true, whole: false },
+      ],
+    ] as const)("leaving out %s", async (_, start, events, unread, ends) => {
+      expect(await run(start, events, unread)).toEqual(ends)
+    })
+
+    it("still files nothing when the next read leaves the same one out", async () => {
+      const k = keeping(EMPTY, (_state, kind) =>
+        kind === "decisions" ? file : null
+      )
+      for (let i = 0; i < 2; i += 1) {
+        const h = home(leaving([e1, e3], ["e2"]))
+        await exchangeJobs(k, h.send)
+        expect(h.calls.some((c) => c.path.startsWith("/jobs/files"))).toBe(
+          false
+        )
+        expect(k.current.home).toMatchObject({
+          recordRead: false,
+          recordLacks: 1,
+        })
+      }
+    })
+
+    it("vouches for no share of home's while an event it counted is missing", async () => {
+      const k = keeping(EMPTY)
+      const share: ReadonlyArray<JobEvent> = [
+        {
+          id: "h-share",
+          at: e3.at,
+          type: "shared",
+          kind: "decisions",
+          day: "2026-10-18",
+          file: "decisions-2026-10-18.json",
+          through: 3,
+          voice: [],
+        },
+        { id: "h-arrived", at: e3.at, type: "arrived", shareId: "h-share" },
+      ]
+      await exchangeJobs(k, home(leaving([e1, ...share], ["e2", "e3"])).send)
+      expect(k.current.home.unvouched).toEqual(["h-share"])
+      expect(deliveredThrough(k.current, "decisions")).toBe(0)
+      // Even once home no longer names what it couldn't read.
+      await exchangeJobs(k, home(leaving([e1, ...share], [])).send)
+      expect(k.current.home.recordRead).toBe(true)
+      expect(deliveredThrough(k.current, "decisions")).toBe(0)
+    })
+
+    it("counts no file as waiting to go while none would", () => {
+      const having = (recordLacks: number): number =>
+        filesCounts(
+          {
+            ...withLog,
+            home: {
+              ...withLog.home,
+              recordRead: false,
+              recordLacks,
+              held: ["e1", "e2", "e3"],
+            },
+          },
+          [file].filter(isFile)
+        ).waiting
+      expect([having(1), having(0)]).toEqual([0, 1])
+    })
+
+    it("files once a later read leaves nothing out, with what came first kept", async () => {
+      const k = keeping(EMPTY, (_state, kind) =>
+        kind === "decisions" ? file : null
+      )
+      await exchangeJobs(k, home(leaving([e1, e3], ["e2"])).send)
+      expect(k.current.log.map((e) => e.id)).toEqual(["e1", "e3"])
+      const h = home(leaving([e1, e2, e3], []))
+      await exchangeJobs(k, h.send)
+      expect(h.calls.some((c) => c.path.startsWith("/jobs/files"))).toBe(true)
+      expect(k.current.home).toMatchObject({ recordRead: true, recordLacks: 0 })
+      expect(new Set(k.current.log.map((e) => e.id))).toEqual(
+        new Set([
+          ...["e1", "e2", "e3"],
+          ...k.current.log.slice(3).map((e) => e.id),
+        ])
+      )
+    })
+  })
+
   it("keeps whether home's copy was read, and reads it once on a record kept before (JR1)", () => {
     const storage = inMemoryStorage()
-    const read = { ...withLog, home: { ...withLog.home, recordRead: true } }
+    const read = {
+      ...withLog,
+      home: { ...withLog.home, recordRead: true, recordLacks: 2 },
+    }
     expect(writeStored(storage, read)).toBe(true)
     const kept = openStored(storage)
-    expect(kept.kind === "kept" && kept.state.home.recordRead).toBe(true)
+    expect(kept.kind === "kept" && kept.state.home).toMatchObject({
+      recordRead: true,
+      recordLacks: 2,
+    })
     // A record kept before JR1 has no such note: it reads home's copy once.
-    const { recordRead: _gone, ...before } = read.home
+    const { recordRead: _read, recordLacks: _lacks, ...before } = read.home
     storage.setItem(
       STORAGE_KEY,
       JSON.stringify({
@@ -614,7 +805,10 @@ describe("exchangeJobs", () => {
       })
     )
     const old = openStored(storage)
-    expect(old.kind === "kept" && old.state.home.recordRead).toBe(false)
+    expect(old.kind === "kept" && old.state.home).toMatchObject({
+      recordRead: false,
+      recordLacks: 0,
+    })
   })
 
   it("gives a reset phone its decisions back even after it recorded one, before it files anything (#3830)", async () => {

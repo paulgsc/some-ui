@@ -223,6 +223,10 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
       words.inboxWaitSays("Acme", "screen", DAY, k)
     ),
   ],
+  recordLacking: [
+    words.recordLacking(1, true) ?? "",
+    words.recordLacking(1, false) ?? "",
+  ],
   didMyPart: [words.didMyPart],
   didMyPartAsk: [words.didMyPartAsk("Acme")],
   didMyPartWhy: [words.didMyPartWhy],
