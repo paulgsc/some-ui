@@ -50,11 +50,12 @@ function deck(
 const outcome = (
   id: string,
   on = "2026-12-01",
-  read: "screen" | "rejected" = "screen"
+  read: "screen" | "rejected" = "screen",
+  fingerprint = FP
 ): MailEvent => ({
   schema: "some-ui.job-outcome/1",
   id,
-  fingerprint: FP,
+  fingerprint,
   outcome: read,
   on,
   sent: `${on}T18:00:00Z`,
@@ -293,20 +294,149 @@ describe("what the mail pass does about my steps", () => {
     expect(work.later).toBe(0)
   })
 
-  it("leaves a step a later reply of its application replaced", () => {
-    const work = stepWork(
+  it("looks for every step of an application, whatever it asked since (C3078)", () => {
+    const asked = {
+      mail: [
+        outcome("mail-1"),
+        outcome("mail-2", "2026-12-03"),
+        outcome("mail-3", "2026-12-04"),
+      ],
+      briefs: [
+        held(deck("mail-1", "2026-12-05")),
+        held(deck("mail-2", "2026-12-08")),
+        held(deck("mail-3", "2026-12-20")),
+      ],
+    }
+    const work = stepWork(input(asked))
+    expect(work.due.map((d) => d.outcomeId)).toEqual(["mail-1", "mail-2"])
+    expect(work.booked.map((b) => [b.outcomeId, b.settle])).toEqual([
+      ["mail-1", true],
+      ["mail-2", true],
+      ["mail-3", true],
+    ])
+    // Answering one, or taking one back, leaves the others.
+    const after = stepWork(
       input({
-        mail: [outcome("mail-1"), outcome("mail-2", "2026-12-03")],
-        briefs: [
-          held(deck("mail-1", "2026-12-05")),
-          held(deck("mail-2", "2026-12-08")),
+        ...asked,
+        recorded: [
+          decisions({
+            nextSteps: [answer("mail-1", { answer: "scheduled" })],
+            withdrawals: [{ id: "w-1", outcome: "mail-2" }],
+          }),
         ],
       })
     )
-    expect(work.due.map((d) => d.outcomeId)).toEqual(["mail-2"])
+    expect(after.due).toEqual([])
+    expect(after.booked.map((b) => b.outcomeId)).toEqual(["mail-1", "mail-3"])
   })
 
-  it("counts a phone outcome on the reply's own day as later, and never a withdrawn one", () => {
+  it("ends no step by another application's rejection, nor by one before it", () => {
+    const other = {
+      id: "p-1",
+      fingerprint: "globex|analyst|remote",
+      event: "rejected" as const,
+      on: "2026-12-04",
+      note: "",
+    }
+    const work = stepWork(
+      input({
+        mail: [outcome("mail-1")],
+        recorded: [
+          decisions({
+            outcomes: [
+              other,
+              { ...other, id: "p-2", fingerprint: FP, on: "2026-11-30" },
+            ],
+          }),
+        ],
+        briefs: [held(deck("mail-1", "2026-12-05"))],
+      })
+    )
+    expect(work.due.map((d) => d.outcomeId)).toEqual(["mail-1"])
+  })
+
+  it("reads an ask recorded on the phone as a later one, and never two unmatched replies as one application's", () => {
+    const booked = (
+      mail: ReadonlyArray<MailEvent>,
+      outcomes: Decisions["outcomes"] = [],
+      withdrawals: Decisions["withdrawals"] = []
+    ): ReadonlyArray<string> =>
+      stepWork(
+        input({
+          mail,
+          recorded: [
+            decisions({
+              outcomes,
+              withdrawals,
+              nextSteps: [answer("mail-1", { answer: "done" })],
+            }),
+          ],
+          briefs: [held(deck("mail-1", "2026-12-20"))],
+        })
+      ).booked.map((b) => b.outcomeId)
+    const since = {
+      id: "p-1",
+      fingerprint: FP,
+      event: "interview" as const,
+      on: "2026-12-04",
+      note: "",
+    }
+    expect(booked([outcome("mail-1")], [since])).toEqual([])
+    expect(
+      booked([outcome("mail-1")], [since], [{ id: "w-1", outcome: "p-1" }])
+    ).toEqual(["mail-1"])
+    expect(
+      booked([outcome("mail-1")], [{ ...since, event: "viewed" }])
+    ).toEqual(["mail-1"])
+    // Nor one of its own day, which may be the same message, or another job's.
+    for (const other of [
+      { ...since, on: "2026-12-01" },
+      { ...since, fingerprint: "globex|analyst|remote" },
+    ]) {
+      expect(booked([outcome("mail-1")], [other])).toEqual(["mail-1"])
+    }
+    const waits = (id: string, company: string, on: string): MailEvent => ({
+      schema: "some-ui.job-waiting/1",
+      id,
+      company,
+      outcome: "screen",
+      on,
+      sent: `${on}T18:00:00Z`,
+      note: "A screen or an assessment by email that waits on you",
+    })
+    expect(
+      booked([
+        waits("mail-1", "Acme", "2026-12-01"),
+        waits("mail-2", "Globex", "2026-12-03"),
+      ])
+    ).toEqual(["mail-1"])
+  })
+
+  it("leaves a done step out of what a confirmation could be for once its application asked again", () => {
+    const work = stepWork(
+      input({
+        mail: [
+          outcome("mail-1"),
+          outcome("mail-2", "2026-12-03"),
+          outcome("mail-3", "2026-12-04", "screen", "globex|analyst|remote"),
+        ],
+        recorded: [
+          decisions({
+            nextSteps: [
+              answer("mail-1", { answer: "done" }),
+              answer("mail-2", { answer: "done" }),
+            ],
+          }),
+        ],
+        briefs: ["mail-1", "mail-2", "mail-3"].map((id) =>
+          held(deck(id, "2026-12-20"))
+        ),
+      })
+    )
+    expect(work.booked.map((b) => b.outcomeId)).toEqual(["mail-2", "mail-3"])
+  })
+
+  it("counts an end on the phone on the reply's own day as later, and never a withdrawn one", () => {
     const at = (
       outcomes: Decisions["outcomes"],
       withdrawals: Decisions["withdrawals"] = []
@@ -321,7 +451,7 @@ describe("what the mail pass does about my steps", () => {
     const sameDay = {
       id: "p-3",
       fingerprint: FP,
-      event: "screen" as const,
+      event: "rejected" as const,
       on: "2026-12-01",
       note: "",
     }
@@ -329,60 +459,51 @@ describe("what the mail pass does about my steps", () => {
     expect(at([sameDay], [{ id: "w-3", outcome: "p-3" }])).toEqual(["mail-1"])
   })
 
-  it("still settles a step when the phone only recorded it was viewed since", () => {
-    const work = stepWork(
-      input({
-        mail: [outcome("mail-1")],
-        recorded: [
-          decisions({
-            outcomes: [
-              {
-                id: "p-2",
-                fingerprint: FP,
-                event: "viewed",
-                on: "2026-12-04",
-                note: "",
-              },
-            ],
-          }),
-        ],
-        briefs: [held(deck("mail-1", "2026-12-05"))],
-      })
-    )
-    expect(work.due.map((d) => d.outcomeId)).toEqual(["mail-1"])
-  })
+  it.each([
+    ["viewed", ["mail-1"]],
+    ["interview", ["mail-1"]],
+    ["offer", ["mail-1"]],
+    ["no-reply-30d", ["mail-1"]],
+    ["rejected", []],
+  ] as const)(
+    "reads a %s recorded on the phone since as ending the step or not",
+    (event, due) => {
+      const work = stepWork(
+        input({
+          mail: [outcome("mail-1")],
+          recorded: [
+            decisions({
+              outcomes: [
+                {
+                  id: "p-1",
+                  fingerprint: FP,
+                  event,
+                  on: "2026-12-04",
+                  note: "",
+                },
+              ],
+            }),
+          ],
+          briefs: [held(deck("mail-1", "2026-12-05"))],
+        })
+      )
+      expect(work.due.map((d) => d.outcomeId)).toEqual(due)
+    }
+  )
 
-  it("leaves a step an outcome recorded on the phone since moved on", () => {
+  it("leaves every step its application's rejection ended", () => {
     const work = stepWork(
       input({
-        mail: [outcome("mail-1")],
-        recorded: [
-          decisions({
-            outcomes: [
-              {
-                id: "p-1",
-                fingerprint: FP,
-                event: "interview",
-                on: "2026-12-04",
-                note: "",
-              },
-            ],
-          }),
+        mail: [
+          outcome("mail-1"),
+          outcome("mail-2", "2026-12-03"),
+          outcome("mail-9", "2026-12-04", "rejected"),
         ],
-        briefs: [held(deck("mail-1", "2026-12-05"))],
+        briefs: ["mail-1", "mail-2"].map((id) => held(deck(id, "2026-12-05"))),
       })
     )
     expect(work.due).toEqual([])
-  })
-
-  it("leaves a step its application's rejection ended", () => {
-    const work = stepWork(
-      input({
-        mail: [outcome("mail-1"), outcome("mail-9", "2026-12-04", "rejected")],
-        briefs: [held(deck("mail-1", "2026-12-05"))],
-      })
-    )
-    expect(work.due).toEqual([])
+    expect(work.booked).toEqual([])
   })
 
   it("takes at most MAX_DUE_PER_RUN a run, oldest due first", () => {
@@ -611,14 +732,28 @@ describe("which steps are owed a mock session (#3844)", () => {
     expect(scheduled.owed.map((r) => r.on)).toEqual(["2026-12-17"])
   })
 
-  it("writes none for a step a later reply of its application replaced", () => {
-    const work = owed({
+  it("writes one for each step ahead of one application, and none once it ended (C3078)", () => {
+    const asked = {
       mail: [outcome("mail-1"), outcome("mail-2", "2026-12-03")],
       briefs: [
         held(kindDeck("mail-1", "2026-12-15", "interview")),
         held(kindDeck("mail-2", "2026-12-16", "interview")),
       ],
-    })
-    expect(work.owed.map((r) => r.outcomeId)).toEqual(["mail-2"])
+    }
+    expect(owed(asked).owed.map((r) => r.outcomeId)).toEqual([
+      "mail-1",
+      "mail-2",
+    ])
+    const ended = {
+      id: "p-1",
+      fingerprint: FP,
+      event: "rejected" as const,
+      // The second ask's own day: the pass can't order them, so it writes none.
+      on: "2026-12-03",
+      note: "",
+    }
+    expect(
+      owed({ ...asked, recorded: [decisions({ outcomes: [ended] })] }).owed
+    ).toEqual([])
   })
 })

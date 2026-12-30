@@ -24,7 +24,9 @@ import { EventIdSchema } from "./shared"
  *   in the course as `scheduled` with no day (never lose the record).
  *
  * The phone records each as an `answered` event, and home keeps it in the
- * jobs record; the decisions file (`./decisions`) shares every one. Every
+ * jobs record; the decisions file (`./decisions`) shares every one, but never
+ * its note, its reason or how ready I felt (C3087): those stay on the phone and
+ * home, since no run reads them. Files from before that carry them. Every
  * answer is kept: a changed mind is a later answer, and the newest stands
  * (`standingAnswers`).
  */
@@ -70,7 +72,7 @@ const answerBase = {
   outcomeId: EventIdSchema,
   /** When I answered. */
   at: z.iso.datetime(),
-  /** Words of my own; absent when I said none, never empty. Counted by code points, as home and the phone count it. */
+  /** Words of my own, in a file from before C3087; never empty. Counted by code points, as home and the phone count it. */
   note: z
     .string()
     .min(1)
@@ -81,10 +83,9 @@ const answerBase = {
 }
 
 /**
- * One answer, as the decisions file shares it, in the shape of the phone's
- * and home's `answered` event: a day only on a scheduled, a reason only on a
- * no-go, a readiness only on a retired go, and what was left unsaid absent,
- * never null or empty.
+ * One answer, as the decisions file shares it: a day only on a scheduled,
+ * and in a file from before C3087 a reason only on a no-go and a readiness
+ * only on a retired go. What was left unsaid is absent, never null or empty.
  */
 export const NextStepAnswerSchema = z.discriminatedUnion("answer", [
   z.strictObject({
@@ -97,13 +98,12 @@ export const NextStepAnswerSchema = z.discriminatedUnion("answer", [
   z.strictObject({
     ...answerBase,
     answer: z.literal("go"),
-    /** Absent when I didn't say, as the `answered` event holds it. */
     readiness: z.enum(READINESS).optional(),
   }),
   z.strictObject({
     ...answerBase,
     answer: z.literal("no-go"),
-    reason: z.enum(NEXT_STEP_REASONS),
+    reason: z.enum(NEXT_STEP_REASONS).optional(),
   }),
 ])
 

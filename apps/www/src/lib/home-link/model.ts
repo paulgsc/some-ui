@@ -346,8 +346,9 @@ export type RunStart = Extract<
  * - `unpaired`: it needs a pairing and there is none;
  * - `busy`: another run of the same side is under way;
  * - `pairing`: the person is pairing or unpairing;
- * - `preempted`: a drain run a send, a pairing or an Unpair stopped to go
- *   first (`./runtime`'s `drain`);
+ * - `preempted`: a drain run a send, a pairing, an Unpair or a lane that goes
+ *   first stopped (`./runtime`'s `drain`), or that stepped aside for a lane
+ *   with more pressing things (`./lane-order`);
  * - `gone`: the link says paired, but the record on the phone has gone.
  */
 export type Refusal = "unpaired" | "busy" | "pairing" | "preempted" | "gone"

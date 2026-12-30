@@ -17,7 +17,13 @@
 import type { JSX, ReactNode } from "react"
 import { useState } from "react"
 import { assertNever, mailtoOf } from "@some-ui/core-utils"
-import type { Board, JobBrief, Step, StepState } from "@some-ui/job-desk"
+import type {
+  Board,
+  ContentCard,
+  JobBrief,
+  Step,
+  StepState,
+} from "@some-ui/job-desk"
 import {
   contentCards,
   MAX_ANSWER_NOTE,
@@ -40,11 +46,12 @@ import { phoneJobs } from "@/lib/jobs"
 import { BRIEF_WORDS as W } from "@/lib/jobs/brief-words"
 import { briefView } from "@/lib/jobs/briefs"
 import type { Answer } from "@/lib/jobs/model"
+import { askSays } from "@/lib/jobs/words"
 
 import { BoardNotice } from "./board-notice"
 import { useJobs } from "./parts"
 
-type Point = JobBrief["cards"][1]["points"][number]
+type Point = ContentCard["points"][number]
 
 /** One point, and where it came from, in small type under it. */
 const PointLine = ({
@@ -98,7 +105,11 @@ const BackLink = (): JSX.Element | null =>
  * Where the step stands, in words, or null while it is owed: what I said, or
  * what my mail showed when I said nothing. A kept `go` reads as it was said.
  */
-function saidOf(step: StepState, wentThrough: boolean): string | null {
+function saidOf(
+  step: StepState,
+  wentThrough: boolean,
+  mailed: boolean
+): string | null {
   switch (step.state) {
     case "owed": {
       return null
@@ -111,10 +122,13 @@ function saidOf(step: StepState, wentThrough: boolean): string | null {
       return step.by === "signal" ? W.said.mailDone : W.said.done
     }
     case "declined": {
-      return W.said["no-go"](step.reason)
+      return W.said["no-go"](step.reason, mailed)
     }
     case "lapsed": {
       return W.said.lapsed
+    }
+    case "cancelled": {
+      return W.said.cancelled
     }
     default: {
       return assertNever(step)
@@ -306,6 +320,7 @@ const Decide = ({
           onChange={(e) => onSaying({ ...saying, note: e.target.value })}
         />
       </div>
+      <p className="text-muted-foreground text-xs">{W.ownWordsStay}</p>
     </div>
   )
 }
@@ -377,6 +392,7 @@ export const BriefScreen = ({
     day: "",
     note: "",
   })
+  const said = saidOf(view.step, view.answer?.answer === "go", view.mailed)
   const pages =
     view.brief === null
       ? []
@@ -384,14 +400,14 @@ export const BriefScreen = ({
           brief: view.brief,
           outcomeId,
           board: view.board,
-          said: saidOf(view.step, view.answer?.answer === "go"),
+          said,
           saying,
           onSaying: setSaying,
           onKept: setKept,
         })
   const page = Math.min(Math.max(card, 0), Math.max(pages.length - 1, 0))
-  const heading =
-    view.brief === null ? null : W.title(view.brief.company, view.brief.role)
+  const names = view.brief ?? view.names
+  const heading = names === null ? null : W.title(names.company, names.role)
   const title =
     heading === null ? null : (
       <h1 className="text-xl font-bold tracking-tight">{heading}</h1>
@@ -412,7 +428,20 @@ export const BriefScreen = ({
       {pages.length === 0 ? (
         <>
           {title}
+          {view.ask !== null && said === null && (
+            <p className="text-sm">{askSays(view.ask.event, view.ask.on)}</p>
+          )}
           <p className="text-muted-foreground text-sm">{W.noBrief}</p>
+          <BoardNotice board={view.board} />
+          {view.ask !== null && (
+            <Decide
+              outcomeId={outcomeId}
+              said={said}
+              saying={saying}
+              onSaying={setSaying}
+              onKept={setKept}
+            />
+          )}
         </>
       ) : (
         <PagedDeck

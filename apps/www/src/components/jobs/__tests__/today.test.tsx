@@ -530,6 +530,250 @@ describe("Today, while an application waits on me (JOBMAIL-FIRST)", () => {
     expect(screen.queryByText("1 job now waits on you.")).toBeNull()
   })
 
+  it("shows an outcome I record on a card here at once, so I never record it twice", async () => {
+    await showToday("2026-10-22T14:00:00Z", "2026-10-22")
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { digest } = await import("@/lib/jobs/__tests__/fixture")
+    const [pick] = digest("2026-10-22").picks
+    const ref: PickRef = {
+      day: "2026-10-22",
+      pickId: pick.id,
+      fingerprint: pick.fingerprint,
+    }
+    act(() => {
+      phoneJobs().record({ type: "taken", ...ref })
+      phoneJobs().record({
+        type: "debrief",
+        ...ref,
+        minutes: null,
+        friction: null,
+        chips: [],
+        what: "",
+        voice: [],
+        result: "submitted",
+      })
+      phoneJobs().addOutcome(pick.fingerprint, "screen")
+    })
+    await reopenToday()
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Interview" }))
+    })
+    expect(screen.getByText("Oct 22: An interview waits on you.")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Interview" })).toBeNull()
+    expect(screen.queryByText(/now waits on you/)).toBeNull()
+  })
+
+  it("shows every ask of one job, answers one alone, and says a new one over the list (C3078)", async () => {
+    await showToday("2026-10-22T14:00:00Z", "2026-10-22")
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { digest } = await import("@/lib/jobs/__tests__/fixture")
+    const [pick] = digest("2026-10-22").picks
+    const ref: PickRef = {
+      day: "2026-10-22",
+      pickId: pick.id,
+      fingerprint: pick.fingerprint,
+    }
+    act(() => {
+      phoneJobs().record({ type: "taken", ...ref })
+      phoneJobs().record({
+        type: "debrief",
+        ...ref,
+        minutes: null,
+        friction: null,
+        chips: [],
+        what: "",
+        voice: [],
+        result: "submitted",
+      })
+      phoneJobs().addOutcome(pick.fingerprint, "screen")
+      phoneJobs().addOutcome(pick.fingerprint, "interview")
+    })
+    // Two asks of one job are one job.
+    expect(screen.getByText("1 job now waits on you.")).toBeTruthy()
+    expect(screen.getByText("Show it")).toBeTruthy()
+    await reopenToday()
+    const SCREEN = "Oct 22: A next step waits on you."
+    const INTERVIEW = "Oct 22: An interview waits on you."
+    const OFFER = "Oct 22: An offer waits on your answer."
+    expect(screen.getByText(SCREEN)).toBeTruthy()
+    expect(screen.getByText(INTERVIEW)).toBeTruthy()
+    const card = (): string | null | undefined =>
+      screen.getByText(SCREEN).closest("ul")?.parentElement?.textContent
+    const before = card()
+    // One that comes while the list is open never changes its card.
+    act(() => {
+      phoneJobs().keeping.merged(
+        [
+          {
+            id: "mail-o1",
+            at: "2026-10-22T14:00:01Z",
+            type: "outcome",
+            fingerprint: pick.fingerprint,
+            event: "offer",
+            on: "2026-10-22",
+            note: "",
+            source: "mail",
+          },
+        ],
+        false,
+        0
+      )
+    })
+    expect(card()).toBe(before)
+    expect(screen.getByText("1 job now waits on you.")).toBeTruthy()
+    act(() => {
+      fireEvent.click(screen.getByText("Show it"))
+    })
+    expect(screen.getByText(OFFER)).toBeTruthy()
+    // The second ask's own button answers it, and only it.
+    act(() => {
+      fireEvent.click(
+        screen.getAllByRole("button", { name: "I’ve done my part" })[1]
+      )
+    })
+    expect(
+      screen.getByText(
+        `${INTERVIEW} It leaves Waits on you. It stays in the record.`
+      )
+    ).toBeTruthy()
+    const confirms = screen.getAllByRole("button", {
+      name: "I’ve done my part",
+    })
+    act(() => {
+      fireEvent.click(confirms[confirms.length - 1])
+    })
+    expect(screen.queryByText(INTERVIEW)).toBeNull()
+    expect(screen.getByText(SCREEN)).toBeTruthy()
+    expect(screen.getByText(OFFER)).toBeTruthy()
+  })
+
+  it("on the phone, says on a booked step that its job wrote since, and leads each ask with no brief to its answer (C3078)", async () => {
+    vi.setSystemTime(new Date("2026-10-22T14:00:00Z"))
+    vi.doMock("@/lib/build-profile", () => ({
+      hasAudience: (): boolean => true,
+    }))
+    vi.doMock("@tanstack/react-router", () => ({
+      Link: ({
+        children,
+        params,
+        "aria-describedby": describedBy,
+      }: {
+        children: React.ReactNode
+        params?: { outcomeId?: string }
+        "aria-describedby"?: string
+      }): React.JSX.Element => (
+        <a href={`#${params?.outcomeId ?? ""}`} aria-describedby={describedBy}>
+          {children}
+        </a>
+      ),
+    }))
+    mockJobs()
+    const { phoneJobs } = await import("@/lib/jobs")
+    const asked = (id: string, at: string): boolean =>
+      phoneJobs().keeping.merged(
+        [
+          {
+            id,
+            at,
+            type: "outcome",
+            fingerprint: "acme|data analyst|remote",
+            event: "interview",
+            on: at.slice(0, 10),
+            note: "",
+            source: "mail",
+          },
+        ],
+        false,
+        0
+      )
+    phoneJobs().keeping.merged(
+      [
+        {
+          id: "mail-a0",
+          at: "2026-10-19T18:00:00Z",
+          type: "applied",
+          fingerprint: "acme|data analyst|remote",
+          company: "Acme",
+          title: "Data Analyst",
+          location: "Remote",
+          board: "indeed",
+          on: "2026-10-19",
+          note: "",
+          source: "mail",
+        },
+      ],
+      false,
+      0
+    )
+    asked("mail-a1", "2026-10-20T18:00:00Z")
+    phoneJobs().answerOutcome("mail-a1", {
+      answer: "scheduled",
+      on: "2026-10-24",
+    })
+    await reopenToday()
+    // Booked with no brief, its answer can still be changed.
+    expect(
+      screen
+        .getByRole("link", {
+          name: "Change your answer",
+          description: "Data Analyst at Acme",
+        })
+        .getAttribute("href")
+    ).toBe("#mail-a1")
+    const NEWER = /^A newer message came after you booked this\./
+    expect(screen.queryByText(NEWER)).toBeNull()
+    // One that comes while the list is open never moves it.
+    act(() => {
+      asked("mail-a2", "2026-10-21T18:00:00Z")
+    })
+    expect(screen.queryByText(NEWER)).toBeNull()
+    await reopenToday()
+    expect(screen.getByText(NEWER)).toBeTruthy()
+    expect(
+      ["See it", "Answer it"].map((name) =>
+        screen.getByRole("link", { name }).getAttribute("href")
+      )
+    ).toEqual(["#mail-a2", "#mail-a2"])
+    // Once their briefs come, each is a tap away and says which it is.
+    const { sampleBrief } = await import("@some-ui/job-desk/sample")
+    act(() => {
+      phoneJobs().keeping.briefsFetched(
+        ["mail-a1", "mail-a2"].map((outcomeId) => ({
+          name: `job-brief-${outcomeId}.json`,
+          file: { ...sampleBrief(), outcomeId },
+        })),
+        "job-brief-mail-a2.json",
+        []
+      )
+    })
+    expect(
+      screen
+        .getByRole("link", {
+          name: "An assessment, asked Oct 20: read the brief",
+        })
+        .getAttribute("href")
+    ).toBe("#mail-a1")
+    expect(
+      screen
+        .getAllByRole("link", {
+          name: "Read the brief",
+        })
+        .map((link) => link.getAttribute("href"))
+    ).toEqual(["#mail-a2", "#mail-a1"])
+    expect(
+      screen.getByRole("link", {
+        name: "Read the brief",
+        description: "Oct 21: An assessment waits on you.",
+      })
+    ).toBeTruthy()
+    expect(
+      screen.getByRole("button", {
+        name: "I’ve done my part",
+        description: "Oct 21: An assessment waits on you.",
+      })
+    ).toBeTruthy()
+  })
+
   it("badges a reply that waits from a board's message notice with the board (C2235)", async () => {
     vi.setSystemTime(new Date("2026-10-22T14:00:00Z"))
     mockJobs()
@@ -547,7 +791,8 @@ describe("Today, while an application waits on me (JOBMAIL-FIRST)", () => {
           source: "mail",
         },
       ],
-      false
+      false,
+      0
     )
     await reopenToday()
     expect(screen.getByText("LinkedIn")).toBeTruthy()
@@ -575,7 +820,8 @@ describe("Today, while an application waits on me (JOBMAIL-FIRST)", () => {
           source: "mail",
         },
       ],
-      false
+      false,
+      0
     )
     await reopenToday()
     expect(screen.getByText("Waits on you")).toBeTruthy()

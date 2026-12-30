@@ -7,6 +7,7 @@
  * and once the week has closed, still opens it, with its essay beside it.
  */
 
+import { heard } from "@/test-support/pairing"
 import { fakeQueryResult, withQueryClient } from "@/test-support/query-client"
 import { routeComponent } from "@/test-support/router-stubs"
 import { sessionRecord } from "@/test-support/session-record"
@@ -19,11 +20,14 @@ import type * as ReactRouterModule from "@tanstack/react-router"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import type * as HomeLink from "@/lib/home-link"
+import type { Pairing } from "@/lib/home-link/model"
+import { phoneQuickfireStore } from "@/lib/quickfire"
 import {
   NOW as QUICKFIRE_NOW,
   TYPESCRIPT,
 } from "@/lib/quickfire/__tests__/fixture"
-import { quickfireStore } from "@/lib/quickfire/store"
+import { QUICKFIRE_WORDS } from "@/lib/quickfire/words"
 import { latestStop, PICK_UP_MS, stopsFromHome } from "@/lib/session-stop"
 import type * as TenantModule from "@/lib/tenant"
 import type { SessionRecord } from "@/lib/tenant"
@@ -54,6 +58,11 @@ vi.mock(
     return withPlainLink(await importOriginal<typeof ReactRouterModule>())
   }
 )
+
+vi.mock("@/lib/home-link", async (original): Promise<typeof HomeLink> => {
+  const { withPairing } = await import("@/test-support/pairing")
+  return withPairing(await original<typeof HomeLink>())
+})
 
 vi.stubEnv("VITE_DEVICE_BACKEND", "true")
 const { Route } = await import("@/routes/_dashboard/_apk/practice/index")
@@ -340,21 +349,80 @@ function finished(
   })
 }
 
+afterEach(() => {
+  heard.pairing = null
+})
+
 describe("Quickfire's card (#4471)", () => {
-  it("is on Home only while this phone holds a set open now", () => {
+  const card = (): HTMLElement | null =>
+    screen.getByText("Quickfire").closest("a")
+
+  it("is on Home always, and says so while no set is open now", () => {
+    heard.pairing = { kind: "unpaired" }
     vi.useFakeTimers({ now: QUICKFIRE_NOW, toFake: ["Date"] })
     renderWith({ data: [], isError: false })
-    expect(screen.queryByText("Quickfire")).toBeNull()
+    expect(card()?.textContent).toContain(
+      QUICKFIRE_WORDS.none({ kind: "unpaired" }, new Date())
+    )
+    act(() => {
+      phoneQuickfireStore().hold(TYPESCRIPT)
+    })
+    expect(card()?.textContent).toContain(QUICKFIRE_WORDS.line)
+    // Its week over, the set still held is no longer open.
     cleanup()
-    quickfireStore(localStorage).hold(TYPESCRIPT)
+    vi.setSystemTime(QUICKFIRE_NOW + 7 * 86_400_000)
     renderWith({ data: [], isError: false })
-    expect(screen.getByText("Quickfire").closest("a")).toBeTruthy()
+    expect(card()?.textContent).toContain(
+      QUICKFIRE_WORDS.none({ kind: "unpaired" }, new Date())
+    )
   })
+})
+
+describe("Quickfire's card with no cards, by the pairing", () => {
+  it.each([
+    [{ kind: "reading" }, false],
+    // Home may be away, or have signed this phone out: no word of either.
+    [{ kind: "paired", id: "p" }, false],
+    [{ kind: "unpaired" }, true],
+  ] satisfies ReadonlyArray<[Pairing, boolean]>)(
+    "%o: says they come from home, and not paired is %s",
+    (pairing, isSaid) => {
+      heard.pairing = pairing
+      renderWith({ data: [], isError: false })
+      const said = screen.getByText("Quickfire").closest("a")?.textContent
+      expect(said).toContain("aren't on this phone")
+      expect(said).toContain("come from home")
+      expect(said?.includes("isn't paired")).toBe(isSaid)
+      expect(said).not.toMatch(/\bonce\b|\bwill\b|\bsoon\b/)
+    }
+  )
 })
 
 describe("what Practice Home offers and what was taken (ENGAGE)", () => {
   afterEach(() => {
     setEngagementSink(null)
+  })
+
+  it.each([
+    ["no cards", []],
+    ["a set open", ["offered", "taken"]],
+  ])("counts a tap on Quickfire's card with %s as %j", (what, counted) => {
+    vi.useFakeTimers({ now: QUICKFIRE_NOW, toFake: ["Date"] })
+    if (what === "a set open") phoneQuickfireStore().hold(TYPESCRIPT)
+    setEngagementSink(() => undefined)
+    const used: Array<EngagementEvent> = []
+    setEngagementSink((event) => used.push(event))
+    renderWith({ data: [], isError: false })
+    const card = screen.getByText("Quickfire").closest("a")
+    if (card === null) throw new Error("no Quickfire card")
+    const onQuickfire = (): Array<string> =>
+      used
+        .filter(({ pipeline }) => pipeline === "quickfire")
+        .map(({ kind }) => kind)
+    expect(onQuickfire()).toEqual(counted.slice(0, 1))
+    fireEvent.click(card)
+    expect(onQuickfire()).toEqual(counted)
+    expect(used.some(({ kind }) => kind === "taken")).toBe(counted.length > 0)
   })
 
   it("offers each card once, takes the one pressed, and passes the rest over", () => {

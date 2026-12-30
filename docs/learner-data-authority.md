@@ -95,7 +95,8 @@ and only while that file's switch reads `on`.
   from a board with its own note (Indeed and LinkedIn today), and
   a reply that only says an application was viewed (C2435): a notice's
   words are on the board, and a viewed asks nothing. And a reply the owner
-  said "not this one" to on the phone (C2044). A job email stays
+  said "not this one" to on the phone (C2044), once the pass has read it
+  again and found it asks nothing else (JM2). A job email stays
   only when the owner must read it to act (C2433).
   Single messages, never a thread, and to Gmail's trash, which keeps them 30
   days. Nothing else is trashed, and it never replies, sends or labels.
@@ -130,10 +131,12 @@ only a company's name and a role's title, both public. Its deck goes through
 the Jobs mailbox to home, which keeps it, and carries the step's facts and one
 link: the employer's page where the step is done, from the message, or, for
 a job board's notice that a company wrote there, the board's own messages
-page at its plain address (C2232). What the
+page at its plain address (C2232); and, where the email asks for something
+else too, Gmail's own front page (JM2). What the
 owner did about the step (scheduled and on what day, done, or not and why)
 stays in the Jobs record on home, and reaches the routine only in the
-decisions file and, without the why, in home's Jobs index (C2933).
+decisions file and in home's Jobs index (C2933), without the why or the
+owner's words (C3087: files shared before it hold both).
 
 JOBMAIL-ACT (#3789; the owner, 2026-12-10: "I don't want to be at the email
 until like I need to be") adds no third party. From the deck's /3 on (MAIL.md's
@@ -144,7 +147,7 @@ opens it in the owner's own mail app, and nothing sends without them. The
 pass's settlement of a step left past its day (`some-ui.job-step/1`, C2045)
 carries only how it settled and what showed it, from closed sets. And the pass
 now trashes the message of a reply the owner said "not this one" to (C2044),
-reading only its labels.
+once it has read that one message again and found it asks nothing else (JM2).
 
 ## The two questions
 
@@ -853,20 +856,26 @@ a home that is busy or away. A story that wants another moment changes it for
 that reason alone. A screen that hears of the other phone's change (LA21) reads
 it with its own ask, not a lane's run.
 
-- _Claim:_ `askKept` and `pullKept` (`lib/home-link/kept-watch.ts`) ask for a
+- _Claim:_ `askKept`, `nudgeKept` and `pullKept` (`lib/home-link/kept-watch.ts`) ask for a
   run of a lane only while the phone is paired and the document is visible,
   and only at these moments: from `watchKept`, which only `useLaneHome` starts
   (`watchLane`), for as long as `HomeLanes` is mounted, on the watch starting, a move of the
   lane's revision (its record changed on this phone), the app coming back to
   the foreground, the network coming back, the phone being paired, the link
-  freeing up after another run turned the lane's away, another lane starting or
-  home answering it while this one still waits on such a moment
-  (`lane-order.ts`: a lane with recordings home doesn't hold goes first, RGF1),
+  freeing up after another run turned the lane's away, another lane starting
+  while this one still waits on such a moment
+  (`lane-order.ts`: a lane with recordings home doesn't hold goes first, RGF1;
+  one that carries more pressing things starts in the other's place, CBU1; and
+  one waiting starts in place of one home was silent or busy at),
   home's busy ending
   after home turned it away (AD3), or the link's hold away from home ending
   after a run found no answer (AW1, `lib/home-link/away.ts`); from `askLane`,
   which only a Send now button and a refused note's Try again
-  (`retryVoiceNote`) call; or, for a pull (a drag down from the top
+  (`retryVoiceNote`) call; from `nudgeLane`, which only a screen that opens
+  with no Quickfire set calls (`useNoCards`, `lib/home-link/quickfire.ts`;
+  C3075): once as it opens, as its last set closes, as the week turns and as
+  the phone is paired anew, joining a run under way and leaving the hold away
+  from home and home's busy as they are; or, for a pull (a drag down from the top
   of a page, PULL3), from `pullKept`, which only `homeRefresher`
   (`lib/home-link/pull.ts`) calls, for each lane `useLaneHome` watches, one at a
   time, and once more for a lane whose run the link turned away, but not for
@@ -882,7 +891,8 @@ it with its own ask, not a lane's run.
   turn on the pace every request to home takes (`lib/home-link/pace.ts`). The
   link refuses a request once the phone stops or goes to the background; a run
   is over only once every request it started has settled; and one that ends
-  part way keeps what home took and never sends it again. A failed request is
+  part way keeps what home took and never sends it again (KAA1,
+  `lib/home-link/__tests__/cut-lanes.test.ts`). A failed request is
   not retried by the link: the next moment is the next try (`native-http` asks
   another network once when a request never reached home, NA2; and the link
   sends a write of Ideas home called late, having written nothing, again under
@@ -892,7 +902,7 @@ it with its own ask, not a lane's run.
   query, on the lesson mounting and the app coming back to the front, never on
   an interval, a reconnect or a retry.
 - _Falsified by:_ a hunk to `lib/home-link/kept-watch.ts` that reaches
-  `askKept` from anything but `watchKept`'s record and link subscriptions, its
+  `askKept` or `nudgeKept` from anything but `watchKept`'s record and link subscriptions, its
   `visibilitychange` and `online` listeners and its first ask, has `pullKept`
   ask other than through `mayAsk` and the lane's `pull`, adds a timer, changes
   when a listener asks, removes or changes anything the cleanup `watchKept`
@@ -911,13 +921,14 @@ it with its own ask, not a lane's run.
   anything but busy once home answered one of its requests `429` (unless it was
   forgotten or stopped); one to `lane-order.ts` that asks a lane other than
   through its `mayAsk` (paired, in front), or other than as another starts
-  (one waiting, `isWaiting`, and, to go first, holding a recording) or as home answers another (one that goes first,
-  its turn come and a recording held, `goesNow`); one to `lanes.ts` that calls `watchKept` from anywhere
+  (one waiting, `isWaiting`, that goes in its place, `askBefore`); one to `lanes.ts` that calls `watchKept` from anywhere
   but `watchLane`, `watchLane` from anywhere but `useLaneHome`'s effect, or keeps that effect from returning its cleanup,
-  calls `askKept` from anywhere but `askLane`, runs a lane other than through
+  calls `askKept` from anywhere but `askLane` or `nudgeKept` from anywhere but `nudgeLane`, runs a lane other than through
   the link's `drain`, makes `paired` anything but the link holding a pairing,
   or adds a lane to `watched` anywhere but `watchLane` or leaves it there past
-  that effect's cleanup; one that calls `askLane` other than from a button's press;
+  that effect's cleanup; one that calls `askLane` other than from a button's press, or `nudgeLane`
+  other than from `useNoCards`' effect, or has that effect run on anything but
+  the screen opening empty, the week or the pairing;
   one that mounts `HomeLanes` anywhere but `routes/_dashboard.tsx` in the
   device build, a watch (`useLaneHome`, `useVoiceHome`) or `useHomePull`
   anywhere but `HomeLanes`, drops a lane from it, or mounts `DeviceAphLane`
@@ -939,7 +950,7 @@ it with its own ask, not a lane's run.
   without carrying the claim to its new place.
 - _Scope:_ `apps/www/src/lib/home-link/kept-watch.ts`, `lanes.ts`, `lane-order.ts`,
   `kept-runtime.ts`, `kept-model.ts`, `pull.ts`, `runtime.ts`, `model.ts`,
-  `routine.ts`, `leetype-log.ts` and each lane's `revision` beside them;
+  `routine.ts`, `leetype-log.ts`, `quickfire.ts` and each lane's `revision` beside them;
   `apps/www/src/components/device-home-glyph.tsx`,
   `apps/www/src/components/settings/device-kept-on-home.tsx`,
   `apps/www/src/components/aph/device-aph-lane.tsx`,
@@ -954,7 +965,8 @@ it with its own ask, not a lane's run.
   app is a reading of intent: a test sees a listener, not why it is there.
   Narrowed for #4278 to when a run goes, by reading each caller again:
   `watchKept` only in `useLaneHome`'s effect; `askKept` in `watchKept` and
-  `askLane`; `askLane` only in a Send now's `onClick` and
+  `askLane`; `nudgeKept` in `watchKept` and `nudgeLane`, and that only in
+  `useNoCards`' effect; `askLane` only in a Send now's `onClick` and
   `retryVoiceNote`; `drain` only in
   `lanes.ts`. What each lane sends, which it also listed, is `kinds.ts`' and
   the lanes' own tests', so it no longer has to be kept in step here (#4204,
@@ -966,7 +978,9 @@ it with its own ask, not a lane's run.
   the rounds the phone lacks first, at most `READS_PER_EXCHANGE` in all, until
   home has; one whose answer the phone can't read is marked (`unread`) and
   never read again; and what the phone knows home holds is of the home it
-  learned it from (RR4b, #2347).
+  learned it from (RR4b, #2347). Quickfire: a run under way as the week turns
+  asked for the old week's sets, and answers the screen's ask for the new one,
+  so a screen left open with no cards then waits for the next moment.
 
 ### LA16 (retired): written reflections are kept on home, append-only, and the phone lets one go only once home holds it
 

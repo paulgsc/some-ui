@@ -1,0 +1,26 @@
+{
+  "id": "C3078",
+  "made": "2026-12-29",
+  "by": "claude",
+  "moves": "C1991",
+  "paths": [
+    "some-ui:apps/www/src/lib/jobs/course.ts",
+    "some-ui:apps/www/src/lib/jobs/briefs.ts",
+    "some-ui:apps/www/src/components/jobs/applications.tsx",
+    "some-ui:packages/job-desk/src/step-work.ts",
+    "some-ui:apps/www/src/components/jobs/brief.tsx",
+    "some-ui:apps/www/src/components/jobs/brief-links.tsx"
+  ],
+  "chose": "Every ask of an application stays open on its own until I answer it, my mail settles it or I take it back. A later ask of the same application no longer hides an earlier one from Waits on you, no longer takes a step I scheduled out of Coming up (C1991 had a later reply do that), and no longer keeps the mail pass from settling it. Only a rejection ends the asks before it; an offer, or \"no reply in thirty days\" said on the phone, ends none. A step in Coming up whose job asked something after it was booked says so and leads there, since it may have been moved. An ask with no brief can be answered as one with a brief can: scheduled, done, or not this one. The rest of C1991 stands: planning is `scheduled` with no day, and a kept `go` reads the same.",
+  "options": [
+    "every ask open until it is answered, settled, taken back or the application ended (chosen)",
+    "the newest ask alone, as it was",
+    "the newest ask of each kind, so a second interview hides the first"
+  ],
+  "gray": "A later email can be a further step, a second request beside the first, or a new time for the same one, and the record can't tell these apart today. Showing every one can keep a step on the phone after it was overtaken or rescheduled, until I say it's done; hiding the older one lost an assessment still due when a call was asked for. Asks a later reply had hidden show again.",
+  "undo": "Record a call that moves this one, and have `openAsks` and `endedIn` keep only an application's newest ask; nothing recorded changes.",
+  "refs": [
+    "#4548",
+    "#4549"
+  ]
+}

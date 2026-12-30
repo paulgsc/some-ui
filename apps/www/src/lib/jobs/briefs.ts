@@ -9,52 +9,48 @@
 import type {
   Board,
   JobBrief,
-  JobStep,
   NextStepKind,
+  Settlement,
   StepState,
 } from "@some-ui/job-desk"
-import { standingBriefs, stepOf, stepState } from "@some-ui/job-desk"
+import { settledIn, standingBriefs, stepOf, stepState } from "@some-ui/job-desk"
 
-import type { Application } from "./course"
+import type { Application, Owed } from "./course"
 import {
   applicationsOf,
+  isYours,
   noticeBoard,
+  openAskIds,
   standingAnswers,
-  standingOutcomes,
 } from "./course"
 import type { JobEvent, JobsState } from "./model"
+import { byRecorded } from "./standing"
 
 type Answered = JobEvent & { type: "answered" }
-type Settled = JobEvent & { type: "step-settled" }
 
-/**
- * What the mail pass settled of each step I left owed past its day, by the
- * reply's id (JOBMAIL-ACT): home records one per step, and the first stands.
- */
-function settledSteps(state: JobsState): ReadonlyMap<string, Settled> {
-  const settled = new Map<string, Settled>()
-  for (const e of state.log) {
-    if (e.type === "step-settled" && !settled.has(e.outcomeId))
-      settled.set(e.outcomeId, e)
+/** What stands of each step mail speaks of, by the reply's id (`settledIn`). */
+const settledSteps = (state: JobsState): ReadonlyMap<string, Settlement> =>
+  settledIn(state.log.flatMap((e) => settlementOf(e) ?? []))
+
+/** An event home recorded of a step from mail, as job-desk's file; null for any other. */
+function settlementOf(e: JobEvent): Settlement | null {
+  if (e.type === "step-settled") {
+    const { type: _type, source: _source, at: _at, ...rest } = e
+    return { ...rest, schema: "some-ui.job-step/1" }
   }
-  return settled
-}
-
-/** A settled event as job-desk's file, for `stepState`. */
-const asStep = (e: Settled): JobStep => {
-  const { type: _type, source: _source, at: _at, ...rest } = e
-  return { ...rest, schema: "some-ui.job-step/1" }
+  if (e.type === "step-booking") {
+    const { type: _type, source: _source, at: sent, ...rest } = e
+    return { ...rest, sent, schema: "some-ui.job-booking/1" }
+  }
+  return null
 }
 
 /** Where the step of the reply `outcomeId` stands: my answer over what mail showed. */
 function stateOf(
   answer: Answered | undefined,
-  settled: Settled | undefined
+  settled: Settlement | undefined
 ): StepState {
-  return stepState(
-    answer ?? null,
-    settled === undefined ? null : asStep(settled)
-  )
+  return stepState(answer ?? null, settled ?? null)
 }
 
 /**
@@ -66,16 +62,41 @@ export type BriefView = {
   readonly answer: Answered | null
   readonly step: StepState
   readonly board: Board | null
+  /** The company and role of a reply, as the record has them; null for one it lacks. */
+  readonly names: Names | null
+  /** Whether it was read from my mail, so letting it pass trashes its email. */
+  readonly mailed: boolean
+  /** What it asks and the day it came; null once it was taken back or its job ended (`openAskIds`). */
+  readonly ask: Omit<Owed, "id"> | null
 }
+
+/** Whether the event `id` was read from my mail, not recorded by me. */
+export function isFromMail(state: JobsState, id: string): boolean {
+  return state.log.some(
+    (e) => e.id === id && "source" in e && e.source === "mail"
+  )
+}
+
+type Names = { readonly company: string; readonly role: string | null }
 
 /** The deck, answer and step for the reply recorded as `outcomeId`. */
 export function briefView(state: JobsState, outcomeId: string): BriefView {
   const answer = standingAnswers(state.log).get(outcomeId)
+  const event = state.log.find((e) => e.id === outcomeId)
+  const open =
+    event?.type === "mail-waiting" ||
+    (event?.type === "outcome" && openAskIds(state.log).has(outcomeId))
   return {
     brief: standingBriefs(state.briefs).get(outcomeId) ?? null,
     answer: answer ?? null,
     step: stateOf(answer, settledSteps(state).get(outcomeId)),
     board: noticeBoard(state.log, outcomeId),
+    names: namesOf(state, applicationsOf(state), outcomeId),
+    mailed: isFromMail(state, outcomeId),
+    ask:
+      open && isYours(event.event)
+        ? { event: event.event, on: event.on }
+        : null,
   }
 }
 
@@ -86,9 +107,8 @@ export function briefView(state: JobsState, outcomeId: string): BriefView {
  */
 export function stepKindOf(
   state: JobsState,
-  outcomeId: string | null
+  outcomeId: string
 ): NextStepKind | null {
-  if (outcomeId === null) return null
   const brief = standingBriefs(state.briefs).get(outcomeId)
   return brief === undefined ? null : stepOf(brief).kind
 }
@@ -103,34 +123,33 @@ const goingThrough = (
   a.answer === "scheduled" || a.answer === "go"
 
 /**
- * Which deck a card on Jobs leads to, by its reply's id, among `outcomes`
- * (every reply of an application, or a lone reply): the one that waits on
- * me (`owed`) when its deck has come, else the newest I'm going through
- * with, so the portal stays a tap away until I say it's done. Null when
- * neither has a deck.
+ * The decks of the steps among `outcomes` (every reply of an application)
+ * I'm going through with, by their replies' ids, the newest first, so each
+ * portal stays a tap away until I say it's done: what I scheduled, or, while
+ * I said nothing, what my mail showed booked (JOBMAIL-ACT). One that still
+ * waits on me isn't here.
  */
-export function briefLink(
+export function goingBriefs(
   state: JobsState,
-  outcomes: ReadonlyArray<string>,
-  owed: string | null
-): string | null {
+  outcomes: ReadonlyArray<string>
+): ReadonlyArray<string> {
   const briefs = standingBriefs(state.briefs)
-  if (owed !== null && briefs.has(owed)) return owed
   const answers = standingAnswers(state.log)
   const settled = settledSteps(state)
-  // Going through: what I scheduled, or, while I said nothing, what my
-  // mail showed booked (JOBMAIL-ACT), the newest first.
-  const going = outcomes
+  return outcomes
     .flatMap((id): ReadonlyArray<{ outcomeId: string; at: string }> => {
       if (!briefs.has(id)) return []
       const a = answers.get(id)
       if (a !== undefined) return goingThrough(a) ? [a] : []
       const s = settled.get(id)
-      return s?.settled === "scheduled" ? [s] : []
+      return s !== undefined && stepState(null, s).state === "scheduled"
+        ? state.log.flatMap((e) =>
+            e.id === s.id ? [{ outcomeId: id, at: e.at }] : []
+          )
+        : []
     })
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-    .at(0)
-  return going?.outcomeId ?? null
+    .map((g) => g.outcomeId)
 }
 
 /** A step I'm going through with, for Today's "Coming up". */
@@ -143,8 +162,13 @@ export type Booked = {
   readonly kind: NextStepKind | null
   /** The day I set, when I set one. */
   readonly on: string | null
-  /** Whether a deck came, to open again for its portal. */
-  readonly brief: boolean
+  /**
+   * The newest ask of the same application that was sent, or reached this
+   * phone, after it was booked, or null: it may move this one, and nothing
+   * here can tell. One sent before the booking and heard of after is known
+   * only to the phone that heard it so: another reads home's own order.
+   */
+  readonly newer: string | null
 }
 
 /** The company and role a reply is about, from the record, when no deck says. */
@@ -152,7 +176,7 @@ function namesOf(
   state: JobsState,
   applications: ReadonlyArray<Application>,
   outcomeId: string
-): { company: string; role: string | null } | null {
+): Names | null {
   const event = state.log.find((e) => e.id === outcomeId)
   if (event?.type === "mail-waiting")
     return { company: event.company, role: null }
@@ -174,19 +198,37 @@ function fingerprintOf(state: JobsState, outcomeId: string): string | null {
 /**
  * Every step I scheduled (or said go to, before that was retired), or my
  * mail showed booked while I said nothing (JOBMAIL-ACT), and haven't said is
- * done, soonest day first and those with no day after, while
- * no other outcome of its application reached the record after the answer
- * (a later reply moves it on, or ends it); those in `held` stay whatever
- * came since, so a list on screen holds still (HS1). By place in the log,
- * not by date: an outcome read from mail is dated when it was sent, which
- * can be before the answer it follows.
+ * done, soonest day first and those with no day after, while nothing since
+ * the reply ended it (`openAskIds`). Those in `held` stay whatever came since, so a list on screen
+ * holds still (HS1).
  */
 export function booked(
   state: JobsState,
   held: ReadonlySet<string> = new Set()
 ): ReadonlyArray<Booked> {
-  const standing = standingOutcomes(state.log)
+  const open = openAskIds(state.log)
   const place = new Map(state.log.map((e, i) => [e.id, i]))
+  const newerAsk = (
+    bookedBy: string,
+    outcomeId: string,
+    fingerprint: string | null
+  ): string | null => {
+    const placed = place.get(bookedBy) ?? 0
+    const at = (i: number | undefined): number =>
+      Date.parse(state.log[i ?? -1]?.at ?? "")
+    return (
+      byRecorded(
+        state.log.filter(
+          (e, i) =>
+            e.type === "outcome" &&
+            e.fingerprint === fingerprint &&
+            open.has(e.id) &&
+            at(i) > at(place.get(outcomeId)) &&
+            (at(i) > at(placed) || i > placed)
+        )
+      ).at(-1)?.id ?? null
+    )
+  }
   const briefs = standingBriefs(state.briefs)
   const applications = applicationsOf(state)
   const answers = standingAnswers(state.log)
@@ -196,24 +238,18 @@ export function booked(
       id: a.id,
       on: a.answer === "scheduled" ? (a.on ?? null) : null,
     })),
-    ...[...settledSteps(state).values()].flatMap((e) =>
-      e.settled === "scheduled" && !answers.has(e.outcomeId)
-        ? [{ outcomeId: e.outcomeId, id: e.id, on: e.on ?? null }]
+    ...[...settledSteps(state).values()].flatMap((e) => {
+      const step = stepState(null, e)
+      return step.state === "scheduled" && !answers.has(e.outcomeId)
+        ? [{ outcomeId: e.outcomeId, id: e.id, on: step.on }]
         : []
-    ),
+    }),
   ]
   return going
     .flatMap((a): ReadonlyArray<Booked> => {
       const fingerprint = fingerprintOf(state, a.outcomeId)
-      const answeredAt = place.get(a.id) ?? 0
-      const since = standing.some(
-        (o) =>
-          fingerprint !== null &&
-          o.fingerprint === fingerprint &&
-          o.id !== a.outcomeId &&
-          (place.get(o.id) ?? 0) > answeredAt
-      )
-      if (since && !held.has(a.outcomeId)) return []
+      const ended = fingerprint !== null && !open.has(a.outcomeId)
+      if (ended && !held.has(a.outcomeId)) return []
       const brief = briefs.get(a.outcomeId) ?? null
       const names =
         brief === null
@@ -226,7 +262,7 @@ export function booked(
           ...names,
           kind: brief === null ? null : stepOf(brief).kind,
           on: a.on,
-          brief: brief !== null,
+          newer: newerAsk(a.id, a.outcomeId, fingerprint),
         },
       ]
     })

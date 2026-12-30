@@ -27,6 +27,7 @@ vi.mock("@/lib/home-link/index", async (original) => ({
   pairing: (): unknown => ({ kind: "paired", id: "pairing-1" }),
 }))
 const WEEK = "2026-w47"
+const AT = "2026-11-19T09:00:00.000Z"
 
 const start = (id: string, at: string): SpanEvent => ({
   kind: "start",
@@ -150,6 +151,107 @@ describe("the tracker's spans, sent home", () => {
     home.calls.length = 0
     await sendRustSpans(home.send, storage, PAIRING, WEEK)
     expect(home.calls).toEqual([`GET /rust-work-spans?week=${WEEK}`])
+  })
+
+  it("doesn't know what home has open once a run stops after a start home took (KAA1)", async () => {
+    const storage = inMemoryStorage()
+    const home = memoryHome()
+    await sendRustSpans(home.send, storage, PAIRING, WEEK)
+    expect(spansOpenAtHome()).toBeNull()
+
+    workSpans(storage).keep(() => [start("a", "2026-11-19T09:40:00.000Z")])
+    const stopped: HomeCall = (method, path, body) =>
+      method === "GET"
+        ? Promise.reject(new Error("stopped"))
+        : home.send(method, path, body)
+    await expect(
+      sendRustSpans(stopped, storage, PAIRING, WEEK)
+    ).rejects.toThrow("stopped")
+    expect(readSent(storage, PAIRING).rustSpans).toEqual({ "a/start": "held" })
+    // Null would read as the owner's own span closed.
+    expect(spansOpenAtHome()).toBeUndefined()
+
+    home.calls.length = 0
+    await sendRustSpans(home.send, storage, PAIRING, WEEK)
+    expect(home.calls).toEqual([`GET /rust-work-spans?week=${WEEK}`])
+    expect(spansOpenAtHome()).toMatchObject({ id: "a" })
+  })
+
+  it.each([
+    ["the run stopped", (): Promise<HomeAnswer> => Promise.reject(new Error())],
+    [
+      "home was busy",
+      (): Promise<HomeAnswer> => Promise.resolve({ status: 429, body: "{}" }),
+    ],
+  ])(
+    "reads the week of another device's span it closed, though %s first (KAA1)",
+    async (_, end) => {
+      const storage = inMemoryStorage()
+      const home = memoryHome()
+      const { kind: _kind, ...theirs } = start("b", "2026-11-19T09:00:00.000Z")
+      await home.send("POST", "/rust-work-spans/start", JSON.stringify(theirs))
+      workSpans(storage).keep(() => [
+        close("b", "2026-11-19T10:00:00.000Z", 60),
+      ])
+      const ended: HomeCall = (method, path, body) =>
+        method === "GET" ? end() : home.send(method, path, body)
+      // This phone is in the week after.
+      await sendRustSpans(ended, storage, PAIRING, "2026-w48").catch(() => null)
+      expect(readSent(storage, PAIRING).rustSpans).toEqual({})
+      home.calls.length = 0
+      await sendRustSpans(home.send, storage, PAIRING, "2026-w48")
+      expect(home.calls).toContain(`GET /rust-work-spans?week=${WEEK}`)
+      expect(readSent(storage, PAIRING).rustSpans).toEqual({
+        "b/close": "held",
+      })
+    }
+  )
+
+  it("keeps a past week home gave though the read of another then stopped (KAA1)", async () => {
+    const storage = inMemoryStorage()
+    const weekOf: Readonly<Record<string, string>> = {
+      b: "2026-w47",
+      c: "2026-w46",
+    }
+    const closes = [
+      close("b", "2026-11-19T10:00:00.000Z", 60),
+      close("c", "2026-11-19T11:00:00.000Z", 60),
+    ]
+    workSpans(storage).keep(() => closes)
+    const span = (id: string, week: string): Rec => {
+      const { kind: _kind, at, ...theirs } = start(id, AT)
+      const closed = closes.find((each) => each.id === id)
+      return {
+        ...theirs,
+        week,
+        startedAt: at,
+        keptAt: at,
+        closed: { ...closed, keptAt: at },
+      }
+    }
+    const send: HomeCall = (method, path, body) => {
+      const week = path.split("week=")[1] ?? ""
+      if (week === "2026-w46") return Promise.reject(new Error("stopped"))
+      const sent: Rec = method === "GET" ? {} : JSON.parse(String(body))
+      const id = String(sent["id"])
+      const spans = week === "2026-w47" ? [span("b", week)] : []
+      return Promise.resolve({
+        status: method === "GET" ? 200 : 201,
+        body: JSON.stringify(
+          method === "GET"
+            ? { week, spans, open: null }
+            : { change: "added", span: span(id, weekOf[id] ?? "") }
+        ),
+      })
+    }
+    await expect(
+      sendRustSpans(send, storage, PAIRING, "2026-w48")
+    ).rejects.toThrow("stopped")
+    // The one whose week it lacks still goes again, for that.
+    expect(readSent(storage, PAIRING).rustSpans).toEqual({ "b/close": "held" })
+    expect(
+      homeWeekIn(storage, { kind: "paired", id: PAIRING }, "2026-w47")
+    ).toEqual([expect.objectContaining({ id: "b" })])
   })
 
   it("keeps a start before the latest close on the phone, refused for good with its close", async () => {
