@@ -71,6 +71,8 @@ type Home = {
   readonly together: () => number
   /** How it answers a screen's request. */
   says: Says
+  /** Whether the phone can read its record of the pairing, and how often it tried. */
+  readonly record: { isLost: boolean; reads: number }
   /** The pairing the phone holds, read as it is asked. */
   readonly repair: () => Promise<void>
 }
@@ -103,6 +105,7 @@ async function pairedHome(): Promise<Home> {
     refused: () => refused,
     together: () => together,
     says: "yes",
+    record: { isLost: false, reads: 0 },
     repair: async () => {
       await theLink().unpair()
       await theLink().pair({ base: BASE, host: "home.example" }, "code")
@@ -139,7 +142,12 @@ async function pairedHome(): Promise<Home> {
   }
   made.link = createHomeLink({
     credential: {
-      read: () => Promise.resolve({ record, lost: false }),
+      read: () => {
+        home.record.reads += 1
+        return home.record.isLost
+          ? Promise.reject(new Error("the Keystore gave nothing"))
+          : Promise.resolve({ record, lost: false })
+      },
       write: (kept): Promise<void> => {
         record = kept
         return Promise.resolve()
@@ -336,7 +344,42 @@ describe("HERD9: what a screen brings waits on no lane's backlog", () => {
     await paired
     await pass(20_000)
     expect(jobs.stands()).toBe(true)
-    expect(asked(home, "jobs")).toBeLessThanOrEqual(2 + 4)
+    // The two before it, one that may have been on its way, and all four anew.
+    expect(asked(home, "jobs")).toBeLessThanOrEqual(3 + 4)
     expect(home.sent.filter((each) => each === "screen/jobs/3")).toHaveLength(1)
+  })
+
+  it("takes no other read's or tap's place, however long it goes on", async () => {
+    await pairedHome()
+    backlog("clock", 200)
+    await pass(60_000)
+    const long = screen("jobs", 15)
+    stops.push(long.watch())
+    await pass(3_000)
+    // One turned away is asked again by nobody here: each must go at once.
+    const kept = theLink().keep((send) => send("GET", "/studio"))
+    await pass(10_000)
+    expect((await kept).kind).toBe("done")
+    const tapped = theLink().send((send) => send("POST", "/tap"))
+    await pass(10_000)
+    expect((await tapped).kind).toBe("done")
+    expect(long.stands()).toBe(false)
+    await pass(60_000)
+    expect(long.stands()).toBe(true)
+  })
+
+  it("asks no more by itself, two reads side by side, while the phone can't read its pairing", async () => {
+    const home = await pairedHome()
+    home.record.isLost = true
+    stops.push(screen("jobs", 2).watch(), screen("weeks", 2).watch())
+    await pass(5_000)
+    const { reads } = home.record
+    await pass(600_000)
+    expect(home.record.reads).toBe(reads)
+    home.record.isLost = false
+    show(false)
+    show(true)
+    await pass(5_000)
+    expect(asked(home, "jobs") + asked(home, "weeks")).toBe(4)
   })
 })

@@ -1,10 +1,10 @@
 /**
  * What a screen brings from home, read beside the queue (HERD9, C3105): the
  * lanes' runs only send, so what home holds for a screen never waits behind
- * another lane's backlog. A read is a list of requests (`BesideParts`), and
- * each goes as the person's own, by itself (the link's `keep`): it takes its
- * turn on the phone's one pace (AD3), and a tap or another screen's read
- * waits on one request at most, never on the whole read.
+ * another lane's backlog. A read is a list of requests (`BesideParts`), one
+ * out at a time (the link's `read`): each takes the person's turn on the
+ * phone's one pace (AD3) and holds the link for nobody, so a tap or another
+ * screen's own read goes between any two of them.
  *
  * **HERD9 (promise): what a screen brings waits on no lane's backlog.**
  * - _Claim:_ a read made here goes ahead of what every lane has waiting, one
@@ -15,13 +15,17 @@
  * - _Family:_ how much every lane has waiting × which screens read, and how
  *   often they open, come back and are pulled × how home answers a request
  *   (well, slowly, busy, a fault, nothing) × what the link does meanwhile
- *   (paired anew, unpaired, held away, the app left).
+ *   (paired anew, unpaired, held away, the app left, its record unreadable)
+ *   × what else the person's side asks for meanwhile.
  * - _Proof:_ `__tests__/beside.test.ts`, over the real link, pace and lanes
  *   against home's limiter.
  * - _Tolerance:_ only the kinds `BESIDE` names so far; the others are read in
  *   their lanes (#4580). A read that failed is tried again as home can be
- *   asked again, and at the next moment; one home answered with a fault, at
- *   the next moment only.
+ *   asked again, and at the next moment; one home answered with a fault, or
+ *   whose pairing this phone couldn't read, at the next moment only. A pull
+ *   whose read takes longer than a pull may (`CHECK_MS`: a new phone's many
+ *   briefs) says it couldn't check, though the read goes on and shows. A read
+ *   that failed by itself shows on no mark; the native log hears of it.
  */
 import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
 import { inSteps } from "@some-ui/core-utils"
@@ -74,6 +78,13 @@ function inLine<T>(ask: () => Promise<T>): Promise<T> {
   return mine
 }
 
+/** Whether the link waits to ask home again: home is busy, or away. */
+const isHeld = (): boolean => {
+  const state = homeLink().getSnapshot()
+  const now = LINK_CLOCK.now()
+  return homeBusy(state, now) || awayHeld(state, now)
+}
+
 const pairedAs = (): string | null => {
   const now = pairing()
   return now.kind === "paired" ? now.id : null
@@ -84,16 +95,18 @@ async function readAll(parts: BesideParts): Promise<BesideEnd> {
   // Not read yet, the first request waits for it as the link does (PO1).
   let under: string | null = null
   const stands = (): boolean => under === null || under === pairedAs()
-  const send: HomeCall = (...call) =>
+  const send: HomeCall = (method, path) =>
     inLine(async () => {
+      if (method !== "GET") throw new Error(`only reads go beside: ${method}`)
       if (!stands()) throw new NotReadError({ kind: "unpaired" })
+      // Left, the rest waits for the app to be back in front.
+      if (!inFront()) throw new NotReadError({ kind: "busy" })
       const asked = await askWhileBusy(
         () =>
           answered(
-            () => homeLink().keep((ask) => ask(...call), { onItsOwn: true }),
+            () => homeLink().read(path),
             (answer) => ({ kind: "answered" as const, answer })
           ),
-        // Left, the rest waits for the app to be back in front.
         () => stands() && inFront(),
         (ms) =>
           new Promise((resolve) => {
@@ -150,12 +163,21 @@ export function createBeside(parts: () => BesideParts): Beside {
     out = null
     read =
       ended?.kind === "synced" ? { of: pairedAs(), at: LINK_CLOCK.now() } : null
-    isOwed = ended?.kind === "busy" || ended?.kind === "unreachable"
+    // Only what a wait of the link's explains: its end is what to ask again
+    // at. Any other cause (a record the phone can't read) would come again.
+    isOwed =
+      (ended?.kind === "busy" || ended?.kind === "unreachable") && isHeld()
+    if (ended?.kind === "failed")
+      reportFailure({
+        port: "home link: a screen's read of home",
+        error: { ...toIntentError(null), summary: ended.why },
+      })
   }
   const stands = (): boolean => read !== null && read.of === pairedAs()
 
   const look = (): void => {
-    if (pairing().kind === "unpaired") return
+    // Not read yet: paired, it is asked for then.
+    if (pairedAs() === null) return
     if (stands() && read !== null && justRead(read.at, LINK_CLOCK.now())) return
     // What home said of it is kept above; what is thrown is this phone's fault.
     ask().catch((error: unknown) => {
@@ -179,8 +201,7 @@ export function createBeside(parts: () => BesideParts): Beside {
       const lookIfOwed = (): void => {
         isDue = false
         const state = link.getSnapshot()
-        const now = LINK_CLOCK.now()
-        if (!isOwed || homeBusy(state, now) || awayHeld(state, now)) return
+        if (!isOwed || isHeld()) return
         if (state.away === null || state.drain.kind === "idle") look()
       }
       const heard = link.subscribe(() => {

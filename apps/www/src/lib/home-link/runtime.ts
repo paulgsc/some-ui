@@ -706,13 +706,14 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
   }
 
   /**
-   * One request with the credential on the drain's turn of the pace, holding
-   * no activity, so it goes beside whatever the person or a lane is doing.
+   * One request with the credential on the drain's turn of the pace, or, for
+   * what a screen brings (`isAhead`), the person's, holding no activity, so it goes beside whatever the person or a lane is doing.
    */
   const beside = async (
     method: "GET" | "PUT",
     path: string,
-    body?: string
+    body?: string,
+    isAhead = false
   ): Promise<Run<HomeAnswer>> => {
     const { link } = state
     if (link.kind !== "paired" || link.standing.kind === "forgotten")
@@ -723,7 +724,7 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     if (pairing?.id !== link.id) return refused("gone")
     if (awayNow()) throw heldError()
     if (homeBusyNow()) return { kind: "done", value: UNSENT_BUSY }
-    if (!(await pace.turn(false))) return { kind: "stopped" }
+    if (!(await pace.turn(isAhead))) return { kind: "stopped" }
     // Home may have asked to be left alone while this waited its turn, or
     // the person may have started pairing again, or unpaired.
     if (awayNow()) throw heldError()
@@ -792,6 +793,11 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     },
 
     tell: (path, body) => beside("PUT", path, body),
+
+    async read(path): Promise<Run<HomeAnswer>> {
+      if ((await known()).kind !== "paired") return refused("unpaired")
+      return beside("GET", path, undefined, true)
+    },
 
     async unpair(signal): Promise<void> {
       const before = state

@@ -13,7 +13,7 @@
  *   `lib/home-link/__tests__/beside.test.ts` (HERD9) for the reads beside
  *   full lanes; and LA15's falsifier (docs/learner-data-authority.md).
  */
-import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
+import type { HomeAnswer } from "@some-ui/core-utils"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { HomeNoAnswerError } from "@/lib/device-backend/native-http/no-answer"
@@ -31,9 +31,7 @@ const { fetched, link } = vi.hoisted(() => ({
   fetched: vi.fn<JobsRecordPort["fetched"]>(),
   link: {
     isPaired: true,
-    keep: vi.fn<
-      (run: (send: HomeCall) => Promise<unknown>) => Promise<Run<unknown>>
-    >(),
+    read: vi.fn<(path: string) => Promise<Run<HomeAnswer>>>(),
   },
 }))
 
@@ -41,7 +39,7 @@ vi.mock("@/lib/home-link/index", async () => {
   const { INITIAL } = await import("@/lib/home-link/model")
   return {
     homeLink: (): unknown => ({
-      keep: link.keep,
+      read: link.read,
       getSnapshot: () => INITIAL,
       subscribe: () => (): void => undefined,
     }),
@@ -80,7 +78,7 @@ const BODIES: Readonly<Record<string, unknown>> = {
   "/jobs/briefs": { briefs: [] },
   "/interview-weeks": { weeks: [] },
 }
-const home: HomeCall = (_method, path) => {
+const home = (path: string): Promise<HomeAnswer> => {
   const body = BODIES[path.split("?")[0]]
   return Promise.resolve<HomeAnswer>(
     body === undefined
@@ -92,9 +90,9 @@ const home: HomeCall = (_method, path) => {
 beforeEach(() => {
   vi.resetModules()
   link.isPaired = true
-  link.keep.mockImplementation(async (read) => ({
+  link.read.mockImplementation(async (path) => ({
     kind: "done",
-    value: await read(home),
+    value: await home(path),
   }))
 })
 afterEach(() => {
@@ -117,18 +115,18 @@ describe("a pull on a Jobs screen", () => {
     expect(await pull()).toEqual([])
     expect(fetched).toHaveBeenCalledTimes(1)
     expect(fetched).toHaveBeenCalledWith([TODAY], [RUN])
-    expect(link.keep).toHaveBeenCalledTimes(4)
+    expect(link.read).toHaveBeenCalledTimes(4)
     drop()
   })
 
   it("names what home could not be read of, and nothing unpaired", async () => {
     link.isPaired = false
     const { pull, drop } = await opened()
-    link.keep.mockResolvedValue({ kind: "refused", why: "unpaired" })
+    link.read.mockResolvedValue({ kind: "refused", why: "unpaired" })
     expect(await pull()).toEqual([])
     drop()
     link.isPaired = true
-    link.keep.mockRejectedValue(
+    link.read.mockRejectedValue(
       new HomeNoAnswerError({
         kind: "unreachable",
         retryable: true,
