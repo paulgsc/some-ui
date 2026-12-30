@@ -385,7 +385,7 @@ describe("the Jobs record's mark", () => {
     ).toBeTruthy()
   })
 
-  it("sends a round pasted in Rust Rounds home from the shell, and brings home's rounds back (RR4b)", async () => {
+  it("sends a round pasted in Rust Rounds home from the shell, and brings home's rounds back once Rust Rounds opens (RR4b, C3106)", async () => {
     const { INDEXING_01, keptRounds } = await import("@some-ui/rust-rounds")
     const pasted = { ...INDEXING_01, id: "indexing-02" }
     const store = keptRounds(localStorage)
@@ -413,9 +413,14 @@ describe("the Jobs record's mark", () => {
       })
     }
     await mount("jobs")
+    await waitFor(() => expect(store.held().home.sent).toEqual([pasted.id]))
+    expect(store.held().home.fetched).toEqual([])
+    const { watchRustScreen } = await import("@/lib/home-link/rust-reads")
+    const stop = watchRustScreen()
     await waitFor(() =>
       expect(store.held().home.fetched).toEqual([fromHome.id])
     )
+    stop()
   })
 })
 
@@ -705,7 +710,7 @@ describe("a pull (PULL3)", () => {
     await mount()
     await waitFor(() => expect(howOf(mark())).toBe("failed"))
     // The watch's first runs, each step one request home fails, are over.
-    await waitFor(() => expect(new Set(sentSince(0)).size).toBe(7))
+    await waitFor(() => expect(new Set(sentSince(0)).size).toBe(6))
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     const before = home.sent.length
     const { PULL_HOME } = await import("@/lib/home-link/words")
@@ -713,20 +718,15 @@ describe("a pull (PULL3)", () => {
     // One run each, and each step of it asked once, however the one before it
     // failed (STEP1): Quickfire's cards (CBU1); Practice's sessions, then home's paces and
     // tally of read aloud (KPT1); the Jobs record (what
-    // its screens bring is read beside it, HERD9); Rust Rounds' rounds, then its weeks.
+    // its screens bring is read beside it, HERD9, as all that Rust Rounds'
+    // does, whose lane has nothing to send).
     const asked = home.sent
       .slice(before)
       .map(({ url }) => new URL(url).pathname.replace("/api/v1", ""))
       .filter((path) => path !== "/compat" && !path.startsWith("/phone/"))
     expect(asked[0]).toBe("/quickfire-sets")
     expect(asked[1]).toMatch(/^\/sessions\//)
-    expect(asked.slice(2)).toEqual([
-      "/korean/pace",
-      "/korean/tally",
-      "/jobs",
-      "/rust-rounds",
-      "/rust-weeks",
-    ])
+    expect(asked.slice(2)).toEqual(["/korean/pace", "/korean/tally", "/jobs"])
     expect(howOf(mark())).toBe("failed")
   })
 

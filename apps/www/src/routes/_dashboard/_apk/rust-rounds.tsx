@@ -12,6 +12,7 @@ import {
   watchRoundsPlayed,
 } from "@/lib/home-link/round-played-copy"
 import { homeHoldsWeekSend, onHomeHeard } from "@/lib/home-link/rust-kept"
+import { watchRustScreen } from "@/lib/home-link/rust-reads"
 import {
   homeWeekSpans,
   onSpansHeard,
@@ -97,6 +98,8 @@ const PhoneRustRounds = ({
   // What was played, by this phone and others, asked for before the cards are opened.
   useEffect(watchRoundsPlayed, [])
   useEffect(watchRoundLog, [])
+  // The weeks, their time and the rounds home holds, and at every pull.
+  useEffect(watchRustScreen, [])
   const [rounds, setRounds] = useState(initialCards)
   if (ports.week === null || rounds) return <RustRounds ports={ports.rounds} />
   return (

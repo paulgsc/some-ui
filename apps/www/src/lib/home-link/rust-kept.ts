@@ -3,7 +3,7 @@
  * paulgsc/server#763): each week sent, each paste kept, each sitting of
  * the card-era log and each ask of the routine (C2563; `@some-ui/rust-rounds`'
  * `keptGoing`), one PUT each
- * through `sendEach`, after the rounds and the weeks in the Rust Rounds lane
+ * through `sendEach`, after the rounds in the Rust Rounds lane
  * (`./rust-rounds`). A week, a paste or an ask counts as home's once home's answer
  * carries it exactly as sent, a sitting once it reads back the same, or going on
  * from it on a phone put back from an older backup; each is
@@ -30,12 +30,12 @@ import type {
 } from "@some-ui/rust-rounds"
 import {
   currentWeek,
-  exchangeRustRounds,
   homeDraft,
   isEarlier,
   joinHomeDraft,
   keptGoing,
   readSentWeek,
+  sendRounds,
   sittingItem,
   weekSendKey,
   weeksSent,
@@ -246,8 +246,8 @@ export async function sendRustKept(
 }
 
 /**
- * The Rust Rounds lane's run (`./rust-rounds`): the rounds and the weeks
- * (`exchangeRustRounds`), then what goes home for good, under `pairing`,
+ * The Rust Rounds lane's run (`./rust-rounds`): the rounds pasted here
+ * (`sendRounds`), then what goes home for good, under `pairing`,
  * then the work tracker's spans (`./rust-spans`, RR26), once home serves
  * this build: a home before them has no route for them. None needs one
  * before it to have synced (STEP1, core-utils' `steps`): what home won't
@@ -257,11 +257,10 @@ export async function exchangeRustRoundsLane(
   send: HomeCall,
   pairing: string
 ): Promise<HomeExchanged> {
-  // Read once the rounds and the weeks have had their turn, for both after.
+  // Read once the rounds have had their turn, for both after.
   let serves = false
   return inSteps([
-    (): Promise<HomeExchanged> =>
-      exchangeRustRounds(phoneRounds(), phoneWeeks(), send),
+    (): Promise<HomeExchanged> => sendRounds(phoneRounds(), send),
     (): Promise<HomeExchanged> => {
       serves = servesNow() === "fits"
       return sendRustKept(

@@ -1,11 +1,10 @@
 /**
- * Rust Rounds' lane (RR4b, #2347; LA15): `exchangeRounds` in
- * `@some-ui/rust-rounds`'s `lib/home`, then the
- * weeks home holds (`lib/weeks`, RR13 #2688), which the phone only reads
- * (`exchangeRustRounds`), then what Rust Rounds keeps that goes home for
+ * Rust Rounds' lane (RR4b, #2347; LA15): `sendRounds` in
+ * `@some-ui/rust-rounds`'s `lib/home`, then what Rust Rounds keeps that goes home for
  * good (`./rust-kept`, RR14 #2689), then the sittings that may leave the
  * phone, a few a run (`./sittings-let-go`, LG2), through the one wiring
- * (`./lanes`).
+ * (`./lanes`). What home holds for its screens, the weeks, their time and
+ * the rounds, is read beside it (`./rust-reads`, HERD9).
  *
  * Its record moves with each round taken on this phone, never with one taken
  * from home, and with each week sent, paste kept or card-log sitting. A
@@ -26,7 +25,7 @@ import { keptGoing, roundsCounts, roundsTaken } from "@some-ui/rust-rounds"
 import { onKeptAtOnce, phoneRounds } from "@/lib/rust-rounds"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
-import { usePairing } from "./index"
+import { pairing, usePairing } from "./index"
 import type { LaneKindCounts, LaneOf } from "./lanes"
 import { refusedAgain } from "./refused-again"
 import { exchangeRustRoundsLane, keptCounts } from "./rust-kept"
@@ -49,11 +48,11 @@ function countsKey(): string {
 export const rustRoundsLane: LaneOf<"rust-rounds"> = {
   id: "rust-rounds",
   urgency: () => "awaited",
-  exchange: (send, { pairing }) =>
+  exchange: (send, { pairing: under }) =>
     // What home lacks first, so the backlog that may leave waits for it.
     inSteps([
-      (): Promise<HomeExchanged> => exchangeRustRoundsLane(send, pairing),
-      (): Promise<HomeExchanged> => leaveSittings(send, pairing),
+      (): Promise<HomeExchanged> => exchangeRustRoundsLane(send, under),
+      (): Promise<HomeExchanged> => leaveSittings(send, under),
     ]),
   revision: () =>
     fnv1a(
@@ -65,6 +64,11 @@ export const rustRoundsLane: LaneOf<"rust-rounds"> = {
           servesNow() === "fits"
         ).map((item) => `${item.kind}/${item.id}@${fingerprintOf(item.wire)}`),
         spansRevision(),
+        // A start or a close waits for home to serve this build (RR26).
+        `serves@${String(
+          spansCounts(browserLocalStorage, pairing()).waiting > 0 &&
+            servesNow() === "fits"
+        )}`,
         // One home has lost goes again though nothing in it changed (LG2).
         `offers@${String(offersMade())}`,
         // More may leave, asked for a few in each run.
@@ -94,14 +98,14 @@ export const rustRoundsLane: LaneOf<"rust-rounds"> = {
   useCounts: (): LaneKindCounts<"rust-rounds"> => {
     const key = useSyncExternalStore(phoneRounds().subscribe, countsKey)
     // Read again whenever a run ends, which is when home's answers land.
-    const pairing = usePairing()
+    const under = usePairing()
     const [onHome = 0, refused = 0, waiting = 0] = key.split("/").map(Number)
     // One home is too old for yet waits all the same (WOR1).
     const kept = keptCounts(
       keptGoing(browserLocalStorage, Date.now(), true),
-      heldUnder(browserLocalStorage, pairing)
+      heldUnder(browserLocalStorage, under)
     )
-    const spans = spansCounts(browserLocalStorage, pairing)
+    const spans = spansCounts(browserLocalStorage, under)
     return {
       held: {
         rounds: onHome,

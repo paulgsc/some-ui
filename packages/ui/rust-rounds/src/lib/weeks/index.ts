@@ -26,8 +26,8 @@
  *   read again, until a build that reads more of the format asks once more.
  * - **Each answer is kept as it lands**, read fresh and written back at once.
  *
- * The exchange runs in the phone's Rust Rounds lane (apps/www
- * `lib/home-link/rust-rounds.ts`, LA15), after the rounds'; no screen waits
+ * It is read beside the phone's lanes (apps/www
+ * `lib/home-link/rust-reads.ts`, HERD9), before the rounds; no screen waits
  * on it.
  */
 import type { Ticket, Week } from "@rust-rounds/lib/formats/week"
@@ -36,15 +36,12 @@ import {
   WeekSchema,
   WeekV1Schema,
 } from "@rust-rounds/lib/formats/week"
-import type { RoundsHomePort } from "@rust-rounds/lib/home"
-import { exchangeRounds } from "@rust-rounds/lib/home"
 import { WEEKS_KEY } from "@rust-rounds/lib/play/keys"
 import { readWeek, revisionProblems } from "@rust-rounds/lib/week-check"
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import {
   BUSY,
   createListeners,
-  inSteps,
   openKept,
   readAs,
   readJson,
@@ -309,19 +306,4 @@ export async function exchangeWeeks(
   return failed === null
     ? { kind: "synced" }
     : unexpectedAnswer("a week", failed)
-}
-
-/**
- * The lane's run: the rounds' exchange, then the weeks', which needs nothing
- * of it (STEP1). Throws what `send` throws.
- */
-export async function exchangeRustRounds(
-  rounds: RoundsHomePort,
-  weeks: WeeksStore,
-  send: HomeCall
-): Promise<HomeExchanged> {
-  return inSteps([
-    (): Promise<HomeExchanged> => exchangeRounds(rounds, send),
-    (): Promise<HomeExchanged> => exchangeWeeks(weeks, send),
-  ])
 }

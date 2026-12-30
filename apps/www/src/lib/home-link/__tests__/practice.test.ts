@@ -766,6 +766,18 @@ describe("Practice's lane, for HF5's records", () => {
     expect(want).toHaveBeenCalledTimes(1)
     expect(counts.result.current.waiting).toBe(before)
 
+    // A step of the sitting, which tells no one, is seen as the app comes back.
+    const whole = practiceLane.whole?.()
+    timeLog.push({
+      id: "t2",
+      at: "2026-11-01T10:05:00.000Z",
+      sitting: "k1",
+      kind: "record",
+      type: "page_hidden",
+      screen: null,
+    })
+    expect(practiceLane.whole?.()).not.toBe(whole)
+
     counts.unmount()
     stop()
     expect(fakes.logHeard.size).toBe(0)

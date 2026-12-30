@@ -46,13 +46,17 @@
  * **HERD5: pulls one after another cost home about one read** (#4569).
  *
  * - _Claim:_ on the phone, a pull reads nothing again that home answered in
- *   the `FRESH_MS` before it: no lane that got in step, no query read over
+ *   the `FRESH_MS` before it, and nor do the app and the network coming back
+ *   (#4572): no lane that got in step and whose record hasn't changed here
+ *   since (but on a return, one that can't say all it holds: recordings, Jobs,
+ *   Rust Rounds), no query read over
  *   the network, no screen's refresher that says its read `stands`; so
  *   pulls in a row read each once every `FRESH_MS` at most. It still reads
  *   what was never read, what couldn't be read, a lane whose record changed
  *   on this phone, and every screen read from before this phone last wrote
  *   to home or changed homes; and a pull answered so ends as one that read.
- * - _Family:_ runs of pulls, each after the last ended, by the time between
+ * - _Family:_ runs of pulls, and of the app and the network coming back, each
+ *   after the last ended, by the time between
  *   them (at once, 1 s, 5 s, past `FRESH_MS`); each answer at once or 3 s
  *   after its request; what a screen reads by (the lanes, a query, a
  *   refresher); what came between two pulls (nothing, an edit, a write to
@@ -68,8 +72,11 @@
  *   doesn't say `stands` is asked by every pull; a wall clock that stands
  *   still keeps a read fresh for as long as it does, and one set back for as much
  *   longer; a lane's run already
- *   reading when a tap wrote to home answers for those `FRESH_MS`; the app
- *   or the network coming back still runs every lane (#4572).
+ *   reading when a tap wrote to home answers for those `FRESH_MS`; what an
+ *   open screen reads of its own (`whileOpen`), a request or so each, is read
+ *   each time the app comes back, and so is whether home works with this build
+ *   (`serves.ts`) and what `standing.ts` asks (RN1); and what the other phone read aloud meanwhile
+ *   shows once `FRESH_MS` have passed.
  */
 import type { FakeClock } from "@/test-support/fake-clock"
 import { fakeClock } from "@/test-support/fake-clock"
@@ -238,13 +245,13 @@ type Watched = {
   /** How many runs this lane has made. */
   readonly runs: () => number
   /** Changes what the lane would send, as an edit on the phone does. */
-  readonly edit: () => void
+  readonly edit: (by?: number) => void
   /** Its watch unmounted and mounted again, as aph's screens are. */
   readonly remount: () => void
 }
 
 /** A lane whose run reads home `reads` times, its watch started. */
-function watchedLane(id: LaneId, reads: number): Watched {
+function watchedLane(id: LaneId, reads: number, saysAll = true): Watched {
   let revision = 0
   let runs = 0
   const listeners = new Set<() => void>()
@@ -260,6 +267,7 @@ function watchedLane(id: LaneId, reads: number): Watched {
       return { kind: "synced" }
     },
     revision: () => revision,
+    ...(saysAll ? { whole: () => revision } : {}),
     subscribe: (listener) => {
       listeners.add(listener)
       return (): void => {
@@ -285,8 +293,8 @@ function watchedLane(id: LaneId, reads: number): Watched {
     id,
     kept,
     runs: () => runs,
-    edit: (): void => {
-      revision += 1
+    edit: (by = 1): void => {
+      revision += by
       for (const listener of listeners) listener()
     },
     remount: (): void => {
@@ -631,6 +639,126 @@ describe("LF1: a lane turned away is asked again, however soon the link frees", 
           for (const stop of stops.splice(0)) stop()
         }
       })
+})
+
+describe("the app and the network coming back, again and again (HERD5, #4572)", () => {
+  const BACK = {
+    front: (): void => {
+      front = "hidden"
+      document.dispatchEvent(new Event("visibilitychange"))
+      front = "visible"
+      document.dispatchEvent(new Event("visibilitychange"))
+    },
+    online: (): void => {
+      window.dispatchEvent(new Event("online"))
+    },
+  } as const
+
+  for (const latencyMs of [0, SLOW_MS])
+    for (const moves of [
+      ["front", "front", "front"],
+      ["online", "front", "online"],
+    ] as const)
+      it(`${moves.join(", ")}, each after the last ended, home answering in ${String(latencyMs)} ms: each lane is read once, and again after FRESH_MS`, async () => {
+        const home = await pairedHome(AT_60, latencyMs)
+        const lanes = sixLanes()
+        await quiet(home.clock)
+        for (const move of moves) {
+          BACK[move]()
+          await quiet(home.clock)
+        }
+        // On a slow phone the first lane's run may be past FRESH_MS already.
+        expect(home.sent.length).toBeLessThan(READS * 2)
+        if (latencyMs === 0)
+          expect(lanes.map((lane) => lane.runs())).toEqual([1, 1, 1, 1, 1, 1])
+        const before = lanes.map((lane) => lane.runs())
+        await pass(home.clock, 2 * FRESH_MS)
+        BACK.front()
+        await quiet(home.clock)
+        expect(lanes.map((lane, i) => lane.runs() - (before[i] ?? 0))).toEqual([
+          1, 1, 1, 1, 1, 1,
+        ])
+      })
+
+  it("runs the lane whose record changed while the app was away, and no other", async () => {
+    const home = await pairedHome(AT_60, 0)
+    const lanes = sixLanes()
+    await quiet(home.clock)
+    front = "hidden"
+    document.dispatchEvent(new Event("visibilitychange"))
+    lanes[2]?.edit()
+    await quiet(home.clock)
+    front = "visible"
+    document.dispatchEvent(new Event("visibilitychange"))
+    await quiet(home.clock)
+    expect(lanes.map((lane) => lane.runs())).toEqual([1, 1, 2, 1, 1, 1])
+  })
+
+  it("runs the lane whose record changed and changed back while the app was away", async () => {
+    const home = await pairedHome(AT_60, 0)
+    const lanes = sixLanes()
+    await quiet(home.clock)
+    front = "hidden"
+    document.dispatchEvent(new Event("visibilitychange"))
+    lanes[2]?.edit()
+    lanes[2]?.edit(-1)
+    await quiet(home.clock)
+    front = "visible"
+    document.dispatchEvent(new Event("visibilitychange"))
+    await quiet(home.clock)
+    expect(lanes.map((lane) => lane.runs())).toEqual([1, 1, 2, 1, 1, 1])
+  })
+
+  it("runs a lane whose record can't say all it holds, each time", async () => {
+    const home = await pairedHome(AT_60, 0)
+    const lanes = [watchedLane("voice", 1, false), watchedLane("jobs", 1)]
+    await quiet(home.clock)
+    BACK.front()
+    await quiet(home.clock)
+    BACK.online()
+    await quiet(home.clock)
+    expect(lanes.map((lane) => lane.runs())).toEqual([3, 1])
+  })
+
+  it("the lanes of recordings, Jobs and Rust Rounds are such ones", async () => {
+    const { voiceLane } = await import("@/lib/home-link/voice")
+    const { jobsLane } = await import("@/lib/home-link/jobs")
+    const { rustRoundsLane } = await import("@/lib/home-link/rust-rounds")
+    for (const lane of [voiceLane, jobsLane, rustRoundsLane])
+      expect(lane.whole).toBeUndefined()
+  })
+
+  it("runs a lane turned away for another's run, changed while the app was away (LF1)", async () => {
+    const home = await pairedHome(AT_60, SLOW_MS)
+    const [first, second] = [watchedLane("jobs", 1), watchedLane("clock", 1)]
+    await quiet(home.clock)
+    first.edit()
+    second.edit()
+    await flush()
+    expect(second.kept.getSnapshot().last?.kind).toBe("busy")
+    front = "hidden"
+    document.dispatchEvent(new Event("visibilitychange"))
+    second.edit()
+    await quiet(home.clock)
+    const before = second.runs()
+    front = "visible"
+    document.dispatchEvent(new Event("visibilitychange"))
+    await quiet(home.clock)
+    expect(second.runs()).toBe(before + 1)
+    expect(second.kept.getSnapshot().last?.kind).toBe("synced")
+  })
+
+  it("runs a lane that didn't get in step, however soon the app is back", async () => {
+    const home = await pairedHome(AT_60, 0)
+    home.failing.add("/jobs/0")
+    const lanes = sixLanes()
+    await quiet(home.clock)
+    home.failing.clear()
+    BACK.front()
+    await quiet(home.clock)
+    expect(lanes.map((lane) => lane.runs())).toEqual([1, 1, 2, 1, 1, 1])
+    expect(lanes[2]?.kept.getSnapshot().last?.kind).toBe("synced")
+  })
 })
 
 describe("pulls one after another, on a screen with reads of its own (HERD5)", () => {
