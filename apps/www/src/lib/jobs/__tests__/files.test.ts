@@ -3,7 +3,13 @@ import { describe, expect, it } from "vitest"
 
 import type { Outgoing, OutgoingFile } from "@/lib/jobs/files"
 import { decisionsFile, isFile, scoutsFile } from "@/lib/jobs/files"
-import type { Draft, JobsState, PickRef, VoiceNote } from "@/lib/jobs/model"
+import type {
+  Draft,
+  JobEvent,
+  JobsState,
+  PickRef,
+  VoiceNote,
+} from "@/lib/jobs/model"
 import { EMPTY, step } from "@/lib/jobs/model"
 
 import { digest, OPENED_AT } from "./fixture"
@@ -184,6 +190,7 @@ describe("decisionsFile", () => {
     const mail = step(state, {
       type: "home-record",
       whole: false,
+      lacks: 0,
       events: [
         {
           id: "mail-18c2f0a9b3d4e5f6",
@@ -259,7 +266,7 @@ describe("decisionsFile", () => {
     ).toEqual([{ id: shared.log.at(-1)!.id, outcome: reply }])
   })
 
-  it("shares every answer to what waited on me, as given (JOBMAIL-STEP)", () => {
+  it("shares every answer to what waited on me, never my words, my reason or how ready I felt (C3087)", () => {
     let state = step(EMPTY, { type: "opened", digest: D, at: OPENED_AT })
     state = record(state, {
       type: "outcome",
@@ -281,8 +288,26 @@ describe("decisionsFile", () => {
       outcomeId: screen,
       answer: "scheduled",
       on: "2026-10-22",
+      note: "After the dentist",
     })
-    const [no, set] = state.log.slice(-2)
+    state = record(state, {
+      type: "answered",
+      outcomeId: screen,
+      answer: "done",
+      note: "It went badly",
+    })
+    // A go is retired: only an older record holds one.
+    const old: JobEvent = {
+      id: "old-go",
+      at: "2026-10-18T22:00:00.000Z",
+      type: "answered",
+      outcomeId: screen,
+      answer: "go",
+      readiness: "unsure",
+      note: "Need a week",
+    }
+    state = { ...state, log: [...state.log, old] }
+    const [no, set, done, go] = state.log.slice(-4)
     const shared = JSON.parse(
       fileOf(decisionsFile(state, "2026-10-18", "2026-10-18T23:00:00Z")).json
     ).nextSteps
@@ -292,8 +317,6 @@ describe("decisionsFile", () => {
         at: no.at,
         outcomeId: screen,
         answer: "no-go",
-        reason: "assessment",
-        note: "Timed tests freeze me",
       },
       {
         id: set.id,
@@ -302,6 +325,8 @@ describe("decisionsFile", () => {
         answer: "scheduled",
         on: "2026-10-22",
       },
+      { id: done.id, at: done.at, outcomeId: screen, answer: "done" },
+      { id: go.id, at: go.at, outcomeId: screen, answer: "go" },
     ])
   })
 
@@ -546,6 +571,7 @@ describe("a log home restored", () => {
       type: "home-record",
       events: held,
       whole: true,
+      lacks: 0,
     })
     const again = fileOf(
       decisionsFile(restored, "2026-10-20", "2026-10-20T22:00:00Z")
@@ -577,6 +603,7 @@ describe("a log home restored", () => {
       type: "home-record",
       events: made.log,
       whole: true,
+      lacks: 0,
     })
     const file = fileOf(scoutsFile(restored, new Date(2026, 9, 18, 20, 5, 0)))
     expect(JSON.parse(file.json).scouts[0].voice).toEqual([

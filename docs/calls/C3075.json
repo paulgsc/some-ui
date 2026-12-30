@@ -1,0 +1,25 @@
+{
+  "id": "C3075",
+  "made": "2026-12-29",
+  "by": "claude",
+  "moves": "C3030",
+  "paths": [
+    "some-ui:apps/www/src/routes/_dashboard/_apk/practice/index.tsx",
+    "some-ui:apps/www/src/lib/quickfire/words.ts",
+    "some-ui:apps/www/src/components/quickfire/index.tsx",
+    "some-ui:apps/www/src/lib/home-link/quickfire.ts",
+    "some-ui:docs/learner-data-authority.md"
+  ],
+  "chose": "Quickfire's card is on Practice Home always. While the phone holds no set open now, it and the page it opens say this week's cards aren't on this phone, and why: the phone isn't paired with home, home signed it out, home couldn't be reached, or what home's last answer this week came to and when (it had none, it couldn't give them, they didn't get here, this version can't read them, or the phone had no room). Such a screen asks home once as it opens, as its last set closes, as the week turns and as the phone is paired anew, a new moment of LA15's, since the app otherwise asks only at its start, on coming back to the front, on the network's return and on a pull. They never say cards will come. An empty card isn't counted as offered. The rest of C3030 stands.",
+  "options": [
+    "show the card always and say why it is empty (chosen)",
+    "keep it hidden until a set is here, as C3030 chose; rejected: the owner installed the build, saw nothing, and couldn't tell a missing feature from an empty week",
+    "show it greyed out, with nothing to tap; rejected: the page opens and fills in by itself once a set comes"
+  ],
+  "gray": "C3030 hid the card because it would open an empty page. The owner asked why they couldn't see Quickfire, and didn't say what an empty week should look like.",
+  "undo": "Draw QuickfireCard in the practice route only while openSets has one, and record a call that moves this one.",
+  "refs": [
+    "#4469",
+    "#4471"
+  ]
+}

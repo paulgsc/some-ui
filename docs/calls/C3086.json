@@ -1,0 +1,24 @@
+{
+  "id": "C3086",
+  "made": "2026-12-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/booking.ts",
+    "some-ui:packages/job-desk/src/step.ts",
+    "some-ui:packages/core-utils/src/lib/owed-task.ts",
+    "some-ui:apps/mailbox/src/outcome-shapes.ts",
+    "some-ui:apps/www/src/lib/jobs/briefs.ts"
+  ],
+  "chose": "What mail says of an appointment is a file of its own per message, `some-ui.job-booking/1`: booked, with its time and zone, how we meet, the joining link and the place, or cancelled. The newest by when Gmail received it stands (of two in one second, the greater id) and every earlier one is kept, so a moved interview shows its new time, on my own day whatever zone the email names, and one called off leaves Coming up and waits on nothing. A step mail showed done stays done. What I said on the phone still stands over it, and where the mail has another day or calls it off, that is there to say beside my answer (`bookingBeside`).",
+  "options": [
+    "one file per message, the newest standing (chosen)",
+    "a numbered settlement of the step, which needs the pass to know the last number before it writes",
+    "one settlement a step, as it was, which loses a moved time"
+  ],
+  "gray": "Home and the phone keep these as an event kind of their own, `step-booking`. A settlement of a step is one for good, so under that kind a phone from before this would keep showing the first time after a move; it passes over a kind it doesn't know, and shows the ask as still waiting until it is updated.",
+  "undo": "Stop the mail pass writing bookings; those kept stay readable.",
+  "refs": [
+    "#4548",
+    "#4550"
+  ]
+}

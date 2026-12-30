@@ -1,0 +1,14 @@
+{
+  "id": "C3082",
+  "made": "2026-12-29",
+  "by": "owner",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL.md"
+  ],
+  "chose": "The owner (2026-12-29), answering \"defaults\" to #4548's five questions; the words are Claude's, the choice is the owner's. D: mail is checked three times a day, in the morning, at midday and in the late afternoon.",
+  "undo": "A call by the owner that moves this one.",
+  "refs": [
+    "#4548",
+    "#4555"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "C3104",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/lane-turns.ts",
+    "some-ui:apps/www/src/lib/home-link/lane-order.ts",
+    "some-ui:apps/www/src/lib/home-link/lanes.ts"
+  ],
+  "chose": "Each lane says how urgent what it has to send is: a recording only this phone holds, what a screen is empty without, the owner's other records, or notes of how the app was used. Lanes as urgent as each other take turns on the line to home: a turn ends after 10 writes home took, or 20 requests once it took one. A less urgent lane goes for one turn after 3 turns of others. A turn doesn't end while the run holds a recording home lacks, unless home was silent or busy at that lane last and hasn't answered it since, nor where home took nothing of it, unless it is that one turn. For a more urgent lane a run steps aside at once.",
+  "options": [
+    "10 writes or 20 requests, whichever comes first",
+    "5 writes, which lets others in sooner",
+    "count writes only, whatever a lane reads",
+    "let each lane send all it has, as before"
+  ],
+  "gray": "It decides how long the owner waits for one screen's records behind another's. Practice's drain was measured in a test on a machine, never on the phone: with 60 writes waiting, turns of 10 cost 4 more reads (5%) and turns of 5 cost 9 more (12%); a turn of 10 was at most 15 requests, about 30 seconds at the pace. Not measured: Jobs and Rust Rounds, and of Practice's run its reflections, asks, notes, Studio's log, the grammar lens and what was taken off the shelf. A run that only reads is not cut until #4580: counted from the caps in the code, not measured, one of Jobs is at most 18 reads, about 36 seconds, and one of Rust Rounds 29 reads and one more for each open week with a send, about a minute.",
+  "undo": "Change the numbers in lane-turns.ts, or make isOver answer false there to let each lane send all it has again.",
+  "refs": [
+    "#3100",
+    "#4579",
+    "#4471", "#4580"
+  ]
+}

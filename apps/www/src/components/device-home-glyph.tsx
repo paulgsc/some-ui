@@ -244,14 +244,15 @@ export const HomeLanes = (): JSX.Element => {
   const aph = useHandedLane("aph")
   return (
     <>
+      {/* Asked in this order: what a screen waits for first, usage last (CBU1). */}
+      <LaneWatch lane={quickfireLane} />
       <LaneWatch lane={practiceLane} />
       <LaneWatch lane={jobsLane} />
       <LaneWatch lane={rustRoundsLane} />
-      <LaneWatch lane={appEventsLane} />
       <LaneWatch lane={clockLane} />
-      <LaneWatch lane={quickfireLane} />
       <VoiceWatch />
       {aph === null ? null : <LaneWatch key={aph.id} lane={aph} />}
+      <LaneWatch lane={appEventsLane} />
     </>
   )
 }

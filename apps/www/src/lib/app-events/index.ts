@@ -113,7 +113,33 @@ function takeEndingId({ ended }: TakeOutcome): TakeEndingId {
 
 const roundPeak = (peak: number): number => Math.round(peak * 1_000) / 1_000
 
-/** A take's outcome as an event: `now` stands in for a start not timed. */
+/** The longest time home takes for a step; longer is a clock that jumped, not a take. */
+const MOST_MS = 86_400_000
+
+/**
+ * A step's time as home takes it: whole milliseconds, though the recorder's
+ * clock counts in fractions, and none where a clock that jumped gave no time a
+ * take can have.
+ */
+function wholeMs(ms: number | null): number | null {
+  if (ms === null) return null
+  const whole = Math.round(ms)
+  return whole >= 0 && whole <= MOST_MS ? whole : null
+}
+
+/**
+ * A take's outcome as an event: `now` stands in for a start not timed.
+ *
+ * **TE5 (promise): home takes every event a take leaves.**
+ * - _Claim:_ `takeEventOf` makes an event of the shape home's `PUT
+ *   /app-events/:id` takes: its times whole milliseconds up to a day, or none.
+ * - _Family:_ every ending, on every screen that records × each time as the recorder and the kit give it
+ *   (none, whole, a fraction, past a day, negative, not a number).
+ * - _Proof:_ `index.test.ts` runs every such event through the shape, and the
+ *   `app_events.take_named_otherwise` contract (`@some-ui/contract-harness`)
+ *   asks home itself about the body this makes from a recorder's own times.
+ * - _Tolerance:_ an event kept by a build before this waits as it was made.
+ */
 export function takeEventOf(
   outcome: TakeOutcome,
   id: string,
@@ -130,8 +156,8 @@ export function takeEventOf(
     screen: outcome.screen,
     ending,
     went: TAKE_WENT[ending],
-    readyMs: outcome.readyMs,
-    durationMs: outcome.durationMs,
+    readyMs: wholeMs(outcome.readyMs),
+    durationMs: wholeMs(outcome.durationMs),
     peak: outcome.peak === null ? null : roundPeak(outcome.peak),
   }
 }

@@ -82,6 +82,7 @@ function create(feed: Feed): Made {
         throw new Error("home didn't answer")
       }
     },
+    stands: () => videos.getSnapshot().list.kind === "read",
   }
   return { videos, refresher }
 }

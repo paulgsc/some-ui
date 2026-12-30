@@ -61,6 +61,11 @@ const STEP: Readonly<Record<NextStepKind, StepWords>> = {
 export const BRIEF_WORDS = {
   /** On a job or reply, the way into its deck. */
   read: "Read the brief",
+  /** On an ask no brief has come for, the way to say what I did or let it pass. */
+  answer: "Answer it",
+  /** The same as `read`, for a step I'm going through with, beside others of its job, by the day they asked. */
+  readOf: (kind: NextStepKind, on: string): string =>
+    `${STEP[kind].name}, asked ${formatDay(on)}: read the brief`,
   /** The deck's name, for a screen reader. */
   cards: "cards",
   back: "Back to Jobs",
@@ -124,6 +129,9 @@ export const BRIEF_WORDS = {
   } satisfies Record<NextStepReason, string>,
   /** An optional line of my own, sent with the tap. */
   ownWords: "In your own words (optional)",
+  /** Under it: true of what I say from this version on (C3087). */
+  ownWordsStay:
+    "Kept in your record. The morning run learns what you answered, never your words here or why you let one pass.",
   /** What I said, kept: shown on the first and last cards once I answered. */
   said: {
     scheduled: (on: string | undefined): string =>
@@ -133,14 +141,15 @@ export const BRIEF_WORDS = {
     /** A go kept from before it was retired: going through, no day. */
     go: "You said you’d go through.",
     done: "You said it’s done.",
-    "no-go": (reason: NextStepReason): string =>
-      `You let this one pass: ${REASON_LOWER[reason]}. Its email goes to the trash on the next mail pass.`,
+    "no-go": (reason: NextStepReason, mailed: boolean): string =>
+      `You let this one pass: ${REASON_LOWER[reason]}.${mailed ? " Its email goes to the trash on the next mail pass." : ""}`,
     /** What my mail showed, when I hadn't said (JOBMAIL-ACT). */
     mailScheduled: (on: string | null): string =>
       on === null
         ? "Your mail shows it’s booked."
         : `Your mail shows it’s booked for ${formatDay(on)}.`,
     mailDone: "Your mail shows it’s done.",
+    cancelled: "Your mail shows they called it off.",
     lapsed: "Its day passed, and nothing in your mail shows it was done.",
   },
   /** Answering again is kept too, and the newest answer stands. */
@@ -154,6 +163,9 @@ export const BRIEF_WORDS = {
   /** A step on Coming up: its kind when a brief says, and its day. */
   booked: (kind: NextStepKind | null, on: string | null): string =>
     `${kind === null ? "A next step" : STEP[kind].name}${on === null ? ", no set day" : ` on ${formatDay(on)}`}`,
+  /** On a booked step, when its job asked something since: it may have moved. */
+  newer: "A newer message came after you booked this.",
+  seeNewer: "See it",
   /** Takes a step off Coming up (kept as done). */
   doneBooked: "It’s done",
 } as const

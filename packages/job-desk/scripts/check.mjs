@@ -24,6 +24,7 @@ const PARSERS = new Map([
   ["some-ui.routine-run/1", parseJobsRun],
   ["some-ui.job-brief/2", parseJobBrief],
   ["some-ui.job-brief/3", parseJobBrief],
+  ["some-ui.job-brief/4", parseJobBrief],
   // Every member of the family of jobs events read from mail (`src/mail.ts`).
   ...MAIL_SCHEMAS.map((schema) => [schema, parseMailEvent]),
 ])
