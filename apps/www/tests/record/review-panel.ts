@@ -1,9 +1,9 @@
-import { shuffledBySeed } from "@some-ui/core-utils"
 /**
  * Runs the viewers of an essay's review (`./review-essay`): fresh models who
  * read its opening among openings the owner has judged, and stretches of it
  * alone. `@some-ui/video-render`'s `essay-panel` reads what they said.
  */
+import { shuffledBySeed } from "@some-ui/core-utils"
 import {
   inOwnOrder,
   openingOf,
@@ -63,7 +63,16 @@ async function viewOpenings(
       ),
       'For each video, in this order: would you still be watching at the end of these words? If you left, quote the exact words you left at. How much do you want the next minute, from 0 (not at all) to 10 (couldn\'t stop)? Reply with only JSON: {"videos": [{"number": 1, "stays": true or false, "leftAt": "the words" or null, "wants": 0 to 10}, ...]}',
     ].join("\n\n"),
-    z.object({ videos: z.array(ViewedOpeningSchema).length(openings.length) })
+    z.object({
+      videos: z
+        .array(ViewedOpeningSchema)
+        .refine(
+          (all) =>
+            all.length === openings.length &&
+            openings.every((_, i) => all.some((v) => v.number === i + 1)),
+          "each video once, by its number"
+        ),
+    })
   )
   return inOwnOrder(order, videos).map(
     (v) => v ?? fail(["a viewer left an opening out: run it again"])

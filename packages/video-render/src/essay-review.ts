@@ -146,34 +146,39 @@ export type Finding = z.infer<typeof FindingSchema>
 
 const share = z.number().min(0).max(1)
 
-export const EssayReviewSchema = z.strictObject({
-  schema: z.literal(ESSAY_REVIEW_SCHEMA, {
-    error: "made before viewers read the opening: review the script again",
-  }),
-  goal: text,
-  at: z.iso.datetime(),
-  /** The models that listened and marked. */
-  audience: z.enum(AUDIENCES),
-  models: z.strictObject({ listener: text, marker: text, viewer: text }),
-  /** The lines it read, so a later wording can be told from this one. */
-  lines: z.array(ReviewedSpeechSchema).min(1),
-  scores: z.strictObject({
-    nothing: share,
-    whole: share,
-    start: share,
-    middle: share,
-    end: share,
-  }),
-  /** Null where the whole teaches too little for a rent to mean anything. */
-  rent: z.strictObject({
-    start: z.number().nullable(),
-    middle: z.number().nullable(),
-    end: z.number().nullable(),
-  }),
-  /** Whether strangers would keep watching: null for an essay only the owner is for. */
-  panel: EssayPanelSchema.nullable(),
-  findings: z.array(FindingSchema),
-})
+export const EssayReviewSchema = z
+  .strictObject({
+    schema: z.literal(ESSAY_REVIEW_SCHEMA, {
+      error: "made before viewers read the opening: review the script again",
+    }),
+    goal: text,
+    at: z.iso.datetime(),
+    audience: z.enum(AUDIENCES),
+    /** The models that listened, marked and viewed. */
+    models: z.strictObject({ listener: text, marker: text, viewer: text }),
+    /** The lines it read, so a later wording can be told from this one. */
+    lines: z.array(ReviewedSpeechSchema).min(1),
+    scores: z.strictObject({
+      nothing: share,
+      whole: share,
+      start: share,
+      middle: share,
+      end: share,
+    }),
+    /** Null where the whole teaches too little for a rent to mean anything. */
+    rent: z.strictObject({
+      start: z.number().nullable(),
+      middle: z.number().nullable(),
+      end: z.number().nullable(),
+    }),
+    /** Whether strangers would keep watching: null for an essay only the owner is for. */
+    panel: EssayPanelSchema.nullable(),
+    findings: z.array(FindingSchema),
+  })
+  .refine(
+    (r) => (r.audience === "owner") === (r.panel === null),
+    "strangers read an essay for strangers, and no other"
+  )
 export type EssayReview = z.infer<typeof EssayReviewSchema>
 
 const wordsOf = (said: string): Array<string> =>

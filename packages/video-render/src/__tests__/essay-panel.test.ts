@@ -91,7 +91,8 @@ describe("what a viewer says", () => {
       ViewedStretchSchema.parse({ takes: said, stops: false }).takes
     for (const said of [null, "", "null", "Nothing.", "none", '"N/A"'])
       expect(takes(said)).toBeNull()
-    expect(takes("nothing opens the file faster")).not.toBeNull()
+    for (const said of ["nothing opens the file faster", "아무것도 아니다"])
+      expect(takes(said)).toBe(said)
   })
 })
 

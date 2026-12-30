@@ -84,7 +84,8 @@ export const ViewedStretchSchema = z.object({
     .string()
     .nullable()
     .transform((said) =>
-      said === null || /^\W*(?:null|none|nothing|n\/a)?\W*$/iu.test(said)
+      said === null ||
+      /^[^\p{L}\p{N}]*(?:null|none|nothing|n\/a)?[^\p{L}\p{N}]*$/iu.test(said)
         ? null
         : said
     ),

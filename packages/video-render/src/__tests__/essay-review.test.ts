@@ -60,7 +60,7 @@ const REVIEW: EssayReview = {
   schema: ESSAY_REVIEW_SCHEMA,
   goal: PLAN.goal,
   at: "2026-12-24T04:00:00.000Z",
-  audience: "strangers",
+  audience: "owner",
   models: { listener: "small", marker: "large", viewer: "middle" },
   lines: [
     { said: "Open the first page and read the six squares on it" },
@@ -325,7 +325,8 @@ describe("a review's file", () => {
   it("must be made since viewers read openings, and say whether they did", () => {
     const parses = (over: object): boolean =>
       EssayReviewSchema.safeParse({ ...REVIEW, ...over }).success
-    expect(parses({ panel: PANEL })).toBe(true)
+    expect(parses({ audience: "strangers", panel: PANEL })).toBe(true)
+    expect(parses({ audience: "strangers" })).toBe(false)
     expect(parses({ schema: "some-ui.essay-review/1" })).toBe(false)
     expect(parses({ audience: undefined })).toBe(false)
     expect(parses({ panel: undefined })).toBe(false)
