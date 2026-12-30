@@ -3,7 +3,7 @@ import { mentionsWord } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import { AppliedPartSchema, lineOf } from "./application"
-import { mailboxFindings } from "./from-mail"
+import { excerptFindings, mailboxFindings } from "./from-mail"
 import { FORBIDDEN_TERMS } from "./policy"
 import type { Applied, Happens, NextStepKind, Request } from "./request"
 import {
@@ -293,7 +293,12 @@ export type JobBrief = z.infer<typeof JobBriefSchema>
 /** A deck's step, the same whatever its version. */
 export type Step = {
   readonly kind: NextStepKind
+  /** The day they ask it by; before /4 it may be the day it is set for. */
   readonly by: string | null
+  /** The day it happens, or a test is due; null when none is set yet. */
+  readonly on: string | null
+  /** The last day anything can still come of it, or null when they named none. */
+  readonly until: string | null
   readonly minutes: number | null
   readonly act: StepAct | null
 }
@@ -324,30 +329,38 @@ function actOf({ page, reply }: Request): StepAct | null {
 
 /**
  * The step a deck asks: a /2 page reads as a link, and no page as no act. A
- * /4 request's one day is the day to answer by, else the day it is set for or
- * the last one offered, which the versions before it never told apart,
- * as my own day (`ownDay`).
+ * /4 request tells the day to answer by from the day it happens, which the
+ * versions before it never did, so theirs is each; all are my own days
+ * (`ownDay`). A day only offered is none it happens on: I haven't picked it.
  */
 export function stepOf(brief: JobBrief): Step {
   if (brief.schema === BRIEF_SCHEMA_4) {
     const request = brief.cards[0]
     const { kind, replyBy, happens, minutes } = request
-    const by =
-      replyBy === null
-        ? happens === null
-          ? null
-          : lastDay(happens)
-        : ownDay(replyBy)
-    return { kind, by, minutes, act: actOf(request) }
+    const last = happens === null ? null : lastDay(happens)
+    const by = replyBy === null ? last : ownDay(replyBy)
+    const set = happens?.is === "set" ? last : null
+    return {
+      kind,
+      by,
+      // An assessment is done by its day; any other step has a day of its own.
+      on: set ?? (kind === "assessment" && replyBy !== null ? by : null),
+      // One set for after the day to answer by may still happen.
+      until: by !== null && set !== null && set > by ? set : by,
+      minutes,
+      act: actOf(request),
+    }
   }
   if (brief.schema === BRIEF_SCHEMA) {
     const { kind, by, minutes, act } = brief.cards[0]
-    return { kind, by, minutes, act }
+    return { kind, by, on: by, until: by, minutes, act }
   }
   const { kind, by, minutes, portal } = brief.cards[0]
   return {
     kind,
     by,
+    on: by,
+    until: by,
     minutes,
     act: portal === null ? null : { via: "link", url: portal },
   }
@@ -421,6 +434,52 @@ export function standingBriefs(
     }
   }
   return new Map([...best].map(([id, { file }]) => [id, file]))
+}
+
+/**
+ * What is wrong with a brief against the message it was read from, whose own
+ * text is `text`, or null when none was given: a /4 excerpt must be in it
+ * word for word, so one is never put unchecked (#4555, gate 5).
+ */
+export function againstMessage(
+  file: JobBrief,
+  text: string | null
+): ReadonlyArray<string> {
+  const excerpt = requestOf(file)?.excerpt ?? null
+  if (excerpt === null) return []
+  return text === null
+    ? ["Check it against the message: give a file of the message's text too."]
+    : excerptFindings(excerpt, text)
+}
+
+/**
+ * The asks a later one takes the place of (`replaces`, an interview moved),
+ * from the standing decks, when each ask was `sent`, and those I took back
+ * (`withdrawn`). An ask replaces only one sent before it, and what that one
+ * replaced in its turn, whatever came of the later since; one I took back
+ * replaces nothing itself.
+ */
+export function replacedIn(
+  decks: ReadonlyMap<string, JobBrief>,
+  sent: ReadonlyMap<string, string>,
+  withdrawn: ReadonlySet<string>
+): ReadonlySet<string> {
+  const at = (id: string): number => Date.parse(sent.get(id) ?? "")
+  const replaced = new Set<string>()
+  for (const id of decks.keys()) {
+    if (withdrawn.has(id)) continue
+    let later = id
+    for (;;) {
+      const deck = decks.get(later)
+      const earlier =
+        deck === undefined ? null : (requestOf(deck)?.replaces ?? null)
+      // Each is sent before the last, so this ends.
+      if (earlier === null || !(at(later) > at(earlier))) break
+      replaced.add(earlier)
+      later = earlier
+    }
+  }
+  return replaced
 }
 
 const words = (text: string): number =>

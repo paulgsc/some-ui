@@ -54,7 +54,7 @@ describe("an owed task (#3826)", () => {
     expect(signalMay(owed, false, false)).toEqual(["scheduled"])
     const mine = taskState({ answer: "scheduled", on: "2026-12-17" }, null)
     expect(signalMay(mine, false, false)).toEqual(["scheduled"])
-    expect(signalMay(mine, false, true)).toEqual(["scheduled"])
+    expect(signalMay(mine, false, true)).toEqual(["scheduled", "done"])
     // The signal settles a task once.
     expect(signalMay(mine, true, true)).toEqual([])
     for (const answer of [

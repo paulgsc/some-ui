@@ -84,7 +84,8 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   `[]` when the file is ready to upload. A run record is also held to its file
   name, to what its outcome means, and to problems said in my terms
   (`runFindings`). It checks each file the mail pass puts, too, held to its
-  name (`mailFindings`).
+  name (`mailFindings`). A /4 deck needs the email's text as a second file,
+  and its excerpt must be in it word for word (`againstMessage`).
 
 The files are append-only by convention: a later one adds to what an earlier
 one said, and the routine never replaces a digest.

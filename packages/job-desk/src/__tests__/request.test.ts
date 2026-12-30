@@ -1,6 +1,7 @@
 import { messageOf } from "@job-desk/ask-id"
 import type { JobBrief } from "@job-desk/brief"
 import {
+  againstMessage,
   appliedOf,
   briefFileName,
   briefFindings,
@@ -130,6 +131,13 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
         excerptFindings(requestOf(brief)?.excerpt ?? null, text),
       ]).toEqual([message, []])
     }
+    // And none is put unchecked; a deck that quotes nothing needs no text.
+    const text = INBOX["M04"] ?? ""
+    expect(againstMessage(deckOf("M04"), text)).toEqual([])
+    expect(againstMessage(deckOf("M04"), null)).toHaveLength(1)
+    expect(againstMessage(deckOf("M04"), INBOX["M05"] ?? "")).toHaveLength(1)
+    expect(againstMessage(deckOf("M13"), null)).toEqual([])
+    expect(againstMessage(sampleBrief(), null)).toEqual([])
     const finds = (excerpt: string, text: string): number =>
       excerptFindings(excerpt, text).length
     expect(finds("by Jan 3", "Send it by \r\n  Jan 3.")).toBe(0)
@@ -181,6 +189,8 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
     expect(stepOf(deckOf("M04"))).toEqual({
       kind: "assessment",
       by: "2027-01-02",
+      on: "2027-01-02",
+      until: "2027-01-02",
       minutes: null,
       act: {
         via: "link",
@@ -195,15 +205,36 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
     expect(stepOf(deckOf("M08")).act).toBeNull()
     // The day it is set for, when they name no day to answer by, or the last one offered.
     const at = { day: "2026-12-30", time: null, until: null, zone: null }
-    const dated = (happens: unknown): string | null => {
-      const parsed = read(worksheetWith({ replyBy: null, happens }))
+    const dated = (
+      happens: unknown,
+      replyBy: unknown = null,
+      kind = "interview"
+    ): ReadonlyArray<string | null> => {
+      const parsed = read(worksheetWith({ replyBy, happens, kind }))
       if (!parsed.ok) throw new Error(parsed.problem)
-      return stepOf(parsed.value).by
+      const { by, on, until } = stepOf(parsed.value)
+      return [by, on, until]
     }
-    expect(dated({ is: "set", at })).toBe("2026-12-30")
-    const sooner = { ...at, day: "2026-12-29" }
-    expect(dated({ is: "offered", times: [at, sooner] })).toBe("2026-12-30")
-    expect(dated(null)).toBeNull()
+    const [set, wed] = [{ is: "set", at }, "2026-12-30"]
+    expect(dated(set)).toEqual([wed, wed, wed])
+    const tue = "2026-12-29"
+    const offered = { is: "offered", times: [at, { ...at, day: tue }] }
+    // A day only offered is none it happens on.
+    expect(dated(offered)).toEqual([wed, null, wed])
+    expect(dated(null)).toEqual([null, null, null])
+    // To answer by Tuesday what is set for Wednesday: Wednesday can still be.
+    const byTue = { ...at, day: tue }
+    expect(dated(set, byTue)).toEqual([tue, wed, wed])
+    expect(dated(offered, byTue)).toEqual([tue, null, tue])
+    expect(dated(null, byTue)).toEqual([tue, null, tue])
+    expect(dated(null, byTue, "assessment")).toEqual([tue, tue, tue])
+    expect(dated(offered, null, "assessment")).toEqual([wed, null, wed])
+    expect(dated(set, null, "assessment")).toEqual([wed, wed, wed])
+    expect(dated(set, { ...at, day: "2027-01-02" })).toEqual([
+      "2027-01-02",
+      wed,
+      "2027-01-02",
+    ])
     // Their page over a reply, and the day to answer by over the day it's set.
     const both = read(
       worksheetWith({
