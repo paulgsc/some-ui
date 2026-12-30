@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -23,25 +24,27 @@ import org.junit.Test;
  *   one; the phone restarted between them; the page in front, or coming to
  *   the front part way; when in a native run the page opens and spends its
  *   burst; home's answer (taken, the record refused, 429 or overload with a
- *   wait it can or can't read, another status, none); a busy the page heard; the run's time.
+ *   wait it can or can't read, another status, none); a busy the page heard, of this home or another; the run's time.
  * - Proof: here; `home-link/__tests__/busy-elsewhere.test.ts` for the page
  *   keeping what native code heard, and telling what it heard.
- * - Tolerance: one request already out as the page comes to the front. A
- *   phone restarted within home's wait starts afresh.
+ * - Tolerance: one request already out as the page comes to the front, whose
+ *   wait, should home ask for one, the page learns at its next run. A phone
+ *   restarted within home's wait starts afresh.
  */
 public class NativeSendsTest {
 
     private static final class Phone implements NativeSends.Memory, NativeSends.Clock {
-        final Map<String, Long> kept = new HashMap<>();
+        final Map<String, String> kept = new HashMap<>();
         long now = 1_000_000L;
+        long boot = 1L;
 
         @Override
-        public long get(String key, long or) {
-            return kept.getOrDefault(key, or);
+        public String get(String key) {
+            return kept.get(key);
         }
 
         @Override
-        public void put(String key, long value) {
+        public void put(String key, String value) {
             kept.put(key, value);
         }
 
@@ -51,10 +54,23 @@ public class NativeSendsTest {
         }
 
         @Override
+        public long boot() {
+            return boot;
+        }
+
+        /** Started again, `now` ms ago. */
+        void restart(long now) {
+            boot += 1;
+            this.now = now;
+        }
+
+        @Override
         public void sleep(long ms) {
             now += ms;
         }
     }
+
+    private static final String HOME = "https://home.example/api/v1";
 
     private static HomeRoutes.Answer answer(int status, String retryAfter, String data) {
         HomeRoutes.Answer answer = new HomeRoutes.Answer();
@@ -70,7 +86,7 @@ public class NativeSendsTest {
     private static List<Long> run(Phone phone, int count, BooleanSupplier inFront, long budgetMs, HomeRoutes.Answer reply) {
         List<Long> sent = new ArrayList<>();
         List<Integer> taken = new ArrayList<>();
-        new NativeSends(phone, phone).run(Collections.nCopies(count, 0), inFront, phone.now + budgetMs, (each) -> {
+        new NativeSends(phone, phone, HOME).run(Collections.nCopies(count, 0), inFront, phone.now + budgetMs, (each) -> {
             sent.add(phone.now);
             return reply;
         }, taken::add, taken::add);
@@ -90,8 +106,7 @@ public class NativeSendsTest {
         for (int i = 1; i < sent.size(); i++) {
             assertTrue(sent.get(i) - sent.get(i - 1) >= NativeSends.EVERY_MS);
         }
-        // The phone started again: its clock is back near 0, and nothing is held.
-        phone.now = 10L;
+        phone.restart(10L);
         assertEquals(1, run(phone, 1, CLOSED, 60_000L, OK).size());
     }
 
@@ -125,7 +140,7 @@ public class NativeSendsTest {
             long held = (Long) each[1];
             assertEquals(1, run(phone, 5, CLOSED, 60_000L, (HomeRoutes.Answer) each[0]).size());
             long at = phone.now;
-            assertEquals(held, new NativeSends(phone, phone).busyLeft());
+            assertEquals(held, new NativeSends(phone, phone, HOME).busyLeft());
             List<Long> next = run(phone, 1, CLOSED, 700_000L, OK);
             assertEquals(at + Math.max(held, NativeSends.EVERY_MS), (long) next.get(0));
         }
@@ -139,30 +154,45 @@ public class NativeSendsTest {
             List<String> taken = new ArrayList<>();
             List<String> refused = new ArrayList<>();
             List<Long> sent = new ArrayList<>();
-            new NativeSends(phone, phone).run(java.util.Arrays.asList("bad", "a", "b"), CLOSED, phone.now + 60_000L, (each) -> {
+            new NativeSends(phone, phone, HOME).run(Arrays.asList("bad", "a", "b"), CLOSED, phone.now + 60_000L, (each) -> {
                 sent.add(phone.now);
                 return "bad".equals(each) ? answer(status, null, "") : OK;
             }, taken::add, refused::add);
-            assertEquals(java.util.Arrays.asList("a", "b"), taken);
+            assertEquals(Arrays.asList("a", "b"), taken);
             assertEquals(Collections.singletonList("bad"), refused);
             assertEquals(2 * NativeSends.EVERY_MS, sent.get(2) - sent.get(0));
         }
     }
 
     @Test
-    public void waitsOutABusyThePageHeardAndNeverShortensOne() {
+    public void waitsOutABusyThePageHeardAndNeverShortensOneNorTellsItBack() {
         Phone phone = new Phone();
-        NativeSends sends = new NativeSends(phone, phone);
-        sends.busy(30_000L);
-        sends.busy(2_000L);
+        NativeSends sends = new NativeSends(phone, phone, HOME);
+        sends.told(30_000L);
+        sends.told(2_000L);
         assertEquals(30_000L, sends.busyLeft());
+        assertEquals(0L, sends.heardLeft());
         assertEquals(0, run(phone, 5, CLOSED, 8_000L, OK).size());
         phone.now += 30_000L;
         assertEquals(1, run(phone, 1, CLOSED, 8_000L, OK).size());
-        // Kept from before the phone started again.
-        sends.busy(30_000L);
-        phone.now = 10L;
-        assertEquals(0L, sends.busyLeft());
+        phone.now += 10_000L;
+        run(phone, 1, CLOSED, 8_000L, answer(429, "9", ""));
+        assertEquals(9_000L, sends.heardLeft());
+    }
+
+    /** A wait is of the home that asked for it, and of this start of the phone, however long it has been on. */
+    @Test
+    public void holdsNoOtherHomeAndNothingAfterARestart() {
+        Phone phone = new Phone();
+        new NativeSends(phone, phone, "https://other.example/api/v1").told(600_000L);
+        assertEquals(1, run(phone, 1, CLOSED, 8_000L, OK).size());
+        NativeSends sends = new NativeSends(phone, phone, HOME);
+        long at = phone.now;
+        sends.told(600_000L);
+        for (long now : new long[] { 10L, at, at + 1_000L }) {
+            phone.restart(now);
+            assertEquals(0L, sends.busyLeft());
+        }
     }
 
     /**

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.ConnectivityManager;
 import android.os.SystemClock;
+import android.provider.Settings;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -187,19 +188,20 @@ final class ClockOutbox {
     /** One native send at a time, whoever starts it. */
     private static final AtomicBoolean SENDING = new AtomicBoolean();
 
-    /** The native sends' turns, and home's busy as this phone last heard it, kept across processes. */
-    static NativeSends sends(Context context) {
+    /** The turns of native sends to the home at `base`, and its busy, kept across processes. */
+    static NativeSends sends(Context context, String base) {
         SharedPreferences prefs = prefs(context);
+        int boot = Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, 0);
         return new NativeSends(
             new NativeSends.Memory() {
                 @Override
-                public long get(String key, long or) {
-                    return prefs.getLong(key, or);
+                public String get(String key) {
+                    return prefs.getString(key, null);
                 }
 
                 @Override
-                public void put(String key, long value) {
-                    prefs.edit().putLong(key, value).commit();
+                public void put(String key, String value) {
+                    prefs.edit().putString(key, value).commit();
                 }
             },
             new NativeSends.Clock() {
@@ -209,20 +211,25 @@ final class ClockOutbox {
                 }
 
                 @Override
+                public long boot() {
+                    return boot;
+                }
+
+                @Override
                 public void sleep(long ms) throws InterruptedException {
                     Thread.sleep(ms);
                 }
-            }
+            },
+            base
         );
     }
 
     /**
      * Sends home each held record it has not taken, over the phone's Wi-Fi or
      * Ethernet (HomeRoutes) with the pairing's token
-     * (HomeCredentialPlugin.storedPairing), for at most `budgetMs`, at the
-     * turns NativeSends gives. Nothing is sent while the page is in front,
-     * which keeps the same records and sends them on its own pace; nor
-     * without a pairing, or with one not over https.
+     * (HomeCredentialPlugin.storedPairing), for at most `budgetMs`, as
+     * NativeSends says. Without a pairing, or one not over https, nothing is
+     * sent, and the page's own send carries them later.
      */
     static void sendHeld(Context context, long budgetMs) {
         if (!SENDING.compareAndSet(false, true)) return;
@@ -252,16 +259,30 @@ final class ClockOutbox {
         ConnectivityManager connectivity = context.getSystemService(ConnectivityManager.class);
         if (connectivity == null) return;
         String records = base.replaceAll("/+$", "") + "/clock/records/";
-        // Home answers 200 for one added or already held as it is.
-        sends(context).run(owed(context), DeviceSignalsPlugin::inFront, turnsEndAt, (record) -> {
-            HomeRoutes.Request request = new HomeRoutes.Request();
-            request.method = "PUT";
-            request.url = records + record.optString("id");
-            request.headers.put("Authorization", "Bearer " + token);
-            request.headers.put("Content-Type", "application/json");
-            request.body = record.toString().getBytes(StandardCharsets.UTF_8);
-            request.timeoutMs = REQUEST_TIMEOUT_MS;
-            return HomeRoutes.route(connectivity, request, endsAt, null).answer;
-        }, (record) -> answered(context, record, "home"), (record) -> answered(context, record, "refused"));
+        NativeSends sends = sends(context, base);
+        // Again while it went through them all: one held meanwhile goes too.
+        for (List<JSONObject> owed = owed(context); !owed.isEmpty(); owed = owed(context)) {
+            boolean all = sends.run(
+                owed,
+                DeviceSignalsPlugin::inFront,
+                turnsEndAt,
+                (record) -> HomeRoutes.route(connectivity, putOf(record, records, token), endsAt, null).answer,
+                (record) -> answered(context, record, "home"),
+                (record) -> answered(context, record, "refused")
+            );
+            if (!all) return;
+        }
+    }
+
+    /** Home keeping `record`: it answers 200 for one added, or already held as it is. */
+    private static HomeRoutes.Request putOf(JSONObject record, String records, String token) {
+        HomeRoutes.Request request = new HomeRoutes.Request();
+        request.method = "PUT";
+        request.url = records + record.optString("id");
+        request.headers.put("Authorization", "Bearer " + token);
+        request.headers.put("Content-Type", "application/json");
+        request.body = record.toString().getBytes(StandardCharsets.UTF_8);
+        request.timeoutMs = REQUEST_TIMEOUT_MS;
+        return request;
     }
 }

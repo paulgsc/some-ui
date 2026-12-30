@@ -23,6 +23,8 @@ import javax.crypto.IllegalBlockSizeException;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * The phone's pairing with the home server (apps/www src/lib/home-link): the
@@ -61,7 +63,6 @@ public class HomeCredentialPlugin extends Plugin {
         SharedPreferences prefs = prefs();
         String stored = prefs.getString(RECORD, null);
         JSObject result = new JSObject();
-        result.put("busyForMs", ClockOutbox.sends(getContext()).busyLeft());
         if (stored == null) {
             result.put("record", null);
             result.put("lost", false);
@@ -69,7 +70,10 @@ public class HomeCredentialPlugin extends Plugin {
             return;
         }
         try {
-            result.put("record", decrypt(stored));
+            String record = decrypt(stored);
+            result.put("record", record);
+            String base = baseOf(record);
+            if (base != null) result.put("busyForMs", ClockOutbox.sends(getContext(), base).heardLeft());
             result.put("lost", false);
         } catch (Lost lost) {
             prefs.edit().remove(RECORD).commit();
@@ -126,17 +130,19 @@ public class HomeCredentialPlugin extends Plugin {
     }
 
     /**
-     * Home asked the page to leave it alone for `forMs`: nothing native goes
-     * meanwhile (NativeSends). What native code heard comes with `read`.
+     * The home at `base` asked the page to leave it alone for `forMs`:
+     * nothing native goes to it meanwhile (NativeSends). What native code
+     * heard of the paired home comes with `read`.
      */
     @PluginMethod
     public void busy(PluginCall call) {
         Double forMs = call.getDouble("forMs");
-        if (forMs == null) {
-            call.reject("forMs is required");
+        String base = call.getString("base");
+        if (forMs == null || base == null) {
+            call.reject("base and forMs are required");
             return;
         }
-        ClockOutbox.sends(getContext()).busy(forMs.longValue());
+        ClockOutbox.sends(getContext(), base).told(forMs.longValue());
         call.resolve();
     }
 
@@ -159,6 +165,15 @@ public class HomeCredentialPlugin extends Plugin {
         try {
             return decrypt(stored);
         } catch (Exception unreadable) {
+            return null;
+        }
+    }
+
+    /** The home a pairing's record names, or null for a record that names none. */
+    private static String baseOf(String record) {
+        try {
+            return new JSONObject(record).optString("base", null);
+        } catch (JSONException notOne) {
             return null;
         }
     }

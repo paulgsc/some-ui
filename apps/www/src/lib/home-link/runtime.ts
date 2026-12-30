@@ -269,12 +269,12 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     dispatch({ type: "homeBusy", until: ports.now() + forMs, base })
     armCooling()
     // Ignored: its port reported it, and this page keeps the wait itself.
-    ports.credential.busy?.(forMs).catch(() => undefined)
+    ports.credential.busy?.(base, forMs).catch(() => undefined)
   }
   /**
    * Home asked the phone's native sender to leave it alone, for `forMs` more
-   * (AD3): its bucket is empty for this page too. Read with the pairing, so
-   * before any run that sends.
+   * (AD3): its bucket is empty for this page too. Read with the pairing, and
+   * before a Sync, so before any run that sends.
    */
   const busyElsewhere = (base: string, forMs = 0): void => {
     if (forMs <= 0 || homeBusyNow(base)) return
@@ -859,7 +859,16 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
           true
         )
       }
-      return work("person", { type: "syncPressed" }, () => run(get))
+      return work("person", { type: "syncPressed" }, async () => {
+        if (pairingIn(state).kind === "paired") {
+          // For the paired home's busy, as native code heard it.
+          await readPairing().catch(() => {
+            // Ignored: a Sync needs no pairing, and the next run that does
+            // says what went wrong.
+          })
+        }
+        return run(get)
+      })
     },
 
     send<T>(run: (send: HomeCall) => Promise<T>): Promise<Run<T>> {

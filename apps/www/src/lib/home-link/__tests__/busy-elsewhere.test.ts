@@ -11,6 +11,8 @@ import type { CredentialPort, HomeLink } from "@/lib/home-link/contract"
 import { MS_PER_REQUEST } from "@/lib/home-link/pace"
 import { createHomeLink } from "@/lib/home-link/runtime"
 
+const BASE = "https://home.example/api/v1"
+
 function phone(answer: HomeAnswer): {
   link: HomeLink
   native: { busyForMs: number }
@@ -27,7 +29,7 @@ function phone(answer: HomeAnswer): {
       read: () =>
         Promise.resolve({
           record: JSON.stringify({
-            base: "https://home.example/api/v1",
+            base: BASE,
             token: "t",
             id: "p",
           }),
@@ -82,6 +84,25 @@ describe("home's busy, heard by the phone's native sender or this page (HERD7)",
     const { link, told } = phone({ status: 429, body: "", retryAfter: "30" })
     await link.load()
     await read(link)
-    expect(told).toHaveBeenCalledExactlyOnceWith(30_000)
+    expect(told).toHaveBeenCalledExactlyOnceWith(BASE, 30_000)
+  })
+
+  it("holds a Sync from the same home too, and none from another", async () => {
+    const { link, native, sent } = phone({ status: 200, body: "{}" })
+    await link.load()
+    native.busyForMs = 7_000
+    const sync = (base: string): Promise<unknown> =>
+      link.sync(base, async (get) => (await get(`${base}/list`)).status)
+    expect(await sync(BASE)).toEqual({ kind: "done", value: 429 })
+    expect(sent).toEqual([])
+    const other = sync("http://192.0.2.1:3000/api/v1")
+    await vi.waitFor(() =>
+      expect(link.getSnapshot().activity.kind).toBe("syncing")
+    )
+    expect(link.getSnapshot().busyHomes).not.toHaveProperty(
+      "http://192.0.2.1:3000/api/v1"
+    )
+    link.stop()
+    await other
   })
 })

@@ -1,6 +1,7 @@
 package dev.paulgsc.someui;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -29,55 +30,80 @@ final class NativeSends {
     static final long BUSY_MAX_MS = 600_000L;
     static final long BUSY_UNREAD_MS = 60_000L;
 
-    /** Numbers kept across runs and processes; `or` where none is kept. */
+    /** Short texts kept across runs and processes; null where none is kept. */
     interface Memory {
-        long get(String key, long or);
+        String get(String key);
 
-        void put(String key, long value);
+        void put(String key, String value);
     }
 
     /** Milliseconds since the phone started, asleep too: never set by anyone. */
     interface Clock {
         long now();
 
+        /** Which start of the phone `now` counts from. */
+        long boot();
+
         void sleep(long ms) throws InterruptedException;
     }
 
     private static final String SENT_AT = "native_sent_at";
-    private static final String BUSY_AT = "native_busy_at";
-    private static final String BUSY_UNTIL = "native_busy_until";
+    /** Home's busy as native code heard it, and as the page told it, each with the home that said it. */
+    private static final String HEARD = "native_busy_heard ";
+    private static final String TOLD = "native_busy_told ";
 
     private final Memory memory;
     private final Clock clock;
+    /** The home these sends go to. */
+    private final String base;
 
-    NativeSends(Memory memory, Clock clock) {
+    NativeSends(Memory memory, Clock clock, String base) {
         this.memory = memory;
         this.clock = clock;
+        this.base = base;
     }
 
-    /** Home asked to be left alone for `forMs` from now; never shortens a longer wait. */
-    void busy(long forMs) {
-        long now = clock.now();
-        long held = Math.min(BUSY_MAX_MS, Math.max(BUSY_MIN_MS, forMs));
-        if (held <= busyLeft()) return;
-        memory.put(BUSY_AT, now);
-        memory.put(BUSY_UNTIL, now + held);
+    /** A time on the clock kept under `key`, or `or` when none is, or it is from before the phone last started. */
+    private long at(String key, long or) {
+        String kept = memory.get(key);
+        String boot = clock.boot() + " ";
+        return kept == null || !kept.startsWith(boot) ? or : Long.parseLong(kept.substring(boot.length()));
     }
 
-    /** How long home is still to be left alone; 0 when it isn't. */
+    private void keep(String key, long at) {
+        memory.put(key, clock.boot() + " " + at);
+    }
+
+    private long left(String key) {
+        return Math.max(0L, at(key + base, 0L) - clock.now());
+    }
+
+    /** Holds under `key` for `forMs` from now; never shortens a longer wait. One at a time, whichever thread. */
+    private void hold(String key, long forMs) {
+        synchronized (NativeSends.class) {
+            long held = Math.min(BUSY_MAX_MS, Math.max(BUSY_MIN_MS, forMs));
+            if (held > left(key)) keep(key + base, clock.now() + held);
+        }
+    }
+
+    /** The page heard this home ask to be left alone for `forMs`. */
+    void told(long forMs) {
+        hold(TOLD, forMs);
+    }
+
+    /** How long this home still asked native code to leave it alone; never the page's own wait back to it. */
+    long heardLeft() {
+        return left(HEARD);
+    }
+
+    /** How long this home is still to be left alone, whoever heard it; 0 when it isn't. */
     long busyLeft() {
-        long now = clock.now();
-        // Noted later than now: before the phone last started, and long over.
-        if (memory.get(BUSY_AT, 0L) > now) return 0L;
-        return Math.min(BUSY_MAX_MS, Math.max(0L, memory.get(BUSY_UNTIL, 0L) - now));
+        return Math.max(left(HEARD), left(TOLD));
     }
 
     /** How long until the next send may go. */
     private long turnIn() {
-        long now = clock.now();
-        long sentAt = memory.get(SENT_AT, -EVERY_MS);
-        long turn = sentAt > now ? 0L : Math.max(0L, sentAt + EVERY_MS - now);
-        return Math.max(turn, busyLeft());
+        return Math.max(at(SENT_AT, -EVERY_MS) + EVERY_MS - clock.now(), busyLeft());
     }
 
     /**
@@ -85,9 +111,10 @@ final class NativeSends {
      * and before `endsAt` on the clock; tells `taken` each one home took, and
      * `refused` each it answered it never will as it is, which the run goes on
      * past. Any other end is home's or the phone's, not that record's, and
-     * ends the run: `send` answers null for no answer.
+     * ends the run: `send` answers null for no answer. Whether it went
+     * through them all.
      */
-    <T> void run(
+    <T> boolean run(
         List<T> owed,
         BooleanSupplier pageInFront,
         long endsAt,
@@ -97,24 +124,25 @@ final class NativeSends {
     ) {
         for (T each : owed) {
             for (long wait = turnIn(); wait > 0; wait = turnIn()) {
-                if (pageInFront.getAsBoolean() || clock.now() + wait >= endsAt) return;
+                if (pageInFront.getAsBoolean() || clock.now() + wait >= endsAt) return false;
                 try {
                     clock.sleep(wait);
                 } catch (InterruptedException stopped) {
                     Thread.currentThread().interrupt();
-                    return;
+                    return false;
                 }
             }
-            if (pageInFront.getAsBoolean() || clock.now() >= endsAt) return;
-            memory.put(SENT_AT, clock.now());
+            if (pageInFront.getAsBoolean() || clock.now() >= endsAt) return false;
+            keep(SENT_AT, clock.now());
             HomeRoutes.Answer answer = send.apply(each);
-            if (answer == null) return;
+            if (answer == null) return false;
             long busyFor = busyFor(answer);
-            if (busyFor > 0) busy(busyFor);
+            if (busyFor > 0) hold(HEARD, busyFor);
             if (answer.status == 200) taken.accept(each);
             else if (isOfTheRecord(answer.status)) refused.accept(each);
-            else return;
+            else return false;
         }
+        return true;
     }
 
     /** Whether `status` says home won't take this record as it is: malformed, another under its id, or too large. */
@@ -132,7 +160,7 @@ final class NativeSends {
 
     /** Its Retry-After in whole seconds, as ms; -1 when it has none that reads so. */
     private static long retryAfterMs(HomeRoutes.Answer answer) {
-        for (java.util.Map.Entry<String, String> header : answer.headers.entrySet()) {
+        for (Map.Entry<String, String> header : answer.headers.entrySet()) {
             if (!"retry-after".equalsIgnoreCase(header.getKey())) continue;
             try {
                 long seconds = Long.parseLong(header.getValue().trim());

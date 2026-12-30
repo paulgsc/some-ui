@@ -17,9 +17,9 @@ type HomeCredentialPlugin = {
   read: () => Promise<{
     record: string | null
     lost: boolean
-    busyForMs: number
+    busyForMs?: number
   }>
-  busy: (options: { forMs: number }) => Promise<void>
+  busy: (options: { base: string; forMs: number }) => Promise<void>
   write: (options: { record: string }) => Promise<void>
   clear: () => Promise<void>
 }
@@ -61,7 +61,7 @@ function call<T>(start: () => Promise<T>): Promise<T> {
  */
 export const nativeCredential: CredentialPort = {
   read: () => call(() => HomeCredential.read()),
-  busy: (forMs) => call(() => HomeCredential.busy({ forMs })),
+  busy: (base, forMs) => call(() => HomeCredential.busy({ base, forMs })),
   write: (record) => call(() => HomeCredential.write({ record })),
   clear: () => call(() => HomeCredential.clear()),
 }

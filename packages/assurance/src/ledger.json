@@ -2391,6 +2391,9 @@
             "some-ui:apps/mobile/android/app/src/test/java/dev/paulgsc/someui/NativeSendsTest.java#sendsOneEachTwoSecondsWithNoBurstAcrossRunsAndStopsAtItsTime",
             "some-ui:apps/mobile/android/app/src/test/java/dev/paulgsc/someui/NativeSendsTest.java#sendsNothingWithThePageInFrontAndNothingMoreOnceItComes",
             "some-ui:apps/mobile/android/app/src/test/java/dev/paulgsc/someui/NativeSendsTest.java#goesOnPastARecordHomeRefuses",
+            "some-ui:apps/mobile/android/app/src/test/java/dev/paulgsc/someui/NativeSendsTest.java#endsAtAnAnswerThatIsNotOfTheRecordAndKeepsHomesWaitAcrossRuns",
+            "some-ui:apps/mobile/android/app/src/test/java/dev/paulgsc/someui/NativeSendsTest.java#waitsOutABusyThePageHeardAndNeverShortensOneNorTellsItBack",
+            "some-ui:apps/www/src/lib/home-link/__tests__/busy-elsewhere.test.ts#holds a Sync from the same home too, and none from another",
             "some-ui:apps/www/src/lib/home-link/__tests__/busy-elsewhere.test.ts#tells native code how long home asked this page to wait"
           ],
           "watch": {
