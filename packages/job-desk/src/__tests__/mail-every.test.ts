@@ -54,8 +54,19 @@ describe("MAIL-EVERY.md", () => {
       expect([name, existsSync(new URL(name, PACKAGE))]).toEqual([name, true])
   })
 
-  it("is off, with no start day, and MAIL.md sends no one here", () => {
-    expect(text).toContain("\n**Start day: none.**\n")
-    expect(read("MAIL.md")).toContain("\n**Every message: off.**\n")
+  it("is on, from a day, and MAIL.md sends the pass here", () => {
+    const day = /^\*\*Start day: (.+)\.\*\*$/m.exec(text)?.[1] ?? ""
+    expect(new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10)).toBe(day)
+    expect(read("MAIL.md")).toContain("\n**Every message: on.**\n")
+  })
+
+  it("names the file of every kind of news it keeps", () => {
+    const news = text.slice(text.indexOf("4. **News,**"))
+    for (const schema of [
+      "some-ui.job-outcome/1",
+      "some-ui.job-application/1",
+      "some-ui.job-going-on/1",
+    ])
+      expect(news).toContain(`\`${schema}\``)
   })
 })

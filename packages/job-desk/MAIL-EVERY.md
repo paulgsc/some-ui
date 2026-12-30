@@ -12,11 +12,11 @@ file is written, checked and put (step 6), how the deck's research is done
 summary. Where the two differ, this one stands.
 
 Beside what `MAIL.md` says may leave the mail, this adds when a step of mine
-is, how and where we meet and the link that joins it (step 5), the ids of the
-messages read (step 6), and the exact words that ask one request, with its
-attachments' names (step 7).
+is, how and where we meet and the link that joins it, and that an application
+goes on (step 5), the ids of the messages read (step 6), and the exact words
+that ask one request, with its attachments' names (step 7).
 
-**Start day: none.**
+**Start day: 2026-12-30.**
 
 The PR that turns the switch on writes the day here, as `YYYY-MM-DD`: the day,
 in America/Los_Angeles, that the last check that read mail the old way
@@ -105,7 +105,12 @@ down for yourself each separate thing it says:
 - **something done:** a step of mine was done (thanks for completing the
   test);
 - **news:** an application was received, viewed or turned down, or goes on
-  with nothing asked of me yet.
+  with nothing asked of me yet. It goes on only when they say they have
+  chosen me to go further: that I am through, or that they are taking me to a
+  next stage. Never on a receipt, a review, being passed to someone, thanks
+  alone, or a next step or an answer promised whatever they decide. "We'd like
+  to move ahead with you" is that news; "your application is moving to review"
+  isn't.
 
 **One that can't be opened** is tried once more, then it is `failed`, and the
 next check tries again. When an earlier run's list has it `failed` already,
@@ -174,9 +179,12 @@ says of the summary is not for this one.
    nothing.
 4. **News,** only when the message's every other file was kept: a rejection
    or a view as `some-ui.job-outcome/1`, a confirmation of an application the
-   record lacks as `some-ui.job-application/1`. Its id is the next one free.
-   One of an application the record holds, or that it goes on with nothing
-   asked, needs no file.
+   record lacks as `some-ui.job-application/1`, and that an application goes
+   on as `some-ui.job-going-on/1` (`src/sample.going-on.json`; C3099), which
+   holds which application and when they wrote, and no word of the email. Its
+   id is the next one free. A confirmation of an application the record holds
+   needs no file, nor does it when a message says that an application goes on
+   and asks me something of it or books a step of it: that says so.
 
 **A later reading never goes under an id already used** (C3113). Before you
 name a message's files, look in `<scratch>/outcome/` for what earlier checks
