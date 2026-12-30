@@ -63,13 +63,14 @@
  *   decisions file goes again as it says more, which a day's picks left
  *   untouched make it do. An entry of aph's goes while aph is open. On a phone
  *   too full to write an app event's refusal down, the newest of those made
- *   alike goes first at each version, and the event goes once each
- *   launch to the version that refused it, and to another at the lane's next
+ *   alike goes first at each version heard while the app stays open, and the
+ *   event goes once each launch to the version that refused it, and to another at the lane's next
  *   run, not at once; and its notice, put away, is back once the app starts
  *   again, or once a first version is heard where none had been. The newest
  *   500 marks of being told are kept (`TOLD_CAP`): a refusal older than those,
  *   still here, is told again, and with more than 500 still here some are
- *   each time the app starts.
+ *   each time the app starts. While home gives no word on the three of those
+ *   made alike that go first, the others wait (HERD12).
  *
  * Kept for one pairing (`pairing`, the
  * link's id for it), and for its scope (`scope`, home's address and the

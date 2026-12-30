@@ -294,7 +294,7 @@ describe("what home refused, once it is another version (RFA1, HERD12)", () => {
   it("two of them, the newest never taken: the other goes home at the next turn it has, however many versions on", async () => {
     await refused(2)
     const from = version + 3
-    // Home takes t0 only from the third version on, when t1's turn has come again.
+    // Home takes t0 only from the fourth version on, when its second turn comes.
     const but = (sent: AppEvent): HomeAnswer =>
       sent.id === "t0" && version >= from ? holds(sent) : refuses()
     const firsts: Array<string> = []
