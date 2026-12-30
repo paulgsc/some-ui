@@ -16,6 +16,7 @@ import {
   BOARDS,
   DEBRIEF_RESULTS,
   DebriefMinutesSchema,
+  AppointmentReadSchema,
   DigestSchema,
   FRICTION,
   FrictionSchema,
@@ -51,6 +52,13 @@ const Settled = {
   due: z.string(),
   source: z.literal("mail"),
 }
+/** What mail says of a step's appointment (#4550), as home records it. */
+const Booking = {
+  ...Stamp,
+  type: z.literal("step-booking"),
+  outcomeId: z.string(),
+  source: z.literal("mail"),
+}
 const PickRef = { day: z.string(), pickId: z.string(), fingerprint: z.string() }
 const Ids = z.array(z.string())
 const Answered = {
@@ -78,6 +86,7 @@ const KNOWN_TYPES: Readonly<Record<JobEvent["type"], true>> = {
   "resume-ready": true,
   scout: true,
   shared: true,
+  "step-booking": true,
   "step-settled": true,
   taken: true,
 }
@@ -168,6 +177,14 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
       evidence: z.literal("completed"),
     }),
     z.object({ ...Settled, settled: z.literal("lapsed") }),
+  ]),
+  z.discriminatedUnion("says", [
+    z.object({
+      ...Booking,
+      says: z.literal("booked"),
+      appointment: AppointmentReadSchema,
+    }),
+    z.object({ ...Booking, says: z.literal("cancelled") }),
   ]),
   z.object({
     ...Stamp,

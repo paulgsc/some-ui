@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest"
 import { booked, briefView, goingBriefs, stepKindOf } from "@/lib/jobs/briefs"
 import type { JobEvent, JobsState } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
+import { EventSchema } from "@/lib/jobs/stored"
 
 const FP = "acme|data analyst|remote"
 const AT = "2026-12-09T10:00:00.000Z"
@@ -204,6 +205,69 @@ describe("coming up", () => {
     // What I said stands over what mail showed.
     const mine: JobsState = { ...base, log: [...base.log, byMail] }
     expect(booked(mine).map((b) => b.on)).toEqual(["2026-12-12"])
+  })
+
+  it("comes up on the day the newest message sets, and leaves when they call it off (#4550)", () => {
+    const booking = (id: string, at: string, day: string | null): JobEvent =>
+      EventSchema.parse({
+        id: `booking-s1-${id}`,
+        at,
+        type: "step-booking",
+        outcomeId: "s1",
+        source: "mail",
+        ...(day === null
+          ? { says: "cancelled" }
+          : {
+              says: "booked",
+              appointment: {
+                at: {
+                  day,
+                  time: "14:00",
+                  until: null,
+                  zone: "America/Los_Angeles",
+                  said: "a key a newer home adds",
+                },
+                mode: "video",
+                join: "https://meet.acme.example/intro",
+                place: null,
+                parking: "a key a newer home adds",
+              },
+            }),
+      })
+    const first = booking("b1", "2026-12-10T10:00:00Z", "2026-12-15")
+    const moved = booking("b2", "2026-12-11T10:00:00Z", "2026-12-16")
+    const off = booking("b3", "2026-12-12T10:00:00Z", null)
+    const days = (...log: ReadonlyArray<JobEvent>): unknown => {
+      const state = { ...base, log: [outcome("s1", "screen"), ...log] }
+      return [
+        booked(state).map((b) => b.on),
+        goingBriefs(state, ["s1"]),
+        briefView(state, "s1").step.state,
+      ]
+    }
+    expect(first).toMatchObject({ appointment: { mode: "video" } })
+    expect(days(first)).toEqual([["2026-12-15"], ["s1"], "scheduled"])
+    expect(days(moved, first)).toEqual([["2026-12-16"], ["s1"], "scheduled"])
+    // One with a value this build can't read is passed over whole, so a
+    // build that reads it takes it in later: never kept half read.
+    if (moved.type !== "step-booking" || moved.says !== "booked") {
+      throw new Error("a booking")
+    }
+    const { appointment } = moved
+    for (const odd of [
+      { mode: "hologram" },
+      { join: "tel:1" },
+      { place: 1 },
+      { at: { ...appointment.at, time: "noon" } },
+    ]) {
+      expect(
+        EventSchema.safeParse({
+          ...moved,
+          appointment: { ...appointment, ...odd },
+        }).success
+      ).toBe(false)
+    }
+    expect(days(first, moved, off)).toEqual([[], [], "cancelled"])
   })
 
   it("reads a retired go as going through with no day, after the days set", () => {

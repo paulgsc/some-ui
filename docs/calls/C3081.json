@@ -1,0 +1,15 @@
+{
+  "id": "C3081",
+  "made": "2026-12-29",
+  "by": "owner",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL.md",
+    "some-ui:packages/job-desk/src/request.ts"
+  ],
+  "chose": "The owner (2026-12-29), answering \"defaults\" to #4548's five questions; the words are Claude's, the choice is the owner's. C: one short exact excerpt and the attachments' names are kept for each request. The attachment stays in Gmail, with a link straight to that message.",
+  "undo": "A call by the owner that moves this one.",
+  "refs": [
+    "#4548",
+    "#4550"
+  ]
+}
