@@ -460,6 +460,9 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
   /** Whether the person is pairing, read afresh after a wait. */
   const pairingNow = (): boolean => state.activity.kind === "pairing"
 
+  /** Whether the phone is signing out, read afresh after a wait. */
+  const unpairingNow = (): boolean => state.activity.kind === "unpairing"
+
   /** Stops the drain's run, if one runs, and resolves once it has ended. */
   const drainGone = async (): Promise<void> => {
     if (draining === null) return
@@ -728,14 +731,15 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     if (pairing?.id !== link.id) return refused("gone")
     if (awayNow()) throw heldError()
     if (homeBusyNow()) return { kind: "done", value: UNSENT_BUSY }
+    // An Unpair can still fail, so this says busy: asked again, it hears how.
+    if (unpairingNow()) return refused("busy")
     if (!(await pace.turn(isAhead)) || !wanted()) return { kind: "stopped" }
     // Home may have asked to be left alone while this waited its turn, or
     // the person may have started pairing again, or unpaired.
     if (awayNow()) throw heldError()
     if (homeBusyNow()) return { kind: "done", value: UNSENT_BUSY }
     if (pairingNow()) return refused("pairing")
-    // An Unpair can still fail, so this says busy: asked again, it hears how.
-    if (state.activity.kind === "unpairing") return refused("busy")
+    if (unpairingNow()) return refused("busy")
     const now = pairingIn(state)
     if (now.kind !== "paired") return refused("unpaired")
     if (now.id !== pairing.id) return refused("gone")

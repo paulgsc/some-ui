@@ -78,11 +78,15 @@ function inLine<T>(ask: () => Promise<T>): Promise<T> {
   return mine
 }
 
-/** Whether the link waits to ask home again: home is busy, or away. */
+/** Whether the link waits to ask home again: home is busy or away, or an Unpair is under way, which can fail. */
 const isHeld = (): boolean => {
   const state = homeLink().getSnapshot()
   const now = LINK_CLOCK.now()
-  return homeBusy(state, now) || awayHeld(state, now)
+  return (
+    state.activity.kind === "unpairing" ||
+    homeBusy(state, now) ||
+    awayHeld(state, now)
+  )
 }
 
 const pairedAs = (): string | null => {

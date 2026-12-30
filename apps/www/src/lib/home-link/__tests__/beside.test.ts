@@ -73,8 +73,10 @@ type Home = {
   says: Says
   /** How long it takes over one. */
   takesMs: number
+  /** How long it takes to hear a sign-out. */
+  signOutMs: number
   /** Whether the phone can read its record of the pairing, and how often it tried. */
-  readonly record: { isLost: boolean; reads: number }
+  readonly record: { isLost: boolean; reads: number; isStuck: boolean }
   /** The pairing the phone holds, read as it is asked. */
   readonly repair: () => Promise<void>
 }
@@ -108,7 +110,8 @@ async function pairedHome(isLoaded = true): Promise<Home> {
     together: () => together,
     says: "yes",
     takesMs: 1_000,
-    record: { isLost: false, reads: 0 },
+    signOutMs: 1_000,
+    record: { isLost: false, reads: 0, isStuck: false },
     repair: async () => {
       await theLink().unpair()
       await theLink().pair({ base: BASE, host: "home.example" }, "code")
@@ -159,6 +162,8 @@ async function pairedHome(isLoaded = true): Promise<Home> {
         return Promise.resolve()
       },
       clear: (): Promise<void> => {
+        if (home.record.isStuck)
+          return Promise.reject(new Error("the Keystore kept it"))
         record = null
         return Promise.resolve()
       },
@@ -173,7 +178,12 @@ async function pairedHome(isLoaded = true): Promise<Home> {
       }
       const answer = reply(item)
       return new Promise((resolve, reject) => {
-        clock.after(isScreen ? home.takesMs : 1_000, () => {
+        const ms = isScreen
+          ? home.takesMs
+          : item === "auth/sign-out"
+            ? home.signOutMs
+            : 1_000
+        clock.after(ms, () => {
           if (isScreen) out -= 1
           if (answer === null) reject(noAnswer())
           else resolve(answer)
@@ -462,5 +472,40 @@ describe("HERD9: what a screen brings waits on no lane's backlog", () => {
     await pass(2_000)
     await read
     expect(missing).toHaveBeenCalledTimes(1)
+  })
+
+  it("reads by itself after an Unpair, home slow to hear of it, that then fails", async () => {
+    const home = await pairedHome()
+    home.record.isStuck = true
+    home.signOutMs = 20_000
+    const jobs = screen("jobs", 2)
+    void theLink().unpair()
+    await pass(100)
+    stops.push(jobs.watch())
+    await pass(15_000)
+    expect(asked(home, "jobs")).toBe(0)
+    await pass(30_000)
+    expect(jobs.stands()).toBe(true)
+  })
+
+  it("a check waiting its turn under a home unpaired from says nothing to the one paired since", async () => {
+    const home = await pairedHome()
+    // The burst spent, and no lane running, whose stop lets every turn go.
+    let isSpent = false
+    void screen("jobs", 60)
+      .ask()
+      .then(() => {
+        isSpent = true
+      })
+    while (!isSpent) await pass(100)
+    const waiting = theLink().check()
+    await settle()
+    // The person's turns go before it, all through signing out and pairing.
+    void theLink()
+      .unpair()
+      .then(() => theLink().pair({ base: BASE, host: "home.example" }, "code"))
+    await pass(60_000)
+    await waiting
+    expect(home.sent.filter((each) => each === "auth/session")).toEqual([])
   })
 })
