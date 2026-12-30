@@ -14,6 +14,7 @@ import {
   factsOf,
   whenSaid,
 } from "@/lib/jobs/ask-words"
+import { BRIEF_WORDS } from "@/lib/jobs/brief-words"
 
 const requests = sampleRequests().flatMap(({ message, brief }) => {
   const request = requestOf(brief)
@@ -181,6 +182,22 @@ it("says a look-up came after I applied only when it did", () => {
     "Looked up Dec 29.",
     "Looked up Dec 29.",
   ])
+})
+
+it("says what they ask anew only of a call or an interview they asked for before (#4640)", () => {
+  const { asks, step } = BRIEF_WORDS
+  expect(asks("interview", { how: "moved" })).toBe(
+    "They’ve changed the time of your interview."
+  )
+  expect(asks("phone-screen", { how: "moved" })).toBe(
+    "They’ve changed the time of your call."
+  )
+  expect(asks("phone-screen", { how: "again" })).toBe(
+    "They’ve written again about your call."
+  )
+  for (const instead of [null, { how: "other" }] as const)
+    expect(asks("interview", instead)).toBe(step.interview.asks)
+  expect(asks("assessment", { how: "moved" })).toBe(step.assessment.asks)
 })
 
 it("names no machinery", () => {

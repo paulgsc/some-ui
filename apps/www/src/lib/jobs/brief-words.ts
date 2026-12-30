@@ -92,12 +92,14 @@ export const BRIEF_WORDS = {
     suggestion: "Go through, or not",
   } satisfies Record<BriefCardKind, string>,
   step: STEP,
-  /** What they ask: anew, where it takes an earlier ask's place, that one's time known or not. */
-  asks: (kind: NextStepKind, instead: { at: unknown } | null): string =>
-    (instead === null
+  /** What they ask: anew, where it takes the place of an earlier ask of its kind. */
+  asks: (
+    kind: NextStepKind,
+    instead: { readonly how: "moved" | "again" | "other" } | null
+  ): string =>
+    (instead === null || instead.how === "other"
       ? undefined
-      : ANEW[kind]?.[instead.at === null ? "again" : "moved"]) ??
-    STEP[kind].asks,
+      : ANEW[kind]?.[instead.how]) ?? STEP[kind].asks,
   /** The step's facts, on its card. */
   /** Their day: when it's due, or when it's set for, which the reply may not tell apart. */
   by: (day: string): string => `Their date: ${formatDay(day)}`,

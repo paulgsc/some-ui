@@ -324,23 +324,30 @@ describe("an ask a later email took the place of (#4555, gate 4)", () => {
     expect(booked(jobs.getSnapshot().state, TODAY)).toEqual([])
   })
 
-  it("JT5: says at its head that it takes that one's place, and the time that had, never one that still stands", () => {
-    const at = {
-      day: "2026-12-30",
-      time: "11:00",
+  it("JT5: says what it takes the place of, and the time that had, never one that still stands", () => {
+    const older = "mail-18f0000000000000"
+    const twin = "mail-18f0000000000099"
+    const zone = "America/Los_Angeles"
+    const at = { day: "2026-12-30", time: "11:00", until: null, zone }
+    const first = { day: "2026-12-28", time: "09:00", until: null, zone }
+    // A time the later one offers.
+    const offered = { day: "2026-12-30", time: "15:00", until: null, zone }
+    const alone = (day: string): When => ({
+      day,
+      time: null,
       until: null,
-      zone: "America/Los_Angeles",
-    }
+      zone: null,
+    })
     const [BEFORE, SINCE] = ["2026-12-21T18:00:00Z", "2026-12-29T23:00:00Z"]
-    const mailed = (sent: string): JobEvent =>
+    const mailed = (id: string, sent: string, when: When): JobEvent =>
       EventSchema.parse({
-        id: `booking-${old}-18f0000000000098`,
+        id: `booking-${id}-18f0000000000098`,
         at: sent,
         type: "step-booking",
-        outcomeId: old,
+        outcomeId: id,
         source: "mail",
         says: "booked",
-        appointment: { at, mode: "video", join: null, place: null },
+        appointment: { at: when, mode: "video", join: null, place: null },
       })
     const mine = (sent: string, on?: string): JobEvent => ({
       id: "a1",
@@ -350,55 +357,174 @@ describe("an ask a later email took the place of (#4555, gate 4)", () => {
       answer: "scheduled",
       ...(on === undefined ? {} : { on }),
     })
-    const alone = { day: at.day, time: null, until: null, zone: null }
-    const other = EventSchema.parse({
-      ...REPLACED,
-      fingerprint: "another|job|remote",
-    })
-    const cases: ReadonlyArray<
-      readonly [string, ReadonlyArray<JobEvent>, unknown]
-    > = [
-      ["never had it", [], { at: null }],
-      ["has no time of it", [REPLACED], { at: null }],
-      ["has what my mail booked", [REPLACED, mailed(BEFORE)], { at }],
-      ["has the day I said", [REPLACED, mine(BEFORE, at.day)], { at: alone }],
-      ["has my word and no day", [REPLACED, mine(BEFORE)], { at: null }],
-      [
-        "has both, so my mail's",
-        [REPLACED, mine(BEFORE, "2026-12-31"), mailed(BEFORE)],
-        { at },
-      ],
-      ["has it booked since", [REPLACED, mailed(SINCE)], null],
-      ["has it said booked since", [REPLACED, mine(SINCE, at.day)], null],
-      ["has another job's under that id", [other], null],
-    ]
-    const got = cases.map(([has, log]) => {
+    const asked = (id: string, part: object = {}): JobEvent =>
+      EventSchema.parse({ ...REPLACED, id, ...part })
+    type Decks = Readonly<Record<string, Partial<Request>>>
+    /** The record with `log` and a deck for each of `decks`, made from the later one's. */
+    const viewOf = (
+      log: ReadonlyArray<JobEvent>,
+      decks: Decks = {},
+      id: string = now
+    ): unknown => {
       const jobs = inbox()
       jobs.keeping.merged(log, false, 0)
-      return [has, briefView(jobs.getSnapshot().state, now).insteadOf]
+      const deck = jobs
+        .getSnapshot()
+        .state.briefs.find((b) => b.file.outcomeId === now)?.file
+      if (deck?.schema !== "some-ui.job-brief/4") throw new Error("a /4 deck")
+      const [request, ...rest] = deck.cards
+      const files = Object.entries(decks).map(([of, part]) => ({
+        name: `job-brief-${of}.json`,
+        file: JobBriefSchema.parse({
+          ...deck,
+          outcomeId: of,
+          cards: [{ ...request, replaces: null, ...part }, ...rest],
+        }),
+      }))
+      jobs.keeping.briefsFetched(files, files.at(-1)?.name ?? "", [])
+      return briefView(jobs.getSnapshot().state, id).insteadOf
+    }
+    const set = (when: When): Partial<Request> => ({
+      happens: { is: "set", at: when },
     })
-    expect(got).toEqual(cases.map(([has, , says]) => [has, says]))
-    // Its own deck's day, and an ask that took no one's place.
-    const jobs = inbox()
-    jobs.keeping.merged([REPLACED], false, 0)
-    const deck = jobs
-      .getSnapshot()
-      .state.briefs.find((b) => b.file.outcomeId === now)?.file
-    if (deck?.schema !== "some-ui.job-brief/4") throw new Error("a /4 deck")
-    const [request, ...rest] = deck.cards
-    const name = `job-brief-${old}.json`
-    const file = JobBriefSchema.parse({
-      ...deck,
+    const again = { how: "again", at: null }
+    const moved = (when: When): object => ({ how: "moved", at: when })
+    const done: JobEvent = {
+      id: "a1",
+      at: BEFORE,
+      type: "answered",
       outcomeId: old,
-      cards: [
-        { ...request, replaces: null, happens: { is: "set", at } },
-        ...rest,
+      answer: "done",
+    }
+    const cases: ReadonlyArray<
+      readonly [string, ReadonlyArray<JobEvent>, Decks, unknown]
+    > = [
+      ["never had it", [], {}, again],
+      ["has no time of it", [REPLACED], {}, again],
+      ["has my mail's", [REPLACED, mailed(old, BEFORE, at)], {}, moved(at)],
+      [
+        "has a day I said",
+        [REPLACED, mine(BEFORE, first.day)],
+        {},
+        moved(alone(first.day)),
       ],
-    })
-    jobs.keeping.briefsFetched([{ name, file }], name, [])
-    const { state } = jobs.getSnapshot()
-    expect(briefView(state, now).insteadOf).toEqual({ at })
-    expect(briefView(state, old).insteadOf).toBeNull()
+      ["has my word and no day", [REPLACED, mine(BEFORE)], {}, again],
+      [
+        "has my day and my mail's",
+        [REPLACED, mine(BEFORE, "2026-12-31"), mailed(old, BEFORE, at)],
+        {},
+        moved(at),
+      ],
+      [
+        "has my day over its deck's",
+        [REPLACED, mine(BEFORE, first.day)],
+        { [old]: set(at) },
+        moved(alone(first.day)),
+      ],
+      ["has its deck's", [REPLACED], { [old]: set(at) }, moved(at)],
+      [
+        "has only times it offered",
+        [REPLACED],
+        { [old]: { happens: { is: "offered", times: [at] } } },
+        again,
+      ],
+      ["has it done", [REPLACED, done], { [old]: set(at) }, again],
+      ["has it booked since", [REPLACED, mailed(old, SINCE, at)], {}, null],
+      ["has it said booked since", [REPLACED, mine(SINCE, at.day)], {}, null],
+      [
+        "has another job's under that id",
+        [asked(old, { fingerprint: "another|job|remote" })],
+        { [old]: set(at) },
+        null,
+      ],
+      // A time it offers again isn't off, nor may be a day that has one.
+      [
+        "has the time it offers again",
+        [REPLACED, mailed(old, BEFORE, offered)],
+        {},
+        again,
+      ],
+      ["has a day it offers", [REPLACED, mine(BEFORE, offered.day)], {}, again],
+      [
+        "has the time my mail books for this one",
+        [REPLACED, mailed(old, BEFORE, at), mailed(now, SINCE, at)],
+        {},
+        again,
+      ],
+      // Another kind of step.
+      [
+        "has a call of it",
+        [asked(old, { event: "screen" }), mailed(old, BEFORE, at)],
+        {},
+        { how: "other", at },
+      ],
+      [
+        "has a test of it",
+        [REPLACED],
+        { [old]: { ...set(at), kind: "assessment" } },
+        { how: "other", at },
+      ],
+      // Moved more than once: the last time they had set.
+      [
+        "has two before it, each with a time",
+        [asked(older, { at: "2026-12-19T18:00:00Z" }), REPLACED],
+        { [older]: set(first), [old]: { ...set(at), replaces: older } },
+        moved(at),
+      ],
+      [
+        "has two before it, the first alone with a time",
+        [asked(older, { at: "2026-12-19T18:00:00Z" }), REPLACED],
+        { [older]: set(first), [old]: { happens: null, replaces: older } },
+        moved(first),
+      ],
+      [
+        "has two before it, the second booked since",
+        [
+          asked(older, { at: "2026-12-19T18:00:00Z" }),
+          REPLACED,
+          mailed(old, SINCE, at),
+        ],
+        { [older]: set(first), [old]: { replaces: older } },
+        null,
+      ],
+    ]
+    expect(cases.map(([has, log, decks]) => [has, viewOf(log, decks)])).toEqual(
+      cases.map(([has, , , says]) => [has, says])
+    )
+    // Two that both take its place each say so; it takes no one's.
+    const both = [REPLACED, asked(twin, { at: "2026-12-29T22:00:00Z" })]
+    const decks = {
+      [old]: set(at),
+      [twin]: { happens: null, replaces: old },
+    }
+    expect(viewOf(both, decks)).toEqual(moved(at))
+    expect(viewOf(both, decks, twin)).toEqual(moved(at))
+    expect(viewOf(both, decks, old)).toBeNull()
+    // Though another job's ask, which names it by mistake, says nothing of it.
+    expect(
+      viewOf(
+        [
+          REPLACED,
+          asked(twin, {
+            at: "2026-12-29T22:00:00Z",
+            fingerprint: "another|job|remote",
+          }),
+        ],
+        decks,
+        twin
+      )
+    ).toBeNull()
+    // The first of two, booked since the last came, still stands.
+    expect(
+      viewOf(
+        [
+          asked(older, { at: "2026-12-19T18:00:00Z" }),
+          REPLACED,
+          mailed(older, SINCE, first),
+        ],
+        { [old]: { happens: null, replaces: older } }
+      )
+    ).toEqual(again)
   })
 
   it("waits again once I take the later one back, and a reply no job matched goes by the same", () => {
