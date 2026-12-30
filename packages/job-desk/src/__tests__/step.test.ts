@@ -925,6 +925,25 @@ describe("the exact request's steps (#4555, gates 2 to 4)", () => {
     expect(listed(late, due5, { today: "2027-01-19" })).toEqual([])
   })
 
+  it("listens for one whose brief is still to come, and settles it by the kind its reply says", () => {
+    const booked = [outcome("mail-1"), booking("mail-1", 2, "2026-12-12")]
+    expect(work(booked, []).appointments).toMatchObject([
+      { outcomeId: "mail-1", kind: null, due: "2026-12-12", done: true },
+    ])
+    const interview: MailEvent = {
+      schema: "some-ui.job-outcome/1",
+      id: "mail-2",
+      sent: "2026-12-01T18:00:00Z",
+      fingerprint: FP,
+      outcome: "interview",
+      on: "2026-12-01",
+      note: "An interview asked for by email",
+    }
+    const call = [interview, booking("mail-2", 3, "2026-12-12")]
+    expect(listed(call, [])).toEqual([["mail-2", "2026-12-12", false]])
+    expect([work(call, []).booked, work(call, []).due]).toEqual([[], []])
+  })
+
   it("listens past a first booking: for a move, a new one, a call off, and that it was done", () => {
     const deckOf1 = [asked("mail-1", { replyBy: "2026-12-05" })]
     const base = [outcome("mail-1"), booking("mail-1", 2, "2026-12-09")]

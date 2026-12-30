@@ -38,7 +38,7 @@ import { WAITING_OUTCOMES } from "./waiting"
  *   (one `owed` put off) is not here, so its confirmation can still read as
  *   a reply: the honest limit until its deck comes.
  * - `appointments`: what `booked` is once the pass writes the exact request
- *   (#4555, gate 2): every step with a deck a message may still book, move,
+ *   (#4555, gate 2): every step, its deck written or not, a message may still book, move,
  *   call off or show done, so a lapsed one too, and for as long as an ask
  *   that names no day stays open. Each message's own booking is written, however
  *   many came before it (C3086); `done` says whether one that shows the step
@@ -73,7 +73,9 @@ export type Booked = Due & {
 }
 
 /** A step a message may say something of the appointment of, oldest first. */
-export type Appointed = Due & {
+export type Appointed = Omit<Due, "kind"> & {
+  /** What kind of step it is; null while it has no deck to say. */
+  readonly kind: NextStepKind | null
   /** Whether a message showing it done is written as its settlement. */
   readonly done: boolean
 }
@@ -200,12 +202,13 @@ export function stepWork(input: StepWorkInput): {
     input.mail.flatMap((e) => (e.schema === STEP_SCHEMA ? [e.outcomeId] : []))
   )
   const from = addDays(input.today, -BOOKED_DAYS)
-  // What the signal may still say of each step with a deck that nothing
+  // What the signal may still say of each step that nothing
   // ended: a verdict past its day (`due`), a booking any day (`booked`).
   const open = steps.flatMap((w) => {
     const deck = decks.get(w.outcomeId)
-    if (deck === undefined || ended(w) || replaced.has(w.outcomeId)) return []
-    const due = dueDay(deck)
+    if (ended(w) || replaced.has(w.outcomeId)) return []
+    // One whose deck is still to come has no day of its own yet.
+    const due = deck === undefined ? null : dueDay(deck)
     const answer = answers.get(w.outcomeId)
     const said = settled.get(w.outcomeId)
     const state = stepState(answer ?? null, said ?? null)
@@ -216,19 +219,19 @@ export function stepWork(input: StepWorkInput): {
       settled.has(w.outcomeId),
       due !== null && due < input.today
     )
-    const { kind } = stepOf(deck)
+    const kind = deck === undefined ? null : stepOf(deck).kind
     const step = {
       outcomeId: w.outcomeId,
       fingerprint: w.fingerprint,
       company: w.company,
-      kind,
       sent: w.sent,
     }
     const last = due !== null && day !== null && day > due ? day : due
     const over =
       state.state === "declined" || (state.state === "done" && askedLater(w))
     // A test or a form is done when I hand it in, whatever its day.
-    const isMeeting = kind === "phone-screen" || kind === "interview"
+    const isMeeting =
+      (kind ?? w.outcome) === "interview" || kind === "phone-screen"
     const mayBeDone = signalMay(
       state,
       settlements.has(w.outcomeId),
@@ -248,28 +251,35 @@ export function stepWork(input: StepWorkInput): {
     return [
       {
         step,
+        kind,
         due,
         may,
         last,
         over,
         state: state.state,
-        appointed: { ...step, due: day ?? input.today, done: mayBeDone },
+        appointed: { ...step, kind, due: day ?? input.today, done: mayBeDone },
         isLive: isOpenEnded || (heard.at(-1) ?? "") >= from,
       },
     ]
   })
   const all = open
-    .flatMap(({ step, due, may }): ReadonlyArray<Due> =>
-      due !== null && may.includes("lapsed") ? [{ ...step, due }] : []
+    .flatMap(({ step, kind, due, may }): ReadonlyArray<Due> =>
+      due !== null && kind !== null && may.includes("lapsed")
+        ? [{ ...step, kind, due }]
+        : []
     )
     .sort(byDay((d) => d.due))
   const booked = open.flatMap(
-    ({ step, due, may, last, over, state }): ReadonlyArray<Booked> =>
+    ({ step, kind, due, may, last, over, state }): ReadonlyArray<Booked> =>
       // Until the pass writes bookings, one after a step lapsed is news, read
       // as a reply that waits.
-      over || due === null || (last ?? due) < from || state === "lapsed"
+      over ||
+      due === null ||
+      kind === null ||
+      (last ?? due) < from ||
+      state === "lapsed"
         ? []
-        : [{ ...step, due, settle: may.includes("scheduled") }]
+        : [{ ...step, kind, due, settle: may.includes("scheduled") }]
   )
   const appointments = open.flatMap(
     ({ appointed, over, isLive }): ReadonlyArray<Appointed> =>

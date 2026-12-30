@@ -4,6 +4,7 @@ import type { Recorded } from "./applications"
 import { isBriefFileFor } from "./brief"
 import type { MailEvent } from "./mail"
 import { standingAnswers } from "./next-step"
+import { settledIn, stepState } from "./step"
 import type { WaitingOutcome } from "./waiting"
 import { WAITING_OUTCOMES } from "./waiting"
 
@@ -21,7 +22,8 @@ import { WAITING_OUTCOMES } from "./waiting"
  *   done, no-go, or a retired go);
  * - I haven't taken it back (`withdrawals`);
  * - its application wasn't rejected after it (by mail or on the phone);
- * - it is from no earlier than `since` (#4295).
+ * - it is from no earlier than `since` (#4295);
+ * - my mail hasn't shown its step done, called off or lapsed.
  *
  * Each next step gets its own deck, since its first card is that step: a
  * later reply of the same application gets one of its own. A reply recorded
@@ -165,7 +167,8 @@ export function waitingOf(input: OwedInput): ReadonlyArray<Owed> {
 }
 
 /**
- * What the run owes, each in the order its reply was sent: this run's share
+ * What the run owes, a step already booked first, by its day, then each in
+ * the order its reply was sent: this run's share
  * (`MAX_OWED_PER_RUN`), and how many wait for a later run.
  */
 export function owed(input: OwedInput): {
@@ -173,11 +176,19 @@ export function owed(input: OwedInput): {
   readonly later: number
 } {
   const answered = standingAnswers(input.recorded.flatMap((d) => d.nextSteps))
-  const all = waitingOf(input).filter(
-    (w) =>
-      !answered.has(w.outcomeId) &&
-      !input.held.some((name) => isBriefFileFor(name, w.outcomeId))
-  )
+  const settled = settledIn(input.mail)
+  const all = waitingOf(input)
+    .flatMap((w) => {
+      const state = stepState(null, settled.get(w.outcomeId) ?? null)
+      return answered.has(w.outcomeId) ||
+        (state.state !== "owed" && state.state !== "scheduled") ||
+        input.held.some((name) => isBriefFileFor(name, w.outcomeId))
+        ? []
+        : [{ w, on: state.state === "scheduled" ? state.on : null }]
+    })
+    // The sort keeps the order of those that name no day.
+    .sort((a, b) => (a.on ?? "9999").localeCompare(b.on ?? "9999"))
+    .map(({ w }) => w)
   return {
     now: all.slice(0, MAX_OWED_PER_RUN),
     later: Math.max(0, all.length - MAX_OWED_PER_RUN),
