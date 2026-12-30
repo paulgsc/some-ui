@@ -253,9 +253,14 @@ export const AskSlide = ({
               {BRIEF_WORDS.step[step.kind].name}
             </p>
             <p className="text-base leading-snug">
-              {BRIEF_WORDS.step[step.kind].asks}
+              {BRIEF_WORDS.asks(step.kind, view.insteadOf)}
             </p>
           </>
+        )}
+        {view.insteadOf !== null && (
+          <p className="text-sm font-medium">
+            {W.insteadOf(view.insteadOf.at)}
+          </p>
         )}
         <BoardNotice board={board} />
       </div>

@@ -14,6 +14,7 @@ import type {
   JobBrief,
   NextStepKind,
   OwnTime,
+  Request,
   Settlement,
   StepState,
   When,
@@ -25,6 +26,7 @@ import {
   ownDay,
   ownTime,
   pacificDay,
+  requestOf,
   settledIn,
   standingBriefs,
   stepOf,
@@ -93,6 +95,11 @@ export type BriefView = {
   readonly beside: Beside | null
   /** The appointment my mail has booked, while I'm going through with it. */
   readonly appointment: Appointment | null
+  /**
+   * That it takes the place of an earlier ask of theirs, as its email says,
+   * and the time that one was set for, when the record has it; else null.
+   */
+  readonly insteadOf: { readonly at: When | null } | null
   /** The later ask that took its place, or null while it stands. */
   readonly replacedBy: string | null
   /** What it asks and the day it came; null once it was taken back or its job ended (`openAskIds`). */
@@ -167,6 +174,62 @@ function appliedAt(state: JobsState, outcomeId: string): BriefView["applied"] {
 
 type Names = { readonly company: string; readonly role: string | null }
 
+/**
+ * Whether the ask `outcomeId` takes an earlier one's place, and the time that
+ * had.
+ *
+ * JT5 (promise, Change-Kind: defect, #4640):
+ * - Claim: an ask that takes an earlier one's place says so at its head, with
+ *   the time that one had where the record has it, and never says a time is
+ *   off that still stands.
+ * - Family: what the record has of the earlier ask: nothing, no time, one my
+ *   mail booked, a day I said, one its deck set, more than one; one of
+ *   another job; and one booked before the later came, or since.
+ * - Proof: `__tests__/concerns.test.ts`, "JT5".
+ */
+function insteadOf(
+  state: JobsState,
+  outcomeId: string
+): BriefView["insteadOf"] {
+  const briefs = standingBriefs(state.briefs)
+  const requestFor = (id: string): Request | null => {
+    const brief = briefs.get(id)
+    return brief === undefined ? null : requestOf(brief)
+  }
+  const over = overAsks(state)
+  const earlier = new Set(
+    [...replacedAsks(state)].flatMap(([old, now]) =>
+      now === outcomeId && over.has(old) ? [old] : []
+    )
+  )
+  if (earlier.size === 0) {
+    // One this record never had is still what the email says. One it has, and
+    // that isn't over, is another job's or was booked since: it stands.
+    const named = requestFor(outcomeId)?.replaces ?? null
+    return named === null || state.log.some((e) => e.id === named)
+      ? null
+      : { at: null }
+  }
+  const settled = settledSteps(state)
+  const answers = standingAnswers(state.log)
+  const at = byRecorded(state.log).flatMap((e): ReadonlyArray<When> => {
+    if (!earlier.has(e.id)) return []
+    const answer = answers.get(e.id)
+    const mine = answer?.answer === "scheduled" ? answer.on : undefined
+    const happens = requestFor(e.id)?.happens ?? null
+    // My mail has its time too; I say a day alone.
+    const when =
+      appointmentOf(settled.get(e.id))?.at ??
+      (mine === undefined
+        ? happens?.is === "set"
+          ? happens.at
+          : null
+        : { day: mine, time: null, until: null, zone: null })
+    return when === null ? [] : [when]
+  })
+  return { at: at.at(-1) ?? null }
+}
+
 /** The deck, answer and step for the reply recorded as `outcomeId`. */
 export function briefView(state: JobsState, outcomeId: string): BriefView {
   const answer = standingAnswers(state.log).get(outcomeId)
@@ -190,6 +253,7 @@ export function briefView(state: JobsState, outcomeId: string): BriefView {
     mailed: isFromMail(state, outcomeId),
     job: fingerprintOf(state, outcomeId),
     applied: appliedAt(state, outcomeId),
+    insteadOf: insteadOf(state, outcomeId),
     replacedBy: replacedAsks(state).get(outcomeId) ?? null,
     ask:
       open && isYours(event.event)

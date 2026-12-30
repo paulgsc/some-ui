@@ -539,6 +539,38 @@ describe("an exact request's slides (JC4)", () => {
   const link = (name: string): string | null | undefined =>
     screen.queryByRole("link", { name })?.getAttribute("href")
 
+  it("says at its head that a moved interview is moved, and which time is off (JT5, #4640)", async () => {
+    await showAsk("09", 0)
+    expect(
+      screen.getByText("They’ve written again about your interview.")
+    ).toBeTruthy()
+    expect(
+      screen.getByText("This takes the place of what they asked before.")
+    ).toBeTruthy()
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { REPLACED, REPLACED_BOOKING } =
+      await import("@/test-support/jobs-asks")
+    act(() => {
+      phoneJobs().keeping.merged([REPLACED, REPLACED_BOOKING], false, 0)
+    })
+    // The page keeps what it said when I opened it.
+    cleanup()
+    await showAsk("09", 0)
+    expect(
+      screen.getByText("They’ve changed the time of your interview.")
+    ).toBeTruthy()
+    expect(
+      screen.getByText(
+        "This takes the place of the one set for Wed, Dec 30, 11:00 AM Pacific. That time is off."
+      )
+    ).toBeTruthy()
+    cleanup()
+    // One that takes no one's place reads as it did.
+    await showAsk("05", 0)
+    expect(screen.queryByText(/^This takes the place/)).toBeNull()
+    expect(screen.getByText("They’d like a first call with you.")).toBeTruthy()
+  })
+
   it("says each ask by its own facts, never another's", async () => {
     await showAsk("04", 0)
     expect(screen.getByText("Up to 3")).toBeTruthy()

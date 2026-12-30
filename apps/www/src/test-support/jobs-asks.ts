@@ -100,6 +100,27 @@ export const REPLACED: JobEvent = {
   source: "mail",
 }
 
+/** That first time, as my mail had booked it. */
+export const REPLACED_BOOKING: JobEvent = {
+  id: `booking-${REPLACED.id}-18f0000000000098`,
+  at: "2026-12-21T18:00:00Z",
+  type: "step-booking",
+  outcomeId: REPLACED.id,
+  source: "mail",
+  says: "booked",
+  appointment: {
+    at: {
+      day: "2026-12-30",
+      time: "11:00",
+      until: null,
+      zone: "America/Los_Angeles",
+    },
+    mode: "video",
+    join: null,
+    place: null,
+  },
+}
+
 /**
  * The same inbox with its calls and interviews booked every way (#4555,
  * gates 7 and 8), as on 2026-12-30: one mail booked, one I set and they

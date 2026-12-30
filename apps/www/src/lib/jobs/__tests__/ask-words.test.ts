@@ -190,6 +190,7 @@ it("names no machinery", () => {
     ASK_WORDS.writeTo("a@b.example"),
     ASK_WORDS.onBoard("indeed"),
     ASK_WORDS.opened("2026-12-29"),
+    ASK_WORDS.insteadOf(null),
     ...Object.values(tab),
     ...Object.values(title),
     ...Object.values(ASK_WORDS).flatMap((w) =>

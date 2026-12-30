@@ -324,6 +324,83 @@ describe("an ask a later email took the place of (#4555, gate 4)", () => {
     expect(booked(jobs.getSnapshot().state, TODAY)).toEqual([])
   })
 
+  it("JT5: says at its head that it takes that one's place, and the time that had, never one that still stands", () => {
+    const at = {
+      day: "2026-12-30",
+      time: "11:00",
+      until: null,
+      zone: "America/Los_Angeles",
+    }
+    const [BEFORE, SINCE] = ["2026-12-21T18:00:00Z", "2026-12-29T23:00:00Z"]
+    const mailed = (sent: string): JobEvent =>
+      EventSchema.parse({
+        id: `booking-${old}-18f0000000000098`,
+        at: sent,
+        type: "step-booking",
+        outcomeId: old,
+        source: "mail",
+        says: "booked",
+        appointment: { at, mode: "video", join: null, place: null },
+      })
+    const mine = (sent: string, on?: string): JobEvent => ({
+      id: "a1",
+      at: sent,
+      type: "answered",
+      outcomeId: old,
+      answer: "scheduled",
+      ...(on === undefined ? {} : { on }),
+    })
+    const alone = { day: at.day, time: null, until: null, zone: null }
+    const other = EventSchema.parse({
+      ...REPLACED,
+      fingerprint: "another|job|remote",
+    })
+    const cases: ReadonlyArray<
+      readonly [string, ReadonlyArray<JobEvent>, unknown]
+    > = [
+      ["never had it", [], { at: null }],
+      ["has no time of it", [REPLACED], { at: null }],
+      ["has what my mail booked", [REPLACED, mailed(BEFORE)], { at }],
+      ["has the day I said", [REPLACED, mine(BEFORE, at.day)], { at: alone }],
+      ["has my word and no day", [REPLACED, mine(BEFORE)], { at: null }],
+      [
+        "has both, so my mail's",
+        [REPLACED, mine(BEFORE, "2026-12-31"), mailed(BEFORE)],
+        { at },
+      ],
+      ["has it booked since", [REPLACED, mailed(SINCE)], null],
+      ["has it said booked since", [REPLACED, mine(SINCE, at.day)], null],
+      ["has another job's under that id", [other], null],
+    ]
+    const got = cases.map(([has, log]) => {
+      const jobs = inbox()
+      jobs.keeping.merged(log, false, 0)
+      return [has, briefView(jobs.getSnapshot().state, now).insteadOf]
+    })
+    expect(got).toEqual(cases.map(([has, , says]) => [has, says]))
+    // Its own deck's day, and an ask that took no one's place.
+    const jobs = inbox()
+    jobs.keeping.merged([REPLACED], false, 0)
+    const deck = jobs
+      .getSnapshot()
+      .state.briefs.find((b) => b.file.outcomeId === now)?.file
+    if (deck?.schema !== "some-ui.job-brief/4") throw new Error("a /4 deck")
+    const [request, ...rest] = deck.cards
+    const name = `job-brief-${old}.json`
+    const file = JobBriefSchema.parse({
+      ...deck,
+      outcomeId: old,
+      cards: [
+        { ...request, replaces: null, happens: { is: "set", at } },
+        ...rest,
+      ],
+    })
+    jobs.keeping.briefsFetched([{ name, file }], name, [])
+    const { state } = jobs.getSnapshot()
+    expect(briefView(state, now).insteadOf).toEqual({ at })
+    expect(briefView(state, old).insteadOf).toBeNull()
+  })
+
   it("waits again once I take the later one back, and a reply no job matched goes by the same", () => {
     const jobs = inbox()
     jobs.keeping.merged(
