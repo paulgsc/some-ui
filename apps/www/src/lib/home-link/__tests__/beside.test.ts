@@ -302,6 +302,28 @@ describe("HERD9: what a screen brings waits on no lane's backlog", () => {
     expect(queue.map((lane) => lane.left())).toEqual([0, 0, 0, 0])
   })
 
+  it("one that finds nothing to ask doesn't count as read: coming back just after asks", async () => {
+    const home = await pairedHome()
+    let hasIt = false
+    const read = createBeside(() => [
+      async (send: HomeCall): Promise<HomeExchanged> => {
+        if (!hasIt) await send("GET", "/screen/paces/0")
+        return { kind: "synced" }
+      },
+    ])
+    stops.push(read.watch())
+    await pass(3_000)
+    hasIt = true
+    await pass(FRESH_MS)
+    window.dispatchEvent(new Event("online"))
+    await pass(3_000)
+    hasIt = false
+    show(false)
+    show(true)
+    await pass(3_000)
+    expect(asked(home, "paces")).toBe(2)
+  })
+
   it("coming back again and again reads once every FRESH_MS (#4572)", async () => {
     const home = await pairedHome()
     stops.push(screen("jobs", 2).watch())

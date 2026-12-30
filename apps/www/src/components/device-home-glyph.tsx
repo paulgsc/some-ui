@@ -50,6 +50,7 @@ import {
   useLaneView,
 } from "@/lib/home-link/lanes"
 import { practiceLane } from "@/lib/home-link/practice"
+import { watchPracticeReads } from "@/lib/home-link/practice-beside"
 import { quickfireLane } from "@/lib/home-link/quickfire"
 import { watchRunning } from "@/lib/home-link/running"
 import { watchRustWeeks } from "@/lib/home-link/rust-reads"
@@ -303,6 +304,8 @@ export const HomeLanes = (): JSX.Element => {
   // On the phone before its screen opens, so the picks and the week are there away from home.
   useEffect(watchJobsReads, [])
   useEffect(watchRustWeeks, [])
+  // The other phone's reading aloud, before a lesson opens.
+  useEffect(watchPracticeReads, [])
   const aph = useHandedLane("aph")
   return (
     <>

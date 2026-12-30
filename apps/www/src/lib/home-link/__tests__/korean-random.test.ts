@@ -1,6 +1,6 @@
 /**
  * KPT1 (HOME-STATE HS3, #4050) at random: two phones and one home, through
- * the real `drainHome`, `koreanGoing` and `joinKorean`, each phone with its
+ * the real `drainHome`, `koreanGoing`, `joinKorean` and `readPaces`, each phone with its
  * own modules, storage and clock. What must hold after each step is `Pair`'s
  * to say, and what may be lost is topik's `adapter/read-aloud-home`'s
  * (Tolerance). A failure names its seed, clocks and steps.
@@ -157,13 +157,14 @@ type Step = {
     | "fill"
     | "free"
     | "run"
+    | "ask"
   /** The sentence shown, or the word. */
   on?: string
   /** The bytes left where it `fill`s: 0. */
   room?: number
   /** Ms since the step before: 1,000. */
   after?: number
-  /** What becomes of a run's requests, in order; `lost`, taken and not heard. */
+  /** What becomes of a run's requests, or those of a read beside it (`ask`), in order; `lost`, taken and not heard. */
   answers?: ReadonlyArray<"ok" | "500" | "away" | "lost">
   /** A step taken while the run's request `at` is on its way. */
   during?: { at: number; step: Step }
@@ -187,6 +188,7 @@ class Phone {
   pressed = 0
   isInFront = true
   isRunning = false
+  isAsking = false
   /** The open lesson's own rows and paces, as the screen holds them. */
   tally = this.store.tally()
   paces = this.store.paces()
@@ -269,6 +271,50 @@ class Pair {
     this.taken.push({ by, key, entry })
   }
 
+  private listed(kind: string): HomeAnswer {
+    const entries = [...this.home]
+      .filter(([at]) => at.startsWith(`${kind}/`))
+      .map(([, body]) => ({ body }))
+    return { status: 200, body: JSON.stringify({ entries }) }
+  }
+
+  /** The read beside the queue, which sends nothing and may overlap a run. */
+  private async ask(phone: Phone, step: Step): Promise<void> {
+    if (!phone.isInFront || phone.isAsking) return
+    phone.isAsking = true
+    const { answers = [], during } = step
+    const had = [phone.entries()]
+    let asked = -1
+    try {
+      await phone.app.record.readPaces(
+        async (method, path) => {
+          if (method !== "GET") this.broke.push(`a read sent ${path}`)
+          // As the read's own `send`: nothing is asked once the app is left.
+          if (!phone.isInFront) throw phone.silence()
+          asked += 1
+          // Home's answer is made, then what the step does goes before it is heard.
+          const kind = path.replace("/korean/", "")
+          const [at, listed] = [this.taken.length, this.listed(kind)]
+          if (during?.at === asked) await this.step(during.step)
+          had.push(phone.entries())
+          const answer = answers[asked] ?? "ok"
+          if (answer === "500") return { status: 500, body: "" }
+          if (answer !== "ok") throw phone.silence()
+          if (!phone.isRunning && phone.app.record.koreanJoinDue("p"))
+            phone.readAt.set(kind, at)
+          return listed
+        },
+        phone.storage,
+        { kind: "paired", id: "p" }
+      )
+    } catch (error) {
+      if (!(error instanceof phone.app.noAnswer.HomeNoAnswerError)) throw error
+    } finally {
+      phone.isAsking = false
+    }
+    this.cleared(phone, had)
+  }
+
   private async run(phone: Phone, step: Step): Promise<void> {
     if (!phone.isInFront || phone.isRunning) return
     phone.isRunning = true
@@ -300,10 +346,7 @@ class Pair {
         for (const [at, entry] of this.onHome())
           if (phone.room === Infinity && at.startsWith(`${key}/`))
             read.set(at, entry)
-        const entries = [...this.home]
-          .filter(([at]) => at.startsWith(`${key}/`))
-          .map(([, body]) => ({ body }))
-        return { status: 200, body: JSON.stringify({ entries }) }
+        return this.listed(key)
       }
       const body = jsonOf(typeof text === "string" ? text : "")
       this.take(phone, key, body)
@@ -335,9 +378,21 @@ class Pair {
     const waits =
       unanswered.some((path) => path.includes("/~cut~")) &&
       clearOf(read) > clearOf(has)
-    // A clear made on the other phone takes nothing home wasn't given first;
-    // what this phone's own took is the learner's act.
-    const before = Math.max(clearOf(sentBefore), phone.pressed)
+    this.cleared(phone, had)
+    for (const [key, entry] of phone.room === Infinity ? read : [])
+      if (waits && key.startsWith("tally/")) continue
+      else if (!isGone(entry, clearOf(has)) && !covers(has.get(key), entry))
+        this.broke.push(`${key} was read from home and not kept`)
+  }
+
+  /**
+   * A clear made on the other phone takes nothing home wasn't given first;
+   * what this phone's own took is the learner's act. `had` is what the phone
+   * had as a run or a read began, and as each request went.
+   */
+  private cleared(phone: Phone, had: ReadonlyArray<Entries>): void {
+    const has = phone.entries()
+    const before = Math.max(clearOf(had[0] ?? new Map()), phone.pressed)
     const taken = new Set(
       had.flatMap((entries) =>
         [...entries]
@@ -354,10 +409,6 @@ class Pair {
     )
     for (const key of taken)
       this.broke.push(`${key} was cleared here, and home never had it`)
-    for (const [key, entry] of phone.room === Infinity ? read : [])
-      if (waits && key.startsWith("tally/")) continue
-      else if (!isGone(entry, clearOf(has)) && !covers(has.get(key), entry))
-        this.broke.push(`${key} was read from home and not kept`)
   }
 
   private act(phone: Phone, { does, on = "s:1", room = 0 }: Step): void {
@@ -409,6 +460,7 @@ class Pair {
     if (!phone.isInFront) return
     const had = phone.entries()
     if (step.does === "run") await this.run(phone, step)
+    else if (step.does === "ask") await this.ask(phone, step)
     else this.act(phone, step)
     const has = phone.entries()
     const clear = Math.max(clearOf(has), clearOf(this.onHome()))
@@ -621,7 +673,7 @@ function drawn(seed: number): {
     rest[below(rest.length + 1) - 1] ?? first
   const step = (isDuring = false): Step => {
     const does = pick<Step["does"]>(
-      ...(["run", "run", "run", "show", "show", "show"] as const),
+      ...(["run", "run", "run", "ask", "ask", "show", "show", "show"] as const),
       ...(["front", "front", "rep", "rep", "read", "clear"] as const),
       ...(["hide", "drop", "reopen", "fill", "free"] as const)
     )
@@ -634,7 +686,7 @@ function drawn(seed: number): {
           ? pick("juda", "hana")
           : pick("s:1", "s:2"),
       ...(does === "fill" ? { room: pick(0, 20, 60, 150) } : {}),
-      ...(does === "run" && next() < 0.4
+      ...((does === "run" || does === "ask") && next() < 0.4
         ? {
             answers: Array.from({ length: 8 }, () =>
               pick<"ok" | "500" | "away" | "lost">(
@@ -648,7 +700,7 @@ function drawn(seed: number): {
             ),
           }
         : {}),
-      ...(does === "run" && !isDuring && next() < 0.35
+      ...((does === "run" || does === "ask") && !isDuring && next() < 0.35
         ? { during: { at: below(5), step: step(true) } }
         : {}),
     }
