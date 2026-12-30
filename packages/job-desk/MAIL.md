@@ -379,8 +379,8 @@ summary or any PR, but for a ready reply's address, subject and body
    `<scratch>` up as step 8's "What is owed" says, from what step 2
    fetched and step 3 kept, fetch the live decks into `<scratch>/brief/`
    as step 9 says, and run `steps` as step 9 does. Keep its `booked`: each
-   step of mine that nothing replaced and I didn't turn down, until a
-   while after its day. Its `trash` and `due` are step 9's: do nothing
+   step of mine that nothing ended and I didn't turn down, until a
+   while after its day (one I did leaves once its job asks again). Its `trash` and `due` are step 9's: do nothing
    with them here. Never add to it or skip one. For each, also search the inbox for
    mail since its `sent` day by its company's distinctive word (the
    fingerprint's first part, or its `company`), as above, and add the
@@ -394,6 +394,9 @@ summary or any PR, but for a ready reply's address, subject and body
    (a booking or scheduling confirmation, a calendar invitation for it, a
    reminder of it); it asks nothing new of me (another round, another
    step, a time to pick again); and it could be for no other booked step.
+   One company can have several (C3078): what the message says it confirms
+   (a call, a test, an interview), the day it names, or its being in the
+   thread of one step's own message tells which, when that fits just one.
    It is then no reply, matched or waiting, and gets no deck. When the
    step's `settle` is true, settle it as step 9 writes, checks and puts a
    settlement, `settled` `scheduled`, `evidence` `booking` for a
@@ -832,7 +835,8 @@ summary or any PR, but for a ready reply's address, subject and body
       decides it; nothing of a message is written.
    2. Settle it: a booking or invite is `scheduled`, with `on` the day it
       is booked for, in America/Los_Angeles, when the message names one; a
-      completion is `done`; nothing found is `lapsed`. When what you read
+      completion is `done`; nothing found is `lapsed`. Which of a company's
+      steps it shows is told as step 4 tells a confirmation's. When what you read
       fits none of these, or more than one step of the company could be
       its side effect, write nothing: the step stays due and a later day
       looks again. A message wrongly read could tell me a step lapsed that
