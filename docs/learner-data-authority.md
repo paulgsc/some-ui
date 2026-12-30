@@ -889,7 +889,8 @@ it with its own ask, not a lane's run.
   turn on the pace every request to home takes (`lib/home-link/pace.ts`). The
   link refuses a request once the phone stops or goes to the background; a run
   is over only once every request it started has settled; and one that ends
-  part way keeps what home took and never sends it again. A failed request is
+  part way keeps what home took and never sends it again (KAA1,
+  `lib/home-link/__tests__/cut-lanes.test.ts`). A failed request is
   not retried by the link: the next moment is the next try (`native-http` asks
   another network once when a request never reached home, NA2; and the link
   sends a write of Ideas home called late, having written nothing, again under
