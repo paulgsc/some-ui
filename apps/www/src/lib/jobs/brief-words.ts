@@ -178,6 +178,8 @@ export const BRIEF_WORDS = {
   /** Put aside too late: nothing asks for it since. */
   waitsNoMore: "This one no longer waits on you.",
   keptForLater: "Saved for later. It’s on Today, under your work.",
+  /** Said once their page or my reply is opened: it isn't gone from Today. */
+  begun: "It’s under In progress on Today now, till you answer it.",
   /** After Scheduled: on what day, which may be left unset. */
   whenAsk: "On what day?",
   day: "Day",

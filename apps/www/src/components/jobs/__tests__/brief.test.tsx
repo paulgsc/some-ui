@@ -818,6 +818,40 @@ describe("an exact request's slides (JC4)", () => {
     ).toBeTruthy()
   })
 
+  it("says once where a request went when I open their page, and not of one in my work already (#4643)", async () => {
+    vi.useFakeTimers()
+    await showAsk("05", 3)
+    const says = "It’s under In progress on Today now, till you answer it."
+    const open = (): void => {
+      const way = screen.getByRole("link", { name: "Do it on their page" })
+      way.addEventListener("click", (e) => e.preventDefault(), { once: true })
+      fireEvent.click(way)
+    }
+    open()
+    expect(screen.getByText(says)).toBeTruthy()
+    act(() => {
+      vi.advanceTimersByTime(5_000)
+    })
+    expect(screen.queryByText(says)).toBeNull()
+    open()
+    expect(screen.queryByText(says)).toBeNull()
+    // It is where it said.
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { asksOf } = await import("@/lib/jobs/concerns")
+    const { state, drafts } = phoneJobs().getSnapshot()
+    const at = asksOf(state, drafts).find((a) => a.id.endsWith("05"))?.at
+    expect(at).toBe("started")
+  })
+
+  it("says nothing of where one I put aside went as I open its page: it stays there", async () => {
+    await showAsk("05", 3)
+    fireEvent.click(screen.getByRole("button", { name: "Later" }))
+    const way = screen.getByRole("link", { name: "Do it on their page" })
+    way.addEventListener("click", (e) => e.preventDefault())
+    fireEvent.click(way)
+    expect(screen.queryByText(/^It’s under In progress/)).toBeNull()
+  })
+
   it("lets go of its word that one is put aside too", async () => {
     vi.useFakeTimers()
     await showAsk("09", 3)

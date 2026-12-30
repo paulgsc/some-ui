@@ -18,7 +18,7 @@
  * - Claim: a notice that is `passing` goes by itself `PASSING_MS` after it is
  *   shown, so what it covers (a wing's tabs, at the top of a page) is back in
  *   reach without finding its close button.
- * - Family: left alone, closed before then, shown again after, its screen
+ * - Family: left alone, the page out of sight meanwhile, closed before then, shown again after, its screen
  *   drawn again or left while it stands, and its close button focused.
  * - Tolerance: until then it covers what is under it.
  * - Proof: `index.test.tsx`, "NP1".
@@ -141,8 +141,17 @@ export const Notice = ({
   })
   useEffect(() => {
     if (!passing || closed) return
-    const timer = setInterval(goes, PASSING_MS)
-    return (): void => clearInterval(timer)
+    let timer = document.hidden ? undefined : setInterval(goes, PASSING_MS)
+    // Its while is time in front of me: one shown as I left starts it anew.
+    const seen = (): void => {
+      clearInterval(timer)
+      if (!document.hidden) timer = setInterval(goes, PASSING_MS)
+    }
+    document.addEventListener("visibilitychange", seen)
+    return (): void => {
+      clearInterval(timer)
+      document.removeEventListener("visibilitychange", seen)
+    }
   }, [passing, closed])
   if (closed) return null
   const plane = layer === undefined ? topPlane() : layer

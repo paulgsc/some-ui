@@ -156,6 +156,7 @@ type Kept = keyof typeof KEPT | null
 const KEPT = {
   kept: W.kept,
   later: W.keptForLater,
+  begun: W.begun,
   partly: W.keptPartly,
   ended: W.waitsNoMore,
   "not-kept": W.notKept,
@@ -381,6 +382,11 @@ export const BriefScreen = ({
   // What I began on it, kept on this phone until I say (`./drafts`).
   const draft = draftOf(drafts, askOwner(outcomeId), "ask") ?? BLANK
   const isOwed = view.step.state === "owed"
+  // Among new requests still: beginning it moves it to my work (#4643).
+  const isNew =
+    isOwed &&
+    draftOf(drafts, askOwner(outcomeId), "ask") === null &&
+    !savedForLater(state.log).has(outcomeId)
   const isSaved = isOwed && savedForLater(state.log).has(outcomeId)
   const [{ kept, keptNth }, setLast] = useState<{
     kept: Kept
@@ -440,7 +446,7 @@ export const BriefScreen = ({
       {kept !== null && (problem === null || kept !== "not-kept") && (
         <Notice
           key={keptNth}
-          passing={kept === "kept" || kept === "later"}
+          passing={kept === "kept" || kept === "later" || kept === "begun"}
           tone={
             kept === "not-kept" || kept === "partly" ? "warning" : "neutral"
           }
@@ -502,7 +508,9 @@ export const BriefScreen = ({
                   : null
               }
               onOpen={() => {
-                if (isOwed) keepDraft(outcomeId, { ...draft, openedOn: today })
+                if (!isOwed) return
+                keepDraft(outcomeId, { ...draft, openedOn: today })
+                if (isNew) setKept("begun")
               }}
             >
               {view.brief === null &&

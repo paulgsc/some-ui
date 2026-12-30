@@ -154,6 +154,32 @@ describe("NP1: a passing notice goes by itself (#4645)", () => {
     expect(screen.queryByText("Kept")).toBeNull()
   })
 
+  it("counts only the time its page is in front of me, whole once I'm back", () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false)
+    const turn = (isHidden: boolean): void => {
+      hidden.mockReturnValue(isHidden)
+      fireEvent(document, new Event("visibilitychange"))
+    }
+    render(<Notice passing>Moved</Notice>)
+    wait(3_000)
+    turn(true)
+    wait(600_000)
+    screen.getByText("Moved")
+    turn(false)
+    wait(4_999)
+    screen.getByText("Moved")
+    wait(1)
+    expect(screen.queryByText("Moved")).toBeNull()
+    hidden.mockReturnValue(true)
+    render(<Notice passing>Shown away</Notice>)
+    wait(60_000)
+    screen.getByText("Shown away")
+    turn(false)
+    wait(5_000)
+    expect(screen.queryByText("Shown away")).toBeNull()
+    hidden.mockRestore()
+  })
+
   it("and no other does", () => {
     render(<Notice dismissible>Not kept</Notice>)
     wait(60_000)
