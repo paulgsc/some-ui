@@ -163,6 +163,24 @@ describe("JB2: a file waiting to leave the phone", () => {
     })
   })
 
+  it("waits while the record never had all of home's, and not once it has (JR1)", () => {
+    const state = record(opened, taken())
+    const having = (recordRead: boolean, recordLacks: number): JobsState => ({
+      ...state,
+      home: { ...state.home, recordRead, recordLacks },
+    })
+    expect(idOf(having(false, 2))).toBe("held-back")
+    expect(idOf(having(false, 2), UNPAIRED)).toBe("unpaired")
+    expect(idOf(having(false, 0))).toBe("on-phone")
+    expect(idOf(having(true, 2))).toBe("on-phone")
+    const refused = step(having(false, 2), {
+      type: "file-refused",
+      kind: "decisions",
+      says: fileOf(state).says,
+    })
+    expect(idOf(refused)).toBe("home-refused")
+  })
+
   it("says nothing of a file waiting while the pairing is still being read", () => {
     const state = record(opened, taken())
     expect(kindJourney(context(state, READING), "decisions")).toBeNull()
@@ -268,6 +286,12 @@ describe("JB2: a file home took without a tap", () => {
       since: NOON,
       runDay: NEXT,
     })
+    // It promises no next file while none goes (JR1).
+    const held: JobsState = {
+      ...state,
+      home: { ...state.home, recordRead: false, recordLacks: 1 },
+    }
+    expect(idOf(held)).toBe("held-back")
   })
 
   it("is filed with home again whole once missed, and then counts as with home", () => {

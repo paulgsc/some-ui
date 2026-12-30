@@ -345,6 +345,13 @@ export function isFile(outgoing: Outgoing): outgoing is OutgoingFile {
   return outgoing !== null && !("problem" in outgoing)
 }
 
+/**
+ * Whether an exchange files nothing yet: the record never had all of home's
+ * (JR1). Its events go home all the same.
+ */
+export const holdsFilesBack = ({ home }: JobsState): boolean =>
+  !home.recordRead && home.recordLacks > 0
+
 /** Whether home, as it is now, refused a file of this kind that says the same. */
 export const isRefusedFile = (
   { home }: JobsState,
@@ -355,7 +362,8 @@ export const isRefusedFile = (
  * Of the files of the record for the morning run: how many were filed with
  * home, by this phone or another, and of `files`, those an exchange would
  * file now, how many wait and how many home refused. One waits only once
- * home has the steps it is made of, which are counted till then.
+ * home has the steps it is made of, which are counted till then, and none
+ * while files are held back (`holdsFilesBack`), since no send would take it.
  */
 export function filesCounts(
   state: JobsState,
@@ -368,7 +376,10 @@ export function filesCounts(
   const refused = files.filter((file) => isRefusedFile(state, file)).length
   return {
     held: filedShares(state),
-    waiting: homeOutbox(state).length > 0 ? 0 : files.length - refused,
+    waiting:
+      homeOutbox(state).length > 0 || holdsFilesBack(state)
+        ? 0
+        : files.length - refused,
     refused,
   }
 }
