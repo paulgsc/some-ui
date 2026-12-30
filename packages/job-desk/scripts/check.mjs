@@ -11,13 +11,17 @@ import {
   digestFindings,
   MAIL_SCHEMAS,
   mailFindings,
+  mailRunFindings,
   parseDecisions,
   parseDigest,
   parseJobBrief,
   parseJobsRun,
   parseMailEvent,
+  parseMailRun,
   parseScouts,
+  parseSeen,
   runFindings,
+  seenFindings,
 } from "@some-ui/job-desk"
 
 const PARSERS = new Map([
@@ -32,14 +36,27 @@ const PARSERS = new Map([
   ...MAIL_SCHEMAS.map((schema) => [schema, parseMailEvent]),
 ])
 
+/** The mail check's run records, which share the jobs run's schema. */
+const MAIL_RUNS = new Map([
+  ["mailstart", parseMailRun],
+  ["mail", parseMailRun],
+  ["mailseen", parseSeen],
+])
+
 function check(raw, name, message) {
   let schema
+  let routine
   try {
-    schema = JSON.parse(raw)?.schema
+    const file = JSON.parse(raw)
+    schema = file?.schema
+    routine = file?.routine
   } catch {
     return "That file isn’t JSON."
   }
-  const parse = PARSERS.get(schema)
+  const parse =
+    PARSERS.get(schema) === parseJobsRun
+      ? (MAIL_RUNS.get(routine) ?? parseJobsRun)
+      : PARSERS.get(schema)
   if (!parse) {
     return `Unknown schema ${JSON.stringify(schema)}: expected one of ${[...PARSERS.keys()].join(", ")}`
   }
@@ -47,6 +64,8 @@ function check(raw, name, message) {
   if (!parsed.ok) return parsed.problem
   if (parse === parseDigest) return digestFindings(parsed.value)
   if (parse === parseJobsRun) return runFindings(parsed.value, name)
+  if (parse === parseMailRun) return mailRunFindings(parsed.value, name)
+  if (parse === parseSeen) return seenFindings(parsed.value, name)
   if (parse === parseMailEvent) return mailFindings(parsed.value, name)
   if (parse === parseJobBrief)
     return [

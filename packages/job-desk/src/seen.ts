@@ -1,0 +1,283 @@
+import { addDays, pacificDay } from "@some-ui/core-utils"
+import { z } from "zod"
+
+import { type MailRun, RunInstantSchema, runName } from "./mail-run"
+import { parseWith, type Parsed } from "./shared"
+
+/**
+ * Which messages the mail check has settled (#4553, C3093), so every new one
+ * in the inbox is accounted for. Each check leaves lists of the provider's
+ * message ids, each with a coarse class and nothing of the message, in the
+ * mailbox's `run` folder, a list only after the files its messages gave are
+ * kept: what stops halfway stays unread, and the next check reads it.
+ *
+ * `coverage` decides by code what is still unread, from the inbox as the
+ * connector listed it and the lists kept. The model only copies the listing
+ * and reads the messages it is given.
+ *
+ * What it can't know: the connector never returns Spam, nor says how many
+ * messages it held back as suspicious, so it covers what it lists.
+ */
+
+const LIST_ROUTINE = "mailseen"
+/** The most messages one list holds. */
+const MAX_ENTRIES = 200
+/** The most messages one check reads (C771); the oldest go first, the rest next time. */
+export const MAX_UNREAD_PER_RUN = 150
+/**
+ * Policy (C771): how many days before today a check always lists again, so a
+ * message that reached the inbox late (moved out of Spam, say) is met.
+ */
+const OVERLAP_DAYS = 14
+
+const MessageIdSchema = z.string().regex(/^[0-9a-f]{1,32}$/)
+
+/**
+ * What a message came to:
+ * - `asks`: it asks something of me, and what it asks is kept;
+ * - `nothing-to-do`: about a job and asks nothing: a confirmation, a
+ *   rejection and a view are one class, never told apart (C1896);
+ * - `unrelated`: about no job of mine;
+ * - `unsure`: read, and left as it was, since what it is can't be told;
+ * - `failed`: it couldn't be read or kept, so the next check reads it again.
+ */
+const CLASSES = [
+  "asks",
+  "nothing-to-do",
+  "unrelated",
+  "unsure",
+  "failed",
+] as const
+
+const SeenSchema = z.strictObject({
+  schema: z.literal("some-ui.routine-run/1"),
+  routine: z.literal(LIST_ROUTINE),
+  /** When the check started. */
+  startedAt: RunInstantSchema,
+  /** When this list was written. */
+  at: RunInstantSchema,
+  entries: z
+    .array(
+      z.strictObject({
+        id: MessageIdSchema,
+        is: z.enum(CLASSES),
+        /** What settled it: its sender and subject alone, or its text. */
+        by: z.enum(["listing", "opened"]),
+      })
+    )
+    .min(1)
+    .max(MAX_ENTRIES),
+})
+
+export type Seen = z.infer<typeof SeenSchema>
+
+export function parseSeen(raw: string): Parsed<Seen> {
+  return parseWith(SeenSchema, "a list of settled messages", raw)
+}
+
+/** `run-mailseen-<stamp>.json`, the stamp being when it was written, in UTC to the second. */
+export const seenFileName = (at: string): string => runName(LIST_ROUTINE, at)
+
+/** What is wrong with a list about to be put as `name`, beyond its schema. */
+export function seenFindings(list: Seen, name: string): ReadonlyArray<string> {
+  const findings: Array<string> = []
+  if (name !== seenFileName(list.at)) {
+    findings.push(`The file must be named ${seenFileName(list.at)}.`)
+  }
+  if (Date.parse(list.at) < Date.parse(list.startedAt)) {
+    findings.push("A list is written after its check started.")
+  }
+  if (new Set(list.entries.map((e) => e.id)).size !== list.entries.length) {
+    findings.push("Each message is in a list once.")
+  }
+  // Its sender and subject never tell that a message asks something, and one
+  // that failed was not settled by them either.
+  if (
+    list.entries.some(
+      (e) =>
+        e.by === "listing" && e.is !== "unrelated" && e.is !== "nothing-to-do"
+    )
+  ) {
+    findings.push(
+      "A message its sender and subject settled is unrelated or nothing-to-do: open any other."
+    )
+  }
+  return findings
+}
+
+/**
+ * The inbox as the connector listed it, one page after another: threads, each
+ * with how many messages it says it has and those that were seen.
+ */
+const ListingSchema = z.strictObject({
+  /** The day the search asked from (`after:`). */
+  from: z.iso.date(),
+  pages: z.array(
+    z.strictObject({
+      /** The token the page was asked with; null for the first. */
+      asked: z.string().min(1).nullable(),
+      /** The token of the page after it; null for the last. */
+      next: z.string().min(1).nullable(),
+      threads: z.array(
+        z.strictObject({
+          id: z.string().min(1),
+          count: z.int().min(1),
+          messages: z.array(
+            z.strictObject({
+              id: MessageIdSchema,
+              /** The day it came, in America/Los_Angeles. */
+              on: z.iso.date(),
+              /** Whether it is in the inbox: a thread also holds my own. */
+              inbox: z.boolean(),
+            })
+          ),
+        })
+      ),
+    })
+  ),
+})
+
+export type Listing = z.infer<typeof ListingSchema>
+
+export function parseListing(raw: string): Parsed<Listing> {
+  return parseWith(ListingSchema, "a listing of the inbox", raw)
+}
+
+/**
+ * The day a check lists the inbox from: since something was still unread
+ * after the last that listed it, else since that one began, and never less
+ * than `OVERLAP_DAYS` back; never before `start`, the day the coverage began.
+ * With none yet, `start`.
+ */
+export function listFrom(
+  start: string,
+  today: string,
+  runs: ReadonlyArray<MailRun>
+): string {
+  // One that never listed the inbox says nothing of what is unread.
+  const last = runs
+    .filter((r) => r.found !== null)
+    .reduce<MailRun | null>(
+      (held, r) =>
+        held === null || Date.parse(r.startedAt) > Date.parse(held.startedAt)
+          ? r
+          : held,
+      null
+    )
+  if (last === null) return start
+  const [from] = [
+    last.unreadSince ?? pacificDay(new Date(last.startedAt)),
+    addDays(today, -OVERLAP_DAYS),
+  ].sort()
+  return from === undefined || from < start ? start : from
+}
+
+export type Coverage = {
+  /** What keeps the listing from being whole, to fix before anything is read. */
+  readonly problems: ReadonlyArray<string>
+  /** The messages to read now, oldest first, at most `MAX_UNREAD_PER_RUN`. */
+  readonly unread: ReadonlyArray<string>
+  /** How many more wait for a later check. */
+  readonly later: number
+  /**
+   * The day of the oldest message still unread, null with none; `from` while
+   * the listing isn't whole, since what it missed can be of any day.
+   */
+  readonly unreadSince: string | null
+}
+
+type Class = (typeof CLASSES)[number]
+
+/** What stands of each message in `lists`: its newest entry; of two in one second, a settled one. */
+function verdictsOf(lists: ReadonlyArray<Seen>): ReadonlyMap<string, Class> {
+  const newest = new Map<string, { at: number; is: Class }>()
+  for (const { at, entries } of lists) {
+    for (const { id, is } of entries) {
+      const held = newest.get(id)
+      if (
+        held === undefined ||
+        Date.parse(at) > held.at ||
+        (Date.parse(at) === held.at && held.is === "failed")
+      )
+        newest.set(id, { at: Date.parse(at), is })
+    }
+  }
+  return new Map([...newest].map(([id, { is }]) => [id, is]))
+}
+
+/**
+ * What the check that began at `startedAt` reached, for its run record
+ * (`./mail-run`): how many ask something, how many need nothing of me, job
+ * or not, and how many are still not settled.
+ */
+export function reachedBy(
+  lists: ReadonlyArray<Seen>,
+  startedAt: string
+): Pick<MailRun, "reached" | "classes" | "unsettled"> {
+  const own = [
+    ...verdictsOf(lists.filter((l) => l.startedAt === startedAt)).values(),
+  ]
+  const count = (...of: ReadonlyArray<Class>): number =>
+    own.filter((is) => of.includes(is)).length
+  return {
+    reached: own.length,
+    classes: {
+      waits: count("asks"),
+      "nothing-to-do": count("nothing-to-do", "unrelated"),
+    },
+    unsettled: count("unsure", "failed"),
+  }
+}
+
+/**
+ * What is still unread, of the inbox as listed and the lists kept. A message
+ * whose newest entry says `failed` is unread again; a page or a message that
+ * came twice counts once. Read again at the end of a check, with its own
+ * lists, it says what the check left.
+ */
+export function coverage(
+  listing: Listing,
+  from: string,
+  lists: ReadonlyArray<Seen>
+): Coverage {
+  const { pages } = listing
+  const problems = [
+    ...(listing.from === from
+      ? []
+      : [`List from ${from}, not ${listing.from}.`]),
+    ...(pages.length === 0 ? ["No page was listed."] : []),
+    ...pages.flatMap((page, i) =>
+      page.asked === (i === 0 ? null : pages[i - 1]?.next)
+        ? []
+        : [`Page ${String(i + 1)} doesn't follow the one before it.`]
+    ),
+    ...(pages.at(-1)?.next == null ? [] : ["There is a page after the last."]),
+    ...pages.flatMap((page) =>
+      page.threads.flatMap((t) =>
+        new Set(t.messages.map((m) => m.id)).size < t.count
+          ? [`Thread ${t.id} has more messages: open it for the rest.`]
+          : []
+      )
+    ),
+  ]
+  const verdicts = verdictsOf(lists)
+  const days = new Map<string, string>()
+  for (const { id, on, inbox } of pages.flatMap((p) =>
+    p.threads.flatMap((t) => t.messages)
+  )) {
+    const is = verdicts.get(id)
+    // An older message of a thread that got a new one was settled, or came
+    // before this began.
+    if (inbox && on >= from && (is === undefined || is === "failed"))
+      days.set(id, on)
+  }
+  const unread = [...days].sort(
+    ([a, x], [b, y]) => x.localeCompare(y) || a.localeCompare(b)
+  )
+  return {
+    problems,
+    unread: unread.slice(0, MAX_UNREAD_PER_RUN).map(([id]) => id),
+    later: Math.max(0, unread.length - MAX_UNREAD_PER_RUN),
+    unreadSince: problems.length > 0 ? from : (unread[0]?.[1] ?? null),
+  }
+}
