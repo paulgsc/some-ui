@@ -68,6 +68,7 @@ describe("the site launcher", () => {
       "/home-switches",
       "/asks",
       "/cooking",
+      "/dashboards",
       "/extensions",
       "/mission",
     ])
@@ -75,11 +76,11 @@ describe("the site launcher", () => {
   })
 
   it("marks a LAN tool as needing a passkey until the account is the authority", async () => {
-    // Home's switches, Asks and Cooking, the LAN pages the home network offers.
+    // Home's switches, Asks, Cooking and Dashboards, the LAN pages the home network offers.
     const signedOut = await load({ audiences: ["public", "lan", "web"] })
     render(<signedOut.SiteLauncher />)
     openTiles()
-    expect(screen.getAllByText("Passkey")).toHaveLength(3)
+    expect(screen.getAllByText("Passkey")).toHaveLength(4)
     cleanup()
 
     const signedIn = await load({
