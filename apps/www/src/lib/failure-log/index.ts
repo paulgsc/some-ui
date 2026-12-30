@@ -26,7 +26,7 @@ import { addFailureSink } from "@some-ui/intent-kit"
 import { boundedList } from "@/lib/bounded-list"
 import { failureLine } from "@/lib/native-log"
 
-export const FAILURE_LOG_KEY = "some-ui.failure-log.v1"
+const FAILURE_LOG_KEY = "some-ui.failure-log.v1"
 
 /** How many it keeps; the oldest goes when one more comes. */
 export const FAILURE_LOG_CAP = 200
