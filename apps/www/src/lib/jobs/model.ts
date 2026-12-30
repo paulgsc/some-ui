@@ -28,6 +28,7 @@ import type {
   FRICTION,
   JobBrief,
   JobsRun,
+  JobBooking,
   JobStep,
   NextStepReason,
   OUTCOMES,
@@ -241,6 +242,12 @@ export type JobEvent = { id: string; at: string } & (
    * it (`stepState`). Only home records it.
    */
   | ({ type: "step-settled"; source: "mail" } & SettledFields)
+  /**
+   * What a message says of an appointment an ask led to
+   * (`some-ui.job-booking/1`, #4550), `at` when it was sent. Only home
+   * records it.
+   */
+  | ({ type: "step-booking"; source: "mail" } & BookingFields)
   /** An outcome taken back, by its event's id; it stays in the log. */
   | { type: "outcome-withdrawn"; outcomeId: string }
   /**
@@ -438,6 +445,13 @@ type SettledFields = JobStep extends infer S
     : never
   : never
 
+/** A `some-ui.job-booking/1`'s fields as home records them, its `sent` the event's `at`. */
+type BookingFields = JobBooking extends infer B
+  ? B extends JobBooking
+    ? Omit<B, "schema" | "id" | "sent">
+    : never
+  : never
+
 export type Draft<T = JobEvent> = T extends unknown
   ? Omit<T, "id" | "at">
   : never
@@ -598,6 +612,7 @@ function formOf(event: JobEvent): { owner: string; ref: string } | null {
     case "applied":
     case "mail-waiting":
     case "step-settled":
+    case "step-booking":
     case "outcome-withdrawn":
     case "answered":
     case "disagree":
@@ -698,7 +713,8 @@ function withinLimits(event: Draft): boolean {
     // Only home records these, from mail: the phone never drafts one.
     case "applied":
     case "mail-waiting":
-    case "step-settled": {
+    case "step-settled":
+    case "step-booking": {
       return false
     }
     default: {
