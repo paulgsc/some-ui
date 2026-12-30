@@ -1,0 +1,299 @@
+# The mail check, every message
+
+What the mail pass (`MAIL.md`) does instead once its **Every message** switch
+reads `on`: every message that reaches my inbox from the start day on is
+accounted for, and each thing one asks of me is kept on its own (#4548). Until
+then nothing here is followed.
+
+`MAIL.md` still holds what this file doesn't change: its switches and their
+stops, what the pass may do, what may leave the mail, steps 1 and 2, how a
+file is written, checked and put (step 6), how the deck's research is done
+(step 8), and its promises. This file replaces steps 3 to 7 and 9, and the
+summary. Where the two differ, this one stands.
+
+**Start day: none.**
+
+The PR that turns the switch on writes the day here, as `YYYY-MM-DD`: that
+day's. Mail from before it is seen before we started and not reviewed again:
+the checks until then read the job mail in it. Unless the line holds a day,
+the switch counts as off.
+
+**What it can't see.** The Gmail connector never returns Spam, and may hold
+back mail it finds suspicious without saying so. So this covers the inbox as
+the connector lists it. Never say more than that anywhere.
+
+## 1. Say the run began
+
+Note the time as `<started>`, in UTC to the second (`2027-01-20T15:00:00Z`).
+Write, check and put `run-mailstart-<stamp>.json` in the mailbox's `run`
+folder (`src/mail-run.ts`; `<stamp>` is that time without `-` and `:`):
+
+```text
+{"schema":"some-ui.routine-run/1","routine":"mailstart","startedAt":"<started>"}
+```
+
+A run always ends with step 9's record, however it ends: with the mail pass
+off (`off`), no connector (`no-mail`), no index or one that can't say what I
+applied to (`no-index`), or a file on its way back (`waiting-files`). A
+mailbox that isn't usable is the one stop that leaves neither.
+
+## 2. What is unread
+
+1. Do `MAIL.md`'s step 2: what I applied to, and the `outcome` folder. Fetch
+   its items into `<scratch>/outcome/`, and set up the live decks and `steps`
+   as `MAIL.md`'s step 4 does for confirmations of my steps.
+2. List the mailbox's `run` folder, live. Fetch into `<scratch>/run/`, each
+   under its own name, every `run-mail-…` item of the last 30 days, and every
+   `run-mailseen-…` one. Then run this, `<start>` being the start day:
+
+   ```sh
+   pnpm --filter @some-ui/job-desk unread <scratch> <start>
+   ```
+
+   It prints `from`, the day to list from.
+
+3. Search `in:inbox after:<the day before from, as YYYY/MM/DD>` (Gmail's own
+   midnight may not be mine), 50 threads a page, and follow
+   every `nextPageToken` to the last page. The preview shows at most 5
+   messages of a thread: for one whose `messageCount` is more than it shows,
+   open the thread without its text (`MINIMAL`) and take them all.
+4. Write `<scratch>/listing.json` as they came (`Listing`, `src/seen.ts`): the
+   token each page was asked with and the one it gave, and of each thread its
+   id, its count and each message's id, its day in America/Los_Angeles and
+   whether it carries the `INBOX` label. Copy the ids, never retype one.
+5. Run the same command again. It prints `problems`, `unread` (the messages to
+   read now, oldest first), `later` and `unreadSince`. Fix every problem and
+   run it again. One that can't be fixed is left: go on with `unread`, and the
+   end record says the run did part of its work. `found` for that record is
+   the number in `unread` plus `later`, now; `null` when nothing could be
+   listed.
+
+## 3. Read each one
+
+Take the messages in `unread` in the order given. Never add one or skip one.
+
+**By its sender and subject alone** a message may be settled as `unrelated`
+only when they plainly say it is about no job: a shop, a bill, a newsletter,
+a friend. Never when either names a company I applied to (as step 1 of
+`MAIL.md` matches one), a job board or a hiring system, or speaks of a job,
+an application, an interview, a test, a form or an offer; and never on a
+doubt. Its entry says `"by":"listing"`.
+
+**Open every other one** and read it whole, that message and never its
+thread's others. One with Gmail's `CATEGORY_PROMOTIONS` label is always
+opened, since step 8 may trash it. Its own words count; an earlier message quoted below, a
+signature and a footer don't, unless its own words point me to them. Write
+down for yourself each separate thing it says:
+
+- **a request:** something it asks of me (a time to choose or confirm, a test
+  to take, documents or answers to send, an offer to answer). Two steps are
+  two requests, and so are steps for two jobs. Several times or ways to do
+  one thing are one request, and so are the details of how to do it;
+- **an appointment:** a step of mine is booked, moved or called off. A
+  message that calls one off and asks me to choose a new time is a request
+  that replaces the first, not an appointment;
+- **something done:** a step of mine was done (thanks for completing the
+  test);
+- **news:** an application was received, viewed or turned down, or goes on
+  with nothing asked of me yet.
+
+**One that can't be opened** is tried once more, then it is `failed`, and the
+next check tries again. When an earlier run's list has it `failed` already,
+and its sender and subject speak of hiring and name a company, don't leave it
+there: keep it as a request that waits (`waiting`, its outcome `reply`), settled
+as `asks`, so the phone sends me to read it in my inbox myself. It gets no
+deck while it can't be read.
+
+One that says none of these about a job of mine is `unrelated`, and so is a
+recruiter's first approach about a job I never applied to. A day with no year
+is the one nearest the day the message was sent. An email I am
+sure is about a job of mine, but not what it says, is `unsure`: it is left as
+it is.
+
+## 4. Which job
+
+`MAIL.md`'s step 4 decides which application a message is about, by the
+company, the title and the place it names, and its day. A name alone never
+decides: with two applications it could be about, or a company known by
+another name, look for what else the message gives (a requisition number, the
+posting's link, the day I applied). If that still leaves two, or none, it
+matched no application.
+
+- A request that matched none is kept as one that waits (`waiting`), so the
+  phone asks me which job it is.
+- News that matched none is `unsure`. It is never put before me, nor counted
+  apart (C1896), and its message is left.
+- News of an application received that matched none is a new application, as
+  `MAIL.md`'s step 3 says of a confirmation.
+
+## 5. Keep what it says
+
+One message may give several files. Put them in this order, each written,
+checked and put as `MAIL.md`'s step 6 says, and go on to the next only once
+the one before was kept (`201` or `200`):
+
+1. **Each request:** `some-ui.job-outcome/1` with its application, or
+   `some-ui.job-waiting/1` with none, its outcome what it asks (`screen`,
+   `interview`, `reply` or `offer`, as `MAIL.md`'s step 5 tells them). The
+   first is `mail-<message id>`, the next `mail-<message id>-a2`, then `-a3`,
+   to `-a9` (C3084), in the order the message asks them.
+2. **Each appointment:** `some-ui.job-booking/1`, `booking-<outcomeId>-<message
+   id>` (`src/sample.bookings.json`; C3086), for the step in `steps`'
+   `appointments`, or the request kept earlier in this run, that it is about,
+   told as `MAIL.md`'s step 4 tells a booked step's. When I have an
+   appointment and no request of it was kept (they booked it themselves, say),
+   keep the step first, as a request of this message (`screen` or
+   `interview`), then its booking for that id: a call I have is never left out
+   for want of a request. Every message that says
+   something of one gives its own, however many came before. `at` is the time
+   and zone as the message gives them, and a part it doesn't give is `null`.
+3. **Something done:** `some-ui.job-step/1`, `settled` `done`, `evidence`
+   `completed`, `due` as `appointments` gives it, only when that entry's
+   `done` is `true`; for a request kept earlier in this run, `due` is today.
+   When it is `false`, its day hasn't come or it is settled already: put
+   nothing.
+4. **News,** only when the message's every other file was kept: a rejection
+   or a view as `some-ui.job-outcome/1`, a confirmation of an application the
+   record lacks as `some-ui.job-application/1`. Its id is the next one free.
+   One of an application the record holds, or that it goes on with nothing
+   asked, needs no file.
+
+`409` means an earlier check kept that id with other words: the first stands,
+and counts as kept. More than nine requests, an appointment that could be for
+two steps, or a file that can't be made to pass: keep what can be kept, put no
+news, and settle the message as `unsure`. A put that fails is `failed`: go on
+to the next message, and the next check reads this one again.
+
+## 6. Say it is settled
+
+Only after a message's files are kept is it settled. At least every 25
+messages, and after the last, write a list of them as
+`run-mailseen-<stamp>.json` in the `run` folder (`src/seen.ts`; C3093),
+`<stamp>` being the time you write it, a different second for each list:
+
+```text
+{"schema":"some-ui.routine-run/1","routine":"mailseen","startedAt":"<started>","at":"<now>","entries":[{"id":"<message id>","is":"asks","by":"opened"}]}
+```
+
+`is` is `asks` when it asks something of me or tells of an appointment;
+`nothing-to-do` when all it holds is news, or something done; `unrelated`,
+`unsure` or `failed` as above. Never a word of the message, and never which
+news it was. Check it, put it, and copy it into `<scratch>/run/`.
+
+With no time left to finish (`out-of-time`), stop reading, put the list of
+what is settled, and go on to step 8.
+
+## 7. The exact request
+
+Set `<scratch>` up as `MAIL.md`'s step 8 says, today's files with it, and run
+`owed`. For each entry in `now`, write its deck as that step says, but as
+`some-ui.job-brief/4` (`src/request.ts`, with `src/sample.requests.json`): nine
+cards, the first two in place of `/3`'s first.
+
+**`step`, what the email asks,** as it says it. A fact it doesn't give is
+`null`: never a guess, and never what another request says.
+
+- `kind`: one of `NEXT_STEP_KINDS`, as `MAIL.md`'s step 8 tells them.
+- `excerpt`: the email's own words that ask this request, at most 300
+  characters, whole words, unchanged but for its line breaks. Take the
+  sentence that asks and the one that gives the day; never cut one so it says
+  something else (a "not", an "unless"). `null` for a board's notice, whose
+  other facts are then `null` too.
+- `replyBy`: the last day, and time, to answer or hand in. `happens`: when
+  what they ask for happens, `set` for one time or `offered` for times to
+  choose from; `null` when they leave the times to me. They are two facts: never
+  one for the other. A time has its
+  zone as an IANA name only when the email gives one (`Pacific` is
+  `America/Los_Angeles`), and `until` for the end of a window. "Within five
+  days" counts from the day it was sent.
+- `minutes`, `mode`, `place`, `attempts`, `ai`: only as it says them.
+- `attachments`: their names. The files stay in Gmail.
+- `page`: the employer's page for this request, as `MAIL.md`'s step 8 says of
+  a link; a board's own messages page for its notice.
+- `reply`: who an answer goes to, taken from the opened message and never
+  from a search preview; `ready` as `MAIL.md`'s step 8 says of a reply's
+  subject and body, or `null` where a page is how it is done.
+- `message`: `https://mail.google.com/mail/#all/<message id>`; `null` for a
+  board's notice, whose email is trashed, and when the
+  same email turns me down for another job and `page` or `reply` is there to
+  answer by, so the way to one never leads to the other (C1896).
+- `replaces`: the id of the earlier request this one takes the place of,
+  because the email says so (an interview moved, a new time to choose); else
+  `null`. A second round is not one.
+
+**`applied`, what was saved when I applied:** from the pick or the
+confirmation in the record, and `null` for what it doesn't hold. Nothing
+looked up today belongs here.
+
+Before checking it, write the email's text as the connector gave it to
+`<scratch>/text/<message id>.txt`, with the file-writing tool, and check the
+deck against it:
+
+```sh
+pnpm --filter @some-ui/job-desk check <scratch>/job-brief-<outcomeId>.json <scratch>/text/<message id>.txt
+```
+
+Never write the line of `MAIL.md`'s step 8 that an email asks for something
+else (JM2): each request has its own deck here.
+
+The excerpt is the one line of an email that may leave it, and only in this
+card. A deck with none (a board's notice) is checked without the text.
+
+An excerpt it can't find is copied again from the email, never argued with.
+Delete `<scratch>/text/` when the last deck is put.
+
+## 8. Trash, and the steps left past their day
+
+**Trash** goes by the message, and by code. Copy today's kept files into
+`<scratch>/outcome/` and into `<scratch>/finish/outcome/`, beside what
+`MAIL.md`'s steps 7 and 9 set up there, and run both `finish` and `steps`.
+What may be trashed is what they print (`finish`'s ids and `steps`' `trash`),
+and step 1's promotions, chosen as `MAIL.md`'s step 1 says. One it spares was
+never to be trashed, and counts nowhere. Never add one.
+Nothing is trashed for a message settled today as `unsure` or `failed`.
+
+An id in `steps`' `trash` whose message is in no `run-mailseen-` list was read
+before each request was kept on its own: treat it as `MAIL.md`'s step 9 does
+(JM2). One that is in a list goes by its labels.
+
+For each, ask for that one message's labels:
+
+- not there, in Trash, or out of the inbox: it is dealt with. Leave it, and
+  count it nowhere.
+- starred: it is **held**. Leave it.
+- else trash that one message, never its thread, and ask for its labels again.
+  With `TRASH` among them it is **seen**. When the trash was refused, or it is
+  still in the inbox, it is **refused**. When its labels can't be read, it is
+  **unknown**. An answer without an error is no proof. None is tried twice in
+  one run.
+
+Mail of a request that lapsed without my answer stays in the inbox.
+
+**The steps in `due`** are settled as `MAIL.md`'s step 9 says under
+"Deadlines", except that a booking found there is written as step 5's
+appointment.
+
+## 9. Say what the run did
+
+Run `unread` once more, with `<started>` as its last argument. It prints
+`unreadSince`, and what this run reached. Write, check and put
+`run-mail-<stamp>.json`, named for `<started>`:
+
+```text
+{"schema":"some-ui.routine-run/1","routine":"mail","startedAt":"<started>","finishedAt":"<now>","outcome":"done","why":null,"found":12,"reached":12,"classes":{"waits":2,"nothing-to-do":9},"unsettled":1,"unreadSince":null,"trash":{"planned":5,"held":1,"tried":4,"seen":4,"refused":0,"unknown":0}}
+```
+
+`done` only when nothing is left unread, with `why` `null`. `partly` when
+something is: `why` is `out-of-time`, or `null` when messages failed or the
+listing wasn't whole. `stopped` when it never listed the inbox, with why,
+`found` and `unreadSince` `null` and every number 0. `planned` counts every
+message of step 8 still in the inbox, promotions among them. When `check` says the numbers don't add up,
+count again: never change one to make it pass.
+
+**The summary** says only: that the pass ran whole, in part, or stopped, and
+why; how many requests it kept, by what they ask; how many decks it wrote and
+how many wait; how many appointments and steps it wrote down, by how; and whether a
+message or a file failed. Never how many messages it trashed, found, or read, how many
+promotions there were, or anything of news: beside the rest, each could tell
+how many were rejections (C1896). Those numbers are in the record alone, with
+news and unrelated mail as one.

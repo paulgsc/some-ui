@@ -38,6 +38,11 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   but answers no application it can name (`src/waiting.ts`), each one file per
   message, with a sample beside the code (`src/sample.*.json`). Its `**Mail pass: …**` line is the
   switch: it runs only while that reads `on` (#3789).
+- `MAIL-EVERY.md` is what the mail pass follows instead of most of `MAIL.md`
+  once its `**Every message: …**` line reads `on`: every message in the inbox
+  from a start day on is accounted for, and each request in one is kept on its
+  own, with the email's own words. The examples in it are checked against the
+  schemas (`src/__tests__/mail-every.test.ts`).
 - When a reply asks me for a next step, the mail pass also writes its deck
   (`MAIL.md` step 8, JOBMAIL-STEP): the step itself, from a closed list of
   kinds the phone has a template for and how "Do it" does it (their page, or
