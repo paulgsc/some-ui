@@ -99,7 +99,7 @@ export const ACCOUNT_ERASES = {
     },
     {
       label: "Which readings you've read",
-      text: "Each time you marked one of the readings as read, or as unread again: its name, and when.",
+      text: "Each time you marked one of the readings as read, or said its page is saved on your computer, or took either back: its name, and when.",
     },
     {
       label: "Cards essays withdrawn for your takes",

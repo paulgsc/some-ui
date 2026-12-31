@@ -782,7 +782,7 @@ export const NOT_KINDS: Readonly<Partial<Record<HomeRoute, string>>> = {
   "POST /rust-desk/stretches":
     "The work the owner's desk measured (#4660): the desk sends it, never a phone, which reads it beside the work spans.",
   "PUT /readings/:name":
-    "Which readings the owner has read (#4684): marked on home's web app, never on a phone, which shows none of them.",
+    "Which readings the owner has read, and whose page they saved (#4684, #4692): marked on home's web app, never on a phone, which shows none of them.",
   "POST /push/subscriptions": NUDGE,
   "DELETE /push/subscriptions": NUDGE,
   "POST /push/test": NUDGE,

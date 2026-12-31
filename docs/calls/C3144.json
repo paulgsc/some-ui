@@ -1,0 +1,20 @@
+{
+  "id": "C3144",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/readings",
+    "apps/www/src/components/readings.tsx",
+    "packages/assurance/src/ledger.json"
+  ],
+  "chose": "A reading's commands are steps, each one plain command, shown one at a time: save the page, then open it. The owner says when it is saved, home keeps that as a second kind of mark, and from then only the command that opens it is shown, on every device, with a way back. Copying a command never counts as having run it, and a page marked read counts as saved.",
+  "options": [
+    "the owner says it is saved, and home keeps it (this)",
+    "taking a copied command as done",
+    "both steps always shown",
+    "the owner's paired desk telling home which pages it has"
+  ],
+  "gray": "The owner asked for one command at a time instead of several joined in a line, and for the page to show only the command that opens a reading once it is made. The page can't see their computer, so something has to tell it. A desk that is paired and running could write the same mark one day; that isn't built.",
+  "undo": "Give `openingOf` in `apps/www/src/lib/readings` one step again. Home keeps the marks it has.",
+  "refs": ["#4692", "#4684"]
+}

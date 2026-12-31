@@ -26,10 +26,12 @@ const home = vi.hoisted(
   (): {
     desk: Array<unknown>
     read: Array<string>
+    /** Null on a home from before it kept which pages are saved. */
+    saved: Array<string> | null
     /** How it answers a read, then a mark; `lost` keeps the mark unsaid. */
     reads: "ok" | "none-here" | "fails"
     marks: "ok" | "lost" | "fails"
-  } => ({ desk: [], read: [], reads: "ok", marks: "ok" })
+  } => ({ desk: [], read: [], saved: [], reads: "ok", marks: "ok" })
 )
 
 vi.mock("@/lib/file-host-config/client", async (original) => ({
@@ -42,18 +44,22 @@ vi.mock("@/lib/file-host-config/client", async (original) => ({
           return Promise.resolve(Response.json({}, { status: 404 }))
         return home.reads === "ok"
           ? Promise.resolve(
-              Response.json({ read: home.read.map((name) => ({ name })) })
+              Response.json({
+                read: home.read.map((name) => ({ name })),
+                saved: home.saved?.map((name) => ({ name })),
+              })
             )
           : Promise.reject(new Error("offline"))
       }
       if (home.marks === "fails") return Promise.reject(new Error("offline"))
       const name = route.replace("/readings/", "")
-      const read = init.body === JSON.stringify({ read: true })
-      home.read = home.read.filter((other) => other !== name)
-      if (read) home.read.push(name)
+      const kind = init.body?.toString().includes("saved") ? "saved" : "read"
+      const isOn = init.body === JSON.stringify({ [kind]: true })
+      const others = (home[kind] ?? []).filter((other) => other !== name)
+      home[kind] = isOn ? [...others, name] : others
       return home.marks === "lost"
         ? Promise.reject(new Error("offline"))
-        : Promise.resolve(Response.json({ change: "added", read }))
+        : Promise.resolve(Response.json({ change: "added", [kind]: isOn }))
     },
 }))
 
@@ -74,6 +80,7 @@ async function open(...desk: ReadonlyArray<DeskSeen>): Promise<void> {
   await screen.findAllByRole("listitem")
 }
 
+/** A reading's card: the list's own items, not a step's. */
 const card = (at: number): HTMLElement => {
   const found = screen.getAllByRole("listitem").at(at)
   if (!found) throw new Error("no such card")
@@ -87,7 +94,7 @@ const clipboard = (writeText: (text: string) => Promise<void>): void => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
-  Object.assign(home, { read: [], reads: "ok", marks: "ok" })
+  Object.assign(home, { read: [], saved: [], reads: "ok", marks: "ok" })
 })
 
 it("copies each command exactly as it is shown, and says so", async () => {
@@ -102,7 +109,7 @@ it("copies each command exactly as it is shown, and says so", async () => {
     fireEvent.click(within(card(at)).getByRole("button", { name: "Copy" }))
     await waitFor(() => expect(copied).toHaveLength(at + 1))
     expect(copied.at(at)).toBe(shown)
-    expect(shown).toMatch(/\breading (quickfire|desk|week)\b/)
+    expect(shown).toMatch(/^reading /)
   }
   expect((await screen.findAllByText(READINGS_WORDS.copied)).length).toBe(
     READINGS.length
@@ -197,6 +204,59 @@ it("offers no mark on a home from before them, or on the week", async () => {
   home.reads = "ok"
   await open({ kind: "unpaired" })
   expect(screen.getAllByRole("button", { name: /Mark as/ })).toHaveLength(
+    READINGS.length - 1
+  )
+})
+
+const DESK_PAGE = "Your desk and home: what would run"
+const SAVES = /^reading get desk /
+const pressDesk = (label: string): void => {
+  fireEvent.click(
+    screen.getByRole("button", { name: `${label}: ${DESK_PAGE}` })
+  )
+}
+
+it("shows a page's commands one step at a time, and only the open one once it is saved", async () => {
+  clipboard(() => Promise.resolve())
+  await open({ kind: "unpaired" })
+  const within1 = within(card(1))
+  expect(within1.getByText("Step 1 of 2")).toBeTruthy()
+  expect(within1.getByText(SAVES)).toBeTruthy()
+  // The second is named, and folded until it is asked for.
+  expect(within1.queryByText("reading desk")).toBeNull()
+  // Copying a command says nothing of what was done with it.
+  fireEvent.click(within1.getByRole("button", { name: "Copy" }))
+  await screen.findByText(READINGS_WORDS.copied)
+  expect(home.saved).toEqual([])
+  expect(within1.getByText(SAVES)).toBeTruthy()
+
+  pressDesk(READINGS_WORDS.isSaved)
+  expect(await screen.findByText(READINGS_WORDS.said.saved)).toBeTruthy()
+  expect(home.saved).toEqual(["desk"])
+  expect(screen.queryByText(/^Step/)).toBeNull()
+  expect(screen.queryByText(SAVES)).toBeNull()
+  expect(screen.getByText("reading desk")).toBeTruthy()
+
+  pressDesk(READINGS_WORDS.notSaved)
+  expect(await screen.findByText(READINGS_WORDS.said.unsaved)).toBeTruthy()
+  expect(home.saved).toEqual([])
+  expect(screen.getByText(SAVES)).toBeTruthy()
+})
+
+it("opens the second step when it is asked for", async () => {
+  await open({ kind: "unpaired" })
+  fireEvent.click(screen.getByRole("button", { name: /Step 2 of 2/ }))
+  expect(await screen.findByText("reading desk")).toBeTruthy()
+})
+
+it("offers no \u201cIt's saved\u201d on a home that can't keep it", async () => {
+  home.saved = null
+  await open({ kind: "unpaired" })
+  expect(screen.getByText(SAVES)).toBeTruthy()
+  expect(
+    screen.queryByRole("button", { name: new RegExp(READINGS_WORDS.isSaved) })
+  ).toBeNull()
+  expect(screen.getAllByRole("button", { name: /Mark as read/ })).toHaveLength(
     READINGS.length - 1
   )
 })

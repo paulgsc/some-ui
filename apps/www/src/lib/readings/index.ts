@@ -4,7 +4,8 @@
  * shows the command and never the reading (`components/readings`).
  *
  * A kind holds how its command is made, so a new kind doesn't compile until it
- * says one, or what it waits for (`openingOf`).
+ * says one, or what it waits for (`openingOf`). Each command does one thing: the
+ * page can't see the owner's computer, so a step is done when they say it is.
  */
 import { assertNever } from "@some-ui/core-utils"
 
@@ -75,14 +76,18 @@ export const READINGS_WORDS = {
   title: "Readings",
   intro:
     "What there is to read at your computer. Copy a line, and paste it in the shell there, inside tmux.",
-  copy: (title: string): string => `the command for “${title}”`,
+  copy: (label: string, title: string): string =>
+    `the command for “${title}”: ${label}`,
   copied: "Copied. Paste it in your shell.",
   asking: "Asking home whether your desk is paired.",
   unread:
     "Home didn't say whether your desk is paired, so this can't say how it opens.",
+  step: (at: number, of: number): string => `Step ${at} of ${of}`,
+  isSaved: "It's saved",
+  notSaved: "Show how to save it again",
   markRead: "Mark as read",
   markUnread: "Mark as unread",
-  /** Which of several "Mark as read" a screen reader is on. */
+  /** Which of several buttons of one name a screen reader is on. */
   marks: (label: string, title: string): string => `${label}: ${title}`,
   alreadyRead: "Already read",
   marking: "Telling home.",
@@ -91,25 +96,59 @@ export const READINGS_WORDS = {
   said: {
     read: "Marked as read. It's under Already read now.",
     unread: "Marked as unread. It's back in the list.",
+    saved: "Kept as saved. Only the command that opens it is left.",
+    unsaved: "The step that saves it is back.",
     notMarked: "Home didn't take that. Try again.",
     unsure: "Home didn't say whether it took that. Ask it again.",
   },
   noDesk: "This one waits until your desk is paired with home.",
 } as const
 
-/** What a card offers: a command to paste, or what it waits for. */
+/** What a step's command writes on the owner's computer. */
+type Writes = "page" | "nothing"
+
+/** What running it again does, by what it writes. */
+export const AGAIN: Readonly<Record<Writes, string>> = {
+  page: "Safe to run again: it never changes a page that's already there.",
+  nothing: "Safe to run again.",
+}
+
+/** One plain command, which joins no other (C3144). */
+export type Step = {
+  readonly label: string
+  /** One line: what it does. */
+  readonly does: string
+  readonly writes: Writes
+  readonly command: `reading ${string}`
+}
+
+/** What a card offers: the commands to paste, in order, or what it waits for. */
 export type Opening =
-  | { readonly kind: "command"; readonly command: string }
+  | {
+      readonly kind: "steps"
+      readonly steps: readonly [Step, ...ReadonlyArray<Step>]
+    }
   | { readonly kind: "waits"; readonly says: string }
 
-/** How `reading` opens now, by what home says of the owner's desk. */
-export function openingOf(reading: Reading, desk: DeskSeen): Opening {
+/**
+ * How `reading` opens now: by what home says of the owner's desk, and by
+ * whether the owner has said this page is saved on their computer.
+ */
+export function openingOf(
+  reading: Reading,
+  desk: DeskSeen,
+  marks: MarksSeen
+): Opening {
   switch (reading.kind) {
     case "page": {
       const { name, from } = reading
+      const opens = open(`reading ${name}`)
       return {
-        kind: "command",
-        command: from === null ? `reading ${name}` : broughtFirst(name, from),
+        kind: "steps",
+        steps:
+          from === null || isSaved(name, marks)
+            ? [opens]
+            : [save(name, from), opens],
       }
     }
     case "rust-week": {
@@ -121,30 +160,31 @@ export function openingOf(reading: Reading, desk: DeskSeen): Opening {
   }
 }
 
-/**
- * One line that brings a page where it isn't there yet, then opens it (its
- * shape is dotfiles' own, RR46). The commit is fetched by the repository's
- * public address into the server's checkout, one `reading` keeps, where a
- * page's links find the code they open: that moves no branch and changes no
- * file of it. A page that is there is never written over, and opens whether or
- * not the commit could be fetched.
- */
-function broughtFirst(name: string, { repo, commit, path }: Source): string {
-  return (
-    `(R=${commit}; S=~/dev/server; D=~/readings/${name}; ` +
-    `git -C $S cat-file -e $R 2>/dev/null || ` +
-    `git -C $S -c gc.auto=0 -c maintenance.auto=false fetch -q --no-tags --no-write-fetch-head https://github.com/paulgsc/${repo}.git $R; ` +
-    `if [ -e $D/reading.typ ] || { mkdir -p $D && ` +
-    `git -C $S show "$R":${path} >|$D/.new && mv $D/.new $D/reading.typ; }; ` +
-    `then reading ${name}; else echo "Nothing was opened: the page couldn't be brought here."; fi)`
-  )
-}
+/** One marked read was on the computer to be read. */
+const isSaved = (name: string, marks: MarksSeen): boolean =>
+  marks.kind === "known" &&
+  (marks.read.has(name) || marks.saved?.has(name) === true)
+
+/** `reading get`: it makes the page only where there is none, and says which. */
+const save = (name: string, { repo, commit, path }: Source): Step => ({
+  label: "Save the page on your computer",
+  does: `Puts the page in ~/readings/${name}, if none is there.`,
+  writes: "page",
+  command: `reading get ${name} ${repo}@${commit}:${path}`,
+})
+
+const open = (command: Step["command"]): Step => ({
+  label: "Open it",
+  does: "Starts the page and prints its address, to open in your browser.",
+  writes: "nothing",
+  command,
+})
 
 /** The machine brings a week from home, which only a paired desk can ask. */
 function weekOpening(desk: DeskSeen): Opening {
   switch (desk.kind) {
     case "paired": {
-      return { kind: "command", command: "reading week" }
+      return { kind: "steps", steps: [open("reading week")] }
     }
     case "unpaired":
     case "none-here": {

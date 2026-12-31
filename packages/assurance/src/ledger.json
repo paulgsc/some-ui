@@ -5837,7 +5837,7 @@
     },
     {
       "module": "readings",
-      "why": "Which of the readings home's web app lists the owner has read (RR46, some-ui#4684): each read answers with the names that stand as read, and each write with how the reading stands now, or why it was refused."
+      "why": "Which of the readings home's web app lists the owner has read, and whose page they saved (RR46, some-ui#4684; #4692): each read answers with the names each mark stands on, and each write with how that mark stands now, or why it was refused."
     },
     {
       "module": "rust_desk",
@@ -7025,7 +7025,7 @@
     {
       "store": "server:reading_mark",
       "class": "record",
-      "growth": "Per reading the owner marks read, or unread again, on home's web app (RR46, some-ui#4684): the reading's name (at most 64 letters, digits and dashes), which of the two, and when, about 80 B; marking one as it already stands writes nothing; a few a week, none marked read past 10,000 an account; append-only (triggers abort UPDATE, and DELETE while the account stands); leaves with the account.",
+      "growth": "Per reading the owner marks read, or as saved on their computer, or takes either back, on home's web app (RR46, some-ui#4684; RR47, #4692): the reading's name (at most 64 letters, digits and dashes), which mark, whether it stands, and when, about 90 B; marking one as it already stands writes nothing; a few a week, no new mark past 10,000 an account; append-only (triggers abort UPDATE, and DELETE while the account stands); leaves with the account.",
       "family": "what-is-kept"
     },
     {

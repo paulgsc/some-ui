@@ -1,7 +1,16 @@
 import type { JSX } from "react"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { briefWait } from "@some-ui/intent-kit"
-import { Button, Card, Notice, WaitingNotice } from "@some-ui/shared"
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+  Button,
+  Card,
+  Notice,
+  WaitingNotice,
+} from "@some-ui/shared"
 
 import { homeDesk } from "@/lib/auth/desk/home"
 import type { DeskSeen } from "@/lib/auth/desk/runtime"
@@ -9,9 +18,9 @@ import { createDesk } from "@/lib/auth/desk/runtime"
 import { DESK } from "@/lib/auth/desk/words"
 import type { FileHostTransport } from "@/lib/file-host-config/client"
 import { createFileHostTransport } from "@/lib/file-host-config/client"
-import type { Reading } from "@/lib/readings"
-import { byMark, openingOf, READINGS_WORDS } from "@/lib/readings"
-import type { MarksSeen } from "@/lib/readings/marks"
+import type { Reading, Step } from "@/lib/readings"
+import { AGAIN, byMark, openingOf, READINGS_WORDS } from "@/lib/readings"
+import type { Mark, MarksSeen } from "@/lib/readings/marks"
 import { createMarks, homeMarks } from "@/lib/readings/marks"
 import { CopyButton } from "@/components/copy-button"
 
@@ -50,7 +59,7 @@ export const Readings = (): JSX.Element => {
     marks.kind === "reading" ||
     doing.kind === "asking" ||
     doing.kind === "checking"
-  const isMarked = said === "read" || said === "unread"
+  const isMarked = said !== null && said !== "notMarked" && said !== "unsure"
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     // The button pressed goes with its row, so a keyboard keeps its place.
@@ -83,7 +92,7 @@ export const Readings = (): JSX.Element => {
               desk={desk}
               marks={marks}
               onAskDesk={runtimes.desk.check}
-              onRead={(name) => runtimes.marks.mark(name, true)}
+              onMark={runtimes.marks.mark}
             />
           </li>
         ))}
@@ -103,7 +112,9 @@ export const Readings = (): JSX.Element => {
                 <MarkButton
                   label={READINGS_WORDS.markUnread}
                   title={title}
-                  onPress={() => runtimes.marks.mark(name, false)}
+                  onPress={() =>
+                    runtimes.marks.mark({ name, kind: "read", isOn: false })
+                  }
                 />
               </li>
             ))}
@@ -131,48 +142,130 @@ const ReadingCard = ({
   desk,
   marks,
   onAskDesk,
-  onRead,
+  onMark,
 }: {
   reading: Reading
   desk: DeskSeen
   marks: MarksSeen
   onAskDesk: () => void
-  onRead: (name: string) => void
+  onMark: (mark: Mark) => void
 }): JSX.Element => {
   const { title, covers } = reading
-  const opening = openingOf(reading, desk)
+  const opening = openingOf(reading, desk, marks)
+  const name = reading.kind === "page" ? reading.name : null
+  const saved = marks.kind === "known" ? marks.saved : null
   return (
     <Card className="flex flex-col gap-3 p-4">
       <div className="space-y-1">
         <h2 className="font-medium">{title}</h2>
         <p className="text-muted-foreground text-sm">{covers}</p>
       </div>
-      {opening.kind === "command" ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <code className="bg-muted min-w-0 flex-1 overflow-x-auto rounded-md px-3 py-2 font-mono text-sm whitespace-pre select-all">
-            {opening.command}
-          </code>
-          <CopyButton
-            text={opening.command}
-            what={READINGS_WORDS.copy(title)}
-            said={READINGS_WORDS.copied}
-          />
-        </div>
+      {opening.kind === "steps" ? (
+        <Steps
+          steps={opening.steps}
+          title={title}
+          onSaved={
+            name === null || saved === null
+              ? null
+              : (): void => onMark({ name, kind: "saved", isOn: true })
+          }
+        />
       ) : desk.kind === "unread" ? (
         <Unanswered says={opening.says} onAgain={onAskDesk} />
       ) : (
         <p className="text-sm">{opening.says}</p>
       )}
-      {reading.kind === "page" && marks.kind === "known" && (
-        <MarkButton
-          label={READINGS_WORDS.markRead}
-          title={title}
-          onPress={() => onRead(reading.name)}
-        />
+      {name !== null && marks.kind === "known" && (
+        <div className="flex flex-wrap gap-2">
+          <MarkButton
+            label={READINGS_WORDS.markRead}
+            title={title}
+            onPress={() => onMark({ name, kind: "read", isOn: true })}
+          />
+          {saved?.has(name) === true && (
+            <MarkButton
+              label={READINGS_WORDS.notSaved}
+              title={title}
+              isQuiet
+              onPress={() => onMark({ name, kind: "saved", isOn: false })}
+            />
+          )}
+        </div>
       )}
     </Card>
   )
 }
+
+/**
+ * The commands, one at a time: the first open, and the ones after it folded
+ * under their names. A single one is shown as it is.
+ */
+const Steps = ({
+  steps,
+  title,
+  onSaved,
+}: {
+  steps: readonly [Step, ...ReadonlyArray<Step>]
+  title: string
+  /** Null while home can't keep that a page is saved. */
+  onSaved: (() => void) | null
+}): JSX.Element => {
+  const [first] = steps
+  if (steps.length === 1) return <Command step={first} title={title} />
+  return (
+    <Accordion
+      type="single"
+      collapsible
+      defaultValue={first.label}
+      className="border-t"
+    >
+      {steps.map((step, at) => (
+        <AccordionItem key={step.label} value={step.label}>
+          <AccordionTrigger className="gap-3 py-3">
+            <span className="flex flex-col">
+              <span className="text-muted-foreground text-xs font-normal">
+                {READINGS_WORDS.step(at + 1, steps.length)}
+              </span>
+              {step.label}
+            </span>
+          </AccordionTrigger>
+          <AccordionContent className="flex flex-col gap-3">
+            <p className="text-muted-foreground">
+              {step.does} {AGAIN[step.writes]}
+            </p>
+            <Command step={step} title={title} />
+            {step.writes === "page" && onSaved !== null && (
+              <MarkButton
+                label={READINGS_WORDS.isSaved}
+                title={title}
+                onPress={onSaved}
+              />
+            )}
+          </AccordionContent>
+        </AccordionItem>
+      ))}
+    </Accordion>
+  )
+}
+
+const Command = ({
+  step: { command, label },
+  title,
+}: {
+  step: Step
+  title: string
+}): JSX.Element => (
+  <div className="flex flex-wrap items-center gap-2">
+    <code className="bg-muted min-w-0 flex-1 overflow-x-auto rounded-md px-3 py-2 font-mono text-sm whitespace-pre select-all">
+      {command}
+    </code>
+    <CopyButton
+      text={command}
+      what={READINGS_WORDS.copy(label, title)}
+      said={READINGS_WORDS.copied}
+    />
+  </div>
+)
 
 /** Something home didn't say, and a press that asks again. */
 const Unanswered = ({
@@ -193,15 +286,17 @@ const Unanswered = ({
 const MarkButton = ({
   label,
   title,
+  isQuiet = false,
   onPress,
 }: {
   label: string
   title: string
+  isQuiet?: boolean
   onPress: () => void
 }): JSX.Element => (
   <Button
     type="button"
-    variant="outline"
+    variant={isQuiet ? "ghost" : "outline"}
     size="sm"
     className="self-start"
     aria-label={READINGS_WORDS.marks(label, title)}

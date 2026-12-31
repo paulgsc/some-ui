@@ -1,5 +1,6 @@
 /**
- * Which readings the owner has read (C3141, #4684): home keeps it
+ * Which readings the owner has read (C3141, #4684), and which pages they say
+ * are saved on their computer (C3144, #4692): home keeps both
  * (paulgsc/server `reading_mark`, `GET /readings` and `PUT /readings/:name`),
  * and this asks home as the page opens and marks one at a time.
  *
@@ -26,9 +27,20 @@ export type MarksSeen =
   /** A home from before marks: there is nothing to mark on. */
   | { readonly kind: "none-here" }
   | { readonly kind: "unread" }
-  | { readonly kind: "known"; readonly read: ReadonlySet<string> }
+  | {
+      readonly kind: "known"
+      readonly read: ReadonlySet<string>
+      /** Null for a home from before it kept this. */
+      readonly saved: ReadonlySet<string> | null
+    }
 
-type Mark = { readonly name: string; readonly isRead: boolean }
+type MarkKind = "read" | "saved"
+/** One mark, made (`isOn`) or taken back. */
+export type Mark = {
+  readonly name: string
+  readonly kind: MarkKind
+  readonly isOn: boolean
+}
 
 type Doing =
   | { readonly kind: "idle" }
@@ -38,7 +50,8 @@ type Doing =
   | { readonly kind: "checking"; readonly mark: Mark }
 
 /** What came of the last mark. */
-type MarkSaid = "read" | "unread" | "notMarked" | "unsure"
+type MarkSaid = Kept | "notMarked" | "unsure"
+type Kept = "read" | "unread" | "saved" | "unsaved"
 
 type MarksState = {
   readonly marks: MarksSeen
@@ -63,18 +76,24 @@ const INITIAL: MarksState = {
 const IDLE = { kind: "idle" } as const
 
 function withMark(
-  read: ReadonlySet<string>,
-  { name, isRead }: Mark
-): ReadonlySet<string> {
-  const others = [...read].filter((other) => other !== name)
-  return new Set(isRead ? [...others, name] : others)
+  marks: MarksSeen & { readonly kind: "known" },
+  { name, kind, isOn }: Mark
+): MarksSeen {
+  const others = [...(marks[kind] ?? [])].filter((other) => other !== name)
+  return { ...marks, [kind]: new Set(isOn ? [...others, name] : others) }
 }
 
+const KEPT: Readonly<Record<MarkKind, readonly [on: Kept, off: Kept]>> = {
+  read: ["read", "unread"],
+  saved: ["saved", "unsaved"],
+}
+const keptAs = ({ kind, isOn }: Mark): Kept => KEPT[kind][isOn ? 0 : 1]
+
 /** What to say of a mark that got no answer, by what home says since. */
-function saidOf({ name, isRead }: Mark, marks: MarksSeen): MarkSaid {
-  if (marks.kind !== "known") return "unsure"
-  if (marks.read.has(name) !== isRead) return "notMarked"
-  return isRead ? "read" : "unread"
+function saidOf(mark: Mark, marks: MarksSeen): MarkSaid {
+  const standing = marks.kind === "known" ? marks[mark.kind] : null
+  if (standing === null) return "unsure"
+  return standing.has(mark.name) === mark.isOn ? keptAs(mark) : "notMarked"
 }
 
 function step(state: MarksState, event: MarksEvent): MarksState {
@@ -101,9 +120,9 @@ function step(state: MarksState, event: MarksEvent): MarksState {
     case "marked": {
       if (doing.kind !== "marking" || marks.kind !== "known") return state
       return {
-        marks: { kind: "known", read: withMark(marks.read, doing.mark) },
+        marks: withMark(marks, doing.mark),
         doing: IDLE,
-        said: doing.mark.isRead ? "read" : "unread",
+        said: keptAs(doing.mark),
       }
     }
     case "unanswered": {
@@ -123,7 +142,7 @@ function step(state: MarksState, event: MarksEvent): MarksState {
 /** What is asked of home. `read` never rejects: "unread" is its failure. */
 export type MarksPorts = {
   readonly read: () => Promise<MarksSeen>
-  /** Rejects unless home says the reading stands so. */
+  /** Rejects unless home says the mark stands so. */
   readonly mark: (mark: Mark) => Promise<void>
 }
 
@@ -132,7 +151,7 @@ export type Marks = {
   readonly subscribe: (listener: () => void) => () => void
   readonly open: () => void
   readonly askAgain: () => void
-  readonly mark: (name: string, isRead: boolean) => void
+  readonly mark: (mark: Mark) => void
   readonly dismiss: () => void
 }
 
@@ -164,8 +183,7 @@ export function createMarks(ports: MarksPorts): Marks {
     askAgain: (): void => {
       if (dispatch({ type: "askPressed" })) ask()
     },
-    mark: (name, isRead): void => {
-      const mark = { name, isRead }
+    mark: (mark): void => {
       if (!dispatch({ type: "markPressed", mark })) return
       ports.mark(mark).then(
         () => dispatch({ type: "marked" }),
@@ -178,32 +196,38 @@ export function createMarks(ports: MarksPorts): Marks {
   }
 }
 
-const ReadView = z.object({ read: z.array(z.object({ name: z.string() })) })
-const MarkedView = z.object({ read: z.boolean() })
+const Names = z
+  .array(z.object({ name: z.string() }))
+  .transform((marks) => new Set(marks.map(({ name }) => name)))
+const ReadView = z.object({ read: Names, saved: Names.nullish() })
+const MarkedView = z.object({
+  read: z.boolean().optional(),
+  saved: z.boolean().optional(),
+})
 
 /** The ports over `transport`. */
 export function homeMarks(transport: FileHostTransport): MarksPorts {
   return {
     read: async (): Promise<MarksSeen> => {
       try {
-        const { read } = ReadView.parse(
+        const { read, saved } = ReadView.parse(
           await requestJSON<unknown>(transport, "/readings")
         )
-        return { kind: "known", read: new Set(read.map(({ name }) => name)) }
+        return { kind: "known", read, saved: saved ?? null }
       } catch (error) {
         const isMissing =
           error instanceof FileHostResponseError && error.status === 404
         return { kind: isMissing ? "none-here" : "unread" }
       }
     },
-    mark: async ({ name, isRead }): Promise<void> => {
-      const { read } = MarkedView.parse(
+    mark: async ({ name, kind, isOn }): Promise<void> => {
+      const answer = MarkedView.parse(
         await requestJSON<unknown>(transport, `/readings/${name}`, {
           method: "PUT",
-          body: JSON.stringify({ read: isRead }),
+          body: JSON.stringify({ [kind]: isOn }),
         })
       )
-      if (read !== isRead) throw new Error("home kept it otherwise")
+      if (answer[kind] !== isOn) throw new Error("home kept it otherwise")
     },
   }
 }
