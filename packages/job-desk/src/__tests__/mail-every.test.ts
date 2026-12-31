@@ -68,6 +68,25 @@ describe("MAIL-EVERY.md", () => {
     expect(text).not.toContain("mail.google.com")
   })
 
+  it("bounds what a notification may say, the last thing it tells (C1896)", () => {
+    const [, says = ""] = text.split("**What a notification may say.**")
+    const plain = says.replace(/\s+/g, " ")
+    for (const rule of [
+      "Send none yourself.",
+      'between steps say nothing but "Checking the mail."',
+      "The last message is this summary alone",
+      "in the same words whatever it was",
+      "A trash held, refused or unknown is no failure here",
+      "whatever news, unsure mail or trash there was",
+    ])
+      expect(plain).toContain(rule)
+    expect(
+      text.endsWith(
+        "```text\nMail checked. I found nothing new that asks for you.\n```\n"
+      )
+    ).toBe(true)
+  })
+
   it("names the file of every kind of news it keeps", () => {
     const news = text.slice(text.indexOf("4. **News,**"))
     for (const schema of [

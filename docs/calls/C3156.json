@@ -1,0 +1,20 @@
+{
+  "id": "C3156",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/components/quickfire",
+    "apps/www/src/lib/quickfire",
+    "apps/www/src/lib/readings"
+  ],
+  "chose": "The reach for a reflection after a round of Quickfire and a reading asked for in it (#4697). Verdict: fold it into what there is, and build only the gap. Something said aloud and answered in writing by a routine is a family Rust Rounds already has (RR40, C2755), so the recorder, the voice note, its transcript, Quickfire's tools for proving a fact, home's keeping of the routines' files and the marks on readings are used as they are. The gap is a format for a written reading, home's reads of it, and the page that shows it. What is ours, in one sentence: what the owner says and what is written back stay on home, and each fact in it is proved as a card's is. It starts with the Quickfire card showing what home heard in a spoken reason, which only its copy for a chatbot used.",
+  "options": [
+    "fold it into the take pattern, the Quickfire routine and home's mailbox files (this)",
+    "a recorder and a record of Quickfire's own; rejected: a second copy of what the take pattern and voice notes do",
+    "a chatbot or a reading app outside home; rejected untried: what the owner says would go to a third party, and nothing there proves a fact by running it",
+    "a public file for each reading, as Rust Rounds' chapters are; rejected: a reading answers what the owner said, which goes in no public repository"
+  ],
+  "gray": "The owner asked for a reflection and for a reading made from it, and left open what records it, what writes it and where it is kept.",
+  "undo": "Record a call that moves this one. The card's words from home come out by removing its last section.",
+  "refs": ["#4697", "#4469"]
+}

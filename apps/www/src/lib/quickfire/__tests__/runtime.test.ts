@@ -1,7 +1,8 @@
 import { inMemoryStorage } from "@some-ui/core-utils"
+import type { HeardAnswer } from "@some-ui/voice-capture"
 import { describe, expect, it } from "vitest"
 
-import type { Quickfire } from "@/lib/quickfire/runtime"
+import type { Quickfire, QuickfirePorts } from "@/lib/quickfire/runtime"
 import {
   createQuickfire,
   isAnswered,
@@ -12,6 +13,7 @@ import {
 } from "@/lib/quickfire/runtime"
 import type { QuickfireStore } from "@/lib/quickfire/store"
 import { quickfireStore } from "@/lib/quickfire/store"
+import { QUICKFIRE_WORDS } from "@/lib/quickfire/words"
 import { NO_HOME, NOW, REACT, TYPESCRIPT } from "./fixture"
 
 const SET = TYPESCRIPT.id
@@ -19,7 +21,12 @@ const SET = TYPESCRIPT.id
 function onAPhone({
   now = NOW,
   write = (): Promise<void> => Promise.resolve(),
-}: { now?: number; write?: (text: string) => Promise<void> } = {}): {
+  hear = NO_HOME.hear,
+}: {
+  now?: number
+  write?: (text: string) => Promise<void>
+  hear?: QuickfirePorts["hear"]
+} = {}): {
   store: QuickfireStore
   quickfire: Quickfire
 } {
@@ -28,7 +35,13 @@ function onAPhone({
   store.hold(REACT)
   return {
     store,
-    quickfire: createQuickfire({ ...NO_HOME, store, write, now: () => now }),
+    quickfire: createQuickfire({
+      ...NO_HOME,
+      hear,
+      store,
+      write,
+      now: () => now,
+    }),
   }
 }
 
@@ -211,7 +224,8 @@ describe("Quickfire's copy", () => {
     store.hold(TYPESCRIPT)
     const quickfire = createQuickfire({
       ...NO_HOME,
-      hear: () => Promise.resolve("It checks and keeps."),
+      hear: () =>
+        Promise.resolve({ kind: "heard", text: "It checks and keeps." }),
       store,
       write: (text) => {
         copied.push(text)
@@ -247,6 +261,43 @@ describe("Quickfire's copy", () => {
     ])
   })
 
+  it("copies no reason home heard as silence, and asks of it again until it has words", async () => {
+    const copied: Array<string> = []
+    const answers: Array<HeardAnswer> = [
+      { kind: "unreachable" },
+      { kind: "heard", text: " \n" },
+      { kind: "unreachable" },
+      { kind: "heard", text: "It checks." },
+    ]
+    const { quickfire, store } = onAPhone({
+      hear: () => Promise.resolve(answers.shift() ?? { kind: "notHeld" }),
+      write: (text) => {
+        copied.push(text)
+        return Promise.resolve()
+      },
+    })
+    quickfire.pick(SET, "q2", "A")
+    store.begin(pickOn(quickfire.getSnapshot().picks, `${SET}:q2`))
+    store.tie("t1")
+    quickfire.refresh()
+    quickfire.copy(SET, "q2")
+    const said: Array<string | undefined> = []
+    for (let asked = 0; asked < 5; asked += 1) {
+      quickfire.hear("t1")
+      await Promise.resolve()
+      await Promise.resolve()
+      said.push(quickfire.getSnapshot().heard.get("t1")?.kind)
+      quickfire.copy(SET, "q2", "t1")
+    }
+    const [bare, away, silent, stillSilent, ...worded] = copied
+    expect([away, silent, stillSilent]).toEqual([bare, bare, bare])
+    expect(worded.map((text) => text.includes("It checks."))).toEqual([
+      true,
+      true,
+    ])
+    expect(said).toEqual(["unreachable", "heard", "heard", "heard", "heard"])
+  })
+
   it("lets go of a copy once its card's pick changes", async () => {
     const { quickfire } = onAPhone({
       write: () => Promise.reject(new Error("no")),
@@ -272,4 +323,24 @@ describe("Quickfire's copy", () => {
     await Promise.resolve()
     expect(quickfire.getSnapshot().copy).toMatchObject({ kind: "failed" })
   })
+})
+
+it.each<[HeardAnswer | undefined, string]>([
+  [undefined, "Asking home."],
+  [{ kind: "busy" }, "This phone will ask home again in a minute."],
+  [{ kind: "heard", text: " It checks. " }, "It checks."],
+  [{ kind: "heard", text: " \n" }, "Home heard no words in it."],
+  [{ kind: "notYet" }, "Home has no words for it yet."],
+  [{ kind: "notHeld" }, "Home doesn't have it yet."],
+  [
+    { kind: "unpaired" },
+    "This phone isn't paired with home, which is what listens to it.",
+  ],
+  [
+    { kind: "unreadable" },
+    "This version of the app can't read what home says of it.",
+  ],
+  [{ kind: "unreachable" }, "Home didn't answer when this phone last asked."],
+])("what home heard, of %j, is said as it is", (answer, says) => {
+  expect(QUICKFIRE_WORDS.heardWords(answer)).toBe(says)
 })
