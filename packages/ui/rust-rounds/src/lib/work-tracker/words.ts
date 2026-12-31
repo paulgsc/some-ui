@@ -11,7 +11,7 @@
  * in the owner's terms.
  */
 import type { WorkStep } from "@rust-rounds/lib/work-tracker"
-import { pacificClock } from "@some-ui/core-utils"
+import { formatDay, pacificClock, pacificDay } from "@some-ui/core-utils"
 
 /** `seconds` as the owner reads a length: `1 h 30 m`, `42 m`, `0 m`. */
 export function hoursMinutes(seconds: number): string {
@@ -23,6 +23,10 @@ export function hoursMinutes(seconds: number): string {
     ? `${hours} h`
     : `${hours} h ${String(rest).padStart(2, "0")} m`
 }
+
+/** A length measured at the desk, which may be of seconds. */
+const deskLength = (seconds: number): string =>
+  seconds < 60 ? "under a minute" : hoursMinutes(seconds)
 
 /** `seconds` on a running clock: `0:42`, `1:05`. */
 export function runningClock(seconds: number): string {
@@ -74,9 +78,18 @@ export const TRACKER_WORDS = {
   /** What the desk measured of an exercise (RR43); C711's words and its tick. */
   desk: {
     worked: (seconds: number): string =>
-      seconds < 60
-        ? "Worked under a minute at your desk"
-        : `Worked ${hoursMinutes(seconds)} at your desk`,
+      `Worked ${deskLength(seconds)} at your desk`,
+    /** An exercise's time as a figure (FG1): its length, and what it adds up. */
+    length: deskLength,
+    label: "Worked at your desk",
+    stretches: (n: number): string =>
+      n === 1 ? "1 stretch" : `${n} stretches`,
+    /** When a stretch began: `Nov 19, 9:40 AM`. */
+    began: (at: string): string =>
+      `${formatDay(pacificDay(new Date(at)))}, ${pacificClock(at)}`,
+    newest: "Newest first",
+    listed:
+      "Each runs from opening the exercise to your last run, and ends at a pause of over ten minutes.",
     through: "✓",
     throughSaid: "worked through",
   },

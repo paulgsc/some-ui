@@ -324,9 +324,14 @@ describe("the desk's work in the week's time (WKT2)", () => {
       ticket.week.id,
       first
     )
-    expect([...work]).toEqual([
-      [1, { seconds: 1200, isThrough: true }],
-      [2, { seconds: 600, isThrough: false }],
+    expect(
+      [...work].map(([n, { stretches, ...rest }]) => [
+        n,
+        { ...rest, stretches: stretches.map(({ id }) => id) },
+      ])
+    ).toEqual([
+      [1, { seconds: 1200, isThrough: true, stretches: ["a", "b"] }],
+      [2, { seconds: 600, isThrough: false, stretches: ["c"] }],
     ])
   })
 })
@@ -365,6 +370,10 @@ function everyWord(): Array<string> {
     w.week.refused(2),
     w.desk.worked(20),
     w.desk.worked(540),
+    w.desk.length(20),
+    w.desk.stretches(1),
+    w.desk.stretches(2),
+    w.desk.began("2026-11-19T17:40:00Z"),
   ]
 }
 

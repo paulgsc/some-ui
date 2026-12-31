@@ -21,7 +21,7 @@ import {
 import type { Ticket, Week } from "@rust-rounds/lib/formats/week"
 import type { SpanWhere, WorkStep } from "@rust-rounds/lib/work-tracker"
 import { CAP_MS, spanSeconds } from "@rust-rounds/lib/work-tracker"
-import type { DeskWork } from "@rust-rounds/lib/work-tracker/desk"
+import type { DeskStretch, DeskWork } from "@rust-rounds/lib/work-tracker/desk"
 import { deskWork } from "@rust-rounds/lib/work-tracker/desk"
 import type {
   WorkPorts,
@@ -30,14 +30,19 @@ import type {
 import type { WeekTime } from "@rust-rounds/lib/work-tracker/week-time"
 import { weekTime, WORK_STEPS } from "@rust-rounds/lib/work-tracker/week-time"
 import { TRACKER_WORDS } from "@rust-rounds/lib/work-tracker/words"
+import type { PageLink } from "@some-ui/shared"
 import {
   Button,
+  Collection,
+  declareKind,
+  FigureCard,
   Notice,
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
+  SheetTrigger,
 } from "@some-ui/shared"
 
 const STEP_MINUTES = 15
@@ -477,17 +482,92 @@ export function useDeskWork(
   )
 }
 
-/** One exercise's work at the desk, in words: how long, and "✓" once it ran clean. */
+/** "✓", said "worked through": a program the owner had changed ran clean. */
+const Through = (): JSX.Element => (
+  <>
+    <span aria-hidden="true"> {WORDS.desk.through}</span>
+    <span className="sr-only">, {WORDS.desk.throughSaid}</span>
+  </>
+)
+
+/**
+ * One exercise's work at the desk in words, for a card that opens the
+ * exercise, whose page has it as a figure (`DeskFigure`).
+ */
 export const DeskWorked = ({ work }: { work: DeskWork }): JSX.Element => (
   <>
     {WORDS.desk.worked(work.seconds)}
-    {work.isThrough && (
-      <>
-        <span aria-hidden="true"> {WORDS.desk.through}</span>
-        <span className="sr-only">, {WORDS.desk.throughSaid}</span>
-      </>
-    )}
+    {work.isThrough && <Through />}
   </>
+)
+
+/** The stretches an exercise's time adds up, newest first. */
+const DESK_STRETCHES = declareKind<DeskStretch>()({
+  id: ({ id }) => id,
+  name: ({ at }) => WORDS.desk.began(at),
+  orders: {
+    newest: {
+      label: WORDS.desk.newest,
+      by: ({ at }) => Date.parse(at),
+      desc: true,
+    },
+  },
+  order: "newest",
+  filters: {},
+  edges: {},
+  acts: {},
+})
+
+const stretchBody = ({ at, seconds, done }: DeskStretch): JSX.Element => (
+  <span className="flex justify-between gap-3 text-sm">
+    <span>{WORDS.desk.began(at)}</span>
+    <span className="tabular-nums">
+      {WORDS.desk.length(seconds)}
+      {done && <Through />}
+    </span>
+  </span>
+)
+
+/** One exercise's work at the desk, opening the stretches it adds up (FG1). */
+export const DeskFigure = ({ work }: { work: DeskWork }): JSX.Element => {
+  const { seconds, isThrough, stretches } = work
+  return (
+    <Sheet>
+      <FigureCard
+        figure={{
+          value: WORDS.desk.length(seconds),
+          label: WORDS.desk.label,
+          line: WORDS.desk.stretches(stretches.length),
+          opens: { kind: "open", page: "stretches" },
+        }}
+        Link={StretchesOpener}
+        mark={isThrough ? <Through /> : undefined}
+      />
+      <SheetContent
+        side="bottom"
+        className="max-h-[80dvh] overflow-y-auto rounded-t-3xl px-5 pt-6 pb-8"
+      >
+        <SheetHeader className="px-0 text-left">
+          <SheetTitle className="text-xl">{WORDS.desk.label}</SheetTitle>
+          <SheetDescription>{WORDS.desk.listed}</SheetDescription>
+        </SheetHeader>
+        <div className="mt-4">
+          <Collection
+            kind={DESK_STRETCHES}
+            records={stretches}
+            body={stretchBody}
+            runs={{}}
+            empty=""
+          />
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+/** The figure's way to its stretches: the sheet over this page. */
+const StretchesOpener: PageLink<"stretches"> = ({ page: _, ...rest }) => (
+  <SheetTrigger type="button" {...rest} />
 )
 
 /** The week's tracked time, where this build has the tracker. */

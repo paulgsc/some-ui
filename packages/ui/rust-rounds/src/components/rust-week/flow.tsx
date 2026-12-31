@@ -43,6 +43,7 @@ import {
 import { Ticked } from "@rust-rounds/components/rust-week/ticked"
 import { WorkItThrough } from "@rust-rounds/components/rust-week/work-it-through"
 import {
+  DeskFigure,
   DeskWorked,
   Tracker,
   useDeskWork,
@@ -545,9 +546,7 @@ const ExercisePage = ({
           {done ? FLOW.exercise.ticked : FLOW.exercise.tick}
         </Button>
       ) : (
-        <p className="font-semibold">
-          <DeskWorked work={work} />
-        </p>
+        <DeskFigure work={work} />
       )}
     </>
   )

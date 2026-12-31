@@ -72,6 +72,8 @@ export type DeskWork = {
   readonly seconds: number
   /** Whether a program the owner had changed ran clean. */
   readonly isThrough: boolean
+  /** The stretches `seconds` adds up, in the order they began (FG1). */
+  readonly stretches: ReadonlyArray<DeskStretch>
 }
 
 /** What `desk` has of each exercise of `ticket` in `week`, by number from 1. */
@@ -89,13 +91,15 @@ export function deskWork(
         each.exercise === i + 1
     )
     if (mine.length === 0) continue
-    const ms = piecesOf(mine).reduce(
+    const pieces = piecesOf(mine)
+    const ms = pieces.reduce(
       (sum, { piece }) => sum + Math.max(0, piece.until - piece.from),
       0
     )
     work.set(i + 1, {
       seconds: Math.floor(ms / 1000),
       isThrough: mine.some(({ done }) => done),
+      stretches: pieces.map(({ of }) => of),
     })
   }
   return work
