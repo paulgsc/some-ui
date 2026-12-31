@@ -87,6 +87,8 @@ export type BriefView = {
   readonly unmatched: boolean
   /** Whether it was read from my mail, so letting it pass trashes its email. */
   readonly mailed: boolean
+  /** The day they wrote it, when it was read from my mail. */
+  readonly wrote: string | null
   /** Its application's fingerprint, or null when it matched none. */
   readonly job: string | null
   /** The application as it was when I sent it, or null when it matched none. */
@@ -305,6 +307,11 @@ export function briefView(state: JobsState, outcomeId: string): BriefView {
     names: namesOf(state, applicationsOf(state), outcomeId),
     unmatched: event?.type === "mail-waiting",
     mailed: isFromMail(state, outcomeId),
+    wrote:
+      (event?.type === "outcome" || event?.type === "mail-waiting") &&
+      event.source === "mail"
+        ? event.on
+        : null,
     job: fingerprintOf(state, outcomeId),
     applied: appliedAt(state, outcomeId),
     insteadOf: insteadOf(state, outcomeId),

@@ -12,11 +12,11 @@ file is written, checked and put (step 6), how the deck's research is done
 summary. Where the two differ, this one stands.
 
 Beside what `MAIL.md` says may leave the mail, this adds when a step of mine
-is, how and where we meet and the link that joins it (step 5), the ids of the
-messages read (step 6), and the exact words that ask one request, with its
-attachments' names (step 7).
+is, how and where we meet and the link that joins it, and that an application
+goes on (step 5), the ids of the messages read (step 6), and the exact words
+that ask one request, with its attachments' names (step 7).
 
-**Start day: none.**
+**Start day: 2026-12-31.**
 
 The PR that turns the switch on writes the day here, as `YYYY-MM-DD`: the day,
 in America/Los_Angeles, that the last check that read mail the old way
@@ -92,8 +92,8 @@ doubt. Its entry says `"by":"listing"`.
 **Open every other one** and read it whole, that message and never its
 thread's others. One with Gmail's `CATEGORY_PROMOTIONS` label is always
 opened, since step 8 may trash it. Its own words count; an earlier message quoted below, a
-signature and a footer don't, unless its own words point me to them. Write
-down for yourself each separate thing it says:
+signature and a footer don't, unless its own words point me to them. Work
+out for yourself, never in words you say, each separate thing it says:
 
 - **a request:** something it asks of me (a time to choose or confirm, a test
   to take, documents or answers to send, an offer to answer). Two steps are
@@ -105,7 +105,12 @@ down for yourself each separate thing it says:
 - **something done:** a step of mine was done (thanks for completing the
   test);
 - **news:** an application was received, viewed or turned down, or goes on
-  with nothing asked of me yet.
+  with nothing asked of me yet. It goes on only when they say they have
+  chosen me to go further: that I am through, or that they are taking me to a
+  next stage. Never on a receipt, a review, being passed to someone, thanks
+  alone, or a next step or an answer promised whatever they decide. "We'd like
+  to move ahead with you" is that news; "your application is moving to review"
+  isn't.
 
 **One that can't be opened** is tried once more, then it is `failed`, and the
 next check tries again. When an earlier run's list has it `failed` already,
@@ -174,9 +179,12 @@ says of the summary is not for this one.
    nothing.
 4. **News,** only when the message's every other file was kept: a rejection
    or a view as `some-ui.job-outcome/1`, a confirmation of an application the
-   record lacks as `some-ui.job-application/1`. Its id is the next one free.
-   One of an application the record holds, or that it goes on with nothing
-   asked, needs no file.
+   record lacks as `some-ui.job-application/1`, and that an application goes
+   on as `some-ui.job-going-on/1` (`src/sample.going-on.json`; C3099), which
+   holds which application and when they wrote, and no word of the email. Its
+   id is the next one free. A confirmation of an application the record holds
+   needs no file, nor does it when a message says that an application goes on
+   and asks me something of it or books a step of it: that says so.
 
 **A later reading never goes under an id already used** (C3113). Before you
 name a message's files, look in `<scratch>/outcome/` for what earlier checks
@@ -250,14 +258,13 @@ cards, the first two in place of `/3`'s first.
 - `page`: the employer's page for this request, as `MAIL.md`'s step 8 says of
   a link; a board's own messages page for its notice.
 - `reply`: who an answer goes to, taken from the opened message and never
-  from a search preview; `ready` as `MAIL.md`'s step 8 says of a reply's
-  subject and body, or `null` where a page is how it is done, and where the
-  email's subject or the answer would speak of a job this email turns me down
-  for (C1896).
-- `message`: `https://mail.google.com/mail/#all/<message id>`; `null` for a
-  board's notice, whose email is trashed, and when the
-  same email turns me down for another job and `page` or `reply` is there to
-  answer by, so the way to one never leads to the other (C1896).
+  from a search preview. Give it whenever the message can be answered, above
+  all when it also turns me down for another job: with neither a page nor an
+  address the phone sends me to the email itself. Its `ready` is as `MAIL.md`'s
+  step 8 says of a reply's subject and body, and that alone is `null` where a
+  page is how it is done, and where the email's subject or the answer would
+  speak of a job this email turns me down for (C1896).
+- `message`: always `null`. No link to an email is kept (C3114).
 - `replaces`: the id of the earlier request this one takes the place of,
   because the email says so (an interview moved, a new time to choose); else
   `null`. A second round is not one.
@@ -348,8 +355,31 @@ count again: never change one to make it pass.
 
 **The summary** says only: that the pass ran whole, in part, or stopped, and
 why; how many requests it kept, by what they ask; how many decks it wrote and
-how many wait; how many appointments and steps it wrote down, by how; and whether a
-message or a file failed. Never how many messages it trashed, found, or read, how many
+how many wait; how many appointments and steps it wrote down, by how, and never why one
+was called off; and whether a message or a file failed. Never how many
+messages it trashed, found, read or left, how many
 promotions there were, or anything of news: beside the rest, each could tell
 how many were rejections (C1896). Those numbers are in the record alone, with
 news and unrelated mail as one.
+
+**What a notification may say.** Send none yourself. The task may push one when
+a run ends, made from the last thing you said, and a run can end early. So
+between steps say nothing but "Checking the mail.": never what a message says,
+whose it is, or what you did with it. The last message is this summary alone,
+with nothing before or after it, and never that something was left out of it.
+
+- A message or a file that failed is told in the same words whatever it was:
+  never which, how many or of what kind. A request or an appointment that
+  couldn't be kept (step 5) is told in those words too.
+- A trash held, refused or unknown is no failure here: it is told in the
+  record alone.
+- A step that `MAIL.md` says is off or skipped is told as it says.
+
+When the run was whole, kept no request, deck, appointment or step, no deck
+waits, nothing failed and no step was off or skipped, the last message is
+exactly this line, whatever news, unsure mail or trash there was, so none ever
+hints at a rejection (C1896):
+
+```text
+Mail checked. I found nothing new that asks for you.
+```

@@ -590,9 +590,9 @@ describe("an exact request's slides (JC4)", () => {
     expect(screen.getByText("Allowed, if you say you used it")).toBeTruthy()
     expect(screen.getByText("log-reading-worksheet.pdf")).toBeTruthy()
     expect(screen.getByText(/^Please complete the log-reading/)).toBeTruthy()
-    expect(link("Open the email")).toBe(
-      "https://mail.google.com/mail/#all/18f0000000000004"
-    )
+    expect(screen.getByText("They wrote")).toBeTruthy()
+    // No link to the email, nor a word that sends me to it: it has a page.
+    expect(document.body.textContent).not.toContain("the Gmail your job")
     // The same job's other ask, named here and a tap away.
     expect(screen.getByText("They also asked")).toBeTruthy()
     expect(screen.getByText("Choose a time")).toBeTruthy()
@@ -603,7 +603,7 @@ describe("an exact request's slides (JC4)", () => {
     expect(screen.queryByText("They also asked")).toBeNull()
   })
 
-  it("leads to their page, a ready reply, or the address and the email, whichever they gave", async () => {
+  it("leads to their page, a ready reply, or the address, whichever they gave", async () => {
     await showAsk("05", 3)
     expect(link("Do it on their page")).toBe(
       "https://northline-systems.example/schedule"
@@ -623,13 +623,88 @@ describe("an exact request's slides (JC4)", () => {
     expect(link("Write to hiring@ridge-computing.example")).toBe(
       "mailto:hiring@ridge-computing.example"
     )
-    expect(link("Open the email")).toMatch(/18f0000000000008$/)
+    // It may also turn me down for another job, so nothing sends me to it (C1896).
+    expect(document.body.textContent).not.toContain("the Gmail your job")
     expect(
-      screen.getByText(
-        "If there’s a link, it’s in the email. Then say here what you did."
-      )
+      screen.getByText("Answer them, then say here what you did.")
     ).toBeTruthy()
   })
+
+  it.each([
+    [
+      "Search there for their words to find it. Then say here what you did.",
+      {},
+    ],
+    [
+      "Then say here what you did.",
+      // One whose words can't be quoted has no facts either.
+      { excerpt: null, happens: null, replyBy: null, minutes: null },
+    ],
+  ])(
+    "says which email it is, with no link, when only the email says how to answer: %s (C3114)",
+    async (ends, facts) => {
+      await showAsk("08", 3)
+      const { phoneJobs } = await import("@/lib/jobs")
+      const { sampleRequests } = await import("@some-ui/job-desk/sample")
+      const id = "mail-18f0000000000008"
+      const file = structuredClone(
+        sampleRequests().find(({ brief }) => brief.outcomeId === id)?.brief
+      )
+      if (file?.schema !== "some-ui.job-brief/4") throw new Error("no deck")
+      const bare = { reply: null, mode: null, place: null, ai: null }
+      Object.assign(file.cards[0], { ...bare, attempts: null, ...facts })
+      const name = `job-brief-${id}-r2.json`
+      act(() => {
+        phoneJobs().keeping.briefsFetched([{ name, file }], name, [])
+      })
+      cleanup()
+      const { BriefScreen } = await import("@/components/jobs/brief")
+      const slide = (card: number): string => {
+        cleanup()
+        render(<BriefScreen outcomeId={id} card={card} onCard={vi.fn()} />)
+        return document.body.textContent
+      }
+      const says = `What they wrote is in ${file.company}’s email of Dec 29, in the Gmail your job mail goes to. ${ends}`
+      expect(slide(3)).toContain(says)
+      expect(slide(0)).toContain("They wroteTue, Dec 29")
+      for (const a of document.querySelectorAll("a"))
+        expect(a.href).not.toContain("mail.google.com")
+      // Turned down since, or answered, it still says so.
+      act(() => {
+        phoneJobs().addOutcome(file.fingerprint ?? "", "rejected")
+      })
+      expect(slide(3)).toContain(says)
+    }
+  )
+
+  it.each([
+    ["their page", true],
+    ["no way at all", false],
+  ])(
+    "sends me to the email of an older deck only where it gives none: %s (C3114)",
+    async (_way, hasPage) => {
+      await showAsk("08", 0)
+      const { phoneJobs } = await import("@/lib/jobs")
+      const { sampleBrief } = await import("@some-ui/job-desk/sample")
+      const id = "mail-18f0000000000008"
+      const file = { ...sampleBrief(), outcomeId: id }
+      if (!hasPage) Object.assign(file.cards[0], { act: null })
+      const name = `job-brief-${id}-r2.json`
+      act(() => {
+        phoneJobs().keeping.briefsFetched([{ name, file }], name, [])
+      })
+      const { BriefScreen } = await import("@/components/jobs/brief")
+      const slide = (card: number): string => {
+        cleanup()
+        render(<BriefScreen outcomeId={id} card={card} onCard={vi.fn()} />)
+        return document.body.textContent
+      }
+      expect(slide(0)).toContain("Their exact words aren’t kept here.")
+      expect(slide(0).includes("They’re in the email.")).toBe(!hasPage)
+      expect(slide(3)).not.toContain("the Gmail your job")
+      expect(slide(3).includes("Answer them, then say")).toBe(!hasPage)
+    }
+  )
 
   it("answers only the ask on screen, and moves nothing else on it", async () => {
     await showAsk("04", 0)

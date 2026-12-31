@@ -37,6 +37,7 @@ import {
   waitingRefusal,
 } from "./outcome-shapes"
 import { quickfireKeyRefusal, quickfireSetRefusal } from "./quickfire-shapes"
+import { READING_NAME, readingRefusal } from "./reading-shapes"
 import { DECISIONS_NAME, isCalendarDay } from "./shape-checks"
 import {
   CARDS_ESSAY_NAME,
@@ -227,13 +228,22 @@ const FOLDERS: {
         schema: "some-ui.interview-essay/1",
         refuses: essayRefusal("interview-essay"),
       },
-      // A week's Quickfire cards on one topic, without their answers, for home
-      // to keep and serve to the phone (QF3, paulgsc/some-ui#4472).
+      // A round of a week's Quickfire cards on one topic, without their
+      // answers, for home to keep and serve to the phone (QF3,
+      // paulgsc/some-ui#4472; its rounds past the first, #4696).
       {
         folder: "brief",
-        name: /^quickfire-set-\d{4}-w\d{2}-[a-z]{1,20}\.json$/,
+        name: /^quickfire-set-\d{4}-w\d{2}-[a-z]{1,20}(-[2-7])?\.json$/,
         schema: "some-ui.quickfire-set/1",
         refuses: quickfireSetRefusal,
+      },
+      // What came of something the owner said, and the reading they asked for
+      // in it, for home to keep and show (QF8, paulgsc/some-ui#4697).
+      {
+        folder: "brief",
+        name: READING_NAME,
+        schema: "some-ui.reading/1",
+        refuses: readingRefusal,
       },
       // A cards essay's cut list, for home to keep and render: the one that
       // tells a week's Quickfire answers plays the owner's own takes, so it
@@ -405,7 +415,7 @@ const FOLDERS: {
     // The answers of a Quickfire set, which the routine alone reads until the
     // set's week is over (`roles.ts`; paulgsc/some-ui#4469).
     folder: "quickfire-key",
-    name: /^quickfire-key-\d{4}-w\d{2}-[a-z]{1,20}\.json$/,
+    name: /^quickfire-key-\d{4}-w\d{2}-[a-z]{1,20}(-[2-7])?\.json$/,
     schema: "some-ui.quickfire-key/1",
     refuses: quickfireKeyRefusal,
   },

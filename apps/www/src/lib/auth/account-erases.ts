@@ -98,6 +98,10 @@ export const ACCOUNT_ERASES = {
       text: "Every pick you made on a card and your phone sent home, the ones you changed included, with when you made it.",
     },
     {
+      label: "Which readings you've read",
+      text: "Each time you marked one of the readings as read, or said its page is saved on your computer, or took either back: its name, and when.",
+    },
+    {
       label: "Cards essays withdrawn for your takes",
       text: "Which cards essays' videos went from home for good because a recording one of their spoken cards played was deleted or let go, and which recording it was.",
     },

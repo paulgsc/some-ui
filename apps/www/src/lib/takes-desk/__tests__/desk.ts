@@ -37,6 +37,8 @@ export type TestDesk = {
     readonly copied: (id: string) => void
     /** Home holds a take, as this phone heard at `at`. */
     readonly held: (id: string, at?: string) => void
+    /** Home deleted a take it held. */
+    readonly deleted: (id: string) => void
   }
   /** What a start finds beside the audio (KS1). */
   readonly open: () => Promise<unknown>
@@ -125,6 +127,9 @@ export function testDesk(
           at,
           pairing: "pairing-1",
         })
+      },
+      deleted: (id): void => {
+        takes.markOnHome([id], Date.now())
       },
     },
     keptOn: (line, since) => keptOn(takes.read(), line, since),
