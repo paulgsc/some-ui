@@ -62,7 +62,7 @@ share sheets that stood between the phone and home are gone.
 
 JOBMAIL (#3789; the owner, 2026-12-08: the jobs routine reads my email for me,
 so that I see each job's status on the phone and never read a rejection)
-adds a third party a routine reads: **Gmail**, through the mail pass's Gmail connector (`packages/job-desk/MAIL.md`, a daily routine of its own),
+adds a third party a routine reads: **Gmail**, through the mail pass's Gmail connector (`packages/job-desk/MAIL.md`, a routine of its own, three times a day),
 and only while that file's switch reads `on`.
 
 - **What it reads:** the owner's inbox, in that routine's session and its
@@ -139,6 +139,22 @@ owner did about the step (scheduled and on what day, done, or not and why)
 stays in the Jobs record on home, and reaches the routine only in the
 decisions file and in home's Jobs index (C2933), without the why or the
 owner's words (C3087: files shared before it hold both).
+
+The every-message check (#4548; the owner, 2026-12-29, answering "defaults" to
+its five questions, C3079 to C3083) adds no third party. Since its start day
+(`packages/job-desk/MAIL-EVERY.md`) the routine goes through every message the
+connector lists in the inbox, not only those its searches find: it opens each
+but those whose sender and subject plainly say they are about no job. One
+message may give several files. What leaves the mail beside the above: for
+each request, one exact excerpt of at most 300 characters, its attachments'
+names, never the files, and what it says of itself (the day and time to answer
+by, the times offered, how long, how and where they meet, how many attempts,
+the rule on AI help, their page and who a reply goes to); an appointment's
+time, how and where they meet and the link that joins it; that an employer
+wrote that an application goes on, and the day (#4638); and, in the mailbox's
+`run` folder, Gmail's own ids of the messages read, each with a coarse class
+that never tells a rejection from a view or a receipt (C1896). No link to an
+email is kept (C3114).
 
 JOBMAIL-ACT (#3789; the owner, 2026-12-10: "I don't want to be at the email
 until like I need to be") adds no third party. From the deck's /3 on (MAIL.md's

@@ -28,6 +28,10 @@
  * id that names no phone, which changes nothing: a run never renames or
  * signs out a real phone. All three answer a browser's passkey session
  * only, and refuse a phone's token.
+ *
+ * The account's desk (`/auth/desk`, RR43, paulgsc/server#1866): what
+ * `apps/www/src/lib/auth/desk` reads. No probe asks for a code, which would
+ * end one the owner is typing, nor unpairs a real desk.
  */
 
 import { z } from "zod"
@@ -162,6 +166,11 @@ const PhoneViewSchema = z.object({
 })
 
 const PhonesViewSchema = z.object({ phones: z.array(PhoneViewSchema) })
+
+const DeskViewSchema = z.object({
+  /** When the desk's pairing ends (ms since the epoch); null with none. */
+  expiresAt: z.number().nullable(),
+})
 
 /** No phone of anyone's: 16 zero bytes, base64url. */
 const NO_PHONE = "AAAAAAAAAAAAAAAAAAAAAA"
@@ -348,5 +357,46 @@ export const contracts = [
     mutates: true,
     request: { path: { id: NO_PHONE } },
     expect: { status: 404 },
+  }),
+
+  defineContract({
+    id: "auth.desk",
+    module: "auth",
+    method: "GET",
+    path: "/auth/desk",
+    summary: "until when the account's desk is paired, or null with none",
+    session: true,
+    expect: { status: 200, schema: DeskViewSchema },
+  }),
+
+  defineContract({
+    id: "auth.desk_refuses_a_phone",
+    module: "auth",
+    method: "GET",
+    path: "/auth/desk",
+    summary: "a phone's own token may not ask about the desk: a 403",
+    paired: true,
+    expect: { status: 403 },
+  }),
+
+  defineContract({
+    id: "auth.desk_start_signed_out",
+    module: "auth",
+    method: "POST",
+    path: "/auth/desk/start",
+    summary:
+      "a code for the desk is the signed-in owner's: without a session, a 401",
+    mutates: true,
+    expect: { status: 401 },
+  }),
+
+  defineContract({
+    id: "auth.desk_unpair_signed_out",
+    module: "auth",
+    method: "DELETE",
+    path: "/auth/desk",
+    summary: "unpairing the desk without a session is a 401, and ends nothing",
+    mutates: true,
+    expect: { status: 401 },
   }),
 ]

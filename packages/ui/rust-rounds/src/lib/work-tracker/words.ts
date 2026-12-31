@@ -11,7 +11,7 @@
  * in the owner's terms.
  */
 import type { WorkStep } from "@rust-rounds/lib/work-tracker"
-import { pacificClock } from "@some-ui/core-utils"
+import { formatDay, pacificClock, pacificDay } from "@some-ui/core-utils"
 
 /** `seconds` as the owner reads a length: `1 h 30 m`, `42 m`, `0 m`. */
 export function hoursMinutes(seconds: number): string {
@@ -23,6 +23,10 @@ export function hoursMinutes(seconds: number): string {
     ? `${hours} h`
     : `${hours} h ${String(rest).padStart(2, "0")} m`
 }
+
+/** A length measured at the desk, which may be of seconds. */
+const deskLength = (seconds: number): string =>
+  seconds < 60 ? "under a minute" : hoursMinutes(seconds)
 
 /** `seconds` on a running clock: `0:42`, `1:05`. */
 export function runningClock(seconds: number): string {
@@ -71,6 +75,27 @@ export const TRACKER_WORDS = {
     seconds === 0
       ? `Nothing counted on ${ticket}, ${atClock(from)} to ${atClock(to)}.`
       : `Counted ${hoursMinutes(seconds)} at your desk on ${ticket}, ${atClock(from)} to ${atClock(to)}.`,
+  /** What the desk measured of an exercise (RR43); C711's words and its tick. */
+  desk: {
+    worked: (seconds: number): string =>
+      `Worked ${deskLength(seconds)} at your desk`,
+    /** An exercise's time as a figure (FG1): its length, and what it adds up. */
+    length: deskLength,
+    label: "Worked at your desk",
+    stretches: (n: number): string =>
+      n === 1 ? "1 stretch" : `${n} stretches`,
+    /** One stretch's length, to the second, so the list adds up: `1 m 50 s`. */
+    exactly: (seconds: number): string =>
+      `${hoursMinutes(seconds)} ${seconds % 60} s`,
+    /** When a stretch began: `Nov 19, 9:40 AM`. */
+    began: (at: string): string =>
+      `${formatDay(pacificDay(new Date(at)))}, ${pacificClock(at)}`,
+    newest: "Newest first",
+    listed:
+      "Each starts when you open the exercise or run it, and ends at the last run before a pause of over ten minutes.",
+    through: "✓",
+    throughSaid: "worked through",
+  },
   notStarted:
     "This phone couldn't keep the start, so nothing is running. Free some room and try again.",
   dismiss: "Close",
@@ -91,6 +116,8 @@ export const TRACKER_WORDS = {
     all: "All",
     refused: (n: number): string =>
       `${n === 1 ? "1 stretch overlaps" : `${n} stretches overlap`} one home kept from another device, so ${n === 1 ? "it stays" : "they stay"} on this phone and out of the total.`,
+    byItself:
+      "Work on an exercise at your desk counts by itself. Reading isn't measured there.",
     yours:
       "Only you see this. It's kept on your home, never on the public site.",
   },

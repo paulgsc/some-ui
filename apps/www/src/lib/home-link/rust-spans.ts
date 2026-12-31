@@ -17,12 +17,12 @@
  * What home last said of the span open now lives for the page load: the
  * tracker reads it (`spansOpenAtHome`, undefined until a run or a read has
  * heard it with nothing of this phone's waiting). What it said of the weeks is kept
- * (`./work-weeks-copy`), for the week's time (`homeWeekSpans`).
+ * (`./work-weeks-copy`), for the week's time (`homeWeekWork`).
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import type {
   EventAtHome,
-  HomeSpan,
+  HomeWork,
   OpenSpan,
   SpanEvent,
   SpansExchanged,
@@ -50,8 +50,8 @@ const listeners = new Set<() => void>()
 /** The span home holds open, once a run heard it with nothing waiting. */
 export const spansOpenAtHome = (): OpenSpan | null | undefined => heardOpen
 
-/** Week `week`'s spans as home last said, under the pairing held now. */
-export const homeWeekSpans = (week: string): ReadonlyArray<HomeSpan> =>
+/** Week `week`'s spans, and the desk's work, as home last said, under the pairing held now. */
+export const homeWeekWork = (week: string): HomeWork =>
   homeWeekIn(browserLocalStorage, pairing(), week)
 
 /**

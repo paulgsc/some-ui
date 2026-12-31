@@ -471,12 +471,19 @@ export const HOME_BLOCK = {
 /** The ways from Settings to pages of home's web app: Cooking (C1163) and Dashboards (#4562). */
 export const HOME_WEB = {
   cooking: {
+    path: "/cooking",
     link: "What Claude is working on",
     note: "Opens the Cooking page of home's web app in your browser.",
   },
   dashboards: {
+    path: "/dashboards",
     link: "Home's dashboards",
     note: "Opens the Dashboards page of home's web app in your browser, on the home network.",
+  },
+  /** From Practice's menu (RR46, #4684), whose entry has no room for a note. */
+  readings: {
+    path: "/readings",
+    link: "Readings",
   },
 } as const
 

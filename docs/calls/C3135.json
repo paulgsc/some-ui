@@ -1,0 +1,21 @@
+{
+  "id": "C3135",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/work-tracker/desk.ts"
+  ],
+  "chose": "What counts as working at the desk is opening an exercise and each run after a save. A pause over ten minutes ends a stretch and isn't counted, nor is the time after the last run. Lengths come from the machine's uptime. Opening an exercise and changing nothing isn't sent as work. Time spent reading the page isn't measured, and the phone says so.",
+  "options": [
+    "ten minutes, from opening to the last run (this)",
+    "a longer or shorter limit",
+    "the time an editor window is open, which counts time away from it",
+    "keystrokes, which would watch what is typed",
+    "a guess at reading time from clicks"
+  ],
+  "gray": "The issue left open the quiet limit, what counts as activity, and whether reading is counted.",
+  "undo": "Change `QUIET` in paulgsc/dotfiles' `pkgs/reading/desk.py`. Stretches already kept stay as they were measured.",
+  "refs": [
+    "#4660"
+  ]
+}

@@ -83,7 +83,7 @@ export const ACCOUNT_ERASES = {
     },
     {
       label: "Rust Rounds' rounds",
-      text: "Each round sent home, as the tutor wrote it: its cards, which of your voice notes a card answered, and the tutor's nudges; and the time your phone tracked you working on a week: when it started and stopped, the ticket, step and points, the name your phone gave itself, and how much of it you said was work.",
+      text: "Each round sent home, as the tutor wrote it: its cards, which of your voice notes a card answered, and the tutor's nudges; and the time your phone tracked you working on a week: when it started and stopped, the ticket, step and points, the name your phone gave itself, and how much of it you said was work; and the work your desk measured: which exercise, when, for how long, how many times its program ran and whether it ran clean.",
     },
     {
       label: "Rust Rounds' essay videos",
@@ -96,6 +96,10 @@ export const ACCOUNT_ERASES = {
     {
       label: "Quickfire's picks",
       text: "Every pick you made on a card and your phone sent home, the ones you changed included, with when you made it.",
+    },
+    {
+      label: "Which readings you've read",
+      text: "Each time you marked one of the readings as read, or said its page is saved on your computer, or took either back: its name, and when.",
     },
     {
       label: "Cards essays withdrawn for your takes",
@@ -127,7 +131,7 @@ export const ACCOUNT_ERASES = {
     },
     {
       label: "Sign-in",
-      text: "Your passkeys, and every sign-in on this device and on each paired phone, so none of them opens anything here.",
+      text: "Your passkeys, and every sign-in on this device, on each paired phone and at your desk, so none of them opens anything here.",
     },
   ],
   staysTitle: "What stays",

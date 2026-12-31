@@ -154,6 +154,7 @@ describe('"/"', () => {
       "/assurance",
       "/home-switches",
       "/asks",
+      "/readings",
       "/cooking",
       "/dashboards",
       "/job-run",

@@ -36,8 +36,7 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   is one family, `MailEventSchema` (`src/mail.ts`, C1940): a reply, an application a
   board's confirmation records (`src/application.ts`), and a reply that waits on me
   but answers no application it can name (`src/waiting.ts`), and news that an
-  application goes on, asking nothing (`src/going-on.ts`; #4607, which no text has
-  the pass write yet), each one file per message, with a sample beside the code (`src/sample.*.json`). Its `**Mail pass: …**` line is the
+  application goes on, asking nothing (`src/going-on.ts`; #4607), each one file for each thing a message says, with a sample beside the code (`src/sample.*.json`). Its `**Mail pass: …**` line is the
   switch: it runs only while that reads `on` (#3789).
 - `MAIL-EVERY.md` is what the mail pass follows instead of most of `MAIL.md`
   once its `**Every message: …**` line reads `on`: every message in the inbox
@@ -58,7 +57,7 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   decisions file shares as `nextSteps`, never with my words or my reason (C3087); what I applied to and recorded comes
   from home's Jobs index, which outlives the files (`pnpm --filter
   @some-ui/job-desk applications <run>`, `src/applications.ts`, #4295). Its `**Deck step: …**` line is the
-  switch, `off` until home keeps decks and records a scheduled step.
+  switch.
 - Each step has one course (`src/step.ts`, JOBMAIL-ACT), jobs' member of
   the owed task in `@some-ui/core-utils` (#3826, C2047): owed, then
   scheduled, done, declined or lapsed, my answer standing over what my mail

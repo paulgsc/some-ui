@@ -1,0 +1,19 @@
+{
+  "id": "C3140",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/components/practice-menu.tsx",
+    "apps/www/src/components/readings.tsx",
+    "apps/www/src/lib/site-map"
+  ],
+  "chose": "Home's web app offers the Readings page in its launcher and on its front page, beside Asks, as what waits on the owner. On the phone it is one entry in a three-dots menu on Practice Home, which isn't there while the phone can't know the page's address.",
+  "options": [
+    "beside Asks, as what waits on the owner (this)",
+    "in Practice's sidebar, which home's web app doesn't offer (ADM1)",
+    "from the phone's menu alone"
+  ],
+  "gray": "The owner asked for a page for Practice on the web app, and earlier took study out of what home's web app offers. The commands are pasted at the computer, so it has to be found there too.",
+  "undo": "Take its entry out of `DESTINATIONS` in `apps/www/src/lib/site-map`.",
+  "refs": ["#4684", "#2389"]
+}

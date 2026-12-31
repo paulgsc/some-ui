@@ -80,6 +80,17 @@ export function isInstant(value: unknown): boolean {
   )
 }
 
+/**
+ * Whether `text` is `body` as `JSON.stringify` writes it, with no indent or
+ * with two spaces and a last newline, as `put` sends one. A key given twice,
+ * whose first value `JSON.parse` drops, never is.
+ */
+export const isPlainlyWritten = (
+  text: string,
+  body: Readonly<Record<string, unknown>>
+): boolean =>
+  text === JSON.stringify(body) || text === `${JSON.stringify(body, null, 2)}\n`
+
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/
 
 /**

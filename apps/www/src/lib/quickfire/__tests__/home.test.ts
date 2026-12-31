@@ -13,9 +13,8 @@ import type { QuickfirePick } from "@some-ui/interview-week"
 import { describe, expect, it, vi } from "vitest"
 import { z } from "zod"
 
-import { askHeard } from "@/lib/home-link/heard"
 import type { Pairing } from "@/lib/home-link/model"
-import { hearReason, quickfireCopy } from "@/lib/home-link/quickfire-copy"
+import { quickfireCopy } from "@/lib/home-link/quickfire-copy"
 import { exchangeSets, pickPath, sendPicks } from "@/lib/quickfire/home"
 import { broughtBack } from "@/lib/quickfire/moments"
 import type { WithReasons } from "@/lib/quickfire/reasons"
@@ -31,8 +30,6 @@ import type { QuickfireStore } from "@/lib/quickfire/store"
 import { pickId, quickfireStore } from "@/lib/quickfire/store"
 
 import { NOW, REACT, TYPESCRIPT } from "./fixture"
-
-vi.mock("@/lib/home-link/heard", () => ({ askHeard: vi.fn() }))
 
 const SET = TYPESCRIPT.id
 const P1: Pairing = { kind: "paired", id: "p1" }
@@ -206,7 +203,7 @@ function phoneOn(home: Home, stands = (): boolean => true): Phone {
   const quickfire = createQuickfire({
     store,
     home: copy,
-    hear: () => Promise.resolve(WORDS),
+    hear: () => Promise.resolve({ kind: "heard", text: WORDS }),
     write: (text) => {
       copied.push(text)
       return Promise.resolve()
@@ -562,19 +559,6 @@ describe("a pick", () => {
     expect(pickPath({ set: SET, card: "q1", choice: "B", at })).toBe(
       "/quickfire-sets/2027-w02-typescript/picks/q1/2027-01-13T10%3A00%3A00.000-08%3A00"
     )
-  })
-})
-
-describe("a reason's words", () => {
-  it.each([
-    ["It checks.", "It checks."],
-    ["", null],
-    [" \n", null],
-  ])("are what home heard, %j, and none for silence", async (text, words) => {
-    vi.mocked(askHeard).mockResolvedValueOnce({ kind: "heard", text })
-    expect(await hearReason("t1")).toBe(words)
-    vi.mocked(askHeard).mockResolvedValueOnce({ kind: "notYet" })
-    expect(await hearReason("t1")).toBeNull()
   })
 })
 
