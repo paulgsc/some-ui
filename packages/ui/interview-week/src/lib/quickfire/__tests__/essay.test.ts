@@ -38,9 +38,10 @@ const SHOWCASE: CutList = JSON.parse(
 )
 
 const offered = (
-  written: unknown
+  written: unknown,
+  round = 1
 ): Extract<ReturnType<typeof offer>, { ok: true }> => {
-  const made = offer(written, NOW, "claude-routine")
+  const made = offer(written, NOW, "claude-routine", round)
   if (!made.ok) throw new Error(made.problems.join("\n"))
   return made
 }
@@ -998,16 +999,26 @@ describe("the essay's length", () => {
 
 describe("a week with more cards than an essay teaches", () => {
   /** Twelve cards of `topic`, whose first choice as written is right. */
-  const twelve = (topic: string, question = "What is this"): Made => {
+  const many = (
+    topic: string,
+    question: string,
+    length: number,
+    round = 1
+  ): Made => {
     const card = topicOf(topic)!.cards[0]!
-    return offered({
-      topic,
-      cards: Array.from({ length: 12 }, (_, i) => ({
-        ...card,
-        question: `${question} ${i + 1}?`,
-      })),
-    })
+    return offered(
+      {
+        topic,
+        cards: Array.from({ length }, (_, i) => ({
+          ...card,
+          question: `${question} ${i + 1}?`,
+        })),
+      },
+      round
+    )
   }
+  const twelve = (topic: string, question = "What is this"): Made =>
+    many(topic, question, 12)
   const right = (offer: Made, i: number): string => offer.key.answers[i]!.right
   const wrong = (offer: Made, i: number): string =>
     right(offer, i) === "A" ? "B" : "A"
@@ -1174,6 +1185,54 @@ describe("a week with more cards than an essay teaches", () => {
     })
     expect([next?.card, next?.again]).toEqual(["q2", true])
     expect([last?.card, last?.again]).toEqual(["q3", false])
+  })
+
+  it("is one essay over a week of a round a day: every language a chapter, the misses first (#4696)", () => {
+    const topics = ["rust", "typescript", "react", "nextjs"]
+    const sets = topics.flatMap((topic) =>
+      [1, 2, 3, 4, 5, 6, 7].map((round) =>
+        picks(
+          many(topic, `Round ${round}`, 5, round),
+          Object.fromEntries(
+            [0, 1, 2, 3, 4].map((i) => [
+              i,
+              // Rust is missed every day, React once, the others never.
+              topic === "rust" || (topic === "react" && round === 5 && i === 2)
+                ? "wrong"
+                : "right",
+            ])
+          )
+        )
+      )
+    )
+    const owed = ready([...sets].reverse())
+    expect(
+      owed.sets.map(({ set, cards }) => `${set}: ${cards.length}`)
+    ).toEqual([
+      "2027-w02-rust: 5",
+      "2027-w02-rust-2: 4",
+      "2027-w02-typescript: 1",
+      "2027-w02-react-5: 1",
+      "2027-w02-nextjs: 1",
+    ])
+    expect(owed.untaught).toHaveLength(140 - TAUGHT_MOST)
+    const cut = made(owed, plain(owed))
+    expect(new Set(cut.shots.map(({ id }) => id)).size).toBe(cut.shots.length)
+    const chapters = cut.shots.flatMap(({ spoken }) =>
+      spoken !== undefined && "chapter" in spoken ? [spoken.chapter] : []
+    )
+    expect(chapters).toEqual([
+      "Chapter 1. Rust.",
+      "Chapter 2. TypeScript.",
+      "Chapter 3. React.",
+      "Chapter 4. Next.js.",
+    ])
+    expect(shotText(cut, "rust-2-q1")).toContain("RUST · CARD 6 OF 9")
+    // It can't name them all, and every one missed is named.
+    const lines = cut.description?.split("\n") ?? []
+    expect(lines.at(-1)).toMatch(/^And \d+ more/)
+    expect(lines.filter((line) => line.startsWith("Rust"))).toHaveLength(26)
+    expect(shotText(cut, "close")).toContain("128 more cards were asked")
   })
 
   it("says how many aren't taught, and names each in the description", () => {

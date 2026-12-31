@@ -300,14 +300,19 @@ type Offered =
   | { ok: true; set: QuickfireSet; key: QuickfireKey }
   | { ok: false; problems: Array<string> }
 
-/** The two files of a set as written, for the week that holds `now`; or every problem with it. */
-export function offer(body: unknown, now: Date, by: string): Offered {
+/** The two files of a set as written, for the week that holds `now` and its `round`; or every problem with it. */
+export function offer(
+  body: unknown,
+  now: Date,
+  by: string,
+  round = 1
+): Offered {
   const parsed = WrittenSetSchema.safeParse(body)
   if (!parsed.success)
     return { ok: false, problems: issueLines(parsed.error, "the set") }
   const { topic, cards } = parsed.data
   const { id: week, opens, due } = weekAround(now)
-  const id = setIdOf(week, topic)
+  const id = setIdOf(week, topic, round)
   const halves = cards.map((card, i) => split(id, cardIdAt(i), card))
   const read = readSet({
     schema: QUICKFIRE_SET_SCHEMA,

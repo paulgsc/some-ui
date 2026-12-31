@@ -15,6 +15,7 @@ import type { readKey } from "@interview-week/lib/quickfire/key"
 import {
   CardIdSchema,
   ChoiceIdSchema,
+  roundOf,
   setIdOf,
   SUBJECT_NAMES,
   TOPICS,
@@ -136,7 +137,7 @@ export type Untaught = {
 /** The essay a closed week is owed, before the model writes a word. */
 export type EssayOwed = {
   readonly week: string
-  /** Its sets, in `TOPICS`' order. */
+  /** Its sets with a card taught, in `TOPICS`' order, then by round. */
   readonly sets: ReadonlyArray<SetOwed>
   /** The week's other cards, in order. */
   readonly untaught: ReadonlyArray<Untaught>
@@ -266,7 +267,8 @@ function setOwed(
   { set, key, record }: SetHeld,
   heard: ReadonlyMap<string, Heard>
 ): SetOwed | string {
-  if (set.id !== setIdOf(week, set.topic)) return `${set.id} isn't ${week}'s`
+  if (set.id !== setIdOf(week, set.topic, roundOf(set)))
+    return `${set.id} isn't ${week}'s`
   if (record === null)
     return `${set.id}: home's index doesn't list it, so its week may still be open, or lists it in a shape this can't read`
   if (record.set !== set.id || key.set !== set.id)
@@ -305,15 +307,23 @@ const rankOf = (card: CardOwed): number =>
         ? 2
         : 3
 
-/** The cards an essay of `sets` teaches, at most `TAUGHT_MOST`: each set's first by `rankOf`, then the rest by it, ties in order. */
+/** Which round of its topic's week `set` is. */
+export const roundOfOwed = ({ set }: Pick<SetOwed, "set">): number =>
+  roundOf({ id: set })
+
+/** The cards an essay of `sets` teaches, at most `TAUGHT_MOST`: each topic's first by `rankOf`, then the rest by it, ties in the order they were asked: by round, then topic. */
 function taughtOf(sets: ReadonlyArray<SetOwed>): ReadonlySet<CardOwed> {
   // `sort` is stable, so ties keep their set's and card's order.
   const byRank = (cards: ReadonlyArray<CardOwed>): ReadonlyArray<CardOwed> =>
     [...cards].sort((a, b) => rankOf(a) - rankOf(b))
-  const firsts = sets.flatMap(({ cards }) => byRank(cards).slice(0, 1))
-  const others = byRank(
-    sets.flatMap(({ cards }) => cards.filter((card) => !firsts.includes(card)))
-  )
+  const asked = [...sets].sort((a, b) => roundOfOwed(a) - roundOfOwed(b))
+  const cardsOn = (topic?: Topic): ReadonlyArray<CardOwed> =>
+    asked.flatMap((set) =>
+      topic === undefined || set.topic === topic ? set.cards : []
+    )
+  const topics = [...new Set(sets.map(({ topic }) => topic))]
+  const firsts = topics.flatMap((topic) => byRank(cardsOn(topic)).slice(0, 1))
+  const others = byRank(cardsOn().filter((card) => !firsts.includes(card)))
   return new Set([...firsts, ...others].slice(0, TAUGHT_MOST))
 }
 
@@ -352,7 +362,9 @@ export function essayOwed(input: {
 }): Owed {
   const { week } = input
   const held = [...input.sets].sort(
-    (a, b) => TOPICS.indexOf(a.set.topic) - TOPICS.indexOf(b.set.topic)
+    (a, b) =>
+      TOPICS.indexOf(a.set.topic) - TOPICS.indexOf(b.set.topic) ||
+      roundOf(a.set) - roundOf(b.set)
   )
   if (held.length === 0) return waits(`${week} has no set`)
   if (new Set(held.map(({ set }) => set.id)).size < held.length)
@@ -380,10 +392,10 @@ export function essayOwed(input: {
     ok: true,
     essay: {
       week,
-      sets: sets.map((set) => ({
-        ...set,
-        cards: set.cards.filter((card) => taught.has(card)),
-      })),
+      sets: sets.flatMap((set) => {
+        const cards = set.cards.filter((card) => taught.has(card))
+        return cards.length === 0 ? [] : [{ ...set, cards }]
+      }),
       untaught: sets.flatMap((set) => untaughtOf(set, taught)),
       unheard: sets.flatMap(({ cards }) =>
         cards.flatMap(({ reason }) =>
