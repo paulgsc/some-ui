@@ -1,0 +1,23 @@
+{
+  "id": "C3146",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/mailbox/src/quickfire-shapes.ts",
+    "some-ui:apps/mailbox/src/index-shapes.ts",
+    "some-ui:apps/mailbox/src/folders.ts"
+  ],
+  "chose": "A round of Quickfire is one more set of its week. The week's first keeps the id it has today, `<week>-<topic>`; each later one adds its number, 2 to 7, `<week>-<topic>-2`. Every round opens and is due with its week, Monday to Sunday, so a pick can be changed until the week ends and a key stays shut until then, as before. Home's index lists a set still open once it has a pick, saying so with `closed`, and the routine alone decides that a round is answered: every card has a pick.",
+  "options": [
+    "a number after the topic, the first round left as it is (chosen)",
+    "`-rN`, as Rust Rounds' weeks have; rejected: there it means a correction that takes the place of the one before, and a set is never corrected",
+    "a day in place of the week; rejected: every set already kept, the key's opening and the essay go by the week, and nothing needs the day",
+    "more cards added to the week's one set; rejected: the phone, home and the mailbox each keep the first copy of a set for good"
+  ],
+  "gray": "The owner asked for five new questions once the last are answered, and didn't say what becomes of the week or of a round already answered.",
+  "undo": "Record a call that moves this one, and stop the routine from writing a round past the first; sets already put stand, so the mailbox, home and the phone go on reading their ids.",
+  "refs": [
+    "#4469",
+    "#4696"
+  ]
+}
