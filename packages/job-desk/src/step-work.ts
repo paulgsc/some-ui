@@ -10,6 +10,7 @@ import type { MailEvent } from "./mail"
 import { standingAnswers } from "./next-step"
 import { overIn } from "./over"
 import type { NextStepKind } from "./request"
+import { answerOn, setDayOf } from "./set-day"
 import {
   dueDay,
   laDay,
@@ -198,7 +199,8 @@ export function stepWork(input: StepWorkInput): {
   readonly appointments: ReadonlyArray<Appointed>
 } {
   const withdrawn = withdrawnIn(input)
-  const answers = standingAnswers(input.recorded.flatMap((d) => d.nextSteps))
+  const given = input.recorded.flatMap((d) => d.nextSteps)
+  const answers = standingAnswers(given)
   const settled = settledIn(input.mail)
   const decks = standingBriefs(input.briefs)
   const steps = waitingOf(input)
@@ -228,7 +230,10 @@ export function stepWork(input: StepWorkInput): {
     if (ended(w) || replaced.has(w.outcomeId)) return []
     // One whose deck is still to come has no day of its own yet.
     const due = deck === undefined ? null : dueDay(deck)
-    const answer = answers.get(w.outcomeId)
+    const mine = answers.get(w.outcomeId)
+    const setFor = setDayOf({ ...w, deck, mail: input.mail, answers: given })
+    const answer =
+      mine === undefined ? undefined : answerOn(mine, setFor, input.today)
     const said = settled.get(w.outcomeId)
     const state = stepState(answer ?? null, said ?? null)
     /** The day it is set for, else due. */

@@ -217,6 +217,75 @@ describe("Record's application cards", () => {
     }
   })
 
+  it("keeps on its card the way to a call I said is done before its day (JT9)", async () => {
+    vi.doMock("@/lib/build-profile", () => ({
+      hasAudience: (): boolean => true,
+    }))
+    vi.doMock("@tanstack/react-router", () => ({
+      Link: ({
+        children,
+        params,
+      }: {
+        children: React.ReactNode
+        params?: { outcomeId?: string }
+      }): React.JSX.Element => (
+        <a href={`#${params?.outcomeId ?? ""}`}>{children}</a>
+      ),
+    }))
+    try {
+      await showRecord(["screen"])
+      const { phoneJobs } = await import("@/lib/jobs")
+      const { sampleBrief } = await import("@some-ui/job-desk/sample")
+      const { log } = phoneJobs().getSnapshot().state
+      const asked = log.find((e) => e.type === "outcome")
+      if (asked === undefined) throw new Error("no ask")
+      const name = `job-brief-${asked.id}.json`
+      const file = {
+        ...sampleBrief(),
+        outcomeId: asked.id,
+        fingerprint: asked.fingerprint,
+      }
+      const links = (): number =>
+        [...document.querySelectorAll("a")].filter(
+          (a) => a.closest("li") && a.hash === `#${asked.id}`
+        ).length
+      const say = (day: string): void =>
+        act(() => {
+          phoneJobs().keeping.merged(
+            [
+              {
+                id: `booking-${asked.id}-${day}`,
+                at: `2026-10-30T17:00:00Z`,
+                type: "step-booking",
+                outcomeId: asked.id,
+                source: "mail",
+                says: "booked",
+                appointment: {
+                  at: { day, time: null, until: null, zone: null },
+                  mode: "video",
+                  join: null,
+                  place: null,
+                },
+              },
+            ],
+            false,
+            0
+          )
+        })
+      act(() => {
+        phoneJobs().keeping.briefsFetched([{ name, file }], name, [])
+        phoneJobs().answerOutcome(asked.id, { answer: "done" })
+      })
+      expect(links()).toBe(0)
+      // The card reads the wall clock, so the day is some days after it.
+      say(new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10))
+      expect(links()).toBe(1)
+    } finally {
+      vi.doUnmock("@/lib/build-profile")
+      vi.doUnmock("@tanstack/react-router")
+    }
+  })
+
   it("says the newest day they said it goes on, where nothing that comes after moves it (#4607, C1896)", async () => {
     await showRecord([])
     const { phoneJobs } = await import("@/lib/jobs")
@@ -436,7 +505,8 @@ describe("Record's application cards", () => {
         const { state } = phoneJobs().getSnapshot()
         return goingBriefs(
           state,
-          state.log.map((e) => e.id)
+          state.log.map((e) => e.id),
+          "2026-12-29"
         )
       }
       const [said, led] = [card(), links()]

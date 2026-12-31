@@ -673,8 +673,8 @@ describe("which steps are owed a mock session (#3844)", () => {
           nextSteps: [
             // Scheduled on a day of mine: rehearsed for that day.
             answer("mail-1", { answer: "scheduled", on: "2026-12-12" }),
-            // Done: nothing ahead to prepare for.
-            answer("mail-3", { answer: "done" }),
+            // Done on its day: nothing ahead to prepare for.
+            answer("mail-3", { answer: "done" }, "2026-12-15T20:00:00Z"),
           ],
         }),
       ],
@@ -696,6 +696,57 @@ describe("which steps are owed a mock session (#3844)", () => {
       ["mail-1", "phone-screen", "2026-12-12"],
     ])
     expect(work.later).toBe(1)
+  })
+
+  it("JT9: prepares for a call I said is done before its day, and listens for it, by what each says of the day", () => {
+    const done = (at: string): NextStepAnswer =>
+      answer("mail-1", { answer: "done" }, at)
+    const EARLY = "2026-12-03T20:00:00Z"
+    const plan = answer(
+      "mail-1",
+      { answer: "scheduled", on: "2027-01-10" },
+      "2026-12-02T20:00:00Z"
+    )
+    const books: MailEvent = {
+      schema: "some-ui.job-booking/1",
+      id: "booking-mail-1-18f0000000000001",
+      outcomeId: "mail-1",
+      sent: "2026-12-02T20:00:00Z",
+      says: "booked",
+      appointment: {
+        at: { day: "2027-01-10", time: null, until: null, zone: null },
+        mode: null,
+        join: null,
+        place: null,
+      },
+    }
+    const read = (
+      day: string | null,
+      nextSteps: ReadonlyArray<NextStepAnswer>,
+      mail: ReadonlyArray<MailEvent> = []
+    ): unknown => {
+      const given = {
+        mail: [outcome("mail-1"), ...mail],
+        recorded: [decisions({ nextSteps: [...nextSteps] })],
+        briefs: [held(kindDeck("mail-1", day, "interview"))],
+        today: "2026-12-30",
+      }
+      return [
+        owed(given).owed.map((r) => r.on),
+        stepWork({
+          ...given,
+          held: [],
+          picks: [],
+          since: "2026-07-14",
+        }).appointments.map((a) => a.due),
+      ]
+    }
+    const ahead = [["2027-01-10"], ["2027-01-10"]]
+    expect(read("2027-01-10", [done(EARLY)])).toEqual(ahead)
+    expect(read(null, [plan, done(EARLY)])).toEqual(ahead)
+    expect(read(null, [done(EARLY)], [books])).toEqual(ahead)
+    // With no day from anyone, only the day it fell due by policy.
+    expect(read(null, [done(EARLY)])).toEqual([[], ["2026-12-23"]])
   })
 
   it("writes one session per step, and none for a step declined, lapsed or taken back", () => {

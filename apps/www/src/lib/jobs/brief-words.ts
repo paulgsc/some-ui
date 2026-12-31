@@ -165,6 +165,8 @@ export const BRIEF_WORDS = {
   /** What I did, each kept with one tap. */
   scheduled: "I’ve scheduled it",
   done: "I’ve done it",
+  /** In its place while the day it is set for is to come (JT9). */
+  inDiary: "It’s in my diary",
   noGo: "Not interested",
   /** After Not interested, when its job asks more than one thing: this one unless I say all. */
   closeWhich: "What to close",
@@ -214,6 +216,9 @@ export const BRIEF_WORDS = {
     /** A go kept from before it was retired: going through, no day. */
     go: "You said you’d go through.",
     done: "You said it’s done.",
+    /** One I gave before the day it is set for (JT9). */
+    doneEarly: (on: string): string =>
+      `You said it’s done. It’s set for ${formatDay(on)}.`,
     "no-go": (reason: NextStepReason): string =>
       `Closed by you: ${REASON_LOWER[reason]}. This app sent no reply.`,
     /** What my mail showed, when I hadn't said (JOBMAIL-ACT). */
