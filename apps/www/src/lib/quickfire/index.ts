@@ -61,7 +61,7 @@ export function phoneQuickfireTakes(): QuickfireTakes {
 
 /** Quickfire on this phone, with what `home` holds (`lib/home-link/quickfire-copy`). */
 export const phoneQuickfire = (
-  home: Pick<QuickfirePorts, "home" | "hear">
+  home: Pick<QuickfirePorts, "home" | "hear" | "came">
 ): Quickfire =>
   createQuickfire({
     ...home,

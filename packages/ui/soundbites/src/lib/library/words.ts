@@ -36,6 +36,7 @@ const takes = (n: number): string => counted(n, "take")
 export const ABOUT_WORDS: AboutPortWords = {
   week: (n) => `Week ${String(n)}`,
   read: "Read aloud",
+  lookedBack: "Looking back on the round",
   gameOn: (day) => `A game on ${day}`,
   aGame: "A game",
   atPlay: playClockWords,
@@ -210,9 +211,9 @@ export const LIBRARY_WORDS = {
       line: "What you said you wanted to say, to find it in Korean.",
     },
     quickfire: {
-      one: "On a Quickfire card",
+      one: "In Quickfire",
       many: "Quickfire",
-      line: "Why you picked what you picked.",
+      line: "Why you picked what you picked, and what you said looking back on a round.",
     },
     day: {
       one: "Your day, said",

@@ -25,15 +25,14 @@ import {
   Notice,
   PagedDeck,
   RefusalNotice,
-  TakeItem,
   toPage,
   useTakePattern,
 } from "@some-ui/shared"
-import { takeItemView } from "@some-ui/voice-capture"
 
 import { useMinuteClock } from "@/lib/clock"
 import { useNoCards } from "@/lib/home-link/quickfire"
 import type { QuickfireTakes } from "@/lib/quickfire"
+import { reflects } from "@/lib/quickfire/reflection"
 import type { Quickfire, QuickfireSnapshot } from "@/lib/quickfire/runtime"
 import {
   isAnswered,
@@ -43,70 +42,15 @@ import {
 } from "@/lib/quickfire/runtime"
 import { QUICKFIRE_WORDS as WORDS } from "@/lib/quickfire/words"
 
+import { Reflection } from "./reflection"
+import { askable, HomeSays, Reason, useHearing, useReason } from "./spoken"
+
 export type QuickfireProps = {
   readonly quickfire: Quickfire
   readonly takes: QuickfireTakes
   /** The set open, by its id; null for the week's list. */
   readonly open: string | null
   readonly onOpen: (set: string | null) => void
-}
-
-type TakeItemView = ReturnType<typeof takeItemView>
-
-/** What a card's reason looks like now, and the take that stands on it. */
-function useReason(takes: QuickfireTakes, line: string): TakeItemView {
-  const taken = useTakePattern(takes.pattern)
-  const kept = useSyncExternalStore(takes.subscribe, takes.getSnapshot)
-  return takeItemView(taken, kept.takes, line, takes.pattern.options)
-}
-
-/** Asks home what it heard in `take`, again each minute while it has yet to. */
-function useHearing(quickfire: Quickfire, take: string | undefined): void {
-  const minute = useMinuteClock().getTime()
-  useEffect(() => {
-    if (take !== undefined) quickfire.hear(take)
-  }, [quickfire, take, minute])
-}
-
-/** The spoken reason of the card on screen, on the take pattern. */
-const Reason = ({
-  line,
-  takes,
-  view,
-  onSay,
-  saidFor,
-}: {
-  line: string
-  takes: QuickfireTakes
-  view: TakeItemView
-  /** Starts a reason, in place of the take named, or stops the one under way. */
-  onSay: (supersedes: string | null) => void
-  /** The letter the reason shown was said for; null when nothing tells. */
-  saidFor: string | null
-}): JSX.Element => {
-  const { pattern } = takes
-  const kept = useSyncExternalStore(takes.subscribe, takes.getSnapshot)
-  // The card left, or the page: a take under way stops and is kept.
-  useEffect(() => (): void => pattern.leave(), [pattern, line])
-  return (
-    <section className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold">{WORDS.sayWhy}</h3>
-      <TakeItem
-        view={view}
-        label={WORDS.sayWhy}
-        fullPage="sendHome"
-        full={kept.noRoom === null ? undefined : WORDS.noRoom[kept.noRoom]}
-        onTap={() => onSay(view.supersedes)}
-        onPlay={pattern.play}
-        onRedo={onSay}
-      />
-      {saidFor !== null && (
-        <p className="text-muted-foreground text-sm">
-          {WORDS.saidFor(saidFor)}
-        </p>
-      )}
-    </section>
-  )
 }
 
 const CopyForChat = ({
@@ -152,8 +96,7 @@ const Card = ({
   const picked = pickedOf(snapshot.picks, set, card.id)
   const view = useReason(takes, line)
   const said = view.current.at(0)?.take
-  // One home deleted is held nowhere, so there is nothing to ask of it.
-  const heardOf = said?.deleted === undefined ? said?.id : undefined
+  const heardOf = askable(view)
   useHearing(quickfire, heardOf)
   // The card left, by any way out: what was said of its copy goes with it.
   useEffect(() => quickfire.closeCopy, [quickfire, line])
@@ -193,6 +136,7 @@ const Card = ({
           <p className="text-muted-foreground text-sm">{WORDS.told}</p>
           <Reason
             line={line}
+            title={WORDS.sayWhy}
             takes={takes}
             view={view}
             onSay={(supersedes) =>
@@ -210,20 +154,11 @@ const Card = ({
             onCopy={() => quickfire.copy(set, card.id, said?.id)}
             onClose={quickfire.closeCopy}
           />
-          {/* As tall before the words come as after, so Prev and Next stay put (HS1). */}
           {heardOf !== undefined && (
-            <section className="flex flex-col gap-1">
-              <h3 className="text-sm font-semibold">{WORDS.heard}</h3>
-              <p
-                data-scroll-intent
-                className={
-                  // scroll-intent: a minute's words in a box of one height
-                  "text-muted-foreground h-20 overflow-y-auto text-sm [overflow-wrap:anywhere]"
-                }
-              >
-                {WORDS.heardWords(snapshot.heard.get(heardOf))}
-              </p>
-            </section>
+            <HomeSays
+              title={WORDS.heard}
+              words={WORDS.heardWords(snapshot.heard.get(heardOf))}
+            />
           )}
         </>
       )}
@@ -272,7 +207,7 @@ const Deck = ({
       </Button>
       <PagedDeck
         page={page}
-        pageCount={set.cards.length}
+        pageCount={set.cards.length + (reflects(set) ? 1 : 0)}
         onPage={setPage}
         label={WORDS.cards}
         held={held}
@@ -288,6 +223,14 @@ const Deck = ({
             takes={takes}
           />
         ))}
+        {page === set.cards.length && (
+          <Reflection
+            set={set.id}
+            snapshot={snapshot}
+            quickfire={quickfire}
+            takes={takes}
+          />
+        )}
       </PagedDeck>
     </div>
   )

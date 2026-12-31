@@ -51,6 +51,11 @@ const ABOUTS: ReadonlyArray<TakeAbout> = [
     ABOUT_WORDS
   ),
   ABOUT_PORTS.interview({ ref: "2026-w47:read:intro" }, NO_NAMES, ABOUT_WORDS),
+  ABOUT_PORTS.quickfire(
+    { ref: "2027-w02-react:reflection" },
+    NO_NAMES,
+    ABOUT_WORDS
+  ),
   ABOUT_PORTS.soundbite({ ref: "direct" }, NO_NAMES, ABOUT_WORDS),
   ABOUT_PORTS.soundbite({ ref: "lesson" }, NO_NAMES, ABOUT_WORDS),
   ABOUT_PORTS.scene({ ref: "next-scene" }, NO_NAMES, ABOUT_WORDS),

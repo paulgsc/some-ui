@@ -24,6 +24,7 @@ import {
   TYPESCRIPT,
 } from "@/lib/quickfire/__tests__/fixture"
 import { withReasons } from "@/lib/quickfire/reasons"
+import type { CameAnswer } from "@/lib/quickfire/reflection"
 import type { QuickfirePorts } from "@/lib/quickfire/runtime"
 import { createQuickfire } from "@/lib/quickfire/runtime"
 import { quickfireStore } from "@/lib/quickfire/store"
@@ -66,16 +67,21 @@ function open(
   {
     write,
     hear,
+    came,
     keeps = true,
     refusing,
     also = [],
+    opens = /^TypeScript/,
   }: {
     write?: () => Promise<void>
     hear?: QuickfirePorts["hear"]
+    came?: QuickfirePorts["came"]
     keeps?: boolean
     refusing?: "quickfire"
     /** Later rounds, beside the week's first. */
     also?: ReadonlyArray<QuickfireSet>
+    /** The set tapped open. */
+    opens?: RegExp
   } = {}
 ): TestDesk {
   const mic = simulatedMicrophone({ now: Date.now })
@@ -97,6 +103,7 @@ function open(
     home: { ...NO_HOME.home, onScreen },
     store: keeps ? store : { ...store, pick: (): boolean => false },
     ...(hear === undefined ? {} : { hear }),
+    ...(came === undefined ? {} : { came }),
     write: write ?? ((): Promise<void> => Promise.resolve()),
     now: Date.now,
   })
@@ -118,7 +125,7 @@ function open(
     )
   }
   render(<Phone />)
-  fireEvent.click(screen.getByRole("button", { name: /^TypeScript/ }))
+  fireEvent.click(screen.getByRole("button", { name: opens }))
   return desk
 }
 
@@ -236,6 +243,112 @@ it("shows on each card what home says of its own reason, once it says more too",
     desk.phone.recount()
   })
   expect(screen.queryByText(WORDS.heard)).toBeNull()
+})
+
+it("ends a round in a page to look back on it, kept as the whole set's, with what came of it", async () => {
+  let came: CameAnswer = { kind: "notHeld" }
+  const asked = vi.fn<(take: string) => void>()
+  const desk = open(undefined, {
+    hear: () => Promise.resolve({ kind: "heard", text: "Explain satisfies." }),
+    came: (take) => {
+      asked(take)
+      return Promise.resolve(came)
+    },
+  })
+  fireEvent.click(screen.getByRole("button", { name: /next/i }))
+  expect(screen.queryByText(WORDS.reflect)).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: /next/i }))
+  // Offered though no card was picked, and it says nothing of home yet.
+  expect(screen.getByText(WORDS.reflect)).toBeTruthy()
+  expect(screen.queryByText(WORDS.came)).toBeNull()
+  expect(screen.getByRole("button", { name: /next/i })).toHaveProperty(
+    "disabled",
+    true
+  )
+  fireEvent.click(takeButton())
+  await flush(3_000)
+  fireEvent.click(takeButton())
+  await flush(1_000)
+  const take = desk.listed()[0]
+  expect(take.line).toBe(`${TYPESCRIPT.id}:reflection`)
+  expect(screen.getByText("Explain satisfies.")).toBeTruthy()
+  expect(screen.getByText(WORDS.cameWords(came))).toBeTruthy()
+  came = { kind: "listed", came: null }
+  await flush(60_000)
+  expect(screen.getByText(WORDS.cameWords(came))).toBeTruthy()
+  // Listed as waiting, it is asked for again within the hour and not each minute.
+  const before = asked.mock.calls.length
+  await flush(30 * 60_000)
+  expect(asked).toHaveBeenCalledTimes(before)
+  came = {
+    kind: "listed",
+    came: {
+      at: "2027-01-14T10:20:00Z",
+      outcome: "written",
+      page: { title: "What satisfies keeps", covers: "satisfies" },
+    },
+  }
+  await flush(31 * 60_000)
+  expect(screen.getByText(/What satisfies keeps/)).toBeTruthy()
+  // Never written over, so never asked for again.
+  const answered = asked.mock.calls.length
+  await flush(2 * 3_600_000)
+  expect(asked).toHaveBeenCalledTimes(answered)
+  expect(new Set(asked.mock.calls.flat())).toEqual(new Set([take.id]))
+})
+
+it("asks a round from before January 4 to look back on nothing", () => {
+  vi.setSystemTime(Date.parse("2026-12-30T18:00:00Z"))
+  open(undefined, {
+    also: [
+      {
+        ...REACT,
+        id: "2026-w53-nextjs",
+        topic: "nextjs",
+        opens: "2026-12-28T00:00:00-08:00",
+        due: "2027-01-03T23:59:00-08:00",
+        cards: REACT.cards.map((card) => ({ ...card, subject: "nextjs" })),
+      },
+    ],
+    opens: /^Next/,
+  })
+  expect(screen.getByText(/keeps a value/)).toBeTruthy()
+  expect(screen.queryByText(WORDS.reflect)).toBeNull()
+  // Its one card is its last page: the deck turns to nothing after it.
+  const next = screen.queryByRole("button", { name: /next/i })
+  if (next !== null) fireEvent.click(next)
+  expect(screen.queryByText(WORDS.reflect)).toBeNull()
+})
+
+it("keeps the look back said before when it is said again, and one under way as the page is left", async () => {
+  const desk = open()
+  fireEvent.click(screen.getByRole("button", { name: /next/i }))
+  fireEvent.click(screen.getByRole("button", { name: /next/i }))
+  const say = async (): Promise<void> => {
+    fireEvent.click(takeButton())
+    await flush(3_000)
+  }
+  await say()
+  fireEvent.click(takeButton())
+  await flush(1_000)
+  // Said for the round, so for no pick.
+  expect(screen.queryByText(/^Said when your pick/)).toBeNull()
+  await say()
+  act(() => systemBack())
+  await flush(1_000)
+  const kept = desk.listed()
+  expect(kept.map(({ line }) => line)).toContain(`${TYPESCRIPT.id}:reflection`)
+  expect(new Set(kept.map(({ line }) => line)).size).toBe(1)
+  // Both are kept, the later one in the first's place.
+  const inOrder = kept.sort((a, b) => a.takenAt - b.takenAt)
+  expect(inOrder.map(({ standing }) => standing)).toEqual([
+    "earlier",
+    undefined,
+  ])
+  fireEvent.click(screen.getByRole("button", { name: /^TypeScript/ }))
+  fireEvent.click(screen.getByRole("button", { name: /next/i }))
+  fireEvent.click(screen.getByRole("button", { name: /next/i }))
+  expect(takeButton()).toHaveProperty("disabled", false)
 })
 
 it("opens a set part-way through on its first card not picked", () => {

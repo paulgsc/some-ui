@@ -164,7 +164,7 @@ export const PHONE_LIMITS = {
     then: UNTIL_HOME,
   },
   quickfireTakes: {
-    what: "Quickfire reasons",
+    what: "Quickfire recordings",
     standing: waiting,
     atLimit: "refused",
     key: SEND_HOME,

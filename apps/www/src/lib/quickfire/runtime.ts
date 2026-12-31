@@ -20,6 +20,8 @@ import { copyForChat, reasonRef, roundOf } from "@some-ui/interview-week"
 import type { HeardAnswer } from "@some-ui/voice-capture"
 
 import type { PickOnCard } from "./reasons"
+import type { CameAnswer } from "./reflection"
+import { isSettled } from "./reflection"
 import type { QuickfireStore, SaidFor } from "./store"
 import { pickId } from "./store"
 
@@ -40,6 +42,8 @@ export type QuickfirePorts = {
   readonly home: PicksAtHome
   /** What home says of a take's words, by its id. Never rejects. */
   readonly hear: (take: string) => Promise<HeardAnswer>
+  /** What home says came of a reflection, by its id. Never rejects. */
+  readonly came: (take: string) => Promise<CameAnswer>
   /** Puts text on the clipboard; rejects when it is refused. */
   readonly write: (text: string) => Promise<void>
   /** Milliseconds since the epoch. */
@@ -58,6 +62,8 @@ export type QuickfireSnapshot = {
   readonly said: ReadonlyArray<SaidFor>
   /** What home last said of each reason asked about, by take. */
   readonly heard: ReadonlyMap<string, HeardAnswer>
+  /** What came of the reflections asked about, by take. */
+  readonly came: ReadonlyMap<string, CameAnswer>
 }
 
 export type Quickfire = {
@@ -85,6 +91,12 @@ export type Quickfire = {
   readonly watch: () => () => void
   /** Asks home what it heard in `take`, unless it has given words or is being asked. */
   readonly hear: (take: string) => void
+  /**
+   * Asks home what came of the reflection `take`, unless it is answered or
+   * being asked. One home lists as waiting is asked for again within the hour,
+   * no sooner: the night's run answers it.
+   */
+  readonly askCame: (take: string) => void
 }
 
 /**
@@ -171,25 +183,59 @@ function allPicks(
 const wordsOf = (answer: HeardAnswer | undefined): string | null =>
   answer?.kind === "heard" && answer.text.trim() !== "" ? answer.text : null
 
+/** How long a reflection home lists as waiting goes unasked. */
+const LOOK_AGAIN_MS = 3_600_000
+
+/** Asks home about one take at a time, each answer put beside the others. */
+function askEach<Answer>({
+  ask,
+  held,
+  isDone,
+  stands,
+  keep,
+}: {
+  readonly ask: (take: string) => Promise<Answer>
+  readonly held: () => ReadonlyMap<string, Answer>
+  /** Whether there is nothing to ask now. */
+  readonly isDone: (answer: Answer | undefined, take: string) => boolean
+  /** Whether an answer says what home knows, which one that doesn't never replaces. */
+  readonly stands: (answer: Answer) => boolean
+  readonly keep: (answers: ReadonlyMap<string, Answer>) => void
+}): (take: string) => void {
+  const asking = new Set<string>()
+  return (take) => {
+    if (isDone(held().get(take), take) || asking.has(take)) return
+    asking.add(take)
+    void ask(take).then((answer) => {
+      asking.delete(take)
+      const before = held().get(take)
+      if (before !== undefined && stands(before) && !stands(answer)) return
+      keep(new Map([...held(), [take, answer]]))
+    })
+  }
+}
+
 export function createQuickfire({
   store,
   home,
   hear,
+  came,
   write,
   now,
 }: QuickfirePorts): Quickfire {
   const listeners = createListeners()
+  const lookedAt = new Map<string, number>()
   const held = (): Pick<QuickfireSnapshot, "sets" | "picks" | "said"> => ({
     sets: openSets(store.sets(), now()),
     picks: allPicks(store.picks(), home.held()),
     said: store.said(),
   })
-  const asking = new Set<string>()
   let snapshot: QuickfireSnapshot = {
     ...held(),
     copy: { kind: "idle", seq: 0, what: null },
     notKept: false,
     heard: new Map(),
+    came: new Map(),
   }
   const set = (next: Partial<QuickfireSnapshot>): void => {
     snapshot = { ...snapshot, ...next }
@@ -304,19 +350,28 @@ export function createQuickfire({
         for (const stop of stops) stop()
       }
     },
-    hear: (take): void => {
-      if (wordsOf(snapshot.heard.get(take)) !== null || asking.has(take)) return
-      asking.add(take)
-      void hear(take).then((answer) => {
-        asking.delete(take)
-        // Silence is known, whatever keeps home from saying so again.
-        if (
-          snapshot.heard.get(take)?.kind === "heard" &&
-          answer.kind !== "heard"
-        )
-          return
-        set({ heard: new Map([...snapshot.heard, [take, answer]]) })
-      })
-    },
+    hear: askEach({
+      ask: hear,
+      held: () => snapshot.heard,
+      isDone: (answer) => wordsOf(answer) !== null,
+      // Silence is known, whatever keeps home from saying so again.
+      stands: ({ kind }) => kind === "heard",
+      keep: (heard) => set({ heard }),
+    }),
+    askCame: askEach({
+      ask: async (take) => {
+        const answer = await came(take)
+        // Only what home said holds for the hour; and by a clock that may move.
+        if (answer.kind === "listed") lookedAt.set(take, now())
+        return answer
+      },
+      held: () => snapshot.came,
+      isDone: (answer, take) =>
+        isSettled(answer) ||
+        (answer?.kind === "listed" &&
+          Math.abs(now() - (lookedAt.get(take) ?? 0)) < LOOK_AGAIN_MS),
+      stands: ({ kind }) => kind === "listed",
+      keep: (answers) => set({ came: answers }),
+    }),
   }
 }

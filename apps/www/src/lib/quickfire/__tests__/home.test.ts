@@ -205,6 +205,7 @@ function phoneOn(home: Home, stands = (): boolean => true): Phone {
   const quickfire = createQuickfire({
     store,
     home: copy,
+    came: () => Promise.resolve({ kind: "unreachable" }),
     hear: () => Promise.resolve({ kind: "heard", text: WORDS }),
     write: (text) => {
       copied.push(text)

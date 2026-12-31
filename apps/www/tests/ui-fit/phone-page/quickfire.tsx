@@ -56,6 +56,22 @@ const Quickfire = (): JSX.Element => {
               })
             )
           }),
+        came: () =>
+          new Promise((resolve) => {
+            addEventListener("fit:came", () =>
+              resolve({
+                kind: "listed",
+                came: {
+                  at: new Date(NOW).toISOString(),
+                  outcome: "refused",
+                  about: "how a sourdough starter keeps",
+                  why: "Readings are on the four subjects the cards ask about. ".repeat(
+                    6
+                  ),
+                },
+              })
+            )
+          }),
         store,
         write: () => Promise.reject(new Error("refused")),
         now: () => NOW,

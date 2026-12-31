@@ -1,0 +1,19 @@
+{
+  "id": "C3160",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/components/quickfire",
+    "apps/www/src/lib/quickfire/reflection.ts"
+  ],
+  "chose": "A round's reflection (#4697) is a page after its last card, one recording for the whole set, kept with Quickfire's reasons as `<set>:reflection`, a minute at most as they are. The page is there whether or not every card was picked, for weeks that open from January 4, 2027. Under the recording it shows what home heard and what came of it: waiting, a reading written, one that can't be, or no ask found. A written reading is named there and opens on home's Readings page.",
+  "options": [
+    "a page after the last card (this)",
+    "a card on the list of rounds; rejected: the cards it is about are no longer on screen",
+    "shown only once every card is picked; rejected: a round left part-way has something to say about it too",
+    "the reading opened on the phone; not now: home's Readings page has it, and the phone's own reader is a story of its own"
+  ],
+  "gray": "The owner asked to reflect after a round and to ask for a reading in it, and left open where on the phone that is and how much of the answer the phone shows.",
+  "undo": "Leave the page out of the deck. The recordings made stay kept, as every reason does.",
+  "refs": ["#4697", "#4469"]
+}

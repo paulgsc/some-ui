@@ -128,6 +128,9 @@ const DEVICE_MODULES = [
   "apps/www/src/lib/hunch-takes/**",
   "apps/www/src/lib/quickfire/**",
   "apps/www/src/components/quickfire/**",
+  // Home's Readings page reads the same list once it opens these (#4697), and
+  // takes this line away.
+  "apps/www/src/lib/readings-asked.ts",
   "apps/www/src/lib/day-takes/**",
   "apps/www/src/lib/moves/**",
   "apps/www/src/lib/my-data/**",

@@ -110,6 +110,8 @@ export type TakeTold = {
 export type AboutPortWords = {
   readonly week: (n: number) => string
   readonly read: string
+  /** A reflection on a round of Quickfire. */
+  readonly lookedBack: string
   readonly gameOn: (day: string) => string
   readonly aGame: string
   /** The play a bite was matched to: its quarter (5 and on are overtime) and clock. */
@@ -323,14 +325,20 @@ export const ABOUT_PORTS: Readonly<Record<OtherOf, AboutPort>> = {
   },
   // A hunch spoken in KPLAY's shop: its words are what home heard.
   hunch: () => ({ kind: "hunch", topic: null, parts: [] }),
-  // Why a Quickfire pick was made: its ref is `<week>-<topic>:<card>`.
+  // Why a Quickfire pick was made: its ref is `<set>:<card>`; or a
+  // reflection on the whole round, `<set>:reflection`. A later round's set ends in its number.
   quickfire: ({ ref }, _names, words) => {
-    const [week, on] =
-      /^(\d{4}-w\d{2})-([a-z]+):q\d+$/.exec(ref)?.slice(1) ?? []
+    const [week, on, said] =
+      /^(\d{4}-w\d{2})-([a-z]+)(?:-\d)?:(q\d+|reflection)$/
+        .exec(ref)
+        ?.slice(1) ?? []
     return {
       kind: "quickfire",
       topic: weekTopic("quickfire", week, words),
-      parts: present([on === undefined ? spoken(ref) : spoken(on)]),
+      parts: present([
+        on === undefined ? spoken(ref) : spoken(on),
+        said === "reflection" ? words.lookedBack : null,
+      ]),
     }
   },
   // Why I let an ask pass (C3095): its ref is the ask's id, which says nothing.

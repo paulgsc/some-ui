@@ -10,6 +10,7 @@ import type { HeardAnswer, NoRoom } from "@some-ui/voice-capture"
 import { whenSaid } from "@/lib/journey"
 
 import type { SetsLook } from "./home"
+import type { CameAnswer } from "./reflection"
 
 const LEVELS: Record<Level, string> = {
   everyday: "Comes up most days",
@@ -101,6 +102,56 @@ function heardWords(answer: HeardAnswer | undefined): string {
   }
 }
 
+/** What came of a reflection, or why this phone can't say; undefined until it has asked. */
+function cameWords(answer: CameAnswer | undefined): string {
+  if (answer === undefined) return "Asking home."
+  switch (answer.kind) {
+    case "listed": {
+      const { came } = answer
+      if (came === null)
+        return "Not read yet. It is read the night after home hears it, and a reading you ask for in it is written then, three a night at most. Home's Readings page says what came of it too."
+      switch (came.outcome) {
+        case "written": {
+          return `Your reading is written: “${came.page.title}”. It's on home's Readings page.`
+        }
+        case "refused": {
+          return `No reading on this: ${came.about}. ${came.why}`
+        }
+        case "none": {
+          return "It was read, and no ask for a reading was found in it."
+        }
+        case "unknown": {
+          return "This version of the app can't read what came of it."
+        }
+        default: {
+          return assertNever(came)
+        }
+      }
+    }
+    case "busy": {
+      return "This phone will ask home again in a minute."
+    }
+    case "notHeld": {
+      return "Home doesn't have it yet."
+    }
+    case "olderHome": {
+      return "Home can't say yet. It needs its next update."
+    }
+    case "unpaired": {
+      return "This phone isn't paired with home, which is what keeps readings."
+    }
+    case "unreadable": {
+      return "This version of the app can't read what home says of it."
+    }
+    case "unreachable": {
+      return "Home didn't answer when this phone last asked."
+    }
+    default: {
+      return assertNever(answer)
+    }
+  }
+}
+
 export const QUICKFIRE_WORDS = {
   title: "Quickfire",
   line: "Short questions: pick an answer, then say why.",
@@ -135,6 +186,14 @@ export const QUICKFIRE_WORDS = {
   /** Over what home heard in the reason above. */
   heard: "What home heard",
   heardWords,
+  /** The page after a round's last card. */
+  reflect: "Look back on this round",
+  reflectLine:
+    "Say what these cards showed you. You can ask for a reading too, on Rust, TypeScript, React or Next.js: say what you want it to explain.",
+  reflectSay: "Say it",
+  /** Over what came of what was said there. */
+  came: "What came of it",
+  cameWords,
   /** Under a card once something is picked. The video teaches a dozen of the week's cards. */
   told: "This week's video goes over what you missed, as far as it has room. You can still change your pick.",
   copy: "Copy for a chatbot",
@@ -145,8 +204,8 @@ export const QUICKFIRE_WORDS = {
   /** While this phone keeps no new reason. */
   noRoom: {
     untilHome:
-      "This phone holds as many reasons as it can until home has them. Get them home, then say this one.",
+      "This phone holds as many recordings as it can until home has them. Get them home, then say this one.",
     checking:
-      "This phone is checking which of your reasons home has. Try again in a moment.",
+      "This phone is checking which of your recordings home has. Try again in a moment.",
   } satisfies Readonly<Record<NoRoom, string>>,
 } as const
