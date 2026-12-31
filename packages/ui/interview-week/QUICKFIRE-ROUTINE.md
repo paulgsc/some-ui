@@ -52,7 +52,9 @@ it, and never write an answer in the summary, an issue or a pull request.
 2. **Prepare:** `pnpm quickfire prepare --from <run>`. It writes
    `<run>/bundle.json` and prints what is owed. When it says `sets owed: none`
    and `essays owed: none`, go to step 7.
-   A run owes at most one set a language, so at most 20 cards and an essay.
+   A run owes at most one set a language, so at most 20 cards and an essay. A
+   language one of whose sets this week can't be read (`unread`) is owed no more
+   until the next week, since what it asked isn't known.
 3. **Write `<run>/values.json`** from the bundle, as "What you write" says.
 4. **Finish:** `pnpm quickfire finish --from <run>`. It proves every card and
    writes to `<run>/out` each set and each essay that passes, listed under

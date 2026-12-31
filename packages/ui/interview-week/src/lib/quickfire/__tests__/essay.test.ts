@@ -1196,8 +1196,10 @@ describe("a week with more cards than an essay teaches", () => {
           Object.fromEntries(
             [0, 1, 2, 3, 4].map((i) => [
               i,
-              // Rust is missed every day, React once, the others never.
-              topic === "rust" || (topic === "react" && round === 5 && i === 2)
+              // Rust and TypeScript are missed every day, React once, Next.js never.
+              topic === "rust" ||
+              topic === "typescript" ||
+              (topic === "react" && round === 5 && i === 2)
                 ? "wrong"
                 : "right",
             ])
@@ -1209,9 +1211,9 @@ describe("a week with more cards than an essay teaches", () => {
     expect(
       owed.sets.map(({ set, cards }) => `${set}: ${cards.length}`)
     ).toEqual([
+      // Ties go by round, so neither takes every place.
       "2027-w02-rust: 5",
-      "2027-w02-rust-2: 4",
-      "2027-w02-typescript: 1",
+      "2027-w02-typescript: 5",
       "2027-w02-react-5: 1",
       "2027-w02-nextjs: 1",
     ])
@@ -1227,12 +1229,40 @@ describe("a week with more cards than an essay teaches", () => {
       "Chapter 3. React.",
       "Chapter 4. Next.js.",
     ])
-    expect(shotText(cut, "rust-2-q1")).toContain("RUST · CARD 6 OF 9")
-    // It can't name them all, and every one missed is named.
-    const lines = cut.description?.split("\n") ?? []
-    expect(lines.at(-1)).toMatch(/^And \d+ more/)
-    expect(lines.filter((line) => line.startsWith("Rust"))).toHaveLength(26)
+    expect(shotText(cut, "react-5-q3")).toContain("REACT · CARD 1 OF 1")
+    expect(shotText(cut, "rust-q5")).toContain("RUST · CARD 5 OF 5")
     expect(shotText(cut, "close")).toContain("128 more cards were asked")
+  })
+
+  it("numbers a language's cards over its rounds, each scene by its own name", () => {
+    const owed = ready([
+      picks(many("rust", "First", 2), { 0: "wrong", 1: "wrong" }),
+      picks(many("rust", "Second", 2, 2), { 0: "wrong", 1: "wrong" }),
+    ])
+    const cut = made(owed, plain(owed))
+    expect(shotText(cut, "rust-q2")).toContain("CARD 2 OF 4")
+    expect(shotText(cut, "rust-2-q1")).toContain("CARD 3 OF 4")
+  })
+
+  it("names one picked wrong though the description can't hold them all", () => {
+    const long = `${"long ".repeat(26)}ones`
+    const all = Object.fromEntries(
+      Array.from({ length: 12 }, (_, i) => [i, "wrong" as const])
+    )
+    const owed = ready([
+      ...["rust", "typescript", "react"].map((topic) =>
+        held(twelve(topic, long), PICKED)
+      ),
+      picks(twelve("nextjs", long), all),
+    ])
+    const missed = owed.untaught.filter(({ again }) => again)
+    expect(missed.length).toBeGreaterThan(0)
+    expect(missed.every(({ topic }) => topic === "nextjs")).toBe(true)
+    const lines = made(owed, plain(owed)).description?.split("\n") ?? []
+    expect(lines.at(-1)).toMatch(/^And \d+ more/)
+    expect(lines.filter((line) => line.startsWith("Next.js"))).toHaveLength(
+      missed.length
+    )
   })
 
   it("says how many aren't taught, and names each in the description", () => {

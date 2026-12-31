@@ -190,6 +190,14 @@ const askedAs = ({ question, code }: QuickfireCard): Asked => ({
   code: code?.text ?? null,
 })
 
+/** Whether home has a pick on every card of the set. */
+const isAnswered = ({ set, record }: SetHeld): boolean =>
+  set.cards.every(
+    ({ id }) =>
+      record?.cards.some(({ card, pick }) => card === id && pick !== null) ===
+      true
+  )
+
 /** The facts of one subject to ask again in `week`, what was missed first. */
 function againIn(held: ReadonlyArray<SetHeld>, week: string): Array<CardSlot> {
   const judged = held.flatMap((one) =>
@@ -198,9 +206,11 @@ function againIn(held: ReadonlyArray<SetHeld>, week: string): Array<CardSlot> {
   const newest = judged.reduce((most, j) => (j.week > most ? j.week : most), "")
   // Asked since home's newest record, so its pick is still to be read.
   const pending = new Set(
-    cardsOf(held.filter(({ set }) => weekOf(set) > newest)).map(
-      ({ concept }) => concept.id
-    )
+    cardsOf(
+      held.filter(
+        ({ set, record }) => weekOf(set) >= newest && record?.closed !== true
+      )
+    ).map(({ concept }) => concept.id)
   )
   const due = dueAt(recordOf(judged), week, pending)
   const cards = cardsOf(held)
@@ -307,29 +317,25 @@ function essaysOf(
 
 /**
  * The round of `topic` that `week` is owed now, or null. `put` are the sets
- * put and `spent` the ids no set can take: a key never changes, so the round
- * of one whose set was never put is passed over. Whether the newest put is
- * answered is home's record of it alone, so a key that can't be read holds
- * back no round.
+ * put, by id, each with what was read of it, and `spent` the ids no set can
+ * take: a key never changes, so the round of one whose set was never put is
+ * passed over. One that can't be read holds back the rounds after it, since
+ * what it asked isn't known and would be asked twice.
  */
 function roundOwed(
   topic: Subject,
   week: string,
-  put: ReadonlySet<string>,
-  spent: ReadonlySet<string>,
-  records: ReadonlyArray<SetRecord>
+  put: ReadonlyMap<string, SetHeld | null>,
+  spent: ReadonlySet<string>
 ): number | null {
   const rounds = Array.from({ length: ROUNDS_MOST }, (_, i) => i + 1)
-  const lastIn = (ids: ReadonlySet<string>): number =>
-    Math.max(0, ...rounds.filter((n) => ids.has(setIdOf(week, topic, n))))
-  const newest = lastIn(put)
-  if (newest > 0) {
-    const id = setIdOf(week, topic, newest)
-    const cards = records.find(({ set }) => set === id)?.cards ?? []
-    if (cards.length === 0 || cards.some(({ pick }) => pick === null))
-      return null
-  }
-  const next = Math.max(newest, lastIn(spent)) + 1
+  const idOf = (round: number): string => setIdOf(week, topic, round)
+  const given = rounds.filter((n) => put.has(idOf(n)))
+  if (given.some((n) => put.get(idOf(n)) === null)) return null
+  const newest = put.get(idOf(given.at(-1) ?? 0))
+  if (newest != null && !isAnswered(newest)) return null
+  const passed = rounds.filter((n) => spent.has(idOf(n)))
+  const next = Math.max(0, ...given, ...passed) + 1
   return next > ROUNDS_MOST ? null : next
 }
 
@@ -350,12 +356,12 @@ export function prepareQuickfire(input: {
   const records = indexSets(input.index)
   const unread: Array<Bundle["unread"][number]> = []
   const held: Array<SetHeld> = []
-  const put = new Set<string>()
+  const put = new Map<string, SetHeld | null>()
   const spent = new Set<string>()
   for (const { name, body } of brief) {
     const id = SET_FILE.exec(name)?.[1]
     if (id === undefined) continue
-    put.add(id)
+    put.set(id, null)
     const read = readSet(body)
     if (!read.ok) {
       unread.push({ name, why: read.problems.join("; ") })
@@ -372,11 +378,13 @@ export function prepareQuickfire(input: {
       unread.push({ name: file.name, why: key.problems.join("; ") })
       continue
     }
-    held.push({
+    const one = {
       set,
       key: key.key,
       record: records.find((record) => record.set === id) ?? null,
-    })
+    }
+    put.set(id, one)
+    held.push(one)
   }
   for (const { name } of input.keys) {
     const id = KEY_FILE.exec(name)?.[1]
@@ -389,7 +397,7 @@ export function prepareQuickfire(input: {
     schema: BUNDLE_SCHEMA,
     now: now.toISOString(),
     sets: SUBJECTS.flatMap((topic) => {
-      const round = roundOwed(topic, week, put, spent, records)
+      const round = roundOwed(topic, week, put, spent)
       return round === null
         ? []
         : [setSlot(topic, held, input.published, week, round)]

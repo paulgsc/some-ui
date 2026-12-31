@@ -368,6 +368,80 @@ describe("what a week is owed", () => {
     expect(owed(...full)).toBeUndefined()
   })
 
+  it("holds back a subject's next round while one of its week can't be read, or home lists it in part", () => {
+    const answered: Put = {
+      made: put(week(2), ["a", "b"]),
+      picks: ["right", "wrong"],
+      open: true,
+    }
+    const second: Put = {
+      made: put(week(2), ["c"], "rust", 2),
+      picks: ["right"],
+      open: true,
+    }
+    const topics = (over: object, ...puts: ReadonlyArray<Put>): Array<string> =>
+      prepareQuickfire({
+        now: week(2),
+        ...mailbox(puts),
+        ...over,
+      }).sets.map(({ topic }) => topic)
+    expect(topics({}, answered, second)).toContain("rust")
+    // What the first asked isn't known, so another could ask it again.
+    const { keys, index } = mailbox([answered, second])
+    expect(topics({ keys: keys.slice(1) }, answered, second)).toEqual([
+      "typescript",
+      "react",
+      "nextjs",
+    ])
+    const partly = JSON.parse(JSON.stringify(index))
+    partly.sets[1].cards = []
+    expect(topics({ index: partly }, answered, second)).not.toContain("rust")
+    const one = JSON.parse(JSON.stringify(mailbox([answered]).index))
+    one.sets[0].cards.pop()
+    expect(topics({ index: one }, answered)).not.toContain("rust")
+  })
+
+  it("waits for a round home hasn't listed, though another of its week is", () => {
+    const missed: Put = {
+      made: put(week(1), ["a", "b"]),
+      picks: ["wrong", "wrong"],
+    }
+    const first: Put = { made: put(week(2), ["new"]), picks: ["right"] }
+    const unlisted: Put = { made: put(week(2), ["a", "b"], "rust", 2) }
+    const bundle = prepareQuickfire({
+      now: week(3),
+      ...mailbox([missed, first, unlisted]),
+    })
+    expect(againIn(bundle)).toEqual([])
+  })
+
+  it("judges no week by picks home listed while it ran", () => {
+    const stale: Put = {
+      made: put(week(1), ["a"]),
+      picks: ["wrong"],
+      open: true,
+    }
+    const bundle = prepareQuickfire({ now: week(2), ...mailbox([stale]) })
+    expect(againIn(bundle)).toEqual([])
+    expect(bundle.essays).toEqual([])
+  })
+
+  it("passes over each round whose key alone was put", () => {
+    const { keys } = mailbox([{ made: put(week(2), ["z"], "rust", 3) }])
+    const answered: Put = {
+      made: put(week(2), ["a"]),
+      picks: ["right"],
+      open: true,
+    }
+    const held = mailbox([answered])
+    const bundle = prepareQuickfire({
+      now: week(2),
+      ...held,
+      keys: [...held.keys, ...keys],
+    })
+    expect(rustIn(bundle).id).toBe("2027-w02-rust-4")
+  })
+
   it("starts each week at its first round, whatever the last week left", () => {
     const first: Put = { made: put(week(1), ["a"]), picks: ["right"] }
     const left: Put = { made: put(week(1), ["b"], "rust", 2), picks: [null] }
@@ -624,6 +698,33 @@ describe("QP1: a card whose key isn't proved is never offered", () => {
       "quickfire-set-2027-w02-rust.json",
     ])
     expect(JSON.stringify(made.files[1]?.body)).not.toMatch(/It does|fn main/)
+  })
+
+  it("offers a later round under its own number, key and set alike", async () => {
+    const answered: Put = {
+      made: put(week(2), ["a"]),
+      picks: ["right"],
+      open: true,
+    }
+    const bundle = prepareQuickfire({ now: week(2), ...mailbox([answered]) })
+    const id = "2027-w02-rust-2"
+    const { files } = await finishQuickfire({
+      bundle,
+      values: {
+        schema: "some-ui.quickfire-values/1",
+        sets: [{ id, cards: five() }],
+        essays: [],
+      },
+      proving: PROVING,
+      published: PUBLISHED,
+      commit: "a".repeat(40),
+      date: "2027-01-12",
+      resumeEmployers: [],
+    })
+    expect(files).toMatchObject([
+      { name: `quickfire-key-${id}.json`, body: { set: id } },
+      { name: `quickfire-set-${id}.json`, body: { id } },
+    ])
   })
 
   const refused: Array<[string, object, string]> = [
