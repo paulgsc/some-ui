@@ -105,7 +105,7 @@ its artifact:
 | Pages          | Environment approval (`pages-release`); dispatch deploys directly | None                                           |
 | Mobile APK     | Environment approval (`mobile-release`), including dispatch       | None                                           |
 | Docker (`www`) | Merge its version PR                                              | `changeset-release/www-docker`                 |
-| Extensions     | Merge the reviewed AMO build/notes PR                             | `changeset-release/extension-suspender-ledger` |
+| Extensions     | Merge the AMO release PR, then approve `amo-release` (AMO1)       | `changeset-release/extension-suspender-ledger` |
 | WASM crates    | Merge their version PR                                            | `changeset-release/wasm`                       |
 | Node packages  | Manual dispatch to version intents, then merge their PR           | `changeset-release/node`                       |
 

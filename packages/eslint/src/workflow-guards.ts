@@ -36,6 +36,15 @@
 // runs, and a `docker/build-push-action` step turns off its build-record
 // upload, which no family declares.
 //
+// AMO1 (extensions/docs/amo-compliance.md, "Who approves a submission"): a
+// submission to addons.mozilla.org waits on the owner. The AMO credentials,
+// `web-ext sign` and any whole-`secrets` dump are named only in
+// AMO_SIGN_FILE, and there every job that names a secret or `web-ext` needs
+// the job that calls `_environment-approval.yml` with `environment:
+// amo-release`, and has no `if:` of its own, since `always()` or `failure()`
+// would run it after the approval is refused. A missing approval job fails
+// every such job, and so does a job written in a shape this can't read.
+//
 // Paths filters (CD1, `_detect-changes.yml`): a `dorny/paths-filter` step
 // whose `predicate-quantifier` is `some` (its default) writes no leading-`!`
 // pattern. Under `some` a file counts when any pattern matches it, and a
@@ -64,6 +73,9 @@ const RS1_FINGERPRINT =
   "2c118ae52a4c18f0057f8f05e25d3d1b9faa88e77e05103e0c4dd5650bf7e6a2"
 const SNAPSHOT_BRANCH = "bot/server-route-snapshot"
 export const RETENTION_FILE = ".github/workflows/retention.yml"
+export const AMO_SIGN_FILE = ".github/workflows/_extension-sign.yml"
+const AMO_ENVIRONMENT = "amo-release"
+const APPROVAL_WORKFLOW = "./.github/workflows/_environment-approval.yml"
 
 /**
  * UF1 (#3944): every ui-fit spec runs on a PR, at every phone and panel
@@ -106,6 +118,27 @@ export type WorkflowViolation =
     }
   | { readonly kind: "rs2Named"; readonly file: string; readonly line: number }
   | { readonly kind: "uiFitUnrun"; readonly file: string }
+  | {
+      readonly kind: "amoOutsideSign"
+      readonly file: string
+      readonly line: number
+    }
+  | {
+      readonly kind: "amoUnapproved"
+      readonly file: string
+      readonly line: number
+      readonly job: string
+    }
+  | {
+      readonly kind: "amoHoisted"
+      readonly file: string
+      readonly line: number
+    }
+  | {
+      readonly kind: "amoUnreadable"
+      readonly file: string
+      readonly line: number
+    }
   | {
       readonly kind: "artifactUndeclared"
       readonly file: string
@@ -1063,6 +1096,130 @@ export function findRs2Violations(
   return violations
 }
 
+// What can submit to AMO: its credentials, the CLI's submit command (or a
+// `web-ext` whose subcommand a line continuation hides), or every secret at
+// once. Case-insensitive because expressions are (`toJson`).
+const AMO_REACH =
+  /\bAMO_(?:JWT|UPLOAD)|web-ext\b(?:[\s\\]*sign\b|\s*\\\s*$)|to_?json\s*\(\s*secrets\s*\)/i
+// Inside AMO_SIGN_FILE, what makes a job need the owner's approval.
+const SIGN_JOB_REACH = /\bsecrets\b|web-ext/i
+// Outside its jobs: a secret's value, not the `secrets:` a caller hands over.
+const HOISTED_REACH = /\$\{\{[^}]*\bsecrets\b|web-ext/i
+const JOB_HEADER = /^ {2}([\w-]+):\s*(?:#.*)?$/
+
+type Job = {
+  readonly name: string
+  readonly line: number
+  readonly body: ReadonlyArray<string>
+}
+
+// The top-level jobs of a workflow written with two-space indentation, each
+// with its body (the lines up to the next job or top-level key), and the
+// first line that isn't in that shape: `jobs:` missing or written in flow
+// style, or a job whose name is quoted or indented by another width.
+function jobsOf(lines: ReadonlyArray<string>): {
+  readonly jobs: ReadonlyArray<Job>
+  /** Where the jobs section begins and ends, as line indexes. */
+  readonly section: readonly [number, number]
+  readonly unread: number | null
+} {
+  const start = lines.findIndex((line) => /^jobs:\s*(?:#.*)?$/.test(line))
+  if (start === -1) return { jobs: [], section: [0, 0], unread: 1 }
+  const after = lines.findIndex((line, i) => i > start && /^[^\s#]/.test(line))
+  const end = after === -1 ? lines.length : after
+  const jobs: Array<{ name: string; line: number; body: Array<string> }> = []
+  let unread: number | null = null
+  for (let i = start + 1; i < end; i += 1) {
+    const line = lines[i] ?? ""
+    const header = JOB_HEADER.exec(line)
+    if (header) {
+      jobs.push({ name: header[1] ?? "", line: i + 1, body: [] })
+      continue
+    }
+    const job = jobs.at(-1)
+    // A job's own keys start at four spaces; anything nearer the margin, or
+    // before the first job, is a job this can't read.
+    if (!isBlankOrComment(line) && (!job || !/^ {4}/.test(line)))
+      unread ??= i + 1
+    job?.body.push(line)
+  }
+  return { jobs, section: [start, end], unread }
+}
+
+// The jobs a job's `needs:` names, inline (`needs: a`, `needs: [a, b]`) or as
+// a block list.
+function needsOf(body: ReadonlyArray<string>): Set<string> {
+  const names = new Set<string>()
+  const index = body.findIndex((line) => /^ {4}needs:/.test(line))
+  if (index === -1) return names
+  const inline = (body[index] ?? "")
+    .replace(/^ {4}needs:/, "")
+    .replace(/#.*/, "")
+  for (const name of inline.replaceAll(/[[\]"']/g, "").split(",")) {
+    if (name.trim() !== "") names.add(name.trim())
+  }
+  for (const line of body.slice(index + 1)) {
+    const item = /^ {6}-\s*["']?([\w-]+)/.exec(line)
+    if (!item) break
+    names.add(item[1] ?? "")
+  }
+  return names
+}
+
+function isAmoApproval(job: Job): boolean {
+  const code = job.body.filter((line) => !isBlankOrComment(line))
+  return (
+    code.some((line) => line.trim() === `uses: ${APPROVAL_WORKFLOW}`) &&
+    code.some((line) => line.trim() === `environment: ${AMO_ENVIRONMENT}`)
+  )
+}
+
+export function findAmoViolations(
+  file: string,
+  text: string
+): Array<WorkflowViolation> {
+  const lines = text.split(/\r?\n/)
+  if (file !== AMO_SIGN_FILE) {
+    const violations: Array<WorkflowViolation> = []
+    lines.forEach((line, index) => {
+      if (AMO_REACH.test(line)) {
+        violations.push({ kind: "amoOutsideSign", file, line: index + 1 })
+      }
+    })
+    return violations
+  }
+  const { jobs, section, unread } = jobsOf(lines)
+  if (unread !== null) return [{ kind: "amoUnreadable", file, line: unread }]
+  // A credential in a workflow-level `env:` reaches every job, approved or not.
+  const hoisted = lines.findIndex(
+    (line, i) =>
+      (i < section[0] || i >= section[1]) &&
+      !isBlankOrComment(line) &&
+      HOISTED_REACH.test(line)
+  )
+  if (hoisted !== -1) return [{ kind: "amoHoisted", file, line: hoisted + 1 }]
+  const approvals = new Set(jobs.filter(isAmoApproval).map((job) => job.name))
+  return jobs
+    .filter((job) => !approvals.has(job.name))
+    .filter((job) =>
+      job.body.some(
+        (line) => !isBlankOrComment(line) && SIGN_JOB_REACH.test(line)
+      )
+    )
+    .filter(
+      (job) =>
+        // Quoted or spaced (`"if" :`) as YAML allows.
+        job.body.some((line) => /^ {4}["']?if["']?\s*:/.test(line)) ||
+        ![...needsOf(job.body)].some((n) => approvals.has(n))
+    )
+    .map((job) => ({
+      kind: "amoUnapproved" as const,
+      file,
+      line: job.line,
+      job: job.name,
+    }))
+}
+
 export function isGuardedWorkflowPath(path: string): boolean {
   return (
     /^\.github\/workflows\/[^/]+\.ya?ml$/.test(path) ||
@@ -1096,6 +1253,18 @@ export function describeWorkflowViolation(v: WorkflowViolation): string {
     }
     case "rs2Named": {
       return `${v.file}:${v.line}: names ${SNAPSHOT_BRANCH}. Only ${RS1_FILE} may (RS2, CLAUDE.md, "Cross-repo coupling"); paulgsc/server's routes.yml is that PR's one writer.`
+    }
+    case "amoOutsideSign": {
+      return `${v.file}:${v.line}: names an AMO credential, \`web-ext sign\` or every secret at once. Only ${AMO_SIGN_FILE} may, behind the owner's \`${AMO_ENVIRONMENT}\` approval (AMO1, extensions/docs/amo-compliance.md): call that workflow instead.`
+    }
+    case "amoUnapproved": {
+      return `${v.file}:${v.line}: job "${v.job}" reaches a secret or web-ext without needing a job that calls ${APPROVAL_WORKFLOW} with \`environment: ${AMO_ENVIRONMENT}\`, or has an \`if:\` that could run it after that approval is refused. Nothing goes to AMO before the owner approves it (AMO1).`
+    }
+    case "amoHoisted": {
+      return `${v.file}:${v.line}: names a secret outside a job, where every job can read it, approved or not (AMO1). Name it in the job that needs the owner's approval.`
+    }
+    case "amoUnreadable": {
+      return `${v.file}:${v.line}: this check can't read the jobs here, so it can't tell that each waits for the owner (AMO1). Write \`jobs:\` on its own line and each job's name unquoted, two spaces in.`
     }
     case "uiFitUnrun": {
       return `${v.file}: no step in ${UI_FIT_RUNNER} runs it, so what it measures can break with every check green (UF1, #3944). Add it to the ui-fit step's list of specs.`
