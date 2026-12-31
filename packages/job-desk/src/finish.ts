@@ -12,11 +12,12 @@ import { trashable } from "./trash"
  * - an outcome `reply` whose note is a board's message notice's line
  *   (`noticeBoardOf`; JM1, C2435), never another `reply`;
  * - an application a confirmation recorded (C2231), which can't be taken
- *   back on the phone.
+ *   back on the phone;
+ * - news that an application goes on (#4714).
  *
  * An outcome I took back (`withdrawals`), at any age, is left, and so is a
  * message anything else kept of it holds (`./trash`, TM1): a reply that waits,
- * another ask, a booking. One whose ask I let pass is step 9's.
+ * another ask, a booking. One whose asks are over is step 9's.
  */
 export const finishWork = (
   input: Pick<OwedInput, "mail" | "recorded">

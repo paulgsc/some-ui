@@ -1,5 +1,6 @@
 import { addDays, signalMay } from "@some-ui/core-utils"
 
+import type { Applications } from "./applications"
 import { BOOKING_SCHEMA } from "./booking"
 import type { AskSent, JobBrief } from "./brief"
 import { replacedIn, standingBriefs, stepOf } from "./brief"
@@ -7,6 +8,7 @@ import type { Owed, OwedInput } from "./brief-owed"
 import { waitingOf } from "./brief-owed"
 import type { MailEvent } from "./mail"
 import { standingAnswers } from "./next-step"
+import { overIn } from "./over"
 import type { NextStepKind } from "./request"
 import {
   dueDay,
@@ -24,12 +26,9 @@ import { WAITING_OUTCOMES } from "./waiting"
  * 4 and 9, JOBMAIL-ACT), decided by code so the model only reads
  * mail (as `owed` decides the decks).
  *
- * - `trash`: the `mail-<message id>` of each message whose asks I all let
- *   pass on the phone (`no-go` standing), while nothing else kept of it holds
- *   it (`./trash`). The owner, 2026-12-10: "I don't feel comfortable,
- *   so actually you can go ahead and trash the email." My answer is what
- *   makes the pass sure, so it trashes nothing else; a reply I took back
- *   (`withdrawals`) is left alone.
+ * - `trash`: the `mail-<message id>` of each message whose asks and bookings
+ *   are all over (`./over`, TM3), while nothing else kept of it holds it
+ *   (`./trash`, TM1). A reply I took back (`withdrawals`) is left alone.
  * - `due`: each step with a deck that I neither answered nor the pass
  *   settled, of an application nothing ended since (`endedIn`), whose day
  *   (`dueDay`) is before `today`, oldest first, at most `MAX_DUE_PER_RUN`;
@@ -95,6 +94,8 @@ export type StepWorkInput = OwedInput & {
   }>
   /** Today in America/Los_Angeles. */
   readonly today: string
+  /** The picks I took (`applicationsOf`), each a sending of its job. */
+  readonly picks: Applications["picks"]
 }
 
 /**
@@ -198,7 +199,6 @@ export function stepWork(input: StepWorkInput): {
 } {
   const withdrawn = withdrawnIn(input)
   const answers = standingAnswers(input.recorded.flatMap((d) => d.nextSteps))
-  const trash = trashable(input, withdrawn)["let-pass"]
   const settled = settledIn(input.mail)
   const decks = standingBriefs(input.briefs)
   const steps = waitingOf(input)
@@ -210,6 +210,11 @@ export function stepWork(input: StepWorkInput): {
     asks,
     answers,
     input.mail
+  )
+  const { over: trash } = trashable(
+    input,
+    withdrawn,
+    overIn({ ...input, decks, answers, replaced, withdrawn })
   )
   // One settlement a step (`stepFileName`): with one kept, none is written.
   const settlements = new Set(

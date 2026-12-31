@@ -213,6 +213,7 @@ describe("what the mail pass does about my steps", () => {
     recorded: [],
     held: [],
     briefs: [],
+    picks: [],
     since: "2026-07-14",
     today: "2026-12-10",
     ...part,
@@ -222,10 +223,11 @@ describe("what the mail pass does about my steps", () => {
     file: brief,
   })
 
-  it("trashes each reply I let pass, and only those", () => {
+  it("trashes each reply I let pass or did, and none that still waits", () => {
     const work = stepWork(
       input({
         mail: [outcome("mail-1"), outcome("mail-2"), outcome("mail-3")],
+        briefs: [held(deck("mail-2", "2026-12-05"))],
         recorded: [
           decisions({
             nextSteps: [
@@ -241,7 +243,7 @@ describe("what the mail pass does about my steps", () => {
         ],
       })
     )
-    expect(work.trash).toEqual(["mail-1"])
+    expect(work.trash).toEqual(["mail-1", "mail-2"])
   })
 
   it("leaves a reply I took back, whatever I answered", () => {
@@ -648,6 +650,7 @@ describe("which steps are owed a mock session (#3844)", () => {
     rehearsalsOwed({
       mail: [],
       recorded: [],
+      picks: [],
       held: [],
       briefs: [],
       since: "2026-07-14",
@@ -841,6 +844,7 @@ describe("the exact request's steps (#4555, gates 2 to 4)", () => {
       since: "2026-07-14",
       held: [],
       briefs,
+      picks: [],
       today,
     }
     return {

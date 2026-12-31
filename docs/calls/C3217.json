@@ -1,0 +1,16 @@
+{
+  "id": "C3217",
+  "made": "2026-12-31",
+  "by": "owner",
+  "moves": "C3167",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL-EVERY.md",
+    "some-ui:docs/learner-data-authority.md"
+  ],
+  "chose": "The owner (2026-12-31, on #4727, dictated): \"Let's be careful about the trashing. … it's mostly I don't want it in my view. … But … for telemetry and for analysis and back history and backtesting and verification, we might want those emails … we have like two levels of trash … the archived level, like if I try to reach for it, I wouldn't see it … And then there's the actual trash. … in the first layer, the routine can always find it … we do schedule it to be gone forever, but we first schedule it to be in the first layer, so that there's some period of time T\". So finished job mail leaves the inbox for a first, hidden layer, and goes to the trash only later, where C3167 sent it there at once.",
+  "undo": "A call by the owner that moves this one. What is under the label can be put back in the inbox.",
+  "refs": [
+    "#4548",
+    "#4727"
+  ]
+}

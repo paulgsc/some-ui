@@ -104,15 +104,17 @@ describe("TM2: what no check has settled is never trashed", () => {
     // The next run stops before it reads it again.
     lists.push(list(SECOND, { b2: "unrelated" }))
     expect(goes(mail, lists)).toEqual([])
-    // One reads it whole and keeps the rest: news that it goes on holds it
-    // (TM1), and with nothing more to keep, it goes.
+    // One reads it whole and keeps the rest: a request holds it (TM1), and
+    // with nothing more to keep, it goes.
     lists.push(list(THIRD, { a1: "nothing-to-do" }))
     const more: MailEvent = {
-      schema: "some-ui.job-going-on/1",
+      schema: "some-ui.job-outcome/1",
       id: "mail-a1-a2",
       fingerprint: "acme|clerk|remote",
+      outcome: "interview",
       on: START,
       sent: noon(START),
+      note: OUTCOME_NOTES.interview,
     }
     expect(goes([...mail, more], lists)).toEqual([])
     expect(goes(mail, lists)).toEqual(["mail-a1"])
@@ -202,6 +204,60 @@ describe.each([
     settle(list(THIRD, { b2: "unrelated" }))
     expect(await printed(START)).toEqual([])
   })
+
+  it.runIf(command === "steps")(
+    "goes by the picks I took and by today, as it is given them",
+    async () => {
+      const ask = (
+        id: string,
+        outcome: "interview" | "rejected",
+        on: string
+      ): void =>
+        put(
+          `outcome/outcome-${id}.json`,
+          JSON.stringify({
+            schema: "some-ui.job-outcome/1",
+            id,
+            fingerprint: "acme|analyst|remote",
+            outcome,
+            on,
+            sent: noon(on),
+            note: OUTCOME_NOTES[outcome],
+          })
+        )
+      // The index has that job picked on Dec 1, before this request.
+      ask("mail-3", "interview", "2026-12-02")
+      ask("mail-4", "rejected", "2026-12-05")
+      const step = {
+        schema: "some-ui.job-step/1",
+        id: "step-mail-3",
+        outcomeId: "mail-3",
+        due: "2026-12-04",
+      }
+      expect(await printed()).toEqual(["mail-1", "mail-3"])
+      // Picked again the day of the request, it may be of the later sending.
+      ask("mail-3", "interview", "2026-12-01")
+      expect(await printed()).toEqual(["mail-1"])
+      rmSync(join(at, "outcome/outcome-mail-4.json"))
+      for (const [on, goes] of [
+        ["2027-01-05", true],
+        ["2027-01-06", false],
+      ] as const) {
+        put(
+          "outcome/step-mail-3.json",
+          JSON.stringify({
+            ...step,
+            settled: "scheduled",
+            on,
+            evidence: "invite",
+          })
+        )
+        expect(await printed()).toEqual(
+          goes ? ["mail-1", "mail-3"] : ["mail-1"]
+        )
+      }
+    }
+  )
 
   it("stops, printing nothing, rather than guess", async () => {
     settle(list(FIRST, { "1": "asks", "2": "nothing-to-do" }))

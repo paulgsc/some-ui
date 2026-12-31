@@ -20,8 +20,7 @@ import {
  * where an outcome it doesn't know would fail its whole read.
  *
  * Only of an application the record holds: one that could be two jobs' is
- * settled `unsure` and kept as nothing. It carries no word of the email, and
- * its message stays in the inbox (`./trash`).
+ * settled `unsure` and kept as nothing. It carries no word of the email.
  */
 export const JobGoingOnSchema = z.strictObject({
   schema: z.literal("some-ui.job-going-on/1"),
