@@ -717,6 +717,37 @@ describe("Quickfire (MB2, #4469)", () => {
       send(d, "PUT", `${AT}/wanted/${KEY_AS}`, { token }),
     ])
 
+  it("takes a week's later rounds, 2 to 7, each under its own id (#4696)", async () => {
+    const d = deps()
+    for (const round of [2, 7]) {
+      const id = `${ID}-${round}`
+      const [set, key] = [
+        `quickfire-set-${id}.json`,
+        `quickfire-key-${id}.json`,
+      ]
+      expect((await putKey(d, { ...KEY, set: id }, key)).status).toBe(201)
+      expect((await putSet(d, { ...SET, id }, set)).status).toBe(201)
+      const read = await send(d, "GET", `/v1/brief/items/${set}`, {
+        token: HOME,
+      })
+      expect(read.status).toBe(200)
+      expect((await putSet(d, SET, set)).status).toBe(422)
+      expect(
+        (await putSet(d, { ...SET, id, topic: "react" }, set)).status
+      ).toBe(422)
+    }
+    for (const round of ["0", "1", "8", "02", "10", "r2", ""]) {
+      const id = `${ID}-${round}`
+      expect(
+        (await putKey(d, { ...KEY, set: id }, `quickfire-key-${id}.json`))
+          .status
+      ).toBe(422)
+      expect(
+        (await putSet(d, { ...SET, id }, `quickfire-set-${id}.json`)).status
+      ).toBe(422)
+    }
+  })
+
   it("home's token lists, reads, puts, archives and asks for no key, its week over or not", async () => {
     for (const now of ["2027-01-12T00:00:00Z", "2027-06-01T00:00:00Z"]) {
       const d: Deps = { ...deps(), now: () => new Date(now) }
@@ -780,6 +811,10 @@ describe("Quickfire (MB2, #4469)", () => {
     expect(open("2026-w53", "2027-01-04T08:00:00Z")).toBe(true)
     expect(open("2027-w01", "2027-01-11T07:59:59Z")).toBe(false)
     expect(open("2027-w01", "2027-01-11T08:00:00Z")).toBe(true)
+    // A later round's key opens with its week, never sooner.
+    const later = "quickfire-key-2027-w01-rust-2.json"
+    expect(isKeyOpen(later, new Date("2027-01-11T07:59:59Z"))).toBe(false)
+    expect(isKeyOpen(later, new Date("2027-01-11T08:00:00Z"))).toBe(true)
     expect(isKeyOpen("quickfire-set-2020-w01-rust.json", NOW)).toBe(false)
   })
 
@@ -1064,8 +1099,12 @@ describe("Quickfire (MB2, #4469)", () => {
       body: JSON.stringify(body),
     })
 
-  it("home puts what was picked and said in each set past its week", async () => {
+  it("home puts what was picked and said in each set, its week over or not", async () => {
     expect((await putIndex(INDEX)).status).toBe(201)
+    const open = { ...RECORD, set: `${ID}-2`, closed: false }
+    expect((await putIndex({ ...INDEX, sets: [RECORD, open] })).status).toBe(
+      201
+    )
     expect((await putIndex({ ...INDEX, asOf: null, sets: [] })).status).toBe(
       201
     )
@@ -1073,9 +1112,9 @@ describe("Quickfire (MB2, #4469)", () => {
 
   it.each<[string, unknown, string]>([
     [
-      "a set still open",
-      [{ ...RECORD, closed: false }],
-      "each set must be past its week",
+      "a set that doesn't say whether it is closed",
+      [{ ...RECORD, closed: null }],
+      "each set's closed must say whether its week is over",
     ],
     ["a set twice", [RECORD, RECORD], "each set is named once"],
     [
