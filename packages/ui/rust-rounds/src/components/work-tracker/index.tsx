@@ -522,7 +522,7 @@ const stretchBody = ({ at, seconds, done }: DeskStretch): JSX.Element => (
   <span className="flex justify-between gap-3 text-sm">
     <span>{WORDS.desk.began(at)}</span>
     <span className="tabular-nums">
-      {WORDS.desk.length(seconds)}
+      {WORDS.desk.exactly(seconds)}
       {done && <Through />}
     </span>
   </span>
@@ -537,11 +537,19 @@ export const DeskFigure = ({ work }: { work: DeskWork }): JSX.Element => {
         figure={{
           value: WORDS.desk.length(seconds),
           label: WORDS.desk.label,
-          line: WORDS.desk.stretches(stretches.length),
+          line: [
+            WORDS.desk.stretches(stretches.length),
+            ...(isThrough ? [WORDS.desk.throughSaid] : []),
+          ].join(", "),
           opens: { kind: "open", page: "stretches" },
         }}
         Link={StretchesOpener}
-        mark={isThrough ? <Through /> : undefined}
+        // Its line says the tick, which would read as part of the time here.
+        mark={
+          isThrough ? (
+            <span aria-hidden="true">{WORDS.desk.through}</span>
+          ) : undefined
+        }
       />
       <SheetContent
         side="bottom"

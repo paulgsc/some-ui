@@ -886,7 +886,7 @@ describe("a ticket's flow (RR25, RR29)", () => {
     )
     expect(stretches).toHaveLength(1)
     expect(stretches[0]).toHaveTextContent("Nov 19, 9:00 AM")
-    expect(stretches[0]).toHaveTextContent(says.length(540))
+    expect(stretches[0]).toHaveTextContent(says.exactly(540))
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
     press(FLOW.exercise.back)
     // The academy counts as worked, so its way on isn't a skip.

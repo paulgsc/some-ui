@@ -371,6 +371,7 @@ function everyWord(): Array<string> {
     w.desk.worked(20),
     w.desk.worked(540),
     w.desk.length(20),
+    w.desk.exactly(110),
     w.desk.stretches(1),
     w.desk.stretches(2),
     w.desk.began("2026-11-19T17:40:00Z"),

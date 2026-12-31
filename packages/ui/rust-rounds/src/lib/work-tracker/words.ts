@@ -84,12 +84,15 @@ export const TRACKER_WORDS = {
     label: "Worked at your desk",
     stretches: (n: number): string =>
       n === 1 ? "1 stretch" : `${n} stretches`,
+    /** One stretch's length, to the second, so the list adds up: `1 m 50 s`. */
+    exactly: (seconds: number): string =>
+      `${hoursMinutes(seconds)} ${seconds % 60} s`,
     /** When a stretch began: `Nov 19, 9:40 AM`. */
     began: (at: string): string =>
       `${formatDay(pacificDay(new Date(at)))}, ${pacificClock(at)}`,
     newest: "Newest first",
     listed:
-      "Each runs from opening the exercise to your last run, and ends at a pause of over ten minutes.",
+      "Each starts when you open the exercise or run it, and ends at the last run before a pause of over ten minutes.",
     through: "✓",
     throughSaid: "worked through",
   },

@@ -3,8 +3,8 @@
  * paulgsc/server#1866), as `GET /rust-work-spans?week=` lists it beside the
  * phone's spans.
  *
- * A stretch is work on one exercise with no pause over ten minutes, from
- * opening it to its last run, as the desk's own log has it. It is whole when
+ * A stretch is work on one exercise with no pause over ten minutes, from an
+ * opening or a run to the last run before the pause, as the desk's own log has it. It is whole when
  * it reaches home and never changes. How often its program ran is kept there
  * and not read here, since no screen shows it. `done` says a program the owner had
  * changed compiled and exited 0; `false` says only that this stretch had
