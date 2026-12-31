@@ -18,7 +18,7 @@ import { createDesk } from "@/lib/auth/desk/runtime"
 import { DESK } from "@/lib/auth/desk/words"
 import type { FileHostTransport } from "@/lib/file-host-config/client"
 import { createFileHostTransport } from "@/lib/file-host-config/client"
-import type { Reading, Step } from "@/lib/readings"
+import type { Opening, Reading, Step } from "@/lib/readings"
 import { AGAIN, byMark, openingOf, READINGS_WORDS } from "@/lib/readings"
 import type { Mark, MarksSeen } from "@/lib/readings/marks"
 import { createMarks, homeMarks } from "@/lib/readings/marks"
@@ -62,7 +62,7 @@ export const Readings = (): JSX.Element => {
   const isMarked = said !== null && said !== "notMarked" && said !== "unsure"
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
-    // The button pressed goes with its row, so a keyboard keeps its place.
+    // A button that did what it says is gone, so a keyboard keeps its place.
     if (said !== null && document.activeElement === document.body)
       heading.current?.focus({ preventScroll: true })
   }, [said])
@@ -102,18 +102,18 @@ export const Readings = (): JSX.Element => {
           <summary className="cursor-pointer font-medium">
             {READINGS_WORDS.alreadyRead}
           </summary>
-          <ul className="mt-3 grid grid-cols-1 gap-2">
-            {read.map(({ name, title }) => (
-              <li
-                key={name}
-                className="flex flex-wrap items-center justify-between gap-2"
-              >
-                <span className="text-sm">{title}</span>
-                <MarkButton
-                  label={READINGS_WORDS.markUnread}
-                  title={title}
-                  onPress={() =>
-                    runtimes.marks.mark({ name, kind: "read", isOn: false })
+          <ul className="mt-3 grid grid-cols-1 gap-4">
+            {read.map((reading) => (
+              <li key={reading.name}>
+                <ReadRow
+                  reading={reading}
+                  opening={openingOf(reading, desk, marks)}
+                  onUnread={() =>
+                    runtimes.marks.mark({
+                      name: reading.name,
+                      kind: "read",
+                      isOn: false,
+                    })
                   }
                 />
               </li>
@@ -195,6 +195,29 @@ const ReadingCard = ({
     </Card>
   )
 }
+
+/** One already read: how to open it again, and the way back to the list. */
+const ReadRow = ({
+  reading: { title },
+  opening,
+  onUnread,
+}: {
+  reading: Reading
+  opening: Opening
+  onUnread: () => void
+}): JSX.Element => (
+  <div className="flex flex-col gap-2">
+    <span className="text-sm">{title}</span>
+    {opening.kind === "steps" && (
+      <Steps steps={opening.steps} title={title} onSaved={null} />
+    )}
+    <MarkButton
+      label={READINGS_WORDS.markUnread}
+      title={title}
+      onPress={onUnread}
+    />
+  </div>
+)
 
 /**
  * The commands, one at a time: the first open, and the ones after it folded

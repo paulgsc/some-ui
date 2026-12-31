@@ -71,7 +71,10 @@ describe("the readings' commands", () => {
       command: `reading get a-page dotfiles@${COMMIT}:readings/a-page.typ`,
       writes: "page",
     })
-    expect(open).toMatchObject({ command: "reading a-page", writes: "nothing" })
+    expect(open).toMatchObject({
+      command: "reading a-page",
+      writes: "blank-if-none",
+    })
     const has = new Set(["a-page"])
     // One marked read was there to be read.
     for (const marks of [

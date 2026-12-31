@@ -96,8 +96,8 @@ export const READINGS_WORDS = {
   said: {
     read: "Marked as read. It's under Already read now.",
     unread: "Marked as unread. It's back in the list.",
-    saved: "Kept as saved. Only the command that opens it is left.",
-    unsaved: "The step that saves it is back.",
+    saved: "Kept. Only the command that opens it is left, on all your devices.",
+    unsaved: "The step that saves it is back, on all your devices.",
     notMarked: "Home didn't take that. Try again.",
     unsure: "Home didn't say whether it took that. Ask it again.",
   },
@@ -105,12 +105,16 @@ export const READINGS_WORDS = {
 } as const
 
 /** What a step's command writes on the owner's computer. */
-type Writes = "page" | "nothing"
+type Writes =
+  | "page"
+  /** `reading NAME` starts a blank page where there is none. */
+  | "blank-if-none"
 
 /** What running it again does, by what it writes. */
 export const AGAIN: Readonly<Record<Writes, string>> = {
   page: "Safe to run again: it never changes a page that's already there.",
-  nothing: "Safe to run again.",
+  "blank-if-none":
+    "Save the page first: with none there, this starts a blank one. Safe to run again: it closes the reading you had open, and changes no page.",
 }
 
 /** One plain command, which joins no other (C3144). */
@@ -160,7 +164,7 @@ export function openingOf(
   }
 }
 
-/** One marked read was on the computer to be read. */
+/** One marked read, while it is, was on the computer to be read. */
 const isSaved = (name: string, marks: MarksSeen): boolean =>
   marks.kind === "known" &&
   (marks.read.has(name) || marks.saved?.has(name) === true)
@@ -168,7 +172,7 @@ const isSaved = (name: string, marks: MarksSeen): boolean =>
 /** `reading get`: it makes the page only where there is none, and says which. */
 const save = (name: string, { repo, commit, path }: Source): Step => ({
   label: "Save the page on your computer",
-  does: `Puts the page in ~/readings/${name}, if none is there.`,
+  does: `Puts the page in ~/readings/${name} if none is there, and fetches the code its links open.`,
   writes: "page",
   command: `reading get ${name} ${repo}@${commit}:${path}`,
 })
@@ -176,7 +180,7 @@ const save = (name: string, { repo, commit, path }: Source): Step => ({
 const open = (command: Step["command"]): Step => ({
   label: "Open it",
   does: "Starts the page and prints its address, to open in your browser.",
-  writes: "nothing",
+  writes: "blank-if-none",
   command,
 })
 

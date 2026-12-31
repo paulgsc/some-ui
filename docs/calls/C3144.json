@@ -7,7 +7,7 @@
     "apps/www/src/components/readings.tsx",
     "packages/assurance/src/ledger.json"
   ],
-  "chose": "A reading's commands are steps, each one plain command, shown one at a time: save the page, then open it. The owner says when it is saved, home keeps that as a second kind of mark, and from then only the command that opens it is shown, on every device, with a way back. Copying a command never counts as having run it, and a page marked read counts as saved.",
+  "chose": "A reading's commands are steps, each one plain command, shown one at a time: save the page, then open it. The owner says when it is saved, home keeps that as a second kind of mark, and from then only the command that opens it is shown, on every device, with a way back. Copying a command never counts as having run it, and a page counts as saved while it is marked read.",
   "options": [
     "the owner says it is saved, and home keeps it (this)",
     "taking a copied command as done",

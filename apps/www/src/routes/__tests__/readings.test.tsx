@@ -233,6 +233,7 @@ it("shows a page's commands one step at a time, and only the open one once it is
   pressDesk(READINGS_WORDS.isSaved)
   expect(await screen.findByText(READINGS_WORDS.said.saved)).toBeTruthy()
   expect(home.saved).toEqual(["desk"])
+  expect(document.activeElement?.textContent).toBe(READINGS_WORDS.title)
   expect(screen.queryByText(/^Step/)).toBeNull()
   expect(screen.queryByText(SAVES)).toBeNull()
   expect(screen.getByText("reading desk")).toBeTruthy()
@@ -240,6 +241,23 @@ it("shows a page's commands one step at a time, and only the open one once it is
   pressDesk(READINGS_WORDS.notSaved)
   expect(await screen.findByText(READINGS_WORDS.said.unsaved)).toBeTruthy()
   expect(home.saved).toEqual([])
+  expect(screen.getByText(SAVES)).toBeTruthy()
+})
+
+it("shows one already read with the command that opens it, never the step that saves it", async () => {
+  home.read = ["desk"]
+  await open({ kind: "unpaired" })
+  expect(screen.getByText("reading desk")).toBeTruthy()
+  expect(screen.queryByText(SAVES)).toBeNull()
+})
+
+it("says it is unsure of a page kept as saved when home doesn't say", async () => {
+  await open({ kind: "unpaired" })
+  home.marks = "lost"
+  home.reads = "fails"
+  pressDesk(READINGS_WORDS.isSaved)
+  expect(await screen.findByText(READINGS_WORDS.said.unsure)).toBeTruthy()
+  // Both steps stay until home does.
   expect(screen.getByText(SAVES)).toBeTruthy()
 })
 
