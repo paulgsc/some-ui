@@ -177,18 +177,21 @@ const paired = (): void => {
 }
 
 describe("DeviceSection's Home server block", () => {
-  it("links to home's web pages when the phone paired through the web app", async () => {
-    home.record = JSON.stringify({
-      base: "https://www.home.example/api/file-host/api/v1",
-      token: "t",
-    })
-    await open()
-    const links = await screen.findAllByRole("link", { name: /Claude|dashb/ })
-    expect(links.map((link) => link.getAttribute("href"))).toEqual([
-      "https://www.home.example/cooking",
-      "https://www.home.example/dashboards",
-    ])
-  })
+  it.each([
+    ["the web app", "https://www.home.example/api/file-host/api/v1"],
+    ["home itself", "https://file-host.home.example/api/v1"],
+  ])(
+    "links to home's web pages when the phone paired with %s",
+    async (_, base) => {
+      home.record = JSON.stringify({ base, token: "t" })
+      await open()
+      const links = await screen.findAllByRole("link", { name: /Claude|dashb/ })
+      expect(links.map((link) => link.getAttribute("href"))).toEqual([
+        "https://www.home.example/cooking",
+        "https://www.home.example/dashboards",
+      ])
+    }
+  )
 
   it("sends nothing when opened, paired or not, and says what goes on its own", async () => {
     await open()
