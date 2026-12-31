@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import type { DeskSeen } from "@/lib/auth/desk/runtime"
 import type { Reading } from "@/lib/readings"
-import { openingOf, READINGS, READINGS_WORDS } from "@/lib/readings"
+import { byMark, openingOf, READINGS, READINGS_WORDS } from "@/lib/readings"
+import { isReadingName } from "@/lib/readings/marks"
 
 const PAIRED: DeskSeen = { kind: "paired", expiresAt: 1 }
 const NOT_PAIRED = [
@@ -78,7 +79,8 @@ describe("the readings' commands", () => {
     const names = READINGS.flatMap((reading) =>
       reading.kind === "page" ? [reading.name] : []
     )
-    for (const name of names) expect(name).toMatch(/^[a-z][a-z0-9-]*$/)
+    // Home keeps no mark under another shape of name, and answers 422.
+    for (const name of names) expect(isReadingName(name)).toBe(true)
     // `reading`'s own words, which open no page of theirs.
     for (const taken of ["week", "pair", "practice", "stop"])
       expect(names).not.toContain(taken)
@@ -95,8 +97,42 @@ describe("the readings' commands", () => {
   })
 
   it("never ask the owner to pair", () => {
-    const { copy, ...lines } = READINGS_WORDS
-    for (const line of [...Object.values(lines), copy("x")])
+    const { copy, marks, said, ...lines } = READINGS_WORDS
+    for (const line of [
+      ...Object.values(lines),
+      ...Object.values(said),
+      copy("x"),
+      marks("x", "y"),
+    ])
       expect(line).not.toMatch(/pair (it|your|this)|settings/i)
   })
+})
+
+it("a name home takes is short, lowercase and plain", () => {
+  // The same names as paulgsc/server's `reading_mark_repo` holds its rule to.
+  for (const name of ["quickfire", "desk", "2027-w01", "a", "a".repeat(64)])
+    expect(isReadingName(name)).toBe(true)
+  for (const name of [
+    "",
+    "-a",
+    "Desk",
+    "a b",
+    "a_b",
+    "a/b",
+    "../a",
+    "a.typ",
+    "a\n",
+    "é",
+    "a".repeat(65),
+  ])
+    expect(isReadingName(name)).toBe(false)
+})
+
+it("only a page home says was read leaves the list", () => {
+  const read = new Set(["quickfire", "a-page-since-taken-out"])
+  const { listed, read: gone } = byMark({ kind: "known", read })
+  expect(gone.map(({ name }) => name)).toEqual(["quickfire"])
+  expect(listed).toHaveLength(READINGS.length - 1)
+  for (const kind of ["reading", "unread", "none-here"] as const)
+    expect(byMark({ kind })).toEqual({ listed: READINGS, read: [] })
 })

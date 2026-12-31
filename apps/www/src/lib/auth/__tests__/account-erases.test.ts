@@ -47,6 +47,7 @@ describe("what deleting the account says", () => {
       "Rust Rounds' essay videos",
       "Interview weeks' essay videos",
       "Quickfire's picks",
+      "Which readings you've read",
       "Cards essays withdrawn for your takes",
       "Cards essays made for you",
       "How each recording ended",

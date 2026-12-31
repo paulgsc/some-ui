@@ -2,7 +2,7 @@
   "schema_version": 1,
   "api_base_path": "/api/v1",
   "server_version": "0.0.0",
-  "contract_epoch": 61,
+  "contract_epoch": 62,
   "oldest_supported": 1,
   "routes": [
     {
@@ -830,6 +830,20 @@
       "full_path": "/ready",
       "versioned": false,
       "module": "readiness"
+    },
+    {
+      "method": "GET",
+      "path": "/readings",
+      "full_path": "/api/v1/readings",
+      "versioned": true,
+      "module": "readings"
+    },
+    {
+      "method": "PUT",
+      "path": "/readings/:name",
+      "full_path": "/api/v1/readings/:name",
+      "versioned": true,
+      "module": "readings"
     },
     {
       "method": "GET",
