@@ -61,7 +61,7 @@ describe("the readings' commands", () => {
   it("bring a page that isn't there, never over one that is, and open it", () => {
     expect(openingOf(BROUGHT, { kind: "unpaired" })).toEqual({
       kind: "command",
-      command: `(R=${COMMIT}; S=~/dev/server; D=~/readings/a-page; if [ -e $D/reading.typ ] || { { git -C $S cat-file -e $R 2>/dev/null || git -C $S -c gc.auto=0 -c maintenance.auto=false fetch -q --no-tags --no-write-fetch-head https://github.com/paulgsc/dotfiles.git $R; } && mkdir -p $D && git -C $S show "$R":readings/a-page.typ >|$D/.new && mv $D/.new $D/reading.typ; }; then reading a-page; else echo "Nothing was opened: the page couldn't be brought here."; fi)`,
+      command: `(R=${COMMIT}; S=~/dev/server; D=~/readings/a-page; git -C $S cat-file -e $R 2>/dev/null || git -C $S -c gc.auto=0 -c maintenance.auto=false fetch -q --no-tags --no-write-fetch-head https://github.com/paulgsc/dotfiles.git $R; if [ -e $D/reading.typ ] || { mkdir -p $D && git -C $S show "$R":readings/a-page.typ >|$D/.new && mv $D/.new $D/reading.typ; }; then reading a-page; else echo "Nothing was opened: the page couldn't be brought here."; fi)`,
     })
   })
 

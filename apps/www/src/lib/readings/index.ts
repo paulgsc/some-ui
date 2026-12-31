@@ -47,6 +47,18 @@ export const READINGS: ReadonlyArray<Reading> = [
       "Why Quickfire's cards took so long to reach your phone, and the fixes, each with links to the code.",
   },
   {
+    kind: "page",
+    name: "desk",
+    from: {
+      repo: "dotfiles",
+      commit: "8645f1d8a5d8631eaf66cb75650fcaa3ca361f1e",
+      path: "readings/desk.typ",
+    },
+    title: "Your desk and home: what would run",
+    covers:
+      "What the desk program reads, writes and sends, what someone holding its key could do, how to undo it, and what is left for you to decide.",
+  },
+  {
     kind: "rust-week",
     title: "This week's Rust Rounds",
     covers: "The newest week's tickets, with the exercises to work.",
@@ -91,18 +103,19 @@ export function openingOf(reading: Reading, desk: DeskSeen): Opening {
 
 /**
  * One line that brings a page where it isn't there yet, then opens it (its
- * shape is dotfiles' own, RR46). A page that is there is only opened, with
- * nothing asked of git or the network, and never written over. The commit is fetched by the repository's
- * public address into the server's checkout, one `reading` keeps: that moves
- * no branch and changes no file of it.
+ * shape is dotfiles' own, RR46). The commit is fetched by the repository's
+ * public address into the server's checkout, one `reading` keeps, where a
+ * page's links find the code they open: that moves no branch and changes no
+ * file of it. A page that is there is never written over, and opens whether or
+ * not the commit could be fetched.
  */
 function broughtFirst(name: string, { repo, commit, path }: Source): string {
   return (
     `(R=${commit}; S=~/dev/server; D=~/readings/${name}; ` +
-    `if [ -e $D/reading.typ ] || { ` +
-    `{ git -C $S cat-file -e $R 2>/dev/null || ` +
-    `git -C $S -c gc.auto=0 -c maintenance.auto=false fetch -q --no-tags --no-write-fetch-head https://github.com/paulgsc/${repo}.git $R; } && ` +
-    `mkdir -p $D && git -C $S show "$R":${path} >|$D/.new && mv $D/.new $D/reading.typ; }; ` +
+    `git -C $S cat-file -e $R 2>/dev/null || ` +
+    `git -C $S -c gc.auto=0 -c maintenance.auto=false fetch -q --no-tags --no-write-fetch-head https://github.com/paulgsc/${repo}.git $R; ` +
+    `if [ -e $D/reading.typ ] || { mkdir -p $D && ` +
+    `git -C $S show "$R":${path} >|$D/.new && mv $D/.new $D/reading.typ; }; ` +
     `then reading ${name}; else echo "Nothing was opened: the page couldn't be brought here."; fi)`
   )
 }

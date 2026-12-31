@@ -65,7 +65,7 @@ it("copies each command exactly as it is shown, and says so", async () => {
     fireEvent.click(within(card(at)).getByRole("button", { name: "Copy" }))
     await waitFor(() => expect(copied).toHaveLength(at + 1))
     expect(copied.at(at)).toBe(shown)
-    expect(shown).toMatch(/^reading /)
+    expect(shown).toMatch(/\breading (quickfire|desk|week)\b/)
   }
   expect((await screen.findAllByText(READINGS_WORDS.copied)).length).toBe(
     READINGS.length
