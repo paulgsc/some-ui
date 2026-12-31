@@ -9,8 +9,14 @@
 import type { JSX } from "react"
 import { useState } from "react"
 import { inMemoryStorage } from "@some-ui/core-utils"
-import type { RustWeekPorts } from "@some-ui/rust-rounds"
-import { RustWeek, TALLOWBROOK_HELD, weeksSent } from "@some-ui/rust-rounds"
+import type { RustWeekPorts, WorkPorts } from "@some-ui/rust-rounds"
+import {
+  createWorkTracker,
+  RustWeek,
+  TALLOWBROOK_HELD,
+  weeksSent,
+  workSpans,
+} from "@some-ui/rust-rounds"
 import { ONE_TAKE } from "@some-ui/voice-capture"
 import { simulatedPattern } from "@some-ui/voice-capture/testing"
 
@@ -167,8 +173,48 @@ function fixturePorts(): RustWeekPorts {
   }
 }
 
+/** The tracker idle, and work the owner's desk measured on two exercises (RR43). */
+function deskWork(): WorkPorts {
+  const none = (): (() => void) => () => undefined
+  const stretch = (
+    exercise: number,
+    seconds: number,
+    done: boolean
+  ): ReturnType<WorkPorts["spansOf"]>["desk"][number] => ({
+    id: `desk-${String(exercise)}`,
+    week: WEEK.week.id,
+    ticket: "TB-101",
+    exercise,
+    at: new Date(NOW - exercise * 86_400_000).toISOString(),
+    seconds,
+    done,
+  })
+  return {
+    tracker: createWorkTracker({
+      record: workSpans(inMemoryStorage()),
+      homeOpen: () => null,
+      onHome: none,
+      atHome: () => "held",
+      send: () => undefined,
+      now: () => NOW,
+      newId: () => "fit",
+      device: "Phone",
+      onVisibility: none,
+      after: none,
+    }),
+    spansOf: () => ({
+      phone: [],
+      home: [],
+      desk: [stretch(2, 5 * 3600 + 2520, true), stretch(3, 40, false)],
+      refused: () => false,
+    }),
+    revision: () => 0,
+    onChange: none,
+  }
+}
+
 export const RustWeekFixture = (): JSX.Element => {
-  const [ports] = useState(fixturePorts)
+  const [ports] = useState(() => ({ ...fixturePorts(), work: deskWork() }))
   return <RustWeek ports={ports} />
 }
 

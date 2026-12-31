@@ -22,7 +22,7 @@ import { createListeners } from "@some-ui/core-utils"
 import { engage } from "@some-ui/engagement"
 import type {
   EventAtHome,
-  HomeSpan,
+  HomeWork,
   NotesPort,
   OpenSpan,
   RoundsStore,
@@ -387,7 +387,7 @@ function askRoutine(ask: RustAskBody): boolean {
 export type WorkReach = {
   readonly homeOpen: () => OpenSpan | null | undefined
   readonly onHome: (listener: () => void) => () => void
-  readonly homeWeek: (week: string) => ReadonlyArray<HomeSpan>
+  readonly homeWeek: (week: string) => HomeWork
   readonly atHome: (key: string) => EventAtHome
 }
 
@@ -434,11 +434,15 @@ export function phoneWork(reach: WorkReach): WorkPorts {
   })
   work = {
     tracker,
-    spansOf: (week): ReturnType<WorkPorts["spansOf"]> => ({
-      phone: record.list() ?? [],
-      home: reach.homeWeek(week),
-      refused: (key): boolean => reach.atHome(key) === "refused",
-    }),
+    spansOf: (week): ReturnType<WorkPorts["spansOf"]> => {
+      const { spans, desk } = reach.homeWeek(week)
+      return {
+        phone: record.list() ?? [],
+        home: spans,
+        desk,
+        refused: (key): boolean => reach.atHome(key) === "refused",
+      }
+    },
     revision: (): number => revision,
     onChange: (listener): (() => void) => {
       changed.add(listener)

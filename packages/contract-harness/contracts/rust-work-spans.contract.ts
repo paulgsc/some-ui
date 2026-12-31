@@ -76,9 +76,24 @@ const SpanSchema = z.object({
     .nullable(),
 })
 
+/** Work the owner's desk measured (RR43, paulgsc/server#1866). */
+const DeskStretchSchema = z.object({
+  id: z.string().regex(/^[0-9a-f-]{36}$/),
+  week: z.string().regex(/^\d{4}-w\d{2}$/),
+  ticket: z.string(),
+  exercise: z.number().int().positive(),
+  at: When,
+  seconds: z.number().int().nonnegative(),
+  runs: z.number().int().nonnegative(),
+  done: z.boolean(),
+  keptAt: When,
+})
+
 const WeekSpansSchema = z.object({
   week: z.string(),
   spans: z.array(SpanSchema),
+  /** Absent from a home of before the desk. */
+  desk: z.array(DeskStretchSchema).optional(),
   open: SpanSchema.nullable(),
 })
 

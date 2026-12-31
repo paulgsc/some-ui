@@ -1,5 +1,6 @@
 /**
- * The weeks of the work tracker's spans as home last gave them (HS8, #4277;
+ * The weeks of the work tracker's spans, and the work the owner's desk
+ * measured (RR43), as home last gave them (HS8, #4277;
  * `./kinds`' `workSpans`, `COPIES.workWeeks`), kept so a week's time says
  * the same away from home and after a restart.
  *
@@ -15,9 +16,8 @@
  */
 import type { KeyedStorage, Salvaged } from "@some-ui/core-utils"
 import { isRecord, onJson, openKept, writeKept } from "@some-ui/core-utils"
-import type { HomeSpan } from "@some-ui/rust-rounds"
-import { HomeSpanSchema } from "@some-ui/rust-rounds"
-import { z } from "zod"
+import type { HomeWork } from "@some-ui/rust-rounds"
+import { HomeWorkSchema } from "@some-ui/rust-rounds"
 
 import { COPIES } from "./copy-keys"
 import type { Pairing } from "./model"
@@ -25,30 +25,23 @@ import type { Pairing } from "./model"
 const { key: KEY, bytes: MAX } = COPIES.workWeeks
 
 /** A week as home last gave it. */
-const WeekSchema = z.object({
-  week: z.string(),
-  spans: z.array(HomeSpanSchema),
-})
-type WeekSpans = {
-  readonly week: string
-  readonly spans: ReadonlyArray<HomeSpan>
-}
+type WeekWork = HomeWork & { readonly week: string }
 
 type Kept = {
   /** The pairing the weeks were read under; null before any. */
   readonly pairing: string | null
   /** The week home gave longest ago first. */
-  readonly weeks: ReadonlyArray<WeekSpans>
+  readonly weeks: ReadonlyArray<WeekWork>
 }
 
 const NOTHING: Kept = { pairing: null, weeks: [] }
-const NO_SPANS: ReadonlyArray<HomeSpan> = []
+const NO_WORK: HomeWork = { spans: [], desk: [] }
 
 const read = onJson((value): Salvaged<Kept> | null => {
   if (!isRecord(value) || !Array.isArray(value.weeks)) return null
   const { pairing, weeks: held } = value
   const weeks = held.flatMap((each: unknown) => {
-    const week = WeekSchema.safeParse(each)
+    const week = HomeWorkSchema.safeParse(each)
     return week.success ? [week.data] : []
   })
   return {
@@ -74,10 +67,10 @@ function keptIn(storage: KeyedStorage | null): Kept {
 export function keepHomeWeeks(
   storage: KeyedStorage | null,
   pairing: string,
-  weeks: Readonly<Record<string, ReadonlyArray<HomeSpan>>>
+  weeks: Readonly<Record<string, HomeWork>>
 ): void {
   const given = Object.entries(weeks)
-    .map(([week, spans]) => ({ week, spans }))
+    .map(([week, work]) => ({ week, ...work }))
     .reverse()
   if (given.length === 0) return
   const was = keptIn(storage)
@@ -90,20 +83,25 @@ export function keepHomeWeeks(
     ],
   }
   let fits = next
-  while (JSON.stringify(fits).length > MAX && fits.weeks.length > 0)
+  const isOver = (): boolean => JSON.stringify(fits).length > MAX
+  while (isOver() && fits.weeks.length > 1)
     fits = { pairing, weeks: fits.weeks.slice(1) }
+  // One week past it by itself lets the desk's work go before the spans.
+  if (isOver())
+    fits = { pairing, weeks: fits.weeks.map((of) => ({ ...of, desk: [] })) }
+  if (isOver()) fits = { pairing, weeks: [] }
   writeKept(storage, KEY, fits, read)
   copy = { of: storage, kept: next }
 }
 
-/** Week `week`'s spans as home last gave them under `pairing`; none when it hasn't. */
+/** Week `week`'s work as home last gave it under `pairing`; none when it hasn't. */
 export function homeWeekIn(
   storage: KeyedStorage | null,
   pairing: Pairing,
   week: string
-): ReadonlyArray<HomeSpan> {
-  if (pairing.kind !== "paired") return NO_SPANS
+): HomeWork {
+  if (pairing.kind !== "paired") return NO_WORK
   const kept = keptIn(storage)
-  if (kept.pairing !== pairing.id) return NO_SPANS
-  return kept.weeks.find((each) => each.week === week)?.spans ?? NO_SPANS
+  if (kept.pairing !== pairing.id) return NO_WORK
+  return kept.weeks.find((each) => each.week === week) ?? NO_WORK
 }

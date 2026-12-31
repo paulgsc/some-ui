@@ -14,7 +14,7 @@ import {
 import { homeHoldsWeekSend, onHomeHeard } from "@/lib/home-link/rust-kept"
 import { watchRustScreen } from "@/lib/home-link/rust-reads"
 import {
-  homeWeekSpans,
+  homeWeekWork,
   onSpansHeard,
   spanEventAtHome,
   spansOpenAtHome,
@@ -87,7 +87,7 @@ const PhoneRustRounds = ({
       work: phoneWork({
         homeOpen: spansOpenAtHome,
         onHome: onSpansHeard,
-        homeWeek: homeWeekSpans,
+        homeWeek: homeWeekWork,
         atHome: spanEventAtHome,
       }),
       homeRecord: askRustWeekRecord,

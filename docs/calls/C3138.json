@@ -1,0 +1,20 @@
+{
+  "id": "C3138",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/work-tracker/week-time.ts"
+  ],
+  "chose": "Where the phone's timer and the desk's work overlap, the desk's time counts, and the phone's stretch counts only what is left of what the owner said. The total is worked out when it is read, and both records stay as they were made. An answer of part of a stretch doesn't say which part, so the week may then read short, never long.",
+  "options": [
+    "take the overlap off the phone's stretch when read (this)",
+    "take it off the desk's time, which is measured",
+    "rewrite or close the phone's stretch at home",
+    "show two totals"
+  ],
+  "gray": "The issue asked that no minute counts twice, and didn't say which of the two gives way.",
+  "undo": "Change `weekTime`. Neither record needs to change.",
+  "refs": [
+    "#4660"
+  ]
+}

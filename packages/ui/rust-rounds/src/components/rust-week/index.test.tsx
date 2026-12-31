@@ -29,6 +29,7 @@ import {
 import type { TicketStanding } from "@rust-rounds/lib/week-play/words"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
+import type { DeskStretch } from "@rust-rounds/lib/work-tracker/desk"
 import { workSpans } from "@rust-rounds/lib/work-tracker/record"
 import type { WorkPorts } from "@rust-rounds/lib/work-tracker/runtime"
 import { createWorkTracker } from "@rust-rounds/lib/work-tracker/runtime"
@@ -145,6 +146,7 @@ function workPorts(at: number): WorkPorts {
     spansOf: () => ({
       phone: record.list() ?? [],
       home: [],
+      desk: [],
       refused: () => false,
     }),
     revision: () => 0,
@@ -821,6 +823,123 @@ describe("a ticket's flow (RR25, RR29)", () => {
   const FLOW = WORDS.flow
   const [first, second] = read.week.tickets
   if (first === undefined || second === undefined) throw new Error("tickets")
+
+  it("shows what the desk measured of an exercise, with nothing to tick (RR43)", async () => {
+    const at = Date.parse("2026-11-19T18:00:00Z")
+    vi.setSystemTime(new Date(at))
+    const work = workPorts(at)
+    const measured = (
+      exercise: number,
+      seconds: number,
+      isThrough: boolean
+    ): DeskStretch => ({
+      id: String(exercise),
+      week: read.week.id,
+      ticket: first.id,
+      exercise,
+      at: new Date(at - exercise * 3_600_000).toISOString(),
+      seconds,
+      done: isThrough,
+    })
+    const desk = [measured(1, 540, true), measured(2, 20, false)]
+    render(
+      <RustWeek
+        ports={{
+          ...ports(inMemoryStorage()),
+          week: FLOWED,
+          perPoint: true,
+          work: {
+            ...work,
+            spansOf: (week) => ({ ...work.spansOf(week), desk }),
+          },
+        }}
+      />
+    )
+    await settle()
+    expect(
+      screen.getByText(TRACKER_WORDS.week.total(560, 2))
+    ).toBeInTheDocument()
+    press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+    press(FLOW.read.toAcademy)
+    expect(screen.getByText(FLOW.atDesk(2, 3))).toBeInTheDocument()
+    expect(screen.getAllByText(FLOW.academy.notYet)).toHaveLength(1)
+    const { desk: says } = TRACKER_WORDS
+    const [through, worked] = [1, 2].map((n) =>
+      screen.getByRole("button", {
+        name: new RegExp(first.academy[n - 1]?.title ?? "none"),
+      })
+    )
+    expect(through).toHaveTextContent(
+      `${says.worked(540)} ${says.through}, ${says.throughSaid}`
+    )
+    // Worked, with no word on it not running clean.
+    expect(worked).toHaveTextContent(says.worked(20))
+    expect(worked).not.toHaveTextContent(says.through)
+    press(new RegExp(first.academy[0]?.title ?? "none"))
+    expect(
+      screen.queryByRole("button", { name: FLOW.exercise.tick })
+    ).toBeNull()
+    // Its time opens the stretches it adds up (FG1).
+    press(new RegExp(`${says.label}.*${says.length(540)}`))
+    const stretches = within(screen.getByRole("dialog")).getAllByRole(
+      "listitem"
+    )
+    expect(stretches).toHaveLength(1)
+    expect(stretches[0]).toHaveTextContent("Nov 19, 9:00 AM")
+    expect(stretches[0]).toHaveTextContent(says.exactly(540))
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    press(FLOW.exercise.back)
+    // The academy counts as worked, so its way on isn't a skip.
+    press(FLOW.academy.onward)
+  })
+
+  it("reads an academy passed by here as worked, once the desk worked it (RR43)", async () => {
+    const at = Date.parse("2026-11-19T18:00:00Z")
+    vi.setSystemTime(new Date(at))
+    const work = workPorts(at)
+    const storage = inMemoryStorage()
+    const opened = async (
+      desk: ReadonlyArray<DeskStretch>
+    ): Promise<() => void> => {
+      const { unmount } = render(
+        <RustWeek
+          ports={{
+            ...ports(storage),
+            week: FLOWED,
+            perPoint: true,
+            work: {
+              ...work,
+              spansOf: (week) => ({ ...work.spansOf(week), desk }),
+            },
+          }}
+        />
+      )
+      await settle()
+      press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+      return unmount
+    }
+    const academy = (): HTMLElement =>
+      screen.getByRole("button", { name: new RegExp(`^${FLOW.steps.academy}`) })
+    const unmount = await opened([])
+    expect(screen.queryByText(TRACKER_WORDS.week.byItself)).toBeNull()
+    press(FLOW.read.skip)
+    expect(academy()).toHaveTextContent(FLOW.standing.skipped)
+    unmount()
+    await opened([
+      {
+        id: "d",
+        week: read.week.id,
+        ticket: first.id,
+        exercise: 1,
+        at: new Date(at).toISOString(),
+        seconds: 540,
+        done: true,
+      },
+    ])
+    expect(academy()).not.toHaveTextContent(FLOW.standing.skipped)
+    expect(academy()).toHaveTextContent(FLOW.standing.done)
+    expect(academy()).toHaveTextContent(FLOW.atDesk(1, 3))
+  })
 
   it("reads, works the academy, picks at a fork, and keeps each step", async () => {
     vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))

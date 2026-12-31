@@ -56,7 +56,7 @@ export const COPIES = {
   },
   workWeeks: {
     key: "some-ui:rust-rounds.work-weeks",
-    // About 190 spans: the open week with room to spare, and those before it.
+    // About 190 spans, or 300 of the desk's stretches (RR43): the open week with room to spare, and those before it.
     bytes: 64 * 1024,
     holds: "newest",
   },

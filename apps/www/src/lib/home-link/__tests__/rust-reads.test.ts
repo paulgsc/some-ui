@@ -193,7 +193,7 @@ describe("the open span, read beside the lane that sends it", () => {
     "answered late, with %s meanwhile, it never says the span started here isn't open",
     async (_, { kept, sent }) => {
       const at = home()
-      const { readRustSpans, sendRustSpans, spansOpenAtHome, homeWeekSpans } =
+      const { readRustSpans, sendRustSpans, spansOpenAtHome, homeWeekWork } =
         await spans()
       await readRustSpans(async (method, path) => {
         const said = await at.send(method, path)
@@ -205,7 +205,7 @@ describe("the open span, read beside the lane that sends it", () => {
       else if (!sent) expect(spansOpenAtHome()).toBeUndefined()
       else {
         expect(spansOpenAtHome()).toMatchObject({ id: "a" })
-        expect(homeWeekSpans(WEEK)).toHaveLength(1)
+        expect(homeWeekWork(WEEK).spans).toHaveLength(1)
       }
     }
   )
