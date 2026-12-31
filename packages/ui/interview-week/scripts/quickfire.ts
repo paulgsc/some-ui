@@ -7,7 +7,6 @@
 import { execFileSync } from "node:child_process"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { setTimeout } from "node:timers/promises"
 import {
   RESUME_DATA,
   resumeEmployers,
@@ -15,7 +14,6 @@ import {
 import { essayWeekOf } from "@interview-week/lib/quickfire/essay"
 import { finishQuickfire } from "@interview-week/lib/quickfire/finish"
 import { indexSets } from "@interview-week/lib/quickfire/owed"
-import { pageReader } from "@interview-week/lib/quickfire/pages"
 import type { Bundle, Published } from "@interview-week/lib/quickfire/routine"
 import {
   KEY_FILE,
@@ -23,7 +21,6 @@ import {
   SET_FILE,
 } from "@interview-week/lib/quickfire/routine"
 import { pacificDay } from "@some-ui/core-utils"
-import { prove, proveReact } from "@some-ui/program-proof/node"
 import type { Listed, Mailbox } from "@some-ui/video-render/node"
 import {
   fail,
@@ -38,6 +35,7 @@ import {
 } from "@some-ui/video-render/node"
 import { z } from "zod"
 
+import { PROVING } from "./proving"
 import { remadeBundle, root, routineCommand, writeOut } from "./routine"
 
 /** The newest of home's Quickfire indexes: the greatest name, as the README says. */
@@ -144,27 +142,13 @@ async function prepareIn(dir: string, now: Date): Promise<void> {
   )
 }
 
-/** How long a documentation page may take to answer. */
-const ANSWER_MS = 30_000
-
-const page = pageReader(
-  (url) => fetch(url, { signal: AbortSignal.timeout(ANSWER_MS) }),
-  setTimeout
-)
-
 async function finishIn(dir: string): Promise<void> {
   const bundle = await remadeBundle(dir, (now) => preparedIn(dir, now))
   const top = root()
   const finished = await finishQuickfire({
     bundle,
     values: await readJson(join(dir, "values.json")),
-    proving: {
-      run: async (subject, program) =>
-        subject === "react"
-          ? proveReact(program)
-          : { run: await prove(subject, program) },
-      page,
-    },
+    proving: PROVING,
     published: await published(),
     commit: execFileSync("git", ["-C", top, "rev-parse", "HEAD"], {
       encoding: "utf8",
