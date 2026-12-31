@@ -74,7 +74,7 @@ const RS1_FINGERPRINT =
 const SNAPSHOT_BRANCH = "bot/server-route-snapshot"
 export const RETENTION_FILE = ".github/workflows/retention.yml"
 export const AMO_SIGN_FILE = ".github/workflows/_extension-sign.yml"
-export const AMO_ENVIRONMENT = "amo-release"
+const AMO_ENVIRONMENT = "amo-release"
 const APPROVAL_WORKFLOW = "./.github/workflows/_environment-approval.yml"
 
 /**
