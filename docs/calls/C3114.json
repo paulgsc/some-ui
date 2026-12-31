@@ -1,0 +1,25 @@
+{
+  "id": "C3114",
+  "made": "2026-12-31",
+  "by": "claude",
+  "moves": "C3081",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL-EVERY.md",
+    "some-ui:packages/job-desk/src/request.ts",
+    "some-ui:apps/www/src/lib/jobs/ask-words.ts",
+    "some-ui:apps/www/src/components/jobs/ask-slides.tsx"
+  ],
+  "chose": "No link to an email is kept or shown. The owner tried two on a phone (2026-12-31): a browser with no Google account signed in took both, and asked them to sign in. It leaves C3085's link to the message out of a deck; the rest of both stands: one short exact excerpt and the attachments' names for each request, the attachment staying in Gmail. A request whose deck holds the exact ask (`/4`) says the day they wrote, and when its email gives neither a page nor an address to answer by, the card says which email it is: the company, that day, the Gmail the job mail goes to, and that searching for their words finds it. Where there is another way to answer, it doesn't send the owner to the email, which may also turn them down for another job (C1896). Nothing more is kept to name an email by: not the sender's name, the subject or the account's address, but for the address and subject a ready reply already holds (C2042).",
+  "options": [
+    "no link, and the email named in words where it is the only way (chosen)",
+    "keep the link; rejected: which browser takes it, and whether that one is signed in, is out of our hands",
+    "name the email in words on every card; rejected: with no link kept, the phone can't tell an email that also turns the owner down for another job",
+    "keep the sender, the subject and the account to name it better; rejected: it widens what may leave the mail"
+  ],
+  "gray": "The owner's answer C asked for a link straight to the message, and a phone can't be counted on to open one.",
+  "undo": "Have the check write `message` again, and the card show it, once a link is shown to open the right email from the app.",
+  "refs": [
+    "#4548",
+    "#4671"
+  ]
+}

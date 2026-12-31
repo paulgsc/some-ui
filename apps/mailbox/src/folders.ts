@@ -227,11 +227,12 @@ const FOLDERS: {
         schema: "some-ui.interview-essay/1",
         refuses: essayRefusal("interview-essay"),
       },
-      // A week's Quickfire cards on one topic, without their answers, for home
-      // to keep and serve to the phone (QF3, paulgsc/some-ui#4472).
+      // A round of a week's Quickfire cards on one topic, without their
+      // answers, for home to keep and serve to the phone (QF3,
+      // paulgsc/some-ui#4472; its rounds past the first, #4696).
       {
         folder: "brief",
-        name: /^quickfire-set-\d{4}-w\d{2}-[a-z]{1,20}\.json$/,
+        name: /^quickfire-set-\d{4}-w\d{2}-[a-z]{1,20}(-[2-7])?\.json$/,
         schema: "some-ui.quickfire-set/1",
         refuses: quickfireSetRefusal,
       },
@@ -405,7 +406,7 @@ const FOLDERS: {
     // The answers of a Quickfire set, which the routine alone reads until the
     // set's week is over (`roles.ts`; paulgsc/some-ui#4469).
     folder: "quickfire-key",
-    name: /^quickfire-key-\d{4}-w\d{2}-[a-z]{1,20}\.json$/,
+    name: /^quickfire-key-\d{4}-w\d{2}-[a-z]{1,20}(-[2-7])?\.json$/,
     schema: "some-ui.quickfire-key/1",
     refuses: quickfireKeyRefusal,
   },
