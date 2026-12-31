@@ -92,8 +92,8 @@ doubt. Its entry says `"by":"listing"`.
 **Open every other one** and read it whole, that message and never its
 thread's others. One with Gmail's `CATEGORY_PROMOTIONS` label is always
 opened, since step 8 may trash it. Its own words count; an earlier message quoted below, a
-signature and a footer don't, unless its own words point me to them. Write
-down for yourself each separate thing it says:
+signature and a footer don't, unless its own words point me to them. Work
+out for yourself, never in words you say, each separate thing it says:
 
 - **a request:** something it asks of me (a time to choose or confirm, a test
   to take, documents or answers to send, an offer to answer). Two steps are
@@ -355,8 +355,31 @@ count again: never change one to make it pass.
 
 **The summary** says only: that the pass ran whole, in part, or stopped, and
 why; how many requests it kept, by what they ask; how many decks it wrote and
-how many wait; how many appointments and steps it wrote down, by how; and whether a
-message or a file failed. Never how many messages it trashed, found, or read, how many
+how many wait; how many appointments and steps it wrote down, by how, and never why one
+was called off; and whether a message or a file failed. Never how many
+messages it trashed, found, read or left, how many
 promotions there were, or anything of news: beside the rest, each could tell
 how many were rejections (C1896). Those numbers are in the record alone, with
 news and unrelated mail as one.
+
+**What a notification may say.** Send none yourself. The task may push one when
+a run ends, made from the last thing you said, and a run can end early. So
+between steps say nothing but "Checking the mail.": never what a message says,
+whose it is, or what you did with it. The last message is this summary alone,
+with nothing before or after it, and never that something was left out of it.
+
+- A message or a file that failed is told in the same words whatever it was:
+  never which, how many or of what kind. A request or an appointment that
+  couldn't be kept (step 5) is told in those words too.
+- A trash held, refused or unknown is no failure here: it is told in the
+  record alone.
+- A step that `MAIL.md` says is off or skipped is told as it says.
+
+When the run was whole, kept no request, deck, appointment or step, no deck
+waits, nothing failed and no step was off or skipped, the last message is
+exactly this line, whatever news, unsure mail or trash there was, so none ever
+hints at a rejection (C1896):
+
+```text
+Mail checked. I found nothing new that asks for you.
+```
