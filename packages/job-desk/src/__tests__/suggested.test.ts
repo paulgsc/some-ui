@@ -2,6 +2,7 @@
  * Made-up suggestions, each with the pages its searches would find. The pages
  * keep the shape of a real one of 2026-12-31 (Workable's), its words replaced.
  */
+import type { PagePosting, Posting } from "@job-desk/boards"
 import type { GetPage } from "@job-desk/posting-page"
 import {
   differs,
@@ -21,6 +22,7 @@ const JOB: Suggested = {
   title: "Platform Engineer",
   location: "Oakland, CA 94601",
   board: "indeed",
+  on: "2026-12-28",
 }
 const WHOLE =
   "<p>Keep the harbour running.</p><h3>Requirements</h3><ul><li>3 years of Rust</li><li>SQL</li></ul>"
@@ -224,6 +226,44 @@ describe("findSuggested", () => {
     expect(gone.found).toMatchObject({ kind: "unreadable", why: "none-is-it" })
   })
 
+  it.each([
+    [
+      "ended before the email said it was open",
+      { validThrough: "2026-12-27" },
+      "unreadable",
+    ],
+    [
+      "was put up long before the email",
+      { datePosted: "2026-09-01", validThrough: "2026-12-30" },
+      "unreadable",
+    ],
+    [
+      "was put up 60 days before it",
+      { datePosted: "2026-10-29", validThrough: "2026-12-29" },
+      "closed",
+    ],
+  ])("weighs a posting that %s", async (_, facts, kind) => {
+    const { found } = await find([WORKABLE], {
+      [WORKABLE]: page({ ...FACTS, ...facts }),
+    })
+    expect(found?.kind).toBe(kind)
+  })
+
+  it("reads a job by where a remote one is open to", async () => {
+    const facts = {
+      ...FACTS,
+      jobLocation: { "@type": "Place" },
+      jobLocationType: "TELECOMMUTE",
+      applicantLocationRequirements: { "@type": "Country", name: "Germany" },
+    }
+    const { found } = await find(
+      [WORKABLE],
+      { [WORKABLE]: page(facts) },
+      { location: "United States" }
+    )
+    expect(found?.kind).toBe("unreadable")
+  })
+
   it("tells a site that didn't answer from one that isn't the job", async () => {
     const { found } = await find([COPY], { [COPY]: { status: 503 } })
     expect(found).toMatchObject({ kind: "unreadable", why: "no-answer" })
@@ -367,11 +407,11 @@ describe("a page with no facts, only words", () => {
       },
     })
   })
-  it("sees that it has expired", async () => {
+  it("never calls the job closed for a copy that expired", async () => {
     const { found } = await find([COPY], {
       [COPY]: words(undefined, "The job listing has expired."),
     })
-    expect(found?.kind).toBe("closed")
+    expect(found).toMatchObject({ kind: "unreadable", why: "none-is-it" })
   })
   it.each([
     "[Remote Job] Senior Platform Engineer at Quill Harbor | Some Nomads",
@@ -541,21 +581,22 @@ describe("where an agent may read", () => {
   )
 })
 
+const POSTING: PagePosting = {
+  source: "page",
+  title: "Platform Engineer",
+  company: "Quill Harbor LLC",
+  description: "",
+  places: ["San Francisco, CA", "Oakland, California, United States"],
+  remote: true,
+  jobType: null,
+  pay: null,
+  postedAt: "2026-12-22T20:00:00.000Z",
+  postedOn: "2026-12-22",
+  postedSince: null,
+  applyUrl: COPY,
+}
+
 describe("differs", () => {
-  const posting = {
-    source: "page" as const,
-    title: "Platform Engineer",
-    company: "Quill Harbor LLC",
-    description: "",
-    places: ["San Francisco, CA", "Oakland, California, United States"],
-    remote: true,
-    jobType: null,
-    pay: null,
-    postedAt: "2026-12-22T20:00:00.000Z",
-    postedOn: "2026-12-22",
-    postedSince: null,
-    applyUrl: COPY,
-  }
   it.each([
     "Oakland, CA",
     "Hybrid work in Oakland, CA 94601",
@@ -565,11 +606,62 @@ describe("differs", () => {
     "Remote in Fresno, CA",
     "Not stated",
   ])("takes %s", (location) => {
-    expect(differs({ ...JOB, location }, posting)).toBeNull()
+    expect(differs({ ...JOB, location }, POSTING)).toBeNull()
   })
   it("refuses a city it doesn't name", () => {
     expect(
-      differs({ ...JOB, location: "Berkeley, CA" }, posting)
+      differs({ ...JOB, location: "Berkeley, CA" }, POSTING)
+    ).not.toBeNull()
+  })
+})
+
+describe("a place that is a country", () => {
+  const at = (places: ReadonlyArray<string>, remote = true): Posting => ({
+    ...POSTING,
+    places,
+    remote,
+  })
+  it.each([
+    ["United States", ["USA"]],
+    ["United States", ["U.S."]],
+    ["US", ["Remote - United States"]],
+    ["United States", ["Oakland, California"]],
+    ["United States", ["Anywhere"]],
+    ["United States", []],
+    ["Remote in United States", ["United States"]],
+  ])("%s takes a remote job in %j", (location, places) => {
+    expect(differs({ ...JOB, location }, at(places))).toBeNull()
+  })
+  it.each([
+    ["United States", ["Germany"], true],
+    ["United States", ["Remote - Germany"], true],
+    ["Remote in United States", ["Germany"], true],
+    ["United States", ["Oakland, CA"], false],
+  ])("%s refuses %j, remote %s", (location, places, remote) => {
+    expect(differs({ ...JOB, location }, at(places, remote))).not.toBeNull()
+  })
+})
+
+describe("how a job is worked is no part of its title", () => {
+  it.each([
+    "Remote Platform Engineer",
+    "Remote: Platform Engineer",
+    "Platform Engineer - Remote",
+    "Platform Engineer, Remote US",
+    "Platform Engineer (Remote - US)",
+    "Platform Engineer [Hybrid]",
+    "Fully Remote Platform Engineer",
+  ])("%s is Platform Engineer", (title) => {
+    expect(differs({ ...JOB, title }, POSTING)).toBeNull()
+  })
+  it.each([
+    ["Remote Senior Platform Engineer", "Platform Engineer"],
+    ["Remote Support Engineer", "Support Engineer"],
+    ["Platform Engineer (Data)", "Platform Engineer"],
+    ["Remote", "Hybrid"],
+  ])("%s isn't %s", (mine, theirs) => {
+    expect(
+      differs({ ...JOB, title: mine }, { ...POSTING, title: theirs })
     ).not.toBeNull()
   })
 })

@@ -1,7 +1,14 @@
+import { addDays } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import { AppliedPartSchema, BOARDS, NOT_STATED } from "./application"
-import { companyName, type Posting, postingRef, type Reading } from "./boards"
+import {
+  companyName,
+  type PagePosting,
+  type Posting,
+  postingRef,
+  type Reading,
+} from "./boards"
 import { role } from "./fingerprint"
 import { RUN_HOSTS } from "./policy"
 import {
@@ -37,6 +44,8 @@ const SuggestedSchema = z.array(
     /** As the email gives it, or `NOT_STATED`. */
     location: AppliedPartSchema,
     board: z.enum(BOARDS),
+    /** The day the email was sent: the job was open then, so the board says. */
+    on: z.iso.date(),
     /** What the searches found; absent until they are done. */
     links: z.array(z.string().min(1)).max(MAX_LINKS).optional(),
   })
@@ -91,12 +100,13 @@ const IN = /^\s*(?:hybrid(?:\s+remote)?|on-?site|remote)(?:\s+work)?\s+in\s+/i
 const isRemote = (place: string): boolean =>
   /\bremote\b/i.test(place) && !/^\s*hybrid\b/i.test(place)
 
-const HOME = /^(?:us|usa|united states(?: of america)?)$/
+/** The country all the suggestions are in, by each of its names. */
+const HOME = /^(?:us|usa|u s|u s a|(?:the )?united states(?: of america)?)$/
+const isHome = (said: string): boolean => HOME.test(plain(said))
 
 /**
  * A place's city and region, each null when it names none. A region is a
- * state, or a country other than the one all the suggestions are in: "Paris,
- * France" is not in Texas.
+ * state, or a country other than `HOME`: "Paris, France" is not in Texas.
  */
 function cityOf(place: string): { city: string | null; region: string | null } {
   const [first = "", ...rest] = place
@@ -109,11 +119,12 @@ function cityOf(place: string): { city: string | null; region: string | null } {
       (said, i, all) => !(i === 0 && all.length > 2 && /^\s*\d/.test(said))
     )
   const regionOf = (said: string): string | null => {
+    if (isHome(said)) return null
     const bare = plain(said.replaceAll(".", "")).replace(
       /^us (?=[a-z]{2}$)/,
       ""
     )
-    return bare === "" || HOME.test(bare) ? null : (stateName(bare) ?? bare)
+    return bare === "" ? null : (stateName(bare) ?? bare)
   }
   const region = rest.map(regionOf).find((r) => r !== null) ?? null
   const city = plain(first)
@@ -121,8 +132,19 @@ function cityOf(place: string): { city: string | null; region: string | null } {
     .replace(/^new york city$/, "new york")
   // A state alone names no city, but for the one always written so.
   return region === null && city !== "new york" && stateName(city) !== null
-    ? { city: null, region: city }
+    ? { city: null, region: stateName(city) }
     : { city: city || null, region }
+}
+
+/** Whether a place is in `HOME`, by its country or a state of it, or is anywhere. */
+function isAtHome(place: string): boolean {
+  const bare = plain(place)
+    .replace(/\b(?:remote|anywhere|worldwide|work|from|in)\b/g, " ")
+    .trim()
+  if (bare === "" || isHome(bare) || stateName(bare) !== null) return true
+  if (place.split(/[,()]/).some(isHome)) return true
+  const { region } = cityOf(place)
+  return region !== null && stateName(region) !== null
 }
 
 /** Whether a posting is where a suggestion says its job is. */
@@ -131,6 +153,10 @@ function isThere(
   { places, remote }: { places: ReadonlyArray<string>; remote: boolean }
 ): boolean {
   if (location === NOT_STATED) return true
+  // "United States", or "Remote in United States": a remote job open there.
+  if (isHome(location.replace(IN, ""))) {
+    return places.some(isHome) || (remote && places.every(isAtHome))
+  }
   if (isRemote(location)) return remote
   const wanted = cityOf(location)
   return places
@@ -143,9 +169,34 @@ function isThere(
     )
 }
 
-/** A title as `role` compares it, but C++ and C# are two languages. */
-const titleOf = (title: string): string =>
-  title.replaceAll("+", " plus ").replaceAll("#", " sharp ")
+const WAY = String.raw`(?:100%\s*|fully\s+)?(?:remote|hybrid|on-?site)`
+/** "Remote Support Engineer" supports from afar; "Remote Data Engineer" works there. */
+const WAY_FIRST = new RegExp(
+  String.raw`^\s*${WAY}\b(?!\s+(?:access|control|desktop|hands|monitoring|operations|sensing|support)\b)[\s:|,–-]*`,
+  "i"
+)
+const WAY_LAST = new RegExp(
+  String.raw`(?:[\s:|,–-]+)${WAY}(?:[\s,–-]+(?:us|usa|united states))?\s*$`,
+  "i"
+)
+const WAY_ASIDE = new RegExp(
+  String.raw`[([]\s*${WAY}\b[^()[\]]{0,60}[)\]]`,
+  "gi"
+)
+
+/**
+ * A title as `role` compares it. How the job is worked is its place, not its
+ * title; and C++ and C# are two languages.
+ */
+function titleOf(title: string): string {
+  const bare = title
+    .replace(WAY_ASIDE, " ")
+    .replace(WAY_FIRST, "")
+    .replace(WAY_LAST, "")
+  return (bare.trim() === "" ? title : bare)
+    .replaceAll("+", " plus ")
+    .replaceAll("#", " sharp ")
+}
 
 /** Why a posting isn't the job suggested, or null when it is. */
 export function differs(
@@ -210,7 +261,7 @@ export type Found = { readonly id: string } & (
       readonly posting: Posting
       readonly tried: ReadonlyArray<Tried>
     }
-  /** The job itself was found, and its page says it has ended. */
+  /** The job itself was found where its employer posts, ended since the email. */
   | {
       readonly kind: "closed"
       readonly link: string
@@ -254,6 +305,26 @@ function pick(matches: ReadonlyArray<Match>): Match | "several" | null {
   if (isSplit) return "several"
   return matches.find((m) => !m.ended) ?? matches[0] ?? null
 }
+
+/** A posting put up longer before the email than this is an earlier opening's. */
+const MAX_DAYS_UP = 60
+
+/**
+ * Whether an ended posting is the end of the job suggested. The board said it
+ * was open on the email's day, and calling an open job closed loses it for
+ * good: so only the employer's own page says so, of a posting put up not long
+ * before the email and ended no earlier than it.
+ */
+const isEndOf = (
+  job: Suggested,
+  from: Match["from"],
+  { on, posting }: { on: string | null; posting: PagePosting }
+): boolean =>
+  from === "hiring-system" &&
+  on !== null &&
+  on >= job.on &&
+  posting.postedOn !== null &&
+  posting.postedOn >= addDays(job.on, -MAX_DAYS_UP)
 
 type ReadLink = (link: string) => Promise<PageReading | Reading>
 
@@ -320,7 +391,10 @@ async function find(
     const isEnded = reading.kind === "ended"
     const why =
       differs(job, posting) ??
-      (from === "copy" && !isEnded && !isWhole(posting.description)
+      (isEnded && !isEndOf(job, from, reading)
+        ? "it is an older posting, or a copy that ended"
+        : null) ??
+      (from === "copy" && !isWhole(posting.description)
         ? "it is a part of the posting"
         : null)
     if (why === null) matches.push({ link, posting, from, ended: isEnded })
@@ -331,8 +405,7 @@ async function find(
   if (best === "several") {
     return { id: job.id, kind: "unreadable", why: "several-are", tried }
   }
-  // A copy that ended says little while the employer's own page may answer yet.
-  if (best === null || (best.ended && best.from === "copy" && isUnanswered)) {
+  if (best === null) {
     const why = isUnanswered ? "no-answer" : "none-is-it"
     return { id: job.id, kind: "unreadable", why, tried }
   }

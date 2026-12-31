@@ -1,4 +1,4 @@
-import { isRecord } from "@some-ui/core-utils"
+import { isRecord, pacificDay } from "@some-ui/core-utils"
 import robotsParser from "robots-parser"
 import { z } from "zod"
 
@@ -120,6 +120,12 @@ const JobPostingSchema = z.object({
   datePosted: words.refine((at) => !Number.isNaN(new Date(at).getTime())),
   validThrough: z.string().nullish().catch(null),
   hiringOrganization: named,
+  /** Where a remote job is open to, which some sites give in place of a location. */
+  applicantLocationRequirements: many(
+    z.object({ name: part }).nullable().catch(null)
+  )
+    .nullish()
+    .catch(null),
   jobLocation: many(PlaceSchema.nullable().catch(null)).nullish(),
   jobLocationType: many(z.string()).nullish().catch(null),
   employmentType: many(z.string()).nullish().catch(null),
@@ -221,19 +227,20 @@ const instantOf = (at: string): string =>
   /^\d{4}-\d{2}-\d{2}$/.test(at) ? `${at}T20:00:00Z` : at
 
 /**
- * Whether a page's `validThrough` has passed. A day alone, or its midnight,
+ * The Pacific day a page's `validThrough` passed, or null while it hasn't. A day alone, or its midnight,
  * holds to that day's end anywhere; one before the job was posted says nothing.
  */
-function hasEnded(
+function endedOn(
   { validThrough, datePosted }: JobPosting,
   now: Date
-): boolean {
+): string | null {
   const [, day] =
     /^(\d{4}-\d{2}-\d{2})(?:[T ]00:00(?::00(?:\.0+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(
       validThrough?.trim() ?? ""
     ) ?? []
   const end = new Date(day ? `${day}T23:59:59-12:00` : (validThrough ?? ""))
-  return end < now && end >= new Date(datePosted)
+  if (!(end < now && end >= new Date(datePosted))) return null
+  return day ?? pacificDay(end)
 }
 
 function payOf({ baseSalary }: JobPosting): string | null {
@@ -249,11 +256,13 @@ function payOf({ baseSalary }: JobPosting): string | null {
 }
 
 function postingOf(job: JobPosting, url: string): PagePosting {
-  const places = [
-    ...new Set(
-      (job.jobLocation ?? []).flatMap((p) => (p === null ? [] : placesOf(p)))
-    ),
-  ]
+  const at = (job.jobLocation ?? []).flatMap((p) =>
+    p === null ? [] : placesOf(p)
+  )
+  const openTo = (job.applicantLocationRequirements ?? []).flatMap((p) =>
+    p === null ? [] : [p.name]
+  )
+  const places = [...new Set(at.length > 0 ? at : openTo)]
   const description = said(job.description)
   const sections = [
     ["Requirements", job.requirementsSection],
@@ -289,7 +298,9 @@ function postingOf(job: JobPosting, url: string): PagePosting {
  */
 export type PageReading =
   | Extract<Reading, { kind: "unreadable" }>
-  | { kind: "open" | "ended"; posting: PagePosting }
+  | { kind: "open"; posting: PagePosting }
+  /** `on` is the day it ended, null when the page doesn't say. */
+  | { kind: "ended"; on: string | null; posting: PagePosting }
   /** The site didn't answer, so another day may. */
   | { kind: "no-answer"; why: string }
 
@@ -302,7 +313,9 @@ function postingOnPage(html: string, url: string, now: Date): PageReading {
     const read = postingInText(html, url, now)
     return read === null
       ? notRead("its page doesn't say which job it is of")
-      : { kind: read.ended ? "ended" : "open", posting: read.posting }
+      : read.ended
+        ? { kind: "ended", on: null, posting: read.posting }
+        : { kind: "open", posting: read.posting }
   }
   if (others.length > 0) return notRead("its page lists more than one posting")
   const parsed = JobPostingSchema.safeParse(job)
@@ -310,10 +323,11 @@ function postingOnPage(html: string, url: string, now: Date): PageReading {
     const field = parsed.error.issues.at(0)?.path.join(".")
     return notRead(`its page's facts lack a part, at ${field || "their top"}`)
   }
-  return {
-    kind: hasEnded(parsed.data, now) ? "ended" : "open",
-    posting: postingOf(parsed.data, url),
-  }
+  const posting = postingOf(parsed.data, url)
+  const on = endedOn(parsed.data, now)
+  return on === null
+    ? { kind: "open", posting }
+    : { kind: "ended", on, posting }
 }
 
 /** Workable's Markdown copy says no posted day; the same posting's page does. */
