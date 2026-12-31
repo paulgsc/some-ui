@@ -129,6 +129,9 @@ jobs:
         env:
           NODE_ENV: production
 
+      # Read by the sign job, which waits for the owner (AMO1). Approved more
+      # than a day later, it finds nothing here and fails before it submits:
+      # a new run builds it again.
       - name: Upload workspace dist
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

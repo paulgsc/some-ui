@@ -9,7 +9,9 @@ name: Firefox Signing
 # manual workflow only starts a run that waits here. Every caller grants
 # `actions: read` for the approval's settings check. `pnpm check:workflows`
 # fails an AMO credential named anywhere but this file, and a job here that
-# names one without needing `approve`.
+# names one without needing `approve`. One approval waits at a time: a newer
+# run, for any extension, cancels an older one still waiting, which submits
+# nothing and has to be started again.
 #
 # Workspace packages (packages/*/dist) are consumed from the workspace-dist
 # artifact produced by the build-workspace job in extension.yml.

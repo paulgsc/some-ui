@@ -130,6 +130,11 @@ export type WorkflowViolation =
       readonly job: string
     }
   | {
+      readonly kind: "amoHoisted"
+      readonly file: string
+      readonly line: number
+    }
+  | {
       readonly kind: "amoUnreadable"
       readonly file: string
       readonly line: number
@@ -1098,6 +1103,8 @@ const AMO_REACH =
   /\bAMO_(?:JWT|UPLOAD)|web-ext\b(?:[\s\\]*sign\b|\s*\\\s*$)|to_?json\s*\(\s*secrets\s*\)/i
 // Inside AMO_SIGN_FILE, what makes a job need the owner's approval.
 const SIGN_JOB_REACH = /\bsecrets\b|web-ext/i
+// Outside its jobs: a secret's value, not the `secrets:` a caller hands over.
+const HOISTED_REACH = /\$\{\{[^}]*\bsecrets\b|web-ext/i
 const JOB_HEADER = /^ {2}([\w-]+):\s*(?:#.*)?$/
 
 type Job = {
@@ -1112,15 +1119,18 @@ type Job = {
 // style, or a job whose name is quoted or indented by another width.
 function jobsOf(lines: ReadonlyArray<string>): {
   readonly jobs: ReadonlyArray<Job>
+  /** Where the jobs section begins and ends, as line indexes. */
+  readonly section: readonly [number, number]
   readonly unread: number | null
 } {
   const start = lines.findIndex((line) => /^jobs:\s*(?:#.*)?$/.test(line))
-  if (start === -1) return { jobs: [], unread: 1 }
+  if (start === -1) return { jobs: [], section: [0, 0], unread: 1 }
+  const after = lines.findIndex((line, i) => i > start && /^[^\s#]/.test(line))
+  const end = after === -1 ? lines.length : after
   const jobs: Array<{ name: string; line: number; body: Array<string> }> = []
   let unread: number | null = null
-  for (let i = start + 1; i < lines.length; i += 1) {
+  for (let i = start + 1; i < end; i += 1) {
     const line = lines[i] ?? ""
-    if (/^\S/.test(line)) break
     const header = JOB_HEADER.exec(line)
     if (header) {
       jobs.push({ name: header[1] ?? "", line: i + 1, body: [] })
@@ -1133,7 +1143,7 @@ function jobsOf(lines: ReadonlyArray<string>): {
       unread ??= i + 1
     job?.body.push(line)
   }
-  return { jobs, unread }
+  return { jobs, section: [start, end], unread }
 }
 
 // The jobs a job's `needs:` names, inline (`needs: a`, `needs: [a, b]`) or as
@@ -1178,8 +1188,16 @@ export function findAmoViolations(
     })
     return violations
   }
-  const { jobs, unread } = jobsOf(lines)
+  const { jobs, section, unread } = jobsOf(lines)
   if (unread !== null) return [{ kind: "amoUnreadable", file, line: unread }]
+  // A credential in a workflow-level `env:` reaches every job, approved or not.
+  const hoisted = lines.findIndex(
+    (line, i) =>
+      (i < section[0] || i >= section[1]) &&
+      !isBlankOrComment(line) &&
+      HOISTED_REACH.test(line)
+  )
+  if (hoisted !== -1) return [{ kind: "amoHoisted", file, line: hoisted + 1 }]
   const approvals = new Set(jobs.filter(isAmoApproval).map((job) => job.name))
   return jobs
     .filter((job) => !approvals.has(job.name))
@@ -1241,6 +1259,9 @@ export function describeWorkflowViolation(v: WorkflowViolation): string {
     }
     case "amoUnapproved": {
       return `${v.file}:${v.line}: job "${v.job}" reaches a secret or web-ext without needing a job that calls ${APPROVAL_WORKFLOW} with \`environment: ${AMO_ENVIRONMENT}\`, or has an \`if:\` that could run it after that approval is refused. Nothing goes to AMO before the owner approves it (AMO1).`
+    }
+    case "amoHoisted": {
+      return `${v.file}:${v.line}: names a secret outside a job, where every job can read it, approved or not (AMO1). Name it in the job that needs the owner's approval.`
     }
     case "amoUnreadable": {
       return `${v.file}:${v.line}: this check can't read the jobs here, so it can't tell that each waits for the owner (AMO1). Write \`jobs:\` on its own line and each job's name unquoted, two spaces in.`

@@ -373,6 +373,22 @@ describe("findAmoViolations", () => {
     ).toEqual([])
   })
 
+  it("fails a secret named outside a job, where every job reads it", () => {
+    const env = ["env:", "  KEY: ${{ secrets.AMO_JWT_ISSUER }}"]
+    const resubmit = ["  resubmit:", "    steps:", "      - run: pnpm sign"]
+    const text = workflow(approve, sign("approve"), resubmit)
+    for (const hoisted of [
+      [...env, text].join("\n"),
+      [text, "# a note", ...env].join("\n"),
+    ]) {
+      expect(unapproved(hoisted)).toEqual(["amoHoisted"])
+    }
+    // The secrets a caller must hand over are only names.
+    const declared =
+      "    secrets:\n      AMO_JWT_ISSUER:\n        required: true"
+    expect(unapproved(text.replace("jobs:", `${declared}\njobs:`))).toEqual([])
+  })
+
   it("fails jobs in a shape it can't read, rather than pass them", () => {
     const four = workflow(sign("")).replaceAll(/^ {2}(?=\S| )/gm, "    ")
     const quoted = workflow(approve, ['  "sign":', ...sign("").slice(1)])
@@ -1129,6 +1145,7 @@ describe("describeWorkflowViolation", () => {
       [{ kind: "amoOutsideSign", file: F, line: 2 }, "AMO1"],
       [{ kind: "amoUnapproved", file: F, line: 2, job: "sign" }, "AMO1"],
       [{ kind: "amoUnreadable", file: F, line: 2 }, "AMO1"],
+      [{ kind: "amoHoisted", file: F, line: 2 }, "AMO1"],
     ]
     for (const [violation, expected] of cases) {
       expect(describeWorkflowViolation(violation)).toContain(expected)

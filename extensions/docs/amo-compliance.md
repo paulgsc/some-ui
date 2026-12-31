@@ -145,7 +145,7 @@ path for an extension once a compliance audit confirms the build is clean.
 the signed 0.3.0 is the build in daily use). It is the one extension currently opted into
 `extension-release.yml`'s automated release PR — see §10. Merging
 that PR does not submit it: the run it starts waits for the owner to approve the `amo-release`
-deployment (AMO1, §10 "Who approves a submission"). Until 2026-11-11 the merge was the
+deployment (AMO1, §10 "Who approves a submission"). Before AMO1 the merge was the
 approval, and an agent merging under the owner's login submitted 0.3.1 with no approval from
 the owner (#1788). Every other extension in
 this workspace remains manual-only (`extension-sign-manual.yml`, gated by the
@@ -560,14 +560,19 @@ went out that way.
   workflow or composite action added later that names the AMO credentials, `web-ext sign` or
   every secret at once; inside `_extension-sign.yml`, every job that reaches a secret, with the
   approval job missing, aimed at another environment, or not needed, with an `if:` that would
-  run it after a refusal, or written in a shape the check can't read.
+  run it after a refusal, or written in a shape the check can't read; and a secret named outside
+  its jobs, where all of them could read it.
 - _Proof:_ `_extension-sign.yml` is the only file that may name `AMO_JWT_*`, `AMO_UPLOAD_*`,
   `web-ext sign` or `toJSON(secrets)`, and each of its jobs that names a secret or `web-ext`
   needs the job that calls `_environment-approval.yml` with `environment: amo-release` and has no
   `if:` of its own. That job
   fails when the environment has no required reviewer, so a deleted or unprotected environment
   stops the run instead of letting it through. The check's tests enumerate the family.
-- _Tolerance:_ who the required reviewer is lives in Settings → Environments → `amo-release`, a
+- _Tolerance:_ a run uses the workflow files of the commit it is dispatched on, and the credentials
+  are the repository's. So a dispatch on a branch cut before AMO1 (a `publish_only` of an older
+  release commit, or the manual workflow) still signs with no approval: never dispatch either on
+  one. The check doesn't read `_environment-approval.yml` itself, so a change that weakens that
+  file is review's to catch. And who the required reviewer is lives in Settings → Environments → `amo-release`, a
   repo setting no check here reads beyond "at least one". It must be the owner alone. The gate
   also assumes no agent can approve a deployment. The GitHub tools agents have here cannot, but
   the owner's token in another tool could; an agent never approves `amo-release`.
