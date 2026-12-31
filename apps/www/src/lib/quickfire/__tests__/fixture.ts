@@ -69,7 +69,7 @@ export const REACT: QuickfireSet = {
 }
 
 /** A phone with no home: nothing held there, and nothing heard. */
-export const NO_HOME: Pick<QuickfirePorts, "home" | "hear"> = {
+export const NO_HOME: Pick<QuickfirePorts, "home" | "hear" | "came"> = {
   home: {
     held: () => [],
     subscribe: () => () => undefined,
@@ -78,4 +78,5 @@ export const NO_HOME: Pick<QuickfirePorts, "home" | "hear"> = {
     onScreen: () => undefined,
   },
   hear: () => Promise.resolve({ kind: "unpaired" }),
+  came: () => Promise.resolve({ kind: "unpaired" }),
 }

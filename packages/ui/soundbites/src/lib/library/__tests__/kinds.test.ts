@@ -204,6 +204,14 @@ describe("what each kind's take is about, through its port", () => {
     )
   })
 
+  it("says a Quickfire reason's round, whichever of the week's it is, and a look back on one as that", () => {
+    const reason = line("quickfire", "2027-w02-react:q1")
+    expect(line("quickfire", "2027-w02-react-2:q10")).toBe(reason)
+    expect(line("quickfire", "2027-w02-react-2:reflection")).toBe(
+      `${reason} · Looking back on the round`
+    )
+  })
+
   it("says a Rust Rounds take's week and ticket, or its round and card", () => {
     expect(line("rust-round", "2026-w46:QM-311")).toBe("Week 46 · QM-311")
     expect(line("rust-round", "indexing-01:c3")).toBe("indexing 01 · c3")
