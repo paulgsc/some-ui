@@ -110,6 +110,11 @@ const SERVER_PATHS: ReadonlyArray<readonly [string, string, string]> = [
     "/jobs",
     "GET /jobs, the server's Jobs record, under the home API base",
   ],
+  [
+    "src/lib/readings/marks.ts",
+    "/readings",
+    "GET /readings, home's record of what was read, under the home API base",
+  ],
   ...(["/cooking", "/dashboards", "/readings"] as const).map(
     (path) =>
       [
