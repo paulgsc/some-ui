@@ -142,9 +142,9 @@ describe("the tracker's spans, sent home", () => {
       "a/start": "held",
       "a/close": "held",
     })
-    expect(homeWeekIn(storage, { kind: "paired", id: PAIRING }, WEEK)).toEqual([
-      expect.objectContaining({ id: "a" }),
-    ])
+    expect(
+      homeWeekIn(storage, { kind: "paired", id: PAIRING }, WEEK).spans
+    ).toEqual([expect.objectContaining({ id: "a" })])
     expect(spansOpenAtHome()).toBeNull()
 
     // Nothing goes twice.
@@ -250,7 +250,7 @@ describe("the tracker's spans, sent home", () => {
     // The one whose week it lacks still goes again, for that.
     expect(readSent(storage, PAIRING).rustSpans).toEqual({ "b/close": "held" })
     expect(
-      homeWeekIn(storage, { kind: "paired", id: PAIRING }, "2026-w47")
+      homeWeekIn(storage, { kind: "paired", id: PAIRING }, "2026-w47").spans
     ).toEqual([expect.objectContaining({ id: "b" })])
   })
 

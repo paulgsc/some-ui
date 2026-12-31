@@ -3,7 +3,8 @@ import { useState } from "react"
 import { createFileRoute, useRouter } from "@tanstack/react-router"
 
 import { usePlace } from "@/lib/engagement-places"
-import { hearReason, quickfireAtHome } from "@/lib/home-link/quickfire-copy"
+import { askHeard } from "@/lib/home-link/heard"
+import { quickfireAtHome } from "@/lib/home-link/quickfire-copy"
 import { phoneQuickfire, phoneQuickfireTakes } from "@/lib/quickfire"
 import { QuickfireScreen } from "@/components/quickfire"
 
@@ -26,7 +27,7 @@ type QuickfireSearch = {
  */
 const PhoneQuickfire = (): JSX.Element => {
   const [quickfire] = useState(() =>
-    phoneQuickfire({ home: quickfireAtHome, hear: hearReason })
+    phoneQuickfire({ home: quickfireAtHome, hear: askHeard })
   )
   const { set, fromList } = Route.useSearch()
   const navigate = Route.useNavigate()

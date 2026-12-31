@@ -297,6 +297,19 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       why: "job-desk's main entry: the Jobs wing's Drive files, which only the Android app's Jobs wing reads and writes (src/lib/jobs). The web builds take only its id rule (the résumé builder) and its sample entry (/job-run)",
     },
     {
+      modules: [
+        "apps/www/src/components/readings.tsx",
+        "apps/www/src/lib/readings/**",
+      ],
+      profiles: ["lan"],
+      why: "the Readings page (RR46, #4684): home's web app shows it, and the Android app opens it there from Practice's menu",
+    },
+    {
+      modules: ["apps/www/src/components/practice-menu.tsx"],
+      profiles: [MOBILE_PROFILE],
+      why: "Practice Home's menu (RR46, #4684): only the Android app has Practice Home",
+    },
+    {
       modules: ["packages/program-proof/src/proof.ts"],
       profiles: [MOBILE_PROFILE],
       why: "whether a run did what a program's writer said (#4475): only a card of Rust Rounds asks, in the Android app; the web builds draw a week's kept runs through the package's schemas alone",
@@ -423,12 +436,15 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "apps/www/src/lib/auth/account-erases.ts",
         "apps/www/src/lib/auth/phone-pairing-words.ts",
         "apps/www/src/lib/auth/phones/**",
+        "apps/www/src/lib/auth/desk/**",
         "apps/www/src/components/settings/account-section.tsx",
         "apps/www/src/components/settings/account-phones.tsx",
+        "apps/www/src/components/settings/account-desk.tsx",
+        "apps/www/src/components/settings/pairing-code.tsx",
         "apps/www/src/components/settings/data-home-section.tsx",
       ],
       profiles: ["lan"],
-      why: "web-only code: the Android app has no account to move sessions to or sign out of, nor a list of the account's phones to name or sign out (SIGNIN7), and the public site is a CV with no account (C1055)",
+      why: "web-only code: the Android app has no account to move sessions to or sign out of, nor a list of the account's phones to name or sign out (SIGNIN7), nor the owner's desk to pair (RR43), and the public site is a CV with no account (C1055)",
     },
     {
       modules: ["packages/video-render/src/cuts.ts"],

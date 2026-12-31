@@ -1,0 +1,22 @@
+{
+  "id": "C3143",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/home-link/address.ts",
+    "apps/www/src/components/settings/device-section.tsx"
+  ],
+  "chose": "A phone paired with home's own address (`file-host.` on home's domain) gets the links to home's web pages too: the web app is `www.` on the same domain, since home's proxy serves both names, as the Dashboards page already finds Grafana at `grafana.`. Any other base (a bare port, another name, http) still shows no link.",
+  "options": [
+    "work out `www.` from `file-host.` (taken)",
+    "have home tell the phone its web app's address, which needs a server route and a release",
+    "keep hiding the links, and say to pair through the web app"
+  ],
+  "gray": "C1163 chose to show no link for a base paired straight to home. The owner's phone is paired that way, the pairing form's own example is that address, and on 2026-12-31 they opened the page and couldn't find the link. Whether the phone may rely on the proxy's names is left open.",
+  "undo": "Record a call that moves this one, and drop HOME_ITSELF from address.ts.",
+  "refs": [
+    "#4562",
+    "#3425"
+  ],
+  "moves": "C1163"
+}

@@ -90,6 +90,8 @@ export type FlowPorts = {
    * question (`opening:<n>`), whether a take is in place for it.
    */
   readonly said: (ticket: string) => boolean
+  /** The exercises of `ticket` the desk measured work on (RR43), by number from 1. */
+  readonly atDesk: (ticket: string) => ReadonlyArray<number>
   /** The ticket now on screen. */
   readonly onTicket: (ticket: string) => void
   readonly onReview: () => void
@@ -171,7 +173,13 @@ export function createFlow(ports: FlowPorts): FlowRuntime {
       state.marks,
       state.at,
       how,
-      { ticked: ticked(state.ticks, ticket).size, said: ports.said(ticket) },
+      {
+        ticked: new Set([
+          ...ticked(state.ticks, ticket),
+          ...ports.atDesk(ticket),
+        ]).size,
+        said: ports.said(ticket),
+      },
       now()
     )
     if (!keep(marksKept, state.marks, left.marks)) {

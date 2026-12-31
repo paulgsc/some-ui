@@ -12,6 +12,8 @@
  * out (`./account-phones`, SIGNIN7). What it says of the phone is
  * `lib/auth/phone-pairing-words`', in the phone's own page names.
  *
+ * Then the owner's desk, paired the same way (`./account-desk`, RR43).
+ *
  * Deleting takes two presses (the second button appears after the first); what
  * it removes and leaves is said by `lib/auth/account-erases`.
  */
@@ -33,6 +35,8 @@ import {
 import type { Kind } from "@/lib/auth/account-erases"
 import { ACCOUNT_ERASES } from "@/lib/auth/account-erases"
 import { ACCOUNT_KEEPS } from "@/lib/auth/account-keeps"
+import { homeDesk } from "@/lib/auth/desk/home"
+import { createDesk } from "@/lib/auth/desk/runtime"
 import { PHONE_PAIRING } from "@/lib/auth/phone-pairing-words"
 import { homePhones, phonesTransport } from "@/lib/auth/phones/home"
 import { createPhones } from "@/lib/auth/phones/runtime"
@@ -41,7 +45,9 @@ import { useAsyncIntent } from "@/lib/intent"
 import { IntentButton } from "@/lib/intent/render"
 import { passkeysSupported } from "@/lib/passkey"
 
+import { AccountDesk } from "./account-desk"
 import { AccountPhones } from "./account-phones"
+import { PairingCode } from "./pairing-code"
 
 const KindList = ({
   title,
@@ -78,7 +84,9 @@ export const AccountSection = (): JSX.Element => {
   const everywhereIntent = useAsyncIntent(
     (_: undefined) =>
       signOutEverywhere().then(
-        leaveTo("Signed out on every device, paired phones included.")
+        leaveTo(
+          "Signed out on every device, paired phones and your desk included."
+        )
       ),
     { presentation: "interactive" }
   )
@@ -167,24 +175,10 @@ export const AccountSection = (): JSX.Element => {
           </p>
         ) : null}
         {pairing ? (
-          <div className="space-y-1" role="status">
-            <p className="text-sm">{PHONE_PAIRING.codeFor}</p>
-            <p className="font-mono text-2xl tracking-widest select-all">
-              {pairing.code.slice(0, 4)} {pairing.code.slice(4)}
-            </p>
-            <p className="text-muted-foreground text-xs break-all">
-              {PHONE_PAIRING.onThePhone}{" "}
-              <span className="select-all">{pairAt}</span>
-            </p>
-            <p className="text-muted-foreground text-xs">
-              Works once, until{" "}
-              {new Date(pairing.expiresAt).toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-              .
-            </p>
-          </div>
+          <PairingCode code={pairing} title={PHONE_PAIRING.codeFor}>
+            {PHONE_PAIRING.onThePhone}{" "}
+            <span className="select-all">{pairAt}</span>
+          </PairingCode>
         ) : null}
         <IntentButton
           state={pairIntent.state}
@@ -199,6 +193,10 @@ export const AccountSection = (): JSX.Element => {
           <AccountPhones make={() => createPhones(homePhones(phonesHome))} />
         )}
       </div>
+
+      {phonesHome === null ? null : (
+        <AccountDesk make={() => createDesk(homeDesk(phonesHome))} />
+      )}
 
       <Separator />
       <div className="space-y-2">

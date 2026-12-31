@@ -49,6 +49,7 @@ import type { SessionRecord } from "@/lib/tenant"
 import { resumableSession, sessionsQuery, useUpdateSession } from "@/lib/tenant"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 import { StopReasons } from "@/components/player/session-stop"
+import { PracticeMenu } from "@/components/practice-menu"
 import { NextLesson } from "@/components/practice/next-lesson"
 
 const SAY_WHY = [HOME_OFFERS.sayWhy]
@@ -460,6 +461,7 @@ const PracticeHome = (): JSX.Element => {
           </span>
           <h1 className="text-2xl font-bold tracking-tight">Practice</h1>
         </span>
+        {import.meta.env.VITE_DEVICE_BACKEND === "true" && <PracticeMenu />}
       </header>
 
       <StudyCard now={now} visit={visit} />

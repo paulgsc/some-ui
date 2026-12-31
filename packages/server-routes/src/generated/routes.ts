@@ -3,7 +3,7 @@
 export const API_BASE_PATH = "/api/v1";
 
 /** The server contract epoch this snapshot is (file_host's `contract::CONTRACT_EPOCH`). */
-export const SERVER_CONTRACT_EPOCH = 60;
+export const SERVER_CONTRACT_EPOCH = 63;
 /** The lowest epoch that server still serves (`contract::OLDEST_SUPPORTED`). */
 export const SERVER_OLDEST_SUPPORTED = 1;
 
@@ -20,6 +20,9 @@ export type ServerRoute =
   | "/api/v1/app-events/summary"
   | "/api/v1/app-events/weeks/:week"
   | "/api/v1/auth/account"
+  | "/api/v1/auth/desk"
+  | "/api/v1/auth/desk/finish"
+  | "/api/v1/auth/desk/start"
   | "/api/v1/auth/pairing/finish"
   | "/api/v1/auth/pairing/start"
   | "/api/v1/auth/passkeys/finish"
@@ -105,12 +108,17 @@ export type ServerRoute =
   | "/api/v1/quickfire-sets/:id"
   | "/api/v1/quickfire-sets/:id/picks/:card/:at"
   | "/api/v1/quickfire-sets/:id/record"
+  | "/api/v1/readings"
+  | "/api/v1/readings/:name"
   | "/api/v1/renders"
   | "/api/v1/routine/files"
   | "/api/v1/routine/opened"
   | "/api/v1/routine/prompts/:stamp"
   | "/api/v1/routine/reflections"
   | "/api/v1/routine/reflections/:id"
+  | "/api/v1/rust-desk/stretches"
+  | "/api/v1/rust-desk/weeks"
+  | "/api/v1/rust-desk/weeks/:id"
   | "/api/v1/rust-round-log/played"
   | "/api/v1/rust-round-log/sessions"
   | "/api/v1/rust-round-log/sessions/:id"

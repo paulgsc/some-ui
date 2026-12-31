@@ -124,7 +124,10 @@ export const RequestSchema = z.strictObject({
         .nullable(),
     })
     .nullable(),
-  /** The link that opens this message in Gmail, straight to it or as a search that finds it. */
+  /**
+   * A link to the message, which the check no longer gives (C3114): null, and
+   * `requestFindings` refuses any other. Home's shape holds the key.
+   */
   message: MailLinkSchema.refine((url) =>
     url.startsWith("https://mail.google.com/mail/")
   ).nullable(),
@@ -168,6 +171,8 @@ export function requestFindings(
         : happens.times),
   ]
   const findings = whens.flatMap(whenFindings)
+  if (request.message !== null)
+    findings.push("A link to the email is never kept: leave `message` null.")
   if (replaces === outcomeId) findings.push("An ask can't replace itself.")
   const facts = [
     replyBy,

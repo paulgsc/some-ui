@@ -63,6 +63,7 @@ function setUp(): { ports: WorkPorts; advance: (ms: number) => void } {
       spansOf: () => ({
         phone: record.list() ?? [],
         home: [],
+        desk: [],
         refused: () => false,
       }),
       revision: () => revision,

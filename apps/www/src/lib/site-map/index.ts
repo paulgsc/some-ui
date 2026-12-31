@@ -1,6 +1,7 @@
 import type { Audience } from "@some-ui/vite-config/audience"
 import type { LucideIcon } from "lucide-react"
 import {
+  BookMarked,
   BookOpenText,
   Compass,
   FileText,
@@ -38,6 +39,7 @@ export type Destination = {
     | "/resume-build"
     | "/home-switches"
     | "/asks"
+    | "/readings"
     | "/cooking"
     | "/dashboards"
   readonly title: string
@@ -110,6 +112,16 @@ const DESTINATIONS: ReadonlyArray<Destination> = [
     blurb:
       "What waits on me: decisions only I can make, and checklists of steps only I can take, each with a receipt to hand back.",
     icon: ListChecks,
+    audience: "lan",
+    purpose: "administration",
+    launcher: "running",
+  },
+  {
+    to: "/readings",
+    title: "Readings",
+    blurb:
+      "What I have still to read at my computer, each with the line that opens it there.",
+    icon: BookMarked,
     audience: "lan",
     purpose: "administration",
     launcher: "running",

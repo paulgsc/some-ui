@@ -18,7 +18,6 @@ import type { PicksAtHome } from "@/lib/quickfire/runtime"
 import { openSets } from "@/lib/quickfire/runtime"
 
 import { COPIES } from "./copy-keys"
-import { askHeard } from "./heard"
 import type { CopySpec, Held } from "./home-copy"
 import { homeCopy } from "./home-copy"
 import { askQuickfireRecord } from "./logs-read"
@@ -122,12 +121,3 @@ export const quickfireAtHome = quickfireCopy({
   sets: () =>
     openSets(phoneQuickfireStore().sets(), Date.now()).map(({ id }) => id),
 })
-
-/** What home heard in a reason; null while it has no words to give. Never rejects. */
-export async function hearReason(take: string): Promise<string | null> {
-  const answer = await askHeard(take)
-  // A reason home heard as silence has no words either.
-  return answer.kind === "heard" && answer.text.trim() !== ""
-    ? answer.text
-    : null
-}

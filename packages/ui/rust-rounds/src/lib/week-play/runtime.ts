@@ -26,6 +26,7 @@ import { weekReadings } from "@rust-rounds/lib/readings"
 import type { AskReplies, WeekReplies } from "@rust-rounds/lib/replies"
 import { replyAsk, weekReplies } from "@rust-rounds/lib/replies"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
+import { deskWork } from "@rust-rounds/lib/work-tracker/desk"
 import type { WorkPorts } from "@rust-rounds/lib/work-tracker/runtime"
 import type { KeyedStorage, RustAskBody } from "@some-ui/core-utils"
 import {
@@ -397,6 +398,13 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
         openings: openingSpec?.count ?? 0,
         storage: ports.storage,
         now: ports.now,
+        atDesk: (id) => {
+          const ticket = week.tickets.find((each) => each.id === id)
+          const desk = ports.work?.spansOf(week.id).desk
+          return ticket === undefined || desk === undefined
+            ? []
+            : [...deskWork(desk, week.id, ticket).keys()]
+        },
         said: (ticket) => {
           const state = bundle.getSnapshot()
           // An opening's question: a take said now, or one home plays.

@@ -1,0 +1,21 @@
+{
+  "id": "C3137",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/components/work-tracker/index.tsx",
+    "some-ui:packages/ui/rust-rounds/src/lib/work-tracker/words.ts"
+  ],
+  "chose": "An exercise worked at the desk reads 'Worked 9 m at your desk', and carries the tick '✓' once a program changed from the exercise's own compiled and exited 0 there. It needs no tick by hand, and the button for one goes. Nothing is ever shown as not done, and an academy passed by on the phone and worked at the desk since reads as worked. An exercise says its own time, so two worked at once each say all of theirs, while the week counts it once. The words keep C711, so 'done' isn't on screen.",
+  "options": [
+    "the time, and a tick once a changed program ran clean (this)",
+    "the word 'done', which C711 rules out",
+    "match the output the exercise expects, which an exercise that asks for a change doesn't have",
+    "show an exercise that hasn't run clean as unfinished"
+  ],
+  "gray": "The issue left open what done means, and C711 has a word for a step worked through that the issue's own 'done' doesn't match.",
+  "undo": "Drop `through` from `TRACKER_WORDS.desk`, and show the hand tick's button again.",
+  "refs": [
+    "#4660"
+  ]
+}

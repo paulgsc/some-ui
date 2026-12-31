@@ -273,13 +273,17 @@ export const AskSlide = ({
           )}
           {board === null && (
             <p className="text-muted-foreground text-sm">
-              {view.mailed ? W.noExact : W.byHand}
+              {!view.mailed
+                ? W.byHand
+                : step?.act == null
+                  ? W.noExact
+                  : W.noExactOnly}
             </p>
           )}
         </>
       ) : (
         <>
-          <Facts {...factsOf(request)} />
+          <Facts {...factsOf(request, view.wrote)} />
           {request.excerpt !== null && (
             <figure className="flex flex-col gap-1.5 rounded-xl border p-3">
               <figcaption className={sectionHeading}>{W.theirWords}</figcaption>
@@ -290,9 +294,6 @@ export const AskSlide = ({
           )}
           {request.attachments.length > 0 && (
             <p className="text-muted-foreground text-xs">{W.attachmentsStay}</p>
-          )}
-          {request.message !== null && (
-            <Out href={request.message}>{W.openEmail}</Out>
           )}
         </>
       )}
@@ -444,7 +445,7 @@ export const CompanySlide = ({
 
 /** The way to do it: their page, my reply, or whatever leads to them. */
 const DoIt = ({
-  view: { brief, board },
+  view: { brief, board, wrote },
   opened,
   onOpen,
 }: {
@@ -488,7 +489,6 @@ const DoIt = ({
   }
   const request = brief === null ? null : requestOf(brief)
   const to = request?.reply?.to
-  const message = request?.message ?? null
   return (
     <div className="flex flex-col">
       {to !== undefined && (
@@ -496,17 +496,17 @@ const DoIt = ({
           {W.writeTo(to)}
         </Out>
       )}
-      {message !== null && (
-        <Out href={message} onOpen={onOpen}>
-          {W.openEmail}
-        </Out>
-      )}
       {next(
-        message !== null
-          ? W.inEmail
-          : board === null
-            ? W.thenSay
-            : W.onBoard(board)
+        board !== null
+          ? W.onBoard(board)
+          : // Never where there is another way: the email may also turn me down
+            // for another job (C1896, C3114).
+            to === undefined &&
+              brief !== null &&
+              request !== null &&
+              wrote !== null
+            ? W.inEmail(brief.company, wrote, request.excerpt !== null)
+            : W.thenSay
       )}
     </div>
   )

@@ -1,11 +1,17 @@
+import { TALLOWBROOK_WEEK_FILE } from "@rust-rounds/lib/sample-week/tallowbrook"
+import { readWeek } from "@rust-rounds/lib/week-check"
 /**
  * A week's tracked time (RR26, C677) and the tracker's words: each span
  * once, home's close standing, refused spans apart, and words in the
  * owner's terms.
  */
+import type { DeskStretch } from "@rust-rounds/lib/work-tracker/desk"
+import { deskWork } from "@rust-rounds/lib/work-tracker/desk"
 import type { HomeSpan } from "@rust-rounds/lib/work-tracker/home"
 import type { SpanEvent, SpanStart } from "@rust-rounds/lib/work-tracker/record"
-import { weekTime } from "@rust-rounds/lib/work-tracker/week-time"
+import type { WeekSpansKnown } from "@rust-rounds/lib/work-tracker/runtime"
+import type { WeekTime } from "@rust-rounds/lib/work-tracker/week-time"
+import { weekTime as timeOf } from "@rust-rounds/lib/work-tracker/week-time"
 import {
   hoursMinutes,
   runningClock,
@@ -14,6 +20,14 @@ import {
 import { describe, expect, it } from "vitest"
 
 const week = { id: "2026-w47", tickets: [{ id: "TB-101" }, { id: "TB-102" }] }
+
+const weekTime = (
+  of: typeof week,
+  phone: WeekSpansKnown["phone"],
+  spans: WeekSpansKnown["home"],
+  refused: WeekSpansKnown["refused"],
+  desk: WeekSpansKnown["desk"] = []
+): WeekTime => timeOf(of, { phone, home: spans, desk, refused })
 
 const start = (
   id: string,
@@ -169,6 +183,159 @@ describe("the week's time", () => {
   })
 })
 
+/** The same numbers every run, so a week that fails can be read again. */
+function numbers(seed: number): (below: number) => number {
+  let at = seed
+  return (below) => {
+    at = (Math.imul(at, 1_103_515_245) + 12_345) & 0x7f_ff_ff_ff
+    return (at >>> 8) % below
+  }
+}
+
+describe("the desk's work in the week's time (WKT2)", () => {
+  const T0 = Date.parse("2026-11-19T09:00:00.000Z")
+  const iso = (second: number): string =>
+    new Date(T0 + second * 1000).toISOString()
+  const TICKETS = ["TB-101", "TB-102"] as const
+
+  it("counts each second once, over weeks of stretches and spans laid every way", () => {
+    const seen = { overlapped: 0, part: 0, otherWeek: 0, several: 0 }
+    for (let seed = 1; seed <= 2000; seed += 1) {
+      const next = numbers(seed)
+      const ticket = (): string => TICKETS[next(2)] ?? "TB-101"
+      const other = "2026-w46"
+      const desk = Array.from({ length: next(5) }, (_, n): DeskStretch => {
+        const from = next(60)
+        return {
+          id: `d${String(n)}`,
+          week: next(6) === 0 ? other : week.id,
+          ticket: ticket(),
+          exercise: 1 + next(3),
+          at: iso(from),
+          seconds: next(30),
+          done: false,
+        }
+      })
+      // The phone runs one span at a time, so they never overlap.
+      let from = 0
+      const spans = Array.from({ length: next(4) }, (_, n) => {
+        from += next(12)
+        const ran = next(30)
+        const counted = [0, Math.floor(ran / 2), ran][next(3)] ?? ran
+        const span = { id: `s${String(n)}`, from, ran, counted, of: ticket() }
+        from += ran
+        return span
+      })
+      const phone = spans.flatMap(({ id, from: at, ran, counted, of }) => [
+        { ...start(id, of, "read"), at: iso(at) },
+        { ...close(id, counted), at: iso(at + ran) },
+      ])
+      const mine = desk.filter((each) => each.week === week.id)
+      const measured = new Set<number>()
+      for (const each of mine) {
+        const at = (Date.parse(each.at) - T0) / 1000
+        for (let s = at; s < at + each.seconds; s += 1) measured.add(s)
+      }
+      let expected = measured.size
+      for (const { from: at, ran, counted } of spans) {
+        let twice = 0
+        for (let s = at; s < at + ran; s += 1) if (measured.has(s)) twice += 1
+        expected += Math.max(0, counted - twice)
+        if (twice > 0) seen.overlapped += 1
+        if (counted > 0 && counted < ran) seen.part += 1
+      }
+      if (mine.length < desk.length) seen.otherWeek += 1
+      if (mine.length > 1) seen.several += 1
+      const time = weekTime(week, phone, [], () => false, desk)
+      const state = JSON.stringify({ seed, desk, spans })
+      expect(time.seconds, state).toBe(expected)
+      expect(time.spans, state).toBe(mine.length + spans.length)
+      const byTicket = time.tickets.reduce((sum, each) => sum + each.seconds, 0)
+      expect(byTicket, state).toBe(expected)
+    }
+    // Each way of the family came up often.
+    for (const times of Object.values(seen)) expect(times).toBeGreaterThan(200)
+  })
+
+  it("reads no longer than the time was, where stretches share parts of a second", () => {
+    const desk = Array.from({ length: 40 }, (_, n): DeskStretch => ({
+      id: String(n),
+      week: week.id,
+      ticket: "TB-101",
+      exercise: 1,
+      at: new Date(T0 + n * 599_500).toISOString(),
+      seconds: 600,
+      done: false,
+    }))
+    const time = weekTime(week, [], [], () => false, desk)
+    expect(time).toMatchObject({ seconds: 23_980, stretches: 40 })
+  })
+
+  it("takes the desk's time off a span home gave too, and counts it under the academy", () => {
+    const stretch: DeskStretch = {
+      id: "d",
+      week: week.id,
+      ticket: "TB-102",
+      exercise: 2,
+      at: "2026-11-18T10:00:00.000Z",
+      seconds: 1200,
+      done: true,
+    }
+    const time = weekTime(week, [], [home("a", "TB-101", 3600)], () => false, [
+      stretch,
+    ])
+    expect(time).toMatchObject({ seconds: 3600, spans: 2 })
+    expect(time.tickets.map(({ byStep }) => byStep.academy)).toEqual([
+      2400, 1200,
+    ])
+  })
+
+  it("says of each exercise how long, and whether one ran clean, never that it didn't", () => {
+    const ticket = readWeek(TALLOWBROOK_WEEK_FILE)
+    if (!ticket.ok) throw new Error("the /2 sample reads")
+    const [first] = ticket.week.tickets
+    if (first === undefined) throw new Error("its first ticket")
+    const of = (
+      id: string,
+      exercise: number,
+      at: number,
+      done: boolean
+    ): DeskStretch => ({
+      id,
+      week: ticket.week.id,
+      ticket: first.id,
+      exercise,
+      at: iso(at),
+      seconds: 600,
+      done,
+    })
+    const work = deskWork(
+      [
+        of("a", 1, 0, true),
+        // Later, broken again: it ran clean once all the same.
+        of("b", 1, 900, false),
+        // At the same time as the first: its own time is its own.
+        of("c", 2, 0, false),
+        // An exercise the ticket doesn't have.
+        of("d", 99, 0, true),
+        { ...of("e", 3, 0, true), ticket: "TB-999" },
+        { ...of("f", 3, 0, true), week: "2020-w01" },
+      ],
+      ticket.week.id,
+      first
+    )
+    expect(
+      [...work].map(([n, { stretches, ...rest }]) => [
+        n,
+        { ...rest, stretches: stretches.map(({ id }) => id) },
+      ])
+    ).toEqual([
+      [1, { seconds: 1200, isThrough: true, stretches: ["a", "b"] }],
+      [2, { seconds: 600, isThrough: false, stretches: ["c"] }],
+    ])
+  })
+})
+
 const AT = Date.parse("2026-11-19T17:40:00Z")
 const LATER = Date.parse("2026-11-19T19:40:00Z")
 
@@ -201,6 +368,13 @@ function everyWord(): Array<string> {
     w.week.ticketTotal(5400),
     w.week.refused(1),
     w.week.refused(2),
+    w.desk.worked(20),
+    w.desk.worked(540),
+    w.desk.length(20),
+    w.desk.exactly(110),
+    w.desk.stretches(1),
+    w.desk.stretches(2),
+    w.desk.began("2026-11-19T17:40:00Z"),
   ]
 }
 
