@@ -4,7 +4,8 @@
  * and this asks home as the page opens and marks one at a time.
  *
  * `step` is the whole of what the page can show. A mark whose answer was lost
- * may have been kept, so home is read again before one is said to have failed.
+ * may have been kept, so home is read again before anything is said of it, and
+ * one home then says nothing of is said to be unsure, never to have failed.
  */
 import { assertNever, createListeners } from "@some-ui/core-utils"
 import { z } from "zod"
@@ -33,9 +34,11 @@ type Doing =
   | { readonly kind: "idle" }
   | { readonly kind: "asking" }
   | { readonly kind: "marking"; readonly mark: Mark }
+  /** The mark got no answer, so home is asked what it kept. */
+  | { readonly kind: "checking"; readonly mark: Mark }
 
 /** What came of the last mark. */
-type MarkSaid = "read" | "unread" | "notMarked"
+type MarkSaid = "read" | "unread" | "notMarked" | "unsure"
 
 type MarksState = {
   readonly marks: MarksSeen
@@ -48,8 +51,7 @@ type MarksEvent =
   | { readonly type: "seen"; readonly marks: MarksSeen }
   | { readonly type: "markPressed"; readonly mark: Mark }
   | { readonly type: "marked" }
-  /** The mark got no answer, and this is what home says since. */
-  | { readonly type: "seenSince"; readonly marks: MarksSeen }
+  | { readonly type: "unanswered" }
   | { readonly type: "dismissed" }
 
 const INITIAL: MarksState = {
@@ -68,16 +70,28 @@ function withMark(
   return new Set(isRead ? [...others, name] : others)
 }
 
+/** What to say of a mark that got no answer, by what home says since. */
+function saidOf({ name, isRead }: Mark, marks: MarksSeen): MarkSaid {
+  if (marks.kind !== "known") return "unsure"
+  if (marks.read.has(name) !== isRead) return "notMarked"
+  return isRead ? "read" : "unread"
+}
+
 function step(state: MarksState, event: MarksEvent): MarksState {
   const { marks, doing } = state
   switch (event.type) {
     case "askPressed": {
       return doing.kind === "idle" && marks.kind === "unread"
-        ? { ...state, doing: { kind: "asking" } }
+        ? { marks, doing: { kind: "asking" }, said: null }
         : state
     }
     case "seen": {
-      return { ...state, marks: event.marks, doing: IDLE }
+      return {
+        marks: event.marks,
+        doing: IDLE,
+        said:
+          doing.kind === "checking" ? saidOf(doing.mark, event.marks) : null,
+      }
     }
     case "markPressed": {
       return doing.kind === "idle" && marks.kind === "known"
@@ -92,17 +106,10 @@ function step(state: MarksState, event: MarksEvent): MarksState {
         said: doing.mark.isRead ? "read" : "unread",
       }
     }
-    case "seenSince": {
-      if (doing.kind !== "marking") return state
-      const { name, isRead } = doing.mark
-      const isKept =
-        event.marks.kind === "known" && event.marks.read.has(name) === isRead
-      if (!isKept) return { marks: event.marks, doing: IDLE, said: "notMarked" }
-      return {
-        marks: event.marks,
-        doing: IDLE,
-        said: isRead ? "read" : "unread",
-      }
+    case "unanswered": {
+      return doing.kind === "marking"
+        ? { ...state, doing: { kind: "checking", mark: doing.mark } }
+        : state
     }
     case "dismissed": {
       return { ...state, said: null }
@@ -131,6 +138,7 @@ export type Marks = {
 
 export function createMarks(ports: MarksPorts): Marks {
   let state = INITIAL
+  let isOpened = false
   const listeners = createListeners()
 
   const dispatch = (event: MarksEvent): boolean => {
@@ -140,25 +148,30 @@ export function createMarks(ports: MarksPorts): Marks {
     listeners.notify()
     return true
   }
-  const ask = (type: "seen" | "seenSince"): void => {
-    void ports.read().then((marks) => dispatch({ type, marks }))
+  const ask = (): void => {
+    void ports.read().then((marks) => dispatch({ type: "seen", marks }))
   }
 
   return {
     getSnapshot: () => state,
     subscribe: listeners.add,
     open: (): void => {
-      if (state.marks.kind === "reading") ask("seen")
+      // Once: a second first read would land late, over a mark.
+      if (isOpened) return
+      isOpened = true
+      ask()
     },
     askAgain: (): void => {
-      if (dispatch({ type: "askPressed" })) ask("seen")
+      if (dispatch({ type: "askPressed" })) ask()
     },
     mark: (name, isRead): void => {
       const mark = { name, isRead }
       if (!dispatch({ type: "markPressed", mark })) return
       ports.mark(mark).then(
         () => dispatch({ type: "marked" }),
-        () => ask("seenSince")
+        () => {
+          if (dispatch({ type: "unanswered" })) ask()
+        }
       )
     },
     dismiss: () => void dispatch({ type: "dismissed" }),

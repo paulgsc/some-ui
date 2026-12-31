@@ -71,6 +71,7 @@ async function open(...desk: ReadonlyArray<DeskSeen>): Promise<void> {
     render(<Page />)
     await Promise.resolve()
   })
+  await screen.findAllByRole("listitem")
 }
 
 const card = (at: number): HTMLElement => {
@@ -145,6 +146,8 @@ it.each(["ok", "lost"] as const)(
     await open({ kind: "unpaired" })
     press(READINGS_WORDS.markRead)
     expect(await screen.findByText(READINGS_WORDS.said.read)).toBeTruthy()
+    // Its button went with its row: a keyboard is at the page's heading.
+    expect(document.activeElement?.textContent).toBe(READINGS_WORDS.title)
     expect(listsIt()).toBe(false)
     expect(home.read).toEqual(["quickfire"])
     press(READINGS_WORDS.markUnread)
@@ -160,6 +163,18 @@ it("says a mark home didn't take, and leaves the page where it was", async () =>
   press(READINGS_WORDS.markRead)
   expect(await screen.findByText(READINGS_WORDS.said.notMarked)).toBeTruthy()
   expect(listsIt()).toBe(true)
+})
+
+it("never says a mark failed when home didn't say, and says nothing of it once asked again", async () => {
+  await open({ kind: "unpaired" })
+  home.marks = "lost"
+  home.reads = "fails"
+  press(READINGS_WORDS.markRead)
+  expect(await screen.findByText(READINGS_WORDS.said.unsure)).toBeTruthy()
+  home.reads = "ok"
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+  await waitFor(() => expect(listsIt()).toBe(false))
+  expect(screen.queryByText(READINGS_WORDS.said.unsure)).toBeNull()
 })
 
 it("lists every page, with no mark, while home doesn't say what was read", async () => {

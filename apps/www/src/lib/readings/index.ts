@@ -92,6 +92,7 @@ export const READINGS_WORDS = {
     read: "Marked as read. It's under Already read now.",
     unread: "Marked as unread. It's back in the list.",
     notMarked: "Home didn't take that. Try again.",
+    unsure: "Home didn't say whether it took that. Ask it again.",
   },
   noDesk: "This one waits until your desk is paired with home.",
 } as const

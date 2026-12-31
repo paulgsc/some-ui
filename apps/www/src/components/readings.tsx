@@ -1,5 +1,5 @@
 import type { JSX } from "react"
-import { useEffect, useState, useSyncExternalStore } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { briefWait } from "@some-ui/intent-kit"
 import { Button, Card, Notice, WaitingNotice } from "@some-ui/shared"
 
@@ -19,7 +19,7 @@ import { CopyButton } from "@/components/copy-button"
 const noHome: FileHostTransport = () =>
   Promise.reject(new Error("no home to ask"))
 
-/** Said while home is waited for, as long as it is (`lib/file-host-config/client`). */
+/** Said while home is waited for, each answer apart, as long as it is (`lib/file-host-config/client`). */
 const ASKING = briefWait(DESK.checking, 10_000)
 const MARKING = briefWait(READINGS_WORDS.marking, 10_000)
 
@@ -45,11 +45,28 @@ export const Readings = (): JSX.Element => {
     runtimes.marks.getSnapshot
   )
   const { listed, read } = byMark(marks)
-  const isAsking = deskDoing === "checking" || doing.kind === "asking"
+  const isAsking =
+    deskDoing === "checking" ||
+    marks.kind === "reading" ||
+    doing.kind === "asking" ||
+    doing.kind === "checking"
+  const isMarked = said === "read" || said === "unread"
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    // The button pressed goes with its row, so a keyboard keeps its place.
+    if (isMarked && document.activeElement === document.body)
+      heading.current?.focus()
+  }, [isMarked])
   return (
     <section className="flex max-w-3xl flex-col gap-6">
       <div className="space-y-1">
-        <h1 className="text-xl font-semibold">{READINGS_WORDS.title}</h1>
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="text-xl font-semibold outline-none"
+        >
+          {READINGS_WORDS.title}
+        </h1>
         <p className="text-muted-foreground text-sm">{READINGS_WORDS.intro}</p>
       </div>
       {marks.kind === "unread" && (
@@ -59,7 +76,7 @@ export const Readings = (): JSX.Element => {
         />
       )}
       <ul className="grid grid-cols-1 gap-3">
-        {listed.map((reading) => (
+        {(marks.kind === "reading" ? [] : listed).map((reading) => (
           <li key={reading.title}>
             <ReadingCard
               reading={reading}
@@ -98,8 +115,8 @@ export const Readings = (): JSX.Element => {
       {said !== null && (
         <Notice
           key={said}
-          tone={said === "notMarked" ? "warning" : "neutral"}
-          passing={said !== "notMarked"}
+          tone={isMarked ? "neutral" : "warning"}
+          passing={isMarked}
           onDismiss={runtimes.marks.dismiss}
         >
           {READINGS_WORDS.said[said]}
