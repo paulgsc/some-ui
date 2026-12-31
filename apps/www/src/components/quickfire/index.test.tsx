@@ -53,6 +53,9 @@ const flush = async (ms = 0): Promise<void> => {
   })
 }
 
+/** Told which set is on screen. */
+const onScreen = vi.fn<(set: string | null) => void>()
+
 /** The way out the phone's own Back takes, past the screen's buttons. */
 let systemBack: () => void = () => undefined
 
@@ -87,6 +90,7 @@ function open(
   for (const set of also) store.hold(set)
   const quickfire = createQuickfire({
     ...NO_HOME,
+    home: { ...NO_HOME.home, onScreen },
     store: keeps ? store : { ...store, pick: (): boolean => false },
     write: write ?? ((): Promise<void> => Promise.resolve()),
     now: Date.now,
@@ -228,6 +232,16 @@ it("lists a later round by its number, and only the newest says new cards come",
   expect(
     screen.getByRole("button", { name: /^React, round 2/ }).textContent
   ).toContain(WORDS.next("react"))
+})
+
+it("tells which set is on screen once as it opens, and none as it is left", async () => {
+  onScreen.mockClear()
+  open()
+  fireEvent.click(choice(/^A ?300/))
+  await flush(130_000)
+  expect(onScreen.mock.calls).toEqual([[TYPESCRIPT.id]])
+  fireEvent.click(screen.getByRole("button", { name: WORDS.back }))
+  expect(onScreen.mock.calls).toEqual([[TYPESCRIPT.id], [null]])
 })
 
 it("says in words that it keeps no more reasons until home has some", async () => {

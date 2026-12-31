@@ -239,7 +239,10 @@ const Deck = ({
   const [page, setPage] = useState(initialPage)
   const held = useTakePattern(takes.pattern).take.kind !== "idle"
   // Another phone may have changed a pick on it since this one last asked.
-  useEffect(() => quickfire.opened(set.id), [quickfire, set.id])
+  useEffect(() => {
+    quickfire.opened(set.id)
+    return (): void => quickfire.opened(null)
+  }, [quickfire, set.id])
   return (
     <div className="flex flex-1 flex-col gap-4">
       <Button

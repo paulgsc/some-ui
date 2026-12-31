@@ -27,7 +27,7 @@ import {
   pickedOf,
   pickOn,
   saidForOf,
-  setsToAsk,
+  setsAsked,
 } from "@/lib/quickfire/runtime"
 import type { QuickfireStore } from "@/lib/quickfire/store"
 import { pickId, quickfireStore } from "@/lib/quickfire/store"
@@ -199,8 +199,7 @@ function phoneOn(home: Home, stands = (): boolean => true): Phone {
       watching.add(listener)
       return (): void => void watching.delete(listener)
     },
-    sets: (held) =>
-      setsToAsk(store.sets(), [...held, ...store.picks()]).map(({ id }) => id),
+    sets: (held) => setsAsked(store, held, now),
     ask: async (id) => ({
       kind: "answered",
       answer: await home.send("GET", `/quickfire-sets/${id}/record`),
@@ -326,6 +325,22 @@ describe("this week's sets", () => {
     phone.quickfire.refresh()
     const { picks } = phone.quickfire.getSnapshot()
     expect(pickedOf(picks, REACT.id, "q1")).toBe("B")
+    const both = [later.id, REACT.id].map(
+      (id) => `GET /quickfire-sets/${id}/record`
+    )
+    // Every read asks for it while it is on screen, once each, and none after.
+    home.asked.length = 0
+    await phone.read()
+    expect([...home.asked].sort()).toEqual([...both].sort())
+    phone.quickfire.opened(null)
+    home.asked.length = 0
+    await phone.read()
+    expect(home.asked).toEqual([both[0]])
+    // One the next read asks for anyway starts none of its own.
+    home.asked.length = 0
+    phone.quickfire.opened(later.id)
+    await phone.read()
+    expect(home.asked).toEqual([both[0]])
   })
 
   it("are the newest forty, so a week of a round a day stays whole, the oldest leaving first", () => {

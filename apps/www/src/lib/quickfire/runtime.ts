@@ -28,8 +28,10 @@ export type PicksAtHome = {
   readonly subscribe: (listener: () => void) => () => void
   /** Asks home now and as the app comes back to the front, until the returned stop. */
   readonly watch: () => () => void
-  /** Asks home now, for what `setsToAsk` says and `opened`, the set on screen; never rejects. */
-  readonly refresh: (opened?: string) => Promise<void>
+  /** Asks home now, for what `setsAsked` says and the set on screen; never rejects. */
+  readonly refresh: () => Promise<void>
+  /** The set on screen, which every read asks for while it is; null for none. */
+  readonly onScreen: (set: string | null) => void
 }
 
 export type QuickfirePorts = {
@@ -72,8 +74,11 @@ export type Quickfire = {
   readonly closeNotKept: () => void
   /** Reads again what this phone holds and which weeks run: a set that came, a week that ended. */
   readonly refresh: () => void
-  /** Asks home for the picks on the set just opened, which another phone may have changed. */
-  readonly opened: (set: string) => void
+  /**
+   * The set on screen, or null as it is left. One no read has asked for since
+   * it was answered is asked for now: another phone may have changed a pick.
+   */
+  readonly opened: (set: string | null) => void
   /** Follows what this phone and home hold, until the returned stop. */
   readonly watch: () => () => void
   /** Asks home what it heard in `take`, unless it is known or being asked. */
@@ -133,6 +138,16 @@ export const setsToAsk = (
       !open.some(
         (each) => each.topic === set.topic && roundOf(each) > roundOf(set)
       )
+  )
+
+/** The ids to ask home for at `now`, of what this phone keeps in `store` and the picks it knows home holds. */
+export const setsAsked = (
+  store: Pick<QuickfireStore, "sets" | "picks">,
+  atHome: ReadonlyArray<QuickfirePick>,
+  now: number
+): ReadonlyArray<string> =>
+  setsToAsk(openSets(store.sets(), now), [...atHome, ...store.picks()]).map(
+    ({ id }) => id
   )
 
 /** What a reason was said for, by its take; null when nothing tells. */
@@ -268,7 +283,11 @@ export function createQuickfire({
     closeCopy: () => set({ copy: noCopy() }),
     closeNotKept: () => set({ notKept: false }),
     refresh,
-    opened: (id) => void home.refresh(id),
+    opened: (id): void => {
+      home.onScreen(id)
+      if (id !== null && !setsAsked(store, home.held(), now()).includes(id))
+        void home.refresh()
+    },
     watch: (): (() => void) => {
       const stops = [
         store.subscribe(refresh),

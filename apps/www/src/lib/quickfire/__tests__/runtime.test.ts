@@ -7,6 +7,7 @@ import {
   isAnswered,
   pickedOf,
   pickOn,
+  setsAsked,
   setsToAsk,
 } from "@/lib/quickfire/runtime"
 import type { QuickfireStore } from "@/lib/quickfire/store"
@@ -154,6 +155,24 @@ describe("Quickfire's sets", () => {
       round(3).id,
       TYPESCRIPT.id,
     ])
+    // Another topic's later round makes this one no older.
+    expect(
+      setsToAsk(
+        [REACT, { ...TYPESCRIPT, id: `${TYPESCRIPT.id}-2` }],
+        [pick(REACT.id)]
+      )
+    ).toContain(REACT)
+  })
+
+  it("counts this phone's unsent picks, and asks for no set whose week is over", () => {
+    const { store, quickfire } = onAPhone()
+    store.hold({ ...REACT, id: `${REACT.id}-2` })
+    const asked = (now: number): ReadonlyArray<string> =>
+      setsAsked(store, [], now)
+    expect(asked(NOW)).toContain(REACT.id)
+    quickfire.pick(REACT.id, "q1", "A")
+    expect(asked(NOW)).not.toContain(REACT.id)
+    expect(asked(Date.parse("2027-01-18T09:00:00Z"))).toEqual([])
   })
 
   it("keeps the first copy of a set, and refuses one that tells its answer", () => {

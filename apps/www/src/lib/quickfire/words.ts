@@ -100,7 +100,7 @@ export const QUICKFIRE_WORDS = {
   /** Under a reason said, always: a pick changed since doesn't change what it was said for. */
   saidFor: (choice: string): string => `Said when your pick was ${choice}.`,
   /** Under a card once something is picked. The video teaches a dozen of the week's cards. */
-  told: "This week's video takes up what you missed before the rest. You can still change your pick.",
+  told: "This week's video goes over what you missed, as far as it has room. You can still change your pick.",
   copy: "Copy for a chatbot",
   copied: "Copied. Paste it into any chatbot to hear what it thinks.",
   copyFailed: "This phone wouldn't copy it. Select it here instead",
