@@ -347,7 +347,8 @@ role, and it is the owner's call, so it is not built.
   as the Rust essay's is, with `-rN` for a correction.
   `brief` also takes `quickfire-set-YYYY-wNN-<topic>.json` (MB2, paulgsc/some-ui#4469), a
   week's Quickfire cards on one topic (`rust`, `typescript`, `react`, `nextjs` or `decisions`),
-  named for its `id`, and `cards-essay-<key>.json`, a cards essay's cut
+  named for its `id`, with `-2` to `-7` after the topic for a later round of the week
+  (paulgsc/some-ui#4696), and `cards-essay-<key>.json`, a cards essay's cut
   list (`some-ui.cut-list/2`) as home renders one, named for its key: a slug and its
   stamp's day, which must be the body's `stamp.date`, at most 110 characters in all (home adds 18, and renders none over 128), with at least one of
   `shots`. The one that tells a week's Quickfire answers comes this way
@@ -357,7 +358,7 @@ role, and it is the owner's call, so it is not built.
   routine made of one thing I said, with the reading I asked for in it, named for the voice
   note's id, a lower-case UUID as the phone makes it.
   `quickfire-key` takes `quickfire-key-YYYY-wNN-<topic>.json`, a set's answers, named for its
-  `set`.
+  `set`, a later round's number with it.
   Anything else, an audio file's name included, is `422`.
 - **Content type** `application/json` (parameters such as `charset` are ignored), and the body
   must be UTF-8 JSON with no byte-order mark.
@@ -540,11 +541,12 @@ role, and it is the owner's call, so it is not built.
   the whole body is scanned for encoded bytes.
   Quickfire's index is
   `{"schema":"some-ui.routine-index/1","routine":"quickfire","asOf","sets":[<record>…]}`
-  (paulgsc/some-ui#4472): `sets`, those past their week among the newest home holds, each
-  exactly as `GET /quickfire-sets/:id/record` gives it, with each card's picks and the note ids
+  (paulgsc/some-ui#4472): `sets`, those among the newest home holds that are past their week or
+  have a pick, each exactly as `GET /quickfire-sets/:id/record` gives it, with each card's picks and the note ids
   of what was said on it. The routine joins it with the set's key (`quickfire-key`) to write the
-  week's essay. The Worker holds it to an `asOf` that is an instant or `null`, and a `sets` list
-  whose every set has a `set` id no other in the list has, `closed` true, no key but `set`,
+  week's essay, and writes a topic's next round once its last has a pick on every card
+  (paulgsc/some-ui#4696). The Worker holds it to an `asOf` that is an instant or `null`, and a `sets` list
+  whose every set has a `set` id no other in the list has, `closed` true or false, no key but `set`,
   `opens`, `due`, `closed` and `cards`, and `cards` that each have `picks` and `takes` lists. Home's
   record carries no answer; the Worker holds a set's own keys here, not its cards'.
   The phones' note is
@@ -1371,6 +1373,11 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   that a set carrying an answer is refused. `index` takes one more routine, `quickfire`
   (`quickfireShape`), `transcript` one more `of`, and the phones' note one more kind of recording,
   each on the same words: the picks and what was said are what the essay is written from.
+  _Checked at the daily rounds' amendment (paulgsc/some-ui#4696; the owner's words of 2026-12-31 there: "whatever
+  is sent to home, the routine polls daily, and … if I've answered … the questions, it generates
+  5 new questions"):_ `ROLES` is unchanged; a set's and a key's name take a round, 2 to 7, held to
+  the body's id as before; Quickfire's index takes a set whose week isn't over, with `closed` said;
+  and `core.test.ts`' "Quickfire (MB2)" pins that a later round's key opens only with its week.
   _Checked at the reading amendment (2026-12-31, paulgsc/some-ui#4697, the owner's words quoted in
   the claim):_ `ROLES` is unchanged; `brief`'s `also` gains the answer to something said in
   Quickfire; and `core.test.ts`' "A reading (MB2, #4697)" pins that the routine puts one of each
@@ -1500,6 +1507,11 @@ the first Quickfire set, cards essay or `reading-…` is in `brief` (paulgsc/som
 never back to a Worker from before those kinds: it would still list the file but answer `404` to
 its read, and home's reading of new files would stop there, before the folders after
 `brief`.
+
+A week's later rounds (paulgsc/some-ui#4696) go in this order: the Worker that takes them; then
+the home that reads them, which lists a set still open in Quickfire's index, and an older Worker
+refuses that index; then the first round's files, since an older home refuses a round and never
+reads it again. After that, roll forward, never back.
 
 The bell's Durable Object (`Bell`) is not a D1 migration: `wrangler deploy` creates its class
 itself, from `wrangler.jsonc`'s `migrations` (`v1`, `new_sqlite_classes`). Until home listens,

@@ -62,12 +62,21 @@ const BY = /^[a-z]+-routine$/
 const NO_AUDIO = "a Quickfire file carries no audio"
 const NO_DRIVE = "a Quickfire file carries no Drive link"
 
-/** Whether `id` is a set's: its week, then its topic, like `2027-w02-rust`. */
-export function isSetId(id: unknown): id is string {
-  if (typeof id !== "string") return false
-  const cut = id.lastIndexOf("-")
-  return WEEK_ID.test(id.slice(0, cut)) && TOPICS.has(id.slice(cut + 1))
+/**
+ * A set's id: its week and its topic, then its round where it isn't the week's
+ * first, 2 to 7, one a day at most (`2027-w02-rust`, `2027-w02-rust-2`; #4696).
+ */
+const SET_ID = /^(.+)-([a-z]+)(?:-[2-7])?$/
+
+/** The topic the set id `id` names; null where it is no set's id. */
+function topicOf(id: unknown): string | null {
+  if (typeof id !== "string") return null
+  const [, week = "", topic = ""] = SET_ID.exec(id) ?? []
+  return WEEK_ID.test(week) && TOPICS.has(topic) ? topic : null
 }
+
+/** Whether `id` is a set's. */
+export const isSetId = (id: unknown): id is string => topicOf(id) !== null
 
 const SUBJECTS: ReadonlySet<string> = new Set(
   [...TOPICS].filter((topic) => topic !== "decisions")
@@ -161,7 +170,7 @@ export function quickfireSetRefusal(
   }
   const texts = textsRefusal(body, SET_KEYS, "Quickfire set", ["cards"])
   if (texts !== null) return texts
-  if (body.topic !== body.id.slice(body.id.lastIndexOf("-") + 1)) {
+  if (body.topic !== topicOf(body.id)) {
     return "topic must be the id's"
   }
   if (!isInstant(body.opens) || !isInstant(body.due)) {

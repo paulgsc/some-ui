@@ -113,10 +113,7 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
     const { page, message, kind, card, attachments, ...facts } = asks("M13")
     expect([kind, card, attachments]).toEqual(["reply", "step", []])
     expect(Object.values(facts).every((v) => v === null)).toBe(true)
-    expect([page, message]).toEqual([
-      "https://messages.indeed.com/",
-      "https://mail.google.com/mail/#all/18f0000000000013",
-    ])
+    expect([page, message]).toEqual(["https://messages.indeed.com/", null])
     expect(findings(worksheetWith({ excerpt: null }))).toEqual([
       expect.stringContaining("leave its facts null"),
     ])
@@ -415,6 +412,17 @@ describe("some-ui.job-brief/4, the exact request (#4550)", () => {
     ]) {
       expect(read(worksheetWith(part))).toMatchObject({ ok: true })
     }
+  })
+
+  it("finds a link to the email, which is never kept, though one still reads (C3114)", () => {
+    expect(SAMPLES.map(({ message }) => asks(message).message)).toEqual(
+      SAMPLES.map(() => null)
+    )
+    const message = "https://mail.google.com/mail/#all/18f0000000000004"
+    expect(read(worksheetWith({ message }))).toMatchObject({ ok: true })
+    expect(findings(worksheetWith({ message }))).toEqual([
+      expect.stringContaining("leave `message` null"),
+    ])
   })
 
   it("finds a window that ends before it starts, and what the mailbox would refuse", () => {
