@@ -5,7 +5,7 @@
 import { assertNever, pacificClock, pacificWeekday } from "@some-ui/core-utils"
 import type { Level, QuickfireSet, Topic } from "@some-ui/interview-week"
 import { SUBJECT_NAMES } from "@some-ui/interview-week"
-import type { NoRoom } from "@some-ui/voice-capture"
+import type { HeardAnswer, NoRoom } from "@some-ui/voice-capture"
 
 import { whenSaid } from "@/lib/journey"
 
@@ -68,6 +68,39 @@ function whyNone(
   }
 }
 
+/** What home heard in a reason, or why this phone can't say; undefined until it has asked. */
+function heardWords(answer: HeardAnswer | undefined): string {
+  if (answer === undefined) return "Asking home."
+  switch (answer.kind) {
+    // The line was taken, so nothing was asked; the card asks each minute.
+    case "busy": {
+      return "This phone will ask home again in a minute."
+    }
+    case "heard": {
+      return answer.text.trim() || "Home heard no words in it."
+    }
+    case "notYet": {
+      // Home says this of one it tried and failed to hear, too.
+      return "Home has no words for it yet."
+    }
+    case "notHeld": {
+      return "Home doesn't have it yet."
+    }
+    case "unpaired": {
+      return "This phone isn't paired with home, which is what listens to it."
+    }
+    case "unreadable": {
+      return "This version of the app can't read what home says of it."
+    }
+    case "unreachable": {
+      return "Home didn't answer when this phone last asked."
+    }
+    default: {
+      return assertNever(answer)
+    }
+  }
+}
+
 export const QUICKFIRE_WORDS = {
   title: "Quickfire",
   line: "Short questions: pick an answer, then say why.",
@@ -89,6 +122,9 @@ export const QUICKFIRE_WORDS = {
   sayWhy: "Say why",
   /** Under a reason said, always: a pick changed since doesn't change what it was said for. */
   saidFor: (choice: string): string => `Said when your pick was ${choice}.`,
+  /** Over what home heard in the reason above. */
+  heard: "What home heard",
+  heardWords,
   /** Under a card once something is picked. */
   told: "This week's video tells the answer. You can still change your pick.",
   copy: "Copy for a chatbot",

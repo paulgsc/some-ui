@@ -26,8 +26,10 @@ const Quickfire = (): JSX.Element => {
     const store = quickfireStore(inMemoryStorage())
     store.hold(TYPESCRIPT)
     store.hold(REACT)
+    // Two seconds on each look, so a reason stopped at once is long enough to keep.
+    let spoken = NOW
     const desk = testDesk(
-      simulatedMicrophone({ now: () => NOW }),
+      simulatedMicrophone({ now: () => (spoken += 2_000) }),
       microphoneOwner(),
       { max: 60, maxMs: 60_000 }
     )
@@ -35,6 +37,16 @@ const Quickfire = (): JSX.Element => {
       // A clipboard that refuses, so the copy's text is on the screen.
       quickfire: createQuickfire({
         ...NO_HOME,
+        // As long as a minute's reason runs, once the spec says it is heard.
+        hear: () =>
+          new Promise((resolve) => {
+            addEventListener("fit:heard", () =>
+              resolve({
+                kind: "heard",
+                text: "It starts each one and never waits. ".repeat(20),
+              })
+            )
+          }),
         store,
         write: () => Promise.reject(new Error("refused")),
         now: () => NOW,

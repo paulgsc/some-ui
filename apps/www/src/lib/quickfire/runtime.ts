@@ -17,6 +17,7 @@ import {
 } from "@some-ui/core-utils"
 import type { QuickfirePick, QuickfireSet } from "@some-ui/interview-week"
 import { copyForChat, reasonRef } from "@some-ui/interview-week"
+import type { HeardAnswer } from "@some-ui/voice-capture"
 
 import type { PickOnCard } from "./reasons"
 import type { QuickfireStore, SaidFor } from "./store"
@@ -35,8 +36,8 @@ export type PicksAtHome = {
 export type QuickfirePorts = {
   readonly store: QuickfireStore
   readonly home: PicksAtHome
-  /** Home's words for a take, by its id; null while it has none to give. Never rejects. */
-  readonly hear: (take: string) => Promise<string | null>
+  /** What home says of a take's words, by its id. Never rejects. */
+  readonly hear: (take: string) => Promise<HeardAnswer>
   /** Puts text on the clipboard; rejects when it is refused. */
   readonly write: (text: string) => Promise<void>
   /** Milliseconds since the epoch. */
@@ -53,8 +54,8 @@ export type QuickfireSnapshot = {
   readonly notKept: boolean
   /** Which pick each reason was said for. */
   readonly said: ReadonlyArray<SaidFor>
-  /** What home heard in the reasons asked about, by take. */
-  readonly heard: ReadonlyMap<string, string>
+  /** What home last said of each reason asked about, by take. */
+  readonly heard: ReadonlyMap<string, HeardAnswer>
 }
 
 export type Quickfire = {
@@ -74,7 +75,7 @@ export type Quickfire = {
   readonly refresh: () => void
   /** Follows what this phone and home hold, until the returned stop. */
   readonly watch: () => () => void
-  /** Asks home what it heard in `take`, unless it is known or being asked. */
+  /** Asks home what it heard in `take`, unless it has given words or is being asked. */
   readonly hear: (take: string) => void
 }
 
@@ -123,6 +124,10 @@ function allPicks(
   const picks = new Map([...home, ...own].map((pick) => [pickId(pick), pick]))
   return [...picks.values()].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
 }
+
+/** The words home gave; null for none, silence too. */
+const wordsOf = (answer: HeardAnswer | undefined): string | null =>
+  answer?.kind === "heard" && answer.text.trim() !== "" ? answer.text : null
 
 export function createQuickfire({
   store,
@@ -234,7 +239,7 @@ export function createQuickfire({
         copyForChat({
           card: asked,
           picked: standing?.choice ?? null,
-          said: isForIt ? (snapshot.heard.get(take) ?? null) : null,
+          said: isForIt ? wordsOf(snapshot.heard.get(take)) : null,
         }),
         settle
       )
@@ -253,12 +258,17 @@ export function createQuickfire({
       }
     },
     hear: (take): void => {
-      if (snapshot.heard.has(take) || asking.has(take)) return
+      if (wordsOf(snapshot.heard.get(take)) !== null || asking.has(take)) return
       asking.add(take)
-      void hear(take).then((words) => {
+      void hear(take).then((answer) => {
         asking.delete(take)
-        if (words !== null)
-          set({ heard: new Map([...snapshot.heard, [take, words]]) })
+        // Silence is known, whatever keeps home from saying so again.
+        if (
+          snapshot.heard.get(take)?.kind === "heard" &&
+          answer.kind !== "heard"
+        )
+          return
+        set({ heard: new Map([...snapshot.heard, [take, answer]]) })
       })
     },
   }
