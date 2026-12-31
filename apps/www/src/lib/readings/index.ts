@@ -1,5 +1,5 @@
 /**
- * The readings still to read (RR46, #4684), and the command that opens each on
+ * The readings (RR46, #4684), and the command that opens each on
  * the owner's machine: `reading`, paulgsc/dotfiles `docs/reading.md`. The page
  * shows the command and never the reading (`components/readings`).
  *
@@ -9,6 +9,8 @@
 import { assertNever } from "@some-ui/core-utils"
 
 import type { DeskSeen } from "@/lib/auth/desk/runtime"
+
+import type { MarksSeen } from "./marks"
 
 /**
  * Where a page is brought from when the machine doesn't have it: a file of one
@@ -32,7 +34,11 @@ export type Reading = {
       /** Null for one already there. */
       readonly from: Source | null
     }
-  /** The newest week of Rust Rounds, which the machine brings from home. */
+  /**
+   * The newest week of Rust Rounds, which the machine brings from home. It has
+   * no mark: another takes its place each week, and home names the weeks only
+   * to a paired phone.
+   */
   | { readonly kind: "rust-week" }
 )
 
@@ -68,12 +74,26 @@ export const READINGS: ReadonlyArray<Reading> = [
 export const READINGS_WORDS = {
   title: "Readings",
   intro:
-    "What there is to read at your computer. Copy a line, and paste it in the shell there, inside tmux. A reading stays listed here after you read it, for now.",
+    "What there is to read at your computer. Copy a line, and paste it in the shell there, inside tmux.",
   copy: (title: string): string => `the command for “${title}”`,
   copied: "Copied. Paste it in your shell.",
   asking: "Asking home whether your desk is paired.",
   unread:
     "Home didn't say whether your desk is paired, so this can't say how it opens.",
+  markRead: "Mark as read",
+  markUnread: "Mark as unread",
+  /** Which of several "Mark as read" a screen reader is on. */
+  marks: (label: string, title: string): string => `${label}: ${title}`,
+  alreadyRead: "Already read",
+  marking: "Telling home.",
+  marksUnread:
+    "Home didn't say which of these you've read, so all of them are here.",
+  said: {
+    read: "Marked as read. It's under Already read now.",
+    unread: "Marked as unread. It's back in the list.",
+    notMarked: "Home didn't take that. Try again.",
+    unsure: "Home didn't say whether it took that. Ask it again.",
+  },
   noDesk: "This one waits until your desk is paired with home.",
 } as const
 
@@ -139,5 +159,22 @@ function weekOpening(desk: DeskSeen): Opening {
     default: {
       return assertNever(desk)
     }
+  }
+}
+
+/** The readings in two: those marked read, and the rest, which stay in the list. */
+export function byMark(marks: MarksSeen): {
+  readonly listed: ReadonlyArray<Reading>
+  readonly read: ReadonlyArray<Reading & { readonly kind: "page" }>
+} {
+  const isRead = (
+    reading: Reading
+  ): reading is Reading & { readonly kind: "page" } =>
+    reading.kind === "page" &&
+    marks.kind === "known" &&
+    marks.read.has(reading.name)
+  return {
+    listed: READINGS.filter((reading) => !isRead(reading)),
+    read: READINGS.filter(isRead),
   }
 }
