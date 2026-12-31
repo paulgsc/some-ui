@@ -12,22 +12,20 @@
  * Not covered: `error_log` (it cannot be made address-free without dropping
  * nginx's own errors), and the deployment's `logging:` bound.
  *
- * A tiny block parser (comments, quotes, braces; not general nginx), because
- * a substring match cannot tell `access_log off;` in a comment or the wrong
- * block from the real thing. The last group feeds the checks known-bad
+ * The parser is `lib/nginx-conf`. The last group feeds the checks known-bad
  * configs, so a check that stopped looking cannot stay green.
  */
 
-import { readFileSync } from "node:fs"
-import { dirname, resolve } from "node:path"
-import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 
-/** apps/www/src/lib/serving-privacy/__tests__ -> the repository root. */
-const REPO_ROOT = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../../../../.."
-)
+import type { Block } from "@/lib/nginx-conf"
+import {
+  describeBlock,
+  parseNginx,
+  readRepoFile,
+  serversOf,
+  walk,
+} from "@/lib/nginx-conf"
 
 const DOCKERFILE = "apps/www/Dockerfile"
 const HTTPS_CONF = "apps/www/nginx.https.conf"
@@ -50,99 +48,6 @@ const CLIENT_ADDRESS_HEADERS = [
 /** Variables that carry a client address, in any header value. */
 const CLIENT_ADDRESS_VARIABLE =
   /\$(?:remote_addr|binary_remote_addr|realip_remote_addr|proxy_add_x_forwarded_for|http_x_forwarded_for|http_x_real_ip|proxy_protocol_addr)\b/
-
-type Block = {
-  /** The text before `{`, whitespace collapsed; "" for the top level. */
-  readonly head: string
-  /** Each `...;` directly inside, whitespace collapsed, `;` dropped. */
-  readonly directives: Array<string>
-  readonly children: Array<Block>
-}
-
-function collapse(text: string): string {
-  return text.replace(/\s+/g, " ").trim()
-}
-
-/**
- * Parses nginx config text into nested blocks. Understands `#` comments
- * (only where a token starts, as nginx does), single and double quotes, and
- * `${name}` references; throws on an unterminated quote or unbalanced braces.
- */
-function parseNginx(source: string, label: string): Block {
-  const root: Block = { head: "", directives: [], children: [] }
-  const parents: Array<Block> = []
-  let current = root
-  let token = ""
-  let i = 0
-
-  while (i < source.length) {
-    const ch = source.charAt(i)
-    if (ch === '"' || ch === "'") {
-      let end = i + 1
-      while (end < source.length && source.charAt(end) !== ch) {
-        end += source.charAt(end) === "\\" ? 2 : 1
-      }
-      if (end >= source.length) {
-        throw new Error(`${label}: unterminated ${ch} quote near "${token}"`)
-      }
-      token += source.slice(i, end + 1)
-      i = end + 1
-    } else if (ch === "$" && source.charAt(i + 1) === "{") {
-      const end = source.indexOf("}", i)
-      if (end === -1) throw new Error(`${label}: unterminated "\${" reference`)
-      token += source.slice(i, end + 1)
-      i = end + 1
-    } else if (ch === "#" && (token === "" || /\s$/.test(token))) {
-      const end = source.indexOf("\n", i)
-      i = end === -1 ? source.length : end
-    } else if (ch === ";") {
-      current.directives.push(collapse(token))
-      token = ""
-      i += 1
-    } else if (ch === "{") {
-      const child: Block = {
-        head: collapse(token),
-        directives: [],
-        children: [],
-      }
-      current.children.push(child)
-      parents.push(current)
-      current = child
-      token = ""
-      i += 1
-    } else if (ch === "}") {
-      const parent = parents.pop()
-      if (parent === undefined) {
-        throw new Error(`${label}: "}" with no open block`)
-      }
-      current = parent
-      token = ""
-      i += 1
-    } else {
-      token += ch
-      i += 1
-    }
-  }
-
-  if (parents.length > 0) {
-    throw new Error(`${label}: ${parents.length} block(s) never closed`)
-  }
-  if (collapse(token) !== "") {
-    throw new Error(`${label}: trailing text with no ";": "${collapse(token)}"`)
-  }
-  return root
-}
-
-function walk(block: Block): Array<Block> {
-  return [block, ...block.children.flatMap(walk)]
-}
-
-function describeBlock(block: Block): string {
-  const listen = block.directives.find((d) => d.startsWith("listen "))
-  return `\`${block.head === "" ? "(top level)" : block.head}\`${
-    listen === undefined ? "" : ` (${listen})`
-  }`
-}
 
 /** Every `proxy_set_header` in a block, by lower-cased header name. */
 function proxyHeaders(block: Block): Map<string, string> {
@@ -330,14 +235,6 @@ function referrerProblems(
   return problems
 }
 
-function read(path: string): string {
-  const text = readFileSync(resolve(REPO_ROOT, path), "utf8")
-  // A wrong REPO_ROOT or an emptied file would otherwise leave every check
-  // below with nothing to look at.
-  if (text.trim() === "") throw new Error(`${path} was read but is empty`)
-  return text
-}
-
 /**
  * Removes nginx:alpine's stock server block, so that where the template cannot
  * be rendered (a read-only conf.d) nginx serves nothing rather than that block,
@@ -433,10 +330,6 @@ function templateEnvProblems(
   return problems
 }
 
-function serversOf(root: Block): Array<Block> {
-  return walk(root).filter((block) => block.head === "server")
-}
-
 /**
  * `vite dev` and `vite preview` proxy `/api/file-host/` with no path
  * allowlist, so the tabs stop-gap needs the same refusal there as in nginx.
@@ -458,13 +351,13 @@ function viteProxyProblems(file: string, text: string): Array<string> {
       ]
 }
 
-const dockerfile = read(DOCKERFILE)
+const dockerfile = readRepoFile(DOCKERFILE)
 
-const httpsText = read(HTTPS_CONF)
+const httpsText = readRepoFile(HTTPS_CONF)
 const httpsConf = parseNginx(httpsText, HTTPS_CONF)
 const httpsServers = serversOf(httpsConf)
 
-const headersConf = parseNginx(read(HEADERS_CONF), HEADERS_CONF)
+const headersConf = parseNginx(readRepoFile(HEADERS_CONF), HEADERS_CONF)
 
 describe("the configs are read, not assumed", () => {
   it("finds the server blocks the other checks run over", () => {
@@ -506,7 +399,9 @@ describe("the file_host proxy", () => {
   })
 
   it("is refused the tabs routes by the Vite proxy as well", () => {
-    expect(viteProxyProblems(VITE_CONFIG, read(VITE_CONFIG))).toEqual([])
+    expect(viteProxyProblems(VITE_CONFIG, readRepoFile(VITE_CONFIG))).toEqual(
+      []
+    )
   })
 
   it("no longer sets the old forwarding lines anywhere in nginx.https.conf", () => {
