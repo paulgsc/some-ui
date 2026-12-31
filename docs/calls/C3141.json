@@ -1,0 +1,15 @@
+{
+  "id": "C3141",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": ["packages/assurance/src/ledger.json", "apps/www/src/lib/readings"],
+  "chose": "Home keeps which readings the owner has read in a record of its own: a row each time one is marked read or unread, never rewritten, that leaves with the account. The newest row says how a reading stands, so a mis-tap is undone by another.",
+  "options": [
+    "a record of its own, append-only (this)",
+    "one more of home's own switches, a list of names",
+    "in the browser that marked it"
+  ],
+  "gray": "It is little to keep, and a switch was there already. But the switches say what home should do, not what a person did: they name nobody, outlive the account, and are written whole, so two devices marking at once would lose one.",
+  "undo": "Take the two routes and the page's button out. The table keeps its rows, and its migration won't drop them.",
+  "refs": ["#4684"]
+}

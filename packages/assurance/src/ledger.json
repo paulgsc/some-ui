@@ -5836,6 +5836,10 @@
       "why": "Answers whether home and its dependencies are ready, with its build."
     },
     {
+      "module": "readings",
+      "why": "Which of the readings home's web app lists the owner has read (RR46, some-ui#4684): each read answers with the names that stand as read, and each write with how the reading stands now, or why it was refused."
+    },
+    {
       "module": "rust_desk",
       "why": "The owner's desk reads a Rust Rounds week and adds a stretch of work it measured: each read answers with the week home holds, and each write with the stretch as kept, or why it was refused, and the desk sends it again until home answers that it has it."
     },
@@ -7016,6 +7020,12 @@
       "store": "server:rust_work_span_event",
       "class": "record",
       "growth": "Per span of the Rust Rounds work tracker a paired phone sends (RR26, paulgsc/server#1008): two rows per span (started: week, ticket, step, exercise, points <= 64, device <= 64 chars; closed: stoppedBy, answer, countedSeconds), one row per (subject, span, kind), never updated; a few a day; append-only; leaves with the account.",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "server:reading_mark",
+      "class": "record",
+      "growth": "Per reading the owner marks read, or unread again, on home's web app (RR46, some-ui#4684): the reading's name (at most 64 letters, digits and dashes), which of the two, and when, about 80 B; marking one as it already stands writes nothing; a few a week, none marked read past 10,000 an account; append-only (triggers abort UPDATE, and DELETE while the account stands); leaves with the account.",
       "family": "what-is-kept"
     },
     {
