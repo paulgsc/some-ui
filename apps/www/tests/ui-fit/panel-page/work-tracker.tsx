@@ -119,6 +119,7 @@ function fixturePorts(): WorkPorts {
     spansOf: (): ReturnType<WorkPorts["spansOf"]> => ({
       phone: record.list() ?? [],
       home: [],
+      desk: [],
       refused: () => false,
     }),
     revision: (): number => 0,

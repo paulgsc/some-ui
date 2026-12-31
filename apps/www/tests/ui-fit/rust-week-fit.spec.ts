@@ -138,6 +138,21 @@ test.describe("a week's flow fits, step by step", () => {
       ).toBeVisible()
       await expectFitsPhone(page, "the academy")
 
+      // What the desk measured of one needs no tick (RR43).
+      await page.getByRole("button", { name: /Worked 5 h 42 m/ }).click()
+      const worked = page.getByRole("button", { name: /^Worked at your desk/ })
+      await expect(worked).toContainText("5 h 42 m")
+      await expect(
+        page.getByRole("button", { name: "I did this at my desk" })
+      ).toHaveCount(0)
+      await expectFitsPhone(page, "an exercise worked at the desk")
+      await worked.click()
+      const stretches = page.getByRole("dialog")
+      await expect(stretches.getByRole("listitem")).toHaveCount(1)
+      await page.keyboard.press("Escape")
+      await expect(stretches).toBeHidden()
+      await page.getByRole("button", { name: "The academy" }).click()
+
       await page
         .getByRole("button", { name: /A struct of plain fields still moves/ })
         .click()

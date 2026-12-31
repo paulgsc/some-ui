@@ -110,12 +110,18 @@ export type { NotesPort, RustRoundsPorts } from "./lib/play/runtime"
 export type { RoundsStore } from "./lib/play/store"
 export { keptRounds } from "./lib/play/store"
 export type { OpenSpan, SpanWhere } from "./lib/work-tracker"
+export type { DeskStretch } from "./lib/work-tracker/desk"
 export type {
   HomeSpan,
+  HomeWork,
   SpansExchanged,
   SpansHeard,
 } from "./lib/work-tracker/home"
-export { exchangeWorkSpans, HomeSpanSchema } from "./lib/work-tracker/home"
+export {
+  exchangeWorkSpans,
+  HomeSpanSchema,
+  HomeWorkSchema,
+} from "./lib/work-tracker/home"
 export type { EventAtHome, SpanEvent } from "./lib/work-tracker/record"
 export { eventKey, workSpans } from "./lib/work-tracker/record"
 export type {

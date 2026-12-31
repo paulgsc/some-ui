@@ -29,6 +29,7 @@ import type {
   TrackerState,
 } from "@rust-rounds/lib/work-tracker"
 import { CAP_MS, stepTracker } from "@rust-rounds/lib/work-tracker"
+import type { DeskStretch } from "@rust-rounds/lib/work-tracker/desk"
 import type { HomeSpan } from "@rust-rounds/lib/work-tracker/home"
 import type {
   EventAtHome,
@@ -234,6 +235,8 @@ export function createWorkTracker(ports: TrackerPorts): WorkTracker {
 export type WeekSpansKnown = {
   readonly phone: ReadonlyArray<SpanEvent>
   readonly home: ReadonlyArray<HomeSpan>
+  /** What the owner's desk measured, as home last said (RR43). */
+  readonly desk: ReadonlyArray<DeskStretch>
   /** Whether home refused the event for good, by `<id>/<kind>`. */
   readonly refused: (key: string) => boolean
 }
