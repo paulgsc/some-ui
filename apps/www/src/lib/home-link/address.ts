@@ -42,16 +42,22 @@ export function addressOf(base: string): string {
   return base.replace(/\/api\/v1\/?$/, "")
 }
 
+/** Home's own name on its proxy, with the API at its root: what is after it is home's domain. */
+const HOME_ITSELF = /^https:\/\/file-host\.([^/:]+)\/api\/v1$/
+
 /**
- * A page of home's web app, from the paired base: the phone pairs with the
- * address the web app's Settings shows, its own origin plus the path its
- * proxy serves home under, so the web app is that origin. `null` for a base
- * paired another way (straight to home's port), whose web app the phone
- * can't know, and for any but https.
+ * A page of home's web app, from the paired base (C1163, C3143). A phone pairs
+ * with either address home answers at: the web app's own origin plus the path
+ * its proxy serves home under, or home itself at `file-host.`, beside which the
+ * same proxy serves the web app at `www.` (as `grafanaBeside` finds Grafana).
+ * `null` for any other base (home's port, another name), whose web app the
+ * phone can't know, and for any but https.
  */
 export function homeWebPage(base: string, path: `/${string}`): string | null {
-  const served = FILE_HOST_API_PATH
   const trimmed = base.replace(/\/+$/, "")
+  const domain = HOME_ITSELF.exec(trimmed)?.[1]
+  if (domain !== undefined) return `https://www.${domain}${path}`
+  const served = FILE_HOST_API_PATH
   if (!trimmed.startsWith("https://") || !trimmed.endsWith(served)) return null
   return `${trimmed.slice(0, -served.length)}${path}`
 }
