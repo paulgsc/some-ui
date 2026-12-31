@@ -16,7 +16,6 @@
 # not a judgment that each is fine: a count here may only fall (lower it in
 # the same change), and an entry leaves when its file says it with Notice.
 1 apps/www/src/components/composer/scene-editor/scene-selector-tab.tsx
-1 apps/www/src/components/settings/account-section.tsx
 1 packages/speech/src/components/speech-status/index.tsx
 1 packages/ui/auth/src/components/auth-error/index.tsx
 1 packages/ui/auth/src/templates/auth-page/index.tsx
@@ -62,3 +61,7 @@
 # phone fits the order is the whole of that screen's answer, and no tap on it
 # changes it (Another like it only comes after a dish).
 1 packages/ui/topik/src/components/topik/handheld/portion-menu/index.tsx
+
+# Content: the code the person asked for, to type at their phone or desk, with
+# where to type it (LA22, RR43).
+1 apps/www/src/components/settings/pairing-code.tsx

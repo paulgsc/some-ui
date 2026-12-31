@@ -81,7 +81,7 @@ const CONCERNS: Readonly<Record<ConcernId, Concern>> = {
     id: "account",
     title: "Account",
     tab: "Account",
-    lead: "Where your sessions are kept, your sign-in, and your phones.",
+    lead: "Where your sessions are kept, your sign-in, your phones and your desk.",
   },
 }
 
