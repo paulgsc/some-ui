@@ -1,6 +1,6 @@
 # The mail pass
 
-A scheduled task runs this three times a day, at 07:30, 13:00 and 19:00 in
+A scheduled task runs this three times a day, at 07:30, 13:30 and 19:30 in
 Los Angeles, apart from the morning jobs run (`ROUTINE.md`), in a fresh
 session. It reads my email for the jobs I applied to: it records each application a board's confirmation email
 tells of, each reply it is sure of as that job's outcome, and each reply
