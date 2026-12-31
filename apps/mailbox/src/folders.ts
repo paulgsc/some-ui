@@ -37,6 +37,7 @@ import {
   waitingRefusal,
 } from "./outcome-shapes"
 import { quickfireKeyRefusal, quickfireSetRefusal } from "./quickfire-shapes"
+import { READING_NAME, readingRefusal } from "./reading-shapes"
 import { DECISIONS_NAME, isCalendarDay } from "./shape-checks"
 import {
   CARDS_ESSAY_NAME,
@@ -235,6 +236,14 @@ const FOLDERS: {
         name: /^quickfire-set-\d{4}-w\d{2}-[a-z]{1,20}(-[2-7])?\.json$/,
         schema: "some-ui.quickfire-set/1",
         refuses: quickfireSetRefusal,
+      },
+      // What came of something the owner said, and the reading they asked for
+      // in it, for home to keep and show (QF8, paulgsc/some-ui#4697).
+      {
+        folder: "brief",
+        name: READING_NAME,
+        schema: "some-ui.reading/1",
+        refuses: readingRefusal,
       },
       // A cards essay's cut list, for home to keep and render: the one that
       // tells a week's Quickfire answers plays the owner's own takes, so it

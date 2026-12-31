@@ -1,0 +1,18 @@
+{
+  "id": "C3157",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "apps/mailbox/src/reading-shapes.ts",
+    "packages/ui/interview-week/QUICKFIRE-ROUTINE.md"
+  ],
+  "chose": "Quickfire's routine answers each reflection the owner says with one file, named for the voice note, whether or not a reading was asked for in it: written, with the reading inside; asked for and not made, with why; or none asked for. So an ask can't be passed over in silence: a reflection with no file is one still waiting, and one misread as asking for nothing says so where the owner can see it. The file holds a few words on what was asked for, so a refusal shows which limit was met, and never what was said. An answer is never corrected: a reflection misread is said again, which is a new note with its own answer. A reading is typed blocks (a heading, a text, an item, a definition, a law, a program with what it did, and a page's own sentence), not Markdown or Typst.",
+  "options": [
+    "one file for each thing said, its outcome in it (this)",
+    "a file only when a reading is written; rejected: an ask that was missed or refused would look like one never made",
+    "the reading as Typst source; rejected: home's web page would need a renderer for it, and what a program did couldn't be checked apart from the words"
+  ],
+  "gray": "The owner asked for readings made from what they say, and left open what counts as asking and what they see when one can't be made.",
+  "undo": "Take the kind out of the mailbox's `brief` once no reading is in it, and record a call that moves this one.",
+  "refs": ["#4697", "#4469"]
+}
