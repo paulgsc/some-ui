@@ -84,6 +84,8 @@ export const READINGS_WORDS = {
     "Home didn't say whether your desk is paired, so this can't say how it opens.",
   step: (at: number, of: number): string => `Step ${at} of ${of}`,
   isSaved: "It's saved",
+  notYet:
+    "Not yet: save the page first. Once you press “It's saved” in step 1, the command to open it is here.",
   notSaved: "Show how to save it again",
   markRead: "Mark as read",
   markUnread: "Mark as unread",
@@ -172,7 +174,7 @@ const isSaved = (name: string, marks: MarksSeen): boolean =>
 /** `reading get`: it makes the page only where there is none, and says which. */
 const save = (name: string, { repo, commit, path }: Source): Step => ({
   label: "Save the page on your computer",
-  does: `Puts the page in ~/readings/${name} if none is there, and fetches that version of ${repo}.`,
+  does: `If no page is in ~/readings/${name}, fetches that version of ${repo} and puts its page there.`,
   writes: "page",
   command: `reading get ${name} ${repo}@${commit}:${path}`,
 })

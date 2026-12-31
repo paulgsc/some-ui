@@ -270,10 +270,22 @@ it("says it is unsure of a page kept as saved when home doesn't say", async () =
   expect(screen.getByText(SAVES)).toBeTruthy()
 })
 
-it("opens the second step when it is asked for", async () => {
+it("gives no command to open a page until it is saved, except where home can't keep that", async () => {
+  const second = (): void => {
+    fireEvent.click(screen.getByRole("button", { name: /Step 2 of 2/ }))
+  }
   await open({ kind: "unpaired" })
-  fireEvent.click(screen.getByRole("button", { name: /Step 2 of 2/ }))
+  second()
+  expect(await screen.findByText(READINGS_WORDS.notYet)).toBeTruthy()
+  expect(screen.queryByText("reading desk")).toBeNull()
+  expect(within(card(1)).queryByRole("button", { name: "Copy" })).toBeNull()
+  cleanup()
+  home.saved = null
+  await open({ kind: "unpaired" })
+  second()
   expect(await screen.findByText("reading desk")).toBeTruthy()
+  // It says what running it too early does.
+  expect(screen.getByText(/Save the page first/)).toBeTruthy()
 })
 
 it("offers no \u201cIt's saved\u201d on a home that can't keep it", async () => {

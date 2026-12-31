@@ -221,7 +221,9 @@ const ReadRow = ({
 
 /**
  * The commands, one at a time: the first open, and the ones after it folded
- * under their names. A single one is shown as it is.
+ * under their names. The one that opens the page is shown once the owner says
+ * the page is saved, or at once where home can't keep that. A single one is
+ * shown as it is.
  */
 const Steps = ({
   steps,
@@ -253,11 +255,18 @@ const Steps = ({
             </span>
           </AccordionTrigger>
           <AccordionContent className="flex flex-col gap-3">
-            <p className="text-muted-foreground">
-              {step.does} {AGAIN[step.writes]}
-            </p>
-            <Command step={step} title={title} />
-            {step.writes === "page" && onSaved !== null && (
+            {onSaved !== null && step.writes === "blank-if-none" ? (
+              // Run too early it makes a blank page, so there is no line to copy.
+              <p className="text-muted-foreground">{READINGS_WORDS.notYet}</p>
+            ) : (
+              <>
+                <p className="text-muted-foreground">
+                  {step.does} {AGAIN[step.writes]}
+                </p>
+                <Command step={step} title={title} />
+              </>
+            )}
+            {onSaved !== null && step.writes === "page" && (
               <MarkButton
                 label={READINGS_WORDS.isSaved}
                 title={title}
