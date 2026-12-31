@@ -1,0 +1,23 @@
+{
+  "id": "C3197",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/mailbox/src/index-shapes.ts",
+    "server:crates/db/voice/src/lib.rs",
+    "server:crates/db/mailbox/src/lib.rs"
+  ],
+  "chose": "A note said on any screen of the phone is a kind of recording of its own, `screen`, and its `ref` says what it is about: the wing, then the screen, then the thing open on it (`jobs:brief:<id>`). Home checks only that shape, so a new screen on the phone needs no new release of home. Until it is settled which of them a routine reads, none does: their sound and words stay at home.",
+  "options": [
+    "a kind of its own whose ref names the screen (chosen)",
+    "a Jobs note; rejected: its ref is a pick, and every Jobs note's words go to the mailbox",
+    "a reflection; rejected: its ref is a study session, and the daily run would write word sets for it",
+    "a Studio take; rejected: it goes on the conveyor, and its ref says nothing of the screen"
+  ],
+  "gray": "The owner asked for a note on any screen, and left open what home calls it and how it knows what the note is about.",
+  "undo": "Record a call that moves this one, and have the phone send the note as another kind. Notes already home keep theirs.",
+  "refs": [
+    "#4724",
+    "#4548"
+  ]
+}

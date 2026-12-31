@@ -3097,7 +3097,7 @@ describe("the phones' note, in the index folder (#4345)", () => {
 
   it("home puts it, with no phone paired and nothing recorded, and with every kind home keeps", async () => {
     const kinds =
-      "reflection jobs scene game studio soundbite lens leetype rust-round interview hunch day quickfire jobs-answer"
+      "reflection jobs scene game studio soundbite lens leetype rust-round interview hunch day quickfire jobs-answer screen"
     for (const body of [
       NOTE,
       { ...NOTE, phones: [], recordings: {} },
@@ -5681,6 +5681,16 @@ describe("what home puts (MB7)", () => {
   it("takes none of a reason I said when I let an ask pass, whatever home heard (C3095)", async () => {
     for (const item of [transcript, silence]) {
       await refuses(item, { ...item.body, of: "jobs-answer" }, "of must be")
+    }
+  })
+
+  it("takes none of a note said on a screen, whatever home heard (C3197)", async () => {
+    for (const item of [transcript, silence]) {
+      await refuses(
+        item,
+        { ...item.body, of: "screen", ref: "jobs:brief:mail-1" },
+        "of must be"
+      )
     }
   })
 })

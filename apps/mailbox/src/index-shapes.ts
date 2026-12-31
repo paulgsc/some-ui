@@ -114,6 +114,9 @@ const RECORDING_KINDS: ReadonlySet<string> = new Set([
   // A reason the owner says when they let an ask pass (C3095): counted here,
   // and never a transcript's (`shapes.ts`), since no routine reads one.
   "jobs-answer",
+  // A note said on any screen (C3197): counted here, and not a transcript's
+  // until home says which of them a routine reads.
+  "screen",
 ])
 /** Most characters of one pasted error, as home keeps it (paulgsc/server `rust_round_repo::sent::PASTE_MAX_CHARS`). */
 const PASTE_MAX_CHARS = 20_000
