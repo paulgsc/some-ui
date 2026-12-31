@@ -1,0 +1,21 @@
+{
+  "id": "C3166",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "some-ui:docs/conversation-essays.md",
+    "some-ui:.claude/skills/explainer-essay/SKILL.md"
+  ],
+  "chose": "How the audio of the essay in #4614 was directed, which the owner heard whole and asked for no change to, is written down as rules for every essay: one attitude a line, one stress a phrase and no shouting, a fall at the end, one take a line chosen among several, a steady reference clip, and later lines matched to an opening the owner has approved. Once the owner has approved a script, a line that comes out wrong is said again, not reworded. The numbers its takes were measured against are listed as where to start; nothing in the repo measures them.",
+  "options": [
+    "rules in the essays' doc, with the numbers as a starting point",
+    "the numbers as limits the recorder refuses on",
+    "leave it to each session to find again"
+  ],
+  "gray": "The owner approved how one essay sounds, not a rule or a number. Which of the things done to it made the difference, and that they hold for the next essay, is Claude's reading. One approved audio is too little to refuse a line on, so nothing enforces the numbers yet.",
+  "undo": "Remove 'Directing the voices' and the bullet 'An approved script keeps its words' from docs/conversation-essays.md, and the two mentions of them in the explainer-essay skill. No code reads them.",
+  "refs": [
+    "#4614",
+    "#2980"
+  ]
+}
