@@ -336,9 +336,17 @@ describe("this week's sets", () => {
     home.asked.length = 0
     await phone.read()
     expect(home.asked).toEqual([both[0]])
+    // Opening it is enough to ask.
+    home.asked.length = 0
+    phone.quickfire.opened(REACT.id)
+    await vi.waitFor(() => expect(home.asked).toContain(both[1]))
+    phone.quickfire.opened(null)
+    await phone.read()
     // One the next read asks for anyway starts none of its own.
     home.asked.length = 0
     phone.quickfire.opened(later.id)
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(home.asked).toEqual([])
     await phone.read()
     expect(home.asked).toEqual([both[0]])
   })
