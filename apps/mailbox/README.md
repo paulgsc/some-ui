@@ -1481,9 +1481,10 @@ never back to a Worker from before those kinds: it would still list the file but
 its read, and home's reading of new files would stop there, before the folders after
 `brief`.
 
-A week's later rounds (paulgsc/some-ui#4696) follow the same order: deploy the Worker that takes
-them before the home that lists a set still open in Quickfire's index, which an older Worker
-refuses, and before the first round's files; then roll forward, never back.
+A week's later rounds (paulgsc/some-ui#4696) go in this order: the Worker that takes them; then
+the home that reads them, which lists a set still open in Quickfire's index, and an older Worker
+refuses that index; then the first round's files, since an older home refuses a round and never
+reads it again. After that, roll forward, never back.
 
 The bell's Durable Object (`Bell`) is not a D1 migration: `wrangler deploy` creates its class
 itself, from `wrangler.jsonc`'s `migrations` (`v1`, `new_sqlite_classes`). Until home listens,

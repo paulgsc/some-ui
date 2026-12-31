@@ -449,7 +449,7 @@ const RECORDED_SET_KEYS: ReadonlySet<string> = new Set([
 /**
  * Quickfire's index (paulgsc/some-ui#4472): sets among the newest home holds,
  * each saying whether its week is over (`closed`), since the routine writes a
- * language's next round once the last is answered (#4696), each as home's record of it (paulgsc/server
+ * topic's next round once the last is answered (#4696), each as home's record of it (paulgsc/server
  * `GET /quickfire-sets/:id/record`), named once: each card's picks and the
  * takes said on it, which the routine joins with the set's key. Home's record never holds the key's answers.
  */

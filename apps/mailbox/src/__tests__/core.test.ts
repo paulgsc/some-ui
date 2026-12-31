@@ -719,7 +719,7 @@ describe("Quickfire (MB2, #4469)", () => {
 
   it("takes a week's later rounds, 2 to 7, each under its own id (#4696)", async () => {
     const d = deps()
-    for (const round of [2, 7]) {
+    for (const round of [2, 3, 4, 5, 6, 7]) {
       const id = `${ID}-${round}`
       const [set, key] = [
         `quickfire-set-${id}.json`,
@@ -736,7 +736,7 @@ describe("Quickfire (MB2, #4469)", () => {
         (await putSet(d, { ...SET, id, topic: "react" }, set)).status
       ).toBe(422)
     }
-    for (const round of ["0", "1", "8", "02", "10", "r2", ""]) {
+    for (const round of ["0", "1", "8", "02", "10", "r2", "", "2-2"]) {
       const id = `${ID}-${round}`
       expect(
         (await putKey(d, { ...KEY, set: id }, `quickfire-key-${id}.json`))
@@ -792,6 +792,19 @@ describe("Quickfire (MB2, #4469)", () => {
       body: JSON.stringify(KEY),
     })
     expect(back.status).toBe(201)
+  })
+
+  it("the archive token reads a later round's key no sooner than its week's end", async () => {
+    let now = new Date("2027-01-18T07:59:59Z")
+    const d: Deps = { ...deps(), now: () => now }
+    const name = `quickfire-key-${ID}-2.json`
+    expect((await putKey(d, { ...KEY, set: `${ID}-2` }, name)).status).toBe(201)
+    const read = (token: string): Promise<Response> =>
+      send(d, "GET", `${AT}/items/${name}`, { token })
+    expect((await read(ARCHIVE)).status).toBe(403)
+    now = new Date("2027-01-18T08:00:00Z")
+    expect((await read(ARCHIVE)).status).toBe(200)
+    expect((await read(HOME)).status).toBe(403)
   })
 
   it("refuses an index of no moment, or whose sets are no list", async () => {
@@ -1111,10 +1124,20 @@ describe("Quickfire (MB2, #4469)", () => {
   })
 
   it.each<[string, unknown, string]>([
-    [
-      "a set that doesn't say whether it is closed",
-      [{ ...RECORD, closed: null }],
+    ...[null, "yes", undefined].map((closed): [string, unknown, string] => [
+      `a set whose closed is ${String(closed)}`,
+      [{ ...RECORD, closed }],
       "each set's closed must say whether its week is over",
+    ]),
+    ...["-8", "-1", "-2-2", "-r2"].map((round): [string, unknown, string] => [
+      `a round ${round} no set has`,
+      [{ ...RECORD, set: `${ID}${round}` }],
+      "each set's set must be its id, like 2027-w02-rust",
+    ]),
+    [
+      "a week no year has",
+      [{ ...RECORD, set: "2027-w99-rust" }],
+      "each set's set must be its id, like 2027-w02-rust",
     ],
     ["a set twice", [RECORD, RECORD], "each set is named once"],
     [
