@@ -36,7 +36,7 @@ export const Readings = (): JSX.Element => {
         <h1 className="text-xl font-semibold">{READINGS_WORDS.title}</h1>
         <p className="text-muted-foreground text-sm">{READINGS_WORDS.intro}</p>
       </div>
-      <ul className="grid gap-3">
+      <ul className="grid grid-cols-1 gap-3">
         {READINGS.map((reading) => {
           const opening = openingOf(reading, desk)
           return (
@@ -50,7 +50,7 @@ export const Readings = (): JSX.Element => {
                 </div>
                 {opening.kind === "command" ? (
                   <div className="flex flex-wrap items-center gap-2">
-                    <code className="bg-muted min-w-0 flex-1 rounded-md px-3 py-2 font-mono text-sm break-all whitespace-pre-wrap select-all">
+                    <code className="bg-muted min-w-0 flex-1 rounded-md px-3 py-2 font-mono text-sm overflow-x-auto whitespace-pre select-all">
                       {opening.command}
                     </code>
                     <CopyButton
