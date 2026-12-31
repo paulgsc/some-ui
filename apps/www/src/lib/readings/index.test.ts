@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest"
 
 import type { DeskSeen } from "@/lib/auth/desk/runtime"
 import type { Reading, Step } from "@/lib/readings"
-import { byMark, openingOf, READINGS, READINGS_WORDS } from "@/lib/readings"
+import {
+  byMark,
+  listOf,
+  openingOf,
+  READINGS,
+  READINGS_WORDS,
+} from "@/lib/readings"
+import type { Asked } from "@/lib/readings/asked"
 import type { MarksSeen } from "@/lib/readings/marks"
 import { isReadingName } from "@/lib/readings/marks"
 
@@ -125,9 +132,13 @@ describe("the readings' commands", () => {
   })
 
   it("never ask the owner to pair", () => {
-    const { copy, marks, said, step, ...lines } = READINGS_WORDS
+    const { copy, marks, said, step, outcomes, ...others } = READINGS_WORDS
+    const lines = Object.values(others).filter(
+      (line) => typeof line === "string"
+    )
     for (const line of [
-      ...Object.values(lines),
+      ...lines,
+      ...Object.values(outcomes),
       ...Object.values(said),
       copy("x", "y"),
       step(1, 2),
@@ -157,15 +168,54 @@ it("a name home takes is short, lowercase and plain", () => {
     expect(isReadingName(name)).toBe(false)
 })
 
-it("only a page home says was read leaves the list", () => {
-  const read = new Set(["quickfire", "a-page-since-taken-out"])
-  const { listed, read: gone } = byMark({
-    kind: "known",
-    read,
-    saved: null,
+/** What home says of one thing said; `of` is what came of it. */
+const said = (note: string, answer: Asked["answer"]): Asked => ({
+  note,
+  saidAt: "2027-01-05T18:00:00Z",
+  answer,
+})
+const AT = { at: "2027-01-06T10:20:00Z" }
+const WRITTEN = said("n1", {
+  ...AT,
+  outcome: "written",
+  page: { title: "Closures", covers: "What one holds." },
+})
+
+describe("the one list", () => {
+  it("holds each reading written, the newest first, before those on the machine, and nothing else said", () => {
+    const [first, ...others] = listOf([
+      said("n3", null),
+      WRITTEN,
+      said("n4", { ...AT, outcome: "none" }),
+      said("n5", { ...AT, outcome: "refused", about: "C++", why: "No." }),
+    ])
+    const asked: Reading = {
+      kind: "asked",
+      name: "n1",
+      title: "Closures",
+      covers: "What one holds.",
+    }
+    expect(first).toEqual(asked)
+    expect(others).toEqual(READINGS)
+    // It opens here, whatever home says of a desk.
+    for (const kind of NOT_PAIRED)
+      expect(openingOf(asked, { kind }, NO_MARKS)).toEqual({
+        kind: "here",
+        name: "n1",
+      })
   })
-  expect(gone.map(({ name }) => name)).toEqual(["quickfire"])
-  expect(listed).toHaveLength(READINGS.length - 1)
-  for (const kind of ["reading", "unread", "none-here"] as const)
-    expect(byMark({ kind })).toEqual({ listed: READINGS, read: [] })
+
+  it("loses only what home says was read", () => {
+    const all = listOf([WRITTEN])
+    const read = new Set(["quickfire", "n1", "a-page-since-taken-out"])
+    const { listed, read: gone } = byMark(all, {
+      kind: "known",
+      read,
+      saved: null,
+    })
+    expect(gone.map(({ name }) => name)).toEqual(["n1", "quickfire"])
+    expect(listed).toHaveLength(all.length - 2)
+    for (const kind of ["reading", "unread", "none-here"] as const)
+      expect(byMark(all, { kind })).toEqual({ listed: all, read: [] })
+  })
 })

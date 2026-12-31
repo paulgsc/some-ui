@@ -61,6 +61,11 @@
       "types": "./dist/@some-ui/interview-week.d.ts",
       "import": "./dist/@some-ui/interview-week.es.js",
       "default": "./dist/@some-ui/interview-week.es.js"
+    },
+    "./reading": {
+      "types": "./dist/@some-ui/interview-week/reading.d.ts",
+      "import": "./dist/@some-ui/interview-week/reading.es.js",
+      "default": "./dist/@some-ui/interview-week/reading.es.js"
     }
   }
 }

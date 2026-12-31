@@ -11,17 +11,30 @@ import {
   Notice,
   WaitingNotice,
 } from "@some-ui/shared"
+import { useQuery } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
 
 import { homeDesk } from "@/lib/auth/desk/home"
 import type { DeskSeen } from "@/lib/auth/desk/runtime"
 import { createDesk } from "@/lib/auth/desk/runtime"
 import { DESK } from "@/lib/auth/desk/words"
+import { hasAudience } from "@/lib/build-profile"
 import type { FileHostTransport } from "@/lib/file-host-config/client"
 import { createFileHostTransport } from "@/lib/file-host-config/client"
+import { dayAndTime } from "@/lib/format"
+import { queryOutcome } from "@/lib/query-outcome"
 import type { Opening, Reading, Step } from "@/lib/readings"
-import { AGAIN, byMark, openingOf, READINGS_WORDS } from "@/lib/readings"
+import {
+  AGAIN,
+  byMark,
+  listOf,
+  openingOf,
+  READINGS_WORDS,
+} from "@/lib/readings"
+import type { Asked } from "@/lib/readings/asked"
 import type { Mark, MarksSeen } from "@/lib/readings/marks"
 import { createMarks, homeMarks } from "@/lib/readings/marks"
+import { askedQuery } from "@/lib/readings/queries"
 import { CopyButton } from "@/components/copy-button"
 
 /** Where this page has no home to ask, home didn't say (`homeDesk`). */
@@ -30,9 +43,10 @@ const noHome: FileHostTransport = () =>
 
 /** Said while home is waited for, each answer apart, as long as it is (`lib/file-host-config/client`). */
 const ASKING = briefWait(DESK.checking, 10_000)
+const ASKED = briefWait(READINGS_WORDS.askingAsked, 10_000)
 const MARKING = briefWait(READINGS_WORDS.marking, 10_000)
 
-/** What there is to read at the computer, each with its command (RR46, #4684). */
+/** What there is to read, and how each opens (RR46, #4684; #4697). */
 export const Readings = (): JSX.Element => {
   const [runtimes] = useState(() => {
     const transport = createFileHostTransport("account") ?? noHome
@@ -53,7 +67,9 @@ export const Readings = (): JSX.Element => {
     runtimes.marks.subscribe,
     runtimes.marks.getSnapshot
   )
-  const { listed, read } = byMark(marks)
+  const outcome = queryOutcome(useQuery(askedQuery))
+  const asked = outcome.status === "ready" ? (outcome.value ?? []) : []
+  const { listed, read } = byMark(listOf(asked), marks)
   const isAsking =
     deskDoing === "checking" ||
     marks.kind === "reading" ||
@@ -84,9 +100,21 @@ export const Readings = (): JSX.Element => {
           onAgain={runtimes.marks.askAgain}
         />
       )}
+      {outcome.status === "failed" && (
+        <Unanswered says={READINGS_WORDS.askedUnread} onAgain={outcome.retry} />
+      )}
+      {outcome.status === "ready" && outcome.refreshError !== undefined && (
+        <Unanswered
+          says={READINGS_WORDS.askedStale}
+          onAgain={outcome.refreshError.retry}
+        />
+      )}
       <ul className="grid grid-cols-1 gap-3">
-        {(marks.kind === "reading" ? [] : listed).map((reading) => (
-          <li key={reading.title}>
+        {(marks.kind === "reading" || outcome.status === "pending"
+          ? []
+          : listed
+        ).map((reading) => (
+          <li key={"name" in reading ? reading.name : reading.kind}>
             <ReadingCard
               reading={reading}
               desk={desk}
@@ -121,6 +149,9 @@ export const Readings = (): JSX.Element => {
           </ul>
         </details>
       )}
+      <SaidInQuickfire asked={asked} />
+      <p className="text-muted-foreground text-sm">{READINGS_WORDS.leftOut}</p>
+      <WaitingNotice waiting={outcome.status === "pending" ? ASKED : null} />
       <WaitingNotice waiting={isAsking ? ASKING : null} />
       <WaitingNotice waiting={doing.kind === "marking" ? MARKING : null} />
       {said !== null && (
@@ -152,7 +183,7 @@ const ReadingCard = ({
 }): JSX.Element => {
   const { title, covers } = reading
   const opening = openingOf(reading, desk, marks)
-  const name = reading.kind === "page" ? reading.name : null
+  const name = "name" in reading ? reading.name : null
   const saved = marks.kind === "known" ? marks.saved : null
   return (
     <Card className="flex flex-col gap-3 p-4">
@@ -170,6 +201,8 @@ const ReadingCard = ({
               : (): void => onMark({ name, kind: "saved", isOn: true })
           }
         />
+      ) : opening.kind === "here" ? (
+        <ReadHere name={opening.name} title={title} />
       ) : desk.kind === "unread" ? (
         <Unanswered says={opening.says} onAgain={onAskDesk} />
       ) : (
@@ -196,6 +229,78 @@ const ReadingCard = ({
   )
 }
 
+const ReadHere = ({
+  name,
+  title,
+}: {
+  name: string
+  title: string
+}): JSX.Element | null =>
+  hasAudience("lan") ? (
+    <Button asChild size="sm" className="self-start">
+      <Link
+        to="/readings/$name"
+        params={{ name }}
+        aria-label={READINGS_WORDS.marks(READINGS_WORDS.read, title)}
+      >
+        {READINGS_WORDS.read}
+      </Link>
+    </Button>
+  ) : null
+
+/** What was said that has no reading: still waiting, not made and why, or none asked for. */
+const SaidInQuickfire = ({
+  asked,
+}: {
+  asked: ReadonlyArray<Asked>
+}): JSX.Element | null => {
+  const none = asked.filter(({ answer }) => answer?.outcome === "none")
+  const told = asked.flatMap(({ note, saidAt, answer }) =>
+    answer === null
+      ? [{ note, saidAt, says: READINGS_WORDS.waits }]
+      : answer.outcome === "unknown"
+        ? [{ note, saidAt, says: READINGS_WORDS.unknown }]
+        : answer.outcome === "refused"
+          ? [
+              {
+                note,
+                saidAt,
+                says: READINGS_WORDS.notMade(answer.about, answer.why),
+              },
+            ]
+          : []
+  )
+  if (told.length === 0 && none.length === 0) return null
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="font-medium">{READINGS_WORDS.asked}</h2>
+      {told.map(({ note, saidAt, says }) => (
+        <div key={note} className="space-y-1">
+          <p className="text-muted-foreground text-xs">
+            {READINGS_WORDS.saidOn(dayAndTime(Date.parse(saidAt)))}
+          </p>
+          <p className="text-sm">{says}</p>
+        </div>
+      ))}
+      {none.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-sm">
+            {READINGS_WORDS.noneAsked}
+          </summary>
+          <p className="text-muted-foreground mt-2 text-sm">
+            {READINGS_WORDS.noneAskedHint}
+          </p>
+          {none.map(({ note, saidAt }) => (
+            <p key={note} className="text-sm">
+              {READINGS_WORDS.saidOn(dayAndTime(Date.parse(saidAt)))}
+            </p>
+          ))}
+        </details>
+      )}
+    </section>
+  )
+}
+
 /** One already read: how to open it again, and the way back to the list. */
 const ReadRow = ({
   reading: { title },
@@ -211,6 +316,7 @@ const ReadRow = ({
     {opening.kind === "steps" && (
       <Steps steps={opening.steps} title={title} onSaved={null} />
     )}
+    {opening.kind === "here" && <ReadHere name={opening.name} title={title} />}
     <MarkButton
       label={READINGS_WORDS.markUnread}
       title={title}
@@ -300,7 +406,7 @@ const Command = ({
 )
 
 /** Something home didn't say, and a press that asks again. */
-const Unanswered = ({
+export const Unanswered = ({
   says,
   onAgain,
 }: {

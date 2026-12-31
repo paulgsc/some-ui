@@ -42,7 +42,6 @@ import { Route as DashboardLanCookingRouteImport } from './routes/_dashboard/_la
 import { Route as DashboardLanDashboardsRouteImport } from './routes/_dashboard/_lan/dashboards'
 import { Route as DashboardLanHomeSwitchesRouteImport } from './routes/_dashboard/_lan/home-switches'
 import { Route as DashboardLanLessonsRouteImport } from './routes/_dashboard/_lan/lessons'
-import { Route as DashboardLanReadingsRouteImport } from './routes/_dashboard/_lan/readings'
 import { Route as DashboardLanResumeBuildRouteImport } from './routes/_dashboard/_lan/resume-build'
 import { Route as DashboardPracticeSettingsRouteImport } from './routes/_dashboard/practice/settings'
 import { Route as DashboardSessionsIndexRouteImport } from './routes/_dashboard/sessions/index'
@@ -80,6 +79,8 @@ import { Route as DashboardApkSettingsPhoneRouteImport } from './routes/_dashboa
 import { Route as DashboardApkSettingsStatusRouteImport } from './routes/_dashboard/_apk/settings/status'
 import { Route as DashboardLanAsksIndexRouteImport } from './routes/_dashboard/_lan/asks/index'
 import { Route as DashboardLanAsksViewRouteImport } from './routes/_dashboard/_lan/asks/$view'
+import { Route as DashboardLanReadingsIndexRouteImport } from './routes/_dashboard/_lan/readings/index'
+import { Route as DashboardLanReadingsNameRouteImport } from './routes/_dashboard/_lan/readings/$name'
 import { Route as DashboardApkJobsBriefOutcomeIdRouteImport } from './routes/_dashboard/_apk/jobs/brief/$outcomeId'
 import { Route as DashboardApkJobsInterviewIndexRouteImport } from './routes/_dashboard/_apk/jobs/interview/index'
 import { Route as DashboardApkJobsInterviewHowRouteImport } from './routes/_dashboard/_apk/jobs/interview/how'
@@ -282,11 +283,6 @@ const DashboardLanHomeSwitchesRoute =
 const DashboardLanLessonsRoute = DashboardLanLessonsRouteImport.update({
   id: '/lessons',
   path: '/lessons',
-  getParentRoute: () => DashboardLanRoute,
-} as any)
-const DashboardLanReadingsRoute = DashboardLanReadingsRouteImport.update({
-  id: '/readings',
-  path: '/readings',
   getParentRoute: () => DashboardLanRoute,
 } as any)
 const DashboardLanResumeBuildRoute = DashboardLanResumeBuildRouteImport.update({
@@ -494,6 +490,18 @@ const DashboardLanAsksViewRoute = DashboardLanAsksViewRouteImport.update({
   path: '/$view',
   getParentRoute: () => DashboardLanAsksRoute,
 } as any)
+const DashboardLanReadingsIndexRoute =
+  DashboardLanReadingsIndexRouteImport.update({
+    id: '/readings/',
+    path: '/readings/',
+    getParentRoute: () => DashboardLanRoute,
+  } as any)
+const DashboardLanReadingsNameRoute =
+  DashboardLanReadingsNameRouteImport.update({
+    id: '/readings/$name',
+    path: '/readings/$name',
+    getParentRoute: () => DashboardLanRoute,
+  } as any)
 const DashboardApkJobsBriefOutcomeIdRoute =
   DashboardApkJobsBriefOutcomeIdRouteImport.update({
     id: '/brief/$outcomeId',
@@ -760,7 +768,6 @@ export interface FileRoutesByFullPath {
   '/dashboards': typeof DashboardLanDashboardsRoute
   '/home-switches': typeof DashboardLanHomeSwitchesRoute
   '/lessons': typeof DashboardLanLessonsRoute
-  '/readings': typeof DashboardLanReadingsRoute
   '/resume-build': typeof DashboardLanResumeBuildRoute
   '/practice/settings': typeof DashboardPracticeSettingsRoute
   '/sessions/$sessionId': typeof DashboardSessionsSessionIdRoute
@@ -787,6 +794,7 @@ export interface FileRoutesByFullPath {
   '/settings/phone': typeof DashboardApkSettingsPhoneRoute
   '/settings/status': typeof DashboardApkSettingsStatusRoute
   '/asks/$view': typeof DashboardLanAsksViewRoute
+  '/readings/$name': typeof DashboardLanReadingsNameRoute
   '/aph/': typeof DashboardApkAphIndexRoute
   '/cast/': typeof DashboardApkCastIndexRoute
   '/clock-facts/': typeof DashboardApkClockFactsIndexRoute
@@ -798,6 +806,7 @@ export interface FileRoutesByFullPath {
   '/journal/': typeof DashboardApkJournalIndexRoute
   '/practice/': typeof DashboardApkPracticeIndexRoute
   '/asks/': typeof DashboardLanAsksIndexRoute
+  '/readings/': typeof DashboardLanReadingsIndexRoute
   '/jobs/brief/$outcomeId': typeof DashboardApkJobsBriefOutcomeIdRoute
   '/jobs/interview/how': typeof DashboardApkJobsInterviewHowRoute
   '/jobs/interview/past': typeof DashboardApkJobsInterviewPastRoute
@@ -865,7 +874,6 @@ export interface FileRoutesByTo {
   '/dashboards': typeof DashboardLanDashboardsRoute
   '/home-switches': typeof DashboardLanHomeSwitchesRoute
   '/lessons': typeof DashboardLanLessonsRoute
-  '/readings': typeof DashboardLanReadingsRoute
   '/resume-build': typeof DashboardLanResumeBuildRoute
   '/practice/settings': typeof DashboardPracticeSettingsRoute
   '/sessions/$sessionId': typeof DashboardSessionsSessionIdRoute
@@ -891,6 +899,7 @@ export interface FileRoutesByTo {
   '/settings/phone': typeof DashboardApkSettingsPhoneRoute
   '/settings/status': typeof DashboardApkSettingsStatusRoute
   '/asks/$view': typeof DashboardLanAsksViewRoute
+  '/readings/$name': typeof DashboardLanReadingsNameRoute
   '/aph': typeof DashboardApkAphIndexRoute
   '/cast': typeof DashboardApkCastIndexRoute
   '/clock-facts': typeof DashboardApkClockFactsIndexRoute
@@ -902,6 +911,7 @@ export interface FileRoutesByTo {
   '/journal': typeof DashboardApkJournalIndexRoute
   '/practice': typeof DashboardApkPracticeIndexRoute
   '/asks': typeof DashboardLanAsksIndexRoute
+  '/readings': typeof DashboardLanReadingsIndexRoute
   '/jobs/brief/$outcomeId': typeof DashboardApkJobsBriefOutcomeIdRoute
   '/jobs/interview/how': typeof DashboardApkJobsInterviewHowRoute
   '/jobs/interview/past': typeof DashboardApkJobsInterviewPastRoute
@@ -977,7 +987,6 @@ export interface FileRoutesById {
   '/_dashboard/_lan/dashboards': typeof DashboardLanDashboardsRoute
   '/_dashboard/_lan/home-switches': typeof DashboardLanHomeSwitchesRoute
   '/_dashboard/_lan/lessons': typeof DashboardLanLessonsRoute
-  '/_dashboard/_lan/readings': typeof DashboardLanReadingsRoute
   '/_dashboard/_lan/resume-build': typeof DashboardLanResumeBuildRoute
   '/_dashboard/practice/settings': typeof DashboardPracticeSettingsRoute
   '/_dashboard/sessions/$sessionId': typeof DashboardSessionsSessionIdRoute
@@ -1004,6 +1013,7 @@ export interface FileRoutesById {
   '/_dashboard/_apk/settings/phone': typeof DashboardApkSettingsPhoneRoute
   '/_dashboard/_apk/settings/status': typeof DashboardApkSettingsStatusRoute
   '/_dashboard/_lan/asks/$view': typeof DashboardLanAsksViewRoute
+  '/_dashboard/_lan/readings/$name': typeof DashboardLanReadingsNameRoute
   '/_dashboard/_apk/aph/': typeof DashboardApkAphIndexRoute
   '/_dashboard/_apk/cast/': typeof DashboardApkCastIndexRoute
   '/_dashboard/_apk/clock-facts/': typeof DashboardApkClockFactsIndexRoute
@@ -1015,6 +1025,7 @@ export interface FileRoutesById {
   '/_dashboard/_apk/journal/': typeof DashboardApkJournalIndexRoute
   '/_dashboard/_apk/practice/': typeof DashboardApkPracticeIndexRoute
   '/_dashboard/_lan/asks/': typeof DashboardLanAsksIndexRoute
+  '/_dashboard/_lan/readings/': typeof DashboardLanReadingsIndexRoute
   '/_dashboard/_apk/jobs/brief/$outcomeId': typeof DashboardApkJobsBriefOutcomeIdRoute
   '/_dashboard/_apk/jobs/interview/how': typeof DashboardApkJobsInterviewHowRoute
   '/_dashboard/_apk/jobs/interview/past': typeof DashboardApkJobsInterviewPastRoute
@@ -1088,7 +1099,6 @@ export interface FileRouteTypes {
     | '/dashboards'
     | '/home-switches'
     | '/lessons'
-    | '/readings'
     | '/resume-build'
     | '/practice/settings'
     | '/sessions/$sessionId'
@@ -1115,6 +1125,7 @@ export interface FileRouteTypes {
     | '/settings/phone'
     | '/settings/status'
     | '/asks/$view'
+    | '/readings/$name'
     | '/aph/'
     | '/cast/'
     | '/clock-facts/'
@@ -1126,6 +1137,7 @@ export interface FileRouteTypes {
     | '/journal/'
     | '/practice/'
     | '/asks/'
+    | '/readings/'
     | '/jobs/brief/$outcomeId'
     | '/jobs/interview/how'
     | '/jobs/interview/past'
@@ -1193,7 +1205,6 @@ export interface FileRouteTypes {
     | '/dashboards'
     | '/home-switches'
     | '/lessons'
-    | '/readings'
     | '/resume-build'
     | '/practice/settings'
     | '/sessions/$sessionId'
@@ -1219,6 +1230,7 @@ export interface FileRouteTypes {
     | '/settings/phone'
     | '/settings/status'
     | '/asks/$view'
+    | '/readings/$name'
     | '/aph'
     | '/cast'
     | '/clock-facts'
@@ -1230,6 +1242,7 @@ export interface FileRouteTypes {
     | '/journal'
     | '/practice'
     | '/asks'
+    | '/readings'
     | '/jobs/brief/$outcomeId'
     | '/jobs/interview/how'
     | '/jobs/interview/past'
@@ -1304,7 +1317,6 @@ export interface FileRouteTypes {
     | '/_dashboard/_lan/dashboards'
     | '/_dashboard/_lan/home-switches'
     | '/_dashboard/_lan/lessons'
-    | '/_dashboard/_lan/readings'
     | '/_dashboard/_lan/resume-build'
     | '/_dashboard/practice/settings'
     | '/_dashboard/sessions/$sessionId'
@@ -1331,6 +1343,7 @@ export interface FileRouteTypes {
     | '/_dashboard/_apk/settings/phone'
     | '/_dashboard/_apk/settings/status'
     | '/_dashboard/_lan/asks/$view'
+    | '/_dashboard/_lan/readings/$name'
     | '/_dashboard/_apk/aph/'
     | '/_dashboard/_apk/cast/'
     | '/_dashboard/_apk/clock-facts/'
@@ -1342,6 +1355,7 @@ export interface FileRouteTypes {
     | '/_dashboard/_apk/journal/'
     | '/_dashboard/_apk/practice/'
     | '/_dashboard/_lan/asks/'
+    | '/_dashboard/_lan/readings/'
     | '/_dashboard/_apk/jobs/brief/$outcomeId'
     | '/_dashboard/_apk/jobs/interview/how'
     | '/_dashboard/_apk/jobs/interview/past'
@@ -1632,13 +1646,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardLanLessonsRouteImport
       parentRoute: typeof DashboardLanRoute
     }
-    '/_dashboard/_lan/readings': {
-      id: '/_dashboard/_lan/readings'
-      path: '/readings'
-      fullPath: '/readings'
-      preLoaderRoute: typeof DashboardLanReadingsRouteImport
-      parentRoute: typeof DashboardLanRoute
-    }
     '/_dashboard/_lan/resume-build': {
       id: '/_dashboard/_lan/resume-build'
       path: '/resume-build'
@@ -1897,6 +1904,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/asks/$view'
       preLoaderRoute: typeof DashboardLanAsksViewRouteImport
       parentRoute: typeof DashboardLanAsksRoute
+    }
+    '/_dashboard/_lan/readings/': {
+      id: '/_dashboard/_lan/readings/'
+      path: '/readings'
+      fullPath: '/readings/'
+      preLoaderRoute: typeof DashboardLanReadingsIndexRouteImport
+      parentRoute: typeof DashboardLanRoute
+    }
+    '/_dashboard/_lan/readings/$name': {
+      id: '/_dashboard/_lan/readings/$name'
+      path: '/readings/$name'
+      fullPath: '/readings/$name'
+      preLoaderRoute: typeof DashboardLanReadingsNameRouteImport
+      parentRoute: typeof DashboardLanRoute
     }
     '/_dashboard/_apk/jobs/brief/$outcomeId': {
       id: '/_dashboard/_apk/jobs/brief/$outcomeId'
@@ -2407,8 +2428,9 @@ interface DashboardLanRouteChildren {
   DashboardLanDashboardsRoute: typeof DashboardLanDashboardsRoute
   DashboardLanHomeSwitchesRoute: typeof DashboardLanHomeSwitchesRoute
   DashboardLanLessonsRoute: typeof DashboardLanLessonsRoute
-  DashboardLanReadingsRoute: typeof DashboardLanReadingsRoute
   DashboardLanResumeBuildRoute: typeof DashboardLanResumeBuildRoute
+  DashboardLanReadingsNameRoute: typeof DashboardLanReadingsNameRoute
+  DashboardLanReadingsIndexRoute: typeof DashboardLanReadingsIndexRoute
 }
 
 const DashboardLanRouteChildren: DashboardLanRouteChildren = {
@@ -2417,8 +2439,9 @@ const DashboardLanRouteChildren: DashboardLanRouteChildren = {
   DashboardLanDashboardsRoute: DashboardLanDashboardsRoute,
   DashboardLanHomeSwitchesRoute: DashboardLanHomeSwitchesRoute,
   DashboardLanLessonsRoute: DashboardLanLessonsRoute,
-  DashboardLanReadingsRoute: DashboardLanReadingsRoute,
   DashboardLanResumeBuildRoute: DashboardLanResumeBuildRoute,
+  DashboardLanReadingsNameRoute: DashboardLanReadingsNameRoute,
+  DashboardLanReadingsIndexRoute: DashboardLanReadingsIndexRoute,
 }
 
 const DashboardLanRouteWithChildren = DashboardLanRoute._addFileChildren(

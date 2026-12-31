@@ -7,8 +7,10 @@
  * A reading is typed blocks. Its programs carry what they did when the
  * routine ran them, and its quotes the page they are on, so what settles a
  * fact is in the reading beside it.
+ *
+ * A door of its own (`package.json`, `./reading`), importing nothing of the
+ * package's: home's web page takes this and none of the week's formats.
  */
-import { TextSchema } from "@interview-week/lib/week"
 import { z } from "zod"
 
 export const READING_SCHEMA = "some-ui.reading/1"
@@ -17,13 +19,16 @@ export const READING_SCHEMA = "some-ui.reading/1"
 const isWhole = (text: string): boolean => !/\p{Surrogate}/u.test(text)
 const WHOLE = "it ends or starts in the middle of a character"
 
-/** One line, as the mailbox holds it. */
-export const ReadingLineSchema = TextSchema.max(200)
-  .regex(/^[^\p{Cc}\u2028\u2029]*$/u, "it is one line")
-  .refine((line) => line.trim() === line, "it has a space at an end")
+const text = z
+  .string()
+  .refine((held) => held.trim() !== "", "must not be empty")
   .refine(isWhole, WHOLE)
 
-const text = TextSchema.refine(isWhole, WHOLE)
+/** One line, as the mailbox holds it. */
+export const ReadingLineSchema = text
+  .max(200)
+  .regex(/^[^\p{Cc}\u2028\u2029]*$/u, "it is one line")
+  .refine((line) => line.trim() === line, "it has a space at an end")
 
 /** The blocks that are words alone. */
 export const WordBlockSchema = z.discriminatedUnion("kind", [

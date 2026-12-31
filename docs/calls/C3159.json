@@ -1,0 +1,16 @@
+{
+  "id": "C3159",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": ["apps/www/src/lib/readings", "apps/www/src/components/readings"],
+  "chose": "A reading asked for in Quickfire opens on home's own web page, where the owner is signed in, with no desk paired. The Readings page is one list: those asked for first, the newest at the top, then the ones on the owner's computer with their commands. Under it, what was said there that has no reading: still waiting, asked for and not made with why, or none asked for. One asked for in a card's reason shows once it is answered, and the page says so, since home can't tell which reasons ask. It also says that earlier weeks of Rust Rounds aren't listed, since they open only on a paired desk and home names them only to a phone. A reading is marked read as the others are, by its voice note's id.",
+  "options": [
+    "home's web page draws it (this)",
+    "a command for the owner's computer; rejected: it fetches from public repositories only, and the owner has left the desk unpaired",
+    "a page of its own for asked readings; rejected: the owner asked that the page list all of them",
+    "copying a reading as Typst for `reading NAME`; left for later, on the coordinator's word"
+  ],
+  "gray": "The owner asked to see the reading, and left open where it opens and what is shown while there is none.",
+  "undo": "Take the asked ones out of `listOf` and the page's route. Home keeps the files.",
+  "refs": ["#4697", "#4684"]
+}

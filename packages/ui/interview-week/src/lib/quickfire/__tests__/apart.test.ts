@@ -1,7 +1,7 @@
 /**
  * QF1 (C3027): nothing this package exports reaches a key, so no build of the
- * app holds one. It walks the imports from the package's door, as `exports` in
- * `package.json` gives no other.
+ * app holds one. It walks the imports from each door `exports` in
+ * `package.json` gives.
  */
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
@@ -45,7 +45,12 @@ it("keeps the key and the sample cards out of what the package exports", () => {
   const manifest: { exports: object } = JSON.parse(
     readFileSync(join(SRC, "../package.json"), "utf8")
   )
-  expect(Object.keys(manifest.exports)).toEqual(["."])
+  expect(Object.keys(manifest.exports)).toEqual([".", "./reading"])
+  // The reading's door opens on its own format and nothing else (#4697).
+  expect([...reachedFrom(join(SRC, "reading.ts"))]).toEqual([
+    join(SRC, "reading.ts"),
+    join(SRC, "lib/reading/page.ts"),
+  ])
 
   const reached = reachedFrom(join(SRC, "index.ts"))
   expect(reached).toContain(join(SRC, "lib/quickfire/set.ts"))

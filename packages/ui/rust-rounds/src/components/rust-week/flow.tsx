@@ -40,7 +40,6 @@ import {
   cardSays,
   useReplies,
 } from "@rust-rounds/components/rust-week/thoughts"
-import { Ticked } from "@rust-rounds/components/rust-week/ticked"
 import { WorkItThrough } from "@rust-rounds/components/rust-week/work-it-through"
 import {
   DeskFigure,
@@ -89,6 +88,7 @@ import {
   PageControls,
   TakeItem,
   usePager,
+  Ticked,
 } from "@some-ui/shared"
 import type {
   BundleIntent,

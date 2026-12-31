@@ -22,14 +22,13 @@ import {
   isWhole,
   printedLines,
   RUSTC_GLYPHS,
-  tickedRuns,
   toneOfLevel,
 } from "@rust-rounds/lib/rustc-view"
 import { tscDiagnosticView, tscPrintedLines } from "@rust-rounds/lib/tsc-view"
 import { cn } from "@some-ui/core-utils"
 import type { ProgramRun } from "@some-ui/program-proof"
 import { LANGUAGE_FACTS } from "@some-ui/program-proof"
-import { CodeCard, codeSurface } from "@some-ui/shared"
+import { CodeCard, codeSurface, tickedRuns } from "@some-ui/shared"
 import type { Appearance } from "@some-ui/styles/theme"
 
 /**

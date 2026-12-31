@@ -96,4 +96,4 @@
 
 # Plain: which of a reading's steps this is ("Step 1 of 2"), and the steps are
 # the list it heads.
-1 apps/www/src/components/readings.tsx
+1 apps/www/src/components/readings/index.tsx

@@ -5,7 +5,6 @@ import {
   Thoughts,
   thoughtsOn,
 } from "@rust-rounds/components/rust-week/thoughts"
-import { Ticked } from "@rust-rounds/components/rust-week/ticked"
 import type { Chapter, PassageBlock } from "@rust-rounds/lib/formats/chapter"
 import { READING_SOURCES } from "@rust-rounds/lib/formats/reading"
 import type { Ticket } from "@rust-rounds/lib/formats/week"
@@ -19,7 +18,13 @@ import {
   WEEK_WORDS,
 } from "@rust-rounds/lib/week-play/words"
 import type { Language } from "@some-ui/program-proof"
-import { Button, CodeCard, TakeButton, TakeNotices } from "@some-ui/shared"
+import {
+  Button,
+  CodeCard,
+  TakeButton,
+  TakeNotices,
+  Ticked,
+} from "@some-ui/shared"
 import type { BundleTakes, TakePatternSnapshot } from "@some-ui/voice-capture"
 import { ChevronLeft } from "lucide-react"
 

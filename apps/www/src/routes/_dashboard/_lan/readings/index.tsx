@@ -10,6 +10,6 @@ import { Readings } from "@/components/readings"
 const ReadingsRoute = (): JSX.Element | null =>
   import.meta.env.VITE_DEVICE_BACKEND === "true" ? null : <Readings />
 
-export const Route = createFileRoute("/_dashboard/_lan/readings")({
+export const Route = createFileRoute("/_dashboard/_lan/readings/")({
   component: ReadingsRoute,
 })
