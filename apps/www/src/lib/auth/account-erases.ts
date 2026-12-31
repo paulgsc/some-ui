@@ -83,7 +83,7 @@ export const ACCOUNT_ERASES = {
     },
     {
       label: "Rust Rounds' rounds",
-      text: "Each round sent home, as the tutor wrote it: its cards, which of your voice notes a card answered, and the tutor's nudges; and the time your phone tracked you working on a week: when it started and stopped, the ticket, step and points, the name your phone gave itself, and how much of it you said was work.",
+      text: "Each round sent home, as the tutor wrote it: its cards, which of your voice notes a card answered, and the tutor's nudges; and the time your phone tracked you working on a week: when it started and stopped, the ticket, step and points, the name your phone gave itself, and how much of it you said was work; and the work your desk measured: which exercise, when, for how long, how many times its program ran and whether it ran clean.",
     },
     {
       label: "Rust Rounds' essay videos",
@@ -127,7 +127,7 @@ export const ACCOUNT_ERASES = {
     },
     {
       label: "Sign-in",
-      text: "Your passkeys, and every sign-in on this device and on each paired phone, so none of them opens anything here.",
+      text: "Your passkeys, and every sign-in on this device, on each paired phone and at your desk, so none of them opens anything here.",
     },
   ],
   staysTitle: "What stays",
