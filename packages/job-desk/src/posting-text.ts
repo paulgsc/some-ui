@@ -19,7 +19,7 @@ function namedIn(html: string): (Named & { said: string }) | null {
     .slice(1)
     .map((tag) => tag.slice(0, 1000))
     .find((tag) => /property\s*=\s*["']og:title["']/i.test(tag))
-  const [, content] = /content\s*=\s*"([^"]*)"/i.exec(og ?? "") ?? []
+  const [, , content] = /content\s*=\s*(["'])(.*?)\1/is.exec(og ?? "") ?? []
   const title = head.split(/<title\b[^>]{0,200}>/i)[1]?.split("<", 1)[0]
   for (const raw of [content, title]) {
     const said = oneLine(textOf((raw ?? "").slice(0, 300)))
@@ -52,8 +52,16 @@ function postedSince(text: string, now: Date): string | null {
   return addDays(pacificDay(now), -most)
 }
 
+/** A notice that the job is over, at a line's start: "closed" within a sentence is no notice. */
 const ENDED =
-  /\b(?:job|listing|posting|position|role)\b[^.\n]{0,40}\b(?:expired|been filled|closed|no longer (?:available|open))\b|\bno longer accepting\b/i
+  /^(?:(?:sorry|unfortunately|oops)\W+)?(?:this|the)\s+(?:(?:job|remote|listing|posting|position|role)\s+){1,3}(?:is|has)\s+(?:now\s+)?(?:been\s+)?(?:expired|filled|closed|no longer (?:available|open|accepting applications))\b/i
+
+/** Where a page stops being about its job. */
+const FOOTER =
+  /^(?:(?:similar|related|recommended|more|other|browse|explore)\b.{0,30}\b(?:jobs?|roles|positions|openings)\b|jobs by\b|privacy policy\b|about us$|©)/i
+
+/** A place as a page's head gives it: names, set off by commas, and no sentence or label. */
+const PLACE = /^\p{Lu}[\p{L}.'’ -]*(?:,\s*[\p{L}.'’ -]+){0,2}(?:\s*\([^()]*\))?$/u
 
 /** How many lines after a posting's title may say where it is, and since when. */
 const HEAD_LINES = 12
@@ -75,25 +83,29 @@ export function postingInText(
   if (named === null) return null
   const [, ...body] = html.split(/<\/head[^>]{0,20}>/i)
   const lines = textOf(body.join(""))
-    .replace(/ ?\[[^\]\s]{1,2000}\]/g, "")
+    .replace(/ ?\[[^[\]\s]{1,2000}\]/g, "")
     .split("\n")
     .map((l) => l.trimEnd())
   const title = oneLine(named.title).toLowerCase()
   const at = lines.findIndex((l) => oneLine(l).toLowerCase() === title)
   if (at === -1) return null
-  const after = lines.slice(at + 1)
+  const rest = lines.slice(at + 1)
+  const end = rest.findIndex((l) => l.length <= 80 && FOOTER.test(l.trim()))
+  const after = end === -1 ? rest : rest.slice(0, end)
   const shown = after.map(oneLine).filter(Boolean)
   const head = shown.slice(0, HEAD_LINES)
-  const until = head.findIndex((l) => /^posted\b/i.test(l))
-  const facts = (until === -1 ? head : head.slice(0, until)).filter(
-    (l) => l.length <= 60
-  )
-  const places = facts.filter(
+  // The facts are short lines, up to when it was posted or the first prose.
+  const until = head.findIndex((l) => /^posted\b/i.test(l) || l.length > 60)
+  const facts = until === -1 ? head : head.slice(0, until)
+  // The first alone: a later one may be an office, or another job's.
+  const place = facts.find(
     (l) =>
-      l.toLowerCase() !== named.company.toLowerCase() && !NOT_A_PLACE.test(l)
+      PLACE.test(l) &&
+      l.toLowerCase() !== named.company.toLowerCase() &&
+      !NOT_A_PLACE.test(l)
   )
   return {
-    ended: ENDED.test(shown.slice(0, NOTICE_LINES).join("\n")),
+    ended: shown.slice(0, NOTICE_LINES).some((l) => ENDED.test(l)),
     posting: {
       source: "page",
       title: named.title,
@@ -102,8 +114,12 @@ export function postingInText(
         .join("\n")
         .replace(/\n{3,}/g, "\n\n")
         .trim(),
-      places,
-      remote: /\bremote\b/i.test([named.said, ...facts].join("\n")),
+      places: place === undefined ? [] : [place],
+      remote: [named.said.split(" | ")[0] ?? "", ...facts].some(
+        (l, i) =>
+          (i === 0 ? /\bremote\b/i : /^(?:fully |100% )?remote\b/i).test(l) &&
+          !/\b(?:not|non|hybrid)\b/i.test(l)
+      ),
       jobType:
         facts.find((l) => /^(?:full|part)[- ]?time$|^contract/i.test(l)) ??
         null,

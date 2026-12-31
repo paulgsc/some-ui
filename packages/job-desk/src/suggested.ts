@@ -217,11 +217,13 @@ export function differs(
 }
 
 const ASKS =
-  /\b(?:requirements?|qualifications?|required|must[- ]haves?|skills|experience|what (?:you['’]?ll|you will|you) (?:bring|need|have)|what we(?:['’]re| are) looking for|who you are|you have|you bring|about you|ideal candidate|your (?:profile|background)|looking for|you(?:['’]ll| will)? need)\b/i
+  /\b(?:requirements?|qualifications?|required|must[- ]haves?|skills|(?:your|relevant|preferred|work) experience|what (?:you['’]?ll|you will|you) (?:bring|need|have)|what we(?:['’]re| are) looking for|who you are|you have(?! (?:the|a|an)\b)|you bring|about you|ideal candidate|your (?:profile|background)|looking for|you(?:['’]ll| will)? need)\b|^\W*experience\W*$/i
+/** A heading of what they give, though it may say "required" too. */
+const GIVES = /\b(?:we offer|benefits|perks|no experience)\b/i
 const ITEM = /^\s*(?:[*•●·▪◦‣–-]|\d+[.)])\s+\S/
 /** A line by which a page says that the rest is elsewhere. */
 const CUT =
-  /^\W*(?:(?:read|see|show|view) (?:more|all)|(?:read|see|show|view) (?:the )?(?:full|whole|complete|original)\b.*)\W*$/i
+  /^\W*(?:(?:click here to |sign in to |log in to |register to )?(?:(?:read|see|show|view) more|(?:read|see|show|view) (?:the |this )?(?:full|whole|complete|original) (?:job|description|posting|listing|details|text)\b.*)|continue reading)\W*$/i
 
 /**
  * Whether a republished description holds what the job asks for: a heading of
@@ -235,7 +237,8 @@ export function isWhole(description: string): boolean {
     .map((l) => l.trimEnd())
     .filter((l) => l.trim() !== "")
   if (lines.some((l) => l.length <= 80 && CUT.test(l))) return false
-  if (lines.slice(-3).some((l) => l.endsWith("…") || l.endsWith("..."))) {
+  const isCutShort = (l: string): boolean => /(?:…|\.{3})$/.test(l)
+  if (lines.some((l, i) => isCutShort(l) && (ITEM.test(l) || i >= lines.length - 3))) {
     return false
   }
   return lines.some(
@@ -243,6 +246,7 @@ export function isWhole(description: string): boolean {
       !ITEM.test(line) &&
       line.trim().length <= 120 &&
       ASKS.test(line) &&
+      !GIVES.test(line) &&
       lines.slice(i + 1, i + 4).filter((l) => ITEM.test(l)).length >= 2
   )
 }

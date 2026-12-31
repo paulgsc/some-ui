@@ -1,4 +1,4 @@
-import { isRecord, pacificDay } from "@some-ui/core-utils"
+import { isRecord } from "@some-ui/core-utils"
 import robotsParser from "robots-parser"
 import { z } from "zod"
 
@@ -204,10 +204,21 @@ function said(html: string): string {
 /** Countries a place leaves out, since the run's places all are there. */
 const HOME = /^(?:us|usa|u\.s\.a?\.?|united states(?: of america)?)$/i
 
+const REGIONS = new Intl.DisplayNames(["en"], { type: "region" })
+/** A country by its name: the code "CA" would read as California. */
+const countryName = (said: string): string =>
+  /^[a-z]{2}$/i.test(said) ? (REGIONS.of(said.toUpperCase()) ?? said) : said
+
 function placesOf(place: z.infer<typeof PlaceSchema>): ReadonlyArray<string> {
   const said = (place.address ?? []).flatMap((address) => {
     if (typeof address === "string") return [address]
-    const { addressLocality, addressRegion, addressCountry } = address
+    const { addressLocality, addressRegion } = address
+    const addressCountry =
+      address.addressCountry == null
+        ? null
+        : countryName(address.addressCountry)
+    // The state alone, which its name would say as the city's.
+    if (addressLocality == null && addressRegion === "New York") return ["NY"]
     const near = [addressLocality, addressRegion].filter((p) => p != null)
     if (near.length === 0) return addressCountry == null ? [] : [addressCountry]
     return [
@@ -227,20 +238,21 @@ const instantOf = (at: string): string =>
   /^\d{4}-\d{2}-\d{2}$/.test(at) ? `${at}T20:00:00Z` : at
 
 /**
- * The Pacific day a page's `validThrough` passed, or null while it hasn't. A day alone, or its midnight,
- * holds to that day's end anywhere; one before the job was posted says nothing.
+ * The day a page's `validThrough` names, once it is over anywhere, or null
+ * while it isn't. Sites write the day as its midnight, in one zone or another,
+ * so a time is read as its day; one before the job was posted says nothing.
  */
 function endedOn(
   { validThrough, datePosted }: JobPosting,
   now: Date
 ): string | null {
-  const [, day] =
-    /^(\d{4}-\d{2}-\d{2})(?:[T ]00:00(?::00(?:\.0+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(
-      validThrough?.trim() ?? ""
-    ) ?? []
-  const end = new Date(day ? `${day}T23:59:59-12:00` : (validThrough ?? ""))
-  if (!(end < now && end >= new Date(datePosted))) return null
-  return day ?? pacificDay(end)
+  const said = validThrough?.trim() ?? ""
+  const at = new Date(said)
+  const day =
+    /^\d{4}-\d{2}-\d{2}/.exec(said)?.[0] ??
+    (Number.isNaN(at.getTime()) ? "" : at.toISOString().slice(0, 10))
+  const end = new Date(`${day}T23:59:59-12:00`)
+  return end < now && end >= new Date(datePosted) ? day : null
 }
 
 function payOf({ baseSalary }: JobPosting): string | null {
@@ -341,7 +353,7 @@ const pageOf = (url: URL): URL => {
 /** Whether `robots`, a site's `robots.txt`, lets an agent read `url` into a model. */
 function mayRead(robots: string, url: URL): boolean {
   // Content Signals (contentsignals.org): `ai-input=no` keeps it from a model.
-  if (/^\s*content-signal:.*\bai-input\s*=\s*no\b/im.test(robots)) return false
+  if (/^[ \t]*content-signal:.*\bai-input[ \t]*=[ \t]*no\b/im.test(robots)) return false
   const rules = robotsParser(new URL("/robots.txt", url).href, robots)
   return AGENTS.every((agent) => rules.isAllowed(url.href, agent) !== false)
 }

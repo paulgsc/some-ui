@@ -203,6 +203,9 @@ describe("findSuggested", () => {
     expect(today.found?.kind).toBe("read")
     for (const validThrough of [
       "2026-12-31T00:00:00",
+      "2026-12-31T05:00:00Z",
+      "2026-12-31 00:00:00 +0000",
+      "Dec 31, 2026",
       "1970-01-01T00:00:00Z",
       "soon",
     ]) {
@@ -421,6 +424,83 @@ describe("a page with no facts, only words", () => {
     const { found } = await find([COPY], { [COPY]: words(title) })
     expect(found?.kind).toBe("unreadable")
   })
+})
+
+describe("a page of words that could mislead", () => {
+  const PAD = "<p>We keep boats, docks and lamps in order, day and night, whatever the weather is.</p>"
+  const body = (
+    head: string,
+    { rest = WHOLE, title = "Platform Engineer at Quill Harbor" } = {}
+  ): string =>
+    `<html><head><title>${title}</title></head><body><h1>Platform Engineer</h1>
+    <div>Quill Harbor</div>${head}${rest}</body></html>`
+  const line = (...lines: ReadonlyArray<string>): string =>
+    lines.map((l) => `<div>${l}</div>`).join("")
+  const kindOf = async (html: string, job: Partial<Suggested> = {}): Promise<unknown> =>
+    (await find([COPY], { [COPY]: html }, job)).found?.kind
+
+  it("reads the plain one", async () => {
+    expect(await kindOf(body(line("Oakland, CA")))).toBe("read")
+  })
+  it.each([
+    "We will keep this posting open until the position has been filled.",
+    "This position supports our closed beta",
+    "We are no longer accepting agency submissions",
+    "Report this job as expired",
+  ])("doesn't take %j for its end", async (said) => {
+    expect(await kindOf(body(line("Oakland, CA", said)))).toBe("read")
+  })
+  it.each([
+    "This job has expired.",
+    "The position has been filled",
+    "Sorry, this job is no longer available",
+    "This role is no longer accepting applications",
+  ])("takes %j for its end", async (said) => {
+    expect(await kindOf(body(line("Oakland, CA", said)))).toBe("unreadable")
+  })
+  it("takes words far down for the posting's own", async () => {
+    const far = line(...Array.from({ length: 30 }, () => "Boats"), "This job has expired.")
+    expect(await kindOf(body(line("Oakland, CA") + far))).toBe("read")
+  })
+  it.each([
+    ["an office after its place", line("Berlin", "Oakland, CA")],
+    ["an office in a label", line("Offices: Oakland, CA")],
+    ["a place after its prose", PAD + line("Oakland, CA")],
+    ["a place on two lines", line("Oakland, NJ", "Oakland")],
+    ["another job's place", line("Similar jobs near", "Oakland, CA")],
+  ])("isn't misled by %s", async (_, head) => {
+    expect(await kindOf(body(head))).toBe("unreadable")
+  })
+  it.each([
+    [line("Remote"), undefined, "read"],
+    [line("Not remote"), undefined, "unreadable"],
+    [line("Hybrid remote"), undefined, "unreadable"],
+    [line("Oakland, CA"), "Platform Engineer at Quill Harbor | Remote OK", "unreadable"],
+  ])("tells whether %s is remote", async (head, title, kind) => {
+    expect(await kindOf(body(head, { title }), { location: "Remote" })).toBe(kind)
+  })
+  it("doesn't read a teaser by another job's list", async () => {
+    const rest = `<p>Keep it running.</p><h3>Similar jobs</h3>${WHOLE}`
+    expect(await kindOf(body(line("Oakland, CA"), { rest }))).toBe("unreadable")
+  })
+  it("reads no page whose title isn't on it", async () => {
+    const html = body(line("Oakland, CA")).replace("<h1>Platform Engineer</h1>", "")
+    expect(await kindOf(html)).toBe("unreadable")
+  })
+  it("reads a title in single quotes", async () => {
+    const html = body(line("Oakland, CA")).replace(
+      /<title>.*<\/title>/,
+      `<meta property='og:title' content='Platform Engineer at Quill Harbor'>`
+    )
+    expect(await kindOf(html)).toBe("read")
+  })
+  it("isn't held up by a robots.txt or a page of nothing", async () => {
+    const { found } = await find([COPY], {
+      "https://remote.example/robots.txt": "\n".repeat(200_000),
+      [COPY]: body(line("Oakland, CA") + "[".repeat(1_000_000)),
+    })
+    expect(found?.kind).toBeDefined()
+  }, 5000)
 })
 
 describe("the run's own boards", () => {
@@ -678,6 +758,13 @@ describe("isWhole", () => {
     ["Requirements\n * Rust\n * SQL\nRead more [https://a.example/1]", false],
     ["Requirements\n * Rust\n * SQL\nView the full job description", false],
     ["Requirements\n * Rust\n * SQL\nWe also want…\nApply now", false],
+    ["Requirements\n * Rust\n * 5 yea…\nPay\nPlace\nApply", false],
+    ["The Quill Harbor experience\n * Lunch\n * Dental", false],
+    ["You have the chance to:\n * Sail\n * Row", false],
+    ["No experience required! We offer:\n * Lunch\n * Dental", false],
+    ["Requirements\n * Rust\n * SQL\nContinue reading", false],
+    ["Requirements\n * Rust\n * SQL\nSign in to view the full description", false],
+    ["Requirements\n * Rust\n * SQL\nView all\nView full company profile", true],
     ["Benefits\n * Lunch\n * Dental", false],
     ["You have a chance to build.", false],
   ])("%j is %s", (description, whole) => {
