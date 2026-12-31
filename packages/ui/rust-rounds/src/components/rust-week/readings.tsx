@@ -1,10 +1,9 @@
 import type { JSX } from "react"
-import { Ticked } from "@rust-rounds/components/rust-week/ticked"
 import type { ReadingPlace } from "@rust-rounds/lib/formats/reading"
 import { READING_SOURCES } from "@rust-rounds/lib/formats/reading"
 import type { Ticket } from "@rust-rounds/lib/formats/week"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
-import { CardLink, CardLinkBody } from "@some-ui/shared"
+import { CardLink, CardLinkBody, Ticked } from "@some-ui/shared"
 
 const READING = WEEK_WORDS.flow.readings
 

@@ -52,7 +52,11 @@ export const UNMEASURED: ReadonlyArray<Unmeasured> = [
   },
   {
     route: "/readings",
-    why: "What is left to read at the computer, each with a line to paste there (RR46, #4684): the reading happens outside the app.",
+    why: "What is left to read (RR46, #4684): a line to paste at the computer for each reading there, and a way in to each one asked for (#4697). A list to come to, not an offer.",
+  },
+  {
+    route: "/readings/$name",
+    why: "One reading asked for in Quickfire, open to be read (#4697): the list's cards offer it.",
   },
   {
     route: "/cooking",

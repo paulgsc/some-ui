@@ -298,7 +298,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
     },
     {
       modules: [
-        "apps/www/src/components/readings.tsx",
+        "apps/www/src/components/readings/**",
         "apps/www/src/lib/readings/**",
       ],
       profiles: ["lan"],

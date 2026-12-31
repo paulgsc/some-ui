@@ -1,6 +1,5 @@
 import type { JSX } from "react"
 import { useSyncExternalStore } from "react"
-import { Ticked } from "@rust-rounds/components/rust-week/ticked"
 import type { Week } from "@rust-rounds/lib/formats/week"
 import type { Reply } from "@rust-rounds/lib/replies"
 import type {
@@ -10,7 +9,7 @@ import type {
 import { isOnReading } from "@rust-rounds/lib/week-play/said-takes"
 import type { WeekState } from "@rust-rounds/lib/week-play/spec"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
-import { TakeRows } from "@some-ui/shared"
+import { TakeRows, Ticked } from "@some-ui/shared"
 import type {
   BundleTakes,
   TakeItemView,

@@ -5848,7 +5848,7 @@
     },
     {
       "module": "readings",
-      "why": "Which of the readings home's web app lists the owner has read, and whose page they saved (RR46, some-ui#4684; #4692): each read answers with the names each mark stands on, and each write with how that mark stands now, or why it was refused."
+      "why": "Which of the readings home's web app lists the owner has read, and whose page they saved (RR46, some-ui#4684; #4692): each read answers with the names each mark stands on, and each write with how that mark stands now, or why it was refused. And what came of each thing said in Quickfire, with the reading asked for in it (#4697): a read lists every reflection home holds, one with no answer yet as waiting, so an ask the routine missed shows."
     },
     {
       "module": "rust_desk",

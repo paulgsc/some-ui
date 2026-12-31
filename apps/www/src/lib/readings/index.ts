@@ -1,7 +1,8 @@
 /**
- * The readings (RR46, #4684), and the command that opens each on
- * the owner's machine: `reading`, paulgsc/dotfiles `docs/reading.md`. The page
- * shows the command and never the reading (`components/readings`).
+ * The readings, in one list: those the owner asked for in Quickfire (#4697),
+ * which home keeps (`./asked`) and its page opens here, then those on their
+ * machine (RR46, #4684), each with the command that opens it: `reading`,
+ * paulgsc/dotfiles `docs/reading.md`.
  *
  * A kind holds how its command is made, so a new kind doesn't compile until it
  * says one, or what it waits for (`openingOf`). Each command does one thing: the
@@ -11,6 +12,7 @@ import { assertNever } from "@some-ui/core-utils"
 
 import type { DeskSeen } from "@/lib/auth/desk/runtime"
 
+import type { Asked } from "./asked"
 import type { MarksSeen } from "./marks"
 
 /**
@@ -41,9 +43,14 @@ export type Reading = {
    * to a paired phone.
    */
   | { readonly kind: "rust-week" }
+  /** One asked for in Quickfire, `name` its voice note's. */
+  | { readonly kind: "asked"; readonly name: string }
 )
 
-/** In the order to read them. */
+/** A reading a mark can name: any but the week. */
+export type Named = Reading & { readonly name: string }
+
+/** Those on the owner's machine, in the order to read them. */
 export const READINGS: ReadonlyArray<Reading> = [
   {
     kind: "page",
@@ -75,7 +82,34 @@ export const READINGS: ReadonlyArray<Reading> = [
 export const READINGS_WORDS = {
   title: "Readings",
   intro:
-    "What there is to read at your computer. Copy a line, and paste it in the shell there, inside tmux.",
+    "What there is to read. One you asked for in Quickfire opens here. For the others, copy the line and paste it in your computer's shell, inside tmux.",
+  leftOut:
+    "Earlier weeks of Rust Rounds aren't listed here. They open on your computer, once your desk is paired with home. A reading asked for while saying why you picked an answer shows here once it's answered.",
+  read: "Read it",
+  back: "All readings",
+  program: "The program",
+  from: (version: string): string => `From the official page, ${version}`,
+  outcomes: {
+    prints: "It prints:",
+    "compile-error": "It doesn't compile:",
+    panics: "It panics:",
+    throws: "It throws:",
+  },
+  asked: "Said in Quickfire",
+  saidOn: (when: string): string => `Said ${when}`,
+  waits: "Not answered yet. What you say there is answered overnight.",
+  unknown: "This page is too old to show what came of it. Reload it.",
+  askedStale: "Home didn't answer just now. This is what it last said.",
+  notMade: (about: string, why: string): string =>
+    `${about}: no reading was made. ${why}`,
+  noneAsked: "Said with no reading asked for",
+  noneAskedHint: "If you did ask for one, say it again after a set of cards.",
+  askingAsked: "Asking home what you asked for.",
+  askedUnread: "Home didn't say what you asked for, so none of it is here.",
+  gone: "Home has no reading by that name.",
+  away: "Home didn't answer, so this reading isn't here.",
+  unreadable: "This page is too old to show this reading. Reload it.",
+  silent: "It prints nothing.",
   copy: (label: string, title: string): string =>
     `the command for “${title}”: ${label}`,
   copied: "Copied. Paste it in your shell.",
@@ -135,6 +169,8 @@ export type Opening =
       readonly steps: readonly [Step, ...ReadonlyArray<Step>]
     }
   | { readonly kind: "waits"; readonly says: string }
+  /** On this page, by its name. */
+  | { readonly kind: "here"; readonly name: string }
 
 /**
  * How `reading` opens now: by what home says of the owner's desk, and by
@@ -159,6 +195,9 @@ export function openingOf(
     }
     case "rust-week": {
       return weekOpening(desk)
+    }
+    case "asked": {
+      return { kind: "here", name: reading.name }
     }
     default: {
       return assertNever(reading)
@@ -208,19 +247,28 @@ function weekOpening(desk: DeskSeen): Opening {
   }
 }
 
-/** The readings in two: those marked read, and the rest, which stay in the list. */
-export function byMark(marks: MarksSeen): {
+/** Every reading there is: those written for the owner, the newest first, then those on their machine. */
+export const listOf = (asked: ReadonlyArray<Asked>): ReadonlyArray<Reading> => [
+  ...asked.flatMap(({ note, answer }) =>
+    answer?.outcome === "written"
+      ? [{ kind: "asked" as const, name: note, ...answer.page }]
+      : []
+  ),
+  ...READINGS,
+]
+
+/** `readings` in two: those marked read, and the rest, which stay in the list. */
+export function byMark(
+  readings: ReadonlyArray<Reading>,
+  marks: MarksSeen
+): {
   readonly listed: ReadonlyArray<Reading>
-  readonly read: ReadonlyArray<Reading & { readonly kind: "page" }>
+  readonly read: ReadonlyArray<Named>
 } {
-  const isRead = (
-    reading: Reading
-  ): reading is Reading & { readonly kind: "page" } =>
-    reading.kind === "page" &&
-    marks.kind === "known" &&
-    marks.read.has(reading.name)
+  const isRead = (reading: Reading): reading is Named =>
+    "name" in reading && marks.kind === "known" && marks.read.has(reading.name)
   return {
-    listed: READINGS.filter((reading) => !isRead(reading)),
-    read: READINGS.filter(isRead),
+    listed: readings.filter((reading) => !isRead(reading)),
+    read: readings.filter(isRead),
   }
 }
