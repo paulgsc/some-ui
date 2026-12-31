@@ -148,7 +148,11 @@ const MATTERS: Readonly<
  *   MAIL.md has it written; one written another way isn't seen.
  * - Proof: `__tests__/ask-words.test.ts`, "JT7".
  */
-export function factsOf(request: Request): {
+export function factsOf(
+  request: Request,
+  /** The day they wrote, when it was read from my mail. */
+  wrote: string | null = null
+): {
   readonly facts: ReadonlyArray<Fact>
   readonly unsaid: string | null
 } {
@@ -185,6 +189,7 @@ export function factsOf(request: Request): {
     ...(request.attachments.length === 0
       ? []
       : [fact("Attached to the email", ...request.attachments)]),
+    ...(wrote === null ? [] : [fact("They wrote", formatLongDay(wrote))]),
   ]
   const missing = [
     ...(replyBy === null
@@ -271,9 +276,10 @@ export const ASK_WORDS = {
   theirWords: "In their words",
   /** An ask read from mail, with a deck from before the exact request was kept, or none. */
   noExact: "Their exact words aren’t kept here. They’re in the email.",
+  /** The same, where its deck has a way to answer: the email isn't it (C3114). */
+  noExactOnly: "Their exact words aren’t kept here.",
   /** One I recorded by hand. */
   byHand: "You recorded this yourself, so what they wrote isn’t here.",
-  openEmail: "Open the email",
   attachmentsStay: "Attachments stay in the email.",
   /** The other asks of the same job, each a way to it. */
   others: "They also asked",
@@ -301,6 +307,10 @@ export const ASK_WORDS = {
   /** After I opened it: opened, never done. */
   opened: (on: string): string =>
     `You opened it ${formatDay(on)}. Say below what you did.`,
-  /** Nothing but the email leads there. */
-  inEmail: "If there’s a link, it’s in the email. Then say here what you did.",
+  /**
+   * Under the way to do it, when they gave neither a page nor an address
+   * (C3114): which email it is, by what is kept of it.
+   */
+  inEmail: (company: string, wrote: string, isQuoted: boolean): string =>
+    `What they wrote is in ${company}’s email of ${formatDay(wrote)}, in the Gmail your job mail goes to. ${isQuoted ? "Search there for their words to find it. " : ""}Then say here what you did.`,
 } as const

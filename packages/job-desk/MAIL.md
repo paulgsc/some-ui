@@ -1,8 +1,8 @@
 # The mail pass
 
-A scheduled task runs this once a day, after the morning jobs run
-(`ROUTINE.md`), in a fresh session. It reads my email for the jobs I
-applied to: it records each application a board's confirmation email
+A scheduled task runs this three times a day, at 07:30, 13:00 and 19:00 in
+Los Angeles, apart from the morning jobs run (`ROUTINE.md`), in a fresh
+session. It reads my email for the jobs I applied to: it records each application a board's confirmation email
 tells of, each reply it is sure of as that job's outcome, and each reply
 that waits on me but names no job it can match, on home, through the
 mailbox's `outcome` folder, and trashes promotions, the confirmations it recorded or
@@ -43,7 +43,7 @@ yes (#3789), and off again by a PR that changes this one line. While home
 holds no outcome, one put here would wait unseen, and a rejection trashed
 on its strength would be lost to me.
 
-**Every message: off.**
+**Every message: on.**
 
 The line above chooses how the pass reads my mail. Unless it reads exactly
 `**Every message: on.**`, do the steps below and never open `MAIL-EVERY.md`.
@@ -97,7 +97,7 @@ application on home itself, and matches every later reply to every job,
 whether or not I picked it on the phone.
 
 It is a job of its own, apart from the morning jobs run (`ROUTINE.md`): its
-own scheduled task, once a day after that run, with the Gmail connector,
+own scheduled task, three times a day, with the Gmail connector,
 the mailbox (`JOBS_MAILBOX_URL` and `JOBS_MAILBOX_TOKEN`, checked as
 `ROUTINE.md` §0.1 checks them), and a checkout of this repo; it never needs
 Drive. Of the mailbox it reads what
