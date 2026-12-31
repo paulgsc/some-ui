@@ -763,6 +763,9 @@ const OPERATOR =
 
 /** Every other write route home serves, and why it is no kind the phone reads back. */
 export const NOT_KINDS: Readonly<Partial<Record<HomeRoute, string>>> = {
+  "POST /auth/desk/start": AUTH,
+  "POST /auth/desk/finish": AUTH,
+  "DELETE /auth/desk": AUTH,
   "POST /auth/pairing/start": AUTH,
   "POST /auth/pairing/finish": AUTH,
   "POST /auth/passkeys/start": AUTH,
@@ -776,6 +779,8 @@ export const NOT_KINDS: Readonly<Partial<Record<HomeRoute, string>>> = {
   "DELETE /auth/account": AUTH,
   "PATCH /auth/phones/:id": AUTH,
   "DELETE /auth/phones/:id": AUTH,
+  "POST /rust-desk/stretches":
+    "The work the owner's desk measured (#4660): the desk sends it, never a phone, which reads it beside the work spans.",
   "POST /push/subscriptions": NUDGE,
   "DELETE /push/subscriptions": NUDGE,
   "POST /push/test": NUDGE,
