@@ -42,6 +42,7 @@ import { Route as DashboardLanCookingRouteImport } from './routes/_dashboard/_la
 import { Route as DashboardLanDashboardsRouteImport } from './routes/_dashboard/_lan/dashboards'
 import { Route as DashboardLanHomeSwitchesRouteImport } from './routes/_dashboard/_lan/home-switches'
 import { Route as DashboardLanLessonsRouteImport } from './routes/_dashboard/_lan/lessons'
+import { Route as DashboardLanReadingsRouteImport } from './routes/_dashboard/_lan/readings'
 import { Route as DashboardLanResumeBuildRouteImport } from './routes/_dashboard/_lan/resume-build'
 import { Route as DashboardPracticeSettingsRouteImport } from './routes/_dashboard/practice/settings'
 import { Route as DashboardSessionsIndexRouteImport } from './routes/_dashboard/sessions/index'
@@ -281,6 +282,11 @@ const DashboardLanHomeSwitchesRoute =
 const DashboardLanLessonsRoute = DashboardLanLessonsRouteImport.update({
   id: '/lessons',
   path: '/lessons',
+  getParentRoute: () => DashboardLanRoute,
+} as any)
+const DashboardLanReadingsRoute = DashboardLanReadingsRouteImport.update({
+  id: '/readings',
+  path: '/readings',
   getParentRoute: () => DashboardLanRoute,
 } as any)
 const DashboardLanResumeBuildRoute = DashboardLanResumeBuildRouteImport.update({
@@ -754,6 +760,7 @@ export interface FileRoutesByFullPath {
   '/dashboards': typeof DashboardLanDashboardsRoute
   '/home-switches': typeof DashboardLanHomeSwitchesRoute
   '/lessons': typeof DashboardLanLessonsRoute
+  '/readings': typeof DashboardLanReadingsRoute
   '/resume-build': typeof DashboardLanResumeBuildRoute
   '/practice/settings': typeof DashboardPracticeSettingsRoute
   '/sessions/$sessionId': typeof DashboardSessionsSessionIdRoute
@@ -858,6 +865,7 @@ export interface FileRoutesByTo {
   '/dashboards': typeof DashboardLanDashboardsRoute
   '/home-switches': typeof DashboardLanHomeSwitchesRoute
   '/lessons': typeof DashboardLanLessonsRoute
+  '/readings': typeof DashboardLanReadingsRoute
   '/resume-build': typeof DashboardLanResumeBuildRoute
   '/practice/settings': typeof DashboardPracticeSettingsRoute
   '/sessions/$sessionId': typeof DashboardSessionsSessionIdRoute
@@ -969,6 +977,7 @@ export interface FileRoutesById {
   '/_dashboard/_lan/dashboards': typeof DashboardLanDashboardsRoute
   '/_dashboard/_lan/home-switches': typeof DashboardLanHomeSwitchesRoute
   '/_dashboard/_lan/lessons': typeof DashboardLanLessonsRoute
+  '/_dashboard/_lan/readings': typeof DashboardLanReadingsRoute
   '/_dashboard/_lan/resume-build': typeof DashboardLanResumeBuildRoute
   '/_dashboard/practice/settings': typeof DashboardPracticeSettingsRoute
   '/_dashboard/sessions/$sessionId': typeof DashboardSessionsSessionIdRoute
@@ -1079,6 +1088,7 @@ export interface FileRouteTypes {
     | '/dashboards'
     | '/home-switches'
     | '/lessons'
+    | '/readings'
     | '/resume-build'
     | '/practice/settings'
     | '/sessions/$sessionId'
@@ -1183,6 +1193,7 @@ export interface FileRouteTypes {
     | '/dashboards'
     | '/home-switches'
     | '/lessons'
+    | '/readings'
     | '/resume-build'
     | '/practice/settings'
     | '/sessions/$sessionId'
@@ -1293,6 +1304,7 @@ export interface FileRouteTypes {
     | '/_dashboard/_lan/dashboards'
     | '/_dashboard/_lan/home-switches'
     | '/_dashboard/_lan/lessons'
+    | '/_dashboard/_lan/readings'
     | '/_dashboard/_lan/resume-build'
     | '/_dashboard/practice/settings'
     | '/_dashboard/sessions/$sessionId'
@@ -1618,6 +1630,13 @@ declare module '@tanstack/react-router' {
       path: '/lessons'
       fullPath: '/lessons'
       preLoaderRoute: typeof DashboardLanLessonsRouteImport
+      parentRoute: typeof DashboardLanRoute
+    }
+    '/_dashboard/_lan/readings': {
+      id: '/_dashboard/_lan/readings'
+      path: '/readings'
+      fullPath: '/readings'
+      preLoaderRoute: typeof DashboardLanReadingsRouteImport
       parentRoute: typeof DashboardLanRoute
     }
     '/_dashboard/_lan/resume-build': {
@@ -2388,6 +2407,7 @@ interface DashboardLanRouteChildren {
   DashboardLanDashboardsRoute: typeof DashboardLanDashboardsRoute
   DashboardLanHomeSwitchesRoute: typeof DashboardLanHomeSwitchesRoute
   DashboardLanLessonsRoute: typeof DashboardLanLessonsRoute
+  DashboardLanReadingsRoute: typeof DashboardLanReadingsRoute
   DashboardLanResumeBuildRoute: typeof DashboardLanResumeBuildRoute
 }
 
@@ -2397,6 +2417,7 @@ const DashboardLanRouteChildren: DashboardLanRouteChildren = {
   DashboardLanDashboardsRoute: DashboardLanDashboardsRoute,
   DashboardLanHomeSwitchesRoute: DashboardLanHomeSwitchesRoute,
   DashboardLanLessonsRoute: DashboardLanLessonsRoute,
+  DashboardLanReadingsRoute: DashboardLanReadingsRoute,
   DashboardLanResumeBuildRoute: DashboardLanResumeBuildRoute,
 }
 

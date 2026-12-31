@@ -193,6 +193,8 @@ export const ROOMS: ReadonlyArray<Room> = [
     nav: "Rust Rounds",
     viewerOnly: true,
   },
+  // Home's web app alone, opened from Practice's menu on the phone (#4684).
+  { id: "readings", wing: "practice", roots: ["/readings"] },
   { id: "profile", wing: "practice", roots: ["/profile"], nav: "Profile" },
   { id: "aph", wing: "self", roots: ["/aph"] },
   // The tab says the place's one name, as the foyer and the page do (ST34);

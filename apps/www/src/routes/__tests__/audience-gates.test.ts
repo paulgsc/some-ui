@@ -110,16 +110,14 @@ const SERVER_PATHS: ReadonlyArray<readonly [string, string, string]> = [
     "/jobs",
     "GET /jobs, the server's Jobs record, under the home API base",
   ],
-  [
-    "src/components/settings/device-section.tsx",
-    "/cooking",
-    "a page of home's web app, opened in the browser from the paired base (C1163), not a route of this build",
-  ],
-  [
-    "src/components/settings/device-section.tsx",
-    "/dashboards",
-    "a page of home's web app, opened in the browser from the paired base (#4562), not a route of this build",
-  ],
+  ...(["/cooking", "/dashboards", "/readings"] as const).map(
+    (path) =>
+      [
+        "src/lib/home-link/words.ts",
+        path,
+        "a page of home's web app, opened in the browser from the paired base (C1163, #4562, #4684), not a route of this build",
+      ] as const
+  ),
 ]
 
 /**
