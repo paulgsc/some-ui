@@ -415,6 +415,16 @@ describe("what a week is owed", () => {
     expect(againIn(bundle)).toEqual([])
   })
 
+  it("isn't held back for good by an old set home never listed", () => {
+    const unlisted: Put = { made: put(week(1), ["a"]) }
+    const missed: Put = { made: put(week(2), ["a"]), picks: ["wrong"] }
+    expect(
+      againIn(
+        prepareQuickfire({ now: week(3), ...mailbox([unlisted, missed]) })
+      )
+    ).toEqual(["a: not-yet-known"])
+  })
+
   it("judges no week by picks home listed while it ran", () => {
     const stale: Put = {
       made: put(week(1), ["a"]),
