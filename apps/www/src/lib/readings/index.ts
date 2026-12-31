@@ -91,18 +91,18 @@ export function openingOf(reading: Reading, desk: DeskSeen): Opening {
 
 /**
  * One line that brings a page where it isn't there yet, then opens it (its
- * shape is dotfiles' own, RR46). It never writes over a page that is there, so
- * pasting it again only opens it. The commit is fetched by the repository's
+ * shape is dotfiles' own, RR46). A page that is there is only opened, with
+ * nothing asked of git or the network, and never written over. The commit is fetched by the repository's
  * public address into the server's checkout, one `reading` keeps: that moves
  * no branch and changes no file of it.
  */
 function broughtFirst(name: string, { repo, commit, path }: Source): string {
   return (
     `(R=${commit}; S=~/dev/server; D=~/readings/${name}; ` +
-    `if { git -C $S cat-file -e $R 2>/dev/null || ` +
-    `git -C $S fetch -q --no-tags --no-write-fetch-head https://github.com/paulgsc/${repo}.git $R; } && ` +
-    `mkdir -p $D && { [ -e $D/reading.typ ] || ` +
-    `{ git -C $S show "$R":${path} >$D/.new && mv $D/.new $D/reading.typ; }; }; ` +
+    `if [ -e $D/reading.typ ] || { ` +
+    `{ git -C $S cat-file -e $R 2>/dev/null || ` +
+    `git -C $S -c gc.auto=0 -c maintenance.auto=false fetch -q --no-tags --no-write-fetch-head https://github.com/paulgsc/${repo}.git $R; } && ` +
+    `mkdir -p $D && git -C $S show "$R":${path} >|$D/.new && mv $D/.new $D/reading.typ; }; ` +
     `then reading ${name}; else echo "Nothing was opened: the page couldn't be brought here."; fi)`
   )
 }

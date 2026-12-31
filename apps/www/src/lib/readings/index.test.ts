@@ -61,8 +61,17 @@ describe("the readings' commands", () => {
   it("bring a page that isn't there, never over one that is, and open it", () => {
     expect(openingOf(BROUGHT, { kind: "unpaired" })).toEqual({
       kind: "command",
-      command: `(R=${COMMIT}; S=~/dev/server; D=~/readings/a-page; if { git -C $S cat-file -e $R 2>/dev/null || git -C $S fetch -q --no-tags --no-write-fetch-head https://github.com/paulgsc/dotfiles.git $R; } && mkdir -p $D && { [ -e $D/reading.typ ] || { git -C $S show "$R":readings/a-page.typ >$D/.new && mv $D/.new $D/reading.typ; }; }; then reading a-page; else echo "Nothing was opened: the page couldn't be brought here."; fi)`,
+      command: `(R=${COMMIT}; S=~/dev/server; D=~/readings/a-page; if [ -e $D/reading.typ ] || { { git -C $S cat-file -e $R 2>/dev/null || git -C $S -c gc.auto=0 -c maintenance.auto=false fetch -q --no-tags --no-write-fetch-head https://github.com/paulgsc/dotfiles.git $R; } && mkdir -p $D && git -C $S show "$R":readings/a-page.typ >|$D/.new && mv $D/.new $D/reading.typ; }; then reading a-page; else echo "Nothing was opened: the page couldn't be brought here."; fi)`,
     })
+  })
+
+  it("bring a page from a file named plainly, at a commit in full", () => {
+    // Both go into the line as they are.
+    for (const reading of [...READINGS, BROUGHT]) {
+      if (reading.kind !== "page" || reading.from === null) continue
+      expect(reading.from.path).toMatch(/^[a-z0-9][a-z0-9/-]*\.typ$/)
+      expect(reading.from.commit).toMatch(/^[0-9a-f]{40}$/)
+    }
   })
 
   it("hold a page's name as `reading` takes it, each once", () => {
