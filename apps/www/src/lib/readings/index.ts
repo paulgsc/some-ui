@@ -172,7 +172,7 @@ const isSaved = (name: string, marks: MarksSeen): boolean =>
 /** `reading get`: it makes the page only where there is none, and says which. */
 const save = (name: string, { repo, commit, path }: Source): Step => ({
   label: "Save the page on your computer",
-  does: `Puts the page in ~/readings/${name} if none is there, and fetches the code its links open.`,
+  does: `Puts the page in ~/readings/${name} if none is there, and fetches that version of ${repo}.`,
   writes: "page",
   command: `reading get ${name} ${repo}@${commit}:${path}`,
 })

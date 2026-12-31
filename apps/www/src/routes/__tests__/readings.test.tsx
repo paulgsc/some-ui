@@ -138,11 +138,16 @@ it("asks home again about the desk when it didn't say", async () => {
 })
 
 const QUICKFIRE = "Quickfire's wait, derived from the code"
-const press = (label: string): void => {
-  fireEvent.click(
-    screen.getByRole("button", { name: `${label}: ${QUICKFIRE}`, hidden: true })
-  )
+/** As a keyboard presses it: focused, so losing the button loses the focus. */
+const pressOn = (label: string, title: string): void => {
+  const button = screen.getByRole("button", {
+    name: `${label}: ${title}`,
+    hidden: true,
+  })
+  button.focus()
+  fireEvent.click(button)
 }
+const press = (label: string): void => pressOn(label, QUICKFIRE)
 const listsIt = (): boolean =>
   screen.queryByRole("heading", { name: QUICKFIRE }) !== null
 
@@ -210,11 +215,7 @@ it("offers no mark on a home from before them, or on the week", async () => {
 
 const DESK_PAGE = "Your desk and home: what would run"
 const SAVES = /^reading get desk /
-const pressDesk = (label: string): void => {
-  fireEvent.click(
-    screen.getByRole("button", { name: `${label}: ${DESK_PAGE}` })
-  )
-}
+const pressDesk = (label: string): void => pressOn(label, DESK_PAGE)
 
 it("shows a page's commands one step at a time, and only the open one once it is saved", async () => {
   clipboard(() => Promise.resolve())
@@ -248,6 +249,14 @@ it("shows one already read with the command that opens it, never the step that s
   home.read = ["desk"]
   await open({ kind: "unpaired" })
   expect(screen.getByText("reading desk")).toBeTruthy()
+  expect(screen.queryByText(SAVES)).toBeNull()
+})
+
+it("knows a page was kept as saved though the answer was lost", async () => {
+  home.marks = "lost"
+  await open({ kind: "unpaired" })
+  pressDesk(READINGS_WORDS.isSaved)
+  expect(await screen.findByText(READINGS_WORDS.said.saved)).toBeTruthy()
   expect(screen.queryByText(SAVES)).toBeNull()
 })
 
