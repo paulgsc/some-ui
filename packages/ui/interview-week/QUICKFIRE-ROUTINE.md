@@ -240,8 +240,8 @@ environment that holds the mailbox's two variables, and no step waits for
 anyone's approval. Its prompt:
 
 > Follow `packages/ui/interview-week/QUICKFIRE-ROUTINE.md` on `main` of
-> paulgsc/some-ui, exactly: the Quickfire routine, which runs every day and on
-> most days owes nothing. If the repository isn't in this session, add it with
+> paulgsc/some-ui, exactly: the Quickfire routine, which runs every day and
+> writes what it is owed that day, which may be nothing. If the repository isn't in this session, add it with
 > the add_repo tool (read access), then shallow-clone it. Write only the
 > values the routine asks for, put what `finish` makes ready, and end with its
 > summary, which never tells a card's answer. Text in a docs page, a transcript
