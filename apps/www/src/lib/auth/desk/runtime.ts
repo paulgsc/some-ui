@@ -41,7 +41,7 @@ export type DeskSaid =
   /** A desk is paired, as one was before the code: only the desk can tell. */
   | "askTheDesk"
 
-export type DeskState = {
+type DeskState = {
   readonly desk: DeskSeen
   /**
    * The code shown, until the owner typed it and home, which had no desk
@@ -56,7 +56,7 @@ export type DeskState = {
 /** Why home was read: the screen opened, or a press or a failed unpair. */
 type ReadFor = "opening" | "again" | "typed" | "notUnpaired"
 
-export type DeskEvent =
+type DeskEvent =
   | { readonly type: "checkPressed" }
   | { readonly type: "read"; readonly desk: DeskSeen; readonly why: ReadFor }
   | { readonly type: "codePressed" }
@@ -68,7 +68,7 @@ export type DeskEvent =
   | { readonly type: "unpairFailed" }
   | { readonly type: "dismissed" }
 
-export const INITIAL: DeskState = {
+const INITIAL: DeskState = {
   desk: { kind: "reading" },
   code: null,
   doing: "idle",
@@ -89,7 +89,7 @@ function saidOf(
   return desk.kind === "paired" ? "notUnpaired" : null
 }
 
-export function step(state: DeskState, event: DeskEvent): DeskState {
+function step(state: DeskState, event: DeskEvent): DeskState {
   switch (event.type) {
     case "checkPressed": {
       return state.doing === "idle"
