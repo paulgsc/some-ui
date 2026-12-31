@@ -648,6 +648,185 @@ describe("an interview essay's script rides brief (MB2, IW6)", () => {
   })
 })
 
+describe("A reading (MB2, #4697)", () => {
+  const NOTE = "0f8fad5b-d9cb-469f-a165-70867728950e"
+  const AS = `reading-${NOTE}.json`
+  const NONE = {
+    schema: "some-ui.reading/1",
+    note: NOTE,
+    ref: "2027-w01-rust:reflection",
+    at: "2027-01-05T10:20:00Z",
+    outcome: "none",
+  }
+  const REFUSED = {
+    ...NONE,
+    outcome: "refused",
+    about: "Lifetimes in C++",
+    why: "It isn't about Rust, TypeScript, React or Next.js.",
+  }
+  const BLOCKS = [
+    { kind: "heading", text: "Capture" },
+    { kind: "text", text: "A closure is a value." },
+    { kind: "item", text: "It borrows by default." },
+    { kind: "definition", term: "environment", text: "What it captures." },
+    { kind: "law", text: "FnOnce ⊇ FnMut ⊇ Fn" },
+    {
+      kind: "code",
+      language: "rust",
+      text: 'fn main() {\n    println!("1");\n}',
+      outcome: "prints",
+      output: "1\n",
+    },
+    {
+      kind: "source",
+      url: "https://doc.rust-lang.org/reference/types/closure.html",
+      version: "1.92",
+      says: "A closure expression produces a closure value.",
+    },
+  ]
+  const PAGE = { title: "Closures", covers: "What one holds.", blocks: BLOCKS }
+  const WRITTEN = {
+    ...NONE,
+    outcome: "written",
+    about: "Closures in Rust",
+    page: PAGE,
+  }
+  const putOne = (body: unknown, name = AS, d = deps()): Promise<Response> =>
+    put(d, "brief", name, { body: JSON.stringify(body) })
+
+  it.each([NONE, REFUSED, WRITTEN])(
+    "the routine puts one that says $outcome, and home reads it and puts none",
+    async (body) => {
+      const d = deps()
+      expect((await putOne(body, AS, d)).status).toBe(201)
+      const read = await send(d, "GET", `/v1/brief/items/${AS}`, {
+        token: HOME,
+      })
+      expect(await read.json()).toEqual(body)
+      const homes = await put(d, "brief", AS, {
+        token: HOME,
+        body: JSON.stringify(body),
+      })
+      expect(homes.status).toBe(403)
+    }
+  )
+
+  const CARRIES =
+    "a written one carries about and page, a refused one about and why, and none neither"
+  const SHORT = "about and why must each be one line of at most 200 characters"
+  const HEAD =
+    "title and covers must each be one line of at most 200 characters"
+  const TEXTS =
+    "a block holds its kind's texts, all of them, whole, and nothing more"
+  const NO_AUDIO =
+    "a reading carries no audio, no data: address, and no run of 256 or more letters, digits or +/=_-, line breaks aside"
+  /** Output cut in the middle of an emoji. */
+  const HALF = {
+    language: "rust",
+    text: "x",
+    outcome: "prints",
+    output: "\ud83d",
+  }
+  const inPage = (over: object): object => ({
+    ...WRITTEN,
+    page: { ...PAGE, ...over },
+  })
+  const withBlock = (block: unknown): object =>
+    inPage({ blocks: [...BLOCKS, block] })
+  it.each<[string, unknown]>([
+    ["the name must carry the note's id", { ...NONE, note: "another" }],
+    [
+      "ref must name what the note was said for",
+      { ...NONE, ref: "what I said" },
+    ],
+    ["at must be when the routine answered", { ...NONE, at: "today" }],
+    [
+      "outcome must be written, refused or none",
+      { ...NONE, outcome: "toString" },
+    ],
+    ["said is not part of a reading", { ...NONE, said: "Give me a reading." }],
+    [CARRIES, { ...NONE, about: "Closures" }],
+    [CARRIES, { ...REFUSED, page: PAGE }],
+    [CARRIES, { ...REFUSED, why: undefined }],
+    [CARRIES, { ...WRITTEN, page: undefined }],
+    [CARRIES, { ...WRITTEN, why: "No." }],
+    [SHORT, { ...REFUSED, why: "" }],
+    [SHORT, { ...WRITTEN, about: "a".repeat(201) }],
+    [
+      "page must be its title, covers and blocks, nothing more",
+      inPage({ said: "Give me a reading." }),
+    ],
+    [HEAD, inPage({ title: "Two\nlines" })],
+    [HEAD, inPage({ covers: 3 })],
+    ["blocks must be a list of at least one", inPage({ blocks: [] })],
+    ["each block must be an object", withBlock("text")],
+    [
+      "a block's kind must be one a reading has",
+      withBlock({ kind: "toString", text: "x" }),
+    ],
+    [TEXTS, withBlock({ kind: "text", text: "x", said: "y" })],
+    [TEXTS, withBlock({ kind: "definition", text: "x" })],
+    [TEXTS, withBlock({ kind: "law", text: 3 })],
+    [TEXTS, withBlock({ kind: "definition", text: "x", said: "y" })],
+    [TEXTS, withBlock({ kind: "code", ...HALF })],
+    [TEXTS, inPage({ blocks: [{ kind: "law" }, ...BLOCKS] })],
+    ["blocks must be a list of at least one", inPage({ blocks: "text" })],
+    [
+      "a block's kind must be one a reading has",
+      withBlock({ kind: ["text"], text: "x" }),
+    ],
+    [
+      "outcome must be written, refused or none",
+      { ...NONE, outcome: ["none"] },
+    ],
+    ["ref must name what the note was said for", { ...NONE, ref: undefined }],
+    [SHORT, { ...REFUSED, why: "Two\u2028lines" }],
+    [SHORT, { ...REFUSED, why: " spaced" }],
+    [SHORT, { ...REFUSED, why: "\ud83d" }],
+    [
+      NO_AUDIO,
+      withBlock({ kind: "text", text: "data:audio/webm;base64,AAAA" }),
+    ],
+    [
+      "a reading carries no Drive link",
+      withBlock({ kind: "text", text: "https://drive.google.com/x" }),
+    ],
+  ])("refuses one: %s", async (error, body) => {
+    const answer = await putOne(body)
+    expect(answer.status).toBe(422)
+    expect(await json(answer)).toEqual({ error })
+  })
+
+  it("takes a line of 200 characters, and none with a key given twice", async () => {
+    const long = { ...REFUSED, about: "a".repeat(200) }
+    expect((await putOne(long)).status).toBe(201)
+    const twice = JSON.stringify(REFUSED).replace(
+      '"about"',
+      '"about":"All of what I said","about"'
+    )
+    const answer = await put(deps(), "brief", AS, { body: twice })
+    expect(await json(answer)).toEqual({
+      error: "a reading is written as JSON.stringify writes it",
+    })
+  })
+
+  it("is named for the phone's id of a note, and nothing else", async () => {
+    for (const name of [
+      "reading-closures.json",
+      `reading-${NOTE.toUpperCase()}.json`,
+      `reading-${NOTE}-2.json`,
+      `a-reading-${NOTE}.json`,
+      `reading-${NOTE}-json`,
+      `reading-${NOTE}0.json`,
+      `reading-g${NOTE.slice(1)}.json`,
+      `reading-${NOTE}.json.json`,
+    ])
+      expect(await json(await putOne(NONE, name))).toEqual({
+        error: "the name does not fit this folder",
+      })
+  })
+})
+
 describe("Quickfire (MB2, #4469)", () => {
   const ID = "2027-w02-rust"
   const CARD = {

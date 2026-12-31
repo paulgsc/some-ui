@@ -13,7 +13,13 @@
  * - MB2: which of these refusals take the owner's decision to loosen is the
  *   list in its "Falsified by" (README.md, "Gray-area invariants").
  */
-import { isInstant, isRecord, shapeRefusal, WEEK_ID } from "./shape-checks"
+import {
+  isInstant,
+  isPlainlyWritten,
+  isRecord,
+  shapeRefusal,
+  WEEK_ID,
+} from "./shape-checks"
 
 const SET_KEYS: ReadonlySet<string> = new Set([
   "schema",
@@ -144,10 +150,7 @@ export function quickfireSetRefusal(
     "Quickfire set"
   )
   if (shape !== null) return shape
-  if (
-    text !== JSON.stringify(body) &&
-    text !== `${JSON.stringify(body, null, 2)}\n`
-  ) {
+  if (!isPlainlyWritten(text, body)) {
     return "a Quickfire set is written as JSON.stringify writes it"
   }
   if (!isSetId(body.id)) {
