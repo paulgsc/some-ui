@@ -378,7 +378,7 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
     })
     expect(
       screen.getByText(
-        "Its day passed, and nothing in your mail shows it was done."
+        "Its day passed, and nothing in your mail showed it was done."
       )
     ).toBeTruthy()
   })
@@ -440,15 +440,11 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
   })
 
   it.each([
-    [
-      "my mail",
-      "mail",
-      " Its email goes to the trash on the next mail check, unless something else in it is still needed.",
-    ],
-    ["the phone", undefined, ""],
+    ["my mail", "mail", true],
+    ["the phone", undefined, false],
   ] as const)(
     "lets an ask from %s with no brief pass, and says what becomes of its email",
-    async (_, source, email) => {
+    async (_, source, goes) => {
       mockJobs()
       const { phoneJobs } = await import("@/lib/jobs")
       const on = "2026-12-08"
@@ -494,7 +490,7 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
       if (source === "mail") {
         expect(
           screen.getByText(
-            "Their exact words aren’t kept here. They’re in the email."
+            "Their exact words aren’t kept here. They came in the email of Dec 8."
           )
         ).toBeTruthy()
       }
@@ -508,10 +504,9 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
         fireEvent.click(screen.getByRole("button", { name: "The role" }))
       })
       expect(
-        screen.getByText(
-          `Closed by you: the role. This app sent no reply.${email}`
-        )
+        screen.getByText("Closed by you: the role. This app sent no reply.")
       ).toBeTruthy()
+      expect(screen.queryByText(/leaves your inbox/) !== null).toBe(goes)
       expect(screen.queryByText(/the next step is yours/)).toBeNull()
       expect(phoneJobs().getSnapshot().state.log.at(-1)).toMatchObject({
         type: "answered",
@@ -592,7 +587,7 @@ describe("an exact request's slides (JC4)", () => {
     expect(screen.getByText(/^Please complete the log-reading/)).toBeTruthy()
     expect(screen.getByText("They wrote")).toBeTruthy()
     // No link to the email, nor a word that sends me to it: it has a page.
-    expect(document.body.textContent).not.toContain("the Gmail your job")
+    expect(document.body.textContent).not.toContain("your job mail goes to")
     // The same job's other ask, named here and a tap away.
     expect(screen.getByText("They also asked")).toBeTruthy()
     expect(screen.getByText("Choose a time")).toBeTruthy()
@@ -624,7 +619,7 @@ describe("an exact request's slides (JC4)", () => {
       "mailto:hiring@ridge-computing.example"
     )
     // It may also turn me down for another job, so nothing sends me to it (C1896).
-    expect(document.body.textContent).not.toContain("the Gmail your job")
+    expect(document.body.textContent).not.toContain("your job mail goes to")
     expect(
       screen.getByText("Answer them, then say here what you did.")
     ).toBeTruthy()
@@ -632,11 +627,11 @@ describe("an exact request's slides (JC4)", () => {
 
   it.each([
     [
-      "Search there for their words to find it. Then say here what you did.",
+      "While it’s in the inbox, searching there for their words finds it. Answer them, then say here what you did.",
       {},
     ],
     [
-      "Then say here what you did.",
+      "While it’s in the inbox, searching there for Ridge Computing finds it. Answer them, then say here what you did.",
       // One whose words can't be quoted has no facts either.
       { excerpt: null, happens: null, replyBy: null, minutes: null },
     ],
@@ -664,16 +659,26 @@ describe("an exact request's slides (JC4)", () => {
         render(<BriefScreen outcomeId={id} card={card} onCard={vi.fn()} />)
         return document.body.textContent
       }
-      const says = `What they wrote is in ${file.company}’s email of Dec 29, in the Gmail your job mail goes to. ${ends}`
+      const where = `What they wrote came in ${file.company}’s email of Dec 29, to the Gmail your job mail goes to.`
+      const says = `${where} ${ends}`
       expect(slide(3)).toContain(says)
       expect(slide(0)).toContain("They wroteTue, Dec 29")
       for (const a of document.querySelectorAll("a"))
         expect(a.href).not.toContain("mail.google.com")
-      // Turned down since, or answered, it still says so.
+      // Turned down since, it reads the same (C1896).
       act(() => {
         phoneJobs().addOutcome(file.fingerprint ?? "", "rejected")
       })
       expect(slide(3)).toContain(says)
+      // Answered, its email may be gone: it says where it came, no way to it.
+      for (const answer of ["done", "scheduled"] as const) {
+        act(() => {
+          phoneJobs().answerOutcome(id, { answer })
+        })
+        expect(slide(3)).toContain(where)
+        expect(slide(3)).not.toContain(ends)
+        expect(slide(3)).toContain("An email leaves your inbox once nothing")
+      }
     }
   )
 
@@ -700,11 +705,102 @@ describe("an exact request's slides (JC4)", () => {
         return document.body.textContent
       }
       expect(slide(0)).toContain("Their exact words aren’t kept here.")
-      expect(slide(0).includes("They’re in the email.")).toBe(!hasPage)
-      expect(slide(3)).not.toContain("the Gmail your job")
+      expect(slide(0).includes("They came in the email of Dec 29.")).toBe(
+        !hasPage
+      )
+      expect(slide(3)).not.toContain("your job mail goes to")
       expect(slide(3).includes("Answer them, then say")).toBe(!hasPage)
     }
   )
+
+  it.each([
+    [
+      "it was done",
+      {
+        type: "step-settled",
+        due: "2026-12-09",
+        settled: "done",
+        evidence: "completed",
+      },
+    ],
+    [
+      "its day passed",
+      { type: "step-settled", due: "2026-12-09", settled: "lapsed" },
+    ],
+    ["they called it off", { type: "step-booking", says: "cancelled" }],
+  ] as const)(
+    "reads the same, turned down or not, once my mail said %s, with no brief (C1896, C3169)",
+    async (_says, word) => {
+      mockJobs()
+      const { phoneJobs } = await import("@/lib/jobs")
+      const at = "2026-12-08T18:00:00Z"
+      const keep = (
+        events: Parameters<ReturnType<typeof phoneJobs>["keeping"]["merged"]>[0]
+      ): void => {
+        act(() => {
+          phoneJobs().keeping.merged(events, false, 0)
+        })
+      }
+      const reply = {
+        type: "outcome",
+        fingerprint: FP,
+        note: "",
+        source: "mail",
+      } as const
+      keep([{ ...reply, id: "r1", at, event: "interview", on: "2026-12-08" }])
+      const { BriefScreen } = await import("@/components/jobs/brief")
+      const slide = (card: number): string => {
+        cleanup()
+        render(<BriefScreen outcomeId="r1" card={card} onCard={vi.fn()} />)
+        return document.body.textContent
+      }
+      // While it waits, nothing speaks of its leaving.
+      expect(slide(3)).not.toContain("leaves your inbox")
+      keep([
+        {
+          id: "step-r1",
+          at: "2026-12-10T18:00:00Z",
+          outcomeId: "r1",
+          source: "mail",
+          ...word,
+        },
+      ])
+      const before = [slide(0), slide(3)]
+      expect(before[1]).toContain("leaves your inbox")
+      keep([
+        {
+          ...reply,
+          id: "r2",
+          at: "2026-12-11T18:00:00Z",
+          event: "rejected",
+          on: "2026-12-11",
+        },
+      ])
+      expect([slide(0), slide(3)]).toEqual(before)
+    }
+  )
+
+  it("says a request with no job here is in the inbox only while it waits (C3169)", async () => {
+    const there = (): boolean =>
+      document.body.textContent.includes("still in your inbox")
+    await showAsk("13", 0)
+    expect(there()).toBe(true)
+    const { phoneJobs } = await import("@/lib/jobs")
+    act(() => {
+      phoneJobs().answerOutcome("mail-18f0000000000013", { answer: "done" })
+    })
+    cleanup()
+    const { BriefScreen } = await import("@/components/jobs/brief")
+    render(
+      <BriefScreen
+        outcomeId="mail-18f0000000000013"
+        card={0}
+        onCard={vi.fn()}
+      />
+    )
+    expect(screen.getByText("It named no job I could match.")).toBeTruthy()
+    expect(there()).toBe(false)
+  })
 
   it("answers only the ask on screen, and moves nothing else on it", async () => {
     await showAsk("04", 0)
@@ -1156,7 +1252,7 @@ describe("an exact request's slides (JC4)", () => {
     expect(await answers()).toEqual([[A, "no-go", undefined]])
     expect(
       screen.getByText(
-        "Changing your answer doesn’t bring back an email already in the trash."
+        "An email leaves your inbox once nothing in it is needed. Nothing you say here brings it back."
       )
     ).toBeTruthy()
 
@@ -1329,7 +1425,7 @@ describe("an exact request's slides (JC4)", () => {
     expect(screen.queryByRole("button", { name: "Later" })).toBeNull()
   })
 
-  it("keeps no draft of a tap taken back, and says no trash of one I recorded", async () => {
+  it("keeps no draft of a tap taken back, and says no email leaves of one I recorded", async () => {
     await showBrief(LAST)
     const { phoneJobs } = await import("@/lib/jobs")
     const no = (): HTMLElement =>
@@ -1340,7 +1436,7 @@ describe("an exact request's slides (JC4)", () => {
     expect(phoneJobs().getSnapshot().drafts).toEqual({})
     fireEvent.click(no())
     fireEvent.click(screen.getByRole("button", { name: "The pay" }))
-    expect(screen.queryByText(/already in the trash/)).toBeNull()
+    expect(screen.queryByText(/leaves your inbox/)).toBeNull()
   })
 
   it("says beside my own answer that they called it off, on its first and last slides", async () => {
@@ -1368,7 +1464,7 @@ describe("an exact request's slides (JC4)", () => {
       })
       expect(screen.getByText("You scheduled it for Dec 30.")).toBeTruthy()
       expect(
-        screen.getByText("Your mail says they called it off.")
+        screen.getByText("Your mail said they called it off.")
       ).toBeTruthy()
       cleanup()
     }

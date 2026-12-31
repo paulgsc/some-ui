@@ -770,7 +770,7 @@ describe("Today, while something waits on me (JOBMAIL-FIRST, JC4)", () => {
       [
         "Your appointments",
         "Infrastructure Engineer at Pine NetworkAn interview on Dec 31Thu, Dec 31, 10:00 AM PacificVideo callJoin the callRead the briefIt’s done",
-        "Software Engineer, Dispatch Tools at Tallgrass FreightA phone screen on Jan 4Your mail has it for Tue, Jan 5, 1:00 PM Pacific.Video callRead the briefIt’s done",
+        "Software Engineer, Dispatch Tools at Tallgrass FreightA phone screen on Jan 4Your mail had it for Tue, Jan 5, 1:00 PM Pacific.Video callRead the briefIt’s done",
         "Platform Engineer at Juniper ServicesThey called it off.Read the brief",
       ],
       [
@@ -1074,6 +1074,11 @@ describe("a request's own screen", () => {
       { outcomeId: "mail-18f0000000000009" },
     ])
     expect(screen.queryByRole("button", { name: "Later" })).toBeNull()
+    // Its email may go too, so the line is on it as on one I answered (C3169).
+    expect(screen.queryByText(/leaves your inbox/)).toBeNull()
+    cleanup()
+    render(<BriefScreen outcomeId={id} card={3} onCard={vi.fn()} />)
+    expect(screen.getByText(/leaves your inbox/)).toBeTruthy()
   })
 
   it("says which job board to read it on, and that it matched no job", async () => {

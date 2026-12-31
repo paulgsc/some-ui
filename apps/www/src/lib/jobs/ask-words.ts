@@ -275,12 +275,13 @@ export const ASK_WORDS = {
   /** Over their own words, copied from the email. */
   theirWords: "In their words",
   /** An ask read from mail, with a deck from before the exact request was kept, or none. */
-  noExact: "Their exact words aren’t kept here. They’re in the email.",
+  noExact: (wrote: string): string =>
+    `Their exact words aren’t kept here. They came in the email of ${formatDay(wrote)}.`,
   /** The same, where its deck has a way to answer: the email isn't it (C3114). */
   noExactOnly: "Their exact words aren’t kept here.",
   /** One I recorded by hand. */
   byHand: "You recorded this yourself, so what they wrote isn’t here.",
-  attachmentsStay: "Attachments stay in the email.",
+  attachmentsStay: "Attachments came with the email and aren’t kept here.",
   /** The other asks of the same job, each a way to it. */
   others: "They also asked",
   saved: "What the job asked for",
@@ -309,8 +310,13 @@ export const ASK_WORDS = {
     `You opened it ${formatDay(on)}. Say below what you did.`,
   /**
    * Under the way to do it, when they gave neither a page nor an address
-   * (C3114): which email it is, by what is kept of it.
+   * (C3114): which email it is, by what is kept of it. It may be gone from the inbox
+   * already (C3168), so it says where it came; only while the request is open
+   * does it say how to find it.
    */
-  inEmail: (company: string, wrote: string, isQuoted: boolean): string =>
-    `What they wrote is in ${company}’s email of ${formatDay(wrote)}, in the Gmail your job mail goes to. ${isQuoted ? "Search there for their words to find it. " : ""}Then say here what you did.`,
+  inEmail: (company: string, wrote: string): string =>
+    `What they wrote came in ${company}’s email of ${formatDay(wrote)}, to the Gmail your job mail goes to.`,
+  /** By their words, where some are kept to copy, else by their name. */
+  findIt: (company: string | null): string =>
+    `While it’s in the inbox, searching there for ${company ?? "their words"} finds it.`,
 } as const
