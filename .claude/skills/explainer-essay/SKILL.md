@@ -55,7 +55,7 @@ place.
    Deliver the review with the script (`<name>.review.json` in the work folder), and give the
    scores, what you cut and what you kept in the report.
 
-5. **Make it:**
+5. **Make it.** Read "Directing the voices" in the same doc first:
 
    ```sh
    pnpm --filter www record:explainer --episode <dir>/episode.json \
@@ -76,8 +76,9 @@ place.
 
 6. **Check every line's hearing.** For each `differs` line it prints, decide by the section's
    rule: reword a near-miss that changes the meaning and run again (only reworded lines are
-   said again), and leave one that doesn't. The hearing is the only check a session has, so
-   the report says no one has listened yet.
+   said again), and leave one that doesn't. Once the owner has approved the script, don't reword
+   it: "Checking the voices" says what to do instead. The hearing is the only check the recorder
+   makes of how a line came out, so the report says no one has listened yet.
 7. **Deliver** to Drive `podcast/<episode>/`: the mp3 (or a guide's mp4 and its subtitles, `<name>.srt`), the notes (`text/markdown`), the
    script and its review (both `application/json`), conversion off. Read the `drive-sop` skill first; an mp3 over
    about 7 MB goes through its "A file too big for the connector". **Never** put the owner's

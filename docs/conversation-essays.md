@@ -229,12 +229,74 @@ quotes.
   the script. The voice model repeats words and garbles some (v1 said "Fertic" for "Verdict",
   "mevopites" for "mebibytes"). Reword the line and voice it again until the hearing matches.
   Prefer plain words to units it trips on ("twenty six megabytes").
+- **An approved script keeps its words.** Once the owner has approved the script, a line that comes
+  out wrong is said again, not reworded, here and wherever this doc says to reword. Running
+  `record:explainer` again keeps the same take: "Directing the voices" says what to do. Respelling a
+  name for the voice is fine. If the line still won't come out right, tell the owner which one it is.
 - **Every speaker is as loud as the others.** The recorders bring each said line to -16 LUFS on
   its own, within about 1 dB, the guide's and the copy of the owner's voice alike (`levelTurn` and `conditionTake`,
   C2747), as the owner's own takes are conditioned to. The owner, on the first guide's video
   (2026-12-22): their voice should be "a little bit louder".
 - **Round real numbers when spoken,** and keep the exact ones in the description.
 - **Never show home's real telemetry or the owner's records** in a public essay.
+
+## Directing the voices
+
+A synthetic line can have every word right and still sound wrong: shouted, or wandering from one
+tone to another. This is Claude's account of how one essay's audio was made (#4614): a guide and
+the copy of the owner's voice, 36 lines, a little over three minutes. The owner heard all of it and
+asked for no change ([2026-12-31](https://github.com/paulgsc/some-ui/issues/4614#issuecomment-8263464173)):
+"the tone is very good. Like, I have no pushback. That it reads very well." Which of these made the
+difference is Claude's reading (C3166).
+
+- **One attitude a line.** Before voicing, write down for each line what the speaker wants, the one
+  word that matters, where the pause goes and how it ends. The line keeps that attitude to its end.
+- **One stress a phrase, and no shouting.** Type the stressed word plainly, never in capitals: the
+  voice spelled such words out or leaned on their first letter. Let the sentence and its
+  punctuation carry the stress.
+- **Fall at the end.** A statement ends lower than it began, and its last word stays clear rather
+  than fading out. A question may rise.
+- **One take a line.** Say the whole line in one go, and keep or reject it whole. Lines joined from
+  sentences said apart changed tone at the joins.
+- **A steady reference.** A copied voice follows the shape of its clip, so a clip that jumps in
+  pitch makes lines that jump. Keep one clip for every line of a speaker; that essay's other
+  settings varied from take to take. In the usual cast the clip is the owner's choice ("The cast"), so if it jumps, tell them.
+- **Choose between takes.** Say a line several times, each with another seed, and keep the best.
+  Some lines passed within a few takes, others needed 10 to 15. If none passes by then, say which
+  line, and what its best take misses, rather than loosen the measure.
+- **When the owner has approved an opening,** keep those takes as they are and match every later
+  line to them, speaker by speaker.
+- **Mend lightly.** One speed for a whole line (`atempo`, never `rubberband`), one phrase's speed
+  moved by up to 8%, a phrase's loudness evened out, or a quiet last word raised by up to 6 dB.
+
+**`record:explainer` can't choose between takes yet.** It says each line once, from one fixed seed,
+and keeps a line whose words haven't changed. That essay's takes were made with scripts outside the
+repo. `record:conversation-script --stage podcast --guide` accepts lines voiced elsewhere:
+`--lines <dir>` holds each as `<turn>.wav` and `<turn>.heard.json`, and it needs `--takes` (an empty
+folder where the script plays no recording) and `--review` too. It plays the copy of the owner's
+voice 1.2 times as fast and shortens its long pauses, so give it that voice's takes at their own
+speed, and check them again after. That essay didn't go through it.
+
+These are the main measures its takes were held against, with the same scripts, after any
+mending of single phrases. The recorder measures none of them. They are where to start, not proof that a line
+sounds good, and they move with the owner's next verdict.
+
+| Measure | A take is rejected when                                                                                                                                               |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stress  | a word peaks more than 9 semitones over the speaker's middle; two main words in one phrase, or any three in a row, reach 7; or a word is 7 up and 4 dB louder at once |
+| Tone    | the pitch jumps up more than 3.7 semitones between phrases, or 4.3 into a new sentence; or a later sentence starts more than 1.5 semitones over the first             |
+| Pace    | the fastest phrase has more than 1.5 times the syllables a second of the slowest, leaving out phrases under five syllables and letters read one by one                |
+| Level   | its phrases are more than 4.4 dB apart                                                                                                                                |
+| Ending  | the last word is more than 5.7 dB under the line's median word                                                                                                        |
+
+A phrase runs from one punctuation mark to the next, and one under four syllables joins its
+neighbour. The speaker's middle is one pitch, the median over that speaker's lines. Main words leave
+out the small ones ("the", "of", "to"). Across lines no limit was set: against the approved opening,
+each speaker's later lines stayed within 2.5 semitones, 1.5 dB and a fifth of the pace.
+
+One line of the 36 missed a measure, a single word about a semitone too high after 15 takes. The
+owner was told, and passed the whole audio. No measure here can tell whether a joke lands, so the
+last check is always the owner's ear.
 
 ## Before the owner hears it
 
