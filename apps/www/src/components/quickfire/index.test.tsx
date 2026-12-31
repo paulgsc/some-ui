@@ -9,6 +9,7 @@ import type { JSX } from "react"
 import { heard } from "@/test-support/pairing"
 import { inMemoryStorage } from "@some-ui/core-utils"
 import type { QuickfireSet } from "@some-ui/interview-week"
+import type { HeardAnswer } from "@some-ui/voice-capture"
 import { heldTakes, letHeldGo, microphoneOwner } from "@some-ui/voice-capture"
 import { simulatedMicrophone, takeButton } from "@some-ui/voice-capture/testing"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
@@ -23,6 +24,7 @@ import {
   TYPESCRIPT,
 } from "@/lib/quickfire/__tests__/fixture"
 import { withReasons } from "@/lib/quickfire/reasons"
+import type { QuickfirePorts } from "@/lib/quickfire/runtime"
 import { createQuickfire } from "@/lib/quickfire/runtime"
 import { quickfireStore } from "@/lib/quickfire/store"
 import { QUICKFIRE_WORDS as WORDS } from "@/lib/quickfire/words"
@@ -63,11 +65,13 @@ function open(
   limits = { max: 60, maxMs: 60_000 },
   {
     write,
+    hear,
     keeps = true,
     refusing,
     also = [],
   }: {
     write?: () => Promise<void>
+    hear?: QuickfirePorts["hear"]
     keeps?: boolean
     refusing?: "quickfire"
     /** Later rounds, beside the week's first. */
@@ -92,6 +96,7 @@ function open(
     ...NO_HOME,
     home: { ...NO_HOME.home, onScreen },
     store: keeps ? store : { ...store, pick: (): boolean => false },
+    ...(hear === undefined ? {} : { hear }),
     write: write ?? ((): Promise<void> => Promise.resolve()),
     now: Date.now,
   })
@@ -189,6 +194,48 @@ it("says which pick a reason was said for, though the pick changes", async () =>
   fireEvent.click(choice(/^B ?done/))
   expect(choice(/^B ?done/).getAttribute("aria-pressed")).toBe("true")
   expect(screen.getByText(WORDS.saidFor("A"))).toBeTruthy()
+})
+
+it("shows on each card what home says of its own reason, once it says more too", async () => {
+  const answers = new Map<string, HeardAnswer>()
+  const desk = open(undefined, {
+    hear: (take) => Promise.resolve(answers.get(take) ?? { kind: "notYet" }),
+  })
+  const sayOne = async (card: string): Promise<string> => {
+    fireEvent.click(takeButton())
+    await flush(3_000)
+    fireEvent.click(takeButton())
+    await flush(1_000)
+    const take = desk
+      .listed()
+      .find(({ line }) => line === `${TYPESCRIPT.id}:${card}`)
+    if (take === undefined) throw new Error("nothing was kept")
+    return take.id
+  }
+  fireEvent.click(choice(/^A ?300/))
+  expect(screen.queryByText(WORDS.heard)).toBeNull()
+  const first = await sayOne("q1")
+  expect(screen.getByText("Home has no words for it yet.")).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: /next/i }))
+  fireEvent.click(choice(/^A ?satisfies/))
+  const second = await sayOne("q2")
+  answers.set(first, { kind: "heard", text: "It never waits." })
+  answers.set(second, { kind: "heard", text: "" })
+  // Asked again by the page's minute clock.
+  await flush(60_000)
+  expect(screen.getByText("Home heard no words in it.")).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: /previous/i }))
+  await flush()
+  expect(screen.getByText("It never waits.")).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: /next/i }))
+  expect(screen.getByText("Home heard no words in it.")).toBeTruthy()
+  expect(screen.queryByText("It never waits.")).toBeNull()
+  // One home deleted has nothing more to say.
+  act(() => {
+    desk.home.deleted(second)
+    desk.phone.recount()
+  })
+  expect(screen.queryByText(WORDS.heard)).toBeNull()
 })
 
 it("opens a set part-way through on its first card not picked", () => {

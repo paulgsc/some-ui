@@ -152,7 +152,9 @@ const Card = ({
   const picked = pickedOf(snapshot.picks, set, card.id)
   const view = useReason(takes, line)
   const said = view.current.at(0)?.take
-  useHearing(quickfire, said?.id)
+  // One home deleted is held nowhere, so there is nothing to ask of it.
+  const heardOf = said?.deleted === undefined ? said?.id : undefined
+  useHearing(quickfire, heardOf)
   // The card left, by any way out: what was said of its copy goes with it.
   useEffect(() => quickfire.closeCopy, [quickfire, line])
   return (
@@ -208,6 +210,21 @@ const Card = ({
             onCopy={() => quickfire.copy(set, card.id, said?.id)}
             onClose={quickfire.closeCopy}
           />
+          {/* As tall before the words come as after, so Prev and Next stay put (HS1). */}
+          {heardOf !== undefined && (
+            <section className="flex flex-col gap-1">
+              <h3 className="text-sm font-semibold">{WORDS.heard}</h3>
+              <p
+                data-scroll-intent
+                className={
+                  // scroll-intent: a minute's words in a box of one height
+                  "text-muted-foreground h-20 overflow-y-auto text-sm [overflow-wrap:anywhere]"
+                }
+              >
+                {WORDS.heardWords(snapshot.heard.get(heardOf))}
+              </p>
+            </section>
+          )}
         </>
       )}
     </article>

@@ -1,7 +1,8 @@
 /**
  * Does Quickfire fit the phone? (QF2, #4471.) Its list, a card with code
- * before and after a pick, and the copy the clipboard refused, at each of the
- * phone's sizes; a pick moves nothing above what it adds.
+ * before and after a pick, the copy the clipboard refused, and what home heard
+ * in a reason, at each of the phone's sizes; a pick moves nothing above what
+ * it adds, and home's words move nothing.
  *
  *   pnpm --filter www build:fit-phone
  *   pnpm --filter www test:ui-fit tests/ui-fit/quickfire-fit.spec.ts
@@ -45,6 +46,17 @@ test.describe("Quickfire fits the phone", () => {
       await page.getByText(/wouldn't copy it/).click()
       await expect(page.getByText(/I picked B/)).toBeVisible()
       await expectFitsPhone(page, "the copy, to select by hand")
+
+      const said = page.getByRole("region", { name: "Say why" })
+      await said.getByRole("button").first().click()
+      await said.getByRole("button", { name: /stop/i }).click()
+      const next = page.getByRole("button", { name: /^next/i })
+      await expect(page.getByText("Asking home.")).toBeVisible()
+      const unheard = await next.boundingBox()
+      await page.evaluate(() => dispatchEvent(new Event("fit:heard")))
+      await expect(page.getByText(/It starts each one/)).toBeVisible()
+      expect(await next.boundingBox()).toEqual(unheard)
+      await expectFitsPhone(page, "a reason said, and what home heard")
       expect(errors, errors.join("\n")).toEqual([])
     })
   }
