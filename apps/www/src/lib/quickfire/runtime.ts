@@ -75,8 +75,9 @@ export type Quickfire = {
   /** Reads again what this phone holds and which weeks run: a set that came, a week that ended. */
   readonly refresh: () => void
   /**
-   * The set on screen, or null as it is left. One no read has asked for since
-   * it was answered is asked for now: another phone may have changed a pick.
+   * The set on screen, or null as it is left. One the next read would pass
+   * over, answered and not its topic's newest, is asked for as it opens:
+   * another phone may have changed a pick.
    */
   readonly opened: (set: string | null) => void
   /** Follows what this phone and home hold, until the returned stop. */

@@ -34,7 +34,7 @@
         "to": "recruiting@tallgrass-freight.example",
         "ready": null
       },
-      "message": "https://mail.google.com/mail/#all/18f0000000000004",
+      "message": null,
       "replaces": null
     },
     "applied": {
@@ -103,7 +103,7 @@
         "to": "recruiter@northline-systems.example",
         "ready": null
       },
-      "message": "https://mail.google.com/mail/#all/18f0000000000005",
+      "message": null,
       "replaces": null
     },
     "applied": {
@@ -148,7 +148,7 @@
           "body": "Hello,\n\nOn two days a week in the Oakland office: [choose one: yes / no / I'd like to discuss the schedule].\n\nThank you"
         }
       },
-      "message": "https://mail.google.com/mail/#all/18f0000000000006",
+      "message": null,
       "replaces": null
     },
     "applied": {
@@ -195,7 +195,7 @@
         "to": "hiring@ridge-computing.example",
         "ready": null
       },
-      "message": "https://mail.google.com/mail/#all/18f0000000000008",
+      "message": null,
       "replaces": null
     },
     "applied": {
@@ -261,7 +261,7 @@
           "body": "Hello,\n\nOf the two times you offered, Wednesday Dec 30 at 3 PM Pacific or Thursday Dec 31 at 10 AM Pacific, I'd like [choose one].\n\nThank you"
         }
       },
-      "message": "https://mail.google.com/mail/#all/18f0000000000009",
+      "message": null,
       "replaces": "mail-18f0000000000001"
     },
     "applied": {
@@ -327,7 +327,7 @@
           "body": "Hello,\n\nOf the times you offered, Dec 31 at 10:30 AM or Monday Jan 4 at 1:00 PM Pacific, I'd like [choose one].\n\nThank you"
         }
       },
-      "message": "https://mail.google.com/mail/#all/18f0000000000010",
+      "message": null,
       "replaces": null
     },
     "applied": {
@@ -377,7 +377,7 @@
           "body": "Hello,\n\nMy two-page design proposal is attached.\n\nThank you"
         }
       },
-      "message": "https://mail.google.com/mail/#all/18f0000000000012",
+      "message": null,
       "replaces": null
     },
     "applied": {
@@ -416,7 +416,7 @@
       "attachments": [],
       "page": "https://messages.indeed.com/",
       "reply": null,
-      "message": "https://mail.google.com/mail/#all/18f0000000000013",
+      "message": null,
       "replaces": null
     },
     "applied": {
@@ -466,7 +466,7 @@
           "body": "Hello,\n\nMy updated portfolio: [add the address].\n\nThank you"
         }
       },
-      "message": "https://mail.google.com/mail/#all/18f0000000000014",
+      "message": null,
       "replaces": null
     },
     "applied": {
@@ -513,7 +513,7 @@
         "to": "talent@juniper-services.example",
         "ready": null
       },
-      "message": "https://mail.google.com/mail/#all/18f0000000000015",
+      "message": null,
       "replaces": null
     },
     "applied": {
@@ -558,7 +558,7 @@
           "body": "Hello,\n\nI could come to the Davis office at [first time] or [second time].\n\nThank you"
         }
       },
-      "message": "https://mail.google.com/mail/#all/18f0000000000015",
+      "message": null,
       "replaces": null
     },
     "applied": {

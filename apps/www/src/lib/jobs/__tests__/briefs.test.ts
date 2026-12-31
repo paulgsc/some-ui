@@ -142,6 +142,42 @@ describe("an ask, where I answer it with no deck", () => {
   })
 })
 
+it("knows the day they wrote only of what was read from my mail, by Los Angeles (C3114)", () => {
+  // Sent in the evening here, the next day in UTC.
+  const at = "2026-12-10T04:00:00Z"
+  const log: ReadonlyArray<JobEvent> = [
+    {
+      id: "mail-1",
+      at,
+      type: "outcome",
+      fingerprint: FP,
+      event: "screen",
+      on: "2026-12-09",
+      note: "",
+      source: "mail",
+    },
+    {
+      id: "mail-2",
+      at,
+      type: "mail-waiting",
+      company: "Acme",
+      event: "reply",
+      on: "2026-12-09",
+      note: "",
+      source: "mail",
+    },
+    { ...outcome("by-hand", "screen"), at },
+  ]
+  const wrote = (id: string): string | null =>
+    briefView({ ...EMPTY, log: [...log] }, id).wrote
+  expect(["mail-1", "mail-2", "by-hand", "other"].map(wrote)).toEqual([
+    "2026-12-09",
+    "2026-12-09",
+    null,
+    null,
+  ])
+})
+
 describe("coming up", () => {
   const brief = { ...sampleBrief(), outcomeId: "s1", fingerprint: FP }
   const set = answered("a1", "s1", { answer: "scheduled", on: "2026-12-12" })
