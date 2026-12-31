@@ -54,9 +54,9 @@ export const Readings = (): JSX.Element => {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     // The button pressed goes with its row, so a keyboard keeps its place.
-    if (isMarked && document.activeElement === document.body)
-      heading.current?.focus()
-  }, [isMarked])
+    if (said !== null && document.activeElement === document.body)
+      heading.current?.focus({ preventScroll: true })
+  }, [said])
   return (
     <section className="flex max-w-3xl flex-col gap-6">
       <div className="space-y-1">
