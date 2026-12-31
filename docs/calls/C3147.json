@@ -1,0 +1,22 @@
+{
+  "id": "C3147",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/quickfire/index.tsx",
+    "some-ui:apps/www/src/lib/quickfire/words.ts",
+    "some-ui:apps/www/src/lib/quickfire/runtime.ts"
+  ],
+  "chose": "On the phone a round of Quickfire is answered once every card has a pick; a spoken reason stays optional. The list puts the rounds still to answer first and the answered ones below, under their own heading, newest first, each past the week's first by its number. The newest answered round of a language says that new cards are written overnight once home has the picks. An answered round stays open to change until the week ends. A card says that the week's video takes up what was missed before the rest, since a week can now ask far more cards than the video teaches. Home is asked again for the picks of an older answered round only as it is opened, since a week can hold 28 rounds and each ask takes a turn on the phone's one pace to home. The phone keeps the newest 40 sets, a full week's, where it kept 10.",
+  "options": [
+    "answered rounds stay in the list, below the others (chosen)",
+    "an answered round leaves the list; rejected: a pick may be changed until the week ends, and the phone would hide what was answered",
+    "answered means a pick and a reason on every card; rejected: the reason was optional from the first design, and a day with no time to talk would stop the next round"
+  ],
+  "gray": "The owner asked for five new questions once they have answered, and didn't say what answered is or where the round before goes.",
+  "undo": "Record a call that moves this one, and take Rounds out of components/quickfire/index.tsx, isAnswered and setsToAsk out of lib/quickfire/runtime.ts.",
+  "refs": [
+    "#4469",
+    "#4696"
+  ]
+}

@@ -2,7 +2,13 @@ import { inMemoryStorage } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 
 import type { Quickfire } from "@/lib/quickfire/runtime"
-import { createQuickfire, pickedOf, pickOn } from "@/lib/quickfire/runtime"
+import {
+  createQuickfire,
+  isAnswered,
+  pickedOf,
+  pickOn,
+  setsToAsk,
+} from "@/lib/quickfire/runtime"
 import type { QuickfireStore } from "@/lib/quickfire/store"
 import { quickfireStore } from "@/lib/quickfire/store"
 import { NO_HOME, NOW, REACT, TYPESCRIPT } from "./fixture"
@@ -115,6 +121,39 @@ describe("Quickfire's sets", () => {
     expect(onAPhone().quickfire.getSnapshot().sets).toEqual([TYPESCRIPT, REACT])
     const later = onAPhone({ now: Date.parse("2027-01-18T09:00:00Z") })
     expect(later.quickfire.getSnapshot().sets).toEqual([])
+  })
+
+  it("is answered once every card has a pick, whatever was said", () => {
+    const { quickfire } = onAPhone()
+    const answered = (): boolean =>
+      isAnswered(TYPESCRIPT, quickfire.getSnapshot().picks)
+    expect(answered()).toBe(false)
+    quickfire.pick(SET, "q1", "A")
+    expect(answered()).toBe(false)
+    quickfire.pick(SET, "q2", "B")
+    expect(answered()).toBe(true)
+  })
+
+  it("asks home for each round not answered and each topic's newest, never every one", () => {
+    const round = (n: number): typeof REACT => ({
+      ...REACT,
+      id: `${REACT.id}-${n}`,
+    })
+    const pick = (set: string): Parameters<typeof setsToAsk>[1][number] => ({
+      set,
+      card: "q1",
+      choice: "A",
+      at: "2027-01-12T18:00:00Z",
+    })
+    const open = [REACT, round(2), round(3), TYPESCRIPT]
+    const ids = (picks: ReadonlyArray<string>): Array<string> =>
+      setsToAsk(open, picks.map(pick)).map(({ id }) => id)
+    expect(ids([])).toEqual(open.map(({ id }) => id))
+    expect(ids([REACT.id, round(3).id])).toEqual([
+      round(2).id,
+      round(3).id,
+      TYPESCRIPT.id,
+    ])
   })
 
   it("keeps the first copy of a set, and refuses one that tells its answer", () => {

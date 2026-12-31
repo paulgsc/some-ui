@@ -100,12 +100,12 @@ export type QuickfireCard = z.infer<typeof CardSchema>
 
 const SetSchema = z.strictObject({
   schema: z.literal(QUICKFIRE_SET_SCHEMA),
-  /** `<week>-<topic>`: `2027-w02-typescript`. One per id, never reused. */
+  /** `<week>-<topic>`, then its round past the first: `2027-w02-typescript-2` (`setIdOf`). One per id, never reused. */
   id: z.string(),
   topic: z.enum(TOPICS),
   /** Which routine wrote it. */
   by: TextSchema,
-  /** Monday 00:00 and Sunday 23:59, the owner's time. */
+  /** Monday 00:00 and Sunday 23:59 of its week, the owner's time, whichever round it is. */
   opens: z.iso
     .datetime({ offset: true })
     .regex(/^20/, "a set opens in this century"),
@@ -127,9 +127,20 @@ export const QuickfirePickSchema = z.strictObject({
 })
 export type QuickfirePick = z.infer<typeof QuickfirePickSchema>
 
-/** The set of `topic` in `week`. */
-export const setIdOf = (week: string, topic: Topic): string =>
-  `${week}-${topic}`
+/** The most rounds of a topic a week has: one a day. */
+export const ROUNDS_MOST = 7
+
+/**
+ * The set of `topic` in `week`: its first, or the `round` that follows once
+ * the one before is answered (#4696, C3146). The first carries no number, as
+ * every set from before rounds.
+ */
+export const setIdOf = (week: string, topic: Topic, round = 1): string =>
+  round === 1 ? `${week}-${topic}` : `${week}-${topic}-${round}`
+
+/** Which round of its topic's week a set is, from 1. */
+export const roundOf = ({ id }: Pick<QuickfireSet, "id">): number =>
+  Number(/-([2-7])$/.exec(id)?.[1] ?? 1)
 
 /** What a spoken reason names: its set and its card. */
 export const reasonRef = (set: string, card: string): string => `${set}:${card}`
@@ -159,9 +170,12 @@ const askOf = (card: QuickfireCard): string =>
 function relations(set: QuickfireSet): Array<string> {
   const problems: Array<string> = []
   const around = weekAround(new Date(set.opens))
-  if (!WEEK_ID.test(around.id) || set.id !== setIdOf(around.id, set.topic)) {
+  if (
+    !WEEK_ID.test(around.id) ||
+    set.id !== setIdOf(around.id, set.topic, roundOf(set))
+  ) {
     problems.push(
-      `the ${set.topic} set that opens ${around.monday} is ${setIdOf(around.id, set.topic)}`
+      `the ${set.topic} set that opens ${around.monday} is ${setIdOf(around.id, set.topic)}, with -2 to -${ROUNDS_MOST} for a later round`
     )
   }
   if (set.opens !== around.opens || set.due !== around.due) {

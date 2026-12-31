@@ -26,6 +26,15 @@ const Quickfire = (): JSX.Element => {
     const store = quickfireStore(inMemoryStorage())
     store.hold(TYPESCRIPT)
     store.hold(REACT)
+    // A round answered, and the one after it still to answer.
+    store.hold({ ...REACT, id: `${REACT.id}-2` })
+    for (const { id } of REACT.cards)
+      store.pick({
+        set: REACT.id,
+        card: id,
+        choice: "A",
+        at: new Date(NOW).toISOString(),
+      })
     const desk = testDesk(
       simulatedMicrophone({ now: () => NOW }),
       microphoneOwner(),

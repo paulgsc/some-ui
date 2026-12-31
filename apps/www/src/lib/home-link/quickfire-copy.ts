@@ -2,7 +2,7 @@
  * Home's copy of the picks made in Quickfire (QF2, #4471; `./kinds`'
  * `quickfirePicks`, over `./home-copy`): the pick that stands on each card
  * of the weeks open now, this phone's and another's, so a card picked on one
- * phone is picked on the other. Read a set at a time
+ * phone is picked on the other. Read a set at a time, those `setsToAsk` says
  * (`GET /quickfire-sets/:id/record`) as Quickfire opens and as
  * the app comes back to the front, and kept, so the picks stand away from
  * home. One this phone sent joins it as it leaves (`./quickfire`).
@@ -15,7 +15,7 @@ import { z } from "zod"
 import { phoneQuickfireStore } from "@/lib/quickfire"
 import { readRecord } from "@/lib/quickfire/home"
 import type { PicksAtHome } from "@/lib/quickfire/runtime"
-import { openSets } from "@/lib/quickfire/runtime"
+import { openSets, setsToAsk } from "@/lib/quickfire/runtime"
 
 import { COPIES } from "./copy-keys"
 import { askHeard } from "./heard"
@@ -71,12 +71,18 @@ export function quickfireCopy({
   CopySpec<string, null>,
   "key" | "ask" | "storage" | "inFront" | "pairing" | "watchPairing"
 > & {
-  /** The sets whose picks are shown now, by id. */
-  readonly sets: () => ReadonlyArray<string>
+  /** The sets to ask for, by id, given the picks this copy holds. */
+  readonly sets: (held: ReadonlyArray<QuickfirePick>) => ReadonlyArray<string>
 }): QuickfireCopy {
+  /** The set opened last, asked for once more by the next read. */
+  let opened: string | null = null
   const copy = homeCopy<string, null>({
     ...ports,
-    pages: sets,
+    pages: (): ReadonlyArray<string> => {
+      const asked = [...(opened === null ? [] : [opened]), ...sets(held())]
+      opened = null
+      return [...new Set(asked)]
+    },
     // One set's record says nothing of another's.
     apart: true,
     answer: ANSWER,
@@ -111,7 +117,10 @@ export function quickfireCopy({
     watch: copy.watch,
     kept: () => openKept(ports.storage(), ports.key, readHeldCount, 0).value,
     adopt: (pick) => copy.adopt([heldPick(pick)]),
-    refresh: copy.refresh,
+    refresh: (set): Promise<void> => {
+      opened = set ?? opened
+      return copy.refresh()
+    },
   }
 }
 
@@ -119,8 +128,11 @@ export function quickfireCopy({
 export const quickfireAtHome = quickfireCopy({
   ...phoneCopy("quickfirePicks"),
   ask: askQuickfireRecord,
-  sets: () =>
-    openSets(phoneQuickfireStore().sets(), Date.now()).map(({ id }) => id),
+  sets: (held) => {
+    const store = phoneQuickfireStore()
+    const open = openSets(store.sets(), Date.now())
+    return setsToAsk(open, [...held, ...store.picks()]).map(({ id }) => id)
+  },
 })
 
 /** What home heard in a reason; null while it has no words to give. Never rejects. */
