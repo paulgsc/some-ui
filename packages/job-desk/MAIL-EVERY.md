@@ -16,7 +16,7 @@ is, how and where we meet and the link that joins it, and that an application
 goes on (step 5), the ids of the messages read (step 6), and the exact words
 that ask one request, with its attachments' names (step 7).
 
-**Start day: 2026-12-30.**
+**Start day: 2026-12-31.**
 
 The PR that turns the switch on writes the day here, as `YYYY-MM-DD`: the day,
 in America/Los_Angeles, that the last check that read mail the old way
@@ -258,14 +258,13 @@ cards, the first two in place of `/3`'s first.
 - `page`: the employer's page for this request, as `MAIL.md`'s step 8 says of
   a link; a board's own messages page for its notice.
 - `reply`: who an answer goes to, taken from the opened message and never
-  from a search preview; `ready` as `MAIL.md`'s step 8 says of a reply's
-  subject and body, or `null` where a page is how it is done, and where the
-  email's subject or the answer would speak of a job this email turns me down
-  for (C1896).
-- `message`: `https://mail.google.com/mail/#all/<message id>`; `null` for a
-  board's notice, whose email is trashed, and when the
-  same email turns me down for another job and `page` or `reply` is there to
-  answer by, so the way to one never leads to the other (C1896).
+  from a search preview. Give it whenever the message can be answered, above
+  all when it also turns me down for another job: with neither a page nor an
+  address the phone sends me to the email itself. Its `ready` is as `MAIL.md`'s
+  step 8 says of a reply's subject and body, and that alone is `null` where a
+  page is how it is done, and where the email's subject or the answer would
+  speak of a job this email turns me down for (C1896).
+- `message`: always `null`. No link to an email is kept (C3114).
 - `replaces`: the id of the earlier request this one takes the place of,
   because the email says so (an interview moved, a new time to choose); else
   `null`. A second round is not one.
