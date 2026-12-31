@@ -68,7 +68,7 @@ scipy==1.17.1
 setuptools==84.2.1
 soundfile==0.14.0
 soxr==1.2.0
-sympy==1.13.1
+sympy==1.14.0
 threadpoolctl==3.8.0
 tokenizers==0.23.3
 tqdm==4.70.2
