@@ -67,12 +67,18 @@ describe("homeWebPage", () => {
     ).toBe("https://www.home.example/cooking")
   })
 
-  it("knows no web app for a base paired straight to home, or over http", () => {
+  it("finds it beside home when the phone paired with home itself", () => {
     expect(
-      homeWebPage("https://file-host.home.example/api/v1", "/cooking")
-    ).toBeNull()
-    expect(
-      homeWebPage("http://www.home.example/api/file-host/api/v1", "/cooking")
-    ).toBeNull()
+      homeWebPage("https://file-host.home.example/api/v1", "/dashboards")
+    ).toBe("https://www.home.example/dashboards")
+  })
+
+  it.each([
+    "http://www.home.example/api/file-host/api/v1",
+    "http://file-host.home.example/api/v1",
+    "https://file-host.home.example:3000/api/v1",
+    "https://home.example/api/v1",
+  ])("knows no web app for %s", (base) => {
+    expect(homeWebPage(base, "/cooking")).toBeNull()
   })
 })
