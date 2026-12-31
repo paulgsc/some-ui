@@ -17,8 +17,8 @@
  * the week fits its length, one of a card picked wrong last: the teaching
  * never gives way, no take is ever cut, and the card says it was left out.
  *
- * **When a week has more cards than an essay teaches** (C3048), a fixed order
- * picks them (C3049): one of each language, then those picked wrong, then
+ * **When a week has more cards than an essay teaches** (C3048), as one of
+ * several rounds does (#4696), a fixed order picks them (C3049): one of each language, then those picked wrong, then
  * those with a reason to play, then those with no pick, then those picked
  * right. The essay says how many are left, its description names each with
  * its answer, and `untaught` lists them, a wrong one marked to be asked
@@ -42,6 +42,7 @@ import { issueLines } from "@interview-week/lib/issues"
 import {
   LEFT_OUT_MS,
   pickedWrong,
+  roundOfOwed,
   TAKE_AROUND_MS,
   TEACHING_MOST_MS,
   TOPIC_NAMES,
@@ -184,10 +185,11 @@ const shot = (id: string, spoken: object, card?: Card): object => ({
   spoken,
 })
 
-/** A card's place: its set, its number there, and the chapter it opens, if it is its set's first. */
+/** A card's place: its set, its number among the `of` taught of its language, and the chapter it opens, if it is the first of them. */
 type Place = {
   readonly set: SetOwed
   readonly n: number
+  readonly of: number
   readonly chapter: number | null
 }
 
@@ -204,15 +206,16 @@ const whyAsked = (pick: string | null, beforePick: boolean): string =>
  * answered. A take in `leftOut` is said to be, not played.
  */
 function cardShots(
-  { set, n, chapter }: Place,
+  { set, n, of, chapter }: Place,
   { card, answer, pick, reason }: CardOwed,
   words: CardWords,
   leftOut: ReadonlySet<string>
 ): Array<object> {
   const topic = TOPIC_NAMES[set.topic]
-  const id = `${set.topic}-${card.id}`
+  const round = roundOfOwed(set)
+  const id = `${set.topic}${round === 1 ? "" : `-${round}`}-${card.id}`
   const base = {
-    kicker: `${topic} · card ${n} of ${set.cards.length}`.toUpperCase(),
+    kicker: `${topic} · card ${n} of ${of}`.toUpperCase(),
     title: card.question,
     ...(card.code === undefined ? {} : { code: card.code.text }),
   }
@@ -309,7 +312,8 @@ function cardShots(
 /**
  * What the video's description says of the cards the essay doesn't teach:
  * on a line each, what it tests, its question and its answer, as many as it
- * holds, and how many more there are. `named` is how many it names. YouTube
+ * holds, one picked wrong left out last, and how many more there are. `named`
+ * is how many it names. YouTube
  * refuses `<` and `>`, so ‹ and › stand for them.
  */
 function untaughtText(untaught: ReadonlyArray<Untaught>): {
@@ -322,11 +326,16 @@ function untaughtText(untaught: ReadonlyArray<Untaught>): {
     ({ topic, concept, question, coded, answer }) =>
       `${TOPIC_NAMES[topic]}, ${flat(concept.name)}: ${flat(question)}${coded ? " (asked of a few lines of code, not shown here)" : ""} Answer: ${flat(answer)}`
   )
+  // Those that stay longest: picked wrong, then in order.
+  const kept = [...untaught.keys()].sort(
+    (a, b) => Number(untaught[b]?.again) - Number(untaught[a]?.again)
+  )
   for (let named = lines.length; ; named--) {
     const more = lines.length - named
+    const naming = new Set(kept.slice(0, named))
     const text = [
       "Also asked this week, and not taught in the video:",
-      ...lines.slice(0, named),
+      ...lines.filter((_, i) => naming.has(i)),
       ...(more > 0 ? [`And ${more} more, kept at home.`] : []),
     ].join("\n")
     if (
@@ -368,13 +377,24 @@ function cutOf(
 ): object {
   const [year = "", number = ""] = owed.week.split("-w")
   const when = `week ${Number(number)} of ${year}`
-  const topics = inOrder(owed.sets.map(({ topic }) => TOPIC_NAMES[topic]))
+  const chapters = [...new Set(owed.sets.map(({ topic }) => topic))]
+  const topics = inOrder(chapters.map((topic) => TOPIC_NAMES[topic]))
   const left = untaughtText(owed.untaught)
   const shots = owed.sets.flatMap((set, s) =>
     set.cards.flatMap((card, i) => {
       const wrote = words.sets[s]?.cards[i]
       if (wrote === undefined) return []
-      const place = { set, n: i + 1, chapter: i === 0 ? s + 1 : null }
+      const same = owed.sets.filter(({ topic }) => topic === set.topic)
+      const before = same
+        .slice(0, same.indexOf(set))
+        .reduce((sum, { cards }) => sum + cards.length, 0)
+      const n = before + i + 1
+      const place = {
+        set,
+        n,
+        of: same.reduce((sum, { cards }) => sum + cards.length, 0),
+        chapter: n === 1 ? chapters.indexOf(set.topic) + 1 : null,
+      }
       return cardShots(place, card, wrote, leftOut)
     })
   )

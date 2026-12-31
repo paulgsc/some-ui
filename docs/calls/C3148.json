@@ -1,0 +1,26 @@
+{
+  "id": "C3148",
+  "made": "2026-12-31",
+  "by": "claude",
+  "moves": "C3033",
+  "paths": [
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/routine.ts",
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/owed.ts",
+    "some-ui:packages/ui/interview-week/src/lib/quickfire/essay.ts"
+  ],
+  "chose": "Quickfire asks five facts a round, and a language's next round is written the night after its last one is answered: a night writes at most one set for each of the four languages, 20 cards, and a week at most seven rounds of each, where C3033 had one set of five a week. A round not answered is never replaced and holds back only its own language, as does one whose key or file can't be read, since what it asked isn't known and would be asked twice. Monday starts again at the first round. At most three of a round's five are asked again, by the same decay record in weeks, so a fact missed comes back the next week at the earliest and is never asked twice in one. The week's essay keeps its twenty minutes and its twelve cards, chosen over all the rounds: one of each language, then as C3049 orders them, ties by round. The description names the rest, one picked wrong left out last, as many as it holds, and the close says how many there were. The levels of new facts stand as C3033 had them.",
+  "options": [
+    "one round a language a night, once the last is answered (chosen)",
+    "several rounds a night until the owner stops; rejected: the routine runs once a day, and what a night costs would have no bound",
+    "count the decay in days or rounds; rejected: a fact missed at breakfast would come back the next morning, when recalling it shows little",
+    "a longer essay, or one a day; rejected: its length was settled by C3048, and the owner asked for the cards to come faster, not the video"
+  ],
+  "gray": "The owner asked for five new questions once the last are answered, and said nothing of the most a day or a week may hold, of when a miss returns, or of an essay over many more cards than it can teach.",
+  "undo": "Record a call that moves this one, and have roundOwed in routine.ts answer a round past the first with null; sets already put stand.",
+  "refs": [
+    "#4469",
+    "#4473",
+    "#4474",
+    "#4696"
+  ]
+}

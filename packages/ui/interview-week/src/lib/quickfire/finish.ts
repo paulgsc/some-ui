@@ -1,6 +1,6 @@
 /**
  * The Quickfire routine's finish (QF5, paulgsc/some-ui#4474): the model's
- * values made into this week's sets and their keys (`./key`'s `offer`) and
+ * values made into the sets owed and their keys (`./key`'s `offer`) and
  * the closed week's essay (`./essay`), or every problem with them.
  *
  * QP1: a card whose key isn't proved is never offered. Each program a card
@@ -41,6 +41,7 @@ import type {
   SetSlot,
 } from "@interview-week/lib/quickfire/routine"
 import { keyFileName, setFileName } from "@interview-week/lib/quickfire/routine"
+import { roundOf } from "@interview-week/lib/quickfire/set"
 import type { Subject } from "@interview-week/lib/quickfire/set"
 import { TextSchema } from "@interview-week/lib/week"
 import {
@@ -340,7 +341,12 @@ async function setMade(
     })
   }
   if (problems.length > 0) return { files: [], problems }
-  const offered = offer({ topic: slot.topic, cards: written }, now, BY)
+  const offered = offer(
+    { topic: slot.topic, cards: written },
+    now,
+    BY,
+    roundOf(slot)
+  )
   if (!offered.ok)
     return {
       files: [],
