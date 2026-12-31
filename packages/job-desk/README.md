@@ -81,6 +81,14 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   shape for all four (`src/boards.ts`, `src/read-postings.ts`), or that it
   closed, or why it couldn't be read. What a Hacker News post says of its
   company, title and place stays the run's to read.
+- `pnpm --silent --filter @some-ui/job-desk suggested <file>` looks for the
+  posting of each job a board suggested by email (#4721), from its company,
+  title and place (`src/suggested.ts`). First it prints the web searches to do;
+  with the links they found added, it prints the posting, or that it closed, or
+  why none of them could be read as that job. A link off the run's own boards is
+  read by the facts its page gives search engines (`src/posting-page.ts`), or
+  with none by its title and words (`src/posting-text.ts`), and only where
+  `robots.txt` lets an agent. No run does this yet.
 - `pnpm --filter @some-ui/job-desk unread <run> <start>` says which
   messages of the inbox no mail check has settled yet (`src/seen.ts`, C3093),
   from the inbox as the connector listed it and the lists of message ids each

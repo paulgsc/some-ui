@@ -1,0 +1,428 @@
+import { isRecord } from "@some-ui/core-utils"
+import robotsParser from "robots-parser"
+import { z } from "zod"
+
+import {
+  amounts,
+  companyName,
+  oneLine,
+  posted,
+  saysRemote,
+  textOf,
+  type PagePosting,
+  type Reading,
+} from "./boards"
+import { postingInText } from "./posting-text"
+
+/**
+ * One posting read from its own web page, by the structured data job sites
+ * carry for search engines (schema.org's `JobPosting`, as JSON-LD). It reads a
+ * hiring system the run has no reader for (Workable) and a site that
+ * republishes a posting whole (#4721).
+ *
+ * Only where an agent may read: a site's `robots.txt` is asked first, a board
+ * that refuses agents is never opened, and the first refusal ends that site for
+ * the run.
+ */
+
+/** One HTTPS GET that follows no redirect: `location` is where one leads. */
+export type GetPage = (
+  url: string
+) => Promise<{ status: number; body: string; location: string | null }>
+
+/**
+ * Boards whose pages refuse agents, in any country, and LinkedIn's short links:
+ * nothing on them is opened (ROUTINE.md §3, #1902).
+ */
+const REFUSES_AGENTS =
+  /(?:^|\.)(?:(?:indeed|linkedin|glassdoor)\.[a-z]{2,}(?:\.[a-z]{2,})?|lnkd\.in)\.?$/i
+
+/**
+ * Who asks: any agent, and Anthropic's by name, since what is read goes to
+ * Claude. A site that turns one of them away is not read.
+ */
+const AGENTS = [
+  "*",
+  "Claude-User",
+  "ClaudeBot",
+  "Claude-SearchBot",
+  "Claude-Web",
+  "anthropic-ai",
+]
+
+const MAX_REDIRECTS = 3
+/** Longer than any posting's page seen, in characters. */
+const MAX_PAGE = 3_000_000
+/** A title, a company or a place is cut here, before anything searches it. */
+const MAX_PART = 300
+
+const REFUSALS: ReadonlySet<number> = new Set([401, 403, 407, 429, 451])
+export const isRefusal = (status: number): boolean => REFUSALS.has(status)
+
+/** A site's name for remembering that it refused: `www.` or not is one site. */
+export const siteOf = (url: string): string =>
+  new URL(url).hostname.replace(/^www\./, "").replace(/\.$/, "")
+
+const words = z.string().trim().min(1)
+/** One of a thing, or a list of them: schema.org allows either. */
+const many = <T>(one: z.ZodType<T>): z.ZodType<Array<T>> =>
+  z.preprocess(
+    (said) => (said == null || Array.isArray(said) ? said : [said]),
+    z.array(one)
+  )
+const part = words.transform((said) => oneLine(textOf(said.slice(0, MAX_PART))))
+const named = many(
+  z.union([part, z.object({ name: part }).transform((o) => o.name)])
+).transform((names, ctx) => {
+  const [first] = names
+  if (first !== undefined) return first
+  ctx.addIssue("names none")
+  return z.NEVER
+})
+
+const AddressSchema = z.union([
+  part,
+  z.object({
+    addressLocality: part.nullish().catch(null),
+    addressRegion: part.nullish().catch(null),
+    addressCountry: z
+      .union([part, z.object({ name: part }).transform((o) => o.name)])
+      .nullish()
+      .catch(null),
+  }),
+])
+
+const PlaceSchema = z.object({
+  name: part.nullish().catch(null),
+  address: many(AddressSchema).nullish().catch(null),
+})
+
+/** A section some sites keep apart: a text, or a list of them. */
+const section = many(z.string())
+  .transform((said) =>
+    said.length > 1
+      ? `<ul>${said.map((s) => `<li>${s}</li>`).join("")}</ul>`
+      : (said[0] ?? "")
+  )
+  .nullish()
+  .catch(null)
+
+const amount = z.coerce.number().positive().nullish().catch(null)
+
+const JobPostingSchema = z.object({
+  title: part,
+  description: words,
+  /** Workable keeps its two sections apart from the description. */
+  requirementsSection: section,
+  benefitsSection: section,
+  qualifications: section,
+  experienceRequirements: section,
+  datePosted: words.refine((at) => !Number.isNaN(new Date(at).getTime())),
+  validThrough: z.string().nullish().catch(null),
+  hiringOrganization: named,
+  jobLocation: many(PlaceSchema.nullable().catch(null)).nullish(),
+  jobLocationType: many(z.string()).nullish().catch(null),
+  employmentType: many(z.string()).nullish().catch(null),
+  baseSalary: z
+    .object({
+      currency: words,
+      value: z.object({
+        value: amount,
+        minValue: amount,
+        maxValue: amount,
+        unitText: z.string().nullish(),
+      }),
+    })
+    .nullish()
+    .catch(null),
+})
+
+type JobPosting = z.infer<typeof JobPostingSchema>
+
+const isJobPosting = (node: unknown): boolean =>
+  isRecord(node) &&
+  [node["@type"]]
+    .flat()
+    .some((type) =>
+      /^(?:https?:\/\/schema\.org\/)?JobPosting$/.test(String(type))
+    )
+
+/** A script's JSON, however a site wrapped it, or undefined for none. */
+function jsonIn(script: string): unknown {
+  const bare = script
+    .replace(/^\s*(?:<!--|(?:\/\/)?\s*<!\[CDATA\[)/, "")
+    .trimEnd()
+    .replace(/(?:-->|(?:\/\/)?\s?\]\]>)$/, "")
+    .trimEnd()
+    .replace(/;$/, "")
+  // A raw line break inside a string is no JSON; as a space it is, everywhere.
+  // oxlint-disable-next-line no-control-regex -- the point is to replace control characters
+  for (const text of [bare, bare.replace(/[\u0000-\u001f]/g, " ")]) {
+    try {
+      return JSON.parse(text)
+    } catch {
+      continue
+    }
+  }
+  return undefined
+}
+
+/**
+ * Every `JobPosting` a page's JSON-LD holds, each once, a list's, a
+ * `@graph`'s or a `mainEntity` among them.
+ */
+function jobPostingsIn(html: string): ReadonlyArray<unknown> {
+  const nodes = html
+    .split(/<script\b/i)
+    .slice(1)
+    .flatMap((script) => {
+      const open = script.indexOf(">")
+      if (!/ld(?:\+|&#x2b;|&#43;)json/i.test(script.slice(0, open))) return []
+      return [jsonIn(script.slice(open + 1).split(/<\/script/i, 1)[0] ?? "")]
+    })
+    .flat()
+    .flatMap((node: unknown) =>
+      isRecord(node) ? [node, node["@graph"], node["mainEntity"]].flat() : []
+    )
+    .filter(isJobPosting)
+  return [...new Map(nodes.map((n) => [JSON.stringify(n), n])).values()]
+}
+
+/** HTML, HTML escaped once more, or plain text with its lines, as text. */
+function said(html: string): string {
+  if (/<\/?[a-z][^<>]{0,200}>/i.test(html)) return textOf(html).trim()
+  if (/&lt;\/?[a-z]/i.test(html)) return textOf(textOf(html)).trim()
+  return html.split("\n").map(textOf).join("\n").trim()
+}
+
+/** Countries a place leaves out, since the run's places all are there. */
+const HOME = /^(?:us|usa|u\.s\.a?\.?|united states(?: of america)?)$/i
+
+function placesOf(place: z.infer<typeof PlaceSchema>): ReadonlyArray<string> {
+  const said = (place.address ?? []).flatMap((address) => {
+    if (typeof address === "string") return [address]
+    const { addressLocality, addressRegion, addressCountry } = address
+    const near = [addressLocality, addressRegion].filter((p) => p != null)
+    if (near.length === 0) return addressCountry == null ? [] : [addressCountry]
+    return [
+      [
+        ...near,
+        ...(addressCountry == null || HOME.test(addressCountry)
+          ? []
+          : [addressCountry]),
+      ].join(", "),
+    ]
+  })
+  return said.length > 0 || place.name == null ? said : [place.name]
+}
+
+/** A day alone is that day in Pacific time, not the evening before. */
+const instantOf = (at: string): string =>
+  /^\d{4}-\d{2}-\d{2}$/.test(at) ? `${at}T20:00:00Z` : at
+
+/**
+ * Whether a page's `validThrough` has passed. A day alone, or its midnight,
+ * holds to that day's end anywhere; one before the job was posted says nothing.
+ */
+function hasEnded(
+  { validThrough, datePosted }: JobPosting,
+  now: Date
+): boolean {
+  const [, day] =
+    /^(\d{4}-\d{2}-\d{2})(?:[T ]00:00(?::00(?:\.0+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(
+      validThrough?.trim() ?? ""
+    ) ?? []
+  const end = new Date(day ? `${day}T23:59:59-12:00` : (validThrough ?? ""))
+  return end < now && end >= new Date(datePosted)
+}
+
+function payOf({ baseSalary }: JobPosting): string | null {
+  if (!baseSalary) return null
+  const { value, minValue, maxValue, unitText } = baseSalary.value
+  const [min, max] = [
+    minValue ?? value ?? maxValue,
+    maxValue ?? value ?? minValue,
+  ]
+  return min == null || max == null
+    ? null
+    : oneLine(`${baseSalary.currency} ${amounts(min, max)} ${unitText ?? ""}`)
+}
+
+function postingOf(job: JobPosting, url: string): PagePosting {
+  const places = [
+    ...new Set(
+      (job.jobLocation ?? []).flatMap((p) => (p === null ? [] : placesOf(p)))
+    ),
+  ]
+  const description = said(job.description)
+  const sections = [
+    ["Requirements", job.requirementsSection],
+    ["Requirements", job.qualifications],
+    ["Requirements", job.experienceRequirements],
+    ["Benefits", job.benefitsSection],
+  ].flatMap(([heading, section]) => {
+    const text = said(section ?? "")
+    return text === "" || description.includes(text)
+      ? []
+      : [`${heading ?? ""}\n${text}`]
+  })
+  return {
+    source: "page",
+    title: job.title,
+    company: companyName(job.hiringOrganization),
+    description: [description, ...sections].join("\n\n"),
+    places,
+    remote:
+      (job.jobLocationType ?? []).some((t) => /^telecommute$/i.test(t)) ||
+      saysRemote(null, places),
+    jobType: job.employmentType?.join(", ") ?? null,
+    pay: payOf(job),
+    ...posted(instantOf(job.datePosted)),
+    postedSince: null,
+    applyUrl: url,
+  }
+}
+
+/**
+ * A page's reading: `ended` is a posting whose page says its day has passed,
+ * given whole, so whoever asked can tell which job it was.
+ */
+export type PageReading =
+  | Extract<Reading, { kind: "unreadable" }>
+  | { kind: "open" | "ended"; posting: PagePosting }
+  /** The site didn't answer, so another day may. */
+  | { kind: "no-answer"; why: string }
+
+const notRead = (why: string): PageReading => ({ kind: "unreadable", why })
+
+/** The one posting `html`, at `url`, is of: by its facts, else by its words. */
+function postingOnPage(html: string, url: string, now: Date): PageReading {
+  const [job, ...others] = jobPostingsIn(html)
+  if (job === undefined) {
+    const read = postingInText(html, url, now)
+    return read === null
+      ? notRead("its page doesn't say which job it is of")
+      : { kind: read.ended ? "ended" : "open", posting: read.posting }
+  }
+  if (others.length > 0) return notRead("its page lists more than one posting")
+  const parsed = JobPostingSchema.safeParse(job)
+  if (!parsed.success) {
+    const field = parsed.error.issues.at(0)?.path.join(".")
+    return notRead(`its page's facts lack a part, at ${field || "their top"}`)
+  }
+  return {
+    kind: hasEnded(parsed.data, now) ? "ended" : "open",
+    posting: postingOf(parsed.data, url),
+  }
+}
+
+/** Workable's Markdown copy says no posted day; the same posting's page does. */
+const pageOf = (url: URL): URL => {
+  const [, id] = /^\/jobs\/([^/]+)\.md$/.exec(url.pathname) ?? []
+  return url.hostname === "jobs.workable.com" && id
+    ? new URL(`/view/${id}`, url)
+    : url
+}
+
+/** Whether `robots`, a site's `robots.txt`, lets an agent read `url` into a model. */
+function mayRead(robots: string, url: URL): boolean {
+  // Content Signals (contentsignals.org): `ai-input=no` keeps it from a model.
+  if (/^\s*content-signal:.*\bai-input\s*=\s*no\b/im.test(robots)) return false
+  const rules = robotsParser(new URL("/robots.txt", url).href, robots)
+  return AGENTS.every((agent) => rules.isAllowed(url.href, agent) !== false)
+}
+
+type Got = { status: number; body: string; url: URL }
+
+/**
+ * A reader of posting pages. It remembers each site's `robots.txt` for as long
+ * as it is kept, one run, and adds each site that refused to `refused`, which
+ * is asked nothing more.
+ */
+export function pageReader(
+  get: GetPage,
+  now: Date,
+  refused: Set<string>
+): (link: string) => Promise<PageReading> {
+  const robots = new Map<string, string>()
+
+  /** Why `url` may not be asked for, of what its address alone says. */
+  const barred = (url: URL, site: string): string | null => {
+    if (url.protocol !== "https:") return "it is no https link"
+    if (REFUSES_AGENTS.test(url.hostname)) return `${url.host} refuses agents`
+    if (siteOf(url.href) !== site) return "it leads to another site"
+    return refused.has(site) ? `${site} refused` : null
+  }
+
+  /** `from`, or where it leads within its site, each step `allowed` first. */
+  const follow = async (
+    from: URL,
+    allowed: (url: URL) => Promise<PageReading | null>
+  ): Promise<Got | PageReading> => {
+    const site = siteOf(from.href)
+    let url = from
+    for (let hops = 0; hops <= MAX_REDIRECTS; hops += 1) {
+      const why = barred(url, site)
+      if (why !== null) return notRead(why)
+      // oxlint-disable-next-line no-await-in-loop -- each step is known only from the one before
+      const no = await allowed(url)
+      if (no !== null) return no
+      // oxlint-disable-next-line no-await-in-loop -- each step is known only from the one before
+      const { status, body, location } = await get(url.href)
+      if (isRefusal(status)) {
+        refused.add(site)
+        return notRead(`${site} refused`)
+      }
+      if (status < 300 || status >= 400 || location === null) {
+        return { status, body: body.slice(0, MAX_PAGE), url }
+      }
+      if (!URL.canParse(location, url)) return notRead("it leads nowhere")
+      url = new URL(location, url)
+    }
+    return notRead("it leads on without end")
+  }
+
+  const noAnswer = (site: string, status: number): PageReading => ({
+    kind: "no-answer",
+    why: `${site} answered ${String(status)}`,
+  })
+
+  /** Null when its site's `robots.txt` lets `url` be read; else why it isn't. */
+  const asked = async (url: URL): Promise<PageReading | null> => {
+    let rules = robots.get(url.host)
+    if (rules === undefined) {
+      const got = await follow(new URL("/robots.txt", url), () =>
+        Promise.resolve(null)
+      )
+      if ("kind" in got) return got
+      if (![200, 404, 410].includes(got.status)) {
+        return noAnswer(url.host, got.status)
+      }
+      rules = got.status === 200 ? got.body : ""
+      robots.set(url.host, rules)
+    }
+    return mayRead(rules, url)
+      ? null
+      : notRead(`${url.host} asks agents not to read it`)
+  }
+
+  return async (link) => {
+    if (!URL.canParse(link)) return notRead("it is no link")
+    let got: Got | PageReading
+    try {
+      got = await follow(pageOf(new URL(link)), asked)
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error)
+      return { kind: "no-answer", why }
+    }
+    if ("kind" in got) return got
+    if (got.status === 404 || got.status === 410)
+      return notRead("its page is gone")
+    if (got.status !== 200) return noAnswer(got.url.host, got.status)
+    try {
+      return postingOnPage(got.body, got.url.href, now)
+    } catch {
+      return notRead("its page can't be made sense of")
+    }
+  }
+}

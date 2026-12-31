@@ -1,0 +1,598 @@
+/**
+ * Made-up suggestions, each with the pages its searches would find. The pages
+ * keep the shape of a real one of 2026-12-31 (Workable's), its words replaced.
+ */
+import type { GetPage } from "@job-desk/posting-page"
+import {
+  differs,
+  findSuggested,
+  type Found,
+  isWhole,
+  parseSuggested,
+  type Suggested,
+} from "@job-desk/suggested"
+import { describe, expect, it } from "vitest"
+
+const NOW = new Date("2026-12-31T20:00:00Z")
+
+const JOB: Suggested = {
+  id: "mail-18c2f0a9b3d4e5f9",
+  company: "Quill Harbor, Inc.",
+  title: "Platform Engineer",
+  location: "Oakland, CA 94601",
+  board: "indeed",
+}
+const WHOLE =
+  "<p>Keep the harbour running.</p><h3>Requirements</h3><ul><li>3 years of Rust</li><li>SQL</li></ul>"
+const FACTS = {
+  "@context": "https://schema.org/",
+  "@type": "JobPosting",
+  title: "Platform  Engineer",
+  description: WHOLE,
+  datePosted: "2026-12-22",
+  hiringOrganization: { "@type": "Organization", name: "Quill Harbor" },
+  jobLocation: {
+    "@type": "Place",
+    address: { addressLocality: "Oakland", addressRegion: "California" },
+  },
+  employmentType: "FULL_TIME",
+}
+const page = (...facts: ReadonlyArray<object>): string =>
+  facts
+    .map(
+      (f) => `<script type="application/ld+json">${JSON.stringify(f)}</script>`
+    )
+    .join("")
+
+const WORKABLE = "https://jobs.workable.com/view/abc/platform-engineer"
+const COPY = "https://remote.example/jobs/platform-engineer"
+
+type Answer = string | { status: number; location?: string }
+
+/** `find` over `answers` by address; `asked` is every request made, in order. */
+async function find(
+  links: ReadonlyArray<string>,
+  answers: Readonly<Record<string, Answer>>,
+  job: Partial<Suggested> = {}
+): Promise<{ found: Found | undefined; asked: ReadonlyArray<string> }> {
+  const asked: Array<string> = []
+  const getPage: GetPage = (url) => {
+    asked.push(url)
+    const answer = answers[url] ?? {
+      status: url.endsWith("/robots.txt") ? 404 : 500,
+    }
+    return Promise.resolve(
+      typeof answer === "string"
+        ? { status: 200, body: answer, location: null }
+        : { status: answer.status, body: "", location: answer.location ?? null }
+    )
+  }
+  const [found] = await findSuggested([{ ...JOB, ...job, links: [...links] }], {
+    get: getPage,
+    getPage,
+    now: NOW,
+  })
+  return { found, asked }
+}
+
+describe("findSuggested", () => {
+  it("gives the searches to do while no link is given", async () => {
+    const [found] = await findSuggested([JOB], {
+      get: () => Promise.reject(new Error("asked")),
+      getPage: () => Promise.reject(new Error("asked")),
+      now: NOW,
+    })
+    expect(found).toMatchObject({ id: JOB.id, kind: "to-search" })
+  })
+
+  it("reads the employer's posting before a copy of it", async () => {
+    const { found } = await find([COPY, WORKABLE], {
+      [COPY]: page(FACTS),
+      [WORKABLE]: page({
+        ...FACTS,
+        requirementsSection: "<ul><li>Go too</li></ul>",
+      }),
+    })
+    expect(found).toMatchObject({
+      kind: "read",
+      from: "hiring-system",
+      link: WORKABLE,
+      posting: { company: "Quill Harbor", postedOn: "2026-12-22" },
+    })
+    expect(JSON.stringify(found)).toContain("Go too")
+  })
+
+  it("reads a Workable link to its Markdown as the posting's page", async () => {
+    const { found, asked } = await find(
+      ["https://jobs.workable.com/jobs/abc.md"],
+      {
+        "https://jobs.workable.com/view/abc": {
+          status: 301,
+          location: WORKABLE,
+        },
+        [WORKABLE]: page(FACTS),
+      }
+    )
+    expect(found?.kind).toBe("read")
+    expect(asked).toHaveLength(3)
+  })
+
+  it("reads a whole copy, and says it is one", async () => {
+    const { found } = await find([COPY], { [COPY]: page(FACTS) })
+    expect(found).toMatchObject({ kind: "read", from: "copy", link: COPY })
+  })
+
+  it.each([
+    ["a part of it", { description: "<p>Keep the harbour running…</p>" }, {}],
+    ["another title", { title: "Senior Platform Engineer" }, {}],
+    [
+      "a company that starts alike",
+      { hiringOrganization: "Quill Harbor Health" },
+      {},
+    ],
+    [
+      "a city of that name elsewhere",
+      { jobLocation: { address: "Oakland, NJ" } },
+      {},
+    ],
+    [
+      "a city abroad",
+      {
+        jobLocation: {
+          address: { addressLocality: "Oakland", addressCountry: "NZ" },
+        },
+      },
+      {},
+    ],
+    [
+      "a region its own way",
+      { jobLocation: { address: "Oakland, US-NJ" } },
+      {},
+    ],
+    ["a dotted state", { jobLocation: { address: "Oakland, N.J." } }, {}],
+    [
+      "a state for a city",
+      { jobLocation: { address: { addressRegion: "Washington" } } },
+      { location: "Washington, DC" },
+    ],
+    ["another language", { title: "C# Developer" }, { title: "C++ Developer" }],
+    [
+      "a remote job, for one partly there",
+      { jobLocation: undefined, jobLocationType: "TELECOMMUTE" },
+      { location: "Hybrid remote in Oakland, CA" },
+    ],
+    ["no place", { jobLocation: undefined }, {}],
+    ["a place, for a remote job", {}, { location: "Remote" }],
+  ])("doesn't read %s", async (_, facts, job) => {
+    const { found } = await find(
+      [COPY],
+      { [COPY]: page({ ...FACTS, ...facts }) },
+      job
+    )
+    expect(found).toMatchObject({ kind: "unreadable", why: "none-is-it" })
+  })
+
+  it("can't choose between two of one site, unless they read alike", async () => {
+    const twin = `${WORKABLE}-2`
+    const other = { ...FACTS, description: `${WHOLE}<p>Nights.</p>` }
+    const split = await find([WORKABLE, twin], {
+      [WORKABLE]: page(FACTS),
+      [twin]: page(other),
+    })
+    expect(split.found).toMatchObject({
+      kind: "unreadable",
+      why: "several-are",
+    })
+    const same = await find([WORKABLE, twin], {
+      [WORKABLE]: page(FACTS),
+      [twin]: page(FACTS),
+    })
+    expect(same.found?.kind).toBe("read")
+  })
+
+  it("says it closed only when the job itself says so", async () => {
+    const ended = await find([WORKABLE], {
+      [WORKABLE]: page({ ...FACTS, validThrough: "2026-12-29" }),
+    })
+    expect(ended.found?.kind).toBe("closed")
+    const today = await find([WORKABLE], {
+      [WORKABLE]: page({ ...FACTS, validThrough: "2026-12-31" }),
+    })
+    expect(today.found?.kind).toBe("read")
+    for (const validThrough of [
+      "2026-12-31T00:00:00",
+      "1970-01-01T00:00:00Z",
+      "soon",
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- three small cases, in turn
+      const open = await find([WORKABLE], {
+        [WORKABLE]: page({ ...FACTS, validThrough }),
+      })
+      expect(open.found?.kind, validThrough).toBe("read")
+    }
+    const twin = await find([WORKABLE, `${WORKABLE}-2`], {
+      [WORKABLE]: page({ ...FACTS, validThrough: "2026-12-29" }),
+      [`${WORKABLE}-2`]: page(FACTS),
+    })
+    expect(twin.found).toMatchObject({ kind: "read", link: `${WORKABLE}-2` })
+    const copy = await find([WORKABLE, COPY], {
+      [WORKABLE]: { status: 503 },
+      [COPY]: page({ ...FACTS, validThrough: "2026-12-29" }),
+    })
+    expect(copy.found).toMatchObject({ why: "no-answer" })
+    const gone = await find([WORKABLE], { [WORKABLE]: { status: 404 } })
+    expect(gone.found).toMatchObject({ kind: "unreadable", why: "none-is-it" })
+  })
+
+  it("tells a site that didn't answer from one that isn't the job", async () => {
+    const { found } = await find([COPY], { [COPY]: { status: 503 } })
+    expect(found).toMatchObject({ kind: "unreadable", why: "no-answer" })
+  })
+})
+
+describe("facts, however a site writes them", () => {
+  const script = (json: string, type = "application/ld+json"): string =>
+    `<script type="${type}">${json}</script>`
+  const json = JSON.stringify(FACTS)
+  it.each([
+    ["in a comment", script(`<!-- ${json} -->`)],
+    ["in CDATA", script(`//<![CDATA[\n${json}\n//]]>`)],
+    ["with a semicolon", script(`${json};`)],
+    ["with a raw line break", script(json.replace("harbour", "har\nbour"))],
+    ["with its type escaped", script(json, "application/ld&#x2B;json")],
+    ["in a list", script(`[{"@type":"Organization"},${json}]`)],
+    ["in a graph", script(`{"@graph":[${json}]}`)],
+    ["as a page's main entity", script(`{"mainEntity":${json}}`)],
+    ["twice", script(json) + script(json)],
+    ["beside broken JSON", script("{") + script(json)],
+    [
+      "by the type's address",
+      page({ ...FACTS, "@type": ["https://schema.org/JobPosting"] }),
+    ],
+    [
+      "an escaped description",
+      page({ ...FACTS, description: WHOLE.replaceAll("<", "&lt;") }),
+    ],
+    [
+      "a plain description",
+      page({ ...FACTS, description: "Hello.\nRequirements:\n- Rust\n- SQL" }),
+    ],
+    [
+      "a sign in its description",
+      page({ ...FACTS, description: `${WHOLE}<p>p99 &lt;p5 ms</p>` }),
+    ],
+    [
+      "a list of qualifications",
+      page({
+        ...FACTS,
+        description: "<p>Hi.</p>",
+        qualifications: ["Rust", "SQL"],
+      }),
+    ],
+    [
+      "a list of employers",
+      page({ ...FACTS, hiringOrganization: [{ name: "Quill Harbor" }] }),
+    ],
+    ["one bad place", page({ ...FACTS, jobLocation: [7, FACTS.jobLocation] })],
+    [
+      "a street",
+      page({
+        ...FACTS,
+        jobLocation: { address: "1 Pier Rd, Oakland, CA 94601" },
+      }),
+    ],
+    [
+      "a place by its name",
+      page({ ...FACTS, jobLocation: { name: "Oakland, CA" } }),
+    ],
+  ])("reads one %s", async (_, body) => {
+    const { found } = await find([COPY], { [COPY]: body })
+    expect(found?.kind).toBe("read")
+  })
+
+  it("reads no page of two postings", async () => {
+    const { found } = await find([COPY], {
+      [COPY]: page(FACTS, { ...FACTS, title: "Porter" }),
+    })
+    expect(found?.kind).toBe("unreadable")
+  })
+
+  it.each([
+    [
+      { minValue: 100000, maxValue: 120000, unitText: "YEAR" },
+      "USD 100,000–120,000 YEAR",
+    ],
+    [{ value: 50, maxValue: null, unitText: "HOUR" }, "USD 50 HOUR"],
+    [{ minValue: 100000, maxValue: "" }, "USD 100,000"],
+    [{}, null],
+  ])("says the pay of %j as %j", async (value, pay) => {
+    const { found } = await find([COPY], {
+      [COPY]: page({ ...FACTS, baseSalary: { currency: "USD", value } }),
+    })
+    expect(found).toMatchObject({ posting: { pay } })
+  })
+
+  it("reads a remote job by its type, whatever its case", async () => {
+    const facts = {
+      ...FACTS,
+      jobLocation: undefined,
+      jobLocationType: "Telecommute",
+    }
+    const { found } = await find(
+      [COPY],
+      { [COPY]: page(facts) },
+      { location: "Remote" }
+    )
+    expect(found?.kind).toBe("read")
+  })
+
+  it.each([
+    "<script ".repeat(50_000),
+    "<div>".repeat(20_000),
+    "<meta ".repeat(50_000),
+  ])(
+    "goes on past a page that is only noise",
+    async (noise) => {
+      const { found } = await find([COPY, WORKABLE], {
+        [COPY]: noise,
+        [WORKABLE]: page({ ...FACTS, hiringOrganization: "Quill Harbor" }),
+      })
+      expect(found?.kind).toBe("read")
+    },
+    5000
+  )
+})
+
+describe("a page with no facts, only words", () => {
+  const words = (
+    title = "[Remote Job] Platform Engineer at Quill Harbor | Some Nomads",
+    notice = ""
+  ): string =>
+    `<html><head><meta property="og:title" content="${title}" /></head><body>
+    <a href="/">Jobs</a> <h1>Platform Engineer</h1><div>Quill Harbor</div>
+    <div>Full-time</div><div>Oakland, CA</div><div>Posted 1 week ago</div>
+    <p>${notice}</p>${WHOLE}<footer>About us</footer></body></html>`
+
+  it("reads its job, and since when it may be up", async () => {
+    const { found } = await find([COPY], { [COPY]: words() })
+    expect(found).toMatchObject({
+      kind: "read",
+      from: "copy",
+      posting: {
+        places: ["Oakland, CA"],
+        remote: true,
+        jobType: "Full-time",
+        postedOn: null,
+        postedSince: "2026-12-17",
+      },
+    })
+  })
+  it("sees that it has expired", async () => {
+    const { found } = await find([COPY], {
+      [COPY]: words(undefined, "The job listing has expired."),
+    })
+    expect(found?.kind).toBe("closed")
+  })
+  it.each([
+    "[Remote Job] Senior Platform Engineer at Quill Harbor | Some Nomads",
+    "Platform Engineer at Quill Harbor Health | Some Nomads",
+    "Platform Engineer Jobs | Some Nomads",
+  ])("doesn't take %s", async (title) => {
+    const { found } = await find([COPY], { [COPY]: words(title) })
+    expect(found?.kind).toBe("unreadable")
+  })
+})
+
+describe("the run's own boards", () => {
+  const LINK = "https://boards.greenhouse.io/quill/jobs/1"
+  const api = (id: number): string =>
+    `https://boards-api.greenhouse.io/v1/boards/quill/jobs/${String(id)}?pay_transparency=true`
+  const job = (content = WHOLE): string =>
+    JSON.stringify({
+      title: "Platform Engineer",
+      company_name: "Quill Harbor",
+      content,
+      location: { name: "Oakland, California, United States" },
+      first_published: "2026-12-20T20:00:00Z",
+      absolute_url: LINK,
+    })
+
+  it("reads one as the employer's, whole or not", async () => {
+    const { found } = await find([LINK], { [api(1)]: job("<p>Come.</p>") })
+    expect(found).toMatchObject({ kind: "read", from: "hiring-system" })
+  })
+  it("can't choose between two on a board's two hosts", async () => {
+    const { found } = await find(
+      [LINK, "https://job-boards.greenhouse.io/quill/jobs/2"],
+      { [api(1)]: job(), [api(2)]: job("<p>Nights.</p>") }
+    )
+    expect(found).toMatchObject({ why: "several-are" })
+  })
+  it("asks nothing more once refused", async () => {
+    const { asked } = await find(
+      [LINK, "https://boards.greenhouse.io/quill/jobs/2"],
+      { [api(1)]: { status: 429 } }
+    )
+    expect(asked).toEqual([api(1)])
+  })
+  it("tells one that is gone from one that didn't answer", async () => {
+    const gone = await find([LINK], { [api(1)]: { status: 404 } })
+    expect(gone.found).toMatchObject({ why: "none-is-it" })
+    const down = await find([LINK], { [api(1)]: { status: 503 } })
+    expect(down.found).toMatchObject({ why: "no-answer" })
+  })
+  it("never takes a Hacker News post, which names no job of its own", () => {
+    expect(
+      differs(JOB, {
+        source: "hackerNews",
+        title: null,
+        company: null,
+        places: null,
+        remote: null,
+        jobType: null,
+        pay: null,
+        applyUrl: null,
+        description: "Quill Harbor | Platform Engineer | Oakland, CA",
+        postedAt: "2026-12-22T20:00:00.000Z",
+        postedOn: "2026-12-22",
+      })
+    ).not.toBeNull()
+  })
+})
+
+describe("where an agent may read", () => {
+  it.each([
+    "https://www.indeed.com/viewjob?jk=1",
+    "https://www.indeed.com./viewjob?jk=1",
+    "https://cts.indeed.com/x",
+    "https://uk.indeed.com/x",
+    "https://www.linkedin.com/jobs/view/1",
+    "https://lnkd.in/x",
+    "https://www.glassdoor.com/x",
+    "https://www.glassdoor.co.uk/x",
+  ])("never opens %s, nor follows a link to it", async (link) => {
+    const { found, asked } = await find([link, COPY], {
+      [COPY]: { status: 302, location: link },
+    })
+    expect(found?.kind).toBe("unreadable")
+    expect(asked).toEqual(["https://remote.example/robots.txt", COPY])
+  })
+
+  it("follows a link within its site, and to no other", async () => {
+    const www = "https://www.remote.example/jobs/1"
+    const near = await find([COPY], {
+      [COPY]: { status: 301, location: www },
+      [www]: page(FACTS),
+    })
+    expect(near.found?.kind).toBe("read")
+    for (const location of [
+      "https://other.example/1",
+      "http://remote.example/1",
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- two small cases, in turn
+      const far = await find([COPY], { [COPY]: { status: 301, location } })
+      expect(far.asked).not.toContain(location)
+    }
+    const round = await find([COPY], {
+      [COPY]: { status: 301, location: COPY },
+    })
+    expect(round.found).toMatchObject({ why: "none-is-it" })
+  })
+
+  it("goes on past links that are none, and a fetch that fails", async () => {
+    const jobs = [
+      { ...JOB, links: ["no link", "http://remote.example/1", COPY] },
+    ]
+    const fails = (): Promise<never> => Promise.reject(new Error("no network"))
+    const [found] = await findSuggested(jobs, {
+      get: fails,
+      getPage: fails,
+      now: NOW,
+    })
+    expect(found).toMatchObject({ kind: "unreadable", why: "no-answer" })
+  })
+
+  it.each([
+    [403, "none-is-it"],
+    [503, "no-answer"],
+  ])(
+    "reads nothing of a site whose robots.txt answers %i",
+    async (status, why) => {
+      const { found, asked } = await find([COPY], {
+        "https://remote.example/robots.txt": { status },
+        [COPY]: page(FACTS),
+      })
+      expect(found).toMatchObject({ why })
+      expect(asked).not.toContain(COPY)
+    }
+  )
+
+  it.each([
+    ["everyone", "User-agent: *\nDisallow: /jobs/"],
+    ...[
+      "Claude-User",
+      "ClaudeBot",
+      "Claude-SearchBot",
+      "Claude-Web",
+      "anthropic-ai",
+    ].map((agent) => [
+      agent,
+      `User-agent: *\nAllow: /\n\nUser-agent: ${agent}\nDisallow: /`,
+    ]),
+    [
+      "any model",
+      "User-agent: *\nContent-Signal: search=yes, ai-input=no\nAllow: /",
+    ],
+  ])("leaves a site that turns away %s", async (_, robots) => {
+    const { found, asked } = await find([COPY], {
+      "https://remote.example/robots.txt": robots,
+      [COPY]: page(FACTS),
+    })
+    expect(found?.kind).toBe("unreadable")
+    expect(asked).toEqual(["https://remote.example/robots.txt"])
+  })
+
+  it.each([401, 403, 407, 429, 451])(
+    "asks a site nothing more after a %i",
+    async (status) => {
+      const { asked } = await find([COPY, `${COPY}-2`], { [COPY]: { status } })
+      expect(asked).toEqual(["https://remote.example/robots.txt", COPY])
+    }
+  )
+})
+
+describe("differs", () => {
+  const posting = {
+    source: "page" as const,
+    title: "Platform Engineer",
+    company: "Quill Harbor LLC",
+    description: "",
+    places: ["San Francisco, CA", "Oakland, California, United States"],
+    remote: true,
+    jobType: null,
+    pay: null,
+    postedAt: "2026-12-22T20:00:00.000Z",
+    postedOn: "2026-12-22",
+    postedSince: null,
+    applyUrl: COPY,
+  }
+  it.each([
+    "Oakland, CA",
+    "Hybrid work in Oakland, CA 94601",
+    "Oakland",
+    "Hybrid remote in Oakland, CA",
+    "Remote",
+    "Remote in Fresno, CA",
+    "Not stated",
+  ])("takes %s", (location) => {
+    expect(differs({ ...JOB, location }, posting)).toBeNull()
+  })
+  it("refuses a city it doesn't name", () => {
+    expect(
+      differs({ ...JOB, location: "Berkeley, CA" }, posting)
+    ).not.toBeNull()
+  })
+})
+
+describe("isWhole", () => {
+  it.each([
+    ["What you'll bring\n * Rust\n * SQL", true],
+    ["Qualifications:\n- Rust\n- SQL\nApply today.", true],
+    ["Requirements\n * Rust\n * SQL\nRead more", false],
+    ["The ideal candidate has\n ● Rust\n ● SQL", true],
+    ["Requirements\n * Rust\nApply today.", false],
+    ["What you'll do\n * Sail\n * Row", false],
+    ["What you'll get\n * Lunch\n * Dental", false],
+    ["Requirements\n * Rust\n * SQL\nRead more [https://a.example/1]", false],
+    ["Requirements\n * Rust\n * SQL\nView the full job description", false],
+    ["Requirements\n * Rust\n * SQL\nWe also want…\nApply now", false],
+    ["Benefits\n * Lunch\n * Dental", false],
+    ["You have a chance to build.", false],
+  ])("%j is %s", (description, whole) => {
+    expect(isWhole(description)).toBe(whole)
+  })
+})
+
+it("refuses a suggestion with a word too many", () => {
+  expect(parseSuggested(JSON.stringify([{ ...JOB, pay: "$1" }])).ok).toBe(false)
+})

@@ -1,0 +1,23 @@
+{
+  "id": "C3187",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/suggested.ts",
+    "some-ui:packages/job-desk/src/posting-page.ts",
+    "some-ui:packages/job-desk/src/posting-text.ts"
+  ],
+  "chose": "A job a board suggested by email is read from the employer's own posting on a hiring system, else from another site's copy of it. Either counts only when its company, title and place are the ones suggested, and a copy only when it holds the whole list of what the job asks for. A copy is said to be one. Anything less leaves the suggestion unread, never called poor. A site is opened only when its robots.txt lets agents, Claude's by name among them, read it into a model; Indeed, LinkedIn and Glassdoor never are; the boards the run already reads are read as it reads them; and a site's first refusal ends it for the run.",
+  "options": [
+    "the employer's posting, else a whole copy of it, by exact company, title and place",
+    "the employer's posting only",
+    "also a posting whose title or place is only close",
+    "Indeed's own connector"
+  ],
+  "gray": "The owner asked for these jobs to be looked at with a browser, and the board that sends them refuses agents. How sure is sure enough that another page is the same job, and whether a copy may stand for it, is Claude's reading. Tried on the real suggestions waiting on 2026-12-31, the boards the run already reads held none of them, and the connector had none of the four it was asked for.",
+  "undo": "Remove src/suggested.ts, src/posting-page.ts, src/posting-text.ts, src/us-states.ts and scripts/suggested.mjs from packages/job-desk. Nothing else calls them yet.",
+  "refs": [
+    "#4721",
+    "#1902"
+  ]
+}

@@ -30,7 +30,25 @@ type Said = {
   postedOn: string
 }
 
-type Posting = Said &
+export type Posting = PagePosting | SourcePosting
+
+/** A posting read from its own web page (`./posting-page`), which may not say its day. */
+export type PagePosting = Omit<Said, "postedAt" | "postedOn"> & {
+  source: "page"
+  title: string
+  company: string
+  places: ReadonlyArray<string>
+  remote: boolean
+  jobType: string | null
+  pay: string | null
+  postedAt: string | null
+  postedOn: string | null
+  /** The earliest day "Posted 2 weeks ago" can mean, when that is all it says. */
+  postedSince: string | null
+  applyUrl: string
+}
+
+type SourcePosting = Said &
   (
     | {
         source: Exclude<Source, "hackerNews">
@@ -136,7 +154,7 @@ export function storyUrl(id: number): string {
 }
 
 /** HTML as text, a line per block and a bullet per list item. */
-function textOf(html: string): string {
+export function textOf(html: string): string {
   return convert(html, {
     wordwrap: false,
     selectors: [
@@ -150,7 +168,8 @@ function textOf(html: string): string {
   })
 }
 
-const oneLine = (value: string): string => value.replace(/\s+/g, " ").trim()
+export const oneLine = (value: string): string =>
+  value.replace(/\s+/g, " ").trim()
 
 const line = text.transform(oneLine)
 const words = z.string().nullish()
@@ -159,7 +178,7 @@ const words = z.string().nullish()
  * A company as it names itself, without a legal suffix or its country, so it
  * reads the same from every source (`fingerprint`).
  */
-function companyName(name: string): string {
+export function companyName(name: string): string {
   const bare = oneLine(name).replace(
     /(?:,?\s+(?:Inc|Incorporated|LLC|L\.L\.C|Ltd|Limited|Corp|Corporation|USA|\(USA\))\.?)+$/i,
     ""
@@ -182,7 +201,9 @@ function companyOnPage(
   return companyName(said.slice(before.length, said.length - after.length))
 }
 
-function posted(at: string | number): Pick<Said, "postedAt" | "postedOn"> {
+export function posted(
+  at: string | number
+): Pick<Said, "postedAt" | "postedOn"> {
   const when = new Date(at)
   return { postedAt: when.toISOString(), postedOn: pacificDay(when) }
 }
@@ -191,13 +212,13 @@ const instant = z
   .union([z.string(), z.number()])
   .refine((at) => !Number.isNaN(new Date(at).getTime()), "is no time")
 
-const saysRemote = (
+export const saysRemote = (
   type: string | null | undefined,
   places: Array<string>
 ): boolean =>
   type?.toLowerCase() === "remote" || places.some((p) => /\bremote\b/i.test(p))
 
-function amounts(min: number, max: number): string {
+export function amounts(min: number, max: number): string {
   const said = [...new Set([min, max])]
   return said.map((n) => n.toLocaleString("en-US")).join("–")
 }
