@@ -90,10 +90,8 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   neither covers it.
 - Which emails and applications are one company's, and one application's, is
   worked out by code (`graphOf`, `src/graph.ts`, C3177, #4720), with why. It is
-  a view, for what is shown together and never for what is trashed. Nothing
-  uses it yet. How often it is wrong is counted in its test, over made-up
-  inboxes (`src/__tests__/fixtures/graph`), two sets of them written by an
-  author who was not shown the rules.
+  a view, for what is shown together and never for what is trashed. How often
+  it is wrong is counted in its test, over made-up inboxes.
 - `pnpm --filter @some-ui/job-desk odds --day <today> <facts.json>` works out
   each posting's odds and `oddsWhy` by the rubric `ODDS` in `src/policy.ts`
   (`src/odds.ts`), from the facts the run read.

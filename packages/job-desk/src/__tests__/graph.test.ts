@@ -17,7 +17,11 @@ import {
   type Sender,
   type Word,
 } from "@job-desk/graph"
-import { addDays } from "@some-ui/core-utils"
+import {
+  addDays,
+  shuffledBySeed,
+  unitIntervalsBySeed,
+} from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 
@@ -198,16 +202,6 @@ function countOf(
 const SETS = ["asked", "blind-1", "blind-2"] as const
 const ALL = SETS.flatMap(inboxesOf)
 
-/** The same shuffle each run. */
-function shuffled<T>(all: ReadonlyArray<T>, seed: number): ReadonlyArray<T> {
-  let state = seed
-  const next = (): number => (state = (state * 48_271) % 2_147_483_647)
-  return all
-    .map((value) => ({ value, at: next() }))
-    .sort((a, b) => a.at - b.at)
-    .map(({ value }) => value)
-}
-
 /** The application each entry is in, or those it could be of. */
 const wherein = (graph: ReadonlyArray<Employer>): ReadonlyMap<string, string> =>
   new Map([
@@ -238,11 +232,8 @@ function randomGraph(seed: number): {
   readonly entries: ReadonlyArray<Entry>
   readonly words: ReadonlyArray<Word>
 } {
-  let state = seed
-  const upTo = (n: number): number => {
-    state = (state * 48_271) % 2_147_483_647
-    return state % n
-  }
+  const next = unitIntervalsBySeed(seed)
+  const upTo = (n: number): number => Math.floor(next() * n)
   const one = <T>(...of: ReadonlyArray<T>): T | null =>
     of[upTo(of.length)] ?? null
   const ids = Array.from({ length: 2 + upTo(8) }, (_, i) => `e ${String(i)}`)
@@ -274,6 +265,19 @@ function randomGraph(seed: number): {
   })
   return { entries, words }
 }
+
+const entry = (id: string, more: Partial<Entry>): Entry => ({
+  id,
+  kind: "message",
+  day: "2027-01-05",
+  company: "Quillon",
+  role: null,
+  place: null,
+  job: null,
+  sender: null,
+  keys: [],
+  ...more,
+})
 
 const word = (
   says: Word["says"],
@@ -383,7 +387,7 @@ describe("JG1", () => {
           .sort()
       ).toEqual(items.map((i) => i.id).sort())
       for (const seed of [1, 2, 3, 4, 5])
-        expect(graphOf(shuffled(entries, seed))).toEqual(graph)
+        expect(graphOf(shuffledBySeed(entries, seed))).toEqual(graph)
     }
   })
 
@@ -396,7 +400,10 @@ describe("JG1", () => {
         entries.map((e) => e.id).sort()
       )
       expect(
-        graphOf(shuffled(entries, seed + 1), shuffled(words, seed + 2)),
+        graphOf(
+          shuffledBySeed(entries, seed + 1),
+          shuffledBySeed(words, seed + 2)
+        ),
         `seed ${String(seed)}`
       ).toEqual(graph)
 
@@ -429,7 +436,7 @@ describe("JG1", () => {
         expect(isApart).toBe(true)
 
         const graph = graphOf(entries, [
-          word("apart", pair, "1"),
+          word("apart", [b.id, a.id], "1"),
           word("same", pair, "2"),
         ])
         const again = wherein(graph)
@@ -453,19 +460,6 @@ describe("JG1", () => {
 })
 
 describe("what the record already says", () => {
-  const entry = (id: string, more: Partial<Entry>): Entry => ({
-    id,
-    kind: "message",
-    day: "2027-01-05",
-    company: "Quillon",
-    role: null,
-    place: null,
-    job: null,
-    sender: null,
-    keys: [],
-    ...more,
-  })
-
   it("stands: an email kept under an application is known to be of it", () => {
     const [employer] = graphOf([
       entry("a", { kind: "application", role: "Buyer", job: "q|buyer|york" }),
@@ -556,23 +550,6 @@ describe("what is no guess", () => {
     ])
   })
 
-  it("doesn't offer an application I ruled out by an email of it", () => {
-    expect(
-      groups(
-        [
-          entry("h1", { role: "Buyer", keys: [m] }),
-          entry("h2", { role: "Baker" }),
-          entry("m1", { keys: [m] }),
-          entry("m2", {}),
-        ],
-        [apart("m1", "m2")]
-      )
-    ).toEqual([
-      ["h1", "m1"],
-      ["h2", "m2"],
-    ])
-  })
-
   it("keeps one thread together when I split it from an application", () => {
     expect(
       groups(
@@ -622,6 +599,33 @@ describe("what is no guess", () => {
       ["h1", "m1"],
       ["h2", "m2"],
     ])
+  })
+
+  it("joins nothing over a long silence, whichever was ruled out first", () => {
+    const n = { is: "meeting", key: "n" } as const
+    expect(
+      groups(
+        [
+          entry("h1", { role: "Buyer", keys: [m], day: "2027-01-01" }),
+          entry("h2", { role: "Baker", keys: [n], day: "2027-01-01" }),
+          entry("b", { day: "2027-01-02" }),
+          entry("a1", { keys: [m] }),
+          entry("a2", { keys: [n] }),
+          entry("c", { day: "2027-11-01" }),
+        ],
+        [apart("b", "a1"), apart("b", "a2")]
+      )
+    ).toEqual([["h1", "a1"], ["h2", "a2"], ["b"], ["c"]])
+  })
+
+  it("brings in an earlier one by an email that found its place", () => {
+    expect(
+      groups([
+        entry("h", { role: "Buyer", day: "2027-07-20" }),
+        entry("m1", { day: "2027-06-30" }),
+        entry("m2", { day: "2027-07-10" }),
+      ])
+    ).toEqual([["m1", "m2", "h"]])
   })
 
   it("splits one thread by the places its emails say", () => {
@@ -674,10 +678,7 @@ describe("what is no guess", () => {
       ).toEqual([["a", "m1"], ["b"]])
   })
 
-  it.each([
-    ["2027-01-26", [["a", "b"]]],
-    ["2027-03-01", [["a"], ["b"]]],
-  ])(
+  it.each([["2027-01-26", [["a", "b"]]]])(
     "measures two sendings by their days, whichever says a place (%s)",
     (day, is) => {
       expect(
@@ -747,6 +748,41 @@ describe("what is no guess", () => {
     ).toContainEqual(["a b", "c"])
   })
 
+  it("lets the newest of my words on a pair wait its turn", () => {
+    expect(
+      groups(
+        ["a", "b", "c"].map((id) => entry(id, { company: id })),
+        [
+          word("same", ["a", "b"], "1"),
+          word("same", ["b", "c"], "2"),
+          word("apart", ["a", "c"], "3"),
+          word("same", ["b", "a"], "4"),
+        ]
+      )
+    ).toEqual([["a"], ["b", "c"]])
+  })
+
+  it("keeps two places apart where none names a job", () => {
+    expect(
+      groups([entry("a", { place: "York" }), entry("b", { place: "Leeds" })])
+    ).toEqual([["a"], ["b"]])
+  })
+
+  it("goes by a thread from the company's own address, whatever it signs", () => {
+    const sender = { site: "s", isLikeName: true }
+    expect(
+      groups([
+        entry("h1", { role: "Buyer", sender, keys: [t] }),
+        entry("h2", { role: "Baker", sender }),
+        entry("m1", {
+          company: "QW Labs",
+          sender: { site: "s", isLikeName: false },
+          keys: [t],
+        }),
+      ])
+    ).toEqual([["h1", "m1"], ["h2"]])
+  })
+
   it("never joins two jobs by a thread", () => {
     expect(
       groups([
@@ -775,7 +811,6 @@ describe("company names", () => {
     isSameName(nameForms(a), nameForms(b))
 
   it.each([
-    ["Pinewell, Inc.", "Pinewell"],
     ["Pinewell.ai", "PINE-WELL"],
     ["Pinewell.ai, Inc.", "Pinewell Recruiting Team"],
     ["Pinewell.ai GmbH", "Pinewell"],

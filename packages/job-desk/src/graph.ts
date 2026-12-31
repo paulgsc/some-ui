@@ -25,10 +25,11 @@ import {
  *   and two I said are the same go together, in one application or as
  *   one of several, but where an older such word, or two I said are apart,
  *   stands in the way. An application in the record is never unplaced.
- * - Family: each inbox of the three sets in `__tests__/fixtures/graph`, every
- *   pair in it said to be the same or apart, and then the other way; and
- *   random graphs of up to nine entries over few names, jobs, places, days,
- *   senders, keys and fingerprints, with up to four words; each shuffled.
+ * - Family: each inbox of the three sets in `__tests__/fixtures/graph`,
+ *   shuffled; every pair in it said to be the same or apart, and then the
+ *   other way; and random graphs of up to nine entries over few names, jobs,
+ *   places, days, senders, keys and fingerprints, with up to four words,
+ *   entries and words shuffled.
  * - Tolerance: one job sent twice under one fingerprint is one application, as
  *   the record has it. A likely join may be wrong. How often is counted over those
  *   sets, both ways, and pinned in the same test.
@@ -48,7 +49,6 @@ const AGENCY_NAMES = 2
 const KEYS = ["meeting", "posting", "thread", "link"] as const
 type KeyKind = (typeof KEYS)[number]
 
-/** Where an email came from. */
 export type Sender = {
   /** What tells one site from another; any stable text. */
   readonly site: string
@@ -129,6 +129,7 @@ class Joined {
     const all = [...this.with(a), ...this.with(b)]
     for (const id of all) this.held.set(id, all)
   }
+  /** In the order of each one's first. */
   groups(): ReadonlyArray<ReadonlyArray<string>> {
     return [...new Set(this.held.values())]
   }
@@ -302,13 +303,13 @@ export function graphOf(
     isSameName(formsOf(e), agencies.names)
   const hasOneRole = (a: Entry, b: Entry): boolean =>
     a.role !== null && b.role !== null && roleKey(a.role) === roleKey(b.role)
+  const isOneSite = (a: Entry, b: Entry): boolean =>
+    a.sender !== null && a.sender.site === b.sender?.site
   /** What makes two entries one company's, by who they name and who wrote. */
   const alike = (a: Entry, b: Entry): Evidence | null => {
     if (isSameName(formsOf(a), formsOf(b)))
       return isAgencyOwn(a) && !hasOneRole(a, b) ? null : "name"
-    return a.sender !== null &&
-      a.sender.site === b.sender?.site &&
-      !agencies.sites.has(a.sender.site)
+    return isOneSite(a, b) && !agencies.sites.has(a.sender?.site ?? "")
       ? "address"
       : null
   }
@@ -327,9 +328,7 @@ export function graphOf(
     return is === "meeting" ||
       alike(a, b) !== null ||
       isSameName(formsOf(a), formsOf(b)) ||
-      (a.sender !== null &&
-        a.sender.site === b.sender?.site &&
-        startsAlike(formsOf(a), formsOf(b)))
+      (isOneSite(a, b) && startsAlike(formsOf(a), formsOf(b)))
       ? is
       : null
   }
@@ -343,8 +342,9 @@ export function graphOf(
     )
       employers.join(a.id, b.id)
   }
+  /** Whether two are one company's: each application is within one. */
   const isOneEmployer = (a: Cluster, b: Cluster): boolean =>
-    a.entries.some((x) => b.entries.some((y) => employers.isOne(x.id, y.id)))
+    employers.isOne(a.entries[0]?.id ?? "", b.entries[0]?.id ?? "")
 
   const idsOf = (c: Cluster): ReadonlyArray<string> =>
     c.entries.map((e) => e.id)
@@ -447,7 +447,6 @@ export function graphOf(
     for (const [a, b] of pairs(own))
       if (shared(a, b) !== null) join(a.id, b.id, evidenceOf(a, b))
 
-  const lone: Array<Cluster> = []
   // The record's own applications first: what follows may be of them.
   for (const unit of bundles.filter(isRecorded)) {
     const { fits, by } = fitsOf(unit, "only")
@@ -455,32 +454,34 @@ export function graphOf(
     if (home !== undefined && another === undefined) settle(home, unit, by)
     else homes.push(unit.entries[0]?.id ?? "")
   }
-  // One that finds its place can rule another's out, so look until none does.
+  // One that finds its place can open or close another's, so look until none does.
   let open = bundles.filter((unit) => !isRecorded(unit))
   for (let left = open.length + 1; open.length < left;) {
     left = open.length
     open = open.filter((unit) => {
       const { fits, by } = fitsOf(unit, "only")
       const [home, another] = fits
-      if (another !== undefined) return true
-      if (home === undefined) lone.push(unit)
-      else settle(home, unit, by)
+      if (home === undefined || another !== undefined) return true
+      settle(home, unit, by)
       return false
     })
   }
-  const unknown = new Map(
-    open.flatMap((unit) => {
-      const among = fitsOf(unit, "only").fits.map((h) => h.entries[0]?.id ?? "")
-      return unit.entries.map(({ id }) => [id, among] as const)
-    })
-  )
+  const unknown = new Map<string, ReadonlyArray<string>>()
+  const lone: Array<string> = []
+  for (const { entries: own } of open) {
+    const { fits } = fitsOf(clusterOf(own), "only")
+    const among = fits.map((h) => h.entries[0]?.id ?? "")
+    if (among.length === 0) lone.push(own[0]?.id ?? "")
+    else for (const { id } of own) unknown.set(id, among)
+  }
 
   // Where none names a job, what one company sends is one application.
-  for (const [x, y] of pairs(lone.map((unit) => unit.entries[0]?.id ?? ""))) {
+  for (const [x, y] of pairs(lone)) {
     const [a, b] = [nowOf(x), nowOf(y)]
     if (
       isOneEmployer(a, b) &&
       canBeOne(a, b) &&
+      a.first <= addDays(b.last, QUIET_DAYS) &&
       b.first <= addDays(a.last, QUIET_DAYS)
     )
       settle(a, b, [])
@@ -505,21 +506,11 @@ export function graphOf(
     ids
       .filter((id) => group.includes(id))
       .map((id) => ({ id, placement: placementOf(id) }))
-  const inOrder = <T>(
-    groups: ReadonlyArray<T>,
-    of: (group: T) => ReadonlyArray<string>
-  ): ReadonlyArray<T> => {
-    const at = (group: T): number =>
-      ids.findIndex((id) => of(group).includes(id))
-    return [...groups].sort((a, b) => at(a) - at(b))
-  }
-  return inOrder(employers.groups(), (g) => g).map((group) => ({
-    applications: inOrder(
-      applications
-        .groups()
-        .filter((g) => g.some((id) => group.includes(id) && !unknown.has(id))),
-      (g) => g
-    ).map(placedOf),
+  return employers.groups().map((group) => ({
+    applications: applications
+      .groups()
+      .filter((g) => g.some((id) => group.includes(id) && !unknown.has(id)))
+      .map(placedOf),
     unplaced: placedOf(group.filter((id) => unknown.has(id))),
   }))
 }

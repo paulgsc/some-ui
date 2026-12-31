@@ -5,6 +5,8 @@
  * tie needs evidence beside the name (`./graph`).
  */
 
+import { folded } from "./fingerprint"
+
 /** What a name may end with and be the same company's: its legal form, or what its hiring desk signs. */
 const ENDINGS: ReadonlySet<string> = new Set([
   "inc",
@@ -30,14 +32,10 @@ const WEB_END = /\.(?:ai|app|co|com|dev|io|net|org)$/i
 /** A shorter name says too little to be the start of another. */
 const MIN_START = 3
 
-/** `text`'s words: lower case, with no accent, punctuation or apostrophe. */
+/** `text`'s words, folded, "&" as "and" and an apostrophe as nothing. */
 export const wordsOf = (text: string): ReadonlyArray<string> =>
-  text
-    .normalize("NFKD")
-    .replace(/[\p{M}'’]/gu, "")
-    .toLowerCase()
-    .replaceAll("&", " and ")
-    .split(/[^\p{L}\p{N}]+/u)
+  folded(text.replace(/['’]/g, "").replaceAll("&", " and "))
+    .split(" ")
     .filter((word) => word !== "")
 
 /** `name` without what it says in brackets, "The" and its endings; whole where nothing else is left. */
@@ -63,7 +61,6 @@ export function nameForms(name: string): NameForms {
   )
 }
 
-/** Whether two names are one company's. */
 export const isSameName = (a: NameForms, b: NameForms): boolean =>
   [...a].some((form) => b.has(form))
 
