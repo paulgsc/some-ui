@@ -130,6 +130,20 @@ const FILES: Readonly<
       },
     }),
   ],
+  "what ties it to others": [
+    "none",
+    (): Kept => ({
+      file: {
+        schema: "some-ui.job-ties/1",
+        id: `ties-${MESSAGE}`,
+        role: "Role",
+        cleaned: 1,
+        sender: null,
+        ties: [],
+        ...mailed,
+      },
+    }),
+  ],
   "a booking called off": [
     "over",
     (): Kept => ({
@@ -216,7 +230,7 @@ describe("what a message is trashed for (TM1; #4555, gate 1)", () => {
         ? []
         : [{ mix, expected, got }]
     })
-    expect(mixes).toHaveLength(22 + 22 ** 2 + 22 ** 3)
+    expect(mixes).toHaveLength(23 + 23 ** 2 + 23 ** 3)
     expect(wrong).toEqual([])
   })
 

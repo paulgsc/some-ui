@@ -1,0 +1,21 @@
+{
+  "id": "C3179",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/ties.ts",
+    "some-ui:apps/mailbox/src/outcome-shapes.ts"
+  ],
+  "chose": "A code is the first 16 hex digits of a SHA-256 of the cleaned value, with no key, and each file says by a number how its values were cleaned, so codes made two ways are never taken for one. What it doesn't protect: anyone who can read the file and already suspects one exact scheduling link, which may hold a recruiter's name, or one domain, can make its code and see that it matches. The company's name is in the plain in the files beside it already, so a guessed domain tells little more.",
+  "options": [
+    "a plain hash, cut short, and a number for how values are cleaned (chosen)",
+    "a keyed hash; not taken: the check must hold the key before anything leaves the mail, so it would come from the same mailbox as the files or be one more setting for the owner to keep, and a changed key would stop old and new emails matching",
+    "the values themselves; rejected: what ties two emails is only that they are the same"
+  ],
+  "gray": "The owner allowed a scrambled code and was told that a company could be guessed from one; how strong to make it was left open.",
+  "undo": "Give the cleaning a new number and make the codes another way from then on; old and new then don't match.",
+  "refs": [
+    "#4548",
+    "#4720"
+  ]
+}
