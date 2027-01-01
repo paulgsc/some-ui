@@ -14,7 +14,8 @@
  * files kept in Drive's `some-ui jobs/Brief`, opened from a file or taken in
  * from home (`fetched`): the
  * phone keeps every digest the log names, that has a pick still open (it
- * holds a queue slot) or that Today shows, and of the rest only the newest
+ * holds a queue slot), that Today shows or that a suggested job still needs
+ * (`./suggested-answers`), and of the rest only the newest
  * `DIGESTS_KEPT`. A pick left untouched for `LAPSE_DAYS` days lapses
  * (`standingOf` in `./standing`): it no longer holds a slot, and nothing is
  * recorded, since the lapse follows from the digest's day alone.
@@ -42,6 +43,7 @@ import {
   isAnswerDay,
   MAX_ANSWER_NOTE,
   MAX_NOTE,
+  MAX_POSTING_AGE_DAYS,
   MAX_POSTING_TEXT,
   MAX_SCOUT_TITLE,
   MAX_URL,
@@ -54,6 +56,7 @@ import { isYours, standingOutcomes, waitingAsks } from "./course"
 import type { NoticeAction, NoticeState } from "./notice"
 import { NO_NOTICE, stepNotice } from "./notice"
 import { DECIDED, decisionOf, isPickStep, openOf, progressOf } from "./standing"
+import { daysAnswering } from "./suggested-answers"
 import {
   abandonedVoice,
   askOwner,
@@ -79,8 +82,11 @@ export const refusedFile = (kind: ShareKind, says: string): string =>
 /** The most days home keeps with a share; one with more says none. */
 export const UNTOUCHED_MAX = 366
 
-/** The digests no event names that the phone keeps a copy of. */
-export const DIGESTS_KEPT = 30
+/**
+ * The digests no event names that the phone keeps a copy of: one a day for as
+ * long as a suggested job is listed, its first day and its last included.
+ */
+export const DIGESTS_KEPT = MAX_POSTING_AGE_DAYS + 1
 
 /**
  * The most digests one exchange with home takes in. Home answers with at
@@ -540,7 +546,16 @@ type FiledFile = {
 }
 
 export type JobsAction =
-  | { type: "opened"; digest: Digest; at: string }
+  /**
+   * `drafted`, here and below: the suggested jobs whose posting I began to
+   * paste, by id, whose answer is kept for as long (`daysAnswering`).
+   */
+  | {
+      type: "opened"
+      digest: Digest
+      at: string
+      drafted?: ReadonlyArray<string>
+    }
   /**
    * Digests home holds, and its morning runs' records (none from a home that
    * doesn't keep them).
@@ -550,6 +565,7 @@ export type JobsAction =
       digests: ReadonlyArray<Digest>
       runs?: ReadonlyArray<JobsRun>
       at: string
+      drafted?: ReadonlyArray<string>
     }
   /**
    * Briefs home served since `briefsAfter`, and the name to
@@ -870,6 +886,7 @@ function fits(state: JobsState, event: Draft): boolean {
  * `state`'s digests with `incoming` among them (a day `incoming` repeats is
  * replaced), the ones kept once `DIGESTS_KEPT` has let go of the rest, and
  * when each came to this phone: a day already held keeps its first time.
+ * So is one that answers a suggested job still listed (`daysAnswering`).
  * The digest Today shows (`shown`) is kept too: an old file opened by hand,
  * whose picks all lapsed, holds no place but is the one being read.
  */
@@ -877,7 +894,8 @@ function takeDigests(
   state: JobsState,
   incoming: ReadonlyArray<Digest>,
   at: string,
-  shown: string | null
+  shown: string | null,
+  drafted: ReadonlyArray<string> = []
 ): { digests: JobsState["digests"]; firstOpened: JobsState["firstOpened"] } {
   const days = new Set(incoming.map((d) => d.day))
   const others = state.digests.filter((d) => !days.has(d.day))
@@ -888,8 +906,10 @@ function takeDigests(
   const referenced = new Set(
     state.log.flatMap((e) => (isPickStep(e) ? [e.day] : []))
   )
+  const today = pacificDay(new Date(at))
+  const answering = daysAnswering(state.log, all, drafted, today)
   // Over `all`, so the digests being taken count too.
-  const open = openOf({ ...state, digests: all }, pacificDay(new Date(at)))
+  const open = openOf({ ...state, digests: all }, today)
   const holding = new Set(open.map((o) => o.day))
   const openKeys = new Set(open.map((o) => `${o.day}/${o.pick.id}`))
   // A redraft of an open pick stands in for its drafts (`kitOf`).
@@ -901,6 +921,7 @@ function takeDigests(
       recent.has(d.day) ||
       referenced.has(d.day) ||
       holding.has(d.day) ||
+      answering.has(d.day) ||
       redrafting(d)
   )
   const firstOpened = Object.fromEntries(
@@ -925,7 +946,8 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         state,
         [action.digest],
         action.at,
-        action.digest.day
+        action.digest.day,
+        action.drafted
       )
       return { ...state, digests, current: action.digest.day, firstOpened }
     }
@@ -973,7 +995,8 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         state,
         [...fresh.values()],
         action.at,
-        state.current
+        state.current,
+        action.drafted
       )
       const home = {
         ...state.home,

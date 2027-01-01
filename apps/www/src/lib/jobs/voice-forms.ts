@@ -154,3 +154,13 @@ export const SCOUT_OWNER = "scout"
 /** The scout form's own draft, or that of one for a suggested job's posting. */
 export const scoutOwner = (suggestionId?: string): string =>
   suggestionId === undefined ? SCOUT_OWNER : `${SCOUT_OWNER}:${suggestionId}`
+
+/** The suggested jobs, by id, whose posting I began to paste, of the drafts' `owners`. */
+export const draftedOf = (
+  owners: Readonly<Record<string, unknown>>
+): ReadonlyArray<string> =>
+  Object.keys(owners).flatMap((owner) =>
+    owner.startsWith(`${SCOUT_OWNER}:`)
+      ? [owner.slice(SCOUT_OWNER.length + 1)]
+      : []
+  )

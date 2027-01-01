@@ -63,7 +63,13 @@ import {
   voiceAside,
   writeStored,
 } from "./stored"
-import { askOf, askOwner, draftVoice, MAX_ANSWER_VOICE } from "./voice-forms"
+import {
+  askOf,
+  askOwner,
+  draftedOf,
+  draftVoice,
+  MAX_ANSWER_VOICE,
+} from "./voice-forms"
 
 /** Reading a picked file: nothing in hand, reading, or not a digest (and why). */
 type Importing =
@@ -518,6 +524,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         type: "opened",
         digest: parsed.value,
         at: ports.now().toISOString(),
+        drafted: draftedOf(drafts),
       })
     ) {
       publish()
@@ -669,6 +676,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
           digests,
           ...(runs === undefined ? {} : { runs }),
           at: ports.now().toISOString(),
+          drafted: draftedOf(drafts),
         }
         // Only that home answered, and what its runs did, copies of home's
         // that nobody asked for: quiet.

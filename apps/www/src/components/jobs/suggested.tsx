@@ -12,20 +12,18 @@ import { ExternalLink } from "lucide-react"
 
 import { hasAudience } from "@/lib/build-profile"
 import { useMinuteClock } from "@/lib/clock"
-import type {
-  ListedAt,
-  SuggestedEvent,
-  SuggestedJob,
-} from "@/lib/jobs/suggested"
+import type { ListedAt, SuggestedJob } from "@/lib/jobs/suggested"
 import {
   boardSearch,
   isListedAt,
-  lastDayOf,
   SUGGESTED_AT,
   suggestedJobs,
   webSearch,
 } from "@/lib/jobs/suggested"
+import type { SuggestedEvent } from "@/lib/jobs/suggested-answers"
+import { lastDayOf } from "@/lib/jobs/suggested-answers"
 import { SUGGESTED_WORDS as W } from "@/lib/jobs/suggested-words"
+import { draftedOf } from "@/lib/jobs/voice-forms"
 import { sectionHeading } from "@/components/job-reading"
 
 import { useJobs } from "./parts"
@@ -37,8 +35,8 @@ const To: PageLink<ListedAt> = ({ page, children, ...props }) => (
 )
 
 function useSuggested(): ReadonlyArray<SuggestedJob> {
-  const { state } = useJobs()
-  return suggestedJobs(state, pacificDay(useMinuteClock()))
+  const { state, drafts } = useJobs()
+  return suggestedJobs(state, pacificDay(useMinuteClock()), draftedOf(drafts))
 }
 
 /** Each way they stand that holds one, and how many; nothing while there are none. */

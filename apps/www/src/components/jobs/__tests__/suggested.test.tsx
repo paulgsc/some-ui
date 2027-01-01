@@ -333,7 +333,7 @@ describe("the jobs suggested by email", () => {
     expect(screen.getByRole("link", { name: "Paste the posting" })).toBeTruthy()
   })
 
-  it("keeps both forms over a restart, and adding one leaves my own, its words and its voice", async () => {
+  it("keeps both forms over a restart, and adding one leaves my own", async () => {
     await heard()
     const { phoneJobs } = await import("@/lib/jobs")
     const { createJobsRuntime } = await import("@/lib/jobs/runtime")
@@ -382,6 +382,60 @@ describe("the jobs suggested by email", () => {
     })
   })
 
+  it("keeps the row of one I began to paste past its month, its digest let go by newer ones, until I clear it", async () => {
+    await heard()
+    const { fireEvent } = await import("@testing-library/react")
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { digest } = await import("@/lib/jobs/__tests__/fixture")
+    const { JobsScout } = await import("@/components/jobs/scout")
+    const { SuggestedList } = await import("@/components/jobs/suggested")
+    const jobs = phoneJobs()
+    const unread = (scoutId: string): Digest["scouts"][number] => ({
+      scoutId,
+      verdict: "not-found",
+      note: "Said unread.",
+      pickId: null,
+      rule: null,
+      review: null,
+      suggested: { end: "unread", read: null },
+    })
+    jobs.keeping.fetched([
+      {
+        ...digest("2026-10-22"),
+        // None of its picks holds it.
+        picks: [],
+        scouts: [unread("mail-g"), unread("mail-h")],
+      },
+    ])
+    jobs.keeping.merged(
+      [suggestion("mail-g", "Gorse Mill"), suggestion("mail-h", "Hazel Works")],
+      false,
+      0
+    )
+    const why = (): HTMLInputElement => screen.getByLabelText("Why this one")
+    render(<JobsScout paste="mail-g" />)
+    fireEvent.change(why(), { target: { value: "Half a thought" } })
+    cleanup()
+    vi.setSystemTime(new Date("2026-12-20T22:00:00Z"))
+    for (let n = 0; n < 40; n += 1)
+      jobs.keeping.fetched([
+        digest(new Date(Date.UTC(2026, 10, 5 + n)).toISOString().slice(0, 10)),
+      ])
+    const ways = (): ReadonlyArray<string | null> => {
+      cleanup()
+      render(<SuggestedList at="unread" />)
+      return screen
+        .queryAllByRole("link", { name: "Paste the posting" })
+        .map((link) => link.getAttribute("href"))
+    }
+    expect(ways()).toEqual(["/jobs/scout?paste=mail-g"])
+    cleanup()
+    render(<JobsScout paste="mail-g" />)
+    expect(why().value).toBe("Half a thought")
+    fireEvent.change(why(), { target: { value: "" } })
+    expect(ways()).toEqual([])
+  })
+
   it("has no place for a voice note in the form for a posting", async () => {
     await heard()
     const { JobsScout } = await import("@/components/jobs/scout")
@@ -408,11 +462,6 @@ describe("the jobs suggested by email", () => {
     render(<JobsScout />)
     expect(why().value).toBe("Mine")
     cleanup()
-    render(<JobsScout paste="mail-c" />)
-    expect(why().value).toBe("Theirs")
-    // Its month ends while I am at it.
-    cleanup()
-    vi.setSystemTime(new Date("2026-11-18T22:00:00Z"))
     render(<JobsScout paste="mail-c" />)
     expect(why().value).toBe("Theirs")
   })

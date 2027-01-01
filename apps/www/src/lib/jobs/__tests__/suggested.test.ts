@@ -8,16 +8,16 @@ import { describe, expect, it } from "vitest"
 
 import { MACHINERY, strings } from "@/lib/home-link/__tests__/machinery"
 import type { JobEvent, JobsState } from "@/lib/jobs/model"
-import { EMPTY } from "@/lib/jobs/model"
-import type { SuggestedEvent } from "@/lib/jobs/suggested"
+import { EMPTY, step } from "@/lib/jobs/model"
 import {
   boardSearch,
-  lastDayOf,
   SUGGESTED_AT,
   suggestedJobs as jobsOf,
   suggestedPick,
   webSearch,
 } from "@/lib/jobs/suggested"
+import type { SuggestedEvent } from "@/lib/jobs/suggested-answers"
+import { lastDayOf } from "@/lib/jobs/suggested-answers"
 import { SUGGESTED_WORDS } from "@/lib/jobs/suggested-words"
 
 import { digest } from "./fixture"
@@ -289,14 +289,50 @@ describe("a job a board suggested", () => {
   })
 
   it("isn't taken for new by an old digest kept for a pick of mine", () => {
-    const days = Array.from({ length: 30 }, (_, i) =>
-      digest(`2026-10-${String(i + 2).padStart(2, "0")}`)
-    )
+    const days = Array.from({ length: 31 }, (_, i) =>
+      digest(`2026-10-${String(i + 1).padStart(2, "0")}`)
+    ).slice(1)
     const log = [suggestion("mail-a", { on: "2026-10-01" })]
     const at = (digests: ReadonlyArray<Digest>): string =>
       suggestedJobs({ log, digests: [...digests] }, TODAY)[0].at
-    expect(at([digest("2026-09-25"), ...days])).toBe("unknown")
-    expect(at([digest("2026-10-01"), ...days.slice(1)])).toBe("new")
+    const more = digest("2026-11-01")
+    expect(at([digest("2026-09-25"), ...days, more])).toBe("unknown")
+    expect(at([digest("2026-10-01"), ...days])).toBe("new")
+  })
+
+  it("keeps its answer on the phone for as long as it is listed, a digest a day, and no longer", () => {
+    const on = "2026-10-01"
+    const day = (n: number): string =>
+      new Date(Date.UTC(2026, 9, 1 + n)).toISOString().slice(0, 10)
+    const run = (end: End | null, last: number): JobsState => {
+      let state: JobsState = { ...EMPTY, log: [suggestion("mail-a", { on })] }
+      for (let n = 0; n <= last; n += 1) {
+        const made =
+          end !== null && n === 1
+            ? answers(day(n), ["mail-a", end])
+            : digest(day(n))
+        // No pick of its own: those hold a digest for other reasons.
+        state = step(state, {
+          type: "fetched",
+          digests: [{ ...made, picks: [] }],
+          at: `${day(n)}T20:00:00Z`,
+        })
+      }
+      return state
+    }
+    const at = (end: End | null, last: number): ReadonlyArray<string> =>
+      jobsOf(run(end, last), day(last)).map((j) => j.at)
+    for (const [end, says] of [
+      [null, "new"],
+      ["unread", "unread"],
+      ["waits", "waits"],
+    ] as const)
+      expect(at(end, 30)).toEqual([says])
+    expect(at("unread", 31)).toEqual([])
+    expect(at("waits", 60)).toEqual(["late"])
+    expect(at("waits", 61)).toEqual([])
+    expect(run("waits", 60).digests).toHaveLength(32)
+    expect(run("waits", 61).digests).toHaveLength(31)
   })
 
   it("is searched on its board by what the email named", () => {

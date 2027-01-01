@@ -7,6 +7,7 @@
  * text; a page that shows no posted date is said so (ROUTINE.md §3).
  */
 import type { JSX } from "react"
+import { fingerprintOf } from "@some-ui/core-utils"
 import type { AdjacentFamily, Digest, Track } from "@some-ui/job-desk"
 import {
   ADJACENT_FAMILIES,
@@ -28,10 +29,15 @@ import { phoneJobs } from "@/lib/jobs"
 import type { ScoutFormDraft } from "@/lib/jobs/drafts"
 import { draftOf } from "@/lib/jobs/drafts"
 import { eventJourney } from "@/lib/jobs/journey"
-import type { SuggestedEvent } from "@/lib/jobs/suggested"
 import { everySuggested, scoutTitleOf } from "@/lib/jobs/suggested"
+import type { SuggestedEvent } from "@/lib/jobs/suggested-answers"
 import { SUGGESTED_WORDS } from "@/lib/jobs/suggested-words"
-import { draftVoice, SCOUT_OWNER, scoutOwner } from "@/lib/jobs/voice-forms"
+import {
+  draftedOf,
+  draftVoice,
+  SCOUT_OWNER,
+  scoutOwner,
+} from "@/lib/jobs/voice-forms"
 import {
   cantOpenLink,
   FILE_NAMES,
@@ -132,17 +138,26 @@ export const JobsScout = ({
     (e) => e.type === "scout" && e.scout.suggestionId === paste
   )
   // One that may have turned me down is named only where its row offers this
-  // (C1896). One past its month is, so what I had typed of it isn't lost.
-  const named = everySuggested(state, pacificDay(useMinuteClock())).find(
+  // (C1896). One past its month is, and its row stays while I have typed
+  // something here.
+  const today = pacificDay(useMinuteClock())
+  const named = everySuggested(state, today, draftedOf(drafts)).find(
     ({ job, at, canPaste }) =>
       job.id === paste && at !== "unknown" && (at !== "had" || canPaste)
   )
   const from = isKept || named === undefined ? null : named.job
   const owner = scoutOwner(from?.id)
-  const draft = draftOf(drafts, owner, "scout") ?? startOf(from)
+  const start = startOf(from)
+  const draft = draftOf(drafts, owner, "scout") ?? start
   const jobs = phoneJobs()
-  const change = (said: Partial<ScoutFormDraft>): void =>
-    jobs.draft(owner, { ...draft, ...said })
+  // Back as it began, there is nothing of mine to keep.
+  const change = (said: Partial<ScoutFormDraft>): void => {
+    const next = { ...draft, ...said }
+    jobs.draft(
+      owner,
+      fingerprintOf(next) === fingerprintOf(start) ? null : next
+    )
+  }
   const {
     url,
     title,
