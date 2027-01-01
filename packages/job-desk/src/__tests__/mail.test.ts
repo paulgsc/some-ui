@@ -32,6 +32,7 @@ describe("the family of jobs events read from mail", () => {
       "some-ui.job-step/1",
       "some-ui.job-booking/1",
       "some-ui.job-going-on/1",
+      "some-ui.job-ties/1",
     ])
   })
 
@@ -40,6 +41,7 @@ describe("the family of jobs events read from mail", () => {
     ["sample.application.json", "applied-mail-18c2f0a9b3d4e5f7.json"],
     ["sample.waiting.json", "waiting-mail-18c2f0a9b3d4e5f8.json"],
     ["sample.going-on.json", "going-on-mail-18c2f0a9b3d4e5f9.json"],
+    ["sample.ties.json", "ties-18c2f0a9b3d4e5fa.json"],
   ])("reads %s as its member, under its own name, ready", (file, name) => {
     const parsed = parseMailEvent(sample(file))
     if (!parsed.ok) throw new Error(parsed.problem)

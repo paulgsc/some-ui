@@ -50,6 +50,8 @@ export type {
   TakenPick,
 } from "./applications"
 export { applicationsOf, unnamedIn } from "./applications"
+export type { JobTies } from "./ties"
+export { parseJobTies, tiesFileName, tiesFindings } from "./ties"
 export type { JobGoingOn } from "./going-on"
 export {
   goingOnFileName,

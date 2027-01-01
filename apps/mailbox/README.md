@@ -314,7 +314,8 @@ role, and it is the owner's call, so it is not built.
   paulgsc/some-ui#4550, C3086), what one message says of an appointment an ask led to, named for
   the body's `id`: `booking-`, the ask's id and the Gmail message's; and `going-on-<id>.json` (MB2,
   paulgsc/some-ui#4607, C3099), news that an application goes on, asking nothing, named for the body's `id`
-  as an outcome is. `brief` also takes `drive-takes-YYYYMMDDTHHMMSSZ.json`
+  as an outcome is; and `ties-<message id>.json` (MB2, paulgsc/some-ui#4720, C3178), what ties one email
+  to others, named for the body's `id`: `ties-` and the Gmail message's. `brief` also takes `drive-takes-YYYYMMDDTHHMMSSZ.json`
   (MB2, the owner's route a on paulgsc/some-ui#2401), named for when the build-journal session
   listed Drive's takes folder, in UTC to the second, so each list goes under a new name.
   `brief` also takes `rust-week-YYYY-wNN.json` (MB2, RR12 paulgsc/some-ui#2687), a week of Rust
@@ -364,7 +365,7 @@ role, and it is the owner's call, so it is not built.
   must be UTF-8 JSON with no byte-order mark.
 - **Schema**: the top-level `schema` must be `some-ui.job-digest/1`, `some-ui.job-decisions/1`,
   `some-ui.job-scouts/1`, `some-ui.routine-scene/1`, `some-ui.routine-drama/1`, `some-ui.routine-run/1`,
-  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1`, `some-ui.job-outcome/1` or `some-ui.quickfire-key/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-week/3` for a real step's mock session, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.quickfire-set/1` for a week's Quickfire cards, `some-ui.cut-list/2` for a cards essay, `some-ui.reading/1` for an answer to something said in Quickfire, `some-ui.job-brief/4` (or the earlier `/3` and `/2`) for a next step's brief, `some-ui.job-application/1`, `some-ui.job-waiting/1`, `some-ui.job-step/1`, `some-ui.job-booking/1` and `some-ui.job-going-on/1` for the rest of the family of jobs events read from mail in `outcome`, `some-ui.rust-ask/1` for a Rust Rounds ask and `some-ui.rust-paste/1` for the paste it is
+  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1`, `some-ui.job-outcome/1` or `some-ui.quickfire-key/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-week/3` for a real step's mock session, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.quickfire-set/1` for a week's Quickfire cards, `some-ui.cut-list/2` for a cards essay, `some-ui.reading/1` for an answer to something said in Quickfire, `some-ui.job-brief/4` (or the earlier `/3` and `/2`) for a next step's brief, `some-ui.job-application/1`, `some-ui.job-waiting/1`, `some-ui.job-step/1`, `some-ui.job-booking/1`, `some-ui.job-going-on/1` and `some-ui.job-ties/1` for the rest of the family of jobs events read from mail in `outcome`, `some-ui.rust-ask/1` for a Rust Rounds ask and `some-ui.rust-paste/1` for the paste it is
   about in `prompt`, and `some-ui.rust-answer/1` for the routine's answer to an ask in `brief`). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, an application read from a confirmation, a reply that waits, a list of Drive's takes, a Quickfire set and its key, a cards essay's stamp and `shots`, an answer to something said in Quickfire, a week's `id`, which must be the name's (below), an interview week's question and card ids, and a next step's brief's `outcomeId` (the name's), outcome and top-level keys; the readers validate the full shape.
 - **A scene** is `{"schema":"some-ui.routine-scene/1","answers":"<reflection>","title":"<the
   scene folder's name>","decks":[<read-aloud deck>,<lens deck>]}`, each deck exactly as the
@@ -740,7 +741,8 @@ role, and it is the owner's call, so it is not built.
   message is one event whatever its kind: the Worker keeps `outcome-`, `applied-`,
   `waiting-` and `going-on-` names apart, so a message put under two of them is two files here, and home
   refuses the second (`rewritten`), as it refuses an id it holds as another event; the mail
-  pass never puts a message that has a file of any kind (`MAIL.md`). The tests
+  pass never puts a message that has a file of any kind (`MAIL.md`), but for `ties-`, which is a
+  second file of its message under an id of its own. The tests
   put job-desk's own `src/sample.outcome.json`.
 - **An application read from a confirmation** is
   `{"schema":"some-ui.job-application/1","id","fingerprint","company","title","location","board","on","sent","note"}`
@@ -778,6 +780,17 @@ role, and it is the owner's call, so it is not built.
   paulgsc/some-ui#4607): the event's id, which the name carries; the application's fingerprint; and
   the day and instant it was sent, each as an outcome's. No word of the email. The tests put
   job-desk's own `src/sample.going-on.json`.
+- **What ties an email to others** is
+  `{"schema":"some-ui.job-ties/1","id","on","sent","role","cleaned","sender","ties"}` (`JobTiesSchema` in
+  `@some-ui/job-desk`, mirrored in `src/outcome-shapes.ts`, paulgsc/some-ui#4720): `ties-` and the message's id,
+  which the name carries; the day and instant it was sent; the job it names, 1 to 200 characters, or
+  null; `cleaned`, 1, how each value was cleaned before its code was made; `sender`, null or the domain's
+  code (`site`) and whether the domain reads like the company's name (`isLikeName`); and at most 12 `ties`,
+  each a kind (`thread`, `meeting`, `link` or `posting`) and its `code`. A code is the first 16 hex digits
+  of a SHA-256. Written as `JSON.stringify` writes it, each key once (on one line with
+  no newline at its end, or indented by two spaces with one), so nothing rides in beside what it
+  reads as. Of the email it holds the job's name alone; what a code doesn't hide, `C3179` says. Home doesn't take
+  this kind yet, and refuses one for good, so the routine writes none until a home that does is released and a phone that reads it is installed, and stops while an older home runs. The tests put job-desk's own `src/sample.ties.json`.
 - **A list of the takes Drive holds** is
   `{"schema":"some-ui.drive-takes/1","at","takes":[{"sha256"}]}`: when the build-journal
   session listed Drive's Build Journal takes folder (an instant, which the name carries to the
@@ -1113,7 +1126,11 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `booking-` and the `outcomeId`, a name that does not carry it, a `sent` that is no instant in UTC to the
   whole second, a `says` beyond `booked` and `cancelled`, or an `appointment` beyond `at`, `mode`, `join` and `place`, on a cancelled one, or with a value looser
   than job-desk's), loosens the `going-on` name or `goingOnRefusal` (a key beyond `schema`, `id`,
-  `fingerprint`, `on` and `sent`, or a fingerprint held looser than an outcome's), loosens
+  `fingerprint`, `on` and `sent`, or a fingerprint held looser than an outcome's), loosens the `ties` name or
+  `tiesRefusal` (a key beyond `schema`, `id`, `on`, `sent`, `role`, `cleaned`, `sender` and `ties`, or beyond
+  `site` and `isLikeName`, or `is` and `code`, within them, a code that is not 16 lower-case hex digits, a kind beyond
+  `thread`, `meeting`, `link` and `posting`, more than 12 ties, a `cleaned` other than 1, or a role held looser than
+  `isLine` or past 200 characters, or text that `isPlainlyWritten` refuses), loosens
   `stampRefusal` (an id, a name that does not carry it, an `on` or a `sent` looser than
   job-desk's, for any that uses it), or adds `deploy` or
   `deployed` to `RECORDS`, `ASKED`, `HOME_READS` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`, loosens the `interview-week-step` name or `stepSessionRefusal` (an id other than `step-` and 1 to 64 letters, digits, `-` or `_`, a name that does not carry it, or a schema beyond `some-ui.interview-week/3`),
@@ -1351,6 +1368,11 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   that an application goes on, taken only as `going-on-<id>.json` and held to `some-ui.job-going-on/1`
   and `goingOnRefusal` (`C3099`): which application and the day, and no word of the email;
   `core.test.ts` puts job-desk's sample and pins each refusal.
+  _Checked at the ties amendment (2026-12-31, paulgsc/some-ui#4720; asked "can the mail check keep a scrambled
+  code for each job email's thread, meeting link and company address, plus the job title, on your home server
+  and in your private Jobs mailbox?", the owner answered "yes it can, and also, let's do this"):_ `ROLES` is
+  unchanged; `outcome`'s `also` holds a sixth kind, what ties an email to others, taken only as
+  `ties-<message id>.json` and held to `some-ui.job-ties/1` and `tiesRefusal` (`C3178`): codes and the job's name; `core.test.ts` puts job-desk's sample and pins each refusal.
   _Checked at the applications amendment (2026-12-23, `C2932`: asked "Is it OK to have your
   server keep that 150-day list of jobs you applied to on Cloudflare, so the daily mail check
   keeps working?", the owner answered "Yes, it's okay for both", this and a second question):_
