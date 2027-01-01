@@ -42,8 +42,13 @@ export const PageBody = ({
       // scroll-intent: page — an ordinary document route scrolls as a
       // page; bounded routes take the overflow-hidden branch (docs/ui-fit,
       // docs/session-viewport/02-kill-the-cutoff.md).
-      bounded ? "min-h-0 overflow-hidden" : "overflow-auto",
-      fills && !bounded && "flex flex-col"
+      bounded
+        ? "min-h-0 overflow-hidden"
+        : fills
+          ? // No scroller of its own, so a button the page keeps at its foot
+            // sticks to the screen's (`above-wing-bar`).
+            "flex flex-col overflow-x-clip"
+          : "overflow-auto"
     )}
   >
     {/* Behind the device build's flag, which the build folds away, so the

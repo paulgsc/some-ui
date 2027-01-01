@@ -5,6 +5,7 @@ export {
   isHandheldBox,
   useIsMobile,
 } from "./use-mobile"
+export { useKeyboardUp } from "./use-keyboard-up"
 export { useMediaQuery } from "./use-media-query"
 export { useOverflows } from "./use-overflows"
 export { useFittedPage } from "./use-fitted-page"

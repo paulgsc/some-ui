@@ -2,8 +2,9 @@ import type {
   ComponentPropsWithoutRef,
   ComponentRef,
   HTMLAttributes,
+  ReactNode,
 } from "react"
-import { forwardRef } from "react"
+import { createContext, forwardRef, useContext } from "react"
 import * as SheetPrimitive from "@radix-ui/react-dialog"
 import { cva, type VariantProps } from "class-variance-authority"
 import { X } from "lucide-react"
@@ -53,6 +54,26 @@ const sheetVariants = cva(
   }
 )
 
+/** The same sheet from the bottom, inside the dialog that holds it and its foot. */
+const PANEL =
+  "relative w-full bg-background p-6 shadow-lg border-t gap-4 pointer-events-auto transition ease-in-out group-data-[state=closed]/sheet:duration-300 group-data-[state=open]/sheet:duration-500 group-data-[state=open]/sheet:animate-in group-data-[state=closed]/sheet:animate-out group-data-[state=closed]/sheet:slide-out-to-bottom group-data-[state=open]/sheet:slide-in-from-bottom"
+
+/** The room a sheet keeps for its foot under what it holds; less while that is away. */
+const FOOT_ROOM =
+  "pb-24 rail:pb-6 rail:pl-28 group-has-[[data-wing-bar=away]]/sheet:pb-6 rail:group-has-[[data-wing-bar=away]]/sheet:pl-6"
+
+/**
+ * What every sheet from the bottom carries at its foot: the phone's menu,
+ * which the shell hands in, so it stays in reach under an open sheet
+ * (paulgsc/some-ui#4724). It stands where the page's own does and never
+ * moves: the dialog is the whole screen, holding the sheet that slides and
+ * the foot that doesn't, and a tap beside them goes through to close it.
+ * It gives its room back while the keyboard is up (`data-wing-bar="away"`).
+ * None unless the shell says, and the sheet is then the dialog itself.
+ */
+const SheetFootContext = createContext<ReactNode>(null)
+const SheetFoot = SheetFootContext.Provider
+
 type SheetContentProps = {
   /**
    * Portal target. Defaults to `document.body`; pass an element scoped to a
@@ -67,24 +88,53 @@ type SheetContentProps = {
 const SheetContent = forwardRef<
   ComponentRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, children, container, ...props }, ref) => (
-  <SheetPortal container={container}>
-    <SheetOverlay />
-    <SheetPrimitive.Content
-      ref={ref}
-      className={cn(sheetVariants({ side }), className)}
-      {...props}
-    >
-      {/* Its own plane: under a modal, the page's plane is hidden and out
-          of reach, so what the sheet says lands at the sheet's top. */}
-      <NoticeLayer className="top-3">{children}</NoticeLayer>
+>(({ side = "right", className, children, container, ...props }, ref) => {
+  const given = useContext(SheetFootContext)
+  const foot = side === "bottom" ? given : null
+  const held = (
+    <>
+      {children}
       <SheetPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
         <X className="size-4" />
         <span className="sr-only">Close</span>
       </SheetPrimitive.Close>
-    </SheetPrimitive.Content>
-  </SheetPortal>
-))
+    </>
+  )
+  return (
+    <SheetPortal container={container}>
+      <SheetOverlay />
+      <SheetPrimitive.Content
+        ref={ref}
+        {...props}
+        className={
+          foot === null
+            ? cn(sheetVariants({ side }), className)
+            : // Animated out to nothing, only so it stays while the sheet slides.
+              "group/sheet fixed inset-0 z-50 flex flex-col justify-end data-[state=closed]:animate-out data-[state=closed]:duration-300"
+        }
+        style={
+          foot === null
+            ? props.style
+            : { ...props.style, pointerEvents: "none" }
+        }
+      >
+        {/* Its own plane: under a modal, the page's plane is hidden and out
+          of reach, so what the sheet says lands at its top, or with a foot, whose
+          dialog is the whole screen, at the screen's. */}
+        <NoticeLayer className="top-3">
+          {foot === null ? (
+            held
+          ) : (
+            <>
+              <div className={cn(PANEL, className, FOOT_ROOM)}>{held}</div>
+              {foot}
+            </>
+          )}
+        </NoticeLayer>
+      </SheetPrimitive.Content>
+    </SheetPortal>
+  )
+})
 SheetContent.displayName = SheetPrimitive.Content.displayName
 
 const SheetHeader = ({
@@ -146,6 +196,7 @@ export {
   SheetTrigger,
   SheetClose,
   SheetContent,
+  SheetFoot,
   SheetHeader,
   SheetFooter,
   SheetTitle,

@@ -1,0 +1,23 @@
+{
+  "id": "C3206",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/speak/subjects.ts",
+    "some-ui:apps/www/src/lib/speak/index.ts",
+    "some-ui:apps/mailbox/src/shapes.ts"
+  ],
+  "chose": "What I say with Speak goes by the wing I began it in, as C3205 has it, but a note I talked on over Self, Clock, the start page or Settings goes by their rule: it stays at home unless I tap \"About the app\". It is still shown on the page it was begun on.",
+  "options": [
+    "by the strictest screen it was said over (chosen)",
+    "by where the button was pressed; not chosen: words said over the most personal screens would leave because of that",
+    "end the note as one of those opens; not chosen: it would cut me off mid-sentence"
+  ],
+  "gray": "The owner asked for a note that goes on as the screen changes, and not whose words it is then.",
+  "undo": "Record a call that moves this one, and take `talkedOver` out of apps/www/src/lib/speak.",
+  "refs": [
+    "#4724",
+    "#4548"
+  ],
+  "moves": "C3205"
+}

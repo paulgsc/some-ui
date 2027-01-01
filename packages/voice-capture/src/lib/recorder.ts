@@ -32,7 +32,7 @@ export const RECORDING_FAILURE_COPY: Record<RecordingFailure, string> = {
   denied:
     "The microphone is off for Some UI. Turn it on under Android Settings → Apps → Some UI → Permissions → Microphone, then try again.",
   busy: "Another app is using the microphone. Try again once it lets go.",
-  elsewhere: "Another screen is recording. Stop that one, then try again.",
+  elsewhere: "You're already recording. Stop that one, then try again.",
   full: "This phone is full, so nothing was recorded. Make room under Settings, My data, What fills this phone, then try again.",
   unsupported: "This phone's web view can't record audio.",
   failed: "The microphone didn't start. Try again.",

@@ -116,6 +116,7 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "packages/ui/soundbites/src/lib/policy.ts#SOUNDBITE_TAKE_MAX_BYTES": ONE_ITEM,
   "apps/www/src/lib/leetype-takes/index.ts#MAX_MS": ONE_ITEM,
   "apps/www/src/lib/idea-takes/index.ts#MAX_MS": ONE_ITEM,
+  "apps/www/src/lib/speak/index.ts#MAX_MS": ONE_ITEM,
   "apps/www/src/lib/library-takes/index.ts#MAX_MS": ONE_ITEM,
   "apps/www/src/lib/episode-feedback/video-notes/takes.ts#MAX_MS": ONE_ITEM,
   "apps/www/src/lib/pinch-zoom/model.ts#MAX_SCALE": NOT_A_BOUND,

@@ -18,6 +18,7 @@ import { rustRoundsDesk, rustWeekDesk } from "@/lib/rust-rounds"
 import { phoneSceneVoice } from "@/lib/scene-voice"
 import { reflections } from "@/lib/session-reflection"
 import { onSoundbitesKept, soundbiteKeeping } from "@/lib/soundbite-keeping"
+import { speakDesk } from "@/lib/speak"
 import { onStudioKept, studioKeeping } from "@/lib/studio-keeping"
 import { phoneVoiceHome } from "@/lib/voice-home"
 import { wireVoiceMarks } from "@/lib/voice-marks"
@@ -58,6 +59,7 @@ export function watchVoiceNotes(): () => void {
         hunchTakesDesk.phone().takes.subscribe(copySoon),
         quickfireDesk.phone().takes.subscribe(copySoon),
         dayTakesDesk.phone().takes.subscribe(copySoon),
+        speakDesk.phone().takes.subscribe(copySoon),
         leetypeTakesDesk.phone().takes.subscribe(copySoon),
         rustRoundsDesk.phone().takes.subscribe(copySoon),
         ideaTakesDesk.phone().subscribe(copySoon),

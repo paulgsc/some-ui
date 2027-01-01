@@ -1,0 +1,22 @@
+{
+  "id": "C3200",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/mobile-shell/index.tsx",
+    "some-ui:apps/www/src/components/composer/session-composer.tsx",
+    "some-ui:scripts/speak-about.allowlist"
+  ],
+  "chose": "Where there is no Speak: a lesson, where Reflect already takes what is said and its daily run reads it for wishes about the app; the new-session screen, whose own five tabs leave no room for it at the largest text; and centred dialogs and small pop-up menus. A note still under way as a lesson or the new-session screen opens ends there, kept, and says so.",
+  "options": [
+    "leave those out, and name them (chosen)",
+    "a second menu under the new-session screen's own tabs; not chosen: at twice the text size the list is cut off",
+    "Speak as a sixth of those tabs; not chosen: the labels run into each other"
+  ],
+  "gray": "The owner asked for it on every screen, and these either have a way already or no room.",
+  "undo": "Hand the shell's menu to a bounded screen (`_dashboard.tsx`), or to `DialogContent` as `SheetContent` takes it.",
+  "refs": [
+    "#4724",
+    "#4548"
+  ]
+}

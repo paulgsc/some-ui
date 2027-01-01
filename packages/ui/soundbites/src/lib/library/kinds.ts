@@ -90,6 +90,8 @@ export type TakeNames = {
   readonly unit?:
     | ((unit: string, side: string | null) => string | null)
     | undefined
+  /** What a note said from the phone's menu is about, by its ref: "Jobs, a request" (#4724). */
+  readonly screen?: ((ref: string) => string | null) | undefined
   /** The half a bite was in: "2nd half". */
   readonly half?: ((half: string) => string | null) | undefined
 }
@@ -270,10 +272,10 @@ export const ABOUT_PORTS: Readonly<Record<OtherOf, AboutPort>> = {
       ]),
     }
   },
-  soundbite: ({ ref }, _names, words) => ({
+  soundbite: ({ ref }, names, words) => ({
     kind: "soundbite",
     topic: null,
-    parts: [words.soundbiteFrom(ref)],
+    parts: [names.screen?.(ref) ?? words.soundbiteFrom(ref)],
   }),
   lens: ({ ref }) => ({ kind: "lens", topic: null, parts: [spoken(ref)] }),
   leetype: ({ ref }) => {

@@ -5,7 +5,7 @@
  * nothing.
  */
 import { simulatedPage } from "@voice-capture/lib/pattern-testing"
-import { elementPlayer } from "@voice-capture/lib/player"
+import { elementPlayer, stopPlaying } from "@voice-capture/lib/player"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 class FakeAudio {
@@ -79,6 +79,24 @@ describe("the kit's player (VC4)", () => {
     expect(revoked).toEqual(["blob:1", "blob:2"])
     page.hide()
     expect(revoked).toEqual(["blob:1", "blob:2"])
+  })
+
+  it("stops every playback under way, and only those (#4724)", () => {
+    const page = simulatedPage()
+    const player = elementPlayer(page.watch)
+    player.play(new Blob(["a"])).stop()
+    player.play(new Blob(["b"]))
+    elementPlayer(page.watch).play(new Blob(["c"]))
+    stopPlaying()
+    expect(FakeAudio.made.map(({ playing }) => playing)).toEqual([
+      false,
+      false,
+      false,
+    ])
+    expect(revoked).toEqual(["blob:1", "blob:2", "blob:3"])
+    stopPlaying()
+    expect(revoked).toHaveLength(3)
+    expect(page.watchers()).toBe(0)
   })
 
   it.each(["play() is refused", "the media fails"] as const)(

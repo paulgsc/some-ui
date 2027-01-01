@@ -35,6 +35,12 @@ interface ImportMetaEnv {
    * drops every branch but the authorship record's.
    */
   readonly VITE_PAGES_SITE?: "true" | ""
+  /**
+   * `"true"` in the `mobile` profile's builds, the ui-fit phone page's among
+   * them (vite.config.ts `define`). Read inline by the shell, so a web build
+   * drops the phone's menu whole.
+   */
+  readonly VITE_PHONE_BUILD?: "true" | ""
 
   /**
    * The commit this build is made from (`buildCommit` in vite.config.ts),

@@ -24,7 +24,7 @@ export {
   stopped,
 } from "./lib/home-play"
 export type { Playback, Player, WatchPage } from "./lib/player"
-export { audioPlayer, elementPlayer } from "./lib/player"
+export { audioPlayer, elementPlayer, stopPlaying } from "./lib/player"
 export type {
   ObservedEnding,
   TakeBound,

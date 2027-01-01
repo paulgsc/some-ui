@@ -181,7 +181,8 @@ export const ROOMS: ReadonlyArray<Room> = [
     tab: "Study",
     nav: "Sessions",
   },
-  { id: "soundbites", wing: "practice", roots: ["/soundbites"], tab: "Bites" },
+  // Speak takes its place in the bar (#4724); the page goes in a change of its own.
+  { id: "soundbites", wing: "practice", roots: ["/soundbites"] },
   // Opened from Practice Home's card (#2235, the owner's D2), not a tab.
   { id: "rust-rounds", wing: "practice", roots: ["/rust-rounds"] },
   // Opened from Practice Home's card too (#4471), not a tab.

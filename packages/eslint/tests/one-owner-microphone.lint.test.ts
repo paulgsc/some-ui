@@ -552,7 +552,7 @@ describe("lint: one-owner/no-local-take-words", () => {
     ],
     [
       "a template starting with the kit's line",
-      "export const said = (n: number) => `Another screen is recording. ${n}`",
+      "export const said = (n: number) => `You're already recording. ${n}`",
     ],
     [
       "JSX text",

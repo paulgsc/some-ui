@@ -163,6 +163,13 @@ export const PHONE_LIMITS = {
     key: SEND_HOME,
     then: UNTIL_HOME,
   },
+  spoken: {
+    what: "Notes you said from the menu",
+    standing: waiting,
+    atLimit: "refused",
+    key: SEND_HOME,
+    then: UNTIL_HOME,
+  },
   quickfireTakes: {
     what: "Quickfire reasons",
     standing: waiting,

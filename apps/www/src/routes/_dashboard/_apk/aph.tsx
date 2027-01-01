@@ -6,12 +6,14 @@ import {
   exchangeWithHome,
   readFromHome,
 } from "@some-ui/aph"
+import { cn } from "@some-ui/core-utils"
 import type { Offer } from "@some-ui/engagement"
 import { pageVisit, watchVisit } from "@some-ui/engagement"
 import { useShelf } from "@some-ui/react-hooks"
 import { createFileRoute, Outlet } from "@tanstack/react-router"
 
 import type { AphKeeping } from "@/lib/home-link/aph"
+import { useDeclaredFit } from "@/lib/route-bounds"
 import { ScreenVisitContext } from "@/lib/screen-visit"
 import { DeviceAphLane } from "@/components/aph/device-aph-lane"
 import type { View } from "@/components/view-strip"
@@ -45,10 +47,16 @@ const AphLayout = (): JSX.Element => {
   const [visit] = useState(() => pageVisit(document))
   useEffect(() => watchVisit(visit, document), [visit])
   useShelf(visit, "views", STRIP)
+  const fit = useDeclaredFit()
 
   return (
     <ScreenVisitContext.Provider value={visit}>
-      <div className="mx-auto flex w-full max-w-md flex-col gap-4">
+      <div
+        className={cn(
+          "mx-auto flex w-full max-w-md flex-col gap-2",
+          fit === "fills" && "flex-1"
+        )}
+      >
         {import.meta.env.VITE_DEVICE_BACKEND === "true" ? (
           <DeviceAphLane aph={APH} />
         ) : null}

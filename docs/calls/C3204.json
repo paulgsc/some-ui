@@ -1,0 +1,23 @@
+{
+  "id": "C3204",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/aph/src/components/aph-log/index.tsx",
+    "some-ui:apps/www/src/components/jobs/scout.tsx",
+    "some-ui:apps/www/src/components/mobile-shell/index.tsx",
+    "some-ui:apps/www/src/routes/_dashboard/_apk/aph/index.tsx"
+  ],
+  "chose": "Now that Self and Jobs have the bottom menu, a page's main button is never under it, on a window of any height. On Self's Log the rows sit closer, the two step buttons stand either side of the figure, Theirs lists two waiting entries before \"older\" in place of four, \"~ approx\" is the first of the labels, and the keypad's keys get shorter on a short screen. Where even that is too little, or with larger text, Save stays above the menu, over the keys, which scroll. On Jobs' Scout, \"Why this one\" and its \"Tap to talk\" come first. While the keyboard is up the menu is gone, on a page and in a sheet, a note under way going on without it.",
+  "options": [
+    "fit the two pages to the room there is (chosen)",
+    "keep the pages as they were and scroll to the button; not chosen: Self is logged on every day, in one view",
+    "no menu on those pages; not chosen: the owner asked for it on every screen"
+  ],
+  "gray": "The owner asked for the menu on every screen, and not where a page's own rows go to make room.",
+  "undo": "Record a call that moves this one, and put the step buttons back in a row of their own under the figure.",
+  "refs": [
+    "#4724",
+    "#4548"
+  ]
+}

@@ -214,11 +214,22 @@ export const JobsScout = ({
 
   return (
     <div className="flex flex-col gap-5">
-      <section className="flex flex-col gap-3 rounded-xl border p-3">
+      <section className="flex flex-col gap-2 rounded-xl border p-3">
         <h2 className="font-semibold">
           {from === null ? "Found one yourself?" : SUGGESTED_WORDS.paste}
         </h2>
         {from !== null && <LookFor job={from} />}
+        {/* First: its microphone is then above the phone's menu at any height. */}
+        <Label htmlFor="scout-why" className={sectionHeading}>
+          Why this one
+        </Label>
+        <Input
+          id="scout-why"
+          maxLength={MAX_NOTE}
+          value={why}
+          onChange={(e) => change({ why: e.target.value })}
+        />
+        {from === null && <VoiceNotes owner={SCOUT_OWNER} hint={sayWhyAloud} />}
         <Label htmlFor="scout-url" className={sectionHeading}>
           Link
         </Label>
@@ -303,15 +314,6 @@ export const JobsScout = ({
             onToggle={(f) => change({ family: f })}
           />
         )}
-        <Label htmlFor="scout-why" className={sectionHeading}>
-          Why this one
-        </Label>
-        <Input
-          id="scout-why"
-          maxLength={MAX_NOTE}
-          value={why}
-          onChange={(e) => change({ why: e.target.value })}
-        />
         <Label htmlFor="scout-text" className={sectionHeading}>
           {postingTextLabel(needsText)}
         </Label>
@@ -323,7 +325,6 @@ export const JobsScout = ({
           value={postingText}
           onChange={(e) => change({ postingText: e.target.value })}
         />
-        {from === null && <VoiceNotes owner={SCOUT_OWNER} hint={sayWhyAloud} />}
         <Button type="button" disabled={!ready || busy} onClick={add}>
           Add to my scouts
         </Button>

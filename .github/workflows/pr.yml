@@ -813,6 +813,12 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: nix develop .#ci --command node scripts/check-figures.ts --base "origin/$BASE_REF"
+      # SAB1 (docs/monorepo-boundaries.md, "What is open says so"): the same kind
+      # of count, over things a phone surface opens without saying what they are.
+      - name: Check that what is open says so
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: nix develop .#ci --command node scripts/check-speak-about.ts --base "origin/$BASE_REF"
       # SN1 (docs/monorepo-boundaries.md, "Inside a React package"): the same
       # kind of count, over listener sets written by hand beside core-utils'
       # createListeners.

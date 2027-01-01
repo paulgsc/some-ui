@@ -7,6 +7,7 @@
  * finishing it; elsewhere the header leads to the foyer.
  */
 
+import type { JSX } from "react"
 import type * as ReactRouterModule from "@tanstack/react-router"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -31,6 +32,12 @@ vi.mock(
   }
 )
 
+// Its own tests hold it (`components/speak`): here, that it is there.
+vi.mock("@/components/speak", () => ({
+  SpeakTab: (): JSX.Element => <button type="button">Speak</button>,
+  useSpeaking: (): boolean => false,
+}))
+
 const { MobileNav, MobileSettingsLink, MobileWayOut } =
   await import("@/components/mobile-shell")
 
@@ -50,7 +57,7 @@ describe("MobileNav", () => {
 
     expect(targetOf("Home")).toBe("/practice")
     expect(targetOf("Study")).toBe("/sessions")
-    expect(targetOf("Bites")).toBe("/soundbites")
+    expect(screen.queryByText("Bites")).toBeNull()
     expect(screen.queryByText("aph")).toBeNull()
     expect(
       screen.getByText("Study").closest("a")?.getAttribute("aria-current")
@@ -65,12 +72,32 @@ describe("MobileNav", () => {
     expect(screen.queryByText("Bites")).toBeNull()
   })
 
-  it("has no bar in a wing of one room, or in the foyer", () => {
-    for (const pathname of ["/aph", "/foyer", "/auth"]) {
+  it("has a wing of one room's own name, and the foyer's start (C3197)", () => {
+    for (const [pathname, label, home] of [
+      ["/jobs/brief/mail-1", "Jobs", "/jobs"],
+      ["/aph/history", "Self", "/aph"],
+      ["/cast", "Cast", "/cast"],
+      ["/foyer", "Start", "/foyer"],
+    ] as const) {
       const { container } = render(<MobileNav pathname={pathname} />)
-      expect(container.querySelector("nav"), pathname).toBeNull()
+      expect(targetOf(label), pathname).toBe(home)
+      expect(container.querySelectorAll("a"), pathname).toHaveLength(1)
       cleanup()
     }
+  })
+
+  it("ends in Speak on every page, in a tab's own look", () => {
+    for (const pathname of ["/sessions", "/jobs", "/foyer", "/settings/data"]) {
+      const { container } = render(<MobileNav pathname={pathname} />)
+      const tabs = [...(container.querySelector("nav")?.children ?? [])]
+      expect(tabs.at(-1)?.textContent, pathname).toBe("Speak")
+      cleanup()
+    }
+  })
+
+  it("has none where no wing is", () => {
+    const { container } = render(<MobileNav pathname="/auth" />)
+    expect(container.querySelector("nav")).toBeNull()
   })
 
   it("gives Settings a bar of its pages, and More for the rest (MD1)", () => {

@@ -3,7 +3,10 @@
  * holding the current wing's rooms and nothing of another wing's, and a header
  * that names the wing and leads back to the foyer, where a wing is chosen.
  * The front desk (Settings) has a bar of its own, of its pages, the same shape
- * (`deskBar`, lib/front-desk; MY-DATA MD1, paulgsc/some-ui#2475).
+ * (`deskBar`, lib/front-desk; MY-DATA MD1, paulgsc/some-ui#2475). Every page
+ * has one (#4724, C3197): a wing of one room shows its own name, the foyer
+ * its start, and each ends in Speak (`components/speak`), a note about what is
+ * on the screen. A sheet from the bottom carries the same bar at its foot.
  *
  * Route links, not tabs (`BottomTabBar` switches panes in one page), so a
  * `<nav>` with `aria-current="page"`. Phone build only (`MOBILE_APP`); every
@@ -13,10 +16,10 @@
  * Along the bottom, the bar leaves as the page scrolls down and returns as it
  * scrolls up (docs/calls/C2989.json); as a rail it stays (C2990).
  */
-import type { ComponentType, JSX } from "react"
+import type { ComponentPropsWithRef, ComponentType, JSX } from "react"
 import type { FileRoutesByTo } from "@/routeTree.gen"
 import { cn } from "@some-ui/core-utils"
-import { useShowOnScrollUp } from "@some-ui/react-hooks"
+import { useKeyboardUp, useShowOnScrollUp } from "@some-ui/react-hooks"
 import {
   BrandMark,
   HomeGlyph,
@@ -27,7 +30,6 @@ import {
   SheetTitle,
   SheetTrigger,
   StudyGlyph,
-  TalkGlyph,
 } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 import {
@@ -50,14 +52,17 @@ import { isOnMobileSurface } from "@/lib/app-surface"
 import { hasAudience } from "@/lib/build-profile"
 import { DESK_ROOT, deskBar, FRONT_DESK_WORDS, pageOf } from "@/lib/front-desk"
 import { FOYER, owns, tabsOf, wingOf } from "@/lib/wings"
+import { SpeakNotices, SpeakTab, useSpeaking } from "@/components/speak"
+import { WING_GLYPHS } from "@/components/wing-glyph"
 
 type Glyph = ComponentType<{ className?: string }>
 
-/** Each tab's glyph, by room or desk page; one without gets no icon. */
+/** Each tab's glyph, by room, wing or desk page; one without gets no icon. */
 const GLYPHS: Partial<Record<string, Glyph>> = {
+  ...WING_GLYPHS,
+  start: HomeGlyph,
   "practice-home": HomeGlyph,
   sessions: StudyGlyph,
-  soundbites: TalkGlyph,
   journal: Clapperboard,
   "game-week": Trophy,
   clock: Clock,
@@ -93,6 +98,8 @@ export type Bar = {
  * (`tests/ui-fit/settings-bar-fit.spec.ts`).
  */
 const DENSE_FROM = 4
+/** Past this many, the rail's tabs touch: the desk's six on a phone 360px tall. */
+const FULL_RAIL = 5
 
 const tabLook = (active: boolean, dense: boolean): string =>
   cn(
@@ -121,11 +128,15 @@ const TabMark = ({
 const TabLink = ({
   tab,
   dense,
+  ...rest
 }: {
   tab: BarTab
   dense: boolean
-}): JSX.Element => (
+  /** What a sheet's close hands its child (`Leaves`). */
+} & Pick<ComponentPropsWithRef<"a">, "onClick" | "ref">): JSX.Element => (
   <Link
+    onClick={rest.onClick}
+    ref={rest.ref}
     to={tab.to}
     aria-current={tab.active ? "page" : undefined}
     className={tabLook(tab.active, dense)}
@@ -134,6 +145,16 @@ const TabLink = ({
     {tab.label}
   </Link>
 )
+
+/** In a sheet's foot, a tab that leaves closes the sheet first, as its X does. */
+const Leaves = ({
+  foot,
+  children,
+}: {
+  foot: boolean
+  children: JSX.Element
+}): JSX.Element =>
+  foot ? <SheetClose asChild>{children}</SheetClose> : children
 
 /**
  * More: a tab that opens the rest of the bar's pages as a list from the
@@ -212,17 +233,32 @@ function deskBarAt(pathname: string): Bar | null {
 }
 
 /**
- * The bar at `pathname`: its wing's rooms on this surface, or the desk's
- * pages; none where a wing's bar would hold fewer than two. The shell asks
- * too, to make room for the bar where it is a rail (`rail:`).
+ * The bar at `pathname`: its wing's rooms on this surface, the wing itself
+ * where it has no tabs, the foyer's start, or the desk's pages. The shell
+ * asks too, to make room for the bar where it is a rail (`rail:`).
  */
 export function barOf(pathname: string): Bar | null {
+  if (pathname === FOYER)
+    return {
+      name: "Start",
+      tabs: [{ id: "start", label: "Start", to: FOYER, active: true }],
+      more: [],
+    }
   const wing = wingOf(pathname)
   if (wing === undefined) return deskBarAt(pathname)
   const tabs = tabsOf(wing.id).filter((room) =>
     room.roots.every(isOnMobileSurface)
   )
-  if (tabs.length < 2) return null
+  if (tabs.length === 0)
+    return wing.home === null
+      ? null
+      : {
+          name: wing.name,
+          tabs: [
+            { id: wing.id, label: wing.name, to: wing.home, active: true },
+          ],
+          more: [],
+        }
   return {
     name: wing.name,
     tabs: tabs.map((room) => ({
@@ -254,22 +290,40 @@ const AWAY =
   "upright:not-has-focus-visible:pointer-events-none upright:not-has-focus-visible:translate-y-3 upright:not-has-focus-visible:opacity-0"
 
 /**
- * The current wing's bar, or the desk's. A wing of one room (Self) has none:
- * its room's own views are the only navigation it needs. The foyer has none
- * either.
+ * While the keyboard is up, on a page or in a sheet: gone, since it would lie
+ * over the field being typed in, in the little room there is left. A note
+ * under way goes on without it, and it is back when the keyboard goes.
  */
+const TYPING = "invisible"
+
+/**
+ * In a sheet: where the page's bar stands, over the sheet's own foot, which
+ * keeps the room under what it holds (`SheetFoot`).
+ */
+const FOOT =
+  "pointer-events-auto upright:fixed upright:inset-x-3 upright:bottom-[max(0.75rem,env(safe-area-inset-bottom))] upright:m-0"
+
+/** The current wing's bar, the foyer's or the desk's. */
 export const MobileNav = ({
   pathname,
   href = pathname,
+  foot = false,
 }: {
   pathname: string
+  /** The bar a sheet carries at its foot, in place of the page's under it. */
+  foot?: boolean
   /** The whole location: a page's views by search each open with the bar. */
   href?: string
 }): JSX.Element | null => {
-  const shown = useShowOnScrollUp("page", href)
+  const scrolledTo = useShowOnScrollUp("page", href)
+  const speaking = useSpeaking()
+  const isTyping = useKeyboardUp()
+  const shown = (scrolledTo || speaking || foot) && !isTyping
   const bar = barOf(pathname)
   if (bar === null) return null
-  const dense = bar.tabs.length + (bar.more.length > 0 ? 1 : 0) >= DENSE_FROM
+  // Speak's too, which every bar ends in.
+  const count = bar.tabs.length + (bar.more.length > 0 ? 2 : 1)
+  const dense = count >= DENSE_FROM
   return (
     // Floating: the page runs on under it, so the screen ends in the room
     // and not at a line.
@@ -278,17 +332,31 @@ export const MobileNav = ({
       data-wing-bar={shown ? "shown" : "away"}
       className={cn(
         "transition-[opacity,translate] motion-reduce:transition-none",
-        !shown && AWAY,
+        !shown && (isTyping ? TYPING : AWAY),
         "bg-card border-border/50 sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 mx-3 mb-[max(0.75rem,env(safe-area-inset-bottom))] flex h-[4.5rem] shrink-0 items-center rounded-[1.75rem] border px-1 shadow-lg rail:fixed rail:top-3 rail:bottom-3 rail:left-3 rail:m-0 rail:h-auto rail:w-[5.25rem] rail:flex-col rail:justify-center rail:px-0 rail:py-3",
-        dense ? "rail:gap-1" : "rail:gap-3"
+        foot && FOOT,
+        count > FULL_RAIL ? "rail:gap-0" : dense ? "rail:gap-1" : "rail:gap-3"
       )}
     >
       {bar.tabs.map((tab) => (
-        <TabLink key={tab.id} tab={tab} dense={dense} />
+        <Leaves key={tab.id} foot={foot}>
+          <TabLink tab={tab} dense={dense} />
+        </Leaves>
       ))}
-      {bar.more.length > 0 ? (
+      {bar.more.length === 0 ? null : foot ? (
+        // More's own list carries this bar too: there it closes the list.
+        <SheetClose asChild>
+          <button type="button" className={tabLook(false, dense)}>
+            <TabMark glyph={Ellipsis} active={false} />
+            {FRONT_DESK_WORDS.more}
+          </button>
+        </SheetClose>
+      ) : (
         <MoreTab key={pathname} more={bar.more} dense={dense} />
-      ) : null}
+      )}
+      <SpeakTab className={(isOn) => tabLook(isOn, dense)} />
+      {/* Over the sheet; the page's are the shell's. */}
+      {foot && <SpeakNotices />}
     </nav>
   )
 }

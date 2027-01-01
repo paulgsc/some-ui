@@ -38,6 +38,7 @@ import { libraryTakesDesk } from "@/lib/library-takes"
 import { quickfireDesk } from "@/lib/quickfire"
 import { rustWeekDesk } from "@/lib/rust-rounds"
 import { reflections } from "@/lib/session-reflection"
+import { speakDesk } from "@/lib/speak"
 import { phoneVoiceHome } from "@/lib/voice-home"
 import { doneWaiting, goingStraight, isGone } from "@/lib/voice-home/model"
 import type {
@@ -189,6 +190,8 @@ export const voiceLane: LaneOf<"voice"> = {
     useSyncExternalStore(hunches.subscribe, hunches.getSnapshot)
     const quickfire = quickfireDesk.phone().takes
     useSyncExternalStore(quickfire.subscribe, quickfire.getSnapshot)
+    const spoken = speakDesk.phone().takes
+    useSyncExternalStore(spoken.subscribe, spoken.getSnapshot)
     const days = dayTakesDesk.phone().takes
     useSyncExternalStore(days.subscribe, days.getSnapshot)
     const leetype = leetypeTakesDesk.phone().takes

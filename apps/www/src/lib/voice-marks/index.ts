@@ -23,6 +23,8 @@ export type MarkFrom =
   | "jobs-answer"
   | "scene"
   | "soundbite"
+  /** Notes said on a screen: soundbites to home, kept apart here. */
+  | "speak"
   | "lens"
   | "leetype"
   | "rust-round"

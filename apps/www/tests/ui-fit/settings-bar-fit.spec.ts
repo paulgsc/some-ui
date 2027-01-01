@@ -18,7 +18,7 @@ const PAGE = servePhonePage()
 
 /**
  * The phone's sizes, and a narrow phone on its side: 360px is the shortest
- * height a phone held sideways gives, and the rail's five tabs are what
+ * height a phone held sideways gives, and the rail's six tabs are what
  * that height has to hold. The shared matrix's sideways phone is 390px tall.
  */
 const SIZES = [
@@ -112,6 +112,7 @@ test.describe("Settings' bar of pages fits the phone", () => {
         "Home",
         "My data",
         "More",
+        "Speak",
       ])
       expect(inside(at.bar, at.screen), "the bar leaves the screen").toBe(true)
       expect(at.barCutX, "the bar is wider than it is").toBeLessThanOrEqual(1)

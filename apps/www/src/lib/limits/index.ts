@@ -263,6 +263,18 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     },
   },
   {
+    id: "spoken",
+    concern: "phone",
+    words: PHONE_LIMITS.spoken,
+    unit: "count",
+    opens: recordings("soundbite"),
+    sources: [`${WWW}/speak/index.ts#SPOKEN_MAX`],
+    read: async (): Promise<LimitCount> => {
+      const { speakDesk, SPOKEN_MAX } = await import("@/lib/speak")
+      return deskCount(speakDesk, SPOKEN_MAX)
+    },
+  },
+  {
     id: "quickfireTakes",
     concern: "phone",
     words: PHONE_LIMITS.quickfireTakes,

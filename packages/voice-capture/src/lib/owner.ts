@@ -7,7 +7,7 @@
  *
  * A second claim while one is held is refused, never queued and never taken
  * from the holder: the take that asked ends `blocked` with the reason
- * `elsewhere` ("Another screen is recording."), the issue's recommended
+ * `elsewhere` ("You're already recording."), the issue's recommended
  * answer.
  *
  * The phone runs one WebView, so one owner per page is one per phone. The

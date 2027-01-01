@@ -25,6 +25,8 @@
  * - a soundbite (`@some-ui/soundbites`' store, handed in then too,
  *   `lib/soundbite-keeping`; HF5 #2180): `soundbite`, how it came to be
  *   recorded, when it was; its record goes as a study note (`./notes`);
+ * - a note said on a screen (`lib/speak`, #4724): `soundbite` too, what it is
+ *   about (`jobs:brief:<id>`), when said; it has no record;
  * - a grammar-lens take (`lib/lens-takes`): `lens`, the line, when taken;
  * - a hunch spoken in the shop (`lib/hunch-takes`): `hunch`, the hunch's
  *   name, when said;
@@ -80,6 +82,7 @@ import type { QuickfireTake } from "@/lib/quickfire"
 import type { RustRoundTake } from "@/lib/rust-rounds"
 import type { KeptSceneNote } from "@/lib/scene-voice"
 import type { Reflection } from "@/lib/session-reflection/policy"
+import type { SpokenNote } from "@/lib/speak"
 import type { Take as DeskTake } from "@/lib/takes-desk"
 import type { VoiceOf, VoiceOut } from "@/lib/voice-home/model"
 
@@ -300,6 +303,13 @@ export const libraryNote: (take: LibraryTake) => VoiceOut = deskNote(
   (take) =>
     refOf(spokenPartOfLine(take.line) === null ? `take:${take.id}` : take.line)
 )
+
+/**
+ * A note said on a screen, as home is told it: a soundbite whose ref is what
+ * it is about (`lib/speak/subjects`), where one from the Soundbites page says
+ * how it came to be recorded.
+ */
+export const spokenNote: (take: SpokenNote) => VoiceOut = deskNote("soundbite")
 
 /** A soundbite, as home is told it. */
 export function soundbiteNote(bite: Soundbite): VoiceOut {

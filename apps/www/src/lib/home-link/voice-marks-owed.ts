@@ -121,7 +121,7 @@ function standingsRead(
 ): ReadonlyMap<string, boolean> {
   return new Map(
     listed
-      .filter(({ note }) => readNow(note.of))
+      .filter(({ note, from }) => readNow(from ?? note.of))
       .map(({ note, aside }) => [note.id, aside !== undefined])
   )
 }
@@ -175,7 +175,7 @@ export function settleMarks(listed: ReadonlyArray<Candidate>): void {
 export function oweMarks(listed: ReadonlyArray<Candidate>): void {
   const home = phoneVoiceHome()
   const now = new Date().toISOString()
-  for (const { note, aside } of listed) {
-    if (aside !== undefined) home.owe(note.id, aside ?? now, note.of)
+  for (const { note, aside, from } of listed) {
+    if (aside !== undefined) home.owe(note.id, aside ?? now, from ?? note.of)
   }
 }

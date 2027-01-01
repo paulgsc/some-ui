@@ -1,0 +1,21 @@
+{
+  "id": "C3199",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/speak/subjects.ts",
+    "some-ui:apps/www/src/lib/home-link/voice-out.ts"
+  ],
+  "chose": "A note said from the menu goes home as a soundbite, the kind Bites' recordings are, with what it is about as its `ref`: the wing, the screen and the thing its address names (`jobs:brief:<id>`). An old soundbite's `ref` says how it was recorded and never starts with a wing, so the two are told apart. It has no record beside it, so its sound leaves the phone once home says it holds that recording. It may run three minutes, as a take on Takes may.",
+  "options": [
+    "the soundbite's kind, its ref saying what it is about (chosen)",
+    "a kind of its own; not chosen: home and the mailbox would each need a release to learn what they already take",
+    "a Studio take; not chosen: it goes on the conveyor, and its ref says nothing of the screen"
+  ],
+  "gray": "The owner said this is what Bites already is, and left what home is told of it and how long one may be.",
+  "undo": "Record a call that moves this one, and change `spokenNote`. Notes already home keep their ref.",
+  "refs": [
+    "#4724",
+    "#4548"
+  ]
+}

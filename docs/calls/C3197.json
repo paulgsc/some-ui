@@ -1,0 +1,16 @@
+{
+  "id": "C3197",
+  "made": "2026-12-31",
+  "by": "owner",
+  "paths": [
+    "some-ui:apps/www/src/components/mobile-shell/index.tsx",
+    "some-ui:apps/www/src/components/speak/index.tsx",
+    "some-ui:apps/www/src/routes/_dashboard/_apk/soundbites.tsx"
+  ],
+  "chose": "Speaking a note is an ordinary tab of the phone's bottom menu, in the place Bites had, and the menu is on every screen. Nothing floats, and nothing pushes the menu away. The Bites page goes, and this takes over what it was for.",
+  "undo": "Give Bites its page and its tab back, and take Speak out of the menu.",
+  "refs": [
+    "#4724",
+    "#4548"
+  ]
+}

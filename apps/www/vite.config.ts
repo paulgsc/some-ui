@@ -499,6 +499,13 @@ export default defineConfig(({ command, mode }): UserConfig => ({
     "import.meta.env.VITE_PAGES_SITE": JSON.stringify(
       isPagesSiteBuild ? "true" : ""
     ),
+    // The phone's own surface, for the shell (routes/_dashboard.tsx): read
+    // inline, as VITE_DEVICE_BACKEND is, so a web build drops the menu and
+    // what it records with. The ui-fit phone page draws the same shell with
+    // no device backend, so it can't be that flag.
+    "import.meta.env.VITE_PHONE_BUILD": JSON.stringify(
+      isMobileBuild ? "true" : ""
+    ),
     ...(command === "serve" &&
     fileHost.source !== "container" &&
     !loadEnv(mode, import.meta.dirname, "VITE_").VITE_FILE_HOST_ENDPOINT

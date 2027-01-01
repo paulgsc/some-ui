@@ -95,6 +95,8 @@ export type TakeNoticesProps = {
   full?: string | Refusal | undefined
   /** `TakeItemProps["fullPage"]`. */
   fullPage: RoomPage
+  /** Called once what the last take came to is closed. */
+  onDismiss?: (() => void) | undefined
 }
 
 /**
@@ -108,6 +110,7 @@ export const TakeNotices = ({
   words = TAKE_WORDS,
   full,
   fullPage,
+  onDismiss,
 }: TakeNoticesProps): JSX.Element | null => {
   if (full !== undefined)
     return (
@@ -134,12 +137,14 @@ export const TakeNotices = ({
         <RefusalNotice
           key={sayingOf(said, line)}
           refusal={toPage(line, page)}
+          dismissible
+          onDismiss={onDismiss}
           saidProps={{ "data-take-ended": said.ended.seq }}
         />
       )
   }
   return (
-    <Notice key={sayingOf(said, line)} dismissible>
+    <Notice key={sayingOf(said, line)} dismissible onDismiss={onDismiss}>
       <span
         data-take-ended={said.kind === "ended" ? said.ended.seq : undefined}
       >
