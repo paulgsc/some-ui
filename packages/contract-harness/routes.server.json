@@ -2,7 +2,7 @@
   "schema_version": 1,
   "api_base_path": "/api/v1",
   "server_version": "0.0.0",
-  "contract_epoch": 63,
+  "contract_epoch": 64,
   "oldest_supported": 1,
   "routes": [
     {
@@ -1304,6 +1304,13 @@
       "method": "PUT",
       "path": "/voice-notes/:id",
       "full_path": "/api/v1/voice-notes/:id",
+      "versioned": true,
+      "module": "voice"
+    },
+    {
+      "method": "PUT",
+      "path": "/voice-notes/:id/about",
+      "full_path": "/api/v1/voice-notes/:id/about",
       "versioned": true,
       "module": "voice"
     },

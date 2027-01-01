@@ -100,6 +100,7 @@ import { rustRoundsDesk, rustWeekDesk } from "@/lib/rust-rounds"
 import { letGoDeletedScene, phoneSceneVoice } from "@/lib/scene-voice"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
 import { speakDesk } from "@/lib/speak"
+import { saidAbout } from "@/lib/speak/said-about"
 import { studioKeeping } from "@/lib/studio-keeping"
 import { phoneVoiceHome } from "@/lib/voice-home"
 import type { VoiceOf } from "@/lib/voice-home/model"
@@ -280,6 +281,7 @@ export async function letGoDeleted(
   try {
     const gone = readyToLetGo(of) && (await DELETED_LETS_GO[of](new Set(ids)))
     if (gone) {
+      saidAbout.forget(ids)
       settleRefused(ids)
       // Unpaired, a copy may wait still: noted until the next pairing (DHG1).
       if (heldPairing() !== null) forgetDeleted(ids)

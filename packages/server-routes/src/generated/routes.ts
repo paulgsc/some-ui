@@ -3,7 +3,7 @@
 export const API_BASE_PATH = "/api/v1";
 
 /** The server contract epoch this snapshot is (file_host's `contract::CONTRACT_EPOCH`). */
-export const SERVER_CONTRACT_EPOCH = 63;
+export const SERVER_CONTRACT_EPOCH = 64;
 /** The lowest epoch that server still serves (`contract::OLDEST_SUPPORTED`). */
 export const SERVER_OLDEST_SUPPORTED = 1;
 
@@ -163,6 +163,7 @@ export type ServerRoute =
   | "/api/v1/tabs/summaries"
   | "/api/v1/utter"
   | "/api/v1/voice-notes/:id"
+  | "/api/v1/voice-notes/:id/about"
   | "/api/v1/voice-notes/:id/attention"
   | "/api/v1/voice-notes/:id/audio"
   | "/api/v1/voice-notes/:id/day"

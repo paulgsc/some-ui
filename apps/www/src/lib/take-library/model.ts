@@ -29,6 +29,7 @@ import { z } from "zod"
 
 import { HearAgainSchema } from "@/lib/hear-again/model"
 import type { OnPhone } from "@/lib/home-link/voice-candidates"
+import { SAID_ABOUT } from "@/lib/speak/said-about"
 import { isTakeStation } from "@/lib/take-conveyor/model"
 import type { HomeSaid } from "@/lib/take-uses/model"
 import { UsedBySchema } from "@/lib/take-uses/model"
@@ -77,6 +78,9 @@ const TakeSchema = z.object({
         .nullable()
         .optional()
         .catch(undefined),
+      // What the owner said a note said with Speak is about (#4724); null
+      // until they say, and a home before it says nothing.
+      saidAbout: z.enum(SAID_ABOUT).nullable().optional().catch(undefined),
       // The half it was in, from its matched play or the game's clock.
       half: z.string().min(1).nullable().optional().catch(undefined),
       match: z
@@ -228,6 +232,9 @@ function asTake({
     ref: ref ?? "",
     goneAt: receipt?.deletedAt ?? null,
     ...(kind === "game" ? { fields: gameFields(about) } : {}),
+    ...(kind === "soundbite" && about?.saidAbout != null
+      ? { fields: { saidAbout: about.saidAbout } }
+      : {}),
   }
 }
 

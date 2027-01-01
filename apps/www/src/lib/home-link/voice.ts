@@ -39,6 +39,7 @@ import { quickfireDesk } from "@/lib/quickfire"
 import { rustWeekDesk } from "@/lib/rust-rounds"
 import { reflections } from "@/lib/session-reflection"
 import { speakDesk } from "@/lib/speak"
+import { saidAbout } from "@/lib/speak/said-about"
 import { phoneVoiceHome } from "@/lib/voice-home"
 import { doneWaiting, goingStraight, isGone } from "@/lib/voice-home/model"
 import type {
@@ -131,6 +132,7 @@ export const voiceLane: LaneOf<"voice"> = {
   // from its store for want of room for a copy (VO3), and one whose audio is
   // gone, to ask home for (VO5). One home can't take with its mark yet counts
   // once it can, and one let go once its store says so, which asks for a run.
+  // Each word on what a spoken note is about counts, said again or not (#4724).
   revision: () => {
     const state = sendable(phoneVoiceHome().getSnapshot())
     const { aside } = state
@@ -143,7 +145,8 @@ export const voiceLane: LaneOf<"voice"> = {
       landed(aside.owed.map(({ id }) => id)).length +
       ideasNow().waiting +
       episodeNotesNow().waiting +
-      videosNow().waiting
+      videosNow().waiting +
+      saidAbout.revision()
     )
   },
   subscribe: (listener) => {
@@ -156,6 +159,7 @@ export const voiceLane: LaneOf<"voice"> = {
       episodeFeedback.subscribe(listener),
       episodeNotesMoved.subscribe(listener),
       videosMoved.subscribe(listener),
+      saidAbout.subscribe(listener),
       onServes(listener),
     ]
     return (): void => {

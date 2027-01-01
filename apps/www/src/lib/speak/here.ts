@@ -23,7 +23,9 @@ import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 import { takesHome } from "@/lib/take-library"
 
 import { phoneSpeak } from "./index"
-import { isOnPage } from "./subjects"
+import type { SaidAbout } from "./said-about"
+import { isSaidAbout, saidAbout } from "./said-about"
+import { isOnPage, staysHome } from "./subjects"
 import { SPEAK_WORDS } from "./words"
 
 type Heard =
@@ -41,6 +43,13 @@ export type NoteHere = {
    * one, or home not asked or out of reach.
    */
   readonly heard: Heard
+  /**
+   * What the owner said it is about; null until they say, and `unknown` where
+   * home has the note and its last answer didn't list it.
+   */
+  readonly about: SaidAbout | "unknown" | null
+  /** Its words stay at home unless it is about the app (C3205, C3206). */
+  readonly stays: boolean
   /** Where it is; null when this phone can't tell. */
   readonly place: RecordPlace | null
   /** Where Let it go sets it aside; null for one that isn't this phone's. */
@@ -48,6 +57,8 @@ export type NoteHere = {
 }
 
 type Here = {
+  /** What was said here of a note, which home's list may not say yet. */
+  readonly said: (id: string) => SaidAbout | null
   readonly mine: ReadonlyArray<PatternTake>
   readonly home: ReadonlyArray<LibraryTake>
   /** Those set aside here, whatever home's answer still says, their rows gone too. */
@@ -62,6 +73,7 @@ type Here = {
 }
 
 const isSame = (a: Here, b: Here): boolean =>
+  a.said === b.said &&
   a.mine === b.mine &&
   a.home === b.home &&
   a.gone === b.gone &&
@@ -77,10 +89,16 @@ const heardOf = (take: LibraryTake | undefined): Heard =>
       ? { kind: "not-yet" }
       : { kind: "words", text: take.heard.text }
 
+/** What home's list says it is about. */
+function aboutAtHome(take: LibraryTake): SaidAbout | null {
+  const said = take.fields?.["saidAbout"]
+  return isSaidAbout(said) ? said : null
+}
+
 /** Those of `here` said on the page about `page`, newest first. */
 export function notesOn(
   page: string,
-  { mine, home, gone }: Pick<Here, "mine" | "home" | "gone">
+  { said, mine, home, gone }: Pick<Here, "said" | "mine" | "home" | "gone">
 ): ReadonlyArray<NoteHere> {
   const atHome = new Map(home.map((take) => [take.id, take]))
   const own = new Set(mine.map(({ id }) => id))
@@ -91,13 +109,22 @@ export function notesOn(
         take.deleted === undefined &&
         isOnPage(take.answers, page)
     )
-    .map((take): NoteHere => ({
-      id: take.id,
-      at: take.recordedAt,
-      heard: heardOf(atHome.get(take.id)),
-      place: placeOfTake(take),
-      letGo: take.kept?.place ?? "unknown",
-    }))
+    .map((take): NoteHere => {
+      const listed = atHome.get(take.id)
+      const place = placeOfTake(take)
+      const unlisted = place?.at === "phone" ? null : "unknown"
+      return {
+        id: take.id,
+        at: take.recordedAt,
+        heard: heardOf(listed),
+        about:
+          said(take.id) ??
+          (listed === undefined ? unlisted : aboutAtHome(listed)),
+        stays: staysHome(take.answers),
+        place,
+        letGo: take.kept?.place ?? "unknown",
+      }
+    })
   const there = home
     .filter(
       (take) =>
@@ -112,6 +139,8 @@ export function notesOn(
       id: take.id,
       at: take.recordedAt,
       heard: heardOf(take),
+      about: said(take.id) ?? aboutAtHome(take),
+      stays: staysHome(take.ref),
       place:
         take.status === "recording-let-go"
           ? { at: "gone" }
@@ -135,6 +164,8 @@ export type NotesHere = {
   /** What was said of one that couldn't play is closed, until the next play. */
   readonly close: () => void
   readonly letGo: (note: NoteHere) => void
+  /** Keeps what the owner says `note` is about; says whether the phone stored it. */
+  readonly say: (note: NoteHere, is: SaidAbout) => boolean
 }
 
 /** Home's newest soundbites: the notes, and what the Soundbites page left. */
@@ -155,13 +186,18 @@ export function notesHere(
     ReturnType<typeof phoneSpeak>,
     "pattern" | "getSnapshot" | "subscribe"
   >,
-  home: Pick<TakesHome, "takes">
+  home: Pick<TakesHome, "takes">,
+  words: Pick<
+    typeof saidAbout,
+    "listed" | "of" | "say" | "subscribe" | "takings"
+  > = saidAbout
 ): NotesHere {
   const { pattern } = desk
   const listeners = createListeners()
   let listed: Pick<Here, "home" | "older"> = { home: [], older: false }
   let gone: ReadonlySet<string> = new Set()
   let isClosed = false
+  let said: Here["said"] = (id) => words.of(id)
   const look = (): Here => {
     const { playback, unplayable } = pattern.getSnapshot()
     const mine = desk.getSnapshot().takes
@@ -173,6 +209,7 @@ export function notesHere(
     const playing = playback.kind === "quiet" ? null : playback.id
     return {
       ...listed,
+      said,
       gone,
       mine,
       playing,
@@ -198,6 +235,7 @@ export function notesHere(
   const read = async (): Promise<void> => {
     seq += 1
     const mine = seq
+    const since = words.takings()
     state = "reading"
     const answer = await home.takes(
       null,
@@ -209,6 +247,10 @@ export function notesHere(
     state = answer.kind === "read" ? "read" : "failed"
     if (answer.kind !== "read") return
     const { takes, next } = answer.page
+    words.listed(
+      takes.map(({ id }) => id),
+      since
+    )
     listed = { home: takes, older: (next ?? null) !== null }
     again()
   }
@@ -224,6 +266,11 @@ export function notesHere(
   const start = (): (() => void) => {
     const stops = [
       pattern.subscribe(again),
+      words.subscribe(() => {
+        // Another function, so what reads it is drawn again.
+        said = (id): SaidAbout | null => words.of(id)
+        again()
+      }),
       desk.subscribe(moved),
       // Every page has this line, so a pull is never held up or failed by it.
       screenRefreshers.register({
@@ -278,6 +325,8 @@ export function notesHere(
     letGo({ id, letGo }): void {
       if (letGo !== null) pattern.letGo(id, letGo)
     },
+    // The same word again is no news to home.
+    say: ({ id, about }, is) => about === is || words.say(id, is, new Date()),
   }
 }
 

@@ -401,6 +401,20 @@ describe("one home for every take", () => {
             status: "deleted",
             about: null,
           },
+          // A note said with Speak, and what the owner said it is about.
+          {
+            ...studio,
+            id: "s1",
+            kind: "soundbite",
+            ref: "jobs",
+            about: {
+              key: "jobs",
+              game: null,
+              label: null,
+              bite: null,
+              saidAbout: "app",
+            },
+          },
         ],
       })
     )
@@ -421,6 +435,7 @@ describe("one home for every take", () => {
       "game",
       "game",
       "unknown",
+      "soundbite",
     ])
     expect(page?.takes[1]?.fields).toEqual({
       label: "NE @ CHI",
@@ -464,6 +479,7 @@ describe("one home for every take", () => {
     })
     // A deleted take keeps no ref; it still shows, as deleted.
     expect(page?.takes[10]).toMatchObject({ ref: "", status: "deleted" })
+    expect(page?.takes[11]?.fields).toEqual({ saidAbout: "app" })
   })
 
   it("says a home that lists Studio's alone, as a home before epoch 19 answers", () => {

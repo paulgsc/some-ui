@@ -55,6 +55,8 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "apps/www/src/lib/clock/record.ts#MAX_APPS":
     "A bound on one stretch of phone use (C2256): a stretch naming more than 24 apps doesn't read, as home holds none, and the phone names at most the 24 it used most (UsageSignal.MAX_APPS). Not a bound on how many stretches are kept.",
   "apps/www/src/lib/clock/usage.ts#USAGE_DAYS": TIME,
+  "apps/www/src/lib/speak/said-about.ts#WORDS_MAX":
+    "How many taps on what a spoken note is about wait for home at once (#4724): each leaves as home takes it, and one past this is refused and said so, never an older one dropped.",
   [`${COPY_KEYS}#COPIES.clock`]: COPY,
   [`${COPY_KEYS}#COPIES.leetype`]: COPY,
   [`${COPY_KEYS}#COPIES.studySessions`]: COPY,

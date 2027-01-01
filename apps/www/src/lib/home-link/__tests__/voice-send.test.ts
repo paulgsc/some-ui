@@ -25,6 +25,7 @@ import { SyncStoppedError } from "@/lib/device-backend/home-sync"
 import { episodeFeedback } from "@/lib/episode-feedback"
 import { deletedHere, forgetDeleted } from "@/lib/home-link/deleted-here"
 import { heardOfSound, lackedNow, pairedAs } from "@/lib/home-link/home-sound"
+import type * as HomeTakes from "@/lib/home-link/home-takes"
 import type { Pairing } from "@/lib/home-link/model"
 import { readSent, rememberSent, SENT_KEY } from "@/lib/home-link/sent"
 import {
@@ -55,6 +56,7 @@ import { EMPTY } from "@/lib/jobs/model"
 import { libraryTakesDesk } from "@/lib/library-takes"
 import { FRESH_MS } from "@/lib/pull-refresh/policy"
 import { keepSoundbites } from "@/lib/soundbite-keeping"
+import { saidAbout } from "@/lib/speak/said-about"
 import { keepStudio } from "@/lib/studio-keeping"
 import type { StationMove } from "@/lib/take-conveyor/model"
 import type { VoiceOut } from "@/lib/voice-home/model"
@@ -127,6 +129,15 @@ vi.mock("@/lib/jobs", () => ({
     },
   }),
 }))
+/** Whether home is as new as this build, as it says it is: only where a test says. */
+const serves = vi.hoisted((): { fits: boolean } => ({ fits: false }))
+vi.mock("@/lib/home-link/home-takes", async (original) => {
+  const real = await original<typeof HomeTakes>()
+  return {
+    ...real,
+    homeTakes: (epoch: number): boolean => serves.fits || real.homeTakes(epoch),
+  }
+})
 /**
  * The conveyor's moves (CONVEYOR1): what `../take-stations` answers is its
  * own test's; here, only where a run sends them. None owed but where a test
@@ -1814,4 +1825,46 @@ describe("Studio's takes on the conveyor (CONVEYOR1)", () => {
       fakes.letGo = null
     }
   )
+})
+
+// Last: what is said here stays counted for the page's life.
+describe("what a spoken note is about", () => {
+  it("sends what a spoken note is about with the run it asks for, once the note itself has gone (#4724)", async () => {
+    setUp(9, { v1: new Blob(["a"]), v2: new Blob(["b"]) })
+    serves.fits = true
+    onTestFinished(() => {
+      serves.fits = false
+      saidAbout.forget(["v1", "v2"])
+    })
+    const abouts: Array<string> = []
+    const home: HomeCall = (method, path, body) => {
+      if (path.includes("/about?")) {
+        abouts.push(`${method} ${path}`)
+        return Promise.resolve({ status: 204, body: "" })
+      }
+      return path.includes("/v2?")
+        ? Promise.resolve({ status: 500, body: "" })
+        : send(method, path, body)
+    }
+    let moves = 0
+    onTestFinished(voiceLane.subscribe(() => (moves += 1)))
+    const before = voiceLane.revision()
+    const at = new Date("2027-01-04T10:00:00.000Z")
+    expect(saidAbout.say("v1", "app", at)).toBe(true)
+    expect(moves).toBe(1)
+    expect(voiceLane.revision()).toBe(before + 1)
+    // Said again while the first may be on its way: a run of its own.
+    saidAbout.say("v1", "this", at)
+    expect(voiceLane.revision()).toBe(before + 2)
+    saidAbout.say("v2", "app", at)
+
+    await sendVoice(home, AT_PAIRING)
+    expect(abouts).toEqual([
+      "PUT /voice-notes/v1/about?is=this&at=2027-01-04T10%3A00%3A00.000Z",
+    ])
+    expect(saidAbout.owed().map(({ id }) => id)).toEqual(["v2"])
+    // One home deleted for good is owed nothing.
+    await letGoDeleted("jobs", ["v2"])
+    expect(saidAbout.owed()).toEqual([])
+  })
 })

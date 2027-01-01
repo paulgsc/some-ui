@@ -300,6 +300,7 @@ export const HOME_KINDS = {
     writes: [
       "PUT /voice-notes/:id",
       "PUT /voice-notes/:id/set-aside",
+      "PUT /voice-notes/:id/about",
       "DELETE /voice-notes/:id",
       "POST /voice-notes/:id/attention",
       "POST /voice-notes/:id/fast-track",

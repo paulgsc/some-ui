@@ -19,9 +19,18 @@ import {
   Link,
   Outlet,
 } from "@tanstack/react-router"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
+import { saidAbout } from "@/lib/speak/said-about"
 import type { TestDesk } from "@/lib/takes-desk/__tests__/desk"
 
 import { NotesHere } from "@/components/speak/notes-here"
@@ -350,5 +359,94 @@ describe("the notes said on a page", () => {
     cleanup()
     await pass(1_000)
     expect(desk.phone.pattern.getSnapshot().take.kind).toBe("recording")
+  })
+
+  it("takes what it is about by one tap, says who reads it, and keeps the last word", async () => {
+    answer = listing([
+      atHome("a", "jobs", "a made up thought"),
+      atHome("b", "self:over:jobs", "another one"),
+      atHome("c", "jobs", "a wish", { fields: { saidAbout: "app" } }),
+    ])
+    await open("/jobs")
+    await press(/note/)
+    const choices = (): ReadonlyArray<string> =>
+      screen
+        .getAllByRole("radio")
+        .map(
+          (each) =>
+            `${each.textContent}${each.getAttribute("aria-checked") === "true" ? "*" : ""}`
+        )
+    const reads = (text: RegExp): number => screen.queryAllByText(text).length
+    expect(choices().filter((each) => each.endsWith("*"))).toEqual([
+      "About the app*",
+    ])
+    expect(reads(/^Its words may go to your routines/)).toBe(1)
+    expect(reads(/stay at home, unless it's about the app/)).toBe(1)
+    expect(reads(/A clear wish may become a public issue/)).toBe(1)
+
+    const tap = (note: number, name: string): void => {
+      const group = screen.getAllByRole("radiogroup").at(note)
+      if (group === undefined) throw new Error("no such note")
+      fireEvent.click(within(group).getByRole("radio", { name }))
+    }
+    const at = screen
+      .getAllByRole("listitem")
+      .findIndex((each) => each.textContent.includes("another one"))
+    tap(at, "About the app")
+    expect(reads(/A clear wish may become a public issue/)).toBe(2)
+    tap(at, "About this")
+    expect(reads(/^From now on, its words stay at home/)).toBe(1)
+    expect(saidAbout.owed().map(({ id, is }) => [id, is])).toEqual([
+      ["b", "this"],
+    ])
+
+    // The same again is no news to home.
+    const before = saidAbout.revision()
+    tap(at, "About this")
+    expect(saidAbout.revision()).toBe(before)
+
+    // Home takes it, and says another phone's later word once asked again.
+    const [word] = saidAbout.owed()
+    act(() => saidAbout.took(word))
+    expect(reads(/^From now on, its words stay at home/)).toBe(1)
+    answer = listing([
+      atHome("b", "self:over:jobs", "another one", {
+        fields: { saidAbout: "app" },
+      }),
+    ])
+    await act(() => screenRefreshers.checkAll())
+    expect(choices()).toEqual(["About this", "About the app*"])
+  })
+
+  it("says so when the phone can't keep what a note is about", async () => {
+    answer = listing([atHome("a", "jobs", "a made up thought")])
+    await open("/jobs")
+    await press(/note/)
+    const full = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new DOMException("full", "QuotaExceededError")
+      })
+    fireEvent.click(screen.getByRole("radio", { name: "About the app" }))
+    full.mockRestore()
+    expect(screen.getByText(/couldn't keep what you said/)).toBeTruthy()
+  })
+
+  it("asks nothing of a note with no words, and doesn't guess at one home didn't list", async () => {
+    answer = listing([atHome("a", "jobs", "")])
+    await open("/jobs")
+    await press(/note/)
+    expect(screen.queryAllByRole("radio")).toEqual([])
+    cleanup()
+
+    answer = listing([])
+    const id = await say("self:over:jobs")
+    await open("/jobs")
+    await press(/note/)
+    const reads = (text: RegExp): number => screen.queryAllByText(text).length
+    expect(reads(/stay at home, unless/), "not home yet").toBe(1)
+    desk.home.held(id)
+    act(() => desk.phone.recount())
+    expect(reads(/If you said what it's about, home has that/)).toBe(1)
   })
 })
