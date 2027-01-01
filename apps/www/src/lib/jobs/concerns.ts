@@ -44,6 +44,7 @@ import {
   noticeBoard,
   openAskIds,
   savedForLater,
+  withoutSlippedPlans,
   standingAnswers,
   waitingAsks,
 } from "./course"
@@ -260,10 +261,11 @@ function awaitingDay(state: JobsState): ReadonlyArray<WaitingAsk> {
 
 /** Every ask that waits on me, or awaits a day, the soonest first, but one whose last day has gone by on `today` (`hasPassed`). */
 export function asksOf(
-  state: JobsState,
+  record: JobsState,
   drafts: FormDrafts,
   today: string
 ): ReadonlyArray<Ask> {
+  const state = withoutSlippedPlans(record, today)
   const briefs = standingBriefs(state.briefs)
   const later = savedForLater(state.log)
   const applications = applicationsOf(state)

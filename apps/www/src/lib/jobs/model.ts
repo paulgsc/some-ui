@@ -52,7 +52,12 @@ import {
   ScoutPostedOnSchema,
 } from "@some-ui/job-desk"
 
-import { isYours, standingOutcomes, waitingAsks } from "./course"
+import {
+  isYours,
+  standingOutcomes,
+  waitingAsks,
+  withoutSlippedPlans,
+} from "./course"
 import type { NoticeAction, NoticeState } from "./notice"
 import { NO_NOTICE, stepNotice } from "./notice"
 import { DECIDED, decisionOf, isPickStep, openOf, progressOf } from "./standing"
@@ -841,7 +846,7 @@ function withinLimits(event: Draft): boolean {
  * Whether `event` can be added to `state`: a pick event names a pick of an
  * opened digest, and a step after the decision follows a "taken".
  */
-function fits(state: JobsState, event: Draft): boolean {
+function fits(state: JobsState, event: Draft, at: string): boolean {
   if (!withinLimits(event)) return false
   if (event.type === "scout") return true
   if (event.type === "outcome-withdrawn")
@@ -850,7 +855,9 @@ function fits(state: JobsState, event: Draft): boolean {
   // that waits is never taken back, so each one may be answered.
   // `later` is only for one that waits on me still.
   if (event.type === "answered" && event.answer === "later") {
-    return waitingAsks(state).some(({ id }) => id === event.outcomeId)
+    return waitingAsks(
+      withoutSlippedPlans(state, pacificDay(new Date(at)))
+    ).some(({ id }) => id === event.outcomeId)
   }
   if (event.type === "answered")
     return state.log.some(
@@ -1033,7 +1040,11 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         state,
         action.today,
         action.inUse,
-        new Set(waitingAsks(state).map(({ id }) => id))
+        new Set(
+          waitingAsks(withoutSlippedPlans(state, action.today)).map(
+            ({ id }) => id
+          )
+        )
       )
       if (given.size === 0) return state
       return {
@@ -1056,7 +1067,7 @@ export function step(state: JobsState, action: JobsAction): JobsState {
       return voice.length === state.voice.length ? state : { ...state, voice }
     }
     case "record": {
-      if (!fits(state, action.event)) return state
+      if (!fits(state, action.event, action.stamp.at)) return state
       const event: JobEvent = { ...action.event, ...action.stamp }
       const log = [...state.log, event]
       const voice = filedAside(state, event)

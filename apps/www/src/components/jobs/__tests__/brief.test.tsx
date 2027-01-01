@@ -987,7 +987,8 @@ describe("an exact request's slides (JC4)", () => {
       { answer: "no-go", reason: "timing" },
       { answer: "done" },
       { answer: "scheduled" },
-      { answer: "scheduled", on: "2026-12-20" },
+      // A day ahead: one that has gone by waits on me again (JT10).
+      { answer: "scheduled", on: "2027-01-20" },
     ]
     const cases = answers.flatMap((said) =>
       (["interview", "screen", "reply", "offer"] as const).flatMap((event) =>

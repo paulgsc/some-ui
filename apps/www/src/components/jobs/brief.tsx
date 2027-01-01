@@ -38,7 +38,12 @@ import { briefView } from "@/lib/jobs/briefs"
 import type { Ask } from "@/lib/jobs/concerns"
 import { asksOf } from "@/lib/jobs/concerns"
 import type { Answered } from "@/lib/jobs/course"
-import { openAskIds, savedForLater, stepsTaken } from "@/lib/jobs/course"
+import {
+  openAskIds,
+  savedForLater,
+  stepsTaken,
+  withoutSlippedPlans,
+} from "@/lib/jobs/course"
 import type { AskDraft } from "@/lib/jobs/drafts"
 import { draftOf } from "@/lib/jobs/drafts"
 import type { Answer } from "@/lib/jobs/model"
@@ -64,9 +69,9 @@ import { Reasons } from "./reasons"
  * news, a deck come late or a rejection, moves it under me (HS1); only where
  * the step stands, my answer first, is read as it is now.
  *
- * One I had answered already, or whose day has gone by, stands alone, with no place on Today and no
- * others of its job: either would leave with its job, and tell that it was
- * turned down (C1896, JT6).
+ * One I had answered already, or whose day has gone by, stands alone, with no
+ * place on Today and no others of its job: either would leave with its job,
+ * and tell that it was turned down (C1896, JT6).
  */
 function useOpenedAt(initialOutcomeId: string): {
   /** Where Today had it; none for one that no longer waits. */
@@ -75,15 +80,15 @@ function useOpenedAt(initialOutcomeId: string): {
   readonly view: BriefView
 } {
   const { state, drafts } = useJobs()
-  const today = pacificDay(useMinuteClock())
   const day = useOpenedDay()
-  const [openedView] = useState(() => briefView(state, initialOutcomeId, today))
+  const [openedView] = useState(() => briefView(state, initialOutcomeId, day))
   const placed = (): {
     readonly day: string
     readonly own: Ask | undefined
     readonly others: ReadonlyArray<Ask>
   } => {
-    const asks = openedView.answer === null ? asksOf(state, drafts, day) : []
+    const { answer } = briefView(state, initialOutcomeId, day)
+    const asks = answer === null ? asksOf(state, drafts, day) : []
     const own = asks.find((a) => a.id === initialOutcomeId)
     return {
       day,
@@ -105,7 +110,7 @@ function useOpenedAt(initialOutcomeId: string): {
   const { step, answer, aheadOn, beside, appointment } = briefView(
     state,
     initialOutcomeId,
-    today
+    day
   )
   return {
     own: opened.own,
@@ -241,7 +246,8 @@ const Decide = ({
     saying({ open: open === to ? null : to })
   // Only those I saw here and that wait still: never one answered, taken back
   // or ended since, nor one that came since.
-  const [taken, stillOpen] = [stepsTaken(log), openAskIds(log)]
+  const asked = withoutSlippedPlans(state, useOpenedDay()).log
+  const [taken, stillOpen] = [stepsTaken(asked), openAskIds(log)]
   const alsoOpen = others.filter((o) => stillOpen.has(o.id) && !taken.has(o.id))
   const answer = (a: Answer): void => {
     const jobs = phoneJobs()
@@ -396,7 +402,8 @@ export const BriefScreen = ({
   /** Where Today has it, or nowhere once it waits on me no more. */
   const placeNow = (): Ask["at"] | undefined =>
     asksOf(state, drafts, today).find((a) => a.id === outcomeId)?.at
-  const isSaved = isOwed && savedForLater(state.log).has(outcomeId)
+  const read = withoutSlippedPlans(state, useOpenedDay())
+  const isSaved = isOwed && savedForLater(read.log).has(outcomeId)
   const [{ kept, keptNth }, setLast] = useState<{
     kept: Kept
     keptNth: number

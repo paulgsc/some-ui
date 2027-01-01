@@ -32,7 +32,7 @@ import { frontOf, severalIn } from "@/lib/jobs/companies"
 import { CONCERN_WORDS } from "@/lib/jobs/concern-words"
 import type { Level } from "@/lib/jobs/concerns"
 import { asksAt, asksOf, newOf } from "@/lib/jobs/concerns"
-import { standingAnswers } from "@/lib/jobs/course"
+import { standingAnswers, withoutSlippedPlans } from "@/lib/jobs/course"
 import { currentDigest, disagreed, kitOf, placesFull } from "@/lib/jobs/digests"
 import type { JobsState } from "@/lib/jobs/model"
 import { morningOf, offersDrive } from "@/lib/jobs/morning"
@@ -619,10 +619,11 @@ const Today = ({
   /** Asks for the concerns themselves, from a level under them. */
   onToday: () => void
 }): JSX.Element => {
-  const { state } = useJourneyContext()
+  const { state: record } = useJourneyContext()
   // Pacific, as each ask's day is.
   const today = pacificDay(useMinuteClock())
   const day = useOpenedDay()
+  const state = withoutSlippedPlans(record, day)
   // By the day it was opened: none leaves for its day gone by while I look.
   const asks = asksOf(state, useJobs().drafts, day)
   // What I began is mine to go back to, shown as it is now; only what is new

@@ -44,6 +44,7 @@ import {
   replacedAsks,
   standingAnswers,
   standingOutcomes,
+  withoutSlippedPlans,
 } from "./course"
 import {
   CALLED_OFF_DAYS,
@@ -61,12 +62,14 @@ import { byRecorded, debriefOf } from "./standing"
  * its step is set for is still ahead till then (JT9, `answerOn`), but for one
  * a later request took the place of. Where they called the step off after
  * it, and before its day, what they say stands, so it doesn't go without a
- * word. Worked out once a state and day, since every application asks.
+ * word. A plan of mine that slipped is none (`withoutSlippedPlans`). Worked
+ * out once a state and day, since every application asks.
  */
 export function answersOn(
-  state: JobsState,
+  record: JobsState,
   today: string
 ): ReadonlyMap<string, Answered> {
+  const state = withoutSlippedPlans(record, today)
   const known = readOn.get(state)
   if (known?.today === today) return known.answers
   const over = overAsks(state)
@@ -347,7 +350,9 @@ export function briefView(
   outcomeId: string,
   today: string
 ): BriefView {
-  const said = standingAnswers(state.log).get(outcomeId)
+  const said = standingAnswers(withoutSlippedPlans(state, today).log).get(
+    outcomeId
+  )
   const answer = answersOn(state, today).get(outcomeId)
   const settled = settledSteps(state).get(outcomeId)
   const event = state.log.find((e) => e.id === outcomeId)

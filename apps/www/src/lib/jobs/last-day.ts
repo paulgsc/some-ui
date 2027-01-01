@@ -8,20 +8,21 @@
  *   Today, in Coming up, over Interview's practice, in what waits on a
  *   company's page or card, or in an application's line of what waits on me
  *   (its card in Record keeps the way to the deck); each is in Record and under its company's Earlier still; one due today,
- *   with no day, or given a later day since, is where it was; and a rejection
- *   changes none of it (C1896).
+ *   with no day, or given a later day since, is where it was; work they gave no
+ *   day for waits on me again once the day I planned it has gone by, as if I
+ *   had planned none; and a rejection changes none of it (C1896).
  * - Family: the day to answer by, the day it is set for, or the last of those
  *   offered, each before, on or after today, alone, together or none; who said
  *   the day (the email that asked, a booking, a move, me) and in what order;
- *   called off or not; my answer, put aside among them; the kind of step; an
+ *   called off or not; my answer, put aside among them; a day I planned before, on or
+ *   after today; the kind of step; an
  *   ask matched or not, or replaced; and its job turned down after or not.
  * - Tolerance: where two emails book one step, the newest stands, so a second
  *   session before it is not told from a move. One I moved sooner than their
  *   day stays till theirs. One booked with no day goes by the last day known,
  *   unless it was said after that day, and stays where none is, or where
- *   its deck is from before the exact request. A test I only planned, with no
- *   day of theirs, goes by my plan. A list open past midnight holds still
- *   until it is opened again.
+ *   its deck is from before the exact request. A list
+ *   open past midnight holds still until it is opened again.
  * - Proof: `__tests__/last-day.test.ts`.
  */
 import { addDays, pacificDay } from "@some-ui/core-utils"
@@ -114,10 +115,20 @@ const daysIn = (e: Settlement | undefined): ReadonlyArray<string> => {
 const latest = (days: ReadonlyArray<string>): string | null =>
   [...days].sort().at(-1) ?? null
 
-/** The last day known of the request `id`, or null where none tells when it is over. */
-function lastDayOf(state: JobsState, id: string): string | null {
+/** What the record has of when the request `id` is over. */
+type Until = {
+  /** The last day known, or null where none tells. */
+  readonly day: string | null
+  /** The day I planned work they gave no day for, which is over on none. */
+  readonly plan: string | null
+}
+
+const until = (day: string | null): Until => ({ day, plan: null })
+
+function untilOf(state: JobsState, id: string): Until {
   const event = state.log.find((e) => e.id === id)
-  if (event?.type !== "outcome" && event?.type !== "mail-waiting") return null
+  if (event?.type !== "outcome" && event?.type !== "mail-waiting")
+    return until(null)
   const deck = standingBriefs(state.briefs).get(id)
   const request = deck === undefined ? null : requestOf(deck)
   const step = deck === undefined ? null : stepOf(deck)
@@ -169,7 +180,7 @@ function lastDayOf(state: JobsState, id: string): string | null {
     isOff &&
     (answer === undefined || Date.parse(answer.at) <= Date.parse(booking.sent))
   )
-    return (
+    return until(
       unlessSince(
         latest([...own.flatMap(daysIn), ...given, ...asked, ...offered])
       ) ?? addDays(pacificDay(new Date(booking.sent)), CALLED_OFF_DAYS)
@@ -179,43 +190,53 @@ function lastDayOf(state: JobsState, id: string): string | null {
   // whoever spoke last, since my answer stands (C3091). Called off, what they
   // first asked for is no day of it.
   const set = setDayFor(state, id)
-  const meets =
-    latest([
-      ...(set === null ? [] : [set]),
-      ...(theirs.length > 0 || isOff ? theirs : asked),
-      ...given,
-    ]) ?? (isOff ? null : latest(offered))
+  const dated = [
+    ...(set === null ? [] : [set]),
+    ...(theirs.length > 0 || isOff ? theirs : asked),
+  ]
+  const meets = latest([...dated, ...given]) ?? (isOff ? null : latest(offered))
   // I have answered a call or an interview that is booked: only its own day is
   // left. One of no day is over on none, and the one day of a deck before the
   // exact request may be the day to answer by.
   if (isBooked && isMeeting(step?.kind ?? null, event.event, own)) {
     const isDated = given.length > 0 || theirs.length > 0
-    return !isDated && deck !== undefined && request === null
-      ? null
-      : unlessSince(meets)
+    return until(
+      !isDated && deck !== undefined && request === null
+        ? null
+        : unlessSince(meets)
+    )
   }
   // A deck before the exact request has one day, whichever it is.
   const by = request?.replyBy ?? null
   const replyBy = request === null ? step?.until : by && endOf(by)
   // A plan of mine to do a test sets aside none of the days they offered.
   const offers = theirs.length > 0 || isOff ? [] : offered
-  return unlessSince(
-    latest([meets, replyBy ?? null, ...offers].filter((one) => one !== null))
-  )
+  const due = latest([
+    ...dated,
+    ...(typeof replyBy === "string" ? [replyBy] : []),
+    ...offers,
+  ])
+  // With no day of theirs, a plan of mine that slipped ends nothing.
+  const [plan = null] = given
+  if (due === null && plan !== null && (stands === undefined || isTheirs))
+    return { day: null, plan }
+  return until(unlessSince(latest([due, plan].filter((one) => one !== null))))
 }
 
-const known = new WeakMap<JobsState, Map<string, string | null>>()
+const known = new WeakMap<JobsState, Map<string, Until>>()
 
-/** The last day known of the request `id`, or null with none; worked out once for each `state`. */
-export function lastDay(state: JobsState, id: string): string | null {
-  const days = known.get(state) ?? new Map<string, string | null>()
-  known.set(state, days)
-  const held = days.get(id)
-  if (held !== undefined) return held
-  const day = lastDayOf(state, id)
-  days.set(id, day)
-  return day
+/** `untilOf`, worked out once for each `state`. */
+function untilIn(state: JobsState, id: string): Until {
+  const held = known.get(state) ?? new Map<string, Until>()
+  known.set(state, held)
+  const found = held.get(id) ?? untilOf(state, id)
+  held.set(id, found)
+  return found
 }
+
+/** The last day known of the request `id`, or null with none. */
+export const lastDay = (state: JobsState, id: string): string | null =>
+  untilIn(state, id).day
 
 /** Whether the last day known of the request `id` has gone by on `today`. */
 export const hasPassed = (
@@ -223,3 +244,10 @@ export const hasPassed = (
   id: string,
   today: string
 ): boolean => (lastDay(state, id) ?? today) < today
+
+/** Whether the day I planned the work `id` asks, which they gave no day for, has gone by on `today`. */
+export const isPlanSlipped = (
+  state: JobsState,
+  id: string,
+  today: string
+): boolean => (untilIn(state, id).plan ?? today) < today

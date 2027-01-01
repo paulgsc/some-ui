@@ -20,7 +20,7 @@ import { COMPANY_WORDS as W } from "@/lib/jobs/company-words"
 import { CONCERN_WORDS } from "@/lib/jobs/concern-words"
 import type { Ask } from "@/lib/jobs/concerns"
 import { isNear } from "@/lib/jobs/concerns"
-import { standingAnswers } from "@/lib/jobs/course"
+import { standingAnswers, withoutSlippedPlans } from "@/lib/jobs/course"
 import { sectionHeading } from "@/components/job-reading"
 
 import { ComingUp } from "./brief-links"
@@ -157,7 +157,8 @@ const CompanyOn = ({
   askId: string
   initialDay: string
 }): JSX.Element | null => {
-  const { state, drafts } = useJobs()
+  const { state: record, drafts } = useJobs()
+  const state = withoutSlippedPlans(record, initialDay)
   const today = pacificDay(useMinuteClock())
   const find = (): CompanyPage | null =>
     companyPage(state, drafts, initialDay, askId)
@@ -185,7 +186,7 @@ const CompanyOn = ({
     )
   }
   const { company, mine, ahead } = page
-  const answers = answersOn(state, today)
+  const answers = answersOn(state, initialDay)
   const waits = (id: string): boolean => {
     const answer = answers.get(id)
     return answer === undefined || goingThrough(answer)
@@ -193,7 +194,7 @@ const CompanyOn = ({
   const given = standingAnswers(state.log)
   const open = mine.filter((a) => !given.has(a.id))
   const then = open.slice(1)
-  const earlier = earlierNow(state, page, today)
+  const earlier = earlierNow(state, page, initialDay)
   const why = W.why(company)
   const card = (ask: Ask): JSX.Element => (
     <AskCard
@@ -225,12 +226,20 @@ const CompanyOn = ({
         <p className="text-muted-foreground text-sm">{W.nothing}</p>
       )}
       <ComingUp of={ahead} />
+      {/* What is over is a tap away, closed each time the page opens (C3184). */}
       {earlier.length > 0 && (
-        <Part heading={W.earlier}>
-          {earlier.map((ask) => (
-            <EarlierRow key={ask.id} ask={ask} company={company} />
-          ))}
-        </Part>
+        <section>
+          <details>
+            <summary className="min-h-11 cursor-pointer content-center">
+              <h2 className={cn(sectionHeading, "inline")}>{W.earlier}</h2>
+            </summary>
+            <ul className="flex flex-col gap-2">
+              {earlier.map((ask) => (
+                <EarlierRow key={ask.id} ask={ask} company={company} />
+              ))}
+            </ul>
+          </details>
+        </section>
       )}
       {why !== "" && <p className="text-muted-foreground text-xs">{why}</p>}
       {lacking}

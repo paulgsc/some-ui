@@ -70,6 +70,10 @@ it("lists what it asks in order, what is booked, and how the rest ended", async 
     ["Coming up", ["mail-c7"]],
     ["Earlier", ["mail-c4", "mail-c3", "mail-c8", "mail-c1", "mail-c9"]],
   ])
+  // Closed till I open it, with no number (C3184).
+  const earlier = screen.getByText("Earlier").closest("details")
+  expect(earlier?.open).toBe(false)
+  expect(earlier?.querySelector("summary")?.textContent).toBe("Earlier")
   // Two were due before today, and I said nothing of either (#4769).
   const { BRIEF_WORDS } = await import("@/lib/jobs/brief-words")
   expect(

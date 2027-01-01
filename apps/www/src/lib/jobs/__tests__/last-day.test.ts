@@ -4,7 +4,7 @@ import { JobBriefSchema, requestOf } from "@some-ui/job-desk"
 import { sampleBrief, sampleRequests } from "@some-ui/job-desk/sample"
 import { describe, expect, it } from "vitest"
 
-import { booked, earlierAsks } from "@/lib/jobs/briefs"
+import { booked, briefView, earlierAsks } from "@/lib/jobs/briefs"
 import { companyPage } from "@/lib/jobs/companies"
 import { asksOf } from "@/lib/jobs/concerns"
 import { applicationsOf, courseOf } from "@/lib/jobs/course"
@@ -220,7 +220,7 @@ function placesOf(
 }
 
 const ASKED: ReadonlyArray<Asked & { readonly isMatched: boolean }> = (
-  ["interview", "assessment"] as const
+  ["interview", "assessment", "reply"] as const
 ).flatMap((kind) =>
   [undefined, PAST, NOW, FAR].flatMap((replyBy) =>
     [
@@ -278,9 +278,26 @@ const dayOf = (turn: Turn | undefined): string | null | undefined =>
       ? turn.mine
       : turn.booked
 
+/** Whether I planned work they gave no day for, by what was said last, and its day has gone. */
+function isSlipped(asked: Asked, turns: ReadonlyArray<Turn>): boolean {
+  const theirs = turns.filter(
+    (t) => t === "called-off" || (typeof t === "object" && "booked" in t)
+  )
+  const answers = turns.filter(
+    (t) =>
+      t === "done" || t === "no-go" || (typeof t === "object" && "mine" in t)
+  )
+  return (
+    asked.kind !== "interview" &&
+    daysIn(asked, theirs).length === 0 &&
+    !theirs.includes("called-off") &&
+    dayOf(answers.at(-1)) === PAST
+  )
+}
+
 /** Whether a call or an interview has no day now: called off since any was given, or booked with none. */
 function isUndated(asked: Asked, turns: ReadonlyArray<Turn>): boolean {
-  if (asked.kind === "assessment")
+  if (asked.kind !== "interview")
     return (
       turns.includes("called-off") ||
       (daysIn(asked, []).length === 0 && dayOf(turns.at(-1)) === null)
@@ -308,7 +325,7 @@ describe("what has passed (JT10)", () => {
     const wrong = all.flatMap(({ asked, turns, state }) => {
       const days = daysIn(asked, turns)
       if (days.length === 0 || days.some((day) => day >= TODAY)) return []
-      if (isUndated(asked, turns)) return []
+      if (isUndated(asked, turns) || isSlipped(asked, turns)) return []
       const { todo, kept } = placesOf(state)
       return todo.length === 0 && kept.length === 2
         ? []
@@ -350,6 +367,47 @@ describe("what has passed (JT10)", () => {
       return todo.length > 0 ? [] : [{ asked, turns }]
     })
     expect(wrong.slice(0, 8).map((w) => JSON.stringify(w))).toEqual([])
+  })
+
+  it("waits on me again once a day I planned work they gave no day for has gone", () => {
+    const slipped = all.filter(({ asked, turns }) => isSlipped(asked, turns))
+    expect(slipped.length).toBeGreaterThan(20)
+    for (const { asked, turns, state } of slipped) {
+      const { todo } = placesOf(state)
+      const why = JSON.stringify({ asked, turns })
+      // One my mail has booked is going on, with no day now.
+      if (turns.some((t) => typeof t === "object" && "booked" in t))
+        expect(todo, why).toContain("coming-up")
+      else {
+        expect(todo, why).toEqual([
+          "today",
+          "company",
+          ...(asked.isMatched ? ["application"] : []),
+        ])
+        const ask = asksOf(state, {}, TODAY).find((a) => a.id === ID)
+        expect(ask?.day, why).toBeNull()
+        expect(ask?.at, why).toBe(turns.at(-1) === "later" ? "later" : "new")
+        expect(earlierAsks(state, TODAY, Infinity).asks[0]?.unsaid, why).toBe(
+          null
+        )
+      }
+      // Planned again, it goes back to Coming up alone.
+      const again = {
+        ...state,
+        log: [...state.log, eventOf({ mine: FAR }, 6)],
+      }
+      expect(placesOf(again).todo, why).toEqual(["coming-up", "company-booked"])
+    }
+  })
+
+  it("says of such a plan what I said, and no more, once its job ended (C1896)", () => {
+    const asked = { kind: "reply" } as const
+    const state = stateOf(asked, [{ mine: PAST }], rejection)
+    expect(placesOf(state)).toEqual({ todo: [], kept: ["record"] })
+    expect(briefView(state, ID, TODAY).step).toMatchObject({
+      state: "scheduled",
+      on: PAST,
+    })
   })
 
   it("is on a list, or else in Record and under Earlier, and on Today and a company's page the same", () => {

@@ -162,3 +162,35 @@ it("Today drops it from its count, and keeps what I was typing under it", async 
   expect(count()).not.toBe(had)
   expect(note().value).toBe("Close to home")
 })
+
+it("work I planned for a day that has gone waits on Today again, and can be put aside or planned anew", async () => {
+  const jobs = await seeded()
+  // Asked by no day.
+  jobs.answerOutcome("mail-c6", { answer: "scheduled", on: "2026-12-30" })
+  const { JobsToday } = await import("@/components/jobs/today")
+  const Today = (): JSX.Element => (
+    <JobsToday level={{ at: "concerns" }} onToday={vi.fn()} />
+  )
+  render(<Today />)
+  const waits = (): ReadonlyArray<string> => {
+    const { state, drafts } = jobs.getSnapshot()
+    return asksOf(state, drafts, "2026-12-31").map((a) => `${a.id} ${a.at}`)
+  }
+  const { asksOf } = await import("@/lib/jobs/concerns")
+  expect(opens()).toContain("mail-c6")
+  pastMidnight(jobs)
+  expect(opens()).toContain("mail-c6")
+  comeBack()
+  expect(opens()).not.toContain("mail-c6")
+  expect(waits()).toContain("mail-c6 new")
+  cleanup()
+  const { BriefScreen } = await import("@/components/jobs/brief")
+  const { BRIEF_WORDS } = await import("@/lib/jobs/brief-words")
+  render(<BriefScreen outcomeId="mail-c6" card={3} onCard={vi.fn()} />)
+  fireEvent.click(screen.getByRole("button", { name: BRIEF_WORDS.later }))
+  expect(waits()).toContain("mail-c6 later")
+  act(() => {
+    jobs.answerOutcome("mail-c6", { answer: "scheduled", on: "2027-01-04" })
+  })
+  expect(waits().some((w) => w.startsWith("mail-c6"))).toBe(false)
+})
