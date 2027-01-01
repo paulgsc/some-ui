@@ -20,8 +20,8 @@ import { ownDay } from "./when"
  * that we can know at compile time." Jobs supplies its kinds
  * (`NEXT_STEP_KINDS`), its answers (`./next-step`), its policy for a step
  * with no day (`STEP_DUE_DAYS`), and my mail as the outside signal: this
- * file's `some-ui.job-step/1`. A no-go also has the mail pass trash the
- * reply.
+ * file's `some-ui.job-step/1`. The mail pass trashes the reply once
+ * its step waits on me no more (`./over`).
  *
  * What I say on the phone (`answered`, `./next-step`) always stands over
  * what the mail pass settles, in whatever order they come: a changed mind is

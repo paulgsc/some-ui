@@ -5726,14 +5726,14 @@
           "id": "MC2",
           "kind": "OA3",
           "property": "outcome",
-          "claim": "An email is trashed only once everything it holds for me is kept.",
-          "requirement": "A message goes to Trash only after home's mailbox took what was read from it, and never while it still asks something I was not shown; a single message each time, never its thread, and never a starred one.",
+          "claim": "An email leaves my inbox only once everything it holds for me is kept.",
+          "requirement": "A message leaves the inbox, for the hidden label Jobs kept or for Trash, only after home's mailbox took what was read from it, and never while it still asks something I was not shown; a single message each time, never its thread, and never a starred one.",
           "verdict": "unproven",
-          "conclusion": "The rules say so, and code picks the kept files whose messages may go; and the check reads each message's labels back before it counts it as trashed; but what an email asks is read by a session, and no real check has run this way yet.",
+          "conclusion": "The rules say so, and code picks the kept files whose messages may go; and the check reads each message's labels back before it counts it as gone; but what an email asks is read by a session, and no real check has run this way yet.",
           "evidence": [
             {
               "class": "structural",
-              "says": "Code prints a message for the trash only when every file kept of it lets it go (TM1) and a check has settled it for good (TM2). Promotions, and confirmations of applications already known, are the session's own pick, held by the check's text. A reply I let pass, kept before each request was kept on its own, is read again first, but for a board's notice (JM2).",
+              "says": "Job mail leaves the inbox for the hidden label Jobs kept (C3217), by the same rule. Code prints a message to leave only when every file kept of it lets it go (TM1), its requests and bookings waiting on me no more (TM3), and a check has settled it for good (TM2). Promotions, and confirmations of applications already known or of a step already settled, are the session's own pick, held by the check's text. A reply kept before each request was kept on its own, is read again first, but for a board's notice (JM2).",
               "ref": "some-ui:packages/job-desk/src/trash.ts"
             },
             {
@@ -5746,7 +5746,14 @@
           "watch": {
             "by": "none"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-12-31",
+              "change": "The claim and the requirement cover every email the check takes out of the inbox, to the hidden Gmail label Jobs kept as well as to Trash, where they covered Trash alone.",
+              "why": "The owner decided that finished job mail leaves the inbox for a first, hidden layer and goes to Trash only later (C3217), so the same promise is owed when it leaves the inbox.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/4727"
+            }
+          ]
         },
         {
           "id": "MC3",

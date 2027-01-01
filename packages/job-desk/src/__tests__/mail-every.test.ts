@@ -76,7 +76,7 @@ describe("MAIL-EVERY.md", () => {
       'between steps say nothing but "Checking the mail."',
       "The last message is this summary alone",
       "in the same words whatever it was",
-      "A trash held, refused or unknown is no failure here",
+      "A trash or a move held, refused or unknown is no failure here",
       "whatever news, unsure mail or trash there was",
     ])
       expect(plain).toContain(rule)

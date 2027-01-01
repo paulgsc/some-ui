@@ -26,6 +26,16 @@ before it is seen before we started and not reviewed again: the checks until
 then read the job mail in it. Unless the line holds a day, the switch counts
 as off.
 
+**Where finished mail goes** (C3217): job mail leaves the inbox for a hidden
+Gmail label, `Jobs kept` (step 8), where a later run can still find it.
+Wherever this file or `MAIL.md` says that a job email is trashed, this check
+moves it there instead. Only a promotion of step 1 goes straight to Trash, and
+never one about a job: an id the commands of step 8 print, and a confirmation,
+is job mail whatever its Gmail category, and a promotion from a job board or a
+hiring system, or that suggests a job, stays in the inbox for now (#4721). So beside what `MAIL.md` says the pass may do, it
+may list Gmail's labels, make that one, and move a message of step 8 from the
+inbox to it. It gives and takes no other label.
+
 **What it can't see.** The Gmail connector never returns Spam, and may hold
 back mail it finds suspicious without saying so. So this covers the inbox as
 the connector lists it. Never say more than that anywhere.
@@ -291,9 +301,9 @@ card. A deck with none (a board's notice) is checked without the text.
 An excerpt it can't find is copied again from the email, never argued with.
 Delete `<scratch>/text/` when the last deck is put.
 
-## 8. Trash, and the steps left past their day
+## 8. Out of the inbox, and the steps left past their day
 
-**Trash** goes by the message, and by code. Put the last of today's lists
+**What leaves the inbox** goes by the message, and by code. Put the last of today's lists
 first (step 6), and copy it into `<scratch>/run/` and today's kept files into
 `<scratch>/outcome/`. Set the rest of `<scratch>` up as `MAIL.md`'s step 9
 says, and run both, `<start>` being the start day:
@@ -303,15 +313,16 @@ pnpm --filter @some-ui/job-desk finish <scratch> <start>
 pnpm --filter @some-ui/job-desk steps <scratch> <today> <start>
 ```
 
-What may be trashed is what they print (`finish`'s ids and `steps`' `trash`)
+What may leave is what they print (`finish`'s ids and `steps`' `trash`)
 and two kinds more: step 1's promotions, chosen as `MAIL.md`'s step 1 says, and
 a confirmation read whole in this run that says nothing but that an
-application the record holds was sent (C2231, C2434). Of these two, trash only
+application the record holds was sent (C2231, C2434), or that a step of mine
+was done, once its settlement is kept (C3168). Of these two, take only
 one whose entry is `nothing-to-do` or `unrelated`, and never one still unread,
 `unsure` or `failed`; of mail from before the start day, which has none, step 1
 alone decides. A promotion that step spares was never to be trashed, and
 counts nowhere. Never add another. When unsure of any, leave it: a known
-confirmation whose trash fails just stays in the inbox. Both commands leave
+confirmation that fails to go just stays in the inbox. Both commands leave
 out by code every message no check has settled for good, whatever the listing
 missed (TM2, `src/trash.ts`).
 
@@ -319,18 +330,37 @@ An id in `steps`' `trash` whose message is in no `run-mailseen-` list was read
 before each request was kept on its own: treat it as `MAIL.md`'s step 9 does
 (JM2). One that is in a list goes by its labels.
 
+**Find the label first.** List Gmail's labels and take the id of the one named
+exactly `Jobs kept`. When there is none, make it, hidden in both lists
+(`labelListVisibility` `LABEL_HIDE`, `messageListVisibility` `HIDE`), and list
+them again. Use the Gmail account that listed the messages, here and below. When
+the label can't be found or made, no job email moves, nor goes to Trash
+instead: ask for each one's labels as below, and each that would have moved
+counts as tried and **refused**.
+
 For each, ask for that one message's labels:
 
 - not there, in Trash, or out of the inbox: it is dealt with. Leave it, and
   count it nowhere.
-- starred: it is **held**. Leave it.
-- else trash that one message, never its thread, and ask for its labels again.
-  With `TRASH` among them it is **seen**. When the trash was refused, or it is
-  still in the inbox, it is **refused**. When its labels can't be read, it is
-  **unknown**. An answer without an error is no proof. None is tried twice in
-  one run.
+- starred, or in the inbox with the kept label on it, which I put back: it is
+  **held**. Leave it.
+- else move that one message, never its thread, in one call
+  (`update_message_labels`): add the label's id and remove `INBOX`. A promotion
+  of step 1 is trashed instead. Then ask for its labels again. With the kept
+  label among them and no `INBOX` it is **seen**; a promotion, with `TRASH`.
+  When the call was refused, or it is still in the inbox, it is **refused**.
+  When its labels can't be read, or show neither, it is **unknown**. The labels the call itself
+  hands back are no proof. None is tried twice in one run.
 
-Mail of a request that lapsed without my answer stays in the inbox.
+A new message in the thread of one moved comes to the inbox and is read like
+any other: only the message has the label.
+
+A request's email is in `steps`' `trash` once nothing in it waits on me: I let
+it pass or did it, every day known of it passed, it was called off or replaced,
+or its application ended (TM3, `src/over.ts`; C3167, C3168). While something of
+it is booked ahead its emails stay, since one may hold a file or a number to
+dial that isn't kept. Code decides that too. A request's or a booking's email
+it doesn't print stays, whatever it seems to say.
 
 **The steps in `due`** are settled as `MAIL.md`'s step 9 says under
 "Deadlines", except that a booking found there is written as step 5's
@@ -350,14 +380,15 @@ Run `unread` once more, with `<started>` as its last argument. It prints
 something is: `why` is `out-of-time`, or `null` when messages failed or the
 listing wasn't whole. `stopped` when it never listed the inbox, with why,
 `found` and `unreadSince` `null` and every number 0. `planned` counts every
-message of step 8 still in the inbox, promotions among them. When `check` says the numbers don't add up,
+message of step 8 still in the inbox, promotions among them; `trash` counts
+those moved to `Jobs kept` and those trashed together. When `check` says the numbers don't add up,
 count again: never change one to make it pass.
 
 **The summary** says only: that the pass ran whole, in part, or stopped, and
 why; how many requests it kept, by what they ask; how many decks it wrote and
 how many wait; how many appointments and steps it wrote down, by how, and never why one
 was called off; and whether a message or a file failed. Never how many
-messages it trashed, found, read or left, how many
+messages it moved, trashed, found, read or left, how many
 promotions there were, or anything of news: beside the rest, each could tell
 how many were rejections (C1896). Those numbers are in the record alone, with
 news and unrelated mail as one.
@@ -371,7 +402,7 @@ with nothing before or after it, and never that something was left out of it.
 - A message or a file that failed is told in the same words whatever it was:
   never which, how many or of what kind. A request or an appointment that
   couldn't be kept (step 5) is told in those words too.
-- A trash held, refused or unknown is no failure here: it is told in the
+- A trash or a move held, refused or unknown is no failure here: it is told in the
   record alone.
 - A step that `MAIL.md` says is off or skipped is told as it says.
 

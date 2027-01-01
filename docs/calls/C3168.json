@@ -1,0 +1,25 @@
+{
+  "id": "C3168",
+  "made": "2026-12-31",
+  "by": "claude",
+  "moves": "C3099",
+  "paths": [
+    "some-ui:packages/job-desk/src/over.ts",
+    "some-ui:packages/job-desk/src/trash.ts",
+    "some-ui:packages/job-desk/MAIL-EVERY.md",
+    "some-ui:packages/job-desk/MAIL.md"
+  ],
+  "chose": "When a request waits on the owner no more, so its email goes: let pass; done, unless it is a call or an interview nothing says the day of; called off; lapsed, when its deck names a day and every day it names has passed; scheduled, once every day known of it has passed, its deck's among them; replaced by a later request of the same job that leaves nothing behind (it says how to answer, has a page of its own where the earlier had one, and the earlier email holds no file), or once the later is over too, and so with each request that took its place; or its application was turned down after it (C3092), with nothing of that application since and one sending of it known, a pick and its confirmation counting as one. While something of it is booked or planned for today or later, or booked for a day not given, every email of it stays: what is kept can't tell whether a booking's email holds a file or a number to dial. A request done with a file in its email stays until every day its deck names has passed, since files are kept nowhere else; with no day named it goes at once. Three may go before that: a call-off, a request let pass, and one whose application ended after the booking. An offer goes only when let pass or lapsed, since its terms are kept nowhere else. A booking's email goes once nothing of its step is ahead. News that an application goes on goes once it is kept, which moves C3099's last sentence; the rest of C3099 stands. An email that only says a step was done goes once that is kept, if the check read it whole in that run. A call-off ends whatever was booked before it, since it doesn't say which. One email goes only when all it holds may go; anything less certain stays.",
+  "options": [
+    "these rules, each held by code over the kept files (chosen)",
+    "trash a lapse whatever its deck names; rejected: one with no deadline lapses 14 days after its deck (C2045), which is a guess",
+    "trash a booking's email once a time and a link are kept; rejected: a file or a dial-in number it may also hold is kept nowhere, and code can't see that one was there",
+    "keep the email of a request whose application ended; rejected: nothing would ever settle it, so it would stay for good"
+  ],
+  "gray": "The owner said emails go unless they must stay, and which must is for the rules to say. What goes can still be found (C3217).",
+  "undo": "Have `overIn` answer only for a request let pass, and `trashable` hold news that an application goes on. What went can be brought back from \"Jobs kept\".",
+  "refs": [
+    "#4548",
+    "#4714"
+  ]
+}

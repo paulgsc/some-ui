@@ -1,0 +1,21 @@
+{
+  "id": "C3218",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL-EVERY.md",
+    "some-ui:docs/learner-data-authority.md"
+  ],
+  "chose": "The first layer is one Gmail label, \"Jobs kept\", hidden in both of Gmail's lists. The mail check finds it by its name each run, makes it when it is missing, and moves no job email when it can do neither. A message is moved in one call and counts as moved only once its labels, read again, say so. One the owner puts back in the inbox, which still has the label, stays there. A promotion about no job goes straight to the trash; one from a job board or a hiring system, or that suggests a job, stays in the inbox until #4721 says what becomes of it. How long mail is kept there is 180 days or 5,000 messages, the oldest first, which a later change carries out; until then nothing leaves it.",
+  "options": [
+    "one hidden label in the owner's own Gmail (chosen)",
+    "Gmail's plain archive; rejected: a run couldn't tell what it put there from what the owner archived",
+    "a copy on home; rejected: mail would leave Gmail"
+  ],
+  "gray": "The owner left how to do the two layers, and how long the first lasts, to Claude.",
+  "undo": "Have step 8 of MAIL-EVERY.md trash a job email again, and move what is under the label to the trash.",
+  "refs": [
+    "#4548",
+    "#4727"
+  ]
+}
