@@ -156,10 +156,7 @@ const leaves = ({
 }
 
 const exported = async (): Promise<Record<string, unknown>> => {
-  await shareAgentExport(
-    { list: () => Promise.resolve([]), audio: () => Promise.resolve(null) },
-    () => new Date("2026-12-24T00:00:00.000Z")
-  )
+  await shareAgentExport(() => new Date("2026-12-24T00:00:00.000Z"))
   const said: Record<string, unknown> = JSON.parse(phone.shared)
   return said
 }

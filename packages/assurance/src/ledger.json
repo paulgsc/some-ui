@@ -6631,8 +6631,8 @@
     {
       "store": "phone:soundbites",
       "class": "record",
-      "growth": "bounded: SOUNDBITE_LIMIT = 6 takes, each <= 1 min at 32 kbps (240,000 B), SOUNDBITES_MAX_BYTES = 1,440,000 B of audio home doesn't hold; a 7th replaces the oldest home holds (or the one picked of those), and is refused while home holds none.",
-      "horizon": "a soundbite's audio leaves once home holds it and its record, its row staying and playing from home (LG1, some-ui#4276), and the row only to make room for a 7th (HF5 #2180), home asked again for its record once a launch (AHD1, some-ui#4399); or when the person deletes it",
+      "growth": "bounded, and only empties: the six takes at most the Soundbites page left (each <= 1 min at 32 kbps, 240,000 B) before it went (some-ui#4724); nothing writes a new one.",
+      "horizon": "a soundbite's audio leaves once home holds it and its record, its row staying and playing from home (LG1, some-ui#4276), home asked again for its record once a launch (AHD1, some-ui#4399); or when the person deletes it; the store goes in a change of its own once home holds them all",
       "family": "what-is-kept"
     },
     {
@@ -7398,7 +7398,7 @@
     {
       "id": "phone-recording",
       "name": "Recording on the phone",
-      "why": "Every screen that records a take (Rust Rounds, the interview week, LeetType, the grammar lens, scene and reflection voice, Jobs notes, Soundbites, Studio, Game Week) opens the microphone through one kit, keeps the take on the phone, and says how it went. MIC0 (some-ui#2370) failed here while every test was green, and was found only by luck.",
+      "why": "Every screen that records a take (Rust Rounds, the interview week, LeetType, the grammar lens, scene and reflection voice, Jobs notes, Speak, Studio, Game Week) opens the microphone through one kit, keeps the take on the phone, and says how it went. MIC0 (some-ui#2370) failed here while every test was green, and was found only by luck.",
       "serves": ["take-endings"],
       "witnesses": ["TE1", "TE2", "TE3", "TE4"],
       "segments": [

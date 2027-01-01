@@ -44,7 +44,7 @@
  *   Studio's projects, the choice (none made, once home has them, until Drive
  *   has it too, one kept that can't be read, on which none goes: #4304), the owner's "Drive has it", home's word that Drive has it
  *   and the share sheet's; every share kind (reflections; the study-context
- *   export with its soundbites, grammar-lens entries and takes, and LeetType
+ *   export with its grammar-lens entries and takes, and LeetType
  *   answers and takes; Studio takes); and every cap that makes room, whether
  *   the phone stores the room it makes or not (RM1,
  *   `lib/takes-desk/runtime.ts`).
@@ -54,15 +54,14 @@
  *   nothing asked of home; and nothing held, nothing gone). Each store's own:
  *   `lib/takes-desk/__tests__/audio-leaves.test.ts`,
  *   `lib/reflection-voice/__tests__`, `lib/scene-voice/runtime.test.ts`,
- *   `lib/jobs/__tests__/runtime.test.ts`, soundbites'
- *   `components/soundbites/index.test.tsx`. Studio's choices: its
+ *   `lib/jobs/__tests__/runtime.test.ts`. Studio's choices: its
  *   `project/__tests__/{model,home}.test.ts`, `studio/__tests__/studio.test.ts`,
  *   `__tests__/phone-studio-keeping.test.ts`,
  *   and `__tests__/voice-send.test.ts` and `on-drive.test.ts` here (Drive's
  *   word is asked for only under "until Drive has it too", and an answer that
  *   is not home's word is none). Shares: `lib/agent-export/index.test.ts`,
- *   and topik's `generate-lesson/index.test.tsx`. Caps ("HF5"): soundbites'
- *   `__tests__/policy.test.ts`, `lib/takes-desk/__tests__/runtime.test.ts`,
+ *   and topik's `generate-lesson/index.test.tsx`. An old soundbite's, with its record:
+ *   `__tests__/soundbite-place.test.tsx`. Caps ("HF5"): `lib/takes-desk/__tests__/runtime.test.ts`,
  *   `lib/leetype-takes/index.test.ts`, topik's
  *   `adapter/lens-record-store/index.test.ts`; and the session budget's,
  *   `components/settings/__tests__/device-storage.test.tsx` ("PF1").
@@ -178,9 +177,9 @@ const LETS_GO: Readonly<Record<VoiceOf, LetsGo>> = {
   leetype: eachLetsGo("leetype"),
   reflection: eachLetsGo("reflection"),
   // A note said on a screen has no record beside it, so home's word on the
-  // recording is all it waits for. One from the Soundbites page waits for
-  // its record as well: a seventh takes the row's place. Side by side, so a
-  // store that can't be read never holds up the other.
+  // recording is all it waits for. One the Soundbites page left waits for
+  // its record as well (C3202). Side by side, so a store that can't be read
+  // never holds up the other.
   soundbite: async (homeHolds, stands) => {
     const record = notesAtHome("soundbite")
     const both = [...homeHolds].filter((id) => record(id) === "held")

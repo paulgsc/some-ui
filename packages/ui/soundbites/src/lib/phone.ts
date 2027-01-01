@@ -12,11 +12,7 @@ import {
   onPageVisibility,
 } from "@some-ui/voice-capture"
 
-import {
-  soundbiteAudioFrom,
-  soundbitesAtHome,
-  soundbitesKeptWhere,
-} from "./home-held"
+import { soundbiteAudioFrom } from "./home-held"
 import type { BundlePorts } from "./idea/bundle-runtime"
 import { keptDraftStore, keptIdeaLists } from "./idea/draft"
 import type { IdeaPorts } from "./idea/runtime"
@@ -39,7 +35,6 @@ import { letGoKeeps } from "./project/let-go"
 import type { Project, Sitting } from "./project/model"
 import type { ProjectStore } from "./project/store"
 import { indexedDbProjectStore } from "./project/store"
-import type { SoundbitesPorts } from "./runtime"
 import type { SoundbiteStore } from "./store"
 import { indexedDbSoundbiteStore } from "./store"
 import { keptLetGo } from "./studio/let-go-store"
@@ -52,39 +47,24 @@ import { keptTimeLog } from "./studio/time-store"
 let store: SoundbiteStore | null = null
 let projects: ProjectStore | null = null
 
-export function phoneSoundbiteStore(): SoundbiteStore {
+function phoneSoundbiteStore(): SoundbiteStore {
   store ??= indexedDbSoundbiteStore()
   return store
 }
 
 /**
  * What the soundbites hand the home link (www's `lib/soundbite-keeping`):
- * their store, and how to read what home holds of them. Any page that needs
- * the lanes to carry them hands it in: the soundbites' own, and Takes ›
- * Needs your attention, which deletes one home couldn't hear (HEARD4).
+ * the store the Soundbites page left (#4724), which takes no new one, and how
+ * to hear a recording from home. It is handed in as the app starts, and by
+ * Takes' pages.
  */
 export function phoneSoundbiteKeeping(): {
   readonly store: SoundbiteStore
-  readonly atHome: typeof soundbitesAtHome
-  readonly keptWhere: typeof soundbitesKeptWhere
   readonly audioFrom: typeof soundbiteAudioFrom
 } {
   return {
     store: phoneSoundbiteStore(),
-    atHome: soundbitesAtHome,
-    keptWhere: soundbitesKeptWhere,
     audioFrom: soundbiteAudioFrom,
-  }
-}
-
-export function phonePorts(): SoundbitesPorts {
-  return {
-    store: phoneSoundbiteStore(),
-    startRecording: micRecorder({ bitsPerSecond: SOUNDBITE_BITS_PER_SECOND }),
-    player: audioPlayer,
-    now: () => Date.now(),
-    newId: () => crypto.randomUUID(),
-    onVisibility: onPageVisibility,
   }
 }
 

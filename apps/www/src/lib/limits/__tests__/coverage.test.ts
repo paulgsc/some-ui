@@ -95,10 +95,6 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
     "Home's own bound on a phone's name (C498), said where the name is typed: under the pairing form's field (PAIR_FORM.nameRefused) and the lan web's Rename field (PHONES.nameHint).",
   "apps/www/src/lib/cards-essay-key.ts#MAX_ESSAY_KEY":
     "Not a bound on anything the person makes: home names each cards essay, and a key past home's own longest opens no page, as home would serve none.",
-  "packages/ui/soundbites/src/lib/policy.ts#SOUNDBITE_LIMIT":
-    "Soundbites: its own screen shows how many of six are kept, beside the recorder, and which one the next replaces.",
-  "packages/ui/soundbites/src/lib/policy.ts#SOUNDBITES_MAX_BYTES":
-    "Soundbites' room for audio: six full minutes, which its count of six shows on its own screen.",
   "packages/ui/soundbites/src/lib/policy.ts#JOURNAL_TAKES_MAX_BYTES":
     "Studio's takes: its own screen shows the time used against its budget.",
   "apps/www/src/lib/home-link/deleted-here.ts#DELETED_HERE_MAX":

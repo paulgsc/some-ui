@@ -531,7 +531,6 @@ export function recordTake(
           capMs: activity.capMs,
           level: activity.level,
           nearlyUp: activity.capMs - activity.elapsed <= NEARLY_UP_MS,
-          clock: "elapsed",
         }
       }
       case "saving": {

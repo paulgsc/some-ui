@@ -40,8 +40,6 @@ export type TakeButtonView =
       readonly level: number
       /** In the last `NEARLY_UP_MS` before the cap. */
       readonly nearlyUp: boolean
-      /** The options' `clock`: count the time run, or the time left. */
-      readonly clock: TakePatternOptions["clock"]
     }
   /** Stopped, being kept: nothing to tap. */
   | { readonly kind: "keeping" }
@@ -196,7 +194,6 @@ function buttonOf(
         capMs: take.capMs,
         level: take.level,
         nearlyUp: take.capMs - take.elapsedMs <= NEARLY_UP_MS,
-        clock: options.clock,
       }
     }
     default: {

@@ -5,7 +5,7 @@
  * no sheet. Once a sheet has opened, the files may have gone whatever the
  * share says next, and nothing is marked as shared or arrived after a let
  * go, so it says so: they are offered again next time. Studio's "Share with
- * Claude", an idea's Share and Soundbites' "Share with an agent" use it.
+ * Claude", an idea's Share and Settings' "Share with an agent" use it.
  */
 import type { ReactNode } from "react"
 import { useCallback, useRef, useState } from "react"

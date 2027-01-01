@@ -216,7 +216,7 @@ describe("what each kind's take is about, through its port", () => {
     expect(line("jobs", "2026-11-12:acme_staff")).toBe(
       "acme staff · 2026-11-12"
     )
-    expect(line("soundbite", "direct")).toBe("Recorded on Soundbites")
+    expect(line("soundbite", "direct")).toBe("Said on its own")
     // One said from the phone's menu (#4724).
     expect(line("soundbite", "jobs:brief:mail-1")).toBe("Jobs, a request")
     expect(line("reflection", "s1")).toBe("")

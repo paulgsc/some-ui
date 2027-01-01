@@ -18,9 +18,13 @@ import {
   Notice,
   Skeleton,
   StudyGlyph,
-  TalkGlyph,
 } from "@some-ui/shared"
-import { createFileRoute, Link } from "@tanstack/react-router"
+import {
+  createFileRoute,
+  Link,
+  useNavigate,
+  useSearch,
+} from "@tanstack/react-router"
 import { Check, SquareTerminal, Zap } from "lucide-react"
 
 import { useMinuteClock } from "@/lib/clock"
@@ -43,6 +47,8 @@ import {
   reasonSaid,
 } from "@/lib/session-stop"
 import { useStopsFromHome } from "@/lib/session-stop/use-stops-from-home"
+import { phoneSpeak } from "@/lib/speak"
+import { NOT_TODAY } from "@/lib/speak/subjects"
 import { touchedToday } from "@/lib/study-nudge"
 import { useStudySessions } from "@/lib/study-sessions"
 import type { SessionRecord } from "@/lib/tenant"
@@ -52,7 +58,6 @@ import { StopReasons } from "@/components/player/session-stop"
 import { PracticeMenu } from "@/components/practice-menu"
 import { NextLesson } from "@/components/practice/next-lesson"
 
-const SAY_WHY = [HOME_OFFERS.sayWhy]
 const RUST_ROUNDS = [HOME_OFFERS.rustRounds]
 const QUICKFIRE = [HOME_OFFERS.quickfire]
 const NOTHING: typeof QUICKFIRE = []
@@ -177,7 +182,6 @@ const StudyCard = ({
     [read, open, lessons]
   )
   useShelf(visit, "study", studyOffers)
-  useShelf(visit, "bites", done ? null : SAY_WHY)
   // A visit takes each offer once, so a second press (or a retry after the
   // app came back) of the same button takes nothing twice.
   const launch = (offer: Offer): void => {
@@ -290,17 +294,6 @@ const StudyCard = ({
         >
           Couldn’t refresh; this may be out of date.
         </Notice>
-      )}
-      {!done && (
-        <Link
-          to="/soundbites"
-          search={{ say: "sessions" }}
-          onClick={() => visit.take(HOME_OFFERS.sayWhy)}
-          className="bg-muted/40 text-muted-foreground hover:text-foreground flex items-center gap-2 self-start rounded-full py-1.5 pr-3.5 pl-2.5 text-sm font-medium"
-        >
-          <TalkGlyph aria-hidden className="size-4" />
-          Not today? Say why
-        </Link>
       )}
     </div>
   )
@@ -436,7 +429,25 @@ const Hills = (): JSX.Element => (
   </svg>
 )
 
+/**
+ * `?say=not-today`, from the study reminder's "Not today: say why": a note
+ * about that starts at once, and the request is forgotten, so going back
+ * never opens the microphone again. The reminder opens Practice by a reload,
+ * which ends and keeps a note under way first (`lib/study-nudge/native`).
+ */
+function useSayNotToday(): void {
+  const { say }: { say?: "not-today" } = useSearch({ strict: false })
+  const navigate = useNavigate()
+  useEffect(() => {
+    // By the env flag, so a web build carries none of Speak (`build.paths.ts`).
+    if (import.meta.env.VITE_PHONE_BUILD !== "true" || say === undefined) return
+    phoneSpeak().tap(NOT_TODAY)
+    void navigate({ to: "/practice", search: {}, replace: true })
+  }, [say, navigate])
+}
+
 const PracticeHome = (): JSX.Element => {
+  useSayNotToday()
   // Moves while the page stays open, so a stop's pick-up window closes and
   // the date turns over without leaving it.
   const now = useMinuteClock()
@@ -474,6 +485,8 @@ const PracticeHome = (): JSX.Element => {
 }
 
 export const Route = createFileRoute("/_dashboard/_apk/practice/")({
+  validateSearch: ({ say }: Record<string, unknown>): { say?: "not-today" } =>
+    say === "not-today" ? { say } : {},
   loader: ({ context }) => {
     void headStart(context.queryClient, sessionsQuery)
   },

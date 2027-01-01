@@ -182,8 +182,6 @@ async function handIn(): Promise<void> {
       letGoDeleted: () => Promise.resolve(),
       letGoOnHome: () => Promise.resolve(),
     },
-    atHome: (): void => undefined,
-    keptWhere: (): void => undefined,
     audioFrom: () => undefined,
   })
   const { keepStudio } = await import("@/lib/studio-keeping")

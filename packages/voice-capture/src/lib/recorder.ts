@@ -1,6 +1,6 @@
 /**
- * The microphone, as one take at a time. Used by the soundbites page and by
- * voice reflections, each passing its own bitrate.
+ * The microphone, as one take at a time. Every screen that
+ * records uses it, each passing its own bitrate.
  *
  * In the Android app, `getUserMedia` is the WebView's: Capacitor's
  * `BridgeWebChromeClient` turns its audio-capture request into Android's

@@ -36,7 +36,6 @@ import { Route as DashboardApkJobsRouteImport } from './routes/_dashboard/_apk/j
 import { Route as DashboardApkJournalRouteImport } from './routes/_dashboard/_apk/journal'
 import { Route as DashboardApkQuickfireRouteImport } from './routes/_dashboard/_apk/quickfire'
 import { Route as DashboardApkRustRoundsRouteImport } from './routes/_dashboard/_apk/rust-rounds'
-import { Route as DashboardApkSoundbitesRouteImport } from './routes/_dashboard/_apk/soundbites'
 import { Route as DashboardLanAsksRouteImport } from './routes/_dashboard/_lan/asks'
 import { Route as DashboardLanCookingRouteImport } from './routes/_dashboard/_lan/cooking'
 import { Route as DashboardLanDashboardsRouteImport } from './routes/_dashboard/_lan/dashboards'
@@ -252,11 +251,6 @@ const DashboardApkQuickfireRoute = DashboardApkQuickfireRouteImport.update({
 const DashboardApkRustRoundsRoute = DashboardApkRustRoundsRouteImport.update({
   id: '/rust-rounds',
   path: '/rust-rounds',
-  getParentRoute: () => DashboardApkRoute,
-} as any)
-const DashboardApkSoundbitesRoute = DashboardApkSoundbitesRouteImport.update({
-  id: '/soundbites',
-  path: '/soundbites',
   getParentRoute: () => DashboardApkRoute,
 } as any)
 const DashboardLanAsksRoute = DashboardLanAsksRouteImport.update({
@@ -761,7 +755,6 @@ export interface FileRoutesByFullPath {
   '/journal': typeof DashboardApkJournalRouteWithChildren
   '/quickfire': typeof DashboardApkQuickfireRoute
   '/rust-rounds': typeof DashboardApkRustRoundsRoute
-  '/soundbites': typeof DashboardApkSoundbitesRoute
   '/asks': typeof DashboardLanAsksRouteWithChildren
   '/cooking': typeof DashboardLanCookingRoute
   '/dashboards': typeof DashboardLanDashboardsRoute
@@ -868,7 +861,6 @@ export interface FileRoutesByTo {
   '/game-week': typeof DashboardApkGameWeekRoute
   '/quickfire': typeof DashboardApkQuickfireRoute
   '/rust-rounds': typeof DashboardApkRustRoundsRoute
-  '/soundbites': typeof DashboardApkSoundbitesRoute
   '/cooking': typeof DashboardLanCookingRoute
   '/dashboards': typeof DashboardLanDashboardsRoute
   '/home-switches': typeof DashboardLanHomeSwitchesRoute
@@ -980,7 +972,6 @@ export interface FileRoutesById {
   '/_dashboard/_apk/journal': typeof DashboardApkJournalRouteWithChildren
   '/_dashboard/_apk/quickfire': typeof DashboardApkQuickfireRoute
   '/_dashboard/_apk/rust-rounds': typeof DashboardApkRustRoundsRoute
-  '/_dashboard/_apk/soundbites': typeof DashboardApkSoundbitesRoute
   '/_dashboard/_lan/asks': typeof DashboardLanAsksRouteWithChildren
   '/_dashboard/_lan/cooking': typeof DashboardLanCookingRoute
   '/_dashboard/_lan/dashboards': typeof DashboardLanDashboardsRoute
@@ -1092,7 +1083,6 @@ export interface FileRouteTypes {
     | '/journal'
     | '/quickfire'
     | '/rust-rounds'
-    | '/soundbites'
     | '/asks'
     | '/cooking'
     | '/dashboards'
@@ -1199,7 +1189,6 @@ export interface FileRouteTypes {
     | '/game-week'
     | '/quickfire'
     | '/rust-rounds'
-    | '/soundbites'
     | '/cooking'
     | '/dashboards'
     | '/home-switches'
@@ -1310,7 +1299,6 @@ export interface FileRouteTypes {
     | '/_dashboard/_apk/journal'
     | '/_dashboard/_apk/quickfire'
     | '/_dashboard/_apk/rust-rounds'
-    | '/_dashboard/_apk/soundbites'
     | '/_dashboard/_lan/asks'
     | '/_dashboard/_lan/cooking'
     | '/_dashboard/_lan/dashboards'
@@ -1601,13 +1589,6 @@ declare module '@tanstack/react-router' {
       path: '/rust-rounds'
       fullPath: '/rust-rounds'
       preLoaderRoute: typeof DashboardApkRustRoundsRouteImport
-      parentRoute: typeof DashboardApkRoute
-    }
-    '/_dashboard/_apk/soundbites': {
-      id: '/_dashboard/_apk/soundbites'
-      path: '/soundbites'
-      fullPath: '/soundbites'
-      preLoaderRoute: typeof DashboardApkSoundbitesRouteImport
       parentRoute: typeof DashboardApkRoute
     }
     '/_dashboard/_lan/asks': {
@@ -2356,7 +2337,6 @@ interface DashboardApkRouteChildren {
   DashboardApkJournalRoute: typeof DashboardApkJournalRouteWithChildren
   DashboardApkQuickfireRoute: typeof DashboardApkQuickfireRoute
   DashboardApkRustRoundsRoute: typeof DashboardApkRustRoundsRoute
-  DashboardApkSoundbitesRoute: typeof DashboardApkSoundbitesRoute
   DashboardApkCastLookRoute: typeof DashboardApkCastLookRoute
   DashboardApkSettingsHomeRoute: typeof DashboardApkSettingsHomeRoute
   DashboardApkSettingsPermissionsRoute: typeof DashboardApkSettingsPermissionsRoute
@@ -2385,7 +2365,6 @@ const DashboardApkRouteChildren: DashboardApkRouteChildren = {
   DashboardApkJournalRoute: DashboardApkJournalRouteWithChildren,
   DashboardApkQuickfireRoute: DashboardApkQuickfireRoute,
   DashboardApkRustRoundsRoute: DashboardApkRustRoundsRoute,
-  DashboardApkSoundbitesRoute: DashboardApkSoundbitesRoute,
   DashboardApkCastLookRoute: DashboardApkCastLookRoute,
   DashboardApkSettingsHomeRoute: DashboardApkSettingsHomeRoute,
   DashboardApkSettingsPermissionsRoute: DashboardApkSettingsPermissionsRoute,

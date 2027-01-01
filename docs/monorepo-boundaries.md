@@ -456,7 +456,7 @@ also has a way out.
 >   with home's late session signed out. Also: every Copy button
 >   (`apps/www/src/components/copy-button.tsx`, a brief wait held to the
 >   clipboard's 5 s); the shares through Android's share sheet, Studio's
->   Share with Claude, an idea's Share and Soundbites' Share with an agent
+>   Share with Claude, an idea's Share and Settings' Share with an agent
 >   (`useShareIntent`, `apps/www/src/lib/share-intent/index.tsx`, over
 >   `apps/www/src/lib/share-files/index.ts`), whose "Not now" opens no sheet
 >   and, once a sheet had opened, says the files may have gone, never

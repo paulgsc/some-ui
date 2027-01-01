@@ -177,38 +177,51 @@ const study: Pipeline = {
 }
 
 /**
- * Bites: what the owner says about studying, in their own voice. The words
- * stay in the bite; only that one was offered or said goes here.
+ * Spoken notes: what the owner says about what is on a screen, from the
+ * phone's menu (#4724). The words stay in the note; only that one was begun
+ * goes here. Its id is from when it was the Bites page.
  */
 const bites: Pipeline = {
   id: "bites",
-  name: "Bites",
+  name: "Spoken notes",
   wing: "practice",
   domain: "reflection",
   opened: {
     kind: "not-measured",
-    why: "Only Practice's home card for it is counted; its own screen is not, when shown.",
+    why: "It is on every page of the phone, so nothing opens it: only that a note was begun is counted.",
   },
   affordances: [
-    // "Not today? Say why", beside the study card; it opens Bites listening.
+    // Speak, the last tab of the phone's menu: on every page, so on none.
+    {
+      id: "note",
+      surface: "apk",
+      name: "A note on what's on the screen",
+      routes: [],
+      offer: null,
+      emits: ["taken"],
+      touches: true,
+    },
+    // "Not today? Say why", beside the study card, until Speak was there.
     {
       id: "say-why",
       surface: "apk",
       name: "Not today? Say why",
-      routes: ["/practice", "/soundbites"],
+      routes: ["/practice"],
       offer: "listed",
       emits: ["offered", "taken", "passed-over"],
       touches: true,
+      retired: true,
     },
-    // The Bites tab: a bite said about the day's studying.
+    // The Bites page's own, until it went.
     {
       id: "bite",
       surface: "apk",
       name: "A bite about studying",
-      routes: ["/soundbites"],
+      routes: [],
       offer: "listed",
       emits: ["offered", "taken", "passed-over"],
       touches: true,
+      retired: true,
     },
   ],
 }

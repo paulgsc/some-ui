@@ -86,6 +86,7 @@ import { notYetHome } from "@soundbites/lib/library/model"
 import type {
   LibraryAbout,
   LibraryNoted,
+  LibraryOnPhone,
   LibraryPhone,
   LibraryPorts,
   LibraryStations,
@@ -97,6 +98,7 @@ import {
   dayAt,
   LIBRARY_WORDS,
 } from "@soundbites/lib/library/words"
+import type { SoundbiteNoted } from "@soundbites/lib/types"
 import type { LucideIcon } from "lucide-react"
 import {
   AudioLines,
@@ -247,6 +249,7 @@ const noNotes = (): typeof noNoted => noNoted
 const noPhone: LibraryPhoneSnapshot = { takes: [], noRoom: null }
 const unsubscribed = (): (() => void) => () => undefined
 const nothing = (): null => null
+const never = (): boolean => false
 const noPhoneSnapshot = (): LibraryPhoneSnapshot => noPhone
 
 /** What home heard in `take`, or why there is nothing to show. */
@@ -482,6 +485,32 @@ const Unread = ({
   }
 }
 
+/** Takes of this phone's own that couldn't be read: said, and read again. */
+const NotAllRead = ({
+  onPhone,
+}: {
+  onPhone: LibraryOnPhone | undefined
+}): JSX.Element | null => {
+  const isMissing = useSyncExternalStore(
+    onPhone?.subscribe ?? unsubscribed,
+    onPhone?.couldNotRead ?? never
+  )
+  if (onPhone === undefined || !isMissing) return null
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm">{WORDS.phoneNotRead}</p>
+      <Button
+        type="button"
+        variant="outline"
+        className="self-start"
+        onClick={onPhone.readAgain}
+      >
+        {WORDS.phoneReadAgain}
+      </Button>
+    </div>
+  )
+}
+
 /**
  * The phone's own takes with no scene: record one, and those home lacks
  * that `shows` keeps.
@@ -606,6 +635,8 @@ const aboutWith =
       readonly of?: TakeOf | "unknown" | undefined
       readonly ref: string | null
       readonly fields?: Readonly<Record<string, string>> | undefined
+      /** What this phone kept beside it, before home has it. */
+      readonly noted?: SoundbiteNoted | undefined
     }
   ): TakeAbout => {
     const { ref } = told
@@ -619,7 +650,8 @@ const aboutWith =
             ABOUT_WORDS
           )
     if (ported !== null) {
-      const note = told.of === "soundbite" ? noted.get(id) : undefined
+      const note =
+        told.of === "soundbite" ? (told.noted ?? noted.get(id)) : undefined
       return note === undefined
         ? ported
         : { ...ported, parts: [describeContext(note.context, note.recordedAt)] }
@@ -992,6 +1024,7 @@ export const TakeLibrary = ({
     return (
       <div className="flex flex-col gap-4">
         <Unread state={state} dispatch={dispatch} pair={pair} />
+        <NotAllRead onPhone={onPhone} />
         {page !== null && listed < page.total && (
           <p className="text-muted-foreground text-sm">
             {WORDS.counted(listed, page.total)}
@@ -1114,6 +1147,7 @@ export const TakeLibrary = ({
           said: (
             <>
               <Unread state={state} dispatch={dispatch} pair={pair} />
+              <NotAllRead onPhone={onPhone} />
               {listed === null ? null : listed.total === 0 &&
                 shown.rows.length === 0 ? (
                 <p className="text-muted-foreground text-sm">{WORDS.none}</p>

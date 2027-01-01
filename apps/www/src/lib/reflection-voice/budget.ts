@@ -4,8 +4,8 @@ import { REFLECTION_LIMIT } from "@/lib/session-reflection/policy"
 
 /**
  * The most audio voice reflections may hold: k notes, each at most a minute
- * at the soundbites' bitrate. Their own cap, beside the soundbites': a voice
- * reflection counts toward k, never toward the soundbites' six.
+ * at the soundbites' bitrate, a cap of their own: one
+ * counts toward k and nothing else.
  */
 export const REFLECTION_AUDIO_MAX_BYTES =
   REFLECTION_LIMIT * SOUNDBITE_TAKE_MAX_BYTES

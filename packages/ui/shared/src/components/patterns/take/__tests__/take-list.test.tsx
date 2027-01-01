@@ -47,7 +47,6 @@ const ONE: TakePatternOptions = {
   redo: "supersede",
   letGo: "set-aside",
   play: "each",
-  clock: "elapsed",
 }
 
 type Phone = {
@@ -72,7 +71,7 @@ function screenOn(
   const store = memoryTakes({ now: Date.now, seed })
   const pattern = takePattern(
     {
-      screen: "soundbites",
+      screen: "topik.shop",
       startRecording: on.mic.startRecording,
       now: Date.now,
       owner: on.owner,
@@ -248,23 +247,6 @@ describe("the take button, row and list", () => {
     await pass(10_000)
     expect(screen.getByText(TAKE_ENDING_WORDS.kept)).toBeInTheDocument()
     expect(screen.getByRole("listitem")).toHaveTextContent("0:15")
-  })
-
-  it('counts down under `clock: "left"`, without a second warning line', async () => {
-    const on = phone()
-    render(
-      <Screen
-        {...screenOn(on, {
-          ...ONE,
-          limits: { minMs: 500, maxMs: 15_000 },
-          clock: "left",
-        })}
-      />
-    )
-    fireEvent.click(takeButton())
-    await pass(6_100)
-    expect(live()).toHaveTextContent(W.left(9_000))
-    expect(live()).not.toHaveTextContent(W.nearlyUp(9_000))
   })
 
   it("says no place for a take on neither this phone nor home", () => {
@@ -568,7 +550,7 @@ describe("the take button, row and list", () => {
     first.unmount()
     pattern.leave()
     await vi.advanceTimersByTimeAsync(200)
-    expect(told).toEqual(["take:soundbites"])
+    expect(told).toEqual(["take:topik.shop"])
     render(<Screen pattern={pattern} store={store} />)
     expect(screen.queryByText(TAKE_ENDING_WORDS.failed)).toBeNull()
 

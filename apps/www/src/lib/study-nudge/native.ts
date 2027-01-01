@@ -13,8 +13,8 @@
  *
  * One notification id, so a reschedule replaces rather than stacks; the
  * settings test has its own. A nudge's one button, **Not today: say why**,
- * opens the soundbites page listening (`?say=reminder`), when the reason is
- * freshest.
+ * opens Practice's Home already recording (`?say=not-today`), when the reason
+ * is freshest.
  *
  * Only ever imported dynamically, and only by the device build.
  */
@@ -27,6 +27,7 @@ import {
 
 import { hasAudience } from "@/lib/build-profile"
 import { handOffReminder } from "@/lib/practice-entry"
+import { phoneSpeak } from "@/lib/speak"
 import { PRACTICE_HOME } from "@/lib/wings"
 
 import { setClockDaySource } from "./clock-source"
@@ -45,8 +46,8 @@ const SCHEDULED_KEY = "some-ui.study-nudge.native-scheduled-at.v1"
 /** The nudge's action group, and its one action. */
 const NUDGE_ACTIONS = "study-nudge"
 const NOT_TODAY = "not-today"
-/** Where "Not today" goes: the soundbites page, listening on arrival. */
-const NOT_TODAY_URL = "/soundbites?say=reminder"
+/** Where "Not today" goes: Practice's Home, already recording. */
+const NOT_TODAY_URL = "/practice?say=not-today"
 
 function toWebPermission(state: string): NotificationPermission {
   if (state === "granted") return "granted"
@@ -77,8 +78,7 @@ function writeScheduledAt(at: Date | null): void {
 }
 
 /**
- * Declares the "Not today" button (only where the soundbites page exists,
- * "apk"). The plugin keeps action groups across launches; repeating it per
+ * Declares the "Not today" button (only where Speak exists, "apk"). The plugin keeps action groups across launches; repeating it per
  * schedule costs nothing.
  */
 async function nudgeActionTypeId(): Promise<string | undefined> {
@@ -187,10 +187,12 @@ export function nudgeTarget(actionId: string, extra: unknown): string | null {
 let tapListening = false
 
 /**
- * A tapped nudge opens the session it named; its "Not today" button opens the
- * soundbites page, listening. Installed once.
+ * A tapped nudge opens the session it named; its "Not today" button opens
+ * Practice's Home, recording. Installed once.
  */
-export function listenForNudgeTaps(): void {
+export function listenForNudgeTaps(
+  assign: (url: string) => void = (url) => window.location.assign(url)
+): void {
   if (tapListening) return
   tapListening = true
   void LocalNotifications.addListener(
@@ -203,7 +205,11 @@ export function listenForNudgeTaps(): void {
       handOffReminder()
       // A full navigation, not a router push: this can arrive before the
       // router has mounted, on a cold start from the notification itself.
-      window.location.assign(url)
+      // The notification can be tapped over the app with a note under way,
+      // the page never hidden: that one is ended and kept first.
+      void phoneSpeak()
+        .finish()
+        .then(() => assign(url))
     }
   )
 }

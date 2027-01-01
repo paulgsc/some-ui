@@ -11,8 +11,7 @@
  *   idea a scene is asked, a note typed, noted, said and heard back, a
  *   scene's idea put right in words said and heard back, and on an episode, what a note is about; for Start,
  *   when takes leave the phone, chosen and changed; for Finish, home asked to
- *   make an episode; for "Not today?" on a full phone, the one replaced next
- *   picked twice, Play and Stop, and a set-aside refused; for takes on home,
+ *   make an episode; for takes on home,
  *   a Play still loading, a Play home can't give back, a search refused as
  *   too long and retyped, and two home answers late, finding one and none; for home's lists, a subject typed past the longest
  *   and back; for the idea shelf, Claude's question said, its words fixed
@@ -311,16 +310,6 @@ const MADE_ON_HOME: ReadonlyArray<Tap> = [
   button("Have home make it", "asks home to make it"),
 ]
 
-/** "Not today?", full: which one the next replaces, picked and refused. */
-const SOUNDBITES: ReadonlyArray<Tap> = [
-  until("Replace this one next instead", "waits for the list"),
-  button("Replace this one next instead", "picks one to replace next"),
-  button("Replace this one next instead", "picks another to replace next"),
-  button(/^Play the take/, "plays one"),
-  button(/^Stop the take/, "stops it"),
-  button(/^Let it go/, "sets one aside, refused"),
-]
-
 /** A search home takes a while to answer, then the newest again. */
 const search = (what: string, found: number): ReadonlyArray<Tap> => {
   const target = (page: Page): Locator =>
@@ -404,7 +393,6 @@ walkEachPhone("a tap moves nothing it leaves on Studio's screens (HS1)", [
   { panel: "studio-episode", taps: WATCH_EPISODE, label: "watch, episode" },
   { panel: "studio-held", taps: LET_GO, label: "when takes leave" },
   { panel: "studio-episode-ready", taps: MADE_ON_HOME, label: "made on home" },
-  { panel: "hs-soundbites-full", taps: SOUNDBITES, label: "not today, full" },
   { panel: "hs-take-library", taps: LIBRARY, label: "takes on home" },
   { panel: "hs-ideas-lists", taps: LISTS, label: "home's lists" },
   { panel: "hs-idea-shelf", taps: SHELF_ANSWER, label: "idea shelf" },

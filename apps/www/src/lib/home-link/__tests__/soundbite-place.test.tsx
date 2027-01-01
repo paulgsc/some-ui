@@ -1,27 +1,28 @@
 /**
  * @vitest-environment jsdom
  *
- * SBP1 (#4370): one soundbite is in one place, whichever screen says it. Its
- * own page, Takes and My data each say it from the phone's own wiring: home's
- * word as the voice lane keeps it, the records home has, and a store of
- * soundbites in memory.
+ * **SBP1 (promise, #4370): a soundbite is in one place, whichever screen
+ * says it.** The Soundbites page went (#4724), so these are its two others,
+ * over those it left.
+ *
+ * - _Claim:_ Takes and My data each say where a soundbite's recording is by
+ *   what this phone has heard from home of it. That home doesn't have its
+ *   record yet, which keeps it from leaving, never changes it: it is why both
+ *   say it stays (`noted`).
+ * - _Family:_ what home has said of the recording (going, held, refused, its
+ *   sound lost, nothing yet) × whether home has its record × whether its
+ *   audio is still here × the pairing (paired, none, still being read).
+ * - _Proof:_ here, from the phone's own wiring: home's word as the voice lane
+ *   keeps it, the records home has, and a store of soundbites in memory.
+ * - _Tolerance:_ My data doesn't list one whose audio has left while home's
+ *   list doesn't name it.
  */
 import { PLACE_WORDS, placeSaid, placeWhy } from "@some-ui/core-utils"
-import {
-  Soundbites,
-  soundbitesAtHome,
-  soundbitesKeptWhere,
-  TakeLibrary,
-} from "@some-ui/soundbites"
+import { TakeLibrary } from "@some-ui/soundbites"
 import type { LibraryTake } from "@some-ui/soundbites"
 import { bite, memorySoundbiteStore } from "@some-ui/soundbites/fixtures"
-import { microphoneOwner } from "@some-ui/voice-capture"
-import {
-  simulatedMicrophone,
-  simulatedPlayer,
-  SPEAKING,
-} from "@some-ui/voice-capture/testing"
-import { act, cleanup, render, screen, within } from "@testing-library/react"
+import { simulatedPlayer } from "@some-ui/voice-capture/testing"
+import { act, cleanup, render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { readSent, rememberSent } from "@/lib/home-link/sent"
@@ -149,13 +150,12 @@ const STAYS = placeWhy({ at: "both", since: null, keeps: "noted" }) ?? ""
 const why = (row: HTMLElement | null): boolean =>
   row?.textContent.includes(STAYS) ?? false
 
-/** Its page, Takes and My data, each asked where it is. */
+/** Takes and My data, each asked where it is. */
 async function asked(
   said: Said,
   record: boolean,
   away: boolean
 ): Promise<{
-  readonly page: string | null
   readonly takes: string | null
   readonly myData: string | null
   /** Which of them say it stays for what was noted with it. */
@@ -175,8 +175,6 @@ async function asked(
   })
   keepSoundbites({
     store,
-    atHome: soundbitesAtHome,
-    keptWhere: soundbitesKeptWhere,
     audioFrom: () => undefined,
   })
   tellWhereKept()
@@ -185,32 +183,6 @@ async function asked(
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
   }
   const player = simulatedPlayer()
-  render(
-    <Soundbites
-      situation={() => ({
-        lastSessionAt: null,
-        openSessions: 0,
-        timeZone: "UTC",
-      })}
-      ports={{
-        store,
-        player,
-        owner: microphoneOwner(),
-        startRecording: simulatedMicrophone({
-          now: Date.now,
-          fallback: SPEAKING,
-        }).startRecording,
-      }}
-    />
-  )
-  await settle()
-  const ownRow = within(
-    screen.getByRole("region", { name: "Your soundbites" })
-  ).getByRole("listitem")
-  const page = placeIn(ownRow)
-  const pageWhy = why(ownRow)
-  cleanup()
-
   const onList = said.listed ? [LISTED] : []
   render(
     <TakeLibrary
@@ -265,21 +237,16 @@ async function asked(
     { notes: onList.flatMap(homeNoteOf) }
   ).items.at(0)
   return {
-    page,
     takes,
     myData: row === undefined ? null : placeSaid(row.place),
-    stays: [
-      pageWhy,
-      takesWhy,
-      row !== undefined && placeWhy(row.place) === STAYS,
-    ],
+    stays: [takesWhy, row !== undefined && placeWhy(row.place) === STAYS],
   }
 }
 
 beforeEach(() => {
   localStorage.clear()
 })
-describe("SBP1: a soundbite's page, Takes and My data say one place", () => {
+describe("SBP1: Takes and My data say one place for a soundbite", () => {
   it.each([
     ["going", "phone", "sent"],
     ["held", "both", "home"],
@@ -292,34 +259,65 @@ describe("SBP1: a soundbite's page, Takes and My data say one place", () => {
     for (const record of [false, true]) {
       const where = PLACE_WORDS[here]
       expect(await asked(SAID[word], record, false)).toEqual({
-        page: where,
         takes: where,
         myData: where,
         // Each says why, the while home hasn't what was noted with it.
-        stays: Array(3).fill(here === "both" && !record),
+        stays: Array(2).fill(here === "both" && !record),
       })
       // My data lists what is here or on home's list alone.
       const gone = PLACE_WORDS[left]
       expect(await asked(SAID[word], record, true)).toEqual({
-        page: gone,
         takes: gone,
         myData: SAID[word].listed ? gone : null,
-        stays: [false, false, false],
+        stays: [false, false],
       })
     }
   })
 
   it("one home lists that this phone hasn't heard it has: Takes and My data give one reason too", async () => {
-    // The page doesn't ask for home's list (SBP1's Tolerance, #4370).
     for (const record of [false, true]) {
       const said = { ...SAID["nothing yet"], listed: true }
       expect(await asked(said, record, false)).toEqual({
-        page: PLACE_WORDS.phone,
         takes: PLACE_WORDS.both,
         myData: PLACE_WORDS.both,
-        stays: [false, !record, !record],
+        stays: [!record, !record],
       })
     }
+  })
+
+  it.each(["going", "refused", "nothing yet"] as const)(
+    "one home hasn't said it holds (%s) plays in Takes, from this phone (C3202)",
+    async (word) => {
+      await asked(SAID[word], false, false)
+      const take = phoneOnlyTakes()
+      const stop = take.subscribe(() => undefined)
+      await vi.waitFor(() => {
+        expect(take.getSnapshot().map(({ id }) => id)).toEqual([ID])
+      })
+      const sound = await take.getSnapshot().at(0)?.audio()
+      stop()
+      expect(sound?.size).toBe(1)
+    }
+  )
+
+  it("is said not to be listed while its store can't be read, and is once read again", async () => {
+    await asked(SAID.going, false, false)
+    const list = vi
+      .spyOn(store, "list")
+      .mockRejectedValue(new Error("unreadable"))
+    const takes = phoneOnlyTakes()
+    const stop = takes.subscribe(() => undefined)
+    await vi.waitFor(() => {
+      expect(takes.couldNotRead()).toBe(true)
+    })
+    expect(takes.getSnapshot()).toEqual([])
+    list.mockRestore()
+    takes.readAgain()
+    await vi.waitFor(() => {
+      expect(takes.couldNotRead()).toBe(false)
+    })
+    expect(takes.getSnapshot().map(({ id }) => id)).toEqual([ID])
+    stop()
   })
 
   it("isn't said to have stayed too long, home having got its record since the last let-go", async () => {

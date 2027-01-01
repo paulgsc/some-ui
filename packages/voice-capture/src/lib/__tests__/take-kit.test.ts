@@ -224,7 +224,7 @@ describe("each take's outcome (CK2, TE2)", () => {
     const mic = simulatedMicrophone({ now: Date.now })
     const kit = takeKit(
       {
-        screen: "soundbites",
+        screen: "speak",
         startRecording: mic.startRecording,
         now: Date.now,
         keep: vi.fn(),
@@ -254,7 +254,7 @@ describe("one take at a time per phone", () => {
     const kit = (): ReturnType<typeof takeKit> =>
       takeKit(
         {
-          screen: "soundbites",
+          screen: "speak",
           startRecording: mic.startRecording,
           now: Date.now,
           keep,
@@ -292,7 +292,7 @@ describe("one take at a time per phone", () => {
     const owner = microphoneOwner()
     const kit = takeKit(
       {
-        screen: "soundbites",
+        screen: "speak",
         startRecording: mic.startRecording,
         now: Date.now,
         keep: vi.fn(),
@@ -318,7 +318,7 @@ describe("one take at a time per phone", () => {
       const owner = microphoneOwner()
       const kit = takeKit(
         {
-          screen: "soundbites",
+          screen: "speak",
           startRecording: mic.startRecording,
           now: Date.now,
           keep: (_, __, done) => done({ outcome: "kept", id: "k" }),

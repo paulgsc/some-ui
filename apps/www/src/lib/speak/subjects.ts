@@ -54,7 +54,6 @@ export const SUBJECTS: Readonly<Record<PhoneScreen, Subject>> = {
     ref: "practice:rust-rounds",
     says: "Rust Rounds",
   },
-  "/_dashboard/_apk/soundbites": { ref: "practice:soundbites", says: "Bites" },
   "/_dashboard/_apk/aph": { ref: "self", says: null },
   "/_dashboard/_apk/aph/": { ref: "self", says: null },
   "/_dashboard/_apk/aph/history": { ref: "self:history", says: "History" },
@@ -387,6 +386,9 @@ export const isOnPage = (said: string, page: string): boolean => {
   )
 }
 
+/** Why there is no studying today, said from the reminder on Practice's Home. */
+export const NOT_TODAY = "practice:not-today"
+
 /**
  * What a subject is in the person's words, for Takes ("Jobs, a request");
  * null for a `ref` that is none, as an old soundbite's is (`direct`).
@@ -395,6 +397,6 @@ export function subjectSaid(told: string): string | null {
   const ref = aboutOf(told)
   const wing = WING_NAMES[ref.split(":")[0] ?? ""]
   if (wing === undefined) return null
-  const says = screenOf(ref)?.says ?? null
+  const says = ref === NOT_TODAY ? "not today" : (screenOf(ref)?.says ?? null)
   return says === null ? wing : `${wing}, ${says}`
 }

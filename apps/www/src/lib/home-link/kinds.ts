@@ -717,17 +717,13 @@ export const HOME_KINDS = {
       own: {
         by: "unsent",
         proof: [
-          "packages/ui/soundbites/src/lib/__tests__/policy.test.ts",
           "apps/www/src/lib/leetype-takes/index.test.ts",
           "apps/www/src/lib/home-link/__tests__/drain.test.ts",
           "apps/www/src/lib/home-link/__tests__/asked-again.test.ts",
         ],
       },
       cache: {
-        at: [
-          "packages/ui/soundbites/src/lib/policy.ts",
-          "apps/www/src/lib/leetype-takes/index.ts",
-        ],
+        at: ["apps/www/src/lib/leetype-takes/index.ts"],
       },
     },
   },

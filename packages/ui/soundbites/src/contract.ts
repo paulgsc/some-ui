@@ -11,7 +11,6 @@ export {
   SOUNDBITE_MIN_MS,
   SOUNDBITE_TAKE_LIMITS,
   SOUNDBITE_TAKE_MAX_BYTES,
-  SOUNDBITES_MAX_BYTES,
 } from "./lib/policy"
 
 /** How long home is given to hear a take, and how often it is asked. */

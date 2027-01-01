@@ -351,21 +351,23 @@ export function itemName(at: string): string {
   return `${onDay(at)}, ${clock.format(new Date(at))}`
 }
 
-/** The page that hands each store in. */
-const STORE_PAGES = { studio: "Studio", soundbite: "Soundbites" } as const
+/** The recordings of each store the app's start hands in. */
+const STORE_RECORDINGS = {
+  studio: "Studio recordings",
+  soundbite: "soundbites",
+} as const
 
-/**
- * Which of this phone's recordings aren't counted yet, and why: a page
- * hands its recordings in when it opens.
- */
+/** What to do when one wasn't handed in: the next start hands it in again. */
+const OPEN_AGAIN = "Close the app and open it again."
+
+/** Which of this phone's recordings aren't counted yet, and what to do. */
 export function unreadLine(unread: PhoneRead["unread"]): string | null {
   if (unread.includes("all")) return MY_DATA.phoneUnread
-  const pages = unread.flatMap((store) =>
-    store === "all" ? [] : [STORE_PAGES[store]]
+  const named = unread.flatMap((store) =>
+    store === "all" ? [] : [STORE_RECORDINGS[store]]
   )
-  if (pages.length === 0) return null
-  const named = pages.join(" and ")
-  return `${named} ${pages.length === 1 ? "hasn't" : "haven't"} been opened since the app started, so ${pages.length === 1 ? "its" : "their"} recordings on this phone aren't counted yet.`
+  if (named.length === 0) return null
+  return `The ${named.join(" and ")} on this phone aren't counted yet. ${OPEN_AGAIN}`
 }
 
 /** How many there are, said for the "where" chart's name. */
@@ -462,8 +464,8 @@ const STAYS_HERE: Readonly<
     many: "The scenes they were said for",
   },
   soundbite: {
-    one: "The soundbite in your list, which says its recording was deleted",
-    many: "Each soundbite in your list, which says its recording was deleted",
+    one: "When it was said, and where",
+    many: "When each was said, and where",
   },
   jobs: {
     one: "The Jobs record it was said for",
@@ -551,8 +553,8 @@ export const DELETING = {
   deleteSelected: (n: number): string =>
     n === 0 ? "Delete…" : `Delete ${String(n)}…`,
   /** When a kind's store isn't handed in, so its copies can't be let go. */
-  waitsOn: (store: keyof typeof STORE_PAGES): string =>
-    `${STORE_PAGES[store]} hasn't been opened since the app started, so its recordings on this phone aren't counted yet, and none of its recordings can be deleted here until it is.`,
+  waitsOn: (store: keyof typeof STORE_RECORDINGS): string =>
+    `The ${STORE_RECORDINGS[store]} on this phone aren't counted yet, so none can be deleted here. ${OPEN_AGAIN}`,
   title: (of: DeletableKind, n: number): string =>
     n === 1
       ? `Delete this ${DELETABLE_NAMES[of].one} for good?`

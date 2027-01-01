@@ -2,12 +2,11 @@ import { counted } from "@some-ui/core-utils"
 import type { ConfirmRequest } from "@some-ui/shared"
 
 /**
- * What the whole export carried out, as "2 reflections, 1 soundbite and 8
+ * What the whole export carried out, as "2 reflections, 1 grammar-lens take and 8
  * grammar-lens answers"; empty when nothing went out.
  */
 export function goingOut(counts: {
   reflections: number
-  soundbites: number
   lensAnswers: number
   lensTakes: number
   leetypeAnswers: number
@@ -15,7 +14,6 @@ export function goingOut(counts: {
 }): string {
   const parts = [
     [counts.reflections, "reflection"] as const,
-    [counts.soundbites, "soundbite"] as const,
     [counts.lensAnswers, "grammar-lens answer"] as const,
     [counts.lensTakes, "grammar-lens take"] as const,
     [counts.leetypeAnswers, "LeetType answer"] as const,

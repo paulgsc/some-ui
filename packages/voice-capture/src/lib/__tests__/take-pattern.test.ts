@@ -52,7 +52,6 @@ const OPTIONS: TakePatternOptions = {
   redo: "supersede",
   letGo: "set-aside",
   play: "each",
-  clock: "elapsed",
 }
 
 const take = {
@@ -328,7 +327,7 @@ describe("the take pattern's runtime, on the simulated microphone", () => {
     const player = simulatedPlayer()
     const pattern = takePattern(
       {
-        screen: "soundbites",
+        screen: "speak",
         startRecording: mic.startRecording,
         now: Date.now,
         owner: microphoneOwner(),
@@ -362,7 +361,7 @@ describe("the take pattern's runtime, on the simulated microphone", () => {
       id: "t2",
     })
     expect(outcomes).toMatchObject([
-      { screen: "soundbites", ended: { ending: "kept", id: "t2" } },
+      { screen: "speak", ended: { ending: "kept", id: "t2" } },
     ])
     expect(outcomes[0]?.durationMs).toBeGreaterThan(0)
     expect(mic.open()).toBe(0)
@@ -372,7 +371,7 @@ describe("the take pattern's runtime, on the simulated microphone", () => {
     const setAside = vi.fn()
     const pattern = takePattern(
       {
-        screen: "soundbites",
+        screen: "speak",
         startRecording: simulatedMicrophone({ now: Date.now }).startRecording,
         now: Date.now,
         owner: microphoneOwner(),
@@ -394,7 +393,7 @@ describe("the take pattern's runtime, on the simulated microphone", () => {
     )
     const pattern = takePattern(
       {
-        screen: "soundbites",
+        screen: "speak",
         startRecording: simulatedMicrophone({ now: Date.now }).startRecording,
         now: Date.now,
         owner: microphoneOwner(),
@@ -414,7 +413,7 @@ describe("the take pattern's runtime, on the simulated microphone", () => {
   it("says a take whose audio is gone", async () => {
     const pattern = takePattern(
       {
-        screen: "soundbites",
+        screen: "speak",
         startRecording: simulatedMicrophone({ now: Date.now }).startRecording,
         now: Date.now,
         owner: microphoneOwner(),
@@ -447,7 +446,7 @@ describe("VC4: leaving the screen, or hiding the page, stops what it plays and e
     const mic = simulatedMicrophone({ now: Date.now })
     const pattern = takePattern(
       {
-        screen: "soundbites",
+        screen: "speak",
         startRecording: mic.startRecording,
         now: Date.now,
         owner: microphoneOwner(),
@@ -544,7 +543,7 @@ describe("VC4: leaving the screen, or hiding the page, stops what it plays and e
     const mic = simulatedMicrophone({ now: Date.now })
     const pattern = takePattern(
       {
-        screen: "soundbites",
+        screen: "speak",
         startRecording: mic.startRecording,
         now: Date.now,
         owner: microphoneOwner(),
@@ -607,7 +606,7 @@ function patternScreens(
       patternScreen(
         takePattern(
           {
-            screen: "soundbites",
+            screen: "speak",
             startRecording: phone.startRecording,
             now: phone.now,
             owner: phone.owner,
@@ -674,7 +673,7 @@ describe("VC2, VC3: every trace of the family keeps every property on pattern sc
     mic.script(SPEAKING)
     const pattern = takePattern(
       {
-        screen: "soundbites",
+        screen: "speak",
         startRecording: mic.startRecording,
         now: Date.now,
         owner: microphoneOwner(),

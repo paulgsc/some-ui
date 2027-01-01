@@ -84,7 +84,7 @@ export const SpeakNotices = ({
 }): JSX.Element | null => {
   const speak = phoneSpeak()
   const { pattern, tap, close, isClosed, isTimeUp, isLateStop } = speak
-  const { noRoom } = useSyncExternalStore(speak.subscribe, speak.getSnapshot)
+  const refused = useSyncExternalStore(speak.subscribe, speak.refused)
   const screen = useScreen()
   const about = screen === null ? null : subjectAt(screen.id, screen.params)
   useEffect(() => showsScreen(about), [about])
@@ -96,7 +96,7 @@ export const SpeakNotices = ({
   const [, step] = useState(0)
   const { said } = takeItemView(snapshot, [], () => true, pattern.options)
   const ended = said?.kind === "ended" ? said.ended : null
-  const saying = ended ?? snapshot.setAside
+  const saying = refused ?? ended ?? snapshot.setAside
   const isUnheard = ended?.ending === "kept" && ended.unheard
   useEffect(() => {
     // The note is kept whatever they do next, so this steps aside for it: what
@@ -115,6 +115,15 @@ export const SpeakNotices = ({
   }, [isUnheard, isInFront, close, ended, isLateStop])
   if (!isInFront || saying === null || isClosed(saying)) return null
   const onDismiss = (): void => close(saying)
+  if (refused !== null)
+    return (
+      <TakeNotices
+        view={{ said: null }}
+        full={SPEAK_WORDS.full}
+        fullPage="sendHome"
+        onDismiss={onDismiss}
+      />
+    )
   if (ended?.ending === "kept")
     return (
       <Notice
@@ -123,9 +132,8 @@ export const SpeakNotices = ({
         onDismiss={onDismiss}
         passing={!ended.unheard}
         action={
-          // Where the menu is, which stops it again, and there is room: one
-          // said with none would be lost as it ended.
-          ended.unheard && !away && noRoom === null
+          // Where the menu is, which stops it again.
+          ended.unheard && !away
             ? {
                 label: SPEAK_WORDS.again,
                 onClick: () => tap(ended.answers, ended.id ?? undefined),
@@ -178,46 +186,31 @@ export const SpeakTab = ({
 }): JSX.Element | null => {
   const speak = phoneSpeak()
   const { take } = useTakePattern(speak.pattern)
-  const { noRoom } = useSyncExternalStore(speak.subscribe, speak.getSnapshot)
-  // Said only once asked: a full phone is no news to one who isn't speaking.
-  const [asked, setAsked] = useState(false)
   const at = useScreen()
   const isOn = take.kind !== "idle"
   const subject = at === null ? null : subjectAt(at.id, at.params)
   if (at === null || subject === null) return null
   return (
-    <>
-      <button
-        type="button"
-        data-speak=""
-        aria-label={labelOf(take)}
-        className={cn(className(isOn), "tabular-nums")}
-        onClick={() => {
-          const isRefused = !isOn && noRoom !== null
-          setAsked(isRefused)
-          if (isRefused) return
-          speak.tap(subjectAt(at.id, at.params, speakAbout()) ?? subject)
-        }}
-      >
-        <span className="flex h-7 w-12 items-center justify-center rounded-full">
-          {isOn ? (
-            <Square
-              aria-hidden
-              className="text-destructive size-5 fill-current"
-            />
-          ) : (
-            <TalkGlyph aria-hidden className="size-5" />
-          )}
-        </span>
-        {isOn ? shows(take) : SPEAK_WORDS.tab}
-      </button>
-      {asked && noRoom !== null && (
-        <TakeNotices
-          view={{ said: null }}
-          full={SPEAK_WORDS.full}
-          fullPage="sendHome"
-        />
-      )}
-    </>
+    <button
+      type="button"
+      data-speak=""
+      aria-label={labelOf(take)}
+      className={cn(className(isOn), "tabular-nums")}
+      onClick={() => {
+        speak.tap(subjectAt(at.id, at.params, speakAbout()) ?? subject)
+      }}
+    >
+      <span className="flex h-7 w-12 items-center justify-center rounded-full">
+        {isOn ? (
+          <Square
+            aria-hidden
+            className="text-destructive size-5 fill-current"
+          />
+        ) : (
+          <TalkGlyph aria-hidden className="size-5" />
+        )}
+      </span>
+      {isOn ? shows(take) : SPEAK_WORDS.tab}
+    </button>
   )
 }

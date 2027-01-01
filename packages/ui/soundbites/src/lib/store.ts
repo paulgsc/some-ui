@@ -1,24 +1,16 @@
 /**
- * Where soundbites live on the phone: the WebView's IndexedDB. Blobs go in
- * as they are (no base64), metadata beside them, and the cap is enforced in
- * the same transaction as the write, so no sequence of saves can leave more
- * than `SOUNDBITE_LIMIT` on the phone (what a save past it lets go:
- * `./policy`).
+ * The soundbites the Soundbites page kept, before Speak took its place
+ * (#4724), in the WebView's IndexedDB: six at most, and no new one. Each goes
+ * home with what was noted beside it, its audio then leaves (LG1), and Takes
+ * lists and plays it. The store can go once home holds every phone's.
  *
  * Not the device backend's SQLite: audio is the one thing that database
  * would hold as large opaque values for no query to read.
  */
 import { isRecord } from "@some-ui/core-utils"
-import {
-  bytesOf,
-  connection,
-  done,
-  result,
-  withRoom,
-} from "@some-ui/voice-capture"
+import { connection, done, result } from "@some-ui/voice-capture"
 
-import { homeHoldsNow } from "./home-held"
-import { byNewest, displacedBy, fitsMaxBytes, SOUNDBITE_LIMIT } from "./policy"
+import { byNewest } from "./policy"
 import type { Soundbite } from "./types"
 
 export type SoundbiteStore = {
@@ -26,30 +18,9 @@ export type SoundbiteStore = {
   list: () => Promise<Array<Soundbite>>
   audio: (id: string) => Promise<Blob | null>
   /**
-   * Keeps `bite` with its audio. When the phone already holds the limit, it
-   * replaces `replace` if that is still kept and home holds it, else the
-   * oldest home holds. Rejects with `SoundbitesFullError`, keeping nothing,
-   * while home holds none to replace, past `SOUNDBITES_MAX_BYTES` or past
-   * the device's room. When `supersedes` names one still kept, it becomes
-   * an earlier one in the same write (D2): a Redo of it.
-   */
-  save: (
-    bite: Soundbite,
-    audio: Blob,
-    replace: string | null,
-    supersedes?: string | null
-  ) => Promise<void>
-  /**
-   * Sets `id` aside (D3) at `at` (ISO 8601): out of the page's list, still
-   * kept, until home holds it and a seventh makes room
-   * (`./policy`). One set aside already keeps its first time.
-   */
-  setAside: (id: string, at: string) => Promise<void>
-  /**
    * Lets the audio of each soundbite `ids` names go, once home deleted its
    * recording for good (LA19, HEARD4), marking it deleted at `at` (ISO 8601)
-   * in the same write: it stays listed until a new one needs its place,
-   * and it is the first to make room (`./policy`).
+   * in the same write: it stays listed.
    * One marked already keeps its first time. Rejects, changing nothing, if
    * the write fails.
    */
@@ -69,13 +40,6 @@ export type SoundbiteStore = {
    * showing the list can re-read it. Returns an unsubscribe.
    */
   subscribe: (listener: () => void) => () => void
-}
-
-export class SoundbitesFullError extends Error {
-  constructor() {
-    super("soundbites are at their storage cap")
-    this.name = "SoundbitesFullError"
-  }
 }
 
 const DB_NAME = "some-ui.soundbites"
@@ -141,85 +105,6 @@ export function indexedDbSoundbiteStore(): SoundbiteStore {
       const tx = (await connect()).transaction(AUDIO, "readonly")
       const blob: unknown = await result(tx.objectStore(AUDIO).get(id))
       return blob instanceof Blob ? blob : null
-    },
-
-    async save(bite, audio, replace, supersedes = null): Promise<void> {
-      const db = await connect()
-      const leaving = displacedBy(
-        await allKept(db.transaction(META, "readonly").objectStore(META)),
-        replace,
-        homeHoldsNow(),
-        SOUNDBITE_LIMIT
-      )
-      if (leaving === null) throw new SoundbitesFullError()
-      const freed = await bytesOf(db, AUDIO, leaving)
-      await withRoom(
-        audio.size - freed,
-        async (claim): Promise<void> => {
-          const tx = db.transaction([META, AUDIO], "readwrite")
-          const meta = tx.objectStore(META)
-          const audios = tx.objectStore(AUDIO)
-          // Read and evict inside the one transaction: the cap holds even if two
-          // saves overlap (a second tab of the WebView, say).
-          const kept = await allKept(meta)
-          const displaced = displacedBy(
-            kept,
-            replace,
-            homeHoldsNow(),
-            SOUNDBITE_LIMIT
-          )
-          if (displaced === null) {
-            tx.abort()
-            throw new SoundbitesFullError()
-          }
-          const staying = await Promise.all(
-            kept
-              .filter((each) => !displaced.includes(each.id))
-              .map(async (each) => {
-                const blob: unknown = await result(audios.get(each.id))
-                return blob instanceof Blob ? blob.size : 0
-              })
-          )
-          const displacing = await Promise.all(
-            displaced.map(async (id) => {
-              const blob: unknown = await result(audios.get(id))
-              return blob instanceof Blob ? blob.size : 0
-            })
-          )
-          const frees = displacing.reduce((sum, size) => sum + size, 0)
-          if (
-            !fitsMaxBytes(staying, audio.size) ||
-            audio.size - frees > claim
-          ) {
-            tx.abort()
-            throw new SoundbitesFullError()
-          }
-          for (const id of displaced) {
-            meta.delete(id)
-            audios.delete(id)
-          }
-          const redone = kept.find(
-            (each) => each.id === supersedes && !displaced.includes(each.id)
-          )
-          if (redone !== undefined) meta.put({ ...redone, standing: "earlier" })
-          meta.put(bite)
-          audios.put(audio, bite.id)
-          await done(tx)
-        },
-        () => new SoundbitesFullError()
-      )
-      changed()
-    },
-
-    async setAside(id, at): Promise<void> {
-      const tx = (await connect()).transaction(META, "readwrite")
-      const meta = tx.objectStore(META)
-      const row: unknown = await result(meta.get(id))
-      if (isSoundbite(row) && row.standing !== "set-aside") {
-        meta.put({ ...row, standing: "set-aside", setAsideAt: at })
-      }
-      await done(tx)
-      changed()
     },
 
     async letGoDeleted(ids, at): Promise<void> {

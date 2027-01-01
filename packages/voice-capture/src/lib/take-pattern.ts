@@ -95,8 +95,8 @@ import { reportTakeEnded } from "./take-outcomes"
  * `max`, `full` says what the next take does: `refuse` withdraws the button
  * until Redo or Let go makes room; `make-room` leaves it ready, and the
  * screen's store makes room as it keeps the new take, or answers `full`
- * when it can't (Soundbites' seventh, which lets go one home holds: the one
- * the person picked, or the oldest).
+ * when it can't (it lets go the oldest home holds, and refuses while home
+ * holds none).
  */
 export type TakesPerItem =
   | { readonly per: "one" }
@@ -125,11 +125,6 @@ export type TakePatternOptions = {
   readonly letGo: "set-aside" | "none"
   /** Play on every take listed, or only on the newest. */
   readonly play: "each" | "latest"
-  /**
-   * What the button counts while it records: the time run against the cap
-   * ("0:12 / 1:00"), or the time left ("0:48 left", Soundbites' countdown).
-   */
-  readonly clock: "elapsed" | "left"
   /**
    * When a take leaves the phone: as soon as it is kept (`at-once`, the
    * default), or only once the screen sends the whole item it answers
@@ -163,7 +158,6 @@ export const ONE_TAKE: TakePatternOptions = {
   redo: "supersede",
   letGo: "set-aside",
   play: "each",
-  clock: "elapsed",
 }
 
 /**

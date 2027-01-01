@@ -65,7 +65,6 @@
 1 packages/ui/soundbites/src/components/idea-bundle/index.tsx
 1 packages/ui/soundbites/src/components/idea-shelf/index.tsx
 2 packages/ui/soundbites/src/components/ideas-on-home/index.tsx
-1 packages/ui/soundbites/src/components/soundbites/index.tsx
 1 packages/ui/soundbites/src/components/studio/record.tsx
 1 packages/ui/soundbites/src/components/studio/start.tsx
 2 packages/ui/soundbites/src/components/take-library/index.tsx

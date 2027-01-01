@@ -48,7 +48,7 @@ export const ABOUT_WORDS: AboutPortWords = {
   },
   notPlaced: "Not placed in a game",
   soundbiteFrom: (source) =>
-    source === "direct" ? "Recorded on Soundbites" : "Recorded from a lesson",
+    source === "direct" ? "Said on its own" : "Recorded from a lesson",
 }
 
 /** The day, on this phone's calendar. */
@@ -69,6 +69,9 @@ export const LIBRARY_WORDS = {
   unreadable:
     "What home said couldn't be read on this phone. Try again in a moment.",
   readAgain: "Try again",
+  phoneNotRead:
+    "Some takes on this phone couldn't be read just now, so they aren't listed here. They are still kept.",
+  phoneReadAgain: "Read them again",
   searchLabel: "Search what you said and what it was about",
   searchHint: "A word or two you said",
   tooLong: `A search holds at most ${SEARCH_MAX} characters.`,
@@ -192,7 +195,7 @@ export const LIBRARY_WORDS = {
     soundbite: {
       one: "A soundbite",
       many: "Soundbites",
-      line: "Short things you say on Soundbites or in a lesson.",
+      line: "What you say on any screen, with Speak.",
     },
     lens: {
       one: "A line read aloud",

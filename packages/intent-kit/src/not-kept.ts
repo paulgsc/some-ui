@@ -63,7 +63,6 @@ const TOLD = {
   "take:reflection.voice": "each",
   "take:rust-rounds.note": "each",
   "take:rust-rounds.week": "each",
-  "take:soundbites": "each",
   "take:speak": "each",
   "take:studio.idea-answers": "each",
   "take:studio.idea-say-again": "each",

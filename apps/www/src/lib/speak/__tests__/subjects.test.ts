@@ -19,8 +19,15 @@ vi.mock(
 )
 
 const { isOnMobileSurface } = await import("@/lib/app-surface")
-const { isOnPage, staysHome, subjectAt, subjectSaid, SUBJECTS, talkedOver } =
-  await import("@/lib/speak/subjects")
+const {
+  isOnPage,
+  NOT_TODAY,
+  staysHome,
+  subjectAt,
+  subjectSaid,
+  SUBJECTS,
+  talkedOver,
+} = await import("@/lib/speak/subjects")
 
 let routes: ReadonlyArray<readonly [path: string, id: string]>
 
@@ -67,6 +74,7 @@ describe("what a note is about", () => {
   it("is said in words: the closest screen's, or the wing's own", () => {
     expect(subjectSaid("jobs:brief:mail-1")).toBe("Jobs, a request")
     expect(subjectSaid("jobs")).toBe("Jobs")
+    expect(subjectSaid(NOT_TODAY)).toBe("Practice, not today")
     expect(subjectSaid("studio:takes:scene")).toBe("Studio, Takes")
     expect(subjectSaid("practice:quickfire:card:2027-w02-react:q1")).toBe(
       "Practice, Quickfire"
@@ -103,6 +111,7 @@ describe("what a note is about", () => {
     on("jobs", "jobs")
     on("jobs:brief:mail-1", "jobs:brief:mail-1")
     on("practice:quickfire:card:w02:q1", "practice:quickfire")
+    on(NOT_TODAY, "practice")
     off("jobs:brief:mail-1", "jobs")
     off("jobs:brief:mail-10", "jobs:brief:mail-1")
     off("jobs", "jobs:brief:mail-1")

@@ -216,7 +216,6 @@ const MODULES: Readonly<Record<string, string>> = {
   "rust-rounds-sample": "Rust Rounds",
   sessions: "Sessions",
   settings: "Settings",
-  soundbites: "Soundbites",
 }
 
 /** The module a snip belongs to, for grouping on the editorial desk. */

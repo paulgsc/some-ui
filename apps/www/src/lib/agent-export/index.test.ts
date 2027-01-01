@@ -4,7 +4,6 @@
 
 import { sessionRecord } from "@/test-support/session-record"
 import { seedStop, stopRecord } from "@/test-support/session-stop"
-import type { Soundbite } from "@some-ui/soundbites"
 import type { Missing } from "@some-ui/voice-capture"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -166,25 +165,6 @@ vi.mock("@/lib/reflection-voice", async () => {
   }
 })
 
-const bite: Soundbite = {
-  id: "b1",
-  recordedAt: "2026-10-01T08:00:00.000Z",
-  durationMs: 4000,
-  mimeType: "audio/webm;codecs=opus",
-  bytes: 4,
-  context: {
-    source: "reminder",
-    lastSessionAt: null,
-    openSessions: 0,
-    timeZone: "Asia/Seoul",
-  },
-}
-const soundbites = {
-  list: (): Promise<Array<typeof bite>> => Promise.resolve([bite]),
-  audio: (): Promise<Blob> =>
-    Promise.resolve(new Blob(["opus"], { type: bite.mimeType })),
-}
-
 function reflection(
   id: string,
   sessionId: string,
@@ -196,11 +176,11 @@ function reflection(
 }
 
 /** One export, and what it said it goes without as its sheet opened. */
-async function exported(
-  reader: Parameters<typeof shareAgentExport>[0]
-): Promise<AgentExportResult & { missing: Missing | null }> {
+async function exported(): Promise<
+  AgentExportResult & { missing: Missing | null }
+> {
   let missing: Missing | null = null
-  const result = await shareAgentExport(reader, NOW, undefined, (said) => {
+  const result = await shareAgentExport(NOW, undefined, (said) => {
     missing = said
   })
   return { ...result, missing }
@@ -247,7 +227,7 @@ describe("shareAgentExport", () => {
       sessionCreatedAt: "2026-10-10T08:00:07.000Z",
       homeSessionIds: ["home-1"],
     }))
-    await exported(soundbites)
+    await exported()
     const said = written.get("agent-export/context.json")
     expect(said).toContain('"worthwhile"')
     expect(said).not.toContain("home-1")
@@ -281,14 +261,13 @@ describe("shareAgentExport", () => {
     })
     localStorage.setItem("leetype:ledger", '{"v":3,"rounds":[]}')
 
-    const result = await shareAgentExport(soundbites, NOW)
+    const result = await shareAgentExport(NOW)
     const { sent } = result
 
     expect(share).toHaveBeenCalledWith(
       expect.objectContaining({
         files: [
           "file:///cache/agent-export/context.json",
-          "file:///cache/agent-export/soundbite-b1.webm",
           "file:///cache/agent-export/lens-take-school-bus-take-one.webm",
           `file:///cache/agent-export/lens-take-${"x".repeat(48)}-take-fou.webm`,
           "file:///cache/agent-export/leetype-take-t1-01-s15-lt-take-.webm",
@@ -349,12 +328,10 @@ describe("shareAgentExport", () => {
         },
       ],
       leetypeRoundLedger: { v: 3, rounds: [] },
-      soundbites: [{ id: "b1", file: "soundbite-b1.webm" }],
     })
     expect(context).not.toHaveProperty(["leetypeSessions", 0, "events"])
     expect(context).not.toHaveProperty(["sessions", 0, "scenes"])
     expect(sent).toEqual(["t2", "v1", "t1"])
-    expect(result.soundbites).toEqual(["b1"])
     expect(result.lens).toEqual(LENS.entries)
     expect(result.takes).toEqual(["take-one-aaaa", "take-four-dddd"])
     // The record first: a take kept in between stays with its rewritten entry.
@@ -410,7 +387,7 @@ describe("shareAgentExport", () => {
     reflections.keep(reflection("voice-1", S1, voice))
     reflections.keep(reflection("voice-2", S2, voice))
 
-    await shareAgentExport(soundbites, NOW)
+    await shareAgentExport(NOW)
 
     const files = share.mock.lastCall?.[0].files ?? []
     const bases = files
@@ -420,10 +397,10 @@ describe("shareAgentExport", () => {
     expect(new Set(bases).size).toBe(2)
   })
 
-  it("shares soundbites alone when no reflection went out", async () => {
+  it("shares the rest when no reflection went out", async () => {
     reflections.letGo(["v1", "t1", "t2"])
-    const result = await shareAgentExport(soundbites, NOW)
-    expect(result).toMatchObject({ sent: [], soundbites: ["b1"] })
+    const result = await shareAgentExport(NOW)
+    expect(result).toMatchObject({ sent: [], outcome: "shared" })
     expect(
       JSON.parse(written.get("agent-export/context.json") ?? "null")
     ).toMatchObject({ leetypeSessions: [], leetypeRoundLedger: null })
@@ -432,7 +409,7 @@ describe("shareAgentExport", () => {
   it("SHL1: counts a voice reflection neither this phone nor home gave, never as gone out", async () => {
     audioRead.fails = true
 
-    const result = await exported(soundbites)
+    const result = await exported()
 
     expect(result.sent).not.toContain("v1")
     expect(result.sent).toEqual(expect.arrayContaining(["t1", "t2"]))
@@ -441,8 +418,10 @@ describe("shareAgentExport", () => {
 
     for (const id of ["v1", "take-two-bbbb", "take-three-cc"])
       fromHome.set(id, new Blob(["home's"]))
-    const whole = await exported(soundbites)
+    const whole = await exported()
     expect(whole.sent).toContain("v1")
+    expect(whole.takes).toHaveLength(4)
+    expect(whole.missing).toEqual({ unreached: 0, none: 0, unread: 0 })
     fromHome.clear()
   })
 
@@ -452,13 +431,13 @@ describe("shareAgentExport", () => {
     const another = "written-since"
     // S1's spoken one goes with nothing: its written one alone went.
     audioRead.fails = true
-    const partly = await exported(soundbites)
+    const partly = await exported()
     expect(partly.sent).toContain("t1")
     handOff(partly.sent, NOW())
     expect(markedShared()).toEqual(["gone-session"])
 
     audioRead.fails = false
-    const whole = await exported(soundbites)
+    const whole = await exported()
     // Said after the copy was made: it didn't go.
     reflections.keep(reflection(another, S1, { kind: "text", text: "more" }))
     handOff(whole.sent, NOW())
@@ -471,108 +450,25 @@ describe("shareAgentExport", () => {
 
   it("SHL1: marks a session shared whose spoken reflection was deleted for good: it has none to go", async () => {
     reflections.markOnHome(["v1"], NOW().toISOString())
-    const { sent } = await exported(soundbites)
+    const { sent } = await exported()
     handOff(sent, NOW())
     expect(reflections.getSnapshot().shared.map((m) => m.sessionId)).toContain(
       S1
     )
   })
 
-  it("names no file for a recording whose audio is gone", async () => {
-    await exported({
-      ...soundbites,
-      audio: (): Promise<null> => Promise.resolve(null),
-    })
-
-    expect(
-      JSON.parse(written.get("agent-export/context.json") ?? "null")
-    ).toMatchObject({ soundbites: [{ id: "b1", file: null }] })
-  })
-
-  it("fetches a recording that left this phone from home, and counts one home doesn't give, which didn't go (LG1, #4276)", async () => {
-    const away = {
-      ...soundbites,
-      list: async (): Promise<Array<Soundbite>> =>
-        (await soundbites.list()).map((bite) => ({
-          ...bite,
-          onHome: true as const,
-        })),
-      audio: (): Promise<null> => Promise.resolve(null),
-    }
-    const without = await exported(away)
-    expect(without).toMatchObject({
-      missing: { unreached: 3, none: 0, unread: 0 },
-      soundbites: [],
-    })
-
-    fromHome.set("b1", new Blob(["home's"]))
-    const whole = await exported(away)
-    expect(whole).toMatchObject({
-      missing: { unreached: 2, none: 0, unread: 0 },
-      soundbites: ["b1"],
-    })
-    const files = share.mock.lastCall?.[0].files ?? []
-    expect(files.some((f) => f.includes("soundbite-b1"))).toBe(true)
-  })
-
-  it("SHL1: asks home for a recording whose audio left once it was listed, and counts none it goes without as gone out", async () => {
-    // Each row still reads as here: its audio left between the two reads.
-    const leaving = {
-      ...soundbites,
-      audio: (): Promise<null> => Promise.resolve(null),
-    }
-    fromHome.clear()
-    const without = await exported(leaving)
-    expect(without.soundbites).toEqual([])
-    // The bite, and the two lens takes this phone has no audio of.
-    expect(without.missing).toEqual({ unreached: 3, none: 0, unread: 0 })
-
-    for (const id of ["b1", "take-two-bbbb", "take-three-cc"])
-      fromHome.set(id, new Blob(["home's"]))
-    const whole = await exported(leaving)
-    expect(whole.soundbites).toEqual(["b1"])
-    expect(whole.takes).toHaveLength(4)
-    expect(whole.missing).toEqual({ unreached: 0, none: 0, unread: 0 })
-    fromHome.clear()
-  })
-
-  it("SHL1: shares the rest when a soundbite can't be read, and neither counts nor fetches one deleted for good", async () => {
-    const broken = await exported({
-      ...soundbites,
-      audio: (): Promise<never> => Promise.reject(new Error("idb")),
-    })
-    expect(broken.outcome).toBe("shared")
-    expect(broken.soundbites).toEqual([])
-    expect(broken.missing).toEqual({ unreached: 3, none: 0, unread: 0 })
-
-    const deleted = await exported({
-      list: () =>
-        Promise.resolve([{ ...bite, deletedAt: "2026-10-05T00:00:00.000Z" }]),
-      audio: (): Promise<null> => Promise.resolve(null),
-    })
-    expect(deleted.soundbites).toEqual([])
-    expect(deleted.missing).toEqual({ unreached: 2, none: 0, unread: 0 })
-  })
-
   it("SHL1: says nothing of a share let go of before its sheet opened: no copy went", async () => {
     const said: Array<Missing> = []
     const going = new AbortController()
-    const reader = {
-      list: (): Promise<Array<Soundbite>> => {
-        // Let go while it still gathers, as with home slow to answer.
-        going.abort()
-        return soundbites.list()
-      },
-      audio: soundbites.audio,
-    }
     const shared = shareAgentExport(
-      reader,
       NOW,
       { signal: going.signal, onSheet: () => undefined },
       (missing) => {
         said.push(missing)
       }
     )
+    // Let go while it still gathers, as with home slow to answer.
+    going.abort()
     await expect(shared).rejects.toThrow()
     expect(said).toEqual([])
     expect(share).not.toHaveBeenCalled()
@@ -591,7 +487,7 @@ describe("shareAgentExport", () => {
     const sheet = new Promise<void>((resolve) => {
       opened = resolve
     })
-    void shareAgentExport(soundbites, NOW, undefined, (missing) => {
+    void shareAgentExport(NOW, undefined, (missing) => {
       said.push(missing)
     })
     await sheet

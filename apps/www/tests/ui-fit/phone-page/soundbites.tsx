@@ -1,7 +1,7 @@
 /**
  * Studio's wing on the phone page, for `../stays-put-soundbites.spec.ts`
  * (HS1), beside the Studio and New idea fixtures `./fixtures.tsx` mounts:
- * "Not today?" on a full phone, takes on home, home's lists, and the idea
+ * takes on home, home's lists, and the idea
  * shelf with Claude's questions answered from it.
  */
 import type { JSX, ReactNode } from "react"
@@ -12,31 +12,17 @@ import type {
   IdeasHome,
   LibraryPage,
   LibraryRead,
-  SoundbitesProps,
   TakesHome,
 } from "@some-ui/soundbites"
 import {
   IdeaShelf,
   IdeasOnHome,
   keptIdeaStore,
-  Soundbites,
-  soundbitesAtHome,
-  soundbitesKeptWhere,
   TakeLibrary,
 } from "@some-ui/soundbites"
-import {
-  bite,
-  caughtIdea,
-  memoryProjectStore,
-  memorySoundbiteStore,
-} from "@some-ui/soundbites/fixtures"
-import type { HomeHolds, Listened, TurnListener } from "@some-ui/voice-capture"
-import { microphoneOwner } from "@some-ui/voice-capture"
-import {
-  simulatedMicrophone,
-  simulatedPlayer,
-  SPEAKING,
-} from "@some-ui/voice-capture/testing"
+import { caughtIdea, memoryProjectStore } from "@some-ui/soundbites/fixtures"
+import type { Listened, TurnListener } from "@some-ui/voice-capture"
+import { simulatedPlayer } from "@some-ui/voice-capture/testing"
 
 import { useFitActions } from "./fit-actions"
 
@@ -49,47 +35,6 @@ const Column = ({ children }: { children: ReactNode }): JSX.Element => (
     {children}
   </div>
 )
-
-/**
- * "Not today?" with the phone full: six kept, every one held by home, so
- * each row offers to be replaced next. Setting one aside is refused, as a
- * phone with no room to write it would.
- */
-function fullPhone(): NonNullable<SoundbitesProps["ports"]> {
-  soundbitesAtHome(() => (): HomeHolds => "held")
-  soundbitesKeptWhere(() => ({ place: "home", since: null }))
-  const { store } = memorySoundbiteStore(
-    [1, 2, 3, 4, 5, 6].map((n) => bite(`bite-${n}`, n * 90))
-  )
-  return {
-    store: {
-      ...store,
-      setAside: (): Promise<void> =>
-        Promise.reject(new DOMException("full", "QuotaExceededError")),
-    },
-    startRecording: simulatedMicrophone({
-      now: Date.now,
-      fallback: { ...SPEAKING, durationMs: 4_000 },
-    }).startRecording,
-    player: simulatedPlayer(),
-    owner: microphoneOwner(),
-  }
-}
-
-const SoundbitesFull = (): JSX.Element => {
-  // Made once, as the route's are: what home holds is said on mount.
-  const [ports] = useState(fullPhone)
-  return (
-    <Soundbites
-      situation={() => ({
-        lastSessionAt: null,
-        openSessions: 0,
-        timeZone: "UTC",
-      })}
-      ports={ports}
-    />
-  )
-}
 
 /** Three takes home keeps, each said in words. */
 const LIBRARY: LibraryPage = {
@@ -252,7 +197,6 @@ function shelfOn(unread: boolean): () => JSX.Element {
 }
 
 export const SOUNDBITES_FIXTURES = {
-  "hs-soundbites-full": SoundbitesFull,
   "hs-take-library": Library,
   "hs-idea-shelf": shelfOn(false),
   "hs-idea-shelf-unread": shelfOn(true),

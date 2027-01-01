@@ -17,7 +17,6 @@ export const HOME_OFFERS = {
   resume: offer("study", "resume"),
   nextLesson: offer("topik", "next-lesson"),
   hungry: offer("topik", "hungry"),
-  sayWhy: offer("bites", "say-why"),
   rustRounds: offer("rust-rounds", "home-card"),
   quickfire: offer("quickfire", "home-card"),
 } as const

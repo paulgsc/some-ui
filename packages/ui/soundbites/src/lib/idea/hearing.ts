@@ -12,8 +12,8 @@
  * with one timer. It decides nothing; which answer still counts is the
  * step's.
  *
- * **IH1: a person can say an idea on any Android phone the Soundbites page
- * records on.**
+ * **IH1: a person can say an idea on any Android phone the app can record
+ * on.**
  *
  * - _Claim:_ on a phone paired with home, "Say it" records a take through the
  *   take kit, whatever recognizer the phone has; once kept, the screen says

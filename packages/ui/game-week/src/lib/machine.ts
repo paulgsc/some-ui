@@ -122,7 +122,6 @@ const BITE_TAKES: TakePatternOptions = {
   redo: "supersede",
   letGo: "set-aside",
   play: "each",
-  clock: "elapsed",
 }
 
 export type Activity =

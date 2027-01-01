@@ -78,7 +78,7 @@ function screen(): Screen {
   const owner = microphoneOwner()
   const store = memoryTakes({ now: Date.now, seed: SEED })
   const ports: TakePatternPorts = {
-    screen: "soundbites",
+    screen: "speak",
     startRecording: mic.startRecording,
     now: Date.now,
     owner,

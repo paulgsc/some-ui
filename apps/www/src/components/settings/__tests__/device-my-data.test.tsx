@@ -1479,8 +1479,10 @@ describe("on the phone", () => {
     }
     const { unmount } = render(<DeviceMyData />)
     expect(runtime.open).toHaveBeenCalledWith({ at: "overview" }, null)
-    // Studio's recordings on this phone aren't counted until it opens.
-    expect(screen.getByText(/Studio hasn't been opened/)).toBeTruthy()
+    // Studio's recordings on this phone aren't counted until they are handed in.
+    expect(
+      screen.getByText(/The Studio recordings on this phone aren't counted/)
+    ).toBeTruthy()
     await expect(screenRefreshers.checkAll()).resolves.toEqual([])
     expect(runtime.checkAgain).toHaveBeenCalledTimes(1)
     unmount()

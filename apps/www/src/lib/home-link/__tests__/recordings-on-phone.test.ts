@@ -47,7 +47,27 @@ describe("every recording on this phone, for My data", () => {
     await expect(recordingsOnPhone()).resolves.toEqual({
       notes: [],
       unread: ["studio", "soundbite"],
+      failed: [],
     })
+  })
+
+  it("names a store it couldn't read, and lists the other's all the same", async () => {
+    stores.soundbites = {
+      store: {
+        list: (): Promise<Array<unknown>> =>
+          Promise.reject(new Error("unreadable")),
+      },
+    }
+    stores.studio = {
+      keeps: (): undefined => undefined,
+      store: { list: (): Promise<Array<unknown>> => Promise.resolve([]) },
+      notesForHome: (): Array<unknown> => [
+        { project: "ep07", id: "take-1", ref: "ep07:s3:4", at: "then" },
+      ],
+    }
+    const read = await recordingsOnPhone()
+    expect(read.notes.map(({ id }) => id)).toEqual(["take-1"])
+    expect([read.unread, read.failed]).toEqual([["soundbite"], ["soundbite"]])
   })
 
   it("reads Studio's takes and the soundbites now, with no copy pass, and keeps a Rust Rounds note no card names", async () => {

@@ -56,7 +56,7 @@ function ports(listed: Array<Take> = []): TakesPorts & {
   let now = NOW
   let next = 0
   return {
-    screen: "soundbites",
+    screen: "speak",
     listed,
     audio,
     home,

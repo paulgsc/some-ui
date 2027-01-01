@@ -55,7 +55,6 @@ const OPTIONS: TakePatternOptions = {
   redo: "supersede",
   letGo: "set-aside",
   play: "each",
-  clock: "elapsed",
 }
 
 type Screen = {

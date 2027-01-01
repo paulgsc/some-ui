@@ -254,17 +254,9 @@ describe("the study-context export (SEX1, #4465)", () => {
   /** What the file says; `isShort`, that the screen is told it lacks some of home's notes. */
   const exported = async (): Promise<unknown> => {
     let isShort: boolean | null = null
-    await shareAgentExport(
-      {
-        list: (): Promise<[]> => Promise.resolve([]),
-        audio: (): Promise<null> => Promise.resolve(null),
-      },
-      undefined,
-      undefined,
-      (_, lacksNotes) => {
-        isShort = lacksNotes
-      }
-    )
+    await shareAgentExport(undefined, undefined, (_, lacksNotes) => {
+      isShort = lacksNotes
+    })
     return { ...JSON.parse(shared.context), isShort }
   }
 

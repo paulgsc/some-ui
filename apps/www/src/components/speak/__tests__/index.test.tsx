@@ -284,6 +284,7 @@ describe("Speak, in the menu", () => {
     await tap("Speak a note")
     await pass(2_000)
     await tap("Stop, and keep the note")
+    await pass(700)
     expect(screen.queryByText(/no room for another/)).toBeNull()
 
     await tap("Speak a note")
@@ -335,15 +336,21 @@ describe("Speak, in the menu", () => {
     expect(screen.queryByRole("status")).toBeNull()
   })
 
-  it("offers to say it again only where there is room to keep it", async () => {
+  it("says why it can't be said again with no room to keep it", async () => {
     start({ ...SPEAKING, level: 0 }, 1)
     await open("/jobs")
     await tap("Speak a note")
     await pass(3_000)
     await tap("Stop, and keep the note")
-    expect(screen.getByRole("status").textContent).toBe(
+    expect(screen.getByRole("status").textContent).toContain(
       "I didn't hear anything. It's kept all the same."
     )
+    await tap("Say it again")
+    expect(screen.getByText(/no room for another/)).toBeTruthy()
+    expect(desk.phone.pattern.getSnapshot().take.kind).toBe("idle")
+    await tap("Dismiss")
+    expect(screen.queryByRole("status")).toBeNull()
+    expect(lines()).toHaveLength(1)
   })
 
   it("says what the microphone refused", async () => {

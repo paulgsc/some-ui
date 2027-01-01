@@ -359,7 +359,7 @@ export function simulatedPattern(
   let how: KeepResult["outcome"] = "kept"
   const pattern = takePattern(
     {
-      screen: setup.screen ?? "soundbites",
+      screen: setup.screen ?? "speak",
       startRecording: mic.startRecording,
       now: Date.now,
       owner: microphoneOwner(),
