@@ -4,7 +4,7 @@ import type { Applications, StepAnswer } from "./applications"
 import type { JobBooking } from "./booking"
 import { BOOKING_SCHEMA, standingBooking } from "./booking"
 import type { JobBrief } from "./brief"
-import { requestOf, stepOf } from "./brief"
+import { isBriefFileFor, requestOf, stepOf } from "./brief"
 import type { OwedInput } from "./brief-owed"
 import type { MailEvent } from "./mail"
 import { laDay, settledIn, STEP_SCHEMA, stepState } from "./step"
@@ -12,7 +12,7 @@ import { WAITING_OUTCOMES } from "./waiting"
 import { ownDay } from "./when"
 
 /** What tells whether an ask is over, beside the files kept of mail. */
-export type OverInput = Pick<OwedInput, "mail" | "recorded"> & {
+export type OverInput = Pick<OwedInput, "mail" | "recorded" | "held"> & {
   /** Today in America/Los_Angeles. */
   readonly today: string
   /** The picks I took (`applicationsOf`), each a sending of its job. */
@@ -70,7 +70,7 @@ export function daysOf(deck: JobBrief): ReadonlyArray<string> {
  *   booked for a day my mail doesn't say, no email of it is over, but for a
  *   call-off, one I let pass and one whose application ended since. Else an ask is over
  *   once it is done or called off; once it lapsed or is scheduled, when every
- *   day known of it has passed, its deck's among them; once a later ask took
+ *   day known of it has passed, its deck's among them, or the day it lapsed by where none was ever written; once a later ask took
  *   its place, each leaving nothing behind (`isWhole`) or over itself; and
  *   once its application ended (`hasEnded`). One done with a file stays till
  *   every day its deck names has passed, or goes at once where it names none. An offer is over only let pass or
@@ -89,6 +89,7 @@ export function daysOf(deck: JobBrief): ReadonlyArray<string> {
 export function overIn({
   mail,
   recorded,
+  held,
   today,
   picks,
   decks,
@@ -198,7 +199,17 @@ export function overIn({
     if (state.state === "declined") return true
     const deck = decks.get(id)
     const named = deck === undefined ? [] : daysOf(deck)
-    if (state.state === "lapsed") return isPast(named)
+    if (state.state === "lapsed") {
+      // One that never had a deck has only the day it lapsed by. One whose
+      // deck isn't here (archived, or not fetched) may name a later day.
+      const said = settled.get(id)
+      const hadDeck = held.some((name) => isBriefFileFor(name, id))
+      return isPast(
+        deck === undefined && !hadDeck && said?.schema === STEP_SCHEMA
+          ? [said.due]
+          : named
+      )
+    }
     if (offers.has(id) || isAhead(id)) return false
     if (isCalledOff(id)) return true
     // Its files are only in its email, so it stays till its day has passed.

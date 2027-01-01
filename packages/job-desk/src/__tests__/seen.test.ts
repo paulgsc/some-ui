@@ -1,15 +1,23 @@
 import type { MailRun } from "@job-desk/mail-run"
 import { mailRunFindings, parseMailRun, runName } from "@job-desk/mail-run"
-import type { Coverage, Listing, Seen } from "@job-desk/seen"
 import {
+  type Coverage,
+  type Listing,
+  type Seen,
   coverage,
   listFrom,
+  MAX_OLDER_PER_RUN,
   MAX_UNREAD_PER_RUN,
+  type Older,
+  olderCoverage,
+  olderFrom,
+  olderReached,
   parseListing,
   parseSeen,
   reachedBy,
   seenFileName,
   seenFindings,
+  startFrom,
 } from "@job-desk/seen"
 import { describe, expect, it } from "vitest"
 
@@ -243,6 +251,112 @@ describe("what of the inbox is still unread (#4553)", () => {
       "f1",
       4,
     ])
+  })
+})
+
+describe("mail from before the start day, read once (C3220)", () => {
+  const OLDER = "2026-12-10"
+  const listing = inbox(
+    [
+      // Gmail's midnight may not be mine, so a day too many is listed.
+      ["a1", START],
+      ["d3", "2027-01-03"],
+      ["d2", "2026-12-20"],
+      ["d1", OLDER],
+      ["d0", "2026-12-09"],
+    ],
+    { from: OLDER }
+  )
+  const told = (
+    lists: ReadonlyArray<Seen>,
+    { of = listing, isNewLeft = false } = {}
+  ): Older =>
+    olderCoverage(of, { start: START, older: OLDER, isNewLeft }, lists)
+
+  it("is what no list has settled from its day to the start, oldest first, and waits for the new", () => {
+    expect(told([])).toEqual({
+      problems: [],
+      older: ["d1", "d2", "d3"],
+      olderLeft: 3,
+    })
+    expect(told([], { isNewLeft: true })).toMatchObject({
+      older: [],
+      olderLeft: 3,
+    })
+  })
+
+  it("is finished once each is settled, as unsure too, and one that failed is read again", () => {
+    const first = list("2027-01-06T15:10:00Z", {
+      d1: "asks",
+      d2: "unsure",
+      d3: "failed",
+    })
+    expect(told([first])).toMatchObject({ older: ["d3"], olderLeft: 1 })
+    const again = list("2027-01-06T20:10:00Z", { d3: "unsure" })
+    expect(told([first, again])).toMatchObject({ older: [], olderLeft: 0 })
+  })
+
+  it("is read a few at a time, and never said to be finished by half a listing", () => {
+    const many = Array.from(
+      { length: MAX_OLDER_PER_RUN + 2 },
+      (_, i) => [(8192 + i).toString(16), OLDER] as const
+    )
+    const { older, olderLeft } = told([], {
+      of: inbox(many, { from: OLDER, size: 50 }),
+    })
+    expect([older.length, olderLeft]).toEqual([
+      MAX_OLDER_PER_RUN,
+      MAX_OLDER_PER_RUN + 2,
+    ])
+    const half = { ...listing, pages: listing.pages.slice(0, 1) }
+    expect(told([], { of: half })).toMatchObject({
+      problems: [expect.stringMatching(/a page after the last/)],
+      olderLeft: null,
+    })
+    expect(told([], { of: inbox([], { from: START }) }).problems).toHaveLength(
+      1
+    )
+  })
+
+  it("adds to the record only those this check came to, each once, moved since or not", () => {
+    const [page] = listing.pages
+    if (page === undefined) throw new Error("no page")
+    const twice = {
+      ...listing,
+      pages: [...listing.pages, page].map((p) => ({
+        ...p,
+        threads: p.threads.map((t) => ({
+          ...t,
+          messages: t.messages.map((m) => ({ ...m, inbox: false })),
+        })),
+      })),
+    }
+    const lists = [
+      list("2027-01-05T15:10:00Z", { d2: "asks" }),
+      list("2027-01-06T15:10:00Z", { a1: "asks", d1: "asks", d3: "failed" }),
+    ]
+    const of = (startedAt: string): number =>
+      olderReached(twice, START, lists, startedAt)
+    expect([of("2027-01-06T15:00:00Z"), of("2027-01-05T15:00:00Z")]).toEqual([
+      2, 1,
+    ])
+  })
+
+  it("starts from the day its line holds, and from none for any other word", () => {
+    const from = (word: string): string | null =>
+      olderFrom(`a\n**Older mail from: ${word}.**\nb`)
+    expect(from(OLDER)).toBe(OLDER)
+    for (const word of ["off", "on", "2026-12-32", "2026-12-1", ""])
+      expect(from(word)).toBeNull()
+    for (const [before, after] of [
+      ["Say ", ""],
+      ["", " here"],
+    ])
+      expect(
+        olderFrom(`${before ?? ""}**Older mail from: ${OLDER}.**${after ?? ""}`)
+      ).toBeNull()
+    expect(startFrom(`**Start day: ${START}.**`)).toBe(START)
+    expect(startFrom("**Start day: soon.**")).toBeNull()
   })
 })
 

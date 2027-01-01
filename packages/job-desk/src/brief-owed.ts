@@ -63,6 +63,8 @@ export type OwedInput = {
   readonly since: string
   /** The names the `brief` folder holds. */
   readonly held: ReadonlyArray<string>
+  /** The day new mail is from: what came before it and isn't booked waits for all of that (C3220). */
+  readonly start?: string
 }
 
 /** The step a reply asks of me, or `undefined` for one that asks nothing. */
@@ -171,8 +173,8 @@ export function waitingOf(input: OwedInput): ReadonlyArray<Owed> {
 }
 
 /**
- * What the run owes, a step already booked first, by its day, then each in
- * the order its reply was sent: this run's share
+ * What the run owes, a step already booked first, by its day, then new mail
+ * before any from before `start`, each in the order its reply was sent: this run's share
  * (`MAX_OWED_PER_RUN`), and how many wait for a later run.
  */
 export function owed(input: OwedInput): {
@@ -181,6 +183,7 @@ export function owed(input: OwedInput): {
 } {
   const answered = standingAnswers(input.recorded.flatMap((d) => d.nextSteps))
   const settled = settledIn(input.mail)
+  const isOlder = (w: Owed): boolean => w.on < (input.start ?? "")
   const all = waitingOf(input)
     .flatMap((w) => {
       const state = stepState(null, settled.get(w.outcomeId) ?? null)
@@ -191,7 +194,11 @@ export function owed(input: OwedInput): {
         : [{ w, on: state.state === "scheduled" ? state.on : null }]
     })
     // The sort keeps the order of those that name no day.
-    .sort((a, b) => (a.on ?? "9999").localeCompare(b.on ?? "9999"))
+    .sort(
+      (a, b) =>
+        (a.on ?? "9999").localeCompare(b.on ?? "9999") ||
+        Number(isOlder(a.w)) - Number(isOlder(b.w))
+    )
     .map(({ w }) => w)
   return {
     now: all.slice(0, MAX_OWED_PER_RUN),

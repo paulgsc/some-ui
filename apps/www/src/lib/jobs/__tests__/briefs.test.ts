@@ -12,6 +12,7 @@ import {
   isMeeting,
   stepKindOf,
 } from "@/lib/jobs/briefs"
+import { waitingAsks } from "@/lib/jobs/course"
 import type { Answer, JobEvent, JobsState } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
 import { EventSchema } from "@/lib/jobs/stored"
@@ -203,6 +204,38 @@ describe("coming up", () => {
         beside: null,
       },
     ])
+  })
+
+  it("never waits on an old request put after what ended it, wherever the check stopped (C3220)", () => {
+    const ended: JobEvent = {
+      id: "step-s1",
+      at: "2026-12-13T10:00:00.000Z",
+      type: "step-settled",
+      outcomeId: "s1",
+      due: "2026-12-12",
+      settled: "lapsed",
+      source: "mail",
+    }
+    const ask = outcome("s1", "screen")
+    const waits = (...log: ReadonlyArray<JobEvent>): number =>
+      waitingAsks({ ...EMPTY, log: [...log] }).length
+    // The first file alone, then both, as home may send them.
+    expect([waits(ended), waits(ended, ask), waits(ask, ended)]).toEqual([
+      0, 0, 0,
+    ])
+    const done: JobEvent = {
+      ...ended,
+      settled: "done",
+      evidence: "completed",
+    }
+    for (const over of [ended, done])
+      for (const log of [[over], [over, ask]]) {
+        expect(waits(...log)).toBe(0)
+        // Nor is it listed by its day, as a booking gone by is.
+        expect(booked({ ...EMPTY, log }, TODAY)).toEqual([])
+      }
+    // The request alone, which is what an uncertain one is.
+    expect(waits(ask)).toBe(1)
   })
 
   it("lists a step my mail showed booked while I said nothing, and mine over it (JOBMAIL-ACT)", () => {

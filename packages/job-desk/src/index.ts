@@ -237,9 +237,13 @@ export type { Listing, Seen } from "./seen"
 export {
   coverage,
   listFrom,
+  olderCoverage,
+  olderFrom,
+  olderReached,
   parseListing,
   parseSeen,
   reachedBy,
   seenFindings,
+  startFrom,
 } from "./seen"
 export { mayBeAt } from "./company-name"

@@ -7,17 +7,9 @@
 // and <startedAt> is when this run began.
 // Prints the day to list from; with a listing, what is still unread too; and
 // with <startedAt>, what this run reached.
-import { readdirSync, readFileSync } from "node:fs"
-import { join } from "node:path"
-import {
-  coverage,
-  listFrom,
-  mailRunFindings,
-  parseMailRun,
-  reachedBy,
-} from "@some-ui/job-desk"
+import { coverage, listFrom, reachedBy } from "@some-ui/job-desk"
 
-import { listingIn, runDir, seenIn } from "./run-dir.mjs"
+import { listingIn, runDir, runsIn, seenIn } from "./run-dir.mjs"
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/
@@ -33,21 +25,8 @@ if (
   )
 }
 const at = runDir(dir)
-const folder = join(at, "run")
 const lists = seenIn(at)
-const read = (parse, prefix) =>
-  readdirSync(folder)
-    .filter((name) => name.startsWith(prefix) && name.endsWith(".json"))
-    .map((name) => {
-      const parsed = parse(readFileSync(join(folder, name), "utf8"))
-      if (!parsed.ok) throw new Error(`run/${name}: ${parsed.problem}`)
-      return { name, value: parsed.value }
-    })
-// One that contradicts itself is passed over, so the listing goes further back.
-const runs = read(parseMailRun, "run-mail-").flatMap(({ name, value }) =>
-  mailRunFindings(value, name).length === 0 ? [value] : []
-)
-const from = listFrom(start, runs)
+const from = listFrom(start, runsIn(at))
 const listing = listingIn(at)
 process.stdout.write(
   `${JSON.stringify(

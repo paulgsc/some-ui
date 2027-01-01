@@ -26,6 +26,12 @@ const MAX_ENTRIES = 200
 /** The most messages one check reads (C771); the oldest go first, the rest next time. */
 export const MAX_UNREAD_PER_RUN = 150
 /**
+ * Policy (C3220): the most messages from before the start day one check reads,
+ * once every new one is settled. The oldest go first, so an application is
+ * known before what came of it.
+ */
+export const MAX_OLDER_PER_RUN = 30
+/**
  * Policy (C771): how many days before the last check the next lists again, so
  * a message that reached the inbox late (moved out of Spam, say) is met. One
  * later than that is not.
@@ -234,8 +240,20 @@ export function coverage(
   { start, from }: { readonly start: string; readonly from: string },
   lists: ReadonlyArray<Seen>
 ): Coverage {
+  const problems = problemsOf(listing, from)
+  const unread = unsettledIn(listing, lists, (on) => on >= start)
+  return {
+    problems,
+    unread: unread.slice(0, MAX_UNREAD_PER_RUN).map(([id]) => id),
+    later: Math.max(0, unread.length - MAX_UNREAD_PER_RUN),
+    unreadSince: problems.length > 0 ? from : (unread[0]?.[1] ?? null),
+  }
+}
+
+/** What keeps `listing`, asked from `from`, from being whole. */
+function problemsOf(listing: Listing, from: string): ReadonlyArray<string> {
   const { pages } = listing
-  const problems = [
+  return [
     ...(listing.from === from
       ? []
       : [`List from ${from}, not ${listing.from}.`]),
@@ -254,6 +272,14 @@ export function coverage(
       )
     ),
   ]
+}
+
+/** The messages of `listing` in the inbox that no list has settled, of the days `isOf` takes, oldest first. */
+function unsettledIn(
+  { pages }: Listing,
+  lists: ReadonlyArray<Seen>,
+  isOf: (on: string) => boolean
+): ReadonlyArray<readonly [id: string, on: string]> {
   const verdicts = verdictsOf(lists)
   const days = new Map<string, string>()
   for (const { id, on, inbox } of pages.flatMap((p) =>
@@ -261,16 +287,75 @@ export function coverage(
   )) {
     const is = verdicts.get(id)
     // One older than `from` shows with a newer one of its thread.
-    if (inbox && on >= start && (is === undefined || is === "failed"))
+    if (inbox && isOf(on) && (is === undefined || is === "failed"))
       days.set(id, on)
   }
-  const unread = [...days].sort(
+  return [...days].sort(
     ([a, x], [b, y]) => x.localeCompare(y) || a.localeCompare(b)
   )
+}
+
+const dayIn = (text: string, line: RegExp): string | null => {
+  const day = z.iso.date().safeParse(line.exec(text)?.[1])
+  return day.success ? day.data : null
+}
+
+/** The day `MAIL-EVERY.md` accounts for every message from; null while its line says anything but a day. */
+export const startFrom = (text: string): string | null =>
+  dayIn(text, /^\*\*Start day: (\d{4}-\d{2}-\d{2})\.\*\*$/m)
+
+/** The day it has older mail read from, once, or null (C3220). */
+export const olderFrom = (text: string): string | null =>
+  dayIn(text, /^\*\*Older mail from: (\d{4}-\d{2}-\d{2})\.\*\*$/m)
+
+/** The mail from before the start day, back to an older one, listed apart from the new (C3220). */
+export type Older = {
+  /** What keeps its own listing from being whole. */
+  readonly problems: ReadonlyArray<string>
+  /** The messages to read now, oldest first, at most `MAX_OLDER_PER_RUN`. */
+  readonly older: ReadonlyArray<string>
+  /** How many are still to read, `older` among them; null while the listing isn't whole. */
+  readonly olderLeft: number | null
+}
+
+/** What of it is still to read: none for now while `isNewLeft`, since new mail goes first. */
+export function olderCoverage(
+  listing: Listing,
+  {
+    start,
+    older,
+    isNewLeft,
+  }: {
+    readonly start: string
+    readonly older: string
+    readonly isNewLeft: boolean
+  },
+  lists: ReadonlyArray<Seen>
+): Older {
+  const problems = problemsOf(listing, older)
+  const left = unsettledIn(listing, lists, (on) => on >= older && on < start)
   return {
     problems,
-    unread: unread.slice(0, MAX_UNREAD_PER_RUN).map(([id]) => id),
-    later: Math.max(0, unread.length - MAX_UNREAD_PER_RUN),
-    unreadSince: problems.length > 0 ? from : (unread[0]?.[1] ?? null),
+    older: isNewLeft ? [] : left.slice(0, MAX_OLDER_PER_RUN).map(([id]) => id),
+    olderLeft: problems.length > 0 ? null : left.length,
   }
+}
+
+/**
+ * How many older messages of `listing` the check that began at `startedAt`
+ * came to. Its record's `found` counts those, and no older one it left.
+ */
+export function olderReached(
+  listing: Listing,
+  start: string,
+  lists: ReadonlyArray<Seen>,
+  startedAt: string
+): number {
+  const own = verdictsOf(lists.filter((l) => l.startedAt === startedAt))
+  return new Set(
+    listing.pages
+      .flatMap((p) => p.threads.flatMap((t) => t.messages))
+      .filter((m) => m.on < start && own.has(m.id))
+      .map((m) => m.id)
+  ).size
 }

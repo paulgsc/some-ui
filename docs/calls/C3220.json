@@ -1,0 +1,24 @@
+{
+  "id": "C3220",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL-EVERY.md",
+    "some-ui:packages/job-desk/src/seen.ts",
+    "some-ui:packages/job-desk/src/brief-owed.ts",
+    "some-ui:packages/job-desk/src/over.ts"
+  ],
+  "chose": "Mail from before the start day is read once by the new check's rules, behind a line of its own that holds the day to go back to, and is off. It is listed apart from new mail, at most 30 a run, oldest first, and only once every new email and deck of the run is done; none of it counts as unread in the run's record. A step already booked gets its deck first, whatever its age; then new mail, then older. A request found there is looked into first. One that is certainly over (every day of it passed, later mail ended it, or a request that stands asks the same) is put after its settlement, so it is in the record and never waits. One booked for today or later is put as booked, with its settlement after it. Any other waits as a card: one that isn't certain, and one that names no day, however old, since C3092 has it never lapse. It goes on from 2027-01-08 at the earliest, since home's notice reads about a week of mail and doesn't know a settled request from one that waits.",
+  "options": [
+    "a day of its own, its own share, new mail first (chosen)",
+    "an earlier start day; rejected: the oldest go first under one share, so old mail would hold back today's, and the record would say mail is unread for weeks",
+    "newest first; rejected: a rejection read before its application is known matches nothing, and stays in the inbox",
+    "settle an old request that names no day by its age alone; rejected: one may be a reply the old check missed, and settled quietly it is a miss nobody sees"
+  ],
+  "gray": "How old mail is told from a pile of stale requests, and how many a run takes, no rule said.",
+  "undo": "Set the line to off. What was kept stays in the record, and what left the inbox is under the label Jobs kept.",
+  "refs": [
+    "#4548",
+    "#4719"
+  ]
+}

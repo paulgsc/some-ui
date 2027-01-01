@@ -721,7 +721,8 @@ summary or any PR, but for a ready reply's address, subject and body
    pnpm --filter @some-ui/job-desk owed <scratch>
    ```
 
-   It prints `now`, the replies this run writes a deck for, oldest first,
+   It prints `now`, the replies this run writes a deck for (a step already booked first,
+   by its day, then those since `MAIL-EVERY.md`'s start day, then any before it, each oldest first),
    and `later`, how many wait for a later run (`MAX_OWED_PER_RUN`). A reply sent before `since` (step 2)
    is owed none, nor a day in step 9: what I said of it may no longer be listed
    (C2961). Its step isn't in step 4's `booked` either, so a reminder of it
