@@ -2,6 +2,7 @@
   "id": "C3205",
   "made": "2027-01-01",
   "by": "claude",
+  "agreed": "2027-01-01",
   "paths": [
     "some-ui:apps/mailbox/src/shapes.ts",
     "some-ui:docs/learner-data-authority.md"
