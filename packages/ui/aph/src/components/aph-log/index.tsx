@@ -96,8 +96,11 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "00", "0"] as const
 
-/** How many waiting entries the theirs side offers before "older". */
-const RECENT_WAITING = 4
+/**
+ * How many waiting entries the theirs side offers before "older": with two,
+ * the keypad and Save are in one view here too.
+ */
+const RECENT_WAITING = 2
 
 function clockOf(date: Date): string {
   return `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`
@@ -205,7 +208,11 @@ export const AphLog = ({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-4">
+    // Save is never under the phone's menu, whatever the height: the keypad
+    // gives up what room there isn't (its keys from 44px down to 32), and on
+    // a screen too short even for that Save stays at its foot, over what
+    // scrolls (wing-bar-fit.spec.ts).
+    <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-2">
       <div
         role="radiogroup"
         aria-label="Whose figure"
@@ -293,7 +300,7 @@ export const AphLog = ({
                   dispatch({ type: "pickCheckpoint", checkpoint: id })
                 }
                 className={cn(
-                  "flex h-14 flex-col items-start justify-center gap-0.5 rounded-lg border px-3 text-left",
+                  "flex h-12 flex-col items-start justify-center gap-0.5 rounded-lg border px-3 text-left",
                   picked
                     ? "border-foreground border-2 bg-card"
                     : "border-border"
@@ -348,41 +355,24 @@ export const AphLog = ({
         value={value}
         base={base}
         targetEntry={targetEntry}
+        onNudge={(by) => dispatch({ type: "nudge", by, base })}
       />
 
-      <div className="flex justify-center gap-2">
-        <Button
-          variant="outline"
-          aria-label={`Minus ${settings.step}`}
-          onClick={() => dispatch({ type: "nudge", by: -settings.step, base })}
-          className="rounded-full font-mono"
-        >
-          <Minus aria-hidden className="mr-1 size-4" />
-          {settings.step}
-        </Button>
-        {draft.side === "mine" && (
-          <Button
-            variant={draft.approx ? "default" : "outline"}
+      {draft.side === "mine" && (
+        <div className="flex flex-wrap gap-1.5" aria-label="Labels">
+          <button
+            type="button"
             aria-pressed={draft.approx}
             onClick={() => dispatch({ type: "toggleApprox" })}
-            className="rounded-full"
+            className={cn(
+              "h-9 rounded-full border px-2.5 text-sm",
+              draft.approx
+                ? "bg-foreground text-background border-foreground"
+                : "border-border"
+            )}
           >
             ~ approx
-          </Button>
-        )}
-        <Button
-          variant="outline"
-          aria-label={`Plus ${settings.step}`}
-          onClick={() => dispatch({ type: "nudge", by: settings.step, base })}
-          className="rounded-full font-mono"
-        >
-          <Plus aria-hidden className="mr-1 size-4" />
-          {settings.step}
-        </Button>
-      </div>
-
-      {draft.side === "mine" && settings.labels.length > 0 && (
-        <div className="flex flex-wrap gap-2" aria-label="Labels">
+          </button>
           {settings.labels.map((label) => {
             const on = draft.labels.includes(label)
             return (
@@ -392,7 +382,7 @@ export const AphLog = ({
                 aria-pressed={on}
                 onClick={() => dispatch({ type: "toggleLabel", label })}
                 className={cn(
-                  "h-9 rounded-full border px-3.5 text-sm",
+                  "h-9 rounded-full border px-2.5 text-sm",
                   on
                     ? "bg-foreground text-background border-foreground"
                     : "border-border"
@@ -405,7 +395,8 @@ export const AphLog = ({
         </div>
       )}
 
-      <div className="grid grid-cols-3 gap-1.5">
+      {/* oxlint-disable-next-line fits-the-box/no-unshrinkable-flex-child -- its least height is four rows a thumb can hit; below that the page scrolls */}
+      <div className="grid max-h-[12.125rem] min-h-[9.125rem] flex-1 auto-rows-fr grid-cols-3 gap-1.5">
         {KEYS.map((k) => (
           <button
             key={k}
@@ -413,7 +404,7 @@ export const AphLog = ({
             onClick={() => {
               for (const digit of k) dispatch({ type: "digit", digit })
             }}
-            className="bg-muted hover:bg-accent h-12 rounded-lg font-mono text-xl"
+            className="bg-muted hover:bg-accent rounded-lg font-mono text-xl"
           >
             {k}
           </button>
@@ -422,25 +413,27 @@ export const AphLog = ({
           type="button"
           aria-label="Delete digit"
           onClick={() => dispatch({ type: "backspace" })}
-          className="bg-muted hover:bg-accent flex h-12 items-center justify-center rounded-lg"
+          className="bg-muted hover:bg-accent flex items-center justify-center rounded-lg"
         >
           <Delete aria-hidden className="size-5" />
         </button>
       </div>
 
-      <Button
-        size="lg"
-        disabled={!canSave}
-        onClick={save}
-        className="h-14 text-base"
-      >
-        <Check aria-hidden className="mr-2 size-5" />
-        {draft.side === "mine"
-          ? `${there === undefined ? "Save draft" : replaced === null ? "Save mine" : `Replace ${formatValue(replaced.value, replaced.approx)}`} · ${day === today ? "" : `${formatDay(day)} `}${checkpoint?.label ?? (day === today ? "now" : "other")}`
-          : targetEntry === null
-            ? "Save theirs"
-            : `Save theirs · ${formatDay(targetEntry.day)} ${whenOf(settings, targetEntry)}`}
-      </Button>
+      <div className="above-wing-bar bg-background sticky rounded-lg">
+        <Button
+          size="lg"
+          disabled={!canSave}
+          onClick={save}
+          className="h-12 w-full text-base"
+        >
+          <Check aria-hidden className="mr-2 size-5" />
+          {draft.side === "mine"
+            ? `${there === undefined ? "Save draft" : replaced === null ? "Save mine" : `Replace ${formatValue(replaced.value, replaced.approx)}`} · ${day === today ? "" : `${formatDay(day)} `}${checkpoint?.label ?? (day === today ? "now" : "other")}`
+            : targetEntry === null
+              ? "Save theirs"
+              : `Save theirs · ${formatDay(targetEntry.day)} ${whenOf(settings, targetEntry)}`}
+        </Button>
+      </div>
 
       {waits !== null && (
         <Notice tone="warning">
@@ -457,6 +450,28 @@ export const AphLog = ({
   )
 }
 
+/** One step down or up, either side of the figure. */
+const Nudge = ({
+  by,
+  onNudge,
+}: {
+  by: number
+  onNudge: (by: number) => void
+}): JSX.Element => {
+  const Sign = by < 0 ? Minus : Plus
+  return (
+    <Button
+      variant="outline"
+      aria-label={`${by < 0 ? "Minus" : "Plus"} ${Math.abs(by)}`}
+      onClick={() => onNudge(by)}
+      className="h-11 shrink-0 gap-0.5 rounded-full px-2.5 font-mono text-xs"
+    >
+      <Sign aria-hidden className="size-3" />
+      {Math.abs(by)}
+    </Button>
+  )
+}
+
 /**
  * The figure being typed, big, and what it means before it is saved: for
  * mine, the distance from the goal; for theirs, whether it reconciles with
@@ -468,12 +483,15 @@ const Readout = ({
   value,
   base,
   targetEntry,
+  onNudge,
 }: {
   settings: AphSettings
   draft: Draft
   value: number | null
   base: number
   targetEntry: Entry | null
+  /** Moves the figure by this much. */
+  onNudge: (by: number) => void
 }): JSX.Element => {
   const checkpoint = checkpointById(settings, draft.checkpoint)
   const approx = draft.side === "mine" && draft.approx
@@ -486,29 +504,37 @@ const Readout = ({
   return (
     <div
       className={cn(
-        "bg-card flex flex-col items-center gap-1 rounded-xl border px-4 py-3 transition-colors",
+        "bg-card flex flex-col items-center gap-1 rounded-xl border px-3 py-2 transition-colors",
         preview !== null && STATUS[preview.status].surface
       )}
     >
-      <div
-        aria-live="polite"
-        className={cn(
-          "font-mono text-5xl font-semibold tabular-nums tracking-tight",
-          value === null && "text-muted-foreground/50"
-        )}
-      >
-        {/* Always there, seen only for an approximate figure of mine, so
-            "~ approx" does not slide the figure sideways. */}
-        <span
-          aria-hidden={!approx}
+      {/* Wraps only where larger text leaves the figure no room between them. */}
+      <div className="flex w-full flex-wrap items-center justify-center gap-1">
+        <Nudge by={-settings.step} onNudge={onNudge} />
+        {/* oxlint-disable-next-line fits-the-box/no-unshrinkable-flex-child -- its row wraps, so it keeps all its digits rather than shrink under a button */}
+        <div
+          aria-live="polite"
           className={cn(
-            "text-muted-foreground mr-1 text-3xl",
-            !approx && "invisible"
+            "grow text-center font-mono text-[min(3rem,12vw)] leading-none font-semibold tabular-nums tracking-tight",
+            value === null && "text-muted-foreground/50"
           )}
         >
-          ~
-        </span>
-        {formatValue(value ?? base)}
+          {/* Beside the figure and out of its room, so "~ approx" does not
+            slide it sideways. */}
+          <span className="relative">
+            <span
+              aria-hidden={!approx}
+              className={cn(
+                "text-muted-foreground absolute right-full mr-1 text-3xl",
+                !approx && "invisible"
+              )}
+            >
+              ~
+            </span>
+            {formatValue(value ?? base)}
+          </span>
+        </div>
+        <Nudge by={settings.step} onNudge={onNudge} />
       </div>
       {/* One height whether it holds words or a status badge. */}
       <div className="text-muted-foreground flex min-h-6 items-center justify-center text-center text-sm">

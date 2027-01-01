@@ -97,7 +97,8 @@ The general rule, stated so the next overlay does not have to rediscover it:
 A page that scrolls as a document is not `V`: its foot scrolls clear of the
 wing's bar, which keeps its own room at the page's end. While the page is read
 the bar steps aside: down hides it, up brings it back
-(`components/mobile-shell`, #4357).
+(`components/mobile-shell`, #4357), but for while a note is being said from it
+(#4724).
 
 ## What it costs now
 

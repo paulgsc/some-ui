@@ -1,6 +1,7 @@
 export * from "./components"
 //
 export * from "./lib/short-window"
+export { speakAbout, useSpeakAbout } from "./lib/speak-about"
 export type { CodeLanguage, CodeToken } from "./lib/code-tokens"
 export { tokenizeCode } from "./lib/code-tokens"
 export type { ShelfItem, ShelfPort } from "./lib/shelf"

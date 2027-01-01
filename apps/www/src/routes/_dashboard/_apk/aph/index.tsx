@@ -60,4 +60,6 @@ function validateSearch(search: Record<string, unknown>): LogSearch {
 export const Route = createFileRoute("/_dashboard/_apk/aph/")({
   validateSearch,
   component: LogRoute,
+  // Its keypad gives up height before its Save would go under the bar.
+  staticData: { fit: "fills" },
 })

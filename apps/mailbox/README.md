@@ -454,7 +454,8 @@ role, and it is the owner's call, so it is not built.
   nobody, so it isn't taken. It may carry `about`, what the owner said it is:
   `this`, what was on the screen, or `app`, the app itself; it is left out while they haven't
   said, and no other kind takes it. Its `ref` starts with the wing it was begun in; one begun in
-  Jobs and talked on into Self is a Jobs note. One begun in `practice`, `studio`, `jobs` or `cast`
+  Jobs and talked on into Self or Clock names that first
+  (`self:over:jobs:company:<ask>`), since what was said there is theirs too (C3206). One begun in `practice`, `studio`, `jobs` or `cast`
   is taken either way; one begun in `self`, `clock`, `start` or `settings` is taken only as `app`,
   and a `ref` that starts with none of these is refused, so what was said there stays home (C3205).
   What the owner says after home filed it goes again under the note's next `<n>`, the same words

@@ -29,9 +29,11 @@ import {
 import { sceneNotes } from "@/lib/scene-voice"
 import { reflections } from "@/lib/session-reflection"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
+import { speakDesk } from "@/lib/speak"
 import { studioKeeping } from "@/lib/studio-keeping"
 import type { VoiceOut } from "@/lib/voice-home/model"
 import type { StraightNote } from "@/lib/voice-home/runtime"
+import type { MarkFrom } from "@/lib/voice-marks"
 
 import { deletedElsewhere } from "./deleted-here"
 import { pairing } from "./index"
@@ -52,6 +54,7 @@ import {
   rustRoundNote,
   sceneNote,
   soundbiteNote,
+  spokenNote,
 } from "./voice-out"
 import { reported } from "./voice-report"
 
@@ -61,6 +64,8 @@ import { reported } from "./voice-report"
  */
 export type Candidate = StraightNote & {
   readonly aside?: string | null | undefined
+  /** The store it is in, where that isn't its kind's: a note said on a screen. */
+  readonly from?: MarkFrom
   /**
    * Its audio left this phone once home held it (LG1): there is nothing here
    * to send, whatever this phone is paired with now, and nothing was lost.
@@ -264,6 +269,13 @@ function listed(
     audio: (): Promise<Blob | null> => quickfireDesk.audio(take.id),
     away: take.onHome === true,
   }))
+  const spoken = speakDesk.kept().map((take) => ({
+    note: spokenNote(take),
+    from: "speak" as const,
+    audio: (): Promise<Blob | null> => speakDesk.audio(take.id),
+    aside: asideAt(take),
+    away: take.onHome === true,
+  }))
   const days = dayTakesDesk.kept().map((take) => ({
     note: dayNote(take),
     audio: (): Promise<Blob | null> => dayTakesDesk.audio(take.id),
@@ -347,6 +359,7 @@ function listed(
     ...lens,
     ...hunches,
     ...quickfire,
+    ...spoken,
     ...days,
     ...leetype,
     ...rust,

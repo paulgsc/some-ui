@@ -57,6 +57,7 @@ export const NOT_KEPT_WORDS: Readonly<Record<NotKept, string>> = {
     "Your last take on the Rust Rounds week wasn't kept, so you'd have to say it again.",
   "take:soundbites":
     "Your last soundbite wasn't kept, so you'd have to say it again.",
+  "take:speak": "The note you said wasn't kept, so you'd have to say it again.",
   "take:studio.idea-answers":
     "The answer you said about a video idea wasn't kept, so you'd have to say it again.",
   "take:studio.idea-say-again":
@@ -94,6 +95,7 @@ const TAKE_ROOM: Readonly<Record<TakeScreen, RoomPage>> = {
   "rust-rounds.note": "sendHome",
   "rust-rounds.week": "phoneStorage",
   soundbites: "sendHome",
+  speak: "sendHome",
   "studio.idea-answers": "sendHome",
   "studio.idea-say-again": "sendHome",
   "studio.new-idea": "sendHome",

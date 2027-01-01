@@ -25,6 +25,7 @@ import {
 import { rustRoundsDesk, rustWeekDesk } from "@/lib/rust-rounds"
 import { sceneNotesFrom, sceneNotesKept } from "@/lib/scene-voice"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
+import { speakDesk } from "@/lib/speak"
 import { studioKeeping } from "@/lib/studio-keeping"
 import type { PatternDesk } from "@/lib/takes-desk"
 import { takeAtHome } from "@/lib/takes-desk"
@@ -237,6 +238,7 @@ const DESKS: ReadonlyArray<Pick<PatternDesk, "keptWhere" | "audioFrom">> = [
   lensTakesDesk,
   hunchTakesDesk,
   quickfireDesk,
+  speakDesk,
   dayTakesDesk,
   leetypeTakesDesk,
   rustRoundsDesk,

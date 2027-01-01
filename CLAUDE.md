@@ -670,6 +670,12 @@ way out only `briefWait`, for 10 s or less, may leave off; `pnpm check:waits` co
 
 Held by: `pnpm check:waits`
 
+What a phone screen opens without an address (a sheet, one card of several) says what it is with
+`useSpeakAbout` (`@some-ui/shared`), so a note said from the menu there is about it and not only its
+page; `pnpm check:speak-about` counts the ones that don't (SAB1, `docs/monorepo-boundaries.md`).
+
+Held by: `pnpm check:speak-about`
+
 The runtime's snapshot tells its readers through `createListeners` (`@some-ui/core-utils`), never
 a hand-written `new Set<() => void>()`; `pnpm check:listener-sets` counts the ones left (SN1).
 

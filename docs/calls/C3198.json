@@ -1,0 +1,23 @@
+{
+  "id": "C3198",
+  "made": "2026-12-31",
+  "by": "claude",
+  "agreed": "2026-12-31",
+  "paths": [
+    "some-ui:apps/www/src/components/mobile-shell/index.tsx",
+    "some-ui:apps/www/src/components/speak/index.tsx",
+    "some-ui:packages/ui/shared/src/components/ui/sheet.tsx"
+  ],
+  "chose": "How the menu carries it, as the picture the owner said yes to shows. The tab is called Speak. While it records, only it changes: a stop, and the time; the menu stays until it ends. Jobs, Self and Cast get a menu of their own name and Speak, and the start page one of Start and Speak, where a menu used to need two rooms. A sheet from the bottom carries the same menu at its foot, in the same place. What was kept is said over the page, and the note itself is one closed line at the page's end.",
+  "options": [
+    "as the picture shows (chosen)",
+    "a round button beside the menu, and a strip while it records; turned down by the owner",
+    "a microphone of its own in each sheet's corner; turned down with it"
+  ],
+  "gray": "The owner said it is a tab and that the menu is everywhere, and left what it is called, what a wing of one room shows, what a sheet does, and where the note is seen after.",
+  "undo": "Record a call that moves this one. The tab's look is `components/speak`, each menu is `barOf`'s, and a sheet's is the `SheetFoot` the shell hands in.",
+  "refs": [
+    "#4724",
+    "#4548"
+  ]
+}

@@ -20,6 +20,17 @@ export type Player = { play: (audio: Blob) => Playback }
  */
 export type WatchPage = (listener: (hidden: boolean) => void) => () => void
 
+/** What plays now, on any screen. */
+const playing = new Set<Playback>()
+
+/**
+ * Stops every playback under way, whichever screen's it is: a note said from
+ * the phone's menu starts over a screen that may be playing one (#4724).
+ */
+export function stopPlaying(): void {
+  for (const { stop } of [...playing]) stop()
+}
+
 /**
  * Plays through an `Audio` element. `ended` settles once, whichever comes
  * first: the audio ending, `play()` or the media failing, `stop()`, or the
@@ -42,12 +53,14 @@ export function elementPlayer(watchPage: WatchPage = onPageVisibility): Player {
       const stop = (): void => {
         if (done) return
         done = true
+        playing.delete(playback)
         unwatch?.()
         unwatch = null
         element.pause()
         URL.revokeObjectURL(url)
         settle()
       }
+      const playback: Playback = { ended, stop }
       element.onended = stop
       element.onerror = stop
       // Answers at once: a page already hidden plays nothing.
@@ -56,11 +69,12 @@ export function elementPlayer(watchPage: WatchPage = onPageVisibility): Player {
       })
       if (stopped()) {
         watching()
-        return { ended, stop }
+        return playback
       }
       unwatch = watching
+      playing.add(playback)
       element.play().catch(stop)
-      return { ended, stop }
+      return playback
     },
   }
 }

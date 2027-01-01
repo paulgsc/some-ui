@@ -27,6 +27,7 @@ import {
   RefusalNotice,
   TakeItem,
   toPage,
+  useSpeakAbout,
   useTakePattern,
 } from "@some-ui/shared"
 import { takeItemView } from "@some-ui/voice-capture"
@@ -144,6 +145,7 @@ const Card = ({
   snapshot: QuickfireSnapshot
 } & Pick<QuickfireProps, "quickfire" | "takes">): JSX.Element => {
   const line = reasonRef(set, card.id)
+  useSpeakAbout(`card:${line}`)
   const picked = pickedOf(snapshot.picks, set, card.id)
   const view = useReason(takes, line)
   const said = view.current.at(0)?.take

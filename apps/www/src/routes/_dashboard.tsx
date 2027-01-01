@@ -3,6 +3,7 @@ import { cn } from "@some-ui/core-utils"
 import { useIsMobile } from "@some-ui/react-hooks"
 import {
   NoticeLayer,
+  SheetFoot,
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -63,6 +64,7 @@ import {
 import { RoomPages } from "@/components/room-pages"
 import { DeviceStoragePrompt } from "@/components/settings/device-storage"
 import { SiteLauncher } from "@/components/site-launcher"
+import { SpeakNotices } from "@/components/speak"
 import { ThemeSwitcher } from "@/components/theme-switcher"
 import { WingGlyph } from "@/components/wing-glyph"
 
@@ -236,7 +238,7 @@ const DashboardLayout = (): JSX.Element => {
    */
   const bareViewport = isLiveViewportRoute && isMobile
 
-  return (
+  const layout = (
     <SidebarProvider className={cn(isBoundedRoute && "h-dvh overflow-hidden")}>
       {/* The drain: what this phone keeps goes to its paired home from any screen (LA15). */}
       {import.meta.env.VITE_DEVICE_BACKEND === "true" && <HomeLanes />}
@@ -320,13 +322,29 @@ const DashboardLayout = (): JSX.Element => {
             </PageBody>
             {/* A persistent bar may not paint over a bounded surface
             (docs/session-viewport/05-the-mobile-shell.md §4). */}
-            {MOBILE_APP && !isBoundedRoute && (
+            {import.meta.env.VITE_PHONE_BUILD === "true" && (
+              <SpeakNotices away={isBoundedRoute} />
+            )}
+            {/* By the env flag, so a web build carries none of Speak
+            (`build.paths.ts`). */}
+            {import.meta.env.VITE_PHONE_BUILD === "true" && !isBoundedRoute && (
               <MobileNav pathname={pathname} href={href} />
             )}
           </RoomPages>
         </NoticeLayer>
       </SidebarInset>
     </SidebarProvider>
+  )
+  return (
+    <SheetFoot
+      value={
+        import.meta.env.VITE_PHONE_BUILD === "true" && !isBoundedRoute ? (
+          <MobileNav pathname={pathname} foot />
+        ) : null
+      }
+    >
+      {layout}
+    </SheetFoot>
   )
 }
 

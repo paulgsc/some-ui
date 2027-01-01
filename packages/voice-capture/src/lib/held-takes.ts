@@ -59,6 +59,7 @@ const HOLDS: Readonly<Record<TakeScreen, boolean>> = {
   "rust-rounds.note": false,
   "rust-rounds.week": true,
   soundbites: false,
+  speak: true,
   "studio.idea-answers": false,
   "studio.idea-say-again": true,
   "studio.new-idea": false,

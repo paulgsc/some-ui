@@ -68,7 +68,9 @@ How that is enforced (www `src/lib/app-surface`, `src/lib/wings`):
   page added to www later stays off the phone until someone lists it.
 - Every route belongs to exactly one wing's room, the foyer or the front
   desk (`routes/__tests__/wings.test.ts` checks the real route tree), and
-  the bar shows only the current wing's rooms.
+  the bar shows only the current wing's rooms, then **Speak** (#4724): a tap
+  says a note about what is on the screen, and it goes home as a soundbite. A
+  wing of one room shows its own name there, and the foyer Start.
 - There is no sidebar. The header names the wing and leads to the foyer;
   on the two bounded screens (the player and the composer), where the bar
   steps aside, it leads back to the wing's Home instead.

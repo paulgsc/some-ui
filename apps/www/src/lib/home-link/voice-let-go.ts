@@ -20,8 +20,9 @@
  *   before the audio went, it stays. A take waiting for its Send never
  *   leaves. Of most kinds the audio goes and the row stays, playing from
  *   home (`lib/audio-leaves`, AUL1); a Jobs note, a game bite and a scene note
- *   out of its draft go whole; a soundbite's audio waits for home to hold its
- *   record too. A Studio project's take stays where the owner chose "Keep
+ *   out of its draft go whole; the audio of a soundbite from the Soundbites
+ *   page waits for home to hold its record too, and a note said on a screen
+ *   has none to wait for. A Studio project's take stays where the owner chose "Keep
  *   each until Drive has it too" (HF11, #2401), and leaves then on their
  *   "Drive has it" or on home saying Drive has it (`./on-drive`: a Build
  *   Journal session's list of Drive's takes, which home matches by SHA-256;
@@ -99,6 +100,7 @@ import { reflectionsLeaving } from "@/lib/reflection-voice"
 import { rustRoundsDesk, rustWeekDesk } from "@/lib/rust-rounds"
 import { letGoDeletedScene, phoneSceneVoice } from "@/lib/scene-voice"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
+import { speakDesk } from "@/lib/speak"
 import { studioKeeping } from "@/lib/studio-keeping"
 import { phoneVoiceHome } from "@/lib/voice-home"
 import type { VoiceOf } from "@/lib/voice-home/model"
@@ -175,11 +177,17 @@ const LETS_GO: Readonly<Record<VoiceOf, LetsGo>> = {
   day: eachLetsGo("day"),
   leetype: eachLetsGo("leetype"),
   reflection: eachLetsGo("reflection"),
-  // Once home holds its record as well: a seventh takes the row's place.
+  // A note said on a screen has no record beside it, so home's word on the
+  // recording is all it waits for. One from the Soundbites page waits for
+  // its record as well: a seventh takes the row's place. Side by side, so a
+  // store that can't be read never holds up the other.
   soundbite: async (homeHolds, stands) => {
     const record = notesAtHome("soundbite")
     const both = [...homeHolds].filter((id) => record(id) === "held")
-    await soundbiteKeeping()?.store.letGoOnHome(both, stands)
+    await Promise.all([
+      soundbiteKeeping()?.store.letGoOnHome(both, stands),
+      speakDesk.letGo(homeHolds, stands),
+    ])
   },
   jobs: (homeHolds) => Promise.resolve(phoneJobs().letGo(homeHolds)),
   // Kept with the Jobs notes, and let go as they are.
@@ -226,9 +234,11 @@ const DELETED_LETS_GO: Readonly<Record<VoiceOf, LetsGoDeleted>> = {
   game: (deleted) => phoneGameBites().letGoDeleted(deleted),
   soundbite: async (deleted) => {
     const kept = soundbiteKeeping()
-    if (kept === null) return false
-    await kept.store.letGoDeleted([...deleted], new Date().toISOString())
-    return true
+    await Promise.all([
+      speakDesk.letGoDeleted(deleted),
+      kept?.store.letGoDeleted([...deleted], new Date().toISOString()),
+    ])
+    return kept !== null
   },
 }
 
@@ -357,19 +367,30 @@ export function letGoHeld(): void {
     const all = readyToLetGo(of)
     // Read as this starts: one whose record home gets meanwhile isn't said to
     // have stayed.
-    const record = of === "soundbite" ? notesAtHome(of) : null
+    const waits = of === "soundbite" ? waitsForRecord() : null
     void LETS_GO[of](holds, stands)
       .catch(reported)
       .then(() => {
         if (all && stands())
           ended.set(
             of,
-            record === null
+            waits === null
               ? holds
-              : new Set([...holds].filter((id) => record(id) === "held"))
+              : new Set([...holds].filter((id) => !waits(id)))
           )
       })
   }
+}
+
+/**
+ * Whether a soundbite waits for home to have its record too (SBP1), as read
+ * now: one from the Soundbites page, and never a note said on a screen,
+ * which has none.
+ */
+function waitsForRecord(): (id: string) => boolean {
+  const spoken = new Set(speakDesk.kept().map(({ id }) => id))
+  const record = notesAtHome("soundbite")
+  return (id) => !spoken.has(id) && record(id) !== "held"
 }
 
 /** What home held whole as each kind's last let-go began, once it has ended. */
@@ -387,11 +408,13 @@ export function keptHereBy(): (note: {
   readonly keeps?: Keeps
 }) => Keeps | null {
   const over = new Map(ended)
+  let waits: ReturnType<typeof waitsForRecord> | null = null
   return ({ of, id, keeps }) => {
     if (keeps !== undefined) return keeps
-    // A soundbite's audio waits for home to have its record too.
-    if (of === "soundbite" && notesAtHome("soundbite")(id) !== "held")
-      return "noted"
+    if (of === "soundbite") {
+      waits ??= waitsForRecord()
+      if (waits(id)) return "noted"
+    }
     return over.get(of)?.has(id) === true ? null : "leaving"
   }
 }

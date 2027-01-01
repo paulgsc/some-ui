@@ -627,6 +627,38 @@ also has a way out.
 > Amended with rows 16–17: a file opened from storage says its wait with a
 > way out, on cards that disable nothing; the groups are unchanged.
 
+## What is open says so
+
+A note said from the phone's menu (Speak, #4724) is about what is on the
+screen. Its address names most of that (`apps/www/src/lib/speak/subjects.ts`,
+a table the compiler holds to every phone route). What opens without an
+address, a sheet or one card of several, says it with `useSpeakAbout`
+(`@some-ui/shared`) while it shows it; otherwise the note is about the page.
+
+> **SAB1: what a phone screen opens without an address says what it is.**
+>
+> - _Claim:_ every phone source that opens a `SheetContent`, a
+>   `DialogContent`, a `PagedDeck` or a `usePager` with no `useSpeakAbout`
+>   call to answer for it is in `scripts/speak-about.allowlist` at its exact
+>   count, each entry outside the `Grandfathered:` group under an `Its page is
+>   enough:` line that gives a true reason, and no `Grandfathered:` count is
+>   higher than on `main`.
+> - _Falsified by_ an allowlist hunk that adds an entry, or raises a count, in
+>   the `Grandfathered:` group, or under an `Its page is enough:` line whose
+>   reason the file does not bear out; a hunk that changes what a listed file
+>   opens so its reason is no longer true; a `useSpeakAbout` call that names
+>   something other than what is open; or a hunk to
+>   `packages/eslint/src/speak-about.ts`, `scripts/check-speak-about.ts`, the
+>   root `lint` script or pr.yml's `guards` job that narrows what is counted
+>   or stops it running.
+> - _Scope:_ the phone's sources (`packages/eslint/src/phone-sources.ts`).
+> - _Why not enforced:_ the count is. Whether a reason is true, and whether a
+>   call names what is open, needs a person to read the screen.
+>
+> True when declared: Quickfire's card says what it is; 24 files (27 sites)
+> are `Grandfathered:`; the other 17 are shared parts, screens with no Speak,
+> and two whose address already names what is open.
+
 ## One translation per fact: every module receives it
 
 The owner's direction (2026-11-17). Keep three things apart:

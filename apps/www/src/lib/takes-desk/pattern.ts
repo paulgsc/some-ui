@@ -174,6 +174,11 @@ export type DeskShape = Pick<TakePatternOptions, "takes" | "play" | "send"> &
      * `held-takes`).
      */
     readonly mayComeLate?: (line: string) => boolean
+    /**
+     * The line a take is kept on, asked as it is kept, where that turns on
+     * what happened while it was said; what it answers unless a desk says.
+     */
+    readonly lineOf?: (answers: string) => string
   }
 
 /** The pattern options a desk records under: its shape, and its cap on a take. */
@@ -357,7 +362,7 @@ export function createPatternTakes(
         const id = ports.newId()
         const item: Take = {
           id,
-          line: answers,
+          line: shape.lineOf?.(answers) ?? answers,
           takenAt: ports.now(),
           durationMs: Math.round(take.durationMs),
           mimeType: take.mimeType,

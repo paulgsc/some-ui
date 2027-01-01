@@ -40,8 +40,11 @@ const home = (
   return Home
 }
 
+/** Mochi's grid as the wing opens on it, under whatever router holds it. */
+export const MochiGrid = home("mochi", 0)
+
 export const CAST_FIXTURES = {
-  "cast-mochi": routed(home("mochi", 0), "/cast"),
+  "cast-mochi": routed(MochiGrid, "/cast"),
   "cast-tin-bird": routed(home("tin-owlet", 0), "/cast"),
   "cast-mochi-last": routed(home("mochi", 99), "/cast"),
   "cast-tin-bird-analyst": routed(home("tin-owlet", 0, "analyst"), "/cast"),

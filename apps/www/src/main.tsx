@@ -29,6 +29,7 @@ import { sweepRustRoundsNotes } from "@/lib/rust-rounds"
 import { followReadings } from "@/lib/rust-rounds/readings"
 import { sweepSceneVoice } from "@/lib/scene-voice"
 import { installShareSidecar } from "@/lib/share-files"
+import { sweepSpoken } from "@/lib/speak"
 import { listenForWingEntry } from "@/lib/wings/entry"
 import { ErrorState, NotFound, RoutePending } from "@/components/housekeeping"
 
@@ -56,7 +57,7 @@ import.meta.glob(
 bootDeviceBackend()
 
 // Voice reflections, scene notes, grammar-lens takes, the shop's spoken
-// hunches, Quickfire's reasons, days said for Clock, LeetType takes, Rust
+// hunches, Quickfire's reasons, days said for Clock, notes said on a screen, LeetType takes, Rust
 // Rounds' notes, the interview week's takes, Studio's idea takes and takes
 // with no scene, the notes on a video file, and their audio, each without
 // the other.
@@ -66,6 +67,7 @@ if (import.meta.env.VITE_DEVICE_BACKEND === "true") {
   sweepHunchTakes()
   sweepQuickfireTakes()
   sweepDayTakes()
+  sweepSpoken()
   sweepLeetypeTakes()
   sweepRustRoundsNotes()
   sweepInterviewTakes()

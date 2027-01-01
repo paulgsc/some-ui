@@ -12,7 +12,9 @@
  * A box is measured where it sits in its scrolled content (its viewport box
  * plus every ancestor's scroll offset), so the scroll Playwright makes to
  * reach a control is not a move. A box fixed to the window counts only the
- * scrolls inside it, so a page that scrolls under it does not move it.
+ * scrolls inside it, so a page that scrolls under it does not move it. A box
+ * that sticks to an edge as its page scrolls is measured where it rests
+ * unstuck, for the same reason.
  */
 
 import type { Locator, Page } from "@playwright/test"
@@ -44,6 +46,13 @@ async function targetsOn(page: Page): Promise<Record<string, Target>> {
     // The ids handed out so far, kept on the page so they last across reads.
     const ids = document.documentElement.dataset
     const found: Record<string, Target> = {}
+    const stuck = Array.from(
+      document.body.querySelectorAll<HTMLElement>("*")
+    ).filter((each) => getComputedStyle(each).position === "sticky")
+    const own = stuck.map((each) => each.style.position)
+    for (const each of stuck) each.style.position = "relative"
+    const insets = stuck.map((each) => each.style.inset)
+    for (const each of stuck) each.style.inset = "auto"
     for (const element of Array.from(
       document.querySelectorAll<HTMLElement>(selector)
     )) {
@@ -91,6 +100,10 @@ async function targetsOn(page: Page): Promise<Record<string, Target>> {
           height: box.height,
         },
       }
+    }
+    for (const [n, each] of stuck.entries()) {
+      each.style.position = own[n] ?? ""
+      each.style.inset = insets[n] ?? ""
     }
     return found
   }, TARGETS)

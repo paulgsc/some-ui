@@ -1,0 +1,65 @@
+# SAB1 (docs/monorepo-boundaries.md, "What is open says so"). Every phone
+# surface that opens something its address doesn't name (a sheet, a dialog, one
+# card of several) without saying what it is, with exactly how many. `pnpm
+# check:speak-about` fails on any file missing here, and on any count that no
+# longer matches, in either direction.
+#
+# One entry per line: `<sites> <path>`. A blank line ends a group, and each
+# group's `#` lines must include one starting `Its page is enough:` or
+# `Grandfathered:`. The way out is `useSpeakAbout` (@some-ui/shared, #4724). A
+# new entry goes in its own group under `Its page is enough:`; it never joins
+# or raises the grandfathered group.
+
+# Its page is enough: a shared part, which draws what its caller opens; the
+# caller says what that is.
+1 packages/ui/shared/src/components/patterns/bundle/index.tsx
+1 packages/ui/shared/src/components/ui/confirm-sheet/index.tsx
+1 packages/ui/shared/src/components/ui/paged-deck/index.tsx
+1 packages/ui/shared/src/components/ui/sidebar.tsx
+
+# Its page is enough: the new-session screen and a lesson have no Speak. A
+# lesson has Reflect, whose notes are about the session.
+2 apps/www/src/components/composer/activity-picker-step.tsx
+1 apps/www/src/components/composer/arrangement-step.tsx
+1 apps/www/src/components/composer/configure-step.tsx
+1 apps/www/src/components/composer/review-step.tsx
+1 apps/www/src/components/composer/scene-editor/edit-scene-dialog.tsx
+1 apps/www/src/components/player/session-chrome.tsx
+1 packages/ui/topik/src/components/topik/change-material/change-material-dialog/index.tsx
+1 packages/ui/topik/src/components/topik/handheld/cast-sheet/index.tsx
+1 packages/ui/topik/src/components/topik/handheld/generate-lesson/index.tsx
+1 packages/ui/topik/src/components/topik/handheld/routine-status/index.tsx
+1 packages/ui/topik/src/components/topik/read-aloud/sentence-facts/index.tsx
+
+# Its page is enough: the four slides of one request, which the address names.
+1 apps/www/src/components/jobs/brief.tsx
+
+# Its page is enough: More lists the desk's own pages.
+1 apps/www/src/components/mobile-shell/index.tsx
+
+# Grandfathered: these opened one before SAB1 landed (2027-01-01), so a note
+# said there is about its page alone. Debt: a count here may only fall.
+1 apps/www/src/components/cast/index.tsx
+1 apps/www/src/components/clock/correct-sheet.tsx
+2 apps/www/src/components/clock/deck-sheet.tsx
+1 apps/www/src/components/clock/facts.tsx
+1 apps/www/src/components/clock/fill-sheet.tsx
+1 apps/www/src/components/clock/heard-sheet.tsx
+1 apps/www/src/components/clock/index.tsx
+2 apps/www/src/components/clock/modes-editor.tsx
+1 apps/www/src/components/clock/now-start-sheet.tsx
+1 apps/www/src/components/clock/now-switch-sheet.tsx
+1 apps/www/src/components/clock/now-tiles.tsx
+1 apps/www/src/components/clock/now.tsx
+1 apps/www/src/components/clock/week.tsx
+1 apps/www/src/components/demo-link/index.tsx
+1 apps/www/src/components/device-home-glyph.tsx
+1 apps/www/src/components/device-sign-in-mark.tsx
+1 apps/www/src/components/reflection/reflection-sheet.tsx
+1 apps/www/src/components/sessions/phone-study-list.tsx
+1 apps/www/src/components/settings/device-my-data-delete.tsx
+1 packages/ui/aph/src/components/entry-sheet/index.tsx
+1 packages/ui/game-week/src/components/game-week/index.tsx
+1 packages/ui/rust-rounds/src/components/rust-week/flow.tsx
+2 packages/ui/rust-rounds/src/components/work-tracker/index.tsx
+1 packages/ui/soundbites/src/components/studio/record.tsx

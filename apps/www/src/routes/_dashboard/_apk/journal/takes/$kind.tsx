@@ -30,6 +30,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router"
 import type { MomentsQueryOptions } from "@/lib/game-moments"
 import { gameMomentsQuery } from "@/lib/game-moments"
 import { keepSoundbites } from "@/lib/soundbite-keeping"
+import { subjectSaid } from "@/lib/speak/subjects"
 import { noteOfTake } from "@/lib/take-about"
 import { takePorts } from "@/lib/take-library/ports"
 import { libraryUses } from "@/lib/take-uses"
@@ -48,6 +49,7 @@ const NAMES: TakeNames = {
   question: () => null,
   unit: unitName,
   half: halfName,
+  screen: subjectSaid,
 }
 
 /** Takes' ports, in the Android app alone (`build.paths.ts`). */

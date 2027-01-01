@@ -16,6 +16,7 @@ const NAMES: TakeNames = {
   scenario: (id) => (id === "fourth-down" ? "Fourth down" : null),
   question: (week, q) =>
     week === "2026-w47" && q === "time" ? "Tell me about a time" : null,
+  screen: (ref) => (ref === "jobs:brief:mail-1" ? "Jobs, a request" : null),
 }
 
 const line = (
@@ -216,6 +217,8 @@ describe("what each kind's take is about, through its port", () => {
       "acme staff · 2026-11-12"
     )
     expect(line("soundbite", "direct")).toBe("Recorded on Soundbites")
+    // One said from the phone's menu (#4724).
+    expect(line("soundbite", "jobs:brief:mail-1")).toBe("Jobs, a request")
     expect(line("reflection", "s1")).toBe("")
     expect(line("studio", "idea:i1:what")).toBe("studio")
   })

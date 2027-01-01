@@ -1,6 +1,7 @@
 /**
- * Does the wing bar get out of the way of a page being read? (#4357.) What
- * it measures: docs/ui-fit/README.md, 2g.
+ * Does the wing bar get out of the way of a page being read (#4357), and does
+ * Speak, its last tab, move nothing (#4724)? What it measures:
+ * docs/ui-fit/README.md, 2g.
  *
  *   pnpm --filter www build:fit-phone
  *   pnpm --filter www test:e2e tests/ui-fit/wing-bar-fit.spec.ts
@@ -163,7 +164,9 @@ test.describe("the wing bar leaves a page that is being read", () => {
       await expect(bar).toHaveCSS("opacity", "0")
       // The bar is the last thing on the page, so the first back from its end.
       await page.keyboard.press("Shift+Tab")
-      await expect(bar.getByRole("link", { name: "Game day" })).toBeFocused()
+      await expect(
+        bar.getByRole("button", { name: "Speak a note" })
+      ).toBeFocused()
       await expect(bar).toHaveCSS("opacity", "1")
       expect(await takesTaps(page)).toBe(true)
     })
@@ -186,4 +189,243 @@ test.describe("the wing bar leaves a page that is being read", () => {
       )
     })
   }
+})
+
+test.describe("Speak is a tab of the bar, and moves nothing (#4724)", () => {
+  PAGE.skipUnbuilt()
+
+  const bars = (page: Page): Locator =>
+    page.getByRole("navigation", { name: "Jobs" })
+  /** Each tab but Speak, and the page's lines on screen. */
+  const still = (page: Page): Promise<ReadonlyArray<string>> =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("nav, nav a, li:nth-child(-n+8)")].map(
+        (each) => JSON.stringify(each.getBoundingClientRect())
+      )
+    )
+
+  for (const phone of PHONE_VIEWPORTS) {
+    const at = `at ${phone.name} (${phone.width}x${phone.height})`
+    const size = { width: phone.width, height: phone.height }
+
+    test(`only its own tab changes, and the bar stays, ${at}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size)
+      await page.goto(PAGE.url("speak"), { waitUntil: "load" })
+      await expect(bars(page)).toBeVisible()
+      const before = await still(page)
+      await bars(page).getByRole("button", { name: "Speak a note" }).click()
+      const stop = bars(page).getByRole("button", { name: /^Stop/ })
+      await expect(stop).toHaveText("0:01")
+      expect(await still(page)).toEqual(before)
+
+      await scroll(page, 600)
+      await expect(bars(page)).toHaveCSS("opacity", "1")
+      await expect(bars(page)).toHaveAttribute("data-wing-bar", "shown")
+      await stop.click()
+      await expect(page.getByRole("status")).toBeVisible()
+      await expect(
+        bars(page).getByRole("button", { name: "Speak a note" })
+      ).toHaveText("Speak")
+    })
+
+    test(`is in the same place under an open sheet, ${at}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size)
+      await page.goto(PAGE.url("speak"), { waitUntil: "load" })
+      const resting = await bars(page).boundingBox()
+      // Every frame from the tap until the sheet has settled, and as it goes.
+      const places = (): Promise<ReadonlyArray<string>> =>
+        page.evaluate(
+          () =>
+            new Promise((done) => {
+              const seen = new Set<string>()
+              const end = performance.now() + 700
+              const look = (): void => {
+                for (const bar of document.querySelectorAll(
+                  "[role=dialog] [data-wing-bar]"
+                )) {
+                  const { x, y, width, height } = bar.getBoundingClientRect()
+                  seen.add(JSON.stringify({ x, y, width, height }))
+                }
+                if (performance.now() < end) requestAnimationFrame(look)
+                else done([...seen])
+              }
+              look()
+            })
+        )
+      const opening = places()
+      await page.getByRole("button", { name: "Open the sheet" }).click()
+      expect(await opening, "never moves as it opens").toEqual([
+        JSON.stringify(resting),
+      ])
+      const closing = places()
+      await page.keyboard.press("Escape")
+      expect(await closing, "nor as it closes").toEqual([
+        JSON.stringify(resting),
+      ])
+      await page.getByRole("button", { name: "Open the sheet" }).click()
+      const sheet = page.getByRole("dialog", { name: "A sheet" })
+      const bar = sheet.getByRole("navigation", { name: "Jobs" })
+      await expect(
+        sheet.getByRole("button", { name: "The last button" })
+      ).toBeVisible()
+      await page.waitForTimeout(600)
+      const last = await sheet
+        .getByRole("button", { name: "The last button" })
+        .boundingBox()
+      const clear =
+        phone.height < phone.width
+          ? resting!.x + resting!.width <= last!.x
+          : last!.y + last!.height <= resting!.y
+      expect(clear, "the sheet's own is clear of the bar").toBe(true)
+
+      await bar.getByRole("button", { name: "Speak a note" }).click()
+      await expect(bar.getByRole("button", { name: /^Stop/ })).toHaveText(
+        "0:01"
+      )
+      await expect(sheet).toBeVisible()
+      await bar.getByRole("button", { name: /^Stop/ }).click()
+
+      await bar.getByRole("link", { name: "Jobs" }).click()
+      await expect(sheet).toBeHidden()
+      await expect(
+        page.getByRole("button", { name: "Open the sheet" })
+      ).toBeHidden()
+    })
+  }
+})
+
+/**
+ * The windows Self and Jobs are used in. The window a page has is the screen less the phone's own bars: an 800px
+ * screen leaves 752 with a gesture bar and 728 with three buttons.
+ */
+const WINDOWS = [
+  // Too short for the whole Log: its Save is still never under the bar.
+  { width: 320, height: 560 },
+  { width: 360, height: 640 },
+  { width: 360, height: 728 },
+  { width: 360, height: 752 },
+  { width: 360, height: 780 },
+  { width: 360, height: 800 },
+  { width: 390, height: 844 },
+  { width: 412, height: 915 },
+]
+
+test.describe("a page that gained the bar keeps its main button clear of it (#4724)", () => {
+  PAGE.skipUnbuilt()
+  for (const [panel, side, main] of [
+    ["bar-aph", "Mine", /^Save/],
+    ["bar-aph", "Theirs", /^Save/],
+    ["bar-scout", null, "Start talking"],
+  ] as const)
+    for (const size of WINDOWS)
+      test(`${panel} ${side ?? ""} at ${size.width}x${size.height}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size)
+        await page.goto(PAGE.url(panel), { waitUntil: "load" })
+        if (side !== null)
+          await page
+            .getByRole("radio", { name: new RegExp(`^${side}`) })
+            .click()
+        const button = await page
+          .getByRole("button", { name: main })
+          .boundingBox()
+        // The wing's bar, not its strip of views, which has its name too.
+        const bar = await page.locator("[data-wing-bar]").boundingBox()
+        expect(button!.y).toBeGreaterThan(0)
+        expect(button!.y + button!.height).toBeLessThanOrEqual(bar!.y)
+        // And nothing else is under it, where the page fits at all.
+        if (side === null || size.height < 728) return
+        for (const key of ["00", "0", "Delete digit"])
+          await page
+            .getByRole("button", { name: key, exact: true })
+            .click({ trial: true, timeout: 1_000 })
+        expect(await page.evaluate(() => window.scrollY)).toBe(0)
+      })
+})
+
+test.describe("Self's Log with the phone's text made larger (#4724)", () => {
+  PAGE.skipUnbuilt()
+  for (const scale of [1, 1.15, 1.3, 2])
+    test(`hides none of the figure at ${scale}x`, async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 800 })
+      await page.goto(PAGE.url("bar-aph"), { waitUntil: "load" })
+      for (const key of ["8", "8", "8", "8", "8"])
+        await page.getByRole("button", { name: key, exact: true }).click()
+      // As Android's text size reaches the page: every size, as computed.
+      await page.evaluate((by) => {
+        const all = [...document.querySelectorAll<HTMLElement>("body *")]
+        const sizes = all.map((each) => getComputedStyle(each).fontSize)
+        for (const [n, each] of all.entries())
+          each.style.fontSize = `${Number.parseFloat(sizes[n] ?? "") * by}px`
+      }, scale)
+      const text = page.getByText("88,888").last()
+      const line = (await text.locator("..").boundingBox())!
+      // As wide as its digits, and as tall as its line: a font's box is taller.
+      const figure = {
+        ...(await text.boundingBox())!,
+        y: line.y,
+        height: line.height,
+      }
+      expect(figure.x).toBeGreaterThanOrEqual(0)
+      expect(figure.x + figure.width).toBeLessThanOrEqual(360)
+      for (const name of ["Minus 100", "Plus 100"]) {
+        const step = (await page.getByRole("button", { name }).boundingBox())!
+        const apart =
+          step.x + step.width <= figure.x ||
+          step.x >= figure.x + figure.width ||
+          step.y + step.height <= figure.y ||
+          step.y >= figure.y + figure.height
+        expect(apart, name).toBe(true)
+      }
+    })
+})
+
+test.describe("the bar is gone while the keyboard is up (#4724)", () => {
+  PAGE.skipUnbuilt()
+  for (const size of [
+    { width: 360, height: 800, typing: 440 },
+    { width: 390, height: 844, typing: 480 },
+    // The room left is wider than it is tall, as if the phone lay on its side.
+    { width: 412, height: 915, typing: 400 },
+  ])
+    test(`over a sheet's field at ${size.width}x${size.height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size)
+      await page.goto(PAGE.url("bar-aph-history"), { waitUntil: "load" })
+      await page
+        .getByRole("button", { name: "7:00: Awaiting theirs" })
+        .first()
+        .click()
+      const sheet = page.getByRole("dialog")
+      const bar = sheet.locator("[data-wing-bar]")
+      await expect(bar).toBeVisible()
+      const note = sheet.getByRole("textbox", { name: "Note" })
+      await note.focus()
+      await expect(bar, "no keyboard yet").toBeVisible()
+      // Android gives the keyboard its room out of the window's.
+      await page.setViewportSize({ width: size.width, height: size.typing })
+      await expect(bar).toBeHidden()
+      await note.scrollIntoViewIfNeeded()
+      const box = await note.boundingBox()
+      expect(box!.y + box!.height).toBeLessThanOrEqual(size.typing)
+
+      // A tap takes the focus before it is over: the bar is not back under it.
+      const remove = sheet.getByRole("button", { name: "Remove from the log" })
+      await remove.scrollIntoViewIfNeeded()
+      await remove.hover()
+      await page.mouse.down()
+      await expect(note).not.toBeFocused()
+      await expect(bar).toBeHidden()
+      await page.mouse.up()
+      await expect(remove).toHaveCount(0)
+
+      await page.setViewportSize(size)
+      await expect(bar).toBeVisible()
+    })
 })

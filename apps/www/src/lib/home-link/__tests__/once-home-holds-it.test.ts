@@ -45,6 +45,7 @@ import { phoneVoiceNote, reflectionsLeaving } from "@/lib/reflection-voice"
 import { rustRoundsDesk, rustWeekDesk } from "@/lib/rust-rounds"
 import { phoneSceneVoice, sceneNotes } from "@/lib/scene-voice"
 import { reflections } from "@/lib/session-reflection"
+import { speakDesk } from "@/lib/speak"
 import type { PatternDesk, Take } from "@/lib/takes-desk"
 import { seededList } from "@/lib/takes-desk/__tests__/desk"
 import type { VoiceOf } from "@/lib/voice-home/model"
@@ -173,6 +174,14 @@ const DESKS: ReadonlyArray<{
     key: "quickfire.takes",
     db: "quickfire-takes",
     many: 58,
+  },
+  {
+    of: "soundbite",
+    desk: speakDesk,
+    rows: () => speakDesk.phone().takes.getSnapshot(),
+    key: "spoken-notes",
+    db: "spoken-notes",
+    many: 38,
   },
   {
     of: "day",
@@ -675,9 +684,9 @@ describe("DHG1: a recording deleted for good that its store couldn't let go of",
 
       mend()
       await app.letGoDeletedHere()
-      // Studio's kind waits for its store, not handed in here.
+      // Studio's kind, and the soundbites', wait for a store not handed in here.
       for (const { of, db } of DESKS)
-        if (of !== "studio")
+        if (of !== "studio" && of !== "soundbite")
           expect(await shelfOf(db).get(`${db}-${String(nth)}`)).toBeNull()
       // Unpaired, each stays noted until the next pairing.
       if (after === "none") {
@@ -690,7 +699,7 @@ describe("DHG1: a recording deleted for good that its store couldn't let go of",
         await app.letGoDeletedHere()
       }
       expect(new Set(app.deletedHere().map(({ of }) => of))).toEqual(
-        new Set(["studio"])
+        new Set(["studio", "soundbite"])
       )
     }
   )
@@ -711,6 +720,14 @@ describe("a copy still here of what home has (#4348)", () => {
     expect(keptHereBy()({ of: "studio", id: "stuck" })).toBe("leaving")
     // One whose record home doesn't have yet stays for that (SBP1).
     expect(keptHereBy()({ of: "soundbite", id: "stuck" })).toBe("noted")
+    // One said on a screen has no record to wait for (#4724).
+    const spoken = vi
+      .spyOn(speakDesk, "kept")
+      .mockReturnValue([
+        { id: "said", line: "jobs", takenAt: 1, durationMs: 1, mimeType: "" },
+      ])
+    expect(keptHereBy()({ of: "soundbite", id: "said" })).toBe("leaving")
+    spoken.mockRestore()
     expect(keptHereBy()({ of: "lens", id: "stuck", keeps: "drive" })).toBe(
       "drive"
     )

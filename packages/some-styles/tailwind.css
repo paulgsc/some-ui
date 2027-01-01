@@ -56,7 +56,7 @@
 }
 
 /*
- * A page's own button fixed to the foot of the screen: above the wing's bar
+ * A page's own button fixed, or stuck, to the foot of the screen: above the wing's bar
  * while that shows, and down with it when it leaves. www's mobile-shell sets
  * the variable; with no bar there is none.
  */
