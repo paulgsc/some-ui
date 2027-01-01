@@ -14,7 +14,8 @@ routine" list. When fewer than three of the routine's scenes wait unopened on
 the phone, it also writes stock scenes that answer no reflection (part D), and
 every run leaves a record of itself in the mailbox (step 12), which the phone
 shows as when the routine last ran and what it brought. What the owner said in
-Studio is filed as a pending issue in the repository it concerns (part E).
+Studio is filed as a pending issue in the repository it concerns (part E), and so
+is a clear wish in a note said with Speak and marked "About the app" (part F).
 
 Home is the record of everything this run reads and writes: the reflections,
 the prompts, the transcripts of their voice notes, and the scenes and dramas
@@ -25,7 +26,7 @@ counting.
 The run works in the mailbox (`curl`), the checkout, GitHub (the GitHub MCP
 tools, `mcp__github__*`; load them with ToolSearch if they are deferred), and
 Google Drive (the Google Drive connector) when it has it. It changes nothing in
-the repo: no commits, no pushes, no PRs; the issues of parts C and E are its only
+the repo: no commits, no pushes, no PRs; the issues of parts C, E and F are its only
 GitHub writes.
 
 **What still needs Drive, and why.** The run does its whole job without the
@@ -110,7 +111,7 @@ curl -sS --max-time 30 -o /dev/null -w '%{http_code}\n' \
 never print the token, and don't turn on shell tracing (`set -x`). If either
 variable is unset or empty, or the check answers anything else (`401` is a
 wrong token, `404` a mailbox not yet taking scenes, `000` no network), this run
-can't reach home: write nothing anywhere, skip parts A to D, step 11 (the
+can't reach home: write nothing anywhere, skip parts A to F, step 11 (the
 `Inbox/` triage) and step 12, and say so in the summary. A scene or drama
 Drive alone held would never reach the phone's list, since no step puts
 Drive's files home, so what waits is answered by the next run that reaches
@@ -291,6 +292,40 @@ If the transcript listing isn't the object 2a describes, every voice note
 waits, whatever its age, and `voice.unread` is `true`; those notes count in
 neither `waiting` nor `missed`, since whether home heard them is unknown.
 Voice notes never go to the mailbox from this run.
+
+### What I said with Speak
+
+The owner can say a note on any page of the phone. Those for this run wait in
+the mailbox's `spoken` folder, and home takes each back once every run it is for
+says it has read it. Read them before part A, on every run with a usable
+mailbox, whether or not home's index stands.
+
+List the folder's live items as 2a says and save every page's `items` as one
+array, `<scratch>/spoken/listing.json` (`[]` when there are none). Fetch each item
+beside it under its own name (`GET "$JOBS_MAILBOX_URL/v1/spoken/items/<name>"`).
+An answer that isn't the object 2a describes leaves them all for the next run: skip
+part F too, go on with everything else, and say so in the summary. Otherwise, from the repo root:
+
+```sh
+npx turbo run build --filter="@some-ui/job-desk"
+pnpm --silent --filter @some-ui/job-desk spoken reflections <absolute path of the folder> > <scratch>/spoken.json
+```
+
+It prints `take`, the notes to take in, each with what home `heard`, the page it
+was said on (`ref`, its wing first) and what the owner said it is `about` (`app`,
+`this` for what was on the screen, or `null`) and whether a wish in it `mayBeFiled`; `drop`, notes whose words aren't this
+run's, now or any more; `left`, older copies of notes already read; and `skipped`,
+files that don't read, which go in the summary by name: nothing of such a note is
+taken in or signed.
+
+Sort each of `take` as C1 sorts a reflection's statements:
+
+- **About studying,** in a note begun in `practice`: it shapes the pairs and stock
+  scenes this run writes (steps 4 and D3), as what a reflection says does: their
+  level, and what to practise. Never quote it, in a `from` or anywhere else.
+- **About the app or the repo's tools:** part F's. It files one only from a note
+  whose `mayBeFiled` is `true`.
+- **Neither:** nothing comes of it.
 
 ## Part A: word sets
 
@@ -849,6 +884,96 @@ in the summary with the reason. A put that fails for any other reason (no
 answer, `503`) goes in the summary too; the next run finds the take filed by
 its line and answers it again.
 
+## Part F: what the owner said with Speak, filed as pending issues
+
+What this part files is public the moment it is filed, and nobody reads it first
+(C3208). The notes are private and say more than an app's wishes. So these come
+before everything else in this file:
+
+- **Nothing the owner said is quoted,** not a phrase and not one telling word. An
+  issue says the change in this run's own plain words.
+- **Nothing of their life is in it:** their health, money, mood, studies, work, applications
+  or plans, a sum, a date, a place, or any person or company, by any short or other name.
+- **A wish that can't be said without one of those isn't filed.** It stays on home, where
+  the owner has the recording and its words under Takes (F5 tells them).
+- **Only a note the owner marked "About the app" is ever filed** (`mayBeFiled`): that tap is
+  their own word that it is for this.
+- **When in doubt, file nothing.**
+
+F1. Skip this part when the folder couldn't be read, and skip to F5 when `take` and `drop`
+are both empty. List the filed issues as E1 does, if part E didn't. If either repository's
+list was refused, file nothing, close nothing, sign only `left`, and say so. When `take`
+has a note whose `mayBeFiled` is `true`, make a transcripts file as E1 does of the
+body of each such note, its newest copy as fetched, and of no other, and run E2's
+command with it and the filed file alone: `render pending <that file> <filed file>`.
+Each item it prints is a note no issue carries yet (`kind` `said`). Never file from any
+other note, however plainly it asks.
+
+F2. File an item only when the note clearly asks for something of the app or the
+repo's tools: a thing that is broken, in the way or missing. A thought, a mood, a
+half sentence, something garbled, or a wish you have to guess at is not one. This wins over E3, which files what is unclear.
+
+F3. Write each by C2 and C3 and by E3's closing list, one issue per item, with these
+differences: when an open issue covers it already, file nothing; the source is "a note said on
+the phone", with the screen in plain words when it matters, never the `ref`; and the labels are the item's
+two and `kind:defect` for something broken, else `kind:story`. At most four this
+run, a cap of its own, the oldest first. Save the draft as `{"title","body"}`, without the item's `line`, and
+check it against the note and home's Jobs index (the newest `index-jobs-…` in
+the mailbox's `index` folder, of whatever day):
+
+```sh
+pnpm --silent --filter @some-ui/job-desk draft <draft file> <scratch>/spoken.json <note id> <Jobs index file>
+```
+
+It must print `[]`. Anything else says where in the draft the trouble is: write
+that again. After a third refusal, file nothing for the note. The check is the last
+guard and misses a good deal (a name the record doesn't hold, a thing said in other words), so a
+draft that passes still has to meet the rules above. A passing draft is filed with a blank line and
+the item's `line` added, exactly.
+
+F4. When the owner marked a note "About the app" and then took that back (each of `drop`, and each of `take`
+whose `about` is `this`), and an issue in the filed list is open and ends with its
+line (`Kept on home as the take`, then its `note`), close that issue as not planned and write
+nothing on it. This is the one exception to E4.
+
+F5. Say what was read, each note only once all that came of it is kept:
+
+- a marked note with a wish: its issue is filed or was found open;
+- an unmarked note with a wish: now, unless it is about studying too;
+- a note whose wish F2, F3's check or the rules above kept from being filed: now, whatever else
+  is in it, so no later run tries to file it again;
+- a note about studying: a pair or stock scene that took it in was put (`201` or
+  `200`). One whose wish was filed too needs both;
+- a note F4 had an issue to close for: it is closed;
+- every other note of `take` and `drop`, and all of `left`: now.
+
+Left for the next run, and not signed: a note past F3's four, one whose issue a refused
+call kept from being filed or closed, a marked one with a wish when there is no Jobs index to check
+against, and one about studying when this run wrote no pair. One that
+waits for a pair alone, 20 days after its `at`, is signed all the same: say in the summary that no scene came to use it.
+
+For each of a note's `sign`, in the order printed, and each of `left`:
+
+```sh
+curl -sS --max-time 30 -X PUT -H "Authorization: Bearer $JOBS_MAILBOX_TOKEN" \
+  -w '\n%{http_code}\n' \
+  "$JOBS_MAILBOX_URL/v1/spoken/read/<name>?by=reflections&seq=<seq>"
+```
+
+`201`, `200` and `410` are each fine. Anything else goes in the summary, and the
+next run reads the note again.
+
+Two sentences go in the run record's `problems` (step 12), word for word, each once
+however many notes it is for, after any other but "Home hadn't caught up". The phone shows them. The run
+isn't `partly` for either, nor for a note left for the next run.
+
+- For a marked note that F2, the rules or the check kept from being filed: "Something you marked About the app wasn't
+  filed: it wasn't clear enough, or it couldn't be put without your own words. Your note is in Takes."
+- For an unmarked note signed this run that clearly asks for something of the app, by F2: "Something you said sounds
+  like a wish for the app. To have it filed, go to the page you said it on, open your note
+  there and tap About the app." Marked later, the note comes back as a new version, and the next
+  run reads that.
+
 ## The run record
 
 11. With Drive: never edit, move, rename or trash anything in `Study ledger/`,
@@ -973,7 +1098,10 @@ and is not retried.
     takes,
     the notes `waiting` for their spoken note to be heard, the `unheard`
     answers to an ask, and each `passed`
-    transcript, note or take, never what home heard in a Studio take; for each other voice note, its
+    transcript, note or take, never what home heard in a Studio take; of what the
+    owner said with Speak, the issues filed (number, title), those closed, and
+    how many notes were read, left, not filed by the rules and not filed by the check,
+    never what one said, in any words (this wins over C1, C4 and C6); for each other voice note, its
     transcript's name and `text`, that home couldn't hear it (an empty
     `text`), or that home hasn't heard it; each base named in
     `answeredInDrive`; Drive (whether this session had it, each copy made

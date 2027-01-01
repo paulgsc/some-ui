@@ -137,6 +137,28 @@ describe("toFile", () => {
     ).toMatchObject([{ heard: "again" }])
   })
 
+  it("files a note said with Speak once, only one marked about the app, and none with no words (#4724)", () => {
+    const said = heard({ of: "soundbite", ref: "practice", about: "app" })
+    expect(toFile([said], []).items).toMatchObject([
+      {
+        kind: "said",
+        repo: "some-ui",
+        note: "n1",
+        line: "Kept on home as the take `n1`.",
+      },
+    ])
+    for (const about of [undefined, "this"])
+      expect(
+        toFile([heard({ of: "soundbite", ref: "practice", about })], []).items
+      ).toEqual([])
+    expect(
+      toFile([said], ["A body.\n\nKept on home as the take `n1`."]).items
+    ).toEqual([])
+    expect(
+      toFile([heard({ ...SILENT, of: "soundbite", ref: "practice" })], [])
+    ).toMatchObject({ items: [], unheard: [], passed: [] })
+  })
+
   it("leaves out every other kind of note, and reports what doesn't read", () => {
     const { items, passed } = toFile(
       [

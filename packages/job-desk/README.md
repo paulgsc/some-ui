@@ -104,7 +104,9 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
 - `pnpm --silent --filter @some-ui/job-desk spoken <jobs|reflections> <dir> [<digest>]`
   says which notes I said with Speak a run takes in, which it drops, and the copies it
   then says it has read, so the mailbox lets them go home (`src/spoken.ts`, #4724). The
-  reflections run uses it too.
+  reflections run uses it too. `draft` says what keeps the draft of a public issue from
+  such a note from being filed: my words in a row, or a name from my Jobs record
+  (`src/draft.ts`, C3208).
 - Which emails and applications are one company's, and one application's, is
   worked out by code (`graphOf`, `src/graph.ts`, C3177, #4720), with why. It is
   a view, for what is shown together and never for what is trashed. How often

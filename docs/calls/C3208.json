@@ -1,0 +1,23 @@
+{
+  "id": "C3208",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/topik/ROUTINE.md",
+    "some-ui:packages/job-desk/src/spoken.ts",
+    "some-ui:packages/job-desk/src/draft.ts",
+    "some-ui:packages/video-render/src/pending.ts"
+  ],
+  "chose": "A note said with Speak becomes a public issue only when I marked it \"About the app\" and it holds a clear wish. The run puts it in its own plain words: never a word of mine, and nothing of my life, no person and no company. One it can't put that way isn't filed: it stays on home under Takes, and the run's record on the phone says so. An unmarked note that sounds like a wish isn't filed either: the record says that there is one, and that marking it files it. Code refuses a draft that repeats my words in a row (five, or three in Korean) or names a company or job of my Jobs record. When I take the mark back, the issue is closed, with nothing written on it.",
+  "options": [
+    "only from a note I marked \"About the app\" (chosen)",
+    "from a clear wish in any note, unmarked too; not chosen for now: what is filed is public at once and can't be taken back, and only a model's judgment would stand between it and what I say in private. The owner was told of this one on 2026-12-31 and can still ask for it",
+    "ask me first, each time; not chosen: every wish would wait for me"
+  ],
+  "gray": "The repository is public and the notes are private, and the owner said that notes should reach the routines, not that a wish should be filed unseen.",
+  "undo": "Let `mayBeFiled` in packages/job-desk/src/spoken.ts be true for an unmarked note too, or take part F's F1 to F3 out of packages/ui/topik/ROUTINE.md to file nothing.",
+  "refs": [
+    "#4724",
+    "#4548"
+  ]
+}

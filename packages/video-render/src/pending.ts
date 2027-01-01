@@ -22,6 +22,12 @@
  * files nothing. Known limit (#2973): home doesn't take a pickup back, so a
  * take moved on from ready before the run is still filed; its answer is
  * stale, and home leaves the take where it is.
+ *
+ * A note the owner said with Speak on a page of the phone (#4724) is filed
+ * the same way, only when the owner marked it "About the app" (C3208) and the
+ * routine has found a clear wish in it
+ * (part F): `kind` `said`, ending with the same `filedLine(note)`. Which notes
+ * those are, `@some-ui/job-desk`'s `spoken` says.
  */
 
 import { z } from "zod"
@@ -53,6 +59,8 @@ const TranscriptSchema = z
     at: z.iso.datetime({ offset: true }),
     text: z.string().trim(),
     verdict: z.unknown().optional(),
+    /** What the owner said a note said with Speak is about. */
+    about: z.string().optional(),
   })
   .refine((heard) => heard.text !== "" || hearingOf(heard) !== "heard")
 
@@ -109,6 +117,19 @@ export function pendingOfRef(ref: string): Pending | null {
     : { kind: "ask", repo: ask.repo, about: ask.number }
 }
 
+/** What a transcript's note is to be filed as, or `null`. */
+const pendingOf = (
+  heard: z.infer<typeof TranscriptSchema>
+): Pending | Pick<SaidToFile, "kind" | "repo"> | null => {
+  if (heard.of === "soundbite") {
+    // One taken back carries no words, and is never one to file.
+    return heard.about === "app" && heard.text !== ""
+      ? { kind: "said", repo: "some-ui" }
+      : null
+  }
+  return heard.of === "studio" ? pendingOfRef(heard.ref) : null
+}
+
 /**
  * The line a filed issue ends with. Its wording is how a later run knows a
  * take was filed: changing it would file every past take again.
@@ -142,6 +163,11 @@ export type TakeToFile = Pending & {
   readonly labels: typeof PENDING_LABELS
   /** The line the issue's body ends with (`filedLine`). */
   readonly line: string
+}
+
+/** A note said with Speak, not filed yet: an issue only if it asks for something of the app. */
+export type SaidToFile = Omit<TakeToFile, "kind" | "about"> & {
+  readonly kind: "said"
 }
 
 /** One place a note on an episode goes, left to file. */
@@ -194,7 +220,7 @@ export type PickupToFile = {
 }
 
 /** One item left to file. */
-export type ToFile = TakeToFile | FeedbackToFile | PickupToFile
+export type ToFile = TakeToFile | SaidToFile | FeedbackToFile | PickupToFile
 
 /**
  * The routine's answer to a pickup (`some-ui.take-picked/1`), put in the
@@ -366,7 +392,7 @@ export function toFile(
 } {
   const done = filedNotes(filed)
   const passed: Array<Passed> = []
-  const byNote = new Map<string, TakeToFile>()
+  const byNote = new Map<string, TakeToFile | SaidToFile>()
   /** What home heard in each note, its newest transcript's; `null` for nothing. */
   const heardIn = new Map<string, string | null>()
   const unheard = new Set<string>()
@@ -378,7 +404,7 @@ export function toFile(
     }
     const heard = read.data
     heardIn.set(heard.note, heard.text === "" ? null : heard.text)
-    const pending = heard.of === "studio" ? pendingOfRef(heard.ref) : null
+    const pending = pendingOf(heard)
     if (pending === null || done.has(heard.note)) return
     if (heard.text === "") {
       byNote.delete(heard.note)
