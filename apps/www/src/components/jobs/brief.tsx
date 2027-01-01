@@ -192,6 +192,7 @@ const Decide = ({
   outcomeId,
   said,
   aheadOn,
+  onBoard,
   mayGo,
   others,
   draft,
@@ -202,6 +203,8 @@ const Decide = ({
   said: string | null
   /** The day it is set for, while that is to come: it can't be done yet (JT9). */
   aheadOn: string | null
+  /** Whether what they wrote is on a job board, so done is done there. */
+  onBoard: boolean
   /** Whether it was read from my mail and waits on me no more, so its email may be gone from the inbox. */
   mayGo: boolean
   /** What else its job asked when I opened it. */
@@ -247,6 +250,7 @@ const Decide = ({
   // screen reader says that it changes what I said.
   const named = (words: string): string =>
     said === null ? words : `${W.changeMind}: ${words}`
+  const done = aheadOn !== null ? W.inDiary : onBoard ? W.dealtThere : W.done
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
@@ -261,7 +265,7 @@ const Decide = ({
         </Button>
         <Button
           type="button"
-          aria-label={named(aheadOn === null ? W.done : W.inDiary)}
+          aria-label={named(done)}
           variant="outline"
           onClick={() =>
             answer(
@@ -271,7 +275,7 @@ const Decide = ({
             )
           }
         >
-          {aheadOn === null ? W.done : W.inDiary}
+          {done}
         </Button>
         <Button
           type="button"
@@ -523,6 +527,7 @@ export const BriefScreen = ({
                   outcomeId={outcomeId}
                   said={said}
                   aheadOn={view.aheadOn}
+                  onBoard={view.board !== null}
                   mayGo={
                     view.wrote !== null &&
                     (said !== null || view.replacedBy !== null)

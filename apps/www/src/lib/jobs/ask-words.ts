@@ -296,8 +296,10 @@ export const ASK_WORDS = {
   writeTo: (to: string): string => `Write to ${to}`,
   /** Under the way to do it, when nothing here opens it. */
   thenSay: "Answer them, then say here what you did.",
+  /** The way to a message a board keeps behind its login, by the board's name (C3170). */
+  openOnBoard: (board: Board): string => `Open it on ${boardLabels[board]}`,
   onBoard: (board: Board): string =>
-    `Open it on ${boardLabels[board]}, then say here what you did.`,
+    `It opens your messages on ${boardLabels[board]}. Read theirs, then come back and say here what you did.`,
   /** A booked step whose request this phone doesn’t have, so nothing names its job. */
   unlisted: "A job no longer listed here",
   /** Of an ask that takes an earlier one's place: the time that had, when known. */

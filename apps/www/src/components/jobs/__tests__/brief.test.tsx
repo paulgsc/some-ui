@@ -425,6 +425,116 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
     ).toBeTruthy()
   })
 
+  const BOARDS = [
+    ["Indeed", "indeed", "https://messages.indeed.com/"],
+    ["LinkedIn", "linkedin", "https://www.linkedin.com/messaging/"],
+  ] as const
+  it.each(
+    BOARDS.flatMap(([board, key, href]) =>
+      ([null, "link", "reply"] as const).flatMap((deck) =>
+        [true, false].map((hasJob) => [board, key, href, deck, hasJob] as const)
+      )
+    )
+  )(
+    "leads to a message on %s (%s) by its name, at %s, whatever its deck (%s) or job (%s) (#3905, C3170)",
+    async (board, key, href, deck, hasJob) => {
+      vi.setSystemTime(new Date("2026-12-12T20:00:00Z"))
+      mockJobs()
+      const { phoneJobs } = await import("@/lib/jobs")
+      const { sampleBrief } = await import("@some-ui/job-desk/sample")
+      const { BOARD_NOTICE_NOTES } = await import("@some-ui/job-desk")
+      const told = {
+        id: "mail-n1",
+        at: "2026-12-12T18:00:00Z",
+        event: "reply",
+        on: "2026-12-12",
+        note: BOARD_NOTICE_NOTES[key] ?? "",
+        source: "mail",
+      } as const
+      phoneJobs().keeping.merged(
+        [
+          hasJob
+            ? { ...told, type: "outcome", fingerprint: FP }
+            : { ...told, type: "mail-waiting", company: "Acme" },
+        ],
+        false,
+        0
+      )
+      const base = sampleBrief()
+      if (base.schema !== "some-ui.job-brief/3") throw new Error("a /3 sample")
+      const [step, ...rest] = base.cards
+      const way =
+        deck === "link"
+          ? ({ via: "link", url: "https://acme.example/apply" } as const)
+          : ({
+              via: "reply",
+              to: "a@acme.example",
+              subject: "Re: Hello",
+              body: "Hello",
+            } as const)
+      const cards: typeof base.cards = [{ ...step, act: way }, ...rest]
+      const fingerprint = hasJob ? FP : null
+      const file = { ...base, outcomeId: "mail-n1", fingerprint, cards }
+      const name = "job-brief-mail-n1.json"
+      if (deck !== null)
+        phoneJobs().keeping.briefsFetched([{ name, file }], name, [])
+      const { BriefScreen } = await import("@/components/jobs/brief")
+      render(<BriefScreen outcomeId="mail-n1" card={3} onCard={vi.fn()} />)
+      const link = screen.getByRole("link", { name: `Open it on ${board}` })
+      expect(link.getAttribute("href")).toBe(href)
+      expect(
+        screen.getByText(
+          `It opens your messages on ${board}. Read theirs, then come back and say here what you did.`
+        )
+      ).toBeTruthy()
+      // No other way to them, and never "their page".
+      expect(document.querySelector('a[href^="mailto:"]')).toBeNull()
+      expect(document.querySelector('a[href$="acme.example/apply"]')).toBeNull()
+      expect(document.body.textContent).not.toMatch(/pens their page/)
+      fireEvent.click(link)
+      expect(
+        screen.getByText("You opened it Dec 12. Say below what you did.")
+      ).toBeTruthy()
+      const dealt = "I’ve dealt with it there"
+      expect(screen.queryByRole("button", { name: "I’ve done it" })).toBeNull()
+      fireEvent.click(screen.getByRole("button", { name: dealt }))
+      expect(phoneJobs().getSnapshot().state.log.at(-1)).toMatchObject({
+        type: "answered",
+        outcomeId: "mail-n1",
+        answer: "done",
+      })
+      // Set for a day to come, it is in the diary first (JT9).
+      act(() => {
+        phoneJobs().keeping.merged(
+          [
+            {
+              id: "booking-mail-n1-18f0000000000099",
+              at: "2026-12-13T01:00:00Z",
+              type: "step-booking",
+              outcomeId: "mail-n1",
+              source: "mail",
+              says: "booked",
+              appointment: {
+                at: { day: "2026-12-20", time: null, until: null, zone: null },
+                mode: "video",
+                join: null,
+                place: null,
+              },
+            },
+          ],
+          false,
+          0
+        )
+      })
+      cleanup()
+      render(<BriefScreen outcomeId="mail-n1" card={3} onCard={vi.fn()} />)
+      expect(screen.queryByRole("button", { name: dealt })).toBeNull()
+      expect(
+        screen.getByRole("button", { name: /It’s in my diary/ })
+      ).toBeTruthy()
+    }
+  )
+
   it("shows no board for a reply by email", async () => {
     await showBrief(0)
     expect(screen.queryByText(/A message on/)).toBeNull()
