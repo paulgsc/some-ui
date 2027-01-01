@@ -26,12 +26,16 @@ import {
  *   one of several, but where an older such word, or two I said are apart,
  *   stands in the way. An application in the record is never unplaced. A key
  *   is given as a reason only where another entry of its application has it
- *   too.
+ *   too. Over
+ *   the shapes below, what it sorts and its looks at keys stay within the
+ *   bounds the test pins.
  * - Family: each inbox of the three sets in `__tests__/fixtures/graph`,
  *   shuffled; every pair in it said to be the same or apart, and then the
  *   other way; and random graphs of up to nine entries over few names, jobs,
  *   places, days, senders, keys and fingerprints, with up to four words,
- *   entries and words shuffled.
+ *   entries and words shuffled. For the work: 200 entries of many
+ *   companies, or through one agency; or all of one company, naming no job, on
+ *   one thread, of two places, or over a long silence.
  * - Tolerance: one job sent twice under one fingerprint is one application, as
  *   the record has it. A likely join may be wrong. How often is counted over those
  *   sets, both ways, and pinned in the same test.
@@ -141,6 +145,31 @@ function pairs<T>(all: ReadonlyArray<T>): ReadonlyArray<readonly [T, T]> {
   return all.flatMap((a, i) => all.slice(i + 1).map((b) => [a, b] as const))
 }
 
+/**
+ * The pairs of `entries` that share any of what `sharesOf` says of each, in
+ * `pairs`' order, without comparing those that share nothing.
+ */
+function pairsSharing(
+  entries: ReadonlyArray<Entry>,
+  sharesOf: (e: Entry) => ReadonlyArray<string>
+): ReadonlyArray<readonly [Entry, Entry]> {
+  const holders = new Map<string, Array<number>>()
+  for (const [i, e] of entries.entries())
+    for (const share of new Set(sharesOf(e))) {
+      const held = holders.get(share)
+      if (held === undefined) holders.set(share, [i])
+      else held.push(i)
+    }
+  const found = new Map<number, readonly [Entry, Entry]>()
+  for (const held of holders.values())
+    for (const [i, j] of pairs(held)) {
+      const [a, b] = [entries[i], entries[j]]
+      if (a !== undefined && b !== undefined)
+        found.set(i * entries.length + j, [a, b])
+    }
+  return [...found].sort(([x], [y]) => x - y).map(([, pair]) => pair)
+}
+
 const byText = (a: string, b: string): number => (a === b ? 0 : a < b ? -1 : 1)
 
 const LEVELS: Readonly<Partial<Record<string, string>>> = {
@@ -177,8 +206,8 @@ function clusterOf(of: ReadonlyArray<Entry>): Cluster {
   const entries = [...of].sort(oldestFirst)
   return {
     entries,
-    roles: new Set(entries.flatMap((e) => e.role ?? []).map(roleKey)),
-    places: new Set(entries.flatMap((e) => e.place ?? []).map(placeKey)),
+    roles: new Set(entries.flatMap((e) => e.role ?? [])),
+    places: new Set(entries.flatMap((e) => e.place ?? [])),
     first: entries.at(0)?.day ?? "",
     last: entries.at(-1)?.day ?? "",
     sent: entries.find((e) => e.kind === "application")?.day ?? null,
@@ -261,11 +290,32 @@ export function graphOf(
   given: ReadonlyArray<Entry>,
   said: ReadonlyArray<Word> = []
 ): ReadonlyArray<Employer> {
-  const entries = [...given].sort(oldestFirst)
+  // Each job and place by its key, read once: nothing here says their words.
+  const entries = given
+    .map((e) => ({
+      ...e,
+      role: e.role === null ? null : roleKey(e.role),
+      place: e.place === null ? null : placeKey(e.place),
+    }))
+    .sort(oldestFirst)
   const ids = entries.map((e) => e.id)
   const byId = new Map(entries.map((e) => [e.id, e]))
   const forms = new Map(entries.map((e) => [e.id, nameForms(e.company)]))
   const formsOf = (e: Entry): NameForms => forms.get(e.id) ?? new Set()
+
+  /** Each group read once: what joins one makes another list of it. */
+  const read = new WeakMap<ReadonlyArray<string>, Cluster>()
+  const readOf = (group: ReadonlyArray<string>): Cluster => {
+    const known = read.get(group)
+    if (known !== undefined) return known
+    const cluster = clusterOf(group.flatMap((id) => byId.get(id) ?? []))
+    read.set(group, cluster)
+    return cluster
+  }
+  const idsOf = (c: Cluster): ReadonlyArray<string> =>
+    c.entries.map((e) => e.id)
+  const oldestOf = (group: ReadonlyArray<string>): ReadonlyArray<string> =>
+    idsOf(readOf(group))
 
   const words = standingWords(said).filter((w) =>
     w.entries.every((id) => byId.has(id))
@@ -296,15 +346,16 @@ export function graphOf(
   for (const { says, entries: pair } of words) {
     if (says === "same") join(...pair, ["said"])
   }
-  for (const [a, b] of pairs(entries)) {
-    if (a.job !== null && a.job === b.job) join(a.id, b.id, ["record"])
-  }
+  for (const [a, b] of pairsSharing(entries, (e) =>
+    e.job === null ? [] : [e.job]
+  ))
+    join(a.id, b.id, ["record"])
 
   const agencies = agenciesIn(entries, formsOf)
   const isAgencyOwn = (e: Entry): boolean =>
     isSameName(formsOf(e), agencies.names)
   const hasOneRole = (a: Entry, b: Entry): boolean =>
-    a.role !== null && b.role !== null && roleKey(a.role) === roleKey(b.role)
+    a.role !== null && a.role === b.role
   const isOneSite = (a: Entry, b: Entry): boolean =>
     a.sender !== null && a.sender.site === b.sender?.site
   /** What makes two entries one company's, by who they name and who wrote. */
@@ -335,24 +386,22 @@ export function graphOf(
       : null
   }
 
+  // What the record or my word holds together already; the rules join these.
+  const certain = new Map(ids.map((id) => [id, applications.with(id)]))
   const employers = new Joined(ids)
-  for (const [a, b] of pairs(entries)) {
-    if (
-      applications.isOne(a.id, b.id) ||
-      alike(a, b) !== null ||
-      shared(a, b) !== null
-    )
+  for (const [first = "", ...others] of applications.groups())
+    for (const other of others) employers.join(first, other)
+  for (const [a, b] of pairsSharing(entries, (e) => [
+    ...[...formsOf(e)].map((form) => `name ${form}`),
+    ...(e.sender === null ? [] : [`site ${e.sender.site}`]),
+    ...e.keys.map(({ is, key }) => `${is} ${key}`),
+  ])) {
+    if (alike(a, b) !== null || shared(a, b) !== null)
       employers.join(a.id, b.id)
   }
-  /** Whether two are one company's: each application is within one. */
-  const isOneEmployer = (a: Cluster, b: Cluster): boolean =>
-    employers.isOne(a.entries[0]?.id ?? "", b.entries[0]?.id ?? "")
 
-  const idsOf = (c: Cluster): ReadonlyArray<string> =>
-    c.entries.map((e) => e.id)
   /** The application `id` is in, as it stands now. */
-  const nowOf = (id: string): Cluster =>
-    clusterOf(applications.with(id).flatMap((one) => byId.get(one) ?? []))
+  const nowOf = (id: string): Cluster => readOf(applications.with(id))
   const evidenceOf = (a: Entry, b: Entry): ReadonlyArray<Evidence> =>
     [shared(a, b), alike(a, b)].filter((e) => e !== null)
   /** Joins `unit` to `home`, by `by` and what each entry shares there: `by` says why the unit's are there. */
@@ -368,133 +417,136 @@ export function graphOf(
       }
   }
 
-  // What the record or my word holds together already; the rules join these.
-  const certain = applications.groups()
-  const units = certain.map((group) => nowOf(group[0] ?? ""))
-  /** One entry of each application found so far. */
-  const homes: Array<string> = []
-  const openTo = (unit: Cluster): ReadonlyArray<Cluster> =>
-    homes
-      .map(nowOf)
-      .filter((h) => mayJoin(idsOf(h), idsOf(unit)) && canBeOne(h, unit))
-  /** Of `open`, those that share the surest key anything there shares with `unit`. */
-  const sharing = (
-    open: ReadonlyArray<Cluster>,
-    unit: Cluster
-  ): ReadonlyArray<Cluster> | undefined =>
-    KEYS.map((kind) =>
-      open.filter((h) =>
-        h.entries.some((x) => unit.entries.some((y) => shared(x, y) === kind))
+  const unknown = new Map<string, ReadonlyArray<string>>()
+  /** Puts together what is one application, of the entries `own` of one company. */
+  const placeWithin = (own: ReadonlyArray<string>): void => {
+    const units = [...new Set(own.map((id) => certain.get(id)))].map((group) =>
+      nowOf(group?.[0] ?? "")
+    )
+    /** One entry of each application found so far. */
+    const homes: Array<string> = []
+    const openTo = (unit: Cluster): ReadonlyArray<Cluster> =>
+      homes
+        .map(nowOf)
+        .filter((h) => mayJoin(idsOf(h), idsOf(unit)) && canBeOne(h, unit))
+    /** Of `open`, those that share the surest key anything there shares with `unit`. */
+    const sharing = (
+      open: ReadonlyArray<Cluster>,
+      unit: Cluster
+    ): ReadonlyArray<Cluster> | undefined =>
+      KEYS.map((kind) =>
+        open.filter((h) =>
+          h.entries.some((x) => unit.entries.some((y) => shared(x, y) === kind))
+        )
+      ).find((some) => some.length > 0)
+    /** The applications `unit` can be of, and why: by a key, else by who sent it and when. */
+    const fitsOf = (
+      unit: Cluster,
+      otherwise: Evidence
+    ): {
+      readonly fits: ReadonlyArray<Cluster>
+      readonly by: ReadonlyArray<Evidence>
+    } => {
+      const open = openTo(unit)
+      const keyed = sharing(open, unit)
+      return keyed === undefined
+        ? {
+            fits: open.filter((h) => isNear(h, unit)),
+            by: [otherwise],
+          }
+        : { fits: keyed, by: [] }
+    }
+
+    // Those that name a job: one job at one place, days near, is one application.
+    // Those that say a place come first, so that none without bridges two.
+    const loose: Array<Cluster> = []
+    for (const unit of units
+      .filter((u) => u.roles.size > 0)
+      .sort(
+        (a, b) => Number(a.places.size === 0) - Number(b.places.size === 0)
+      )) {
+      const { fits, by } = fitsOf(unit, "role")
+      // Of one job sent twice, an email is of the last sent before it.
+      const places = new Set(fits.map((h) => [...h.places].sort(byText).join()))
+      const before = fits.filter((h) => h.first <= unit.first)
+      const latest = [...(before.length > 0 ? before : fits)].sort((a, b) =>
+        byText(b.first, a.first)
       )
-    ).find((some) => some.length > 0)
-  /** The applications `unit` can be of, and why: by a key, else by who sent it and when. */
-  const fitsOf = (
-    unit: Cluster,
-    otherwise: Evidence
-  ): {
-    readonly fits: ReadonlyArray<Cluster>
-    readonly by: ReadonlyArray<Evidence>
-  } => {
-    const open = openTo(unit)
-    const keyed = sharing(open, unit)
-    return keyed === undefined
-      ? {
-          fits: open.filter((h) => isOneEmployer(h, unit) && isNear(h, unit)),
-          by: [otherwise],
-        }
-      : { fits: keyed, by: [] }
-  }
+      const [home, another] =
+        places.size === 1 && unit.sent === null ? latest.slice(0, 1) : fits
+      if (home === undefined) homes.push(unit.entries[0]?.id ?? "")
+      else if (another === undefined) settle(home, unit, by)
+      else loose.push(unit)
+    }
 
-  // Those that name a job: one job at one place, days near, is one application.
-  // Those that say a place come first, so that none without bridges two.
-  const loose: Array<Cluster> = []
-  for (const unit of units
-    .filter((u) => u.roles.size > 0)
-    .sort(
-      (a, b) => Number(a.places.size === 0) - Number(b.places.size === 0)
-    )) {
-    const { fits, by } = fitsOf(unit, "role")
-    // Of one job sent twice, an email is of the last sent before it.
-    const places = new Set(fits.map((h) => [...h.places].sort(byText).join()))
-    const before = fits.filter((h) => h.first <= unit.first)
-    const latest = [...(before.length > 0 ? before : fits)].sort((a, b) =>
-      byText(b.first, a.first)
+    // The rest, those that share a key together: to the one application each can be of.
+    const rest = [...units.filter((u) => u.roles.size === 0), ...loose].flatMap(
+      (u) => u.entries
     )
-    const [home, another] =
-      places.size === 1 && unit.sent === null ? latest.slice(0, 1) : fits
-    if (home === undefined) homes.push(unit.entries[0]?.id ?? "")
-    else if (another === undefined) settle(home, unit, by)
-    else loose.push(unit)
-  }
+    const bundled = new Joined(rest.map((e) => e.id))
+    const bundleOf = (id: string): Cluster => readOf(bundled.with(id))
+    for (const [a, b] of pairs(rest))
+      if (applications.isOne(a.id, b.id)) bundled.join(a.id, b.id)
+    for (const [a, b] of pairs(rest)) {
+      if (
+        !bundled.isOne(a.id, b.id) &&
+        shared(a, b) !== null &&
+        mayJoin(bundled.with(a.id), bundled.with(b.id)) &&
+        canBeOne(bundleOf(a.id), bundleOf(b.id))
+      )
+        bundled.join(a.id, b.id)
+    }
+    const bundles = bundled.groups().map(([first = ""]) => bundleOf(first))
+    for (const { entries: both } of bundles)
+      for (const [a, b] of pairs(both))
+        if (shared(a, b) !== null) join(a.id, b.id, evidenceOf(a, b))
 
-  // The rest, those that share a key together: to the one application each can be of.
-  const rest = [...units.filter((u) => u.roles.size === 0), ...loose].flatMap(
-    (u) => u.entries
-  )
-  const bundled = new Joined(rest.map((e) => e.id))
-  const bundleOf = (id: string): Cluster =>
-    clusterOf(bundled.with(id).flatMap((one) => byId.get(one) ?? []))
-  for (const [a, b] of pairs(rest))
-    if (applications.isOne(a.id, b.id)) bundled.join(a.id, b.id)
-  for (const [a, b] of pairs(rest)) {
-    if (
-      shared(a, b) !== null &&
-      mayJoin(bundled.with(a.id), bundled.with(b.id)) &&
-      canBeOne(bundleOf(a.id), bundleOf(b.id))
-    )
-      bundled.join(a.id, b.id)
-  }
-  const bundles = bundled.groups().map(([first = ""]) => bundleOf(first))
-  for (const { entries: own } of bundles)
-    for (const [a, b] of pairs(own))
-      if (shared(a, b) !== null) join(a.id, b.id, evidenceOf(a, b))
-
-  // The record's own applications first: what follows may be of them.
-  for (const unit of bundles.filter(isRecorded)) {
-    const { fits, by } = fitsOf(unit, "only")
-    const [home, another] = fits
-    if (home !== undefined && another === undefined) settle(home, unit, by)
-    else homes.push(unit.entries[0]?.id ?? "")
-  }
-  // One that finds its place can open or close another's, so look until none does.
-  let open = bundles.filter((unit) => !isRecorded(unit))
-  for (let left = open.length + 1; open.length < left;) {
-    left = open.length
-    open = open.filter((unit) => {
+    // The record's own applications first: what follows may be of them.
+    for (const unit of bundles.filter(isRecorded)) {
       const { fits, by } = fitsOf(unit, "only")
       const [home, another] = fits
-      if (home === undefined || another !== undefined) return true
-      settle(home, unit, by)
-      return false
-    })
-  }
-  const unknown = new Map<string, ReadonlyArray<string>>()
-  const lone: Array<string> = []
-  for (const { entries: own } of open) {
-    const { fits } = fitsOf(clusterOf(own), "only")
-    const among = fits.map((h) => h.entries[0]?.id ?? "")
-    if (among.length === 0) lone.push(own[0]?.id ?? "")
-    else for (const { id } of own) unknown.set(id, among)
-  }
+      if (home !== undefined && another === undefined) settle(home, unit, by)
+      else homes.push(unit.entries[0]?.id ?? "")
+    }
+    // One that finds its place can open or close another's, so look until none does.
+    let open = bundles.filter((unit) => !isRecorded(unit))
+    for (let left = open.length + 1; open.length < left;) {
+      left = open.length
+      open = open.filter((unit) => {
+        const { fits, by } = fitsOf(unit, "only")
+        const [home, another] = fits
+        if (home === undefined || another !== undefined) return true
+        settle(home, unit, by)
+        return false
+      })
+    }
+    const lone: Array<string> = []
+    for (const unit of open) {
+      const { fits } = fitsOf(unit, "only")
+      const among = fits.map((h) => h.entries[0]?.id ?? "")
+      if (among.length === 0) lone.push(unit.entries[0]?.id ?? "")
+      else for (const { id } of unit.entries) unknown.set(id, among)
+    }
 
-  // Where none names a job, what one company sends is one application.
-  for (const [x, y] of pairs(lone)) {
-    if (applications.isOne(x, y)) continue
-    const [a, b] = [nowOf(x), nowOf(y)]
-    if (
-      isOneEmployer(a, b) &&
-      canBeOne(a, b) &&
-      a.first <= addDays(b.last, QUIET_DAYS) &&
-      b.first <= addDays(a.last, QUIET_DAYS)
-    )
-      settle(a, b, [])
+    // Where none names a job, what one company sends is one application.
+    for (const [x, y] of pairs(lone)) {
+      if (applications.isOne(x, y)) continue
+      const [a, b] = [nowOf(x), nowOf(y)]
+      if (
+        canBeOne(a, b) &&
+        a.first <= addDays(b.last, QUIET_DAYS) &&
+        b.first <= addDays(a.last, QUIET_DAYS)
+      )
+        settle(a, b, [])
+    }
   }
+  for (const group of employers.groups()) placeWithin(oldestOf(group))
 
   /** Whether the record or my word alone has `id` beside what its application is known by. */
   const isKnown = (id: string): boolean => {
     const { entries: all } = nowOf(id)
     const head = all.find((e) => e.kind === "application") ?? all[0]
-    const group = certain.find((g) => g.includes(id)) ?? []
+    const group = certain.get(id) ?? []
     return group.length > 1 && head !== undefined && group.includes(head.id)
   }
   const placementOf = (id: string): Placement => {
@@ -506,14 +558,15 @@ export function graphOf(
     return { is: "likely", by: by.length === 0 ? ["company"] : by }
   }
   const placedOf = (group: ReadonlyArray<string>): ReadonlyArray<Placed> =>
-    ids
-      .filter((id) => group.includes(id))
-      .map((id) => ({ id, placement: placementOf(id) }))
-  return employers.groups().map((group) => ({
-    applications: applications
-      .groups()
-      .filter((g) => g.some((id) => group.includes(id) && !unknown.has(id)))
-      .map(placedOf),
-    unplaced: placedOf(group.filter((id) => unknown.has(id))),
-  }))
+    oldestOf(group).map((id) => ({ id, placement: placementOf(id) }))
+  return employers.groups().map((group) => {
+    const own = oldestOf(group)
+    const placed = own.filter((id) => !unknown.has(id))
+    return {
+      applications: [...new Set(placed.map((id) => applications.with(id)))].map(
+        placedOf
+      ),
+      unplaced: placedOf(own.filter((id) => unknown.has(id))),
+    }
+  })
 }
