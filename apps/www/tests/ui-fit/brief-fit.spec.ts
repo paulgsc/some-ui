@@ -11,34 +11,55 @@
  */
 import { expect, test } from "@playwright/test"
 
-import { fitsEachPhone, PHONE_VIEWPORTS, servePhonePage } from "./harness"
+import {
+  fitsEachPhone,
+  INBOX_CLOCK,
+  PHONE_VIEWPORTS,
+  servePhonePage,
+} from "./harness"
 import type { BriefId } from "./phone-page/brief"
 
-const FIXTURES: ReadonlyArray<BriefId> = [
-  "brief-first",
-  "brief-last",
-  "jobs-asks",
-  "jobs-concerns",
-  "jobs-steps",
-  "jobs-choose",
-  "jobs-appointments",
-  "jobs-answered",
-  "jobs-work",
-  "jobs-several",
-  "jobs-company",
-  "ask-pass",
-  "ask-exact",
-  "ask-times",
-  "ask-applied",
-  "ask-company",
-  "ask-action",
-  "ask-moved",
-  "ask-notice",
-  "ask-board",
-  "ask-bare",
-]
+/**
+ * Each screen, with what it is there to measure: a request that waits has its
+ * `Later`, and one that has gone by has none (JT10).
+ */
+const SHOWS = {
+  "brief-first": ["Their date: Dec 12"],
+  "brief-last": ["Do it on their page", "I’ve done it"],
+  "jobs-asks": ["New requests", "Interviews"],
+  "jobs-concerns": ["Several from one company", "Offers"],
+  "jobs-steps": ["4 requests open", "Agree on a time"],
+  "jobs-choose": ["Northline Systems", "Tallgrass Freight"],
+  "jobs-appointments": [
+    "A phone screen on Dec 29",
+    "Your mail had it for",
+    "They called it off.",
+  ],
+  "jobs-answered": ["You said it’s done.", "Closed by you"],
+  "jobs-work": ["In progress", "Saved for later", "Awaiting confirmation"],
+  "jobs-several": ["Several from one company", "Harrowgate"],
+  "jobs-company": [
+    "Choose a new time",
+    "Send what they ask for",
+    "A phone screen, no set day",
+    "Earlier",
+  ],
+  "ask-pass": ["Later", "The whole job, 2 open requests"],
+  "ask-exact": ["Later", "Attached to the email"],
+  "ask-times": ["Later", "Times they offer"],
+  "ask-applied": ["Later", "What the job asked for"],
+  "ask-company": ["Later", "Lowlights"],
+  "ask-action": ["Later", "Open your reply"],
+  "ask-moved": ["Later", "That time is off."],
+  "ask-notice": ["Later", "A message on Indeed."],
+  "ask-board": ["Later", "Open it on Indeed"],
+  "ask-bare": ["Later", "An interview waits on you."],
+} satisfies Partial<Record<BriefId, ReadonlyArray<string>>>
 
-fitsEachPhone("A next step's deck fits the phone", FIXTURES, "a")
+fitsEachPhone("A next step's deck fits the phone", Object.keys(SHOWS), "a", {
+  clock: INBOX_CLOCK,
+  shows: SHOWS,
+})
 
 test.describe("A next step's deck reaches the foot of the screen", () => {
   const PAGE = servePhonePage()
