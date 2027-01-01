@@ -277,12 +277,12 @@ describe("MAIL-EVERY.md", () => {
       "This one asks nothing:",
       follows,
       "It is a request when I need the account to go on: to finish or submit the application, or keep it from being dropped; to sign something, take a test, or book a time; to read a message kept there; or because what comes next will be told only there.",
-      "Then the day its link stops working is my last day.",
+      "Then the day its link stops working is my last day, unless the email gives an earlier one.",
       "This one is a request, with its last day:",
       needed,
       "When the email doesn't say which the account is for, it is a request: never guess toward silence.",
       "that is the request, and the account is none.",
-      "in an email that turns me down, an account is a request only when something they still ask of me surely needs it; on a doubt it asks nothing (C1896).",
+      "in an email that turns me down, an account is a request only when something they still ask of me, or a message about another job of mine, surely needs it; on a doubt it asks nothing (C1896).",
     ].map((words) => plain.indexOf(words))
     expect(order).not.toContain(-1)
     expect(order).toEqual([...order].sort((a, b) => a - b))

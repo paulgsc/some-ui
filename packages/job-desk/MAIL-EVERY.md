@@ -193,8 +193,9 @@ Thank you for applying to Fernhill Logistics for the Support Engineer role. You 
 It is a request when I need the account to go on: to finish or submit the
 application, or keep it from being dropped; to sign something, take a test, or
 book a time; to read a message kept there; or because what comes next will be
-told only there. Then the day its link stops working is my last day. This one
-is a request, with its last day:
+told only there. Then the
+day its link stops working is my last day, unless the email gives an earlier
+one. This one is a request, with its last day:
 
 ```text
 Thank you for applying to Fernhill Logistics for the Support Engineer role. Create an account by Friday, January 22 to send us your work samples. We review an application once they are in.
@@ -204,7 +205,7 @@ When the email doesn't say which the account is for, it is a request: never
 guess toward silence. When it asks something else beside an account only to
 follow, that is the request, and the account is none. But in an email that
 turns me down, an account is a request only when something they still ask of
-me surely needs it; on a doubt it asks nothing (C1896).
+me, or a message about another job of mine, surely needs it; on a doubt it asks nothing (C1896).
 
 **One that can't be opened** is tried once more, then it is `failed`, and the
 next check tries again. When an earlier run's list has it `failed` already,
