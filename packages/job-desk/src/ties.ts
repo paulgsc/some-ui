@@ -16,16 +16,17 @@ import {
  * the `outcome` folder as `<id>.json`. It is for `./graph`, which tells which
  * emails are one company's.
  *
- * Nothing writes one yet, and nothing may until home takes the kind: one that
- * reaches a home before then is refused and never read again.
+ * `./tie-codes` makes each, for the mail check, while its switch is on. None
+ * may be put while the home that runs doesn't take the kind: one that reaches
+ * it is refused and never read again.
  *
  * Of the email it holds the job's name alone. Each thing two emails may share
  * is here as a code, the same for the same thing. C3179 says what a code
  * doesn't hide.
  *
  * Nothing waits on it and nothing trashes by it (`./trash`). An email that only
- * turns a job down, or says it was seen, is to get none, so that nothing shown
- * comes from one (C1896): that is for what writes these to hold.
+ * turns a job down, or says it was seen, gets none, so that nothing shown
+ * comes from one (C1896; JG3).
  */
 const TIES_SCHEMA = "some-ui.job-ties/1"
 
@@ -43,7 +44,7 @@ const CLEANED = 1
 const TIE_KINDS = ["thread", "meeting", "link", "posting"] as const
 
 /** The most one email gives. */
-const MAX_TIES = 12
+export const MAX_TIES = 12
 
 export const JobTiesSchema = z.strictObject({
   schema: z.literal(TIES_SCHEMA),

@@ -69,6 +69,7 @@
     "suggested": "node scripts/suggested.mjs",
     "suggestions": "node scripts/suggestions.mjs",
     "test": "vitest run",
+    "ties": "node scripts/ties.mjs",
     "typecheck": "tsc --noEmit",
     "unread": "node scripts/unread.mjs"
   },

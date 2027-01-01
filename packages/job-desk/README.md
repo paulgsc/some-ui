@@ -108,6 +108,9 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
 - `pnpm --filter @some-ui/job-desk odds --day <today> <facts.json>` works out
   each posting's odds and `oddsWhy` by the rubric `ODDS` in `src/policy.ts`
   (`src/odds.ts`), from the facts the run read.
+- `pnpm --filter @some-ui/job-desk ties <run>` makes the mail check's files of codes that say which
+  emails go together, from what it noted of each (`src/tie-codes.ts`, MAIL-EVERY.md step 6; off until its
+  switch there is turned on).
 - `pnpm --filter @some-ui/job-desk check <file>` checks any of the three files,
   or a run record, the way the phone will read it, after a build. It prints
   `[]` when the file is ready to upload. A run record is also held to its file

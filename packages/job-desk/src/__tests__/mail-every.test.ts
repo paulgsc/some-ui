@@ -5,6 +5,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { mailRunFindings, parseMailRun, runName } from "@job-desk/mail-run"
 import { parseSeen, seenFileName, seenFindings } from "@job-desk/seen"
+import { isTiesOn, parseTieFacts } from "@job-desk/tie-codes"
 import { pacificDay } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 
@@ -45,7 +46,14 @@ describe("MAIL-EVERY.md", () => {
     const commands = [
       ...text.matchAll(/--filter @some-ui\/job-desk ([a-z]+)/g),
     ].map(([, name]) => name ?? "")
-    expect(commands).toEqual(["unread", "check", "finish", "steps", "flush"])
+    expect(commands).toEqual([
+      "unread",
+      "ties",
+      "check",
+      "finish",
+      "steps",
+      "flush",
+    ])
     for (const name of commands) expect(manifest).toContain(`"${name}": "node `)
     const files = [...text.matchAll(/`((?:src|scripts)\/[\w./-]+)`/g)].map(
       ([, name]) => name ?? ""
@@ -182,6 +190,30 @@ describe("MAIL-EVERY.md", () => {
     expect(text.match(/^\*\*Suggested jobs: .*$/gm)).toEqual([
       "**Suggested jobs: off.**",
     ])
+  })
+
+  it("keeps no codes until their switch is turned on, and shows facts that read (#4720)", () => {
+    expect(text.match(/^\*\*Codes that tie emails: .*$/gm)).toEqual([
+      "**Codes that tie emails: off.**",
+    ])
+    expect(isTiesOn(text)).toBe(false)
+    expect(
+      isTiesOn(
+        text.replace(
+          "\n**Codes that tie emails: off.**\n",
+          "\n**Codes that tie emails: on.**\n"
+        )
+      )
+    ).toBe(true)
+    const facts = /^\{"id":"<message id>".*\}$/m.exec(text)?.[0] ?? ""
+    expect(
+      parseTieFacts(
+        facts
+          .replace("<message id>", "18f0000000000005")
+          .replace("<its Gmail thread id>", "18f0000000000001")
+          .replace("<the address it came from>", "talent@quillon.example")
+      ).ok
+    ).toBe(true)
   })
 
   it("names the file of every suggested job and kind of news it keeps, news last", () => {

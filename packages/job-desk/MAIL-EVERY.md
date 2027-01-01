@@ -13,7 +13,8 @@ summary. Where the two differ, this one stands.
 
 Beside what `MAIL.md` says may leave the mail, this adds when a step of mine
 is, how and where we meet and the link that joins it, and that an application
-goes on (step 5), each job a board suggests (step 5), the ids of the messages read (step 6), and the exact words
+goes on (step 5), each job a board suggests (step 5), the ids of the messages read (step 6), codes that say
+which emails go together and the job an email names (step 6), and the exact words
 that ask one request, with its attachments' names (step 7).
 
 **Start day: 2026-12-31.**
@@ -56,6 +57,23 @@ reads it.
 Those that came before it was on are in the lists as `unrelated`, or in none, and
 no check opens them again: they stay in the inbox. Reading them is work of its
 own (#4747).
+
+**Codes that tie emails: off.**
+
+The line above is the switch for keeping codes that say which emails go
+together (C3178, #4720), so the phone can show one company's as one. Unless it
+reads exactly `**Codes that tie emails: on.**`, the part of step 6 about them is
+skipped. It is turned on by a PR that changes this line, once the mailbox and
+home take `some-ui.job-ties/1` and I run a phone build that reads it; and it is
+turned off again before home goes back to an older build, which refuses such a
+file for good.
+
+Of an email these hold: a code of its thread, its meeting link, its scheduling
+link, its posting and its sender's site, whether that site reads like the
+company's name, and the job it names. A code is a cut-short hash with no key.
+It hides what it was made from, but not from someone who can read the file and
+already suspects one exact link or site: they can make its code and compare
+(C3179).
 
 **What it can't see.** The Gmail connector never returns Spam, and may hold
 back mail it finds suspicious without saying so. So this covers the inbox as
@@ -271,6 +289,35 @@ messages, and after the last, write a list of them as
 `nothing-to-do` when all it holds is news, something done, or suggested jobs; `unrelated`,
 `unsure` or `failed` as above. Never a word of the message, and never which
 news it was. Check it, put it, and copy it into `<scratch>/run/`.
+
+**Codes that tie emails,** only while that switch is on. As you read an email
+that is about a job of mine, and turns me down for none, write what it may
+share with others to
+`<scratch>/facts/<message id>.json`, with the file-writing tool:
+
+```text
+{"id":"<message id>","thread":"<its Gmail thread id>","from":"<the address it came from>","role":null,"meeting":[],"scheduling":[],"posting":[]}
+```
+
+`role` is the one job it names, as it names it, on one line, and `null` when it
+names none or more than one. `meeting` holds the links that join a call,
+`scheduling` those of a page to pick a time on, and `posting` those that open
+the posting itself, never a company's list of jobs. At most five of each,
+copied whole from the email. They stay in that folder.
+
+After each list is put, copy the files kept since into `<scratch>/outcome/`, and run:
+
+```sh
+pnpm --silent --filter @some-ui/job-desk ties <scratch>
+```
+
+It makes the codes, and prints in `put` the files it wrote. Never write or
+change one yourself. Check and put each. It leaves out by code an email that no
+list settles yet, or that is `unsure`, one with no other file kept of it, and
+one a kept file says turns me down or was seen (C1896).
+On a `409` the first stands. When the command stops with an error, or one can't
+be put, go on without: it is no failure, and nothing waits on it or speaks of
+it. Delete `<scratch>/facts/` after the last. With no time left, skip all this.
 
 With no time left to finish (`out-of-time`), stop reading, put the list of
 what is settled, and go on to step 8.

@@ -1,0 +1,21 @@
+{
+  "id": "C3182",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/tie-codes.ts",
+    "some-ui:packages/job-desk/MAIL-EVERY.md"
+  ],
+  "chose": "The mail check notes what an email may share with others, and code makes the codes from it. A file of codes goes only beside another kept file of the same email, once that one is in and a list says the email is settled. An email that a kept file says turned a job down, or was seen, gets none, even when it also asks something; nor does one the check is unsure of or couldn't finish, which may say so too (C1896). Two links get one code only when they name one thing: a meeting, a page to pick a time and a posting are known by their own number on the sites this knows, and by the whole address without its tracking on any other. A person's own meeting room, and a meeting on a site this doesn't know, counts as a link and not as a meeting, since two companies may meet in one. So one thing may get two codes, and then the emails are told apart by the rest. A sender's site is left out when many companies write from it. All of it is behind a switch that is off.",
+  "options": [
+    "clean in code, and leave two codes where a link isn't understood (chosen)",
+    "drop every link's query; rejected: two meetings told apart only there would become one, and two companies with it",
+    "have the check clean and hash each value itself; rejected: two runs could do it two ways, and their codes would never match"
+  ],
+  "gray": "The owner allowed the codes and named what they may be made from. What counts as the same link, and which emails get none, was left open.",
+  "undo": "Turn the switch off: no more are written, and those kept stay.",
+  "refs": [
+    "#4548",
+    "#4720"
+  ]
+}
