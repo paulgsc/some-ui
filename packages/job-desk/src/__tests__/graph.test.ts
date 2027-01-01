@@ -22,7 +22,7 @@ import {
   shuffledBySeed,
   unitIntervalsBySeed,
 } from "@some-ui/core-utils"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { z } from "zod"
 
 /** An empty column says it isn't known. */
@@ -446,12 +446,85 @@ describe("JG1", () => {
     }
   })
 
-  it("takes no minutes over 500 emails of one company that name no job", () => {
-    const many = Array.from({ length: 500 }, (_, i) =>
-      entry(`e${String(i)}`, {})
+  const MANY = 200
+  const shapes: Readonly<
+    Record<string, readonly [number, (i: number) => Partial<Entry>]>
+  > = {
+    "of many companies": [
+      20 * MANY,
+      (i): Partial<Entry> => ({ company: `Company ${String(i % 100)}` }),
+    ],
+    "of one company, naming no job": [
+      6 * MANY ** 2,
+      (): Partial<Entry> => ({}),
+    ],
+    "on one thread": [
+      6 * MANY ** 2,
+      (): Partial<Entry> => ({ keys: [{ is: "thread", key: "t" }] }),
+    ],
+    "of two places": [
+      6 * MANY ** 2,
+      (i): Partial<Entry> => ({ place: i % 2 === 0 ? "York" : "Leeds" }),
+    ],
+    "over a long silence": [
+      6 * MANY ** 2,
+      (i): Partial<Entry> => ({
+        day: i % 2 === 0 ? "2027-01-05" : "2027-12-05",
+      }),
+    ],
+    "through one agency": [
+      6 * MANY ** 2,
+      (i): Partial<Entry> => ({
+        company: `Company ${String(i)}`,
+        sender: { site: "s", isLikeName: false },
+      }),
+    ],
+  }
+
+  /**
+   * Two of the steps `graphOf` takes, those that grew out of hand: each look at
+   * an email's keys, and each thing it puts in order, which is how it reads an
+   * application.
+   */
+  function stepsOver(entries: ReadonlyArray<Entry>): number {
+    let steps = 0
+    const sort = Array.prototype.sort
+    const some = Array.prototype.some
+    const sorts = vi
+      .spyOn(Array.prototype, "sort")
+      .mockImplementation(function (this: Array<unknown>, by): Array<unknown> {
+        steps += this.length
+        sort.call(this, by)
+        return this
+      })
+    const looks = entries.map(({ keys }) =>
+      vi.spyOn(keys, "some").mockImplementation(function (
+        this: Array<unknown>,
+        is
+      ) {
+        steps += 1
+        return some.call(this, is)
+      })
     )
-    expect(graphOf(many)[0]?.applications).toHaveLength(1)
-  })
+    try {
+      graphOf(entries)
+    } finally {
+      for (const spy of [sorts, ...looks]) spy.mockRestore()
+    }
+    return steps
+  }
+
+  it.each(Object.entries(shapes))(
+    "does no needless work over hundreds of entries %s",
+    (_, [most, more]) => {
+      const entries = Array.from({ length: MANY }, (_id, i) =>
+        entry(`e${String(i)}`, { keys: [], ...more(i) })
+      )
+      const steps = stepsOver(entries)
+      expect(steps).toBeGreaterThan(0)
+      expect(steps).toBeLessThanOrEqual(most)
+    }
+  )
 
   it("has my newest word on any two entries stand", () => {
     for (const { items } of ALL) {
