@@ -2,7 +2,8 @@
  * Jobs › Record's applications: each card wearing its course (`courseOf`),
  * and the list found, filtered, sorted and pivoted (`lib/jobs/record-view`).
  * Each outcome a card lists can be taken back (`outcome-withdrawn`), and
- * one whose next step is mine can be said done (`answered`). Today opens on
+ * one whose next step is mine can be said done (`answered`; one set for a day to come is then in the diary,
+ * JT9). Today opens on
  * those cards while any waits on me.
  *
  * The filter's chips are the chart's legend, so each colour is named beside
@@ -96,8 +97,10 @@ const LABEL_SHARE = 0.12
 
 export const Applications = ({
   rows,
+  today,
 }: {
   rows: ReadonlyArray<Row>
+  today: string
 }): JSX.Element => {
   const [find, setFind] = useState("")
   const [stand, setStand] = useState<Stand | null>(null)
@@ -174,6 +177,7 @@ export const Applications = ({
               key={r.application.key}
               row={r}
               outlook={outlook}
+              today={today}
             />
           ))}
         </ul>
@@ -374,9 +378,11 @@ const OpenAsk = ({
 const ApplicationCard = ({
   row: { application: a, course },
   outlook,
+  today,
 }: {
   row: Row
   outlook: Outlook
+  today: string
 }): JSX.Element => {
   const jobs = phoneJobs()
   const { state } = useJobs()
@@ -397,7 +403,8 @@ const ApplicationCard = ({
   const says = courseSays(course, recorded.length > 0 || a.goingOn !== null)
   const going = goingBriefs(
     state,
-    a.outcomes.map((o) => o.id)
+    a.outcomes.map((o) => o.id),
+    today
   )
   return (
     <li

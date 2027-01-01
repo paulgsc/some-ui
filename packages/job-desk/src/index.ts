@@ -81,6 +81,8 @@ export {
   settledIn,
   stepState,
 } from "./step"
+export type { SetDayInput } from "./set-day"
+export { answerOn, setDayOf } from "./set-day"
 export { finishWork, missingFolderProblem } from "./finish"
 export type { Booked, Due, StepWorkInput } from "./step-work"
 export { MAX_DUE_PER_RUN, stepWork } from "./step-work"

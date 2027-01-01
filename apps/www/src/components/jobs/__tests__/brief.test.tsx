@@ -1439,6 +1439,58 @@ describe("an exact request's slides (JC4)", () => {
     expect(screen.queryByText(/leaves your inbox/)).toBeNull()
   })
 
+  it("offers the diary, not done, while its day is to come, and reads a done kept from before so too (JT9, #4718)", async () => {
+    const id = "mail-18f0000000000005"
+    await showAsk("05", 3)
+    const { phoneJobs } = await import("@/lib/jobs")
+    // A time to choose has no day yet: done is one tap.
+    expect(screen.getByRole("button", { name: "I’ve done it" })).toBeTruthy()
+    act(() => {
+      phoneJobs().keeping.merged(
+        [
+          {
+            id: `booking-${id}-18f0000000000099`,
+            at: "2026-12-29T01:00:00Z",
+            type: "step-booking",
+            outcomeId: id,
+            source: "mail",
+            says: "booked",
+            appointment: {
+              at: {
+                day: "2027-01-20",
+                time: "10:00",
+                until: null,
+                zone: "America/Los_Angeles",
+              },
+              mode: "video",
+              join: null,
+              place: null,
+            },
+          },
+        ],
+        false,
+        0
+      )
+    })
+    expect(screen.queryByRole("button", { name: /I’ve done it/ })).toBeNull()
+    expect(screen.queryByText("I’ve done it")).toBeNull()
+    // An older version of the app could still say done.
+    act(() => {
+      phoneJobs().answerOutcome(id, { answer: "done" })
+    })
+    expect(
+      screen.getByText("You said it’s done. It’s set for Jan 20.")
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: /It’s in my diary/ }))
+    expect(phoneJobs().getSnapshot().state.log.at(-1)).toMatchObject({
+      type: "answered",
+      outcomeId: id,
+      answer: "scheduled",
+      on: "2027-01-20",
+    })
+    expect(screen.getByText("You scheduled it for Jan 20.")).toBeTruthy()
+  })
+
   it("says beside my own answer that they called it off, on its first and last slides", async () => {
     const id = "mail-18f0000000000005"
     for (const card of [0, 3]) {
